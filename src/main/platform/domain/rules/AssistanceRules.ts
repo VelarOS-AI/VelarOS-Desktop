@@ -1,0 +1,121 @@
+import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
+import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
+import {
+  ReasoningLevelSchema,
+  RequiredStringSchema,
+  single,
+  withSession,
+} from '../../adapters/ipc/schemaPrimitives'
+
+import { z } from 'zod'
+import type { ChatGenerateSuggestionsRequest, ChatGenerateSuggestionsResponse } from '@velaros/ipc'
+
+/** Memory 模块向辅助任务交付的只读摘要。 */
+export interface SuggestionMemoryContext {
+  count: number
+  content: string
+}
+
+export const MinimumNewSessionSuggestionMemoryCount = 5
+
+export const ChatSuggestionDraftSetSchema = z.object({
+  suggestions: z
+    .array(
+      z.object({
+        title: z.string().min(1).max(80),
+        prompt: z.string().min(1).max(1_200),
+        reason: z.string().min(1).max(240),
+        confidence: z.number().min(0).max(1),
+      })
+    )
+    .max(8),
+})
+
+export type ChatSuggestionDraftSet = z.infer<typeof ChatSuggestionDraftSetSchema>
+
+/** 按置信度生成去重后的建议卡。 */
+export function normalizeChatSuggestionDrafts(
+  phase: ChatGenerateSuggestionsRequest['phase'],
+  draftSet: ChatSuggestionDraftSet
+): ChatGenerateSuggestionsResponse['suggestions'] {
+  const limit = phase === 'new-session' ? 4 : 3
+  const seenPrompts = new Set<string>()
+
+  return [...draftSet.suggestions]
+    .sort((left, right) => right.confidence - left.confidence)
+    .flatMap((draft) => {
+      const title = draft.title.trim().slice(0, 80)
+      const prompt = draft.prompt.trim().slice(0, 1_200)
+      const reason = draft.reason.trim().slice(0, 240)
+      const promptKey = prompt.toLocaleLowerCase()
+      if (!title || !prompt || !reason || seenPrompts.has(promptKey)) return []
+
+      seenPrompts.add(promptKey)
+      return [
+        {
+          id: `${phase}:${seenPrompts.size}`,
+          title,
+          prompt,
+          reason,
+          confidence: Math.min(1, Math.max(0, draft.confidence)),
+        },
+      ]
+    })
+    .slice(0, limit)
+}
+
+/** 按场景和界面语言生成建议指令。 */
+export function buildChatSuggestionsSystemPrompt(
+  phase: ChatGenerateSuggestionsRequest['phase'],
+  locale: ChatGenerateSuggestionsRequest['locale']
+): string {
+  const language = locale === 'zh-CN' ? 'Simplified Chinese' : 'English'
+  const phaseGuidance =
+    phase === 'new-session'
+      ? [
+          'Infer a few useful things the user may want to do now from the supplied long-term memories.',
+          'Only suggest intentions strongly supported by multiple memories. Do not expose private memory details or pretend certainty.',
+        ]
+      : [
+          'Suggest the most likely useful next actions after the completed assistant turn in the supplied recent conversation.',
+          'Do not repeat work that the assistant already completed. Prefer concrete continuation, verification, review, or follow-up actions.',
+          'Each prompt is shown directly as a one-line composer completion. Make it concise and actionable; do not write a heading plus description inside the prompt.',
+        ]
+
+  return [
+    'You generate short, optional suggestion cards for a desktop chat composer.',
+    `Write in ${language}.`,
+    ...phaseGuidance,
+    'Return 2 to 4 suggestions ordered by estimated likelihood, highest first.',
+    'Each prompt must be a complete first-person user message that can be sent as-is.',
+    'Keep titles short, reasons to one short sentence, and confidence between 0 and 1.',
+    'Return structured JSON only. Never include markdown fences.',
+  ].join('\n')
+}
+
+export const ChatGenerateSuggestionsRequestSchema = withSession({
+  phase: z.enum(['new-session', 'next-turn']),
+  locale: z.enum(['zh-CN', 'en-US']),
+  space: z.enum(WorkspaceSpaceKindValues).optional(),
+  workspaceRoot: z.string().max(4_096).optional(),
+  browserSiteUrl: z.string().max(4_096).optional(),
+  workspaceHint: z.string().max(4_096).optional(),
+  transcript: z.string().max(60_000).optional(),
+  provider: z.string().max(120).optional(),
+  model: z.string().max(300).optional(),
+  thinkingDepth: ReasoningLevelSchema.optional(),
+})
+
+export const AssistanceIpcRequestArgSchemas = {
+  [IpcChannel.Chat_TranslateThinking]: single(
+    withSession({
+      messageId: RequiredStringSchema,
+      blockIndex: z.number().int().nonnegative(),
+      text: z.string(),
+      locale: z.enum(['zh-CN', 'en-US']),
+      thinkingDepth: ReasoningLevelSchema.optional(),
+    })
+  ),
+  [IpcChannel.Chat_GenerateSuggestions]: single(ChatGenerateSuggestionsRequestSchema),
+} satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

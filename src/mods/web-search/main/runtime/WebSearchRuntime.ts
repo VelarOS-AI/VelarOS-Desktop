@@ -2,7 +2,7 @@ import { AppError } from '@velaros-ai/core/error'
 
 import { type WebSearchProviderId, WebSearchProviderIds } from '@velaros/ipc'
 
-import { appLocalSecureStorage } from '../../../../main/storage/core/SecureStorage'
+import { appLocalSecureStorage } from '../../../../main/platform/bootstrap/assembly/SharedResources'
 import {
   type WebSearchDepth,
   WebSearchModId,

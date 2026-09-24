@@ -9,11 +9,10 @@ import type {
 } from '@velaros-ai/model/contracts'
 import type {
   AuxiliaryModelTaskId,
-  ContextSummarizerConfig,
   DesktopBrowserConfig,
   DesktopProjectDiscoveryConfig,
   DesktopProjectGitConfig,
-  KnowledgeEmbeddingConfig,
+  MemoryEmbeddingConfig,
   SystemAdvancedRuntimeConfig,
   SystemConfig,
   SystemMemoryConfig,
@@ -47,8 +46,7 @@ interface UseAppConfigActionsReturn {
   ) => Promise<Result<void>>
   setGitConfig: (patch: Partial<DesktopProjectGitConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
-  setKnowledgeEmbeddingConfig: (patch: Partial<KnowledgeEmbeddingConfig>) => Promise<Result<void>>
-  setContextSummarizerConfig: (patch: Partial<ContextSummarizerConfig>) => Promise<Result<void>>
+  setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setAuxiliaryModelConfig: (
     taskId: AuxiliaryModelTaskId,
     patch: Partial<AuxiliaryModelConfig>
@@ -60,8 +58,6 @@ interface UseAppConfigActionsReturn {
   setBrowserConfig: (patch: Partial<DesktopBrowserConfig>) => Promise<Result<void>>
   setMemoryConfig: (patch: SystemMemoryConfigPatch) => Promise<Result<void>>
   setAdvancedRuntimeConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
-  isToolEnabled: (toolName: string) => boolean
-  setToolEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
 }
 
 export function useAppConfigActions({
@@ -139,27 +135,14 @@ export function useAppConfigActions({
     [persistConfig]
   )
 
-  const setKnowledgeEmbeddingConfig = useCallback(
-    async (patch: Partial<KnowledgeEmbeddingConfig>): Promise<Result<void>> =>
+  const setMemoryEmbeddingConfig = useCallback(
+    async (patch: Partial<MemoryEmbeddingConfig>): Promise<Result<void>> =>
       persistConfig((current) => ({
         ...current,
-        knowledgeEmbedding: {
-          ...current.knowledgeEmbedding,
+        memoryEmbedding: {
+          ...current.memoryEmbedding,
           ...patch,
-          model: isUndefined(patch.model) ? current.knowledgeEmbedding.model : patch.model.trim(),
-        },
-      })),
-    [persistConfig]
-  )
-
-  const setContextSummarizerConfig = useCallback(
-    async (patch: Partial<ContextSummarizerConfig>): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        contextSummarizer: {
-          ...current.contextSummarizer,
-          ...patch,
-          model: isUndefined(patch.model) ? current.contextSummarizer.model : patch.model.trim(),
+          model: isUndefined(patch.model) ? current.memoryEmbedding.model : patch.model.trim(),
         },
       })),
     [persistConfig]
@@ -281,43 +264,18 @@ export function useAppConfigActions({
     [persistConfig]
   )
 
-  const isToolEnabled = useCallback(
-    (toolName: string): boolean => !runtimeConfig.disabledToolNames.includes(toolName),
-    [runtimeConfig.disabledToolNames]
-  )
-
-  const setToolEnabled = useCallback(
-    async (toolName: string, enabled: boolean): Promise<Result<void>> =>
-      persistConfig((current) => {
-        const disabledToolNames = enabled
-          ? current.disabledToolNames.filter((name) => name !== toolName)
-          : [...current.disabledToolNames, toolName].filter(
-              (name, index, names) => names.indexOf(name) === index
-            )
-
-        return {
-          ...current,
-          disabledToolNames,
-        }
-      }),
-    [persistConfig]
-  )
-
   return {
     setDefaultRunStrategy,
     setAuxiliaryModelEnabled,
     setGitConfig,
     setProjectDiscoveryConfig,
     setOpenRouterConfig,
-    setKnowledgeEmbeddingConfig,
-    setContextSummarizerConfig,
+    setMemoryEmbeddingConfig,
     setAuxiliaryModelConfig,
     setProviderRuntimeConfig,
     setBrowserConfig,
     setMemoryConfig,
     setAdvancedRuntimeConfig,
-    isToolEnabled,
-    setToolEnabled,
   }
 }
 

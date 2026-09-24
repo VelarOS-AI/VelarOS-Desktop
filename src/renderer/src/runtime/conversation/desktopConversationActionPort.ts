@@ -1,7 +1,7 @@
+import { isNumber } from '@velaros-ai/core'
 import type { ActiveContextArtifact, SerializedMessage } from '@velaros-ai/agent/protocol'
 import type { ConversationActionPort } from '@velaros-ai/ui/conversation'
 
-import { handoffSuggestionResolvePort } from '@hooks/chat/runtime/hooks/useChat/handoffSuggestionResolvePort'
 import { rendererIpc } from '@/ipc'
 
 /** 目标继续引导：把引导文案包成一条 user SerializedMessage 投递给执行。 */
@@ -41,15 +41,33 @@ function projectGoalArtifact(
  * desktop 侧的会话动作端口实现：把 `ChatConversationPane` 的目标生命周期动作绑到 rendererIpc。
  * 只做 `Result` 拆封（`ok` + 领域 goal）；IPC 异常向上抛出，由 pane 的 try/catch 兜底刷新。
  */
+const goalRevisions = new Map<string, number>()
+
 export const desktopConversationActionPort: ConversationActionPort = {
   getGoalLifecycle: async (sessionId) => {
     const result = await rendererIpc.chat.getGoalLifecycle({ sessionId })
+    if (result.ok) {
+      const revision = result.data.goal?.metadata?.goalRevision
+      if (goalRevisions.size >= 256 && !goalRevisions.has(sessionId))
+        goalRevisions.delete(goalRevisions.keys().next().value!)
+      goalRevisions.set(sessionId, isNumber(revision) ? revision : 0)
+    }
     return result.ok
       ? { ok: true, goal: projectGoalArtifact(result.data.goal) }
       : { ok: false, goal: null }
   },
   updateGoalLifecycle: async (sessionId, action) => {
-    const result = await rendererIpc.chat.updateGoalLifecycle({ sessionId, action })
+    const result = await rendererIpc.chat.updateGoalLifecycle({
+      sessionId,
+      action,
+      baseRevision: goalRevisions.get(sessionId) ?? 0,
+    })
+    if (result.ok) {
+      const revision = result.data.goal?.metadata?.goalRevision
+      if (goalRevisions.size >= 256 && !goalRevisions.has(sessionId))
+        goalRevisions.delete(goalRevisions.keys().next().value!)
+      goalRevisions.set(sessionId, isNumber(revision) ? revision : 0)
+    }
     return result.ok
       ? { ok: true, goal: projectGoalArtifact(result.data.goal) }
       : { ok: false, goal: null }
@@ -60,9 +78,5 @@ export const desktopConversationActionPort: ConversationActionPort = {
       message: buildGoalContinueGuidanceMessage(guidance),
     })
   },
-  // 转交建议卡的结算：定向交给 useChatHandoffSuggestion（单注册者端口），
-  // 不再经 window CustomEvent 广播——那条通道谁都能派发，且身份只靠卡 id 前缀。
-  resolveHandoffSuggestion: (request) => {
-    handoffSuggestionResolvePort.resolve(request)
-  },
+  resolveHandoffSuggestion: () => undefined,
 }

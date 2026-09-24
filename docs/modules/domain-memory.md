@@ -1,15 +1,10 @@
 # Memory / Knowledge
 
-> 包位置提醒：`@velaros-ai/memory`（含 `./knowledge`、`./adapter-kernel` subpath 分区）住
-> **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/memory`）；下文 `packages/memory/**` 路径指该仓内结构，
-> 本仓 `packages/` 下不含其源码。本文只描述 Desktop 宿主接入，产品愿景与冻结规范见
-> [Memory 产品接入](../memory-product.md)。
->
-> **后端与插件定位**：本文描述的记忆树链路属于**未来后端档 `memory-tree`**；
-> 默认后端是 `memory-files`（bundled 恒装、权威层），语义向量索引由 `lancedb` 资源插件按需注入。
-> 本文正文（Evidence / Dream / Recall / 存储表）**不因判决重写**——改的是后端住在哪、怎么装，
-> 不是记忆树自身的模型。判决见 [kernel-contract §15.7](../kernel-contract.md#157-记忆后端-mod-化2026-07-29)
-> 与 [mod 蓝图 §九](../mod-architecture-blueprint.md#九记忆后端-mod2026-07-29-判决)。
+本文记录 Desktop 的现有 Memory Mod 与知识索引接入。它们消费已安装的 `@velaros-ai/memory` 包；下文 `packages/memory/**` 是该旧包的源码布局。
+
+当前 Platform 的长期记忆能力位于 `packages/velaros/memory`，通过 `@velaros-ai/velaros/memory` 提供按作用域组织的 Markdown 存储。Desktop 当前主聊天尚未启用这一能力；以下 Mod 配置和索引不进入当前主聊天的上下文。
+
+知识索引宿主集中在 `src/main/legacy/knowledge/`：`runtime.ts` 装配包端口，`KnowledgeService.ts` 持有项目同步与关闭回执，`KnowledgeIpc.ts` 注册现有管理入口，LanceDB 适配与插件加载同目录平铺。项目根事件延迟 3 秒后同步，同一进程每根一次，失败允许下次事件重试。退出立即封闭调度和 IPC 操作，等待在途请求后释放存储。
 
 ## 模块边界
 
@@ -19,12 +14,12 @@
 - Desktop 设置贡献：`src/mods/memory/renderer/**`
 - LanceDB 插件运行时与设置贡献：`src/plugins/lancedb/**`
 - 数据 schema：`packages/memory/src/memory-tree/schema/MemoryTreeSchema.ts`（由 v1 存储基线通过公开包导出引用）
-- Knowledge：`packages/memory/src/knowledge/**` 与 `src/main/knowledge/**`
+- Knowledge：`packages/memory/src/knowledge/**` 与 `src/main/legacy/knowledge/**`
 - Kernel 接线：`packages/memory/src/adapter-kernel/**`
 
 记忆与 Knowledge 共用宿主数据库，但领域模型彼此独立。Knowledge 继续使用 `knowledgeEmbedding` 配置检索工作区文档、代码和配置；记忆第一版只使用 SQLite FTS 与树路径召回，不再依赖 embedding，也不再复用旧的扁平 `MemoryRecord`、memory vector store 或 curation pipeline。
 
-## 当前记忆链路
+## Memory Mod 记忆链路
 
 ```text
 Chat / Execution / Workspace / Computer Use / memory tool

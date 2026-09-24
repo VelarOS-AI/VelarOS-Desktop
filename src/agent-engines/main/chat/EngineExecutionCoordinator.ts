@@ -1,5 +1,6 @@
+import type { SessionExecutionStatus } from '../../../main/platform/domain/types/ConversationTypes'
 import { userFacingError } from '@shared/errors/UserFacingError'
-// 域：外部引擎执行协调器。它是 ChatExecutionCoordinator 的同级兄弟，不进入 Solo 执行路。
+// 域：外部引擎执行协调器。按会话 execution binding 调用外部引擎运行时。
 //
 // 同样继承三条不变量：一条 chatStreamProtocol 流、一次发送一次 run、中止/失败也走完终态帧。
 import { randomUUID } from 'node:crypto'
@@ -25,7 +26,7 @@ import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { BrowserWindow } from 'electron'
 
-import type { ChatStreamBridge } from '../../../main/chat/StreamBridge'
+import type { ChatStreamBridge } from '../../../main/platform/adapters/ipc/ChatStreamBridge'
 import type { ChatFolderExecutionBindingRecord } from '../../../shared/chat/folderExecutionBinding'
 import {
   resolveEngineErrorMessage,
@@ -43,7 +44,7 @@ type EngineStreamBridgeFactory = (
 ) => EngineStreamBridge
 
 async function preparePrompt(
-  prompt: string | (() => Promise<string>),
+  prompt: string | ((signal: AbortSignal) => Promise<string>),
   signal: AbortSignal
 ): Promise<string> {
   signal.throwIfAborted()
@@ -51,7 +52,7 @@ async function preparePrompt(
   let onAbort: () => void = () => {}
   try {
     return await Promise.race([
-      prompt(),
+      prompt(signal),
       new Promise<never>((_, reject) => {
         onAbort = () => reject(signal.reason)
         signal.addEventListener('abort', onAbort, { once: true })
@@ -205,7 +206,7 @@ export async function convergeDisabledEngineRuntime(
  * 确认卡文案的兜底语言。
  *
  * 只在「这条会话从没跑过一轮就来问挂起审批」时用到（headless 探针、重启后的孤儿轮）。与
- * `DesktopSpaceService` 的同类缺省一致，不另立第二个缺省。
+ * `ProjectGitService` 的同类缺省一致，不另立第二个缺省。
  */
 const DefaultEngineLocale: AppLocale = 'zh-CN'
 
@@ -238,7 +239,8 @@ const EngineRunTerminalText = {
 
 export class EngineExecutionCoordinator {
   private readonly activeRuns = new Map<string, ActiveEngineRun>()
-  private readonly reattachingSessions = new Set<string>()
+  private readonly reattachingSessions = new Map<string, Promise<void>>()
+  private revision = 0
   /**
    * 每条会话最近一次发送时的界面语言。
    *
@@ -264,7 +266,7 @@ export class EngineExecutionCoordinator {
       sessionId: string
       binding: EngineExecutionBinding
       /** 准备任务也属于本轮；回调在注册可取消的运行后调用。 */
-      prompt: string | (() => Promise<string>)
+      prompt: string | ((signal: AbortSignal) => Promise<string>)
       /** 输入区控件产生的本轮覆盖项；协调器只搬运，翻译在方言。 */
       overrides: EngineTurnOverrides
       /** 本次发送的界面语言；确认卡按它把引擎声明的多语文案落成一句话。 */
@@ -290,8 +292,14 @@ export class EngineExecutionCoordinator {
       promise: Promise.resolve(),
     }
     this.activeRuns.set(input.sessionId, active)
-    active.promise = this.consumeRun(bridge, input, abortController)
-    input.onSubmitted?.()
+    active.promise = Promise.resolve().then(() => this.consumeRun(bridge, input, abortController))
+    try {
+      input.onSubmitted?.()
+    } catch (error) {
+      abortController.abort()
+      await active.promise
+      throw error
+    }
     await active.promise
   }
 
@@ -310,11 +318,15 @@ export class EngineExecutionCoordinator {
       this.reattachingSessions.has(sessionId)
     )
       return
-    this.reattachingSessions.add(sessionId)
+    const revision = this.revision
+    const prepared = Promise.withResolvers<void>()
+    this.reattachingSessions.set(sessionId, prepared.promise)
     try {
       // 必须先清旧 resolver 的 WAL 卡，再允许 pending 查询返回；只有 Codex 原生重发能重新落卡。
       const orphaned = await this.service.prepareReattach(sessionId)
-      if (!orphaned || this.activeRuns.has(sessionId)) return
+      if (
+        !orphaned || revision !== this.revision || !this.isEnabled() || this.activeRuns.has(sessionId)
+      ) return
 
       const abortController = new AbortController()
       const bridge = this.requireStreamBridge(window, sessionId, abortController)
@@ -335,6 +347,7 @@ export class EngineExecutionCoordinator {
       }
     } finally {
       this.reattachingSessions.delete(sessionId)
+      prepared.resolve()
     }
   }
 
@@ -401,16 +414,7 @@ export class EngineExecutionCoordinator {
   }
 
   /** 给既有 hook/runtime-status 门面投影同形状状态，查询 engine 会话时不误入 Solo 控制器。 */
-  public async runtimeStatus(sessionId: string): Promise<{
-    hasPendingConfirmation: boolean
-    hasPendingInput: boolean
-    running: boolean
-    pendingPrompt: boolean
-    cancelRequested: boolean
-    cancellable: boolean
-    queuedInputs: number
-    backgroundJobs: number
-  }> {
+  public async runtimeStatus(sessionId: string): Promise<SessionExecutionStatus> {
     const active = this.activeRuns.get(sessionId)
     const hasPendingConfirmation = (await this.service.listPendingApprovals(sessionId)).length > 0
     const hasPendingInput = this.service.listPendingInputs(sessionId).length > 0
@@ -438,9 +442,12 @@ export class EngineExecutionCoordinator {
 
   /** 关门净退场：先中止并等待每条流发完 aborted 终态，再释放 driver。 */
   public async disable(boundSessionIds: readonly string[] = []): Promise<void> {
+    this.revision++
+    const preparations = [...this.reattachingSessions.values()]
     const runs = [...this.activeRuns.entries()]
     const sessionIds = new Set([
       ...boundSessionIds,
+      ...this.reattachingSessions.keys(),
       ...runs.map(([sessionId]) => sessionId),
       ...this.service.listSessionIds(),
     ])
@@ -449,7 +456,7 @@ export class EngineExecutionCoordinator {
     }
     // 一条方言的 cancel 失败不能阻断其他会话收尾；abort signal 仍会推动各自生成器退出。
     await Promise.allSettled([...sessionIds].map((sessionId) => this.service.cancel(sessionId)))
-    await Promise.allSettled(runs.map(([, run]) => run.promise))
+    await Promise.allSettled([...preparations, ...runs.map(([, run]) => run.promise)])
     await Promise.allSettled([...sessionIds].map((sessionId) => this.service.release(sessionId)))
     // 展示语言随会话一起收场：门再打开时会由下一次发送重新写入。
     for (const sessionId of sessionIds) this.localesBySession.delete(sessionId)
@@ -478,7 +485,7 @@ export class EngineExecutionCoordinator {
     input: {
       sessionId: string
       binding: EngineExecutionBinding
-      prompt: string | (() => Promise<string>)
+      prompt: string | ((signal: AbortSignal) => Promise<string>)
       overrides: EngineTurnOverrides
       rootInputId?: Nullable<string>
     },

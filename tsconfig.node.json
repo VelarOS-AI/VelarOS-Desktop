@@ -4,9 +4,9 @@
     "composite": false,
     "module": "ESNext",
     "moduleResolution": "bundler",
-    // Bun 的包存储会通过链接装入 node_modules；保留逻辑路径，保证 Platform 包的 peer 类型
-    // 与 Desktop 使用同一份依赖实例，避免 realpath 落入独立的 Bun store 快照。
-    "preserveSymlinks": true,
+    // 当前 ScriptAct 与现有宿主包分属不同 API 代际，链接包必须从真实包根解析自身依赖。
+    // AI SDK / Zod 的公共品牌类型仍由下方 paths 固定到宿主实例。
+    "preserveSymlinks": false,
     "target": "ESNext",
     "lib": ["ESNext"],
     "outDir": "./build/electron",
@@ -24,8 +24,8 @@
       "@ai-sdk/provider-utils": ["./node_modules/@ai-sdk/provider-utils/dist/index.d.ts"],
       "@velaros-ai/arch-guard": ["./node_modules/@velaros-ai/arch-guard/dist/index.d.ts"],
       "@velaros-ai/arch-guard/*": ["./node_modules/@velaros-ai/arch-guard/dist/*"],
-      // @velaros-ai/* 由 VelarOS-Platform 按包独立 semver 发版，只从 GitHub Packages 安装，
-      // 走 node_modules dist+types 解析，不切换到 sibling Platform 源码。
+      // @velaros-ai/* 从各包公开的 dist+types 解析；本地接入包通过 bun link 使用已构建产物，
+      // 不将类型入口改到 sibling Platform 源码。
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
       // @velaros-ai/core 全量钉到本仓 node_modules 单实例：Platform 各包的 dist d.ts 经 realpath
@@ -33,8 +33,6 @@
       // 炸 typecheck,paths 全局钉单源。
       "@velaros-ai/core": ["./node_modules/@velaros-ai/core/dist/index.d.ts"],
       "@velaros-ai/core/*": ["./node_modules/@velaros-ai/core/dist/*"],
-      "@velaros-ai/kernel": ["./node_modules/@velaros-ai/kernel/dist/index.d.ts"],
-      "@velaros-ai/kernel/*": ["./node_modules/@velaros-ai/kernel/dist/*"],
       "@main/*": ["./src/main/*"],
       "@agent-engines/*": ["./src/agent-engines/*"],
       "@mods/*": ["./src/mods/*"],

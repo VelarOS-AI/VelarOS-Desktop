@@ -22,7 +22,7 @@ bun run scripts:run package:linux
 | 根目录       | 子目录                                                                                       | 内容                                 |
 | ------------ | -------------------------------------------------------------------------------------------- | ------------------------------------ |
 | `.velaros/`  | `data/`、`workspace/`                                                                        | 开发数据、类型检查与构建缓存         |
-| `build/`     | `electron/`、`sidecar-host/`                                                                 | 可重建的应用编译中间产物             |
+| `build/`     | `electron/`                                                                 | 可重建的应用编译中间产物             |
 | `artifacts/` | `desktop/`、`plugins/`、`mods/`、`skills/`、`release-metadata/`、`candidates/`、`agent-lab/` | 安装包、市场归档、发布清单与评测归档 |
 
 - `package:*` 会先跑 `release:1.0` 专用门禁（组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查），再执行 production build 与打包；完整仓库清理仍使用 `bun run check`。

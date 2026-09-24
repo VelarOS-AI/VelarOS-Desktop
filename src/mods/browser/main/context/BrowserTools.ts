@@ -1,4 +1,4 @@
-import type { WorkspaceRootService } from '@mods/project/main/domain'
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import { type ExecutionEventBus } from '@velaros-ai/agent'
 import { ChatRuntimeEvents } from '@velaros-ai/agent/protocol'
 import { createManualApprovalOptions } from '@velaros-ai/agent/tool-contract'
@@ -14,7 +14,7 @@ import { type BrowserLoginGatePort, withBrowserLoginGate } from '@velaros-ai/bro
 import { isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { synchronizeActiveCapabilityToolMode } from '../../../../main/agent/CapabilityToolMode'
+import { synchronizeActiveCapabilityToolMode } from './CapabilityToolMode'
 import type {
   ToolBrowserApi,
   ToolBrowserRuntimeApi,
@@ -34,7 +34,7 @@ interface BuildBrowserToolContextArgs {
   execution?: ToolExecutionApi
   getBrowserContext: ToolBrowserApi['getContext']
   isBrowserModeActive: ToolBrowserApi['isActive']
-  workspaceRootService: WorkspaceRootService
+  workspaceRootService: WorkspaceRootServiceApi
 }
 
 function browserUserScriptRequestNeedsManualApproval(
@@ -694,7 +694,7 @@ class BrowserToolContext {
    * 把运行时的「视图没接上」翻译成宿主侧**可执行**指引，并对连续失败熔断。
    *
    * 运行时只知道事实（等 attach 超时），补救办法只有壳知道，所以翻译落在这里而不是包里。
-   * 这不是给根因加旁路：视图该挂上却没挂上时，站点上下文广播已经在 `WorkspaceRootService`
+   * 这不是给根因加旁路：视图该挂上却没挂上时，站点上下文广播已经在 `WorkspaceRootServiceApi`
    * 那条唯一通道上修好了；这里处理的是**修不掉的残余**——会话界面确实没有前台承载
    * （后台会话、窗口关着）时，模型必须收到终态错误而不是循环诱饵。
    */

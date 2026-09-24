@@ -1,11 +1,9 @@
 {
   "schemaVersion": 1,
   "mods": {
-    "velaros.flagged-tasks": false,
     "velaros.office": false,
     "velaros.web-search": false,
     "velaros.image-generation": false,
-    "velaros.video-generation": false,
-    "velaros.scheduled-tasks": false
+    "velaros.video-generation": false
   }
 }

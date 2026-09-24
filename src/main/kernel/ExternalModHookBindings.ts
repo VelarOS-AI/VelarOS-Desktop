@@ -1,4 +1,4 @@
-import { resolveExternalModCommandEntry } from '@main/storage/kernel/ExternalModCommandEntry'
+import { resolveExternalModCommandEntry } from '@main/kernel/storage/ExternalModCommandEntry'
 import type {
   AgentModBindings,
   AgentModHookContext,

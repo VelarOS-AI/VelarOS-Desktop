@@ -83,7 +83,7 @@ const ToolCatalogCardSpecs: readonly ToolCatalogCardSpec[] = [
   },
   {
     id: 'memory',
-    categoryIds: ['memory', 'knowledge'],
+    categoryIds: ['memory'],
     layout: { kind: 'by-category' },
   },
   { id: 'office', categoryIds: ['office'], layout: { kind: 'flat' } },

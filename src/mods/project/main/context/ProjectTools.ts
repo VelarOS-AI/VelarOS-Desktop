@@ -1,7 +1,8 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import type { ApprovalPort } from '@velaros-ai/agent/tool-contract'
 import { withProjectApproval } from '@velaros-ai/project/composition'
 
-import { assertUnattendedShellCommandAllowed } from '../../../../main/agent/context/UnattendedToolPolicy'
+import { assertUnattendedShellCommandAllowed } from '../../../../main/agent/unattended/UnattendedToolPolicy'
 import type { DesktopToolProjectApi } from '../../../../main/tools/ToolTypes'
 import { desktopProjectCodeQuery } from '../code/ProjectCodeQuery'
 import { codeIntelligenceService } from '../code/Runtime'
@@ -9,7 +10,6 @@ import type {
   DesktopProjectAuthorizationArgs,
   ProjectKernelRegistry,
   WorkspaceDomainService,
-  WorkspaceRootService,
 } from '../domain'
 import { DesktopProjectAuthorization } from '../domain'
 
@@ -20,7 +20,7 @@ interface BuildProjectToolContextArgs extends DesktopProjectAuthorizationArgs {
   /** 本次执行是否无人值守；与 system 面同一条 shell 白名单门（project:run 也是任意命令逃逸口）。 */
   unattended: boolean
   /** 桌面根服务具体面（授权端口之外仍需 runWithRootOverride 等宿主方法）。 */
-  workspaceRootService: WorkspaceRootService
+  workspaceRootService: WorkspaceRootServiceApi
   workspaceDomainService: WorkspaceDomainService
   /** Project 内核实例注册表，用于向工具接口暴露内核访问能力。 */
   workspaceKernelRegistry: ProjectKernelRegistry

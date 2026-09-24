@@ -1,19 +1,21 @@
-import { ModelProviderCollection, type ProviderScriptManifest } from '@velaros-ai/model'
-import { ProviderScriptRegistry } from '@velaros-ai/model/node'
+import { ModelProviderCollectionApi, type ProviderScriptManifest } from '@velaros-ai/model'
+import { createModelRuntimeComposition } from '@velaros-ai/model'
 
 export function createTestModelProviderCollection(
   manifests: readonly ProviderScriptManifest[] = []
-): ModelProviderCollection {
-  const registry = new ProviderScriptRegistry({
-    cwd: process.cwd(),
-    homeDir: process.cwd(),
-    configPaths: [],
+): ModelProviderCollectionApi {
+  const runtime = createModelRuntimeComposition({
+    providerScripts: {
+      cwd: process.cwd(),
+      homeDir: process.cwd(),
+      configPaths: [],
+    },
   })
   manifests.forEach((manifest, index) => {
-    registry.registerSource({
+    runtime.providerScriptRegistry.registerSource({
       source: `module.exports = { manifest: ${JSON.stringify(manifest)} }`,
       scriptPath: `/tmp/velaros-model-provider-fixture-${index}.cjs`,
     })
   })
-  return new ModelProviderCollection(registry)
+  return runtime.providerCollection
 }

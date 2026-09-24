@@ -54,21 +54,11 @@ export enum IpcChannel {
   Chat_HookTaskFailed = 'chat:hook-task-failed',
   Chat_HookProvideGuidance = 'chat:hook-provide-guidance',
   Chat_HookResolveConfirmation = 'chat:hook-resolve-confirmation',
-  Chat_HookArmHandoff = 'chat:hook-arm-handoff',
-  Chat_HookResolveHandoff = 'chat:hook-resolve-handoff',
   Onboarding_GuideCommand = 'onboarding:guide-command',
   Onboarding_GuideResult = 'onboarding:guide-result',
   Chat_Abort = 'chat:abort',
   Chat_TranslateThinking = 'chat:translate-thinking',
-  Chat_SummarizeForHandoff = 'chat:summarize-for-handoff',
   Chat_GenerateSuggestions = 'chat:generate-suggestions',
-  Chat_TaskApprovals = 'chat:task-approvals',
-  Chat_TaskApprovalsChanged = 'chat:task-approvals-changed',
-  Chat_RevokeTaskApproval = 'chat:revoke-task-approval',
-  Chat_TurnContextPeek = 'chat:turn-context-peek',
-  Chat_SetTurnContextSourcePaused = 'chat:set-turn-context-source-paused',
-  Chat_TransferHandoffContext = 'chat:transfer-handoff-context',
-  Chat_TurnContextChanged = 'chat:turn-context-changed',
   Chat_FlaggedTaskList = 'chat:flagged-task-list',
   Chat_FlaggedTaskListAll = 'chat:flagged-task-list-all',
   Chat_FlaggedTaskListByRoot = 'chat:flagged-task-list-by-root',
@@ -82,7 +72,6 @@ export enum IpcChannel {
   Chat_PersistSessionWorkspacePayloads = 'chat:persist-session-workspace-payloads',
   Chat_PersistSessionWorkspacePayloadsSync = 'chat:persist-session-workspace-payloads-sync',
   Chat_LoadSessionWorkspacePayloads = 'chat:load-session-workspace-payloads',
-  Chat_GetContextRetrievalIndexDiagnostics = 'chat:get-context-retrieval-index-diagnostics',
   Chat_StartBrowserPreviewStream = 'chat:start-browser-preview-stream',
   Chat_StopBrowserPreviewStream = 'chat:stop-browser-preview-stream',
   Chat_BrowserPreviewEvent = 'chat:browser-preview-event',
@@ -108,20 +97,11 @@ export enum IpcChannel {
   Chat_LoadOlderMessages = 'chat:load-older-messages',
   /** 按需加载子 Agent 执行线程详情。 */
   Chat_LoadWorkerThreadDetail = 'chat:load-worker-thread-detail',
-  /** 列出不会随历史压缩丢失的活跃上下文。 */
-  Chat_ListActiveContext = 'chat:list-active-context',
   /** 列出当前工作区中由模型维护的受保护长期指令。 */
-  Chat_ListActiveDirectives = 'chat:list-active-directives',
-  /** 用户从当前工作区保护区移除指定长期指令。 */
-  Chat_ArchiveActiveDirective = 'chat:archive-active-directive',
-  /** 当前工作区受保护长期指令已变更。 */
-  Chat_ActiveDirectivesChanged = 'chat:active-directives-changed',
-  /** 生成 ActiveContextStore 治理建议。 */
-  Chat_AssessActiveContextGovernance = 'chat:assess-active-context-governance',
-  /** 对 ActiveContextStore 治理建议做接受、拒绝或忽略决策。 */
-  Chat_ApplyActiveContextGovernance = 'chat:apply-active-context-governance',
-  /** 归档活跃上下文，后续不再注入模型。 */
-  Chat_ArchiveActiveContext = 'chat:archive-active-context',
+  Chat_ListWorkingNotes = 'chat:list-working-notes',
+  Chat_ReadWorkingNote = 'chat:read-working-note',
+  Chat_SetWorkingNoteResident = 'chat:set-working-note-resident',
+  Chat_WorkingNotesChanged = 'chat:working-notes-changed',
   /** 用户侧更新目标生命周期状态。 */
   Chat_UpdateGoalLifecycle = 'chat:update-goal-lifecycle',
   /** 读取当前目标生命周期状态，包括 completed/blocked 终态。 */
@@ -138,8 +118,6 @@ export enum IpcChannel {
   Execution_ProvideGuidance = 'execution:provide-guidance',
   Execution_ResolveConfirmation = 'execution:resolve-confirmation',
   Execution_HasPendingInteraction = 'execution:has-pending-interaction',
-  Execution_AbortSubAgentWorker = 'execution:abort-sub-agent-worker',
-  Execution_RelaySubAgentGuidance = 'execution:relay-sub-agent-guidance',
 
   // Velar Hooks
   VelarHooks_ListEvents = 'velar-hooks:list-events',
@@ -158,18 +136,6 @@ export enum IpcChannel {
   Skill_UninstallFromMarket = 'skill:uninstall-from-market',
   Skill_Changed = 'skill:changed',
   Skill_MarketChanged = 'skill:market-changed',
-
-  CustomAgent_List = 'custom-agent:list',
-  CustomAgent_Read = 'custom-agent:read',
-  CustomAgent_Save = 'custom-agent:save',
-  CustomAgent_Delete = 'custom-agent:delete',
-  CustomAgent_ImportFile = 'custom-agent:import-file',
-  CustomAgent_RevealInFolder = 'custom-agent:reveal-in-folder',
-  CustomAgent_ListMarket = 'custom-agent:list-market',
-  CustomAgent_InstallFromMarket = 'custom-agent:install-from-market',
-  CustomAgent_UninstallFromMarket = 'custom-agent:uninstall-from-market',
-  CustomAgent_Changed = 'custom-agent:changed',
-  CustomAgent_MarketChanged = 'custom-agent:market-changed',
 
   // Config
   Config_Get = 'config:get',
@@ -206,11 +172,6 @@ export enum IpcChannel {
   Scheduler_GenerateRule = 'scheduler:generate-rule',
   Scheduler_TasksChanged = 'scheduler:tasks-changed',
 
-  // Knowledge
-  Knowledge_GetDiagnostics = 'knowledge:get-diagnostics',
-  Knowledge_Reindex = 'knowledge:reindex',
-  Knowledge_SyncWorkspace = 'knowledge:sync-workspace',
-
   // 记忆（分层装配的只读诊断面 + 三个按后端能力才亮的动作）。
   //
   // 通道名一律 `memory:*` 而不是 `memory-tree:*`：出厂权威层是文件记忆，把某一档的名字钉进
@@ -226,9 +187,7 @@ export enum IpcChannel {
   Memory_GetSessionCapture = 'memory:get-session-capture',
   /** 写单条会话的「自动记忆」覆盖；传 null 撤销覆盖、跟回全局。 */
   Memory_SetSessionCapture = 'memory:set-session-capture',
-
-  // Tools
-  Tool_GetOverview = 'tool:get-overview',
+  Memory_SessionCaptureChanged = 'memory:session-capture-changed',
 
   // Desktop 聊天页项目侧栏（只读查看 + 聊天命令台）
   Project_ListDirectory = 'project:list-directory',

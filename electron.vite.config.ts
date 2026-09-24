@@ -10,7 +10,9 @@ import {
   listLinkedVelarosPackageRoots,
 } from './scripts/build/linkedWorkspacePackages.mjs'
 import mainBundledPlatformPackages from './scripts/build/mainBundledPlatformPackages.json'
+import mainExternalEsmPlatformPackages from './scripts/build/mainExternalEsmPlatformPackages.json'
 import { GeneratedDirectories } from './scripts/generatedPaths.mjs'
+import { createMainNativeEsmPlugin } from './src/devtools/vite/mainNativeEsm'
 import {
   createDesktopBuildTimeModCompositionPlugin,
   DesktopBuildTimeModCompositionEnv,
@@ -34,7 +36,7 @@ function resolveDesktopUpdateChannel(value: string | undefined): 'stable' | 'can
   throw new Error(`VELAROS_DESKTOP_UPDATE_CHANNEL 只支持 stable / canary，收到 ${channel}`)
 }
 
-const DesktopUpdateChannelModulePath = resolve('src/main/updates/EmbeddedUpdateChannel.ts')
+const DesktopUpdateChannelModulePath = resolve('src/main/platform/updates/embeddedUpdateChannel.ts')
 
 function createDesktopUpdateChannelPlugin(channel: 'stable' | 'canary'): Plugin {
   return {
@@ -66,6 +68,7 @@ export default defineConfig(({ mode }) => {
   return {
     main: {
       plugins: [
+        createMainNativeEsmPlugin(),
         createDesktopUpdateChannelPlugin(desktopUpdateChannel),
         createDesktopBuildTimeModCompositionPlugin({
           kind: 'main',
@@ -75,8 +78,7 @@ export default defineConfig(({ mode }) => {
       ],
       build: {
         outDir: resolve(electronBuildRoot, 'main'),
-        // Exclude internal ESM workspaces from externalization so Vite bundles
-        // them as CJS-compatible code for Electron's main-process require.
+        // 明确需要内联的依赖与产品 IPC 随主进程一起构建。
         externalizeDeps: {
           exclude: [...mainBundledPlatformPackages, '@velaros/ipc'],
         },
@@ -86,19 +88,25 @@ export default defineConfig(({ mode }) => {
         reportCompressedSize: !isProduction,
         rollupOptions: {
           input: {
-            index: resolve('src/main/index.ts'),
+            index: resolve('src/main/platform/index.ts'),
           },
-          // Electron 通过 package.json#main 加载 CommonJS 入口。显式固定格式和文件名，
-          // 避免构建器升级后继承外层 workspace 的 ESM 语义，产出无法启动的空 index.mjs。
+          // 主进程由 Electron 原生 ESM loader 加载。
           output: {
-            format: 'cjs',
-            entryFileNames: '[name].js',
-            chunkFileNames: 'chunks/[name]-[hash].js',
+            format: 'es',
+            entryFileNames: '[name].mjs',
+            chunkFileNames: 'chunks/[name]-[hash].mjs',
           },
           treeshake: mode === 'development' ? false : undefined,
           // Electron must stay a runtime builtin; native/CLI-only packages also stay external.
           external: (id: string) =>
             id === 'electron' ||
+            id === 'electron-updater' ||
+            id === 'rrule' ||
+            id === 'typescript' ||
+            id.startsWith('typescript/') ||
+            mainExternalEsmPlatformPackages.some(
+              (name) => id === name || id.startsWith(`${name}/`)
+            ) ||
             id === 'better-sqlite3' ||
             id === '@napi-rs/canvas' ||
             id === '@colbymchenry/codegraph' ||

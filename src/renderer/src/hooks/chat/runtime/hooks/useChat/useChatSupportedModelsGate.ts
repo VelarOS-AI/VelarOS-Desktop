@@ -48,7 +48,7 @@ export function useChatSupportedModelsGateEffect(params: {
             session.selectedModel || (chatProvider === provider ? chatModel : '')
           const useCase = getVelarManagedModelUseCase(session.space)
           const allowedModels = new Set(
-            managedModel.providerId === 'velar'
+            managedModel.providerId === 'velaros'
               ? managedModel.routePolicy.models
                   .filter(
                     (model) => model.status === 'available' && model.useCases.includes(useCase)

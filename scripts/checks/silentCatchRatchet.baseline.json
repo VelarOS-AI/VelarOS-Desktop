@@ -1,8 +1,8 @@
 {
   "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
   "totals": {
-    "escapeComment": 114,
-    "catchToEmptyValue": 95,
+    "escapeComment": 101,
+    "catchToEmptyValue": 93,
     "emptyCatchBlock": 4
   },
   "files": {
@@ -43,15 +43,6 @@
       "escapeComment": 2,
       "catchToEmptyValue": 3
     },
-    "src/main/account/CloudAccountService.ts": {
-      "escapeComment": 3
-    },
-    "src/main/account/CloudAuthenticatedRuntimeController.ts": {
-      "escapeComment": 1
-    },
-    "src/main/agent/context/ContextGovernanceWiring.ts": {
-      "escapeComment": 3
-    },
     "src/main/agent/custom-agents/Ipc.ts": {
       "catchToEmptyValue": 1
     },
@@ -64,84 +55,50 @@
     "src/main/agent/unattended/UnattendedRunTranscriptRecorder.ts": {
       "escapeComment": 1
     },
-    "src/main/bootstrap/FileLog.ts": {
-      "escapeComment": 1
-    },
     "src/main/bootstrap/composition/externalAgentPorts.ts": {
       "escapeComment": 1
     },
-    "src/main/chat/Ipc.ts": {
-      "escapeComment": 1
-    },
-    "src/main/chat/Service.ts": {
-      "escapeComment": 2
-    },
-    "src/main/chat/hookProjections.ts": {
-      "escapeComment": 1
-    },
-    "src/main/chat/ledger/mirrorSidecar.ts": {
-      "escapeComment": 1
-    },
-    "src/main/desktop/IpcHelpers.ts": {
-      "escapeComment": 5
-    },
-    "src/main/execution/Runtime.ts": {
-      "escapeComment": 1
-    },
-    "src/main/hooks/VelarHookRuntime.ts": {
-      "escapeComment": 1
-    },
-    "src/main/ipc/TypedIpc.ts": {
+    "src/main/platform/domain/rules/InspectionProjections.ts": {
       "escapeComment": 1
     },
     "src/main/kernel/ModMarketClient.ts": {
       "catchToEmptyValue": 2
     },
-    "src/main/resources/AppResourcePluginInstaller.ts": {
-      "escapeComment": 1,
-      "catchToEmptyValue": 3
-    },
-    "src/main/storage/account/CloudAccountTokenStore.ts": {
+    "src/main/legacy/execution/Runtime.ts": {
       "escapeComment": 1
     },
-    "src/main/storage/chat/ActiveContextStore.ts": {
+    "src/main/platform/application/services/CloudAccountService.ts": {
+      "escapeComment": 1
+    },
+    "src/main/platform/domain/rules/AccountSession.ts": {
+      "escapeComment": 1
+    },
+    "src/main/platform/bootstrap/runtime/ApplicationEnvironment.ts": {
+      "escapeComment": 1
+    },
+    "src/main/platform/infrastructure/native/AccountDevice.ts": {
       "escapeComment": 2
     },
-    "src/main/storage/chat/ContextRetrievalIndexStore.ts": {
-      "catchToEmptyValue": 7
+    "src/main/platform/adapters/ipc/IpcTransport.ts": {
+      "escapeComment": 1
     },
-    "src/main/storage/chat/FolderRegistryStore.ts": {
+    "src/main/platform/infrastructure/resources/AppResourcePluginInstaller.ts": {
+      "escapeComment": 1,
       "catchToEmptyValue": 1
     },
-    "src/main/storage/chat/PayloadStore.ts": {
-      "escapeComment": 2,
-      "catchToEmptyValue": 6
-    },
-    "src/main/storage/chat/StateStore.ts": {
-      "catchToEmptyValue": 7
-    },
-    "src/main/storage/core/DataRootLock.ts": {
-      "escapeComment": 2
-    },
-    "src/main/storage/core/DataRootSchemaGuard.ts": {
+    "src/main/platform/domain/rules/HistoryPayloads.ts": {
       "escapeComment": 1
     },
-    "src/main/storage/core/SerialQueue.ts": {
-      "escapeComment": 2
-    },
-    "src/main/storage/core/TempScratch.ts": {
-      "escapeComment": 1
-    },
-    "src/main/storage/feedback/FeedbackLogEvidenceReader.ts": {
+    "src/main/platform/application/services/FeedbackLogReader.ts": {
       "escapeComment": 3
     },
-    "src/main/storage/kernel/AgentModPackStore.ts": {
+    "src/main/kernel/storage/AgentModPackStore.ts": {
       "escapeComment": 1
     },
-    "src/main/storage/kernel/ModPackTextAssets.ts": {
+    "src/main/kernel/storage/ModPackTextAssets.ts": {
       "catchToEmptyValue": 1
     },
-    "src/main/storage/kernel/ModPermissionGrantStore.ts": {
+    "src/main/kernel/storage/ModPermissionGrantStore.ts": {
       "escapeComment": 1
     },
     "src/mods/browser/main/BrowserUserScriptService.ts": {
@@ -280,14 +237,8 @@
     "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts": {
       "escapeComment": 3
     },
-    "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatHandoffSuggestion.ts": {
-      "escapeComment": 1
-    },
     "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts": {
       "escapeComment": 4
-    },
-    "src/renderer/src/hooks/chat/turncontext/useChatTurnContext.ts": {
-      "escapeComment": 1
     },
     "src/renderer/src/hooks/debug/debugLogBridge.ts": {
       "escapeComment": 1

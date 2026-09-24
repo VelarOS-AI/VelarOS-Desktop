@@ -21,7 +21,7 @@
 - 不使用伪静态模块。
 - 不默认使用 `getXxxService()` 惰性单例工厂。
 - 不在构造函数默认参数里偷偷注入全局实例。
-- 依赖装配放在 `src/main/bootstrap/Composition.ts`。
+- 依赖装配放在 `src/main/platform/bootstrap/assembly/Composition.ts`。
 - Feature façade 就地放在 `src/main/{chat,config,execution,knowledge,memory,model,system,tools,workspace}/**`。
 
 ## IPC / Shared 边界
@@ -29,11 +29,11 @@
 - IPC channel 只在 `packages/ipc/src/channels.ts` 定义。
 - IPC request / response / event contract 只在 `packages/ipc/src/contracts.ts` 绑定。
 - IPC 业务 DTO 优先放在 `@velaros-ai/core` 或对应能力 package，`@velaros/ipc` 只负责跨进程 contract 聚合。
-- 单一空间 IPC handler 放在 `src/main/*/Ipc.ts`；跨空间桌面编排使用 `src/main/desktop/Ipc.ts`。
+- IPC 跟随职责归属：应用工作区与附件由新根独立注册，浏览器、项目、系统由对应 Mod 主进程模块持有，Mod 管理由 `src/main/kernel/Ipc.ts` 持有。
 - Service 不新增 `ipcMain.handle`。
-- IPC adapter 继承 `IpcEndpoint`（`src/main/ipc/Base.ts`），底层统一走 `@electron-toolkit/typed-ipc`。
+- IPC adapter 继承 `IpcEndpoint`（`src/main/platform/ipc/index.ts`），由 `IpcTransport` 持有 Electron 通道和释放回执。
 - preload 侧 Electron IPC 原语统一走手写窄桥 `createRendererIpcBridge`（`src/preload/IpcBridge.ts`），不用 `@electron-toolkit/preload` 的通用 `electronAPI`。
-- 主进程 IPC adapter 的创建和注册顺序由 `src/main/bootstrap/IpcAdapters.ts` 维护。
+- 主进程 IPC adapter 的创建和注册顺序由 `src/main/platform/bootstrap/ipc.ts` 维护。
 - preload 只做安全桥接。
 - renderer 不直接依赖 `main`。
 - `src/shared/**` 不依赖 main 或 renderer。

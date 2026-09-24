@@ -12,7 +12,6 @@ import { createPortal } from 'react-dom'
 import { DesktopModSidebarSessionListBeforeSlots } from '@mods/rendererCatalog'
 import { AgentEngineBrandIcon } from '@agent-engines/renderer/brand/AgentEngineBrandIcon'
 import { useAvailableAgentEnginePluginContributions } from '@agent-engines/renderer/hooks/useAvailableAgentEnginePluginContributions'
-import { SidebarRemoteSessions } from '@plugins/chatgpt/renderer/components/SidebarRemoteSessions'
 import {
   ArchiveIcon,
   CaretDownIcon,
@@ -940,7 +939,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       <SidebarSessionSearchDialog
         open={searchOpen}
         sessions={sessions}
-        sessionKind={newSessionKind}
         activeSessionId={activeSessionId}
         activeMemberSessionId={activeMemberSessionId}
         onOpenChange={setSearchOpen}
@@ -955,7 +953,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
         {!collapsed && (
           <>
             <DesktopModSidebarSessionListBeforeSlots onNavigateChat={actions.onNavigateChat} />
-            <SidebarRemoteSessions onNavigateChat={actions.onNavigateChat} />
             <Stack asChild gap="xs">
               <ul
                 className={`${styles.sessionList} ${

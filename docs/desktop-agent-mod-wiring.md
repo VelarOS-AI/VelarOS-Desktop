@@ -206,11 +206,11 @@ Electron main；包内真实路径、固定 Node argv、只读进程沙箱、权
 **per-mod 配置分片**：值落 `settings.json` 的 `mods.<modId>.*`。持久层刻意存 `unknown` 原值
 （孤儿保全），类型归一发生在渲染取值那一刻（`resolveModSettingValue`，钳制不拒绝、永不抛）。
 写路径是分片 patch（`Config_PatchModSettings`），只碰一个 mod 的命名空间——`mods` 是多 owner
-共享容器，整块替换会让两个设置区的并发保存互相覆盖。一次性迁移器住
-`main/config/migrations/`（游标 `configSchemaVersion`，编号纪律与 sqlite 车道同受 `check:migrations` 把守）。
+共享容器，整块替换会让两个设置区的并发保存互相覆盖。`platform/config` 按当前 schema 归一化，
+通过 Core 原子写入保存整个文件；分片中的用户值保持完整。
 
 **门**：构造级探针 `scripts/checks/settingsRegistryWiring.mjs`（`check:settings-registry`）覆盖
-注册表收集 / builtin 覆盖等价 / 声明物化与激活态 / 分片存储 / 宽容解析 / 迁移器六组；
+注册表收集 / builtin 覆盖等价 / 声明物化与激活态 / 分片存储 / 宽容解析五组；
 `ui` 节到设置视图的端到端接线由 `agentModWiring.mjs` 的 ⑧ 组把守。
 
 ## 八、`skills` 轴接线（P5 首刀，蓝图 §8.4 收敛表第一行）
@@ -358,7 +358,7 @@ customAgentFileStore                   // 来源③：storage/agents/*.md（用�
 `DesktopCustomAgentDescriptor`（`packages/ipc/src/desktopCustomAgentContracts.ts`，多 `sourceModId` +
 `manageable`）：本地文件 agent 标「本地文件」可编辑/删除/定位文件，mod agent 标「来自 mod「x」」**只读**
 （生命周期归 mod 那一个开关，agents 页不给第二套入口）。主 Agent 提示词里的可派发清单同样两来源同列
-（`execution/Runtime.ts` 的 `RunContext` 回调）——用户装了什么，模型就知道能派什么。
+（`legacy/execution/Runtime.ts` 的 `RunContext` 回调）——用户装了什么，模型就知道能派什么。
 
 ### 9.5 本刀不动的部分
 
@@ -387,8 +387,8 @@ customAgentFileStore                   // 来源③：storage/agents/*.md（用�
 ### 10.2 签名是安全门（Ed25519，挪用邀请码密码学基建）
 
 - **验签器** `storage/kernel/ModSignature.ts` 是**纯模块**（只吃字节与摘要，绝不碰 `node:fs`——文件访问是
-  storage 层职责）。密码学基建挪用 `main/account/CloudOfflineRuntime.ts` 那份：`node:crypto` 的 Ed25519
-  单发验签、规范化 JSON 载荷、SPKI 公钥。
+  storage 层职责）。键排序使用 Core `stableStringify`，Mod 域负责 `node:crypto` 的 Ed25519
+  单发验签、签名载荷和 SPKI 公钥。
 - **信任锚是内置公钥闭集**（`TrustedModSigningKeys`）：与租约的 TOFU 不同，mod 签名密钥不在闭集里一律拒
   ——「谁能给 marketplace-signed 背书」必须随包钉死，不能由产物自证。私钥只住仓外签发环境；
   默认从操作系统应用支持目录下的 `VelarOS Developer/Desktop/keys/invite-signing-key.pem` 读取，

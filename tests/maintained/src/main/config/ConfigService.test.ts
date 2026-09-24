@@ -1,14 +1,16 @@
 import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/model'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { DefaultChatConfig } from '../../../../../src/shared/constants/config'
 
-import {
-  ConfigNormalizer,
-  type ConfigStoreShape,
-} from '../../../../../src/main/config/Normalizer'
-import { ConfigService } from '../../../../../src/main/config/Service'
+import { createConfigNormalizer } from '../../../../../src/main/platform/application/services/ConfigNormalizer'
+import type { ConfigStoreShape } from '../../../../../src/main/platform/domain/types/ConfigTypes'
+import { createConfigService } from '../../../../../src/main/platform/application/services/ConfigService'
+import { createConfigStore } from '../../../../../src/main/platform/application/state/ConfigStore'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 class MemoryConfigStore {
@@ -46,7 +48,7 @@ function createInjectedProviderStore(): {
   modelProviders: ReturnType<typeof createTestModelProviderCollection>
 } {
   const modelProviders = createTestModelProviderCollection([InjectedProviderManifest])
-  const defaults = new ConfigNormalizer(modelProviders).defaultStore
+  const defaults = createConfigNormalizer(modelProviders).defaultStore
   const injectedProvider = modelProviders.requireOperationalManifest(InjectedProviderId)
   return {
     modelProviders,
@@ -71,11 +73,11 @@ function createInjectedProviderStore(): {
   }
 }
 
-void describe('ConfigService provider-script availability', () => {
+void describe('ConfigServiceApi provider-script availability', () => {
   void test('disables an unavailable injected provider without erasing the pending chat choice', () => {
     const { store, modelProviders } = createInjectedProviderStore()
 
-    new ConfigService(store, modelProviders, { isProviderScriptAvailable: () => false })
+    createConfigService(store, modelProviders, { isProviderScriptAvailable: () => false })
 
     assert.equal(store.value.chat.provider, InjectedProviderId)
     assert.equal(store.value.chat.model, InjectedProviderManifest.defaultModel)
@@ -86,7 +88,7 @@ void describe('ConfigService provider-script availability', () => {
       false
     )
     assert.equal(
-      store.value.system.providerRuntimeConfigs.find(({ provider }) => provider === 'velar')
+      store.value.system.providerRuntimeConfigs.find(({ provider }) => provider === 'velaros')
         ?.enabled,
       true
     )
@@ -95,7 +97,7 @@ void describe('ConfigService provider-script availability', () => {
   void test('keeps a provider available when its provider script is injected', () => {
     const { store, modelProviders } = createInjectedProviderStore()
 
-    new ConfigService(store, modelProviders, {
+    createConfigService(store, modelProviders, {
       isProviderScriptAvailable: (provider) => provider === InjectedProviderId,
     })
 
@@ -111,7 +113,7 @@ void describe('ConfigService provider-script availability', () => {
   void test('selects an installed provider script as the persisted chat default', () => {
     const { store, modelProviders } = createInjectedProviderStore()
     store.value.chat = structuredClone(DefaultChatConfig)
-    const service = new ConfigService(store, modelProviders, {
+    const service = createConfigService(store, modelProviders, {
       isProviderScriptAvailable: (provider) => provider === InjectedProviderId,
     })
 
@@ -127,19 +129,19 @@ void describe('ConfigService provider-script availability', () => {
   })
 })
 
-void describe('ConfigNormalizer web workspace sub-agent model', () => {
-  void test('defaults website agent dispatch to Auto', () => {
-    const normalizer = new ConfigNormalizer(createTestModelProviderCollection())
+void describe('ConfigNormalizerApi web workspace sub-agent model', () => {
+  void test('leaves website agent dispatch disabled until configured', () => {
+    const normalizer = createConfigNormalizer(createTestModelProviderCollection())
     const normalized = normalizer.normalizeStore({})
 
     assert.deepEqual(normalized.system.auxiliaryModels.webAgentDispatch, {
-      provider: 'chat-config',
+      provider: '',
       model: '',
     })
   })
 
   void test('preserves an explicit provider and model selection', () => {
-    const normalizer = new ConfigNormalizer(createTestModelProviderCollection())
+    const normalizer = createConfigNormalizer(createTestModelProviderCollection())
     const normalized = normalizer.normalizeStore({
       system: {
         auxiliaryModels: {
@@ -156,4 +158,63 @@ void describe('ConfigNormalizer web workspace sub-agent model', () => {
       model: 'gpt-5.5',
     })
   })
+})
+
+test('provider registration pending at startup retains its runtime configuration', () => {
+  const { store } = createInjectedProviderStore()
+  const expected = structuredClone(
+    store.value.system.providerRuntimeConfigs.find(
+      ({ provider }) => provider === InjectedProviderId
+    )
+  )
+  const providers = createTestModelProviderCollection()
+  createConfigService(store, providers)
+  assert.equal(store.value.chat.provider, InjectedProviderId)
+  assert.deepEqual(
+    store.value.system.providerRuntimeConfigs.find(
+      ({ provider }) => provider === InjectedProviderId
+    ),
+    expected
+  )
+})
+
+test('normalizing disk writes cannot re-enable a selected but unavailable provider script', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'velaros-provider-settings-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const initial = createInjectedProviderStore()
+  const store = createConfigStore({
+    filePath: join(directory, 'settings.json'),
+    normalizer: createConfigNormalizer(initial.modelProviders),
+    isWritable: () => true,
+  })
+  store.writeStore(initial.store.value)
+  const service = createConfigService(store, initial.modelProviders, {
+    isProviderScriptAvailable: () => false,
+  })
+  assert.equal(service.chatConfig.provider, InjectedProviderId)
+  assert.equal(service.systemConfig.providerRuntimeConfigs.find(
+    ({ provider }) => provider === InjectedProviderId
+  )?.enabled, false)
+  service.systemConfig = { ...service.systemConfig, thinkingDepth: 'deep' }
+  assert.equal(store.store.system.providerRuntimeConfigs.find(
+    ({ provider }) => provider === InjectedProviderId
+  )?.enabled, false)
+})
+
+test('one broken settings subscriber does not prevent the next subscriber from updating', async () => {
+  const { store, modelProviders } = createInjectedProviderStore()
+  const service = createConfigService(store, modelProviders)
+  service.onSystemConfigChanged(() => {
+    throw new Error('subscriber failed')
+  })
+  const changes: string[] = []
+  service.onSystemConfigChanged((previous, next) => {
+    changes.push(`${previous.thinkingDepth}:${next.thinkingDepth}`)
+  })
+  assert.doesNotThrow(() => {
+    service.systemConfig = { ...service.systemConfig, thinkingDepth: 'deep' }
+  })
+  assert.deepEqual(changes, ['balanced:deep'])
+  assert.equal(store.value.system.thinkingDepth, 'deep')
+  assert.throws(() => service.getConfigByKeyPublic('__proto__'))
 })

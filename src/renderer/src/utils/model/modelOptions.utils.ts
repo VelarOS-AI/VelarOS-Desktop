@@ -1,11 +1,9 @@
+import { modelCatalog } from '@velaros-ai/model/catalog'
 import { isBlank, isEmpty, isFalse } from '@velaros-ai/core'
 import {
   CustomModelProviderIds,
-  isOpenRouterCompatibleProvider,
   OllamaProviderId,
   OpenRouterFreeModelId,
-  resolveOllamaChatModel,
-  resolveOllamaVisibleChatModels,
 } from '@velaros-ai/model/catalog'
 import type {
   AgentProviderRuntimeConfig,
@@ -206,7 +204,7 @@ export function getCloudManagedModelSelectionValue(
   useCase?: CloudManagedModelUseCase,
   sessionModel?: string
 ): string {
-  if (managedModel.providerId === 'velar')
+  if (managedModel.providerId === 'velaros')
     return getVelarManagedModelSelectionValue(managedModel, useCase, sessionModel)
 
   const candidates = [
@@ -227,7 +225,7 @@ export function parseCloudManagedModelOptionValue(
   providerId: CloudManagedModelProviderId,
   value: string
 ): string | undefined {
-  return providerId === 'velar'
+  return providerId === 'velaros'
     ? parseVelarManagedModelOptionValue(value)
     : value.trim() || undefined
 }
@@ -237,7 +235,7 @@ function buildCloudManagedModelOptions(
   t: Translate,
   useCase?: CloudManagedModelUseCase
 ): ModelSelectOption[] {
-  return managedModel.providerId === 'velar'
+  return managedModel.providerId === 'velaros'
     ? buildVelarManagedModelOptions(managedModel, t, useCase)
     : buildVelarDevManagedModelOptions(managedModel, t)
 }
@@ -259,7 +257,7 @@ function createModelSelectOption(
       disabled: isFalse(injectedModel.available),
     }
 
-  if (isOpenRouterCompatibleProvider(provider) && model === OpenRouterFreeModelId)
+  if (modelCatalog.isOpenRouterCompatible(provider) && model === OpenRouterFreeModelId)
     return {
       value: model,
       label: t('settings.openRouterFreeDebugLabel'),
@@ -301,7 +299,7 @@ function isProviderRuntimeSelectableInChat(
 
   const manifest = getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs)
   if (runtimeConfig.provider === OllamaProviderId && manifest.apiKeyOptional) {
-    const configuredModel = resolveOllamaChatModel() || runtimeConfig.defaultModel.trim()
+    const configuredModel = modelCatalog.resolveOllamaChatModel() || runtimeConfig.defaultModel.trim()
     return (
       !isBlank(runtimeConfig.baseURL) &&
       !isBlank(configuredModel) &&
@@ -472,7 +470,7 @@ export function buildAvailableProviderModelOptions({
       const providerCatalog = providerCatalogs[preset.id]
       const modelValues =
         preset.id === OllamaProviderId
-          ? resolveOllamaVisibleChatModels(defaultModel, selectedProviderModel)
+          ? modelCatalog.resolveOllamaVisibleChatModels(defaultModel, selectedProviderModel)
           : [
               shouldIncludeRuntimeDefaultModel(preset.id, defaultModel) ? defaultModel : '',
               ...getDesktopVisibleProviderModels(

@@ -231,7 +231,6 @@ export {
   architectureChecks,
   browserCompositionBoundary,
   capabilityOwnershipBoundary,
-  centralizedRuntimeConfig,
   memoryProductBoundary,
   modelProviderBindings,
   rendererPortablePackageBoundary,

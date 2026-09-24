@@ -10,17 +10,15 @@
  * 探针、真实产流、审批、中止与 reattach 都经方言适配器；driver 只持有同一条会话的
  * CLI/SDK 进程生命周期。Claude Code 现有稳定的 `auth status`，因此探针可区分未登录与就绪。
  */
-import {
-  type CliProbeResult,
-  type CliRunner,
-  probeCliTarget,
-  runCliCommand,
-} from '@main/ports/cli'
+import type { CliRunner } from '@main/platform/domain/types/CliTypes'
+import { cliService } from '@main/platform/bootstrap/assembly/Services'
+import { AppError } from '@velaros-ai/core/error'
 import { toNullable } from '@velaros-ai/core'
 
 import { createEngineDialectAdapter } from './dialects'
 import { EngineLocalizedAppError } from './engineLocalizedText'
 import type {
+  CliProbeResult,
   EngineApprovalVerdict,
   EngineDescriptor,
   EngineDialectAdapter,
@@ -78,7 +76,7 @@ export class EngineDriver {
 
   constructor(
     public readonly descriptor: EngineDescriptor,
-    private readonly runner: CliRunner = runCliCommand
+    private readonly runner: CliRunner = (request) => cliService.run(request)
   ) {}
 
   public get engineId(): EngineDescriptor['id'] {
@@ -96,8 +94,8 @@ export class EngineDriver {
    *
    * 纯组合：引擎统一使用 missing/error/available/unauthenticated/ready 这一套探针状态。
    */
-  public async probe(): Promise<EngineProbeReport> {
-    const probe = await probeCliTarget(this.descriptor.connector, this.runner)
+  public async probe(signal?: AbortSignal): Promise<EngineProbeReport> {
+    const probe = await this.probeCli(signal)
     return {
       engineId: this.descriptor.id,
       engineName: this.descriptor.name,
@@ -107,6 +105,53 @@ export class EngineDriver {
       versionOutput: toNullable(probe.versionOutput),
       error: toNullable(probe.error),
       guidance: resolveGuidance(this.descriptor, probe),
+    }
+  }
+
+  private async probeCli(signal?: AbortSignal): Promise<CliProbeResult> {
+    const connector = this.descriptor.connector
+    const base = { targetId: connector.id, executable: connector.executable }
+    const version = await this.probeCommand(connector.probe?.versionArgs ?? ['--version'], signal)
+    if (!version.ok) return {
+      ...base, available: false, authStatus: 'unknown',
+      status: version.missing ? 'missing' : 'error', versionOutput: version.output, error: version.error,
+    }
+    if (!connector.probe?.authArgs) return {
+      ...base, available: true, authStatus: 'unknown', status: 'available', versionOutput: version.output,
+    }
+    const auth = await this.probeCommand(connector.probe.authArgs, signal)
+    return {
+      ...base, available: true, authStatus: auth.ok ? 'authenticated' : 'unauthenticated',
+      status: auth.ok ? 'ready' : 'unauthenticated', versionOutput: version.output,
+      authOutput: auth.output, error: auth.error,
+    }
+  }
+
+  private async probeCommand(args: readonly string[], signal?: AbortSignal): Promise<{
+    ok: boolean; missing?: boolean; output?: string; error?: string
+  }> {
+    const connector = this.descriptor.connector
+    try {
+      const result = await this.runner({
+        targetId: connector.id, executable: connector.executable, args,
+        cwd: connector.defaultCwd, env: connector.defaultEnv,
+        timeoutMs: connector.probe?.timeoutMs ?? 10_000, signal,
+      })
+      const output = `${result.stdout}${result.stderr}`
+      const ok = result.exitCode === 0 && !result.timedOut && !result.aborted && !result.cleanupIncomplete
+      return {
+        ok, output,
+        error: ok ? undefined : result.timedOut ? 'CLI command timed out.' : result.aborted
+          ? 'CLI command was cancelled.' : result.cleanupIncomplete
+            ? 'CLI process cleanup could not be confirmed.' : output || `exit code ${result.exitCode}`,
+      }
+    } catch (error) {
+      signal?.throwIfAborted()
+      return {
+        ok: false,
+        missing: error instanceof Error && 'code' in error && error.code === 'ENOENT',
+        error: AppError.getMessage(error),
+      }
     }
   }
 
@@ -130,7 +175,7 @@ export class EngineDriver {
         'en-US': `${this.descriptor.name} has no login command VelarOS can run for you; follow the guidance in a terminal.`,
       })
 
-    await this.runner({
+    const result = await this.runner({
       targetId: connector.id,
       executable: connector.executable,
       args: loginArgs,
@@ -138,7 +183,14 @@ export class EngineDriver {
       timeoutMs: EngineLoginTimeoutMs,
       signal,
     })
-    return this.probe()
+    signal?.throwIfAborted()
+    if (result.aborted) throw new DOMException('CLI login was cancelled.', 'AbortError')
+    if (result.timedOut || result.cleanupIncomplete)
+      throw new EngineLocalizedAppError('EXECUTION_FAILED', {
+        'zh-CN': result.timedOut ? 'CLI 登录超时。' : 'CLI 登录进程尚未确认完成清理。',
+        'en-US': result.timedOut ? 'CLI login timed out.' : 'CLI login process cleanup could not be confirmed.',
+      })
+    return this.probe(signal)
   }
 
   /** 起一轮。返回归一化流；WAL 与互斥由 EngineSessionService 负责，driver 只管跑。 */

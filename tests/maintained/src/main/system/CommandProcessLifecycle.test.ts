@@ -3,24 +3,19 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { CommandHelper } from '@main/host/commands/CommandHelper'
-import { CommandProcessRunner } from '@main/host/commands/ProcessRunner'
+import type { CommandShellResolver } from '@main/kernel/commands/ProcessRunner'
+import { CommandProcessRunner } from '@main/kernel/commands/ProcessRunner'
 
-class FixtureHelper extends CommandHelper {
-  constructor(
-    private readonly source: string,
-    private readonly beforeReady?: () => void
-  ) {
-    super()
-  }
-  override async getShellSpec(): ReturnType<CommandHelper['getShellSpec']> {
+function fixtureShell(source: string, beforeReady?: () => void): CommandShellResolver {
+  return async () => {
     await Promise.resolve()
-    this.beforeReady?.()
+    beforeReady?.()
     return {
       file: process.execPath,
-      args: ['-e', this.source],
+      args: ['-e', source],
       env: { ...process.env },
       shell: {
+        env: { ...process.env },
         kind: 'posix',
         name: 'fixture',
         shellPath: process.execPath,
@@ -36,7 +31,7 @@ class FixtureHelper extends CommandHelper {
 test('foreground and background cancellation during readiness prevent launch', async () => {
   const controller = new AbortController()
   const runner = new CommandProcessRunner(
-    new FixtureHelper('throw new Error("should never launch")', () =>
+    fixtureShell('throw new Error("should never launch")', () =>
       controller.abort(new Error('cancelled before ready'))
     )
   )
@@ -47,7 +42,6 @@ test('foreground and background cancellation during readiness prevent launch', a
       env: {},
       timeoutMs: 1_000,
       outputLogPrefix: 'cancel',
-      timerName: 'cancel',
       sandbox: { mode: 'off' },
       abortSignal: controller.signal,
     }),
@@ -59,7 +53,6 @@ test('foreground and background cancellation during readiness prevent launch', a
       cwd: process.cwd(),
       env: {},
       logPath: join(tmpdir(), 'must-never-open.log'),
-      unsupportedMessage: 'unused',
       sandbox: { mode: 'off' },
       abortSignal: controller.signal,
     }),
@@ -70,7 +63,7 @@ test('foreground and background cancellation during readiness prevent launch', a
 test('background completion reports final exit and capture after the log is closed', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'velaros-background-completion-'))
   const runner = new CommandProcessRunner(
-    new FixtureHelper("process.stdout.write('完成🙂');process.exitCode=7")
+    fixtureShell("process.stdout.write('完成🙂');process.exitCode=7")
   )
   let complete!: (
     value: Parameters<
@@ -86,7 +79,6 @@ test('background completion reports final exit and capture after the log is clos
       cwd: process.cwd(),
       env: {},
       logPath: join(directory, 'output.log'),
-      unsupportedMessage: 'unused',
       sandbox: { mode: 'off' },
       onCompletion: complete,
     })
@@ -105,14 +97,13 @@ test('background completion reports final exit and capture after the log is clos
 
 test('background spawn failure cannot return an accepted running PID', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'velaros-background-spawn-error-'))
-  const runner = new CommandProcessRunner(new FixtureHelper('process.exit(0)'))
+  const runner = new CommandProcessRunner(fixtureShell('process.exit(0)'))
   try {
     const result = await runner.launchBackground({
       command: 'fixture',
       cwd: join(directory, 'missing'),
       env: {},
       logPath: join(directory, 'output.log'),
-      unsupportedMessage: 'unused',
       sandbox: { mode: 'off' },
     })
     assert.equal(result.success, false)
@@ -129,7 +120,7 @@ test('foreground stdin delivers Unicode and NUL exactly and closes empty or omit
     const source =
       "process.stdin.setEncoding('utf8');let value='';process.stdin.on('data',chunk=>value+=chunk);process.stdin.on('end',()=>process.stdout.write(value))"
     for (const stdin of [undefined, '', '路径/中文.ts\0literal\\n🙂\r\n'.repeat(512)]) {
-      const runner = new CommandProcessRunner(new FixtureHelper(source))
+      const runner = new CommandProcessRunner(fixtureShell(source))
       const result = await runner.runForeground({
         command: 'stdin fixture',
         cwd: directory,
@@ -138,7 +129,6 @@ test('foreground stdin delivers Unicode and NUL exactly and closes empty or omit
         timeoutMs: 5000,
         outputLogPrefix: 'stdin',
         outputLogDir: directory,
-        timerName: 'stdin',
         maxOutputChars: 65536,
         sandbox: { mode: 'off' },
       })
@@ -159,7 +149,7 @@ test('foreground early exit and spawn failure settle safely while large stdin is
   try {
     for (const exitCode of [0, 7]) {
       const runner = new CommandProcessRunner(
-        new FixtureHelper(`process.stdout.write('done');process.exit(${exitCode})`)
+        fixtureShell(`process.stdout.write('done');process.exit(${exitCode})`)
       )
       const result = await runner.runForeground({
         command: 'early exit fixture',
@@ -169,7 +159,6 @@ test('foreground early exit and spawn failure settle safely while large stdin is
         timeoutMs: 5000,
         outputLogPrefix: 'stdin-exit',
         outputLogDir: directory,
-        timerName: 'stdin-exit',
         sandbox: { mode: 'off' },
       })
       assert.equal(result.exitCode, exitCode)
@@ -179,7 +168,7 @@ test('foreground early exit and spawn failure settle safely while large stdin is
       assert.equal(result.spawnError, null)
       assert.equal(result.cleanupIncomplete, false)
     }
-    const runner = new CommandProcessRunner(new FixtureHelper('process.exit(0)'))
+    const runner = new CommandProcessRunner(fixtureShell('process.exit(0)'))
     const failed = await runner.runForeground({
       command: 'spawn failure fixture',
       cwd: join(directory, 'missing'),
@@ -188,7 +177,6 @@ test('foreground early exit and spawn failure settle safely while large stdin is
       timeoutMs: 5000,
       outputLogPrefix: 'stdin-failure',
       outputLogDir: directory,
-      timerName: 'stdin-failure',
       sandbox: { mode: 'off' },
     })
     assert.equal(failed.success, false)

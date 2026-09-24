@@ -19,7 +19,7 @@ import { isModShellNativeTierTrusted } from '@velaros/ipc'
 import {
   createDesktopAgentModPackReader,
   DesktopAgentModPackStore,
-} from '../../../../../src/main/storage/kernel/AgentModPackStore'
+} from '../../../../../src/main/kernel/storage/AgentModPackStore'
 
 const ManifestFileName = 'velaros.mod.json'
 

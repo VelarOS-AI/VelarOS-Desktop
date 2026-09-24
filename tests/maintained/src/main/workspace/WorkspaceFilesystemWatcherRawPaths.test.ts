@@ -16,7 +16,6 @@ void describe('filesystem watcher raw path observers', () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-watcher-raw-'))
     const watcher = new WorkspaceFilesystemWatcher(
       {} as never,
-      { addTouches: () => undefined } as never,
       async () => undefined,
       () => undefined
     )

@@ -38,10 +38,9 @@ agent 执行的可观测数据从 **散落的多条通道**（renderer 会话记
 | C4 | control-plane run-plan ledger `ControlPlaneLedgerEntry{source,action,reason}` | `AgentRunPlanner` / `AgentRunPlanLedger` | **纯内存/每回合**；搭 C1 载荷出核 | get_debug full 投影、debug 下载包 | **收敛** → policy span（source/action/reason 一一映射） |
 | C5 | 注意力 replay `ContextAttentionReplayRecord{routeId,mode,budget,fingerprint,decisions[]}` | `ProviderRequestCompiler` | 磁盘 JSONL `<root>/context-replays/<sess>.jsonl`，2MB/24 文件上限 | 离线 CLI `context:replay` / `context:benchmark` | model span 子 span/attributes；离线 CLI 改读账本投影（阶段 C） |
 | C6 | 注意力 outcome 回学 `ContextAttentionBlockOutcome` | `ContextRetrievalService` → `ContextAttentionSessionRegistry`（LRU 128） | **纯内存**，下一回合读回；重启即丢 | 路由 stage 自身（运行时反馈闭环） | **保留为运行时机制**；旁路镜像 memory span 只写不读（D4，阶段 C） |
-| C7 | StreamSnapshots（增量 delta + 有序 `ChatStreamEvent`，带 sequence） | `StreamBridge` 旁路写 `chatStreamSnapshotStore` | **纯内存主进程**，终态后 2min TTL | `useChatStreamSnapshotRecovery`（重连/刷新重放） | **保留为实时 UI 恢复**；持久重放侧靠账本补位（阶段 C） |
-| C8 | get_debug 拉取投影（compact/full turn + 治理 context + ledgerRead） | `chat/Service.handleLoadSessionDebug`（读 `session.turnContexts` 磁盘权威） | 无自有状态，现拉现投 | hook 客户端、debug 下载、agent-lab | **重定向** → 读 span 账本装配（阶段 C） |
+| C7 | `platform/streaming/StreamRecoveryStore`（增量 delta + 有序 `ChatStreamEvent`，带 sequence） | `StreamBridge` 与后台任务写应用持有的恢复存储 | 每会话 `archive/stream-recovery-v1.jsonl`，落盘后交付；产品快照保存确认后裁剪 | `useChatStreamSnapshotRecovery`（重连/刷新重放） | 产品流持久恢复；重启修复中断运行，应用退出等待日志关闭 |
+| C8 | get_debug 拉取投影（compact/full turn + 治理 context + executionSpans） | `chat/Service.handleLoadSessionDebug`（读 `session.turnContexts` 磁盘权威） | 无自有状态，现拉现投 | hook 客户端、debug 下载、agent-lab | **重定向** → 读 span 账本装配（阶段 C） |
 | C9 | agent-lab 全量归档 = `get_debug{full}` 的磁盘包装 | `@velaros-ai/agent-lab` 的 Velar Hooks Driver | `artifacts/agent-lab/<jobId>/<runId>/report.json` | 包内 report / statistics / certification | 消费者不改，随 C8 重定向自动受益（阶段 C） |
-| C10 | `SessionLedgerReadAssembler` 遥测（drift 计数器） | `chat/ledger/SessionLedgerReadAssembler` | 内存计数器 | get_debug `ledgerRead` | **收敛** → policy/diagnostic span（阶段 C） |
 
 **三大重叠面（同一事实被多算/多带）**：①C8/C9 是 C1 的磁盘冻结，同一 `turnContexts` 事实存三份；
 ②token/char 事实算 2~4 遍（`systemPromptChars`×2、tool-schema token×4、成本 provider 侧与客户端重算两份）；
@@ -164,10 +163,10 @@ kernel wire 面当初立快照锁就是这个理由，agent 面同理。
    遥测通道（`QueryTurn` 的 `turn:null` 是子 Agent 无界面轮次轴的既有语义）**不动**——C2 的结构性修复是新观测层
    提供了双通道所缺的「确定 turn 的单一 usage 之家」，legacy 通道随会话权威搬迁在阶段 C 退役。
 
-4. **宿主挂载**：`src/main/execution/Runtime.ts`（`createExecutionRuntime`）装配
+4. **宿主挂载**：`src/main/legacy/execution/Runtime.ts`（`createLegacyExecutionRuntime`）装配
    `LedgerExecutionSpanScopeFactory`（`resolveLedgerPath` = `storagePathService.getExecutionSpanLedgerPath`，
    数据根下 `storage/chat/execution-spans/` 与会话账本 `ledger/` 平行分区），注入 `SoloStreamLoop`；dispose 时
-   `close()` 排空句柄。`ChatLedgerMirror` 不动。
+   `close()` 排空句柄。
 
 ### 阶段 C·片 1（已完成）—— span 富化 + get_debug 观测面重定向
 
@@ -263,7 +262,7 @@ span——那需 scope 穿过 dispatcher，耦合更重）。复用现 run/turn/
   单源化。
 - **legacy usageTelemetry 通道退役**：随 renderer 会话权威搬迁（WS2）拆除双通道，客户端成本重算降级为兜底。
 - **D3 脱敏层**（裁决点）：审计文件若要出机，按 memory `Sanitizer` 同源加密钥态裁剪。
-- **C5 replay 离线 CLI 改读账本投影**；**C7 StreamSnapshots 持久重放侧靠账本补位**。
+- **C5 replay 离线 CLI 改读账本投影**；**C7 产品流持久重放由 StreamRecoveryStore 的 JSONL 与快照确认共同维护**。
 - **保留/轮转策略**：对齐 C5 的 2MB/24 文件先例给执行账本 + prompt 审计侧信道接裁剪轮转。
 - **UI 执行时间线**（Ring3）：`@velaros-ai/ui/conversation` 组装件读 span 树渲染时间线，走壳层沙箱边界。
 

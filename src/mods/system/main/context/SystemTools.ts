@@ -1,7 +1,6 @@
 import { resolve } from 'node:path'
-import { isNotUndefined } from '@velaros-ai/core'
 
-import { assertUnattendedShellCommandAllowed } from '../../../../main/agent/context/UnattendedToolPolicy'
+import { assertUnattendedShellCommandAllowed } from '../../../../main/agent/unattended/UnattendedToolPolicy'
 import type { ToolContext } from '../../../../main/tools/ToolTypes'
 import type { SystemDomainService } from '../domain/Service'
 import type { SystemNotificationService } from '../notifications/SystemNotificationService'
@@ -11,7 +10,6 @@ interface BuildSystemToolContextArgs {
   sessionId: string
   systemDomainService: SystemDomainService
   systemNotificationService?: Pick<SystemNotificationService, 'send'>
-  hostSandbox?: ToolContext['hostSandbox']
   allowBackgroundCommands: boolean
   /**
    * 本次执行是否无人值守（后台定时任务）。
@@ -29,7 +27,7 @@ class SystemToolContext {
     const { abortSignal, sessionId, systemDomainService } = args
 
     return {
-      resolveCommandCwd: (cwd) => resolve(cwd ?? args.hostSandbox?.current.root ?? process.cwd()),
+      resolveCommandCwd: (cwd) => resolve(cwd ?? process.cwd()),
       globalSearch: (options, searchAbortSignal) =>
         systemDomainService.globalSearch(sessionId, options, searchAbortSignal ?? abortSignal),
       listProcesses: (options) => systemDomainService.listProcesses(options),
@@ -53,14 +51,9 @@ class SystemToolContext {
       // 炸出去，`.catch()` 风格的调用方接不住。async 把它归一成 rejection，与签名一致。
       runCommand: async (command: string, options, allowDangerous, commandAbortSignal) => {
         assertUnattendedShellCommandAllowed(args.unattended, command)
-        const cwd = options?.cwd ?? args.hostSandbox?.current.root
-        const commandOptions = { ...options, sessionId }
-        if (isNotUndefined(cwd)) {
-          commandOptions.cwd = cwd
-        }
         return systemDomainService.runCommand(
           command,
-          commandOptions,
+          { ...options, sessionId },
           allowDangerous,
           commandAbortSignal ?? abortSignal
         )

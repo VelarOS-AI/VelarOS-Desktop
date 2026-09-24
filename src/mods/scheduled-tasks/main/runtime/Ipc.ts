@@ -16,8 +16,7 @@ import type {
 } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
-import { IpcEndpoint } from '../../../../main/ipc/Base'
-import { typedIpc } from '../../../../main/ipc/TypedIpc'
+import { IpcEndpoint, typedIpc } from '../../../../main/platform/adapters/ipc'
 
 import type { ScheduledTaskService } from './ScheduledTaskService'
 import type { ScheduleRuleGenerator } from './ScheduleRuleGenerator'

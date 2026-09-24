@@ -21,12 +21,12 @@ const VelarService: CloudVelarManagedModelConfig = {
   enabled: false,
   unavailableReason: 'disabled',
   access: 'admin-authorized',
-  providerId: 'velar',
+  providerId: 'velaros',
   displayName: 'VelarOS',
   managed: true,
   protocol: 'openai-chat-completions',
   endpointPath: '/v1/model',
-  defaultModel: 'velar/auto',
+  defaultModel: 'velaros/auto',
   routePolicy: { selectedTier: 'balance', tiers: [], models: [] },
   models: [],
 }
@@ -45,7 +45,7 @@ const DevService: CloudVelarDevManagedModelConfig = {
 function buildSettingsOptions(managedModels: readonly CloudManagedModelConfig[]) {
   return buildProviderSettingsOptions({
     presets: listDesktopModelProviderPresets(),
-    selectedProvider: 'velar',
+    selectedProvider: 'velaros',
     providerRuntimeConfigs: [],
     includeDebugProviders: false,
     managedModels,
@@ -96,7 +96,7 @@ void describe('injected provider model availability', () => {
 void describe('Cloud service availability in model settings', () => {
   void test('disables the closed VelarOS service while keeping VelarOS-Dev selectable', () => {
     const options = buildSettingsOptions([VelarService, DevService])
-    const velar = options.find((option) => option.value === 'velar')
+    const velar = options.find((option) => option.value === 'velaros')
     const dev = options.find((option) => option.value === 'velar-dev')
 
     assert.equal(velar?.label, 'VelarOS')
@@ -104,7 +104,7 @@ void describe('Cloud service availability in model settings', () => {
     assert.equal(velar?.description, 'settings.modelProviderServiceDisabled')
     assert.equal(dev?.label, 'VelarOS-Dev')
     assert.equal(dev?.disabled, false)
-    assert.equal(isProviderSettingsSelectionEnabled('velar', options), false)
+    assert.equal(isProviderSettingsSelectionEnabled('velaros', options), false)
     assert.equal(isProviderSettingsSelectionEnabled('velar-dev', options), true)
     assert.equal(options.find((option) => option.value === 'openrouter')?.disabled, false)
   })
@@ -116,16 +116,16 @@ void describe('Cloud service availability in model settings', () => {
       { ...DevService, enabled: false, unavailableReason: 'disabled' },
     ])
 
-    assert.equal(isProviderSettingsSelectionEnabled('velar', before), false)
+    assert.equal(isProviderSettingsSelectionEnabled('velaros', before), false)
     assert.equal(isProviderSettingsSelectionEnabled('velar-dev', before), true)
-    assert.equal(isProviderSettingsSelectionEnabled('velar', after), true)
+    assert.equal(isProviderSettingsSelectionEnabled('velaros', after), true)
     assert.equal(isProviderSettingsSelectionEnabled('velar-dev', after), false)
     assert.equal(
       after.find((option) => option.value === 'velar-dev')?.description,
       'settings.modelProviderServiceDisabled'
     )
     assert.notEqual(
-      after.find((option) => option.value === 'velar')?.description,
+      after.find((option) => option.value === 'velaros')?.description,
       'settings.modelProviderServiceDisabled'
     )
   })
@@ -139,19 +139,19 @@ void describe('Cloud service availability in model settings', () => {
     const unexplainedDisabled = buildSettingsOptions([{ ...DevService, enabled: false }])
 
     assert.equal(
-      devOnly.some((option) => option.value === 'velar'),
+      devOnly.some((option) => option.value === 'velaros'),
       false
     )
     assert.equal(isProviderSettingsSelectionEnabled('velar-dev', devOnly), true)
     assert.equal(
-      missing.some((option) => option.value === 'velar'),
+      missing.some((option) => option.value === 'velaros'),
       false
     )
     assert.equal(
       missing.some((option) => option.value === 'velar-dev'),
       false
     )
-    assert.equal(isProviderSettingsSelectionEnabled('velar', missing), false)
+    assert.equal(isProviderSettingsSelectionEnabled('velaros', missing), false)
     assert.equal(isProviderSettingsSelectionEnabled(ProviderId, devOnly), false)
     assert.equal(
       unauthorized.some((option) => option.value === 'velar-dev'),

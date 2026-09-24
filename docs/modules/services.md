@@ -4,15 +4,16 @@
 
 旧 services 目录模型已退场。当前 service/façade 按能力就地放置：
 
-- Chat：`src/main/chat/Service.ts`、`ExecutionCoordinator.ts`
-- Config：`src/main/config/Service.ts`
-- Knowledge：`../VelarOS-Platform/packages/memory/src/knowledge/**`（产品域）、`src/main/knowledge/{Service,Runtime}.ts`（宿主接入）
+- Chat：`src/main/platform/application/services/ChatService.ts`、`src/main/platform/application/runtime/ConversationRuntime.ts`
+- History：`src/main/platform/history/impl/HistoryService.ts`，管理保存、读取、删除与退出回执；观察端口由组合根注入
+- Config：`src/main/platform/config/impl/ConfigService.ts`
+- Knowledge：`@velaros-ai/memory/knowledge`（现有安装包）、`src/main/legacy/knowledge/{KnowledgeService,runtime}.ts`（宿主接入）
 - Memory：`../VelarOS-Platform/packages/memory/src/**`（产品域）、`src/mods/memory/main/Runtime.ts`（Memory Mod 的 Desktop 接入）
-- Model：`src/main/model/Service.ts`、`packages/model/src/ModelRequestClient.ts`、`packages/model/src/AiSdkModelRequestTransport.ts`（`@velaros-ai/model` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/model`）
+- Model：`src/main/platform/model/ModelService.ts`、`packages/model/src/impl/requests/ModelRequestClient.ts`、`packages/model/src/impl/requests/AiSdkModelRequestTransport.ts`（`@velaros-ai/model` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/model`）
 - System：`src/mods/system/main/**`
 - Tools：`src/main/tools/Service.ts`
 - 聊天页项目面：`src/mods/project/main/project/Service.ts`
-- Solo/sub-agent execution：`@velaros-ai/agent` 提供 `SoloExecutionService`、`ExecutionService` 与 `SubAgentDispatcher`，Desktop 在 `src/main/execution/Runtime.ts` 统一装配。
+- Solo/sub-agent execution：`@velaros-ai/agent` 提供 `SoloExecutionService`、`ExecutionService` 与 `SubAgentDispatcher`，Desktop 在 `src/main/legacy/execution/Runtime.ts` 统一装配。
 
 ## 职责
 
@@ -33,9 +34,9 @@
 ```text
 chat/Ipc.ts
   -> ChatService.handleSend()
-  -> ChatExecutionCoordinator.run()
-  -> SoloExecutionService
-  -> ExecutionService
+  -> SessionExecutionRouter.resolve()
+  -> ConversationRuntime
+  -> Platform session.submit()
 ```
 
 ```text
@@ -47,7 +48,7 @@ workspace/Ipc.ts
 
 ```text
 system/Ipc.ts
-  -> DesktopSpaceService / DesktopBrowserService / ProjectGitService / ProjectGitBranchService
+  -> WorkspaceRootService / AttachmentService / DesktopBrowserService / ProjectGitService / ProjectGitBranchService
   -> SystemDomainService / WorkspaceDomainService / ElectronBrowserRuntime
 ```
 

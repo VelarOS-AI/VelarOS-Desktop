@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 
@@ -9,9 +10,8 @@ import type {
   ProjectSandboxCreateInput,
 } from '@velaros-ai/project'
 
-import { storageRealpathSync } from '../../../../main/storage/core/FileSystem'
-import { storagePathService } from '../../../../main/storage/core/PathService'
-import { withTempScratchDir } from '../../../../main/storage/core/TempScratch'
+import { storagePathService } from '../../../../main/platform/bootstrap/assembly/SharedResources'
+import { withProjectTemporaryDirectory } from '../storage/temporaryDirectory'
 import { RuntimeWorkspaceStore } from '../RuntimeWorkspaceStore'
 import { GitShadowSnapshotEngine } from '../snapshot/GitShadowSnapshotEngine'
 
@@ -31,7 +31,7 @@ class ProjectSandboxService {
   ) {}
 
   public async createSandbox(input: ProjectSandboxCreateInput): Promise<ProjectSandbox> {
-    const sourceRoot = storageRealpathSync(resolve(input.sourceRoot))
+    const sourceRoot = realpathSync(resolve(input.sourceRoot))
     const id = `sandbox-${randomUUID()}`
     const createdAt = Date.now()
     const checkpoint = await this.gitEngine.capture({
@@ -71,7 +71,7 @@ class ProjectSandboxService {
   }
 
   public async collectChanges(sandbox: ProjectSandbox): Promise<ProjectSandboxChanges> {
-    return withTempScratchDir('velaros-sandbox-index-', async (dir) => {
+    return withProjectTemporaryDirectory('velaros-sandbox-index-', async (dir) => {
       const env = { GIT_INDEX_FILE: join(dir, 'index') }
       await this.git.run(sandbox.root, ['read-tree', 'HEAD'], env)
       await this.git.run(sandbox.root, ['add', '-A'], env)

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { safeFetch } from '@velaros-ai/agent'
 import { AppError } from '@velaros-ai/core/error'
 
-import { storagePathService } from '../../../../main/storage/core/PathService'
+import { storagePathService } from '../../../../main/platform/bootstrap/assembly/SharedResources'
 import type { GeneratedMediaKind, ProviderBinaryResult } from '../contracts'
 
 const MaximumBytes = Object.freeze({

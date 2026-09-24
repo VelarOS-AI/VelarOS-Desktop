@@ -2,7 +2,6 @@ import type {
   ChatStreamEvent,
   StreamToolResultEffects,
   ToolCallBlock,
-  TurnContextDelta,
   UserActionCard,
   UserActionCardAction,
 } from '@velaros-ai/agent/protocol'
@@ -25,7 +24,6 @@ import type {
   ToolCallBlock as ConversationToolCallBlock,
   ToolCategoryId as ConversationToolCategoryId,
   ToolPermission as ConversationToolPermission,
-  TurnContextDelta as ConversationTurnContextDelta,
   UserActionCard as ConversationUserActionCard,
   UserActionCardAction as ConversationUserActionCardAction,
   UserActionCardActionIcon as ConversationUserActionCardActionIcon,
@@ -52,8 +50,8 @@ import type {
  * 两侧**独立演进**，所以边界必须有一层显式投影；组件里直接消费宿主类型 = 把包锁死在宿主版本上。
  *
  * ## 投影方向：白名单过滤，不是断言
- * 每个闭集（工具分类 / 执行阶段 / 角色 / 权限 / 卡片图标 / turn-context 来源）都配一张 `Set` +
- * 谓词：**不认识的值一律丢弃或回落**（图标回落 `info`，未知来源的 chip 整条剔除），而不是 cast
+ * 每个闭集（工具分类 / 执行阶段 / 角色 / 权限 / 卡片图标）都配一张 `Set` +
+ * 谓词：**不认识的值一律丢弃或回落**（图标回落 `info`），而不是 cast
  * 进去。判据是失败方向：包侧对未知枚举没有兜底分支，混进去会在渲染期抛错炸整条消息；丢弃只损失
  * 一个装饰。**新增枚举值时必须同时更新这里的 Set**，否则新值会静默消失（这是本文件唯一的定期维护点）。
  *
@@ -172,16 +170,6 @@ const ConversationRoleIds = new Set<NonNullable<ConversationWorkerThread['roleId
   'primary-agent',
 ])
 
-const ConversationTurnContextSourceIds = new Set<
-  NonNullable<ConversationChatMessage['turnContext']>['chips'][number]['sourceId']
->([
-  'workspace.filesystem-touches',
-  'workspace.project-roots',
-  'task.lifecycle',
-  'browser.manual-activity',
-  'browser.current-page',
-  'memory.recall',
-])
 
 const ConversationUserActionCardIcons = new Set<ConversationUserActionCardIcon>([
   'info',
@@ -247,14 +235,6 @@ function isConversationRoleId(
   return ConversationRoleIds.has(value as NonNullable<ConversationWorkerThread['roleId']>)
 }
 
-function isConversationTurnContextSourceId(
-  value: string
-): value is NonNullable<ConversationChatMessage['turnContext']>['chips'][number]['sourceId'] {
-  return ConversationTurnContextSourceIds.has(
-    value as NonNullable<ConversationChatMessage['turnContext']>['chips'][number]['sourceId']
-  )
-}
-
 /**
  * flagged task 卡片上的来源空间：组件库自持一份**三值闭集**（project/browser/system），宿主的
  * 空间全集比它宽（受启用门控的 engine 空间等）。闭集外的值回落 `null`——卡片少一个来源标签，
@@ -298,17 +278,6 @@ export function projectToolPermissionsForConversationUi(
   return permissions.filter((permission): permission is ConversationToolPermission =>
     ConversationToolPermissions.has(permission as ConversationToolPermission)
   )
-}
-
-export function projectTurnContextDeltasForConversationUi(
-  deltas: readonly TurnContextDelta[]
-): ConversationTurnContextDelta[] {
-  const projected: ConversationTurnContextDelta[] = []
-  for (const delta of deltas) {
-    if (!isConversationTurnContextSourceId(delta.sourceId)) continue
-    projected.push({ ...delta, sourceId: delta.sourceId })
-  }
-  return projected
 }
 
 function projectUserActionCardActionForUi(
@@ -519,35 +488,14 @@ function projectProductConversationBlockForUi(
   throw new TypeError(`Unsupported conversation block: ${String(block)}`)
 }
 
-function projectTurnContextForUi(
-  turnContext: NonNullable<ProductConversationMessage['turnContext']>
-): NonNullable<ConversationChatMessage['turnContext']> {
-  const observedThrough: NonNullable<
-    ConversationChatMessage['turnContext']
-  >['receipt']['observedThrough'] = {}
-
-  for (const [sourceId, cursor] of Object.entries(turnContext.receipt.observedThrough)) {
-    if (cursor && isConversationTurnContextSourceId(sourceId)) observedThrough[sourceId] = cursor
-  }
-
-  return {
-    receipt: {
-      ...turnContext.receipt,
-      observedThrough,
-    },
-    chips: turnContext.chips.flatMap((chip) =>
-      isConversationTurnContextSourceId(chip.sourceId)
-        ? [{ sourceId: chip.sourceId, label: chip.label }]
-        : []
-    ),
-  }
-}
-
 /**
  * 投影按源消息对象缓存：会话状态按不可变方式更新，没变的消息沿用同一个投影对象。消息气泡按
  * 引用判等——每次重建会话视图都新建投影，会让整段对话随每个 token 重画一遍。
  */
-const ProjectedConversationMessages = new WeakMap<ProductConversationMessage, ConversationChatMessage>()
+const ProjectedConversationMessages = new WeakMap<
+  ProductConversationMessage,
+  ConversationChatMessage
+>()
 
 export function projectProductConversationMessageForUi(
   message: ProductConversationMessage
@@ -559,7 +507,9 @@ export function projectProductConversationMessageForUi(
   return projected
 }
 
-function buildConversationMessageForUi(message: ProductConversationMessage): ConversationChatMessage {
+function buildConversationMessageForUi(
+  message: ProductConversationMessage
+): ConversationChatMessage {
   return {
     id: message.id,
     role: message.role,
@@ -569,7 +519,6 @@ function buildConversationMessageForUi(message: ProductConversationMessage): Con
     blocks: message.blocks.map(projectProductConversationBlockForUi),
     attachments: message.attachments,
     browserElementSelections: message.browserElementSelections,
-    turnContext: message.turnContext ? projectTurnContextForUi(message.turnContext) : undefined,
     serialized: message.serialized,
     serializedStoredInWorkspace: message.serializedStoredExternally,
     guidanceStatus: message.guidanceStatus,
@@ -657,12 +606,6 @@ export function restoreConversationMessageForProduct(
     blocks: message.blocks.map(restoreConversationBlockForProduct),
     attachments: message.attachments,
     browserElementSelections: message.browserElementSelections,
-    turnContext: message.turnContext
-      ? {
-          receipt: message.turnContext.receipt,
-          chips: message.turnContext.chips,
-        }
-      : undefined,
     serialized: message.serialized,
     serializedStoredExternally: message.serializedStoredInWorkspace,
     guidanceStatus: message.guidanceStatus,
@@ -722,13 +665,13 @@ export function projectConversationWorkerThreadForUi(
     nodeId: thread.nodeId,
     title: thread.title,
     agentName: thread.agentName,
+    customAgentName: null,
     roleId: thread.roleId && isConversationRoleId(thread.roleId) ? thread.roleId : null,
     phase: thread.phase && isConversationTeamExecutionPhase(thread.phase) ? thread.phase : null,
     status: thread.status,
     workspaceTarget: thread.workspaceTarget,
     dag: thread.dag,
     subagentType: thread.subagentType,
-    customAgentName: thread.customAgentName,
     mode: thread.mode,
     model: thread.model,
     startedAt: thread.startedAt,
@@ -754,11 +697,7 @@ export function restoreConversationWorkerThreadForProduct(
 export function projectConversationRuntimeForUi(
   runtime: ChatRuntimeState
 ): ConversationRuntimeView {
-  const conversationCards = runtime.conversationCards.map((item) =>
-    item.kind === 'handoff-suggestion'
-      ? { ...item, card: projectUserActionCardForConversationUi(item.card) }
-      : item
-  )
+  const conversationCards = runtime.conversationCards
   const runtimeView = {
     status: runtime.status,
     verification: runtime.verification,

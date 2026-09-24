@@ -1,9 +1,5 @@
 import { memo, useCallback, useEffect, useMemo } from 'react'
 import type {
-  ActiveContextGovernanceDecision,
-  ActiveContextGovernanceReport,
-  ActiveContextGovernanceSuggestion,
-  ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
   StreamExecutionGraphPayload,
 } from '@velaros-ai/agent/protocol'
@@ -50,13 +46,6 @@ interface ChatDebugPanelProps {
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
-  retrievalIndexDiagnostics?: LooseOptional<ChatContextRetrievalIndexDiagnostics>
-  activeContextGovernanceReport?: LooseOptional<ActiveContextGovernanceReport>
-  pendingGovernanceSuggestionIds?: string[]
-  onApplyGovernanceDecision?: (
-    suggestion: ActiveContextGovernanceSuggestion,
-    decision: ActiveContextGovernanceDecision
-  ) => void | Promise<any>
   onRestoreContextView?: (viewId: string) => void | Promise<any>
 }
 
@@ -83,10 +72,6 @@ export const ChatDebugPanel = memo(
     lastContextUsageEstimate = null,
     contextView = null,
     contextViews = [],
-    retrievalIndexDiagnostics = null,
-    activeContextGovernanceReport = null,
-    pendingGovernanceSuggestionIds = [],
-    onApplyGovernanceDecision,
     onRestoreContextView,
   }: ChatDebugPanelProps): ReactElement => {
     const { locale } = useI18n()
@@ -123,8 +108,6 @@ export const ChatDebugPanel = memo(
             lastContextUsageEstimate,
             contextView,
             contextViews,
-            retrievalIndexDiagnostics,
-            activeContextGovernanceReport,
             debugTraces: {
               network: networkEntries,
               ipc: ipcEvents,
@@ -134,7 +117,6 @@ export const ChatDebugPanel = memo(
           })
         ),
       [
-        activeContextGovernanceReport,
         activeModule,
         consoleEntries,
         contextView,
@@ -144,7 +126,6 @@ export const ChatDebugPanel = memo(
         locale,
         logRecords,
         networkEntries,
-        retrievalIndexDiagnostics,
         sessionId,
         snapshot,
       ]
@@ -177,10 +158,6 @@ export const ChatDebugPanel = memo(
             lastContextUsageEstimate={lastContextUsageEstimate}
             contextView={contextView}
             contextViews={contextViews}
-            retrievalIndexDiagnostics={retrievalIndexDiagnostics}
-            activeContextGovernanceReport={activeContextGovernanceReport}
-            pendingGovernanceSuggestionIds={pendingGovernanceSuggestionIds}
-            onApplyGovernanceDecision={onApplyGovernanceDecision}
             onRestoreContextView={onRestoreContextView}
             collectorsEnabled
           />

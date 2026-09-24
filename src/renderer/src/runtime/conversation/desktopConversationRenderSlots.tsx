@@ -86,16 +86,6 @@ const renderConversationCardContent = (
   if (modContent) return modContent
 
   switch (content.kind) {
-    // 转交建议卡是渲染层自有卡（非模型产出）：typed kind 声明身份，onResolve 定向回传。
-    case 'handoff-suggestion':
-      return (
-        <UserActionCard
-          block={{ type: 'user-action-card', card: content.card }}
-          sessionId={content.sessionId}
-          onActionComplete={content.onResolve}
-          onOpenArtifact={content.onOpenArtifact}
-        />
-      )
     case 'preflight-action':
       return (
         <UserActionCard

@@ -3,7 +3,7 @@
 // ## 补的是什么账
 // 注册表原先只用权限做**可见性**过滤：没通过权限检查的工具不进模型工具列表。但所有进入执行的
 // 工具拿到的是**同一个完整 `ToolContext`**——里面明摆着 `system`（含 runCommand）、`computer`
-// （桌面控制）、`hostSandbox`（子沙箱）、`browser`、`project`。于是一个只声明了 `memory:read`
+// （桌面控制）、`browser`、`project`。于是一个只声明了 `memory:read`
 // 的 mod 工具，它的 `execute` 仍然能直接 `ctx.system.runCommand(...)`。声明层做得再细，传参层
 // 一把梭，整套权限就退化成**设置页上的 UI 标签**，而不是能力边界。
 //
@@ -44,15 +44,12 @@ const ToolCapabilitySlotNames = [
   'project',
   'workspaceSandbox',
   'memory',
-  'knowledge',
   'feedback',
   'browser',
   'promptFeatures',
   'office',
   'scheduling',
   'computer',
-  'governance',
-  'hostSandbox',
   'system',
 ] as const
 
@@ -124,14 +121,12 @@ const PermissionCapabilitySlotGrants: Readonly<Record<string, ToolCapabilitySlot
     workspaceSandbox: 'full',
     office: 'full',
     system: 'full',
-    hostSandbox: 'full',
   },
   'process:exec:unsafe': {
     project: 'full',
     workspaceSandbox: 'full',
     office: 'full',
     system: 'full',
-    hostSandbox: 'full',
   },
   'system:open': { system: ['openPath', 'revealPath', 'openApplication'] },
   // network 只授予反馈上报通道。浏览器整族能力由 browser:control 或 browser-* 类别授予——
@@ -140,13 +135,11 @@ const PermissionCapabilitySlotGrants: Readonly<Record<string, ToolCapabilitySlot
   'browser:control': { browser: 'full' },
   'memory:read': {
     memory: MemoryReadMembers,
-    knowledge: ['getDiagnostics', 'searchKnowledge', 'ensureWorkspaceSynced'],
   },
-  'memory:write': { memory: 'full', knowledge: 'full' },
+  'memory:write': { memory: 'full' },
   'screen:capture': { computer: ComputerReadMembers },
   'input:control': { computer: 'full' },
-  'agent:execute': { scheduling: 'full', governance: 'full' },
-  'agent:tools': { governance: 'full' },
+  'agent:execute': { scheduling: 'full' },
 }
 
 /** browser 七页共享同一域能力，逐个列出而不是前缀匹配——类别是开放集，前缀匹配等于给 mod 留后门。 */
@@ -172,10 +165,7 @@ const CategoryCapabilitySlotGrants: Readonly<Record<string, ToolCapabilitySlotGr
   },
   // 方案评审要读用户给的方案文档；浏览器空间下该文档经 browser 工作区读取。
   planning: { browser: ['isActive', 'readFile'] },
-  'agent-control': { governance: 'full' },
   memory: { memory: ['describeBackend'] },
-  // 知识工具用工程根做作用域键，只需要根路径，不需要整个 project 文件 API。
-  knowledge: { project: ['getRootPath'] },
   office: { office: ['hasProjectRoot', 'project'] },
   scheduling: { scheduling: 'full' },
   'computer-control': { computer: ['ensureAvailable'] },
@@ -363,16 +353,6 @@ function scopedSlotOverrides(
           slot
         )
       )
-  }
-  if (slot === 'knowledge' && !identity.permissions.includes('memory:write')) {
-    const sync = Reflect.get(target, 'ensureWorkspaceSynced')
-    // 搜索零命中时允许维护派生索引缓存；强制重建仍属于 memory:write。
-    if (typeof sync === 'function')
-      overrides.set('ensureWorkspaceSynced', (root: string, options?: { force?: boolean }) => {
-        if (options?.force)
-          return denyCapabilityAccess(identity, slot, 'ensureWorkspaceSynced.force')
-        return sync.call(target, root)
-      })
   }
   return overrides
 }

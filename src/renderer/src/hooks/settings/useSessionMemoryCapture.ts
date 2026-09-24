@@ -9,7 +9,6 @@ interface SessionMemoryCaptureControl {
   state: Nullable<SessionMemoryCaptureState>
   pending: boolean
   error: Nullable<string>
-  setRecallEnabled: (enabled: boolean) => Promise<void>
   /** 选择与全局默认一致时清除会话覆盖值。 */
   setEnabled: (enabled: boolean) => Promise<void>
 }
@@ -53,7 +52,7 @@ export function useSessionMemoryCapture(sessionId: string): SessionMemoryCapture
       }
     }
     void refresh()
-    const unsubscribe = rendererIpc.chat.onTurnContextChanged((event) => {
+    const unsubscribe = rendererIpc.settings.onSessionMemoryCaptureChanged((event) => {
       if (event.sessionId === sessionId) void refresh()
     })
     return () => {
@@ -63,17 +62,15 @@ export function useSessionMemoryCapture(sessionId: string): SessionMemoryCapture
   }, [scope, sessionId, t])
 
   const update = useCallback(
-    async (kind: 'capture' | 'recall', enabled: boolean): Promise<void> => {
+    async (enabled: boolean): Promise<void> => {
       const request = ++scope.request
       const state = view.scope === scope ? view.state : null
-      const globalEnabled =
-        (kind === 'recall' ? state?.globalRecallEnabled : state?.globalEnabled) ?? true
+      const globalEnabled = state?.globalEnabled ?? true
       setView({ scope, state, pending: true, error: null })
       try {
         const result = await rendererIpc.settings.setSessionMemoryCapture(
           sessionId,
-          enabled === globalEnabled ? null : enabled,
-          kind
+          enabled === globalEnabled ? null : enabled
         )
         if (scope.active && currentScope.current === scope && request === scope.request)
           setView({
@@ -104,7 +101,6 @@ export function useSessionMemoryCapture(sessionId: string): SessionMemoryCapture
     state: currentView.state,
     pending: currentView.pending,
     error: currentView.error,
-    setEnabled: (enabled) => update('capture', enabled),
-    setRecallEnabled: (enabled) => update('recall', enabled),
+    setEnabled: update,
   }
 }

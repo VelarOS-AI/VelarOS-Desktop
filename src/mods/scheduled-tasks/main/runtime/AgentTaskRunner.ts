@@ -1,3 +1,4 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 /**
  * AgentScheduledTaskRunner — 定时任务的具体执行器。
  *
@@ -11,7 +12,6 @@
  * NOTE（未验证）：实时模型执行链路无法在无 Electron 运行时下端到端验证；
  * 此处只保证「构造配置 + 调用 SoloExecutionService + 全量兜底」在类型与防御层面正确。
  */
-import type { WorkspaceRootService } from '@mods/project/main/domain'
 import type { SoloExecutionService } from '@velaros-ai/agent'
 import {
   ExecutionEventBus,
@@ -33,20 +33,20 @@ import { ScheduledTaskSessionPrefix } from '@velaros/ipc'
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import type { AgentRunnerConfig } from '../../../../main/agent/AgentRunner'
+import type { DesktopAgentRunnerConfig } from '../../../../main/agent/unattended/AgentConfig'
 import {
   createDesktopAgentModelSelection,
   hasDesktopAgentModelSelection,
-} from '../../../../main/agent/DesktopAgentConfig'
+} from '../../../../main/agent/unattended/AgentConfig'
 import { UnattendedRunTranscriptRecorder } from '../../../../main/agent/unattended/UnattendedRunTranscriptRecorder'
 import type {
   UnattendedTaskChatStreamReceipt,
   UnattendedTaskChatStreamSink,
 } from '../../../../main/agent/unattended/UnattendedTaskChatStream'
 import { resolveUnattendedRunToolPolicy } from '../../../../main/agent/unattended/UnattendedTaskToolPolicy'
-import type { ConfigService } from '../../../../main/config/Service'
-import type { ExecutionChatConfigResolver } from '../../../../main/model/ExecutionChatConfig'
-import type { StorageCommitReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
+import type { ConfigServiceApi } from '../../../../main/platform/application/services/ConfigService'
+import type { ExecutionChatConfigResolver } from '../../../../main/platform/domain/rules/ModelExecutionChatConfig'
+import type { StorageCommitReceipt } from '../../../../main/platform/domain/types/StorageTypes'
 import type { ToolBrowserRuntimeApi } from '../../../../main/tools/ToolTypes'
 import type { ScheduledTaskLedgerStore } from '../storage/ScheduledTaskLedgerStore'
 import type { ScheduledTaskTranscriptStore } from '../storage/ScheduledTaskTranscriptStore'
@@ -67,7 +67,7 @@ const ScheduledTaskTerminatedDetail = '定时任务运行已被终止。'
 interface AgentScheduledTaskRunnerOptions {
   resolveExecutionChatConfig: ExecutionChatConfigResolver
   workspaceRootService?: Pick<
-    WorkspaceRootService,
+    WorkspaceRootServiceApi,
     'runWithRootOverride' | 'runWithBrowserWorkspace' | 'getBrowserSiteContext'
   >
   browserRuntime?: Pick<ToolBrowserRuntimeApi, 'openPage' | 'closeSession'>
@@ -90,7 +90,7 @@ export class AgentScheduledTaskRunner {
 
   constructor(
     private readonly soloExecutionService: SoloExecutionService,
-    private readonly configService: ConfigService,
+    private readonly configService: ConfigServiceApi,
     /** transcript 存储；提供时把每次运行的执行流写到单文件供回放。 */
     private readonly transcriptStore: ScheduledTaskTranscriptStore | undefined,
     private readonly options: AgentScheduledTaskRunnerOptions
@@ -488,13 +488,13 @@ export class AgentScheduledTaskRunner {
   }
 
   /**
-   * 从 chatConfig + 系统配置组装一份最小可用的 {@link AgentRunnerConfig}。
+   * 从 chatConfig + 系统配置组装一份最小可用的 {@link DesktopAgentRunnerConfig}。
    *
-   * 只复制 {@link ChatExecutionCoordinator} 中无头执行真正需要的子集：模型凭据、
+   * 只装配后台任务执行需要的配置子集：模型凭据、
    * 工作区上下文、unattended surface 与精确工具白名单（`UnattendedTaskToolPolicy`）。
    * sessionId / abortController / execution 由 SoloExecutionService 内部补齐。
    */
-  private buildAgentConfig(task: ScheduledTask): AgentRunnerConfig {
+  private buildAgentConfig(task: ScheduledTask): DesktopAgentRunnerConfig {
     const chatConfig = this.options.resolveExecutionChatConfig(
       this.configService.chatConfig,
       this.configService.systemConfig,
@@ -553,7 +553,9 @@ export class AgentScheduledTaskRunner {
       lines.push(`关联工作区目录：${task.workspaceRoot}`)
     }
     if (task.lastRunStatus === 'interrupted') {
-      lines.push('上次运行的实际结果未确认。本次由用户重新发起；先核对当前状态与已发生的变更，避免重复执行已有副作用的操作。')
+      lines.push(
+        '上次运行的实际结果未确认。本次由用户重新发起；先核对当前状态与已发生的变更，避免重复执行已有副作用的操作。'
+      )
     }
     const executionModes = normalizeExecutionModes(task.executionModes)
     if (isExecutionModeActive('plan', executionModes)) lines.push('计划模式：已开启')

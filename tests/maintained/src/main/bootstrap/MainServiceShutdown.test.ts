@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createMainServiceShutdown } from '../../../../../src/main/bootstrap/MainServiceShutdown'
+import { createMainServiceShutdown } from '../../../../../src/main/platform/bootstrap/runtime/Lifecycle'
 
 test('an early service error still drains execution, closes storage, and reports every failure', async () => {
   const calls: string[] = []

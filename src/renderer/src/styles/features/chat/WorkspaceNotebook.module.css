@@ -1,0 +1,82 @@
+@reference "../../../index.css";
+
+.popover {
+  width: min(390px, calc(100vw - 32px));
+  padding: 0;
+  overflow: hidden;
+}
+
+.panel {
+  display: grid;
+  max-height: min(520px, calc(100vh - 92px));
+  grid-template-rows: auto minmax(0, auto) auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 16px 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+}
+
+.list {
+  display: grid;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.item {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px 13px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 58%, transparent);
+}
+
+.item:last-child {
+  border-bottom: 0;
+}
+
+.itemHeader {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.itemTitle {
+  min-width: 0;
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.content {
+  margin: 0;
+  color: color-mix(in srgb, var(--foreground) 82%, var(--muted-foreground));
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.confirmationActions {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.error {
+  margin: 0;
+  padding: 8px 16px 10px;
+  color: var(--destructive);
+  border-top: 1px solid color-mix(in srgb, var(--destructive) 20%, transparent);
+  background: color-mix(in srgb, var(--destructive) 5%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+}

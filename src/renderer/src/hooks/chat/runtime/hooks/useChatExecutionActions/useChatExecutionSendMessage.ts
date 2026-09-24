@@ -35,7 +35,12 @@ import {
   isAwaitingInputRunStatus,
   repairOrphanStreamingClaim,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import { chatStore, getChatState, setQueuedChatSubmissionsBySession, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
+import {
+  chatStore,
+  getChatState,
+  setQueuedChatSubmissionsBySession,
+  updateChatSession,
+} from '@hooks/chat/runtime/models/chatStore'
 import {
   chatStreamingStore,
   getChatStreamConsumer,
@@ -48,12 +53,7 @@ import type {
   ChatSession,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
-import { readTurnContextSnapshot } from '@hooks/chat/turncontext/useChatTurnContext'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
-import {
-  applyTurnContextFreezeToMessage,
-  freezeTurnContextForSend,
-} from '@utils/chat/turnContextFreeze'
 import { rendererIpc } from '@/ipc'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
@@ -192,310 +192,305 @@ type ChatExecutionSendMessage = (
 ) => Promise<boolean>
 
 /** 可注入外部副作用的发送用例；React 与回归测试使用同一条准入路径。 */
-export function createChatExecutionSendMessage({
-  locale, prepareSessionStreamStart, discardSessionStreamState, enqueueDeferredSubmission,
-  ensureSessionWorkspacePayloadsHydrated, markSessionStreaming, setPendingClientRequest,
-  handleExecutionFailureForSession, runWorkspaceMutationQueued,
-}: UseChatExecutionSendMessageParams, options: {
-  experimentalFeatures?: boolean
-  ports?: Partial<ChatExecutionSendPorts>
-} = {}): ChatExecutionSendMessage {
+export function createChatExecutionSendMessage(
+  {
+    locale,
+    prepareSessionStreamStart,
+    discardSessionStreamState,
+    enqueueDeferredSubmission,
+    ensureSessionWorkspacePayloadsHydrated,
+    markSessionStreaming,
+    setPendingClientRequest,
+    handleExecutionFailureForSession,
+    runWorkspaceMutationQueued,
+  }: UseChatExecutionSendMessageParams,
+  options: {
+    experimentalFeatures?: boolean
+    ports?: Partial<ChatExecutionSendPorts>
+  } = {}
+): ChatExecutionSendMessage {
   const ports: ChatExecutionSendPorts = {
-    prepareWorkspace: prepareWorkspaceForOutboundMessage, finalizePendingRunChanges,
+    prepareWorkspace: prepareWorkspaceForOutboundMessage,
+    finalizePendingRunChanges,
     captureCheckpoint: captureProjectCheckpoint,
-    deleteCheckpoints: deleteProjectCheckpoints, sendRequest: sendChatExecutionRequest,
-    provideGuidance: provideChatExecutionGuidance, provideInput: provideChatExecutionInput,
+    deleteCheckpoints: deleteProjectCheckpoints,
+    sendRequest: sendChatExecutionRequest,
+    provideGuidance: provideChatExecutionGuidance,
+    provideInput: provideChatExecutionInput,
     ...options.ports,
   }
   const send: ChatExecutionSendMessage = async (submission, target) => {
-      const state = getChatState()
-      const placeholder = chatStore.getState().placeholder?.session
-      const targetSessionId = target?.sessionId?.trim()
-      const currentSession = isPresent(target?.sessionId)
-        ? state.sessions.find((session) => session.id === targetSessionId) ??
-          (placeholder?.id === targetSessionId ? placeholder : undefined)
-        : getActiveSession(state) ?? placeholder
-      if (!currentSession) return false
-      const sessionId = currentSession.id
-      if (currentSession.runtime.status === 'stopping') return false
-      const normalizedText = submission.displayText.trim()
-      const effectiveWorkspaceRoot =
-        submission.workspaceRootOverride?.trim() || currentSession.rootPath
-      const sessionSpace =
-        submission.space ??
-        (effectiveWorkspaceRoot
-          ? WorkspaceSpaceKind.Project
-          : (currentSession.space ?? WorkspaceSpaceKind.Project))
-      const isSystemSpace = isUnboundSpace(sessionSpace)
-      // pureChatMode 与 space 解耦：纯聊天是独立开关（剥离提示特性/技能/agent），
-      // 与「在哪个工作区」无关。System 工作区默认仍是完整 Agent。
-      const pureChatMode =
-        submission.pureChatMode ??
-        (submission.workspaceRootOverride ? false : currentSession.pureChatMode)
-      const hasAttachments =
-        !isEmpty(submission.attachments) ||
-        (!!submission.serialized.imageAttachments &&
-          !isEmpty(submission.serialized.imageAttachments))
-      const hasSerializedText = !isEmpty(submission.serialized.textBlocks)
-      const shouldAppendUserMessage =
-        !isBlank(normalizedText) || hasAttachments || hasSerializedText
+    const state = getChatState()
+    const placeholder = chatStore.getState().placeholder?.session
+    const targetSessionId = target?.sessionId?.trim()
+    const currentSession = isPresent(target?.sessionId)
+      ? (state.sessions.find((session) => session.id === targetSessionId) ??
+        (placeholder?.id === targetSessionId ? placeholder : undefined))
+      : (getActiveSession(state) ?? placeholder)
+    if (!currentSession) return false
+    const sessionId = currentSession.id
+    if (currentSession.runtime.status === 'stopping') return false
+    const normalizedText = submission.displayText.trim()
+    const effectiveWorkspaceRoot =
+      submission.workspaceRootOverride?.trim() || currentSession.rootPath
+    const sessionSpace =
+      submission.space ??
+      (effectiveWorkspaceRoot
+        ? WorkspaceSpaceKind.Project
+        : (currentSession.space ?? WorkspaceSpaceKind.Project))
+    const isSystemSpace = isUnboundSpace(sessionSpace)
+    const hasAttachments =
+      !isEmpty(submission.attachments) ||
+      (!!submission.serialized.imageAttachments && !isEmpty(submission.serialized.imageAttachments))
+    const hasSerializedText = !isEmpty(submission.serialized.textBlocks)
+    const shouldAppendUserMessage = !isBlank(normalizedText) || hasAttachments || hasSerializedText
 
-      // 会话仍声称在跑（未过期的 stream claim）但底层流与缓冲都已不存在 → 孤儿声明，修复后放行发送。
-      const orphanStreamClaim =
-        !hasStaleStreamClaim(currentSession) &&
-        !isChatStreamActive(sessionId) &&
-        !chatStreamingStore.streamSessions.has(sessionId)
+    // 会话仍声称在跑（未过期的 stream claim）但底层流与缓冲都已不存在 → 孤儿声明，修复后放行发送。
+    const orphanStreamClaim =
+      !hasStaleStreamClaim(currentSession) &&
+      !isChatStreamActive(sessionId) &&
+      !chatStreamingStore.streamSessions.has(sessionId)
 
-      const sessionForStreamingChecks = orphanStreamClaim
-        ? repairOrphanStreamingClaim(currentSession)
-        : currentSession
+    const sessionForStreamingChecks = orphanStreamClaim
+      ? repairOrphanStreamingClaim(currentSession)
+      : currentSession
 
-      if (orphanStreamClaim) {
-        discardSessionStreamState(sessionId)
-        updateChatSession(sessionId, repairOrphanStreamingClaim)
-      }
+    if (orphanStreamClaim) {
+      discardSessionStreamState(sessionId)
+      updateChatSession(sessionId, repairOrphanStreamingClaim)
+    }
 
-      const activeWorkspaceContextStreamActive = isChatStreamActive(sessionId)
-      const streamClaimIsStale =
-        activeWorkspaceContextStreamActive && hasStaleStreamClaim(sessionForStreamingChecks)
+    const activeWorkspaceContextStreamActive = isChatStreamActive(sessionId)
+    const streamClaimIsStale =
+      activeWorkspaceContextStreamActive && hasStaleStreamClaim(sessionForStreamingChecks)
 
-      if (streamClaimIsStale) {
-        discardSessionStreamState(sessionId)
-        updateChatSession(sessionId, clearInactiveStreamingFlag)
-      }
+    if (streamClaimIsStale) {
+      discardSessionStreamState(sessionId)
+      updateChatSession(sessionId, clearInactiveStreamingFlag)
+    }
 
-      if (
-        hasStaleUserAbortForFreshSend(
-          sessionForStreamingChecks,
-          wasChatStreamUserAborted(sessionId)
-        )
-      ) {
-        getChatStreamConsumer(sessionId).resetToIdle()
-      }
+    if (
+      hasStaleUserAbortForFreshSend(sessionForStreamingChecks, wasChatStreamUserAborted(sessionId))
+    ) {
+      getChatStreamConsumer(sessionId).resetToIdle()
+    }
 
-      const hasActiveStream = activeWorkspaceContextStreamActive && !streamClaimIsStale
-      if (submission.isGuidance && !hasActiveStream) return false
-      if (hasActiveStream && !isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
-        if (!shouldAppendUserMessage) return false
+    const hasActiveStream = activeWorkspaceContextStreamActive && !streamClaimIsStale
+    if (submission.isGuidance && !hasActiveStream) return false
+    if (hasActiveStream && !isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
+      if (!shouldAppendUserMessage) return false
 
-        if (activeWorkspaceContextStreamActive && submission.isGuidance) {
-          const message = createUserMessage(
-            submission,
-            normalizedText,
-            'sent',
-            resolveLatestMessageRunScope(sessionForStreamingChecks.messages)
-          )
-          const [serializedGuidance] = serializeMessages([message])
-          if (!serializedGuidance) return false
-
-          try {
-            await ports.provideGuidance({ sessionId, message: serializedGuidance })
-            updateChatSession(sessionId, (session) => applyGuidanceAcceptedToSession(session, message))
-            return true
-          } catch (error) {
-            updateChatSession(sessionId, (session) => session.runtime.lastRunStartedAt === currentSession.runtime.lastRunStartedAt
-              ? { ...session, runtime: { ...session.runtime, lastError: formatChatErrorMessage(AppError.from(error), locale) } } : session)
-            return false
-          }
-        }
-
+      if (activeWorkspaceContextStreamActive && submission.isGuidance) {
         const message = createUserMessage(
           submission,
           normalizedText,
-          optionalWhenLazy(submission.isGuidance, () => 'pending'),
-          createRunScope()
+          'sent',
+          resolveLatestMessageRunScope(sessionForStreamingChecks.messages)
         )
-        enqueueDeferredSubmission({
-          id: message.id,
-          sessionId,
-          message,
-          submission,
-        })
-        return true
-      }
-
-      if (isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
-        if (isBlank(normalizedText)) return false
-
-        const userMessage: ChatMessage = {
-          id: genId(),
-          role: 'user',
-          conversationKind: 'interaction-reply',
-          ...resolveLatestMessageRunScope(sessionForStreamingChecks.messages),
-          blocks: [makeTextBlock(normalizedText)],
-          timestamp: Date.now(),
-        }
-
-        updateChatSession(sessionId, (session) =>
-          applyAwaitingInputSubmitToSession(session, userMessage)
-        )
-        prepareSessionStreamStart(sessionId, {
-          htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(
-            sessionForStreamingChecks.promptFeatures
-          ),
-        })
-        markSessionStreaming(sessionId, true)
+        const [serializedGuidance] = serializeMessages([message])
+        if (!serializedGuidance) return false
 
         try {
-          await ports.provideInput({
-            sessionId,
-            answer: normalizedText,
-          })
+          await ports.provideGuidance({ sessionId, message: serializedGuidance })
+          updateChatSession(sessionId, (session) =>
+            applyGuidanceAcceptedToSession(session, message)
+          )
           return true
         } catch (error) {
-          handleExecutionFailureForSession(sessionId, error)
+          updateChatSession(sessionId, (session) =>
+            session.runtime.lastRunStartedAt === currentSession.runtime.lastRunStartedAt
+              ? {
+                  ...session,
+                  runtime: {
+                    ...session.runtime,
+                    lastError: formatChatErrorMessage(AppError.from(error), locale),
+                  },
+                }
+              : session
+          )
           return false
         }
       }
 
-      if (!shouldAppendUserMessage) return false
-
-      const continuesInterruptedRun =
-        shouldContinueInterruptedConversation(sessionForStreamingChecks)
-      const continuedRunScope = resolveLatestMessageRunScope(sessionForStreamingChecks.messages)
-
-      // 环境回合上下文冻结：同步读内存快照（发送路径零 IO），排除用户删掉的 delta，
-      // anchors 六条件判定后把最终文本追加进 serialized.textBlocks，receipt 随消息持久化。
-      const userMessageId = genId()
-      const turnContextFreeze = freezeTurnContextForSend({
-        snapshot: readTurnContextSnapshot(sessionId),
-        dismissedDeltaIds: submission.dismissedTurnContextDeltaIds ?? [],
-        space: sessionSpace,
-        contextViewId: toNullable(currentSession.contextView?.id),
-        history: currentSession.messages,
-        messageId: userMessageId,
-      })
-      const userMessage = applyTurnContextFreezeToMessage(
-        createUserMessage(
-          submission,
-          normalizedText,
-          optionalWhenLazy(submission.isGuidance || continuesInterruptedRun, () => 'sent'),
-          createRunScope(
-            genRunId(),
-            continuesInterruptedRun ? continuedRunScope.turnId : undefined
-          ),
-          userMessageId,
-          continuesInterruptedRun
-        ),
-        turnContextFreeze
+      const message = createUserMessage(
+        submission,
+        normalizedText,
+        optionalWhenLazy(submission.isGuidance, () => 'pending'),
+        createRunScope()
       )
-      const nextMessages = [...currentSession.messages, userMessage]
-      const requestPayload = serializeMessages(nextMessages)
+      enqueueDeferredSubmission({
+        id: message.id,
+        sessionId,
+        message,
+        submission,
+      })
+      return true
+    }
 
-      // 会话能力/模式粘性：省略时回落会话上次生效值；同时把本次生效值写回会话,
-      // 作为后续 hook send 省略 config 时的回落默认（「省略字段回落 session 默认」契约）。
-      const effectivePromptFeatures = pureChatMode
-        ? []
-        : (submission.promptFeatures ?? currentSession.promptFeatures)
-      const effectivePlanMode = pureChatMode
-        ? false
-        : (submission.planMode ?? currentSession.planMode)
+    if (isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
+      if (isBlank(normalizedText)) return false
 
+      const userMessage: ChatMessage = {
+        id: genId(),
+        role: 'user',
+        conversationKind: 'interaction-reply',
+        ...resolveLatestMessageRunScope(sessionForStreamingChecks.messages),
+        blocks: [makeTextBlock(normalizedText)],
+        timestamp: Date.now(),
+      }
+
+      updateChatSession(sessionId, (session) =>
+        applyAwaitingInputSubmitToSession(session, userMessage)
+      )
       prepareSessionStreamStart(sessionId, {
-        // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
-        htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(effectivePromptFeatures),
+        htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(
+          sessionForStreamingChecks.promptFeatures
+        ),
       })
       markSessionStreaming(sessionId, true)
-      updateChatSession(sessionId, (session) =>
-        applyOptimisticUserMessageToSession(
-          { ...session, promptFeatures: effectivePromptFeatures, planMode: effectivePlanMode },
-          userMessage
-        )
-      )
 
-      const stillPreparing = () => isCurrentPreparedSubmission(
-        getChatState().sessions.find((entry) => entry.id === sessionId), userMessage.id)
       try {
-        await ports.prepareWorkspace(sessionId, {
-          ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
-          activeWorkspaceContextRootPath: effectiveWorkspaceRoot,
-          activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
-          activeWorkspaceContextSpace: sessionSpace,
-          spaceSelectionApi: rendererIpc,
+        await ports.provideInput({
+          sessionId,
+          answer: normalizedText,
         })
+        return true
       } catch (error) {
-        if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
+        handleExecutionFailureForSession(sessionId, error)
         return false
       }
-      if (!stillPreparing()) return false
+    }
 
-      // 本回合开始前自动捕获工作区 + 对话边界检查点，用于之后的线性回退。
-      const checkpointId = genId()
-      const checkpointLabel = buildCheckpointLabel(
-        submission.summary || normalizedText,
-        userMessage.timestamp
+    if (!shouldAppendUserMessage) return false
+
+    const continuesInterruptedRun = shouldContinueInterruptedConversation(sessionForStreamingChecks)
+    const continuedRunScope = resolveLatestMessageRunScope(sessionForStreamingChecks.messages)
+
+    const userMessageId = genId()
+    const userMessage = createUserMessage(
+      submission,
+      normalizedText,
+      optionalWhenLazy(submission.isGuidance || continuesInterruptedRun, () => 'sent'),
+      createRunScope(genRunId(), continuesInterruptedRun ? continuedRunScope.turnId : undefined),
+      userMessageId,
+      continuesInterruptedRun
+    )
+    const nextMessages = [...currentSession.messages, userMessage]
+    const requestPayload = serializeMessages(nextMessages)
+
+    // 会话能力/模式粘性：省略时回落会话上次生效值；同时把本次生效值写回会话,
+    // 作为后续 hook send 省略 config 时的回落默认（「省略字段回落 session 默认」契约）。
+    const effectivePromptFeatures = submission.promptFeatures ?? currentSession.promptFeatures
+    const effectivePlanMode = submission.planMode ?? currentSession.planMode
+
+    prepareSessionStreamStart(sessionId, {
+      // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
+      htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(effectivePromptFeatures),
+    })
+    markSessionStreaming(sessionId, true)
+    updateChatSession(sessionId, (session) =>
+      applyOptimisticUserMessageToSession(
+        { ...session, promptFeatures: effectivePromptFeatures, planMode: effectivePlanMode },
+        userMessage
       )
-      // 绝对下标：分页会话的 messages 只是尾窗，用相对长度记边界会让回退选点整体偏移。
-      const checkpointBoundaryCount = resolveAbsoluteMessageIndex(
-        currentSession.messagePaging,
-        currentSession.messages.length
+    )
+
+    const stillPreparing = () =>
+      isCurrentPreparedSubmission(
+        getChatState().sessions.find((entry) => entry.id === sessionId),
+        userMessage.id
       )
-      let checkpointCapture: Awaited<ReturnType<typeof captureProjectCheckpoint>>
-      try {
-        checkpointCapture = await runWorkspaceMutationQueued(async () => {
-          // 上一轮若没等到收尾采集（采集失败、应用中途重启），先补采：它的账本要在这一轮开账前关掉。
-          await ports.finalizePendingRunChanges(sessionId)
-          // 这一轮的检查点同时开改动归属账本：收尾时「本轮改动」、回溯时撤回的都只认 Agent 的改动。
-          return ports.captureCheckpoint({
-            sessionId,
-            checkpointId,
-            label: checkpointLabel,
-            rootPath: effectiveWorkspaceRoot,
-            openRun: true,
-          })
-        })
-      } catch (error) {
-        if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
-        return false
-      }
-
-      if (!stillPreparing() || wasChatStreamUserAborted(sessionId)) {
-        void ports.deleteCheckpoints(sessionId, [
-          { checkpointId, snapshot: checkpointCapture.snapshot },
-        ])
-        return false
-      }
-
-      updateChatSession(sessionId, (session) =>
-        applySendStartToSession(session, nextMessages, submission.summary)
-      )
-      setPendingClientRequest(sessionId, requestPayload)
-
-      updateChatSession(sessionId, (session) => {
-        const { timeline, evicted } = appendCheckpoint(session.checkpoints, {
-          id: checkpointId,
-          label: checkpointLabel,
-          createdAt: userMessage.timestamp,
-          messageCount: checkpointBoundaryCount,
-          captureMessageCount: checkpointBoundaryCount,
-          cutoffTimestamp: userMessage.timestamp,
-          workspaceSnapshot: checkpointCapture.snapshot,
-          workspaceSupported: checkpointCapture.supported,
-          runChanges: checkpointCapture.supported ? { status: 'pending' } : undefined,
-        })
-        if (!isEmpty(evicted)) {
-          void ports.deleteCheckpoints(
-            sessionId,
-            evicted.map((entry) => ({
-              checkpointId: entry.id,
-              snapshot: entry.workspaceSnapshot,
-            }))
-          )
-        }
-        // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级检查点回退。
-        const sourceRoot =
-          effectiveWorkspaceRoot ||
-          session.workspaceSourceRoot ||
-          toNullable(first(checkpointCapture.snapshot.roots)?.root)
-        return { ...session, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
+    try {
+      await ports.prepareWorkspace(sessionId, {
+        ensureWorkspacePayloadsHydrated: ensureSessionWorkspacePayloadsHydrated,
+        activeWorkspaceContextRootPath: effectiveWorkspaceRoot,
+        activeWorkspaceContextBrowserSiteUrl: currentSession.browserSiteUrl,
+        activeWorkspaceContextSpace: sessionSpace,
+        spaceSelectionApi: rendererIpc,
       })
+    } catch (error) {
+      if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
+      return false
+    }
+    if (!stillPreparing()) return false
 
-      // 目标模式的最终生效值算一次，Velar 侧与引擎覆盖项共用——两处各算一次必然分家。
-      const effectiveGoalMode = isSystemSpace
-        ? false
-        : (submission.goalMode ?? currentSession.goalMode)
-      try {
-        await ports.sendRequest({
+    // 本回合开始前自动捕获工作区 + 对话边界检查点，用于之后的线性回退。
+    const checkpointId = genId()
+    const checkpointLabel = buildCheckpointLabel(
+      submission.summary || normalizedText,
+      userMessage.timestamp
+    )
+    // 绝对下标：分页会话的 messages 只是尾窗，用相对长度记边界会让回退选点整体偏移。
+    const checkpointBoundaryCount = resolveAbsoluteMessageIndex(
+      currentSession.messagePaging,
+      currentSession.messages.length
+    )
+    let checkpointCapture: Awaited<ReturnType<typeof captureProjectCheckpoint>>
+    try {
+      checkpointCapture = await runWorkspaceMutationQueued(async () => {
+        // 上一轮若没等到收尾采集（采集失败、应用中途重启），先补采：它的账本要在这一轮开账前关掉。
+        await ports.finalizePendingRunChanges(sessionId)
+        // 这一轮的检查点同时开改动归属账本：收尾时「本轮改动」、回溯时撤回的都只认 Agent 的改动。
+        return ports.captureCheckpoint({
+          sessionId,
+          checkpointId,
+          label: checkpointLabel,
+          rootPath: effectiveWorkspaceRoot,
+          openRun: true,
+        })
+      })
+    } catch (error) {
+      if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
+      return false
+    }
+
+    if (!stillPreparing() || wasChatStreamUserAborted(sessionId)) {
+      void ports.deleteCheckpoints(sessionId, [
+        { checkpointId, snapshot: checkpointCapture.snapshot },
+      ])
+      return false
+    }
+
+    updateChatSession(sessionId, (session) =>
+      applySendStartToSession(session, nextMessages, submission.summary)
+    )
+    setPendingClientRequest(sessionId, requestPayload)
+
+    updateChatSession(sessionId, (session) => {
+      const { timeline, evicted } = appendCheckpoint(session.checkpoints, {
+        id: checkpointId,
+        label: checkpointLabel,
+        createdAt: userMessage.timestamp,
+        messageCount: checkpointBoundaryCount,
+        captureMessageCount: checkpointBoundaryCount,
+        cutoffTimestamp: userMessage.timestamp,
+        workspaceSnapshot: checkpointCapture.snapshot,
+        workspaceSupported: checkpointCapture.supported,
+        runChanges: checkpointCapture.supported ? { status: 'pending' } : undefined,
+      })
+      if (!isEmpty(evicted)) {
+        void ports.deleteCheckpoints(
+          sessionId,
+          evicted.map((entry) => ({
+            checkpointId: entry.id,
+            snapshot: entry.workspaceSnapshot,
+          }))
+        )
+      }
+      // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级检查点回退。
+      const sourceRoot =
+        effectiveWorkspaceRoot ||
+        session.workspaceSourceRoot ||
+        toNullable(first(checkpointCapture.snapshot.roots)?.root)
+      return { ...session, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
+    })
+
+    // 目标模式的最终生效值算一次，Velar 侧与引擎覆盖项共用——两处各算一次必然分家。
+    const effectiveGoalMode = isSystemSpace
+      ? false
+      : (submission.goalMode ?? currentSession.goalMode)
+    try {
+      await ports.sendRequest({
         sessionId,
         workspaceRoot: effectiveWorkspaceRoot || undefined,
         messages: requestPayload,
@@ -512,16 +507,14 @@ export function createChatExecutionSendMessage({
           ...(effectivePlanMode ? ['plan'] : []),
         ]),
         space: sessionSpace,
-        pureChatMode,
         model: currentSession.selectedModel || undefined,
-        runProfile: pureChatMode
-          ? 'auto'
-          : submission.runProfile === 'expanded' && !options.experimentalFeatures
+        runProfile:
+          submission.runProfile === 'expanded' && !options.experimentalFeatures
             ? 'balanced'
             : submission.runProfile,
         reasoningLevel: submission.thinkingDepth,
         promptFeatures: effectivePromptFeatures,
-        selectedSkillIds: pureChatMode ? [] : submission.selectedSkillIds,
+        selectedSkillIds: submission.selectedSkillIds,
         agentSurfaceId: toNullable(submission.agentSurfaceId),
         developerContext: toNullable(submission.developerContext),
         // 外部引擎覆盖项：目标模式取**本次真正生效**的值（preflight 可能改过它），其余格
@@ -531,29 +524,41 @@ export function createChatExecutionSendMessage({
           goalMode: effectiveGoalMode,
           planMode: effectivePlanMode,
         }),
-        turnContextReceipt: toNullable(turnContextFreeze?.turnContext.receipt),
-        })
-        updateChatSession(sessionId, (session) => session.runtime.pendingSubmissionId === userMessage.id
-          ? { ...session, runtime: { ...session.runtime, pendingSubmissionId: undefined } } : session)
-        setQueuedChatSubmissionsBySession((queue) => resumeQueuedSubmissionsForSession(queue, sessionId))
-        return true
-      } catch (error) {
-        const latest = getChatState().sessions.find((entry) => entry.id === sessionId)
-        if (latest?.runtime.pendingSubmissionId !== userMessage.id) return false
-        setPendingClientRequest(sessionId, null)
-        if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
-        return false
-      }
+      })
+      updateChatSession(sessionId, (session) =>
+        session.runtime.pendingSubmissionId === userMessage.id
+          ? { ...session, runtime: { ...session.runtime, pendingSubmissionId: undefined } }
+          : session
+      )
+      setQueuedChatSubmissionsBySession((queue) =>
+        resumeQueuedSubmissionsForSession(queue, sessionId)
+      )
+      return true
+    } catch (error) {
+      const latest = getChatState().sessions.find((entry) => entry.id === sessionId)
+      if (latest?.runtime.pendingSubmissionId !== userMessage.id) return false
+      setPendingClientRequest(sessionId, null)
+      if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
+      return false
+    }
   }
   return async (submission, target) => {
-    try { return await send(submission, target) } catch (error) {
+    try {
+      return await send(submission, target)
+    } catch (error) {
       Log.tag('ChatSubmission').warn('聊天输入未被接收', { error })
       return false
     }
   }
 }
 
-export function useChatExecutionSendMessage(params: UseChatExecutionSendMessageParams): ChatExecutionSendMessage {
+export function useChatExecutionSendMessage(
+  params: UseChatExecutionSendMessageParams
+): ChatExecutionSendMessage {
   const featureAccess = useCloudFeatureAccess()
-  return useMemoizedFn(createChatExecutionSendMessage(params, { experimentalFeatures: featureAccess.experimentalFeatures }))
+  return useMemoizedFn(
+    createChatExecutionSendMessage(params, {
+      experimentalFeatures: featureAccess.experimentalFeatures,
+    })
+  )
 }

@@ -40,7 +40,7 @@ async function inspectBundle(root = process.cwd()) {
   const electronRoot = resolve(root, GeneratedDirectories.electron)
   const mainRoot = resolve(electronRoot, 'main')
   const rendererRoot = resolve(electronRoot, 'renderer')
-  const mainEntryPath = resolve(mainRoot, 'index.js')
+  const mainEntryPath = resolve(mainRoot, 'index.mjs')
   const rendererHtml = await readFile(resolve(rendererRoot, 'index.html'), 'utf8')
   const mainFiles = await listFiles(mainRoot)
   const rendererFiles = await listFiles(rendererRoot)
@@ -56,7 +56,7 @@ async function inspectBundle(root = process.cwd()) {
 
   return {
     mainEntry: (await stat(mainEntryPath)).size,
-    mainJavaScript: await totalBytes(mainFiles.filter((path) => extname(path) === '.js')),
+    mainJavaScript: await totalBytes(mainFiles.filter((path) => extname(path) === '.mjs')),
     rendererStartup: await totalBytes(startupFiles),
     rendererJavaScript: await totalBytes(rendererFiles.filter((path) => extname(path) === '.js')),
     rendererStyles: await totalBytes(rendererFiles.filter((path) => extname(path) === '.css')),

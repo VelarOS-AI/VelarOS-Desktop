@@ -1,16 +1,13 @@
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { execFile } from 'node:child_process'
 import { cpus, freemem, loadavg, totalmem } from 'node:os'
 import { promisify } from 'node:util'
 
 import { isPresent, Log, toNullable } from '@velaros-ai/core'
-import {
-  currentSystemPlatform as platformCompatibility,
-  type SystemMetricLevel,
-  type SystemMetricsSnapshot,
-} from '@velaros-ai/system'
+import { type SystemMetricLevel, type SystemMetricsSnapshot } from '@velaros-ai/system'
 import { parseCpuUsagePercent, parseDiskStats, parseSwapStats } from '@velaros-ai/system'
 
-import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
+import { shellEnvironment } from '../../../../../main/platform/bootstrap/assembly/SharedResources'
 
 import type { ProcessStore } from './Processes'
 
@@ -29,7 +26,7 @@ class ProcessMetrics {
 
   /** 获取一次系统资源快照。 */
   public async getSystemMetrics(): Promise<SystemMetricsSnapshot> {
-    const shellEnv = await shellEnvService.getShellEnv()
+    const shellEnv = await shellEnvironment.getEnvironment()
     // CPU、磁盘、swap 和 top processes 可以并行采样，减少系统面板刷新延迟。
     const [cpuUsagePercent, diskStats, swapStats, topProcesses] = await Promise.all([
       this.readCpuUsagePercent(shellEnv),

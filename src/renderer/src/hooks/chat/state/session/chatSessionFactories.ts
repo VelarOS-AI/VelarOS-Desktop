@@ -40,7 +40,7 @@ type ChatRuntimeProgressFields = Pick<
 
 type ChatRuntimeContextFields = Pick<
   ChatRuntimeState,
-  'handoffSuggestion' | 'lastContextUsageEstimate' | 'usageTelemetry'
+  'lastContextUsageEstimate' | 'usageTelemetry'
 >
 
 type ChatRuntimeConnectionFields = Pick<
@@ -123,18 +123,7 @@ const createRuntimeProgressFields = (): ChatRuntimeProgressFields => ({
   completedTurns: 0,
 })
 
-const createHandoffSuggestionState = (): ChatRuntimeState['handoffSuggestion'] => ({
-  status: 'idle',
-  governanceEpoch: 0,
-  snoozedAtEpoch: null,
-  snoozedAtMessageCount: null,
-  armedCardId: null,
-  handedOffToFolderId: null,
-  updatedAt: 0,
-})
-
 const createRuntimeContextFields = (): ChatRuntimeContextFields => ({
-  handoffSuggestion: createHandoffSuggestionState(),
   lastContextUsageEstimate: null,
   usageTelemetry: [],
 })
@@ -184,7 +173,6 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'goalMode'
   | 'planMode'
   | 'promptFeatures'
-  | 'pureChatMode'
   | 'selectedProvider'
   | 'selectedModel'
   | 'workspaceVersion'
@@ -246,7 +234,6 @@ interface CreateWorkspaceContextOptions {
   goalMode?: boolean
   planMode?: boolean
   promptFeatures?: ChatPromptFeatureId[]
-  pureChatMode?: boolean
   selectedProvider?: LooseOptional<ChatProviderId>
   selectedModel?: string
   workspaceVersion?: number
@@ -264,7 +251,6 @@ function createWorkspaceContext({
   goalMode = false,
   planMode = false,
   promptFeatures = [],
-  pureChatMode = false,
   selectedProvider = null,
   selectedModel = '',
   workspaceVersion = 0,
@@ -292,9 +278,8 @@ function createWorkspaceContext({
     rootPath: normalizedRootPath,
     browserSiteUrl: normalizedBrowserSiteUrl,
     goalMode: spaceDescriptor.supportsGoalMode ? goalMode : false,
-    planMode: pureChatMode ? false : planMode,
-    promptFeatures: pureChatMode ? [] : filterDesktopPromptFeaturesForScope(promptFeatures, space),
-    pureChatMode,
+    planMode,
+    promptFeatures: filterDesktopPromptFeaturesForScope(promptFeatures, space),
     selectedProvider,
     selectedModel: selectedModel.trim(),
     workspaceVersion,
@@ -343,7 +328,6 @@ interface CreateSessionOptions {
   selectedModel?: string
   selectedProvider?: Nullable<ChatProviderId>
   goalMode?: boolean
-  pureChatMode?: boolean
   /** 工作区创建即固定。无 projectRef 即 System。 */
   space?: WorkspaceSpaceKindValue
   projectRef?: LooseOptional<string>
@@ -362,7 +346,6 @@ export function createSession(options: CreateSessionOptions = {}): ChatSession {
     rootPath: options.projectRef,
     browserSiteUrl: options.browserSiteUrl,
     goalMode: !!options.goalMode,
-    pureChatMode: !!options.pureChatMode,
     selectedProvider: toNullable(options.selectedProvider),
     selectedModel: options.selectedModel ?? '',
     createdAt: options.createdAt ?? Date.now(),
@@ -374,7 +357,6 @@ interface CreateFreshSessionOptions {
   id?: string
   createdAt?: number
   goalMode?: boolean
-  pureChatMode?: boolean
   executionBinding?: LooseOptional<ChatFolderExecutionBinding>
   space?: WorkspaceSpaceKindValue
   projectRef?: LooseOptional<string>
@@ -390,7 +372,6 @@ export function createFreshFolder({
   id,
   createdAt = Date.now(),
   goalMode = false,
-  pureChatMode = false,
   executionBinding = null,
   projectRef = null,
   title,
@@ -402,7 +383,6 @@ export function createFreshFolder({
     folderId: folder.id,
     createdAt,
     goalMode,
-    pureChatMode,
     space,
     projectRef,
     title,

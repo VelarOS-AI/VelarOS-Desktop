@@ -1,13 +1,11 @@
-import { systemBackgroundTaskStore } from '@main/host/commands/BackgroundTasks'
-import { CommandHelper } from '@main/host/commands/CommandHelper'
-import { CommandVerification } from '@main/host/commands/CommandVerification'
-import { systemCommandJournalStore } from '@main/host/commands/Journal'
+import { systemBackgroundTaskStore } from '@main/kernel/commands/BackgroundTasks'
+import { systemCommandJournalStore } from '@main/kernel/commands/Journal'
 import type { BrowserWindow } from 'electron'
 
 import type { AppBrowserPreviewWindowRequest } from '@velaros/ipc'
 
-import type { SystemRuntime, WorkspaceRuntime } from '../../../main/bootstrap/RuntimeTypes'
-import { shellEnvService } from '../../../main/storage/core/ShellEnv'
+import type { SystemRuntime, WorkspaceRuntime } from '../../../main/platform/bootstrap/assembly/RuntimeTypes'
+import { shellEnvironment } from '../../../main/platform/bootstrap/assembly/SharedResources'
 
 import type { DesktopPointerDriver } from './domain/DesktopPointer'
 import { SystemDomainService } from './domain/Service'
@@ -53,12 +51,8 @@ function createSystemRuntime(
   const systemPaths = new SystemPaths(workspaceRuntime.workspaceRootService)
   // 集成注册表是可扩展点：内置集成先注册，后续可挂更多系统工具集成。
   const integrations = new IntegrationRegistry().register(new BuiltInIntegration(systemPaths))
-  // 系统命令复用 workspace command helper，但路径解析使用 SystemPaths。
-  const systemCommands = new SystemCommands(
-    new CommandHelper(),
-    new CommandVerification(),
-    systemPaths
-  )
+  // 系统命令使用当前命令策略，路径解析由 SystemPaths 持有。
+  const systemCommands = new SystemCommands(systemPaths)
   const processes = new ProcessStore()
   const ports = new PortStore(processes)
   const metrics = new ProcessMetrics(processes)
@@ -72,7 +66,7 @@ function createSystemRuntime(
       ports,
       metrics,
       new SystemSearchStore(),
-      shellEnvService,
+      shellEnvironment,
       systemBackgroundTaskStore,
       systemCommandJournalStore,
       desktopActions.desktopPointerDriver

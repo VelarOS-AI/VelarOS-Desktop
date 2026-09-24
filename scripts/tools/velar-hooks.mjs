@@ -72,12 +72,6 @@ Usage:
   node scripts/tools/velar-hooks.mjs bubble show --title T --body B [--anchor ID] [--options a=选项A,b=选项B] [--input] [--next]  # AI 引导气泡
   node scripts/tools/velar-hooks.mjs bubble wait [--bubble ID] [--timeout-ms N]                 # 等用户应答（optionId/text/next/dismiss）
   node scripts/tools/velar-hooks.mjs bubble hide
-  node scripts/tools/velar-hooks.mjs schedule-create --name N --prompt P --schedule-json '<JSON>' [--space system|project|browser] [--workspace-root PATH] [--browser-url URL] [发送配置] [--disabled]
-  node scripts/tools/velar-hooks.mjs governance status [--session ID]                          # 治理生效配置+实验臂反查（+该会话 epoch 账）
-  node scripts/tools/velar-hooks.mjs governance set-arm A3-adaptive [--overrides-json '<JSON>'] # 切实验臂（落盘+推给运行中治理器；只对新会话生效）
-  node scripts/tools/velar-hooks.mjs governance reset                                          # 治理配置清回全默认
-  node scripts/tools/velar-hooks.mjs arm-handoff --session ID                                  # 测试驱动：直接布防转交建议卡（绕过降级判定）
-  node scripts/tools/velar-hooks.mjs resolve-handoff --session ID approve|reject               # 等价点击转交卡「开新会话续跑/暂不」
 
 目标空间（send，只在 --session 指向的会话**不存在**、需要新建时生效；已存在的会话按它自己的空间跑）:
   --space ID              产品空间 id（合法值由宿主注册表决定，传错时错误信息会把全表列出来）
@@ -90,7 +84,7 @@ Usage:
   受门控的空间在门关着时 send 直接判 SPACE_UNAVAILABLE 并给出补救命令，
   不再回 ok:true 造一条永远不起跑的会话；放行时返回体带 space + spaceAvailability。
 
-发送配置（send / schedule-create，等价 UI composer 的选择，省略则用上下文默认）:
+发送配置（send，等价 UI composer 的选择，省略则用上下文默认）:
   --reasoning off|low|medium|high|ultra   思考力度 5 档
   --run-profile compact|balanced|expanded|auto        运行模式
   --model ID                              指定模型
@@ -98,7 +92,6 @@ Usage:
   --prompt-features a,b,c                  逗号分隔的提示词特性
   --skills a,b                             选中技能 id（等价 / 选择;消息文本即 $ARGUMENTS 参数）
   --goal-mode / --no-goal-mode            目标导向模式开关
-  --pure-chat / --no-pure-chat            纯聊天模式开关
 
 卡片结果（approve / reject；省略时主进程按当前挂起卡的**真实动作面**补一条同向的无载荷动作）:
   reject 的理由（末尾位置参数）与自动补的卡结果**并存**：理由随卡结果进同一个信封下发，
@@ -272,8 +265,6 @@ function buildSendConfig(flags) {
   }
   const goalMode = optionalBooleanFlag(flags, 'goal-mode')
   if (goalMode !== undefined) config.goalMode = goalMode
-  const pureChatMode = optionalBooleanFlag(flags, 'pure-chat')
-  if (pureChatMode !== undefined) config.pureChatMode = pureChatMode
   return Object.keys(config).length > 0 ? config : undefined
 }
 
@@ -509,33 +500,6 @@ async function main() {
     return
   }
 
-  if (command === 'governance') {
-    // 上下文治理实验臂控制（B3 测量矩阵）：
-    //   governance status [--session ID]                      # 生效配置 + 反查臂名 + 该会话 epoch 账
-    //   governance set-arm A3-adaptive [--overrides-json '<JSON>'] [--invalidate-session ID]
-    //   governance reset [--invalidate-session ID]            # 清回全默认
-    // 注意：切臂只对**新会话**生效（半程换配置会让同一本账本前后两套规则治理）。
-    const sub = rest[0]
-    if (sub !== 'status' && sub !== 'set-arm' && sub !== 'reset') {
-      throw new Error(
-        "用法: governance status [--session ID] | governance set-arm <臂名> [--overrides-json '<JSON>'] | governance reset"
-      )
-    }
-    const overridesJson = flags['overrides-json']
-    printCommandResult(
-      await postHookCommand({
-        kind: 'governance_op',
-        source: 'codex',
-        op: sub === 'set-arm' ? 'set_arm' : sub,
-        arm: sub === 'set-arm' ? rest[1] : undefined,
-        overrides: overridesJson ? JSON.parse(overridesJson) : undefined,
-        sessionId: flags.session,
-        invalidateSessionId: flags['invalidate-session'],
-      })
-    )
-    return
-  }
-
   if (command === 'bubble') {
     // AI 动态引导气泡：
     //   bubble show --title T --body B [--anchor ID] [--options id=标签,id2=标签2] [--input] [--next] [--placement bottom]
@@ -591,28 +555,6 @@ async function main() {
     throw new Error('用法: bubble show|wait|hide（见 --help）')
   }
 
-  if (command === 'schedule-create') {
-    // schedule-create --name N --prompt P --schedule-json '<ScheduledTaskSchedule JSON>'
-    //   [--space system|project|browser] [--workspace-root PATH] [--browser-url URL] [发送配置] [--disabled]
-    // --browser-url 对 browser 空间是**必填**（服务端会拒绝没有 URL 的浏览器定时任务）；
-    // 发送配置持久化到每次定时执行，跑分要固定模型就在这里给。
-    printCommandResult(
-      await postHookCommand({
-        kind: 'create_scheduled_task',
-        source: 'codex',
-        name: requireFlag(flags, 'name'),
-        prompt: requireFlag(flags, 'prompt'),
-        schedule: JSON.parse(requireFlag(flags, 'schedule-json')),
-        workspaceRoot: optionalFlag(flags, 'workspace-root'),
-        browserUrl: optionalFlag(flags, 'browser-url'),
-        space: optionalFlag(flags, 'space'),
-        config: buildSendConfig(flags),
-        enabled: optionalBooleanFlag(flags, 'disabled') === true ? false : undefined,
-      })
-    )
-    return
-  }
-
   if (command === 'guide') {
     const message = rest.join(' ').trim()
     if (!message) throw new Error('message is required.')
@@ -658,24 +600,6 @@ async function main() {
         browserScopeId: optionalFlag(flags, 'scope'),
         title: optionalFlag(flags, 'title'),
         locale: optionalFlag(flags, 'locale'),
-      })
-    )
-    return
-  }
-
-  if (command === 'arm-handoff') {
-    printCommandResult(await postHookCommand(buildScopedCommand('arm_handoff', flags)))
-    return
-  }
-
-  if (command === 'resolve-handoff') {
-    const decision = rest.join(' ').trim().toLowerCase()
-    if (decision !== 'approve' && decision !== 'reject')
-      throw new Error('resolve-handoff requires "approve" or "reject".')
-    printCommandResult(
-      await postHookCommand({
-        ...buildScopedCommand('resolve_handoff', flags),
-        approved: decision === 'approve',
       })
     )
     return
@@ -895,7 +819,7 @@ async function main() {
     const kind = command === 'debug' ? 'get_debug' : 'get_transcript'
     const limitFlag = optionalFlag(flags, 'limit')
     const limit = limitFlag ? Number(limitFlag) : undefined
-    // debug --full：未截断完整上下文（系统提示词逐段全文/工具全表/控制面账本/各 telemetry）。
+    // debug --full：展开保存的请求摘要和执行观测；Platform 原始追踪仍由其独立存储持有。
     const full = kind === 'get_debug' && optionalBooleanFlag(flags, 'full') === true
     const request = buildScopedCommand(kind, flags)
     if (Number.isFinite(limit)) request.limit = limit

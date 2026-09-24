@@ -1,7 +1,8 @@
+import { modelCatalog } from '@velaros-ai/model/catalog'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import { isOpenRouterCompatibleProvider, OpenRouterFreeModelId } from '@velaros-ai/model/catalog'
+import { OpenRouterFreeModelId } from '@velaros-ai/model/catalog'
 
 import type { ChatConfig } from '@velaros/ipc'
 
@@ -85,7 +86,7 @@ export function useChatConfigState({
   useEffect(() => {
     if (!isReady) return
 
-    const isOpenRouterProvider = isOpenRouterCompatibleProvider(config.provider)
+    const isOpenRouterProvider = modelCatalog.isOpenRouterCompatible(config.provider)
     const useFreeModelsForDebug = isOpenRouterProvider && config.model === OpenRouterFreeModelId
 
     if (!initialOpenRouterFreeDebugSyncAppliedRef.current) {

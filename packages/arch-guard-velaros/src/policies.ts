@@ -105,14 +105,21 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'capabilities/DesktopSpaceRuntimeGates.ts',
   'capabilities/DesktopToolCategoryOverrides.ts',
   'capabilities/DesktopToolSpacePolicy.ts',
-  'capabilities/DesktopTurnContextPolicy.ts',
   // 「这个工作区归哪个外部 agent 执行」的解析规则：主进程路由与 renderer 显示必须逐字一致，
   // 所以住 shared。语义是 Desktop 私有的（folder/成员/执行体绑定三者的关系），core 无对应物。
   'chat/folderExecutionBinding.ts',
+  // 产品会话搜索的词项、高亮与摘要规则；复用 Core 的 Unicode 边界。
+  'chat/searchText.ts',
   // Desktop 的会话快照与打字投影共同使用的保存游标，含半条文本偏移；不是 Platform 通用流协议。
   'conversation/ChatStreamRecoveryCheckpoint.ts',
   'conversation/DesktopChatPersistenceAdapter.ts',
   'conversation/ProductConversation.ts',
+  // Desktop 将 ScriptAct 预览投影到已有聊天流的私有 notice，不属于 Platform 执行契约。
+  'conversation/ConversationText.ts',
+  // Desktop 可靠流的执行卡片 notice 信封；摘要数据直接引用 Platform，shared 只存产品协议。
+  'conversation/ConversationExecution.ts',
+  // 主进程与调试面共用的封存请求 notice，正文投影来自 Platform。
+  'conversation/ConversationRequest.ts',
   'constants/appResourcePlugins.ts',
   'constants/brandIcon.ts',
   'constants/config.ts',
@@ -153,7 +160,7 @@ const VelarosLayers: Readonly<Record<string, readonly string[]>> = {
   'main-domain': ['src/main/domain/**'],
   'main-services': ['src/main/services/**'],
   'main-tools': ['src/main/tools/**'],
-  'main-storage': ['src/main/storage/**'],
+  'main-storage': ['src/main/kernel/storage/**'],
   'main-agent': ['src/main/agent/**'],
   'main-interface': ['src/main/interface/**'],
   'main-infrastructure': ['src/main/infrastructure/**'],
@@ -236,7 +243,7 @@ const VelarosAliases: ReadonlyArray<{ prefix: string; target: string }> = [
 const VelarosResponsibilityCommentDriftRules = [
   {
     id: 'main-agent-runner-host-assembly',
-    scopes: ['src/main/agent/', 'src/main/execution/'],
+    scopes: ['src/main/agent/', 'src/main/legacy/execution/'],
     stalePatterns: [
       /AgentRunner\s*(?:是|作为).{0,24}(?:LLM\s*\+\s*tool\s*loop|Agent\s*Loop|while\s*主循环).{0,24}执行引擎/,
       /真正运行\s*LLM\s*\+\s*tool\s*loop\s*的执行引擎/,
@@ -313,7 +320,6 @@ const VelarosSinglePropertyConditionalSpreadRoots: readonly string[] = [
   'src/composition/',
   'src/mods/',
   'src/plugins/',
-  'src/sidecar-host/',
   'packages/ipc/src/',
 ]
 

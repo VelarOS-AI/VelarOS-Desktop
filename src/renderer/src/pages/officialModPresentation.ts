@@ -1,11 +1,9 @@
 import { BrowserModId } from '@mods/browser/identity'
-import { FlaggedTasksModId } from '@mods/flagged-tasks/identity'
 import { DesktopOfficialModIds } from '@mods/identityCatalog'
 import { ImageGenerationModId } from '@mods/image-generation/identity'
 import { MemoryModId } from '@mods/memory/identity'
 import { OfficeModId } from '@mods/office/identity'
 import { ProjectModId } from '@mods/project/identity'
-import { ScheduledTasksModId } from '@mods/scheduled-tasks/identity'
 import { SystemModId } from '@mods/system/identity'
 import { VideoGenerationModId } from '@mods/video-generation/identity'
 import { WebSearchModId } from '@mods/web-search/identity'
@@ -33,10 +31,6 @@ const OfficialModPresentationKeysById = Object.freeze({
     title: 'modsPage.officialMods.browser.title',
     description: 'modsPage.officialMods.browser.description',
   },
-  [FlaggedTasksModId]: {
-    title: 'modsPage.officialMods.flaggedTasks.title',
-    description: 'modsPage.officialMods.flaggedTasks.description',
-  },
   [MemoryModId]: {
     title: 'modsPage.officialMods.memory.title',
     description: 'modsPage.officialMods.memory.description',
@@ -56,10 +50,6 @@ const OfficialModPresentationKeysById = Object.freeze({
   [VideoGenerationModId]: {
     title: 'modsPage.officialMods.videoGeneration.title',
     description: 'modsPage.officialMods.videoGeneration.description',
-  },
-  [ScheduledTasksModId]: {
-    title: 'modsPage.officialMods.scheduledTasks.title',
-    description: 'modsPage.officialMods.scheduledTasks.description',
   },
 } as const satisfies Record<DesktopOfficialModId, OfficialModPresentationKeys>)
 

@@ -8,13 +8,14 @@ import type { AuxiliaryModelTaskId } from '@velaros/ipc'
 /**
  * 辅助模型功能开关项。
  *
- * 模型分配已收口到数据根 config 文件（缺省跟随主模型），设置页只保留功能启用开关。
+ * 模型分配由数据目录中的配置文件维护，明确配置后开放功能开关。
  */
 export interface AuxiliaryModelFeatureToggleItem {
   taskId: AuxiliaryModelTaskId
   title: string
   description: string
   enabled: boolean
+  disabled: boolean
   enabledLabel: string
   onEnabledChange: (enabled: boolean) => void
 }
@@ -34,6 +35,7 @@ function AuxiliaryModelSettingsCardImpl({
         <SettingsRow key={item.taskId} title={item.title} description={item.description}>
           <Switch
             checked={item.enabled}
+            disabled={item.disabled}
             size="sm"
             aria-label={item.enabledLabel}
             onCheckedChange={item.onEnabledChange}

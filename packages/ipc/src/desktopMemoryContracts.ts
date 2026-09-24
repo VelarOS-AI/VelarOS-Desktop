@@ -72,9 +72,6 @@ export interface MemorySessionExclusionSummary {
  * 否则「取消覆盖、跟回全局」这一档没法表达。
  */
 export interface SessionMemoryCaptureState {
-  recallEnabled: boolean
-  globalRecallEnabled: boolean
-  recallOverride: Nullable<boolean>
   /** 实际效果：全局采集开着 **且** 本会话没有被关掉。 */
   enabled: boolean
   /** 全局聊天采集开关（`memory.capture.chat`）。 */

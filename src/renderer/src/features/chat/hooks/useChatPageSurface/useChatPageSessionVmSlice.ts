@@ -91,7 +91,6 @@ export function useChatPageSessionVmSlice({
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
-    setSessionPureChatMode: chat.chatRuntime.setSessionPureChatMode,
     skills: chat.system.skillsEntries,
     stopStreaming: chat.chatRuntime.stopStreaming,
     validateBeforeSend: chat.preflight.validateBeforeSend,

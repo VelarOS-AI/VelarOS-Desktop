@@ -1,7 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill'
 import { isBlank, isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { rrulestr } from 'rrule'
+import rrule from 'rrule'
 
 import type { ScheduledTask } from '@velaros/ipc'
 import { type ScheduledTaskRRuleSchedule, type ScheduledTaskSchedule } from '@velaros/ipc'
@@ -104,9 +104,9 @@ function computeRRuleNextRunAt(
   // 锚点之前的 fromMs 应从锚点开始找；用 max 保证不会早于 startAt。
   const fromFloating = epochMsToFloatingWallClockMs(Math.max(fromMs, schedule.startAt), timezone)
 
-  let rule: ReturnType<typeof rrulestr>
+  let rule: ReturnType<typeof rrule.rrulestr>
   try {
-    rule = rrulestr(`RRULE:${body}`, { dtstart: new Date(startFloating) })
+    rule = rrule.rrulestr(`RRULE:${body}`, { dtstart: new Date(startFloating) })
   } catch {
     // arch-guard:silent-catch-ok 调度计算契约要求无法解析的 RRULE 降级为 null。
     return null
@@ -154,7 +154,8 @@ function floatingWallClockMsToEpochMs(
     { disambiguation: 'compatible' }
   )
   const resolvedFloatingMs = zonedDateTimeToFloatingWallClockMs(zoned)
-  if (resolvedFloatingMs !== floatingMs) return { epochMs: null, nextCursorFloatingMs: resolvedFloatingMs }
+  if (resolvedFloatingMs !== floatingMs)
+    return { epochMs: null, nextCursorFloatingMs: resolvedFloatingMs }
   return { epochMs: zoned.epochMilliseconds, nextCursorFloatingMs: floatingMs }
 }
 

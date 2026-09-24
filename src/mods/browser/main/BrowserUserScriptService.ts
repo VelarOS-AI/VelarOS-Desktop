@@ -1,6 +1,6 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import { dirname, join } from 'node:path'
 
-import type { WorkspaceRootService } from '@mods/project/main/domain'
 import type {
   BrowserSiteContext,
   BrowserUserScriptLastRun,
@@ -16,12 +16,12 @@ import {
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
 
-import { KeyedSerialQueue } from '../../../main/storage/core/SerialQueue'
+import { createKeyedSerialQueue } from '@velaros-ai/core/utils/KeyedSerialQueue'
 
 type BrowserUserScriptActor = 'agent' | 'user'
 const BrowserUserScriptGlobalDirectoryName = '_user-scripts'
 /** 用户脚本按存储根串行改写（读整包 → 改一条 → 整包落盘，交叉即丢改动）。 */
-const browserUserScriptMutations = new KeyedSerialQueue()
+const browserUserScriptMutations = createKeyedSerialQueue()
 
 /**
  * 用户脚本住在**站点工作区的容器目录**里，不属于某个站点子目录。
@@ -57,7 +57,7 @@ class BrowserUserScriptService {
   private readonly log = logRuntime.tag('BrowserUserScriptService')
 
   constructor(
-    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly workspaceRootService: WorkspaceRootServiceApi,
     private readonly browserRuntime: BrowserUserScriptRuntime
   ) {}
 

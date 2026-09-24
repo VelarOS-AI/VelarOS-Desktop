@@ -1,7 +1,7 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import { homedir } from 'node:os'
 import { isAbsolute, resolve } from 'node:path'
 
-import type { WorkspaceRootService } from '@mods/project/main/domain'
 import type { SystemGlobalSearchOptions, SystemGlobalSearchResult } from '@velaros-ai/system'
 
 import type { SystemSearchStore } from '../storage/SearchStore'
@@ -15,7 +15,7 @@ import type { SystemSearchStore } from '../storage/SearchStore'
  */
 class GlobalSearchAnalyzer {
   constructor(
-    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly workspaceRootService: WorkspaceRootServiceApi,
     private readonly systemSearchStore: SystemSearchStore
   ) {}
 

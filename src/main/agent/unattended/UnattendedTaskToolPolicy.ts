@@ -30,7 +30,7 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
  *
  * `system:run` / `project:run` 在表内，但它们是能跑任意命令的万能逃逸口——白名单里躺一个
  * 通配符等于没有白名单。所以命令层面另有一道门：无人值守时 shell 只放行只读命令
- * （`assertUnattendedShellCommandAllowed`，`agent/context/UnattendedToolPolicy.ts`），
+ * （`assertUnattendedShellCommandAllowed`，`agent/unattended/UnattendedToolPolicy.ts`），
  * 非只读一律 PERMISSION 拒绝并把命令回给模型报告阻塞。工具名白名单管「能不能拿这把工具」，
  * 那道门管「这把工具这次能干什么」，两者缺一不可。
  */

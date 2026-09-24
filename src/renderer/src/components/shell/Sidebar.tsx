@@ -1,6 +1,5 @@
 import { type ReactElement } from 'react'
 import { notifyDesktopModsLeavingCustomSession } from '@mods/rendererCatalog'
-import { notifyLeavingChatGptPluginSession } from '@plugins/chatgpt/renderer/contribution'
 import { optionalWhenLazy } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
@@ -55,7 +54,6 @@ const cx = StyleUtils.bindCx(styles)
 
 function notifyLeavingCustomSession(): void {
   notifyDesktopModsLeavingCustomSession()
-  notifyLeavingChatGptPluginSession()
 }
 
 export function Sidebar({ control, pageGateContext, pageDefinitions }: SidebarProps): ReactElement {

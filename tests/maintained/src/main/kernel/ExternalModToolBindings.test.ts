@@ -13,8 +13,8 @@ import type { KernelPermissionBroker } from '@velaros-ai/kernel/contracts/abi'
 import JSZip from 'jszip'
 
 import { loadExternalModToolBindings } from '../../../../../src/main/kernel/ExternalModToolBindings'
-import { createDesktopAgentModPackReader } from '../../../../../src/main/storage/kernel/AgentModPackStore'
-import { VelarModArchiveImporter } from '../../../../../src/main/storage/kernel/VelarModArchive'
+import { createDesktopAgentModPackReader } from '../../../../../src/main/kernel/storage/AgentModPackStore'
+import { VelarModArchiveImporter } from '../../../../../src/main/kernel/storage/VelarModArchive'
 
 const temporaryDirectories: string[] = []
 

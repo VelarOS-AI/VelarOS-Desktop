@@ -1,22 +1,25 @@
+import { currentPlatform } from '@velaros-ai/core/platform'
+import { normalizeTimeoutMs, validateCommand, summarizeCommandVerification } from '@main/platform/domain/rules/CommandsRules'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { systemBackgroundTaskStore } from '@main/host/commands/BackgroundTasks'
-import type { CommandHelper } from '@main/host/commands/CommandHelper'
-import type { CommandSandboxSpec } from '@main/host/commands/CommandSandbox'
-import type { CommandVerification } from '@main/host/commands/CommandVerification'
-import { systemCommandJournalStore } from '@main/host/commands/Journal'
-import { CommandProcessRunner } from '@main/host/commands/ProcessRunner'
-import { systemToolEnvironmentStore } from '@main/host/commands/ToolEnv'
+import { systemBackgroundTaskStore } from '@main/kernel/commands/BackgroundTasks'
+import type { CommandSandboxSpec } from '@main/kernel/commands/CommandSandbox'
+import { systemCommandJournalStore } from '@main/kernel/commands/Journal'
+import {
+  CommandProcessRunner,
+  type CommandProcessRunnerApi,
+} from '@main/kernel/commands/ProcessRunner'
+import { systemToolEnvironmentStore } from '@main/kernel/commands/ToolEnv'
 import { Log, optionalWhenLazy, toNullable, toOptional, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { SystemCommandResult, SystemRunCommandOptions } from '@velaros-ai/system'
 import { describeSystemNativeCommand } from '@velaros-ai/system/execution'
 
-import { storagePathService } from '../../../../../main/storage/core/PathService'
-import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
+import { storagePathService } from '../../../../../main/platform/bootstrap/assembly/SharedResources'
+import { shellEnvironment } from '../../../../../main/platform/bootstrap/assembly/SharedResources'
 import type { SystemPaths } from '../Path'
 
 const log = Log.tag('SystemCommands')
@@ -28,15 +31,10 @@ const log = Log.tag('SystemCommands')
  * 命令记录的 scope 为 system，用于系统诊断、工具安装、全局搜索辅助等场景。
  */
 class SystemCommands {
-  private readonly processRunner: CommandProcessRunner
-
   constructor(
-    private readonly commandHelper: CommandHelper,
-    private readonly commandVerification: CommandVerification,
-    private readonly systemPaths: SystemPaths
-  ) {
-    this.processRunner = new CommandProcessRunner(commandHelper)
-  }
+    private readonly systemPaths: SystemPaths,
+    private readonly processRunner: CommandProcessRunnerApi = new CommandProcessRunner()
+  ) {}
 
   /**
    * 执行系统命令。
@@ -50,14 +48,14 @@ class SystemCommands {
     allowDangerous = false,
     abortSignal?: AbortSignal
   ): Promise<SystemCommandResult> {
-    const normalizedCommand = this.commandHelper.validateCommand(
+    const normalizedCommand = validateCommand(
       options.nativeCommand ? describeSystemNativeCommand(options.nativeCommand) : command,
       allowDangerous
     )
     const cwdPath = this.systemPaths.resolveCommandCwd(options.cwd)
-    const timeoutMs = this.commandHelper.normalizeTimeoutMs(options.timeoutMs)
-    const shellEnv = await shellEnvService.getShellEnv()
-    const shellPath = shellEnvService.getShellPath(shellEnv)
+    const timeoutMs = normalizeTimeoutMs(options.timeoutMs)
+    const shellEnv = await shellEnvironment.getEnvironment()
+    const shellPath = shellEnvironment.getShellPath(shellEnv)
     const startedAt = Date.now()
     const runId = randomUUID()
     const sessionId = toNullable(options.sessionId?.trim())
@@ -104,7 +102,6 @@ class SystemCommands {
       maxOutputChars: options.maxOutputChars,
       outputLogPrefix: 'vela-system-command',
       outputLogDir: await this.resolveCommandLogDir(),
-      timerName: 'SystemCommands.runCommand',
       startedAt,
       abortSignal,
       sandbox: this.resolveSystemCommandSandbox(),
@@ -148,7 +145,7 @@ class SystemCommands {
       cleanupIncomplete: processResult.cleanupIncomplete,
       ownership: processResult.ownership,
       shell: processResult.shell,
-      verification: this.commandVerification.summarize(
+      verification: summarizeCommandVerification(
         normalizedCommand,
         processResult.stdout,
         processResult.stderr,
@@ -202,14 +199,13 @@ class SystemCommands {
       maxOutputChars,
       logPath,
       startedAt,
-      unsupportedMessage: '当前平台暂不支持以后台方式启动系统命令。',
       onCompletion: (completion) => {
         this.safeCompleteCommandRun(runId, {
           ...completion,
           command,
           cwd: cwdPath,
           logPath: toOptional(completion.logPath),
-          verification: this.commandVerification.summarize(
+          verification: summarizeCommandVerification(
             command,
             completion.stdout,
             completion.stderr,
@@ -267,16 +263,16 @@ class SystemCommands {
         ports: [],
         reason: null,
         terminateCommand: processResult.pid
-          ? this.commandHelper.buildTerminateCommand(processResult.pid)
+          ? currentPlatform.getTerminateCommand(processResult.pid)
           : null,
         forceTerminateCommand: processResult.pid
-          ? this.commandHelper.buildTerminateCommand(processResult.pid, true)
+          ? currentPlatform.getTerminateCommand(processResult.pid, true)
           : null,
-        fallbackTerminateCommand: this.commandHelper.buildFallbackTerminateCommand(command),
+        fallbackTerminateCommand: currentPlatform.getFallbackTerminateCommand(command),
         requested: true,
         autoStarted: false,
       },
-      verification: this.commandVerification.summarize(
+      verification: summarizeCommandVerification(
         command,
         processResult.stdout,
         processResult.stderr,
@@ -353,7 +349,7 @@ class SystemCommands {
       truncated,
       success: false,
       backgroundProcess: optionalWhenLazy(background, () => undefined),
-      verification: this.commandVerification.summarize(
+      verification: summarizeCommandVerification(
         command,
         stdout,
         failureStderr,

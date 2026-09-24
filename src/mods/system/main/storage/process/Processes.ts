@@ -1,3 +1,4 @@
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { execFile } from 'node:child_process'
 import { userInfo } from 'node:os'
 import { promisify } from 'node:util'
@@ -5,14 +6,13 @@ import { promisify } from 'node:util'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
-  currentSystemPlatform as platformCompatibility,
   type ParsedProcessRow,
   type SystemProcessInfo,
   type SystemProcessQueryOptions,
 } from '@velaros-ai/system'
 import { parseProcessRows } from '@velaros-ai/system'
 
-import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
+import { shellEnvironment } from '../../../../../main/platform/bootstrap/assembly/SharedResources'
 
 const execFileAsync = promisify(execFile)
 const MAX_COMMAND_BUFFER = 8 * 1024 * 1024
@@ -80,15 +80,13 @@ class ProcessStore {
   private readonly log = Log.tag('ProcessStore')
 
   /** 查询进程列表。 */
-  public async listProcesses(
-    options: ProcessQueryOptions = {}
-  ): Promise<SystemProcessInfo[]> {
+  public async listProcesses(options: ProcessQueryOptions = {}): Promise<SystemProcessInfo[]> {
     const commandSpec = platformCompatibility.getProcessListCommandSpec()
     if (!commandSpec) {
       throw new AppError('PLATFORM', '当前平台暂不支持列出系统进程。')
     }
 
-    const shellEnv = await shellEnvService.getShellEnv()
+    const shellEnv = await shellEnvironment.getEnvironment()
     const { stdout } = await execFileAsync(commandSpec.file, commandSpec.args, {
       env: shellEnv,
       maxBuffer: MAX_COMMAND_BUFFER,
@@ -128,7 +126,7 @@ class ProcessStore {
 
   /** 用 lsof 查询单个进程当前工作目录。 */
   private async lookupCwd(pid: number): Promise<Nullable<string>> {
-    const shellEnv = await shellEnvService.getShellEnv()
+    const shellEnv = await shellEnvironment.getEnvironment()
 
     try {
       const { stdout } = await execFileAsync(

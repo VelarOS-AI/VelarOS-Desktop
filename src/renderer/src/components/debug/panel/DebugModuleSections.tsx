@@ -1,9 +1,5 @@
 import { useMemo } from 'react'
 import type {
-  ActiveContextGovernanceDecision,
-  ActiveContextGovernanceReport,
-  ActiveContextGovernanceSuggestion,
-  ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
 } from '@velaros-ai/agent/protocol'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
@@ -36,7 +32,6 @@ import { DebugIpcRow } from './DebugIpcRow'
 import { DebugJsonBlock } from './DebugJsonBlock'
 import { DebugNetworkRow } from './DebugNetworkRow'
 import { DebugPanelTabBar, type DebugPanelTabDefinition } from './DebugPanelTabBar'
-import { HandoffDebugTrigger } from './HandoffDebugTrigger'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
 
@@ -61,13 +56,6 @@ interface DebugModuleSectionsProps {
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
-  retrievalIndexDiagnostics?: LooseOptional<ChatContextRetrievalIndexDiagnostics>
-  activeContextGovernanceReport?: LooseOptional<ActiveContextGovernanceReport>
-  pendingGovernanceSuggestionIds?: string[]
-  onApplyGovernanceDecision?: (
-    suggestion: ActiveContextGovernanceSuggestion,
-    decision: ActiveContextGovernanceDecision
-  ) => void | Promise<any>
   onRestoreContextView?: (viewId: string) => void | Promise<any>
   collectorsEnabled: boolean
 }
@@ -77,25 +65,19 @@ function countContextOsTabItems(
   lastContextUsageEstimate: LooseOptional<ChatRuntimeContextUsageEstimate>,
   contextView: LooseOptional<ChatSessionContextView>,
   contextViews: ChatSessionContextView[],
-  retrievalIndexDiagnostics: LooseOptional<ChatContextRetrievalIndexDiagnostics>,
-  activeContextGovernanceReport: LooseOptional<ActiveContextGovernanceReport>
 ): number {
   const model = buildContextOSPresentationModel({
     locale,
     contextView,
     contextViews,
-    retrievalIndexDiagnostics,
-    activeContextGovernanceReport,
     lastContextUsageEstimate,
   })
 
   return (
     model.pressureZones.length +
     model.pipelineStages.length +
-    model.retrievalQueries.length +
     model.evidenceRecords.length +
-    model.retrievalHandles.length +
-    model.governanceSuggestions.length
+    model.retrievalHandles.length
   )
 }
 
@@ -128,10 +110,6 @@ export function DebugModuleSections({
   lastContextUsageEstimate = null,
   contextView = null,
   contextViews = [],
-  retrievalIndexDiagnostics = null,
-  activeContextGovernanceReport = null,
-  pendingGovernanceSuggestionIds = [],
-  onApplyGovernanceDecision,
   collectorsEnabled,
 }: DebugModuleSectionsProps): ReactElement {
   const { t, locale } = useI18n()
@@ -277,8 +255,6 @@ export function DebugModuleSections({
         lastContextUsageEstimate,
         contextView,
         contextViews,
-        retrievalIndexDiagnostics,
-        activeContextGovernanceReport
       ),
       tools: buildToolItems(snapshot.trace, locale).length,
       trace: Math.min(snapshot.trace.length, MAX_DEBUG_LIST_ITEMS),
@@ -294,7 +270,6 @@ export function DebugModuleSections({
       badgeCount: badgeCounts[moduleId],
     }))
   }, [
-    activeContextGovernanceReport,
     consoleEntries.length,
     contextView,
     contextViews,
@@ -303,7 +278,6 @@ export function DebugModuleSections({
     locale,
     logRecords.length,
     networkEntries.length,
-    retrievalIndexDiagnostics,
     snapshot,
     t,
   ])
@@ -313,7 +287,6 @@ export function DebugModuleSections({
       case 'runtime':
         return (
           <>
-            <HandoffDebugTrigger />
             {runtimePayload ? <DebugJsonBlock value={runtimePayload} /> : <DebugEmptyLine />}
           </>
         )
@@ -327,10 +300,6 @@ export function DebugModuleSections({
             contextView={contextView}
             contextViews={contextViews}
             lastContextUsageEstimate={lastContextUsageEstimate}
-            retrievalIndexDiagnostics={retrievalIndexDiagnostics}
-            activeContextGovernanceReport={activeContextGovernanceReport}
-            pendingGovernanceSuggestionIds={pendingGovernanceSuggestionIds}
-            onApplyGovernanceDecision={onApplyGovernanceDecision}
           />
         )
       case 'tools':
@@ -415,10 +384,6 @@ export function DebugModuleSections({
     contextView,
     contextViews,
     lastContextUsageEstimate,
-    activeContextGovernanceReport,
-    onApplyGovernanceDecision,
-    pendingGovernanceSuggestionIds,
-    retrievalIndexDiagnostics,
     executionItems,
     generalIpcEvents,
     ipcEvents.length,

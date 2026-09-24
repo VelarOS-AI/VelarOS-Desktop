@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { lstat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -10,7 +11,6 @@ import type {
   ProjectRunFileAttribution,
 } from '@velaros/ipc'
 
-import { storageRealpathSync } from '../../../../main/storage/core/FileSystem'
 
 const log = Log.tag('WorkspaceRunAttribution')
 
@@ -777,7 +777,7 @@ export class WorkspaceRunAttribution implements WorkspaceAgentProjectActivitySou
     const cached = this.rootKeys.get(resolved)
     if (cached) return cached
     try {
-      const real = storageRealpathSync(resolved)
+      const real = realpathSync(resolved)
       this.rootKeys.set(resolved, real)
       return real
     } catch (error) {

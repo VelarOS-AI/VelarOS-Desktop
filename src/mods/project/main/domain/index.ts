@@ -9,15 +9,11 @@ export {
   type DesktopProjectAuthorizationRootPort,
   type ProjectAuthorizationApi,
 } from './ProjectAuthorization'
-export type { WorkspaceAgentCodingSessionSink, WorkspaceAgentTurnHints } from './signals'
 export {
   normalizeWorkspaceRelativePath,
   ProjectKernelExternalTouchCooldownMs,
   shouldIgnoreRelativeWorkspacePath,
   WorkspaceAgentSignalsCoordinator,
-  WorkspaceAgentSignalsStore,
   WorkspaceFilesystemWatcher,
   WorkspaceFilesystemWatcherDebounceMs,
 } from './signals'
-export type { WorkspaceRootKind } from '@main/host/workspaces/WorkspaceBindingService'
-export { WorkspaceRootService } from '@main/host/workspaces/WorkspaceBindingService'

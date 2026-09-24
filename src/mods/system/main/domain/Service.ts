@@ -1,6 +1,8 @@
-import type { BackgroundTasks } from '@main/host/commands/BackgroundTasks'
-import type { CommandJournal } from '@main/host/commands/Journal'
-import type { WorkspaceRootService } from '@mods/project/main/domain'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
+import type { BackgroundTasks } from '@main/kernel/commands/BackgroundTasks'
+import type { CommandJournal } from '@main/kernel/commands/Journal'
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
@@ -36,7 +38,7 @@ import type {
   SystemSessionBackgroundTasksTerminateResult,
 } from '@velaros/ipc'
 
-import type { ShellEnvService } from '../../../../main/storage/core/ShellEnv'
+import type { ShellEnvironmentApi } from '@velaros-ai/velaros/shell'
 import type { SystemCommands } from '../storage/commands/Runner'
 import type { IntegrationRegistry } from '../storage/integrations/Registry'
 import type { ProcessMetrics } from '../storage/process/Metrics'
@@ -54,7 +56,7 @@ import { GlobalSearchAnalyzer } from './Search'
  * 系统领域服务总门面。
  *
  * 这一层组合 Desktop 空间概览、桌面操作、shell 环境、全局搜索和运行时资源。
- * 上层 DesktopSpaceService 只和这个门面交互，不直接感知各个 storage 的组合细节。
+ * IPC 与工具上下文通过此服务调用系统能力。
  */
 class SystemDomainService {
   /** 打开路径、显示文件、打开外部应用等桌面操作。 */
@@ -66,21 +68,21 @@ class SystemDomainService {
   /** 系统命令、进程、端口、指标、后台任务和命令流水查询。 */
   private readonly runtimeResources: RuntimeResources
   constructor(
-    workspaceRootService: WorkspaceRootService,
+    workspaceRootService: WorkspaceRootServiceApi,
     integrations: IntegrationRegistry,
     systemCommands: SystemCommands,
     processes: ProcessStore,
     ports: PortStore,
     metrics: ProcessMetrics,
     systemSearchStore: SystemSearchStore,
-    shellEnvService: ShellEnvService,
+    shellEnvironment: ShellEnvironmentApi,
     systemBackgroundTaskStore: BackgroundTasks,
     systemCommandJournalStore: CommandJournal,
     desktopPointerDriver?: DesktopPointerDriver
   ) {
     // 构造函数只做依赖组合，把具体业务规则下沉到各个专门对象。
     this.desktopOperator = new DesktopOperator(integrations, desktopPointerDriver)
-    this.environmentAnalyzer = new EnvironmentAnalyzer(shellEnvService, systemCommands)
+    this.environmentAnalyzer = new EnvironmentAnalyzer(shellEnvironment, systemCommands)
     this.searchAnalyzer = new GlobalSearchAnalyzer(workspaceRootService, systemSearchStore)
     this.runtimeResources = new RuntimeResources(
       systemCommands,
@@ -90,6 +92,38 @@ class SystemDomainService {
       systemBackgroundTaskStore,
       systemCommandJournalStore
     )
+  }
+
+  /** 账号失效时等待受管后台进程逐批终止。 */
+  public async terminateAllBackgroundTasks(): Promise<number> {
+    let terminated = 0
+    for (let pass = 0; pass < 100; pass += 1) {
+      const tasks = await this.listBackgroundTasks({
+        onlyRunning: true,
+        limit: 100,
+      })
+      if (tasks.length === 0) break
+      let progressed = false
+      for (const task of tasks) {
+        try {
+          const result = await this.terminateBackgroundTask({
+            taskId: task.id,
+            force: true,
+          })
+          if (result.terminated) {
+            terminated += 1
+            progressed = true
+          }
+        } catch (error) {
+          Log.tag('SystemDomainService').warn('Failed to terminate task after account lock', {
+            taskId: task.id,
+            error: AppError.from(error),
+          })
+        }
+      }
+      if (!progressed) break
+    }
+    return terminated
   }
 
   public listIntegrationDescriptors(): DesktopIntegrationDescriptor[] {

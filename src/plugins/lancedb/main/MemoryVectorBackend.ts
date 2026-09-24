@@ -1,11 +1,11 @@
-import type { ConfigStore } from '@main/config/Store'
+import type { ConfigStoreApi } from '@main/platform/application/state/ConfigStore'
 import {
-  createKnowledgeEmbeddingRequestFactory,
-  resolveKnowledgeEmbeddingRuntime,
-} from '@main/knowledge/Runtime'
-import type { HttpClient } from '@main/storage/core/HttpClient'
-import { storagePathService } from '@main/storage/core/PathService'
-import { lanceDbPluginResolver } from '@main/storage/resources/HeavyResourcePluginResolvers'
+  createMemoryEmbeddingRequestFactory,
+  resolveMemoryEmbeddingRuntime,
+} from '@mods/memory/main/embedding'
+import type { HttpClientApi } from '../../../main/platform/infrastructure/network/HttpClient'
+import { storagePathService } from '../../../main/platform/bootstrap/assembly/SharedResources'
+import { lanceDbPluginResolver } from '@main/platform/bootstrap/assembly/SharedResources'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { MemoryDerivedIndexBackend } from '@velaros-ai/memory/backend'
@@ -17,14 +17,14 @@ import {
   type MemoryEmbedder,
   MemoryVectorBackendId,
 } from '@velaros-ai/memory/vector'
-import type { ModelAdapterRegistryPort, ModelProviderCollection } from '@velaros-ai/model'
+import type { ModelAdapterRegistryApi, ModelProviderCollectionApi } from '@velaros-ai/model'
 
 /**
  * LanceDB 插件注入的记忆语义索引装配。
  *
  * 包侧对 provider 一无所知（`MemoryEmbedder` 是纯注入端口：不认识任何 provider、不读一个 key、
  * 不发一次请求）。宿主在这里把它接到已有的 BYOK 嵌入面上：provider/model/凭据走
- * `resolveKnowledgeEmbeddingRuntime`（全应用一份），请求构造与响应归一走 `EmbeddingApi`
+ * `resolveMemoryEmbeddingRuntime`（全应用一份），请求构造与响应归一走 `EmbeddingApi`
  * （与知识库同一条）——**不为记忆再写一份 embedding 客户端**。
  *
  * **未配置 = 后端缺席**：拿不到可用的 provider/model 时返回 `null`，派生层于是为空，
@@ -38,10 +38,10 @@ const log = Log.tag('LanceDbMemoryVector')
 const EmbedderStampFileName = 'embedder.json'
 
 interface DesktopMemoryVectorBackendDeps {
-  configStore: ConfigStore
-  providerCollection: ModelProviderCollection
-  modelAdapterRegistry: ModelAdapterRegistryPort
-  httpClient: HttpClient
+  configStore: ConfigStoreApi
+  providerCollection: ModelProviderCollectionApi
+  modelAdapterRegistry: ModelAdapterRegistryApi
+  httpClient: HttpClientApi
   isManagedModelAvailable?: () => boolean
 }
 
@@ -67,7 +67,7 @@ function createDesktopMemoryEmbedder(
 ): Nullable<MemoryEmbedder> {
   // 先只确定向量空间身份；实际调用前会重新读取账号授权。这样登录态可以动态变化，
   // 未授权时不会发请求，派生索引按 best-effort 自动退回权威记忆层。
-  const runtime = resolveKnowledgeEmbeddingRuntime(deps.configStore, deps.providerCollection, {
+  const runtime = resolveMemoryEmbeddingRuntime(deps.configStore, deps.providerCollection, {
     isManagedModelAvailable: () => true,
   })
   if (!runtime.configured || runtime.model.trim().length === 0) return null
@@ -76,7 +76,7 @@ function createDesktopMemoryEmbedder(
   const stampPath = io.join(directory, EmbedderStampFileName)
   const dimensions = readStampedDimensions(io, stampPath, selection)
   const embeddingApi = new EmbeddingApi(
-    createKnowledgeEmbeddingRequestFactory(deps.modelAdapterRegistry)
+    createMemoryEmbeddingRequestFactory(deps.modelAdapterRegistry)
   )
 
   return {
@@ -122,7 +122,7 @@ function createDesktopMemoryEmbedder(
 function readEmbeddingRuntime(
   deps: DesktopMemoryVectorBackendDeps
 ): Nullable<KnowledgeEmbeddingRuntime> {
-  const runtime = resolveKnowledgeEmbeddingRuntime(deps.configStore, deps.providerCollection, {
+  const runtime = resolveMemoryEmbeddingRuntime(deps.configStore, deps.providerCollection, {
     isManagedModelAvailable: deps.isManagedModelAvailable,
   })
   if (!runtime.configured || runtime.model.trim().length === 0) {

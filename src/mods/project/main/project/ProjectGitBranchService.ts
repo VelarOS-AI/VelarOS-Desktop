@@ -1,3 +1,4 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { AppError } from '@velaros-ai/core/error'
 import type {
@@ -12,7 +13,7 @@ import {
   type DesktopProjectGitSwitchBranchResult,
 } from '@velaros/ipc'
 
-import { type WorkspaceDomainService, type WorkspaceRootService } from '../domain'
+import type { WorkspaceDomainService } from '../domain'
 
 import { CommitSubjectMaxChars } from './ProjectGitMessage'
 
@@ -32,7 +33,7 @@ class ProjectGitBranchService {
   private readonly gitAutoSwitchSnapshots = new Map<string, GitAutoSwitchSnapshot>()
 
   constructor(
-    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly workspaceRootService: WorkspaceRootServiceApi,
     private readonly workspaceDomainService: WorkspaceDomainService,
     private readonly getProjectGitSummary: (sessionId: string) => Promise<DesktopProjectGitSummary>
   ) {}

@@ -26,7 +26,6 @@ export type VelarHookEventKind =
 
 export type VelarHookCommandKind =
   | 'send_task'
-  | 'start_workbench_session'
   | 'abort_session'
   | 'provide_guidance'
   | 'provide_input'
@@ -40,10 +39,6 @@ export type VelarHookCommandKind =
   | 'get_runtime_status'
   | 'wait_for_idle'
   | 'list_sessions'
-  | 'governance_op'
-  | 'arm_handoff'
-  | 'resolve_handoff'
-  | 'create_scheduled_task'
   | 'plugin_op'
   | 'mod_op'
   | 'navigate_page'
@@ -116,8 +111,6 @@ export interface VelarHookSendTaskConfig {
   executionModes?: ExecutionModeId[]
   /** 选中技能 id（等价 composer / 选择）；配合 $ARGUMENTS：消息文本即调用参数。 */
   selectedSkillIds?: string[]
-  /** 纯聊天模式（与 space 正交）。 */
-  pureChatMode?: boolean
 }
 
 /** hook 发送携带的图片输入;与 SerializedImageAttachment 同构(types 模块不反向依赖 index 聚合,先例同 scheduledTask)。 */
@@ -150,28 +143,13 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
    * 为什么不能省：engine 空间的 Velar 工具注入是空集（`VelarToolFreeSpaceToolScopes`），
    * 执行体只能来自成员绑定。没有它建出来的 engine 会话 = 零工具 + 无引擎
    * 的空壳，发什么都跑不动且不报错。所以缺席在网关判非法，而不是让它静默变砖。
-   * 只在**新建**成员时使用；打进已存在会话时忽略（绑定不可变，切执行体必须新建 folder）。
+   * 只在**新建**成员时使用；打进已存在会话时忽略（绑定按成员保存，切执行体须创建新成员）。
    */
   engineId?: AgentEngineId
   /** 本次发送的运行参数覆盖；等价 UI composer 的模型/运行模式/思考力度等选择。 */
   config?: VelarHookSendTaskConfig
   /** 图片输入（等价 composer 贴图/选图）；renderer 会按 image part 发给模型。 */
   imageAttachments?: VelarHookSerializedImageAttachment[]
-}
-
-/**
- * 在指定 Workbench 项目中创建一个新的成员会话并发送首条消息。
- * sessionId 可选；省略时由 hook gateway 生成，调用方从命令结果中取得后继续 wait/stream/read。
- */
-export interface VelarHookStartWorkbenchSessionCommand {
-  kind: 'start_workbench_session'
-  id?: string
-  source?: string
-  sessionId?: string
-  metadata?: Record<string, unknown>
-  projectRoot: string
-  message: string
-  config?: VelarHookSendTaskConfig
 }
 
 export interface VelarHookAbortSessionCommand extends VelarHookBaseCommand {
@@ -343,34 +321,6 @@ export interface VelarHookListSessionsCommand {
   metadata?: Record<string, unknown>
 }
 
-/**
- * 直通创建定时任务(等价 UI 在提案卡上点确认):自驱测试/无人值守闭环需要任务夹具,
- * 而 schedule:propose 的提案卡是 notice(非阻塞确认),headless 无法点击。无需 sessionId。
- */
-export interface VelarHookCreateScheduledTaskCommand {
-  kind: 'create_scheduled_task'
-  id?: string
-  source?: string
-  sessionId?: string
-  metadata?: Record<string, unknown>
-  name: string
-  prompt: string
-  schedule: ScheduledTaskSchedule
-  workspaceRoot?: string
-  browserUrl?: string
-  /**
-   * 省略默认 system。
-   *
-   * 刻意不含 `engine`：定时任务由 Velar 自己的无人值守 runner 执行，engine 空间的执行体是
-   * 外部 agent 进程（有自己的审批与会话账本），不是 runner 能驱动的东西。
-   */
-  space?: 'system' | 'project' | 'browser'
-  /** 省略默认 true。 */
-  enabled?: boolean
-  /** 与立即派发任务相同的能力/模型运行覆盖，持久化到每次定时执行。 */
-  config?: VelarHookSendTaskConfig
-}
-
 export interface VelarHookSessionMemberSummary {
   sessionId: string
   space: Nullable<string>
@@ -403,54 +353,6 @@ export interface VelarHookSessionFolderSummary {
 export interface VelarHookListSessionsData extends Record<string, unknown> {
   folderCount: number
   folders: VelarHookSessionFolderSummary[]
-}
-
-/**
- * 上下文治理实验臂控制（B3 测量电池的臂切换机制）。
- *
- * 存在的理由：`config_op patch` 只把 `contextGovernance` 写进 settings.json，**活着的治理注册表
- * 不会重读**——它在装配期按值拿过一次配置就再也不问了。用 `config_op` 切臂等于把四条臂的
- * 数据全跑成同一条臂，而且没有任何报错。本命令是唯一同时做到"写盘 + 推给运行中治理器"的路径。
- *
- * - `op:'status'`：只读。返回治理器**当前生效**的完整配置、反查出的臂名、可用预设名单；带
- *   `sessionId` 时附该会话的 epoch 报告与转交信号。
- * - `op:'set_arm'`：按预设名切臂（可叠加 `overrides` 扫参），落盘 + 推给注册表。
- * - `op:'reset'`：把 `contextGovernance` 清回 `{}`（全默认），跑分收尾还原用。
- *
- * **生效边界**：注册表按设计只对**新会话**应用新配置（半程换水位会让同一本账本前后半段按两套
- * 规则治理，epoch 报告当场失去可比性）。所以切臂后必须开新会话；确实要就地生效时传
- * `invalidateSessionId` 丢弃该会话的全部治理状态。
- *
- * 无需 sessionId。内测门控：official/administrator 账号（与 `config_op` 同门）。
- */
-export interface VelarHookGovernanceOpCommand {
-  kind: 'governance_op'
-  id?: string
-  source?: string
-  sessionId?: string
-  metadata?: Record<string, unknown>
-  op: 'status' | 'set_arm' | 'reset'
-  /** `set_arm` 的预设名：`A0-truncation` | `A1-mechanical` | `A2-distill-always` | `A3-adaptive`。 */
-  arm?: string
-  /** 叠加在预设之上的旋钮覆盖（B4 扫参用；与预设做顶层浅合并，`instruments` 仍由预设决定）。 */
-  overrides?: Record<string, unknown>
-  /** 传入则同时丢弃该会话的治理状态，让新配置就地生效（默认只影响新会话）。 */
-  invalidateSessionId?: string
-}
-
-/**
- * 测试驱动：绕过「压不下去+变频繁」自适应降级判定，直接给目标会话布防一张转交建议卡
- * （等价调试面板 forceArm）。触发数学另有纯函数单测覆盖；此命令只为 headless 驱动卡片后链路。
- */
-export interface VelarHookArmHandoffCommand extends VelarHookBaseCommand {
-  kind: 'arm_handoff'
-}
-
-/** 程序化解析转交建议卡（等价点击「开新会话续跑」/「暂不」），批准即走真实简报+新会话续跑链。 */
-export interface VelarHookResolveHandoffCommand extends VelarHookBaseCommand {
-  kind: 'resolve_handoff'
-  /** true=开新会话续跑，false=暂不（snooze）。 */
-  approved: boolean
 }
 
 /**
@@ -690,7 +592,6 @@ export interface VelarHookSpawnMemberData extends Record<string, unknown> {
 
 export type VelarHookCommand =
   | VelarHookSendTaskCommand
-  | VelarHookStartWorkbenchSessionCommand
   | VelarHookAbortSessionCommand
   | VelarHookProvideGuidanceCommand
   | VelarHookProvideInputCommand
@@ -704,10 +605,6 @@ export type VelarHookCommand =
   | VelarHookGetRuntimeStatusCommand
   | VelarHookWaitForIdleCommand
   | VelarHookListSessionsCommand
-  | VelarHookGovernanceOpCommand
-  | VelarHookArmHandoffCommand
-  | VelarHookResolveHandoffCommand
-  | VelarHookCreateScheduledTaskCommand
   | VelarHookPluginOpCommand
   | VelarHookModOpCommand
   | VelarHookNavigatePageCommand

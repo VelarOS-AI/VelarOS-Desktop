@@ -115,10 +115,6 @@ export interface UseChatReturn {
     enabled: ChatSession['goalMode'],
     options?: { sessionId?: LooseOptional<string> }
   ) => void
-  setSessionPureChatMode: (
-    enabled: ChatSession['pureChatMode'],
-    options?: { sessionId?: LooseOptional<string> }
-  ) => void
   setSessionModel: (
     model: string,
     defaultModel: string,
@@ -211,7 +207,6 @@ type ChatContextSessionActionSlice = Pick<
   | 'setSidebarFolderPinned'
   | 'setSidebarFolderMemberPinned'
   | 'setSessionGoalMode'
-  | 'setSessionPureChatMode'
   | 'setSessionModel'
   | 'setSessionModelSelection'
   | 'renameSession'

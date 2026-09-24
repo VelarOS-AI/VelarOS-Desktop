@@ -5,7 +5,7 @@
 > 包位置提醒：`@velaros-ai/agent`、`@velaros-ai/core` 住 **VelarOS-Platform 单仓**
 > （`../VelarOS-Platform/packages/{agent,core}`）；下文 `packages/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
 
-- 派发器：`@velaros-ai/agent` 的 `SubAgentDispatcher`，由 `src/main/execution/Runtime.ts` 装配
+- 派发器：`@velaros-ai/agent` 的 `SubAgentDispatcher`，由 `src/main/legacy/execution/Runtime.ts` 装配
 - 子 Agent 模块：`packages/agent/src/sub-agent/`
 - 工具：`packages/agent/src/tool-library/builtin/DispatchAgent.tool.ts`
 - 类型描述符：Agent 主干不内置 worker 分类学，宿主经 `SubAgentTypeProvider` 注入；契约与解析视图在 `packages/agent/src/sub-agent/SubAgentTypeRegistry.ts`，Desktop 内置单表在 `src/main/agent/DesktopAgentRuntimePolicy.ts` 的 `DesktopSubAgentDescriptors`（mod 贡献走 `src/main/agent/sub-agents/**`）
@@ -60,7 +60,7 @@ Session 内存：`SubAgentSessionStore`（history + results，按 execution 清�
 ## 主流程
 
 ```text
-ChatExecutionCoordinator
+ScheduledTask / FlaggedTask / 宿主能力任务
   -> SoloExecutionService.run()
   -> SoloStreamLoop (main agent)
   -> agent:dispatch tool (可同一轮并行多次)
@@ -75,7 +75,7 @@ ChatExecutionCoordinator
 - 默认最多 **4** 个并发子 Agent（semaphore，`advancedRuntime.maxConcurrentSubAgents` 可配；见 `packages/agent/src/kernel/dispatch/concurrency.ts`）。
 - 单次执行有派发次数安全阀（见 `packages/agent/src/kernel/dispatch/SubAgentDispatcher.ts`）。
 - **删除了可调 maxSteps**（不再暴露为配置/prompt 信号）；子 Agent 跑到模型自主收手为止。两道运行软上限**先到先触发、均不硬杀**：①子 Agent 软期限（`subAgentSoftDeadlineMs`）；②轮次软线（`subAgentMaxTurns` 减 `AgentTurnCapWindDownMargin`，隐藏步数熔断，兜「快转」）。触发后子 Agent 被要求收尾并带当前进展返回父 Agent，由父 Agent 决定续派或接手；整次执行墙钟到 `standardExecutionWallClockTimeoutMs`（目标模式用 `goalExecutionWallClockTimeoutMs`）才硬中断整条链路。目标模式的完成/受阻判定由父 Solo 收尾门和 `goal:get` / `goal:create` / `goal:update` 生命周期工具负责；父模型确认存在真实阻碍时可自行标记目标受阻，不需要多轮审计，也不会关闭子 Agent 软上限。中断权在父线程，人类只控制父。
-- 上述阈值的默认值单源在 `packages/agent/src/agent/ExecutionLimits.ts` 的 `DefaultAgentExecutionLimits`（Desktop 可由 `src/main/EnvSchema.ts` 的环境变量覆盖），不要在本文写死分钟数/轮数。
+- 上述阈值的默认值单源在 `packages/agent/src/agent/ExecutionLimits.ts` 的 `DefaultAgentExecutionLimits`（Desktop 可由 `src/main/legacy/execution/utils.ts` 的环境变量覆盖），不要在本文写死分钟数/轮数。
 - Workspace 文件写入仍由 workspace kernel per-file queue 协调；非 workspace 写范围使用 `WriteLeaseCoordinator`。
 
 ## 验证锚点

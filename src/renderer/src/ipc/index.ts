@@ -196,18 +196,7 @@ export const rendererIpc = {
         isString(input) ? { sessionId: input } : { sessionId: input.sessionId }
       ),
     translateThinking: (request) => invokeIpc(IpcChannel.Chat_TranslateThinking, request),
-    summarizeSessionForHandoff: (request) =>
-      invokeIpc(IpcChannel.Chat_SummarizeForHandoff, request),
     generateChatSuggestions: (request) => invokeIpc(IpcChannel.Chat_GenerateSuggestions, request),
-    onTaskApprovalsChanged: (listener) => onIpc(IpcChannel.Chat_TaskApprovalsChanged, listener),
-    getTaskApprovals: (sessionId) => invokeIpc(IpcChannel.Chat_TaskApprovals, { sessionId }),
-    revokeTaskApproval: (sessionId, id) =>
-      invokeIpc(IpcChannel.Chat_RevokeTaskApproval, { sessionId, id }),
-    turnContextPeek: (request) => invokeIpc(IpcChannel.Chat_TurnContextPeek, request),
-    setTurnContextSourcePaused: (request) =>
-      invokeIpc(IpcChannel.Chat_SetTurnContextSourcePaused, request),
-    transferHandoffContext: (request) => invokeIpc(IpcChannel.Chat_TransferHandoffContext, request),
-    onTurnContextChanged: (listener) => onIpc(IpcChannel.Chat_TurnContextChanged, listener),
     listFlaggedTasks: (sessionId) => invokeIpc(IpcChannel.Chat_FlaggedTaskList, { sessionId }),
     listAllFlaggedTasks: () => invokeIpc(IpcChannel.Chat_FlaggedTaskListAll),
     listFlaggedTasksByRoot: (workspaceRoot) =>
@@ -236,26 +225,14 @@ export const rendererIpc = {
       sendSyncIpc(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, request),
     loadChatSessionWorkspacePayloads: (sessionId) =>
       invokeIpc(IpcChannel.Chat_LoadSessionWorkspacePayloads, { sessionId }),
-    getChatContextRetrievalIndexDiagnostics: (input) =>
-      invokeIpc(
-        IpcChannel.Chat_GetContextRetrievalIndexDiagnostics,
-        isString(input) ? { sessionId: input } : { sessionId: input.sessionId }
-      ),
     startBrowserPreviewStream: (request) =>
       invokeIpc(IpcChannel.Chat_StartBrowserPreviewStream, request),
     stopBrowserPreviewStream: () => invokeIpc(IpcChannel.Chat_StopBrowserPreviewStream),
     onBrowserPreviewEvent: (listener) => onIpc(IpcChannel.Chat_BrowserPreviewEvent, listener),
-    listActiveContext: (sessionId) => invokeIpc(IpcChannel.Chat_ListActiveContext, { sessionId }),
-    listActiveDirectives: (sessionId) =>
-      invokeIpc(IpcChannel.Chat_ListActiveDirectives, { sessionId }),
-    archiveActiveDirective: (request) => invokeIpc(IpcChannel.Chat_ArchiveActiveDirective, request),
-    onActiveDirectivesChanged: (listener) =>
-      onIpc(IpcChannel.Chat_ActiveDirectivesChanged, listener),
-    assessActiveContextGovernance: (request) =>
-      invokeIpc(IpcChannel.Chat_AssessActiveContextGovernance, request),
-    applyActiveContextGovernance: (request) =>
-      invokeIpc(IpcChannel.Chat_ApplyActiveContextGovernance, request),
-    archiveActiveContext: (request) => invokeIpc(IpcChannel.Chat_ArchiveActiveContext, request),
+    listWorkingNotes: (request) => invokeIpc(IpcChannel.Chat_ListWorkingNotes, request),
+    readWorkingNote: (request) => invokeIpc(IpcChannel.Chat_ReadWorkingNote, request),
+    setWorkingNoteResident: (request) => invokeIpc(IpcChannel.Chat_SetWorkingNoteResident, request),
+    onWorkingNotesChanged: (listener) => onIpc(IpcChannel.Chat_WorkingNotesChanged, listener),
     updateGoalLifecycle: (request) => invokeIpc(IpcChannel.Chat_UpdateGoalLifecycle, request),
     getGoalLifecycle: (request) => invokeIpc(IpcChannel.Chat_GetGoalLifecycle, request),
     provideExecutionInput: (request) => invokeIpc(IpcChannel.Execution_ProvideInput, request),
@@ -264,9 +241,6 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Execution_ResolveConfirmation, request),
     hasPendingExecutionInteraction: (request) =>
       invokeIpc(IpcChannel.Execution_HasPendingInteraction, request),
-    abortSubAgentWorker: (request) => invokeIpc(IpcChannel.Execution_AbortSubAgentWorker, request),
-    relaySubAgentGuidance: (request) =>
-      invokeIpc(IpcChannel.Execution_RelaySubAgentGuidance, request),
     onStreamDelta: (listener) => onIpc(IpcChannel.Chat_StreamDelta, listener),
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
     onHookSendTask: (listener) => onIpc(IpcChannel.Chat_HookSendTask, listener),
@@ -278,8 +252,6 @@ export const rendererIpc = {
     onHookProvideGuidance: (listener) => onIpc(IpcChannel.Chat_HookProvideGuidance, listener),
     onHookResolveConfirmation: (listener) =>
       onIpc(IpcChannel.Chat_HookResolveConfirmation, listener),
-    onHookArmHandoff: (listener) => onIpc(IpcChannel.Chat_HookArmHandoff, listener),
-    onHookResolveHandoff: (listener) => onIpc(IpcChannel.Chat_HookResolveHandoff, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
     readLocalAttachmentFile: (request) =>
       invokeIpc(IpcChannel.System_ReadLocalAttachmentFile, request),
@@ -360,7 +332,6 @@ export const rendererIpc = {
     getMediaGenerationCredentialStatus: (request) =>
       invokeIpc(IpcChannel.MediaGeneration_GetCredentialStatus, request),
     setMediaGenerationApiKey: (request) => invokeIpc(IpcChannel.MediaGeneration_SetApiKey, request),
-    getToolOverview: () => invokeIpc(IpcChannel.Tool_GetOverview),
     listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
     listMods: () => invokeIpc(IpcChannel.System_ListMods),
     listOfficialModMarket: () => invokeIpc(IpcChannel.System_ListOfficialModMarket),
@@ -392,10 +363,6 @@ export const rendererIpc = {
     uninstallSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_UninstallFromMarket, request),
     onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
     onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
-    reindexKnowledge: (options?) => invokeIpc(IpcChannel.Knowledge_Reindex, options),
-    syncKnowledgeWorkspace: (workspaceRoot, options?) =>
-      invokeIpc(IpcChannel.Knowledge_SyncWorkspace, workspaceRoot, options),
-    getKnowledgeDiagnostics: () => invokeIpc(IpcChannel.Knowledge_GetDiagnostics),
     getMemoryStoreOverview: () => invokeIpc(IpcChannel.Memory_GetStoreOverview),
     getMemoryTreeDiagnostics: () => invokeIpc(IpcChannel.Memory_GetTreeDiagnostics),
     consolidateMemoryNow: () => invokeIpc(IpcChannel.Memory_ConsolidateNow),
@@ -403,8 +370,10 @@ export const rendererIpc = {
     excludeSessionFromMemory: (sessionId) => invokeIpc(IpcChannel.Memory_ExcludeSession, sessionId),
     getSessionMemoryCapture: (sessionId) =>
       invokeIpc(IpcChannel.Memory_GetSessionCapture, sessionId),
-    setSessionMemoryCapture: (sessionId, override, kind) =>
-      invokeIpc(IpcChannel.Memory_SetSessionCapture, sessionId, override, kind),
+    setSessionMemoryCapture: (sessionId, override) =>
+      invokeIpc(IpcChannel.Memory_SetSessionCapture, sessionId, override),
+    onSessionMemoryCaptureChanged: (listener) =>
+      onIpc(IpcChannel.Memory_SessionCaptureChanged, listener),
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),
@@ -438,22 +407,6 @@ export const rendererIpc = {
     uninstallSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_UninstallFromMarket, request),
     onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
     onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
-  },
-  customAgent: {
-    listCustomAgents: () => invokeIpc(IpcChannel.CustomAgent_List),
-    readCustomAgent: (request) => invokeIpc(IpcChannel.CustomAgent_Read, request),
-    saveCustomAgent: (request) => invokeIpc(IpcChannel.CustomAgent_Save, request),
-    deleteCustomAgent: (request) => invokeIpc(IpcChannel.CustomAgent_Delete, request),
-    importCustomAgentFile: () => invokeIpc(IpcChannel.CustomAgent_ImportFile),
-    revealCustomAgentInFolder: (request) =>
-      invokeIpc(IpcChannel.CustomAgent_RevealInFolder, request),
-    listCustomAgentMarket: () => invokeIpc(IpcChannel.CustomAgent_ListMarket),
-    installCustomAgentFromMarket: (request) =>
-      invokeIpc(IpcChannel.CustomAgent_InstallFromMarket, request),
-    uninstallCustomAgentFromMarket: (request) =>
-      invokeIpc(IpcChannel.CustomAgent_UninstallFromMarket, request),
-    onCustomAgentsChanged: (listener) => onIpc(IpcChannel.CustomAgent_Changed, listener),
-    onCustomAgentMarketChanged: (listener) => onIpc(IpcChannel.CustomAgent_MarketChanged, listener),
   },
   desktop: {
     getDesktopSpaceOverview: (sessionId) =>

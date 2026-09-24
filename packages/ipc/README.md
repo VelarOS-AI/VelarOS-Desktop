@@ -7,20 +7,20 @@ Desktop app IPC 的唯一契约包。
 - 定义 `IpcChannel`。
 - 定义 main/renderer 共享的 request、response、event 类型。
 - 定义 renderer IPC client 可见的 `RendererIpcApi`。
-- 定义 headless sidecar-host 传输层逐通道的 zod 运行期校验表（按域逐波补齐）。
+- 定义产品聊天持久化消息外框、快照版本和时间线键；main 存储、镜像与 renderer 序列化共用。
 
 ## Public Imports
 
 - `@velaros/ipc`
 - `@velaros/ipc/channels`
 - `@velaros/ipc/contracts`
-- `@velaros/ipc/sidecarChannelSchemas`
 
 ## Boundary
 
 - 可以依赖 `@velaros-ai/core` 的公共类型。
-- zod 只出现在 `sidecarChannelSchemas` 子路径，不进主 barrel：renderer 与 main 走编译期
-  typed-ipc，不该为 sidecar 的运行期校验表付一份 bundle。
-- Electron IPC 注册由 `@electron-toolkit/typed-ipc` 承接；preload 侧是宿主自持的窄桥（`src/preload/IpcBridge.ts`），不用 `@electron-toolkit/preload`。
+- renderer 与 main 通过 typed-ipc 消费编译期契约；请求校验由主进程 IPC 边界负责。
+- Electron IPC 注册与释放由 `src/main/platform/ipc` 承接，renderer 使用 `@electron-toolkit/typed-ipc`；preload 侧是宿主自持的窄桥（`src/preload/IpcBridge.ts`），不用 `@electron-toolkit/preload`。
 - 不依赖 Electron、main、preload 或 renderer 实现。
 - main/renderer 只能消费这里的 IPC 契约，不再从 `src/shared` 转接。
+
+会话搜索请求、分组与命中位置由 `chatPersistenceContracts.ts` 定义。请求包含 query 和可选 limit，结果包含成员会话、文件夹以及消息的完整时间线下标，供 Desktop 历史 IPC 与 renderer 共用。

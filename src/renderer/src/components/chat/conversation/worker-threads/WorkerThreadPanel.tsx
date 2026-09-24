@@ -4,22 +4,16 @@ import {
   ClockIcon,
   SpinnerGapIcon,
   StopCircleIcon,
-  StopIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
 import { StyleUtils } from '@velaros-ai/ui'
 import { ToolActivityDisclosure } from '@velaros-ai/ui/conversation'
 import { useQueuedLiveStatusText } from '@velaros-ai/ui/conversation'
-import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 
 import type { ChatWorkerThread } from '@hooks/chat'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
 
 import {
   formatWorkerThreadTarget,
@@ -36,7 +30,6 @@ import { WorkerThreadThreadBody } from './WorkerThreadThreadBody'
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const log = Log.tag('worker-thread-panel')
 
 interface WorkerThreadPanelProps {
   threads: ChatWorkerThread[]
@@ -44,61 +37,6 @@ interface WorkerThreadPanelProps {
   variant?: WorkerThreadPanelVariant
   selectedThreadId?: LooseOptional<string>
   onOpenThread?: (threadId: string) => void
-}
-
-function WorkerThreadStopButton({
-  sessionId,
-  thread,
-}: {
-  sessionId: string
-  thread: ChatWorkerThread
-}): Nullable<ReactElement> {
-  const { t } = useI18n()
-  const [isAborting, setIsAborting] = useState(false)
-
-  const handleAbort = useCallback(async (): Promise<void> => {
-    if (isAborting) return
-
-    setIsAborting(true)
-    try {
-      const response = Result.unwrap(
-        await rendererIpc.chat.abortSubAgentWorker({
-          sessionId,
-          threadId: thread.threadId,
-          reason: t('chat.workerThreadStopReason'),
-        })
-      )
-      if (!response.aborted) {
-        throw new AppError('VALIDATION', t('chat.workerThreadStopUnavailable'))
-      }
-    } catch (error) {
-      log.debug('停止 worker thread 失败，等待状态事件修正最终状态', {
-        error: String(error),
-        sessionId,
-        threadId: thread.threadId,
-      })
-    } finally {
-      setIsAborting(false)
-    }
-  }, [isAborting, sessionId, t, thread.threadId])
-
-  if (!isWorkerThreadActive(thread)) return null
-
-  return (
-    <IconButton
-      className={styles.workerThreadStopButton}
-      label={t('chat.workerThreadStop')}
-      title={t('chat.workerThreadStop')}
-      disabled={isAborting}
-      onClick={(event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        void handleAbort()
-      }}
-    >
-      <StopIcon size={14} />
-    </IconButton>
-  )
 }
 
 function renderWorkerThreadStatusIcon(thread: ChatWorkerThread, statusLabel: string): ReactElement {
@@ -243,11 +181,6 @@ export function WorkerThreadPanel({
                   {!!targetText && <span className={styles.workerThreadTarget}>{targetText}</span>}
                 </div>
               }
-              meta={
-                threadIsActive ? (
-                  <WorkerThreadStopButton sessionId={sessionId} thread={thread} />
-                ) : undefined
-              }
               subtitle={<WorkerThreadSummarySubtitle thread={thread} />}
               open={threadIsOpen}
               showCaret={showInlineDetails}
@@ -270,7 +203,6 @@ export function WorkerThreadPanel({
                   sessionId={sessionId}
                   thread={thread}
                   shouldScrollThreadBody={false}
-                  showGuidanceInput={false}
                   t={t}
                 />
               )}

@@ -1,0 +1,96 @@
+import type { BrowserWindow } from 'electron'
+import type {
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
+  ExecutionProvideGuidanceRequest,
+  ExecutionProvideInputRequest,
+  ExecutionResolveConfirmationRequest,
+} from '@velaros-ai/agent/protocol'
+import type { VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
+import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
+import type { ChatSendRequest } from '@velaros/ipc'
+
+/** 当前提交的回复语言与执行模式。 */
+export type ConversationHostInstructionOptions = Pick<ChatSendRequest, 'locale' | 'executionModes'>
+/** 当前模型驱动。 */
+export type ConversationModel = NonNullable<VelarosRuntimeOptions['model']>
+/** Platform 实时事件。 */
+export type ConversationSessionEvent = Awaited<
+  ReturnType<VelarosSession['events']>
+>[number]['event']
+/** Platform 用户输入。 */
+export type ConversationInput = Exclude<Parameters<VelarosSession['submit']>[0], string>
+/** 控制会话的身份与存储位置。 */
+export interface ConversationControlOptions {
+  sessionId: string
+  dataDir: string
+  workspace?: string
+}
+/** 执行会话的模型、权限及取消边界。 */
+export interface ConversationWorkspaceOptions extends ConversationControlOptions {
+  instructions?: string
+  model: ConversationModel
+  sandbox: boolean
+  confirmationMode: 'standard-open' | 'never-ask' | 'ask-every-time'
+  signal: AbortSignal
+}
+/** 会话与其资源释放入口。 */
+export interface ConversationWorkspaceHandle {
+  session: VelarosSession
+  close(): Promise<void>
+}
+/** 单次运行的资源及当前展示快照。 */
+export interface ActiveConversationRun {
+  controller: AbortController
+  completed: Promise<void>
+  handle?: ConversationWorkspaceHandle
+  projector?: ActEventProjectorApi
+  presentation?: ActPresentation['runs'][string]
+  modelId?: string
+}
+
+/** Desktop 对运行时的观察合同；执行事实由各自运行时提供。 */
+export interface SessionExecutionStatus {
+  hasPendingConfirmation: boolean
+  hasPendingInput: boolean
+  running: boolean
+  pendingPrompt: boolean
+  cancelRequested: boolean
+  cancellable: boolean
+  queuedInputs: number
+  backgroundJobs: number
+}
+
+export interface SessionExecutionSubmission {
+  /** 本条输入已获运行时准入；不等模型执行完成。 */
+  accepted: Promise<void>
+  /** 本条运行已收尾；业务终态通过既有执行流投影。 */
+  completed: Promise<void>
+}
+
+export interface SessionExecutionAuthorization {
+  assertCurrent(): void
+}
+
+/** 会话控制面不持有队列、运行状态或恢复状态；这些事实归各自 runtime owner。 */
+export interface SessionExecutionPort {
+  readonly kind: 'agent' | 'engine'
+  readonly capabilities: { readonly guidance: boolean; readonly contextGovernance: boolean }
+  submit(
+    window: BrowserWindow,
+    payload: ChatSendRequest,
+    onAccepted?: () => void
+  ): SessionExecutionSubmission
+  status(): Promise<SessionExecutionStatus>
+  pending(
+    kind: ExecutionHasPendingInteractionRequest['kind'],
+    window?: BrowserWindow
+  ): Promise<ExecutionHasPendingInteractionResult>
+  input(answer: ExecutionProvideInputRequest['answer']): Promise<void>
+  guidance(
+    message: ExecutionProvideGuidanceRequest['message'],
+    authorization?: SessionExecutionAuthorization
+  ): Promise<void>
+  approve(input: Omit<ExecutionResolveConfirmationRequest, 'sessionId'>): Promise<void>
+  cancel(): Promise<{ aborted: boolean; retainedInputIds?: string[] }>
+}

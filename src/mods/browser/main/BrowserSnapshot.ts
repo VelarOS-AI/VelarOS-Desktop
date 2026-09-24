@@ -1,4 +1,4 @@
-import type { WorkspaceRootService } from '@mods/project/main/domain'
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import type { BrowserInspectPageOptions, BrowserSiteContext } from '@velaros-ai/browser/core'
 import {
   BrowserWorkspaceArtifactManager,
@@ -36,7 +36,7 @@ class BrowserAutoSnapshotService {
   private readonly generations = new Map<string, number>()
 
   constructor(
-    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly workspaceRootService: WorkspaceRootServiceApi,
     private readonly browserRuntime: ToolBrowserRuntimeApi,
     options: BrowserAutoSnapshotOptions = {}
   ) {

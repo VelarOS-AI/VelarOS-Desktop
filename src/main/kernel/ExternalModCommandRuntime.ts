@@ -1,14 +1,11 @@
+import { currentPlatform as platformCompatibility, createPlatform } from '@velaros-ai/core/platform'
 import { type ChildProcess, spawn } from 'node:child_process'
 
-import { buildCommandSandboxSpawnSpec } from '@main/host/commands/CommandSandbox'
+import { buildCommandSandboxSpawnSpec } from '@main/kernel/commands/CommandSandbox'
 import { isEmpty, isNotNull, Log, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { KernelPermissionBroker } from '@velaros-ai/kernel/contracts/abi'
-import {
-  currentSystemPlatform as platformCompatibility,
-  SystemPlatformCompatibility,
-} from '@velaros-ai/system'
 
 const ExternalModCommandProtocolVersion = 1 as const
 const MaximumExternalModCommandInputBytes = 512 * 1024
@@ -138,7 +135,7 @@ function buildExternalModProcessTreeTerminationPlan(
   signal: NodeJS.Signals,
   platform: NodeJS.Platform = process.platform
 ): ExternalModProcessTreeTerminationPlan {
-  const platformTools = new SystemPlatformCompatibility({ platform })
+  const platformTools = createPlatform({ platform })
   const command = platformTools.getProcessTreeKillCommandSpec(pid, signal)
   if (command) return { kind: 'command', file: command.file, args: command.args }
   const killPid = platformTools.getProcessKillPid(pid)
@@ -343,7 +340,4 @@ export {
   requestExternalModCommandPermissions,
   runExternalModCommand,
 }
-export type {
-  ExternalModCommandPermissionPort,
-  ResolvedExternalModCommand,
-}
+export type { ExternalModCommandPermissionPort, ResolvedExternalModCommand }

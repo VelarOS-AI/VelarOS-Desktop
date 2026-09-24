@@ -10,7 +10,7 @@ import { describe, test } from 'node:test'
 
 import type { ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
 
-import { ChatFolderRegistryStore } from '../../../../../../src/main/storage/chat/FolderRegistryStore'
+import { ChatFolderRegistryStore } from '../../../../../../src/main/platform/application/state/ChatFolderRegistryStore'
 
 /** 一个 folder 里外部引擎成员与 Solo 成员并列 —— 绑定下沉到成员之后的主路径形状。 */
 function buildSnapshot(workspaceRoot: string): ChatFolderRegistrySnapshot {

@@ -1,12 +1,7 @@
+import type { AuxiliaryModelConfig } from '@velaros/ipc'
+import { modelCatalog } from '@velaros-ai/model/catalog'
 import { first, isBlank } from '@velaros-ai/core'
-import {
-  DefaultProviderModels,
-  getModelProviderOperationalManifest,
-  getResolvedProviderModel,
-  getSharedProviderSuggestedModels,
-  getVisibleProviderModels,
-  ModelProviderOperationalManifests,
-} from '@velaros-ai/model/catalog'
+import { DefaultProviderModels, ModelProviderOperationalManifests } from '@velaros-ai/model/catalog'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -36,7 +31,7 @@ function createInjectedPreset(manifest: ProviderScriptManifest): ModelProviderPr
 export const BuiltInDesktopModelProviderPresets: readonly ModelProviderPreset[] =
   ModelProviderOperationalManifests.filter(isDesktopModelProviderPresetSupported).map(
     (manifest) => {
-      const sharedSuggestions = getSharedProviderSuggestedModels(manifest.id)
+      const sharedSuggestions = modelCatalog.suggestedModels(manifest.id)
       const modelSuggestions =
         manifest.id === 'openai-compatible-gateway'
           ? sharedSuggestions.filter((model) => model.trim().toLowerCase() !== 'auto')
@@ -44,7 +39,7 @@ export const BuiltInDesktopModelProviderPresets: readonly ModelProviderPreset[] 
       return {
         ...manifest,
         label:
-          manifest.id === 'velar'
+          manifest.id === 'velaros'
             ? 'VelarOS'
             : manifest.id === 'velar-dev'
               ? 'VelarOS-Dev'
@@ -57,7 +52,7 @@ export const BuiltInDesktopModelProviderPresets: readonly ModelProviderPreset[] 
         defaultModel:
           manifest.id === 'openai-compatible-gateway'
             ? ''
-            : getResolvedProviderModel(
+            : modelCatalog.resolveModel(
                 manifest.id,
                 DefaultProviderModels[manifest.id] ?? first(modelSuggestions)
               ),
@@ -141,7 +136,7 @@ export function resolveDesktopProviderModel(
     return requested.toLowerCase() === 'auto' ? '' : requested
   if (preset.managedByCloud && requested.startsWith('VelarOS/')) return requested
   if (preset.adapterKind !== 'provider-script')
-    return getResolvedProviderModel(provider, currentModel)
+    return modelCatalog.resolveModel(provider, currentModel)
 
   return requested && preset.modelSuggestions.includes(requested) ? requested : preset.defaultModel
 }
@@ -177,7 +172,7 @@ export function getDesktopVisibleProviderModels(
   const preset = getDesktopModelProviderPreset(provider, runtimeConfigs)
   if (preset.adapterKind === 'provider-script')
     return [...new Set(models.map((model) => model.trim()).filter((model) => !isBlank(model)))]
-  return getVisibleProviderModels(provider, models)
+  return modelCatalog.visibleModels(provider, models)
 }
 
 export function isDesktopProviderRuntimeConfigured(input: {
@@ -204,7 +199,13 @@ export function isDesktopProviderRuntimeConfigured(input: {
   if (preset.apiKeyOptional) return true
   if (!isBlank(apiKeyOverride ?? '')) return true
   if (!isBlank(runtimeConfig.apiKey) || !isBlank(config.apiKey)) return true
-  const envName =
-    getModelProviderOperationalManifest(runtimeConfig.provider)?.defaultApiKeyEnv ?? ''
+  const envName = modelCatalog.manifest(runtimeConfig.provider)?.defaultApiKeyEnv ?? ''
   return !isBlank(envName ? (env[envName] ?? '') : '')
+}
+
+/** 辅助任务必须明确配置供应商和模型，产品入口据此决定是否启用。 */
+export function isDesktopAuxiliaryModelConfigured(
+  config: LooseOptional<AuxiliaryModelConfig>
+): config is AuxiliaryModelConfig & { provider: ChatProviderId } {
+  return Boolean(config?.provider.trim() && config.model.trim())
 }

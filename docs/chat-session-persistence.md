@@ -4,19 +4,34 @@
 > 前端日常命令与目录规范见 [frontend-development.md](./frontend-development.md)，发布基线与迁移规则见
 > [storage-schema.md](./storage-schema.md)。
 >
-> 前三节（盘上布局 / 写路径 / 读路径）**2026-07-30 按代码逐条重写**，事实来源：
-> `src/main/storage/chat/{StateStore,PayloadStore,FolderRegistryStore,ActiveContextStore}.ts`、
-> `src/main/storage/core/PathService.ts`、
+> 产品历史、注册表与写入回执于 **2026-09-23** 按代码校对，事实来源：
+> `src/main/platform/application/services/HistoryService.ts`、
+> `src/main/platform/application/state/{ChatStateStore,ChatFolderRegistryStore,ChatPayloadStore}.ts`、
+> `src/main/platform/infrastructure/storage/StoragePathService.ts`、
 > `src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts`。
 >
 > 包位置提醒：`@velaros-ai/core`、`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**
 > （`../VelarOS-Platform/packages/{core,agent}`）；下文 `packages/**` 路径指该仓内结构，
 > `src/**` 指本仓 Desktop 产品源码。
 
+## 写入与退出回执
+
+`HistoryService` 管理历史写入、加载、删除及关闭，`HistoryIpc` 持有 14 个对应通道。同步与异步保存均固定准入快照，提交回执成功后通知 Hook、统计、记忆观察者，再确认该快照对应的恢复位置。普通观察失败只记录诊断；恢复确认与关闭失败纳入正式回执。
+
+应用停止执行生产者后调用 `HistoryService.close()`，立即封闭该服务的新操作，并等待已接受的读写与观察。恢复日志 flush 和各观察者 close 全部尝试并结算后再汇报错误。记忆采集适配归 Memory Mod，路径与底层写队列由产品存储持有。
+
+## 完整历史搜索
+
+`platform/application/services/SessionSearchService.ts` 顺序读取每个会话的完整活跃时间线，缓存仅保存文本与定位信息。消息下标相对于完整时间线；启动展示仍按原有尾窗读取。文件夹注册表提供当前标题与归属。
+
+历史和文件夹的同步、异步写入完成后更新代次；查询发现代次变化会重新读取，在途旧读取无法发布为当前缓存。删除开始和结束都使缓存失效。同一代次共享在途读取，缓存最多复用 5 秒以观察外部文件修改。结果上限为 50 个会话，每个会话最多 3 条消息。
+
+搜索及分页、文件夹、worker 明细、消息载荷读取由 `history/ipc.ts` 注册。请求和结果由 `@velaros/ipc` 的 `chatPersistenceContracts.ts` 定义，renderer 使用同一合同及产品词项规则。
+
 ## 盘上布局：三分区与 folders.json 注册表
 
 **主进程磁盘是唯一权威**，Chromium 存储不承担整份会话列表。布局（`storagePathService`，
-`src/main/storage/core/PathService.ts`；目录名常量在
+`src/main/platform/infrastructure/storage/StoragePathService.ts`；目录名常量在
 `src/shared/constants/storage.ts` 的 `StoragePaths`）：
 
 ```text
@@ -29,24 +44,19 @@ storage/chat/
       payloads/                      ←   ChatPayloadStore 独占（见下）
       worker-threads-v1.json         ←   子 agent 线程摘要
       worker-thread-details/         ←   每线程一份，按需加载
-      active-context-v1.json         ←   ActiveContextStore（plan / decision / requirement）
-      context-retrieval-index.json   ←   ContextRetrievalIndexStore
     workspace/                       ← ② system 空间执行根（模型可见 scratch）
     browser/<site>/                  ← ③ 浏览器空间每站点一个 workspace
-  ledger/<sessionId>.jsonl           ← WS2 影子账本 + <sessionId>.mirror.json sidecar
   execution-spans/<sessionId>.jsonl  ← 执行观测旁账本 + <sessionId>.prompts.jsonl
 ```
 
 ### folder 与 member session 的关系
 
-`folders.json`（`FolderRegistryStore.ts`，schema v1）是 folder 的**唯一落盘真值**：`title` /
+`folders.json`（`ChatFolderRegistryStore.ts`，schema v1）是 folder 的唯一落盘真值：`title` /
 `titleManuallyEdited` / `isPinned` / `sidebarOrder` / `archivedAt` / `archivedMembers` /
-`executionBinding` / `memberSessionIds` / `activeMemberSessionId`，加顶层 `activeFolderId`。
-存量文件里的 `surfaceScope`（已删除的会话分区死轴）在归一化时**读时丢弃**，不做文件迁移：
-下一次落盘自然不再出现该字段。
-**成员会话的 `manifest.json` 不反范式复制这些字段**——folder 元数据改动只重写注册表一张表，不触碰任何
-成员目录。注册表缺失或解析失败时 `load()` 返回 `null`，renderer 回落到「按成员的 `folderId` 分组重建」
-的兜底路径，不让 folder 结构损坏拖死会话恢复。
+`memberExecutionBindings` / `memberSessionIds` / `activeMemberSessionId`，加顶层 `activeFolderId`。
+成员会话的 `manifest.json` 只保存会话内容与元数据；folder 改动只重写注册表。
+展示读取遇到文件缺失或损坏时返回 `null`；不可读和解析错误会报告诊断。执行路由与保存使用严格读取，
+权威注册表不可读、损坏或包含非法绑定时拒绝继续，防止误派到其他执行体或覆盖原文件。
 
 首屏活跃会话也由注册表给出：`loadActiveMemberSessionId()` 从 `activeFolderId` 找到活跃 folder，跳过
 `archivedMembers` 里的成员，返回可见的活跃成员 sessionId；活跃 folder 不可用时按顺序找第一个未归档
@@ -95,18 +105,16 @@ folder 的第一个可见成员。
 历史上那套「文件写在工作区里、再靠 `workspaceVisibility` 规则对工具隐形」的补丁（`.velaros-chat-payloads.json`
 + `packages/core/src/constants/workspaceVisibility.ts`）随落点迁移一并消失，**两者今天都不存在**。
 
-删除会话 = `ChatStateStore.deleteSession`：`rm -r` 整个成员容器（三分区一并移除）**再加**该 sessionId
-在 chat 根下的两个平行旁分区文件——`ledger/<id>.jsonl` + `<id>.mirror.json`（影子账本持**全量**转录）
-与 `execution-spans/<id>.jsonl` + `<id>.prompts.jsonl`（执行观测 + 送给模型的完整上下文全文）。
-只删成员容器的话，用户删掉一条敏感对话后界面干净、盘上原文与每轮 prompt 全文照旧，而这两个分区
-没有任何 GC，只增不减。
+`ChatStateStore.deleteSession` 先封闭该会话的快照写入，等待在途准备和暂存清理，再删除整个成员容器与
+组合根注入的旁分区文件：`execution-spans/<id>.jsonl` 和
+`<id>.prompts.jsonl`。所有删除项均结算后才返回；单项失败时继续完成其余项并聚合报告错误。
+读取路径只定位文件，删除后的历史查询不会重建成员目录；迟到写入仍被已封闭的队列拒绝。
 
-删除前 `ChatService.handleDeleteSessionState` 先调 `ChatLedgerMirror.closeSession(sessionId)` 关掉
-append 句柄——句柄还开着时删文件，下一次 append 会把它在盘上复活。
+删除由 `HistoryService.deleteSession` 协调：先停止执行并封闭历史与载荷写入，等待已提交快照的恢复确认；再关闭恢复日志与执行诊断观察者，最后移除成员及旁分区文件。所有关闭项结算后才报告失败，关闭失败时保留盘面供重试。
 
-存量孤儿（影子双跑阶段只接了写没接删，以及删除中途崩溃的残骸）由启动期
+存量孤儿（删除中途崩溃的残骸）由启动期
 `ChatStateStore.purgeOrphanSidePartitions()` 收敛：判据是**成员目录在不在**，不是「有没有 manifest」
-（新建、尚未保存过快照的会话没有 manifest，拿它当判据会误删活会话的账本）；`sessions/` 读不动时
+（新建、尚未保存过快照的会话没有 manifest，拿它当判据会误删活会话的诊断文件）；`sessions/` 读不动时
 整体跳过。回归电池：`tests/maintained/src/main/storage/SessionSidePartitionDeletion.test.ts`。
 
 `localStorage` 只留少量**非会话权威**的抑制/提示类 key（如
@@ -128,7 +136,7 @@ append 句柄——句柄还开着时删文件，下一次 append 会把它在�
 分工一句话：**`ChatStateStore` 存可见 transcript 与会话元数据，`ChatPayloadStore` 存超大/可重放的
 payload**。哪些字段会被卸载由 renderer 侧
 `src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads.ts` 决定，
-盘上形状以 `PayloadStore.ts` 为准。
+盘上形状由 `@velaros/ipc` 的持久化合同与 `platform/domain/rules/HistoryPayloads.ts` 定义。
 
 ## 写路径：写队列、并发写序与落盘时机
 
@@ -154,11 +162,13 @@ React effect 里**：流式结束这类关键落点必须在状态变更那一�
 
 ### 主进程侧：每会话一条串行写链
 
-`ChatStateStore` 与 `ChatPayloadStore` **各自**持一张 `sessionWriteQueues: Map<sessionId, Promise>`，
-所有异步保存经 `runSerializedSessionWrite(sessionId, fn)` 入队：**同一会话的多次保存严格串行，不同会话
-并行**。队列链上前序 rejection 被吞掉只为让队列续跑（两处都带 `arch-guard:silent-catch-ok` 豁免注释），
-错误由各自的 awaiter 上报，不会静默。`saveSessionSync` 走同一套逻辑的同步 IO，**不入队**——它只在
-`beforeunload` 触发，此时已没有后续异步写会与之竞争。
+`ChatStateStore`、`ChatPayloadStore` 和 `ChatFolderRegistryStore` 各自持有 `SnapshotWriteQueue`，
+由当前 Core 的 `createKeyedSerialQueue` 串行化同资源写入。会话之间可以并行，注册表共用一个写入键。
+异步写先暂存文件，提交前核对队列代次；同步写成功后使先前准入的异步快照失效，防止旧内容迟到覆盖。
+读改写操作在换代后重新读取盘面并准备；错误由各自调用方接收。
+
+历史、注册表与载荷在异步准入时克隆输入，排队期间调用方修改对象不会改变已提交的请求。历史保存必须先读懂
+已有 manifest，损坏或不可读时拒绝写入；缺失的文件才按新会话处理。同步保存使用相同校验与 Core 原子写入。
 
 ### 写放大控制（每层都先比指纹再落笔）
 
@@ -195,109 +205,29 @@ React effect 里**：流式结束这类关键落点必须在状态变更那一�
 7. **hydration hook**：`useChatDiskHydrate.ts` 在用户代码路径中合并磁盘结果与当前默认策略，并翻起
    `diskSessionHydrated` 闸（写路径的三个判定都等它）。
 
-## 发送给模型的链路（不变更语义处从略）
+## 模型上下文与产品转录
 
-- Renderer：`serializeMessages()` 优先复用 `message.serialized`；工具消息只带已完成块的 `serializedResult`。
-- Main：`ChatMessageHelper` 等将 tool-call / tool-result整成 provider 历史；缺 `serializedResult` 时按实现报错而不回退原始大结果。
+当前主聊天由 `ConversationRuntime` / `WorkspaceSession` 向 Platform 会话提交本次用户输入；模型上下文由
+Platform 会话恢复和持有。Desktop 的 manifest、消息分片与 payload 用于产品展示、分页和交互恢复。
 
 ## 设计原则（四句话）
 
 1. **每会话完整状态以主进程落盘的 `manifest.json` + chunks 为准**；renderer 与 Chromium 存储都不是权威。
 2. **folder 结构与会话内容分表**：`folders.json` 是 folder 的唯一真值，成员 manifest 不复制它的字段。
 3. **大字段走存档区 payload blob**（`archive/payloads/{messages/user,messages/assistant,tools,artifacts/widgets}`，
-   由 `src/main/storage/chat/PayloadStore.ts` 独占管理），减轻内存与序列化体积；
+   由 `src/main/platform/application/state/ChatPayloadStore.ts` 独占管理），减轻内存与序列化体积；
    **隔离靠物理落点，不靠可见性规则**。
 4. **原始巨型 tool `result` 不做常规持久化**，保留 `serializedResult` / `displayResult` 等待办契约。
 
-## WS2 阶段 B：会话账本影子镜像（双轨、非权威）
+## 执行诊断与会话删除
 
-> 权威仍是上文的 `manifest.json` + chunks；本节的账本是**旁路观察者**，为 WS2 会话权威搬迁（宪章 §14
-> WS2「影子双跑 diff 一致才切写」）铺路，**不切读路径、不改 renderer、不动三 store 写路径**。
+主聊天正文由产品历史的 manifest 与消息分片持有。执行 span 与提示词审计分别存于
+`storage/chat/execution-spans/<sessionId>.jsonl` 和 `<sessionId>.prompts.jsonl`，
+由 `platform/bootstrap/assembly/ConversationAssembly.ts` 装配，调试读取由
+`platform/application/services/SessionDebugReader.ts` 负责。删除会话会清理这些旁分区，
+同时清理执行诊断分区。
 
-- **落点**：`ChatLedgerMirror`（`src/main/chat/ledger/`）是主进程纯观察者。会话变更到达 main
-  的两条路——renderer 快照保存（`Chat_SaveSessionState` 一族 → `ChatService.handleSaveSessionState[Sync]`）
-  与 main 侧压缩产物（`ContextViewCompactionService` 生成压缩视图）——各加影子钩子，投影成 `SessionStore`
-  树形账本 entry 追加。账本落在**数据根隔离分区 `storage/chat/ledger/<sessionId>.jsonl`**，与 `sessions/`
-  分区物理隔离。
-- **失败隔离**：镜像失败**只 Log 绝不抛**（`mirrorSnapshot` 恒 resolve），观察者不得影响生产路径；**惰性
-  开档**（每会话首次触达才 `openOrCreate` + 加载 sidecar）、**退出 flush + close**（`flushPendingWrites` 排空每会话写队列
-  并 `close` 关句柄 + 持久化 sidecar，每条 append 已 fsync）、按 `ChatMessage.id` **单调去重**（append-only 账本不回改既有 entry）。
-
-### 镜像身份 sidecar + 终态门（P0 修复批，数据完整性）
-
-去重集不再只活在内存——每会话一份 **sidecar**（`storage/chat/ledger/<sessionId>.mirror.json`，
-`MutableMirrorSidecar` + `sessionLedgerSidecarStore.ts` 原子写）记录「已镜像消息 → 账本 entry id + 内容指纹」+
-`ledgerEntryCount`（已确认账本总条数）。修复两处根因：
-
-- **重启不再整窗重投（P0-1）**：`MessageEntry` 不带源消息 id，无法从磁盘账本重建 seen 集——旧实现每次重启后任一次
-  保存都把尾窗快照（≤60 条）整窗重投，账本线性膨胀且被 ReadAssembler 尾对齐永久隐形（尾部恰是最新副本）。sidecar 开档
-  加载重建 seen 集；**锚点追加**（只追加「窗口内最后一条已镜像消息」之后的新消息），分页载入的窗口外旧消息位于锚点之前 →
-  记历史盲区 skip，**绝不乱序追加尾部**。`recordCompaction` 的 `replacedEntryIds` 经 sidecar 跨重启正确解析（不再恒空）。
-- **半成品不再被首见冻结（P0-2）**：**终态门**只镜像**终态消息**——有 pending 工具调用（`isRunning` / 会话流式中且
-  工具无 `result`/`error`/`finishedAt`）或流式尾条 assistant 视为非终态，不投；流结束/工具有结局后才追加，杜绝「mid-run
-  保存把无工具结果的 assistant 定格 → 演化后因 seen 跳过永久缺失」。会话非流式时无果工具调用视作已终结（中止），行为不变。
-- **崩溃对账**：sidecar 写与账本 append **同队列保序**（append → 登记 → 持久化 sidecar）。开档三态对账：一致（`ledgerEntryCount`
-  === 账本条数且无半截尾行）直接重建；账本领先 sidecar（crash residue / 半截尾行）→ `ftruncate` 截回已确认条数；无 sidecar 但账本
-  有内容（存量老账本迁移 / sidecar 越界）→ 截空重镜像（影子非权威，读对照按尾窗对齐，前缀损失自愈重积累）。
-- **句柄生命周期**：空闲 LRU 驱逐（超上限关句柄 + 持久化 sidecar，再触达惰性重开；`closing` map 序列化 re-open 避免双开断言撞车），
-  `mirror.close()` 挂进 `flushPendingWrites` shutdown 链。
-- **压缩摘要入账本**：`ContextViewCompactionService` 生成压缩视图时，经 `ChatCompactionLedgerSink` 端口把
-  summary 文本 + 被折叠的源消息交给镜像，写成 `CompactionEntry`（§6「治理产物即会话数据」）——堵上「压缩
-  摘要文本不持久化」的历史缺口；旧 `contextView` 机制一字不动（双轨）。
-- **投影权威单源**：会话存档读取器（`scripts/harness/session-ledger/session-archive-reader.mjs`）与影子镜像共用同一套
-  归位规则 `chatSessionLedgerProjection.ts`（§12.7 两个表示之间最多一个转换器）。
-- **对账**：`bun scripts/harness/session-ledger/run.mjs reconcile` 逐会话「账本重建投影（经影子代码路径）vs 现存
-  快照直投」逐字节对账 + harness 级驱动影子模式代码路径（见 `scripts/harness/session-ledger/README.md`）。
-
-## WS2 阶段 C：读路径切换（读时保险，零 E2E 安全切法）
-
-> 权威仍是 `manifest.json` + chunks；阶段 C 在 **main 侧会话加载路径**加**读时保险对照**——读账本重建投影
-> 与现存快照逐字节对比，**任何 drift / 异常自动无感回落快照（旧权威）**。**renderer 一行不动、写权威不切、
-> 不删任何旧路径**；数据完整性唯一不可妥协。
-
-- **读装配器**（`SessionLedgerReadAssembler`，`src/main/chat/ledger/`）：`ChatService` 的会话加载
-  入口——`handleLoadAllSessionStates`（后台全量扫描，PERF GUARD 已把重活归此）与
-  `handleLoadStartupSessionState`（首屏活跃会话）——各挂一次**fire-and-forget** 读对照（`scheduleLedgerReadVerification`），
-  **绝不阻塞、绝不改动 serve 的负载**。对照 = 读账本 → 按 **entry 分类单源**（`classifySessionEntry` / `isSnapshotComparableEntry`，
-  排除 governance 压缩/branch-summary + session-info/model-change metadata）过滤 + 剥 `id/parentId/createdAt` 还原成 draft
-  → 与现存快照经**同一投影权威**（`chatSaveSnapshotToProjectionSource` → `projectChatSessionToLedgerDrafts`）直投
-  的 draft **尾对齐逐字节比**（现存快照常是活跃 timeline 尾窗，账本持全量转录，故取账本转录 draft 的尾 N 条
-  对齐同一段消息后缀）。装配器**零 fs**：只读读取隔在 storage 层 `sessionLedgerReadSource.ts`（`readLedgerFile`
-  纯读、`existsSync` 区分缺席，**不建档、不开 append handle**）。
-- **读对照竞态防护**（P1-6）：对照前 `await mirror.quiesce(sessionId)` 排空该会话在途镜像写队列，避免读到半写账本出假
-  drift；只读源如实透出 `truncatedTail`（尾行截断 **≠** content drift），入 outcome 供遥测区分、不触发回落。
-- **回落矩阵**（决策 × drift）：一致 → `served-snapshot`（权威恒是快照，只记账；`authoritative` 档已删，
-  2026-08-06——一致时只把 decision 标成 `served-ledger` 而不改变实际 serve 的负载，是个改了也没行为的空头档）；
-  **drift**（`entry-count` 账本落后 / `content` 逐字节分歧）→ `drift-fallback`（**无论开关**一律回落快照 +
-  `Log.error` + drift 计数）；**异常** → `error-fallback`（回落 + 记账）；**缺席账本**（老会话镜像未覆盖）→
-  `no-ledger`（直接快照路径，**不算 drift**）；`off` 档 → `disabled`（零读、零开销）。
-- **开关**：`system.sessionLedgerRead: 'off' | 'verify'`（宽容 schema，非法值——含存量磁盘上的旧档
-  `authoritative`——Normalizer 回落 `verify`，不卡配置加载）。**默认 `verify`**——读账本对比但恒 serve 快照
-  只记账，**生产先积累对比遥测**。config 面见 `PersistedSystemConfigSchema.sessionLedgerRead` /
-  `DefaultSystemConfig.sessionLedgerRead` / `ConfigService.getSessionLedgerReadMode()`。
-- **对账遥测**：装配器持简单计数器（`totalReads` / `byDecision` / `byDrift` / `driftTotal` / 末次 drift 定位），
-  经 `ChatService.handleLoadSessionDebug` 的 `ledgerRead` 字段进 `get_debug` 可见面（正式 span 归 #37）。
-- **backfill**：`SessionLedgerReadAssembler` 的读对照只覆盖有账本的会话；存量老会话经**投影权威补写账本**
-  （幂等：账本已有非空 entry 即跳过）见 `session-ledger-lab` 的 `readpath` 门。
-- **验证**：`bun scripts/harness/session-ledger/run.mjs readpath` 驱动 **真实装配器 verify 模式代码路径**——一致
-  serve / **人工注入 drift 自动回落** / **缺席账本回退不算 drift** / off 零读 / 尾窗对齐 / 遥测计数 / drift
-  必 `Log.error` + **backfill 幂等**（合成 + 真实会话两遍字节一致）。
-
-## 会话账本引擎硬化（P1/P3 修复批）
-
-`SessionStore`/`SessionLedger`（`@velaros-ai/agent` 的 `packages/agent/src/kernel/session-store/`）随 P0 批一并硬化：
-
-- **尾行修复改 `ftruncate`（P1-3）**：开档检出半截尾行时，改 `truncateLedgerToEntryCount`（`completeLineByteLength` 字节级
-  定位最后完整行 + `ftruncate` + `fsync`）——**只缩短文件、不触已提交字节**。旧「读全量 → `writeFile` 整文件重写」崩在
-  重写中途会抹掉已 fsync 的完整后缀。同一原语复用于影子镜像 crash residue 回收与 sidecar 缺失迁移截空。
-- **entry 分类单源（P1-5）**：`session-tree.ts` 立 `classifySessionEntry`（`transcript`/`governance`/`metadata`）+ 派生
-  `isProviderContextEntry`（`buildContextEntries` 用，堵住 session-info 头 entry 漏进 provider 上下文）/ `isSnapshotComparableEntry`
-  （ReadAssembler 影子 diff + lab reconcile 过滤共用）。杜绝散落的 `type !== 'compaction' && type !== 'session-info'` 硬编码副本。
-- **并发 API 加固（P1-10）**：`branch(entryId)` 入写队列（消 append/branch 时序反转导致的分叉错位，现返回 `Promise<void>`）、
-  `fork` 谱系快照在写队列内捕获；`SessionStore` 每账本文件路径**双开断言**（同一文件不得同时持有两个 append handle，close 时撤销登记）。
-- **timeline key 兜底单源（P3-11）**：`activeBranchId` 缺席回落分歧（renderer `'main'` / StateStore `'active'` / 镜像 `'active'`）
-  收敛到 `@velaros-ai/core` 的 `DEFAULT_ACTIVE_BRANCH_ID`（= `'main'`，与落盘前缀 `main-<createdAt>` 兼容）+ `branchTimelineKey`；
-  StateStore / 镜像 / 读装配器一律派生（renderer 层因 `en flight` 未改，其内联 `'main'` 已与本常量同值，收敛为待办）。
-- **跨实例重启验证（阶段 D）**：`bun scripts/harness/session-ledger/run.mjs restart` 真文件驱动——进程 A 镜像 60 条 → 关 → 进程 B
-  重开同快照零重复追加、mid-run 半成品终态演化不丢工具结果、分页乱序盲区不追加、crash residue 截回、sidecar 缺失迁移、
-  `ftruncate` 多字节尾行字节级修复。既有 `verify` 95/95 + `reconcile` + `readpath` 全绿。
+产品载荷存储位于 `platform/application/state/ChatPayloadStore.ts`，纯数据规则集中在 `platform/domain/rules/HistoryPayloads.ts`。
+`platform/bootstrap/assembly/ConversationAssembly.ts` 注入路径、展示摘要和运行期载荷保留函数，后者的引用规则归 `platform/domain/rules/HistoryPayloads.ts`。
+保存时固定输入和选项，读改写只允许写回原会话；文件与分区访问失败会报告存储错误，缺失文件按空处理。
+显式空快照清空载荷，同步保存使较早的异步快照失效，关闭准入后的迟到写入无法重建会话。

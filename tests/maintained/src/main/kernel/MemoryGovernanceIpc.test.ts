@@ -6,7 +6,7 @@ import { readUserFacingErrorMessage } from '../../../../../src/shared/errors/Use
 import { IpcChannel } from '@velaros/ipc'
 
 const handlers = new Map<string, () => unknown>()
-mock.module('../../../../../src/main/ipc/Base', () => ({
+mock.module('../../../../../src/main/platform/adapters/ipc/IpcEndpoint', () => ({
   IpcEndpoint: class {
     public register(): void {
       this.registerHandlers()
@@ -18,7 +18,7 @@ mock.module('../../../../../src/main/ipc/Base', () => ({
   },
 }))
 // Ipc 还会经 TypedIpc 广播回合上下文变化；那条路径直接取 electron 的 ipcMain，测试进程里没有。
-mock.module('../../../../../src/main/ipc/TypedIpc', () => ({
+mock.module('../../../../../src/main/platform/adapters/ipc/IpcTransport', () => ({
   typedIpc: { main: { handle() {}, on() {} }, renderer: { send() {}, broadcast() {} } },
 }))
 

@@ -19,7 +19,6 @@ function storedSession(overrides: Partial<StoredChatSession>): StoredChatSession
     isMemberPinned: false,
     executionModes: [],
     promptFeatures: [],
-    pureChatMode: false,
     ...overrides,
   } as StoredChatSession
 }
@@ -54,4 +53,18 @@ void describe('正式版执行模式持久化', () => {
     assert.equal(second.goalMode, first.goalMode)
     assert.deepEqual(second.promptFeatures, first.promptFeatures)
   })
+})
+
+void test('历史会话迁移丢弃旧模式字段，保存后保持工作区设置', () => {
+  const legacy = {
+    ...storedSession({ executionModes: ['plan'], promptFeatures: ['html-artifact'] }),
+    pureChatMode: true,
+  }
+  const restored = restoreSessionFromDisk(legacy)
+  assert.equal('pureChatMode' in restored, false)
+  assert.equal(restored.planMode, true)
+  assert.deepEqual(restored.promptFeatures, ['html-artifact', 'widget'])
+  const written = JSON.parse(serializeSessionForDisk(restored))
+  assert.equal('pureChatMode' in written, false)
+  assert.deepEqual(written.executionModes, ['plan'])
 })

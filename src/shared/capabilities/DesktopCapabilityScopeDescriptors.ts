@@ -76,7 +76,6 @@ export interface SpaceDescriptor {
   memoryScope: SpaceMemoryScopeKind
   /** Agent 每轮只需知道的当前空间契约；null 表示该执行体不由 Desktop Agent 提示词驱动。 */
   agentWorkspaceContract: Nullable<string>
-  turnContextSourceIds: readonly string[]
   availability: SpaceAvailability
   /**
    * 该空间此刻能不能干活由谁说了算；`null` = 无门，随包即用。
@@ -101,7 +100,6 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'system',
     agentWorkspaceContract:
       '当前是系统工作区：处理本机文件、进程、桌面、Office 与计划任务。以当前系统状态为准，并用可验证结果收口。',
-    turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
     availability: 'default',
     runtimeGate: {
       kind: 'agent-mod',
@@ -123,12 +121,6 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'project-root',
     agentWorkspaceContract:
       '当前是项目工作区：在已绑定项目根内阅读、修改、运行和验证。先理解相关代码与约束，再完成最小充分改动。',
-    turnContextSourceIds: [
-      'workspace.filesystem-touches',
-      'workspace.project-roots',
-      'task.lifecycle',
-      'memory.recall',
-    ],
     availability: 'default',
     runtimeGate: {
       kind: 'agent-mod',
@@ -150,12 +142,6 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'site-origin',
     agentWorkspaceContract:
       '当前是浏览器工作区：基于当前页面完成观察和操作。动作前读取实时页面状态，页面变化后重新确认关键结果。',
-    turnContextSourceIds: [
-      'browser.manual-activity',
-      'browser.current-page',
-      'task.lifecycle',
-      'memory.recall',
-    ],
     // `default` + 有门 = 「恒列，除非门关着」：browser mod 出厂 `defaultEnabled: true`，
     // 所以正常情况下这一格与从前完全一样；用户在 Mods 页把它停掉时，新建入口消失、
     // send 被判 SPACE_UNAVAILABLE 并给出重新启用的命令，而**已存在的浏览器会话照旧可见可读**
@@ -183,9 +169,6 @@ const descriptors: readonly SpaceDescriptor[] = [
     toolScope: 'engine',
     memoryScope: 'project-root',
     agentWorkspaceContract: null,
-    // 最小集 = 跨空间共有的两源。项目根/文件触碰两源刻意不给：引擎自己在同一个根上跑工具，
-    // 它比 Velar 的 watcher 更早知道自己改了什么，再拼一份 chips 只会自相矛盾。
-    turnContextSourceIds: ['task.lifecycle', 'memory.recall'],
     // 持久化空间属于宿主；创建入口由 Claude/Codex 资源插件分别注册，不发布通用引擎入口。
     availability: 'gated',
     runtimeGate: null,

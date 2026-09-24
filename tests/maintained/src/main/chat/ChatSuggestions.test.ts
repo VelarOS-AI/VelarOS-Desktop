@@ -1,14 +1,16 @@
+import { createModelRequestClient } from '@velaros-ai/model'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { MemoryRecallItem } from '@velaros-ai/memory'
-import { ModelRequestClient, type ModelRequestObjectInput } from '@velaros-ai/model'
-import { ChatAuxiliaryModelTasks } from '../../../../../src/main/chat/ChatAuxiliaryModelTasks'
+import { ModelRequestClientApi, type ModelRequestObjectInput } from '@velaros-ai/model'
+import { AssistanceService } from '../../../../../src/main/platform/application/services/AssistanceService'
 import {
+  readChatSuggestionMemories,
   resolveChatSuggestionMemoryScope,
   selectEligibleSuggestionMemories,
-} from '../../../../../src/main/chat/ChatSuggestions'
+} from '../../../../../src/mods/memory/main/suggestions'
 
 function memory(scopeId: string, claimId: string): MemoryRecallItem {
   return {
@@ -92,10 +94,15 @@ type RecordedSuggestionRequest = Pick<
   | 'abortSignal'
 >
 
-class SuggestionRequestRecorder extends ModelRequestClient {
+class SuggestionRequestRecorder {
+  public readonly client = createModelRequestClient()
+
+  public constructor() {
+    this.client.generateObject = (request) => this.generateObject(request)
+  }
   public readonly requests: RecordedSuggestionRequest[] = []
 
-  public override async generateObject<TOutput = unknown>(
+  public async generateObject<TOutput = unknown>(
     request: ModelRequestObjectInput<TOutput>
   ): Promise<TOutput> {
     this.requests.push(request)
@@ -104,18 +111,25 @@ class SuggestionRequestRecorder extends ModelRequestClient {
 }
 
 function createSuggestionOwner(
-  requestClient: ModelRequestClient,
+  requestClient: ModelRequestClientApi,
   memories: MemoryRecallItem[],
-  enabled = true
-): ChatAuxiliaryModelTasks {
+  enabled = true,
+  configured = true
+): AssistanceService {
   // 夹具仅实现本场景的配置和模型解析入口；模型请求经真实产品 owner 拼装。
   const config: any = {
     chatConfig: { provider: 'openai', model: 'fixture-model', apiKey: '', baseURL: '' },
     systemConfig: {
       thinkingDepth: 'balanced',
-      auxiliaryModels: { chatSuggestions: { enabled, provider: 'chat-config', model: '' } },
+      auxiliaryModels: {
+        chatSuggestions: {
+          enabled,
+          provider: configured ? 'openai' : '',
+          model: configured ? 'fixture-model' : '',
+        },
+      },
     },
-    modelProviders: {},
+    modelProviders: { findRuntimeConfig: () => ({ apiKey: '', baseURL: '' }) },
   }
   const modelResolver: any = {
     resolve: async () => ({
@@ -124,15 +138,14 @@ function createSuggestionOwner(
       modelRequestOptions: { requestPolicy: { temperature: 0.3 } },
     }),
   }
-  return new ChatAuxiliaryModelTasks(
+  return new AssistanceService({
     config,
-    { recall: () => memories },
-    {
-      modelResolver,
-      modelRequestService: requestClient,
-      resolveExecutionChatConfig: (chatConfig) => chatConfig,
-    }
-  )
+    assertAccess: () => {},
+    modelResolver,
+    requests: requestClient,
+    readSuggestionMemories: (request) =>
+      readChatSuggestionMemories({ recall: () => memories }, request),
+  })
 }
 
 void describe('chat suggestion request ownership', () => {
@@ -140,7 +153,7 @@ void describe('chat suggestion request ownership', () => {
     for (const phase of ['new-session', 'next-turn'] as const) {
       void test(`${locale} ${phase} carries the scene prompt, scoped memories and output schema`, async () => {
         const client = new SuggestionRequestRecorder()
-        const owner = createSuggestionOwner(client, [
+        const owner = createSuggestionOwner(client.client, [
           ...Array.from({ length: 5 }, (_, index) => memory('project:/fixture', `claim-${index}`)),
           memory('project:/other', 'unrelated-memory'),
         ])
@@ -191,10 +204,16 @@ void describe('chat suggestion request ownership', () => {
       phase: 'new-session' as const,
       workspaceRoot: '/fixture',
     }
-    await createSuggestionOwner(client, [memory('project:/other', 'foreign')]).generateSuggestions(
-      payload
-    )
-    await createSuggestionOwner(client, [], false).generateSuggestions(payload)
+    await createSuggestionOwner(client.client, [
+      memory('project:/other', 'foreign'),
+    ]).generateSuggestions(payload)
+    await createSuggestionOwner(client.client, [], false).generateSuggestions(payload)
+    await createSuggestionOwner(
+      client.client,
+      Array.from({ length: 5 }, (_, i) => memory('project:/fixture', `memory-${i}`)),
+      true,
+      false
+    ).generateSuggestions(payload)
     assert.equal(client.requests.length, 0)
   })
 })

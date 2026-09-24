@@ -1,51 +1,32 @@
-# src/main 目录地图
+# Desktop 主进程
 
-`src/main` 是 Electron 主进程宿主层，也是各 package 与官方 Mod 的装配层。它只拥有启动、
-窗口、通用执行、IPC/权限、安全、存储原语和跨 Mod Host；System、Project（含代码理解）、Browser、
-Scheduled Tasks 等 Mod 业务实现在 `src/mods/<id>/main`。开发引擎 Host 位于
-`src/agent-engines` 由 Host 直接装配；ChatGPT 实现位于 `src/plugins/chatgpt`，由资源插件生命周期管理。
+`platform/index.ts` 是 Electron ESM 入口。`platform/` 将成为新的 main 根；对象图统一在 `platform/bootstrap/assembly/Composition.ts` 接线，外围能力仍随接入逐步收束。
 
-## 启动主线
+源码按抽象层组织，不以业务名建立顶层目录：
 
-1. `index.ts` 只做入口装载，然后调用 `Bootstrap.start()`。
-2. `bootstrap/Bootstrap.ts` 接管 Electron 生命周期：配置路径/日志/调试端口，等待 `app.whenReady()`，注册 IPC，创建窗口。
-3. `bootstrap/Composition.ts` 创建 service/runtime/store/provider 对象图。
-4. `bootstrap/Services.ts` 负责 `warmup()`、`registerHandlers()`、`dispose()`。
-5. 公共 runtime 留在本目录；领域 runtime 由 `src/mods/<id>/main/index.ts` 暴露后在 Composition 注入。
+| 层         | 位置                                                   | 放什么                                                      |
+| ---------- | ------------------------------------------------------ | ----------------------------------------------------------- |
+| 启动组装   | `platform/bootstrap/runtime/`                          | 应用启动、窗口与服务生命周期、环境校验                      |
+| 能力组装   | `platform/bootstrap/assembly/`                         | `Composition.ts` 编排对象图，其余文件按装配关系组织         |
+| IPC 注册   | `platform/bootstrap/ipc.ts`                            | 唯一的 IPC 适配器注册和释放入口                             |
+| 应用协调   | `platform/application/runtime/`、`state/`、`services/` | 执行协调、状态所有者与服务编排                              |
+| 数据与规则 | `platform/domain/types/`、`rules/`                     | 无运行依赖的类型与业务规则                                  |
+| 纯工具     | `platform/utils/`                                      | 无状态的应用配置、路径、哈希与网络处理函数                  |
+| 环境适配   | `platform/adapters/ipc/`、`hooks/`、`windows/`         | Electron IPC、外部 Hook 与窗口交互                          |
+| 基础设施   | `platform/infrastructure/`                             | `storage/`、`network/`、`process/`、`resources/`、`native/` |
 
-## 聊天与执行流程
+接口和类型随实际所有者放置。跨领域复用的纯函数集中在 `utils/`；业务规则由 `domain/rules/` 持有。`application/runtime/` 放执行会话与运行边界，`state/` 放状态和持久化所有者，`services/` 放服务流程。目录按代码性质划分，不再按账号、聊天等业务名建平级目录。
 
-1. Renderer 通过 preload 和 feature IPC 进入主进程，例如 `chat/Ipc.ts`。
-2. `chat/Service.ts` 接收聊天/中断/输入/确认请求。
-3. `chat/ExecutionCoordinator.ts` 组装统一 execution 参数并进入 solo execution service。
-4. `execution/domain/ExecutionService.ts` 管理 execution 生命周期、abort/input/confirmation。
-5. Solo 模式走 `execution/Solo.ts`，再进入 `agent/AgentRunner.ts`。
-6. 复杂任务由主 Agent 通过 `agent:dispatch` 进入 `@velaros-ai/agent` 的子 Agent 派发器。
-7. LLM 调工具时进入 `@velaros-ai/agent` 的 `tools/Executor.ts`（`../VelarOS-Platform/packages/agent/src/tools/Executor.ts`），由 `tools/ToolRegistry.ts` 查找工具并执行。
+当前 `platform/` 外仍有三组源文件，按真实依赖继续处理：
 
-## 主要分区
+| 目录 | 当前用途 | 收拢边界 |
+| --- | --- | --- |
+| `agent/` | Desktop 的 Agent 配置、上下文入口、技能和无人值守执行 | 主聊天所需的宿主适配逐步归入应用层；扩展能力随插件体系设计 |
+| `tools/` | 工具注册、内置集合、MCP 与 Mod 工具提供者 | 通用能力优先归 Platform，Desktop 仅保留产品装配和适配 |
+| `kernel/` | Mod 能力宿主、权限、市场、命令执行及其存储 | 随 Mod 插件体系单独重构 |
 
-- `agent/`：main 宿主装配、角色、skills、ToolContext bridge。
-- `bootstrap/`：主进程启动、依赖组装和生命周期。
-- `chat/`：聊天应用 façade、执行协调和 chat IPC。
-- `execution/`：execution runtime、solo execution 入口、事件总线和 execution service。
-- `host/`：跨 Mod 的工作区会话绑定、命令执行底座和宿主装配端口。
-- `../mods/`：所有官方 Mod 的 main/renderer 业务闭包；本目录不得重新建立同名领域目录。
-- `memory/`、`knowledge/`：main façade 和 runtime provider 注入；领域实现通过已发布的
-  `@velaros-ai/memory` 主包接入；知识与 Kernel 适配分别使用 `/knowledge`、`/adapter-kernel`
-  子入口。Desktop 不读取 Platform 包源码，renderer 与 IPC 只读取 `/contracts` 契约入口。
-- `model/`：模型配置 IPC/service；跨进程类型来自
-  `@velaros-ai/model/contracts`，纯目录查询来自
-  `@velaros-ai/model/catalog`；主进程专属 composition、adapter registry 与
-  provider-script 宿主来自 `@velaros-ai/model/node`。renderer 禁止导入包根入口和
-  Node 专属子路径。
-- renderer、`src/shared` 与 renderer IPC 只从
-  `@velaros-ai/project/contracts`、`@velaros-ai/browser/core/contracts` 和
-  `@velaros-ai/system/contracts` 读取跨进程契约；平台路径规则使用
-  `@velaros-ai/system/platform-compatibility`。能力包根入口保留给主进程及 Node 宿主。
-- `tools/`：工具注册、分类、本地 builtin/widget/rich-output 工具。
-- `storage/`：主进程基础设施，如数据库、路径、HTTP、shell env、迁移。
+主聊天门面与流桥已归入 `platform/application/` 和 `platform/adapters/ipc/`。
 
-## 阅读建议
+主进程构建与 devFast 均从 `platform/index.ts` 生成 `build/electron/main/index.mjs`，由 Electron 直接加载。preload 因 Electron sandbox 的运行边界构建为 `build/electron/preload/index.js`。
 
-先看 `bootstrap/Composition.ts` 理清对象怎么被创建，再看 `chat/ExecutionCoordinator.ts` 和 `execution/domain/ExecutionService.ts` 理清一次用户请求怎么执行。通用 agent loop、模型 runtime、browser runtime、memory/knowledge、workspace/system/browser/office tools 优先去 `packages/*` 看。
+日常类型核验使用 `bun run typecheck`。结构由 `scripts/checks/mainRuntimeBoundary.mjs` 检查；IPC 来源、风险等级和请求 schema 由 `scripts/checks/ipcRiskClassification.mjs` 检查。

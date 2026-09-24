@@ -217,9 +217,9 @@ try {
   fixtureGit('init', '--initial-branch=main')
   fixtureGit('config', 'user.name', 'Typecheck Probe')
   fixtureGit('config', 'user.email', 'typecheck-probe@example.invalid')
-  writeFixture('src/main/chat/changed.ts')
-  writeFixture('src/main/chat/deleted.ts')
-  writeFixture('src/main/model/renamed.ts')
+  writeFixture('src/main/platform/adapters/ipc/changed.ts')
+  writeFixture('src/main/platform/adapters/ipc/deleted.ts')
+  writeFixture('src/main/platform/application/state/renamed.ts')
   commitFixture()
   const base = fixtureGit('rev-parse', 'HEAD').trim()
   assert.deepEqual(selectFixture(), [], '本地干净工作区可跳过')
@@ -229,10 +229,10 @@ try {
   assert.deepEqual(selectFixture(['--group', 'all']), allNames, '本地发布入口必须全分区')
 
   fixtureGit('checkout', '-b', 'pr')
-  writeFixture('src/main/chat/changed.ts', 'export const value = 2\n')
+  writeFixture('src/main/platform/adapters/ipc/changed.ts', 'export const value = 2\n')
   commitFixture()
   assert.deepEqual(selectFixture(), [], '已提交的 PR 在工作区层面是干净的')
-  assert.deepEqual(selectFixture(['--changed', '--base', base], { CI: 'true' }), ['node-chat'])
+  assert.deepEqual(selectFixture(['--changed', '--base', base], { CI: 'true' }), ['node-shell'])
 
   // 新文件名含空格、Unicode 与换行，验证 NUL 路径解析不依赖 Git 引号显示。
   const renamedPath =
@@ -240,19 +240,22 @@ try {
       ? 'src/renderer/跨分区 空格 renamed.ts'
       : 'src/renderer/跨分区 空格\nrenamed.ts'
   mkdirSync(resolve(fixtureRoot, 'src/renderer'), { recursive: true })
-  renameSync(resolve(fixtureRoot, 'src/main/model/renamed.ts'), resolve(fixtureRoot, renamedPath))
-  rmSync(resolve(fixtureRoot, 'src/main/chat/deleted.ts'))
-  assert.deepEqual(selectFixture(), ['node-chat', 'node-core', 'web-app'])
+  renameSync(
+    resolve(fixtureRoot, 'src/main/platform/application/state/renamed.ts'),
+    resolve(fixtureRoot, renamedPath)
+  )
+  rmSync(resolve(fixtureRoot, 'src/main/platform/adapters/ipc/deleted.ts'))
+  assert.deepEqual(selectFixture(), ['node-core', 'node-shell', 'web-app'])
   fixtureGit('add', '--all')
   assert.deepEqual(
     selectFixture(),
-    ['node-chat', 'node-core', 'web-app'],
+    ['node-core', 'node-shell', 'web-app'],
     '暂存删除和重命名两端都要检查'
   )
   commitFixture()
   assert.deepEqual(selectFixture(['--base', base], { CI: 'true' }), [
-    'node-chat',
     'node-core',
+    'node-shell',
     'web-app',
   ])
 
@@ -262,16 +265,16 @@ try {
   fixtureGit('checkout', 'pr')
   assert.deepEqual(
     selectFixture(['--base', 'main']),
-    ['node-chat', 'node-core', 'web-app'],
+    ['node-core', 'node-shell', 'web-app'],
     'PR 必须使用 merge-base，不能包含基线分支独有改动'
   )
 
   writeFixture('src/main/hooks/untracked.ts')
   assert.deepEqual(selectFixture(), ['node-runtime-services'])
   assert.deepEqual(selectFixture(['--base', base]), [
-    'node-chat',
     'node-core',
     'node-runtime-services',
+    'node-shell',
     'web-app',
   ])
   rmSync(resolve(fixtureRoot, 'src/main/hooks/untracked.ts'))
@@ -291,14 +294,18 @@ try {
     ['package.json', allNames],
     ['bun.lock', allNames],
     ['scripts/typecheck/selection.mjs', allNames],
-    ['src/sidecar-host/SidecarComposition.ts', ['node-sidecar-host']],
-    ['tests/maintained/src/sidecar-host/chatStreamEventWireSchemas.test.ts', ['node-sidecar-host']],
-    ['src/main/index.ts', ['node-bootstrap']],
+    ['src/main/platform/index.ts', ['node-bootstrap']],
+    ['src/main/platform/bootstrap/runtime/ApplicationRuntime.ts', ['node-bootstrap']],
+    ['src/main/platform/application/runtime/SessionAccess.ts', ['node-core']],
+    ['src/main/platform/application/state/ConfigStore.ts', ['node-core']],
+    ['src/main/platform/adapters/ipc/IpcEndpoint.ts', ['node-shell']],
+    ['tests/maintained/src/main/ipc/IpcLifecycle.test.ts', ['node-tests-runtime']],
+    ['tests/maintained/src/main/application/Application.test.ts', ['node-tests-runtime']],
     ['src/mods/index.ts', ['node-mods-services', 'web-app']],
     ['src/preload/index.d.ts', ['node-shell', 'web-app']],
-    ['src/main/bootstrap/Composition.ts', ['node-bootstrap', 'node-shell']],
+    ['src/main/platform/bootstrap/assembly/Composition.ts', ['node-bootstrap', 'node-shell']],
     ['tests/maintained/src/devtools/RendererCsp.test.ts', ['node-devtools']],
-    ['tests/maintained/src/main/EnvSchema.test.ts', ['node-tests-core']],
+    ['tests/maintained/src/main/bootstrap/Environment.test.ts', ['node-tests-runtime']],
     ['tests/maintained/src/shared/DesktopToolSpacePolicy.test.ts', ['node-tests-core']],
     ['tests/maintained/src/renderer/UserFacingError.test.ts', ['web-tests-settings']],
     ['src/types/global.d.ts', allNames],

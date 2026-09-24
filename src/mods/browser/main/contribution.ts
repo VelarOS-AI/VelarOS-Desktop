@@ -13,7 +13,7 @@ export const BrowserModMainContribution = defineDesktopModMainContribution({
     {
       id: 'velaros.browser.electron',
       create: (services) =>
-        createBrowserKernelModule({ runtime: services.executionRuntime.browserRuntime }),
+        createBrowserKernelModule({ runtime: services.browserResources.runtime }),
     },
   ],
   capabilities: [],

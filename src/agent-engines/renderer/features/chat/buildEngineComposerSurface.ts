@@ -94,7 +94,7 @@ function resolveEngineText(locale: AppLocale, text: AgentEngineLocalizedText): s
  *
  * 这一份同时是**首帧值**：会话的引擎绑定（folder 的 `executionBinding`）同步可得，而能力声明要
  * 两跳 IPC。上一版在声明到达前回落 `FullChatComposerCapabilities`，于是每次打开或切换引擎会话
- * 都先闪一帧完整的 Velar 输入区（模型选择器 + 运行档 + 思考深度 + 纯聊天 + 技能菜单）
+ * 都先闪一帧完整的 Velar 输入区（模型选择器 + 运行档 + 思考深度 + 技能菜单）
  * ——正是用户点名「错得太离谱」的那个画面。判据：Velar 专属控件在引擎会话里的答案与声明无关
  * （一律隐藏），首帧就该关掉；只有引擎自报的那两格该等声明。
  */
@@ -110,7 +110,6 @@ const EngineSessionChatComposerCapabilities: ChatComposerCapabilities = {
   planMode: true,
   runProfile: false,
   thinkingDepth: false,
-  pureChat: false,
   // Velar 辅助模型现编的起手 / 下一步建议：引擎会话里整块不出现（判据全文见能力位声明）。
   suggestions: false,
 }

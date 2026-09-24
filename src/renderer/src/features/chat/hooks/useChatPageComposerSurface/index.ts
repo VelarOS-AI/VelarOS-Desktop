@@ -24,7 +24,6 @@ import { getDesktopPromptFeaturesUnavailableForOwners } from '@shared/capabiliti
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
-import { useChatTurnContext } from '@hooks/chat/turncontext/useChatTurnContext'
 import { useMemoizedFn } from '@hooks/generic'
 import { useSpaceRuntimeAvailability } from '@hooks/workspace/useSpaceRuntimeGates'
 import { mergeChatComposerFiles } from '@utils/chat/chatComposer.utils'
@@ -166,14 +165,6 @@ export function useChatPageComposerSurface(
     if (!suggestion) return
     wiring.composerDraft.replaceWithPrompt(suggestion.prompt)
   })
-  // 环境回合上下文：事件驱动快照 → composer chips；用户删掉的 delta 从展示与冻结中排除。
-  const turnContextSnapshot = useChatTurnContext(params.currentSession.id, composerWorkspaceSpace)
-  const dismissedTurnContextDeltaIds = new Set(
-    wiring.composerDraft.draft.dismissedTurnContextDeltaIds
-  )
-  const turnContextDeltas = (turnContextSnapshot?.deltas ?? []).filter(
-    (delta) => !dismissedTurnContextDeltaIds.has(delta.id)
-  )
   const openAttachedFile = (file: File): void => {
     const filePath = readStringScalar((file as File & { path?: unknown }).path)?.trim()
     if (!filePath) return
@@ -194,7 +185,6 @@ export function useChatPageComposerSurface(
     onSelectFollowUpSuggestion: suggestions.selectFollowUp,
     runtime: params.runtime,
     stopStreaming: params.stopStreaming,
-    turnContextDeltas,
     promptFeatureAvailability: {
       unavailablePromptFeatures,
       // 能力目录只等 Mod overview；资源市场查询失败不应让 composer 卡在未解析态。

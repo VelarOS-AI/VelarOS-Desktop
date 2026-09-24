@@ -94,7 +94,6 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
   'capabilities/DesktopResidentTools.ts',
   'capabilities/DesktopToolCategoryOverrides.ts',
   'capabilities/DesktopToolSpacePolicy.ts',
-  'capabilities/DesktopTurnContextPolicy.ts',
   'constants/appResourcePlugins.ts',
   'constants/brandIcon.ts',
   'constants/config.ts',
@@ -108,6 +107,20 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
 ])
 
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
+  // Electron 环境入口：领域核心入口保持可独立加载，原生适配器单独由组装层导入。
+  'src/main/platform/config/ipc.ts',
+  'src/main/platform/storage/ipc.ts',
+  'src/main/platform/account/ipc.ts',
+  'src/main/platform/updates/ipc.ts',
+  'src/main/platform/resources/ipc.ts',
+  'src/main/platform/speech/ipc.ts',
+  'src/main/platform/permissions/ipc.ts',
+  'src/main/platform/attachments/ipc.ts',
+  'src/main/platform/workspaces/ipc.ts',
+  'src/main/platform/hooks/ipc.ts',
+  'src/main/platform/history/ipc.ts',
+  'src/main/platform/browser-preview/ipc.ts',
+  'src/main/platform/assistance/ipc.ts',
   // 工作区沙箱契约（ProjectSandbox/Writeback*）已迁入 @velaros-ai/project；本文件是宿主侧稳定
   // re-export 缝（Service/Git/WritebackCoordinator 接线不动，结构化满足契约），合流后可整体 rewire。
   'src/main/workspace/sandbox/Types.ts',

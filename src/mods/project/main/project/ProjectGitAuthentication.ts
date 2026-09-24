@@ -1,12 +1,12 @@
 import { execa } from 'execa'
 
-import { shellEnvService } from '../../../../main/storage/core/ShellEnv'
+import { shellEnvironment } from '../../../../main/platform/bootstrap/assembly/SharedResources'
 
 export type GitHubCliAuthProbe = () => Promise<boolean>
 
 export async function isGitHubCliAuthenticated(): Promise<boolean> {
   try {
-    const env = await shellEnvService.getShellEnv()
+    const env = await shellEnvironment.getEnvironment()
     await execa('gh', ['auth', 'status'], {
       env,
       timeout: 3_000,

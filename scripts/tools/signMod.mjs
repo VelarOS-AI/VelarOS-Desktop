@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 用途：用 Ed25519 私钥给一个 mod pack 目录签名，产出 velaros.mod.sig.json（marketplace-signed 的安全门凭证）。
 //
-// 与桌面端验签器 src/main/storage/kernel/ModSignature.ts 同一套算法：
+// 与桌面端验签器 src/main/kernel/storage/ModSignature.ts 同一套算法：
 //   产物摘要 = 对「除签名文件外」每个文件按 POSIX 相对路径排序，逐行 `<path>\n<sha256(bytes) b64url>`，
 //             拼接后再 sha256/base64url。
 //   载荷 {modId, version, artifactDigest} 规范化(键排序) 后 Ed25519 单发签名(base64url)。

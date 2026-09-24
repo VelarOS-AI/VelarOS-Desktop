@@ -1,3 +1,5 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
@@ -7,10 +9,8 @@ import {
   shouldSkipProjectDirectory,
 } from '@velaros-ai/project'
 import { toPortableProjectRelativePath as toPortableRelativePath } from '@velaros-ai/project'
-import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 
 import { getRelativePathInsideRootCanonically as getRelativePathInsideRoot } from './domain/PathContainment'
-import type { WorkspaceRootService } from './domain'
 
 /**
  * 工作区路径辅助器。
@@ -19,7 +19,7 @@ import type { WorkspaceRootService } from './domain'
  * 把用户输入统一成平台路径、限制在工作区根目录内，并屏蔽内部保留目录。
  */
 class WorkspacePaths {
-  constructor(private readonly workspaceRootService: WorkspaceRootService) {}
+  constructor(private readonly workspaceRootService: WorkspaceRootServiceApi) {}
 
   /** 当前执行根目录，可能是用户项目根，也可能是某个会话专用执行目录。 */
   public getRootPath(): string {
@@ -48,7 +48,7 @@ class WorkspacePaths {
       ? resolve(normalizedInputPath)
       : resolve(rootPath, normalizedInputPath)
 
-    // 部分系统级工作流需要访问根目录外资源，这个权限必须由 WorkspaceRootService 明确开启。
+    // 部分系统级工作流需要访问根目录外资源，这个权限必须由 WorkspaceRootServiceApi 明确开启。
     if (this.workspaceRootService.canAccessOutsideRoot()) return resolvedPath
 
     if (getRelativePathInsideRoot(rootPath, resolvedPath)) return resolvedPath
@@ -105,9 +105,7 @@ class WorkspacePaths {
     const relativePath = getRelativePathInsideRoot(rootPath, resolvedPath)
     const normalizedRelativePath = platformCompatibility.splitPathTextSegments(relativePath ?? '')
 
-    if (
-      normalizedRelativePath.some((segment) => shouldRestrictProjectModelPathSegment(segment))
-    ) {
+    if (normalizedRelativePath.some((segment) => shouldRestrictProjectModelPathSegment(segment))) {
       throw new AppError('PERMISSION', `路径属于工具排除目录，模型不可访问：${inputPath}`)
     }
   }

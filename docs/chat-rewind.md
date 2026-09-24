@@ -137,13 +137,11 @@ shell 命令的副作用（`git commit` / 包安装 / `rm`）、网络请求、�
 
 ## 7. 已知残留（回溯**不**清理，说明里如实承认）
 
-主进程侧仍持有被移除内容，且其中前两条模型可直接触达：
+主进程侧仍持有被移除内容，且模型可通过检索与记忆能力触达：
 
 1. **工具 payload 与检索索引** —— `context:recall` 能把被回溯掉那几轮的工具结果原文搜回来。
 2. **记忆库** —— 被移除内容可能已入库，并经 `memory.recall` 在后续任一轮自动注入。
-3. **影子会话账本**（`ChatLedgerMirror`）—— append-only，只认「内容变异」不认「消息消失」，回溯后顺序错乱。
-4. **`ActiveContextStore` 的 artifact** —— 每轮以 retained-context 尾块注入，回溯不碰它。
-5. **turn-context cursor** —— 单调前进，`clearSession` 全仓零调用者。
+3. **turn-context cursor** —— 单调前进，`clearSession` 全仓零调用者。
 
 要让回溯「真的抹掉」这段历史，需要新增专用 IPC 逐个回卷；在那之前，说明里明确写了
 「被移除轮次的工具结果仍可能被 `context:recall` 检索到，除非用户重新提出，不要据此继续之前的工作」。

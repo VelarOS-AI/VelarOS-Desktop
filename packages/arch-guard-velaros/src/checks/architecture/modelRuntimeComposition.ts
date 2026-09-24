@@ -22,11 +22,11 @@ const ForbiddenGlobalBindings = ['modelAdapterRegistry', 'providerScriptRegistry
 const modelRuntimeComposition = defineCheck({
   id: 'velaros/model-runtime-composition',
   title: 'Desktop Model Runtime Composition',
-  description: 'Desktop 只允许 Bootstrap 创建一份 ModelRuntimeComposition 并显式注入。',
+  description: 'Desktop 只允许 Bootstrap 创建一份 ModelRuntimeCompositionApi 并显式注入。',
   verifies: [
     'Desktop main 不导入 model-runtime 的历史 global registry 标识。',
     'createModelRuntimeComposition 只在 Bootstrap 调用一次。',
-    '叶子服务不自行 new AgentModelResolver 或 AgentModelRuntime。',
+    '叶子服务不自行 new AgentModelResolverApi 或 AgentModelRuntime。',
   ],
   tags: ['velaros', 'model', 'boundary'],
   defaultSeverity: 'error',
@@ -59,7 +59,7 @@ const modelRuntimeComposition = defineCheck({
       for (let index = 0; index < callCount; index += 1) compositionCallers.push(relativePath)
     }
 
-    const expectedCaller = 'src/main/bootstrap/Bootstrap.ts'
+    const expectedCaller = 'src/main/platform/bootstrap/runtime/application.ts'
     if (compositionCallers.length !== 1 || compositionCallers[0] !== expectedCaller) {
       section.add(
         `createModelRuntimeComposition 必须且只能在 ${expectedCaller} 调用一次；当前调用：${

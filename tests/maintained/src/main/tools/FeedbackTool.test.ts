@@ -105,3 +105,38 @@ void test('feedback submission uploads only after explicit approval and returns 
   assert.equal(result.submitted, true)
   assert.equal(result.feedbackId, 'feedback-server-1')
 })
+
+for (const phase of ['prepare', 'approval', 'approval-error', 'upload-error'] as const) {
+  void test(`feedback releases prepared evidence and does not submit after cancellation: ${phase}`, async () => {
+    const abort = new AbortController()
+    let uploads = 0
+    let discards = 0
+    await assert.rejects(
+      feedbackTools['feedback:submit'].execute({ message: 'problem' }, {
+        abortSignal: abort.signal,
+        feedback: {
+          prepare: async () => {
+            if (phase === 'prepare') abort.abort()
+            return Prepared
+          },
+          submit: async () => {
+            uploads += 1
+            throw new Error('upload failed')
+          },
+          discard: () => {
+            discards += 1
+          },
+        },
+        approval: {
+          awaitConfirmationDecision: async () => {
+            if (phase === 'approval-error') throw new Error('approval failed')
+            if (phase === 'approval') abort.abort()
+            return { approved: true, autoApproved: false, message: null }
+          },
+        },
+      } as never)
+    )
+    assert.equal(uploads, phase === 'upload-error' ? 1 : 0)
+    assert.equal(discards, 1)
+  })
+}

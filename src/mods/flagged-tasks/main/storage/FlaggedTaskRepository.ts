@@ -14,8 +14,8 @@ import { type FlaggedTaskStatus, type ScheduledTaskTranscriptBlock } from '@vela
 
 import { parseOptionalWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import { databaseManager } from '../../../../main/storage/core/Database'
-import type { StorageCommittedReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
+import { databaseManager } from '../../../../main/platform/bootstrap/assembly/SharedResources'
+import type { StorageCommittedReceipt } from '../../../../main/platform/domain/types/StorageTypes'
 
 type SQLiteDatabase = InstanceType<typeof BetterSqlite3>
 

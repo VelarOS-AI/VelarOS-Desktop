@@ -12,7 +12,7 @@ VelarOS 的 system prompt 由 Platform Agent 负责通用装配，Desktop 只贡
 - `packages/agent/src/prompts/segments/`（`runtime.ts` / `shared.ts` / `task.ts`）：标准 prompt segment 工厂。
 - `packages/agent/src/agent/ContextBuilder.ts`：组合稳定段和动态段；段 ID、来源、优先级与裁剪原因只进入 trace，模型只看到语义清晰的 `<instructions>` / `<current_context>` 分区。
 - `packages/agent/src/agent/PromptState.ts`：运行态 facts、工具索引提示、browser/plan/widget hints、recent tool failure 摘要。
-- `src/main/agent/DesktopWorkspacePromptContributor.ts`：按当前 Desktop 工作区贡献一段职责契约。
+- `src/main/platform/domain/rules/ConversationRules.ts`：按本轮执行模式构造 Desktop 宿主说明。
 - `packages/agent/src/agent/run-context/RunContext.ts`：统一汇总内置段、能力贡献段与用户附加段。
 
 ## 行为知识三层（2026-08-06 结构化）
@@ -82,7 +82,7 @@ Prompt Feature 的规范源头是 `src/shared/capabilities/DesktopPromptFeatures
 
 ## 执行流程段
 
-- 当前工作区职责由 Desktop 的 `DesktopWorkspacePromptContributor` 生成 `runtime.active-workspace-contract`。System、Project、Browser 各自只有一段短契约，不混写其他工作区，也不重复工具 description。
+- Desktop 当前会话的宿主说明由 `ConversationRules.ts` 按本轮执行模式生成；工作区事实由运行时提供。
 - Workbench 的空间切换只由 `runtime.workbench-workspace-navigation` 描述；切换后重新按新身份生成工作区上下文。
 - `runtime.project-execution-workflow`：仅当运行态提供项目专属 workflow 文本时注入；否则模型需要项目现场信息时应主动调用系统/工作区工具。
 - 工具 schema、工作区 scope policy 和权限层是行为边界；提示词只帮助模型选择正确路径，不承担安全校验。

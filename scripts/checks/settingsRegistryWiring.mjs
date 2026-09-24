@@ -11,17 +11,12 @@
 //  ③ mod 声明物化：激活态才出分区、来源标注跟随、停用即消失（装了才出现）；
 //  ④ 分片存储：patchModSettings 只碰一个 mod 的命名空间，别的 mod 与孤儿键原样保留；
 //  ⑤ 宽容解析：形态宽容（坏形状降级不拒载）× 语义零宽容（缺 key / 未知 type 丢弃 + 可读诊断）；
-//  ⑥ 正式版配置基线：游标推进、幂等、既有 mod 载荷原样保全。
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import {
-  runConfigMigrations,
-  LatestConfigSchemaVersion,
-} from '../../src/main/config/migrations/index.ts'
-import { ConfigService } from '../../src/main/config/Service.ts'
+import { createConfigService } from '../../src/main/platform/application/services/ConfigService.ts'
 import { DefaultSystemConfig } from '../../src/shared/constants/config.ts'
 import { parseModUiSettings } from '../../src/main/kernel/ModUiSettings.ts'
 import {
@@ -378,13 +373,12 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
 
 // ─── ④：per-mod 分片存储（停用不清值 / 互不覆盖） ─────────────────────────────
 {
-  // ConfigStore 的内存替身：只实现 ConfigService 用到的 store / writeStore 两件事。
+  // ConfigStore 的内存替身：只实现 ConfigServiceApi 用到的 store / writeStore 两件事。
   function createStoreDouble(initialMods) {
     let current = {
-      chat: { provider: 'velar', apiKey: '', baseURL: '', model: '' },
+      chat: { provider: 'velaros', apiKey: '', baseURL: '', model: '' },
       system: { providerRuntimeConfigs: [] },
       mods: initialMods,
-      configSchemaVersion: LatestConfigSchemaVersion,
     }
     return {
       get store() {
@@ -407,7 +401,7 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     'acme.notes': { autoSync: true, retiredField: 'orphan-value' },
     'other.mod': { untouched: 7 },
   })
-  const service = new ConfigService(storeDouble, providerDouble)
+  const service = createConfigService(storeDouble, providerDouble)
 
   step('④ 读取返回全量分片，原样保真（含没有字段声明认领的孤儿键）', () => {
     assert.deepEqual(service.getModSettings(), {
@@ -579,28 +573,6 @@ console.log('settingsRegistryWiring: 设置页 mod 化构造级探针')
     assert.equal(resolveModSettingValue(select, 'retired-option'), 'a')
     const text = { type: 'text', key: 'x', label: 'X', default: '', maxLength: 3 }
     assert.equal(resolveModSettingValue(text, 'abcdef'), 'abc')
-  })
-}
-
-// ─── ⑥：正式版配置基线 ───────────────────────────────────────────────────────
-{
-  step('⑥ 新配置推进到正式版基线游标', () => {
-    const { store, applied } = runConfigMigrations({ system: {} })
-    assert.equal(store.configSchemaVersion, LatestConfigSchemaVersion)
-    assert.deepEqual(applied, ['stable_config_baseline'])
-  })
-
-  step('⑥ 正式版基线只应用一次', () => {
-    const first = runConfigMigrations({ system: {} })
-    const second = runConfigMigrations(first.store)
-    assert.deepEqual(second.applied, [])
-    assert.deepEqual(second.store, first.store)
-  })
-
-  step('⑥ 基线不改写 mod 配置分片', () => {
-    const payload = { 'future.mod': { unknownField: 'keep-me' } }
-    const { store } = runConfigMigrations({ mods: payload })
-    assert.deepEqual(store.mods['future.mod'], payload['future.mod'])
   })
 }
 

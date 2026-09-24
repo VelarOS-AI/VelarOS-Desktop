@@ -306,7 +306,6 @@ export function ScheduledTasksPagePresentation(scheduled: ScheduledTasksPageMode
               onTerminateRun={(task) => {
                 void scheduled.terminateRun(task.id)
               }}
-              onSendGuidance={handleSendScheduledTaskGuidance}
             />
           </TaskWorkspacePane>
         )}
@@ -530,7 +529,6 @@ interface ScheduledTaskRunReplayPanelProps {
   sessionId: string
   onClose: () => void
   onTerminateRun: (task: ScheduledTask) => void
-  onSendGuidance: (message: string) => Promise<boolean>
 }
 
 function ScheduledTaskRunReplayPanel({
@@ -540,7 +538,6 @@ function ScheduledTaskRunReplayPanel({
   sessionId,
   onClose,
   onTerminateRun,
-  onSendGuidance,
 }: ScheduledTaskRunReplayPanelProps): ReactElement {
   const { t } = useI18n()
   const replayTitle = `${formatTimestamp(thread.startedAt)} ${t('tasksPage.runReplayTitle')}`
@@ -582,9 +579,7 @@ function ScheduledTaskRunReplayPanel({
           thread={thread}
           shouldScrollThreadBody
           activeProjectRoot={task.workspaceRoot}
-          showGuidanceInput={!resultUnconfirmed && task.running === true && thread.status === 'running'}
           fillHeight
-          onSendGuidance={onSendGuidance}
           t={t}
         />
       </TaskReplayBody>

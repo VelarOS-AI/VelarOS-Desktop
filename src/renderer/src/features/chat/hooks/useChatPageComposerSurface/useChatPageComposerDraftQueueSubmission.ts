@@ -47,13 +47,8 @@ import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisio
 import { useChatPageComposerDraftInteractions } from './useChatPageComposerDraftInteractions'
 import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMonotonicSessionSync'
 import { useChatPageComposerRestoreMessage } from './useChatPageComposerRestoreMessage'
-import { useSessionHandoffAutorun } from './useSessionHandoffAutorun'
 
 export interface UseChatPageComposerDraftQueueSubmissionReturn {
-  composerModeControls: {
-    pureChatMode: boolean
-    setPureChatMode?: (enabled: boolean) => void
-  }
   composerDraft: ReturnType<typeof useChatComposerDraftState> & {
     scopeKey: string
   }
@@ -106,7 +101,6 @@ export function useChatPageComposerDraftQueueSubmission(
     surfaceContextBlock,
     developerContext = null,
     setSessionGoalMode,
-    setSessionPureChatMode,
     setSessionModelSelection,
     skills,
     validateBeforeSend,
@@ -162,7 +156,7 @@ export function useChatPageComposerDraftQueueSubmission(
   const composerRunStartedAtLatest = useLatest(runtime.lastRunStartedAt)
   const { draft } = composerDraft
   const resolveSelectedSkillIds = useMemoizedFn((skillIds: readonly string[]): string[] =>
-    currentSession.pureChatMode ? [] : mergeAgentSurfaceSkillSelection(skillIds, productSkillIds)
+    mergeAgentSurfaceSkillSelection(skillIds, productSkillIds)
   )
   const activeWorkspaceSpace = composerWorkspaceSpace ?? currentSession.space
   const resolveScopedPromptFeatures = useMemoizedFn(
@@ -209,16 +203,6 @@ export function useChatPageComposerDraftQueueSubmission(
   const setComposerGoalMode = useMemoizedFn((enabled: typeof draft.goalMode) => {
     setSessionGoalMode(enabled)
     composerDraft.setGoalMode(enabled)
-  })
-  const setPureChatMode = useMemoizedFn((enabled: boolean): void => {
-    if (!setSessionPureChatMode) return
-
-    setSessionPureChatMode(enabled)
-    if (!enabled) return
-
-    composerDraft.setPromptFeatures([])
-    composerDraft.setGoalMode(false)
-    composerDraft.setSelectedSkillIds([])
   })
   // 排队草稿退回输入框时保留其 Agent 表面与开发上下文。
   const [pendingAgentSurfaceId, setPendingAgentSurfaceId] = useState<Nullable<AgentSurfaceId>>(null)
@@ -328,7 +312,7 @@ export function useChatPageComposerDraftQueueSubmission(
         composerRunStartedAtLatest.current !== submittingRunStartedAt
       )
         return false
-      return submitComposerDraft(input)
+      return submitComposerDraft(engineSession.active ? input : { ...input, selectedSkillIds: [] })
     }
   )
 
@@ -434,34 +418,6 @@ export function useChatPageComposerDraftQueueSubmission(
     })
   })
 
-  const submitHandoffSeedPrompt = useMemoizedFn((prompt: string): Promise<boolean> =>
-    submitAuthenticatedComposerDraft({
-      input: prompt,
-      files: [],
-      browserElementSelections: [],
-      isGuidance: false,
-      runProfile: draft.runProfile,
-      thinkingDepth: draft.thinkingDepth,
-      promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
-      goalMode: draft.goalMode,
-      planMode: draft.planMode,
-      engineOverrides: resolveEngineTurnOverrides(draft.goalMode, draft.planMode),
-      selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
-      virtualPasteReferences: [],
-      agentSurfaceId,
-      surfaceContextBlock,
-      developerContext,
-    })
-  )
-
-  useSessionHandoffAutorun({
-    sessionId: currentSession.id,
-    hasMessages: currentSession.messages.length > 0,
-    canAutorun: !hasActiveRun && !isAwaitingInteraction && !hasDeferredQueuedMessages,
-    submitPrompt: submitHandoffSeedPrompt,
-    prefillPrompt: composerDraft.replaceWithPrompt,
-  })
-
   const { guideQueuedComposerDraft, handleSend, returnQueuedComposerDraftToInput } =
     useChatPageComposerDraftInteractions({
       draft,
@@ -488,10 +444,6 @@ export function useChatPageComposerDraftQueueSubmission(
   })
 
   return {
-    composerModeControls: {
-      pureChatMode: currentSession.pureChatMode,
-      setPureChatMode: optionalWhen(isPresent(setSessionPureChatMode), setPureChatMode),
-    },
     composerDraft: {
       ...composerDraft,
       scopeKey: composerDraftScopeKey,

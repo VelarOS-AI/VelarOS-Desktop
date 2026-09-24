@@ -105,16 +105,16 @@ export interface CloudAccountRuntimeResponse {
 export interface CloudVelarManagedModelConfig {
   enabled: boolean
   access: 'admin-authorized'
-  providerId: 'velar'
+  providerId: 'velaros'
   displayName: 'VelarOS'
   managed: true
   protocol: 'openai-chat-completions'
   endpointPath: '/v1/model'
-  defaultModel: 'velar/auto'
+  defaultModel: 'velaros/auto'
   routePolicy: CloudManagedModelRoutePolicy
   unavailableReason?: 'not-authorized' | 'disabled' | 'not-configured'
   models: ReadonlyArray<{
-    id: 'velar/auto'
+    id: 'velaros/auto'
     label: 'Velar Auto'
     task: 'auto'
   }>
@@ -149,7 +149,7 @@ export interface CloudVelarDevManagedModelConfig {
   catalogStale?: boolean
 }
 
-export type CloudManagedModelProviderId = 'velar' | 'velar-dev'
+export type CloudManagedModelProviderId = 'velaros' | 'velar-dev'
 export type CloudManagedModelConfig = CloudVelarManagedModelConfig | CloudVelarDevManagedModelConfig
 
 export type CloudManagedModelTier = 'free' | 'lite' | 'balance' | 'pro' | 'extra'

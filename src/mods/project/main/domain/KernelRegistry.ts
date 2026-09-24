@@ -1,3 +1,4 @@
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { Logger } from '@velaros-ai/core/logger'
@@ -13,7 +14,6 @@ import type { CommandProvider, FileFilterProvider, LoggerProvider } from '@velar
 import { createSecretRedactionProvider, typescriptPlugin } from '@velaros-ai/project'
 import type { ProjectSpace } from '@velaros-ai/project/composition'
 import { createProjectSpace, installProjectApprovalProvider } from '@velaros-ai/project/composition'
-import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 
 import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 

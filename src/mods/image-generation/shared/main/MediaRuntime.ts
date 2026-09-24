@@ -10,7 +10,7 @@ import {
   VideoGenerationProviderIds,
 } from '@velaros/ipc'
 
-import { appLocalSecureStorage } from '../../../../main/storage/core/SecureStorage'
+import { appLocalSecureStorage } from '../../../../main/platform/bootstrap/assembly/SharedResources'
 import {
   type VideoGenerationAspectRatio,
   VideoGenerationCredentialSettingKeys,

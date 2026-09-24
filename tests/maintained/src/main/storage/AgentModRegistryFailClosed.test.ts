@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { DesktopAgentModPackStore } from '../../../../../src/main/storage/kernel/AgentModPackStore'
+import { DesktopAgentModPackStore } from '../../../../../src/main/kernel/storage/AgentModPackStore'
 
 const RegistryFileName = 'registry.json'
 

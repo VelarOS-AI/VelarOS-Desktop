@@ -31,7 +31,6 @@ const SettingsTabLabelKeys = {
   memory: 'settings.tabMemory',
   plugins: 'settings.tabPlugins',
   extensions: 'settings.tabExtensions',
-  tools: 'settings.tabTools',
 } as const satisfies Record<SettingsTab, MessageKey>
 
 export const SettingsTabRouteDefinitions: readonly SettingsTabRouteDefinitionBase[] =

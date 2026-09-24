@@ -7,13 +7,9 @@ import { describe, test } from 'node:test'
 
 import { IpcChannel } from '@velaros/ipc'
 
-import { validateIpcRequestArgs } from '../../../../../src/main/ipc/RequestValidation'
-import {
-  assertTrustedIpcSender,
-  HighRiskRendererIpcChannels,
-  isHighRiskRendererIpcChannel,
-  SenderTrustExemptRendererIpcChannels,
-} from '../../../../../src/main/ipc/SenderSecurity'
+import { validateIpcRequestArgs } from '../../../../../src/main/platform/adapters/ipc/requestSchemas'
+import { assertTrustedIpcSender, isHighRiskRendererIpcChannel } from '../../../../../src/main/platform/adapters/ipc/senderPolicy'
+import { HighRiskRendererIpcChannels, SenderTrustExemptRendererIpcChannels } from '../../../../../src/main/platform/adapters/ipc/senderPolicy'
 
 const DevOrigin = 'http://localhost:5173'
 const TrustedOrigins = [DevOrigin] as const

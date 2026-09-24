@@ -13,7 +13,6 @@ import {
   ModelSelectionControl,
   SessionStickyDock,
   SkillManagementPanel,
-  ToolCatalogPanel,
   WorkspaceGitCommitControl,
   WorkspaceSessionControl,
 } from '@/components/business'
@@ -28,7 +27,6 @@ import { ModelSelectionControl } from '@/components/business/model'
 import { PermissionToggleCard } from '@/components/business/system'
 import { SessionStickyDock } from '@/components/business/session'
 import { SkillManagementPanel } from '@/components/business/skill'
-import { ToolCatalogPanel } from '@/components/business/tool'
 import { ToolResultSummaryList } from '@/components/business/tool-result'
 ```
 
@@ -49,5 +47,4 @@ import { ToolResultSummaryList } from '@/components/business/tool-result'
 - `chat`: conversation notices reused across chat tool cards (the ActionCard suggestion shell `InteractionSuggestionCard` now lives in `@velaros-ai/ui`).
 - `skill`: skill management list and editor surfaces for settings.
 - `system`: permission and system capability setup surfaces.
-- `tool`: grouped tool catalog and enabled-state surfaces for settings.
 - `tool-result`: compact tool result summaries and stable renderers promoted out of debug surfaces.

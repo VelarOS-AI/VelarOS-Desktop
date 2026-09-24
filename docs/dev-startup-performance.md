@@ -1,5 +1,7 @@
 # Dev 启动性能优化说明
 
+本文的耗时、体积和终端日志记录 fast launcher 引入时的历史测量；当前工作流已使用原生 ESM 主进程。这些历史数据不作为本轮 ESM 改动的测量结果。
+
 ## 老板版一句话
 
 这次优化把 Electron dev 启动前最慢的 main/preload 构建，从 Rollup/Vite 的全量 SSR dev 打包改成了 esbuild fast path，并把第三方依赖外置到运行时加载。启动前构建耗时从 **8.71s** 降到本机实测约 **50-110ms**，核心构建阶段提速约 **98%-99%**。
@@ -31,9 +33,9 @@ build/electron/main/index.js 15,130.45 kB │ map: 23,071.44 kB
 | 优化前 `electron-vite dev`             |         8.71s | 15,130.45 kB | 23,071.44 kB | 原始慢路径，791 modules transformed        |
 | 关闭 dev sourcemap 后                  |         5.48s | 15,130.39 kB |           无 | 少写 23MB map，启动快一截                  |
 | 外置 tokenizer + dev 禁用 tree-shaking |         3.66s | 12,941.84 kB |           无 | 仍走 Vite/Rollup，但减少分析和 bundle 内容 |
-| 当前 fast launcher                     |   约 50-110ms |    约 2.6 MB |       默认无 | esbuild 打包仓库源码，第三方依赖 external  |
+| 当时的 fast launcher                   |   约 50-110ms |    约 2.6 MB |       默认无 | esbuild 打包仓库源码，第三方依赖 external  |
 
-真实命令验证：
+当时的命令与验证记录：
 
 ```bash
 bun run scripts:run dev:main-build
@@ -56,7 +58,7 @@ node scripts/dev/devFast.mjs
 
 它做三件事：
 
-1. 用 esbuild 构建 `src/main/index.ts` 和 `src/preload/index.ts`。
+1. 用 esbuild 构建 `src/main/platform/index.ts` 和 `src/preload/index.ts`，分别输出原生 ESM 的 `main/index.mjs` 和 sandbox preload 所需的 CommonJS `preload/index.js`。
 2. 启动 renderer Vite dev server，保留原来的 Vite HMR。
 3. 启动 Electron，并注入 `ELECTRON_RENDERER_URL`。
 
@@ -67,17 +69,19 @@ node scripts/dev/devFast.mjs
 fast path 只打包仓库源码，第三方包保持 external：
 
 ```text
-仓库源码：bundle 到 build/electron/main/index.js
-node_modules：Electron 运行时按需 require/import
+主进程仓库源码：bundle 到 build/electron/main/index.mjs
+外置依赖：Electron 原生 ESM loader 加载保留的静态包引用
 ```
 
-收益：
+引入 fast launcher 时测得的收益：
 
 - main bundle 从 15MB 级别降到约 2.6MB。
 - 不再在 dev 启动时解析大型第三方包。
 - tokenizer、AI SDK、Office 相关包等不再拖慢启动前构建。
 
 这个改动顺手暴露并修复了一个隐性依赖问题：`@velaros-ai/project` 实际运行需要 `diff`，现在已补到依赖声明。
+
+当前运行包的 external 名单由 `scripts/build/mainExternalEsmPlatformPackages.json` 登记，生产构建与 devFast 共用包资源边界。正式主进程同样从 `src/main/platform/index.ts` 输出 `main/index.mjs`。
 
 ### 3. dev 默认关闭 main/preload sourcemap
 
@@ -176,7 +180,9 @@ bun run scripts:run dev:auto
 `build/electron`，其中 renderer 启动体积只累计 `index.html` 实际引用的 JS/CSS，
 不会把按需语言、预览和 Mod 功能块误算成首屏依赖。
 
-| 指标 | 当前基线 | 上限 |
+下表保留该轮优化记录的基线和预算；当前产物需通过体积门重新测量。
+
+| 指标 | 记录时基线 | 记录时上限 |
 | --- | ---: | ---: |
 | main 入口 | 14.04 MB | 15.50 MB |
 | main JavaScript | 16.78 MB | 18.50 MB |

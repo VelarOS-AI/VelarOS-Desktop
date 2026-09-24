@@ -1,3 +1,8 @@
+import {
+  branchTimelineKey,
+  DEFAULT_ACTIVE_BRANCH_ID,
+  ChatSessionStorageVersion,
+} from '@velaros/ipc'
 /**
  * `chatSessionPersistence.ts` — 聊天会话持久化
  *
@@ -12,6 +17,7 @@
  */
 
 import { normalizeBrowserDisplayUrl } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
+import { isConversationPreviewId } from '@shared/conversation/ConversationText'
 import { normalizeExecutionModes } from '@velaros-ai/agent/chat'
 import {
   type ChatFolderRegistrySnapshot,
@@ -284,17 +290,6 @@ function sanitizeConversationCards(raw: unknown): ConversationCardItem[] {
       }
       continue
     }
-    if (rec.kind === 'handoff-suggestion' && isString(rec.id) && rec.card) {
-      const card = rec.card as UserActionCard
-      if (isString(card.id) && isString(card.title)) {
-        next.push({
-          kind: rec.kind,
-          id: rec.id,
-          createdAt: isNumber(rec.createdAt) ? rec.createdAt : (card.createdAt ?? Date.now()),
-          card,
-        })
-      }
-    }
   }
   return next
 }
@@ -439,8 +434,6 @@ function normalizeRuntimeContextUsageEstimate(
     source,
     pressureKind,
     ledger: ledger.map(normalizeRuntimeContextUsageLedgerEntry).filter(isPresent),
-    // 治理状态刻意**不还原**:它是"本轮编译时的治理判决",跨重启复活一份陈旧的 handoffArmed
-    // 只会让转交卡凭一条上辈子的信号布防。下一轮流事件到达时自然带上新的。
     timestamp,
   }
 }
@@ -508,32 +501,6 @@ function resolveRestoredPendingInteraction(
   }
 }
 
-function normalizeRestoredHandoffSuggestion(
-  raw: unknown,
-  fallback: ChatSession['runtime']['handoffSuggestion']
-): ChatSession['runtime']['handoffSuggestion'] {
-  if (!raw || !isObject(raw)) return fallback
-
-  const source = raw as Partial<ChatSession['runtime']['handoffSuggestion']>
-  // 'armed' 是瞬态卡片状态，重载后不保留：看门会在仍降级时重新布防；其余状态与计数保留。
-  const status =
-    source.status === 'snoozed' || source.status === 'handed-off' ? source.status : 'idle'
-
-  return {
-    status,
-    governanceEpoch: isNumber(source.governanceEpoch)
-      ? Math.max(0, Math.floor(source.governanceEpoch))
-      : 0,
-    snoozedAtEpoch: numberOrNull(source.snoozedAtEpoch),
-    snoozedAtMessageCount: numberOrNull(source.snoozedAtMessageCount),
-    armedCardId: null,
-    handedOffToFolderId: isNonBlankString(source.handedOffToFolderId)
-      ? source.handedOffToFolderId
-      : null,
-    updatedAt: isNumber(source.updatedAt) ? source.updatedAt : 0,
-  }
-}
-
 function normalizeRestoredRuntime(
   session: Pick<StoredChatSession, 'isStreaming' | 'runtime'>
 ): ChatSession['runtime'] {
@@ -557,10 +524,6 @@ function normalizeRestoredRuntime(
       ? 'The previous execution disconnected before its final state was confirmed.'
       : (rawRuntime.lastError ?? null),
     usageTelemetry: isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
-    handoffSuggestion: normalizeRestoredHandoffSuggestion(
-      rawRuntime.handoffSuggestion,
-      defaultRuntime.handoffSuggestion
-    ),
     lastContextUsageEstimate: normalizeRuntimeContextUsageEstimate(
       rawRuntime.lastContextUsageEstimate
     ),
@@ -734,7 +697,6 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
       workspaceTarget: thread.workspaceTarget || null,
       dag: normalizeStoredWorkerThreadDag(thread.dag),
       subagentType: isString(thread.subagentType) ? thread.subagentType : null,
-      customAgentName: isString(thread.customAgentName) ? thread.customAgentName : null,
       mode: thread.mode === 'sync' || thread.mode === 'async' ? thread.mode : null,
       model: isString(thread.model) ? thread.model : null,
       startedAt: isNumber(thread.startedAt) ? thread.startedAt : 0,
@@ -837,7 +799,9 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     stored.isStreaming ||
     stored.runtime?.status === 'running' ||
     stored.runtime?.status === 'stopping'
-  const allMessages = sealStreamingHtmlArtifactBlocks(stored.messages ?? []).map((message) =>
+  const allMessages = sealStreamingHtmlArtifactBlocks(
+    (stored.messages ?? []).filter((message) => !isConversationPreviewId(message.id))
+  ).map((message) =>
     interrupted && message.guidanceStatus === 'accepted'
       ? { ...message, guidanceStatus: 'paused' as const }
       : message
@@ -865,12 +829,15 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const checkpoints = normalizeStoredCheckpoints(stored.checkpoints)
   const storedTitle = (stored.title ?? '').trim()
   const derivedTitle = deriveSessionTitle(messages)
-  const { executionModes: _executionModes, ...storedSessionFields } = stored
+  const {
+    executionModes: _executionModes,
+    pureChatMode: _retiredMode,
+    ...storedSessionFields
+  } = stored as StoredChatSession & { pureChatMode?: unknown }
   const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
   const resolvedSpace = resolveWorkspaceSpaceKind(stored.space)
   const resolvedStoredSessionFields = {
     space: resolvedSpace,
-    pureChatMode: isTrue(stored.pureChatMode),
     goalMode: restoredExecutionModes.includes('goal'),
     planMode: restoredExecutionModes.includes('plan'),
     promptFeatures: filterDesktopPromptFeaturesForScope(stored.promptFeatures, resolvedSpace),
@@ -936,10 +903,6 @@ function toStoredExecutionModes(session: ChatSession): ExecutionModeId[] {
     ...(session.goalMode ? ['goal'] : []),
     ...(session.planMode ? ['plan'] : []),
   ])
-}
-
-function branchTimelineKey(branchId: string): string {
-  return `branch:${branchId}`
 }
 
 function pushTimeline(
@@ -1677,7 +1640,7 @@ export function serializeSessionForDiskSnapshot(
   const normalizedSession = session
   const stored = JSON.parse(serializeSessionForDisk(normalizedSession)) as Record<string, unknown>
   const timelines: ChatSessionStateTimelineSnapshot[] = []
-  const activeBranchId = normalizedSession.activeBranchId || 'main'
+  const activeBranchId = normalizedSession.activeBranchId || DEFAULT_ACTIVE_BRANCH_ID
   const activeTimelineKey = branchTimelineKey(activeBranchId)
 
   pushTimeline(
@@ -1691,7 +1654,7 @@ export function serializeSessionForDiskSnapshot(
   )
 
   return {
-    version: 1,
+    version: ChatSessionStorageVersion,
     session: stripSessionSnapshotMessages(stored),
     timelines,
     workerThreads: collectSessionWorkerThreads(normalizedSession),

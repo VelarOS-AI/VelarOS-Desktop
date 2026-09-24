@@ -41,9 +41,7 @@
 | [run-profiles.md](./run-profiles.md) | 运行预算和执行策略 |
 | [workflow-orchestration.md](./workflow-orchestration.md) | 声明式多 Agent Workflow |
 | [kernel-observability.md](./kernel-observability.md) | 执行 span、时间线与可观测性 |
-| [context-management-architecture.md](./context-management-architecture.md) | 上下文治理全景 |
 | [context-governance-v2-design.md](./context-governance-v2-design.md) | 驻留账本与唯一治理器 |
-| [context-compaction.md](./context-compaction.md) | 长历史压缩与保护区 |
 | [tool-result-compaction.md](./tool-result-compaction.md) | 工具结果折叠与召回 |
 | [tool-result-truncation-root-cure.md](./tool-result-truncation-root-cure.md) | 工具结果保全与续读契约 |
 | [memory-product.md](./memory-product.md) | Memory 产品与记忆后端边界 |

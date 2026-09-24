@@ -2,7 +2,7 @@ import { AppError } from '@velaros-ai/core/error'
 
 import { IpcChannel } from '@velaros/ipc'
 
-import { IpcEndpoint } from '../../../main/ipc/Base'
+import { IpcEndpoint } from '../../../main/platform/adapters/ipc'
 
 import { getEngineDescriptor } from './descriptors'
 import {

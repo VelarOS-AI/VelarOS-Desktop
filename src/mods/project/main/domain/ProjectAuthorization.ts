@@ -1,6 +1,6 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 
-import type { WorkspaceRootService } from '@main/host/workspaces/WorkspaceBindingService'
 import { toNullable, toOptional } from '@velaros-ai/core'
 import type {
   ProjectAuthorizationDecision,
@@ -12,7 +12,7 @@ import type {
 import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 
 type DesktopProjectAuthorizationRootPort = Pick<
-  WorkspaceRootService,
+  WorkspaceRootServiceApi,
   | 'findProjectRootForPath'
   | 'getActiveRootPath'
   | 'getExecutionRootPath'

@@ -1,3 +1,4 @@
+import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
 import { useEffect, useState } from 'react'
 import type { AppLocale, ChatSuggestionItem } from '@velaros-ai/agent/protocol'
 import { Log, toOptional } from '@velaros-ai/core'
@@ -53,7 +54,10 @@ export function useChatSuggestions({
 }: UseChatSuggestionsOptions): ChatSuggestionsState {
   const chatSuggestionConfig = useAppConfig().modelProvider.auxiliaryModels.chatSuggestions
   const diskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
-  const enabled = capabilityEnabled && chatSuggestionConfig.enabled !== false
+  const enabled =
+    capabilityEnabled &&
+    chatSuggestionConfig.enabled &&
+    isDesktopAuxiliaryModelConfigured(chatSuggestionConfig)
   const modelConfigKey = `${chatSuggestionConfig.provider}:${chatSuggestionConfig.model}`
   const [landing, setLanding] = useState<ChatSuggestionItem[]>([])
   const [followUp, setFollowUp] = useState<ChatSuggestionItem[]>([])

@@ -1,12 +1,13 @@
+import { createModelRequestClient } from '@velaros-ai/model'
 import { isBlank, isPresent, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { type AgentModelResolver, ModelRequestClient } from '@velaros-ai/model'
+import { type AgentModelResolverApi, ModelRequestClientApi } from '@velaros-ai/model'
 import { z } from 'zod'
 
 import type { GeneratedScheduleRule } from '@velaros/ipc'
 import { type GenerateScheduleRuleInput } from '@velaros/ipc'
 
-import type { ConfigService } from '../../../../main/config/Service'
+import type { ConfigServiceApi } from '../../../../main/platform/application/services/ConfigService'
 
 import { computeNextRunAt, normalizeRRuleBody } from './ScheduleComputation'
 
@@ -20,8 +21,8 @@ const GeneratedRuleSchema = z.object({
 })
 
 interface ScheduleRuleGeneratorDeps {
-  modelResolver: AgentModelResolver
-  modelRequestService?: ModelRequestClient
+  modelResolver: AgentModelResolverApi
+  modelRequestService?: ModelRequestClientApi
 }
 
 /** 解析宿主时区。 */
@@ -42,15 +43,15 @@ function hostTimezone(): string {
  * 避免把无效规则交给用户。非时间类输入由模型返回 unknown 兜底。
  */
 export class ScheduleRuleGenerator {
-  private readonly modelResolver: AgentModelResolver
-  private readonly modelRequestService: ModelRequestClient
+  private readonly modelResolver: AgentModelResolverApi
+  private readonly modelRequestService: ModelRequestClientApi
 
   constructor(
-    private readonly configService: ConfigService,
+    private readonly configService: ConfigServiceApi,
     deps: ScheduleRuleGeneratorDeps
   ) {
     this.modelResolver = deps.modelResolver
-    this.modelRequestService = deps.modelRequestService ?? new ModelRequestClient()
+    this.modelRequestService = deps.modelRequestService ?? createModelRequestClient()
   }
 
   public async generate(input: GenerateScheduleRuleInput): Promise<GeneratedScheduleRule> {

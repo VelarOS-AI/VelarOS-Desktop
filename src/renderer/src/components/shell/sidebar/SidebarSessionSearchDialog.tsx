@@ -1,6 +1,6 @@
 import { type ReactElement, type ReactNode, useCallback, useRef } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
-import { extractSessionSearchTerms } from '@velaros-ai/agent/chat'
+import { extractSearchTerms } from '@shared/chat/searchText'
 import { isBlank, isEmpty } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -21,7 +21,6 @@ import {
   type SidebarSessionSearchGroupView,
   useSidebarSessionSearch,
 } from '@hooks/shell/useSidebarSessionSearch'
-import type { PageSessionKind } from '@/config/pages.config'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -31,7 +30,6 @@ const cx = StyleUtils.bindCx(styles)
 interface SidebarSessionSearchDialogProps {
   open: boolean
   sessions: ChatSessionListItem[]
-  sessionKind: PageSessionKind
   activeSessionId: string
   activeMemberSessionId: string
   onOpenChange: (open: boolean) => void
@@ -49,7 +47,7 @@ function formatSessionSearchTime(locale: string, timestamp: number): string {
 }
 
 function renderHighlightedSnippet(snippet: string, query: string): ReactNode {
-  const terms = extractSessionSearchTerms(query)
+  const terms = extractSearchTerms(query)
   if (isEmpty(terms) || isBlank(snippet)) return snippet
 
   const pattern = new RegExp(
@@ -73,7 +71,6 @@ function renderHighlightedSnippet(snippet: string, query: string): ReactNode {
 export function SidebarSessionSearchDialog({
   open,
   sessions,
-  sessionKind,
   activeSessionId,
   activeMemberSessionId,
   onOpenChange,
@@ -88,7 +85,6 @@ export function SidebarSessionSearchDialog({
     useSidebarSessionSearch({
       open,
       sessions,
-      sessionKind,
       chatFallbackTitle,
       chatKindLabel,
     })

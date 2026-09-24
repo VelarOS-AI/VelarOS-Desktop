@@ -1,3 +1,7 @@
+import { EngineChatService } from '@agent-engines/main/chat/EngineChatService'
+import { extractEngineUserPrompt } from '@agent-engines/main/chat/EnginePrompt'
+import { createAccountRuntime } from '../../../../../src/main/platform/application/runtime/AccountRuntime'
+import { createSessionAccess } from '../../../../../src/main/platform/application/runtime/SessionAccess'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
@@ -26,8 +30,12 @@ import {
   EngineExecutionCoordinator,
   type EngineStreamBridge,
 } from '@agent-engines/main/chat/EngineExecutionCoordinator'
-import { ChatFolderRegistryStore } from '../../../../../src/main/storage/chat/FolderRegistryStore'
-import { SessionExecutionResolver } from '../../../../../src/main/chat/SessionExecutionPort'
+import { ChatFolderRegistryStore } from '../../../../../src/main/platform/application/state/ChatFolderRegistryStore'
+import { SessionExecutionRouter, type SessionExecutionRouterOptions } from '../../../../../src/main/platform/application/runtime/SessionExecutionRouter'
+import {
+  EngineSessionExecution,
+  type EngineSessionExecutionOptions,
+} from '@agent-engines/main/chat/EngineSessionExecution'
 
 class MemoryWalStore implements EngineTurnWalStore {
   public readonly lines = new Map<string, string[]>()
@@ -238,17 +246,29 @@ void describe('external agent engine contracts', () => {
       yield { seq: 1, type: 'text-delta', text: 'retained output' }
       await release.promise
     })
-    driver.cancel = async () => { acknowledged = true }
+    driver.cancel = async () => {
+      acknowledged = true
+    }
     const service = new EngineSessionService(ledger, () => driver)
     const events: ChatStreamEvent[] = []
-    const coordinator = new EngineExecutionCoordinator(service, () => true, () => createRecordingStreamBridge(events))
+    const coordinator = new EngineExecutionCoordinator(
+      service,
+      () => true,
+      () => createRecordingStreamBridge(events)
+    )
     const run = coordinator.run({} as BrowserWindow, {
-      sessionId: 'settling', binding: { kind: 'engine', engineId: 'codex', workspaceRoot: '/project' },
-      prompt: 'work', overrides: {}, locale: 'en-US',
+      sessionId: 'settling',
+      binding: { kind: 'engine', engineId: 'codex', workspaceRoot: '/project' },
+      prompt: 'work',
+      overrides: {},
+      locale: 'en-US',
     })
     await waitUntil(async () => entered)
     let settled = false
-    const stop = coordinator.cancel('settling').then((value) => { settled = true; return value })
+    const stop = coordinator.cancel('settling').then((value) => {
+      settled = true
+      return value
+    })
     await waitUntil(async () => acknowledged)
     assert.equal(settled, false)
     assert.equal((await ledger.getTurn('settling', 1))?.state, 'running')
@@ -264,23 +284,40 @@ void describe('external agent engine contracts', () => {
     const driver = createFakeDriver(async function* (request) {
       await request.onEngineSessionId('native-thread')
       entered = true
-      await new Promise<void>((resolve) => request.signal.addEventListener('abort', () => resolve(), { once: true }))
+      await new Promise<void>((resolve) =>
+        request.signal.addEventListener('abort', () => resolve(), { once: true })
+      )
       throw new EngineStopUnconfirmedError()
     })
-    driver.cancel = async () => { throw new EngineStopUnconfirmedError() }
+    driver.cancel = async () => {
+      throw new EngineStopUnconfirmedError()
+    }
     const service = new EngineSessionService(ledger, () => driver)
     const events: ChatStreamEvent[] = []
-    const coordinator = new EngineExecutionCoordinator(service, () => true, () => createRecordingStreamBridge(events))
+    const coordinator = new EngineExecutionCoordinator(
+      service,
+      () => true,
+      () => createRecordingStreamBridge(events)
+    )
     const run = coordinator.run({} as BrowserWindow, {
-      sessionId: 'unconfirmed', binding: { kind: 'engine', engineId: 'codex', workspaceRoot: '/project' },
-      prompt: 'work', overrides: {}, locale: 'en-US',
+      sessionId: 'unconfirmed',
+      binding: { kind: 'engine', engineId: 'codex', workspaceRoot: '/project' },
+      prompt: 'work',
+      overrides: {},
+      locale: 'en-US',
     })
     await waitUntil(async () => entered)
     await assert.rejects(coordinator.cancel('unconfirmed'), EngineStopUnconfirmedError)
     await run
     assert.equal((await ledger.getTurn('unconfirmed', 1))?.state, 'orphaned')
-    assert.equal(events.some((event) => event.type === 'state' && event.payload.kind === 'aborted'), false)
-    assert.equal(events.some((event) => event.type === 'error'), true)
+    assert.equal(
+      events.some((event) => event.type === 'state' && event.payload.kind === 'aborted'),
+      false
+    )
+    assert.equal(
+      events.some((event) => event.type === 'error'),
+      true
+    )
   })
 
   void test('keeps unconfirmed native WAL recoverable and clears stale approvals when the engine gate closes', async () => {
@@ -699,11 +736,16 @@ void describe('external agent engine contracts', () => {
         (await store.load())?.folders.map((folder) => folder.id),
         ['solo-folder']
       )
-      await assert.rejects(
-        store.resolveExecutionBinding('solo-session'),
-        /非法 memberExecutionBindings/
-      )
-      assert.throws(() => store.saveSync(validSnapshot), /非法 memberExecutionBindings/)
+      const invalidBindingError = {
+        code: 'INVARIANT',
+        context: {
+          folderId: 'invalid-engine-folder',
+          memberSessionId: 'invalid-engine-session',
+          userMessage: { key: 'errors.chatFolder.registryUnavailable' },
+        },
+      }
+      await assert.rejects(store.resolveExecutionBinding('solo-session'), invalidBindingError)
+      assert.throws(() => store.saveSync(validSnapshot), invalidBindingError)
 
       await writeFile(path, '{"version":1,"folders":', 'utf8')
       await assert.rejects(store.resolveExecutionBinding('solo-session'), /folders\.json 无效/)
@@ -721,8 +763,26 @@ function submissionGate(): { promise: Promise<void>; resolve(): void } {
   return { promise, resolve }
 }
 
+function executionRouter(
+  options: ReturnType<typeof portFixture>['options']
+): SessionExecutionRouter {
+  return new SessionExecutionRouter({
+    conversation: options.conversation,
+    bindings: options.bindings,
+    engine: (sessionId, binding) =>
+      new EngineSessionExecution(sessionId, binding, {
+        engine: options.engine,
+        assertAvailable: () => {},
+        preparePrompt: options.prepareEnginePrompt,
+      }),
+  })
+}
+
 function portFixture(): {
-  options: ConstructorParameters<typeof SessionExecutionResolver>[0]
+  options: Omit<SessionExecutionRouterOptions, 'engine'> & {
+    engine: EngineSessionExecutionOptions['engine']
+    prepareEnginePrompt: EngineSessionExecutionOptions['preparePrompt']
+  }
   calls: Array<{ method: string; input: unknown }>
   admission: ReturnType<typeof submissionGate>
   completion: ReturnType<typeof submissionGate>
@@ -743,35 +803,47 @@ function portFixture(): {
   const capture = async (method: string, input: unknown): Promise<void> => {
     calls.push({ method, input })
   }
-  const options: ConstructorParameters<typeof SessionExecutionResolver>[0] = {
+  const options: Omit<SessionExecutionRouterOptions, 'engine'> & {
+    engine: EngineSessionExecutionOptions['engine']
+    prepareEnginePrompt: EngineSessionExecutionOptions['preparePrompt']
+  } = {
     bindings: { resolveExecutionBinding: async () => null },
-    agent: {
-      submit: (_window, payload, onAccepted) => {
-        calls.push({ method: 'agent.submit', input: payload })
-        return {
-          accepted: admission.promise.then(() => { onAccepted?.() }),
-          completed: completion.promise,
-        }
-      },
-      runtimeStatus: async (id) => {
-        calls.push({ method: 'agent.status', input: id })
-        return status
-      },
-      pendingInteraction: (id) => ({ kind: 'input', executionId: id, question: 'Agent input' }),
-      answer: (input) => capture('agent.input', input),
-      provideGuidance: (payload, message, authorization) =>
-        capture('agent.guidance', { payload, message, authorization }),
-      approve: (input) => capture('agent.approve', input),
-      cancel: async (id) => {
-        await capture('agent.cancel', id)
-        return { aborted: true }
-      },
+    conversation: {
+      resolve: (id) => ({
+        kind: 'agent',
+        capabilities: { guidance: true, contextGovernance: false },
+        submit: (_window, payload, onAccepted) => {
+          calls.push({ method: 'conversation.submit', input: payload })
+          return {
+            accepted: admission.promise.then(() => {
+              onAccepted?.()
+            }),
+            completed: completion.promise,
+          }
+        },
+        status: async () => {
+          calls.push({ method: 'conversation.status', input: id })
+          return status
+        },
+        pending: async () => ({
+          available: true,
+          interaction: { kind: 'input', executionId: id, question: 'Platform input' },
+        }),
+        input: (answer) => capture('conversation.input', { sessionId: id, answer }),
+        guidance: (message, authorization) =>
+          capture('conversation.guidance', { message, authorization }),
+        approve: (input) => capture('conversation.approve', { ...input, sessionId: id }),
+        cancel: async () => {
+          await capture('conversation.cancel', id)
+          return { aborted: true }
+        },
+      }),
     },
     engine: {
       run: async (_window, input) => {
         calls.push({ method: 'engine.run', input })
         input.onSubmitted?.()
-        if (typeof input.prompt === 'function') await input.prompt()
+        if (typeof input.prompt === 'function') await input.prompt(new AbortController().signal)
         await completion.promise
       },
       runtimeStatus: async (id) => {
@@ -790,25 +862,44 @@ function portFixture(): {
         return true
       },
     },
-    toModelMessages: (messages) =>
-      messages.map((message) => ({ role: 'user', content: message.textBlocks.join('\n') })),
-    beforeAgentSubmit: (payload) => {
-      calls.push({ method: 'agent.prepare', input: payload.sessionId })
-    },
     prepareEnginePrompt: async () => 'prepared prompt',
   }
   return { options, calls, admission, completion }
 }
 
 void describe('session execution control plane', () => {
-  void test('Agent context receipt waits for admission and is confirmed before accepted resolves', async () => {
+  void test('installed Platform owns native sessions while external bindings retain their engine', async () => {
     const f = portFixture()
-    const port = await new SessionExecutionResolver(f.options).resolve('member')
+    const native = await executionRouter(f.options).resolve('member')
+    const conversationCalls: string[] = []
+    f.options.conversation = {
+      resolve: (id) => {
+        conversationCalls.push(id)
+        return native
+      },
+    }
+    const resolver = executionRouter(f.options)
+    assert.equal(await resolver.resolve('member'), native)
+    assert.deepEqual(conversationCalls, ['member'])
+    f.options.bindings.resolveExecutionBinding = async () => ({
+      kind: 'engine',
+      engineId: 'codex',
+      workspaceRoot: '/workspace',
+    })
+    assert.equal((await resolver.resolve('external')).kind, 'engine')
+    assert.deepEqual(conversationCalls, ['member'])
+  })
+
+  void test('Platform context receipt waits for admission and is confirmed before accepted resolves', async () => {
+    const f = portFixture()
+    const port = await executionRouter(f.options).resolve('member')
     let consumed = false
     const submission = port.submit(
       {} as BrowserWindow,
       { sessionId: 'member', messages: [] },
-      () => { consumed = true }
+      () => {
+        consumed = true
+      }
     )
     await Promise.resolve()
     assert.equal(consumed, false)
@@ -822,15 +913,19 @@ void describe('session execution control plane', () => {
   void test('native admission failure leaves the context receipt unconsumed', async () => {
     const f = portFixture()
     f.options.bindings.resolveExecutionBinding = async () => ({
-      kind: 'engine', engineId: 'codex', workspaceRoot: '/project',
+      kind: 'engine',
+      engineId: 'codex',
+      workspaceRoot: '/project',
     })
     f.options.engine = new EngineExecutionCoordinator(undefined, () => false)
-    const port = await new SessionExecutionResolver(f.options).resolve('disabled')
+    const port = await executionRouter(f.options).resolve('disabled')
     let consumed = false
     const submission = port.submit(
       {} as BrowserWindow,
       { sessionId: 'disabled', messages: [] },
-      () => { consumed = true }
+      () => {
+        consumed = true
+      }
     )
     await assert.rejects(submission.accepted, /未启用/u)
     await assert.rejects(submission.completed, /未启用/u)
@@ -840,14 +935,18 @@ void describe('session execution control plane', () => {
   void test('native admission confirms context before reporting accepted', async () => {
     const f = portFixture()
     f.options.bindings.resolveExecutionBinding = async () => ({
-      kind: 'engine', engineId: 'codex', workspaceRoot: '/project',
+      kind: 'engine',
+      engineId: 'codex',
+      workspaceRoot: '/project',
     })
-    const port = await new SessionExecutionResolver(f.options).resolve('native')
+    const port = await executionRouter(f.options).resolve('native')
     let consumed = false
     const submission = port.submit(
       {} as BrowserWindow,
       { sessionId: 'native', messages: [] },
-      () => { consumed = true }
+      () => {
+        consumed = true
+      }
     )
     await submission.accepted
     assert.equal(consumed, true)
@@ -855,9 +954,9 @@ void describe('session execution control plane', () => {
     await submission.completed
   })
 
-  void test('binding selects the Agent owner and all commands use the bound member ID', async () => {
+  void test('binding selects the Platform owner and all commands use the bound member ID', async () => {
     const f = portFixture()
-    const port = await new SessionExecutionResolver(f.options).resolve('member')
+    const port = await executionRouter(f.options).resolve('member')
     const submission = port.submit({} as BrowserWindow, {
       sessionId: 'member',
       space: 'engine',
@@ -902,7 +1001,7 @@ void describe('session execution control plane', () => {
       engineId: 'codex',
       workspaceRoot: '/project',
     })
-    const port = await new SessionExecutionResolver(f.options).resolve('native')
+    const port = await executionRouter(f.options).resolve('native')
     const overrides = { model: 'native-model', goalMode: true }
     const submission = port.submit({} as BrowserWindow, {
       sessionId: 'native',
@@ -939,7 +1038,7 @@ void describe('session execution control plane', () => {
       true
     )
     assert.equal(
-      f.calls.some((call) => call.method.startsWith('agent.')),
+      f.calls.some((call) => call.method.startsWith('conversation.')),
       false
     )
     f.completion.resolve()
@@ -969,7 +1068,7 @@ void describe('session execution control plane', () => {
       await prompt.promise
       return 'late'
     }
-    const port = await new SessionExecutionResolver(f.options).resolve('native-preparing')
+    const port = await executionRouter(f.options).resolve('native-preparing')
     const submission = port.submit({} as BrowserWindow, {
       sessionId: 'native-preparing',
       space: 'engine',
@@ -997,9 +1096,212 @@ void describe('session execution control plane', () => {
       engineId: 'codex',
       workspaceRoot: '/project',
     })
-    const port = await new SessionExecutionResolver(f.options).resolve('disabled')
+    const port = await executionRouter(f.options).resolve('disabled')
     const submission = port.submit({} as BrowserWindow, { sessionId: 'disabled', messages: [] })
     await assert.rejects(submission.accepted, /未启用/u)
     await assert.rejects(submission.completed, /未启用/u)
   })
+})
+
+void describe('application-owned engine lifecycle', () => {
+  void test('logout cancels prompt preparation, login reuses the port and close seals it', async () => {
+    const access = createSessionAccess()
+    access.setAuthenticated(true)
+    const entered = submissionGate()
+    const released = submissionGate()
+    let first = true
+    let signal: AbortSignal | undefined
+    let starts = 0
+    const events: ChatStreamEvent[] = []
+    const sessions = new EngineSessionService(new EngineSessionLedger(new MemoryWalStore()), () => {
+      starts++
+      return createFakeDriver(async function* () {})
+    })
+    const coordinator = new EngineExecutionCoordinator(
+      sessions,
+      () => true,
+      () => createRecordingStreamBridge(events)
+    )
+    const owner = new EngineChatService({
+      coordinator,
+      bindings: { listEngineMemberSessionIds: async () => [] },
+      isEnabled: () => true,
+      assertAccess: () => access.assertAuthenticated(),
+      preparePrompt: async (_payload, _binding, currentSignal) => {
+        signal = currentSignal
+        if (first) {
+          first = false
+          entered.resolve()
+          await released.promise
+        }
+        currentSignal.throwIfAborted()
+        return 'prompt'
+      },
+    })
+    const account = createAccountRuntime({
+      access,
+      ingress: { async start() {}, async stop() {}, revokeAuthenticatedConnections() {} },
+      interrupt: [() => owner.interrupt()],
+      async refreshSession() {},
+      onAccountReady() {},
+    })
+    await account.start()
+    const port = owner.resolve('engine', {
+      kind: 'engine',
+      engineId: 'codex',
+      workspaceRoot: '/project',
+    })
+    const request = {
+      sessionId: 'engine',
+      messages: [{ role: 'user' as const, textBlocks: ['go'], toolCalls: [] }],
+    }
+    const running = port.submit({} as BrowserWindow, request)
+    await running.accepted
+    await entered.promise
+    access.setAuthenticated(false)
+    await access.waitForTransition()
+    assert.equal(signal?.aborted, true)
+    assert.equal(starts, 0)
+    assert.throws(() => port.submit({} as BrowserWindow, request), { code: 'AUTH' })
+    released.resolve()
+    await running.completed
+    access.setAuthenticated(true)
+    await access.waitForTransition()
+    const rerun = port.submit({} as BrowserWindow, request)
+    await rerun.accepted
+    await rerun.completed
+    assert.equal(starts, 1)
+    const close = owner.close()
+    assert.equal(owner.close(), close)
+    assert.equal(owner.interrupt(), close)
+    assert.throws(() => port.submit({} as BrowserWindow, request), { code: 'UNAVAILABLE' })
+    await close
+    await account.disposeAsync()
+    assert.equal(events.filter((event) => event.type === 'end').length, 2)
+  })
+
+  void test('interruption waits for reattach preparation and invalidates its late result', async () => {
+    const entered = submissionGate()
+    const released = submissionGate()
+    const sessions = new EngineSessionService(new EngineSessionLedger(new MemoryWalStore()), () =>
+      assert.fail('late reattach must not start a driver')
+    )
+    sessions.prepareReattach = async () => {
+      entered.resolve()
+      await released.promise
+      return { engineId: 'codex', engineSessionId: 'external' } as any
+    }
+    const coordinator = new EngineExecutionCoordinator(
+      sessions,
+      () => true,
+      () => assert.fail('late reattach must not open a stream')
+    )
+    const pending = coordinator.ensureReattached({} as BrowserWindow, 'engine', {
+      kind: 'engine',
+      engineId: 'codex',
+      workspaceRoot: '/project',
+    })
+    await entered.promise
+    let stopped = false
+    const stopping = coordinator.disable().then(() => {
+      stopped = true
+    })
+    await new Promise<void>((resolve) => setImmediate(resolve))
+    assert.equal(stopped, false)
+    released.resolve()
+    await stopping
+    await pending
+    assert.equal((await coordinator.runtimeStatus('engine')).running, false)
+  })
+
+  void test('synchronous cancellation during admission observes the actual run completion', async () => {
+    const sessions = new EngineSessionService(new EngineSessionLedger(new MemoryWalStore()), () =>
+      assert.fail('cancelled admission must not start driver')
+    )
+    const events: ChatStreamEvent[] = []
+    const coordinator = new EngineExecutionCoordinator(
+      sessions,
+      () => true,
+      () => createRecordingStreamBridge(events)
+    )
+    let cancelled: Promise<boolean> | undefined
+    await coordinator.run({} as BrowserWindow, {
+      sessionId: 'engine',
+      binding: { kind: 'engine', engineId: 'codex', workspaceRoot: '/project' },
+      prompt: async () => assert.fail('cancelled admission must not prepare prompt'),
+      overrides: {},
+      locale: 'en-US',
+      onSubmitted: () => {
+        cancelled = coordinator.cancel('engine')
+      },
+    })
+    assert.equal(await cancelled, true)
+    assert.equal((await coordinator.runtimeStatus('engine')).running, false)
+    assert.equal(events.filter((event) => event.type === 'end').length, 1)
+  })
+
+  void test('engine prompt uses only the current user text', () => {
+    const controller = new AbortController()
+    assert.equal(
+      extractEngineUserPrompt(
+        { sessionId: 'engine', messages: [{ role: 'user', textBlocks: ['go'], toolCalls: [] }] },
+        controller.signal
+      ),
+      'go'
+    )
+    controller.abort()
+    assert.throws(() =>
+      extractEngineUserPrompt(
+        { sessionId: 'engine', messages: [{ role: 'user', textBlocks: ['go'], toolCalls: [] }] },
+        controller.signal
+      ),
+      { name: 'AbortError' }
+    )
+  })
+})
+
+void test('engine plugin cleanup coalesces, closes admission and still stops known runs after registry failure', async () => {
+  const entered = submissionGate()
+  const bindings = Promise.withResolvers<string[]>()
+  const sessions = new EngineSessionService(new EngineSessionLedger(new MemoryWalStore()), () =>
+    createFakeDriver(async function* () {})
+  )
+  const coordinator = new EngineExecutionCoordinator(
+    sessions,
+    () => true,
+    () => createRecordingStreamBridge([])
+  )
+  let stopped = 0
+  const disable = coordinator.disableEngine.bind(coordinator)
+  coordinator.disableEngine = async (id, bound) => {
+    stopped++
+    await disable(id, bound)
+  }
+  const owner = new EngineChatService({
+    coordinator,
+    bindings: {
+      listEngineMemberSessionIds: () => {
+        entered.resolve()
+        return bindings.promise
+      },
+    },
+    isEnabled: () => true,
+    assertAccess() {},
+    preparePrompt: async () => 'prompt',
+  })
+  const port = owner.resolve('engine', {
+    kind: 'engine',
+    engineId: 'codex',
+    workspaceRoot: '/project',
+  })
+  const stopping = owner.stopPlugin('codex')
+  const failed = assert.rejects(stopping, AggregateError)
+  await entered.promise
+  assert.equal(owner.stopPlugin('codex'), stopping)
+  assert.throws(() => port.submit({} as BrowserWindow, { sessionId: 'engine', messages: [] }), {
+    code: 'UNAVAILABLE',
+  })
+  bindings.reject(new Error('registry read failed'))
+  await failed
+  assert.equal(stopped, 1)
 })

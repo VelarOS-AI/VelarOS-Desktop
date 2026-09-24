@@ -28,7 +28,7 @@ import {
 import { ResidentControlToolNames } from '@shared/capabilities/DesktopResidentTools'
 import { isToolCategoryHiddenByWorkspaceIsolation } from '@shared/capabilities/DesktopToolSpacePolicy'
 
-import { DesktopPromptFeaturePolicy } from '../agent/PromptFeaturePolicy'
+import { DesktopPromptFeaturePolicy } from './PromptFeaturePolicy'
 
 import type { ToolProvider, ToolRegistration } from './Provider'
 import { describeProvider } from './Provider'
@@ -36,7 +36,7 @@ import type { ProjectedToolIdentity } from './ToolContextProjection'
 import { projectToolContext } from './ToolContextProjection'
 import { isStructuredToolDescription } from './ToolDescription'
 import { ToolSurfaceCatalog } from './ToolSurfaceCatalog'
-import type { ToolCategoryId, ToolContext, ToolPermission, VelaTool } from './ToolTypes'
+import type { ToolCategoryId, ToolContext, VelaTool } from './ToolTypes'
 
 type AnyVelaTool = VelaTool<any>
 type ToolRegistryEntry = RegisteredTool<AnyVelaTool>
@@ -78,9 +78,9 @@ class ToolRegistry {
   private readonly log = Log.tag('ToolRegistry')
   /** toolName -> tool 定义和分类/provider 元信息。 */
   private readonly registry = new Map<string, ToolRegistryEntry>()
-  /** toolName -> 被显式覆盖的旧注册记录；只用于设置页展示和覆盖方卸载后恢复。 */
+  /** toolName -> 被显式覆盖的旧注册记录；覆盖方卸载后恢复。 */
   private readonly overriddenRegistry = new Map<string, ToolRegistryEntry[]>()
-  /** providerId -> provider 描述，用于 UI 展示工具来源。 */
+  /** providerId -> provider 描述，用于注册与来源追踪。 */
   private readonly providers = new Map<string, ToolProviderDescriptor>()
   /** providerId -> 这个 provider 注册过的工具名集合，卸载时使用。 */
   private readonly providerToolNames = new Map<string, Set<string>>()
@@ -93,7 +93,7 @@ class ToolRegistry {
   /** Mod Loader 产出的空间配方；类别隔离与工具注册使用同一 generation。 */
   private modSurface: Nullable<AgentModSurfaceSnapshot> = null
 
-  /** 被覆盖记录的递增 id，保证设置页 React key 不撞。 */
+  /** 被覆盖记录的递增 id。 */
   private overrideSequence = 0
   /** 活跃工具注册签名序列，用于拒绝 provider-turn 内的 stale tool call。 */
   private registrationSequence = 0
@@ -390,15 +390,9 @@ class ToolRegistry {
       visibleSurfaceProfiles[name] = selectedSurface.profileId
       // 模型面描述永远给完整版：`适合：` / `禁止：` 是行为约束，逐节压成首条等于删规则，
       // 而工具描述在长上下文里只占很小一块。写太长由注册期硬上限拦，不在这里省。
-      const description = this.structureDescription(
-        entry.categoryId,
-        selectedSurface.description
-      )
+      const description = this.structureDescription(entry.categoryId, selectedSurface.description)
       result[providerName] = tool({
-        description: rewriteCanonicalToolReferences(
-          description,
-          transportPlan.canonicalToProvider
-        ),
+        description: rewriteCanonicalToolReferences(description, transportPlan.canonicalToProvider),
         inputSchema: this.surfaceCatalog.createInputSchema(name, selectedSurface),
       })
       if (entry.registrationSignature) {
@@ -407,9 +401,7 @@ class ToolRegistry {
       orderedProviderToolNames.push(providerName)
     }
     ctx.setCurrentVisibleToolNames?.(executableToolNames)
-    ctx.setCurrentVisibleToolTransportNames?.(
-      transportProjection.visibleCanonicalToProvider
-    )
+    ctx.setCurrentVisibleToolTransportNames?.(transportProjection.visibleCanonicalToProvider)
     ctx.setCurrentVisibleToolSurfaceProfiles(visibleSurfaceProfiles)
     ctx.setCurrentVisibleToolRegistrationSignatures?.(visibleRegistrationSignatures)
     this.applyToolPrefixCacheBreakpoint(
@@ -805,11 +797,6 @@ class ToolRegistry {
     }))
   }
 
-  /** 不带上下文的全量概览，默认认为没有工具被系统禁用。 */
-  public getOverview(): ToolCategoryOverview[] {
-    return this.getOverviewWithDisabledTools([])
-  }
-
   /**
    * 只解析完整注册目录生成的 provider 传输身份；调用方仍必须用 requestAdvertised=false 拒绝
    * 本轮没有发布的工具。该方法不启用类别、不创建租约，也不修改注册表。
@@ -817,20 +804,6 @@ class ToolRegistry {
   public resolveKnownCanonicalToolName(providerToolName: string): Nullable<string> {
     const plan = createToolTransportProjection([...this.registry.keys()], []).plan
     return toNullable(plan.providerToCanonical[providerToolName])
-  }
-
-  /** 带 disabledToolNames 的全量概览，用于设置页展示系统禁用状态。 */
-  public getOverviewWithDisabledTools(disabledToolNames: string[]): ToolCategoryOverview[] {
-    return this.helper.getOverviewWithDisabledTools(
-      this.registry,
-      disabledToolNames,
-      this.overriddenRegistry
-    )
-  }
-
-  /** 获取某个工具的权限声明（用于 UI 展示） */
-  public getPermissions(name: string): ToolPermission[] {
-    return this.registry.get(name)?.tool.permissions ?? []
   }
 
   /** 输出工具注册摘要，便于启动诊断且避免刷出完整工具名列表。 */

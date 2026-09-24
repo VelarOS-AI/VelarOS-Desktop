@@ -34,7 +34,7 @@ import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const require = createRequire(import.meta.url)
 
-// 独立包统一从当前仓 node_modules 的 GitHub Packages dist 打进 Electron CJS 主进程；
+// 独立包统一从当前仓 node_modules 的 GitHub Packages dist 打进 Electron ESM 主进程；
 // 开发与生产使用同一种来源，不要求也不探测固定的兄弟仓目录结构。
 //
 // ## 这份名单是什么、不是什么（2026-08 定案，动它之前读完）
@@ -52,6 +52,8 @@ const require = createRequire(import.meta.url)
 //
 // 生产 electron-vite 与快速开发 esbuild 共读一份名单，避免跨构建器漂移。
 const MainBundledPlatformPackages = require('../build/mainBundledPlatformPackages.json')
+// 原生 ESM Runtime 保留包内 worker / WASM / 模板路径，变更后同样重启主进程。
+const MainExternalEsmPlatformPackages = require('../build/mainExternalEsmPlatformPackages.json')
 
 // Desktop 自有源码边界；Platform 包及子路径不在这里手抄，由 package.json#exports
 // 生成。即使公共子路径与 dist 物理目录不同形，开发链也会跟随包 owner 的权威导出表，
@@ -308,7 +310,9 @@ function createAliasMap(root) {
     ...Object.keys(manifest.dependencies ?? {}),
     ...Object.keys(manifest.devDependencies ?? {}),
   ])
-  const stale = MainBundledPlatformPackages.filter((name) => !declared.has(name))
+  const stale = [...MainBundledPlatformPackages, ...MainExternalEsmPlatformPackages].filter(
+    (name) => !declared.has(name)
+  )
   if (stale.length > 0) {
     throw new Error(
       `devFast 主进程内联包名单与 package.json 脱节：${stale.join('、')} 已不是本仓依赖。` +
@@ -410,7 +414,7 @@ function createElectronChangeFilter(root) {
 function createElectronBuildLockPaths(root) {
   const lockPaths = new Set([resolve(root, DesktopIncrementalBuildLock)])
 
-  for (const name of MainBundledPlatformPackages) {
+  for (const name of [...MainBundledPlatformPackages, ...MainExternalEsmPlatformPackages]) {
     const packageRoot = resolve(root, 'node_modules', name)
     const realPackageRoot = resolvePackageRealRoot(packageRoot)
     lockPaths.add(resolve(realPackageRoot, '../..', PlatformPackageBuildLock))
@@ -440,10 +444,41 @@ function createAssetPlugin(outDir) {
         const runtimeRelativePath = `.${sep}${assetRelativePath}`.split(sep).join('/')
         return {
           contents: [
-            "import path from 'node:path'",
-            `export default path.join(__dirname, ${JSON.stringify(runtimeRelativePath)})`,
+            "import { fileURLToPath } from 'node:url'",
+            `export default fileURLToPath(new URL(${JSON.stringify(runtimeRelativePath)}, import.meta.url))`,
           ].join('\n'),
           loader: 'js',
+        }
+      })
+    },
+  }
+}
+
+/** 与 electron-vite 的 ?modulePath 约定一致，编译独立 ESM 子进程入口。 */
+function createModulePathPlugin(common, outDir) {
+  return {
+    name: 'velaros-module-path',
+    setup(build) {
+      build.onResolve({ filter: /\?modulePath$/ }, (args) => ({
+        namespace: 'process-entry',
+        path: resolve(args.resolveDir, args.path.slice(0, -'?modulePath'.length)),
+      }))
+      build.onLoad({ filter: /.*/, namespace: 'process-entry' }, async (args) => {
+        const hash = createHash('sha256').update(args.path).digest('hex').slice(0, 8)
+        const file = `${basename(args.path, extname(args.path))}-${hash}.mjs`
+        await esbuild({
+          ...common,
+          format: 'esm',
+          entryPoints: [args.path],
+          outfile: join(outDir, 'main', file),
+        })
+        return {
+          contents: [
+            "import { fileURLToPath } from 'node:url'",
+            `export default fileURLToPath(new URL(${JSON.stringify(`./${file}`)}, import.meta.url))`,
+          ].join('\n'),
+          loader: 'js',
+          watchFiles: [args.path],
         }
       })
     },
@@ -549,9 +584,6 @@ async function buildElectronEntrypoints(options) {
     format: 'cjs',
     legalComments: 'none',
     logLevel: 'warning',
-    logOverride: {
-      'empty-import-meta': 'silent',
-    },
     packages: 'external',
     platform: 'node',
     sourcemap: options.sourcemap,
@@ -569,14 +601,22 @@ async function buildElectronEntrypoints(options) {
   await Promise.all([
     esbuild({
       ...common,
-      entryPoints: ['src/main/index.ts'],
-      outfile: join(outDir, 'main/index.js'),
-      plugins: [createAssetPlugin(outDir), createBuildTimeModCompositionPlugin(root)],
+      format: 'esm',
+      entryPoints: ['src/main/platform/index.ts'],
+      outfile: join(outDir, 'main/index.mjs'),
+      plugins: [
+        createAssetPlugin(outDir),
+        createModulePathPlugin(common, outDir),
+        createBuildTimeModCompositionPlugin(root),
+      ],
     }),
     esbuild({
       ...common,
       entryPoints: ['src/preload/index.ts'],
       outfile: join(outDir, 'preload/index.js'),
+      logOverride: {
+        'empty-import-meta': 'silent',
+      },
     }),
   ])
 
@@ -875,7 +915,7 @@ function watchLinkedWorkspacePackages(options, server, electronRuntime) {
   if (entries.length === 0) return () => undefined
 
   const buildLockPaths = createElectronBuildLockPaths(options.root)
-  const mainPackages = new Set(MainBundledPlatformPackages)
+  const mainPackages = new Set([...MainBundledPlatformPackages, ...MainExternalEsmPlatformPackages])
   const changedPackages = new Set()
   const watchers = []
   let timer

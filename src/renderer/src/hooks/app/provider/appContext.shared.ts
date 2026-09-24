@@ -8,11 +8,10 @@ import type {
   AuxiliaryModelConfig,
   AuxiliaryModelConfigs,
   AuxiliaryModelTaskId,
-  ContextSummarizerConfig,
   DesktopBrowserConfig,
   DesktopProjectDiscoveryConfig,
   DesktopProjectGitConfig,
-  KnowledgeEmbeddingConfig,
+  MemoryEmbeddingConfig,
   SystemAdvancedRuntimeConfig,
   SystemMemoryCaptureConfig,
   SystemMemoryConfig,
@@ -48,12 +47,10 @@ interface AppConfigGitContextValue {
 interface AppConfigModelProviderContextValue {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
-  knowledgeEmbedding: KnowledgeEmbeddingConfig
-  contextSummarizer: ContextSummarizerConfig
+  memoryEmbedding: MemoryEmbeddingConfig
   auxiliaryModels: AuxiliaryModelConfigs
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
-  setKnowledgeEmbeddingConfig: (patch: Partial<KnowledgeEmbeddingConfig>) => Promise<Result<void>>
-  setContextSummarizerConfig: (patch: Partial<ContextSummarizerConfig>) => Promise<Result<void>>
+  setMemoryEmbeddingConfig: (patch: Partial<MemoryEmbeddingConfig>) => Promise<Result<void>>
   setAuxiliaryModelConfig: (
     taskId: AuxiliaryModelTaskId,
     patch: Partial<AuxiliaryModelConfig>
@@ -67,12 +64,6 @@ interface AppConfigModelProviderContextValue {
     provider: AgentProviderRuntimeConfig['provider'],
     patch: Partial<AgentProviderRuntimeConfig>
   ) => Promise<Result<void>>
-}
-
-interface AppConfigToolsContextValue {
-  disabledToolNames: string[]
-  isEnabled: (toolName: string) => boolean
-  setEnabled: (toolName: string, enabled: boolean) => Promise<Result<void>>
 }
 
 interface AppConfigAdvancedRuntimeContextValue {
@@ -99,7 +90,6 @@ export interface AppConfigContextValue {
   projectDiscovery: AppConfigProjectDiscoveryContextValue
   git: AppConfigGitContextValue
   modelProvider: AppConfigModelProviderContextValue
-  tools: AppConfigToolsContextValue
   browser: AppConfigBrowserContextValue
   memory: AppConfigMemoryContextValue
   advancedRuntime: AppConfigAdvancedRuntimeContextValue

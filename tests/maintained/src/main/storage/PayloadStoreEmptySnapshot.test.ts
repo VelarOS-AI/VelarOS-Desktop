@@ -1,7 +1,7 @@
 /**
  * 会话 payload 的「显式清空」路径（v3 · R4）。
  *
- * `preserveContentAddressedToolResults` 是给 renderer **增量保存**用的：renderer 只带可见
+ * `preserveRuntimePayloads` 是给 renderer **增量保存**用的：renderer 只带可见
  * transcript 引用的键，内核折叠信封指向的原文 blob（`ctx-payload:` / `ctx-user-payload:`）不在
  * 其中，不 merge 就会被 GC，`context:recall` 当场变死链（审计 U32）。
  *
@@ -17,15 +17,12 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import type { ChatSessionPayloadSnapshot } from '@velaros-ai/agent/protocol'
-import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros-ai/agent/protocol'
+import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
 
-import {
-  ChatPayloadStore,
-  PayloadRootDirectoryName,
-} from '../../../../../src/main/storage/chat/PayloadStore'
-import { storagePathService } from '../../../../../src/main/storage/core/PathService'
-import { ChatStateStore } from '../../../../../src/main/storage/chat/StateStore'
+import { PayloadRootDirectoryName } from '../../../../../src/main/platform/domain/rules/HistoryPayloads'
+import { storagePathService } from '../../../../../src/main/platform/bootstrap/assembly/SharedResources'
+import { assembleChatHistory } from '../../../../../src/main/platform/bootstrap/assembly/ConversationAssembly'
 
 const SessionId = 'session-payload-empty'
 const UserBlobKey = `ctx-user-payload:${SessionId}:hash-1`
@@ -44,7 +41,7 @@ void test('增量保存保留超大 user 正文 blob，显式清空则连它一�
   // 每条回归隔离进程级路径缓存，清理的根必须就是实际写入的根。
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-payload-store-'))
   const restoreDataRoot = useTemporaryDataRoot(dataRoot)
-  const store = new ChatPayloadStore()
+  const store = assembleChatHistory().chatPayloadStore
 
   try {
     await store.saveSessionPayloads({
@@ -79,7 +76,7 @@ void test('增量保存保留超大 user 正文 blob，显式清空则连它一�
           },
         },
       },
-      { preserveContentAddressedToolResults: true }
+      { preserveRuntimePayloads: true }
     )
     const afterIncremental = await store.loadSessionPayloads(SessionId)
     assert.ok(
@@ -89,7 +86,7 @@ void test('增量保存保留超大 user 正文 blob，显式清空则连它一�
 
     // ② 显式清空：空快照就该清空，包括 user blob——否则 rm(root) 分支永远走不到。
     await store.saveSessionPayloads(emptySnapshot(), {
-      preserveContentAddressedToolResults: true,
+      preserveRuntimePayloads: true,
     })
     const afterClear = await store.loadSessionPayloads(SessionId)
     assert.deepEqual(Object.keys(afterClear.userMessages), [])
@@ -104,7 +101,7 @@ void test('增量保存保留超大 user 正文 blob，显式清空则连它一�
 void test('同步UI快照插入时，在途工具结果按最新盘面合并后提交', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-payload-rebase-'))
   const restoreDataRoot = useTemporaryDataRoot(dataRoot)
-  const store = new ChatPayloadStore()
+  const store = assembleChatHistory().chatPayloadStore
   let resume!: () => void
   let entered!: () => void
   let attempts = 0
@@ -158,7 +155,7 @@ void test('同步UI快照插入时，在途工具结果按最新盘面合并后�
 void test('较早会话的chunk和manifest暂存不会覆盖同步新转录，回执准确报告未提交', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-transcript-save-'))
   const restoreDataRoot = useTemporaryDataRoot(dataRoot)
-  const store = new ChatStateStore()
+  const store = assembleChatHistory().chatStateStore
   const originalWriteChunks = Reflect.get(store, 'writeChangedChunks').bind(store)
   let resume!: () => void
   let entered!: () => void
@@ -211,7 +208,7 @@ void test('较早会话的chunk和manifest暂存不会覆盖同步新转录，�
 void test('并行blob准备失败会等其余准备结束后清理，不发布正文或遗留暂存文件', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-payload-preparation-'))
   const restoreDataRoot = useTemporaryDataRoot(dataRoot)
-  const store = new ChatPayloadStore()
+  const store = assembleChatHistory().chatPayloadStore
   const originalWrite = Reflect.get(store, 'writeJsonBlobIfChanged').bind(store)
   const preparations: Promise<void>[] = []
   Reflect.set(store, 'writeJsonBlobIfChanged', (...args: unknown[]) => {
@@ -264,7 +261,7 @@ void test('original tool input survives incremental save and reload while its ca
   const key = `ctx-payload:${SessionId}:inputhash`
   const serializedResult = JSON.stringify({ newText: '中文🙂\r\n'.repeat(4000) })
   try {
-    const store = new ChatPayloadStore()
+    const store = assembleChatHistory().chatPayloadStore
     await store.saveSessionPayloads({
       ...emptySnapshot(),
       toolResults: {
@@ -292,13 +289,13 @@ void test('original tool input survives incremental save and reload while its ca
         },
       },
     }
-    await store.saveSessionPayloads(visible, { preserveContentAddressedToolResults: true })
-    const reloaded = new ChatPayloadStore()
+    await store.saveSessionPayloads(visible, { preserveRuntimePayloads: true })
+    const reloaded = assembleChatHistory().chatPayloadStore
     assert.equal(
       (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
       serializedResult
     )
-    reloaded.saveSessionPayloadsSync(visible, { preserveContentAddressedToolResults: true })
+    reloaded.saveSessionPayloadsSync(visible, { preserveRuntimePayloads: true })
     assert.equal(
       (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
       serializedResult
@@ -310,7 +307,7 @@ void test('original tool input survives incremental save and reload while its ca
           message: { role: 'assistant', textBlocks: ['another turn'], toolCalls: [] },
         },
       },
-      { preserveContentAddressedToolResults: true }
+      { preserveRuntimePayloads: true }
     )
     assert.equal(await reloaded.loadToolPayload(SessionId, key), null)
   } finally {
@@ -345,7 +342,7 @@ void test('file version archives survive renderer updates and restart, then disa
     }),
   }))
   try {
-    const store = new ChatPayloadStore()
+    const store = assembleChatHistory().chatPayloadStore
     await store.saveSessionPayloads({
       ...emptySnapshot(),
       toolResults: Object.fromEntries(
@@ -367,15 +364,15 @@ void test('file version archives survive renderer updates and restart, then disa
         message: { role: 'assistant', textBlocks: ['Continuing the task'], toolCalls: [] },
       },
     }
-    await store.saveSessionPayloads(visible, { preserveContentAddressedToolResults: true })
-    const reloaded = new ChatPayloadStore()
+    await store.saveSessionPayloads(visible, { preserveRuntimePayloads: true })
+    const reloaded = assembleChatHistory().chatPayloadStore
     for (const { key, serializedResult } of archived) {
       assert.equal(
         (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
         serializedResult
       )
     }
-    reloaded.saveSessionPayloadsSync(visible, { preserveContentAddressedToolResults: true })
+    reloaded.saveSessionPayloadsSync(visible, { preserveRuntimePayloads: true })
     for (const { key, serializedResult } of archived) {
       assert.equal(
         (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
@@ -383,7 +380,7 @@ void test('file version archives survive renderer updates and restart, then disa
       )
     }
     await reloaded.saveSessionPayloads(emptySnapshot(), {
-      preserveContentAddressedToolResults: true,
+      preserveRuntimePayloads: true,
     })
     for (const { key } of archived)
       assert.equal(await reloaded.loadToolPayload(SessionId, key), null)

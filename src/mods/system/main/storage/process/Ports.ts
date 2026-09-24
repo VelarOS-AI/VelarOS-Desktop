@@ -1,17 +1,17 @@
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
-  currentSystemPlatform as platformCompatibility,
   type SystemOpenPortInfo,
   type SystemOpenPortQueryOptions,
   type SystemProcessInfo,
 } from '@velaros-ai/system'
 import { parseOpenPortEntries, type RawPortEntry } from '@velaros-ai/system'
 
-import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
+import { shellEnvironment } from '../../../../../main/platform/bootstrap/assembly/SharedResources'
 
 import type { ProcessStore } from './Processes'
 
@@ -82,10 +82,8 @@ class PortStore {
   constructor(private readonly processes: ProcessStore) {}
 
   /** 列出系统监听端口。 */
-  public async listOpenPorts(
-    options: OpenPortQueryOptions = {}
-  ): Promise<SystemOpenPortInfo[]> {
-    const shellEnv = await shellEnvService.getShellEnv()
+  public async listOpenPorts(options: OpenPortQueryOptions = {}): Promise<SystemOpenPortInfo[]> {
+    const shellEnv = await shellEnvironment.getEnvironment()
     const { stdout } = await this.runOpenPortInspection(shellEnv)
     const rawEntries = parseOpenPortEntries(stdout, platformCompatibility.getPlatform())
     const processInfoByPid = await this.loadProcessInfo(rawEntries, !!options.includeCwd)

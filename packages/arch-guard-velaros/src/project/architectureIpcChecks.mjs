@@ -14,7 +14,6 @@ import {
   IPC_CONTRACTS_FILE,
   MAIN_IPC_BASE_FILE,
   MAIN_IPC_DIR,
-  MAIN_IPC_REGISTRAR_FILE,
   MAIN_SERVICES_DIR,
   MAIN_SOURCE_DIR,
   MAIN_TYPED_IPC_FILE,
@@ -46,7 +45,11 @@ function checkMainIpcRegistrationShape(context, report) {
       const relativeMainSourceFile = normalizePathSeparators(relative(MAIN_SOURCE_DIR, file))
       const mainPathSegments = relativeMainSourceFile.split('/')
 
-      if (mainPathSegments.length > 2 && mainPathSegments[1] === 'ipc') {
+      if (
+        mainPathSegments.length > 2 &&
+        mainPathSegments[1] === 'ipc' &&
+        !isInsideDirectory(file, MAIN_IPC_DIR)
+      ) {
         registrationSection.add(
           `${file}: module IPC registration must stay in src/main/<module>/Ipc.ts; move helper logic to src/main/<module>/IpcHelpers.ts.`
         )
@@ -65,10 +68,10 @@ function checkMainIpcRegistrationShape(context, report) {
 
     if (
       /(?:\bipcMain|\belectron\.ipcMain)\.on\s*\(/.test(codeSource) &&
-      file !== MAIN_IPC_BASE_FILE
+      file !== MAIN_TYPED_IPC_FILE
     ) {
       registrationSection.add(
-        `${file}: ipcMain.on must be registered through typed sync helpers in src/main/ipc/Base.ts.`
+        `${file}: ipcMain.on must be registered through typed sync helpers in src/main/platform/adapters/ipc/IpcEndpoint.ts.`
       )
     }
 
@@ -154,22 +157,22 @@ function checkIpcChannelCoverage(ipcMembers, report) {
 function checkMainIpcBaseBindings(report) {
   const bindingSection = report.section('Main IPC contract bindings')
   const mainIpcBaseSource = stripCodeComments(readFileSync(MAIN_IPC_BASE_FILE, 'utf-8'))
-  const mainIpcRegistrarSource = stripCodeComments(readFileSync(MAIN_IPC_REGISTRAR_FILE, 'utf-8'))
   const mainTypedIpcSource = stripCodeComments(readFileSync(MAIN_TYPED_IPC_FILE, 'utf-8'))
 
   if (
-    !mainTypedIpcSource.includes("from '@electron-toolkit/typed-ipc/main'") ||
-    !mainTypedIpcSource.includes('new IpcListener<IpcToolkitMainEvents>') ||
-    !mainTypedIpcSource.includes('new IpcEmitter<IpcToolkitRendererEvents>')
+    !mainTypedIpcSource.includes('class IpcTransport implements IpcTransportApi') ||
+    !mainTypedIpcSource.includes('ipcMain.handle(') ||
+    !mainTypedIpcSource.includes('ipcMain.removeHandler(') ||
+    !mainTypedIpcSource.includes('ipcMain.removeListener(')
   ) {
     bindingSection.add(
-      'src/main/ipc/TypedIpc.ts must create the canonical @electron-toolkit/typed-ipc listener/emitter table.'
+      'src/main/platform/adapters/ipc/IpcTransport.ts must own typed Electron registrations and their exact cleanup receipts.'
     )
   }
 
   if (
     !mainIpcBaseSource.includes("from '@velaros/ipc'") ||
-    !mainIpcBaseSource.includes("from './TypedIpc'") ||
+    !mainIpcBaseSource.includes("from './IpcTransport'") ||
     !mainIpcBaseSource.includes('typedIpc.main.handle') ||
     !mainIpcBaseSource.includes('typedIpc.main.on') ||
     !mainIpcBaseSource.includes('IpcRequestArgs<C>') ||
@@ -178,29 +181,19 @@ function checkMainIpcBaseBindings(report) {
     !mainIpcBaseSource.includes('handleSyncResult<C extends IpcRequestChannel>')
   ) {
     bindingSection.add(
-      'src/main/ipc/Base.ts must derive handler args/responses from app-private IPC contracts.'
+      'src/main/platform/adapters/ipc/IpcEndpoint.ts must derive handler args/responses from app-private IPC contracts.'
     )
   }
 
   if (/(?:\bipcMain|\belectron\.ipcMain)\.(?:handle|on)\s*\(/.test(mainIpcBaseSource)) {
     bindingSection.add(
-      'src/main/ipc/Base.ts must register through typedIpc.main from @electron-toolkit/typed-ipc, not raw ipcMain.'
+      'src/main/platform/adapters/ipc/IpcEndpoint.ts must register through typedIpc.main, not raw ipcMain.'
     )
   }
 
   if (/handle(?:Raw|Result)\s*<\s*Args\s+extends\s+unknown\[\]/.test(mainIpcBaseSource)) {
     bindingSection.add(
-      'src/main/ipc/Base.ts must not use free Args generics for IPC handlers; bind them from channel contracts.'
-    )
-  }
-
-  if (
-    !mainIpcRegistrarSource.includes("from '@velaros/ipc'") ||
-    !mainIpcRegistrarSource.includes('IpcRequestArgs<C>') ||
-    !mainIpcRegistrarSource.includes('IpcResponse<C>')
-  ) {
-    bindingSection.add(
-      'src/main/ipc/Registrar.ts must expose typed route registration from app-private IPC contracts.'
+      'src/main/platform/adapters/ipc/IpcEndpoint.ts must not use free Args generics for IPC handlers; bind them from channel contracts.'
     )
   }
 }
@@ -288,7 +281,6 @@ function checkRendererIpcBindings(report) {
     'app',
     'browser',
     'chat',
-    'customAgent',
     'desktop',
     'hooks',
     'project',

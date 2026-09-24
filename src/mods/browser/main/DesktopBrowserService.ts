@@ -1,6 +1,6 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import { basename } from 'node:path'
 
-import { type WorkspaceRootService } from '@mods/project/main/domain'
 import {
   assertSameBrowserOrigin,
   type BrowserElementSelection,
@@ -46,8 +46,6 @@ import type {
 import type { DesktopBrowserPageNavigationRequest } from '@velaros/ipc'
 import { resolveBrowserRuntimeSessionId } from '@velaros/ipc'
 
-import type { DesktopSpaceSessions } from '../../../main/desktop/DesktopSpaceSessions'
-
 import {
   type BrowserViewportWithDeviceMode,
   readBrowserViewportMobile,
@@ -75,7 +73,7 @@ function clampBrowserWorkspacePreviewMaxChars(maxChars: LooseOptional<number>): 
  * Browser 空间应用服务。
  *
  * 负责把 renderer 的浏览器页面操作转给 ElectronBrowserRuntime，并把浏览器网站上下文
- * 绑定到 WorkspaceRootService。浏览器 artifact/recipe 读取时会临时进入对应网站 workspace。
+ * 绑定到 WorkspaceRootServiceApi。浏览器 artifact/recipe 读取时会临时进入对应网站 workspace。
  */
 class DesktopBrowserService {
   private readonly log = logRuntime.tag('DesktopBrowserService')
@@ -84,8 +82,7 @@ class DesktopBrowserService {
   private readonly browserToolContext = new BrowserToolContext()
 
   constructor(
-    private readonly desktopSpaceSessions: DesktopSpaceSessions,
-    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly workspaceRootService: WorkspaceRootServiceApi,
     private readonly browserRuntime: ElectronBrowserRuntime
   ) {
     this.userScripts = new BrowserUserScriptService(workspaceRootService, browserRuntime)
@@ -178,7 +175,7 @@ class DesktopBrowserService {
     }
 
     this.workspaceRootService.enterBrowserSiteContext(request.sessionId, url)
-    return this.desktopSpaceSessions.getOverview(request.sessionId)
+    return this.workspaceRootService.getOverview(request.sessionId)
   }
 
   /** 截取当前浏览器页面，并把截图作为 artifact 保存。 */
@@ -194,7 +191,7 @@ class DesktopBrowserService {
   public async leaveBrowserSite(sessionId: string): Promise<DesktopSpaceOverview> {
     await this.browserRuntime.closeSession(sessionId)
     this.workspaceRootService.clearBrowserSiteContext(sessionId)
-    return this.desktopSpaceSessions.getOverview(sessionId)
+    return this.workspaceRootService.getOverview(sessionId)
   }
 
   /** 列出浏览器网站 workspace 中的 artifacts。 */

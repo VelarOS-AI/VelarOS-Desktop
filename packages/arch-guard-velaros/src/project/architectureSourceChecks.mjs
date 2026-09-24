@@ -66,7 +66,6 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'app',
   'browser',
   'chat',
-  'customAgent',
   'desktop',
   'hooks',
   'project',
@@ -120,9 +119,8 @@ const RENDERER_EAGER_IMPLEMENTATION_BARREL_IMPORTS = new Set([
   '@features/shell/contributions',
 ])
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
-  'src/main/storage/',
-  // Desktop Host 的命令适配器是受控 OS 边界，不是领域持久化；路径仍由工作区会话约束。
-  'src/main/host/commands/',
+  'src/main/kernel/storage/',
+  'src/main/platform/infrastructure/storage/',
   'src/main/system/domain/',
   'src/main/system/storage/',
   'src/main/workspace/domain/',
@@ -130,8 +128,7 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
   'src/main/workspace/storage/',
 ]
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
-  'src/main/bootstrap/FileLog.ts',
-  'src/main/host/workspaces/WorkspaceBindingService.ts',
+  'src/main/platform/application/services/WorkspaceRootService.ts',
   // 驻留迁移事件日志：每会话一个 JSONL，有界追加 + 滚动上限，路径全部由 storage 层的
   // PathService 推导（本文件只做 append/prune，不自行拼数据根）。
   'src/main/agent/context/ContextGovernanceWiring.ts',
@@ -144,11 +141,36 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/agent/skills/BundledSkillProvider.ts',
   'src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
   'src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
-  'src/main/config/Store.ts',
-  'src/main/resources/AppResourcePluginInstaller.ts',
-  'src/main/resources/LanguageGrammarInstaller.ts',
-  'src/main/resources/languageGrammarProtocol.ts',
-  'src/main/desktop/DesktopSpaceService.ts',
+  'src/main/platform/application/state/ConfigStore.ts',
+  // 账号域持有路由清单持久化，组合根只注入文件路径。
+  'src/main/platform/application/state/CloudRoutingManifestStore.ts',
+  'src/main/platform/application/state/CloudAccountTokenStore.ts',
+  'src/main/platform/application/state/SharedCloudAccountStore.ts',
+  // 系统机器标识读取由宿主提供，账号存储只接收读取函数。
+  'src/main/platform/infrastructure/native/AccountDevice.ts',
+  // 本机临时目录工厂：宿主选择 OS 目录，语音领域持有任务目录内的读写与回收。
+  'src/main/platform/bootstrap/assembly/Services.ts',
+  'src/main/platform/infrastructure/resources/AppResourcePluginInstaller.ts',
+  'src/main/platform/application/services/FeedbackLogReader.ts',
+  'src/main/platform/application/services/WhisperTranscriptionService.ts',
+  // 命令输出域持有产物读写；沙箱入口只核对宿主可写路径。
+  'src/main/platform/application/state/CommandOutputLog.ts',
+  'src/main/platform/application/state/CommandOutputStore.ts',
+  'src/main/kernel/commands/CommandSandbox.ts',
+  'src/main/platform/infrastructure/resources/ResourceResolvers.ts',
+  'src/main/platform/infrastructure/resources/ChatGptPluginResolver.ts',
+  'src/main/platform/application/services/AttachmentService.ts',
+  'src/main/platform/application/state/StreamRecoveryStore.ts',
+  'src/main/platform/adapters/hooks/VelarHookEndpointStore.ts',
+  'src/main/platform/adapters/hooks/HookCaptureStore.ts',
+  'src/main/platform/application/state/ChatStateStore.ts',
+  'src/main/platform/application/state/TimelineChunkFiles.ts',
+  'src/main/platform/application/state/WorkerThreadFiles.ts',
+  'src/main/platform/application/state/ChatPayloadStore.ts',
+  'src/main/platform/infrastructure/storage/ContextRetrievalIndexStore.ts',
+  'src/main/legacy/execution/DesktopKernelBackgroundJobOutputStore.ts',
+  'src/main/platform/application/state/ChatFolderRegistryStore.ts',
+  'src/main/platform/application/state/ConversationSessionStore.ts',
   'src/main/tools/collections/richOutput/Artifacts.ts',
   'src/main/tools/collections/richOutput/Artifacts.tool.ts',
   'src/main/workspace/Runtime.ts',
@@ -206,11 +228,7 @@ function extractRuntimeImports(file, source) {
       continue
     }
 
-    if (
-      ts.isExportDeclaration(statement) &&
-      statement.moduleSpecifier &&
-      !statement.isTypeOnly
-    ) {
+    if (ts.isExportDeclaration(statement) && statement.moduleSpecifier && !statement.isTypeOnly) {
       if (
         statement.exportClause &&
         ts.isNamedExports(statement.exportClause) &&
@@ -283,9 +301,7 @@ function findRendererRuntimeImportCycles(sourceFiles) {
 function checkRendererRuntimeImportCycles(context, report) {
   const section = report.section('Renderer runtime import cycles')
   for (const cycle of findRendererRuntimeImportCycles(context.sourceFiles)) {
-    const files = cycle
-      .map((file) => normalizePathSeparators(relative(ROOT_DIR, file)))
-      .sort()
+    const files = cycle.map((file) => normalizePathSeparators(relative(ROOT_DIR, file))).sort()
     section.add(
       `renderer runtime import cycle: ${files.join(' <-> ')}. Break the runtime edge with a direct owner import or composition injection; cycles can cause TDZ startup crashes and eager bundle expansion.`
     )
@@ -566,7 +582,7 @@ function checkMainDirectFileSystemBoundary(file, imports, report) {
   report
     .section('主进程直接文件系统边界')
     .add(
-      `${relativeFile}: 这里直接导入了 ${directFileSystemImports.join(', ')}；持久化文件访问必须放在 src/main/storage/ 下，特殊有界读取需登记到白名单。`
+      `${relativeFile}: 这里直接导入了 ${directFileSystemImports.join(', ')}；文件访问必须由存储模块或已登记的领域存储、宿主适配器持有。`
     )
 }
 

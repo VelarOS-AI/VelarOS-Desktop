@@ -66,11 +66,6 @@ void test('read declarations keep their narrow host ports even in built-in categ
       captureEvidence: () => 'write',
       archiveMemory: () => 'write',
     },
-    knowledge: {
-      searchKnowledge: () => 'search',
-      reindexKnowledge: () => 'write',
-      ensureWorkspaceSynced: (_root: string, options?: unknown) => options ?? 'cached-sync',
-    },
   })
   for (const categoryId of ['fixture', 'system-files', 'project-files', 'office']) {
     const read = projectToolContext(base, {
@@ -114,12 +109,6 @@ void test('read declarations keep their narrow host ports even in built-in categ
   assert.equal(memory.memory.recall('query'), 'memory')
   assert.throws(() => memory.memory.captureEvidence, /未声明的能力/)
   assert.throws(() => memory.memory.archiveMemory, /未声明的能力/)
-  assert.throws(() => memory.knowledge.reindexKnowledge, /未声明的能力/)
-  assert.equal(memory.knowledge.ensureWorkspaceSynced('/fixture'), 'cached-sync')
-  assert.throws(
-    () => memory.knowledge.ensureWorkspaceSynced('/fixture', { force: true }),
-    /未声明的能力/
-  )
 })
 
 void test('reflection cannot recover revoked context ports and write declarations still work', async () => {

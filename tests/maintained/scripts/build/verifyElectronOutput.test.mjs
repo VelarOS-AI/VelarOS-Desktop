@@ -30,8 +30,12 @@ function createFixture(
   mkdirSync(join(root, 'build/electron/main'), { recursive: true })
   mkdirSync(join(root, 'build/electron/preload'), { recursive: true })
   mkdirSync(join(root, 'build/electron/renderer'), { recursive: true })
-  writeFileSync(join(root, 'package.json'), '{"main":"./build/electron/main/index.js"}\n')
-  writeFileSync(join(root, 'build/electron/main/index.js'), mainSource)
+  writeFileSync(join(root, 'package.json'), '{"main":"./build/electron/main/index.mjs"}\n')
+  writeFileSync(join(root, 'build/electron/main/index.mjs'), mainSource)
+  writeFileSync(
+    join(root, 'build/electron/main/script-worker-test.mjs'),
+    "import {startScriptWorker} from '@velaros-ai/script/worker'\n"
+  )
   writeFileSync(join(root, 'build/electron/preload/index.js'), preloadSource)
   writeFileSync(join(root, 'build/electron/renderer/index.html'), rendererHtml)
   return root
@@ -80,4 +84,19 @@ void test('rejects a renderer whose first stylesheet is not the global styleshee
     ].join('\n')
   )
   assert.throws(() => verifyElectronOutput(root), /第一张样式表不是全局样式表/u)
+})
+
+void test('rejects a main manifest pointing at a CommonJS entry', () => {
+  const root = createFixture("console.log('VELAROS_MAC_LAUNCH_SMOKE_OK')")
+  writeFileSync(join(root, 'package.json'), '{"main":"./build/electron/main/index.js"}')
+  assert.throws(() => verifyElectronOutput(root), /原生 ESM/u)
+})
+
+void test('rejects a missing or empty independently built script worker', () => {
+  const root = createFixture("console.log('VELAROS_MAC_LAUNCH_SMOKE_OK')")
+  const worker = join(root, 'build/electron/main/script-worker-test.mjs')
+  writeFileSync(worker, '')
+  assert.throws(() => verifyElectronOutput(root), /script worker 产物缺失或为空/u)
+  rmSync(worker)
+  assert.throws(() => verifyElectronOutput(root), /script worker 必须生成唯一/u)
 })

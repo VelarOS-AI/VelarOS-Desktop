@@ -38,7 +38,7 @@
 | 调度中的编辑与可见状态 | 收尾覆盖新的执行时间；自动运行后界面历史不更新 | 收尾尊重本轮显式重排；Service 统一广播，释放互斥后发布终态；订阅拒绝迟到查询 |
 | 执行服务退出 | 存储先关闭，实际执行和结束钩子仍在写入 | 封闭准入、取消活动执行，等待所有运行和钩子，再关闭存储；`executionShutdown` |
 | 初始化与退出 | 预热尚未完成时退出，迟到初始化继续挂载服务、订阅、计时器或窗口；并行预热失败后另一存储还在打开 | 预热共用顺序 owner，退出同步封闭下一步并等待当前步骤；并行组逐项收尾；启动和窗口入口读取唯一退出状态；`MainServiceWarmup` |
-| Desktop 退出 | 前一资源失败阻断后续清理，同步收尾又重复关闭资源，重复 quit 可绕过等待 | `MainServiceShutdown` 共享 Promise、依赖顺序及错误聚合；资源与日志收尾前重复 quit 持续阻止退出，锁持有至 `will-quit`；`ProcessLifecycle` |
+| Desktop 退出 | 前一资源失败阻断后续清理，同步收尾又重复关闭资源，重复 quit 可绕过等待 | `MainServiceShutdown` 共享 Promise、依赖顺序及错误聚合；资源与日志收尾前重复 quit 持续阻止退出，锁持有至 `will-quit`；`platform/application` |
 | 系统进程回执 | 根进程退出但管道未收束，stop/status 提前声称结束 | 等待最终 close/有界回收结果；未知清理保持 unknown；`process-lifecycle` |
 | Cloud 在线与离线授权 | 退出或切账号后，迟到快照可重新授权并恢复已清缓存 | 完整快照绑定会话代次；缓存写入与会话变更排序；旧成功和失败均不能发布到新会话；`CloudAccountRuntimeLifecycle` |
 | Mod 能力授权 | caller 停用期间批准旧卡仍能调用另一活跃能力 | caller 生命周期与权限撤销各自提供租约；等待后、执行前检查，执行中传递中止；返回实际完成回执；`ModCapabilityBroker`、`ModPermissionBroker`、`ModPermissionGrantStore` |

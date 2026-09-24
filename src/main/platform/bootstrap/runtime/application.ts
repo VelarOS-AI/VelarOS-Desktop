@@ -1,0 +1,79 @@
+import { createModelRuntimeComposition } from '@velaros-ai/model'
+import { app, dialog } from 'electron'
+
+import { MainComposition } from '../assembly/Composition'
+import { MainServices, type MainServicesApi } from './MainServices'
+import { readApplicationEnvironment, resolveAppDisplayName } from '../../utils/application'
+import { closeStorage, dataRootLock } from '../assembly/SharedResources'
+import { dataRootSchemaGuard } from '../assembly/SharedResources'
+import { createApplication, type ApplicationApi } from './ApplicationRuntime'
+import { WindowManager } from '../../adapters/windows/WindowManager'
+import { ApplicationEnvironment } from './ApplicationEnvironment'
+import { assembleSessionPermissions } from '../assembly/RendererIntegration'
+import {
+  buildDataRootLockedDialog,
+  buildSchemaGenerationBlockedDialog,
+} from '../../domain/rules/StartupDialogCopy'
+
+/** 组合根持有宿主设施，应用模块通过合同协调它们的启动与退出。 */
+export function assembleApplication(): ApplicationApi {
+  const variables = Object.freeze({ ...process.env })
+  const configuration = readApplicationEnvironment(variables)
+  const modelRuntime = createModelRuntimeComposition({ environment: variables })
+  const sessionPermissions = assembleSessionPermissions()
+  const environment = new ApplicationEnvironment({
+    sessionPermissions,
+    developmentWorkspaceRoot: configuration.development ? process.cwd() : null,
+    appDisplayName: resolveAppDisplayName(app.isPackaged),
+    providerScriptRegistry: modelRuntime.providerScriptRegistry,
+  })
+  let services: MainServicesApi | undefined
+  const windows = new WindowManager({
+    requestRelaunch: (reason) => application.requestRelaunch(reason),
+    isShuttingDown: () => application.isShuttingDown,
+    canOpenWindows: () => application.canOpenWindows,
+    onMainWindowClosed: () => services?.disposeBrowserSessions(),
+  })
+  const application: ApplicationApi = createApplication({
+    development: configuration.development,
+    prepareBeforeReady: () => environment.prepareBeforeReady(),
+    prepareAfterReady: () =>
+      environment.prepareAfterReady({ applyDockIcon: () => windows.applyDockIcon() }),
+    acquireStorage: () => {
+      const acquired = dataRootLock.acquire()
+      if (!acquired.acquired) {
+        const copy = buildDataRootLockedDialog(acquired.heldBy)
+        dialog.showErrorBox(copy.title, copy.detail)
+        return false
+      }
+      app.once('will-quit', closeStorage)
+      process.once('exit', closeStorage)
+      const schema = dataRootSchemaGuard.evaluate()
+      if (schema.blocked) {
+        const copy = buildSchemaGenerationBlockedDialog(schema)
+        dialog.showErrorBox(copy.title, copy.detail)
+        return false
+      }
+      return true
+    },
+    commitStorage: () => dataRootSchemaGuard.commit(),
+    createServices: () => {
+      services = new MainServices(
+        new MainComposition(modelRuntime, sessionPermissions, configuration.deployment, {
+          focusMainWindowAtPagePath: windows.focusMainWindowAtPagePath,
+          showBrowserPreviewWindow: windows.showBrowserPreviewWindow,
+        }).createServiceBundle()
+      )
+      return services
+    },
+    prepareWindows: () => {
+      windows.registerAppHandlers()
+      app.once('will-quit', windows.register())
+    },
+    openMainWindow: async () => {
+      await windows.createMainWindow()
+    },
+    focusMainWindow: windows.focusMainWindow,
+  })
+  return application
+}

@@ -526,7 +526,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
   })
 
   step('⑦ 主进程判定链只有一处，IPC 边界不复述权限语义', () => {
-    const ipcSource = readSource('src/main/desktop/Ipc.ts')
+    const ipcSource = readSource('src/main/kernel/Ipc.ts')
     assert.ok(/invokeModCapability\(request, this\.modCapabilityBroker\)/u.test(ipcSource))
     const handlerBlock = ipcSource.slice(
       ipcSource.indexOf('System_InvokeModCapability'),
@@ -539,7 +539,7 @@ console.log('shellSlotBrokerWiring: 具名可替换槽位 + invoke-capability br
   })
 
   step('⑦ Desktop 只连 Ring 0 公开出口，不复制或覆盖权限策略', () => {
-    const compositionSource = readSource('src/main/bootstrap/Composition.ts')
+    const compositionSource = readSource('src/main/platform/bootstrap/assembly/Composition.ts')
     const kernelConstruction = compositionSource.slice(
       compositionSource.indexOf('new Kernel({'),
       compositionSource.indexOf('new Kernel({') + 700

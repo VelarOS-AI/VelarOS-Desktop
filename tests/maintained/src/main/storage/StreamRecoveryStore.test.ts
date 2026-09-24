@@ -1,0 +1,211 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import type { ChatStreamEvent } from '@velaros-ai/agent/protocol'
+import { StreamRecoveryFileName } from '@main/platform/domain/rules/StreamingRules'
+import { StreamRecoveryStore } from '@main/platform/application/state/StreamRecoveryStore'
+
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-stream-store-'))
+  const errors: unknown[] = []
+  const pathOf = (id: string) => join(root, id, 'archive', StreamRecoveryFileName)
+  const options = {
+    pathOf,
+    sessionsRoot: () => root,
+    reportError: (error: unknown) => {
+      errors.push(error)
+    },
+    batchDelayMs: 60_000,
+  }
+  const store = new StreamRecoveryStore(options)
+  return {
+    root,
+    pathOf,
+    store,
+    options,
+    errors,
+    dispose: async () => {
+      await Promise.allSettled([store.close()])
+      await rm(root, { recursive: true, force: true })
+    },
+  }
+}
+
+test('close drains pending writes without waiting for the batch timer and seals every entry', async () => {
+  const f = await fixture()
+  try {
+    const started = f.store.start('session')
+    const delta = f.store.recordDelta('session', 'durable text')
+    const ended = f.store.recordEvent('session', { type: 'end' })
+    const closing = f.store.close()
+    assert.equal(f.store.close(), closing)
+    await assert.rejects(f.store.start('new'))
+    await assert.rejects(f.store.recordDelta('session', 'late'))
+    await assert.rejects(f.store.recordEvent('session', { type: 'end' }))
+    await assert.rejects(f.store.getSnapshots())
+    await assert.rejects(f.store.acknowledge('session', 1))
+    assert.throws(() => f.store.reopenSession('session'))
+    assert.throws(() => f.store.closeSession('session'))
+    await closing
+    assert.equal(await started, 0)
+    assert.equal((await delta).sequence, 1)
+    assert.equal((await ended).sequence, 2)
+    const fresh = new StreamRecoveryStore(f.options)
+    try {
+      const [snapshot] = await fresh.getSnapshots()
+      assert.equal(snapshot.isStreaming, false)
+      assert.deepEqual(snapshot.items, [
+        { kind: 'delta', sequence: 1, text: 'durable text' },
+        { kind: 'event', sequence: 2, event: { type: 'end' } },
+      ])
+    } finally {
+      await fresh.close()
+    }
+    assert.deepEqual(f.errors, [])
+  } finally {
+    await f.dispose()
+  }
+})
+
+test('close owns an accepted snapshot discovery and its restart repair', async () => {
+  const f = await fixture()
+  try {
+    const writes = Promise.all([f.store.start('session'), f.store.recordDelta('session', 'saved')])
+    await f.store.close()
+    await writes
+    const fresh = new StreamRecoveryStore(f.options)
+    const read = fresh.getSnapshots()
+    const closing = fresh.close()
+    await closing
+    const [snapshot] = await read
+    assert.equal(snapshot.isStreaming, false)
+    assert.equal(snapshot.latestSequence, 2)
+    assert.equal(snapshot.items.at(-1)?.kind, 'event')
+    const raw = await readFile(f.pathOf('session'), 'utf8')
+    const persisted = JSON.parse(raw)
+    assert.deepEqual(persisted.items, snapshot.items)
+    assert.equal(persisted.items.at(-1).event.payload.code, 'EXECUTION_INTERRUPTED')
+  } finally {
+    await f.dispose()
+  }
+})
+
+test('close waits for accepted acknowledgements to atomically retain the unconfirmed suffix', async () => {
+  const f = await fixture()
+  try {
+    const writes = Promise.all([
+      f.store.start('session'),
+      f.store.recordDelta('session', 'confirmed'),
+      f.store.recordDelta('session', 'unconfirmed'),
+      f.store.recordEvent('session', { type: 'end' }),
+    ])
+    await f.store.flush()
+    await writes
+    const ack = f.store.acknowledge('session', 1)
+    await f.store.close()
+    await ack
+    const state = JSON.parse(await readFile(f.pathOf('session'), 'utf8'))
+    assert.equal(state.acknowledgedSequence, 1)
+    assert.deepEqual(
+      state.items.map((item: { sequence: number }) => item.sequence),
+      [2, 3]
+    )
+    assert.equal(state.items[0].text, 'unconfirmed')
+  } finally {
+    await f.dispose()
+  }
+})
+
+test('producer, receipt and snapshot mutations cannot change the stored event', async () => {
+  const f = await fixture()
+  try {
+    const started = f.store.start('session')
+    const event: ChatStreamEvent = {
+      type: 'tool-call',
+      payload: { toolCallId: 'call', toolName: 'read', args: { path: 'original' } },
+    }
+    const written = f.store.recordEvent('session', event)
+    event.payload.args.path = 'producer mutation'
+    const ended = f.store.recordEvent('session', { type: 'end' })
+    await f.store.flush()
+    await Promise.all([started, ended])
+    const receipt = await written
+    assert.equal(receipt.event.type, 'tool-call')
+    if (receipt.event.type === 'tool-call') receipt.event.payload.args.path = 'receipt mutation'
+    const cursors = [{ sessionId: 'session', afterSequence: 0 }]
+    const read = f.store.getSnapshots(cursors)
+    cursors[0].afterSequence = 2
+    const [first] = await read
+    const item = first.items[0]
+    assert.equal(item.kind, 'event')
+    if (item.kind === 'event' && item.event.type === 'tool-call') {
+      assert.equal(item.event.payload.args.path, 'original')
+      item.event.payload.args.path = 'snapshot mutation'
+    }
+    first.items.length = 0
+    const [second] = await f.store.getSnapshots([{ sessionId: 'session' }])
+    assert.equal(second.items.length, 2)
+    assert.match(JSON.stringify(second.items[0]), /original/u)
+    await f.store.acknowledge('session', 1)
+    await f.store.close()
+    assert.doesNotMatch(await readFile(f.pathOf('session'), 'utf8'), /mutation/u)
+  } finally {
+    await f.dispose()
+  }
+})
+
+test('session deletion shares a receipt, rejects stale writers and requires explicit reopening', async () => {
+  const f = await fixture()
+  try {
+    const rejected = Promise.allSettled([
+      f.store.start('session'),
+      f.store.recordDelta('session', 'pending'),
+    ])
+    const deleting = f.store.closeSession('session')
+    assert.equal(f.store.closeSession('session'), deleting)
+    assert.throws(() => f.store.reopenSession('session'))
+    await deleting
+    assert.ok((await rejected).every((result) => result.status === 'rejected'))
+    await assert.rejects(f.store.start('session'))
+    await assert.rejects(f.store.recordDelta('session', 'late'))
+    assert.deepEqual(await f.store.getSnapshots([{ sessionId: 'session' }]), [])
+    await assert.rejects(readFile(f.pathOf('session')), { code: 'ENOENT' })
+    f.store.reopenSession('session')
+    const writes = Promise.all([f.store.start('session'), f.store.recordDelta('session', 'new')])
+    await f.store.flush()
+    await writes
+    const secondDelete = f.store.closeSession('session')
+    await f.store.close()
+    await secondDelete
+    await assert.rejects(readFile(f.pathOf('session')), { code: 'ENOENT' })
+  } finally {
+    await f.dispose()
+  }
+})
+
+test('one failed journal cannot prevent another lane from draining before close rejects', async () => {
+  const f = await fixture()
+  try {
+    await writeFile(join(f.root, 'blocked'), 'not a directory')
+    const failures = Promise.allSettled([
+      f.store.start('blocked'),
+      f.store.recordDelta('blocked', 'unsaved'),
+    ])
+    const success = Promise.all([
+      f.store.start('healthy'),
+      f.store.recordDelta('healthy', 'saved'),
+      f.store.recordEvent('healthy', { type: 'end' }),
+    ])
+    const closing = f.store.close()
+    await assert.rejects(closing, AggregateError)
+    assert.equal(f.store.close(), closing)
+    assert.ok((await failures).every((result) => result.status === 'rejected'))
+    assert.equal((await success)[1].sequence, 1)
+    assert.match(await readFile(f.pathOf('healthy'), 'utf8'), /saved/u)
+    assert.ok(f.errors.length > 0)
+  } finally {
+    await f.dispose()
+  }
+})

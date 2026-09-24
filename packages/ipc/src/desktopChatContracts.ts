@@ -1,12 +1,15 @@
 import type {
+  RuntimeNoteRead,
+  RuntimeNoteRetention,
+  RuntimeNoteContent,
+  WorkspaceEntry,
+} from '@velaros-ai/velaros/contracts'
+import type {
   ChatGenerateSuggestionsRequest as KernelChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as KernelChatGenerateSuggestionsResponse,
   ChatHookSendTaskEvent as KernelChatHookSendTaskEvent,
   ChatSendRequest as KernelChatSendRequest,
-  ChatSummarizeForHandoffRequest as KernelChatSummarizeForHandoffRequest,
   ChatTranslateThinkingRequest as KernelChatTranslateThinkingRequest,
-  ChatTurnContextPeekRequest as KernelChatTurnContextPeekRequest,
-  TurnContextPeekSnapshot as KernelTurnContextPeekSnapshot,
 } from '@velaros-ai/agent/protocol'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -20,7 +23,7 @@ import type { VelarHookSendTaskConfig } from './desktopHookContracts'
  */
 export interface ChatSendRequest extends Omit<
   KernelChatSendRequest,
-  'provider' | 'resourceId' | 'scope'
+  'provider' | 'resourceId' | 'scope' | 'pureChatMode'
 > {
   /** 外部 Hook 的投递票据；main 接管本请求后才确认 send_task 已接受。 */
   hookSubmission?: ChatHookTaskSubmission
@@ -55,14 +58,6 @@ export interface ChatTranslateThinkingRequest extends Omit<
   provider?: ChatProviderId
 }
 
-export interface ChatSummarizeForHandoffRequest extends Omit<
-  KernelChatSummarizeForHandoffRequest,
-  'provider' | 'scopeHint'
-> {
-  workspaceHint?: string
-  provider?: ChatProviderId
-}
-
 export interface ChatGenerateSuggestionsRequest extends Omit<
   KernelChatGenerateSuggestionsRequest,
   'provider' | 'resourceId' | 'scope' | 'scopeHint' | 'scopeMetadata'
@@ -79,19 +74,6 @@ export interface ChatGenerateSuggestionsResponse extends Omit<
   'sourceCount'
 > {
   memoryCount: number
-}
-
-export interface ChatTurnContextPeekRequest extends Omit<
-  KernelChatTurnContextPeekRequest,
-  'scope'
-> {
-  space: DesktopCapabilityScope
-}
-
-export interface TurnContextPeekSnapshot extends Omit<KernelTurnContextPeekSnapshot, 'scope'> {
-  space: DesktopCapabilityScope
-  sources?: Array<{ sourceId: string; paused: boolean }>
-  usedSources?: Array<{ sourceId: string; label: string }>
 }
 
 export interface ChatHookSendTaskEvent extends Omit<
@@ -113,4 +95,32 @@ export interface ChatHookSendTaskEvent extends Omit<
    * 消费者是记忆证据桥（按 role 判信任级别，不看这个字段就会把机器写的协调消息当用户原话入库）。
    */
   peerOrigin?: LooseOptional<{ sessionId: string; title: Nullable<string>; folderId: string }>
+}
+
+/** 当前 Platform 笔记目录请求。 */
+export interface ChatListWorkingNotesRequest {
+  sessionId: string
+  after?: string
+  limit?: number
+}
+/** 当前目录页，已归档笔记仍保留在目录中。 */
+export interface ChatWorkingNotesPage {
+  items: readonly WorkspaceEntry[]
+  nextAfter: string | null
+}
+/** 确定版本的笔记正文页请求。 */
+export interface ChatReadWorkingNoteRequest extends RuntimeNoteRead {
+  sessionId: string
+}
+/** 归档或恢复同一笔记。 */
+export interface ChatSetWorkingNoteResidentRequest extends RuntimeNoteRetention {
+  sessionId: string
+}
+export type { RuntimeNoteContent, WorkspaceEntry }
+
+/** 用户目标操作针对读取到的版本，防止延迟点击修改新目标。 */
+export interface ChatUpdateGoalLifecycleRequest {
+  sessionId: string
+  action: 'resume' | 'pause' | 'block' | 'complete' | 'cancel' | 'remove'
+  baseRevision: number
 }

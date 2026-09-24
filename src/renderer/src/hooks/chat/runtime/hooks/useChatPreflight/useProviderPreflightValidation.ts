@@ -89,7 +89,7 @@ export function useProviderPreflightValidation(): {
         )
       )
       const selectedManagedModel =
-        managedModel.providerId === 'velar'
+        managedModel.providerId === 'velaros'
           ? managedModel.routePolicy.models.find((model) => model.id === selectedManagedModelId)
           : managedModel.models.find((model) => model.id === selectedManagedModelId)
       if (!selectedManagedModel || selectedManagedModel.status !== 'available')

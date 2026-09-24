@@ -6,7 +6,7 @@ import { AppError } from '@velaros-ai/core/error'
 import type { ProjectGitRemoteActionOptions } from '@velaros-ai/project'
 import { execa } from 'execa'
 
-import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
+import { shellEnvironment } from '../../../../../main/platform/bootstrap/assembly/SharedResources'
 import type { WorkspacePaths } from '../../Paths'
 
 function normalizeGitPrivateKeyPath(privateKeyPath: LooseOptional<string>): string {
@@ -69,7 +69,7 @@ class GitCommandRunner {
     options: ProjectGitRemoteActionOptions = {}
   ): Promise<string> {
     const cwd = this.workspacePaths.getRootPath()
-    const shellEnv = await shellEnvService.getShellEnv()
+    const shellEnv = await shellEnvironment.getEnvironment()
     const env = this.applyGitRemoteAuth(shellEnv, options)
     this.log.trace('git command start', { args })
 

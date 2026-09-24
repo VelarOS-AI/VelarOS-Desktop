@@ -1,5 +1,14 @@
 import { isArray, isNumber, isRecord, isString } from '@velaros-ai/core'
 
+/** Desktop 产品会话快照的当前格式。 */
+export const ChatSessionStorageVersion = 1
+/** 活动时间线没有显式标识时使用的产品主线。 */
+export const DEFAULT_ACTIVE_BRANCH_ID = 'main'
+/** 产品磁盘时间线的统一键；主进程、renderer 和投影共用。 */
+export function branchTimelineKey(branchId: string): string {
+  return `branch:${branchId}`
+}
+
 /**
  * 产品中立的持久化消息信封。
  *
@@ -47,7 +56,7 @@ export interface ChatSessionStateTimelineSnapshot {
 }
 
 export interface ChatSessionStateSaveSnapshot {
-  version: 1
+  version: typeof ChatSessionStorageVersion
   /** 已移除时间线消息数组的产品会话元数据。 */
   session: Record<string, unknown>
   timelines: ChatSessionStateTimelineSnapshot[]
@@ -82,4 +91,38 @@ export interface ChatLoadOlderMessagesResponse {
   messages: ChatPersistedMessageEnvelope[]
   loadedFromIndex: number
   hasMore: boolean
+}
+
+/** 产品历史搜索请求。 */
+export interface ChatSessionSearchRequest {
+  query: string
+  limit?: LooseOptional<number>
+}
+
+/** 命中位置使用完整消息时间线下标。 */
+export interface ChatSessionSearchMatch {
+  messageId: string
+  messageIndex: number
+  role: string
+  timestamp: number
+  score: number
+  matchType: 'keyword'
+  snippet: string
+}
+
+/** 按成员会话分组的搜索结果。 */
+export interface ChatSessionSearchResultGroup {
+  sessionId: string
+  folderId: string
+  title: string
+  createdAt: number
+  updatedAt: number
+  topScore: number
+  matches: ChatSessionSearchMatch[]
+}
+
+/** 当前查询及其结果分组。 */
+export interface ChatSessionSearchResponse {
+  query: string
+  groups: ChatSessionSearchResultGroup[]
 }

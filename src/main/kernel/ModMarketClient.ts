@@ -15,8 +15,8 @@ import {
   type ModMarketStagingInput,
   readModMarketLocalResource,
   stageModMarketPack,
-} from '../storage/kernel/ModMarketStaging'
-import type { ModPackTextAssetAxis } from '../storage/kernel/ModPackTextAssets'
+} from './storage/ModMarketStaging'
+import type { ModPackTextAssetAxis } from './storage/ModPackTextAssets'
 
 /**
  * **市场客户端（技能 / 自定义 agent 共用一份）** —— 蓝图 §8.4 收敛表：三市场归一到唯一安装器。

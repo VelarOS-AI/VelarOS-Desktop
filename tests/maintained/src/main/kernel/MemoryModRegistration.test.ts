@@ -1,3 +1,6 @@
+import { createDesktopBundledAgentModSelection } from '../../../../../src/mods/catalog'
+import { DesktopAgentModRuntime } from '../../../../../src/main/kernel/AgentModRuntime'
+import { createDesktopAgentModPackReader } from '../../../../../src/main/kernel/storage/AgentModPackStore'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
@@ -32,11 +35,11 @@ void describe('Memory Mod registration', () => {
 
   void test('gates automatic capture and recall with the same active Mod identity', () => {
     const memoryAssemblySource = readFileSync(
-      new URL('../../../../../src/main/bootstrap/composition/memory.ts', import.meta.url),
+      new URL('../../../../../src/main/platform/bootstrap/assembly/memory.ts', import.meta.url),
       'utf8'
     )
     const compositionSource = readFileSync(
-      new URL('../../../../../src/main/bootstrap/Composition.ts', import.meta.url),
+      new URL('../../../../../src/main/platform/bootstrap/assembly/Composition.ts', import.meta.url),
       'utf8'
     )
 
@@ -49,4 +52,33 @@ void describe('Memory Mod registration', () => {
       /isModActive:\s*\(\) =>\s*agentModRuntimeRef\.current\?\.isModActive\(MemoryModId\) === true/u
     )
   })
+})
+
+void test('bundled scopes activate before memory and external task modules stay outside the release', async () => {
+  const selection = createDesktopBundledAgentModSelection({ includeDevelopmentMarketMods: false })
+  const runtime = new DesktopAgentModRuntime({
+    versions: { velarosVersion: '0.3.0', agentApiVersion: '1.0.0', shellVersion: '1.0.0' },
+    reader: createDesktopAgentModPackReader(selection.runtimePacks),
+  })
+  const overview = await runtime.assemble({
+    packs: selection.bundledPacks.map((pack) => ({
+      id: pack.id,
+      version: pack.manifest.version,
+      enabled: true,
+      provides: [],
+      specifier: pack.specifier,
+      kind: 'bundled',
+      trust: 'bundled-official',
+    })),
+  })
+  assert.deepEqual(
+    overview.mods.filter((mod) => mod.status === 'rejected'),
+    []
+  )
+  assert.equal(runtime.isModActive(MemoryModId), true)
+  for (const id of ['velaros.scheduled-tasks', 'velaros.flagged-tasks'])
+    assert.equal(
+      selection.runtimePacks.some((pack) => pack.id === id),
+      false
+    )
 })

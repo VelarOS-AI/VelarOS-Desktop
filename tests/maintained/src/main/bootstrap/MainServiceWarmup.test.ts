@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createMainServiceShutdown } from '../../../../../src/main/bootstrap/MainServiceShutdown'
+import { createMainServiceShutdown } from '../../../../../src/main/platform/bootstrap/runtime/Lifecycle'
 import {
   MainServiceWarmup,
   settleMainServiceWarmups,
-} from '../../../../../src/main/bootstrap/MainServiceWarmup'
+} from '../../../../../src/main/platform/bootstrap/runtime/Lifecycle'
 
 function deferred() {
   let resolve!: () => void

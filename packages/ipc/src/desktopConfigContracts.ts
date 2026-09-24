@@ -21,23 +21,17 @@ export interface ChatConfig {
 }
 
 export type EmbeddingProviderTarget = 'auto' | 'chat-config' | ChatProviderId
-export type AuxiliaryModelProviderTarget = 'chat-config' | ChatProviderId
+export type AuxiliaryModelProviderTarget = '' | ChatProviderId
 export type AuxiliaryModelTaskId =
   | 'thinkingTranslation'
   | 'gitCommitMessage'
   | 'subAgentGuidanceRelay'
-  | 'sessionHandoffBrief'
   | 'chatSuggestions'
   | 'webAgentDispatch'
   | 'editorTabCompletion'
 
-export interface KnowledgeEmbeddingConfig {
+export interface MemoryEmbeddingConfig {
   provider: EmbeddingProviderTarget
-  model: string
-}
-export type ContextSummarizerProviderTarget = 'chat-config' | ChatProviderId
-export interface ContextSummarizerConfig {
-  provider: ContextSummarizerProviderTarget
   model: string
 }
 /**
@@ -62,7 +56,9 @@ export function isToggleableAuxiliaryModelTaskId(
 }
 
 export interface AuxiliaryModelConfig {
+  /** 明确配置供应商；空值表示该任务禁用。 */
   provider: AuxiliaryModelProviderTarget
+  /** 任务使用的具体模型；空值表示该任务禁用。 */
   model: string
 }
 export interface ToggleableAuxiliaryModelConfig extends AuxiliaryModelConfig {
@@ -78,15 +74,6 @@ export interface DesktopProjectDiscoveryConfig {
   scanRoots: string[]
   maxDepth: number
   excludeNames: string[]
-}
-export interface PromptSegmentOverride {
-  id: string
-  enabled: boolean
-  reason: Nullable<string>
-  updatedAt: number
-}
-export interface SystemPromptConfig {
-  segmentOverrides: PromptSegmentOverride[]
 }
 export interface DesktopProjectGitConfig {
   githubToken: string
@@ -162,80 +149,6 @@ export interface SystemAdvancedRuntimeConfig {
   systemNotificationsPermissionStatus: SystemNotificationPermissionStatus
   permissionConfirmationMode: PermissionConfirmationMode
 }
-
-/**
- * 上下文治理 v2 配置面（设计 §7）。**薄透传**：本结构只声明形状，语义权威在 agent 包的
- * `resolveContextGovernanceConfig`——缺省回落、越界钳制、未知档位回落全在那一处。
- *
- * 所以每个字段都是可选的，且这里**不写默认值**：壳复制一份阈值等于给同一个旋钮做两个刻度盘，
- * 漂移的那一刻四条实验臂就失去可比性。用户没配 = 传 undefined = 吃 agent 包的默认。
- *
- * 类型是结构镜像而非 import：`@velaros/ipc` 不依赖 `@velaros-ai/agent`（契约包不拖执行期大包），
- * 形状不一致会在装配点 `ContextGovernanceSessionRegistry({ config })` 当场类型报错。
- */
-export interface SystemContextGovernanceConfig {
-  /**
-   * 治理窗口的**上限**：`G = min(cap, 送核门余量)`。
-   *
-   * 量纲统一批起 G 不再取「模型窗口与 cap 的较小者」，而是从送核门的可用窗口扣掉固定开销后
-   * 的余量导出（推导单源在 agent 包 `residency/governanceWindow.ts`）；cap 只负责把超大窗口
-   * 下的 G 锁回可治理的量级。
-   */
-  cap?: number
-  /** 尾保护轮数：最近若干轮对话恒以全文投影。 */
-  tailProtectTurns?: number
-  /** 尾保护条数：最近若干条记录（与轮数取交集）。0 = 尾保护关闭。 */
-  tailProtectMaxRecords?: number
-  /** epoch 触发水位（占 G 的百分比）。 */
-  epochTriggerPercent?: number
-  /** epoch 目标水位（占 G 的百分比）。 */
-  epochTargetPercent?: number
-  /** 反空转：预计节省低于该百分比则跳过本次 epoch。 */
-  minEpochSavingPercent?: number
-  admission?: {
-    inlineMaxChars?: number
-    userInlineMaxChars?: number
-    excerptMaxChars?: number
-  }
-  instruments?: {
-    /** I1 规则骨架（免费、保关键场）。 */
-    skeleton?: boolean
-    /** I2 LLM 蒸馏档位：`off` | `aux` | `main` | `adaptive`。 */
-    distill?: string
-  }
-  /** I0 机械逐出的选段阈值。 */
-  eviction?: {
-    /** 低锚密度阈值（每千字符）；必须低于 `distillation.adaptive.maxAnchorDensityPerKiloChar`。 */
-    lowAnchorDensityPerKiloChar?: number
-    /** 可重取记录落后当前轮多少轮才算陈旧。 */
-    staleRefetchableTurnDistance?: number
-  }
-  /** 转交（handoff）布防阈值。 */
-  handoff?: {
-    /** 连续多少次低收益 epoch 才认为"压不下去了"。 */
-    lowSavingStreak?: number
-    /** post-epoch 占用高于该百分比（占 G）才布防转交。 */
-    occupancyPercent?: number
-  }
-  /** I2 蒸馏的成本护栏与 adaptive 判据（档位在 `instruments.distill`）。 */
-  distillation?: {
-    maxSegmentsPerEpoch?: number
-    maxInputChars?: number
-    targetChars?: number
-    timeoutMs?: number
-    maxRequiredAnchors?: number
-    minSegmentChars?: number
-    adaptive?: {
-      minShortfallPercent?: number
-      minNarrativeChars?: number
-      maxAnchorDensityPerKiloChar?: number
-      minSavingToCostRatio?: number
-      amortizationRequests?: number
-    }
-  }
-  /** 活动尾的 context-dashboard 块（模型本体感知）。 */
-  dashboard?: boolean
-}
 export interface SystemMemoryCaptureConfig {
   chat: boolean
   workspace: boolean
@@ -273,21 +186,15 @@ export interface McpServerConfig {
   enabled: boolean
   autoApprove: boolean | string[]
 }
-export type SessionLedgerReadMode = 'off' | 'verify'
 export interface SystemConfig {
   thinkingDepth: ThinkingDepth
-  sessionLedgerRead: SessionLedgerReadMode
-  disabledToolNames: string[]
-  prompt: SystemPromptConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
-  knowledgeEmbedding: KnowledgeEmbeddingConfig
-  contextSummarizer: ContextSummarizerConfig
+  memoryEmbedding: MemoryEmbeddingConfig
   auxiliaryModels: AuxiliaryModelConfigs
   appResourcePlugins: SystemAppResourcePluginConfig
   memory: SystemMemoryConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
-  contextGovernance: SystemContextGovernanceConfig
   mcpServers: McpServerConfig[]
 }
 export interface RendererPreferences {

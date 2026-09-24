@@ -4,11 +4,7 @@
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
 import type { EngineComposerSurface } from '@agent-engines/renderer/features/chat/buildEngineComposerSurface'
-import type {
-  ChatPromptFeatureId,
-  ChatSuggestionItem,
-  TurnContextDelta,
-} from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId, ChatSuggestionItem } from '@velaros-ai/agent/protocol'
 import { isPresent, optionalWhen, toOptional } from '@velaros-ai/core'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type {
@@ -17,10 +13,7 @@ import type {
 } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
-import {
-  projectPromptFeaturesForConversationUi,
-  projectTurnContextDeltasForConversationUi,
-} from '@/runtime/conversation/projectProductConversationForUi'
+import { projectPromptFeaturesForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
 
@@ -38,14 +31,13 @@ export interface ChatComposerCapabilities {
   goalMode: boolean
   planMode: boolean
   /**
-   * 以下三格是 **Velar 执行链专属**的控件：运行档（上下文治理）、思考深度（Velar 的
-   * `reasoningLevel`）、纯聊天模式。外部 agent 引擎自管上下文与推理，一个都不读——
+   * 以下两格是 **Velar 执行链专属**的控件：运行档（上下文治理）、思考深度（Velar 的
+   * `reasoningLevel`）。外部 agent 引擎自管上下文与推理，一个都不读——
    * 显示它们就是让用户配一个执行体根本不看的东西（真机截图实锤）。
-   * 引擎会话把这三格关掉，改由引擎自报的模型 / 推理档控件承接。
+   * 引擎会话把这两格关掉，改由引擎自报的模型 / 推理档控件承接。
    */
   runProfile: boolean
   thinkingDepth: boolean
-  pureChat: boolean
   /**
    * 起手 / 下一步建议（Velar **辅助模型**生成的那两块）。
    *
@@ -67,17 +59,16 @@ export interface ChatComposerCapabilities {
   suggestions: boolean
 }
 
-/** 聊天页默认拥有全部组合器能力。 */
+/** 主聊天组合器能力；外部 Skill 接入延后处理。 */
 export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   attachFiles: true,
   promptFeatures: true,
-  skills: true,
+  skills: false,
   manualTests: true,
   goalMode: true,
   planMode: true,
   runProfile: true,
   thinkingDepth: true,
-  pureChat: true,
   suggestions: true,
 }
 
@@ -136,8 +127,6 @@ interface BuildChatPageComposerControlArgs {
   placeholder: string
   runtime: ChatRuntimeState
   stopStreaming: () => void
-  /** 环境回合上下文待附加 delta（已减 dismissed）。 */
-  turnContextDeltas?: TurnContextDelta[]
   /**
    * 这条会话由谁执行（必填）。命中 `engine` 时 `modelSelector` / `reasoning` /
    * `capabilityControls` 三格改由引擎投影供，Velar 的 provider 目录整格让位——engine 会话里
@@ -153,7 +142,6 @@ interface BuildChatPageComposerControlArgs {
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
     | 'composerDraft'
-    | 'composerModeControls'
     | 'composerOptions'
     | 'handleSend'
     | 'isAwaitingInput'
@@ -203,7 +191,6 @@ export function buildChatPageComposerControl({
   placeholder,
   runtime,
   stopStreaming,
-  turnContextDeltas,
   promptFeatureAvailability,
   executor,
   wiring,
@@ -309,14 +296,6 @@ export function buildChatPageComposerControl({
         // 引擎会话也保留：它只决定要不要把思考过程画出来，与谁在执行无关。
         onChange: wiring.composerDraft.setShowThinkingProcess,
       },
-      pureChat: optionalWhen(
-        capabilities.pureChat && isPresent(wiring.composerModeControls.setPureChatMode),
-        {
-          value: wiring.composerModeControls.pureChatMode,
-          disabled: wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPreflightPending,
-          onChange: wiring.composerModeControls.setPureChatMode!,
-        }
-      ),
       features: {
         browserElementSelections: draft.browserElementSelections,
         unavailablePromptFeatures: promptFeatureAvailability
@@ -326,14 +305,10 @@ export function buildChatPageComposerControl({
           : undefined,
         resourceAvailabilityResolved: promptFeatureAvailability?.resourceAvailabilityResolved,
         localWhisperAvailable: promptFeatureAvailability?.localWhisperAvailable,
-        turnContextDeltas: turnContextDeltas
-          ? projectTurnContextDeltasForConversationUi(turnContextDeltas)
-          : undefined,
-        onDismissTurnContextDelta: wiring.composerDraft.dismissTurnContextDelta,
         lockedPromptFeatures: projectPromptFeaturesForConversationUi(lockedPromptFeatures ?? []),
         promptFeatures: projectPromptFeaturesForConversationUi(draft.promptFeatures),
-        availableSkills: wiring.composerOptions.availableSkillOptions,
-        selectedSkillIds: draft.selectedSkillIds,
+        availableSkills: capabilities.skills ? wiring.composerOptions.availableSkillOptions : [],
+        selectedSkillIds: capabilities.skills ? draft.selectedSkillIds : [],
         manualTestPrompts: optionalWhen(capabilities.manualTests, manualTestPrompts),
         onRemoveBrowserElementSelection: wiring.composerDraft.removeBrowserElementSelection,
         onOpenSkillDetail: optionalWhen(capabilities.skills, onOpenSkillDetail),

@@ -1,3 +1,5 @@
+import { Result } from '@velaros-ai/core/result'
+import { rendererIpc } from '../../../../../../src/renderer/src/ipc'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
@@ -50,7 +52,6 @@ function hookFixture(ports: Parameters<typeof createHookSendTask>[1] = {}) {
     },
     {
       prepareWorkspace: async () => {},
-      peekTurnContext: async () => null,
       sendChat: async () => {
         calls.push('admit')
       },
@@ -66,7 +67,7 @@ function hookFixture(ports: Parameters<typeof createHookSendTask>[1] = {}) {
   return { session, event, calls, send }
 }
 
-for (const stage of ['prepareWorkspace', 'peekTurnContext'] as const) {
+for (const stage of ['prepareWorkspace'] as const) {
   for (const action of ['stop', 'delete', 'supersede'] as const) {
     test(`Hook ${stage}: ${action} before admission never launches the old input`, async () => {
       const entered = gate()
@@ -75,7 +76,6 @@ for (const stage of ['prepareWorkspace', 'peekTurnContext'] as const) {
         [stage]: async () => {
           entered.resolve()
           await released.promise
-          return null
         },
       })
       const sending = f.send(f.event)
@@ -335,4 +335,51 @@ test('Hook confirmation resume settles the observed card; duplicate and stale no
   resumeHookConfirmation({ sessionId: f.session.id, confirmationId: 'observed-card' }, ports)
   assert.equal(primed, 1)
   assert.equal(getChatState().sessions[0]?.runtime.awaitingConfirmationId, 'new-card')
+})
+
+test('Hook persists an engine binding for a new member in an existing folder before preparation', async (t) => {
+  const original = {
+    saveFolderRegistrySync: rendererIpc.chat.saveFolderRegistrySync,
+    saveSessionState: rendererIpc.chat.saveSessionState,
+    saveFolderRegistry: rendererIpc.chat.saveFolderRegistry,
+  }
+  t.after(() => Object.assign(rendererIpc.chat, original))
+  const calls: string[] = []
+  rendererIpc.chat.saveSessionState = async () => Result.ok(undefined)
+  rendererIpc.chat.saveFolderRegistry = async () => {
+    calls.push('async-registry')
+    return Result.ok(undefined)
+  }
+  rendererIpc.chat.saveFolderRegistrySync = (request) => {
+    calls.push('binding-persisted')
+    assert.equal(request.snapshot.folders.length, 1)
+    assert.deepEqual(request.snapshot.folders[0]?.memberExecutionBindings, [
+      {
+        memberSessionId: 'new-engine',
+        kind: 'engine',
+        engineId: 'codex',
+        workspaceRoot: '/workspace',
+      },
+    ])
+    return Result.ok(undefined)
+  }
+  const f = hookFixture({
+    prepareWorkspace: async () => {
+      calls.push('prepare')
+      assert.deepEqual(calls, ['binding-persisted', 'prepare'])
+    },
+  })
+  const folder = getChatState().folders[0]!
+  await f.send({
+    ...f.event,
+    sessionId: 'new-engine',
+    folderId: folder.id,
+    space: 'engine',
+    engineId: 'codex',
+    workspaceRoot: '/workspace',
+  })
+  const current = getChatState().folders[0]!
+  assert.deepEqual(current.memberSessionIds, [f.session.id, 'new-engine'])
+  assert.equal(current.memberExecutionBindings[0]?.memberSessionId, 'new-engine')
+  assert.equal(f.calls.includes('admit'), true)
 })

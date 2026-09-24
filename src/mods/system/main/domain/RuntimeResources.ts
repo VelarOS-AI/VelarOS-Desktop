@@ -1,5 +1,5 @@
-import type { BackgroundTasks } from '@main/host/commands/BackgroundTasks'
-import type { CommandJournal } from '@main/host/commands/Journal'
+import type { BackgroundTasks } from '@main/kernel/commands/BackgroundTasks'
+import type { CommandJournal } from '@main/kernel/commands/Journal'
 import type {
   SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,

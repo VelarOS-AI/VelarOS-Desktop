@@ -7,7 +7,6 @@ export type * from '../desktopCloudContracts'
 export * from '../desktopCodeIntelligenceContracts'
 // 值导出（辅助任务开关的闭集常量与守卫），故非 `export type *`。
 export * from '../desktopConfigContracts'
-export type * from '../desktopCustomAgentContracts'
 // 值导出（建议任务无人值守 session 前缀与守卫），故非 `export type *`。
 export * from '../desktopFlaggedTaskContracts'
 // 值导出（同伴面免登录命令的闭集常量与守卫），故非 `export type *`。
@@ -23,4 +22,3 @@ export * from '../desktopScheduledTaskContracts'
 export type * from '../desktopSkillContracts'
 export type * from '../desktopSpaceContracts'
 export type * from '../desktopSystemContracts'
-export type * from '../desktopToolContracts'

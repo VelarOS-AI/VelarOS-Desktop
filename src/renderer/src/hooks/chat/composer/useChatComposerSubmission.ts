@@ -37,7 +37,6 @@ import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 interface SubmitComposerDraftInput {
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
-  dismissedTurnContextDeltaIds?: readonly string[]
   input: string
   isGuidance?: boolean
   runProfile: RunProfileSelectionId
@@ -178,7 +177,6 @@ export function createChatComposerSubmission({
     input,
     files,
     browserElementSelections,
-    dismissedTurnContextDeltaIds,
     isGuidance = false,
     runProfile,
     thinkingDepth,
@@ -220,10 +218,6 @@ export function createChatComposerSubmission({
       browserElementSelections: optionalWhenLazy(!isEmpty(browserElementSelections), () => [
         ...browserElementSelections!,
       ]),
-      dismissedTurnContextDeltaIds: optionalWhenLazy(
-        !!dismissedTurnContextDeltaIds && !isEmpty(dismissedTurnContextDeltaIds),
-        () => [...dismissedTurnContextDeltaIds!]
-      ),
       serialized: {
         ...baseSubmission.serialized,
         textBlocks: [

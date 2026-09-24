@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url'
 
 import type * as ClaudeAgentSdk from '@anthropic-ai/claude-agent-sdk'
-import { claudeAgentPluginResolver } from '@main/storage/resources/HeavyResourcePluginResolvers'
+import { claudeAgentPluginResolver } from '@main/platform/bootstrap/assembly/SharedResources'
 import { AppError } from '@velaros-ai/core/error'
 
 export type ClaudeAgentSdkModule = typeof ClaudeAgentSdk

@@ -6,12 +6,12 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
+import { createPlatform } from '@velaros-ai/core/platform'
 import {
   buildSystemNativeCommandSpec,
   buildSystemOwnedProcessSpec,
   resolveSystemShellReady,
 } from '@velaros-ai/system/execution'
-import { SystemPlatformCompatibility } from '@velaros-ai/system/platform-compatibility'
 
 assert.equal(process.platform, 'win32', 'Windows execution gate must run on Windows')
 assert.ok(process.argv[2], 'Provide the Windows process host executable path')
@@ -52,7 +52,7 @@ try {
   })
   assert.equal(cmdShell.kind, 'cmd')
   assert.equal(cmdShell.readiness, 'ready')
-  const cmd = new SystemPlatformCompatibility().getShellCommandSpec(
+  const cmd = createPlatform().getShellCommandSpec(
     'echo 中文🙂 标准输出& echo 错误🙂 1>&2& exit /b 17',
     cmdShell
   )
@@ -78,7 +78,7 @@ try {
     shell
   )
   assert.equal(batch.windowsVerbatimArguments, true)
-  const quotedCommand = new SystemPlatformCompatibility().getShellCommandSpec(
+  const quotedCommand = createPlatform().getShellCommandSpec(
     `"${process.execPath}" "${join(cwd, 'argv.cjs')}"`,
     cmdShell
   )

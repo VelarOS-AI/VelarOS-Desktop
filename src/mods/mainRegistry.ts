@@ -10,8 +10,8 @@ import {
   KernelModuleApiVersion,
 } from '@velaros-ai/kernel/contracts/abi'
 
-import type { ServiceBundle } from '../main/bootstrap/RuntimeTypes'
-import type { IpcAdapter } from '../main/ipc/Base'
+import type { ServiceBundle } from '../main/platform/bootstrap/assembly/RuntimeTypes'
+import type { IpcAdapter } from '../main/platform/adapters/ipc'
 
 type MaybePromise<T> = T | Promise<T>
 

@@ -5,7 +5,7 @@ import {
   resolveAppDisplayName,
   resolveApplicationEdition,
   resolveApplicationIconVariant,
-} from '../../../../../src/main/bootstrap/ApplicationIdentity'
+} from '../../../../../src/main/platform/utils/application'
 
 void describe('application identity', () => {
   void test('distinguishes development from the packaged application', () => {

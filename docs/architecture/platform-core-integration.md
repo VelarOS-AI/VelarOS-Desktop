@@ -1,0 +1,118 @@
+# Platform 主链路接入状态
+
+日期：2026-09-23。Desktop 使用当前 Platform 的公开包入口与 ScriptAct 会话范式。新主进程根为 `src/main/platform/`；目录与组装合同见 [新主进程根与会话职责](main-runtime-isolation.md)。
+
+## 主聊天与所有权
+
+`ChatService → SessionExecutionRouter → ConversationRuntime → createRuntime → openSession → session.submit`。
+
+Desktop 持有用户配置、窗口、IPC、产品转录与授权策略；Platform 持有模型循环、能力执行、持久上下文和运行状态。外部引擎按文件夹中的 execution binding 派发。
+
+`platform/bootstrap/conversation.ts` 连接配置服务、产品模型解析器、工作区路径和事件流。`ConversationConfiguration` 每次发送读取最新设置，通过静态导入的 `createAiSdkModelDriver` 创建当前模型驱动；模型选择与解析由产品组合根注入。`ConversationRuntime` 协调会话与产品交付，`WorkspaceSession` 持有 Runtime 会话资源。应用服务独立持有会话运行对象。
+
+有工作区时装配当前 Platform 的 project 与本地 shell。写操作遵守宿主确认策略；命令端口使用公开 `projectCapabilityPorts.shell`，目录范围核验和项目资源门复用 Platform。会话使用业务工作区外的独立持久目录，由 Platform 在 ContextStorage 内维护真实工作区绑定。关闭后重开恢复上下文，删除会话时关闭运行并删除对应状态。
+
+每次提交只向 Runtime 传递当前用户输入。上下文恢复由 Platform 会话负责，Desktop 保存产品转录与展示投影。
+
+## 输入回执、正文与可靠交付
+
+Desktop 向当前 Platform 输入传递 messageId；主输入以持久化 `input(source=submit)` 回执确认准入，追加引导以 `input-applied(inputId, turnId)` 确认进入具体模型请求。取消返回的 retainedInputIds 来自 Platform 的 `input-retained` 回执。
+
+正文装配使用 `@velaros-ai/velaros/renderer` 的 `createActEventProjector`。实时流通过 applyLive 更新完整预览快照，accepted 将正文确认为正式消息；协议拒绝、异常终止和启动恢复清理未接受预览。运行快照同时提供回合数、失败原因、运行状态及输入队列投影。
+
+`ChatStreamBridge` 静态导入 `createEventDelivery`，等待恢复日志初始化后接收事件，合批落盘并按生产顺序发送成功回执。`ConversationRuntime.completed` 等待产品流 flush，写盘失败会使完成结果失败。产品 JSONL、重启修复、序号和快照保存确认后的裁剪由 `StreamRecoveryStore` 管理。
+
+恢复存储位于 `platform/streaming/`，路径和诊断由 `bootstrap/streaming.ts` 注入。它直接生成事件回执，并隔离输入、回执与读取快照的可变对象；快照确认和重启修复使用 Core `textFileIo.writeBytes` 原子替换。应用在事件生产者收尾后关闭恢复存储，封闭新操作，等待已接受的读取、确认、删除和合批写入；单项失败仍排空其他会话后聚合报告。会话目录映射由 `conversation/impl/ConversationSessionStore.ts` 持有。
+
+辅助模型任务位于 `platform/assistance/`：服务持有运行与中断回执，纯场景规则归 utils，记忆筛选由 Memory Mod 的只读端口提供。模型解析和请求共用中止信号，计时覆盖解析阶段；退出登录中断，应用退出等待真实收尾，窗口隐藏不释放任务。翻译和建议通道独立注册。
+
+执行路由由 `conversation/impl/SessionExecutionRouter.ts` 根据持久绑定选择注入的所有者；SessionExecutionPort 与运行状态合同归 conversation。外部引擎的端口和生命周期由 `agent-engines/main/chat/` 持有，组合根注入配置、账户与 Memory 提示词。注销中断运行，退出封闭准入并等待恢复准备和插件清理，窗口隐藏保持执行；恢复代次和取消信号阻止迟到准备再次启动或确认上下文来源。
+
+## 产品历史存储
+
+`platform/history/` 持有可见转录、消息分页、显式回退和文件夹注册表，`bootstrap/history.ts` 注入路径、旁分区清理列表与产品消息轮次判定。消息外框、快照版本与时间线键由 `@velaros/ipc` 提供，renderer 序列化和主进程读写共用。注册表实例由组合根创建并注入聊天服务。
+
+保存使用当前存储模块的 `SnapshotWriteQueue`，串行机制和原子文件提交复用 Core。异步准入固定输入快照，同步写换代撤销旧快照；已有索引损坏或不可读时拒绝覆盖。删除封闭写入，等待所有关联分区清理结算，读取路径只定位文件。检索状态适配和索引存储位于 `platform/application/state/` 与 `platform/infrastructure/storage/`；产品转录与 Platform 会话上下文分别由各自所有者维护。
+
+HistoryService 统一管理产品写入、恢复确认、删除及退出回执，Hook、记忆和账本通过宿主观察端口接入。快照在准入时固定，提交成功后才确认恢复位置；删除和退出等待所有相关操作结算。
+
+历史搜索由 Desktop 持有产品词项、高亮、排序与缓存规则，复用 Core 的 Unicode 截取和 JSON 工具。它读取完整活跃时间线并核对历史与文件夹存储代次；界面查询独立于模型上下文检索。
+
+消息载荷也由 history 模块持有，沿用 Core 队列和原子提交。组装层注入展示摘要与运行期内容保留策略，
+具体引用规则留在 `platform/domain/rules/HistoryPayloads.ts`。执行 span 和提示词审计由
+`platform/bootstrap/assembly/ConversationAssembly.ts` 装配；产品历史由 manifest 与消息分片提供。
+
+## 执行记录与请求查看
+
+`ConversationRuntime` 在回合切换及关闭前读取 trace，使用 Platform 的 `ActInvocationSummary` 发出 `conversation-execution` notice。renderer 按调用身份更新工具卡片，分别展示执行结果和外部变更；保存与恢复沿用产品转录。
+
+请求摘要经 `conversation-request` notice 进入调试面板，可查看封存的系统指令、消息、模型、输入计量、输出预算和内容指纹。媒体占位与截断明确标记，封存表示请求构造完成。请求按持久身份去重，最近 24 条快照进入会话保存，重开仍可查看。
+
+## 模式与生命周期
+
+Desktop 每次提交按当前 locale 和 executionModes，通过 `platform/conversation/utils.ts` 构造本次所需的宿主指令，交给 Runtime 的 instructions 参数参与真实模型请求、预算和追踪。
+
+计划模式先列计划再执行，并通过 `memory.list/update` 持久维护 plan 笔记。工作笔记面板调用 Platform 的 `listNotes/readNote/setNoteResident`，支持版本化归档、恢复与正文分页。空闲读取仅打开控制会话；运行结束和驻留变更通知已打开面板刷新。
+
+目标由 Platform `VelarosSession.getGoal/updateGoal/controlGoal` 和模型 `velaros:system` 的 `goal.get/update` 共用状态。目标模式首次发送建立目标，说明随目标模式启动注入。暂停后新消息保持暂停，明确恢复后继续；恢复通过当前 revision 控制目标。活动目标要求显式结算，停止执行保留目标状态。目标、计划说明只包含当前任务所需的执行要求，宿主控制规则由控制链路管理。
+
+窗口隐藏时任务继续运行，流交付沿持久日志恢复。退出登录时取消活动运行并等待资源释放，重新登录后可再次发送；发送票据包含登录代次，跨注销的请求不会提交到新登录会话。退出应用时永久关闭会话入口，等待执行和控制操作收尾，再刷新产品存储。事件投影失败也会释放工作区资源。
+
+## 包与 ESM 构建边界
+
+主进程由 Electron 原生 ESM loader 加载。正式构建与 devFast 的入口都是 `src/main/platform/index.ts`，输出 `build/electron/main/index.mjs`；`package.json.main` 指向该产物。当前模型、运行时、能力端口、事件投影与交付能力均通过文件头静态导入使用。
+
+`@velaros-ai/velaros` 的 ScriptAct 隔离进程和模板依赖包内资源位置，因此保留 external；脚本包 `@velaros-ai/script` 与当前模型包 `@velaros-ai/model` 同样作为原生 ESM 包加载。主聊天显式注入 Electron utilityProcess 运行器，计时、协议、QuickJS 和能力桥共用 Platform Script 实现。名单统一记录在 `scripts/build/mainExternalEsmPlatformPackages.json`，正式构建和 devFast 共用。需要内联的其他依赖由 `mainBundledPlatformPackages.json` 登记。架构门禁检查登记包的静态 ESM 引用、名单完整性及互斥关系，并拒绝主进程使用 require 或动态导入加载这些包。devFast 观察链接包产物并等待 Platform 构建锁。
+
+preload 运行在 Electron sandbox 提供的受限 CommonJS 环境，独立生成 `build/electron/preload/index.js`；renderer 使用浏览器模块。主进程和 preload 按各自运行环境确定格式。
+
+当前为本地已构建包联调。`@velaros-ai/core` 链接当前系统与共享目录实现；`@velaros-ai/script` 链接当前脚本运行器；`@velaros-ai/velaros` 链接当前 Runtime；`@velaros-ai/model` 链接当前 Model，主聊天、产品设置、模型验证和辅助任务使用同一包和公开工厂。Desktop 只消费公开 dist。
+
+首次准备时，在各自仓库运行：
+
+```sh
+# Platform 根目录
+node scripts/build/buildPackageTopology.mjs --for @velaros-ai/velaros
+(cd packages/velaros && bun link)
+(cd packages/model && bun link)
+(cd packages/script && bun link)
+(cd packages/core && bun link)
+
+# Desktop 根目录
+bun install
+```
+
+发布前需将本地 link 换成已发布、可重现安装的版本，并验证包含隔离执行器资源的应用包。
+
+## 迁移边界
+
+| 当前部分 | 实际调用方 | 后续迁移单元 |
+| --- | --- | --- |
+| `platform/index.ts` 与外围 bootstrap | Electron 启动、窗口和应用服务 | 将宿主启动设施按职责迁入新根 |
+| `chat/` 与产品流存储 | IPC、外部引擎派发、renderer 和会话恢复 | 定型产品 DTO 与运行事件边界，迁入对应业务域 |
+| `legacy/execution/` 与 Agent / Kernel 设施 | 定时任务、后台任务与宿主能力装配 | 分别接入当前 Runtime 并验证取消、关闭和持久恢复 |
+| 产品模型配置与旧模型包调用 | 设置、模型验证、辅助模型任务、provider adapter | 按当前 Model 契约迁移消费者 |
+| Mod、插件及领域能力 | 现有 browser、computer、development、project、office、system、memory 等服务 | 按确认范围逐域接入 |
+
+每轮以完整调用链为单位，接通能力、切换正式消费者、验证并删除原实现及入口，最后移除无引用依赖。类、API、事件和 IPC 使用业务命名。涉及尚未确认的产品行为时先确认语义。
+
+## 共享合同参考
+
+以下文档位于相邻 Platform 仓库，记录共享机制的公开合同及验收依据：
+
+| 机制 | 文档 |
+| --- | --- |
+| 输入回执与正文投影 | `docs/engineering/desktop-input-receipts-and-projection.md` |
+| 工作区身份与命令边界 | `docs/engineering/desktop-workspace-boundary.md` |
+| 可靠交付 | `docs/engineering/desktop-event-delivery.md` |
+| 宿主语言与模式指令 | `docs/engineering/desktop-host-instructions.md` |
+| 运行状态 | `docs/engineering/desktop-run-projection.md` |
+| 执行记录展示 | `docs/engineering/desktop-execution-presentation.md` |
+| 封存请求查看 | `docs/engineering/desktop-request-context.md` |
+| 目标生命周期 | `docs/engineering/desktop-goal-lifecycle.md` |
+
+## 本轮差量与验证范围
+
+本轮将 Electron 主进程统一为原生 ESM，入口迁到新主进程根；模型配置和会话组装按职责独立，应用生命周期直接管理会话，IPC 发送在提交前检查当前登录代次。详细 API 差量见 [新主进程根与会话职责](main-runtime-isolation.md)。
+
+验证范围包括实际 Runtime 与模型 HTTP 流、工作区和输入边界、取消及退出、工作笔记与目标、流恢复和展示投影、IPC 授权、ESM 包边界、受影响类型分区、正式构建、devFast 构建及 Electron 入口加载。本轮执行结果、体积及已有门禁问题见 [验证记录](main-runtime-isolation.md#验证)。

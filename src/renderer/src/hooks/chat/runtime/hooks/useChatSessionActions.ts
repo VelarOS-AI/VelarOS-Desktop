@@ -76,7 +76,6 @@ import {
 import type { StartNewChatOptions } from './useChat/chatContext'
 
 type ChatSessionGoalMode = ChatSession['goalMode']
-type ChatSessionPureChatMode = ChatSession['pureChatMode']
 const log = Log.tag('chat-session-actions')
 
 function activateFolderInChatState(state: ChatState, folderId: string): ChatState {
@@ -129,10 +128,6 @@ export interface UseChatSessionActionsReturn {
   setSidebarFolderMemberPinned: (memberSessionId: string, pinned: boolean) => void
   setSessionGoalMode: (
     enabled: ChatSessionGoalMode,
-    options?: { sessionId?: LooseOptional<string> }
-  ) => void
-  setSessionPureChatMode: (
-    enabled: ChatSessionPureChatMode,
     options?: { sessionId?: LooseOptional<string> }
   ) => void
   setSessionModel: (
@@ -701,28 +696,6 @@ export function useChatSessionActions({
     []
   )
 
-  const setSessionPureChatMode = useCallback(
-    (
-      pureChatMode: ChatSessionPureChatMode,
-      options?: { sessionId?: LooseOptional<string> }
-    ): void => {
-      // pureChatMode 与 space 正交：只切换当前成员会话的纯聊天开关，不改 space。
-      setChatState((prev) => {
-        const activeId =
-          toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
-        return {
-          ...prev,
-          sessions: prev.sessions.map((session) =>
-            session.id === activeId && session.pureChatMode !== pureChatMode
-              ? { ...session, pureChatMode, updatedAt: Date.now() }
-              : session
-          ),
-        }
-      })
-    },
-    []
-  )
-
   const setSessionModel = useCallback(
     (
       model: string,
@@ -1035,7 +1008,6 @@ export function useChatSessionActions({
     setSidebarFolderPinned: setSidebarFolderPinnedState,
     setSidebarFolderMemberPinned: setSidebarFolderMemberPinnedState,
     setSessionGoalMode,
-    setSessionPureChatMode,
     setSessionModel,
     setSessionModelSelection,
     renameSession,

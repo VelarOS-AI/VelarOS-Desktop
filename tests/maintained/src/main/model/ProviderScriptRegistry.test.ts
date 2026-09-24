@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { ProviderScriptRegistry } from '@velaros-ai/model/node'
+import { createModelRuntimeComposition } from '@velaros-ai/model'
 
-void describe('ProviderScriptRegistry manifest injection', () => {
+void describe('ProviderScriptRegistryApi manifest injection', () => {
   void test('loads provider identity, defaults, models, and capabilities from the script', () => {
     const root = mkdtempSync(join(tmpdir(), 'velaros-provider-script-'))
     const scriptPath = join(root, 'fixture-provider.cjs')
@@ -40,10 +40,12 @@ void describe('ProviderScriptRegistry manifest injection', () => {
         'utf8'
       )
 
-      const registry = new ProviderScriptRegistry({
-        configPaths: [configPath],
-        cwd: root,
-        homeDir: root,
+      const { providerScriptRegistry: registry } = createModelRuntimeComposition({
+        providerScripts: {
+          configPaths: [configPath],
+          cwd: root,
+          homeDir: root,
+        },
       })
       const manifests = registry.listProviderManifests()
 

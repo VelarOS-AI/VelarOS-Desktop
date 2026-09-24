@@ -84,9 +84,7 @@ const SharedControlCategoryIds: ToolCategoryId[] = [
  * 凡是过去写 `'general'` 的清单（surface profile 的 baseCategories、角色类别、子 agent 类型）
  * 一律换成这一份，保持跨空间控制面一致。
  */
-const SharedControlPlaneCategoryIds: ToolCategoryId[] = [
-  ...SharedControlCategoryIds,
-]
+const SharedControlPlaneCategoryIds: ToolCategoryId[] = [...SharedControlCategoryIds]
 
 /**
  * 浏览器职责分类：`browser` 从一个 41 工具的巨类拆成七页（真身在
@@ -120,7 +118,6 @@ const ToolSpaceConcreteCategoryOrder: ToolCategoryId[] = [
   'web',
   ...BrowserBundleMemberIds,
   'memory',
-  'knowledge',
   'office',
   ...SystemBundleMemberIds,
   'computer-control',
@@ -221,11 +218,6 @@ const ToolSpaceCategoryRules: Record<ToolCategoryId, ToolSpaceCategoryRule> = {
   },
   memory: {
     categoryId: 'memory',
-    scope: 'shared',
-    tier: 'on-demand',
-  },
-  knowledge: {
-    categoryId: 'knowledge',
     scope: 'shared',
     tier: 'on-demand',
   },
@@ -371,10 +363,7 @@ function isCategoryScopeOwnedBySpace(
  * 与 {@link isCategoryScopeOwnedBySpace} 严格分家：拥有 ⇒ 可用且可默认；客居 ⇒ 只可用。
  * 两者混成一个判定会把「按名换入」退化成「整族默认常驻」，那正是拆七页要避免的事。
  */
-function isCategoryGuestInSpace(
-  rule: ToolSpaceCategoryRule,
-  space: WorkspaceSpaceKind
-): boolean {
+function isCategoryGuestInSpace(rule: ToolSpaceCategoryRule, space: WorkspaceSpaceKind): boolean {
   return !!rule.guestInSpaceBindings?.includes(getSpaceDescriptor(space).binding)
 }
 

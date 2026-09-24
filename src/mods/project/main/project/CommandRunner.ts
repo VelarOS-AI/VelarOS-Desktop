@@ -1,10 +1,13 @@
+import { appendOutput, createOutputBuffer, normalizeTimeoutMs, validateCommand } from '@main/platform/domain/rules/CommandsRules'
 import { userFacingError } from '@shared/errors/UserFacingError'
 import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 
-import type { CommandHelper } from '@main/host/commands/CommandHelper'
-import type { CommandJournal } from '@main/host/commands/Journal'
-import { CommandProcessRunner } from '@main/host/commands/ProcessRunner'
+import type { CommandJournal } from '@main/kernel/commands/Journal'
+import {
+  CommandProcessRunner,
+  type CommandProcessRunnerApi,
+} from '@main/kernel/commands/ProcessRunner'
 import { AppError } from '@velaros-ai/core/error'
 import { Log, toOptional } from '@velaros-ai/core'
 import type { SystemShellDescriptor } from '@velaros-ai/system/contracts'
@@ -25,7 +28,7 @@ const MaximumStoredRuns = 32
 const MaximumActiveRuns = 8
 const OutputIntervalMs = 50
 
-type OutputBuffer = ReturnType<CommandHelper['createOutputBuffer']>
+type OutputBuffer = ReturnType<typeof createOutputBuffer>
 type ResolvedRunRequest = Omit<WorkspaceProjectRunCommandRequest, 'projectRoot'> & {
   projectRoot: string
 }
@@ -51,15 +54,12 @@ interface ConsoleRun {
 /** 人工命令使用共享进程执行器，并保留有限的会话快照用于恢复与取消。 */
 class CommandRunner {
   private readonly runs = new Map<string, ConsoleRun>()
-  private readonly processRunner: CommandProcessRunner
 
   constructor(
     private readonly pathResolver: PathResolver,
-    private readonly commandHelper: CommandHelper,
-    private readonly journal?: Pick<CommandJournal, 'recordCommandStart' | 'completeCommandRun'>
-  ) {
-    this.processRunner = new CommandProcessRunner(commandHelper)
-  }
+    private readonly journal?: Pick<CommandJournal, 'recordCommandStart' | 'completeCommandRun'>,
+    private readonly processRunner: CommandProcessRunnerApi = new CommandProcessRunner()
+  ) {}
 
   public async runCommand(
     request: ResolvedRunRequest,
@@ -72,7 +72,7 @@ class CommandRunner {
         key: 'errors.commandLifecycle.directoryRequired',
       })
     }
-    const command = this.commandHelper.validateCommand(request.command, false)
+    const command = validateCommand(request.command, false)
     const active = [...this.runs.values()].filter((run) => !run.result)
     if (
       active.some((run) => run.sessionId === request.sessionId) ||
@@ -103,8 +103,8 @@ class CommandRunner {
       acknowledgedSequence: 0,
       awaitingAcknowledgement: false,
       controller: new AbortController(),
-      stdout: this.commandHelper.createOutputBuffer(maximumChars),
-      stderr: this.commandHelper.createOutputBuffer(maximumChars),
+      stdout: createOutputBuffer(maximumChars),
+      stderr: createOutputBuffer(maximumChars),
       result: null,
       timer: null,
       dirty: true,
@@ -117,12 +117,11 @@ class CommandRunner {
         command,
         cwd: run.cwd,
         env: { ...process.env },
-        timeoutMs: this.commandHelper.normalizeTimeoutMs(request.timeoutMs),
+        timeoutMs: normalizeTimeoutMs(request.timeoutMs),
         maxOutputChars: maximumChars,
         startedAt: run.startedAt,
         abortSignal: run.controller.signal,
         outputLogPrefix: 'vela-console',
-        timerName: 'ProjectConsole.runCommand',
         // 人工提交本身是本次执行授权；保留既有人工控制台的宿主访问语义。
         sandbox: { mode: 'off' },
         onShellReady: (shell) => {
@@ -131,7 +130,7 @@ class CommandRunner {
           this.scheduleOutput(run)
         },
         onOutput: ({ stream, chunk }) => {
-          this.commandHelper.appendOutput(run[stream], chunk)
+          appendOutput(run[stream], chunk)
           run.dirty = true
           this.scheduleOutput(run)
         },

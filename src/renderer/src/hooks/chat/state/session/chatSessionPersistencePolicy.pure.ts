@@ -124,17 +124,15 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     workspaceContext: buildProjectContextFingerprint(session),
     projectRef: session.rootPath,
     workspaceSourceRoot: session.workspaceSourceRoot,
-    // 转交建议在会话空闲时也会变化（治理器布防转交卡），不入指纹则要等下一次 run 边沿才落盘
-    // ——重启会丢转交代数与冷却记账。
     contextGovernance: {
       contextViewId: session.contextView?.id ?? null,
       contextViewCount: session.contextViewStore.views.length,
-      handoffStatus: session.runtime.handoffSuggestion.status,
-      handoffGovernanceEpoch: session.runtime.handoffSuggestion.governanceEpoch,
-      handoffArmedCardId: session.runtime.handoffSuggestion.armedCardId,
     },
     // 建议在 run 结束后异步返回；单独纳入即时指纹，确保无需等待下一次消息或卸载就落盘。
     nextStepSuggestionCache: session.nextStepSuggestionCache,
+    requestSnapshots: session.turnContexts
+      .filter((item) => item.requestSnapshot)
+      .map((item) => item.id),
   })
 }
 

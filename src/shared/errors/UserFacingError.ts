@@ -32,7 +32,7 @@ import { AppError } from '@velaros-ai/core/error'
  * ## 边界：什么**不**该走这条通道
  *  - 只进日志 / 只有开发者会看到的错误（IPC 形状校验、不变量断言）——保持中文技术文本即可；
  *  - 主窗口存在**之前**的启动失败（原生对话框）——渲染层还不存在，翻译不了，
- *    那条路走 `main/bootstrap/StartupDialogCopy.ts` 的主进程双语表。
+ *    那条路走 `main/platform/windows/StartupDialogCopy.ts` 的主进程双语表。
  */
 
 /** `AppError.context` 里承载用户可见文案的保留键。 */

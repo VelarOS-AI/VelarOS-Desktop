@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { resolveInternalPopoutWindowKind } from '../../../../../src/main/bootstrap/WindowOpenPolicyCore'
+import {
+  resolveInternalPopoutWindowKind,
+  selectHookTargetWindow,
+  type VelarWindowIdentity,
+} from '../../../../../src/main/platform/domain/rules/WindowPolicy'
 import {
   BrowserChatPopoutWindowFrameName,
   ChatCommandConsoleWindowFrameName,
@@ -60,4 +64,14 @@ void describe('internal popout window policy', () => {
       null
     )
   })
+})
+
+void test('Hook commands require a registered main window even when preview windows remain', () => {
+  const preview = { identity: { kind: 'browser-preview' } as VelarWindowIdentity }
+  const untagged = { identity: null }
+  const main = { identity: { kind: 'main' } as VelarWindowIdentity }
+  const identityOf = (window: { identity: VelarWindowIdentity | null }) => window.identity
+  assert.equal(selectHookTargetWindow({ windows: [preview, untagged, main], identityOf }), main)
+  assert.equal(selectHookTargetWindow({ windows: [preview, untagged], identityOf }), null)
+  assert.equal(selectHookTargetWindow({ windows: [], identityOf }), null)
 })

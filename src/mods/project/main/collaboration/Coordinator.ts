@@ -1,10 +1,10 @@
+import { realpathSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { relative, resolve } from 'node:path'
 
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { storageRealpathSync } from '../../../../main/storage/core/FileSystem'
 
 import type {
   CollaborationAcquireBatchResult,
@@ -43,7 +43,7 @@ const log = Log.tag('WorkspaceCollaborationCoordinator')
 function normalizeRootPath(rootPath: string): string {
   const resolved = resolve(rootPath)
   try {
-    return storageRealpathSync(resolved)
+    return realpathSync(resolved)
   } catch (error) {
     log.debug('realpath normalization failed; using resolved path', {
       path: resolved,
@@ -60,7 +60,7 @@ function normalizeLeasePaths(rootPath: string, paths: readonly string[] | undefi
       paths.map((path) => {
         const resolved = resolve(rootPath, path)
         try {
-          return storageRealpathSync(resolved)
+          return realpathSync(resolved)
         } catch (error) {
           log.debug('lease path realpath normalization failed; using resolved path', {
             path: resolved,

@@ -8,12 +8,9 @@
 import { useEffect } from 'react'
 import type {
   AppLocale,
-  ChatHookArmHandoffEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
-  ChatHookResolveHandoffEvent,
-  ContextDeltaReceipt,
   SerializedMessage,
 } from '@velaros-ai/agent/protocol'
 import {
@@ -56,10 +53,6 @@ import {
 } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
 import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
-import {
-  applyTurnContextFreezeToMessage,
-  freezeTurnContextForSend,
-} from '@/utils/chat/turnContextFreeze'
 
 import {
   applyConfirmationResolveToSession,
@@ -82,10 +75,8 @@ import {
   sortSessions,
 } from '../../../state/session/chatSessionState'
 
-import { handoffSuggestionResolvePort } from './handoffSuggestionResolvePort'
 import { activateHookTargetFolder, resolveHookCreationFolder } from './hookChatTargeting.pure'
 import { resolveHookExecutionModes } from './hookExecutionModeAxis.pure'
-import { forceArmHandoffSuggestionForSession } from './useChatHandoffSuggestion'
 
 const log = Log.tag('use-chat-gateway-bridges')
 
@@ -113,7 +104,7 @@ function resolveHookTargetMemberSession(
  * hook 新建 folder 的执行体绑定：带 engineId 才有绑定，否则 Velar Solo（缺省）。
  *
  * 合法性（引擎 id 是否已实装、workspaceRoot 是否给了）已在 hook 网关判过，这里只做装配；
- * 打进**已存在**会话时这里根本不会被调用——绑定不可变，切执行体必须新建 folder。
+ * 打进**已存在**会话时这里根本不会被调用——绑定按成员保存，切执行体须创建新成员。
  */
 function buildHookExecutionBinding(
   event: Pick<ChatHookSendTaskEvent, 'engineId'>,
@@ -141,7 +132,6 @@ interface UseChatGatewayBridgesOptions {
 
 interface HookSendPorts {
   prepareWorkspace: typeof prepareWorkspaceForOutboundMessage
-  peekTurnContext: typeof rendererIpc.chat.turnContextPeek
   sendChat: typeof rendererIpc.chat.sendChat
 }
 
@@ -159,7 +149,6 @@ export function createHookSendTask(
 ): (event: ChatHookSendTaskEvent) => Promise<void> {
   const ports: HookSendPorts = {
     prepareWorkspace: prepareWorkspaceForOutboundMessage,
-    peekTurnContext: (request) => rendererIpc.chat.turnContextPeek(request),
     sendChat: (request) => rendererIpc.chat.sendChat(request),
     ...overrides,
   }
@@ -198,6 +187,7 @@ export function createHookSendTask(
         folderId: event.folderId,
       })
 
+      const executionBinding = buildHookExecutionBinding(event, hookProjectRoot)
       if (existingFolder) {
         const session = createSession({
           id: event.sessionId,
@@ -214,6 +204,12 @@ export function createHookSendTask(
                       ...folder,
                       memberSessionIds: [...folder.memberSessionIds, session.id],
                       activeMemberSessionId: session.id,
+                      memberExecutionBindings: executionBinding
+                        ? [
+                            ...folder.memberExecutionBindings,
+                            { memberSessionId: session.id, ...executionBinding },
+                          ]
+                        : folder.memberExecutionBindings,
                       updatedAt: Date.now(),
                     }
                   : folder
@@ -226,11 +222,11 @@ export function createHookSendTask(
         // hook 寻址读磁盘：新成员与注册表指针立即落盘，避免紧随其后的
         // follow/send --project-root 解析到陈旧成员。
         saveSessionToDisk(session)
-        await saveFolderRegistryToDisk(getChatState())
+        if (executionBinding) saveFolderRegistryToDiskSync(getChatState())
+        else await saveFolderRegistryToDisk(getChatState())
         targetSession = session
       } else {
         // 外部引擎会话的执行体权威是成员绑定（主进程从 folders.json 读）。
-        const executionBinding = buildHookExecutionBinding(event, hookProjectRoot)
         const folder = createFolder({ id: event.folderId?.trim() || undefined })
         const session = createSession({
           id: event.sessionId,
@@ -342,20 +338,12 @@ export function createHookSendTask(
     const config = event.config ?? {}
     const isSystemSpace = targetSession.space === 'system'
     const sessionForSend = targetSession
-    // 会话执行模式粘性：pureChatMode/promptFeatures 与 UI 路径同款回落——省略时用
-    // 会话上次生效值，本次生效值写回会话（兑现「省略字段回落 session 默认」契约；
-    // 方案批准的宿主关停会剥除会话值，回落不会复活已退出的模式）。
-    const effectivePureChatMode = config.pureChatMode ?? sessionForSend.pureChatMode
-    const effectivePromptFeatures = effectivePureChatMode
-      ? []
-      : (config.promptFeatures ?? sessionForSend.promptFeatures)
+    const effectivePromptFeatures = config.promptFeatures ?? sessionForSend.promptFeatures
     // 执行模式轴单独回落：显式声明覆盖会话粘性，省略则沿用会话当前值。
-    const effectiveExecutionModes = effectivePureChatMode
-      ? []
-      : resolveHookExecutionModes({
-          executionModes: config.executionModes,
-          session: sessionForSend,
-        })
+    const effectiveExecutionModes = resolveHookExecutionModes({
+      executionModes: config.executionModes,
+      session: sessionForSend,
+    })
 
     prepareSessionStreamStart(memberId, {
       // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
@@ -401,64 +389,14 @@ export function createHookSendTask(
         spaceSelectionApi: rendererIpc,
       })
       assertPreparing()
-      // 环境回合上下文冻结:hook 发送与 composer 同协议(此前 hook 路径从不冻结,
-      // anchors 永远到不了 hook 会话——包括片8的项目根 anchors)。peek 必须在
-      // prepareWorkspaceForOutboundMessage 之后:新会话的 root 此刻才注册进 main。
-      let effectiveMessages = requestPayload
-      let turnContextReceipt: LooseOptional<ContextDeltaReceipt>
-      try {
-        const snapshot = await ports.peekTurnContext({
-          sessionId: memberId,
-          space: sessionForSend.space,
-        })
-        assertPreparing()
-        const freeze = freezeTurnContextForSend({
-          snapshot: toNullable(snapshot),
-          dismissedDeltaIds: [],
-          space: sessionForSend.space,
-          contextViewId: toNullable(sessionForSend.contextView?.id),
-          history: targetSession.messages,
-          messageId: userMessage.id,
-        })
-        if (freeze) {
-          // 纯文本 hook 消息没有预构建 serialized——冻结块要进 textBlocks 必须先补一份,
-          // 否则 applyTurnContextFreezeToMessage 只挂 receipt 丢正文块。
-          const baseMessage = userMessage.serialized
-            ? userMessage
-            : {
-                ...userMessage,
-                serialized: {
-                  role: 'user' as const,
-                  textBlocks: [messageText],
-                  toolCalls: [],
-                },
-              }
-          const frozenMessage = applyTurnContextFreezeToMessage(baseMessage, freeze)
-          updateChatSession(memberId, (session) => ({
-            ...session,
-            messages: session.messages.map((message) =>
-              message.id === frozenMessage.id ? frozenMessage : message
-            ),
-          }))
-          effectiveMessages = serializeMessages(
-            nextMessages.map((message) =>
-              message.id === frozenMessage.id ? frozenMessage : message
-            )
-          )
-          turnContextReceipt = freeze.turnContext.receipt
-        }
-      } catch {
-        // arch-guard:silent-catch-ok 冻结失败不阻塞发送(退回无环境块,与旧行为一致)。
-      }
       assertPreparing()
       await ports.sendChat({
         hookSubmission: event.hookSubmission,
         sessionId: memberId,
         workspaceRoot: event.workspaceRoot?.trim() || sessionForSend.rootPath || undefined,
-        messages: effectiveMessages,
+        messages: requestPayload,
         locale,
         space: sessionForSend.space,
-        pureChatMode: effectivePureChatMode,
         executionModes: isSystemSpace
           ? effectiveExecutionModes.filter((mode) => mode !== 'goal')
           : effectiveExecutionModes,
@@ -469,7 +407,6 @@ export function createHookSendTask(
         reasoningLevel: config.reasoningLevel,
         promptFeatures: effectivePromptFeatures,
         selectedSkillIds: config.selectedSkillIds,
-        turnContextReceipt: toNullable(turnContextReceipt),
       })
       updateChatSession(memberId, (session) =>
         ownsSubmission(session)
@@ -599,28 +536,6 @@ export function useChatGatewayBridges({
     }
   )
 
-  /** 显式转交入口：`context:handoff` 与开发 hook 共用，批准/拒绝走同一链路。 */
-  const handleHookArmHandoff = useMemoizedFn((event: ChatHookArmHandoffEvent): void => {
-    const sessionId = event.sessionId.trim()
-    if (!sessionId) return
-    const armed = forceArmHandoffSuggestionForSession(sessionId, locale)
-    if (!armed)
-      log.debug('explicit handoff request ignored: target is unavailable or settled', { sessionId })
-  })
-
-  /** hook resolve_handoff：等价点击当前布防卡的「开新会话续跑/暂不」——复用卡片同一解析端口。 */
-  const handleHookResolveHandoff = useMemoizedFn((event: ChatHookResolveHandoffEvent): void => {
-    const sessionId = event.sessionId.trim()
-    if (!sessionId) return
-    const session = getChatState().sessions.find((entry) => entry.id === sessionId)
-    const cardId = session?.runtime.handoffSuggestion.armedCardId
-    if (!cardId) {
-      log.warn('hook resolve handoff: no armed handoff card', { sessionId })
-      return
-    }
-    handoffSuggestionResolvePort.resolve({ sessionId, cardId, approved: event.approved })
-  })
-
   useEffect(() => {
     if (!isDiskSessionHydrated) return
 
@@ -675,19 +590,13 @@ export function useChatGatewayBridges({
 
   useEffect(() => {
     if (!isDiskSessionHydrated) return
-    const unsubscribeArm = rendererIpc.chat.onHookArmHandoff(handleHookArmHandoff)
-    const unsubscribeResolve = rendererIpc.chat.onHookResolveHandoff(handleHookResolveHandoff)
     const unsubscribeConfirm = rendererIpc.chat.onHookResolveConfirmation(
       handleHookResolveConfirmation
     )
     return () => {
-      unsubscribeArm()
-      unsubscribeResolve()
       unsubscribeConfirm()
     }
   }, [
-    handleHookArmHandoff,
-    handleHookResolveHandoff,
     handleHookResolveConfirmation,
     isDiskSessionHydrated,
   ])

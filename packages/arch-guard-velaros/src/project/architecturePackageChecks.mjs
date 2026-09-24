@@ -598,7 +598,7 @@ function checkPackageSourceImports(packageContext, report) {
         relativeAgentRuntimePath === 'config.ts'
       ) {
         sourceSection.add(
-          `${file}: Desktop settings schema/normalization belongs in src/main/config, not @velaros-ai/agent.`
+          `${file}: Desktop settings schema/normalization belongs in src/main/platform/config, not @velaros-ai/agent.`
         )
       }
 

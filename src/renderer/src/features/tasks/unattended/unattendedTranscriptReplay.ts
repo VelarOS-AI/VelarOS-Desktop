@@ -79,7 +79,6 @@ export function unattendedTranscriptToWorkerThread(
     workspaceTarget: null,
     dag: null,
     subagentType: null,
-    customAgentName: null,
     mode: null,
     model: null,
     startedAt: transcript.startedAt,

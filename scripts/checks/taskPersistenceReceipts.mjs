@@ -11,15 +11,13 @@ import { AgentScheduledTaskRunner } from '../../src/mods/scheduled-tasks/main/ru
 import { ScheduledTaskService } from '../../src/mods/scheduled-tasks/main/runtime/ScheduledTaskService'
 import { ScheduledTaskTranscriptFileStore } from '../../src/mods/scheduled-tasks/main/storage/ScheduledTaskTranscriptStore'
 import { FlaggedTaskRepository } from '../../src/mods/flagged-tasks/main/storage/FlaggedTaskRepository'
-import { storagePathService } from '../../src/main/storage/core/PathService'
-import { ChatStateStore } from '../../src/main/storage/chat/StateStore'
-import { SidecarChannelRouter } from '../../src/sidecar-host/SidecarChannelRouter'
+import { storagePathService } from '../../src/main/platform/bootstrap/assembly/SharedResources'
+import { assembleChatHistory } from '../../src/main/platform/bootstrap/assembly/ConversationAssembly'
 import { createSession } from '../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { serializeSessionForDiskSnapshot } from '../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
-import { IpcChannel } from '@velaros/ipc'
 
 const notifications = []
-mock.module('../../src/main/ipc/TypedIpc', () => ({
+mock.module('../../src/main/platform/adapters/ipc/IpcTransport', () => ({
   typedIpc: { renderer: { broadcast: (_channel, payload) => notifications.push(payload) } },
 }))
 const { FlaggedTaskService } =
@@ -281,22 +279,13 @@ check('文件转录 owner 仅在成功保存后返回 committed，写入失败�
   assert.deepEqual(store.save(failed), { status: 'not-committed', reason: 'write-failed' })
 })
 
-check('Sidecar 仅将 committed 保存回成成功，已关闭会话的保存给出本地化错误', async () => {
-  const chatStateStore = new ChatStateStore()
-  const router = new SidecarChannelRouter({ chatStateStore, chatExecution: {}, projectRead: {} })
-  const sessionId = 'sidecar-commit'
-  const payload = {
-    sessionId,
-    snapshot: serializeSessionForDiskSnapshot(createSession({ id: sessionId })),
-  }
-  assert.equal(await router.dispatch(IpcChannel.Chat_SaveSessionState, payload), null)
-  await chatStateStore.deleteSession(sessionId)
-  await assert.rejects(router.dispatch(IpcChannel.Chat_SaveSessionState, payload), (error) => {
-    assert.equal(error.code, 'STORAGE_WRITE_FAILED')
-    assert.equal(error.context.userMessage.key, 'errors.storage.streamRecoveryUnavailable')
-    assert.equal(error.context.reason, 'not-applied')
-    return true
-  })
+check('聊天保存仅在成功提交后返回 committed，已删除会话拒绝迟到写入', async () => {
+  const store = assembleChatHistory().chatStateStore
+  const sessionId = 'desktop-commit'
+  const snapshot = serializeSessionForDiskSnapshot(createSession({ id: sessionId }))
+  assert.deepEqual(await store.saveSession(sessionId, snapshot), committed)
+  await store.deleteSession(sessionId)
+  assert.deepEqual(await store.saveSession(sessionId, snapshot), { status: 'not-committed', reason: 'not-applied' })
 })
 
 check('Scheduled 最终转录写入失败不确认 WAL，陈旧 finishedAt 不能伪装成功', async () => {

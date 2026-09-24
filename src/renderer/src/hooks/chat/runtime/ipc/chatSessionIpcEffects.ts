@@ -1,4 +1,4 @@
-import type { ChatSessionSearchResultGroup } from '@velaros-ai/agent/protocol'
+import type { ChatSessionSearchRequest, ChatSessionSearchResultGroup } from '@velaros/ipc'
 import { Result } from '@velaros-ai/core/result'
 
 import { rendererIpc } from '@/ipc'
@@ -13,11 +13,9 @@ export async function terminateSessionBackgroundTasks(sessionId: string): Promis
   return result.terminatedCount
 }
 
-export async function searchChatSessions(input: {
-  query: string
-  kinds: Array<'chat'>
-  limit?: number
-}): Promise<ChatSessionSearchResultGroup[]> {
+export async function searchChatSessions(
+  input: ChatSessionSearchRequest
+): Promise<ChatSessionSearchResultGroup[]> {
   const result = Result.unwrap(await rendererIpc.chat.searchSessions(input))
   return result.groups
 }

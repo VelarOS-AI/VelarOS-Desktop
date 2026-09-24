@@ -6,19 +6,13 @@
     "tsBuildInfoFile": "../../.velaros/workspace/typecheck/node-core.tsbuildinfo"
   },
   "include": [
-    "../../src/types/velaros-globals.d.ts",
-    "../../src/types/bun-sqlite.d.ts",
+    "../../src/main/platform/application/**/*.ts",
+    "../../src/main/platform/domain/**/*.ts",
+    "../../src/main/platform/infrastructure/**/*.ts",
+    "../../src/main/platform/utils/**/*.ts",
     "../../src/shared/**/*.ts",
     "../../packages/ipc/src/**/*.ts",
-    "../../src/main/account/**/*.ts",
-    "../../src/main/analytics/**/*.ts",
-    "../../src/main/config/**/*.ts",
-    "../../src/main/feedback/**/*.ts",
-    "../../src/main/knowledge/**/*.ts",
-    "../../src/main/model/**/*.ts",
-    "../../src/main/resources/**/*.ts",
-    "../../src/main/security/**/*.ts",
-    "../../src/main/storage/**/*.ts",
-    "../../src/main/updates/**/*.ts"
+    "../../src/types/velaros-globals.d.ts",
+    "../../src/types/bun-sqlite.d.ts"
   ]
 }

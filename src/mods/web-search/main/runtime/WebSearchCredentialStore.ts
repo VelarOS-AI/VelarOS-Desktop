@@ -2,7 +2,7 @@ import { AppError } from '@velaros-ai/core/error'
 
 import { type WebSearchProviderId, WebSearchProviderIds } from '@velaros/ipc'
 
-import type { SecureStorageAdapter } from '../../../../main/storage/core/SecureStorage'
+import { type SecureStorageApi } from '../../../../main/platform/infrastructure/storage/FileSecureStorage'
 import { WebSearchCredentialSettingKeys, WebSearchModId } from '../../contracts'
 
 /** Web Search 对宿主配置的最小需求；不把 ConfigService 的完整返回模型泄漏进 Mod。 */
@@ -29,7 +29,7 @@ function readEncryptedValue(
 export class WebSearchCredentialStore {
   public constructor(
     private readonly configService: WebSearchModSettingsPort,
-    private readonly secureStorage: SecureStorageAdapter
+    private readonly secureStorage: SecureStorageApi
   ) {}
 
   public read(provider: WebSearchProviderId): string {

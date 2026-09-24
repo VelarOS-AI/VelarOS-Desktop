@@ -4,7 +4,7 @@
 
 ## 总原则
 
-- `src/main/bootstrap/**` 只做对象图装配和生命周期（`Composition.ts` 顶层编排器 + `composition/<domain>.ts` 每域一装配文件）。
+- `src/main/platform/bootstrap/**` 只做对象图装配和生命周期；`assembly/Composition.ts` 是顶层编排器。
 - `src/main/**` 只保留 Electron Host 侧的 Agent/Kernel/chat/execution/security/storage、通用资源插件
   安装器、Mod Loader 与跨 Mod 组合；官方业务在 `src/mods/<id>/**`。
 - `src/devtools/agent-lab/**` 是真实任务审计与显式单案例复跑在本仓的薄接入（能力在 Platform 的 `@velaros-ai/agent-lab` 包里）；`src/main/hooks/**` 与 `scripts/tools/velar-hooks.mjs` 提供受控的 headless 驱动入口。它们是验证与控制面，不属于产品 Workbench 编辑器实现。
@@ -25,8 +25,8 @@
 ## IPC
 
 - IPC channel 只在 `packages/ipc/src/channels.ts` 定义，并通过 `@velaros/ipc` 引用。
-- 单一空间 IPC 就地放在 `src/main/*/Ipc.ts`；跨空间桌面编排统一收口在 `src/main/desktop/Ipc.ts`。
-- 通用基类是 `src/main/ipc/Base.ts`，底层注册使用 `@electron-toolkit/typed-ipc`。
+- IPC 跟随职责归属：应用工作区与附件由新根独立注册，浏览器、项目、系统由对应 Mod 主进程模块持有，Mod 管理由 `src/main/kernel/Ipc.ts` 持有。
+- 通用基类是 `src/main/platform/ipc/index.ts`，注册与释放由 `IpcTransport` 持有。
 - preload 侧走手写窄桥 `src/preload/IpcBridge.ts`，不用 `@electron-toolkit/preload`（其通用 `electronAPI` 暴露裸 `ipcRenderer`，绕过 channel 白名单；`architectureIpcChecks.mjs` 拦回潮）。
 - 新增 IPC handler 不写进 service；service 只暴露可单测方法。
 - preload 只做安全桥接，不承载业务规则。
@@ -36,13 +36,13 @@
 按能力就地组织（全部在 `src/main/` 下）：
 
 ```text
-src/main/chat/
-src/main/config/
-src/main/execution/
-src/main/knowledge/
-src/main/model/
+src/main/platform/application/
+src/main/platform/config/
+src/main/legacy/execution/
+src/main/legacy/knowledge/
+src/main/platform/model/
 src/main/tools/
-src/main/security/
+src/main/platform/permissions/
 src/main/storage/
 src/main/kernel/
 src/mods/<id>/
@@ -122,7 +122,7 @@ Model 的 renderer/browser 面由 `@velaros-ai/model/contracts` 与
 Capabilities 包采用显式的跨环境入口。renderer、`src/shared` 与 renderer IPC
 必须从 `@velaros-ai/project/contracts`、`@velaros-ai/browser/core/contracts`、
 `@velaros-ai/system/contracts` 读取类型和纯 helper；系统路径兼容逻辑使用
-`@velaros-ai/system/platform-compatibility`。这些区域不得导入三个包的 Node-capable
+`@velaros-ai/core/platform`。这些区域不得导入三个包的 Node-capable
 根入口，架构门禁会直接拒绝回退。Electron main 按需使用根入口完成宿主装配。
 
 Memory 与 Knowledge 同样把跨进程 DTO 放在
@@ -152,7 +152,7 @@ IPC 不得依赖会加载存储、向量库或 Node 内建模块的根入口。
 
 ## Storage
 
-`src/main/storage/core/**` 只放数据库、路径、HTTP、shell env、singleton 等基础设施。Feature storage 跟随 feature 或 package 归属：workspace storage 在 `src/main/workspace/storage/**`，memory/knowledge storage 由已发布的 `@velaros-ai/memory` 与 `@velaros-ai/memory/knowledge` 包提供；Desktop 只保留宿主接线。
+`src/main/platform/storage/` 持有产品目录、数据锁、数据库、凭据后端与快照队列，组合根在 `platform/bootstrap/storage.ts` 注入宿主。HTTP 在 `platform/network/`，登录 Shell 环境由当前 Platform Shell 提供。领域文件访问由实际 owner 持有；项目持久化与临时 Git 文件在 `src/mods/project/main/storage/`，memory/knowledge 使用所属包的运行时。
 
 ## Shared
 

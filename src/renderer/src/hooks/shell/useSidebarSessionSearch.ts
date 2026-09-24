@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { normalizeSessionSearchText } from '@velaros-ai/agent/chat'
-import type { ChatSessionSearchResultGroup } from '@velaros-ai/agent/protocol'
+import { normalizeSearchText } from '@shared/chat/searchText'
+import type { ChatSessionSearchResultGroup } from '@velaros/ipc'
 import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 
 import type { ChatSessionListItem } from '@hooks/chat'
 import { searchChatSessions } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useTimerScope } from '@hooks/generic'
 import { getSidebarSessionDisplayTitle } from '@/components/shell/sidebar/sidebarSessionList.shared'
-import type { PageSessionKind } from '@/config/pages.config'
 
 const SearchDebounceMs = 250
 
@@ -30,7 +29,6 @@ interface UseSidebarSessionSearchLabels {
 interface UseSidebarSessionSearchOptions extends UseSidebarSessionSearchLabels {
   open: boolean
   sessions: ChatSessionListItem[]
-  sessionKind: PageSessionKind
 }
 
 interface UseSidebarSessionSearchResult {
@@ -46,7 +44,6 @@ interface UseSidebarSessionSearchResult {
 export function useSidebarSessionSearch({
   open,
   sessions,
-  sessionKind,
   chatFallbackTitle,
   chatKindLabel,
 }: UseSidebarSessionSearchOptions): UseSidebarSessionSearchResult {
@@ -54,7 +51,7 @@ export function useSidebarSessionSearch({
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [remoteGroups, setRemoteGroups] = useState<ChatSessionSearchResultGroup[]>([])
-  const normalizedQuery = useMemo(() => normalizeSessionSearchText(query), [query])
+  const normalizedQuery = useMemo(() => normalizeSearchText(query), [query])
   const hasContentQuery = !isBlank(normalizedQuery)
 
   const localResults = useMemo<SidebarSessionSearchResult[]>(
@@ -64,7 +61,7 @@ export function useSidebarSessionSearch({
           const title = getSidebarSessionDisplayTitle(session, {
             chat: chatFallbackTitle,
           })
-          const searchableText = normalizeSessionSearchText(
+          const searchableText = normalizeSearchText(
             [
               title,
               session.workspaceTitle,
@@ -122,7 +119,6 @@ export function useSidebarSessionSearch({
     const lease = timers.after(SearchDebounceMs, () => {
       void searchChatSessions({
         query: query.trim(),
-        kinds: [sessionKind],
         limit: hasContentQuery ? 50 : undefined,
       })
         .then((groups) => {
@@ -141,7 +137,7 @@ export function useSidebarSessionSearch({
       cancelled = true
       lease.cancel()
     }
-  }, [hasContentQuery, open, query, sessionKind, timers])
+  }, [hasContentQuery, open, query, timers])
 
   return {
     query,

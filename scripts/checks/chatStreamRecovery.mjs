@@ -5,12 +5,9 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import {
-  StreamRecoveryStore,
-  listStreamRecoveryPaths,
-} from '../../src/main/storage/chat/StreamRecoveryStore'
-import { ChatStateStore } from '../../src/main/storage/chat/StateStore'
-import { storagePathService } from '../../src/main/storage/core/PathService'
+import { StreamRecoveryStore } from '../../src/main/platform/application/state/StreamRecoveryStore'
+import { assembleChatHistory } from '../../src/main/platform/bootstrap/assembly/ConversationAssembly'
+import { storagePathService } from '../../src/main/platform/bootstrap/assembly/SharedResources'
 import { ChatStreamProjectionCheckpoint } from '../../src/renderer/src/hooks/chat/runtime/models/ChatStreamProjectionCheckpoint'
 import { ChatStreamIngressOrder } from '../../src/renderer/src/hooks/chat/runtime/models/ChatStreamIngressOrder'
 import { createDesktopChatStreamPacer } from '../../src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
@@ -34,14 +31,11 @@ const pathOf = (id) => join(storagePathService.getSessionArchivePath(id), fileNa
 const createRecovery = () =>
   new StreamRecoveryStore({
     pathOf,
-    listPaths: () =>
-      listStreamRecoveryPaths(storagePathService.getChatSessionsPath(), fileName, (error) =>
-        errors.push(error)
-      ),
+    sessionsRoot: () => storagePathService.getChatSessionsPath(),
     reportError: (error) => errors.push(error),
     batchDelayMs: 60_000,
   })
-const store = new ChatStateStore()
+const store = assembleChatHistory().chatStateStore
 const terminal = { type: 'end' }
 const visibleText = (session) =>
   session.messages
@@ -54,7 +48,7 @@ async function persistOperations(recovery, operations) {
   await recovery.flush()
   return (await settled).map((result) => {
     if (result.status === 'rejected') throw result.reason
-    return result.value
+    return typeof result.value === 'number' ? result.value : result.value.sequence
   })
 }
 function createProjection(initialSession) {
@@ -126,8 +120,8 @@ check(
     const recovery = createRecovery()
     await persistOperations(recovery, [
       recovery.start(id),
-      recovery.appendDelta(id, fullText),
-      recovery.appendEvent(id, terminal),
+      recovery.recordDelta(id, fullText),
+      recovery.recordEvent(id, terminal),
     ])
     const live = createProjection(createSession({ id }))
     live.pacer.enqueueText(id, 1, fullText)
@@ -144,7 +138,7 @@ check(
     })
     live.pacer.clearSession(id) // 模拟 renderer 退出；只有已保存投影可以带到新进程。
 
-    const diskEntry = (await new ChatStateStore().loadAllSessions()).find(
+    const diskEntry = (await assembleChatHistory().chatStateStore.loadAllSessions()).find(
       (entry) => entry.sessionId === id
     )
     assert.ok(diskEntry)
@@ -184,7 +178,7 @@ check(
       (
         await persistOperations(freshRecovery, [
           freshRecovery.start(id),
-          freshRecovery.appendDelta(id, 'next'),
+          freshRecovery.recordDelta(id, 'next'),
         ])
       )[1],
       3
@@ -238,14 +232,14 @@ check('非法 ack 不毒化 writer；后台 run 确认不能跨过未持久化�
   const recovery = createRecovery()
   await persistOperations(recovery, [
     recovery.start(id),
-    recovery.appendDelta(id, 'old'),
-    recovery.appendEvent(id, terminal),
+    recovery.recordDelta(id, 'old'),
+    recovery.recordEvent(id, terminal),
   ])
   await assert.rejects(recovery.acknowledge(id, 100))
   const [boundary] = await persistOperations(recovery, [
     recovery.start(id),
-    recovery.appendDelta(id, 'new'),
-    recovery.appendEvent(id, terminal),
+    recovery.recordDelta(id, 'new'),
+    recovery.recordEvent(id, terminal),
   ])
   assert.equal(boundary, 2)
   await recovery.acknowledge(id, 4, boundary)
@@ -259,7 +253,7 @@ check('非法 ack 不毒化 writer；后台 run 确认不能跨过未持久化�
 check('宿主重启保留完整行，截断尾行只报告并显式中断旧运行', async () => {
   const id = 'torn-tail'
   const recovery = createRecovery()
-  await persistOperations(recovery, [recovery.start(id), recovery.appendDelta(id, 'durable')])
+  await persistOperations(recovery, [recovery.start(id), recovery.recordDelta(id, 'durable')])
   await writeFile(pathOf(id), `${await readFile(pathOf(id), 'utf8')}{"kind":"delta"`, 'utf8')
   const fresh = createRecovery()
   const [snapshot] = await fresh.getSnapshots([{ sessionId: id }])
@@ -277,11 +271,11 @@ check('删除等待 writer/load 收敛，迟到 start/read 不复活；显式新
   const rejected = assert.rejects(pending)
   await recovery.closeSession(id)
   await rejected
-  assert.throws(() => recovery.start(id))
+  await assert.rejects(recovery.start(id))
   assert.deepEqual(await recovery.getSnapshots([{ sessionId: id }]), [])
   await assert.rejects(readFile(pathOf(id)), { code: 'ENOENT' })
   recovery.reopenSession(id)
-  await persistOperations(recovery, [recovery.start(id), recovery.appendDelta(id, 'new task')])
+  await persistOperations(recovery, [recovery.start(id), recovery.recordDelta(id, 'new task')])
   await recovery.closeSession(id)
 })
 
@@ -290,8 +284,8 @@ check('损坏的单个目录不阻断健康日志；持久化失败诚实拒绝'
   const recovery = createRecovery()
   await persistOperations(recovery, [
     recovery.start(id),
-    recovery.appendDelta(id, 'healthy'),
-    recovery.appendEvent(id, terminal),
+    recovery.recordDelta(id, 'healthy'),
+    recovery.recordEvent(id, terminal),
   ])
   const malformed = join(storagePathService.getChatSessionsPath(), 'bad-member')
   await mkdir(malformed, { recursive: true })
@@ -302,12 +296,12 @@ check('损坏的单个目录不阻断健康日志；持久化失败诚实拒绝'
   await writeFile(blocked, 'not a directory')
   const failed = new StreamRecoveryStore({
     pathOf: () => join(blocked, 'journal'),
-    listPaths: async () => [],
+    sessionsRoot: () => join(root, 'no-recovery-sessions'),
     reportError: (error) => errors.push(error),
   })
   const result = Promise.allSettled([
     failed.start('blocked'),
-    failed.appendDelta('blocked', 'never confirmed'),
+    failed.recordDelta('blocked', 'never confirmed'),
   ])
   await assert.rejects(failed.flush())
   assert.ok((await result).every((entry) => entry.status === 'rejected'))

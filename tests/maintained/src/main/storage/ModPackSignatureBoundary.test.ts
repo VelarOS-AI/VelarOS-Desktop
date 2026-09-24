@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { DesktopAgentModPackStore } from '../../../../../src/main/storage/kernel/AgentModPackStore'
+import { DesktopAgentModPackStore } from '../../../../../src/main/kernel/storage/AgentModPackStore'
 import {
   BuiltinModSignatureRevocations,
   canonicalizeModSignaturePayload,
@@ -26,7 +26,7 @@ import {
   parseModSignatureRevocationList,
   type TrustedModSigningKey,
   verifyModSignature,
-} from '../../../../../src/main/storage/kernel/ModSignature'
+} from '../../../../../src/main/kernel/storage/ModSignature'
 
 const ManifestFileName = 'velaros.mod.json'
 

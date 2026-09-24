@@ -1,8 +1,8 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type { WorkspaceRootService } from '@main/host/workspaces/WorkspaceBindingService'
 import {
   isEmpty,
   isFalse,
@@ -226,7 +226,7 @@ class WorkspaceDomainService {
     private readonly commandRunner: CommandRunner,
     private readonly gitStore: GitStore,
     private readonly kernelRegistry: ProjectKernelRegistry,
-    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly workspaceRootService: WorkspaceRootServiceApi,
     private readonly txPreviewCache: WorkspaceTransactionPreviewCache,
     private readonly snapshotService: WorkspaceSnapshotService,
     private readonly notifyWorkspaceFilesChanged?: NotifyWorkspaceFilesChanged,

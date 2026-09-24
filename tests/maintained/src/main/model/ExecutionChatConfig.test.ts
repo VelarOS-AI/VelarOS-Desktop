@@ -3,13 +3,13 @@ import { test } from 'node:test'
 
 import type {
   ChatProviderId,
-  ModelAdapterRegistryPort,
+  ModelAdapterRegistryApi,
   ProviderScriptManifest,
 } from '@velaros-ai/model'
 
 import type { ChatConfig, SystemConfig } from '@velaros/ipc'
 
-import { createExecutionChatConfigResolver } from '../../../../../src/main/model/ExecutionChatConfig'
+import { createExecutionChatConfigResolver } from '../../../../../src/main/platform/domain/rules/ModelExecutionChatConfig'
 import { createTestModelProviderCollection } from './modelProviderFixture'
 
 const FixtureProvider = 'fixture-provider' as ChatProviderId
@@ -53,7 +53,7 @@ const systemConfig = {
 function createResolver() {
   const registry = {
     supportsProvider: (provider: ChatProviderId) => provider === ProviderManifest.id,
-  } as Pick<ModelAdapterRegistryPort, 'supportsProvider'>
+  } as Pick<ModelAdapterRegistryApi, 'supportsProvider'>
   return createExecutionChatConfigResolver(
     registry,
     createTestModelProviderCollection([ProviderManifest])

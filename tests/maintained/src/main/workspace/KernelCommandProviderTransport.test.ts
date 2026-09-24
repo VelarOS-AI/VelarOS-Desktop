@@ -6,10 +6,10 @@ import { test } from 'node:test'
 
 import { spyOn } from 'bun:test'
 
-import { CommandHelper } from '@main/host/commands/CommandHelper'
-import { CommandVerification } from '@main/host/commands/CommandVerification'
-import { systemCommandJournalStore } from '@main/host/commands/Journal'
-import { shellEnvService } from '@main/storage/core/ShellEnv'
+import { CommandProcessRunner } from '@main/kernel/commands/ProcessRunner'
+import type { CommandShellResolver } from '@main/kernel/commands/ProcessRunner'
+import { systemCommandJournalStore } from '@main/kernel/commands/Journal'
+import { shellEnvironment } from '../../../../../src/main/platform/bootstrap/assembly/SharedResources'
 import { ProjectKernelRegistry } from '@mods/project/main/domain/KernelRegistry'
 import { WorkspaceTransactionPreviewCache } from '@mods/project/main/domain/PreviewCache'
 import { WorkspacePaths } from '@mods/project/main/Paths'
@@ -76,35 +76,34 @@ void test('registered Project provider retains structured input and truncated ou
   }
 })
 
-class StdinFixtureHelper extends CommandHelper {
-  override async getShellSpec(
-    _command: string,
-    _shellPath?: string,
-    env: NodeJS.ProcessEnv = process.env
-  ): ReturnType<CommandHelper['getShellSpec']> {
-    return {
-      file: process.execPath,
-      args: [
-        '-e',
-        `process.stdin.setEncoding('utf8');let input='';process.stdin.on('data',chunk=>input+=chunk);process.stdin.on('end',()=>process.stdout.write(JSON.stringify({input,override:process.env.VELAROS_TRANSPORT_OVERRIDE,inherited:process.env.VELAROS_TRANSPORT_INHERITED,removed:process.env.VELAROS_TRANSPORT_REMOVED})))`,
-      ],
-      env,
-      shell: {
-        kind: 'posix',
-        name: '标准输入测试',
-        shellPath: process.execPath,
-        args: ['-e'],
-        readiness: 'ready',
-        version: null,
-        recommendation: null,
-      },
-    }
+const stdinFixtureShell: CommandShellResolver = async (
+  _command: string,
+  _shellPath?: string,
+  env: NodeJS.ProcessEnv = process.env
+) => {
+  return {
+    file: process.execPath,
+    args: [
+      '-e',
+      `process.stdin.setEncoding('utf8');let input='';process.stdin.on('data',chunk=>input+=chunk);process.stdin.on('end',()=>process.stdout.write(JSON.stringify({input,override:process.env.VELAROS_TRANSPORT_OVERRIDE,inherited:process.env.VELAROS_TRANSPORT_INHERITED,removed:process.env.VELAROS_TRANSPORT_REMOVED})))`,
+    ],
+    env,
+    shell: {
+      env: { ...process.env },
+      kind: 'posix',
+      name: '标准输入测试',
+      shellPath: process.execPath,
+      args: ['-e'],
+      readiness: 'ready',
+      version: null,
+      recommendation: null,
+    },
   }
 }
 
 void test('registered provider reaches a real child with Unicode stdin, EOF and merged environment', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-kernel-command-pipe-'))
-  const environment = spyOn(shellEnvService, 'getShellEnv').mockResolvedValue({
+  const environment = spyOn(shellEnvironment, 'getEnvironment').mockResolvedValue({
     ...process.env,
     VELAROS_TRANSPORT_OVERRIDE: 'before',
     VELAROS_TRANSPORT_INHERITED: '保留',
@@ -116,9 +115,10 @@ void test('registered provider reaches a real child with Unicode stdin, EOF and 
   )
   try {
     const runner = new CommandRunner(
-      new StdinFixtureHelper(),
       createPaths(root),
-      new CommandVerification()
+      undefined,
+      undefined,
+      new CommandProcessRunner(stdinFixtureShell)
     )
     const kernel = await createKernel(root, runner)
     for (const stdin of ['', '路径/中文.ts\0literal\\n🙂\r\n']) {

@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { userFacingError } from '@shared/errors/UserFacingError'
 
-import type { PeerApprovalRequest, PeerCoordinationService } from '../../../chat/PeerCoordination'
+import type { PeerApprovalRequest, PeerCoordinationApi } from '../../../platform/adapters/hooks/PeerCoordinationService'
 import { renderParameterDescription as parameterDescription } from '../../ToolDescription'
 import { defineVelaTool, type ToolContext } from '../../ToolTypes'
 
@@ -25,13 +25,13 @@ import { defineVelaTool, type ToolContext } from '../../ToolTypes'
  */
 
 /** 同伴面服务的运行期句柄；由装配根在工具注册前注入（工具不自己拿主进程单例）。 */
-let peerCoordination: Nullable<PeerCoordinationService> = null
+let peerCoordination: Nullable<PeerCoordinationApi> = null
 
-function setPeerCoordinationService(service: PeerCoordinationService): void {
+function setPeerCoordinationService(service: PeerCoordinationApi): void {
   peerCoordination = service
 }
 
-function requirePeerCoordination(): PeerCoordinationService {
+function requirePeerCoordination(): PeerCoordinationApi {
   if (!peerCoordination)
     throw userFacingError(
       'UNAVAILABLE',
@@ -118,11 +118,14 @@ const sendPeerMessage = defineVelaTool<z.input<typeof sendPeerMessageSchema>>({
   permissions: [],
   isConcurrencySafe: () => false,
   execute: async (input, ctx) =>
-    requirePeerCoordination().sendPeerMessage({
-      fromSessionId: ctx.sessionId,
-      toSessionId: input.to_session_id,
-      message: input.message,
-    }),
+    requirePeerCoordination().sendPeerMessage(
+      {
+        fromSessionId: ctx.sessionId,
+        toSessionId: input.to_session_id,
+        message: input.message,
+      },
+      { assertCurrent: () => ctx.abortSignal.throwIfAborted() }
+    ),
 })
 
 const spawnMemberSchema = z.object({
@@ -216,7 +219,8 @@ const spawnMember = defineVelaTool<z.input<typeof spawnMemberSchema>>({
   examples: [
     {
       purpose: '这次迁移要改 40 多个文件，想开一条并行会话专门跑测试与回归，您可以随时接手。',
-      initial_task: '在当前工作区跑完整测试套件，逐个记录失败用例与根因，有结论就用 peer:send 告诉我。',
+      initial_task:
+        '在当前工作区跑完整测试套件，逐个记录失败用例与根因，有结论就用 peer:send 告诉我。',
     },
   ],
   notes: [
@@ -229,12 +233,15 @@ const spawnMember = defineVelaTool<z.input<typeof spawnMemberSchema>>({
   isConcurrencySafe: () => false,
   execute: async (input, ctx) => {
     ctx.abortSignal.throwIfAborted()
-    return requirePeerCoordination().spawnMember({
-      fromSessionId: ctx.sessionId,
-      purpose: input.purpose,
-      initialTask: input.initial_task,
-      requestApproval: createCardApproval(ctx),
-    })
+    return requirePeerCoordination().spawnMember(
+      {
+        fromSessionId: ctx.sessionId,
+        purpose: input.purpose,
+        initialTask: input.initial_task,
+        requestApproval: createCardApproval(ctx),
+      },
+      { assertCurrent: () => ctx.abortSignal.throwIfAborted() }
+    )
   },
 })
 

@@ -1,11 +1,9 @@
 import { DesktopModSettingsSections } from '@mods/rendererCatalog'
-import { SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 
 import { ModelSettingsSection } from '../model/ModelSettingsSection'
 import { AppResourcePluginMarketplacePanel } from '../sections/AppResourcePluginMarketplacePanel'
 import { PermissionsSettingsSection } from '../sections/PermissionsSettingsSection'
 import { PreferencesSettingsSection } from '../sections/PreferencesSettingsSection'
-import { ToolSettingsPanel } from '../sections/ToolSettingsPanel'
 
 import {
   defineSettingsContribution,
@@ -52,15 +50,5 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
     id: 'builtin.plugins',
     domain: 'plugins',
     render: () => <AppResourcePluginMarketplacePanel />,
-  }),
-  defineSettingsContribution({
-    id: 'builtin.tools',
-    domain: 'tools',
-    // ToolSettingsPanel 不自带分区外壳，唯一一处需要包一层的内置分区。
-    render: ({ t }) => (
-      <SettingsSection title={t('settings.tabTools')}>
-        <ToolSettingsPanel />
-      </SettingsSection>
-    ),
   }),
 ]

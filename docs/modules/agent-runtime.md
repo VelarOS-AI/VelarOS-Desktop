@@ -1,5 +1,7 @@
 # Agent Runtime
 
+本文说明 `legacy/execution/Runtime.ts` 装配的宿主任务执行栈，当前主聊天链路见 [Platform 接入](../architecture/platform-core-integration.md)。
+
 ## 模块范围
 
 > 包位置提醒：`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/agent`）；
@@ -7,7 +9,7 @@
 
 - Main 宿主装配：`src/main/agent/**`
 - Platform 包：`packages/agent/src/**`
-- 上游：`src/main/execution/**`、`src/main/chat/**`
+- 上游：`src/main/platform/application/runtime/**`、`src/main/platform/application/services/ChatService.ts`
 - 下游：`packages/model`、`src/main/tools`、各 domain/runtime facade
 
 ## 职责
@@ -27,9 +29,9 @@
 
 ## 入口文件
 
-- `src/main/execution/Runtime.ts`：Desktop 宿主装配入口，通过 Platform `createAgentExecutionStack` 配置共享执行栈，再由 `createRunner` 连接宿主端口；`src/main/agent/AgentRunner.ts` 只提供宿主泛型类型。
+- `src/main/legacy/execution/Runtime.ts`：Desktop 宿主装配入口，通过 Platform `createAgentExecutionStack` 配置共享执行栈，再由 `createRunner` 连接宿主端口；宿主执行配置类型统一由 `src/main/agent/DesktopAgentConfig.ts` 提供。
 - `packages/agent/src/agent/runner/AgentExecutionStack.ts`：包内默认装配工厂，配对 ModelRuntime、TurnRunner、RunContext、SoloLoop 及按需启用的 QueryLoop；工具面、治理登记处、提示词策略和执行限制由同一份配置连接。
-- `src/main/chat/SessionExecutionPort.ts`：会话控制面；`SessionExecutionResolver` 只按 folder execution binding 选择 Agent 或原生引擎，统一准入/完成回执、运行状态、交互和取消，各运行时继续拥有队列与恢复状态。
+- `src/main/platform/conversation/impl/SessionExecutionRouter.ts`：会话控制面；`SessionExecutionRouter` 只按 folder execution binding 选择当前 Platform 或原生引擎，统一准入/完成回执、运行状态、交互和取消，各运行时继续拥有队列与恢复状态。
 - `src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
 - `packages/agent/src/agent/run-context/RunContext.ts`：准备 system prompt、turn context 和 coding signals。
 - `@velaros-ai/agent` 的 `ModelRuntime`：由默认执行栈工厂创建；Desktop 向工厂注入 `ModelRuntimeComposition.agentModelRuntime`。
@@ -47,9 +49,9 @@
 
 ## 主流程
 
-`Chat_Send` 在本条 `accepted` 后返回，两类引擎含义一致。`completed` 只属于本条输入的执行收尾，业务成功/失败由原执行流投影；Hook 用真实完成回执开始去重保留期。Platform `ChatKernelSessionBridge.submit` 分开提供两个 Promise，兼容 `send` 仍只等准入；wake 合并与 steer 不合并排队输入的完成回执，排队取消或准备失败必须结清本条回执。
+主聊天的准入、追加输入、取消和流交付由当前 Platform 会话适配持有，详见 [main 目录地图](../../src/main/README.md)。
 
-宿主的 `onAccepted` 回调在准入成功、执行开始前同步触发。Desktop 在这里提交冻结环境上下文的消费游标；准入失败或准入期间取消时保留待投递事件，首轮也不会重复附加已包含在用户消息中的事件。
+下面的执行栈供后台任务及其他宿主调用使用。`Runtime.ts` 注入工具上下文、模型和权限策略，执行服务管理互斥、交互与持久化。
 
 ```text
 ExecutionService / SubAgentDispatcher
@@ -98,7 +100,7 @@ ExecutionService / SubAgentDispatcher
 
 ### 终止、输入与目标收尾
 
-- 执行限制由 Platform `ExecutionLimits.ts` 定义，Desktop 通过 `EnvSchema.ts` 注入覆盖值。默认普通执行墙钟 24 小时、目标执行 7 天、子 Agent 软收尾 4 小时、模型流空闲判死 5 分钟；主/子 Agent 的轮次上限默认均为 `null`。有限轮次配置由 `LoopWindDownGuard` 负责软收尾。
+- 执行限制由 Platform `ExecutionLimits.ts` 定义，Desktop 通过 `legacy/execution/utils.ts` 注入覆盖值。默认普通执行墙钟 24 小时、目标执行 7 天、子 Agent 软收尾 4 小时、模型流空闲判死 5 分钟；主/子 Agent 的轮次上限默认均为 `null`。有限轮次配置由 `LoopWindDownGuard` 负责软收尾。
 - 用户停止主执行后，取消沿父信号传播到子 Agent、工具准备与实际执行。工具前置钩子的等待包含在取消作用域内，审批完成后、工具副作用发生前再次检查取消。
 - 工具操作完成即保留真实结果；结果中间件失败或取消不能改写已发生的副作用。后处理失败单独终止后续执行，迟到转换不能覆盖历史与完成事件。
 - 子 Agent 的取消依据父级与 worker 信号统一收束为 `aborted`。子任务无论成功、失败或取消，已发生的文件修改和待验证状态都回灌父会话。
@@ -194,7 +196,7 @@ ExecutionService / SubAgentDispatcher
 
 ## 常见风险
 
-- Desktop 的 `execution/Runtime.ts` 负责宿主装配；通用 `AgentRunner`、loop 与工具执行机制由 Platform 持有。
+- Desktop 的 `legacy/execution/Runtime.ts` 负责宿主装配；通用 `AgentRunner`、loop 与工具执行机制由 Platform 持有。
 - `ToolContext` 外部形状会影响所有工具，改动要跑 tools/team/agent 相关测试。
 - prompt、role、tool visibility 相互影响，新增工具要同步角色白名单和分类映射。
 - 改 reminder 控制流时不要回退到 loop 体里 `if (hasToolUse) buildXxx() else buildYyy()` 的散落写法；统一走 `tickLoopReminders` 是契约。

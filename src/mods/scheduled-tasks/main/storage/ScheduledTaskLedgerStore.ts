@@ -10,7 +10,7 @@ import { dirname } from 'node:path'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { storagePathService } from '../../../../main/storage/core/PathService'
+import { storagePathService } from '../../../../main/platform/bootstrap/assembly/SharedResources'
 
 const log = Log.tag('ScheduledTaskLedgerStore')
 

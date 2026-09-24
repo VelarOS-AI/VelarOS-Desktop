@@ -6,11 +6,11 @@ import { test } from 'node:test'
 
 import { spyOn } from 'bun:test'
 
-import { CommandHelper } from '@main/host/commands/CommandHelper'
+import type { CommandShellResolver } from '@main/kernel/commands/ProcessRunner'
 import { createSystemOutputDecoder as createCommandOutputDecoder } from '@velaros-ai/system/execution'
-import { CommandProcessRunner } from '@main/host/commands/ProcessRunner'
-import { runCliCommand } from '@main/ports/cli/runner'
-import { shellEnvService } from '@main/storage/core/ShellEnv'
+import { CommandProcessRunner } from '@main/kernel/commands/ProcessRunner'
+import { cliService } from '@main/platform/bootstrap/assembly/Services'
+import { shellEnvironment } from '../../../../../src/main/platform/bootstrap/assembly/SharedResources'
 import { CommandRunner } from '@mods/project/main/project/CommandRunner'
 import { PathResolver } from '@mods/project/main/project/PathResolver'
 import type { WorkspaceProjectCommandOutputEvent } from '@velaros/ipc'
@@ -44,31 +44,35 @@ const timer = setInterval(() => {
 }, 10);
 `
 
-class Utf8CommandHelper extends CommandHelper {
-  constructor(private readonly source = EmitSplitUtf8) {
-    super()
-  }
-  override async getShellSpec(): ReturnType<CommandHelper['getShellSpec']> {
-    return {
-      file: process.execPath,
-      args: ['-e', this.source],
+function utf8Shell(source = EmitSplitUtf8): CommandShellResolver {
+  return async () => ({
+    file: process.execPath,
+    args: ['-e', source],
+    env: { ...process.env },
+    shell: {
       env: { ...process.env },
-      shell: {
-        kind: 'posix',
-        name: '测试执行器',
-        shellPath: process.execPath,
-        args: ['-e'],
-        readiness: 'ready',
-        version: null,
-        recommendation: null,
-      },
-    }
-  }
+      kind: 'posix',
+      name: '测试执行器',
+      shellPath: process.execPath,
+      args: ['-e'],
+      readiness: 'ready',
+      version: null,
+      recommendation: null,
+    },
+  })
+}
+
+function createConsoleRunner(source = EmitSplitUtf8): CommandRunner {
+  return new CommandRunner(
+    new PathResolver(),
+    undefined,
+    new CommandProcessRunner(utf8Shell(source))
+  )
 }
 
 void test('project console preserves split Chinese and emoji in results and live events', async () => {
   const events: WorkspaceProjectCommandOutputEvent[] = []
-  const runner = new CommandRunner(new PathResolver(), new Utf8CommandHelper())
+  const runner = createConsoleRunner()
   const result = await runner.runCommand(
     { projectRoot: process.cwd(), sessionId: 'utf8-test', command: 'emit-utf8' },
     (event) => {
@@ -102,7 +106,7 @@ for (const { limit, stdout, stderr } of [
   void test(`foreground output respects ${limit} characters without splitting emoji and retains the full log`, async () => {
     const logDir = await mkdtemp(join(tmpdir(), 'velaros-command-utf8-'))
     try {
-      const runner = new CommandProcessRunner(new Utf8CommandHelper())
+      const runner = new CommandProcessRunner(utf8Shell())
       const result = await runner.runForeground({
         command: 'emit-utf8',
         cwd: process.cwd(),
@@ -112,7 +116,6 @@ for (const { limit, stdout, stderr } of [
         timeoutMs: 5_000,
         outputLogPrefix: 'utf8',
         outputLogDir: logDir,
-        timerName: 'utf8-test',
         sandbox: { mode: 'off' },
       })
 
@@ -132,9 +135,11 @@ for (const { limit, stdout, stderr } of [
 }
 
 void test('CLI output decodes each stream independently and flushes an incomplete final character', async () => {
-  const environment = spyOn(shellEnvService, 'getShellEnv').mockResolvedValue({ ...process.env })
+  const environment = spyOn(shellEnvironment, 'getEnvironment').mockResolvedValue({
+    ...process.env,
+  })
   try {
-    const result = await runCliCommand({
+    const result = await cliService.run({
       executable: process.execPath,
       args: [
         '-e',
@@ -154,7 +159,7 @@ void test('CLI output decodes each stream independently and flushes an incomplet
 })
 
 void test('console output waits for acknowledgement and its final snapshot is recoverable', async () => {
-  const runner = new CommandRunner(new PathResolver(), new Utf8CommandHelper())
+  const runner = createConsoleRunner()
   const events: WorkspaceProjectCommandOutputEvent[] = []
   const result = await runner.runCommand(
     {
@@ -183,10 +188,7 @@ void test('console output waits for acknowledgement and its final snapshot is re
 })
 
 void test('console cancellation reaches the managed process and preserves a terminal result', async () => {
-  const runner = new CommandRunner(
-    new PathResolver(),
-    new Utf8CommandHelper('process.stdout.write("ready"); setTimeout(() => {}, 2000)')
-  )
+  const runner = createConsoleRunner('process.stdout.write("ready"); setTimeout(() => {}, 2000)')
   const result = await runner.runCommand(
     {
       projectRoot: process.cwd(),
@@ -207,11 +209,8 @@ void test('console cancellation reaches the managed process and preserves a term
 })
 
 void test('a reattached console receives later output and completion after the old receiver stopped acknowledging', async () => {
-  const runner = new CommandRunner(
-    new PathResolver(),
-    new Utf8CommandHelper(
-      'process.stdout.write("first"); setTimeout(() => process.stdout.write("second"), 120); setTimeout(() => {}, 220)'
-    )
+  const runner = createConsoleRunner(
+    'process.stdout.write("first"); setTimeout(() => process.stdout.write("second"), 120); setTimeout(() => {}, 220)'
   )
   const recovered: WorkspaceProjectCommandOutputEvent[] = []
   const result = await runner.runCommand(

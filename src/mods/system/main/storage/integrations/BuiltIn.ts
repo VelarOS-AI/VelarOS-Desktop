@@ -1,3 +1,4 @@
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access } from 'node:fs/promises'
@@ -5,7 +6,6 @@ import { access } from 'node:fs/promises'
 import { optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
-  currentSystemPlatform as platformCompatibility,
   type SystemOpenApplicationOptions,
   type SystemOpenApplicationResult,
   type SystemOpenPathResult,
@@ -15,7 +15,7 @@ import { shell } from 'electron'
 
 import type { DesktopIntegrationDescriptor } from '@velaros/ipc'
 
-import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
+import { shellEnvironment } from '../../../../../main/platform/bootstrap/assembly/SharedResources'
 import type { SystemPaths } from '../Path'
 
 import type { SystemIntegration } from './Registry'
@@ -98,7 +98,7 @@ class BuiltInIntegration implements SystemIntegration {
 
   /** 执行平台命令；非零退出码会转成 AppError。 */
   private async spawnCommand(file: string, args: string[]): Promise<void> {
-    const shellEnv = await shellEnvService.getShellEnv()
+    const shellEnv = await shellEnvironment.getEnvironment()
     await new Promise<void>((resolve, reject) => {
       const child = spawn(file, args, {
         env: shellEnv,

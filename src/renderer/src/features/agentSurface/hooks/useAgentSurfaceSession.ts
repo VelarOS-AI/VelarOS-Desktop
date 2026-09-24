@@ -30,7 +30,7 @@ export interface UseAgentSurfaceSessionParams {
   composerPlaceholder?: string
   composerWorkspaceSpace?: WorkspaceSpaceKind
   conversationWorkspace?: AgentSurfaceConversationWorkspace
-  onOpenSettingsLocation?: (tab: 'model' | 'tools', focus: 'provider') => void
+  onOpenSettingsLocation?: (tab: 'model', focus: 'provider') => void
 }
 
 export interface UseAgentSurfaceSessionResult {
@@ -88,7 +88,6 @@ export function useAgentSurfaceSessionFromRuntimeContext({
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
-    setSessionPureChatMode: chat.chatRuntime.setSessionPureChatMode,
     skills: chat.system.skillsEntries,
     stopStreaming: chat.chatRuntime.stopStreaming,
     validateBeforeSend: chat.preflight.validateBeforeSend,

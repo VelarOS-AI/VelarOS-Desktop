@@ -11,8 +11,8 @@ import { describe, test } from 'node:test'
 
 import type { ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
 
-import { ChatFolderRegistryStore } from '../../../../../../src/main/storage/chat/FolderRegistryStore'
-import { SnapshotWriteQueue } from '../../../../../../src/main/storage/core/SnapshotWriteQueue'
+import { ChatFolderRegistryStore } from '../../../../../../src/main/platform/application/state/ChatFolderRegistryStore'
+import { createSnapshotWriteQueue } from '../../../../../../src/main/platform/infrastructure/storage/SnapshotWriteQueue'
 
 /** 同一个成员会话，被两次并发写分别声明给两个不同的外部引擎。 */
 function buildSnapshot(
@@ -118,7 +118,7 @@ describe('folders.json 并发写', () => {
     const directory = await mkdtemp(join(tmpdir(), 'velaros-snapshot-commit-'))
     const target = join(directory, 'state.json')
     const retained = join(directory, 'new-blob.json')
-    const queue = new SnapshotWriteQueue()
+    const queue = createSnapshotWriteQueue()
     let resume!: () => void
     let entered!: () => void
     const gate = new Promise<void>((resolve) => {

@@ -2,7 +2,7 @@ import { isObject, Log, truncate } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { execa } from 'execa'
 
-import { shellEnvService } from '../../../../main/storage/core/ShellEnv'
+import { shellEnvironment } from '../../../../main/platform/bootstrap/assembly/SharedResources'
 
 class ProjectSandboxGit {
   public async run(
@@ -10,7 +10,7 @@ class ProjectSandboxGit {
     args: string[],
     extraEnv?: Record<string, string>
   ): Promise<string> {
-    const shellEnv = await shellEnvService.getShellEnv()
+    const shellEnv = await shellEnvironment.getEnvironment()
     try {
       const { stdout } = await execa('git', args, {
         cwd: root,

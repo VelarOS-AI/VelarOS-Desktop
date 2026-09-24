@@ -1,20 +1,19 @@
 import { existsSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { join } from 'node:path'
+import BetterSqlite3 from 'better-sqlite3'
+import { DatabaseSync } from 'node:sqlite'
+import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
 
 const root = process.env.VELAR_LOCK_PROBE_ROOT
 if (!root?.includes('velaros-dataroot-lock-')) throw new Error('isolated lock probe root required')
-const repository = resolve(import.meta.dirname, '../../../../../..')
-const headless = process.env.VELAR_LOCK_PROBE_DRIVER === 'headless'
-const { openDataRootLockConnection } = await import(pathToFileURL(resolve(repository, headless
-  ? 'src/sidecar-host/adapters/HeadlessDataRootLockConnection.ts'
-  : 'src/main/storage/core/DataRootLockConnection.ts')).href)
-let database
+const builtin = process.env.VELAR_LOCK_PROBE_DRIVER === 'builtin'
+const openConnection = builtin
+  ? (path) => new DatabaseSync(path, { timeout: 0 })
+  : (path) => new BetterSqlite3(path, { timeout: 0 })
+const lock = createExclusiveSqliteLock(() => openConnection(join(root, 'run/velaros-lock.sqlite')))
 try {
-  database = openDataRootLockConnection(join(root, 'run/velaros-lock.sqlite'))
-  database.exec('PRAGMA journal_mode = DELETE')
-  database.exec('BEGIN EXCLUSIVE')
-  writeFileSync(join(root, `result-${process.pid}.json`), JSON.stringify({ pid: process.pid, acquired: true }))
+  const acquired = lock.acquire()
+  writeFileSync(join(root, `result-${process.pid}.json`), JSON.stringify({ pid: process.pid, acquired }))
   if (process.env.VELAR_LOCK_PROBE_MODE === 'hold') {
     const wait = new Int32Array(new SharedArrayBuffer(4))
     const deadline = Date.now() + 10_000
@@ -24,7 +23,7 @@ try {
     }
   }
 } catch (error) {
-  writeFileSync(join(root, `result-${process.pid}.json`), JSON.stringify({ error: { code: error.code, message: String(error) } }))
+  writeFileSync(join(root, `result-${process.pid}.json`), JSON.stringify({ error: { code: error.errcode === 5 ? 'SQLITE_BUSY' : error.errcode === 6 ? 'SQLITE_LOCKED' : error.code, message: String(error) } }))
 } finally {
-  database?.close()
+  lock.release()
 }

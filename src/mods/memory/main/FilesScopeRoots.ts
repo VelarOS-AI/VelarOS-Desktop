@@ -1,6 +1,6 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import { join } from 'node:path'
 
-import type { WorkspaceRootService } from '@main/host/workspaces/WorkspaceBindingService'
 import {
   buildProjectMemoryScope,
   buildSiteMemoryScope,
@@ -13,7 +13,7 @@ const ProjectMemoryDirectorySegments = ['.velaros', 'memory'] as const
 
 /** 本模块只够着「当前活动根 / 当前站点」两个读数，不持有整个工作区服务。 */
 type MemoryScopeRootSource = Pick<
-  WorkspaceRootService,
+  WorkspaceRootServiceApi,
   'getActiveRootPath' | 'getBrowserSiteContext'
 >
 

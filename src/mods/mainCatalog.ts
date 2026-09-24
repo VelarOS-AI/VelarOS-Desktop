@@ -3,12 +3,10 @@ import { AppError } from '@velaros-ai/core/error'
 import { DesktopBuildTimeMainContributions } from '../composition/buildTimeMods/main'
 
 import { BrowserModMainContribution } from './browser/main'
-import { FlaggedTasksModMainContribution } from './flagged-tasks/main'
 import { ImageGenerationModMainContribution } from './image-generation/main'
 import { MemoryModMainContribution } from './memory/main'
 import { OfficeModMainContribution } from './office/main'
 import { ProjectModMainContribution } from './project/main'
-import { ScheduledTasksModMainContribution } from './scheduled-tasks/main'
 import { SystemModMainContribution } from './system/main'
 import { VideoGenerationModMainContribution } from './video-generation/main'
 import { WebSearchModMainContribution } from './web-search/main'
@@ -20,14 +18,12 @@ export const DesktopBundledModMainContributions: readonly DesktopModMainContribu
   Object.freeze([
     SystemModMainContribution,
     ProjectModMainContribution,
-    FlaggedTasksModMainContribution,
     MemoryModMainContribution,
     OfficeModMainContribution,
     WebSearchModMainContribution,
     ImageGenerationModMainContribution,
     VideoGenerationModMainContribution,
     BrowserModMainContribution,
-    ScheduledTasksModMainContribution,
     ...DesktopBuildTimeMainContributions,
   ])
 

@@ -1,7 +1,6 @@
 import { IpcChannel } from '@velaros/ipc'
 
-import { IpcEndpoint } from '../../../../main/ipc/Base'
-import { typedIpc } from '../../../../main/ipc/TypedIpc'
+import { IpcEndpoint, typedIpc } from '../../../../main/platform/adapters/ipc'
 
 import type { ExternalAgentBridgeService } from './ExternalAgentBridgeService'
 

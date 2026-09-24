@@ -160,7 +160,7 @@ export function useEngineComposerCapabilities(
   //
   // 后一条同时是第三轮终验那条纪律的结构化：这个 hook 不按 sessionId 重挂、state 跨会话存活，
   // 从 codex 会话切到 claude-code 会话时若还能取出 codex 的答案，那段窗口里的自动发送
-  // （排队草稿抽干 / 转交种子 autorun 都在挂载后同一批 effect 里跑，先于那次 await 回来的 IPC）
+  // （排队草稿抽干在挂载后运行，先于那次 await 回来的 IPC）
   // 会把 codex 的 model id 发给 Claude Code。现在它在类型上就取不出来。
   //
   // 刻意**不**在 `engineId` 缺席时把答案清掉：离开再回到**同一个**引擎时，上一次的答案说的仍是

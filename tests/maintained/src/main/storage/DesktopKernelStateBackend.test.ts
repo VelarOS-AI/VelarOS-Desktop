@@ -8,7 +8,7 @@ import { Database } from 'bun:sqlite'
 import {
   DesktopKernelStateBackend,
   type DesktopKernelStateDatabaseFactory,
-} from '../../../../../src/main/storage/kernel/DesktopKernelStateBackend'
+} from '../../../../../src/main/platform/infrastructure/storage/DesktopKernelStateBackend'
 
 const roots: string[] = []
 

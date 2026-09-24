@@ -11,12 +11,12 @@ import {
 const AuthorizedManagedModel: ManagedModelConfig = {
   enabled: true,
   access: 'admin-authorized',
-  providerId: 'velar',
+  providerId: 'velaros',
   displayName: 'VelarOS',
   managed: true,
   protocol: 'openai-chat-completions',
   endpointPath: '/v1/model',
-  defaultModel: 'velar/auto',
+  defaultModel: 'velaros/auto',
   routePolicy: {
     selectedTier: 'balance',
     selectedModel: 'VelarOS/openai/gpt-5.6-terra',
@@ -38,7 +38,7 @@ const AuthorizedManagedModel: ManagedModelConfig = {
       },
     ],
   },
-  models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto' }],
+  models: [{ id: 'velaros/auto', label: 'Velar Auto', task: 'auto' }],
 }
 
 const AuthorizedDevManagedModel: ManagedModelConfig = {
@@ -133,7 +133,7 @@ describe('Velar model service authorization', () => {
     }
     expect(getCloudManagedModels(rollingSnapshot).map((config) => config.providerId)).toEqual([
       'velar-dev',
-      'velar',
+      'velaros',
     ])
   })
 

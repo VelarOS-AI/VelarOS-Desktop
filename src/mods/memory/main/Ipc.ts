@@ -1,7 +1,6 @@
-import type { DesktopMemoryStoreAssembly } from '@main/bootstrap/composition/memory'
-import { typedIpc } from '@main/ipc/TypedIpc'
-import type { ConfigService } from '@main/config/Service'
-import { IpcEndpoint } from '@main/ipc/Base'
+import type { DesktopMemoryStoreAssembly } from '@main/platform/bootstrap/assembly/memory'
+import { typedIpc, IpcEndpoint } from '@main/platform/adapters/ipc'
+import type { ConfigServiceApi } from '@main/platform/application/services/ConfigService'
 import type {
   MemoryDreamRunResult as MemoryTreeDreamRunSummary,
   MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
@@ -37,7 +36,7 @@ class MemoryIpc extends IpcEndpoint {
     private readonly memoryService: Nullable<MemoryService>,
     private readonly memoryStore: DesktopMemoryStoreAssembly,
     private readonly sessionCaptureStore: SessionMemoryCaptureStore,
-    private readonly configService: ConfigService
+    private readonly configService: ConfigServiceApi
   ) {
     super()
   }
@@ -73,15 +72,10 @@ class MemoryIpc extends IpcEndpoint {
       (
         _event,
         sessionId: string,
-        override: Nullable<boolean>,
-        kind: 'capture' | 'recall' = 'capture'
+        override: Nullable<boolean>
       ): SessionMemoryCaptureState => {
-        if (kind !== 'capture' && kind !== 'recall')
-          throw userFacingError('VALIDATION', '记忆偏好类型无效。', {
-            key: 'errors.taskLifecycle.memoryPreferenceInvalid',
-          })
-        this.sessionCaptureStore.writePreference(sessionId, kind, override)
-        typedIpc.renderer.broadcast(IpcChannel.Chat_TurnContextChanged, { sessionId })
+        this.sessionCaptureStore.write(sessionId, override)
+        typedIpc.renderer.broadcast(IpcChannel.Memory_SessionCaptureChanged, { sessionId })
         return this.readSessionCapture(sessionId)
       }
     )
@@ -104,12 +98,7 @@ class MemoryIpc extends IpcEndpoint {
   private readSessionCapture(sessionId: string): SessionMemoryCaptureState {
     const globalEnabled = this.configService.systemConfig.memory.capture.chat
     const override = this.sessionCaptureStore.read(sessionId)
-    const globalRecallEnabled = this.configService.systemConfig.memory.enabled
-    const recallOverride = this.sessionCaptureStore.readPreferences(sessionId).recall ?? null
     return {
-      recallEnabled: globalRecallEnabled && this.sessionCaptureStore.isRecallAllowed(sessionId),
-      globalRecallEnabled,
-      recallOverride,
       enabled: globalEnabled && (override ?? true),
       globalEnabled,
       override,

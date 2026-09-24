@@ -13,15 +13,15 @@ import {
 
 import { ToggleableAuxiliaryModelTaskIds } from '../../../../../packages/ipc/src/desktopConfigContracts'
 
-import { ConfigNormalizer } from '../../../../../src/main/config/Normalizer'
 import {
-  DefaultChatConfig,
-  DefaultSystemConfig,
-} from '../../../../../src/shared/constants/config'
+  createConfigNormalizer,
+  type ConfigNormalizerApi,
+} from '../../../../../src/main/platform/application/services/ConfigNormalizer'
+import { DefaultChatConfig, DefaultSystemConfig } from '../../../../../src/shared/constants/config'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
-function normalize(input: Parameters<ConfigNormalizer['normalizeStore']>[0]) {
-  return new ConfigNormalizer(createTestModelProviderCollection()).normalizeStore(input)
+function normalize(input: Parameters<ConfigNormalizerApi['normalizeStore']>[0]) {
+  return createConfigNormalizer(createTestModelProviderCollection()).normalizeStore(input)
 }
 
 void describe('辅助任务 enabled 轴', () => {

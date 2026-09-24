@@ -8,8 +8,7 @@ import { dialog, shell } from 'electron'
 import type { DesktopSkillSummary } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
-import { IpcEndpoint } from '../../ipc/Base'
-import { typedIpc } from '../../ipc/TypedIpc'
+import { IpcEndpoint, typedIpc } from '../../platform/adapters/ipc'
 import type { ModMarketClient } from '../../kernel/ModMarketClient'
 
 import type { BundledSkillProvider } from './BundledSkillProvider'
@@ -34,7 +33,7 @@ function shouldIncludeSkillSummary(
  *
  * **一个列表三条来源**：本地文件技能（可增删启停）、激活 mod 贡献的技能（只读，带来源标注）、
  * 随应用发布的随包内置技能（只读，开箱即在）。同 id 时 **本地文件 > mod > 随包内置**——与执行
- * 链路的技能库装配序（`execution/Runtime.ts`）同一条裁决，列表因此不会出现两条同名技能。
+ * 链路的技能库装配序（`legacy/execution/Runtime.ts`）同一条裁决，列表因此不会出现两条同名技能。
  * 三条来源的变化都经 Skill_Changed 推送（随包那条随文件仓库的启停变化一起推）。
  */
 class SkillIpc extends IpcEndpoint {

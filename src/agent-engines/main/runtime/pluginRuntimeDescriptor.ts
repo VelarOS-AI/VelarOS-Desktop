@@ -1,7 +1,7 @@
 import {
   claudeAgentPluginResolver,
   codexAgentPluginResolver,
-} from '@main/storage/resources/HeavyResourcePluginResolvers'
+} from '@main/platform/bootstrap/assembly/SharedResources'
 import { userFacingError } from '@shared/errors/UserFacingError'
 
 import { getEngineDescriptor } from './descriptors'

@@ -35,12 +35,10 @@ import { DesktopBuildTimeRendererContributions } from '../composition/buildTimeM
 
 import { BrowserRendererContribution } from './browser/renderer/contribution'
 import type { ChatBrowserStageEntryPoint } from './browser/renderer/features/chat/ChatBrowserStageEntryPoint'
-import { FlaggedTasksRendererContribution } from './flagged-tasks/renderer/contribution'
 import { ImageGenerationRendererContribution } from './image-generation/renderer/contribution'
 import { MemoryRendererContribution } from './memory/renderer/contribution'
 import { OfficeRendererContribution } from './office/renderer/contribution'
 import { ProjectRendererContribution } from './project/renderer/contribution'
-import { ScheduledTasksRendererContribution } from './scheduled-tasks/renderer/contribution'
 import { SystemRendererContribution } from './system/renderer/contribution'
 import { VideoGenerationRendererContribution } from './video-generation/renderer/contribution'
 import { WebSearchRendererContribution } from './web-search/renderer/contribution'
@@ -203,13 +201,11 @@ export const DesktopOfficialRendererModContributions: readonly DesktopRendererMo
     SystemRendererContribution,
     ProjectRendererContribution,
     BrowserRendererContribution,
-    FlaggedTasksRendererContribution,
     MemoryRendererContribution,
     OfficeRendererContribution,
     WebSearchRendererContribution,
     ImageGenerationRendererContribution,
     VideoGenerationRendererContribution,
-    ScheduledTasksRendererContribution,
   ] satisfies readonly DesktopRendererModContribution[])
 
 const officialRendererModIds = new Set(

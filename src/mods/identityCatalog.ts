@@ -1,10 +1,8 @@
 import { BrowserModId } from './browser/identity'
-import { FlaggedTasksModId } from './flagged-tasks/identity'
 import { ImageGenerationModId } from './image-generation/identity'
 import { MemoryModId } from './memory/identity'
 import { OfficeModId } from './office/identity'
 import { ProjectModId } from './project/identity'
-import { ScheduledTasksModId } from './scheduled-tasks/identity'
 import { SystemModId } from './system/identity'
 import { VideoGenerationModId } from './video-generation/identity'
 import { WebSearchModId } from './web-search/identity'
@@ -19,11 +17,9 @@ export const DesktopOfficialModIds = Object.freeze([
   SystemModId,
   ProjectModId,
   BrowserModId,
-  FlaggedTasksModId,
   MemoryModId,
   OfficeModId,
   WebSearchModId,
   ImageGenerationModId,
   VideoGenerationModId,
-  ScheduledTasksModId,
 ] as const)

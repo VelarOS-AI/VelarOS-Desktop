@@ -8,7 +8,7 @@ import {
 } from '@velaros-ai/project'
 import { execa } from 'execa'
 
-import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
+import { shellEnvironment } from '../../../../../main/platform/bootstrap/assembly/SharedResources'
 
 interface GitNewFileTrackResult {
   rootPath: string
@@ -154,7 +154,7 @@ class GitNewFileTracker {
   }
 
   private async runGit(cwd: string, args: string[]): Promise<string> {
-    const shellEnv = await shellEnvService.getShellEnv()
+    const shellEnv = await shellEnvironment.getEnvironment()
     const { stdout } = await execa('git', args, {
       cwd,
       env: shellEnv,

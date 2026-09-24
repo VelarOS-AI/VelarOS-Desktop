@@ -1,7 +1,5 @@
 import type {
-  ActiveContextGovernanceReport,
   AppLocale,
-  ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
   StreamExecutionGraphPayload,
 } from '@velaros-ai/agent/protocol'
@@ -54,8 +52,6 @@ interface StructuredDebugDownloadPackageInput {
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
-  retrievalIndexDiagnostics?: LooseOptional<ChatContextRetrievalIndexDiagnostics>
-  activeContextGovernanceReport?: LooseOptional<ActiveContextGovernanceReport>
   debugTraces: {
     network: DebugNetworkEntry[]
     ipc: DebugIpcTapEvent[]
@@ -210,8 +206,6 @@ interface StructuredDebugDownloadPackage {
       turnContextCount: number
       contextViewCount: number
       activeContextViewId: Nullable<string>
-      retrievalQueryCount: number
-      governanceSuggestionCount: number
       rawProviderTurnCount: number
       lastTokenPercent: Nullable<number>
       lastPayloadPercent: Nullable<number>
@@ -242,8 +236,6 @@ interface StructuredDebugDownloadPackage {
   context: {
     activeContextView: unknown
     contextViews: unknown[]
-    retrievalIndexDiagnostics: unknown
-    activeContextGovernanceReport: unknown
     lastContextUsageEstimate: unknown
   }
   execution: {
@@ -695,8 +687,6 @@ export function buildStructuredDebugDownloadPackage({
   lastContextUsageEstimate = null,
   contextView = null,
   contextViews = [],
-  retrievalIndexDiagnostics = null,
-  activeContextGovernanceReport = null,
   debugTraces,
   consoleEntries,
   logRecords,
@@ -742,8 +732,6 @@ export function buildStructuredDebugDownloadPackage({
         turnContextCount: snapshot.turnContexts.length,
         contextViewCount: contextViews.length,
         activeContextViewId: nullableDebugValue(contextView?.id),
-        retrievalQueryCount: retrievalIndexDiagnostics?.recentQueries.length ?? 0,
-        governanceSuggestionCount: activeContextGovernanceReport?.suggestions.length ?? 0,
         rawProviderTurnCount: providerTurns.length,
         lastTokenPercent: nullableFiniteNumber(lastContextUsageEstimate?.tokenPercent),
         lastPayloadPercent: nullableFiniteNumber(lastContextUsageEstimate?.payloadPercent),
@@ -774,8 +762,6 @@ export function buildStructuredDebugDownloadPackage({
     context: {
       activeContextView: redact(contextView),
       contextViews: redact(contextViews),
-      retrievalIndexDiagnostics: redact(retrievalIndexDiagnostics),
-      activeContextGovernanceReport: redact(activeContextGovernanceReport),
       lastContextUsageEstimate: redact(lastContextUsageEstimate),
     },
     execution: {

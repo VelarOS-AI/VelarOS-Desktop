@@ -882,7 +882,7 @@ function useScheduledTaskModelControls({
             enabled: true,
             defaultModel: managedSelection,
           })
-          if (providerManagedModel.providerId === 'velar')
+          if (providerManagedModel.providerId === 'velaros')
             void updateManagedModelSelection(managedSelection).catch((error) => {
               Log.tag('cloud-account').warn('Failed to update the managed model selection', error)
             })

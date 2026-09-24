@@ -60,7 +60,7 @@ const workbenchProductBoundary = defineCheck({
     'Desktop 仓内不存在 Workbench app、package 或产品 runtime 源码。',
     'Desktop 源码不导入 @velaros-ai/workbench。',
     'Desktop 页面、产品手册与 Hooks CLI 不暴露 Workbench 页面或伪启动入口。',
-    '旧 start_workbench_session 协议在 Desktop 边界明确拒绝，不得映射为聊天会话。',
+    'Desktop Hook 命令合同只描述当前产品支持的操作。',
     '聊天页轻量项目表面仍由 Desktop 自持。',
   ],
   tags: ['velaros', 'workbench', 'boundary'],
@@ -104,18 +104,16 @@ const workbenchProductBoundary = defineCheck({
       )
     }
 
-    const hookGatewayPath = resolve(context.rootDir, 'src/main/hooks/VelarHookCommandGateway.ts')
-    if (existsSync(hookGatewayPath)) {
-      const source = stripCodeComments(context.cache.readSource(hookGatewayPath))
-      if (
-        !/command\.kind\s*===\s*['"]start_workbench_session['"][\s\S]{0,500}code:\s*['"]UNSUPPORTED_PRODUCT['"]/u.test(
-          source
-        )
-      ) {
-        section.add(
-          'src/main/hooks/VelarHookCommandGateway.ts: 旧 start_workbench_session 协议必须明确返回 UNSUPPORTED_PRODUCT。'
-        )
-      }
+    const hookContracts = resolve(context.rootDir, 'packages/ipc/src/desktopHookContracts.ts')
+    if (
+      existsSync(hookContracts) &&
+      /start_workbench_session|VelarHookStartWorkbench/u.test(
+        stripCodeComments(context.cache.readSource(hookContracts))
+      )
+    ) {
+      section.add(
+        'packages/ipc/src/desktopHookContracts.ts: Hook 合同不得登记独立 Workbench 产品的启动操作。'
+      )
     }
 
     const desktopSourceDir = resolve(context.rootDir, 'src')

@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { Log } from '@velaros-ai/core'
 import { asRecord, readString } from '@velaros-ai/core/utils/unknownJsonRecord'
 
-import { appResourceRuntime } from '../../../../../main/resources/AppResourceRuntime'
+import { appResourceRuntime } from '../../../../../main/platform/bootstrap/assembly/SharedResources'
 
 export interface CodeGraphLaunchSpec {
   command: string
@@ -20,7 +20,7 @@ interface CodeGraphBinaryResolverOptions {
   resourceRoots?: string[]
 }
 
-const require = createRequire(typeof __filename === 'string' ? __filename : import.meta.url)
+const require = createRequire(import.meta.url)
 const log = Log.tag('CodeGraphBinaryResolver')
 
 function defaultPackageResolver(specifier: string): Nullable<string> {

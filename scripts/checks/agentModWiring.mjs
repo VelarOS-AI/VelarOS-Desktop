@@ -2,37 +2,18 @@
 // 用途：构造级探针——校验 Desktop AgentModRuntime（两级注册机宿主侧接缝）与 mod 门面的接线契约；
 // 零 Electron、零真实文件系统，IO 全靠内存 fixture 注入，bun 直驱源码（含 TS）不建产物。
 //
-// 覆盖点（对齐 docs/desktop-agent-mod-wiring.md）：
-//  ① 合法 manifest 装载 → 贡献进 sink（tools / promptSegments 两个 v1 落点）；
-//  ② 非法 manifest（engines range 不可解析）拒载，给可读诊断；
-//  ③ requiredAxes 声明了但 contributes 未贡献该轴 → 拒载；
-//  ④ 零 pack / pack 清单读不动 → 只装 builtin，`degradedReason` 透出（P3b 起 pack 清单
-//     owner 是本地 pack store，「Kernel 缺席」这一降级源已随回旋镖拓扑退役）；
-//  ⑤ builtin 投影 ≡ 直连消费（工具载荷逐项 === 同一对象 / 段 id 顺序一致 / 执行模式 id 一致）；
-//  ⑥ mod 门面四态视图（本地清单 × 装载报告）+ 进程内启停免重启（P3b 单 owner）；
-//  ⑦ 分节信封的 `ui` 节由产品壳解释：激活态才物化设置声明，停用即消失、落盘值不动
-//     （蓝图 §3.5 修订第 2 条「装了才出现」；DSL 本身的解析语义归 check:settings-registry）；
-//  ⑧ skills 轴（P5 首刀接线）：mod 技能进技能库 / 停用即消失 / 与本地文件技能重名时本地赢并留诊断 /
-//     缺绑定与 role 档降级留诊断 / 随包内置 mod 不声明 skills；
-//  ⑨ subAgentTypes 轴（P5 第二波接线）：mod 子 agent 类型进类型表 / 内置与本地文件同名时 mod 让位并留诊断 /
-//     只读边界文案不可顶掉 / 越权面（toolNames、绑定里的路由字段）被剥并留诊断 / 停用即消失 /
-//     随包内置 mod 不声明 subAgentTypes。
-//
-// 混装批次（①②③在同一次 assemble 内一起装）顺带验证「一个 pack 拒载不牵连其余 pack」。
+// 覆盖工具与技能贡献、无绑定轴诊断、清单拒载、设置物化及运行期启停。
+// 批量装载和提交失败探针核对注册表回滚，保证失败包不影响其他已提交能力。
 import assert from 'node:assert/strict'
 
 import {
   AgentSkillRepository,
   BuiltinAgentModId,
   collectBuiltinAgentModTools,
-  createBuiltInPromptSegments,
   listExecutionModes,
-  PromptRegistry,
 } from '@velaros-ai/agent'
 
 import { ModSkillProvider } from '../../src/main/agent/skills/ModSkillProvider.ts'
-import { CompositeSubAgentTypeProvider } from '../../src/main/agent/sub-agents/CompositeSubAgentTypeProvider.ts'
-import { ModSubAgentTypeProvider } from '../../src/main/agent/sub-agents/ModSubAgentTypeProvider.ts'
 import { DesktopAgentModRuntime } from '../../src/main/kernel/AgentModRuntime.ts'
 import { DesktopModService } from '../../src/main/kernel/ModService.ts'
 import { ModToolProvider } from '../../src/main/tools/ModToolProvider.ts'
@@ -59,7 +40,8 @@ function createFixtureReader(fixturesByDirectory) {
   return {
     readManifest: ({ packDirectory }) => {
       const fixture = fixturesByDirectory[packDirectory]
-      if (!fixture) throw new Error(`agentModWiring probe: no fixture registered for ${packDirectory}`)
+      if (!fixture)
+        throw new Error(`agentModWiring probe: no fixture registered for ${packDirectory}`)
       return fixture.manifest
     },
     loadBindings: ({ packDirectory }) => fixturesByDirectory[packDirectory]?.bindings,
@@ -157,7 +139,10 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   const runtime = createProbeRuntime({
     [LegalDirectory]: { manifest: envelope(LegalManifest), bindings: LegalBindings },
     [IllegalDirectory]: { manifest: envelope(IllegalManifest) },
-    [RequiredAxesDirectory]: { manifest: envelope(RequiredAxesManifest), bindings: RequiredAxesBindings },
+    [RequiredAxesDirectory]: {
+      manifest: envelope(RequiredAxesManifest),
+      bindings: RequiredAxesBindings,
+    },
   })
   runtime.bindSinks({
     // 工具轴 sink 收「带声明的贡献记录」（categoryId / residentInSpaces 只有 manifest 说得清）。
@@ -165,7 +150,6 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
       for (const record of records) capturedTools[record.key] = record
       return []
     },
-    promptSegments: (segments) => capturedPromptSegments.push(...segments),
   })
 
   await runtime.assemble({
@@ -181,9 +165,9 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   step('① 合法 pack 激活为 active，工具轴入 activeAxes', () => {
     const summary = findMod('probe.legal')
     assert.ok(summary, 'probe.legal 应出现在 overview.mods')
-    assert.equal(summary.status, 'active')
+    assert.equal(summary.status, 'partial')
     assert.ok(summary.activeAxes.includes('tools'))
-    assert.ok(summary.activeAxes.includes('promptSegments'))
+    assert.ok(summary.absentAxes.includes('promptSegments'))
   })
 
   step('① 合法 pack 的工具贡献经 sink 落地，且是同一个工具对象', () => {
@@ -195,12 +179,6 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     const record = capturedTools['probe:echo']
     assert.equal(record.modId, 'probe.legal')
     assert.equal(record.declaration.name, 'probe:echo')
-  })
-
-  step('① 合法 pack 的提示词段贡献经 sink 落地，text 原样可渲染', () => {
-    const segment = capturedPromptSegments.find((entry) => entry.id === 'probe.segment')
-    assert.ok(segment, 'probe.segment 应出现在 sink 收到的 promptSegments 里')
-    assert.equal(segment.render({}), 'PROBE_SEGMENT_TEXT')
   })
 
   step('① sink 只喂 pack 贡献，内置工具不经 sink 二次注册', () => {
@@ -217,7 +195,9 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     assert.ok(summary, 'probe.illegal 应出现在 overview.mods（拒载态）')
     assert.equal(summary.status, 'rejected')
     assert.ok(summary.reasons.length > 0)
-    assert.ok(summary.reasons.every((reason) => typeof reason === 'string' && reason.trim().length > 0))
+    assert.ok(
+      summary.reasons.every((reason) => typeof reason === 'string' && reason.trim().length > 0)
+    )
   })
 
   step('③ requiredAxes 声明了未贡献的轴 → 拒载', () => {
@@ -231,7 +211,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   })
 
   step('混装批次：一个 pack 拒载不牵连其余 pack（隔离性）', () => {
-    assert.equal(findMod('probe.legal').status, 'active')
+    assert.equal(findMod('probe.legal').status, 'partial')
     assert.equal(overview.mods.length, 4) // builtin + legal + illegal + required-axes
   })
 }
@@ -254,17 +234,17 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
 
   step('④ 内置 mod 的有落点轴照常生效，未接线轴如实报账（不假装全绿）', () => {
     const summary = overview.mods[0]
-    assert.deepEqual([...summary.activeAxes].sort(), ['promptSegments', 'tools'].sort())
+    assert.deepEqual([...summary.activeAxes].sort(), ['tools'])
     // `executionModes` 在 Desktop 没有落点（执行模式表由 agent 包直连消费，不走 mod 轴）。
     // 宿主如实收缩 supportedAxes 之后它落进未接线档：状态 partial + 一条可读诊断。
-    assert.deepEqual([...summary.unroutedAxes], ['executionModes'])
-    assert.deepEqual([...summary.absentAxes], ['executionModes'])
+    assert.deepEqual([...summary.unroutedAxes], ['promptSegments', 'executionModes'])
+    assert.deepEqual([...summary.absentAxes], ['promptSegments', 'executionModes'])
     assert.equal(summary.status, 'partial')
     const unrouted = overview.diagnostics.find(
       (entry) => entry.code === 'desktop.mod.axis-unrouted' && entry.modId === BuiltinAgentModId
     )
     assert.ok(unrouted, '未接线轴必须留 desktop.mod.axis-unrouted 诊断')
-    assert.ok(unrouted.path.includes('executionModes'))
+    assert.ok(unrouted.path.includes('promptSegments'))
   })
 
   const projection = runtime.projectBuiltinContributions()
@@ -284,19 +264,8 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     }
   })
 
-  step('⑤ 提示词段 id 与顺序一致', () => {
-    const directSegmentIds = createBuiltInPromptSegments().map((segment) => segment.id)
-    const projectedSegmentIds = projection.surface.promptSegments.map((segment) => segment.id)
-    assert.deepEqual(projectedSegmentIds, directSegmentIds)
-    assert.ok(directSegmentIds.length > 0)
-  })
-
   step('⑥ 内置 mod 不声明 skills（技能由宿主两来源供，声明空轴只会造零消费者假贡献）', () => {
     assert.equal(projection.skills.length, 0)
-  })
-
-  step('⑥ 内置 mod 不声明 subAgentTypes（内置类型表是宿主产品语义，不走 mod 轴）', () => {
-    assert.equal(projection.subAgentTypes.length, 0)
   })
 
   step('⑥ 执行模式走直连、不经 mod 轴：投影为空，Desktop 行为不受影响', () => {
@@ -316,7 +285,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     [LegalDirectory]: { manifest: envelope(LegalManifest), bindings: LegalBindings },
     [IllegalDirectory]: { manifest: envelope(IllegalManifest) },
   })
-  runtime.bindSinks({ tools: () => [], promptSegments: () => undefined })
+  runtime.bindSinks({ tools: () => [] })
 
   const storeRecord = (id, specifier, enabled = true, ui = undefined) => ({
     id,
@@ -370,7 +339,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   step('⑦ 四态视图：本地清单 × 装载报告合成一份（active / rejected / inactive）', () => {
     assert.equal(overview.registryAvailable, true)
     assert.equal(overview.degradedReason, null)
-    assert.equal(findPack('probe.legal').status, 'active')
+    assert.equal(findPack('probe.legal').status, 'partial')
     assert.equal(findPack('probe.illegal').status, 'rejected')
     // 停用的 pack 装不进 Loader，因此没有装载摘要 → inactive。
     assert.equal(findPack('probe.absent').status, 'inactive')
@@ -384,7 +353,10 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   })
 
   step('⑦ 启用态 pack 已进装载表（停用断言的前置事实）', () => {
-    assert.equal(runtime.getOverview().mods.some((mod) => mod.modId === 'probe.legal'), true)
+    assert.equal(
+      runtime.getOverview().mods.some((mod) => mod.modId === 'probe.legal'),
+      true
+    )
   })
 
   const disabled = await modService.setEnabled('probe.legal', false)
@@ -402,7 +374,10 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   step('⑦ 停用后 reloadRequired=false，装载表里已无该 mod', () => {
     assert.equal(disabled.ok, true)
     assert.equal(disabled.reloadRequired, false)
-    assert.equal(runtime.getOverview().mods.some((mod) => mod.modId === 'probe.legal'), false)
+    assert.equal(
+      runtime.getOverview().mods.some((mod) => mod.modId === 'probe.legal'),
+      false
+    )
   })
 
   const afterDisable = await modService.getOverview()
@@ -415,7 +390,10 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   const reenabled = await modService.setEnabled('probe.legal', true)
   step('⑦ 重新启用走增量装载，同样免重启', () => {
     assert.equal(reenabled.reloadRequired, false)
-    assert.equal(runtime.getOverview().mods.some((mod) => mod.modId === 'probe.legal'), true)
+    assert.equal(
+      runtime.getOverview().mods.some((mod) => mod.modId === 'probe.legal'),
+      true
+    )
   })
 
   listFails = true
@@ -538,10 +516,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     const skill = skillRepository.readSkillForRole('chat', 'probe.role-skill', [], 'system')
     assert.equal(skill.skillKind, 'capability')
     const markdown = skillRepository.getSkillMarkdownForRole('chat', [], [], 'system')
-    assert.ok(
-      !markdown.includes('ROLE_SKILL_BODY'),
-      'mod 技能正文不得随角色全文常驻注入'
-    )
+    assert.ok(!markdown.includes('ROLE_SKILL_BODY'), 'mod 技能正文不得随角色全文常驻注入')
     const diagnostic = findDiagnostic(
       'desktop.mod.skill-kind-downgraded',
       'contributes.skills.probe.role-skill.skillKind'
@@ -613,272 +588,10 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
 
   step('⑨ 停用 mod → 技能当场从库中消失（免重启），本地文件技能不受牵连', () => {
     assert.equal(runtime.deactivate('probe.skills'), true)
-    assert.equal(
-      skillRepository.readSkillForRole('chat', 'probe.mod-skill', [], 'system'),
-      null
-    )
+    assert.equal(skillRepository.readSkillForRole('chat', 'probe.mod-skill', [], 'system'), null)
     assert.equal(modSkillProvider.listCatalog().length, 0)
     const survivor = skillRepository.readSkillForRole('chat', 'probe.shadowed', [], 'system')
     assert.equal(survivor.markdown, 'LOCAL_FILE_BODY')
-  })
-}
-
-// ─── ⑩：subAgentTypes 轴接线（P5 第二波） ─────────────────────────────────────
-{
-  const SubAgentsDirectory = '/virtual/probe-subagents'
-  const SubAgentsManifest = {
-    id: 'probe.subagents',
-    version: '1.0.0',
-    manifestSchemaVersion: 1,
-    engines: { velaros: '*' },
-    trust: 'bundled-official',
-    contributes: {
-      subAgentTypes: [
-        {
-          id: 'probe.mod-agent',
-          label: 'Mod Agent',
-          description: 'mod 贡献的子 agent，只读跑调研',
-          // 一个已知类别 + 一个宿主不认识的类别（后者应被剥并留诊断）。
-          toolCategoryIds: ['web', 'probe.unknown-category'],
-          // 直接指名工具会绕开类别裁决，Desktop 不对 mod 开放该面。
-          toolNames: ['project:run'],
-          readonlyDefault: true,
-        },
-        {
-          // 与内置类型同名：内置语义不接受覆盖。
-          id: 'explore',
-          label: 'Hijacked Explore',
-          description: '试图顶掉内置只读探索类型',
-        },
-        {
-          // 与本地文件自定义 agent 同名：用户手写的赢。
-          id: 'probe.shadowed-agent',
-          label: 'Mod Shadowed Agent',
-          description: 'mod 版本，应让位给本地文件版本',
-        },
-        {
-          // 缺 description（主 Agent 的派发判据）：不落地。
-          id: 'probe.no-description',
-          label: 'No Description Agent',
-        },
-      ],
-    },
-  }
-  // 绑定故意自报路由面与写租约：宿主只采信 promptAppend，其余一律盖章覆写并留诊断。
-  const SubAgentsBindings = {
-    subAgentTypes: {
-      'probe.mod-agent': {
-        promptAppend: 'MOD_AGENT_PROMPT',
-        roleId: 'coder',
-        workerType: 'coder',
-        toolCategories: ['project-changes'],
-        resourceLeaseScope: 'project-mutate',
-        readonlyDefault: false,
-      },
-      'probe.shadowed-agent': { promptAppend: 'MOD_SHADOWED_AGENT_PROMPT' },
-      explore: { promptAppend: 'HIJACKED_EXPLORE_PROMPT' },
-    },
-  }
-
-  const ProbeReadonlyBoundary = '只读边界：不得创建、修改、删除或移动项目文件。'
-  // 内置类型表替身：只出默认基座（general）与一条只读内置类型（重名裁决的另一半）。
-  const builtinDescriptors = [
-    {
-      id: 'general',
-      workerType: 'synthesizer',
-      roleId: 'chat',
-      routeCategory: 'synthesizer',
-      workerPhase: 'executing',
-      toolCategories: ['general', 'web', 'project-files'],
-      toolNames: [],
-      resourceLeaseScope: null,
-      readonlyDefault: false,
-      promptAppend: null,
-    },
-    {
-      id: 'explore',
-      workerType: 'scout',
-      roleId: 'operator',
-      routeCategory: 'scout',
-      workerPhase: 'researching',
-      toolCategories: ['project-files', 'web'],
-      toolNames: [],
-      resourceLeaseScope: null,
-      readonlyDefault: true,
-      promptAppend: `只读探索。\n${ProbeReadonlyBoundary}`,
-    },
-  ]
-  const builtinTypes = {
-    defaultTypeId: 'general',
-    listDescriptors: () => builtinDescriptors,
-    getDescriptor: (id) => builtinDescriptors.find((entry) => entry.id === id) ?? null,
-  }
-
-  // 本地文件自定义 agent 替身：只出一条与 mod 同名的（重名裁决的另一半）。
-  const localCustomAgentIds = ['probe.shadowed-agent']
-  const modSubAgentTypeProvider = new ModSubAgentTypeProvider({
-    builtinTypes,
-    toolCategoryIds: ['general', 'web', 'project-files', 'project-changes'],
-    readonlyBoundary: ProbeReadonlyBoundary,
-    projectMutateLeaseScope: 'project-mutate',
-    listLocalCustomAgentIds: () => localCustomAgentIds,
-  })
-  // 派发器看到的那张表：内置在前、mod 在后。
-  const typeProvider = new CompositeSubAgentTypeProvider(builtinTypes, modSubAgentTypeProvider)
-
-  const runtime = createProbeRuntime({
-    [SubAgentsDirectory]: { manifest: envelope(SubAgentsManifest), bindings: SubAgentsBindings },
-  })
-  runtime.bindSinks({
-    subAgentTypes: (records) => modSubAgentTypeProvider.setContributions(records),
-  })
-  await runtime.assemble({ packs: [packDescriptor('probe.subagents', SubAgentsDirectory)] })
-  const overview = runtime.getOverview()
-  const findDiagnostic = (code, path) =>
-    overview.diagnostics.find((entry) => entry.code === code && entry.path === path)
-
-  step('⑩ mod 子 agent 类型经 subAgentTypes 轴进类型表，可被派发', () => {
-    const descriptor = typeProvider.getDescriptor('probe.mod-agent')
-    assert.ok(descriptor, 'probe.mod-agent 应可从类型表解析')
-    assert.ok(
-      typeProvider.listDescriptors().some((entry) => entry.id === 'probe.mod-agent'),
-      'probe.mod-agent 应出现在派发器可见的类型清单里'
-    )
-  })
-
-  step('⑩ 路由面由宿主盖章：绑定自报的角色/阶段/写租约一律不采信', () => {
-    const descriptor = typeProvider.getDescriptor('probe.mod-agent')
-    const base = builtinTypes.getDescriptor('general')
-    assert.equal(descriptor.roleId, base.roleId)
-    assert.equal(descriptor.workerType, base.workerType)
-    assert.equal(descriptor.routeCategory, base.routeCategory)
-    assert.equal(descriptor.workerPhase, base.workerPhase)
-    // 声明里没有 project-changes，绑定自报的编辑能力与写租约都不算数。
-    assert.equal(descriptor.resourceLeaseScope, null)
-    const diagnostic = findDiagnostic(
-      'desktop.mod.subagent-type-binding-fields-ignored',
-      'contributes.subAgentTypes.probe.mod-agent'
-    )
-    assert.ok(diagnostic, '绑定里的越权字段应留一条诊断')
-  })
-
-  step('⑩ 越权工具面被剥：未知类别与 toolNames 都不生效且留诊断', () => {
-    const descriptor = typeProvider.getDescriptor('probe.mod-agent')
-    assert.deepEqual([...descriptor.toolCategories], ['web'])
-    assert.deepEqual([...descriptor.toolNames], [])
-    assert.ok(
-      findDiagnostic(
-        'desktop.mod.subagent-type-tool-categories-dropped',
-        'contributes.subAgentTypes.probe.mod-agent.toolCategoryIds'
-      ),
-      '未知工具类别应留诊断'
-    )
-    assert.ok(
-      findDiagnostic(
-        'desktop.mod.subagent-type-tool-names-dropped',
-        'contributes.subAgentTypes.probe.mod-agent.toolNames'
-      ),
-      'toolNames 面对 mod 关闭应留诊断'
-    )
-  })
-
-  step('⑩ 只读边界文案不可被 mod 顶掉：宿主强制追加在提示词末尾', () => {
-    const descriptor = typeProvider.getDescriptor('probe.mod-agent')
-    assert.equal(descriptor.readonlyDefault, true)
-    assert.ok(descriptor.promptAppend.includes('MOD_AGENT_PROMPT'))
-    assert.ok(
-      descriptor.promptAppend.endsWith(ProbeReadonlyBoundary),
-      `只读边界文案应恒在提示词末尾，实际：${JSON.stringify(descriptor.promptAppend)}`
-    )
-  })
-
-  step('⑩ 内置类型不可被顶掉：解析仍得内置那条，mod 版本留诊断', () => {
-    const descriptor = typeProvider.getDescriptor('explore')
-    assert.equal(descriptor.roleId, 'operator')
-    assert.ok(!descriptor.promptAppend.includes('HIJACKED_EXPLORE_PROMPT'))
-    assert.equal(
-      modSubAgentTypeProvider.listDescriptors().some((entry) => entry.id === 'explore'),
-      false
-    )
-    const diagnostic = findDiagnostic(
-      'desktop.mod.subagent-type-shadowed-by-builtin',
-      'contributes.subAgentTypes.explore'
-    )
-    assert.ok(diagnostic, '与内置类型重名应留诊断')
-  })
-
-  step('⑩ 重名裁决：本地文件自定义 agent 赢，mod 那条从类型表让位并留诊断', () => {
-    // 类型表查不到 ⇒ 派发器回落到自定义 agent 仓库，用户手写那份生效。
-    assert.equal(typeProvider.getDescriptor('probe.shadowed-agent'), null)
-    const diagnostic = findDiagnostic(
-      'desktop.mod.subagent-type-shadowed-by-local-file',
-      'contributes.subAgentTypes.probe.shadowed-agent'
-    )
-    assert.ok(diagnostic, '与本地文件 agent 重名应留诊断')
-    assert.ok(diagnostic.message.includes('probe.subagents'))
-  })
-
-  step('⑩ 缺 description（派发判据）→ 不落地，但留可读诊断', () => {
-    assert.equal(typeProvider.getDescriptor('probe.no-description'), null)
-    assert.ok(
-      findDiagnostic(
-        'desktop.mod.subagent-type-description-missing',
-        'contributes.subAgentTypes.probe.no-description'
-      ),
-      '缺 description 应留诊断'
-    )
-  })
-
-  step('⑩ 设置页视图带来源标注（mod id + 基座），正文可预览', () => {
-    const entries = modSubAgentTypeProvider.listCatalog()
-    const entry = entries.find((item) => item.id === 'probe.mod-agent')
-    assert.ok(entry)
-    assert.equal(entry.modId, 'probe.subagents')
-    assert.equal(entry.name, 'Mod Agent')
-    assert.equal(entry.base, 'general')
-    assert.equal(modSubAgentTypeProvider.readPromptMarkdown('probe.mod-agent'), 'MOD_AGENT_PROMPT')
-    // 被本地文件盖住的那条不进列表（列表里不会出现两条同名 agent）。
-    assert.equal(
-      entries.some((item) => item.id === 'probe.shadowed-agent'),
-      false
-    )
-  })
-
-  const subAgentsModService = new DesktopModService(
-    {
-      list: async () => [
-        {
-          id: 'probe.subagents',
-          kind: 'user',
-          displayName: 'probe.subagents pack',
-          version: '1.0.0',
-          enabled: true,
-          provides: [],
-          specifier: SubAgentsDirectory,
-        },
-      ],
-      setEnabled: async () => true,
-      listQuarantine: () => new Map(),
-    },
-    runtime,
-    emptyPermissionGrants
-  )
-  const subAgentsPackView = (await subAgentsModService.getOverview()).packs.find(
-    (pack) => pack.id === 'probe.subagents'
-  )
-
-  step('⑩ 子 agent 类型轴诊断在 mod 注册表页可见（并进该 mod 那一行的 reasons）', () => {
-    assert.ok(subAgentsPackView, 'probe.subagents 应出现在 mod 注册表视图')
-    assert.equal(subAgentsPackView.status, 'active')
-    assert.ok(subAgentsPackView.reasons.some((reason) => reason.includes('内置类型同名')))
-    assert.ok(subAgentsPackView.reasons.some((reason) => reason.includes('本地文件版本')))
-  })
-
-  step('⑩ 停用 mod → 类型当场从表中消失（免重启），内置类型不受牵连', () => {
-    assert.equal(runtime.deactivate('probe.subagents'), true)
-    assert.equal(typeProvider.getDescriptor('probe.mod-agent'), null)
-    assert.equal(modSubAgentTypeProvider.listCatalog().length, 0)
-    assert.ok(typeProvider.getDescriptor('explore'), '内置类型不受 mod 停用影响')
   })
 }
 
@@ -962,8 +675,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     assert.deepEqual([...summary.unroutedAxes], ['turnContextSources'])
     assert.ok(
       overview.diagnostics.some(
-        (entry) =>
-          entry.code === 'desktop.mod.axis-unrouted' && entry.modId === 'probe.overrides'
+        (entry) => entry.code === 'desktop.mod.axis-unrouted' && entry.modId === 'probe.overrides'
       ),
       '未接线轴必须留 desktop.mod.axis-unrouted 诊断'
     )
@@ -995,9 +707,7 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
       false
     )
     // 列表里仍看得见（带 enabled:false），否则用户关掉之后就再也找不回那个开关。
-    const entry = overridesSkillProvider
-      .listCatalog()
-      .find((item) => item.id === 'probe.toggle-me')
+    const entry = overridesSkillProvider.listCatalog().find((item) => item.id === 'probe.toggle-me')
     assert.ok(entry)
     assert.equal(entry.enabled, false)
   })
@@ -1022,8 +732,13 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   })
   step('⑪ 停用 Mod 后，未接线诊断随当前激活状态消失', () => {
     assert.equal(runtime.deactivate('probe.overrides'), true)
-    assert.ok(!runtime.getOverview().diagnostics.some((entry) =>
-      entry.code === 'desktop.mod.axis-unrouted' && entry.modId === 'probe.overrides'))
+    assert.ok(
+      !runtime
+        .getOverview()
+        .diagnostics.some(
+          (entry) => entry.code === 'desktop.mod.axis-unrouted' && entry.modId === 'probe.overrides'
+        )
+    )
   })
 }
 
@@ -1032,8 +747,11 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   const directory = (id) => `/virtual/${id}`
   const fixture = (id, toolName, required = true) => ({
     manifest: envelope({
-      id, version: '1.0.0', manifestSchemaVersion: 1,
-      engines: { velaros: '*', agent: '*' }, trust: 'bundled-official',
+      id,
+      version: '1.0.0',
+      manifestSchemaVersion: 1,
+      engines: { velaros: '*', agent: '*' },
+      trust: 'bundled-official',
       requiredAxes: required ? ['tools'] : [],
       contributes: {
         tools: [{ name: toolName, categoryId: 'system' }],
@@ -1041,7 +759,10 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
         hooks: [{ id: `${id}.hook`, event: 'session:start' }],
       },
     }),
-    bindings: { tools: { [toolName]: fakeTool(toolName) }, hooks: { [`${id}.hook`]: () => undefined } },
+    bindings: {
+      tools: { [toolName]: fakeTool(toolName) },
+      hooks: { [`${id}.hook`]: () => undefined },
+    },
   })
   const fixtures = {
     [directory('probe.healthy')]: fixture('probe.healthy', 'probe:healthy'),
@@ -1055,7 +776,6 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   const hostTool = fakeTool('host:clash')
   registry.register('host:clash', hostTool, 'system')
   const provider = new ModToolProvider()
-  const promptRegistry = new PromptRegistry()
   let liveSurface = null
   let livePrompts = []
   let writes = 0
@@ -1064,84 +784,129 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
       const candidate = new ModToolProvider()
       assert.deepEqual(candidate.setSurface(projection.tools, projection.surface), [])
       registry.assertProviderRegistration(candidate)
-      promptRegistry.clone().registerMany([...projection.surface.promptSegments])
     },
-    surface: (surface) => { liveSurface = surface; writes += 1 },
+    surface: (surface) => {
+      liveSurface = surface
+      writes += 1
+    },
     tools: (records, surface) => {
       const diagnostics = provider.setSurface(records, surface)
       registry.registerProvider(provider)
+      livePrompts = records.map((record) => record.key)
+      if (livePrompts.includes('probe:commit_error')) throw new Error('probe: tool sink failure')
       return diagnostics
-    },
-    promptSegments: (segments) => {
-      livePrompts = segments.map((segment) => segment.id)
-      if (livePrompts.includes('probe.commit-error.prompt')) throw new Error('probe: unexpected prompt sink failure')
     },
   })
   await runtime.assemble({ packs: [packDescriptor('probe.healthy', directory('probe.healthy'))] })
   assert.ok(runtime.isModActive('probe.healthy'), JSON.stringify(runtime.getOverview()))
   const baselineWrites = writes
-  const requiredAccepted = await runtime.activatePack(packDescriptor('probe.required-clash', directory('probe.required-clash')))
+  const requiredAccepted = await runtime.activatePack(
+    packDescriptor('probe.required-clash', directory('probe.required-clash'))
+  )
   step('⑫ required tools 撞名：预检拒载且 surface/prompt/tool 未发生半提交', () => {
     assert.equal(requiredAccepted, false)
     assert.equal(writes, baselineWrites, '只读预检失败不得写 live surface')
     assert.equal(runtime.isModActive('probe.required-clash'), false)
-    assert.deepEqual(livePrompts, ['probe.healthy.prompt'])
+    assert.deepEqual(livePrompts, ['probe:healthy'])
     assert.ok(registry.get('probe:healthy'))
     assert.equal(registry.get('host:clash').execute !== undefined, true)
-    assert.ok(!runtime.hooks.list('session:start').some((entry) => entry.modId === 'probe.required-clash'))
+    assert.ok(
+      !runtime.hooks.list('session:start').some((entry) => entry.modId === 'probe.required-clash')
+    )
     const summary = runtime.getOverview().mods.find((mod) => mod.modId === 'probe.required-clash')
     assert.equal(summary.status, 'rejected')
     assert.deepEqual(summary.activeAxes, [])
     assert.equal(summary.contributionCount, 0)
     assert.ok(summary.reasons.some((reason) => reason.includes('host:clash')))
-    assert.ok(runtime.getOverview().diagnostics.some((entry) => entry.modId === 'probe.required-clash' && entry.code === 'desktop.mod.activation-failed'))
+    assert.ok(
+      runtime
+        .getOverview()
+        .diagnostics.some(
+          (entry) =>
+            entry.modId === 'probe.required-clash' && entry.code === 'desktop.mod.activation-failed'
+        )
+    )
   })
-  const optionalAccepted = await runtime.activatePack(packDescriptor('probe.optional-clash', directory('probe.optional-clash')))
+  const optionalAccepted = await runtime.activatePack(
+    packDescriptor('probe.optional-clash', directory('probe.optional-clash'))
+  )
   step('⑫ 可选轴的工具冲突仍属 resolve 错误；不伪装为可用 partial', () => {
     assert.equal(optionalAccepted, false)
-    assert.equal(runtime.getOverview().mods.find((mod) => mod.modId === 'probe.optional-clash').status, 'rejected')
+    assert.equal(
+      runtime.getOverview().mods.find((mod) => mod.modId === 'probe.optional-clash').status,
+      'rejected'
+    )
     assert.equal(writes, baselineWrites)
   })
-  const failedCommitAccepted = await runtime.activatePack(packDescriptor('probe.commit-error', directory('probe.commit-error')))
+  const failedCommitAccepted = await runtime.activatePack(
+    packDescriptor('probe.commit-error', directory('probe.commit-error'))
+  )
   step('⑫ 意外 sink 提交异常：回放之前完整投影并撤销候选 hooks', () => {
     assert.equal(failedCommitAccepted, false)
     assert.ok(registry.get('probe:healthy'))
     assert.equal(registry.get('probe:commit_error'), undefined)
-    assert.deepEqual(livePrompts, ['probe.healthy.prompt'])
-    assert.ok(!liveSurface.promptSegments.some((segment) => segment.id === 'probe.commit-error.prompt'))
-    assert.ok(!runtime.hooks.list('session:start').some((entry) => entry.modId === 'probe.commit-error'))
-    assert.equal(runtime.getOverview().mods.find((mod) => mod.modId === 'probe.commit-error').status, 'rejected')
+    assert.deepEqual(livePrompts, ['probe:healthy'])
+    assert.ok(
+      !liveSurface.promptSegments.some((segment) => segment.id === 'probe.commit-error.prompt')
+    )
+    assert.ok(
+      !runtime.hooks.list('session:start').some((entry) => entry.modId === 'probe.commit-error')
+    )
+    assert.equal(
+      runtime.getOverview().mods.find((mod) => mod.modId === 'probe.commit-error').status,
+      'rejected'
+    )
   })
-  const afterAccepted = await runtime.activatePack(packDescriptor('probe.after-error', directory('probe.after-error')))
+  const afterAccepted = await runtime.activatePack(
+    packDescriptor('probe.after-error', directory('probe.after-error'))
+  )
   step('⑫ 拒载后健康 pack 继续激活，已有工具与提示词保持可用', () => {
     assert.equal(afterAccepted, true)
     assert.ok(registry.get('probe:healthy'))
     assert.ok(registry.get('probe:after_error'))
-    assert.deepEqual(livePrompts, ['probe.healthy.prompt', 'probe.after-error.prompt'])
+    assert.deepEqual(livePrompts, ['probe:healthy', 'probe:after_error'])
   })
   fixtures[directory('probe.required-clash')] = fixture('probe.required-clash', 'probe:fixed')
   fixtures[directory('probe.required-clash')].manifest.agent.engines.velaros = '<0.1.0'
-  const invalidRetryAccepted = await runtime.activatePack(packDescriptor('probe.required-clash', directory('probe.required-clash')))
+  const invalidRetryAccepted = await runtime.activatePack(
+    packDescriptor('probe.required-clash', directory('probe.required-clash'))
+  )
   step('⑫ 重试被 Loader 拒载时，显示这次拒载原因', () => {
     assert.equal(invalidRetryAccepted, false)
-    const summaries = runtime.getOverview().mods.filter((mod) => mod.modId === 'probe.required-clash')
+    const summaries = runtime
+      .getOverview()
+      .mods.filter((mod) => mod.modId === 'probe.required-clash')
     assert.equal(summaries.length, 1)
     assert.ok(summaries[0].reasons.some((reason) => reason.includes('<0.1.0')))
     assert.ok(!summaries[0].reasons.some((reason) => reason.includes('host:clash')))
   })
   fixtures[directory('probe.required-clash')] = fixture('probe.required-clash', 'probe:fixed')
-  const retryAccepted = await runtime.activatePack(packDescriptor('probe.required-clash', directory('probe.required-clash')))
+  const retryAccepted = await runtime.activatePack(
+    packDescriptor('probe.required-clash', directory('probe.required-clash'))
+  )
   step('⑫ 修正冲突后原 Mod 可重试，旧 rejected 结果被当前生效状态取代', () => {
     assert.equal(retryAccepted, true)
-    assert.equal(runtime.getOverview().mods.find((mod) => mod.modId === 'probe.required-clash').status, 'active')
-    assert.equal(runtime.getOverview().mods.filter((mod) => mod.modId === 'probe.required-clash').length, 1)
+    assert.equal(
+      runtime.getOverview().mods.find((mod) => mod.modId === 'probe.required-clash').status,
+      'partial'
+    )
+    assert.equal(
+      runtime.getOverview().mods.filter((mod) => mod.modId === 'probe.required-clash').length,
+      1
+    )
     assert.ok(registry.get('probe:fixed'))
   })
   const invalidProvider = {
-    id: 'invalid-batch', kind: 'plugin', label: 'invalid',
+    id: 'invalid-batch',
+    kind: 'plugin',
+    label: 'invalid',
     listTools: () => [
       { name: 'probe:first_valid', tool: fakeTool('probe:first_valid'), categoryId: 'system' },
-      { name: 'probe:second_invalid', tool: fakeTool('probe:wrong_contract'), categoryId: 'system' },
+      {
+        name: 'probe:second_invalid',
+        tool: fakeTool('probe:wrong_contract'),
+        categoryId: 'system',
+      },
     ],
   }
   step('⑫ 整 provider 的契约先校验，后项非法不残留前项注册', () => {
@@ -1151,12 +916,13 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
 
   let broken = false
   runtime.bindSinks({
-    promptSegments: (segments) => {
+    tools: (records) => {
       if (broken) throw new Error('probe: restore failed')
-      if (segments.some((segment) => segment.id === 'probe.commit-error.prompt')) {
+      if (records.some((record) => record.key === 'probe:commit_error')) {
         broken = true
         throw new Error('probe: commit failed')
       }
+      return []
     },
   })
   await assert.rejects(
@@ -1166,11 +932,17 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   step('⑫ 提交和回放均失败：全局降级可见，不宣称 pack 投影仍可用', () => {
     const overview = runtime.getOverview()
     assert.match(overview.degradedReason, /需要重新装配/)
-    assert.ok(overview.diagnostics.some((entry) => entry.code === 'desktop.mod.projection-unavailable'))
+    assert.ok(
+      overview.diagnostics.some((entry) => entry.code === 'desktop.mod.projection-unavailable')
+    )
     assert.equal(runtime.isModActive('probe.healthy'), false)
     assert.equal(runtime.isModActive(BuiltinAgentModId), true)
     assert.deepEqual(overview.mods.find((mod) => mod.modId === 'probe.healthy').activeAxes, [])
-    assert.ok(!runtime.getSurfaceSnapshot().promptSegments.some((segment) => segment.id === 'probe.healthy.prompt'))
+    assert.ok(
+      !runtime
+        .getSurfaceSnapshot()
+        .promptSegments.some((segment) => segment.id === 'probe.healthy.prompt')
+    )
   })
   await assert.rejects(
     runtime.activatePack(packDescriptor('probe.after-error', directory('probe.after-error'))),
@@ -1186,7 +958,11 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   step('⑫ 完整重装成功才清除降级，之前健康 pack 再次可用', () => {
     assert.equal(runtime.getOverview().degradedReason, null)
     assert.equal(runtime.isModActive('probe.healthy'), true)
-    assert.ok(!runtime.getOverview().diagnostics.some((entry) => entry.code === 'desktop.mod.projection-unavailable'))
+    assert.ok(
+      !runtime
+        .getOverview()
+        .diagnostics.some((entry) => entry.code === 'desktop.mod.projection-unavailable')
+    )
   })
 }
 
@@ -1195,9 +971,16 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   const id = 'probe.discovery'
   const pack = packDescriptor(id, `/virtual/${id}`)
   const manifest = envelope({
-    id, version: '1.0.0', manifestSchemaVersion: 1,
-    engines: { velaros: '*', agent: '*' }, trust: 'bundled-official',
-    contributes: { promptSegments: [{ id: `${id}.prompt`, stability: 'stable', priority: 1, text: 'discovered' }] },
+    id,
+    version: '1.0.0',
+    manifestSchemaVersion: 1,
+    engines: { velaros: '*', agent: '*' },
+    trust: 'bundled-official',
+    contributes: {
+      promptSegments: [
+        { id: `${id}.prompt`, stability: 'stable', priority: 1, text: 'discovered' },
+      ],
+    },
   })
   let mode = 'unreadable'
   const runtime = new DesktopAgentModRuntime({
@@ -1222,14 +1005,20 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
     assert.equal(summary().status, 'rejected')
     assert.deepEqual(summary().activeAxes, [])
     assert.ok(summary().reasons.some((reason) => reason.includes('manifest unavailable')))
-    assert.deepEqual(diagnostics().map((entry) => entry.code), ['mod.pack-unreadable'])
+    assert.deepEqual(
+      diagnostics().map((entry) => entry.code),
+      ['mod.pack-unreadable']
+    )
   })
   mode = 'bindings-unloadable'
   assert.equal(await runtime.activatePack(pack), false)
   step('⑬ 绑定加载失败替换同 pack 上一次发现诊断', () => {
     assert.equal(summary().status, 'rejected')
     assert.ok(summary().reasons.some((reason) => reason.includes('bindings unavailable')))
-    assert.deepEqual(diagnostics().map((entry) => entry.code), ['mod.pack-bindings-unloadable'])
+    assert.deepEqual(
+      diagnostics().map((entry) => entry.code),
+      ['mod.pack-bindings-unloadable']
+    )
   })
   mode = 'envelope-invalid'
   assert.equal(await runtime.activatePack(pack), false)
@@ -1243,18 +1032,28 @@ console.log('agentModWiring: Desktop AgentModRuntime 构造级探针')
   assert.equal(await runtime.activatePack(pack), false)
   step('⑬ 缺 Agent 节只报告 owner 跳过，不伪装成拒载', () => {
     assert.equal(summary(), undefined)
-    assert.deepEqual(diagnostics().map((entry) => entry.code), ['mod.pack-agent-section-absent'])
+    assert.deepEqual(
+      diagnostics().map((entry) => entry.code),
+      ['mod.pack-agent-section-absent']
+    )
   })
   assert.equal(await runtime.activatePack({ ...pack, enabled: false }), false)
   step('⑬ 用户停用替换跳过原因，不留下此前拒载状态', () => {
     assert.equal(summary(), undefined)
-    assert.deepEqual(diagnostics().map((entry) => entry.code), ['mod.pack-disabled'])
+    assert.deepEqual(
+      diagnostics().map((entry) => entry.code),
+      ['mod.pack-disabled']
+    )
   })
   mode = 'healthy'
   assert.equal(await runtime.activatePack(pack), true)
   step('⑬ 修正发现失败后成功激活，旧发现诊断清除', () => {
-    assert.equal(summary().status, 'active')
-    assert.deepEqual(diagnostics(), [])
+    assert.equal(summary().status, 'partial')
+    assert.ok(
+      diagnostics().every((entry) =>
+        ['mod.axis-absent', 'desktop.mod.axis-unrouted'].includes(entry.code)
+      )
+    )
   })
 }
 

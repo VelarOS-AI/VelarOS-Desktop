@@ -1,3 +1,4 @@
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, realpathSync, statSync, symlinkSync } from 'node:fs'
@@ -5,9 +6,8 @@ import { basename, dirname, join, resolve } from 'node:path'
 
 import { isBlank, isNonBlankString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 
-import { shellEnvService } from '../../../main/storage/core/ShellEnv'
+import { shellEnvironment } from '../../../main/platform/bootstrap/assembly/SharedResources'
 
 /** git 命令超时时间，避免 worktree 操作长期挂住主进程请求。 */
 const GIT_TIMEOUT_MS = 20_000
@@ -330,7 +330,7 @@ class RuntimeWorkspaceStore {
 
   /** 执行 git 命令并把 stderr 包装成 AppError。 */
   private async git(cwd: string, args: string[]): Promise<string> {
-    const shellEnv = await shellEnvService.getShellEnv()
+    const shellEnv = await shellEnvironment.getEnvironment()
 
     return new Promise((resolvePromise, reject) => {
       execFile(

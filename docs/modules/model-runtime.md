@@ -2,86 +2,49 @@
 
 ## 模块范围
 
-> 包位置提醒：`@velaros-ai/model` 住 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/model`）；
-> 下文 `packages/model/**` 路径指该仓内结构，本仓 `packages/` 下不含其源码。
+`@velaros-ai/model` 源码位于 `../VelarOS-Platform/packages/model`；Desktop 消费其公开入口与构建产物。主进程通过原生 ESM 静态导入，renderer 通过浏览器安全的 `/catalog` 与 `/contracts` 读取目录和类型。
 
-- Platform 包：`packages/model/src/**`
-- Main façade：`src/main/model/Service.ts`、`src/main/model/Ipc.ts`
-- 通用请求边界：`packages/model/src/ModelRequestClient.ts`；构造与 DI 兼容别名：`ModelRequestService.ts`
-- AI SDK transport：`packages/model/src/AiSdkModelRequestTransport.ts`
-- Main composition：`src/main/bootstrap/Bootstrap.ts` 创建 `ModelRuntimeComposition`，`src/main/execution/Runtime.ts` 注入 agent runtime
-- 上游：`AgentRunner`、`TeamModelRouter`、memory/system 等需要模型能力的服务
-- 下游：AI SDK provider、注入式 provider script、第三方模型 API
+Desktop 模型模块位于 `src/main/platform/model/`，五个文件直接平铺：
 
-## 职责
+- `ModelService.ts`：设置页服务，筛选产品支持的供应商，调用共享目录与凭据探测。
+- `ModelIpc.ts`：注册模型列表与凭据验证 IPC。
+- `ExecutionChatConfig.ts`：读取本次供应商和模型选择，校验显式模型请求。
+- `AuxiliaryModelRuntime.ts`：按产品配置选择辅助模型。
+- `DesktopModelRequestPolicies.ts`：辅助请求的产品超时、输出和回退策略。
 
-- 统一模型 adapter 注册。
-- 根据 provider config 创建语言模型 factory。
-- 适配 OpenAI、Anthropic、Google、DeepSeek、OpenAI-compatible 和脚本注入 provider。
-- OpenAI-compatible Gateway 作为通用 provider 归入 OpenAI-compatible 适配路径，可配置任意兼容地址。
-- 提供 embedding 请求能力。
-- 解析 agent runtime 使用的 provider/model。
-- 统一 text / object / stream 请求接口、请求策略、发送和响应收集；场景 prompt 由产品 owner 组织。
-- 将 AI SDK 传输适配限制在 transport 层。
+## 装配与执行
 
-## 不负责
-
-- 不决定角色职责。
-- 不构建 prompt。
-- 不处理 tool schema 和 tool call。
-- 不直接依赖 renderer。
-
-## 入口文件
-
-- `packages/model/src/AgentModelRuntime.ts`
-- `packages/model/src/AgentModelResolver.ts`
-- `packages/model/src/ModelAdapterRegistry.ts`
-- `packages/model/src/ProviderScriptRegistry.ts`
-- `packages/model/src/ModelRequestClient.ts`：通用请求入口，提供 `generateText`、`generateObject`、`streamText`、`collectTextStream`。
-- `packages/model/src/ModelRequestService.ts`：deprecated 的构造与类型兼容别名，具有同一组通用请求方法。
-- `packages/model/src/AiSdkModelRequestTransport.ts`：唯一直接适配 AI SDK `generateText` / `streamText` / structured output 的传输层。
-- `packages/model/src/*ModelAdapter.ts`
-- `src/main/model/Service.ts`：配置校验和 IPC 调用 façade。
-
-## 主流程
+`src/main/platform/bootstrap/application.ts` 创建一份 `createModelRuntimeComposition()`。其供应商集合、注册表、目录缓存、Cloud 绑定和模型解析器注入业务消费者，设置页发现的模型能力也用于聊天配置。
 
 ```text
-场景 owner 读取产品配置
-  -> AgentModelResolver / modelAdapterRegistry 解析 provider 与 model
-  -> owner 组织 endpoint、prompt、schema、超时与回退
-  -> ModelRequestClient.generateText / generateObject / streamText / collectTextStream
-  -> ModelRequestTransport（默认 AiSdkModelRequestTransport）
-  -> 模型响应交回场景 owner
+设置页 -> ModelIpc -> ModelService -> ProviderModelCatalogApi
+聊天请求 -> ConversationConfiguration -> AgentModelResolverApi
+                                      -> createAiSdkModelDriver -> ConversationRuntime
+辅助场景 -> createModelRequestClient -> generateText / generateObject / streamText
 ```
 
-场景职责沿已有产品模块维护：
+`ConversationConfiguration` 每次发送读取配置快照，将运行取消信号传入解析器；远端目录查询随任务取消而中断。模型驱动的上下文限制取自解析结果。
 
-- `src/main/chat/ChatAuxiliaryModelTasks.ts`：思考翻译、会话交接简报、聊天建议；语言、建议阶段、记忆 scope 与输出 schema 在同一 owner。
-- `src/main/agent/SubAgentGuidanceRelayService.ts`：引导 relay 的模型请求和输出校验。
-- `src/main/agent/context/ContextDistillerWiring.ts`：上下文蒸馏模型选择与摘要请求。
-- `src/main/chat/PureChatExecutionService.ts`：纯聊 prompt 和流式事件投影。
-- `src/mods/scheduled-tasks/main/runtime/ScheduleRuleGenerator.ts`：自然语言调度规则与 RRULE 回环验证。
-- `src/mods/scheduled-tasks/main/runtime/ScheduledTaskLedgerSummarizer.ts`：任务账本 prompt 和输出解析。
-- `src/mods/project/main/project/ProjectGitMessage.ts`：Git 提交标题请求与本地回退。
-- Workbench 的 `src/main/workspace/language/WorkbenchInlineCompletion.ts`：行内补全请求、长度上限与输出清洗。
+场景 prompt、输出 schema 和产品策略由对应消费者组织：聊天建议与交接简报在 `AssistanceService`，调度规则在 `ScheduleRuleGenerator`，Git 提交说明在 `ProjectGitMessage`。Model 提供供应商协议、请求传输和能力解析。
 
-新增场景在对应 owner 组合通用请求，不扩展 Model 的产品方法。纯聊与账本将请求策略直接交给
-`ModelRequestClient` 统一应用，显式请求值优先。Agent 主循环通过 Agent 自有的
-`AgentModelRequestPort` 发起工具回合；它的执行语义仍归 Agent，Model 提供解析和传输机制。
+## 目录与凭据验证
 
-## 配置校验
+`ProviderModelCatalogApi` 统一持有动态目录、鉴权作用域缓存和凭据探测。Desktop 只保留产品支持范围与 IPC 投影。
 
-- `ModelService.validateProviderRuntime` 是 provider 运行时校验的 main 边界；renderer 只负责收集配置并发起 IPC。
-- OpenAI-compatible Gateway 使用 `http://localhost:3001/v1` 作为示例默认 Base URL，校验走通用 OpenAI-compatible `/models` 探测；用户可替换为团队代理或自建兼容网关地址，API Key 可在设置里填写，也可通过 `OPENAI_COMPATIBLE_GATEWAY_API_KEY` 注入。
-- `validationKind: 'custom-adapter-source'` 不能只判断 JS 源码非空，必须把 adapter source 一并传到 main，由 `modelAdapterRegistry.createLanguageModelFactory` 实际编译/初始化 factory，再探测一个模型名。
-- renderer 侧 provider validation cache key 只能存轻量签名，custom adapter source 使用稳定 hash 纳入签名，避免源码变化后复用旧校验结果，也避免把源码塞进 localStorage key。
-- custom adapter 仍是本地可信扩展边界，不是 OS 沙箱；后续若支持第三方远端 adapter，需要另立隔离策略。
+- 设置页强制刷新模型目录，执行解析按同一配置作用域复用缓存。
+- 凭据由供应商集合统一解析，包括宿主显式注入的环境值。
+- OpenRouter 使用 `/key` 验证凭据；其他供应商使用各自协议的目录端点。
+- 缺少必需凭据时返回未配置结果，HTTP 失败归一为短消息，超时覆盖响应正文读取。
+- renderer 的验证缓存变更主动通知已打开的模型选择器。
+
+官方供应商标识为 `velaros`，默认模型为 `velaros/auto`，embedding 为 `velaros/embedding`。Cloud 下发的具体模型 ID 作为不透明标识传递。Desktop 与 Cloud 的供应商配置、默认模型和模型请求保持一致。
 
 ## 验证锚点
 
-- `bun run scripts:run check:architecture`
-- `bun run typecheck`
+- Platform Model 的测试、验收与模块所有权检查。
+- Desktop `bun run typecheck`、模型配置与设置回归、真实会话模型流与取消测试。
+- 正式构建、devFast 和实际 Electron 启动验证。
 
-## 文档同步触发点
+修改供应商、模型配置、目录或运行解析时，同步本文档与配置文档。
 
-新增 provider、模型配置、provider script 能力或模型选择规则时，同步本文档和配置/设置相关文档。
+辅助任务需要明确配置供应商和模型，未配置时禁用；运行时使用配置中的模型 ID。自动翻译、聊天建议的设置开关与消费入口同步检查配置。

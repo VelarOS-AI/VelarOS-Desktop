@@ -69,7 +69,7 @@ export interface UseChatPageSurfaceResult {
 }
 
 interface UseChatPageSurfaceParams {
-  onOpenSettingsLocation?: (tab: 'model' | 'tools', focus: 'provider') => void
+  onOpenSettingsLocation?: (tab: 'model', focus: 'provider') => void
   onBrowserLayoutActiveChange?: (active: boolean) => void
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void

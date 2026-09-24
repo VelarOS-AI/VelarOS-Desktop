@@ -1,7 +1,7 @@
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { formatBrowserAddressLabel } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import type { BrowserSiteContext } from '@velaros-ai/browser/core/contracts'
 import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
-import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system/platform-compatibility'
 
 import type { MessageKey } from '@/i18n'
 

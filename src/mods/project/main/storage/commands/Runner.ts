@@ -1,15 +1,18 @@
+import { currentPlatform } from '@velaros-ai/core/platform'
+import { normalizeTimeoutMs, validateCommand, summarizeCommandVerification } from '@main/platform/domain/rules/CommandsRules'
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { systemBackgroundTaskStore } from '@main/host/commands/BackgroundTasks'
-import type { CommandHelper } from '@main/host/commands/CommandHelper'
-import type { CommandSandboxSpec } from '@main/host/commands/CommandSandbox'
-import type { CommandVerification } from '@main/host/commands/CommandVerification'
-import { systemCommandJournalStore } from '@main/host/commands/Journal'
-import { CommandProcessRunner } from '@main/host/commands/ProcessRunner'
-import { systemToolEnvironmentStore } from '@main/host/commands/ToolEnv'
+import { systemBackgroundTaskStore } from '@main/kernel/commands/BackgroundTasks'
+import type { CommandSandboxSpec } from '@main/kernel/commands/CommandSandbox'
+import { systemCommandJournalStore } from '@main/kernel/commands/Journal'
+import {
+  CommandProcessRunner,
+  type CommandProcessRunnerApi,
+} from '@main/kernel/commands/ProcessRunner'
+import { systemToolEnvironmentStore } from '@main/kernel/commands/ToolEnv'
 import { userFacingError } from '@shared/errors/UserFacingError'
 import {
   isPresent,
@@ -27,7 +30,7 @@ import type {
   ProjectRunCommandOptions,
 } from '@velaros-ai/project'
 
-import { shellEnvService } from '../../../../../main/storage/core/ShellEnv'
+import { shellEnvironment } from '../../../../../main/platform/bootstrap/assembly/SharedResources'
 import {
   classifyShellCollaborationOperations,
   type WorkspaceCollaborationCoordinator,
@@ -75,18 +78,13 @@ interface BuildProjectCommandResultOptions {
  * 超时、输出截断和命令日志记录。前台命令会等待结果，后台命令只负责启动并记录 pid/log。
  */
 class CommandRunner {
-  private readonly processRunner: CommandProcessRunner
-
   constructor(
-    private readonly commandHelper: CommandHelper,
     private readonly workspacePaths: WorkspacePaths,
-    private readonly commandVerification: CommandVerification,
     private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
     /** 改动归属账本的上报面：会话里 Agent 跑的命令把运行时间窗报过去，这段时间里改的文件算它的副作用。 */
-    private readonly projectActivity?: WorkspaceAgentProjectActivitySource
-  ) {
-    this.processRunner = new CommandProcessRunner(commandHelper)
-  }
+    private readonly projectActivity?: WorkspaceAgentProjectActivitySource,
+    private readonly processRunner: CommandProcessRunnerApi = new CommandProcessRunner()
+  ) {}
 
   /**
    * 执行一条工作区命令。
@@ -103,7 +101,7 @@ class CommandRunner {
     allowDangerous = false,
     abortSignal?: AbortSignal
   ): Promise<ProjectCommandResult> {
-    const normalizedCommand = this.commandHelper.validateCommand(command, allowDangerous)
+    const normalizedCommand = validateCommand(command, allowDangerous)
     if (options.background && isPresent(options.stdin))
       throw userFacingError('VALIDATION', '带标准输入的内部命令必须以前台方式执行。', {
         key: 'errors.command.stdinRequiresForeground',
@@ -111,7 +109,7 @@ class CommandRunner {
     const cwdPath = this.workspacePaths.resolveWithinRoot(options.cwd ?? '.')
     this.workspacePaths.assertPathIsModelVisible(cwdPath)
     const absoluteCwd = this.workspacePaths.toAbsolutePath(cwdPath)
-    const timeoutMs = this.commandHelper.normalizeTimeoutMs(options.timeoutMs)
+    const timeoutMs = normalizeTimeoutMs(options.timeoutMs)
     const sessionId = toNullable(options.sessionId?.trim())
     const releaseCollaboration = this.acquireCommandCollaborationLeases(
       normalizedCommand,
@@ -127,8 +125,8 @@ class CommandRunner {
     let endCommandOnCompletion = false
 
     try {
-      const shellEnv = { ...(await shellEnvService.getShellEnv()), ...options.env }
-      const shellPath = shellEnvService.getShellPath(shellEnv)
+      const shellEnv = { ...(await shellEnvironment.getEnvironment()), ...options.env }
+      const shellPath = shellEnvironment.getShellPath(shellEnv)
       const startedAt = Date.now()
       const runId = randomUUID()
 
@@ -186,7 +184,6 @@ class CommandRunner {
         maxOutputChars: options.maxOutputChars,
         outputLogPrefix: 'vela-command',
         outputLogDir: logBaseDir,
-        timerName: 'WorkspaceCommandRunner.runCommand',
         startedAt,
         abortSignal,
       })
@@ -340,7 +337,6 @@ class CommandRunner {
         )
       },
       startedAt,
-      unsupportedMessage: '当前平台暂不支持以后台方式启动命令。',
     })
 
     if (processResult.spawnError) {
@@ -438,7 +434,7 @@ class CommandRunner {
       capture,
       cleanupIncomplete,
       ownership,
-      verification: this.commandVerification.summarize(
+      verification: summarizeCommandVerification(
         command,
         stdout,
         stderr,
@@ -481,9 +477,9 @@ class CommandRunner {
       logPath,
       ports: [],
       reason: null,
-      terminateCommand: pid ? this.commandHelper.buildTerminateCommand(pid) : null,
-      forceTerminateCommand: pid ? this.commandHelper.buildTerminateCommand(pid, true) : null,
-      fallbackTerminateCommand: this.commandHelper.buildFallbackTerminateCommand(command),
+      terminateCommand: pid ? currentPlatform.getTerminateCommand(pid) : null,
+      forceTerminateCommand: pid ? currentPlatform.getTerminateCommand(pid, true) : null,
+      fallbackTerminateCommand: currentPlatform.getFallbackTerminateCommand(command),
       requested: true,
       autoStarted: false,
     }

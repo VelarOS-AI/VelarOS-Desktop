@@ -8,11 +8,7 @@
 export type AgentEngineId = 'claude-code' | 'codex'
 
 export type AgentEngineReadinessStatus =
-  | 'ready'
-  | 'available'
-  | 'missing'
-  | 'unauthenticated'
-  | 'error'
+  'ready' | 'available' | 'missing' | 'unauthenticated' | 'error'
 
 export interface AgentEngineProbeRequest {
   engineId: AgentEngineId
@@ -211,7 +207,7 @@ export interface AgentEngineGoalModeDeclaration {
 /**
  * 引擎输入区能力声明（静态、同步、无副作用）。
  *
- * 只声明「支持什么」。Velar 专属控件（运行档 / 思考深度 / 纯聊天 / 提示词特性 / 技能 / 手工测试）
+ * 只声明「支持什么」。Velar 专属控件（运行档 / 思考深度 / 提示词特性 / 技能 / 手工测试）
  * 在引擎会话里一律隐藏，那条判断在 renderer 装配层写一次，不在这里逐引擎列否决清单。
  */
 export interface AgentEngineComposerCapabilities {

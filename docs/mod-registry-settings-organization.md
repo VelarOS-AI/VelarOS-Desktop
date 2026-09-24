@@ -118,7 +118,7 @@
 删除上一版的 `placement` 字段、四条强制降级阈值（`trust==='local-dev'` / 组数>2 / 字段>12 / 跨≥2 domain）、降级诊断、每 tab 最多 3 块 + LRU 折叠。理由两条：全仓今天唯一声明 `ui.settings` 的 mod 是 `velaros.remote-host`（1 组 4 字段），为零用户造策略引擎；且 `AgentModPackStore` 的 `resolveDiskTrust` 会把目录安装的 mod 一律盖成 `local-dev`，那条阈值等于让第三方作者在开发期永远测不到「登记进功能域」这条路。规模真到来时正确的机制未必是 placement，而现在写下的一定要被推翻——只是那时它已长进 IPC 契约。
 
 **判决 5 — tab 收到 6 格，`DebugOnlySettingsTabRouteIds` 机制保留但数组变空，一个路由 id 都不删。**
-上一版要整条退役该机制。驳回一半：删它要动 `appSettingsWindowRoute.ts` 三件套 + `settingsRouteContract.ts` 的 `debugOnly` 位 + `settingsPageTabs.tsx` 过滤分支 + 主进程 `DesktopHookControlPlaneHandlers` 的打包版拒绝分支 + 文档，而「按调试档隐藏东西」这件事并未消失（判决 6 的档 3 就是它）。保留机制、数组置空并加一句注释说明「刻意为空，新增 debugOnly tab 时往这里加」，成本三行。
+当前 `DebugOnlySettingsTabRouteIds` 为空；设置页通过当前 IPC 路由合同和 renderer 可见性策略组织入口。主进程导航由 `HookWindowCommands` 处理，Mods 使用独立 `/mods` 页面。
 
 **判决 6 — `visibility` 由壳派生，`internal` 的 mod 在非 debug 档**完全不渲染**。**
 派生规则：`kind === 'system' && defaultEnabled === true` → `internal`，其余 → `user`。含义：随包且默认开 = 基础设施（用户没有决策要做）；随包但默认关 = 可选功能（必须露出来让用户开）。按此 system/project/browser → internal，remote-host 或外置可选能力 → user，正好修掉可选能力在打包版没有任何启用入口的现存 bug。代码理解归 Project，不再另列 Development Mod。
@@ -340,7 +340,7 @@ definePage({
 
 1. `resolveSettingsTabRoute(tab): SettingsTabRouteId` **签名一字不动**，`tools → agents`、`plugins/skills → extensions` 照旧折叠。`mods` 在这张表里折向 `extensions`（一个安全的 tab 兜底，永不空白）。
 2. 同文件新增 `resolveSettingsTabExternalRoute(tab): string | null`——`mods → '/mods'`，其余 `null`。两个函数共用同一份重定向数据，仍是单一判定源。
-3. **渲染层与主进程各自在导航入口先问外部路由**：`App.tsx` 解析 `?tab=` 时若拿到 `/mods` 就 `navigate('/mods')`，根本不交给 `SettingsPage`；`DesktopHookControlPlaneHandlers` 同法，`resolved` 如实回报 `{ page: 'mods' }`（**不撒谎**是这条闭集住 IPC 的初衷）。读侧折叠两处零改动。
+3. **页面导航使用独立路由**：Mods 通过 `/mods` 和 Hook 的 `navigate --page mods` 进入；设置页 tab 由 `SettingsTabRouteIds` 约束。
 4. `SettingsTabRouteIds` 一个 id 都不删；`SettingsTabLabelKeys` **11 条全保留**，只改 6 个渲染 tab 的文案——保住「漏一个即编译红」这条既有保证（F1 的方案 A）。
 5. `RenderedSettingsTabIds` 新增为 `as const satisfies readonly SettingsTabRouteId[]`；`SettingsDomainsAllowedEmpty = SettingsTabRouteIds.filter(id => !RenderedSettingsTabIds.includes(id))`（这里用 filter 无害——它只需要 `readonly SettingsTab[]`，元素类型本就正确）。
 6. `DebugOnlySettingsTabRouteIds` 置空数组 + 注释（判决 5）。
@@ -349,7 +349,7 @@ definePage({
 **`navigate --page mods` 需要动的四处闭集**（上一版全漏，K5）：
 - `packages/ipc/src/desktopHookContracts.ts:512-513` `VelarHookNavigatePageId` 6 值 → 改成 `VelarHookNavigatePageIds as const` 并加 `'mods'`；`VelarHookNavigatePageCommand`（`:520-529`）加 `modId?: string`。
 - `VelarHookCommandGateway.ts:338` 的**硬编码 `validPages` 数组**（第二份清单）→ 改为从上述常量派生，不再抄。
-- `DesktopHookControlPlaneHandlers` 的 `navigatePagePathById`。
+- `platform/hooks/utils/windows.ts` 的 `HookPageRoutes`。
 - `scripts/tools/velar-hooks.mjs` 支持 `navigate --page mods`；所有调用面都以 IPC 页面契约为准，非法值由网关显式报错，禁止私有页面枚举或静默回退到 chat。
 
 同批同步四处文档 + `ProductManual.ts` 的**正文措辞**（不只是 `settingsTab` 值）：「设置 → 系统」要改成「设置 → 通用」，「权限」条目今天就在说谎（确认策略实际住 `SystemSettingsSection`），本批迁移控件恰好修好它。
@@ -590,8 +590,8 @@ export const ModSettingsDomains = [
 | `src/main/kernel/AgentModRuntime.ts` | `unroutedAxes` 并入 `axes[].effective` | 非破坏 |
 | `src/main/kernel/ModPermissionBroker.ts` | 键取 `callerModuleId ?? moduleId`；`load()` 识别旧键格式则整体丢弃 + 落诊断 | **破坏（授权重置）** |
 | `src/main/kernel/{ModUiSettings,ModShellContributions}.ts` | 诊断改带粗粒度 code | 非破坏 |
-| `src/main/hooks/VelarHookCommandGateway.ts` | `validPages` 改从 IPC 常量派生（删第二份硬编码清单） | 非破坏 |
-| `src/main/hooks/DesktopHookControlPlaneHandlers.ts` | 导航入口先问 `resolveSettingsTabExternalRoute`；`resolved` 回报 `{page:'mods'}` | 非破坏 |
+| `src/main/platform/hooks/utils/commands.ts` | `validPages` 改从 IPC 常量派生（删第二份硬编码清单） | 非破坏 |
+| `src/main/platform/hooks/impl/HookWindowCommands.ts` | 页面导航使用当前路由合同，Mods 进入 `/mods` | 当前实现 |
 | `src/main/manual/ProductManual.ts` | tab 正文措辞（系统→通用、权限条目指向修正） | 非破坏 |
 | `scripts/tools/velar-hooks.mjs` | `navigate --page mods` 接入 IPC 页面契约；非法页面由网关显式拒绝 | 非破坏 |
 | `Platform/packages/ui/src/product/layout/Settings.tsx` | `SettingsSection` 加 `level?: 1 \| 2`（零 className，不新增 form-closure 指纹）。`SettingsControlWidth` / `SettingsStatus` **已在工作树** | 非破坏 |

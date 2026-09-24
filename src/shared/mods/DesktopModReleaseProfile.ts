@@ -3,8 +3,6 @@ import { AppError } from '@velaros-ai/core/error'
 
 import releaseProfileJson from '../../../resources/mods/release-mods.json'
 
-const ScheduledTasksModId = 'velaros.scheduled-tasks' as const
-const FlaggedTasksModId = 'velaros.flagged-tasks' as const
 const OfficeModId = 'velaros.office' as const
 const WebSearchModId = 'velaros.web-search' as const
 const ImageGenerationModId = 'velaros.image-generation' as const
@@ -17,12 +15,10 @@ const VideoGenerationModId = 'velaros.video-generation' as const
  * 其余官方 Mod 默认只发布到远端 Mod 市场；显式设为 true 才会随某个定制发行包内置。
  */
 export const DesktopConfigurableBundledModIds = [
-  FlaggedTasksModId,
   OfficeModId,
   WebSearchModId,
   ImageGenerationModId,
   VideoGenerationModId,
-  ScheduledTasksModId,
 ] as const
 
 export type DesktopConfigurableBundledModId = (typeof DesktopConfigurableBundledModIds)[number]

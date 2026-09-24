@@ -1,3 +1,8 @@
+import { createProductAnalyticsMetrics } from '@main/platform/application/state/ProductAnalyticsMetrics'
+import { prepareFeedbackSubmission } from '@main/platform/domain/rules/FeedbackEvidence'
+import type { CloudEndpointResolverApi } from '@main/platform/application/services/CloudEndpointResolver'
+import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
+import type { CloudOfflineRuntimeCache } from '@main/platform/domain/types/AccountTypes'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { test } from 'node:test'
@@ -9,14 +14,13 @@ import type {
   CloudPasswordSession,
 } from '@velaros/ipc'
 
-import { CloudAccountService } from '@main/account/CloudAccountService'
+import { CloudAccountService } from '@main/platform/application/services/CloudAccountService'
 import {
   canonicalizeOfflineAccountLease,
-  type CloudOfflineRuntimeCache,
   digestCloudAccountSnapshot,
-} from '@main/account/CloudOfflineRuntime'
-import { CloudSessionAccess } from '@main/account/CloudSessionAccess'
-import type { HttpClient, JsonRequestOptions } from '@main/storage/core/HttpClient'
+} from '@main/platform/domain/rules/AccountOffline'
+import { createSessionAccess } from '@main/platform/application/runtime/SessionAccess'
+import type { HttpClientApi, JsonRequestOptions } from '../../../../../src/main/platform/infrastructure/network/HttpClient'
 
 const DeviceId = '11111111-1111-4111-8111-111111111111'
 const keys = generateKeyPairSync('ed25519')
@@ -83,7 +87,7 @@ function createRuntime(session: CloudPasswordSession): CloudAccountRuntimeRespon
 function createHarness(options: { pauseReadAt?: number; pauseSaveAt?: number } = {}) {
   const entered = deferred<void>()
   const release = deferred<void>()
-  const access = new CloudSessionAccess()
+  const access = createSessionAccess()
   const published: Array<CloudAccountSnapshot | null> = []
   const firstSession = createSession('first')
   const nextSession = createSession('next')
@@ -103,18 +107,18 @@ function createHarness(options: { pauseReadAt?: number; pauseSaveAt?: number } =
         : nextSession
     )
   }
-  const http: Pick<HttpClient, 'postJson' | 'requestJson'> = {
+  const http: Pick<HttpClientApi, 'postJson' | 'requestJson'> = {
     requestJson: async <T>(input: JsonRequestOptions): Promise<T> => (await request(input)) as T,
     postJson: async <T>(
       url: string,
       input: Omit<JsonRequestOptions, 'method' | 'url'> = {}
     ): Promise<T> => (await request({ ...input, url, method: 'POST' })) as T,
   }
-  const service = new CloudAccountService(
-    'https://cloud.example.com/api',
-    'https://velaros.example.com',
-    http,
-    {
+  const service = new CloudAccountService({
+    endpoint: testEndpoints('https://cloud.example.com/api'),
+    websiteOrigin: 'https://velaros.example.com',
+    http: http,
+    tokens: {
       getDeviceId: async () => DeviceId,
       load: async () => storedSession,
       save: async (session) => {
@@ -140,15 +144,19 @@ function createHarness(options: { pauseReadAt?: number; pauseSaveAt?: number } =
         cache = snapshot
       },
     },
-    async () => undefined,
-    fetch,
-    () => undefined,
-    access,
-    () => true,
-    (snapshot) => {
+    openExternal: async () => undefined,
+    fetch: fetch,
+    onFeatureAccess: () => undefined,
+    sessionAccess: access,
+    isActivelyUsed: () => true,
+    onAccountSnapshot: (snapshot) => {
       published.push(snapshot)
-    }
-  )
+    },
+    productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
+    readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
+    prepareFeedback: prepareFeedbackSubmission,
+    metrics: createProductAnalyticsMetrics(),
+  })
   return {
     service,
     access,
@@ -236,3 +244,15 @@ void test('normal online and offline snapshots stay usable, while logout cancels
   assert.equal(harness.readCache(), null)
   assert.equal(harness.published.at(-1), null)
 })
+
+/** 测试注入固定源站，生产路由由签名清单解析器提供。 */
+function testEndpoints(baseUrl: string): CloudEndpointResolverApi {
+  return {
+    currentBaseUrl: () => baseUrl,
+    currentWebsiteOrigin: (fallback, market) =>
+      market ? resolveVelarOSWebsiteOrigin({ market, configuredOrigin: fallback }) : fallback,
+    candidates: async () => [baseUrl],
+    markHealthy: () => {},
+    expectedDataSourceId: () => undefined,
+  }
+}

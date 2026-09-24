@@ -31,17 +31,17 @@ import { IpcChannel } from '@velaros/ipc'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import type { AgentRunnerConfig } from '../../../../main/agent/AgentRunner'
+import type { DesktopAgentRunnerConfig } from '../../../../main/agent/unattended/AgentConfig'
 import {
   createDesktopAgentModelSelection,
   hasDesktopAgentModelSelection,
-} from '../../../../main/agent/DesktopAgentConfig'
+} from '../../../../main/agent/unattended/AgentConfig'
 import { UnattendedRunTranscriptRecorder } from '../../../../main/agent/unattended/UnattendedRunTranscriptRecorder'
 import type { UnattendedTaskChatStreamSink } from '../../../../main/agent/unattended/UnattendedTaskChatStream'
 import { resolveUnattendedRunToolPolicy } from '../../../../main/agent/unattended/UnattendedTaskToolPolicy'
-import type { ConfigService } from '../../../../main/config/Service'
-import { typedIpc } from '../../../../main/ipc/TypedIpc'
-import type { ExecutionChatConfigResolver } from '../../../../main/model/ExecutionChatConfig'
+import type { ConfigServiceApi } from '../../../../main/platform/application/services/ConfigService'
+import { typedIpc } from '../../../../main/platform/adapters/ipc'
+import type { ExecutionChatConfigResolver } from '../../../../main/platform/domain/rules/ModelExecutionChatConfig'
 import { FlaggedTaskRepository } from '../storage/FlaggedTaskRepository'
 
 const log = Log.tag('FlaggedTaskService')
@@ -93,7 +93,7 @@ export class FlaggedTaskService {
 
   constructor(
     private readonly soloExecutionService: SoloExecutionService,
-    private readonly configService: ConfigService,
+    private readonly configService: ConfigServiceApi,
     private readonly workspaceRuntime: FlaggedTaskWorkspaceRuntime,
     private readonly resolveExecutionChatConfig: ExecutionChatConfigResolver,
     private readonly repository: FlaggedTaskRepository = new FlaggedTaskRepository(),
@@ -430,7 +430,7 @@ export class FlaggedTaskService {
   }
 
   /** 无人值守运行配方：精确工具白名单（`UnattendedTaskToolPolicy`）、never-ask、unattended surface。 */
-  #buildAgentConfig(suggestion: FlaggedTaskSuggestion): AgentRunnerConfig {
+  #buildAgentConfig(suggestion: FlaggedTaskSuggestion): DesktopAgentRunnerConfig {
     const chatConfig = this.resolveExecutionChatConfig(
       this.configService.chatConfig,
       this.configService.systemConfig,

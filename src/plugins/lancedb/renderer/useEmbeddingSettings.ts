@@ -17,7 +17,7 @@ import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { rendererIpc } from '@/ipc'
 
 const BuiltInEmbeddingProviderIds = new Set<ChatProviderId>([
-  'velar',
+  'velaros',
   'openai',
   'openrouter',
   'qwen',
@@ -52,12 +52,12 @@ export function useEmbeddingSettings() {
   const { config: chatConfig } = useChatConfig()
   const { config: memoryConfig, setConfig: setMemoryConfig } = appConfig.memory
   const {
-    knowledgeEmbedding,
+    memoryEmbedding,
     providerRuntimeConfigs,
-    setKnowledgeEmbeddingConfig,
+    setMemoryEmbeddingConfig,
     setProviderRuntimeConfig,
   } = appConfig.modelProvider
-  const [modelDraft, setModelDraft] = useState(knowledgeEmbedding.model)
+  const [modelDraft, setModelDraft] = useState(memoryEmbedding.model)
   const [apiKeyDrafts, setApiKeyDrafts] = useState<ProviderDrafts>({})
   const [baseURLDrafts, setBaseURLDrafts] = useState<ProviderDrafts>({})
   const [catalogProvider, setCatalogProvider] = useState<Nullable<ChatProviderId>>(null)
@@ -69,8 +69,7 @@ export function useEmbeddingSettings() {
       listDesktopModelProviderPresets(providerRuntimeConfigs)
         .filter(
           (preset) =>
-            BuiltInEmbeddingProviderIds.has(preset.id) ||
-            !!preset.providerScript?.embeddingModel
+            BuiltInEmbeddingProviderIds.has(preset.id) || !!preset.providerScript?.embeddingModel
         )
         .map((preset) => ({
           value: preset.id as EmbeddingProviderTarget,
@@ -81,9 +80,9 @@ export function useEmbeddingSettings() {
   )
 
   const effectiveProvider =
-    knowledgeEmbedding.provider === 'auto' || knowledgeEmbedding.provider === 'chat-config'
+    memoryEmbedding.provider === 'auto' || memoryEmbedding.provider === 'chat-config'
       ? chatConfig.provider
-      : knowledgeEmbedding.provider
+      : memoryEmbedding.provider
   const providerPreset = getDesktopModelProviderPreset(effectiveProvider, providerRuntimeConfigs)
   const runtimeConfig =
     providerRuntimeConfigs.find((config) => config.provider === effectiveProvider) ??
@@ -107,8 +106,8 @@ export function useEmbeddingSettings() {
   const enabled = memoryConfig.derivedIndexBackends.includes(MemoryVectorBackendId)
 
   useEffect(() => {
-    setModelDraft(knowledgeEmbedding.model)
-  }, [knowledgeEmbedding.model, knowledgeEmbedding.provider])
+    setModelDraft(memoryEmbedding.model)
+  }, [memoryEmbedding.model, memoryEmbedding.provider])
 
   useEffect(() => {
     setCatalogProvider(null)
@@ -150,18 +149,18 @@ export function useEmbeddingSettings() {
       setModelDraft('')
       setCatalogProvider(null)
       setCatalogModels([])
-      void setKnowledgeEmbeddingConfig({ provider, model: '' })
+      void setMemoryEmbeddingConfig({ provider, model: '' })
     },
-    [setKnowledgeEmbeddingConfig]
+    [setMemoryEmbeddingConfig]
   )
 
   const commitModel = useCallback(
     (value?: string): void => {
       const model = (value ?? modelDraft).trim()
       setModelDraft(model)
-      void setKnowledgeEmbeddingConfig({ model })
+      void setMemoryEmbeddingConfig({ model })
     },
-    [modelDraft, setKnowledgeEmbeddingConfig]
+    [modelDraft, setMemoryEmbeddingConfig]
   )
 
   const commitApiKey = useCallback((): void => {
@@ -182,7 +181,7 @@ export function useEmbeddingSettings() {
 
   return {
     enabled,
-    provider: knowledgeEmbedding.provider,
+    provider: memoryEmbedding.provider,
     providerOptions,
     apiKey,
     apiKeyOptional: !!providerPreset.apiKeyOptional,

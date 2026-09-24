@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
+import { assertExternalEsmArchive } from './externalEsmArchive.mjs'
 
 const execFileAsync = promisify(execFile)
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -33,9 +34,9 @@ const requiredFuseValues = new Map([
   // Renderer 仍通过 loadFile(file://) 加载；迁移 app:// 后再把该 Fuse 关闭。
   [7, 49], // GrantFileProtocolExtraPrivileges: enabled
 ])
-// TypeScript 标准库声明以 extraResources 落在 <resources>/typescript/lib（@velaros-ai/development
-// 的约定目录）。它们是 typescript 包公开的 lib*.d.ts，不是本仓源码，是源码门禁唯一的豁免目录。
-const packagedTypeScriptLibraryDirectory = join('typescript', 'lib')
+// TypeScript 标准库是检查器的运行资源，随编译器保留在 ASAR 中的原生包路径。
+// 仅此目录的 lib*.d.ts 可通过源码门禁，发布检查再核对其文件集合与原始内容。
+const packagedTypeScriptLibraryDirectory = '/node_modules/typescript/lib/'
 const typeScriptStandardLibraryFile = /^lib[\w.-]*\.d\.ts$/u
 
 async function pathExists(path) {
@@ -98,6 +99,18 @@ function failIfForbiddenSource(path, label) {
   }
 }
 
+/** ASAR 仅允许 TypeScript 包的标准库声明作为运行资源，其他源码继续拒绝。 */
+function assertSafeArchiveEntries(entries) {
+  for (const path of entries) {
+    if (
+      path.startsWith(packagedTypeScriptLibraryDirectory) &&
+      typeScriptStandardLibraryFile.test(path.slice(packagedTypeScriptLibraryDirectory.length))
+    )
+      continue
+    failIfForbiddenSource(path, 'app.asar')
+  }
+}
+
 async function assertNoSourceMapDirective(path, label) {
   if (!inspectableBundleExtension.test(path)) return
   const source = await readFile(path, 'utf8')
@@ -141,35 +154,39 @@ function resolveTypeScriptLibraryDirectory(root = repoRoot) {
 }
 
 /**
- * 打包版 language_diagnostics 只能从这里拿标准库：缺任何一个被引用的 lib 文件，
- * TypeScriptProjectHost 就判定引用闭包不完整、整体降级。所以要求文件集合与仓库 typescript
- * 包逐一相同；同时目录里只准出现 lib*.d.ts，豁免不能变成夹带源码的口子。
+ * TypeScript 从编译器旁读取标准库；引用闭包必须完整。
+ * 文件集合与内容逐一匹配安装的 TypeScript 包，声明豁免不能夹带项目源码。
  */
 async function assertPackagedTypeScriptStandardLibrary(
-  directory,
+  { entries, read },
   sourceDirectory = resolveTypeScriptLibraryDirectory()
 ) {
-  if (!(await pathExists(directory))) {
-    throw new Error(`发布包缺少 TypeScript 标准库目录：${directory}`)
-  }
-  const entries = await readdir(directory, { withFileTypes: true })
-  const unexpected = entries
-    .filter((entry) => !entry.isFile() || !typeScriptStandardLibraryFile.test(entry.name))
-    .map((entry) => entry.name)
-  if (unexpected.length > 0) {
-    throw new Error(`TypeScript 标准库目录只能包含 lib*.d.ts：${unexpected.join(', ')}`)
-  }
-  const packaged = new Set(entries.map((entry) => entry.name))
-  const missing = (await readdir(sourceDirectory))
-    .filter((name) => typeScriptStandardLibraryFile.test(name) && !packaged.has(name))
+  const expected = (await readdir(sourceDirectory))
+    .filter((name) => typeScriptStandardLibraryFile.test(name))
     .sort()
+  if (expected.length === 0) throw new Error(`安装的 TypeScript 包缺少标准库：${sourceDirectory}`)
+  const packaged = new Set(
+    entries
+      .filter((path) => path.startsWith(packagedTypeScriptLibraryDirectory))
+      .map((path) => path.slice(packagedTypeScriptLibraryDirectory.length))
+      .filter((name) => typeScriptStandardLibraryFile.test(name))
+  )
+  const missing = expected.filter((name) => !packaged.has(name))
   if (missing.length > 0) {
-    throw new Error(`发布包 TypeScript 标准库不完整，缺少：${missing.join(', ')}`)
+    throw new Error(`app.asar TypeScript 标准库不完整，缺少：${missing.join(', ')}`)
+  }
+  const unexpected = [...packaged].filter((name) => !expected.includes(name)).sort()
+  if (unexpected.length > 0)
+    throw new Error(`app.asar TypeScript 标准库包含额外声明：${unexpected.join(', ')}`)
+  for (const name of expected) {
+    const source = await readFile(join(sourceDirectory, name), 'utf8')
+    if ((await read(`${packagedTypeScriptLibraryDirectory}${name}`)) !== source)
+      throw new Error(`app.asar TypeScript 标准库内容不匹配：${name}`)
   }
   return packaged.size
 }
 
-async function assertNoExternalizedVelarosPackages(root) {
+async function assertNoPlatformRequire(root) {
   const references = []
   for (const path of await collectFiles(root)) {
     if (!/\.[cm]?js$/iu.test(path)) continue
@@ -181,7 +198,7 @@ async function assertNoExternalizedVelarosPackages(root) {
     }
   }
   if (references.length > 0) {
-    throw new Error(`生产主进程不得 externalize 内部 ESM workspace：${references.join(', ')}`)
+    throw new Error(`生产主进程不得 require ESM 平台包：${references.join(', ')}`)
   }
 }
 
@@ -214,7 +231,7 @@ async function verifyProductionBuild(root = repoRoot) {
     fileCount += files.length
     for (const path of files) byteCount += (await stat(path)).size
   }
-  await assertNoExternalizedVelarosPackages(resolveGeneratedPath(root, 'electron', 'main'))
+  await assertNoPlatformRequire(resolveGeneratedPath(root, 'electron', 'main'))
   await assertNoRetiredBrowserRuntime(resolveGeneratedPath(root, 'electron', 'main'))
 
   const viteConfig = await readFile(join(root, 'electron.vite.config.ts'), 'utf8')
@@ -233,12 +250,12 @@ async function verifyProductionBuild(root = repoRoot) {
     throw new Error('electron-builder.yml 必须关闭 smartUnpack，并由 asarUnpack 精确控制解包范围')
   }
   if (
-    !/^extraResources:\s*\n\s+- from: node_modules\/typescript\/lib\s*\n\s+to: typescript\/lib\s*\n\s+filter:\s*\n\s+- lib\*\.d\.ts\s*$/mu.test(
+    !/^  - from: node_modules\/typescript\/lib\s*\n    to: node_modules\/typescript\/lib\s*\n    filter:\s*\n      - lib\*\.d\.ts\s*$/mu.test(
       builderConfig
     )
   ) {
     throw new Error(
-      'electron-builder.yml 必须以 extraResources 携带 TypeScript 标准库：node_modules/typescript/lib → typescript/lib'
+      'electron-builder.yml 必须将 TypeScript 标准库保留在 ASAR 的 node_modules/typescript/lib'
     )
   }
   if (/identity:\s*['"]Developer ID Application:/u.test(builderConfig)) {
@@ -288,7 +305,7 @@ async function verifyProductionBuild(root = repoRoot) {
     assertMacWebAuthnProvisioningProfile(localProvisioningProfile)
   }
 
-  const windowManager = await readFile(join(root, 'src/main/bootstrap/WindowManager.ts'), 'utf8')
+  const windowManager = await readFile(join(root, 'src/main/platform/adapters/windows/WindowManager.ts'), 'utf8')
   if (!windowManager.includes('devTools: is.dev')) {
     throw new Error('生产 BrowserWindow 必须通过 devTools: is.dev 关闭调试能力')
   }
@@ -364,14 +381,12 @@ function assertLeanArchive(entries) {
   const forbiddenPrefixes = [
     '/build/electron/resources/',
     '/build/electron/mods/',
-    '/node_modules/@velaros-ai/',
     '/node_modules/@velaros/',
     '/node_modules/@lancedb/',
     '/node_modules/@anthropic-ai/claude-agent-sdk',
     '/node_modules/@openai/codex',
     '/node_modules/@huggingface/transformers/',
     '/node_modules/onnxruntime-',
-    '/node_modules/gpt-tokenizer/',
   ]
   const forbidden = entries.find((entry) =>
     forbiddenPrefixes.some((prefix) => entry.startsWith(prefix))
@@ -413,8 +428,21 @@ async function afterPack(context) {
   // normalized path, while extraction keeps the archive's native lookup path.
   const archiveEntries = asar.listPackage(archivePath).map(describeAsarEntry)
   const entries = archiveEntries.map((entry) => entry.path)
-  for (const entry of entries) failIfForbiddenSource(entry, 'app.asar')
+  assertSafeArchiveEntries(entries)
   assertLeanArchive(entries)
+  const lookups = new Map(archiveEntries.map((entry) => [entry.path, entry.lookupPath]))
+  const typeScriptLibraryFileCount = await assertPackagedTypeScriptStandardLibrary(
+    {
+      entries,
+      read: (path) => asar.extractFile(archivePath, lookups.get(path)).toString('utf8'),
+    },
+    resolveTypeScriptLibraryDirectory(context.packager.info.projectDir)
+  )
+  assertExternalEsmArchive({
+    root: context.packager.info.projectDir,
+    entries,
+    read: (path) => asar.extractFile(archivePath, lookups.get(path)).toString('utf8'),
+  })
 
   for (const entry of archiveEntries) {
     if (!/^\/build\/electron\/(?:main|preload|renderer)\//u.test(entry.path)) continue
@@ -443,16 +471,9 @@ async function afterPack(context) {
     await assertSafeUnpackedTree(unpackedRoot)
   }
 
-  const typeScriptLibraryDirectory = join(resourcesDirectory, packagedTypeScriptLibraryDirectory)
-  const typeScriptLibraryFileCount = await assertPackagedTypeScriptStandardLibrary(
-    typeScriptLibraryDirectory
-  )
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
     ignore: (path) =>
-      path === archivePath ||
-      path === unpackedRoot ||
-      path.startsWith(`${unpackedRoot}/`) ||
-      path === typeScriptLibraryDirectory,
+      path === archivePath || path === unpackedRoot || path.startsWith(`${unpackedRoot}/`),
   })
   console.log(
     `afterPack security ok: ${basename(context.appOutDir)} (${entries.length} ASAR entries, ${typeScriptLibraryFileCount} TypeScript lib files)`
@@ -546,8 +567,9 @@ export {
   afterSign,
   describeAsarEntry,
   assertMacWebAuthnProvisioningProfile,
-  assertNoExternalizedVelarosPackages,
+  assertNoPlatformRequire,
   assertPackagedTypeScriptStandardLibrary,
+  assertSafeArchiveEntries,
   assertSafeFileTree,
   assertSafeUnpackedTree,
   assertWindowsSetupConfiguration,

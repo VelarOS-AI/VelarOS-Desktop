@@ -11,7 +11,7 @@ import {
   type SDKMessage,
   type ThinkingConfig,
 } from '@anthropic-ai/claude-agent-sdk'
-import { getCliSpawnEnv } from '@main/ports/cli'
+import { shellEnvironment } from '@main/platform/bootstrap/assembly/SharedResources'
 import {
   isArray,
   isEmpty,
@@ -502,7 +502,7 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
     try {
       const sdk = await loadClaudeAgentSdk()
       const { query } = sdk
-      const env = await getCliSpawnEnv()
+      const env = await shellEnvironment.getEnvironment()
       probeQuery = query({
         prompt: '',
         options: {
@@ -554,7 +554,7 @@ export class ClaudeAgentSdkDialect implements EngineDialectAdapter {
       const sdk = await loadClaudeAgentSdk()
       abortController.signal.throwIfAborted()
       const { query } = sdk
-      const env = await getCliSpawnEnv()
+      const env = await shellEnvironment.getEnvironment(abortController.signal)
       abortController.signal.throwIfAborted()
       if (request.overrides.goalMode) {
         const objective = isNonBlankString(request.overrides.goalObjective)

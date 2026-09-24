@@ -150,7 +150,7 @@ export function getCloudManagedModels(
   if (!snapshot.managedModels) return snapshot.managedModel ? [snapshot.managedModel] : []
   if (
     snapshot.managedModel &&
-    !snapshot.managedModels.some((config) => config.providerId === 'velar')
+    !snapshot.managedModels.some((config) => config.providerId === 'velaros')
   )
     return [...snapshot.managedModels, snapshot.managedModel]
   return snapshot.managedModels
@@ -184,7 +184,7 @@ export function getAuthorizedCloudManagedModel(
 
 /** Velar 模型服务的授权真值只来自 Cloud 返回的托管模型配置。 */
 export function isVelarModelServiceAuthorized(snapshot: CloudAccountSnapshot): boolean {
-  return !!getAuthorizedCloudManagedModel(snapshot, 'velar')
+  return !!getAuthorizedCloudManagedModel(snapshot, 'velaros')
 }
 
 export function formatAccountDate(locale: string, value: string): string {

@@ -1,4 +1,7 @@
-import type { ChatSessionContextView, StreamExecutionGraphPayload } from '@velaros-ai/agent/protocol'
+import type {
+  ChatSessionContextView,
+  StreamExecutionGraphPayload,
+} from '@velaros-ai/agent/protocol'
 import type { ReactElement } from 'react'
 
 import { ChatDebugPane } from '@components/chat/panes/ChatDebugPane'
@@ -9,7 +12,6 @@ import type {
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@hooks/chat'
-import { useChatDebugPaneModel } from '@/features/chat/hooks/useChatDebugPaneModel'
 import {
   buildChatDebugPaneState,
   chatDebugPaneConfigurationSlice,
@@ -57,12 +59,6 @@ export function ChatDebugPaneSurface({
   contextViews = [],
   onRestoreContextView,
 }: ChatDebugPaneSurfaceProps): ReactElement {
-  const debugPaneModel = useChatDebugPaneModel({
-    open,
-    sessionId,
-    workspaceRoot,
-  })
-
   return (
     <>
       <ChatDebugPane
@@ -90,12 +86,8 @@ export function ChatDebugPaneSurface({
             lastContextUsageEstimate,
             contextView,
             contextViews,
-            retrievalIndexDiagnostics: debugPaneModel.retrievalIndexDiagnostics,
           }),
           governance: chatDebugPaneGovernanceSlice({
-            activeContextGovernanceReport: debugPaneModel.activeContextGovernanceReport,
-            pendingGovernanceSuggestionIds: debugPaneModel.pendingGovernanceSuggestionIds,
-            onApplyGovernanceDecision: debugPaneModel.applyGovernanceDecision,
             onRestoreContextView,
           }),
         })}

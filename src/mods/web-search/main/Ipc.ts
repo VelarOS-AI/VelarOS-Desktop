@@ -1,6 +1,6 @@
 import { IpcChannel } from '@velaros/ipc'
 
-import { IpcEndpoint } from '../../../main/ipc/Base'
+import { IpcEndpoint } from '../../../main/platform/adapters/ipc'
 
 import { getWebSearchCredentialStatus, saveWebSearchApiKey } from './runtime'
 

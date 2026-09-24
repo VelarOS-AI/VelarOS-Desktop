@@ -15,7 +15,6 @@ export const StoragePaths = {
   CHAT_DIR: 'chat',
   CHAT_SESSIONS_DIR: 'sessions',
   CHAT_FOLDERS_FILE: 'folders.json',
-  CHAT_LEDGER_DIR: 'ledger',
   CHAT_SESSION_ARCHIVE_DIR: 'archive',
   CHAT_SESSION_SCRATCH_DIR: 'workspace',
   /**
@@ -70,7 +69,6 @@ export const StoragePaths = {
   /** 记忆派生索引根目录：派生物独占一格，卸载 = 整目录可删，权威内容一个字节不碰。 */
   MEMORY_DERIVED_INDEX_DIR: 'memory-derived-index',
   /** 驻留迁移事件日志（上下文治理 v2）：每会话一个 JSONL，可观测 + 离线重放的输入。 */
-  CONTEXT_MIGRATIONS_DIR: 'context-migrations',
 } as const
 
 export const MemoryConfig = {

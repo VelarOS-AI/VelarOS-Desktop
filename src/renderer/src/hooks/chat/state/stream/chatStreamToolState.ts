@@ -1,4 +1,13 @@
+import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
+import { applyConversationRequestToSession } from './chatStreamConversationContext'
+import { ConversationExecutionNotice } from '@shared/conversation/ConversationExecution'
 import { serializeToolResultForRecall } from '@velaros-ai/agent/chat'
+import { ConversationTextNotice } from '@shared/conversation/ConversationText'
+import {
+  applyConversationTextToSession,
+  applyConversationExecutionToSession,
+} from './chatStreamConversationState'
+
 import type {
   CapabilityAutoApprovalNotice,
   ChatStreamNoticeEvent,
@@ -393,6 +402,11 @@ export function applyNoticeToSession(
   session: ChatSession,
   event: ChatStreamNoticeEvent
 ): ChatSession {
+  if (event.kind === ConversationRequestNotice)
+    return applyConversationRequestToSession(session, event.payload)
+  if (event.kind === ConversationExecutionNotice)
+    return applyConversationExecutionToSession(session, event.payload)
+  if (event.kind === ConversationTextNotice) return applyConversationTextToSession(session, event.payload)
   const productBlock = projectProductConversationNotice(event.kind, event.payload)
   if (productBlock) {
     switch (productBlock.type) {

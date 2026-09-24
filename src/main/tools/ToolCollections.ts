@@ -53,7 +53,6 @@ const ToolCollectionsByCategory = {
   'browser-advanced': {},
   // 长期记忆与项目知识工具由 Memory Mod 贡献；宿主只保留类别身份与空间策略。
   memory: {},
-  knowledge: {},
   // Office 工具由 Office Mod 贡献；宿主只保留类别身份与空间策略。
   office: {},
   system: {},

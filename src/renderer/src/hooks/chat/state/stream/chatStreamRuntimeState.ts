@@ -1,4 +1,5 @@
 import type { StreamStatePayload } from '@velaros-ai/agent/protocol'
+import { isConversationPreviewId } from '@shared/conversation/ConversationText'
 
 import type { ChatSession } from '@hooks/chat'
 
@@ -66,6 +67,9 @@ function reduceStreamStateToSession(
 
 export function applyStreamStateToSession(session: ChatSession, payload: StreamStatePayload): ChatStreamSessionUpdateResult {
   const result = reduceStreamStateToSession(session, payload)
+  if (payload.kind === 'done' || payload.kind === 'aborted' || payload.kind === 'error') {
+    result.session = { ...result.session, messages: result.session.messages.filter((message) => !isConversationPreviewId(message.id)) }
+  }
   // 终态流帧可先于 worker 清理到达；停止中的可见终态由取消回执提交。
   if (session.runtime.status !== 'stopping') return result
   return {

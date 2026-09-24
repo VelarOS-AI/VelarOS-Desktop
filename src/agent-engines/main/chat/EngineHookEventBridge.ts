@@ -14,32 +14,33 @@
 import type { EngineStreamBridge } from '@agent-engines/main/chat/EngineExecutionCoordinator'
 import { AppError, Log } from '@velaros-ai/core'
 
-import {
-  summarizeHookAgentEvent,
-  summarizeHookStatePayload,
-} from '../../../main/chat/hookExecutionEventSummaries'
-import type { VelarHookRuntime } from '../../../main/hooks/VelarHookRuntime'
+import { summarizeHookAgentEvent, summarizeHookStatePayload } from '@main/platform/domain/rules/HooksEvents'
+import type { VelarHookRuntimeApi } from '@main/platform/adapters/hooks/VelarHookRuntime'
 
 const log = Log.tag('EngineHookEventBridge')
 
+type HookStreamBridge = EngineStreamBridge & { flush(): Promise<void> }
+
 /** 用 hook 事件记账包住引擎流桥；记账失败绝不影响流本身（观测面不许拖垮执行面）。 */
 export function withEngineHookEvents(
-  bridge: EngineStreamBridge,
+  bridge: HookStreamBridge,
   sessionId: string,
-  velarHookRuntime: Pick<VelarHookRuntime, 'recordEvent'>
-): EngineStreamBridge {
+  velarHookRuntime: Pick<VelarHookRuntimeApi, 'recordEvent'>,
+  source: 'engine' | 'velar' = 'engine'
+): HookStreamBridge {
   const record = (
     kind: 'execution.agent' | 'execution.state',
     payload: Record<string, unknown>
   ): void => {
     try {
-      velarHookRuntime.recordEvent({ kind, source: 'engine', sessionId, payload })
+      velarHookRuntime.recordEvent({ kind, source, sessionId, payload })
     } catch (error) {
       log.warn('引擎 hook 事件记账失败', AppError.from(error))
     }
   }
 
   return {
+    flush: () => bridge.flush(),
     handleEvent: (event) => {
       record('execution.agent', summarizeHookAgentEvent(event))
       bridge.handleEvent(event)

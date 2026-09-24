@@ -19,7 +19,6 @@ export const SettingsTabRouteIds = [
   'plugins',
   // 「扩展」是通用 Mod 设置声明没给领域提示（或给了闭集外的值）时的落点。
   'extensions',
-  'tools',
 ] as const
 
 export type SettingsTabRouteId = (typeof SettingsTabRouteIds)[number]
@@ -27,9 +26,7 @@ export type SettingsTabRouteId = (typeof SettingsTabRouteIds)[number]
 /**
  * 只在**调试档**下渲染的 tab。
  *
- * 刻意留空：`tools` 已转正（「AI 能用哪些工具」是用户的正当关切，也是安全关切；工具页的分类名
- * 本来就是面向用户的中文，裸 `ns:tool` 只在展开后出现），`mods` 已整体搬出设置页成为独立页面。
- * 机制保留——将来真需要藏一个 tab 时往这里加一行即可，不必重建可见性通道。
+ * 暂无仅在调试档显示的设置页签。
  */
 export const DebugOnlySettingsTabRouteIds = [] as const satisfies readonly SettingsTabRouteId[]
 

@@ -18,8 +18,6 @@ interface ComposerDraftSlice {
   input: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
-  /** 用户点掉的环境上下文 delta；只在直发路径生效（排队派发时旧 delta 已被 mid-run 消费）。 */
-  dismissedTurnContextDeltaIds: readonly string[]
   runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
   promptFeatures: ChatPromptFeatureId[]
@@ -73,7 +71,6 @@ interface SubmitComposerDraftFn {
     input: string
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
-    dismissedTurnContextDeltaIds?: readonly string[]
     isGuidance?: boolean
     runProfile: RunProfileSelectionId
     thinkingDepth: ReasoningLevel
@@ -193,7 +190,6 @@ export function createChatPageComposerDraftInteractions({
         input,
         files,
         browserElementSelections,
-        dismissedTurnContextDeltaIds: draft.dismissedTurnContextDeltaIds,
         isGuidance: canGuideCurrentTask,
         virtualPasteReferences,
         runProfile: draft.runProfile,
@@ -225,8 +221,7 @@ export function createChatPageComposerDraftInteractions({
       current.input === draft.input &&
       current.files === draft.files &&
       current.browserElementSelections === draft.browserElementSelections &&
-      current.virtualPasteReferences === draft.virtualPasteReferences &&
-      current.dismissedTurnContextDeltaIds === draft.dismissedTurnContextDeltaIds
+      current.virtualPasteReferences === draft.virtualPasteReferences
     ) {
       composerDraftLatest.current.clearMessageDraft()
       queuedDraftContextBridge.setPendingAgentSurfaceId(null)

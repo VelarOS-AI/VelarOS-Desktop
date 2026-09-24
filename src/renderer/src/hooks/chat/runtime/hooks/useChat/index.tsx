@@ -66,7 +66,6 @@ import {
 } from './chatSessionListItems.pure'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useChatGatewayBridges } from './useChatGatewayBridges'
-import { useChatHandoffSuggestion } from './useChatHandoffSuggestion'
 import { useChatPromptFeatureCallbacks } from './useChatPromptFeatureCallbacks'
 import {
   selectQueuedSubmissionsForSession,
@@ -148,21 +147,18 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   useEffect(
     () =>
-      registerDebugTracePersistenceSink(
-        (sessionId, snapshot) => {
-          updateChatSession(sessionId, (session) => {
-            const nextSession: ChatSession = {
-              ...session,
-              debugNetworkTrace: snapshot.debugNetworkTrace,
-              debugIpcTrace: snapshot.debugIpcTrace,
-              updatedAt: Date.now(),
-            }
-            persistChatSessionToDiskNow(nextSession)
-            return nextSession
-          })
-        },
-        exportDebugTraceStoreForSession
-      ),
+      registerDebugTracePersistenceSink((sessionId, snapshot) => {
+        updateChatSession(sessionId, (session) => {
+          const nextSession: ChatSession = {
+            ...session,
+            debugNetworkTrace: snapshot.debugNetworkTrace,
+            debugIpcTrace: snapshot.debugIpcTrace,
+            updatedAt: Date.now(),
+          }
+          persistChatSessionToDiskNow(nextSession)
+          return nextSession
+        })
+      }, exportDebugTraceStoreForSession),
     []
   )
 
@@ -223,33 +219,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     bumpConversationVersion: bumpChatConversationVersion,
   })
 
-  useChatHandoffSuggestion({
-    locale,
-    sessionActions,
-    ensureSessionWorkspacePayloadsHydrated,
-  })
-
   const dismissConversationCard = useMemoizedFn((itemId: string) => {
     const session = getActiveSession(getChatState())
-    // 转交建议卡被「X」关闭等同于「暂不」：置 snoozed，本会话不再重弹。
-    // 身份读会话卡自己的 kind（声明式闭集），不从 id 上嗅前缀。
-    const isHandoffCard = session.runtime.conversationCards.some(
-      (item) => item.id === itemId && item.kind === 'handoff-suggestion'
-    )
     updateChatSession(session.id, (current) => ({
       ...current,
       runtime: {
         ...current.runtime,
-        handoffSuggestion: isHandoffCard
-          ? {
-              ...current.runtime.handoffSuggestion,
-              status: 'snoozed',
-              armedCardId: null,
-              snoozedAtEpoch: current.runtime.handoffSuggestion.governanceEpoch,
-              snoozedAtMessageCount: current.messages.length,
-              updatedAt: Date.now(),
-            }
-          : current.runtime.handoffSuggestion,
         conversationCards: current.runtime.conversationCards.filter((item) => item.id !== itemId),
       },
     }))
@@ -330,7 +305,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       setSidebarFolderPinned: sessionActions.setSidebarFolderPinned,
       setSidebarFolderMemberPinned: sessionActions.setSidebarFolderMemberPinned,
       setSessionGoalMode: sessionActions.setSessionGoalMode,
-      setSessionPureChatMode: sessionActions.setSessionPureChatMode,
       setSessionModel: sessionActions.setSessionModel,
       setSessionModelSelection: sessionActions.setSessionModelSelection,
       renameSession: sessionActions.renameSession,
@@ -377,7 +351,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.setSidebarFolderMemberPinned,
       sessionActions.setSessionModel,
       sessionActions.setSessionModelSelection,
-      sessionActions.setSessionPureChatMode,
       sessionActions.startNewChat,
       sessionActions.startNewFolder,
       sessionActions.unarchiveSession,

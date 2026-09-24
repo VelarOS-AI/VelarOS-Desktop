@@ -2,8 +2,8 @@ import { Database } from 'bun:sqlite'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { CommandExecutionDetailsMigration } from '@main/storage/migrations/Migration005CommandExecutionDetails'
-import { parseCommandExecutionMetadata } from '@main/host/commands/CommandExecutionMetadata'
+import { CommandExecutionDetailsMigration } from '@main/platform/infrastructure/storage/Migration005CommandExecutionDetails'
+import { parseCommandExecutionMetadata } from '@main/kernel/commands/utils'
 
 test('stored capture facts are validated before returning command history', () => {
   const metadata = {

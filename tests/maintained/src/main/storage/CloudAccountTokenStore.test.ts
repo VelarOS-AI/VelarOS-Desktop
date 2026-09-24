@@ -6,10 +6,10 @@ import { describe, test } from 'node:test'
 
 import { AppError } from '@velaros-ai/core/error'
 
-import { CloudAccountTokenStore } from '../../../../../src/main/storage/account/CloudAccountTokenStore'
-import type { SecureStorageAdapter } from '../../../../../src/main/storage/core/SecureStorage'
+import { CloudAccountTokenStore } from '../../../../../src/main/platform/application/state/CloudAccountTokenStore'
+import { type SecureStorageApi } from '../../../../../src/main/platform/infrastructure/storage/FileSecureStorage'
 
-class CountingSecureStorage implements SecureStorageAdapter {
+class CountingSecureStorage implements SecureStorageApi {
   decryptCount = 0
   encryptCount = 0
 
@@ -49,11 +49,38 @@ async function withStorePaths(run: (paths: { statePath: string }) => Promise<voi
 }
 
 void describe('CloudAccountTokenStore secure-state envelope', () => {
+  void test('uses the injected machine identity only when creating a device record', async () => {
+    await withStorePaths(async ({ statePath }) => {
+      let reads = 0
+      const options = {
+        statePath,
+        secureStorage: new CountingSecureStorage(),
+        readMachineIdentifier: async () => {
+          reads++
+          return 'MACHINE-ID-EXAMPLE'
+        },
+      }
+      const initial = new CloudAccountTokenStore(options)
+      const [deviceId, concurrentId] = await Promise.all([
+        initial.getDeviceId(),
+        initial.getDeviceId(),
+      ])
+      assert.equal(deviceId, concurrentId)
+      assert.equal(reads, 1)
+      assert.equal(await new CloudAccountTokenStore(options).getDeviceId(), deviceId)
+      assert.equal(reads, 1)
+      const second = new CloudAccountTokenStore({ ...options, statePath: `${statePath}.second` })
+      assert.equal(await second.getDeviceId(), deviceId)
+      assert.equal(reads, 2)
+    })
+  })
+
   void test('shares one secure-state read across device, session, and offline runtime restores', async () => {
     await withStorePaths(async ({ statePath }) => {
       const secureStorage = new CountingSecureStorage()
       const createStore = (): CloudAccountTokenStore =>
         new CloudAccountTokenStore({
+          readMachineIdentifier: async () => null,
           secureStorage,
           statePath,
         })
@@ -102,6 +129,7 @@ void describe('CloudAccountTokenStore secure-state envelope', () => {
       const secureStorage = new CountingSecureStorage(false)
       let rejectionCount = 0
       const store = new CloudAccountTokenStore({
+        readMachineIdentifier: async () => null,
         secureStorage,
         statePath,
         onCredentialStorageUnavailable: () => {
@@ -121,13 +149,21 @@ void describe('CloudAccountTokenStore secure-state envelope', () => {
     await withStorePaths(async ({ statePath }) => {
       const secureStorage = new CountingSecureStorage()
       const attemptedAt = Date.parse('2026-08-29T08:00:00.000Z')
-      const first = new CloudAccountTokenStore({ secureStorage, statePath })
+      const first = new CloudAccountTokenStore({
+        readMachineIdentifier: async () => null,
+        secureStorage,
+        statePath,
+      })
 
       assert.equal(await first.loadProductAnalyticsLastAttemptAt(), null)
       await first.saveProductAnalyticsLastAttemptAt(attemptedAt)
       await first.clear()
 
-      const restarted = new CloudAccountTokenStore({ secureStorage, statePath })
+      const restarted = new CloudAccountTokenStore({
+        readMachineIdentifier: async () => null,
+        secureStorage,
+        statePath,
+      })
       assert.equal(await restarted.loadProductAnalyticsLastAttemptAt(), attemptedAt)
     })
   })

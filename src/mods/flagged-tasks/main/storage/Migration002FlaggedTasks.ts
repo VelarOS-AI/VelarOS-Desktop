@@ -1,7 +1,7 @@
-import type { StorageMigration } from '../../../../main/storage/migrations/MigrationTypes'
+import type { SqliteMigration } from '@velaros-ai/core/utils/SqliteMigrations'
 
 /** 保留已发布的 v2 身份；新基线已含这些表，旧 beta 数据库则按原迁移补齐。 */
-export const FlaggedTasksMigration: StorageMigration = {
+export const FlaggedTasksMigration: SqliteMigration = {
   version: 2,
   name: 'flagged_tasks',
   upSql: `

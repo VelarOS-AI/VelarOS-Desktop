@@ -13,8 +13,8 @@ import type {
   DesktopAgentModPackRecord,
   DesktopAgentModPackStore,
   DesktopAgentModUninstallResult,
-} from '../storage/kernel/AgentModPackStore'
-import { VelarModArchiveImporter } from '../storage/kernel/VelarModArchive'
+} from './storage/AgentModPackStore'
+import { VelarModArchiveImporter } from './storage/VelarModArchive'
 
 import type {
   DesktopAgentModOverview,

@@ -7,10 +7,6 @@
 //
 // 加字段的规矩：先决定它属于哪一域，加进那个切片的入参与 `Pick<...>`，最终装配处不动。
 import type {
-  ActiveContextGovernanceDecision,
-  ActiveContextGovernanceReport,
-  ActiveContextGovernanceSuggestion,
-  ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
   StreamExecutionGraphPayload,
 } from '@velaros-ai/agent/protocol'
@@ -74,38 +70,21 @@ export function chatDebugPaneContextSlice(input: {
   lastContextUsageEstimate: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView: LooseOptional<ChatSessionContextView>
   contextViews: ChatSessionContextView[]
-  retrievalIndexDiagnostics: LooseOptional<ChatContextRetrievalIndexDiagnostics>
 }): Pick<
   ChatDebugPaneState,
-  'lastContextUsageEstimate' | 'contextView' | 'contextViews' | 'retrievalIndexDiagnostics'
+  'lastContextUsageEstimate' | 'contextView' | 'contextViews'
 > {
   return {
     lastContextUsageEstimate: input.lastContextUsageEstimate,
     contextView: input.contextView,
     contextViews: input.contextViews,
-    retrievalIndexDiagnostics: input.retrievalIndexDiagnostics,
   }
 }
 
 export function chatDebugPaneGovernanceSlice(input: {
-  activeContextGovernanceReport: LooseOptional<ActiveContextGovernanceReport>
-  pendingGovernanceSuggestionIds: string[]
-  onApplyGovernanceDecision: (
-    suggestion: ActiveContextGovernanceSuggestion,
-    decision: ActiveContextGovernanceDecision
-  ) => void | Promise<any>
   onRestoreContextView?: (viewId: string) => void | Promise<any>
-}): Pick<
-  ChatDebugPaneState,
-  | 'activeContextGovernanceReport'
-  | 'pendingGovernanceSuggestionIds'
-  | 'onApplyGovernanceDecision'
-  | 'onRestoreContextView'
-> {
+}): Pick<ChatDebugPaneState, 'onRestoreContextView'> {
   return {
-    activeContextGovernanceReport: input.activeContextGovernanceReport,
-    pendingGovernanceSuggestionIds: input.pendingGovernanceSuggestionIds,
-    onApplyGovernanceDecision: input.onApplyGovernanceDecision,
     onRestoreContextView: input.onRestoreContextView,
   }
 }

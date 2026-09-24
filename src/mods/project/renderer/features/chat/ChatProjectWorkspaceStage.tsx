@@ -1,3 +1,4 @@
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 /**
  * 项目工作区舞台：轻量代码查看侧边栏（desktop 项目区终形）。
  *
@@ -36,7 +37,7 @@ import { FileCodeIcon } from '@phosphor-icons/react'
 import { isEmpty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system/platform-compatibility'
+
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 

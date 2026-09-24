@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 
 import type { ChatHookTaskSubmission } from '@velaros/ipc'
 
-import { VelarHookTaskDeliveryRegistry } from '../../../../../src/main/hooks/VelarHookTaskDelivery'
+import { VelarHookTaskDeliveryRegistry } from '@main/platform/adapters/hooks/VelarHookTaskDeliveryRegistry'
 
 class Renderer extends EventEmitter {
   public readonly id = 7
@@ -95,7 +95,7 @@ void describe('Hook task submission receipts', () => {
       async (onSubmitted) => {
         starts += 1
         await admission.promise
-        onSubmitted()
+        onSubmitted(run.promise)
         await run.promise
       }
     )
@@ -146,7 +146,7 @@ void describe('Hook task submission receipts', () => {
       /expired/u
     )
     await registry.submit(7, task.submission(), 'session-a', async (onSubmitted) => {
-      onSubmitted()
+      onSubmitted(Promise.resolve())
     })
     await retried
   })
@@ -178,7 +178,7 @@ void describe('Hook task submission receipts', () => {
       /another task/u
     )
     await registry.submit(7, task.submission(), 'session-a', async (onSubmitted) => {
-      onSubmitted()
+      onSubmitted(Promise.resolve())
     })
     await receipt
     assert.throws(() => registry.deliver({ ...task.input, commandId: 'command-b' }), /capacity/u)
@@ -191,7 +191,7 @@ void describe('Hook task submission receipts', () => {
     const task = delivery(registry)
     const receipt = registry.deliver(task.input)
     await registry.submit(7, task.submission(), 'session-a', async (onSubmitted) => {
-      onSubmitted()
+      onSubmitted(Promise.resolve())
     })
     await receipt
     let authorized = true
@@ -212,4 +212,92 @@ void describe('Hook task submission receipts', () => {
     registry.fail(7, { ...task.submission(), error: 'signed out' })
     await assert.rejects(next, /signed out/u)
   })
+})
+
+void test('logout revokes pending tickets, releases window listeners and permits a fresh delivery', async () => {
+  const registry = new VelarHookTaskDeliveryRegistry()
+  const renderer = new Renderer()
+  const task = delivery(registry, renderer)
+  const waiting = registry.deliver(task.input)
+  const stale = task.submission()
+  const cancelled = assert.rejects(waiting, { code: 'CANCELLED' })
+  await registry.interrupt()
+  await cancelled
+  assert.equal(renderer.listenerCount('destroyed'), 0)
+  assert.throws(() => registry.submit(7, stale, 'session-a', async () => {}), { code: 'CONFLICT' })
+  const next = registry.deliver(task.input)
+  const rejected = assert.rejects(next, { code: 'CANCELLED' })
+  await registry.close()
+  await rejected
+  assert.throws(() => registry.deliver(task.input), { code: 'UNAVAILABLE' })
+})
+
+void test('interrupt prevents a queued submission from starting', async () => {
+  const registry = new VelarHookTaskDeliveryRegistry()
+  const task = delivery(registry)
+  const waiting = registry.deliver(task.input)
+  const cancelled = assert.rejects(waiting, { code: 'CANCELLED' })
+  const submitting = registry.submit(7, task.submission(), 'session-a', async () => {
+    assert.fail('must not start')
+  })
+  const rejected = assert.rejects(submitting, { code: 'UNAVAILABLE' })
+  await registry.interrupt()
+  await Promise.all([cancelled, rejected])
+  await registry.close()
+})
+
+void test('close waits for the actual completed receipt after acceptance', async () => {
+  const registry = new VelarHookTaskDeliveryRegistry()
+  const task = delivery(registry)
+  const waiting = registry.deliver(task.input)
+  const completed = deferred()
+  await registry.submit(7, task.submission(), 'session-a', async (submitted) => {
+    submitted(completed.promise)
+  })
+  await waiting
+  const closing = registry.close()
+  assert.equal(registry.close(), closing)
+  let closed = false
+  void closing.then(() => {
+    closed = true
+  })
+  await Promise.resolve()
+  assert.equal(closed, false)
+  completed.resolve()
+  await closing
+  assert.equal(closed, true)
+})
+
+void test('delayed admission receives a revoked lease and interrupt waits for it', async () => {
+  const registry = new VelarHookTaskDeliveryRegistry()
+  const task = delivery(registry)
+  const waiting = registry.deliver(task.input)
+  const entered = deferred()
+  const release = deferred()
+  const submitting = registry.submit(
+    7,
+    task.submission(),
+    'session-a',
+    async (_submitted, authorization) => {
+      entered.resolve()
+      await release.promise
+      authorization.assertCurrent()
+      assert.fail('late admission cannot start execution')
+    }
+  )
+  const rejected = assert.rejects(submitting, { code: 'UNAVAILABLE' })
+  const cancelled = assert.rejects(waiting, { code: 'CANCELLED' })
+  await entered.promise
+  const stopping = registry.interrupt()
+  assert.equal(registry.interrupt(), stopping)
+  let stopped = false
+  void stopping.then(() => {
+    stopped = true
+  })
+  await cancelled
+  assert.equal(stopped, false)
+  release.resolve()
+  await stopping
+  await rejected
+  await registry.close()
 })

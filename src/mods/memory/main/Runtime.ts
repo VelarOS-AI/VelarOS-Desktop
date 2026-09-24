@@ -1,4 +1,4 @@
-import { databaseManager } from '@main/storage/core/Database'
+import { databaseManager } from '../../../main/platform/bootstrap/assembly/SharedResources'
 import {
   createMemoryRuntime as createMemoryPackageRuntime,
   type MemoryRuntime,

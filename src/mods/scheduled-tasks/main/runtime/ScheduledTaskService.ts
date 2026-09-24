@@ -39,9 +39,9 @@ import {
 } from '@shared/capabilities/DesktopCapabilityScopes'
 import { userFacingError } from '@shared/errors/UserFacingError'
 
-import type { CloudSessionAccess } from '../../../../main/account/CloudSessionAccess'
-import { cloudSessionAccess } from '../../../../main/account/CloudSessionAccess'
-import type { StorageCommitReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
+import type { SessionAccessApi } from '../../../../main/platform/application/runtime/SessionAccess'
+import { sessionAccess } from '../../../../main/platform/application/runtime/SessionAccess'
+import type { StorageCommitReceipt } from '../../../../main/platform/domain/types/StorageTypes'
 import { isUnattendedRunSupportedSpace } from '../../../../main/agent/unattended/UnattendedTaskToolPolicy'
 import type {
   UnattendedTaskChatStreamReceipt,
@@ -102,7 +102,7 @@ interface ScheduledTaskServiceOptions {
     send: (request: SystemNotificationRequest) => SystemNotificationResult
   }
   /** 已由 Cloud 实时验证的会话闸门；未登录时任何触发路径都不得执行任务。 */
-  sessionAccess?: Pick<CloudSessionAccess, 'authenticated' | 'assertAuthenticated'>
+  sessionAccess?: Pick<SessionAccessApi, 'authenticated' | 'assertAuthenticated'>
 }
 
 interface ScheduledTaskPersistenceRunner extends ScheduledTaskRunner {
@@ -130,7 +130,7 @@ export class ScheduledTaskService {
   private readonly systemNotificationService: Nullable<
     NonNullable<ScheduledTaskServiceOptions['systemNotificationService']>
   >
-  private readonly sessionAccess: Pick<CloudSessionAccess, 'authenticated' | 'assertAuthenticated'>
+  private readonly sessionAccess: Pick<SessionAccessApi, 'authenticated' | 'assertAuthenticated'>
   private tickLease: Nullable<TimerLease> = null
   private ticking = false
   private schedulingPaused = false
@@ -154,7 +154,7 @@ export class ScheduledTaskService {
     this.transcriptStore = options.transcriptStore ?? null
     this.ledgerStore = options.ledgerStore ?? null
     this.systemNotificationService = toNullable(options.systemNotificationService)
-    this.sessionAccess = options.sessionAccess ?? cloudSessionAccess
+    this.sessionAccess = options.sessionAccess ?? sessionAccess
     this.stream = options.stream
   }
 

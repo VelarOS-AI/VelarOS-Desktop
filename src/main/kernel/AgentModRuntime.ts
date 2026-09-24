@@ -6,7 +6,6 @@ import type {
   AgentModPackReader,
   AgentModRegistrySnapshot,
   AgentModSurfaceSnapshot,
-  PromptSegmentDefinition,
 } from '@velaros-ai/agent'
 import {
   AgentModLoader,
@@ -22,7 +21,6 @@ import { AppError } from '@velaros-ai/core/error'
 
 import { userFacingError } from '../../shared/errors/UserFacingError'
 import type { ModSkillContributionRecord } from '../agent/skills/ModSkillProvider'
-import type { ModSubAgentTypeContributionRecord } from '../agent/sub-agents/ModSubAgentTypeProvider'
 import type { ModToolContributionRecord } from '../tools/ModToolProvider'
 
 /**
@@ -30,7 +28,7 @@ import type { ModToolContributionRecord } from '../tools/ModToolProvider'
  *
  * 第一级本地 pack store 只报窄 pack 描述符；本模块把它折算成 Agent 领域候选包，
  * 交给 `@velaros-ai/agent` 的领域 Loader 装载，再把注册表投影喂给 Desktop
- * 既有的装配入口（工具注册表 / 提示词段注册表 / 技能仓库 / 子 agent 类型表）。
+ * 已接入的工具注册表、技能仓库与能力目录。
  *
  * 三条设计约束：
  *  1. **零 Electron、零 Desktop 运行时依赖**：落点全部经 {@link DesktopAgentModSinks}
@@ -63,10 +61,8 @@ import type { ModToolContributionRecord } from '../tools/ModToolProvider'
 const DesktopAgentModAxisSinkNames = {
   tools: 'tools',
   toolCategories: 'surface',
-  promptSegments: 'promptSegments',
   skills: 'skills',
   spaces: 'surface',
-  subAgentTypes: 'subAgentTypes',
   hooks: 'loader-seams',
 } as const satisfies Partial<
   Record<AgentModContributionAxisName, keyof DesktopAgentModSinks | 'loader-seams'>
@@ -109,7 +105,7 @@ function createDesktopAgentModHostProfile(
     shellVersion: versions.shellVersion,
     supportedAxes: DesktopAgentModSupportedAxes,
     // P5 三波开闸：唯一安装器就位后，marketplace-signed 的信任由**安装期 Ed25519 验签 + list 期复验**
-    // 背书（storage/kernel/AgentModPackStore：验签失败拒装 / 隔离，不静默降级），local-dev 走原地登记。
+    // 背书（kernel/storage/AgentModPackStore：验签失败拒装 / 隔离，不静默降级），local-dev 走原地登记。
     // 三级全放行，宿主门只校验信任级枚举，签名门的实处在安装器（见 ModSignature.ts）。
     allowedTrustLevels: ['bundled-official', 'marketplace-signed', 'local-dev'],
   }
@@ -161,15 +157,10 @@ interface DesktopAgentModSinks {
     records: readonly ModToolContributionRecord[],
     surface: AgentModSurfaceSnapshot
   ): readonly AgentModDiagnostic[]
-  promptSegments?(segments: readonly PromptSegmentDefinition[]): void
   /** 回本次落地诊断（声明缺绑定 / role 档降级 / 与本地文件技能重名被盖住）。 */
   skills?(
     records: readonly ModSkillContributionRecord[],
     context: DesktopAgentModLandingContext
-  ): readonly AgentModDiagnostic[]
-  /** 回本次落地诊断（内置类型重名 / 缺 description / 越权字段被剥 / 与本地文件 agent 重名被盖住）。 */
-  subAgentTypes?(
-    records: readonly ModSubAgentTypeContributionRecord[]
   ): readonly AgentModDiagnostic[]
 }
 
@@ -221,7 +212,7 @@ interface DesktopAgentModProjection {
    * 工具轴投影**保留贡献者身份**（modId + 声明 + 绑定），不用上游 `projectAgentModTools()`——
    * 那支只回 `name → VelaTool`，`categoryId` / `residentInSpaces` 这些**只有 manifest 说得清**
    * 的事实一并丢失。真机后果是领域工具全落进 `general`（shared scope），空间隔离与会话级
-   * 类别授权对它们同时失效。理由与 skills / subAgentTypes 两轴一字不差。
+   * 类别授权对它们同时失效。技能投影采用同样的所有权规则。
    */
   tools: readonly ModToolContributionRecord[]
   /**
@@ -230,12 +221,6 @@ interface DesktopAgentModProjection {
    * 而「这条技能来自哪个 mod」正是来源标注、重名裁决与诊断的必需事实。
    */
   skills: readonly ModSkillContributionRecord[]
-  /**
-   * 子 agent 类型轴投影同样**保留贡献者身份**（理由与技能轴一字不差：上游
-   * `projectAgentModSubAgentTypes()` 只回运行态载荷，modId 与声明一并丢失，
-   * 而声明才是身份权威、modId 才是来源标注与重名诊断的必需事实）。
-   */
-  subAgentTypes: readonly ModSubAgentTypeContributionRecord[]
 }
 
 /** 按 mod 归属把快照劈成「内置」与「pack」两半（内置贡献 Desktop 已直连，不重复落地）。 */
@@ -262,7 +247,6 @@ function projectAgentModSnapshot(snapshot: AgentModRegistrySnapshot): DesktopAge
     surface: createAgentModSurfaceSnapshot(snapshot),
     tools: snapshot.tools,
     skills: snapshot.skills,
-    subAgentTypes: snapshot.subAgentTypes,
   }
 }
 
@@ -323,7 +307,7 @@ class DesktopAgentModRuntime {
   /**
    * 绑定投影落点。
    *
-   * 与构造分离是因为落点（工具注册表 / 提示词段注册表）要等执行 runtime 装配完才存在，
+   * 与构造分离是因为工具注册表与技能仓库必须先完成组装，
    * 而 Loader 的 seam 派发器必须在装配**之前**就位。
    */
   public bindSinks(sinks: DesktopAgentModSinks): void {
@@ -623,15 +607,9 @@ class DesktopAgentModRuntime {
       // 落点回的诊断并入 overview：轴接住了不等于每条贡献都落了地，差额必须可见。
       diagnostics.push(...(this.sinks.tools?.(projection.tools, projection.surface) ?? []))
     })
-    this.applyAxis('promptSegments', () =>
-      this.sinks.promptSegments?.(projection.surface.promptSegments)
-    )
     this.applyAxis('skills', () => {
       // 落点回的诊断并入 overview：轴接住了不等于每条贡献都落了地，差额必须可见。
       diagnostics.push(...(this.sinks.skills?.(projection.skills, this.landingContext) ?? []))
-    })
-    this.applyAxis('subAgentTypes', () => {
-      diagnostics.push(...(this.sinks.subAgentTypes?.(projection.subAgentTypes) ?? []))
     })
     return diagnostics
   }

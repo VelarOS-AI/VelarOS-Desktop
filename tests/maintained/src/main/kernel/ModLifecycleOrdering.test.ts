@@ -12,7 +12,7 @@ import { invokeModCapability } from '@main/kernel/ModCapabilityBroker'
 import {
   DesktopAgentModPackStore,
   type DesktopAgentModPackRecord,
-} from '@main/storage/kernel/AgentModPackStore'
+} from '@main/kernel/storage/AgentModPackStore'
 
 function gate() {
   let resolve!: () => void

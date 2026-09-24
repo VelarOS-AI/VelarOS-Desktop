@@ -144,8 +144,8 @@
 ### `PRAGMA journal_mode = WAL` 不能放在 migration 事务里
 
 - **现象**：应用启动时抛出 `cannot change into wal mode from within a transaction`
-- **根因**：`MigrationManager` 会用 `BEGIN / COMMIT` 包 migration，而 `journal_mode = WAL` 属于连接级配置，SQLite 不允许在事务内切换
-- **解决**：把 `journal_mode`、`synchronous`、`temp_store` 这类连接配置放到 `DatabaseManager` 建连后立刻执行；migration SQL 里只保留 schema 变更
+- **根因**：`Core SqliteMigrations` 会用一次事务包住本轮全部 pending migration，而 `journal_mode = WAL` 属于连接级配置，SQLite 不允许在事务内切换
+- **解决**：把 `journal_mode`、`synchronous`、`temp_store` 这类连接配置放到 `platform/bootstrap/storage.ts` 的建连初始化中执行；migration SQL 里只保留 schema 变更
 
 ### `better-sqlite3` 是原生模块，要留意 Electron ABI
 

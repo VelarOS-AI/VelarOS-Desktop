@@ -2,19 +2,16 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { describe, test } from 'node:test'
 
-import {
-  canonicalizeCloudRoutingManifest,
-  CloudEndpointResolver,
-  type CloudRoutingManifestPayload,
-  type CloudRoutingManifestStore,
-  type SignedCloudRoutingManifest,
-} from '../../../../../src/main/account/CloudEndpointResolver'
+import { createCloudEndpointResolver } from '../../../../../src/main/platform/application/services/CloudEndpointResolver'
+import { type CloudRoutingManifestPayload, type SignedCloudRoutingManifest } from '../../../../../src/main/platform/domain/types/AccountTypes'
+import { type CloudRoutingManifestStoreApi } from '../../../../../src/main/platform/application/state/CloudRoutingManifestStore'
+import { canonicalizeCloudRoutingManifest } from '../../../../../src/main/platform/domain/rules/AccountRouting'
 
 void describe('CloudEndpointResolver', () => {
   void test('accepts a signed market manifest and orders an extensible origin list', async () => {
     const { privateKey, publicKey } = generateKeyPairSync('ed25519')
     let cachedManifest: unknown = null
-    const manifestStore: CloudRoutingManifestStore = {
+    const manifestStore: CloudRoutingManifestStoreApi = {
       load: async () => cachedManifest,
       save: async (value) => {
         cachedManifest = value
@@ -55,7 +52,7 @@ void describe('CloudEndpointResolver', () => {
         ).toString('base64url'),
       },
     }
-    const resolver = new CloudEndpointResolver({
+    const resolver = createCloudEndpointResolver({
       market: 'cn',
       embeddedBaseUrl: 'https://embedded.example.com/api',
       manifestUrls: ['https://config.example.com/routing.json'],
@@ -106,7 +103,7 @@ void describe('CloudEndpointResolver', () => {
         ).toString('base64url'),
       },
     }
-    const resolver = new CloudEndpointResolver({
+    const resolver = createCloudEndpointResolver({
       market: 'cn',
       embeddedBaseUrl: 'https://embedded.example.com/api',
       manifestUrls: ['https://config.example.com/routing.json'],
@@ -127,4 +124,117 @@ void describe('CloudEndpointResolver', () => {
       'https://global.velaros.cn'
     )
   })
+})
+
+/** 固定的外部签名字节，避免签发与验签复用同一转换掩盖协议变化。 */
+function routingFixture() {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+  const wire = '{"cloudOrigins":[{"baseUrl":"https://primary.example.com/api","dataSourceId":"shared","enabled":true,"id":"primary","priority":100}],"expiresAt":"2026-08-14T00:00:00.000Z","issuedAt":"2026-07-14T00:00:00.000Z","market":"cn","revision":4,"schemaVersion":1}'
+  const signed = (bytes: string): SignedCloudRoutingManifest => ({
+    ...JSON.parse(bytes),
+    attestation: {
+      algorithm: 'ed25519', keyId: 'fixture',
+      signature: sign(null, Buffer.from(bytes), privateKey).toString('base64url'),
+    },
+  })
+  return {
+    wire,
+    signed,
+    options: {
+      market: 'cn' as const,
+      embeddedBaseUrl: 'https://embedded.example.com/api',
+      manifestUrls: [] as string[],
+      routingPublicKeySpki: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
+      minimumRevision: 2,
+      now: () => new Date('2026-07-15T00:00:00.000Z'),
+    },
+  }
+}
+
+void test('concurrent callers wait for the same signed cache before choosing routes', async () => {
+  const fixture = routingFixture()
+  const cache = Promise.withResolvers<unknown>()
+  let reads = 0
+  let completed = 0
+  const resolver = createCloudEndpointResolver({
+    ...fixture.options,
+    manifestStore: { load: () => { reads++; return cache.promise }, save: async () => {} },
+  })
+  const first = resolver.candidates().then((value) => { completed++; return value })
+  const second = resolver.candidates().then((value) => { completed++; return value })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(reads, 1)
+  assert.equal(completed, 0)
+  cache.resolve(fixture.signed(fixture.wire))
+  assert.deepEqual(await first, ['https://primary.example.com/api', fixture.options.embeddedBaseUrl])
+  assert.deepEqual(await second, await first)
+})
+
+void test('concurrent callers share the in-flight refresh before returning cached candidates', async () => {
+  const fixture = routingFixture()
+  const entered = Promise.withResolvers<void>()
+  const fetched = Promise.withResolvers<Response>()
+  let requests = 0
+  let completed = 0
+  const resolver = createCloudEndpointResolver({
+    ...fixture.options,
+    manifestUrls: ['https://config.example.com/routing.json'],
+    manifestStore: { load: async () => fixture.signed(fixture.wire.replace('"revision":4', '"revision":3')), save: async () => {} },
+    fetchImpl: (async () => { requests++; entered.resolve(); return fetched.promise }) as typeof fetch,
+  })
+  const first = resolver.candidates().then((value) => { completed++; return value })
+  await entered.promise
+  const second = resolver.candidates().then((value) => { completed++; return value })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(completed, 0)
+  assert.equal(requests, 1)
+  fetched.resolve(Response.json(fixture.signed(fixture.wire.replace('primary.example.com', 'next.example.com'))))
+  assert.deepEqual(await first, ['https://next.example.com/api', fixture.options.embeddedBaseUrl])
+  assert.deepEqual(await second, await first)
+})
+
+for (const date of ['2026-07-14T00:00:00.000Z', '2026-08-14T00:00:00.000Z']) {
+  void test(`rejects correctly signed routing manifests with an invalid timestamp: ${date}`, async () => {
+    const fixture = routingFixture()
+    const resolver = createCloudEndpointResolver({
+      ...fixture.options,
+      manifestStore: { load: async () => fixture.signed(fixture.wire.replace(date, 'invalid')), save: async () => {} },
+    })
+    assert.deepEqual(await resolver.candidates(), [fixture.options.embeddedBaseUrl])
+  })
+}
+
+void test('a routing response stalled in its body is cancelled before trying the fallback', async () => {
+  const fixture = routingFixture()
+  let aborted = false
+  const resolver = createCloudEndpointResolver({
+    ...fixture.options,
+    manifestUrls: ['https://config.example.com/routing.json'],
+    manifestStore: { load: async () => fixture.signed(fixture.wire), save: async () => {} },
+    fetchImpl: (async (_input, init) => new Response(new ReadableStream({
+      start(controller) {
+        init!.signal!.addEventListener('abort', () => {
+          aborted = true
+          controller.error(init!.signal!.reason)
+        }, { once: true })
+      },
+    }))) as typeof fetch,
+  })
+  assert.deepEqual(await resolver.candidates(), ['https://primary.example.com/api', fixture.options.embeddedBaseUrl])
+  assert.equal(aborted, true)
+})
+
+void test('unavailable routing endpoints release unread response bodies', async () => {
+  const fixture = routingFixture()
+  let cancelled = 0
+  const resolver = createCloudEndpointResolver({
+    ...fixture.options,
+    manifestUrls: ['https://config.example.com/routing.json'],
+    manifestStore: { load: async () => fixture.signed(fixture.wire), save: async () => {} },
+    fetchImpl: (async () => new Response(new ReadableStream({
+      cancel() { cancelled++ },
+    }), { status: 503 })) as typeof fetch,
+  })
+  assert.deepEqual(await resolver.candidates(), ['https://primary.example.com/api', fixture.options.embeddedBaseUrl])
+  assert.equal(cancelled, 1)
 })

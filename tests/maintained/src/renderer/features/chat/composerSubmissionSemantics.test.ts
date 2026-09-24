@@ -16,7 +16,6 @@ function fixture(active = true, supportsGuidance = true) {
     input: '先只分析',
     files,
     browserElementSelections: [],
-    dismissedTurnContextDeltaIds: [],
     runProfile: 'balanced',
     thinkingDepth: 'medium',
     promptFeatures: [],

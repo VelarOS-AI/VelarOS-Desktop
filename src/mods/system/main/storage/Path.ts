@@ -1,6 +1,6 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import { isAbsolute, resolve } from 'node:path'
 
-import { type WorkspaceRootService } from '@mods/project/main/domain'
 import { AppError } from '@velaros-ai/core/error'
 
 /**
@@ -9,7 +9,7 @@ import { AppError } from '@velaros-ai/core/error'
  * SystemCommands 和桌面操作可能处理项目工作区外路径；相对路径默认绑定到隐藏系统工作区。
  */
 class SystemPaths {
-  constructor(private readonly workspaceRootService: WorkspaceRootService) {}
+  constructor(private readonly workspaceRootService: WorkspaceRootServiceApi) {}
 
   /** 系统命令默认 cwd 是当前隐藏系统工作区。 */
   public getDefaultCommandCwd(): string {
@@ -27,10 +27,7 @@ class SystemPaths {
 
     const systemWorkspaceRoot = this.workspaceRootService.getSystemWorkspaceRootPath()
     if (!systemWorkspaceRoot) {
-      throw new AppError(
-        'VALIDATION',
-        '当前没有系统工作区，无法解析相对路径。请传入绝对路径。'
-      )
+      throw new AppError('VALIDATION', '当前没有系统工作区，无法解析相对路径。请传入绝对路径。')
     }
 
     return resolve(systemWorkspaceRoot, inputPath)

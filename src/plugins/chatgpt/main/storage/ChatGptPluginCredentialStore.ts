@@ -18,11 +18,9 @@ import {
   normalizeWebConversationProviderSnapshot,
 } from '@velaros/ipc'
 
-import { storagePathService } from '../../../../main/storage/core/PathService'
-import {
-  appLocalSecureStorage,
-  type SecureStorageAdapter,
-} from '../../../../main/storage/core/SecureStorage'
+import { storagePathService } from '../../../../main/platform/bootstrap/assembly/SharedResources'
+import { appLocalSecureStorage } from '../../../../main/platform/bootstrap/assembly/SharedResources'
+import { type SecureStorageApi } from '../../../../main/platform/infrastructure/storage/FileSecureStorage'
 
 export interface ExternalAgentBridgeCredential {
   schemaVersion: 1
@@ -37,7 +35,7 @@ export interface ChatGptPluginCredentialStoreLike {
 }
 
 interface ChatGptPluginCredentialStoreOptions {
-  secureStorage?: SecureStorageAdapter
+  secureStorage?: SecureStorageApi
   statePath?: string
 }
 
@@ -51,7 +49,7 @@ const AppEditions = new Set<ExternalAgentBridgeAppEdition>([
 /** 浏览器桥设备令牌始终由主进程持有，并以应用私有凭据主密钥加密落盘。 */
 export class ChatGptPluginCredentialStore implements ChatGptPluginCredentialStoreLike {
   readonly #path: string
-  readonly #secureStorage: SecureStorageAdapter
+  readonly #secureStorage: SecureStorageApi
   #cached: LooseOptional<ExternalAgentBridgeCredential>
   #mutationTail: Promise<void> = Promise.resolve()
 

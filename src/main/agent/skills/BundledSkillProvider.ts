@@ -75,7 +75,7 @@ interface BundledSkillProviderDependencies {
  * 门是绿的。补上这一路来源，指针在开发与打包两种形态下都落地。
  *
  * ## 三来源的重名裁决（同 id 谁赢）
- * 技能库"后注册者覆盖先注册者"，装配序在 `execution/Runtime.ts` 写死为
+ * 技能库"后注册者覆盖先注册者"，装配序在 `legacy/execution/Runtime.ts` 写死为
  * **随包内置 → mod → 用户文件**，因此优先级是：
  *
  *   用户手写文件 > mod（含技能市场装来的） > 随包内置

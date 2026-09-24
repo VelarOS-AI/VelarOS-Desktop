@@ -63,8 +63,8 @@ function applyResolutionToSession(
 /**
  * 记录一次卡片结算。
  *
- * 目标块不在当前已加载的消息窗口里（分页出去了、或者是坞位上的渲染层自有卡）时是 no-op：
- * 那类卡没有存档载体，其生命周期由布防方自己收（例如转交卡在坞位上直接移除）。
+ * 目标块不在当前已加载的消息窗口里（分页出去了、或者是坞位上的渲染层自有卡）时是 no-op；
+ * 没有存档载体的卡片由创建方管理生命周期。
  */
 export function recordChatCardResolution(input: {
   sessionId: string

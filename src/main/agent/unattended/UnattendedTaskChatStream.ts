@@ -11,8 +11,8 @@ import type { SerializedError } from '@velaros-ai/core/error'
 
 import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
 
-import { chatStreamSnapshotStore } from '../../chat/StreamSnapshots'
-import { typedIpc } from '../../ipc/TypedIpc'
+import { streamRecoveryStore } from '@main/platform/bootstrap/assembly/SharedResources'
+import { typedIpc } from '../../platform/adapters/ipc'
 
 /** 定时任务、建议任务等无人值守执行向 renderer 投影执行流的共用窄口。 */
 export interface UnattendedTaskChatStreamReceipt {
@@ -57,9 +57,10 @@ class UnattendedTaskChatStream implements UnattendedTaskChatStreamSink {
       terminalSequence: 0,
     }
     this.failureHandlers.set(sourceSessionId, run)
-    const started = chatStreamSnapshotStore.start(sourceSessionId, (error) =>
+    const started = streamRecoveryStore.start(sourceSessionId).catch((error) => {
       this.reportRecoveryFailure(sourceSessionId, error, run)
-    )
+      return null
+    })
     return {
       confirmPersisted: async () => {
         const afterSequence = await started
@@ -71,11 +72,7 @@ class UnattendedTaskChatStream implements UnattendedTaskChatStreamSink {
             { key: 'errors.storage.streamRecoveryUnavailable' }
           )
         }
-        await chatStreamSnapshotStore.acknowledge(
-          sourceSessionId,
-          run.terminalSequence,
-          afterSequence
-        )
+        await streamRecoveryStore.acknowledge(sourceSessionId, run.terminalSequence, afterSequence)
         if (this.failureHandlers.get(sourceSessionId) === run)
           this.failureHandlers.delete(sourceSessionId)
       },
@@ -84,11 +81,11 @@ class UnattendedTaskChatStream implements UnattendedTaskChatStreamSink {
 
   public async closeSession(sourceSessionId: string): Promise<void> {
     this.failureHandlers.delete(sourceSessionId)
-    await chatStreamSnapshotStore.closeSession(sourceSessionId)
+    await streamRecoveryStore.closeSession(sourceSessionId)
   }
 
   public reopenSession(sourceSessionId: string): void {
-    chatStreamSnapshotStore.reopenSession(sourceSessionId)
+    streamRecoveryStore.reopenSession(sourceSessionId)
   }
 
   public emitAgent(sourceSessionId: string, event: AgentEvent): void {
@@ -99,7 +96,7 @@ class UnattendedTaskChatStream implements UnattendedTaskChatStreamSink {
     for (const output of bridged.outputs) {
       if (output.kind === 'delta') {
         const handler = this.failureHandlers.get(sourceSessionId)
-        const pending = chatStreamSnapshotStore.recordDelta(sourceSessionId, output.text).then(
+        const pending = streamRecoveryStore.recordDelta(sourceSessionId, output.text).then(
           (envelope) => this.broadcast(IpcChannel.Chat_StreamDelta, envelope),
           (error) => this.reportRecoveryFailure(sourceSessionId, error, handler)
         )
@@ -121,7 +118,7 @@ class UnattendedTaskChatStream implements UnattendedTaskChatStreamSink {
 
   private emitStreamEvent(sourceSessionId: string, event: ChatStreamEvent): void {
     const handler = this.failureHandlers.get(sourceSessionId)
-    const pending = chatStreamSnapshotStore.recordEvent(sourceSessionId, event).then(
+    const pending = streamRecoveryStore.recordEvent(sourceSessionId, event).then(
       (envelope) => {
         this.broadcast(IpcChannel.Chat_StreamEvent, envelope)
         if (handler && chatStreamProtocol.isTerminalEvent(event))

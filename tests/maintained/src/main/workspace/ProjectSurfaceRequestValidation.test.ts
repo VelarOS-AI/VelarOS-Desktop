@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import { AppError } from '@velaros-ai/core/error'
 import { IpcChannel } from '@velaros/ipc'
 
-import { validateIpcRequestArgs } from '../../../../../src/main/ipc/RequestValidation'
+import { validateIpcRequestArgs } from '../../../../../src/main/platform/adapters/ipc/requestSchemas'
 import { ProjectSurfaceService } from '@mods/project/main/project/Service'
 
 const ProjectRoot = '/tmp/project-surface-validation'

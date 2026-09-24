@@ -1,6 +1,6 @@
 import { AppError } from '@velaros-ai/core/error'
 
-import type { SecureStorageAdapter } from '../../../../main/storage/core/SecureStorage'
+import { type SecureStorageApi } from '../../../../main/platform/infrastructure/storage/FileSecureStorage'
 
 export interface MediaModSettingsPort {
   readModSettings(modId: string): Readonly<Record<string, unknown>>
@@ -13,7 +13,7 @@ export interface MediaModSettingsPort {
 export class MediaCredentialStore<TProvider extends string> {
   public constructor(
     private readonly configService: MediaModSettingsPort,
-    private readonly secureStorage: SecureStorageAdapter,
+    private readonly secureStorage: SecureStorageApi,
     private readonly modId: string,
     private readonly providers: readonly TProvider[],
     private readonly settingKeys: Readonly<Record<TProvider, string>>,

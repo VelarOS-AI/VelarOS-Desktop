@@ -33,8 +33,8 @@ import {
   WorkspaceSpaceKind,
 } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import { databaseManager } from '../../../../main/storage/core/Database'
-import type { StorageCommittedReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
+import { databaseManager } from '../../../../main/platform/bootstrap/assembly/SharedResources'
+import type { StorageCommittedReceipt } from '../../../../main/platform/domain/types/StorageTypes'
 
 import { parseScheduledTaskRunStatus } from './ScheduledTaskRunState'
 

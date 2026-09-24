@@ -1,6 +1,6 @@
 import type { SkillSummary } from '@velaros-ai/agent/protocol'
 
-import { useAppConfig,useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig, useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import { useInstalledSkills } from '@hooks/chat/useInstalledSkills'
@@ -12,7 +12,7 @@ import type { UseAgentSurfacePreflightResult } from './useAgentSurfacePreflight'
 import { useAgentSurfacePreflight } from './useAgentSurfacePreflight'
 
 export interface UseAgentSurfaceRuntimeContextParams {
-  onOpenSettingsLocation?: (tab: 'model' | 'tools', focus: 'provider') => void
+  onOpenSettingsLocation?: (tab: 'model', focus: 'provider') => void
 }
 
 type ChatRuntimePick = Pick<
@@ -31,7 +31,6 @@ type ChatRuntimePick = Pick<
   | 'addWorkspaceToFolder'
   | 'clearActiveSessionSelection'
   | 'setSessionGoalMode'
-  | 'setSessionPureChatMode'
   | 'setSessionModelSelection'
   | 'trace'
   | 'conversationVersion'

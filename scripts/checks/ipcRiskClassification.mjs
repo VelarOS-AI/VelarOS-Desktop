@@ -10,7 +10,7 @@
 //  ① 分级完整性：`IpcRequestContracts` 里每条通道，要么在 `HighRiskRendererIpcChannels` 里，
 //     要么在本目录的低危登记表 `ipcRiskClassification.lowrisk.json` 里带理由登记。新增通道两边
 //     都不在即红（棘轮：低危表只准缩小，存量条目已冻结）。
-//  ② fail-closed schema：高危通道必须在 `RequestValidation.ts` 的 `IpcRequestArgSchemas` 里
+//  ② fail-closed schema：高危通道必须在各 IPC 所有者的请求 schema 表里
 //     有 zod schema。运行期已经 fail-closed（缺 schema 抛 VALIDATION），这条门把它提前到提交期。
 //  ③ 名单本身不许烂：高危名单与低危表里的通道必须都是真实存在的 request 通道
 //     （拼错 / 改名 / 只在事件面存在的通道会让「已登记」变成幻觉）。
@@ -18,7 +18,7 @@
 //
 // 清理完低危存量或删掉通道后跑 `bun run scripts:run check:ipc-risk:update` 收紧登记表。
 import { readFileSync, writeFileSync } from 'node:fs'
-import { relative, resolve, sep } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
@@ -27,8 +27,8 @@ const SCRIPT_DIR = resolve(fileURLToPath(import.meta.url), '..')
 const ROOT_DIR = resolve(SCRIPT_DIR, '../..')
 const CONTRACTS_PATH = resolve(ROOT_DIR, 'packages/ipc/src/contracts.ts')
 const CHANNELS_PATH = resolve(ROOT_DIR, 'packages/ipc/src/channels.ts')
-const SENDER_SECURITY_PATH = resolve(ROOT_DIR, 'src/main/ipc/SenderSecurity.ts')
-const REQUEST_VALIDATION_PATH = resolve(ROOT_DIR, 'src/main/ipc/RequestValidation.ts')
+const SENDER_SECURITY_PATH = resolve(ROOT_DIR, 'src/main/platform/adapters/ipc/senderPolicy.ts')
+const REQUEST_VALIDATION_PATH = resolve(ROOT_DIR, 'src/main/platform/adapters/ipc/requestSchemas.ts')
 const LOW_RISK_REGISTRY_PATH = resolve(SCRIPT_DIR, 'ipcRiskClassification.lowrisk.json')
 const HighRiskSetName = 'HighRiskRendererIpcChannels'
 const SenderTrustExemptMapName = 'SenderTrustExemptRendererIpcChannels'
@@ -191,10 +191,37 @@ function collectSchemaChannels() {
   if (!initializer || !ts.isObjectLiteralExpression(initializer)) return null
 
   const channels = new Set()
+  const imports = new Map()
+  for (const statement of sourceFile.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+      continue
+    for (const specifier of statement.importClause?.namedBindings?.elements ?? [])
+      imports.set(specifier.name.text, {
+        path: resolve(dirname(REQUEST_VALIDATION_PATH), `${statement.moduleSpecifier.text}.ts`),
+        exported: specifier.propertyName?.text ?? specifier.name.text,
+      })
+  }
   for (const property of initializer.properties) {
+    if (ts.isSpreadAssignment(property)) {
+      if (!ts.isIdentifier(property.expression)) return null
+      const imported = imports.get(property.expression.text)
+      if (!imported) return null
+      const domainSource = parseFile(imported.path)
+      const domainRegistry = unwrapExpression(
+        findVariableInitializer(domainSource, imported.exported)
+      )
+      if (!domainRegistry || !ts.isObjectLiteralExpression(domainRegistry)) return null
+      for (const domainProperty of domainRegistry.properties) {
+        const channel = readChannelMemberName(domainProperty.name)
+        if (!channel || channels.has(channel)) return null
+        channels.add(channel)
+      }
+      continue
+    }
     if (!property.name) continue
     const channel = readChannelMemberName(property.name)
-    if (channel) channels.add(channel)
+    if (!channel || channels.has(channel)) return null
+    channels.add(channel)
   }
 
   return channels

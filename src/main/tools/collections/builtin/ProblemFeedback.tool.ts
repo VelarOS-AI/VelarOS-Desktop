@@ -58,39 +58,44 @@ const submitProblemFeedback = defineVelaTool<{ message: string }>({
     if (!feedback) return { submitted: false, message: '当前运行时未接入官方问题反馈能力。' }
 
     const prepared = await feedback.prepare(input.message)
-    const decision = await ctx.approval.awaitConfirmationDecision(
-      [
-        '确认向 VelarOS 官方服务器提交这份问题反馈？',
-        '',
-        `问题描述（已脱敏）：${prepared.messagePreview}`,
-        `证据文件：${prepared.fileNames.join('、')}`,
-        `ZIP 体积：${formatBytes(prepared.packageSizeBytes)}`,
-        `敏感信息替换：${prepared.redactionCount} 处`,
-        `排除文件：${prepared.excludedFileCount} 个`,
-        '',
-        '证据包不包含聊天历史、账号凭据、截图或项目文件。',
-      ].join('\n'),
-      ctx.abortSignal,
-      createManualApprovalOptions({
-        approvalRisk: 'high',
-        riskScope: `feedback-submit:${prepared.id}`,
-      })
-    )
-    if (!decision.approved) {
-      feedback.discard(prepared.id)
-      return {
-        submitted: false,
-        message: decision.message?.trim()
-          ? `用户取消提交，并说明：${decision.message.trim()}`
-          : '用户取消了问题反馈提交。',
+    try {
+      ctx.abortSignal.throwIfAborted()
+      const decision = await ctx.approval.awaitConfirmationDecision(
+        [
+          '确认向 VelarOS 官方服务器提交这份问题反馈？',
+          '',
+          `问题描述（已脱敏）：${prepared.messagePreview}`,
+          `证据文件：${prepared.fileNames.join('、')}`,
+          `ZIP 体积：${formatBytes(prepared.packageSizeBytes)}`,
+          `敏感信息替换：${prepared.redactionCount} 处`,
+          `排除文件：${prepared.excludedFileCount} 个`,
+          '',
+          '证据包不包含聊天历史、账号凭据、截图或项目文件。',
+        ].join('\n'),
+        ctx.abortSignal,
+        createManualApprovalOptions({
+          approvalRisk: 'high',
+          riskScope: `feedback-submit:${prepared.id}`,
+        })
+      )
+      if (!decision.approved) {
+        return {
+          submitted: false,
+          message: decision.message?.trim()
+            ? `用户取消提交，并说明：${decision.message.trim()}`
+            : '用户取消了问题反馈提交。',
+        }
       }
-    }
 
-    const result = await feedback.submit(prepared.id)
-    return {
-      submitted: true,
-      feedbackId: result.id,
-      message: `问题反馈已提交，反馈编号：${result.id}`,
+      ctx.abortSignal.throwIfAborted()
+      const result = await feedback.submit(prepared.id)
+      return {
+        submitted: true,
+        feedbackId: result.id,
+        message: `问题反馈已提交，反馈编号：${result.id}`,
+      }
+    } finally {
+      feedback.discard(prepared.id)
     }
   },
 })

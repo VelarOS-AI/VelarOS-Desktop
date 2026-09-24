@@ -99,20 +99,13 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     modelProvider: {
       providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
       openRouter: runtimeConfig.openRouter,
-      knowledgeEmbedding: runtimeConfig.knowledgeEmbedding,
-      contextSummarizer: runtimeConfig.contextSummarizer,
+      memoryEmbedding: runtimeConfig.memoryEmbedding,
       auxiliaryModels: runtimeConfig.auxiliaryModels,
       setOpenRouterConfig: appConfigActions.setOpenRouterConfig,
-      setKnowledgeEmbeddingConfig: appConfigActions.setKnowledgeEmbeddingConfig,
-      setContextSummarizerConfig: appConfigActions.setContextSummarizerConfig,
+      setMemoryEmbeddingConfig: appConfigActions.setMemoryEmbeddingConfig,
       setAuxiliaryModelConfig: appConfigActions.setAuxiliaryModelConfig,
       setAuxiliaryModelEnabled: appConfigActions.setAuxiliaryModelEnabled,
       setProviderRuntimeConfig: appConfigActions.setProviderRuntimeConfig,
-    },
-    tools: {
-      disabledToolNames: runtimeConfig.disabledToolNames,
-      isEnabled: appConfigActions.isToolEnabled,
-      setEnabled: appConfigActions.setToolEnabled,
     },
     browser: {
       config: browserConfig,

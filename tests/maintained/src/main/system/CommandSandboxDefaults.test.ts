@@ -8,7 +8,7 @@ import { AppError } from '@velaros-ai/core/error'
 import {
   buildCommandSandboxSpawnSpec,
   FailClosedCommandSandboxSpec,
-} from '@main/host/commands/CommandSandbox'
+} from '@main/kernel/commands/CommandSandbox'
 
 const ShellSpec = { file: '/bin/sh', args: ['-lc', 'pwd'] }
 
@@ -37,7 +37,7 @@ void test('缺省沙箱档位在没有后端的平台上 fail-closed 而不是�
 })
 
 void test('进程执行核心不再把缺省档兜底成 mode: off', () => {
-  const source = readRepositorySource('src/main/host/commands/ProcessRunner.ts')
+  const source = readRepositorySource('src/main/kernel/commands/ProcessRunner.ts')
 
   assert.doesNotMatch(source, /\?\?\s*\{\s*mode:\s*'off'/u)
   // sandbox 必填：忘记声明档位应当在编译期就炸掉，而不是退化成裸进程。

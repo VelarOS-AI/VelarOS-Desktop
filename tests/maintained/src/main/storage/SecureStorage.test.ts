@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { createFileSecureStorage } from '../../../../../src/main/storage/core/SecureStorage'
+import { createFileSecureStorage } from '../../../../../src/main/platform/infrastructure/storage/FileSecureStorage'
 
 void describe('file credential storage', () => {
   void test('persists encrypted credentials under an app-local key without an OS keychain', async () => {
@@ -28,11 +28,11 @@ void describe('file credential storage', () => {
     }
   })
 
-  void test('rejects legacy and tampered payloads without consulting another backend', async () => {
+  void test('rejects malformed and tampered payloads', async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-file-credentials-'))
     try {
       const storage = createFileSecureStorage(join(root, 'credential-storage.key'))
-      assert.throws(() => storage.decryptString(Buffer.from('legacy-safe-storage-payload')))
+      assert.throws(() => storage.decryptString(Buffer.from('malformed-payload')))
 
       const encrypted = storage.encryptString('credential-value')
       encrypted[encrypted.length - 1] = encrypted[encrypted.length - 1]! ^ 0xff
@@ -40,5 +40,16 @@ void describe('file credential storage', () => {
     } finally {
       await rm(root, { recursive: true, force: true })
     }
+  })
+
+  void test('reads a fixed persisted credential envelope with its existing key', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-file-credentials-'))
+    try {
+      const keyPath = join(root, 'key')
+      await writeFile(keyPath, Buffer.alloc(32, 7), { mode: 0o600 })
+      const payload = Buffer.from('VkVMQVJPUy1MT0NBTC1DUkVERU5USUFMLVYxAAMDAwMDAwMDAwMDA69Yz0WDdSok4tEZ/INmrGlWisxxP0xzIQglJzmFI5ZtgQ==', 'base64')
+      assert.equal(createFileSecureStorage(keyPath).decryptString(payload), 'stored-credential')
+      assert.deepEqual(await readFile(keyPath), Buffer.alloc(32, 7))
+    } finally { await rm(root, { recursive: true, force: true }) }
   })
 })

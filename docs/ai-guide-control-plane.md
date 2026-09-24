@@ -14,7 +14,7 @@
 │  C. 测试驱动（agent-lab / 自驱测试，既有用法不变）            │
 ├─────────────────────────────────────────────────────────┤
 │ App Control Plane = VelarHookCommandGateway（主进程）      │
-│  既有 op：send_task / start_workbench_session(改判见下) /  │
+│  既有 op：send_task / list_sessions /  │
 │   abort / guidance / input / focus / capture / status /    │
 │   transcript                                               │
 │   / debug / confirmation / runtime / wait / list /         │
@@ -28,7 +28,7 @@
 ├─────────────────────────────────────────────────────────┤
 │ 传输（已有，不变）                                          │
 │  HTTP 127.0.0.1:48741 + Bearer token（0600 endpoint 文件） │
-│  登录门控 CloudSessionAccess lease；登出全断连               │
+│  登录门控 SessionAccess lease；登出全断连               │
 │  渲染层参与：窗口先行聚焦 + bridge-ready 握手 + Chat_Hook* IPC │
 ├─────────────────────────────────────────────────────────┤
 │ 展示基元（渲染层）                                          │
@@ -74,27 +74,16 @@
 | `config_op`     | `op: get\|patch`，`key: chat\|system`，`patch?`                                                                                               | `{key, patched, config}`                                                                            | 顶层浅合并 read-merge-write；写入走 ConfigService normalizer 兜底。**已知边界**：已开窗口不会自动感知 chat 配置变化（无推送通道） |
 | `guide_op`      | `op: show`（bubble：anchorId/title/body/options≤6/allowInput/showNext/placement）；`wait_result`（bubbleId?/timeoutMs clamp 1s-300s）；`hide` | show→`{bubbleId}`；wait→`{resolved, result:{kind: option\|input\|next\|dismiss, optionId?, text?}}` | 单活跃气泡语义（新 show 顶掉旧的）；应答即收起；未知锚点降级居中                                                                  |
 
-链路：gateway 校验（`VelarHookCommandGateway.validateCommand`）→ Composition 适配器（门控
+链路：gateway 校验（`hooks/utils/commands.ts`）→ Composition 适配器（门控
 `controlPlaneAccess` = official/administrator）→ `Onboarding_GuideCommand` 推送 /
 `Onboarding_GuideResult` 回投 → `VelarHookGuideRelay`（单 waiter + 结果缓存）。
 CLI 动词：`navigate` / `config get|patch` / `bubble show|wait|hide` / `schedule-create`。
 
-## start_workbench_session 改判（2026-07 Workbench 独立 IDE 化）
+## 项目与引擎成员派发
 
-desktop 已摘除 /workbench 工作台页（宪章「Workbench 独立 IDE 化」裁决），hook 的
-workbench 任务链路改判为 **主窗口 chat project 会话通路**（B 退役旧窗口先行 + C 改判合并）：
+`send_task` 通过主窗口聊天面定位或创建成员。新建项目成员提供 `space: project` 与 `workspaceRoot`；新建引擎成员提供 `space: engine`、`engineId` 与 `workspaceRoot`。指定既有 `folderId` 时将新成员加入该对话，每个成员分别保存执行绑定。
 
-- `start_workbench_session { projectRoot, message }` 不再打开 standalone Workbench 窗口，
-  而是等价 `send_task + workspaceRoot=projectRoot`：在主窗口创建/复用 project 空间的
-  chat 会话并投递任务，返回 `{ accepted, sessionId, surface: 'chat', windowFocused }`。
-- **可见链路铁律保全**：主窗前置聚焦 + bridge-ready 握手 + `Chat_HookFocusSession`
-  会话选中（窗口路由器统一发出），任务永不后台隐形。
-- surface 解析（`ChatService.resolveHookSessionSurface`）恒返回 `chat`。folder 上的
-  `surfaceScope` 分区轴已整条删除（全仓无写入方），随它一起去的还有 `list_sessions` 的
-  `surface` / `projectRoot` 查询参数与 `surface: 'workbench'` 取值——它们永远匹配不到
-  任何会话。`list_sessions` 现在无过滤参数，folder 的工作区根从成员 manifest 上读。
-- 跨 app 唤起独立 Workbench 是终局形态，挂账至 `../VelarOS-Workbench` 与 Kernel
-  具备共同会话权威后实施。
+网关先统一解析 HTTP / IPC 命令字段，再按账号租约、会话寻址及当前能力门派发。已有成员继续使用其权威绑定；新成员在界面准备和主进程执行前先持久化绑定。`list_sessions` 从检视服务读取成员、文件夹及成员 manifest 中的工作区根。
 
 ## 实施阶段
 

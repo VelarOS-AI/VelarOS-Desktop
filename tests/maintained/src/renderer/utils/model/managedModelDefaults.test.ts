@@ -19,12 +19,12 @@ import {
 const ManagedModel: CloudVelarManagedModelConfig = {
   enabled: true,
   access: 'admin-authorized',
-  providerId: 'velar',
+  providerId: 'velaros',
   displayName: 'VelarOS',
   managed: true,
   protocol: 'openai-chat-completions',
   endpointPath: '/v1/model',
-  defaultModel: 'velar/auto',
+  defaultModel: 'velaros/auto',
   routePolicy: {
     selectedTier: 'balance',
     selectedModel: 'VelarOS/openai/gpt-5.6-terra',
@@ -69,7 +69,7 @@ const ManagedModel: CloudVelarManagedModelConfig = {
       },
     ],
   },
-  models: [{ id: 'velar/auto', label: 'Velar Auto', task: 'auto' }],
+  models: [{ id: 'velaros/auto', label: 'Velar Auto', task: 'auto' }],
 }
 
 const DevManagedModel: CloudVelarDevManagedModelConfig = {
@@ -107,7 +107,7 @@ const translate = (key: string): string => key
 
 describe('Velar managed model defaults', () => {
   test('does not make an authorization-gated provider the install default', () => {
-    expect(DefaultChatConfig.provider).not.toBe('velar')
+    expect(DefaultChatConfig.provider).not.toBe('velaros')
   })
 
   test('exposes concrete VelarOS models with OpenRouter reference pricing', () => {
@@ -131,30 +131,30 @@ describe('Velar managed model defaults', () => {
     expect(getVelarManagedModelSelectionValue(ManagedModel)).toBe(
       'velar-model:VelarOS/openai/gpt-5.6-terra'
     )
-    expect(resolveDesktopProviderModel('velar', 'VelarOS/openai/gpt-5.6-terra')).toBe(
+    expect(resolveDesktopProviderModel('velaros', 'VelarOS/openai/gpt-5.6-terra')).toBe(
       'VelarOS/openai/gpt-5.6-terra'
     )
   })
 
   test('never falls back to shared Velar auto or embedding options without authorization', () => {
     const config: ChatConfig = {
-      provider: 'velar',
+      provider: 'velaros',
       apiKey: '',
       baseURL: '',
-      model: 'velar/auto',
+      model: 'velaros/auto',
     }
     const providers = buildAvailableProviderModelOptions({
       config,
       providerRuntimeConfigs: [],
-      selectedProvider: 'velar',
-      selectedModel: 'velar/embedding',
+      selectedProvider: 'velaros',
+      selectedModel: 'velaros/embedding',
       t: translate,
     })
 
-    expect(providers.some((provider) => provider.value === 'velar')).toBeFalse()
+    expect(providers.some((provider) => provider.value === 'velaros')).toBeFalse()
     expect(
       providers.flatMap((provider) => provider.models).map((model) => model.value)
-    ).not.toContain('velar/embedding')
+    ).not.toContain('velaros/embedding')
   })
 
   test('shows Velar Dev only from the authorized dynamic Cloud catalog', () => {
@@ -262,7 +262,7 @@ describe('Velar managed model defaults', () => {
       t: translate,
     })
 
-    expect(providers.some((provider) => provider.value === 'velar')).toBeFalse()
+    expect(providers.some((provider) => provider.value === 'velaros')).toBeFalse()
     expect(providers.find((provider) => provider.value === 'velar-dev')).toMatchObject({
       label: 'VelarOS-Dev',
       defaultModel: DevManagedModel.defaultModel,

@@ -8,8 +8,9 @@ import { createInterface } from 'node:readline'
 
 import { Log } from '@velaros-ai/core'
 
-import { getCliSpawnEnv } from '@main/ports/cli'
-import { shouldDetachCliProcess, terminateCliProcessTree } from '@main/ports/cli/CliProcessLifecycle'
+import { shellEnvironment } from '@main/platform/bootstrap/assembly/SharedResources'
+import { currentPlatform } from '@velaros-ai/core/platform'
+import { terminateSystemProcessTree } from '@velaros-ai/system/execution'
 
 import { EngineLocalizedAppError } from '../engineLocalizedText'
 import type { EngineDescriptor } from '../types'
@@ -82,10 +83,10 @@ export class CodexAppServerClient {
     signal?: AbortSignal
   ): Promise<CodexAppServerClient> {
     signal?.throwIfAborted()
-    const env = await getCliSpawnEnv()
+    const env = await shellEnvironment.getEnvironment(signal)
     signal?.throwIfAborted()
     const child = spawn(descriptor.connector.executable, [...descriptor.invocation.dialectArgs], {
-      detached: shouldDetachCliProcess(),
+      detached: currentPlatform.shouldUseDetachedProcessGroup(),
       env,
       stdio: ['pipe', 'pipe', 'pipe'],
     })
@@ -144,7 +145,7 @@ export class CodexAppServerClient {
     this.closed = true
     this.failAll(new EngineLocalizedAppError('EXECUTION_ABORTED', ClosedText))
     this.closing = (async () => {
-      await terminateCliProcessTree(this.child.pid, 'SIGKILL')
+      await terminateSystemProcessTree(this.child.pid ?? 0, 'SIGKILL')
       await this.processClosed
     })()
     return this.closing

@@ -12,10 +12,8 @@ const HookBooleanFlagNames = new Set([
   'no-input',
   'no-next',
   'no-onboarding',
-  'no-pure-chat',
   'no-repeat',
   'onboarding',
-  'pure-chat',
   'repeat',
 ])
 

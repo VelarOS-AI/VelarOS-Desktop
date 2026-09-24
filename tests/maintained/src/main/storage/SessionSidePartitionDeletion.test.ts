@@ -1,10 +1,8 @@
 /**
  * 「删除会话」必须删干净（S1）。
  *
- * 成员容器之外，同一个 chat 根下还有两个按 sessionId 平铺的平行分区：影子会话账本
- * `ledger/<id>.jsonl` + `<id>.mirror.json`（全量转录），执行观测账本
- * `execution-spans/<id>.jsonl` + `<id>.prompts.jsonl`（每一轮送给模型的完整上下文全文）。
- * 只 rm 成员容器 = 界面干净、磁盘留全文，且这两个分区没有任何 GC。
+ * 成员容器之外还有执行观测分区：
+ * `execution-spans/<id>.jsonl` + `<id>.prompts.jsonl`。
  *
  * 本电池钉死两件事：删除覆盖全部分区；启动扫描只清孤儿、不误伤活会话。
  */
@@ -15,23 +13,49 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros-ai/agent/protocol'
+import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
 
-import { deriveSidecarPath } from '../../../../../src/main/chat/ledger'
-import { ChatPayloadStore } from '../../../../../src/main/storage/chat/PayloadStore'
-import { ChatStateStore } from '../../../../../src/main/storage/chat/StateStore'
-import { storagePathService } from '../../../../../src/main/storage/core/PathService'
+import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+import { ChatStateStore } from '../../../../../src/main/platform/application/state/ChatStateStore'
+import { ChatPayloadStore } from '../../../../../src/main/platform/application/state/ChatPayloadStore'
+import { createStoragePathService, type StoragePathServiceApi } from '../../../../../src/main/platform/infrastructure/storage/StoragePathService'
 
-/** 一个会话的四个旁分区文件；顺带把成员容器建出来（活会话的判据是它在不在）。 */
+let storagePathService: StoragePathServiceApi
+
+function assembleChatHistory() {
+  storagePathService = createStoragePathService({
+    development: true,
+    dataRoot: () => process.env.VELAROS_DATA_ROOT!,
+    appPath: (name) => join(process.env.VELAROS_DATA_ROOT!, name),
+    sharedResourcesRoot: () => join(process.env.VELAROS_DATA_ROOT!, 'shared'),
+  })
+  return {
+    chatStateStore: new ChatStateStore({
+      paths: storagePathService,
+      isTurnInput: isConversationTurnInputMessage,
+      sidePartitionPaths: (id) => [
+        storagePathService.getExecutionSpanLedgerPath(id),
+        storagePathService.getPromptAuditLedgerPath(id),
+      ],
+      sidePartitionDirectories: () => [
+        storagePathService.getExecutionSpanPartitionPath(),
+      ],
+    }),
+    chatPayloadStore: new ChatPayloadStore({
+      resolveArchivePath: (id) => storagePathService.getSessionArchivePath(id),
+      compactToolResult: (value) => value,
+      preserveRuntimePayloads: (_, next) => next,
+    }),
+  }
+}
+
+/** 一个会话的两个诊断文件；顺带把成员容器建出来（活会话的判据是它在不在）。 */
 function seedSession(sessionId: string, options: { withMemberDirectory: boolean }): string[] {
   if (options.withMemberDirectory) {
     mkdirSync(storagePathService.getMemberSessionPath(sessionId), { recursive: true })
   }
-  const ledgerPath = storagePathService.getChatLedgerPath(sessionId)
   const paths = [
-    ledgerPath,
-    deriveSidecarPath(ledgerPath),
     storagePathService.getExecutionSpanLedgerPath(sessionId),
     storagePathService.getPromptAuditLedgerPath(sessionId),
   ]
@@ -42,10 +66,10 @@ function seedSession(sessionId: string, options: { withMemberDirectory: boolean 
   return paths
 }
 
-void test('删除会话连影子账本与 prompt 审计一起删，不碰其它会话（S1）', async () => {
+void test('删除会话连执行诊断与 prompt 审计一起删，不碰其它会话（S1）', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-session-delete-'))
   process.env.VELAROS_DATA_ROOT = dataRoot
-  const store = new ChatStateStore()
+  const store = assembleChatHistory().chatStateStore
 
   try {
     const doomed = seedSession('session-doomed', { withMemberDirectory: true })
@@ -68,7 +92,7 @@ void test('删除会话连影子账本与 prompt 审计一起删，不碰其它�
 void test('启动扫描清掉成员目录已消失的孤儿旁分区，活会话原样保留（S1）', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-session-orphan-'))
   process.env.VELAROS_DATA_ROOT = dataRoot
-  const store = new ChatStateStore()
+  const store = assembleChatHistory().chatStateStore
 
   try {
     // 活会话：只有成员目录、还没保存过 manifest（新建会话的真实形态）。判据必须是目录在不在，
@@ -111,7 +135,7 @@ function savedSession(id: string, text: string): ChatSessionStateSaveSnapshot {
 void test('删除排空在途和排队状态保存，迟到异步及同步快照均不能复活成员', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-delete-state-write-'))
   process.env.VELAROS_DATA_ROOT = dataRoot
-  const store = new ChatStateStore()
+  const store = assembleChatHistory().chatStateStore
   const sessionId = 'delete-state-in-flight'
   const bystanderId = 'delete-state-bystander'
   const originalRead = Reflect.get(store, 'loadManifestFromPath').bind(store)
@@ -165,8 +189,8 @@ void test('删除排空在途和排队状态保存，迟到异步及同步快照
 void test('删除先封闭 payload 读改写，旧工具结果不重算复活且迟到同步写被拒绝', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-delete-payload-write-'))
   process.env.VELAROS_DATA_ROOT = dataRoot
-  const states = new ChatStateStore()
-  const payloads = new ChatPayloadStore()
+  const states = assembleChatHistory().chatStateStore
+  const payloads = assembleChatHistory().chatPayloadStore
   const sessionId = 'delete-payload-in-flight'
   let attempts = 0
   let resume!: () => void

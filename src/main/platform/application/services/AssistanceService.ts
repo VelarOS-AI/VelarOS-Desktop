@@ -1,0 +1,292 @@
+import {
+  createModelRequestClient,
+  type AgentModelResolverApi,
+  type ModelRequestClientApi,
+  type ModelRequestLanguageModel,
+  type ModelRequestOptions,
+  type ThinkingDepth,
+} from '@velaros-ai/model'
+import { isBlank, truncate } from '@velaros-ai/core'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { userFacingError } from '@shared/errors/UserFacingError'
+import type {
+  AuxiliaryModelTaskId,
+  ChatGenerateSuggestionsRequest,
+  ChatGenerateSuggestionsResponse,
+  ChatTranslateThinkingRequest,
+} from '@velaros/ipc'
+import type { ConfigServiceApi } from './ConfigService'
+import { isAuxiliaryModelTaskEnabled, resolveAuxiliaryModelRuntime } from '../runtime/AuxiliaryModelRuntime'
+import type { ChatSuggestionDraftSet, SuggestionMemoryContext } from '../../domain/rules/AssistanceRules'
+import {
+  buildChatSuggestionsSystemPrompt,
+  ChatSuggestionDraftSetSchema,
+  MinimumNewSessionSuggestionMemoryCount,
+  normalizeChatSuggestionDrafts,
+} from '../../domain/rules/AssistanceRules'
+
+/** 统一请求层的流式调用不重试，失败由上层 AppError 处理。 */
+const AiSdkMaxRetries = 0
+
+/** 思考过程翻译输入的最大字符数，防止超大 thinking block 打爆模型。 */
+const ThinkingTranslationMaxChars = 120_000
+const ThinkingTranslationTimeoutMs = 30_000
+
+const ChatSuggestionsTimeoutMs = 35_000
+const ChatSuggestionTranscriptMaxChars = 60_000
+
+/** 产品辅助任务依赖；Memory 自己决定如何读取和过滤记忆。 */
+export interface AssistanceServiceOptions {
+  assertAccess(): void
+  config: Pick<ConfigServiceApi, 'systemConfig' | 'modelProviders'>
+  modelResolver: AgentModelResolverApi
+  requests?: ModelRequestClientApi
+  thinkingTranslationTimeoutMs?: number
+  readSuggestionMemories?(request: ChatGenerateSuggestionsRequest): SuggestionMemoryContext
+}
+
+/** 应用级辅助模型任务；隐藏窗口继续，退出登录中断，退出应用关闭。 */
+export interface AssistanceServiceApi {
+  translateThinking(request: ChatTranslateThinkingRequest): Promise<{ text: string }>
+  generateSuggestions(
+    request: ChatGenerateSuggestionsRequest
+  ): Promise<ChatGenerateSuggestionsResponse>
+  interrupt(): Promise<void>
+  close(): Promise<void>
+}
+
+export class AssistanceService implements AssistanceServiceApi {
+  private readonly requests: ModelRequestClientApi
+  private readonly thinkingTranslationTimeoutMs: number
+  private readonly running = new Set<{ controller: AbortController; drained: Promise<void> }>()
+  private interrupting?: Promise<void>
+  private closing?: Promise<void>
+
+  constructor(private readonly options: AssistanceServiceOptions) {
+    this.requests = options.requests ?? createModelRequestClient()
+    this.thinkingTranslationTimeoutMs = Math.max(
+      1,
+      options.thinkingTranslationTimeoutMs ?? ThinkingTranslationTimeoutMs
+    )
+  }
+
+  /**
+   * 将模型 thinking 原文翻译为界面语言（zh-CN → 简体中文，否则 English）。
+   * 使用显式配置的辅助模型，独立发起流式请求。
+   */
+  public async translateThinking(payload: ChatTranslateThinkingRequest): Promise<{ text: string }> {
+    const sourceText = payload.text.trim()
+    if (isBlank(sourceText)) {
+      throw userFacingError('VALIDATION', '没有可翻译的思考过程。', {
+        key: 'errors.assistance.translationEmpty',
+      })
+    }
+
+    const targetLanguage = payload.locale === 'zh-CN' ? '简体中文' : 'English'
+    const translatedText = await this.runAuxiliaryTask({
+      taskId: 'thinkingTranslation',
+      sessionId: payload.sessionId,
+      thinkingDepth: payload.thinkingDepth,
+      timeoutMs: this.thinkingTranslationTimeoutMs,
+      label: 'chat.thinkingTranslation',
+      timeoutMessage: '思考过程翻译请求超时。',
+      execute: ({ model, modelRequestOptions, abortSignal }) =>
+        this.requests.collectTextStream({
+          endpoint: 'chat.thinking-translation',
+          system: [
+            'You translate model reasoning text for display in a desktop chat UI.',
+            `Translate the input into ${targetLanguage}.`,
+            'Return only the translated text. Do not summarize, explain, redact, add markdown fences, or change code/path/API literals.',
+            'Preserve line breaks and list structure as much as possible.',
+          ].join('\n'),
+          model,
+          modelRequestOptions,
+          messages: [{ role: 'user', content: truncate(sourceText, ThinkingTranslationMaxChars) }],
+          maxRetries: AiSdkMaxRetries,
+          abortSignal,
+          onError: () => undefined,
+        }),
+    })
+    const normalizedText = translatedText.trim()
+    if (isBlank(normalizedText)) {
+      throw userFacingError('INTERNAL', '模型没有返回翻译结果。', {
+        key: 'errors.assistance.translationResultEmpty',
+      })
+    }
+
+    return {
+      text: normalizedText,
+    }
+  }
+
+  public async generateSuggestions(
+    payload: ChatGenerateSuggestionsRequest
+  ): Promise<ChatGenerateSuggestionsResponse> {
+    this.assertAvailable()
+    const transcript = payload.transcript?.trim() ?? ''
+    if (payload.phase === 'next-turn' && isBlank(transcript)) {
+      throw userFacingError('VALIDATION', '没有可用于生成下一步建议的对话内容。', {
+        key: 'errors.assistance.suggestionsEmpty',
+      })
+    }
+
+    const systemConfig = this.options.config.systemConfig
+    // 建议卡关掉时静默返回空而不是让解析层抛：它挂在每轮结束的自动路径上，不是用户点的动作。
+    if (!isAuxiliaryModelTaskEnabled(systemConfig, 'chatSuggestions'))
+      return { suggestions: [], memoryCount: 0 }
+
+    const memories = this.options.readSuggestionMemories?.(payload) ?? { count: 0, content: '' }
+
+    // 新会话推荐宁缺毋滥：稳定 Claim 不够时直接返回空，不让模型从零猜用户。
+    if (payload.phase === 'new-session' && memories.count < MinimumNewSessionSuggestionMemoryCount)
+      return { suggestions: [], memoryCount: memories.count }
+
+    const promptSections = [
+      payload.workspaceHint?.trim() ? `Workspace context:\n${payload.workspaceHint.trim()}` : '',
+      memories.count ? `Relevant long-term memories:\n${memories.content}` : '',
+      payload.phase === 'next-turn'
+        ? `Recent conversation:\n${transcript.slice(-ChatSuggestionTranscriptMaxChars)}`
+        : '',
+    ].filter((section) => !isBlank(section))
+
+    const draftSet = await this.runAuxiliaryTask({
+      taskId: 'chatSuggestions',
+      sessionId: payload.sessionId,
+      thinkingDepth: payload.thinkingDepth,
+      timeoutMs: ChatSuggestionsTimeoutMs,
+      label: `chat.suggestions.${payload.phase}`,
+      timeoutMessage: '聊天建议生成请求超时。',
+      execute: ({ model, modelRequestOptions, abortSignal }) =>
+        this.requests.generateObject<ChatSuggestionDraftSet>({
+          endpoint: `chat.suggestions.${payload.phase}`,
+          system: buildChatSuggestionsSystemPrompt(payload.phase, payload.locale),
+          model,
+          modelRequestOptions,
+          messages: [{ role: 'user', content: promptSections.join('\n\n') }],
+          schema: ChatSuggestionDraftSetSchema,
+          schemaName: 'ChatSuggestionSet',
+          schemaDescription: 'Ordered optional chat composer suggestions with confidence scores.',
+          maxRetries: AiSdkMaxRetries,
+          abortSignal,
+        }),
+    })
+
+    return {
+      suggestions: normalizeChatSuggestionDrafts(payload.phase, draftSet),
+      memoryCount: memories.count,
+    }
+  }
+
+  public interrupt(): Promise<void> {
+    if (this.interrupting) return this.interrupting
+    const receipt = Promise.withResolvers<void>()
+    this.interrupting = receipt.promise
+    const running = [...this.running]
+    for (const task of running) task.controller.abort()
+    void Promise.all(running.map((task) => task.drained)).then(() => {
+      this.interrupting = undefined
+      receipt.resolve()
+    })
+    return receipt.promise
+  }
+
+  public close(): Promise<void> {
+    if (this.closing) return this.closing
+    const receipt = Promise.withResolvers<void>()
+    this.closing = receipt.promise
+    void this.interrupt().then(receipt.resolve, receipt.reject)
+    return receipt.promise
+  }
+
+  private assertAvailable(): void {
+    this.options.assertAccess()
+    if (this.closing || this.interrupting)
+      throw userFacingError('UNAVAILABLE', 'Auxiliary tasks are stopping.', {
+        key: 'errors.assistance.stopping',
+      })
+  }
+
+  /** 从模型解析开始计时，传递同一中止信号，并等待底层操作实际收尾。 */
+  private async runAuxiliaryTask<T>(input: {
+    taskId: AuxiliaryModelTaskId
+    sessionId: string
+    thinkingDepth?: ThinkingDepth
+    timeoutMs: number
+    label: string
+    timeoutMessage: string
+    execute(args: {
+      model: ModelRequestLanguageModel
+      modelRequestOptions?: ModelRequestOptions
+      abortSignal: AbortSignal
+    }): Promise<T>
+  }): Promise<T> {
+    this.assertAvailable()
+    const controller = new AbortController()
+    const receipt = Promise.withResolvers<void>()
+    const entry = { controller, drained: receipt.promise }
+    this.running.add(entry)
+    const timers = new TimerScope({ name: 'AssistanceService' })
+    let started = false
+    const finish = (): void => {
+      this.running.delete(entry)
+      receipt.resolve()
+    }
+    try {
+      return await timers.withTimeout(
+        input.timeoutMs,
+        async (abortSignal) => {
+          started = true
+          try {
+            abortSignal.throwIfAborted()
+            const systemConfig = this.options.config.systemConfig
+            const runtime = await resolveAuxiliaryModelRuntime({
+              taskId: input.taskId,
+              systemConfig,
+              modelResolver: this.options.modelResolver,
+              providerCollection: this.options.config.modelProviders,
+              thinkingDepth: input.thinkingDepth ?? systemConfig.thinkingDepth,
+              signal: abortSignal,
+            })
+            abortSignal.throwIfAborted()
+            const model = runtime.provider(runtime.model, {
+              ...runtime.modelRequestOptions,
+              runtimeContext: {
+                ...runtime.modelRequestOptions?.runtimeContext,
+                sessionId: input.sessionId,
+              },
+            })
+            const result = await input.execute({
+              model,
+              modelRequestOptions: runtime.modelRequestOptions,
+              abortSignal,
+            })
+            abortSignal.throwIfAborted()
+            return result
+          } finally {
+            finish()
+          }
+        },
+        { signal: controller.signal, label: input.label, timeoutMessage: input.timeoutMessage }
+      )
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'TimeoutError')
+        throw userFacingError(
+          'TIMEOUT',
+          input.timeoutMessage,
+          { key: 'errors.assistance.timeout' },
+          { cause: error }
+        )
+      if (controller.signal.aborted)
+        throw userFacingError(
+          'CANCELLED',
+          'Auxiliary task interrupted.',
+          { key: 'errors.assistance.interrupted' },
+          { cause: error }
+        )
+      throw error
+    } finally {
+      if (!started) finish()
+      timers.dispose()
+    }
+  }
+}

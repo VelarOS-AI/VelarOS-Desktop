@@ -35,14 +35,14 @@ import { ModMarketClient } from '../../src/main/kernel/ModMarketClient.ts'
 import {
   createDesktopAgentModPackReader,
   DesktopAgentModPackStore,
-} from '../../src/main/storage/kernel/AgentModPackStore.ts'
-import { stageModMarketPack } from '../../src/main/storage/kernel/ModMarketStaging.ts'
+} from '../../src/main/kernel/storage/AgentModPackStore.ts'
+import { stageModMarketPack } from '../../src/main/kernel/storage/ModMarketStaging.ts'
 import {
   canonicalizeModSignaturePayload,
   computeModArtifactDigest,
   ModSignatureFileName,
-} from '../../src/main/storage/kernel/ModSignature.ts'
-import { VelarModArchiveImporter } from '../../src/main/storage/kernel/VelarModArchive.ts'
+} from '../../src/main/kernel/storage/ModSignature.ts'
+import { VelarModArchiveImporter } from '../../src/main/kernel/storage/VelarModArchive.ts'
 import {
   AppResourcePluginIdList,
   isAppResourcePluginId,

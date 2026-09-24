@@ -1,3 +1,4 @@
+import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
 import type { ConversationBlockHooks } from '@velaros-ai/ui/conversation'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -6,10 +7,11 @@ import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessa
 /**
  * 思考块自动翻译开关注入 hook；包内 ThinkingBlock 经端口读取。
  *
- * 权威 = 辅助任务表那一格 `enabled`（与设置页那颗开关、与主进程解析辅助模型时读的是同一处）。
+ * 辅助模型配置与 enabled 开关共同决定是否启用。
  */
 function useAutoTranslateThinkingEnabled(): boolean {
-  return useAppConfig().modelProvider.auxiliaryModels.thinkingTranslation.enabled
+  const config = useAppConfig().modelProvider.auxiliaryModels.thinkingTranslation
+  return config.enabled && isDesktopAuxiliaryModelConfigured(config)
 }
 
 /**

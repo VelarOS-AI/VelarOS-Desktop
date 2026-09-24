@@ -43,7 +43,9 @@ Agent Mod Loader 生成一份原子的 `AgentModSurfaceSnapshot`。同一 genera
 与调用链查询；安装并启用后，`project:code-analysis` 按需提供图谱分析和索引管理。Desktop Host 仅保留真正跨 Mod 的工具装配、
 交互协议、渲染制品等产品壳能力。Flagged Tasks
 的交互卡与问题账本归对应官方 Mod，不以“产品专属”为由留在 Host；
-Agent Engines 使用的 CLI spawn/env/probe 进程原语留在 `src/main/ports/cli/**` 窄端口。
+Agent Engines 的短命令交给 `src/main/platform/cli/` 管理生命周期，由 `platform/bootstrap/cli.ts` 接入当前 Platform 的 Shell；安装与鉴权探测归 `EngineDriver`。
+
+Desktop 命令校验使用当前 Shell 的 `shellCommandPolicy`；输出文件和验证展示归 `platform/commands`。现有 Mod 的进程执行、后台登记、流水和工具环境位于 `legacy/commands`，由各 Mod 入口连接。
 
 当前具体组合的唯一注册面：Memory、Web Search 与 Scheduled Tasks 在各自
 `manifest.ts` 声明 tools / toolCategories / skills，并在同 Mod `bindings` 绑定实体；

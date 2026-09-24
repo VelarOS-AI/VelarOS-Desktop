@@ -1,17 +1,22 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
+import { createModelRequestClient } from '@velaros-ai/model'
 import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
-  type AgentModelResolver,
+  type AgentModelResolverApi,
   type ModelRequestLanguageModel,
   type ModelRequestOptions,
-  ModelRequestClient,
+  ModelRequestClientApi,
 } from '@velaros-ai/model'
 import type { ProjectGitLineStats, ProjectGitStatusResult } from '@velaros-ai/project'
 
-import type { ConfigService } from '../../../../main/config/Service'
-import { resolveAuxiliaryModelRuntime } from '../../../../main/model/AuxiliaryModelRuntime'
-import { type WorkspaceDomainService, type WorkspaceRootService } from '../domain'
+import type { ConfigServiceApi } from '../../../../main/platform/application/services/ConfigService'
+import {
+  isAuxiliaryModelTaskEnabled,
+  resolveAuxiliaryModelRuntime,
+} from '../../../../main/platform/application/runtime/AuxiliaryModelRuntime'
+import type { WorkspaceDomainService } from '../domain'
 
 const AiSdkMaxRetries = 0
 const GitCommitMessageDiffMaxChars = 60_000
@@ -28,11 +33,11 @@ class ProjectGitMessageGenerator {
   private readonly log = Log.tag('ProjectGitMessageGenerator')
 
   constructor(
-    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly workspaceRootService: WorkspaceRootServiceApi,
     private readonly workspaceDomainService: WorkspaceDomainService,
-    private readonly configService: ConfigService,
-    private readonly modelResolver: AgentModelResolver,
-    private readonly modelRequestService: ModelRequestClient = new ModelRequestClient()
+    private readonly configService: ConfigServiceApi,
+    private readonly modelResolver: AgentModelResolverApi,
+    private readonly modelRequestService: ModelRequestClientApi = createModelRequestClient()
   ) {}
 
   /**
@@ -45,6 +50,8 @@ class ProjectGitMessageGenerator {
     locale: AppLocale,
     paths?: readonly string[]
   ): Promise<Nullable<string>> {
+    if (!isAuxiliaryModelTaskEnabled(this.configService.systemConfig, 'gitCommitMessage'))
+      return null
     try {
       const snapshot = await this.workspaceRootService.runWithSessionContext(
         sessionId,
@@ -63,12 +70,10 @@ class ProjectGitMessageGenerator {
 
       if (snapshot.status.isClean) return null
 
-      // 默认沿用聊天配置；设置页可为 Git 提交标题指定独立小模型。
-      const chatConfig = this.configService.chatConfig
+      // 使用为 Git 提交标题显式配置的辅助模型。
       const systemConfig = this.configService.systemConfig
       const runtime = await resolveAuxiliaryModelRuntime({
         taskId: 'gitCommitMessage',
-        chatConfig,
         systemConfig,
         modelResolver: this.modelResolver,
         providerCollection: this.configService.modelProviders,

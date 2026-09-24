@@ -1,10 +1,10 @@
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { homedir, release } from 'node:os'
 
-import { systemToolEnvironmentStore } from '@main/host/commands/ToolEnv'
+import { systemToolEnvironmentStore } from '@main/kernel/commands/ToolEnv'
 import { isEmpty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
-  currentSystemPlatform as platformCompatibility,
   type SystemEnvironmentCommandAvailability,
   type SystemEnvironmentInspection,
   type SystemShellEnvironmentRefreshResult,
@@ -15,7 +15,7 @@ import {
 } from '@velaros-ai/system'
 import { resolveSystemCommand, type ResolvedSystemShell } from '@velaros-ai/system/execution'
 
-import type { ShellEnvService } from '../../../../main/storage/core/ShellEnv'
+import type { ShellEnvironmentApi } from '@velaros-ai/velaros/shell'
 import type { SystemCommands } from '../storage/commands/Runner'
 
 /**
@@ -25,19 +25,19 @@ import type { SystemCommands } from '../storage/commands/Runner'
  */
 class EnvironmentAnalyzer {
   constructor(
-    private readonly shellEnvService: ShellEnvService,
+    private readonly shellEnvironment: ShellEnvironmentApi,
     private readonly systemCommands: SystemCommands
   ) {}
 
   /** 刷新 shell 环境缓存，并返回 shell 路径和变量数量。 */
   public async refreshShellEnvironment(): Promise<SystemShellEnvironmentRefreshResult> {
-    await this.shellEnvService.refreshShellEnv()
-    const shell = await this.shellEnvService.getResolvedShell()
+    await this.shellEnvironment.refresh()
+    const shell = await this.shellEnvironment.resolveShell()
     return {
       shell: shell.shellPath,
       variableCount: Object.keys(shell.env).length,
       refreshedAt: Date.now(),
-      revision: String(this.shellEnvService.getRevision()),
+      revision: String(this.shellEnvironment.getRevision()),
       runtime: this.toShellStatus(shell),
     }
   }
@@ -48,7 +48,7 @@ class EnvironmentAnalyzer {
    * 会先检查内置工具命令是否存在于 PATH，再交给 ToolEnvironment 记录状态和生成提示。
    */
   public async getSystemToolPromptHints(): Promise<SystemToolPromptHint[]> {
-    const shell = await this.shellEnvService.getResolvedShell()
+    const shell = await this.shellEnvironment.resolveShell()
     const availability = await this.inspectCommands(
       systemToolEnvironmentStore.getKnownCommands(),
       shell
@@ -103,7 +103,7 @@ class EnvironmentAnalyzer {
 
     // 安装后必须刷新 shellEnv，否则 PATH 缓存可能还看不到新命令。
     await this.refreshShellEnvironment()
-    const shell = await this.shellEnvService.getResolvedShell()
+    const shell = await this.shellEnvironment.resolveShell()
     const definition = systemToolEnvironmentStore.findDefinitionByCommand(suggestion.command)
     const checked = await this.inspectCommands(definition?.commands ?? [suggestion.command], shell)
     const availability = toNullable(checked.find((entry) => entry.available) ?? checked[0])
@@ -145,7 +145,7 @@ class EnvironmentAnalyzer {
     _sessionId: string,
     commands?: string[]
   ): Promise<SystemEnvironmentInspection> {
-    const shell = await this.shellEnvService.getResolvedShell()
+    const shell = await this.shellEnvironment.resolveShell()
     const { env: shellEnv, shellPath } = shell
     const pathEntries = this.resolvePathEntries(shellEnv)
     const commandAvailability = await this.inspectCommands(
@@ -184,7 +184,7 @@ class EnvironmentAnalyzer {
         path: shellPath,
         variableCount: Object.keys(shellEnv).length,
         pathEntries,
-        revision: String(this.shellEnvService.getRevision()),
+        revision: String(this.shellEnvironment.getRevision()),
       },
       commands: commandAvailability,
     }

@@ -13,7 +13,7 @@ import type {
 import {
   readOfficialModMarketLocalBytes,
   saveOfficialModMarketArchive,
-} from '../storage/kernel/OfficialModMarketCache'
+} from './storage/OfficialModMarketCache'
 
 const DefaultMarketBase =
   'https://github.com/VelarOS-AI/VelarOS-Releases/releases/download/official-mods-v1'

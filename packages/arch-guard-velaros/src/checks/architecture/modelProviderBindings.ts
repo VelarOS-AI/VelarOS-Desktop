@@ -14,7 +14,7 @@ const modelProviderBindings = defineCheck({
     'model-runtime ProviderManifest 是否绑定 adapterKind 和 validationKind。',
     'model-runtime ModelProviderCollection 是否组合清单、目录与注入的 provider script。',
     'model-runtime adapter registry 是否通过注入的 provider collection 装配 provider。',
-    'main ModelService 是否通过注入的 provider collection 按 validationKind 分支。',
+    'main ModelService 是否把验证和目录查询交给注入的 Model 服务。',
   ],
   tags: ['velaros', 'model'],
   defaultSeverity: 'error',
@@ -70,12 +70,14 @@ const modelProviderBindings = defineCheck({
 
     if (
       !mainModelServiceSource.includes('providerCollection') ||
-      !mainModelServiceSource.includes('validationKind') ||
+      !mainModelServiceSource.includes('providerModelCatalogService.validateProviderRuntime') ||
+      !mainModelServiceSource.includes('providerModelCatalogService.listProviderModels') ||
+      mainModelServiceSource.includes('validationKind') ||
       mainModelServiceSource.includes('isOpenRouterCompatibleProvider') ||
       /switch\s*\(\s*request\.provider\s*\)/.test(mainModelServiceSource)
     ) {
       modelSection.add(
-        'ModelService provider validation must branch on provider manifest validationKind, not raw provider literals.'
+        'ModelService must delegate provider validation and discovery to the injected Model service.'
       )
     }
   },

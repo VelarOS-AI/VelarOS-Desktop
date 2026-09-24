@@ -19,7 +19,6 @@
  * `EngineDescriptor`（引擎是什么）→ `EngineDialectAdapter`（引擎事件怎么变成 AgentEvent）→
  * `EngineTurnWalRecord`（崩溃后凭什么把一轮接回来）。
  */
-import type { CliProbeTarget } from '@main/ports/cli'
 import type { AgentEvent, AppLocale, ApprovalDecision } from '@velaros-ai/agent/protocol'
 
 /**
@@ -361,7 +360,7 @@ export interface EngineGoalModeDeclaration {
 /**
  * 引擎的 composer 能力声明（纯数据）。
  *
- * **刻意只声明「支持什么」，不列「不支持什么」**：Velar 专属控件（运行档 / 思考深度 / 纯聊天 /
+ * **刻意只声明「支持什么」，不列「不支持什么」**：Velar 专属控件（运行档 / 思考深度 /
  * 提示词特性 / 技能 / 手工测试）在引擎会话里一律隐藏，这条判断在 composer 装配层写**一次**，
  * 不要求每个引擎各维护一份否决清单——否则新增引擎又是一处「忘了排除」的静默破口。
  */
@@ -487,9 +486,7 @@ export interface EngineInputRequestItem {
  * `seq` 由方言适配器逐条单调递增，是 WAL 里 `lastEventSeq` 的唯一来源（reattach 靠它去重）。
  */
 export type EngineStreamItem =
-  | ({ seq: number } & EngineStreamAgentEvent)
-  | EngineApprovalRequestItem
-  | EngineInputRequestItem
+  ({ seq: number } & EngineStreamAgentEvent) | EngineApprovalRequestItem | EngineInputRequestItem
 
 /** turn 的生命周期状态。`orphaned` = 进程没了但 WAL 还停在 running（重启扫描时判定）。 */
 export type EngineTurnState = 'running' | 'completed' | 'aborted' | 'failed' | 'orphaned'
@@ -671,12 +668,7 @@ export interface EngineDialectAdapter {
 export type EngineDialectAdapterFactory = (descriptor: EngineDescriptor) => EngineDialectAdapter
 
 /** 引擎就绪度：直接沿用连接器探针的语义，不另立一套状态词。 */
-export type EngineReadinessStatus =
-  | 'ready'
-  | 'available'
-  | 'missing'
-  | 'unauthenticated'
-  | 'error'
+export type EngineReadinessStatus = 'ready' | 'available' | 'missing' | 'unauthenticated' | 'error'
 
 /**
  * 引擎探针报告：状态 + 该状态下的自救引导。
@@ -715,4 +707,47 @@ export interface EngineSetupCommand {
   label: EngineLocalizedText
   /** 要照抄进终端的字面量，不翻译。 */
   command: string
+}
+
+/** 外部 Agent 引擎使用的 CLI 进程探针配置，不含安装或产品界面语义。 */
+export interface CliProbeDefinition {
+  /** 判断已安装的命令参数，默认 ['--version']。exitCode=0 视为已安装。 */
+  versionArgs?: readonly string[]
+  /** 判断已鉴权的命令参数，如 ['auth', 'status']。不填则不检查鉴权。 */
+  authArgs?: readonly string[]
+  /**
+   * **一次性登录**的命令参数，如 ['auth', 'login'] / ['login']。
+   *
+   * 语义固定：跑起来会打开浏览器走 OAuth，授权完成后进程自己退出（exitCode=0 即成功）。
+   * 凭据全程由 CLI 自己保管——本进程不读 stdout 里的任何 token，也不写任何凭据文件。
+   * 不填 = 这个 CLI 没有可由界面代跑的登录命令，只能给引导文案。
+   */
+  loginArgs?: readonly string[]
+  /** 单个探针命令的硬超时，默认 10s。 */
+  timeoutMs?: number
+}
+
+/** 探针只需要的稳定公共形状；引擎名称与安装流程由引擎描述符自持。 */
+export interface CliProbeTarget {
+  id: string
+  executable: string
+  defaultCwd?: string
+  defaultEnv?: Record<string, string | undefined>
+  probe?: CliProbeDefinition
+}
+
+/** 探针状态。 */
+export type CliProbeStatus = 'ready' | 'available' | 'missing' | 'unauthenticated' | 'error'
+type CliAuthStatus = 'authenticated' | 'unauthenticated' | 'unknown'
+
+/** 探针结果。 */
+export interface CliProbeResult {
+  targetId: string
+  executable: string
+  available: boolean
+  authStatus: CliAuthStatus
+  status: CliProbeStatus
+  versionOutput?: string
+  authOutput?: string
+  error?: string
 }

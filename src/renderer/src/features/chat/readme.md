@@ -11,8 +11,7 @@ stateful to live in `pages/ChatPage.tsx`.
 - `ChatSessionPaneSurface`: composes the composer with the conversation surface.
 - `ChatConversationSurface`: switches between landing state, lazy conversation pane
   and loading skeleton.
-- `ChatDebugPaneSurface`: renders the developer-only context diagnostics and
-  active-context governance surface; `useChatDebugPaneModel` owns the IPC wiring.
+- `ChatDebugPaneSurface`: assembles the developer-only runtime and context diagnostics.
 - `BrowserElementPickerButton`: exposes the browser element picker affordance
   through the feature barrel so `ChatPage` does not deep-import chat chrome.
 - `useChatPageComposerSurface`: owns the ChatPage composer control contract,

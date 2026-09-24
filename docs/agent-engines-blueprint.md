@@ -27,7 +27,7 @@ Desktop 工具委托）。
 | 引擎 id  | `'claude-code'` \| `'codex'`（`'pi'` 预留，只留枚举口不预写代码）                                                                                          |
 | 空间     | 第五预制空间 **`engine`**（外部引擎空间），主场 surface；多宿主见 §八                                                                                      |
 | 代码归属 | Host 编排核心位于 `src/agent-engines/`；Claude SDK 由 `claude-agent` 插件按需提供 |
-| 复用     | CLI spawn/env/probe 原语复用 Host `src/main/ports/cli/` |
+| 复用     | 短命令复用 `src/main/platform/cli/` 与当前 Platform Shell；共享登录环境由 bootstrap 注入，安装与鉴权探测归 EngineDriver |
 
 ## 三、分层与文件地图
 
@@ -480,7 +480,7 @@ Codex / Claude Code。组件库侧新增 `renderAgentIcon` 端口（与 `renderB
 ## 六、执行链路
 
 ```
-ChatService.handleSend（src/main/chat/Service.ts:292）
+ChatService.handleSend（src/main/platform/application/services/ChatService.ts）
  ├─ hook 记录 / turn-context commit / 记忆召回 / 记忆证据采集   ← 四件事对 engine 会话全保留
  └─ 按会话执行体绑定分流：
       engine 会话 → EngineExecutionCoordinator.run（新，ExecutionCoordinator 的同级兄弟）
@@ -573,7 +573,7 @@ engine 的执行体是外部进程）；`WebConversationWorkspaceSpace` **不扩
 folder。renderer 的拖动/合并原语对 engine↔solo、不同 engine 或不同 workspaceRoot 一律拒绝，
 主进程保存门还会逐 member 比较前后绑定并拒绝重复归属，避免绕过 UI 后让一条会话混入两种执行账本。
 
-**控制面落点**：`SessionExecutionResolver` 从该 binding 解析 `SessionExecutionPort`，集中派发 submit、status、pending、input、guidance、approval 和 cancel。`ChatService` 负责 Hook/记忆等产品编排；端口不持有第二份运行状态。两类 `Chat_Send` 都在真实 accepted 后返回，completed 独立观察并供 Hook 保留去重；原生引擎仍只消费 `engineOverrides`，准备回调继续在 active run 注册后执行，pending 带窗口时沿原 coordinator 恢复路径查询。
+**控制面落点**：`SessionExecutionRouter` 从该 binding 解析 `SessionExecutionPort`，集中派发 submit、status、pending、input、guidance、approval 和 cancel。`ChatService` 负责 Hook/记忆等产品编排；端口不持有第二份运行状态。两类 `Chat_Send` 都在真实 accepted 后返回，completed 独立观察并供 Hook 保留去重；原生引擎仍只消费 `engineOverrides`，准备回调继续在 active run 注册后执行，pending 带窗口时沿原 coordinator 恢复路径查询。
 新绑定的 `workspaceRoot` 必须存在且是目录，并拒绝文件系统根与用户主目录。存量数据若已有重复成员
 归属，主进程不猜测删除哪一份：错误会带出 `folders.json` 路径，要求先备份、从重复 folder 中移除
 该 member id 后重启；在修复前所有权威写入与受影响路由保持 fail-closed。

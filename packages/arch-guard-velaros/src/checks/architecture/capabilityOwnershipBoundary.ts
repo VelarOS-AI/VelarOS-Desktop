@@ -78,20 +78,19 @@ const OfficePreviewForbiddenRoots = [
   'src/mods/system/',
   'src/mods/project/',
 ] as const
-const OfficePreviewPathPattern = /(?:^|\/)(?:office[^/]*preview|OfficeFileViewer)[^/]*\.(?:ts|tsx)$/iu
+const OfficePreviewPathPattern =
+  /(?:^|\/)(?:office[^/]*preview|OfficeFileViewer)[^/]*\.(?:ts|tsx)$/iu
 const OfficePreviewSemanticPattern =
   /\b(?:officePreview\w*|OfficePreview\w*|OfficeFileViewer|OFFICE_PREVIEW\w*)\b/u
 const OfficePreviewDescriptorPattern =
   /\bdefineCodeViewerPreviewRenderer\s*\([\s\S]*?\bid\s*:\s*['"]office['"]/u
-const StaticPreviewRegistrationPattern =
-  /\bCodeViewerPreviewRendererRegistry\s*\.\s*register\s*\(/u
+const StaticPreviewRegistrationPattern = /\bCodeViewerPreviewRendererRegistry\s*\.\s*register\s*\(/u
 const StaticPreviewContributionPattern =
   /\bcodeViewerPreviewRenderers\s*:\s*(?:\[\s*[^\]\s]|[A-Za-z_$])/u
 
 function isRendererBuildSource(relativePath: string): boolean {
   return (
-    relativePath.startsWith('src/renderer/') ||
-    /^src\/mods\/[^/]+\/renderer\//u.test(relativePath)
+    relativePath.startsWith('src/renderer/') || /^src\/mods\/[^/]+\/renderer\//u.test(relativePath)
   )
 }
 
@@ -154,9 +153,7 @@ const capabilityOwnershipBoundary = defineCheck({
           )
         }
         if (RetiredRichOutputWebFilePattern.test(relativePath)) {
-          section.add(
-            `${relativePath}: 旧 Web rich-output 实现已迁入 Mod，不得回流 main tools。`
-          )
+          section.add(`${relativePath}: 旧 Web rich-output 实现已迁入 Mod，不得回流 main tools。`)
         }
         if (
           !relativePath.startsWith(OfficeRendererRoot) &&
@@ -253,6 +250,13 @@ const capabilityOwnershipBoundary = defineCheck({
       )
     }
 
+    // 装配入口只约束当前身份目录；待重设计的能力源码不构成运行时注册。
+    const identityCatalog = context.cache.readSource(
+      resolve(context.rootDir, 'src/mods/identityCatalog.ts')
+    )
+    const registeredModDirectories = new Set(
+      [...identityCatalog.matchAll(/from ['"]\.\/([^/]+)\/identity['"]/gu)].map((match) => match[1])
+    )
     const modsDirectory = resolve(context.rootDir, 'src/mods')
     if (!existsSync(modsDirectory)) {
       section.add('src/mods: Desktop 缺少官方 Mod 源码根目录。')
@@ -265,7 +269,7 @@ const capabilityOwnershipBoundary = defineCheck({
         for (const requiredFile of [
           'manifest.ts',
           'index.ts',
-          'main/contribution.ts',
+          ...(registeredModDirectories.has(modDirectory.name) ? ['main/contribution.ts'] : []),
           'main/index.ts',
           'renderer/index.ts',
         ]) {

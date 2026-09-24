@@ -15,7 +15,7 @@ import { test } from 'node:test'
 import {
   DesktopModPermissionGrantStore,
   ModPermissionGrantFileName as FileName,
-} from '../../../../../src/main/storage/kernel/ModPermissionGrantStore'
+} from '../../../../../src/main/kernel/storage/ModPermissionGrantStore'
 import { DesktopModPermissionBroker } from '@main/kernel/ModPermissionBroker'
 
 async function withTempRoot(run: (root: string) => Promise<void>): Promise<void> {

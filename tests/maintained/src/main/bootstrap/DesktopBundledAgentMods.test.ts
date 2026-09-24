@@ -11,7 +11,7 @@ import {
   DesktopFirstUseEnabledModIds,
   listPublishedDesktopOptionalModIds,
 } from '../../../../../src/mods/catalog'
-import { DesktopAgentModPackStore } from '../../../../../src/main/storage/kernel/AgentModPackStore'
+import { DesktopAgentModPackStore } from '../../../../../src/main/kernel/storage/AgentModPackStore'
 
 void describe('Desktop bundled Agent Mod selection', () => {
   const marketModId = 'velaros.market-test'

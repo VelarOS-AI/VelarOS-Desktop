@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ChatAbortResponseSchema } from '../../../../../../packages/ipc/src/sidecarChannelSchemas'
 import type { ChatMessage, StoredChatSession } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import { isChatSessionBusy } from '../../../../../../src/renderer/src/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { createSession } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
@@ -89,8 +88,15 @@ void test('restart preserves adopted and paused inputs and does not restore an u
   assert.equal(restored.isStreaming, false)
 })
 
-void test('cancel wire receipt retains pending input identities', () => {
-  assert.deepEqual(ChatAbortResponseSchema.parse({ aborted: true, retainedInputIds: ['guidance'] }), { aborted: true, retainedInputIds: ['guidance'] })
+void test('cancel receipt pauses the retained input while preserving applied guidance', () => {
+  const pending = applyGuidanceAcceptedToSession(running(), message('pending'))
+  const applied = applyStreamStateToSession(
+    applyGuidanceAcceptedToSession(pending, message('applied')),
+    { kind: 'input-applied', inputId: 'applied' }
+  ).session
+  const stopped = settleChatStop(beginChatStop(applied), { aborted: true, retainedInputIds: ['pending'] }, 'stopped')
+  assert.equal(stopped.messages.find((entry) => entry.id === 'pending')?.guidanceStatus, 'paused')
+  assert.equal(stopped.messages.find((entry) => entry.id === 'applied')?.guidanceStatus, 'applied')
 })
 
 void test('stop during preparation prevents a late launch without cancelling the next generation', async () => {

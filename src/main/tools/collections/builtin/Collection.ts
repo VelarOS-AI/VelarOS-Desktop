@@ -1,6 +1,5 @@
 import { systemNotificationTools } from '@mods/system/main/tools/SystemNotification.tool'
 import {
-  activeDirectiveTools,
   agentWorkflowTools,
   backgroundJobTools,
   categoriesTools,
@@ -15,7 +14,6 @@ import { structureToolDescriptionsForCategory } from '../../ToolDescription'
 
 import { peerTools } from './Peers.tool'
 import { feedbackTools } from './ProblemFeedback.tool'
-import { proposalTools } from './Proposals.tool'
 import { userActionCardTools } from './UserActionCard.tool'
 
 /**
@@ -26,7 +24,6 @@ import { userActionCardTools } from './UserActionCard.tool'
  * 拆开之后一页 4–8 个工具；跨场景需求走一次 pageIn 传多页（协议本就收数组）。
  *
  * 分页判据是「拿来干什么」，不是实现文件：`job:*` 是 `agent:dispatch` 的收束路径所以同页，
- * `directive:*` 是上下文约束所以跟 `context:*` 同页。
  */
 
 /**
@@ -46,21 +43,19 @@ const agentControlTools = structureToolDescriptionsForCategory(
   'agent-control'
 )
 
-/** 上下文检索、证据召回与持续生效的任务约束。 */
+/** 上下文检索与证据召回。 */
 const contextControlTools = structureToolDescriptionsForCategory(
   {
     ...contextRetrievalTools,
-    ...activeDirectiveTools,
   },
   'context'
 )
 
-/** 目标、计划与方案评审——三种「先对齐再动手」的模式共用一页。 */
+/** 目标和计划。 */
 const planningTools = structureToolDescriptionsForCategory(
   {
     ...goalTools,
     ...plansTools,
-    ...proposalTools,
   },
   'planning'
 )

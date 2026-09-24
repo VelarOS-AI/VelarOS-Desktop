@@ -1,5 +1,9 @@
+import { createProductAnalyticsMetrics } from '@main/platform/application/state/ProductAnalyticsMetrics'
+import { prepareFeedbackSubmission } from '@main/platform/domain/rules/FeedbackEvidence'
+import type { CloudEndpointResolverApi } from '@main/platform/application/services/CloudEndpointResolver'
+import type { CloudAccountServiceOptions } from '@main/platform/application/services/CloudAccountService'
+import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
 import assert from 'node:assert/strict'
-import os from 'node:os'
 import {
   CloudAccountRewardsSnapshot,
   CloudAccountSnapshot,
@@ -12,12 +16,10 @@ import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { createMemoryTransport } from '@velaros-ai/core/logger'
 
-import { CloudAccountService } from '../../../../../src/main/account/CloudAccountService'
-import { CloudSessionAccess } from '../../../../../src/main/account/CloudSessionAccess'
-import type {
-  HttpClient,
-  JsonRequestOptions,
-} from '../../../../../src/main/storage/core/HttpClient'
+import { CloudAccountService } from '../../../../../src/main/platform/application/services/CloudAccountService'
+import { createSessionAccess } from '../../../../../src/main/platform/application/runtime/SessionAccess'
+import { CloudSessionState } from '../../../../../src/main/platform/application/state/CloudSessionState'
+import type { HttpClientApi, JsonRequestOptions } from '../../../../../src/main/platform/infrastructure/network/HttpClient'
 
 const Session: CloudPasswordSession = {
   account: {
@@ -77,9 +79,26 @@ function deferred<T>(): {
   return { promise, resolve }
 }
 
+test('a new login does not reuse the previous session refresh', async () => {
+  const state = new CloudSessionState()
+  const oldRefresh = deferred<CloudPasswordSession>()
+  const newRefresh = deferred<CloudPasswordSession>()
+  const first = state.shareRefresh(() => oldRefresh.promise)
+  state.beginLogout()
+  const revision = state.beginLogin()
+  const second = state.shareRefresh((currentRevision) => {
+    assert.equal(currentRevision, revision)
+    return newRefresh.promise
+  })
+  newRefresh.resolve({ ...Session, accessToken: 'new-access-token' })
+  assert.equal((await second).accessToken, 'new-access-token')
+  oldRefresh.resolve(Session)
+  assert.equal((await first).accessToken, 'access-token')
+})
+
 function createHttp(
   request: (options: JsonRequestOptions) => Promise<unknown>
-): Pick<HttpClient, 'postJson' | 'requestJson'> {
+): Pick<HttpClientApi, 'postJson' | 'requestJson'> {
   return {
     requestJson: async <T>(options: JsonRequestOptions): Promise<T> =>
       (await request(options)) as T,
@@ -102,18 +121,24 @@ function createTokenStore(load: () => Promise<Nullable<CloudPasswordSession>>) {
 function createService(
   load: () => Promise<Nullable<CloudPasswordSession>>,
   request: (options: JsonRequestOptions) => Promise<unknown>,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  overrides: Partial<CloudAccountServiceOptions> = {}
 ): CloudAccountService {
-  return new CloudAccountService(
-    'https://cloud.example.com/api',
-    'https://velaros.example.com',
-    createHttp(request),
-    createTokenStore(load),
-    async () => undefined,
-    fetchImpl,
-    () => undefined,
-    new CloudSessionAccess()
-  )
+  return new CloudAccountService({
+    endpoint: testEndpoints('https://cloud.example.com/api'),
+    websiteOrigin: 'https://velaros.example.com',
+    http: createHttp(request),
+    tokens: createTokenStore(load),
+    openExternal: async () => undefined,
+    fetch: fetchImpl,
+    onFeatureAccess: () => undefined,
+    sessionAccess: createSessionAccess(),
+    productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
+    readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
+    prepareFeedback: prepareFeedbackSubmission,
+    metrics: createProductAnalyticsMetrics(),
+    ...overrides,
+  })
 }
 
 async function nextTurn(): Promise<void> {
@@ -177,15 +202,8 @@ void describe('CloudAccountService startup request sharing', () => {
     assert.deepEqual(signIn?.body, {
       email: 'user@velaros.cn',
       password: 'password',
-      deviceName: os
-        .hostname()
-        .replace(/\.(local|lan|home)$/iu, '')
-        .trim()
-        .slice(0, 120),
-      devicePlatform:
-        ({ darwin: 'macOS', win32: 'Windows', linux: 'Linux' } as Record<string, string>)[
-          process.platform
-        ] ?? process.platform,
+      deviceName: 'Test device',
+      devicePlatform: 'test',
     })
     assert.equal(signOut?.headers?.['X-VelarOS-Device-Id'], '11111111-1111-4111-8111-111111111111')
     assert.equal(signOut?.headers?.Authorization, `Bearer ${Session.accessToken}`)
@@ -259,23 +277,28 @@ void describe('CloudAccountService startup request sharing', () => {
   void test('refreshes the account authorization snapshot after a managed-model 403', async () => {
     const refreshedSnapshots: CloudAccountSnapshot[] = []
     let accountRequestCount = 0
-    const service = new CloudAccountService(
-      'https://cloud.example.com/api',
-      'https://velaros.example.com',
-      createHttp(async () => {
+    const service = new CloudAccountService({
+      endpoint: testEndpoints('https://cloud.example.com/api'),
+      websiteOrigin: 'https://velaros.example.com',
+      http: createHttp(async () => {
         accountRequestCount += 1
         return { ...Snapshot, managedModels: [] }
       }),
-      createTokenStore(async () => Session),
-      async () => undefined,
-      (async (): Promise<Response> => new Response('forbidden', { status: 403 })) as typeof fetch,
-      () => undefined,
-      new CloudSessionAccess(),
-      () => true,
-      (snapshot) => {
+      tokens: createTokenStore(async () => Session),
+      openExternal: async () => undefined,
+      fetch: (async (): Promise<Response> =>
+        new Response('forbidden', { status: 403 })) as typeof fetch,
+      onFeatureAccess: () => undefined,
+      sessionAccess: createSessionAccess(),
+      isActivelyUsed: () => true,
+      onAccountSnapshot: (snapshot) => {
         if (snapshot) refreshedSnapshots.push(snapshot)
-      }
-    )
+      },
+      productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
+      readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
+      prepareFeedback: prepareFeedbackSubmission,
+      metrics: createProductAnalyticsMetrics(),
+    })
 
     const [response, concurrentResponse] = await Promise.all([
       service.fetchManagedModelForProvider(
@@ -301,22 +324,25 @@ void describe('CloudAccountService startup request sharing', () => {
     Date.now = () => now
     try {
       const requests: JsonRequestOptions[] = []
-      const service = new CloudAccountService(
-        'https://cloud.example.com/api',
-        'https://velaros.example.com',
-        createHttp(async (options) => {
+      const service = new CloudAccountService({
+        endpoint: testEndpoints('https://cloud.example.com/api'),
+        websiteOrigin: 'https://velaros.example.com',
+        http: createHttp(async (options) => {
           requests.push(options)
           return { recorded: true }
         }),
-        createTokenStore(async () => null),
-        async () => undefined,
-        fetch,
-        () => undefined,
-        new CloudSessionAccess(),
-        () => true,
-        () => undefined,
-        { appVersion: '1.2.3', platform: 'darwin', arch: 'arm64' }
-      )
+        tokens: createTokenStore(async () => null),
+        openExternal: async () => undefined,
+        fetch: fetch,
+        onFeatureAccess: () => undefined,
+        sessionAccess: createSessionAccess(),
+        isActivelyUsed: () => true,
+        onAccountSnapshot: () => undefined,
+        productAnalytics: { appVersion: '1.2.3', platform: 'darwin', arch: 'arm64' },
+        readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
+        prepareFeedback: prepareFeedbackSubmission,
+        metrics: createProductAnalyticsMetrics(),
+      })
 
       now += 90_000
       await service.flushProductAnalytics()
@@ -369,22 +395,25 @@ void describe('CloudAccountService startup request sharing', () => {
         },
       }
       const createAnalyticsService = (): CloudAccountService =>
-        new CloudAccountService(
-          'https://cloud.example.com/api',
-          'https://velaros.example.com',
-          createHttp(async (options) => {
+        new CloudAccountService({
+          endpoint: testEndpoints('https://cloud.example.com/api'),
+          websiteOrigin: 'https://velaros.example.com',
+          http: createHttp(async (options) => {
             requests.push(options)
             return { recorded: true }
           }),
-          tokens,
-          async () => undefined,
-          fetch,
-          () => undefined,
-          new CloudSessionAccess(),
-          () => true,
-          () => undefined,
-          { appVersion: '1.2.3', platform: 'darwin', arch: 'arm64' }
-        )
+          tokens: tokens,
+          openExternal: async () => undefined,
+          fetch: fetch,
+          onFeatureAccess: () => undefined,
+          sessionAccess: createSessionAccess(),
+          isActivelyUsed: () => true,
+          onAccountSnapshot: () => undefined,
+          productAnalytics: { appVersion: '1.2.3', platform: 'darwin', arch: 'arm64' },
+          readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
+          prepareFeedback: prepareFeedbackSubmission,
+          metrics: createProductAnalyticsMetrics(),
+        })
 
       const first = createAnalyticsService()
       now += 90_000
@@ -413,27 +442,30 @@ void describe('CloudAccountService startup request sharing', () => {
     Date.now = () => now
     try {
       const requests: JsonRequestOptions[] = []
-      const service = new CloudAccountService(
-        'https://cloud.example.com/api',
-        'https://velaros.example.com',
-        createHttp(async (options) => {
+      const service = new CloudAccountService({
+        endpoint: testEndpoints('https://cloud.example.com/api'),
+        websiteOrigin: 'https://velaros.example.com',
+        http: createHttp(async (options) => {
           requests.push(options)
           return { recorded: true }
         }),
-        createTokenStore(async () => null),
-        async () => undefined,
-        fetch,
-        () => undefined,
-        new CloudSessionAccess(),
-        () => true,
-        () => undefined,
-        { appVersion: '1.2.3', platform: 'darwin', arch: 'arm64' },
-        () => true,
-        () => reportingReady,
-        () => {
+        tokens: createTokenStore(async () => null),
+        openExternal: async () => undefined,
+        fetch: fetch,
+        onFeatureAccess: () => undefined,
+        sessionAccess: createSessionAccess(),
+        isActivelyUsed: () => true,
+        onAccountSnapshot: () => undefined,
+        productAnalytics: { appVersion: '1.2.3', platform: 'darwin', arch: 'arm64' },
+        isProductAnalyticsEnabled: () => true,
+        isProductAnalyticsReady: () => reportingReady,
+        onProductAnalyticsNoticeRequired: () => {
           noticeCount += 1
-        }
-      )
+        },
+        readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
+        prepareFeedback: prepareFeedbackSubmission,
+        metrics: createProductAnalyticsMetrics(),
+      })
 
       for (let index = 0; index < 20; index += 1) {
         now += 90_000
@@ -493,20 +525,24 @@ void describe('CloudAccountService startup request sharing', () => {
 
   void test('opens trusted website account pages without requiring a local session', async () => {
     const opened: string[] = []
-    const service = new CloudAccountService(
-      'https://cloud.example.com/api',
-      'https://velaros.example.com',
-      createHttp(async () => {
+    const service = new CloudAccountService({
+      endpoint: testEndpoints('https://cloud.example.com/api'),
+      websiteOrigin: 'https://velaros.example.com',
+      http: createHttp(async () => {
         throw new Error('device management must not load an account snapshot')
       }),
-      createTokenStore(async () => null),
-      async (url) => {
+      tokens: createTokenStore(async () => null),
+      openExternal: async (url) => {
         opened.push(url)
       },
-      fetch,
-      () => undefined,
-      new CloudSessionAccess()
-    )
+      fetch: fetch,
+      onFeatureAccess: () => undefined,
+      sessionAccess: createSessionAccess(),
+      productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
+      readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
+      prepareFeedback: prepareFeedbackSubmission,
+      metrics: createProductAnalyticsMetrics(),
+    })
 
     await service.openAccountPage('manageDevices')
     await service.openAccountPage('credits')
@@ -525,18 +561,22 @@ void describe('CloudAccountService startup request sharing', () => {
         market: 'en',
       },
     }
-    const service = new CloudAccountService(
-      'https://cloud.example.com/api',
-      'https://velaros.cn',
-      createHttp(async () => internationalSnapshot),
-      createTokenStore(async () => Session),
-      async (url) => {
+    const service = new CloudAccountService({
+      endpoint: testEndpoints('https://cloud.example.com/api'),
+      websiteOrigin: 'https://velaros.cn',
+      http: createHttp(async () => internationalSnapshot),
+      tokens: createTokenStore(async () => Session),
+      openExternal: async (url) => {
         opened.push(url)
       },
-      fetch,
-      () => undefined,
-      new CloudSessionAccess()
-    )
+      fetch: fetch,
+      onFeatureAccess: () => undefined,
+      sessionAccess: createSessionAccess(),
+      productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
+      readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
+      prepareFeedback: prepareFeedbackSubmission,
+      metrics: createProductAnalyticsMetrics(),
+    })
 
     await service.getSnapshot()
     await service.openAccountPage('credits')
@@ -589,24 +629,28 @@ void describe('CloudAccountService startup request sharing', () => {
 
   void test('clears a same-device replaced session and preserves its reason for the next account check', async () => {
     let clearCount = 0
-    const service = new CloudAccountService(
-      'https://cloud.example.com/api',
-      'https://velaros.example.com',
-      createHttp(async (options) => {
+    const service = new CloudAccountService({
+      endpoint: testEndpoints('https://cloud.example.com/api'),
+      websiteOrigin: 'https://velaros.example.com',
+      http: createHttp(async (options) => {
         if (options.url.endsWith('/v1/auth/session/logout')) return { signedOut: true }
         throw new AppError('SESSION_REPLACED', '此账号已在另一台设备登录。')
       }),
-      {
+      tokens: {
         ...createTokenStore(async () => Session),
         clear: async (): Promise<void> => {
           clearCount += 1
         },
       },
-      async () => undefined,
-      fetch,
-      () => undefined,
-      new CloudSessionAccess()
-    )
+      openExternal: async () => undefined,
+      fetch: fetch,
+      onFeatureAccess: () => undefined,
+      sessionAccess: createSessionAccess(),
+      productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
+      readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
+      prepareFeedback: prepareFeedbackSubmission,
+      metrics: createProductAnalyticsMetrics(),
+    })
     const invalidated: string[] = []
     service.subscribeSessionInvalidated((event) => invalidated.push(event.reason))
 
@@ -629,24 +673,28 @@ void describe('CloudAccountService startup request sharing', () => {
 
   void test('publishes a manual device revocation before returning to sign-in', async () => {
     let clearCount = 0
-    const service = new CloudAccountService(
-      'https://cloud.example.com/api',
-      'https://velaros.example.com',
-      createHttp(async (options) => {
+    const service = new CloudAccountService({
+      endpoint: testEndpoints('https://cloud.example.com/api'),
+      websiteOrigin: 'https://velaros.example.com',
+      http: createHttp(async (options) => {
         if (options.url.endsWith('/v1/auth/session/logout')) return { signedOut: true }
         throw new AppError('DEVICE_REVOKED', '此设备已从账号中下线。')
       }),
-      {
+      tokens: {
         ...createTokenStore(async () => Session),
         clear: async (): Promise<void> => {
           clearCount += 1
         },
       },
-      async () => undefined,
-      fetch,
-      () => undefined,
-      new CloudSessionAccess()
-    )
+      openExternal: async () => undefined,
+      fetch: fetch,
+      onFeatureAccess: () => undefined,
+      sessionAccess: createSessionAccess(),
+      productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
+      readDeviceMetadata: () => ({ deviceName: 'Test device', devicePlatform: 'test' }),
+      prepareFeedback: prepareFeedbackSubmission,
+      metrics: createProductAnalyticsMetrics(),
+    })
     const invalidated: string[] = []
     service.subscribeSessionInvalidated((event) => invalidated.push(event.reason))
 
@@ -721,3 +769,87 @@ void describe('CloudAccountService startup request sharing', () => {
     ])
   })
 })
+
+/** 测试注入固定源站，生产路由由签名清单解析器提供。 */
+function testEndpoints(baseUrl: string): CloudEndpointResolverApi {
+  return {
+    currentBaseUrl: () => baseUrl,
+    currentWebsiteOrigin: (fallback, market) =>
+      market ? resolveVelarOSWebsiteOrigin({ market, configuredOrigin: fallback }) : fallback,
+    candidates: async () => [baseUrl],
+    markHealthy: () => {},
+    expectedDataSourceId: () => undefined,
+  }
+}
+
+
+void test('consent cancellation during credential loading prevents the Cloud request', async () => {
+  const device = Promise.withResolvers<string>()
+  const controller = new AbortController()
+  const reason = new Error('application closed')
+  const service = createService(async () => null, async () => assert.fail('cancelled consent was sent'), fetch, {
+    tokens: { ...createTokenStore(async () => null), getDeviceId: () => device.promise },
+  })
+  const request = service.recordProductAnalyticsConsent('allowed', controller.signal)
+  const rejected = assert.rejects(request, error => error === reason)
+  controller.abort(reason)
+  device.resolve('11111111-1111-4111-8111-111111111111')
+  await rejected
+  await assert.rejects(service.recordProductAnalyticsConsent('declined', controller.signal), error => error === reason)
+})
+
+void test('consent cancellation is forwarded to HTTP and stops endpoint fallback', async () => {
+  const entered = Promise.withResolvers<void>()
+  const controller = new AbortController()
+  let calls = 0
+  const reason = new Error('application closed')
+  const endpoints = testEndpoints('https://cloud.example.com/api')
+  const service = createService(async () => null, async (options) => {
+    calls++
+    assert.equal(options.signal, controller.signal)
+    assert.equal((options.body as { decision: string }).decision, 'declined')
+    entered.resolve()
+    await new Promise((_resolve, reject) => options.signal!.addEventListener('abort', () => reject(new AppError('NETWORK', 'aborted transport')), { once: true }))
+  }, fetch, {
+    endpoint: { ...endpoints, candidates: async () => ['https://first.example.com/api', 'https://second.example.com/api'], markHealthy: () => assert.fail('cancelled route marked healthy') },
+  })
+  const request = service.recordProductAnalyticsConsent('declined', controller.signal)
+  const rejected = assert.rejects(request, error => error === reason)
+  await entered.promise
+  controller.abort(reason)
+  await rejected
+  assert.equal(calls, 1)
+})
+
+for (const stage of ['device', 'routing']) {
+  void test(`analytics respects a revoked choice while awaiting ${stage}`, async () => {
+    const originalNow = Date.now
+    let now = originalNow()
+    Date.now = () => now
+    try {
+      let ready = true
+      const entered = Promise.withResolvers<void>()
+      const released = Promise.withResolvers<void>()
+      const wait = async () => { entered.resolve(); await released.promise }
+      const endpoint = testEndpoints('https://cloud.example.com/api')
+      const tokens = createTokenStore(async () => null)
+      let requests = 0
+      const service = createService(async () => null, async () => { requests++; return { recorded: true } }, fetch, {
+        isActivelyUsed: () => true,
+        isProductAnalyticsEnabled: () => true,
+        isProductAnalyticsReady: () => ready,
+        tokens: { ...tokens, getDeviceId: async () => { if (stage === 'device') await wait(); return tokens.getDeviceId() } },
+        endpoint: { ...endpoint, candidates: async () => { if (stage === 'routing') await wait(); return ['https://cloud.example.com/api'] } },
+      })
+      now += 90_000
+      const flushed = service.flushProductAnalytics()
+      await entered.promise
+      ready = false
+      released.resolve()
+      await flushed
+      assert.equal(requests, 0)
+    } finally {
+      Date.now = originalNow
+    }
+  })
+}

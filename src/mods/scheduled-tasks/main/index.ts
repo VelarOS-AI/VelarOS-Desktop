@@ -1,5 +1,3 @@
-export { assembleScheduledTasksMod } from './composition/assembleScheduledTasks'
-export { ScheduledTasksModMainContribution } from './contribution'
 export { SchedulerIpc } from './runtime/Ipc'
 export { ScheduledTaskService } from './runtime/ScheduledTaskService'
 export { ScheduleRuleGenerator } from './runtime/ScheduleRuleGenerator'

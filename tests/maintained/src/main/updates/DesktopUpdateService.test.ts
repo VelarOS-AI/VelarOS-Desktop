@@ -1,17 +1,20 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
+import { execFile } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { promisify } from 'node:util'
 import { describe, test } from 'node:test'
 
 import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater'
+import type { DesktopUpdateState } from '@velaros/ipc'
 
-import { DesktopUpdateService } from '../../../../../src/main/updates/DesktopUpdateService'
-import { ReleaseFeedServer } from '../../../../../src/main/updates/ReleaseFeedServer'
-import type {
-  CurrentSoftwareReleaseArtifact,
-  ResolvedSoftwareReleaseCatalog,
-  SoftwareReleaseSource,
-} from '../../../../../src/main/updates/ReleaseSource'
+import { DesktopUpdateService } from '../../../../../src/main/platform/application/services/DesktopUpdateService'
+import { ReleaseFeedServer } from '../../../../../src/main/platform/application/services/ReleaseFeedServer'
+import type { CurrentSoftwareReleaseArtifact, ResolvedSoftwareReleaseCatalog } from '../../../../../src/main/platform/domain/types/UpdatesTypes'
+import type { SoftwareReleaseSource } from '../../../../../src/main/platform/application/services/DesktopUpdateService'
 
 class FakeUpdater extends EventEmitter {
   public autoDownload = true
@@ -78,6 +81,14 @@ class FakeUpdater extends EventEmitter {
       releaseDate: '2026-07-15T00:00:00.000Z',
     }
   }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
 }
 
 function artifact(
@@ -179,10 +190,86 @@ function createReleaseSource(
 }
 
 void describe('DesktopUpdateService', () => {
+  void test('shares admitted checks and downloads when state listeners reenter', async () => {
+    const { source, requestedChannels } = createReleaseSource()
+    const updater = new FakeUpdater()
+    const service = new DesktopUpdateService({
+      releases: source,
+      updater: updater as unknown as AppUpdater,
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+    })
+    let nestedCheck: Promise<DesktopUpdateState> | undefined
+    let nestedDownload: Promise<DesktopUpdateState> | undefined
+    service.subscribe((state) => {
+      if (state.phase === 'checking') nestedCheck = service.checkForUpdates()
+      if (state.phase === 'downloading') nestedDownload = service.downloadUpdate()
+    })
+    try {
+      const check = service.checkForUpdates()
+      assert.equal(service.checkForUpdates(), check)
+      await check
+      assert.equal(nestedCheck, check)
+      assert.equal(requestedChannels.length, 1)
+      const download = service.downloadUpdate()
+      assert.equal(service.downloadUpdate(), download)
+      await download
+      assert.equal(nestedDownload, download)
+      assert.equal(updater.downloadCalls, 1)
+    } finally {
+      await service.dispose()
+    }
+  })
+
+  void test('isolates a failing state observer and continues notifying other observers', async () => {
+    const { source } = createReleaseSource()
+    const service = new DesktopUpdateService({
+      releases: source,
+      updater: new FakeUpdater() as unknown as AppUpdater,
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+    })
+    const phases: string[] = []
+    service.subscribe(() => {
+      throw new Error('observer failed')
+    })
+    service.subscribe((state) => phases.push(state.phase))
+    try {
+      assert.equal((await service.checkForUpdates()).phase, 'available')
+      assert.deepEqual(phases, ['checking', 'available'])
+    } finally {
+      await service.dispose()
+    }
+  })
+
+  void test('disposal before a queued check prevents the remote request', async () => {
+    const { source, requestedChannels } = createReleaseSource()
+    const service = new DesktopUpdateService({
+      releases: source,
+      updater: new FakeUpdater() as unknown as AppUpdater,
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'darwin',
+      arch: 'arm64',
+    })
+    const checking = service.checkForUpdates()
+    await service.dispose()
+    await checking
+    assert.deepEqual(requestedChannels, [])
+  })
   void test('checks, downloads in the background, and enables immediate restart', async () => {
     const { source } = createReleaseSource()
     const updater = new FakeUpdater()
-    const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+    const service = new DesktopUpdateService({
+      releases: source,
+      updater: updater as unknown as AppUpdater,
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -194,6 +281,8 @@ void describe('DesktopUpdateService', () => {
     assert.equal(updater.downloadCalls, 0)
     assert.match(updater.metadata, /version: 0\.1\.9/u)
     assert.equal((await service.downloadUpdate()).phase, 'downloaded')
+    assert.doesNotThrow(() => service.start())
+    assert.equal(service.getState().phase, 'downloaded')
     service.restartToUpdate()
     assert.deepEqual(updater.restartArguments, [true, true])
     await service.dispose()
@@ -202,7 +291,9 @@ void describe('DesktopUpdateService', () => {
   void test('automatically downloads an update marked as required by the release catalog', async () => {
     const { source } = createReleaseSource({ updatePolicy: 'required' })
     const updater = new FakeUpdater()
-    const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+    const service = new DesktopUpdateService({
+      releases: source,
+      updater: updater as unknown as AppUpdater,
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -228,7 +319,9 @@ void describe('DesktopUpdateService', () => {
   void test('rejects an unsigned stable metadata artifact before updater access', async () => {
     const { source } = createReleaseSource({ unsignedMetadata: true })
     const updater = new FakeUpdater()
-    const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+    const service = new DesktopUpdateService({
+      releases: source,
+      updater: updater as unknown as AppUpdater,
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -249,7 +342,9 @@ void describe('DesktopUpdateService', () => {
       unattested: true,
     })
     const updater = new FakeUpdater()
-    const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+    const service = new DesktopUpdateService({
+      releases: source,
+      updater: updater as unknown as AppUpdater,
       channel: 'canary',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -266,6 +361,205 @@ void describe('DesktopUpdateService', () => {
   })
 })
 
+void describe('ReleaseFeedServer transfer ownership', () => {
+  void test('only exposes admitted artifact routes and HEAD does not download', async () => {
+    const { source, catalog } = createReleaseSource()
+    let downloads = 0
+    const feed = new ReleaseFeedServer(
+      {
+        ...source,
+        fetchSoftwareReleaseArtifact: async (...args) => {
+          downloads++
+          return source.fetchSoftwareReleaseArtifact(...args)
+        },
+      },
+      catalog
+    )
+    const starting = feed.listen()
+    assert.equal(feed.listen(), starting)
+    const url = await starting
+    try {
+      const metadata = catalog.catalog.artifacts[0]!
+      const head = await fetch(`${url}latest-mac.yml`, { method: 'HEAD' })
+      assert.equal(head.status, 200)
+      assert.equal(head.headers.get('content-length'), String(metadata.sizeBytes))
+      assert.equal(await head.text(), '')
+      assert.equal((await fetch(new URL('/wrong/latest-mac.yml', url))).status, 404)
+      assert.equal((await fetch(`${url}missing.zip`)).status, 404)
+      assert.equal((await fetch(`${url}latest-mac.yml`, { method: 'POST' })).status, 405)
+      assert.equal(
+        (await fetch(`${url}latest-mac.yml`, { headers: { Range: 'bytes=0-1' } })).status,
+        416
+      )
+      assert.equal(downloads, 0)
+    } finally {
+      await feed.close()
+    }
+  })
+
+  void test(
+    'client disconnect cancels the upstream request while waiting for headers',
+    { timeout: 5_000 },
+    async () => {
+      const { source, catalog } = createReleaseSource()
+      const entered = deferred<void>()
+      const cancelled = deferred<void>()
+      const feed = new ReleaseFeedServer(
+        {
+          ...source,
+          fetchSoftwareReleaseArtifact: (_input, init) =>
+            new Promise<Response>((_resolve, reject) => {
+              init!.signal!.addEventListener(
+                'abort',
+                () => {
+                  cancelled.resolve()
+                  reject(init!.signal!.reason)
+                },
+                { once: true }
+              )
+              entered.resolve()
+            }),
+        },
+        catalog
+      )
+      const url = await feed.listen()
+      const client = new AbortController()
+      const response = fetch(`${url}latest-mac.yml`, { signal: client.signal }).then(
+        () => false,
+        () => true
+      )
+      try {
+        await entered.promise
+        client.abort()
+        assert.equal(await response, true)
+        await cancelled.promise
+      } finally {
+        client.abort()
+        await feed.close()
+      }
+    }
+  )
+
+  void test(
+    'close waits for an admitted response and cancels its late body',
+    { timeout: 5_000 },
+    async () => {
+      const { source, catalog } = createReleaseSource()
+      const entered = deferred<void>()
+      const pending = deferred<Response>()
+      let signal: AbortSignal | null | undefined
+      let bodyCancelled = false
+      const feed = new ReleaseFeedServer(
+        {
+          ...source,
+          fetchSoftwareReleaseArtifact: (_input, init) => {
+            signal = init?.signal
+            entered.resolve()
+            return pending.promise
+          },
+        },
+        catalog
+      )
+      const url = await feed.listen()
+      const client = fetch(`${url}latest-mac.yml`).then(
+        () => false,
+        () => true
+      )
+      await entered.promise
+      let closed = false
+      const closing = feed.close()
+      assert.equal(feed.close(), closing)
+      void closing.then(() => {
+        closed = true
+      })
+      await Promise.resolve()
+      assert.equal(signal?.aborted, true)
+      assert.equal(closed, false)
+      pending.resolve(
+        new Response(
+          new ReadableStream({
+            cancel() {
+              bodyCancelled = true
+            },
+          })
+        )
+      )
+      await closing
+      assert.equal(bodyCancelled, true)
+      assert.equal(await client, true)
+      await assert.rejects(feed.listen(), { code: 'INVARIANT' })
+    }
+  )
+
+  void test(
+    'native Node closes a streaming response and drains its upstream body',
+    { timeout: 15_000 },
+    async () => {
+      const directory = await mkdtemp(join(tmpdir(), 'velaros-update-native-'))
+      const bundle = join(directory, 'feed.mjs')
+      const root = resolve(import.meta.dirname, '../../../../..')
+      try {
+        await promisify(execFile)(
+          'bun',
+          [
+            'build',
+            join(import.meta.dirname, 'fixtures/releaseFeedNative.mjs'),
+            '--target=node',
+            '--tsconfig-override',
+            join(root, 'tsconfig.node.json'),
+            '--outfile',
+            bundle,
+          ],
+          { cwd: root, timeout: 10_000 }
+        )
+        const { stdout } = await promisify(execFile)('node', [bundle], { timeout: 5_000 })
+        assert.match(stdout, /native update transfer cancellation verified/u)
+      } finally {
+        await rm(directory, { recursive: true, force: true })
+      }
+    }
+  )
+
+  void test(
+    'stops an oversized metadata stream at the signed size',
+    { timeout: 5_000 },
+    async () => {
+      const { source, catalog } = createReleaseSource()
+      let cancelled = false
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(catalog.catalog.artifacts[0]!.sizeBytes + 1))
+        },
+        cancel() {
+          cancelled = true
+        },
+      })
+      const feed = new ReleaseFeedServer(
+        { ...source, fetchSoftwareReleaseArtifact: async () => new Response(body) },
+        catalog
+      )
+      const url = await feed.listen()
+      try {
+        const response = await fetch(`${url}latest-mac.yml`)
+        assert.equal(response.status, 502)
+        assert.equal(await response.text(), '')
+        assert.equal(cancelled, true)
+      } finally {
+        await feed.close()
+      }
+    }
+  )
+
+  void test('closing while the socket binds releases it and rejects startup', async () => {
+    const { source, catalog } = createReleaseSource()
+    const feed = new ReleaseFeedServer(source, catalog)
+    const startup = feed.listen()
+    const rejected = assert.rejects(startup, { code: 'INVARIANT' })
+    await feed.close()
+    await rejected
+  })
+})
+
 void test('a catalog received after disposal cannot start or publish a new update feed', async () => {
   const { source, catalog } = createReleaseSource()
   let release!: (value: ResolvedSoftwareReleaseCatalog) => void
@@ -273,20 +567,18 @@ void test('a catalog received after disposal cannot start or publish a new updat
     release = resolve
   })
   const updater = new FakeUpdater()
-  const service = new DesktopUpdateService(
-    {
+  const service = new DesktopUpdateService({
+    releases: {
       ...source,
       getCurrentSoftwareReleases: () => pendingCatalog,
     },
-    updater as unknown as AppUpdater,
-    {
-      channel: 'stable',
-      currentVersion: '0.1.7',
-      isPackaged: true,
-      platform: 'darwin',
-      arch: 'arm64',
-    }
-  )
+    updater: updater as unknown as AppUpdater,
+    channel: 'stable',
+    currentVersion: '0.1.7',
+    isPackaged: true,
+    platform: 'darwin',
+    arch: 'arm64',
+  })
   const checking = service.checkForUpdates()
   try {
     await service.dispose()
@@ -320,7 +612,9 @@ void test('disposal waits for an already listening feed and closes it before sha
     return url
   }
   const updater = new FakeUpdater()
-  const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+  const service = new DesktopUpdateService({
+    releases: source,
+    updater: updater as unknown as AppUpdater,
     channel: 'stable',
     currentVersion: '0.1.7',
     isPackaged: true,
@@ -368,7 +662,9 @@ void test('late updater errors are consumed without state changes while its admi
       fail = reject
     })
   }
-  const service = new DesktopUpdateService(source, updater as unknown as AppUpdater, {
+  const service = new DesktopUpdateService({
+    releases: source,
+    updater: updater as unknown as AppUpdater,
     channel: 'stable',
     currentVersion: '0.1.7',
     isPackaged: true,

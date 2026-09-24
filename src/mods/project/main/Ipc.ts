@@ -19,9 +19,8 @@ import type {
 } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 
-import { withResolvedDesktopSession } from '../../../main/desktop/IpcHelpers'
-import { IpcEndpoint } from '../../../main/ipc/Base'
-import { typedIpc } from '../../../main/ipc/TypedIpc'
+import { withResolvedDesktopSession } from '../../../main/platform/adapters/windows/native'
+import { IpcEndpoint, typedIpc } from '../../../main/platform/adapters/ipc'
 
 import type { ProjectSurfaceService } from './project/Service'
 

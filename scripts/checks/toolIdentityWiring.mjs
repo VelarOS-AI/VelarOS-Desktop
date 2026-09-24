@@ -1,9 +1,8 @@
 #!/usr/bin/env bun
-// 用途：构造级探针——守住 canonical 工具 identity、自定义 Agent 配置和 main bundle。
+// 用途：构造级探针——守住 canonical 工具 identity 和 main bundle。
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createToolTransportProjection } from '@velaros-ai/agent'
-import { parseCustomAgentToolCategories } from '../../src/main/agent/custom-agents/CustomAgentToolCategories.ts'
 
 let assertions = 0
 function step(name, run) {
@@ -35,17 +34,9 @@ step('① transport plan 从完整注册目录编译，可见工具只做稳定�
   assert.ok(registrySource.includes('[...this.registry.keys()]'))
 })
 
-step('② 自定义 Agent 的未知分类直接丢弃，不继承默认工具面', () => {
-  assert.deepEqual(parseCustomAgentToolCategories('unknown-category'), [])
-  assert.equal(parseCustomAgentToolCategories(undefined), null)
-})
-
 step('③ production 与 dev-fast main bundle 都内联 Project 代码理解运行时', () => {
   const bundledPackages = JSON.parse(
-    readFileSync(
-      new URL('../build/mainBundledPlatformPackages.json', import.meta.url),
-      'utf8'
-    )
+    readFileSync(new URL('../build/mainBundledPlatformPackages.json', import.meta.url), 'utf8')
   )
   assert.ok(bundledPackages.includes('@velaros-ai/development'))
 

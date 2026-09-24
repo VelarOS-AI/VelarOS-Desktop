@@ -343,7 +343,6 @@ export default function FlaggedTasksPage(): ReactElement {
                     thread={executionThread}
                     shouldScrollThreadBody
                     activeProjectRoot={executionRecord.suggestion.workspaceRoot}
-                    showGuidanceInput={false}
                     fillHeight
                     t={t}
                   />

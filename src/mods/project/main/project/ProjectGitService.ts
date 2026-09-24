@@ -1,9 +1,11 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
+import { existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 
 import type { AppLocale } from '@velaros-ai/agent/protocol'
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { AgentModelResolver } from '@velaros-ai/model'
+import type { AgentModelResolverApi } from '@velaros-ai/model'
 import {
   isProjectRootSource,
   type ProjectGitRemoteAction,
@@ -33,10 +35,9 @@ import type {
   ProjectGitRemoteActionOptions,
 } from '@velaros/ipc'
 
-import type { ConfigService } from '../../../../main/config/Service'
-import { storagePathExistsSync } from '../../../../main/storage/core/FileSystem'
+import type { ConfigServiceApi } from '../../../../main/platform/application/services/ConfigService'
 import type { CollaborationResourceKind, WorkspaceCollaborationCoordinator } from '../collaboration'
-import { type WorkspaceDomainService, type WorkspaceRootService } from '../domain'
+import type { WorkspaceDomainService } from '../domain'
 
 import { type GitHubCliAuthProbe, isGitHubCliAuthenticated } from './ProjectGitAuthentication'
 import { ProjectGitBranchService } from './ProjectGitBranchService'
@@ -57,10 +58,10 @@ class ProjectGitService {
   private readonly commitMessageGenerator: ProjectGitMessageGenerator
 
   constructor(
-    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly workspaceRootService: WorkspaceRootServiceApi,
     private readonly workspaceDomainService: WorkspaceDomainService,
-    private readonly configService: ConfigService,
-    modelResolver: AgentModelResolver,
+    private readonly configService: ConfigServiceApi,
+    modelResolver: AgentModelResolverApi,
     private readonly workspaceCollaborationCoordinator?: WorkspaceCollaborationCoordinator,
     private readonly gitHubCliAuthProbe: GitHubCliAuthProbe = isGitHubCliAuthenticated
   ) {
@@ -605,7 +606,7 @@ class ProjectGitService {
   }
 
   private createActiveProjectRootEntry(path: Nullable<string>): Nullable<ProjectRootEntry> {
-    if (!path || !storagePathExistsSync(path)) return null
+    if (!path || !existsSync(path)) return null
 
     return {
       path,

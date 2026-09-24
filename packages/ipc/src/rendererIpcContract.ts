@@ -1,43 +1,33 @@
-import type { IpcChannel } from './channels'
-
-import type { TaskApprovalRecord } from '@velaros-ai/agent/protocol'
+import type { ChatUpdateGoalLifecycleRequest } from './desktopChatContracts'
 import type {
-  ActiveContextArtifact,
-  ActiveContextGovernanceApplyResult,
-  ActiveContextGovernanceReport,
+  ChatListWorkingNotesRequest,
+  ChatWorkingNotesPage,
+  ChatReadWorkingNoteRequest,
+  ChatSetWorkingNoteResidentRequest,
+  RuntimeNoteContent,
+  WorkspaceEntry,
+} from './desktopChatContracts'
+import type { IpcChannel } from './channels'
+import type {
   AppLocale,
   BackendLogNotificationEvent,
-  ChatActiveDirectivesChangedEvent,
-  ChatApplyActiveContextGovernanceRequest,
-  ChatArchiveActiveContextRequest,
-  ChatArchiveActiveDirectiveRequest,
-  ChatAssessActiveContextGovernanceRequest,
-  ChatContextRetrievalIndexDiagnostics,
-  ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
-  ChatHookArmHandoffEvent,
   ChatHookBridgePingEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
-  ChatHookResolveHandoffEvent,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
   ChatPersistSessionPayloadsRequest,
   ChatSaveFolderRegistryRequest,
   ChatSessionPayloadSnapshot,
-  ChatSessionSearchRequest,
-  ChatSessionSearchResponse,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
-  ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingResponse,
-  ChatTurnContextChangedEvent,
-  ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
@@ -78,13 +68,6 @@ import type {
   MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
 } from '@velaros-ai/memory/contracts'
 import type {
-  KnowledgeDiagnostics,
-  KnowledgeReindexOptions,
-  KnowledgeReindexResult,
-  KnowledgeWorkspaceSyncOptions,
-  KnowledgeWorkspaceSyncResult,
-} from '@velaros-ai/memory/knowledge/contracts'
-import type {
   ListProviderModelsRequest,
   ModelPricingCatalog,
   ProviderModelCatalog,
@@ -107,6 +90,8 @@ import type {
   ChatBrowserPreviewStreamRequest,
 } from './browserPreviewContracts'
 import type {
+  ChatSessionSearchRequest,
+  ChatSessionSearchResponse,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatSaveSessionStateRequest,
@@ -117,8 +102,6 @@ import type {
   AppBrowserPreviewWindowMoveRequest,
   AppBrowserPreviewWindowRequest,
   AppOpenSettingsWindowRequest,
-  CustomAgentIdRequest,
-  CustomAgentSaveRequest,
   DesktopBackgroundTaskQueryOptions,
   DesktopUpdateState,
   IpcResponse,
@@ -138,10 +121,7 @@ import type {
   ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
   ChatHookTaskFailureRequest,
   ChatSendRequest as DesktopChatSendRequest,
-  ChatSummarizeForHandoffRequest as DesktopChatSummarizeForHandoffRequest,
   ChatTranslateThinkingRequest as DesktopChatTranslateThinkingRequest,
-  ChatTurnContextPeekRequest as DesktopChatTurnContextPeekRequest,
-  TurnContextPeekSnapshot as DesktopTurnContextPeekSnapshot,
 } from './desktopContracts'
 import type {
   AppResourcePluginCatalog,
@@ -159,7 +139,6 @@ import type {
   DesktopBrowserSiteChangedEvent,
   DesktopBrowserViewportChangedEvent,
   DesktopBrowserWorkspaceFileRequest,
-  DesktopCustomAgentDescriptor,
   DesktopModMarketCatalog,
   DesktopProjectConfig,
   DesktopProjectFileChangePreviewResult,
@@ -189,7 +168,6 @@ import type {
   DesktopProjectRootScope,
   DesktopSkillSummary,
   DesktopSpaceOverview,
-  DesktopToolOverview,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
   FlaggedTaskRecord,
@@ -351,33 +329,9 @@ export interface RendererIpcMethodTable {
   translateThinking: (
     request: DesktopChatTranslateThinkingRequest
   ) => Promise<Result<ChatTranslateThinkingResponse>>
-  summarizeSessionForHandoff: (
-    request: DesktopChatSummarizeForHandoffRequest
-  ) => Promise<Result<ChatSummarizeForHandoffResponse>>
   generateChatSuggestions: (
     request: DesktopChatGenerateSuggestionsRequest
   ) => Promise<Result<DesktopChatGenerateSuggestionsResponse>>
-  onTaskApprovalsChanged: (listener: (event: { sessionId: string }) => void) => () => void
-  getTaskApprovals: (sessionId: string) => Promise<Result<TaskApprovalRecord[]>>
-  revokeTaskApproval: (sessionId: string, id: string) => Promise<Result<TaskApprovalRecord[]>>
-  turnContextPeek: (
-    request: DesktopChatTurnContextPeekRequest
-  ) => Promise<Nullable<DesktopTurnContextPeekSnapshot>>
-  setTurnContextSourcePaused: (
-    request: DesktopChatTurnContextPeekRequest & { sourceId: string; paused: boolean }
-  ) => Promise<Result<DesktopTurnContextPeekSnapshot>>
-  transferHandoffContext: (request: {
-    sourceSessionId: string
-    targetSessionId: string
-  }) => Promise<
-    Result<{
-      context: string
-      artifactCount: number
-      evidenceCount: number
-      hasActiveGoal: boolean
-    }>
-  >
-  onTurnContextChanged: (cb: (event: ChatTurnContextChangedEvent) => void) => () => void
   listFlaggedTasks: (sessionId: string) => Promise<Result<FlaggedTaskRecord[]>>
   listAllFlaggedTasks: () => Promise<Result<FlaggedTaskRecord[]>>
   listFlaggedTasksByRoot: (workspaceRoot: Nullable<string>) => Promise<Result<FlaggedTaskRecord[]>>
@@ -409,29 +363,15 @@ export interface RendererIpcMethodTable {
   loadChatSessionWorkspacePayloads: (
     sessionId: string
   ) => Promise<Result<ChatSessionPayloadSnapshot>>
-  getChatContextRetrievalIndexDiagnostics: (
-    input: string | ChatContextRetrievalIndexDiagnosticsRequest
-  ) => Promise<Result<Nullable<ChatContextRetrievalIndexDiagnostics>>>
   startBrowserPreviewStream: (request: ChatBrowserPreviewStreamRequest) => Promise<Result<void>>
   stopBrowserPreviewStream: () => Promise<Result<void>>
   onBrowserPreviewEvent: (listener: (event: BrowserPagePreviewStreamEvent) => void) => () => void
-  listActiveContext: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
-  listActiveDirectives: (sessionId: string) => Promise<Result<ActiveContextArtifact[]>>
-  archiveActiveDirective: (
-    request: ChatArchiveActiveDirectiveRequest
-  ) => Promise<Result<ActiveContextArtifact[]>>
-  onActiveDirectivesChanged: (
-    listener: (event: ChatActiveDirectivesChangedEvent) => void
-  ) => () => void
-  assessActiveContextGovernance: (
-    request: ChatAssessActiveContextGovernanceRequest
-  ) => Promise<Result<ActiveContextGovernanceReport>>
-  applyActiveContextGovernance: (
-    request: ChatApplyActiveContextGovernanceRequest
-  ) => Promise<Result<ActiveContextGovernanceApplyResult>>
-  archiveActiveContext: (
-    request: ChatArchiveActiveContextRequest
-  ) => Promise<Result<ActiveContextArtifact[]>>
+  listWorkingNotes: (request: ChatListWorkingNotesRequest) => Promise<Result<ChatWorkingNotesPage>>
+  readWorkingNote: (request: ChatReadWorkingNoteRequest) => Promise<Result<RuntimeNoteContent>>
+  setWorkingNoteResident: (
+    request: ChatSetWorkingNoteResidentRequest
+  ) => Promise<Result<WorkspaceEntry>>
+  onWorkingNotesChanged: (listener: (event: { sessionId: string }) => void) => () => void
   updateGoalLifecycle: (
     request: ChatUpdateGoalLifecycleRequest
   ) => Promise<Result<ChatUpdateGoalLifecycleResponse>>
@@ -444,12 +384,6 @@ export interface RendererIpcMethodTable {
   hasPendingExecutionInteraction: (
     request: ExecutionHasPendingInteractionRequest
   ) => Promise<Result<ExecutionHasPendingInteractionResult>>
-  abortSubAgentWorker: (
-    request: ExecutionAbortSubAgentWorkerRequest
-  ) => Promise<Result<ExecutionAbortSubAgentWorkerResult>>
-  relaySubAgentGuidance: (
-    request: ExecutionRelaySubAgentGuidanceRequest
-  ) => Promise<Result<ExecutionRelaySubAgentGuidanceResult>>
   getExternalAgentBridgeStatus: (
     request: ExternalAgentBridgeSessionRequest
   ) => Promise<Result<ExternalAgentBridgeStatus>>
@@ -503,8 +437,6 @@ export interface RendererIpcMethodTable {
   hookTaskFailed: (payload: ChatHookTaskFailureRequest) => Promise<void>
   onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
   onHookResolveConfirmation: (cb: (event: ChatHookResolveConfirmationEvent) => void) => () => void
-  onHookArmHandoff: (cb: (event: ChatHookArmHandoffEvent) => void) => () => void
-  onHookResolveHandoff: (cb: (event: ChatHookResolveHandoffEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
   onBrowserSiteChanged: (cb: (event: DesktopBrowserSiteChangedEvent) => void) => () => void
   onBrowserViewportChanged: (cb: (event: DesktopBrowserViewportChangedEvent) => void) => () => void
@@ -546,14 +478,6 @@ export interface RendererIpcMethodTable {
   generateScheduleRule: (input: GenerateScheduleRuleInput) => Promise<Result<GeneratedScheduleRule>>
   onScheduledTasksChanged: (cb: (event: ScheduledTasksChangedEvent) => void) => () => void
 
-  // Knowledge
-  getKnowledgeDiagnostics: () => Promise<Result<KnowledgeDiagnostics>>
-  reindexKnowledge: (options?: KnowledgeReindexOptions) => Promise<Result<KnowledgeReindexResult>>
-  syncKnowledgeWorkspace: (
-    workspaceRoot: string,
-    options?: KnowledgeWorkspaceSyncOptions
-  ) => Promise<Result<KnowledgeWorkspaceSyncResult>>
-
   // 记忆（后端无关的诊断读数在前；后面三个是按后端能力才亮的动作）
   getMemoryStoreOverview: () => Promise<Result<MemoryStoreOverview>>
   /** 树档专属读数（概念/经历/关系/树节点）。只在树档是当前权威层时才该被读。 */
@@ -568,12 +492,9 @@ export interface RendererIpcMethodTable {
   /** 写会话覆盖；`null` = 撤销覆盖，跟回全局。 */
   setSessionMemoryCapture: (
     sessionId: string,
-    override: Nullable<boolean>,
-    kind?: 'capture' | 'recall'
+    override: Nullable<boolean>
   ) => Promise<Result<SessionMemoryCaptureState>>
-
-  // Tools
-  getToolOverview: () => Promise<Result<DesktopToolOverview>>
+  onSessionMemoryCaptureChanged: (listener: (event: { sessionId: string }) => void) => () => void
 
   // Models
   listProviderModels: (request: ListProviderModelsRequest) => Promise<Result<ProviderModelCatalog>>
@@ -630,21 +551,6 @@ export interface RendererIpcMethodTable {
   uninstallSkillFromMarket: (request: SkillIdRequest) => Promise<Result<void>>
   onSkillsChanged: (listener: (skills: DesktopSkillSummary[]) => void) => () => void
   onSkillMarketChanged: (listener: (catalog: DesktopModMarketCatalog) => void) => () => void
-  listCustomAgents: () => Promise<Result<DesktopCustomAgentDescriptor[]>>
-  readCustomAgent: (request: CustomAgentIdRequest) => Promise<Result<string>>
-  saveCustomAgent: (
-    request: CustomAgentSaveRequest
-  ) => Promise<Result<DesktopCustomAgentDescriptor>>
-  deleteCustomAgent: (
-    request: CustomAgentIdRequest
-  ) => Promise<Result<DesktopCustomAgentDescriptor[]>>
-  importCustomAgentFile: () => Promise<Result<Nullable<DesktopCustomAgentDescriptor>>>
-  revealCustomAgentInFolder: (request: CustomAgentIdRequest) => Promise<Result<void>>
-  listCustomAgentMarket: () => Promise<Result<DesktopModMarketCatalog>>
-  installCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
-  uninstallCustomAgentFromMarket: (request: CustomAgentIdRequest) => Promise<Result<void>>
-  onCustomAgentsChanged: (listener: (agents: DesktopCustomAgentDescriptor[]) => void) => () => void
-  onCustomAgentMarketChanged: (listener: (catalog: DesktopModMarketCatalog) => void) => () => void
   installAppResourcePlugin: (
     request: SystemInstallAppResourcePluginRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
@@ -901,15 +807,7 @@ export interface RendererIpcApi {
     | 'sendChat'
     | 'abortChat'
     | 'translateThinking'
-    | 'summarizeSessionForHandoff'
     | 'generateChatSuggestions'
-    | 'onTaskApprovalsChanged'
-    | 'getTaskApprovals'
-    | 'revokeTaskApproval'
-    | 'turnContextPeek'
-    | 'setTurnContextSourcePaused'
-    | 'transferHandoffContext'
-    | 'onTurnContextChanged'
     | 'listFlaggedTasks'
     | 'listAllFlaggedTasks'
     | 'listFlaggedTasksByRoot'
@@ -933,25 +831,19 @@ export interface RendererIpcApi {
     | 'persistChatSessionWorkspacePayloads'
     | 'persistChatSessionWorkspacePayloadsSync'
     | 'loadChatSessionWorkspacePayloads'
-    | 'getChatContextRetrievalIndexDiagnostics'
     | 'startBrowserPreviewStream'
     | 'stopBrowserPreviewStream'
     | 'onBrowserPreviewEvent'
-    | 'listActiveContext'
-    | 'listActiveDirectives'
-    | 'archiveActiveDirective'
-    | 'onActiveDirectivesChanged'
-    | 'assessActiveContextGovernance'
-    | 'applyActiveContextGovernance'
-    | 'archiveActiveContext'
+    | 'listWorkingNotes'
+    | 'readWorkingNote'
+    | 'setWorkingNoteResident'
+    | 'onWorkingNotesChanged'
     | 'updateGoalLifecycle'
     | 'getGoalLifecycle'
     | 'provideExecutionInput'
     | 'provideExecutionGuidance'
     | 'resolveExecutionConfirmation'
     | 'hasPendingExecutionInteraction'
-    | 'abortSubAgentWorker'
-    | 'relaySubAgentGuidance'
     | 'onStreamDelta'
     | 'onStreamEvent'
     | 'onHookSendTask'
@@ -962,8 +854,6 @@ export interface RendererIpcApi {
     | 'hookTaskFailed'
     | 'onHookProvideGuidance'
     | 'onHookResolveConfirmation'
-    | 'onHookArmHandoff'
-    | 'onHookResolveHandoff'
     | 'getChatStreamSnapshots'
     | 'readLocalAttachmentFile'
     | 'writeLocalAttachmentFile'
@@ -1081,7 +971,6 @@ export interface RendererIpcApi {
     | 'setWebSearchApiKey'
     | 'getMediaGenerationCredentialStatus'
     | 'setMediaGenerationApiKey'
-    | 'getToolOverview'
     | 'listAppResourcePlugins'
     | 'listMods'
     | 'listOfficialModMarket'
@@ -1109,9 +998,6 @@ export interface RendererIpcApi {
     | 'uninstallSkillFromMarket'
     | 'onSkillsChanged'
     | 'onSkillMarketChanged'
-    | 'reindexKnowledge'
-    | 'syncKnowledgeWorkspace'
-    | 'getKnowledgeDiagnostics'
     | 'getMemoryStoreOverview'
     | 'getMemoryTreeDiagnostics'
     | 'consolidateMemoryNow'
@@ -1119,6 +1005,7 @@ export interface RendererIpcApi {
     | 'excludeSessionFromMemory'
     | 'getSessionMemoryCapture'
     | 'setSessionMemoryCapture'
+    | 'onSessionMemoryCaptureChanged'
     | 'listProviderModels'
     | 'validateProviderRuntime'
     | 'refreshShellEnvironment'
@@ -1146,18 +1033,5 @@ export interface RendererIpcApi {
     | 'uninstallSkillFromMarket'
     | 'onSkillsChanged'
     | 'onSkillMarketChanged'
-  >
-  customAgent: RendererIpcMethodPick<
-    | 'listCustomAgents'
-    | 'readCustomAgent'
-    | 'saveCustomAgent'
-    | 'deleteCustomAgent'
-    | 'importCustomAgentFile'
-    | 'revealCustomAgentInFolder'
-    | 'listCustomAgentMarket'
-    | 'installCustomAgentFromMarket'
-    | 'uninstallCustomAgentFromMarket'
-    | 'onCustomAgentsChanged'
-    | 'onCustomAgentMarketChanged'
   >
 }

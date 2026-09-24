@@ -3,7 +3,7 @@ import { describe, test } from 'node:test'
 
 import type { UserActionCard } from '@velaros-ai/agent/protocol'
 
-import { projectHookPendingConfirmation } from '../../../../../src/main/chat/HookPendingConfirmationProjection'
+import { projectHookPendingConfirmation } from '../../../../../src/main/platform/domain/rules/InspectionProjections'
 
 void describe('hook pending confirmation projection', () => {
   void test('preserves form fields and action input constraints for headless drivers', () => {

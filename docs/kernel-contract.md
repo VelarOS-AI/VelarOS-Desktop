@@ -51,7 +51,7 @@
 
 - **活消费者证伪**：web 桥（提交 `c13cbbe30`）是**零治理、零历史、零压缩**的嵌入方。它只消费
   ToolRegistry + ToolExecutor + Policy + WorkspaceRootService，完全绕过 KernelSessionController 与
-  ProviderRequestCompiler，切割线干净（粘合仅 `src/main/bootstrap/Composition.ts:328-405` 约 80 行）。
+  ProviderRequestCompiler，宿主粘合由 `src/main/platform/bootstrap/assembly/Composition.ts` 持有。
   若治理真是内脏，这个消费者不可能活着。
 - **pi 的刀法**：pi（badlogic/pi-mono → earendil-works，网络实取高置信）的 `agent-core` 连
   SessionManager 与 compaction 都不装——治理住在 `coding-agent` 产品层，形态是"默认实现 +
@@ -231,7 +231,7 @@ SyncCodeGraph（codegraph 同步），并统一执行 `sessionId + projectRoot` 
 
 **可观测性重构（2026-07-24 用户裁决）**：agent 执行的可观测性收敛为 kernel observability 域——
 **脊柱 = 会话账本 + 执行账本**（append-only、全类型 entry，天生可审计重放）；散装机制收敛其上
-（context-replays / 注意力 outcome 回学 / StreamSnapshots→WS2 持久账本 / get_debug 钥匙 /
+（context-replays / 注意力 outcome 回学 / 产品流 JSONL 恢复与快照确认 / get_debug 钥匙 /
 agent-lab 全量归档）；span 模型覆盖 model/tool/memory/policy 四类 + token/cost/latency 指标；
 **数据契约走协议开放数据面**（观测 entry = custom entry 类型学，自带渲染）；消费面三个：
 get_debug / agent-lab / 未来 UI 执行时间线（新界面组装件）。对应 kernel-evolution-plan

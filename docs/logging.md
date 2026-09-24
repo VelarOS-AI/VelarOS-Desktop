@@ -136,15 +136,14 @@ log.event('memory_upserted', { memoryId, chunkCount })
 
 ### 主进程
 
-主进程在 [src/main/index.ts](../src/main/index.ts) 中调用：
+主进程从 [src/main/platform/index.ts](../src/main/platform/index.ts) 进入启动组装：
 
-- `Log.configure(...)`
-- `Log.tryAddTransport(...)`
-- `Log.dispose()`
+- [ApplicationEnvironment.ts](../src/main/platform/bootstrap/runtime/ApplicationEnvironment.ts) 调用 `Log.configure(...)` 和 `Log.tryAddTransport(...)`，配置日志与 transport。
+- [application.ts](../src/main/platform/bootstrap/runtime/ApplicationRuntime.ts) 在应用收尾时调用 `Log.dispose()`。
 
 当前主进程默认挂了一个文件 transport：
 
-- 文件实现：[src/main/bootstrap/FileLog.ts](../src/main/bootstrap/FileLog.ts)（`createFileLogTransport`）
+- 文件机制：`@velaros-ai/core/logger/node` 的 `createFileLogTransport`，宿主注入路径、最低级别和记录筛选。
 - 文件只持久化消息日志，不写入事件流水；开发环境从 `trace` 起写入，生产环境从 `warn` 起写入
 - 文件按本地日期拆分：基础路径 `main.log` 会写成 `main-YYYY-MM-DD.log`
 - 开发环境输出文件：项目根目录 `.velaros/data/logs/main-YYYY-MM-DD.log`
@@ -200,17 +199,19 @@ const memoryTransport = createMemoryTransport({ limit: 300 })
 Log.addTransport(memoryTransport)
 ```
 
-#### Electron 文件 transport
+#### Node 文件 transport
 
 适合主进程本地落盘。
 
 ```ts
+import { createFileLogTransport } from '@velaros-ai/core/logger/node'
+
 Log.tryAddTransport(createFileLogTransport({
   filePath: '/path/to/main.log',
 }))
 ```
 
-上面的 `filePath` 是基础路径；transport 会按记录时间写入 `/path/to/main-YYYY-MM-DD.log`。
+上面的 `filePath` 是基础路径；transport 会按记录时间写入 `/path/to/main-YYYY-MM-DD.log`。每次提交立即固化为 JSONL，按提交顺序写入；单次失败后仍能继续写入，`flush` 报告尚未报告的失败，`dispose` 停止准入并等待已提交记录。开发态警告通知由 `ApplicationEnvironment` 独立投递给 Electron 窗口。
 
 ## 当前约定
 

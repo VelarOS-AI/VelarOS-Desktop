@@ -29,7 +29,7 @@ void describe('Flagged Tasks Mod registration', () => {
       'utf8'
     )
     const ipcAdapters = readFileSync(
-      new URL('../../../../../src/main/bootstrap/IpcAdapters.ts', import.meta.url),
+      new URL('../../../../../src/main/platform/bootstrap/ipc.ts', import.meta.url),
       'utf8'
     )
     const conversationSlots = readFileSync(

@@ -16,8 +16,8 @@ import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersiste
 
 import type { ScheduledTaskRunTranscript } from '@velaros/ipc'
 
-import { storagePathService } from '../../../../main/storage/core/PathService'
-import type { StorageCommitReceipt } from '../../../../main/storage/core/StorageCommitReceipt'
+import { storagePathService } from '../../../../main/platform/bootstrap/assembly/SharedResources'
+import type { StorageCommitReceipt } from '../../../../main/platform/domain/types/StorageTypes'
 import { parseScheduledTaskRunStatus } from '../runtime/ScheduledTaskRunState'
 
 const log = Log.tag('ScheduledTaskTranscriptStore')

@@ -239,12 +239,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.packageMaintainer,
     summary: '离线统计本机聊天存档里的工具调用、成功率和失败原因。',
   },
-  'session-ledger-lab': {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      'SessionStore 树形账本引擎存储级验证 harness：把 .velaros/data/ 真实会话转换成账本、往返逐字节对比，跑 append 幂等/branch/压缩边界/尾行恢复属性电池，输出通过率与形状缺口清单。',
-  },
   hooks: {
     category: CATEGORY_LABELS.dev,
     audience: AUDIENCE_LABELS.rare,

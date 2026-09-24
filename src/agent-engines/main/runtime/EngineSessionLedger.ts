@@ -15,9 +15,8 @@
  *    避免一条长会话把 WAL 撑成 GB。
  *
  * ## 跨层接缝：本文件**零 fs**
- * 主进程的持久化文件访问只允许发生在 `main/storage/` 下（架构守卫机械拦截）。本文件只做折叠、
- * 串行化与不变量，读写走注入的 {@link EngineTurnWalStore}（实现在
- * `storage/agent/engineTurnWalStore.ts`）。直接 import `node:fs` 会在守卫处变红。
+ * 本文件只做折叠、串行化与不变量，读写走注入的 {@link EngineTurnWalStore}（实现在
+ * `EngineTurnWalStore.ts`）。直接 import `node:fs` 会在守卫处变红。
  *
  * ## 不变量（改这些会破什么）
  *  1. **turn 开始前先写**（{@link EngineSessionLedger.appendTurnStart}）。写在后面 = 崩溃留半孤儿。
@@ -39,7 +38,7 @@ import {
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { createEngineTurnWalStore } from '../../../main/storage/agent/engineTurnWalStore'
+import { createEngineTurnWalStore } from './EngineTurnWalStore'
 
 import type {
   EngineApprovalKind,

@@ -8,8 +8,6 @@
 //  ③ agent 能力进程内可调：execute 一次桩调用，入参原样到达注入的 runtime，事件经 publish 回流；
 //  ④ model / browser 直接消费各领域包公开 module，严格 wire 校验与生命周期不在 Desktop 复制；
 //  ⑤ dispose 幂等且把能力摘干净；
-//  ⑥ kernel 后台任务的 turn-context 源经 Desktop FanIn 在三空间都投递（gate1 白名单与
-//     gate2 `source.scopes` 同底；曾因空间化重构降级成 `scopes: []` 而恒 false）。
 //  ⑦ 记忆后端的分层装配：`velaros.memory.store.<id>` token 族解析（权威单选 / 派生多选 / 枚举）、
 //     `derived: []` 与纯权威层逐字等价、叠加不产生第三个后端身份、装配好的叠加体原样递给适配器；
 //  ⑧ 文件权威层的作用域根对应关系（§九 9.5 双轨）：三空间的 scopeId 各有一条根、项目面落仓内
@@ -19,7 +17,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { AgentCapability, createAgentKernelModule, KernelBackgroundJobManager } from '@velaros-ai/agent'
+import { AgentCapability, createAgentKernelModule } from '@velaros-ai/agent'
 import { BrowserRuntimeCapability, createBrowserKernelModule } from '@velaros-ai/browser/runtime'
 import {
   listRegisteredMemoryStoreBackends,
@@ -32,13 +30,10 @@ import { scopeTypeForScopeId, SYSTEM_MEMORY_SCOPE } from '@velaros-ai/memory'
 import { createModelKernelModule, ModelCapability } from '@velaros-ai/model'
 import { Kernel } from '@velaros-ai/kernel/runtime'
 
-import { ChatTurnContextFanIn } from '../../src/main/chat/turncontext/FanIn.ts'
 import { resolveDesktopMemoryScope } from '../../src/mods/memory/main/DesktopMemoryScope.ts'
 import { createDesktopMemoryFilesScopeRoots } from '../../src/mods/memory/main/FilesScopeRoots.ts'
 import { createDesktopMemoryStoreRegistry } from '../../src/mods/memory/main/StoreRegistry.ts'
-import { spaceRegistry } from '../../src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts'
 import { WorkspaceSpaceKind as Scope } from '../../src/shared/capabilities/DesktopCapabilityScopes.ts'
-import { resolveTurnContextSourceScopes } from '../../src/shared/capabilities/DesktopTurnContextPolicy.ts'
 
 let assertions = 0
 function step(name, fn) {
@@ -92,7 +87,7 @@ const runtime = new Kernel({ lifecycleFailureMode: 'degrade' })
 runtime.registerModule(createAgentKernelModule({ runtime: agentRuntime }))
 runtime.registerModule(createModelKernelModule({
   registry: {
-    supportsProvider: (provider) => provider === 'velar',
+    supportsProvider: (provider) => provider === 'velaros',
     createLanguageModelFactory: () => { throw new Error('probe only') },
     createEmbeddingRequest: () => { throw new Error('probe only') },
   },
@@ -139,7 +134,7 @@ step('④ model 能力：使用 Model owner 的 supports_provider 契约', () =>
 const modelSupports = await model.invoke(
   'supports_provider',
   undefined,
-  { provider: 'velar' },
+  { provider: 'velaros' },
   controller.signal
 )
 step('④ model 能力：调用回原始布尔', () => {
@@ -149,10 +144,10 @@ await assert.rejects(
   async () => model.invoke(
     'supports_provider',
     undefined,
-    { provider: 'velar', extra: true },
+    { provider: 'velaros', extra: true },
     controller.signal
   ),
-  /expected exactly one "provider" key/
+  { code: 'VALIDATION' }
 )
 
 const browser = runtime.getCapability(BrowserRuntimeCapability)
@@ -186,54 +181,6 @@ await runtime.dispose()
 step('⑤ dispose 幂等且能力摘干净', () => {
   assert.equal(runtime.hasCapability('velaros.agent'), false)
   assert.equal(runtime.getCapability(ModelCapability), undefined)
-})
-
-// ⑥ kernel 后台任务 → Desktop turn-context FanIn 的投递接缝。
-const jobManager = new KernelBackgroundJobManager()
-const taskSource = jobManager.createTurnContextSource(
-  resolveTurnContextSourceScopes('task.lifecycle')
-)
-const turnContextFanIn = new ChatTurnContextFanIn()
-turnContextFanIn.register(taskSource)
-
-const turnContextSessionId = 'kernel-assembly-probe'
-const finishedJob = jobManager.start({
-  sessionId: turnContextSessionId,
-  kind: 'probe',
-  label: '探针任务',
-})
-jobManager.complete(finishedJob.id, { result: 'ok' })
-jobManager.start({ sessionId: turnContextSessionId, kind: 'probe', label: '仍在跑' })
-
-// 声明了 task.lifecycle 的空间 = gate1 白名单反查结果；断言不写死枚举，新空间自动纳入。
-const taskLifecycleSpaces = spaceRegistry
-  .list()
-  .map((descriptor) => descriptor.id)
-  .filter((space) => resolveTurnContextSourceScopes('task.lifecycle').includes(space))
-
-step('⑥ task.lifecycle 的 scopes 非空且与 gate1 白名单同底', () => {
-  assert.ok(taskLifecycleSpaces.length > 0, 'gate1 白名单里没有任何空间声明 task.lifecycle')
-  assert.deepEqual([...taskSource.scopes].sort(), [...taskLifecycleSpaces].sort())
-})
-
-step('⑥ 声明了 task.lifecycle 的每个空间都真的收到 delta 与 anchor（gate2 不再恒 false）', () => {
-  for (const space of taskLifecycleSpaces) {
-    const snapshot = turnContextFanIn.peek(turnContextSessionId, space, { includeModelOnly: true })
-    assert.deepEqual(
-      snapshot.deltas.map((delta) => delta.sourceId),
-      ['task.lifecycle'],
-      `空间 ${space} 没拿到 task.lifecycle delta`
-    )
-    assert.deepEqual(
-      snapshot.anchors.map((anchor) => anchor.key),
-      ['running-jobs'],
-      `空间 ${space} 没拿到运行中任务 anchor`
-    )
-  }
-})
-
-step('⑥ 空 scopes 直接拒载，不留「注册成功但恒不投递」的静默态', () => {
-  assert.throws(() => jobManager.createTurnContextSource([]))
 })
 
 // ─── ⑦：记忆后端的分层装配（§九 9.2 权威层恒在、派生层可摘） ─────────────────

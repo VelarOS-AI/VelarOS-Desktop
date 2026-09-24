@@ -1,3 +1,4 @@
+import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -123,30 +124,9 @@ export interface ChatRuntimeContextUsageEstimate {
    * 治理状态投影(上下文治理 v2):main 进程的治理器是唯一权威,这里是它推给渲染层的**只读**投影。
    *
    * 运行时依据完整请求容量自动治理；渲染层只展示估算和治理回执。
-   * `governance.handoffArmed` 是诊断信号，交接由显式 `context:handoff` 请求并经用户批准。
    */
   governance?: LooseOptional<StreamContextGovernanceState>
   timestamp: number
-}
-
-type ChatHandoffSuggestionStatus = 'idle' | 'armed' | 'snoozed' | 'handed-off'
-
-/**
- * 会话转交建议运行态：跟踪显式 `context:handoff` 卡片的批准/拒绝生命周期。
- *
- * - governanceEpoch：最近见到的治理 epoch 代数，仅供诊断/审计。
- * - snoozedAt*：用户拒绝时的 epoch 代数/消息位点，供审计；本会话不自动重弹。
- * - armedCardId：当前布防中的卡片 id（去重、解析用）。
- * - handedOffToFolderId：已转交时的新会话 folder id。
- */
-export interface ChatSessionHandoffSuggestionState {
-  status: ChatHandoffSuggestionStatus
-  governanceEpoch: number
-  snoozedAtEpoch: Nullable<number>
-  snoozedAtMessageCount: Nullable<number>
-  armedCardId: Nullable<string>
-  handedOffToFolderId: Nullable<string>
-  updatedAt: number
 }
 
 /**
@@ -166,22 +146,7 @@ interface ConversationCardProjectAutoApprovalItem {
   notice: ProductConversationProjectAutoApprovalNotice
 }
 
-/**
- * 会话转交建议卡——**渲染层自有卡**，不是模型产出。
- *
- * 与 `user-action-card` 分成两个 kind 的理由是身份：转交卡的"批准"会去建一个新会话。
- * 上一版两者共用 `user-action-card`，靠 `id.startsWith('handoff-suggestion:')` 把它认出来，
- * 于是"叫什么"决定了"是什么"——模型产出一张同前缀 id 的卡就能触发建会话。
- */
-interface ConversationCardHandoffSuggestionItem {
-  kind: 'handoff-suggestion'
-  id: string
-  createdAt: number
-  card: UserActionCard
-}
-
-export type ConversationCardItem =
-  ConversationCardProjectAutoApprovalItem | ConversationCardHandoffSuggestionItem
+export type ConversationCardItem = ConversationCardProjectAutoApprovalItem
 
 export interface ChatRuntimeState {
   status: ChatRunStatus
@@ -195,8 +160,7 @@ export interface ChatRuntimeState {
   teamPhase: Nullable<TeamExecutionPhase>
   activeTurn: Nullable<number>
   completedTurns: number
-  handoffSuggestion: ChatSessionHandoffSuggestionState
-  /** 上下文治理投影的唯一落点:占用率/压缩代数/转交布防都读 `governance` 子对象。 */
+  /** 上下文治理投影的唯一落点：占用率和压缩状态都读 `governance` 子对象。 */
   lastContextUsageEstimate: Nullable<ChatRuntimeContextUsageEstimate>
   usageTelemetry: StreamUsageTelemetryPayload[]
   lastError: Nullable<string>
@@ -247,6 +211,8 @@ export interface ChatTraceEvent {
 }
 
 export interface ChatTurnContextSnapshot {
+  /** 当前 Platform 封存请求的只读展示；身份独立于旧回合序号。 */
+  requestSnapshot?: ConversationRequestProjection
   id: string
   timestamp: number
   turn: number
@@ -289,7 +255,6 @@ export interface ChatWorkerThread {
   workspaceTarget: Nullable<ChatWorkerThreadWorkspaceTarget>
   dag: Nullable<StreamWorkerThreadPayload['dag']>
   subagentType: Nullable<string>
-  customAgentName: Nullable<string>
   mode: Nullable<StreamWorkerThreadPayload['mode']>
   model: Nullable<string>
   startedAt: number
@@ -432,8 +397,6 @@ export interface ChatSession {
    * 宿主自动关停会同步剥除，保证一次性退出语义。
    */
   promptFeatures: ChatPromptFeatureId[]
-  /** 纯聊天模式，与 space 正交：任意工作区都可独立开关，不再由 space===System 派生。 */
-  pureChatMode: boolean
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   workspaceVersion: number
@@ -521,13 +484,11 @@ export interface ChatComposerSubmission {
   goalMode?: boolean
   planMode?: boolean
   space?: WorkspaceSpaceKind
-  pureChatMode?: boolean
   /** 嵌入式 Agent 表面按请求覆盖项目根目录。 */
   workspaceRootOverride?: LooseOptional<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   /** 用户在 composer 删掉的环境 delta id；冻结时排除且 cursor 越过（不再重现）。 */
-  dismissedTurnContextDeltaIds?: string[]
   /**
    * 外部引擎会话的本轮覆盖项（引擎自报的模型 / 推理档 / 语气）。
    *
@@ -552,7 +513,6 @@ export type StoredChatSession = Omit<
   | 'goalMode'
   | 'planMode'
   | 'promptFeatures'
-  | 'pureChatMode'
   | 'isPinned'
   | 'sidebarOrder'
 > & {
@@ -560,7 +520,6 @@ export type StoredChatSession = Omit<
   /** 执行模式轴的落盘规范形态（renderer 的 goalMode/planMode 两个布尔在序列化时投影成它）。 */
   executionModes: ExecutionModeId[]
   promptFeatures: ChatPromptFeatureId[]
-  pureChatMode: boolean
   turnContexts?: ChatTurnContextSnapshot[]
   debugNetworkTrace?: DebugNetworkEntry[]
   debugIpcTrace?: DebugIpcTapEvent[]

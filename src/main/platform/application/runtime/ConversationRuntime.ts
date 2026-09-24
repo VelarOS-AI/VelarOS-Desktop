@@ -1,0 +1,684 @@
+import type { ShellEnvironmentApi } from '@velaros-ai/velaros/shell'
+import { createActEventProjector } from '@velaros-ai/velaros/renderer'
+import type { VelarosSession } from '@velaros-ai/velaros'
+import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
+import type { RuntimeNoteRead, RuntimeNoteRetention } from '@velaros-ai/velaros/contracts'
+import { ConversationRequestNotice } from '../../../../shared/conversation/ConversationRequest'
+import { isNotUndefined, Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { BrowserWindow } from 'electron'
+import type { ActPresentation } from '@velaros-ai/velaros/renderer'
+
+import type { ChatSendRequest } from '@velaros/ipc'
+import {
+  ConversationTextNotice,
+  type ConversationTextProjection,
+} from '../../../../shared/conversation/ConversationText'
+import { ConversationExecutionNotice } from '../../../../shared/conversation/ConversationExecution'
+import { ConversationSessionStore } from '../state/ConversationSessionStore'
+
+import { WorkspaceSession } from './WorkspaceSession'
+import { buildHostInstructions, toConversationInput } from '../../domain/rules/ConversationRules'
+import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
+import type { AgentEvent, StreamStatePayload } from '@velaros-ai/agent/protocol'
+import type { CodeRunnerApi } from '@velaros-ai/script'
+import type {
+  ConversationControlOptions,
+  ConversationWorkspaceOptions,
+  ActiveConversationRun,
+  ConversationInput,
+  ConversationSessionEvent,
+  ConversationWorkspaceHandle,
+} from '../../domain/types/ConversationTypes'
+
+/** Desktop 展示流交付端口。 */
+export interface ConversationStreamSink {
+  /** 等待已产生事件持久化与发送。 */
+  flush(): Promise<void>
+  /** 投递产品消息事件。 */
+  handleEvent(event: AgentEvent): void
+  /** 投递产品运行状态。 */
+  handleExecutionState(payload: StreamStatePayload): void
+}
+
+/** Desktop 为当前 Platform 主聊天提供的依赖。 */
+export interface ConversationRuntimeOptions {
+  /** 宿主明确提供执行进程，主聊天不自行选择进程实现。 */
+  runner: CodeRunnerApi
+  /** 应用持有的登录环境，由每个工作区借用。 */
+  environment?: ShellEnvironmentApi
+  /** 产品会话数据根目录。 */
+  dataDir: string
+  /** 按当前请求解析模型与权限。 */
+  configure(
+    request: ChatSendRequest,
+    signal: AbortSignal
+  ): Promise<Pick<ConversationWorkspaceOptions, 'model' | 'sandbox' | 'confirmationMode'>>
+  /** 创建带交付失败回调的产品事件流。 */
+  stream(
+    window: BrowserWindow,
+    sessionId: string,
+    onFailure: (error: unknown) => void
+  ): ConversationStreamSink
+  /** 读取产品会话当前绑定工作区。 */
+  workspace?(sessionId: string): string | undefined
+  /** 注入空闲状态控制会话的资源所有者。 */
+  control?(options: ConversationControlOptions): Promise<ConversationWorkspaceHandle>
+  /** 注入执行会话的资源所有者。 */
+  open?(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle>
+}
+
+/** Desktop 主聊天的 Platform 控制面。 */
+export interface ConversationRuntimeApi {
+  /** 取得指定产品会话的执行端口。 */
+  resolve(sessionId: string): SessionExecutionPort
+  /** 读取当前目标。 */
+  getGoal(sessionId: string): Promise<Nullable<GoalState>>
+  /** 以当前版本执行用户目标操作。 */
+  controlGoal(sessionId: string, input: GoalControl): Promise<GoalState>
+  /** 订阅笔记状态变化并返回退订函数。 */
+  subscribeNotesChanged(listener: (sessionId: string) => void): () => void
+  /** 分页读取工作笔记目录。 */
+  listNotes(
+    sessionId: string,
+    input?: { after?: string; limit?: number }
+  ): ReturnType<VelarosSession['listNotes']>
+  /** 读取指定笔记正文。 */
+  readNote(sessionId: string, input: RuntimeNoteRead): ReturnType<VelarosSession['readNote']>
+  /** 更新笔记驻留状态。 */
+  setNoteResident(
+    sessionId: string,
+    input: RuntimeNoteRetention
+  ): ReturnType<VelarosSession['setNoteResident']>
+  /** 停止会话并删除其 Platform 数据。 */
+  deleteSession(sessionId: string): Promise<void>
+  /** 中断当前运行并等待释放，随后仍可接收新任务。 */
+  cancelAll(): Promise<void>
+  /** 停止全部运行并等待资源释放。 */
+  close(): Promise<void>
+}
+
+/** 将 Desktop 会话控制面接到 Platform；持久上下文和实际执行全部归 Runtime。 */
+export class ConversationRuntime implements ConversationRuntimeApi {
+  private readonly workspace: WorkspaceSession
+  private readonly active = new Map<string, ActiveConversationRun>()
+  private readonly controlOperations = new Map<string, Promise<unknown>>()
+  private readonly notebookListeners = new Set<(sessionId: string) => void>()
+  private readonly deleting = new Set<string>()
+  private closing?: Promise<void>
+  private cancelling?: Promise<void>
+  private readonly storage: ConversationSessionStore
+
+  public constructor(private readonly options: ConversationRuntimeOptions) {
+    this.workspace = new WorkspaceSession(options.runner, options.environment)
+    this.storage = new ConversationSessionStore(options.dataDir)
+  }
+
+  public resolve(sessionId: string): SessionExecutionPort {
+    return {
+      kind: 'agent',
+      capabilities: { guidance: true, contextGovernance: false },
+      submit: (window, request, accepted) => this.submit(window, request, accepted),
+      status: () => this.status(sessionId),
+      pending: (kind) => this.pending(sessionId, kind),
+      input: async (answer) => {
+        const session = this.requireSession(sessionId)
+        const request = (await session.inspect()).pending.find((item) => item.kind === 'input')
+        if (!request) throw new AppError('VALIDATION', '当前会话没有等待回答的问题。')
+        await session.answer({ id: request.id, runId: request.runId, value: answer })
+      },
+      approve: async (input) => {
+        const session = this.requireSession(sessionId)
+        const request = (await session.inspect()).pending.find(
+          (item) => item.kind !== 'input' && item.id === input.confirmationId
+        )
+        if (!request) throw new AppError('VALIDATION', '确认请求已经过期。')
+        await session.answer({ id: request.id, runId: request.runId, value: input.approved })
+      },
+      guidance: async (message, authorization) => {
+        authorization?.assertCurrent()
+        await this.requireSession(sessionId).steer(toConversationInput(message))
+      },
+      cancel: () => this.cancel(sessionId),
+    }
+  }
+
+  public async getGoal(sessionId: string): Promise<Nullable<GoalState>> {
+    return this.withSessionControl(sessionId, (session) => session.getGoal(), null, {
+      readActive: true,
+    })
+  }
+
+  public async controlGoal(sessionId: string, input: GoalControl): Promise<GoalState> {
+    return this.withSessionControl(
+      sessionId,
+      async (session) => {
+        const goal = await session.getGoal()
+        if (!goal) throw new AppError('NOT_FOUND', '当前会话没有目标。')
+        if (input.baseRevision !== goal.revision)
+          throw new AppError('VALIDATION', '目标已变化，请刷新后重试。')
+        return session.controlGoal({ ...input, baseRevision: goal.revision })
+      },
+      undefined,
+      { controlActive: true, stopAfter: input.action !== 'resume' }
+    )
+  }
+
+  private async prepareGoal(
+    session: ConversationWorkspaceHandle['session'],
+    request: ChatSendRequest,
+    objective: string
+  ): Promise<void> {
+    if (!request.executionModes?.includes('goal')) return
+    const goal = await session.getGoal()
+    if ((!goal || ['complete', 'cancelled', 'removed'].includes(goal.status)) && objective.trim()) {
+      await session.updateGoal({ baseRevision: goal?.revision ?? 0, objective })
+    }
+  }
+
+  public subscribeNotesChanged(listener: (sessionId: string) => void): () => void {
+    this.notebookListeners.add(listener)
+    return () => this.notebookListeners.delete(listener)
+  }
+
+  public listNotes(sessionId: string, input: { after?: string; limit?: number } = {}) {
+    return this.withSessionControl(sessionId, (session) => session.listNotes(input), {
+      items: [],
+      nextAfter: null,
+    })
+  }
+
+  public readNote(sessionId: string, input: RuntimeNoteRead) {
+    return this.withSessionControl(sessionId, (session) => session.readNote(input))
+  }
+
+  public async setNoteResident(sessionId: string, input: RuntimeNoteRetention) {
+    const result = await this.withSessionControl(sessionId, (session) =>
+      session.setNoteResident(input)
+    )
+    this.notifyNotesChanged(sessionId)
+    return result
+  }
+
+  private notifyNotesChanged(sessionId: string): void {
+    for (const listener of this.notebookListeners) {
+      try {
+        listener(sessionId)
+      } catch (error) {
+        Log.tag('ConversationSession').warn('笔记刷新通知失败', error)
+      }
+    }
+  }
+
+  private async withSessionControl<T>(
+    sessionId: string,
+    operation: (session: ConversationWorkspaceHandle['session']) => Promise<T>,
+    missing?: T,
+    options: {
+      readActive?: boolean
+      controlActive?: boolean
+      stopAfter?: boolean
+    } = {}
+  ): Promise<T> {
+    if (!sessionId.trim() || this.closing || this.deleting.has(sessionId))
+      throw new AppError('UNAVAILABLE', '会话正在关闭或身份无效。')
+    if (this.active.has(sessionId) && !options.readActive && !options.controlActive)
+      throw new AppError('UNAVAILABLE', '当前会话正在运行，请在本轮结束后查看或整理工作笔记。')
+    const previous = this.controlOperations.get(sessionId)
+    // 队列等待前一操作结算；各操作的成功或失败仍由各自调用者接收。
+    const pending = Promise.allSettled(previous ? [previous] : []).then(async () => {
+      if (this.closing || this.deleting.has(sessionId))
+        throw new AppError('UNAVAILABLE', '会话正在关闭。')
+      const active = this.active.get(sessionId)
+      if (options.controlActive && active) {
+        if (!active.handle) throw new AppError('UNAVAILABLE', '会话正在准备，请稍后再操作目标。')
+        const result = await operation(active.handle.session)
+        if (options.stopAfter) await this.cancel(sessionId)
+        return result
+      }
+      if (options.readActive && active) {
+        return active.handle ? operation(active.handle.session) : (missing as T)
+      }
+      if (!(await this.storage.exists(sessionId))) {
+        if (isNotUndefined(missing)) return missing
+        throw new AppError('NOT_FOUND', '当前会话尚无工作笔记。')
+      }
+      const workspace = await this.storage.resolveWorkspace(this.options.workspace?.(sessionId))
+      const handle = await (
+        this.options.control ?? ((options) => this.workspace.openControl(options))
+      )({
+        sessionId,
+        dataDir: this.storage.path(sessionId),
+        workspace,
+      })
+      try {
+        return await operation(handle.session)
+      } finally {
+        await handle.close()
+      }
+    })
+    this.controlOperations.set(sessionId, pending)
+    try {
+      return await pending
+    } finally {
+      if (this.controlOperations.get(sessionId) === pending)
+        this.controlOperations.delete(sessionId)
+    }
+  }
+
+  public async deleteSession(sessionId: string): Promise<void> {
+    this.deleting.add(sessionId)
+    try {
+      await this.cancel(sessionId)
+      await Promise.allSettled([this.controlOperations.get(sessionId)])
+      await this.storage.delete(sessionId)
+    } finally {
+      this.deleting.delete(sessionId)
+    }
+  }
+
+  public cancelAll(): Promise<void> {
+    if (this.cancelling) return this.cancelling
+    const runs = [...this.active.values()]
+    this.cancelling = Promise.allSettled(runs.map((run) => run.completed))
+      .then(() => undefined)
+      .finally(() => {
+        this.cancelling = undefined
+      })
+    for (const run of runs) {
+      run.controller.abort()
+      run.handle?.session.cancel()
+    }
+    return this.cancelling
+  }
+
+  public close(): Promise<void> {
+    this.closing ??= Promise.resolve().then(async () => {
+      await Promise.allSettled([this.cancelAll(), ...this.controlOperations.values()])
+      this.notebookListeners.clear()
+    })
+    return this.closing
+  }
+
+  private requireSession(sessionId: string): ConversationWorkspaceHandle['session'] {
+    const session = this.active.get(sessionId)?.handle?.session
+    if (!session) throw new AppError('VALIDATION', '当前会话没有活动运行。')
+    return session
+  }
+
+  private submit(
+    window: BrowserWindow,
+    request: ChatSendRequest,
+    onAccepted?: () => void
+  ): ReturnType<SessionExecutionPort['submit']> {
+    if (this.closing || this.cancelling || this.deleting.has(request.sessionId))
+      throw new AppError('VALIDATION', '会话正在关闭。')
+    if (this.controlOperations.has(request.sessionId))
+      throw new AppError('UNAVAILABLE', '工作笔记正在读取或保存，请稍后重试。')
+    if (this.active.has(request.sessionId))
+      throw new AppError('VALIDATION', '当前会话正在运行，请追加引导或先停止。')
+    const message = request.messages.findLast((item) => item.role === 'user')
+    if (!message) throw new AppError('VALIDATION', '没有可发送的用户消息。')
+    const input = toConversationInput(message)
+    let accept!: () => void
+    let reject!: (error: unknown) => void
+    const accepted = new Promise<void>((yes, no) => {
+      accept = yes
+      reject = no
+    })
+    const run: ActiveConversationRun = {
+      controller: new AbortController(),
+      completed: Promise.resolve(),
+    }
+    this.active.set(request.sessionId, run)
+    run.completed = Promise.resolve()
+      .then(() =>
+        this.consume(window, request, input, run, () => {
+          onAccepted?.()
+          accept()
+        })
+      )
+      .catch((error) => {
+        reject(error)
+        throw error
+      })
+      .finally(() => {
+        this.active.delete(request.sessionId)
+        this.notifyNotesChanged(request.sessionId)
+      })
+    // 同时观察两张回执，避免 IPC 尚在等待 accepted 时 completed 的拒绝无人接收。
+    // 返回原始 promise，调用者仍能分别收到准入和执行失败。
+    void Promise.allSettled([accepted, run.completed])
+    return { accepted, completed: run.completed }
+  }
+
+  private async consume(
+    window: BrowserWindow,
+    request: ChatSendRequest,
+    input: ConversationInput,
+    run: ActiveConversationRun,
+    accept: () => void
+  ): Promise<void> {
+    const signal = run.controller.signal
+    const sink = this.options.stream(window, request.sessionId, (error) =>
+      run.controller.abort(error)
+    )
+    const turns = new Set<string>()
+    const executions = new Map<string, string>()
+    let lastTurn: string | undefined
+    let admitted = false
+    let failure: unknown
+    try {
+      signal.throwIfAborted()
+      run.projector = createActEventProjector()
+      const configuration = await this.options.configure(request, signal)
+      run.modelId = 'model' in configuration.model ? configuration.model.model : configuration.model.id
+      signal.throwIfAborted()
+      const dataDir = this.storage.path(request.sessionId)
+      const workspace = await this.storage.resolveWorkspace(
+        request.workspaceRoot?.trim() || undefined
+      )
+      run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
+        ...configuration,
+        sessionId: request.sessionId,
+        workspace,
+        instructions: buildHostInstructions({
+          locale: request.locale,
+          executionModes: request.executionModes,
+        }),
+        dataDir,
+        signal,
+      })
+      signal.throwIfAborted()
+      const session = run.handle.session
+      for await (const event of session.submit(input, signal)) {
+        if (!admitted && event.type === 'input' && event.source === 'submit') {
+          signal.throwIfAborted()
+          accept()
+          admitted = true
+          await this.prepareGoal(session, request, input.text ?? '')
+          signal.throwIfAborted()
+        }
+        if (event.type === 'turn' && !turns.has(event.turnId)) {
+          if (lastTurn) await this.projectTrace(sink, run, lastTurn, executions, false)
+          turns.add(event.turnId)
+          lastTurn = event.turnId
+          await this.projectTrace(sink, run, event.turnId, executions, false)
+        }
+        this.project(sink, run, event)
+      }
+      if (!admitted)
+        throw new AppError('VALIDATION', run.presentation?.failure ?? '会话未接纳本次输入。')
+    } catch (error) {
+      // 错误统一留到资源关闭后通过同一流发出终态。
+      failure = AppError.from(error)
+    } finally {
+      try {
+        for (const turnId of turns) await this.projectTrace(sink, run, turnId, executions, true)
+        if (run.projector) {
+          const previous = run.projector.snapshot()
+          this.projectText(sink, previous, run.projector.finish())
+        }
+      } catch (error) {
+        failure ??= AppError.from(error)
+      }
+      try {
+        await run.handle?.close()
+      } catch (error) {
+        failure ??= AppError.from(error)
+      } finally {
+        run.handle = undefined
+      }
+    }
+    if (
+      failure ||
+      run.presentation?.failure ||
+      ['failed', 'context_blocked', 'needs_reconcile'].includes(run.presentation?.status ?? '')
+    ) {
+      const message = AppError.getMessage(
+        failure ?? run.presentation?.failure ?? run.presentation?.status
+      )
+      sink.handleExecutionState(
+        signal.aborted
+          ? { kind: 'aborted', message: '运行已停止。', executionId: request.sessionId }
+          : { kind: 'error', message }
+      )
+      await sink.flush()
+      if (!admitted) throw failure ?? new AppError('VALIDATION', message)
+      return
+    }
+    if (signal.aborted || run.presentation?.status === 'cancelled')
+      sink.handleExecutionState({
+        kind: 'aborted',
+        message: '运行已停止。',
+        executionId: request.sessionId,
+      })
+    else if (run.presentation?.status === 'completed') sink.handleExecutionState({ kind: 'done' })
+    else
+      sink.handleExecutionState({
+        kind: 'aborted',
+        message: '任务等待新的输入。',
+        executionId: request.sessionId,
+      })
+    await sink.flush()
+  }
+
+  private text(sink: ConversationStreamSink, payload: ConversationTextProjection): void {
+    sink.handleEvent({ type: 'notice', kind: ConversationTextNotice, payload })
+  }
+
+  /** 在请求封存、回合边界和关闭前读取追踪；观察失败不改变已发生的执行结果。 */
+  private async projectTrace(
+    sink: ConversationStreamSink,
+    run: ActiveConversationRun,
+    turnId: string,
+    delivered: Map<string, string>,
+    final: boolean
+  ): Promise<void> {
+    const session = run.handle?.session
+    if (!session) return
+    try {
+      const trace = await session.trace(turnId)
+      if (trace.requestSummary) {
+        const id = `conversation:request:${session.id}:${turnId}`
+        if (!delivered.has(id)) {
+          sink.handleEvent({
+            type: 'notice',
+            kind: ConversationRequestNotice,
+            payload: {
+              id,
+              turn: trace.turn + 1,
+              repair: trace.repair,
+              summary: trace.requestSummary,
+            },
+          })
+          delivered.set(id, trace.requestSummary.fingerprint)
+        }
+      }
+      if (final && trace.gaps?.length)
+        this.text(sink, {
+          id: `conversation:trace-gaps:${turnId}`,
+          phase: 'accepted',
+          text: '部分执行证据缺失，当前记录可能不完整。',
+        })
+      for (const invocation of trace.invocations) {
+        const id = `conversation:execution:${session.id}:${invocation.id}`
+        const payload = { id, summary: invocation.summary }
+        const fingerprint = JSON.stringify(payload)
+        if (delivered.get(id) === fingerprint) continue
+        sink.handleEvent({ type: 'notice', kind: ConversationExecutionNotice, payload })
+        delivered.set(id, fingerprint)
+      }
+    } catch (error) {
+      Log.tag('ConversationTrace').warn('执行记录读取失败', {
+        turnId,
+        error: AppError.getMessage(error),
+      })
+      if (final)
+        this.text(sink, {
+          id: `conversation:trace-error:${turnId}`,
+          phase: 'accepted',
+          text: '部分执行记录暂时无法读取。',
+        })
+    }
+  }
+
+  private project(
+    sink: ConversationStreamSink,
+    run: ActiveConversationRun,
+    event: ConversationSessionEvent
+  ): void {
+    const previous = run.projector?.snapshot()
+    const prior = previous?.runs[event.runId]
+    if (run.projector && previous) {
+      const next = run.projector.applyLive(event)
+      run.presentation = next.runs[event.runId]
+      this.projectText(sink, previous, next)
+    }
+    switch (event.type) {
+      case 'input-applied':
+        if (event.inputId)
+          sink.handleExecutionState({ kind: 'input-applied', inputId: event.inputId })
+        break
+      case 'turn':
+        if (run.presentation?.turn === prior?.turn) break
+        sink.handleExecutionState({ kind: 'turn-start', turn: run.presentation?.turn ?? 0 })
+        break
+      case 'accepted':
+        if (run.presentation?.messages.length === prior?.messages.length) break
+        sink.handleExecutionState({ kind: 'turn-end', turn: run.presentation?.turn ?? 0 })
+        break
+      case 'interaction':
+        sink.handleExecutionState(
+          event.request.kind === 'input'
+            ? { kind: 'awaiting-input', executionId: event.runId, question: event.request.message }
+            : {
+                kind: 'awaiting-confirmation',
+                executionId: event.runId,
+                confirmationMessage: event.request.message,
+                confirmationId: event.request.id,
+              }
+        )
+        break
+      case 'answer':
+        sink.handleExecutionState({ kind: 'phase', teamPhase: 'executing' })
+        break
+      case 'state':
+        if (event.status === 'thinking' || event.status === 'executing')
+          sink.handleExecutionState({
+            kind: 'phase',
+            teamPhase: event.status === 'thinking' ? 'researching' : 'executing',
+          })
+        break
+      case 'usage':
+        sink.handleExecutionState({
+          kind: 'usage-telemetry',
+          timestamp: Date.now(),
+          turn: run.presentation?.turn ?? 0,
+          model: run.modelId ?? '',
+          inputTokens: event.inputTokens,
+          outputTokens: event.outputTokens,
+          totalTokens: event.inputTokens + event.outputTokens,
+          reasoningTokens: null,
+          source: 'provider',
+          confidence: 'high',
+        })
+        break
+    }
+  }
+
+  /** 将 Platform 展示快照映射为 Desktop 消息身份，不自行解释正文接纳或拼接增量。 */
+  private projectText(
+    sink: ConversationStreamSink,
+    previous: ActPresentation,
+    next: ActPresentation
+  ): void {
+    for (const [runId, current] of Object.entries(next.runs)) {
+      const prior = previous.runs[runId]
+      if (
+        prior?.preview &&
+        (!current.preview || current.turnId !== prior.turnId) &&
+        !current.messages.some((message) => message.turnId === prior.turnId)
+      )
+        this.text(sink, {
+          id: `conversation:${runId}:${prior.turnId}`,
+          phase: 'rejected',
+          text: '',
+        })
+      if (
+        current.preview &&
+        (current.preview !== prior?.preview || current.turnId !== prior?.turnId)
+      )
+        this.text(sink, {
+          id: `conversation:${runId}:${current.turnId}`,
+          phase: 'preview',
+          text: current.preview,
+        })
+      for (const message of current.messages) {
+        if (prior?.messages.some((item) => item.turnId === message.turnId)) continue
+        this.text(sink, {
+          id: `conversation:${runId}:${message.turnId}`,
+          phase: 'accepted',
+          text: message.text,
+        })
+      }
+    }
+  }
+
+  private async status(sessionId: string): ReturnType<SessionExecutionPort['status']> {
+    const run = this.active.get(sessionId)
+    const pending = (await run?.handle?.session.inspect())?.pending ?? []
+    const hasPendingConfirmation = pending.some((item) => item.kind !== 'input')
+    const hasPendingInput = pending.some((item) => item.kind === 'input')
+    return {
+      hasPendingConfirmation,
+      hasPendingInput,
+      running: !!run,
+      pendingPrompt: pending.length > 0,
+      cancelRequested: !!run?.controller.signal.aborted,
+      cancellable: !!run,
+      queuedInputs: run?.presentation?.queuedInputIds.length ?? 0,
+      backgroundJobs: 0,
+    }
+  }
+
+  private async pending(
+    sessionId: string,
+    kind: 'input' | 'confirmation'
+  ): ReturnType<SessionExecutionPort['pending']> {
+    const session = this.active.get(sessionId)?.handle?.session
+    const request = (await session?.inspect())?.pending.find((item) =>
+      kind === 'input' ? item.kind === 'input' : item.kind !== 'input'
+    )
+    if (!request) return { available: false }
+    return {
+      available: true,
+      interaction:
+        kind === 'input'
+          ? { kind, executionId: request.runId, question: request.message }
+          : {
+              kind,
+              executionId: request.runId,
+              confirmationId: request.id,
+              message: request.message,
+            },
+    }
+  }
+
+  private async cancel(sessionId: string): ReturnType<SessionExecutionPort['cancel']> {
+    const run = this.active.get(sessionId)
+    if (!run) return { aborted: false }
+    run.controller.abort()
+    run.handle?.session.cancel()
+    // 取消等待资源结算；执行失败由聊天终态及原 completed 回执交付。
+    await Promise.allSettled([run.completed])
+    return { aborted: true, retainedInputIds: [...(run.presentation?.retainedInputIds ?? [])] }
+  }
+}
+
+/** 创建 Desktop 主聊天的 Platform 会话控制面。 */
+export function createConversationRuntime(
+  options: ConversationRuntimeOptions
+): ConversationRuntimeApi {
+  return new ConversationRuntime(options)
+}

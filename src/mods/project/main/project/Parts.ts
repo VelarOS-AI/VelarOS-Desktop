@@ -1,5 +1,4 @@
-import { CommandHelper } from '@main/host/commands/CommandHelper'
-import { systemCommandJournalStore } from '@main/host/commands/Journal'
+import { systemCommandJournalStore } from '@main/kernel/commands/Journal'
 
 import { CommandRunner } from './CommandRunner'
 import { DirectoryListing } from './DirectoryListing'
@@ -18,13 +17,12 @@ interface ProjectSurfaceParts {
 function createProjectSurfaceParts(): ProjectSurfaceParts {
   const paths = new PathResolver()
   const entries = new DirectoryEntries(paths)
-  const commandHelper = new CommandHelper()
 
   return {
     directories: new DirectoryListing(paths, entries),
     files: new ProjectFileReader(paths),
     search: new SearchIndex(paths, entries),
-    commands: new CommandRunner(paths, commandHelper, systemCommandJournalStore),
+    commands: new CommandRunner(paths, systemCommandJournalStore),
   }
 }
 

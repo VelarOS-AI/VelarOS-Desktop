@@ -40,7 +40,7 @@ describe('RendererModelBoundaryCheck', () => {
   it('rejects renderer imports from the Node-only Model entry', async () => {
     const repositoryRoot = await createFixture({
       rendererSource:
-        "import { ProviderScriptRegistry } from '@velaros-ai/model/node'\nvoid ProviderScriptRegistry\n",
+        "import { ProviderScriptRegistryApi } from '@velaros-ai/model'\nvoid ProviderScriptRegistryApi\n",
     })
 
     await assert.rejects(
@@ -55,7 +55,7 @@ describe('RendererModelBoundaryCheck', () => {
 
   it('rejects side-effect imports from a Node-only Model subpath', async () => {
     const repositoryRoot = await createFixture({
-      rendererSource: "import '@velaros-ai/model/node'\n",
+      rendererSource: "import '@velaros-ai/model'\n",
     })
 
     await assert.rejects(
@@ -137,7 +137,7 @@ async function createFixture({
     writeFile(join(packageRoot, 'index.js'), 'export const legacyRootValue = true\n'),
     writeFile(join(packageRoot, 'catalog.js'), catalogSource),
     writeFile(join(packageRoot, 'contracts.js'), contractsSource),
-    writeFile(join(packageRoot, 'node.js'), 'export class ProviderScriptRegistry {}\n'),
+    writeFile(join(packageRoot, 'node.js'), 'export class ProviderScriptRegistryApi {}\n'),
     writeFile(join(repositoryRoot, 'renderer/index.ts'), rendererSource),
   ])
   return repositoryRoot

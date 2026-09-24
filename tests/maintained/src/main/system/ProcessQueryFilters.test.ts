@@ -16,7 +16,7 @@ import type { RendererIpcMethodTable } from '@velaros/ipc'
 import { SystemToolContext } from '@mods/system/main/context/SystemTools'
 import { applyOpenPortQuery } from '@mods/system/main/storage/process/Ports'
 import { applyProcessQuery } from '@mods/system/main/storage/process/Processes'
-import { BackgroundTasks } from '@main/host/commands/BackgroundTasks'
+import { BackgroundTasks } from '@main/kernel/commands/BackgroundTasks'
 
 function processRow(input: {
   pid: number

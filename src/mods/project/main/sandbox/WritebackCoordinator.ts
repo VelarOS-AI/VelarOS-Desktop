@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
 import { isEmpty, toNullable } from '@velaros-ai/core'
@@ -9,19 +11,15 @@ import type {
   ProjectWritebackResult,
 } from '@velaros-ai/project'
 
-import {
-  storagePathExistsSync,
-  writeStorageTextFile,
-} from '../../../../main/storage/core/FileSystem'
-import { KeyedSerialQueue } from '../../../../main/storage/core/SerialQueue'
-import { withTempScratchDir } from '../../../../main/storage/core/TempScratch'
+import { createKeyedSerialQueue } from '@velaros-ai/core/utils/KeyedSerialQueue'
+import { withProjectTemporaryDirectory } from '../storage/temporaryDirectory'
 import { GitShadowSnapshotEngine } from '../snapshot/GitShadowSnapshotEngine'
 
 import { ProjectSandboxGit } from './Git'
 import { type ProjectSandboxService } from './Service'
 
 class ProjectWritebackCoordinator {
-  private readonly queues = new KeyedSerialQueue()
+  private readonly queues = createKeyedSerialQueue()
 
   constructor(
     private readonly sandboxService: ProjectSandboxService,
@@ -135,15 +133,15 @@ class ProjectWritebackCoordinator {
 
   private async hashSourcePath(root: string, path: string): Promise<Nullable<string>> {
     const absolutePath = resolve(root, path)
-    if (!storagePathExistsSync(absolutePath)) return null
+    if (!existsSync(absolutePath)) return null
     const out = await this.git.tryRun(root, ['hash-object', '--no-filters', '--', path])
     return out?.trim() || null
   }
 
   private async applyDiff(root: string, diff: string): Promise<void> {
-    await withTempScratchDir('velaros-sandbox-patch-', async (dir) => {
+    await withProjectTemporaryDirectory('velaros-sandbox-patch-', async (dir) => {
       const patchPath = join(dir, 'changes.patch')
-      await writeStorageTextFile(patchPath, diff)
+      await writeFile(patchPath, diff)
       await this.git.run(root, ['apply', '--binary', '--whitespace=nowarn', patchPath])
     })
   }

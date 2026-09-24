@@ -1,7 +1,7 @@
 import { AppError } from '@velaros-ai/core/error'
 
 import { DesktopBuildTimeBundledModCatalogEntries } from '../composition/buildTimeMods/main'
-import type { DesktopBundledAgentModDefinition } from '../main/storage/kernel/AgentModPackStore'
+import type { DesktopBundledAgentModDefinition } from '../main/kernel/storage/AgentModPackStore'
 import {
   type DesktopConfigurableBundledModId,
   DesktopConfigurableBundledModIds,
@@ -9,13 +9,11 @@ import {
 } from '../shared/mods/DesktopModReleaseProfile'
 
 import { BrowserModId, createBrowserBundledModDefinition } from './browser'
-import { createFlaggedTasksBundledModDefinition, FlaggedTasksModId } from './flagged-tasks'
 import { DesktopOfficialModIds } from './identityCatalog'
 import { createImageGenerationBundledModDefinition, ImageGenerationModId } from './image-generation'
 import { createMemoryBundledModDefinition, MemoryModId } from './memory'
 import { createOfficeBundledModDefinition, OfficeModId } from './office'
 import { createProjectBundledModDefinition, ProjectModId } from './project'
-import { createScheduledTasksBundledModDefinition, ScheduledTasksModId } from './scheduled-tasks'
 import { createSystemBundledModDefinition, SystemModId } from './system'
 import { createVideoGenerationBundledModDefinition, VideoGenerationModId } from './video-generation'
 import { createWebSearchBundledModDefinition, WebSearchModId } from './web-search'
@@ -62,21 +60,15 @@ const RequiredBundledModCatalog = Object.freeze([
     releasePolicy: 'required',
   },
   {
-    id: FlaggedTasksModId,
-    createDefinition: createFlaggedTasksBundledModDefinition,
-    releasePolicy: 'release-configurable',
-    // 停用后建议任务工具与结果卡一起退场。
+    id: BrowserModId,
+    createDefinition: createBrowserBundledModDefinition,
+    releasePolicy: 'required',
   },
   {
     id: MemoryModId,
     createDefinition: createMemoryBundledModDefinition,
     releasePolicy: 'required',
     // 停用后不再向 Agent 与设置页暴露记忆能力，已存数据保留。
-  },
-  {
-    id: BrowserModId,
-    createDefinition: createBrowserBundledModDefinition,
-    releasePolicy: 'required',
   },
   {
     id: OfficeModId,
@@ -101,11 +93,6 @@ const RequiredBundledModCatalog = Object.freeze([
     createDefinition: createVideoGenerationBundledModDefinition,
     releasePolicy: 'release-configurable',
     // 视频生成同样是外部计费服务，不属于宿主内部基础设施。
-  },
-  {
-    id: ScheduledTasksModId,
-    createDefinition: createScheduledTasksBundledModDefinition,
-    releasePolicy: 'release-configurable',
   },
 ] satisfies readonly DesktopBundledModCatalogEntry[])
 
@@ -139,10 +126,6 @@ export interface DesktopBundledAgentModSelection {
   readonly optionalBundledModIds: ReadonlySet<string>
   /** 正式版不随包、需要从远端 Mod 市场安装的官方 Mod。 */
   readonly marketModIds: ReadonlySet<string>
-  /** 需要接宿主端口的 Mod 身份也由同一个 catalog selection 提供，Composition 不另列名单。 */
-  readonly serviceModIds: Readonly<{
-    scheduledTasks: typeof ScheduledTasksModId
-  }>
 }
 
 /**
@@ -180,8 +163,5 @@ export function createDesktopBundledAgentModSelection(options: {
     bundledModIds: includedEntries.map(({ id }) => id),
     optionalBundledModIds: new Set(includedEntries.map(({ id }) => id)),
     marketModIds: new Set(marketIds),
-    serviceModIds: Object.freeze({
-      scheduledTasks: ScheduledTasksModId,
-    }),
   })
 }

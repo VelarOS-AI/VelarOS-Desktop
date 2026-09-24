@@ -25,13 +25,12 @@ import {
  */
 function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
   return {
-    thinkingTranslation: { provider: 'chat-config', model: '', enabled: false },
-    gitCommitMessage: { provider: 'chat-config', model: '' },
-    subAgentGuidanceRelay: { provider: 'chat-config', model: '' },
-    sessionHandoffBrief: { provider: 'chat-config', model: '' },
-    chatSuggestions: { provider: 'chat-config', model: '', enabled: false },
-    webAgentDispatch: { provider: 'chat-config', model: '' },
-    editorTabCompletion: { provider: 'chat-config', model: '' },
+    thinkingTranslation: { provider: '', model: '', enabled: false },
+    gitCommitMessage: { provider: '', model: '' },
+    subAgentGuidanceRelay: { provider: '', model: '' },
+    chatSuggestions: { provider: '', model: '', enabled: false },
+    webAgentDispatch: { provider: '', model: '' },
+    editorTabCompletion: { provider: '', model: '' },
   }
 }
 
@@ -48,13 +47,9 @@ export const DefaultChatConfig: ChatConfig = {
 
 export const DefaultSystemConfig: SystemConfig = {
   thinkingDepth: 'balanced',
-  sessionLedgerRead: 'verify',
-  disabledToolNames: [],
-  prompt: { segmentOverrides: [] },
   providerRuntimeConfigs: createDesktopDefaultProviderRuntimeConfigs(),
   openRouter: { useFreeModelsForDebug: false },
-  knowledgeEmbedding: { provider: 'auto', model: '' },
-  contextSummarizer: { provider: 'chat-config', model: '' },
+  memoryEmbedding: { provider: 'auto', model: '' },
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
   appResourcePlugins: { disabled: [] },
   memory: {
@@ -81,9 +76,6 @@ export const DefaultSystemConfig: SystemConfig = {
     systemNotificationsPermissionStatus: 'unknown',
     permissionConfirmationMode: 'standard-open',
   },
-  // 空对象 = 全部吃 agent 包 `resolveContextGovernanceConfig` 的默认值。
-  // 刻意不在壳里复制一份阈值：默认值单源在治理器那一侧（见 SystemContextGovernanceConfig 注释）。
-  contextGovernance: {},
   mcpServers: [],
 }
 

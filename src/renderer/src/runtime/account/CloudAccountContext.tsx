@@ -302,7 +302,7 @@ export function CloudAccountProvider({
               snapshot: {
                 ...current.snapshot,
                 managedModel:
-                  managedModel.providerId === 'velar'
+                  managedModel.providerId === 'velaros'
                     ? managedModel
                     : current.snapshot.managedModel,
                 managedModels: current.snapshot.managedModels?.map((config) =>

@@ -1,3 +1,4 @@
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { homedir, platform } from 'node:os'
 import { extname, join, relative, resolve } from 'node:path'
@@ -14,7 +15,6 @@ import {
   type SystemGlobalSearchResult,
   type SystemSearchIgnorePolicy,
 } from '@velaros-ai/system'
-import { currentSystemPlatform as platformCompatibility } from '@velaros-ai/system'
 
 const MAX_SEARCH_FILE_BYTES = 1024 * 1024
 const DEFAULT_LIMIT = 60

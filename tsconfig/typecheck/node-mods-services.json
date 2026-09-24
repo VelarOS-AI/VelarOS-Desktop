@@ -28,5 +28,6 @@
     "../../src/mods/system/**",
     "../../src/plugins/chatgpt/**",
     "../../src/mods/**/renderer/**"
-  ]
+  ],
+  "files": ["../../src/mods/scheduled-tasks/index.ts", "../../src/mods/flagged-tasks/index.ts"]
 }

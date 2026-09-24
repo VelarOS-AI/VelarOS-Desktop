@@ -25,7 +25,7 @@ interface ProbeResult {
 function createProbe() {
   const root = mkdtempSync(join(tmpdir(), 'velaros-dataroot-lock-test-'))
   const children: ChildProcess[] = []
-  const start = (mode = 'hold', group?: string, driver: 'bun' | 'headless' | 'native' = 'bun') => {
+  const start = (mode = 'hold', group?: string, driver: 'bun' | 'builtin' | 'native' = 'bun') => {
     const child = spawn(driver === 'bun' ? process.execPath : 'node', [driver === 'bun' ? fixture : join(import.meta.dirname, 'fixtures/dataRootLockNativeProcess.mjs')], {
       env: { ...process.env, VELAR_LOCK_PROBE_ROOT: root, VELAR_LOCK_PROBE_MODE: mode, VELAR_LOCK_PROBE_GROUP: group, VELAR_LOCK_PROBE_DRIVER: driver },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -112,24 +112,24 @@ void test('simultaneous nonblocking attempts never admit two writers and allow a
   } finally { await probe.cleanup() }
 })
 
-void test('headless Node SQLite and the Desktop native driver share exclusion and exit recovery', async () => {
+void test('builtin Node SQLite and the Desktop native driver share exclusion and exit recovery', async () => {
   const probe = createProbe()
   try {
     mkdirSync(join(probe.root, 'run'))
     const desktop = probe.start('hold', undefined, 'native')
     assert.equal((await desktop.result()).acquired, true)
-    const headlessBlocked = probe.start('once', undefined, 'headless')
-    assert.equal((await headlessBlocked.result()).error?.code, 'SQLITE_BUSY')
-    await headlessBlocked.settled
+    const builtinBlocked = probe.start('once', undefined, 'builtin')
+    assert.equal((await builtinBlocked.result()).acquired, false)
+    await builtinBlocked.settled
     desktop.child.kill('SIGKILL')
     await desktop.settled
-    const headless = probe.start('hold', undefined, 'headless')
-    assert.equal((await headless.result()).acquired, true)
+    const builtin = probe.start('hold', undefined, 'builtin')
+    assert.equal((await builtin.result()).acquired, true)
     const desktopBlocked = probe.start('once', undefined, 'native')
-    assert.equal((await desktopBlocked.result()).error?.code, 'SQLITE_BUSY')
+    assert.equal((await desktopBlocked.result()).acquired, false)
     await desktopBlocked.settled
-    headless.child.kill('SIGKILL')
-    await headless.settled
+    builtin.child.kill('SIGKILL')
+    await builtin.settled
     const recovered = probe.start('once', undefined, 'native')
     assert.equal((await recovered.result()).acquired, true)
     await recovered.settled
@@ -158,7 +158,7 @@ void test('lock errors fail closed and a failed metadata commit releases its OS 
   const probe = createProbe()
   try {
     const failure = probe.start('write-failure')
-    assert.match((await failure.result()).error?.message ?? '', /metadata write failure/u)
+    assert.match((await failure.result()).error?.message ?? '', /EISDIR|ENOTDIR|EEXIST/u)
     await failure.settled
     const next = probe.start('once')
     assert.equal((await next.result()).acquired, true)
@@ -173,18 +173,17 @@ void test('lock errors fail closed and a failed metadata commit releases its OS 
   } finally { await probe.cleanup() }
 })
 
-void test('an already-running legacy holder is respected after acquiring the new OS lock', async () => {
+void test('diagnostic metadata cannot block an available OS lock even when its PID is alive', async () => {
   const probe = createProbe()
   try {
     mkdirSync(join(probe.root, 'run'))
     writeFileSync(join(probe.root, 'run/velaros.lock'), JSON.stringify({
-      pid: process.pid, version: 'legacy', startedAt: 'earlier',
+      pid: process.pid, version: 'diagnostic', startedAt: 'earlier', ownerId: 'prior-owner',
     }))
     const child = probe.start('once')
     const result = await child.result()
     await child.settled
-    assert.equal(result.acquired, false)
-    assert.equal(result.heldBy?.pid, process.pid)
-    assert.equal(JSON.parse(readFileSync(join(probe.root, 'run/velaros.lock'), 'utf8')).pid, process.pid)
+    assert.equal(result.acquired, true)
+    assert.equal(existsSync(join(probe.root, 'run/velaros.lock')), false)
   } finally { await probe.cleanup() }
 })

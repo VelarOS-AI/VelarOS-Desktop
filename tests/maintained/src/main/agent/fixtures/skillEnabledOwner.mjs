@@ -12,7 +12,7 @@ const broadcasts = []
 
 // IPC 与 Electron 替身仅驻留本子进程；来源裁决、技能存储和模型目录均运行实际类。
 mock.module('electron', () => ({ dialog: {}, shell: {} }))
-mock.module(resolve(repository, 'src/main/ipc/Base.ts'), () => ({
+mock.module(resolve(repository, 'src/main/platform/adapters/ipc/IpcEndpoint.ts'), () => ({
   IpcEndpoint: class {
     register() {
       this.registerHandlers()
@@ -22,7 +22,7 @@ mock.module(resolve(repository, 'src/main/ipc/Base.ts'), () => ({
     }
   },
 }))
-mock.module(resolve(repository, 'src/main/ipc/TypedIpc.ts'), () => ({
+mock.module(resolve(repository, 'src/main/platform/adapters/ipc/IpcTransport.ts'), () => ({
   typedIpc: {
     renderer: { broadcast: (channel, payload) => broadcasts.push({ channel, payload }) },
   },

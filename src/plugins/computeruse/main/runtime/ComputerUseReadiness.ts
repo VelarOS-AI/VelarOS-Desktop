@@ -1,12 +1,12 @@
 import { createRequire } from 'node:module'
 
-import { computerHelperResolver } from '@velaros-ai/computer/runtime'
+import { computerHelperLocator } from '@main/platform/bootstrap/assembly/SharedResources'
 
-const require = createRequire(typeof __filename === 'string' ? __filename : import.meta.url)
+const require = createRequire(import.meta.url)
 
 /** 插件资源、系统权限二者都就绪时，Computer Use 工具才进入本轮工具面。 */
 export function isComputerUseRuntimeReady(): boolean {
-  if (!computerHelperResolver.resolve()) return false
+  if (!computerHelperLocator.resolve()) return false
   return isDesktopPermissionsGranted()
 }
 

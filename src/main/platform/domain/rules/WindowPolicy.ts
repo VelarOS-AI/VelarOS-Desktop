@@ -1,0 +1,244 @@
+import { toNullable } from '@velaros-ai/core'
+import type { RuntimePlatform } from '@velaros-ai/core/platform/contracts'
+import {
+  BrowserChatPopoutWindowFrameName,
+  ChatCommandConsoleWindowFrameName,
+  isLinkedChatPopoutWindowFrameName,
+} from '@shared/constants/windows'
+
+/**
+ * `shell.openExternal` 的协议白名单。
+ *
+ * openExternal 是把 URL 原样交给操作系统的默认处理器：没有白名单意味着渲染进程触发的
+ * `window.open` 能唤起任意已注册 scheme（Windows 的 `ms-msdt:` / `search-ms:` 一系、
+ * macOS 上任何第三方 App 注册的自定义协议），或者用 `file:` 以默认程序打开本地文件。
+ * 这里只放行真正需要交给浏览器 / 邮件客户端的那几种。
+ */
+const AllowedExternalProtocols = new Set(['http:', 'https:', 'mailto:'])
+
+/**
+ * 解析并校验准备交给系统打开的外部 URL。
+ *
+ * 返回归一化后的 URL 字符串；不可解析或协议不在白名单时返回 null——调用方必须据此拒绝打开，
+ * 不允许回退到原始字符串。
+ */
+function resolveAllowedExternalUrl(rawUrl: string): Nullable<string> {
+  if (!URL.canParse(rawUrl)) return null
+  const parsed = new URL(rawUrl)
+
+  if (!AllowedExternalProtocols.has(parsed.protocol)) return null
+  return parsed.toString()
+}
+
+export { resolveAllowedExternalUrl }
+
+type ManagedWindowFrameOptions = Pick<
+  Electron.BrowserWindowConstructorOptions,
+  'autoHideMenuBar' | 'titleBarStyle'
+>
+
+/**
+ * macOS 的交通灯需要 hiddenInset；Windows/Linux 应保留各自的原生标题栏与
+ * 最小化/最大化/关闭按钮，同时自动隐藏 Electron 默认菜单栏，避免顶部出现双层导航。
+ * Alt 仍可临时唤出原生菜单。未识别的平台也走保守的原生边框策略。
+ */
+export function resolveManagedWindowFrameOptions(
+  platform: RuntimePlatform
+): ManagedWindowFrameOptions {
+  return platform === 'darwin' ? { titleBarStyle: 'hiddenInset' } : { autoHideMenuBar: true }
+}
+
+type VelarWindowKind = 'main' | 'browser-preview'
+
+interface VelarWindowIdentity {
+  kind: VelarWindowKind
+}
+
+/** Hook 命令只发送到登记为主窗口的宿主。 */
+function selectHookTargetWindow<W>(input: {
+  windows: readonly W[]
+  identityOf: (window: W) => Nullable<VelarWindowIdentity>
+}): Nullable<W> {
+  const { windows, identityOf } = input
+  return toNullable(windows.find((window) => identityOf(window)?.kind === 'main'))
+}
+
+export { selectHookTargetWindow }
+export type { VelarWindowIdentity, VelarWindowKind }
+
+type InternalPopoutWindowKind = 'linked-chat' | 'command-console'
+
+/**
+ * `window.open` 的内部放行名单。
+ *
+ * 这里只认受限的 linked-chat 命名空间或固定命令台 frameName，并且初始地址必须是
+ * about:blank；业务内容由现有 renderer 通过 portal 写入，任意 URL 即使冒用 frameName
+ * 也必须继续交给外部导航策略。
+ */
+function resolveInternalPopoutWindowKind(input: {
+  frameName: string
+  url: string
+}): Nullable<InternalPopoutWindowKind> {
+  if (input.url !== 'about:blank') return null
+  if (input.frameName === BrowserChatPopoutWindowFrameName) return 'linked-chat'
+  if (isLinkedChatPopoutWindowFrameName(input.frameName)) return 'linked-chat'
+  if (input.frameName === ChatCommandConsoleWindowFrameName) return 'command-console'
+  return null
+}
+
+export { resolveInternalPopoutWindowKind }
+export type { InternalPopoutWindowKind }
+
+interface BrowserPreviewWorkArea {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+interface BrowserPreviewWindowBounds extends BrowserPreviewWorkArea {}
+
+const BrowserPreviewWindowDefaultSize = { width: 320, height: 180 } as const
+export const BrowserPreviewWindowMinimumSize = { width: 240, height: 135 } as const
+export const BrowserPreviewWindowChromeHeight = 0
+
+/** 与浏览器 viewport 工具当前允许的 320×2160 到 3840×240 范围保持一致。 */
+const BrowserPreviewViewportAspectRatioRange = {
+  minimum: 320 / 2160,
+  maximum: 3840 / 240,
+} as const
+
+const BrowserPreviewWindowMargin = 24
+const BrowserPreviewWindowCascadeStep = 24
+const BrowserPreviewWindowMaxCascadeIndex = 5
+const BrowserPreviewWindowMinimumPageShortEdge = 135
+
+function clamp(value: number, minimum: number, maximum: number): number {
+  return Math.min(Math.max(value, minimum), maximum)
+}
+
+export function normalizeBrowserPreviewAspectRatio(aspectRatio: number): number {
+  if (!Number.isFinite(aspectRatio) || aspectRatio <= 0) return 16 / 9
+  return clamp(
+    aspectRatio,
+    BrowserPreviewViewportAspectRatioRange.minimum,
+    BrowserPreviewViewportAspectRatioRange.maximum
+  )
+}
+
+/**
+ * 最小尺寸跟随页面比例变化。普通比例保留可读的短边；极端比例则优先保证窗口能完整落在屏幕内，
+ * 而不是再次篡改页面比例。
+ */
+export function computeBrowserPreviewWindowMinimumSize({
+  workArea,
+  aspectRatio,
+}: {
+  workArea: BrowserPreviewWorkArea
+  aspectRatio: number
+}): Pick<BrowserPreviewWindowBounds, 'width' | 'height'> {
+  const safeRatio = normalizeBrowserPreviewAspectRatio(aspectRatio)
+  const maximumWidth = Math.max(1, workArea.width - BrowserPreviewWindowMargin * 2)
+  const maximumHeight = Math.max(1, workArea.height - BrowserPreviewWindowMargin * 2)
+  const maximumPageHeight = Math.max(1, maximumHeight - BrowserPreviewWindowChromeHeight)
+
+  if (safeRatio >= 1) {
+    const pageHeight = Math.min(
+      BrowserPreviewWindowMinimumPageShortEdge,
+      maximumPageHeight,
+      maximumWidth / safeRatio
+    )
+    return {
+      width: clamp(Math.round(pageHeight * safeRatio), 1, maximumWidth),
+      height: clamp(Math.round(pageHeight + BrowserPreviewWindowChromeHeight), 1, maximumHeight),
+    }
+  }
+
+  const pageWidth = Math.min(
+    BrowserPreviewWindowMinimumPageShortEdge,
+    maximumWidth,
+    maximumPageHeight * safeRatio
+  )
+  return {
+    width: clamp(Math.round(pageWidth), 1, maximumWidth),
+    height: clamp(
+      Math.round(pageWidth / safeRatio + BrowserPreviewWindowChromeHeight),
+      1,
+      maximumHeight
+    ),
+  }
+}
+
+/** 新画中画窗口从屏幕右下角向左上角逐级错位，天然形成可点击的叠放边缘。 */
+export function computeBrowserPreviewWindowBounds(
+  workArea: BrowserPreviewWorkArea,
+  openWindowCount: number
+): BrowserPreviewWindowBounds {
+  const availableWidth = Math.max(1, workArea.width - BrowserPreviewWindowMargin * 2)
+  const availableHeight = Math.max(1, workArea.height - BrowserPreviewWindowMargin * 2)
+  const width = Math.min(BrowserPreviewWindowDefaultSize.width, availableWidth)
+  const height = Math.min(BrowserPreviewWindowDefaultSize.height, availableHeight)
+  const cascadeIndex = Math.max(0, openWindowCount) % (BrowserPreviewWindowMaxCascadeIndex + 1)
+  const requestedOffset = cascadeIndex * BrowserPreviewWindowCascadeStep
+  const maximumOffset = Math.max(
+    0,
+    Math.min(
+      workArea.width - width - BrowserPreviewWindowMargin,
+      workArea.height - height - BrowserPreviewWindowMargin
+    )
+  )
+  const offset = Math.min(requestedOffset, maximumOffset)
+
+  return {
+    x: workArea.x + workArea.width - width - BrowserPreviewWindowMargin - offset,
+    y: workArea.y + workArea.height - height - BrowserPreviewWindowMargin - offset,
+    width,
+    height,
+  }
+}
+
+/** 保持窗口中心点附近不跳屏，并把自动比例变化后的窗口完整约束在当前屏幕内。 */
+export function fitBrowserPreviewWindowToAspectRatio({
+  bounds,
+  workArea,
+  aspectRatio,
+}: {
+  bounds: BrowserPreviewWindowBounds
+  workArea: BrowserPreviewWorkArea
+  aspectRatio: number
+}): BrowserPreviewWindowBounds {
+  const safeRatio = normalizeBrowserPreviewAspectRatio(aspectRatio)
+  const maximumWidth = Math.max(1, workArea.width - BrowserPreviewWindowMargin * 2)
+  const maximumHeight = Math.max(1, workArea.height - BrowserPreviewWindowMargin * 2)
+  const minimumSize = computeBrowserPreviewWindowMinimumSize({ workArea, aspectRatio: safeRatio })
+  let width = clamp(bounds.width, minimumSize.width, maximumWidth)
+  let height = Math.round(width / safeRatio + BrowserPreviewWindowChromeHeight)
+
+  if (height > maximumHeight) {
+    height = maximumHeight
+    width = Math.round((height - BrowserPreviewWindowChromeHeight) * safeRatio)
+  }
+
+  if (height < minimumSize.height) {
+    height = minimumSize.height
+    width = Math.round((height - BrowserPreviewWindowChromeHeight) * safeRatio)
+  }
+
+  width = clamp(width, 1, maximumWidth)
+  height = clamp(height, 1, maximumHeight)
+
+  const centerX = bounds.x + bounds.width / 2
+  const centerY = bounds.y + bounds.height / 2
+  const x = clamp(
+    Math.round(centerX - width / 2),
+    workArea.x + BrowserPreviewWindowMargin,
+    workArea.x + workArea.width - BrowserPreviewWindowMargin - width
+  )
+  const y = clamp(
+    Math.round(centerY - height / 2),
+    workArea.y + BrowserPreviewWindowMargin,
+    workArea.y + workArea.height - BrowserPreviewWindowMargin - height
+  )
+
+  return { x, y, width, height }
+}

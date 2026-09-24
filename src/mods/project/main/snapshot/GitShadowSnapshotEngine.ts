@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join, resolve } from 'node:path'
 
@@ -11,10 +12,9 @@ import type {
   ProjectCheckpointTreeEntry,
 } from '@velaros/ipc'
 
-import { ensureStorageDirectory } from '../../../../main/storage/core/FileSystem'
-import { storagePathService } from '../../../../main/storage/core/PathService'
-import { shellEnvService } from '../../../../main/storage/core/ShellEnv'
-import { withTempScratchDir } from '../../../../main/storage/core/TempScratch'
+import { storagePathService } from '../../../../main/platform/bootstrap/assembly/SharedResources'
+import { shellEnvironment } from '../../../../main/platform/bootstrap/assembly/SharedResources'
+import { withProjectTemporaryDirectory } from '../storage/temporaryDirectory'
 
 /**
  * 私有 ref 命名空间：会话级检查点的工作区快照只写进这里，绝不触碰用户的分支、HEAD、index、stash。
@@ -92,7 +92,7 @@ type GitRunner = (
  * 失败时把 stderr/stdout 翻成结构化 AppError。
  */
 const defaultGitRunner: GitRunner = async (root, args, extraEnv, options) => {
-  const shellEnv = await shellEnvService.getShellEnv()
+  const shellEnv = await shellEnvironment.getEnvironment()
   try {
     const { stdout } = await execa('git', args, {
       cwd: root,
@@ -389,7 +389,7 @@ class GitShadowSnapshotEngine {
           throw new AppError('VALIDATION', 'Invalid checkpoint tree entry.')
       return { ...item, path: readRelativePath(item.path) }
     })
-    return withTempScratchDir('velaros-snap-', async (scratch) => {
+    return withProjectTemporaryDirectory('velaros-snap-', async (scratch) => {
       const current = { GIT_INDEX_FILE: join(scratch, 'index') }
       await this.runGit(input.root, ['add', '-A'], current)
       const currentTree = (await this.runGit(input.root, ['write-tree'], current)).trim()
@@ -452,7 +452,7 @@ class GitShadowSnapshotEngine {
   }
 
   private async withTempIndex<T>(fn: (indexFile: string) => Promise<T>): Promise<T> {
-    return withTempScratchDir('velaros-snap-', (dir) => fn(join(dir, 'index')))
+    return withProjectTemporaryDirectory('velaros-snap-', (dir) => fn(join(dir, 'index')))
   }
 
   private async getPersistentCaptureIndexFile(
@@ -464,7 +464,7 @@ class GitShadowSnapshotEngine {
       ShadowIndexDirectoryName,
       `repo-${digest}`
     )
-    await ensureStorageDirectory(dir)
+    await mkdir(dir, { recursive: true })
     return join(dir, 'index')
   }
 }

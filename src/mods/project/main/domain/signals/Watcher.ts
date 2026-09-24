@@ -1,8 +1,8 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import { existsSync } from 'node:fs'
 import { type FSWatcher, watch } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
-import type { WorkspaceRootService } from '@main/host/workspaces/WorkspaceBindingService'
 import { isEmpty, Log } from '@velaros-ai/core'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
@@ -10,7 +10,6 @@ import type { WorkspaceRawPathObserver } from '../../snapshot/WorkspaceRunAttrib
 
 import { WorkspaceFilesystemWatcherDebounceMs } from './Constants'
 import { shouldIgnoreRelativeWorkspacePath } from './Paths'
-import type { WorkspaceAgentSignalsStore } from './Store'
 
 const log = Log.tag('WorkspaceFilesystemWatcher')
 
@@ -25,7 +24,7 @@ type NotifyWorkspaceFilesChanged = (event: WorkspaceFilesystemChangeBatch) => vo
 
 /**
  * 递归监听活跃执行根目录。
- * 将文件系统事件防抖后写入 agent signals，并同步给渲染端 project-file-change 事件。
+ * 将文件系统事件防抖后同步给渲染端 project-file-change 事件。
  *
  * 改动归属账本另走原始事件（{@link WorkspaceFilesystemWatcher.observeRawPaths}）：它要逐个路径，防抖窗口
  * 会把它们合并掉；生成目录（build、dist……）里的文件也可能是 Agent 命令的产物，不能先滤掉。它听的根
@@ -50,8 +49,7 @@ class WorkspaceFilesystemWatcher {
   private unsubscribeRoots: LooseOptional<() => void> = null
 
   constructor(
-    private readonly workspaceRootService: WorkspaceRootService,
-    private readonly signalsStore: WorkspaceAgentSignalsStore,
+    private readonly workspaceRootService: WorkspaceRootServiceApi,
     private readonly trackNewFiles: TrackWorkspaceNewFiles,
     private readonly notifyFilesChanged: NotifyWorkspaceFilesChanged
   ) {}
@@ -297,9 +295,6 @@ class WorkspaceFilesystemWatcher {
       if (!paths?.size) return
       const changedPaths = [...paths]
       const sessionIds = this.collectInterestedSessionIds(rootAbs)
-      for (const sessionId of sessionIds) {
-        this.signalsStore.addTouches(sessionId, rootAbs, paths)
-      }
       if (!isEmpty(sessionIds)) {
         this.notifyFilesChanged({
           rootPath: rootAbs,

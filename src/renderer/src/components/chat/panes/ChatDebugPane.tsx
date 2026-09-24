@@ -1,8 +1,4 @@
 import type {
-  ActiveContextGovernanceDecision,
-  ActiveContextGovernanceReport,
-  ActiveContextGovernanceSuggestion,
-  ChatContextRetrievalIndexDiagnostics,
   ChatSessionContextView,
   StreamExecutionGraphPayload,
 } from '@velaros-ai/agent/protocol'
@@ -32,13 +28,6 @@ export interface ChatDebugPaneState {
   lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
   contextView?: LooseOptional<ChatSessionContextView>
   contextViews?: ChatSessionContextView[]
-  retrievalIndexDiagnostics?: LooseOptional<ChatContextRetrievalIndexDiagnostics>
-  activeContextGovernanceReport?: LooseOptional<ActiveContextGovernanceReport>
-  pendingGovernanceSuggestionIds?: string[]
-  onApplyGovernanceDecision?: (
-    suggestion: ActiveContextGovernanceSuggestion,
-    decision: ActiveContextGovernanceDecision
-  ) => void | Promise<any>
   onRestoreContextView?: (viewId: string) => void | Promise<any>
 }
 

@@ -1,3 +1,12 @@
+import type { ChatUpdateGoalLifecycleRequest } from './desktopChatContracts'
+import type {
+  ChatListWorkingNotesRequest,
+  ChatWorkingNotesPage,
+  ChatReadWorkingNoteRequest,
+  ChatSetWorkingNoteResidentRequest,
+  RuntimeNoteContent,
+  WorkspaceEntry,
+} from './desktopChatContracts'
 /**
  * IPC 通道契约的规范定义。
  *
@@ -6,46 +15,27 @@
  */
 
 import type {
-  TaskApprovalRecord,
-  ActiveContextArtifact,
-  ActiveContextGovernanceApplyResult,
-  ActiveContextGovernanceReport,
   AppLocale,
   BackendLogNotificationEvent,
   ChatAbortRequest,
-  ChatActiveContextRequest,
-  ChatActiveDirectivesChangedEvent,
-  ChatApplyActiveContextGovernanceRequest,
-  ChatArchiveActiveContextRequest,
-  ChatArchiveActiveDirectiveRequest,
-  ChatAssessActiveContextGovernanceRequest,
-  ChatContextRetrievalIndexDiagnostics,
-  ChatContextRetrievalIndexDiagnosticsRequest,
   ChatFolderRegistrySnapshot,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
-  ChatHookArmHandoffEvent,
   ChatHookBridgePingEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
-  ChatHookResolveHandoffEvent,
   ChatLoadSessionPayloadRequest,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
   ChatPersistSessionPayloadsRequest,
   ChatSaveFolderRegistryRequest,
   ChatSessionPayloadSnapshot,
-  ChatSessionSearchRequest,
-  ChatSessionSearchResponse,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
-  ChatSummarizeForHandoffResponse,
   ChatTranslateThinkingResponse,
-  ChatTurnContextChangedEvent,
-  ChatUpdateGoalLifecycleRequest,
   ChatUpdateGoalLifecycleResponse,
   ExecutionAbortSubAgentWorkerRequest,
   ExecutionAbortSubAgentWorkerResult,
@@ -80,13 +70,6 @@ import type {
   MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
 } from '@velaros-ai/memory/contracts'
 import type {
-  KnowledgeDiagnostics,
-  KnowledgeReindexOptions,
-  KnowledgeReindexResult,
-  KnowledgeWorkspaceSyncOptions,
-  KnowledgeWorkspaceSyncResult,
-} from '@velaros-ai/memory/knowledge/contracts'
-import type {
   ListProviderModelsRequest,
   ModelPricingCatalog,
   ProviderModelCatalog,
@@ -112,6 +95,8 @@ import type {
 } from './browserPreviewContracts'
 import type { IpcChannel } from './channels'
 import type {
+  ChatSessionSearchRequest,
+  ChatSessionSearchResponse,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatSaveSessionStateRequest,
@@ -132,10 +117,7 @@ import type {
   ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
   ChatHookTaskFailureRequest,
   ChatSendRequest as DesktopChatSendRequest,
-  ChatSummarizeForHandoffRequest as DesktopChatSummarizeForHandoffRequest,
   ChatTranslateThinkingRequest as DesktopChatTranslateThinkingRequest,
-  ChatTurnContextPeekRequest as DesktopChatTurnContextPeekRequest,
-  TurnContextPeekSnapshot as DesktopTurnContextPeekSnapshot,
 } from './desktopContracts'
 import type {
   AppResourcePluginCatalog,
@@ -161,7 +143,6 @@ import type {
   DesktopBrowserViewportRequest,
   DesktopBrowserWorkspaceArtifactsRequest,
   DesktopBrowserWorkspaceFileRequest,
-  DesktopCustomAgentDescriptor,
   DesktopModMarketCatalog,
   DesktopProjectFileChangePreviewResult,
   DesktopProjectFileChangeRequest,
@@ -197,7 +178,6 @@ import type {
   DesktopSessionRequest,
   DesktopSkillSummary,
   DesktopSpaceOverview,
-  DesktopToolOverview,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
   FlaggedTaskChangedEvent,
@@ -319,17 +299,6 @@ export interface SystemInstallAppResourcePluginRequest {
 
 export interface SkillIdRequest {
   id: string
-}
-
-export interface CustomAgentIdRequest {
-  id: string
-}
-
-export interface CustomAgentSaveRequest {
-  /** 覆盖保存已有 agent 时传 id；缺省时从 frontmatter name 派生 slug。 */
-  id?: string
-  /** 完整 markdown 内容（含 frontmatter）。 */
-  content: string
 }
 
 export interface AppOpenSettingsWindowRequest {
@@ -457,38 +426,9 @@ export type IpcRequestContracts = {
     DesktopChatTranslateThinkingRequest,
     Result<ChatTranslateThinkingResponse>
   >
-  [IpcChannel.Chat_SummarizeForHandoff]: IpcRequestContract<
-    DesktopChatSummarizeForHandoffRequest,
-    Result<ChatSummarizeForHandoffResponse>
-  >
   [IpcChannel.Chat_GenerateSuggestions]: IpcRequestContract<
     DesktopChatGenerateSuggestionsRequest,
     Result<DesktopChatGenerateSuggestionsResponse>
-  >
-  [IpcChannel.Chat_TaskApprovals]: IpcRequestContract<
-    { sessionId: string },
-    Result<TaskApprovalRecord[]>
-  >
-  [IpcChannel.Chat_RevokeTaskApproval]: IpcRequestContract<
-    { sessionId: string; id: string },
-    Result<TaskApprovalRecord[]>
-  >
-  [IpcChannel.Chat_TurnContextPeek]: IpcRequestContract<
-    DesktopChatTurnContextPeekRequest,
-    Nullable<DesktopTurnContextPeekSnapshot>
-  >
-  [IpcChannel.Chat_SetTurnContextSourcePaused]: IpcRequestContract<
-    DesktopChatTurnContextPeekRequest & { sourceId: string; paused: boolean },
-    Result<DesktopTurnContextPeekSnapshot>
-  >
-  [IpcChannel.Chat_TransferHandoffContext]: IpcRequestContract<
-    { sourceSessionId: string; targetSessionId: string },
-    Result<{
-      context: string
-      artifactCount: number
-      evidenceCount: number
-      hasActiveGoal: boolean
-    }>
   >
   [IpcChannel.Chat_FlaggedTaskList]: IpcRequestContract<
     { sessionId: string },
@@ -535,10 +475,6 @@ export type IpcRequestContracts = {
     ChatLoadSessionPayloadRequest,
     Result<ChatSessionPayloadSnapshot>
   >
-  [IpcChannel.Chat_GetContextRetrievalIndexDiagnostics]: IpcRequestContract<
-    ChatContextRetrievalIndexDiagnosticsRequest,
-    Result<Nullable<ChatContextRetrievalIndexDiagnostics>>
-  >
   [IpcChannel.Chat_StartBrowserPreviewStream]: IpcRequestContract<
     ChatBrowserPreviewStreamRequest,
     Result<void>
@@ -579,29 +515,17 @@ export type IpcRequestContracts = {
     ChatLoadWorkerThreadDetailRequest,
     Result<ChatLoadWorkerThreadDetailResponse>
   >
-  [IpcChannel.Chat_ListActiveContext]: IpcRequestContract<
-    ChatActiveContextRequest,
-    Result<ActiveContextArtifact[]>
+  [IpcChannel.Chat_ListWorkingNotes]: IpcRequestContract<
+    ChatListWorkingNotesRequest,
+    Result<ChatWorkingNotesPage>
   >
-  [IpcChannel.Chat_ListActiveDirectives]: IpcRequestContract<
-    ChatActiveContextRequest,
-    Result<ActiveContextArtifact[]>
+  [IpcChannel.Chat_ReadWorkingNote]: IpcRequestContract<
+    ChatReadWorkingNoteRequest,
+    Result<RuntimeNoteContent>
   >
-  [IpcChannel.Chat_ArchiveActiveDirective]: IpcRequestContract<
-    ChatArchiveActiveDirectiveRequest,
-    Result<ActiveContextArtifact[]>
-  >
-  [IpcChannel.Chat_AssessActiveContextGovernance]: IpcRequestContract<
-    ChatAssessActiveContextGovernanceRequest,
-    Result<ActiveContextGovernanceReport>
-  >
-  [IpcChannel.Chat_ApplyActiveContextGovernance]: IpcRequestContract<
-    ChatApplyActiveContextGovernanceRequest,
-    Result<ActiveContextGovernanceApplyResult>
-  >
-  [IpcChannel.Chat_ArchiveActiveContext]: IpcRequestContract<
-    ChatArchiveActiveContextRequest,
-    Result<ActiveContextArtifact[]>
+  [IpcChannel.Chat_SetWorkingNoteResident]: IpcRequestContract<
+    ChatSetWorkingNoteResidentRequest,
+    Result<WorkspaceEntry>
   >
   [IpcChannel.Chat_UpdateGoalLifecycle]: IpcRequestContract<
     ChatUpdateGoalLifecycleRequest,
@@ -632,14 +556,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Execution_HasPendingInteraction]: IpcRequestContract<
     ExecutionHasPendingInteractionRequest,
     Result<ExecutionHasPendingInteractionResult>
-  >
-  [IpcChannel.Execution_AbortSubAgentWorker]: IpcRequestContract<
-    ExecutionAbortSubAgentWorkerRequest,
-    Result<ExecutionAbortSubAgentWorkerResult>
-  >
-  [IpcChannel.Execution_RelaySubAgentGuidance]: IpcRequestContract<
-    ExecutionRelaySubAgentGuidanceRequest,
-    Result<ExecutionRelaySubAgentGuidanceResult>
   >
 
   [IpcChannel.VelarHooks_ListEvents]: IpcRequestContract<
@@ -690,27 +606,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Skill_ListMarket]: IpcRequestContract<void, Result<DesktopModMarketCatalog>>
   [IpcChannel.Skill_InstallFromMarket]: IpcRequestContract<SkillIdRequest, Result<void>>
   [IpcChannel.Skill_UninstallFromMarket]: IpcRequestContract<SkillIdRequest, Result<void>>
-  [IpcChannel.CustomAgent_List]: IpcRequestContract<void, Result<DesktopCustomAgentDescriptor[]>>
-  [IpcChannel.CustomAgent_Read]: IpcRequestContract<CustomAgentIdRequest, Result<string>>
-  [IpcChannel.CustomAgent_Save]: IpcRequestContract<
-    CustomAgentSaveRequest,
-    Result<DesktopCustomAgentDescriptor>
-  >
-  [IpcChannel.CustomAgent_Delete]: IpcRequestContract<
-    CustomAgentIdRequest,
-    Result<DesktopCustomAgentDescriptor[]>
-  >
-  [IpcChannel.CustomAgent_ImportFile]: IpcRequestContract<
-    void,
-    Result<Nullable<DesktopCustomAgentDescriptor>>
-  >
-  [IpcChannel.CustomAgent_RevealInFolder]: IpcRequestContract<CustomAgentIdRequest, Result<void>>
-  [IpcChannel.CustomAgent_ListMarket]: IpcRequestContract<void, Result<DesktopModMarketCatalog>>
-  [IpcChannel.CustomAgent_InstallFromMarket]: IpcRequestContract<CustomAgentIdRequest, Result<void>>
-  [IpcChannel.CustomAgent_UninstallFromMarket]: IpcRequestContract<
-    CustomAgentIdRequest,
-    Result<void>
-  >
 
   [IpcChannel.Scheduler_ListTasks]: IpcRequestContract<void, Result<ScheduledTask[]>>
   [IpcChannel.Scheduler_GetTask]: IpcRequestContract<string, Result<ScheduledTask>>
@@ -738,16 +633,6 @@ export type IpcRequestContracts = {
     Result<GeneratedScheduleRule>
   >
 
-  [IpcChannel.Knowledge_GetDiagnostics]: IpcRequestContract<void, Result<KnowledgeDiagnostics>>
-  [IpcChannel.Knowledge_Reindex]: IpcRequestContract<
-    KnowledgeReindexOptions | undefined,
-    Result<KnowledgeReindexResult>
-  >
-  [IpcChannel.Knowledge_SyncWorkspace]: IpcRequestContract<
-    [workspaceRoot: string, options?: KnowledgeWorkspaceSyncOptions],
-    Result<KnowledgeWorkspaceSyncResult>
-  >
-
   [IpcChannel.Memory_GetStoreOverview]: IpcRequestContract<void, Result<MemoryStoreOverview>>
   [IpcChannel.Memory_GetTreeDiagnostics]: IpcRequestContract<
     void,
@@ -767,11 +652,9 @@ export type IpcRequestContracts = {
     Result<SessionMemoryCaptureState>
   >
   [IpcChannel.Memory_SetSessionCapture]: IpcRequestContract<
-    [sessionId: string, override: Nullable<boolean>, kind?: 'capture' | 'recall'],
+    [sessionId: string, override: Nullable<boolean>],
     Result<SessionMemoryCaptureState>
   >
-
-  [IpcChannel.Tool_GetOverview]: IpcRequestContract<void, Result<DesktopToolOverview>>
 
   [IpcChannel.Model_ListProviderModels]: IpcRequestContract<
     ListProviderModelsRequest,
@@ -1129,13 +1012,10 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookBridgePing]: IpcEventContract<ChatHookBridgePingEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
   [IpcChannel.Chat_HookResolveConfirmation]: IpcEventContract<ChatHookResolveConfirmationEvent>
-  [IpcChannel.Chat_HookArmHandoff]: IpcEventContract<ChatHookArmHandoffEvent>
-  [IpcChannel.Chat_HookResolveHandoff]: IpcEventContract<ChatHookResolveHandoffEvent>
   [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
   [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
-  [IpcChannel.Chat_TaskApprovalsChanged]: IpcEventContract<{ sessionId: string }>
-  [IpcChannel.Chat_TurnContextChanged]: IpcEventContract<ChatTurnContextChangedEvent>
-  [IpcChannel.Chat_ActiveDirectivesChanged]: IpcEventContract<ChatActiveDirectivesChangedEvent>
+  [IpcChannel.Chat_WorkingNotesChanged]: IpcEventContract<{ sessionId: string }>
+  [IpcChannel.Memory_SessionCaptureChanged]: IpcEventContract<{ sessionId: string }>
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
   [IpcChannel.ExternalAgent_BridgeEvent]: IpcEventContract<ExternalAgentBridgeEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
@@ -1149,8 +1029,6 @@ export type IpcEventContracts = {
   [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
   [IpcChannel.Skill_Changed]: IpcEventContract<DesktopSkillSummary[]>
   [IpcChannel.Skill_MarketChanged]: IpcEventContract<DesktopModMarketCatalog>
-  [IpcChannel.CustomAgent_Changed]: IpcEventContract<DesktopCustomAgentDescriptor[]>
-  [IpcChannel.CustomAgent_MarketChanged]: IpcEventContract<DesktopModMarketCatalog>
 }
 
 export type IpcRequestChannel = keyof IpcRequestContracts & string

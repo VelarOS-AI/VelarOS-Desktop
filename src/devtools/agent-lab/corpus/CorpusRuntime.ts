@@ -14,7 +14,7 @@ import type {
 } from '@velaros-ai/agent-lab/protocol'
 import { Database } from 'bun:sqlite'
 
-import { storagePathService } from '../../../main/storage/core/PathService'
+import { storagePathService } from '../../../main/platform/bootstrap/assembly/SharedResources'
 
 import { getDesktopCorpusTaskDefinition } from './index'
 

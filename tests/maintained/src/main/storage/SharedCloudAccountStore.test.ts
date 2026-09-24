@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
 import type { CloudPasswordSession } from '@velaros/ipc'
 
-import { CloudAccountTokenStore } from '../../../../../src/main/storage/account/CloudAccountTokenStore'
-import { SharedCloudAccountStore } from '../../../../../src/main/storage/account/SharedCloudAccountStore'
-import type { SecureStorageAdapter } from '../../../../../src/main/storage/core/SecureStorage'
+import { CloudAccountTokenStore } from '../../../../../src/main/platform/application/state/CloudAccountTokenStore'
+import { SharedCloudAccountStore } from '../../../../../src/main/platform/application/state/SharedCloudAccountStore'
+import { type SecureStorageApi } from '../../../../../src/main/platform/infrastructure/storage/FileSecureStorage'
 
-const testSecureStorage: SecureStorageAdapter = {
+const testSecureStorage: SecureStorageApi = {
   isEncryptionAvailable: () => true,
   encryptString: (value) => Buffer.from(`encrypted:${value}`, 'utf8'),
   decryptString: (encrypted) => {
@@ -36,12 +36,62 @@ function session(accountId: string): CloudPasswordSession {
 }
 
 void describe('SharedCloudAccountStore product bindings', () => {
+  void test(
+    'reports a lock cleanup failure without retrying it indefinitely',
+    { timeout: 2_000 },
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), 'velaros-account-lock-error-'))
+      try {
+        const lock = join(root, '.account-sessions.lock')
+        await mkdir(lock)
+        await writeFile(join(lock, 'unexpected-file'), 'occupied')
+        const staleAt = new Date(Date.now() - 180_000)
+        await utimes(lock, staleAt, staleAt)
+        const store = new SharedCloudAccountStore(
+          new CloudAccountTokenStore({
+            statePath: join(root, 'device.bin'),
+            secureStorage: testSecureStorage,
+            readMachineIdentifier: async () => null,
+          }),
+          { productId: 'velaros.desktop', rootDir: root, secureStorage: testSecureStorage }
+        )
+        await assert.rejects(store.save(session('account')), { code: 'ENOTEMPTY' })
+      } finally {
+        await rm(root, { recursive: true, force: true })
+      }
+    }
+  )
+
+  void test('persists account IDs that coincide with object prototype keys', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-account-dictionary-'))
+    try {
+      const create = (productId: string) =>
+        new SharedCloudAccountStore(
+          new CloudAccountTokenStore({
+            statePath: join(root, `${productId}.bin`),
+            secureStorage: testSecureStorage,
+            readMachineIdentifier: async () => null,
+          }),
+          { productId, rootDir: root, secureStorage: testSecureStorage }
+        )
+      const saved = session('__proto__')
+      await create('constructor').save(saved)
+      assert.deepEqual(await create('constructor').load(), saved)
+      assert.equal((await create('toString').load())?.account.id, '__proto__')
+      assert.equal(await create('constructor').clear(), false)
+      assert.equal((await create('toString').load())?.account.id, '__proto__')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   void test('shares reusable sessions without coupling product sign-out or account choice', async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-product-accounts-'))
     const sharedRoot = join(root, 'shared-account')
     const createStore = (productId: string, stateFile: string): SharedCloudAccountStore =>
       new SharedCloudAccountStore(
         new CloudAccountTokenStore({
+          readMachineIdentifier: async () => null,
           secureStorage: testSecureStorage,
           statePath: join(root, stateFile),
         }),

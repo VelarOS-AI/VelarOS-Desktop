@@ -1,3 +1,4 @@
+import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import { isEmpty, optionalWhen } from '@velaros-ai/core'
 import { isProjectRootSource } from '@velaros-ai/project'
 
@@ -8,18 +9,18 @@ import type {
   DesktopProjectRescanResult,
 } from '@velaros/ipc'
 
-import type { ConfigStore } from '../../../../main/config/Store'
-import type { WorkspaceDomainService, WorkspaceRootService } from '../domain'
+import type { ConfigStoreApi } from '../../../../main/platform/application/state/ConfigStore'
+import type { WorkspaceDomainService } from '../domain'
 
 import type { ProjectDiscoveryCandidate, ProjectDiscoveryStore } from './ProjectDiscoveryStore'
 
 /** Desktop 的项目发现服务；只负责扫描候选并补全项目画像。 */
 class ProjectDiscoveryService {
   constructor(
-    private readonly workspaceRootService: WorkspaceRootService,
+    private readonly workspaceRootService: WorkspaceRootServiceApi,
     private readonly workspaceDomainService: WorkspaceDomainService,
     private readonly store: ProjectDiscoveryStore,
-    private readonly configStore: ConfigStore
+    private readonly configStore: ConfigStoreApi
   ) {}
 
   public async discoverProjects(
