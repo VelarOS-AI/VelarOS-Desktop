@@ -48,12 +48,6 @@ const ResourcePlugins = [
     packageName: '@openai/codex-sdk',
     runtimePackageName: '@openai/codex-sdk',
   },
-  {
-    id: 'chatgpt',
-    dir: 'chatgpt',
-    buildScript: 'scripts/build/packageChatGptPlugin.mjs',
-    version: '0.8.3',
-  },
 ]
 
 async function resolvePluginVersion(plugin) {

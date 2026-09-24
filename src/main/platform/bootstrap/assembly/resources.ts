@@ -9,11 +9,7 @@ import { typedIpc } from '../../adapters/ipc'
 import { AppResourcePluginInstaller } from '../../infrastructure/resources/AppResourcePluginInstaller'
 import { AppResourcePluginService } from '../../infrastructure/resources/AppResourcePluginService'
 import { type InstalledAppResourceRuntime } from '../../domain/types/ResourcesTypes'
-import {
-  chatGptPluginResolver,
-  claudeAgentPluginResolver,
-  codexAgentPluginResolver,
-} from './SharedResources'
+import { claudeAgentPluginResolver, codexAgentPluginResolver } from './SharedResources'
 import { whisperRuntimeResolver } from './SharedResources'
 import { appResourceRuntime, computerHelperLocator, markItDownLocator } from './SharedResources'
 import { codeGraphBinaryResolver } from './SharedResources'
@@ -53,12 +49,6 @@ export function assembleAppResources(config: ConfigServiceApi, account: CloudAcc
     whisper: () => whisperRuntimeResolver.resolveIgnoringDisabled(),
     'claude-agent': () => claudeAgentPluginResolver.resolveIgnoringDisabled(),
     'codex-agent': () => codexAgentPluginResolver.resolveIgnoringDisabled(),
-    chatgpt: () => {
-      const spec = chatGptPluginResolver.resolveIgnoringDisabled()
-      return spec
-        ? { packageRoot: spec.packageRoot, moduleEntry: spec.extensionRoot, version: spec.version }
-        : null
-    },
   }
   const appResourcePluginService = new AppResourcePluginService({
     runtime: appResourceRuntime,

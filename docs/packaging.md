@@ -172,21 +172,8 @@ bun run scripts:run plugins:build             # 或在后面追加指定插件 i
 bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + manifest.json
 ```
 
-`chatgpt` 是 ChatGPT 网页桥；它把校验过的 VelarOS-Extension Release zip 封装到
-`build/electron/resources/chatgpt`：
-
-```bash
-VELAROS_CHATGPT_PLUGIN_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip \
-  node scripts/build/packageChatGptPlugin.mjs
-```
-
-未显式指定制品时，插件构建会下载并校验脚本中锁定版本与 SHA-256 的官方 Extension Release。
-本地联调需要源码热更新时可设置
-`VELAROS_CHATGPT_PLUGIN_SOURCE=/absolute/path/to/VelarOS-Extension`。
-
 `claude-agent` 与 `codex-agent` 分别交付 Claude SDK/CLI 和 Codex SDK/CLI。安装并启用后，它们
-通过同一开发引擎注册表注入 Claude 与 ChatGPT 工作区入口；未安装或停用时入口不存在。网页桥
-不注册 Codex 开发引擎，三者没有重复身份或管理入口。
+通过同一开发引擎注册表注入 Claude 与 ChatGPT 工作区入口；未安装或停用时入口不存在。
 
 插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询公开 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件，其余变化插件继续构建。每个平台的插件只能由对应受控发布机生成并 staged 上传，随后在该发布机本地刷新 catalog；GitHub Actions 不参与。Cloud 保存 tag + asset ID 并匿名读取公开资产；Desktop 固定通过 `/v1/plugins/*` 获取当前目录，不保存或推断上游地址。
 

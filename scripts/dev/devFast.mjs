@@ -13,11 +13,6 @@ import { build as esbuild } from 'esbuild'
 import { createLogger, createServer } from 'vite'
 
 import {
-  packageChatGptPluginForDev,
-  resolveChatGptPluginHotReloadSource,
-  chatGptPluginHotReloadEnabled,
-} from './chatGptPluginHotReload.mjs'
-import {
   assertInstalledVelarosPackageVersions,
   installedVelarosPackageDistFingerprint,
   isPathInside,
@@ -743,9 +738,6 @@ async function startRendererAndElectron(options) {
 
   const server = await createServer(rendererConfig)
   await server.listen()
-  if (chatGptPluginHotReloadEnabled(options.root)) {
-    watchChatGptPluginExtension(options, server)
-  }
   const serverConfig = server.config.server
   const protocol = serverConfig.https ? 'https:' : 'http:'
   const host = resolveRendererHost(serverConfig.host)
@@ -936,38 +928,6 @@ function watchLinkedWorkspacePackages(options, server, electronRuntime) {
   }
 }
 
-function watchChatGptPluginExtension(options, server) {
-  const sourceRoot = resolveChatGptPluginHotReloadSource(options.root)
-  server.watcher.add(sourceRoot)
-
-  let timer
-  let packageChain = Promise.resolve()
-  const schedulePackage = (filePath) => {
-    const resolvedFilePath = resolve(options.root, filePath)
-    if (resolvedFilePath !== sourceRoot && !resolvedFilePath.startsWith(sourceRoot + sep)) return
-    clearTimeout(timer)
-    timer = setTimeout(() => {
-      packageChain = packageChain
-        .catch(() => undefined)
-        .then(async () => {
-          await packageChatGptPluginForDev(options.root)
-          server.config.logger.info(
-            'ChatGPT plugin extension updated; refresh the ChatGPT page to load it'
-          )
-        })
-        .catch((error) => {
-          server.config.logger.error(
-            `error updating ChatGPT plugin extension:\n${error.stack ?? error.message}`
-          )
-        })
-    }, 100)
-  }
-
-  server.watcher.on('add', schedulePackage)
-  server.watcher.on('change', schedulePackage)
-  server.watcher.on('unlink', schedulePackage)
-}
-
 function watchElectronEntrypoints(options, server, electronRuntime) {
   const shouldRebuild = createElectronChangeFilter(options.root)
   const watchRoots = createElectronWatchRoots(options.root)
@@ -1072,11 +1032,6 @@ async function main() {
   logger.info(`electron main/preload built with esbuild in ${elapsedMs}ms`)
 
   if (options.buildOnly) return
-
-  if (chatGptPluginHotReloadEnabled(options.root)) {
-    await packageChatGptPluginForDev(options.root)
-    logger.info('ChatGPT plugin extension hot reload is active')
-  }
 
   await cleanupStaleElectronProcessGroup()
   await prepareRendererDependencyCache(options.root, logger)

@@ -8,7 +8,7 @@
 
 当前继续收拢的是 ChatService、服务对象图、工具注册、Kernel/Mod 宿主及历史上下文/账本适配。新根外还有 110 个 TypeScript 文件，其中 legacy 18 个。文件数只反映迁移范围，不代表功能完成比例；实际边界见 [main 目录地图](../../src/main/README.md)。
 
-定时任务、标记任务和网页会话桥接属于后续 Mod/插件自定义能力设计，源码分别归 `src/mods/scheduled-tasks/`、`src/mods/flagged-tasks/`、`src/plugins/chatgpt/`。主线组装、启动、发行清单和 UI 导航只登记当前启用能力；边界检查阻止这三个模块被主线重新装配。
+定时任务和标记任务属于后续 Mod 自定义能力设计，源码分别归 `src/mods/scheduled-tasks/`、`src/mods/flagged-tasks/`（网页会话桥接已下线）。主线组装、启动、发行清单和 UI 导航只登记当前启用能力；边界检查阻止这两个模块被主线重新装配。
 
 ## 产品历史与上下文归属
 

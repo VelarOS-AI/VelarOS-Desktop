@@ -84,7 +84,6 @@ const TypecheckPartitions = Object.freeze([
       'src/renderer/',
       'src/preload/index.d.ts',
       'src/agent-engines/renderer/',
-      'src/plugins/chatgpt/renderer/',
       'src/mods/',
       'src/composition/buildTimeMods/renderer.tsx',
       'src/shared/',

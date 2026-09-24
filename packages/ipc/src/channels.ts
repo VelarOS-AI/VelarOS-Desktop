@@ -33,7 +33,7 @@ export enum IpcChannel {
   Account_SessionInvalidated = 'account:session-invalidated',
   Account_SnapshotChanged = 'account:snapshot-changed',
 
-  // 外部 Agent 引擎（不要使用已归浏览器扩展桥占用的 ExternalAgent 前缀）
+  // 外部 Agent 引擎
   AgentEngine_Probe = 'agent-engine:probe',
   // 代跑 CLI 自己的登录命令（打开浏览器走 OAuth），回一份新探针报告。凭据不经过这条通道。
   AgentEngine_Login = 'agent-engine:login',
@@ -106,12 +106,6 @@ export enum IpcChannel {
   Chat_UpdateGoalLifecycle = 'chat:update-goal-lifecycle',
   /** 读取当前目标生命周期状态，包括 completed/blocked 终态。 */
   Chat_GetGoalLifecycle = 'chat:get-goal-lifecycle',
-
-  // 外部网页 Agent 桥（本机扩展传输）
-  ExternalAgent_GetStatus = 'external-agent:get-status',
-  ExternalAgent_StartPairing = 'external-agent:start-pairing',
-  ExternalAgent_Disconnect = 'external-agent:disconnect',
-  ExternalAgent_BridgeEvent = 'external-agent:bridge-event',
 
   // Execution
   Execution_ProvideInput = 'execution:provide-input',

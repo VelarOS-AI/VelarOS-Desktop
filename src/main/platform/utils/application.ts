@@ -1,5 +1,4 @@
 import { AppError } from '@velaros-ai/core/error'
-import type { DesktopUpdateChannel, ExternalAgentBridgeAppEdition } from '@velaros/ipc'
 
 import { readCloudDeployment } from '../domain/rules/AccountRouting'
 import type { CloudDeployment } from '../domain/types/AccountTypes'
@@ -33,13 +32,4 @@ export function resolveAppDisplayName(isPackaged: boolean): string {
 /** 开发进程使用带 DEV 标记的图标。 */
 export function resolveApplicationIconVariant(isPackaged: boolean): ApplicationIconVariant {
   return isPackaged ? 'production' : 'development'
-}
-
-/** 网页桥显示实际构建身份。 */
-export function resolveApplicationEdition(
-  isPackaged: boolean,
-  updateChannel: DesktopUpdateChannel
-): ExternalAgentBridgeAppEdition {
-  if (!isPackaged) return 'development'
-  return updateChannel === 'canary' ? 'preview' : 'stable'
 }

@@ -15,7 +15,6 @@
       "@main/*": ["./src/main/*"],
       "@agent-engines/*": ["./src/agent-engines/*"],
       "@mods/*": ["./src/mods/*"],
-      "@plugins/*": ["./src/plugins/*"],
       "@shared/*": ["./src/shared/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],

@@ -58,7 +58,6 @@
 | [mcp-integration-config.md](./mcp-integration-config.md) | MCP 配置和运行边界 |
 | [model-assignment-config.md](./model-assignment-config.md) | 模型任务分配 |
 | [provider-scripts.md](./provider-scripts.md) | Provider 脚本接入 |
-| [chatgpt-plugin.md](./chatgpt-plugin.md) | ChatGPT 插件与网页 Agent 桥接边界 |
 | [headless-driving.md](./headless-driving.md) | Headless 驱动入口 |
 | [ai-guide-control-plane.md](./ai-guide-control-plane.md) | 产品引导控制面 |
 | [onboarding-tour.md](./onboarding-tour.md) | 首次使用引导 |

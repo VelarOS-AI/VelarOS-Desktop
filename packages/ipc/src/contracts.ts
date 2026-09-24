@@ -182,12 +182,6 @@ import type {
   VelarHookSnapshot,
 } from './desktopContracts'
 import type {
-  ExternalAgentBridgeDeviceRequest,
-  ExternalAgentBridgeEvent,
-  ExternalAgentBridgeSessionRequest,
-  ExternalAgentBridgeStatus,
-} from './externalAgentContracts'
-import type {
   DesktopProjectCheckpointCaptureRequest,
   DesktopProjectCheckpointCaptureResult,
   DesktopProjectCheckpointDeleteRequest,
@@ -455,18 +449,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_GetGoalLifecycle]: IpcRequestContract<
     ChatGetGoalLifecycleRequest,
     Result<ChatGetGoalLifecycleResponse>
-  >
-  [IpcChannel.ExternalAgent_GetStatus]: IpcRequestContract<
-    ExternalAgentBridgeSessionRequest,
-    Result<ExternalAgentBridgeStatus>
-  >
-  [IpcChannel.ExternalAgent_StartPairing]: IpcRequestContract<
-    ExternalAgentBridgeDeviceRequest,
-    Result<ExternalAgentBridgeStatus>
-  >
-  [IpcChannel.ExternalAgent_Disconnect]: IpcRequestContract<
-    ExternalAgentBridgeDeviceRequest,
-    Result<ExternalAgentBridgeStatus>
   >
   [IpcChannel.Execution_ProvideInput]: IpcRequestContract<ExecutionProvideInputRequest, void>
   [IpcChannel.Execution_ProvideGuidance]: IpcRequestContract<ExecutionProvideGuidanceRequest, void>
@@ -780,7 +762,6 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_WorkingNotesChanged]: IpcEventContract<{ sessionId: string }>
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
-  [IpcChannel.ExternalAgent_BridgeEvent]: IpcEventContract<ExternalAgentBridgeEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Browser_SiteChanged]: IpcEventContract<DesktopBrowserSiteChangedEvent>
   [IpcChannel.Browser_ViewportChanged]: IpcEventContract<DesktopBrowserViewportChangedEvent>

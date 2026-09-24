@@ -71,14 +71,6 @@ export const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDes
     enhancedCapabilities: ['codex-agent-runtime'],
     missingReason: 'codex-agent-resource-missing',
   },
-  chatgpt: {
-    id: 'chatgpt',
-    category: 'external-agent',
-    upstreamUrl: 'https://chatgpt.com',
-    publisher: 'OpenAI',
-    enhancedCapabilities: ['chatgpt-web-session-bridge'],
-    missingReason: 'chatgpt-resource-missing',
-  },
 }
 
 /** 根据物理安装与启停状态生成能力目录。 */
@@ -147,7 +139,6 @@ export const PluginToolDirs: Record<AppResourcePluginId, string> = {
   whisper: 'whisper',
   'claude-agent': 'claude-agent',
   'codex-agent': 'codex-agent',
-  chatgpt: 'chatgpt',
 }
 
 /** 核对远端清单形状和产物路径，产物只能是基址下的一个压缩包文件。 */

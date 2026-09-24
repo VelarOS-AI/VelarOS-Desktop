@@ -36,7 +36,6 @@
       "@main/*": ["./src/main/*"],
       "@agent-engines/*": ["./src/agent-engines/*"],
       "@mods/*": ["./src/mods/*"],
-      "@plugins/*": ["./src/plugins/*"],
       "@shared/*": ["./src/shared/*"]
     }
   },

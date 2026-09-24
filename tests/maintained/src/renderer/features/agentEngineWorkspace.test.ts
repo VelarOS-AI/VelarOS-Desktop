@@ -29,10 +29,10 @@ void describe('external agent engine workspace gate', () => {
     assert.equal(getSpaceDescriptor(WorkspaceSpaceKind.Engine).availability, 'gated')
   })
 
-  void test('maps SDK plugins to engines without treating the web bridge as a runtime', () => {
+  void test('maps SDK plugins to engines and ignores other plugins', () => {
     assert.equal(getAgentEnginePluginId('claude-code'), 'claude-agent')
     assert.equal(getAgentEnginePluginId('codex'), 'codex-agent')
-    assert.deepEqual(listAvailableAgentEnginePluginContributions(new Set(['chatgpt'])), [])
+    assert.deepEqual(listAvailableAgentEnginePluginContributions(new Set(['whisper'])), [])
   })
 
   void test('keeps an existing engine workspace visible without exposing a generic add action', () => {

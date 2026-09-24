@@ -116,7 +116,6 @@ export default defineConfig(({ mode }) => {
           '@main': resolve('src/main'),
           '@agent-engines': resolve('src/agent-engines'),
           '@mods': resolve('src/mods'),
-          '@plugins': resolve('src/plugins'),
           '@shared': resolve('src/shared'),
         },
       },

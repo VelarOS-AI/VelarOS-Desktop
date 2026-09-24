@@ -27,7 +27,6 @@ export interface StoragePathServiceApi {
   getConversationRuntimeDir(): string
   getCredentialStorageKeyPath(): string
   getCloudAccountSessionPath(): string
-  getExternalAgentBridgeCredentialPath(): string
   getDesktopRoutingManifestPath(market: 'cn' | 'global'): string
   getDatabasePath(): string
   getFileChangeSnapshotPath(): string
@@ -118,11 +117,6 @@ class StoragePathService implements StoragePathServiceApi {
   /** VelarOS Cloud 设备身份、登录会话与离线授权的本地凭据状态。 */
   public getCloudAccountSessionPath(): string {
     return join(this.getRootDir(), 'cloud-account-state.local-v1.bin')
-  }
-
-  /** 网页 Agent 桥的设备级恢复令牌；使用应用私有凭据主密钥加密。 */
-  public getExternalAgentBridgeCredentialPath(): string {
-    return join(this.getRootDir(), 'external-agent-bridge-credential.local-v1.bin')
   }
 
   /** 已验签 Desktop 路由清单的本机缓存。 */

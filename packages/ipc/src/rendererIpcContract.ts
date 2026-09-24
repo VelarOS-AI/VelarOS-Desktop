@@ -166,12 +166,6 @@ import type {
   VelarHookSnapshot,
 } from './desktopContracts'
 import type {
-  ExternalAgentBridgeDeviceRequest,
-  ExternalAgentBridgeEvent,
-  ExternalAgentBridgeSessionRequest,
-  ExternalAgentBridgeStatus,
-} from './externalAgentContracts'
-import type {
   DesktopProjectCheckpointCaptureRequest,
   DesktopProjectCheckpointCaptureResult,
   DesktopProjectCheckpointDeleteRequest,
@@ -308,16 +302,6 @@ export interface RendererIpcMethodTable {
   hasPendingExecutionInteraction: (
     request: ExecutionHasPendingInteractionRequest
   ) => Promise<Result<ExecutionHasPendingInteractionResult>>
-  getExternalAgentBridgeStatus: (
-    request: ExternalAgentBridgeSessionRequest
-  ) => Promise<Result<ExternalAgentBridgeStatus>>
-  startExternalAgentBridgePairing: (
-    request: ExternalAgentBridgeDeviceRequest
-  ) => Promise<Result<ExternalAgentBridgeStatus>>
-  disconnectExternalAgentBridge: (
-    request: ExternalAgentBridgeDeviceRequest
-  ) => Promise<Result<ExternalAgentBridgeStatus>>
-  onExternalAgentBridgeEvent: (listener: (event: ExternalAgentBridgeEvent) => void) => () => void
   listVelarHookEvents: (query?: VelarHookEventQuery) => Promise<Result<VelarHookSnapshot>>
   invokeVelarHookCommand: (command: VelarHookCommand) => Promise<Result<VelarHookCommandResult>>
   onGuideCommand: (listener: (event: OnboardingGuideCommandEvent) => void) => () => void
@@ -671,12 +655,6 @@ export interface RendererIpcApi {
       | 'loginAgentEngine'
       | 'readAgentEngineComposerCapabilities'
       | 'listAgentEngineModels'
-    >
-    externalAgent: RendererIpcMethodPick<
-      | 'getExternalAgentBridgeStatus'
-      | 'startExternalAgentBridgePairing'
-      | 'disconnectExternalAgentBridge'
-      | 'onExternalAgentBridgeEvent'
     >
   }
   hooks: RendererIpcMethodPick<

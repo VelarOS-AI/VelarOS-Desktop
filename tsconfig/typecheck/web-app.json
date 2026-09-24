@@ -19,8 +19,6 @@
     "../../src/agent-engines/renderer/**/*.ts",
     "../../src/agent-engines/renderer/**/*.tsx",
     "../../src/mods/**/renderer/**/*.ts",
-    "../../src/mods/**/renderer/**/*.tsx",
-    "../../src/plugins/**/renderer/**/*.ts",
-    "../../src/plugins/**/renderer/**/*.tsx"
+    "../../src/mods/**/renderer/**/*.tsx"
   ]
 }

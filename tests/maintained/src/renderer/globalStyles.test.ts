@@ -51,7 +51,6 @@ void describe('renderer global stylesheet order', () => {
     const owners = [
       ...listSources('src/renderer/src', /\.(?:ts|tsx)$/u),
       ...listSources('src/mods', /\.(?:ts|tsx)$/u),
-      ...listSources('src/plugins', /\.(?:ts|tsx)$/u),
     ].filter((file) =>
       /['"](?:@velaros-ai\/ui\/styles\/|(?:\.\.?\/)+index\.css['"])/u.test(readSource(file))
     )

@@ -308,7 +308,7 @@ const VelarosCodeStyleSkipPatterns: readonly string[] = [
 /**
  * 单属性条件对象展开门的扫描面：全部产品源码根。
  *
- * 通用 runtime 根停在模块化改造前的布局（main / preload / renderer / shared），mods、plugins、
+ * 通用 runtime 根停在模块化改造前的布局（main / preload / renderer / shared），mods、
  * agent-engines 等后来的产品源码不进通用 code-style 族；这条门单独放宽到全部产品根——
  * 同一种写法在一处被禁、在另一处放行，等于没禁。
  */
@@ -317,7 +317,6 @@ const VelarosSinglePropertyConditionalSpreadRoots: readonly string[] = [
   'src/agent-engines/',
   'src/composition/',
   'src/mods/',
-  'src/plugins/',
   'packages/ipc/src/',
 ]
 

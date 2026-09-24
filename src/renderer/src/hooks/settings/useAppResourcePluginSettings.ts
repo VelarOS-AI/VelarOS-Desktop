@@ -64,10 +64,6 @@ const PluginCopyKeys = {
     title: 'settings.pluginCodexAgentTitle',
     description: 'settings.pluginCodexAgentDescription',
   },
-  chatgpt: {
-    title: 'settings.pluginChatGptTitle',
-    description: 'settings.pluginChatGptDescription',
-  },
 } satisfies Record<AppResourcePluginId, { title: MessageKey; description: MessageKey }>
 
 /** installer 失败原因码 → 用户可读文案。 */

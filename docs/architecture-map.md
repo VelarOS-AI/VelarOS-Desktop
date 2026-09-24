@@ -192,7 +192,7 @@ generic 工具实体位于 `packages/agent/src/tool-library/**`（实体在 `bui
 | scheduling                                 | `src/mods/scheduled-tasks/main/tools/**`（正式发行默认不携带）                                                                                                                                           |
 | flagged tasks                              | `src/mods/flagged-tasks/main/tools/**`（`task:flag`；账本与决策闭环由同 Mod runtime/storage/IPC 持有）                                                                                                   |
 
-工具执行策略、orchestrator gate、result effects 在 `packages/agent/src/tools/**`。Node Host 门面 `@velaros-ai/agent/node` 的 `ToolContractExecutionFacade` 复用 `ToolRegistry` / `ToolExecutionPolicy` / `ToolExecutor`，收口「只借手脚」host（ChatGPT 插件见 `src/plugins/chatgpt/main/**`）的单条工具执行路径，形状走 `@velaros-ai/agent/protocol`；Desktop 只提供 ToolContext、可见目录投影与 session scope。
+工具执行策略、orchestrator gate、result effects 在 `packages/agent/src/tools/**`。Node Host 门面 `@velaros-ai/agent/node` 的 `ToolContractExecutionFacade` 复用 `ToolRegistry` / `ToolExecutionPolicy` / `ToolExecutor`，收口「只借手脚」host 的单条工具执行路径，形状走 `@velaros-ai/agent/protocol`；Desktop 只提供 ToolContext、可见目录投影与 session scope。
 
 - Tool capability policy directory: `packages/agent/src/tools/capability-registry.ts`
 

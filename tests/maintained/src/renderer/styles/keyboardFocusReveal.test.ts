@@ -50,7 +50,7 @@ const AllowedFocusWithin = [
 
 void describe('keyboard focus reveal', () => {
   void test('only input controls and the keyboard session cursor react to :focus-within', () => {
-    const selectors = ['src/renderer', 'src/mods', 'src/plugins']
+    const selectors = ['src/renderer', 'src/mods']
       .flatMap(listStylesheets)
       .flatMap(focusWithinSelectors)
       .sort()

@@ -43,13 +43,6 @@ export interface ModulePluginRuntimeSpec {
   version: string
 }
 
-/** ChatGPT 插件内的匹配版本扩展。 */
-export interface ChatGptPluginRuntimeSpec {
-  packageRoot: string
-  extensionRoot: string
-  version: string
-}
-
 /** 本机语音转录 CLI 和模型文件。 */
 export interface WhisperRuntimeSpec {
   command: string

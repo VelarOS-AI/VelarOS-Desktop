@@ -21,7 +21,6 @@ import { createShellEnvironment } from '@velaros-ai/velaros/shell/local'
 import { createComputerHelperLocator } from '@velaros-ai/velaros/computer'
 import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
 import { AppResourceRuntimeRegistry } from '../../infrastructure/resources/AppResourceRuntimeRegistry'
-import { ChatGptPluginResolver } from '../../infrastructure/resources/ChatGptPluginResolver'
 import { CodeGraphBinaryResolver } from '../../infrastructure/resources/CodeGraphBinaryResolver'
 import { ModulePluginResolver, WhisperRuntimeResolver } from '../../infrastructure/resources/ResourceResolvers'
 /** 产品默认项目容器；用户目录由宿主选择，创建与名称校验由存储持有。 */
@@ -141,11 +140,6 @@ export const codexAgentPluginResolver = new ModulePluginResolver({
     : '__unsupported_platform__',
   resourceRoots,
   isDisabled: () => appResourceRuntime.isDisabled('codex-agent'),
-})
-
-export const chatGptPluginResolver = new ChatGptPluginResolver({
-  resourceRoots,
-  isDisabled: () => appResourceRuntime.isDisabled('chatgpt'),
 })
 
 export const whisperRuntimeResolver = new WhisperRuntimeResolver({
