@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/node.tsbuildinfo"
+  },
+  "include": [
+    "../../src/shared/types/globals.d.ts",
+    "../../src/main/**/*.ts",
+    "../../src/preload/**/*.ts",
+    "../../src/shared/**/*.ts",
+    "../../packages/ipc/src/**/*.ts",
+    "../../electron.vite.config.ts"
+  ]
+}

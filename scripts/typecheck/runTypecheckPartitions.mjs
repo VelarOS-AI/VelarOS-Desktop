@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { selectTypecheckPartitions } from './selection.mjs'
+import { TypecheckPartitions } from './partitions.mjs'
 
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
 const DesktopRoot = resolve(ScriptDirectory, '../..')
@@ -22,15 +22,28 @@ if (!useNativeCompiler && !existsSync(JavaScriptTypeScriptCli)) {
   throw new Error('未安装本地 TypeScript 编译器。')
 }
 
-const { partitions: selected, scope } = selectTypecheckPartitions({
-  root: DesktopRoot,
-  argv: process.argv.slice(2),
-})
-process.stdout.write(`typecheck scope: ${scope}\n`)
-if (selected.length === 0) {
-  process.stdout.write('typecheck: no changed TypeScript partitions\n')
-  process.exit(0)
+/** `--group node|web` 或 `--partition <name>` 缩小范围；不带参数检查全部分区。 */
+function selectPartitions(argv) {
+  const options = { group: null, partition: null }
+  for (let index = 0; index < argv.length; index += 1) {
+    const name = { '--group': 'group', '--partition': 'partition' }[argv[index]]
+    const value = argv[index + 1]
+    if (!name || !value || value.startsWith('--') || options[name] !== null) {
+      throw new Error(`类型检查参数无效：${argv.join(' ')}`)
+    }
+    options[name] = value
+    index += 1
+  }
+  const selected = TypecheckPartitions.filter(
+    (partition) =>
+      (options.group === null || partition.group === options.group) &&
+      (options.partition === null || partition.name === options.partition)
+  )
+  if (selected.length === 0) throw new Error(`没有匹配的类型检查分区：${argv.join(' ')}`)
+  return selected
 }
+
+const selected = selectPartitions(process.argv.slice(2).filter((argument) => argument !== '--'))
 const startedAt = performance.now()
 for (const partition of selected) {
   const partitionStartedAt = performance.now()

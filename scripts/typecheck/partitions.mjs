@@ -1,97 +1,12 @@
 // 用途：登记 Desktop 类型检查分区，让调度器与结构门共用一份清单。
 
+// 按运行环境分成四个独立程序：主进程（含预加载、共享代码与 IPC 契约）和渲染进程，各带一份测试。
+// 分区只为给单个程序的内存与耗时设上限，不承担边界约束——模块边界由 arch-guard 管。
 const TypecheckPartitions = Object.freeze([
-  {
-    name: 'node-core',
-    group: 'node',
-    config: 'tsconfig/typecheck/node-core.json',
-    paths: ['src/main/platform/application/', 'src/main/platform/domain/', 'src/main/platform/infrastructure/', 'src/main/platform/utils/', 'src/shared/', 'packages/ipc/'],
-  },
-  {
-    name: 'node-bootstrap',
-    group: 'node',
-    config: 'tsconfig/typecheck/node-bootstrap.json',
-    paths: ['src/main/platform/index.ts', 'src/main/platform/bootstrap/'],
-  },
-  {
-    name: 'node-shell',
-    group: 'node',
-    config: 'tsconfig/typecheck/node-shell.json',
-    paths: ['src/main/platform/bootstrap/assembly/', 'src/main/platform/adapters/', 'src/preload/', 'electron.vite.config.ts'],
-  },
-  {
-    name: 'node-tests-core',
-    group: 'node',
-    config: 'tsconfig/typecheck/node-tests-core.json',
-    paths: [
-      'tests/maintained/src/shared/',
-      'tests/maintained/src/main/account/',
-      'tests/maintained/src/main/analytics/',
-      'tests/maintained/src/main/attachments/',
-      'tests/maintained/src/main/config/',
-      'tests/maintained/src/main/feedback/',
-      'tests/maintained/src/main/cli/',
-      'tests/maintained/src/main/model/',
-      'tests/maintained/src/main/permissions/',
-      'tests/maintained/src/main/storage/',
-      'tests/maintained/src/main/updates/',
-    ],
-  },
-  {
-    name: 'node-tests-runtime',
-    group: 'node',
-    config: 'tsconfig/typecheck/node-tests-runtime.json',
-    paths: [
-      'tests/maintained/src/main/bootstrap/',
-      'tests/maintained/src/main/application/',
-      'tests/maintained/src/main/assistance/',
-      'tests/maintained/src/main/browser/',
-      'tests/maintained/src/main/chat/',
-      'tests/maintained/src/main/hooks/',
-      'tests/maintained/src/main/ipc/',
-      'tests/maintained/src/main/memory/',
-      'tests/maintained/src/main/system/',
-      'tests/maintained/src/main/workspace/',
-      'tests/maintained/scripts/',
-      'tests/maintained/electronViteConfig.test.ts',
-    ],
-  },
-  {
-    name: 'web-app',
-    group: 'web',
-    config: 'tsconfig/typecheck/web-app.json',
-    paths: ['src/renderer/', 'src/preload/index.d.ts', 'src/mods/', 'src/shared/', 'packages/ipc/'],
-  },
-  {
-    name: 'web-tests-chat',
-    group: 'web',
-    config: 'tsconfig/typecheck/web-tests-chat.json',
-    paths: [
-      'tests/maintained/src/renderer/chat/',
-      'tests/maintained/src/renderer/components/',
-      'tests/maintained/src/renderer/conversation/',
-      'tests/maintained/src/renderer/features/',
-      'tests/maintained/src/renderer/hooks/chat/',
-      'tests/maintained/src/renderer/hooks/workspace/',
-    ],
-  },
-  {
-    name: 'web-tests-settings',
-    group: 'web',
-    config: 'tsconfig/typecheck/web-tests-settings.json',
-    paths: [
-      'tests/maintained/src/renderer/UserFacingError.test.ts',
-      'tests/maintained/src/renderer/globalStyles.test.ts',
-      'tests/maintained/src/renderer/codeViewer/',
-      'tests/maintained/src/renderer/hooks/settings/',
-      'tests/maintained/src/renderer/i18n/',
-      'tests/maintained/src/renderer/mods/',
-      'tests/maintained/src/renderer/pages/',
-      'tests/maintained/src/renderer/runtime/',
-      'tests/maintained/src/renderer/styles/',
-      'tests/maintained/src/renderer/utils/',
-    ],
-  },
+  { name: 'node', group: 'node', config: 'tsconfig/typecheck/node.json' },
+  { name: 'node-tests', group: 'node', config: 'tsconfig/typecheck/node-tests.json' },
+  { name: 'web', group: 'web', config: 'tsconfig/typecheck/web.json' },
+  { name: 'web-tests', group: 'web', config: 'tsconfig/typecheck/web-tests.json' },
 ])
 
 export { TypecheckPartitions }

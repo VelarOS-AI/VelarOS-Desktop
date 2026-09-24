@@ -53,7 +53,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // Project preflight 与 UI 组件目录门由 VelarOS-Platform 各 owner 包自持。
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs typecheck:all && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
   ],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
   // `--no-prune-stale-baseline`：门不许改棘轮。arch-guard `run` 默认 prune —— 它会把指纹失配的
@@ -119,8 +119,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:integration:memory', 'node scripts/integration/runMemoryRepositoryCheck.mjs'],
   ['typecheck:node', 'node scripts/typecheck/runTypecheckPartitions.mjs --group node'],
   ['typecheck:web', 'node scripts/typecheck/runTypecheckPartitions.mjs --group web'],
-  ['typecheck:all', 'node scripts/typecheck/runTypecheckPartitions.mjs --group all'],
-  ['typecheck', 'node scripts/typecheck/runTypecheckPartitions.mjs --changed'],
+  ['typecheck', 'node scripts/typecheck/runTypecheckPartitions.mjs'],
   ['rebuild:native', 'electron-rebuild -f -w better-sqlite3'],
   ['cleanup:tailwind', 'node scripts/maintenance/tailwindProcessCleanup.mjs'],
   ['cleanup:i18n', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs'],

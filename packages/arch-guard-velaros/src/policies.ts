@@ -132,7 +132,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'extensions.ts',
   'model/DesktopModelCatalog.ts',
   'types/globals.d.ts',
-  'src/types/velaros-globals.d.ts',
 ] as const)
 
 const VelarosPackageReadmeRequiredSections: readonly string[] = [

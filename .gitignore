@@ -12,8 +12,6 @@ packages/*/src/**/*.d.ts.map
 packages/*/src/**/*.d.ts
 !packages/*/src/**/velaros-globals.d.ts
 
-# 根 src/types/ 下的手写全局类型单源
-!src/types/velaros-globals.d.ts
 
 package-lock.json
 
@@ -50,5 +48,3 @@ electron.vite.config.*.mjs
 
 # 临时探索脚本与一次性截图产物（docs/rules.md「本地自测文件」：写进 scratchpad/，不提交）
 scratchpad/
-
-# Document Renderer standalone product

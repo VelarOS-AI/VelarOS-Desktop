@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.web.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/web-tests.tsbuildinfo"
+  },
+  "files": ["../../node_modules/bun-types/test.d.ts", "../../src/renderer/src/errors/index.ts"],
+  "include": [
+    "../../src/shared/types/globals.d.ts",
+    "../../src/renderer/src/env.d.ts",
+    "../../src/preload/index.d.ts",
+    "../../tests/maintained/setup.ts",
+    "../../tests/maintained/src/renderer/**/*.ts"
+  ]
+}

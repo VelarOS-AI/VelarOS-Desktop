@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.node.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "incremental": true,
+    "allowJs": true,
+    "checkJs": false,
+    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/node-tests.tsbuildinfo"
+  },
+  "files": ["../../node_modules/bun-types/test.d.ts"],
+  "include": [
+    "../../src/shared/types/globals.d.ts",
+    "../../tests/maintained/bun-sqlite.d.ts",
+    "../../tests/maintained/setup.ts",
+    "../../tests/maintained/electronViteConfig.test.ts",
+    "../../tests/maintained/src/main/**/*.ts",
+    "../../tests/maintained/src/shared/**/*.ts",
+    "../../tests/maintained/scripts/**/*.ts"
+  ]
+}

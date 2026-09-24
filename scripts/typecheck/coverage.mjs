@@ -3,8 +3,6 @@
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import ts from 'typescript'
 
-import { matchesPartition } from './selection.mjs'
-
 const SourceRoots = ['src', 'packages/ipc/src', 'tests/maintained']
 
 function relativePath(root, path) {
@@ -24,8 +22,6 @@ function isProjectSource(root, path) {
 function collectTypecheckCoverage({ root, partitions }) {
   const rootFiles = new Set()
   const reachedFiles = new Set()
-  const rootsByPartition = new Map()
-  const reachedByPartition = new Map()
   const importCache = new Map()
   for (const partition of partitions) {
     const configPath = resolve(root, partition.config)
@@ -42,10 +38,6 @@ function collectTypecheckCoverage({ root, partitions }) {
       throw new Error(`Invalid typecheck config: ${partition.config}`)
     }
     const queue = [...parsed.fileNames]
-    const partitionRoots = new Set(parsed.fileNames.map((path) => relativePath(root, path)))
-    const partitionReached = new Set()
-    rootsByPartition.set(partition.name, partitionRoots)
-    reachedByPartition.set(partition.name, partitionReached)
     const visited = new Set()
     const resolutionCache = ts.createModuleResolutionCache(root, (path) => path, parsed.options)
     for (const path of parsed.fileNames) rootFiles.add(relativePath(root, path))
@@ -54,7 +46,6 @@ function collectTypecheckCoverage({ root, partitions }) {
       if (!isProjectSource(root, path) || visited.has(path)) continue
       visited.add(path)
       reachedFiles.add(relativePath(root, path))
-      partitionReached.add(relativePath(root, path))
       let imports = importCache.get(path)
       if (!imports) {
         const content = ts.sys.readFile(path)
@@ -85,21 +76,12 @@ function collectTypecheckCoverage({ root, partitions }) {
     .sort()
   const productionFiles = files.filter((path) => !path.startsWith('tests/maintained/'))
   const testFiles = files.filter((path) => path.startsWith('tests/maintained/'))
-  const uncoveredSelections = [...productionFiles, ...testFiles].flatMap((path) => {
-    const matched = partitions.filter((partition) => matchesPartition(path, partition))
-    const selected = matched.length > 0 ? matched : partitions
-    const ownership = path.startsWith('tests/maintained/') ? rootsByPartition : reachedByPartition
-    return selected.some((partition) => ownership.get(partition.name).has(path))
-      ? []
-      : [{ path, partitions: selected.map((partition) => partition.name) }]
-  })
   return {
     files,
     rootFiles,
     reachedFiles,
     uncoveredProduction: productionFiles.filter((path) => !reachedFiles.has(path)),
     unrootedTests: testFiles.filter((path) => !rootFiles.has(path)),
-    uncoveredSelections,
   }
 }
 

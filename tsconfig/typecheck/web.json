@@ -3,10 +3,9 @@
   "compilerOptions": {
     "noEmit": true,
     "incremental": true,
-    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/web-app.tsbuildinfo"
+    "tsBuildInfoFile": "../../.velaros/workspace/typecheck/web.tsbuildinfo"
   },
   "files": [
-    "../../src/types/velaros-globals.d.ts",
     "../../src/shared/types/globals.d.ts",
     "../../src/renderer/src/env.d.ts",
     "../../src/preload/index.d.ts",

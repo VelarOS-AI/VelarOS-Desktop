@@ -327,23 +327,17 @@ const ROOT_SCRIPT_METADATA = {
   'typecheck:node': {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
-    summary: '分区检查 Node、Electron main、preload、测试和开发工具类型。',
+    summary: '只检查主进程、预加载、共享代码与它们的测试。',
   },
   'typecheck:web': {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
-    summary: '分区检查 renderer 应用与 renderer 测试类型。',
-  },
-  'typecheck:all': {
-    category: CATEGORY_LABELS.typecheck,
-    audience: AUDIENCE_LABELS.release,
-    summary: '发布或 CI 顺序运行全部独立增量类型分区。',
+    summary: '只检查渲染进程与它的测试。',
   },
   typecheck: {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
-    summary:
-      '本地检查当前改动分区；--base 检查 PR 差分；CI 无基线时检查全部分区，每区保留资源上限。',
+    summary: '顺序检查全部四个类型分区（主进程、渲染进程与各自的测试），每区保留资源上限。',
   },
   'rebuild:native': {
     category: CATEGORY_LABELS.install,
