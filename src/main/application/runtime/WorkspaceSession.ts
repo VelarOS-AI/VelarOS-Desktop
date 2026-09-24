@@ -29,10 +29,12 @@ export class WorkspaceSession implements WorkspaceSessionApi {
   /**
    * 只在公开 ESM 入口装配当前 Platform，保留隔离执行器与模板的包内路径。
    * 命令借用应用共用的宿主：这一轮起的后台任务在运行结束后接着跑，关闭时不释放宿主。
+   * 项目会话的 shell 在项目根里跑；系统会话没有项目根，shell 在它的系统工作区里跑，不挂项目模块。
    */
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
     options.signal.throwIfAborted()
     const root = options.workspace
+    const shellRoot = root ?? options.shellRoot
     const memory = options.memory
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
@@ -43,18 +45,18 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     }
     try {
       const modules: NonNullable<VelarosRuntimeOptions['modules']>[number][] = []
-      if (root) {
+      if (shellRoot) {
         const shell = this.shells.host(
-          root,
+          shellRoot,
           options.sandbox ? 'workspace-write' : 'danger-full-access'
         )
         const port = projectCapabilityPorts.shell(
-          { ...shell, getRootPath: () => root },
+          { ...shell, getRootPath: () => shellRoot },
           options.signal
         )
         modules.push(
           createShellCapabilityModule({
-            instanceId: root,
+            instanceId: shellRoot,
             shell: port,
             approval: {
               awaitConfirmation: (message: string, signal = options.signal) =>

@@ -35,6 +35,8 @@ export function assembleConversation(deps: {
     dataDir: storagePathService.getConversationRuntimeDir(),
     configure: (request, signal) => configuration.configure(request, signal),
     workspace: (sessionId) => toOptional(deps.workspaceRootService.getActiveRootPath(sessionId)),
+    // 系统会话没有项目根，shell 在它的系统工作区里跑（与命令台同一个执行根）。
+    shellRoot: (sessionId) => deps.workspaceRootService.getExecutionRootPath(sessionId),
     memory: (request, workspace) => deps.memory.forRun(request, workspace),
     stream: (window, sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(

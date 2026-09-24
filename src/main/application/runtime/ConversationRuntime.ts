@@ -68,6 +68,8 @@ interface ConversationRuntimeOptions {
   ): ConversationStreamSink
   /** 读取产品会话当前绑定工作区。 */
   workspace?(sessionId: string): string | undefined
+  /** 没有项目根时 shell 的执行根（系统会话的系统工作区）；不给就不挂 shell。 */
+  shellRoot?(sessionId: string): string | undefined
   /** 这一轮接的长期记忆：会话所在作用域与开场索引；不给或返回 undefined 就不接记忆。 */
   memory?(request: ChatSendRequest, workspace?: string): Promise<ConversationMemory | undefined>
   /** 注入空闲状态控制会话的资源所有者。 */
@@ -448,12 +450,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const workspace = await this.storage.resolveWorkspace(
         request.workspaceRoot?.trim() || undefined
       )
+      const shellRoot = workspace
+        ? undefined
+        : await this.storage.resolveWorkspace(this.options.shellRoot?.(request.sessionId))
       const memory = await this.options.memory?.(request, workspace)
       signal.throwIfAborted()
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
         sessionId: request.sessionId,
         workspace,
+        shellRoot,
         memory: memory?.scope,
         instructions: buildHostInstructions({
           locale: request.locale,
