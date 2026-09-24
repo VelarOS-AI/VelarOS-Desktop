@@ -112,8 +112,6 @@ void describe('webview partition permission policy', () => {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
         const entryPath = join(directory, entry.name)
         if (entry.isDirectory()) {
-          // agent-lab 真题工作区刻意保留真实缺陷，不受产品门禁约束。
-          if (entryPath.includes('devtools/agent-lab/tasks')) continue
           visit(entryPath)
           continue
         }

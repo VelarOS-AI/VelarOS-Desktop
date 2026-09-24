@@ -8,7 +8,6 @@
   "scripts": {
     "scripts:help": "node scripts/package-scripts/help.mjs",
     "scripts:run": "node scripts/package-scripts/run.mjs",
-    "agent-lab": "bun src/devtools/agent-lab/cli.ts",
     "test": "node scripts/checks/runMaintained.mjs",
     "postinstall": "electron-rebuild -f -w better-sqlite3",
     "prepare": "husky",
@@ -16,8 +15,7 @@
     "build": "bun run check && electron-vite build && node scripts/build/verifyElectronOutput.mjs && node scripts/build/checkBundleBudgets.mjs",
     "build:incremental": "node scripts/build/buildIncremental.mjs",
     "release": "node scripts/package-scripts/run.mjs release:local-mac",
-    "check": "node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck",
-    "check:agent-lab": "bun scripts/agent-lab/check.mjs",
+    "check": "node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck",
     "typecheck": "node scripts/typecheck/runTypecheckPartitions.mjs --changed",
     "format": "prettier --write ."
   },
@@ -73,7 +71,6 @@
     "@napi-rs/canvas": "^1.0.8",
     "@phosphor-icons/react": "^2.1.10",
     "@velaros-ai/agent": "link:@velaros-ai/agent",
-    "@velaros-ai/agent-lab": "link:@velaros-ai/agent-lab",
     "@velaros-ai/core": "link:@velaros-ai/core",
     "@velaros-ai/kernel": "link:@velaros-ai/kernel",
     "@velaros-ai/model": "link:@velaros-ai/model",

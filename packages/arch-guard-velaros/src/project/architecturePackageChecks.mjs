@@ -76,7 +76,6 @@ const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
 // model-runtime→model、conversation-ui→ui。子路径不再是独立包名，只留合包根名。
 const SIBLING_PACKAGE_REPOS = new Map([
   ['@velaros-ai/agent', 'VelarOS-Platform'],
-  ['@velaros-ai/agent-lab', 'VelarOS-Platform'],
   ['@velaros-ai/browser', 'VelarOS-Platform'],
   ['@velaros-ai/computer', 'VelarOS-Platform'],
   ['@velaros-ai/core', 'VelarOS-Platform'],

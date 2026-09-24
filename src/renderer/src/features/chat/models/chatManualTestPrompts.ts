@@ -16,7 +16,7 @@ interface ChatManualSmokeTestConfigEntry extends ChatManualTestPrompt {
 }
 
 // 人工冒烟矩阵（scope/useWhen/expectedResult）是给人读的测试清单，不进运行路径；导出面保留以便
-// agent-lab 与手测按 id 引用。check:dead-export-ok 人工冒烟清单按 id 引用，不进运行路径。
+// 手测按 id 引用。check:dead-export-ok 人工冒烟清单按 id 引用，不进运行路径。
 export const ChatManualSmokeTestConfig: ChatManualSmokeTestConfigEntry[] = [
   {
     id: 'workspace-package-read',

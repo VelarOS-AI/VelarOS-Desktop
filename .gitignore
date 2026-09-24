@@ -41,7 +41,7 @@ Thumbs.db
 resources/packaging/icon.png
 # Developer ID provisioning profile 由 Apple Developer 账户生成，只在发布机本地保存。
 resources/packaging/VelarOS_Developer_ID.provisionprofile
-# agent-lab 跑分归档(bun run agent-lab run 的默认输出根,含被测 agent 生成的临时工作区)
+# 本机发版候选与发版记录（release:local-mac 的输出根）
 /artifacts/
 scripts/harness/session-ledger/runs/
 

@@ -10,6 +10,5 @@
     "../../src/types/bun-sqlite.d.ts",
     "../../src/devtools/**/*.ts",
     "../../tests/maintained/src/devtools/**/*.ts"
-  ],
-  "exclude": ["../../src/devtools/agent-lab/tasks/**/workspace/**"]
+  ]
 }

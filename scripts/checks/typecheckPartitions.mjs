@@ -164,8 +164,6 @@ try {
   writeFixture('src/orphan.ts')
   writeFixture('src/globals.d.ts', 'type FixtureGlobal = string\n')
   writeFixture('tests/maintained/imported.test.ts')
-  const challengePath = 'src/devtools/agent-lab/tasks/example/workspace/broken.ts'
-  writeFixture(challengePath, 'a deliberately broken challenge\n')
   const missingCoverage = collectTypecheckCoverage({
     root: fixtureRoot,
     partitions: coveragePartition,
@@ -176,7 +174,6 @@ try {
     ['tests/maintained/imported.test.ts'],
     '测试即使被其他源码导入也必须有明确的编译根'
   )
-  assert.deepEqual(missingCoverage.fixtures, [challengePath])
   assert.equal(missingCoverage.reachedFiles.has('src/leaf.ts'), true)
   assert.equal(missingCoverage.reachedFiles.has('src/dynamic.ts'), true)
   writeCoverageConfig([

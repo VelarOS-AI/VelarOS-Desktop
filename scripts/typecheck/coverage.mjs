@@ -21,11 +21,6 @@ function isProjectSource(root, path) {
   )
 }
 
-function isAgentLabWorkspace(path) {
-  // 这些是供 Agent 修改和执行的独立挑战工作区，含有意设置的缺陷；不属于 Desktop 源码。
-  return path.startsWith('src/devtools/agent-lab/tasks/') && path.includes('/workspace/')
-}
-
 function collectTypecheckCoverage({ root, partitions }) {
   const rootFiles = new Set()
   const reachedFiles = new Set()
@@ -88,10 +83,7 @@ function collectTypecheckCoverage({ root, partitions }) {
   )
     .map((path) => relativePath(root, path))
     .sort()
-  const fixtures = files.filter(isAgentLabWorkspace)
-  const productionFiles = files.filter(
-    (path) => !path.startsWith('tests/maintained/') && !isAgentLabWorkspace(path)
-  )
+  const productionFiles = files.filter((path) => !path.startsWith('tests/maintained/'))
   const testFiles = files.filter((path) => path.startsWith('tests/maintained/'))
   const uncoveredSelections = [...productionFiles, ...testFiles].flatMap((path) => {
     const matched = partitions.filter((partition) => matchesPartition(path, partition))
@@ -103,7 +95,6 @@ function collectTypecheckCoverage({ root, partitions }) {
   })
   return {
     files,
-    fixtures,
     rootFiles,
     reachedFiles,
     uncoveredProduction: productionFiles.filter((path) => !reachedFiles.has(path)),

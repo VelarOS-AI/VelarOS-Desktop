@@ -692,14 +692,6 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 > 已清零的规则应删除基线并升级为零容忍硬门；`check:dead-exports` 已完成该升级，
 > 不再接受 `--update`。
 
-### 6.5 行为验证 = 真实任务审计 + 按需复跑
-
-> **规则**：动过 agent 链路（工具/提示词/上下文/派发）先用
-> `bun run agent-lab audit --session <id>` 审计已有真实任务；发现问题先修工具或系统 owner，再用一个
-> 不同的新真实任务验证。只有补齐确定性验收和隔离快照后，才可 `replay` 单案例一次。
-> `quick/friction/full` 固定产品电池已退役，不得恢复为常驻门或自动重复任务。
-> `现行`（[agent-lab.md](./agent-lab.md)）
-
 ---
 
 ## 7. 提交与协作

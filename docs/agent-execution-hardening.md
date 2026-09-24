@@ -86,8 +86,6 @@
 
 ## 3. 测试与验证基建(怎么用)
 
-- **真实任务审计**:`bun run agent-lab audit --session <id>` —— 不调用模型，读取生产 span、真实产物、确定性验收与用户反馈；任务结果和执行健康分开判。
-- **按需问题复现**:只有高价值问题补齐验收契约与隔离快照后才 `promote` / `replay` 单案例；固定产品电池与 `friction` 门已退役。能力在 Platform 的 `@velaros-ai/agent-lab` 包，本仓薄接入在 `src/devtools/agent-lab/`（见 [agent-lab.md](./agent-lab.md)）。
 - **velar-hooks CLI**(`scripts/tools/velar-hooks.mjs`):headless 驱动真实 app(发任务/批准/截图/运行态/压缩/转交),自驱测试遥控器。
 - **schema 完整性检查**:原 `bun run check` 链内的 `check:schemas`(旧 `tools/agent-lab/check-schemas.mjs`)已随
   单源硬切整链退役(2026-07-24 B2)——对应包级工具 bundle 构建校验/零参数退化拦截/browser 工具模型面哈希基线

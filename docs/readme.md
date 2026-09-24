@@ -35,7 +35,6 @@
 | --- | --- |
 | [agent-role-execution.md](./agent-role-execution.md) | 主 Agent 与子 Agent 的身份和执行链 |
 | [agent-execution-hardening.md](./agent-execution-hardening.md) | Agent 链路、工具和提示词的宽容性铁律 |
-| [agent-lab.md](./agent-lab.md) | Agent 行为审计与验证入口 |
 | [prompt-architecture.md](./prompt-architecture.md) | 系统提示词组成与 owner |
 | [run-profiles.md](./run-profiles.md) | 运行预算和执行策略 |
 | [workflow-orchestration.md](./workflow-orchestration.md) | 声明式多 Agent Workflow |
@@ -97,7 +96,7 @@
 - 改运行链路：`architecture-map` → `modules/readme` → 对应模块文档 → `code-standard`。
 - 加 Mod 或注册点：`mod-integration-guide` → `kernel-contract` → `mod-architecture-blueprint` →
   `desktop-agent-mod-wiring`。
-- 改 Agent：`agent-execution-hardening` → `modules/agent-runtime` → `modules/tools` → `agent-lab`。
+- 改 Agent：`agent-execution-hardening` → `modules/agent-runtime` → `modules/tools`。
 - 改 Renderer：`frontend-development` → `renderer-rules` → `frontend/css-standard` → `modules/renderer`。
 - 处理故障：`gotchas` → `logging` → 对应 owner 文档和最窄验证入口。
 

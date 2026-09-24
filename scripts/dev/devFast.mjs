@@ -31,7 +31,7 @@ const require = createRequire(import.meta.url)
 // 它**不是**「全部 @velaros 依赖」，是「**Electron 主进程内联打包**的那一份」——esbuild 那边
 // `packages: 'external'`，所以一个包只有出现在这张别名表里才会被打进主进程 bundle，同时它的
 // dist 目录才会进 `createElectronWatchRoots` 的重启监听面。renderer 专属包（ui /
-// html-artifacts）与工具链包（cli / agent-lab / arch-guard）刻意不在其中：前者打进主进程没有
+// html-artifacts）与工具链包（cli / arch-guard）刻意不在其中：前者打进主进程没有
 // 意义，后者进了监听面只会让主进程被不相干的改动反复重启。所以这里**不能**无脑等于
 // `package.json` 的依赖集，只能是它的一个子集。
 //

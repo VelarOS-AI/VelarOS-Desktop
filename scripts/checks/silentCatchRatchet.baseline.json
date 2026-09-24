@@ -1,45 +1,11 @@
 {
   "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
   "totals": {
-    "escapeComment": 42,
-    "catchToEmptyValue": 36,
+    "escapeComment": 35,
+    "catchToEmptyValue": 0,
     "emptyCatchBlock": 4
   },
   "files": {
-    "src/devtools/agent-lab/AttemptRecovery.ts": {
-      "catchToEmptyValue": 1
-    },
-    "src/devtools/agent-lab/Campaign.ts": {
-      "catchToEmptyValue": 1
-    },
-    "src/devtools/agent-lab/Cleanup.ts": {
-      "catchToEmptyValue": 5
-    },
-    "src/devtools/agent-lab/Driver.ts": {
-      "catchToEmptyValue": 2
-    },
-    "src/devtools/agent-lab/ExternalObservation.ts": {
-      "catchToEmptyValue": 2
-    },
-    "src/devtools/agent-lab/RealTaskAcceptance.ts": {
-      "catchToEmptyValue": 4
-    },
-    "src/devtools/agent-lab/RealTaskCapture.ts": {
-      "catchToEmptyValue": 4
-    },
-    "src/devtools/agent-lab/Runtime.ts": {
-      "catchToEmptyValue": 1
-    },
-    "src/devtools/agent-lab/Verifier.ts": {
-      "catchToEmptyValue": 1
-    },
-    "src/devtools/agent-lab/cli.ts": {
-      "catchToEmptyValue": 12
-    },
-    "src/devtools/agent-lab/corpus/CorpusRuntime.ts": {
-      "escapeComment": 2,
-      "catchToEmptyValue": 3
-    },
     "src/main/platform/adapters/ipc/IpcTransport.ts": {
       "escapeComment": 1
     },
@@ -83,10 +49,7 @@
       "escapeComment": 5
     },
     "src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges.ts": {
-      "escapeComment": 3
-    },
-    "src/renderer/src/hooks/chat/runtime/hooks/useChatSessionActions.ts": {
-      "escapeComment": 4
+      "escapeComment": 2
     },
     "src/renderer/src/hooks/debug/debugLogBridge.ts": {
       "escapeComment": 1

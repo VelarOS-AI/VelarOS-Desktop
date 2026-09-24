@@ -1,6 +1,6 @@
 # Headless 驱动手册(velar-hooks)
 
-> `scripts/tools/velar-hooks.mjs` 是从命令行驱动**正在运行的** VelarOS app 的遥控器:发任务、观察、批准、截图、压缩、转交。agent-lab 的显式单案例复跑与 driver 探针以它为底层;单独使用适合调试单个链路。完整命令清单直接跑 `node scripts/tools/velar-hooks.mjs` 看自带 usage,本文只记 usage 里看不出来的东西。
+> `scripts/tools/velar-hooks.mjs` 是从命令行驱动**正在运行的** VelarOS app 的遥控器:发任务、观察、批准、截图、压缩、转交，适合调试单个链路。完整命令清单直接跑 `node scripts/tools/velar-hooks.mjs` 看自带 usage,本文只记 usage 里看不出来的东西。
 
 ## 能力地图
 
@@ -70,14 +70,13 @@
 
 ## 坑
 
-- **桥依赖 renderer 完成准备**：renderer HMR/重载发生在提交前时，`send` 返回投递失败或超时；恢复桥后以同 `commandId` 重试。main 已接受的任务继续由 main 持有。agent-lab 的 `ensureBridgeAlive` 可探测并恢复桥。
+- **桥依赖 renderer 完成准备**：renderer HMR/重载发生在提交前时，`send` 返回投递失败或超时；恢复桥后以同 `commandId` 重试。main 已接受的任务继续由 main 持有。
 - **探针会话**:桥健康探测使用固定单例会话 `bridge-probe`(不要改成动态 id——历史上时间戳 id 把用户侧边栏刷出 173 个心跳会话)。
-- **测试会话是真会话**:会进侧边栏与存储；批量评测后用 `bun run agent-lab clean --apply`(需停 app)清理，隔离工作目录策略见 [agent-lab.md](./agent-lab.md)。
+- **测试会话是真会话**:会进侧边栏与存储，测完即删。
 - **app 重启流程**(main 进程改动不热载):`pkill -f "bun run dev"` → `nohup bun run dev &` → 轮询 `list` 到桥活 → `osascript activate`(不激活窗口时 send 被接受但不执行)。
 - **主进程改配置要通知 renderer(已修)**:renderer 只在挂载时读一次配置,之后每次设置写入都用**手上那份**整块回写。`config patch` 只写主进程磁盘的年代,随后任意一次设置写入(甚至只是装插件触发的 provider 同步)都会用陈旧快照把补丁覆盖回去,而且一声不吭。现在 hook 的 `config_op patch` 会广播 `Config_ChangedExternally`,渲染层收到即重读——**chat 与 system 两个 key 各有一个订阅点**(`useChatConfigState` / `useSystemConfigState`)。此前只有 system 那半边接线,于是 `config patch --key chat` 钉模型写盘成功、渲染层却还拿着补丁前的整份 chat 配置,下一次 composer 改思考力度(或归一化的 silent 回写)就把它推回去了。再见到"改完过一会儿自己变回去"先怀疑这条链路,并确认改的那个 key 有接收端。
 - **插件 provider 曾被冷启动重置(已修)**:provider-script 动态 provider 注册晚于配置首读,旧版 ConfigNormalizer 会把 `chat.provider` 判非法→重置回 velar 并**写回磁盘**,表现为"过几天全局默认自己变回 Velar Free"。2026-07-16 修复:归一化以磁盘 providerRuntimeConfigs 里带 providerScript 清单的行为存在证据,原样保留动态 provider 的 chat 配置与运行配置行(src/main/platform/config/impl/ConfigNormalizer.ts)。再见到这个症状先怀疑这条链路回归。
 
 ## 相关
 
-- 真实任务审计与单案例复跑：[Agent Lab 产品接线](./agent-lab.md)
 - Agent 链路沉淀(铁律/单源/坑):[agent-execution-hardening.md](./agent-execution-hardening.md)

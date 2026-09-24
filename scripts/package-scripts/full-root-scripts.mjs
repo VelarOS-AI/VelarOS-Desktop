@@ -43,14 +43,13 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['release:one-click', 'node scripts/publishing/dispatchReleaseCandidates.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
-  ['agent-lab', 'bun src/devtools/agent-lab/cli.ts'],
   ['test', 'node scripts/checks/runMaintained.mjs'],
   ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck',
+    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck',
   ],
   [
     // Project preflight 与 UI 组件目录门由 VelarOS-Platform 各 owner 包自持。
@@ -101,7 +100,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:chat-stream-recovery', 'bun scripts/checks/chatStreamRecovery.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
   ['check:sibling-sources', 'node scripts/checks/noSiblingSourceDependencies.mjs'],
-  ['check:agent-lab', 'bun scripts/agent-lab/check.mjs'],
   ['check:renderer-agent', 'node scripts/checks/rendererAgentBoundary.mjs'],
   ['check:renderer-model', 'node scripts/checks/rendererModelBoundary.mjs'],
   // 棘轮探针：只在本文件内用却 export 的死导出清单只准缩小。
@@ -137,7 +135,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
 const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
   'scripts:help',
   'scripts:run',
-  'agent-lab',
   'test',
   'postinstall',
   'prepare',
@@ -146,7 +143,6 @@ const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
   'build:incremental',
   'release',
   'check',
-  'check:agent-lab',
   'typecheck',
   'format',
 ])

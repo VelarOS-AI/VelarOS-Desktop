@@ -1,8 +1,0 @@
-{
-  "name": "browser-content-hash-boundary-task",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "test": "bun test"
-  }
-}

@@ -81,7 +81,6 @@ node scripts/build/buildPackageTopology.mjs --for @velaros-ai/velaros
 (cd packages/script && bun link)
 (cd packages/core && bun link)
 (cd packages/agent && bun link)
-(cd packages/agent-lab && bun link)
 (cd packages/kernel && bun link)
 
 # Desktop 根目录
@@ -94,7 +93,7 @@ bun install
 
 Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform；断开的功能按领域逐个重新接入。先整理主进程，再整理渲染层。
 
-- 依赖：`@velaros-ai/agent`、`kernel`、`agent-lab` 与 `core`、`model`、`script`、`velaros` 一样链接当前 Platform；`browser`、`computer`、`development`、`html-artifacts`、`memory`、`office`、`project`、`surface-protocol`、`system` 已从依赖移除（能力在 `@velaros-ai/velaros` 的子路径里）。`@velaros-ai/ui` 链接独立仓 `VelarOS-UI` 的 `packages/ui`（0.2.54，已不依赖任何 `@velaros-ai/*` 包）。`packages/document-renderer`（单独安装的文档渲染命令包）仍用注册表上的旧 `core` 与 `office`，改用 `@velaros-ai/velaros/office/renderer` 是后续项。
+- 依赖：`@velaros-ai/agent`、`kernel` 与 `core`、`model`、`script`、`velaros` 一样链接当前 Platform；`browser`、`computer`、`development`、`html-artifacts`、`memory`、`office`、`project`、`surface-protocol`、`system` 已从依赖移除（能力在 `@velaros-ai/velaros` 的子路径里）。`@velaros-ai/ui` 链接独立仓 `VelarOS-UI` 的 `packages/ui`（0.2.54，已不依赖任何 `@velaros-ai/*` 包）。
 - 产品聊天协议（聊天请求、流事件信封、会话载荷、Hook 事件与 `chatStreamProtocol`）原来借用旧 `@velaros-ai/agent/protocol`，现由 `@velaros/ipc/protocol` 持有；主进程、共享代码与后端测试已改用它。
 - 主进程组合根只装配当前能用的服务：配置、账号、资源、反馈、Hook、主聊天、产品历史、辅助任务、附件、更新、权限、模型服务与工作区根目录。已断开：旧 Mod 宿主（旧 kernel、Mod 运行时、服务、市场、能力代理与权限）、旧工具注册表与技能、旧 memory 与向量索引、旧浏览器运行时与预览、project 与 system Mod 的主进程服务、旧执行 span 诊断。
 - 旧代码已删除：`src/main/kernel`、`src/main/tools`、`src/main/agent`，各 Mod 与插件的主进程部分（`src/mods/*/main`、`manifest.ts`、根 `index.ts` 与 Mod 目录/注册表），构建期 Mod 组合的主进程部分，随包技能 `resources/skills` 与 Mod 发布清单 `resources/mods`，以及只为它们存在的检查脚本、打包脚本、测试（含只测旧 `@velaros-ai/browser` 包的测试）和类型分区。主进程只剩 `src/main/platform`；`src/mods/*` 与 `src/plugins/*` 只剩渲染层与身份常量，前端改造时一起处理。
@@ -126,16 +125,16 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
   - 外部 Agent（ChatGPT 网页桥）：渲染层的桥（`src/plugins/chatgpt`，早已没有挂载点）、4 条 `ExternalAgent_*` 通道、桥协议（`protocol/external-agent-bridge.ts`）与契约，`chatgpt` 资源插件的身份、目录描述、解析器与打包脚本（含开发态扩展热更新），设备恢复令牌路径与 20 条文案删除；`src/plugins` 目录与它的路径别名一并删除。用户数据目录里已存的恢复令牌文件不动。
   - 语音输入：本机 whisper 转写服务与 `System_TranscribeLocalSpeech`，麦克风权限的 3 条通道、权限页的麦克风一行与主进程的麦克风请求，`whisper` 资源插件的身份、目录描述、解析器与打包脚本，Info.plist 的麦克风用途说明与 5 条文案删除；应用自己的渲染层不再放行 `media` 权限（只有录音用它）。输入框的麦克风按钮由 UI 包新增的 `features.voiceInput`（VelarOS-UI 9781514，默认开）关掉——没有 whisper 时它会退回浏览器语音识别，而 Electron 里没有语音服务，按钮只会报错。已装的 whisper 插件文件不动。
   - 标记任务（Agent 顺手登记的改进项）：`flagged-tasks` Mod（改进项页面、对话里的建议卡与状态镜像，早已不在任何贡献名单里）、9 条 `Chat_FlaggedTask*` 通道与契约、页面 id、架构检查里「标记任务代码不得回流宿主」的守卫与 32 条文案删除。旧会话里存着的 `flagged-task` 对话块照旧能读（渲染为空），它的数据类型与投影随聊天展示按 ScriptAct 重做时一起处理。
-  - 定时任务：`scheduled-tasks` Mod（定时任务页、任务编辑框、运行记录与回放、对话里的定时任务提案卡，同样早已不在贡献名单里）、11 条 `Scheduler_*` 通道与契约、运行记录与执行账本的存储路径、页面 id、预览窗口对定时任务会话的排除、引导锚点、架构检查里「定时任务页不得占用 /tasks」的约束与 81 条文案删除；只有它用的 `useObjectUrl` 一并删除。数据目录里的 `scheduled-task-runs/`、`scheduled-task-ledgers/` 不动。旧会话里的 `scheduled-task-proposal` 对话块与 `flagged-task` 同样保留读取。`src/devtools/agent-lab` 里还有定时任务的验收用例，随测试台按当前 agent-lab 重写时删除。
+  - 定时任务：`scheduled-tasks` Mod（定时任务页、任务编辑框、运行记录与回放、对话里的定时任务提案卡，同样早已不在贡献名单里）、11 条 `Scheduler_*` 通道与契约、运行记录与执行账本的存储路径、页面 id、预览窗口对定时任务会话的排除、引导锚点、架构检查里「定时任务页不得占用 /tasks」的约束与 81 条文案删除；只有它用的 `useObjectUrl` 一并删除。数据目录里的 `scheduled-task-runs/`、`scheduled-task-ledgers/` 不动。旧会话里的 `scheduled-task-proposal` 对话块与 `flagged-task` 同样保留读取。
   - 检查点与改动撤回：发送前的工作区快照与每轮的改动归属、一轮收尾的改动采集、回溯时按快照或按路径还原文件、消息下方的「本轮改动」卡片（预览、单文件撤销与恢复），连同 8 条通道与契约（`projectCheckpointContracts`、文件改动预览/撤销/恢复的 DTO）、只为它们存在的工作区互斥锁、调试面板里的「工具 IPC」分组与 18 条文案删除。对话检查点时间线整条删除：它只为文件快照存在，`sessionLineage` 里的 `activeCheckpointId` 主进程从不读取。回溯照旧按消息截断对话，从此只撤回对话：确认框在项目空间里跑过工具时说明「回退只撤回对话，这些文件保持当前内容」（覆盖 UI 包的「没有可用快照」文案），留给模型的说明列出被移除轮次改过的文件。旧会话里存着的检查点字段读取时忽略；用户仓库里留下的影子快照 ref 不做清理。
   - 外部引擎（Claude Code / Codex）：`src/agent-engines` 整层（方言、会话服务与账本、审批 WAL、登录探针、渲染层的建工作区弹窗、就绪徽标、输入区的引擎控件与品牌标）、`engine` 空间与它的 `gated` 暴露档和「开发引擎」运行开关、成员执行体绑定、主进程按绑定派发的 `SessionExecutionRouter`、4 条 `AgentEngine_*` 通道与契约、Hook 的 `--engine` 参数与同组消息里的 `enginePowered`、会话目录下的 `engine/` 分区路径、`node-agent-engines` 类型分区、46 条文案与相关测试删除。只有引擎用到的几处一并收掉：输入区的能力位（只剩引擎会话会关它们）、目标模式询问卡的文案覆盖、运行门的补救命令与设置路径（只剩「尚未接回」一种门，用户无从开启）。存量 `space:'engine'` 会话读成项目会话，`folders.json` 里的旧绑定字段读时忽略；`folders.json` 不再为执行路由做严格读取，读不出来就当空、保存只校验待写快照。设置页插件目录里 Claude / Codex 两个插件的文案随插件系统一起删。
   - 资源插件（应用内部分）：设置页「插件」页签与市场面板、主进程的插件目录服务、下载安装器、启停注册表与各插件的定位器（CodeGraph、MarkItDown、Computer Use、Claude / Codex SDK）、4 条 `System_*AppResourcePlugin*` 通道与契约、配置里的 `appResourcePlugins.disabled`、Cloud 账号服务的插件下载口、共享资源安装根、Hook 的 `plugin_op` 与命令行 `plugin` 子命令、新手引导的插件一步、输入区的 Computer Use 能力，以及只为 Computer Use 存在的屏幕录制与辅助功能授权（4 条通道、权限页两行、Info.plist 两条用途说明）删除，权限页只剩系统通知；早已无人引用的 `desktopCodeIntelligenceContracts` 一并删除，42 条文案删除。Hook 控制面的账号门改名为官方会员判定（ultra 会员或管理员），语义不变。用户已存的配置项读时丢弃，数据目录与共享资源目录里已装的插件文件不动。插件的打包与发布也一并下线：各插件的打包脚本与归档、清单合并、离线分发包里的侧载插件、发布候选链路里的插件计划与候选（`--kind`、`--plugins-dir`、`--plugin-id` 参数随之删除，发布只剩 Desktop 本体）、`release-plugins` 工作流、`plugins:*` 命令，以及只为插件存在的 Claude / Codex SDK 与 CodeGraph 依赖。
+  - 不在运行路径上的开发期产物：单独安装的文档渲染命令包 `packages/document-renderer` 与 `products/`、它的发布工作流与所有权检查；Agent 测试台 `src/devtools/agent-lab`（依赖旧 agent-lab 已不存在的子路径，node-devtools 分区与 `check:agent-lab` 一直是红的）连同 `scripts/agent-lab`、它的测试、`agent-lab` / `check:agent-lab` 命令与 `@velaros-ai/agent-lab` 依赖删除。Agent 行为验证暂时只靠 `velar-hooks` 驱动运行中的应用，需要评测台时按当前 Platform 重新设计。
 - 数据：初始迁移里的记忆树建表 SQL 逐字取自当年执行的 memory 0.4.6，保证新装与老用户的 v1 迁移一致。
 - 验证：node-core、node-shell、node-bootstrap、node-tests-core 类型分区通过，node-tests-runtime 除 agent-lab 测试台外通过；类型分区门、IPC 风险分级、脚本规范与根命令合同通过；devFast 主进程构建通过；临时数据目录启动收到成功标记并以 0 退出。顺带修复主窗口 closed 回调读取已销毁的 webContents 抛出异常、开发态弹框导致退出挂起的问题。渲染层改完后：web-app、web-tests-chat、web-tests-settings 分区 0 错误；渲染层与 devtools 维护测试 80 个文件全过；`electron-vite build` 通过；`check:renderer-agent`、`check:project-prompts`（含真实 HTTP 流用例，顺带核对上下文估算）转绿；以调试端口启动开发版，经 CDP 截图确认聊天页正常渲染。Mod 与技能界面下线后：全部类型分区通过（node-tests-runtime 仍只有 agent-lab）；渲染层维护测试逐文件全过；主进程维护测试除下列已知项外全过；脚本层测试与会话测试全过（`stream-delivery` 把 `@velaros/ipc/protocol` 也映射到源码，原先因外部解析到陈旧 dist 而失败）；`check:architecture` 只剩下列已知项，`check:dead-exports` 仍是 67 条；`check:ipc-risk`、`check:renderer-agent`、`check:project-prompts`、类型分区门、`electron-vite build`、启动冒烟通过；CDP 截图聊天页正常，Mod 列表与技能列表的调用失败消失，空间岛重新列出系统与项目空间。
 - 已知仍红（断开前就如此，不是本轮引入）：
-  - `src/devtools/agent-lab` 测试台依赖旧 agent-lab 的 `workload`、`drivers`、`protocol` 子路径，当前 agent-lab 已没有，node-devtools 分区、`check:agent-lab` 与相关测试失败，需按当前 agent-lab 重写；
-  - `check:main-user-copy`：`ConversationRuntime` 等 7 个新主进程文件的中文 AppError 文案会经 IPC 给用户看，应改用 `userFacingError` 加 i18n key；`check:silent-catch`：`packages/document-renderer/src/utils/paths.ts` 两处 `.catch(() => null)`；
-  - `check:dead-exports` 67 条、document-renderer 的 README 与 re-export 规则、`check:migrations`（迁移目录形态变了）；`check:architecture` 的渲染层 IPC `settings` 域平铺字段超限（下线前 62 个，现在 40 个，仍超上限）；
+  - `check:main-user-copy`：`ConversationRuntime` 等 7 个新主进程文件的中文 AppError 文案会经 IPC 给用户看，应改用 `userFacingError` 加 i18n key；
+  - `check:dead-exports` 67 条、`check:migrations`（迁移目录形态变了）；`check:architecture` 的渲染层 IPC `settings` 域平铺字段超限（下线前 62 个，现在 40 个，仍超上限）；
   - 导入链碰到 `import { app, ipcMain, utilityProcess } from 'electron'` 的主进程代码在 bun 下加载失败：6 个后端测试，以及 `check:chat-stream-recovery`（`ConversationAssembly` 经 `ChatStreamBridge → IpcTransport` 与 `ScriptRunner` 带进 electron）；`StorageShutdown` 测试里数据库首次关闭失败后的重开路径抛错。
 
 ## 迁移边界

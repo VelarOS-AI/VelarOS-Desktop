@@ -27,7 +27,6 @@
         "@napi-rs/canvas": "^1.0.8",
         "@phosphor-icons/react": "^2.1.10",
         "@velaros-ai/agent": "link:@velaros-ai/agent",
-        "@velaros-ai/agent-lab": "link:@velaros-ai/agent-lab",
         "@velaros-ai/core": "link:@velaros-ai/core",
         "@velaros-ai/kernel": "link:@velaros-ai/kernel",
         "@velaros-ai/model": "link:@velaros-ai/model",
@@ -556,8 +555,6 @@
     "@ungap/structured-clone": ["@ungap/structured-clone@1.3.3", "", {}, "sha512-60YRaenCQcVjYEKOcG824+DRGGIQ3VKErcBoAEDJZz5bKIs2ZG+X/H9Nk+Q6EVkwJk5QNApxbrc5QtBSwtrXAg=="],
 
     "@velaros-ai/agent": ["@velaros-ai/agent@link:@velaros-ai/agent", {}],
-
-    "@velaros-ai/agent-lab": ["@velaros-ai/agent-lab@link:@velaros-ai/agent-lab", { "bin": { "velaros-agent-lab": "./bin/velaros-agent-lab.mjs" } }],
 
     "@velaros-ai/arch-guard": ["@velaros-ai/arch-guard@0.3.2", "https://npm.pkg.github.com/download/@velaros-ai/arch-guard/0.3.2/ab987dddf033fd84b0d798dd0ee100ce45336a42", { "dependencies": { "picomatch": "^4.0.3", "typescript": "^5.7.0" }, "bin": { "arch-guard": "bin/arch-guard.mjs" } }, "sha512-+m3zXpF7YZCrpW6mTr6ZqIy1sJfsQXWLV/9xF5f+1SrJ9MGixd2S1nbOWgnO8d8OtJqesoihwQRTC/e1IKEW2A=="],
 
