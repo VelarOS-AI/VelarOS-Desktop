@@ -5,4 +5,3 @@ node_modules
 *.log
 bun.lockb
 package-lock.json
-packages/browser-runtime/vendor/

@@ -229,15 +229,11 @@ export default velarosPlugin
 export { VelarosPaths, velarosPlugin }
 export {
   architectureChecks,
-  browserCompositionBoundary,
-  memoryProductBoundary,
-  modelProviderBindings,
-  rendererPortablePackageBoundary,
+  mainBundlePlatformPackages,
+  modelRuntimeComposition,
+  noEnumDispatchRegression,
   rendererStyles,
   sharedCoreSingleSource,
-  toolFileBoundaries,
-  workbenchProductBoundary,
-  workstreamOwnership,
 } from './checks/architecture'
 export {
   VelarosAliases,

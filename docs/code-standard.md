@@ -700,7 +700,7 @@ asRecord/readRecord 克隆，单源 unknownJsonRecord.ts）` → 附录 A A-8（
 
 > **规则**：一次提交的暂存文件只许落**一个簇 + 共享白名单**（`docs/**`、`resources/release-notes/**`、
 > `.arch-guard/**`、`scratchpad/**`、`.vscode/**`、`.idea/**`、根级文件）。
-> **判据**：[workstreams.json](../workstreams.json) —— 把"并行实例把 WIP 暂存进 index"的坑变成
+> **判据**：workstreams.json —— 把"并行实例把 WIP 暂存进 index"的坑变成
 > 机械红。簇 = 终局分仓的目录镜像集合（kernel / memory / browser / workbench / ui / desktop / infra）。
 > `现行` `门：velaros/workstream-ownership（对 git diff --cached --name-only）`
 

@@ -4,7 +4,6 @@ import { basename, dirname, relative, resolve } from 'node:path'
 
 import {
   collectFilesIfExists,
-  isInsideDirectory,
   normalizePathSeparators,
   stripCodeComments,
 } from './architectureFileUtils.mjs'
@@ -20,11 +19,6 @@ import {
   packageManifestSupportsSpecifier,
 } from './architectureImportUtils.mjs'
 import {
-  AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES,
-  AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS,
-  AGENT_RUNTIME_SOURCE_DIR,
-  CORE_INDEX_FILE,
-  CORE_PACKAGE_JSON_FILE,
   ELECTRON_VITE_CONFIG_FILE,
   MAIN_SOURCE_DIR,
   PACKAGE_JSON_PATH,
@@ -53,38 +47,17 @@ function collectPackageSourceFiles() {
   )
 }
 
-function collectPackageDistributionFiles() {
-  if (!existsSync(PACKAGES_DIR)) return []
-
-  return readdirSync(PACKAGES_DIR)
-    .flatMap((entry) =>
-      collectFilesIfExists(resolve(PACKAGES_DIR, entry, 'dist'), new Set(['.js', '.ts']))
-    )
-    .filter((filePath) => filePath.endsWith('.d.ts') || filePath.endsWith('.js'))
-}
-
-const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set([
-  '@velaros-ai/arch-guard',
-  // 外部 github 制品包（非 workspace 成员，但有自持 exports 契约）：conversation-ui 的 artifacts/
-  // widget 沙箱经 @velaros-ai/html-artifacts 渲染，按已发布私有包契约解析。
-  '@velaros-ai/html-artifacts',
-])
-// 外部包按最终所有者从 GitHub Packages 私有 registry 消费。契约从 node_modules 安装副本解析；
-// 包源码纯度门归各独立仓自持，本仓不再要求 sibling checkout。
-// P7(2026-07-29)合包后旧领域仓全部并入 VelarOS-Platform：agent-runtime/agent-protocol→agent、
-// browser-*→browser、computer-*→computer、knowledge/memory-adapter-kernel→memory、
-// model-runtime→model、conversation-ui→ui。子路径不再是独立包名，只留合包根名。
+const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set(['@velaros-ai/arch-guard'])
+// 外部包按最终所有者消费（当前链接本机 Platform 与 UI 仓）。契约从 node_modules 安装副本解析；
+// 包源码纯度门归各独立仓自持，本仓不要求 sibling checkout。
 const SIBLING_PACKAGE_REPOS = new Map([
   ['@velaros-ai/agent', 'VelarOS-Platform'],
-  ['@velaros-ai/browser', 'VelarOS-Platform'],
-  ['@velaros-ai/computer', 'VelarOS-Platform'],
   ['@velaros-ai/core', 'VelarOS-Platform'],
-  ['@velaros-ai/memory', 'VelarOS-Platform'],
+  ['@velaros-ai/kernel', 'VelarOS-Platform'],
   ['@velaros-ai/model', 'VelarOS-Platform'],
-  ['@velaros-ai/office', 'VelarOS-Platform'],
-  ['@velaros-ai/system', 'VelarOS-Platform'],
-  ['@velaros-ai/ui', 'VelarOS-Platform'],
-  ['@velaros-ai/project', 'VelarOS-Platform'],
+  ['@velaros-ai/script', 'VelarOS-Platform'],
+  ['@velaros-ai/velaros', 'VelarOS-Platform'],
+  ['@velaros-ai/ui', 'VelarOS-UI'],
 ])
 const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
 const PrivatePackageSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
@@ -394,26 +367,13 @@ function checkPackageBuildAndDependencyDeclarations(report) {
       )
     }
 
-    const allowsElectron = packageManifest.name === '@velaros-ai/browser'
     if (
-      !allowsElectron &&
-      (packageManifest.dependencies?.electron ||
-        packageManifest.devDependencies?.electron ||
-        packageManifest.peerDependencies?.electron)
+      packageManifest.dependencies?.electron ||
+      packageManifest.devDependencies?.electron ||
+      packageManifest.peerDependencies?.electron
     ) {
       manifestSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: Electron must not be declared by publishable packages outside @velaros-ai/browser; inject host capabilities instead.`
-      )
-    }
-
-    if (
-      AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES.has(packageManifest.name) &&
-      (packageManifest.dependencies?.['@velaros-ai/agent'] ||
-        packageManifest.devDependencies?.['@velaros-ai/agent'] ||
-        packageManifest.peerDependencies?.['@velaros-ai/agent'])
-    ) {
-      manifestSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: standalone tool/domain packages must not declare @velaros-ai/agent; main composes packages with the runtime.`
+        `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: Electron must not be declared by workspace packages; inject host capabilities instead.`
       )
     }
   }
@@ -463,63 +423,10 @@ function checkPackageSourceImports(packageContext, report) {
       packageName: packageEntry.packageName,
     }))
     .filter((packageRoot) => existsSync(packageRoot.directory))
-  const agentRuntimeSystemFiles = collectFilesIfExists(
-    resolve(AGENT_RUNTIME_SOURCE_DIR, 'system'),
-    SOURCE_EXTENSIONS
-  )
-
-  for (const filePath of agentRuntimeSystemFiles) {
-    sourceSection.add(
-      `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: system-domain logic belongs in src/main/system or a dedicated system package, not @velaros-ai/agent.`
-    )
-  }
 
   for (const file of collectPackageSourceFiles()) {
     const source = readFileSync(file, 'utf-8')
-    const codeSource = stripCodeComments(source)
     const sourcePackageName = findPackageNameForPath(file, packageSourceRoots)
-    const isAgentRuntimeDecoupledPackageSource = AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS.some(
-      (directoryPath) => isInsideDirectory(file, directoryPath)
-    )
-
-    if (isInsideDirectory(file, AGENT_RUNTIME_SOURCE_DIR)) {
-      const relativeAgentRuntimePath = normalizePathSeparators(
-        relative(AGENT_RUNTIME_SOURCE_DIR, file)
-      )
-
-      if (
-        relativeAgentRuntimePath === 'chat/stream.ts' ||
-        relativeAgentRuntimePath === 'chat/snapshots.ts'
-      ) {
-        sourceSection.add(
-          `${file}: Desktop chat stream transport/cache belongs in src/main/chat, not @velaros-ai/agent.`
-        )
-      }
-
-      if (
-        relativeAgentRuntimePath.startsWith('config/') ||
-        relativeAgentRuntimePath === 'config.ts'
-      ) {
-        sourceSection.add(
-          `${file}: Desktop settings schema/normalization belongs in src/main/platform/config, not @velaros-ai/agent.`
-        )
-      }
-
-      if (
-        relativeAgentRuntimePath.startsWith('memory/') ||
-        relativeAgentRuntimePath.startsWith('knowledge/')
-      ) {
-        sourceSection.add(
-          `${file}: memory/knowledge chunking, query, and indexing helpers belong in @velaros-ai/memory, not @velaros-ai/agent.`
-        )
-      }
-
-      if (/\bwebContents\b|\bBrowserWindow\b/.test(codeSource)) {
-        sourceSection.add(
-          `${file}: @velaros-ai/agent must stay host-agnostic; inject runtime events and keep window transport in the Desktop app.`
-        )
-      }
-    }
 
     for (const specifier of extractImports(source)) {
       const internalPackageName = getInternalPackageNameFromSpecifier(specifier)
@@ -553,183 +460,15 @@ function checkPackageSourceImports(packageContext, report) {
         }
       }
 
-      if (
-        isAgentRuntimeDecoupledPackageSource &&
-        (specifier === '@velaros-ai/agent' ||
-          specifier.startsWith('@velaros-ai/agent/'))
-      ) {
-        sourceSection.add(
-          `${file} -> ${specifier}: standalone tool/domain packages must not depend on @velaros-ai/agent; put shared contracts in @velaros-ai/core and runtime composition in src/main.`
-        )
-      }
-
       if (isForbiddenPackageImport(specifier)) {
         sourceSection.add(
           `${file} -> ${specifier}: publishable packages must not depend on Desktop app-private IPC or renderer aliases.`
         )
       }
 
-      if (
-        specifier === 'electron' &&
-        !isInsideDirectory(file, resolve(PACKAGES_DIR, 'browser-runtime/src'))
-      ) {
+      if (specifier === 'electron') {
         sourceSection.add(
-          `${file} -> electron: Electron APIs in publishable packages must be host-injected unless the package is the Electron browser runtime.`
-        )
-      }
-    }
-  }
-}
-
-function checkPublishedPackageArtifacts(packageContext, report) {
-  const distSection = report.section('Published package artifacts')
-  const packageDistRoots = packageContext.packageManifestEntries
-    .map((packageEntry) => ({
-      directory: resolve(packageEntry.directory, 'dist'),
-      packageName: packageEntry.packageName,
-    }))
-    .filter((packageRoot) => existsSync(packageRoot.directory))
-  // Kernel 源码质量门已由独立仓自持；Desktop 读取实际安装的发布产物。
-  const corePackageSource = existsSync(CORE_PACKAGE_JSON_FILE)
-    ? readFileSync(CORE_PACKAGE_JSON_FILE, 'utf-8')
-    : ''
-  const coreIndexSource = existsSync(CORE_INDEX_FILE)
-    ? stripCodeComments(readFileSync(CORE_INDEX_FILE, 'utf-8'))
-    : ''
-  const KERNEL_CORE_SRC = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/dist')
-  const coreIpcSourceFiles = [
-    resolve(KERNEL_CORE_SRC, 'constants/ipc.ts'),
-    resolve(KERNEL_CORE_SRC, 'ipc-contracts.ts'),
-  ]
-  const coreAppPrivateSourceFiles = [
-    resolve(KERNEL_CORE_SRC, 'constants/brandIcon.ts'),
-    resolve(KERNEL_CORE_SRC, 'constants/toolRendering.ts'),
-    resolve(KERNEL_CORE_SRC, 'constants/workspaceAgentSignals.ts'),
-    resolve(KERNEL_CORE_SRC, 'workbenchLanguageServices.ts'),
-  ]
-
-  for (const filePath of coreIpcSourceFiles) {
-    if (existsSync(filePath)) {
-      distSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: Desktop IPC contracts must live in src/shared, not @velaros-ai/core.`
-      )
-    }
-  }
-
-  for (const filePath of coreAppPrivateSourceFiles) {
-    if (existsSync(filePath)) {
-      distSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, filePath))}: Desktop app assets must live in src/shared or renderer assets, not @velaros-ai/core.`
-      )
-    }
-  }
-
-  if (corePackageSource.includes('ipc-contracts') || coreIndexSource.includes('ipc-contracts')) {
-    distSection.add(
-      'packages/core must not export Desktop IPC contracts; keep them app-private in src/shared.'
-    )
-  }
-
-  for (const filePath of collectPackageDistributionFiles()) {
-    const relativePath = normalizePathSeparators(relative(ROOT_DIR, filePath))
-    const source = readFileSync(filePath, 'utf-8')
-    const distPackageName = findPackageNameForPath(filePath, packageDistRoots)
-
-    if (
-      relativePath.startsWith('packages/core/dist/constants/ipc.') ||
-      relativePath.startsWith('packages/core/dist/ipc-contracts.') ||
-      relativePath.startsWith('packages/core/dist/constants/brandIcon.') ||
-      relativePath.startsWith('packages/core/dist/constants/toolRendering.') ||
-      relativePath.startsWith('packages/core/dist/constants/workspaceAgentSignals.') ||
-      relativePath.startsWith('packages/core/dist/workbenchLanguageServices.')
-    ) {
-      distSection.add(
-        `${relativePath}: stale Desktop app-private publish artifact must be removed from @velaros-ai/core dist.`
-      )
-    }
-
-    if (
-      relativePath.startsWith('packages/agent-runtime/dist/chat/stream.') ||
-      relativePath.startsWith('packages/agent-runtime/dist/chat/snapshots.')
-    ) {
-      distSection.add(
-        `${relativePath}: Desktop chat stream transport/cache must not be published from @velaros-ai/agent.`
-      )
-    }
-
-    if (relativePath.startsWith('packages/agent-runtime/dist/config/')) {
-      distSection.add(
-        `${relativePath}: Desktop settings schema/normalization must not be published from @velaros-ai/agent.`
-      )
-    }
-
-    if (
-      relativePath.startsWith('packages/agent-runtime/dist/memory/') ||
-      relativePath.startsWith('packages/agent-runtime/dist/knowledge/')
-    ) {
-      distSection.add(
-        `${relativePath}: memory/knowledge domain helpers must not be published from @velaros-ai/agent.`
-      )
-    }
-
-    if (relativePath.startsWith('packages/agent-runtime/dist/system/')) {
-      distSection.add(
-        `${relativePath}: system-domain logic must not be published from @velaros-ai/agent.`
-      )
-    }
-
-    for (const specifier of extractImports(source)) {
-      const internalPackageName = getInternalPackageNameFromSpecifier(specifier)
-      if (internalPackageName) {
-        const internalPackageEntry = getPackageContractEntry(packageContext, internalPackageName)
-
-        if (!internalPackageEntry) {
-          distSection.add(
-            `${relativePath} -> ${specifier}: package ${internalPackageName} has no resolvable contract.`
-          )
-        } else if (
-          !packageManifestSupportsSpecifier(internalPackageEntry.packageManifest, specifier)
-        ) {
-          distSection.add(
-            `${relativePath} -> ${specifier}: published import must be exposed by ${internalPackageName} package.json exports.`
-          )
-        }
-
-        const declaredInternalDependencies =
-          distPackageName && internalPackageName !== distPackageName
-            ? (packageContext.packageDeclaredInternalDependenciesByName.get(distPackageName) ??
-              new Set())
-            : null
-        if (
-          declaredInternalDependencies &&
-          !declaredInternalDependencies.has(internalPackageName)
-        ) {
-          distSection.add(
-            `${relativePath} -> ${specifier}: ${distPackageName} publishes an import of ${internalPackageName} but does not declare it in package.json.`
-          )
-        }
-      }
-
-      if (
-        (relativePath.startsWith('packages/browser-tools/dist/') ||
-          relativePath.startsWith('packages/system/dist/')) &&
-        (specifier === '@velaros-ai/agent' ||
-          specifier.startsWith('@velaros-ai/agent/'))
-      ) {
-        distSection.add(
-          `${relativePath} -> ${specifier}: standalone package dist must not reference @velaros-ai/agent.`
-        )
-      }
-
-      if (isForbiddenPackageImport(specifier)) {
-        distSection.add(
-          `${relativePath} -> ${specifier}: publishable package dist must not reference Desktop app-private IPC or renderer aliases.`
-        )
-      }
-
-      if (specifier === 'electron' && !relativePath.startsWith('packages/browser-runtime/dist/')) {
-        distSection.add(
-          `${relativePath} -> electron: publishable package dist must not import Electron outside @velaros-ai/browser.`
+          `${file} -> electron: Electron APIs in workspace packages must be host-injected.`
         )
       }
     }
@@ -776,7 +515,6 @@ function checkPackageBoundaries(_context, report) {
   checkPackageBuildAndDependencyDeclarations(report)
   checkMainPackageImports(packageContext, report)
   checkPackageSourceImports(packageContext, report)
-  checkPublishedPackageArtifacts(packageContext, report)
   checkRootDependencyPolicy(report)
 }
 

@@ -29,24 +29,6 @@ const PRELOAD_API_FILE = resolve(SRC_DIR, 'preload/index.ts')
 const PRELOAD_BRIDGE_FILE = resolve(SRC_DIR, 'preload/IpcBridge.ts')
 const PRELOAD_TYPES_FILE = resolve(SRC_DIR, 'preload/index.d.ts')
 
-const AGENT_RUNTIME_SOURCE_DIR = resolve(
-  ROOT_DIR,
-  'node_modules/@velaros-ai/agent/dist'
-)
-// 合包后按发布包根名比对 manifest.name；工具产物 dist 子目录（browser 的 tools 域）随之下沉。
-const AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES = new Set([
-  '@velaros-ai/browser',
-  '@velaros-ai/memory',
-  '@velaros-ai/system',
-])
-const AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS = [
-  'browser/dist/tools',
-  'memory/dist',
-  'system/dist',
-].map((packageDistPath) =>
-  resolve(ROOT_DIR, 'node_modules', '@velaros-ai', packageDistPath)
-)
-
 const RENDERER_ALIAS_DIR = resolve(ROOT_DIR, 'src/renderer/src')
 const RENDERER_IPC_DIR = resolve(RENDERER_ALIAS_DIR, 'ipc')
 const RENDERER_IPC_FILE = resolve(RENDERER_IPC_DIR, 'index.ts')
@@ -143,8 +125,6 @@ const RENDERER_CHAT_SESSION_ACTIONS_FILE = resolve(
 const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'src/shared')
 
 const CORE_CHAT_FILE = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/dist/constants/chat.js')
-const CORE_PACKAGE_JSON_FILE = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/package.json')
-const CORE_INDEX_FILE = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/dist/index.js')
 const CORE_MODEL_PROVIDER_MANIFEST_FILE = resolve(
   ROOT_DIR,
   'node_modules/@velaros-ai/core/dist/constants/modelProviderManifest.js'
@@ -168,13 +148,8 @@ const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less'])
 const MARKDOWN_EXTENSIONS = new Set(['.md'])
 
 export {
-  AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES,
-  AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS,
-  AGENT_RUNTIME_SOURCE_DIR,
   CORE_CHAT_FILE,
-  CORE_INDEX_FILE,
   CORE_MODEL_PROVIDER_MANIFEST_FILE,
-  CORE_PACKAGE_JSON_FILE,
   DOCS_DIR,
   ELECTRON_VITE_CONFIG_FILE,
   IPC_CHANNEL_FILE,

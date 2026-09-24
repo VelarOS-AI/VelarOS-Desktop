@@ -66,12 +66,9 @@ files:
   # 不做 Node 端页面渲染，这份 canvas 运行时永不加载；即便将来触发渲染，node 解析也会
   # 冒泡到顶层已打包的 @napi-rs/canvas(1.0.0)。只保留顶层一份，避免重复维护。
   - '!node_modules/pdfjs-dist/node_modules/@napi-rs/**'
-  - '!node_modules/@velaros-ai/office/node_modules/@napi-rs/**'
-  - '!node_modules/@velaros-ai/office/node_modules/pdfjs-dist/node_modules/@napi-rs/**'
   # PPT 渲染器已经把这份字体作为带 hash 的 renderer asset 输出；依赖包里的原始副本不再复制。
   - '!node_modules/@file-viewer/ppt/ppt-font-cjk.otf'
   # 当前发布目标只保留各自平台的 better-sqlite3 预编译文件；打包包装器在依赖扫描期间隔离其它平台。
-  - '!node_modules/@velaros-ai/memory/node_modules/better-sqlite3/**'
   - '!node_modules/better-sqlite3/deps/**'
   - '!node_modules/better-sqlite3/src/**'
   - '!node_modules/better-sqlite3/binding.gyp'

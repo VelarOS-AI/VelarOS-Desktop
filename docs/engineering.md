@@ -1,6 +1,6 @@
 # 工程组织说明
 
-> 本文说明当前代码归属。重生批次后，代码分成两半：Electron 宿主壳 `src/**`（批 0b 由旧 `src/` 平移而来）与 host 无关的 `@velaros-ai/*` 包簇——后者已于 2026-07-29 全部并入 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/**`，单版本火车），本仓 `packages/` 下只剩 `ipc` 与 `arch-guard-velaros`。旧的 `services/domain/infrastructure` 大目录早已收敛为按能力聚合的 `src/main/*`，九大装配件 + generic 工具实体已吸收进 `@velaros-ai/agent`。簇边界与并行防踩踏所有权见 [`workstreams.json`](../workstreams.json)（`git diff --cached --name-only` 机械门）。
+> 本文说明当前代码归属。重生批次后，代码分成两半：Electron 宿主壳 `src/**`（批 0b 由旧 `src/` 平移而来）与 host 无关的 `@velaros-ai/*` 包簇——后者已于 2026-07-29 全部并入 **VelarOS-Platform 单仓**（`../VelarOS-Platform/packages/**`，单版本火车），本仓 `packages/` 下只剩 `ipc` 与 `arch-guard-velaros`。旧的 `services/domain/infrastructure` 大目录早已收敛为按能力聚合的 `src/main/*`，九大装配件 + generic 工具实体已吸收进 `@velaros-ai/agent`。簇边界与并行防踩踏所有权见 `workstreams.json`（`git diff --cached --name-only` 机械门）。
 
 ## 总原则
 
@@ -107,7 +107,7 @@ Memory / UI 七个过渡仓**已全部并入 VelarOS-Platform 并 bundle 归档*
 GitHub Packages 按火车版本安装，不支持 sibling 源码链接。本仓 `packages/` 下只剩 `ipc` 与
 `arch-guard-velaros`。
 
-[`workstreams.json`](../workstreams.json) 的簇名（kernel / memory / browser / ui / workbench /
+`workstreams.json` 的簇名（kernel / memory / browser / ui / workbench /
 desktop / infra）**只用于本仓提交纪律**：前五簇在本仓 glob 为空（零源码），实际拦截的是 `desktop`
 与 `infra` 两簇；跨簇即红的机械门不变。
 

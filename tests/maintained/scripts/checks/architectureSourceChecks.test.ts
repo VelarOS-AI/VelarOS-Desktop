@@ -6,25 +6,10 @@ import { fileURLToPath } from 'node:url'
 
 import { definePlugin, runArchGuard, type Check } from '@velaros-ai/arch-guard'
 
-import { toolFileBoundaries } from '../../../../packages/arch-guard-velaros/src/checks/architecture/toolFileBoundaries'
 import { markdownLinkIntegrity } from '../../../../packages/arch-guard-velaros/src/checks/generic/docs/markdownLinkIntegrity'
 import { checkSourceBoundaries } from '../../../../packages/arch-guard-velaros/src/project/architectureSourceChecks.mjs'
 
 describe('architecture source checks', () => {
-  test('does not let an arbitrary frozen value claim the .tool.ts suffix', async () => {
-    await withFixture(
-      {
-        'src/main/tools/NotATool.tool.ts':
-          'export const FrozenConfiguration = Object.freeze({ enabled: true })\n',
-      },
-      async (repositoryRoot) => {
-        expect(await runChecks(repositoryRoot, [toolFileBoundaries])).toContainEqual(
-          expect.stringContaining('.tool.ts 是项目保留后缀')
-        )
-      }
-    )
-  })
-
   test('limits the historical-link exception to its exact document and target', async () => {
     await withFixture(
       {
