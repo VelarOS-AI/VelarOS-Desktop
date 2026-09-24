@@ -1,4 +1,3 @@
-import type { ShellEnvironmentApi } from '@velaros-ai/velaros/shell'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 import type { VelarosSession } from '@velaros-ai/velaros'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
@@ -18,6 +17,7 @@ import { ConversationExecutionNotice } from '../../../../shared/conversation/Con
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
 import { WorkspaceSession } from './WorkspaceSession'
+import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import {
   buildHostInstructions,
   contextUsageFromProvider,
@@ -49,8 +49,8 @@ export interface ConversationStreamSink {
 export interface ConversationRuntimeOptions {
   /** 宿主明确提供执行进程，主聊天不自行选择进程实现。 */
   runner: CodeRunnerApi
-  /** 应用持有的登录环境，由每个工作区借用。 */
-  environment?: ShellEnvironmentApi
+  /** 应用共用的本机 shell 宿主：每轮借用，会话删除时停掉它的后台任务。 */
+  shells: ShellHostRegistryApi
   /** 产品会话数据根目录。 */
   dataDir: string
   /** 按当前请求解析模型与权限。 */
@@ -117,7 +117,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private readonly storage: ConversationSessionStore
 
   public constructor(private readonly options: ConversationRuntimeOptions) {
-    this.workspace = new WorkspaceSession(options.runner, options.environment)
+    this.workspace = new WorkspaceSession(options.runner, options.shells)
     this.storage = new ConversationSessionStore(options.dataDir)
   }
 
@@ -291,6 +291,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     this.deleting.add(sessionId)
     try {
       await this.cancel(sessionId)
+      // 会话删掉后，它起的后台进程就没人看得到、停得了：一并强杀；没停下的记日志，不拦删除。
+      await this.options.shells
+        .terminateSessionBackgroundTasks(sessionId, true)
+        .catch((error: unknown) =>
+          Log.tag('ConversationRuntime').warn('删除会话时没能停下全部后台任务', {
+            sessionId,
+            error: AppError.getMessage(error),
+          })
+        )
       await Promise.allSettled([this.controlOperations.get(sessionId)])
       await this.storage.delete(sessionId)
     } finally {

@@ -18,6 +18,7 @@ import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import { resolveSpaceRuntimeGateHint } from '@components/business/workspace/spaceRuntimeGatePresentation'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n'
 
 import {
   getSidebarSessionDisplayTitle,
@@ -60,7 +61,7 @@ interface SessionTitleRenderState {
 }
 
 export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactElement {
-  const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const titleAnimationTimers = useTimerScope('SidebarSessionRow.titleAnimation')
   const { session, state, actions } = control
   const [terminatingBackgroundTasks, setTerminatingBackgroundTasks] = useState(false)
@@ -232,11 +233,10 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         tone: terminatedCount > 0 ? 'success' : 'info',
       })
     } catch (error) {
-      const appError = AppError.from(error)
       messageLatest.current.open({
         title: tLatest.current('sidebar.terminateBackgroundTasksErrorTitle'),
         description:
-          appError.message.trim() ||
+          translateAppErrorMessage(locale, error).trim() ||
           tLatest.current('sidebar.terminateBackgroundTasksErrorFallback'),
         tone: 'error',
         showClose: true,

@@ -1,4 +1,4 @@
-import { streamRecoveryStore } from './SharedResources'
+import { shellEnvironment, streamRecoveryStore } from './SharedResources'
 import { commandOutputStore } from './SharedResources'
 import { cliService } from './Services'
 import { assembleAppResources, initializeAppResources } from './resources'
@@ -12,6 +12,7 @@ import { createLocalFileSearch } from '@velaros-ai/velaros/files/local'
 import { AttachmentService } from '../../application/services/AttachmentService'
 import { ProjectFileBrowser } from '../../application/services/ProjectFileBrowser'
 import { ProjectGitStatusReader } from '../../application/services/ProjectGitStatusReader'
+import { createShellHostRegistry } from '../../application/services/ShellHostRegistry'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { assembleFeedback } from './Services'
 import { assembleHookState } from './HooksAssembly'
@@ -85,12 +86,15 @@ class MainComposition {
     // Velar Hooks 事件总线：网关/HTTP 晚于聊天门面才接线，总线本身按原装配序此处构造。
     const { velarHookRuntime, hookBridge, hookTaskDelivery, velarHookGuideRelay } =
       assembleHookState()
+    // 本机 shell 宿主全应用共用，后台任务才能活过一轮运行。
+    const shellHosts = createShellHostRegistry(shellEnvironment)
     const conversationRuntime = assembleConversation({
       configService,
       modelResolver: this.modelRuntime.agentModelResolver,
       selectModel,
       workspaceRootService,
       velarHookRuntime,
+      shellHosts,
     })
 
     // 聊天门面（执行路由 + ChatService）。
@@ -151,6 +155,7 @@ class MainComposition {
       chatPayloadStore,
       sessionSearchService,
       cliService,
+      shellHosts,
       commandOutputStore,
       streamRecoveryStore,
       workspaceRootService,

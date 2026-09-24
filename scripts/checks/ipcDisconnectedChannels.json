@@ -63,11 +63,6 @@
     "Scheduler_TasksChanged",
     "Scheduler_TerminateRun",
     "Scheduler_UpdateTask",
-    "System_BackgroundTasksChanged",
-    "System_ListAllBackgroundTasks",
-    "System_ListBackgroundTasks",
-    "System_TerminateBackgroundTask",
-    "System_TerminateSessionBackgroundTasks",
     "WebSearch_GetCredentialStatus",
     "WebSearch_SetApiKey"
   ]

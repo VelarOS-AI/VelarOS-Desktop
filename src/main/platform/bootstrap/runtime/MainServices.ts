@@ -54,6 +54,8 @@ export class MainServices implements MainServicesApi {
         () => this.services.engineChatService.interrupt(),
         () => this.services.whisperTranscriptionService.interrupt(),
         () => this.services.cliService.interrupt(),
+        // 退出登录时 Agent 与命令台起的后台进程一并强杀。
+        () => this.services.shellHosts.terminateAll(),
       ],
       refreshSession: () => this.services.cloudAccountService.getSnapshot(),
       onAccountReady: () => this.services.desktopUpdateService.start(),
@@ -171,6 +173,8 @@ export class MainServices implements MainServicesApi {
           if (result.status === 'rejected') throw result.reason
         },
       },
+      // 聊天会话关停后不再有新命令，这时停掉全部后台进程。
+      { name: '后台命令', dispose: () => this.services.shellHosts.dispose() },
       {
         name: '辅助模型任务',
         dispose: async () => {

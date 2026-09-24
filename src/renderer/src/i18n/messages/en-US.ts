@@ -1568,11 +1568,16 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       invalidRun: 'Invalid command run identifier.',
       duplicateRun: 'This command run identifier already exists.',
       stopped: 'The command was stopped by the user.',
-      accessDenied: 'This session cannot access the command.',
+    },
+    backgroundTasks: {
+      notFound: 'This background task no longer exists.',
+      otherSession: 'This background task belongs to another session.',
       identityUnknown:
         'The background process identity could not be confirmed. No termination was requested.',
       terminationUnconfirmed:
         'Background process termination could not be confirmed. Check its cleanup status.',
+      someNotStopped: '{count} background tasks could not be stopped.',
+      closing: 'The app is quitting. Commands can no longer run.',
     },
     externalAgent: {
       lifecycleCancelled:

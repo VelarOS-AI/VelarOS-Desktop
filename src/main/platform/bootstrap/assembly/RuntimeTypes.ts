@@ -13,6 +13,7 @@ import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecov
 import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
 import type { CommandOutputStoreApi } from '../../application/state/CommandOutputStore'
 import type { CliServiceApi } from '../../application/services/CliService'
+import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'
 import type { EngineSessionLedger, EngineSessionService } from '@agent-engines/main/runtime'
 import type { AgentModelResolverApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
@@ -47,6 +48,8 @@ interface ServiceBundle {
   sessionSearchService: SessionSearchServiceApi
   /** 原生短命令的取消与关闭回执。 */
   cliService: CliServiceApi
+  /** 应用共用的本机 shell 宿主与它们的后台任务。 */
+  shellHosts: ShellHostRegistryApi
   commandOutputStore: CommandOutputStoreApi
   streamRecoveryStore: StreamRecoveryStoreApi
   workspaceRootService: WorkspaceRootServiceApi

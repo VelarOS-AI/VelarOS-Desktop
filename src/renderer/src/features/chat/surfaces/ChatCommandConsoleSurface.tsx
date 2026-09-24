@@ -58,6 +58,7 @@ import type { ChatMessage } from '@hooks/chat'
 import { useDebugBackgroundTasks } from '@hooks/debug/useDebugBackgroundTasks'
 import { useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { projectToolCallBlockForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
@@ -218,11 +219,10 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
         tone: 'success',
       })
     } catch (error) {
-      const appError = AppError.from(error)
       messageLatest.current.open({
         title: tLatest.current('commandTool.terminateBackgroundErrorTitle'),
         description:
-          appError.message.trim() ||
+          translateAppErrorMessage(locale, error).trim() ||
           tLatest.current('commandTool.terminateBackgroundErrorFallback'),
         tone: 'error',
         showClose: true,
@@ -230,7 +230,7 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
     } finally {
       setIsTerminatingBackgroundTask(false)
     }
-  }, [messageLatest, runningTaskId, sessionId, tLatest])
+  }, [locale, messageLatest, runningTaskId, sessionId, tLatest])
 
   const cardMeta = canTerminateBackgroundTask ? (
     <span className={styles.cardMeta}>

@@ -1,70 +1,26 @@
 /** Desktop System IPC contracts. */
 
+import type {
+  ShellBackgroundTaskRecord,
+  ShellTaskTerminateReport,
+} from '@velaros-ai/velaros/shell/contracts'
+
 import type { DesktopSessionRequest } from './desktopSpaceContracts'
 
 /**
- * 后台任务、命令输出、路径打开与工具安装的数据形状，原先借用旧 `@velaros-ai/system` 包的契约。
+ * 后台任务就是当前 Platform 本机宿主任务表里的记录（`@velaros-ai/velaros/shell/contracts`），
+ * 列表里不带 `recentOutput`：那段输出最长五百万字，界面用不着。
  *
- * 对应的主进程实现已随旧包断开（通道见 `scripts/checks/ipcDisconnectedChannels.json`）；当前
- * Platform 的后继是 `@velaros-ai/velaros/shell/contracts` 的 Shell* 类型，接回时对照它重新定形。
+ * 命令输出、路径打开与工具安装的形状原先借用旧 `@velaros-ai/system` 包的契约；还没接回的通道见
+ * `scripts/checks/ipcDisconnectedChannels.json`，接回时对照 Platform 的 Shell* 类型重新定形。
  */
-
-export interface SystemBackgroundTaskQueryOptions {
-  /** 对后台任务完整命令行做不区分大小写的包含匹配，在 limit 截断前过滤。 */
-  filter?: string
-  /** 匹配结果数量上限；默认 50。 */
-  limit?: number
-  taskId?: string
-  sessionId?: string
-  sessionIds?: string[]
-  onlyRunning?: boolean
-}
-
-export interface SystemBackgroundTaskRecord {
-  exitCode?: LooseOptional<number>
-  signal?: LooseOptional<string>
-  finishedAt?: number
-  cleanupIncomplete?: boolean
-  id: string
-  runId: string
-  sessionId: Nullable<string>
-  scope: SystemCommandScope
-  command: string
-  cwd: string
-  pid: number
-  logPath: Nullable<string>
-  ports: number[]
-  reason: Nullable<string>
-  terminateCommand: Nullable<string>
-  forceTerminateCommand: Nullable<string>
-  fallbackTerminateCommand: Nullable<string>
-  requested: boolean
-  autoStarted: boolean
-  startedAt: number
-  updatedAt: number
-  status: SystemBackgroundTaskStatus
-  recentOutput: Nullable<string>
-}
-
-export type SystemCommandScope = 'system' | 'project'
-
-export type SystemBackgroundTaskStatus = 'running' | 'exited' | 'unknown'
+export type SystemBackgroundTaskRecord = Omit<ShellBackgroundTaskRecord, 'recentOutput'>
 
 export interface SystemBackgroundTaskTerminateRequest {
   taskId: string
   sessionId?: string
+  /** 直接强杀（SIGKILL），不先发普通的终止信号。 */
   force?: boolean
-}
-
-export interface SystemBackgroundTaskTerminateResult {
-  taskId: string
-  sessionId: Nullable<string>
-  pid: number
-  signal: 'SIGTERM' | 'SIGKILL'
-  statusBefore: SystemBackgroundTaskStatus
-  statusAfter: SystemBackgroundTaskStatus
-  terminated: boolean
-  message: string
 }
 
 export interface SystemCommandOutputCapture {
@@ -234,7 +190,8 @@ export interface SystemVerificationSummary {
   issues: string[]
 }
 
-export type SystemBackgroundTasksChangedKind = 'recorded' | 'terminated'
+/** 任务起来了、被停下了、自己退出了。 */
+export type SystemBackgroundTasksChangedKind = 'recorded' | 'terminated' | 'exited'
 
 export interface SystemBackgroundTasksChangedEvent {
   kind: 'velaros.systemBackgroundTasksChanged'
@@ -298,5 +255,5 @@ export interface SystemSessionBackgroundTasksTerminateResult {
   sessionId: string
   requestedCount: number
   terminatedCount: number
-  results: SystemBackgroundTaskTerminateResult[]
+  results: ShellTaskTerminateReport[]
 }

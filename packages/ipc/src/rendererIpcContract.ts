@@ -48,10 +48,13 @@ import type {
 import type { ProjectReadFileResult } from './desktopProjectContracts'
 import type {
   SystemBackgroundTaskRecord,
-  SystemBackgroundTaskTerminateResult,
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from './desktopSystemContracts'
+import type {
+  ShellBackgroundTaskQueryOptions,
+  ShellTaskTerminateReport,
+} from '@velaros-ai/velaros/shell/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type {
@@ -71,7 +74,6 @@ import type {
   AppBrowserPreviewWindowMoveRequest,
   AppBrowserPreviewWindowRequest,
   AppOpenSettingsWindowRequest,
-  DesktopBackgroundTaskQueryOptions,
   DesktopUpdateState,
   IpcResponse,
   SystemInstallAppResourcePluginRequest,
@@ -523,17 +525,14 @@ export interface RendererIpcMethodTable {
   deleteSession: (sessionId: string) => Promise<Result<void>>
   listBackgroundTasks: (
     sessionIdOrSessionIds: string | string[],
-    options?: Omit<DesktopBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'>
-  ) => Promise<Result<SystemBackgroundTaskRecord[]>>
-  listAllBackgroundTasks: (
-    options?: Omit<DesktopBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'>
+    options?: Omit<ShellBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'>
   ) => Promise<Result<SystemBackgroundTaskRecord[]>>
   onBackgroundTasksChanged: (cb: (event: SystemBackgroundTasksChangedEvent) => void) => () => void
   terminateBackgroundTask: (
     sessionId: string,
     taskId: string,
     options?: { force?: boolean }
-  ) => Promise<Result<SystemBackgroundTaskTerminateResult>>
+  ) => Promise<Result<ShellTaskTerminateReport>>
   terminateSessionBackgroundTasks: (
     sessionId: string,
     options?: { force?: boolean }
@@ -681,7 +680,6 @@ export interface RendererIpcApi {
     | 'writeLocalAttachmentFile'
     | 'deleteSession'
     | 'listBackgroundTasks'
-    | 'listAllBackgroundTasks'
     | 'onBackgroundTasksChanged'
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'

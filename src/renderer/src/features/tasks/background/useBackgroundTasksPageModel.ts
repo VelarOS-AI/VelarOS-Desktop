@@ -3,6 +3,7 @@ import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n'
 
 import { getSidebarBackgroundTaskSessionIds } from './backgroundTaskPresentation'
 import { useBackgroundTasks } from './useBackgroundTasks'
@@ -15,13 +16,16 @@ interface BackgroundTasksPageModel {
 }
 
 export function useBackgroundTasksPageModel(): BackgroundTasksPageModel {
-  const { messageLatest } = useStableGlobalMessageTranslate()
+  const { locale, messageLatest } = useStableGlobalMessageTranslate()
   const chatSessionList = useChatSessionList()
   const reportError = useCallback(
-    (message: string): void => {
-      messageLatest.current.error({ title: message, showClose: true })
+    (error: unknown): void => {
+      messageLatest.current.error({
+        title: translateAppErrorMessage(locale, error),
+        showClose: true,
+      })
     },
-    [messageLatest]
+    [locale, messageLatest]
   )
   const sessionIds = useMemo(
     () => getSidebarBackgroundTaskSessionIds(chatSessionList.folderGroups),

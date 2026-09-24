@@ -100,12 +100,12 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 - 外部引擎：去掉旧 span 记录；项目符号查询扩展工具暂不提供，入口保留；Codex app-server 的进程树终止改用 core 平台命令描述。
 - 旧代码已删除：`src/main/kernel`、`src/main/tools`、`src/main/agent`，各 Mod 与插件的主进程部分（`src/mods/*/main`、`manifest.ts`、根 `index.ts` 与 Mod 目录/注册表），构建期 Mod 组合的主进程部分，随包技能 `resources/skills` 与 Mod 发布清单 `resources/mods`，以及只为它们存在的检查脚本、打包脚本、测试（含只测旧 `@velaros-ai/browser` 包的测试）和类型分区。主进程只剩 `src/main/platform`；`src/mods/*` 与 `src/plugins/*` 只剩渲染层与身份常量，前端改造时一起处理。
 - **技能体系与 Mod 体系之后重新设计**，不按旧实现恢复。旧设计文档（`docs/mod-architecture-blueprint.md`、`mod-integration-guide.md`、`desktop-agent-mod-wiring.md`、`mod-registry-settings-organization.md`）加了状态说明，只作重新设计时的参考；旧实现与随包技能文本可从删除前的提交取回。
-- IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（现剩 69 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
+- IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（现剩 64 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
 - 渲染层：
   - 协议与聊天辅助：`@velaros-ai/agent/protocol`、`chat-stream` 的导入全部改为 `@velaros/ipc/protocol`，渲染侧流消费器 `ChatStreamConsumer` 与执行模式归一化一并收进协议；目标卡的视图模型类型取自 ui 的会话卡片内容；工具参数原样保存，工具结果只做 `serializeToolResult` 序列化（主进程历史仍以它存储、去重），不再按旧回放档位裁剪。
   - 上下文用量表：去掉渲染层的本地估算。主进程收到 Platform 的 `usage` 事件时发出 `context-usage-estimate`（来源 `provider-usage`：分子是供应方报告的请求输入 token，分母是模型驱动的输入上限），用量表只显示这份数字，还没有请求时不显示。
   - 退役包：浏览器契约改用 `@velaros-ai/velaros/browser/contracts`，地址栏、截图选项与合成边界改用 `browser/renderer` 的 `browserAddress`、`browserScreenshotPolicy`、`browserComposition`（Provider 是实例方法，按方法调用）；html 制品改用 `@velaros-ai/ui/html-artifacts`。当前 Platform 没有对应物的数据形状（项目命令与 git、后台任务与命令输出、浏览器配方与站点产物、旧记忆树快照）收进 `@velaros/ipc` 的领域契约文件，服务于尚未接回的休眠界面。
-  - 休眠界面：后台任务、记忆树、浏览器配方、项目 git 与命令台、定时任务等界面还在，调用已断开的通道会失败（开发版运行时能看到后台任务一处未处理的调用失败）。它们按领域接回或删除。
+  - 休眠界面：记忆树、浏览器配方、命令台、定时任务等界面还在，调用已断开的通道会失败。它们按领域接回或删除。
 - Mod 与技能界面下线（两套体系重新设计）：
   - 删除：Mods 管理页与账户菜单入口、外部 Mod 页、Mod 外壳贡献（T1 卡片、沙箱框、原生模块、插槽、打开面板意图、Mod 工具卡）、Mod 智能体侧栏与它专用的 agent surface 会话、声明式 Mod 设置分区、技能列表与市场与预览、输入区的技能选择（草稿、队列、发送合同、Hook `send --skills` 里的 `selectedSkillIds`）、个人页「让 Agent 反馈问题」（依赖问题反馈技能）、定时任务的「从 Skill 导入」、新手引导里进 Mods 页的三步、Hook 的 `mod_op` 命令与 CLI 的 `mod` 子命令；22 条 IPC 通道及其契约（`desktopSkillContracts`、`desktopModMarketContracts`、`desktopModShellContracts`、协议里的 `mods.ts`、`types/skill.ts` 与 product-surface 契约），以及只为它们存在的存储路径与文案。
   - 官方功能的界面（页面、工作区舞台、设置分区、会话卡片、提示特性、浏览器面）改按 `src/mods/identityCatalog.ts` 的 `isDesktopModConnected` 判定：某个领域接回当前 Platform 后把它的身份加进名单，界面才出现。目前名单为空。
@@ -117,6 +117,7 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
   - 同组的 `System_RefreshShellEnvironment`（没有调用方）与 `System_InstallTool`（旧运行时在命令缺工具时发的安装建议卡的安装动作，当前 Platform 不再产生这种卡）连同 Desktop 的安装卡件一起删除；卡片的数据投影随聊天展示按 ScriptAct 重做时处理。
   - 项目文件（`Project_ListDirectory`、`ReadFile`、`SearchEntries`、`SearchContent` 与 `RootsChanged`、`FilesChanged` 两个事件）：主进程 `ProjectFileBrowser` 只读浏览会话已登记的项目根（解开符号链接后仍须在根内），列目录按 `@velaros-ai/core/path-rules` 标出被 .gitignore 忽略的条目，预览按 `@velaros-ai/core/text-files` 解码（二进制与 16 MB 以上不预览），搜索用 Platform 的 `createLocalFileSearch`；`ProjectFilesIpc` 在根变化时广播根变更，在每轮运行结束（会话运行时新增的 `subscribeRunSettled`）时为该会话的活动项目根广播文件变更，文件树随之刷新。外部编辑器改动的即时监听还没有。Project 已加进接入名单：项目舞台、文件树与新项目工作区的「新建 / 打开文件夹」页重新出现。
   - 项目 Git：界面上真正挂着的只有文件树的 Git 状态装饰；提交、分支菜单、新建分支、远程操作这些控件早已没有挂载点。新通道 `Project_GetGitStatus` 由 `ProjectGitStatusReader` 在会话已登记的项目根里跑 `git rev-parse --show-prefix` 与 `git status --porcelain=v1 -z --no-renames`（经 `CliService`，带登录 shell 环境），路径折回项目根；找不到仓库（退出码 128）时如实回 `repository: false`，git 起不来或超时报 `errors.projectGit.statusFailed`，每轮结束随文件变更一起刷新。未挂载的 Git 控件、它们的 7 条通道、DTO 与 53 条文案一并删除。
+  - 后台任务（`System_ListBackgroundTasks`、`TerminateBackgroundTask`、`TerminateSessionBackgroundTasks` 与 `BackgroundTasksChanged` 事件）：先改了本机 shell 宿主的归属。原先会话每轮运行新建一个 Platform `LocalShellHost`、结束时释放，而宿主释放会强杀它起的全部后台进程——Agent 用 `velaros:shell` 起的开发服务器、等用户输入的交互式命令，一轮结束就被杀掉。现在由应用持有 `ShellHostRegistry`：每个工作区根、每种进程约束（沙箱开或关）各一个宿主，活到应用退出；会话每轮只借用，不释放。各宿主的任务合成一张表，模型的 `listTasks`、`stop` 与界面走同一张表（按会话筛），换了沙箱设置也看得到、停得了以前起的任务。任务起来、被停下时通知；自己退出的由每秒一次的检查发现并通知（只在有任务在跑时检查），后台任务页与侧栏据此刷新。会话删除时强杀它的后台任务（停不下只记日志，不拦删除）；退出登录时强杀全部（与旧实现一致）；应用退出时释放全部宿主。停任务失败给 `errors.backgroundTasks.*` 文案（不在表里、属于别的会话、身份核对不上、期限内没确认停下）。列表不带任务输出（Platform 记录里的 `recentOutput` 最长五百万字）。没有调用方的 `System_ListAllBackgroundTasks` 删除。
   - 项目领域还断开的：命令台、旧的检查点与改动撤回（发送前采检查点失败时本轮不记改动，历史消息里的改动摘要仍可看、撤回会报错）。检查点体系改用 Platform 项目内核的改动记录，与聊天展示按 ScriptAct 重做一起做。
   - 同时删掉渲染层已无调用方的 10 条项目通道（Git 的摘要、行数统计、差量、历史版本、日志、单文件动作与提交信息生成，检查点差量，CodeGraph 同步，项目发现重扫）及其契约；每轮结束后的 CodeGraph 同步请求与发消息前的项目发现预热随之删除——当前 Platform 的代码能力自带索引。
 - 数据：初始迁移里的记忆树建表 SQL 逐字取自当年执行的 memory 0.4.6，保证新装与老用户的 v1 迁移一致。
@@ -133,7 +134,7 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 | --- | --- | --- |
 | `platform/index.ts` 与外围 bootstrap | Electron 启动、窗口和应用服务 | 将宿主启动设施按职责迁入新根 |
 | `chat/` 与产品流存储 | IPC、外部引擎派发、renderer 和会话恢复 | 定型产品 DTO 与运行事件边界，迁入对应业务域 |
-| 定时任务、后台任务、建议任务 | 渲染层对应页面（主进程实现已删除） | 按当前 Runtime 重新实现并验证取消、关闭和持久恢复 |
+| 定时任务、建议任务 | 渲染层对应页面（主进程实现已删除） | 按当前 Runtime 重新实现并验证取消、关闭和持久恢复 |
 | 产品模型配置与旧模型包调用 | 设置、模型验证、辅助模型任务、provider adapter | 按当前 Model 契约迁移消费者 |
 | 领域能力 | browser、project、system、office、memory 等（主进程实现已删除，渲染层保留） | 用当前 Platform（`@velaros-ai/velaros`）逐域接回 |
 | 技能与 Mod | 无（主进程实现与界面均已删除） | 重新设计，不按旧实现恢复 |

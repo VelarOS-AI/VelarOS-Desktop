@@ -1,6 +1,4 @@
-import type { ShellEnvironmentApi } from '@velaros-ai/velaros/shell'
 import { createRuntime, createShellCapabilityModule } from '@velaros-ai/velaros'
-import { createLocalShellHost } from '@velaros-ai/velaros/shell/local'
 import { projectCapabilityPorts } from '@velaros-ai/velaros/project'
 import { isTrue } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -12,6 +10,7 @@ import type {
   ConversationWorkspaceOptions,
   ConversationControlOptions,
 } from '../../domain/types/ConversationTypes'
+import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
 /** 工作区装配和空闲控制的资源所有权。 */
 interface WorkspaceSessionApi {
@@ -24,23 +23,16 @@ interface WorkspaceSessionApi {
 export class WorkspaceSession implements WorkspaceSessionApi {
   public constructor(
     private readonly runner: CodeRunnerApi,
-    private readonly environment?: ShellEnvironmentApi
+    private readonly shells: ShellHostRegistryApi
   ) {}
 
-  /** 只在公开 ESM 入口装配当前 Platform，保留隔离执行器与模板的包内路径。 */
+  /**
+   * 只在公开 ESM 入口装配当前 Platform，保留隔离执行器与模板的包内路径。
+   * 命令借用应用共用的宿主：这一轮起的后台任务在运行结束后接着跑，关闭时不释放宿主。
+   */
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
     options.signal.throwIfAborted()
     const root = options.workspace
-    const shell = root
-      ? createLocalShellHost({
-          cwd: root,
-          environment: this.environment,
-          processConfinement: {
-            mode: options.sandbox ? 'workspace-write' : 'danger-full-access',
-            workspaceRoot: root,
-          },
-        })
-      : undefined
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
     const confirm = async (message: string, signal: AbortSignal): Promise<void> => {
@@ -50,18 +42,13 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     }
     try {
       const modules: NonNullable<VelarosRuntimeOptions['modules']>[number][] = []
-      if (root && shell) {
+      if (root) {
+        const shell = this.shells.host(
+          root,
+          options.sandbox ? 'workspace-write' : 'danger-full-access'
+        )
         const port = projectCapabilityPorts.shell(
-          {
-            getRootPath: () => root,
-            runCommand: (command, input, dangerous, signal) =>
-              shell.runCommand(command, input, dangerous, signal),
-            runObservationCommand: (command, input, signal) =>
-              shell.runObservationCommand!(command, input, signal),
-            listBackgroundTasks: (input) => shell.listBackgroundTasks(input),
-            terminateBackgroundTask: (input) => shell.terminateBackgroundTask(input),
-            refreshShellEnvironment: () => shell.refreshShellEnvironment(),
-          },
+          { ...shell, getRootPath: () => root },
           options.signal
         )
         modules.push(
@@ -107,22 +94,9 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       session = await runtime.openSession(options.sessionId)
       await session.reconcile(options.signal)
       const owner = runtime
-      return {
-        session,
-        close: async () => {
-          try {
-            await owner.close()
-          } finally {
-            await shell?.dispose()
-          }
-        },
-      }
+      return { session, close: () => owner.close() }
     } catch (error) {
-      try {
-        await runtime?.close()
-      } finally {
-        await shell?.dispose()
-      }
+      await runtime?.close()
       throw error
     }
   }

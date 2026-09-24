@@ -56,13 +56,15 @@ import type {
 } from '@velaros-ai/model/contracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
 import type {
-  SystemBackgroundTaskQueryOptions,
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateRequest,
-  SystemBackgroundTaskTerminateResult,
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from './desktopSystemContracts'
+import type {
+  ShellBackgroundTaskQueryOptions,
+  ShellTaskTerminateReport,
+} from '@velaros-ai/velaros/shell/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type {
@@ -210,10 +212,6 @@ import type {
   WorkspaceProjectSearchEntriesResult,
 } from './projectWorkspace'
 import type { WebSearchCredentialStatus, WebSearchSetApiKeyRequest } from './webSearchContracts'
-
-export type DesktopBackgroundTaskQueryOptions = SystemBackgroundTaskQueryOptions & {
-  filter?: string
-}
 
 export interface IpcRequestContract<Req, Res> {
   request: Req
@@ -762,16 +760,12 @@ export type IpcRequestContracts = {
   [IpcChannel.Project_CreateDirectory]: IpcRequestContract<{ name: string }, Result<string>>
   [IpcChannel.System_DeleteSession]: IpcRequestContract<DesktopSessionRequest, Result<void>>
   [IpcChannel.System_ListBackgroundTasks]: IpcRequestContract<
-    DesktopBackgroundTaskQueryOptions,
-    Result<SystemBackgroundTaskRecord[]>
-  >
-  [IpcChannel.System_ListAllBackgroundTasks]: IpcRequestContract<
-    Omit<DesktopBackgroundTaskQueryOptions, 'sessionId' | 'sessionIds'> | undefined,
+    ShellBackgroundTaskQueryOptions,
     Result<SystemBackgroundTaskRecord[]>
   >
   [IpcChannel.System_TerminateBackgroundTask]: IpcRequestContract<
     SystemBackgroundTaskTerminateRequest,
-    Result<SystemBackgroundTaskTerminateResult>
+    Result<ShellTaskTerminateReport>
   >
   [IpcChannel.System_TerminateSessionBackgroundTasks]: IpcRequestContract<
     SystemSessionBackgroundTasksTerminateRequest,

@@ -27,9 +27,8 @@ const result = spawnSync(
   { cwd: root, encoding: 'utf8' }
 )
 assert.equal(result.status, 0, result.stderr)
-const { createConversationRuntime, createConversationConfiguration } = await import(
-  pathToFileURL(bundle).href
-)
+const { createConversationRuntime, createConversationConfiguration, createShellHostRegistry } =
+  await import(pathToFileURL(bundle).href)
 
 test(
   'Desktop provider models work with the current Platform driver over a real HTTP text stream',
@@ -163,8 +162,10 @@ async function fixture(t, generate, overrides = {}) {
       yield* generate(input, signal, frames.length)
     },
   }
+  const shells = createShellHostRegistry()
   const options = {
     runner: nodeSubprocessCodeRunner,
+    shells,
     dataDir: join(directory, 'state'),
     workspace: () => workspace,
     configure: async () => {
@@ -179,8 +180,19 @@ async function fixture(t, generate, overrides = {}) {
     ...overrides,
   }
   const runtime = createConversationRuntime(options)
-  t.after(() => runtime.close())
-  return { runtime, options, workspace, events, frames, configurations: () => configurations }
+  t.after(async () => {
+    await runtime.close()
+    await shells.dispose()
+  })
+  return {
+    runtime,
+    options,
+    shells,
+    workspace,
+    events,
+    frames,
+    configurations: () => configurations,
+  }
 }
 
 test(
@@ -632,6 +644,36 @@ test('Desktop shell delegates symlink and parent-directory boundaries to the Pla
   assert(
     JSON.stringify(f.frames).includes('项目之内'),
     'the project port reports the scope refusal'
+  )
+})
+
+test('a background command outlives its run and stops with its session', async (t) => {
+  const f = await fixture(t, async function* (input, _signal, call) {
+    yield {
+      type: 'text',
+      text:
+        call === 1
+          ? execute(
+              input,
+              "import {run} from 'velaros:shell';import {output} from 'velaros';output(await run({command:'sleep 30',background:true}));"
+            )
+          : done(input),
+    }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  await run.accepted
+  await run.completed
+  const running = await f.shells.listBackgroundTasks({ sessionId: 'session', onlyRunning: true })
+  assert.deepEqual(
+    running.map((task) => task.command),
+    ['sleep 30'],
+    'closing the run must not stop what it started in the background'
+  )
+  await f.runtime.deleteSession('session')
+  assert.deepEqual(
+    await f.shells.listBackgroundTasks({ sessionId: 'session', onlyRunning: true }),
+    []
   )
 })
 

@@ -934,4 +934,93 @@ if (process.argv[2] === 'project-files') {
   assert.equal(rootsListener, undefined)
   assert.equal(settledListener, undefined)
 }
+if (process.argv[2] === 'background-tasks') {
+  const { createBackgroundTasksIpc } = await import(
+    resolve(root, 'src/main/platform/adapters/ipc/BackgroundTasksIpc.ts')
+  )
+  const calls = []
+  const sent = []
+  windows = [
+    {
+      id: 7,
+      isDestroyed: () => false,
+      webContents: {
+        id: 1,
+        isDestroyed: () => false,
+        mainFrame: { isDestroyed: () => false, detached: false },
+        send: (channel, payload) => sent.push([channel, payload]),
+      },
+    },
+  ]
+  let listener
+  const shells = {
+    listBackgroundTasks: async (query) => {
+      calls.push(['list', query])
+      return [{ id: 'task', sessionId: 'session', status: 'running', recentOutput: 'x'.repeat(10) }]
+    },
+    terminateBackgroundTask: async (request) => {
+      calls.push(['terminate', request])
+      return { taskId: request.taskId, terminated: true }
+    },
+    terminateSessionBackgroundTasks: async (sessionId, force) => {
+      calls.push(['terminate-session', sessionId, force])
+      return { sessionId, requestedCount: 0, terminatedCount: 0, results: [] }
+    },
+    addBackgroundTasksListener: (next) => {
+      listener = next
+      return () => (listener = undefined)
+    },
+  }
+  const release = createIpcRegistry({ adapters: [createBackgroundTasksIpc(shells)] }).register()
+  assert.deepEqual(
+    [...handlers.keys()].sort(),
+    [
+      'System_ListBackgroundTasks',
+      'System_TerminateBackgroundTask',
+      'System_TerminateSessionBackgroundTasks',
+    ]
+      .map((name) => IpcChannel[name])
+      .sort()
+  )
+  const caller = { ...trusted, sender: windows[0].webContents }
+  // 一批会话原样查；列表不带任务输出。
+  const listed = await handlers.get(IpcChannel.System_ListBackgroundTasks)(caller, {
+    sessionIds: ['a', 'b'],
+    onlyRunning: true,
+  })
+  assert.deepEqual(listed, {
+    ok: true,
+    data: [{ id: 'task', sessionId: 'session', status: 'running' }],
+  })
+  assert.deepEqual(calls.at(-1), ['list', { sessionIds: ['a', 'b'], onlyRunning: true }])
+  // 没给会话时按发送窗口的会话算。
+  await handlers.get(IpcChannel.System_ListBackgroundTasks)(caller, { limit: 5 })
+  assert.deepEqual(calls.at(-1), ['list', { limit: 5, sessionId: 'window:7' }])
+  const missingTask = await handlers.get(IpcChannel.System_TerminateBackgroundTask)(caller, {
+    sessionId: 's',
+  })
+  assert.equal(missingTask.ok, false)
+  await handlers.get(IpcChannel.System_TerminateBackgroundTask)(caller, {
+    sessionId: 's',
+    taskId: 'task',
+  })
+  assert.deepEqual(calls.at(-1), ['terminate', { taskId: 'task', sessionId: 's', force: false }])
+  await handlers.get(IpcChannel.System_TerminateSessionBackgroundTasks)(caller, {
+    sessionId: 's',
+    force: true,
+  })
+  assert.deepEqual(calls.at(-1), ['terminate-session', 's', true])
+  const change = {
+    kind: 'velaros.systemBackgroundTasksChanged',
+    changeKind: 'exited',
+    sessionId: 's',
+    taskIds: ['task'],
+    changedAt: 1,
+  }
+  listener(change)
+  assert.deepEqual(sent, [[IpcChannel.System_BackgroundTasksChanged, change]])
+  release()
+  assert.equal(handlers.size, 0)
+  assert.equal(listener, undefined)
+}
 process.stdout.write('IPC lifecycle verified\n')

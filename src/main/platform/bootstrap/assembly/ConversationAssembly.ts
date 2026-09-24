@@ -1,4 +1,4 @@
-import { shellEnvironment, streamRecoveryStore } from './SharedResources'
+import { streamRecoveryStore } from './SharedResources'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
 import { toOptional } from '@velaros-ai/core'
 import { withEngineHookEvents } from '@agent-engines/main/chat/EngineHookEventBridge'
@@ -10,6 +10,7 @@ import { createConversationConfiguration } from '../../application/runtime/Conve
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
 import { storagePathService } from './SharedResources'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
+import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import { createDesktopScriptRunner } from '../../infrastructure/process/ScriptRunner'
 import workerPath from '../../infrastructure/process/script-worker.ts?modulePath'
 import { mergeContentAddressedToolResults } from '../../domain/rules/HistoryPayloads'
@@ -25,6 +26,7 @@ export function assembleConversation(deps: {
   selectModel: ExecutionChatConfigResolver
   workspaceRootService: WorkspaceRootServiceApi
   velarHookRuntime: VelarHookRuntimeApi
+  shellHosts: ShellHostRegistryApi
 }) {
   const configuration = createConversationConfiguration({
     read: () => ({ chat: deps.configService.chatConfig, system: deps.configService.systemConfig }),
@@ -33,7 +35,7 @@ export function assembleConversation(deps: {
   })
   return createConversationRuntime({
     runner: createDesktopScriptRunner({ workerPath }),
-    environment: shellEnvironment,
+    shells: deps.shellHosts,
     dataDir: storagePathService.getConversationRuntimeDir(),
     configure: (request, signal) => configuration.configure(request, signal),
     workspace: (sessionId) => toOptional(deps.workspaceRootService.getActiveRootPath(sessionId)),

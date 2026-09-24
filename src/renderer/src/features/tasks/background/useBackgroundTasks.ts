@@ -1,13 +1,13 @@
 /** 系统任务页的后台进程投影；只复用 Host system IPC，不依赖任何可选 Mod。 */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { isEmpty } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
 
 interface UseBackgroundTasksOptions {
-  onError: (message: string) => void
+  /** 跨进程回来的错误原样交给调用方，由它按界面语言翻译。 */
+  onError: (error: unknown) => void
   sessionIds: string[]
 }
 
@@ -43,7 +43,7 @@ export function useBackgroundTasks({
     })
     if (!mounted.current) return
     if (result.ok) setTasks(result.data)
-    else onErrorRef.current(AppError.getMessage(result.error))
+    else onErrorRef.current(result.error)
     setLoading(false)
   }, [sessionIds])
 
@@ -65,7 +65,7 @@ export function useBackgroundTasks({
         force,
       })
       if (!result.ok) {
-        onErrorRef.current(AppError.getMessage(result.error))
+        onErrorRef.current(result.error)
         return false
       }
       await refresh()

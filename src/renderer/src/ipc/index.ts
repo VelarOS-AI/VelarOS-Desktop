@@ -264,8 +264,6 @@ export const rendererIpc = {
           ? { sessionIds: sessionIdOrSessionIds, ...options }
           : { sessionId: sessionIdOrSessionIds, ...options }
       ),
-    listAllBackgroundTasks: (options?) =>
-      invokeIpc(IpcChannel.System_ListAllBackgroundTasks, options),
     onBackgroundTasksChanged: (listener) =>
       onIpc(IpcChannel.System_BackgroundTasksChanged, listener),
     terminateBackgroundTask: (sessionId, taskId, options?) =>

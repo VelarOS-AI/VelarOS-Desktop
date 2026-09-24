@@ -197,6 +197,16 @@ const services = new MainServices({
       return process.argv[2] === 'cli-close' ? cliReleased.promise : Promise.resolve()
     },
   },
+  shellHosts: {
+    terminateAll: () => {
+      calls.push('shell-hosts-interrupt')
+      return Promise.resolve()
+    },
+    dispose: () => {
+      calls.push('shell-hosts')
+      return Promise.resolve()
+    },
+  },
   velarHookHttpServer: { revokeAuthenticatedConnections: noop, stop: async () => {} },
   attachmentService: {
     close: async () => {
@@ -275,6 +285,7 @@ try {
       'resources',
       'consent',
       'cli-interrupt',
+      'shell-hosts-interrupt',
     ])
     speechReleased.resolve()
   }
@@ -378,6 +389,8 @@ try {
     'resources',
     'consent',
     'cli-interrupt',
+    'shell-hosts-interrupt',
+    'shell-hosts',
     'chat-write',
     'stream-recovery',
     'command-output-close',
