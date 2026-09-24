@@ -55,7 +55,7 @@ export const SettingsDomainOrder = SettingsTabRouteDefinitions.map(
  *
  * 其余领域为空即 builtin 分区漏注册，注册表仍会当场抛错而不是渲染一个空白 tab。
  */
-export const ConditionalSettingsDomains = [
+const ConditionalSettingsDomains = [
   'memory',
   'extensions',
 ] as const satisfies readonly SettingsTab[]

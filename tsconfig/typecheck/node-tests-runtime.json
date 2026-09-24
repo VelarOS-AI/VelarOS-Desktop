@@ -18,13 +18,9 @@
     "../../tests/maintained/src/main/assistance/**/*.ts",
     "../../tests/maintained/src/main/browser/**/*.ts",
     "../../tests/maintained/src/main/chat/**/*.ts",
-    "../../tests/maintained/src/main/external-agent/**/*.ts",
     "../../tests/maintained/src/main/hooks/**/*.ts",
     "../../tests/maintained/src/main/ipc/**/*.ts",
-    "../../tests/maintained/src/main/kernel/**/*.ts",
-    "../../tests/maintained/src/main/scheduler/**/*.ts",
     "../../tests/maintained/src/main/system/**/*.ts",
-    "../../tests/maintained/src/main/tools/**/*.ts",
     "../../tests/maintained/src/main/workspace/**/*.ts",
     "../../tests/maintained/scripts/**/*.ts"
   ]

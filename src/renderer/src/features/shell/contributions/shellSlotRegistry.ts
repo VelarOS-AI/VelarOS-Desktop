@@ -48,7 +48,7 @@ const log = Log.tag('shell-slots')
  */
 export const ShellSlotHostMounts: readonly ModShellSlotId[] = ModShellSlotIds
 
-export function isShellSlotMounted(slotId: ModShellSlotId): boolean {
+function isShellSlotMounted(slotId: ModShellSlotId): boolean {
   return ShellSlotHostMounts.includes(slotId)
 }
 

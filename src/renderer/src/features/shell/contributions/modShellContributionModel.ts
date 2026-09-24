@@ -71,7 +71,7 @@ function isActivePack(pack: SystemModPackDescriptor): boolean {
  *  ② **停用不清值**：这里只影响「渲染什么」，从不触碰该 mod 的落盘数据（§3.7 孤儿保全）；
  *  ③ 随包内置轴 mod（`bundled`）不参与：它的贡献 Desktop 早已直连消费。
  */
-export function collectModShellContributionBindings(
+function collectModShellContributionBindings(
   overview: Nullable<SystemModOverview>
 ): readonly ModShellContributionBinding[] {
   if (!overview) return []

@@ -3,7 +3,7 @@ import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron'
 import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
 import type { z } from 'zod'
 
-export type Awaitable<T> = T | Promise<T>
+type Awaitable<T> = T | Promise<T>
 export type IpcRawHandler<C extends IpcRequestChannel> = (
   event: IpcMainInvokeEvent,
   ...args: IpcRequestArgs<C>

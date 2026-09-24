@@ -45,7 +45,7 @@ export interface SnapshotWriteState {
 }
 
 /** 存储 owner 只在本次写入提交成功（或盘面已是相同内容）后返回此回执。 */
-export interface StorageCommittedReceipt {
+interface StorageCommittedReceipt {
   status: 'committed'
 }
 

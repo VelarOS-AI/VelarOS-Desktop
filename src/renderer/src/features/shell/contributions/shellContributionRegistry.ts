@@ -23,8 +23,8 @@ import type { ShellCommand } from './shellContributionIntents'
  * 注册表里两类贡献没有结构差别，只有 `source`（来源标注）不同——这就是裁决 6「自食狗粮」的
  * 验收线：官方件的专有代码路径被删掉，而不是并存一条 if-mod-then-else。
  *
- * 本文件刻意保持**零 JSX、零组件 import**（React 只做类型导入）：构造级探针
- * （`scripts/checks/shellContributionWiring.mjs`）据此 bun 直驱注册表语义，不必把渲染树拖进来。
+ * 本文件刻意保持**零 JSX、零组件 import**（React 只做类型导入），注册表语义可以脱离渲染树
+ * 单独驱动与测试。
  *
  * 信任级落点（10.1）：`render` / `icon` 这类**节点位**只有 `source === null`（= 壳自身，
  * bundled-official）能用；mod 贡献只能交声明字段（T1）或渲染档描述符（T2 沙箱 / T3 随 W3）。
@@ -287,7 +287,7 @@ function hasNodeSlot(contribution: ShellContribution): boolean {
  *  ④ mod 带 builtin 回调意图 —— `builtin-callback` 是壳自身的回调位，manifest 解析器物理
  *     不产出它；出现即说明有人绕过声明式意图闭集（10.4）。
  */
-export function buildShellContributionIndex<TContribution extends ShellContribution>(
+function buildShellContributionIndex<TContribution extends ShellContribution>(
   contributions: readonly TContribution[],
   axis: ShellContributionAxis
 ): readonly TContribution[] {
@@ -330,7 +330,7 @@ export function buildShellContributionIndex<TContribution extends ShellContribut
 }
 
 /** 闭集条件求值：键间合取，`space` 内析取；未声明的键一律不构成约束。 */
-export function evaluateShellContributionWhen(
+function evaluateShellContributionWhen(
   when: Nullable<ShellContributionWhen>,
   context: ShellContributionConditionContext
 ): boolean {

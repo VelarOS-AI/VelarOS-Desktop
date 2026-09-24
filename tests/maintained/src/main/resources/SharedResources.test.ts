@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, test } from 'node:test'
 
-import { CodeGraphBinaryResolver } from '../../../../../src/mods/project/main/code/codegraph/CodeGraphBinaryResolver'
+import { CodeGraphBinaryResolver } from '../../../../../src/main/platform/infrastructure/resources/CodeGraphBinaryResolver'
 import { velarosSharedResources } from '@velaros-ai/core/platform/shared-resources'
 
 const temporaryRoots: string[] = []

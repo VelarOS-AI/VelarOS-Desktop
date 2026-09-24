@@ -129,8 +129,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'constants/workspaceAgentSignals.ts',
   // 官网市场与正式域名是 Desktop 主进程和 renderer 共用的产品路由，不属于 Platform core。
   'VelarOSOfficialWebsite.ts',
-  // 正式版可选官方 Mod 闭集同时约束主进程装配与渲染层展示，属于 Desktop 发布策略。
-  'mods/DesktopModReleaseProfile.ts',
   'constants/windows.ts',
   // 主进程错误的「用户可见文案」通道：约定 `AppError.context.userMessage` 承载 i18n key，
   // 主进程挂 key、渲染层翻译，两侧必须共用同一个约定与读取口，所以住 shared。

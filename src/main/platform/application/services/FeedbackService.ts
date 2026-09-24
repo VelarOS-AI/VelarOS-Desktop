@@ -25,7 +25,7 @@ export interface FeedbackServiceOptions {
 }
 
 /** 持有人工确认前的证据包及在途提交，同一份证据并发提交只上传一次。 */
-export interface FeedbackServiceApi {
+interface FeedbackServiceApi {
   prepare(message: string): Promise<PreparedFeedbackPackage>
   submit(preparedPackageId: string): Promise<{ readonly id: string }>
   discard(preparedPackageId: string): void

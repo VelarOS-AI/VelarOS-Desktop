@@ -3,7 +3,7 @@ import { userFacingError } from '@shared/errors/UserFacingError'
 import { shellCommandPolicy, type ShellVerificationSummary } from '@velaros-ai/velaros/shell'
 
 /** 返回给调用方的滚动输出，长度按 UTF-16 计量且不拆代理对。 */
-export interface CommandOutputBuffer {
+interface CommandOutputBuffer {
   text: string
   truncated: boolean
   maxChars: number

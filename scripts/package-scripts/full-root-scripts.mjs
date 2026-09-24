@@ -50,19 +50,19 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],
   [
     'package:mac',
-    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/verifyMacLaunch.mjs && node scripts/build/finalizeMacDmg.mjs',
+    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/verifyMacLaunch.mjs && node scripts/build/finalizeMacDmg.mjs',
   ],
   [
     'package:win',
-    'node scripts/build/assertNativePackageHost.mjs win32 && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --win --publish never',
+    'node scripts/build/assertNativePackageHost.mjs win32 && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --win --publish never',
   ],
   [
     'package:linux',
-    'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run release:1.0 && bun scripts/build/packageBundledMods.mjs && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --linux --publish never',
+    'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --linux --publish never',
   ],
   [
     'package:dir',
-    'bun scripts/build/packageBundledMods.mjs && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && node scripts/build/runElectronBuilder.mjs --dir --publish never',
+    'node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && node scripts/build/runElectronBuilder.mjs --dir --publish never',
   ],
   ['package:bundle', 'node scripts/build/packageDistributionBundle.mjs'],
   ['release:mac', 'bun run scripts:run package:mac && bun run scripts:run package:bundle'],
@@ -73,8 +73,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['plugins:build', 'node scripts/build/buildResourcePlugins.mjs'],
   ['plugins:archive', 'node scripts/build/packagePluginArtifacts.mjs'],
   ['plugins:prepare:whisper', 'node scripts/build/packageWhisperResources.mjs'],
-  ['skills:archive', 'node scripts/build/packageSkillMarket.mjs'],
-  ['mods:archive', 'bun scripts/build/packageOfficialModMarket.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
   ['agent-lab', 'bun src/devtools/agent-lab/cli.ts'],
@@ -84,12 +82,12 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:task-persistence-receipts && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:agent-mods && node scripts/package-scripts/run.mjs check:release-mods && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:kernel-assembly && node scripts/package-scripts/run.mjs check:mod-installer && node scripts/package-scripts/run.mjs check:settings-registry && node scripts/package-scripts/run.mjs check:external-agent && node scripts/package-scripts/run.mjs check:tool-identities && node scripts/package-scripts/run.mjs check:tool-budget && node scripts/package-scripts/run.mjs check:shell-contributions && node scripts/package-scripts/run.mjs check:shell-renderers && node scripts/package-scripts/run.mjs check:shell-slots-broker && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck',
+    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:agent-lab && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck',
   ],
   [
     // Project preflight 与 UI 组件目录门由 VelarOS-Platform 各 owner 包自持。
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:release-mods && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs typecheck:all && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs typecheck:all && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
   ],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
   // `--no-prune-stale-baseline`：门不许改棘轮。arch-guard `run` 默认 prune —— 它会把指纹失配的
@@ -133,32 +131,11 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:script-contract', 'node scripts/checks/rootPackageScriptContract.mjs'],
   ['check:typecheck-partitions', 'node scripts/checks/typecheckPartitions.mjs'],
   ['check:chat-stream-recovery', 'bun scripts/checks/chatStreamRecovery.mjs'],
-  ['check:task-persistence-receipts', 'bun scripts/checks/taskPersistenceReceipts.mjs'],
   ['check:migrations', 'node scripts/checks/migrations.mjs'],
   ['check:sibling-sources', 'node scripts/checks/noSiblingSourceDependencies.mjs'],
   ['check:agent-lab', 'bun scripts/agent-lab/check.mjs'],
   ['check:renderer-agent', 'node scripts/checks/rendererAgentBoundary.mjs'],
   ['check:renderer-model', 'node scripts/checks/rendererModelBoundary.mjs'],
-  // 构造级探针：Desktop AgentModRuntime 两级注册机接线 + mod 门面四态(零 Electron/IO 全注入)，bun 直驱 TS。
-  ['check:agent-mods', 'bun scripts/checks/agentModWiring.mjs'],
-  ['check:release-mods', 'bun scripts/checks/desktopModReleaseProfile.mjs'],
-  // 构造级探针：进程内 Kernel 组装(module host 起→三能力注册→调用→dispose)，零 socket 零子进程。
-  ['check:kernel-assembly', 'bun scripts/checks/kernelAssembly.mjs'],
-  // 构造级探针：唯一 mod 安装器(签名门/版本化寻址/回滚/两段式卸载/闭集开放化)，零 Electron 全注入。
-  ['check:mod-installer', 'bun scripts/checks/modInstaller.mjs'],
-  // 构造级探针：设置页 mod 化四契约(注册表收集/声明物化/per-mod 分片存储/宽容解析)，零 Electron。
-  ['check:settings-registry', 'bun scripts/checks/settingsRegistryWiring.mjs'],
-  // 构造级探针：canonical 工具 identity / 自定义 Agent 配置 / main bundle。
-  ['check:external-agent', 'bun scripts/checks/externalAgentWiring.mjs'],
-  ['check:tool-identities', 'bun scripts/checks/toolIdentityWiring.mjs'],
-  // 构造级探针：模型面工具描述软预算(1800)与 companion skill 指向（design-principles §8）。
-  ['check:tool-budget', 'bun --conditions=source scripts/checks/toolDescriptionBudget.mjs'],
-  // 构造级探针：壳 UI 三轴贡献(注册表收集/条件求值/意图路由/builtin 狗粮等价/mod 物化)，零 React。
-  ['check:shell-contributions', 'bun scripts/checks/shellContributionWiring.mjs'],
-  // 构造级探针：壳 UI 渲染档(T1 词表映射/未知子件降级/绑定求值/T2 越界拒载/T3 信任级门与装载/工具卡回落)，零 React。
-  ['check:shell-renderers', 'bun scripts/checks/shellRendererWiring.mjs'],
-  // 构造级探针：具名可替换槽位(封闭清单/单 owner/崩溃回落官方)+ invoke-capability broker 总线(默认 deny/审计)。
-  ['check:shell-slots-broker', 'bun scripts/checks/shellSlotBrokerWiring.mjs'],
   // 棘轮探针：只在本文件内用却 export 的死导出清单只准缩小。
   ['check:dead-exports', 'bun scripts/checks/deadExports.mjs'],
   ['check:dead-exports:update', 'bun scripts/checks/deadExports.mjs --update'],

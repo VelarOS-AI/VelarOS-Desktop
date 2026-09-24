@@ -29,7 +29,6 @@ import {
   MAIN_SOURCE_DIR,
   PACKAGE_JSON_PATH,
   PACKAGES_DIR,
-  RENDERER_ALIAS_DIR,
   ROOT_DIR,
   SOURCE_EXTENSIONS,
 } from './architecturePaths.mjs'
@@ -100,23 +99,18 @@ const PublicTaggedGitHubSpecifierPattern = /^github:[\w.-]+\/[\w.-]+#v\d+\.\d+\.
 const isAcceptableArchGuardSpecifier = (specifier) =>
   PrivatePackageSpecifierPattern.test(specifier) ||
   PublicTaggedGitHubSpecifierPattern.test(specifier)
-const WORKSPACE_PACKAGE = '@velaros-ai/project'
-const WORKSPACE_AGENT_EXPORT = '@velaros-ai/project/agent'
-const OBSOLETE_WORKSPACE_AGENT_TOOLS_PACKAGE = '@velaros-ai/project-agent-tools'
-const WORKSPACE_TOOL_COLLECTION_DIR = resolve(MAIN_SOURCE_DIR, 'tools/collections/development')
-const AGENT_RUNTIME_CONCRETE_WORKSPACE_EXPORTS = new Set([
-  'ProjectToolContextBuilder',
-  'codingAnalysisTools',
-  'codingExecuteTools',
-  'codingGitTools',
-  'codingProjectInspectTools',
-  'codingSessionEditLogTools',
-  'defineWorkspaceVelaTool',
-  'ideRefactorTools',
-  'runWithDirectory',
-  'workspaceKernelTools',
-  'wsTool',
-])
+// 已按职责并入当前 Platform 包或删除的旧能力包；Desktop 直接链接当前 Platform，不再单独安装。
+const RETIRED_PLATFORM_PACKAGES = [
+  '@velaros-ai/browser',
+  '@velaros-ai/computer',
+  '@velaros-ai/html-artifacts',
+  '@velaros-ai/memory',
+  '@velaros-ai/office',
+  '@velaros-ai/project',
+  '@velaros-ai/project-agent-tools',
+  '@velaros-ai/surface-protocol',
+  '@velaros-ai/system',
+]
 // arch-guard 已独立发布公开 npm（2026-07-29 @velaros-ai/arch-guard）：spec 改判 semver range,
 // github 40 位钉死时代结束;本地开发解析走 link 脚本。
 // 任意外部化 @velaros 公共制品包（html-artifacts …）：须钉到 40 位公共仓提交。
@@ -462,96 +456,6 @@ function checkMainPackageImports(packageContext, report) {
   }
 }
 
-function collectNamedImports(source, packageName) {
-  const importedNames = new Set()
-  const escapedPackageName = packageName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const namedImportPattern = new RegExp(
-    `(?:import|export)\\s+(?:type\\s+)?\\{([^}]*)\\}\\s+from\\s+['"]${escapedPackageName}['"]`,
-    'g'
-  )
-
-  for (const match of stripCodeComments(source).matchAll(namedImportPattern)) {
-    for (const importedBinding of match[1].split(',')) {
-      const importedName = importedBinding
-        .trim()
-        .replace(/^type\s+/, '')
-        .split(/\s+as\s+/)[0]
-        .trim()
-      if (importedName) importedNames.add(importedName)
-    }
-  }
-
-  return importedNames
-}
-
-function checkWorkspaceAgentToolsBoundary(report) {
-  const boundarySection = report.section('Workspace Agent tools boundary')
-
-  for (const file of collectFilesIfExists(WORKSPACE_TOOL_COLLECTION_DIR, SOURCE_EXTENSIONS)) {
-    const source = readFileSync(file, 'utf-8')
-    const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-
-    for (const specifier of extractImports(source)) {
-      if (
-        specifier === '@velaros-ai/agent' ||
-        specifier.startsWith('@velaros-ai/agent/')
-      ) {
-        boundarySection.add(
-          `${relativeFile} -> ${specifier}: concrete Workspace tool collections must import ${WORKSPACE_AGENT_EXPORT}, not Agent Runtime.`
-        )
-      }
-    }
-  }
-
-  for (const file of collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS)) {
-    const source = readFileSync(file, 'utf-8')
-    const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-    const concreteImports = [...collectNamedImports(source, '@velaros-ai/agent')].filter(
-      (importedName) => AGENT_RUNTIME_CONCRETE_WORKSPACE_EXPORTS.has(importedName)
-    )
-
-    if (concreteImports.length) {
-      boundarySection.add(
-        `${relativeFile}: Agent Runtime must not supply concrete Workspace tools (${concreteImports.join(', ')}); import them from ${WORKSPACE_AGENT_EXPORT}.`
-      )
-    }
-  }
-
-  for (const file of collectFilesIfExists(RENDERER_ALIAS_DIR, SOURCE_EXTENSIONS)) {
-    const source = readFileSync(file, 'utf-8')
-    const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-
-    for (const specifier of extractImports(source)) {
-      if (
-        specifier === WORKSPACE_AGENT_EXPORT ||
-        specifier.startsWith(`${WORKSPACE_AGENT_EXPORT}/`)
-      ) {
-        boundarySection.add(
-          `${relativeFile} -> ${specifier}: renderer must not import main-process Workspace Agent tools.`
-        )
-      }
-    }
-  }
-
-  for (const entryFile of [
-    resolve(AGENT_RUNTIME_SOURCE_DIR, 'index.js'),
-    resolve(AGENT_RUNTIME_SOURCE_DIR, 'index.d.ts'),
-  ]) {
-    if (!existsSync(entryFile)) continue
-
-    const publicEntrySource = stripCodeComments(readFileSync(entryFile, 'utf-8'))
-    const leakedExports = [...AGENT_RUNTIME_CONCRETE_WORKSPACE_EXPORTS].filter((exportName) =>
-      new RegExp(`\\b${exportName}\\b`).test(publicEntrySource)
-    )
-
-    if (leakedExports.length) {
-      boundarySection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, entryFile))}: Agent Runtime public entry must not provide concrete Workspace tools (${leakedExports.join(', ')}).`
-      )
-    }
-  }
-}
-
 function checkPackageSourceImports(packageContext, report) {
   const sourceSection = report.section('Package source imports')
   const packageSourceRoots = packageContext.packageManifestEntries
@@ -850,16 +754,12 @@ function checkRootDependencyPolicy(report) {
     )
   }
 
-  const workspaceSpecifier = packageJson.dependencies?.[WORKSPACE_PACKAGE]
-  if (!PrivatePackageSpecifierPattern.test(workspaceSpecifier ?? '')) {
-    dependencySection.add(
-      `${WORKSPACE_PACKAGE}: root dependency must use a versioned private-registry range such as ^1.2.0.`
-    )
-  }
-  if (packageJson.dependencies?.[OBSOLETE_WORKSPACE_AGENT_TOOLS_PACKAGE]) {
-    dependencySection.add(
-      `${OBSOLETE_WORKSPACE_AGENT_TOOLS_PACKAGE}: obsolete second Workspace package must not be installed.`
-    )
+  for (const packageName of RETIRED_PLATFORM_PACKAGES) {
+    if (packageDependencyBuckets.some((bucket) => !!bucket[packageName])) {
+      dependencySection.add(
+        `${packageName}: retired Platform package must not be installed; its capabilities live in the current Platform packages.`
+      )
+    }
   }
 
   for (const [forbiddenImport, reason] of FORBIDDEN_EXTERNAL_IMPORTS) {
@@ -876,7 +776,6 @@ function checkPackageBoundaries(_context, report) {
   checkPackageManifestShape(packageContext, report)
   checkPackageBuildAndDependencyDeclarations(report)
   checkMainPackageImports(packageContext, report)
-  checkWorkspaceAgentToolsBoundary(report)
   checkPackageSourceImports(packageContext, report)
   checkPublishedPackageArtifacts(packageContext, report)
   checkRootDependencyPolicy(report)

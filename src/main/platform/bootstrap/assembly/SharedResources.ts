@@ -23,6 +23,7 @@ import { createComputerHelperLocator } from '@velaros-ai/velaros/computer'
 import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
 import { AppResourceRuntimeRegistry } from '../../infrastructure/resources/AppResourceRuntimeRegistry'
 import { ChatGptPluginResolver } from '../../infrastructure/resources/ChatGptPluginResolver'
+import { CodeGraphBinaryResolver } from '../../infrastructure/resources/CodeGraphBinaryResolver'
 import { ModulePluginResolver, WhisperRuntimeResolver } from '../../infrastructure/resources/ResourceResolvers'
 /** 产品默认项目容器；用户目录由宿主选择，创建与名称校验由存储持有。 */
 export const projectDirectoryStore = createProjectDirectoryStore(join(homedir(), 'VelarOSProjects'))
@@ -112,6 +113,8 @@ export const appResourceRuntime = new AppResourceRuntimeRegistry()
 export const computerHelperLocator = createComputerHelperLocator({ resources: appResourceRuntime })
 
 export const markItDownLocator = createMarkItDownLocator({ resources: appResourceRuntime })
+
+export const codeGraphBinaryResolver = new CodeGraphBinaryResolver({ resources: appResourceRuntime })
 
 const resourceRoots = () => appResourceRuntime.extraResourceRoots()
 

@@ -103,12 +103,10 @@ describe('capabilityOwnershipBoundary', () => {
   })
 
   test('discovers a new Mod skeleton without adding its id to the guard', async () => {
-    const repositoryRoot = await createFixture({}, ['src/mods/future-capability/main/contribution.ts'])
+    const repositoryRoot = await createFixture({}, ['src/mods/future-capability/renderer/index.ts'])
 
     expect(await runBoundary(repositoryRoot)).toContainEqual(
-      expect.stringContaining(
-        'src/mods/future-capability: 缺少必需入口 main/contribution.ts'
-      )
+      expect.stringContaining('src/mods/future-capability: 缺少必需入口 renderer/index.ts')
     )
   })
 })
@@ -121,20 +119,6 @@ async function createFixture(
   temporaryDirectories.push(repositoryRoot)
 
   const fixtureFiles: Record<string, string> = {
-    'package.json': `${JSON.stringify(
-      {
-        dependencies: {
-          '@velaros-ai/browser': '^1.0.0',
-          '@velaros-ai/project': '^1.0.0',
-        },
-      },
-      null,
-      2
-    )}\n`,
-    'src/mods/future-capability/index.ts': '',
-    'src/mods/future-capability/main/contribution.ts': '',
-    'src/mods/future-capability/main/index.ts': '',
-    'src/mods/future-capability/manifest.ts': '',
     'src/mods/future-capability/renderer/contribution.ts': '',
     'src/mods/future-capability/renderer/index.ts': '',
     ...files,

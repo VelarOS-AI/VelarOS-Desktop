@@ -9,20 +9,11 @@ import { UpdatesIpcRequestArgSchemas } from '../../domain/rules/UpdatesRules'
 import { AccountIpcRequestArgSchemas } from './AccountRequestSchemas'
 import { ChatIpcRequestArgSchemas } from './ChatRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
-import { MemoryIpcRequestArgSchemas } from '../../../../mods/memory/main/requestSchemas'
-import { ExternalIpcRequestArgSchemas } from '../../../../plugins/chatgpt/main/runtime/requestSchemas'
-import { FlaggedIpcRequestArgSchemas } from '../../../../mods/flagged-tasks/main/runtime/requestSchemas'
 import { AssistanceIpcRequestArgSchemas } from '../../domain/rules/AssistanceRules'
 import { ConfigIpcRequestArgSchemas } from '../../domain/rules/ConfigSchema'
-import { WebSearchIpcRequestArgSchemas } from '../../../../mods/web-search/main/requestSchemas'
-import { MediaIpcRequestArgSchemas } from '../../../../mods/image-generation/shared/main/requestSchemas'
-import { SchedulerIpcRequestArgSchemas } from '../../../../mods/scheduled-tasks/main/runtime/requestSchemas'
 import { StorageIpcRequestArgSchemas } from '../../domain/rules/StorageRules'
 import { EmptyArgsSchema, OptionalStringSchema, optionalSingle, single, withSession } from './schemaPrimitives'
 import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRules'
-import { ProjectIpcRequestArgSchemas } from '../../../../mods/project/main/requestSchemas'
-import { ResourcesIpcRequestArgSchemas } from '../../../kernel/requestSchemas'
-import { SystemIpcRequestArgSchemas } from '../../../../mods/system/main/requestSchemas'
 import { PermissionsIpcRequestArgSchemas } from '../../domain/rules/PermissionsRules'
 import { SpeechIpcRequestArgSchemas } from '../../domain/rules/SpeechRules'
 import { AttachmentsIpcRequestArgSchemas } from '../../domain/rules/AttachmentsRules'
@@ -41,14 +32,8 @@ const IpcRequestArgSchemas = {
     })
   ),
   [IpcChannel.Chat_StopBrowserPreviewStream]: EmptyArgsSchema,
-  ...MemoryIpcRequestArgSchemas,
-  ...ExternalIpcRequestArgSchemas,
-  ...FlaggedIpcRequestArgSchemas,
   ...AssistanceIpcRequestArgSchemas,
   ...ConfigIpcRequestArgSchemas,
-  ...WebSearchIpcRequestArgSchemas,
-  ...MediaIpcRequestArgSchemas,
-  ...SchedulerIpcRequestArgSchemas,
   ...StorageIpcRequestArgSchemas,
   [IpcChannel.Development_GetWorkspaceRoot]: EmptyArgsSchema,
   [IpcChannel.System_CaptureWindow]: EmptyArgsSchema,
@@ -57,9 +42,6 @@ const IpcRequestArgSchemas = {
     z.looseObject({ reason: OptionalStringSchema }).optional()
   ),
   ...WorkspaceIpcRequestArgSchemas,
-  ...ProjectIpcRequestArgSchemas,
-  ...ResourcesIpcRequestArgSchemas,
-  ...SystemIpcRequestArgSchemas,
   ...PermissionsIpcRequestArgSchemas,
   ...SpeechIpcRequestArgSchemas,
   ...AttachmentsIpcRequestArgSchemas,

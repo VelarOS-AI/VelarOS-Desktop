@@ -56,41 +56,6 @@ async function preparePrompt(
   }
 }
 
-/**
- * 改动归属账本的上报面（结构化类型，由装配根注入项目 Mod 的归属账本）：引擎自己在项目里改文件、跑命令，
- * 这里只有它工具调用的起止可报。
- */
-interface EngineProjectActivitySource {
-  activityFor(request: { projectRoot: string; sessionId: string }): { beginCommand(): () => void }
-}
-
-/**
- * 引擎每次工具调用（改文件、跑命令……）从开始到结束记成这一轮 Agent 命令的时间窗：改动时刻落在里面的
- * 文件算引擎的改动。读文件这类工具不改文件，时间窗开着也不会多认什么。
- */
-class EngineToolActivityWindows {
-  private readonly open = new Map<string, () => void>()
-
-  constructor(private readonly activity: Nullable<{ beginCommand(): () => void }>) {}
-
-  public observe(item: EngineStreamItem): void {
-    if (!this.activity || !('type' in item)) return
-    if (item.type === 'tool-start') {
-      this.open.get(item.toolCallId)?.()
-      this.open.set(item.toolCallId, this.activity.beginCommand())
-      return
-    }
-    if (item.type !== 'tool-done') return
-    this.open.get(item.toolCallId)?.()
-    this.open.delete(item.toolCallId)
-  }
-
-  public end(): void {
-    for (const end of this.open.values()) end()
-    this.open.clear()
-  }
-}
-
 interface ActiveEngineRun {
   bridge: EngineStreamBridge
   engineId: EngineExecutionBinding['engineId']
@@ -170,9 +135,7 @@ export class EngineExecutionCoordinator {
   constructor(
     private readonly service: EngineSessionService = getEngineSessionService(),
     private readonly isEnabled: () => boolean = () => false,
-    private readonly createStreamBridge?: EngineStreamBridgeFactory,
-    /** 引擎工具调用的时间窗报给改动归属账本：「本轮改动」与回溯据此认出引擎改的文件。 */
-    private readonly projectActivity?: EngineProjectActivitySource
+    private readonly createStreamBridge?: EngineStreamBridgeFactory
   ) {}
 
   public async run(
@@ -406,7 +369,6 @@ export class EngineExecutionCoordinator {
     },
     abortController: AbortController
   ): Promise<void> {
-    const toolActivity = this.createToolActivityWindows(input.sessionId, input.binding)
     bridge.handleExecutionState(ChatRuntimeEvents.turnStart(1))
     try {
       abortController.signal.throwIfAborted()
@@ -424,7 +386,6 @@ export class EngineExecutionCoordinator {
         overrides: input.overrides,
         signal: abortController.signal,
       })) {
-        toolActivity.observe(item)
         this.bridgeItem(bridge, input.sessionId, item)
       }
       // 方言可以在取消后正常结束生成器；流终态以中止信号为准。
@@ -459,7 +420,6 @@ export class EngineExecutionCoordinator {
             )
       )
     } finally {
-      toolActivity.end()
       this.activeRuns.delete(input.sessionId)
     }
   }
@@ -470,7 +430,6 @@ export class EngineExecutionCoordinator {
     binding: EngineExecutionBinding,
     abortController: AbortController
   ): Promise<void> {
-    const toolActivity = this.createToolActivityWindows(sessionId, binding)
     bridge.handleExecutionState(ChatRuntimeEvents.turnStart(1))
     try {
       for await (const item of this.service.reattach({
@@ -478,7 +437,6 @@ export class EngineExecutionCoordinator {
         workspaceRoot: binding.workspaceRoot,
         signal: abortController.signal,
       })) {
-        toolActivity.observe(item)
         this.bridgeItem(bridge, sessionId, item)
       }
       const latest = await this.service.getLatestTurn(sessionId)
@@ -519,20 +477,8 @@ export class EngineExecutionCoordinator {
             )
       )
     } finally {
-      toolActivity.end()
       this.activeRuns.delete(sessionId)
     }
-  }
-
-  private createToolActivityWindows(
-    sessionId: string,
-    binding: EngineExecutionBinding
-  ): EngineToolActivityWindows {
-    return new EngineToolActivityWindows(
-      this.projectActivity && binding.workspaceRoot
-        ? this.projectActivity.activityFor({ projectRoot: binding.workspaceRoot, sessionId })
-        : null
-    )
   }
 
   private bridgeItem(bridge: EngineStreamBridge, sessionId: string, item: EngineStreamItem): void {

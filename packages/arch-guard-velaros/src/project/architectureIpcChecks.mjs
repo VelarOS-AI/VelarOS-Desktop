@@ -1,5 +1,5 @@
 // VelarOS project architecture checks.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
 import {
@@ -33,6 +33,14 @@ const MAIN_ONLY_IPC_CHANNELS = new Set([
   'Development_GetWorkspaceRoot',
   'System_RelaunchApp',
 ])
+
+const MAIN_IPC_SENDER_POLICY_FILE = resolve(MAIN_IPC_DIR, 'senderPolicy.ts')
+
+/** 主进程一侧已断开、renderer 仍在引用的通道；名单与 IPC 风险门共用一份。 */
+const MAIN_DISCONNECTED_IPC_CHANNELS_FILE = resolve(
+  ROOT_DIR,
+  'scripts/checks/ipcDisconnectedChannels.json'
+)
 
 function checkMainIpcRegistrationShape(context, report) {
   const registrationSection = report.section('Main IPC registration layout')
@@ -126,18 +134,26 @@ function checkIpcContractCoverage(report) {
   return ipcMembers
 }
 
+function readMainDisconnectedIpcChannels() {
+  if (!existsSync(MAIN_DISCONNECTED_IPC_CHANNELS_FILE)) return new Set()
+  return new Set(JSON.parse(readFileSync(MAIN_DISCONNECTED_IPC_CHANNELS_FILE, 'utf-8')).channels)
+}
+
 function checkIpcChannelCoverage(ipcMembers, report) {
   const coverageSection = report.section('IPC channel wiring coverage')
+  const disconnectedChannels = readMainDisconnectedIpcChannels()
   const rendererIpcSource = stripCodeComments(readFileSync(RENDERER_IPC_FILE, 'utf-8'))
   const modsSourceDir = resolve(ROOT_DIR, 'src/mods')
   const pluginsSourceDir = resolve(ROOT_DIR, 'src/plugins')
   const agentEnginesSourceDir = resolve(ROOT_DIR, 'src/agent-engines')
+  // 风险分级名单只给通道定级，不注册处理者，不能算作接线。
   const ipcProducerSource = [
     ...collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS),
     ...collectFilesIfExists(modsSourceDir, SOURCE_EXTENSIONS),
     ...collectFilesIfExists(pluginsSourceDir, SOURCE_EXTENSIONS),
     ...collectFilesIfExists(agentEnginesSourceDir, SOURCE_EXTENSIONS),
   ]
+    .filter((filePath) => filePath !== MAIN_IPC_SENDER_POLICY_FILE)
     .map((filePath) => stripCodeComments(readFileSync(filePath, 'utf-8')))
     .join('\n')
 
@@ -148,8 +164,25 @@ function checkIpcChannelCoverage(ipcMembers, report) {
       coverageSection.add(`${name}: missing from src/renderer/src/ipc/index.ts API wiring.`)
     }
 
-    if (!ipcProducerSource.includes(memberReference)) {
+    const wiredInMain = ipcProducerSource.includes(memberReference)
+    if (disconnectedChannels.has(name)) {
+      if (wiredInMain) {
+        coverageSection.add(
+          `${name}: main process wiring is back; remove it from scripts/checks/ipcDisconnectedChannels.json.`
+        )
+      }
+      continue
+    }
+    if (!wiredInMain) {
       coverageSection.add(`${name}: missing from main process handler/producer wiring.`)
+    }
+  }
+
+  for (const name of disconnectedChannels) {
+    if (!ipcMembers.has(name)) {
+      coverageSection.add(
+        `${name}: no longer an IpcChannel member; remove it from scripts/checks/ipcDisconnectedChannels.json.`
+      )
     }
   }
 }

@@ -10,6 +10,7 @@ import { IpcChannel } from '@velaros/ipc'
 import { validateIpcRequestArgs } from '../../../../../src/main/platform/adapters/ipc/requestSchemas'
 import { assertTrustedIpcSender, isHighRiskRendererIpcChannel } from '../../../../../src/main/platform/adapters/ipc/senderPolicy'
 import { HighRiskRendererIpcChannels, SenderTrustExemptRendererIpcChannels } from '../../../../../src/main/platform/adapters/ipc/senderPolicy'
+import IpcDisconnectedChannels from '../../../../../scripts/checks/ipcDisconnectedChannels.json'
 
 const DevOrigin = 'http://localhost:5173'
 const TrustedOrigins = [DevOrigin] as const
@@ -196,7 +197,12 @@ void describe('IPC 通道安全等级名单的防腐', () => {
   void test('高危名单里的每条通道都必须配有参数 schema', () => {
     // 高危通道缺 schema 时 validateIpcRequestArgs 抛 'Missing IPC request schema'，
     // 这正是名单腐化（加了通道忘了加 schema）的信号；这里把它锁成零容忍。
+    // 主进程一侧已断开的通道没有处理者，调用到不了校验，按共享名单暂免。
+    const disconnected = new Set<string>(
+      IpcDisconnectedChannels.channels.map((name) => IpcChannel[name as keyof typeof IpcChannel])
+    )
     for (const channel of HighRiskRendererIpcChannels) {
+      if (disconnected.has(channel)) continue
       try {
         validateIpcRequestArgs(channel, [] as never)
       } catch (error) {

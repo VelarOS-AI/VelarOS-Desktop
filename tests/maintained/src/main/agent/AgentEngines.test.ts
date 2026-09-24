@@ -8,7 +8,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { chatStreamProtocol } from '@velaros-ai/agent'
+import { chatStreamProtocol } from '@velaros/ipc/protocol'
 import type {
   ChatFolderRegistrySnapshot,
   ChatStreamEvent,

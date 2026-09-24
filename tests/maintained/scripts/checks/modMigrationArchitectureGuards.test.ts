@@ -83,14 +83,10 @@ describe('Mod migration architecture guard adaptations', () => {
     )
   })
 
-  test('keeps Mod identity facades renderer-safe and accepts a typed createRequire boundary', async () => {
+  test('keeps Mod identity facades renderer-safe', async () => {
     const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..')
     const identityFiles = ['browser', 'project', 'system'].map((modId) =>
       resolve(repositoryRoot, `src/mods/${modId}/identity.ts`)
-    )
-    const readinessFile = resolve(
-      repositoryRoot,
-      'src/plugins/computeruse/main/runtime/ComputerUseReadiness.ts'
     )
     const messages: string[] = []
     const report = {
@@ -112,7 +108,7 @@ describe('Mod migration architecture guard adaptations', () => {
     await checkSourceBoundaries(
       {
         allSourceFiles: identityFiles,
-        allTypeScriptFiles: [readinessFile],
+        allTypeScriptFiles: [],
         sourceFiles: [],
       },
       report
@@ -125,12 +121,6 @@ describe('Mod migration architecture guard adaptations', () => {
       expect(source).not.toContain('/runtime')
       expect(source).not.toContain('/tools')
     }
-    const readinessSource = await readFile(readinessFile, 'utf8')
-    expect(readinessSource).toContain(
-      "createRequire(typeof __filename === 'string' ? __filename : import.meta.url)"
-    )
-    expect(readinessSource).not.toContain('createRequire(import.meta.url)')
-
     const browserScreenshotSource = await readFile(
       resolve(
         repositoryRoot,
@@ -161,6 +151,52 @@ describe('Mod migration architecture guard adaptations', () => {
         /from ['"](?:@components\/shell|@features\/(?:agentSurface|onboarding|shell\/contributions)|@\/components\/shell|@\/features\/(?:agentSurface|onboarding|shell\/contributions))['"]/u
       )
     }
+  })
+
+  test('accepts a typed createRequire boundary but not a bare inline import type', async () => {
+    await withFixture(
+      {
+        'src/main/example/OptionalRuntime.ts': [
+          "import { createRequire } from 'node:module'",
+          '',
+          "const require = createRequire(typeof __filename === 'string' ? __filename : import.meta.url)",
+          'export const loadRuntime = () =>',
+          "  require('optional-runtime') as typeof import('optional-runtime')",
+          '',
+        ].join('\n'),
+        'src/main/example/InlineType.ts':
+          "export type Runtime = typeof import('optional-runtime')\n",
+      },
+      async (repositoryRoot) => {
+        const files = ['OptionalRuntime', 'InlineType'].map((name) =>
+          resolve(repositoryRoot, `src/main/example/${name}.ts`)
+        )
+        const messages: string[] = []
+        const report = {
+          add(message: string) {
+            messages.push(message)
+          },
+          section() {
+            return {
+              add(message: string) {
+                messages.push(message)
+              },
+              addAll(sectionMessages: readonly string[]) {
+                messages.push(...sectionMessages)
+              },
+            }
+          },
+        }
+
+        await checkSourceBoundaries(
+          { allSourceFiles: [], allTypeScriptFiles: files, sourceFiles: [] },
+          report
+        )
+
+        expect(messages).toHaveLength(1)
+        expect(messages[0]).toContain('InlineType.ts:1: inline import() type/property references')
+      }
+    )
   })
 
   test('rejects renderer imports from every root barrel', async () => {

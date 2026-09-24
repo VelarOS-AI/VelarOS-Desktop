@@ -30,19 +30,9 @@ const ForbiddenLiveWorkbenchArtifacts = [
     message: 'Desktop 页面类型不得恢复 Workbench page id。',
   },
   {
-    path: 'src/main/realtimeAudio/Service.ts',
-    pattern: /enum\s*:\s*\[[^\]]*['"]workbench['"]/u,
-    message: 'Desktop 实时语音工具不得把 Workbench 当作可打开页面或本地功能。',
-  },
-  {
     path: 'scripts/tools/velar-hooks.mjs',
     pattern: /workbench-start|start_workbench_session|command\s*===\s*['"]workbench['"]/u,
     message: 'Desktop Hooks CLI 不得伪装成 Workbench 启动器。',
-  },
-  {
-    path: 'src/mods/project/main/domain/signals/Coordinator.ts',
-    pattern: /recordFromWorkbench|WorkbenchReportAgentWorkspaceSignalsRequest/u,
-    message: 'Desktop 工作区信号协调器不得保留无调用方的内嵌 Workbench 编辑器桥。',
   },
 ] as const
 
@@ -91,7 +81,7 @@ const workbenchProductBoundary = defineCheck({
 
     const sessionHandlersPath = resolve(
       context.rootDir,
-      'src/main/hooks/DesktopHookSessionHandlers.ts'
+      'src/main/platform/adapters/hooks/HookSessionCommands.ts'
     )
     if (
       existsSync(sessionHandlersPath) &&
@@ -100,7 +90,7 @@ const workbenchProductBoundary = defineCheck({
       )
     ) {
       section.add(
-        'src/main/hooks/DesktopHookSessionHandlers.ts: Desktop 不得把 Workbench 启动协议映射为聊天会话。'
+        'src/main/platform/adapters/hooks/HookSessionCommands.ts: Desktop 不得把 Workbench 启动协议映射为聊天会话。'
       )
     }
 
@@ -129,22 +119,11 @@ const workbenchProductBoundary = defineCheck({
     }
 
     for (const requiredPath of [
-      'src/mods/project/main/project/Service.ts',
       'src/mods/project/renderer/features/chat/ChatProjectWorkspaceStage.tsx',
       'src/renderer/src/features/codeViewer/CodeViewerFileTree.tsx',
     ]) {
       if (!existsSync(resolve(context.rootDir, requiredPath))) {
         section.add(`${requiredPath}: Desktop 聊天页轻量项目表面不可缺失。`)
-      }
-    }
-
-    const projectServicePath = resolve(context.rootDir, 'src/mods/project/main/project/Service.ts')
-    if (existsSync(projectServicePath)) {
-      const source = stripCodeComments(context.cache.readSource(projectServicePath))
-      if (/\b(?:save|write|delete|rename|move|restore)File\s*\(/u.test(source)) {
-        section.add(
-          'src/mods/project/main/project/Service.ts: 轻量项目表面不得重新引入文件写能力。'
-        )
       }
     }
   },

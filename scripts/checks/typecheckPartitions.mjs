@@ -269,15 +269,15 @@ try {
     'PR 必须使用 merge-base，不能包含基线分支独有改动'
   )
 
-  writeFixture('src/main/hooks/untracked.ts')
-  assert.deepEqual(selectFixture(), ['node-runtime-services'])
+  writeFixture('src/agent-engines/main/untracked.ts')
+  assert.deepEqual(selectFixture(), ['node-agent-engines'])
   assert.deepEqual(selectFixture(['--base', base]), [
+    'node-agent-engines',
     'node-core',
-    'node-runtime-services',
     'node-shell',
     'web-app',
   ])
-  rmSync(resolve(fixtureRoot, 'src/main/hooks/untracked.ts'))
+  rmSync(resolve(fixtureRoot, 'src/agent-engines/main/untracked.ts'))
 
   for (const [path, expected] of [
     [
@@ -301,7 +301,7 @@ try {
     ['src/main/platform/adapters/ipc/IpcEndpoint.ts', ['node-shell']],
     ['tests/maintained/src/main/ipc/IpcLifecycle.test.ts', ['node-tests-runtime']],
     ['tests/maintained/src/main/application/Application.test.ts', ['node-tests-runtime']],
-    ['src/mods/index.ts', ['node-mods-services', 'web-app']],
+    ['src/mods/identityCatalog.ts', ['web-app']],
     ['src/preload/index.d.ts', ['node-shell', 'web-app']],
     ['src/main/platform/bootstrap/assembly/Composition.ts', ['node-bootstrap', 'node-shell']],
     ['tests/maintained/src/devtools/RendererCsp.test.ts', ['node-devtools']],

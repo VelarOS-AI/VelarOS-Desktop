@@ -55,9 +55,7 @@
       "globs": [
         "src/**",
         "packages/ipc/**",
-        "resources/mods/**",
         "resources/packaging/**",
-        "resources/skills/**",
         "tests/**"
       ]
     },
@@ -69,6 +67,7 @@
         "scripts/**",
         "packages/arch-guard/**",
         "packages/arch-guard-velaros/**",
+        "tsconfig/**",
         ".github/**",
         ".husky/**",
         "tests/**"

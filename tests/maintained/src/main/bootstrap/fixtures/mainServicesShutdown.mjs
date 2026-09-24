@@ -13,16 +13,6 @@ let ipcReleases = 0
 mock.module('electron', () => ({
   app: { getVersion: () => 'test', once: appEvents.once.bind(appEvents) },
 }))
-mock.module('@velaros-ai/agent', () => ({ configureAppRuntimeFacts: noop }))
-mock.module(source('mods/mainRegistry.ts'), () => ({
-  BundledDesktopModMainTrustPolicy: {},
-  createDesktopModMainCapabilities: () => [],
-  createDesktopModMainKernelModules: () => [],
-  createDesktopModMainServiceInitializers: ({ services }) => ({
-    initialize: noop,
-    dispose: () => services.calls.push('mods'),
-  }),
-}))
 mock.module(source('main/platform/bootstrap/assembly/SharedResources.ts'), () => ({
   storagePathService: {},
   shellEnvironment: {
@@ -55,9 +45,6 @@ const { RuntimeInspectionService } = await import(
 const { assembleHookState } = await import(
   source('main/platform/bootstrap/assembly/HooksAssembly.ts')
 )
-const { BrowserPreviewService } = await import(
-  source('main/platform/application/services/BrowserPreviewService.ts')
-)
 const { sessionAccess } = await import(source('main/platform/application/runtime/SessionAccess.ts'))
 
 function deferred() {
@@ -68,26 +55,6 @@ function deferred() {
   return { promise, resolve }
 }
 
-const previewEntered = deferred()
-const previewReleased = deferred()
-let previewSignal,
-  previewStops = 0
-const preview = new BrowserPreviewService({
-  createLease: () => sessionAccess.createLease(),
-  automationMode: () => 'external',
-  context: () => ({ url: 'https://example.com' }),
-  source: {
-    startPreviewFrameStream: async (_session, _context, _options, _emit, signal) => {
-      previewSignal = signal
-      previewEntered.resolve()
-      await previewReleased.promise
-    },
-    stopPreviewFrameStream: async () => {
-      previewStops++
-    },
-  },
-})
-const previewClient = { id: 1, isDestroyed: () => false, onDestroyed: () => noop, send: noop }
 const configured = deferred()
 let signal
 const runtime = createConversationRuntime({
@@ -195,7 +162,6 @@ const mark = (name) => () => {
 const services = new MainServices({
   calls,
   conversationRuntime: runtime,
-  browserPreviewService: preview,
   assistanceService: assistance,
   runtimeInspection: inspection,
   hookBridge: hookState.hookBridge,
@@ -231,8 +197,6 @@ const services = new MainServices({
       return process.argv[2] === 'cli-close' ? cliReleased.promise : Promise.resolve()
     },
   },
-  modMainContributions: [],
-  modService: {},
   velarHookHttpServer: { revokeAuthenticatedConnections: noop, stop: async () => {} },
   attachmentService: {
     close: async () => {
@@ -240,15 +204,12 @@ const services = new MainServices({
       if (process.argv[2] === 'attachment-close') await attachmentReleased.promise
     },
   },
-  systemDomainService: { terminateAllBackgroundTasks: async () => {} },
   historyService: {
     close: async () => {
       calls.push('chat-write')
       if (process.argv[2] === 'blocked-disposal') await historyReleased.promise
     },
   },
-  browserResources: { runtime: { closeAllSessions: noop }, close: mark('browser-resources') },
-  memoryService: { close: mark('memory-store') },
   engineChatService: {
     close: async () => {
       calls.push('engine')
@@ -257,9 +218,6 @@ const services = new MainServices({
     },
     interrupt: async () => {},
   },
-  toolBootstrap: { registerDefaults: noop },
-  kernelRuntime: { dispose: mark('kernel') },
-  kernelStateBackend: { close: mark('kernel-store') },
   desktopUpdateService: { dispose: mark('update') },
   appResourcePluginInstaller: { dispose: mark('resources') },
   whisperTranscriptionService: {
@@ -296,14 +254,6 @@ await assistanceConfigured.promise
 const run = runtime.resolve('active').submit({}, request('active'))
 const cancelled = Promise.allSettled([run.accepted, run.completed])
 await configured.promise
-let previewCancelled
-if (process.argv[2] === 'preview-close') {
-  previewCancelled = assert.rejects(
-    preview.start(previewClient, { sessionId: 'preview' }),
-    /stopped/
-  )
-  await previewEntered.promise
-}
 const unhandled = []
 const onUnhandled = (error) => unhandled.push(error)
 process.on('unhandledRejection', onUnhandled)
@@ -341,15 +291,6 @@ try {
   await inspectionCancelled
   await assert.rejects(inspection.status({ sessionId: 'active' }), { code: 'UNAVAILABLE' })
   inspectionReleased.resolve()
-  if (process.argv[2] === 'preview-close') {
-    await new Promise((done) => setImmediate(done))
-    assert.equal(previewSignal.aborted, true)
-    assert.equal(calls.includes('chat-write'), false)
-    await assert.rejects(preview.start(previewClient, { sessionId: 'late' }), /stopping/)
-    previewReleased.resolve()
-    await previewCancelled
-    assert.equal(previewStops, 1)
-  }
   await cancelled
   await assistanceCancelled
   assert.equal(assistanceSignal.aborted, true)
@@ -373,28 +314,28 @@ try {
   }
   if (process.argv[2] === 'stream-close') {
     await new Promise((done) => setImmediate(done))
-    assert.equal(calls.includes('browser-resources'), true)
+    assert.equal(calls.includes('chat-write'), true)
     assert.equal(calls.includes('stream-recovery'), true)
     assert.equal(calls.includes('command-output-close'), false)
     streamReleased.resolve()
   }
   if (process.argv[2] === 'attachment-close') {
     await new Promise((done) => setImmediate(done))
-    assert.equal(calls.includes('browser-resources'), true)
+    assert.equal(calls.includes('stream-recovery'), true)
     assert.equal(calls.includes('command-output-close'), false)
     attachmentReleased.resolve()
   }
   if (process.argv[2] === 'output-close') {
     await new Promise((done) => setImmediate(done))
-    assert.equal(calls.includes('browser-resources'), true)
+    assert.equal(calls.includes('stream-recovery'), true)
     assert.equal(calls.includes('command-output-close'), true)
-    assert.equal(calls.includes('memory-store'), false)
+    assert.equal(calls.includes('workspaces'), false)
     outputReleased.resolve()
   }
   if (process.argv[2] === 'workspace-close') {
     await new Promise((done) => setImmediate(done))
     assert.equal(calls.includes('workspaces'), true)
-    assert.equal(calls.includes('memory-store'), true)
+    assert.equal(calls.includes('command-output-close'), true)
     assert.equal(calls.includes('update'), false)
     workspaceReleased.resolve()
   }
@@ -438,13 +379,8 @@ try {
     'consent',
     'cli-interrupt',
     'chat-write',
-    'mods',
-    'kernel',
-    'kernel-store',
-    'browser-resources',
     'stream-recovery',
     'command-output-close',
-    'memory-store',
     'workspaces',
     'update',
     'analytics',

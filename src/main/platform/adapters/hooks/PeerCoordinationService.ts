@@ -25,7 +25,7 @@ import {
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import { HookWindowEffects } from './HookWindowEffects'
 
-export type PeerApprovalRequest = (input: HookApprovalInput) => Promise<HookApprovalDecision>
+type PeerApprovalRequest = (input: HookApprovalInput) => Promise<HookApprovalDecision>
 export interface PeerCoordinationOptions {
   sessions: Pick<SessionInspectionApi, 'resolveHookMemberSessionId' | 'handleListHookSessions'>
   renderer: Pick<IpcTransportApi['renderer'], 'send'>

@@ -1,5 +1,9 @@
 # Desktop Mod 单入口与 Agent 领域接线
 
+> **状态（2026-09-24）**：Desktop 主进程的旧 Mod 宿主、技能系统及其接线已删除（见
+> [platform-core-integration.md](./architecture/platform-core-integration.md)「旧包断开」）。Mod 体系与
+> 技能体系之后在当前 Platform 上重新设计；本文描述的实现已不存在，只作重新设计时的参考。
+
 > 实际开发接入先读 [mod-integration-guide.md](./mod-integration-guide.md)；本文保留 Desktop Host
 > 装配、投影和诊断的深入实现说明。
 
@@ -129,13 +133,13 @@ Mod 的旧拒载状态，其他 pack 的已提交贡献保持可用。
 随包 mod `velaros.agent.builtin` 恒加载，但它的三轴贡献 Desktop 早已直连消费
 （`tools/collections/builtin/Collection.ts` 等），因此 **sink 只喂 pack 贡献**，内置载荷绝不
 二次注册。等价性由构造级探针把守（工具名集合相等 + 载荷逐项 `===` 同一对象 + 段 id/顺序一致 +
-执行模式走直连不经 mod 轴）——探针已转常驻门 [`scripts/checks/agentModWiring.mjs`](../scripts/checks/agentModWiring.mjs)
+执行模式走直连不经 mod 轴）——探针已转常驻门 `scripts/checks/agentModWiring.mjs`（已删除）
 （`bun run scripts:run check:agent-mods`，挂进 `bun run check` 链），零 Electron / IO 全注入，
 覆盖本文接线契约（合法/非法 manifest、requiredAxes 拒载、未接线轴诊断、清单不可读降级、
 builtin 投影同一性、mod 门面四态 + 进程内启停免重启、skills 轴接线、subAgentTypes 轴接线、
 未接线 seam 诊断、贡献级停用闭环、宿主落地提交/回滚与发现阶段诊断共十三组）；
 不再是一次性构造探针。
-进程内 Kernel 组装本身另有一门 [`scripts/checks/kernelAssembly.mjs`](../scripts/checks/kernelAssembly.mjs)
+进程内 Kernel 组装本身另有一门 `scripts/checks/kernelAssembly.mjs`（已删除）
 （`check:kernel-assembly`）：module host 起→三能力注册→调用→dispose，零 socket 零子进程。
 
 ## 四、降级语义

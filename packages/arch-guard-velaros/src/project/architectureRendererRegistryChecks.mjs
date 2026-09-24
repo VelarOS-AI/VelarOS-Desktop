@@ -9,7 +9,6 @@ import {
   kebabToPascalCase,
 } from './architectureFileUtils.mjs'
 import {
-  AGENT_RUNTIME_PROMPT_FEATURES_FILE,
   RENDERER_APP_FILE,
   RENDERER_BUSINESS_COMPONENT_CATALOG_FILE,
   RENDERER_BUSINESS_COMPONENTS_DIR,
@@ -80,23 +79,11 @@ function checkToolRenderRegistry(context, report) {
 
 function checkPromptFeatureManifests(report) {
   const promptSection = report.section('Prompt feature manifests')
-  const agentRuntimePromptFeaturesSource = readFileSync(AGENT_RUNTIME_PROMPT_FEATURES_FILE, 'utf-8')
   const rendererChatInputUtilsSource = readFileSync(RENDERER_CHAT_INPUT_UTILS_FILE, 'utf-8')
   const rendererChatStreamingEventModelSource = readFileSync(
     RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE,
     'utf-8'
   )
-
-  if (
-    agentRuntimePromptFeaturesSource.includes('@velaros-ai/agent/protocol') ||
-    /const\s+(OfficePromptFeatures|PluginPromptFeatures|ToolPromptFeatureRequirements)\b/.test(
-      agentRuntimePromptFeaturesSource
-    )
-  ) {
-    promptSection.add(
-      'agent-runtime tools/prompt-feature-policy.ts must expose only injectable prompt feature policy contracts; canonical prompt feature manifests live in @velaros-ai/agent/protocol and are injected by the app layer.'
-    )
-  }
 
   if (
     !rendererChatInputUtilsSource.includes('PromptFeatureManifests') ||

@@ -6,7 +6,7 @@
  * `ui.dock` / `ui.actions` / `ui.sidePanels`；`ui` 节对 Kernel 与 Agent 主干**不透明**
  * （§8.3「各 owner 只读各节」），它们只做分节信封校验，绝不解释 payload。
  * 「按钮长什么样、点了做什么」是壳的产品语义，塞进通用协议就是把 UI 语义灌回内核。
- * 因此 **schema 由壳定义与解析**：zod 解析器住主进程 `main/kernel/ModShellContributions.ts`，
+ * 因此 **schema 由壳定义与解析**：主进程的解析器随旧 Mod 宿主一起删除，Mod 体系重新设计时再定；
  * 本文件只放解析结果的形状——它跨的是 Desktop 自己的 main↔renderer IPC，不是 mod 生态的通用协议。
  *
  * i18n：v1 的 `label` / `tooltip` / `title` 一律是**字面量**，不是 MessageKey——运行时 locale

@@ -121,14 +121,13 @@ const capabilityOwnershipBoundary = defineCheck({
     'Platform 持有 host 无关能力；Desktop 是多注册点产品壳，官方业务必须归入标准 Mod 骨架，不得回流 Host 或建立特殊旁路。',
   verifies: [
     'Desktop 不再从 Core 导入 Workspace/Browser 具体常量、DTO helper 或产品装配策略。',
-    'Desktop 同时安装 Project 与 Browser 的独立 capability packages。',
     '产品 scope、工具空间和展示策略由 Desktop composition 自持。',
     'Workspace Crew 的会话、台账与调试投影属于 Desktop，不回流通用 Agent Runtime。',
     '已迁入官方 Mod 的业务目录不得在 main/renderer Host 中重新出现。',
     'Memory、Computer Use 与旧 Web rich-output 实现不得回流 main Host。',
     'Office 预览只能由 Office Mod renderer 贡献，System、Project 与 renderer Host 不得静态特判注册。',
     'renderer 构建只能从 Mod 读取 identity、contracts、renderer 实现或 rendererCatalog，不得跨入 manifest、main 或 catalog。',
-    '每个 Desktop 官方 Mod 都有 manifest、root index、main/renderer contribution 与公开入口。',
+    '每个 Desktop 官方 Mod 都有 renderer 公开入口与 renderer contribution；主进程部分已随旧 Mod 宿主删除，Mod 体系待重新设计。',
   ],
   tags: ['velaros', 'capabilities', 'mods', 'workspace', 'browser', 'boundary'],
   defaultSeverity: 'error',
@@ -250,13 +249,6 @@ const capabilityOwnershipBoundary = defineCheck({
       )
     }
 
-    // 装配入口只约束当前身份目录；待重设计的能力源码不构成运行时注册。
-    const identityCatalog = context.cache.readSource(
-      resolve(context.rootDir, 'src/mods/identityCatalog.ts')
-    )
-    const registeredModDirectories = new Set(
-      [...identityCatalog.matchAll(/from ['"]\.\/([^/]+)\/identity['"]/gu)].map((match) => match[1])
-    )
     const modsDirectory = resolve(context.rootDir, 'src/mods')
     if (!existsSync(modsDirectory)) {
       section.add('src/mods: Desktop 缺少官方 Mod 源码根目录。')
@@ -266,15 +258,8 @@ const capabilityOwnershipBoundary = defineCheck({
       )
       for (const modDirectory of modDirectories) {
         const relativeModDirectory = `src/mods/${modDirectory.name}`
-        for (const requiredFile of [
-          'manifest.ts',
-          'index.ts',
-          ...(registeredModDirectories.has(modDirectory.name) ? ['main/contribution.ts'] : []),
-          'main/index.ts',
-          'renderer/index.ts',
-        ]) {
-          if (existsSync(resolve(modsDirectory, modDirectory.name, requiredFile))) continue
-          section.add(`${relativeModDirectory}: 缺少必需入口 ${requiredFile}。`)
+        if (!existsSync(resolve(modsDirectory, modDirectory.name, 'renderer/index.ts'))) {
+          section.add(`${relativeModDirectory}: 缺少必需入口 renderer/index.ts。`)
         }
         const rendererRoot = resolve(modsDirectory, modDirectory.name, 'renderer')
         if (
@@ -286,14 +271,6 @@ const capabilityOwnershipBoundary = defineCheck({
           )
         }
       }
-    }
-
-    const packageJsonPath = resolve(context.rootDir, 'package.json')
-    if (!existsSync(packageJsonPath)) return
-    const packageSource = context.cache.readSource(packageJsonPath)
-    for (const packageName of ['@velaros-ai/project', '@velaros-ai/browser']) {
-      if (packageSource.includes(`"${packageName}"`)) continue
-      section.add(`package.json: Desktop 缺少注入能力包 ${packageName}。`)
     }
   },
 })

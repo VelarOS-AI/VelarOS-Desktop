@@ -234,10 +234,6 @@ void describe('browser viewport modes', () => {
       ),
       'utf8'
     )
-    const desktopBrowserServiceSource = readFileSync(
-      new URL('../../../../../../src/mods/browser/main/DesktopBrowserService.ts', import.meta.url),
-      'utf8'
-    )
 
     assert.doesNotMatch(modeButtonSource, /ResizeObserver/u)
     assert.match(resolutionButtonSource, /listBrowserViewportResolutionPresets\(currentMode\)/u)
@@ -250,7 +246,5 @@ void describe('browser viewport modes', () => {
     assert.match(controlledSurfaceSource, /onViewportResize=\{stage\.setViewport\}/u)
     assert.doesNotMatch(workspaceStageSource, /data-browser-view-mode/u)
     assert.doesNotMatch(workspaceStageStyles, /data-browser-view-mode/u)
-    assert.match(desktopBrowserServiceSource, /readBrowserViewportMobile\(request\)/u)
-    assert.match(desktopBrowserServiceSource, /height: request\.height,\s*mobile,/u)
   })
 })

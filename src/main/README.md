@@ -17,13 +17,7 @@
 
 接口和类型随实际所有者放置。跨领域复用的纯函数集中在 `utils/`；业务规则由 `domain/rules/` 持有。`application/runtime/` 放执行会话与运行边界，`state/` 放状态和持久化所有者，`services/` 放服务流程。目录按代码性质划分，不再按账号、聊天等业务名建平级目录。
 
-当前 `platform/` 外仍有三组源文件，按真实依赖继续处理：
-
-| 目录 | 当前用途 | 收拢边界 |
-| --- | --- | --- |
-| `agent/` | Desktop 的 Agent 配置、上下文入口、技能和无人值守执行 | 主聊天所需的宿主适配逐步归入应用层；扩展能力随插件体系设计 |
-| `tools/` | 工具注册、内置集合、MCP 与 Mod 工具提供者 | 通用能力优先归 Platform，Desktop 仅保留产品装配和适配 |
-| `kernel/` | Mod 能力宿主、权限、市场、命令执行及其存储 | 随 Mod 插件体系单独重构 |
+原先 `platform/` 外的 `agent/`（Agent 配置、技能、无人值守执行）、`tools/`（工具注册表与 Mod 工具）和 `kernel/`（Mod 宿主、权限、市场）已随接入当前 Platform 删除。技能与 Mod 体系之后在当前 Platform 上重新设计，进度见 [platform-core-integration.md](../../docs/architecture/platform-core-integration.md)。
 
 主聊天门面与流桥已归入 `platform/application/` 和 `platform/adapters/ipc/`。
 

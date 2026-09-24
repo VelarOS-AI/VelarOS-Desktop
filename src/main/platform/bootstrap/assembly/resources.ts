@@ -1,5 +1,4 @@
 import { join, resolve } from 'node:path'
-import { codeGraphBinaryResolver } from '@mods/project/main/code/codegraph/CodeGraphBinaryResolver'
 
 import type { AppResourcePluginId } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
@@ -18,6 +17,7 @@ import {
 } from './SharedResources'
 import { whisperRuntimeResolver } from './SharedResources'
 import { appResourceRuntime, computerHelperLocator, markItDownLocator } from './SharedResources'
+import { codeGraphBinaryResolver } from './SharedResources'
 import { storagePathService } from './SharedResources'
 
 /** 定位器使用前恢复资源根与当前启停状态。 */

@@ -118,29 +118,9 @@ const RENDERER_EAGER_IMPLEMENTATION_BARREL_IMPORTS = new Set([
   '@features/onboarding',
   '@features/shell/contributions',
 ])
-const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = [
-  'src/main/kernel/storage/',
-  'src/main/platform/infrastructure/storage/',
-  'src/main/system/domain/',
-  'src/main/system/storage/',
-  'src/main/workspace/domain/',
-  'src/main/workspace/project/',
-  'src/main/workspace/storage/',
-]
+const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = ['src/main/platform/infrastructure/storage/']
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/platform/application/services/WorkspaceRootService.ts',
-  // 驻留迁移事件日志：每会话一个 JSONL，有界追加 + 滚动上限，路径全部由 storage 层的
-  // PathService 推导（本文件只做 append/prune，不自行拼数据根）。
-  'src/main/agent/context/ContextGovernanceWiring.ts',
-  'src/main/agent/custom-agents/CustomAgentFileStore.ts',
-  // 随包内置技能：**只读**枚举应用包自带的 resources/skills/（开发下是仓库根、打包后在 asar 内）。
-  // 不落地、不写盘、不碰数据根，因此不属于「持久化文件访问」——把它塞进 storage/ 反而会让
-  // 「storage 层 = 用户数据」这条边界失真。扫描器刻意与 electron 解耦（BundledSkillCatalog），
-  // 好让 check:tool-budget 用同一个枚举器验可达性。
-  'src/main/agent/skills/BundledSkillCatalog.ts',
-  'src/main/agent/skills/BundledSkillProvider.ts',
-  'src/main/codeIntelligence/codegraph/CodeGraphBinaryResolver.ts',
-  'src/main/codeIntelligence/codegraph/ProjectSourceReader.ts',
   'src/main/platform/application/state/ConfigStore.ts',
   // 账号域持有路由清单持久化，组合根只注入文件路径。
   'src/main/platform/application/state/CloudRoutingManifestStore.ts',
@@ -151,12 +131,13 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   // 本机临时目录工厂：宿主选择 OS 目录，语音领域持有任务目录内的读写与回收。
   'src/main/platform/bootstrap/assembly/Services.ts',
   'src/main/platform/infrastructure/resources/AppResourcePluginInstaller.ts',
+  // codegraph 二进制只读探测：开发依赖目录与已安装资源插件目录。
+  'src/main/platform/infrastructure/resources/CodeGraphBinaryResolver.ts',
   'src/main/platform/application/services/FeedbackLogReader.ts',
   'src/main/platform/application/services/WhisperTranscriptionService.ts',
-  // 命令输出域持有产物读写；沙箱入口只核对宿主可写路径。
+  // 命令输出域持有产物读写。
   'src/main/platform/application/state/CommandOutputLog.ts',
   'src/main/platform/application/state/CommandOutputStore.ts',
-  'src/main/kernel/commands/CommandSandbox.ts',
   'src/main/platform/infrastructure/resources/ResourceResolvers.ts',
   'src/main/platform/infrastructure/resources/ChatGptPluginResolver.ts',
   'src/main/platform/application/services/AttachmentService.ts',
@@ -167,14 +148,8 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/platform/application/state/TimelineChunkFiles.ts',
   'src/main/platform/application/state/WorkerThreadFiles.ts',
   'src/main/platform/application/state/ChatPayloadStore.ts',
-  'src/main/platform/infrastructure/storage/ContextRetrievalIndexStore.ts',
-  'src/main/legacy/execution/DesktopKernelBackgroundJobOutputStore.ts',
   'src/main/platform/application/state/ChatFolderRegistryStore.ts',
   'src/main/platform/application/state/ConversationSessionStore.ts',
-  'src/main/tools/collections/richOutput/Artifacts.ts',
-  'src/main/tools/collections/richOutput/Artifacts.tool.ts',
-  'src/main/workspace/Runtime.ts',
-  'src/main/workspace/RuntimeWorkspaceStore.ts',
 ])
 const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
 

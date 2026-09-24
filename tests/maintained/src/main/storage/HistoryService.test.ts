@@ -3,8 +3,6 @@ import { test } from 'node:test'
 import { HistoryService, type HistoryServiceOptions } from '@main/platform/application/services/HistoryService'
 import { ChatSessionStorageVersion, type ChatSaveSessionStateRequest } from '@velaros/ipc'
 import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
-import type { MemoryHostSessionSnapshot } from '@velaros-ai/memory/adapter-kernel'
-import { createMemoryHistoryObserver } from '@mods/memory/main/history'
 
 function gate() {
   let resolve!: () => void
@@ -374,33 +372,6 @@ test('load observations do not delay startup and close drains their asynchronous
   reading.resolve()
   await closing
   assert.ok(calls.indexOf('startup') < calls.indexOf('observer-close'))
-})
-
-test('memory observation excludes system notices and peer-origin messages from user evidence', async () => {
-  const snapshots: MemoryHostSessionSnapshot[] = []
-  const observer = createMemoryHistoryObserver({
-    captureSessionSnapshot: (snapshot) => snapshots.push(snapshot),
-    markSessionSourceDeleted: () => {},
-    flush: async () => {},
-  })
-  const snapshot = request().snapshot!
-  const base = { role: 'user', timestamp: 1, blocks: [{ type: 'text', text: 'body' }] }
-  const messages = [
-    { ...base, id: 'user' },
-    { ...base, id: 'assistant', role: 'assistant' },
-    { ...base, id: 'notice', conversationKind: 'system-notice' },
-    {
-      ...base,
-      id: 'peer',
-      peerOrigin: { sourceSessionId: 'peer', sourceFolderId: 'folder', sourceTaskId: 'task' },
-    },
-  ]
-  snapshot.timelines = [{ key: 'branch:main', messages }]
-  await observer.saved!('session', snapshot)
-  assert.deepEqual(
-    snapshots[0].messages.map((message) => message.id),
-    ['user', 'assistant']
-  )
 })
 
 test('deletion drains committed recovery acknowledgements before closing the recovery writer', async () => {

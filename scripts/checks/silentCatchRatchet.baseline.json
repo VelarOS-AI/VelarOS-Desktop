@@ -1,8 +1,8 @@
 {
   "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
   "totals": {
-    "escapeComment": 101,
-    "catchToEmptyValue": 93,
+    "escapeComment": 49,
+    "catchToEmptyValue": 39,
     "emptyCatchBlock": 4
   },
   "files": {
@@ -43,66 +43,36 @@
       "escapeComment": 2,
       "catchToEmptyValue": 3
     },
-    "src/main/agent/custom-agents/Ipc.ts": {
-      "catchToEmptyValue": 1
-    },
-    "src/main/agent/skills/BundledSkillProvider.ts": {
-      "escapeComment": 1
-    },
-    "src/main/agent/skills/Ipc.ts": {
-      "catchToEmptyValue": 1
-    },
-    "src/main/agent/unattended/UnattendedRunTranscriptRecorder.ts": {
-      "escapeComment": 1
-    },
-    "src/main/bootstrap/composition/externalAgentPorts.ts": {
-      "escapeComment": 1
-    },
-    "src/main/platform/domain/rules/InspectionProjections.ts": {
-      "escapeComment": 1
-    },
-    "src/main/kernel/ModMarketClient.ts": {
-      "catchToEmptyValue": 2
-    },
-    "src/main/legacy/execution/Runtime.ts": {
+    "src/main/platform/adapters/ipc/IpcTransport.ts": {
       "escapeComment": 1
     },
     "src/main/platform/application/services/CloudAccountService.ts": {
       "escapeComment": 1
     },
+    "src/main/platform/application/services/FeedbackLogReader.ts": {
+      "escapeComment": 3
+    },
+    "src/main/platform/bootstrap/runtime/ApplicationEnvironment.ts": {
+      "escapeComment": 1
+    },
     "src/main/platform/domain/rules/AccountSession.ts": {
       "escapeComment": 1
     },
-    "src/main/platform/bootstrap/runtime/ApplicationEnvironment.ts": {
+    "src/main/platform/domain/rules/HistoryPayloads.ts": {
+      "escapeComment": 1
+    },
+    "src/main/platform/domain/rules/InspectionProjections.ts": {
       "escapeComment": 1
     },
     "src/main/platform/infrastructure/native/AccountDevice.ts": {
       "escapeComment": 2
     },
-    "src/main/platform/adapters/ipc/IpcTransport.ts": {
-      "escapeComment": 1
-    },
     "src/main/platform/infrastructure/resources/AppResourcePluginInstaller.ts": {
       "escapeComment": 1,
       "catchToEmptyValue": 1
     },
-    "src/main/platform/domain/rules/HistoryPayloads.ts": {
-      "escapeComment": 1
-    },
-    "src/main/platform/application/services/FeedbackLogReader.ts": {
-      "escapeComment": 3
-    },
-    "src/main/kernel/storage/AgentModPackStore.ts": {
-      "escapeComment": 1
-    },
-    "src/main/kernel/storage/ModPackTextAssets.ts": {
-      "catchToEmptyValue": 1
-    },
-    "src/main/kernel/storage/ModPermissionGrantStore.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/browser/main/BrowserUserScriptService.ts": {
-      "escapeComment": 1
+    "src/main/platform/infrastructure/resources/CodeGraphBinaryResolver.ts": {
+      "escapeComment": 2
     },
     "src/mods/browser/renderer/hooks/chat/browser/useBrowserPageStageActions.ts": {
       "emptyCatchBlock": 4
@@ -113,120 +83,17 @@
     "src/mods/browser/renderer/utils/browser/browserAddress.utils.ts": {
       "escapeComment": 4
     },
-    "src/mods/flagged-tasks/main/runtime/FlaggedTaskService.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/flagged-tasks/main/storage/FlaggedTaskRepository.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/image-generation/shared/main/MediaCredentialStore.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/image-generation/shared/main/MediaFiles.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/image-generation/shared/main/MediaProviders.ts": {
-      "escapeComment": 1
-    },
     "src/mods/image-generation/shared/renderer/MediaGenerationSettingsSection.tsx": {
       "catchToEmptyValue": 2
     },
-    "src/mods/memory/main/FilesScopeRoots.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/memory/main/storage/SessionMemoryCaptureStore.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/project/main/code/codegraph/CodeGraphBinaryResolver.ts": {
-      "escapeComment": 2
-    },
-    "src/mods/project/main/code/codegraph/CodeGraphMcpSession.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/project/main/code/codegraph/CodeGraphProvider.ts": {
-      "catchToEmptyValue": 1
-    },
-    "src/mods/project/main/code/indexing/ProjectCodeIndexLifecycle.ts": {
-      "escapeComment": 1,
-      "catchToEmptyValue": 1
-    },
-    "src/mods/project/main/domain/KernelRegistry.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/project/main/domain/PathContainment.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/project/main/domain/ProjectMetadata.ts": {
-      "escapeComment": 2
-    },
-    "src/mods/project/main/project/DirectoryListing.ts": {
-      "catchToEmptyValue": 3
-    },
-    "src/mods/project/main/project/FileEntries.ts": {
-      "catchToEmptyValue": 2
-    },
-    "src/mods/project/main/project/ProjectDiscoveryStore.ts": {
-      "catchToEmptyValue": 3
-    },
-    "src/mods/project/main/project/ProjectGitAuthentication.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/project/main/project/SearchIndex.ts": {
-      "catchToEmptyValue": 10
-    },
-    "src/mods/project/main/storage/git/NewFileTracker.ts": {
-      "catchToEmptyValue": 1
-    },
-    "src/mods/project/main/storage/git/Store.ts": {
-      "escapeComment": 1
-    },
     "src/mods/project/renderer/features/chat/ChatProjectWorkspaceStage.tsx": {
       "escapeComment": 1
-    },
-    "src/mods/scheduled-tasks/main/runtime/ScheduleComputation.ts": {
-      "escapeComment": 2
-    },
-    "src/mods/scheduled-tasks/main/runtime/ScheduleRuleGenerator.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/scheduled-tasks/main/runtime/ScheduledTaskRepository.ts": {
-      "escapeComment": 3
-    },
-    "src/mods/scheduled-tasks/main/runtime/ScheduledTaskService.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/scheduled-tasks/main/storage/ScheduledTaskTranscriptStore.ts": {
-      "escapeComment": 1
-    },
-    "src/mods/scheduled-tasks/main/tools/ScheduledTask.tool.ts": {
-      "escapeComment": 3
     },
     "src/mods/scheduled-tasks/renderer/components/ScheduledTaskList.tsx": {
       "escapeComment": 1
     },
     "src/mods/scheduled-tasks/renderer/models/scheduleFormat.ts": {
       "escapeComment": 2
-    },
-    "src/mods/system/main/storage/SearchStore.ts": {
-      "catchToEmptyValue": 7
-    },
-    "src/mods/web-search/main/runtime/WebSearchCredentialStore.ts": {
-      "escapeComment": 1
-    },
-    "src/plugins/chatgpt/main/runtime/ExternalAgentBridgeService.ts": {
-      "escapeComment": 1
-    },
-    "src/plugins/chatgpt/main/runtime/ProviderWorkspaceCatalog.ts": {
-      "escapeComment": 1
-    },
-    "src/plugins/chatgpt/main/storage/ChatGptPluginCredentialStore.ts": {
-      "escapeComment": 2
-    },
-    "src/plugins/computeruse/main/runtime/ComputerUseReadiness.ts": {
-      "escapeComment": 1
-    },
-    "src/plugins/lancedb/main/MemoryVectorBackend.ts": {
-      "escapeComment": 1
     },
     "src/renderer/src/components/debug/panel/DebugNetworkRow.tsx": {
       "escapeComment": 1

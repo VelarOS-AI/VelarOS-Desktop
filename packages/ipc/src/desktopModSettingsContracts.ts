@@ -5,8 +5,8 @@
  *  - mod 在 `velaros.mod.json` 的 **`ui` 节**下声明 `ui.settings`；`ui` 节对 Kernel 与 Agent
  *    主干**不透明**（§8.3「各 owner 只读各节」），它们只做分节信封校验，绝不解释 payload。
  *  - 「字段怎么渲染」是壳的产品语义，塞进通用协议就是把 UI 语义灌回内核。因此 **schema 由壳
- *    定义与解析**：zod 解析器住主进程 `main/kernel/ModUiSettings.ts`，本文件只放解析结果的
- *    形状——它跨的是 Desktop 自己的 main↔renderer IPC，不是 mod 生态的通用协议。
+ *    定义与解析**：主进程的解析器随旧 Mod 宿主一起删除，Mod 体系重新设计时再定；本文件只放
+ *    解析结果的形状——它跨的是 Desktop 自己的 main↔renderer IPC，不是 mod 生态的通用协议。
  *  - 渲染档：本 DSL 即 §十 10.1 的 **T1 档**（mod 零渲染代码，只交数据），对任何信任级开放。
  *    T2 沙箱 HTML / T3 原生 React 是另外两档，不在本契约内。
  *

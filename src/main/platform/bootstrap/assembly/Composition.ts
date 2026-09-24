@@ -19,7 +19,6 @@ import { assembleAccount } from './account'
 import { assembleUpdates } from './Updates'
 import { assembleChat } from './chat'
 import { assembleChatStores } from './chatStores'
-import { assembleContextFoundation } from './context'
 import { assembleConfiguration } from './Services'
 import { assembleHooks } from './hooks'
 import type { DesktopActions, ServiceBundle } from './RuntimeTypes'
@@ -47,7 +46,6 @@ class MainComposition {
       this.modelRuntime.localModelEnvironment.variables
     )
     initializeAppResources(configService)
-    assembleContextFoundation(configService)
 
     const selectModel = createExecutionChatConfigResolver(
       this.modelRuntime.modelAdapterRegistry,

@@ -33,10 +33,6 @@ const AGENT_RUNTIME_SOURCE_DIR = resolve(
   ROOT_DIR,
   'node_modules/@velaros-ai/agent/dist'
 )
-const AGENT_RUNTIME_PROMPT_FEATURES_FILE = resolve(
-  AGENT_RUNTIME_SOURCE_DIR,
-  'tools/prompt-feature-policy.js'
-)
 // 合包后按发布包根名比对 manifest.name；工具产物 dist 子目录（browser 的 tools 域）随之下沉。
 const AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES = new Set([
   '@velaros-ai/browser',
@@ -183,7 +179,6 @@ const MARKDOWN_EXTENSIONS = new Set(['.md'])
 export {
   AGENT_RUNTIME_DECOUPLED_PACKAGE_NAMES,
   AGENT_RUNTIME_DECOUPLED_PACKAGE_SOURCE_DIRS,
-  AGENT_RUNTIME_PROMPT_FEATURES_FILE,
   AGENT_RUNTIME_SOURCE_DIR,
   CORE_CHAT_FILE,
   CORE_INDEX_FILE,

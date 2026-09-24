@@ -209,11 +209,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.packageMaintainer,
     summary: '构建 whisper.cpp CLI 并下载 small 模型，生成当前平台的 Whisper 资源插件目录。',
   },
-  'skills:archive': {
-    category: CATEGORY_LABELS.packaging,
-    audience: AUDIENCE_LABELS.release,
-    summary: '把 resources/skills 内容打包成应用内技能市场分发产物。',
-  },
   'scripts:help': {
     category: CATEGORY_LABELS.docs,
     audience: AUDIENCE_LABELS.daily,
@@ -254,11 +249,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary:
       '运行 1.0 发布门禁：全仓类型、当前差异架构和 diff 空白检查（组件目录与 workspace preflight 分别由 UI / Kernel 仓自持）。',
-  },
-  'check:release-mods': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.release,
-    summary: '校验正式版官方可选 Mod 发布清单完整且无未知身份。',
   },
   'check:scripts': {
     category: CATEGORY_LABELS.quality,
@@ -319,48 +309,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary: '验证数据库与 settings.json migration 的编号和命名。',
-  },
-  'check:settings-registry': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      '构造级探针：校验设置页分区注册表（builtin 与 mod 同一机制）、mod ui.settings 声明物化、per-mod 配置分片与宽容解析。',
-  },
-  'check:external-agent': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      '构造级探针：校验外部 agent 桥的宿主端口边界、每会话绑定复用、隐藏工具名合并与开机不绑端口。',
-  },
-  'check:tool-identities': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      '构造级探针：校验历史工具占位、权限迁移 fail-closed、自定义 Agent 旧分类和 main bundle 的工具 identity clean break。',
-  },
-  'check:tool-budget': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      '构造级探针：校验模型面工具描述的 1800 字符软预算（超预算须显式豁免）与 usageSkillId 指向的 companion skill 真实存在且可打包。',
-  },
-  'check:shell-contributions': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      '构造级探针：校验壳 UI 三轴贡献注册表（Dock / 右侧按钮 / 右侧栏）、声明式意图路由、内置件自食狗粮等价与 mod 声明物化。',
-  },
-  'check:shell-renderers': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      '构造级探针：校验壳 UI 渲染档（T1 卡片 DSL 词表映射与降级、结果字段绑定、T2 沙箱载荷越界拒载、T3 原生档信任级门与模块装载、mod 工具卡通道回落）。',
-  },
-  'check:shell-slots-broker': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary:
-      '构造级探针：校验具名可替换槽位（封闭清单、单槽位单 owner、崩溃回落官方实现、禁运行时打补丁）与 invoke-capability broker 总线（fail-closed、默认 deny、逐次审计）。',
   },
   'check:sibling-sources': {
     category: CATEGORY_LABELS.quality,
@@ -442,11 +390,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary: '验证聊天流的实际投影游标、磁盘恢复与确认回收生命周期。',
-  },
-  'check:task-persistence-receipts': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '验证后台任务提交回执、失败保留日志、确认顺序与终态事务。',
   },
   'typecheck:node': {
     category: CATEGORY_LABELS.typecheck,

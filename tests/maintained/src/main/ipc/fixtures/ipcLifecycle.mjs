@@ -203,19 +203,11 @@ if (process.argv[2] === 'browser-preview') {
 }
 
 if (process.argv[2] === 'desktop-domains') {
-  const { SystemIpc } = await import(resolve(root, 'src/mods/system/main/Ipc.ts'))
-  const { BrowserIpc } = await import(resolve(root, 'src/mods/browser/main/Ipc.ts'))
-  const { ProjectWorkspaceIpc } = await import(
-    resolve(root, 'src/mods/project/main/WorkspaceIpc.ts')
-  )
-  const { ModIpc } = await import(resolve(root, 'src/main/kernel/Ipc.ts'))
   const { createWorkspaceIpc } = await import(resolve(root, 'src/main/platform/adapters/ipc/WorkspaceIpc.ts'))
   const { createAttachmentIpc } = await import(
     resolve(root, 'src/main/platform/adapters/ipc/AttachmentIpc.ts')
   )
   const calls = []
-  let currentSession
-  let subscribers = 0
   const service = (prefix) =>
     new Proxy(
       {},
@@ -223,116 +215,21 @@ if (process.argv[2] === 'desktop-domains') {
         get:
           (_target, name) =>
           (...args) => {
-            calls.push({ name: `${prefix}.${String(name)}`, args, currentSession })
+            calls.push({ name: `${prefix}.${String(name)}`, args })
             return { accepted: true }
           },
       }
     )
-  const system = service('system')
-  // 属性 getter 同时支持具名订阅端口和其余领域调用的记录。
-  const systemPort = {
-    ...system,
-    subscribeBackgroundTaskChanges: () => {
-      subscribers++
-      return () => {
-        subscribers--
-      }
-    },
-  }
-  const roots = {
-    getOverview: (sessionId) => ({ sessionId }),
-    isBrowserModeActive: () => true,
-    setSystemWorkspaceActive: (sessionId) => {
-      calls.push({ name: 'roots.system', args: [sessionId] })
-    },
-    runWithSessionContext: (sessionId, callback) => {
-      currentSession = sessionId
-      try {
-        return callback()
-      } finally {
-        currentSession = undefined
-      }
-    },
-  }
-  const systemFacade = new Proxy(systemPort, {
-    get: (target, name) => (name in target ? target[name] : system[name]),
-  })
-  const adapters = [
-    new SystemIpc(systemFacade, roots),
-    new BrowserIpc(service('browser')),
-    new ProjectWorkspaceIpc(service('project'), roots, service('discovery'), service('git')),
-    new ModIpc(service('mods'), service('market'), {}),
-    createWorkspaceIpc(roots, async (sessionId) => {
-      calls.push({ name: 'browser.leave', args: [sessionId] })
-    }),
-    createAttachmentIpc(service('attachments')),
-  ]
+  const adapters = [createWorkspaceIpc(service('roots')), createAttachmentIpc(service('attachments'))]
   const release = createIpcRegistry({ adapters }).register()
-  assert.equal(subscribers, 1)
   const expected = [
-    'Browser_AttachPage',
-    'Browser_CapturePageScreenshot',
-    'Browser_DetachPage',
-    'Browser_DryRunRecipe',
-    'Browser_EnterSite',
-    'Browser_GetRecipeSkeletonPreview',
-    'Browser_GetWorkspaceArtifacts',
-    'Browser_LaunchExternalPage',
-    'Browser_LeaveSite',
-    'Browser_ManageUserScripts',
-    'Browser_NavigatePage',
-    'Browser_ReadWorkspaceFile',
-    'Browser_SaveRecipeStepFromSelection',
-    'Browser_SetViewport',
     'Desktop_GetSpaceOverview',
     'Project_AddRoot',
-    'Project_CaptureCheckpoint',
-    'Project_CaptureRunChanges',
-    'Project_CommitGitChanges',
-    'Project_CreateGitBranch',
-    'Project_DeleteCheckpoint',
-    'Project_DiffCheckpoint',
-    'Project_GenerateGitCommitMessage',
-    'Project_GetFileChangePreview',
-    'Project_GetGitDiff',
-    'Project_GetGitFileAtCommit',
-    'Project_GetGitLineStats',
-    'Project_GetGitLog',
-    'Project_GetGitSummaries',
-    'Project_GetGitSummary',
-    'Project_GetGitSummaryAtPath',
-    'Project_InitializeGitRepository',
-    'Project_PerformGitFileAction',
-    'Project_PerformGitRemoteAction',
     'Project_RemoveRoot',
-    'Project_RescanDiscovery',
-    'Project_RestoreCheckpoint',
-    'Project_RestoreCheckpointPaths',
-    'Project_RestoreFileChange',
-    'Project_RollbackFileChange',
     'Project_SetActiveRoot',
-    'Project_SwitchGitBranch',
     'System_DeleteSession',
-    'System_DownloadOfficialMod',
-    'System_InstallScannedModArchive',
-    'System_InstallTool',
-    'System_InvokeModCapability',
-    'System_ListAllBackgroundTasks',
-    'System_ListBackgroundTasks',
-    'System_ListMods',
-    'System_ListOfficialModMarket',
-    'System_OpenPath',
     'System_ReadLocalAttachmentFile',
-    'System_RefreshShellEnvironment',
-    'System_RevealPath',
-    'System_RevokeModPermission',
-    'System_RollbackMod',
-    'System_ScanModArchive',
-    'System_SetModEnabled',
     'System_SetSystemWorkspaceActive',
-    'System_TerminateBackgroundTask',
-    'System_TerminateSessionBackgroundTasks',
-    'System_UninstallMod',
     'System_WriteLocalAttachmentFile',
   ]
   assert.deepEqual([...handlers.keys()].sort(), expected.map((name) => IpcChannel[name]).sort())
@@ -341,33 +238,25 @@ if (process.argv[2] === 'desktop-domains') {
     assert.equal(result.ok, true, JSON.stringify(result))
     return result.data
   }
-  await invoke(IpcChannel.Project_CaptureCheckpoint, {
+  await invoke(IpcChannel.Project_AddRoot, {
     sessionId: 'project-member',
-    checkpointId: 'checkpoint',
+    path: '/project',
+    activate: true,
   })
-  assert.equal(calls.at(-1).name, 'project.captureProjectCheckpoint')
-  assert.equal(calls.at(-1).currentSession, 'project-member')
-  assert.equal(calls.at(-1).args[0].checkpointId, 'checkpoint')
-  await invoke(IpcChannel.Project_GetGitSummaryAtPath, {
-    sessionId: 'git-member',
-    rootPath: '/project',
-  })
-  assert.deepEqual(calls.at(-1).args, ['git-member', '/project'])
-  await invoke(IpcChannel.Browser_ManageUserScripts, {
-    sessionId: 'browser-member',
-    request: { action: 'list' },
-  })
-  assert.equal(calls.at(-1).name, 'browser.manageUserScripts')
-  assert.equal(calls.at(-1).args[0], 'browser-member')
-  await invoke(IpcChannel.System_OpenPath, { sessionId: 'system-member', path: '/project/file' })
-  assert.equal(calls.at(-1).currentSession, 'system-member')
-  assert.deepEqual(calls.at(-1).args, ['/project/file'])
-  await invoke(IpcChannel.System_ListBackgroundTasks, { sessionIds: ['one', 'two'] })
-  assert.deepEqual(calls.at(-1).args, [{ sessionIds: ['one', 'two'] }])
+  assert.deepEqual(
+    calls.slice(-2).map((call) => [call.name, call.args]),
+    [
+      ['roots.addRoot', ['project-member', '/project', { activate: true }]],
+      ['roots.getOverview', ['project-member']],
+    ]
+  )
   await invoke(IpcChannel.System_SetSystemWorkspaceActive, { sessionId: 'workspace-member' })
   assert.deepEqual(
-    calls.slice(-2).map((call) => call.name),
-    ['browser.leave', 'roots.system']
+    calls.slice(-2).map((call) => [call.name, call.args]),
+    [
+      ['roots.setSystemWorkspaceActive', ['workspace-member']],
+      ['roots.getOverview', ['workspace-member']],
+    ]
   )
   const before = calls.length
   const bad = await handlers.get(IpcChannel.System_ReadLocalAttachmentFile)(trusted, {
@@ -383,7 +272,6 @@ if (process.argv[2] === 'desktop-domains') {
   assert.equal(calls.at(-1).name, 'attachments.read')
   release()
   release()
-  assert.equal(subscribers, 0)
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'rollback') {
   const conflict = () => 'foreign owner'

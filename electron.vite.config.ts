@@ -70,11 +70,6 @@ export default defineConfig(({ mode }) => {
       plugins: [
         createMainNativeEsmPlugin(),
         createDesktopUpdateChannelPlugin(desktopUpdateChannel),
-        createDesktopBuildTimeModCompositionPlugin({
-          kind: 'main',
-          defaultModulePath: resolve('src/composition/buildTimeMods/main.ts'),
-          composition: buildTimeModComposition,
-        }),
       ],
       build: {
         outDir: resolve(electronBuildRoot, 'main'),

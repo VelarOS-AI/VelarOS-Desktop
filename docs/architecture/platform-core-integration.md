@@ -92,9 +92,17 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 - 产品聊天协议（聊天请求、流事件信封、会话载荷、Hook 事件与 `chatStreamProtocol`）原来借用旧 `@velaros-ai/agent/protocol`，现由 `@velaros/ipc/protocol` 持有；主进程、共享代码与后端测试已改用它。
 - 主进程组合根只装配当前能用的服务：配置、账号、资源、反馈、Hook、主聊天、产品历史、辅助任务、外部引擎、附件、更新、语音、权限、模型服务与工作区根目录。已断开：旧 Mod 宿主（旧 kernel、Mod 运行时、服务、市场、能力代理与权限）、旧工具注册表与技能、旧 memory 与向量索引、旧浏览器运行时与预览、project 与 system Mod 的主进程服务、旧执行 span 诊断。Hook 的 Mod 操作如实回答「Mod 宿主已断开」，依赖 Mod 的空间视为不可用。
 - 外部引擎：去掉旧 span 记录；项目符号查询扩展工具暂不提供，入口保留；Codex app-server 的进程树终止改用 core 平台命令描述。
-- 仍在仓库、但主进程已走不到的旧代码：`src/main/kernel`、`src/main/tools`、`src/main/agent`，以及各 Mod 与插件的主进程部分，下一步删除并调整对应门禁。
+- 旧代码已删除：`src/main/kernel`、`src/main/tools`、`src/main/agent`，各 Mod 与插件的主进程部分（`src/mods/*/main`、`manifest.ts`、根 `index.ts` 与 Mod 目录/注册表），构建期 Mod 组合的主进程部分，随包技能 `resources/skills` 与 Mod 发布清单 `resources/mods`，以及只为它们存在的检查脚本、打包脚本、测试（含只测旧 `@velaros-ai/browser` 包的测试）和类型分区。主进程只剩 `src/main/platform`；`src/mods/*` 与 `src/plugins/*` 只剩渲染层与身份常量，前端改造时一起处理。
+- **技能体系与 Mod 体系之后重新设计**，不按旧实现恢复。旧设计文档（`docs/mod-architecture-blueprint.md`、`mod-integration-guide.md`、`desktop-agent-mod-wiring.md`、`mod-registry-settings-organization.md`）加了状态说明，只作重新设计时的参考；旧实现与随包技能文本可从删除前的提交取回。
+- IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（118 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
 - 数据：初始迁移里的记忆树建表 SQL 逐字取自当年执行的 memory 0.4.6，保证新装与老用户的 v1 迁移一致。
-- 验证：node-core、node-shell、node-bootstrap 类型分区通过；devFast 主进程构建通过；临时数据目录启动收到成功标记并以 0 退出。顺带修复主窗口 closed 回调读取已销毁的 webContents 抛出异常、开发态弹框导致退出挂起的问题。
+- 验证：node-core、node-shell、node-bootstrap、node-agent-engines、node-tests-core 类型分区通过，node-tests-runtime 除 agent-lab 测试台外通过；类型分区门、IPC 风险分级、脚本规范与根命令合同通过；devFast 主进程构建通过；临时数据目录启动收到成功标记并以 0 退出。顺带修复主窗口 closed 回调读取已销毁的 webContents 抛出异常、开发态弹框导致退出挂起的问题。
+- 已知仍红（删除前就如此，不是本轮引入）：
+  - `electron-vite build` 的渲染层打包失败：渲染层仍从旧 `@velaros-ai/agent` 的 `./chat`、`./protocol` 子路径导入（17 处），前端改造时改用 `@velaros/ipc/protocol`；
+  - `src/devtools/agent-lab` 测试台依赖旧 agent-lab 的 `workload`、`drivers`、`protocol` 子路径，当前 agent-lab 已没有，node-devtools 分区、`check:agent-lab` 与相关测试失败，需按当前 agent-lab 重写；
+  - `check:main-user-copy`：`ConversationRuntime` 等 7 个新主进程文件的中文 AppError 文案会经 IPC 给用户看，应改用 `userFacingError` 加 i18n key；`check:silent-catch`：`packages/document-renderer/src/utils/paths.ts` 两处 `.catch(() => null)`；
+  - `check:dead-exports` 67 条、document-renderer 的 README 与 re-export 规则、`check:chat-stream-recovery` 与 `check:renderer-agent`（渲染层仍引用旧 agent 子路径）、`check:migrations`（迁移目录形态变了）、`check:project-prompts` 里的真实 HTTP 流用例；
+  - 导入链碰到 `import { app } from 'electron'` 的 6 个后端测试在 bun 下失败；`StorageShutdown` 测试里数据库首次关闭失败后的重开路径抛错。
 
 ## 迁移边界
 
@@ -102,9 +110,10 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 | --- | --- | --- |
 | `platform/index.ts` 与外围 bootstrap | Electron 启动、窗口和应用服务 | 将宿主启动设施按职责迁入新根 |
 | `chat/` 与产品流存储 | IPC、外部引擎派发、renderer 和会话恢复 | 定型产品 DTO 与运行事件边界，迁入对应业务域 |
-| `legacy/execution/` 与 Agent / Kernel 设施 | 定时任务、后台任务与宿主能力装配 | 分别接入当前 Runtime 并验证取消、关闭和持久恢复 |
+| 定时任务、后台任务、建议任务 | 渲染层对应页面（主进程实现已删除） | 按当前 Runtime 重新实现并验证取消、关闭和持久恢复 |
 | 产品模型配置与旧模型包调用 | 设置、模型验证、辅助模型任务、provider adapter | 按当前 Model 契约迁移消费者 |
-| Mod、插件及领域能力 | 现有 browser、computer、development、project、office、system、memory 等服务 | 按确认范围逐域接入 |
+| 领域能力 | browser、project、system、office、memory 等（主进程实现已删除，渲染层保留） | 用当前 Platform（`@velaros-ai/velaros`）逐域接回 |
+| 技能与 Mod | 渲染层的技能、Mod 与市场页面（主进程实现已删除） | 重新设计，不按旧实现恢复 |
 
 每轮以完整调用链为单位，接通能力、切换正式消费者、验证并删除原实现及入口，最后移除无引用依赖。类、API、事件和 IPC 使用业务命名。涉及尚未确认的产品行为时先确认语义。
 

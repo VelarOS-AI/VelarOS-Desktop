@@ -1,5 +1,9 @@
 # Desktop Mod 接入指南（当前实现）
 
+> **状态（2026-09-24）**：Desktop 主进程的旧 Mod 宿主、技能系统及其接线已删除（见
+> [platform-core-integration.md](./architecture/platform-core-integration.md)「旧包断开」）。Mod 体系与
+> 技能体系之后在当前 Platform 上重新设计；本文描述的实现已不存在，只作重新设计时的参考。
+
 > 本文回答三个问题：**现在有哪些接口、怎样接入、能做到什么程度**。
 >
 > 当前事实版本：VelarOS Desktop `0.1.25`，Platform generation `0.6`。本文是 Desktop

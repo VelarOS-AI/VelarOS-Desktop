@@ -36,7 +36,7 @@ interface WorkspaceStageActionContributionsInput {
 }
 
 /** 舞台三按钮的注册项 id（探针与 W2/W3 的槽位清单据此引用，不许手抄字符串）。 */
-export const WorkspaceStageActionContributionIds = {
+const WorkspaceStageActionContributionIds = {
   stageExpand: 'builtin.action.workspace-stage-expand',
   fileTree: 'builtin.action.workspace-stage-file-tree',
   stageVisibility: 'builtin.action.workspace-stage-visibility',

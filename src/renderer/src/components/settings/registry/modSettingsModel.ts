@@ -86,7 +86,7 @@ export function collectModSettingsGroupBindings(
 }
 
 /** 该 mod 是否有可跳转的设置区（mod 注册表页的「打开设置」按钮据此显隐）。 */
-export function hasModSettingsGroups(pack: SystemModPackDescriptor): boolean {
+function hasModSettingsGroups(pack: SystemModPackDescriptor): boolean {
   return isActivePack(pack) && (pack.settings?.groups.length ?? 0) > 0
 }
 

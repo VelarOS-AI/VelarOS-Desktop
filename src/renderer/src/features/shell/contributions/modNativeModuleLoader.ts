@@ -97,7 +97,7 @@ export type ShellNativeExport = (...args: readonly never[]) => unknown
  * 纯函数（构造级探针直驱）：取不到 / 取到的不是函数一律抛——一个「装上了但什么都没有」的
  * 槽位替换件比拒载更难查。
  */
-export function resolveShellNativeModuleExport(
+function resolveShellNativeModuleExport(
   namespace: unknown,
   module: ModShellNativeModule
 ): ShellNativeExport {

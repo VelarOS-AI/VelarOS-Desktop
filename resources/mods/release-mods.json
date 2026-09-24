@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "mods": {
-    "velaros.office": false,
-    "velaros.web-search": false,
-    "velaros.image-generation": false,
-    "velaros.video-generation": false
-  }
-}

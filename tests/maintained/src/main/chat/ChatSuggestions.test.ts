@@ -2,85 +2,9 @@ import { createModelRequestClient } from '@velaros-ai/model'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { MemoryRecallItem } from '@velaros-ai/memory'
 import { ModelRequestClientApi, type ModelRequestObjectInput } from '@velaros-ai/model'
 import { AssistanceService } from '../../../../../src/main/platform/application/services/AssistanceService'
-import {
-  readChatSuggestionMemories,
-  resolveChatSuggestionMemoryScope,
-  selectEligibleSuggestionMemories,
-} from '../../../../../src/mods/memory/main/suggestions'
-
-function memory(scopeId: string, claimId: string): MemoryRecallItem {
-  return {
-    id: claimId,
-    claimId,
-    conceptId: `concept:${claimId}`,
-    conceptType: 'project',
-    predicate: 'fact_about',
-    title: claimId,
-    summary: `${claimId} summary`,
-    value: claimId,
-    scopeType: scopeId === 'global' ? 'global' : 'workspace',
-    scopeId,
-    confidence: 0.9,
-    salience: 0.8,
-    activation: 0.8,
-    updatedAt: 1,
-    snapshotVersion: 1,
-    retrievalReason: 'scope',
-    evidenceIds: [],
-    path: [],
-  }
-}
-
-void describe('chat suggestion memory scope', () => {
-  void test('does not fall back from a browser start page to the system memory pool', () => {
-    assert.equal(resolveChatSuggestionMemoryScope({ space: WorkspaceSpaceKind.Browser }), null)
-    assert.equal(
-      resolveChatSuggestionMemoryScope({
-        space: WorkspaceSpaceKind.Browser,
-        browserSiteUrl: 'not a url',
-      }),
-      null
-    )
-  })
-
-  void test('uses the exact browser origin or project root when the entity is known', () => {
-    assert.equal(
-      resolveChatSuggestionMemoryScope({
-        space: WorkspaceSpaceKind.Browser,
-        browserSiteUrl: 'https://example.com/tasks/1',
-      }),
-      'site:https://example.com'
-    )
-    assert.equal(
-      resolveChatSuggestionMemoryScope({
-        space: WorkspaceSpaceKind.Project,
-        workspaceRoot: '/repo/velaros',
-      }),
-      'project:/repo/velaros'
-    )
-  })
-
-  void test('keeps only claims owned by the exact suggestion scope', () => {
-    const expectedScope = 'project:/repo/velaros'
-    const eligible = selectEligibleSuggestionMemories(
-      [
-        memory('global', 'global-claim'),
-        memory('project:/repo/other', 'other-claim'),
-        memory(expectedScope, 'matching-claim'),
-      ],
-      expectedScope
-    )
-
-    assert.deepEqual(
-      eligible.map((item) => item.claimId),
-      ['matching-claim']
-    )
-  })
-})
+import type { SuggestionMemoryContext } from '../../../../../src/main/platform/domain/rules/AssistanceRules'
 
 type RecordedSuggestionRequest = Pick<
   ModelRequestObjectInput,
@@ -110,9 +34,16 @@ class SuggestionRequestRecorder {
   }
 }
 
+function memoryContext(count: number): SuggestionMemoryContext {
+  return {
+    count,
+    content: Array.from({ length: count }, (_, index) => `- claim-${index} summary`).join('\n'),
+  }
+}
+
 function createSuggestionOwner(
   requestClient: ModelRequestClientApi,
-  memories: MemoryRecallItem[],
+  memories: SuggestionMemoryContext,
   enabled = true,
   configured = true
 ): AssistanceService {
@@ -143,20 +74,16 @@ function createSuggestionOwner(
     assertAccess: () => {},
     modelResolver,
     requests: requestClient,
-    readSuggestionMemories: (request) =>
-      readChatSuggestionMemories({ recall: () => memories }, request),
+    readSuggestionMemories: () => memories,
   })
 }
 
 void describe('chat suggestion request ownership', () => {
   for (const locale of ['zh-CN', 'en-US'] as const) {
     for (const phase of ['new-session', 'next-turn'] as const) {
-      void test(`${locale} ${phase} carries the scene prompt, scoped memories and output schema`, async () => {
+      void test(`${locale} ${phase} carries the scene prompt, memories and output schema`, async () => {
         const client = new SuggestionRequestRecorder()
-        const owner = createSuggestionOwner(client.client, [
-          ...Array.from({ length: 5 }, (_, index) => memory('project:/fixture', `claim-${index}`)),
-          memory('project:/other', 'unrelated-memory'),
-        ])
+        const owner = createSuggestionOwner(client.client, memoryContext(5))
         assert.deepEqual(
           await owner.generateSuggestions({
             sessionId: 'fixture-session',
@@ -190,13 +117,12 @@ void describe('chat suggestion request ownership', () => {
         const content = request.messages[0]?.content
         assert.equal(typeof content, 'string')
         assert.ok(String(content).includes('claim-0 summary'))
-        assert.ok(!String(content).includes('unrelated-memory'))
         assert.equal(String(content).includes('fixture conversation'), phase === 'next-turn')
       })
     }
   }
 
-  void test('insufficient scoped memory or a disabled task never reaches the generic client', async () => {
+  void test('insufficient memory or a disabled task never reaches the generic client', async () => {
     const client = new SuggestionRequestRecorder()
     const payload = {
       sessionId: 'fixture-session',
@@ -204,16 +130,16 @@ void describe('chat suggestion request ownership', () => {
       phase: 'new-session' as const,
       workspaceRoot: '/fixture',
     }
-    await createSuggestionOwner(client.client, [
-      memory('project:/other', 'foreign'),
-    ]).generateSuggestions(payload)
-    await createSuggestionOwner(client.client, [], false).generateSuggestions(payload)
-    await createSuggestionOwner(
-      client.client,
-      Array.from({ length: 5 }, (_, i) => memory('project:/fixture', `memory-${i}`)),
-      true,
-      false
-    ).generateSuggestions(payload)
+    assert.deepEqual(
+      await createSuggestionOwner(client.client, memoryContext(4)).generateSuggestions(payload),
+      { suggestions: [], memoryCount: 4 }
+    )
+    await createSuggestionOwner(client.client, memoryContext(5), false).generateSuggestions(
+      payload
+    )
+    await createSuggestionOwner(client.client, memoryContext(5), true, false).generateSuggestions(
+      payload
+    )
     assert.equal(client.requests.length, 0)
   })
 })

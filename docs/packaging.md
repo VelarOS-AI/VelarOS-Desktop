@@ -23,7 +23,7 @@ bun run scripts:run package:linux
 | ------------ | -------------------------------------------------------------------------------------------- | ------------------------------------ |
 | `.velaros/`  | `data/`、`workspace/`                                                                        | 开发数据、类型检查与构建缓存         |
 | `build/`     | `electron/`                                                                 | 可重建的应用编译中间产物             |
-| `artifacts/` | `desktop/`、`plugins/`、`mods/`、`skills/`、`release-metadata/`、`candidates/`、`agent-lab/` | 安装包、市场归档、发布清单与评测归档 |
+| `artifacts/` | `desktop/`、`plugins/`、`release-metadata/`、`candidates/`、`agent-lab/` | 安装包、插件归档、发布清单与评测归档 |
 
 - `package:*` 会先跑 `release:1.0` 专用门禁（组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查），再执行 production build 与打包；完整仓库清理仍使用 `bun run check`。
 - 正式包必须在目标系统原生构建：macOS arm64、Windows x64、Linux x64。命令会先校验宿主，禁止从 macOS 交叉生成 Windows/Linux 包，避免把宿主机原生模块和资源误装进目标包。
@@ -32,24 +32,13 @@ bun run scripts:run package:linux
 
 > 首次打包会自动下载对应平台的 Electron 二进制并重编译原生模块（better-sqlite3 等），稍慢。
 
-## 正式版 Mod 发布清单
+## Mod 与技能
 
-Mod 只承载轻量、可组合、用户可自定义且受宿主贡献点约束的能力。需要外部软件、SDK、原生运行
-库、独立运行环境、浏览器桥或更深系统集成的能力必须作为资源插件独立交付；同一能力不得同时以
-Mod 和插件两种身份发布。
+旧 Mod 宿主与技能系统已随 Desktop 接当前 Platform 删除（2026-09-24，见
+[platform-core-integration.md](./architecture/platform-core-integration.md)）：应用包目前不内置、
+也不下载任何 Mod 或技能。两套体系之后在当前 Platform 上重新设计，交付方式届时再定。
 
-官方 Mod 的交付位置由
-[`resources/mods/release-mods.json`](../resources/mods/release-mods.json) 唯一决定。System、Project、
-Memory、Browser 是默认随包核心 Mod。
-其余官方 Mod 默认发布到 `artifacts/mods/` 对应的远端 Mod 市场。
-
-- `computeruse` 插件统一交付工具注册、系统权限声明和平台 runtime；Mods 清单中没有
-  Computer Use 身份。
-- 每个可配置 Mod 都必须显式写 `true` 或 `false`。新增身份但漏配、写入未知身份或非 boolean 值时，
-  `check:release-mods` 与 `release:1.0` 会直接失败。
-- `false` 表示该官方 Mod 不进入应用包，Mods 页从远端市场下载经过签名的同 id `.velarmod`。
-- 清单必须随源码提交，禁止用临时环境变量覆盖。这样同一 source commit、版本和平台不会构建出
-  Mod 集合不同却身份相同的候选产物。
+需要外部软件、SDK、原生运行库或独立运行环境的能力照旧作为资源插件独立交付（见下文「外置插件」）。
 
 ## 关于签名（重要）
 
@@ -155,42 +144,12 @@ bun run release --channel canary --replace-existing
 `better-sqlite3` 与 `@napi-rs/canvas`。`asarUnpack` 只解包需要 `dlopen` 的 `.node` 文件；
 SQLite 每个平台只保留当前目标的预编译文件。LanceDB 由资源插件提供，tokenizer 直接收进 main bundle。
 
-## 随包内置技能（`resources/skills/` 进 ASAR）
-
-`resources/skills/**` 由 `electron-builder.yml` 的 `files:` 收进 **app.asar**，相对路径与仓库里完全一致。
-运行时按 `app.getAppPath() + 'resources/skills'` 解析（`src/main/agent/skills/BundledSkillProvider.ts`）
-——开发下 `getAppPath()` 是仓库根、打包后是 `…/Resources/app.asar`，**两种形态共用同一个表达式，没有分支**。
-
-为什么进 ASAR 而不是 `extraResources`：
-
-- 这些 markdown 会进模型的系统提示，属于**提示词注入面**；放进受 `enableEmbeddedAsarIntegrityValidation`
-  完整性校验的归档里，比放在用户可随手改写的 `Contents/Resources/` 目录更合适；
-- 技能不需要真实文件路径，只被 `node:fs` 读取；主进程的 fs 对 ASAR 内路径是透明的。
-
-代价是随包技能**打包后不可编辑**（这正是想要的：内置技能可停用不可改）。用户想要自己的版本有两条路：
-在 `storage/skills/` 放同 id 的文件（最高优先级），或从技能市场装一份同 id 的新版（次高）。
-三来源优先级 = **用户文件 > mod/市场 > 随包内置**，判决全文在 `BundledSkillProvider` 的类注释。
-
-> 门：`scripts/checks/toolDescriptionBudget.mjs` 第⑤步机械核对 `files:` 里那一行还在。
-> 删掉它，开发版照常绿而打包版所有 `skill:<id>` 指针全部 404——这类「两种形态行为不同」的断链
-> 只能由门抓，别指望测出来。
-
-## 外置插件与 Mod 市场打包
+## 外置插件
 
 资源插件用于大型原生依赖、外部可执行程序和独立运行环境。当前目录包含 `codegraph`、
 `markitdown`、`computeruse`、`whisper`、`lancedb`、`claude-agent`、`codex-agent` 与 `chatgpt`；它们通过
 `plugins:build [ids...]` 构建、`plugins:archive [ids...]` 归档，再由 Cloud 插件目录下载。
 Whisper 的构建缓存位于 `build/cache/whisper/`，缓存和 runtime 都不进入 Desktop 安装包。
-
-不随包的官方功能 Mod 使用独立发布目录：
-
-```bash
-bun run scripts:run mods:archive
-```
-
-命令读取 `resources/mods/release-mods.json`，为每个市场 Mod 生成经过 Ed25519 签名的
-`.velarmod` 与 `mods-manifest.json`，输出到 `artifacts/mods/`。运行时 Mods 页下载后仍经过
-SHA-256、签名、权限确认和统一安装器。
 
 ### 前端库「双份重复」瘦身
 
@@ -231,7 +190,6 @@ VELAROS_CHATGPT_PLUGIN_ARTIFACT=/absolute/path/to/VelarOS-Extension-X.Y.Z.zip \
 
 插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询公开 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件，其余变化插件继续构建。每个平台的插件只能由对应受控发布机生成并 staged 上传，随后在该发布机本地刷新 catalog；GitHub Actions 不参与。Cloud 保存 tag + asset ID 并匿名读取公开资产；Desktop 固定通过 `/v1/plugins/*` 获取当前目录，不保存或推断上游地址。
 
-**端到端验证**：资源插件验证清单、下载、校验与即时激活；Mod 市场验证远端清单、签名、
-权限确认与免重启激活。
+**端到端验证**：资源插件验证清单、下载、校验与即时激活。
 
 > 本地执行 `plugins:archive` 只生成当前机器的平台；后续平台用相同 source commit 补充自己的 staged 回执并本地重建签名 catalog。
