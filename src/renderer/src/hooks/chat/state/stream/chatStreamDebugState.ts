@@ -22,11 +22,7 @@ export function applyDebugPayloadToSession(
         turnContexts: appendAssistantRaw(session.turnContexts, payload),
       }
     case 'execution-graph':
-      return {
-        ...session,
-        updatedAt: Date.now(),
-        executionGraph: payload,
-      }
+      return session
     default:
       break
   }

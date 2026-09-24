@@ -350,7 +350,6 @@ export function rewindSessionBeforeMessage(
       runtime: createRuntimeState(),
       trace: session.trace.filter((event) => event.timestamp < cutoffTimestamp),
       turnContexts: session.turnContexts.filter((context) => context.timestamp < cutoffTimestamp),
-      executionGraph: null,
       workerThreads: [],
       // 建议缓存是按被删掉的那一轮算出来的，留着会在回溯后继续推荐已经不存在的下一步。
       nextStepSuggestionCache: null,

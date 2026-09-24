@@ -1,83 +1,52 @@
-import { useMemo } from 'react'
-import type {
-  ChatSessionContextView,
-} from '@velaros/ipc/protocol'
+import { isEmpty } from '@velaros-ai/core'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
 import type { ReactElement } from 'react'
 
-import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat'
-import {
-  type DebugSessionSnapshot,
-  useDebugConsoleEntries,
-  useDebugIpcTrace,
-  useDebugLogRecords,
-  useDebugNetworkTrace,
-} from '@hooks/debug'
+import type { DebugSessionSnapshot } from '@hooks/debug'
+import type { DebugLogPanelRecord } from '@hooks/debug/debugLogBridge'
 import type { DebugModuleId } from '@hooks/debug/debugPanelStore'
-import { useDebugPanelStore } from '@hooks/debug/debugPanelStore'
+import type { DebugIpcTapEvent } from '@hooks/debug/debugTraceTypes'
 import { formatTraceTimestamp, getTraceEventMeta } from '@utils/chat/chatTrace.utils'
-import { useI18n } from '@/i18n'
+import type { RuntimeInspectionConsoleEntry } from '@utils/debug'
+import { type MessageKey, useI18n } from '@/i18n'
 
-import { buildExecutionItems } from '../builders/ChatDebugExecutionBuilders'
-import { buildToolItems } from '../builders/ChatDebugToolBuilders'
-import { buildContextOSPresentationModel } from '../context/contextOSPresentationModel'
-import { ContextOSTabPanel } from '../context/ContextOSTabPanel'
-
+import { ChatDebugContextSection } from './ChatDebugContextSection'
 import { ChatDebugPromptSection } from './ChatDebugPromptSection'
 import { ChatDebugTimeline } from './ChatDebugTimeline'
 import { DebugConsoleRow } from './DebugConsoleRow'
 import { DebugIpcRow } from './DebugIpcRow'
 import { DebugJsonBlock } from './DebugJsonBlock'
-import { DebugNetworkRow } from './DebugNetworkRow'
 import { DebugPanelTabBar, type DebugPanelTabDefinition } from './DebugPanelTabBar'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
 
 const MAX_DEBUG_LIST_ITEMS = 50
 
-const DEBUG_MODULE_ORDER: DebugModuleId[] = [
-  'runtime',
-  'prompt',
-  'execution',
-  'context',
-  'tools',
-  'trace',
-  'ipc',
-  'requests',
-  'console',
-  'logs',
-]
-
-interface DebugModuleSectionsProps {
-  sessionId: string
-  snapshot: DebugSessionSnapshot
-  lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
-  contextView?: LooseOptional<ChatSessionContextView>
-  contextViews?: ChatSessionContextView[]
-  onRestoreContextView?: (viewId: string) => void | Promise<any>
-  collectorsEnabled: boolean
+/** 分区按这张表的顺序排在标签栏上。 */
+const DebugModuleLabels: Record<DebugModuleId, MessageKey> = {
+  runtime: 'debug.sections.runtime',
+  prompt: 'debug.sections.prompt',
+  context: 'debug.sections.context',
+  trace: 'debug.sections.trace',
+  ipc: 'debug.sections.ipc',
+  console: 'debug.sections.console',
+  logs: 'debug.sections.logs',
 }
 
-function countContextOsTabItems(
-  locale: ReturnType<typeof useI18n>['locale'],
-  lastContextUsageEstimate: LooseOptional<ChatRuntimeContextUsageEstimate>,
-  contextView: LooseOptional<ChatSessionContextView>,
-  contextViews: ChatSessionContextView[],
-): number {
-  const model = buildContextOSPresentationModel({
-    locale,
-    contextView,
-    contextViews,
-    lastContextUsageEstimate,
-  })
+interface DebugModuleSectionsProps {
+  activeModule: DebugModuleId
+  onActiveModuleChange: (moduleId: DebugModuleId) => void
+  snapshot: DebugSessionSnapshot
+  collected: {
+    ipcEvents: DebugIpcTapEvent[]
+    consoleEntries: RuntimeInspectionConsoleEntry[]
+    logRecords: DebugLogPanelRecord[]
+  }
+}
 
-  return (
-    model.pressureZones.length +
-    model.pipelineStages.length +
-    model.evidenceRecords.length +
-    model.retrievalHandles.length
-  )
+function newestFirst<T>(entries: T[]): T[] {
+  return entries.slice(-MAX_DEBUG_LIST_ITEMS).reverse()
 }
 
 function DebugEmptyLine(): ReactElement {
@@ -88,303 +57,152 @@ function DebugEmptyLine(): ReactElement {
   )
 }
 
-function DebugNetworkSubsection({
-  title,
-  children,
+function DebugModulePanel({
+  moduleId,
+  snapshot,
+  collected,
 }: {
-  title: string
-  children: ReactElement | ReactElement[]
+  moduleId: DebugModuleId
+  snapshot: DebugSessionSnapshot
+  collected: DebugModuleSectionsProps['collected']
 }): ReactElement {
-  return (
-    <div className={styles.networkSubsection}>
-      <div className={styles.networkSubsectionTitle}>{title}</div>
-      {children}
-    </div>
-  )
+  const { t, locale } = useI18n()
+  const { runtime } = snapshot
+
+  switch (moduleId) {
+    case 'runtime':
+      return (
+        <DebugJsonBlock
+          value={{
+            status: runtime.status,
+            teamPhase: runtime.teamPhase,
+            activeTurn: runtime.activeTurn,
+            completedTurns: runtime.completedTurns,
+            isStreaming: snapshot.isStreaming,
+            goalMode: snapshot.goalMode,
+            lastError: runtime.lastError,
+            connectionRetryAttempt: runtime.connectionRetryAttempt,
+            connectionRetryMaxAttempts: runtime.connectionRetryMaxAttempts,
+            connectionRetryMessage: runtime.connectionRetryMessage,
+            lastRunStartedAt: runtime.lastRunStartedAt,
+            lastRunFinishedAt: runtime.lastRunFinishedAt,
+            usageTelemetry: runtime.usageTelemetry,
+            awaitingConfirmation: {
+              executionId: runtime.awaitingConfirmationExecutionId,
+              message: runtime.awaitingConfirmationMessage,
+              cards: runtime.awaitingConfirmationUserActionCards,
+            },
+            awaitingInput: {
+              executionId: runtime.awaitingInputExecutionId,
+              question: runtime.awaitingInputQuestion,
+            },
+          }}
+        />
+      )
+    case 'prompt':
+      return <ChatDebugPromptSection request={snapshot.latestRequest} />
+    case 'context':
+      return <ChatDebugContextSection estimate={runtime.lastContextUsageEstimate} />
+    case 'trace': {
+      const items = [...snapshot.trace]
+        .sort((left, right) => left.timestamp - right.timestamp)
+        .slice(-MAX_DEBUG_LIST_ITEMS)
+        .map((event) => {
+          const meta = getTraceEventMeta(event, locale)
+          return {
+            id: event.id,
+            timestamp: event.timestamp,
+            tone: meta.tone,
+            title: meta.title,
+            content: <DebugJsonBlock value={event} previewLines={4} />,
+          }
+        })
+      return isEmpty(items) ? <DebugEmptyLine /> : <ChatDebugTimeline items={items} />
+    }
+    case 'ipc':
+      return isEmpty(collected.ipcEvents) ? (
+        <DebugEmptyLine />
+      ) : (
+        <div className={styles.consoleList}>
+          <div className={styles.networkSubsection}>
+            <div className={styles.networkSubsectionTitle}>{t('debug.sections.ipcCalls')}</div>
+            {newestFirst(collected.ipcEvents).map((entry) => (
+              <DebugIpcRow key={entry.id} entry={entry} locale={locale} />
+            ))}
+          </div>
+        </div>
+      )
+    case 'console':
+      return isEmpty(collected.consoleEntries) ? (
+        <DebugEmptyLine />
+      ) : (
+        <div className={styles.consoleList}>
+          {newestFirst(collected.consoleEntries).map((entry) => (
+            <DebugConsoleRow
+              key={entry.id}
+              primary={entry.message}
+              meta={`${entry.level} · ${formatTraceTimestamp(entry.timestamp, locale)}`}
+              tone={
+                entry.level === 'error' || entry.level === 'exception'
+                  ? 'error'
+                  : entry.level === 'warn'
+                    ? 'warn'
+                    : 'neutral'
+              }
+            />
+          ))}
+        </div>
+      )
+    case 'logs':
+      return isEmpty(collected.logRecords) ? (
+        <DebugEmptyLine />
+      ) : (
+        <div className={styles.consoleList}>
+          {newestFirst(collected.logRecords).map((entry) => (
+            <DebugConsoleRow
+              key={entry.id}
+              primary={`${entry.scope} ${entry.message}`}
+              meta={`${entry.level} · ${formatTraceTimestamp(entry.timestamp, locale)}`}
+              detail={entry.detail}
+              tone={entry.level === 'error' ? 'error' : entry.level === 'warn' ? 'warn' : 'neutral'}
+            />
+          ))}
+        </div>
+      )
+  }
 }
 
 export function DebugModuleSections({
-  sessionId,
+  activeModule,
+  onActiveModuleChange,
   snapshot,
-  lastContextUsageEstimate = null,
-  contextView = null,
-  contextViews = [],
-  collectorsEnabled,
+  collected,
 }: DebugModuleSectionsProps): ReactElement {
-  const { t, locale } = useI18n()
-  const { activeModule, setActiveModule } = useDebugPanelStore({ sessionId })
+  const { t } = useI18n()
 
-  const networkEntries = useDebugNetworkTrace(collectorsEnabled, sessionId)
-  const ipcEvents = useDebugIpcTrace(collectorsEnabled, sessionId)
-  const consoleEntries = useDebugConsoleEntries(collectorsEnabled)
-  const logRecords = useDebugLogRecords(collectorsEnabled)
-
-  const executionItems = useMemo(
-    () =>
-      activeModule === 'execution' ? buildExecutionItems(snapshot.executionGraph, locale) : [],
-    [activeModule, locale, snapshot.executionGraph]
-  )
-
-  const toolItems = useMemo(
-    () => (activeModule === 'tools' ? buildToolItems(snapshot.trace, locale) : []),
-    [activeModule, locale, snapshot.trace]
-  )
-
-  const runtimePayload = useMemo(
-    () =>
-      activeModule === 'runtime'
-        ? {
-            status: snapshot.runtime.status,
-            teamPhase: snapshot.runtime.teamPhase,
-            activeTurn: snapshot.runtime.activeTurn,
-            completedTurns: snapshot.runtime.completedTurns,
-            isStreaming: snapshot.isStreaming,
-            goalMode: snapshot.goalMode,
-            lastError: snapshot.runtime.lastError,
-            connectionRetryAttempt: snapshot.runtime.connectionRetryAttempt,
-            connectionRetryMaxAttempts: snapshot.runtime.connectionRetryMaxAttempts,
-            connectionRetryMessage: snapshot.runtime.connectionRetryMessage,
-            lastRunStartedAt: snapshot.runtime.lastRunStartedAt,
-            lastRunFinishedAt: snapshot.runtime.lastRunFinishedAt,
-            lastContextUsageEstimate: snapshot.runtime.lastContextUsageEstimate,
-            usageTelemetry: snapshot.runtime.usageTelemetry,
-            conversationCards: snapshot.runtime.conversationCards,
-            awaitingConfirmation: {
-              executionId: snapshot.runtime.awaitingConfirmationExecutionId,
-              message: snapshot.runtime.awaitingConfirmationMessage,
-              cards: snapshot.runtime.awaitingConfirmationUserActionCards,
-            },
-            awaitingInput: {
-              executionId: snapshot.runtime.awaitingInputExecutionId,
-              question: snapshot.runtime.awaitingInputQuestion,
-            },
-          }
-        : null,
-    [activeModule, snapshot]
-  )
-
-  const traceItems = useMemo(() => {
-    if (activeModule !== 'trace') return []
-
-    return [...snapshot.trace]
-      .sort((left, right) => left.timestamp - right.timestamp)
-      .slice(-MAX_DEBUG_LIST_ITEMS)
-      .map((event) => {
-        const meta = getTraceEventMeta(event, locale)
-        return {
-          id: event.id,
-          timestamp: event.timestamp,
-          tone: meta.tone,
-          title: meta.title,
-          content: <DebugJsonBlock value={event} previewLines={4} />,
-        }
-      })
-  }, [activeModule, locale, snapshot.trace])
-
-  const networkEntriesNewestFirst = useMemo(
-    () =>
-      activeModule === 'requests'
-        ? networkEntries.slice().reverse().slice(0, MAX_DEBUG_LIST_ITEMS)
-        : [],
-    [activeModule, networkEntries]
-  )
-
-  const ipcEventsNewestFirst = useMemo(
-    () =>
-      activeModule === 'ipc' ? ipcEvents.slice().reverse().slice(0, MAX_DEBUG_LIST_ITEMS) : [],
-    [activeModule, ipcEvents]
-  )
-
-  const consoleEntriesVisible = useMemo(
-    () =>
-      activeModule === 'console'
-        ? consoleEntries.slice().reverse().slice(0, MAX_DEBUG_LIST_ITEMS)
-        : [],
-    [activeModule, consoleEntries]
-  )
-
-  const logRecordsVisible = useMemo(
-    () =>
-      activeModule === 'logs' ? logRecords.slice().reverse().slice(0, MAX_DEBUG_LIST_ITEMS) : [],
-    [activeModule, logRecords]
-  )
-
-  const tabDefinitions = useMemo((): DebugPanelTabDefinition[] => {
-    const sectionLabel = (moduleId: DebugModuleId): string => {
-      switch (moduleId) {
-        case 'runtime':
-          return t('debug.sections.runtime')
-        case 'prompt':
-          return t('debug.sections.prompt')
-        case 'execution':
-          return t('debug.sections.execution')
-        case 'context':
-          return t('debug.sections.context')
-        case 'tools':
-          return t('debug.sections.tools')
-        case 'trace':
-          return t('debug.sections.trace')
-        case 'ipc':
-          return t('debug.sections.ipc')
-        case 'requests':
-          return t('debug.sections.requests')
-        case 'console':
-          return t('debug.sections.console')
-        case 'logs':
-          return t('debug.sections.logs')
-      }
-    }
-
-    const badgeCounts: Record<DebugModuleId, number> = {
-      runtime: snapshot.isStreaming ? 1 : 0,
-      prompt: snapshot.latestTurnContext?.systemPrompt ? 1 : 0,
-      execution: snapshot.executionTaskCount,
-      context: countContextOsTabItems(
-        locale,
-        lastContextUsageEstimate,
-        contextView,
-        contextViews,
-      ),
-      tools: buildToolItems(snapshot.trace, locale).length,
-      trace: Math.min(snapshot.trace.length, MAX_DEBUG_LIST_ITEMS),
-      ipc: ipcEvents.length,
-      requests: networkEntries.length,
-      console: consoleEntries.length,
-      logs: logRecords.length,
-    }
-
-    return DEBUG_MODULE_ORDER.map((moduleId) => ({
-      id: moduleId,
-      label: sectionLabel(moduleId),
-      badgeCount: badgeCounts[moduleId],
-    }))
-  }, [
-    consoleEntries.length,
-    contextView,
-    contextViews,
-    ipcEvents.length,
-    lastContextUsageEstimate,
-    locale,
-    logRecords.length,
-    networkEntries.length,
-    snapshot,
-    t,
-  ])
-
-  const activeTabPanel = useMemo((): ReactElement => {
-    switch (activeModule) {
-      case 'runtime':
-        return (
-          <>
-            {runtimePayload ? <DebugJsonBlock value={runtimePayload} /> : <DebugEmptyLine />}
-          </>
-        )
-      case 'prompt':
-        return <ChatDebugPromptSection snapshot={snapshot.latestTurnContext} />
-      case 'execution':
-        return <ChatDebugTimeline items={executionItems} />
-      case 'context':
-        return (
-          <ContextOSTabPanel
-            contextView={contextView}
-            contextViews={contextViews}
-            lastContextUsageEstimate={lastContextUsageEstimate}
-          />
-        )
-      case 'tools':
-        return <ChatDebugTimeline items={toolItems} />
-      case 'trace':
-        return !traceItems.length ? <DebugEmptyLine /> : <ChatDebugTimeline items={traceItems} />
-      case 'ipc':
-        return !ipcEvents.length ? (
-          <DebugEmptyLine />
-        ) : (
-          <div className={styles.consoleList}>
-            {!!ipcEventsNewestFirst.length && (
-              <DebugNetworkSubsection title={t('debug.sections.ipcCalls')}>
-                {ipcEventsNewestFirst.map((entry) => (
-                  <DebugIpcRow key={entry.id} entry={entry} locale={locale} />
-                ))}
-              </DebugNetworkSubsection>
-            )}
-          </div>
-        )
-      case 'requests':
-        return !networkEntries.length ? (
-          <DebugEmptyLine />
-        ) : (
-          <div className={styles.consoleList}>
-            {networkEntriesNewestFirst.map((entry) => (
-              <DebugNetworkRow key={entry.id} entry={entry} locale={locale} />
-            ))}
-          </div>
-        )
-      case 'console':
-        return !consoleEntriesVisible.length ? (
-          <DebugEmptyLine />
-        ) : (
-          <div className={styles.consoleList}>
-            {consoleEntriesVisible.map((entry) => (
-              <DebugConsoleRow
-                key={entry.id}
-                primary={entry.message}
-                meta={`${entry.level} · ${formatTraceTimestamp(entry.timestamp, locale)}`}
-                tone={
-                  entry.level === 'error' || entry.level === 'exception'
-                    ? 'error'
-                    : entry.level === 'warn'
-                      ? 'warn'
-                      : 'neutral'
-                }
-              />
-            ))}
-          </div>
-        )
-      case 'logs':
-        return !logRecordsVisible.length ? (
-          <DebugEmptyLine />
-        ) : (
-          <div className={styles.consoleList}>
-            {logRecordsVisible.map((entry) => (
-              <DebugConsoleRow
-                key={entry.id}
-                primary={`${entry.scope} ${entry.message}`}
-                meta={`${entry.level} · ${formatTraceTimestamp(entry.timestamp, locale)}`}
-                detail={entry.detail}
-                tone={
-                  entry.level === 'error' ? 'error' : entry.level === 'warn' ? 'warn' : 'neutral'
-                }
-              />
-            ))}
-          </div>
-        )
-    }
-  }, [
-    activeModule,
-    consoleEntriesVisible,
-    contextView,
-    contextViews,
-    lastContextUsageEstimate,
-    executionItems,
-    ipcEvents.length,
-    ipcEventsNewestFirst,
-    locale,
-    logRecordsVisible,
-    networkEntries.length,
-    networkEntriesNewestFirst,
-    runtimePayload,
-    snapshot,
-    t,
-    toolItems,
-    traceItems,
-  ])
+  const badgeCounts: Record<DebugModuleId, number> = {
+    runtime: snapshot.isStreaming ? 1 : 0,
+    prompt: snapshot.latestRequest ? 1 : 0,
+    context: snapshot.runtime.lastContextUsageEstimate ? 1 : 0,
+    trace: Math.min(snapshot.trace.length, MAX_DEBUG_LIST_ITEMS),
+    ipc: collected.ipcEvents.length,
+    console: collected.consoleEntries.length,
+    logs: collected.logRecords.length,
+  }
+  const tabDefinitions: DebugPanelTabDefinition[] = (
+    Object.keys(DebugModuleLabels) as DebugModuleId[]
+  ).map((moduleId) => ({
+    id: moduleId,
+    label: t(DebugModuleLabels[moduleId]),
+    badgeCount: badgeCounts[moduleId],
+  }))
 
   return (
     <div className={styles.tabLayout}>
       <DebugPanelTabBar
         tabs={tabDefinitions}
         activeTab={activeModule}
-        onTabChange={setActiveModule}
+        onTabChange={onActiveModuleChange}
       />
       <ScrollArea className={styles.tabContentScroll}>
         <div
@@ -393,7 +211,9 @@ export function DebugModuleSections({
           id={`debug-tabpanel-${activeModule}`}
           aria-labelledby={`debug-tab-${activeModule}`}
         >
-          <div className={styles.tabPanel}>{activeTabPanel}</div>
+          <div className={styles.tabPanel}>
+            <DebugModulePanel moduleId={activeModule} snapshot={snapshot} collected={collected} />
+          </div>
         </div>
       </ScrollArea>
     </div>

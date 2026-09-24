@@ -339,20 +339,13 @@ function ChatPage({
     <Suspense fallback={null}>
       <LazyChatDebugPaneSurface
         sessionId={session.id}
-        workspaceRoot={session.rootPath}
-        open={debug.open}
         onOpenChange={debug.onOpenChange}
         onWidthExpandedChange={setDebugPanelWidthExpanded}
         turnContexts={session.turnContexts}
         trace={session.trace}
-        workerThreads={session.workerThreads}
-        executionGraph={session.executionGraph}
         runtime={session.runtime}
         isStreaming={session.isStreaming}
         goalMode={session.goalMode}
-        lastContextUsageEstimate={session.runtime.lastContextUsageEstimate}
-        contextView={session.contextView}
-        contextViews={session.contextViewStore.views}
       />
     </Suspense>
   ))

@@ -22,7 +22,6 @@ function applyAwaitingInputSubmitToSession(
     updatedAt: Date.now(),
     messages: [...session.messages, userMessage],
     isStreaming: true,
-    executionGraph: null,
     runtime: {
       ...session.runtime,
       status: 'running',
@@ -55,7 +54,6 @@ function applySendStartToSession(
     updatedAt: startedAt,
     messages: nextMessages,
     isStreaming: true,
-    executionGraph: null,
     workerThreads: [],
     runtime: {
       ...createRuntimeState(),
@@ -96,7 +94,6 @@ function applyOptimisticUserMessageToSession(
     ...baseSession,
     updatedAt: startedAt,
     isStreaming: true,
-    executionGraph: null,
     workerThreads: [],
     runtime: {
       ...baseSession.runtime,
@@ -198,7 +195,6 @@ function applyConfirmationResolveToSession(session: ChatSession): ChatSession {
     ...session,
     isStreaming: true,
     updatedAt: Date.now(),
-    executionGraph: null,
     runtime: {
       ...session.runtime,
       status: 'running',

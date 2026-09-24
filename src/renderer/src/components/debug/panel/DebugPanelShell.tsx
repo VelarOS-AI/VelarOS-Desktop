@@ -15,7 +15,6 @@ interface DebugPanelShellProps {
   onPanelWidthChange?: (widthPx: number) => void
   onPanelWidthReset?: () => void
   onDownload?: () => void
-  downloadDisabled?: boolean
   onClose?: (open: boolean) => void
   showCloseButton?: boolean
   headerAction?: ReactNode
@@ -28,7 +27,6 @@ export function DebugPanelShell({
   onPanelWidthChange,
   onPanelWidthReset,
   onDownload,
-  downloadDisabled = false,
   onClose,
   showCloseButton = true,
   headerAction,
@@ -90,7 +88,6 @@ export function DebugPanelShell({
                 label={t('debug.downloadModelContext')}
                 size="icon-sm"
                 className={styles.headerButton}
-                disabled={downloadDisabled}
                 onClick={onDownload}
               >
                 <DownloadSimpleIcon size={14} />

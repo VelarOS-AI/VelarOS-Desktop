@@ -136,12 +136,11 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   useEffect(
     () =>
-      registerDebugTracePersistenceSink((sessionId, snapshot) => {
+      registerDebugTracePersistenceSink((sessionId, debugIpcTrace) => {
         updateChatSession(sessionId, (session) => {
           const nextSession: ChatSession = {
             ...session,
-            debugNetworkTrace: snapshot.debugNetworkTrace,
-            debugIpcTrace: snapshot.debugIpcTrace,
+            debugIpcTrace,
             updatedAt: Date.now(),
           }
           persistChatSessionToDiskNow(nextSession)
@@ -557,7 +556,6 @@ function useChat(): UseChatReturn {
     runtime: currentSession.runtime,
     trace: currentSession.trace,
     turnContexts: currentSession.turnContexts,
-    executionGraph: currentSession.executionGraph,
     conversationVersion,
     hasOlderMessages: (currentSession.messagePaging?.loadedFromIndex ?? 0) > 0,
   }

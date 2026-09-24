@@ -1,23 +1,10 @@
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
-import type { DebugIpcTapEvent, DebugNetworkEntry } from './debugTraceTypes'
+import type { DebugIpcTapEvent } from './debugTraceTypes'
 
-interface DebugTracePersistenceSnapshot {
-  debugNetworkTrace: DebugNetworkEntry[]
-  debugIpcTrace: DebugIpcTapEvent[]
-}
+type DebugTracePersistenceSink = (sessionId: string, debugIpcTrace: DebugIpcTapEvent[]) => void
 
-interface DebugTraceStoreSnapshot {
-  network: DebugNetworkEntry[]
-  ipc: DebugIpcTapEvent[]
-}
-
-type DebugTracePersistenceSink = (
-  sessionId: string,
-  snapshot: DebugTracePersistenceSnapshot
-) => void
-
-type DebugTraceSnapshotReader = (sessionId: string) => DebugTraceStoreSnapshot
+type DebugTraceSnapshotReader = (sessionId: string) => DebugIpcTapEvent[]
 
 const PERSIST_DEBOUNCE_MS = 400
 const persistenceTimers = new TimerScope({ name: 'debugTracePersistence' })
@@ -51,13 +38,7 @@ function flushPendingDebugTracePersistence(): void {
   const scopes = [...pendingScopes.values()]
   pendingScopes.clear()
 
-  for (const { sessionId } of scopes) {
-    const traces = snapshotReader(sessionId)
-    sink(sessionId, {
-      debugNetworkTrace: traces.network,
-      debugIpcTrace: traces.ipc,
-    })
-  }
+  for (const { sessionId } of scopes) sink(sessionId, snapshotReader(sessionId))
 }
 
 export function notifyDebugTracePersistence(sessionId: string): void {

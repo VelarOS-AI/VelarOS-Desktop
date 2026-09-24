@@ -71,18 +71,18 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
                 <dd className={styles.networkKvValue}>{t('debug.ipc.directionRendererToMain')}</dd>
               </div>
               <div className={styles.networkKvRow}>
-                <dt className={styles.networkKvKey}>{t('debug.network.duration')}</dt>
+                <dt className={styles.networkKvKey}>{t('debug.ipc.duration')}</dt>
                 <dd className={styles.networkKvValue}>{`${entry.durationMs}ms`}</dd>
               </div>
               <div className={styles.networkKvRow}>
-                <dt className={styles.networkKvKey}>{t('debug.network.startedAt')}</dt>
+                <dt className={styles.networkKvKey}>{t('debug.ipc.startedAt')}</dt>
                 <dd className={styles.networkKvValue}>
                   {formatTraceTimestamp(entry.startedAt, locale)}
                 </dd>
               </div>
               {!!entry.error && (
                 <div className={styles.networkKvRow}>
-                  <dt className={styles.networkKvKey}>{t('debug.network.error')}</dt>
+                  <dt className={styles.networkKvKey}>{t('debug.ipc.error')}</dt>
                   <dd className={styles.networkKvValue}>{entry.error}</dd>
                 </div>
               )}
@@ -93,7 +93,7 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
             <IpcDetailSection title={t('debug.ipc.args')}>
               <pre className={styles.networkBodyPreview}>
                 {entry.argsPreview}
-                {entry.argsTruncated ? `\n${t('debug.network.truncated')}` : ''}
+                {entry.argsTruncated ? `\n${t('debug.ipc.truncated')}` : ''}
               </pre>
             </IpcDetailSection>
           )}
@@ -102,7 +102,7 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
             <IpcDetailSection title={t('debug.ipc.result')}>
               <pre className={styles.networkBodyPreview}>
                 {entry.resultPreview}
-                {entry.resultTruncated ? `\n${t('debug.network.truncated')}` : ''}
+                {entry.resultTruncated ? `\n${t('debug.ipc.truncated')}` : ''}
               </pre>
             </IpcDetailSection>
           ) : (

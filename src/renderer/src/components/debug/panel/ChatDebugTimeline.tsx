@@ -1,16 +1,23 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
-import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
+import { type ChatTraceTone, formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
 import { useI18n } from '@/i18n'
-
-import type { DisclosureItem } from './ChatDebug.shared'
 
 import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 
+interface ChatDebugTimelineItem {
+  id: string
+  timestamp: number
+  tone: ChatTraceTone
+  title: string
+  description?: string
+  content: ReactNode
+}
+
 interface ChatDebugTimelineProps {
-  items: DisclosureItem[]
+  items: ChatDebugTimelineItem[]
 }
 
 export function ChatDebugTimeline({ items }: ChatDebugTimelineProps): ReactElement {

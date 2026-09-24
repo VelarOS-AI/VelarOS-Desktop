@@ -1,23 +1,12 @@
-import { memo, useCallback, useEffect, useMemo } from 'react'
-import type {
-  ChatSessionContextView,
-  StreamExecutionGraphPayload,
-} from '@velaros/ipc/protocol'
+import { memo, useCallback, useEffect } from 'react'
 import { stringifyPretty } from '@velaros-ai/core'
 import type { ReactElement, ReactNode } from 'react'
 
-import type {
-  ChatRuntimeContextUsageEstimate,
-  ChatRuntimeState,
-  ChatTraceEvent,
-  ChatTurnContextSnapshot,
-  ChatWorkerThread,
-} from '@hooks/chat'
+import type { ChatRuntimeState, ChatTraceEvent, ChatTurnContextSnapshot } from '@hooks/chat'
 import {
   useDebugConsoleEntries,
   useDebugIpcTrace,
   useDebugLogRecords,
-  useDebugNetworkTrace,
   useDebugPanelStore,
   useDebugSessionSnapshot,
 } from '@hooks/debug'
@@ -38,15 +27,9 @@ interface ChatDebugPanelProps {
   sessionId: string
   turnContexts: ChatTurnContextSnapshot[]
   trace: ChatTraceEvent[]
-  workerThreads?: ChatWorkerThread[]
-  executionGraph?: LooseOptional<StreamExecutionGraphPayload>
   runtime: ChatRuntimeState
   isStreaming?: boolean
   goalMode?: boolean
-  lastContextUsageEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
-  contextView?: LooseOptional<ChatSessionContextView>
-  contextViews?: ChatSessionContextView[]
-  onRestoreContextView?: (viewId: string) => void | Promise<any>
 }
 
 function buildDownloadFilename(): string {
@@ -64,20 +47,13 @@ export const ChatDebugPanel = memo(
     sessionId,
     turnContexts,
     trace,
-    workerThreads = [],
-    executionGraph = null,
     runtime,
     isStreaming = false,
     goalMode = false,
-    lastContextUsageEstimate = null,
-    contextView = null,
-    contextViews = [],
-    onRestoreContextView,
   }: ChatDebugPanelProps): ReactElement => {
     const { locale } = useI18n()
-    const { activeModule, panelWidthPx, setPanelWidthPx, resetPanelWidthPx } = useDebugPanelStore({
-      sessionId,
-    })
+    const { activeModule, setActiveModule, panelWidthPx, setPanelWidthPx, resetPanelWidthPx } =
+      useDebugPanelStore({ sessionId })
 
     useEffect(() => {
       onWidthExpandedChange?.(isDebugPanelExpandedWidth(panelWidthPx))
@@ -86,58 +62,30 @@ export const ChatDebugPanel = memo(
     const snapshot = useDebugSessionSnapshot({
       turnContexts,
       trace,
-      workerThreads,
-      executionGraph,
       runtime,
       isStreaming,
       goalMode,
     })
-    const networkEntries = useDebugNetworkTrace(open, sessionId)
     const ipcEvents = useDebugIpcTrace(open, sessionId)
     const consoleEntries = useDebugConsoleEntries(open)
     const logRecords = useDebugLogRecords(open)
 
-    const downloadText = useMemo(
-      () =>
-        stringifyPretty(
-          buildStructuredDebugDownloadPackage({
-            locale,
-            sessionId,
-            activeModule,
-            snapshot,
-            lastContextUsageEstimate,
-            contextView,
-            contextViews,
-            debugTraces: {
-              network: networkEntries,
-              ipc: ipcEvents,
-            },
-            consoleEntries,
-            logRecords,
-          })
-        ),
-      [
-        activeModule,
-        consoleEntries,
-        contextView,
-        contextViews,
-        ipcEvents,
-        lastContextUsageEstimate,
-        locale,
-        logRecords,
-        networkEntries,
-        sessionId,
-        snapshot,
-      ]
-    )
-
     const handleDownload = useCallback(() => {
-      if (!downloadText) return
-
-      downloadTextFile(buildDownloadFilename(), downloadText, {
+      const text = stringifyPretty(
+        buildStructuredDebugDownloadPackage({
+          locale,
+          sessionId,
+          activeModule,
+          snapshot,
+          ipcEvents,
+          consoleEntries,
+          logRecords,
+        })
+      )
+      downloadTextFile(buildDownloadFilename(), text, {
         mimeType: 'application/json;charset=utf-8',
       })
-    }, [downloadText])
+    }, [activeModule, consoleEntries, ipcEvents, locale, logRecords, sessionId, snapshot])
 
     return (
       <DebugPanelShell
@@ -146,20 +94,16 @@ export const ChatDebugPanel = memo(
         onPanelWidthChange={setPanelWidthPx}
         onPanelWidthReset={resetPanelWidthPx}
         onDownload={handleDownload}
-        downloadDisabled={!downloadText}
         onClose={onOpenChange}
         showCloseButton={showCloseButton}
         headerAction={headerAction}
       >
         {open && (
           <DebugModuleSections
-            sessionId={sessionId}
+            activeModule={activeModule}
+            onActiveModuleChange={setActiveModule}
             snapshot={snapshot}
-            lastContextUsageEstimate={lastContextUsageEstimate}
-            contextView={contextView}
-            contextViews={contextViews}
-            onRestoreContextView={onRestoreContextView}
-            collectorsEnabled
+            collected={{ ipcEvents, consoleEntries, logRecords }}
           />
         )}
       </DebugPanelShell>

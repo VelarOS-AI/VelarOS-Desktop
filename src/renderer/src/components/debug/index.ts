@@ -1,6 +1,1 @@
 export * from './panel/ChatDebugPanel'
-export * from './panel/DebugJsonBlock'
-export * from './panel/DebugModuleSections'
-export * from './panel/DebugPanelShell'
-export * from './panel/DebugPanelTabBar'
-export * from './panel/DebugSectionAccordion'

@@ -1,6 +1,5 @@
 export * from './ChatContextUsageIndicator'
 export * from './ChatWindow'
-export * from './panes/ChatDebugPane'
 export * from './panes/ChatLandingPane'
 export * from './panes/EmptyState'
 export * from '@/features/browser/chrome/BrowserHeaderControls'

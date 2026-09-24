@@ -18,7 +18,6 @@ import type {
   StreamContextUsageLedgerEntry,
   StreamContextUsagePressureKind,
   StreamContextUsageZoneDiagnostic,
-  StreamExecutionGraphPayload,
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
   StreamVerificationSummary,
@@ -35,7 +34,7 @@ import type {
   ProductConversationMessage,
   ProductConversationProjectAutoApprovalNotice,
 } from '@shared/conversation/ProductConversation'
-import type { DebugIpcTapEvent, DebugNetworkEntry } from '@hooks/debug/debugTraceTypes'
+import type { DebugIpcTapEvent } from '@hooks/debug/debugTraceTypes'
 
 export type ChatMessage = ProductConversationMessage
 
@@ -311,9 +310,7 @@ export interface ChatSession {
   contextViewStore: ChatSessionContextViewStore
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
-  debugNetworkTrace: DebugNetworkEntry[]
   debugIpcTrace: DebugIpcTapEvent[]
-  executionGraph: Nullable<StreamExecutionGraphPayload>
   workerThreads: ChatWorkerThread[]
   /** 线性主线 id，仍用于持久化 timeline key 与分页加载。 */
   activeBranchId: string
@@ -388,7 +385,6 @@ export interface QueuedChatSubmission {
 export type StoredChatSession = Omit<
   ChatSession,
   | 'turnContexts'
-  | 'executionGraph'
   | 'workerThreads'
   | 'goalMode'
   | 'planMode'
@@ -401,7 +397,6 @@ export type StoredChatSession = Omit<
   executionModes: ExecutionModeId[]
   promptFeatures: ChatPromptFeatureId[]
   turnContexts?: ChatTurnContextSnapshot[]
-  debugNetworkTrace?: DebugNetworkEntry[]
   debugIpcTrace?: DebugIpcTapEvent[]
   workerThreads?: ChatWorkerThread[]
 }

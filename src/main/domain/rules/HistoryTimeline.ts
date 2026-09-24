@@ -194,8 +194,8 @@ export function shouldIgnoreDestructiveEmptySave(
 }
 
 /**
- * 写入 manifest 前 strip 内联 messages/messagePaging/executionGraph，
- * 这些字段只存在于 chunk 文件与 rehydrate 后的 renderer 视图。
+ * 写入 manifest 前 strip 内联 messages/messagePaging，这些字段只存在于 chunk 文件与 rehydrate 后的
+ * renderer 视图；旧版本落过的执行图与子线程也一并去掉。
  */
 export function stripMessagesFromSession(session: Record<string, any>): Record<string, any> {
   const {
@@ -211,7 +211,6 @@ export function stripMessagesFromSession(session: Record<string, any>): Record<s
     headSnapshot: null,
     messages: [],
     messagePaging: null,
-    executionGraph: null,
   }
 }
 

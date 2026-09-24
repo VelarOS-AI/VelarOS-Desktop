@@ -795,9 +795,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     selectedProvider: restoredConversationBackend.selectedProvider,
     selectedModel: restoredConversationBackend.selectedModel,
     turnContexts: stored.turnContexts ?? [],
-    debugNetworkTrace: isArray(stored.debugNetworkTrace) ? stored.debugNetworkTrace : [],
     debugIpcTrace: isArray(stored.debugIpcTrace) ? stored.debugIpcTrace : [],
-    executionGraph: null,
     nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(stored.nextStepSuggestionCache),
     workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
     rootPath: normalizeProjectRef(stored.rootPath),
@@ -823,7 +821,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
 
 export function serializeSessionForDisk(session: ChatSession): string {
   const {
-    executionGraph: _executionGraph,
     // 执行模式轴只按 `executionModes: ExecutionModeId[]` 落盘。
     goalMode: _goalMode,
     planMode: _planMode,
@@ -1545,7 +1542,6 @@ function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<s
     ...sessionMetadata,
     messages: [],
     messagePaging: null,
-    executionGraph: null,
   }
 }
 

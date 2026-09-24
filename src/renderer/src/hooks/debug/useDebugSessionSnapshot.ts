@@ -1,59 +1,39 @@
 import { useMemo } from 'react'
-import type { StreamExecutionGraphPayload } from '@velaros/ipc/protocol'
-import { last, toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/core'
 
-import type {
-  ChatRuntimeState,
-  ChatTraceEvent,
-  ChatTurnContextSnapshot,
-  ChatWorkerThread,
-} from '@hooks/chat'
+import type { ChatRuntimeState, ChatTraceEvent, ChatTurnContextSnapshot } from '@hooks/chat'
 
 interface DebugSessionSnapshotInput {
   turnContexts: ChatTurnContextSnapshot[]
-  executionGraph: Nullable<StreamExecutionGraphPayload>
   trace: ChatTraceEvent[]
-  workerThreads: ChatWorkerThread[]
   runtime: ChatRuntimeState
   isStreaming: boolean
   goalMode: boolean
 }
 
 export interface DebugSessionSnapshot extends DebugSessionSnapshotInput {
-  latestTurnContext: Nullable<ChatTurnContextSnapshot>
-  toolTraceCount: number
-  executionTaskCount: number
-  workerThreadCount: number
-  workerThreadMessageCount: number
+  /** 最近一次封存的模型请求；升级前的会话只有旧内核的回合上下文，没有这一项。 */
+  latestRequest: Nullable<NonNullable<ChatTurnContextSnapshot['requestSnapshot']>>
 }
 
-function resolveLatestTurnContextForPrompt(
-  turnContexts: ChatTurnContextSnapshot[]
-): Nullable<ChatTurnContextSnapshot> {
-  for (let index = turnContexts.length - 1; index >= 0; index -= 1) {
-    const snapshot = turnContexts[index]
-    if (snapshot.systemPrompt?.trim()) return snapshot
-  }
-
-  return toNullable(last(turnContexts))
-}
-
-export function useDebugSessionSnapshot(input: DebugSessionSnapshotInput): DebugSessionSnapshot {
-  return useMemo(() => {
-    const latestTurnContext = resolveLatestTurnContextForPrompt(input.turnContexts)
-
-    return {
-      ...input,
-      latestTurnContext,
-      toolTraceCount: input.trace.filter(
-        (event) => event.kind === 'tool-start' || event.kind === 'tool-finish'
-      ).length,
-      executionTaskCount: input.executionGraph?.tasks.length ?? 0,
-      workerThreadCount: input.workerThreads.length,
-      workerThreadMessageCount: input.workerThreads.reduce(
-        (total, thread) => total + thread.messages.length,
-        0
+export function useDebugSessionSnapshot({
+  turnContexts,
+  trace,
+  runtime,
+  isStreaming,
+  goalMode,
+}: DebugSessionSnapshotInput): DebugSessionSnapshot {
+  return useMemo(
+    () => ({
+      turnContexts,
+      trace,
+      runtime,
+      isStreaming,
+      goalMode,
+      latestRequest: toNullable(
+        turnContexts.findLast((context) => !!context.requestSnapshot)?.requestSnapshot
       ),
-    }
-  }, [input])
+    }),
+    [goalMode, isStreaming, runtime, trace, turnContexts]
+  )
 }
