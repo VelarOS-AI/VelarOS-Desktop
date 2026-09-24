@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
@@ -41,6 +41,10 @@ before(async () => {
   await writeFile(join(workspace, 'outside.txt'), 'outside\n')
   await symlink(join(workspace, 'outside.txt'), join(root, 'outside-link'))
   await symlink(join(root, 'src'), join(root, 'src-link'))
+  await mkdir(join(root, 'odd', 'locked'), { recursive: true })
+  await writeFile(join(root, 'odd', 'locked', 'secret.txt'), 'locked\n')
+  await chmod(join(root, 'odd', 'locked'), 0o000)
+  await symlink(join(root, 'missing-target'), join(root, 'odd', 'dangling-link'))
   browser = new ProjectFileBrowser(
     { hasKnownUserRoot: (sessionId, path) => sessionId === SessionId && path === root },
     createLocalFileSearch()
@@ -48,6 +52,7 @@ before(async () => {
 })
 
 after(async () => {
+  await chmod(join(root, 'odd', 'locked'), 0o755)
   await rm(workspace, { recursive: true, force: true })
 })
 
@@ -83,6 +88,7 @@ describe('project file browser — listing', () => {
         ['dist', 'directory', true],
         ['dotted', 'directory', false],
         ['empty', 'directory', false],
+        ['odd', 'directory', false],
         ['src', 'directory', false],
         ['src-link', 'directory', false],
         ['debug.log', 'file', true],
@@ -101,6 +107,19 @@ describe('project file browser — listing', () => {
     assert.equal(hasChildren.src, true)
     assert.equal(hasChildren.empty, false)
     assert.equal(hasChildren.dotted, false)
+  })
+
+  test('skips a dangling symlink and treats an unreadable directory as empty', async () => {
+    const listing = await browser.listDirectory({
+      sessionId: SessionId,
+      projectRoot: root,
+      path: 'odd',
+    })
+
+    assert.deepEqual(
+      listing.entries.map((entry) => [entry.name, entry.hasChildren]),
+      [['locked', false]]
+    )
   })
 
   test('includes hidden entries only on request and never the repository internals', async () => {

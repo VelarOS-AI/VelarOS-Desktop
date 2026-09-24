@@ -47,6 +47,22 @@ export function compareProjectEntries(
   return leftName.localeCompare(rightName)
 }
 
+/** 读不了的条目：断掉或绕成环的符号链接、没有权限、途中被删或换成了文件。列目录时跳过，别的错误照抛。 */
+const UnreadableEntryErrorCodes: ReadonlySet<string> = new Set([
+  'ENOENT',
+  'ENOTDIR',
+  'ELOOP',
+  'EACCES',
+  'EPERM',
+])
+
+export function isUnreadableProjectEntry(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    UnreadableEntryErrorCodes.has((error as NodeJS.ErrnoException).code ?? '')
+  )
+}
+
 /** 版本库内部不列；隐藏项只在请求要时列。 */
 export function isListedProjectEntry(name: string, includeHidden: boolean): boolean {
   return name !== '.git' && (includeHidden || !name.startsWith('.'))

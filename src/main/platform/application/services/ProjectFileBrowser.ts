@@ -25,6 +25,7 @@ import {
   clampProjectFileLimit,
   compareProjectEntries,
   isListedProjectEntry,
+  isUnreadableProjectEntry,
   ProjectFileLimits,
   toProjectRelativePath,
 } from '../../domain/rules/ProjectFilesRules'
@@ -273,7 +274,7 @@ export class ProjectFileBrowser implements ProjectFileBrowserApi {
     }
   }
 
-  /** 普通条目不逐个 stat（打开文件时才给精确信息）；符号链接解开后看它指向什么。 */
+  /** 普通条目不逐个 stat（打开文件时才给精确信息）；符号链接解开后看它指向什么，断链不列。 */
   private async resolveEntryTarget(
     root: string,
     requested: string,
@@ -290,7 +291,10 @@ export class ProjectFileBrowser implements ProjectFileBrowserApi {
       return { real: requested, isDirectory: entry.isDirectory(), size: null, modifiedAt: null }
     if (!entry.isSymbolicLink()) return null
 
-    const real = await realpath(requested).catch(() => null)
+    const real = await realpath(requested).catch((error: unknown) => {
+      if (isUnreadableProjectEntry(error)) return null
+      throw error
+    })
     if (!real || !isSameOrChild(root, real)) return null
     const stats = await stat(real)
     if (!stats.isDirectory() && !stats.isFile()) return null
@@ -302,16 +306,22 @@ export class ProjectFileBrowser implements ProjectFileBrowserApi {
     }
   }
 
-  /** 子目录里有没有会被列出的条目；读不了的目录当作没有。 */
+  /**
+   * 子目录里有没有会被列出的条目；读不了的目录当作没有。读不了的错误有的在打开时就报，有的
+   * 要到第一次读才报（Bun 的 opendir 是惰性的），所以整段读取一起兜。
+   */
   private async hasListedChildren(
     directory: string,
     context: DirectoryListingContext
   ): Promise<boolean> {
-    const handle = await opendir(directory).catch(() => null)
-    if (!handle) return false
-    for await (const child of handle) {
-      if (isListedProjectEntry(child.name, context.includeHidden)) return true
+    try {
+      for await (const child of await opendir(directory)) {
+        if (isListedProjectEntry(child.name, context.includeHidden)) return true
+      }
+      return false
+    } catch (error) {
+      if (isUnreadableProjectEntry(error)) return false
+      throw error
     }
-    return false
   }
 }
