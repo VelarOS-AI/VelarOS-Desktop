@@ -30,8 +30,6 @@
     "ExternalAgent_Disconnect",
     "ExternalAgent_GetStatus",
     "ExternalAgent_StartPairing",
-    "MediaGeneration_GetCredentialStatus",
-    "MediaGeneration_SetApiKey",
     "Project_CaptureCheckpoint",
     "Project_CaptureRunChanges",
     "Project_DeleteCheckpoint",
@@ -50,8 +48,6 @@
     "Scheduler_RunNow",
     "Scheduler_TasksChanged",
     "Scheduler_TerminateRun",
-    "Scheduler_UpdateTask",
-    "WebSearch_GetCredentialStatus",
-    "WebSearch_SetApiKey"
+    "Scheduler_UpdateTask"
   ]
 }

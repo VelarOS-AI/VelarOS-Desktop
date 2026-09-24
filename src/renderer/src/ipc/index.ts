@@ -328,11 +328,6 @@ export const rendererIpc = {
     setChatConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config),
     getModSettings: () => invokeIpc(IpcChannel.Config_GetModSettings),
     patchModSettings: (request) => invokeIpc(IpcChannel.Config_PatchModSettings, request),
-    getWebSearchCredentialStatus: () => invokeIpc(IpcChannel.WebSearch_GetCredentialStatus),
-    setWebSearchApiKey: (request) => invokeIpc(IpcChannel.WebSearch_SetApiKey, request),
-    getMediaGenerationCredentialStatus: (request) =>
-      invokeIpc(IpcChannel.MediaGeneration_GetCredentialStatus, request),
-    setMediaGenerationApiKey: (request) => invokeIpc(IpcChannel.MediaGeneration_SetApiKey, request),
     listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
     installAppResourcePlugin: (request) =>
       invokeIpc(IpcChannel.System_InstallAppResourcePlugin, request),

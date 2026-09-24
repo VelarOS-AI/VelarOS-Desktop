@@ -172,11 +172,6 @@ import type {
   ExternalAgentBridgeStatus,
 } from './externalAgentContracts'
 import type {
-  MediaGenerationCredentialStatus,
-  MediaGenerationCredentialStatusRequest,
-  MediaGenerationSetApiKeyRequest,
-} from './mediaGenerationContracts'
-import type {
   DesktopProjectCheckpointCaptureRequest,
   DesktopProjectCheckpointCaptureResult,
   DesktopProjectCheckpointDeleteRequest,
@@ -197,7 +192,6 @@ import type {
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
 } from './projectWorkspace'
-import type { WebSearchCredentialStatus, WebSearchSetApiKeyRequest } from './webSearchContracts'
 
 export interface RendererIpcMethodTable {
   probeAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
@@ -375,12 +369,6 @@ export interface RendererIpcMethodTable {
   getModSettings: () => Promise<Result<ModSettingsValuesByMod>>
   /** 只合并进一个 mod 的分片，回写后的全量视图当返回值，免二次拉取。 */
   patchModSettings: (request: ModSettingsPatchRequest) => Promise<Result<ModSettingsValuesByMod>>
-  getWebSearchCredentialStatus: () => Promise<Result<WebSearchCredentialStatus>>
-  setWebSearchApiKey: (request: WebSearchSetApiKeyRequest) => Promise<Result<void>>
-  getMediaGenerationCredentialStatus: (
-    request: MediaGenerationCredentialStatusRequest
-  ) => Promise<Result<MediaGenerationCredentialStatus>>
-  setMediaGenerationApiKey: (request: MediaGenerationSetApiKeyRequest) => Promise<Result<void>>
 
   // Scheduler（定时任务）
   listScheduledTasks: () => Promise<Result<ScheduledTask[]>>
@@ -761,10 +749,6 @@ export interface RendererIpcApi {
     | 'setChatConfig'
     | 'getModSettings'
     | 'patchModSettings'
-    | 'getWebSearchCredentialStatus'
-    | 'setWebSearchApiKey'
-    | 'getMediaGenerationCredentialStatus'
-    | 'setMediaGenerationApiKey'
     | 'listAppResourcePlugins'
     | 'installAppResourcePlugin'
     | 'setAppResourcePluginEnabled'

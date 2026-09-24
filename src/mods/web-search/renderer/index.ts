@@ -1,1 +1,0 @@
-export { WebSearchRendererContribution } from './contribution'

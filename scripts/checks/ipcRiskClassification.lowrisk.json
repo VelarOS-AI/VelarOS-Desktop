@@ -56,7 +56,6 @@
     "Desktop_GetSpaceOverview": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Development_GetWorkspaceRoot": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Execution_HasPendingInteraction": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "MediaGeneration_GetCredentialStatus": "存量：已登记 zod 参数 schema，参数面已收窄；门禁引入时冻结为低危。",
     "Model_ListProviderModels": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Model_ValidateProviderRuntime": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Onboarding_GuideResult": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
@@ -80,8 +79,6 @@
     "System_RequestNotificationPermission": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "System_SetAppResourcePluginEnabled": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "VelarHooks_InvokeCommand": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "VelarHooks_ListEvents": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "WebSearch_GetCredentialStatus": "存量：已登记 zod 参数 schema，参数面已收窄；门禁引入时冻结为低危。",
-    "WebSearch_SetApiKey": "存量：已登记 zod 参数 schema，参数面已收窄；门禁引入时冻结为低危。"
+    "VelarHooks_ListEvents": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。"
   }
 }

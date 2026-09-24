@@ -35,9 +35,9 @@
 > 只做产品装配。模块 Host 不拥有领域 manifest 或 extension API。
 
 > **Desktop 实施基线**：官方 Mod 源码闭集是 `system`、`project`、`browser`、
-> `memory`、`web-search`、`office`、`scheduled-tasks`、`flagged-tasks`。
+> `memory`、`office`、`scheduled-tasks`、`flagged-tasks`。
 > 每个目录都强制持有 identity / manifest / main / renderer
-> 三个注册点，空轴也明确注册，不以特殊 import 替代。Memory、Web Search 与 Scheduled
+> 三个注册点，空轴也明确注册，不以特殊 import 替代。Memory 与 Scheduled
 > Tasks 的 tools / toolCategories / skills 由 manifest 声明并由 bindings 绑定；Office 同时
 > 贡献 tools 与 `codeViewerPreviewRenderers`。Computer Use 的工具、权限和平台 runtime 统一归属
 > `computeruse` 插件。Flagged Tasks 拥有 `task:flag`、问题账本服务、IPC

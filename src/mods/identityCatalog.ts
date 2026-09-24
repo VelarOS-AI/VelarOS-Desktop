@@ -1,11 +1,8 @@
 import { BrowserModId } from './browser/identity'
-import { ImageGenerationModId } from './image-generation/identity'
 import { MemoryModId } from './memory/identity'
 import { OfficeModId } from './office/identity'
 import { ProjectModId } from './project/identity'
 import { SystemModId } from './system/identity'
-import { VideoGenerationModId } from './video-generation/identity'
-import { WebSearchModId } from './web-search/identity'
 
 /**
  * renderer/main 都可读取的纯身份目录。
@@ -19,9 +16,6 @@ export const DesktopOfficialModIds = Object.freeze([
   BrowserModId,
   MemoryModId,
   OfficeModId,
-  WebSearchModId,
-  ImageGenerationModId,
-  VideoGenerationModId,
 ] as const)
 
 /**

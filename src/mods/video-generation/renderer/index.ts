@@ -1,1 +1,0 @@
-export { VideoGenerationRendererContribution } from './contribution'

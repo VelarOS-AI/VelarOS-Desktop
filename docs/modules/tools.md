@@ -33,7 +33,6 @@ Agent Mod Loader 生成一份原子的 `AgentModSurfaceSnapshot`。同一 genera
 | Browser 会话与自动化 | `@velaros-ai/browser` | `browser:*` |
 | Office 文档语义 | `@velaros-ai/office` | `office:*` |
 | Computer Use | `@velaros-ai/computer` | `computer:*` |
-| 联网检索 | `src/mods/web-search/main/tools/**` | `web:search` / `web:read` |
 | Memory / Knowledge | `@velaros-ai/memory` | `memory:*` / `knowledge:*` |
 | Scheduled Tasks | `src/mods/scheduled-tasks/main/tools/**` | `schedule:*` |
 | Flagged Tasks | `src/mods/flagged-tasks/main/tools/**` | `task:flag` |

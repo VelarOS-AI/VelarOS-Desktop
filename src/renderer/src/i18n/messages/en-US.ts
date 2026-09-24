@@ -1105,69 +1105,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     productAnalyticsNoticeDecline: 'Decline',
     productAnalyticsNoticeAllow: 'Allow',
     advancedRuntimeLabel: 'Advanced runtime',
-    webSearchTitle: 'Web Search',
-    webSearchDescription:
-      'A user-managed Mod for web search and source reading. Changes save automatically; each provider key is encrypted separately and never returned to this page.',
-    webSearchProviderTitle: 'Search provider',
-    webSearchProviderDescription:
-      'Choose a supported service. Endpoints are fixed to the official APIs; custom providers are not accepted.',
-    webSearchApiKeyConfiguredDescription:
-      '{provider} key is stored securely. Enter a replacement to update it automatically.',
-    webSearchApiKeyDescription:
-      '{provider} key is encrypted in the main process and saved automatically after you stop typing.',
-    webSearchApiKeyConfiguredPlaceholder: '•••••••• (configured)',
-    webSearchApiKeyPlaceholder: 'Enter a {provider} API key',
-    webSearchSecureStorageUnavailable: 'Local credential storage is unavailable',
-    webSearchClearAction: 'Clear',
-    webSearchApiKeySaved: '{provider} API key saved securely.',
-    webSearchApiKeyCleared: '{provider} API key cleared.',
-    webSearchDepthTitle: 'Search depth',
-    webSearchDepthDescription:
-      'For Tavily and Exa, Automatic retries with the deeper mode when the fast mode returns no results.',
-    webSearchDepthAuto: 'Automatic',
-    webSearchMaxResultsTitle: 'Default result count',
-    webSearchMaxResultsDescription:
-      'Used when the tool call omits max_results. Allowed range: 1–8.',
-    webSearchIncludeAnswerTitle: 'Generate answer summary',
-    webSearchIncludeAnswerDescription:
-      'Ask Tavily to return a concise answer derived from the search results.',
-    webSearchAutoSaving: 'Saving automatically…',
-    webSearchAutoSaved: 'Saved automatically',
-    imageGenerationTitle: 'Image Generation',
-    imageGenerationDescription:
-      'A user-managed image generation Mod for OpenAI, Google Gemini, Runway, and Stability AI. Parameters and keys save automatically.',
-    videoGenerationTitle: 'Video Generation',
-    videoGenerationDescription:
-      'A user-managed short-video Mod for Google Veo and Runway. Completed videos open in the system player from chat.',
-    mediaGenerationProviderTitle: 'Generation provider',
-    mediaGenerationProviderDescription:
-      'Only listed official service endpoints are used. Custom URLs and arbitrary model IDs are not accepted.',
-    mediaGenerationApiKeyConfigured:
-      '{provider} key is stored securely. Enter a replacement to update it automatically.',
-    mediaGenerationApiKeyDescription:
-      '{provider} key is encrypted in the main process and saved after you stop typing.',
-    mediaGenerationApiKeyConfiguredPlaceholder: '•••••••• (configured)',
-    mediaGenerationApiKeyPlaceholder: 'Enter a {provider} API key',
-    mediaGenerationSecureStorageUnavailable: 'Local credential storage is unavailable',
-    mediaGenerationClearAction: 'Clear',
-    mediaGenerationApiKeySaved: 'API key saved securely.',
-    mediaGenerationApiKeyCleared: 'API key cleared.',
-    mediaGenerationAspectRatioTitle: 'Default aspect ratio',
-    mediaGenerationAspectRatioDescription:
-      'Used when the tool omits a ratio and mapped to a provider-supported safe size.',
-    imageGenerationQualityTitle: 'Default quality',
-    imageGenerationQualityDescription:
-      'Higher quality usually takes longer and may increase provider cost.',
-    imageGenerationQualityStandard: 'Standard',
-    imageGenerationQualityHigh: 'High',
-    videoGenerationDurationTitle: 'Default duration',
-    videoGenerationDurationDescription:
-      'Only stable short-video durations supported by the selected provider are shown.',
-    videoGenerationResolutionTitle: 'Default resolution',
-    videoGenerationResolutionDescription:
-      'Higher resolution usually takes longer; actual availability still depends on the provider account.',
-    mediaGenerationAutoSaving: 'Saving automatically…',
-    mediaGenerationAutoSaved: 'Saved automatically',
     memoryTitle: 'Memory',
     memoryDescription:
       'The model saves what it should remember across conversations as memories: each project keeps its own, and system conversations share one. At the start of every turn the model sees the memory index for its scope.',

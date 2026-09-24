@@ -130,12 +130,6 @@ export enum IpcChannel {
   // 免得两个 mod 的写入互相覆盖（chat/system 那种整块替换在这里会丢别人的值）。
   Config_GetModSettings = 'config:get-mod-settings',
   Config_PatchModSettings = 'config:patch-mod-settings',
-  // 联网搜索 Mod 的安全凭据面；普通参数仍走 config:*-mod-settings 单源。
-  WebSearch_GetCredentialStatus = 'web-search:get-credential-status',
-  WebSearch_SetApiKey = 'web-search:set-api-key',
-  // 图片/视频生成 Mod 共用一条窄凭据面；kind + 固定 provider 闭集由主进程交叉校验。
-  MediaGeneration_GetCredentialStatus = 'media-generation:get-credential-status',
-  MediaGeneration_SetApiKey = 'media-generation:set-api-key',
   /**
    * 主进程侧改了配置后的失效通知（renderer 收到即重读）。
    *

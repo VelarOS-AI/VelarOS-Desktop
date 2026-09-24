@@ -21,8 +21,8 @@ security/storage、资源插件安装器、Mod Loader 与共享 CLI 进程端口
 官方可安装 Mod，正式发行默认不携带。Shell 与 Host 必须能在 Scheduled Tasks contribution 为空或
 未激活时正常工作，不能通过静态直连把它重新变成隐式内置能力。
 
-官方 Mod 闭集为 `system / project / browser / memory / web-search / office /
-scheduled-tasks / flagged-tasks / image-generation / video-generation`，以 `identityCatalog.ts` 为单源。Memory、Web Search、Office 与 Flagged Tasks
+官方 Mod 闭集为 `system / project / browser / memory / office / scheduled-tasks / flagged-tasks`，
+以 `identityCatalog.ts` 为单源（联网搜索与图片/视频生成已下线）。Memory、Office 与 Flagged Tasks
 是标准能力 Mod。Computer Use 完整归属 `computeruse` 插件：插件启用后
 统一注册工具、类别、系统权限和平台 runtime，不再保留 Mod 身份。Flagged Tasks
 拥有 `task:flag`、问题账本、对应 IPC 与 `flaggedTaskSuggestion` 对话建议卡（不是待办/定时任务）。它只接入既有 Host 主链与公共端口，不拥有 Agent、Kernel
@@ -59,7 +59,6 @@ src/renderer/src + src/main + preload = Desktop 产品壳；shared contracts 被
 | `src/main/platform/bootstrap/assembly/`                                                        | `Composition.ts` 与同目录的装配文件                                                | 主进程对象图、runtime/service/store/provider 装配                                                                  | 业务规则、工具 schema                                |
 | `src/mods/<id>/`                                                                               | `identity.ts`、`manifest.ts`、`main/contribution.ts`、`renderer/contribution.ts(x)` | Desktop 官方 Mod 的纯身份、bundled manifest/bindings、主进程与 renderer 贡献                                       | Host 基础设施、特殊装载旁路                          |
 | `src/mods/memory/`                                                                             | `manifest.ts`、`main/Runtime.ts`、`renderer/contribution.tsx`                       | 长期记忆/Knowledge 工具与 Skill 绑定、Desktop adapter、记忆设置贡献                                                | Agent loop、通用存储引擎                             |
-| `src/mods/web-search/`                                                                         | `manifest.ts`、`main/runtime/**`、`renderer/contribution.tsx`                       | `web:search` / `web:read`、联网研究 Skill 与 provider/endpoint/key 设置                                            | Host 网络政策、通用密钥基建                          |
 | `src/mods/office/`                                                                             | `manifest.ts`、`main/tools/**`、`renderer/code-viewer/**`                           | Office 工具、类别、权限与 `codeViewerPreviewRenderers` 贡献                                                        | 文件查看器基建、静态格式特判                         |
 | `src/plugins/computeruse/`                                                                     | `main/ComputerUsePluginToolProvider.ts`、`main/{tools,runtime}/**`                  | Computer Use 工具注册、系统权限与 runtime readiness                                                                | Mod 身份、第二个启停入口                             |
 | `src/mods/flagged-tasks/`                                                                      | `manifest.ts`、`main/{runtime,storage,tools}/**`、`renderer/**`                     | `task:flag`、问题账本服务、Flagged Task IPC 与 `flaggedTaskSuggestion` 对话建议卡                                  | Agent/chat 主链、通用数据库基建                      |
@@ -189,7 +188,6 @@ generic 工具实体位于 `packages/agent/src/tool-library/**`（实体在 `bui
 | computer-control                           | `src/plugins/computeruse/main/**` 适配 `packages/computer/src/tools/**`；插件启用后注册并受系统权限/会话能力门控                                                                                         |
 | memory / recall                            | `src/mods/memory/manifest.ts` + `bindings` 注册 `packages/memory/src/**`                                                                                                                                 |
 | knowledge                                  | `packages/memory/src/knowledge/**`                                                                                                                                                                       |
-| web                                        | `src/mods/web-search/main/tools/**`（`web:search` / `web:read`）                                                                                                                                         |
 | office                                     | `src/mods/office/main/tools/**` 适配 `packages/office/src/**`                                                                                                                                            |
 | scheduling                                 | `src/mods/scheduled-tasks/main/tools/**`（正式发行默认不携带）                                                                                                                                           |
 | flagged tasks                              | `src/mods/flagged-tasks/main/tools/**`（`task:flag`；账本与决策闭环由同 Mod runtime/storage/IPC 持有）                                                                                                   |

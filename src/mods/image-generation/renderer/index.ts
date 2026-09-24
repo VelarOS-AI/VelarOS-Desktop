@@ -1,1 +1,0 @@
-export { ImageGenerationRendererContribution } from './contribution'

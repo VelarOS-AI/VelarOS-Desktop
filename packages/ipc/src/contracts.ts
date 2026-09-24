@@ -188,11 +188,6 @@ import type {
   ExternalAgentBridgeStatus,
 } from './externalAgentContracts'
 import type {
-  MediaGenerationCredentialStatus,
-  MediaGenerationCredentialStatusRequest,
-  MediaGenerationSetApiKeyRequest,
-} from './mediaGenerationContracts'
-import type {
   DesktopProjectCheckpointCaptureRequest,
   DesktopProjectCheckpointCaptureResult,
   DesktopProjectCheckpointDeleteRequest,
@@ -213,7 +208,6 @@ import type {
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
 } from './projectWorkspace'
-import type { WebSearchCredentialStatus, WebSearchSetApiKeyRequest } from './webSearchContracts'
 
 export interface IpcRequestContract<Req, Res> {
   request: Req
@@ -503,19 +497,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Config_PatchModSettings]: IpcRequestContract<
     ModSettingsPatchRequest,
     Result<ModSettingsValuesByMod>
-  >
-  [IpcChannel.WebSearch_GetCredentialStatus]: IpcRequestContract<
-    void,
-    Result<WebSearchCredentialStatus>
-  >
-  [IpcChannel.WebSearch_SetApiKey]: IpcRequestContract<WebSearchSetApiKeyRequest, Result<void>>
-  [IpcChannel.MediaGeneration_GetCredentialStatus]: IpcRequestContract<
-    MediaGenerationCredentialStatusRequest,
-    Result<MediaGenerationCredentialStatus>
-  >
-  [IpcChannel.MediaGeneration_SetApiKey]: IpcRequestContract<
-    MediaGenerationSetApiKeyRequest,
-    Result<void>
   >
 
   [IpcChannel.Scheduler_ListTasks]: IpcRequestContract<void, Result<ScheduledTask[]>>
