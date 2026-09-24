@@ -1,4 +1,4 @@
-import { type ReactElement, useState } from 'react'
+import { type ReactElement } from 'react'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import {
   Dialog,
@@ -9,34 +9,16 @@ import {
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useProductAnalyticsNotice } from '@hooks/settings/useProductAnalyticsNotice'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
 import styles from '@styles/components/settings/ProductAnalyticsNoticeDialog.module.css'
 
 export function ProductAnalyticsNoticeDialog(): ReactElement | null {
   const { t } = useStableGlobalMessageTranslate()
-  const { config, setConfig } = useAppConfig().advancedRuntime
-  const [pending, setPending] = useState(false)
-  const open =
-    config.productAnalyticsEnabled &&
-    config.productAnalyticsNoticeRequired &&
-    !config.productAnalyticsNoticeResolved
+  const { open, pending, resolve } = useProductAnalyticsNotice()
 
   if (!open) return null
-
-  const resolve = async (decision: 'allowed' | 'declined'): Promise<void> => {
-    if (pending) return
-    setPending(true)
-    const result = await setConfig({
-      productAnalyticsEnabled: decision === 'allowed',
-      productAnalyticsNoticeRequired: false,
-      productAnalyticsNoticeResolved: true,
-      productAnalyticsConsentDecision: decision,
-      productAnalyticsConsentReceiptRecorded: false,
-    })
-    if (!result.ok) setPending(false)
-  }
 
   return (
     <Dialog open>
