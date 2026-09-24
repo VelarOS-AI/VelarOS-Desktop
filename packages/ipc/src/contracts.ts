@@ -146,9 +146,6 @@ import type {
   DesktopSpaceOverview,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
-  FlaggedTaskChangedEvent,
-  FlaggedTaskDetail,
-  FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
   ModSettingsPatchRequest,
@@ -341,35 +338,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_GenerateSuggestions]: IpcRequestContract<
     DesktopChatGenerateSuggestionsRequest,
     Result<DesktopChatGenerateSuggestionsResponse>
-  >
-  [IpcChannel.Chat_FlaggedTaskList]: IpcRequestContract<
-    { sessionId: string },
-    Result<FlaggedTaskRecord[]>
-  >
-  [IpcChannel.Chat_FlaggedTaskListAll]: IpcRequestContract<void, Result<FlaggedTaskRecord[]>>
-  [IpcChannel.Chat_FlaggedTaskListByRoot]: IpcRequestContract<
-    { workspaceRoot: Nullable<string> },
-    Result<FlaggedTaskRecord[]>
-  >
-  [IpcChannel.Chat_FlaggedTaskDetail]: IpcRequestContract<
-    { taskId: string },
-    Result<FlaggedTaskDetail>
-  >
-  [IpcChannel.Chat_FlaggedTaskAccept]: IpcRequestContract<
-    { taskId: string },
-    Result<FlaggedTaskRecord>
-  >
-  [IpcChannel.Chat_FlaggedTaskAcceptMany]: IpcRequestContract<
-    { taskIds: string[] },
-    Result<FlaggedTaskRecord[]>
-  >
-  [IpcChannel.Chat_FlaggedTaskDismiss]: IpcRequestContract<
-    { taskId: string },
-    Result<FlaggedTaskRecord>
-  >
-  [IpcChannel.Chat_FlaggedTaskRestore]: IpcRequestContract<
-    { taskId: string },
-    Result<FlaggedTaskRecord>
   >
   [IpcChannel.Chat_GetStreamSnapshots]: IpcRequestContract<
     ChatStreamSnapshotRequest | undefined,
@@ -745,7 +713,6 @@ export type IpcEventContracts = {
   [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
   [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_WorkingNotesChanged]: IpcEventContract<{ sessionId: string }>
-  [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Browser_SiteChanged]: IpcEventContract<DesktopBrowserSiteChangedEvent>
   [IpcChannel.Browser_ViewportChanged]: IpcEventContract<DesktopBrowserViewportChangedEvent>

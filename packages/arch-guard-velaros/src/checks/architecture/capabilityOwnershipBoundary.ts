@@ -52,22 +52,7 @@ const RetiredRendererBusinessDirectories = [
   'src/renderer/src/utils/browser',
 ] as const
 
-const RetiredMainBusinessFiles = [
-  'src/main/agent/FlaggedTaskIpc.ts',
-  'src/main/agent/FlaggedTaskService.ts',
-  'src/main/bootstrap/composition/flaggedTask.ts',
-  'src/main/storage/agent/FlaggedTaskRepository.ts',
-  'src/main/storage/migrations/Migration002FlaggedTasks.ts',
-  'src/main/tools/collections/builtin/FlagTask.tool.ts',
-  'src/main/tools/computerUseReadiness.ts',
-] as const
-const RetiredFlaggedTasksRendererFiles = [
-  'src/renderer/src/components/chat/conversation/tools/FlaggedTaskSuggestionCard.module.css',
-  'src/renderer/src/components/chat/conversation/tools/FlaggedTaskSuggestionCard.tsx',
-  'src/renderer/src/utils/chat/flaggedTaskStore.ts',
-] as const
-const FlaggedTasksHostImplementationPattern =
-  /\bclass\s+FlaggedTask(?:Ipc|Repository|Service)\b|\bname\s*:\s*['"]task:flag['"]/u
+const RetiredMainBusinessFiles = ['src/main/tools/computerUseReadiness.ts'] as const
 const RetiredRichOutputWebFilePattern =
   /^src\/main\/tools\/collections\/richOutput\/Web[^/]*\.(?:ts|tsx)$/u
 
@@ -143,14 +128,6 @@ const capabilityOwnershipBoundary = defineCheck({
       for (const file of collectFiles(sourceDir, SourceExtensions)) {
         const source = stripCodeComments(context.cache.readSource(file))
         const relativePath = normalizePathSeparators(relative(context.rootDir, file))
-        if (
-          relativePath.startsWith('src/main/') &&
-          FlaggedTasksHostImplementationPattern.test(source)
-        ) {
-          section.add(
-            `${relativePath}: 建议任务工具、账本服务与 IPC 已归 velaros.flagged-tasks Mod；Host 只保留组合端口。`
-          )
-        }
         if (RetiredRichOutputWebFilePattern.test(relativePath)) {
           section.add(`${relativePath}: 旧 Web rich-output 实现已迁入 Mod，不得回流 main tools。`)
         }
@@ -240,13 +217,6 @@ const capabilityOwnershipBoundary = defineCheck({
     for (const retiredFile of RetiredMainBusinessFiles) {
       if (!existsSync(resolve(context.rootDir, retiredFile))) continue
       section.add(`${retiredFile}: 该实现已迁入独立 Mod，不得在 Desktop main Host 中重建。`)
-    }
-
-    for (const retiredFile of RetiredFlaggedTasksRendererFiles) {
-      if (!existsSync(resolve(context.rootDir, retiredFile))) continue
-      section.add(
-        `${retiredFile}: 建议任务对话卡与状态镜像已迁入官方 Mod，不得在 renderer Host 中重建。`
-      )
     }
 
     const modsDirectory = resolve(context.rootDir, 'src/mods')

@@ -131,9 +131,6 @@ import type {
   DesktopProjectRootsChangedEvent,
   DesktopProjectRootScope,
   DesktopSpaceOverview,
-  FlaggedTaskChangedEvent,
-  FlaggedTaskDetail,
-  FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
   ModSettingsPatchRequest,
@@ -247,15 +244,6 @@ export interface RendererIpcMethodTable {
   generateChatSuggestions: (
     request: DesktopChatGenerateSuggestionsRequest
   ) => Promise<Result<DesktopChatGenerateSuggestionsResponse>>
-  listFlaggedTasks: (sessionId: string) => Promise<Result<FlaggedTaskRecord[]>>
-  listAllFlaggedTasks: () => Promise<Result<FlaggedTaskRecord[]>>
-  listFlaggedTasksByRoot: (workspaceRoot: Nullable<string>) => Promise<Result<FlaggedTaskRecord[]>>
-  getFlaggedTaskDetail: (taskId: string) => Promise<Result<FlaggedTaskDetail>>
-  acceptFlaggedTask: (taskId: string) => Promise<Result<FlaggedTaskRecord>>
-  acceptFlaggedTasks: (taskIds: string[]) => Promise<Result<FlaggedTaskRecord[]>>
-  dismissFlaggedTask: (taskId: string) => Promise<Result<FlaggedTaskRecord>>
-  restoreFlaggedTask: (taskId: string) => Promise<Result<FlaggedTaskRecord>>
-  onFlaggedTaskChanged: (cb: (event: FlaggedTaskChangedEvent) => void) => () => void
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
   deleteSessionState: (sessionId: string) => Promise<Result<void>>
   saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
@@ -582,15 +570,6 @@ export interface RendererIpcApi {
     | 'abortChat'
     | 'translateThinking'
     | 'generateChatSuggestions'
-    | 'listFlaggedTasks'
-    | 'listAllFlaggedTasks'
-    | 'listFlaggedTasksByRoot'
-    | 'getFlaggedTaskDetail'
-    | 'acceptFlaggedTask'
-    | 'acceptFlaggedTasks'
-    | 'dismissFlaggedTask'
-    | 'restoreFlaggedTask'
-    | 'onFlaggedTaskChanged'
     | 'saveSessionState'
     | 'deleteSessionState'
     | 'saveSessionStateSync'

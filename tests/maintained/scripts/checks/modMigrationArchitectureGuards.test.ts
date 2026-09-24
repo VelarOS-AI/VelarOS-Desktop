@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url'
 import { definePlugin, runArchGuard, type Check } from '@velaros-ai/arch-guard'
 
 import { toolFileBoundaries } from '../../../../packages/arch-guard-velaros/src/checks/architecture/toolFileBoundaries'
-import { capabilityOwnershipBoundary } from '../../../../packages/arch-guard-velaros/src/checks/architecture/capabilityOwnershipBoundary'
 import { markdownLinkIntegrity } from '../../../../packages/arch-guard-velaros/src/checks/generic/docs/markdownLinkIntegrity'
 import { checkSourceBoundaries } from '../../../../packages/arch-guard-velaros/src/project/architectureSourceChecks.mjs'
 
@@ -285,25 +284,6 @@ describe('Mod migration architecture guard adaptations', () => {
         )
 
         expect(messages).toContainEqual(expect.stringContaining('renderer runtime import cycle'))
-      }
-    )
-  })
-
-  test('rejects Flagged Tasks service, tool and conversation card returning to Host', async () => {
-    await withFixture(
-      {
-        'src/main/agent/FlaggedTaskService.ts': 'export class FlaggedTaskService {}\n',
-        'src/main/tools/collections/builtin/FlagTask.tool.ts':
-          "const tool = { name: 'task:flag' }\n",
-        'src/renderer/src/components/chat/conversation/tools/FlaggedTaskSuggestionCard.tsx':
-          'export function FlaggedTaskSuggestionCard() { return null }\n',
-      },
-      async (repositoryRoot) => {
-        const messages = await runChecks(repositoryRoot, [capabilityOwnershipBoundary])
-        expect(messages).toContainEqual(expect.stringContaining('已归 velaros.flagged-tasks Mod'))
-        expect(messages).toContainEqual(
-          expect.stringContaining('建议任务对话卡与状态镜像已迁入官方 Mod')
-        )
       }
     )
   })
