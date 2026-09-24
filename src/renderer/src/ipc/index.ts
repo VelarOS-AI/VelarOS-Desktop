@@ -353,8 +353,6 @@ export const rendererIpc = {
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),
-    refreshShellEnvironment: () => invokeIpc(IpcChannel.System_RefreshShellEnvironment),
-    installSystemTool: (request) => invokeIpc(IpcChannel.System_InstallTool, request),
     openMicrophoneSettings: () => invokeIpc(IpcChannel.System_OpenMicrophoneSettings),
     getMicrophonePermissionStatus: () => invokeIpc(IpcChannel.System_GetMicrophonePermissionStatus),
     requestMicrophonePermission: () => invokeIpc(IpcChannel.System_RequestMicrophonePermission),

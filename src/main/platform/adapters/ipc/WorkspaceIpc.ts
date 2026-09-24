@@ -1,9 +1,13 @@
 import { IpcChannel } from '@velaros/ipc'
 import { IpcEndpoint, type IpcAdapter } from './'
-import { withResolvedDesktopSession } from '../windows/native'
+import {
+  openPathWithSystemDefault,
+  revealPathInFileManager,
+  withResolvedDesktopSession,
+} from '../windows/native'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 
-/** 会话工作区的根目录与空间切换。 */
+/** 会话工作区的根目录与空间切换，以及按会话解析路径后交给系统打开或定位。 */
 class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly roots: WorkspaceRootServiceApi) {
     super()
@@ -35,6 +39,19 @@ class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
       const { sessionId } = withResolvedDesktopSession(event, request)
       this.roots.setSystemWorkspaceActive(sessionId)
       return this.roots.getOverview(sessionId)
+    })
+    // 相对路径按会话的执行根解析：项目会话落在项目根，系统会话落在系统工作区。
+    this.handleResult(IpcChannel.System_OpenPath, (event, request) => {
+      const normalized = withResolvedDesktopSession(event, request)
+      return openPathWithSystemDefault(
+        this.roots.resolveWorkspaceRootPath(normalized.sessionId, normalized.path)
+      )
+    })
+    this.handleResult(IpcChannel.System_RevealPath, (event, request) => {
+      const normalized = withResolvedDesktopSession(event, request)
+      return revealPathInFileManager(
+        this.roots.resolveWorkspaceRootPath(normalized.sessionId, normalized.path)
+      )
     })
   }
 }

@@ -3,8 +3,6 @@ import { lazy } from 'react'
 import type { DesktopRendererModContribution } from '../../rendererCatalog'
 import { SystemModId } from '../identity'
 
-import { SystemToolInstallSuggestionCard } from './components/chat/SystemToolInstallSuggestionCard'
-
 const LazyChatSystemWorkspaceStage = lazy(async () =>
   import('./features/chat/ChatSystemWorkspaceStage').then((module) => ({
     default: module.ChatSystemWorkspaceStage,
@@ -15,9 +13,7 @@ export const SystemRendererContribution = {
   pages: [],
   settingsSections: [],
   sidebarSlots: [],
-  conversationRenderSlots: {
-    systemToolInstall: ({ block }) => <SystemToolInstallSuggestionCard block={block} />,
-  },
+  conversationRenderSlots: {},
   runtimeProviders: [],
   specialWindows: [],
   brand: [],

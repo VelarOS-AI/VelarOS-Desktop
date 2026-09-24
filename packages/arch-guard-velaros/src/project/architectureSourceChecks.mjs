@@ -128,6 +128,8 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/platform/application/state/SharedCloudAccountStore.ts',
   // 系统机器标识读取由宿主提供，账号存储只接收读取函数。
   'src/main/platform/infrastructure/native/AccountDevice.ts',
+  // 原生宿主适配器：在文件管理器里定位路径前先确认它存在。
+  'src/main/platform/adapters/windows/native.ts',
   // 本机临时目录工厂：宿主选择 OS 目录，语音领域持有任务目录内的读写与回收。
   'src/main/platform/bootstrap/assembly/Services.ts',
   'src/main/platform/infrastructure/resources/AppResourcePluginInstaller.ts',

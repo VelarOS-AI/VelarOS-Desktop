@@ -47,7 +47,12 @@ import type {
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model/contracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
-import type { SystemBackgroundTaskRecord, SystemBackgroundTaskTerminateResult, SystemOpenPathResult, SystemRevealPathResult, SystemShellEnvironmentRefreshResult, SystemToolInstallRequest, SystemToolInstallResult } from './desktopSystemContracts'
+import type {
+  SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateResult,
+  SystemOpenPathResult,
+  SystemRevealPathResult,
+} from './desktopSystemContracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type {
@@ -591,8 +596,6 @@ export interface RendererIpcMethodTable {
   restoreProjectCheckpointPaths: (
     request: DesktopProjectCheckpointPathRestoreRequest
   ) => Promise<Result<DesktopProjectCheckpointPathRestoreResult>>
-  refreshShellEnvironment: () => Promise<Result<SystemShellEnvironmentRefreshResult>>
-  installSystemTool: (request: SystemToolInstallRequest) => Promise<Result<SystemToolInstallResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
   createProjectDirectory: (name: string) => Promise<Result<string>>
   rescanProjectDiscovery: (sessionId?: string) => Promise<Result<DesktopProjectRescanResult>>
@@ -884,8 +887,6 @@ export interface RendererIpcApi {
     | 'onSessionMemoryCaptureChanged'
     | 'listProviderModels'
     | 'validateProviderRuntime'
-    | 'refreshShellEnvironment'
-    | 'installSystemTool'
     | 'openMicrophoneSettings'
     | 'getMicrophonePermissionStatus'
     | 'requestMicrophonePermission'

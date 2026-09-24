@@ -15,6 +15,8 @@ let resolvePermissionSession = () => {
   throw new Error('session test not initialized')
 }
 let openDialog = async () => ({ canceled: true, filePaths: [] })
+const shellCalls = []
+let openPathFailure = ''
 mock.module('electron', () => ({
   ipcMain: native,
   app: { getVersion: () => 'test' },
@@ -26,7 +28,13 @@ mock.module('electron', () => ({
   },
   desktopCapturer: {},
   Notification: {},
-  shell: {},
+  shell: {
+    openPath: async (path) => {
+      shellCalls.push(['openPath', path])
+      return openPathFailure
+    },
+    showItemInFolder: (path) => shellCalls.push(['showItemInFolder', path]),
+  },
   systemPreferences: {},
   BrowserWindow: {
     getAllWindows: () => windows,
@@ -208,7 +216,7 @@ if (process.argv[2] === 'desktop-domains') {
     resolve(root, 'src/main/platform/adapters/ipc/AttachmentIpc.ts')
   )
   const calls = []
-  const service = (prefix) =>
+  const service = (prefix, answers = {}) =>
     new Proxy(
       {},
       {
@@ -216,11 +224,14 @@ if (process.argv[2] === 'desktop-domains') {
           (_target, name) =>
           (...args) => {
             calls.push({ name: `${prefix}.${String(name)}`, args })
-            return { accepted: true }
+            return name in answers ? answers[name](...args) : { accepted: true }
           },
       }
     )
-  const adapters = [createWorkspaceIpc(service('roots')), createAttachmentIpc(service('attachments'))]
+  const roots = service('roots', {
+    resolveWorkspaceRootPath: (_sessionId, path) => resolve(root, path),
+  })
+  const adapters = [createWorkspaceIpc(roots), createAttachmentIpc(service('attachments'))]
   const release = createIpcRegistry({ adapters }).register()
   const expected = [
     'Desktop_GetSpaceOverview',
@@ -228,7 +239,9 @@ if (process.argv[2] === 'desktop-domains') {
     'Project_RemoveRoot',
     'Project_SetActiveRoot',
     'System_DeleteSession',
+    'System_OpenPath',
     'System_ReadLocalAttachmentFile',
+    'System_RevealPath',
     'System_SetSystemWorkspaceActive',
     'System_WriteLocalAttachmentFile',
   ]
@@ -258,6 +271,36 @@ if (process.argv[2] === 'desktop-domains') {
       ['roots.getOverview', ['workspace-member']],
     ]
   )
+  // 路径先按会话解析，再交给系统；打不开和找不到都如实失败。
+  const packagePath = resolve(root, 'package.json')
+  assert.deepEqual(
+    await invoke(IpcChannel.System_OpenPath, { sessionId: 'project-member', path: 'package.json' }),
+    { path: packagePath, opened: true }
+  )
+  assert.deepEqual(calls.at(-1), {
+    name: 'roots.resolveWorkspaceRootPath',
+    args: ['project-member', 'package.json'],
+  })
+  assert.deepEqual(shellCalls.at(-1), ['openPath', packagePath])
+  openPathFailure = 'no application'
+  const unopened = await handlers.get(IpcChannel.System_OpenPath)(trusted, {
+    sessionId: 'project-member',
+    path: 'package.json',
+  })
+  assert.equal(unopened.ok, false)
+  openPathFailure = ''
+  assert.deepEqual(
+    await invoke(IpcChannel.System_RevealPath, { sessionId: 'project-member', path: 'package.json' }),
+    { path: packagePath, revealed: true }
+  )
+  assert.deepEqual(shellCalls.at(-1), ['showItemInFolder', packagePath])
+  const revealsBefore = shellCalls.length
+  const missing = await handlers.get(IpcChannel.System_RevealPath)(trusted, {
+    sessionId: 'project-member',
+    path: 'missing-file.txt',
+  })
+  assert.equal(missing.ok, false)
+  assert.equal(shellCalls.length, revealsBefore)
   const before = calls.length
   const bad = await handlers.get(IpcChannel.System_ReadLocalAttachmentFile)(trusted, {
     sessionId: 'member',

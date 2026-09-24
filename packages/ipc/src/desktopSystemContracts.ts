@@ -77,23 +77,11 @@ export interface SystemCommandOutputCapture {
   error?: string
 }
 
+/** 系统默认应用打开路径的回执；`path` 是按会话解析后的绝对路径。 */
 export interface SystemOpenPathResult {
   path: string
   opened: boolean
-  editor?: SystemDefaultEditorId
-  application?: string
 }
-
-export type SystemDefaultEditorId =
-  | 'velaros-light'
-  | 'system'
-  | 'visual-studio-code'
-  | 'cursor'
-  | 'windsurf'
-  | 'trae'
-  | 'zed'
-  | 'webstorm'
-  | 'sublime-text'
 
 export interface SystemProcessConfinementEvidence {
   mode: SystemProcessConfinementMode
@@ -110,6 +98,7 @@ export type SystemProcessConfinementEnforcement = 'none' | 'partial' | 'full'
 
 export type SystemProcessConfinementBackend = 'none' | 'bubblewrap' | 'seatbelt' | 'host'
 
+/** 在文件管理器中定位路径的回执；`path` 是按会话解析后的绝对路径。 */
 export interface SystemRevealPathResult {
   path: string
   revealed: boolean
@@ -131,27 +120,6 @@ export interface SystemShellRecommendation {
   code: 'INSTALL_GIT_BASH'
   message: string
   url: string
-}
-
-export interface SystemShellEnvironmentRefreshResult {
-  shell: string
-  variableCount: number
-  refreshedAt: number
-  runtime?: SystemShellDescriptor
-  revision?: string
-}
-
-export interface SystemToolInstallRequest {
-  suggestionId: string
-}
-
-export interface SystemToolInstallResult {
-  suggestion: SystemToolInstallSuggestion
-  installCommand: Nullable<string>
-  commandResult: Nullable<SystemCommandResult>
-  installed: boolean
-  path: Nullable<string>
-  message: string
 }
 
 export interface SystemToolInstallSuggestion {

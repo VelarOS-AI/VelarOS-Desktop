@@ -1,6 +1,5 @@
 import { useCallback, useMemo } from 'react'
 import { isFalse, Log, optionalWhen } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { ProjectRootEntry } from '@velaros/ipc'
 import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai/ui/conversation'
@@ -11,6 +10,7 @@ import {
   formatWorkspacePathForDisplay,
   resolveWorkspacePath,
 } from '@utils/workspace/workspacePath.utils'
+import { translateAppErrorMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('chat-message-action-view-model')
@@ -45,7 +45,7 @@ export function useChatMessageActionViewModel({
   sessionId,
   projectRoots,
 }: UseChatMessageActionViewModelOptions): UseChatMessageActionViewModelReturn {
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const actionItems = useMemo(() => extractChatActionItems(message), [message])
   const actionPathCandidates = useMemo(() => {
     const candidates = new Set<string>()
@@ -76,11 +76,11 @@ export function useChatMessageActionViewModel({
     (error: unknown): void => {
       messageLatest.current.open({
         title: tLatest.current('chat.fileChangeOpenErrorTitle'),
-        description: AppError.from(error).message,
+        description: translateAppErrorMessage(locale, error),
         tone: 'error',
       })
     },
-    [messageLatest, tLatest]
+    [locale, messageLatest, tLatest]
   )
   const openWorkspaceStageOrMessagePath = useCallback(
     async (path: string): Promise<void> => {

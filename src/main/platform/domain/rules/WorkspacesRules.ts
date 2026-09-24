@@ -196,10 +196,14 @@ export const DesktopProjectRootMutationRequestSchema = withSession({
   activate: z.boolean().optional(),
 })
 
+const SystemPathActionRequestSchema = withSession({ path: RequiredStringSchema })
+
 export const WorkspaceIpcRequestArgSchemas = {
   [IpcChannel.Project_AddRoot]: single(DesktopProjectRootMutationRequestSchema),
   [IpcChannel.System_DeleteSession]: optionalSingle(OptionalSessionRequestSchema),
   [IpcChannel.Project_RemoveRoot]: single(DesktopProjectRootMutationRequestSchema),
   [IpcChannel.Project_SetActiveRoot]: single(DesktopProjectRootMutationRequestSchema),
   [IpcChannel.System_SetSystemWorkspaceActive]: optionalSingle(OptionalSessionRequestSchema),
+  [IpcChannel.System_OpenPath]: single(SystemPathActionRequestSchema),
+  [IpcChannel.System_RevealPath]: single(SystemPathActionRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

@@ -6,12 +6,12 @@ import {
   createInitialState,
 } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionState'
 
-void test('a dedicated feedback folder keeps its explicit sidebar title', () => {
+void test('a folder created with an explicit title keeps it in the sidebar', () => {
   const result = createEmptyFolderInChatState(createInitialState(), {
-    title: '问题反馈',
+    title: '周报整理',
   })
 
-  assert.equal(result.folder.title, '问题反馈')
+  assert.equal(result.folder.title, '周报整理')
   assert.equal(result.folder.titleManuallyEdited, true)
   assert.equal(result.state.activeFolderId, result.folder.id)
 })

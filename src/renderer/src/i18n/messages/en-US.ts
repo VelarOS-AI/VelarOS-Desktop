@@ -1043,10 +1043,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     hideWorkspaceStage: 'Hide workspace stage',
     resizeWorkspaceStagePanes: 'Resize workspace stage panes',
   },
-  systemToolInstall: {
-    readyTitle: 'System tool is ready',
-    commandStillMissingTitle: 'Command still not detected',
-  },
   workspaceAutoApproval: {
     title: 'Workspace approval auto-approved',
     description: 'The current session permission mode allowed this workspace confirmation.',
@@ -1599,6 +1595,10 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       cyclicSession: 'A session cannot be derived from itself or one of its descendants.',
       closing: 'The workspace session is closing.',
       expiredScope: 'The session for this workspace operation is no longer available.',
+    },
+    systemPaths: {
+      openFailed: 'The system could not open this file or folder.',
+      notFound: 'This file or folder could not be found. It may have been moved or deleted.',
     },
     commandLifecycle: {
       outputClosed: 'Command output is closed.',

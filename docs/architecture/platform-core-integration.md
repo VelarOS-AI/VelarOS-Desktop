@@ -100,7 +100,7 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 - 外部引擎：去掉旧 span 记录；项目符号查询扩展工具暂不提供，入口保留；Codex app-server 的进程树终止改用 core 平台命令描述。
 - 旧代码已删除：`src/main/kernel`、`src/main/tools`、`src/main/agent`，各 Mod 与插件的主进程部分（`src/mods/*/main`、`manifest.ts`、根 `index.ts` 与 Mod 目录/注册表），构建期 Mod 组合的主进程部分，随包技能 `resources/skills` 与 Mod 发布清单 `resources/mods`，以及只为它们存在的检查脚本、打包脚本、测试（含只测旧 `@velaros-ai/browser` 包的测试）和类型分区。主进程只剩 `src/main/platform`；`src/mods/*` 与 `src/plugins/*` 只剩渲染层与身份常量，前端改造时一起处理。
 - **技能体系与 Mod 体系之后重新设计**，不按旧实现恢复。旧设计文档（`docs/mod-architecture-blueprint.md`、`mod-integration-guide.md`、`desktop-agent-mod-wiring.md`、`mod-registry-settings-organization.md`）加了状态说明，只作重新设计时的参考；旧实现与随包技能文本可从删除前的提交取回。
-- IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（Mod 与技能界面下线后剩 96 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
+- IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（现剩 92 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
 - 渲染层：
   - 协议与聊天辅助：`@velaros-ai/agent/protocol`、`chat-stream` 的导入全部改为 `@velaros/ipc/protocol`，渲染侧流消费器 `ChatStreamConsumer` 与执行模式归一化一并收进协议；目标卡的视图模型类型取自 ui 的会话卡片内容；工具参数原样保存，工具结果只做 `serializeToolResult` 序列化（主进程历史仍以它存储、去重），不再按旧回放档位裁剪。
   - 上下文用量表：去掉渲染层的本地估算。主进程收到 Platform 的 `usage` 事件时发出 `context-usage-estimate`（来源 `provider-usage`：分子是供应方报告的请求输入 token，分母是模型驱动的输入上限），用量表只显示这份数字，还没有请求时不显示。
@@ -112,6 +112,9 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
   - 空间可用性门：系统与项目空间的会话由当前 Platform 执行，不再设门；浏览器空间在浏览器运行时接回前关着（门种类 `desktop-mod`，原因码 `mod-disconnected`，没有补救指令，侧栏提示「当前版本暂不可用」）。此前断开后三个空间都按已断开的 Mod 概览判为不可用，启动页和「添加工作区」一个空间都不列，这里一并修正。
   - 页面注册表只剩静态页表，页面按 owner 是否接回决定显示；壳贡献注册表只剩内置件（Dock、按钮、侧栏三根轴与 `when` 条件）。
   - 保留：`Config_GetModSettings` / `Config_PatchModSettings`（官方功能自己的设置存储）与 `mod.<modId>` 自建设置页签。
+- 领域接回：
+  - 路径的打开与定位（`System_OpenPath` / `System_RevealPath`）：主进程 `WorkspaceIpc` 先按会话 `resolveWorkspaceRootPath` 解析（绝对路径原样，相对路径落在会话执行根：项目会话是项目根，系统会话是系统工作区），再交给 Electron `shell`；定位前确认路径存在。打不开、找不到时返回带 `errors.systemPaths.*` 的用户可见错误，聊天消息里的打开动作按它显示本地化文案。
+  - 同组的 `System_RefreshShellEnvironment`（没有调用方）与 `System_InstallTool`（旧运行时在命令缺工具时发的安装建议卡的安装动作，当前 Platform 不再产生这种卡）连同 Desktop 的安装卡件一起删除；卡片的数据投影随聊天展示按 ScriptAct 重做时处理。
 - 数据：初始迁移里的记忆树建表 SQL 逐字取自当年执行的 memory 0.4.6，保证新装与老用户的 v1 迁移一致。
 - 验证：node-core、node-shell、node-bootstrap、node-agent-engines、node-tests-core 类型分区通过，node-tests-runtime 除 agent-lab 测试台外通过；类型分区门、IPC 风险分级、脚本规范与根命令合同通过；devFast 主进程构建通过；临时数据目录启动收到成功标记并以 0 退出。顺带修复主窗口 closed 回调读取已销毁的 webContents 抛出异常、开发态弹框导致退出挂起的问题。渲染层改完后：web-app、web-tests-chat、web-tests-settings 分区 0 错误；渲染层与 devtools 维护测试 80 个文件全过；`electron-vite build` 通过；`check:renderer-agent`、`check:project-prompts`（含真实 HTTP 流用例，顺带核对上下文估算）转绿；以调试端口启动开发版，经 CDP 截图确认聊天页正常渲染。Mod 与技能界面下线后：全部类型分区通过（node-tests-runtime 仍只有 agent-lab）；渲染层维护测试逐文件全过；主进程维护测试除下列已知项外全过；脚本层测试与会话测试全过（`stream-delivery` 把 `@velaros/ipc/protocol` 也映射到源码，原先因外部解析到陈旧 dist 而失败）；`check:architecture` 只剩下列已知项，`check:dead-exports` 仍是 67 条；`check:ipc-risk`、`check:renderer-agent`、`check:project-prompts`、类型分区门、`electron-vite build`、启动冒烟通过；CDP 截图聊天页正常，Mod 列表与技能列表的调用失败消失，空间岛重新列出系统与项目空间。
 - 已知仍红（断开前就如此，不是本轮引入）：

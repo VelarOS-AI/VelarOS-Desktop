@@ -1004,10 +1004,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     hideWorkspaceStage: '隐藏工作区舞台',
     resizeWorkspaceStagePanes: '调整工作区舞台面板宽度',
   },
-  systemToolInstall: {
-    readyTitle: '系统工具已可用',
-    commandStillMissingTitle: '安装后仍未检测到命令',
-  },
   workspaceAutoApproval: {
     title: '已自动批准工作区授权',
     description: '当前会话权限模式已允许这次工作区确认。',
@@ -1520,6 +1516,10 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       cyclicSession: '会话不能从自身或其后代派生。',
       closing: '工作区会话正在关闭。',
       expiredScope: '这次工作区操作所属的会话已经失效。',
+    },
+    systemPaths: {
+      openFailed: '系统无法打开这个文件或目录。',
+      notFound: '找不到这个文件或目录，它可能已被移动或删除。',
     },
     commandLifecycle: {
       outputClosed: '命令输出服务已关闭。',

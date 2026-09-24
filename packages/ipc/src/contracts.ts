@@ -55,7 +55,14 @@ import type {
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model/contracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
-import type { SystemBackgroundTaskQueryOptions, SystemBackgroundTaskRecord, SystemBackgroundTaskTerminateRequest, SystemBackgroundTaskTerminateResult, SystemOpenPathResult, SystemRevealPathResult, SystemShellEnvironmentRefreshResult, SystemToolInstallRequest, SystemToolInstallResult } from './desktopSystemContracts'
+import type {
+  SystemBackgroundTaskQueryOptions,
+  SystemBackgroundTaskRecord,
+  SystemBackgroundTaskTerminateRequest,
+  SystemBackgroundTaskTerminateResult,
+  SystemOpenPathResult,
+  SystemRevealPathResult,
+} from './desktopSystemContracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type {
@@ -785,14 +792,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Project_RestoreCheckpointPaths]: IpcRequestContract<
     DesktopProjectCheckpointPathRestoreRequest,
     Result<DesktopProjectCheckpointPathRestoreResult>
-  >
-  [IpcChannel.System_RefreshShellEnvironment]: IpcRequestContract<
-    void,
-    Result<SystemShellEnvironmentRefreshResult>
-  >
-  [IpcChannel.System_InstallTool]: IpcRequestContract<
-    SystemToolInstallRequest,
-    Result<SystemToolInstallResult>
   >
   [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<Nullable<string>>>
   [IpcChannel.Project_CreateDirectory]: IpcRequestContract<{ name: string }, Result<string>>

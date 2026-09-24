@@ -1,8 +1,15 @@
+import { access } from 'node:fs/promises'
+import { userFacingError } from '@shared/errors/UserFacingError'
 import { isFiniteNumber, Log, optionalWhen, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
-import { BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
-import type { DesktopBrowserScreenshotRequest, SystemWindowScreenshotResult } from '@velaros/ipc'
+import { BrowserWindow, dialog, type IpcMainInvokeEvent, shell } from 'electron'
+import type {
+  DesktopBrowserScreenshotRequest,
+  SystemOpenPathResult,
+  SystemRevealPathResult,
+  SystemWindowScreenshotResult,
+} from '@velaros/ipc'
 
 type SessionRequest = { sessionId?: string }
 type ResolvedSessionRequest<T extends SessionRequest> = Omit<T, 'sessionId'> & { sessionId: string }
@@ -60,4 +67,28 @@ export async function pickDirectory(): Promise<Nullable<string>> {
     selectedPath,
   })
   return selectedPath
+}
+
+/** 交给系统默认应用打开；Electron 用非空文本报告打不开的原因。 */
+export async function openPathWithSystemDefault(path: string): Promise<SystemOpenPathResult> {
+  const failure = await shell.openPath(path)
+  if (failure)
+    throw userFacingError('PLATFORM', `打开路径失败：${failure}`, {
+      key: 'errors.systemPaths.openFailed',
+    })
+  return { path, opened: true }
+}
+
+/** 在系统文件管理器里定位；先确认路径存在，免得文件管理器打开一个无关的目录。 */
+export async function revealPathInFileManager(path: string): Promise<SystemRevealPathResult> {
+  await access(path).catch((error: unknown) => {
+    throw userFacingError(
+      'NOT_FOUND',
+      `找不到要定位的路径：${path}`,
+      { key: 'errors.systemPaths.notFound' },
+      { cause: error }
+    )
+  })
+  shell.showItemInFolder(path)
+  return { path, revealed: true }
 }
