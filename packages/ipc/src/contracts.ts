@@ -31,7 +31,6 @@ import type {
   ChatPersistSessionPayloadsRequest,
   ChatSaveFolderRegistryRequest,
   ChatSessionPayloadSnapshot,
-  ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
@@ -556,7 +555,6 @@ export type IpcEventContracts = {
     readonly reason: 'session-replaced' | 'device-revoked'
   }>
   [IpcChannel.Account_SnapshotChanged]: IpcEventContract<CloudAccountSnapshot>
-  [IpcChannel.Chat_StreamDelta]: IpcEventContract<ChatStreamDeltaEnvelope>
   [IpcChannel.Chat_StreamEvent]: IpcEventContract<ChatStreamEventEnvelope>
   [IpcChannel.Chat_HookSendTask]: IpcEventContract<DesktopChatHookSendTaskEvent>
   [IpcChannel.Chat_HookFocusSession]: IpcEventContract<ChatHookFocusSessionEvent>

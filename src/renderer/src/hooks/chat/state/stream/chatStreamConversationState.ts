@@ -1,12 +1,18 @@
-import type { ScriptExecutionBlock, TextBlock } from '@velaros/ipc/protocol'
+import type { ChatStreamNoticeEvent, ScriptExecutionBlock, TextBlock } from '@velaros/ipc/protocol'
 import { isArray, isBoolean, isEmpty, isPlainObject, isString } from '@velaros-ai/core'
+import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
 import {
   type ConversationScriptProjection,
+  ConversationScriptNotice,
   ConversationScriptSourceMaxChars,
 } from '@shared/conversation/ConversationScript'
-import { isConversationTextProjection } from '@shared/conversation/ConversationText'
+import {
+  ConversationTextNotice,
+  isConversationTextProjection,
+} from '@shared/conversation/ConversationText'
 import type { ChatMessage, ChatSession } from '@hooks/chat'
 
+import { applyConversationRequestToSession } from './chatStreamConversationContext'
 import { appendAssistantMessage, createAssistantMessage } from './chatStreamMessage.shared'
 
 type Block = ChatMessage['blocks'][number]
@@ -20,11 +26,28 @@ function conversationRunMessageId(runId: string): string {
   return `conversation:run:${runId}`
 }
 
-/** 回合正文：preview 原位更新，accepted 转为正式正文，rejected 撤回还没接纳的预览。 */
-export function applyConversationTextToSession(
+/**
+ * 产品消息写进会话：脚本卡、回合正文、封存请求。别的种类只会出现在升级前留下的恢复日志里，
+ * 当前运行时不再产生，重放时忽略。
+ */
+export function applyNoticeToSession(
   session: ChatSession,
-  payload: unknown
+  event: ChatStreamNoticeEvent
 ): ChatSession {
+  switch (event.kind) {
+    case ConversationScriptNotice:
+      return applyConversationScriptToSession(session, event.payload)
+    case ConversationTextNotice:
+      return applyConversationTextToSession(session, event.payload)
+    case ConversationRequestNotice:
+      return applyConversationRequestToSession(session, event.payload)
+    default:
+      return session
+  }
+}
+
+/** 回合正文：preview 原位更新，accepted 转为正式正文，rejected 撤回还没接纳的预览。 */
+function applyConversationTextToSession(session: ChatSession, payload: unknown): ChatSession {
   if (!isConversationTextProjection(payload)) return session
   return updateRunMessage(session, payload.runId, (blocks) => {
     const current = blocks.find(
@@ -46,10 +69,7 @@ export function applyConversationTextToSession(
 }
 
 /** 脚本卡：同一张卡的编写、执行与结果按 id 原位替换，恢复重放幂等；被撤回的卡移除。 */
-export function applyConversationScriptToSession(
-  session: ChatSession,
-  payload: unknown
-): ChatSession {
+function applyConversationScriptToSession(session: ChatSession, payload: unknown): ChatSession {
   if (!isConversationScriptProjection(payload)) return session
   if (payload.status === 'discarded')
     return updateRunMessage(session, payload.runId, (blocks) => {

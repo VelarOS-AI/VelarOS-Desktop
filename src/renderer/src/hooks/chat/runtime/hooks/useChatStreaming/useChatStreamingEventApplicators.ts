@@ -6,7 +6,6 @@ import {
   shouldDropLateStreamInput,
   shouldRecoverStreamSnapshot,
 } from '@hooks/chat/runtime/models/chatStreamingEventModel'
-import { replayAcceptedPendingLogEntries } from '@hooks/chat/runtime/models/chatStreamingPendingReplay'
 import {
   getChatStreamConsumer,
   getChatStreamIngressOrder,
@@ -20,11 +19,11 @@ import { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicat
 import type { ChatStreamProjectionCheckpoint } from '../../models/ChatStreamProjectionCheckpoint'
 
 import type { ChatStreamingSessionRegistry, UseChatStreamingOptions } from './types'
-import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
+import type { ChatStreamingFinalizeApi } from './useChatStreamingFinalize'
 
 interface UseChatStreamingEventApplicatorsParams extends Pick<UseChatStreamingOptions, 'locale'> {
   registry: ChatStreamingSessionRegistry
-  typing: ChatStreamingTypingFlushApi
+  finalize: ChatStreamingFinalizeApi
 }
 
 interface ChatStreamingEventApplicatorsApi {
@@ -35,8 +34,8 @@ interface ChatStreamingEventApplicatorsApi {
 }
 
 /**
- * 直播缺口、启动快照与后台积压共用相同的已投影前缀处理：已投影的前缀切掉，剩下的后缀
- * （思考也一样）原样按增量应用。
+ * 直播缺口、启动快照与后台积压共用同一套已投影处理：已经写进会话的项跳过，其余按序应用并推进
+ * 游标。旧版本日志里的正文增量不投影，只确认序号。
  */
 export function replayChatStreamProjectionItem({
   sessionId,
@@ -53,21 +52,18 @@ export function replayChatStreamProjectionItem({
 }): void {
   const item = checkpoint.remainingItem(original)
   if (!item) return
-  if (original.kind === 'delta') checkpoint.registerText('text', original.sequence, original.text)
   apply(sessionId, item)
-  if (item.kind === 'event') {
-    checkpoint.complete(item.sequence)
-    publish()
-  }
+  checkpoint.complete(item.sequence)
+  publish()
 }
 
 /**
- * 域：把 stream 事件应用器**装配**到 renderer 环境（注入 registry/typing 的能力），并提供
+ * 域：把 stream 事件应用器**装配**到 renderer 环境（注入 registry 与收尾的能力），并提供
  * 两条非直播入口：后台会话的积压回放与主进程快照恢复。
  *
- * ## 为什么两条入口都以 `flush + finalize` 收尾
- * 回放/恢复没有起搏节奏，事件是一次性灌入的。灌完必须强制 flush 正文并跑一次收尾判定，
- * 否则最后一段正文留在缓冲里、终态永不闭合——表现为「切回该会话才看到答案」或流永远转圈。
+ * ## 为什么两条入口都以 `finalize` 收尾
+ * 回放/恢复没有起搏节奏，事件是一次性灌入的。灌完必须跑一次收尾判定，否则终态永不闭合——
+ * 表现为「切回该会话才看到答案」或流永远转圈。
  *
  * ## 序号闸门在这里而不在应用器里
  * 快照与积压都可能与直播事件重叠；`acceptStreamSequence` 保证同一 sequence 只被应用一次，
@@ -76,34 +72,26 @@ export function replayChatStreamProjectionItem({
 export function useChatStreamingEventApplicators({
   locale,
   registry,
-  typing,
+  finalize,
 }: UseChatStreamingEventApplicatorsParams): ChatStreamingEventApplicatorsApi {
   const applicator = useMemo(
     () =>
       new ChatStreamEventApplicator({
         clearPendingStreamState: registry.clearPendingStreamState,
-        finalizePendingStop: typing.finalizePendingStop,
-        flushPendingTextDelta: typing.flushPendingTextDelta,
-        getPendingClientRequest: registry.getPendingClientRequest,
+        finalizePendingStop: finalize.finalizePendingStop,
         getPendingStreamState: registry.getPendingStreamState,
         isSessionStreaming: registry.isSessionStreaming,
         locale,
         markSessionStreaming: registry.markSessionStreaming,
-        sealHtmlArtifactProtocol: typing.sealHtmlArtifactProtocol,
-        setPendingClientRequest: registry.setPendingClientRequest,
         updateSession: updateChatStreamScopeSession,
       }),
     [
       locale,
       registry.clearPendingStreamState,
-      registry.getPendingClientRequest,
       registry.getPendingStreamState,
       registry.isSessionStreaming,
       registry.markSessionStreaming,
-      registry.setPendingClientRequest,
-      typing.finalizePendingStop,
-      typing.flushPendingTextDelta,
-      typing.sealHtmlArtifactProtocol,
+      finalize.finalizePendingStop,
     ]
   )
 
@@ -120,13 +108,9 @@ export function useChatStreamingEventApplicators({
   )
 
   const replayPendingLog = useMemoizedFn((sessionId: string): void => {
-    replayAcceptedPendingLogEntries({
-      consumer: getChatStreamConsumer(sessionId),
-      finalizePendingStop: typing.finalizePendingStop,
-      flushPendingTextDelta: typing.flushPendingTextDelta,
-      replayLogEntry: replayProjectedItem,
-      sessionId,
-    })
+    for (const entry of getChatStreamConsumer(sessionId).drainPending())
+      replayProjectedItem(sessionId, entry)
+    finalize.finalizePendingStop(sessionId)
   })
 
   const applyStreamSnapshot = useMemoizedFn((snapshot: ChatStreamSnapshot): void => {
@@ -151,8 +135,7 @@ export function useChatStreamingEventApplicators({
       }
     }
 
-    typing.flushPendingTextDelta(streamScopeId)
-    typing.finalizePendingStop(streamScopeId)
+    finalize.finalizePendingStop(streamScopeId)
   })
 
   return {

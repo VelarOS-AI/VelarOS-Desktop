@@ -1333,12 +1333,6 @@ export type ChatStreamEvent =
   | { type: 'error'; payload: SerializedError }
 
 /** IPC 信封：所有 stream 事件都携带 sourceSessionId，前端据此路由到正确 session */
-export interface ChatStreamDeltaEnvelope {
-  sourceSessionId: string
-  text: string
-  sequence?: number
-}
-
 export interface ChatStreamEventEnvelope {
   sourceSessionId: string
   event: ChatStreamEvent
@@ -1413,6 +1407,10 @@ export interface BackendLogNotificationEvent {
   timestamp: number
 }
 
+/**
+ * 恢复日志里的一项。`delta` 是旧版本的正文增量：当前运行时整段下发正文，只有升级前中断的运行
+ * 留下的日志里还会有它，渲染端只确认序号不投影。
+ */
 export type ChatStreamSnapshotItem =
   | { kind: 'delta'; sequence: number; text: string }
   | { kind: 'event'; sequence: number; event: ChatStreamEvent }

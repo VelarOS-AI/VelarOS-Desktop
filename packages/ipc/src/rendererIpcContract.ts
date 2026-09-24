@@ -22,7 +22,6 @@ import type {
   ChatPersistSessionPayloadsRequest,
   ChatSaveFolderRegistryRequest,
   ChatSessionPayloadSnapshot,
-  ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotRequest,
@@ -257,7 +256,6 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<WorkspaceProjectSearchContentResult>>
   onProjectFilesChanged: (cb: (event: DesktopProjectFilesChangedEvent) => void) => () => void
   onProjectRootsChanged: (cb: (event: DesktopProjectRootsChangedEvent) => void) => () => void
-  onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
   onStreamEvent: (cb: (envelope: ChatStreamEventEnvelope) => void) => () => void
   onHookSendTask: (cb: (event: DesktopChatHookSendTaskEvent) => void) => () => void
   /** hook 可见性操作的会话选中通知：renderer 把目标会话切成 UI 当前选中（等价侧边栏点击）。 */
@@ -490,7 +488,6 @@ export interface RendererIpcApi {
     | 'provideExecutionGuidance'
     | 'resolveExecutionConfirmation'
     | 'hasPendingExecutionInteraction'
-    | 'onStreamDelta'
     | 'onStreamEvent'
     | 'onHookSendTask'
     | 'onHookFocusSession'

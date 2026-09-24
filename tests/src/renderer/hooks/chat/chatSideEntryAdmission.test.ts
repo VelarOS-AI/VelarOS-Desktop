@@ -42,9 +42,6 @@ function hookFixture(ports: Parameters<typeof createHookSendTask>[1] = {}) {
       markSessionStreaming: (_id, value) => {
         calls.push(`stream:${value}`)
       },
-      setPendingClientRequest: (_id, value) => {
-        if (value === null) calls.push('clear')
-      },
       discardSessionStreamState: () => {
         calls.push('discard')
       },

@@ -278,7 +278,7 @@ void test('SSE survives completed request input, filters noise, and releases on 
     kind: 'execution.agent',
     source: 'test',
     sessionId: 'member',
-    payload: { type: 'text-delta', text: 'noise' },
+    payload: { type: 'notice', kind: 'conversation-text', id: 'noise' },
   })
   observed.record({
     kind: 'execution.state',

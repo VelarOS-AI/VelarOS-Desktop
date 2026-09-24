@@ -2,7 +2,6 @@ import { mkdir, open, readFile, readdir, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type {
   ChatStreamEvent,
-  ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotItem,
@@ -29,7 +28,6 @@ import {
 /** 持久化成功后才交付带序号的事件；快照确认后裁剪恢复日志。 */
 export interface StreamRecoveryStoreApi {
   start(sessionId: string): Promise<number>
-  recordDelta(sessionId: string, text: string): Promise<ChatStreamDeltaEnvelope>
   recordEvent(sessionId: string, event: ChatStreamEvent): Promise<ChatStreamEventEnvelope>
   getSnapshots(cursors?: ChatStreamSnapshotCursor[]): Promise<ChatStreamSnapshot[]>
   acknowledge(sessionId: string, sequence: number, afterSequence?: number): Promise<void>
@@ -57,14 +55,6 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
     const lane = this.getOrOpen(sessionId)
     lane.writable = true
     return this.append(sessionId, { kind: 'start' })
-  }
-
-  public async recordDelta(
-    sourceSessionId: string,
-    text: string
-  ): Promise<ChatStreamDeltaEnvelope> {
-    const sequence = await this.append(sourceSessionId, { kind: 'delta', text })
-    return { sourceSessionId, text, sequence }
   }
 
   public async recordEvent(
@@ -356,6 +346,7 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
         state.isStreaming = true
         continue
       }
+      // `delta` 行只会出现在升级前的日志里：照常读回，渲染端只确认它的序号。
       if (
         !['delta', 'event'].includes(item.kind) ||
         item.sequence !== state.latestSequence + 1 ||

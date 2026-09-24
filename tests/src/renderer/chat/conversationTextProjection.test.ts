@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
 import { restoreSessionFromDisk } from '@hooks/chat/state/session/chatSessionPersistence'
-import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamToolState'
+import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
 import { applyStreamStateToSession } from '@hooks/chat/state/stream/chatStreamRuntimeState'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 

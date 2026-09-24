@@ -38,7 +38,7 @@ import {
 } from '../../domain/rules/ConversationRules'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
 import type {
-  AgentEvent,
+  ChatStreamNoticeEvent,
   ExecutionPendingInteractionSnapshot,
   StreamStatePayload,
 } from '@velaros/ipc/protocol'
@@ -58,7 +58,7 @@ interface ConversationStreamSink {
   /** 等待已产生事件持久化与发送。 */
   flush(): Promise<void>
   /** 投递产品消息事件。 */
-  handleEvent(event: AgentEvent): void
+  handleEvent(event: ChatStreamNoticeEvent): void
   /** 投递产品运行状态。 */
   handleExecutionState(payload: StreamStatePayload): void
 }

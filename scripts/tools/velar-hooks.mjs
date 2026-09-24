@@ -353,19 +353,10 @@ function buildSendImageAttachments(flags) {
 /** 流的终态判据：跑完 / 被中止 / 出错。 */
 const TerminalRuntimeKinds = new Set(['done', 'aborted', 'error'])
 
-/**
- * SSE 事件是不是终态。
- *
- * 两种形状都要认：Solo 会话的终态同时出现在 `execution.agent`（type=runtime，判别位被提到
- * 顶层的 runtimeKind）与 `execution.state`；外部引擎会话**只走 execution.state**（它的终态由
- * 引擎协调器直接推给流桥，没有对应的 agent 事件）。只认前者的话，engine 会话的 stream 会一直
- * 心跳到超时。
- */
+/** SSE 事件是不是终态：终态只在执行状态（`execution.state`）里，产品消息那一路不带终态。 */
 function isTerminalStreamEvent(event) {
   const payload = event.payload ?? {}
-  if (event.hookKind === 'execution.agent') return TerminalRuntimeKinds.has(payload.runtimeKind)
-  if (event.hookKind === 'execution.state') return TerminalRuntimeKinds.has(payload.kind)
-  return false
+  return event.hookKind === 'execution.state' && TerminalRuntimeKinds.has(payload.kind)
 }
 
 function postHookCommand(command) {
@@ -606,7 +597,7 @@ async function main() {
 
   if (command === 'stream') {
     // SSE 实时进度流：把该会话的运行事件+心跳(带 idleMs)一行一行打印。默认遇到终态
-    // (runtimeKind done/aborted/error)自动结束；--keep 保持连接；--timeout-ms 兜底超时。
+    // (done/aborted/error)自动结束；--keep 保持连接；--timeout-ms 兜底超时。
     const session = requireFlag(flags, 'session')
     const keep = flags['keep'] === true || flags['keep'] === 'true'
     const timeoutFlag = optionalFlag(flags, 'timeout-ms')

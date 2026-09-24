@@ -77,7 +77,6 @@ const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
   'src/renderer/src/features/chat/hooks/useChatPageSurface.ts',
   'src/renderer/src/hooks/ahooks.ts',
   'src/renderer/src/hooks/chat/state/session/chatSessionState.ts',
-  'src/renderer/src/hooks/chat/state/stream/chatStreamMessageState.ts',
   'src/renderer/src/hooks/chat/state/stream/chatStreamState.ts',
   'src/renderer/src/hooks/workspace/sessionWorkspacePersistence.ts',
 ])

@@ -54,7 +54,6 @@ function setup(start) {
   globalThis.__deliveryHost = {
     start: () => start,
     recordEvent: (sourceSessionId, event) => persist({ sourceSessionId, event }),
-    recordDelta: (sourceSessionId, text) => persist({ sourceSessionId, text }),
     send: (channel, payload) => sent.push({ channel, payload }),
   }
   const bridge = new ChatStreamBridge({

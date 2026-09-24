@@ -11,7 +11,6 @@ import type {
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
-  SerializedMessage,
 } from '@velaros/ipc/protocol'
 import {
   AppError,
@@ -52,7 +51,6 @@ import {
 } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
-import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import {
   applyConfirmationResolveToSession,
@@ -101,12 +99,8 @@ function resolveHookTargetMemberSession(
 
 interface UseChatGatewayBridgesOptions {
   locale: AppLocale
-  prepareSessionStreamStart: (
-    sessionId: string,
-    options?: { htmlArtifactProtocolEnabled?: boolean }
-  ) => void
+  prepareSessionStreamStart: (sessionId: string) => void
   markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
-  setPendingClientRequest: (streamScopeId: string, request: Nullable<SerializedMessage[]>) => void
   discardSessionStreamState: (streamScopeId: string) => void
   /** 切换选中成员时回放其后台流积压日志（与 UI 侧边栏点击同款,防看到陈旧消息）。 */
   flushSessionCache: (sessionId: string) => void
@@ -124,7 +118,6 @@ export function createHookSendTask(
     locale,
     prepareSessionStreamStart,
     markSessionStreaming,
-    setPendingClientRequest,
     discardSessionStreamState,
     ensureSessionWorkspacePayloadsHydrated,
   }: Omit<UseChatGatewayBridgesOptions, 'flushSessionCache'>,
@@ -313,12 +306,8 @@ export function createHookSendTask(
       session: sessionForSend,
     })
 
-    prepareSessionStreamStart(memberId, {
-      // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
-      htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(effectivePromptFeatures),
-    })
+    prepareSessionStreamStart(memberId)
     markSessionStreaming(streamScopeId, true)
-    setPendingClientRequest(streamScopeId, requestPayload)
     updateChatSession(memberId, (session) =>
       applyOptimisticUserMessageToSession(
         {
@@ -385,7 +374,6 @@ export function createHookSendTask(
       log.error('hook send task failed', { error, sessionId: memberId })
       // 外部回执仍报告原提交失败；旧轮的迟到异常不覆盖停止或下一轮的状态。
       if (stillPreparing()) {
-        setPendingClientRequest(streamScopeId, null)
         markSessionStreaming(streamScopeId, false)
         discardSessionStreamState(streamScopeId)
         updateChatSession(memberId, (session) => applyExecutionFailureToSession(session, message))
@@ -413,9 +401,7 @@ export function resumeHookConfirmation(
   )
     return
   updateChatSession(sessionId, applyConfirmationResolveToSession)
-  prepareSessionStreamStart(sessionId, {
-    htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(targetSession.promptFeatures),
-  })
+  prepareSessionStreamStart(sessionId)
   markSessionStreaming(sessionId, true)
 }
 
@@ -423,7 +409,6 @@ export function useChatGatewayBridges({
   locale,
   prepareSessionStreamStart,
   markSessionStreaming,
-  setPendingClientRequest,
   discardSessionStreamState,
   flushSessionCache,
   ensureSessionWorkspacePayloadsHydrated,
@@ -464,7 +449,6 @@ export function useChatGatewayBridges({
       locale,
       prepareSessionStreamStart,
       markSessionStreaming,
-      setPendingClientRequest,
       discardSessionStreamState,
       ensureSessionWorkspacePayloadsHydrated,
     })

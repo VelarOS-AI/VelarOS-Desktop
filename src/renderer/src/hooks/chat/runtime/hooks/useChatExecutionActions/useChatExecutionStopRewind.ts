@@ -26,7 +26,6 @@ import {
 
 interface UseChatExecutionStopRewindParams {
   locale: AppLocale
-  pendingClientRequestRef: { current: any }
   interruptActiveStream: (summary: string, options?: { sessionId?: LooseOptional<string> }) => Promise<void>
   bumpConversationVersion: () => void
 }
@@ -42,7 +41,6 @@ function resolveTargetSession(sessionId?: LooseOptional<string>): ChatSession {
 
 export function useChatExecutionStopRewind({
   locale,
-  pendingClientRequestRef,
   interruptActiveStream,
   bumpConversationVersion,
 }: UseChatExecutionStopRewindParams): {
@@ -121,8 +119,6 @@ export function useChatExecutionStopRewind({
       const notice = noticeText
         ? createSystemNoticeMessage({ ...noticeText, timestamp: rewindedAt })
         : null
-
-      pendingClientRequestRef.current = null
 
       let applied = false
       let rewoundSession: Nullable<ChatSession> = null

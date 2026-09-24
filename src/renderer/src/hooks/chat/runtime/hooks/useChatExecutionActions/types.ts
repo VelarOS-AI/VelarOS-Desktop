@@ -1,7 +1,6 @@
-import type { AppLocale, SerializedMessage, UserActionCardResult } from '@velaros/ipc/protocol'
+import type { AppLocale, UserActionCardResult } from '@velaros/ipc/protocol'
 import type { ConversationRewindPlan } from '@velaros-ai/ui/conversation'
 
-import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import type {
   ChatComposerSubmission,
   ChatMessage,
@@ -10,8 +9,7 @@ import type {
 
 export interface UseChatExecutionActionsOptions {
   locale: AppLocale
-  pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
-  prepareSessionStreamStart: (sessionId: string, options?: PrepareSessionStreamStartOptions) => void
+  prepareSessionStreamStart: (sessionId: string) => void
   interruptActiveStream: (
     summary: string,
     options?: { sessionId?: LooseOptional<string> }
@@ -22,7 +20,6 @@ export interface UseChatExecutionActionsOptions {
   bumpConversationVersion: () => void
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   isSessionStreaming: (sessionId: string) => boolean
-  setPendingClientRequest: (sessionId: string, request: Nullable<SerializedMessage[]>) => void
 }
 
 export interface UseChatExecutionActionsReturn {

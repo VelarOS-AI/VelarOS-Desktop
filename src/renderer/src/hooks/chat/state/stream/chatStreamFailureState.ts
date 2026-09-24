@@ -1,4 +1,5 @@
 import type { StreamErrorPayload } from '@velaros/ipc/protocol'
+import { optionalWhen } from '@velaros-ai/core'
 
 import type { ChatSession } from '@hooks/chat'
 
@@ -14,7 +15,35 @@ import {
   getRunMarkerTurnMeta,
   setLastAssistantMessageRunMarker,
 } from './chatStreamRuntime.shared'
-import { markRunningToolCallsFinishedOnInterrupt } from './chatStreamToolState'
+
+/**
+ * 流中断或出错时，把旧会话里仍标记为进行中的工具块收尾，避免 UI 长期显示「执行中」。
+ * 不覆盖已有 `error`；无说明时不写 `error`，以免把「被中断」误标为失败。
+ */
+export function markRunningToolCallsFinishedOnInterrupt(
+  session: ChatSession,
+  interruptDetail: string
+): ChatSession {
+  const finishedAt = Date.now()
+  const detail = interruptDetail.trim()
+
+  return {
+    ...session,
+    messages: session.messages.map((message) => ({
+      ...message,
+      blocks: message.blocks.map((block) =>
+        block.type === 'tool-call' && block.isRunning
+          ? {
+              ...block,
+              isRunning: false,
+              finishedAt,
+              error: optionalWhen(!block.error && !!detail, detail),
+            }
+          : block
+      ),
+    })),
+  }
+}
 
 export function applyErrorState(
   session: ChatSession,

@@ -1,4 +1,4 @@
-import { isArray, isFunction, isObject, isTrue, Log } from '@velaros-ai/core'
+import { isArray, isFunction, isObject, Log } from '@velaros-ai/core'
 type StorageLike = Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>
 
 const log = Log.tag('local-storage-json-store')
@@ -132,7 +132,5 @@ export function createLocalStorageJsonStore<T>({
     remove,
   }
 }
-
-export const normalizeLocalStorageBooleanFlag = isTrue
 
 export type { StorageLike }

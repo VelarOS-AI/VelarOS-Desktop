@@ -16,7 +16,6 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useMemoizedFn } from '@hooks/ahooks'
-import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import {
   provideChatExecutionGuidance,
   provideChatExecutionInput,
@@ -50,7 +49,6 @@ import type {
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
 import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
-import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import { resumeQueuedSubmissionsForSession } from '../useChat/pure'
 import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
@@ -150,15 +148,11 @@ function toOptionalProvider(provider: Nullable<ChatProviderId>): ChatProviderId 
 
 interface UseChatExecutionSendMessageParams {
   locale: AppLocale
-  prepareSessionStreamStart: (sessionId: string, options?: PrepareSessionStreamStartOptions) => void
+  prepareSessionStreamStart: (sessionId: string) => void
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
-  setPendingClientRequest: (
-    sessionId: string,
-    request: Nullable<ReturnType<typeof serializeMessages>>
-  ) => void
   handleExecutionFailureForSession: (sessionId: string, error: any) => void
 }
 
@@ -183,7 +177,6 @@ export function createChatExecutionSendMessage(
     enqueueDeferredSubmission,
     ensureSessionWorkspacePayloadsHydrated,
     markSessionStreaming,
-    setPendingClientRequest,
     handleExecutionFailureForSession,
   }: UseChatExecutionSendMessageParams,
   options: {
@@ -321,11 +314,7 @@ export function createChatExecutionSendMessage(
       updateChatSession(sessionId, (session) =>
         applyAwaitingInputSubmitToSession(session, userMessage)
       )
-      prepareSessionStreamStart(sessionId, {
-        htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(
-          sessionForStreamingChecks.promptFeatures
-        ),
-      })
+      prepareSessionStreamStart(sessionId)
       markSessionStreaming(sessionId, true)
 
       try {
@@ -362,10 +351,7 @@ export function createChatExecutionSendMessage(
     const effectivePromptFeatures = submission.promptFeatures ?? currentSession.promptFeatures
     const effectivePlanMode = submission.planMode ?? currentSession.planMode
 
-    prepareSessionStreamStart(sessionId, {
-      // 流式 <artifact> 协议解析随本次生效 feature 开关(曾写死 false 致协议全局失效)。
-      htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(effectivePromptFeatures),
-    })
+    prepareSessionStreamStart(sessionId)
     markSessionStreaming(sessionId, true)
     updateChatSession(sessionId, (session) =>
       applyOptimisticUserMessageToSession(
@@ -396,7 +382,6 @@ export function createChatExecutionSendMessage(
     updateChatSession(sessionId, (session) =>
       applySendStartToSession(session, nextMessages, submission.summary)
     )
-    setPendingClientRequest(sessionId, requestPayload)
 
     updateChatSession(sessionId, (session) => ({
       ...session,
@@ -446,7 +431,6 @@ export function createChatExecutionSendMessage(
     } catch (error) {
       const latest = getChatState().sessions.find((entry) => entry.id === sessionId)
       if (latest?.runtime.pendingSubmissionId !== userMessage.id) return false
-      setPendingClientRequest(sessionId, null)
       if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
       return false
     }

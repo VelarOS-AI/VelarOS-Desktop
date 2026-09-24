@@ -10,7 +10,6 @@ import {
   applyDoneState,
   applyPhaseState,
   applyReconnectingState,
-  applyRetryingTurnState,
   applyStreamEndToSession,
   applyTurnEndState,
   applyTurnStartState,
@@ -50,8 +49,9 @@ function reduceStreamStateToSession(
       return applyTurnEndState(session, payload)
     case 'reconnecting':
       return applyReconnectingState(session, payload)
+    // 整轮重试只出现在升级前留下的恢复日志里，当前运行时不再产生。
     case 'retrying-turn':
-      return applyRetryingTurnState(session, payload)
+      return { session }
     case 'aborted':
       return applyAbortedState(session, payload)
     case 'awaiting-confirmation':

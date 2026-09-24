@@ -1,10 +1,6 @@
-import type { AppLocale, SerializedMessage } from '@velaros/ipc/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
-
-export interface PrepareSessionStreamStartOptions {
-  htmlArtifactProtocolEnabled?: boolean
-}
 
 export interface UseChatStreamingOptions {
   locale: AppLocale
@@ -15,11 +11,7 @@ export interface UseChatStreamingOptions {
 // 流式 scope 寻址的方法一律用 streamScopeId，避免把两者混用——这正是历史上反复回归的根源。
 export interface UseChatStreamingReturn {
   streamingRef: { current: boolean }
-  pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
-  prepareSessionStreamStart: (
-    sessionId: string,
-    options?: PrepareSessionStreamStartOptions
-  ) => void
+  prepareSessionStreamStart: (sessionId: string) => void
   interruptActiveStream: (
     summary: string,
     options?: { sessionId?: LooseOptional<string> }
@@ -28,11 +20,8 @@ export interface UseChatStreamingReturn {
   flushSessionCache: (sessionId: string) => void
   markSessionStreaming: (streamScopeId: string, streaming: boolean) => void
   isSessionStreaming: (streamScopeId: string) => boolean
-  setPendingClientRequest: (
-    streamScopeId: string,
-    request: Nullable<SerializedMessage[]>
-  ) => void
-  flushAllPendingText: () => void
+  /** 退出前把起搏器里还没应用的事件落进会话，随后同步落盘。 */
+  flushAllPendingEvents: () => void
 }
 
 export interface ChatStreamingSessionRegistry {
@@ -45,11 +34,5 @@ export interface ChatStreamingSessionRegistry {
   markSessionRecoveredStreaming: (streamScopeId: string) => void
   acceptStreamSequence: (streamScopeId: string, sequence?: number) => boolean
   clearPendingStreamState: (streamScopeId: string) => void
-  getPendingClientRequest: (streamScopeId: string) => Nullable<SerializedMessage[]>
-  setPendingClientRequest: (
-    streamScopeId: string,
-    request: Nullable<SerializedMessage[]>
-  ) => void
   streamingRef: { current: boolean }
-  pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
 }

@@ -1,4 +1,4 @@
-import type { ChatRuntimeEvent, StreamReconnectingPayload } from './chatRuntime'
+import type { StreamReconnectingPayload } from './chatRuntime'
 import type {
   ExecutionTaskExecutionAdvice,
   ExecutionTaskPlanStep,
@@ -583,52 +583,3 @@ export interface StreamAssistantSourcePayload {
   title?: string
 }
 
-export type AgentEvent =
-  | { type: 'text-delta'; text: string }
-  | { type: 'reasoning-delta'; id: string; text: string }
-  | { type: 'assistant-generated-file'; payload: StreamAssistantGeneratedFilePayload }
-  | { type: 'assistant-source'; payload: StreamAssistantSourcePayload }
-  | { type: 'turn-context'; payload: StreamTurnContextPayload }
-  | { type: 'assistant-raw'; payload: StreamAssistantRawPayload }
-  | { type: 'worker-thread'; payload: StreamWorkerThreadPayload }
-  | { type: 'runtime'; payload: ChatRuntimeEvent }
-  | {
-      type: 'tool-start'
-      toolCallId: string
-      toolName: string
-      args: Record<string, unknown>
-      /** 工具所属类别，后端注入 */
-      categoryId?: ToolCategoryId
-    }
-  | {
-      type: 'tool-progress'
-      toolCallId: string
-      chunk: string
-      timestamp?: number
-    }
-  | {
-      type: 'tool-metadata'
-      toolCallId: string
-      title?: string
-      metadata?: Record<string, unknown>
-      timestamp?: number
-    }
-  | {
-      type: 'tool-done'
-      toolCallId: string
-      result: unknown
-      error?: string
-      /** 工具副作用语义，后端计算后附加 */
-      effects?: StreamToolResultEffects
-      /** 工具提供给模型读取的图片数据，renderer 用它做聊天内预览。 */
-      modelImage?: StreamToolResultModelImage
-      /** 工具提供给下一模型轮次的有序文本、图片与文件内容块。 */
-      modelContent?: ToolResultModelContentPart[]
-    }
-  | {
-      type: 'notice'
-      /** notice 种类 */
-      kind: string
-      /** notice 载荷，根据 kind 取不同类型 */
-      payload: unknown
-    }

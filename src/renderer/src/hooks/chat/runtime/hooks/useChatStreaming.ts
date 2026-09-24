@@ -5,10 +5,10 @@ import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChat
 
 import type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
 import { useChatStreamingEventApplicators } from './useChatStreaming/useChatStreamingEventApplicators'
+import { useChatStreamingFinalize } from './useChatStreaming/useChatStreamingFinalize'
 import { useChatStreamingLifecycle } from './useChatStreaming/useChatStreamingLifecycle'
 import { useChatStreamingListen } from './useChatStreaming/useChatStreamingListen'
 import { useChatStreamingSessionRegistry } from './useChatStreaming/useChatStreamingSessionRegistry'
-import { useChatStreamingTypingFlush } from './useChatStreaming/useChatStreamingTypingFlush'
 import { useChatStreamPacer } from './useChatStreaming/useChatStreamPacer'
 
 export type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
@@ -21,39 +21,39 @@ export type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatS
  *              ├─▶ pacer（节奏与顺序的唯一权威）─▶ applicator（事件→会话 reducer）
  *              └─▶ replayPendingLog（后台积压就地收尾）
  * registry（寻址与状态查询） ◀── 上述各件共用
- * typing（缓冲释放 + 终态收口）
+ * finalize（done 与 end 配齐后的终态收口）
  * lifecycle（开流清场 / 中断 / 丢弃 / 退出前排空）
  * ```
  *
- * **装配顺序不是随意的**：registry 无依赖，typing 依赖 registry，applicator 依赖 registry+typing，
- * pacer 依赖 applicator，listen 依赖 pacer。反过来接会形成回边（起搏器反依 listen），
- * 那正是"两处排队、顺序打架"的起点。
+ * **装配顺序不是随意的**：registry 无依赖，finalize 依赖 registry，applicator 依赖
+ * registry+finalize，pacer 依赖 applicator，listen 依赖 pacer。反过来接会形成回边（起搏器反依
+ * listen），那正是"两处排队、顺序打架"的起点。
  */
 export function useChatStreaming({ locale }: UseChatStreamingOptions): UseChatStreamingReturn {
   const registry = useChatStreamingSessionRegistry()
 
-  const typing = useChatStreamingTypingFlush({ registry })
+  const finalize = useChatStreamingFinalize({ registry })
 
   const applicators = useChatStreamingEventApplicators({
     locale,
     registry,
-    typing,
+    finalize,
   })
 
   const pacer = useChatStreamPacer({
     applicator: applicators.applicator,
     registry,
-    typing,
+    finalize,
   })
 
   const lifecycle = useChatStreamingLifecycle({
     registry,
-    typing,
+    finalize,
     pacer,
   })
 
   const applyRecoveredStreamSnapshot = useMemoizedFn((snapshot: ChatStreamSnapshot): void => {
-    // 入口序号已经交付的直播字符仍可能在 Pacer 中；先投影它们，再回放恢复后缀。
+    // 入口序号已经交付的直播事件仍可能在 Pacer 中；先投影它们，再回放恢复后缀。
     pacer.flushImmediate(snapshot.sourceSessionId)
     applicators.applyStreamSnapshot(snapshot)
   })
@@ -69,24 +69,16 @@ export function useChatStreaming({ locale }: UseChatStreamingOptions): UseChatSt
     replayPendingLog: applicators.flushSessionCache,
   })
 
-  const {
-    markSessionStreaming,
-    isSessionStreaming,
-    setPendingClientRequest,
-    streamingRef,
-    pendingClientRequestRef,
-  } = registry
+  const { markSessionStreaming, isSessionStreaming, streamingRef } = registry
 
   return {
     streamingRef,
-    pendingClientRequestRef,
     prepareSessionStreamStart: lifecycle.prepareSessionStreamStart,
     interruptActiveStream: lifecycle.interruptActiveStream,
     discardSessionStreamState: lifecycle.discardSessionStreamState,
     flushSessionCache: applicators.flushSessionCache,
     markSessionStreaming,
     isSessionStreaming,
-    setPendingClientRequest,
-    flushAllPendingText: lifecycle.flushAllPendingText,
+    flushAllPendingEvents: lifecycle.flushAllPendingEvents,
   }
 }

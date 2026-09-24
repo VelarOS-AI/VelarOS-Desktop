@@ -1,22 +1,11 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { VelarHookEvent, VelarHookEventKind } from '@velaros/ipc'
 
-/** 只推送这几类"有意义的节点"事件；chat 持久化、execution-graph 编排内部等噪声不推。 */
+/** 只推送这几类"有意义的节点"事件；chat 持久化等噪声不推。 */
 const StreamRelayEventKinds = new Set(['execution.agent', 'execution.state'])
-/** execution.agent 里这些子类型是高频/低价值（token 增量、内部快照），只刷新 idle 不逐条推。 */
-const StreamNoiseAgentEventTypes = new Set([
-  'text-delta',
-  'reasoning-delta',
-  'turn-context',
-  'assistant-raw',
-  'worker-thread',
-])
-/** runtime 事件里这些 kind 是遥测/重连噪声，不推。 */
-const StreamNoiseRuntimeKinds = new Set([
-  'usage-telemetry',
-  'context-usage-estimate',
-  'reconnecting',
-])
+/** 正文预览每个模型增量都会刷新一次，只刷新 idle 不逐条推；运行状态里的用量遥测同理。 */
+const StreamNoiseNoticeKinds = new Set(['conversation-text'])
+const StreamNoiseStateKinds = new Set(['usage-telemetry', 'context-usage-estimate'])
 
 /**
  * 定长比较：两边各自 SHA-256 后再 timingSafeEqual。
@@ -44,15 +33,12 @@ export function parseHookKinds(value: Nullable<string>): VelarHookEventKind[] | 
   return kinds?.length ? (kinds as VelarHookEventKind[]) : undefined
 }
 
-/** 实时流投影保留命令与执行节点，高频增量只参与活跃时间统计。 */
+/** 实时流投影保留命令与执行节点，高频预览与遥测只参与活跃时间统计。 */
 export function shouldRelayHookEvent(event: VelarHookEvent): boolean {
   if (event.kind.startsWith('command.')) return true
   if (!StreamRelayEventKinds.has(event.kind)) return false
-  if (event.kind !== 'execution.agent') return true
   const payload = event.payload ?? {}
-  const agentType = String(payload.type)
-  return (
-    !StreamNoiseAgentEventTypes.has(agentType) &&
-    !(agentType === 'runtime' && StreamNoiseRuntimeKinds.has(String(payload.runtimeKind)))
-  )
+  return event.kind === 'execution.agent'
+    ? !StreamNoiseNoticeKinds.has(String(payload.kind))
+    : !StreamNoiseStateKinds.has(String(payload.kind))
 }

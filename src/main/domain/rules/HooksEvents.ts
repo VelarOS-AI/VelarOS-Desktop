@@ -1,6 +1,6 @@
 import { isNonBlankString, isPlainObject, isPresent, isString } from '@velaros-ai/core'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { AgentEvent, StreamStatePayload } from '@velaros/ipc/protocol'
+import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { VelarHookEvent } from '@velaros/ipc'
 
 /** Hook 查询使用固定窗口，避免一次读取放大事件账。 */
@@ -42,32 +42,17 @@ function pickHookPayload(
 }
 
 /**
- * agent 事件摘要。
- *
- * runtime 事件的判别信息（done/error/phase/awaiting-*）在 `payload.kind` 里，这里**提到顶层**
- * 成 `runtimeKind`——SSE 订阅方（velar-hooks stream / follow）就是靠它识别「跑完 / 出错 / 换
- * 阶段 / 等用户」等节点的，埋在嵌套里等于没有终态信号。
+ * 产品消息摘要：种类、卡片 id 与状态，正文只记长度。终态与阶段在执行状态那一路
+ * （`execution.state`）里，SSE 订阅方靠它识别「跑完 / 出错 / 等用户」。
  */
-export function summarizeHookAgentEvent(event: AgentEvent): Record<string, unknown> {
-  const record = asRecord(event)!
-  const summary: Record<string, unknown> = {
-    type: record.type,
-  }
-  for (const key of ['toolCallId', 'toolName', 'categoryId', 'id', 'code', 'kind']) {
-    if (isPresent(record[key])) summary[key] = record[key]
-  }
-  if (record.type === 'runtime' && isPlainObject(record.payload)) {
-    const payload = record.payload
-    if (isPresent(payload.kind)) summary.runtimeKind = payload.kind
-    if (isPresent(payload.phase)) summary.phase = payload.phase
-    if (isString(payload.message)) summary.message = truncateHookSummaryText(payload.message)
-  }
-  if (isString(record.text)) {
-    summary.textLength = record.text.length
-  }
-  if (isString(record.message)) {
-    summary.message = truncateHookSummaryText(record.message)
-  }
+export function summarizeHookNotice(event: ChatStreamNoticeEvent): Record<string, unknown> {
+  const summary: Record<string, unknown> = { type: event.type, kind: event.kind }
+  if (!isPlainObject(event.payload)) return summary
+  const { id, status, phase, text } = event.payload
+  if (isString(id)) summary.id = id
+  if (isString(status)) summary.status = status
+  if (isString(phase)) summary.phase = phase
+  if (isString(text)) summary.textLength = text.length
   return summary
 }
 

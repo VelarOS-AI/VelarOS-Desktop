@@ -1,6 +1,6 @@
 import { AppError, Log } from '@velaros-ai/core'
 
-import { summarizeHookAgentEvent, summarizeHookStatePayload } from '../../domain/rules/HooksEvents'
+import { summarizeHookNotice, summarizeHookStatePayload } from '../../domain/rules/HooksEvents'
 import type { ChatStreamBridge } from '../ipc/ChatStreamBridge'
 import type { VelarHookRuntimeApi } from './VelarHookRuntime'
 
@@ -33,11 +33,10 @@ export function withHookStreamEvents(
   return {
     flush: () => bridge.flush(),
     handleEvent: (event) => {
-      record('execution.agent', summarizeHookAgentEvent(event))
+      record('execution.agent', summarizeHookNotice(event))
       bridge.handleEvent(event)
     },
     handleExecutionState: (state) => {
-      // 终态（done/aborted/error）走 state 这一路；agent 事件里也会带 runtimeKind，两路都记。
       record('execution.state', summarizeHookStatePayload(state))
       bridge.handleExecutionState(state)
     },

@@ -6,7 +6,7 @@ import {
   restoreSessionFromDisk,
   serializeSessionForDisk,
 } from '@hooks/chat/state/session/chatSessionPersistence'
-import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamToolState'
+import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
 import {
   ConversationScriptNotice,
   type ConversationScriptProjection,

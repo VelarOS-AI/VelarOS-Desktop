@@ -6,7 +6,7 @@ import {
   serializeSessionForDisk,
 } from '@hooks/chat/state/session/chatSessionPersistence'
 import { buildImmediateChatSessionPersistenceFingerprint } from '@hooks/chat/state/session/chatSessionPersistencePolicy.pure'
-import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamToolState'
+import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
 import {
   ConversationRequestNotice,
   type ConversationRequestProjection,

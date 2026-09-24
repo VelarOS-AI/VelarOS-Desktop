@@ -220,7 +220,6 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Execution_ResolveConfirmation, request),
     hasPendingExecutionInteraction: (request) =>
       invokeIpc(IpcChannel.Execution_HasPendingInteraction, request),
-    onStreamDelta: (listener) => onIpc(IpcChannel.Chat_StreamDelta, listener),
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),
     onHookSendTask: (listener) => onIpc(IpcChannel.Chat_HookSendTask, listener),
     onHookFocusSession: (listener) => onIpc(IpcChannel.Chat_HookFocusSession, listener),

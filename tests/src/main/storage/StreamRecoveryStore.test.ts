@@ -7,6 +7,11 @@ import type { ChatStreamEvent } from '@velaros/ipc/protocol'
 import { StreamRecoveryFileName } from '@main/domain/rules/StreamingRules'
 import { StreamRecoveryStore } from '@main/application/state/StreamRecoveryStore'
 
+/** 回合正文快照：当前运行时正文随它整段下发。 */
+function text(value: string): ChatStreamEvent {
+  return { type: 'notice', kind: 'conversation-text', payload: { text: value } }
+}
+
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-stream-store-'))
   const errors: unknown[] = []
@@ -37,12 +42,12 @@ test('close drains pending writes without waiting for the batch timer and seals 
   const f = await fixture()
   try {
     const started = f.store.start('session')
-    const delta = f.store.recordDelta('session', 'durable text')
+    const delta = f.store.recordEvent('session', text('durable text'))
     const ended = f.store.recordEvent('session', { type: 'end' })
     const closing = f.store.close()
     assert.equal(f.store.close(), closing)
     await assert.rejects(f.store.start('new'))
-    await assert.rejects(f.store.recordDelta('session', 'late'))
+    await assert.rejects(f.store.recordEvent('session', text('late')))
     await assert.rejects(f.store.recordEvent('session', { type: 'end' }))
     await assert.rejects(f.store.getSnapshots())
     await assert.rejects(f.store.acknowledge('session', 1))
@@ -57,7 +62,7 @@ test('close drains pending writes without waiting for the batch timer and seals 
       const [snapshot] = await fresh.getSnapshots()
       assert.equal(snapshot.isStreaming, false)
       assert.deepEqual(snapshot.items, [
-        { kind: 'delta', sequence: 1, text: 'durable text' },
+        { kind: 'event', sequence: 1, event: text('durable text') },
         { kind: 'event', sequence: 2, event: { type: 'end' } },
       ])
     } finally {
@@ -72,7 +77,10 @@ test('close drains pending writes without waiting for the batch timer and seals 
 test('close owns an accepted snapshot discovery and its restart repair', async () => {
   const f = await fixture()
   try {
-    const writes = Promise.all([f.store.start('session'), f.store.recordDelta('session', 'saved')])
+    const writes = Promise.all([
+      f.store.start('session'),
+      f.store.recordEvent('session', text('saved')),
+    ])
     await f.store.close()
     await writes
     const fresh = new StreamRecoveryStore(f.options)
@@ -97,8 +105,8 @@ test('close waits for accepted acknowledgements to atomically retain the unconfi
   try {
     const writes = Promise.all([
       f.store.start('session'),
-      f.store.recordDelta('session', 'confirmed'),
-      f.store.recordDelta('session', 'unconfirmed'),
+      f.store.recordEvent('session', text('confirmed')),
+      f.store.recordEvent('session', text('unconfirmed')),
       f.store.recordEvent('session', { type: 'end' }),
     ])
     await f.store.flush()
@@ -112,7 +120,7 @@ test('close waits for accepted acknowledgements to atomically retain the unconfi
       state.items.map((item: { sequence: number }) => item.sequence),
       [2, 3]
     )
-    assert.equal(state.items[0].text, 'unconfirmed')
+    assert.equal(state.items[0].event.payload.text, 'unconfirmed')
   } finally {
     await f.dispose()
   }
@@ -161,7 +169,7 @@ test('session deletion shares a receipt, rejects stale writers and requires expl
   try {
     const rejected = Promise.allSettled([
       f.store.start('session'),
-      f.store.recordDelta('session', 'pending'),
+      f.store.recordEvent('session', text('pending')),
     ])
     const deleting = f.store.closeSession('session')
     assert.equal(f.store.closeSession('session'), deleting)
@@ -169,11 +177,14 @@ test('session deletion shares a receipt, rejects stale writers and requires expl
     await deleting
     assert.ok((await rejected).every((result) => result.status === 'rejected'))
     await assert.rejects(f.store.start('session'))
-    await assert.rejects(f.store.recordDelta('session', 'late'))
+    await assert.rejects(f.store.recordEvent('session', text('late')))
     assert.deepEqual(await f.store.getSnapshots([{ sessionId: 'session' }]), [])
     await assert.rejects(readFile(f.pathOf('session')), { code: 'ENOENT' })
     f.store.reopenSession('session')
-    const writes = Promise.all([f.store.start('session'), f.store.recordDelta('session', 'new')])
+    const writes = Promise.all([
+      f.store.start('session'),
+      f.store.recordEvent('session', text('new')),
+    ])
     await f.store.flush()
     await writes
     const secondDelete = f.store.closeSession('session')
@@ -191,11 +202,11 @@ test('one failed journal cannot prevent another lane from draining before close 
     await writeFile(join(f.root, 'blocked'), 'not a directory')
     const failures = Promise.allSettled([
       f.store.start('blocked'),
-      f.store.recordDelta('blocked', 'unsaved'),
+      f.store.recordEvent('blocked', text('unsaved')),
     ])
     const success = Promise.all([
       f.store.start('healthy'),
-      f.store.recordDelta('healthy', 'saved'),
+      f.store.recordEvent('healthy', text('saved')),
       f.store.recordEvent('healthy', { type: 'end' }),
     ])
     const closing = f.store.close()
@@ -205,6 +216,40 @@ test('one failed journal cannot prevent another lane from draining before close 
     assert.equal((await success)[1].sequence, 1)
     assert.match(await readFile(f.pathOf('healthy'), 'utf8'), /saved/u)
     assert.ok(f.errors.length > 0)
+  } finally {
+    await f.dispose()
+  }
+})
+
+test('logs written before the upgrade still load their text deltas', async () => {
+  const f = await fixture()
+  try {
+    const writes = Promise.all([
+      f.store.start('session'),
+      f.store.recordEvent('session', text('first')),
+    ])
+    await f.store.close()
+    await writes
+    const path = f.pathOf('session')
+    await writeFile(
+      path,
+      `${await readFile(path, 'utf8')}${JSON.stringify({ kind: 'delta', sequence: 2, text: 'old' })}\n${JSON.stringify({ kind: 'event', sequence: 3, event: { type: 'end' } })}\n`
+    )
+    const fresh = new StreamRecoveryStore(f.options)
+    try {
+      const [snapshot] = await fresh.getSnapshots()
+      assert.equal(snapshot.isStreaming, false)
+      assert.deepEqual(
+        snapshot.items.map((item) => [item.sequence, item.kind]),
+        [
+          [1, 'event'],
+          [2, 'delta'],
+          [3, 'event'],
+        ]
+      )
+    } finally {
+      await fresh.close()
+    }
   } finally {
     await f.dispose()
   }

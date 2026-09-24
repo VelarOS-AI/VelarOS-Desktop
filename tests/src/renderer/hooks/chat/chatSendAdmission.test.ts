@@ -27,7 +27,7 @@ function fixture(ports: NonNullable<Parameters<typeof createChatExecutionSendMes
     discardSessionStreamState: (id) => { getChatStreamConsumer(id).resetToIdle() },
     enqueueDeferredSubmission: () => { calls.push('queued') },
     ensureSessionWorkspacePayloadsHydrated: async () => {},
-    markSessionStreaming() {}, setPendingClientRequest() {},
+    markSessionStreaming() {},
     handleExecutionFailureForSession: () => { calls.push('failure') },
   }, { ports: {
     prepareWorkspace: async () => { calls.push('prepare') },

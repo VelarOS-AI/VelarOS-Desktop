@@ -4,7 +4,6 @@ import type {
   StreamDonePayload,
   StreamPhasePayload,
   StreamReconnectingPayload,
-  StreamRetryingTurnPayload,
   StreamTurnEndPayload,
   StreamTurnStartPayload,
   StreamUsageTelemetryPayload,
@@ -22,7 +21,7 @@ import {
   getRunMarkerTurnMeta,
   setLastAssistantMessageRunMarker,
 } from './chatStreamRuntime.shared'
-import { markRunningToolCallsFinishedOnInterrupt } from './chatStreamToolState'
+import { markRunningToolCallsFinishedOnInterrupt } from './chatStreamFailureState'
 
 export function applyPhaseState(
   session: ChatSession,
@@ -180,18 +179,6 @@ export function applyReconnectingState(
       reconnectingTracePayload,
     ),
   }
-}
-
-export function applyRetryingTurnState(
-  session: ChatSession,
-  payload: StreamRetryingTurnPayload
-): ChatStreamSessionUpdateResult {
-  return applyReconnectingState(session, {
-    kind: 'reconnecting',
-    attempt: payload.attempt,
-    maxAttempts: payload.maxAttempts,
-    message: payload.message,
-  })
 }
 
 export function applyAbortedState(

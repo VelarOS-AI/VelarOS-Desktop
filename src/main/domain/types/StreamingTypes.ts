@@ -14,8 +14,7 @@ export interface RecoveryState {
   items: ChatStreamSnapshotItem[]
 }
 
-export type RecoveryOperation =
-  { kind: 'start' } | { kind: 'delta'; text: string } | { kind: 'event'; event: ChatStreamEvent }
+export type RecoveryOperation = { kind: 'start' } | { kind: 'event'; event: ChatStreamEvent }
 
 interface PendingOperation {
   operation: RecoveryOperation

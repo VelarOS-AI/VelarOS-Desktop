@@ -1,4 +1,4 @@
-import { isFiniteNumber, isPresent, isTrue, toNullable } from '@velaros-ai/core'
+import { isFiniteNumber, isTrue, toNullable } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import type {
@@ -81,21 +81,6 @@ export function createStoppedSession(
     updatedAt: Date.now(),
     runtime: mergeRuntimePatch(session.runtime, { ...clearPendingRuntimeState(), ...runtimePatch }),
   }
-}
-
-export function clearConnectionRetryState(session: ChatSession): ChatSession {
-  if (
-    !isPresent(session.runtime.connectionRetryAttempt) &&
-    !isPresent(session.runtime.connectionRetryMaxAttempts) &&
-    !isPresent(session.runtime.connectionRetryMessage)
-  )
-    return session
-
-  return createRuntimeUpdatedSession(session, {
-    connectionRetryAttempt: null,
-    connectionRetryMaxAttempts: null,
-    connectionRetryMessage: null,
-  })
 }
 
 export function appendSessionTrace(

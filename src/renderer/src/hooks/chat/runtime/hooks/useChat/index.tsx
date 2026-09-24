@@ -121,18 +121,16 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated()
 
   const {
-    pendingClientRequestRef,
     prepareSessionStreamStart,
     interruptActiveStream,
     discardSessionStreamState,
     flushSessionCache,
     markSessionStreaming,
     isSessionStreaming,
-    setPendingClientRequest,
-    flushAllPendingText,
+    flushAllPendingEvents,
   } = useChatStreaming({ locale })
 
-  useChatPersistence(flushAllPendingText)
+  useChatPersistence(flushAllPendingEvents)
 
   useEffect(
     () =>
@@ -158,7 +156,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     rewindToMessage: rewindSessionToMessage,
   } = useChatExecutionActions({
     locale,
-    pendingClientRequestRef,
     prepareSessionStreamStart,
     interruptActiveStream,
     discardSessionStreamState,
@@ -167,7 +164,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     bumpConversationVersion: bumpChatConversationVersion,
     markSessionStreaming,
     isSessionStreaming,
-    setPendingClientRequest,
   })
   const sendMessageRef = useLatest(sendMessage)
 
@@ -175,7 +171,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     locale,
     prepareSessionStreamStart,
     markSessionStreaming,
-    setPendingClientRequest,
     discardSessionStreamState,
     flushSessionCache,
     ensureSessionWorkspacePayloadsHydrated,

@@ -4,12 +4,10 @@ import type { AppLocale, UserActionCardResult } from '@velaros/ipc/protocol'
 import { toNullable } from '@velaros-ai/core'
 
 import { useMemoizedFn } from '@hooks/ahooks'
-import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import { resolveChatExecutionConfirmation } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
 import { isPendingConfirmationCurrent } from '@utils/chat/chatSessionPendingInteraction.utils'
 import { translateMessage } from '@/i18n'
-import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import {
   applyConfirmationResolveToSession,
@@ -20,7 +18,7 @@ import { reconcileSessionPendingInteractionWithMain } from '../../ipc/chatSessio
 
 interface UseChatExecutionResolveConfirmationParams {
   locale: AppLocale
-  prepareSessionStreamStart: (sessionId: string, options?: PrepareSessionStreamStartOptions) => void
+  prepareSessionStreamStart: (sessionId: string) => void
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   handleExecutionFailureForSession: (sessionId: string, error: any) => void
 }
@@ -86,9 +84,7 @@ export function useChatExecutionResolveConfirmation({
         }
         if (!isPendingConfirmationCurrent(latest, confirmationId)) return
         updateChatSession(sessionId, applyConfirmationResolveToSession)
-        prepareSessionStreamStart(sessionId, {
-          htmlArtifactProtocolEnabled: hasDesktopHtmlArtifactPromptFeature(latest.promptFeatures),
-        })
+        prepareSessionStreamStart(sessionId)
         markSessionStreaming(sessionId, true)
         await resolveChatExecutionConfirmation({
           sessionId,

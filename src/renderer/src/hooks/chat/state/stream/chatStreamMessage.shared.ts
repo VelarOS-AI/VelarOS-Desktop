@@ -1,4 +1,4 @@
-import { isNonBlankString, last } from '@velaros-ai/core'
+import { isNonBlankString } from '@velaros-ai/core'
 
 import type { ChatMessage, ChatSession } from '@hooks/chat'
 
@@ -53,29 +53,4 @@ export function appendAssistantMessage(session: ChatSession, message: ChatMessag
     updatedAt: Date.now(),
     messages: [...session.messages, applyRunScope(session, message)],
   }
-}
-
-export function replaceLastAssistantMessage(
-  session: ChatSession,
-  nextMessage: ChatMessage
-): ChatSession {
-  return {
-    ...session,
-    updatedAt: Date.now(),
-    messages: [...session.messages.slice(0, -1), nextMessage],
-  }
-}
-
-export function appendAssistantBlock(
-  session: ChatSession,
-  block: ChatMessage['blocks'][number]
-): ChatSession {
-  const lastMessage = last(session.messages)
-
-  if (!lastMessage || lastMessage.role !== 'assistant') return appendAssistantMessage(session, createAssistantMessage([block]))
-
-  return replaceLastAssistantMessage(session, {
-    ...lastMessage,
-    blocks: [...lastMessage.blocks, block],
-  })
 }

@@ -35,7 +35,6 @@ export enum IpcChannel {
 
   // Chat
   Chat_Send = 'chat:send',
-  Chat_StreamDelta = 'chat:stream-delta',
   Chat_StreamEvent = 'chat:stream-event',
   Chat_HookSendTask = 'chat:hook-send-task',
   Chat_HookFocusSession = 'chat:hook-focus-session',

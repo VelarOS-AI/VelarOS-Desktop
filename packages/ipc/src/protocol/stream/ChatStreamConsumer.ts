@@ -68,7 +68,9 @@ export class ChatStreamConsumer {
     this.terminationReason = 'user_abort'
   }
 
-  public markTerminal(reason: Exclude<ChatStreamTerminationReason, 'user_abort'> = 'completed'): void {
+  public markTerminal(
+    reason: Exclude<ChatStreamTerminationReason, 'user_abort'> = 'completed'
+  ): void {
     if (this.wasUserAborted) return
 
     this.phase = 'terminal'
@@ -89,22 +91,6 @@ export class ChatStreamConsumer {
 
     this.appliedSequence = next
     return true
-  }
-
-  /**
-   * 终止事件序号 `sequence` 之前是否还有未应用的增量（appliedSequence < sequence-1）。
-   *
-   * delta 与 end/done 走两条独立 IPC 通道、共用同一单调序号；终止事件可能抢先于
-   * 最后几段文本 delta 到达。出现缺口时应延迟收尾，等尾部 delta 补齐再 finalize，
-   * 否则尾部内容会被当作"非 streaming 的迟到输入"丢弃（永久截断）。
-   */
-  public hasSequenceGapBefore(sequence?: number): boolean {
-    if (!Number.isFinite(sequence)) return false
-    return this.appliedSequence < Math.floor(sequence as number) - 1
-  }
-
-  public enqueuePendingDelta(sequence: number, text: string): void {
-    this.pendingEntries.push({ kind: 'delta', sequence, text })
   }
 
   public enqueuePendingEvent(sequence: number, event: ChatStreamEvent): void {

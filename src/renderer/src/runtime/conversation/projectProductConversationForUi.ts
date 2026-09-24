@@ -1,5 +1,4 @@
 import type {
-  ChatStreamEvent,
   StreamToolResultEffects,
   ToolCallBlock,
   UserActionCard,
@@ -16,7 +15,6 @@ import type {
 import type {
   ChatMessage as ConversationChatMessage,
   ChatProviderId as ConversationChatProviderId,
-  ChatStreamEvent as ConversationChatStreamEvent,
   ContentBlock as ConversationContentBlock,
   StreamToolResultEffects as ConversationToolResultEffects,
   TeamExecutionPhase as ConversationTeamExecutionPhase,
@@ -240,67 +238,6 @@ function projectToolResultEffectsForConversationUi(
     fileChanged: effects.resourceChanged,
     workspaceMutated: effects.resourceChanged,
     changedRoot: effects.changedResourceId,
-  }
-}
-
-export function projectChatStreamEventForConversationUi(
-  event: ChatStreamEvent
-): ConversationChatStreamEvent {
-  switch (event.type) {
-    case 'reasoning':
-    case 'tool-progress':
-    case 'tool-metadata':
-    case 'notice':
-    case 'end':
-    case 'error':
-    case 'tool-call':
-      return event
-    case 'tool-result':
-      return {
-        ...event,
-        payload: {
-          ...event.payload,
-          effects: projectToolResultEffectsForConversationUi(event.payload.effects),
-        },
-      }
-    case 'state':
-    case 'debug':
-      return { type: event.type, payload: { kind: event.payload.kind } }
-    case 'worker-thread': {
-      const target = event.payload.capabilityTarget
-      const resourceId = target?.resourceId?.trim() || undefined
-      const workspaceTarget = !target
-        ? undefined
-        : target.scopeId === 'project'
-          ? { kind: 'project' as const, rootPath: resourceId }
-          : target.scopeId === 'browser'
-            ? {
-                kind: 'browser-site' as const,
-                browserUrl: resourceId,
-                browserSessionId: isString(target.metadata?.browserSessionId)
-                  ? target.metadata.browserSessionId
-                  : undefined,
-              }
-            : target.scopeId === 'system'
-              ? { kind: 'system' as const }
-              : { kind: 'session' as const, rootPath: resourceId }
-
-      return {
-        type: event.type,
-        payload: {
-          ...event.payload,
-          roleId:
-            event.payload.roleId && isConversationRoleId(event.payload.roleId)
-              ? event.payload.roleId
-              : undefined,
-          phase:
-            event.payload.phase && isConversationTeamExecutionPhase(event.payload.phase)
-              ? event.payload.phase
-              : undefined,
-          workspaceTarget,
-        },
-      }
-    }
   }
 }
 

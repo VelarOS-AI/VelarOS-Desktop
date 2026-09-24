@@ -1,11 +1,9 @@
 import { userFacingError } from '@shared/errors/UserFacingError'
 import { chatStreamProtocol } from '@velaros/ipc/protocol'
 import type {
-  AgentEvent,
   ChatStreamEvent,
-  ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
-  StreamDebugPayload,
+  ChatStreamNoticeEvent,
   StreamStatePayload,
 } from '@velaros/ipc/protocol'
 import { Log, toOptional } from '@velaros-ai/core'
@@ -23,7 +21,7 @@ import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecov
  * {@link ChatStreamBridge} 构造参数。
  */
 interface ChatStreamBridgeOptions {
-  recovery: Pick<StreamRecoveryStoreApi, 'start' | 'recordDelta' | 'recordEvent'>
+  recovery: Pick<StreamRecoveryStoreApi, 'start' | 'recordEvent'>
   onRecoveryFailure?: (error: unknown) => void
   /** stream 事件推送目标窗口（发起 chat:send 的窗口）。 */
   window: BrowserWindow
@@ -33,22 +31,15 @@ interface ChatStreamBridgeOptions {
   sourceWorkspaceContextId?: LooseOptional<string>
 }
 
-type StreamDeliveryInput =
-  { kind: 'delta'; text: string } | { kind: 'event'; event: ChatStreamEvent }
-type StreamDeliveryReceipt =
-  | { kind: 'delta'; envelope: ChatStreamDeltaEnvelope }
-  | { kind: 'event'; envelope: ChatStreamEventEnvelope }
-
 /**
- * Agent 运行时事件 → renderer **聊天流** 的桥接器。
+ * 会话运行的产品事件 → renderer **聊天流** 的桥接器。
  *
  * ## 数据流
  * ```
  * ConversationRuntime 事件投影
- *   → ChatStreamBridge.handleEvent | handleExecutionState | handleExecutionDebug
- *   → chatStreamProtocol（map / bridge）
- *   → streamRecoveryStore.recordDelta | recordEvent（可重放）
- *   → typedIpc Chat_StreamDelta | Chat_StreamEvent → renderer
+ *   → ChatStreamBridge.handleEvent（notice）| handleExecutionState（运行状态）
+ *   → streamRecoveryStore.recordEvent（写盘后才可重放）
+ *   → typedIpc Chat_StreamEvent → renderer
  * ```
  *
  * 每次 Platform 会话执行创建独立 Bridge 实例；
@@ -57,7 +48,7 @@ type StreamDeliveryReceipt =
 class ChatStreamBridge {
   private readonly log = Log.tag('ChatRuntime')
   private recoveryFailureReported = false
-  private readonly delivery: Promise<EventDeliveryApi<StreamDeliveryInput>>
+  private readonly delivery: Promise<EventDeliveryApi<ChatStreamEvent>>
 
   /** 将 protocol 层错误 payload 转为 renderer 可序列化的 SerializedError。 */
   private readonly serializeError = (payload: {
@@ -73,100 +64,23 @@ class ChatStreamBridge {
   constructor(private readonly options: ChatStreamBridgeOptions) {
     const started = options.recovery.start(options.sourceSessionId)
     this.delivery = started.then(() => {
-      return createEventDelivery<StreamDeliveryInput, StreamDeliveryReceipt>({
-        persist: async (input) =>
-          input.kind === 'delta'
-            ? {
-                kind: 'delta',
-                envelope: await options.recovery.recordDelta(
-                  options.sourceSessionId,
-                  input.text
-                ),
-              }
-            : {
-                kind: 'event',
-                envelope: await options.recovery.recordEvent(
-                  options.sourceSessionId,
-                  input.event
-                ),
-              },
-        deliver: (receipt) => {
-          if (receipt.kind === 'delta')
-            this.sendToWindow(IpcChannel.Chat_StreamDelta, receipt.envelope)
-          else this.sendToWindow(IpcChannel.Chat_StreamEvent, receipt.envelope)
-        },
+      return createEventDelivery<ChatStreamEvent, ChatStreamEventEnvelope>({
+        persist: (event) => options.recovery.recordEvent(options.sourceSessionId, event),
+        deliver: (envelope) => this.sendToWindow(IpcChannel.Chat_StreamEvent, envelope),
       })
     })
     void this.delivery.catch((error) => this.reportRecoveryFailure(error))
   }
 
-  /**
-   * 处理 `Agent` 层事件（`token delta`、`tool`、`message` 完成、`error` 等）。
-   *
-   * - `observability` 条目写主进程 `log`
-   * - `delta` → `sendDelta`（增量文本）
-   * - 其它 → `sendEvent`（结构化 `ChatStreamEvent`）
-   */
-  public handleEvent(event: AgentEvent): void {
-    const bridged = chatStreamProtocol.bridgeAgentEvent(event, {
-      toSerializedError: this.serializeError,
-    })
-
-    for (const entry of bridged.observability) {
-      this.log[entry.level](entry.message, {
-        windowId: this.options.window.id,
-        ...entry.context,
-      })
-    }
-
-    for (const output of bridged.outputs) {
-      if (output.kind === 'delta') {
-        this.sendDelta(output.text)
-        continue
-      }
-
-      for (const streamEvent of output.events) {
-        this.sendEvent(streamEvent)
-      }
-    }
+  /** 产品消息（脚本卡、正文快照、封存请求）原样入流。 */
+  public handleEvent(event: ChatStreamNoticeEvent): void {
+    this.enqueue(event)
   }
 
-  /**
-   * 执行状态变更（如 running → waiting-input）→ ChatStreamEvent。
-   */
+  /** 运行状态 → 流事件；终态之后补 end，错误转成可序列化的错误事件。 */
   public handleExecutionState(payload: StreamStatePayload): void {
-    const streamEvents = chatStreamProtocol.isTerminalRuntimeKind(payload.kind)
-      ? chatStreamProtocol.materializeRuntimeEvents(payload, this.serializeError)
-      : chatStreamProtocol.mapExecutionState(payload)
-
-    for (const streamEvent of streamEvents) {
-      this.sendEvent(streamEvent)
-    }
-  }
-
-  /**
-   * Debug 通道（开发/诊断）→ ChatStreamEvent。
-   */
-  public handleExecutionDebug(payload: StreamDebugPayload): void {
-    for (const streamEvent of chatStreamProtocol.mapExecutionDebug(payload)) {
-      this.sendEvent(streamEvent)
-    }
-  }
-
-  /**
-   * 发送文本增量：写入 snapshot 后 IPC Chat_StreamDelta。
-   * envelope 含 sequence，供 renderer cursor 重连。
-   */
-  private sendDelta(text: string): void {
-    this.enqueue({ kind: 'delta', text })
-  }
-
-  /**
-   * 发送结构化流事件：写入 snapshot 后 IPC Chat_StreamEvent。
-   * 已产生事件合批持久化成功后才推送；回收由会话快照落盘确认驱动。
-   */
-  private sendEvent(event: ChatStreamEvent): void {
-    this.enqueue({ kind: 'event', event })
+    for (const event of chatStreamProtocol.materializeRuntimeEvents(payload, this.serializeError))
+      this.enqueue(event)
   }
 
   /** 当前执行收尾必须等待所有产品事件落盘并交给传输层。 */
@@ -174,10 +88,11 @@ class ChatStreamBridge {
     await (await this.delivery).flush()
   }
 
-  private enqueue(input: StreamDeliveryInput): void {
+  /** 已产生事件合批持久化成功后才推送；回收由会话快照落盘确认驱动。 */
+  private enqueue(event: ChatStreamEvent): void {
     // Promise.then 的登记顺序与消息生产顺序一致，初始化期间也不丢事件。
     void this.delivery
-      .then((delivery) => delivery.append(input))
+      .then((delivery) => delivery.append(event))
       .catch((error) => this.reportRecoveryFailure(error))
   }
 

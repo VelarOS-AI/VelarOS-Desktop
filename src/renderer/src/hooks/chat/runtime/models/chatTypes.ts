@@ -235,7 +235,7 @@ export interface ChatWorkerThread {
  * Core 只传递不透明 capabilityTarget；Desktop 在入站边界把它投影成自身工作区展示目标。
  * conversation-ui 再从该 Desktop DTO 获取封闭的展示联合，不反向拥有 Core capability 语义。
  */
-export interface ChatWorkerThreadWorkspaceTarget {
+interface ChatWorkerThreadWorkspaceTarget {
   kind: 'session' | 'project' | 'browser-site' | 'system'
   rootPath?: LooseOptional<string>
   browserUrl?: LooseOptional<string>
