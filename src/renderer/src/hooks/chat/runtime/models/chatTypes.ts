@@ -30,15 +30,7 @@ import type {
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
-import type {
-  AgentEngineTurnOverrides,
-  ProjectCheckpointDiffFailure,
-  ProjectCheckpointFileDiff,
-  ProjectCheckpointSnapshot,
-  ProjectCheckpointTreeEntry,
-  ProjectRunAttributionBasis,
-  ProjectRunFileAttribution,
-} from '@velaros/ipc'
+import type { AgentEngineTurnOverrides } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
@@ -73,18 +65,6 @@ export type ChatFolderMemberExecutionBinding = NonNullable<
 type ChatRuntimeContextUsageEstimateSource =
   StreamContextUsageEstimateSource | 'context-view-compaction'
 
-export interface ChatMessageProjectCheckpointDiff {
-  capturedAt: number
-  changes: ProjectCheckpointFileDiff[]
-  failedRoots: ProjectCheckpointDiffFailure[]
-  error: Nullable<string>
-  /**
-   * 这份改动的归属依据：有它，`changes` 只含这一轮 Agent 改过的文件，两边都改过的带
-   * `attribution: 'mixed'`。早于改动归属的旧记录没有它——整个 diff 都算这一轮的。
-   */
-  attributionBasis?: ProjectRunAttributionBasis
-}
-
 export interface ChatMessageRunMarker {
   messageId: string
   status: ChatMessageRunMarkerStatus
@@ -96,7 +76,6 @@ export interface ChatMessageRunMarker {
   goalMode?: boolean
   goalStatus?: 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
   verification?: StreamVerificationSummary
-  workspaceCheckpointDiff?: ChatMessageProjectCheckpointDiff
   timestamp: number
 }
 
@@ -275,73 +254,6 @@ export interface ChatWorkerThreadWorkspaceTarget {
   browserSessionId?: LooseOptional<string>
 }
 
-/** 一轮里 Agent 改过的一个文件，连同它在这一轮开跑前 / 收尾时的样子（不存在为 null）：回溯按路径撤回靠它。 */
-export interface ConversationCheckpointRunFile {
-  root: string
-  /** 相对 `root` 的路径。 */
-  path: string
-  attribution: ProjectRunFileAttribution
-  before: Nullable<ProjectCheckpointTreeEntry>
-  after: Nullable<ProjectCheckpointTreeEntry>
-}
-
-/**
- * 一轮的改动归属记录，挂在这一轮开跑前的检查点上：
- * - `pending`：开跑前已开账，收尾采集还没写下（还在跑，或中止后还没补采）；
- * - `captured`：收尾采集认定的这一轮 Agent 改动（`files` 为空 = 这一轮 Agent 没改文件，
- *   或这一轮已被回溯移除、改动不再归到它头上）。
- */
-export type ConversationCheckpointRunChanges =
-  | { status: 'pending' }
-  | {
-      status: 'captured'
-      capturedAt: number
-      basis: ProjectRunAttributionBasis
-      files: ConversationCheckpointRunFile[]
-    }
-
-/**
- * 线性回退检查点（轻量、按边界而非快照消息）。
- *
- * 不复制 transcript：`messageCount` / `cutoffTimestamp` 记录捕获时的边界。回退时会破坏式裁剪未来
- * 消息与运行上下文；`workspaceSnapshot` 对应多根 git 影子快照（roots 为空时退化为仅对话回退）。
- */
-export interface ConversationCheckpoint {
-  id: string
-  label: string
-  createdAt: number
-  /**
-   * **会随运行推进的**回合边界：捕获时 = 该轮用户消息的下标，run 结束时被
-   * `advanceLatestCheckpointToMessageBoundary` 推到该轮末尾。run 级文件 diff 按它定位。
-   *
-   * 回退选点**不能**用它——推进后「该轮开工前的快照」会被误判成属于下一轮，
-   * 回退时按 `<= 目标下标` 过滤就会挑到上一轮的快照，把文件多退一轮。回退请用
-   * `captureMessageCount`。
-   */
-  messageCount: number
-  /**
-   * 捕获瞬间 messages 的长度（= 该轮用户消息的绝对下标），**永不推进**。回退选点的唯一依据。
-   *
-   * 旧会话没有这个字段，读取时回落到 `messageCount`（对最新那个检查点会偏一轮，是已知的历史损耗）。
-   */
-  captureMessageCount: number
-  /** 捕获边界时间戳，用于按时间过滤 trace / turnContexts。 */
-  cutoffTimestamp: number
-  /** 多根工作区文件快照（每个 git 根一个影子提交；空 = 仅对话）。 */
-  workspaceSnapshot: ProjectCheckpointSnapshot
-  /** 工作区是否支持文件级还原（false 表示仅对话回退）。 */
-  workspaceSupported: boolean
-  /**
-   * 这一轮的改动归属（回溯只撤回 Agent 的改动）。缺席 = 早于改动归属的旧检查点——回溯照旧把
-   * 整个项目根还原到它的快照。
-   */
-  runChanges?: ConversationCheckpointRunChanges
-}
-
-export interface ConversationCheckpointTimeline {
-  checkpoints: ConversationCheckpoint[]
-}
-
 export interface ChatMessagePaging {
   /** 当前 messages[] 在全量数组中的起始下标（messages[loadedFromIndex..] 已在内存） */
   loadedFromIndex: number
@@ -414,8 +326,6 @@ export interface ChatSession {
   debugIpcTrace: DebugIpcTapEvent[]
   executionGraph: Nullable<StreamExecutionGraphPayload>
   workerThreads: ChatWorkerThread[]
-  /** 当前 workspace context 内的线性回退检查点。 */
-  checkpoints: ConversationCheckpointTimeline
   /** 线性主线 id，仍用于持久化 timeline key 与分页加载。 */
   activeBranchId: string
   workspaceSourceRoot: Nullable<string>

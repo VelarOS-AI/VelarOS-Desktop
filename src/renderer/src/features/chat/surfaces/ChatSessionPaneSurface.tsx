@@ -70,10 +70,7 @@ interface ChatSessionPaneExecutionCapabilities {
     messageId: string,
     options?: { sessionId?: LooseOptional<string> }
   ) => Nullable<ConversationRewindPlan>
-  rewindToMessage: (
-    messageId: string,
-    options?: { restoreFiles?: boolean }
-  ) => Promise<Nullable<ChatMessage>>
+  rewindToMessage: (messageId: string) => Promise<Nullable<ChatMessage>>
   translateThinkingBlock: NonNullable<ChatConversationPaneProps['onTranslateThinkingBlock']>
 }
 
@@ -210,11 +207,8 @@ export function ChatSessionPaneSurface({
               capabilities.composer.submitAwaitingInput
             )}
             onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
-            onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId, options) => {
-              const rewoundMessage = await capabilities.execution.rewindToMessage(
-                messageId,
-                options
-              )
+            onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId) => {
+              const rewoundMessage = await capabilities.execution.rewindToMessage(messageId)
               await capabilities.composer.restoreMessageToInput(rewoundMessage)
             })}
             // 绑住本 pane 正在渲染的 sessionId：裸传的话实现层会回落到「活跃会话」，

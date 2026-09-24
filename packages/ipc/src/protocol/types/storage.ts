@@ -5,7 +5,6 @@ export interface SessionLineageContext {
   sessionId: string
   activeBranchId?: LooseOptional<string>
   visibleBranchIds?: string[]
-  activeCheckpointId?: LooseOptional<string>
   cutoffTimestamp?: LooseOptional<number>
 }
 

@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import type { AppLocale } from '@velaros/ipc/protocol'
 import type { ReactElement, ReactNode } from 'react'
 
-import { isToolRelatedIpcChannel } from '@hooks/debug/debugIpcChannels.utils'
 import type { DebugIpcTapEvent } from '@hooks/debug/debugIpcTap'
 import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
 import { useI18n } from '@/i18n'
@@ -36,13 +35,8 @@ function statusTone(ok: boolean): string {
 export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
   const { t } = useI18n()
   const [expanded, setExpanded] = useState(false)
-  const isToolChannel = isToolRelatedIpcChannel(entry.channel)
 
   const statusLabel = entry.ok ? 'ok' : t('debug.sections.failed')
-  const channelLabel = useMemo(() => {
-    if (!isToolChannel) return entry.channel
-    return `${entry.channel}`
-  }, [entry.channel, isToolChannel])
 
   const hasExpandableDetail = !!entry.argsPreview || !!entry.resultPreview || !!entry.error
 
@@ -55,9 +49,9 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
         onClick={() => setExpanded((previous) => !previous)}
       >
         <span className={`${styles.networkStatus} ${statusTone(entry.ok)}`}>{statusLabel}</span>
-        <span className={styles.networkMethod}>{isToolChannel ? 'IPC↑' : 'IPC'}</span>
+        <span className={styles.networkMethod}>IPC</span>
         <span className={styles.networkUrl} title={entry.channel}>
-          {channelLabel}
+          {entry.channel}
         </span>
         <span className={styles.networkMeta}>
           {entry.durationMs}ms · {formatTraceTimestamp(entry.startedAt, locale)}

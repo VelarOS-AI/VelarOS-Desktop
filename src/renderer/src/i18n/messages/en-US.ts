@@ -565,15 +565,12 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     modelCapabilityReasoning: 'complex reasoning',
     modelCapabilityStructuredOutput: 'structured output',
     userActionCardTimedOut: 'The action card timed out without a response.',
-    rewindAppliedFilesOnly:
-      'Files were rolled back, but the conversation could not be truncated. Reload and try again.',
     rewindMessageNotFound: 'The message to rewind to could not be found.',
+    rewindDialogNoSnapshot:
+      '{files} files changed. Rewinding only removes the conversation; the files keep their current content.',
     rewindNoticeListOverflow: '{items} and {rest} more',
     rewindNoticeSummaryDiverged:
       'Rewound {turns} turn(s), {messages} message(s) · files not rolled back',
-    rewindNoticeSummaryRestored: 'Rewound {turns} turn(s), {messages} message(s) · files restored',
-    rewindNoticeSummaryRestoredWithKept:
-      'Rewound {turns} turn(s), {messages} message(s) · AI changes undone, {kept} file(s) with outside edits kept',
     rewindNoticeRemoved:
       '[conversation rewind] The {turns} turn(s) starting here — {messages} message(s) — were removed from the history by the user. Those turns issued {tools} tool call(s): {toolNames}.',
     rewindNoticeRemovedNoTools:
@@ -584,14 +581,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'Files were NOT rolled back: these files were modified during the removed turns and were not restored by this rewind — {files}.',
     rewindNoticeFilesUntouched:
       'No file changes were recorded in those turns; whatever those tool calls did outside the filesystem was not undone.',
-    rewindNoticeFilesRestored:
-      'Files were restored: {roots} project root(s) were reset to this point. Effects outside the filesystem — shell commands, network requests, git commits, browser actions — are not in the snapshot and were not undone.',
-    rewindNoticeFilesRestoredAgentChanges:
-      "Files were restored: the files the AI changed in those turns were put back to how they were before it changed them; changes made outside the AI (the user's own edits, files written by other programs or sessions) were left as they are. Effects outside the filesystem — shell commands, network requests, git commits, browser actions — were not undone.",
-    rewindNoticeFilesKeptOutsideEdits:
-      "These files were also changed outside the AI, so they were not rolled back and keep their current content (which may still include the AI's changes from the removed turns) — {files}.",
-    rewindNoticeFilesPartiallyFailed:
-      'Only {restored} root(s) were restored; these roots failed and their state is unknown — {failed}.',
     rewindNoticeGuidance:
       'So: do not assume the files on disk match the conversation history above — re-read any file before changing it. Tool results from the removed turns may still be retrievable via context:recall; do not resume that work from them unless the user asks again.',
     messageRenderFailed: 'This message is temporarily unavailable',
@@ -607,7 +596,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'VelarOS could not load an interface resource and is recovering automatically…',
     messageRenderStaleFailed:
       'VelarOS could not load an interface resource. Reload the interface and try again.',
-    workspaceMutationInFlight: 'A workspace change is still in progress. Please wait.',
     codeBlockRenderHtml: 'Render as webpage',
     goalModePreflightTitle: 'Enable goal mode?',
     goalModePreflightDescription:
@@ -639,15 +627,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     fileChangeUndoErrorTitle: 'Failed to undo change',
     fileChangeRestoreErrorTitle: 'Failed to restore change',
     fileChangeOpenErrorTitle: 'Failed to open file',
-    fileChangeSummaryFilesChanged: '{count} files changed',
-    fileChangeSummaryUndoAll: 'Undo',
-    fileChangeSummaryRestoreAll: 'Restore',
-    fileChangeSummaryReview: 'Review',
-    fileChangeSummaryLoading: 'Loading change summary…',
-    fileChangeSummaryUnavailable: 'Failed to load change summary',
-    fileChangeSummaryUndoErrorTitle: 'Failed to undo file changes',
-    fileChangeSummaryRestoreErrorTitle: 'Failed to restore file changes',
-    fileChangeSummaryMixedPathSuffix: ' (also edited outside the AI)',
     preflightProviderTitle: 'Current model provider is unavailable',
     preflightProviderMissingDescription:
       'Enter and verify the current provider API key before starting the chat.',
@@ -756,7 +735,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       requests: 'Backend requests',
       console: 'Console',
       logs: 'Structured logs',
-      toolIpc: 'Tool IPC',
       ipcCalls: 'IPC calls',
       failed: 'failed',
     },

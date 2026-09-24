@@ -3,11 +3,7 @@ import { isEmpty } from '@velaros-ai/core'
 
 import { translateMessage } from '@/i18n'
 
-import type {
-  RewindFidelity,
-  RewindFileOutcome,
-  RewindRemovalSurvey,
-} from './chatHistoryRewind.utils'
+import type { RewindFidelity, RewindRemovalSurvey } from './chatHistoryRewind.utils'
 
 /**
  * 回溯说明的文本层。
@@ -21,8 +17,7 @@ import type {
  * ② **带上文件路径**。上下文驻留治理按锚点密度决定要不要把一条消息摘要掉，纯自然语言的说明
  *    锚点密度低、最容易被判 SUMMARIZED 整条消失；路径本身就是锚点，顺带也是模型最需要的信息。
  *
- * 文件那一段按实际结果写：还原成功就说还原了（只撤回 Agent 的改动时写明 AI 之外的改动原样保留），
- * 两边都改过而没回退的文件逐个列出——它们可能还带着被移除轮次里 AI 的改动。
+ * 回溯只撤回对话，文件那一段逐个列出被移除轮次里改过的文件——它们还带着那几轮里 AI 的改动。
  */
 
 /** 说明里最多列几条路径 / 几个工具名，超出部分折成「等 N 个」。 */
@@ -48,21 +43,9 @@ export function buildRewindNoticeText(input: {
   locale: AppLocale
   fidelity: RewindFidelity
   survey: RewindRemovalSurvey
-  fileOutcome: RewindFileOutcome
 }): Nullable<RewindNoticeText> {
-  const { locale, fidelity, survey, fileOutcome } = input
+  const { locale, fidelity, survey } = input
   if (fidelity === 'clean') return null
-
-  const counts = { turns: survey.removedTurnCount, messages: survey.removedMessageCount }
-  const keptPaths = isFilesRestored(fileOutcome) ? fileOutcome.keptPaths : []
-  const summary = !isFilesRestored(fileOutcome)
-    ? translateMessage(locale, 'chat.rewindNoticeSummaryDiverged', counts)
-    : !isEmpty(keptPaths)
-      ? translateMessage(locale, 'chat.rewindNoticeSummaryRestoredWithKept', {
-          ...counts,
-          kept: keptPaths.length,
-        })
-      : translateMessage(locale, 'chat.rewindNoticeSummaryRestored', counts)
 
   const paragraphs: string[] = [
     survey.toolCallCount > 0
@@ -83,47 +66,19 @@ export function buildRewindNoticeText(input: {
           notices: survey.removedNoticeCount,
         })
       : '',
-    buildFileParagraph({ locale, survey, fileOutcome }),
-    !isEmpty(keptPaths)
-      ? translateMessage(locale, 'chat.rewindNoticeFilesKeptOutsideEdits', {
-          files: formatList(locale, keptPaths),
-        })
-      : '',
+    isEmpty(survey.changedFilePaths)
+      ? translateMessage(locale, 'chat.rewindNoticeFilesUntouched')
+      : translateMessage(locale, 'chat.rewindNoticeFilesKept', {
+          files: formatList(locale, survey.changedFilePaths),
+        }),
     translateMessage(locale, 'chat.rewindNoticeGuidance'),
   ]
 
-  return { summary, detail: paragraphs.filter((paragraph) => !!paragraph).join('\n') }
-}
-
-/** 文件确实跟着回了（试了、且没有哪个根失败）；上一次回退留下的错位跟着一起移除时也照实说。 */
-function isFilesRestored(fileOutcome: RewindFileOutcome): boolean {
-  return fileOutcome.attempted && isEmpty(fileOutcome.failedRoots)
-}
-
-function buildFileParagraph(input: {
-  locale: AppLocale
-  survey: RewindRemovalSurvey
-  fileOutcome: RewindFileOutcome
-}): string {
-  const { locale, survey, fileOutcome } = input
-
-  if (!isEmpty(fileOutcome.failedRoots))
-    return translateMessage(locale, 'chat.rewindNoticeFilesPartiallyFailed', {
-      restored: fileOutcome.restoredRootCount,
-      failed: formatList(locale, fileOutcome.failedRoots),
-    })
-
-  if (isFilesRestored(fileOutcome))
-    return fileOutcome.scope === 'agent-changes'
-      ? translateMessage(locale, 'chat.rewindNoticeFilesRestoredAgentChanges')
-      : translateMessage(locale, 'chat.rewindNoticeFilesRestored', {
-          roots: fileOutcome.restoredRootCount,
-        })
-
-  if (isEmpty(survey.changedFilePaths))
-    return translateMessage(locale, 'chat.rewindNoticeFilesUntouched')
-
-  return translateMessage(locale, 'chat.rewindNoticeFilesKept', {
-    files: formatList(locale, survey.changedFilePaths),
-  })
+  return {
+    summary: translateMessage(locale, 'chat.rewindNoticeSummaryDiverged', {
+      turns: survey.removedTurnCount,
+      messages: survey.removedMessageCount,
+    }),
+    detail: paragraphs.filter((paragraph) => !!paragraph).join('\n'),
+  }
 }

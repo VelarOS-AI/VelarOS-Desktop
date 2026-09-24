@@ -7,25 +7,13 @@ export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 
 export function buildSessionLineageContext(
   session: ChatSession,
-  overrides: {
-    activeCheckpointId?: LooseOptional<string>
-    cutoffTimestamp?: LooseOptional<number>
-  } = {}
+  overrides: { cutoffTimestamp?: LooseOptional<number> } = {}
 ): SessionLineageContext {
-  const activeCheckpointId = overrides.activeCheckpointId
-  const activeCheckpoint = activeCheckpointId
-    ? session.checkpoints.checkpoints.find((checkpoint) => checkpoint.id === activeCheckpointId)
-    : null
-  const cutoffTimestamp = isNumber(overrides.cutoffTimestamp)
-    ? overrides.cutoffTimestamp
-    : activeCheckpoint?.cutoffTimestamp
-
   return {
     sessionId: session.id,
     activeBranchId: session.activeBranchId,
     visibleBranchIds: [session.activeBranchId],
-    activeCheckpointId,
-    cutoffTimestamp,
+    cutoffTimestamp: overrides.cutoffTimestamp,
   }
 }
 

@@ -43,11 +43,7 @@ import {
 } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
-import type {
-  ChatSessionStateSaveSnapshot,
-  ChatSessionStateTimelineSnapshot,
-  ProjectCheckpointSnapshot,
-} from '@velaros/ipc'
+import type { ChatSessionStateSaveSnapshot, ChatSessionStateTimelineSnapshot } from '@velaros/ipc'
 
 import {
   resolveWorkspaceSpaceKind,
@@ -72,8 +68,6 @@ import type {
   ChatState,
   ChatWorkerThread,
   ConversationCardItem,
-  ConversationCheckpoint,
-  ConversationCheckpointTimeline,
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
 
@@ -89,9 +83,7 @@ import {
   rewindSessionBeforeMessage,
   type RewindSessionBeforeMessageResult,
 } from './chatSessionMessageState'
-import { normalizeStoredCheckpointRunChanges } from './chatProjectCheckpointDiff.pure'
 import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
-import { createCheckpointTimeline } from './conversationCheckpoints.pure'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
 
@@ -713,42 +705,6 @@ function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
   return toNullable(normalizeBrowserDisplayUrl(value))
 }
 
-/** 归一化多根工作区快照。 */
-function normalizeStoredWorkspaceSnapshot(value: unknown): ProjectCheckpointSnapshot {
-  if (!isObject(value)) return { roots: [] }
-  const rawRoots = (value as { roots?: unknown }).roots
-  if (!isArray(rawRoots)) return { roots: [] }
-  const roots = rawRoots
-    .map((entry): Nullable<ProjectCheckpointSnapshot['roots'][number]> => {
-      if (!isObject(entry)) return null
-      const root = (entry as { root?: unknown }).root
-      const commitId = (entry as { commitId?: unknown }).commitId
-      if (isNonBlankString(root) && isNonBlankString(commitId)) return { root, commitId }
-      return null
-    })
-    .filter((entry): entry is ProjectCheckpointSnapshot['roots'][number] => isPresent(entry))
-  return { roots }
-}
-
-function normalizeStoredCheckpoint(value: unknown): Nullable<ConversationCheckpoint> {
-  if (!isObject(value)) return null
-  const candidate = value as Partial<ConversationCheckpoint>
-  if (!isString(candidate.id) || isBlank(candidate.id)) return null
-  if (!isNumber(candidate.captureMessageCount)) return null
-  const snapshot = normalizeStoredWorkspaceSnapshot(candidate.workspaceSnapshot)
-  return {
-    id: candidate.id,
-    label: isString(candidate.label) ? candidate.label : '',
-    createdAt: isNumber(candidate.createdAt) ? candidate.createdAt : 0,
-    messageCount: isNumber(candidate.messageCount) ? Math.max(0, candidate.messageCount) : 0,
-    captureMessageCount: Math.max(0, candidate.captureMessageCount),
-    cutoffTimestamp: isNumber(candidate.cutoffTimestamp) ? candidate.cutoffTimestamp : 0,
-    workspaceSnapshot: snapshot,
-    workspaceSupported: !isEmpty(snapshot.roots),
-    runChanges: normalizeStoredCheckpointRunChanges(candidate.runChanges),
-  }
-}
-
 function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePaging> {
   if (!isObject(value)) return null
   const candidate = value as Partial<ChatMessagePaging>
@@ -759,15 +715,6 @@ function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePagin
   return loadedFromIndex > 0 && totalCount >= loadedFromIndex
     ? { loadedFromIndex, totalCount }
     : null
-}
-
-function normalizeStoredCheckpoints(value: unknown): ConversationCheckpointTimeline {
-  if (!isObject(value)) return createCheckpointTimeline()
-  const stored = value as Partial<ConversationCheckpointTimeline>
-  const checkpoints = (isArray(stored.checkpoints) ? stored.checkpoints : [])
-    .map((checkpoint) => normalizeStoredCheckpoint(checkpoint))
-    .filter((checkpoint): checkpoint is ConversationCheckpoint => isPresent(checkpoint))
-  return { checkpoints }
 }
 
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
@@ -825,7 +772,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     messagePaging = { loadedFromIndex: alignedStart, totalCount }
   }
   const contextView = normalizeRestoredContextView(stored.contextView)
-  const checkpoints = normalizeStoredCheckpoints(stored.checkpoints)
   const storedTitle = (stored.title ?? '').trim()
   const derivedTitle = deriveSessionTitle(messages)
   const {
@@ -858,7 +804,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(stored.nextStepSuggestionCache),
     workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
     rootPath: normalizeProjectRef(stored.rootPath),
-    checkpoints,
     activeBranchId: stored.activeBranchId || `main-${stored.createdAt}`,
     workspaceSourceRoot: isNonBlankString(stored.workspaceSourceRoot)
       ? stored.workspaceSourceRoot

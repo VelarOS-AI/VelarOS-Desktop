@@ -29,11 +29,8 @@ function fixture(ports: NonNullable<Parameters<typeof createChatExecutionSendMes
     ensureSessionWorkspacePayloadsHydrated: async () => {},
     markSessionStreaming() {}, setPendingClientRequest() {},
     handleExecutionFailureForSession: () => { calls.push('failure') },
-    runWorkspaceMutationQueued: async (action) => action(),
   }, { ports: {
     prepareWorkspace: async () => { calls.push('prepare') },
-    captureCheckpoint: async (input) => ({ checkpointId: input.checkpointId, snapshot: { roots: [] }, supported: false }),
-    deleteCheckpoints: async () => { calls.push('cleanup') },
     sendRequest: async (payload) => { calls.push(`admit:${payload.sessionId}`) },
     provideGuidance: async () => { calls.push('guidance') },
     provideInput: async () => { calls.push('input') },
@@ -55,7 +52,7 @@ void test('send returns true only when the real accepted IPC promise resolves', 
 })
 
 void test('backend admission and preparation failures return false', async () => {
-  for (const stage of ['prepareWorkspace', 'captureCheckpoint', 'sendRequest'] as const) {
+  for (const stage of ['prepareWorkspace', 'sendRequest'] as const) {
     const f = fixture({ [stage]: async () => { throw new Error(`${stage} rejected`) } })
     assert.equal(await f.send(submission(), { sessionId: f.session.id }), false)
     assert.equal(f.calls.includes('failure'), true)

@@ -20,7 +20,6 @@ import {
   isUnboundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { queuedComposerDraftStore } from '@hooks/chat/composer/QueuedComposerDraftStore'
-import { deleteProjectCheckpoints } from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { chatSessionLifecycleOperations } from '@hooks/chat/runtime/models/chatSessionLifecycleOperations'
@@ -33,7 +32,6 @@ import type {
   ChatState,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { saveFolderRegistryToDiskSync } from '@hooks/chat/state/session/chatSessionDiskIO'
-import { collectSessionWorkspaceSnapshots } from '@hooks/chat/state/session/sessionWorkspaceSnapshots.pure'
 import {
   syncBrowserWorkspaceForSelectedWorkspaceContext,
   syncSelectedWorkspaceContextForSpace,
@@ -913,13 +911,6 @@ export function useChatSessionActions({
 
   const deleteMember = useCallback(
     async (member: ChatSession): Promise<void> => {
-      const evicted = collectSessionWorkspaceSnapshots(member)
-      if (!isEmpty(evicted)) {
-        await deleteProjectCheckpoints(member.id, evicted).catch((error) =>
-          log.warn('删除任务时清理项目快照失败', { error, sessionId: member.id })
-        )
-      }
-      // 两条 IPC 均确认后才移除对应成员；任一步失败都交给界面报告并保留重试入口。
       await deletePersistedChatSession(member.id)
       const wasActive = getChatState().activeFolderId === member.folderId
       commitLifecycleChange((state) => deleteFolderMemberFromChatState(state, member.id))

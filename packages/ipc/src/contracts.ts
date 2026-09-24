@@ -133,10 +133,6 @@ import type {
   DesktopBrowserViewportRequest,
   DesktopBrowserWorkspaceArtifactsRequest,
   DesktopBrowserWorkspaceFileRequest,
-  DesktopProjectFileChangePreviewResult,
-  DesktopProjectFileChangeRequest,
-  DesktopProjectFileRestoreResult,
-  DesktopProjectFileRollbackResult,
   DesktopProjectFilesChangedEvent,
   DesktopProjectGitStatus,
   DesktopProjectGitStatusRequest,
@@ -167,17 +163,6 @@ import type {
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
 } from './desktopContracts'
-import type {
-  DesktopProjectCheckpointCaptureRequest,
-  DesktopProjectCheckpointCaptureResult,
-  DesktopProjectCheckpointDeleteRequest,
-  DesktopProjectCheckpointPathRestoreRequest,
-  DesktopProjectCheckpointPathRestoreResult,
-  DesktopProjectCheckpointRestoreRequest,
-  DesktopProjectCheckpointRestoreResult,
-  DesktopProjectRunChangesCaptureRequest,
-  DesktopProjectRunChangesCaptureResult,
-} from './projectCheckpointContracts'
 import type {
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
@@ -575,38 +560,6 @@ export type IpcRequestContracts = {
   [IpcChannel.System_RevealPath]: IpcRequestContract<
     SystemPathActionRequest,
     Result<SystemRevealPathResult>
-  >
-  [IpcChannel.Project_GetFileChangePreview]: IpcRequestContract<
-    DesktopProjectFileChangeRequest,
-    Result<DesktopProjectFileChangePreviewResult>
-  >
-  [IpcChannel.Project_RollbackFileChange]: IpcRequestContract<
-    DesktopProjectFileChangeRequest,
-    Result<DesktopProjectFileRollbackResult>
-  >
-  [IpcChannel.Project_RestoreFileChange]: IpcRequestContract<
-    DesktopProjectFileChangeRequest,
-    Result<DesktopProjectFileRestoreResult>
-  >
-  [IpcChannel.Project_CaptureCheckpoint]: IpcRequestContract<
-    DesktopProjectCheckpointCaptureRequest,
-    Result<DesktopProjectCheckpointCaptureResult>
-  >
-  [IpcChannel.Project_RestoreCheckpoint]: IpcRequestContract<
-    DesktopProjectCheckpointRestoreRequest,
-    Result<DesktopProjectCheckpointRestoreResult>
-  >
-  [IpcChannel.Project_DeleteCheckpoint]: IpcRequestContract<
-    DesktopProjectCheckpointDeleteRequest,
-    Result<void>
-  >
-  [IpcChannel.Project_CaptureRunChanges]: IpcRequestContract<
-    DesktopProjectRunChangesCaptureRequest,
-    Result<DesktopProjectRunChangesCaptureResult>
-  >
-  [IpcChannel.Project_RestoreCheckpointPaths]: IpcRequestContract<
-    DesktopProjectCheckpointPathRestoreRequest,
-    Result<DesktopProjectCheckpointPathRestoreResult>
   >
   [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<Nullable<string>>>
   [IpcChannel.Project_CreateDirectory]: IpcRequestContract<{ name: string }, Result<string>>

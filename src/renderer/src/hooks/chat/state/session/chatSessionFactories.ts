@@ -25,8 +25,6 @@ import type {
   ChatSession,
 } from '@hooks/chat'
 
-import { createCheckpointTimeline } from './conversationCheckpoints.pure'
-
 let msgCounter = 0
 let traceCounter = 0
 let sessionCounter = 0
@@ -200,7 +198,6 @@ const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContex
   debugIpcTrace: [],
   executionGraph: null,
   workerThreads: [],
-  checkpoints: createCheckpointTimeline(),
   activeBranchId: `main-${createdAt}`,
   workspaceSourceRoot: null,
   messagePaging: {

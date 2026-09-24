@@ -59,18 +59,6 @@ function buildTimelineStructureFingerprint(
   }
 }
 
-function buildCheckpointStructureFingerprint(
-  timeline: ChatSession['checkpoints']
-): Record<string, unknown> {
-  const lastCheckpoint = timeline.checkpoints.at(-1)
-  return {
-    count: timeline.checkpoints.length,
-    lastId: toNullable(lastCheckpoint?.id),
-    lastMessageCount: toNullable(lastCheckpoint?.messageCount),
-    lastWorkspaceRootCount: toNullable(lastCheckpoint?.workspaceSnapshot.roots.length),
-  }
-}
-
 function buildRuntimeInteractionFingerprint(session: ChatSession): Record<string, unknown> {
   const runtime = session.runtime
   return {
@@ -101,7 +89,6 @@ function buildProjectContextFingerprint(context: ChatSession): Record<string, un
     rootPath: context.rootPath,
     browserSiteUrl: context.browserSiteUrl,
     active: buildTimelineStructureFingerprint(context.messages, context.messagePaging),
-    checkpoints: buildCheckpointStructureFingerprint(context.checkpoints),
     runtimeInteraction: {
       isStreaming: context.isStreaming,
       status: context.runtime.status,
@@ -119,7 +106,6 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
 
   return JSON.stringify({
     active: buildTimelineStructureFingerprint(session.messages, session.messagePaging),
-    checkpoints: buildCheckpointStructureFingerprint(session.checkpoints),
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
     workspaceContext: buildProjectContextFingerprint(session),
     projectRef: session.rootPath,

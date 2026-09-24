@@ -4,7 +4,6 @@ import { useMemoizedFn } from '@hooks/ahooks'
 import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
 
 import type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
-import { useChatProjectCheckpointDiffCapture } from './useChatStreaming/useChatProjectCheckpointDiffCapture'
 import { useChatStreamingEventApplicators } from './useChatStreaming/useChatStreamingEventApplicators'
 import { useChatStreamingLifecycle } from './useChatStreaming/useChatStreamingLifecycle'
 import { useChatStreamingListen } from './useChatStreaming/useChatStreamingListen'
@@ -23,7 +22,6 @@ export type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatS
  *              └─▶ replayPendingLog（后台积压就地收尾）
  * registry（寻址与状态查询） ◀── 上述各件共用
  * typing（缓冲释放 + 终态收口）
- * 会话从忙变闲（store 订阅） ─▶ 本轮改动采集
  * lifecycle（开流清场 / 中断 / 丢弃 / 退出前排空）
  * ```
  *
@@ -33,13 +31,9 @@ export type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatS
  */
 export function useChatStreaming({
   locale,
-  runWorkspaceMutationQueued,
   onPromptFeaturesEnabled,
 }: UseChatStreamingOptions): UseChatStreamingReturn {
   const registry = useChatStreamingSessionRegistry()
-
-  // 「本轮改动」在会话从忙变闲时采（跑完、中止、失败都算），不挂在某一条收尾路径上。
-  useChatProjectCheckpointDiffCapture({ runWorkspaceMutationQueued })
 
   const typing = useChatStreamingTypingFlush({ registry })
 

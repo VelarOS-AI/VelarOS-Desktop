@@ -355,18 +355,6 @@ export const rendererIpc = {
       }),
     onProjectRootsChanged: (listener) => onIpc(IpcChannel.Project_RootsChanged, listener),
     onProjectFilesChanged: (listener) => onIpc(IpcChannel.Project_FilesChanged, listener),
-    getFileChangePreview: (sessionId, changeId, path?: string) =>
-      invokeIpc(IpcChannel.Project_GetFileChangePreview, { sessionId, changeId, path }),
-    restoreFileChange: (sessionId, changeId, path?: string) =>
-      invokeIpc(IpcChannel.Project_RestoreFileChange, { sessionId, changeId, path }),
-    rollbackFileChange: (sessionId, changeId, path?: string) =>
-      invokeIpc(IpcChannel.Project_RollbackFileChange, { sessionId, changeId, path }),
-    captureProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_CaptureCheckpoint, request),
-    restoreProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_RestoreCheckpoint, request),
-    deleteProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_DeleteCheckpoint, request),
-    captureProjectRunChanges: (request) => invokeIpc(IpcChannel.Project_CaptureRunChanges, request),
-    restoreProjectCheckpointPaths: (request) =>
-      invokeIpc(IpcChannel.Project_RestoreCheckpointPaths, request),
     getProjectGitStatus: (request) => invokeIpc(IpcChannel.Project_GetGitStatus, request),
   },
 } satisfies RendererIpcApi

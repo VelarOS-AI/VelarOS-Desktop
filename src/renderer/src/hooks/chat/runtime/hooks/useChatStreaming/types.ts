@@ -2,15 +2,12 @@ import type { AppLocale, ChatPromptFeatureId, SerializedMessage } from '@velaros
 
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 
-import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
-
 export interface PrepareSessionStreamStartOptions {
   htmlArtifactProtocolEnabled?: boolean
 }
 
 export interface UseChatStreamingOptions {
   locale: AppLocale
-  runWorkspaceMutationQueued: WithWorkspaceMutationLock
   onPromptFeaturesEnabled?: (
     features: ChatPromptFeatureId[],
     sessionId: string,

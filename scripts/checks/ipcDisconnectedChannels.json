@@ -16,14 +16,6 @@
     "Browser_SaveRecipeStepFromSelection",
     "Browser_SetViewport",
     "Browser_SiteChanged",
-    "Browser_ViewportChanged",
-    "Project_CaptureCheckpoint",
-    "Project_CaptureRunChanges",
-    "Project_DeleteCheckpoint",
-    "Project_GetFileChangePreview",
-    "Project_RestoreCheckpoint",
-    "Project_RestoreCheckpointPaths",
-    "Project_RestoreFileChange",
-    "Project_RollbackFileChange"
+    "Browser_ViewportChanged"
   ]
 }

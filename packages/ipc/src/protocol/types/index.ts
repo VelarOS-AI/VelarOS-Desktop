@@ -1054,7 +1054,6 @@ export interface StoredChatSession {
   turnContexts?: unknown[]
   workerThreads?: unknown[]
   crewAgentRuns?: unknown[]
-  checkpoints?: unknown
   headSnapshot?: LooseOptional<Record<string, unknown>>
   branches?: unknown[]
   activeBranchId?: string

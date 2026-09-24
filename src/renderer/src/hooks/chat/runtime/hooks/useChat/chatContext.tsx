@@ -79,7 +79,7 @@ export interface UseChatReturn {
   ) => Nullable<ConversationRewindPlan>
   rewindToMessage: (
     messageId: string,
-    options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
+    options?: { sessionId?: LooseOptional<string> }
   ) => Promise<Nullable<ChatMessage>>
   startNewChat: (options?: StartNewChatOptions) => string
   startNewEngineFolder: (engineId: AgentEngineId, workspaceRoot: string) => Promise<string>

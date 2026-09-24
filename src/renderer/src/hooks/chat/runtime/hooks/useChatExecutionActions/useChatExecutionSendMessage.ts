@@ -17,11 +17,6 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { useMemoizedFn } from '@hooks/ahooks'
-import {
-  captureProjectCheckpoint,
-  deleteProjectCheckpoints,
-} from '@hooks/chat/runtime/effects/chatExecutionCheckpointEffects'
-import { finalizePendingRunChanges } from '@hooks/chat/runtime/effects/chatRunChangesEffects'
 import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import {
   provideChatExecutionGuidance,
@@ -77,11 +72,6 @@ import {
   serializeMessages,
   shouldContinueInterruptedConversation,
 } from '../../../state/session/chatSessionState'
-import {
-  appendCheckpoint,
-  buildCheckpointLabel,
-  resolveAbsoluteMessageIndex,
-} from '../../../state/session/conversationCheckpoints.pure'
 import { buildSessionLineageContext } from '../useChat/pure'
 
 function createUserMessage(
@@ -171,16 +161,10 @@ interface UseChatExecutionSendMessageParams {
     request: Nullable<ReturnType<typeof serializeMessages>>
   ) => void
   handleExecutionFailureForSession: (sessionId: string, error: any) => void
-  /** 排队式工作区锁：发送前快照捕获需等待在跑的 travel / branch 完成，避免并发改工作树。 */
-  runWorkspaceMutationQueued: <T>(action: () => Promise<T>) => Promise<T>
 }
 
 interface ChatExecutionSendPorts {
   prepareWorkspace: typeof prepareWorkspaceForOutboundMessage
-  /** 上一轮若还等着收尾采集，这一轮开账前先补采（见 finalizePendingRunChanges）。 */
-  finalizePendingRunChanges: typeof finalizePendingRunChanges
-  captureCheckpoint: typeof captureProjectCheckpoint
-  deleteCheckpoints: typeof deleteProjectCheckpoints
   sendRequest: typeof sendChatExecutionRequest
   provideGuidance: typeof provideChatExecutionGuidance
   provideInput: typeof provideChatExecutionInput
@@ -202,7 +186,6 @@ export function createChatExecutionSendMessage(
     markSessionStreaming,
     setPendingClientRequest,
     handleExecutionFailureForSession,
-    runWorkspaceMutationQueued,
   }: UseChatExecutionSendMessageParams,
   options: {
     experimentalFeatures?: boolean
@@ -211,9 +194,6 @@ export function createChatExecutionSendMessage(
 ): ChatExecutionSendMessage {
   const ports: ChatExecutionSendPorts = {
     prepareWorkspace: prepareWorkspaceForOutboundMessage,
-    finalizePendingRunChanges,
-    captureCheckpoint: captureProjectCheckpoint,
-    deleteCheckpoints: deleteProjectCheckpoints,
     sendRequest: sendChatExecutionRequest,
     provideGuidance: provideChatExecutionGuidance,
     provideInput: provideChatExecutionInput,
@@ -412,78 +392,17 @@ export function createChatExecutionSendMessage(
       if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
       return false
     }
-    if (!stillPreparing()) return false
-
-    // 本回合开始前自动捕获工作区 + 对话边界检查点，用于之后的线性回退。
-    const checkpointId = genId()
-    const checkpointLabel = buildCheckpointLabel(
-      submission.summary || normalizedText,
-      userMessage.timestamp
-    )
-    // 绝对下标：分页会话的 messages 只是尾窗，用相对长度记边界会让回退选点整体偏移。
-    const checkpointBoundaryCount = resolveAbsoluteMessageIndex(
-      currentSession.messagePaging,
-      currentSession.messages.length
-    )
-    let checkpointCapture: Awaited<ReturnType<typeof captureProjectCheckpoint>>
-    try {
-      checkpointCapture = await runWorkspaceMutationQueued(async () => {
-        // 上一轮若没等到收尾采集（采集失败、应用中途重启），先补采：它的账本要在这一轮开账前关掉。
-        await ports.finalizePendingRunChanges(sessionId)
-        // 这一轮的检查点同时开改动归属账本：收尾时「本轮改动」、回溯时撤回的都只认 Agent 的改动。
-        return ports.captureCheckpoint({
-          sessionId,
-          checkpointId,
-          label: checkpointLabel,
-          rootPath: effectiveWorkspaceRoot,
-          openRun: true,
-        })
-      })
-    } catch (error) {
-      if (stillPreparing()) handleExecutionFailureForSession(sessionId, error)
-      return false
-    }
-
-    if (!stillPreparing() || wasChatStreamUserAborted(sessionId)) {
-      void ports.deleteCheckpoints(sessionId, [
-        { checkpointId, snapshot: checkpointCapture.snapshot },
-      ])
-      return false
-    }
+    if (!stillPreparing() || wasChatStreamUserAborted(sessionId)) return false
 
     updateChatSession(sessionId, (session) =>
       applySendStartToSession(session, nextMessages, submission.summary)
     )
     setPendingClientRequest(sessionId, requestPayload)
 
-    updateChatSession(sessionId, (session) => {
-      const { timeline, evicted } = appendCheckpoint(session.checkpoints, {
-        id: checkpointId,
-        label: checkpointLabel,
-        createdAt: userMessage.timestamp,
-        messageCount: checkpointBoundaryCount,
-        captureMessageCount: checkpointBoundaryCount,
-        cutoffTimestamp: userMessage.timestamp,
-        workspaceSnapshot: checkpointCapture.snapshot,
-        workspaceSupported: checkpointCapture.supported,
-        runChanges: checkpointCapture.supported ? { status: 'pending' } : undefined,
-      })
-      if (!isEmpty(evicted)) {
-        void ports.deleteCheckpoints(
-          sessionId,
-          evicted.map((entry) => ({
-            checkpointId: entry.id,
-            snapshot: entry.workspaceSnapshot,
-          }))
-        )
-      }
-      // 标志位：首个捕获到 git 根时记录其一，表示此会话支持文件级检查点回退。
-      const sourceRoot =
-        effectiveWorkspaceRoot ||
-        session.workspaceSourceRoot ||
-        toNullable(first(checkpointCapture.snapshot.roots)?.root)
-      return { ...session, checkpoints: timeline, workspaceSourceRoot: sourceRoot }
-    })
+    updateChatSession(sessionId, (session) => ({
+      ...session,
+      workspaceSourceRoot: effectiveWorkspaceRoot || session.workspaceSourceRoot,
+    }))
 
     // 目标模式的最终生效值算一次，Velar 侧与引擎覆盖项共用——两处各算一次必然分家。
     const effectiveGoalMode = isSystemSpace
@@ -496,7 +415,6 @@ export function createChatExecutionSendMessage(
         messages: requestPayload,
         modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
         sessionLineage: buildSessionLineageContext(currentSession, {
-          activeCheckpointId: checkpointId,
           cutoffTimestamp: userMessage.timestamp,
         }),
         locale,

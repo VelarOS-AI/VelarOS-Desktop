@@ -1,10 +1,6 @@
 import { lazy } from 'react'
 import { AppError } from '@velaros-ai/core/error'
 
-import type { ChatMessageRunMarker } from '@hooks/chat/runtime/models/chatTypes'
-import { MessageFileChangeSummary } from '@/components/chat/conversation/files/MessageFileChangeSummary'
-import { restoreConversationMessageForProduct } from '@/runtime/conversation/projectProductConversationForUi'
-
 import type {
   DesktopConversationRenderSlots,
   DesktopRendererModContribution,
@@ -33,13 +29,6 @@ export const ProjectRendererContribution = {
   settingsSections: [],
   sidebarSlots: [],
   conversationRenderSlots: {
-    messageFileChangeSummary: ({ runMarker, message, ...rest }) => (
-      <MessageFileChangeSummary
-        {...rest}
-        message={restoreConversationMessageForProduct(message)}
-        runMarker={runMarker as Nullable<ChatMessageRunMarker>}
-      />
-    ),
     conversationCardContent: renderProjectConversationCard,
     stickyDockItemContent: renderProjectConversationCard,
   },

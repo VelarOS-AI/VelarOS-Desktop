@@ -41,8 +41,6 @@ import { Result } from '@velaros-ai/core/result'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import type { DesktopProjectFileChangePreviewResult } from '@velaros/ipc'
-
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import {
@@ -114,7 +112,7 @@ function resolveGitStatusKind(
 }
 
 function buildDiffTabFromEntry(entry: FileChangeSummaryListEntry): Nullable<CodeViewerDiffTab> {
-  const previews: DesktopProjectFileChangePreviewResult[] = entry.previews ?? []
+  const previews = entry.previews ?? []
   const firstPreview = previews[0]
   const lastPreview = previews[previews.length - 1]
   if (!firstPreview || !lastPreview) return null

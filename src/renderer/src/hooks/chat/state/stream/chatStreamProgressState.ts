@@ -14,11 +14,6 @@ import { isPresent, toNullable } from '@velaros-ai/core'
 import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
 
 import {
-  advanceLatestCheckpointToMessageBoundary,
-  resolveAbsoluteMessageIndex,
-} from '../session/conversationCheckpoints.pure'
-
-import {
   appendSessionTrace,
   type ChatStreamSessionUpdateResult,
   createRuntimeUpdatedSession,
@@ -254,16 +249,6 @@ export function applyDoneState(
           turnMeta
         )
       : stoppedSession
-  const completedSession = {
-    ...completedSessionBase,
-    checkpoints: advanceLatestCheckpointToMessageBoundary(completedSessionBase.checkpoints, {
-      messageCount: resolveAbsoluteMessageIndex(
-        completedSessionBase.messagePaging,
-        completedSessionBase.messages.length
-      ),
-      cutoffTimestamp: finishedAt,
-    }),
-  }
 
   const doneTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}
   if (isPresent(payload.message)) {
@@ -272,7 +257,7 @@ export function applyDoneState(
 
   return {
     shouldStopStreaming: true,
-    session: appendSessionTrace(completedSession, 'done', doneTracePayload),
+    session: appendSessionTrace(completedSessionBase, 'done', doneTracePayload),
   }
 }
 
@@ -285,14 +270,5 @@ export function applyStreamEndToSession(session: ChatSession): ChatSession {
     lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? finishedAt,
   })
 
-  return {
-    ...stoppedSession,
-    checkpoints: advanceLatestCheckpointToMessageBoundary(stoppedSession.checkpoints, {
-      messageCount: resolveAbsoluteMessageIndex(
-        stoppedSession.messagePaging,
-        stoppedSession.messages.length
-      ),
-      cutoffTimestamp: finishedAt,
-    }),
-  }
+  return stoppedSession
 }

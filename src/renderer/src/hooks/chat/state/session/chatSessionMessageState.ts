@@ -25,27 +25,16 @@ import { type AppError } from '@velaros-ai/core/error'
 import { translateAppErrorMessage, translateMessage } from '@/i18n'
 import { serializeToolResult } from '@utils/chat/toolResultSerialization.utils'
 
-import type {
-  ChatMessage,
-  ChatSession,
-  ConversationCheckpoint,
-} from '../../runtime/models/chatTypes'
+import type { ChatMessage, ChatSession } from '../../runtime/models/chatTypes'
 
 import { createAssistantTextMessage, createRuntimeState } from './chatSessionFactories'
-import { resolveAbsoluteMessageIndex } from './conversationCheckpoints.pure'
+import { resolveAbsoluteMessageIndex } from './chatMessagePaging.pure'
 
 export interface RewindSessionBeforeMessageResult {
   session: ChatSession
   cutoffTimestamp: number
   removedMessageCount: number
   removedMessages: ChatMessage[]
-  workspaceCheckpoint: Nullable<ConversationCheckpoint>
-  evictedCheckpoints: ConversationCheckpoint[]
-  /**
-   * 被移除的各轮各自开跑前的检查点（时间线顺序，最早的在前）：回溯到的那一轮自己的检查点（若有）加上
-   * 它之后的每一个。回溯只撤回这几轮里 Agent 的改动。
-   */
-  removedRoundCheckpoints: ConversationCheckpoint[]
 }
 
 interface FormatChatErrorMessageOptions {
@@ -339,29 +328,6 @@ export function rewindSessionBeforeMessage(
     ? [...session.messages.slice(0, targetIndex), notice]
     : session.messages.slice(0, targetIndex)
   const keptMessageIds = new Set(messages.map((message) => message.id))
-  // 检查点边界记的是**绝对**下标，而 targetIndex 是内存尾窗内的相对下标：分页会话里两者直接
-  // 相比会一个检查点都选不中（无声地不还原文件），同时把全部检查点判成「未来的」并删掉 ref。
-  const absoluteTargetIndex = resolveAbsoluteMessageIndex(session.messagePaging, targetIndex)
-  const boundaries = new Map<string, number>(
-    session.checkpoints.checkpoints.map((checkpoint) => [
-      checkpoint.id,
-      checkpoint.captureMessageCount,
-    ])
-  )
-  const isAfterTarget = (checkpoint: ConversationCheckpoint): boolean => {
-    const boundary = boundaries.get(checkpoint.id)
-    return isNumber(boundary) && boundary > absoluteTargetIndex
-  }
-  const keptCheckpoints = session.checkpoints.checkpoints.filter(
-    (checkpoint) => !isAfterTarget(checkpoint)
-  )
-  const evictedCheckpoints = session.checkpoints.checkpoints.filter(isAfterTarget)
-  const workspaceCheckpoint = toNullable(last(keptCheckpoints))
-  const isTargetRound = (checkpoint: ConversationCheckpoint): boolean =>
-    boundaries.get(checkpoint.id) === absoluteTargetIndex
-  const removedRoundCheckpoints = session.checkpoints.checkpoints.filter(
-    (checkpoint) => isTargetRound(checkpoint) || isAfterTarget(checkpoint)
-  )
 
   return {
     session: {
@@ -384,18 +350,6 @@ export function rewindSessionBeforeMessage(
       runtime: createRuntimeState(),
       trace: session.trace.filter((event) => event.timestamp < cutoffTimestamp),
       turnContexts: session.turnContexts.filter((context) => context.timestamp < cutoffTimestamp),
-      checkpoints: {
-        // 回溯到的那一轮的检查点留着当还原点，但那一轮已经不在了：它的改动不再归到任何一轮头上，
-        // 以后再回溯过它时不能拿这份旧记录去拼改动链。
-        checkpoints: keptCheckpoints.map((checkpoint) =>
-          isTargetRound(checkpoint) && checkpoint.runChanges
-            ? {
-                ...checkpoint,
-                runChanges: { status: 'captured', capturedAt: now, basis: 'unknown', files: [] },
-              }
-            : checkpoint
-        ),
-      },
       executionGraph: null,
       workerThreads: [],
       // 建议缓存是按被删掉的那一轮算出来的，留着会在回溯后继续推荐已经不存在的下一步。
@@ -404,8 +358,5 @@ export function rewindSessionBeforeMessage(
     cutoffTimestamp,
     removedMessageCount: removedMessages.length,
     removedMessages,
-    workspaceCheckpoint,
-    evictedCheckpoints,
-    removedRoundCheckpoints,
   }
 }

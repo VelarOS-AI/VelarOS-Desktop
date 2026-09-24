@@ -627,7 +627,6 @@ export function projectConversationMessageRunMarkerForUi(
     goalMode: marker.goalMode,
     goalStatus: marker.goalStatus,
     verification: marker.verification,
-    workspaceCheckpointDiff: marker.workspaceCheckpointDiff,
     timestamp: marker.timestamp,
   }
 }

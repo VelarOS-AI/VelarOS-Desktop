@@ -15,8 +15,6 @@ export function useChatExecutionActions({
   enqueueDeferredSubmission,
   ensureSessionWorkspacePayloadsHydrated,
   bumpConversationVersion,
-  runWorkspaceMutationQueued,
-  runWorkspaceMutationExclusive,
   markSessionStreaming,
   isSessionStreaming,
   setPendingClientRequest,
@@ -36,7 +34,6 @@ export function useChatExecutionActions({
     markSessionStreaming,
     setPendingClientRequest,
     handleExecutionFailureForSession,
-    runWorkspaceMutationQueued,
   })
 
   const resolveConfirmation = useChatExecutionResolveConfirmation({
@@ -51,7 +48,6 @@ export function useChatExecutionActions({
     pendingClientRequestRef,
     interruptActiveStream,
     bumpConversationVersion,
-    runWorkspaceMutationExclusive,
   })
 
   return {

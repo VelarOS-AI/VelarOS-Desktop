@@ -121,9 +121,6 @@ import type {
   DesktopBrowserViewportChangedEvent,
   DesktopBrowserWorkspaceFileRequest,
   DesktopProjectConfig,
-  DesktopProjectFileChangePreviewResult,
-  DesktopProjectFileRestoreResult,
-  DesktopProjectFileRollbackResult,
   DesktopProjectFilesChangedEvent,
   DesktopProjectGitStatus,
   DesktopProjectGitStatusRequest,
@@ -151,17 +148,6 @@ import type {
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
 } from './desktopContracts'
-import type {
-  DesktopProjectCheckpointCaptureRequest,
-  DesktopProjectCheckpointCaptureResult,
-  DesktopProjectCheckpointDeleteRequest,
-  DesktopProjectCheckpointPathRestoreRequest,
-  DesktopProjectCheckpointPathRestoreResult,
-  DesktopProjectCheckpointRestoreRequest,
-  DesktopProjectCheckpointRestoreResult,
-  DesktopProjectRunChangesCaptureRequest,
-  DesktopProjectRunChangesCaptureResult,
-} from './projectCheckpointContracts'
 import type {
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
@@ -457,34 +443,6 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<ShellConsoleControlResult>>
   openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
   revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
-  getFileChangePreview: (
-    sessionId: string,
-    changeId: string,
-    path?: string
-  ) => Promise<Result<DesktopProjectFileChangePreviewResult>>
-  rollbackFileChange: (
-    sessionId: string,
-    changeId: string,
-    path?: string
-  ) => Promise<Result<DesktopProjectFileRollbackResult>>
-  restoreFileChange: (
-    sessionId: string,
-    changeId: string,
-    path?: string
-  ) => Promise<Result<DesktopProjectFileRestoreResult>>
-  captureProjectCheckpoint: (
-    request: DesktopProjectCheckpointCaptureRequest
-  ) => Promise<Result<DesktopProjectCheckpointCaptureResult>>
-  restoreProjectCheckpoint: (
-    request: DesktopProjectCheckpointRestoreRequest
-  ) => Promise<Result<DesktopProjectCheckpointRestoreResult>>
-  deleteProjectCheckpoint: (request: DesktopProjectCheckpointDeleteRequest) => Promise<Result<void>>
-  captureProjectRunChanges: (
-    request: DesktopProjectRunChangesCaptureRequest
-  ) => Promise<Result<DesktopProjectRunChangesCaptureResult>>
-  restoreProjectCheckpointPaths: (
-    request: DesktopProjectCheckpointPathRestoreRequest
-  ) => Promise<Result<DesktopProjectCheckpointPathRestoreResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
   createProjectDirectory: (name: string) => Promise<Result<string>>
   addProjectRoot: (
@@ -622,14 +580,6 @@ export interface RendererIpcApi {
     | 'setActiveProjectRoot'
     | 'onProjectFilesChanged'
     | 'onProjectRootsChanged'
-    | 'getFileChangePreview'
-    | 'restoreFileChange'
-    | 'rollbackFileChange'
-    | 'captureProjectCheckpoint'
-    | 'restoreProjectCheckpoint'
-    | 'deleteProjectCheckpoint'
-    | 'captureProjectRunChanges'
-    | 'restoreProjectCheckpointPaths'
     | 'getProjectGitStatus'
   >
   browser: RendererIpcMethodPick<

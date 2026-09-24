@@ -174,38 +174,3 @@ export interface ProjectGitRemoteActionOptions {
   githubToken?: string
   privateKeyPath?: string
 }
-
-export interface DesktopProjectFileChangeRequest extends DesktopSessionRequest {
-  changeId: string
-  path?: string
-}
-
-export interface DesktopProjectFileChangePreviewResult {
-  changeId: string
-  rootPath?: string
-  path: string
-  created: boolean
-  /** true 表示该事务应用后删除了这个路径；持久化补偿回放需要区分删除与写成空文件。 */
-  deleted?: boolean
-  rolledBack: boolean
-  /**
-   * false 表示该 diff 快照只用于展示，不能通过实时事务或持久化补偿事务回退/恢复。
-   */
-  revertAvailable?: boolean
-  beforeContent: string
-  afterContent: string
-}
-
-export interface DesktopProjectFileRollbackResult {
-  changeId: string
-  path: string
-  rolledBack: boolean
-  alreadyRolledBack: boolean
-}
-
-export interface DesktopProjectFileRestoreResult {
-  changeId: string
-  path: string
-  rolledBack: boolean
-  alreadyRestored: boolean
-}

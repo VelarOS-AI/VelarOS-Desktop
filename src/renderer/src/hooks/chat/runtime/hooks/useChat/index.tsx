@@ -48,7 +48,6 @@ import {
   isFolderMemberArchived,
 } from '../../../state/session/chatSessionState'
 import { persistChatSessionToDiskNow } from '../useChatPersistence'
-import { useWorkspaceMutationLock } from '../workspaceMutationLock'
 
 import {
   type ChatContextSessionActionSlice,
@@ -125,7 +124,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated()
 
   const { emitPromptFeaturesEnabled } = useChatPromptFeatureCallbacks()
-  const workspaceMutationLock = useWorkspaceMutationLock(locale)
 
   const {
     pendingClientRequestRef,
@@ -139,7 +137,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     flushAllPendingText,
   } = useChatStreaming({
     locale,
-    runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
     onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
   })
 
@@ -177,8 +174,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     enqueueDeferredSubmission: enqueueDeferredChatSubmission,
     ensureSessionWorkspacePayloadsHydrated,
     bumpConversationVersion: bumpChatConversationVersion,
-    runWorkspaceMutationQueued: workspaceMutationLock.runQueued,
-    runWorkspaceMutationExclusive: workspaceMutationLock.runExclusive,
     markSessionStreaming,
     isSessionStreaming,
     setPendingClientRequest,
@@ -198,7 +193,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const rewindToMessage = useCallback(
     async (
       messageId: string,
-      options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
+      options?: { sessionId?: LooseOptional<string> }
     ): Promise<Nullable<ChatMessage>> => {
       // 排队提交是按**成员会话 id**存的（enqueue 时用的是 session.id），
       // 拿 activeFolderId 当 key 永远清不掉——回溯后那条排队消息还会照发。

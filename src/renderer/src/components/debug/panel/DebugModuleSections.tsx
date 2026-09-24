@@ -14,7 +14,6 @@ import {
   useDebugLogRecords,
   useDebugNetworkTrace,
 } from '@hooks/debug'
-import { isToolRelatedIpcChannel } from '@hooks/debug/debugIpcChannels.utils'
 import type { DebugModuleId } from '@hooks/debug/debugPanelStore'
 import { useDebugPanelStore } from '@hooks/debug/debugPanelStore'
 import { formatTraceTimestamp, getTraceEventMeta } from '@utils/chat/chatTrace.utils'
@@ -196,16 +195,6 @@ export function DebugModuleSections({
     [activeModule, ipcEvents]
   )
 
-  const toolIpcEvents = useMemo(
-    () => ipcEventsNewestFirst.filter((entry) => isToolRelatedIpcChannel(entry.channel)),
-    [ipcEventsNewestFirst]
-  )
-
-  const generalIpcEvents = useMemo(
-    () => ipcEventsNewestFirst.filter((entry) => !isToolRelatedIpcChannel(entry.channel)),
-    [ipcEventsNewestFirst]
-  )
-
   const consoleEntriesVisible = useMemo(
     () =>
       activeModule === 'console'
@@ -311,17 +300,9 @@ export function DebugModuleSections({
           <DebugEmptyLine />
         ) : (
           <div className={styles.consoleList}>
-            {!!toolIpcEvents.length && (
-              <DebugNetworkSubsection title={t('debug.sections.toolIpc')}>
-                {toolIpcEvents.map((entry) => (
-                  <DebugIpcRow key={entry.id} entry={entry} locale={locale} />
-                ))}
-              </DebugNetworkSubsection>
-            )}
-
-            {!!generalIpcEvents.length && (
+            {!!ipcEventsNewestFirst.length && (
               <DebugNetworkSubsection title={t('debug.sections.ipcCalls')}>
-                {generalIpcEvents.map((entry) => (
+                {ipcEventsNewestFirst.map((entry) => (
                   <DebugIpcRow key={entry.id} entry={entry} locale={locale} />
                 ))}
               </DebugNetworkSubsection>
@@ -385,8 +366,8 @@ export function DebugModuleSections({
     contextViews,
     lastContextUsageEstimate,
     executionItems,
-    generalIpcEvents,
     ipcEvents.length,
+    ipcEventsNewestFirst,
     locale,
     logRecordsVisible,
     networkEntries.length,
@@ -394,7 +375,6 @@ export function DebugModuleSections({
     runtimePayload,
     snapshot,
     t,
-    toolIpcEvents,
     toolItems,
     traceItems,
   ])

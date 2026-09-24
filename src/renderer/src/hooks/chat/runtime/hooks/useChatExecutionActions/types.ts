@@ -8,8 +8,6 @@ import type {
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 
-import type { WithWorkspaceMutationLock } from '../workspaceMutationLock'
-
 export interface UseChatExecutionActionsOptions {
   locale: AppLocale
   pendingClientRequestRef: { current: Nullable<SerializedMessage[]> }
@@ -22,9 +20,6 @@ export interface UseChatExecutionActionsOptions {
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
   bumpConversationVersion: () => void
-  runWorkspaceMutationQueued: WithWorkspaceMutationLock
-  /** 用户主动触发的互斥工作区变更（回溯还原文件）；在跑的变更未完时直接拒绝。 */
-  runWorkspaceMutationExclusive: WithWorkspaceMutationLock
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   isSessionStreaming: (sessionId: string) => boolean
   setPendingClientRequest: (sessionId: string, request: Nullable<SerializedMessage[]>) => void
@@ -52,6 +47,6 @@ export interface UseChatExecutionActionsReturn {
   ) => Nullable<ConversationRewindPlan>
   rewindToMessage: (
     messageId: string,
-    options?: { restoreFiles?: boolean; sessionId?: LooseOptional<string> }
+    options?: { sessionId?: LooseOptional<string> }
   ) => Promise<Nullable<ChatMessage>>
 }
