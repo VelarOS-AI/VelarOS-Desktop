@@ -82,6 +82,8 @@ export interface ConversationRuntimeApi {
   controlGoal(sessionId: string, input: GoalControl): Promise<GoalState>
   /** 订阅笔记状态变化并返回退订函数。 */
   subscribeNotesChanged(listener: (sessionId: string) => void): () => void
+  /** 订阅一轮运行结束（成功、失败、中断都算）并返回退订函数。 */
+  subscribeRunSettled(listener: (sessionId: string) => void): () => void
   /** 分页读取工作笔记目录。 */
   listNotes(
     sessionId: string,
@@ -108,6 +110,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private readonly active = new Map<string, ActiveConversationRun>()
   private readonly controlOperations = new Map<string, Promise<unknown>>()
   private readonly notebookListeners = new Set<(sessionId: string) => void>()
+  private readonly settledListeners = new Set<(sessionId: string) => void>()
   private readonly deleting = new Set<string>()
   private closing?: Promise<void>
   private cancelling?: Promise<void>
@@ -185,6 +188,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return () => this.notebookListeners.delete(listener)
   }
 
+  public subscribeRunSettled(listener: (sessionId: string) => void): () => void {
+    this.settledListeners.add(listener)
+    return () => this.settledListeners.delete(listener)
+  }
+
   public listNotes(sessionId: string, input: { after?: string; limit?: number } = {}) {
     return this.withSessionControl(sessionId, (session) => session.listNotes(input), {
       items: [],
@@ -205,11 +213,20 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   private notifyNotesChanged(sessionId: string): void {
-    for (const listener of this.notebookListeners) {
+    this.notify(this.notebookListeners, sessionId, '笔记刷新通知失败')
+  }
+
+  /** 逐个通知监听者；一个监听者出错不影响其余的，也不影响运行本身。 */
+  private notify(
+    listeners: ReadonlySet<(sessionId: string) => void>,
+    sessionId: string,
+    failure: string
+  ): void {
+    for (const listener of listeners) {
       try {
         listener(sessionId)
       } catch (error) {
-        Log.tag('ConversationSession').warn('笔记刷新通知失败', error)
+        Log.tag('ConversationSession').warn(failure, error)
       }
     }
   }
@@ -300,6 +317,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     this.closing ??= Promise.resolve().then(async () => {
       await Promise.allSettled([this.cancelAll(), ...this.controlOperations.values()])
       this.notebookListeners.clear()
+      this.settledListeners.clear()
     })
     return this.closing
   }
@@ -349,6 +367,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       .finally(() => {
         this.active.delete(request.sessionId)
         this.notifyNotesChanged(request.sessionId)
+        this.notify(this.settledListeners, request.sessionId, '运行结束通知失败')
       })
     // 同时观察两张回执，避免 IPC 尚在等待 accepted 时 completed 的拒绝无人接收。
     // 返回原始 promise，调用者仍能分别收到准入和执行失败。

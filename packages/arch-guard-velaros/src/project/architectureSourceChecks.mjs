@@ -143,6 +143,8 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/platform/infrastructure/resources/ResourceResolvers.ts',
   'src/main/platform/infrastructure/resources/ChatGptPluginResolver.ts',
   'src/main/platform/application/services/AttachmentService.ts',
+  // 项目侧栏的只读浏览：列目录、读预览。
+  'src/main/platform/application/services/ProjectFileBrowser.ts',
   'src/main/platform/application/state/StreamRecoveryStore.ts',
   'src/main/platform/adapters/hooks/VelarHookEndpointStore.ts',
   'src/main/platform/adapters/hooks/HookCaptureStore.ts',

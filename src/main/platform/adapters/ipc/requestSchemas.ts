@@ -14,6 +14,7 @@ import { ConfigIpcRequestArgSchemas } from '../../domain/rules/ConfigSchema'
 import { StorageIpcRequestArgSchemas } from '../../domain/rules/StorageRules'
 import { EmptyArgsSchema, OptionalStringSchema, optionalSingle, single, withSession } from './schemaPrimitives'
 import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRules'
+import { ProjectFilesIpcRequestArgSchemas } from '../../domain/rules/ProjectFilesRules'
 import { PermissionsIpcRequestArgSchemas } from '../../domain/rules/PermissionsRules'
 import { SpeechIpcRequestArgSchemas } from '../../domain/rules/SpeechRules'
 import { AttachmentsIpcRequestArgSchemas } from '../../domain/rules/AttachmentsRules'
@@ -42,6 +43,7 @@ const IpcRequestArgSchemas = {
     z.looseObject({ reason: OptionalStringSchema }).optional()
   ),
   ...WorkspaceIpcRequestArgSchemas,
+  ...ProjectFilesIpcRequestArgSchemas,
   ...PermissionsIpcRequestArgSchemas,
   ...SpeechIpcRequestArgSchemas,
   ...AttachmentsIpcRequestArgSchemas,

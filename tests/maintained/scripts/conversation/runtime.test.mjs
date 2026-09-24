@@ -475,6 +475,39 @@ test('a failed state before the first model turn never confirms input admission'
   assert.equal(closed, true)
 })
 
+test('every run end notifies settled listeners, whether it succeeded or failed', async (t) => {
+  const settled = []
+  const succeeding = await fixture(t, async function* (input) {
+    yield { type: 'text', text: done(input) }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const unsubscribe = succeeding.runtime.subscribeRunSettled((sessionId) => settled.push(sessionId))
+  const run = succeeding.runtime.resolve('session').submit({}, request(succeeding.workspace))
+  await run.accepted
+  await run.completed
+  assert.deepEqual(settled, ['session'])
+  unsubscribe()
+
+  const failing = await fixture(t, async function* () {}, {
+    open: async () => ({
+      session: {
+        trace: async () => ({ invocations: [] }),
+        context: { inspect: async () => ({ cursor: 1, protected: [{}] }) },
+        async *submit() {
+          yield { type: 'error', runId: 'failed', message: 'context unavailable' }
+          yield { type: 'state', runId: 'failed', status: 'failed' }
+        },
+      },
+      close: async () => {},
+    }),
+  })
+  failing.runtime.subscribeRunSettled((sessionId) => settled.push(`failed:${sessionId}`))
+  const failed = failing.runtime.resolve('session').submit({}, request(failing.workspace))
+  await assert.rejects(failed.completed, /context unavailable/)
+  await assert.rejects(failed.accepted, /context unavailable/)
+  assert.deepEqual(settled, ['session', 'failed:session'])
+})
+
 test('Desktop admits on the input receipt and cancellation uses retained identities, never the next turn', async (t) => {
   let release
   const guidance = new Promise((resolve) => {

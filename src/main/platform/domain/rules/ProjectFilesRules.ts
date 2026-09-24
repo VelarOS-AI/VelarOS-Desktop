@@ -1,0 +1,82 @@
+import { relative, sep } from 'node:path'
+
+import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import { z } from 'zod'
+
+import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
+import { RequiredStringSchema, single, withSession } from '../../adapters/ipc/schemaPrimitives'
+
+/** 项目侧栏文件浏览的上限：列目录与搜索的条数、预览的字符与字节。 */
+export const ProjectFileLimits = {
+  directoryEntries: { default: 1_000, max: 5_000 },
+  /** 一层不多于这么多条时才逐个看子目录里有没有可见条目，多了一律当作有。 */
+  childProbeEntries: 128,
+  previewChars: { default: 300_000, max: 1_500_000 },
+  /** 预览读取的字节上限，更大的文件不预览。 */
+  previewBytes: 16 * 1024 * 1024,
+  searchResults: { default: 60, max: 500 },
+} as const
+
+/** 请求里的条数收进 [1, max]；没给或不是有限数时用默认值。 */
+export function clampProjectFileLimit(
+  value: LooseOptional<number>,
+  limit: { readonly default: number; readonly max: number }
+): number {
+  if (!value || !Number.isFinite(value)) return limit.default
+  return Math.min(limit.max, Math.max(1, Math.round(value)))
+}
+
+/** 界面上的项目相对路径：根本身是 `.`，分隔符一律是 `/`。 */
+export function toProjectRelativePath(root: string, absolutePath: string): string {
+  const path = relative(root, absolutePath)
+  return path ? path.split(sep).join('/') : '.'
+}
+
+/** 目录在前，同类按名排。 */
+export function compareProjectEntries(
+  leftIsDirectory: boolean,
+  leftName: string,
+  rightIsDirectory: boolean,
+  rightName: string
+): number {
+  if (leftIsDirectory !== rightIsDirectory) return leftIsDirectory ? -1 : 1
+  return leftName.localeCompare(rightName)
+}
+
+/** 版本库内部不列；隐藏项只在请求要时列。 */
+export function isListedProjectEntry(name: string, includeHidden: boolean): boolean {
+  return name !== '.git' && (includeHidden || !name.startsWith('.'))
+}
+
+const OptionalLimitSchema = z.number().finite().optional()
+
+const ProjectSearchShape = {
+  projectRoot: RequiredStringSchema,
+  query: RequiredStringSchema,
+  path: z.string().optional(),
+  includeHidden: z.boolean().optional(),
+  limit: OptionalLimitSchema,
+  maxDepth: OptionalLimitSchema,
+}
+
+export const ProjectFilesIpcRequestArgSchemas = {
+  [IpcChannel.Project_ListDirectory]: single(
+    withSession({
+      projectRoot: RequiredStringSchema,
+      path: z.string().optional(),
+      includeHidden: z.boolean().optional(),
+      limit: OptionalLimitSchema,
+    })
+  ),
+  [IpcChannel.Project_ReadFile]: single(
+    withSession({
+      projectRoot: RequiredStringSchema,
+      path: RequiredStringSchema,
+      maxChars: OptionalLimitSchema,
+    })
+  ),
+  [IpcChannel.Project_SearchEntries]: single(withSession(ProjectSearchShape)),
+  [IpcChannel.Project_SearchContent]: single(
+    withSession({ ...ProjectSearchShape, maxResultsPerFile: OptionalLimitSchema })
+  ),
+} satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

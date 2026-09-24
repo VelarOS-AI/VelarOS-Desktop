@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, before, describe, test } from 'node:test'
+
+import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
+import { createLocalFileSearch } from '@velaros-ai/velaros/files/local'
+
+import { ProjectFileBrowser } from '@main/platform/application/services/ProjectFileBrowser'
+
+const SessionId = 'project-member'
+
+let workspace: string
+let root: string
+let browser: ProjectFileBrowser
+
+async function assertRejectsWithKey(action: Promise<unknown>, key: string): Promise<void> {
+  await assert.rejects(action, (error: unknown) => {
+    assert.equal(readUserFacingErrorMessage(error)?.key, key)
+    return true
+  })
+}
+
+before(async () => {
+  workspace = await realpath(await mkdtemp(join(tmpdir(), 'velaros-project-files-')))
+  root = join(workspace, 'project')
+  await mkdir(join(root, '.git'), { recursive: true })
+  await mkdir(join(root, 'src', 'nested'), { recursive: true })
+  await mkdir(join(root, 'empty'))
+  await mkdir(join(root, 'dotted'))
+  await mkdir(join(root, 'dist'))
+  await writeFile(join(root, '.gitignore'), 'dist/\n*.log\n')
+  await writeFile(join(root, '.env'), 'SECRET=1\n')
+  await writeFile(join(root, 'README.md'), '# Demo\n\nfind the needle here\n')
+  await writeFile(join(root, 'debug.log'), 'noise\n')
+  await writeFile(join(root, 'dotted', '.hidden'), 'hidden\n')
+  await writeFile(join(root, 'src', 'index.ts'), 'export const needle = 1\n')
+  await writeFile(join(root, 'src', 'nested', 'deep.ts'), 'export const other = 2\n')
+  await writeFile(join(root, 'image.bin'), Buffer.from([0, 159, 146, 150, 0, 1, 2, 3]))
+  await writeFile(join(workspace, 'outside.txt'), 'outside\n')
+  await symlink(join(workspace, 'outside.txt'), join(root, 'outside-link'))
+  await symlink(join(root, 'src'), join(root, 'src-link'))
+  browser = new ProjectFileBrowser(
+    { hasKnownUserRoot: (sessionId, path) => sessionId === SessionId && path === root },
+    createLocalFileSearch()
+  )
+})
+
+after(async () => {
+  await rm(workspace, { recursive: true, force: true })
+})
+
+describe('project file browser — boundaries', () => {
+  test('only accepts a project root registered for the session', async () => {
+    await assertRejectsWithKey(
+      browser.listDirectory({ sessionId: 'other-member', projectRoot: root }),
+      'errors.projectFiles.unknownRoot'
+    )
+  })
+
+  test('rejects paths that leave the project root, directly or through a symlink', async () => {
+    await assertRejectsWithKey(
+      browser.readFile({ sessionId: SessionId, projectRoot: root, path: '../outside.txt' }),
+      'errors.projectFiles.outsideRoot'
+    )
+    await assertRejectsWithKey(
+      browser.readFile({ sessionId: SessionId, projectRoot: root, path: 'outside-link' }),
+      'errors.projectFiles.outsideRoot'
+    )
+  })
+})
+
+describe('project file browser — listing', () => {
+  test('lists one level with directories first and marks ignored entries', async () => {
+    const listing = await browser.listDirectory({ sessionId: SessionId, projectRoot: root })
+
+    assert.equal(listing.path, '.')
+    assert.equal(listing.truncated, false)
+    assert.deepEqual(
+      listing.entries.map((entry) => [entry.name, entry.type, entry.gitIgnored]),
+      [
+        ['dist', 'directory', true],
+        ['dotted', 'directory', false],
+        ['empty', 'directory', false],
+        ['src', 'directory', false],
+        ['src-link', 'directory', false],
+        ['debug.log', 'file', true],
+        ['image.bin', 'file', false],
+        ['README.md', 'file', false],
+      ]
+    )
+  })
+
+  test('reports whether a directory has entries that would be listed', async () => {
+    const listing = await browser.listDirectory({ sessionId: SessionId, projectRoot: root })
+    const hasChildren = Object.fromEntries(
+      listing.entries.map((entry) => [entry.name, entry.hasChildren])
+    )
+
+    assert.equal(hasChildren.src, true)
+    assert.equal(hasChildren.empty, false)
+    assert.equal(hasChildren.dotted, false)
+  })
+
+  test('includes hidden entries only on request and never the repository internals', async () => {
+    const listing = await browser.listDirectory({
+      sessionId: SessionId,
+      projectRoot: root,
+      includeHidden: true,
+    })
+    const names = listing.entries.map((entry) => entry.name)
+
+    assert.ok(names.includes('.env'))
+    assert.ok(names.includes('.gitignore'))
+    assert.ok(!names.includes('.git'))
+  })
+
+  test('lists a nested directory with project-relative paths and honours the limit', async () => {
+    const listing = await browser.listDirectory({
+      sessionId: SessionId,
+      projectRoot: root,
+      path: 'src',
+      limit: 1,
+    })
+
+    assert.equal(listing.path, 'src')
+    assert.deepEqual(
+      listing.entries.map((entry) => entry.path),
+      ['src/nested']
+    )
+    assert.equal(listing.truncated, true)
+  })
+})
+
+describe('project file browser — preview', () => {
+  test('reads text with its line count and truncates to the requested size', async () => {
+    const file = await browser.readFile({
+      sessionId: SessionId,
+      projectRoot: root,
+      path: 'README.md',
+      maxChars: 6,
+    })
+
+    assert.equal(file.path, 'README.md')
+    assert.equal(file.content, '# Demo')
+    assert.equal(file.truncated, true)
+    assert.equal(file.totalLines, 4)
+  })
+
+  test('refuses binary files and directories', async () => {
+    await assertRejectsWithKey(
+      browser.readFile({ sessionId: SessionId, projectRoot: root, path: 'image.bin' }),
+      'errors.projectFiles.notText'
+    )
+    await assertRejectsWithKey(
+      browser.readFile({ sessionId: SessionId, projectRoot: root, path: 'src' }),
+      'errors.projectFiles.notFile'
+    )
+  })
+})
+
+describe('project file browser — search', () => {
+  test('finds entries by name with project-relative paths', async () => {
+    const result = await browser.searchEntries({
+      sessionId: SessionId,
+      projectRoot: root,
+      query: 'deep',
+      path: 'src',
+    })
+
+    assert.deepEqual(
+      result.entries.map((entry) => [entry.path, entry.type]),
+      [['src/nested/deep.ts', 'file']]
+    )
+  })
+
+  test('finds content matches with their location', async () => {
+    const result = await browser.searchContent({
+      sessionId: SessionId,
+      projectRoot: root,
+      query: 'needle',
+    })
+
+    assert.deepEqual(result.matches.map((match) => [match.path, match.line]).sort(), [
+      ['README.md', 3],
+      ['src/index.ts', 1],
+    ])
+  })
+})

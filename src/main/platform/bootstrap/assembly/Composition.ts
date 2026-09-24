@@ -8,7 +8,9 @@ import { createWorkspaceRootService } from './workspaces'
 import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
 import type { AppResourcePluginId } from '@velaros/ipc'
 
+import { createLocalFileSearch } from '@velaros-ai/velaros/files/local'
 import { AttachmentService } from '../../application/services/AttachmentService'
+import { ProjectFileBrowser } from '../../application/services/ProjectFileBrowser'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { assembleFeedback } from './Services'
 import { assembleHookState } from './HooksAssembly'
@@ -166,6 +168,7 @@ class MainComposition {
       velarHookHttpServer,
       velarHookGuideRelay,
       attachmentService: new AttachmentService(),
+      projectFileBrowser: new ProjectFileBrowser(workspaceRootService, createLocalFileSearch()),
       modelService: new ModelService({
         websiteOrigin: deploymentConfiguration.websiteOrigin,
         providerCollection: this.modelRuntime.providerCollection,

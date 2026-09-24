@@ -30,8 +30,11 @@ export const DesktopOfficialModIds = Object.freeze([
  * 旧 Mod 宿主已删除，官方功能的界面不再按主进程的 Mod 概览判定启用：某个领域接回当前 Platform
  * 之后把它的身份加进这里，它的页面、舞台、设置与空间才会出现；没接回的一律不显示，免得界面
  * 调用已经断开的通道。
+ *
+ * Project：文件树、预览、搜索与选择/新建项目目录已接回；Git 与改动撤回还没有，界面上对应的
+ * 操作会如实报错。
  */
-const DesktopConnectedModIds: ReadonlySet<string> = new Set<string>()
+const DesktopConnectedModIds: ReadonlySet<string> = new Set<string>([ProjectModId])
 
 export function isDesktopModConnected(modId: string): boolean {
   return DesktopConnectedModIds.has(modId)

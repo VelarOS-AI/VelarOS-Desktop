@@ -835,4 +835,85 @@ if (process.argv[2] === 'desktop-domains') {
   typedIpc.renderer.broadcast(IpcChannel.Memory_SessionCaptureChanged, { sessionId: 'session' })
   assert.deepEqual(sent, [[IpcChannel.Memory_SessionCaptureChanged, { sessionId: 'session' }]])
 }
+if (process.argv[2] === 'project-files') {
+  const { createProjectFilesIpc } = await import(
+    resolve(root, 'src/main/platform/adapters/ipc/ProjectFilesIpc.ts')
+  )
+  const calls = []
+  const sent = []
+  windows = [
+    {
+      isDestroyed: () => false,
+      webContents: {
+        id: 1,
+        isDestroyed: () => false,
+        mainFrame: { isDestroyed: () => false, detached: false },
+        send: (channel, payload) => sent.push([channel, payload]),
+      },
+    },
+  ]
+  let rootsListener
+  let settledListener
+  const files = new Proxy(
+    {},
+    {
+      get: (_target, name) => async (request) => {
+        calls.push([name, request])
+        return { accepted: true }
+      },
+    }
+  )
+  const roots = {
+    addProjectRootsListener: (listener) => {
+      rootsListener = listener
+      return () => (rootsListener = undefined)
+    },
+    getOverview: (sessionId) => ({ sessionId }),
+    getKnownActiveProjectRootPath: (sessionId) =>
+      sessionId === 'project-member' ? '/project' : null,
+  }
+  const conversations = {
+    subscribeRunSettled: (listener) => {
+      settledListener = listener
+      return () => (settledListener = undefined)
+    },
+  }
+  const release = createIpcRegistry({
+    adapters: [createProjectFilesIpc({ files, roots, conversations })],
+  }).register()
+  assert.deepEqual(
+    [...handlers.keys()].sort(),
+    ['Project_ListDirectory', 'Project_ReadFile', 'Project_SearchContent', 'Project_SearchEntries']
+      .map((name) => IpcChannel[name])
+      .sort()
+  )
+  const request = { sessionId: 'project-member', projectRoot: '/project', path: 'src' }
+  assert.equal((await handlers.get(IpcChannel.Project_ListDirectory)(trusted, request)).ok, true)
+  assert.deepEqual(calls.at(-1), ['listDirectory', request])
+  const missingPath = await handlers.get(IpcChannel.Project_ReadFile)(trusted, {
+    sessionId: 'project-member',
+    projectRoot: '/project',
+  })
+  assert.equal(missingPath.ok, false)
+  assert.equal(calls.length, 1)
+  // 根变更与每轮结束都广播；没有活动项目根的会话不发文件变更。
+  rootsListener({ sessionIds: ['project-member'] })
+  settledListener('project-member')
+  settledListener('system-member')
+  assert.deepEqual(
+    sent.map(([channel, payload]) => [
+      channel,
+      payload.sessionId ?? payload.sessionIds,
+      payload.rootPath,
+    ]),
+    [
+      [IpcChannel.Project_RootsChanged, 'project-member', undefined],
+      [IpcChannel.Project_FilesChanged, ['project-member'], '/project'],
+    ]
+  )
+  release()
+  assert.equal(handlers.size, 0)
+  assert.equal(rootsListener, undefined)
+  assert.equal(settledListener, undefined)
+}
 process.stdout.write('IPC lifecycle verified\n')
