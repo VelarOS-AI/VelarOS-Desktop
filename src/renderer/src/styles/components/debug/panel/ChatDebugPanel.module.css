@@ -111,7 +111,7 @@
 }
 
 .contextSectionStack {
-  @apply flex min-w-0 flex-col gap-2.5;
+  @apply flex min-w-0 flex-col gap-2.5 px-2 pb-2;
 }
 
 .contextMetricGrid {
