@@ -16,7 +16,6 @@ import type {
   ChatPromptFeatureId,
 } from '@velaros/ipc/protocol'
 import { isEmpty, optionalWhenLazy, toNullable } from '@velaros-ai/core'
-import type { ChatInputSkillDetailHandler } from '@velaros-ai/ui/conversation/composer'
 
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import {
@@ -34,7 +33,6 @@ export interface UseChatPageSessionVmSliceParams {
   chat: UseChatPageChatContextSliceResult
   workspaceBrowser: UseChatPageWorkspaceSliceResult
   onBrowserLayoutActiveChange?: (active: boolean) => void
-  onOpenSkillDetail?: ChatInputSkillDetailHandler
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
@@ -50,7 +48,6 @@ export function useChatPageSessionVmSlice({
   chat,
   workspaceBrowser,
   onBrowserLayoutActiveChange,
-  onOpenSkillDetail,
   agentSurfaceId = null,
   developerContext = null,
   composerPlaceholder,
@@ -80,7 +77,6 @@ export function useChatPageSessionVmSlice({
       buildChatManualTestPrompts(chat.i18n.t)
     ),
     messages: chat.chatRuntime.messages,
-    onOpenSkillDetail,
     placeholder: composerPlaceholder ?? chat.i18n.t('chat.placeholder'),
     providerRuntimeConfigs: chat.system.providerRuntimeConfigs,
     queuedMessages: chat.chatRuntime.queuedMessages,
@@ -91,7 +87,6 @@ export function useChatPageSessionVmSlice({
     developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
-    skills: chat.system.skillsEntries,
     stopStreaming: chat.chatRuntime.stopStreaming,
     validateBeforeSend: chat.preflight.validateBeforeSend,
   })

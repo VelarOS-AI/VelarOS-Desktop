@@ -63,10 +63,6 @@ const SpaceShellContributionIcons: ReadonlyMap<string, ShellContributionIconRend
   ])
 )
 
-export function getShellContributionSpaceIconId(space: string): string {
-  return buildSpaceIconId(space)
-}
-
 export function renderShellContributionIcon(iconId: string, size = 18): ReactElement {
   const renderer =
     StaticShellContributionIcons.get(iconId) ??

@@ -65,7 +65,6 @@ Usage:
   node scripts/tools/velar-hooks.mjs transcript --session ID [--limit N]
   node scripts/tools/velar-hooks.mjs debug --session ID [--limit N] [--full]                    # providerTurns（调试面板下载等价，按工作区分区）
   node scripts/tools/velar-hooks.mjs plugin list|install <id>|enable <id>|disable <id>          # 资源插件运维（headless 驱动插件市场链路；装态轮询 plugin list）
-  node scripts/tools/velar-hooks.mjs mod list|enable <id>|disable <id>                          # 产品 mod 注册表（与设置页同一条激活路径；不装包、不绕签名）
   node scripts/tools/velar-hooks.mjs navigate --page settings [--tab plugins] [--focus provider]   # 主窗口页面导航（控制面，官方账号）
   node scripts/tools/velar-hooks.mjs config get --key chat|system                               # 读配置（控制面，官方账号）
   node scripts/tools/velar-hooks.mjs config patch --key chat --json '{"provider":"<provider-id>","model":"<model-id>"}'   # 改配置：嵌套块深合并、数组整块替换（控制面，官方账号）
@@ -90,7 +89,6 @@ Usage:
   --model ID                              指定模型
   --provider ID                           指定 provider
   --prompt-features a,b,c                  逗号分隔的提示词特性
-  --skills a,b                             选中技能 id（等价 / 选择;消息文本即 $ARGUMENTS 参数）
   --goal-mode / --no-goal-mode            目标导向模式开关
 
 卡片结果（approve / reject；省略时主进程按当前挂起卡的**真实动作面**补一条同向的无载荷动作）:
@@ -231,12 +229,6 @@ function optionalBooleanFlag(flags, name) {
 /** 把 send 的发送配置 flags 收成 config 对象（全可选，省略字段后端回落默认）。 */
 function buildSendConfig(flags) {
   const config = {}
-  const skills = optionalFlag(flags, 'skills')
-  if (skills)
-    config.selectedSkillIds = skills
-      .split(',')
-      .map((id) => id.trim())
-      .filter(Boolean)
   const reasoningLevel = validateHookChoiceFlag(flags, 'reasoning', [
     'off',
     'low',
@@ -423,24 +415,6 @@ async function main() {
         imageAttachments: buildSendImageAttachments(flags),
       })
     )
-    return
-  }
-
-  if (command === 'mod') {
-    // mod list | mod enable <id> | mod disable <id>
-    // 与设置页同一条 ModService 激活路径：只开关已装 mod，不装包、不绕签名。
-    const sub = rest[0]
-    const modId = rest[1]
-    const payload =
-      sub === 'list'
-        ? { op: 'list' }
-        : sub === 'enable' || sub === 'disable'
-          ? { op: 'set_enabled', modId, enabled: sub === 'enable' }
-          : null
-    if (!payload) throw new Error('用法: mod list | mod enable <id> | mod disable <id>')
-    if (payload.op === 'set_enabled' && !modId)
-      throw new Error('mod enable/disable 需要 mod id（先跑 mod list 看清单）。')
-    printCommandResult(await postHookCommand({ kind: 'mod_op', source: 'codex', ...payload }))
     return
   }
 

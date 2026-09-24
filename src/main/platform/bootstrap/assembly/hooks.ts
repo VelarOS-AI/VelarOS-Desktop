@@ -19,24 +19,7 @@ import type { VelarHookRuntimeApi } from '@main/platform/adapters/hooks/VelarHoo
 import type { AppResourcePluginInstallerApi } from '../../infrastructure/resources/AppResourcePluginInstaller'
 import type { AppResourcePluginServiceApi } from '../../infrastructure/resources/AppResourcePluginService'
 import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
-import type { HookModAccess } from '../../adapters/hooks/HookControlCommands'
-import { AppError } from '@velaros-ai/core/error'
 import type { DesktopActions } from './RuntimeTypes'
-
-/** Mod 宿主已断开，等接到当前 Platform 后恢复；目录为空，启停明确拒绝。 */
-const DisconnectedModsReason = 'Mod 宿主已断开，等待接入当前 Platform。'
-const disconnectedMods: HookModAccess = {
-  getOverview: async () => ({
-    registryAvailable: false,
-    degradedReason: DisconnectedModsReason,
-    packs: [],
-    bundled: [],
-    generation: 0,
-  }),
-  setEnabled: async () => {
-    throw new AppError('UNAVAILABLE', DisconnectedModsReason)
-  },
-}
 
 /**
  * Velar Hooks 装配：事件总线晚于 chat/scheduler 就绪，此处接线引导中继、命令网关与本机
@@ -87,7 +70,6 @@ export function assembleHooks(deps: {
     appResourcePluginService: deps.appResourcePluginService,
     appResourcePluginInstaller: deps.appResourcePluginInstaller,
     configService: deps.configService,
-    mods: disconnectedMods,
     guideRelay: velarHookGuideRelay,
     // 控制面 op 家族（导航/配置/引导气泡）内测门控：official/administrator。
     controlPlaneAccess: deps.getOfficialPluginAccess,

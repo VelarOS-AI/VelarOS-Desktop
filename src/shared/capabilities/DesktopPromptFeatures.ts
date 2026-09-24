@@ -14,7 +14,7 @@ interface DesktopPromptFeatureDefinition {
   builtIn?: boolean
   plugin?: boolean
   office?: boolean
-  /** 关闭对应 Mod 时，输入栏必须把该能力入口与已选态一起移除。 */
+  /** 对应 Mod 未接回当前 Platform 时，输入栏必须把该能力入口与已选态一起移除。 */
   ownerModId?: string
   /** 插件未安装或停用时，输入栏必须把该能力入口与已选态一起移除。 */
   ownerPluginId?: AppResourcePluginId
@@ -148,37 +148,18 @@ export const DesktopPluginPromptFeatures = DesktopPromptFeatureDefinitions.filte
   (definition) => definition.plugin
 ).map((definition) => definition.id)
 
-/** 返回当前 Mod/插件 owner 状态下必须从 composer 退场的能力。 */
+/** 返回 owner Mod 未接回、owner 插件不可用时必须从 composer 退场的能力。 */
 export function getDesktopPromptFeaturesUnavailableForOwners(
   owners: {
-    activeModIds: ReadonlySet<string>
+    isModConnected: (modId: string) => boolean
     availablePluginIds: ReadonlySet<AppResourcePluginId>
   }
 ): ChatPromptFeatureId[] {
   return DesktopPromptFeatureDefinitions.filter(
     (definition) =>
-      (definition.ownerModId && !owners.activeModIds.has(definition.ownerModId)) ||
+      (definition.ownerModId && !owners.isModConnected(definition.ownerModId)) ||
       (definition.ownerPluginId && !owners.availablePluginIds.has(definition.ownerPluginId))
   ).map((definition) => definition.id)
-}
-
-/**
- * 服务端 prompt feature 可用性门：有 owner Mod 的能力必须以真实激活报告为准。
- *
- * Composer 隐藏只负责展示体验，所有会写入会话 feature 的主进程路径仍须经过此门，
- * 防止模型手工构造插件卡后绕过 Mod 启用态，产生没有工具实现的“幽灵能力”。
- */
-export function isDesktopPromptFeatureAvailable(
-  feature: ChatPromptFeatureId,
-  owners: {
-    isModActive: (modId: string) => boolean
-    isPluginAvailable: (pluginId: AppResourcePluginId) => boolean
-  }
-): boolean {
-  const definition = DesktopPromptFeatureById.get(feature)
-  if (definition?.ownerModId && !owners.isModActive(definition.ownerModId)) return false
-  if (definition?.ownerPluginId && !owners.isPluginAvailable(definition.ownerPluginId)) return false
-  return true
 }
 
 /**

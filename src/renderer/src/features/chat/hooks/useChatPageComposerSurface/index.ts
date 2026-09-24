@@ -7,6 +7,7 @@
  */
 
 import { useMemo } from 'react'
+import { isDesktopModConnected } from '@mods/identityCatalog'
 import {
   buildEngineComposerSurface,
   type ChatComposerEngineSession,
@@ -31,10 +32,6 @@ import {
   formatChatComposerLimitViolation,
   getChatComposerDraftLimitViolation,
 } from '@utils/chat/chatComposerLimits'
-import {
-  getActiveAgentModIdsInOverview,
-  useShellModOverview,
-} from '@/features/shell/contributions/useShellContributions'
 import { translateMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 import { getUnavailableDesktopPromptFeaturesForScope } from '@/runtime/conversation/desktopPromptFeaturePolicy'
@@ -54,7 +51,7 @@ export {
 } from './buildChatPageComposerControl'
 export type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 
-export interface UseChatPageComposerSurfaceReturn {
+interface UseChatPageComposerSurfaceReturn {
   addBrowserElementSelection: (selection: BrowserElementSelection) => void
   attachFiles: (files: Iterable<File>) => boolean
   clearBrowserElementSelections: () => void
@@ -135,21 +132,20 @@ export function useChatPageComposerSurface(
 
   const composerWorkspaceSpace = params.composerWorkspaceSpace ?? params.currentSession.space
   // 提示特性可用性收敛到装配层单源（pass-5：ChatInput 不再自读插件快照/空间枚举）：空间不支持的特性
-  // ∪ owner Mod 未激活 ∪ owner 插件不可用。Computer Use 只有插件 owner，安装并启用后才
+  // ∪ owner Mod 未接回 ∪ owner 插件不可用。Computer Use 只有插件 owner，安装并启用后才
   // 注册工具和 composer 入口；系统权限仍在实际执行时 fail-closed。
   const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
-  const modOverview = useShellModOverview()
   const unavailablePromptFeatures = useMemo(() => {
     const unavailable = new Set<ChatPromptFeatureId>(
       getUnavailableDesktopPromptFeaturesForScope(composerWorkspaceSpace)
     )
     for (const feature of getDesktopPromptFeaturesUnavailableForOwners({
-      activeModIds: getActiveAgentModIdsInOverview(modOverview),
+      isModConnected: isDesktopModConnected,
       availablePluginIds: appResourcePlugins.availableIds,
     }))
       unavailable.add(feature)
     return [...unavailable]
-  }, [appResourcePlugins.availableIds, composerWorkspaceSpace, modOverview])
+  }, [appResourcePlugins.availableIds, composerWorkspaceSpace])
   const suggestions = useChatSuggestions({
     currentSession: params.currentSession,
     locale: params.locale,
@@ -178,7 +174,6 @@ export function useChatPageComposerSurface(
     lockedPromptFeatures: params.lockedPromptFeatures,
     manualTestPrompts: params.manualTestPrompts,
     onOpenFile: openAttachedFile,
-    onOpenSkillDetail: params.onOpenSkillDetail,
     placeholder: params.placeholder,
     followUpSuggestions: suggestions.followUp,
     selectedFollowUpSuggestionId: toOptional(suggestions.selectedFollowUpId),
@@ -187,8 +182,6 @@ export function useChatPageComposerSurface(
     stopStreaming: params.stopStreaming,
     promptFeatureAvailability: {
       unavailablePromptFeatures,
-      // 能力目录只等 Mod overview；资源市场查询失败不应让 composer 卡在未解析态。
-      resourceAvailabilityResolved: modOverview !== null,
       localWhisperAvailable: appResourcePlugins.availableIds.has('whisper'),
     },
     wiring,

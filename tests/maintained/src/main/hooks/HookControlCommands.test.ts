@@ -25,13 +25,6 @@ function fixture() {
   const installed: string[] = []
   const toggled: string[] = []
   const catalog = { generatedAt: 1, plugins: [] }
-  const overview = {
-    registryAvailable: true,
-    degradedReason: null,
-    packs: [],
-    bundled: [],
-    generation: 2,
-  }
   const authorization = { assertCurrent: () => undefined }
   const options: HookControlCommandsOptions = {
     config,
@@ -45,13 +38,6 @@ function fixture() {
     installer: {
       install: async (id) => {
         installed.push(id)
-      },
-    },
-    mods: {
-      getOverview: async () => overview,
-      setEnabled: async (id, enabled) => {
-        toggled.push(`${id}:${enabled}`)
-        return { ok: true, reloadRequired: false }
       },
     },
     renderer: {
@@ -70,7 +56,6 @@ function fixture() {
     installed,
     toggled,
     catalog,
-    overview,
   }
 }
 
@@ -118,25 +103,14 @@ test('config reads and patch receipts redact credentials while storage retains t
   })
 })
 
-test('Mod and resource management use the same service ports as settings and retain their existing access policy', async () => {
+test('resource management uses the same service ports as settings and retains its existing access policy', async () => {
   const f = fixture()
   f.options.controlPlaneAccess = () => false
-  const result = await f.controller.modOp(
-    { kind: 'mod_op', op: 'set_enabled', modId: 'test', enabled: false },
-    f.authorization
-  )
-  assert.deepEqual(result, {
-    modId: 'test',
-    enabled: false,
-    ok: true,
-    reloadRequired: false,
-    overview: f.overview,
-  })
   await f.controller.pluginOp(
     { kind: 'plugin_op', op: 'set_enabled', pluginId: 'whisper', enabled: true },
     f.authorization
   )
-  assert.deepEqual(f.toggled, ['test:false', 'whisper:true'])
+  assert.deepEqual(f.toggled, ['whisper:true'])
   await assert.rejects(
     f.controller.pluginOp(
       { kind: 'plugin_op', op: 'install', pluginId: 'missing' },

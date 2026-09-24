@@ -44,7 +44,6 @@ function fixture(overrides: Partial<VelarHookCommandAdapters> = {}) {
     waitForIdle: record,
     listSessions: record,
     pluginOp: record,
-    modOp: record,
     navigatePage: record,
     configOp: record,
     guideOp: record,
@@ -218,7 +217,7 @@ void test('the command gateway rejects a revoked account before a control mutati
   const f = fixture()
   f.revoke()
   await assert.rejects(
-    f.gateway.execute({ kind: 'mod_op', op: 'set_enabled', modId: 'example', enabled: true }),
+    f.gateway.execute({ kind: 'plugin_op', op: 'set_enabled', pluginId: 'whisper', enabled: true }),
     /logged out/
   )
   assert.deepEqual(f.commands, [])

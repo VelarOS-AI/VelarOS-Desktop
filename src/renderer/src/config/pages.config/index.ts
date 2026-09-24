@@ -4,8 +4,7 @@ export type {
   PageGateContext,
   PageId,
   PagePath,
-  PageRouteHostContext,
-  PageRouteRenderContext,
+  PageRouteContext,
   PageRuntimeSessionKind,
   PageSessionKind,
 } from '@/pages/registry/pageRegistry'

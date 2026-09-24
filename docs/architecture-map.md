@@ -1,6 +1,10 @@
 # VelarOS Desktop 架构地图
 
 > 本文件回答“从哪里开始读、一次行为经过哪些模块、哪些概念容易混在一起”。
+>
+> 状态（2026-09-24）：Desktop 已断开旧包、改连当前 Platform，旧 Mod 宿主、Mods 页与技能体系已删除，
+> 两套体系之后重新设计。本文里 Mod 装载、Mods 页与技能相关的描述是断开前的形态，现状见
+> [architecture/platform-core-integration.md](architecture/platform-core-integration.md)「旧包断开」。
 
 ## 先看结论
 

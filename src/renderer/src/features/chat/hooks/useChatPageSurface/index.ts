@@ -11,7 +11,6 @@ import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/ipc/protoco
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 import { toNullable } from '@velaros-ai/core'
 import { type ProjectRootEntry, ProjectRootSource } from '@velaros/ipc'
-import type { ChatInputSkillDetailHandler } from '@velaros-ai/ui/conversation/composer'
 
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { type useChat } from '@hooks/chat'
@@ -76,7 +75,6 @@ interface UseChatPageSurfaceParams {
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
-  onOpenSkillDetail?: ChatInputSkillDetailHandler
 }
 
 export function useChatPageSurface({
@@ -87,7 +85,6 @@ export function useChatPageSurface({
   agentSurfaceId = null,
   developerContext = null,
   composerPlaceholder,
-  onOpenSkillDetail,
 }: UseChatPageSurfaceParams): UseChatPageSurfaceResult {
   const chatContext = useChatPageChatContextSlice({ onOpenSettingsLocation })
   // PERF GUARD: 默认 Chat 路由只能用轻量 workspace slice。不要换回
@@ -104,7 +101,6 @@ export function useChatPageSurface({
     agentSurfaceId,
     developerContext,
     composerPlaceholder,
-    onOpenSkillDetail,
   })
 
   return {

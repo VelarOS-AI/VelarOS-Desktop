@@ -61,18 +61,3 @@ export async function pickDirectory(): Promise<Nullable<string>> {
   })
   return selectedPath
 }
-
-/** 用户选择本机 Mod 归档，文件过滤属于桌面产品协议。 */
-export async function pickVelarModArchive(): Promise<Nullable<string>> {
-  const result = await dialog.showOpenDialog({
-    title: '导入 VelarOS Mod',
-    properties: ['openFile'],
-    filters: [{ name: 'VelarOS Mod', extensions: ['velarmod'] }],
-  })
-  const selectedPath = result.canceled ? null : toNullable(result.filePaths[0])
-  Log.tag('NativeWindow').info('mod archive picker completed', {
-    canceled: result.canceled,
-    selectedPath,
-  })
-  return selectedPath
-}

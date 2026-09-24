@@ -16,7 +16,6 @@ import {
   collectRegisteredSystemPermissionIds,
   type RegisteredSystemPermissionId,
 } from './systemPermissionRegistry'
-import { useShellModOverview } from '@/features/shell/contributions/useShellContributions'
 import { rendererIpc } from '@/ipc'
 
 import {
@@ -48,7 +47,6 @@ interface UsePermissionSettingsReturn {
  */
 export function usePermissionSettings(): UsePermissionSettingsReturn {
   const { t } = useStableGlobalMessageTranslate()
-  const modOverview = useShellModOverview()
   const plugins = useAppResourcePluginAvailabilitySnapshot()
   const {
     advancedRuntime: { setConfig: setAdvancedRuntimeConfig },
@@ -126,10 +124,9 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
   const registeredPermissions = useMemo(
     () =>
       collectRegisteredSystemPermissionIds({
-        modOverview,
         pluginPermissions: plugins.registeredSystemPermissions,
       }),
-    [modOverview, plugins.registeredSystemPermissions]
+    [plugins.registeredSystemPermissions]
   )
 
   return {

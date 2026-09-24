@@ -20,10 +20,11 @@
 - 通过 renderer 注册表组合当前已交付 Mod 的页面、surface、组件与 hook adapter。
 - 从 `src/mods/identityCatalog.ts` 校验官方 renderer contribution 闭集；不导入会物化
   manifest/bindings 的 `src/mods/catalog.ts`。
-- Browser contribution 随产品装配但对普通 Mods 页面隐藏；Scheduled Tasks 正式发行默认不携带，
-  Shell 必须把其 contribution 缺席视为正常状态。
+- 官方 Mod 的界面只在它接回当前 Platform 后出现（`src/mods/identityCatalog.ts` 的
+  `isDesktopModConnected`）；Scheduled Tasks 正式发行默认不携带，Shell 必须把其 contribution
+  缺席视为正常状态。
 - 设置里的「插件」是独立顶层 tab，展示 CodeGraph、MarkItDown、Computer Use
-  runtime 与 Whisper 等需下载的资源插件；不与 Mods 管理页或「扩展」分区混成同一生命周期。
+  runtime 与 Whisper 等需下载的资源插件；不与「扩展」分区混成同一生命周期。
 
 ## 不负责
 

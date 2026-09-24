@@ -21,7 +21,6 @@ function fixture(active = true, supportsGuidance = true) {
     promptFeatures: [],
     goalMode: false,
     planMode: false,
-    selectedSkillIds: [],
     virtualPasteReferences: [],
   }
   const sent: Submission[] = []
@@ -49,7 +48,6 @@ function fixture(active = true, supportsGuidance = true) {
       submitDraftById: async () => {},
     },
     resolvePromptFeatures: (features) => [...features],
-    resolveSelectedSkillIds: (ids) => [...ids],
     resolveEngineTurnOverrides: () => undefined,
     submitComposerDraft: async (input) => {
       sent.push(input)
@@ -162,7 +160,6 @@ test('排队输入指导失败保持原身份、位置和附件，成功才移�
     value: f.draft.input,
     files: f.files,
     browserElementSelections: [],
-    selectedSkillIds: [],
     virtualPasteReferences: [],
     agentSurfaceId: null,
     surfaceContextBlock: null,

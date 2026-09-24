@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react'
 import { shouldPresentBrowserWorkspaceStage } from '@mods/browser/renderer/features/chat/browserWorkspacePresentation'
+import { isDesktopModConnected } from '@mods/identityCatalog'
 import {
   renderDesktopModTopBarStatus,
   renderDesktopModWorkspaceSetupPlaceholder,
@@ -46,25 +47,21 @@ import {
   type SettingsFocusTarget,
   type SettingsTab,
 } from '@utils/settings/settingsRouteGuards'
-import { buildExternalModPageDefinitions } from '@/pages/registry/externalModPageDefinitions'
 import {
-  buildRuntimePageDefinitions,
   canRenderPageForRuntimeSession,
   DefaultPagePath,
   getPageDefinition,
   getPageDefinitionForSessionKind,
-  isExternalModPagePath,
-  isPageGatePending,
   isPageVisible,
   type PageGateContext,
   type PageId,
-  type PageRouteHostContext,
+  PageDefinitions,
+  type PageRouteContext,
   type PageSessionKind,
   renderPageRoute,
 } from '@/pages/registry/pageRegistry'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
-import { DesktopModAgentChatPanel } from './features/agentSurface/DesktopModAgentChatPanel'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
 import { ChatEmptyPlaceholder } from './features/chat/surfaces/ChatEmptyPlaceholder'
 import {
@@ -72,10 +69,6 @@ import {
   PageTopBarControlsHostId,
 } from './features/chat/surfaces/chatTopBarControlsHost'
 import { DynamicGuideHost, TourHost } from './features/onboarding'
-import {
-  getActiveAgentModIdsInOverview,
-  useShellModOverview,
-} from './features/shell/contributions/useShellContributions'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
@@ -150,23 +143,12 @@ function MainApp(): ReactElement {
     startNewEngineFolder,
     startNewFolder,
   } = chatShellActions
-  const modOverview = useShellModOverview()
-  const runtimePageDefinitions = useMemo(
-    () => buildRuntimePageDefinitions(buildExternalModPageDefinitions(modOverview)),
-    [modOverview]
-  )
-  const page = getPageIdFromPath(location.pathname, runtimePageDefinitions)
-  const pageDefinition = getPageDefinition(page, runtimePageDefinitions)
+  const page = getPageIdFromPath(location.pathname)
+  const pageDefinition = getPageDefinition(page)
   const isChatPage = page === 'chat'
-  const externalPageDeepLinkPending =
-    isExternalModPagePath(location.pathname) && modOverview === null
   const pageGateContext = useMemo<PageGateContext>(
-    () => ({
-      debugFeaturesEnabled,
-      modActivationReady: modOverview !== null,
-      activeModIds: getActiveAgentModIdsInOverview(modOverview),
-    }),
-    [debugFeaturesEnabled, modOverview]
+    () => ({ debugFeaturesEnabled, isModConnected: isDesktopModConnected }),
+    [debugFeaturesEnabled]
   )
   const isBrowserLayoutCapablePage = isChatPage
   const pageTransitionSignal = isBrowserLayoutCapablePage
@@ -223,7 +205,7 @@ function MainApp(): ReactElement {
   }, [isChatPage])
 
   const navigateToPage = (nextPage: PageId): void => {
-    void navigate(getPagePath(nextPage, runtimePageDefinitions))
+    void navigate(getPagePath(nextPage))
   }
 
   const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
@@ -379,8 +361,6 @@ function MainApp(): ReactElement {
   }, [pageTransitionSignal])
 
   useEffect(() => {
-    if (externalPageDeepLinkPending || isPageGatePending(pageDefinition, pageGateContext)) return
-
     if (!isPageVisible(pageDefinition, pageGateContext)) {
       void navigate(DefaultPagePath, { replace: true })
       return
@@ -389,10 +369,7 @@ function MainApp(): ReactElement {
     // 仅让 URL 跟随会话类型，避免反向改 kind；首屏恢复会话时常用 navigate 规避路由竞态。
     if (!canRenderPageForRuntimeSession(pageDefinition, chatShellSession.currentSessionKind)) {
       const sessionPageDefinition = isPageSessionKind(chatShellSession.currentSessionKind)
-        ? getPageDefinitionForSessionKind(
-            chatShellSession.currentSessionKind,
-            runtimePageDefinitions
-          )
+        ? getPageDefinitionForSessionKind(chatShellSession.currentSessionKind)
         : null
       if (sessionPageDefinition && isPageVisible(sessionPageDefinition, pageGateContext)) {
         void navigate(sessionPageDefinition.path, { replace: true })
@@ -410,13 +387,11 @@ function MainApp(): ReactElement {
     chatShellSession.currentSessionKind,
     debugFeaturesEnabled,
     ensureSessionKind,
-    externalPageDeepLinkPending,
     navigate,
     page,
     pageDefinition,
     pageGateContext,
     requestedTabParam,
-    runtimePageDefinitions,
   ])
 
   const chatTopBarSession = isPageSessionKind(chatShellSession.currentSessionKind)
@@ -526,7 +501,7 @@ function MainApp(): ReactElement {
       {chatSpaceDock}
     </div>
   )
-  const routeRenderContext: PageRouteHostContext = {
+  const routeRenderContext: PageRouteContext = {
     currentSessionKind: chatShellSession.currentSessionKind,
     chat: {
       conversationVersion: chatShellSession.conversationVersion,
@@ -543,25 +518,6 @@ function MainApp(): ReactElement {
       requestedFocus,
       requestedKey,
     },
-    hostSurfaces: {
-      AgentChatPanel: DesktopModAgentChatPanel,
-    },
-    invokeModCapability: async (request) => {
-      const result = await rendererIpc.settings.invokeModCapability(request)
-      return result.ok ? result.data : { status: 'failed', reason: result.error.message }
-    },
-    readModSettings: async (modId) => {
-      const result = await rendererIpc.settings.getModSettings()
-      return result.ok
-        ? { status: 'ok', values: result.data[modId] ?? {} }
-        : { status: 'failed', reason: result.error.message }
-    },
-    patchModSettings: async (modId, values) => {
-      const result = await rendererIpc.settings.patchModSettings({ modId, values })
-      return result.ok
-        ? { status: 'ok', values: result.data[modId] ?? {} }
-        : { status: 'failed', reason: result.error.message }
-    },
   }
 
   return (
@@ -571,7 +527,6 @@ function MainApp(): ReactElement {
         sidebar={
           <Sidebar
             pageGateContext={pageGateContext}
-            pageDefinitions={runtimePageDefinitions}
             control={{
               activePageId: page,
               onNavigate: navigateToPage,
@@ -601,19 +556,14 @@ function MainApp(): ReactElement {
           ) : (
             <Routes>
               <Route path="/" element={<Navigate to={DefaultPagePath} replace />} />
-              {runtimePageDefinitions.map((definition) => (
+              {PageDefinitions.map((definition) => (
                 <Route
                   key={definition.id}
                   path={definition.path}
                   element={renderPageRoute(definition, routeRenderContext, pageGateContext)}
                 />
               ))}
-              <Route
-                path="*"
-                element={
-                  externalPageDeepLinkPending ? null : <Navigate to={DefaultPagePath} replace />
-                }
-              />
+              <Route path="*" element={<Navigate to={DefaultPagePath} replace />} />
             </Routes>
           )}
           {pageTransitionKey > 0 && (

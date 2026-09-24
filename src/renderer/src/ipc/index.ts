@@ -1,5 +1,4 @@
 import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
-import type { SkillListRequest } from '@velaros/ipc/protocol'
 import { isArray, isPresent, isString, optionalWhenLazy, toOptional } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 
@@ -333,17 +332,6 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.MediaGeneration_GetCredentialStatus, request),
     setMediaGenerationApiKey: (request) => invokeIpc(IpcChannel.MediaGeneration_SetApiKey, request),
     listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
-    listMods: () => invokeIpc(IpcChannel.System_ListMods),
-    listOfficialModMarket: () => invokeIpc(IpcChannel.System_ListOfficialModMarket),
-    downloadOfficialMod: (request) => invokeIpc(IpcChannel.System_DownloadOfficialMod, request),
-    setModEnabled: (request) => invokeIpc(IpcChannel.System_SetModEnabled, request),
-    scanModArchive: (request?) => invokeIpc(IpcChannel.System_ScanModArchive, request ?? {}),
-    installScannedModArchive: (request) =>
-      invokeIpc(IpcChannel.System_InstallScannedModArchive, request),
-    uninstallMod: (request) => invokeIpc(IpcChannel.System_UninstallMod, request),
-    rollbackMod: (request) => invokeIpc(IpcChannel.System_RollbackMod, request),
-    revokeModPermission: (request) => invokeIpc(IpcChannel.System_RevokeModPermission, request),
-    invokeModCapability: (request) => invokeIpc(IpcChannel.System_InvokeModCapability, request),
     installAppResourcePlugin: (request) =>
       invokeIpc(IpcChannel.System_InstallAppResourcePlugin, request),
     setAppResourcePluginEnabled: (request) =>
@@ -351,18 +339,6 @@ export const rendererIpc = {
     onAppResourcePluginsChanged: (listener) =>
       onIpc(IpcChannel.System_AppResourcePluginsChanged, listener),
     onConfigChangedExternally: (listener) => onIpc(IpcChannel.Config_ChangedExternally, listener),
-    listSkills: (request?: SkillListRequest) => invokeIpc(IpcChannel.Skill_List, request),
-    readSkill: (request) => invokeIpc(IpcChannel.Skill_Read, request),
-    deleteSkill: (request) => invokeIpc(IpcChannel.Skill_Delete, request),
-    setSkillEnabled: (request) => invokeIpc(IpcChannel.Skill_SetEnabled, request),
-    importSkillFile: () => invokeIpc(IpcChannel.Skill_ImportFile),
-    exportSkillFile: (request) => invokeIpc(IpcChannel.Skill_ExportFile, request),
-    revealSkillInFolder: (request) => invokeIpc(IpcChannel.Skill_RevealInFolder, request),
-    listSkillMarket: () => invokeIpc(IpcChannel.Skill_ListMarket),
-    installSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_InstallFromMarket, request),
-    uninstallSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_UninstallFromMarket, request),
-    onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
-    onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
     getMemoryStoreOverview: () => invokeIpc(IpcChannel.Memory_GetStoreOverview),
     getMemoryTreeDiagnostics: () => invokeIpc(IpcChannel.Memory_GetTreeDiagnostics),
     consolidateMemoryNow: () => invokeIpc(IpcChannel.Memory_ConsolidateNow),
@@ -393,20 +369,6 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.System_GetAccessibilityPermissionStatus),
     requestAccessibilityPermission: () =>
       invokeIpc(IpcChannel.System_RequestAccessibilityPermission),
-  },
-  skill: {
-    listSkills: (request?: SkillListRequest) => invokeIpc(IpcChannel.Skill_List, request),
-    readSkill: (request) => invokeIpc(IpcChannel.Skill_Read, request),
-    deleteSkill: (request) => invokeIpc(IpcChannel.Skill_Delete, request),
-    setSkillEnabled: (request) => invokeIpc(IpcChannel.Skill_SetEnabled, request),
-    importSkillFile: () => invokeIpc(IpcChannel.Skill_ImportFile),
-    exportSkillFile: (request) => invokeIpc(IpcChannel.Skill_ExportFile, request),
-    revealSkillInFolder: (request) => invokeIpc(IpcChannel.Skill_RevealInFolder, request),
-    listSkillMarket: () => invokeIpc(IpcChannel.Skill_ListMarket),
-    installSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_InstallFromMarket, request),
-    uninstallSkillFromMarket: (request) => invokeIpc(IpcChannel.Skill_UninstallFromMarket, request),
-    onSkillsChanged: (listener) => onIpc(IpcChannel.Skill_Changed, listener),
-    onSkillMarketChanged: (listener) => onIpc(IpcChannel.Skill_MarketChanged, listener),
   },
   desktop: {
     getDesktopSpaceOverview: (sessionId) =>

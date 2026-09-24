@@ -10,7 +10,6 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@components/shell/RenderErrorBoundary'
-import { useShellModOverview } from '@/features/shell/contributions/useShellContributions'
 import { I18nProvider, StaticI18nProvider } from '@/i18n/provider'
 
 import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
@@ -20,8 +19,7 @@ import { ModelPricingProvider } from './pricing/ModelPricingContext'
 import { StartupSequence } from './StartupSequence'
 
 function RootRuntime(): ReactElement {
-  const modOverview = useShellModOverview()
-  const specialWindow = resolveDesktopModSpecialWindow(modOverview)
+  const specialWindow = resolveDesktopModSpecialWindow()
 
   if (specialWindow)
     return (

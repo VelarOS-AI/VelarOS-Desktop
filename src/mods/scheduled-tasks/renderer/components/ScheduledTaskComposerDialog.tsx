@@ -14,12 +14,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  CalendarCheckIcon,
-  CaretDownIcon,
-  FolderOpenIcon,
-  PuzzlePieceIcon,
-} from '@phosphor-icons/react'
+import { CalendarCheckIcon, CaretDownIcon, FolderOpenIcon } from '@phosphor-icons/react'
 import type { ChatPromptFeatureId, ExecutionModeId, ReasoningLevel } from '@velaros/ipc/protocol'
 import {
   normalizeExecutionModes,
@@ -66,7 +61,6 @@ import {
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
-import { useInstalledSkills } from '@hooks/chat/useInstalledSkills'
 import { useImagePreviewDialogMessages } from '@hooks/ui/useImagePreviewDialogMessages'
 import { useObjectUrls } from '@hooks/ui/useObjectUrl'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
@@ -392,7 +386,6 @@ export function ScheduledTaskComposerBody({
 }: ScheduledTaskComposerBodyProps): ReactElement {
   const { t } = useI18n()
   const globalMessage = useGlobalMessage()
-  const installedSkills = useInstalledSkills()
   const {
     composerMenuOpen,
     composerSubmenuId,
@@ -402,7 +395,6 @@ export function ScheduledTaskComposerBody({
   } = useComposerAddMenuState()
   const [spaceMenuOpen, setSpaceMenuOpen] = useState(false)
   const [scheduleMenuOpen, setScheduleMenuOpen] = useState(false)
-  const [skillMenuOpen, setSkillMenuOpen] = useState(false)
   const [pickingWorkspaceRoot, setPickingWorkspaceRoot] = useState(false)
   const [workspaceRootError, setWorkspaceRootError] = useState<Nullable<string>>(null)
   const [previewOpenIndex, setPreviewOpenIndex] = useState<Nullable<number>>(null)
@@ -488,14 +480,6 @@ export function ScheduledTaskComposerBody({
       setPreviewOpenIndex(imageSourceFiles.length ? imageSourceFiles.length - 1 : null)
     }
   }, [imageSourceFiles.length, previewOpenIndex])
-
-  const handleImportSkillPrompt = async (skillId: string): Promise<void> => {
-    const result = await rendererIpc.settings.readSkill({ id: skillId })
-    if (result.ok) {
-      onPromptChange(result.data)
-      setSkillMenuOpen(false)
-    }
-  }
 
   const handlePickWorkspaceRoot = async (): Promise<void> => {
     if (disabled || pickingWorkspaceRoot) return
@@ -727,47 +711,6 @@ export function ScheduledTaskComposerBody({
               thinkingDepth={modelControls.thinkingDepth}
             />
           </div>
-
-          <Popover open={skillMenuOpen} onOpenChange={setSkillMenuOpen}>
-            <PopoverAnchor asChild>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                disabled={disabled}
-                className={cx('scheduledTaskToolbarIconButton')}
-                title={t('tasksPage.importPromptFromSkill')}
-                onClick={() => setSkillMenuOpen((open) => !open)}
-              >
-                <PuzzlePieceIcon size={16} />
-              </Button>
-            </PopoverAnchor>
-            <PopoverContent
-              align="end"
-              sideOffset={8}
-              widthStrategy="content"
-              className={cx('scheduledTaskToolbarPopover', 'skillImportPopover')}
-            >
-              {!installedSkills || isEmpty(installedSkills) ? (
-                <div className={cx('skillImportEmpty')}>{t('tasksPage.skillImportEmpty')}</div>
-              ) : (
-                <div className={cx('skillImportList')}>
-                  {installedSkills.map((skill) => (
-                    <button
-                      key={skill.id}
-                      type="button"
-                      className={cx('skillImportItem')}
-                      onClick={() => void handleImportSkillPrompt(skill.id)}
-                    >
-                      <span className={cx('skillImportName')}>{skill.name}</span>
-                      {!isBlank(skill.description) && (
-                        <span className={cx('skillImportDescription')}>{skill.description}</span>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </PopoverContent>
-          </Popover>
 
           {!!actions && <div className={cx('scheduledTaskComposerActions')}>{actions}</div>}
         </div>

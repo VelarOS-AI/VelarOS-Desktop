@@ -19,7 +19,6 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   planMode: boolean
-  selectedSkillIds: string[]
   virtualPasteReferences: ChatVirtualPasteReference[]
   agentSurfaceId: Nullable<AgentSurfaceId>
   surfaceContextBlock: Nullable<string>
@@ -36,7 +35,6 @@ export interface EnqueueQueuedComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   planMode: boolean
-  selectedSkillIds: readonly string[]
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
   agentSurfaceId: Nullable<AgentSurfaceId>
   surfaceContextBlock: Nullable<string>
@@ -107,7 +105,6 @@ export class QueuedComposerDraftStore {
           value: clampChatComposerInput(input.value).value,
           files: [...input.files],
           browserElementSelections: [...input.browserElementSelections],
-          selectedSkillIds: [...input.selectedSkillIds],
           virtualPasteReferences: [...input.virtualPasteReferences],
           promptFeatures: [...input.promptFeatures],
         },

@@ -160,7 +160,7 @@ function fixture(t: TestContext) {
     runtime: { listEvents: () => ({ events: [], nextSequence: 1, droppedBeforeSequence: 0 }) },
     delivery,
     spaceRuntimeGateProbes: {
-      isAgentModActive: () => available,
+      isDesktopModConnected: () => available,
       isAdvancedRuntimeFlagEnabled: () => available,
     },
     resolveWindow: () => window,

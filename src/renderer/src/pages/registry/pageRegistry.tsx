@@ -4,17 +4,13 @@ import { Navigate } from 'react-router-dom'
 
 import { PageDefinitionList } from './pageDefinitions'
 import {
-  type BuiltinPageId,
-  isNamespacedModPageDefinition,
-  isPageGatePending,
   isPageVisible,
   type PageDefinition,
   type PageGateContext,
   type PageId,
   PageIds,
   type PagePath,
-  type PageRouteHostContext,
-  type PageRouteRenderContext,
+  type PageRouteContext,
   type PageRuntimeSessionKind,
   type PageSessionKind,
   RequiredHostPageIds,
@@ -32,7 +28,7 @@ export function buildStaticPageDefinitions(
   const violations: string[] = []
 
   for (const definition of definitions) {
-    if (!expectedIds.has(definition.id) && !isNamespacedModPageDefinition(definition)) {
+    if (!expectedIds.has(definition.id)) {
       violations.push(`${definition.id}: 页面 id 未列入 PageIds。`)
       continue
     }
@@ -46,11 +42,6 @@ export function buildStaticPageDefinitions(
       violations.push(`${definition.path}: 页面路径重复。`)
       continue
     }
-    if (!definition.labelKey && !definition.label) {
-      violations.push(`${definition.id}: 页面缺少 labelKey / label。`)
-      continue
-    }
-
     seenIds.add(definition.id)
     seenPaths.add(definition.path)
   }
@@ -75,56 +66,23 @@ export const PageDefinitions = buildStaticPageDefinitions()
 export const Pages = PageDefinitions
 export const DefaultPageId = 'chat' satisfies PageId
 
-export const PageDefinitionById = PageDefinitions.reduce<Record<BuiltinPageId, PageDefinition>>(
+export const PageDefinitionById = PageDefinitions.reduce<Record<PageId, PageDefinition>>(
   (definitions, definition) => {
-    definitions[definition.id as BuiltinPageId] = definition
+    definitions[definition.id] = definition
     return definitions
   },
-  {} as Record<BuiltinPageId, PageDefinition>
+  {} as Record<PageId, PageDefinition>
 )
 
-export const PagePathById = PageDefinitions.reduce<Record<BuiltinPageId, PagePath>>(
+export const PagePathById = PageDefinitions.reduce<Record<PageId, PagePath>>(
   (paths, definition) => {
-    paths[definition.id as BuiltinPageId] = definition.path
+    paths[definition.id] = definition.path
     return paths
   },
-  {} as Record<BuiltinPageId, PagePath>
+  {} as Record<PageId, PagePath>
 )
 
 export const DefaultPagePath = PagePathById[DefaultPageId]
-
-/**
- * 静态页 + 当前外部页组成一份运行时快照。
- *
- * 动态页若撞静态 id/path、彼此撞 id/path、伪造 Host 派生关系，全部 fail closed（不注册）。
- * 这份函数不抛，避免一个坏 Mod 把整个应用路由树砸掉。
- */
-export function buildRuntimePageDefinitions(
-  dynamicDefinitions: readonly PageDefinition[]
-): readonly PageDefinition[] {
-  const staticIds = new Set(PageDefinitions.map((definition) => definition.id))
-  const staticPaths = new Set(PageDefinitions.map((definition) => definition.path))
-  const idCounts = new Map<string, number>()
-  const pathCounts = new Map<string, number>()
-  for (const definition of dynamicDefinitions) {
-    idCounts.set(definition.id, (idCounts.get(definition.id) ?? 0) + 1)
-    pathCounts.set(definition.path, (pathCounts.get(definition.path) ?? 0) + 1)
-  }
-
-  const accepted = dynamicDefinitions.filter(
-    (definition) =>
-      isNamespacedModPageDefinition(definition) &&
-      (!!definition.label || !!definition.labelKey) &&
-      !staticIds.has(definition.id) &&
-      !staticPaths.has(definition.path) &&
-      idCounts.get(definition.id) === 1 &&
-      pathCounts.get(definition.path) === 1
-  )
-
-  return [...PageDefinitions, ...accepted].sort(
-    (left, right) => left.order - right.order || left.id.localeCompare(right.id)
-  )
-}
 
 export function getPageDefinition(
   pageId: PageId,
@@ -151,14 +109,6 @@ export function getVisibleNavigationPageDefinitions(
   )
 }
 
-export function findPageDefinitionForExactPath(
-  pathname: string,
-  definitions: readonly PageDefinition[] = PageDefinitions
-): LooseOptional<PageDefinition> {
-  const normalized = pathname.length > 1 ? pathname.replace(/\/+$/u, '') : pathname
-  return definitions.find((definition) => definition.path === normalized)
-}
-
 export function canRenderPageForRuntimeSession(
   definition: PageDefinition,
   currentSessionKind: PageRuntimeSessionKind
@@ -169,51 +119,23 @@ export function canRenderPageForRuntimeSession(
 
 export function renderPageRoute(
   definition: PageDefinition,
-  context: PageRouteHostContext,
+  context: PageRouteContext,
   gateContext: PageGateContext
 ): LooseOptional<ReactElement> {
-  if (isPageGatePending(definition, gateContext)) return null
   if (!isPageVisible(definition, gateContext)) return <Navigate to={DefaultPagePath} replace />
-
   if (!canRenderPageForRuntimeSession(definition, context.currentSessionKind)) return null
 
-  const {
-    invokeModCapability,
-    patchModSettings,
-    readModSettings,
-    ...sharedContext
-  } = context
-  const renderContext: PageRouteRenderContext = definition.ownerModId
-    ? {
-        ...sharedContext,
-        modCapabilities: {
-          invoke: (request) =>
-            invokeModCapability({
-              ...request,
-              contributionId: definition.id,
-              modId: definition.ownerModId!,
-            }),
-        },
-        modSettings: {
-          read: () => readModSettings(definition.ownerModId!),
-          patch: (values) => patchModSettings(definition.ownerModId!, values),
-        },
-      }
-    : sharedContext
-
-  return definition.render(renderContext)
+  return definition.render(context)
 }
 
 export type {
-  BuiltinPageId,
   PageDefinition,
   PageDevGate,
   PageGateContext,
   PageId,
   PagePath,
-  PageRouteHostContext,
-  PageRouteRenderContext,
+  PageRouteContext,
   PageRuntimeSessionKind,
   PageSessionKind,
 } from './pageTypes'
-export { isExternalModPagePath, isPageGatePending, isPageVisible, PageIds } from './pageTypes'
+export { isPageVisible, PageIds } from './pageTypes'

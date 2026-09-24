@@ -16,7 +16,6 @@ function input(value: string): EnqueueQueuedComposerDraftInput {
     promptFeatures: [],
     goalMode: false,
     planMode: false,
-    selectedSkillIds: [],
     virtualPasteReferences: [],
     agentSurfaceId: null,
     surfaceContextBlock: null,

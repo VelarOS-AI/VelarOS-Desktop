@@ -406,7 +406,6 @@ export function createHookSendTask(
         runProfile: config.runProfile,
         reasoningLevel: config.reasoningLevel,
         promptFeatures: effectivePromptFeatures,
-        selectedSkillIds: config.selectedSkillIds,
       })
       updateChatSession(memberId, (session) =>
         ownsSubmission(session)

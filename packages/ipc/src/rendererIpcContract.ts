@@ -29,17 +29,11 @@ import type {
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingResponse,
   ChatUpdateGoalLifecycleResponse,
-  ExecutionAbortSubAgentWorkerRequest,
-  ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
-  ExecutionRelaySubAgentGuidanceRequest,
-  ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
-  SkillListRequest,
-  SkillSetEnabledRequest,
 } from './protocol'
 import type { BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult } from './desktopBrowserContracts'
 import type { BrowserCaptureScreenshotOptions, BrowserNavigationHistoryRestore, BrowserPageNavigationOptions, BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserViewportOptions, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
@@ -76,7 +70,6 @@ import type {
   DesktopBackgroundTaskQueryOptions,
   DesktopUpdateState,
   IpcResponse,
-  SkillIdRequest,
   SystemInstallAppResourcePluginRequest,
   SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
@@ -110,7 +103,6 @@ import type {
   DesktopBrowserSiteChangedEvent,
   DesktopBrowserViewportChangedEvent,
   DesktopBrowserWorkspaceFileRequest,
-  DesktopModMarketCatalog,
   DesktopProjectConfig,
   DesktopProjectFileChangePreviewResult,
   DesktopProjectFileRestoreResult,
@@ -137,7 +129,6 @@ import type {
   DesktopProjectRootAddOptions,
   DesktopProjectRootsChangedEvent,
   DesktopProjectRootScope,
-  DesktopSkillSummary,
   DesktopSpaceOverview,
   FlaggedTaskChangedEvent,
   FlaggedTaskDetail,
@@ -148,8 +139,6 @@ import type {
   MemorySessionExclusionSummary,
   MemoryStoreOverview,
   MicrophonePermissionStatus,
-  ModCapabilityInvocationRequest,
-  ModCapabilityInvocationResult,
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
@@ -180,22 +169,6 @@ import type {
   VelarHookSnapshot,
 } from './desktopContracts'
 import type { DesktopProjectRescanResult } from './desktopProjectDiscoveryContracts'
-import type {
-  SystemDownloadOfficialModRequest,
-  SystemInstallModResult,
-  SystemInstallScannedModArchiveRequest,
-  SystemModArchiveScanReport,
-  SystemModOverview,
-  SystemOfficialModMarketCatalog,
-  SystemRevokeModPermissionRequest,
-  SystemRevokeModPermissionResult,
-  SystemRollbackModRequest,
-  SystemScanModArchiveRequest,
-  SystemSetModEnabledRequest,
-  SystemSetModEnabledResult,
-  SystemUninstallModRequest,
-  SystemUninstallModResult,
-} from './desktopSystemContracts'
 import type {
   ExternalAgentBridgeDeviceRequest,
   ExternalAgentBridgeEvent,
@@ -476,52 +449,6 @@ export interface RendererIpcMethodTable {
   // System
   getDesktopSpaceOverview: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
   listAppResourcePlugins: () => Promise<Result<AppResourcePluginCatalog>>
-  listMods: () => Promise<Result<SystemModOverview>>
-  listOfficialModMarket: () => Promise<Result<SystemOfficialModMarketCatalog>>
-  downloadOfficialMod: (
-    request: SystemDownloadOfficialModRequest
-  ) => Promise<Result<SystemModArchiveScanReport>>
-  setModEnabled: (request: SystemSetModEnabledRequest) => Promise<Result<SystemSetModEnabledResult>>
-  scanModArchive: (
-    request?: SystemScanModArchiveRequest
-  ) => Promise<Result<SystemModArchiveScanReport>>
-  installScannedModArchive: (
-    request: SystemInstallScannedModArchiveRequest
-  ) => Promise<Result<SystemInstallModResult>>
-  /** 两段式卸载第二段（§3.7）：clearData=false 保留产物、=true 删除。 */
-  uninstallMod: (request: SystemUninstallModRequest) => Promise<Result<SystemUninstallModResult>>
-  /** 回滚到前一版本（保留的版本目录切回活跃）。 */
-  rollbackMod: (request: SystemRollbackModRequest) => Promise<Result<SystemInstallModResult>>
-  /**
-   * 撤销一个 mod 的一位 Ring 0 权限。
-   *
-   * 常规管理只有**撤销**。初始授权只能随 `installScannedModArchive` 提交，并由主进程验证为
-   * 扫描 manifest 权限的子集；不存在脱离安装事务的通用 grant 入口。
-   */
-  revokeModPermission: (
-    request: SystemRevokeModPermissionRequest
-  ) => Promise<Result<SystemRevokeModPermissionResult>>
-  /**
-   * 壳 UI 贡献的能力调用出口（蓝图 10.4 `invoke-capability`）。
-   *
-   * **唯一**一条：主进程侧必过 Ring 0 permission broker（默认 deny）并留审计。渲染层不得为了
-   * 「先跑起来」另开直连——临时直连一旦存在，审计记录就永远缺一块。
-   */
-  invokeModCapability: (
-    request: ModCapabilityInvocationRequest
-  ) => Promise<Result<ModCapabilityInvocationResult>>
-  listSkills: (request?: SkillListRequest) => Promise<Result<DesktopSkillSummary[]>>
-  readSkill: (request: SkillIdRequest) => Promise<Result<string>>
-  deleteSkill: (request: SkillIdRequest) => Promise<Result<DesktopSkillSummary[]>>
-  setSkillEnabled: (request: SkillSetEnabledRequest) => Promise<Result<DesktopSkillSummary[]>>
-  importSkillFile: () => Promise<Result<Nullable<DesktopSkillSummary>>>
-  exportSkillFile: (request: SkillIdRequest) => Promise<Result<boolean>>
-  revealSkillInFolder: (request: SkillIdRequest) => Promise<Result<void>>
-  listSkillMarket: () => Promise<Result<DesktopModMarketCatalog>>
-  installSkillFromMarket: (request: SkillIdRequest) => Promise<Result<void>>
-  uninstallSkillFromMarket: (request: SkillIdRequest) => Promise<Result<void>>
-  onSkillsChanged: (listener: (skills: DesktopSkillSummary[]) => void) => () => void
-  onSkillMarketChanged: (listener: (catalog: DesktopModMarketCatalog) => void) => () => void
   installAppResourcePlugin: (
     request: SystemInstallAppResourcePluginRequest
   ) => Promise<Result<AppResourcePluginCatalog>>
@@ -943,32 +870,10 @@ export interface RendererIpcApi {
     | 'getMediaGenerationCredentialStatus'
     | 'setMediaGenerationApiKey'
     | 'listAppResourcePlugins'
-    | 'listMods'
-    | 'listOfficialModMarket'
-    | 'downloadOfficialMod'
-    | 'setModEnabled'
-    | 'scanModArchive'
-    | 'installScannedModArchive'
-    | 'uninstallMod'
-    | 'rollbackMod'
-    | 'revokeModPermission'
-    | 'invokeModCapability'
     | 'installAppResourcePlugin'
     | 'setAppResourcePluginEnabled'
     | 'onAppResourcePluginsChanged'
     | 'onConfigChangedExternally'
-    | 'listSkills'
-    | 'readSkill'
-    | 'deleteSkill'
-    | 'setSkillEnabled'
-    | 'importSkillFile'
-    | 'exportSkillFile'
-    | 'revealSkillInFolder'
-    | 'listSkillMarket'
-    | 'installSkillFromMarket'
-    | 'uninstallSkillFromMarket'
-    | 'onSkillsChanged'
-    | 'onSkillMarketChanged'
     | 'getMemoryStoreOverview'
     | 'getMemoryTreeDiagnostics'
     | 'consolidateMemoryNow'
@@ -990,19 +895,5 @@ export interface RendererIpcApi {
     | 'requestScreenRecordingPermission'
     | 'getAccessibilityPermissionStatus'
     | 'requestAccessibilityPermission'
-  >
-  skill: RendererIpcMethodPick<
-    | 'listSkills'
-    | 'readSkill'
-    | 'deleteSkill'
-    | 'setSkillEnabled'
-    | 'importSkillFile'
-    | 'exportSkillFile'
-    | 'revealSkillInFolder'
-    | 'listSkillMarket'
-    | 'installSkillFromMarket'
-    | 'uninstallSkillFromMarket'
-    | 'onSkillsChanged'
-    | 'onSkillMarketChanged'
   >
 }

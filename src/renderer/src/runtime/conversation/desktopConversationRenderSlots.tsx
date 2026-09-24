@@ -4,18 +4,9 @@ import {
   renderDesktopModConversationCard,
 } from '@mods/rendererCatalog'
 import type {
-  ConversationCodeBlockSlotProps,
-  ConversationMarkdownSlotProps,
   ConversationRenderSlots,
   ConversationStickyDockContent,
 } from '@velaros-ai/ui/conversation'
-
-import type {
-  ModShellCodeBlockSlotProps,
-  ModShellMarkdownSlotProps,
-  ModShellSlotId,
-  ModShellSlotPropsById,
-} from '@velaros/ipc'
 
 import { GoalDockCard } from '@components/business/session'
 import { ChatRunningRuntimeMark } from '@components/chat/conversation/ChatRunningRuntimeMark'
@@ -28,7 +19,6 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@components/shell/RenderErrorBoundary'
-import { readShellSlotComponent } from '@features/shell/contributions/shellSlotRegistry'
 
 import { restoreConversationWorkerThreadForProduct } from './projectProductConversationForUi'
 
@@ -37,47 +27,6 @@ const LazyWorkerThreadPanel = lazy(async () =>
     default: module.WorkerThreadPanel,
   }))
 )
-
-/**
- * **两格替换槽的挂载点**（蓝图 §十 10.5 铁律4「开面后挂载即成」）。
- *
- * 包侧 `ConversationRenderSlots` 的 `messageMarkdown` / `messageCodeBlock` 是**替换槽**：
- * 返回 `null` = 官方件逐字节原行为，返回元素 = 整块交给 mod。宿主在这里做的唯一判定是
- * 「这一格现在有没有一个**能同步渲染**的替换件」——
- *
- *  - 没人替换 / 模块还没装载完 / 装载失败 → `null` → 官方件（**永远不是空白**）；
- *  - 有货 → 直接渲染，props 按 `ModShellSlotPropsById` 契约传；
- *  - 替换件 render 抛错 → 包侧 `ReplaceableRenderSlot` 的错误边界接住，同样回落官方件。
- *
- * 刻意**不用 `ShellSlotOutlet`**：那一式要求官方件当 children 传进来，而这两格的官方件住
- * `@velaros-ai/ui` 包内，宿主根本构造不出来。把 `null` 当 children 传进去会把「崩溃回落官方」
- * 变成「崩溃回落空白」——正是铁律3 要禁的失败方向。
- */
-function renderShellSlotReplacement<TSlot extends ModShellSlotId>(
-  slotId: TSlot,
-  props: ModShellSlotPropsById[TSlot]
-): Nullable<ReactElement> {
-  const Replacement = readShellSlotComponent(slotId)
-  return Replacement ? <Replacement {...props} /> : null
-}
-
-/**
- * ui 侧槽位 props ≡ ipc 侧槽位契约 —— **编译期对齐**。
- *
- * 两份形状分别是「包的注入面」与「壳对 mod 的 API」，各自独立演进；一旦谁多一个字段、谁改一次
- * 类型，替换件拿到的入参就和它按契约写的不是一回事。双向可赋值断言把这件事变成 typecheck 红，
- * 而不是真机上一个读不到字段的 mod。
- */
-type MutuallyAssignable<TLeft, TRight> = [TLeft] extends [TRight]
-  ? [TRight] extends [TLeft]
-    ? true
-    : never
-  : never
-
-const _ConversationSlotPropsAlignedWithModContract: readonly [
-  MutuallyAssignable<ConversationMarkdownSlotProps, ModShellMarkdownSlotProps>,
-  MutuallyAssignable<ConversationCodeBlockSlotProps, ModShellCodeBlockSlotProps>,
-] = [true, true]
 
 const renderConversationCardContent = (
   content: ConversationStickyDockContent
@@ -181,9 +130,6 @@ const desktopConversationRenderSlotsImplementation: CompatibleConversationRender
   messageFileChangeSummary: () => null,
   // 运行中那一行的执行体标记（替换槽）：Velar 会话画帆标、引擎会话画那家的品牌标，认不出回 null 落转圈。
   runningRuntimeMark: ({ sessionId }) => <ChatRunningRuntimeMark sessionId={sessionId} />,
-  // 两格**替换槽**（`ShellSlotHostMounts`）：见 renderShellSlotReplacement 的三条失败方向。
-  messageMarkdown: (props) => renderShellSlotReplacement('message.markdown', props),
-  messageCodeBlock: (props) => renderShellSlotReplacement('message.codeBlock', props),
   ...DesktopModConversationRenderSlots,
 }
 

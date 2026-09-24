@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
-import type { SkillSummary } from '@velaros/ipc/protocol'
 import { isEmpty, Log } from '@velaros-ai/core'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'
 import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/composer'
-import type { ChatInputSkillOption } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatConfig } from '@velaros/ipc'
 
@@ -24,7 +22,6 @@ import {
 import { useI18n } from '@/i18n'
 import { useCloudAccount, useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 
-import { buildUserSelectableSkillOptions } from './skillWorkspaceScope'
 import { useChatProviderModelCatalog } from './useChatProviderModelCatalog'
 
 interface UseChatComposerOptionsInput {
@@ -36,15 +33,10 @@ interface UseChatComposerOptionsInput {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
-  /** `null` = 技能目录还没到（见 useInstalledSkills）。 */
-  skills: Nullable<SkillSummary[]>
   workspaceSpace: WorkspaceSpaceKind
 }
 
 interface UseChatComposerOptionsReturn {
-  availableSkillOptions: ChatInputSkillOption[]
-  /** `null` = 本空间可选技能尚未知，已选技能此时不得按它收敛。 */
-  enabledSkillIds: Nullable<string[]>
   execution: ChatInputExecutionControl
   modelSelector?: ChatComposerModelSelectorControl
 }
@@ -58,7 +50,6 @@ export function useChatComposerOptions({
   providerRuntimeConfigs,
   selectedProvider,
   selectedModel,
-  skills,
   workspaceSpace,
 }: UseChatComposerOptionsInput): UseChatComposerOptionsReturn {
   const { t } = useI18n()
@@ -69,10 +60,6 @@ export function useChatComposerOptions({
     subscribeProviderValidation,
     getProviderValidationRevision,
     getProviderValidationRevision
-  )
-  const { availableSkillOptions, enabledSkillIds } = useMemo(
-    () => buildUserSelectableSkillOptions(skills, workspaceSpace),
-    [skills, workspaceSpace]
   )
   const effectiveSelection = useMemo(
     () =>
@@ -190,11 +177,7 @@ export function useChatComposerOptions({
   ])
 
   return {
-    availableSkillOptions,
-    enabledSkillIds,
     execution,
     modelSelector,
   }
 }
-
-export { buildUserSelectableSkillOptions }

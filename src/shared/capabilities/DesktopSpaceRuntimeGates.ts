@@ -1,5 +1,3 @@
-import { toNullable } from '@velaros-ai/core'
-
 import {
   getSpaceDescriptor,
   type SpaceDescriptor,
@@ -11,13 +9,13 @@ import type { WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 /**
  * 空间运行期门的问询面。
  *
- * shared 层只声明「要问什么」，装配层接「谁来答」（mod 装载器 / ConfigService）。
+ * shared 层只声明「要问什么」，装配层接「谁来答」（官方 Mod 接入名单 / ConfigService）。
  * 反过来把服务塞进 shared 会让 renderer 也被迫认识 main 的对象图，而 renderer 恰恰
  * 只能拿到这些真值的投影。
  */
 export interface SpaceRuntimeGateProbes {
-  /** Agent 领域 mod 是否已激活（active / partial 都算开）。 */
-  isAgentModActive: (modId: string) => boolean
+  /** 官方 Mod 是否已接回当前 Platform。 */
+  isDesktopModConnected: (modId: string) => boolean
   /** `system.advancedRuntime` 下的布尔开关是否为真。 */
   isAdvancedRuntimeFlagEnabled: (
     flag: Extract<SpaceRuntimeGate, { kind: 'advanced-runtime-flag' }>['flag']
@@ -40,7 +38,7 @@ export interface SpaceRuntimeGateRemedy {
   settingsCommand: Nullable<string>
 }
 
-export type SpaceRuntimeGateReasonCode = 'mod-disabled' | 'runtime-flag-disabled'
+export type SpaceRuntimeGateReasonCode = 'mod-disconnected' | 'runtime-flag-disabled'
 
 /** 「这个空间此刻能不能真的干活」的完整结论——可直接进命令返回体。 */
 export interface SpaceRuntimeAvailability {
@@ -58,19 +56,14 @@ const HookCli = 'node scripts/tools/velar-hooks.mjs'
 function describeClosedGate(gate: SpaceRuntimeGate): {
   reasonCode: SpaceRuntimeGateReasonCode
   reason: string
-  remedy: SpaceRuntimeGateRemedy
+  remedy: Nullable<SpaceRuntimeGateRemedy>
 } {
-  if (gate.kind === 'agent-mod')
+  // 没接回的领域不是开关问题，没有能照着做的补救，宁可不给也不指一条死路。
+  if (gate.kind === 'desktop-mod')
     return {
-      reasonCode: 'mod-disabled',
-      reason: `agent mod "${gate.modId}" is not active, so this space gets zero tools.`,
-      remedy: {
-        command: `${HookCli} mod enable ${gate.modId}`,
-        // 是否有普通用户可达的页面由 descriptor 声明。官方 Mod 指向 Mods 页；
-        // 宿主私有基础件留空，不能一概编一条死路或一概不指路。
-        settingsPath: toNullable(gate.settingsPath),
-        settingsCommand: toNullable(gate.settingsCommand),
-      },
+      reasonCode: 'mod-disconnected',
+      reason: `official mod "${gate.modId}" is not connected to the current Platform yet, so this space cannot run.`,
+      remedy: null,
     }
 
   // 只带这一个键的补丁就够：`config_op patch` 对嵌套块是**深合并**，`advancedRuntime` 里
@@ -112,8 +105,8 @@ export function resolveSpaceRuntimeAvailability(
   if (!gate) return openVerdict
 
   const open =
-    gate.kind === 'agent-mod'
-      ? probes.isAgentModActive(gate.modId)
+    gate.kind === 'desktop-mod'
+      ? probes.isDesktopModConnected(gate.modId)
       : probes.isAdvancedRuntimeFlagEnabled(gate.flag)
   return open ? openVerdict : { space, available: false, ...describeClosedGate(gate) }
 }

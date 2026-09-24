@@ -37,17 +37,11 @@ import type {
   ChatStreamSnapshotRequest,
   ChatTranslateThinkingResponse,
   ChatUpdateGoalLifecycleResponse,
-  ExecutionAbortSubAgentWorkerRequest,
-  ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
-  ExecutionRelaySubAgentGuidanceRequest,
-  ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
-  SkillListRequest,
-  SkillSetEnabledRequest,
 } from './protocol'
 import type { BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult } from './desktopBrowserContracts'
 import type { BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptMutationResult, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
@@ -118,7 +112,6 @@ import type {
   DesktopBrowserViewportRequest,
   DesktopBrowserWorkspaceArtifactsRequest,
   DesktopBrowserWorkspaceFileRequest,
-  DesktopModMarketCatalog,
   DesktopProjectFileChangePreviewResult,
   DesktopProjectFileChangeRequest,
   DesktopProjectFileRestoreResult,
@@ -151,7 +144,6 @@ import type {
   DesktopProjectRootMutationRequest,
   DesktopProjectRootsChangedEvent,
   DesktopSessionRequest,
-  DesktopSkillSummary,
   DesktopSpaceOverview,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
@@ -164,8 +156,6 @@ import type {
   MemorySessionExclusionSummary,
   MemoryStoreOverview,
   MicrophonePermissionStatus,
-  ModCapabilityInvocationRequest,
-  ModCapabilityInvocationResult,
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
@@ -178,31 +168,17 @@ import type {
   ScreenRecordingPermissionStatus,
   SessionMemoryCaptureState,
   SystemBackgroundTasksChangedEvent,
-  SystemDownloadOfficialModRequest,
-  SystemInstallModResult,
-  SystemInstallScannedModArchiveRequest,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
   SystemLocalSpeechTranscriptionRequest,
   SystemLocalSpeechTranscriptionResult,
-  SystemModArchiveScanReport,
-  SystemModOverview,
-  SystemOfficialModMarketCatalog,
   SystemNotificationPermissionStatus,
   SystemPathActionRequest,
   SystemRelaunchAppRequest,
-  SystemRevokeModPermissionRequest,
-  SystemRevokeModPermissionResult,
-  SystemRollbackModRequest,
-  SystemScanModArchiveRequest,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
-  SystemSetModEnabledRequest,
-  SystemSetModEnabledResult,
-  SystemUninstallModRequest,
-  SystemUninstallModResult,
   SystemWindowScreenshotResult,
   VelarHookCommand,
   VelarHookCommandResult,
@@ -270,10 +246,6 @@ export interface IpcEventContract<Payload> {
 
 export interface SystemInstallAppResourcePluginRequest {
   id: AppResourcePluginId
-}
-
-export interface SkillIdRequest {
-  id: string
 }
 
 export interface AppOpenSettingsWindowRequest {
@@ -565,22 +537,6 @@ export type IpcRequestContracts = {
     MediaGenerationSetApiKeyRequest,
     Result<void>
   >
-  [IpcChannel.Skill_List]: IpcRequestContract<
-    LooseOptional<SkillListRequest>,
-    Result<DesktopSkillSummary[]>
-  >
-  [IpcChannel.Skill_Read]: IpcRequestContract<SkillIdRequest, Result<string>>
-  [IpcChannel.Skill_Delete]: IpcRequestContract<SkillIdRequest, Result<DesktopSkillSummary[]>>
-  [IpcChannel.Skill_SetEnabled]: IpcRequestContract<
-    SkillSetEnabledRequest,
-    Result<DesktopSkillSummary[]>
-  >
-  [IpcChannel.Skill_ImportFile]: IpcRequestContract<void, Result<Nullable<DesktopSkillSummary>>>
-  [IpcChannel.Skill_ExportFile]: IpcRequestContract<SkillIdRequest, Result<boolean>>
-  [IpcChannel.Skill_RevealInFolder]: IpcRequestContract<SkillIdRequest, Result<void>>
-  [IpcChannel.Skill_ListMarket]: IpcRequestContract<void, Result<DesktopModMarketCatalog>>
-  [IpcChannel.Skill_InstallFromMarket]: IpcRequestContract<SkillIdRequest, Result<void>>
-  [IpcChannel.Skill_UninstallFromMarket]: IpcRequestContract<SkillIdRequest, Result<void>>
 
   [IpcChannel.Scheduler_ListTasks]: IpcRequestContract<void, Result<ScheduledTask[]>>
   [IpcChannel.Scheduler_GetTask]: IpcRequestContract<string, Result<ScheduledTask>>
@@ -676,43 +632,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Desktop_GetSpaceOverview]: IpcRequestContract<
     DesktopSessionRequest,
     Result<DesktopSpaceOverview>
-  >
-  [IpcChannel.System_ListMods]: IpcRequestContract<void, Result<SystemModOverview>>
-  [IpcChannel.System_ListOfficialModMarket]: IpcRequestContract<
-    void,
-    Result<SystemOfficialModMarketCatalog>
-  >
-  [IpcChannel.System_DownloadOfficialMod]: IpcRequestContract<
-    SystemDownloadOfficialModRequest,
-    Result<SystemModArchiveScanReport>
-  >
-  [IpcChannel.System_SetModEnabled]: IpcRequestContract<
-    SystemSetModEnabledRequest,
-    Result<SystemSetModEnabledResult>
-  >
-  [IpcChannel.System_ScanModArchive]: IpcRequestContract<
-    SystemScanModArchiveRequest,
-    Result<SystemModArchiveScanReport>
-  >
-  [IpcChannel.System_InstallScannedModArchive]: IpcRequestContract<
-    SystemInstallScannedModArchiveRequest,
-    Result<SystemInstallModResult>
-  >
-  [IpcChannel.System_UninstallMod]: IpcRequestContract<
-    SystemUninstallModRequest,
-    Result<SystemUninstallModResult>
-  >
-  [IpcChannel.System_RollbackMod]: IpcRequestContract<
-    SystemRollbackModRequest,
-    Result<SystemInstallModResult>
-  >
-  [IpcChannel.System_RevokeModPermission]: IpcRequestContract<
-    SystemRevokeModPermissionRequest,
-    Result<SystemRevokeModPermissionResult>
-  >
-  [IpcChannel.System_InvokeModCapability]: IpcRequestContract<
-    ModCapabilityInvocationRequest,
-    Result<ModCapabilityInvocationResult>
   >
   [IpcChannel.System_ListAppResourcePlugins]: IpcRequestContract<
     void,
@@ -1002,8 +921,6 @@ export type IpcEventContracts = {
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
   [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
-  [IpcChannel.Skill_Changed]: IpcEventContract<DesktopSkillSummary[]>
-  [IpcChannel.Skill_MarketChanged]: IpcEventContract<DesktopModMarketCatalog>
 }
 
 export type IpcRequestChannel = keyof IpcRequestContracts & string

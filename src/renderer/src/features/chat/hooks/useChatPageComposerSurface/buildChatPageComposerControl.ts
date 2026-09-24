@@ -7,10 +7,7 @@ import type { EngineComposerSurface } from '@agent-engines/renderer/features/cha
 import type { ChatPromptFeatureId, ChatSuggestionItem } from '@velaros/ipc/protocol'
 import { isPresent, optionalWhen, toOptional } from '@velaros-ai/core'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
-import type {
-  ChatInputManualTestPromptOption,
-  ChatInputSkillDetailHandler,
-} from '@velaros-ai/ui/conversation/composer'
+import type { ChatInputManualTestPromptOption } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 import { projectPromptFeaturesForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
@@ -26,7 +23,6 @@ import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPag
 export interface ChatComposerCapabilities {
   attachFiles: boolean
   promptFeatures: boolean
-  skills: boolean
   manualTests: boolean
   goalMode: boolean
   planMode: boolean
@@ -59,11 +55,10 @@ export interface ChatComposerCapabilities {
   suggestions: boolean
 }
 
-/** 主聊天组合器能力；外部 Skill 接入延后处理。 */
+/** 主聊天组合器能力。 */
 export const FullChatComposerCapabilities: ChatComposerCapabilities = {
   attachFiles: true,
   promptFeatures: true,
-  skills: false,
   manualTests: true,
   goalMode: true,
   planMode: true,
@@ -123,7 +118,6 @@ interface BuildChatPageComposerControlArgs {
   selectedFollowUpSuggestionId?: LooseOptional<string>
   onSelectFollowUpSuggestion?: (id: string) => void
   onOpenFile?: (file: File) => void | Promise<void>
-  onOpenSkillDetail?: ChatInputSkillDetailHandler
   placeholder: string
   runtime: ChatRuntimeState
   stopStreaming: () => void
@@ -136,7 +130,6 @@ interface BuildChatPageComposerControlArgs {
   /** 提示特性可用性能力位（装配层从空间描述符 + 插件快照派生；pass-5 起壳件按此分派）。 */
   promptFeatureAvailability?: {
     unavailablePromptFeatures: ChatPromptFeatureId[]
-    resourceAvailabilityResolved: boolean
     localWhisperAvailable: boolean
   }
   wiring: Pick<
@@ -187,7 +180,6 @@ export function buildChatPageComposerControl({
   selectedFollowUpSuggestionId,
   onSelectFollowUpSuggestion,
   onOpenFile,
-  onOpenSkillDetail,
   placeholder,
   runtime,
   stopStreaming,
@@ -303,22 +295,14 @@ export function buildChatPageComposerControl({
               promptFeatureAvailability.unavailablePromptFeatures
             )
           : undefined,
-        resourceAvailabilityResolved: promptFeatureAvailability?.resourceAvailabilityResolved,
         localWhisperAvailable: promptFeatureAvailability?.localWhisperAvailable,
         lockedPromptFeatures: projectPromptFeaturesForConversationUi(lockedPromptFeatures ?? []),
         promptFeatures: projectPromptFeaturesForConversationUi(draft.promptFeatures),
-        availableSkills: capabilities.skills ? wiring.composerOptions.availableSkillOptions : [],
-        selectedSkillIds: capabilities.skills ? draft.selectedSkillIds : [],
         manualTestPrompts: optionalWhen(capabilities.manualTests, manualTestPrompts),
         onRemoveBrowserElementSelection: wiring.composerDraft.removeBrowserElementSelection,
-        onOpenSkillDetail: optionalWhen(capabilities.skills, onOpenSkillDetail),
         onPromptFeaturesChange: optionalWhen(
           capabilities.promptFeatures,
           wiring.composerDraft.setPromptFeatures
-        ),
-        onSelectedSkillIdsChange: optionalWhen(
-          capabilities.skills,
-          wiring.composerDraft.setSelectedSkillIds
         ),
       },
       streaming: {

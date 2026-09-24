@@ -27,7 +27,7 @@ export function SidebarNavigation({ control }: SidebarNavigationProps): ReactEle
   const { activePageId, collapsed, pages, onNavigate } = control
   const navItems = pages.map((page) => ({
     id: page.id,
-    label: page.label ?? (page.labelKey ? t(page.labelKey) : page.id),
+    label: t(page.labelKey),
     icon: page.icon,
   }))
 

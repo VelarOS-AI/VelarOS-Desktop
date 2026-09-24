@@ -123,20 +123,6 @@ export enum IpcChannel {
   VelarHooks_ListEvents = 'velar-hooks:list-events',
   VelarHooks_InvokeCommand = 'velar-hooks:invoke-command',
 
-  // Skills（文件式技能）
-  Skill_List = 'skill:list',
-  Skill_Read = 'skill:read',
-  Skill_Delete = 'skill:delete',
-  Skill_SetEnabled = 'skill:set-enabled',
-  Skill_ImportFile = 'skill:import-file',
-  Skill_ExportFile = 'skill:export-file',
-  Skill_RevealInFolder = 'skill:reveal-in-folder',
-  Skill_ListMarket = 'skill:list-market',
-  Skill_InstallFromMarket = 'skill:install-from-market',
-  Skill_UninstallFromMarket = 'skill:uninstall-from-market',
-  Skill_Changed = 'skill:changed',
-  Skill_MarketChanged = 'skill:market-changed',
-
   // Config
   Config_Get = 'config:get',
   Config_Set = 'config:set',
@@ -207,19 +193,6 @@ export enum IpcChannel {
   // Desktop aggregate
   Desktop_GetSpaceOverview = 'desktop:get-space-overview',
 
-  // System
-  System_ListMods = 'system:list-mods',
-  System_ListOfficialModMarket = 'system:list-official-mod-market',
-  System_DownloadOfficialMod = 'system:download-official-mod',
-  System_SetModEnabled = 'system:set-mod-enabled',
-  System_ScanModArchive = 'system:scan-mod-archive',
-  System_InstallScannedModArchive = 'system:install-scanned-mod-archive',
-  System_UninstallMod = 'system:uninstall-mod',
-  System_RollbackMod = 'system:rollback-mod',
-  /** 撤销一个 mod 的一位 Ring 0 权限（授权的反向操作，同粒度）。 */
-  System_RevokeModPermission = 'system:revoke-mod-permission',
-  /** 壳 UI 贡献的 `invoke-capability` 意图出口（唯一一条，必过 Ring 0 permission broker）。 */
-  System_InvokeModCapability = 'system:invoke-mod-capability',
   System_ListAppResourcePlugins = 'system:list-app-resource-plugins',
   System_InstallAppResourcePlugin = 'system:install-app-resource-plugin',
   System_SetAppResourcePluginEnabled = 'system:set-app-resource-plugin-enabled',

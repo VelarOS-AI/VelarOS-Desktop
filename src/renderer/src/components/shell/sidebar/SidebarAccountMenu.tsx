@@ -5,7 +5,6 @@ import {
   ArrowClockwiseIcon,
   DownloadSimpleIcon,
   MapTrifoldIcon,
-  PuzzlePieceIcon,
   ShieldCheckIcon,
   SignInIcon,
   SignOutIcon,
@@ -14,10 +13,7 @@ import {
 import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopover'
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
 
-import {
-  dispatchOnboardingSidebarAccountMenuOpened,
-  dispatchOnboardingSidebarPageSelected,
-} from '@utils/onboarding/onboardingInteractionEvents'
+import { dispatchOnboardingSidebarPageSelected } from '@utils/onboarding/onboardingInteractionEvents'
 import type { PageId } from '@/config/pages.config'
 import { requestTourStart } from '@/features/onboarding/model/tourController'
 import { NewUserTour } from '@/features/onboarding/tours/newUserTour'
@@ -77,11 +73,6 @@ export function SidebarAccountMenu({
     dispatchOnboardingSidebarPageSelected(page)
   }
 
-  const handleOpenChange = (nextOpen: boolean): void => {
-    setOpen(nextOpen)
-    if (nextOpen) dispatchOnboardingSidebarAccountMenuOpened()
-  }
-
   useEffect(() => {
     const syncTourMenu = (): void => {
       const tourStep = document.documentElement.dataset.tourStep
@@ -106,7 +97,7 @@ export function SidebarAccountMenu({
     <div className={styles.footer} data-collapsed={collapsed}>
       <AnchoredPopover
         open={open}
-        onOpenChange={handleOpenChange}
+        onOpenChange={setOpen}
         side="top"
         // 面板比触发器窄，`start` 会让它贴着侧边栏左内边距、右边空一截（真机上看着是歪的）。
         // `center` 让它对齐触发器中线，也就是居中于侧边栏。
@@ -178,15 +169,6 @@ export function SidebarAccountMenu({
           >
             <ArchiveIcon size={17} />
             <span>{t('account.menuArchive')}</span>
-          </button>
-          <button
-            type="button"
-            data-tour-id="sidebar-account-mods"
-            data-active={activePageId === 'mods'}
-            onClick={() => navigate('mods')}
-          >
-            <PuzzlePieceIcon size={17} />
-            <span>{t('account.menuMods')}</span>
           </button>
           <button
             type="button"

@@ -514,7 +514,6 @@ export function createChatExecutionSendMessage(
             : submission.runProfile,
         reasoningLevel: submission.thinkingDepth,
         promptFeatures: effectivePromptFeatures,
-        selectedSkillIds: submission.selectedSkillIds,
         agentSurfaceId: toNullable(submission.agentSurfaceId),
         developerContext: toNullable(submission.developerContext),
         // 外部引擎覆盖项：目标模式取**本次真正生效**的值（preflight 可能改过它），其余格

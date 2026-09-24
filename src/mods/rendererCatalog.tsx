@@ -14,7 +14,7 @@ import type {
 } from '@velaros-ai/ui/conversation'
 import type { ToolRenderRegistration } from '@velaros-ai/ui/conversation/tool-render'
 
-import type { AgentEngineId, SystemModOverview } from '@velaros/ipc'
+import type { AgentEngineId } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { SettingsContribution } from '@components/settings/registry/settingsContributionRegistry'
@@ -24,11 +24,6 @@ import {
   CodeViewerPreviewRendererRegistry,
 } from '@/features/codeViewer/codeViewerPreviewRegistry'
 import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
-import {
-  isAgentModActiveInOverview,
-  readShellModOverviewSnapshot,
-  useShellModOverview,
-} from '@/features/shell/contributions/useShellContributions'
 import type { PageDefinition } from '@/pages/registry/pageTypes'
 
 import { DesktopBuildTimeRendererContributions } from '../composition/buildTimeMods/renderer'
@@ -42,7 +37,7 @@ import { ProjectRendererContribution } from './project/renderer/contribution'
 import { SystemRendererContribution } from './system/renderer/contribution'
 import { VideoGenerationRendererContribution } from './video-generation/renderer/contribution'
 import { WebSearchRendererContribution } from './web-search/renderer/contribution'
-import { DesktopOfficialModIds } from './identityCatalog'
+import { DesktopOfficialModIds, isDesktopModConnected } from './identityCatalog'
 
 export interface DesktopRendererRuntimeProviderContribution {
   readonly id: string
@@ -221,8 +216,8 @@ if (
   )
 
 /**
- * 官方 renderer 适配器是轻量静态安全闭集；是否出现由运行时 Mod 安装/启用快照决定。
- * 远端 `.velarmod` 不携带可执行 renderer JS，也不会绕过宿主的贡献注册表。
+ * 官方 renderer 适配器是轻量静态安全闭集；某一项是否出现由 `isDesktopModConnected` 决定——
+ * 领域接回当前 Platform 之前，它的界面一律不显示。
  */
 export const DesktopRendererModContributions: readonly DesktopRendererModContribution[] =
   Object.freeze([
@@ -319,15 +314,11 @@ const DesktopModCodeViewerPreviewRenderers = Object.freeze(
       ownerModId: modId,
       renderer: {
         ...renderer,
-        isAvailable: () => isDesktopRendererModActive(modId),
+        isAvailable: () => isDesktopModConnected(modId),
       },
     }))
   )
 )
-
-function isDesktopRendererModActive(modId: string): boolean {
-  return isAgentModActiveInOverview(readShellModOverviewSnapshot(), modId)
-}
 
 assertUniqueIds('page', DesktopModPages)
 assertUniqueIds('settings', DesktopModSettingsSections)
@@ -365,7 +356,7 @@ function collectDesktopModConversationRenderSlots(): Readonly<Partial<Conversati
       }
       owners.set(slot, contribution.modId)
       slots[slot] = (...args: unknown[]) =>
-        isDesktopRendererModActive(contribution.modId)
+        isDesktopModConnected(contribution.modId)
           ? (renderer as (...rendererArgs: unknown[]) => unknown)(...args)
           : null
     }
@@ -389,7 +380,7 @@ export function renderDesktopModConversationCard(
   content: ConversationStickyDockContent
 ): Nullable<ReactElement> {
   for (const { ownerModId, render } of DesktopModConversationCardRenderers) {
-    if (!isDesktopRendererModActive(ownerModId)) continue
+    if (!isDesktopModConnected(ownerModId)) continue
     const rendered = render(content)
     if (rendered) return rendered
   }
@@ -401,10 +392,9 @@ export function DesktopModRuntimeProviders({
 }: {
   readonly children: ReactNode
 }): ReactElement {
-  const overview = useShellModOverview()
   let content = children
   const providers = DesktopModRuntimeProviderContributions.filter(({ ownerModId }) =>
-    isAgentModActiveInOverview(overview, ownerModId)
+    isDesktopModConnected(ownerModId)
   )
   for (const { Provider } of [...providers].reverse()) {
     content = <Provider>{content}</Provider>
@@ -418,11 +408,9 @@ export interface DesktopResolvedModSpecialWindow {
   readonly element: ReactElement
 }
 
-export function resolveDesktopModSpecialWindow(
-  overview: LooseOptional<SystemModOverview>
-): Nullable<DesktopResolvedModSpecialWindow> {
+export function resolveDesktopModSpecialWindow(): Nullable<DesktopResolvedModSpecialWindow> {
   const matches = DesktopModSpecialWindows.flatMap((contribution) => {
-    if (!isAgentModActiveInOverview(overview, contribution.ownerModId)) return []
+    if (!isDesktopModConnected(contribution.ownerModId)) return []
     const match = contribution.match(globalThis.location)
     return match ? [{ contribution, match }] : []
   })
@@ -444,13 +432,12 @@ export function resolveDesktopModSpecialWindow(
 }
 
 export function DesktopModSidebarAccountFooterSlots(): ReactElement {
-  const overview = useShellModOverview()
   const slots = DesktopModSidebarSlots.filter(
     (
       slot
     ): slot is Extract<DesktopRendererSidebarSlotContribution, { location: 'account-footer' }> & {
       readonly ownerModId: string
-    } => slot.location === 'account-footer' && isAgentModActiveInOverview(overview, slot.ownerModId)
+    } => slot.location === 'account-footer' && isDesktopModConnected(slot.ownerModId)
   )
   return (
     <>
@@ -466,7 +453,6 @@ export function DesktopModSidebarSessionListBeforeSlots({
 }: {
   readonly onNavigateChat: () => void
 }): ReactElement {
-  const overview = useShellModOverview()
   const slots = DesktopModSidebarSlots.filter(
     (
       slot
@@ -474,8 +460,7 @@ export function DesktopModSidebarSessionListBeforeSlots({
       DesktopRendererSidebarSlotContribution,
       { location: 'session-list-before' }
     > & { readonly ownerModId: string } =>
-      slot.location === 'session-list-before' &&
-      isAgentModActiveInOverview(overview, slot.ownerModId)
+      slot.location === 'session-list-before' && isDesktopModConnected(slot.ownerModId)
   )
   return (
     <>
@@ -490,7 +475,7 @@ export function renderDesktopModBrandIcon(
   request: DesktopRendererBrandIconRequest
 ): Nullable<ReactElement> {
   for (const contribution of DesktopModBrandContributions) {
-    if (!isDesktopRendererModActive(contribution.ownerModId)) continue
+    if (!isDesktopModConnected(contribution.ownerModId)) continue
     const icon = contribution.renderIcon(request)
     if (icon) return icon
   }
@@ -501,7 +486,7 @@ export function renderDesktopModWorkspaceStage(
   context: DesktopRendererWorkspaceStageRenderContext
 ): Nullable<ReactElement> {
   const stages = DesktopModWorkspaceStages.filter(
-    ({ kind, ownerModId }) => kind === context.kind && isDesktopRendererModActive(ownerModId)
+    ({ kind, ownerModId }) => kind === context.kind && isDesktopModConnected(ownerModId)
   )
   if (stages.length > 1) {
     throw new AppError(
@@ -517,10 +502,9 @@ export function DesktopModChatSessionBoundaries({
 }: {
   readonly children: ReactNode
 }): ReactElement {
-  const overview = useShellModOverview()
   let content = children
   const boundaries = DesktopModChatSessionBoundaryContributions.filter(({ ownerModId }) =>
-    isAgentModActiveInOverview(overview, ownerModId)
+    isDesktopModConnected(ownerModId)
   )
   for (const { Boundary } of [...boundaries].reverse()) {
     content = <Boundary>{content}</Boundary>
@@ -533,7 +517,7 @@ export function renderDesktopModTopBarStatus(context: {
   readonly space: WorkspaceSpaceKind
 }): Nullable<ReactElement> {
   const rendered = DesktopModTopBarStatusContributions.flatMap((contribution) => {
-    if (!isDesktopRendererModActive(contribution.ownerModId)) return []
+    if (!isDesktopModConnected(contribution.ownerModId)) return []
     const status = contribution.render(context)
     return status ? [status] : []
   })
@@ -547,7 +531,7 @@ export function renderDesktopModWorkspaceCreationDialog(context: {
   readonly onConfirm: (engineId: AgentEngineId, workspaceRoot: string) => Promise<void>
 }): Nullable<ReactElement> {
   const dialogs = DesktopModWorkspaceCreationDialogs.filter(
-    ({ kind, ownerModId }) => kind === context.kind && isDesktopRendererModActive(ownerModId)
+    ({ kind, ownerModId }) => kind === context.kind && isDesktopModConnected(ownerModId)
   )
   if (dialogs.length > 1) {
     throw new AppError(
@@ -564,7 +548,7 @@ export function renderDesktopModWorkspaceSetupPlaceholder(context: {
   readonly onOpenFolder: () => Promise<void>
 }): Nullable<ReactElement> {
   const placeholders = DesktopModWorkspaceSetupPlaceholders.filter(
-    ({ kind, ownerModId }) => kind === context.kind && isDesktopRendererModActive(ownerModId)
+    ({ kind, ownerModId }) => kind === context.kind && isDesktopModConnected(ownerModId)
   )
   if (placeholders.length > 1) {
     throw new AppError(
@@ -578,9 +562,8 @@ export function renderDesktopModWorkspaceSetupPlaceholder(context: {
 export function DesktopModBrowserWorkspaceSurface(
   props: ComponentProps<typeof ChatBrowserStageEntryPoint>
 ): Nullable<ReactElement> {
-  const overview = useShellModOverview()
   const surfaces = DesktopModBrowserWorkspaceSurfaces.filter(
-    ({ kind, ownerModId }) => kind === 'browser' && isAgentModActiveInOverview(overview, ownerModId)
+    ({ kind, ownerModId }) => kind === 'browser' && isDesktopModConnected(ownerModId)
   )
   if (surfaces.length > 1) {
     throw new AppError('VALIDATION', '多个 renderer Mod 同时接管 browser workspace surface')

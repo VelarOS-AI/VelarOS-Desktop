@@ -8,19 +8,16 @@ import {
   CoinsIcon,
   CopyIcon,
   DownloadSimpleIcon,
-  RobotIcon,
   UserCircleIcon,
   UsersThreeIcon,
 } from '@phosphor-icons/react'
 import { isEmpty, Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 import { useNavigate } from 'react-router-dom'
 
 import type { CloudAccountRewardsSnapshot } from '@velaros/ipc'
 
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getDesktopModelProviderPreset } from '@shared/model/DesktopModelCatalog'
 import { FeedbackDialog } from '@components/account/FeedbackDialog'
 import {
@@ -28,11 +25,7 @@ import {
   downloadDesktopUpdate,
   useDesktopUpdateState,
 } from '@hooks/app/useDesktopUpdate'
-import { preloadChatComposerSkillSelection } from '@hooks/chat/composer/useChatComposerDraftState'
-import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
-import { getChatState } from '@hooks/chat/runtime/models/chatStore'
-import { getActiveSessionOrNull } from '@hooks/chat/state/session/chatSessionState'
 import { getPagePath } from '@utils/app/layout.utils'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
@@ -45,8 +38,6 @@ import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 import { buildTokenUsageOverview, formatLocalDateInput } from './tokenUsagePage.model'
 
 import styles from './ProfilePage.module.css'
-
-const ProblemFeedbackSkillId = 'problem-feedback' as const
 
 function formatCompactNumber(locale: string, value: number): string {
   const unit = value >= 1_000_000 ? 'M' : value >= 1_000 ? 'K' : ''
@@ -71,13 +62,11 @@ export default function ProfilePage(): ReactElement {
   const { state, refresh, getRewards, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((store) => store.chat.sessions)
-  const chatSessionList = useChatSessionList()
   const hydrated = useChatStore((store) => store.diskSessionHydrated)
   const [now] = useState(Date.now)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [rewards, setRewards] = useState<Nullable<CloudAccountRewardsSnapshot>>(null)
   const [inviteLinkCopied, setInviteLinkCopied] = useState(false)
-  const [openingAgentFeedback, setOpeningAgentFeedback] = useState(false)
   const [manualUpdateCheck, setManualUpdateCheck] = useState<'idle' | 'current' | 'error'>('idle')
   const desktopUpdate = useDesktopUpdateState()
   const accountId = state.status === 'ready' ? state.snapshot.account.id : undefined
@@ -174,30 +163,6 @@ export default function ProfilePage(): ReactElement {
     } catch (error) {
       setInviteLinkCopied(false)
       Log.tag('ProfilePage').caught('copy invite link failed', error)
-    }
-  }
-
-  const openAgentFeedback = async (): Promise<void> => {
-    if (openingAgentFeedback) return
-    setOpeningAgentFeedback(true)
-    try {
-      const folderId = chatSessionList.startNewFolder({
-        title: t('account.feedbackAgentFolder'),
-      })
-      const created = await chatSessionList.addWorkspaceToFolder(
-        folderId,
-        WorkspaceSpaceKind.System,
-        { forceNew: true }
-      )
-      const session = getActiveSessionOrNull(getChatState())
-      if (!created || !session || session.folderId !== folderId)
-        throw new AppError('INVARIANT', '问题反馈工作区创建失败。')
-      preloadChatComposerSkillSelection(session.id, [ProblemFeedbackSkillId])
-      await navigate(getPagePath('chat'))
-    } catch (error) {
-      Log.tag('ProfilePage').caught('open Agent feedback workspace failed', error)
-    } finally {
-      setOpeningAgentFeedback(false)
     }
   }
 
@@ -526,17 +491,6 @@ export default function ProfilePage(): ReactElement {
               <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
                 <ChatCircleTextIcon size={15} />
                 {t('account.menuFeedback')}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={openingAgentFeedback}
-                onClick={() => void openAgentFeedback()}
-              >
-                <RobotIcon size={15} />
-                {openingAgentFeedback
-                  ? t('account.feedbackAgentOpening')
-                  : t('account.feedbackAgent')}
               </Button>
             </div>
           </section>

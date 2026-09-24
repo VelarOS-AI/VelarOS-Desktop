@@ -6,24 +6,21 @@
  * 逐分区包错误边界——一个 mod 的坏设置区不许把整页设置炸成白屏（§3.4 / §十 10.1 铁律 3）。
  */
 import { type ReactElement, useMemo } from 'react'
+import { isDesktopModConnected } from '@mods/identityCatalog'
 import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
 import {
   BuiltinSettingsContributions,
   collectAppResourcePluginSettingsContributions,
-  filterActiveModSettingsContributions,
-  materializeModSettingsContributions,
   SettingsTabsFrame,
 } from '@components/settings'
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
-import { useModSettingValues } from '@hooks/settings/useModSettingValues'
 import { useAppResourcePluginAvailabilitySnapshot } from '@hooks/app/useAppResourcePluginAvailability'
 import {
   type SettingsFocusTarget,
   type SettingsTab,
   useSettingsPageModel,
 } from '@hooks/settings/useSettingsPageModel'
-import { useShellModOverview } from '@/features/shell/contributions/useShellContributions'
 import { useI18n } from '@/i18n'
 import { getVisibleSettingsTabDefinitions } from '@/pages/registry/settingsPageTabs'
 
@@ -43,21 +40,18 @@ function SettingsPage({
   const { t } = useI18n()
   // 注册清单的合成落在页面层：`hooks/settings` 不得 import `components/settings`，而
   // `components/settings` 必须保持 render-only——两侧目录边界夹出来的唯一合法落点就是这里。
-  // 与页面/侧栏等 Mod 表面共用同一份运行态快照；启停通知到达时 CLI 页签当场增删。
-  const overview = useShellModOverview()
+  // 官方 Mod 的分区只在它接回当前 Platform 之后出现。
   const appResourcePlugins = useAppResourcePluginAvailabilitySnapshot()
-  const { values, setValue } = useModSettingValues()
   const contributions = useMemo(
     () =>
-      filterActiveModSettingsContributions(
-        [
-          ...BuiltinSettingsContributions,
-          ...collectAppResourcePluginSettingsContributions(appResourcePlugins.availableIds),
-          ...materializeModSettingsContributions(overview, values, setValue),
-        ],
-        overview
+      [
+        ...BuiltinSettingsContributions,
+        ...collectAppResourcePluginSettingsContributions(appResourcePlugins.availableIds),
+      ].filter(
+        (contribution) =>
+          contribution.source?.kind !== 'mod' || isDesktopModConnected(contribution.source.modId)
       ),
-    [appResourcePlugins.availableIds, overview, setValue, values]
+    [appResourcePlugins.availableIds]
   )
   const model = useSettingsPageModel({
     contributions,

@@ -36,7 +36,6 @@ export interface VelarHookCommandAdapters {
   waitForIdle: VelarHookCommandAdapter<'wait_for_idle'>
   listSessions: VelarHookCommandAdapter<'list_sessions'>
   pluginOp: VelarHookCommandAdapter<'plugin_op'>
-  modOp: VelarHookCommandAdapter<'mod_op'>
   navigatePage: VelarHookCommandAdapter<'navigate_page'>
   configOp: VelarHookCommandAdapter<'config_op'>
   guideOp: VelarHookCommandAdapter<'guide_op'>
@@ -164,7 +163,6 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
     if (
       command.kind === 'list_sessions' ||
       command.kind === 'plugin_op' ||
-      command.kind === 'mod_op' ||
       command.kind === 'navigate_page' ||
       command.kind === 'config_op' ||
       command.kind === 'guide_op' ||
@@ -245,8 +243,6 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
         return this.options.adapters.listSessions(command, authorization)
       case 'plugin_op':
         return this.options.adapters.pluginOp(command, authorization)
-      case 'mod_op':
-        return this.options.adapters.modOp(command, authorization)
       case 'navigate_page':
         return this.options.adapters.navigatePage(command, authorization)
       case 'config_op':

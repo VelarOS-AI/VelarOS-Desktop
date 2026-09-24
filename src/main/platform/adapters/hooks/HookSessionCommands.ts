@@ -60,7 +60,6 @@ export interface HookSessionCommandsOptions {
 export interface HookSessionCommandsApi extends Omit<
   VelarHookCommandAdapters,
   | 'pluginOp'
-  | 'modOp'
   | 'navigatePage'
   | 'configOp'
   | 'guideOp'

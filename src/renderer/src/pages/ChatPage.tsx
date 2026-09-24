@@ -17,7 +17,6 @@ import {
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/ipc/protocol'
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
 import { last, Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
-import type { ChatInputSkillOption } from '@velaros-ai/ui/conversation/composer'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@components/chat/ChatWindow'
@@ -30,13 +29,10 @@ import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
 import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
-import type { ChatWorkspaceStageSkillPreview } from '@/features/chat/surfaces/ChatWorkspaceStageChrome'
 import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
-import { useModToolCardRegistrations } from '@/features/shell/contributions/modToolCardChannel'
-import { useShellModOverview } from '@/features/shell/contributions/useShellContributions'
 import { rendererIpc } from '@/ipc'
 
 const LazyChatDebugPaneSurface = lazy(async () =>
@@ -78,34 +74,6 @@ function LocalChatPage({
   debugOpen = false,
   onDebugOpenChange,
 }: ChatPageProps): ReactElement {
-  const [requestedSkillPreview, setRequestedSkillPreview] =
-    useState<Nullable<ChatWorkspaceStageSkillPreview>>(null)
-  const openSkillDetailInStage = useMemoizedFn(
-    async (skill: ChatInputSkillOption): Promise<void> => {
-      try {
-        const result = await rendererIpc.settings.readSkill({ id: skill.id })
-        if (!result.ok) {
-          log.debug('读取 skill 内容失败，跳过工作区侧栏预览', {
-            error: result.error,
-            skillId: skill.id,
-          })
-          return
-        }
-
-        setRequestedSkillPreview({
-          id: skill.id,
-          label: skill.label,
-          description: skill.description,
-          content: result.data,
-        })
-      } catch (error) {
-        log.debug('读取 skill 内容异常，跳过工作区侧栏预览', {
-          error,
-          skillId: skill.id,
-        })
-      }
-    }
-  )
   const { browser, composer, conversation, session, workspace, execution, debug } =
     useChatPageSurface({
       onOpenSettingsLocation,
@@ -115,7 +83,6 @@ function LocalChatPage({
       agentSurfaceId,
       developerContext,
       composerPlaceholder,
-      onOpenSkillDetail: openSkillDetailInStage,
     })
   const {
     context: browserContext,
@@ -138,9 +105,6 @@ function LocalChatPage({
   const browserModAvailable = useSpaceRuntimeAvailability(WorkspaceSpaceKind.Browser).available
   const isBrowserLayoutActive =
     browserModAvailable && shouldPresentBrowserWorkspaceStage(session.space)
-  const modShellOverview = useShellModOverview()
-  // Mod 工具卡渲染器注册在页面层，与具体布局外壳解耦。
-  useModToolCardRegistrations(modShellOverview)
   const browserLinkOpenInFlightRef = useRef<Nullable<string>>(null)
   const currentBrowserPageUrlRef = useRef<Nullable<string>>(
     toNullable(browserContext?.url ?? session.browserSiteUrl)
@@ -204,7 +168,6 @@ function LocalChatPage({
     setRequestedBrowserWorkspacePath(null)
     setSelectedWorkerThreadId(null)
     setWorkerThreadOpenRequestKey(0)
-    setRequestedSkillPreview(null)
   }, [session.id])
   const canOpenWorkspacePathInStage = useMemoizedFn(
     async (path: string, projectRootPath: Nullable<string>): Promise<boolean> => {
@@ -354,7 +317,6 @@ function LocalChatPage({
         messages={session.messages}
         requestedWorkspacePath={activeRequestedWorkspacePath}
         requestedSystemWorkspacePath={requestedSystemWorkspacePath}
-        requestedSkillPreview={requestedSkillPreview}
         sessionId={session.id}
         selectedWorkerThreadId={selectedWorkerThreadId}
         workerThreadOpenRequestKey={workerThreadOpenRequestKey}

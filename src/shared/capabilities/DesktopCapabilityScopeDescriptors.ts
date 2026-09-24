@@ -1,7 +1,5 @@
 // 走 core/contracts（浏览器安全档）而不是 composition/mod：本文件 renderer 也读，
 // 从装配侧取常量会把 Node 侧浏览器运行时依赖拖进渲染层 bundle。
-import { ProjectModId } from '@mods/project/identity'
-import { SystemModId } from '@mods/system/identity'
 import { BrowserModId } from '@mods/browser/identity'
 import { AppError } from '@velaros-ai/core/error'
 
@@ -45,21 +43,15 @@ type AdvancedRuntimeFlagId = {
  *
  * 与 {@link SpaceAvailability} 是两件事，必须分开：`availability` 答的是「默认出不出现在
  * 产品入口」（静态档，随包不变），本字段答的是「此刻它的工具档 / 执行体到底开着没有」
- * （动态态，随 mod 启停与设置开关变）。合并成一个字段就会得出「合法 ⇒ 能干活」这个错误
- * 推论——headless 网关照着它放行，驱动方拿到 ok:true，对着一个零工具会话。
+ * （随官方 Mod 接回当前 Platform 与设置开关变）。合并成一个字段就会得出「合法 ⇒ 能干活」
+ * 这个错误推论——headless 网关照着它放行，驱动方拿到 ok:true，对着一个跑不起来的会话。
  *
- * 门的种类只是**声明**：真去问运行时的是 `DesktopSpaceRuntimeGates` 的探针，装配层才接
- * mod 装载器与 ConfigService。shared 层不认识那些服务，也就不会被它们的加载顺序绑架。
+ * 门的种类只是**声明**：真去问的是 `DesktopSpaceRuntimeGates` 的探针，装配层才接官方 Mod
+ * 接入名单与 ConfigService。shared 层不认识那些服务，也就不会被它们的加载顺序绑架。
  */
 export type SpaceRuntimeGate =
-  /** Agent 领域 mod 未激活 → 该空间的工具类别整档缺席（DesktopAgentRuntimePolicy 判 `mod-disabled`）。 */
-  | {
-      kind: 'agent-mod'
-      modId: string
-      /** 普通用户有界面入口时给出；宿主私有基础件不得指向一条不可达路径。 */
-      settingsPath?: string
-      settingsCommand?: string
-    }
+  /** 空间背后的官方 Mod 还没接回当前 Platform → 这个空间的会话跑不起来，用户也无从开启。 */
+  | { kind: 'desktop-mod'; modId: string }
   /** 高级运行时开关关着 → 会话建得出来，但执行体在 main 侧被拒（EngineExecutionCoordinator 抛 UNAVAILABLE）。 */
   | { kind: 'advanced-runtime-flag'; flag: AdvancedRuntimeFlagId }
 
@@ -101,12 +93,8 @@ const descriptors: readonly SpaceDescriptor[] = [
     agentWorkspaceContract:
       '当前是系统工作区：处理本机文件、进程、桌面、Office 与计划任务。以当前系统状态为准，并用可验证结果收口。',
     availability: 'default',
-    runtimeGate: {
-      kind: 'agent-mod',
-      modId: SystemModId,
-      settingsPath: 'Mods → 系统',
-      settingsCommand: 'node scripts/tools/velar-hooks.mjs navigate --page mods',
-    },
+    // 会话由当前 Platform 执行，文件与命令能力随会话就绪，不设门。
+    runtimeGate: null,
   },
   {
     id: Scope.Project,
@@ -122,12 +110,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     agentWorkspaceContract:
       '当前是项目工作区：在已绑定项目根内阅读、修改、运行和验证。先理解相关代码与约束，再完成最小充分改动。',
     availability: 'default',
-    runtimeGate: {
-      kind: 'agent-mod',
-      modId: ProjectModId,
-      settingsPath: 'Mods → 项目',
-      settingsCommand: 'node scripts/tools/velar-hooks.mjs navigate --page mods',
-    },
+    runtimeGate: null,
   },
   {
     id: Scope.Browser,
@@ -142,18 +125,12 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'site-origin',
     agentWorkspaceContract:
       '当前是浏览器工作区：基于当前页面完成观察和操作。动作前读取实时页面状态，页面变化后重新确认关键结果。',
-    // `default` + 有门 = 「恒列，除非门关着」：browser mod 出厂 `defaultEnabled: true`，
-    // 所以正常情况下这一格与从前完全一样；用户在 Mods 页把它停掉时，新建入口消失、
-    // send 被判 SPACE_UNAVAILABLE 并给出重新启用的命令，而**已存在的浏览器会话照旧可见可读**
-    // （见 listEnterableSpaces 的「入口 ≠ 数据面」）。没有这道门，停用只会让空间照常建得出来
-    // 却一个浏览器工具都没有——那才是真的 brick。
+    // `default` + 有门 = 「恒列，除非门关着」：浏览器运行时接回当前 Platform 之前，新建入口
+    // 不出现、send 被判 SPACE_UNAVAILABLE，而**已存在的浏览器会话照旧可见可读**（见
+    // listEnterableSpaces 的「入口 ≠ 数据面」）。没有这道门，空间照常建得出来却一个浏览器工具
+    // 都没有——那才是真的 brick。
     availability: 'default',
-    runtimeGate: {
-      kind: 'agent-mod',
-      modId: BrowserModId,
-      settingsPath: 'Mods → 浏览器',
-      settingsCommand: 'node scripts/tools/velar-hooks.mjs navigate --page mods',
-    },
+    runtimeGate: { kind: 'desktop-mod', modId: BrowserModId },
   },
   {
     id: Scope.Engine,

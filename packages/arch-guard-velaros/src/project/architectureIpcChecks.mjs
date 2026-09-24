@@ -318,7 +318,6 @@ function checkRendererIpcBindings(report) {
     'hooks',
     'project',
     'settings',
-    'skill',
     'system',
   ]) {
     if (

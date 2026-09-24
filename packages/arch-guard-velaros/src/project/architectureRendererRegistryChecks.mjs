@@ -152,13 +152,11 @@ function checkRendererPageRegistry(report) {
 
   if (
     !rendererPageTypesSource.includes('ownerModId') ||
-    !rendererPageTypesSource.includes('activeModIds') ||
-    !rendererPageTypesSource.includes('modActivationReady') ||
-    !rendererPageTypesSource.includes('isPageGatePending') ||
+    !rendererPageTypesSource.includes('isModConnected') ||
     !rendererModCatalogSource.includes('pages.map((page) => ({ ...page, ownerModId: modId }))')
   ) {
     pageSection.add(
-      'Mod 页面必须由 renderer catalog 自动注入 ownerModId，并由统一页面门禁按运行态快照控制；侧边栏与路由不得各自维护 Mod 特判。'
+      'Mod 页面必须由 renderer catalog 自动注入 ownerModId，并由统一页面门禁按接入名单控制；侧边栏与路由不得各自维护 Mod 特判。'
     )
   }
 

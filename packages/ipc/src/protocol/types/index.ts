@@ -48,7 +48,6 @@ export * from './chatRuntime'
 export * from './contextUsage'
 export * from './execution'
 export * from './runProfile'
-export * from './skill'
 export * from './storage'
 export * from './subAgentTask'
 export * from './system'
@@ -357,7 +356,6 @@ export interface ChatSendRequest {
   pureChatMode?: boolean
   scope?: CapabilityScopeId
   runProfile?: RunProfileSelectionId
-  selectedSkillIds?: string[]
   toolSurfaceProfile?: ToolSurfaceProfileId
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>

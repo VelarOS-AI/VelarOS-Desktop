@@ -349,38 +349,6 @@
   @apply flex flex-wrap items-end gap-3;
 }
 
-.skillImportButton {
-  @apply flex-shrink-0 gap-1.5 shadow-none;
-}
-
-.skillImportPopover {
-  @apply max-h-72 w-60 overflow-y-auto p-1.5;
-}
-
-.skillImportList {
-  @apply flex flex-col gap-1;
-}
-
-.skillImportItem {
-  @apply flex w-full flex-col gap-0.5 rounded-[var(--ui-radius-control-sm)] px-2.5 py-2 text-left transition-colors;
-}
-
-.skillImportItem:hover {
-  @apply bg-accent/50;
-}
-
-.skillImportName {
-  @apply truncate text-sm font-medium text-foreground;
-}
-
-.skillImportDescription {
-  @apply line-clamp-2 text-xs text-muted-foreground;
-}
-
-.skillImportEmpty {
-  @apply p-3 text-sm text-muted-foreground;
-}
-
 .scheduleFrequencyGroup {
   @apply flex flex-nowrap items-center gap-2 overflow-x-auto pb-1;
   scrollbar-width: none;

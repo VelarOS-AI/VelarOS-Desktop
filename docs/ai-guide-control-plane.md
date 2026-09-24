@@ -59,12 +59,9 @@
 常用配方（发现会话→发任务→wait→读 transcript；引导气泡序列）→ 安全规则（破坏性操作先 confirm）。
 扔给任意 agent 即可操控 VelarOS。
 
-分发入口：技能已并入 mod 规范（见
-[mod-registry-settings-organization.md](./mod-registry-settings-organization.md) §13），
-设置页的技能市场面板已退役——随 mod pack 分发的技能在 Mods 页按 pack 启停，本地则直接把
-`.md` 放进技能目录。把源文件交给 Codex、Claude Code、Cursor 等外部 Agent 即可。
-市场源文件是 `resources/skills/velaros-control.md`；仓库内 Claude 开发副本仍位于
-`.claude/skills/velaros-control/SKILL.md`。
+分发入口：技能体系已随旧 Mod 宿主删除（2026-09-24），之后重新设计。`velaros-control` 的原文
+在删除前的提交 abfbd6fc9 的 `resources/skills/velaros-control.md`，取出后交给 Codex、Claude Code、
+Cursor 等外部 Agent 即可；其中的 `mod` 命令与 `send --skills` 已下线。
 
 ## 新 op 契约（已实现）
 

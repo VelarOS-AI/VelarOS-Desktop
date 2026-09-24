@@ -191,7 +191,7 @@ const PersistedSystemConfigSchema = z.looseObject({
  * 值刻意留 `z.unknown()`——**不在持久层做类型收敛**：
  *  - 停用 / 卸载后按 §3.7 走 orphaned-but-preserved，字段声明消失了值也**不得被写回抹掉**；
  *  - 字段类型改版（toggle→select）时旧值同样要保住，等用户或迁移器处置。
- * 类型归一只发生在渲染取值那一刻（renderer 的 `resolveModSettingValue` 宽容解析）。
+ * 类型归一由读取它的设置分区在取值那一刻做。
  * 每个 mod 一格 record：一个 mod 的分片坏掉不牵连别的 mod。
  */
 const PersistedModSettingsShardSchema = z

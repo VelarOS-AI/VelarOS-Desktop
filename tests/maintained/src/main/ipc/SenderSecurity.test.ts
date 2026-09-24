@@ -38,7 +38,7 @@ const CriticalChannels = [
   IpcChannel.Project_RunCommand,
   IpcChannel.Config_Set,
   IpcChannel.System_WriteLocalAttachmentFile,
-  IpcChannel.System_RevokeModPermission,
+  IpcChannel.Execution_ResolveConfirmation,
 ] as const
 
 /** 低危抽样：只读查询，历史上不在高危名单里——反转默认后它们同样要过来源门。 */

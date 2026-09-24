@@ -40,7 +40,6 @@ export type VelarHookCommandKind =
   | 'wait_for_idle'
   | 'list_sessions'
   | 'plugin_op'
-  | 'mod_op'
   | 'navigate_page'
   | 'config_op'
   | 'guide_op'
@@ -109,8 +108,6 @@ export interface VelarHookSendTaskConfig {
    * 挤在一根轴上时，任何一处只想改能力的调用都会连模式一起覆盖（proposal 模式漏传 footgun）。
    */
   executionModes?: ExecutionModeId[]
-  /** 选中技能 id（等价 composer / 选择）；配合 $ARGUMENTS：消息文本即调用参数。 */
-  selectedSkillIds?: string[]
 }
 
 /** hook 发送携带的图片输入;与 SerializedImageAttachment 同构(types 模块不反向依赖 index 聚合,先例同 scheduledTask)。 */
@@ -374,21 +371,6 @@ export interface VelarHookPluginOpCommand {
 }
 
 /**
- * Agent-lab control-plane handle for the product mod registry. It must call the same ModService
- * activation path as Settings; this is not a second loader and cannot install or bypass signatures.
- */
-export interface VelarHookModOpCommand {
-  kind: 'mod_op'
-  id?: string
-  source?: string
-  sessionId?: string
-  metadata?: Record<string, unknown>
-  op: 'list' | 'set_enabled'
-  modId?: string
-  enabled?: boolean
-}
-
-/**
  * 主窗口可导航页面 id（与 renderer 页面注册表一致；主进程侧映射到 hash 路径）。
  *
  * 刻意**不含** `workbench`：Workbench 已迁出本仓成为独立应用，主进程既没有它的 hash 路由、
@@ -606,7 +588,6 @@ export type VelarHookCommand =
   | VelarHookWaitForIdleCommand
   | VelarHookListSessionsCommand
   | VelarHookPluginOpCommand
-  | VelarHookModOpCommand
   | VelarHookNavigatePageCommand
   | VelarHookConfigOpCommand
   | VelarHookGuideOpCommand

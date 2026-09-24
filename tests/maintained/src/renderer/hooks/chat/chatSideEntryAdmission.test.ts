@@ -163,7 +163,6 @@ function widgetFixture() {
     promptFeatures: [],
     goalMode: false,
     planMode: true,
-    selectedSkillIds: ['chosen-skill'],
     agentSurfaceId: null,
     surfaceContextBlock: null,
     developerContext: null,
@@ -187,7 +186,6 @@ test('Widget rejection and throws retain the original task input and its selecte
       delivery: 'current',
       submit: async (item) => {
         assert.equal(item.planMode, true)
-        assert.deepEqual(item.selectedSkillIds, ['chosen-skill'])
         entered.resolve()
         await released.promise
         if (throws) throw new Error('validation failed')

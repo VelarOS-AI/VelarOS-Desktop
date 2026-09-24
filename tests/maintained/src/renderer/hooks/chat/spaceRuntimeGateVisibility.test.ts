@@ -11,8 +11,6 @@ import { describe, test } from 'node:test'
 
 import { BrowserModId } from '@mods/browser/identity'
 
-import { ProjectModId } from '@mods/project/identity'
-import { SystemModId } from '@mods/system/identity'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   listEnterableSpaces,
@@ -27,14 +25,9 @@ import {
   createSession,
 } from '../../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 
-function createProbes(
-  open: { system?: boolean; project?: boolean; browser?: boolean } = {}
-): SpaceRuntimeGateProbes {
+function createProbes(open: { browser?: boolean } = {}): SpaceRuntimeGateProbes {
   return {
-    isAgentModActive: (modId) =>
-      (modId === SystemModId && open.system !== false) ||
-      (modId === ProjectModId && open.project !== false) ||
-      (modId === BrowserModId && open.browser !== false),
+    isDesktopModConnected: (modId) => modId === BrowserModId && open.browser !== false,
     isAdvancedRuntimeFlagEnabled: () => false,
   }
 }
@@ -82,15 +75,7 @@ void describe('space runtime gate — product entries', () => {
     ])
   })
 
-  void test('removes each official workspace entry when its owning Mod closes', () => {
-    assert.deepEqual(listEnterableIds(createProbes({ system: false })), [
-      WorkspaceSpaceKind.Project,
-      WorkspaceSpaceKind.Browser,
-    ])
-    assert.deepEqual(listEnterableIds(createProbes({ project: false })), [
-      WorkspaceSpaceKind.System,
-      WorkspaceSpaceKind.Browser,
-    ])
+  void test('keeps the Platform-run spaces and drops the browser entry until it is connected', () => {
     assert.deepEqual(listEnterableIds(createProbes({ browser: false })), [
       WorkspaceSpaceKind.System,
       WorkspaceSpaceKind.Project,
@@ -116,7 +101,7 @@ void describe('space runtime gate — existing data stays visible', () => {
     assert.equal(groups[0].members[0]?.runtimeGate, null)
   })
 
-  void test('leaves a workspace member unstamped while its owner Mod is active', () => {
+  void test('leaves a workspace member unstamped when its space has no gate', () => {
     const member = createSession({
       id: 'system-member',
       folderId: 'plain-folder',
@@ -157,7 +142,7 @@ void describe('space runtime gate — existing data stays visible', () => {
       resolveClosedSpaceRuntimeGate(space, createProbes({ browser: false }))
     )
 
-    assert.equal(groups[0].members[0]?.runtimeGate?.reasonCode, 'mod-disabled')
+    assert.equal(groups[0].members[0]?.runtimeGate?.reasonCode, 'mod-disconnected')
     assert.equal(groups[0].members[1]?.runtimeGate, null)
   })
 })

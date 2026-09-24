@@ -697,11 +697,6 @@ if (process.argv[2] === 'desktop-domains') {
     return { canceled: false, filePaths: ['/workspace'] }
   }
   assert.equal(await native.pickDirectory(), '/workspace')
-  openDialog = async (options) => {
-    assert.deepEqual(options.filters, [{ name: 'VelarOS Mod', extensions: ['velarmod'] }])
-    return { canceled: false, filePaths: ['/sample.velarmod'] }
-  }
-  assert.equal(await native.pickVelarModArchive(), '/sample.velarmod')
 } else if (process.argv[2] === 'permissions') {
   const { createDesktopPermissionIpc } = await import(
     resolve(root, 'src/main/platform/adapters/ipc/DesktopPermissionIpc.ts')

@@ -11,8 +11,6 @@ import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/compos
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 
-import { retainSelectableSkillIds } from './skillWorkspaceScope'
-
 /**
  * 外部引擎会话的输入区选择（模型 / 推理档 / 语气 / 审批档）。
  *
@@ -46,7 +44,6 @@ interface ComposerDraftState {
   /** 仅对外部引擎会话有意义；Velar 执行链完全不读它。 */
   engineOverrides: ComposerEngineOverridesState
   selection: Nullable<ChatInputSelectionRange>
-  selectedSkillIds: string[]
   virtualPasteReferences: ChatVirtualPasteReference[]
 }
 
@@ -58,15 +55,12 @@ interface ComposerQueuedDraftLike {
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   planMode: boolean
-  selectedSkillIds: string[]
   virtualPasteReferences?: ChatVirtualPasteReference[]
   value: string
 }
 
 interface UseChatComposerDraftStateOptions {
   defaultGoalMode: boolean
-  /** 本空间可选技能；`null` = 技能目录还没到，已选技能原样保留。 */
-  enabledSkillIds: Nullable<readonly string[]>
   isAwaitingInput: boolean
   scopeId: string
 }
@@ -92,7 +86,6 @@ interface UseChatComposerDraftStateReturn {
   setPlanMode: (enabled: boolean) => void
   setEngineOverride: (id: keyof ComposerEngineOverridesState, value: Nullable<string>) => void
   setSelection: (selection: ChatInputSelectionRange) => void
-  setSelectedSkillIds: (selectedSkillIds: string[]) => void
   setVirtualPasteReferences: (references: ChatVirtualPasteReference[]) => void
 }
 
@@ -149,29 +142,7 @@ function createEmptyComposerDraftState(
     planMode: false,
     engineOverrides: createEmptyComposerEngineOverrides(),
     selection: null,
-    selectedSkillIds: [],
     virtualPasteReferences: [],
-  }
-}
-
-/** 在目标工作区首次挂载 composer 前预置 Skill 选择；个人页等壳页面无需先渲染 ChatPage。 */
-export function preloadChatComposerSkillSelection(
-  scopeId: string,
-  skillIds: readonly string[]
-): void {
-  const normalizedScopeId = scopeId.trim()
-  const normalizedSkillIds = skillIds.map((id) => id.trim()).filter((id) => !!id)
-  if (!normalizedScopeId || normalizedSkillIds.length === 0) return
-
-  const previous = normalizeComposerDraftState(
-    composerDraftsByScopeCache[normalizedScopeId] ?? createEmptyComposerDraftState()
-  )
-  composerDraftsByScopeCache = {
-    ...composerDraftsByScopeCache,
-    [normalizedScopeId]: {
-      ...previous,
-      selectedSkillIds: uniqueValues([...previous.selectedSkillIds, ...normalizedSkillIds]),
-    },
   }
 }
 
@@ -200,7 +171,6 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
 
 export function useChatComposerDraftState({
   defaultGoalMode,
-  enabledSkillIds,
   isAwaitingInput,
   scopeId,
 }: UseChatComposerDraftStateOptions): UseChatComposerDraftStateReturn {
@@ -353,7 +323,6 @@ export function useChatComposerDraftState({
             start: input.length,
             end: input.length,
           },
-          selectedSkillIds: uniqueValues([...previous.selectedSkillIds, ...item.selectedSkillIds]),
         }
       })
     },
@@ -421,26 +390,12 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
-  const setSelectedSkillIds = useCallback(
-    (selectedSkillIds: string[]): void => {
-      setDraft({ selectedSkillIds })
-    },
-    [setDraft]
-  )
   const setVirtualPasteReferences = useCallback(
     (virtualPasteReferences: ChatVirtualPasteReference[]): void => {
       setDraft({ virtualPasteReferences })
     },
     [setDraft]
   )
-  useEffect(() => {
-    const nextSelectedSkillIds = retainSelectableSkillIds(draft.selectedSkillIds, enabledSkillIds)
-
-    if (nextSelectedSkillIds.length !== draft.selectedSkillIds.length) {
-      setDraft({ selectedSkillIds: nextSelectedSkillIds })
-    }
-  }, [draft.selectedSkillIds, enabledSkillIds, setDraft])
-
   useEffect(() => {
     if (!isAwaitingInput || isEmpty(draft.files)) return
 
@@ -468,7 +423,6 @@ export function useChatComposerDraftState({
     setPlanMode,
     setEngineOverride,
     setSelection,
-    setSelectedSkillIds,
     setVirtualPasteReferences,
   }
 }

@@ -539,9 +539,6 @@ export interface AgentConfig {
   windowId?: number
   abortController?: AbortController
   execution?: LooseOptional<ToolExecutionApi>
-  selectedSkillIds?: string[]
-  /** 选中技能的调用参数（携带选择的那条用户消息文本）；技能正文 $ARGUMENTS 占位符按需替换。 */
-  skillArguments?: string
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
 }

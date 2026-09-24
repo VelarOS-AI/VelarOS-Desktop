@@ -101,7 +101,6 @@ function resolveEngineText(locale: AppLocale, text: AgentEngineLocalizedText): s
 const EngineSessionChatComposerCapabilities: ChatComposerCapabilities = {
   attachFiles: false,
   promptFeatures: false,
-  skills: false,
   manualTests: false,
   // 目标模式由声明的 goalMode 决定：Codex 用 thread goal，Claude 用持续目标指导。
   // 声明还没到时按 fail-closed 关着——宁可晚一帧出现，也不先给一个可能按了没反应的开关。

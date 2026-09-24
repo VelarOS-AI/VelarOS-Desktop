@@ -1,5 +1,6 @@
 import { tmpdir } from 'node:os'
 import type { BrowserWindow } from 'electron'
+import { isDesktopModConnected } from '@mods/identityCatalog'
 import type { SpaceRuntimeGateProbes } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import type { PeerCoordinationApi } from '../../adapters/hooks/PeerCoordinationService'
 import type { SessionExecutionRouterApi } from '../../application/runtime/SessionExecutionRouter'
@@ -13,7 +14,7 @@ import type { AppResourcePluginInstallerApi } from '../../infrastructure/resourc
 import type { AppResourcePluginServiceApi } from '../../infrastructure/resources/AppResourcePluginService'
 import { HookCaptureStore } from '../../adapters/hooks/HookCaptureStore'
 import { HookSessionCommands } from '../../adapters/hooks/HookSessionCommands'
-import { HookControlCommands, type HookModAccess } from '../../adapters/hooks/HookControlCommands'
+import { HookControlCommands } from '../../adapters/hooks/HookControlCommands'
 import { HookGuideCommands } from '../../adapters/hooks/HookGuideCommands'
 import { HookWindowCommands } from '../../adapters/hooks/HookWindowCommands'
 import { VelarHookCommandGateway, type VelarHookCommandGatewayApi } from '../../adapters/hooks/VelarHookCommandGateway'
@@ -34,7 +35,6 @@ interface HookCommandCompositionOptions {
   appResourcePluginService: AppResourcePluginServiceApi
   appResourcePluginInstaller: AppResourcePluginInstallerApi
   configService: ConfigServiceApi
-  mods: HookModAccess
   guideRelay: VelarHookGuideRelayApi
   hookBridge: HookBridgeApi
   hookTaskDelivery: HookTaskDeliveryApi
@@ -75,7 +75,6 @@ export function assembleHookCommands(
     config: deps.configService,
     resources: deps.appResourcePluginService,
     installer: deps.appResourcePluginInstaller,
-    mods: deps.mods,
     renderer: typedIpc.renderer,
     controlPlaneAccess: deps.controlPlaneAccess,
   })
@@ -83,13 +82,12 @@ export function assembleHookCommands(
   /**
    * 空间运行期门的真值源。
    *
-   * 两条都刻意用**闭包每次现问**而不是装配期取值：mod 启停（`mod enable`）与配置开关
-   * （`config patch`）都能在进程活着时改变，取一次快照的门会一直守着启动那一刻的世界。
-   * 而 headless 驱动最常见的自愈动作恰恰就是"开了门再试一次"。
+   * 运行开关刻意用**闭包每次现问**而不是装配期取值：`config patch` 能在进程活着时改变它，
+   * 取一次快照的门会一直守着启动那一刻的世界，而 headless 驱动最常见的自愈动作恰恰就是
+   * "开了门再试一次"。官方 Mod 接入名单构建期固定，与 renderer 读同一份。
    */
   const spaceRuntimeGateProbes: SpaceRuntimeGateProbes = {
-    // Mod 宿主已断开，依赖 Mod 的空间一律不可用
-    isAgentModActive: () => false,
+    isDesktopModConnected,
     isAdvancedRuntimeFlagEnabled: (flag) => deps.configService.systemConfig.advancedRuntime[flag],
   }
 
@@ -119,7 +117,6 @@ export function assembleHookCommands(
       navigatePage: windowCommands.navigatePage,
       guideOp: guideCommands.guideOp,
       configOp: controlCommands.configOp,
-      modOp: controlCommands.modOp,
       pluginOp: controlCommands.pluginOp,
       resolveSendTargetSpaceAvailability: sessionCommands.resolveSendTargetSpaceAvailability,
       sendTask: sessionCommands.sendTask,

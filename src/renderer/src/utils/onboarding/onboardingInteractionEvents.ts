@@ -34,8 +34,6 @@ const OnboardingSidebarDemoFolderRestoredEventName =
   'velaros:onboarding-sidebar-demo-folder-restored'
 export const OnboardingSidebarPageSelectedEventName =
   'velaros:onboarding-sidebar-page-selected'
-export const OnboardingSidebarAccountMenuOpenedEventName =
-  'velaros:onboarding-sidebar-account-menu-opened'
 
 interface SidebarPageSelectedDetail {
   /** 页面注册表 id；Mod 页面同样通过这条事件进入按需教学。 */
@@ -114,10 +112,6 @@ export function dispatchOnboardingSidebarPageSelected(page: string): void {
       detail: { page: normalizedPage },
     })
   )
-}
-
-export function dispatchOnboardingSidebarAccountMenuOpened(): void {
-  window.dispatchEvent(new CustomEvent(OnboardingSidebarAccountMenuOpenedEventName))
 }
 
 export function dispatchOnboardingWorkspaceDemoSelected(space: WorkspaceSpaceKind): void {

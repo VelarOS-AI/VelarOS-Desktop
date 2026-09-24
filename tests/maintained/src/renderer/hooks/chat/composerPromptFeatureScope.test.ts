@@ -42,28 +42,28 @@ void describe('composer prompt feature workspace scope', () => {
       feature.startsWith('office')
     )
     const noneActive = getDesktopPromptFeaturesUnavailableForOwners({
-      activeModIds: new Set(),
+      isModConnected: () => false,
       availablePluginIds: new Set(),
     })
     assert.deepEqual(noneActive, DesktopPluginPromptFeatures)
 
     assert.deepEqual(
       getDesktopPromptFeaturesUnavailableForOwners({
-        activeModIds: new Set([OfficeModId]),
+        isModConnected: (modId) => modId === OfficeModId,
         availablePluginIds: new Set(),
       }),
       ['computer-use']
     )
     assert.deepEqual(
       getDesktopPromptFeaturesUnavailableForOwners({
-        activeModIds: new Set(),
+        isModConnected: () => false,
         availablePluginIds: new Set(['computeruse']),
       }),
       officeFeatures
     )
     assert.deepEqual(
       getDesktopPromptFeaturesUnavailableForOwners({
-        activeModIds: new Set([OfficeModId]),
+        isModConnected: (modId) => modId === OfficeModId,
         availablePluginIds: new Set(['computeruse']),
       }),
       []
@@ -73,7 +73,7 @@ void describe('composer prompt feature workspace scope', () => {
   void test('registers Computer Use only while its plugin is available', () => {
     const unavailable = new Set(
       getDesktopPromptFeaturesUnavailableForOwners({
-        activeModIds: new Set(),
+        isModConnected: () => false,
         availablePluginIds: new Set(['computeruse']),
       })
     )

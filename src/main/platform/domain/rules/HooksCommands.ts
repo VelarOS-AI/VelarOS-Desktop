@@ -26,7 +26,6 @@ const Config = z.object({
   requireExactModel: z.boolean().optional(),
   promptFeatures: z.array(Text).optional(),
   executionModes: z.array(z.enum(['goal', 'plan'])).optional(),
-  selectedSkillIds: z.array(Text).optional(),
 })
 const ImageAttachment = z.object({
   id: Text,
@@ -139,13 +138,8 @@ const CommandSchemas = {
     pluginId: Text.optional(),
     enabled: z.boolean().optional(),
   }),
-  mod_op: commandSchema('mod_op', {
-    op: z.enum(['list', 'set_enabled']),
-    modId: Text.optional(),
-    enabled: z.boolean().optional(),
-  }),
   navigate_page: commandSchema('navigate_page', {
-    page: z.enum(['chat', 'tasks', 'archive', 'profile', 'token-usage', 'mods', 'settings']),
+    page: z.enum(['chat', 'tasks', 'archive', 'profile', 'token-usage', 'settings']),
     settingsTab: Text.optional(),
     settingsFocus: Text.optional(),
   }),
@@ -232,12 +226,6 @@ function validateHookCommand(
           code: 'INVALID_PLUGIN_ID',
           message: 'pluginId is required for install/set_enabled.',
         }
-      if (command.op === 'set_enabled' && !isBoolean(command.enabled))
-        return { code: 'INVALID_ENABLED', message: 'enabled must be a boolean.' }
-      return null
-    case 'mod_op':
-      if (command.op === 'set_enabled' && !isNonBlankString(command.modId))
-        return { code: 'INVALID_MOD_ID', message: 'modId is required for set_enabled.' }
       if (command.op === 'set_enabled' && !isBoolean(command.enabled))
         return { code: 'INVALID_ENABLED', message: 'enabled must be a boolean.' }
       return null

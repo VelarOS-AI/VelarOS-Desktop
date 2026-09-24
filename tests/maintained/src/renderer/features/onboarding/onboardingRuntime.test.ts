@@ -27,9 +27,6 @@ void describe('new user tour', () => {
         'open-settings',
         'model-setup',
         'plugins',
-        'open-mod-menu',
-        'open-mods',
-        'mods',
         'open-chat',
         'workspace-picker',
         'workspace-island',
@@ -88,16 +85,10 @@ void describe('new user tour', () => {
       page: 'settings',
       settingsTab: 'plugins',
     })
-    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'mods')?.location, {
-      page: 'mods',
-    })
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-chat')?.location, {
-      page: 'mods',
+      page: 'settings',
+      settingsTab: 'plugins',
     })
-    assert.equal(
-      NewUserTour.steps.find((step) => step.id === 'mods')?.anchorId,
-      'mod-configuration'
-    )
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'profile-feedback')?.location, {
       page: 'profile',
     })
@@ -113,7 +104,7 @@ void describe('new user tour', () => {
     assert.deepEqual(NewUserTour.steps.at(-1)?.location, { page: 'profile' })
   })
 
-  void test('advances from the actual Settings, Mod entry, and workspace events', () => {
+  void test('advances from the actual Settings and workspace events', () => {
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-settings')?.advance, {
       kind: 'event',
       eventName: 'velaros:onboarding-sidebar-page-selected',
@@ -127,15 +118,6 @@ void describe('new user tour', () => {
       kind: 'event',
       eventName: 'velaros:onboarding-sidebar-page-selected',
       detailMatches: { page: 'chat' },
-    })
-    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-mod-menu')?.advance, {
-      kind: 'event',
-      eventName: 'velaros:onboarding-sidebar-account-menu-opened',
-    })
-    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-mods')?.advance, {
-      kind: 'event',
-      eventName: 'velaros:onboarding-sidebar-page-selected',
-      detailMatches: { page: 'mods' },
     })
 
     assert.equal(

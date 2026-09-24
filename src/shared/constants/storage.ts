@@ -46,16 +46,11 @@ export const StoragePaths = {
   SCHEDULED_TASK_RUNS_DIR: 'scheduled-task-runs',
   SCHEDULED_TASK_LEDGERS_DIR: 'scheduled-task-ledgers',
   LANGUAGE_GRAMMARS_DIR: 'language-grammars',
-  SKILLS_DIR: 'skills',
   AGENTS_DIR: 'agents',
-  MODS_DIR: 'mods',
   /** Mod 自有用户数据；与可删除/替换的安装产物目录物理分离。 */
   MOD_DATA_DIR: 'mod-data',
   /** Kernel module 的宿主管理状态；每个 module 一库，绝不并入全局记忆或业务表。 */
   KERNEL_MODULE_STATE_DIR: 'kernel-state',
-  MOD_REGISTRY_FILE: 'mod-registry.json',
-  /** mod 安装暂存目录。 */
-  MOD_STAGING_DIR: '.staging',
   /**
    * 记忆权威层（`memory-files`）的全局面根目录。
    *

@@ -8,13 +8,9 @@ import type {
   AgentSurfaceId,
   AppLocale,
   ChatPromptFeatureId,
-  SkillSummary,
 } from '@velaros/ipc/protocol'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
-import type {
-  ChatInputManualTestPromptOption,
-  ChatInputSkillDetailHandler,
-} from '@velaros-ai/ui/conversation/composer'
+import type { ChatInputManualTestPromptOption } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatConfig } from '@velaros/ipc'
 
@@ -41,7 +37,6 @@ export interface UseChatPageComposerSurfaceParams {
   lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   messages: ChatMessage[]
-  onOpenSkillDetail?: ChatInputSkillDetailHandler
   placeholder: string
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   queuedMessages: ChatMessage[]
@@ -52,8 +47,6 @@ export interface UseChatPageComposerSurfaceParams {
   ) => Promise<boolean>
   startNewChat?: (options?: StartNewChatOptions) => string
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  /** 产品表面强制选中的 capability Skill。 */
-  productSkillIds?: readonly string[]
   /** 已格式化并受预算约束的产品数据快照，作为独立 serialized text block 发送。 */
   surfaceContextBlock?: string
   developerContext?: LooseOptional<AgentDeveloperContext>
@@ -66,8 +59,6 @@ export interface UseChatPageComposerSurfaceParams {
     }
   ) => void
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
-  /** 已安装技能目录；`null` = 主进程的目录还没到（见 useInstalledSkills）。 */
-  skills: Nullable<SkillSummary[]>
   stopStreaming: () => void
   validateBeforeSend: () => Promise<boolean>
 }

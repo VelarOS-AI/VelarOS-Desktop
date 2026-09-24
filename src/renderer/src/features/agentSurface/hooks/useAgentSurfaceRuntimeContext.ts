@@ -1,9 +1,6 @@
-import type { SkillSummary } from '@velaros/ipc/protocol'
-
 import { useAppConfig, useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
-import { useInstalledSkills } from '@hooks/chat/useInstalledSkills'
 import { useI18n } from '@/i18n'
 
 import { agentSurfaceWorkspaceRefreshKey } from '../models/agentSurfaceWorkspaceRefreshKey'
@@ -47,8 +44,6 @@ type ChatRuntimePick = Pick<
 export interface UseAgentSurfaceRuntimeContextResult {
   i18n: Pick<ReturnType<typeof useI18n>, 't' | 'locale'>
   system: {
-    /** `null` = 主进程的技能目录还没到（见 useInstalledSkills）。 */
-    skillsEntries: Nullable<SkillSummary[]>
     providerRuntimeConfigs: ReturnType<
       typeof useAppConfig
     >['modelProvider']['providerRuntimeConfigs']
@@ -65,7 +60,6 @@ export function useAgentSurfaceRuntimeContext({
 }: UseAgentSurfaceRuntimeContextParams): UseAgentSurfaceRuntimeContextResult {
   const i18n = useI18n()
   const { modelProvider } = useAppConfig()
-  const installedSkills = useInstalledSkills()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const chatRuntime = useChat()
 
@@ -83,7 +77,6 @@ export function useAgentSurfaceRuntimeContext({
   return {
     i18n: { t: i18n.t, locale: i18n.locale },
     system: {
-      skillsEntries: installedSkills,
       providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
     },
     rendererPrefs: { debugFeaturesEnabled },

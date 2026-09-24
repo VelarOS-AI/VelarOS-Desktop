@@ -2,25 +2,22 @@
 //
 // ## 组织（三块，各自独立，读的顺序）
 //  1. **面板注册与投影**（`buildChatWorkspaceStageSidePanelContributions` → `resolveVisibleShellContributions`
-//     → `projectShellSidePanelsToAuxiliaryTabs`）：官方页签（worker 线程 / 技能预览）与 mod 贡献的
-//     侧面板走同一张注册表、同一份排序、同一个错误边界；选中/关闭由投影统一挂上，**不写在页签对象里**。
+//     → `projectShellSidePanelsToAuxiliaryTabs`）：worker 线程页签走注册表的排序与错误边界；选中/关闭由
+//     投影统一挂上，**不写在页签对象里**。
 //  2. **尺寸与拖拽**（`clampWorkspaceStage*Width` / `syncWorkspaceStageLayout` / `usePointerResize`）：
 //     聊天列宽与文件面板宽两根轴，各自 clamp，随容器 ResizeObserver 重算。
-//  3. **贡献点装配**（`buildProjectStageActionContributions` + `materializeModShellActionContributions`）：
-//     右上按钮区经 portal 投进 App 的宿主 div，官方按钮与 mod 按钮同源同序。
+//  3. **贡献点装配**（`buildProjectStageActionContributions`）：右上按钮区经 portal 投进 App 的宿主 div。
 //
 // ## 关键不变量（改这些会破什么）
-//  - **可见性求值不能自指**：`sidePanelConditionContext.stageVisible` 只算**官方落点**
-//    （项目区/系统文件区/官方页签），**不含 mod 面板带来的可见性**——否则「面板的 when 依赖舞台可见，
-//    而舞台可见性又取决于有没有面板」成环。mod 面板能否让舞台出现由下面的 `hasWorkspaceStage` 决定。
+//  - **可见性求值不能自指**：`sidePanelConditionContext.stageVisible` 只算项目区/系统文件区/已登记页签，
+//    否则「面板的 when 依赖舞台可见，而舞台可见性又取决于有没有面板」成环。
 //  - **`workspaceStageSidePanelContributions` 的依赖表列的是 context 的字段而不是 context 对象**：
 //    该对象每次渲染都是新引用，挂对象会让 memo 恒失效。加字段时记得同步这张表。
 //  - **自动关闭是一次性边沿**（`workspaceStageHadVisibleContentRef`）：舞台只在「曾经有内容 → 现在没内容」
 //    这一次跳变时自动收起；不是「没内容就收起」。否则用户手动打开的空舞台会被立刻关掉。
 //  - **宽度镜像 ref 是刻意的**：指针拖拽回调需要在同一帧读到最新宽度，state 在下一帧才到；
 //    所以 setState 与 ref 同写。读时一律用 ref，别改成读 state（会拖出橡皮筋）。
-//  - **面板 id 即分派键**：`worker-thread:` / `skill:` 前缀决定关闭走哪条状态（worker 线程有 opened/closed
-//    两个集合，mod 面板只有 closed 集合，因为它的"在不在"由 `when` 判定）。
+//  - **面板 id 即分派键**：`worker-thread:` 前缀决定关闭走 worker 线程的 opened/closed 两个集合。
 import {
   type CSSProperties,
   lazy,
@@ -56,18 +53,10 @@ import type { ChatMessage, ChatWorkerThread } from '@hooks/chat'
 import { useEventListener } from '@hooks/generic'
 import { useSpaceRuntimeAvailability } from '@hooks/workspace/useSpaceRuntimeGates'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
-import {
-  readShellOpenPanelRequest,
-  ShellOpenPanelEventName,
-} from '@utils/shell/shellContributionEvents'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { buildProjectStageActionContributions } from '@/features/shell/contributions/builtinShellContributions'
-import {
-  materializeModShellActionContributions,
-  materializeModShellSidePanelContributions,
-} from '@/features/shell/contributions/modShellContributionModel'
 import {
   defineShellSidePanelContribution,
   resolveVisibleShellContributions,
@@ -76,10 +65,6 @@ import {
 } from '@/features/shell/contributions/shellContributionRegistry'
 import { ShellActionBar } from '@/features/shell/contributions/ShellContributionSurfaces'
 import { projectShellSidePanelsToAuxiliaryTabs } from '@/features/shell/contributions/shellSidePanelProjection'
-import {
-  useShellIntentPorts,
-  useShellModOverview,
-} from '@/features/shell/contributions/useShellContributions'
 import { useI18n } from '@/i18n'
 import {
   projectConversationWorkerThreadForUi,
@@ -89,11 +74,6 @@ import {
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
-const LazyChatSkillPreviewPanel = lazy(async () =>
-  import('@/features/chat/surfaces/ChatSkillPreviewPanel').then((module) => ({
-    default: module.ChatSkillPreviewPanel,
-  }))
-)
 const LazyWorkerThreadEditorPanel = lazy(async () =>
   import('@components/chat/conversation/worker-threads/WorkerThreadEditorPanel').then((module) => ({
     default: module.WorkerThreadEditorPanel,
@@ -111,13 +91,6 @@ const MinimumInlineWorkspaceStageWidth = 920
 const EmptyWorkerThreads: ChatWorkerThread[] = []
 type WorkspaceStageResizablePane = 'stage' | 'file'
 
-export interface ChatWorkspaceStageSkillPreview {
-  id: string
-  label: string
-  description?: string
-  content: string
-}
-
 interface WorkspaceStageResizeContext {
   containerWidth: number
   isFilePanelInline: boolean
@@ -130,7 +103,6 @@ interface ChatWorkspaceStageSidePanelContributionsInput {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  openedSkillPreviews: ChatWorkspaceStageSkillPreview[]
   sessionId: string
   stageFileActions: ChatWorkspaceStageFileActions
   t: ReturnType<typeof useI18n>['t']
@@ -139,14 +111,9 @@ interface ChatWorkspaceStageSidePanelContributionsInput {
 }
 
 const WorkerThreadPanelIdPrefix = 'worker-thread:'
-const SkillPreviewPanelIdPrefix = 'skill:'
 
 function buildWorkerThreadTabId(threadId: string): string {
   return `${WorkerThreadPanelIdPrefix}${threadId}`
-}
-
-function buildSkillPreviewTabId(skill: Pick<ChatWorkspaceStageSkillPreview, 'id'>): string {
-  return `${SkillPreviewPanelIdPrefix}${skill.id}`
 }
 
 /** 面板 id → worker 线程 id；不是 worker 面板返回 null。 */
@@ -157,12 +124,10 @@ function readWorkerThreadIdFromPanelId(panelId: Nullable<string>): Nullable<stri
 }
 
 /**
- * 官方辅助页签（worker 线程 / 技能预览）→ **`ui.sidePanels` 注册项**（蓝图 §10.6 第三行）。
+ * 辅助页签（worker 线程）→ **右侧栏注册项**。
  *
- * 取代了原先直接拼 `CodeViewerAuxiliaryTab[]` 的 `buildChatWorkspaceStageAuxiliaryTabs()`：
- * 选中 / 关闭这类**交互接线**不再写死在每个页签对象里，而是由注册表投影
- * （`projectShellSidePanelsToAuxiliaryTabs`）统一挂上——官方面板与 mod 面板因此共用同一条
- * 投影、同一份排序、同一个错误边界。
+ * 选中 / 关闭这类**交互接线**不写死在每个页签对象里，而是由注册表投影
+ * （`projectShellSidePanelsToAuxiliaryTabs`）统一挂上。
  *
  * 内容页签（file / diff / preview）**明确不迁**：那是查看器的内核形状，不是贡献点。
  */
@@ -171,7 +136,6 @@ function buildChatWorkspaceStageSidePanelContributions({
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
-  openedSkillPreviews,
   sessionId,
   stageFileActions,
   t,
@@ -181,7 +145,7 @@ function buildChatWorkspaceStageSidePanelContributions({
   // 注册表对重复 id 是拒载（不可复现的界面比缺一个页签更糟），而 worker 线程来自转录投影——
   // 万一同一线程被锚定两次，这里先按 threadId 去重，别让一条脏数据把整个会话页炸掉。
   const seenThreadIds = new Set<string>()
-  const workerThreadPanels = visibleWorkerThreads
+  return visibleWorkerThreads
     .filter((thread) => {
       if (seenThreadIds.has(thread.threadId)) return false
 
@@ -195,7 +159,6 @@ function buildChatWorkspaceStageSidePanelContributions({
 
       return defineShellSidePanelContribution({
         id: buildWorkerThreadTabId(thread.threadId),
-        // worker 线程排在技能预览之前（保持迁移前的页签顺序）。
         order: 100 + index,
         title: t('chat.workerThreadActivityLabel', {
           name: tabLabel,
@@ -221,22 +184,6 @@ function buildChatWorkspaceStageSidePanelContributions({
         ),
       })
     })
-
-  const skillPanels = openedSkillPreviews.map((skill, index) =>
-    defineShellSidePanelContribution({
-      id: buildSkillPreviewTabId(skill),
-      order: 200 + index,
-      title: skill.label,
-      iconId: 'skill',
-      render: () => (
-        <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-          <LazyChatSkillPreviewPanel skill={skill} />
-        </Suspense>
-      ),
-    })
-  )
-
-  return [...workerThreadPanels, ...skillPanels]
 }
 
 function clampWorkspaceStageChatRailWidth(
@@ -289,7 +236,6 @@ interface ChatWorkspaceStageChromeProps {
   messages: ChatMessage[]
   requestedWorkspacePath?: LooseOptional<string>
   requestedSystemWorkspacePath?: LooseOptional<string>
-  requestedSkillPreview?: LooseOptional<ChatWorkspaceStageSkillPreview>
   sessionId: string
   selectedWorkerThreadId?: LooseOptional<string>
   workerThreadOpenRequestKey?: number
@@ -318,7 +264,6 @@ export function ChatWorkspaceStageChrome({
   onSelectedWorkerThreadIdChange,
   requestedWorkspacePath = null,
   requestedSystemWorkspacePath = null,
-  requestedSkillPreview = null,
   selectedWorkerThreadId = null,
   sessionId,
   workerThreadOpenRequestKey = 0,
@@ -328,7 +273,6 @@ export function ChatWorkspaceStageChrome({
 }: ChatWorkspaceStageChromeProps): ReactElement {
   const { debugFeaturesEnabled } = useRendererPreferences()
   const { t } = useI18n()
-  const shellIntentPorts = useShellIntentPorts()
   const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
   const [stageFileActions, setStageFileActions] = useState<ChatWorkspaceStageFileActions>(
     EmptyChatWorkspaceStageFileActions
@@ -350,19 +294,12 @@ export function ChatWorkspaceStageChrome({
   const [openedWorkspaceStageWorkerThreadIds, setOpenedWorkspaceStageWorkerThreadIds] = useState<
     ReadonlySet<string>
   >(() => new Set())
-  const [openedWorkspaceStageSkillPreviews, setOpenedWorkspaceStageSkillPreviews] = useState<
-    ChatWorkspaceStageSkillPreview[]
-  >([])
   const [pendingFileChangeEntry, setPendingFileChangeEntry] =
     useState<Nullable<FileChangeSummaryListEntry>>(null)
   const [pendingReviewFileChangeEntries, setPendingReviewFileChangeEntries] =
     useState<Nullable<FileChangeSummaryListEntry[]>>(null)
   const [activeWorkspaceStageAuxiliaryTabId, setActiveWorkspaceStageAuxiliaryTabId] =
     useState<Nullable<string>>(null)
-  // mod 面板没有「打开过」的状态（`when` 命中即在），关闭因此记在这里；`open-panel` 意图会撤销它。
-  const [closedShellSidePanelIds, setClosedShellSidePanelIds] = useState<ReadonlySet<string>>(
-    () => new Set()
-  )
   const chatRailWidthRef = useRef(chatRailWidth)
   const filePanelWidthRef = useRef(filePanelWidth)
   const isWorkspaceStageFilePanelInlineRef = useRef(isWorkspaceStageFilePanelInline)
@@ -414,7 +351,6 @@ export function ChatWorkspaceStageChrome({
         onOpenBrowserLink,
         onOpenFileChange,
         onReviewFileChanges,
-        openedSkillPreviews: openedWorkspaceStageSkillPreviews,
         sessionId,
         stageFileActions,
         t,
@@ -425,7 +361,6 @@ export function ChatWorkspaceStageChrome({
       onOpenBrowserLink,
       onOpenFileChange,
       onReviewFileChanges,
-      openedWorkspaceStageSkillPreviews,
       sessionId,
       stageFileActions,
       t,
@@ -434,7 +369,6 @@ export function ChatWorkspaceStageChrome({
       projectRoots,
     ]
   )
-  const modShellOverview = useShellModOverview()
   // 门关着时引擎跑不起来，舞台归回项目区；绑定与门是两个事实，各读一次（见 useSessionEngineBinding
   // 的判决）。门的判定走空间注册表的 runtimeGate，不在这里内联读配置键。
   const engineBinding = useSessionEngineBinding(sessionId)
@@ -442,15 +376,10 @@ export function ChatWorkspaceStageChrome({
   const hasEngineSession = !!engineBinding && isActiveSpaceRunnable
   const hasProjectStage = !!workspaceRootPath && !hasEngineSession
   const workspaceStageKey = `${sessionId}:${activeWorkspaceSpace}:${workspaceRootPath ?? 'system'}`
-  // 工具卡（ToolRenderRegistry）的注册**不在这里**：它与布局无关，现由 ChatPage 统一注册。
-  const modSidePanelContributions = useMemo(
-    () => materializeModShellSidePanelContributions(modShellOverview),
-    [modShellOverview]
-  )
   /**
    * 面板可见性的求值上下文**不含**面板自己带来的舞台可见性——否则「面板的 when 依赖舞台可见，
-   * 而舞台可见性又取决于有没有面板」就成了循环。这里的 `stageVisible` 只算官方落点
-   * （项目区 / 系统文件区 / 官方辅助页签），mod 面板能不能让舞台出现由下面的 hasWorkspaceStage 决定。
+   * 而舞台可见性又取决于有没有面板」就成了循环。这里的 `stageVisible` 只算项目区 / 系统文件区 /
+   * 已登记的辅助页签。
    */
   const sidePanelConditionContext = useMemo<ShellContributionConditionContext>(
     () => ({
@@ -473,22 +402,11 @@ export function ChatWorkspaceStageChrome({
   const workspaceStageSidePanelContributions = useMemo(
     () =>
       resolveVisibleShellContributions(
-        [
-          ...builtinSidePanelContributions,
-          ...modSidePanelContributions.filter(
-            (contribution) => !closedShellSidePanelIds.has(contribution.id)
-          ),
-        ],
+        builtinSidePanelContributions,
         'sidePanel',
         sidePanelConditionContext
       ),
-
-    [
-      builtinSidePanelContributions,
-      closedShellSidePanelIds,
-      modSidePanelContributions,
-      sidePanelConditionContext,
-    ]
+    [builtinSidePanelContributions, sidePanelConditionContext]
   )
   const workspaceStageAuxiliaryTabIds = useMemo(
     () => workspaceStageSidePanelContributions.map((contribution) => contribution.id),
@@ -524,47 +442,9 @@ export function ChatWorkspaceStageChrome({
       return next
     })
   }, [])
-  const openWorkspaceStageSkillPreview = useCallback(function openWorkspaceStageSkillPreview(
-    skill: ChatWorkspaceStageSkillPreview
-  ): void {
-    const skillTabId = buildSkillPreviewTabId(skill)
-
-    setOpenedWorkspaceStageSkillPreviews((current) => {
-      const existingIndex = current.findIndex((item) => buildSkillPreviewTabId(item) === skillTabId)
-      if (existingIndex < 0) return [...current, skill]
-      if (current[existingIndex] === skill) return current
-
-      const next = [...current]
-      next[existingIndex] = skill
-      return next
-    })
-  }, [])
   const deactivateWorkspaceStageAuxiliaryTab = useCallback((): void => {
     setActiveWorkspaceStageAuxiliaryTabId(null)
   }, [])
-  /** 关闭非 worker 线程的面板：官方技能预览走 opened 列表，mod 面板走已关闭集合。 */
-  const closeNonWorkerSidePanel = useCallback(
-    (closedTabId: string): void => {
-      const nextActiveTabId = resolveNextWorkspaceStageAuxiliaryTabId(closedTabId)
-
-      setOpenedWorkspaceStageSkillPreviews((current) =>
-        current.filter((item) => buildSkillPreviewTabId(item) !== closedTabId)
-      )
-      // 非官方面板（mod 贡献）没有 opened 状态，改记进已关闭集合。
-      setClosedShellSidePanelIds((current) => {
-        if (closedTabId.startsWith(SkillPreviewPanelIdPrefix) || current.has(closedTabId))
-          return current
-
-        const next = new Set(current)
-        next.add(closedTabId)
-        return next
-      })
-      setActiveWorkspaceStageAuxiliaryTabId((current) =>
-        current === closedTabId ? nextActiveTabId : current
-      )
-    },
-    [resolveNextWorkspaceStageAuxiliaryTabId]
-  )
   const handleWorkerThreadClose = useCallback(
     (threadId: string): void => {
       const closedTabId = buildWorkerThreadTabId(threadId)
@@ -598,10 +478,8 @@ export function ChatWorkspaceStageChrome({
     ]
   )
   /**
-   * 页签的选中 / 关闭接线：由**面板 id** 分派，而不是每个页签对象各自带一份闭包。
-   *
-   * 这是迁移带来的结构差别——注册项只声明「我是谁、我画什么」，交互由投影统一挂上，
-   * 因此 mod 面板天然拿到与官方面板一样的选中 / 关闭行为，不需要各自实现。
+   * 页签的选中 / 关闭接线：由**面板 id** 分派，而不是每个页签对象各自带一份闭包——注册项只声明
+   * 「我是谁、我画什么」，交互由投影统一挂上。
    */
   const handleWorkspaceStageSidePanelSelect = useCallback(
     (panelId: string): void => {
@@ -614,14 +492,9 @@ export function ChatWorkspaceStageChrome({
   const handleWorkspaceStageSidePanelClose = useCallback(
     (panelId: string): void => {
       const threadId = readWorkerThreadIdFromPanelId(panelId)
-      if (threadId) {
-        handleWorkerThreadClose(threadId)
-        return
-      }
-
-      closeNonWorkerSidePanel(panelId)
+      if (threadId) handleWorkerThreadClose(threadId)
     },
-    [closeNonWorkerSidePanel, handleWorkerThreadClose]
+    [handleWorkerThreadClose]
   )
   const workspaceStageAuxiliaryTabs = useMemo(
     () =>
@@ -629,13 +502,11 @@ export function ChatWorkspaceStageChrome({
         activePanelId: activeWorkspaceStageAuxiliaryTabId,
         onSelect: handleWorkspaceStageSidePanelSelect,
         onClose: handleWorkspaceStageSidePanelClose,
-        ports: shellIntentPorts,
       }),
     [
       activeWorkspaceStageAuxiliaryTabId,
       handleWorkspaceStageSidePanelClose,
       handleWorkspaceStageSidePanelSelect,
-      shellIntentPorts,
       workspaceStageSidePanelContributions,
     ]
   )
@@ -709,40 +580,12 @@ export function ChatWorkspaceStageChrome({
     setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
   }, [])
 
-  /**
-   * `open-panel` 意图的接收端：右侧栏归本舞台所有，因此意图执行器广播、这里接住。
-   * 之前被关掉的面板会被重新放出来——「打开」压过「上次关掉了」，否则 mod 的入口按钮会点了没反应。
-   */
-  useEventListener(ShellOpenPanelEventName, (event: Event) => {
-    const panelId = readShellOpenPanelRequest(event)
-    if (!panelId) return
-
-    setClosedShellSidePanelIds((current) => {
-      if (!current.has(panelId)) return current
-
-      const next = new Set(current)
-      next.delete(panelId)
-      return next
-    })
-    openWorkspaceStage()
-    handleWorkspaceStageSidePanelSelect(panelId)
-  })
-
   useEffect(() => {
     if (!hasRequestedWorkspaceStagePath) return
 
     deactivateWorkspaceStageAuxiliaryTab()
     openWorkspaceStage()
   }, [deactivateWorkspaceStageAuxiliaryTab, hasRequestedWorkspaceStagePath, openWorkspaceStage])
-
-  useEffect(() => {
-    if (!requestedSkillPreview) return
-
-    openWorkspaceStageSkillPreview(requestedSkillPreview)
-    setActiveWorkspaceStageAuxiliaryTabId(buildSkillPreviewTabId(requestedSkillPreview))
-    openWorkspaceStage()
-    setIsWorkspaceStageExpanded(false)
-  }, [openWorkspaceStage, openWorkspaceStageSkillPreview, requestedSkillPreview])
 
   useEffect(() => {
     if (!activeWorkspaceStageAuxiliaryTabId) return
@@ -980,7 +823,6 @@ export function ChatWorkspaceStageChrome({
         onToggleWorkspaceStageFilePanel: toggleWorkspaceStageFilePanel,
         onToggleWorkspaceStageOpen: toggleWorkspaceStageOpen,
       }),
-      ...materializeModShellActionContributions(modShellOverview),
     ],
     'action',
     actionConditionContext
@@ -992,7 +834,6 @@ export function ChatWorkspaceStageChrome({
         ? createPortal(
             <ShellActionBar
               contributions={workspaceStageActionContributions}
-              ports={shellIntentPorts}
               className={styles.workspaceStageControls}
               buttonClassName={styles.workspaceStageControlButton}
             />,

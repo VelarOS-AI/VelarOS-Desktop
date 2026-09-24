@@ -37,14 +37,8 @@ export interface StoragePathServiceApi {
   getScheduledTaskRunTranscriptPath(runId: string): string
   getScheduledTaskLedgerPath(taskId: string): string
   getVelarOSSharedResourcesDir(): string
-  getSkillsDir(): string
   getAgentsDir(): string
-  getModPacksDir(): string
-  getModDataDir(modId: string): string
   getKernelModuleStateDatabasePath(moduleId: string): string
-  getModRegistryPath(): string
-  getModStagingDir(): string
-  getOfficialModMarketCacheDir(): string
   getMemoryAuthorityDir(): string
   getMemorySiteScopeDir(origin: string): string
   getMemoryDerivedIndexDir(backendId: string): string
@@ -202,26 +196,9 @@ class StoragePathService implements StoragePathServiceApi {
     return this.ensureDir(this.options.sharedResourcesRoot())
   }
 
-  /** 文件式技能目录（每个技能一个 markdown 文件）。 */
-  public getSkillsDir(): string {
-    return this.ensureDir(join(this.getRootDir(), StoragePaths.SKILLS_DIR))
-  }
-
   /** 文件式自定义子智能体目录（每个 agent 一个 markdown 文件）。 */
   public getAgentsDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.AGENTS_DIR))
-  }
-
-  /** mod pack 安装根目录（每个 pack 一个子目录，内含 velaros.mod.json）。 */
-  public getModPacksDir(): string {
-    return this.ensureDir(join(this.getRootDir(), StoragePaths.MODS_DIR))
-  }
-
-  /** 单个 Mod 的用户数据目录；与安装产物分开，停用/升级/卸载默认都不清。 */
-  public getModDataDir(modId: string): string {
-    return this.ensureDir(
-      join(this.getRootDir(), StoragePaths.MOD_DATA_DIR, getSafeStorageSegment(modId, 'mod'))
-    )
   }
 
   /**
@@ -244,25 +221,6 @@ class StoragePathService implements StoragePathServiceApi {
       )
     )
     return join(directory, 'state.sqlite')
-  }
-
-  /** mod 注册表状态文件（启停位 + 外部 pack 目录登记）。 */
-  public getModRegistryPath(): string {
-    return join(this.getModPacksDir(), StoragePaths.MOD_REGISTRY_FILE)
-  }
-
-  /**
-   * mod 安装暂存根（市场下载 → 合成 pack → 交安装器落盘的中转站）。
-   *
-   * 点目录前缀让安装中的半成品与正式版本目录保持物理隔离。
-   */
-  public getModStagingDir(): string {
-    return this.ensureDir(join(this.getModPacksDir(), StoragePaths.MOD_STAGING_DIR))
-  }
-
-  /** 官方 Mod 市场下载缓存；同 id 只保留一份待确认归档。 */
-  public getOfficialModMarketCacheDir(): string {
-    return this.ensureDir(join(this.getModStagingDir(), 'official-market'))
   }
 
   /**

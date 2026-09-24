@@ -23,7 +23,6 @@ interface ComposerDraftSlice {
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   planMode: boolean
-  selectedSkillIds: readonly string[]
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
 }
 
@@ -50,7 +49,6 @@ interface QueuedComposerDraftsLike {
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     planMode: boolean
-    selectedSkillIds: readonly string[]
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
     agentSurfaceId: Nullable<AgentSurfaceId>
     surfaceContextBlock: Nullable<string>
@@ -78,7 +76,6 @@ interface SubmitComposerDraftFn {
     goalMode: boolean
     planMode: boolean
     engineOverrides?: AgentEngineTurnOverrides
-    selectedSkillIds: readonly string[]
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
     agentSurfaceId?: LooseOptional<AgentSurfaceId>
     surfaceContextBlock?: LooseOptional<string>
@@ -96,7 +93,6 @@ interface UseChatPageComposerDraftInteractionsParams {
   developerContext?: LooseOptional<AgentDeveloperContext>
   queuedComposerDrafts: QueuedComposerDraftsLike
   resolvePromptFeatures: (features: readonly ChatPromptFeatureId[]) => ChatPromptFeatureId[]
-  resolveSelectedSkillIds: (skillIds: readonly string[]) => string[]
   /**
    * 本轮引擎覆盖项。**由装配层按引擎目录钳制后给出**，这里不碰草稿里的原始选择——
    * 交互层不该知道「哪些格是引擎的、取值域是什么」，否则钳制逻辑会在这里长出第二份。
@@ -129,7 +125,6 @@ export function createChatPageComposerDraftInteractions({
   developerContext = null,
   queuedComposerDrafts,
   resolvePromptFeatures,
-  resolveSelectedSkillIds,
   resolveEngineTurnOverrides,
   submitComposerDraft,
   queuedDraftContextBridge,
@@ -169,7 +164,6 @@ export function createChatPageComposerDraftInteractions({
         promptFeatures: resolvePromptFeatures(draft.promptFeatures),
         goalMode: draft.goalMode,
         planMode: draft.planMode,
-        selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
         agentSurfaceId:
           queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
         surfaceContextBlock:
@@ -201,7 +195,6 @@ export function createChatPageComposerDraftInteractions({
         // 本条消息的档。目标模式还会过一次 preflight，最终生效值在 sendMessage 侧统一覆盖，
         // 因此这里带的是草稿值（见 useChatExecutionSendMessage 的 engineOverrides 装配）。
         engineOverrides: resolveEngineTurnOverrides(draft.goalMode, draft.planMode),
-        selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
         agentSurfaceId:
           queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
         surfaceContextBlock:
@@ -259,7 +252,6 @@ export function createChatPageComposerDraftInteractions({
         goalMode: item.goalMode,
         planMode: item.planMode,
         engineOverrides: resolveEngineTurnOverrides(item.goalMode, item.planMode),
-        selectedSkillIds: item.selectedSkillIds,
         agentSurfaceId: item.agentSurfaceId,
         surfaceContextBlock: item.surfaceContextBlock,
         developerContext: item.developerContext,

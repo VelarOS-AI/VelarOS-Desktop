@@ -13,6 +13,7 @@ const outfile = join(build, 'ChatStreamBridge.mjs')
 const script = `
 const result = await Bun.build({entrypoints:['src/main/platform/adapters/ipc/ChatStreamBridge.ts','src/agent-engines/main/chat/EngineHookEventBridge.ts'],target:'node',format:'esm',packages:'external',outdir:${JSON.stringify(build)},naming:'[name].mjs',plugins:[{name:'host-ports',setup(build){
  build.onResolve({filter: new RegExp('^@velaros/ipc$')}, () => ({path:process.cwd()+'/packages/ipc/src/channels.ts',external:false}));
+ build.onResolve({filter: new RegExp('^@velaros/ipc/protocol$')}, () => ({path:process.cwd()+'/packages/ipc/src/protocol/index.ts',external:false}));
  build.onResolve({filter: /UserFacingError$/}, () => ({path:process.cwd()+'/src/shared/errors/UserFacingError.ts',external:false}));
  build.onResolve({filter: new RegExp('^@main/platform/')}, args => ({path:process.cwd()+'/src/main/platform/'+args.path.slice('@main/platform/'.length)+'.ts',external:false}));
  build.onResolve({filter: new RegExp('IpcTransport$')}, args => ({path:args.path,namespace:'host-test'}));

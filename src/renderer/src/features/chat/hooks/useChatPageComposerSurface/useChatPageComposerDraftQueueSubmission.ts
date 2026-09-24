@@ -16,7 +16,7 @@ import type {
   UserActionCard,
   UserActionCardResult,
 } from '@velaros/ipc/protocol'
-import { mergeAgentSurfaceSkillSelection, normalizePromptFeatures } from '@velaros/ipc/protocol'
+import { normalizePromptFeatures } from '@velaros/ipc/protocol'
 import { isPresent, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -96,12 +96,10 @@ export function useChatPageComposerDraftQueueSubmission(
     runtime,
     sendMessage,
     agentSurfaceId = null,
-    productSkillIds = [],
     surfaceContextBlock,
     developerContext = null,
     setSessionGoalMode,
     setSessionModelSelection,
-    skills,
     validateBeforeSend,
   }: UseChatPageComposerSurfaceParams,
   engineSession: ChatComposerEngineSession
@@ -141,22 +139,17 @@ export function useChatPageComposerDraftQueueSubmission(
     providerRuntimeConfigs,
     selectedProvider: currentSession.selectedProvider,
     selectedModel: currentSession.selectedModel,
-    skills,
     workspaceSpace: composerWorkspaceSpace ?? currentSession.space,
   })
 
   const composerDraft = useChatComposerDraftState({
     defaultGoalMode: currentSession.goalMode,
-    enabledSkillIds: composerOptions.enabledSkillIds,
     isAwaitingInput,
     scopeId: composerDraftScopeKey,
   })
   const composerDraftLatest = useLatest(composerDraft)
   const composerRunStartedAtLatest = useLatest(runtime.lastRunStartedAt)
   const { draft } = composerDraft
-  const resolveSelectedSkillIds = useMemoizedFn((skillIds: readonly string[]): string[] =>
-    mergeAgentSurfaceSkillSelection(skillIds, productSkillIds)
-  )
   const activeWorkspaceSpace = composerWorkspaceSpace ?? currentSession.space
   const resolveScopedPromptFeatures = useMemoizedFn(
     (promptFeatures: readonly ChatPromptFeatureId[]): ChatPromptFeatureId[] =>
@@ -311,7 +304,7 @@ export function useChatPageComposerDraftQueueSubmission(
         composerRunStartedAtLatest.current !== submittingRunStartedAt
       )
         return false
-      return submitComposerDraft(engineSession.active ? input : { ...input, selectedSkillIds: [] })
+      return submitComposerDraft(input)
     }
   )
 
@@ -330,7 +323,6 @@ export function useChatPageComposerDraftQueueSubmission(
         planMode: draft.planMode,
         // 目标续跑也是引擎会话的一轮：漏带覆盖项就等于这一轮悄悄回落到引擎缺省模型与推理档。
         engineOverrides: resolveEngineTurnOverrides(true, draft.planMode),
-        selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
         agentSurfaceId: toNullable(agentSurfaceId),
         surfaceContextBlock,
         developerContext,
@@ -366,7 +358,6 @@ export function useChatPageComposerDraftQueueSubmission(
       // 模型 / 推理档 / 闭集档是会话级设置，取**当前**生效选择（队列条目不复制它们）；
       // 目标模式随条目走。
       engineOverrides: resolveEngineTurnOverrides(item.goalMode, item.planMode),
-      selectedSkillIds: item.selectedSkillIds,
       virtualPasteReferences: item.virtualPasteReferences,
       agentSurfaceId: item.agentSurfaceId,
       surfaceContextBlock: item.surfaceContextBlock,
@@ -395,7 +386,6 @@ export function useChatPageComposerDraftQueueSubmission(
         promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
         goalMode: draft.goalMode,
         planMode: draft.planMode,
-        selectedSkillIds: resolveSelectedSkillIds(draft.selectedSkillIds),
         agentSurfaceId: toNullable(agentSurfaceId),
         surfaceContextBlock: toNullable(surfaceContextBlock),
         developerContext: toNullable(developerContext),
@@ -428,7 +418,6 @@ export function useChatPageComposerDraftQueueSubmission(
       agentSurfaceId,
       queuedComposerDrafts,
       resolvePromptFeatures: resolveScopedPromptFeatures,
-      resolveSelectedSkillIds,
       resolveEngineTurnOverrides,
       submitComposerDraft: submitAuthenticatedComposerDraft,
       queuedDraftContextBridge,

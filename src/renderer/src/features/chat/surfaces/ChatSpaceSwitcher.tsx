@@ -28,14 +28,8 @@ import { useEnterableWorkspaceSpaces } from '@hooks/workspace/useSpaceRuntimeGat
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
 import { buildChatSpaceDockContributions } from '@/features/shell/contributions/builtinShellContributions'
-import { materializeModShellDockContributions } from '@/features/shell/contributions/modShellContributionModel'
-import { getShellContributionSpaceIconId } from '@/features/shell/contributions/shellContributionIcons'
 import { resolveVisibleShellContributions } from '@/features/shell/contributions/shellContributionRegistry'
 import { ShellDockContributionCell } from '@/features/shell/contributions/ShellContributionSurfaces'
-import {
-  useShellIntentPorts,
-  useShellModOverview,
-} from '@/features/shell/contributions/useShellContributions'
 
 import {
   type ChatSpaceSwitcherItem,
@@ -91,8 +85,6 @@ export function ChatSpaceSwitcher({
   const [menuOpen, setMenuOpen] = useState(false)
   const [openDockMenuSpace, setOpenDockMenuSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const shellIntentPorts = useShellIntentPorts()
-  const modShellOverview = useShellModOverview()
   // 分类段与「添加工作区」入口都读同一份实时可新建集合。default 空间也可以有
   // Mod 运行门，因此不能只传「gated 那一档」，否则 System/Project/Browser 关闭后仍会留入口。
   const enterableSpaces = useEnterableWorkspaceSpaces()
@@ -406,8 +398,7 @@ export function ChatSpaceSwitcher({
    * **应用头部 Dock 的唯一渲染来源**（蓝图 §10.6 第一行）。
    *
    * `resolveChatSpaceSwitcherItems()` 保留为注册来源（它算的是「当前会话有哪些空间、各自
-   * 什么状态」），但渲染侧不再 `items.map(...)`：官方空间项与 mod 的 Dock 项排在同一张
-   * 有序注册表里，同一套 id 唯一性与错误边界。
+   * 什么状态」），但渲染侧不再 `items.map(...)`：空间项走有序注册表，同一套 id 唯一性与错误边界。
    *
    * 条件求值上下文：Dock 表面只掌握**空间**与调试档两条事实；舞台相关的条件键
    * （stageVisible / stageOpen）在这里恒为 false，声明了它们的 Dock 项因此不显示（fail-closed）。
@@ -417,15 +408,8 @@ export function ChatSpaceSwitcher({
       ...buildChatSpaceDockContributions({
         items,
         getSpace: (item) => item.space,
-        getLabel: (item) => item.label,
-        getTooltip: (item) => `${item.detail}: ${item.label}`,
-        isActive: (item) => item.active,
-        isDisabled: (item) => readOnly || (item.disabled && !item.active),
-        getIconId: getShellContributionSpaceIconId,
         renderCell: renderSpaceDockCell,
-        onSelect: switchSpace,
       }),
-      ...materializeModShellDockContributions(modShellOverview),
     ],
     'dock',
     {
@@ -449,15 +433,7 @@ export function ChatSpaceSwitcher({
         <div className={styles.segmentGroup} role="group" aria-label={t('workspace.select')}>
           {variant === 'dock' ? (
             dockContributions.map((contribution) => (
-              <ShellDockContributionCell
-                key={contribution.id}
-                contribution={contribution}
-                ports={shellIntentPorts}
-                cellClassName={cx('workspaceCell')}
-                glyphClassName={styles.segmentGlyph}
-                labelClassName={styles.segmentLabel}
-                buttonClassName={getTopBarControlMainButtonClassName(cx('segment'))}
-              />
+              <ShellDockContributionCell key={contribution.id} contribution={contribution} />
             ))
           ) : (
             <>

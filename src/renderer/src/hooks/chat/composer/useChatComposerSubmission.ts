@@ -43,7 +43,6 @@ interface SubmitComposerDraftInput {
   planMode: boolean
   /** 外部引擎会话的本轮覆盖项；Velar 执行链会话恒缺席。 */
   engineOverrides?: AgentEngineTurnOverrides
-  selectedSkillIds: readonly string[]
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   surfaceContextBlock?: LooseOptional<string>
@@ -181,7 +180,6 @@ export function createChatComposerSubmission({
     goalMode,
     planMode,
     engineOverrides,
-    selectedSkillIds,
     virtualPasteReferences,
     agentSurfaceId,
     surfaceContextBlock,
@@ -229,7 +227,6 @@ export function createChatComposerSubmission({
       goalMode,
       planMode,
       engineOverrides: toOptional(engineOverrides),
-      selectedSkillIds: [...selectedSkillIds],
       agentSurfaceId: toNullable(agentSurfaceId),
       developerContext: toNullable(developerContext),
       isGuidance,
