@@ -5,14 +5,14 @@ import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersiste
 import type { SchemaGenerationAssessment, SchemaGenerationReadResult } from '../../domain/types/StorageTypes'
 import { assessSchemaGeneration, parseSchemaGeneration } from '../../domain/rules/StorageRules'
 
-export interface DataRootSchemaGuardOptions {
+interface DataRootSchemaGuardOptions {
   filePath(): string
   version(): string
   readonly supportedGeneration: number
 }
 
 /** 启动前检查整个数据根的格式代际，迁移完成后原子落定。 */
-export interface DataRootSchemaGuardApi {
+interface DataRootSchemaGuardApi {
   /** 检测到损坏或更高代际后，本实例持续阻止写入。 */
   evaluate(): SchemaGenerationAssessment
   /** 只有完成评估且未被阻止时才允许写入。 */

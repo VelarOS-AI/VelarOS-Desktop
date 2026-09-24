@@ -24,7 +24,7 @@ export function createMainServiceShutdown(
 }
 
 /** 预热只有一个 owner；停止后不进入下一步，并保留当前步骤的真实收尾回执。 */
-export interface MainServiceWarmupApi {
+interface MainServiceWarmupApi {
   readonly isStopping: boolean
   run(steps: readonly (() => void | Promise<void>)[]): Promise<void>
   stop(): Promise<void>

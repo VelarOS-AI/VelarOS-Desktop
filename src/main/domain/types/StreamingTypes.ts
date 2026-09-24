@@ -17,7 +17,7 @@ export interface RecoveryState {
 export type RecoveryOperation =
   { kind: 'start' } | { kind: 'delta'; text: string } | { kind: 'event'; event: ChatStreamEvent }
 
-export interface PendingOperation {
+interface PendingOperation {
   operation: RecoveryOperation
   resolve: (sequence: number) => void
   reject: (error: unknown) => void

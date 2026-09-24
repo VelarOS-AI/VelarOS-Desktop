@@ -8,7 +8,7 @@ const DevelopmentAppDisplayName = 'VelarOS Desktop Dev'
 
 type ApplicationIconVariant = 'production' | 'development'
 
-export interface ApplicationEnvironmentConfiguration {
+interface ApplicationEnvironmentConfiguration {
   readonly development: boolean
   readonly deployment: CloudDeployment
 }

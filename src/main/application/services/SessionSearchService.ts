@@ -11,7 +11,7 @@ import {
 } from '../../domain/rules/HistorySearch'
 
 /** 产品历史搜索的存储读取与时钟注入。 */
-export interface SessionSearchServiceOptions {
+interface SessionSearchServiceOptions {
   state: Pick<ChatStateStoreApi, 'iterateSearchSessions' | 'getRevision'>
   folders: Pick<ChatFolderRegistryStoreApi, 'load' | 'getRevision'>
   now?: () => number

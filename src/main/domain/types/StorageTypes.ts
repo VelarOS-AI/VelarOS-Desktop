@@ -18,7 +18,7 @@ export type DataRootLockHolder = DataRootLockRecord | { readonly unknown: true }
 export type DataRootLockAcquisition =
   { readonly acquired: true } | { readonly acquired: false; readonly heldBy: DataRootLockHolder }
 
-export interface SchemaGenerationRecord {
+interface SchemaGenerationRecord {
   readonly generation: number
   readonly writerVersion: string
 }

@@ -9,7 +9,7 @@ import type { CloudAccountLocalState, CloudOfflineRuntimeCache } from '../../dom
 import { deriveCloudDeviceId, readCloudAccountState } from '../../domain/rules/AccountCredentials'
 
 /** 宿主注入凭据位置、加密后端和机器标识读取，不在存储内寻找全局实例。 */
-export interface CloudAccountTokenStoreOptions {
+interface CloudAccountTokenStoreOptions {
   readonly statePath: string
   readonly secureStorage: SecureStorageApi
   readonly readMachineIdentifier: () => Promise<Nullable<string>>

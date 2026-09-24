@@ -4,13 +4,13 @@ import type BetterSqlite3 from 'better-sqlite3'
 
 type DesktopDatabase = InstanceType<typeof BetterSqlite3>
 
-export interface DatabaseManagerOptions {
+interface DatabaseManagerOptions {
   open(): DesktopDatabase
   initialize(database: DesktopDatabase): void
 }
 
 /** 应用数据库连接的唯一所有者；退出后永久停止开放连接。 */
-export interface DatabaseManagerApi {
+interface DatabaseManagerApi {
   /** 首次调用同步打开并初始化；失败时关闭连接后允许重试。 */
   getInstance(): DesktopDatabase
   /** 关闭失败保留连接，以便退出钩子再次尝试。 */

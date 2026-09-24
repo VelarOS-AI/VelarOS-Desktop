@@ -10,7 +10,7 @@ import type {
 } from '@velaros-ai/script'
 
 /** Desktop 子进程运行所需的构建产物。 */
-export interface ScriptRunnerOptions {
+interface ScriptRunnerOptions {
   /** 构建器提供的独立 ESM worker 入口，开发和打包环境使用同一声明。 */
   workerPath: string
 }

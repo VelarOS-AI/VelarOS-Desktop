@@ -77,7 +77,7 @@ export interface HookPendingCard {
   actions: Array<{ kind: string }>
 }
 export type HookCardActionKind = UserActionCardAction['kind']
-export type HookCardActionGapReason = 'no_matching_action' | 'requires_payload'
+type HookCardActionGapReason = 'no_matching_action' | 'requires_payload'
 export type HookCardActionSelection =
   | { actionKind: HookCardActionKind; gapReason: null }
   | { actionKind: null; gapReason: HookCardActionGapReason }
@@ -88,7 +88,7 @@ export interface HookCardActionPolicy {
 export type HookExplicitCardResult = NonNullable<
   VelarHookResolveConfirmationCommand['cardResults']
 >[number]
-export interface HookUncoveredCard {
+interface HookUncoveredCard {
   cardId: string
   reason: HookCardActionGapReason
 }

@@ -13,7 +13,7 @@ import type BetterSqlite3 from 'better-sqlite3'
 type DesktopDatabase = InstanceType<typeof BetterSqlite3>
 
 /** Desktop 负责迁移前备份与保留数量，共享运行器负责事务和版本记录。 */
-export interface DatabaseMigrationsApi {
+interface DatabaseMigrationsApi {
   migrate(): void
 }
 

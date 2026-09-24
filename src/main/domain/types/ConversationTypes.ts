@@ -22,7 +22,7 @@ export interface ConversationMemory {
   index: string
 }
 /** 当前模型驱动。 */
-export type ConversationModel = NonNullable<VelarosRuntimeOptions['model']>
+type ConversationModel = NonNullable<VelarosRuntimeOptions['model']>
 /** 模型驱动声明的窗口上限。 */
 export type ConversationModelLimits = Extract<ConversationModel, { limits: unknown }>['limits']
 /** Platform 实时事件。 */
@@ -83,7 +83,7 @@ interface SessionExecutionSubmission {
   completed: Promise<void>
 }
 
-export interface SessionExecutionAuthorization {
+interface SessionExecutionAuthorization {
   assertCurrent(): void
 }
 

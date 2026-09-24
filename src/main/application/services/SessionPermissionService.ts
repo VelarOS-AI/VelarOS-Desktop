@@ -14,14 +14,14 @@ export type PermissionSession = Pick<
   'setPermissionRequestHandler' | 'setPermissionCheckHandler' | 'setDevicePermissionHandler'
 >
 
-export interface SessionPermissionInput {
+interface SessionPermissionInput {
   permission: string
   requestingUrl: Nullable<string>
   embeddingOrigin: Nullable<string>
   url: Nullable<string>
 }
 
-export interface SessionPermissionServiceOptions {
+interface SessionPermissionServiceOptions {
   admitRendererPermission(input: SessionPermissionInput): boolean
 }
 

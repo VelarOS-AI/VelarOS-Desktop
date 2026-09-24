@@ -26,7 +26,7 @@ interface HookTaskDelivery {
 }
 
 /** 投递票据绑定窗口、目标会话及签发时的登录代次。 */
-export interface HookTaskDeliveryInput {
+interface HookTaskDeliveryInput {
   commandId: string
   sessionId: string
   fingerprint: string

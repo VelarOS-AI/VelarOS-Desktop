@@ -12,7 +12,7 @@ export interface HookControlCommandsOptions {
 }
 
 /** 配置命令使用正式服务写入，并同步当前窗口的配置视图。 */
-export interface HookControlCommandsApi extends Pick<VelarHookCommandAdapters, 'configOp'> {}
+interface HookControlCommandsApi extends Pick<VelarHookCommandAdapters, 'configOp'> {}
 
 export class HookControlCommands implements HookControlCommandsApi {
   constructor(private readonly options: HookControlCommandsOptions) {}

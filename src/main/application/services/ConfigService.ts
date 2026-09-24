@@ -11,7 +11,7 @@ import { userFacingError } from '@shared/errors/UserFacingError'
 import type { ConfigStoreApi } from '../state/ConfigStore'
 import type { ConfigStoreShape, ConfigBinding } from '../../domain/types/ConfigTypes'
 
-export interface ConfigServiceOptions {
+interface ConfigServiceOptions {
   isProviderScriptAvailable?: (provider: ChatProviderId) => boolean
 }
 

@@ -57,7 +57,7 @@ export interface VelarHookCommandAdapters {
 }
 
 /** 命令处理依赖在组合根装配，所有传输入口共用同一个网关。 */
-export interface VelarHookCommandGatewayOptions {
+interface VelarHookCommandGatewayOptions {
   runtime: Pick<VelarHookRuntimeApi, 'recordEvent'>
   adapters: VelarHookCommandAdapters
   sessionAccess: Pick<SessionAccessApi, 'createLease'>

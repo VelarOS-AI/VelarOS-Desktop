@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { sha256Hex } from '../../utils/storage'
 
 /** Desktop 持有产品会话目录映射；工作区绑定与上下文归 Platform。 */
-export interface ConversationSessionStoreApi {
+interface ConversationSessionStoreApi {
   resolveWorkspace(workspace?: string): Promise<string | undefined>
   path(sessionId: string): string
   exists(sessionId: string): Promise<boolean>

@@ -10,7 +10,7 @@ import {
 } from '../../utils/storage'
 
 /** 宿主决定目录来源；读取 app 路径延迟到启动设置完成之后。 */
-export interface StoragePathOptions {
+interface StoragePathOptions {
   readonly development: boolean
   dataRoot(): string
   appPath(name: 'userData' | 'appData' | 'logs'): string

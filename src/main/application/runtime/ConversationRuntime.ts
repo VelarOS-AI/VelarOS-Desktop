@@ -38,7 +38,7 @@ import type {
 } from '../../domain/types/ConversationTypes'
 
 /** Desktop 展示流交付端口。 */
-export interface ConversationStreamSink {
+interface ConversationStreamSink {
   /** 等待已产生事件持久化与发送。 */
   flush(): Promise<void>
   /** 投递产品消息事件。 */
@@ -48,7 +48,7 @@ export interface ConversationStreamSink {
 }
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
-export interface ConversationRuntimeOptions {
+interface ConversationRuntimeOptions {
   /** 宿主明确提供执行进程，主聊天不自行选择进程实现。 */
   runner: CodeRunnerApi
   /** 应用共用的本机 shell 宿主：每轮借用，会话删除时停掉它的后台任务。 */

@@ -1,8 +1,8 @@
 import type { DesktopUpdateChannel, DesktopUpdateState, DesktopUpdatePolicy } from '@velaros/ipc'
 
-export type SoftwareReleaseArtifactRole = 'installer' | 'update-package' | 'update-metadata'
+type SoftwareReleaseArtifactRole = 'installer' | 'update-package' | 'update-metadata'
 
-export type SoftwareReleaseSignatureStatus = 'unsigned' | 'signed' | 'notarized' | 'verified'
+type SoftwareReleaseSignatureStatus = 'unsigned' | 'signed' | 'notarized' | 'verified'
 
 export interface CurrentSoftwareReleaseArtifact {
   readonly id: string

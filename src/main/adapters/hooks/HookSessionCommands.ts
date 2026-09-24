@@ -53,7 +53,7 @@ export interface HookSessionCommandsOptions {
 }
 
 /** 会话命令经当前执行路由控制任务，桌面服务只提供调度、预览和中断反馈端口。 */
-export interface HookSessionCommandsApi extends Omit<
+interface HookSessionCommandsApi extends Omit<
   VelarHookCommandAdapters,
   | 'navigatePage'
   | 'configOp'

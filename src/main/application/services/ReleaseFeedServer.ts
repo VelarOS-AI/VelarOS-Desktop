@@ -12,7 +12,7 @@ import type { SoftwareReleaseSource } from './DesktopUpdateService'
 const LoopbackHost = '127.0.0.1'
 
 /** 单次更新检查持有的本机发布源；关闭回执覆盖监听端口和在途传输。 */
-export interface ReleaseFeedServerApi {
+interface ReleaseFeedServerApi {
   listen(): Promise<string>
   close(): Promise<void>
 }

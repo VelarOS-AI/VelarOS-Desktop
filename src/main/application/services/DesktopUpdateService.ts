@@ -29,7 +29,7 @@ export interface SoftwareReleaseSource {
   ): Promise<Response>
 }
 
-export interface DesktopUpdateServiceOptions extends DesktopUpdateTarget {
+interface DesktopUpdateServiceOptions extends DesktopUpdateTarget {
   readonly currentVersion: string
   readonly isPackaged: boolean
   readonly releases: SoftwareReleaseSource

@@ -5,7 +5,7 @@ import type { SnapshotWriteState } from '../../domain/types/StorageTypes'
 import { closedStorageResourceError } from '../../domain/rules/StorageRules'
 
 /** 同资源异步写串行；同步写使先前全量快照失效，读改写则重新基于最新盘面合并。 */
-export interface SnapshotWriteQueueApi {
+interface SnapshotWriteQueueApi {
   /** 停止准入并等待在途准备和暂存清理完成；之后可安全删除目录。 */
   close(key: string): Promise<void>
   /** 全量快照在后续同步写入后失效，返回是否实际提交。 */

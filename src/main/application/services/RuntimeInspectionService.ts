@@ -13,7 +13,7 @@ import { projectHookPendingConfirmation, resolveWaitSettleReason } from '../../d
 import type { SessionInspectionApi } from './SessionInspectionService'
 
 /** 运行检视从当前执行路由取状态，事件账只提供短任务的活动证据。 */
-export interface RuntimeInspectionOptions {
+interface RuntimeInspectionOptions {
   sessions: Pick<SessionInspectionApi, 'resolveHookMemberSessionId'>
   execution: SessionExecutionResolver
   activity?(sessionId: string): SessionExecutionActivity

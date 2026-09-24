@@ -10,7 +10,7 @@ import { PersistedConfigStoreSchema } from '../../domain/rules/ConfigSchema'
 import type { ConfigNormalizerApi } from '../services/ConfigNormalizer'
 
 /** 组装层提供配置位置、当前模型目录的归一化器与数据目录写入许可。 */
-export interface ConfigStoreOptions {
+interface ConfigStoreOptions {
   filePath: string
   normalizer: ConfigNormalizerApi
   isWritable(): boolean

@@ -65,7 +65,7 @@ export interface WorkspaceRootAddOptions {
   activate?: boolean
 }
 
-export interface ProjectRootsChangedEvent {
+interface ProjectRootsChangedEvent {
   sessionIds: string[]
 }
 

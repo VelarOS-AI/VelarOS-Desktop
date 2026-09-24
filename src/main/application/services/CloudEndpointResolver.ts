@@ -21,7 +21,7 @@ import {
 const ManifestRequestTimeoutMs = 3_000
 const log = logRuntime.tag('cloud-routing')
 
-export interface CloudEndpointResolverOptions {
+interface CloudEndpointResolverOptions {
   readonly market: CloudMarket
   readonly embeddedBaseUrl: string
   readonly overrideBaseUrl?: string

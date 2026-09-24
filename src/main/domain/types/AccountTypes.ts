@@ -115,7 +115,7 @@ export type CloudAccountHttpClient = Pick<HttpClientApi, 'postJson' | 'requestJs
 
 export type CloudAccountSessionInvalidatedReason = 'session-replaced' | 'device-revoked'
 
-export type CloudAccountSessionInvalidatedEvent = {
+type CloudAccountSessionInvalidatedEvent = {
   readonly reason: CloudAccountSessionInvalidatedReason
 }
 

@@ -12,7 +12,7 @@ import {
 } from '@velaros/ipc'
 
 /** 应用可调整保留窗口，并为确定性验证注入时钟和标识。 */
-export interface VelarHookRuntimeOptions {
+interface VelarHookRuntimeOptions {
   retentionLimit?: number
   sessionActivityLimit?: number
   now?: () => number

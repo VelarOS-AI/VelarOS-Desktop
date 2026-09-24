@@ -50,7 +50,7 @@ import {
 } from '../../utils/history'
 
 /** 路径与产品消息语义由组合根注入，存储只维护消息外框与分片。 */
-export interface ChatStateStoreOptions {
+interface ChatStateStoreOptions {
   paths: Pick<
     StoragePathServiceApi,
     'getSessionArchivePath' | 'getMemberSessionPath' | 'getChatSessionsPath'

@@ -48,7 +48,7 @@ import {
   isOfflineFallbackError,
 } from '../../domain/rules/AccountSession'
 
-export interface CloudAccountSessionStore {
+interface CloudAccountSessionStore {
   getDeviceId(): Promise<string>
   load(): Promise<Nullable<CloudPasswordSession>>
   save(session: CloudPasswordSession): Promise<void>

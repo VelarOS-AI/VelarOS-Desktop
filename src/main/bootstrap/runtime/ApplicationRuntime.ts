@@ -12,7 +12,7 @@ export interface ApplicationServices {
 }
 
 /** 组合根提供宿主设施；应用模块只协调启动与退出顺序。 */
-export interface ApplicationOptions {
+interface ApplicationOptions {
   /** 开发环境允许通过 IPC 请求重启。 */
   development: boolean
   /** 就绪前校验环境，固定应用名与数据路径。 */
@@ -34,8 +34,7 @@ export interface ApplicationOptions {
 }
 
 /** 主程序启动的真实回执；只有 ready 表示服务和主窗口均已就绪。 */
-export type ApplicationStartResult =
-  'ready' | 'secondary-instance' | 'blocked' | 'stopped' | 'failed'
+type ApplicationStartResult = 'ready' | 'secondary-instance' | 'blocked' | 'stopped' | 'failed'
 
 /** Desktop 主程序的启动、窗口准入与退出控制。 */
 export interface ApplicationApi {

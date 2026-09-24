@@ -11,7 +11,7 @@ import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersiste
 import type { DataRootLockAcquisition, DataRootLockRecord } from '../../domain/types/StorageTypes'
 import { parseLockRecord } from '../../domain/rules/StorageRules'
 
-export interface DataRootLockOptions {
+interface DataRootLockOptions {
   dataRoot(): string
   version(): string
   /** 零等待打开的独立连接；业务数据不能放入这份锁库。 */
@@ -19,7 +19,7 @@ export interface DataRootLockOptions {
 }
 
 /** 数据根单写者；SQLite 锁库保持稳定，元数据记录本次持锁身份。 */
-export interface DataRootLockApi {
+interface DataRootLockApi {
   acquire(): DataRootLockAcquisition
   /** 尽力释放；失败保留连接以供退出钩子重试。 */
   release(): void

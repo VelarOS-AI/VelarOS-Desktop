@@ -5,7 +5,7 @@ import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecut
 import type { ConversationWorkspaceOptions } from '../../domain/types/ConversationTypes'
 
 /** 主聊天每次提交使用的产品配置与模型解析端口。 */
-export interface ConversationConfigurationOptions {
+interface ConversationConfigurationOptions {
   /** 读取当次配置快照，使设置更新立即生效。 */
   read(): { chat: ChatConfig; system: SystemConfig }
   /** 选择本次请求指定的供应商与模型。 */
@@ -14,7 +14,7 @@ export interface ConversationConfigurationOptions {
   modelResolver: Pick<AgentModelResolverApi, 'resolve'>
 }
 /** 当前聊天的模型、工作区权限配置入口。 */
-export interface ConversationConfigurationApi {
+interface ConversationConfigurationApi {
   /** 按请求和最新设置创建本轮模型驱动。 */
   configure(
     request: ChatSendRequest,

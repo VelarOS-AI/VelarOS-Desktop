@@ -79,7 +79,7 @@ export function describeAttachmentFailure(error: unknown): unknown {
   return error
 }
 
-export const SystemLocalAttachmentFileRequestSchema = withSession({
+const SystemLocalAttachmentFileRequestSchema = withSession({
   path: RequiredStringSchema,
   name: OptionalStringSchema,
   mediaType: OptionalStringSchema,

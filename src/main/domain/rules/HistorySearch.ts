@@ -22,8 +22,8 @@ import type {
 } from '../types/HistoryTypes'
 
 /** 产品搜索最多返回 50 个会话，每个会话保留 3 条命中。 */
-export const SearchGroupLimit = 50
-export const SearchMatchesPerSession = 3
+const SearchGroupLimit = 50
+const SearchMatchesPerSession = 3
 /** 同一存储代次内的缓存有效时间，外部文件改动也可在到期后刷新。 */
 export const SearchCacheTtlMs = 5_000
 

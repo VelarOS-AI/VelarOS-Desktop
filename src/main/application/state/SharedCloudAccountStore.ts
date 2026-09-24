@@ -16,14 +16,14 @@ const MutationLockTimeoutMs = 10_000
 const MutationLockStaleMs = 2 * 60_000
 
 /** 共享账号池的位置、产品身份与加密由组合根指定。 */
-export interface SharedCloudAccountStoreOptions {
+interface SharedCloudAccountStoreOptions {
   readonly productId: string
   readonly rootDir: string
   readonly secureStorage: SecureStorageApi
 }
 
 /** 同机账号复用与产品绑定；退出只撤销当前产品的绑定。 */
-export interface SharedCloudAccountStoreApi {
+interface SharedCloudAccountStoreApi {
   getDeviceId(): Promise<string>
   load(): Promise<Nullable<CloudPasswordSession>>
   save(session: CloudPasswordSession): Promise<void>

@@ -35,7 +35,7 @@ export interface IpcSenderEventLike {
   }>
 }
 
-export interface IpcSenderFrameLike {
+interface IpcSenderFrameLike {
   url?: string
   top?: LooseOptional<{
     url?: string

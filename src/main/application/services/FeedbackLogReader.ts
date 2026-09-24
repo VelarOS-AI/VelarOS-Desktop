@@ -7,7 +7,7 @@ import { AppError } from '@velaros-ai/core/error'
 import type { FeedbackEvidenceTextEntry } from '../../domain/types/FeedbackTypes'
 
 /** 只读取指定日志目录中最近的三个普通日志文件，每份最多取末尾 1 MB。 */
-export interface FeedbackLogReaderApi {
+interface FeedbackLogReaderApi {
   readRecent(): Promise<FeedbackEvidenceTextEntry[]>
 }
 
