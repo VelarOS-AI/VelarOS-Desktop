@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
@@ -69,5 +69,13 @@ describe('memory service', () => {
     assert.deepEqual(await service.removeEntry('project:/work/app', note.id), { removed: true })
     assert.deepEqual(await service.removeEntry('project:/work/app', note.id), { removed: false })
     assert.deepEqual(await service.listEntries('project:/work/app'), [])
+  })
+
+  test('a stray file at the root does not hide the scopes', async () => {
+    await writeFile(join(root, '.DS_Store'), 'finder')
+    assert.deepEqual(
+      (await service.listScopes()).map((scope) => scope.scope),
+      ['system']
+    )
   })
 })
