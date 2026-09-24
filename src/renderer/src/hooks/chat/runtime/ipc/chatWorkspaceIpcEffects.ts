@@ -5,7 +5,3 @@ import { rendererIpc } from '@/ipc'
 export async function loadChatSessionPayloadSnapshot(sessionId: string) {
   return Result.unwrap(await rendererIpc.chat.loadChatSessionWorkspacePayloads(sessionId))
 }
-
-export async function rescanChatSessionProjectDiscovery(sessionId: string): Promise<void> {
-  Result.unwrap(await rendererIpc.project.rescanProjectDiscovery(sessionId))
-}

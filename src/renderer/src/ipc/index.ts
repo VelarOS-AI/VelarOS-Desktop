@@ -392,7 +392,6 @@ export const rendererIpc = {
     getProjectCommandRun: (request) => invokeIpc(IpcChannel.Project_GetCommandRun, request),
     runProjectCommand: (request) => invokeIpc(IpcChannel.Project_RunCommand, request),
     onProjectCommandOutput: (listener) => onIpc(IpcChannel.Project_CommandOutput, listener),
-    syncProjectCodeGraph: (request) => invokeIpc(IpcChannel.Project_SyncCodeGraph, request),
     createProjectDirectory: (name) => invokeIpc(IpcChannel.Project_CreateDirectory, { name }),
     addProjectRoot: (sessionId, path, options?: DesktopProjectRootAddOptions) =>
       invokeIpc(IpcChannel.Project_AddRoot, {
@@ -410,11 +409,6 @@ export const rendererIpc = {
       }),
     onProjectRootsChanged: (listener) => onIpc(IpcChannel.Project_RootsChanged, listener),
     onProjectFilesChanged: (listener) => onIpc(IpcChannel.Project_FilesChanged, listener),
-    rescanProjectDiscovery: (sessionId?) =>
-      invokeIpc(
-        IpcChannel.Project_RescanDiscovery,
-        optionalWhenLazy(sessionId, () => ({ sessionId: sessionId! }))
-      ),
     getFileChangePreview: (sessionId, changeId, path?: string) =>
       invokeIpc(IpcChannel.Project_GetFileChangePreview, { sessionId, changeId, path }),
     restoreFileChange: (sessionId, changeId, path?: string) =>
@@ -423,35 +417,16 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Project_RollbackFileChange, { sessionId, changeId, path }),
     captureProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_CaptureCheckpoint, request),
     restoreProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_RestoreCheckpoint, request),
-    diffProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_DiffCheckpoint, request),
     deleteProjectCheckpoint: (request) => invokeIpc(IpcChannel.Project_DeleteCheckpoint, request),
     captureProjectRunChanges: (request) => invokeIpc(IpcChannel.Project_CaptureRunChanges, request),
     restoreProjectCheckpointPaths: (request) =>
       invokeIpc(IpcChannel.Project_RestoreCheckpointPaths, request),
-    getProjectGitSummary: (sessionId) => invokeIpc(IpcChannel.Project_GetGitSummary, { sessionId }),
     getProjectGitSummaries: (sessionId) =>
       invokeIpc(IpcChannel.Project_GetGitSummaries, { sessionId }),
-    getProjectGitLineStats: (sessionId) =>
-      invokeIpc(IpcChannel.Project_GetGitLineStats, { sessionId }),
     getProjectGitSummaryAtPath: (sessionId, rootPath) =>
       invokeIpc(IpcChannel.Project_GetGitSummaryAtPath, {
         sessionId,
         rootPath,
-      }),
-    getProjectGitDiff: (sessionId, options?) =>
-      invokeIpc(IpcChannel.Project_GetGitDiff, {
-        sessionId,
-        ...options,
-      }),
-    getProjectGitFileAtCommit: (sessionId, options) =>
-      invokeIpc(IpcChannel.Project_GetGitFileAtCommit, {
-        sessionId,
-        ...options,
-      }),
-    getProjectGitLog: (sessionId, options?) =>
-      invokeIpc(IpcChannel.Project_GetGitLog, {
-        sessionId,
-        ...options,
       }),
     commitProjectGitChanges: (sessionId, locale?, message?, paths?) =>
       invokeIpc(IpcChannel.Project_CommitGitChanges, {
@@ -472,12 +447,6 @@ export const rendererIpc = {
         githubToken: options?.githubToken,
         privateKeyPath: options?.privateKeyPath,
       }),
-    performProjectGitFileAction: (sessionId, path, action) =>
-      invokeIpc(IpcChannel.Project_PerformGitFileAction, {
-        sessionId,
-        path,
-        action,
-      }),
     initializeProjectGitRepository: (sessionId) =>
       invokeIpc(IpcChannel.Project_InitializeGitRepository, { sessionId }),
     switchProjectGitBranch: (sessionId, branch, locale?, options?) =>
@@ -487,12 +456,6 @@ export const rendererIpc = {
         create: options?.create,
         startPoint: options?.startPoint,
         locale,
-      }),
-    generateProjectGitCommitMessage: (sessionId, locale?, paths?) =>
-      invokeIpc(IpcChannel.Project_GenerateGitCommitMessage, {
-        sessionId,
-        locale,
-        paths,
       }),
   },
 } satisfies RendererIpcApi

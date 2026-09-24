@@ -124,23 +124,12 @@ import type {
   DesktopProjectFileRestoreResult,
   DesktopProjectFileRollbackResult,
   DesktopProjectFilesChangedEvent,
-  DesktopProjectGitCommitMessageRequest,
-  DesktopProjectGitCommitMessageResult,
   DesktopProjectGitCommitRequest,
   DesktopProjectGitCommitResult,
   DesktopProjectGitCreateBranchRequest,
   DesktopProjectGitCreateBranchResult,
-  DesktopProjectGitDiffRequest,
-  DesktopProjectGitDiffResult,
-  DesktopProjectGitFileActionRequest,
-  DesktopProjectGitFileActionResult,
-  DesktopProjectGitFileAtCommitRequest,
-  DesktopProjectGitFileAtCommitResult,
   DesktopProjectGitInitializeRepositoryRequest,
   DesktopProjectGitInitializeRepositoryResult,
-  DesktopProjectGitLineStatsSnapshot,
-  DesktopProjectGitLogRequest,
-  DesktopProjectGitLogResult,
   DesktopProjectGitRemoteActionRequest,
   DesktopProjectGitRemoteActionResult,
   DesktopProjectGitSummariesResult,
@@ -193,7 +182,6 @@ import type {
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
 } from './desktopContracts'
-import type { DesktopProjectRescanResult } from './desktopProjectDiscoveryContracts'
 import type {
   ExternalAgentBridgeDeviceRequest,
   ExternalAgentBridgeEvent,
@@ -209,8 +197,6 @@ import type {
   DesktopProjectCheckpointCaptureRequest,
   DesktopProjectCheckpointCaptureResult,
   DesktopProjectCheckpointDeleteRequest,
-  DesktopProjectCheckpointDiffRequest,
-  DesktopProjectCheckpointDiffResult,
   DesktopProjectCheckpointPathRestoreRequest,
   DesktopProjectCheckpointPathRestoreResult,
   DesktopProjectCheckpointRestoreRequest,
@@ -219,8 +205,6 @@ import type {
   DesktopProjectRunChangesCaptureResult,
 } from './projectCheckpointContracts'
 import type {
-  WorkspaceProjectCodeGraphSyncRequest,
-  WorkspaceProjectCodeGraphSyncResult,
   WorkspaceProjectCommandOutputEvent,
   WorkspaceProjectCancelCommandRequest,
   WorkspaceProjectCommandRunRequest,
@@ -611,10 +595,6 @@ export type IpcRequestContracts = {
     WorkspaceProjectReadFileRequest,
     Result<WorkspaceProjectReadFileResult>
   >
-  [IpcChannel.Project_SyncCodeGraph]: IpcRequestContract<
-    WorkspaceProjectCodeGraphSyncRequest,
-    Result<WorkspaceProjectCodeGraphSyncResult>
-  >
   [IpcChannel.Project_SearchEntries]: IpcRequestContract<
     WorkspaceProjectSearchEntriesRequest,
     Result<WorkspaceProjectSearchEntriesResult>
@@ -777,10 +757,6 @@ export type IpcRequestContracts = {
     DesktopProjectCheckpointRestoreRequest,
     Result<DesktopProjectCheckpointRestoreResult>
   >
-  [IpcChannel.Project_DiffCheckpoint]: IpcRequestContract<
-    DesktopProjectCheckpointDiffRequest,
-    Result<DesktopProjectCheckpointDiffResult>
-  >
   [IpcChannel.Project_DeleteCheckpoint]: IpcRequestContract<
     DesktopProjectCheckpointDeleteRequest,
     Result<void>
@@ -795,10 +771,6 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.System_PickDirectory]: IpcRequestContract<void, Result<Nullable<string>>>
   [IpcChannel.Project_CreateDirectory]: IpcRequestContract<{ name: string }, Result<string>>
-  [IpcChannel.Project_RescanDiscovery]: IpcRequestContract<
-    DesktopSessionRequest | undefined,
-    Result<DesktopProjectRescanResult>
-  >
   [IpcChannel.System_DeleteSession]: IpcRequestContract<DesktopSessionRequest, Result<void>>
   [IpcChannel.System_ListBackgroundTasks]: IpcRequestContract<
     DesktopBackgroundTaskQueryOptions,
@@ -832,10 +804,6 @@ export type IpcRequestContracts = {
     DesktopSessionRequest,
     Result<DesktopSpaceOverview>
   >
-  [IpcChannel.Project_GetGitSummary]: IpcRequestContract<
-    DesktopSessionRequest,
-    Result<DesktopProjectGitSummary>
-  >
   [IpcChannel.Project_GetGitSummaryAtPath]: IpcRequestContract<
     DesktopProjectGitSummaryAtPathRequest,
     Result<DesktopProjectGitSummary>
@@ -844,33 +812,9 @@ export type IpcRequestContracts = {
     DesktopSessionRequest,
     Result<DesktopProjectGitSummariesResult>
   >
-  [IpcChannel.Project_GetGitLineStats]: IpcRequestContract<
-    DesktopSessionRequest,
-    Result<DesktopProjectGitLineStatsSnapshot>
-  >
-  [IpcChannel.Project_GetGitDiff]: IpcRequestContract<
-    DesktopProjectGitDiffRequest,
-    Result<DesktopProjectGitDiffResult>
-  >
-  [IpcChannel.Project_GetGitFileAtCommit]: IpcRequestContract<
-    DesktopProjectGitFileAtCommitRequest,
-    Result<DesktopProjectGitFileAtCommitResult>
-  >
-  [IpcChannel.Project_GetGitLog]: IpcRequestContract<
-    DesktopProjectGitLogRequest,
-    Result<DesktopProjectGitLogResult>
-  >
-  [IpcChannel.Project_GenerateGitCommitMessage]: IpcRequestContract<
-    DesktopProjectGitCommitMessageRequest,
-    Result<DesktopProjectGitCommitMessageResult>
-  >
   [IpcChannel.Project_CommitGitChanges]: IpcRequestContract<
     DesktopProjectGitCommitRequest,
     Result<DesktopProjectGitCommitResult>
-  >
-  [IpcChannel.Project_PerformGitFileAction]: IpcRequestContract<
-    DesktopProjectGitFileActionRequest,
-    Result<DesktopProjectGitFileActionResult>
   >
   [IpcChannel.Project_InitializeGitRepository]: IpcRequestContract<
     DesktopProjectGitInitializeRepositoryRequest,

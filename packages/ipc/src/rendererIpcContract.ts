@@ -113,19 +113,9 @@ import type {
   DesktopProjectFileRestoreResult,
   DesktopProjectFileRollbackResult,
   DesktopProjectFilesChangedEvent,
-  DesktopProjectGitCommitMessageResult,
   DesktopProjectGitCommitResult,
   DesktopProjectGitCreateBranchResult,
-  DesktopProjectGitDiffRequest,
-  DesktopProjectGitDiffResult,
-  DesktopProjectGitFileActionRequest,
-  DesktopProjectGitFileActionResult,
-  DesktopProjectGitFileAtCommitRequest,
-  DesktopProjectGitFileAtCommitResult,
   DesktopProjectGitInitializeRepositoryResult,
-  DesktopProjectGitLineStatsSnapshot,
-  DesktopProjectGitLogRequest,
-  DesktopProjectGitLogResult,
   DesktopProjectGitRemoteActionRequest,
   DesktopProjectGitRemoteActionResult,
   DesktopProjectGitSummariesResult,
@@ -173,7 +163,6 @@ import type {
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
 } from './desktopContracts'
-import type { DesktopProjectRescanResult } from './desktopProjectDiscoveryContracts'
 import type {
   ExternalAgentBridgeDeviceRequest,
   ExternalAgentBridgeEvent,
@@ -189,8 +178,6 @@ import type {
   DesktopProjectCheckpointCaptureRequest,
   DesktopProjectCheckpointCaptureResult,
   DesktopProjectCheckpointDeleteRequest,
-  DesktopProjectCheckpointDiffRequest,
-  DesktopProjectCheckpointDiffResult,
   DesktopProjectCheckpointPathRestoreRequest,
   DesktopProjectCheckpointPathRestoreResult,
   DesktopProjectCheckpointRestoreRequest,
@@ -199,8 +186,6 @@ import type {
   DesktopProjectRunChangesCaptureResult,
 } from './projectCheckpointContracts'
 import type {
-  WorkspaceProjectCodeGraphSyncRequest,
-  WorkspaceProjectCodeGraphSyncResult,
   WorkspaceProjectCommandOutputEvent,
   WorkspaceProjectCancelCommandRequest,
   WorkspaceProjectCommandRunRequest,
@@ -353,9 +338,6 @@ export interface RendererIpcMethodTable {
   readProjectFile: (
     request: WorkspaceProjectReadFileRequest
   ) => Promise<Result<WorkspaceProjectReadFileResult>>
-  syncProjectCodeGraph: (
-    request: WorkspaceProjectCodeGraphSyncRequest
-  ) => Promise<Result<WorkspaceProjectCodeGraphSyncResult>>
   searchProjectEntries: (
     request: WorkspaceProjectSearchEntriesRequest
   ) => Promise<Result<WorkspaceProjectSearchEntriesResult>>
@@ -586,9 +568,6 @@ export interface RendererIpcMethodTable {
   restoreProjectCheckpoint: (
     request: DesktopProjectCheckpointRestoreRequest
   ) => Promise<Result<DesktopProjectCheckpointRestoreResult>>
-  diffProjectCheckpoint: (
-    request: DesktopProjectCheckpointDiffRequest
-  ) => Promise<Result<DesktopProjectCheckpointDiffResult>>
   deleteProjectCheckpoint: (request: DesktopProjectCheckpointDeleteRequest) => Promise<Result<void>>
   captureProjectRunChanges: (
     request: DesktopProjectRunChangesCaptureRequest
@@ -598,7 +577,6 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<DesktopProjectCheckpointPathRestoreResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
   createProjectDirectory: (name: string) => Promise<Result<string>>
-  rescanProjectDiscovery: (sessionId?: string) => Promise<Result<DesktopProjectRescanResult>>
   addProjectRoot: (
     sessionId: string,
     path: string,
@@ -611,41 +589,17 @@ export interface RendererIpcMethodTable {
     scope?: DesktopProjectRootScope
   ) => Promise<Result<DesktopSpaceOverview>>
   setSystemWorkspaceActive: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
-  getProjectGitSummary: (sessionId: string) => Promise<Result<DesktopProjectGitSummary>>
   getProjectGitSummaryAtPath: (
     sessionId: string,
     rootPath: string
   ) => Promise<Result<DesktopProjectGitSummary>>
   getProjectGitSummaries: (sessionId: string) => Promise<Result<DesktopProjectGitSummariesResult>>
-  getProjectGitLineStats: (sessionId: string) => Promise<Result<DesktopProjectGitLineStatsSnapshot>>
-  getProjectGitDiff: (
-    sessionId: string,
-    options?: Omit<DesktopProjectGitDiffRequest, 'sessionId'>
-  ) => Promise<Result<DesktopProjectGitDiffResult>>
-  getProjectGitFileAtCommit: (
-    sessionId: string,
-    options: Omit<DesktopProjectGitFileAtCommitRequest, 'sessionId'>
-  ) => Promise<Result<DesktopProjectGitFileAtCommitResult>>
-  getProjectGitLog: (
-    sessionId: string,
-    options?: Omit<DesktopProjectGitLogRequest, 'sessionId'>
-  ) => Promise<Result<DesktopProjectGitLogResult>>
-  generateProjectGitCommitMessage: (
-    sessionId: string,
-    locale?: AppLocale,
-    paths?: string[]
-  ) => Promise<Result<DesktopProjectGitCommitMessageResult>>
   commitProjectGitChanges: (
     sessionId: string,
     locale?: AppLocale,
     message?: string,
     paths?: string[]
   ) => Promise<Result<DesktopProjectGitCommitResult>>
-  performProjectGitFileAction: (
-    sessionId: string,
-    path: string,
-    action: DesktopProjectGitFileActionRequest['action']
-  ) => Promise<Result<DesktopProjectGitFileActionResult>>
   initializeProjectGitRepository: (
     sessionId: string
   ) => Promise<Result<DesktopProjectGitInitializeRepositoryResult>>
@@ -807,37 +761,27 @@ export interface RendererIpcApi {
     | 'cancelProjectCommand'
     | 'getProjectCommandRun'
     | 'onProjectCommandOutput'
-    | 'syncProjectCodeGraph'
     | 'createProjectDirectory'
     | 'addProjectRoot'
     | 'removeProjectRoot'
     | 'setActiveProjectRoot'
     | 'onProjectFilesChanged'
     | 'onProjectRootsChanged'
-    | 'rescanProjectDiscovery'
     | 'getFileChangePreview'
     | 'restoreFileChange'
     | 'rollbackFileChange'
     | 'captureProjectCheckpoint'
     | 'restoreProjectCheckpoint'
-    | 'diffProjectCheckpoint'
     | 'deleteProjectCheckpoint'
     | 'captureProjectRunChanges'
     | 'restoreProjectCheckpointPaths'
-    | 'getProjectGitSummary'
     | 'getProjectGitSummaries'
-    | 'getProjectGitLineStats'
     | 'getProjectGitSummaryAtPath'
-    | 'getProjectGitDiff'
-    | 'getProjectGitFileAtCommit'
-    | 'getProjectGitLog'
     | 'commitProjectGitChanges'
     | 'createProjectGitBranch'
     | 'initializeProjectGitRepository'
     | 'performProjectGitRemoteAction'
-    | 'performProjectGitFileAction'
     | 'switchProjectGitBranch'
-    | 'generateProjectGitCommitMessage'
   >
   browser: RendererIpcMethodPick<
     | 'attachBrowserPage'

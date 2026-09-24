@@ -127,29 +127,6 @@ export interface ProjectGitLineStats {
   binaryFiles: number
 }
 
-export interface ProjectGitDiffOptions {
-  commitSha?: string
-  staged?: boolean
-  path?: string
-  originalPath?: string
-  maxChars?: number
-}
-
-export interface ProjectGitDiffResult {
-  scope: 'commit' | 'working' | 'staged'
-  path?: string
-  diff: string
-  truncated: boolean
-}
-
-export type ProjectGitFileAction = 'discard' | 'stage' | 'unstage'
-
-export interface ProjectGitFileActionResult {
-  action: ProjectGitFileAction
-  path: string
-  status: ProjectGitStatusResult
-}
-
 export interface ProjectGitStatusResult {
   branch: Nullable<string>
   upstream: Nullable<string>
@@ -168,23 +145,6 @@ export interface ProjectGitFileStatusEntry {
   originalPath?: string
   indexStatus: string
   workTreeStatus: string
-}
-
-export interface ProjectGitLogEntry {
-  sha: string
-  shortSha: string
-  subject: string
-  authorName: string
-  authorEmail: Nullable<string>
-  authoredAt: number
-  refs: string[]
-}
-
-export interface ProjectGitLogOptions {
-  branch?: string
-  limit?: number
-  /** 限定为某个文件的历史（`git log --follow -- <path>`），用于「查看 Git 历史」。 */
-  path?: string
 }
 
 export type ProjectGitRemoteAction = 'fetch' | 'update' | 'upload'
@@ -249,21 +209,6 @@ export interface DesktopProjectGitCommitRequest extends DesktopSessionRequest {
   paths?: string[]
 }
 
-export interface DesktopProjectGitCommitMessageRequest extends DesktopSessionRequest {
-  locale?: AppLocale
-  paths?: string[]
-}
-
-export interface DesktopProjectGitDiffRequest extends DesktopSessionRequest, ProjectGitDiffOptions {
-  rootPath?: string
-}
-
-export interface DesktopProjectGitFileAtCommitRequest extends DesktopSessionRequest {
-  rootPath?: string
-  commitSha: string
-  path: string
-}
-
 export interface DesktopProjectGitSwitchBranchRequest extends DesktopSessionRequest {
   branch: string
   create?: boolean
@@ -276,13 +221,6 @@ export interface DesktopProjectGitCreateBranchRequest extends DesktopSessionRequ
 }
 
 export interface DesktopProjectGitInitializeRepositoryRequest extends DesktopSessionRequest {}
-
-export interface DesktopProjectGitLogRequest extends DesktopSessionRequest, ProjectGitLogOptions {}
-
-export interface DesktopProjectGitFileActionRequest extends DesktopSessionRequest {
-  action: ProjectGitFileAction
-  path: string
-}
 
 export interface ProjectGitRemoteActionOptions {
   githubToken?: string
@@ -316,33 +254,10 @@ export interface DesktopProjectGitSummariesResult {
   activeSummary: Nullable<DesktopProjectGitSummary>
 }
 
-/** 顶栏 +/- 等轻量展示：只统计 lineStats，不拉完整 status / branches。 */
-export interface DesktopProjectGitLineStatsSnapshot {
-  rootPath: Nullable<string>
-  repository: boolean
-  checkedAt: number
-  lineStats: ProjectGitLineStats
-  branch: Nullable<string>
-}
-
 export interface DesktopProjectGitCommitResult {
   rootPath: string
   commit: ProjectGitCommitResult
   summary: DesktopProjectGitSummary
-}
-
-export interface DesktopProjectGitCommitMessageResult {
-  rootPath: string
-  message: Nullable<string>
-}
-
-export interface DesktopProjectGitDiffResult extends ProjectGitDiffResult {
-  rootPath: string
-}
-
-export interface DesktopProjectGitFileAtCommitResult {
-  rootPath: string
-  content: string
 }
 
 export interface DesktopProjectGitSwitchBranchResult {
@@ -363,18 +278,6 @@ export interface DesktopProjectGitCreateBranchResult {
 
 export interface DesktopProjectGitInitializeRepositoryResult {
   rootPath: string
-  summary: DesktopProjectGitSummary
-}
-
-export interface DesktopProjectGitLogResult {
-  rootPath: string
-  checkedAt: number
-  commits: ProjectGitLogEntry[]
-}
-
-export interface DesktopProjectGitFileActionResult {
-  rootPath: string
-  fileAction: ProjectGitFileActionResult
   summary: DesktopProjectGitSummary
 }
 

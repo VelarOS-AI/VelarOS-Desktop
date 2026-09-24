@@ -161,10 +161,3 @@ export interface WorkspaceProjectCommandOutputEvent {
   sequence?: number
   snapshot?: WorkspaceProjectCommandRunSnapshot
 }
-
-export interface WorkspaceProjectCodeGraphSyncRequest extends WorkspaceProjectRequest {}
-
-export interface WorkspaceProjectCodeGraphSyncResult {
-  projectRoot: string
-  scheduled: boolean
-}

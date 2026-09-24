@@ -12,7 +12,6 @@ import {
   publishChatStreamProjectionCheckpoint,
   updateChatStreamScopeSession,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 
 import {
   applyHtmlArtifactProtocolDeltaToSession,
@@ -27,7 +26,6 @@ import type { ChatStreamingSessionRegistry } from './types'
 
 interface UseChatStreamingTypingFlushOptions {
   registry: ChatStreamingSessionRegistry
-  onRunCompleted?: (streamScopeId: string, completedSession: ChatSession) => void
 }
 
 export interface ChatStreamingTypingFlushApi {
@@ -54,8 +52,7 @@ export interface ChatStreamingTypingFlushApi {
  *     还有残余就直接返回，等下一次调用。跳过这道闸 = 最后一段回答被终态覆盖丢失。
  *  2. **done 与 end 必须齐**：只到一个的一方登记 pending 标记后返回。只凭 `done` 收尾会在
  *     尾包仍在路上时把会话置为已完成；只凭 `end` 收尾则丢掉 run 结果（turn 统计/完成标记）。
- *  3. 收尾时先封 html-artifact 协议，再写终态、停流、清缓冲，最后回调 `onRunCompleted`
- *     （CodeGraph 同步挂在这里，必须拿到**已收敛**的会话；「本轮改动」另在会话从忙变闲时采）。
+ *  3. 收尾时先封 html-artifact 协议，再写终态、停流、清缓冲（「本轮改动」另在会话从忙变闲时采）。
  *
  * ## 为什么正文只经 `applyTextDeltaToSession` 一个出口
  * 它同时维护 `emittedTextTail`（markdown 块判定所依赖的已吐尾巴）与协议解析状态。绕开它直接
@@ -63,7 +60,6 @@ export interface ChatStreamingTypingFlushApi {
  */
 export function useChatStreamingTypingFlush({
   registry,
-  onRunCompleted,
 }: UseChatStreamingTypingFlushOptions): ChatStreamingTypingFlushApi {
   const s = chatStreamingStore
   const { getPendingStreamState, markSessionStreaming, clearPendingStreamState } = registry
@@ -110,36 +106,24 @@ export function useChatStreamingTypingFlush({
       pending.pendingStreamEnd = false
 
       let shouldStopStreaming = false
-      let completedSession: Nullable<ChatSession> = null
       updateChatStreamScopeSession(streamScopeId, (session) => {
         const result = applyStreamStateToSession(session, donePayload)
         shouldStopStreaming = !!result.shouldStopStreaming
-        completedSession = result.session
         return result.session
       })
 
       if (shouldStopStreaming) {
         markSessionStreaming(streamScopeId, false)
         clearPendingStreamState(streamScopeId)
-        if (completedSession) {
-          onRunCompleted?.(streamScopeId, completedSession)
-        }
       }
       return
     }
 
     if (pending.pendingStreamEnd) {
       pending.pendingStreamEnd = false
-      let completedSession: Nullable<ChatSession> = null
-      updateChatStreamScopeSession(streamScopeId, (session) => {
-        completedSession = applyStreamEndToSession(session)
-        return completedSession
-      })
+      updateChatStreamScopeSession(streamScopeId, applyStreamEndToSession)
       markSessionStreaming(streamScopeId, false)
       clearPendingStreamState(streamScopeId)
-      if (completedSession) {
-        onRunCompleted?.(streamScopeId, completedSession)
-      }
     }
   })
 

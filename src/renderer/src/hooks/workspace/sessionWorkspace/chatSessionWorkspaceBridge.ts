@@ -1,17 +1,15 @@
 /**
- * 聊天侧「工作区」编排：把大 payload 恢复、主进程 roots 对齐、发送前项目发现预热
- * 收敛到少数入口，避免 useChat / sendMessage 各自拼一套顺序。
+ * 聊天侧「工作区」编排：把大 payload 恢复与主进程 roots 对齐收敛到少数入口，避免
+ * useChat / sendMessage 各自拼一套顺序。
  */
-import { isEmpty, isPresent, Log } from '@velaros-ai/core'
+import { isPresent, Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import { isProjectRootSource } from '@velaros/ipc'
 
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import type { SpaceBinding } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceSpaceBinding } from '@components/business/workspace/workspaceSpaceDescriptors'
-import { rescanChatSessionProjectDiscovery } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
 
 import { persistSessionWorkspaceOverview } from './sessionSync'
 
@@ -57,45 +55,6 @@ type ActiveChatSessionWorkspaceSyncInput = ChatOutboundWorkspaceDeps & {
   spaceSelectionApi?: DesktopSpaceSelectionApi
 }
 
-const projectDiscoveryPreheatKeys = new Map<string, string>()
-
-function buildProjectDiscoveryPreheatKey(overview: DesktopSpaceOverview): Nullable<string> {
-  const projectRoots = overview.projectRoots
-    .filter((root) => isProjectRootSource(root.source) && root.exists)
-    .map((root) => root.path)
-    .sort((left, right) => left.localeCompare(right, 'en'))
-
-  if (isEmpty(projectRoots)) return null
-
-  return JSON.stringify({
-    activeRoot: overview.activeProjectRoot,
-    projectRoots,
-  })
-}
-
-async function preheatProjectDiscoveryForOutboundMessage(
-  sessionId: string,
-  overview: DesktopSpaceOverview
-): Promise<void> {
-  const preheatKey = buildProjectDiscoveryPreheatKey(overview)
-  if (!preheatKey || projectDiscoveryPreheatKeys.get(sessionId) === preheatKey) return
-
-  projectDiscoveryPreheatKeys.set(sessionId, preheatKey)
-  try {
-    await rescanChatSessionProjectDiscovery(sessionId)
-  } catch (error) {
-    projectDiscoveryPreheatKeys.delete(sessionId)
-    log.debug('发送前项目发现预热失败，继续发送流程', {
-      sessionId,
-      error: String(error),
-    })
-  }
-}
-
-/**
- * 用户即将发出一条普通消息前：恢复 payload、对齐 workspace roots，
- * 再按当前 root 指纹按需预热项目发现。切换会话不会走这里。
- */
 /**
  * 声明空间 → 绑定语义（none|site|root）。空间缺席时按 root 语义处理（与历史「非
  * system/browser 即走 root 分支」的兜底一字不差）。
@@ -104,6 +63,7 @@ function resolveContextSpaceBinding(space: LooseOptional<WorkspaceSpaceKindValue
   return isPresent(space) ? getWorkspaceSpaceBinding(space) : 'root'
 }
 
+/** 用户即将发出一条普通消息前：恢复 payload、对齐 workspace roots。切换会话不会走这里。 */
 export async function prepareWorkspaceForOutboundMessage(
   sessionId: string,
   deps: ChatOutboundWorkspaceDeps
@@ -132,20 +92,16 @@ export async function prepareWorkspaceForOutboundMessage(
 
   const activeContextRootPath = deps.activeWorkspaceContextRootPath?.trim()
   if (activeContextRootPath && deps.spaceSelectionApi) {
-    const overview = await syncWorkspaceRootForSelectedWorkspaceContext(
+    await syncWorkspaceRootForSelectedWorkspaceContext(
       sessionId,
       activeContextRootPath,
       deps.spaceSelectionApi
     )
-    if (overview) {
-      await preheatProjectDiscoveryForOutboundMessage(sessionId, overview)
-    }
   }
 }
 
 /**
  * 当前聊天会话成为 active 时：payload → 主进程工作区 hydration。
- * 项目发现预热只在用户开始发送消息时触发，避免切换会话初始化一批 kernel。
  * 吞掉错误，与 useChat 内联 effect 行为一致，避免未处理 rejection。
  */
 export async function syncWorkspaceForActiveChatSession(

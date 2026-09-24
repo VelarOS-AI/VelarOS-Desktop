@@ -119,16 +119,6 @@ export interface DesktopProjectCheckpointDeleteRequest extends ProjectCheckpoint
   snapshot: ProjectCheckpointSnapshot
 }
 
-export interface DesktopProjectCheckpointDiffRequest extends ProjectCheckpointSessionRequest {
-  before: ProjectCheckpointSnapshot
-  after: ProjectCheckpointSnapshot
-}
-
-export interface DesktopProjectCheckpointDiffResult {
-  changes: ProjectCheckpointFileDiff[]
-  failedRoots: ProjectCheckpointDiffFailure[]
-}
-
 /**
  * 一轮收尾的「本轮改动」：拿工作树与这一轮开跑前的检查点比，再按这一轮的改动归属只留 Agent 改过的
  * 文件。采完即关掉这一轮的归属账本。
