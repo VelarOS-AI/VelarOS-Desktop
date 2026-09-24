@@ -17,16 +17,28 @@ import { ConversationScriptNotice } from '../../../shared/conversation/Conversat
 import { userFacingError } from '../../../shared/errors/UserFacingError'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
+import {
+  awaitingState,
+  isQuestion,
+  questionAnswer,
+  questionCard,
+  questionCardId,
+} from './ConversationInteractions'
 import { ConversationScriptBoard } from './ConversationScripts'
 import { WorkspaceSession } from './WorkspaceSession'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import {
   buildHostInstructions,
   contextUsageFromProvider,
+  terminalStatusMessage,
   toConversationInput,
 } from '../../domain/rules/ConversationRules'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
-import type { AgentEvent, StreamStatePayload } from '@velaros/ipc/protocol'
+import type {
+  AgentEvent,
+  ExecutionPendingInteractionSnapshot,
+  StreamStatePayload,
+} from '@velaros/ipc/protocol'
 import type { CodeRunnerApi } from '@velaros-ai/script'
 import type {
   ConversationControlOptions,
@@ -137,7 +149,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       pending: (kind) => this.pending(sessionId, kind),
       input: async (answer) => {
         const session = this.requireSession(sessionId)
-        const request = (await session.inspect()).pending.find((item) => item.kind === 'input')
+        const request = (await session.inspect()).pending.find(
+          (item) => item.kind === 'input' && !isQuestion(item)
+        )
         if (!request)
           throw userFacingError('VALIDATION', '当前会话没有等待回答的问题。', {
             key: 'errors.conversation.noPendingQuestion',
@@ -147,13 +161,23 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       approve: async (input) => {
         const session = this.requireSession(sessionId)
         const request = (await session.inspect()).pending.find(
-          (item) => item.kind !== 'input' && item.id === input.confirmationId
+          (item) => item.id === input.confirmationId && (item.kind !== 'input' || isQuestion(item))
         )
         if (!request)
           throw userFacingError('VALIDATION', '确认请求已经过期。', {
             key: 'errors.conversation.confirmationExpired',
           })
-        await session.answer({ id: request.id, runId: request.runId, value: input.approved })
+        // 表单卡的提问按卡片结果作答；确认带上拒绝理由，Platform 归一成 { approved, reason }
+        const value =
+          request.kind === 'input'
+            ? questionAnswer(
+                request,
+                input.userActionCardResults?.find(
+                  (result) => result.cardId === questionCardId(request)
+                )
+              )
+            : { approved: input.approved, message: input.rejectionMessage }
+        await session.answer({ id: request.id, runId: request.runId, value })
       },
       guidance: async (message, authorization) => {
         authorization?.assertCurrent()
@@ -446,6 +470,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     try {
       signal.throwIfAborted()
       run.projector = createActEventProjector()
+      run.locale = request.locale
       const configuration = await this.options.configure(request, signal)
       if ('model' in configuration.model) run.modelId = configuration.model.model
       else {
@@ -539,14 +564,19 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         run.handle = undefined
       }
     }
+    const status = run.presentation?.status
     if (
       failure ||
       run.presentation?.failure ||
-      ['failed', 'context_blocked', 'needs_reconcile'].includes(run.presentation?.status ?? '')
+      status === 'failed' ||
+      status === 'context_blocked' ||
+      status === 'needs_reconcile'
     ) {
-      const message = AppError.getMessage(
-        failure ?? run.presentation?.failure ?? run.presentation?.status
-      )
+      const reason = failure ?? run.presentation?.failure
+      // 没有具体原因时不把状态名当文案给用户
+      const message = reason
+        ? AppError.getMessage(reason)
+        : terminalStatusMessage(status as 'failed' | 'context_blocked' | 'needs_reconcile', run.locale)
       sink.handleExecutionState(
         signal.aborted
           ? { kind: 'aborted', message: '运行已停止。', executionId: request.sessionId }
@@ -657,16 +687,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         sink.handleExecutionState({ kind: 'turn-end', turn: run.presentation?.turn ?? 0 })
         break
       case 'interaction':
-        sink.handleExecutionState(
-          event.request.kind === 'input'
-            ? { kind: 'awaiting-input', executionId: event.runId, question: event.request.message }
-            : {
-                kind: 'awaiting-confirmation',
-                executionId: event.runId,
-                confirmationMessage: event.request.message,
-                confirmationId: event.request.id,
-              }
-        )
+        sink.handleExecutionState(awaitingState(event.runId, event.request, run.locale))
         break
       case 'answer':
         sink.handleExecutionState({ kind: 'phase', teamPhase: 'executing' })
@@ -754,8 +775,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private async status(sessionId: string): ReturnType<SessionExecutionPort['status']> {
     const run = this.active.get(sessionId)
     const pending = (await run?.handle?.session.inspect())?.pending ?? []
-    const hasPendingConfirmation = pending.some((item) => item.kind !== 'input')
-    const hasPendingInput = pending.some((item) => item.kind === 'input')
+    const hasPendingInput = pending.some((item) => item.kind === 'input' && !isQuestion(item))
+    const hasPendingConfirmation = pending.some((item) => item.kind !== 'input' || isQuestion(item))
     return {
       hasPendingConfirmation,
       hasPendingInput,
@@ -774,21 +795,25 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   ): ReturnType<SessionExecutionPort['pending']> {
     const session = this.active.get(sessionId)?.handle?.session
     const request = (await session?.inspect())?.pending.find((item) =>
-      kind === 'input' ? item.kind === 'input' : item.kind !== 'input'
+      kind === 'input'
+        ? item.kind === 'input' && !isQuestion(item)
+        : item.kind !== 'input' || isQuestion(item)
     )
     if (!request) return { available: false }
-    return {
-      available: true,
-      interaction:
-        kind === 'input'
-          ? { kind, executionId: request.runId, question: request.message }
-          : {
-              kind,
-              executionId: request.runId,
-              confirmationId: request.id,
-              message: request.message,
-            },
+    if (kind === 'input')
+      return {
+        available: true,
+        interaction: { kind, executionId: request.runId, question: request.message },
+      }
+    const card = questionCard(request, this.active.get(sessionId)?.locale)
+    const interaction: Extract<ExecutionPendingInteractionSnapshot, { kind: 'confirmation' }> = {
+      kind,
+      executionId: request.runId,
+      confirmationId: request.id,
+      message: request.message,
     }
+    if (card) interaction.userActionCards = [card]
+    return { available: true, interaction }
   }
 
   private async cancel(sessionId: string): ReturnType<SessionExecutionPort['cancel']> {

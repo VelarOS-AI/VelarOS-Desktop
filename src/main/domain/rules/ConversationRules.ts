@@ -1,4 +1,9 @@
-import type { SerializedMessage, ActiveContextArtifact, StreamStatePayload } from '@velaros/ipc/protocol'
+import type {
+  ActiveContextArtifact,
+  AppLocale,
+  SerializedMessage,
+  StreamStatePayload,
+} from '@velaros/ipc/protocol'
 import type { GoalState } from '@velaros-ai/velaros/contracts'
 
 import { userFacingError } from '../../../shared/errors/UserFacingError'
@@ -122,4 +127,31 @@ export function isRuntimeStatusBusy(status: {
   readonly queuedInputs?: number
 }): boolean {
   return status.running === true || status.pendingPrompt === true || (status.queuedInputs ?? 0) > 0
+}
+
+/** 运行没给具体原因就以这些状态收尾时，告诉用户发生了什么、接下来会怎样；按这一轮的界面语言给。 */
+const TerminalStatusCopy = {
+  'zh-CN': {
+    failed: '这一轮运行失败了，没有拿到具体原因。',
+    context_blocked: '这一轮需要的材料超出了上下文容量；请精简任务，或开一个新会话再试。',
+    needs_reconcile: '有操作的结果还不确定；下一条消息开始前会先核对这些操作。',
+  },
+  'en-US': {
+    failed: 'This run failed without a specific reason.',
+    context_blocked:
+      'This run needs more material than the context can hold; narrow the task or start a new conversation.',
+    needs_reconcile:
+      'Some operations have an uncertain outcome; they are checked before your next message runs.',
+  },
+} as const satisfies Record<
+  AppLocale,
+  Record<'failed' | 'context_blocked' | 'needs_reconcile', string>
+>
+
+/** 没有具体失败原因的终态文案。 */
+export function terminalStatusMessage(
+  status: 'failed' | 'context_blocked' | 'needs_reconcile',
+  locale: AppLocale = 'zh-CN'
+): string {
+  return TerminalStatusCopy[locale][status]
 }

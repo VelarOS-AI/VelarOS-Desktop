@@ -1,9 +1,10 @@
 import { createRuntime, createShellCapabilityModule } from '@velaros-ai/velaros'
 import { projectCapabilityPorts } from '@velaros-ai/velaros/project'
-import { isTrue } from '@velaros-ai/core'
+import { isBoolean, isNonBlankString, isPlainObject, isTrue } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { VelarosRuntime, VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
 import type { CodeRunnerApi } from '@velaros-ai/script'
+import type { ApprovalDecision, ToolConfirmationDecisionOptions } from '@velaros-ai/kernel'
 
 import type {
   ConversationWorkspaceHandle,
@@ -41,10 +42,29 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     const memory = options.memory
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
-    const confirm = async (message: string, signal: AbortSignal): Promise<void> => {
+    // 审批选项（危险命令的操作身份与风险）随请求交给确认卡；回答是确认卡给的 { approved, message }
+    const decide = async (
+      message: string,
+      signal: AbortSignal,
+      detail?: ToolConfirmationDecisionOptions
+    ): Promise<ApprovalDecision> => {
       if (!session) throw new AppError('UNAVAILABLE', '会话尚未就绪。')
-      const answer = await session.request('confirmation', message, signal)
-      if (!isTrue(answer)) throw new AppError('PERMISSION', '用户拒绝了此操作。')
+      const answer = await session.request('confirmation', message, signal, detail)
+      const approved = isBoolean(answer) ? answer : isPlainObject(answer) && isTrue(answer.approved)
+      const reason = isPlainObject(answer) && isNonBlankString(answer.message) ? answer.message : null
+      return { approved, message: approved ? null : reason }
+    }
+    const confirm = async (
+      message: string,
+      signal: AbortSignal,
+      detail?: ToolConfirmationDecisionOptions
+    ): Promise<void> => {
+      const decision = await decide(message, signal, detail)
+      if (!decision.approved)
+        throw new AppError(
+          'PERMISSION',
+          decision.message ? `用户拒绝了此操作：${decision.message}` : '用户拒绝了此操作。'
+        )
     }
     try {
       const modules: NonNullable<VelarosRuntimeOptions['modules']>[number][] = []
@@ -62,12 +82,10 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             instanceId: shellRoot,
             shell: port,
             approval: {
-              awaitConfirmation: (message: string, signal = options.signal) =>
-                confirm(message, signal),
-              awaitConfirmationDecision: async (message: string, signal = options.signal) => {
-                await confirm(message, signal)
-                return { approved: true, message: null }
-              },
+              awaitConfirmation: (message, signal = options.signal, detail) =>
+                confirm(message, signal, detail),
+              awaitConfirmationDecision: (message, signal = options.signal, detail) =>
+                decide(message, signal, detail),
             },
           })
         )

@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron'
 import type {
+  AppLocale,
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
@@ -66,6 +67,8 @@ export interface ActiveConversationRun {
   modelId?: string
   /** 模型驱动的输入、输出与总窗口上限；上下文用量按它换算。 */
   modelLimits?: ConversationModelLimits
+  /** 这一轮的界面语言；提问卡上的按钮与提示按它给。 */
+  locale?: AppLocale
 }
 
 /** Desktop 对运行时的观察合同；执行事实由各自运行时提供。 */

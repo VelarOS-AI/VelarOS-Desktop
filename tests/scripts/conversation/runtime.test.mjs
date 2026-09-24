@@ -369,6 +369,49 @@ test(
   }
 )
 
+test(
+  'a choice question becomes a form card and the card result reaches the script as chosen ids',
+  { timeout: 30000 },
+  async (t) => {
+    const f = await fixture(t, async function* (input, _signal, call) {
+      if (call === 2) assert.match(JSON.stringify(input.history), /\\"choices\\":\[\\"staging\\"\]/)
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                "import {ask} from 'velaros:interaction';import {output} from 'velaros';output(await ask({message:'哪个环境？',options:[{id:'staging',label:'预发'},{id:'production',label:'生产'}]}));"
+              )
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const port = f.runtime.resolve('session')
+    const run = port.submit({}, { ...request(f.workspace), locale: 'en-US' })
+    await run.accepted
+    await until(
+      async () => (await port.pending('confirmation')).available || !(await port.status()).running
+    )
+    const pending = await port.pending('confirmation')
+    const [card] = pending.interaction.userActionCards
+    assert.equal(card.form.fields[0].type, 'radio')
+    assert.equal(card.actions[0].label, 'Submit')
+    assert.equal((await port.pending('input')).available, false)
+    const awaiting = f.events.find((event) => event.payload?.kind === 'awaiting-confirmation')
+    assert.equal(awaiting.payload.userActionCards[0].id, card.id)
+    await port.approve({
+      confirmationId: pending.interaction.confirmationId,
+      approved: true,
+      userActionCardResults: [
+        { cardId: card.id, actionKind: 'submit_form', approved: true, values: { choices: 'staging' } },
+      ],
+    })
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+  }
+)
+
 test('shutdown during asynchronous setup cancels admission and closes newly-created resources', async (t) => {
   let release
   const barrier = new Promise((resolve) => {
