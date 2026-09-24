@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用途：在本机原生构建并幂等上传 macOS 软件与资源插件 staged 资产，交给远端 Windows/Linux 工作流补齐最终候选。
+// 用途：在本机原生构建并幂等上传 macOS 软件 staged 资产，交给远端 Windows/Linux 工作流补齐最终候选。
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -9,7 +9,6 @@ import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { createBuildPlan, GitHubReleaseProbe } from './planReleaseBuilds.mjs'
 import {
   applyAttestations,
-  buildPluginPlans,
   buildSoftwarePlan,
   GitHubReleaseClient,
   loadDesktopReleaseNote,
@@ -66,18 +65,6 @@ function softwarePlanDescriptor(version, channel) {
     channel,
     tag: `desktop-v${version}`,
     title: `VelarOS Desktop v${version} candidate`,
-    artifacts: [],
-  }
-}
-
-function pluginPlanDescriptor(plugin, channel) {
-  return {
-    kind: 'plugin',
-    pluginId: plugin.id,
-    version: plugin.version,
-    channel,
-    tag: plugin.tag,
-    title: `VelarOS ${plugin.id} plugin v${plugin.version} candidate`,
     artifacts: [],
   }
 }
@@ -168,7 +155,6 @@ async function hasCurrentStage({ client, plan, sourceCommit, allowSourceReplacem
 }
 
 async function stageMacReleaseCandidates({
-  kind = 'all',
   channel,
   dryRun,
   sourceRepository,
@@ -181,9 +167,6 @@ async function stageMacReleaseCandidates({
 }) {
   assertMacPackagingHost()
   if (typeof runCommand !== 'function') throw new Error('缺少本机发布命令执行器')
-  if (!new Set(['all', 'software', 'plugins']).has(kind)) {
-    throw new Error(`macOS staged kind 无效：${kind}`)
-  }
 
   // 没有显式校验配置时不传这个键，交给 GitHubReleaseProbe 的默认值解析。
   const probeOptions = { repository: targetRepository, token: releaseToken }
@@ -196,11 +179,8 @@ async function stageMacReleaseCandidates({
   if (client) await client.assertPublicRepository()
 
   const softwareDescriptor = softwarePlanDescriptor(buildPlan.software.version, channel)
-  if (kind !== 'plugins' && buildPlan.software.needed) {
-    await attachSoftwareReleaseNote(softwareDescriptor)
-  }
+  if (buildPlan.software.needed) await attachSoftwareReleaseNote(softwareDescriptor)
   const softwareAlreadyStaged =
-    kind !== 'plugins' &&
     !dryRun &&
     buildPlan.software.needed &&
     (await hasCurrentStage({
@@ -209,17 +189,7 @@ async function stageMacReleaseCandidates({
       sourceCommit,
       allowSourceReplacement: replaceExisting,
     }))
-  const softwareNeedsLocalBuild =
-    kind !== 'plugins' && buildPlan.software.needed && !softwareAlreadyStaged
-
-  const pluginsNeedingLocalBuild = []
-  for (const plugin of buildPlan.plugins.filter(({ needed }) => kind !== 'software' && needed)) {
-    const descriptor = pluginPlanDescriptor(plugin, channel)
-    const alreadyStaged =
-      !dryRun && (await hasCurrentStage({ client, plan: descriptor, sourceCommit }))
-    if (!alreadyStaged) pluginsNeedingLocalBuild.push(plugin)
-    else console.log(`reuse staged ${descriptor.tag}/${platformKey}`)
-  }
+  const softwareNeedsLocalBuild = buildPlan.software.needed && !softwareAlreadyStaged
 
   if (softwareAlreadyStaged) console.log(`reuse staged ${softwareDescriptor.tag}/${platformKey}`)
   if (softwareNeedsLocalBuild) {
@@ -254,36 +224,7 @@ async function stageMacReleaseCandidates({
     }
   }
 
-  if (pluginsNeedingLocalBuild.length > 0) {
-    const pluginIds = pluginsNeedingLocalBuild.map(({ id }) => id)
-    await rm(resolveGeneratedPath(repoRoot, 'plugins'), { recursive: true, force: true })
-    await runCommand('node', ['scripts/build/buildResourcePlugins.mjs', ...pluginIds])
-    await runCommand('node', ['scripts/build/packagePluginArtifacts.mjs', ...pluginIds])
-    const pluginPlans = await buildPluginPlans({
-      pluginsDirectory: resolveGeneratedPath(repoRoot, 'plugins'),
-      channel,
-    })
-    if (dryRun) {
-      console.log(`dry-run: local ${platformKey} plugin candidates validated; no upload`)
-    } else {
-      for (const plan of pluginPlans) {
-        await stagePlan({
-          plan,
-          platformKey,
-          client,
-          manifestDirectory: localManifestRoot,
-          sourceRepository,
-          sourceCommit,
-        })
-      }
-    }
-  }
-
-  return {
-    buildPlan,
-    softwareBuilt: softwareNeedsLocalBuild,
-    pluginIdsBuilt: pluginsNeedingLocalBuild.map(({ id }) => id),
-  }
+  return { buildPlan, softwareBuilt: softwareNeedsLocalBuild }
 }
 
 export {

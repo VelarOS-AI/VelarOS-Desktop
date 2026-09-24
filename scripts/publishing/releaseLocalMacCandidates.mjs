@@ -247,8 +247,6 @@ async function finalizeLocalCatalog({ context, channel, replaceExisting, runComm
   const args = [
     'scripts/publishing/publishReleaseCandidates.mjs',
     '--finalize-staged',
-    '--kind',
-    'software',
     '--catalog',
     defaultCatalogPath,
     '--channel',
@@ -289,7 +287,6 @@ async function run(
   if (options.checkOnly) return context
 
   const stage = await stageMac({
-    kind: 'software',
     channel: options.channel,
     dryRun: options.dryRun,
     sourceRepository: context.sourceRepository,

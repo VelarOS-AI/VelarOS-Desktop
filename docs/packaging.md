@@ -19,11 +19,11 @@ bun run scripts:run package:linux
 
 仓库内生成内容统一收在三类目录：
 
-| 根目录       | 子目录                                                                                       | 内容                                 |
-| ------------ | -------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `.velaros/`  | `data/`、`workspace/`                                                                        | 开发数据、类型检查与构建缓存         |
-| `build/`     | `electron/`                                                                 | 可重建的应用编译中间产物             |
-| `artifacts/` | `desktop/`、`plugins/`、`release-metadata/`、`candidates/`、`agent-lab/` | 安装包、插件归档、发布清单与评测归档 |
+| 根目录       | 子目录                                                       | 内容                         |
+| ------------ | ------------------------------------------------------------ | ---------------------------- |
+| `.velaros/`  | `data/`、`workspace/`                                        | 开发数据、类型检查与构建缓存 |
+| `build/`     | `electron/`                                                  | 可重建的应用编译中间产物     |
+| `artifacts/` | `desktop/`、`release-metadata/`、`candidates/`、`agent-lab/` | 安装包、发布清单与评测归档   |
 
 - `package:*` 会先跑 `release:1.0` 专用门禁（组件 API、工具 schema、全仓类型、workspace preflight、当前差异架构和 diff 空白检查），再执行 production build 与打包；完整仓库清理仍使用 `bun run check`。
 - 正式包必须在目标系统原生构建：macOS arm64、Windows x64、Linux x64。命令会先校验宿主，禁止从 macOS 交叉生成 Windows/Linux 包，避免把宿主机原生模块和资源误装进目标包。
@@ -36,9 +36,8 @@ bun run scripts:run package:linux
 
 旧 Mod 宿主与技能系统已随 Desktop 接当前 Platform 删除（2026-09-24，见
 [platform-core-integration.md](./architecture/platform-core-integration.md)）：应用包目前不内置、
-也不下载任何 Mod 或技能。两套体系之后在当前 Platform 上重新设计，交付方式届时再定。
-
-需要外部软件、SDK、原生运行库或独立运行环境的能力照旧作为资源插件独立交付（见下文「外置插件」）。
+也不下载任何 Mod 或技能。两套体系之后在当前 Platform 上重新设计，交付方式届时再定。资源插件体系也已下线：
+应用不下载任何插件，打包与发布只有 Desktop 本体一条通道。
 
 ## 关于签名（重要）
 
@@ -50,7 +49,7 @@ macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码
 - 正式包强制关闭并隐藏“调试能力”设置，所有业务 `BrowserWindow` 禁用 DevTools，同时移除远程调试和 Node inspect 命令行入口。
 - Electron Fuses 关闭 `RunAsNode`、`NODE_OPTIONS` 和 Node CLI inspect，开启 ASAR 完整性校验并只允许从 `app.asar` 加载应用代码。
 - `app.asar.unpacked` 只允许原生二进制和数据；JS loader 留在受完整性保护的 ASAR 内。签名后还会校验 Developer ID、hardened runtime、公证票据与 Fuse 状态。
-- 资源插件与 Desktop 主程序分离，不进入安装包。按需安装产物进入当前系统用户的 VelarOS 组织级共享资源根；Desktop、Workbench 等产品解析同一份，不在各自 `userData` 重复安装。Chromium locale 只保留中英文，压缩等级使用 `normal`，避免 `maximum` 带来的高耗时低收益。
+- Chromium locale 只保留中英文，压缩等级使用 `normal`，避免 `maximum` 带来的高耗时低收益。
 
 这些措施会显著提高篡改和直接阅读成本，但客户端代码无法做到绝对不可逆；真正的密钥和发布权限不能放进 Desktop。
 
@@ -144,38 +143,8 @@ bun run release --channel canary --replace-existing
 `better-sqlite3` 与 `@napi-rs/canvas`。`asarUnpack` 只解包需要 `dlopen` 的 `.node` 文件；
 SQLite 每个平台只保留当前目标的预编译文件，tokenizer 直接收进 main bundle。
 
-## 外置插件
-
-资源插件用于大型原生依赖、外部可执行程序和独立运行环境。当前目录包含 `codegraph`、
-`markitdown`、`computeruse`、`claude-agent` 与 `codex-agent`；它们通过
-`plugins:build [ids...]` 构建、`plugins:archive [ids...]` 归档，再由 Cloud 插件目录下载。
-
 ### 前端库「双份重复」瘦身
 
 `main` 与 `renderer` 都由 vite 打包（`build/electron/main` + `build/electron/renderer`），纯前端库（mermaid/@phosphor-icons/cytoscape/date-fns/shiki/react-dom/katex/d3…）已 tree-shake 进 `build/electron/renderer`；但因它们在 `dependencies` 里，electron-builder 又把**整包原始版**塞进 asar 的 `node_modules`，运行时永不加载 = 死重量。已在 `electron-builder.yml` 的 `files` 里用 `!node_modules/<pkg>/**` 排除（约 −109M）。
 
-判据：这些包不在 `build/electron/main` 的运行时 `require()/import()` 传递闭包内。**新增排除前务必核对闭包**，且**切勿排除动态加载的依赖**——如 `@lancedb/lancedb-<platform>`（运行时拼平台包名 require）、`pyright`（子进程 spawn），静态扫描看不到它们但必须保留。
-
-**资源插件运行时怎么工作**：
-
-- 插件面板列出上述资源插件；未安装的显示为 `missing`，可点安装。
-- `AppResourcePluginService.listCatalog()` 固定枚举插件闭集，缺失时状态为 `missing` 或
-  `fallback`，`installSource` 为 `not-installed`。
-- 安装走 `AppResourcePluginInstaller`：使用当前 VelarOS 登录令牌从 Cloud 拉 `manifest.json` → 由 Cloud 鉴权并代理流式下载 tar.gz（带进度）→ sha256 校验 → 解压到用户数据目录 → resolver 即时点亮，**无需重启**。Desktop 不直接访问 GitHub 或其他插件产物上游。
-- 资源缺失且未安装时，`*Resolver.resolve()` 返回 `null`，对应能力**优雅关闭、不崩**。
-
-**本地插件产物验证：**
-
-```bash
-bun run scripts:run plugins:build             # 或在后面追加指定插件 id
-bun run scripts:run plugins:archive           # 生成当前平台 tar.gz + manifest.json
-```
-
-`claude-agent` 与 `codex-agent` 分别交付 Claude SDK/CLI 和 Codex SDK/CLI。安装并启用后，它们
-通过同一开发引擎注册表注入 Claude 与 ChatGPT 工作区入口；未安装或停用时入口不存在。
-
-插件使用完全独立的发布通道。正式发布按每个 `plugin id + version` 查询公开 GitHub Release：单个插件版本已有完成 manifest 时只跳过该插件，其余变化插件继续构建。每个平台的插件只能由对应受控发布机生成并 staged 上传，随后在该发布机本地刷新 catalog；GitHub Actions 不参与。Cloud 保存 tag + asset ID 并匿名读取公开资产；Desktop 固定通过 `/v1/plugins/*` 获取当前目录，不保存或推断上游地址。
-
-**端到端验证**：资源插件验证清单、下载、校验与即时激活。
-
-> 本地执行 `plugins:archive` 只生成当前机器的平台；后续平台用相同 source commit 补充自己的 staged 回执并本地重建签名 catalog。
+判据：这些包不在 `build/electron/main` 的运行时 `require()/import()` 传递闭包内。**新增排除前务必核对闭包**，且**切勿排除动态加载的依赖**——运行时拼平台包名 require 的包、以子进程 spawn 的可执行包，静态扫描看不到它们但必须保留。

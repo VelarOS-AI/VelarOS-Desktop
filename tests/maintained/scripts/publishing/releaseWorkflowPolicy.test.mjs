@@ -15,7 +15,6 @@ test('every GitHub Actions route is an inert local-only sentinel', async () => {
     '.github/workflows/pr.yml',
     '.github/workflows/refresh-private-lock-self-hosted.yml',
     '.github/workflows/release.yml',
-    '.github/workflows/release-plugins.yml',
     '.github/workflows/finalize-staged-release.yml',
   ]) {
     const workflow = await readFile(resolve(repoRoot, relativePath), 'utf8')
@@ -46,7 +45,7 @@ test('the public release entry stages and finalizes macOS entirely on the local 
   assert.match(localRelease, /--finalize-staged/u)
   assert.match(localRelease, /mac-local-release/u)
   assert.match(localRelease, /gh', \['auth', 'token'/u)
-  assert.doesNotMatch(localRelease, /workflow run|gh workflow|release-plugins\.yml/u)
+  assert.doesNotMatch(localRelease, /workflow run|gh workflow/u)
 
   const legacyDispatcher = await readFile(
     resolve(repoRoot, 'scripts/publishing/dispatchReleaseCandidates.mjs'),

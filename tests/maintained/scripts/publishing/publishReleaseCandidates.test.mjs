@@ -1,6 +1,6 @@
 // 用途：验证 Release 候选规划、版本不可变规则、幂等跳过和 Cloud 导入清单合同。
 import assert from 'node:assert/strict'
-import { createHash, generateKeyPairSync, verify as verifyBytes } from 'node:crypto'
+import { generateKeyPairSync, verify as verifyBytes } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,9 +9,8 @@ import { afterEach, describe, test } from 'node:test'
 import {
   applyAttestations,
   buildCloudImportCatalog,
-  buildPluginPlans,
   buildSoftwarePlan,
-  buildStagedOnlyPlans,
+  buildStagedOnlyPlan,
   canonicalJson,
   hydratePlanFromAvailableStagedPlatforms,
   hydratePlanFromStagedPlatforms,
@@ -42,27 +41,6 @@ async function temporaryRoot() {
 async function writeFileWithParents(path, content) {
   await mkdir(join(path, '..'), { recursive: true })
   await writeFile(path, content)
-}
-
-async function writePluginCatalog(root) {
-  const files = [
-    ['codegraph-darwin-arm64-1.2.3.tar.gz', 'darwin'],
-    ['codegraph-win32-x64-1.2.3.tar.gz', 'windows'],
-  ]
-  const platforms = {}
-  for (const [file, content] of files) {
-    await writeFile(join(root, file), content)
-    const platformKey = file.includes('darwin') ? 'darwin-arm64' : 'win32-x64'
-    platforms[platformKey] = {
-      file,
-      sha256: createHash('sha256').update(content).digest('hex'),
-      size: Buffer.byteLength(content),
-    }
-  }
-  await writeFile(
-    join(root, 'manifest.json'),
-    JSON.stringify({ plugins: { codegraph: { version: '1.2.3', platforms } } })
-  )
 }
 
 class FakeGitHubClient {
@@ -245,23 +223,6 @@ describe('release candidate publisher', () => {
     )
     assert.equal(dmgBlockmap?.platform, 'darwin')
     assert.equal(dmgBlockmap?.arch, 'arm64')
-  })
-
-  test('keeps every plugin version independent and verifies its manifest hash', async () => {
-    const root = await temporaryRoot()
-    await writePluginCatalog(root)
-
-    const [plan] = await buildPluginPlans({ pluginsDirectory: root, channel: 'beta' })
-
-    assert.equal(plan.tag, 'plugin-codegraph-v1.2.3')
-    assert.equal(plan.channel, 'beta')
-    assert.deepEqual(
-      plan.artifacts.map(({ artifactRole, format }) => [artifactRole, format]),
-      [
-        ['plugin-package', 'tar.gz'],
-        ['plugin-package', 'tar.gz'],
-      ]
-    )
   })
 
   test('keeps Windows and Linux update metadata in separate platform roles', async () => {
@@ -487,70 +448,6 @@ describe('release candidate publisher', () => {
     assert.deepEqual([...new Set(finalPlan.artifacts.map(({ platform }) => platform))], ['win32'])
   })
 
-  test('marks hash-verified staged plugin archives as verified', async () => {
-    const root = await temporaryRoot()
-    const plugins = join(root, 'plugins')
-    const manifests = join(root, 'manifests')
-    await mkdir(plugins, { recursive: true })
-    await writePluginCatalog(plugins)
-    const client = new FakeGitHubClient()
-    const [stagedPlan] = await buildPluginPlans({
-      pluginsDirectory: plugins,
-      channel: 'stable',
-    })
-    const stagedMacPlan = {
-      ...stagedPlan,
-      artifacts: stagedPlan.artifacts.filter(({ platform }) => platform === 'darwin'),
-    }
-    await stagePlan({
-      plan: stagedMacPlan,
-      platformKey: 'darwin-arm64',
-      client,
-      manifestDirectory: manifests,
-      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
-      sourceCommit: 'a'.repeat(40),
-    })
-    await publishPlan({
-      plan: stagedMacPlan,
-      client,
-      manifestDirectory: manifests,
-      dryRun: false,
-      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
-      sourceCommit: 'a'.repeat(40),
-    })
-
-    const finalPlan = { ...stagedPlan, artifacts: [] }
-    await hydratePlanFromStagedPlatforms({
-      plan: finalPlan,
-      platformKeys: ['darwin-arm64'],
-      client,
-      sourceCommit: 'a'.repeat(40),
-    })
-
-    assert.equal(finalPlan.artifacts.length, 1)
-    assert.equal(finalPlan.artifacts[0].format, 'tar.gz')
-    assert.equal(finalPlan.artifacts[0].signatureStatus, 'verified')
-
-    await publishPlan({
-      plan: finalPlan,
-      client,
-      manifestDirectory: manifests,
-      dryRun: false,
-      sourceRepository: 'VelarOS-AI/VelarOS-Desktop',
-      sourceCommit: 'a'.repeat(40),
-      refreshCandidateManifest: true,
-    })
-    assert.ok(client.deletes.includes('candidate-plugin-codegraph-v1.2.3-stable.json'))
-    assert.equal(
-      JSON.parse(
-        client.assets
-          .find(({ name }) => name === 'candidate-plugin-codegraph-v1.2.3-stable.json')
-          .content.toString('utf8')
-      ).artifacts[0].signatureStatus,
-      'verified'
-    )
-  })
-
   test('refreshes stale staged Desktop completion before catalog publication', async () => {
     const root = await temporaryRoot()
     const installers = join(root, 'installers')
@@ -666,16 +563,26 @@ describe('release candidate publisher', () => {
     )
   })
 
-  test('gives partially skipped plugin assets the same current source commit', async () => {
+  test('gives partially skipped assets the same current source commit', async () => {
     const root = await temporaryRoot()
-    const plugins = join(root, 'plugins')
+    const installers = join(root, 'installers')
     const manifests = join(root, 'manifests')
-    await mkdir(plugins, { recursive: true })
-    await writePluginCatalog(plugins)
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-darwin-arm64', 'VelarOS-2.0.0.dmg'),
+      'darwin'
+    )
+    await writeFileWithParents(
+      join(installers, 'velaros-installer-win32-x64', 'VelarOS-2.0.0.exe'),
+      'windows'
+    )
+    const plan = await buildSoftwarePlan({
+      installersDirectory: installers,
+      version: '2.0.0',
+      channel: 'canary',
+    })
     const client = new FakeGitHubClient()
-    const [canaryPlan] = await buildPluginPlans({ pluginsDirectory: plugins, channel: 'canary' })
     const first = await publishPlan({
-      plan: canaryPlan,
+      plan,
       client,
       manifestDirectory: manifests,
       dryRun: false,
@@ -688,11 +595,10 @@ describe('release candidate publisher', () => {
       )
     )
 
-    const missingAssetName = canaryPlan.artifacts[0].fileName
+    const missingAssetName = plan.artifacts[0].fileName
     client.assets = client.assets.filter((asset) => asset.name !== missingAssetName)
-    const [stablePlan] = await buildPluginPlans({ pluginsDirectory: plugins, channel: 'stable' })
     const partiallyReused = await publishPlan({
-      plan: stablePlan,
+      plan,
       client,
       manifestDirectory: manifests,
       dryRun: false,
@@ -849,22 +755,18 @@ describe('release candidate publisher', () => {
       parseArguments(['--require-staged-platform', 'darwin-arm64']).requiredStagedPlatforms,
       ['darwin-arm64']
     )
-    assert.equal(parseArguments(['--kind', 'software', '--replace-existing']).replaceExisting, true)
+    assert.equal(parseArguments(['--replace-existing']).replaceExisting, true)
     assert.throws(
       () => parseArguments(['--require-staged-platform', 'macOS-arm64']),
       /平台标识无效/u
     )
     const finalizeOptions = parseArguments([
       '--finalize-staged',
-      '--kind',
-      'plugins',
-      '--plugin-id',
-      'codegraph',
       '--require-staged-platform',
       'darwin-arm64',
     ])
     assert.equal(finalizeOptions.finalizeStaged, true)
-    assert.deepEqual(finalizeOptions.pluginIds, ['codegraph'])
+    assert.deepEqual(finalizeOptions.requiredStagedPlatforms, ['darwin-arm64'])
     assert.deepEqual(parseArguments(['--finalize-staged']).requiredStagedPlatforms, [])
     assert.throws(
       () =>
@@ -881,30 +783,15 @@ describe('release candidate publisher', () => {
     assert.equal(isTrustedGitHubAssetHost('evilgithubusercontent.com'), false)
   })
 
-  test('builds staged-only plugin descriptors for only requested plugin ids', async () => {
-    const plans = await buildStagedOnlyPlans({
-      kind: 'plugins',
-      desktopVersion: '0.1.0',
+  test('builds an empty staged-only Desktop descriptor for finalization', () => {
+    assert.deepEqual(buildStagedOnlyPlan({ desktopVersion: '0.1.0', channel: 'canary' }), {
+      kind: 'software',
+      version: '0.1.0',
       channel: 'canary',
-      pluginIds: ['codegraph', 'markitdown'],
+      tag: 'desktop-v0.1.0',
+      title: 'VelarOS Desktop v0.1.0 candidate',
+      artifacts: [],
     })
-    assert.deepEqual(
-      plans.map(({ pluginId }) => pluginId),
-      ['codegraph', 'markitdown']
-    )
-    assert.equal(
-      plans.every(({ artifacts }) => artifacts.length === 0),
-      true
-    )
-    await assert.rejects(
-      buildStagedOnlyPlans({
-        kind: 'plugins',
-        desktopVersion: '0.1.0',
-        channel: 'canary',
-        pluginIds: ['missing-plugin'],
-      }),
-      /未知资源插件/u
-    )
   })
 
   test('requires one bilingual Desktop release note for the release version', async () => {

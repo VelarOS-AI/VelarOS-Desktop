@@ -1,12 +1,11 @@
-// 用途：组装「点对点分发包」——本体 + 两个公开资源插件文件夹 + 安装 Skill，
-//       发给别人后由对方的 AI（如 Claude Code）读 INSTALL.md 完成侧载安装（不做校验）。
+// 用途：组装「点对点分发包」——本体 + 安装 Skill，发给别人后由对方的 AI（如 Claude Code）读
+//       INSTALL.md 完成安装。
 //
-// 前置：先跑过 `bun run scripts:run package:mac`（产出 artifacts/desktop/mac-<arch>/VelarOS Desktop.app）以及 `bun run build`
-//       （填好 build/electron/resources/<tool>）。本脚本只做「组装」，不重新构建。
+// 前置：先跑过 `bun run scripts:run package:mac`（产出 artifacts/desktop/mac-<arch>/VelarOS Desktop.app）。
+//       本脚本只做「组装」，不重新构建。
 //
 // 产物：artifacts/desktop/bundle/
 //   ├── VelarOS Desktop.app
-//   ├── plugins/{codegraph,markitdown}/   ← 侧载进用户数据目录 plugin-resources
 //   └── INSTALL.md
 import { access, cp, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -16,10 +15,6 @@ import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const APP_NAME = 'VelarOS Desktop.app'
-// 与 Bootstrap.ts 的 APP_DISPLAY_NAME 一致；决定 Application Support 下的目录名。
-const APP_DISPLAY_NAME = 'VelarOS Desktop'
-// 侧载插件：本体不内置，靠离线包手动装进 userData。
-const SIDELOAD_PLUGINS = ['codegraph', 'markitdown']
 
 const bundleDir = resolveGeneratedPath(repoRoot, 'desktopRelease', 'bundle')
 
@@ -41,24 +36,15 @@ async function findBuiltApp() {
   return null
 }
 
-async function assertExists(path, hint) {
-  if (!(await exists(path))) {
-    console.error(`✗ 缺少：${path}`)
-    console.error(`  ${hint}`)
-    process.exit(1)
-  }
-}
-
 function renderInstallSkill() {
-  const pluginDest = `$HOME/Library/Application Support/${APP_DISPLAY_NAME}/storage/plugin-resources`
   return `---
 name: install-velaros
-description: 在 macOS 上安装 VelarOS 桌面版及其随包公开资源插件（${SIDELOAD_PLUGINS.join('/')}）。当用户提供 VelarOS 发行包文件夹并要求安装时使用。
+description: 在 macOS 上安装 VelarOS 桌面版。当用户提供 VelarOS 发行包文件夹并要求安装时使用。
 ---
 
-# 安装 VelarOS（离线侧载）
+# 安装 VelarOS
 
-这个发行包包含 Developer ID 签名并经 Apple 公证的应用本体，以及随包资源插件。按下面步骤在 **macOS（Apple 芯片）** 上安装。所有命令在终端执行；\`<发行包>\` 指本文件所在的这个文件夹的绝对路径。
+这个发行包包含 Developer ID 签名并经 Apple 公证的应用本体。按下面步骤在 **macOS（Apple 芯片）** 上安装。所有命令在终端执行；\`<发行包>\` 指本文件所在的这个文件夹的绝对路径。
 
 ## 1. 安装本体
 
@@ -68,29 +54,9 @@ mv "<发行包>/${APP_NAME}" /Applications/
 
 > 应用本体已签名并公证，正常情况下可直接打开，不需要绕过 Gatekeeper。
 
-## 2. 侧载资源插件（${SIDELOAD_PLUGINS.join(' / ')}）
+## 2. 验证
 
-插件二进制同样会被隔离，必须一并 \`xattr\`，否则启动失败。
-
-\`\`\`bash
-xattr -cr "<发行包>/plugins"
-DEST="${pluginDest}"
-mkdir -p "$DEST"
-cp -R "<发行包>/plugins/"* "$DEST/"
-\`\`\`
-
-装好后应存在（示例）：
-- \`$DEST/codegraph/@colbymchenry/codegraph-darwin-arm64/bin/codegraph\`
-- \`$DEST/markitdown/markitdown-darwin-arm64/\`
-
-VelarOS 的 resolver 会扫描该目录，重启后能力即点亮；缺失时对应功能自动关闭、不报错。
-
-## 3. 验证
-
-1. 打开 \`/Applications/${APP_NAME}\`，能正常启动 = 本体 OK。
-2. 应用内插件面板中 ${SIDELOAD_PLUGINS.join(' / ')} 显示为已安装（非 \`missing\`）。
-
-如资源插件加载失败，确认第 2 步的 \`xattr -cr\` 已对 plugins 执行；应用本体若被 Gatekeeper 拒绝，应停止分发并重新检查签名与公证状态。
+打开 \`/Applications/${APP_NAME}\`，能正常启动即安装完成。应用若被 Gatekeeper 拒绝，应停止分发并重新检查签名与公证状态。
 `
 }
 
@@ -103,38 +69,16 @@ async function main() {
     process.exit(1)
   }
 
-  for (const tool of SIDELOAD_PLUGINS) {
-    await assertExists(
-      resolveGeneratedPath(repoRoot, 'electron', 'resources', tool),
-      `缺少 build/electron/resources/${tool}，请先 \`bun run build\`。`
-    )
-  }
-
   await rm(bundleDir, { recursive: true, force: true })
   await mkdir(bundleDir, { recursive: true })
 
-  // 本体
   // verbatimSymlinks:保住 .app 内的相对符号链接(Electron/Chromium 的 framework 结构靠它),
   // 默认值会解析成构建机的绝对路径,拷出去就是一包死链。
   await cp(appPath, join(bundleDir, APP_NAME), { recursive: true, verbatimSymlinks: true })
-
-  // 插件
-  const pluginsDir = join(bundleDir, 'plugins')
-  await mkdir(pluginsDir, { recursive: true })
-  for (const tool of SIDELOAD_PLUGINS) {
-    await cp(
-      resolveGeneratedPath(repoRoot, 'electron', 'resources', tool),
-      join(pluginsDir, tool),
-      { recursive: true, verbatimSymlinks: true }
-    )
-  }
-
-  // 安装 Skill
   await writeFile(join(bundleDir, 'INSTALL.md'), renderInstallSkill())
 
   console.log('✓ 分发包已组装：artifacts/desktop/bundle/')
   console.log(`  本体：${APP_NAME}`)
-  console.log(`  插件：${SIDELOAD_PLUGINS.join(', ')}`)
   console.log('  安装说明：INSTALL.md')
 }
 

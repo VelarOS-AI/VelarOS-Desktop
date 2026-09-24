@@ -22,11 +22,9 @@
     "format": "prettier --write ."
   },
   "devDependencies": {
-    "@anthropic-ai/claude-agent-sdk": "0.3.251",
     "@babel/core": "^8.0.1",
     "@electron-toolkit/utils": "^4.0.0",
     "@electron/rebuild": "^4.2.0",
-    "@openai/codex-sdk": "0.152.1",
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
     "@types/babel__core": "^7.20.5",
@@ -63,7 +61,6 @@
     "@codemirror/language": "^6.12.4",
     "@codemirror/state": "^6.7.1",
     "@codemirror/view": "^6.43.9",
-    "@colbymchenry/codegraph": "1.6.0",
     "@electron-toolkit/typed-ipc": "^1.0.2",
     "@file-viewer/pptx": "3.0.0",
     "@file-viewer/react": "3.0.0",

@@ -5,7 +5,6 @@ import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { getResourcePluginCatalog } from '../build/resourcePluginCatalog.mjs'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -248,7 +247,7 @@ class GitHubReleaseProbe {
     if (
       completion?.schemaVersion !== 1 ||
       completion.state !== 'candidate' ||
-      !new Set(['software', 'plugin']).has(completion.kind) ||
+      completion.kind !== 'software' ||
       typeof completion.version !== 'string' ||
       typeof completion.channel !== 'string' ||
       !Array.isArray(completion.artifacts) ||
@@ -308,7 +307,6 @@ class GitHubReleaseProbe {
         artifact.version !== completion.version ||
         artifact.channel !== completion.channel ||
         artifact.githubTag !== tag ||
-        (artifact.pluginId ?? null) !== (completion.pluginId ?? null) ||
         !/^[a-f0-9]{7,64}$/u.test(artifact.sourceCommit ?? '') ||
         artifactNames.has(artifact.fileName) ||
         artifactIds.has(String(artifact.assetId)) ||
@@ -333,7 +331,6 @@ async function createBuildPlan({ channel = 'stable', dryRun, probe, replaceExist
   if (typeof desktopVersion !== 'string' || !/^[0-9][0-9A-Za-z.+_-]*$/u.test(desktopVersion)) {
     throw new Error('package.json version 无效')
   }
-  const plugins = await getResourcePluginCatalog()
   if (!dryRun) await probe.assertPublicRepository()
 
   const softwareTag = `desktop-v${desktopVersion}`
@@ -364,21 +361,6 @@ async function createBuildPlan({ channel = 'stable', dryRun, probe, replaceExist
   }
   const softwareComplete = !replaceExisting && softwareCompleteForChannel
 
-  const pluginPlans = []
-  for (const plugin of plugins) {
-    const tag = `plugin-${plugin.id}-v${plugin.version}`
-    const complete = dryRun
-      ? false
-      : await probe.hasCompleteCandidate(
-          tag,
-          new RegExp(
-            `^candidate-plugin-${escapeRegExp(plugin.id)}-v${escapeRegExp(plugin.version)}-(?:stable|beta|canary)\\.json$`,
-            'u'
-          )
-        )
-    pluginPlans.push({ id: plugin.id, version: plugin.version, tag, needed: !complete })
-  }
-
   return {
     schemaVersion: 1,
     mode: replaceExisting
@@ -393,7 +375,6 @@ async function createBuildPlan({ channel = 'stable', dryRun, probe, replaceExist
       needed: !softwareComplete,
       replaceExisting,
     },
-    plugins: pluginPlans,
   }
 }
 
@@ -402,12 +383,9 @@ function escapeRegExp(value) {
 }
 
 function githubOutputs(plan) {
-  const pluginIds = plan.plugins.filter(({ needed }) => needed).map(({ id }) => id)
   return {
     software_needed: String(plan.software.needed),
-    plugins_needed: String(pluginIds.length > 0),
-    plugin_ids: pluginIds.join(' '),
-    all_existing: String(!plan.software.needed && pluginIds.length === 0),
+    all_existing: String(!plan.software.needed),
   }
 }
 
@@ -433,13 +411,9 @@ async function run(options) {
         .join('\n')}\n`
     )
   }
-  console.log(
-    `release build plan: software=${outputs.software_needed}, plugins=${outputs.plugin_ids || 'none'}`
-  )
+  console.log(`release build plan: software=${outputs.software_needed}`)
   if (outputs.all_existing === 'true') {
-    console.log(
-      'all versions already have complete GitHub candidates; no native build or upload needed'
-    )
+    console.log('Desktop already has a complete GitHub candidate; no native build or upload needed')
   }
   return plan
 }

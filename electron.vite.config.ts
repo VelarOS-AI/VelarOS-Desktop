@@ -104,8 +104,6 @@ export default defineConfig(({ mode }) => {
             ) ||
             id === 'better-sqlite3' ||
             id === '@napi-rs/canvas' ||
-            id === '@colbymchenry/codegraph' ||
-            id.startsWith('@colbymchenry/codegraph-') ||
             id.startsWith('@modelcontextprotocol/sdk'),
         },
       },

@@ -382,15 +382,13 @@ function assertLeanArchive(entries) {
     '/build/electron/resources/',
     '/build/electron/mods/',
     '/node_modules/@velaros/',
-    '/node_modules/@anthropic-ai/claude-agent-sdk',
-    '/node_modules/@openai/codex',
     '/node_modules/@huggingface/transformers/',
     '/node_modules/onnxruntime-',
   ]
   const forbidden = entries.find((entry) =>
     forbiddenPrefixes.some((prefix) => entry.startsWith(prefix))
   )
-  if (forbidden) throw new Error(`app.asar 包含应由 bundle 或插件提供的重复运行时：${forbidden}`)
+  if (forbidden) throw new Error(`app.asar 包含应由 bundle 提供的重复运行时：${forbidden}`)
   if (entries.includes('/node_modules/@file-viewer/ppt/ppt-font-cjk.otf')) {
     throw new Error('app.asar 重复包含 PPT 原始字体；renderer 资产已经携带字体')
   }

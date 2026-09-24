@@ -30,7 +30,7 @@ catalog 汇总统一从受控本机执行。
 6. 目标仓库必须保持 Public；发布器在任何写操作前都会再次验证。
 
 同版本若已出现不同 SHA-256，默认立即失败。只有修复线上坏包且经过明确授权时才允许
---replace-existing；它只适用于 Desktop 软件，不适用于插件。
+--replace-existing。
 
 ## macOS 本地发布
 
@@ -86,8 +86,8 @@ Windows 发布机必须 checkout 与 macOS staged 回执相同的 source commit�
     $env:VELAROS_RELEASE_REPO_TOKEN = gh auth token
     bun install --frozen-lockfile
     bun run scripts:run package:win
-    node scripts/publishing/publishReleaseCandidates.mjs --kind software --installers-dir artifacts/desktop --channel stable --stage-platform win32-x64 --source-commit $releaseCommit --source-repository VelarOS-AI/VelarOS-Desktop
-    node scripts/publishing/publishReleaseCandidates.mjs --finalize-staged --kind software --catalog artifacts/release-metadata/candidate-catalog.json --channel stable --source-commit $releaseCommit --source-repository VelarOS-AI/VelarOS-Desktop
+    node scripts/publishing/publishReleaseCandidates.mjs --installers-dir artifacts/desktop --channel stable --stage-platform win32-x64 --source-commit $releaseCommit --source-repository VelarOS-AI/VelarOS-Desktop
+    node scripts/publishing/publishReleaseCandidates.mjs --finalize-staged --catalog artifacts/release-metadata/candidate-catalog.json --channel stable --source-commit $releaseCommit --source-repository VelarOS-AI/VelarOS-Desktop
 
 Windows 发布机不得调用 macOS package 命令；macOS 发布机也不得交叉构建 Windows 安装器。
 Linux 使用相同 staged/finalize 合同，把 package:win 与 win32-x64 分别替换为 package:linux
@@ -114,9 +114,6 @@ Linux 使用相同 staged/finalize 合同，把 package:win 与 win32-x64 分别
 | macOS ZIP                              | update-package  | zip        |
 | latest YML                             | update-metadata | yml        |
 | blockmap                               | update-metadata | blockmap   |
-
-主程序不携带 codegraph、markitdown、computer-use、Claude Agent SDK 或 Codex SDK；
-这些资源继续由独立插件产物分发。
 
 ## catalog 签名边界
 

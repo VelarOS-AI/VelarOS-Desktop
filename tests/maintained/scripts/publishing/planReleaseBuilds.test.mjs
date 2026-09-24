@@ -314,71 +314,31 @@ test('keeps the same Desktop channel resumable while another native platform is 
 
 test('partial release without final manifest must be rebuilt and resumed', async () => {
   const request = async (url) => {
-    if (url.includes('/releases/tags/plugin-codegraph-v0.9.7'))
+    if (url.includes('/releases/tags/desktop-v0.9.7'))
       return response(200, { id: 8, draft: false, prerelease: true })
     if (url.includes('/releases/8/assets'))
-      return response(200, [{ name: 'codegraph-darwin-arm64-0.9.7.tar.gz' }])
+      return response(200, [{ name: 'VelarOS-Desktop-0.9.7-arm64.dmg' }])
     throw new Error(`unexpected ${url}`)
   }
   const probe = new GitHubReleaseProbe({ repository: 'owner/releases', token: 'token', request })
   assert.equal(
     await probe.hasCompleteCandidate(
-      'plugin-codegraph-v0.9.7',
-      /^candidate-plugin-codegraph-v0\.9\.7-(?:stable|beta|canary)\.json$/u
+      'desktop-v0.9.7',
+      /^candidate-desktop-v0\.9\.7-stable\.json$/u
     ),
     false
   )
 })
 
-test('workflow outputs only missing plugin ids', () => {
-  assert.deepEqual(
-    githubOutputs({
-      software: { needed: false },
-      plugins: [
-        { id: 'codegraph', needed: false },
-        { id: 'markitdown', needed: true },
-      ],
-    }),
-    {
-      software_needed: 'false',
-      plugins_needed: 'true',
-      plugin_ids: 'markitdown',
-      all_existing: 'false',
-    }
-  )
-})
-
-test('checks remote plugin versions independently and skips only unchanged ids', async () => {
-  const unchanged = new Set(['codegraph', 'markitdown'])
-  const probe = {
-    assertPublicRepository: async () => {},
-    hasCompleteCandidate: async (tag) => {
-      if (tag.startsWith('desktop-v')) return true
-      return [...unchanged].some((pluginId) => tag.startsWith(`plugin-${pluginId}-v`))
-    },
-  }
-
-  const plan = await createBuildPlan({ dryRun: false, probe })
-  assert.deepEqual(
-    plan.plugins.filter(({ needed }) => !needed).map(({ id }) => id),
-    ['codegraph', 'markitdown']
-  )
-  assert.deepEqual(githubOutputs(plan).plugin_ids.split(' '), [
-    'computeruse',
-    'claude-agent',
-    'codex-agent',
-  ])
-})
-
-test('skips the entire plugin channel when every remote plugin version is complete', async () => {
-  const probe = {
-    assertPublicRepository: async () => {},
-    hasCompleteCandidate: async () => true,
-  }
-  const outputs = githubOutputs(await createBuildPlan({ dryRun: false, probe }))
-  assert.equal(outputs.plugins_needed, 'false')
-  assert.equal(outputs.plugin_ids, '')
-  assert.equal(outputs.all_existing, 'true')
+test('workflow outputs report whether Desktop needs a build', () => {
+  assert.deepEqual(githubOutputs({ software: { needed: true } }), {
+    software_needed: 'true',
+    all_existing: 'false',
+  })
+  assert.deepEqual(githubOutputs({ software: { needed: false } }), {
+    software_needed: 'false',
+    all_existing: 'true',
+  })
 })
 
 test('explicit replacement forces only Desktop to rebuild under the same version', async () => {
@@ -389,9 +349,5 @@ test('explicit replacement forces only Desktop to rebuild under the same version
   const plan = await createBuildPlan({ dryRun: false, probe, replaceExisting: true })
   assert.equal(plan.software.needed, true)
   assert.equal(plan.software.replaceExisting, true)
-  assert.equal(
-    plan.plugins.every(({ needed }) => !needed),
-    true
-  )
   assert.equal(parseArguments(['--dry-run', '--replace-existing']).replaceExisting, true)
 })

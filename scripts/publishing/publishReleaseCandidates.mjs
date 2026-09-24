@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-// 用途：把已构建的软件安装包和插件归档幂等上传为私有 GitHub prerelease 候选，并生成 Cloud 导入清单。
+// 用途：把已构建的软件安装包幂等上传为私有 GitHub prerelease 候选，并生成 Cloud 导入清单。
 import { createHash, createPrivateKey, sign as signBytes } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { getResourcePluginCatalog } from '../build/resourcePluginCatalog.mjs'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -15,7 +14,6 @@ const DEFAULT_INSTALLERS_DIRECTORY = resolveGeneratedPath(
   'releaseCandidates',
   'installers'
 )
-const DEFAULT_PLUGINS_DIRECTORY = resolveGeneratedPath(repoRoot, 'releaseCandidates', 'plugins')
 const DEFAULT_CATALOG_PATH = resolveGeneratedPath(
   repoRoot,
   'releaseMetadata',
@@ -27,7 +25,6 @@ const CANDIDATE_MANIFEST_SCHEMA_VERSION = 1
 const CATALOG_SCHEMA_VERSION = 2
 const STAGED_MANIFEST_SCHEMA_VERSION = 1
 const ALLOWED_CHANNELS = new Set(['stable', 'beta', 'canary'])
-const ALLOWED_KINDS = new Set(['all', 'software', 'plugins'])
 const ALLOWED_SIGNATURE_STATUSES = new Set(['unsigned', 'signed', 'notarized', 'verified'])
 const PLATFORM_KEY_PATTERN = /^(darwin|win32|linux)-(arm64|x64)$/u
 const NATIVE_PLATFORM_KEYS = ['darwin-arm64', 'win32-x64', 'linux-x64']
@@ -47,16 +44,13 @@ function parseArguments(argv) {
     sourceCommit: process.env.GITHUB_SHA ?? '',
     sourceRepository: process.env.GITHUB_REPOSITORY ?? '',
     installersDirectory: DEFAULT_INSTALLERS_DIRECTORY,
-    pluginsDirectory: DEFAULT_PLUGINS_DIRECTORY,
     catalogPath: DEFAULT_CATALOG_PATH,
     attestationsPath: '',
     channel: 'stable',
-    kind: 'all',
     dryRun: false,
     replaceExisting: false,
     finalizeStaged: false,
     stagePlatform: '',
-    pluginIds: [],
     requiredStagedPlatforms: [],
   }
 
@@ -95,9 +89,6 @@ function parseArguments(argv) {
       case '--installers-dir':
         options.installersDirectory = resolve(value)
         break
-      case '--plugins-dir':
-        options.pluginsDirectory = resolve(value)
-        break
       case '--catalog':
         options.catalogPath = resolve(value)
         break
@@ -107,14 +98,8 @@ function parseArguments(argv) {
       case '--channel':
         options.channel = value
         break
-      case '--kind':
-        options.kind = value
-        break
       case '--stage-platform':
         options.stagePlatform = value
-        break
-      case '--plugin-id':
-        options.pluginIds.push(value)
         break
       case '--require-staged-platform':
         options.requiredStagedPlatforms.push(value)
@@ -126,9 +111,6 @@ function parseArguments(argv) {
 
   if (!ALLOWED_CHANNELS.has(options.channel)) {
     throw new Error(`--channel 只支持 ${[...ALLOWED_CHANNELS].join(' / ')}`)
-  }
-  if (!ALLOWED_KINDS.has(options.kind)) {
-    throw new Error(`--kind 只支持 ${[...ALLOWED_KINDS].join(' / ')}`)
   }
   for (const platformKey of options.requiredStagedPlatforms) {
     if (!PLATFORM_KEY_PATTERN.test(platformKey)) {
@@ -146,11 +128,6 @@ function parseArguments(argv) {
   }
   if (options.finalizeStaged && options.dryRun) {
     throw new Error('--finalize-staged 需要读取远端 staged 资产，不能与 --dry-run 同时使用')
-  }
-  for (const pluginId of options.pluginIds) {
-    if (!/^[a-z0-9][a-z0-9_-]*$/u.test(pluginId)) {
-      throw new Error(`--plugin-id 无效：${pluginId}`)
-    }
   }
   if (options.repository && !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u.test(options.repository)) {
     throw new Error('目标仓库必须使用 owner/repository 格式')
@@ -170,16 +147,13 @@ VelarOS 私有 Release 候选上传器
   --dry-run                 只生成本地计划，不访问或修改 GitHub
   --repository OWNER/REPO  公开发行仓库（也可用 VELAROS_RELEASE_REPOSITORY）
   --installers-dir PATH    三个平台安装包目录
-  --plugins-dir PATH       合并后的 artifacts/plugins 目录
   --catalog PATH           Cloud 候选导入 JSON 输出路径
   --attestations PATH      签名/公证验证步骤生成的 JSON；默认所有可执行产物为 unsigned
   --channel CHANNEL        stable / beta / canary，默认 stable
-  --kind KIND              all / software / plugins，默认 all
-  --replace-existing       显式替换同版本 Desktop 资产；默认仍禁止覆盖，且不支持插件
+  --replace-existing       显式替换同版本 Desktop 资产；默认仍禁止覆盖
   --stage-platform PLATFORM-ARCH
                            只上传当前原生平台资产和 staged 清单，不生成完整候选
   --finalize-staged        不读取本地产物；未指定必需平台时合并已就绪的平台
-  --plugin-id ID           staged 汇总时只处理指定插件；可重复指定
   --require-staged-platform PLATFORM-ARCH
                            合并并校验已由目标平台上传的 staged 资产；可重复指定
   --source-commit SHA      源提交（CI 默认 GITHUB_SHA）
@@ -379,7 +353,6 @@ async function createArtifact({
   platform,
   arch,
   kind,
-  pluginId,
   version,
   artifactRole,
   format,
@@ -391,7 +364,6 @@ async function createArtifact({
     platform,
     arch,
     kind,
-    ...(pluginId ? { pluginId } : {}),
     version,
     artifactRole,
     format,
@@ -453,106 +425,15 @@ async function buildSoftwarePlan({ installersDirectory, version, channel }) {
   }
 }
 
-async function buildPluginPlans({ pluginsDirectory, channel }) {
-  const manifestPath = join(pluginsDirectory, 'manifest.json')
-  if (!(await pathExists(manifestPath))) throw new Error(`插件 manifest 不存在：${manifestPath}`)
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
-  if (!manifest.plugins || typeof manifest.plugins !== 'object') {
-    throw new Error(`插件 manifest 结构无效：${manifestPath}`)
+function buildStagedOnlyPlan({ desktopVersion, channel }) {
+  return {
+    kind: 'software',
+    version: desktopVersion,
+    channel,
+    tag: `desktop-v${desktopVersion}`,
+    title: `VelarOS Desktop v${desktopVersion} candidate`,
+    artifacts: [],
   }
-
-  const plans = []
-  for (const [pluginId, entry] of Object.entries(manifest.plugins).sort(([left], [right]) =>
-    left.localeCompare(right)
-  )) {
-    if (!/^[a-z0-9][a-z0-9_-]*$/u.test(pluginId)) throw new Error(`插件 id 无效：${pluginId}`)
-    const version = validateVersion(entry?.version, `插件 ${pluginId}`)
-    const artifacts = []
-    for (const [platformKey, platformArtifact] of Object.entries(entry.platforms ?? {}).sort(
-      ([left], [right]) => left.localeCompare(right)
-    )) {
-      const { platform, arch } = splitPlatformKey(platformKey)
-      const fileName = platformArtifact?.file
-      if (typeof fileName !== 'string' || basename(fileName) !== fileName) {
-        throw new Error(`插件 ${pluginId}/${platformKey} 文件名无效`)
-      }
-      if (!fileName.includes(version)) {
-        throw new Error(`插件 ${pluginId}/${platformKey} 产物名未包含版本 ${version}`)
-      }
-      const artifact = await createArtifact({
-        path: join(pluginsDirectory, fileName),
-        fileName,
-        platform,
-        arch,
-        kind: 'plugin',
-        pluginId,
-        version,
-        artifactRole: 'plugin-package',
-        format: 'tar.gz',
-      })
-      if (
-        artifact.sha256 !== platformArtifact.sha256 ||
-        artifact.sizeBytes !== platformArtifact.size
-      ) {
-        throw new Error(`插件 ${pluginId}/${platformKey} 与 manifest 的哈希或大小不一致`)
-      }
-      artifacts.push(artifact)
-    }
-    if (artifacts.length === 0) throw new Error(`插件 ${pluginId} 没有任何平台产物`)
-    plans.push({
-      kind: 'plugin',
-      pluginId,
-      version,
-      channel,
-      tag: `plugin-${pluginId}-v${version}`,
-      title: `VelarOS ${pluginId} plugin v${version} candidate`,
-      artifacts,
-    })
-  }
-  if (plans.length === 0) throw new Error(`插件 manifest 为空：${manifestPath}`)
-  return plans
-}
-
-async function buildStagedOnlyPlans({ kind, desktopVersion, channel, pluginIds = [] }) {
-  const plans = []
-  if (kind === 'all' || kind === 'software') {
-    plans.push({
-      kind: 'software',
-      version: desktopVersion,
-      channel,
-      tag: `desktop-v${desktopVersion}`,
-      title: `VelarOS Desktop v${desktopVersion} candidate`,
-      artifacts: [],
-    })
-  }
-
-  if (kind === 'all' || kind === 'plugins') {
-    const pluginCatalog = await getResourcePluginCatalog()
-    const requestedIds = new Set(pluginIds)
-    const selectedPlugins =
-      requestedIds.size === 0
-        ? pluginCatalog
-        : pluginCatalog.filter((plugin) => requestedIds.has(plugin.id))
-    const missingIds = [...requestedIds].filter(
-      (pluginId) => !selectedPlugins.some((plugin) => plugin.id === pluginId)
-    )
-    if (missingIds.length > 0) {
-      throw new Error(`未知资源插件：${missingIds.join(', ')}`)
-    }
-    for (const plugin of selectedPlugins) {
-      plans.push({
-        kind: 'plugin',
-        pluginId: plugin.id,
-        version: plugin.version,
-        channel,
-        tag: `plugin-${plugin.id}-v${plugin.version}`,
-        title: `VelarOS ${plugin.id} plugin v${plugin.version} candidate`,
-        artifacts: [],
-      })
-    }
-  }
-
-  return plans
 }
 
 function buildCandidateReleaseManifest(plan) {
@@ -560,13 +441,11 @@ function buildCandidateReleaseManifest(plan) {
     schemaVersion: CANDIDATE_MANIFEST_SCHEMA_VERSION,
     state: 'candidate',
     kind: plan.kind,
-    ...(plan.pluginId ? { pluginId: plan.pluginId } : {}),
     version: plan.version,
     channel: plan.channel,
     ...(plan.releaseNote ? { releaseNotes: [plan.releaseNote] } : {}),
     artifacts: plan.artifacts.map((artifact) => ({
       kind: artifact.kind,
-      ...(artifact.pluginId ? { pluginId: artifact.pluginId } : {}),
       version: artifact.version,
       platform: artifact.platform,
       arch: artifact.arch,
@@ -581,46 +460,32 @@ function buildCandidateReleaseManifest(plan) {
 }
 
 function stagedManifestFileName(plan, platformKey) {
-  return plan.kind === 'software'
-    ? `staged-desktop-v${plan.version}-${platformKey}.json`
-    : `staged-plugin-${plan.pluginId}-v${plan.version}-${platformKey}.json`
+  return `staged-desktop-v${plan.version}-${platformKey}.json`
 }
 
 function isStagedManifestFileNameForPlan(plan, fileName) {
-  const prefix =
-    plan.kind === 'software'
-      ? `staged-desktop-v${plan.version}-`
-      : `staged-plugin-${plan.pluginId}-v${plan.version}-`
+  const prefix = `staged-desktop-v${plan.version}-`
   if (!fileName.startsWith(prefix) || !fileName.endsWith('.json')) return false
   return PLATFORM_KEY_PATTERN.test(fileName.slice(prefix.length, -'.json'.length))
 }
 
 function isCandidateManifestFileNameForPlan(plan, fileName) {
-  const prefix =
-    plan.kind === 'software'
-      ? `candidate-desktop-v${plan.version}-`
-      : `candidate-plugin-${plan.pluginId}-v${plan.version}-`
+  const prefix = `candidate-desktop-v${plan.version}-`
   return fileName.startsWith(prefix) && fileName.endsWith('.json')
 }
 
 function catalogManifestFileName(plan) {
-  return plan.kind === 'software'
-    ? `catalog-desktop-v${plan.version}-${plan.channel}.json`
-    : `catalog-plugin-${plan.pluginId}-v${plan.version}-${plan.channel}.json`
+  return `catalog-desktop-v${plan.version}-${plan.channel}.json`
 }
 
 function isCatalogManifestFileNameForPlan(plan, fileName) {
-  const prefix =
-    plan.kind === 'software'
-      ? `catalog-desktop-v${plan.version}-`
-      : `catalog-plugin-${plan.pluginId}-v${plan.version}-`
+  const prefix = `catalog-desktop-v${plan.version}-`
   return fileName.startsWith(prefix) && fileName.endsWith('.json')
 }
 
 function stagedArtifactRecord(artifact) {
   return {
     kind: artifact.kind,
-    ...(artifact.pluginId ? { pluginId: artifact.pluginId } : {}),
     version: artifact.version,
     platform: artifact.platform,
     arch: artifact.arch,
@@ -650,7 +515,6 @@ function buildStagedReleaseManifest(plan, platformKey, sourceCommit) {
     schemaVersion: STAGED_MANIFEST_SCHEMA_VERSION,
     state: 'staged',
     kind: plan.kind,
-    ...(plan.pluginId ? { pluginId: plan.pluginId } : {}),
     version: plan.version,
     channel: plan.channel,
     platform,
@@ -666,9 +530,6 @@ function artifactFromStagedRecord(record, plan, platformKey) {
   if (!record || typeof record !== 'object') throw new Error('staged 资产结构无效')
   if (record.kind !== plan.kind || record.version !== plan.version) {
     throw new Error(`${plan.tag}/${platformKey} staged 资产种类或版本不匹配`)
-  }
-  if ((record.pluginId ?? null) !== (plan.pluginId ?? null)) {
-    throw new Error(`${plan.tag}/${platformKey} staged 插件 id 不匹配`)
   }
   if (record.platform !== platform || record.arch !== arch) {
     throw new Error(`${plan.tag}/${platformKey} staged 资产平台不匹配`)
@@ -699,7 +560,6 @@ function artifactFromStagedRecord(record, plan, platformKey) {
     platform,
     arch,
     kind: plan.kind,
-    ...(plan.pluginId ? { pluginId: plan.pluginId } : {}),
     version: plan.version,
     artifactRole: record.artifactRole,
     format: record.format,
@@ -731,8 +591,6 @@ function allowedAttestationStatuses(artifact) {
     case 'yml':
     case 'blockmap':
       return new Set(['verified'])
-    case 'tar.gz':
-      return new Set(['signed', 'verified'])
     default:
       return new Set()
   }
@@ -772,20 +630,14 @@ function applyAttestations(plans, attestations) {
 }
 
 function candidateManifestFileName(plan) {
-  return plan.kind === 'software'
-    ? `candidate-desktop-v${plan.version}-${plan.channel}.json`
-    : `candidate-plugin-${plan.pluginId}-v${plan.version}-${plan.channel}.json`
+  return `candidate-desktop-v${plan.version}-${plan.channel}.json`
 }
 
 function allowedCandidateManifestFileNames(plan) {
-  if (plan.kind === 'software') return new Set([candidateManifestFileName(plan)])
-  return new Set(
-    [...ALLOWED_CHANNELS].map((channel) => candidateManifestFileName({ ...plan, channel }))
-  )
+  return new Set([candidateManifestFileName(plan)])
 }
 
 function assertSoftwareChannelCompatible(plan, remoteAssets) {
-  if (plan.kind !== 'software') return
   const expectedManifest = candidateManifestFileName(plan)
   const conflictingManifest = remoteAssets.find(
     (asset) =>
@@ -808,7 +660,6 @@ async function writeCandidateManifest(plan, directory) {
     platform: 'metadata',
     arch: 'any',
     kind: plan.kind,
-    pluginId: plan.pluginId,
     version: plan.version,
     artifactRole: 'candidate-manifest',
     format: 'json',
@@ -828,7 +679,6 @@ async function writeStagedManifest(plan, platformKey, sourceCommit, directory) {
     platform: 'metadata',
     arch: 'any',
     kind: plan.kind,
-    pluginId: plan.pluginId,
     version: plan.version,
     artifactRole: 'staged-manifest',
     format: 'json',
@@ -1084,7 +934,6 @@ function validateStagedManifest(manifest, plan, platformKey, sourceCommit) {
     manifest?.kind !== plan.kind ||
     manifest?.version !== plan.version ||
     (manifest?.channel !== undefined && manifest.channel !== plan.channel) ||
-    (manifest?.pluginId ?? null) !== (plan.pluginId ?? null) ||
     manifest?.platform !== platform ||
     manifest?.arch !== arch ||
     !Array.isArray(manifest?.artifacts) ||
@@ -1167,16 +1016,6 @@ async function hydratePlanFromStagedPlatforms({ plan, platformKeys, client, sour
       sourceCommit,
       required: true,
     })
-    if (plan.kind === 'plugin') {
-      for (const artifact of stagedArtifacts) {
-        if (artifact.format !== 'tar.gz') {
-          throw new Error(`${plan.tag}/${artifact.fileName} 插件候选必须使用 tar.gz 格式`)
-        }
-        // loadStagedArtifacts has matched the staged manifest to the immutable
-        // GitHub asset and verified its bytes against the recorded SHA-256.
-        artifact.signatureStatus = 'verified'
-      }
-    }
     mergeStagedArtifacts(plan, stagedArtifacts)
   }
   return plan
@@ -1194,14 +1033,6 @@ async function hydratePlanFromAvailableStagedPlatforms({ plan, client, sourceCom
     })
     if (!stagedArtifacts) continue
     available.push(platformKey)
-    if (plan.kind === 'plugin') {
-      for (const artifact of stagedArtifacts) {
-        if (artifact.format !== 'tar.gz') {
-          throw new Error(`${plan.tag}/${artifact.fileName} 插件候选必须使用 tar.gz 格式`)
-        }
-        artifact.signatureStatus = 'verified'
-      }
-    }
     mergeStagedArtifacts(plan, stagedArtifacts)
   }
   if (available.length === 0) throw new Error(`${plan.tag} 没有任何已就绪的平台 staged 清单`)
@@ -1440,8 +1271,7 @@ function buildCloudImportCatalog(
         if (!assetId) throw new Error('无法为未上传的 dry-run 资产生成 Cloud 导入清单')
         return {
           kind: artifact.kind,
-          ...(artifact.kind === 'software' ? { softwareProduct: 'desktop' } : {}),
-          ...(artifact.pluginId ? { pluginId: artifact.pluginId } : {}),
+          softwareProduct: 'desktop',
           version: artifact.version,
           channel: plan.channel,
           platform: artifact.platform,
@@ -1487,7 +1317,6 @@ async function publishCloudImportCatalog({
     platform: 'metadata',
     arch: 'any',
     kind: result.plan.kind,
-    pluginId: result.plan.pluginId,
     version: result.plan.version,
     artifactRole: 'catalog',
     format: 'json',
@@ -1564,39 +1393,15 @@ async function run(options) {
       `触发标签 ${process.env.GITHUB_REF_NAME} 与 package.json 版本 v${desktopVersion} 不一致`
     )
   }
-  const plans = options.finalizeStaged
-    ? await buildStagedOnlyPlans({
-        kind: options.kind,
-        desktopVersion,
-        channel: options.channel,
-        pluginIds: options.pluginIds,
-      })
-    : []
-  if (!options.finalizeStaged && (options.kind === 'all' || options.kind === 'software')) {
-    plans.push(
-      await buildSoftwarePlan({
+  const plan = options.finalizeStaged
+    ? buildStagedOnlyPlan({ desktopVersion, channel: options.channel })
+    : await buildSoftwarePlan({
         installersDirectory: options.installersDirectory,
         version: desktopVersion,
         channel: options.channel,
       })
-    )
-  }
-  if (!options.finalizeStaged && (options.kind === 'all' || options.kind === 'plugins')) {
-    plans.push(
-      ...(await buildPluginPlans({
-        pluginsDirectory: options.pluginsDirectory,
-        channel: options.channel,
-      }))
-    )
-  }
-  if (options.replaceExisting && plans.some((plan) => plan.kind !== 'software')) {
-    throw new Error('--replace-existing 只允许用于 --kind software，插件版本仍保持不可变')
-  }
-  for (const plan of plans) {
-    if (plan.kind === 'software') {
-      plan.releaseNote = await loadDesktopReleaseNote(plan.version)
-    }
-  }
+  plan.releaseNote = await loadDesktopReleaseNote(plan.version)
+  const plans = [plan]
 
   const attestations = options.attestationsPath
     ? JSON.parse(await readFile(options.attestationsPath, 'utf8'))
@@ -1721,10 +1526,9 @@ export {
   applyAttestations,
   buildCandidateReleaseManifest,
   buildCloudImportCatalog,
-  buildPluginPlans,
   buildSoftwarePlan,
   buildStagedReleaseManifest,
-  buildStagedOnlyPlans,
+  buildStagedOnlyPlan,
   canonicalJson,
   GitHubReleaseClient,
   hydratePlanFromStagedPlatforms,

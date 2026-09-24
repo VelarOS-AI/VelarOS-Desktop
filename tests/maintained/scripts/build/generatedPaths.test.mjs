@@ -13,7 +13,6 @@ test('keeps every repository-generated directory under three root groups', () =>
     workspaceState: '.velaros/workspace',
     electron: 'build/electron',
     buildCache: 'build/cache',
-    plugins: 'artifacts/plugins',
     releaseMetadata: 'artifacts/release-metadata',
     skills: 'artifacts/skills',
     mods: 'artifacts/mods',

@@ -58,14 +58,9 @@ files:
   - '!**/*.mts'
   - '!**/*.cts'
   - '!**/*.tsbuildinfo'
-  # codegraph 平台包不进主程序 node_modules：正式包只从用户已安装的资源插件目录解析，
-  # 避免把同一套二进制同时塞进 Desktop 与独立插件 Release。
-  - '!node_modules/@colbymchenry/**'
   # 原生 ESM 平台包、其依赖及包内资源由生产依赖图交付；afterPack 校验实际 import 与资源闭包。
   # Desktop IPC 已内联，仅排除本仓 workspace 原包。
   - '!node_modules/@velaros/**'
-  - '!node_modules/@anthropic-ai/claude-agent-sdk/**'
-  - '!node_modules/@openai/codex*/**'
   - '!node_modules/@huggingface/transformers/**'
   - '!node_modules/onnxruntime-*/**'
   # pdfjs 内嵌的 @napi-rs/canvas(0.1.100,~25M skia)不打包：本项目只用 pdfjs 提取文本、

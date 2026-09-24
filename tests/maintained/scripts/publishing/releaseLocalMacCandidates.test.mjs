@@ -156,12 +156,10 @@ test('stages only darwin-arm64 software and finalizes its catalog locally', asyn
   )
 
   assert.equal(result.stage.softwareBuilt, true)
-  assert.equal(calls[0].options.kind, 'software')
   assert.equal(calls[0].options.dryRun, false)
   assert.equal(calls[0].options.catalogVerification.currentKeyId, 'release-test-local')
   assert.equal(calls[1].command, 'node')
   assert.ok(calls[1].args.includes('--finalize-staged'))
-  assert.ok(calls[1].args.includes('software'))
   assert.equal(
     calls[1].args.some((argument) => argument.includes('workflow')),
     false
