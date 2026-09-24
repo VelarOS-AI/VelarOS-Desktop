@@ -51,6 +51,7 @@ import {
   syncSelectedWorkspaceContextForSpace,
 } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
+import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { hasDesktopHtmlArtifactPromptFeature } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import {
@@ -428,6 +429,7 @@ export function useChatGatewayBridges({
   ensureSessionWorkspacePayloadsHydrated,
 }: UseChatGatewayBridgesOptions): void {
   const isDiskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
+  const accountStatus = useCloudAccount().state.status
 
   /**
    * hook 可见性操作(focus/send/screenshot/approve…)的会话选中:主进程窗口前置后发来
@@ -534,20 +536,25 @@ export function useChatGatewayBridges({
             undefined /* arch-guard:silent-catch-ok 探活 pong 尽力回发，失败即视作桥不活，由主进程超时判定 */
         )
     })
-    // 订阅挂上后上报就绪：主进程冷启动窗口投递 hook 任务前会等待该信号，
-    // 避免事件早于水合到达被静默丢弃。
-    void rendererIpc.chat
-      .hookBridgeReady()
-      .catch(
-        () =>
-          undefined /* arch-guard:silent-catch-ok 就绪信号尽力上报，失败时主进程按未就绪超时兜底 */
-      )
     return () => {
       unsubscribe()
       unsubscribeFocus()
       unsubscribePing()
     }
   }, [handleHookFocusSession, handleHookSendTask, isDiskSessionHydrated])
+
+  // 订阅挂上后上报就绪：主进程冷启动窗口投递 hook 任务前会等待该信号，避免事件早于水合到达被静默丢弃。
+  // 就绪登记跟着登录会话走（未登录时主进程拒绝登记、退出登录时清空），所以登录态每变一次都重报一次；
+  // accountStatus 只作触发条件。
+  useEffect(() => {
+    if (!isDiskSessionHydrated) return
+    void rendererIpc.chat
+      .hookBridgeReady()
+      .catch(
+        () =>
+          undefined /* arch-guard:silent-catch-ok 就绪信号尽力上报；未登录时主进程拒绝，登录后这里会重报 */
+      )
+  }, [isDiskSessionHydrated, accountStatus])
 
   useEffect(() => {
     if (!isDiskSessionHydrated) return
