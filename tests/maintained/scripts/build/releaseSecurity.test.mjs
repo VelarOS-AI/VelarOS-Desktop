@@ -389,6 +389,15 @@ test('packages native ESM imports, transitive platform dependencies, tokenizer a
   assert.doesNotMatch(config, /!node_modules\/gpt-tokenizer\/\*\*/u)
 })
 
+test('leaves the ScriptAct module imports in templates to the script runtime', async () => {
+  const f = await esmArchiveFixture()
+  f.archive.set(
+    '/node_modules/@velaros-ai/velaros/runtime/template.js',
+    "import { ask } from 'velaros:interaction'\nimport { run } from 'velaros'\nexport default [ask, run]"
+  )
+  assert.equal(f.check(), 2)
+})
+
 test('rejects missing external package resources even when its main entry is present', async () => {
   const f = await esmArchiveFixture()
   f.archive.delete('/node_modules/@velaros-ai/velaros/runtime/requirements.txt')

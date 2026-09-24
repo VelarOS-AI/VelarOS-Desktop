@@ -12,6 +12,11 @@ const HostModules = new Set([
 const SourceOnly = /(?:\.map|\.d\.[cm]?ts|\.tsx?|\.mts|\.cts|\.tsbuildinfo|\.pyc|\.pyo)$/iu
 const CodeFile = /\.[cm]?js$/iu
 
+/** ScriptAct 模版里的 `velaros` / `velaros:*` 由脚本运行时注入，不是 Node 依赖，不在 asar 里。 */
+function isScriptRuntimeModule(specifier) {
+  return specifier === 'velaros' || specifier.startsWith('velaros:')
+}
+
 /** 从包自己的查找路径解析依赖，保留 workspace 链接的实际版本身份。 */
 function installedPackage(name, parent) {
   const lookup = createRequire(join(parent, 'package.json')).resolve.paths(name) ?? []
@@ -152,7 +157,7 @@ export function assertExternalEsmArchive({ root, entries, read }) {
     return path
   }
   const resolveImport = (specifier, origin) => {
-    if (HostModules.has(specifier)) return
+    if (HostModules.has(specifier) || isScriptRuntimeModule(specifier)) return
     if (specifier.startsWith('.'))
       return requireFile(posix.resolve(posix.dirname(origin), specifier), origin, specifier)
     if (specifier.startsWith('#')) {
