@@ -1,4 +1,4 @@
-import type { StreamStatePayload } from '@velaros/ipc/protocol'
+import { isRunGuidanceMessage, type StreamStatePayload } from '@velaros/ipc/protocol'
 
 import type { ChatSession } from '@hooks/chat'
 
@@ -24,13 +24,15 @@ function reduceStreamStateToSession(
 ): ChatStreamSessionUpdateResult {
   switch (payload.kind) {
     case 'input-applied': {
-      const found = session.messages.some((message) => message.id === payload.inputId)
+      const target = session.messages.find((message) => message.id === payload.inputId)
+      // 运行中补充的消息被纳入才标「已纳入」；一轮的首条输入本来就属于这一轮，不加状态。
+      if (target && !isRunGuidanceMessage(target)) return { session }
       return {
         session: {
           ...session,
           messages: session.messages.map((message) => message.id === payload.inputId
             ? { ...message, guidanceStatus: 'applied' } : message),
-          runtime: found ? session.runtime : {
+          runtime: target ? session.runtime : {
             ...session.runtime,
             unmatchedAppliedInputIds: [...new Set([...(session.runtime.unmatchedAppliedInputIds ?? []), payload.inputId])],
           },

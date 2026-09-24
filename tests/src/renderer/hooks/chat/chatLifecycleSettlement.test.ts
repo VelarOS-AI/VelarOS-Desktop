@@ -40,6 +40,15 @@ void test('accepted guidance is adopted only after its matching runtime receipt'
   assert.equal(projectProductConversationMessageForUi(applied.messages.at(-1)!).guidanceStatus, 'applied')
 })
 
+void test('the input that starts a run is not labelled as adopted guidance', () => {
+  const session = running()
+  const request = { ...session.messages[0]!, conversationKind: 'turn-input' as const }
+  const started = { ...session, messages: [request, ...session.messages.slice(1)] }
+  const applied = applyStreamStateToSession(started, { kind: 'input-applied', inputId: 'request' }).session
+  assert.equal(applied.messages[0]?.guidanceStatus, undefined)
+  assert.deepEqual(applied.runtime.unmatchedAppliedInputIds ?? [], [])
+})
+
 void test('adoption arriving before acceptance is retained and consumed exactly once by message identity', () => {
   const early = applyStreamStateToSession(running(), { kind: 'input-applied', inputId: 'guidance' }).session
   const accepted = applyGuidanceAcceptedToSession(early, message('guidance'))
