@@ -341,17 +341,9 @@ export const rendererIpc = {
     onAppResourcePluginsChanged: (listener) =>
       onIpc(IpcChannel.System_AppResourcePluginsChanged, listener),
     onConfigChangedExternally: (listener) => onIpc(IpcChannel.Config_ChangedExternally, listener),
-    getMemoryStoreOverview: () => invokeIpc(IpcChannel.Memory_GetStoreOverview),
-    getMemoryTreeDiagnostics: () => invokeIpc(IpcChannel.Memory_GetTreeDiagnostics),
-    consolidateMemoryNow: () => invokeIpc(IpcChannel.Memory_ConsolidateNow),
-    rebuildMemoryDerivedIndexes: () => invokeIpc(IpcChannel.Memory_RebuildDerivedIndexes),
-    excludeSessionFromMemory: (sessionId) => invokeIpc(IpcChannel.Memory_ExcludeSession, sessionId),
-    getSessionMemoryCapture: (sessionId) =>
-      invokeIpc(IpcChannel.Memory_GetSessionCapture, sessionId),
-    setSessionMemoryCapture: (sessionId, override) =>
-      invokeIpc(IpcChannel.Memory_SetSessionCapture, sessionId, override),
-    onSessionMemoryCaptureChanged: (listener) =>
-      onIpc(IpcChannel.Memory_SessionCaptureChanged, listener),
+    listMemoryScopes: () => invokeIpc(IpcChannel.Memory_ListScopes),
+    listMemoryEntries: (scope) => invokeIpc(IpcChannel.Memory_ListEntries, { scope }),
+    removeMemoryEntry: (scope, id) => invokeIpc(IpcChannel.Memory_RemoveEntry, { scope, id }),
     listProviderModels: (request) => invokeIpc(IpcChannel.Model_ListProviderModels, request),
     validateProviderRuntime: (request) =>
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),

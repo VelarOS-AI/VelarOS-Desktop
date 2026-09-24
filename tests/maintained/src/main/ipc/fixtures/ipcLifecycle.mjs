@@ -832,8 +832,8 @@ if (process.argv[2] === 'desktop-domains') {
     }),
     window((channel, payload) => sent.push([channel, payload])),
   ]
-  typedIpc.renderer.broadcast(IpcChannel.Memory_SessionCaptureChanged, { sessionId: 'session' })
-  assert.deepEqual(sent, [[IpcChannel.Memory_SessionCaptureChanged, { sessionId: 'session' }]])
+  typedIpc.renderer.broadcast(IpcChannel.Chat_WorkingNotesChanged, { sessionId: 'session' })
+  assert.deepEqual(sent, [[IpcChannel.Chat_WorkingNotesChanged, { sessionId: 'session' }]])
 }
 if (process.argv[2] === 'project-files') {
   const { createProjectFilesIpc } = await import(
@@ -1076,5 +1076,47 @@ if (process.argv[2] === 'background-tasks') {
   release()
   assert.equal(handlers.size, 0)
   assert.equal(listener, undefined)
+}
+if (process.argv[2] === 'memory') {
+  const { createMemoryIpc } = await import(
+    resolve(root, 'src/main/platform/adapters/ipc/MemoryIpc.ts')
+  )
+  const calls = []
+  const memory = {
+    listScopes: async () => {
+      calls.push(['scopes'])
+      return [{ scope: 'system', count: 1, updatedAt: '2026-09-24T00:00:00.000Z' }]
+    },
+    listEntries: async (scope) => {
+      calls.push(['entries', scope])
+      return []
+    },
+    removeEntry: async (scope, id) => {
+      calls.push(['remove', scope, id])
+      return { removed: true }
+    },
+  }
+  const release = createIpcRegistry({ adapters: [createMemoryIpc(memory)] }).register()
+  assert.deepEqual(
+    [...handlers.keys()].sort(),
+    ['Memory_ListEntries', 'Memory_ListScopes', 'Memory_RemoveEntry']
+      .map((name) => IpcChannel[name])
+      .sort()
+  )
+  assert.equal((await handlers.get(IpcChannel.Memory_ListScopes)(trusted)).ok, true)
+  await handlers.get(IpcChannel.Memory_ListEntries)(trusted, { scope: 'system' })
+  const removed = await handlers.get(IpcChannel.Memory_RemoveEntry)(trusted, {
+    scope: 'system',
+    id: 'reply-style',
+  })
+  assert.deepEqual(removed, { ok: true, data: { removed: true } })
+  // 缺了作用域或 id 的请求在参数校验就被拦下，碰不到记忆库。
+  const missingId = await handlers.get(IpcChannel.Memory_RemoveEntry)(trusted, { scope: 'system' })
+  assert.equal(missingId.ok, false)
+  const untrusted = await handlers.get(IpcChannel.Memory_ListScopes)(event('https://evil.example'))
+  assert.equal(untrusted.ok, false)
+  assert.deepEqual(calls, [['scopes'], ['entries', 'system'], ['remove', 'system', 'reply-style']])
+  release()
+  assert.equal(handlers.size, 0)
 }
 process.stdout.write('IPC lifecycle verified\n')

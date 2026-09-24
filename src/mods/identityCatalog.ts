@@ -31,10 +31,11 @@ export const DesktopOfficialModIds = Object.freeze([
  * 之后把它的身份加进这里，它的页面、舞台、设置与空间才会出现；没接回的一律不显示，免得界面
  * 调用已经断开的通道。
  *
- * Project：文件树、预览、搜索与选择/新建项目目录已接回；Git 与改动撤回还没有，界面上对应的
- * 操作会如实报错。
+ * Project：文件树、预览、搜索、Git 状态装饰与选择/新建项目目录已接回；改动撤回还没有，界面上
+ * 对应的操作会如实报错。
+ * Memory：长期记忆（Platform ADR 0010）的开关与浏览、删除。
  */
-const DesktopConnectedModIds: ReadonlySet<string> = new Set<string>([ProjectModId])
+const DesktopConnectedModIds: ReadonlySet<string> = new Set<string>([ProjectModId, MemoryModId])
 
 export function isDesktopModConnected(modId: string): boolean {
   return DesktopConnectedModIds.has(modId)

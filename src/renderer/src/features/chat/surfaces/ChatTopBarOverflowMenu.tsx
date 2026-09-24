@@ -1,15 +1,8 @@
 import { type ReactElement, useState } from 'react'
-import {
-  CheckIcon,
-  DotsThreeIcon,
-  HardDrivesIcon,
-  TerminalWindowIcon,
-  WrenchIcon,
-} from '@phosphor-icons/react'
+import { DotsThreeIcon, TerminalWindowIcon, WrenchIcon } from '@phosphor-icons/react'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 
-import { useSessionMemoryCapture } from '@hooks/settings/useSessionMemoryCapture'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 
@@ -23,7 +16,7 @@ import styles from '@/styles/features/chat/ChatTopBarControls.module.css'
 
 interface ChatTopBarOverflowMenuProps {
   sessionId: string
-  /** 会话是否已经开始：没开始的会话不提供会话级自动记忆开关，也没有指令可看。 */
+  /** 会话是否已经开始：没开始的会话没有指令可看。 */
   sessionStarted: boolean
   /** 当前空间是否有 Velar 侧的工作区指令（外部引擎空间没有）。 */
   workspaceToolsSupported: boolean
@@ -34,11 +27,8 @@ interface ChatTopBarOverflowMenuProps {
 /**
  * 聊天页右上角的「⋯」溢出菜单 —— **低频开关的唯一收纳处**。
  *
- * 顶栏右侧原来是一排平铺图标：舞台按钮之外还挂着指令记账本、调试面板扳手，
- * 会话级自动记忆开关也与舞台布局无关。这些低频入口统一收进一个菜单，顶栏只留高频的舞台控制；
- * 这里的记忆项只控制之后是否自动记忆，不承担删除既有记忆的职责。
- *
- * 菜单项全空时整个按钮不渲染——一个点开只有空面板的「⋯」比没有更坏。
+ * 顶栏右侧原来是一排平铺图标：舞台按钮之外还挂着指令记账本、调试面板扳手。这些低频入口统一收进
+ * 一个菜单，顶栏只留高频的舞台控制。长期记忆的开关与浏览在设置页，不在这里。
  */
 export function ChatTopBarOverflowMenu({
   sessionId,
@@ -50,9 +40,7 @@ export function ChatTopBarOverflowMenu({
   const { t } = useStableGlobalMessageTranslate()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const commandConsoleOpen = useChatCommandConsoleOpen()
-  const memoryCapture = useSessionMemoryCapture(sessionId)
   const [open, setOpen] = useState(false)
-  const showMemoryItem = !!sessionId
   const showWorkspaceItems = sessionStarted && workspaceToolsSupported
   const showDebugItem = debugFeaturesEnabled && !!onToggleDebugPane
 
@@ -89,26 +77,6 @@ export function ChatTopBarOverflowMenu({
         className={styles.overflowPanel}
       >
         <nav className={styles.overflowMenuList} aria-label={menuLabel}>
-          {showMemoryItem && (
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={memoryCapture.state?.enabled ?? true}
-              disabled={memoryCapture.pending || !memoryCapture.state}
-              onClick={() => void memoryCapture.setEnabled(!(memoryCapture.state?.enabled ?? true))}
-            >
-              <HardDrivesIcon size={17} />
-              <span>{t('chat.sessionMemoryCapture')}</span>
-              <span
-                className={styles.overflowCheck}
-                data-checked={memoryCapture.state?.enabled ?? true}
-                aria-hidden="true"
-              >
-                {(memoryCapture.state?.enabled ?? true) && <CheckIcon size={12} weight="bold" />}
-              </span>
-            </button>
-          )}
-          {showMemoryItem && memoryCapture.error && <p role="alert">{memoryCapture.error}</p>}
           {showWorkspaceItems && <WorkspaceNotebook sessionId={sessionId} />}
           <button
             type="button"

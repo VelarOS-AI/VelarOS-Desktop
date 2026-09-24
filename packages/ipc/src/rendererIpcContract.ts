@@ -38,7 +38,11 @@ import type { BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult } from '
 import type { BrowserCaptureScreenshotOptions, BrowserNavigationHistoryRestore, BrowserPageNavigationOptions, BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserViewportOptions, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
 import type { BrowserRecipeDryRunSummary, BrowserRecipeSkeletonPreview, BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
 import type { Result } from '@velaros-ai/core/result'
-import type { MemoryDreamRunResult as MemoryTreeDreamRunSummary, MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot } from './desktopMemoryContracts'
+import type {
+  MemoryEntry,
+  MemoryRemoved,
+  MemoryScopeSummary,
+} from '@velaros-ai/velaros/memory/contracts'
 import type {
   ListProviderModelsRequest,
   ModelPricingCatalog,
@@ -132,9 +136,6 @@ import type {
   FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
-  MemoryDerivedIndexRebuildSummary,
-  MemorySessionExclusionSummary,
-  MemoryStoreOverview,
   MicrophonePermissionStatus,
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
@@ -146,7 +147,6 @@ import type {
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
   ScreenRecordingPermissionStatus,
-  SessionMemoryCaptureState,
   SystemBackgroundTasksChangedEvent,
   SystemConfig,
   SystemLocalAttachmentFileRequest,
@@ -397,23 +397,10 @@ export interface RendererIpcMethodTable {
   generateScheduleRule: (input: GenerateScheduleRuleInput) => Promise<Result<GeneratedScheduleRule>>
   onScheduledTasksChanged: (cb: (event: ScheduledTasksChangedEvent) => void) => () => void
 
-  // 记忆（后端无关的诊断读数在前；后面三个是按后端能力才亮的动作）
-  getMemoryStoreOverview: () => Promise<Result<MemoryStoreOverview>>
-  /** 树档专属读数（概念/经历/关系/树节点）。只在树档是当前权威层时才该被读。 */
-  getMemoryTreeDiagnostics: () => Promise<Result<MemoryTreeDiagnosticsSnapshot>>
-  /** 立即整理（`dream` 动词）；后端没有整理管线时界面不该给这个按钮。 */
-  consolidateMemoryNow: () => Promise<Result<MemoryTreeDreamRunSummary>>
-  rebuildMemoryDerivedIndexes: () => Promise<Result<readonly MemoryDerivedIndexRebuildSummary[]>>
-  /** 会话级排除（`govern` 动词）；后端不支持时回 supported: false，不抛错。 */
-  excludeSessionFromMemory: (sessionId: string) => Promise<Result<MemorySessionExclusionSummary>>
-  /** 单条会话的「自动记忆」状态：全局开关 × 会话覆盖。 */
-  getSessionMemoryCapture: (sessionId: string) => Promise<Result<SessionMemoryCaptureState>>
-  /** 写会话覆盖；`null` = 撤销覆盖，跟回全局。 */
-  setSessionMemoryCapture: (
-    sessionId: string,
-    override: Nullable<boolean>
-  ) => Promise<Result<SessionMemoryCaptureState>>
-  onSessionMemoryCaptureChanged: (listener: (event: { sessionId: string }) => void) => () => void
+  // 长期记忆：有记忆的作用域、作用域里的条目、删一条
+  listMemoryScopes: () => Promise<Result<MemoryScopeSummary[]>>
+  listMemoryEntries: (scope: string) => Promise<Result<MemoryEntry[]>>
+  removeMemoryEntry: (scope: string, id: string) => Promise<Result<MemoryRemoved>>
 
   // Models
   listProviderModels: (request: ListProviderModelsRequest) => Promise<Result<ProviderModelCatalog>>
@@ -783,14 +770,9 @@ export interface RendererIpcApi {
     | 'setAppResourcePluginEnabled'
     | 'onAppResourcePluginsChanged'
     | 'onConfigChangedExternally'
-    | 'getMemoryStoreOverview'
-    | 'getMemoryTreeDiagnostics'
-    | 'consolidateMemoryNow'
-    | 'rebuildMemoryDerivedIndexes'
-    | 'excludeSessionFromMemory'
-    | 'getSessionMemoryCapture'
-    | 'setSessionMemoryCapture'
-    | 'onSessionMemoryCaptureChanged'
+    | 'listMemoryScopes'
+    | 'listMemoryEntries'
+    | 'removeMemoryEntry'
     | 'listProviderModels'
     | 'validateProviderRuntime'
     | 'openMicrophoneSettings'

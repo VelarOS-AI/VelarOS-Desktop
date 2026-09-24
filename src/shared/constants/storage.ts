@@ -52,17 +52,10 @@ export const StoragePaths = {
   /** Kernel module 的宿主管理状态；每个 module 一库，绝不并入全局记忆或业务表。 */
   KERNEL_MODULE_STATE_DIR: 'kernel-state',
   /**
-   * 记忆权威层（`memory-files`）的全局面根目录。
-   *
-   * 里面是 `MEMORY.md` 索引 + `entries/*.md` 正文——**人可读、可手改、可 diff**，这正是
-   * 权威层选文件的理由（§九 9.1）。与 {@link MEMORY_DERIVED_INDEX_DIR} 分开摆：那一格删了
-   * 只是丢加速器，这一格是用户资产。
+   * 长期记忆库：一个作用域一个子目录，一条记忆一个 Markdown 文件，人可读、可手改。
+   * 旧版记忆住在 `memory/`（`MEMORY.md` 加 `entries/`），留在原处、不迁移，所以新库另起一个目录。
    */
-  MEMORY_DIR: 'memory',
-  /** 站点面记忆的容器（每个 origin 一个子目录）；住在全局面根下，便于用户一处翻阅。 */
-  MEMORY_SITE_SCOPES_DIR: 'sites',
-  /** 记忆派生索引根目录：派生物独占一格，卸载 = 整目录可删，权威内容一个字节不碰。 */
-  MEMORY_DERIVED_INDEX_DIR: 'memory-derived-index',
+  LONG_TERM_MEMORY_DIR: 'long-term-memory',
   /** 驻留迁移事件日志（上下文治理 v2）：每会话一个 JSONL，可观测 + 离线重放的输入。 */
 } as const
 

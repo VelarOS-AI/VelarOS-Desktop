@@ -52,7 +52,7 @@ export function contextUsageFromProvider(input: {
   }
 }
 
-/** 按本次执行模式提供任务说明和回复语言。 */
+/** 按本次执行模式提供任务说明和回复语言，最后附上这一轮开始时的记忆索引。 */
 export function buildHostInstructions(options: ConversationHostInstructionOptions): string {
   const language = options.locale === 'en-US' ? 'English' : '简体中文'
   return [
@@ -67,6 +67,13 @@ export function buildHostInstructions(options: ConversationHostInstructionOption
       ? [
           '当前启用计划模式：先列出可验证的步骤，再按计划继续执行，随进展更新步骤状态。',
           '用工作笔记保存计划，稳定键为 plan；记录验收条件、当前进展和阻碍。',
+        ]
+      : []),
+    // 索引按作用域变，前面几行只随语言和模式变：放在最后，前缀缓存才留得住。
+    ...(options.memoryIndex
+      ? [
+          '下面是跨会话长期记忆的索引，取自这一轮开始时，本轮里新存或删掉的不会反映在这里：',
+          options.memoryIndex,
         ]
       : []),
   ].join('\n')

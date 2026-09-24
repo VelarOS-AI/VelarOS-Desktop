@@ -214,28 +214,6 @@ export function normalizeMemoryConfig(input: PersistedMemoryConfigInput): System
   const defaults = DefaultSystemConfig.memory
   return {
     enabled: isBoolean(input?.enabled) ? input.enabled : defaults.enabled,
-    backgroundGrowthEnabled: isBoolean(input?.backgroundGrowthEnabled)
-      ? input.backgroundGrowthEnabled
-      : defaults.backgroundGrowthEnabled,
-    allowBatteryGrowth: isBoolean(input?.allowBatteryGrowth)
-      ? input.allowBatteryGrowth
-      : defaults.allowBatteryGrowth,
-    automaticDeepRecallEnabled: isBoolean(input?.automaticDeepRecallEnabled)
-      ? input.automaticDeepRecallEnabled
-      : defaults.automaticDeepRecallEnabled,
-    capture: {
-      chat: isBoolean(input?.capture?.chat) ? input.capture.chat : defaults.capture.chat,
-      workspace: isBoolean(input?.capture?.workspace)
-        ? input.capture.workspace
-        : defaults.capture.workspace,
-      computerUse: isBoolean(input?.capture?.computerUse)
-        ? input.capture.computerUse
-        : defaults.capture.computerUse,
-      execution: isBoolean(input?.capture?.execution)
-        ? input.capture.execution
-        : defaults.capture.execution,
-    },
-    storeBackends: normalizeBackendIdList(input?.storeBackends, defaults.storeBackends),
     derivedIndexBackends: normalizeBackendIdList(
       input?.derivedIndexBackends,
       defaults.derivedIndexBackends

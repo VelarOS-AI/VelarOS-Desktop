@@ -11,6 +11,7 @@ import { createConversationRuntime } from '../../application/runtime/Conversatio
 import { storagePathService } from './SharedResources'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
+import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import { createDesktopScriptRunner } from '../../infrastructure/process/ScriptRunner'
 import workerPath from '../../infrastructure/process/script-worker.ts?modulePath'
 import { mergeContentAddressedToolResults } from '../../domain/rules/HistoryPayloads'
@@ -27,6 +28,7 @@ export function assembleConversation(deps: {
   workspaceRootService: WorkspaceRootServiceApi
   velarHookRuntime: VelarHookRuntimeApi
   shellHosts: ShellHostRegistryApi
+  memory: MemoryServiceApi
 }) {
   const configuration = createConversationConfiguration({
     read: () => ({ chat: deps.configService.chatConfig, system: deps.configService.systemConfig }),
@@ -39,6 +41,7 @@ export function assembleConversation(deps: {
     dataDir: storagePathService.getConversationRuntimeDir(),
     configure: (request, signal) => configuration.configure(request, signal),
     workspace: (sessionId) => toOptional(deps.workspaceRootService.getActiveRootPath(sessionId)),
+    memory: (request, workspace) => deps.memory.forRun(request, workspace),
     stream: (window, sourceSessionId, onRecoveryFailure) =>
       withEngineHookEvents(
         new ChatStreamBridge({ window, sourceSessionId, onRecoveryFailure, recovery: streamRecoveryStore }),

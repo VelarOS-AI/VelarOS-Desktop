@@ -1,174 +1,88 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AppError } from '@velaros-ai/core/error'
+import { useCallback, useEffect, useState } from 'react'
 import { Result } from '@velaros-ai/core/result'
-import type { MemoryDreamRunResult as MemoryTreeDreamRunSummary, MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot } from '@velaros/ipc'
-
-import type { MemoryStoreOverview } from '@velaros/ipc'
+import type { MemoryEntry, MemoryScopeSummary } from '@velaros-ai/velaros/memory/contracts'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
-import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.shared'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-/** 记忆树档的 id。树档专属读数只在它真的是当前权威层时才有意义。 */
-const TreeBackendId = 'tree'
+/** 一个有记忆的作用域和它里面的条目。 */
+export interface MemoryScopeView extends MemoryScopeSummary {
+  entries: MemoryEntry[]
+}
 
+/** 长期记忆设置：总开关，和按作用域列出的已存记忆（看正文、删掉）。 */
 export function useMemorySettings() {
   const { config, setConfig } = useAppConfig().memory
-  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [treeDiagnostics, setTreeDiagnostics] =
-    useState<Nullable<MemoryTreeDiagnosticsSnapshot>>(null)
-  const [storeOverview, setStoreOverview] = useState<Nullable<MemoryStoreOverview>>(null)
-  const [lastRun, setLastRun] = useState<Nullable<MemoryTreeDreamRunSummary>>(null)
+  const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const [scopes, setScopes] = useState<MemoryScopeView[]>([])
   const [loading, setLoading] = useState(true)
-  const [running, setRunning] = useState(false)
-  const [rebuilding, setRebuilding] = useState(false)
 
-  /**
-   * **读数只有一个权威源**：条数 / 待整理 / 版本一律来自当前后端自己的 `inspect()`。
-   *
-   * 这里曾经是两条路——界面显示的是记忆树诊断，真实写入/召回走的是窄端口后端。出厂权威层
-   * 换成文件记忆之后，两条路就分叉了：用户聊了一周，设置页显示「Evidence 0 条 · 树版本 v0」，
-   * 紧挨着写「记忆 37 条」。第一反应必然是「记忆坏了」。
-   */
+  const showError = useCallback(
+    (title: 'settings.memoryLoadFailed' | 'settings.memoryRemoveFailed', error: unknown): void => {
+      messageLatest.current.error({
+        title: tLatest.current(title),
+        description: translateAppErrorMessage(locale, error),
+      })
+    },
+    [locale, messageLatest, tLatest]
+  )
+
+  // 条目随作用域一起读：记忆的量本来就小（开场索引最多列 200 条），不值得再分页。
   const refresh = useCallback(async (): Promise<void> => {
     setLoading(true)
-    let overview: Nullable<MemoryStoreOverview> = null
     try {
-      overview = Result.unwrap(await rendererIpc.settings.getMemoryStoreOverview())
-      setStoreOverview(overview)
+      const summaries = Result.unwrap(await rendererIpc.settings.listMemoryScopes())
+      setScopes(
+        await Promise.all(
+          summaries.map(async (summary) => ({
+            ...summary,
+            entries: Result.unwrap(await rendererIpc.settings.listMemoryEntries(summary.scope)),
+          }))
+        )
+      )
     } catch (error) {
-      messageLatest.current.error({
-        title: tLatest.current('settings.memoryDiagnosticsFailed'),
-        description: AppError.getMessage(error),
-      })
+      showError('settings.memoryLoadFailed', error)
     } finally {
       setLoading(false)
     }
-
-    // 树档专属读数（概念/经历/关系/树节点）只在树档在跑时才去问——对文件后端而言那是一个
-    // 恒为 0 的空库读数，读了只会在界面上多出一行假话。
-    if (overview?.active.id !== TreeBackendId) {
-      setTreeDiagnostics(null)
-      return
-    }
-    try {
-      setTreeDiagnostics(Result.unwrap(await rendererIpc.settings.getMemoryTreeDiagnostics()))
-    } catch (error) {
-      messageLatest.current.error({
-        title: tLatest.current('settings.memoryTreeDiagnosticsFailed'),
-        description: AppError.getMessage(error),
-      })
-    }
-  }, [messageLatest, tLatest])
+  }, [showError])
 
   useEffect(() => {
     void refresh()
   }, [refresh])
 
-  const updateConfig = useCallback(
-    (patch: SystemMemoryConfigPatch): void => {
-      void setConfig(patch).then((result) => {
+  const setEnabled = useCallback(
+    (enabled: boolean): void => {
+      void setConfig({ enabled }).then((result) => {
         if (result.ok) return
         messageLatest.current.error({
           title: tLatest.current('settings.memoryConfigSaveFailed'),
-          description: AppError.fromJSON(result.error).message,
+          description: translateAppErrorMessage(locale, result.error),
         })
       })
     },
-    [messageLatest, setConfig, tLatest]
+    [locale, messageLatest, setConfig, tLatest]
   )
 
-  /**
-   * 「现在整理」只在后端声明了 `dream` 时存在。
-   *
-   * 文件后端写入即最终态，没有整理管线；把按钮一直摆在那里，用户每按一次都在整理 0 条，
-   * 而这看起来完全像一个坏掉的功能。
-   */
-  const canConsolidate = !!storeOverview?.active.verbs.includes('dream')
-
-  const runNow = useCallback(async (): Promise<void> => {
-    if (running) return
-    setRunning(true)
-    try {
-      const run = Result.unwrap(await rendererIpc.settings.consolidateMemoryNow())
-      setLastRun(run)
-      messageLatest.current.success({
-        title: tLatest.current('settings.memoryRunCompleted'),
-        description: tLatest.current('settings.memoryRunCompletedDescription', {
-          count: run.acceptedCount,
-          version: run.treeVersionAfter,
-        }),
-      })
-      await refresh()
-    } catch (error) {
-      messageLatest.current.error({
-        title: tLatest.current('settings.memoryRunFailed'),
-        description: AppError.getMessage(error),
-      })
-    } finally {
-      setRunning(false)
-    }
-  }, [messageLatest, refresh, running, tLatest])
-
-  /**
-   * 手动重建派生索引 —— **唯一的重建入口**。
-   *
-   * 「过期」只是一条状态（`hasStaleDerivedIndex`），从不自动触发重建：全量嵌入是要花钱花时间的，
-   * 它该由用户按下去，而不是被一次召回顺手拖起来。
-   */
-  const rebuildDerivedIndexes = useCallback(async (): Promise<void> => {
-    if (rebuilding) return
-    setRebuilding(true)
-    try {
-      const results = Result.unwrap(await rendererIpc.settings.rebuildMemoryDerivedIndexes())
-      messageLatest.current.success({
-        title: tLatest.current('settings.memoryBackendRebuildCompleted'),
-        description: tLatest.current('settings.memoryBackendRebuildCompletedDescription', {
-          indexed: results.reduce((total, result) => total + result.indexedCount, 0),
-          orphans: results.reduce((total, result) => total + result.removedOrphanCount, 0),
-        }),
-      })
-      await refresh()
-    } catch (error) {
-      messageLatest.current.error({
-        title: tLatest.current('settings.memoryBackendRebuildFailed'),
-        description: AppError.getMessage(error),
-      })
-    } finally {
-      setRebuilding(false)
-    }
-  }, [messageLatest, rebuilding, refresh, tLatest])
-
-  return useMemo(
-    () => ({
-      config,
-      storeOverview,
-      /** 树档专属读数；非树档时为 null（不是 0，是「这个概念不存在」）。 */
-      treeDiagnostics,
-      canConsolidate,
-      lastRun,
-      loading,
-      running,
-      rebuilding,
-      refresh,
-      runNow,
-      rebuildDerivedIndexes,
-      updateConfig,
-    }),
-    [
-      canConsolidate,
-      config,
-      lastRun,
-      loading,
-      rebuildDerivedIndexes,
-      rebuilding,
-      refresh,
-      runNow,
-      running,
-      storeOverview,
-      treeDiagnostics,
-      updateConfig,
-    ]
+  /** 删掉一条记忆；成功返回 true，界面据此关掉确认框。 */
+  const remove = useCallback(
+    async (scope: string, entry: MemoryEntry): Promise<boolean> => {
+      try {
+        Result.unwrap(await rendererIpc.settings.removeMemoryEntry(scope, entry.id))
+        messageLatest.current.success({
+          title: tLatest.current('settings.memoryRemoved', { title: entry.title }),
+        })
+        await refresh()
+        return true
+      } catch (error) {
+        showError('settings.memoryRemoveFailed', error)
+        return false
+      }
+    },
+    [messageLatest, refresh, showError, tLatest]
   )
+
+  return { enabled: config.enabled, setEnabled, scopes, loading, refresh, remove }
 }

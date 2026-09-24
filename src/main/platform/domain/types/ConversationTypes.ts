@@ -7,11 +7,20 @@ import type {
   ExecutionResolveConfirmationRequest,
 } from '@velaros/ipc/protocol'
 import type { VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
+import type { MemoryScopeApi, MemoryScopePort } from '@velaros-ai/velaros/memory'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
 import type { ChatSendRequest } from '@velaros/ipc'
 
-/** 当前提交的回复语言与执行模式。 */
-export type ConversationHostInstructionOptions = Pick<ChatSendRequest, 'locale' | 'executionModes'>
+/** 当前提交的回复语言与执行模式，以及这一轮开始时的记忆索引。 */
+export type ConversationHostInstructionOptions = Pick<
+  ChatSendRequest,
+  'locale' | 'executionModes'
+> & { memoryIndex?: string }
+/** 一轮运行接的长期记忆：会话所在的作用域，和这一轮开始时排好的索引。 */
+export interface ConversationMemory {
+  scope: MemoryScopeApi
+  index: string
+}
 /** 当前模型驱动。 */
 export type ConversationModel = NonNullable<VelarosRuntimeOptions['model']>
 /** 模型驱动声明的窗口上限。 */
@@ -31,6 +40,8 @@ export interface ConversationControlOptions {
 /** 执行会话的模型、权限及取消边界。 */
 export interface ConversationWorkspaceOptions extends ConversationControlOptions {
   instructions?: string
+  /** 这一轮的长期记忆作用域；不给就不接记忆。 */
+  memory?: MemoryScopePort
   model: ConversationModel
   sandbox: boolean
   confirmationMode: 'standard-open' | 'never-ask' | 'ask-every-time'

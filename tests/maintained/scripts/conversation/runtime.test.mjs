@@ -27,8 +27,12 @@ const result = spawnSync(
   { cwd: root, encoding: 'utf8' }
 )
 assert.equal(result.status, 0, result.stderr)
-const { createConversationRuntime, createConversationConfiguration, createShellHostRegistry } =
-  await import(pathToFileURL(bundle).href)
+const {
+  createConversationRuntime,
+  createConversationConfiguration,
+  createShellHostRegistry,
+  MemoryService,
+} = await import(pathToFileURL(bundle).href)
 
 test(
   'Desktop provider models work with the current Platform driver over a real HTTP text stream',
@@ -674,6 +678,45 @@ test('a background command outlives its run and stops with its session', async (
   assert.deepEqual(
     await f.shells.listBackgroundTasks({ sessionId: 'session', onlyRunning: true }),
     []
+  )
+})
+
+test('a memory the model saves in one run opens the next run of that project', async (t) => {
+  const memory = new MemoryService({
+    root: join(build, `memory-${Date.now()}`),
+    enabled: () => true,
+  })
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                "import {memory} from 'velaros:system';import {output} from 'velaros';output(await memory.save({id:'reply-style',type:'user',title:'MEMORY-TITLE-UNIQUE',description:'写给用户的文字都用中文',content:'写给用户的文字一律用中文。'}));"
+              )
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { memory: (sendRequest, workspace) => memory.forRun(sendRequest, workspace) }
+  )
+  const port = f.runtime.resolve('session')
+  const first = port.submit({}, { ...request(f.workspace), space: 'project' })
+  await first.accepted
+  await first.completed
+  const [saved] = await memory.listEntries(`project:${f.workspace}`)
+  assert.equal(saved?.id, 'reply-style', JSON.stringify(f.frames.at(-1)))
+  assert(!JSON.stringify(f.frames[0]).includes('MEMORY-TITLE-UNIQUE'))
+
+  const second = port.submit({}, { ...request(f.workspace), space: 'project' })
+  await second.accepted
+  await second.completed
+  assert(
+    JSON.stringify(f.frames.at(-1)).includes('MEMORY-TITLE-UNIQUE'),
+    'the next run opens with the saved memory in its index'
   )
 })
 

@@ -158,22 +158,10 @@ export enum IpcChannel {
   Scheduler_GenerateRule = 'scheduler:generate-rule',
   Scheduler_TasksChanged = 'scheduler:tasks-changed',
 
-  // 记忆（分层装配的只读诊断面 + 三个按后端能力才亮的动作）。
-  //
-  // 通道名一律 `memory:*` 而不是 `memory-tree:*`：出厂权威层是文件记忆，把某一档的名字钉进
-  // 通道名会让「换后端」变成「改协议」。树档专属的读数（概念/经历/关系/树节点）仍从
-  // `Memory_GetTreeDiagnostics` 来，但它只在树档在跑时才被界面读。
-  Memory_GetStoreOverview = 'memory:get-store-overview',
-  Memory_GetTreeDiagnostics = 'memory:get-tree-diagnostics',
-  Memory_ConsolidateNow = 'memory:consolidate-now',
-  Memory_RebuildDerivedIndexes = 'memory:rebuild-derived-indexes',
-  /** 会话级排除（govern 动词）：把一整段对话从记忆里撤出。后端不支持时如实报错。 */
-  Memory_ExcludeSession = 'memory:exclude-session',
-  /** 读单条会话的「自动记忆」状态（全局开关 × 会话覆盖）。 */
-  Memory_GetSessionCapture = 'memory:get-session-capture',
-  /** 写单条会话的「自动记忆」覆盖；传 null 撤销覆盖、跟回全局。 */
-  Memory_SetSessionCapture = 'memory:set-session-capture',
-  Memory_SessionCaptureChanged = 'memory:session-capture-changed',
+  // 长期记忆：设置页列出有记忆的作用域、看里面的条目、删一条。
+  Memory_ListScopes = 'memory:list-scopes',
+  Memory_ListEntries = 'memory:list-entries',
+  Memory_RemoveEntry = 'memory:remove-entry',
 
   // Desktop 聊天页项目侧栏（只读查看）
   Project_ListDirectory = 'project:list-directory',

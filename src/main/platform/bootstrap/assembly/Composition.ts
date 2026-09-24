@@ -1,4 +1,4 @@
-import { shellEnvironment, streamRecoveryStore } from './SharedResources'
+import { shellEnvironment, storagePathService, streamRecoveryStore } from './SharedResources'
 import { cliService } from './Services'
 import { assembleAppResources, initializeAppResources } from './resources'
 import { assembleConversation } from './ConversationAssembly'
@@ -12,6 +12,7 @@ import { AttachmentService } from '../../application/services/AttachmentService'
 import { ProjectFileBrowser } from '../../application/services/ProjectFileBrowser'
 import { ProjectGitStatusReader } from '../../application/services/ProjectGitStatusReader'
 import { createShellHostRegistry } from '../../application/services/ShellHostRegistry'
+import { MemoryService } from '../../application/services/MemoryService'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { assembleFeedback } from './Services'
 import { assembleHookState } from './HooksAssembly'
@@ -87,6 +88,10 @@ class MainComposition {
       assembleHookState()
     // 本机 shell 宿主全应用共用，后台任务才能活过一轮运行。
     const shellHosts = createShellHostRegistry(shellEnvironment)
+    const memoryService = new MemoryService({
+      root: storagePathService.getMemoryDir(),
+      enabled: () => configService.systemConfig.memory.enabled,
+    })
     const conversationRuntime = assembleConversation({
       configService,
       modelResolver: this.modelRuntime.agentModelResolver,
@@ -94,6 +99,7 @@ class MainComposition {
       workspaceRootService,
       velarHookRuntime,
       shellHosts,
+      memory: memoryService,
     })
 
     // 聊天门面（执行路由 + ChatService）。
@@ -155,6 +161,7 @@ class MainComposition {
       sessionSearchService,
       cliService,
       shellHosts,
+      memoryService,
       streamRecoveryStore,
       workspaceRootService,
       cloudAccountService: account.cloudAccountService,

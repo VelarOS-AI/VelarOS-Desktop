@@ -44,9 +44,10 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.ExternalAgent_Disconnect,
   IpcChannel.ExternalAgent_GetStatus,
   IpcChannel.ExternalAgent_StartPairing,
-  IpcChannel.Memory_ConsolidateNow,
-  IpcChannel.Memory_ExcludeSession,
-  IpcChannel.Memory_RebuildDerivedIndexes,
+  // 记忆是用户资产：读正文、删条目都走可信 sender 门与参数 schema。
+  IpcChannel.Memory_ListScopes,
+  IpcChannel.Memory_ListEntries,
+  IpcChannel.Memory_RemoveEntry,
   IpcChannel.Scheduler_CreateTask,
   IpcChannel.Scheduler_DeleteTask,
   IpcChannel.Scheduler_GenerateRule,

@@ -85,21 +85,8 @@ const PersistedAdvancedRuntimeConfigSchema = z
 const PersistedMemoryConfigSchema = z
   .object({
     enabled: z.boolean().optional(),
-    backgroundGrowthEnabled: z.boolean().optional(),
-    allowBatteryGrowth: z.boolean().optional(),
-    automaticDeepRecallEnabled: z.boolean().optional(),
-    capture: z
-      .object({
-        chat: z.boolean().optional(),
-        workspace: z.boolean().optional(),
-        computerUse: z.boolean().optional(),
-        execution: z.boolean().optional(),
-      })
-      .partial()
-      .optional(),
-    // 后端 id 是开放集合（mod 装什么就有什么），因此不做 enum 收敛：认不出的 id 在解析期
+    // 后端 id 是开放集合（插件装什么就有什么），因此不做 enum 收敛：认不出的 id 在解析期
     // 自然落空（= 那个后端没装），比在持久层把用户的选择抹掉好。
-    storeBackends: z.array(z.string()).optional(),
     derivedIndexBackends: z.array(z.string()).optional(),
   })
   .partial()

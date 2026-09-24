@@ -523,8 +523,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     externalAgentBridgeGenerateCode: 'Pair this VelarOS once',
     externalAgentBridgeRepair: 'Pair again',
     topBarMoreActions: 'More',
-    sessionMemoryCapture: 'Save this conversation to memory',
-    sessionMemoryUpdateFailed: 'Could not update memory settings. Please try again.',
     linkedChat: 'Linked chat',
     openLinkedChatWindow: 'Open chat in a separate window',
     hideLinkedChat: 'Hide chat sidebar',
@@ -1175,20 +1173,28 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     mediaGenerationAutoSaved: 'Saved automatically',
     memoryTitle: 'Memory',
     memoryDescription:
-      'Memory has no visual page yet, but capture, durable storage, and model recall continue to work internally.',
-    memoryOverviewTitle: 'Memory runtime',
-    memoryEnabledLabel: 'Automatic memory',
+      'The model saves what it should remember across conversations as memories: each project keeps its own, and system conversations share one. At the start of every turn the model sees the memory index for its scope.',
+    memoryEnabledLabel: 'Long-term memory',
     memoryEnabledHint:
-      'Collect new long-term Evidence automatically. Turning this off keeps existing memory available for explicit recall.',
-    memoryBackgroundGrowthLabel: 'Background memory growth',
-    memoryBackgroundGrowthHint:
-      'Run MemoryDream immediately or while idle to classify Evidence into concepts, episodes, claims, and relations.',
-    memoryAllowBatteryGrowthLabel: 'Grow while on battery',
-    memoryAllowBatteryGrowthHint:
-      'Allow idle background consolidation on battery power. Manual consolidation is always available.',
-    memoryAutomaticDeepRecallLabel: 'Automatic deep recall',
-    memoryAutomaticDeepRecallHint:
-      'Expand the search when normal recall finds nothing. Recovered items are marked as fuzzy and potentially outdated.',
+      'When off, conversations no longer read or write memories. Saved memories are kept.',
+    memoryEntriesTitle: 'Saved memories',
+    memoryEntriesEmpty:
+      'No memories yet. Things the model decides are worth remembering will show up here.',
+    memoryScopeSystem: 'System space',
+    memoryScopeMeta: '{count} memories · updated {time}',
+    memoryTypeUser: 'User',
+    memoryTypeFeedback: 'Feedback',
+    memoryTypeWork: 'Work',
+    memoryTypeReference: 'Reference',
+    memoryShowContent: 'Show content',
+    memoryHideContent: 'Hide content',
+    memoryRemove: 'Delete',
+    memoryRemoveDialogTitle: 'Delete this memory?',
+    memoryRemoveDialogDescription:
+      '"{title}" will be deleted from disk. Later conversations will no longer see it.',
+    memoryRemoved: 'Deleted "{title}"',
+    memoryLoadFailed: 'Could not read memories',
+    memoryRemoveFailed: 'Could not delete the memory',
     memoryEmbeddingTitle: 'Semantic vector enhancement',
     memoryEmbeddingDescription:
       'Embedding index injected by the LanceDB plugin and shared with Knowledge providers, credentials, and vector model selection.',
@@ -1211,35 +1217,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     memoryEmbeddingModelHint:
       'The model catalog only includes embedding models. You can also type a model ID.',
     memoryEmbeddingModelAuto: 'Select an embedding model automatically',
-    memoryCaptureTitle: 'Capture sources',
-    memoryCaptureDescription:
-      'Only minimal task evidence is retained; screenshots, command output, and secrets are excluded.',
-    memoryCaptureChatLabel: 'Conversations',
-    memoryCaptureChatHint:
-      'Retain user messages and conversation evolution for continuity across sessions.',
-    memoryCaptureExcludeSessionTitle: 'Per-conversation memory',
-    memoryCaptureExcludeSessionHint:
-      'To keep one conversation out of memory, turn off "Remember automatically" in the "…" menu at the top right of the chat page, or use the delete button on that row to clear what was already captured (requires a backend that supports per-source exclusion).',
-    memoryCaptureWorkspaceLabel: 'Workspace',
-    memoryCaptureWorkspaceHint:
-      'Record successful inspect, edit, execute, and development-code actions without copying file bodies or command output.',
-    memoryCaptureComputerUseLabel: 'Computer Use',
-    memoryCaptureComputerUseHint:
-      'Record explicitly observed desktop actions without retaining screenshots or typed text.',
-    memoryCaptureExecutionLabel: 'Task execution',
-    memoryCaptureExecutionHint:
-      'Record task phases and outcomes to form an episode from start to finish.',
-    memoryRunCompleted: 'Memory growth complete',
-    memoryRunCompletedDescription:
-      'Classified {count} Evidence items. Current tree version: v{version}.',
-    memoryRunFailed: 'Memory growth failed',
-    memoryDiagnosticsFailed: 'Could not read memory status',
-    memoryTreeDiagnosticsFailed: 'Could not read memory-tree statistics',
     memoryConfigSaveFailed: 'Could not save memory settings',
-    memoryBackendRebuildCompleted: 'Derived index rebuilt',
-    memoryBackendRebuildCompletedDescription:
-      'Indexed {indexed} entries and pruned {orphans} orphans.',
-    memoryBackendRebuildFailed: 'Could not rebuild the derived index',
     systemNotificationsPermissionLabel: 'System notifications',
     systemNotificationsPermissionHint: 'Allow this app to send system notifications.',
     workspaceSandboxEnabledLabel: 'Workspace sandbox',

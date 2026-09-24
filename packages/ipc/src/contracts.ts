@@ -47,7 +47,12 @@ import type { BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult } from '
 import type { BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptMutationResult, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
 import type { BrowserRecipeDryRunSummary, BrowserRecipeSkeletonPreview, BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
 import type { Result } from '@velaros-ai/core/result'
-import type { MemoryDreamRunResult as MemoryTreeDreamRunSummary, MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot } from './desktopMemoryContracts'
+import type {
+  MemoryEntry,
+  MemoryRemoved,
+  MemoryScopeSummary,
+} from '@velaros-ai/velaros/memory/contracts'
+import type { MemoryEntryRequest, MemoryScopeRequest } from './desktopMemoryContracts'
 import type {
   ListProviderModelsRequest,
   ModelPricingCatalog,
@@ -146,9 +151,6 @@ import type {
   FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
-  MemoryDerivedIndexRebuildSummary,
-  MemorySessionExclusionSummary,
-  MemoryStoreOverview,
   MicrophonePermissionStatus,
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
@@ -160,7 +162,6 @@ import type {
   ScheduledTasksChangedEvent,
   ScheduledTaskUpdateInput,
   ScreenRecordingPermissionStatus,
-  SessionMemoryCaptureState,
   SystemBackgroundTasksChangedEvent,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
@@ -543,28 +544,9 @@ export type IpcRequestContracts = {
     Result<GeneratedScheduleRule>
   >
 
-  [IpcChannel.Memory_GetStoreOverview]: IpcRequestContract<void, Result<MemoryStoreOverview>>
-  [IpcChannel.Memory_GetTreeDiagnostics]: IpcRequestContract<
-    void,
-    Result<MemoryTreeDiagnosticsSnapshot>
-  >
-  [IpcChannel.Memory_ConsolidateNow]: IpcRequestContract<void, Result<MemoryTreeDreamRunSummary>>
-  [IpcChannel.Memory_RebuildDerivedIndexes]: IpcRequestContract<
-    void,
-    Result<readonly MemoryDerivedIndexRebuildSummary[]>
-  >
-  [IpcChannel.Memory_ExcludeSession]: IpcRequestContract<
-    [sessionId: string],
-    Result<MemorySessionExclusionSummary>
-  >
-  [IpcChannel.Memory_GetSessionCapture]: IpcRequestContract<
-    [sessionId: string],
-    Result<SessionMemoryCaptureState>
-  >
-  [IpcChannel.Memory_SetSessionCapture]: IpcRequestContract<
-    [sessionId: string, override: Nullable<boolean>],
-    Result<SessionMemoryCaptureState>
-  >
+  [IpcChannel.Memory_ListScopes]: IpcRequestContract<void, Result<MemoryScopeSummary[]>>
+  [IpcChannel.Memory_ListEntries]: IpcRequestContract<MemoryScopeRequest, Result<MemoryEntry[]>>
+  [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<MemoryEntryRequest, Result<MemoryRemoved>>
 
   [IpcChannel.Model_ListProviderModels]: IpcRequestContract<
     ListProviderModelsRequest,
@@ -816,7 +798,6 @@ export type IpcEventContracts = {
   [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
   [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_WorkingNotesChanged]: IpcEventContract<{ sessionId: string }>
-  [IpcChannel.Memory_SessionCaptureChanged]: IpcEventContract<{ sessionId: string }>
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
   [IpcChannel.ExternalAgent_BridgeEvent]: IpcEventContract<ExternalAgentBridgeEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>

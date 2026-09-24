@@ -215,14 +215,7 @@ export function useAppConfigActions({
     async (patch: SystemMemoryConfigPatch): Promise<Result<void>> =>
       persistConfig((current) => ({
         ...current,
-        memory: {
-          ...current.memory,
-          ...patch,
-          capture: {
-            ...current.memory.capture,
-            ...patch.capture,
-          },
-        } satisfies SystemMemoryConfig,
+        memory: { ...current.memory, ...patch } satisfies SystemMemoryConfig,
       })),
     [persistConfig]
   )

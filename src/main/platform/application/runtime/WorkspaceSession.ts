@@ -33,6 +33,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
     options.signal.throwIfAborted()
     const root = options.workspace
+    const memory = options.memory
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
     const confirm = async (message: string, signal: AbortSignal): Promise<void> => {
@@ -75,7 +76,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         modules,
         agents: false,
         search: false,
-        memory: false,
+        memory: memory ? () => memory : false,
         authorize: async (invocation, descriptor, signal) => {
           options.signal.throwIfAborted()
           if (

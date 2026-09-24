@@ -146,29 +146,12 @@ export interface SystemAdvancedRuntimeConfig {
   systemNotificationsPermissionStatus: SystemNotificationPermissionStatus
   permissionConfirmationMode: PermissionConfirmationMode
 }
-export interface SystemMemoryCaptureConfig {
-  chat: boolean
-  workspace: boolean
-  computerUse: boolean
-  execution: boolean
-}
 export interface SystemMemoryConfig {
+  /** 长期记忆总开关：关掉后对话里不再读写记忆，已有的记忆留在盘上。 */
   enabled: boolean
-  backgroundGrowthEnabled: boolean
-  allowBatteryGrowth: boolean
-  automaticDeepRecallEnabled: boolean
-  capture: SystemMemoryCaptureConfig
   /**
-   * **权威层**后端 id 优先序（首个已注册的胜出）；一个都没注册时回落到内置树后端。
-   *
-   * 是优先序而不是单选：后端由 mod 装/卸，写死一个 id 会让「装的那个没起来」变成「记忆没了」。
-   */
-  storeBackends: string[]
-  /**
-   * **派生索引**后端 id（§九 9.2 的可摘加速器；空 = 纯权威层，与没有叠加编排逐字等价）。
-   *
-   * 与 {@link storeBackends} 分开是因为基数不同：权威层单选（谁是真相），派生层多选可空
-   * （装了几个加速器）。开箱为空——派生索引要花嵌入调用，成本不该由没要它的人默认承担。
+   * LanceDB 插件的向量索引开关（插件 id 在列即开）。当前 Platform 的记忆没有向量层，这一项
+   * 只剩插件设置页在读写，随 LanceDB 插件一起清理。
    */
   derivedIndexBackends: string[]
 }

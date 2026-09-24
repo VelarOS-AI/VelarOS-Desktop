@@ -13,7 +13,6 @@ import type {
   DesktopProjectGitConfig,
   MemoryEmbeddingConfig,
   SystemAdvancedRuntimeConfig,
-  SystemMemoryCaptureConfig,
   SystemMemoryConfig,
   ToggleableAuxiliaryModelTaskId,
 } from '@velaros/ipc'
@@ -71,9 +70,7 @@ interface AppConfigAdvancedRuntimeContextValue {
   setConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
 }
 
-export type SystemMemoryConfigPatch = Omit<Partial<SystemMemoryConfig>, 'capture'> & {
-  capture?: Partial<SystemMemoryCaptureConfig>
-}
+export type SystemMemoryConfigPatch = Partial<SystemMemoryConfig>
 
 interface AppConfigMemoryContextValue {
   config: SystemMemoryConfig

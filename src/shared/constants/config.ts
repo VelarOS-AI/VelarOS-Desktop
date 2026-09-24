@@ -54,12 +54,6 @@ export const DefaultSystemConfig: SystemConfig = {
   appResourcePlugins: { disabled: [] },
   memory: {
     enabled: true,
-    backgroundGrowthEnabled: true,
-    allowBatteryGrowth: false,
-    automaticDeepRecallEnabled: true,
-    capture: { chat: true, workspace: true, computerUse: true, execution: true },
-    // 出厂权威层 = 文件后端：人可读、可手改、可 diff，且零依赖（不装任何东西也全功能）。
-    storeBackends: ['files'],
     // 开箱无派生索引：语义召回要花嵌入调用，缺席时 recall 退回权威层索引行匹配，功能面不缺。
     derivedIndexBackends: [],
   },

@@ -4,6 +4,7 @@ import { createAttachmentIpc } from '../adapters/ipc/AttachmentIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
 import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
 import { createBackgroundTasksIpc } from '../adapters/ipc/BackgroundTasksIpc'
+import { createMemoryIpc } from '../adapters/ipc/MemoryIpc'
 import { AgentEngineIpc } from '@agent-engines/main/runtime/Ipc'
 import { findAgentEnginePluginContribution } from '@agent-engines/shared/pluginContributions'
 import { createCloudAccountIpc } from '../adapters/ipc/CloudAccountIpc'
@@ -47,6 +48,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         shells: services.shellHosts,
         roots: services.workspaceRootService,
       }),
+      createMemoryIpc(services.memoryService),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
       createConfigIpc(services.configService),

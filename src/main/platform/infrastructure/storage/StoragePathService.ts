@@ -29,7 +29,6 @@ export interface StoragePathServiceApi {
   getCredentialStorageKeyPath(): string
   getCloudAccountSessionPath(): string
   getExternalAgentBridgeCredentialPath(): string
-  getSessionMemoryCapturePath(): string
   getDesktopRoutingManifestPath(market: 'cn' | 'global'): string
   getDatabasePath(): string
   getFileChangeSnapshotPath(): string
@@ -39,9 +38,7 @@ export interface StoragePathServiceApi {
   getVelarOSSharedResourcesDir(): string
   getAgentsDir(): string
   getKernelModuleStateDatabasePath(moduleId: string): string
-  getMemoryAuthorityDir(): string
-  getMemorySiteScopeDir(origin: string): string
-  getMemoryDerivedIndexDir(backendId: string): string
+  getMemoryDir(): string
   getLogsDir(): string
   getMainLogPath(): string
   getSandboxWorktreesBaseDir(sourceRoot: string): string
@@ -127,11 +124,6 @@ class StoragePathService implements StoragePathServiceApi {
   /** 网页 Agent 桥的设备级恢复令牌；使用应用私有凭据主密钥加密。 */
   public getExternalAgentBridgeCredentialPath(): string {
     return join(this.getRootDir(), 'external-agent-bridge-credential.local-v1.bin')
-  }
-
-  /** 逐会话的「自动记忆」覆盖账本（表里没有 = 跟随全局采集开关）。 */
-  public getSessionMemoryCapturePath(): string {
-    return join(this.getRootDir(), 'session-memory-capture.json')
   }
 
   /** 已验签 Desktop 路由清单的本机缓存。 */
@@ -224,44 +216,11 @@ class StoragePathService implements StoragePathServiceApi {
   }
 
   /**
-   * 记忆权威层的**全局面**目录（`memory-files` 的 userData 落点，§九 9.5 双轨之一）。
-   *
-   * 刻意**不预建目录**：权威层是用户资产，空目录会让「我的记忆在哪」多出一个什么都没有的
-   * 答案。目录由后端首次写入时物化（`MemoryFilesIo.ensureDirectory`），项目面同理。
+   * 长期记忆库的根目录：一个作用域一个子目录，一条记忆一个 Markdown 文件（Platform ADR 0010）。
+   * 不预建，记忆库第一次写入时才建。
    */
-  public getMemoryAuthorityDir(): string {
-    return join(this.getRootDir(), StoragePaths.MEMORY_DIR)
-  }
-
-  /**
-   * 站点面记忆目录（浏览器空间按 origin 分格）。
-   *
-   * 站点记忆没有「仓根」可住，只能落在全局面根下；分格而不是并进全局池，是为了保住
-   * 「站点记忆只在该站点召回」这条与树后端逐字一致的可见性规则。
-   */
-  public getMemorySiteScopeDir(origin: string): string {
-    return join(
-      this.getMemoryAuthorityDir(),
-      StoragePaths.MEMORY_SITE_SCOPES_DIR,
-      getSafeStorageSegment(origin, 'site')
-    )
-  }
-
-  /**
-   * 记忆派生索引目录（每个派生后端一个子目录）。
-   *
-   * 与知识库的向量存储分开，此处保存记忆的派生数据。
-   * 独立目录是 §3.7 `orphaned-but-preserved` 的落盘形态——「卸载派生索引」在文件系统上就是
-   * 删掉这一个目录，权威 markdown 与 SQLite 记忆树都不在其中。
-   */
-  public getMemoryDerivedIndexDir(backendId: string): string {
-    return this.ensureDir(
-      join(
-        this.getRootDir(),
-        StoragePaths.MEMORY_DERIVED_INDEX_DIR,
-        getSafeStorageSegment(backendId, 'backend')
-      )
-    )
+  public getMemoryDir(): string {
+    return join(this.getRootDir(), StoragePaths.LONG_TERM_MEMORY_DIR)
   }
 
   /** 日志目录；生产环境使用 Electron logs 目录。 */

@@ -53,29 +53,6 @@
   @apply cursor-default text-muted-foreground;
 }
 
-/* 勾选位：未选中留一个空框，别用「有没有对勾」当唯一线索——空白读起来像加载中。 */
-.overflowCheck {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  margin-left: auto;
-  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
-  border-radius: 5px;
-  color: var(--primary-foreground);
-}
-
-.overflowCheck[data-checked='true'] {
-  border-color: var(--primary);
-  background: var(--primary);
-}
-
-.overflowMenuList .overflowCheck svg {
-  color: inherit;
-}
-
 .overflowMenuList button svg {
   @apply shrink-0 text-muted-foreground;
 }

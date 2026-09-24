@@ -1,130 +1,206 @@
+import { Fragment, type ReactElement, useState } from 'react'
+import { ArrowClockwiseIcon, EyeIcon, EyeSlashIcon, TrashIcon } from '@phosphor-icons/react'
+import { isEmpty, isPresent } from '@velaros-ai/core'
+import type { MemoryEntry, MemoryType } from '@velaros-ai/velaros/memory/contracts'
+import { StyleUtils } from '@velaros-ai/ui'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
-import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
-import type { ReactElement } from 'react'
+import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
+import {
+  SettingsCard,
+  SettingsRow,
+  SettingsSection,
+  SettingsStatus,
+} from '@velaros-ai/ui/product/layout/Settings'
 
-import { useI18n } from '@/i18n'
+import { type MessageKey, useI18n } from '@/i18n'
 
-import { useMemorySettings } from '../hooks/useMemorySettings'
+import { type MemoryScopeView, useMemorySettings } from '../hooks/useMemorySettings'
+
+import styles from './MemorySettingsSection.module.css'
+
+const cx = StyleUtils.bindCx(styles)
+
+const MemoryTypeLabels: Record<MemoryType, MessageKey> = {
+  user: 'settings.memoryTypeUser',
+  feedback: 'settings.memoryTypeFeedback',
+  work: 'settings.memoryTypeWork',
+  reference: 'settings.memoryTypeReference',
+}
+
+/** 项目会话的作用域是 `project:<项目根>`，系统会话共用 `system`。 */
+const ProjectScopePrefix = 'project:'
+
+interface MemoryRemoval {
+  scope: string
+  entry: MemoryEntry
+}
 
 /**
- * 记忆 —— **只留要用户拨的开关**。
+ * 长期记忆：一个总开关，下面按作用域列出已存的记忆，能看正文、能删。
  *
- * 诊断读数（Evidence 条数 / 树版本 / 上次同步 / 后端支持哪些动词）与知识库索引统计已整体删除：
- * 它们是运行态读数，对用户没有可执行含义，却占了整页三分之二。要看运行态走 headless 与调试面板。
+ * 记忆由模型在对话里存和删；这里不提供新建与编辑，要改内容直接改作用域目录里的 Markdown 文件。
  */
 export function MemorySettingsSection(): ReactElement {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const memory = useMemorySettings()
-  const disabled = !memory.config.enabled
+  const [openEntries, setOpenEntries] = useState<ReadonlySet<string>>(() => new Set())
+  const [removal, setRemoval] = useState<Nullable<MemoryRemoval>>(null)
+  const [removing, setRemoving] = useState(false)
+
+  const formatTime = (iso: string): string =>
+    new Date(iso).toLocaleString(locale, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+
+  const scopeTitle = (scope: MemoryScopeView): string =>
+    scope.scope.startsWith(ProjectScopePrefix)
+      ? (scope.scope.slice(ProjectScopePrefix.length).split(/[\\/]/).filter(Boolean).at(-1) ??
+        scope.scope)
+      : scope.scope === 'system'
+        ? t('settings.memoryScopeSystem')
+        : scope.scope
+
+  const toggleEntry = (key: string): void =>
+    setOpenEntries((current) => {
+      const next = new Set(current)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
+
+  const confirmRemoval = async (): Promise<void> => {
+    if (!removal) return
+    setRemoving(true)
+    const removed = await memory.remove(removal.scope, removal.entry)
+    setRemoving(false)
+    if (removed) setRemoval(null)
+  }
 
   return (
     <SettingsSection
       title={t('settings.memoryTitle')}
       description={t('settings.memoryDescription')}
     >
-      <SettingsSection
-        title={t('settings.memoryOverviewTitle')}
-        data-tour-id="memory-settings-options"
-      >
-        <SettingsCard>
-          <SettingsRow
-            title={t('settings.memoryEnabledLabel')}
-            description={t('settings.memoryEnabledHint')}
-          >
-            <Switch
-              size="sm"
-              checked={memory.config.enabled}
-              onCheckedChange={(enabled) => memory.updateConfig({ enabled })}
-            />
-          </SettingsRow>
-          <SettingsRow
-            title={t('settings.memoryBackgroundGrowthLabel')}
-            description={t('settings.memoryBackgroundGrowthHint')}
-          >
-            <Switch
-              size="sm"
-              checked={memory.config.backgroundGrowthEnabled}
-              disabled={disabled}
-              onCheckedChange={(backgroundGrowthEnabled) =>
-                memory.updateConfig({ backgroundGrowthEnabled })
-              }
-            />
-          </SettingsRow>
-          <SettingsRow
-            title={t('settings.memoryAllowBatteryGrowthLabel')}
-            description={t('settings.memoryAllowBatteryGrowthHint')}
-          >
-            <Switch
-              size="sm"
-              checked={memory.config.allowBatteryGrowth}
-              disabled={disabled || !memory.config.backgroundGrowthEnabled}
-              onCheckedChange={(allowBatteryGrowth) => memory.updateConfig({ allowBatteryGrowth })}
-            />
-          </SettingsRow>
-          <SettingsRow
-            title={t('settings.memoryAutomaticDeepRecallLabel')}
-            description={t('settings.memoryAutomaticDeepRecallHint')}
-          >
-            <Switch
-              size="sm"
-              checked={memory.config.automaticDeepRecallEnabled}
-              onCheckedChange={(automaticDeepRecallEnabled) =>
-                memory.updateConfig({ automaticDeepRecallEnabled })
-              }
-            />
-          </SettingsRow>
-        </SettingsCard>
-      </SettingsSection>
+      <SettingsCard data-tour-id="memory-settings-options">
+        <SettingsRow
+          title={t('settings.memoryEnabledLabel')}
+          description={t('settings.memoryEnabledHint')}
+        >
+          <Switch size="sm" checked={memory.enabled} onCheckedChange={memory.setEnabled} />
+        </SettingsRow>
+      </SettingsCard>
 
       <SettingsSection
-        title={t('settings.memoryCaptureTitle')}
-        description={t('settings.memoryCaptureDescription')}
+        title={t('settings.memoryEntriesTitle')}
+        titleAddon={
+          <IconButton
+            size="icon-sm"
+            variant="ghost"
+            shape="round"
+            label={t('common.refresh')}
+            onClick={() => void memory.refresh()}
+          >
+            <ArrowClockwiseIcon size={16} />
+          </IconButton>
+        }
       >
-        <SettingsCard>
-          {(
-            [
-              ['chat', 'settings.memoryCaptureChatLabel', 'settings.memoryCaptureChatHint'],
-              [
-                'workspace',
-                'settings.memoryCaptureWorkspaceLabel',
-                'settings.memoryCaptureWorkspaceHint',
-              ],
-              [
-                'computerUse',
-                'settings.memoryCaptureComputerUseLabel',
-                'settings.memoryCaptureComputerUseHint',
-              ],
-              [
-                'execution',
-                'settings.memoryCaptureExecutionLabel',
-                'settings.memoryCaptureExecutionHint',
-              ],
-            ] as const
-          ).map(([source, label, hint]) => (
-            <SettingsRow key={source} title={t(label)} description={t(hint)}>
-              <Switch
-                size="sm"
-                checked={memory.config.capture[source]}
-                disabled={disabled}
-                onCheckedChange={(enabled) =>
-                  memory.updateConfig({ capture: { [source]: enabled } })
-                }
-              />
-            </SettingsRow>
-          ))}
-          {/* 采集是全局开关，撤回粒度在会话上——这里把那个入口指出来，否则用户只能整个关掉采集。 */}
-          <SettingsRow
-            title={t('settings.memoryCaptureExcludeSessionTitle')}
-            description={t('settings.memoryCaptureExcludeSessionHint')}
-          />
-        </SettingsCard>
+        {memory.loading && isEmpty(memory.scopes) ? (
+          <Spin spinning />
+        ) : isEmpty(memory.scopes) ? (
+          <SettingsCard>
+            <p className={cx('emptyState')}>{t('settings.memoryEntriesEmpty')}</p>
+          </SettingsCard>
+        ) : (
+          <div className={cx('scopes')}>
+            {memory.scopes.map((scope) => (
+              <SettingsCard key={scope.scope}>
+                <SettingsRow
+                  title={scopeTitle(scope)}
+                  description={t('settings.memoryScopeMeta', {
+                    count: scope.count,
+                    time: formatTime(scope.updatedAt),
+                  })}
+                />
+                {scope.entries.map((entry) => {
+                  const key = `${scope.scope}\n${entry.id}`
+                  const open = openEntries.has(key)
+                  return (
+                    <Fragment key={entry.id}>
+                      <SettingsRow
+                        title={entry.title}
+                        description={entry.description}
+                        action={<SettingsStatus>{t(MemoryTypeLabels[entry.type])}</SettingsStatus>}
+                      >
+                        <div className={cx('entryActions')}>
+                          <IconButton
+                            size="icon-sm"
+                            variant="ghost"
+                            label={t(
+                              open ? 'settings.memoryHideContent' : 'settings.memoryShowContent'
+                            )}
+                            onClick={() => toggleEntry(key)}
+                          >
+                            {open ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />}
+                          </IconButton>
+                          <IconButton
+                            size="icon-sm"
+                            variant="destructiveGhost"
+                            label={t('settings.memoryRemove')}
+                            onClick={() => setRemoval({ scope: scope.scope, entry })}
+                          >
+                            <TrashIcon size={16} />
+                          </IconButton>
+                        </div>
+                      </SettingsRow>
+                      {open && <pre className={cx('entryContent')}>{entry.content}</pre>}
+                    </Fragment>
+                  )
+                })}
+              </SettingsCard>
+            ))}
+          </div>
+        )}
       </SettingsSection>
 
-      {/*
-        诊断 / 知识库 / 后端能力三块已删：它们是**读数**，不是决策。
-        「Evidence 0 条」「上次同步 …」「这个后端支持哪些动词」对用户没有可执行含义，
-        却占了整页三分之二。真要看运行态走 headless 与调试面板，设置页只留要拨的开关。
-      */}
+      <SettingsPanelDialog
+        open={isPresent(removal)}
+        onOpenChange={(open) => {
+          if (!open) setRemoval(null)
+        }}
+        title={t('settings.memoryRemoveDialogTitle')}
+        description={t('settings.memoryRemoveDialogDescription', {
+          title: removal?.entry.title ?? '',
+        })}
+        chroming="soft"
+        size="md"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={removing}
+              onClick={() => setRemoval(null)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={removing}
+              onClick={() => void confirmRemoval()}
+            >
+              {t('settings.memoryRemove')}
+            </Button>
+          </>
+        }
+      >
+        {null}
+      </SettingsPanelDialog>
     </SettingsSection>
   )
 }
