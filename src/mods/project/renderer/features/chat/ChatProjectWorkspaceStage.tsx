@@ -422,20 +422,23 @@ export function ChatProjectWorkspaceStage({
     },
   })
 
-  // git 装饰走 workspace git 后端（Project_GetGitSummaryAtPath）。
+  // git 装饰读项目根的 git status；文件变了（每轮结束）就重读一次。
   useEffect(() => {
     if (!sessionId || !workspaceRootPath) return
 
     let cancelled = false
     void (async () => {
       try {
-        const summary = Result.unwrap(
-          await rendererIpc.project.getProjectGitSummaryAtPath(sessionId, workspaceRootPath)
+        const status = Result.unwrap(
+          await rendererIpc.project.getProjectGitStatus({
+            sessionId,
+            projectRoot: workspaceRootPath,
+          })
         )
         if (cancelled) return
 
         const nextDecorations = new Map<string, CodeViewerGitStatusKind>()
-        for (const entry of summary.status?.entries ?? []) {
+        for (const entry of status.entries) {
           nextDecorations.set(
             entry.path,
             resolveGitStatusKind(entry.indexStatus, entry.workTreeStatus)

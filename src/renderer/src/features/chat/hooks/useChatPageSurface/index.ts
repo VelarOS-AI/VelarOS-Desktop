@@ -6,7 +6,7 @@
  */
 
 import { type useChatPageChromeState } from '@mods/browser/renderer/hooks/chat/browser/useChatPageChromeState'
-import { getActiveProjectWorkspaceRootPath } from '@mods/project/renderer/hooks/workspaceGitActiveRoot'
+import { getActiveProjectWorkspaceRootPath } from '@mods/project/renderer/hooks/activeProjectRoot'
 import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/ipc/protocol'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 import { toNullable } from '@velaros-ai/core'

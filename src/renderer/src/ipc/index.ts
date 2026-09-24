@@ -421,41 +421,6 @@ export const rendererIpc = {
     captureProjectRunChanges: (request) => invokeIpc(IpcChannel.Project_CaptureRunChanges, request),
     restoreProjectCheckpointPaths: (request) =>
       invokeIpc(IpcChannel.Project_RestoreCheckpointPaths, request),
-    getProjectGitSummaries: (sessionId) =>
-      invokeIpc(IpcChannel.Project_GetGitSummaries, { sessionId }),
-    getProjectGitSummaryAtPath: (sessionId, rootPath) =>
-      invokeIpc(IpcChannel.Project_GetGitSummaryAtPath, {
-        sessionId,
-        rootPath,
-      }),
-    commitProjectGitChanges: (sessionId, locale?, message?, paths?) =>
-      invokeIpc(IpcChannel.Project_CommitGitChanges, {
-        sessionId,
-        locale,
-        message,
-        paths,
-      }),
-    createProjectGitBranch: (sessionId, branch) =>
-      invokeIpc(IpcChannel.Project_CreateGitBranch, {
-        sessionId,
-        branch,
-      }),
-    performProjectGitRemoteAction: (sessionId, action, options?) =>
-      invokeIpc(IpcChannel.Project_PerformGitRemoteAction, {
-        sessionId,
-        action,
-        githubToken: options?.githubToken,
-        privateKeyPath: options?.privateKeyPath,
-      }),
-    initializeProjectGitRepository: (sessionId) =>
-      invokeIpc(IpcChannel.Project_InitializeGitRepository, { sessionId }),
-    switchProjectGitBranch: (sessionId, branch, locale?, options?) =>
-      invokeIpc(IpcChannel.Project_SwitchGitBranch, {
-        sessionId,
-        branch,
-        create: options?.create,
-        startPoint: options?.startPoint,
-        locale,
-      }),
+    getProjectGitStatus: (request) => invokeIpc(IpcChannel.Project_GetGitStatus, request),
   },
 } satisfies RendererIpcApi

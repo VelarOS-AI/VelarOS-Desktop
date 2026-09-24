@@ -1,12 +1,12 @@
 import { relative, sep } from 'node:path'
 
-import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import { IpcChannel, type IpcRequestChannel, type ProjectGitFileStatusEntry } from '@velaros/ipc'
 import { z } from 'zod'
 
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import { RequiredStringSchema, single, withSession } from '../../adapters/ipc/schemaPrimitives'
 
-/** 项目侧栏文件浏览的上限：列目录与搜索的条数、预览的字符与字节。 */
+/** 项目侧栏的上限：列目录与搜索的条数、预览的字符与字节、读 Git 状态的时限。 */
 export const ProjectFileLimits = {
   directoryEntries: { default: 1_000, max: 5_000 },
   /** 一层不多于这么多条时才逐个看子目录里有没有可见条目，多了一律当作有。 */
@@ -15,7 +15,11 @@ export const ProjectFileLimits = {
   /** 预览读取的字节上限，更大的文件不预览。 */
   previewBytes: 16 * 1024 * 1024,
   searchResults: { default: 60, max: 500 },
+  gitStatusTimeoutMs: 10_000,
 } as const
+
+/** git 找不到仓库时的退出码；启动失败、超时这类失败没有退出码。 */
+export const GitNotRepositoryExitCode = 128
 
 /** 请求里的条数收进 [1, max]；没给或不是有限数时用默认值。 */
 export function clampProjectFileLimit(
@@ -46,6 +50,25 @@ export function compareProjectEntries(
 /** 版本库内部不列；隐藏项只在请求要时列。 */
 export function isListedProjectEntry(name: string, includeHidden: boolean): boolean {
   return name !== '.git' && (includeHidden || !name.startsWith('.'))
+}
+
+/** `git status --porcelain=v1 -z` 的一条记录：暂存区与工作区两个状态字符、一个空格、路径。 */
+const GitStatusRecordPattern = /^([ MTADRCU?!])([ MTADRCU?!]) (.+)$/su
+
+/**
+ * 把 `git status --porcelain=v1 -z --no-renames` 的输出折成相对项目根的条目。git 给的路径相对仓库根，
+ * `prefix` 是项目根在仓库里的前缀（`git rev-parse --show-prefix`），不在它下面的不要；形状不对的记录
+ * （输出被截断时的半条）跳过。
+ */
+export function parseProjectGitStatus(output: string, prefix: string): ProjectGitFileStatusEntry[] {
+  return output.split('\0').flatMap((record) => {
+    const match = GitStatusRecordPattern.exec(record)
+    if (!match) return []
+    const [, indexStatus, workTreeStatus, path] = match
+    return path.startsWith(prefix)
+      ? [{ path: path.slice(prefix.length), indexStatus, workTreeStatus }]
+      : []
+  })
 }
 
 const OptionalLimitSchema = z.number().finite().optional()
@@ -79,4 +102,5 @@ export const ProjectFilesIpcRequestArgSchemas = {
   [IpcChannel.Project_SearchContent]: single(
     withSession({ ...ProjectSearchShape, maxResultsPerFile: OptionalLimitSchema })
   ),
+  [IpcChannel.Project_GetGitStatus]: single(withSession({ projectRoot: RequiredStringSchema })),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

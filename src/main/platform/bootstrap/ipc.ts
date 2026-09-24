@@ -38,6 +38,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       createWorkspaceIpc(services.workspaceRootService),
       createProjectFilesIpc({
         files: services.projectFileBrowser,
+        git: services.projectGitStatusReader,
         roots: services.workspaceRootService,
         conversations: services.conversationRuntime,
       }),

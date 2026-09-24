@@ -253,13 +253,7 @@ export enum IpcChannel {
   Project_RemoveRoot = 'project:remove-root',
   Project_SetActiveRoot = 'project:set-active-root',
   System_SetSystemWorkspaceActive = 'system:set-system-workspace-active',
-  Project_GetGitSummaryAtPath = 'project:get-git-summary-at-path',
-  Project_GetGitSummaries = 'project:get-git-summaries',
-  Project_CommitGitChanges = 'project:commit-git-changes',
-  Project_InitializeGitRepository = 'project:initialize-git-repository',
-  Project_CreateGitBranch = 'project:create-git-branch',
-  Project_SwitchGitBranch = 'project:switch-git-branch',
-  Project_PerformGitRemoteAction = 'project:perform-git-remote-action',
+  Project_GetGitStatus = 'project:get-git-status',
 }
 
 const KnownIpcChannelValues = Object.values(IpcChannel)

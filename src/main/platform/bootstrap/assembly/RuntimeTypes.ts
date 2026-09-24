@@ -23,6 +23,7 @@ import type { ChatService } from '../../application/services/ChatService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { AttachmentServiceApi } from '../../application/services/AttachmentService'
 import type { ProjectFileBrowserApi } from '../../application/services/ProjectFileBrowser'
+import type { ProjectGitStatusReaderApi } from '../../application/services/ProjectGitStatusReader'
 import type { VelarHookCommandGatewayApi } from '../../adapters/hooks/VelarHookCommandGateway'
 import type { VelarHookGuideRelayApi } from '@main/platform/adapters/hooks/VelarHookGuideRelay'
 import type { VelarHookHttpServerApi } from '../../adapters/hooks/VelarHookHttpServer'
@@ -82,6 +83,8 @@ interface ServiceBundle {
   attachmentService: AttachmentServiceApi
   /** 项目侧栏的只读文件树、预览与搜索。 */
   projectFileBrowser: ProjectFileBrowserApi
+  /** 项目文件树的 Git 状态装饰。 */
+  projectGitStatusReader: ProjectGitStatusReaderApi
   /** 模型供应商配置与校验。 */
   modelService: ModelService
   /** 应用托管资源插件下载安装器。 */

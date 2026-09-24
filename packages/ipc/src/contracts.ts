@@ -124,19 +124,8 @@ import type {
   DesktopProjectFileRestoreResult,
   DesktopProjectFileRollbackResult,
   DesktopProjectFilesChangedEvent,
-  DesktopProjectGitCommitRequest,
-  DesktopProjectGitCommitResult,
-  DesktopProjectGitCreateBranchRequest,
-  DesktopProjectGitCreateBranchResult,
-  DesktopProjectGitInitializeRepositoryRequest,
-  DesktopProjectGitInitializeRepositoryResult,
-  DesktopProjectGitRemoteActionRequest,
-  DesktopProjectGitRemoteActionResult,
-  DesktopProjectGitSummariesResult,
-  DesktopProjectGitSummary,
-  DesktopProjectGitSummaryAtPathRequest,
-  DesktopProjectGitSwitchBranchRequest,
-  DesktopProjectGitSwitchBranchResult,
+  DesktopProjectGitStatus,
+  DesktopProjectGitStatusRequest,
   DesktopProjectRootMutationRequest,
   DesktopProjectRootsChangedEvent,
   DesktopSessionRequest,
@@ -804,33 +793,9 @@ export type IpcRequestContracts = {
     DesktopSessionRequest,
     Result<DesktopSpaceOverview>
   >
-  [IpcChannel.Project_GetGitSummaryAtPath]: IpcRequestContract<
-    DesktopProjectGitSummaryAtPathRequest,
-    Result<DesktopProjectGitSummary>
-  >
-  [IpcChannel.Project_GetGitSummaries]: IpcRequestContract<
-    DesktopSessionRequest,
-    Result<DesktopProjectGitSummariesResult>
-  >
-  [IpcChannel.Project_CommitGitChanges]: IpcRequestContract<
-    DesktopProjectGitCommitRequest,
-    Result<DesktopProjectGitCommitResult>
-  >
-  [IpcChannel.Project_InitializeGitRepository]: IpcRequestContract<
-    DesktopProjectGitInitializeRepositoryRequest,
-    Result<DesktopProjectGitInitializeRepositoryResult>
-  >
-  [IpcChannel.Project_CreateGitBranch]: IpcRequestContract<
-    DesktopProjectGitCreateBranchRequest,
-    Result<DesktopProjectGitCreateBranchResult>
-  >
-  [IpcChannel.Project_SwitchGitBranch]: IpcRequestContract<
-    DesktopProjectGitSwitchBranchRequest,
-    Result<DesktopProjectGitSwitchBranchResult>
-  >
-  [IpcChannel.Project_PerformGitRemoteAction]: IpcRequestContract<
-    DesktopProjectGitRemoteActionRequest,
-    Result<DesktopProjectGitRemoteActionResult>
+  [IpcChannel.Project_GetGitStatus]: IpcRequestContract<
+    DesktopProjectGitStatusRequest,
+    Result<DesktopProjectGitStatus>
   >
 }
 

@@ -863,6 +863,12 @@ if (process.argv[2] === 'project-files') {
       },
     }
   )
+  const git = {
+    read: async (request) => {
+      calls.push(['git.read', request])
+      return { repository: true, entries: [], truncated: false }
+    },
+  }
   const roots = {
     addProjectRootsListener: (listener) => {
       rootsListener = listener
@@ -879,11 +885,17 @@ if (process.argv[2] === 'project-files') {
     },
   }
   const release = createIpcRegistry({
-    adapters: [createProjectFilesIpc({ files, roots, conversations })],
+    adapters: [createProjectFilesIpc({ files, git, roots, conversations })],
   }).register()
   assert.deepEqual(
     [...handlers.keys()].sort(),
-    ['Project_ListDirectory', 'Project_ReadFile', 'Project_SearchContent', 'Project_SearchEntries']
+    [
+      'Project_GetGitStatus',
+      'Project_ListDirectory',
+      'Project_ReadFile',
+      'Project_SearchContent',
+      'Project_SearchEntries',
+    ]
       .map((name) => IpcChannel[name])
       .sort()
   )
@@ -896,6 +908,12 @@ if (process.argv[2] === 'project-files') {
   })
   assert.equal(missingPath.ok, false)
   assert.equal(calls.length, 1)
+  const statusRequest = { sessionId: 'project-member', projectRoot: '/project' }
+  assert.equal(
+    (await handlers.get(IpcChannel.Project_GetGitStatus)(trusted, statusRequest)).ok,
+    true
+  )
+  assert.deepEqual(calls.at(-1), ['git.read', statusRequest])
   // 根变更与每轮结束都广播；没有活动项目根的会话不发文件变更。
   rootsListener({ sessionIds: ['project-member'] })
   settledListener('project-member')

@@ -9,7 +9,6 @@ import type {
 } from './desktopChatContracts'
 import type { IpcChannel } from './channels'
 import type {
-  AppLocale,
   BackendLogNotificationEvent,
   ChatFolderRegistrySnapshot,
   ChatGetGoalLifecycleRequest,
@@ -113,14 +112,8 @@ import type {
   DesktopProjectFileRestoreResult,
   DesktopProjectFileRollbackResult,
   DesktopProjectFilesChangedEvent,
-  DesktopProjectGitCommitResult,
-  DesktopProjectGitCreateBranchResult,
-  DesktopProjectGitInitializeRepositoryResult,
-  DesktopProjectGitRemoteActionRequest,
-  DesktopProjectGitRemoteActionResult,
-  DesktopProjectGitSummariesResult,
-  DesktopProjectGitSummary,
-  DesktopProjectGitSwitchBranchResult,
+  DesktopProjectGitStatus,
+  DesktopProjectGitStatusRequest,
   DesktopProjectRootAddOptions,
   DesktopProjectRootsChangedEvent,
   DesktopProjectRootScope,
@@ -589,35 +582,9 @@ export interface RendererIpcMethodTable {
     scope?: DesktopProjectRootScope
   ) => Promise<Result<DesktopSpaceOverview>>
   setSystemWorkspaceActive: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
-  getProjectGitSummaryAtPath: (
-    sessionId: string,
-    rootPath: string
-  ) => Promise<Result<DesktopProjectGitSummary>>
-  getProjectGitSummaries: (sessionId: string) => Promise<Result<DesktopProjectGitSummariesResult>>
-  commitProjectGitChanges: (
-    sessionId: string,
-    locale?: AppLocale,
-    message?: string,
-    paths?: string[]
-  ) => Promise<Result<DesktopProjectGitCommitResult>>
-  initializeProjectGitRepository: (
-    sessionId: string
-  ) => Promise<Result<DesktopProjectGitInitializeRepositoryResult>>
-  switchProjectGitBranch: (
-    sessionId: string,
-    branch: string,
-    locale?: AppLocale,
-    options?: { create?: boolean; startPoint?: string }
-  ) => Promise<Result<DesktopProjectGitSwitchBranchResult>>
-  createProjectGitBranch: (
-    sessionId: string,
-    branch: string
-  ) => Promise<Result<DesktopProjectGitCreateBranchResult>>
-  performProjectGitRemoteAction: (
-    sessionId: string,
-    action: DesktopProjectGitRemoteActionRequest['action'],
-    options?: Pick<DesktopProjectGitRemoteActionRequest, 'githubToken' | 'privateKeyPath'>
-  ) => Promise<Result<DesktopProjectGitRemoteActionResult>>
+  getProjectGitStatus: (
+    request: DesktopProjectGitStatusRequest
+  ) => Promise<Result<DesktopProjectGitStatus>>
 }
 
 type RendererIpcMethodPick<K extends keyof RendererIpcMethodTable> = Pick<RendererIpcMethodTable, K>
@@ -775,13 +742,7 @@ export interface RendererIpcApi {
     | 'deleteProjectCheckpoint'
     | 'captureProjectRunChanges'
     | 'restoreProjectCheckpointPaths'
-    | 'getProjectGitSummaries'
-    | 'getProjectGitSummaryAtPath'
-    | 'commitProjectGitChanges'
-    | 'createProjectGitBranch'
-    | 'initializeProjectGitRepository'
-    | 'performProjectGitRemoteAction'
-    | 'switchProjectGitBranch'
+    | 'getProjectGitStatus'
   >
   browser: RendererIpcMethodPick<
     | 'attachBrowserPage'

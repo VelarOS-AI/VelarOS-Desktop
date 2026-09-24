@@ -3,10 +3,12 @@ import { IpcEndpoint, type IpcAdapter, typedIpc } from './'
 import { withResolvedDesktopSession } from '../windows/native'
 import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'
 import type { ProjectFileBrowserApi } from '../../application/services/ProjectFileBrowser'
+import type { ProjectGitStatusReaderApi } from '../../application/services/ProjectGitStatusReader'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 
 interface ProjectFilesIpcOptions {
   files: ProjectFileBrowserApi
+  git: ProjectGitStatusReaderApi
   roots: Pick<
     WorkspaceRootServiceApi,
     'addProjectRootsListener' | 'getOverview' | 'getKnownActiveProjectRootPath'
@@ -14,14 +16,14 @@ interface ProjectFilesIpcOptions {
   conversations: Pick<ConversationRuntimeApi, 'subscribeRunSettled'>
 }
 
-/** 项目侧栏：文件树、预览与搜索，以及让它跟着刷新的根变更、文件变更通知。 */
+/** 项目侧栏：文件树、预览、搜索与 Git 状态装饰，以及让它们跟着刷新的根变更、文件变更通知。 */
 class ProjectFilesIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly options: ProjectFilesIpcOptions) {
     super()
   }
 
   protected registerHandlers(): void {
-    const { files, roots, conversations } = this.options
+    const { files, git, roots, conversations } = this.options
     this.handleResult(IpcChannel.Project_ListDirectory, (event, request) =>
       files.listDirectory(withResolvedDesktopSession(event, request))
     )
@@ -33,6 +35,9 @@ class ProjectFilesIpc extends IpcEndpoint implements IpcAdapter {
     )
     this.handleResult(IpcChannel.Project_SearchContent, (event, request) =>
       files.searchContent(withResolvedDesktopSession(event, request))
+    )
+    this.handleResult(IpcChannel.Project_GetGitStatus, (event, request) =>
+      git.read(withResolvedDesktopSession(event, request))
     )
     this.onRelease(
       roots.addProjectRootsListener(({ sessionIds }) => {

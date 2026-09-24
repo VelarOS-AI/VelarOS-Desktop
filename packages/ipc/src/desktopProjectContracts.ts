@@ -103,62 +103,28 @@ export interface ProjectToolInstallAlternative {
   }
 }
 
-export interface ProjectGitBranch {
-  name: string
-  current: boolean
-  upstream: Nullable<string>
-  /** 本地分支或远程跟踪引用；旧调用方未提供时按本地分支处理。 */
-  kind?: 'local' | 'remote'
-  /** 最近一次提交时间，用于让分支菜单保持稳定、常用分支优先。 */
-  lastCommitAt?: number
-}
-
-export interface ProjectGitCommitResult {
-  commitSha: string
-  message: string
-  changedFiles: number
-  lineStats: ProjectGitLineStats
-}
-
-export interface ProjectGitLineStats {
-  additions: number
-  deletions: number
-  changedFiles: number
-  binaryFiles: number
-}
-
-export interface ProjectGitStatusResult {
-  branch: Nullable<string>
-  upstream: Nullable<string>
-  ahead: number
-  behind: number
-  isClean: boolean
-  changedFiles: number
-  stagedFiles: number
-  unstagedFiles: number
-  untrackedFiles: number
-  entries: ProjectGitFileStatusEntry[]
-}
-
+/** `git status --porcelain` 的一条：两个状态字符（暂存区、工作区）与相对项目根的路径。 */
 export interface ProjectGitFileStatusEntry {
   path: string
-  originalPath?: string
   indexStatus: string
   workTreeStatus: string
 }
 
-export type ProjectGitRemoteAction = 'fetch' | 'update' | 'upload'
-
-export interface ProjectGitRemoteActionResult {
-  action: ProjectGitRemoteAction
-  branch: string
-  upstream: Nullable<string>
-  output: string
+export interface DesktopProjectGitStatusRequest {
+  sessionId: string
+  projectRoot: string
 }
 
-export interface ProjectGitRestoreResult {
-  commitSha: string
-  changedFiles: number
+/**
+ * 项目根里有改动的条目，给文件树画 Git 状态装饰。路径相对项目根、分隔符为 `/`；不在 git
+ * 工作区里时 `repository` 为 false、没有条目。改动太多、输出被截断时 `truncated` 为 true，
+ * `entries` 只是其中一部分。
+ */
+export interface DesktopProjectGitStatus {
+  projectRoot: string
+  repository: boolean
+  entries: ProjectGitFileStatusEntry[]
+  truncated: boolean
 }
 
 export interface ProjectReadFileResult {
@@ -203,88 +169,9 @@ export interface DesktopProjectRootMutationRequest extends DesktopSessionRequest
   activate?: boolean
 }
 
-export interface DesktopProjectGitCommitRequest extends DesktopSessionRequest {
-  locale?: AppLocale
-  message?: string
-  paths?: string[]
-}
-
-export interface DesktopProjectGitSwitchBranchRequest extends DesktopSessionRequest {
-  branch: string
-  create?: boolean
-  startPoint?: string
-  locale?: AppLocale
-}
-
-export interface DesktopProjectGitCreateBranchRequest extends DesktopSessionRequest {
-  branch: string
-}
-
-export interface DesktopProjectGitInitializeRepositoryRequest extends DesktopSessionRequest {}
-
 export interface ProjectGitRemoteActionOptions {
   githubToken?: string
   privateKeyPath?: string
-}
-
-export interface DesktopProjectGitRemoteActionRequest extends DesktopSessionRequest {
-  action: ProjectGitRemoteAction
-  githubToken?: string
-  privateKeyPath?: string
-}
-
-/** 在指定绝对路径（如开发工作台 worktree）下读取 Git 摘要。 */
-export interface DesktopProjectGitSummaryAtPathRequest extends DesktopSessionRequest {
-  rootPath: string
-}
-
-export interface DesktopProjectGitSummary {
-  rootPath: Nullable<string>
-  repository: boolean
-  checkedAt: number
-  status: Nullable<ProjectGitStatusResult>
-  branches: ProjectGitBranch[]
-  lineStats: ProjectGitLineStats
-}
-
-/** 当前会话内所有已注册 user root 的 Git 摘要列表。 */
-export interface DesktopProjectGitSummariesResult {
-  summaries: DesktopProjectGitSummary[]
-  /** 当前活跃 user root 的摘要，从 summaries 中派生，不存在则为 null。 */
-  activeSummary: Nullable<DesktopProjectGitSummary>
-}
-
-export interface DesktopProjectGitCommitResult {
-  rootPath: string
-  commit: ProjectGitCommitResult
-  summary: DesktopProjectGitSummary
-}
-
-export interface DesktopProjectGitSwitchBranchResult {
-  rootPath: string
-  previousBranch: Nullable<string>
-  branch: string
-  autoCommit: Nullable<ProjectGitCommitResult>
-  restoredAutoCommit: Nullable<ProjectGitRestoreResult>
-  summary: DesktopProjectGitSummary
-}
-
-export interface DesktopProjectGitCreateBranchResult {
-  rootPath: string
-  currentBranch: Nullable<string>
-  branch: string
-  summary: DesktopProjectGitSummary
-}
-
-export interface DesktopProjectGitInitializeRepositoryResult {
-  rootPath: string
-  summary: DesktopProjectGitSummary
-}
-
-export interface DesktopProjectGitRemoteActionResult {
-  rootPath: string
-  action: ProjectGitRemoteActionResult
-  summary: DesktopProjectGitSummary
 }
 
 export interface DesktopProjectFileChangeRequest extends DesktopSessionRequest {
