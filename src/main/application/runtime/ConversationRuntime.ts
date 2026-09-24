@@ -1,5 +1,6 @@
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 import type { VelarosSession } from '@velaros-ai/velaros'
+import { GoalLimits } from '@velaros-ai/velaros/contracts'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead, RuntimeNoteRetention } from '@velaros-ai/velaros/contracts'
 import { ConversationRequestNotice } from '../../../shared/conversation/ConversationRequest'
@@ -221,7 +222,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     if (!request.executionModes?.includes('goal')) return
     const goal = await session.getGoal()
     if ((!goal || ['complete', 'cancelled', 'removed'].includes(goal.status)) && objective.trim()) {
-      await session.updateGoal({ baseRevision: goal?.revision ?? 0, objective })
+      // 目标描述有上限；长消息只取开头作目标，全文照常作为这一轮的输入
+      await session.updateGoal({
+        baseRevision: goal?.revision ?? 0,
+        objective: objective.slice(0, GoalLimits.objectiveChars),
+      })
     }
   }
 
@@ -576,7 +581,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 没有具体原因时不把状态名当文案给用户
       const message = reason
         ? AppError.getMessage(reason)
-        : terminalStatusMessage(status as 'failed' | 'context_blocked' | 'needs_reconcile', run.locale)
+        : terminalStatusMessage(
+            status as 'failed' | 'context_blocked' | 'needs_reconcile',
+            run.locale,
+            run.presentation?.verification?.reason
+          )
       sink.handleExecutionState(
         signal.aborted
           ? { kind: 'aborted', message: '运行已停止。', executionId: request.sessionId }

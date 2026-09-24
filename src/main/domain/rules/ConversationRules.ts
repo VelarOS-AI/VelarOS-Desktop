@@ -129,12 +129,16 @@ export function isRuntimeStatusBusy(status: {
   return status.running === true || status.pendingPrompt === true || (status.queuedInputs ?? 0) > 0
 }
 
-/** 运行没给具体原因就以这些状态收尾时，告诉用户发生了什么、接下来会怎样；按这一轮的界面语言给。 */
+/** 运行没给具体失败原因就收尾时，告诉用户发生了什么、接下来会怎样；按这一轮的界面语言给。 */
 const TerminalStatusCopy = {
   'zh-CN': {
     failed: '这一轮运行失败了，没有拿到具体原因。',
     context_blocked: '这一轮需要的材料超出了上下文容量；请精简任务，或开一个新会话再试。',
     needs_reconcile: '有操作的结果还不确定；下一条消息开始前会先核对这些操作。',
+    goal_active: '助手结束了这一轮，但目标还没有记成完成；可以让它继续核实并收尾，或关掉目标模式。',
+    evidence_missing: '收尾需要的材料没有完整拿到，这一轮没能完成；可以让助手缩小范围再试。',
+    stale: '收尾时依据的内容已经变化，结果没能确认；可以让助手重新检查。',
+    pending: '还有脚本没有执行完，这一轮没能收尾。',
   },
   'en-US': {
     failed: 'This run failed without a specific reason.',
@@ -142,16 +146,38 @@ const TerminalStatusCopy = {
       'This run needs more material than the context can hold; narrow the task or start a new conversation.',
     needs_reconcile:
       'Some operations have an uncertain outcome; they are checked before your next message runs.',
+    goal_active:
+      'The assistant ended this run without marking the goal complete; ask it to verify and finish, or turn goal mode off.',
+    evidence_missing:
+      'The material needed to finish was not fully available; ask the assistant to narrow the scope and retry.',
+    stale:
+      'What the result relied on changed before it could be confirmed; ask the assistant to check again.',
+    pending: 'Some scripts were still running, so this run could not finish.',
   },
-} as const satisfies Record<
-  AppLocale,
-  Record<'failed' | 'context_blocked' | 'needs_reconcile', string>
->
+} as const satisfies Record<AppLocale, Record<string, string>>
 
-/** 没有具体失败原因的终态文案。 */
+/** 完成检查没通过时的原因码（`reason` 冒号前的部分）对应哪句话。 */
+const VerificationCopyKeys: Readonly<Record<string, keyof (typeof TerminalStatusCopy)['zh-CN']>> = {
+  GOAL_ACTIVE: 'goal_active',
+  NEEDS_RECONCILE: 'needs_reconcile',
+  CHILD_NEEDS_RECONCILE: 'needs_reconcile',
+  CONTEXT_REQUIRED: 'evidence_missing',
+  REQUIRED_EVIDENCE_MISSING: 'evidence_missing',
+  STALE_VIEW: 'stale',
+  STALE_OBSERVATION: 'stale',
+  OBSERVATION_UNVERIFIABLE: 'stale',
+  PENDING_EXECUTIONS: 'pending',
+}
+
+/**
+ * 没有具体失败原因的终态文案：最后一次没通过的完成检查认得出原因码时说那个原因，否则按终态说。
+ * 原因里跟在码后面的是写给模型的说明，不给用户看。
+ */
 export function terminalStatusMessage(
   status: 'failed' | 'context_blocked' | 'needs_reconcile',
-  locale: AppLocale = 'zh-CN'
+  locale: AppLocale = 'zh-CN',
+  verificationReason?: string
 ): string {
-  return TerminalStatusCopy[locale][status]
+  const code = verificationReason?.split(':')[0]?.trim() ?? ''
+  return TerminalStatusCopy[locale][VerificationCopyKeys[code] ?? status]
 }

@@ -1166,6 +1166,46 @@ test(
   }
 )
 
+test('goal mode with a message longer than the objective limit still runs and clips the goal', async (t) => {
+  const f = await fixture(t, async function* (input, _signal, call) {
+    yield {
+      type: 'text',
+      text:
+        call === 1
+          ? execute(
+              input,
+              "import {goal} from 'velaros:system';const g=await goal.get();if(!g)throw new Error('missing');await goal.update({baseRevision:g.revision,status:'complete',reason:'已完成'});"
+            )
+          : done(input),
+    }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const long = '把这份长需求做完。'.repeat(1000)
+  const run = f.runtime
+    .resolve('session')
+    .submit({}, { ...request(f.workspace, long), executionModes: ['goal'] })
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+  const goal = await f.runtime.getGoal('session')
+  assert.equal(goal.objective.length, 8000)
+  assert(long.startsWith(goal.objective))
+})
+
+test('a goal run the model ends without completing the goal says so instead of a bare failure', async (t) => {
+  const f = await fixture(t, async function* (input) {
+    yield { type: 'text', text: done(input) }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime
+    .resolve('session')
+    .submit({}, { ...request(f.workspace, '推进目标'), executionModes: ['goal'] })
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'error')
+  assert.match(f.events.at(-1).payload.message, /目标还没有记成完成/)
+})
+
 test(
   'Platform goal mode creates a durable goal; pause survives messages and explicit resume continues',
   { timeout: 30000 },
