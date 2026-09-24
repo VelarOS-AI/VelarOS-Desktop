@@ -14,6 +14,16 @@ import type { ShellHostRegistryApi } from '../../application/services/ShellHostR
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import { createDesktopScriptRunner } from '../../infrastructure/process/ScriptRunner'
 import workerPath from '../../infrastructure/process/script-worker.ts?modulePath'
+const PlatformNames: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'macOS',
+  win32: 'Windows',
+  linux: 'Linux',
+}
+/** 给模型看的操作系统：产品名、系统版本与架构，例如 macOS 26.3.1 (arm64)；进程内不变，装配时算一次。 */
+const hostEnvironment = {
+  os: `${PlatformNames[process.platform] ?? process.platform} ${process.getSystemVersion()} (${process.arch})`,
+}
+
 /** 独立组装主聊天的模型配置、工作区和流交付。 */
 export function assembleConversation(deps: {
   configService: ConfigServiceApi
@@ -37,6 +47,7 @@ export function assembleConversation(deps: {
     workspace: (sessionId) => toOptional(deps.workspaceRootService.getActiveRootPath(sessionId)),
     // 系统会话没有项目根，shell 在它的系统工作区里跑（与命令台同一个执行根）。
     shellRoot: (sessionId) => deps.workspaceRootService.getExecutionRootPath(sessionId),
+    environment: () => hostEnvironment,
     memory: (request, workspace) => deps.memory.forRun(request, workspace),
     stream: (window, sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(

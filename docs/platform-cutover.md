@@ -10,16 +10,16 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 
 ## 各域状态
 
-| 域               | 状态   | Desktop 侧                                                                                                                                    |
-| ---------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| 主聊天           | 已接回 | `ConversationRuntime` → `WorkspaceSession`（`createRuntime`）；脚本在 utilityProcess 里跑（`ScriptRunner`）；事件经 `ChatStreamBridge` 回窗口 |
-| 项目文件         | 已接回 | `ProjectFileBrowser` + `ProjectFilesIpc`：只读浏览会话登记的项目根，每轮结束广播文件变更；外部编辑器改动的即时监听还没有                      |
-| 项目 Git 状态    | 已接回 | `ProjectGitStatusReader`（`Project_GetGitStatus`），只给文件树做状态装饰                                                                      |
-| 命令台与后台任务 | 已接回 | `ShellHostRegistry`：每个工作区根 × 沙箱开关各一个宿主，活到应用退出，会话每轮借用；命令台走 `System_*Console*` 通道                          |
-| 长期记忆         | 已接回 | `MemoryService`：数据根下 `long-term-memory/`；项目会话按真实路径 `project:<路径>`，系统会话共用 `system`，浏览器会话不接                     |
-| 路径打开与定位   | 已接回 | `WorkspaceIpc`（`System_OpenPath` / `System_RevealPath`），相对路径落在会话执行根                                                             |
-| Office 预览      | 内置   | `features/codeViewer/office`，纯渲染层；Office 工具入口等 Platform 有对应能力时再加                                                           |
-| 浏览器           | 未接回 | 见下                                                                                                                                          |
+| 域               | 状态   | Desktop 侧                                                                                                                                                                                                                                     |
+| ---------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 主聊天           | 已接回 | `ConversationRuntime` → `WorkspaceSession`（`createRuntime`）；脚本在 utilityProcess 里跑（`ScriptRunner`）；事件经 `ChatStreamBridge` 回窗口；一次运行一条助手消息，脚本卡由回合追踪的执行摘要驱动；项目与 shell 是常驻模块，每帧带上系统描述 |
+| 项目文件         | 已接回 | `ProjectFileBrowser` + `ProjectFilesIpc`：只读浏览会话登记的项目根，每轮结束广播文件变更；外部编辑器改动的即时监听还没有                                                                                                                       |
+| 项目 Git 状态    | 已接回 | `ProjectGitStatusReader`（`Project_GetGitStatus`），只给文件树做状态装饰                                                                                                                                                                       |
+| 命令台与后台任务 | 已接回 | `ShellHostRegistry`：每个工作区根 × 沙箱开关各一个宿主，活到应用退出，会话每轮借用；命令台走 `System_*Console*` 通道                                                                                                                           |
+| 长期记忆         | 已接回 | `MemoryService`：数据根下 `long-term-memory/`；项目会话按真实路径 `project:<路径>`，系统会话共用 `system`，浏览器会话不接                                                                                                                      |
+| 路径打开与定位   | 已接回 | `WorkspaceIpc`（`System_OpenPath` / `System_RevealPath`），相对路径落在会话执行根                                                                                                                                                              |
+| Office 预览      | 内置   | `features/codeViewer/office`，纯渲染层；Office 工具入口等 Platform 有对应能力时再加                                                                                                                                                            |
+| 浏览器           | 未接回 | 见下                                                                                                                                                                                                                                           |
 
 ## 浏览器
 
@@ -49,22 +49,23 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 
 ## 已知仍红
 
-- `check:dead-exports`：59 条存量，都在主进程与渲染层的业务文件里，死代码清扫时一起收。其余门与全部测试是绿的。
+- 暂无：全部门与测试是绿的。
 
 ## 已知问题
 
-- 正文按 `conversation-text` 通知整段下发，执行记录也走通知；起搏器把通知当结构事件，每帧应用一条、整段替换正文块，所以逐字揭示的预算目前不作用于主聊天正文。
+- 正文按 `conversation-text` 通知整段下发，脚本卡也走通知；起搏器把通知当结构事件，每帧应用一条、整段替换正文块，所以逐字揭示的预算目前不作用于主聊天正文。
 - HTML 制品在当前主聊天里不会产生新块：宿主指令里没有 `<artifact>` 协议，正文通知直接写成普通文本块、不经协议解析器。渲染链还在，存量会话里的制品照常显示。
 - 确认只传布尔值：`ConversationRuntime` 的 `approve` 只交 `approved`，拒绝理由与卡片结果到不了会话；确认请求也不带操作卡。
 - velar-hooks：`--goal-mode` / `--no-goal-mode` 无效（CLI 写 `config.goalMode`，网关 schema 只认 `executionModes`，字段被静默丢掉）；`--run-profile` 主进程不消费；`preview` 恒失败（`hookCommands.ts` 没把 `browserPreview` 接进装配）；Hook 事件账只在内存里，应用重启后 `wait` 会把之前跑过的会话判成 `never-ran`。
 
 ## 待办
 
-- 聊天展示按 ScriptAct 重做：正文的流式揭示、HTML 制品、工具卡、控制台卡片，以及旧对话块（标记任务、定时任务提案、工具安装建议）的数据投影。
-- 删掉提示能力的启用管线：`enable_prompt_features` 卡片动作、`DesktopPluginPromptFeatures` 与 `plugin` 字段、`unavailablePromptFeatures`、启用事件的广播。
-- 精简发送合同：`agentSurfaceId`、`surfaceContextBlock`、`developerContext`、`activeSkillMarkdown`。
+- 聊天展示按 ScriptAct 继续重做：正文的流式揭示、HTML 制品、控制台卡片，以及旧对话块（标记任务、定时任务提案、工具安装建议）的数据投影。
+- 操作卡接到 Platform 的问答：确认卡带上命令与风险、拒绝理由回传；模型发起的选择题与表单需要 Platform 给提问加选项字段。
+- 精简发送合同：`agentSurfaceId`、`surfaceContextBlock`、`developerContext`、`activeSkillMarkdown`，以及整条提示特性轴（`promptFeatures`，主线从不读）。
 - 删掉 `chatManualTestPrompts` 调试功能。
 - 浏览器接回。
+- 接入子任务（`velaros:agents`）时，给子任务的上下文状态补上剩余轮数、时间与调用预算；主线到点会封段续跑，不给这些数字。
 
 ## Platform 侧的共享合同
 

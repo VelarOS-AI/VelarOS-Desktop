@@ -20,6 +20,9 @@ interface WorkspaceSessionApi {
   openControl(options: ConversationControlOptions): Promise<ConversationWorkspaceHandle>
 }
 
+/** 每轮都会用到的模块：合同直接附进运行说明，模型不必先 list / describe；没挂载的由 Platform 忽略。 */
+const ResidentModules = ['velaros:project', 'velaros:shell']
+
 export class WorkspaceSession implements WorkspaceSessionApi {
   public constructor(
     private readonly runner: CodeRunnerApi,
@@ -73,6 +76,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         runner: this.runner,
         workspace: root,
         instructions: options.instructions,
+        residentModules: ResidentModules,
+        environment: options.environment,
         dataDir: options.dataDir,
         model: options.model,
         modules,

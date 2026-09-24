@@ -71,6 +71,8 @@ interface ConversationRuntimeOptions {
   workspace?(sessionId: string): string | undefined
   /** 没有项目根时 shell 的执行根（系统会话的系统工作区）；不给就不挂 shell。 */
   shellRoot?(sessionId: string): string | undefined
+  /** 宿主环境条目（如操作系统）；Platform 每帧把它和当地时间一起交给模型。 */
+  environment?(): Readonly<Record<string, string>>
   /** 这一轮接的长期记忆：会话所在作用域与开场索引；不给或返回 undefined 就不接记忆。 */
   memory?(request: ChatSendRequest, workspace?: string): Promise<ConversationMemory | undefined>
   /** 注入空闲状态控制会话的资源所有者。 */
@@ -465,6 +467,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         sessionId: request.sessionId,
         workspace,
         shellRoot,
+        environment: this.options.environment,
         memory: memory?.scope,
         instructions: buildHostInstructions({
           locale: request.locale,

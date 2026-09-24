@@ -42,6 +42,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   /** 没有项目根时 shell 的执行根：系统会话的系统工作区。 */
   shellRoot?: string
   instructions?: string
+  /** 每帧随当地时间交给模型的宿主环境条目。 */
+  environment?: () => Readonly<Record<string, string>>
   /** 这一轮的长期记忆作用域；不给就不接记忆。 */
   memory?: MemoryScopePort
   model: ConversationModel

@@ -802,6 +802,23 @@ test('Desktop locale reaches Platform instructions and updates on the next submi
   assert.doesNotMatch(f.frames.at(-1).instructions, /面向用户的回复使用English/)
 })
 
+test('Desktop host environment reaches every Platform frame next to the local clock', async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input) {
+      yield { type: 'text', text: done(input) }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { environment: () => ({ os: 'macOS 26.3.1 (arm64)' }) }
+  )
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace, '现在几点'))
+  await run.accepted
+  await run.completed
+  const environment = JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment
+  assert.equal(environment.os, 'macOS 26.3.1 (arm64)')
+  assert.match(environment.localTime, / [A-Z][a-z]+day$/)
+})
+
 test('Desktop reads queued and retained input state from Platform archival identities', async (t) => {
   const ref = (id) => ({ sessionId: 'session', id })
   const f = await fixture(t, async function* () {}, {
