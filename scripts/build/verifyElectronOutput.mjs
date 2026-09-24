@@ -9,7 +9,7 @@ import { GeneratedDirectories } from '../generatedPaths.mjs'
 
 const MainLaunchMarker = 'VELAROS_MAC_LAUNCH_SMOKE_OK'
 const BundledElectronBootstrapMarker = 'Downloading Electron binary...'
-// 全局样式表的产物名来自 src/devtools/vite/rendererGlobalStylesheet.ts 的块名 `global-styles`。
+// 全局样式表的产物名来自 electron.vite.config.ts 里全局样式表插件的块名 `global-styles`。
 const RendererGlobalStylesheetHref = /\bhref="[^"]*\/global-styles-[\w-]+\.css"/u
 const StylesheetLinkPattern = /<link\b[^>]*\brel="stylesheet"[^>]*>/u
 

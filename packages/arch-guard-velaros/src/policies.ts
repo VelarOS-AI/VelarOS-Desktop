@@ -309,7 +309,6 @@ const VelarosCodeStyleSkipPatterns: readonly string[] = [
  */
 const VelarosSinglePropertyConditionalSpreadRoots: readonly string[] = [
   ...VelarosCodeStyleRuntimeRoots,
-  'src/composition/',
   'src/mods/',
   'packages/ipc/src/',
 ]

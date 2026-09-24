@@ -24,8 +24,6 @@ import {
 import type { CodeViewerAuxiliaryTab } from '@/features/codeViewer/codeViewerTypes'
 import type { PageDefinition } from '@/pages/registry/pageTypes'
 
-import { DesktopBuildTimeRendererContributions } from '../composition/buildTimeMods/renderer'
-
 import { BrowserRendererContribution } from './browser/renderer/contribution'
 import type { ChatBrowserStageEntryPoint } from './browser/renderer/features/chat/ChatBrowserStageEntryPoint'
 import { MemoryRendererContribution } from './memory/renderer/contribution'
@@ -202,10 +200,7 @@ if (
  * 领域接回当前 Platform 之前，它的界面一律不显示。
  */
 export const DesktopRendererModContributions: readonly DesktopRendererModContribution[] =
-  Object.freeze([
-    ...DesktopOfficialRendererModContributions,
-    ...DesktopBuildTimeRendererContributions,
-  ])
+  DesktopOfficialRendererModContributions
 
 function assertUniqueIds(axis: string, entries: ReadonlyArray<{ readonly id: string }>): void {
   const seen = new Set<string>()

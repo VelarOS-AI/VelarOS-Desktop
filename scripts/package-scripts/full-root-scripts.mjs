@@ -5,7 +5,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['prepare', 'husky'],
   ['dev', 'node scripts/dev/devFast.mjs'],
   ['dev:auto', 'node scripts/dev/devFast.mjs --auto-restart-main'],
-  ['dev:bind-data-component', 'node scripts/dev/devFast.mjs --bind-data-component'],
   ['dev:main-build', 'node scripts/dev/devFast.mjs --build-only'],
   ['dev:smoke', 'node scripts/dev/devElectronSmoke.mjs'],
   ['dev:startup-profile', 'node scripts/dev/devStartupProfile.mjs'],

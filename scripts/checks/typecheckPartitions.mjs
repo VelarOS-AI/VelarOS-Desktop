@@ -257,7 +257,7 @@ try {
   ])
 
   fixtureGit('checkout', 'main')
-  writeFixture('src/devtools/base-only.ts')
+  writeFixture('src/unregistered/base-only.ts')
   commitFixture()
   fixtureGit('checkout', 'pr')
   assert.deepEqual(
@@ -291,7 +291,7 @@ try {
     ['src/mods/identityCatalog.ts', ['web-app']],
     ['src/preload/index.d.ts', ['node-shell', 'web-app']],
     ['src/main/platform/bootstrap/assembly/Composition.ts', ['node-bootstrap', 'node-shell']],
-    ['tests/maintained/src/devtools/RendererCsp.test.ts', ['node-devtools']],
+    ['tests/maintained/electronViteConfig.test.ts', ['node-tests-runtime']],
     ['tests/maintained/src/main/bootstrap/Environment.test.ts', ['node-tests-runtime']],
     ['tests/maintained/src/shared/DesktopToolSpacePolicy.test.ts', ['node-tests-core']],
     ['tests/maintained/src/renderer/UserFacingError.test.ts', ['web-tests-settings']],

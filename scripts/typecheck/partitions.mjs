@@ -20,12 +20,6 @@ const TypecheckPartitions = Object.freeze([
     paths: ['src/main/platform/bootstrap/assembly/', 'src/main/platform/adapters/', 'src/preload/', 'electron.vite.config.ts'],
   },
   {
-    name: 'node-devtools',
-    group: 'node',
-    config: 'tsconfig/typecheck/node-devtools.json',
-    paths: ['src/devtools/', 'tests/maintained/src/devtools/'],
-  },
-  {
     name: 'node-tests-core',
     group: 'node',
     config: 'tsconfig/typecheck/node-tests-core.json',
@@ -59,20 +53,14 @@ const TypecheckPartitions = Object.freeze([
       'tests/maintained/src/main/system/',
       'tests/maintained/src/main/workspace/',
       'tests/maintained/scripts/',
+      'tests/maintained/electronViteConfig.test.ts',
     ],
   },
   {
     name: 'web-app',
     group: 'web',
     config: 'tsconfig/typecheck/web-app.json',
-    paths: [
-      'src/renderer/',
-      'src/preload/index.d.ts',
-      'src/mods/',
-      'src/composition/buildTimeMods/renderer.tsx',
-      'src/shared/',
-      'packages/ipc/',
-    ],
+    paths: ['src/renderer/', 'src/preload/index.d.ts', 'src/mods/', 'src/shared/', 'packages/ipc/'],
   },
   {
     name: 'web-tests-chat',

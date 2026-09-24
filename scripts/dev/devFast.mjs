@@ -87,16 +87,6 @@ function parseArgs(argv) {
       continue
     }
 
-    if (arg === '--bind-data-component') {
-      process.env.VELAROS_DEV_BIND_DATA_COMPONENT = '1'
-      continue
-    }
-
-    if (arg === '--no-bind-data-component') {
-      delete process.env.VELAROS_DEV_BIND_DATA_COMPONENT
-      continue
-    }
-
     if (arg === '--auto-restart-main') {
       options.autoRestartElectron = true
       continue

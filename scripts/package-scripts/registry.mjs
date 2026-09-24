@@ -49,11 +49,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.daily,
     summary: '启动开发环境，并开启 main 进程自动重启。',
   },
-  'dev:bind-data-component': {
-    category: CATEGORY_LABELS.dev,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '启动开发环境，并给组件根节点绑定 data-component 方便 DOM 排查。',
-  },
   'dev:main-build': {
     category: CATEGORY_LABELS.dev,
     audience: AUDIENCE_LABELS.rare,

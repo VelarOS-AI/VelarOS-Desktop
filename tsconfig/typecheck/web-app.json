@@ -10,8 +10,7 @@
     "../../src/shared/types/globals.d.ts",
     "../../src/renderer/src/env.d.ts",
     "../../src/preload/index.d.ts",
-    "../../src/renderer/src/main.tsx",
-    "../../src/composition/buildTimeMods/renderer.tsx"
+    "../../src/renderer/src/main.tsx"
   ],
   "include": [
     "../../src/renderer/**/*.ts",

@@ -91,8 +91,6 @@ export default defineConfig({
       '**/*.test.tsx',
       '**/*.spec.ts',
       '**/*.spec.tsx',
-      // 仅开发机执行的 Agent Lab / Vite 配置源码，不进入产品 bundle 或产品架构层。
-      'src/devtools/**',
       // VelarOS 私有规则包有独立约束，不套用 Desktop 项目架构规则。
       'packages/arch-guard-velaros/**',
       // IPC 契约和第三方声明/全局声明属于生成或环境适配层。

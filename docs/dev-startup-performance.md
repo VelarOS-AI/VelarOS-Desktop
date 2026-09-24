@@ -99,17 +99,7 @@ bun run scripts:run dev:sourcemap
 
 收益是少掉 23MB 级别 sourcemap 写入和关联处理。
 
-### 4. 组件 DOM 标记改成按需
-
-之前开发模式默认跑 Babel 插桩，给组件根节点补 `data-component="..."`。这对调试 DOM 很有用，但对日常启动和 HMR 是额外成本。
-
-现在普通 dev 默认关闭，需要时再开：
-
-```bash
-bun run scripts:run dev:bind-data-component
-```
-
-### 5. 主进程运行期改动更安全
+### 4. 主进程运行期改动更安全
 
 考虑到“聊天页让模型改自身代码”的场景，默认 `bun run dev` 不会在 main/preload 变更后自动杀掉当前 Electron。
 
@@ -125,7 +115,7 @@ bun run scripts:run dev:bind-data-component
 bun run scripts:run dev:auto
 ```
 
-### 6. 窗口出现后的开屏等待压缩
+### 5. 窗口出现后的开屏等待压缩
 
 窗口出现后的等待主要来自 renderer 启动序列，而不是 main/preload 构建。原先启动 intro 至少经历：
 
@@ -143,7 +133,7 @@ bun run scripts:run dev:auto
 
 后续 renderer 优化继续围绕窗口出现后的首屏链路：`AppRuntime`、默认聊天页和顶栏控件都按模块图拆分，避免 Light/Workbench 页面、debug 面板和会话重面板在首屏静态进入。默认聊天路由会在 App shell 挂载后预热 `ChatPage` 和 `ChatConversationPane`，让页面模块、会话面板模块和聊天磁盘恢复并行，而不是等恢复完成后才开始加载对话 UI。
 
-### 7. 历史聊天内容先落屏
+### 6. 历史聊天内容先落屏
 
 历史消息首屏采用 active-first hydrate：renderer 先通过 `chat:load-startup-session-state`
 读取最近会话的 active timeline 最新窗口，立即恢复当前聊天内容；随后再通过
@@ -168,7 +158,6 @@ bun run scripts:run dev:auto
 | `bun run dev`                                 | 默认推荐。适合聊天页自改代码，不会自动杀当前 Electron |
 | `bun run scripts:run dev:auto`                | 普通本地开发，main/preload 改动后自动重启             |
 | `bun run scripts:run dev:sourcemap`           | 调试 main/preload sourcemap                           |
-| `bun run scripts:run dev:bind-data-component` | 低频调试 DOM 与组件来源，开启 `data-component`        |
 | `bun run scripts:run dev:main-build`          | 只构建 main/preload，用于测速                         |
 | `bun run scripts:run dev:smoke`               | 跑 Electron dev smoke                                 |
 | `bun run scripts:run dev:startup-profile`     | 采样 renderer 首屏、开屏动画退场和关键资源加载时序    |
