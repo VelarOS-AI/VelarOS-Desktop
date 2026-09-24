@@ -296,7 +296,7 @@ function createAliasMap(root) {
   if (stale.length > 0) {
     throw new Error(
       `devFast 主进程内联包名单与 package.json 脱节：${stale.join('、')} 已不是本仓依赖。` +
-        '删掉这些条目，或按 docs/ecosystem-repo-topology.md §2 的并仓改名表换成新包名；' +
+        '删掉这些条目，或换成改名后的新包名；' +
         'electron.vite.config.ts 的 externalizeDeps.exclude 通常要同批改。'
     )
   }

@@ -11,7 +11,7 @@
 | 数据与规则 | `domain/types/`、`rules/`                     | 无运行依赖的类型与业务规则                                  |
 | 纯工具     | `utils/`                                      | 无状态的应用配置、路径、哈希与网络处理函数                  |
 | 环境适配   | `adapters/ipc/`、`hooks/`、`windows/`         | Electron IPC、外部 Hook 与窗口交互                          |
-| 基础设施   | `infrastructure/`                             | `storage/`、`network/`、`process/`、`resources/`、`native/` |
+| 基础设施   | `infrastructure/`                             | `storage/`、`network/`、`process/`、`native/` |
 
 接口和类型随实际所有者放置。跨领域复用的纯函数集中在 `utils/`；业务规则由 `domain/rules/` 持有。`application/runtime/` 放执行会话与运行边界，`state/` 放状态和持久化所有者，`services/` 放服务流程。
 

@@ -37,7 +37,7 @@ export interface ChatStreamPacerApi {
  * 域：把包侧 `ChatStreamPacer`（屏显节奏的**唯一权威**）接到 desktop 的事件应用器上。
  *
  * ## 铁律：这一层之外不许有第二个揭示层
- * 逐字揭示只有起搏器一个时钟（`docs/frontend/chat-stream-serial-rendering.md`）。组件里再加
+ * 逐字揭示只有起搏器一个时钟（`docs/chat-stream-rendering.md`）。组件里再加
  * 影子 `visibleText` / 打字机，两层节奏追不上就会出现「思考和正文并行打字」（跨服务商复现，
  * 根因全在 renderer）。手感只调 `DefaultStreamPaceTuning`，不在这里加节流。
  *

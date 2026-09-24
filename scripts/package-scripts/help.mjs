@@ -210,8 +210,7 @@ function printHelp() {
 说明：
   - package.json 只保留常用命令。
   - 完整 root 命令写在 scripts/package-scripts/full-root-scripts.mjs。
-  - 命令用途写在 scripts/package-scripts/registry.mjs。
-  - docs/package-scripts.md 是给人看的总览文档。`)
+  - 命令用途写在 scripts/package-scripts/registry.mjs。`)
 }
 
 function truncate(value, width) {

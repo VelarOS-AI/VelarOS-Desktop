@@ -61,7 +61,7 @@ const DeferredTerminalGraceMs = 1_500
  *  3. **已停但可恢复的会话**（断连后重新有事件）→ 先 `markSessionRecoveredStreaming` 把
  *     UI 拉回流式，再走直播路径；不可恢复则只吃掉序号不落状态。
  *  4. **前台活跃流** → 交起搏器帧队列。**起搏器是唯一的顺序与写入权威**（揭示层唯一权威，
- *     见 docs/frontend/chat-stream-serial-rendering.md）——这一层禁止自行写会话。
+ *     见 docs/chat-stream-rendering.md）——这一层禁止自行写会话。
  *
  * ## 两个必须理解的时序设计
  *  - **终止事件暂缓（deferred terminal）**：`delta` 与 `event` 是两条 IPC 通道，终止事件可能

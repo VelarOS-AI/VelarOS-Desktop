@@ -1,0 +1,69 @@
+# 开发
+
+## 准备：链接 Platform 与 UI
+
+Desktop 通过 `bun link` 消费本机的 Platform 与 UI 仓（`package.json` 里是 `link:@velaros-ai/*`）。首次准备：
+
+```sh
+# VelarOS-UI 仓 packages/ui
+bun run build && bun link
+
+# VelarOS-Platform 根目录
+node scripts/build/buildPackageTopology.mjs --for @velaros-ai/velaros
+(cd packages/velaros && bun link)
+(cd packages/model && bun link)
+(cd packages/script && bun link)
+(cd packages/core && bun link)
+(cd packages/agent && bun link)
+(cd packages/kernel && bun link)
+
+# Desktop 根目录
+bun install
+```
+
+Desktop 只消费这些包的公开 dist：改了 Platform 或 UI 要先在对应仓重新构建。`bun run build:incremental` 按依赖顺序构建已链接的 Platform 包与 Desktop，输入没变的步骤跳过。
+
+## 日常命令
+
+| 命令                                | 说明                                                                                                |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `bun run dev`                       | 快速构建 main/preload，启动 renderer 的 Vite dev server 与 Electron；main 改动只重建，输入 `r` 重启 |
+| `bun run scripts:run dev:auto`      | 同上，main/preload 改动后自动重启 Electron                                                          |
+| `bun run scripts:run dev:sourcemap` | 带 main/preload sourcemap 启动                                                                      |
+| `bun run scripts:run dev:smoke`     | 启动开发版并确认页面能加载                                                                          |
+| `bun run typecheck`                 | 顺序检查四个类型分区（node、node-tests、web、web-tests），全量约 5 秒                               |
+| `bun run test`                      | 逐文件跑全部回归测试（按测试自身契约选 Node 或 Bun）                                                |
+| `bun run check`                     | 提交前的完整门禁：arch-guard、各检查脚本与类型检查                                                  |
+| `bun run scripts:help`              | 列出全部根命令与用途                                                                                |
+
+开发版数据根是仓库的 `.velaros/data`，与正式安装版互不影响；再次 `bun run dev` 会先结束已有的开发版。
+
+## 测试
+
+测试放在 `tests/`，路径镜像被测代码（`tests/src/...`、`tests/scripts/...`）。单个文件：
+
+```sh
+bun test ./tests/src/path/to/example.test.ts --preload ./tests/setup.ts
+node --test tests/scripts/path/to/example.test.mjs
+```
+
+整目录一次跑会跨文件串 mock，结论以逐文件运行（`bun run test`）为准。读源文件做正则断言的测试不进类型分区，改签名或删分支后要把相关测试逐个跑一遍。
+
+## 门禁
+
+`bun run check` 依次跑：主进程分层（`check:main-runtime-boundary`）、arch-guard（`check:architecture`）、脚本规范与根命令合同、类型分区门、流恢复、迁移登记、兄弟仓源码引用、渲染层 Agent/Model 边界、项目提示词、死导出、归一化键覆盖、IPC 风险分级、静默吞错棘轮、主进程用户文案棘轮，最后是全部类型检查。各脚本的判据见 `scripts/checks/README.md`，arch-guard 规则见 `packages/arch-guard-velaros/README.md`。
+
+- 棘轮基线只准缩小：修掉存量后用对应的 `:update` 命令收紧，别用它把新违规抬进基线。
+- arch-guard 的 code-style 警告会随代码搬进扫描面而显形，那是存量，不算新增；新写的代码按规则写干净。
+- 格式化用 Prettier（`bun run format`），但仓库并非整体已排版：改动前先确认文件在 HEAD 时是否已排版，只修自己引入的差异。
+
+## 验证改动
+
+- **类型与门禁**：`bun run typecheck`、`bun run scripts:run check:architecture`，以及改动相关的检查脚本。
+- **构建**：`node_modules/.bin/electron-vite build` 后 `node scripts/build/verifyElectronOutput.mjs`。
+- **真实运行**：`bun run scripts:run dev:smoke`，或以 `--remote-debugging-port` 启动已构建的应用，经 CDP 在渲染进程里执行检查脚本、截图；不要接管用户屏幕。
+- **驱动运行中的应用**：`node scripts/tools/velar-hooks.mjs <命令>` 发任务、看状态、批准、截图，详见 [headless-driving.md](./headless-driving.md)。测试会话是真会话，测完删掉。
+
+## 提交
+
+提交前逐项核对暂存集（`git status`、`git diff --cached --stat`），只暂存本次改动；不要用 stash。提交信息首行是 `type(scope): 简述`，正文说清为什么。推送由用户决定。

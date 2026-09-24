@@ -1,0 +1,79 @@
+# Desktop 架构
+
+VelarOS Desktop 是 Electron 桌面应用：用户在「空间」里和 Agent 对话，Agent 的执行（模型调用、ScriptAct 脚本、工具能力）由 VelarOS Platform 的 `@velaros-ai/*` 包负责。Desktop 负责窗口与界面、会话与本地存储、账号与模型配置，并把 Platform 会话接到本机能力（项目文件、命令、长期记忆）。
+
+## 代码布局
+
+```
+src/
+  main/       主进程，按抽象层分目录（见 src/main/README.md）
+  preload/    contextBridge 暴露窄 IPC 桥 window.electron
+  renderer/   渲染进程：index.html + src/（React）
+  shared/     主进程与渲染进程共用：空间描述与运行门、提示能力目录、会话投影、错误约定、全局类型
+packages/
+  ipc/                 @velaros/ipc：IPC 通道、请求/事件契约、renderer IPC 面、产品聊天协议（protocol/）
+  arch-guard-velaros/  本仓的 arch-guard 规则插件
+tests/        回归测试，镜像被测代码路径（tests/src/…、tests/scripts/…）
+scripts/      构建、检查、开发、发布与 velar-hooks CLI
+tsconfig/     四个类型检查分区（node、node-tests、web、web-tests）
+resources/    打包资源
+```
+
+Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,model,script,velaros}` 来自 `../VelarOS-Platform`，`@velaros-ai/ui` 来自 `../VelarOS-UI/packages/ui`。代码只经包入口导入，不引兄弟仓源码（`check:sibling-sources`）。
+
+## 主线：一次发送
+
+1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`（输入与附件、空间与工作区、模型选择、执行模式），经 `Chat_Send` 发给主进程。
+2. **主进程受理**：`ChatIpc` → `ChatService.handleSend`（账号授权、会话状态前置）→ `ConversationRuntime.resolve(sessionId).submit(...)`。
+3. **打开 Platform 会话**：`ConversationRuntime` 按请求解析模型与沙箱（`ConversationConfiguration`），由 `WorkspaceSession` 用 `@velaros-ai/velaros` 的 `createRuntime` 打开会话。项目空间挂上 shell 能力模块，命令借用应用共用的本机宿主（`ShellHostRegistry`，后台任务活过一轮运行）；接入长期记忆（`MemoryService`）时，本轮开场附上作用域的记忆索引；宿主指令由 `ConversationRules.buildHostInstructions` 生成。模型写的 ScriptAct 脚本在 utilityProcess 里执行（`ScriptRunner` + `script-worker`）。
+4. **事件回流**：Platform 的运行事件经 `createActEventProjector` 投影成产品事件（`@velaros/ipc/protocol` 的 `AgentEvent`），`ChatStreamBridge` 推给窗口（`Chat_StreamEvent` / `Chat_StreamDelta`），同时写流恢复快照（`StreamRecoveryStore`）；Hook 事件记账包在它外面（`withHookStreamEvents`）。
+5. **渲染层落状态**：`useChatStreamingListen` → `ChatStreamEventApplicator` 写入聊天 store（zustand，唯一写路径），会话界面来自 `@velaros-ai/ui/conversation`；正文逐字揭示只由起搏器驱动（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
+6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，界面经 `Execution_ResolveConfirmation` / `Execution_ProvideInput` 回答；`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
+7. **持久化**：渲染层在一轮结束与退出前保存会话（`Chat_SaveSessionState`），主进程 `ChatStateStore` / `ChatPayloadStore` / `ChatFolderRegistryStore` 落盘（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）；Platform 会话自己的状态由 `ConversationSessionStore` 管。
+
+## 空间
+
+空间描述的唯一来源是 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`：绑定形态、工具作用域、记忆作用域、每轮的空间契约，以及是否已接回当前 Platform（`connected`）。
+
+| 空间              | 绑定   | 说明                                                                                                                                         |
+| ----------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 系统（system）    | 无     | 处理本机事务；舞台是只读文件查看器。                                                                                                         |
+| 项目（project）   | 项目根 | 在根内读写、运行命令；舞台是文件树 + 查看器（含 Office 预览）+ Git 状态。                                                                    |
+| 浏览器（browser） | 站点   | 浏览器运行时还没接回当前 Platform（`connected: false`）：新建入口隐藏、send 被拒、存量会话照常可读；界面统一看 `BrowserWorkspaceConnected`。 |
+
+会话按 folder 组织：侧栏一行是一个对话（folder），folder 里每个成员会话对应一个工作区。
+
+## 主进程
+
+分层与依赖方向由 `check:main-runtime-boundary` 检查：`bootstrap`（启动与对象图装配，`bootstrap/assembly/Composition.ts` 是组合根）、`application`（`runtime/` 执行协调、`state/` 状态与持久化所有者、`services/` 服务流程）、`domain`（`types/`、`rules/`，不依赖上层）、`adapters`（`ipc/`、`hooks/`、`windows/`）、`infrastructure`（`storage/`、`network/`、`process/`、`native/`）、`utils`（无状态纯函数）。
+
+主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
+
+## IPC
+
+- 通道定义在 `packages/ipc/src/channels.ts`，请求/事件契约在 `contracts.ts`，渲染层可见面在 `rendererIpcContract.ts`；产品聊天协议在 `protocol/`。
+- 主进程适配器是 `src/main/adapters/ipc/*Ipc.ts`，只在 `bootstrap/ipc.ts` 统一注册；请求参数的 zod schema 写在 `adapters/ipc/*RequestSchemas.ts` 或各领域规则文件（`*IpcRequestArgSchemas`），由 `adapters/ipc/requestSchemas.ts` 汇总校验。
+- 每条 renderer request 通道必须分级：高危通道要有参数 schema 并经可信 sender 门（`senderPolicy.ts`），低危通道带理由登记在 `scripts/checks/ipcRiskClassification.lowrisk.json`（`check:ipc-risk`）。
+- 主进程已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`；领域接回时移出名单。
+
+## 渲染层
+
+- 入口 `main.tsx` → `RootRuntime`（路由、配置、账号、i18n）→ `StartupSequence` → `App`（侧栏、顶栏、页面路由）。页面是静态页表（`pages/registry`）：对话、后台任务、归档、个人、用量、设置。
+- 目录：`components/`（通用与业务组件）、`features/`（chat、system、project、browser、memory、codeViewer、onboarding、shell…）、`hooks/`（聊天运行时与 store、设置、工作区）、`runtime/`（账号、价格、会话投影、会话渲染槽）、`styles/`、`utils/`、`i18n/`、`ipc/`（renderer IPC facade，所有调用经 `rendererIpc`）。
+- 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆。
+- 构建期 CSP 注入在 `electron.vite.config.ts`；Vite 陈旧 chunk 的自愈见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)，HTML 制品流式渲染见 [html-artifact-streaming.md](./html-artifact-streaming.md)。
+
+## 数据根
+
+开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）与 `storage/`：`chat/`（`folders.json` 与各会话目录）、`db/vela.sqlite`、`long-term-memory/`（一个作用域一个目录的 Markdown 记忆）等。Platform 会话状态在 appData 的 `VelarOS/platform/<数据根哈希>` 下。
+
+## 构建
+
+`electron.vite.config.ts` 一处定义三路构建：主进程原生 ESM（`build/electron/main/index.mjs`）、preload CommonJS（`build/electron/preload/index.js`）、渲染进程（React + Tailwind v4 + CSS Modules）。打包与发布见 [release.md](./release.md)。
+
+## 当前状态
+
+- 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览。
+- 未接回：浏览器（`Browser_*` 通道仍在断开名单里）。
+- 已下线：定时任务、标记任务、检查点与改动撤回、外部 Agent、联网搜索、媒体生成、外部引擎、语音输入、资源插件、Mod 机制（以后只设计一个扩展入口）。
+- 断开与接回的逐项记录、已知仍红的门：[platform-cutover.md](./platform-cutover.md)。

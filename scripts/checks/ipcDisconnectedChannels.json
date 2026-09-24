@@ -1,5 +1,5 @@
 {
-  "note": "主进程一侧随旧领域（旧扩展宿主、技能、记忆、浏览器运行时、项目与系统服务……）删除、renderer 仍在引用的通道。它们没有主进程处理者，调用由 Electron 直接拒绝，所以暂不要求主进程接线与高危参数 schema。领域接回当前 Platform 时逐个移出（check:architecture 会提示）；前端改造删掉 renderer 引用后连同通道一起删除。见 docs/architecture/platform-core-integration.md「旧包断开」。",
+  "note": "主进程一侧随旧领域（旧扩展宿主、技能、记忆、浏览器运行时、项目与系统服务……）删除、renderer 仍在引用的通道。它们没有主进程处理者，调用由 Electron 直接拒绝，所以暂不要求主进程接线与高危参数 schema。领域接回当前 Platform 时逐个移出（check:architecture 会提示）；前端改造删掉 renderer 引用后连同通道一起删除。见 docs/platform-cutover.md「浏览器」。",
   "channels": [
     "Browser_AttachPage",
     "Browser_CapturePageScreenshot",

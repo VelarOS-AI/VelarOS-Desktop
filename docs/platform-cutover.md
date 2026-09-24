@@ -1,0 +1,86 @@
+# 接入当前 Platform
+
+Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platform（`package.json` 里的 `link:`），再按领域逐个接回。本文记现状：哪些已接回、哪些已下线、还差什么。主线怎么走见 [architecture.md](./architecture.md)。
+
+## 分工
+
+- **Desktop**：窗口与界面、IPC、账号与模型配置、产品转录（会话、folder、消息载荷）与流恢复、宿主指令与确认策略，以及本机能力的宿主（项目文件、shell 宿主、记忆库）。
+- **Platform**：模型循环、ScriptAct 脚本执行、能力实现、会话上下文与运行状态。Desktop 每次提交只传当前用户输入，上下文由 Platform 会话自己恢复；`ConversationSessionStore` 只记会话到 Platform 状态目录的映射。
+- Platform 的包只经公开入口消费（`check:sibling-sources`）。Desktop 要 Platform 加 hook、改接口或修 bug 时，先和维护者确认，Desktop 侧先绕开推进。
+
+## 各域状态
+
+| 域               | 状态   | Desktop 侧                                                                                                                                    |
+| ---------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 主聊天           | 已接回 | `ConversationRuntime` → `WorkspaceSession`（`createRuntime`）；脚本在 utilityProcess 里跑（`ScriptRunner`）；事件经 `ChatStreamBridge` 回窗口 |
+| 项目文件         | 已接回 | `ProjectFileBrowser` + `ProjectFilesIpc`：只读浏览会话登记的项目根，每轮结束广播文件变更；外部编辑器改动的即时监听还没有                      |
+| 项目 Git 状态    | 已接回 | `ProjectGitStatusReader`（`Project_GetGitStatus`），只给文件树做状态装饰                                                                      |
+| 命令台与后台任务 | 已接回 | `ShellHostRegistry`：每个工作区根 × 沙箱开关各一个宿主，活到应用退出，会话每轮借用；命令台走 `System_*Console*` 通道                          |
+| 长期记忆         | 已接回 | `MemoryService`：数据根下 `long-term-memory/`；项目会话按真实路径 `project:<路径>`，系统会话共用 `system`，浏览器会话不接                     |
+| 路径打开与定位   | 已接回 | `WorkspaceIpc`（`System_OpenPath` / `System_RevealPath`），相对路径落在会话执行根                                                             |
+| Office 预览      | 内置   | `features/codeViewer/office`，纯渲染层；Office 工具入口等 Platform 有对应能力时再加                                                           |
+| 浏览器           | 未接回 | 见下                                                                                                                                          |
+
+## 浏览器
+
+- 空间描述里 `connected: false`：新建入口隐藏、send 被拒、存量会话照常可读；界面统一看 `BrowserWorkspaceConnected`。
+- 16 条 `Browser_*` 通道登记在 `scripts/checks/ipcDisconnectedChannels.json`。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。
+- 接回的顺序：主进程按 Platform 的 `velaros/browser` 接上处理者 → 通道移出名单（接上后 `check:architecture` 会提示）→ 浏览器描述的 `connected` 改成真。配方（recipe）那几条通道留不留，接回时再定。
+
+## 已下线
+
+下列领域按用户裁决删除，不按旧实现恢复；旧代码可从删除前的提交取回。
+
+- Mod 机制：官方功能全部内置。以后只设计一个扩展入口，现在不为它预留任何东西。
+- 资源插件与插件市场（LanceDB、whisper、ChatGPT 桥、CodeGraph、MarkItDown、Computer Use、Claude / Codex SDK），以及它们的打包与发布链路。
+- 技能（skill）体系。
+- 定时任务、标记任务。
+- 检查点与改动撤回：回溯只撤回对话，文件保持当前内容。
+- 外部 Agent（ChatGPT 网页桥）、外部引擎（Claude Code / Codex）。
+- 联网搜索、图片与视频生成、语音输入（输入框的麦克风按钮由 UI 包的 `features.voiceInput` 关掉）。
+- Agent 测试台（agent-lab）与单独发布的文档渲染命令包。Agent 行为验证暂时只靠 velar-hooks 驱动运行中的应用。
+
+存量数据的处理：
+
+- 配置里已删领域的字段读时丢弃（`mods`、`appResourcePlugins`、`memoryEmbedding` 等），不回写清理。
+- 用户数据目录里已装的插件文件、`scheduled-task-runs/`、`scheduled-task-ledgers/`、旧版 `memory/`、外部 Agent 的恢复令牌都不动；用户仓库里残留的检查点影子 ref 也不清理。
+- 旧会话照常可读：`flagged-task`、`scheduled-task-proposal` 对话块渲染为空，检查点字段读时忽略，`space: 'engine'` 的会话读成项目会话。
+- Cloud 的官方插件清单里还有 `lancedb`，Cloud 下次发版时删。
+
+## 已知仍红
+
+- `check:chat-stream-recovery`：`ConversationAssembly` 经 `ChatStreamBridge → IpcTransport` 与 `ScriptRunner` 带进 `electron`，在 bun 下加载失败。
+- `check:main-user-copy`：7 个主进程文件的中文 AppError 文案会经 IPC 给用户看，应改用 `userFacingError` 加 i18n key。
+- `check:dead-exports`：59 条存量，都在主进程与渲染层的业务文件里，死代码清扫时一起收。
+- 测试：`CliExecution`、`PayloadStoreEmptySnapshot`、`StorageShutdown`（数据库首次关闭失败后的重开路径抛错）。
+
+## 已知问题
+
+- 正文按 `conversation-text` 通知整段下发，执行记录也走通知；起搏器把通知当结构事件，每帧应用一条、整段替换正文块，所以逐字揭示的预算目前不作用于主聊天正文。
+- HTML 制品在当前主聊天里不会产生新块：宿主指令里没有 `<artifact>` 协议，正文通知直接写成普通文本块、不经协议解析器。渲染链还在，存量会话里的制品照常显示。
+- 确认只传布尔值：`ConversationRuntime` 的 `approve` 只交 `approved`，拒绝理由与卡片结果到不了会话；确认请求也不带操作卡。
+- velar-hooks：`--goal-mode` / `--no-goal-mode` 无效（CLI 写 `config.goalMode`，网关 schema 只认 `executionModes`，字段被静默丢掉）；`--run-profile` 主进程不消费；`preview` 恒失败（`hookCommands.ts` 没把 `browserPreview` 接进装配）；Hook 事件账只在内存里，应用重启后 `wait` 会把之前跑过的会话判成 `never-ran`。
+
+## 待办
+
+- 聊天展示按 ScriptAct 重做：正文的流式揭示、HTML 制品、工具卡、控制台卡片，以及旧对话块（标记任务、定时任务提案、工具安装建议）的数据投影。
+- 删掉提示能力的启用管线：`enable_prompt_features` 卡片动作、`DesktopPluginPromptFeatures` 与 `plugin` 字段、`unavailablePromptFeatures`、启用事件的广播。
+- 精简发送合同：`agentSurfaceId`、`surfaceContextBlock`、`developerContext`、`activeSkillMarkdown`。
+- 删掉 `chatManualTestPrompts` 调试功能。
+- 浏览器接回。
+
+## Platform 侧的共享合同
+
+这些文档在 Platform 仓 `docs/engineering/` 下，记录 Desktop 与 Platform 共用机制的公开合同与验收依据：
+
+| 机制                 | 文档                                       |
+| -------------------- | ------------------------------------------ |
+| 输入回执与正文投影   | `desktop-input-receipts-and-projection.md` |
+| 工作区身份与命令边界 | `desktop-workspace-boundary.md`            |
+| 可靠交付             | `desktop-event-delivery.md`                |
+| 宿主语言与模式指令   | `desktop-host-instructions.md`             |
+| 运行状态             | `desktop-run-projection.md`                |
+| 执行记录展示         | `desktop-execution-presentation.md`        |
+| 封存请求查看         | `desktop-request-context.md`               |
+| 目标生命周期         | `desktop-goal-lifecycle.md`                |
+| 工作笔记             | `desktop-working-notes.md`                 |

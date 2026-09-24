@@ -1,6 +1,6 @@
 # Scripts
 
-`scripts/` 存放仓库级工具脚本。根目录只放本说明和 `generatedPaths.mjs`（生成物目录的单一登记处）；新增脚本放到最贴近用途的子目录。
+`scripts/` 存放仓库级工具脚本。根目录只放本说明和 `generatedPaths.mjs`（生成物目录的单一登记处，类型声明在 `generatedPaths.d.mts`）；新增脚本放到最贴近用途的子目录。
 
 ## 目录分工
 
@@ -17,7 +17,7 @@
 
 ## 脚本格式规范
 
-`scripts/` 下的可执行脚本只允许使用 `.mjs` 或 `.js`，不要新增 `.ts` 脚本。脚本是仓库维护入口，优先用 Node/Bun 标准 API 和本地 helper，不能接入 VelarOS 的原型扩展、`@velaros-ai/core/extensions` 副作用入口，或通过 `globalThis` 使用全局 helper。
+`scripts/` 下的可执行脚本只允许使用 `.mjs` 或 `.js`，不要新增 `.ts` 脚本。脚本是仓库维护入口，优先用 Node/Bun 标准 API 和本地 helper，不改写内建原型，也不通过 `globalThis` 取全局对象。
 
 每个 `scripts/**/*.mjs`、`scripts/**/*.js` 文件都必须在顶部写一行用途说明：
 
@@ -35,6 +35,4 @@ bun run scripts:run check:scripts
 
 ## Root 命令同步
 
-Root package 命令仍然通过 `scripts/package-scripts/full-root-scripts.mjs` 注册，并在 `scripts/package-scripts/registry.mjs` 里写说明。
-
-如果命令暴露在 `package.json`，还必须同步 `packages/arch-guard-velaros/src/project/architecturePackageChecks.mjs` 里的 `ROOT_PACKAGE_SCRIPT_CONTRACT`。
+根命令在 `scripts/package-scripts/full-root-scripts.mjs` 注册，在 `scripts/package-scripts/registry.mjs` 写说明。`package.json` 只放 `ROOT_PACKAGE_DIRECT_SCRIPT_NAMES` 列出的日常入口，命令必须与完整根命令表逐字一致（`check:script-contract`）；其余命令经 `bun run scripts:run <命令>` 调用。
