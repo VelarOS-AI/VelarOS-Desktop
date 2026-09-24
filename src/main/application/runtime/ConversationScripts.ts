@@ -126,14 +126,17 @@ function clipSource(
   }
 }
 
+/** 能力调用失败时脚本运行时给模型附上的「（调用 …，效果 …）」；卡片展开后逐次调用都有，原因行不重复。 */
+const CallSuffix = /（调用 [^，）]+，效果 [a-z]+）$/u
+
 /** 卡片上的一句原因：失败带出错行；外部效果未知时提示先核对。 */
 function describeFailure(execution: ActExecutionSummary): Nullable<string> {
   const failure = execution.failure
-  const reason = failure
-    ? isNull(failure.line)
-      ? failure.message
-      : `第 ${failure.line} 行：${failure.message}`
-    : null
+  let reason: Nullable<string> = null
+  if (failure) {
+    const message = failure.message.replace(CallSuffix, '')
+    reason = isNull(failure.line) ? message : `第 ${failure.line} 行：${message}`
+  }
   if (execution.status !== 'unknown') return reason
   return reason ? `${reason}（有调用的外部效果未知，需要核对）` : '有调用的外部效果未知，需要核对。'
 }

@@ -162,6 +162,22 @@ void test('failures carry the failing line, and unknown effects are shown as fai
   const last = (id: string) => emitted.findLast((item) => item.id === id)
   assert.equal(last('conversation:script:run-1:turn-1:0')?.status, 'failed')
   assert.equal(last('conversation:script:run-1:turn-1:0')?.error, '第 3 行：拼写错误')
+  target.trace(
+    trace([
+      execution(ExecutionA, 0, {
+        status: 'failed',
+        failure: {
+          code: 'PERMISSION',
+          message: '用户拒绝了此操作：先别删（调用 7299-d55d:1，效果 none）',
+          line: 5,
+        },
+      }),
+    ])
+  )
+  assert.equal(
+    last('conversation:script:run-1:turn-1:0')?.error,
+    '第 5 行：用户拒绝了此操作：先别删'
+  )
   assert.equal(last('conversation:script:run-1:turn-1:1')?.status, 'failed')
   assert.match(last('conversation:script:run-1:turn-1:1')?.error ?? '', /外部效果未知/)
 })
