@@ -34,7 +34,7 @@ Thumbs.db
 .arch-guard/*
 .tmp
 .codegraph/
-# 临时测试只留在本机；长期回归测试统一跟踪在 tests/maintained。
+# 临时测试只留在本机；长期回归测试统一跟踪在 tests。
 # 从 velaros-icon.svg 自动生成的打包图标
 resources/packaging/icon.png
 # Developer ID provisioning profile 由 Apple Developer 账户生成，只在发布机本地保存。

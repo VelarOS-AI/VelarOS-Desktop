@@ -10,7 +10,7 @@
     "../../src/shared/types/globals.d.ts",
     "../../src/renderer/src/env.d.ts",
     "../../src/preload/index.d.ts",
-    "../../tests/maintained/setup.ts",
-    "../../tests/maintained/src/renderer/**/*.ts"
+    "../../tests/setup.ts",
+    "../../tests/src/renderer/**/*.ts"
   ]
 }

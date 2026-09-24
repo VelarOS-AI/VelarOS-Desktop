@@ -85,7 +85,7 @@ folder 的第一个可见成员。
 
 存量盘上的两种形状（含上一版降解出来的那种：`archivedAt: null` + 多条成员归档）都是新模型下的合法
 取值，读回来按语义解释即可，**不做文件迁移**。回归电池：
-`tests/maintained/src/renderer/hooks/chat/chatWorkspaceArchiveState.test.ts`。
+`tests/src/renderer/hooks/chat/chatWorkspaceArchiveState.test.ts`。
 
 ### 门关着不等于数据消失
 
@@ -97,7 +97,7 @@ folder 的第一个可见成员。
 
 > **修掉的旧行为**：会话列表切片曾按开关把门关着的 folder 整个滤掉，而侧边栏与归档页读的是同一份被
 > 过滤的列表——关掉开关后磁盘上完好的会话在界面上既看不到也删不掉。回归电池：
-> `tests/maintained/src/renderer/hooks/chat/spaceRuntimeGateVisibility.test.ts`。
+> `tests/src/renderer/hooks/chat/spaceRuntimeGateVisibility.test.ts`。
 
 ### 三分区是物理隔离，不是规则隔离
 
@@ -115,7 +115,7 @@ folder 的第一个可见成员。
 存量孤儿（删除中途崩溃的残骸）由启动期
 `ChatStateStore.purgeOrphanSidePartitions()` 收敛：判据是**成员目录在不在**，不是「有没有 manifest」
 （新建、尚未保存过快照的会话没有 manifest，拿它当判据会误删活会话的诊断文件）；`sessions/` 读不动时
-整体跳过。回归电池：`tests/maintained/src/main/storage/SessionSidePartitionDeletion.test.ts`。
+整体跳过。回归电池：`tests/src/main/storage/SessionSidePartitionDeletion.test.ts`。
 
 `localStorage` 只留少量**非会话权威**的抑制/提示类 key（如
 `velaros-desktop.chat.suppress-capability-auto-approval-notice.v1`、

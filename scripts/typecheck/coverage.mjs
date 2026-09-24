@@ -3,7 +3,7 @@
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import ts from 'typescript'
 
-const SourceRoots = ['src', 'packages/ipc/src', 'tests/maintained']
+const SourceRoots = ['src', 'packages/ipc/src', 'tests']
 
 function relativePath(root, path) {
   return relative(root, path).replaceAll('\\', '/')
@@ -74,8 +74,8 @@ function collectTypecheckCoverage({ root, partitions }) {
   )
     .map((path) => relativePath(root, path))
     .sort()
-  const productionFiles = files.filter((path) => !path.startsWith('tests/maintained/'))
-  const testFiles = files.filter((path) => path.startsWith('tests/maintained/'))
+  const productionFiles = files.filter((path) => !path.startsWith('tests/'))
+  const testFiles = files.filter((path) => path.startsWith('tests/'))
   return {
     files,
     rootFiles,

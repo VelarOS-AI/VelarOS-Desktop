@@ -42,7 +42,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['release:one-click', 'node scripts/publishing/dispatchReleaseCandidates.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
-  ['test', 'node scripts/checks/runMaintained.mjs'],
+  ['test', 'node scripts/checks/runTests.mjs'],
   ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
   [

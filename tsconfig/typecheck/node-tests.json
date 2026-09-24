@@ -10,11 +10,11 @@
   "files": ["../../node_modules/bun-types/test.d.ts"],
   "include": [
     "../../src/shared/types/globals.d.ts",
-    "../../tests/maintained/bun-sqlite.d.ts",
-    "../../tests/maintained/setup.ts",
-    "../../tests/maintained/electronViteConfig.test.ts",
-    "../../tests/maintained/src/main/**/*.ts",
-    "../../tests/maintained/src/shared/**/*.ts",
-    "../../tests/maintained/scripts/**/*.ts"
+    "../../tests/bun-sqlite.d.ts",
+    "../../tests/setup.ts",
+    "../../tests/electronViteConfig.test.ts",
+    "../../tests/src/main/**/*.ts",
+    "../../tests/src/shared/**/*.ts",
+    "../../tests/scripts/**/*.ts"
   ]
 }

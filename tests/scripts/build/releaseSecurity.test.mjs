@@ -1,0 +1,462 @@
+// 用途：锁定正式构建门禁会拒绝源码、source map 文件和内嵌 sourceMappingURL。
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, test } from 'node:test'
+
+import {
+  assertMacWebAuthnProvisioningProfile,
+  assertNoPlatformRequire,
+  assertPackagedTypeScriptStandardLibrary,
+  assertSafeArchiveEntries,
+  assertSafeFileTree,
+  assertSafeUnpackedTree,
+  assertWindowsSetupConfiguration,
+  describeAsarEntry,
+  normalizeAsarEntry,
+} from '../../../scripts/build/releaseSecurity.mjs'
+import { assertExternalEsmArchive } from '../../../scripts/build/externalEsmArchive.mjs'
+import { assertSuccessfulMacLaunchSmoke } from '../../../scripts/build/verifyMacLaunch.mjs'
+
+const repoRoot = join(import.meta.dirname, '../../..')
+const rootRequire = createRequire(import.meta.url)
+const builderRequire = createRequire(rootRequire.resolve('app-builder-lib/package.json'))
+
+const cleanupRoots = []
+
+afterEach(async () => {
+  await Promise.all(
+    cleanupRoots.splice(0).map((root) => rm(root, { force: true, recursive: true }))
+  )
+})
+
+async function fixture(files) {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-release-security-'))
+  cleanupRoots.push(root)
+  for (const [path, content] of Object.entries(files)) {
+    const target = join(root, path)
+    await mkdir(join(target, '..'), { recursive: true })
+    await writeFile(target, content)
+  }
+  return root
+}
+
+test('accepts minified bundles without source map metadata', async () => {
+  const root = await fixture({
+    'main/index.mjs': 'const value=1;export{value};',
+    'renderer/index.css': '.app{display:block}',
+  })
+  const files = await assertSafeFileTree(root, 'fixture')
+  assert.equal(files.length, 2)
+})
+
+test('rejects source map and TypeScript files', async () => {
+  const root = await fixture({ 'main/index.mjs.map': '{}', 'preload/index.ts': 'export {}' })
+  await assert.rejects(assertSafeFileTree(root, 'fixture'), /源码或 source map/u)
+})
+
+test('rejects hidden sourceMappingURL directives inside bundles', async () => {
+  const root = await fixture({
+    'main/index.mjs': '(()=>{})();\n//# sourceMappingURL=index.js.map\n',
+  })
+  await assert.rejects(assertSafeFileTree(root, 'fixture'), /sourceMappingURL/u)
+})
+
+test('does not confuse compiler sourceMappingURL templates with bundle metadata', async () => {
+  const root = await fixture({
+    'main/index.mjs':
+      'const compilerTemplate=`//# sourceMappingURL=${url}`;export{compilerTemplate};',
+  })
+  await assert.doesNotReject(assertSafeFileTree(root, 'fixture'))
+})
+
+test('accepts native binaries and package metadata in app.asar.unpacked', async () => {
+  const root = await fixture({
+    'node_modules/native-addon/package.json': '{"name":"native-addon"}',
+    'node_modules/native-addon/addon.node': 'native-binary-placeholder',
+  })
+  await assert.doesNotReject(assertSafeUnpackedTree(root))
+})
+
+test('rejects executable code and source maps in app.asar.unpacked', async () => {
+  const codeRoot = await fixture({ 'node_modules/native-addon/index.js': 'module.exports={}' })
+  await assert.rejects(assertSafeUnpackedTree(codeRoot), /不得解包代码/u)
+
+  const sourceRoot = await fixture({ 'node_modules/native-addon/index.js.map': '{}' })
+  await assert.rejects(assertSafeUnpackedTree(sourceRoot), /源码或 source map/u)
+})
+
+test('rejects CommonJS loading of ESM platform packages from the main-process bundle', async () => {
+  const safeRoot = await fixture({ 'index.js': 'const value=require("electron")' })
+  await assert.doesNotReject(assertNoPlatformRequire(safeRoot))
+
+  const brokenRoot = await fixture({
+    'index.js': 'const artifacts=require("@velaros-ai/html-artifacts")',
+  })
+  await assert.rejects(assertNoPlatformRequire(brokenRoot), /@velaros-ai\/html-artifacts/u)
+})
+
+test('maps TypeScript standard libraries into their native ASAR package path', async () => {
+  const config = builderRequire('js-yaml').load(
+    await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
+  )
+  const root = await fixture({
+    'node_modules/typescript/lib/lib.es5.d.ts': 'interface Array<T> {}',
+    'node_modules/typescript/lib/typescript.d.ts': 'export {}',
+    'node_modules/typescript/lib/index.ts': 'export {}',
+  })
+  const { getFileMatchers } = builderRequire('./out/fileMatcher.js')
+  const matchers = getFileMatchers(config, 'files', join(root, 'output'), {
+    defaultSrc: root,
+    globalOutDir: join(root, 'output'),
+    macroExpander: (value) => value,
+    customBuildOptions: {},
+  })
+  const library = matchers.find((matcher) => matcher.from === join(root, 'node_modules/typescript/lib'))
+  assert.ok(library, 'the library needs an explicit file mapping independent of source exclusions')
+  assert.equal(library.to, join(root, 'output/node_modules/typescript/lib'))
+  const filter = library.createFilter()
+  for (const [name, expected] of [['lib.es5.d.ts', true], ['typescript.d.ts', false], ['index.ts', false]]) {
+    const path = join(library.from, name)
+    assert.equal(filter(path, await stat(path)), expected, name)
+  }
+  assert.equal(config.extraResources, undefined)
+})
+
+test('requires the complete original TypeScript standard library inside app.asar', async () => {
+  const libraries = {
+    'lib.d.ts': '/// <reference lib="es5" />',
+    'lib.es5.d.ts': 'interface Array<T> {}',
+  }
+  const source = await fixture({ ...libraries, 'typescript.js': 'module.exports={}' })
+  const input = await fixture(Object.fromEntries(Object.entries(libraries).map(([name, content]) => [
+    `node_modules/typescript/lib/${name}`, content,
+  ])))
+  const output = await fixture({})
+  const archivePath = join(output, 'app.asar')
+  const asar = builderRequire('@electron/asar')
+  await asar.createPackage(input, archivePath)
+  const entries = asar.listPackage(archivePath).map(normalizeAsarEntry)
+  const read = (path) => asar.extractFile(archivePath, path.slice(1)).toString('utf8')
+  assert.doesNotThrow(() => assertSafeArchiveEntries(entries))
+  assert.equal(await assertPackagedTypeScriptStandardLibrary({ entries, read }, source), 2)
+
+  await assert.rejects(
+    assertPackagedTypeScriptStandardLibrary({
+      entries: entries.filter((path) => !path.endsWith('/lib.es5.d.ts')), read,
+    }, source),
+    /不完整，缺少：lib\.es5\.d\.ts/u
+  )
+  await assert.rejects(
+    assertPackagedTypeScriptStandardLibrary({ entries: [], read }, source),
+    /标准库不完整/u
+  )
+})
+
+test('limits the declaration exemption to native TypeScript standard library paths', async () => {
+  assert.doesNotThrow(() => assertSafeArchiveEntries([
+    '/node_modules/typescript/lib/lib.d.ts',
+    '/node_modules/typescript/lib/lib.es2022.array.d.ts',
+  ]))
+  for (const path of [
+    '/node_modules/typescript/lib/typescript.d.ts',
+    '/node_modules/typescript/lib/index.ts',
+    '/node_modules/typescript/lib/nested/lib.d.ts',
+    '/node_modules/other/lib/lib.d.ts',
+    '/build/electron/main/lib.d.ts',
+    '/node_modules/typescript/lib/lib.d.ts.map',
+  ]) assert.throws(() => assertSafeArchiveEntries([path]), /源码或 source map/u)
+  const unpacked = await fixture({ 'node_modules/typescript/lib/lib.d.ts': 'interface Array<T> {}' })
+  await assert.rejects(assertSafeUnpackedTree(unpacked), /源码或 source map/u)
+})
+
+test('rejects modified or additional TypeScript declarations in the resource exemption', async () => {
+  const source = await fixture({ 'lib.d.ts': 'interface Array<T> {}' })
+  const archive = new Map([['/node_modules/typescript/lib/lib.d.ts', 'export const projectSource = 1']])
+  const check = () => assertPackagedTypeScriptStandardLibrary({
+    entries: [...archive.keys()], read: (path) => archive.get(path),
+  }, source)
+  await assert.rejects(check(), /内容不匹配：lib\.d\.ts/u)
+  archive.set('/node_modules/typescript/lib/lib.d.ts', 'interface Array<T> {}')
+  archive.set('/node_modules/typescript/lib/lib.custom.d.ts', 'export {}')
+  await assert.rejects(check(), /额外声明：lib\.custom\.d\.ts/u)
+})
+
+test('keeps the native SQLite loader external to the main-process bundle', async () => {
+  const viteConfig = await readFile(join(repoRoot, 'electron.vite.config.ts'), 'utf8')
+  assert.match(viteConfig, /id === 'better-sqlite3'/u)
+})
+
+test('normalizes Windows ASAR entries before applying archive policies', () => {
+  assert.equal(
+    normalizeAsarEntry('\\node_modules\\better-sqlite3\\prebuilds\\win32-x64.node'),
+    '/node_modules/better-sqlite3/prebuilds/win32-x64.node'
+  )
+  assert.deepEqual(describeAsarEntry('\\build\\electron\\main\\index.mjs'), {
+    path: '/build/electron/main/index.mjs',
+    lookupPath: 'build\\electron\\main\\index.mjs',
+  })
+})
+
+test('keeps browser-process-specific V8 snapshot loading disabled', async () => {
+  const builderConfig = await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
+  assert.match(builderConfig, /^\s*loadBrowserProcessSpecificV8Snapshot:\s*false\s*$/mu)
+  assert.doesNotMatch(builderConfig, /^\s*loadBrowserProcessSpecificV8Snapshot:\s*true\s*$/mu)
+})
+
+test('rejects portable or incomplete Windows installer configuration before packaging', () => {
+  const validConfig = `
+win:
+  target:
+    - target: nsis
+nsis:
+  artifactName: VelarOS-Desktop-Setup-\${version}-\${arch}.\${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: VelarOS Desktop
+`
+
+  assert.doesNotThrow(() => assertWindowsSetupConfiguration(validConfig))
+  assert.throws(
+    () => assertWindowsSetupConfiguration(validConfig.replace('target: nsis', 'target: portable')),
+    /Windows Setup/u
+  )
+})
+
+test('keeps the signed macOS WebAuthn keychain access group in release entitlements', async () => {
+  const entitlements = await readFile(
+    join(repoRoot, 'resources/packaging/entitlements.mac.plist'),
+    'utf8'
+  )
+  assert.match(entitlements, /<string>BQLV66VD9C\.com\.velaros\.desktop\.webauthn<\/string>/u)
+})
+
+test('requires a Developer ID provisioning profile for the WebAuthn keychain group', async () => {
+  const builderConfig = await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
+  assert.match(
+    builderConfig,
+    /^\s*provisioningProfile:\s*resources\/packaging\/VelarOS_Developer_ID\.provisionprofile\s*$/mu
+  )
+  assert.doesNotThrow(() =>
+    assertMacWebAuthnProvisioningProfile(`
+      <key>application-identifier</key>
+      <string>BQLV66VD9C.com.velaros.desktop</string>
+      <key>keychain-access-groups</key>
+      <array><string>BQLV66VD9C.*</string></array>
+      <key>ExpirationDate</key>
+      <date>2099-07-21T00:00:00Z</date>
+    `)
+  )
+  assert.throws(
+    () =>
+      assertMacWebAuthnProvisioningProfile(`
+        <key>application-identifier</key>
+        <string>BQLV66VD9C.com.velaros.desktop</string>
+      `),
+    /未授权 WebAuthn keychain access group/u
+  )
+})
+
+test('rejects an expired or nearly expired macOS provisioning profile', () => {
+  const profile = (expirationDate) => `
+    <key>application-identifier</key>
+    <string>BQLV66VD9C.com.velaros.desktop</string>
+    <key>keychain-access-groups</key>
+    <array><string>BQLV66VD9C.*</string></array>
+    <key>ExpirationDate</key>
+    <date>${expirationDate}</date>
+  `
+  assert.throws(
+    () =>
+      assertMacWebAuthnProvisioningProfile(profile('2026-07-20T00:00:00Z'), {
+        now: new Date('2026-07-21T00:00:00Z'),
+      }),
+    /已过期或将在 30 天内过期/u
+  )
+  assert.throws(
+    () =>
+      assertMacWebAuthnProvisioningProfile(profile('2026-08-01T00:00:00Z'), {
+        now: new Date('2026-07-21T00:00:00Z'),
+      }),
+    /已过期或将在 30 天内过期/u
+  )
+  assert.doesNotThrow(() =>
+    assertMacWebAuthnProvisioningProfile(profile('2026-09-01T00:00:00Z'), {
+      now: new Date('2026-07-21T00:00:00Z'),
+    })
+  )
+})
+
+test('requires the packaged Electron process to reach the launch smoke marker', () => {
+  assert.doesNotThrow(() =>
+    assertSuccessfulMacLaunchSmoke({
+      code: 0,
+      signal: null,
+      output: 'VELAROS_MAC_LAUNCH_SMOKE_OK\n',
+    })
+  )
+  assert.throws(
+    () => assertSuccessfulMacLaunchSmoke({ code: 1, signal: null, output: '' }),
+    /真实启动失败/u
+  )
+})
+
+test('runs the packaged launch smoke through full startup without user plugins', async () => {
+  const launchVerifier = await readFile(join(repoRoot, 'scripts/build/verifyMacLaunch.mjs'), 'utf8')
+  const mainEntry = await readFile(join(repoRoot, 'src/main/index.ts'), 'utf8')
+
+  assert.match(launchVerifier, /cwd: '\/'/u)
+  assert.match(launchVerifier, /VELAROS_SHARED_DATA_ROOT: join\(smokeRoot, 'shared-data'\)/u)
+  assert.match(launchVerifier, /--user-data-dir=\$\{join\(smokeRoot, 'user-data'\)\}/u)
+  assert.match(mainEntry, /const result = await application\.start\(\)/u)
+  assert.match(mainEntry, /result === 'ready' && process\.argv\.includes\(MacLaunchSmokeArgument\)/u)
+  assert.match(mainEntry, /process\.stdout\.write\(`\$\{MacLaunchSmokeSuccessMarker\}\\n`\)/u)
+})
+
+async function esmArchiveFixture() {
+  const runtime = {
+    name: '@velaros-ai/velaros',
+    version: '1.0.0',
+    type: 'module',
+    exports: { '.': { import: './dist/index.js' } },
+    files: ['dist', 'runtime'],
+    dependencies: { '@velaros-ai/context': '*' },
+  }
+  const context = {
+    name: '@velaros-ai/context',
+    version: '1.0.0',
+    type: 'module',
+    exports: { '.': { import: './dist/index.js' } },
+    files: ['dist'],
+    dependencies: { 'gpt-tokenizer': '*' },
+  }
+  const sources = {
+    'scripts/build/mainExternalEsmPlatformPackages.json': JSON.stringify(['@velaros-ai/velaros']),
+    'node_modules/@velaros-ai/velaros/package.json': JSON.stringify(runtime),
+    'node_modules/@velaros-ai/velaros/dist/index.js':
+      "export { value } from '@velaros-ai/context'; export { run } from './worker.js'",
+    'node_modules/@velaros-ai/velaros/dist/worker.js':
+      "export const run = () => new URL('../runtime/template.js', import.meta.url)",
+    'node_modules/@velaros-ai/velaros/runtime/template.js': "export default 'template'",
+    'node_modules/@velaros-ai/velaros/runtime/requirements.txt': 'pillow',
+    'node_modules/@velaros-ai/velaros/runtime/instructions.md': '# Instructions',
+    'node_modules/@velaros-ai/context/package.json': JSON.stringify(context),
+    'node_modules/@velaros-ai/context/dist/index.js':
+      "import { encode } from 'gpt-tokenizer'; export const value = encode('hello')",
+    'node_modules/gpt-tokenizer/package.json': JSON.stringify({
+      name: 'gpt-tokenizer',
+      version: '1.0.0',
+      main: './index.js',
+    }),
+    'node_modules/gpt-tokenizer/index.js': 'exports.encode = () => []',
+    'node_modules/typescript/package.json': JSON.stringify({
+      name: 'typescript',
+      version: '1.0.0',
+      main: './lib/typescript.js',
+    }),
+    'node_modules/typescript/lib/typescript.js': 'module.exports={}',
+    'build/electron/main/index.mjs':
+      "import { run } from '@velaros-ai/velaros'; import ts from 'typescript'; import { app } from 'electron'",
+  }
+  const root = await fixture(sources)
+  const archive = new Map(
+    Object.entries(sources)
+      .filter(([path]) => !path.startsWith('scripts/'))
+      .map(([path, content]) => [`/${path}`, content])
+  )
+  return {
+    root,
+    archive,
+    check: () =>
+      assertExternalEsmArchive({
+        root,
+        entries: [...archive.keys()],
+        read: (path) => archive.get(path),
+      }),
+  }
+}
+
+test('packages native ESM imports, transitive platform dependencies, tokenizer and package resources', async () => {
+  const f = await esmArchiveFixture()
+  assert.equal(f.check(), 2)
+  const config = await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
+  assert.doesNotMatch(config, /!node_modules\/@velaros-ai\/\*\*/u)
+  assert.doesNotMatch(config, /!node_modules\/gpt-tokenizer\/\*\*/u)
+})
+
+test('leaves the ScriptAct module imports in templates to the script runtime', async () => {
+  const f = await esmArchiveFixture()
+  f.archive.set(
+    '/node_modules/@velaros-ai/velaros/runtime/template.js',
+    "import { ask } from 'velaros:interaction'\nimport { run } from 'velaros'\nexport default [ask, run]"
+  )
+  assert.equal(f.check(), 2)
+})
+
+test('rejects missing external package resources even when its main entry is present', async () => {
+  const f = await esmArchiveFixture()
+  f.archive.delete('/node_modules/@velaros-ai/velaros/runtime/requirements.txt')
+  assert.throws(f.check, /requirements\.txt/u)
+  f.archive.set('/node_modules/@velaros-ai/velaros/runtime/requirements.txt', 'pillow')
+  f.archive.delete('/node_modules/@velaros-ai/velaros/runtime/instructions.md')
+  assert.throws(f.check, /instructions\.md/u)
+})
+
+test('rejects a missing actual static dependency or unexported subpath in the packaged main', async () => {
+  const f = await esmArchiveFixture()
+  const original = f.archive.get('/node_modules/typescript/lib/typescript.js')
+  f.archive.delete('/node_modules/typescript/lib/typescript.js')
+  assert.throws(f.check, /typescript/u)
+  f.archive.set('/node_modules/typescript/lib/typescript.js', original)
+  f.archive.set('/build/electron/main/index.mjs', "import '@velaros-ai/velaros/private'")
+  assert.throws(f.check, /未导出 ESM/u)
+})
+
+test('rejects substituted or missing transitive platform package versions', async () => {
+  const f = await esmArchiveFixture()
+  const path = '/node_modules/@velaros-ai/context/package.json'
+  const manifest = JSON.parse(f.archive.get(path))
+  f.archive.set(path, JSON.stringify({ ...manifest, version: '0.9.0' }))
+  assert.throws(f.check, /身份不匹配/u)
+  f.archive.delete(path)
+  assert.throws(f.check, /缺少运行依赖/u)
+})
+
+test('rejects two installed dependency versions collapsed into one archive package', async () => {
+  const f = await esmArchiveFixture()
+  const second = {
+    name: '@velaros-ai/second',
+    version: '1.0.0',
+    type: 'module',
+    files: ['dist'],
+    exports: { '.': { import: './dist/index.js' } },
+    dependencies: { '@velaros-ai/context': '2.0.0' },
+  }
+  const nested = {
+    ...JSON.parse(f.archive.get('/node_modules/@velaros-ai/context/package.json')),
+    version: '2.0.0',
+  }
+  const additions = {
+    'node_modules/@velaros-ai/second/package.json': JSON.stringify(second),
+    'node_modules/@velaros-ai/second/dist/index.js': "export { value } from '@velaros-ai/context'",
+    'node_modules/@velaros-ai/second/node_modules/@velaros-ai/context/package.json':
+      JSON.stringify(nested),
+    'node_modules/@velaros-ai/second/node_modules/@velaros-ai/context/dist/index.js':
+      'export const value = 2',
+  }
+  for (const [path, content] of Object.entries(additions)) {
+    await mkdir(join(f.root, path, '..'), { recursive: true })
+    await writeFile(join(f.root, path), content)
+    if (!path.includes('/second/node_modules/')) f.archive.set(`/${path}`, content)
+  }
+  await writeFile(
+    join(f.root, 'scripts/build/mainExternalEsmPlatformPackages.json'),
+    JSON.stringify(['@velaros-ai/velaros', '@velaros-ai/second'])
+  )
+  assert.throws(f.check, /身份不匹配/u)
+})

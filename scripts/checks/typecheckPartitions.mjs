@@ -110,18 +110,18 @@ try {
   writeCoverageConfig(['../src/entry.ts'])
   writeFixture(
     'src/entry.ts',
-    "import './leaf'; import '../tests/maintained/imported.test'; void import('./dynamic')\n"
+    "import './leaf'; import '../tests/imported.test'; void import('./dynamic')\n"
   )
   writeFixture('src/leaf.ts')
   writeFixture('src/dynamic.ts')
   writeFixture('src/orphan.ts')
   writeFixture('src/globals.d.ts', 'type FixtureGlobal = string\n')
-  writeFixture('tests/maintained/imported.test.ts')
+  writeFixture('tests/imported.test.ts')
   const missingCoverage = collectTypecheckCoverage({ root: fixtureRoot, partitions })
   assert.deepEqual(missingCoverage.uncoveredProduction, ['src/globals.d.ts', 'src/orphan.ts'])
   assert.deepEqual(
     missingCoverage.unrootedTests,
-    ['tests/maintained/imported.test.ts'],
+    ['tests/imported.test.ts'],
     '测试即使被其他源码导入也必须有明确的编译根'
   )
   assert.equal(missingCoverage.reachedFiles.has('src/leaf.ts'), true)
@@ -130,7 +130,7 @@ try {
     '../src/entry.ts',
     '../src/orphan.ts',
     '../src/globals.d.ts',
-    '../tests/maintained/imported.test.ts',
+    '../tests/imported.test.ts',
   ])
   const completeCoverage = collectTypecheckCoverage({ root: fixtureRoot, partitions })
   assert.deepEqual(completeCoverage.uncoveredProduction, [])

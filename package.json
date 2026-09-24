@@ -8,7 +8,7 @@
   "scripts": {
     "scripts:help": "node scripts/package-scripts/help.mjs",
     "scripts:run": "node scripts/package-scripts/run.mjs",
-    "test": "node scripts/checks/runMaintained.mjs",
+    "test": "node scripts/checks/runTests.mjs",
     "postinstall": "electron-rebuild -f -w better-sqlite3",
     "prepare": "husky",
     "dev": "node scripts/dev/devFast.mjs",

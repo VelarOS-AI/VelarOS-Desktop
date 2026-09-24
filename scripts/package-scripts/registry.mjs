@@ -165,7 +165,7 @@ const ROOT_SCRIPT_METADATA = {
   test: {
     category: CATEGORY_LABELS.test,
     audience: AUDIENCE_LABELS.daily,
-    summary: '逐文件运行全部 maintained 回归，并按测试契约自动选择 Node 或 Bun。',
+    summary: '逐文件运行全部回归测试，并按测试契约自动选择 Node 或 Bun。',
   },
   'analyze:tools': {
     category: CATEGORY_LABELS.maintenance,

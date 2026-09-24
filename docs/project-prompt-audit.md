@@ -21,7 +21,7 @@ provider 工具描述与 JSON Schema，以及只读子 Agent 的提示与工具�
 | Git 辅助模型           | ProjectGitMessage                                                                          | AST 文字核验                                                                  |
 
 Desktop 自有静态注入源闭集登记在
-`tests/maintained/src/main/agent/projectPromptAudit.ts` 的 `DesktopPromptSourceFiles`。
+`tests/src/main/agent/projectPromptAudit.ts` 的 `DesktopPromptSourceFiles`。
 随包技能使用全目录枚举；新增宿主注入源需登记并补充对应的组装断言。Agent/Project 包内的通用
 提示词由 Platform 自持门禁，Desktop 仍会检查它们经过本产品组装后真正发出的 Project 工具面。
 

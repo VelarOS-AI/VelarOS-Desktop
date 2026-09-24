@@ -1,0 +1,266 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { copyFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative, resolve } from 'node:path'
+import { test } from 'node:test'
+
+import {
+  assertPackagedTypeScriptStandardLibrary,
+  assertSafeArchiveEntries,
+  normalizeAsarEntry,
+} from '../../../scripts/build/releaseSecurity.mjs'
+
+const repository = resolve(import.meta.dirname, '../../..')
+const require = createRequire(join(repository, 'package.json'))
+const electronBuilderRequire = createRequire(require.resolve('electron-builder/package.json'))
+const builderRequire = createRequire(electronBuilderRequire.resolve('app-builder-lib/package.json'))
+
+function installedPackage(name, parent) {
+  for (const directory of createRequire(join(parent, 'package.json')).resolve.paths(name) ?? []) {
+    const manifestPath = join(directory, name, 'package.json')
+    if (!existsSync(manifestPath)) continue
+    const actualPath = realpathSync(manifestPath)
+    return { root: dirname(actualPath), manifest: JSON.parse(readFileSync(actualPath, 'utf8')) }
+  }
+  throw new Error(`Packaged script fixture cannot resolve ${name} from ${parent}`)
+}
+
+// 复制实际安装的生产依赖，所有内容都在测试归档内；不借用工作区 node_modules 链接。
+async function copyDependencies(stage) {
+  const packages = new Map()
+  const visit = async (name, parent) => {
+    const record = installedPackage(name, parent)
+    const previous = packages.get(name)
+    if (previous) {
+      assert.equal(
+        previous.root,
+        record.root,
+        `fixture needs separate package placement for ${name}`
+      )
+      return
+    }
+    packages.set(name, record)
+    await cp(record.root, join(stage, 'node_modules', name), {
+      recursive: true,
+      dereference: true,
+      filter: (source) => {
+        const path = relative(record.root, source)
+        if (path.split('/').some((part) => ['node_modules', '.git', '.DS_Store'].includes(part)))
+          return false
+        if (record.manifest.name === 'typescript' && /^lib\/lib[\w.-]*\.d\.ts$/u.test(path))
+          return true
+        return !/(?:\.map|\.tsx?|\.mts|\.cts|\.tsbuildinfo)$/iu.test(path)
+      },
+    })
+    const dependencies = new Set([
+      ...Object.keys(record.manifest.dependencies ?? {}),
+      ...Object.keys(record.manifest.peerDependencies ?? {}).filter(
+        (dependency) => !record.manifest.peerDependenciesMeta?.[dependency]?.optional
+      ),
+    ])
+    for (const dependency of dependencies) await visit(dependency, record.root)
+  }
+  await visit('@velaros-ai/script', repository)
+  return packages
+}
+
+function runPackagedElectron(executable, directory) {
+  const environment = {
+    ...process.env,
+    PATH: '',
+    VELAROS_SCRIPT_TEST_DATA: join(directory, 'user-data'),
+  }
+  for (const name of ['ELECTRON_RUN_AS_NODE', 'ELECTRON_NO_ASAR', 'NODE_OPTIONS', 'NODE_PATH'])
+    delete environment[name]
+  return new Promise((resolveRun, rejectRun) => {
+    const child = spawn(executable, [], {
+      cwd: '/',
+      env: environment,
+      detached: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let output = ''
+    let timedOut = false
+    let forced
+    const killGroup = (signal) => {
+      if (!child.pid) return
+      try {
+        process.kill(-child.pid, signal)
+      } catch (error) {
+        if (error.code !== 'ESRCH') throw error
+      }
+    }
+    const timeout = setTimeout(() => {
+      timedOut = true
+      killGroup('SIGTERM')
+      forced = setTimeout(() => killGroup('SIGKILL'), 1_000)
+    }, 30_000)
+    const append = (chunk) => {
+      output = `${output}${chunk}`.slice(-128_000)
+    }
+    child.stdout.on('data', append)
+    child.stderr.on('data', append)
+    child.once('error', (error) => {
+      clearTimeout(timeout)
+      clearTimeout(forced)
+      killGroup('SIGKILL')
+      rejectRun(error)
+    })
+    child.once('close', (code, signal) => {
+      clearTimeout(timeout)
+      clearTimeout(forced)
+      killGroup('SIGKILL')
+      resolveRun({ code, signal, timedOut, output })
+    })
+  })
+}
+
+test(
+  'packaged ASAR script runtime works with RunAsNode disabled and native standard libraries',
+  {
+    skip: process.platform !== 'darwin',
+    timeout: 120_000,
+  },
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'velaros-script-packaged-'))
+    const originalExecutable = require('electron')
+    const sourceApp = resolve(originalExecutable, '../../..')
+    const { flipFuses, getCurrentFuseWire, FuseVersion, FuseV1Options } =
+      builderRequire('@electron/fuses')
+    const originalFuses = await getCurrentFuseWire(sourceApp)
+    try {
+      const stage = join(directory, 'stage')
+      await mkdir(stage)
+      await mkdir(join(directory, 'user-data'))
+      const packages = await copyDependencies(stage)
+      const { build } = require('esbuild')
+      for (const [entry, output] of [
+        ['src/main/infrastructure/process/ScriptRunner.ts', 'runner.mjs'],
+        ['src/main/infrastructure/process/script-worker.ts', 'script-worker.mjs'],
+      ])
+        await build({
+          absWorkingDir: repository,
+          entryPoints: [entry],
+          outfile: join(stage, output),
+          bundle: true,
+          platform: 'node',
+          target: 'node22',
+          format: 'esm',
+          packages: 'external',
+          logLevel: 'warning',
+        })
+      const worker = await readFile(join(stage, 'script-worker.mjs'), 'utf8')
+      assert.match(worker, /from ["']@velaros-ai\/script\/worker["']/u)
+      await copyFile(
+        join(import.meta.dirname, 'fixtures/script-process-main.mjs'),
+        join(stage, 'script-process-main.mjs')
+      )
+      await writeFile(
+        join(stage, 'package.json'),
+        JSON.stringify({
+          name: 'velaros-script-packaged-test',
+          version: '1.0.0',
+          type: 'module',
+          main: './main.mjs',
+        })
+      )
+      await writeFile(
+        join(stage, 'main.mjs'),
+        `
+import assert from 'node:assert/strict'
+import { app } from 'electron'
+
+process.stdout.write('SCRIPT_PACKAGED_BOOT\\n')
+void (async () => {
+const { codeProgramChecker } = await import('@velaros-ai/script')
+assert.equal(app.isPackaged, true)
+assert.match(import.meta.url, /app\\.asar\\/main\\.mjs$/u)
+const valid = codeProgramChecker.check({
+  source: 'const values = new Map([["answer", 21]]); export default await Promise.resolve([...values.values()].map(value => value * 2));',
+  granted: [],
+})
+assert.equal(valid.ok, true, JSON.stringify(valid))
+const invalid = codeProgramChecker.check({ source: 'export default [1].map(value => value.toUpperCase());', granted: [] })
+assert.equal(invalid.ok, false)
+assert.ok(invalid.diagnostics.some(diagnostic => diagnostic.code === 2339), JSON.stringify(invalid))
+process.stdout.write('SCRIPT_PACKAGED_LIBS_VERIFIED\\n')
+await import('./script-process-main.mjs')
+})().catch(error => {
+  process.stderr.write(String(error?.stack ?? error) + '\\n')
+  app.exit(1)
+})
+`
+      )
+
+      const appPath = join(directory, 'Script Runtime Smoke.app')
+      await cp(sourceApp, appPath, { recursive: true, verbatimSymlinks: true })
+      const executable = join(appPath, 'Contents/MacOS/ScriptRuntimeSmoke')
+      await rename(join(appPath, 'Contents/MacOS/Electron'), executable)
+      const plist = builderRequire('plist')
+      const infoPath = join(appPath, 'Contents/Info.plist')
+      const info = plist.parse(await readFile(infoPath, 'utf8'))
+      info.CFBundleExecutable = 'ScriptRuntimeSmoke'
+      info.CFBundleIdentifier = 'com.velaros.script-runtime-smoke'
+      await writeFile(infoPath, plist.build(info))
+      const resources = join(appPath, 'Contents/Resources')
+      await rm(join(resources, 'default_app.asar'), { force: true })
+      const archivePath = join(resources, 'app.asar')
+      const asar = builderRequire('@electron/asar')
+      await asar.createPackage(stage, archivePath)
+      const entries = asar.listPackage(archivePath).map(normalizeAsarEntry)
+      assertSafeArchiveEntries(entries)
+      await assertPackagedTypeScriptStandardLibrary(
+        {
+          entries,
+          read: (path) => asar.extractFile(archivePath, path.slice(1)).toString('utf8'),
+        },
+        join(packages.get('typescript').root, 'lib')
+      )
+      assert.ok(
+        entries.some((path) => path.endsWith('.wasm')),
+        'QuickJS WASM must be inside the archive'
+      )
+      await flipFuses(appPath, {
+        version: FuseVersion.V1,
+        [FuseV1Options.RunAsNode]: false,
+        [FuseV1Options.OnlyLoadAppFromAsar]: true,
+        resetAdHocDarwinSignature: true,
+      })
+      const fuses = await getCurrentFuseWire(appPath)
+      assert.equal(fuses[FuseV1Options.RunAsNode], 48)
+      assert.equal(fuses[FuseV1Options.OnlyLoadAppFromAsar], 49)
+
+      const result = await runPackagedElectron(executable, directory)
+      assert.equal(result.timedOut, false, result.output)
+      assert.equal(result.code, 0, `${result.signal ?? ''}\n${result.output}`)
+      assert.match(result.output, /SCRIPT_PACKAGED_LIBS_VERIFIED/u)
+      const line = result.output
+        .split('\n')
+        .find((value) => value.startsWith('SCRIPT_PROCESS_VERIFIED '))
+      assert.ok(line, result.output)
+      const report = JSON.parse(line.slice('SCRIPT_PROCESS_VERIFIED '.length))
+      assert.deepEqual(
+        report.cases.map((entry) => entry.name),
+        [
+          'computation-host-call-output',
+          'program-error',
+          'timeout',
+          'abort-before-run',
+          'abort-running',
+          'abort-before-spawn',
+        ]
+      )
+      assert.ok(report.cases.every((entry) => entry.released))
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+      assert.deepEqual(
+        await getCurrentFuseWire(sourceApp),
+        originalFuses,
+        'project Electron fuses must remain unchanged'
+      )
+    }
+  }
+)
