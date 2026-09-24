@@ -11,12 +11,12 @@ import {
   type ChatPersistedMessageEnvelope,
   type ChatSessionStateSaveSnapshot,
 } from '@velaros/ipc'
-import { HistoryService } from '@main/platform/application/services/HistoryService'
-import { ChatPayloadStore } from '@main/platform/application/state/ChatPayloadStore'
-import { SessionSearchService } from '@main/platform/application/services/SessionSearchService'
-import { ChatFolderRegistryStore } from '@main/platform/application/state/ChatFolderRegistryStore'
-import { ChatSessionStateFileName } from '@main/platform/utils/history'
-import { ChatStateStore } from '@main/platform/application/state/ChatStateStore'
+import { HistoryService } from '@main/application/services/HistoryService'
+import { ChatPayloadStore } from '@main/application/state/ChatPayloadStore'
+import { SessionSearchService } from '@main/application/services/SessionSearchService'
+import { ChatFolderRegistryStore } from '@main/application/state/ChatFolderRegistryStore'
+import { ChatSessionStateFileName } from '@main/utils/history'
+import { ChatStateStore } from '@main/application/state/ChatStateStore'
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-chat-history-'))

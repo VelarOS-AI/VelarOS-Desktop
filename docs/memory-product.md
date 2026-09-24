@@ -6,7 +6,7 @@ Markdown，一条记忆一个文件；没有向量层，也没有知识库。
 
 ## Desktop 怎么接
 
-- **记忆库**：主进程 `MemoryService`（`src/main/platform/application/services/MemoryService.ts`）持有，
+- **记忆库**：主进程 `MemoryService`（`src/main/application/services/MemoryService.ts`）持有，
   根目录是数据根下的 `long-term-memory/`。旧版的 `memory/`（记忆树与文件档）原样留在盘上，不迁移、不再读取。
 - **作用域**：项目会话按工作区的真实路径各一份（`project:<路径>`），系统会话共用 `system`，
   浏览器与外部引擎的会话不接记忆。

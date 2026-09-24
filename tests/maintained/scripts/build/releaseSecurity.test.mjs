@@ -308,7 +308,7 @@ test('requires the packaged Electron process to reach the launch smoke marker', 
 
 test('runs the packaged launch smoke through full startup without user plugins', async () => {
   const launchVerifier = await readFile(join(repoRoot, 'scripts/build/verifyMacLaunch.mjs'), 'utf8')
-  const mainEntry = await readFile(join(repoRoot, 'src/main/platform/index.ts'), 'utf8')
+  const mainEntry = await readFile(join(repoRoot, 'src/main/index.ts'), 'utf8')
 
   assert.match(launchVerifier, /cwd: '\/'/u)
   assert.match(launchVerifier, /VELAROS_SHARED_DATA_ROOT: join\(smokeRoot, 'shared-data'\)/u)

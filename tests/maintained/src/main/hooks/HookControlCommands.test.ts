@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { HookControlCommands, type HookControlCommandsOptions } from '@main/platform/adapters/hooks/HookControlCommands'
-import { createConfigNormalizer } from '@main/platform/application/services/ConfigNormalizer'
-import { createConfigService } from '@main/platform/application/services/ConfigService'
+import { HookControlCommands, type HookControlCommandsOptions } from '@main/adapters/hooks/HookControlCommands'
+import { createConfigNormalizer } from '@main/application/services/ConfigNormalizer'
+import { createConfigService } from '@main/application/services/ConfigService'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
-import { mergeHookConfigPatch, redactControlPlaneConfig } from '@main/platform/domain/rules/HooksConfig'
+import { mergeHookConfigPatch, redactControlPlaneConfig } from '@main/domain/rules/HooksConfig'
 
 function fixture() {
   const providers = createTestModelProviderCollection()

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-const root = 'src/main/platform/infrastructure/storage/Migrations.ts'
-const assembly = readFileSync(join(root, 'index.ts'), 'utf8')
+const root = 'src/main/infrastructure/storage'
+const assembly = readFileSync(join(root, 'Migrations.ts'), 'utf8')
 const registered = [...assembly.matchAll(/from '\.\/(Migration\d{3}[A-Za-z0-9_]+)'/gu)].map(
   (match) => `${match[1]}.ts`
 )

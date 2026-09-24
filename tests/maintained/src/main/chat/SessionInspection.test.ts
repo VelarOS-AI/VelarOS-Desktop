@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SessionInspectionService, type SessionInspectionOptions } from '@main/platform/application/services/SessionInspectionService'
+import { SessionInspectionService, type SessionInspectionOptions } from '@main/application/services/SessionInspectionService'
 import {
   ChatSessionStorageVersion,
   type ChatSessionStateSaveSnapshot,

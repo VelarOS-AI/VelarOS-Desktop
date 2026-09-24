@@ -7,7 +7,7 @@ import { after, before, describe, test } from 'node:test'
 import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 import { createLocalFileSearch } from '@velaros-ai/velaros/files/local'
 
-import { ProjectFileBrowser } from '@main/platform/application/services/ProjectFileBrowser'
+import { ProjectFileBrowser } from '@main/application/services/ProjectFileBrowser'
 
 const SessionId = 'project-member'
 

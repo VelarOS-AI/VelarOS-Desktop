@@ -4,7 +4,7 @@
 
 ## 总原则
 
-- `src/main/platform/bootstrap/**` 只做对象图装配和生命周期；`assembly/Composition.ts` 是顶层编排器。
+- `src/main/bootstrap/**` 只做对象图装配和生命周期；`assembly/Composition.ts` 是顶层编排器。
 - `src/main/**` 只保留 Electron Host 侧的 Agent/Kernel/chat/execution/security/storage、通用资源插件
   安装器、Mod Loader 与跨 Mod 组合；官方业务在 `src/mods/<id>/**`。
 - `src/devtools/agent-lab/**` 是真实任务审计与显式单案例复跑在本仓的薄接入（能力在 Platform 的 `@velaros-ai/agent-lab` 包里）；`src/main/hooks/**` 与 `scripts/tools/velar-hooks.mjs` 提供受控的 headless 驱动入口。它们是验证与控制面，不属于产品 Workbench 编辑器实现。
@@ -26,7 +26,7 @@
 
 - IPC channel 只在 `packages/ipc/src/channels.ts` 定义，并通过 `@velaros/ipc` 引用。
 - IPC 跟随职责归属：应用工作区与附件由新根独立注册，浏览器、项目、系统由对应 Mod 主进程模块持有，Mod 管理由 `src/main/kernel/Ipc.ts` 持有。
-- 通用基类是 `src/main/platform/ipc/index.ts`，注册与释放由 `IpcTransport` 持有。
+- 通用基类是 `src/main/ipc/index.ts`，注册与释放由 `IpcTransport` 持有。
 - preload 侧走手写窄桥 `src/preload/IpcBridge.ts`，不用 `@electron-toolkit/preload`（其通用 `electronAPI` 暴露裸 `ipcRenderer`，绕过 channel 白名单；`architectureIpcChecks.mjs` 拦回潮）。
 - 新增 IPC handler 不写进 service；service 只暴露可单测方法。
 - preload 只做安全桥接，不承载业务规则。
@@ -36,13 +36,13 @@
 按能力就地组织（全部在 `src/main/` 下）：
 
 ```text
-src/main/platform/application/
-src/main/platform/config/
+src/main/application/
+src/main/config/
 src/main/legacy/execution/
 src/main/legacy/knowledge/
-src/main/platform/model/
+src/main/model/
 src/main/tools/
-src/main/platform/permissions/
+src/main/permissions/
 src/main/storage/
 src/main/kernel/
 src/mods/<id>/
@@ -152,7 +152,7 @@ IPC 不得依赖会加载存储、向量库或 Node 内建模块的根入口。
 
 ## Storage
 
-`src/main/platform/storage/` 持有产品目录、数据锁、数据库、凭据后端与快照队列，组合根在 `platform/bootstrap/storage.ts` 注入宿主。HTTP 在 `platform/network/`，登录 Shell 环境由当前 Platform Shell 提供。领域文件访问由实际 owner 持有；项目持久化与临时 Git 文件在 `src/mods/project/main/storage/`，memory/knowledge 使用所属包的运行时。
+`src/main/storage/` 持有产品目录、数据锁、数据库、凭据后端与快照队列，组合根在 `platform/bootstrap/storage.ts` 注入宿主。HTTP 在 `platform/network/`，登录 Shell 环境由当前 Platform Shell 提供。领域文件访问由实际 owner 持有；项目持久化与临时 Git 文件在 `src/mods/project/main/storage/`，memory/knowledge 使用所属包的运行时。
 
 ## Shared
 

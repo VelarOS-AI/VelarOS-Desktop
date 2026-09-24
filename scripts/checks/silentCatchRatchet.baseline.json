@@ -6,28 +6,28 @@
     "emptyCatchBlock": 4
   },
   "files": {
-    "src/main/platform/adapters/ipc/IpcTransport.ts": {
+    "src/main/adapters/ipc/IpcTransport.ts": {
       "escapeComment": 1
     },
-    "src/main/platform/application/services/CloudAccountService.ts": {
+    "src/main/application/services/CloudAccountService.ts": {
       "escapeComment": 1
     },
-    "src/main/platform/application/services/FeedbackLogReader.ts": {
+    "src/main/application/services/FeedbackLogReader.ts": {
       "escapeComment": 3
     },
-    "src/main/platform/bootstrap/runtime/ApplicationEnvironment.ts": {
+    "src/main/bootstrap/runtime/ApplicationEnvironment.ts": {
       "escapeComment": 1
     },
-    "src/main/platform/domain/rules/AccountSession.ts": {
+    "src/main/domain/rules/AccountSession.ts": {
       "escapeComment": 1
     },
-    "src/main/platform/domain/rules/HistoryPayloads.ts": {
+    "src/main/domain/rules/HistoryPayloads.ts": {
       "escapeComment": 1
     },
-    "src/main/platform/domain/rules/InspectionProjections.ts": {
+    "src/main/domain/rules/InspectionProjections.ts": {
       "escapeComment": 1
     },
-    "src/main/platform/infrastructure/native/AccountDevice.ts": {
+    "src/main/infrastructure/native/AccountDevice.ts": {
       "escapeComment": 2
     },
     "src/renderer/src/components/debug/panel/DebugNetworkRow.tsx": {

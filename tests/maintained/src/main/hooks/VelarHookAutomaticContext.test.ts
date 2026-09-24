@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { AppError } from '@velaros-ai/core/error'
-import { VelarHookCommandGateway, type VelarHookCommandAdapters } from '@main/platform/adapters/hooks/VelarHookCommandGateway'
-import { VelarHookRuntime } from '@main/platform/adapters/hooks/VelarHookRuntime'
-import { VelarHookHttpServer } from '@main/platform/adapters/hooks/VelarHookHttpServer'
-import { type HookCommandPolicy } from '@main/platform/domain/types/HooksTypes'
+import { VelarHookCommandGateway, type VelarHookCommandAdapters } from '@main/adapters/hooks/VelarHookCommandGateway'
+import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
+import { VelarHookHttpServer } from '@main/adapters/hooks/VelarHookHttpServer'
+import { type HookCommandPolicy } from '@main/domain/types/HooksTypes'
 import type { VelarHookCommand, VelarHookEvent } from '@velaros/ipc'
 
 const policy: HookCommandPolicy = {

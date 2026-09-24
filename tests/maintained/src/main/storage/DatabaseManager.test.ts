@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createDatabaseManager } from '../../../../../src/main/platform/infrastructure/storage/DatabaseManager'
+import { createDatabaseManager } from '../../../../../src/main/infrastructure/storage/DatabaseManager'
 
 type Database = ReturnType<ReturnType<typeof createDatabaseManager>['getInstance']>
 

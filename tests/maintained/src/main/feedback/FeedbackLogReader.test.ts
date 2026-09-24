@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { FeedbackLogReader } from '../../../../../src/main/platform/application/services/FeedbackLogReader'
+import { FeedbackLogReader } from '../../../../../src/main/application/services/FeedbackLogReader'
 
 test('collects only the three newest ordinary logs with bounded tails and anonymous filenames', async () => {
   const root = await mkdtemp(join(tmpdir(), 'feedback-log-reader-'))

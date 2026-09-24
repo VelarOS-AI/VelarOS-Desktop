@@ -5,7 +5,7 @@ import {
   resolveInternalPopoutWindowKind,
   selectHookTargetWindow,
   type VelarWindowIdentity,
-} from '../../../../../src/main/platform/domain/rules/WindowPolicy'
+} from '../../../../../src/main/domain/rules/WindowPolicy'
 import {
   BrowserChatPopoutWindowFrameName,
   ChatCommandConsoleWindowFrameName,

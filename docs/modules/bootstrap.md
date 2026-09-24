@@ -2,8 +2,8 @@
 
 ## 模块范围
 
-- 代码目录：`src/main/platform/bootstrap/**`、`application/{runtime,state,services}/**`、`domain/{types,rules}/**`、`adapters/**`、`infrastructure/**`、`utils/**`。
-- Electron 入口：`src/main/platform/index.ts`；正式构建与 devFast 均输出 `build/electron/main/index.mjs`。
+- 代码目录：`src/main/bootstrap/**`、`application/{runtime,state,services}/**`、`domain/{types,rules}/**`、`adapters/**`、`infrastructure/**`、`utils/**`。
+- Electron 入口：`src/main/index.ts`；正式构建与 devFast 均输出 `build/electron/main/index.mjs`。
 
 ## 职责
 
@@ -46,7 +46,7 @@
 ## 主流程
 
 ```text
-src/main/platform/index.ts（ESM）
+src/main/index.ts（ESM）
   -> platform/bootstrap/runtime/application.ts -> 校验环境快照、创建对象图 -> application.start()
   -> 环境准备 -> 单实例锁 -> 数据目录锁和格式检查 -> Electron ready
   -> Composition.createServiceBundle()
@@ -67,7 +67,7 @@ src/main/platform/index.ts（ESM）
 
 初始化和退出共享顺序约束：退出先封闭后续预热步骤，等待当前初始化完成后再清理；知识与记忆的并行预热使用逐项收尾。应用 ready、预热完成和窗口激活入口均检查退出状态。预热期间二次启动共同等待启动回执，窗口事件与 IPC 在服务就绪后才开放；主窗口加载成功才返回 ready。
 
-主进程入口与当前会话能力使用静态 ESM 导入；preload 独立保持 Electron sandbox 所需的 CommonJS 格式。新宿主能力按抽象层接入 `src/main/platform/`，目录与包资源边界见 [新主进程根与会话职责](../architecture/main-runtime-isolation.md)。
+主进程入口与当前会话能力使用静态 ESM 导入；preload 独立保持 Electron sandbox 所需的 CommonJS 格式。新宿主能力按抽象层接入 `src/main/`，目录与包资源边界见 [新主进程根与会话职责](../architecture/main-runtime-isolation.md)。
 
 退出入口共用一次异步关闭回执。资源和日志收尾完成前，每次 `before-quit` 都阻止退出；只有最终内部 `app.quit()` 可以进入窗口关闭与 `will-quit`。单个资源清理失败会保留错误并继续清理后续资源；同步入口也启动
 同一流程。执行服务封闭新请求，并等待运行及其生命周期钩子结束，再关闭执行存储。

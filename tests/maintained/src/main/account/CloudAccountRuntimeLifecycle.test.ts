@@ -1,8 +1,8 @@
-import { createProductAnalyticsMetrics } from '@main/platform/application/state/ProductAnalyticsMetrics'
-import { prepareFeedbackSubmission } from '@main/platform/domain/rules/FeedbackEvidence'
-import type { CloudEndpointResolverApi } from '@main/platform/application/services/CloudEndpointResolver'
+import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
+import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
+import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
 import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
-import type { CloudOfflineRuntimeCache } from '@main/platform/domain/types/AccountTypes'
+import type { CloudOfflineRuntimeCache } from '@main/domain/types/AccountTypes'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { test } from 'node:test'
@@ -14,13 +14,13 @@ import type {
   CloudPasswordSession,
 } from '@velaros/ipc'
 
-import { CloudAccountService } from '@main/platform/application/services/CloudAccountService'
+import { CloudAccountService } from '@main/application/services/CloudAccountService'
 import {
   canonicalizeOfflineAccountLease,
   digestCloudAccountSnapshot,
-} from '@main/platform/domain/rules/AccountOffline'
-import { createSessionAccess } from '@main/platform/application/runtime/SessionAccess'
-import type { HttpClientApi, JsonRequestOptions } from '../../../../../src/main/platform/infrastructure/network/HttpClient'
+} from '@main/domain/rules/AccountOffline'
+import { createSessionAccess } from '@main/application/runtime/SessionAccess'
+import type { HttpClientApi, JsonRequestOptions } from '../../../../../src/main/infrastructure/network/HttpClient'
 
 const DeviceId = '11111111-1111-4111-8111-111111111111'
 const keys = generateKeyPairSync('ed25519')

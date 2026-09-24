@@ -136,10 +136,10 @@ log.event('memory_upserted', { memoryId, chunkCount })
 
 ### 主进程
 
-主进程从 [src/main/platform/index.ts](../src/main/platform/index.ts) 进入启动组装：
+主进程从 [src/main/index.ts](../src/main/index.ts) 进入启动组装：
 
-- [ApplicationEnvironment.ts](../src/main/platform/bootstrap/runtime/ApplicationEnvironment.ts) 调用 `Log.configure(...)` 和 `Log.tryAddTransport(...)`，配置日志与 transport。
-- [application.ts](../src/main/platform/bootstrap/runtime/ApplicationRuntime.ts) 在应用收尾时调用 `Log.dispose()`。
+- [ApplicationEnvironment.ts](../src/main/bootstrap/runtime/ApplicationEnvironment.ts) 调用 `Log.configure(...)` 和 `Log.tryAddTransport(...)`，配置日志与 transport。
+- [application.ts](../src/main/bootstrap/runtime/ApplicationRuntime.ts) 在应用收尾时调用 `Log.dispose()`。
 
 当前主进程默认挂了一个文件 transport：
 

@@ -22,7 +22,7 @@ Desktop app IPC 的唯一契约包。
 
 - 可以依赖 `@velaros-ai/core` 的公共类型，以及 `@velaros-ai/velaros/browser/contracts` 等 Platform 可移植契约入口的类型。
 - renderer 与 main 通过 typed-ipc 消费编译期契约；请求校验由主进程 IPC 边界负责。
-- Electron IPC 注册与释放由 `src/main/platform/ipc` 承接，renderer 使用 `@electron-toolkit/typed-ipc`；preload 侧是宿主自持的窄桥（`src/preload/IpcBridge.ts`），不用 `@electron-toolkit/preload`。
+- Electron IPC 注册与释放由 `src/main/ipc` 承接，renderer 使用 `@electron-toolkit/typed-ipc`；preload 侧是宿主自持的窄桥（`src/preload/IpcBridge.ts`），不用 `@electron-toolkit/preload`。
 - 不依赖 Electron、main、preload 或 renderer 实现。
 - main/renderer 只能消费这里的 IPC 契约，不再从 `src/shared` 转接。
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { RuntimeInspectionService } from '@main/platform/application/services/RuntimeInspectionService'
-import type { SessionExecutionPort, SessionExecutionStatus } from '@main/platform/domain/types/ConversationTypes'
+import { RuntimeInspectionService } from '@main/application/services/RuntimeInspectionService'
+import type { SessionExecutionPort, SessionExecutionStatus } from '@main/domain/types/ConversationTypes'
 
 const idle: SessionExecutionStatus = {
   running: false,

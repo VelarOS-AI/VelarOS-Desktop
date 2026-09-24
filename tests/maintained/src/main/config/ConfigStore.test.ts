@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
-import { createConfigNormalizer } from '../../../../../src/main/platform/application/services/ConfigNormalizer'
-import { createConfigStore } from '../../../../../src/main/platform/application/state/ConfigStore'
+import { createConfigNormalizer } from '../../../../../src/main/application/services/ConfigNormalizer'
+import { createConfigStore } from '../../../../../src/main/application/state/ConfigStore'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 function fixture(t: TestContext) {

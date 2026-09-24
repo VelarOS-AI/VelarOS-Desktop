@@ -25,7 +25,7 @@ mock.module('better-sqlite3', () => ({ default: Database }))
 mock.module('electron', () => ({ default: { app: { isPackaged: true, getPath: () => root, getVersion: () => 'test' } } }))
 process.env.VELAROS_DATA_ROOT = root
 try {
-  const { databaseManager, dataRootLock, closeStorage } = await import(resolve(import.meta.dirname, '../../../../../../src/main/platform/bootstrap/assembly/SharedResources.ts'))
+  const { databaseManager, dataRootLock, closeStorage } = await import(resolve(import.meta.dirname, '../../../../../../src/main/bootstrap/assembly/SharedResources.ts'))
   assert.equal(dataRootLock.acquire().acquired, true)
   databaseManager.getInstance()
   closeStorage()

@@ -114,31 +114,31 @@ const RENDERER_EAGER_IMPLEMENTATION_BARREL_IMPORTS = new Set([
   '@features/onboarding',
   '@features/shell/contributions',
 ])
-const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = ['src/main/platform/infrastructure/storage/']
+const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = ['src/main/infrastructure/storage/']
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
-  'src/main/platform/application/services/WorkspaceRootService.ts',
-  'src/main/platform/application/state/ConfigStore.ts',
+  'src/main/application/services/WorkspaceRootService.ts',
+  'src/main/application/state/ConfigStore.ts',
   // 账号域持有路由清单持久化，组合根只注入文件路径。
-  'src/main/platform/application/state/CloudRoutingManifestStore.ts',
-  'src/main/platform/application/state/CloudAccountTokenStore.ts',
-  'src/main/platform/application/state/SharedCloudAccountStore.ts',
+  'src/main/application/state/CloudRoutingManifestStore.ts',
+  'src/main/application/state/CloudAccountTokenStore.ts',
+  'src/main/application/state/SharedCloudAccountStore.ts',
   // 系统机器标识读取由宿主提供，账号存储只接收读取函数。
-  'src/main/platform/infrastructure/native/AccountDevice.ts',
+  'src/main/infrastructure/native/AccountDevice.ts',
   // 原生宿主适配器：在文件管理器里定位路径前先确认它存在。
-  'src/main/platform/adapters/windows/native.ts',
-  'src/main/platform/application/services/FeedbackLogReader.ts',
-  'src/main/platform/application/services/AttachmentService.ts',
+  'src/main/adapters/windows/native.ts',
+  'src/main/application/services/FeedbackLogReader.ts',
+  'src/main/application/services/AttachmentService.ts',
   // 项目侧栏的只读浏览：列目录、读预览。
-  'src/main/platform/application/services/ProjectFileBrowser.ts',
-  'src/main/platform/application/state/StreamRecoveryStore.ts',
-  'src/main/platform/adapters/hooks/VelarHookEndpointStore.ts',
-  'src/main/platform/adapters/hooks/HookCaptureStore.ts',
-  'src/main/platform/application/state/ChatStateStore.ts',
-  'src/main/platform/application/state/TimelineChunkFiles.ts',
-  'src/main/platform/application/state/WorkerThreadFiles.ts',
-  'src/main/platform/application/state/ChatPayloadStore.ts',
-  'src/main/platform/application/state/ChatFolderRegistryStore.ts',
-  'src/main/platform/application/state/ConversationSessionStore.ts',
+  'src/main/application/services/ProjectFileBrowser.ts',
+  'src/main/application/state/StreamRecoveryStore.ts',
+  'src/main/adapters/hooks/VelarHookEndpointStore.ts',
+  'src/main/adapters/hooks/HookCaptureStore.ts',
+  'src/main/application/state/ChatStateStore.ts',
+  'src/main/application/state/TimelineChunkFiles.ts',
+  'src/main/application/state/WorkerThreadFiles.ts',
+  'src/main/application/state/ChatPayloadStore.ts',
+  'src/main/application/state/ChatFolderRegistryStore.ts',
+  'src/main/application/state/ConversationSessionStore.ts',
 ])
 const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
 

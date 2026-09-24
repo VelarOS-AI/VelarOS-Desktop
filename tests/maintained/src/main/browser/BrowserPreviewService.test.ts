@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test, type TestContext } from 'node:test'
-import { BrowserPreviewService, type BrowserPreviewServiceOptions } from '@main/platform/application/services/BrowserPreviewService'
-import { type BrowserPreviewClient } from '@main/platform/domain/types/BrowserPreviewTypes'
+import { BrowserPreviewService, type BrowserPreviewServiceOptions } from '@main/application/services/BrowserPreviewService'
+import { type BrowserPreviewClient } from '@main/domain/types/BrowserPreviewTypes'
 import type { BrowserPagePreviewStreamEvent, BrowserSiteContext } from '@velaros-ai/velaros/browser'
 
 function fixture(t: TestContext) {

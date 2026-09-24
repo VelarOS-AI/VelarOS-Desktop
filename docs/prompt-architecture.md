@@ -12,7 +12,7 @@ VelarOS 的 system prompt 由 Platform Agent 负责通用装配，Desktop 只贡
 - `packages/agent/src/prompts/segments/`（`runtime.ts` / `shared.ts` / `task.ts`）：标准 prompt segment 工厂。
 - `packages/agent/src/agent/ContextBuilder.ts`：组合稳定段和动态段；段 ID、来源、优先级与裁剪原因只进入 trace，模型只看到语义清晰的 `<instructions>` / `<current_context>` 分区。
 - `packages/agent/src/agent/PromptState.ts`：运行态 facts、工具索引提示、browser/plan/widget hints、recent tool failure 摘要。
-- `src/main/platform/domain/rules/ConversationRules.ts`：按本轮执行模式构造 Desktop 宿主说明。
+- `src/main/domain/rules/ConversationRules.ts`：按本轮执行模式构造 Desktop 宿主说明。
 - `packages/agent/src/agent/run-context/RunContext.ts`：统一汇总内置段、能力贡献段与用户附加段。
 
 ## 行为知识三层（2026-08-06 结构化）

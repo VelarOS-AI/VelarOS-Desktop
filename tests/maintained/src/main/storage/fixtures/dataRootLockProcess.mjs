@@ -36,7 +36,7 @@ class ProbeDatabase {
 }
 mock.module('electron', () => ({ app: { getVersion: () => 'probe', getLocale: () => 'en-US' } }))
 const { createDataRootLock } = await import(
-  resolve(repository, 'src/main/platform/infrastructure/storage/DataRootLock.ts')
+  resolve(repository, 'src/main/infrastructure/storage/DataRootLock.ts')
 )
 const dataRootLock = createDataRootLock({
   dataRoot: () => root,
@@ -44,7 +44,7 @@ const dataRootLock = createDataRootLock({
   openConnection: (path) => new ProbeDatabase(path),
 })
 const { buildDataRootLockedDialog } = await import(
-  resolve(repository, 'src/main/platform/domain/rules/StartupDialogCopy.ts')
+  resolve(repository, 'src/main/domain/rules/StartupDialogCopy.ts')
 )
 const metadataPath = join(root, 'run/velaros.lock'),
   databasePath = join(root, 'run/velaros-lock.sqlite'),

@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-从 `src/main/platform/index.ts` 的实际装配关系向下整理。存储、配置、账号、IPC、窗口、脚本、主聊天及相关宿主生命周期已进入新根。`ConversationRuntime` / `WorkspaceSession` 使用当前 Platform；目标与计划说明按本次模式注入，工作笔记支持归档与恢复，隐藏窗口继续执行，退出账号和应用中断任务。
+从 `src/main/index.ts` 的实际装配关系向下整理。存储、配置、账号、IPC、窗口、脚本、主聊天及相关宿主生命周期已进入新根。`ConversationRuntime` / `WorkspaceSession` 使用当前 Platform；目标与计划说明按本次模式注入，工作笔记支持归档与恢复，隐藏窗口继续执行，退出账号和应用中断任务。
 
 当前继续收拢的是 ChatService、服务对象图、工具注册、Kernel/Mod 宿主及历史上下文/账本适配。新根外还有 110 个 TypeScript 文件，其中 legacy 18 个。文件数只反映迁移范围，不代表功能完成比例；实际边界见 [main 目录地图](../../src/main/README.md)。
 

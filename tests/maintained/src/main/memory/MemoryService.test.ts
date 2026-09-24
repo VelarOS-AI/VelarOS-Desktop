@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 
-import { MemoryService } from '@main/platform/application/services/MemoryService'
+import { MemoryService } from '@main/application/services/MemoryService'
 
 let root: string
 let enabled = true

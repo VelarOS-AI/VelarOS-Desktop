@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 import {
   resolveAppDisplayName,
   resolveApplicationIconVariant,
-} from '../../../../../src/main/platform/utils/application'
+} from '../../../../../src/main/utils/application'
 
 void describe('application identity', () => {
   void test('distinguishes development from the packaged application', () => {

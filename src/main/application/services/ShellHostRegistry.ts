@@ -27,7 +27,7 @@ import type {
 } from '@velaros/ipc'
 
 // 会话运行时的集成测试把这条链打成独立包（外部包不打进去），路径别名在那里解析不了，所以相对引用。
-import { userFacingError } from '../../../../shared/errors/UserFacingError'
+import { userFacingError } from '../../../shared/errors/UserFacingError'
 import { rejectedReasons } from '../../utils/async'
 
 const log = Log.tag('ShellHostRegistry')

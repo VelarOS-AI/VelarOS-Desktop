@@ -11,7 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createDataRootSchemaGuard } from '../../../../../src/main/platform/infrastructure/storage/DataRootSchemaGuard'
+import { createDataRootSchemaGuard } from '../../../../../src/main/infrastructure/storage/DataRootSchemaGuard'
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'velaros-generation-test-'))

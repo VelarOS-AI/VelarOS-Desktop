@@ -10,7 +10,7 @@ import {
   canonicalizeOfflineAccountLease,
   digestCloudAccountSnapshot,
   resolveOfflineAccountSnapshot,
-} from '../../../../../src/main/platform/domain/rules/AccountOffline'
+} from '../../../../../src/main/domain/rules/AccountOffline'
 
 const DeviceId = '11111111-1111-4111-8111-111111111111'
 

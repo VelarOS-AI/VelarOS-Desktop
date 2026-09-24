@@ -13,7 +13,7 @@ import type { ConversationRuntimeApi } from '../../application/runtime/Conversat
 import type { AgentModelResolverApi } from '@velaros-ai/model'
 import { ChatService } from '../../application/services/ChatService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
-import type { VelarHookRuntimeApi } from '@main/platform/adapters/hooks/VelarHookRuntime'
+import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import { typedIpc } from '../../adapters/ipc'
 import type { ChatPayloadStore } from '../../application/state/ChatPayloadStore'
 import type { ChatStateStore } from '../../application/state/ChatStateStore'

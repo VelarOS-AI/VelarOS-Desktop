@@ -13,7 +13,7 @@ import { ToggleableAuxiliaryModelTaskIds } from '../../../../../packages/ipc/src
 import {
   createConfigNormalizer,
   type ConfigNormalizerApi,
-} from '../../../../../src/main/platform/application/services/ConfigNormalizer'
+} from '../../../../../src/main/application/services/ConfigNormalizer'
 import { DefaultChatConfig, DefaultSystemConfig } from '../../../../../src/shared/constants/config'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 

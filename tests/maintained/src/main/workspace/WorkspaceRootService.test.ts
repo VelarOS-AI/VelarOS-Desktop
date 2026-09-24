@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { WorkspaceRootService } from '@main/platform/application/services/WorkspaceRootService'
-import { type WorkspaceRootServiceOptions } from '@main/platform/domain/types/WorkspacesTypes'
+import { WorkspaceRootService } from '@main/application/services/WorkspaceRootService'
+import { type WorkspaceRootServiceOptions } from '@main/domain/types/WorkspacesTypes'
 
 async function createFixture(overrides: Partial<WorkspaceRootServiceOptions> = {}) {
   const root = await mkdtemp(join(tmpdir(), 'velaros-workspace-roots-'))

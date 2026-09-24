@@ -4,12 +4,12 @@
 
 旧 services 目录模型已退场。当前 service/façade 按能力就地放置：
 
-- Chat：`src/main/platform/application/services/ChatService.ts`、`src/main/platform/application/runtime/ConversationRuntime.ts`
-- History：`src/main/platform/history/impl/HistoryService.ts`，管理保存、读取、删除与退出回执；观察端口由组合根注入
-- Config：`src/main/platform/config/impl/ConfigService.ts`
+- Chat：`src/main/application/services/ChatService.ts`、`src/main/application/runtime/ConversationRuntime.ts`
+- History：`src/main/history/impl/HistoryService.ts`，管理保存、读取、删除与退出回执；观察端口由组合根注入
+- Config：`src/main/config/impl/ConfigService.ts`
 - Knowledge：`@velaros-ai/memory/knowledge`（现有安装包）、`src/main/legacy/knowledge/{KnowledgeService,runtime}.ts`（宿主接入）
 - Memory：`../VelarOS-Platform/packages/memory/src/**`（产品域）、`src/mods/memory/main/Runtime.ts`（Memory Mod 的 Desktop 接入）
-- Model：`src/main/platform/model/ModelService.ts`、`packages/model/src/impl/requests/ModelRequestClient.ts`、`packages/model/src/impl/requests/AiSdkModelRequestTransport.ts`（`@velaros-ai/model` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/model`）
+- Model：`src/main/model/ModelService.ts`、`packages/model/src/impl/requests/ModelRequestClient.ts`、`packages/model/src/impl/requests/AiSdkModelRequestTransport.ts`（`@velaros-ai/model` 住 VelarOS-Platform 单仓 `../VelarOS-Platform/packages/model`）
 - System：`src/mods/system/main/**`
 - Tools：`src/main/tools/Service.ts`
 - 聊天页项目面：`src/mods/project/main/project/Service.ts`

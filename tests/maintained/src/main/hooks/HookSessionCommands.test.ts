@@ -8,14 +8,14 @@ import type { VelarHookSendTaskCommand } from '@velaros/ipc'
 import {
   HookSessionCommands,
   type HookSessionCommandsOptions,
-} from '@main/platform/adapters/hooks/HookSessionCommands'
-import { VelarHookTaskDeliveryRegistry } from '@main/platform/adapters/hooks/VelarHookTaskDeliveryRegistry'
-import type { SessionExecutionPort } from '@main/platform/domain/types/ConversationTypes'
+} from '@main/adapters/hooks/HookSessionCommands'
+import { VelarHookTaskDeliveryRegistry } from '@main/adapters/hooks/VelarHookTaskDeliveryRegistry'
+import type { SessionExecutionPort } from '@main/domain/types/ConversationTypes'
 import {
   resolveHookCardResults,
   selectHeadlessCardAction,
-} from '@main/platform/domain/rules/HooksConfirmation'
-import { fingerprintHookTask, parseHookCommand } from '@main/platform/domain/rules/HooksCommands'
+} from '@main/domain/rules/HooksConfirmation'
+import { fingerprintHookTask, parseHookCommand } from '@main/domain/rules/HooksCommands'
 
 test('invalid Hook command reports a dotted nested field path', () => {
   const result = parseHookCommand({

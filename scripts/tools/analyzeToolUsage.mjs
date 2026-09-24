@@ -15,7 +15,7 @@
  *  - 工具调用抽取用递归遍历 + 按 toolCallId 去重，不写死 block 路径，天然兼容主线消息、
  *    子 Agent 线程以及未来可能的嵌套结构。
  *
- * schema 真值来源：src/main/platform/history.ts
+ * schema 真值来源：src/main/history.ts
  * 运行：bun --conditions=source scripts/tools/analyzeToolUsage.mjs [选项]
  *   （无三方依赖，纯 node 内置 fs/path/os，用 node 亦可）
  */
@@ -24,7 +24,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { parseToolUsageDateBoundary } from './analyzeToolUsageDates.mjs'
-// ─── schema 期望版本（镜像 src/main/platform/history.ts；改动那边时同步这里） ──────
+// ─── schema 期望版本（镜像 src/main/history.ts；改动那边时同步这里） ──────
 const EXPECTED_MANIFEST_VERSION = 6
 const EXPECTED_CHUNK_VERSION = 1
 const EXPECTED_WORKER_THREADS_VERSION = 1
@@ -435,7 +435,7 @@ function renderMarkdown(a, opts, warnings) {
   ].filter(Boolean)
   if (versionIssues.length) {
     L.push(
-      `> ⚠️ **磁盘 schema 版本与脚本期望不一致，数据可能不完整——请核对 \`src/main/platform/history.ts\` 后更新本脚本顶部的 EXPECTED_* 常量。**`
+      `> ⚠️ **磁盘 schema 版本与脚本期望不一致，数据可能不完整——请核对 \`src/main/history.ts\` 后更新本脚本顶部的 EXPECTED_* 常量。**`
     )
     for (const v of versionIssues) L.push(`> - ${v}`)
     L.push('')

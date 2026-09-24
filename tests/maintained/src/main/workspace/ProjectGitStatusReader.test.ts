@@ -8,12 +8,8 @@ import { describe, test } from 'node:test'
 
 import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 
-import { ProjectGitStatusReader } from '@main/platform/application/services/ProjectGitStatusReader'
-import type {
-  CliCommandRequest,
-  CliCommandResult,
-  CliRunner,
-} from '@main/platform/domain/types/CliTypes'
+import { ProjectGitStatusReader } from '@main/application/services/ProjectGitStatusReader'
+import type { CliCommandRequest, CliCommandResult, CliRunner } from '@main/domain/types/CliTypes'
 
 const SessionId = 'project-member'
 const exec = promisify(execFile)

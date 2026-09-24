@@ -10,7 +10,7 @@ import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 import {
   createShellHostRegistry,
   type ShellHostRegistryApi,
-} from '@main/platform/application/services/ShellHostRegistry'
+} from '@main/application/services/ShellHostRegistry'
 
 let root: string
 

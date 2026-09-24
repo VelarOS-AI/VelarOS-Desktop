@@ -7,9 +7,9 @@ import { describe, test } from 'node:test'
 
 import { IpcChannel } from '@velaros/ipc'
 
-import { validateIpcRequestArgs } from '../../../../../src/main/platform/adapters/ipc/requestSchemas'
-import { assertTrustedIpcSender, isHighRiskRendererIpcChannel } from '../../../../../src/main/platform/adapters/ipc/senderPolicy'
-import { HighRiskRendererIpcChannels, SenderTrustExemptRendererIpcChannels } from '../../../../../src/main/platform/adapters/ipc/senderPolicy'
+import { validateIpcRequestArgs } from '../../../../../src/main/adapters/ipc/requestSchemas'
+import { assertTrustedIpcSender, isHighRiskRendererIpcChannel } from '../../../../../src/main/adapters/ipc/senderPolicy'
+import { HighRiskRendererIpcChannels, SenderTrustExemptRendererIpcChannels } from '../../../../../src/main/adapters/ipc/senderPolicy'
 import IpcDisconnectedChannels from '../../../../../scripts/checks/ipcDisconnectedChannels.json'
 
 const DevOrigin = 'http://localhost:5173'

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { createModelRuntimeComposition } from '@velaros-ai/model'
-import { ModelService } from '../../../../../src/main/platform/application/services/ModelService'
+import { ModelService } from '../../../../../src/main/application/services/ModelService'
 
 void describe('installed Platform model input modalities', () => {
   void test('lets an OpenAI-compatible gateway attempt images when model metadata is unknown', async () => {

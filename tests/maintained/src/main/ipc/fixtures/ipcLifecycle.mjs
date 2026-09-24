@@ -44,7 +44,7 @@ mock.module('electron', () => ({
 }))
 const root = resolve(import.meta.dirname, '../../../../../..')
 const { IpcEndpoint, createIpcRegistry, typedIpc } = await import(
-  resolve(root, 'src/main/platform/adapters/ipc/index.ts')
+  resolve(root, 'src/main/adapters/ipc/index.ts')
 )
 const { IpcChannel } = await import(resolve(root, 'packages/ipc/src/channels.ts'))
 const event = (url) => {
@@ -55,8 +55,8 @@ const event = (url) => {
 const trusted = event('file:///desktop/index.html')
 
 if (process.argv[2] === 'browser-preview') {
-  const { createBrowserPreviewIpc } = await import(resolve(root, 'src/main/platform/adapters/ipc/BrowserPreviewIpc.ts'))
-  const { BrowserPreviewService } = await import(resolve(root, 'src/main/platform/application/services/BrowserPreviewService.ts'))
+  const { createBrowserPreviewIpc } = await import(resolve(root, 'src/main/adapters/ipc/BrowserPreviewIpc.ts'))
+  const { BrowserPreviewService } = await import(resolve(root, 'src/main/application/services/BrowserPreviewService.ts'))
   let starts = 0, stops = 0, emit
   const service = new BrowserPreviewService({
     createLease: () => ({ assertCurrent: () => {} }),
@@ -93,9 +93,9 @@ if (process.argv[2] === 'browser-preview') {
   release()
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'hooks') {
-  const { createVelarHooksIpc } = await import(resolve(root, 'src/main/platform/adapters/ipc/VelarHooksIpc.ts'))
-  const { VelarHookCommandGateway } = await import(resolve(root, 'src/main/platform/adapters/hooks/VelarHookCommandGateway.ts'))
-  const { VelarHookRuntime } = await import(resolve(root, 'src/main/platform/adapters/hooks/VelarHookRuntime.ts'))
+  const { createVelarHooksIpc } = await import(resolve(root, 'src/main/adapters/ipc/VelarHooksIpc.ts'))
+  const { VelarHookCommandGateway } = await import(resolve(root, 'src/main/adapters/hooks/VelarHookCommandGateway.ts'))
+  const { VelarHookRuntime } = await import(resolve(root, 'src/main/adapters/hooks/VelarHookRuntime.ts'))
   const { AppError } = await import('@velaros-ai/core/error')
   const runtime = new VelarHookRuntime()
   let authenticated = false, executed = 0, submitted = 0
@@ -127,7 +127,7 @@ if (process.argv[2] === 'browser-preview') {
   release()
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'assistance') {
-  const { createAssistanceIpc } = await import(resolve(root, 'src/main/platform/adapters/ipc/AssistanceIpc.ts'))
+  const { createAssistanceIpc } = await import(resolve(root, 'src/main/adapters/ipc/AssistanceIpc.ts'))
   let calls = 0
   const adapter = createAssistanceIpc({
     translateThinking: async () => { calls++; return { text: 'translated' } },
@@ -150,7 +150,7 @@ if (process.argv[2] === 'browser-preview') {
   adapter.register()()
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'history') {
-  const { createHistoryIpc } = await import(resolve(root, 'src/main/platform/adapters/ipc/HistoryIpc.ts'))
+  const { createHistoryIpc } = await import(resolve(root, 'src/main/adapters/ipc/HistoryIpc.ts'))
   const calls = []
   const invoke = (channel, request) => handlers.get(channel)(trusted, request)
   const record = (name, value) => (...args) => { calls.push([name, ...args]); return Promise.resolve(value) }
@@ -211,9 +211,9 @@ if (process.argv[2] === 'browser-preview') {
 }
 
 if (process.argv[2] === 'desktop-domains') {
-  const { createWorkspaceIpc } = await import(resolve(root, 'src/main/platform/adapters/ipc/WorkspaceIpc.ts'))
+  const { createWorkspaceIpc } = await import(resolve(root, 'src/main/adapters/ipc/WorkspaceIpc.ts'))
   const { createAttachmentIpc } = await import(
-    resolve(root, 'src/main/platform/adapters/ipc/AttachmentIpc.ts')
+    resolve(root, 'src/main/adapters/ipc/AttachmentIpc.ts')
   )
   const calls = []
   const service = (prefix, answers = {}) =>
@@ -391,7 +391,7 @@ if (process.argv[2] === 'desktop-domains') {
 } else if (['account-subscription', 'update-subscription'].includes(process.argv[2])) {
   const account = process.argv[2] === 'account-subscription'
   const module = await import(
-    resolve(root, `src/main/platform/adapters/ipc/${account ? 'CloudAccountIpc' : 'DesktopUpdateIpc'}.ts`)
+    resolve(root, `src/main/adapters/ipc/${account ? 'CloudAccountIpc' : 'DesktopUpdateIpc'}.ts`)
   )
   const createAdapter = account ? module.createCloudAccountIpc : module.createDesktopUpdateIpc
   const channel = account
@@ -441,7 +441,7 @@ if (process.argv[2] === 'desktop-domains') {
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'analytics-consent') {
   const { assembleProductAnalyticsConsent } = await import(
-    resolve(root, 'src/main/platform/bootstrap/assembly/RendererIntegration.ts')
+    resolve(root, 'src/main/bootstrap/assembly/RendererIntegration.ts')
   )
   const listeners = new Set()
   const sent = []
@@ -515,11 +515,11 @@ if (process.argv[2] === 'desktop-domains') {
   assert.equal(listeners.size, 0)
 } else if (process.argv[2] === 'environment') {
   mock.module('@electron-toolkit/utils', () => ({ electronApp: {}, is: { dev: true } }))
-  mock.module(resolve(root, 'src/main/platform/bootstrap/assembly/SharedResources.ts'), () => ({
+  mock.module(resolve(root, 'src/main/bootstrap/assembly/SharedResources.ts'), () => ({
     storagePathService: {},
   }))
   const { ApplicationEnvironment } = await import(
-    resolve(root, 'src/main/platform/bootstrap/runtime/ApplicationEnvironment.ts')
+    resolve(root, 'src/main/bootstrap/runtime/ApplicationEnvironment.ts')
   )
   for (const workspace of [null, '/development/desktop']) {
     const environment = new ApplicationEnvironment({
@@ -539,7 +539,7 @@ if (process.argv[2] === 'desktop-domains') {
 } else if (process.argv[2] === 'session-permissions') {
   process.env.ELECTRON_RENDERER_URL = 'http://localhost:5173'
   const { assembleSessionPermissions, installSessionPermissions } = await import(
-    resolve(root, 'src/main/platform/bootstrap/assembly/RendererIntegration.ts')
+    resolve(root, 'src/main/bootstrap/assembly/RendererIntegration.ts')
   )
   const { BrowserWebviewPartitions } = await import(
     resolve(root, 'src/shared/browser/browserWebviewPartition.ts')
@@ -621,7 +621,7 @@ if (process.argv[2] === 'desktop-domains') {
     assert.equal(granted, false)
   }
 } else if (process.argv[2] === 'storage') {
-  const { createStorageIpc } = await import(resolve(root, 'src/main/platform/adapters/ipc/StorageIpc.ts'))
+  const { createStorageIpc } = await import(resolve(root, 'src/main/adapters/ipc/StorageIpc.ts'))
   const names = []
   const adapter = createStorageIpc({
     create: async (name) => {
@@ -640,7 +640,7 @@ if (process.argv[2] === 'desktop-domains') {
   release()
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'native-window') {
-  const native = await import(resolve(root, 'src/main/platform/adapters/windows/native.ts'))
+  const native = await import(resolve(root, 'src/main/adapters/windows/native.ts'))
   const sender = {}
   let captures = 0
   let closed = false
@@ -688,7 +688,7 @@ if (process.argv[2] === 'desktop-domains') {
   assert.equal(await native.pickDirectory(), '/workspace')
 } else if (process.argv[2] === 'permissions') {
   const { createDesktopPermissionIpc } = await import(
-    resolve(root, 'src/main/platform/adapters/ipc/DesktopPermissionIpc.ts')
+    resolve(root, 'src/main/adapters/ipc/DesktopPermissionIpc.ts')
   )
   const calls = []
   const channels = [
@@ -758,7 +758,7 @@ if (process.argv[2] === 'desktop-domains') {
 }
 if (process.argv[2] === 'project-files') {
   const { createProjectFilesIpc } = await import(
-    resolve(root, 'src/main/platform/adapters/ipc/ProjectFilesIpc.ts')
+    resolve(root, 'src/main/adapters/ipc/ProjectFilesIpc.ts')
   )
   const calls = []
   const sent = []
@@ -857,7 +857,7 @@ if (process.argv[2] === 'project-files') {
 }
 if (process.argv[2] === 'background-tasks') {
   const { createBackgroundTasksIpc } = await import(
-    resolve(root, 'src/main/platform/adapters/ipc/BackgroundTasksIpc.ts')
+    resolve(root, 'src/main/adapters/ipc/BackgroundTasksIpc.ts')
   )
   const calls = []
   const sent = []
@@ -1000,7 +1000,7 @@ if (process.argv[2] === 'background-tasks') {
 }
 if (process.argv[2] === 'memory') {
   const { createMemoryIpc } = await import(
-    resolve(root, 'src/main/platform/adapters/ipc/MemoryIpc.ts')
+    resolve(root, 'src/main/adapters/ipc/MemoryIpc.ts')
   )
   const calls = []
   const memory = {

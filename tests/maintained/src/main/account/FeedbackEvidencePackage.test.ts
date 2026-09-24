@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import JSZip from 'jszip'
 
-import { sanitizeFeedbackEvidencePackage } from '../../../../../src/main/platform/domain/rules/FeedbackEvidence'
+import { sanitizeFeedbackEvidencePackage } from '../../../../../src/main/domain/rules/FeedbackEvidence'
 
 void test('feedback ZIP keeps text only and redacts credentials before upload', async () => {
   const source = new JSZip()

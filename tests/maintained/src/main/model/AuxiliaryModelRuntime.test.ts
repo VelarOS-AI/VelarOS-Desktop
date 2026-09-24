@@ -6,7 +6,7 @@ import { DefaultSystemConfig } from '../../../../../src/shared/constants/config'
 import {
   isAuxiliaryModelTaskEnabled,
   resolveAuxiliaryModelRuntime,
-} from '../../../../../src/main/platform/application/runtime/AuxiliaryModelRuntime'
+} from '../../../../../src/main/application/runtime/AuxiliaryModelRuntime'
 
 function configuration(selection: AuxiliaryModelConfig) {
   return {

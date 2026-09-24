@@ -46,8 +46,8 @@ src/renderer/src + src/main + preload = Desktop 产品壳；shared contracts 被
 
 当前读代码优先抓五条链：
 
-1. 启动装配：`src/main/platform/index.ts` -> `platform/bootstrap/runtime/application.ts` -> `platform/bootstrap/assembly/Composition.ts`（顶层编排器）-> `src/mods/catalog.ts` + 各 Mod `main/index.ts` 导出的 contribution -> 同目录的能力接线文件。
-2. 聊天执行：`src/main/platform/bootstrap/ipc.ts` -> `platform/adapters/ipc/ChatIpc.ts` -> `platform/application/services/ChatService.ts` -> `platform/application/runtime/ConversationRuntime.ts` -> Platform Runtime / session.submit。
+1. 启动装配：`src/main/index.ts` -> `platform/bootstrap/runtime/application.ts` -> `platform/bootstrap/assembly/Composition.ts`（顶层编排器）-> `src/mods/catalog.ts` + 各 Mod `main/index.ts` 导出的 contribution -> 同目录的能力接线文件。
+2. 聊天执行：`src/main/bootstrap/ipc.ts` -> `platform/adapters/ipc/ChatIpc.ts` -> `platform/application/services/ChatService.ts` -> `platform/application/runtime/ConversationRuntime.ts` -> Platform Runtime / session.submit。
 3. 主聊天通过 `WorkspaceSession.ts` 打开当前 Platform 会话；定时任务、标记任务和其他宿主调用仍由 `src/main/legacy/execution/Runtime.ts` 装配 Agent 执行栈。
 4. 工具执行：`src/main/tools/ToolRegistry.ts` / `ToolCollections.ts` 聚合工具，generic 工具实体在 `packages/agent/src/tool-library/**`，执行策略在 `packages/agent/src/tools/**`。
 5. Project 修改与代码理解：Project Mod -> `@velaros-ai/project/agent` -> `src/mods/project/main/context/ProjectTools.ts` -> `src/mods/project/main/{code,domain}/**` -> 内置语言服务 / 可选 CodeGraph / storage / command。
@@ -56,17 +56,17 @@ src/renderer/src + src/main + preload = Desktop 产品壳；shared contracts 被
 
 | 目录 / 包                                                                                      | 人类入口                                                                            | 职责                                                                                                               | 不该承担                                             |
 | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `src/main/platform/bootstrap/assembly/`                                                        | `Composition.ts` 与同目录的装配文件                                                | 主进程对象图、runtime/service/store/provider 装配                                                                  | 业务规则、工具 schema                                |
+| `src/main/bootstrap/assembly/`                                                        | `Composition.ts` 与同目录的装配文件                                                | 主进程对象图、runtime/service/store/provider 装配                                                                  | 业务规则、工具 schema                                |
 | `src/mods/<id>/`                                                                               | `identity.ts`、`manifest.ts`、`main/contribution.ts`、`renderer/contribution.ts(x)` | Desktop 官方 Mod 的纯身份、bundled manifest/bindings、主进程与 renderer 贡献                                       | Host 基础设施、特殊装载旁路                          |
 | `src/mods/memory/`                                                                             | `manifest.ts`、`main/Runtime.ts`、`renderer/contribution.tsx`                       | 长期记忆/Knowledge 工具与 Skill 绑定、Desktop adapter、记忆设置贡献                                                | Agent loop、通用存储引擎                             |
 | `src/mods/office/`                                                                             | `manifest.ts`、`main/tools/**`、`renderer/code-viewer/**`                           | Office 工具、类别、权限与 `codeViewerPreviewRenderers` 贡献                                                        | 文件查看器基建、静态格式特判                         |
 | `src/plugins/computeruse/`                                                                     | `main/ComputerUsePluginToolProvider.ts`、`main/{tools,runtime}/**`                  | Computer Use 工具注册、系统权限与 runtime readiness                                                                | Mod 身份、第二个启停入口                             |
 | `src/mods/flagged-tasks/`                                                                      | `manifest.ts`、`main/{runtime,storage,tools}/**`、`renderer/**`                     | `task:flag`、问题账本服务、Flagged Task IPC 与 `flaggedTaskSuggestion` 对话建议卡                                  | Agent/chat 主链、通用数据库基建                      |
-| `src/main/platform/application/`                                                                | `services/ChatService.ts`、`runtime/ConversationRuntime.ts`                         | 聊天 IPC 后的请求级编排                                                                                            | 模型 loop 细节                                       |
+| `src/main/application/`                                                                | `services/ChatService.ts`、`runtime/ConversationRuntime.ts`                         | 聊天 IPC 后的请求级编排                                                                                            | 模型 loop 细节                                       |
 | `src/main/execution/`                                                                          | `Runtime.ts`、`sandbox/**`                                                          | 宿主侧 execution 装配与 sandbox；执行三件套和工具契约门面本体已入包                                                | prompt、工具实现、loop 算法                          |
 | `src/main/agent/`                                                                              | `DesktopAgentConfig.ts`、`context/ToolContext.ts`                                   | 宿主上下文装配、角色、skills、main 能力桥接                                                                        | 通用 loop 算法和模型 adapter                         |
-| `src/main/platform/permissions/`                                                               | `SessionPermissionService.ts`                                                       | 系统权限请求、按 session 分区的网页权限基线与注册生命周期                                                          | agent tool 权限策略、browser pending permission 交互 |
-| `src/main/platform/cli/`                                                                       | `CliService.ts`、`types.ts`、`index.ts`                                             | 原生短命令的准入、中断和关闭回执；`bootstrap/cli.ts` 装配当前 Platform Shell                                       | 引擎安装与鉴权策略、stdio 协议                       |
+| `src/main/permissions/`                                                               | `SessionPermissionService.ts`                                                       | 系统权限请求、按 session 分区的网页权限基线与注册生命周期                                                          | agent tool 权限策略、browser pending permission 交互 |
+| `src/main/cli/`                                                                       | `CliService.ts`、`types.ts`、`index.ts`                                             | 原生短命令的准入、中断和关闭回执；`bootstrap/cli.ts` 装配当前 Platform Shell                                       | 引擎安装与鉴权策略、stdio 协议                       |
 | `packages/agent`（Platform） / `@velaros-ai/agent`                                             | `src/index.ts`、`src/node/index.ts`                                                 | agent loop、turn、history、execution 三件套、dispatch、team、tool-library、tool policy 与 Node Host 工具契约门面   | Electron / 产品 service                              |
 | `packages/kernel/src/contracts/protocol`（Platform） / `@velaros-ai/kernel/contracts/protocol` | `index.ts`                                                                          | transport 无关内核契约：执行信封、租约、会话 entry、schema 快照、握手                                              | 实现、Electron、记忆表形状                           |
 | `packages/model`（Platform） / `@velaros-ai/model`                                             | `src/index.ts`                                                                      | 模型解析、provider adapter、请求路由与 embedding factory                                                           | prompt / tool schema                                 |
@@ -86,7 +86,7 @@ src/renderer/src + src/main + preload = Desktop 产品壳；shared contracts 被
 ## 启动装配
 
 ```text
-src/main/platform/index.ts
+src/main/index.ts
   -> platform/bootstrap/runtime/application.ts -> application.start()
   -> platform/bootstrap/assembly/Composition.ts（顶层编排器）
   -> src/mods/identityCatalog.ts（跨进程纯身份闭集）
@@ -111,7 +111,7 @@ renderer 是它在不同 owner 中的注册点，
 renderer
   -> preload chat API
   -> IpcChannel.Chat_Send
-  -> src/main/platform/adapters/ipc/ChatIpc.ts
+  -> src/main/adapters/ipc/ChatIpc.ts
   -> ChatService.handleSend()
   -> ConversationRuntime.resolve()
   -> createRuntime / openSession / session.submit
@@ -200,7 +200,7 @@ generic 工具实体位于 `packages/agent/src/tool-library/**`（实体在 `bui
 这些不是桥接壳，后续要拆也应该按真实能力抽包：
 
 - `src/main/tools/ToolContextTypes.ts`
-- `src/main/platform/workspaces/WorkspaceRootService.ts`
+- `src/main/workspaces/WorkspaceRootService.ts`
 - `packages/agent/src/kernel/execution/ExecutionService.ts`（已入包，作为治理/执行债的真实重心）
 - `src/main/legacy/commands/{ProcessRunner,BackgroundTasks}.ts`
 - `src/mods/project/main/storage/commands/Runner.ts`

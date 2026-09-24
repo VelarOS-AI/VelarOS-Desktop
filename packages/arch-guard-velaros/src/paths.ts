@@ -13,7 +13,7 @@ const VelarosPaths = {
   sharedAliasDir: 'src/shared',
   rendererI18nMessagesDir: 'src/renderer/src/i18n/messages',
   rendererChatRuntimeReadmeFile: 'src/renderer/src/hooks/chat/runtime/readme.md',
-  mainProcessBootstrapFile: 'src/main/platform/bootstrap/runtime/application.ts',
+  mainProcessBootstrapFile: 'src/main/bootstrap/runtime/application.ts',
   rendererStylesDir: 'src/renderer/src/styles',
   rendererIndexCssFile: 'src/renderer/src/index.css',
   uiFoundationDesignTokensFile: 'node_modules/@velaros-ai/ui/dist/styles/tokens/design-tokens.css',

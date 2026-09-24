@@ -2,7 +2,7 @@ import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 import type { VelarosSession } from '@velaros-ai/velaros'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead, RuntimeNoteRetention } from '@velaros-ai/velaros/contracts'
-import { ConversationRequestNotice } from '../../../../shared/conversation/ConversationRequest'
+import { ConversationRequestNotice } from '../../../shared/conversation/ConversationRequest'
 import { isNotUndefined, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
@@ -12,8 +12,8 @@ import type { ChatSendRequest } from '@velaros/ipc'
 import {
   ConversationTextNotice,
   type ConversationTextProjection,
-} from '../../../../shared/conversation/ConversationText'
-import { ConversationExecutionNotice } from '../../../../shared/conversation/ConversationExecution'
+} from '../../../shared/conversation/ConversationText'
+import { ConversationExecutionNotice } from '../../../shared/conversation/ConversationExecution'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
 import { WorkspaceSession } from './WorkspaceSession'

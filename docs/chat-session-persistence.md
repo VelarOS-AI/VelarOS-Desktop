@@ -5,9 +5,9 @@
 > [storage-schema.md](./storage-schema.md)。
 >
 > 产品历史、注册表与写入回执于 **2026-09-23** 按代码校对，事实来源：
-> `src/main/platform/application/services/HistoryService.ts`、
-> `src/main/platform/application/state/{ChatStateStore,ChatFolderRegistryStore,ChatPayloadStore}.ts`、
-> `src/main/platform/infrastructure/storage/StoragePathService.ts`、
+> `src/main/application/services/HistoryService.ts`、
+> `src/main/application/state/{ChatStateStore,ChatFolderRegistryStore,ChatPayloadStore}.ts`、
+> `src/main/infrastructure/storage/StoragePathService.ts`、
 > `src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts`。
 >
 > 包位置提醒：`@velaros-ai/core`、`@velaros-ai/agent` 住 **VelarOS-Platform 单仓**
@@ -31,7 +31,7 @@
 ## 盘上布局：三分区与 folders.json 注册表
 
 **主进程磁盘是唯一权威**，Chromium 存储不承担整份会话列表。布局（`storagePathService`，
-`src/main/platform/infrastructure/storage/StoragePathService.ts`；目录名常量在
+`src/main/infrastructure/storage/StoragePathService.ts`；目录名常量在
 `src/shared/constants/storage.ts` 的 `StoragePaths`）：
 
 ```text
@@ -215,7 +215,7 @@ Platform 会话恢复和持有。Desktop 的 manifest、消息分片与 payload 
 1. **每会话完整状态以主进程落盘的 `manifest.json` + chunks 为准**；renderer 与 Chromium 存储都不是权威。
 2. **folder 结构与会话内容分表**：`folders.json` 是 folder 的唯一真值，成员 manifest 不复制它的字段。
 3. **大字段走存档区 payload blob**（`archive/payloads/{messages/user,messages/assistant,tools,artifacts/widgets}`，
-   由 `src/main/platform/application/state/ChatPayloadStore.ts` 独占管理），减轻内存与序列化体积；
+   由 `src/main/application/state/ChatPayloadStore.ts` 独占管理），减轻内存与序列化体积；
    **隔离靠物理落点，不靠可见性规则**。
 4. **原始巨型 tool `result` 不做常规持久化**，保留 `serializedResult` / `displayResult` 等待办契约。
 

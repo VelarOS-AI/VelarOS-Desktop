@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-const PLATFORM = 'src/main/platform/'
+const MAIN = 'src/main/'
 const LAYERS = new Set([
   'bootstrap',
   'application',
@@ -20,34 +20,18 @@ const BOOTSTRAP = new Set(['assembly', 'runtime'])
 const APPLICATION = new Set(['runtime', 'state', 'services'])
 const DOMAIN = new Set(['types', 'rules'])
 const DOMAIN_PROTOCOL_INPUTS = new Set([
-  `${PLATFORM}adapters/ipc/types.ts`,
-  `${PLATFORM}adapters/ipc/schemaPrimitives.ts`,
+  `${MAIN}adapters/ipc/types.ts`,
+  `${MAIN}adapters/ipc/schemaPrimitives.ts`,
 ])
-const RETIRED_PATHS = new Set([
-  'src/main/agent/AgentRoleEngine.ts',
-  'src/main/agent/DesktopAgentRoles.ts',
-  'src/main/legacy/execution/Runtime.ts',
-])
-const RETIRED_PREFIXES = [
-  'src/main/bootstrap/',
-  'src/main/chat/',
-  'src/main/knowledge/',
-  'src/main/legacy/knowledge/',
-  'src/main/legacy/ledger/',
-  'src/main/agent/custom-agents/',
-  'src/main/agent/sub-agents/',
-]
-
 function layerOf(path) {
-  if (!path?.startsWith(PLATFORM)) return null
-  return path.slice(PLATFORM.length).split('/')[0]
+  if (!path?.startsWith(MAIN)) return null
+  return path.slice(MAIN.length).split('/')[0]
 }
 
 function resolveSource(from, specifier, sources) {
   let base
   if (specifier.startsWith('.')) base = relative(ROOT, resolve(ROOT, dirname(from), specifier))
-  else if (specifier.startsWith('@main/platform/'))
-    base = `${PLATFORM}${specifier.slice('@main/platform/'.length)}`
+  else if (specifier.startsWith('@main/')) base = `${MAIN}${specifier.slice('@main/'.length)}`
   else return null
   base = base
     .split(sep)
@@ -98,11 +82,9 @@ function dependencies(path, source, sources) {
 export function findMainRuntimeBoundaryViolations(sources) {
   const errors = []
   for (const [path, source] of sources) {
-    if (RETIRED_PATHS.has(path) || RETIRED_PREFIXES.some((prefix) => path.startsWith(prefix)))
-      errors.push(`${path}: 已退出主进程的能力不能重新进入主线`)
-    if (!path.startsWith(PLATFORM)) continue
-    if (path === `${PLATFORM}index.ts`) continue
-    const parts = path.slice(PLATFORM.length).split('/')
+    if (!path.startsWith(MAIN)) continue
+    if (path === `${MAIN}index.ts`) continue
+    const parts = path.slice(MAIN.length).split('/')
     const layer = parts[0]
     if (!LAYERS.has(layer)) {
       errors.push(`${path}: 主进程源码必须归入抽象层或 utils`)
@@ -131,7 +113,7 @@ export function findMainRuntimeBoundaryViolations(sources) {
       errors.push(`${path}: infrastructure 必须归入已登记的设施目录`)
     if (
       layer !== 'adapters' &&
-      path !== `${PLATFORM}bootstrap/ipc.ts` &&
+      path !== `${MAIN}bootstrap/ipc.ts` &&
       /(?:^|\/)ipc\.ts$/iu.test(path)
     )
       errors.push(`${path}: IPC 处理器集中在 adapters/ipc`)
@@ -161,12 +143,12 @@ export function findMainRuntimeBoundaryViolations(sources) {
         errors.push(`${path}: adapter 不能反向依赖组装根 ${target}`)
     }
   }
-  const registration = sources.get(`${PLATFORM}bootstrap/ipc.ts`)
+  const registration = sources.get(`${MAIN}bootstrap/ipc.ts`)
   if (
     registration &&
     (!registration.includes('createIpcRegistry') || !registration.includes('adapters: ['))
   )
-    errors.push(`${PLATFORM}bootstrap/ipc.ts: IPC 必须在单一入口统一注册`)
+    errors.push(`${MAIN}bootstrap/ipc.ts: IPC 必须在单一入口统一注册`)
   return errors
 }
 

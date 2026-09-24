@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { shellEnvironment } from '@main/platform/bootstrap/assembly/SharedResources'
-import { cliService } from '@main/platform/bootstrap/assembly/Services'
+import { shellEnvironment } from '@main/bootstrap/assembly/SharedResources'
+import { cliService } from '@main/bootstrap/assembly/Services'
 
 test('does not launch when cancellation arrives during environment lookup', async () => {
   const controller = new AbortController()

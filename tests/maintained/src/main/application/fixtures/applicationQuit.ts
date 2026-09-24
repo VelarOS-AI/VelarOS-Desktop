@@ -53,7 +53,7 @@ mock.module('@velaros-ai/core', () => ({
 mock.module('@velaros-ai/core/platform', () => ({
   currentPlatform: { handleAllWindowsClosed: (quit: () => void) => quit() },
 }))
-const { createApplication } = await import('../../../../../../src/main/platform/bootstrap/runtime/ApplicationRuntime')
+const { createApplication } = await import('../../../../../../src/main/bootstrap/runtime/ApplicationRuntime')
 const application = createApplication({
   development: true,
   prepareBeforeReady: () => undefined,

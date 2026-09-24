@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { AttachmentService } from '@main/platform/application/services/AttachmentService'
+import { AttachmentService } from '@main/application/services/AttachmentService'
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-attachment-'))

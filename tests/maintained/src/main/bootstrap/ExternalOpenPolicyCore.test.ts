@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { resolveAllowedExternalUrl } from '../../../../../src/main/platform/domain/rules/WindowPolicy'
+import { resolveAllowedExternalUrl } from '../../../../../src/main/domain/rules/WindowPolicy'
 
 void describe('external open protocol policy', () => {
   void test('allows only web and mail protocols', () => {

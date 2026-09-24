@@ -6,8 +6,8 @@ import { describe, test } from 'node:test'
 
 import { AppError } from '@velaros-ai/core/error'
 
-import { CloudAccountTokenStore } from '../../../../../src/main/platform/application/state/CloudAccountTokenStore'
-import { type SecureStorageApi } from '../../../../../src/main/platform/infrastructure/storage/FileSecureStorage'
+import { CloudAccountTokenStore } from '../../../../../src/main/application/state/CloudAccountTokenStore'
+import { type SecureStorageApi } from '../../../../../src/main/infrastructure/storage/FileSecureStorage'
 
 class CountingSecureStorage implements SecureStorageApi {
   decryptCount = 0

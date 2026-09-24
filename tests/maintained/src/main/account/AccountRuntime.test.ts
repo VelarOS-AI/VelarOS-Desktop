@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createAccountRuntime } from '../../../../../src/main/platform/application/runtime/AccountRuntime'
-import { createSessionAccess } from '../../../../../src/main/platform/application/runtime/SessionAccess'
-import type { AccountRuntimeOptions } from '../../../../../src/main/platform/application/runtime/AccountRuntime'
+import { createAccountRuntime } from '../../../../../src/main/application/runtime/AccountRuntime'
+import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
+import type { AccountRuntimeOptions } from '../../../../../src/main/application/runtime/AccountRuntime'
 
 void test('interrupts authenticated work synchronously before completing session lock cleanup', async (t) => {
   const calls: string[] = []

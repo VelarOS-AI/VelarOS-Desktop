@@ -1,6 +1,6 @@
 # 执行与 Workflow 接入边界
 
-主聊天从 `src/main/platform/conversation/index.ts` 进入当前 Platform ScriptAct Runtime。
+主聊天从 `src/main/conversation/index.ts` 进入当前 Platform ScriptAct Runtime。
 工作区、项目操作、shell 和授权由 `WorkspaceSession.ts` 装配，模型生成的脚本通过 Platform 的执行边界运行。
 当前 Desktop 主聊天装配设为 `agents: false`，子 Agent 编排要随相应能力的正式接入一起验证。
 

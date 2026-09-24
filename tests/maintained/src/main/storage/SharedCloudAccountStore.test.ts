@@ -6,9 +6,9 @@ import { describe, test } from 'node:test'
 
 import type { CloudPasswordSession } from '@velaros/ipc'
 
-import { CloudAccountTokenStore } from '../../../../../src/main/platform/application/state/CloudAccountTokenStore'
-import { SharedCloudAccountStore } from '../../../../../src/main/platform/application/state/SharedCloudAccountStore'
-import { type SecureStorageApi } from '../../../../../src/main/platform/infrastructure/storage/FileSecureStorage'
+import { CloudAccountTokenStore } from '../../../../../src/main/application/state/CloudAccountTokenStore'
+import { SharedCloudAccountStore } from '../../../../../src/main/application/state/SharedCloudAccountStore'
+import { type SecureStorageApi } from '../../../../../src/main/infrastructure/storage/FileSecureStorage'
 
 const testSecureStorage: SecureStorageApi = {
   isEncryptionAvailable: () => true,

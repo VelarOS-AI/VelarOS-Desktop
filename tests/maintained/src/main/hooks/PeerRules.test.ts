@@ -8,7 +8,7 @@ import {
   findPeerContext,
   formatPeerMessage,
   resolvePeerTarget,
-} from '../../../../../src/main/platform/domain/rules/HooksPeers'
+} from '../../../../../src/main/domain/rules/HooksPeers'
 
 /** 同组寻址、身份投影和来源署名的规则回归。 */
 function member(

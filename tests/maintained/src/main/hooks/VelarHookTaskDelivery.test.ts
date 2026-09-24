@@ -4,7 +4,7 @@ import { describe, test } from 'node:test'
 
 import type { ChatHookTaskSubmission } from '@velaros/ipc'
 
-import { VelarHookTaskDeliveryRegistry } from '@main/platform/adapters/hooks/VelarHookTaskDeliveryRegistry'
+import { VelarHookTaskDeliveryRegistry } from '@main/adapters/hooks/VelarHookTaskDeliveryRegistry'
 
 class Renderer extends EventEmitter {
   public readonly id = 7

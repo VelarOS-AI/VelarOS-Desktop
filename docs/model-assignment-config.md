@@ -25,7 +25,7 @@
 
 自动翻译和聊天建议还受各自的 `enabled` 开关控制。设置页在未配置模型时关闭并禁用开关，提示配置入口；自动消费点与主进程共同检查是否配置。Git 提交标题未配置时跳过模型生成，网页子任务派发未配置时关闭该能力。
 
-任务类型位于 `packages/ipc/src/desktopConfigContracts.ts`，出厂值位于 `src/shared/constants/config.ts`，归一化位于 `src/main/platform/config/impl/ConfigNormalizer.ts`。运行解析由 `src/main/platform/model/AuxiliaryModelRuntime.ts` 持有。
+任务类型位于 `packages/ipc/src/desktopConfigContracts.ts`，出厂值位于 `src/shared/constants/config.ts`，归一化位于 `src/main/config/impl/ConfigNormalizer.ts`。运行解析由 `src/main/model/AuxiliaryModelRuntime.ts` 持有。
 
 ## 上下文与向量模型
 
@@ -35,6 +35,6 @@
 
 ## 数据位置与读取
 
-生产环境使用 `<userData>/config/settings.json`，开发环境使用配置数据根下的 `config/settings.json`。实际位置由 `src/main/platform/storage/impl/StoragePathService.ts` 解析。
+生产环境使用 `<userData>/config/settings.json`，开发环境使用配置数据根下的 `config/settings.json`。实际位置由 `src/main/storage/impl/StoragePathService.ts` 解析。
 
 ConfigService 读取时经 ConfigNormalizer 归一化，过滤未知供应商并补全配置形状。DataRootSchemaGuard 控制写盘准入，避免覆盖更高版本的数据格式。

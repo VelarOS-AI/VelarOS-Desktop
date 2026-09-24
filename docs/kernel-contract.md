@@ -48,7 +48,7 @@
 
 - **活消费者证伪**：web 桥（提交 `c13cbbe30`）是**零治理、零历史、零压缩**的嵌入方。它只消费
   ToolRegistry + ToolExecutor + Policy + WorkspaceRootService，完全绕过 KernelSessionController 与
-  ProviderRequestCompiler，宿主粘合由 `src/main/platform/bootstrap/assembly/Composition.ts` 持有。
+  ProviderRequestCompiler，宿主粘合由 `src/main/bootstrap/assembly/Composition.ts` 持有。
   若治理真是内脏，这个消费者不可能活着。
 - **pi 的刀法**：pi（badlogic/pi-mono → earendil-works，网络实取高置信）的 `agent-core` 连
   SessionManager 与 compaction 都不装——治理住在 `coding-agent` 产品层，形态是"默认实现 +

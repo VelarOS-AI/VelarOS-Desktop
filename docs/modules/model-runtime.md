@@ -4,7 +4,7 @@
 
 `@velaros-ai/model` 源码位于 `../VelarOS-Platform/packages/model`；Desktop 消费其公开入口与构建产物。主进程通过原生 ESM 静态导入，renderer 通过浏览器安全的 `/catalog` 与 `/contracts` 读取目录和类型。
 
-Desktop 模型模块位于 `src/main/platform/model/`，五个文件直接平铺：
+Desktop 模型模块位于 `src/main/model/`，五个文件直接平铺：
 
 - `ModelService.ts`：设置页服务，筛选产品支持的供应商，调用共享目录与凭据探测。
 - `ModelIpc.ts`：注册模型列表与凭据验证 IPC。
@@ -14,7 +14,7 @@ Desktop 模型模块位于 `src/main/platform/model/`，五个文件直接平铺
 
 ## 装配与执行
 
-`src/main/platform/bootstrap/application.ts` 创建一份 `createModelRuntimeComposition()`。其供应商集合、注册表、目录缓存、Cloud 绑定和模型解析器注入业务消费者，设置页发现的模型能力也用于聊天配置。
+`src/main/bootstrap/application.ts` 创建一份 `createModelRuntimeComposition()`。其供应商集合、注册表、目录缓存、Cloud 绑定和模型解析器注入业务消费者，设置页发现的模型能力也用于聊天配置。
 
 ```text
 设置页 -> ModelIpc -> ModelService -> ProviderModelCatalogApi

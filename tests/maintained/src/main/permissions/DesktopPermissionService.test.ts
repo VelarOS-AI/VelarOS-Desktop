@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { AppError } from '@velaros-ai/core/error'
-import { DesktopPermissionService, type DesktopPermissionServiceOptions } from '../../../../../src/main/platform/application/services/DesktopPermissionService'
+import { DesktopPermissionService, type DesktopPermissionServiceOptions } from '../../../../../src/main/application/services/DesktopPermissionService'
 
 function fixture(overrides: Partial<DesktopPermissionServiceOptions> = {}) {
   const opened: string[] = []

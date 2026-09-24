@@ -7,10 +7,10 @@ import { join } from 'node:path'
 
 import { DefaultChatConfig } from '../../../../../src/shared/constants/config'
 
-import { createConfigNormalizer } from '../../../../../src/main/platform/application/services/ConfigNormalizer'
-import type { ConfigStoreShape } from '../../../../../src/main/platform/domain/types/ConfigTypes'
-import { createConfigService } from '../../../../../src/main/platform/application/services/ConfigService'
-import { createConfigStore } from '../../../../../src/main/platform/application/state/ConfigStore'
+import { createConfigNormalizer } from '../../../../../src/main/application/services/ConfigNormalizer'
+import type { ConfigStoreShape } from '../../../../../src/main/domain/types/ConfigTypes'
+import { createConfigService } from '../../../../../src/main/application/services/ConfigService'
+import { createConfigStore } from '../../../../../src/main/application/state/ConfigStore'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 class MemoryConfigStore {

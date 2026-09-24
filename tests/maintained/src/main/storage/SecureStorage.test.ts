@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { createFileSecureStorage } from '../../../../../src/main/platform/infrastructure/storage/FileSecureStorage'
+import { createFileSecureStorage } from '../../../../../src/main/infrastructure/storage/FileSecureStorage'
 
 void describe('file credential storage', () => {
   void test('persists encrypted credentials under an app-local key without an OS keychain', async () => {

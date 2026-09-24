@@ -9,7 +9,7 @@ import type {
 
 import type { ChatConfig, SystemConfig } from '@velaros/ipc'
 
-import { createExecutionChatConfigResolver } from '../../../../../src/main/platform/domain/rules/ModelExecutionChatConfig'
+import { createExecutionChatConfigResolver } from '../../../../../src/main/domain/rules/ModelExecutionChatConfig'
 import { createTestModelProviderCollection } from './modelProviderFixture'
 
 const FixtureProvider = 'fixture-provider' as ChatProviderId

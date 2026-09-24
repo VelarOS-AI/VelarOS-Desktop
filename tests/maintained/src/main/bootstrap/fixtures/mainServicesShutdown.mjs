@@ -13,7 +13,7 @@ let ipcReleases = 0
 mock.module('electron', () => ({
   app: { getVersion: () => 'test', once: appEvents.once.bind(appEvents) },
 }))
-mock.module(source('main/platform/bootstrap/assembly/SharedResources.ts'), () => ({
+mock.module(source('main/bootstrap/assembly/SharedResources.ts'), () => ({
   storagePathService: {},
   shellEnvironment: {
     dispose: async () => {
@@ -21,7 +21,7 @@ mock.module(source('main/platform/bootstrap/assembly/SharedResources.ts'), () =>
     },
   },
 }))
-mock.module(source('main/platform/bootstrap/ipc.ts'), () => ({
+mock.module(source('main/bootstrap/ipc.ts'), () => ({
   createApplicationIpcRegistry: () => ({
     register: () => {
       ipcRegistrations++
@@ -32,20 +32,16 @@ mock.module(source('main/platform/bootstrap/ipc.ts'), () => ({
   }),
 }))
 
-const { MainServices } = await import(source('main/platform/bootstrap/runtime/MainServices.ts'))
+const { MainServices } = await import(source('main/bootstrap/runtime/MainServices.ts'))
 const { createConversationRuntime } = await import(
-  source('main/platform/application/runtime/ConversationRuntime.ts')
+  source('main/application/runtime/ConversationRuntime.ts')
 )
-const { AssistanceService } = await import(
-  source('main/platform/application/services/AssistanceService.ts')
-)
+const { AssistanceService } = await import(source('main/application/services/AssistanceService.ts'))
 const { RuntimeInspectionService } = await import(
-  source('main/platform/application/services/RuntimeInspectionService.ts')
+  source('main/application/services/RuntimeInspectionService.ts')
 )
-const { assembleHookState } = await import(
-  source('main/platform/bootstrap/assembly/HooksAssembly.ts')
-)
-const { sessionAccess } = await import(source('main/platform/application/runtime/SessionAccess.ts'))
+const { assembleHookState } = await import(source('main/bootstrap/assembly/HooksAssembly.ts'))
+const { sessionAccess } = await import(source('main/application/runtime/SessionAccess.ts'))
 
 function deferred() {
   let resolve

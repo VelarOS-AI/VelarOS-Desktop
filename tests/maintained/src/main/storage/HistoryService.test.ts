@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { HistoryService, type HistoryServiceOptions } from '@main/platform/application/services/HistoryService'
+import { HistoryService, type HistoryServiceOptions } from '@main/application/services/HistoryService'
 import { ChatSessionStorageVersion, type ChatSaveSessionStateRequest } from '@velaros/ipc'
 import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 

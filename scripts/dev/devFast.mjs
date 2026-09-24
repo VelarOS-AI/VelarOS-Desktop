@@ -484,7 +484,7 @@ async function buildElectronEntrypoints(options) {
     esbuild({
       ...common,
       format: 'esm',
-      entryPoints: ['src/main/platform/index.ts'],
+      entryPoints: ['src/main/index.ts'],
       outfile: join(outDir, 'main/index.mjs'),
       plugins: [
         createAssetPlugin(outDir),

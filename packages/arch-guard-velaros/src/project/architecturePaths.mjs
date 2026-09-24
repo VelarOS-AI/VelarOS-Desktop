@@ -17,13 +17,13 @@ const SRC_DIR = resolve(ROOT_DIR, 'src')
 const DOCS_DIR = resolve(ROOT_DIR, 'docs')
 const ELECTRON_VITE_CONFIG_FILE = resolve(ROOT_DIR, 'electron.vite.config.ts')
 
-const MAIN_IPC_DIR = resolve(SRC_DIR, 'main/platform/adapters/ipc')
+const MAIN_IPC_DIR = resolve(SRC_DIR, 'main/adapters/ipc')
 const MAIN_IPC_BASE_FILE = resolve(MAIN_IPC_DIR, 'IpcEndpoint.ts')
 const MAIN_TYPED_IPC_FILE = resolve(MAIN_IPC_DIR, 'IpcTransport.ts')
 const MAIN_SOURCE_DIR = resolve(SRC_DIR, 'main')
 const MAIN_SERVICES_DIR = resolve(SRC_DIR, 'main/services')
-const MAIN_PROCESS_BOOTSTRAP_FILE = resolve(SRC_DIR, 'main/platform/bootstrap/runtime/application.ts')
-const MAIN_APP_RUNTIME_CONFIG_FILE = resolve(SRC_DIR, 'main/platform/domain/rules/ConfigNormalizeConfig.ts')
+const MAIN_PROCESS_BOOTSTRAP_FILE = resolve(SRC_DIR, 'main/bootstrap/runtime/application.ts')
+const MAIN_APP_RUNTIME_CONFIG_FILE = resolve(SRC_DIR, 'main/domain/rules/ConfigNormalizeConfig.ts')
 
 const PRELOAD_API_FILE = resolve(SRC_DIR, 'preload/index.ts')
 const PRELOAD_BRIDGE_FILE = resolve(SRC_DIR, 'preload/IpcBridge.ts')
@@ -133,7 +133,7 @@ const MODEL_ADAPTER_REGISTRY_FILE = resolve(
   ROOT_DIR,
   'node_modules/@velaros-ai/model/dist/impl/composition/ModelAdapterRegistry.js'
 )
-const MAIN_MODEL_SERVICE_FILE = resolve(SRC_DIR, 'main/platform/application/services/ModelService.ts')
+const MAIN_MODEL_SERVICE_FILE = resolve(SRC_DIR, 'main/application/services/ModelService.ts')
 
 const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'src/renderer/src/styles')
 const RENDERER_INDEX_CSS_FILE = resolve(RENDERER_ALIAS_DIR, 'index.css')

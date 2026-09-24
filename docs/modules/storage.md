@@ -5,8 +5,8 @@
 ## 模块范围
 
 - 账号路由缓存、设备凭据与同机绑定：`platform/account/impl/CloudRoutingManifestStore.ts`、`CloudAccountTokenStore.ts`、`SharedCloudAccountStore.ts`。组合根显式注入文件位置、加密后端和设备读取，纯格式校验归账号工具。
-- 新存储基础入口：`src/main/platform/storage/`；进程组装在 `src/main/platform/bootstrap/storage.ts`。
-- 代码目录：`src/main/platform/storage/**`、`src/main/platform/storage/migrations/**`、各 feature 自有 storage 目录、以及拥有独立 runtime 的 packages。
+- 新存储基础入口：`src/main/storage/`；进程组装在 `src/main/bootstrap/storage.ts`。
+- 代码目录：`src/main/storage/**`、`src/main/storage/migrations/**`、各 feature 自有 storage 目录、以及拥有独立 runtime 的 packages。
 - 上游：domain、services、runtime factory
 - 下游：文件系统、SQLite、LanceDB、shell、平台命令
 
@@ -26,10 +26,10 @@
 
 ## 入口文件
 
-- `src/main/platform/storage/**`；目录创建 IPC 经 `platform/storage/ipc.ts` 独立装配。
-- `src/main/platform/storage/migrations/**`
-- `src/main/platform/config/`
-- `src/main/platform/application/state/{ChatStateStore,ChatPayloadStore,ChatFolderRegistryStore}.ts`
+- `src/main/storage/**`；目录创建 IPC 经 `platform/storage/ipc.ts` 独立装配。
+- `src/main/storage/migrations/**`
+- `src/main/config/`
+- `src/main/application/state/{ChatStateStore,ChatPayloadStore,ChatFolderRegistryStore}.ts`
 - `src/mods/project/main/storage/**`
 - `src/mods/system/main/storage/**`
 - `src/mods/project/main/RuntimeWorkspaceStore.ts`（沙箱运行时工作区存储）
@@ -88,7 +88,7 @@ ConfigService / runtime factories
 - 新增 workspace 基础能力：优先判断属于 `@velaros-ai/project` kernel 还是 Desktop 宿主 storage；Desktop 侧 store/helper 先实现，domain 再暴露业务语义。
 - 新增平台命令：system/workspace command runner 统一封装；workspace Git 命令执行优先扩展 `src/mods/project/main/storage/git/**`。
 - 新增 workspace Git line stats 或文件 stage/unstage/discard 行为：优先扩展 `LineStats.ts`、`FileActions.ts` 或 `Store.ts`，保持 `GitStore` façade 稳定。
-- 新增 config 字段：先同步 `src/main/platform/config/schema.ts` 和 shared config 类型，再扩展 `ConfigNormalizer`，由 `bootstrap/configuration.ts` 注入宿主环境与路径，`ConfigStore` 使用 Core 原子 JSON 写入。损坏文件先备份再恢复，IO 与目录解析错误保留原文件并向上报告。
+- 新增 config 字段：先同步 `src/main/config/schema.ts` 和 shared config 类型，再扩展 `ConfigNormalizer`，由 `bootstrap/configuration.ts` 注入宿主环境与路径，`ConfigStore` 使用 Core 原子 JSON 写入。损坏文件先备份再恢复，IO 与目录解析错误保留原文件并向上报告。
 
 ## 验证锚点
 

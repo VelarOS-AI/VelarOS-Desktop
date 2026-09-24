@@ -4,8 +4,8 @@ import { Database } from 'bun:sqlite'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createDatabaseMigrations } from '../../../../../src/main/platform/infrastructure/storage/DatabaseMigrations'
-import { StorageMigrations } from '../../../../../src/main/platform/infrastructure/storage/Migrations'
+import { createDatabaseMigrations } from '../../../../../src/main/infrastructure/storage/DatabaseMigrations'
+import { StorageMigrations } from '../../../../../src/main/infrastructure/storage/Migrations'
 
 type MigrationDatabase = Parameters<typeof createDatabaseMigrations>[0]
 

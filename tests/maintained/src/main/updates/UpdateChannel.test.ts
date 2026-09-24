@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { resolveDesktopUpdateChannel } from '../../../../../src/main/platform/domain/rules/UpdatesRules'
+import { resolveDesktopUpdateChannel } from '../../../../../src/main/domain/rules/UpdatesRules'
 
 void test('accepts only channels that the release build can embed', () => {
   assert.equal(resolveDesktopUpdateChannel('stable'), 'stable')

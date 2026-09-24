@@ -64,8 +64,8 @@ test(
     try {
       await symlink(join(repository, 'node_modules'), join(directory, 'node_modules'), 'dir')
       for (const [entry, output] of [
-        ['src/main/platform/infrastructure/process/ScriptRunner.ts', 'runner.mjs'],
-        ['src/main/platform/infrastructure/process/script-worker.ts', 'script-worker.mjs'],
+        ['src/main/infrastructure/process/ScriptRunner.ts', 'runner.mjs'],
+        ['src/main/infrastructure/process/script-worker.ts', 'script-worker.mjs'],
       ]) {
         const result = spawnSync(
           'bun',

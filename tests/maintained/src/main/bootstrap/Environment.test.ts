@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { readApplicationEnvironment } from '@main/platform/utils/application'
-import { readCloudDeployment } from '@main/platform/domain/rules/AccountRouting'
+import { readApplicationEnvironment } from '@main/utils/application'
+import { readCloudDeployment } from '@main/domain/rules/AccountRouting'
 
 void test('empty host environment selects production and the embedded Cloud routing fallback', () => {
   const config = readApplicationEnvironment({})

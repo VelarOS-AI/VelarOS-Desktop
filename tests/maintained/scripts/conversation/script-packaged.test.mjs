@@ -138,8 +138,8 @@ test(
       const packages = await copyDependencies(stage)
       const { build } = require('esbuild')
       for (const [entry, output] of [
-        ['src/main/platform/infrastructure/process/ScriptRunner.ts', 'runner.mjs'],
-        ['src/main/platform/infrastructure/process/script-worker.ts', 'script-worker.mjs'],
+        ['src/main/infrastructure/process/ScriptRunner.ts', 'runner.mjs'],
+        ['src/main/infrastructure/process/script-worker.ts', 'script-worker.mjs'],
       ])
         await build({
           absWorkingDir: repository,

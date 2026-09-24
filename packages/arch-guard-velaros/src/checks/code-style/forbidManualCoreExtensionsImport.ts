@@ -7,7 +7,7 @@ const Specifiers = new Set(['@velaros-ai/core/extensions', '@shared/extensions']
 
 /** 仅允许在这些文件内出现上述 specifier（含 re-export from）。 */
 const AllowlistedCanonicalPath = new Set([
-  'src/main/platform/index.ts',
+  'src/main/index.ts',
   'src/renderer/src/main.tsx',
   'src/shared/extensions.ts',
 ])
@@ -61,7 +61,7 @@ const forbidManualCoreExtensionsImport = defineCheck({
           ruleId: 'manual-core-extensions-import',
           file: relativePath,
           line,
-          message: `${relativePath}:${line}: 禁止在此文件导入 "${spec}" — 扩展应由 src/main/platform/index.ts、src/renderer/src/main.tsx 或经 src/shared/extensions 唯一入口装载。`,
+          message: `${relativePath}:${line}: 禁止在此文件导入 "${spec}" — 扩展应由 src/main/index.ts、src/renderer/src/main.tsx 或经 src/shared/extensions 唯一入口装载。`,
           fingerprintInput: `${relativePath}::${spec}`,
           suggestion: `删除该 import；宿主进程入口应先完成扩展装载。`,
           ...(isSideEffectOnly

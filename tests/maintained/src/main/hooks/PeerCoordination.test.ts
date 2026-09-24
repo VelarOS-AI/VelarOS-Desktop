@@ -3,8 +3,8 @@ import { EventEmitter } from 'node:events'
 import { test, type TestContext } from 'node:test'
 import type { BrowserWindow } from 'electron'
 import type { VelarHookSessionFolderSummary } from '@velaros/ipc'
-import { HookBridge } from '@main/platform/adapters/hooks/HookBridge'
-import { PeerCoordinationService, type PeerCoordinationOptions } from '@main/platform/adapters/hooks/PeerCoordinationService'
+import { HookBridge } from '@main/adapters/hooks/HookBridge'
+import { PeerCoordinationService, type PeerCoordinationOptions } from '@main/adapters/hooks/PeerCoordinationService'
 
 function fixture(t: TestContext, ready = true) {
   let active = true

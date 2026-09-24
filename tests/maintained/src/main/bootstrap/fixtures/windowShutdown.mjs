@@ -12,12 +12,12 @@ mock.module('electron', () => ({
   shell: {},
 }))
 mock.module('@electron-toolkit/utils', () => ({ is: { dev: false } }))
-mock.module(resolve(repository, 'src/main/platform/adapters/ipc/IpcTransport.ts'), () => ({ typedIpc: {} }))
+mock.module(resolve(repository, 'src/main/adapters/ipc/IpcTransport.ts'), () => ({ typedIpc: {} }))
 for (const name of ['velaros-icon.png', 'velaros-icon-dev.png'])
   mock.module(resolve(repository, `src/renderer/public/${name}?asset`), () => ({ default: name }))
 
 const { WindowManager } = await import(
-  resolve(repository, 'src/main/platform/adapters/windows/WindowManager.ts')
+  resolve(repository, 'src/main/adapters/windows/WindowManager.ts')
 )
 let closing = true
 let created = 0

@@ -11,10 +11,10 @@ import { describe, test } from 'node:test'
 import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater'
 import type { DesktopUpdateState } from '@velaros/ipc'
 
-import { DesktopUpdateService } from '../../../../../src/main/platform/application/services/DesktopUpdateService'
-import { ReleaseFeedServer } from '../../../../../src/main/platform/application/services/ReleaseFeedServer'
-import type { CurrentSoftwareReleaseArtifact, ResolvedSoftwareReleaseCatalog } from '../../../../../src/main/platform/domain/types/UpdatesTypes'
-import type { SoftwareReleaseSource } from '../../../../../src/main/platform/application/services/DesktopUpdateService'
+import { DesktopUpdateService } from '../../../../../src/main/application/services/DesktopUpdateService'
+import { ReleaseFeedServer } from '../../../../../src/main/application/services/ReleaseFeedServer'
+import type { CurrentSoftwareReleaseArtifact, ResolvedSoftwareReleaseCatalog } from '../../../../../src/main/domain/types/UpdatesTypes'
+import type { SoftwareReleaseSource } from '../../../../../src/main/application/services/DesktopUpdateService'
 
 class FakeUpdater extends EventEmitter {
   public autoDownload = true

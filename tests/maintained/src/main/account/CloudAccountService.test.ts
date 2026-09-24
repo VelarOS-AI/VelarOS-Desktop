@@ -1,7 +1,7 @@
-import { createProductAnalyticsMetrics } from '@main/platform/application/state/ProductAnalyticsMetrics'
-import { prepareFeedbackSubmission } from '@main/platform/domain/rules/FeedbackEvidence'
-import type { CloudEndpointResolverApi } from '@main/platform/application/services/CloudEndpointResolver'
-import type { CloudAccountServiceOptions } from '@main/platform/application/services/CloudAccountService'
+import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
+import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
+import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
+import type { CloudAccountServiceOptions } from '@main/application/services/CloudAccountService'
 import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
 import assert from 'node:assert/strict'
 import {
@@ -16,10 +16,10 @@ import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { createMemoryTransport } from '@velaros-ai/core/logger'
 
-import { CloudAccountService } from '../../../../../src/main/platform/application/services/CloudAccountService'
-import { createSessionAccess } from '../../../../../src/main/platform/application/runtime/SessionAccess'
-import { CloudSessionState } from '../../../../../src/main/platform/application/state/CloudSessionState'
-import type { HttpClientApi, JsonRequestOptions } from '../../../../../src/main/platform/infrastructure/network/HttpClient'
+import { CloudAccountService } from '../../../../../src/main/application/services/CloudAccountService'
+import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
+import { CloudSessionState } from '../../../../../src/main/application/state/CloudSessionState'
+import type { HttpClientApi, JsonRequestOptions } from '../../../../../src/main/infrastructure/network/HttpClient'
 
 const Session: CloudPasswordSession = {
   account: {

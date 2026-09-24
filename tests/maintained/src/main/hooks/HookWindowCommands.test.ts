@@ -6,9 +6,9 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import type { BrowserWindow } from 'electron'
 import { IpcChannel } from '@velaros/ipc'
-import { HookBridge } from '@main/platform/adapters/hooks/HookBridge'
-import { HookCaptureStore } from '@main/platform/adapters/hooks/HookCaptureStore'
-import { HookWindowCommands, type HookWindowCommandsOptions } from '@main/platform/adapters/hooks/HookWindowCommands'
+import { HookBridge } from '@main/adapters/hooks/HookBridge'
+import { HookCaptureStore } from '@main/adapters/hooks/HookCaptureStore'
+import { HookWindowCommands, type HookWindowCommandsOptions } from '@main/adapters/hooks/HookWindowCommands'
 
 function deferred<T>() {
   let resolve!: (value: T) => void

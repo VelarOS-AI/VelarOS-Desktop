@@ -59,7 +59,7 @@ const modelRuntimeComposition = defineCheck({
       for (let index = 0; index < callCount; index += 1) compositionCallers.push(relativePath)
     }
 
-    const expectedCaller = 'src/main/platform/bootstrap/runtime/application.ts'
+    const expectedCaller = 'src/main/bootstrap/runtime/application.ts'
     if (compositionCallers.length !== 1 || compositionCallers[0] !== expectedCaller) {
       section.add(
         `createModelRuntimeComposition 必须且只能在 ${expectedCaller} 调用一次；当前调用：${

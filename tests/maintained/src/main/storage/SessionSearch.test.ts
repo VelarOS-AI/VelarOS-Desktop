@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SessionSearchService } from '@main/platform/application/services/SessionSearchService'
-import type { HistorySearchSource } from '@main/platform/domain/types/HistoryTypes'
+import { SessionSearchService } from '@main/application/services/SessionSearchService'
+import type { HistorySearchSource } from '@main/domain/types/HistoryTypes'
 import { createSearchSnippet } from '@shared/chat/searchText'
-import { prepareHistoryQuery, rankHistoryText } from '@main/platform/domain/rules/HistorySearch'
-import { validateIpcRequestArgs } from '@main/platform/adapters/ipc/requestSchemas'
+import { prepareHistoryQuery, rankHistoryText } from '@main/domain/rules/HistorySearch'
+import { validateIpcRequestArgs } from '@main/adapters/ipc/requestSchemas'
 import { IpcChannel } from '@velaros/ipc'
 
 function source(id: string, count = 1): HistorySearchSource {

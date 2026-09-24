@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { ChatStreamEvent } from '@velaros/ipc/protocol'
-import { StreamRecoveryFileName } from '@main/platform/domain/rules/StreamingRules'
-import { StreamRecoveryStore } from '@main/platform/application/state/StreamRecoveryStore'
+import { StreamRecoveryFileName } from '@main/domain/rules/StreamingRules'
+import { StreamRecoveryStore } from '@main/application/state/StreamRecoveryStore'
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-stream-store-'))

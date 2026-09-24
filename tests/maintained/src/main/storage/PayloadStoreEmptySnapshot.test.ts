@@ -20,9 +20,9 @@ import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
 
-import { PayloadRootDirectoryName } from '../../../../../src/main/platform/domain/rules/HistoryPayloads'
-import { storagePathService } from '../../../../../src/main/platform/bootstrap/assembly/SharedResources'
-import { assembleChatHistory } from '../../../../../src/main/platform/bootstrap/assembly/ConversationAssembly'
+import { PayloadRootDirectoryName } from '../../../../../src/main/domain/rules/HistoryPayloads'
+import { storagePathService } from '../../../../../src/main/bootstrap/assembly/SharedResources'
+import { assembleChatHistory } from '../../../../../src/main/bootstrap/assembly/ConversationAssembly'
 
 const SessionId = 'session-payload-empty'
 const UserBlobKey = `ctx-user-payload:${SessionId}:hash-1`

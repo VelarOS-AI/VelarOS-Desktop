@@ -9,8 +9,8 @@ import { describe, test } from 'node:test'
 
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
-import { ChatFolderRegistryStore } from '../../../../../../src/main/platform/application/state/ChatFolderRegistryStore'
-import { createSnapshotWriteQueue } from '../../../../../../src/main/platform/infrastructure/storage/SnapshotWriteQueue'
+import { ChatFolderRegistryStore } from '../../../../../../src/main/application/state/ChatFolderRegistryStore'
+import { createSnapshotWriteQueue } from '../../../../../../src/main/infrastructure/storage/SnapshotWriteQueue'
 
 function buildFolder(folderId: string, memberSessionIds: string[]) {
   return {

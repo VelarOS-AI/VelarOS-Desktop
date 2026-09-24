@@ -9,7 +9,7 @@
 
 - Main 宿主装配：`src/main/agent/**`
 - Platform 包：`packages/agent/src/**`
-- 上游：`src/main/platform/application/runtime/**`、`src/main/platform/application/services/ChatService.ts`
+- 上游：`src/main/application/runtime/**`、`src/main/application/services/ChatService.ts`
 - 下游：`packages/model`、`src/main/tools`、各 domain/runtime facade
 
 ## 职责
@@ -31,7 +31,7 @@
 
 - `src/main/legacy/execution/Runtime.ts`：Desktop 宿主装配入口，通过 Platform `createAgentExecutionStack` 配置共享执行栈，再由 `createRunner` 连接宿主端口；宿主执行配置类型统一由 `src/main/agent/DesktopAgentConfig.ts` 提供。
 - `packages/agent/src/agent/runner/AgentExecutionStack.ts`：包内默认装配工厂，配对 ModelRuntime、TurnRunner、RunContext、SoloLoop 及按需启用的 QueryLoop；工具面、治理登记处、提示词策略和执行限制由同一份配置连接。
-- `src/main/platform/conversation/impl/SessionExecutionRouter.ts`：会话控制面；`SessionExecutionRouter` 只按 folder execution binding 选择当前 Platform 或原生引擎，统一准入/完成回执、运行状态、交互和取消，各运行时继续拥有队列与恢复状态。
+- `src/main/conversation/impl/SessionExecutionRouter.ts`：会话控制面；`SessionExecutionRouter` 只按 folder execution binding 选择当前 Platform 或原生引擎，统一准入/完成回执、运行状态、交互和取消，各运行时继续拥有队列与恢复状态。
 - `src/main/agent/context/ToolContext.ts`：构建工具可见的 main facade。
 - `packages/agent/src/agent/run-context/RunContext.ts`：准备 system prompt、turn context 和 coding signals。
 - `@velaros-ai/agent` 的 `ModelRuntime`：由默认执行栈工厂创建；Desktop 向工厂注入 `ModelRuntimeComposition.agentModelRuntime`。

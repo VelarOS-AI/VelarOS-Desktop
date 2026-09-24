@@ -1,10 +1,10 @@
-import { createAccountRuntime } from '../../../../../src/main/platform/application/runtime/AccountRuntime'
-import { createSessionAccess } from '../../../../../src/main/platform/application/runtime/SessionAccess'
+import { createAccountRuntime } from '../../../../../src/main/application/runtime/AccountRuntime'
+import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
 import assert from 'node:assert/strict'
 import { setImmediate as nextTick } from 'node:timers/promises'
 import { test } from 'node:test'
 import { createModelRequestClient } from '@velaros-ai/model'
-import { AssistanceService, type AssistanceServiceOptions } from '../../../../../src/main/platform/application/services/AssistanceService'
+import { AssistanceService, type AssistanceServiceOptions } from '../../../../../src/main/application/services/AssistanceService'
 
 const request = {
   messageId: 'message',
@@ -225,9 +225,9 @@ void test('denied account access cannot read memory or resolve a model', async (
 
 void test('account logout interrupts auxiliary work and login permits a fresh request', async () => {
   const { createAccountRuntime } =
-    await import('../../../../../src/main/platform/application/runtime/AccountRuntime')
+    await import('../../../../../src/main/application/runtime/AccountRuntime')
   const { createSessionAccess } =
-    await import('../../../../../src/main/platform/application/runtime/SessionAccess')
+    await import('../../../../../src/main/application/runtime/SessionAccess')
   const access = createSessionAccess()
   access.setAuthenticated(true)
   const { service, requests } = fixture({ assertAccess: () => access.assertAuthenticated() })

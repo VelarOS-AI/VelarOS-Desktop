@@ -17,9 +17,9 @@ import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
 
 import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
-import { ChatStateStore } from '../../../../../src/main/platform/application/state/ChatStateStore'
-import { ChatPayloadStore } from '../../../../../src/main/platform/application/state/ChatPayloadStore'
-import { createStoragePathService, type StoragePathServiceApi } from '../../../../../src/main/platform/infrastructure/storage/StoragePathService'
+import { ChatStateStore } from '../../../../../src/main/application/state/ChatStateStore'
+import { ChatPayloadStore } from '../../../../../src/main/application/state/ChatPayloadStore'
+import { createStoragePathService, type StoragePathServiceApi } from '../../../../../src/main/infrastructure/storage/StoragePathService'
 
 let storagePathService: StoragePathServiceApi
 

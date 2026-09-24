@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 
 import tailwindcss from '@tailwindcss/vite'
@@ -23,7 +24,12 @@ function resolveDesktopUpdateChannel(value: string | undefined): 'stable' | 'can
   throw new Error(`VELAROS_DESKTOP_UPDATE_CHANNEL 只支持 stable / canary，收到 ${channel}`)
 }
 
-const DesktopUpdateChannelModulePath = resolve('src/main/platform/updates/embeddedUpdateChannel.ts')
+const DesktopUpdateChannelModulePath = resolve(
+  'src/main/domain/rules/UpdatesEmbeddedUpdateChannel.ts'
+)
+// 文件搬走而这里没跟上时，插件会静默不生效，canary 包也按 stable 出厂——宁可构建直接失败。
+if (!existsSync(DesktopUpdateChannelModulePath))
+  throw new Error(`更新通道模块不存在：${DesktopUpdateChannelModulePath}`)
 
 function createDesktopUpdateChannelPlugin(channel: 'stable' | 'canary'): Plugin {
   return {
@@ -273,7 +279,7 @@ export default defineConfig(({ mode }) => {
         reportCompressedSize: !isProduction,
         rollupOptions: {
           input: {
-            index: resolve('src/main/platform/index.ts'),
+            index: resolve('src/main/index.ts'),
           },
           // 主进程由 Electron 原生 ESM loader 加载。
           output: {

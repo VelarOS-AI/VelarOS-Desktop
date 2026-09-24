@@ -79,7 +79,7 @@ function checkMainIpcRegistrationShape(context, report) {
       file !== MAIN_TYPED_IPC_FILE
     ) {
       registrationSection.add(
-        `${file}: ipcMain.on must be registered through typed sync helpers in src/main/platform/adapters/ipc/IpcEndpoint.ts.`
+        `${file}: ipcMain.on must be registered through typed sync helpers in src/main/adapters/ipc/IpcEndpoint.ts.`
       )
     }
 
@@ -191,7 +191,7 @@ function checkMainIpcBaseBindings(report) {
     !mainTypedIpcSource.includes('ipcMain.removeListener(')
   ) {
     bindingSection.add(
-      'src/main/platform/adapters/ipc/IpcTransport.ts must own typed Electron registrations and their exact cleanup receipts.'
+      'src/main/adapters/ipc/IpcTransport.ts must own typed Electron registrations and their exact cleanup receipts.'
     )
   }
 
@@ -206,19 +206,19 @@ function checkMainIpcBaseBindings(report) {
     !mainIpcBaseSource.includes('handleSyncResult<C extends IpcRequestChannel>')
   ) {
     bindingSection.add(
-      'src/main/platform/adapters/ipc/IpcEndpoint.ts must derive handler args/responses from app-private IPC contracts.'
+      'src/main/adapters/ipc/IpcEndpoint.ts must derive handler args/responses from app-private IPC contracts.'
     )
   }
 
   if (/(?:\bipcMain|\belectron\.ipcMain)\.(?:handle|on)\s*\(/.test(mainIpcBaseSource)) {
     bindingSection.add(
-      'src/main/platform/adapters/ipc/IpcEndpoint.ts must register through typedIpc.main, not raw ipcMain.'
+      'src/main/adapters/ipc/IpcEndpoint.ts must register through typedIpc.main, not raw ipcMain.'
     )
   }
 
   if (/handle(?:Raw|Result)\s*<\s*Args\s+extends\s+unknown\[\]/.test(mainIpcBaseSource)) {
     bindingSection.add(
-      'src/main/platform/adapters/ipc/IpcEndpoint.ts must not use free Args generics for IPC handlers; bind them from channel contracts.'
+      'src/main/adapters/ipc/IpcEndpoint.ts must not use free Args generics for IPC handlers; bind them from channel contracts.'
     )
   }
 }

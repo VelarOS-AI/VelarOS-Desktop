@@ -5,7 +5,7 @@ import {
   coerceChatHookSessionRecord,
   projectHookPlatformDebug,
   parseChatHookSessionRecord,
-} from '../../../../../src/main/platform/domain/rules/InspectionProjections'
+} from '../../../../../src/main/domain/rules/InspectionProjections'
 
 function request(index: number, messages = 'sealed provider request') {
   return {

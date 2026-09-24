@@ -13,7 +13,7 @@ import {
   StreamStateCheckedPayloadSchema,
   StreamStatePayloadSchema,
   isTerminalStreamEvent,
-} from '../../../../../src/main/platform/domain/rules/StreamingRules'
+} from '../../../../../src/main/domain/rules/StreamingRules'
 
 /**
  * ChatStreamEvent 恢复日志契约：样本表的键由协议类型约束，测试逐支验证 schema。

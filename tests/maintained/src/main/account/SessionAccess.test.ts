@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createSessionAccess } from '../../../../../src/main/platform/application/runtime/SessionAccess'
+import { createSessionAccess } from '../../../../../src/main/application/runtime/SessionAccess'
 
 test('a lease survives account refresh but cannot cross logout and a new login', () => {
   const access = createSessionAccess()

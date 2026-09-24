@@ -2,8 +2,8 @@
 
 ## 模块范围
 
-- 主进程 IPC 在 `src/main/platform/bootstrap/ipc.ts` 统一注册，具体适配器位于 `src/main/platform/adapters/ipc/`。
-- IPC 类型、请求 schema 和通道实现随 `src/main/platform/adapters/ipc/` 管理。
+- 主进程 IPC 在 `src/main/bootstrap/ipc.ts` 统一注册，具体适配器位于 `src/main/adapters/ipc/`。
+- IPC 类型、请求 schema 和通道实现随 `src/main/adapters/ipc/` 管理。
 - Preload：`src/preload/**`
 - Renderer IPC facade：`src/renderer/src/ipc/**`
 - 协议包：`packages/ipc/src/channels.ts`、`packages/ipc/src/contracts.ts`、`packages/ipc/src/rendererIpcContract.ts`

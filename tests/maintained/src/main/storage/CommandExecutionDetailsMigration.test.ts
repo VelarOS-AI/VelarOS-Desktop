@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { CommandExecutionDetailsMigration } from '@main/platform/infrastructure/storage/Migration005CommandExecutionDetails'
+import { CommandExecutionDetailsMigration } from '@main/infrastructure/storage/Migration005CommandExecutionDetails'
 
 test('execution metadata survives migration replay and follows command history deletion', () => {
   const database = new Database(':memory:')

@@ -1,6 +1,6 @@
 # Platform 主链路接入状态
 
-日期：2026-09-23。Desktop 使用当前 Platform 的公开包入口与 ScriptAct 会话范式。新主进程根为 `src/main/platform/`；目录与组装合同见 [新主进程根与会话职责](main-runtime-isolation.md)。
+日期：2026-09-23。Desktop 使用当前 Platform 的公开包入口与 ScriptAct 会话范式。新主进程根为 `src/main/`；目录与组装合同见 [新主进程根与会话职责](main-runtime-isolation.md)。
 
 ## 主聊天与所有权
 
@@ -60,7 +60,7 @@ Desktop 每次提交按当前 locale 和 executionModes，通过 `platform/conve
 
 ## 包与 ESM 构建边界
 
-主进程由 Electron 原生 ESM loader 加载。正式构建与 devFast 的入口都是 `src/main/platform/index.ts`，输出 `build/electron/main/index.mjs`；`package.json.main` 指向该产物。当前模型、运行时、能力端口、事件投影与交付能力均通过文件头静态导入使用。
+主进程由 Electron 原生 ESM loader 加载。正式构建与 devFast 的入口都是 `src/main/index.ts`，输出 `build/electron/main/index.mjs`；`package.json.main` 指向该产物。当前模型、运行时、能力端口、事件投影与交付能力均通过文件头静态导入使用。
 
 `@velaros-ai/velaros` 的 ScriptAct 隔离进程和模板依赖包内资源位置，因此保留 external；脚本包 `@velaros-ai/script` 与当前模型包 `@velaros-ai/model` 同样作为原生 ESM 包加载。主聊天显式注入 Electron utilityProcess 运行器，计时、协议、QuickJS 和能力桥共用 Platform Script 实现。名单统一记录在 `scripts/build/mainExternalEsmPlatformPackages.json`，正式构建和 devFast 共用。需要内联的其他依赖由 `mainBundledPlatformPackages.json` 登记。架构门禁检查登记包的静态 ESM 引用、名单完整性及互斥关系，并拒绝主进程使用 require 或动态导入加载这些包。devFast 观察链接包产物并等待 Platform 构建锁。
 
@@ -96,7 +96,7 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 - 依赖：`@velaros-ai/agent`、`kernel` 与 `core`、`model`、`script`、`velaros` 一样链接当前 Platform；`browser`、`computer`、`development`、`html-artifacts`、`memory`、`office`、`project`、`surface-protocol`、`system` 已从依赖移除（能力在 `@velaros-ai/velaros` 的子路径里）。`@velaros-ai/ui` 链接独立仓 `VelarOS-UI` 的 `packages/ui`（0.2.54，已不依赖任何 `@velaros-ai/*` 包）。
 - 产品聊天协议（聊天请求、流事件信封、会话载荷、Hook 事件与 `chatStreamProtocol`）原来借用旧 `@velaros-ai/agent/protocol`，现由 `@velaros/ipc/protocol` 持有；主进程、共享代码与后端测试已改用它。
 - 主进程组合根只装配当前能用的服务：配置、账号、资源、反馈、Hook、主聊天、产品历史、辅助任务、附件、更新、权限、模型服务与工作区根目录。已断开：旧 Mod 宿主（旧 kernel、Mod 运行时、服务、市场、能力代理与权限）、旧工具注册表与技能、旧 memory 与向量索引、旧浏览器运行时与预览、project 与 system Mod 的主进程服务、旧执行 span 诊断。
-- 旧代码已删除：`src/main/kernel`、`src/main/tools`、`src/main/agent`，各 Mod 与插件的主进程部分（`src/mods/*/main`、`manifest.ts`、根 `index.ts` 与 Mod 目录/注册表），构建期 Mod 组合的主进程部分，随包技能 `resources/skills` 与 Mod 发布清单 `resources/mods`，以及只为它们存在的检查脚本、打包脚本、测试（含只测旧 `@velaros-ai/browser` 包的测试）和类型分区。主进程只剩 `src/main/platform`；`src/mods/*` 与 `src/plugins/*` 只剩渲染层与身份常量，前端改造时一起处理。
+- 旧代码已删除：`src/main/kernel`、`src/main/tools`、`src/main/agent`，各 Mod 与插件的主进程部分（`src/mods/*/main`、`manifest.ts`、根 `index.ts` 与 Mod 目录/注册表），构建期 Mod 组合的主进程部分，随包技能 `resources/skills` 与 Mod 发布清单 `resources/mods`，以及只为它们存在的检查脚本、打包脚本、测试（含只测旧 `@velaros-ai/browser` 包的测试）和类型分区。主进程只剩 `src/main`；`src/mods/*` 与 `src/plugins/*` 只剩渲染层与身份常量，前端改造时一起处理。
 - **技能体系不按旧实现恢复，Mod 体系整个拆掉**（用户裁决：以后只设计一个扩展入口，现在不为它预留任何东西）。旧设计文档与旧实现可从删除前的提交取回。
 - IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（现剩 16 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
 - 渲染层：

@@ -58,7 +58,7 @@ node scripts/dev/devFast.mjs
 
 它做三件事：
 
-1. 用 esbuild 构建 `src/main/platform/index.ts` 和 `src/preload/index.ts`，分别输出原生 ESM 的 `main/index.mjs` 和 sandbox preload 所需的 CommonJS `preload/index.js`。
+1. 用 esbuild 构建 `src/main/index.ts` 和 `src/preload/index.ts`，分别输出原生 ESM 的 `main/index.mjs` 和 sandbox preload 所需的 CommonJS `preload/index.js`。
 2. 启动 renderer Vite dev server，保留原来的 Vite HMR。
 3. 启动 Electron，并注入 `ELECTRON_RENDERER_URL`。
 
@@ -81,7 +81,7 @@ fast path 只打包仓库源码，第三方包保持 external：
 
 这个改动顺手暴露并修复了一个隐性依赖问题：`@velaros-ai/project` 实际运行需要 `diff`，现在已补到依赖声明。
 
-当前运行包的 external 名单由 `scripts/build/mainExternalEsmPlatformPackages.json` 登记，生产构建与 devFast 共用包资源边界。正式主进程同样从 `src/main/platform/index.ts` 输出 `main/index.mjs`。
+当前运行包的 external 名单由 `scripts/build/mainExternalEsmPlatformPackages.json` 登记，生产构建与 devFast 共用包资源边界。正式主进程同样从 `src/main/index.ts` 输出 `main/index.mjs`。
 
 ### 3. dev 默认关闭 main/preload sourcemap
 

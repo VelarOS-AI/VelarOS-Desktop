@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { createStoragePathService } from '../../../../../src/main/platform/infrastructure/storage/StoragePathService'
-import { resolveDataRoot } from '../../../../../src/main/platform/domain/rules/StorageRules'
+import { createStoragePathService } from '../../../../../src/main/infrastructure/storage/StoragePathService'
+import { resolveDataRoot } from '../../../../../src/main/domain/rules/StorageRules'
 
 void test('data root precedence and relative paths use the injected working directory', () => {
   const input = {

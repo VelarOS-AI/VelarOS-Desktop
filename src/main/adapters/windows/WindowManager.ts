@@ -16,8 +16,8 @@ import {
   IpcChannel,
 } from '@velaros/ipc'
 
-import productionAppIconPath from '../../../../renderer/public/velaros-icon.png?asset'
-import developmentAppIconPath from '../../../../renderer/public/velaros-icon-dev.png?asset'
+import productionAppIconPath from '../../../renderer/public/velaros-icon.png?asset'
+import developmentAppIconPath from '../../../renderer/public/velaros-icon-dev.png?asset'
 import { IpcEndpoint } from '../ipc'
 
 import { resolveApplicationIconVariant } from '../../utils/application'

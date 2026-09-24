@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { ModelRequestClientApi, type ModelRequestObjectInput } from '@velaros-ai/model'
-import { AssistanceService } from '../../../../../src/main/platform/application/services/AssistanceService'
-import type { SuggestionMemoryContext } from '../../../../../src/main/platform/domain/rules/AssistanceRules'
+import { AssistanceService } from '../../../../../src/main/application/services/AssistanceService'
+import type { SuggestionMemoryContext } from '../../../../../src/main/domain/rules/AssistanceRules'
 
 type RecordedSuggestionRequest = Pick<
   ModelRequestObjectInput,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { findMainRuntimeBoundaryViolations as check } from '../../../../scripts/checks/mainRuntimeBoundary.mjs'
 
-const file = (name) => `src/main/platform/${name}`
+const file = (name) => `src/main/${name}`
 
 test('主进程只接受抽象层、utils 和必要的技术子目录', () => {
   assert.deepEqual(check(new Map([[file('application/runtime/ConversationRuntime.ts'), '']])), [])

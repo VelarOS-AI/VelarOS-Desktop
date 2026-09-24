@@ -14,9 +14,9 @@ const ts = requireFromRoot('typescript') as typeof import('typescript')
 const { AppError } = requireFromRoot('@velaros-ai/core/error')
 const { isArray, toNullable } = requireFromRoot('@velaros-ai/core')
 const { createSessionAccess } = await import(
-  pathToFileURL(path.join(root, 'src/main/platform/application/runtime/SessionAccess.ts')).href
+  pathToFileURL(path.join(root, 'src/main/application/runtime/SessionAccess.ts')).href
 )
-const servicePath = path.join(root, 'src/main/platform/application/services/ChatService.ts')
+const servicePath = path.join(root, 'src/main/application/services/ChatService.ts')
 const source = ts.createSourceFile(servicePath, readFileSync(servicePath, 'utf8'), ts.ScriptTarget.Latest, true)
 const service = source.statements.find(
   (node) => ts.isClassDeclaration(node) && node.name?.text === 'ChatService'
