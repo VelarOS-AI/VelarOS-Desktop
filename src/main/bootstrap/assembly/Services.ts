@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import type { ModelProviderCollectionApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
-import { dataRootSchemaGuard, storagePathService, shellEnvironment } from './SharedResources'
+import { dataRootSchemaGuard, storagePathService } from './SharedResources'
 import { createConfigNormalizer } from '../../application/services/ConfigNormalizer'
 import { createConfigService } from '../../application/services/ConfigService'
 import { createConfigStore } from '../../application/state/ConfigStore'
@@ -10,8 +10,6 @@ import { app } from 'electron'
 import type { CloudAccountServiceApi } from '../../application/services/CloudAccountService'
 import { FeedbackLogReader } from '../../application/services/FeedbackLogReader'
 import { FeedbackService } from '../../application/services/FeedbackService'
-import { createLocalShellHost } from '@velaros-ai/velaros/shell/local'
-import { CliService } from '../../application/services/CliService'
 
 /** 配置组装只注入模型目录、宿主环境和文件位置。 */
 export function assembleConfiguration(
@@ -50,36 +48,3 @@ export function assembleFeedback(account: CloudAccountServiceApi) {
     upload: (submission) => account.submitFeedback(submission),
   })
 }
-
-/** CLI 共用当前 Platform 的原生参数、解码、超时与进程树回收，应用只持有任务生命周期。 */
-export const cliService = new CliService({
-  execute: async (request, signal) => {
-    const host = createLocalShellHost({
-      cwd: request.cwd ?? process.cwd(),
-      environment: shellEnvironment,
-    })
-    try {
-      return await host.runCommand(
-        request.executable,
-        {
-          nativeCommand: {
-            file: request.executable,
-            args: [...(request.args ?? [])],
-            env: request.env,
-          },
-          stdin: request.input,
-          timeoutMs:
-            Number.isFinite(request.timeoutMs) && request.timeoutMs! > 0
-              ? request.timeoutMs
-              : 60_000,
-          maxOutputChars: 50_000,
-          background: false,
-        },
-        false,
-        signal
-      )
-    } finally {
-      await host.dispose()
-    }
-  },
-})

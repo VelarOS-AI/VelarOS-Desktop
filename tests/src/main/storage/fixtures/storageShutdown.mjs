@@ -12,7 +12,7 @@ class Database {
   exec() {}
   pragma() {}
   prepare(source) {
-    return { all: () => source.includes('sqlite_master') ? [{ name: 'schema_migrations' }] : [1, 2, 3, 4, 5].map((version) => ({ version })) }
+    return { all: () => source.includes('sqlite_master') ? [{ name: 'schema_migrations' }] : appliedMigrations }
   }
   close() {
     if (this.name.endsWith('vela.sqlite')) {
@@ -24,6 +24,9 @@ class Database {
 mock.module('better-sqlite3', () => ({ default: Database }))
 mock.module('electron', () => ({ default: { app: { isPackaged: true, getPath: () => root, getVersion: () => 'test' } } }))
 process.env.VELAROS_DATA_ROOT = root
+// 假库报告的已应用迁移要与当前迁移计划一致，初始化才会走到要验证的关闭路径。
+const { StorageMigrations } = await import(resolve(import.meta.dirname, '../../../../../src/main/infrastructure/storage/Migrations.ts'))
+const appliedMigrations = StorageMigrations.map(({ version }) => ({ version }))
 try {
   const { databaseManager, dataRootLock, closeStorage } = await import(resolve(import.meta.dirname, '../../../../../src/main/bootstrap/assembly/SharedResources.ts'))
   assert.equal(dataRootLock.acquire().acquired, true)

@@ -1,5 +1,5 @@
 import { shellEnvironment, storagePathService, streamRecoveryStore } from './SharedResources'
-import { cliService } from './Services'
+import { cliService } from './cli'
 import { assembleConversation } from './ConversationAssembly'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import { createWorkspaceRootService } from './workspaces'

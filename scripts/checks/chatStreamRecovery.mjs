@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { StreamRecoveryStore } from '../../src/main/application/state/StreamRecoveryStore'
-import { assembleChatHistory } from '../../src/main/bootstrap/assembly/ConversationAssembly'
+import { assembleChatStores } from '../../src/main/bootstrap/assembly/chatStores'
 import { storagePathService } from '../../src/main/bootstrap/assembly/SharedResources'
 import { ChatStreamProjectionCheckpoint } from '../../src/renderer/src/hooks/chat/runtime/models/ChatStreamProjectionCheckpoint'
 import { ChatStreamIngressOrder } from '../../src/renderer/src/hooks/chat/runtime/models/ChatStreamIngressOrder'
@@ -35,7 +35,7 @@ const createRecovery = () =>
     reportError: (error) => errors.push(error),
     batchDelayMs: 60_000,
   })
-const store = assembleChatHistory().chatStateStore
+const store = assembleChatStores().chatStateStore
 const terminal = { type: 'end' }
 const visibleText = (session) =>
   session.messages
@@ -138,7 +138,7 @@ check(
     })
     live.pacer.clearSession(id) // 模拟 renderer 退出；只有已保存投影可以带到新进程。
 
-    const diskEntry = (await assembleChatHistory().chatStateStore.loadAllSessions()).find(
+    const diskEntry = (await assembleChatStores().chatStateStore.loadAllSessions()).find(
       (entry) => entry.sessionId === id
     )
     assert.ok(diskEntry)

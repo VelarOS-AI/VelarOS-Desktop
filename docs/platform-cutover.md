@@ -49,9 +49,7 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 
 ## 已知仍红
 
-- `check:chat-stream-recovery`：`ConversationAssembly` 经 `ChatStreamBridge → IpcTransport` 与 `ScriptRunner` 带进 `electron`，在 bun 下加载失败。
-- `check:dead-exports`：59 条存量，都在主进程与渲染层的业务文件里，死代码清扫时一起收。
-- 测试：`CliExecution`、`PayloadStoreEmptySnapshot`、`StorageShutdown`（数据库首次关闭失败后的重开路径抛错）。
+- `check:dead-exports`：59 条存量，都在主进程与渲染层的业务文件里，死代码清扫时一起收。其余门与全部测试是绿的。
 
 ## 已知问题
 

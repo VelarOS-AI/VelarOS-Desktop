@@ -14,12 +14,6 @@ import type { ShellHostRegistryApi } from '../../application/services/ShellHostR
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import { createDesktopScriptRunner } from '../../infrastructure/process/ScriptRunner'
 import workerPath from '../../infrastructure/process/script-worker.ts?modulePath'
-import { mergeContentAddressedToolResults } from '../../domain/rules/HistoryPayloads'
-import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
-import { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
-import { ChatStateStore } from '../../application/state/ChatStateStore'
-import { ChatPayloadStore } from '../../application/state/ChatPayloadStore'
-import { SessionSearchService } from '../../application/services/SessionSearchService'
 /** 独立组装主聊天的模型配置、工作区和流交付。 */
 export function assembleConversation(deps: {
   configService: ConfigServiceApi
@@ -49,36 +43,4 @@ export function assembleConversation(deps: {
         deps.velarHookRuntime
       ),
   })
-}
-
-/** 产品转录与分组的存储组装；旁分区清理与消息轮次语义由宿主提供。 */
-export function assembleChatHistory() {
-  const chatStateStore = new ChatStateStore({
-    paths: storagePathService,
-    isTurnInput: isConversationTurnInputMessage,
-    // 旧执行账本与提示词审计随会话一起删除；新运行时的上下文在 Platform 会话目录里
-    sidePartitionPaths: (sessionId) => {
-      return [
-        storagePathService.getExecutionSpanLedgerPath(sessionId),
-        storagePathService.getPromptAuditLedgerPath(sessionId),
-      ]
-    },
-    sidePartitionDirectories: () => [
-      storagePathService.getExecutionSpanPartitionPath(),
-    ],
-  })
-  const chatFolderRegistryStore = new ChatFolderRegistryStore(() =>
-    storagePathService.getChatFoldersRegistryPath()
-  )
-  const chatPayloadStore = new ChatPayloadStore({
-    resolveArchivePath: (sessionId) => storagePathService.getSessionArchivePath(sessionId),
-    // 新运行时不再产生旧式工具结果；旧会话的结果在当初保存时已经压缩过，按原样读写
-    compactToolResult: (value) => value,
-    preserveRuntimePayloads: mergeContentAddressedToolResults,
-  })
-  const sessionSearchService = new SessionSearchService({
-    state: chatStateStore,
-    folders: chatFolderRegistryStore,
-  })
-  return { chatStateStore, chatFolderRegistryStore, chatPayloadStore, sessionSearchService }
 }
