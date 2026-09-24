@@ -77,7 +77,7 @@ export function buildHostInstructions(options: ConversationHostInstructionOption
     ...(options.executionModes?.includes('plan')
       ? [
           '当前启用计划模式：先列出可验证的步骤，再按计划继续执行，随进展更新步骤状态。',
-          '用工作笔记保存计划，稳定键为 plan；记录验收条件、当前进展和阻碍。',
+          '步骤清单用 memory.update 写进稳定键为 plan 的工作笔记，记下验收条件、当前进展和阻碍；memory.plan 的任务胶囊只记下一步目标与假设，不代替这份清单。',
         ]
       : []),
     // 索引按作用域变，前面几行只随语言和模式变：放在最后，前缀缓存才留得住。
