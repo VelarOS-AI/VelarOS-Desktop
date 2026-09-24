@@ -15,15 +15,12 @@ import type {
 } from '@velaros-ai/ui/conversation'
 import type {
   ChatMessage as ConversationChatMessage,
-  ChatPromptFeatureId as ConversationPromptFeatureId,
   ChatProviderId as ConversationChatProviderId,
   ChatStreamEvent as ConversationChatStreamEvent,
   ContentBlock as ConversationContentBlock,
   StreamToolResultEffects as ConversationToolResultEffects,
   TeamExecutionPhase as ConversationTeamExecutionPhase,
   ToolCallBlock as ConversationToolCallBlock,
-  ToolCategoryId as ConversationToolCategoryId,
-  ToolPermission as ConversationToolPermission,
   UserActionCard as ConversationUserActionCard,
   UserActionCardAction as ConversationUserActionCardAction,
   UserActionCardActionIcon as ConversationUserActionCardActionIcon,
@@ -65,52 +62,6 @@ import type {
  * WeakMap 记住来源，不走这里的逆投影——不要在那里改用 `restore*`，会静默丢字段。
  */
 
-const ConversationPromptFeatureIds = new Set<ConversationPromptFeatureId>([
-  'plan',
-  'office',
-  'office-document',
-  'office-spreadsheet',
-  'office-presentation',
-  'office-pdf-convert',
-  'office-pdf-edit',
-  'office-latex-pdf',
-  'computer-use',
-  'html-artifact',
-  'workbench-editor',
-  'widget',
-])
-
-const ConversationToolCategoryIds = new Set<ConversationToolCategoryId>([
-  'agent-control',
-  'context',
-  'planning',
-  'interaction',
-  'web',
-  'browser',
-  'browser-core',
-  'browser-session',
-  'browser-observe',
-  'browser-network',
-  'browser-events',
-  'browser-files',
-  'browser-advanced',
-  'memory',
-  'knowledge',
-  'office',
-  'system',
-  'system-files',
-  'system-execution',
-  'system-processes',
-  'system-desktop',
-  'computer-control',
-  'scheduling',
-  'project',
-  'project-files',
-  'project-changes',
-  'project-execution',
-  'development-code',
-])
-
 const ConversationTeamExecutionPhases = new Set<ConversationTeamExecutionPhase>([
   'creating-task',
   'collecting-context',
@@ -144,22 +95,6 @@ function projectConversationMessageKind(
 ): ConversationChatMessage['conversationKind'] {
   return value && ConversationMessageKinds.has(value) ? value : undefined
 }
-
-const ConversationToolPermissions = new Set<ConversationToolPermission>([
-  'fs:read',
-  'fs:write',
-  'process:exec',
-  'process:exec:unsafe',
-  'system:open',
-  'system:app',
-  'project:root',
-  'screen:capture',
-  'window:track',
-  'input:control',
-  'network',
-  'memory:read',
-  'memory:write',
-])
 
 const ConversationRoleIds = new Set<NonNullable<ConversationWorkerThread['roleId']>>([
   'chat',
@@ -208,10 +143,6 @@ const ConversationFlaggedTaskSpaces = new Set<ConversationFlaggedTaskSpace>([
   'browser',
 ])
 
-function isConversationPromptFeatureId(value: string): value is ConversationPromptFeatureId {
-  return ConversationPromptFeatureIds.has(value as ConversationPromptFeatureId)
-}
-
 function isConversationChatProviderId(value: unknown): value is ConversationChatProviderId {
   return isString(value) && !isBlank(value)
 }
@@ -219,10 +150,6 @@ function isConversationChatProviderId(value: unknown): value is ConversationChat
 export function projectModelChatProviderId(value: unknown): Nullable<ModelChatProviderId> {
   if (!isString(value) || isBlank(value)) return null
   return value as ModelChatProviderId
-}
-
-function isConversationToolCategoryId(value: string): value is ConversationToolCategoryId {
-  return ConversationToolCategoryIds.has(value as ConversationToolCategoryId)
 }
 
 function isConversationTeamExecutionPhase(value: string): value is ConversationTeamExecutionPhase {
@@ -259,26 +186,6 @@ function isConversationUserActionCardActionIcon(
   return ConversationUserActionCardActionIcons.has(value as ConversationUserActionCardActionIcon)
 }
 
-export function projectPromptFeaturesForConversationUi(
-  features: readonly string[]
-): ConversationPromptFeatureId[] {
-  return features.filter(isConversationPromptFeatureId)
-}
-
-export function projectToolCategoriesForConversationUi(
-  categories: readonly string[]
-): ConversationToolCategoryId[] {
-  return categories.filter(isConversationToolCategoryId)
-}
-
-export function projectToolPermissionsForConversationUi(
-  permissions: readonly string[]
-): ConversationToolPermission[] {
-  return permissions.filter((permission): permission is ConversationToolPermission =>
-    ConversationToolPermissions.has(permission as ConversationToolPermission)
-  )
-}
-
 function projectUserActionCardActionForUi(
   action: UserActionCardAction
 ): ConversationUserActionCardAction {
@@ -293,12 +200,6 @@ function projectUserActionCardActionForUi(
   }
 
   switch (action.kind) {
-    case 'enable_prompt_features':
-      return {
-        ...shared,
-        kind: action.kind,
-        promptFeatures: action.promptFeatures,
-      }
     case 'reject':
       return { ...shared, kind: action.kind, input: action.input }
     case 'submit_input':
@@ -350,18 +251,8 @@ export function projectChatStreamEventForConversationUi(
     case 'notice':
     case 'end':
     case 'error':
-      return event
     case 'tool-call':
-      return {
-        ...event,
-        payload: {
-          ...event.payload,
-          categoryId:
-            event.payload.categoryId && isConversationToolCategoryId(event.payload.categoryId)
-              ? event.payload.categoryId
-              : undefined,
-        },
-      }
+      return event
     case 'tool-result':
       return {
         ...event,
@@ -419,10 +310,6 @@ export function projectToolCallBlockForConversationUi(
     toolCallId: block.toolCallId,
     toolName: block.toolName,
     args: block.args,
-    categoryId:
-      block.categoryId && isConversationToolCategoryId(block.categoryId)
-        ? block.categoryId
-        : undefined,
     result: block.result,
     serializedResult: block.serializedResult,
     resultStoredInWorkspace: block.resultStoredExternally,
@@ -452,13 +339,7 @@ function projectProductConversationBlockForUi(
         storedInWorkspace: block.storedExternally,
       }
     case 'capability-auto-approval':
-      return {
-        ...block,
-        notice: {
-          ...block.notice,
-          categories: projectToolCategoriesForConversationUi(block.notice.categories),
-        },
-      }
+      return block
     case 'user-action-card':
       return {
         type: block.type,

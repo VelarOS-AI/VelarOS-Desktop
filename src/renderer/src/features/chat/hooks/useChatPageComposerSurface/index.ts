@@ -24,7 +24,6 @@ import {
 } from '@utils/chat/chatComposerLimits'
 import { translateMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
-import { getUnavailableDesktopPromptFeaturesForScope } from '@/runtime/conversation/desktopPromptFeaturePolicy'
 
 import { type ChatSuggestionsState, useChatSuggestions } from '../useChatSuggestions'
 
@@ -60,12 +59,6 @@ export function useChatPageComposerSurface(
 ): UseChatPageComposerSurfaceReturn {
   const wiring = useChatPageComposerDraftQueueSubmission(params)
 
-  const composerWorkspaceSpace = params.composerWorkspaceSpace ?? params.currentSession.space
-  // 提示特性可用性收敛到装配层单源（pass-5：ChatInput 不再自读空间枚举）：空间不支持的特性。
-  const unavailablePromptFeatures = useMemo(
-    () => getUnavailableDesktopPromptFeaturesForScope(composerWorkspaceSpace),
-    [composerWorkspaceSpace]
-  )
   const suggestions = useChatSuggestions({
     currentSession: params.currentSession,
     locale: params.locale,
@@ -86,7 +79,6 @@ export function useChatPageComposerSurface(
   }
 
   const control = buildChatPageComposerControl({
-    lockedPromptFeatures: params.lockedPromptFeatures,
     manualTestPrompts: params.manualTestPrompts,
     onOpenFile: openAttachedFile,
     placeholder: params.placeholder,
@@ -95,7 +87,6 @@ export function useChatPageComposerSurface(
     onSelectFollowUpSuggestion: suggestions.selectFollowUp,
     runtime: params.runtime,
     stopStreaming: params.stopStreaming,
-    promptFeatureAvailability: { unavailablePromptFeatures },
     wiring,
   })
   const attachFiles = useMemoizedFn((files: Iterable<File>): boolean => {

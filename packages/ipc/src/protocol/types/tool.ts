@@ -274,16 +274,6 @@ export interface UserActionForm {
   presentation?: 'wizard'
 }
 
-export interface UserActionCardEnablePromptFeaturesAction {
-  kind: 'enable_prompt_features'
-  label: string
-  completedLabel?: string
-  icon?: UserActionCardActionIcon
-  promptFeatures: string[]
-  completedDescription?: string
-  disableAfterClick?: boolean
-}
-
 export interface UserActionCardAcknowledgeAction {
   kind: 'acknowledge'
   label: string
@@ -323,7 +313,6 @@ export interface UserActionCardSubmitFormAction {
 }
 
 export type UserActionCardAction =
-  | UserActionCardEnablePromptFeaturesAction
   | UserActionCardAcknowledgeAction
   | UserActionCardRejectAction
   | UserActionCardSubmitInputAction

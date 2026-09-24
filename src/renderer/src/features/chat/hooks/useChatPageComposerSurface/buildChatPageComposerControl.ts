@@ -3,18 +3,16 @@
  *
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
-import type { ChatPromptFeatureId, ChatSuggestionItem } from '@velaros/ipc/protocol'
+import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 import { optionalWhen } from '@velaros-ai/core'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type { ChatInputManualTestPromptOption } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
-import { projectPromptFeaturesForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
 
 interface BuildChatPageComposerControlArgs {
-  lockedPromptFeatures?: ChatPromptFeatureId[]
   manualTestPrompts?: ChatInputManualTestPromptOption[]
   followUpSuggestions?: ChatSuggestionItem[]
   selectedFollowUpSuggestionId?: LooseOptional<string>
@@ -23,10 +21,6 @@ interface BuildChatPageComposerControlArgs {
   placeholder: string
   runtime: ChatRuntimeState
   stopStreaming: () => void
-  /** 提示特性可用性能力位（装配层从空间描述符 + 插件快照派生；pass-5 起壳件按此分派）。 */
-  promptFeatureAvailability?: {
-    unavailablePromptFeatures: ChatPromptFeatureId[]
-  }
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
     | 'composerDraft'
@@ -68,7 +62,6 @@ function resolveChatPageComposerRunActive({
 }
 
 export function buildChatPageComposerControl({
-  lockedPromptFeatures,
   manualTestPrompts,
   followUpSuggestions,
   selectedFollowUpSuggestionId,
@@ -77,7 +70,6 @@ export function buildChatPageComposerControl({
   placeholder,
   runtime,
   stopStreaming,
-  promptFeatureAvailability,
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
   const { draft } = wiring.composerDraft
@@ -168,18 +160,10 @@ export function buildChatPageComposerControl({
       },
       features: {
         browserElementSelections: draft.browserElementSelections,
-        unavailablePromptFeatures: promptFeatureAvailability
-          ? projectPromptFeaturesForConversationUi(
-              promptFeatureAvailability.unavailablePromptFeatures
-            )
-          : undefined,
         // 语音输入已下线：没有可用的转写，麦克风按钮不显示。
         voiceInput: false,
-        lockedPromptFeatures: projectPromptFeaturesForConversationUi(lockedPromptFeatures ?? []),
-        promptFeatures: projectPromptFeaturesForConversationUi(draft.promptFeatures),
         manualTestPrompts,
         onRemoveBrowserElementSelection: wiring.composerDraft.removeBrowserElementSelection,
-        onPromptFeaturesChange: wiring.composerDraft.setPromptFeatures,
       },
       streaming: {
         isStreaming: isRunActive,

@@ -14,7 +14,6 @@ import { normalizePromptFeatures } from '@velaros/ipc/protocol'
 import { toNullable } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
-import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
 import { submitWidgetPrompt } from '@hooks/chat/bridges/widgetPromptSubmission.pure'
 import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
@@ -33,7 +32,7 @@ import {
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
-import { filterDesktopPromptFeaturesForScope } from '@/runtime/conversation/desktopPromptFeaturePolicy'
+import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisionMessage.pure'
@@ -286,18 +285,6 @@ export function useChatPageComposerDraftQueueSubmission({
     } finally {
       clearPendingPreflightDecision()
     }
-  })
-
-  const handlePromptFeaturesEnabled = useMemoizedFn(
-    async (promptFeatures: ChatPromptFeatureId[]): Promise<void> => {
-      composerDraft.enablePromptFeatures(
-        filterDesktopPromptFeaturesForScope(promptFeatures, activeWorkspaceSpace)
-      )
-    }
-  )
-  usePromptFeaturesEnabledBridge({
-    onPromptFeaturesEnabled: handlePromptFeaturesEnabled,
-    sessionId: currentSession.id,
   })
 
   const submitQueuedComposerDraft = useMemoizedFn((item: QueuedComposerDraft): Promise<boolean> =>

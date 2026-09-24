@@ -14,7 +14,6 @@ import { normalizeHookText } from './HooksEvents'
 /** 每种确认卡动作的方向和载荷要求，与卡片协议的动作闭集对应。 */
 const ActionPolicies = {
   acknowledge: { intent: 'approve', requiresPayload: false },
-  enable_prompt_features: { intent: 'approve', requiresPayload: false },
   reject: { intent: 'reject', requiresPayload: false },
   submit_input: { intent: 'approve', requiresPayload: true },
   submit_form: { intent: 'approve', requiresPayload: true },

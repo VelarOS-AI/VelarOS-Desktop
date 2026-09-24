@@ -254,11 +254,10 @@ export interface VelarHookResolveConfirmationCommand extends VelarHookBaseComman
   cardResults?: Array<{
     cardId: string
     /**
-     * 卡片动作 kind（如 'acknowledge' / 'enable_prompt_features' / 'submit_form'）。
+     * 卡片动作 kind（如 'acknowledge' / 'reject' / 'submit_form'）。
      *
      * **可省略**：省略时主进程按该卡的真实动作面解析出同向的无载荷动作。调用方一般看不到卡面，
-     * 自己猜一个默认值就会指向卡上根本没有的按钮（插件卡的批准位是 enable_prompt_features，
-     * preset 确认卡没有 reject），而结果照样被收下。
+     * 自己猜一个默认值就会指向卡上根本没有的按钮（例如确认卡没有 reject），而结果照样被收下。
      */
     actionKind?: string
     approved: boolean

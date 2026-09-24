@@ -5,9 +5,8 @@ import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopC
 
 interface DesktopPromptFeatureDefinition {
   id: ChatPromptFeatureId
-  /** 宿主常驻协议，只参与运行时装配，不进入用户可选的插件能力面。 */
+  /** 宿主常驻协议，只参与运行时装配，不进入用户可选的能力面。 */
   builtIn?: boolean
-  plugin?: boolean
   allowedScopes?: readonly WorkspaceSpaceKind[]
 }
 
@@ -37,10 +36,6 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
 const DesktopPromptFeatureById = new Map(
   DesktopPromptFeatureDefinitions.map((definition) => [definition.id, definition])
 )
-
-export const DesktopPluginPromptFeatures = DesktopPromptFeatureDefinitions.filter(
-  (definition) => definition.plugin
-).map((definition) => definition.id)
 
 /**
  * Desktop prompt feature 单源：目录成员去重后与按工作区常驻的内置协议合并。

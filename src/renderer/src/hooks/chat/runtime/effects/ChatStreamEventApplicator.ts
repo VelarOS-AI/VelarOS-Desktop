@@ -22,10 +22,7 @@ import {
   applyToolResultToSession,
   applyWorkerThreadEventToSession,
 } from '../../state/stream/chatStreamState'
-import {
-  hasHtmlArtifactProtocolPrompt,
-  readEnabledPromptFeatures,
-} from '../models/chatStreamingEventModel'
+import { hasHtmlArtifactProtocolPrompt } from '../models/chatStreamingEventModel'
 import { setPendingHtmlArtifactProtocolEnabled } from '../models/chatStreamingPendingState'
 import type { PendingStreamSessionState } from '../models/chatStreamingStore'
 import type { ChatSession } from '../models/chatTypes'
@@ -52,7 +49,6 @@ interface ChatStreamEventApplicatorContext {
   isSessionStreaming: (sessionId: string) => boolean
   locale: AppLocale
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
-  onPromptFeaturesEnabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
   /**
    * 给仍在流式态的 html-artifact 协议块封口。**每条终止路径都要调**：error / aborted /
    * awaiting-* 都不经 `finalizePendingStop`，漏封则制品块永久卡「正在生成 HTML…」，
@@ -146,10 +142,6 @@ export class ChatStreamEventApplicator {
         return
       case 'tool-result':
         if (flushFirst) this.context.flushPendingTextDelta(sessionId)
-        this.context.onPromptFeaturesEnabled?.(
-          readEnabledPromptFeatures(event.payload.result),
-          sessionId
-        )
         this.context.updateSession(sessionId, (session) =>
           applyToolResultToSession(session, event.payload)
         )

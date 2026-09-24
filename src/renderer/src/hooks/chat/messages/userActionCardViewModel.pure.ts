@@ -26,7 +26,6 @@ import type {
 } from '@velaros-ai/ui/conversation'
 import { buildActionCompletionKey } from '@velaros-ai/ui/conversation'
 import type {
-  ChatPromptFeatureId,
   ContentBlock,
   ConversationCardResolution,
   UserActionCard,
@@ -39,12 +38,9 @@ import type {
 } from '@velaros-ai/ui/conversation/contracts'
 
 import type { MessageKey, TranslateParams } from '@/i18n'
-import { projectPromptFeaturesForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 // 视图契约类型单源住投影层，本 hook-logic 模型消费并转出供宿主消费者复用。
 export type { FormDraftValue, FormDraftValues, FormErrors, UserActionEntry, UserActionResolution }
-
-export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
 
 /**
  * 非阻塞卡的**自动折叠**时长（纯展示防堆积）。
@@ -206,10 +202,6 @@ export function validateUserActionForm(
   return { errors, values }
 }
 
-export function normalizePromptFeatures(features: readonly string[]): ChatPromptFeatureId[] {
-  return projectPromptFeaturesForConversationUi(features)
-}
-
 function optionalBoolean(value: unknown): boolean | undefined {
   return optionalWhen(isBoolean, value)
 }
@@ -260,14 +252,6 @@ function normalizeUserActionCardAction(value: unknown): Nullable<UserActionCardA
   }
 
   switch (value.kind) {
-    case 'enable_prompt_features':
-      return {
-        ...base,
-        kind: 'enable_prompt_features',
-        promptFeatures: isArray(value.promptFeatures)
-          ? value.promptFeatures.filter((feature): feature is string => isString(feature))
-          : [],
-      }
     case 'acknowledge':
       return { ...base, kind: 'acknowledge' }
     case 'reject':
@@ -358,11 +342,6 @@ function buildActionSignature(action: UserActionCardAction): unknown {
   }
 
   switch (action.kind) {
-    case 'enable_prompt_features':
-      return {
-        ...base,
-        promptFeatures: action.promptFeatures,
-      }
     case 'reject':
     case 'submit_input':
       return {

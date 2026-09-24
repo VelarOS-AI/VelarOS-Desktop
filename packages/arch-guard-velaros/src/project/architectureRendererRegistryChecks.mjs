@@ -4,7 +4,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import { collectFilesIfExists } from './architectureFileUtils.mjs'
 import {
   RENDERER_APP_FILE,
-  RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE,
   RENDERER_PAGE_DEFINITIONS_FILE,
   RENDERER_PAGE_REGISTRY_FILE,
   RENDERER_PAGE_TYPES_FILE,
@@ -13,21 +12,6 @@ import {
   RENDERER_SIDEBAR_FILE,
   RENDERER_SIDEBAR_NAVIGATION_FILE,
 } from './architecturePaths.mjs'
-
-function checkPromptFeatureWhitelist(report) {
-  const eventModelSource = readFileSync(RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE, 'utf-8')
-
-  if (
-    !eventModelSource.includes('PluginPromptFeatures') ||
-    /new\s+Set<ChatPromptFeatureId>\s*\(\s*\[/.test(eventModelSource)
-  ) {
-    report
-      .section('Prompt feature manifests')
-      .add(
-        'chatStreamingEventModel must filter enabled prompt features with DesktopPluginPromptFeatures from @shared/capabilities/DesktopPromptFeatures instead of a hand-written set.'
-      )
-  }
-}
 
 function checkRendererPageRegistry(report) {
   const pageSection = report.section('Renderer page registry')
@@ -122,7 +106,6 @@ function checkRendererPageRegistry(report) {
 }
 
 function checkRendererRegistries(_context, report) {
-  checkPromptFeatureWhitelist(report)
   checkRendererPageRegistry(report)
 }
 

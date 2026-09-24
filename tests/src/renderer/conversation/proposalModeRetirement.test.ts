@@ -10,7 +10,6 @@ import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '../../../../src/shared/capabilities/DesktopCapabilityScopes'
 import {
-  DesktopPluginPromptFeatures,
   filterDesktopPromptFeaturesForScope,
   normalizeDesktopPromptFeatures,
   shouldDescribeDesktopPromptFeatureAsSelected,
@@ -18,7 +17,6 @@ import {
 import type { ProductConversationMessage } from '../../../../src/shared/conversation/ProductConversation'
 import {
   projectProductConversationMessageForUi,
-  projectPromptFeaturesForConversationUi,
   restoreConversationMessageForProduct,
 } from '../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
@@ -53,8 +51,6 @@ void describe('retired proposal prompt feature is stripped from stored state', (
     assert.deepEqual(filterDesktopPromptFeaturesForScope([], WorkspaceSpaceKind.Browser), [
       'widget',
     ])
-    assert.equal(DesktopPluginPromptFeatures.includes('widget'), false)
-    assert.equal(DesktopPluginPromptFeatures.includes('html-artifact'), false)
     assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('widget'), false)
     assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('html-artifact'), false)
     assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('workbench-editor'), true)
@@ -67,13 +63,6 @@ void describe('retired proposal prompt feature is stripped from stored state', (
         WorkspaceSpaceKind.System
       ),
       ['html-artifact', 'widget']
-    )
-  })
-
-  void test('conversation ui projection no longer forwards the retired id', () => {
-    assert.deepEqual(
-      projectPromptFeaturesForConversationUi(['html-artifact', 'proposal']),
-      ['html-artifact']
     )
   })
 })
@@ -122,8 +111,6 @@ void describe('historical proposal review cards still render', () => {
 
     assert.equal(toolBlock?.type, 'tool-call')
     assert.equal(toolBlock?.type === 'tool-call' ? toolBlock.toolName : null, 'proposal:review')
-    // planning 是闭集里的合法分类；投影把它丢掉就意味着卡片失去分类图标。
-    assert.equal(toolBlock?.type === 'tool-call' ? toolBlock.categoryId : null, 'planning')
 
     assert.equal(cardBlock?.type, 'user-action-card')
     if (cardBlock?.type !== 'user-action-card') return

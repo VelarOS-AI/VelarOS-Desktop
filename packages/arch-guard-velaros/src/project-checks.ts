@@ -190,10 +190,9 @@ const VELAROS_PROJECT_CHECK_SPECS: readonly ProjectCheckSpec[] = [
   {
     id: 'velaros/renderer-registries',
     title: 'Renderer Registries',
-    description: 'renderer 的页面与提示特性白名单必须由单一清单驱动。',
+    description: 'renderer 的页面注册必须由单一清单驱动。',
     verifies: [
       'page registry、App route、sidebar 是否由 pages/registry/pageDefinitions.tsx 同一注册源驱动。',
-      '流事件里开启的提示特性是否按 DesktopPluginPromptFeatures 白名单过滤。',
     ],
     tags: ['velaros', 'renderer'],
     moduleSpecifier: './project/architectureRendererRegistryChecks.mjs',

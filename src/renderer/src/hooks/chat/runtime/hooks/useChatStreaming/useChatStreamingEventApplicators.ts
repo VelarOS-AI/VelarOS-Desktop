@@ -22,10 +22,7 @@ import type { ChatStreamProjectionCheckpoint } from '../../models/ChatStreamProj
 import type { ChatStreamingSessionRegistry, UseChatStreamingOptions } from './types'
 import type { ChatStreamingTypingFlushApi } from './useChatStreamingTypingFlush'
 
-interface UseChatStreamingEventApplicatorsParams extends Pick<
-  UseChatStreamingOptions,
-  'locale' | 'onPromptFeaturesEnabled'
-> {
+interface UseChatStreamingEventApplicatorsParams extends Pick<UseChatStreamingOptions, 'locale'> {
   registry: ChatStreamingSessionRegistry
   typing: ChatStreamingTypingFlushApi
 }
@@ -78,7 +75,6 @@ export function replayChatStreamProjectionItem({
  */
 export function useChatStreamingEventApplicators({
   locale,
-  onPromptFeaturesEnabled,
   registry,
   typing,
 }: UseChatStreamingEventApplicatorsParams): ChatStreamingEventApplicatorsApi {
@@ -93,16 +89,12 @@ export function useChatStreamingEventApplicators({
         isSessionStreaming: registry.isSessionStreaming,
         locale,
         markSessionStreaming: registry.markSessionStreaming,
-        onPromptFeaturesEnabled: onPromptFeaturesEnabled
-          ? (features, streamScopeId) => onPromptFeaturesEnabled(features, streamScopeId)
-          : undefined,
         sealHtmlArtifactProtocol: typing.sealHtmlArtifactProtocol,
         setPendingClientRequest: registry.setPendingClientRequest,
         updateSession: updateChatStreamScopeSession,
       }),
     [
       locale,
-      onPromptFeaturesEnabled,
       registry.clearPendingStreamState,
       registry.getPendingClientRequest,
       registry.getPendingStreamState,

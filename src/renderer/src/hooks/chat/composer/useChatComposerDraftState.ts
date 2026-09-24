@@ -52,7 +52,6 @@ interface UseChatComposerDraftStateReturn {
   clearMessageDraft: () => void
   clearBrowserElementSelections: () => void
   draft: ComposerDraftState
-  enablePromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   mergeQueuedDraftToInput: (item: ComposerQueuedDraftLike) => void
   removeBrowserElementSelection: (id: string) => void
   replaceWithPrompt: (prompt: string) => void
@@ -260,14 +259,6 @@ export function useChatComposerDraftState({
       selection: null,
     })
   }, [setDraft])
-  const enablePromptFeatures = useCallback(
-    (promptFeatures: ChatPromptFeatureId[]): void => {
-      setDraft((previous) => ({
-        promptFeatures: uniqueValues([...previous.promptFeatures, ...promptFeatures]),
-      }))
-    },
-    [setDraft]
-  )
   const mergeQueuedDraftToInput = useCallback(
     (item: ComposerQueuedDraftLike): void => {
       setDraft((previous) => {
@@ -375,7 +366,6 @@ export function useChatComposerDraftState({
     clearMessageDraft,
     clearBrowserElementSelections,
     draft,
-    enablePromptFeatures,
     mergeQueuedDraftToInput,
     replaceWithPrompt,
     removeBrowserElementSelection,

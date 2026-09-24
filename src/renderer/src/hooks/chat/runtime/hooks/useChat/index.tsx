@@ -63,7 +63,6 @@ import {
 } from './chatSessionListItems.pure'
 import { useChatDiskHydrateEffect } from './useChatDiskHydrate'
 import { useChatGatewayBridges } from './useChatGatewayBridges'
-import { useChatPromptFeatureCallbacks } from './useChatPromptFeatureCallbacks'
 import {
   selectQueuedSubmissionsForSession,
   useChatQueuedSubmissionDrainEffect,
@@ -121,8 +120,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
 
   const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated()
 
-  const { emitPromptFeaturesEnabled } = useChatPromptFeatureCallbacks()
-
   const {
     pendingClientRequestRef,
     prepareSessionStreamStart,
@@ -133,10 +130,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     isSessionStreaming,
     setPendingClientRequest,
     flushAllPendingText,
-  } = useChatStreaming({
-    locale,
-    onPromptFeaturesEnabled: emitPromptFeaturesEnabled,
-  })
+  } = useChatStreaming({ locale })
 
   useChatPersistence(flushAllPendingText)
 

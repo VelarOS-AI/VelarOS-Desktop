@@ -35,8 +35,6 @@ import {
   type FormErrors,
   getCompletedActionKey,
   getFormFields,
-  normalizePromptFeatures,
-  PromptFeaturesEnabledEventName,
   resolveAutoCollapseMs,
   resolveEffectiveTimeoutMs,
   resolveUserActionCardTimeout,
@@ -293,36 +291,6 @@ export function useUserActionCardViewModel({
     pendingActionKeyRef.current = entry.key
     setPendingActionKey(entry.key)
 
-    if (action.kind === 'enable_prompt_features') {
-      const promptFeatures = normalizePromptFeatures(action.promptFeatures)
-      if (isEmpty(promptFeatures)) {
-        pendingActionKeyRef.current = null
-        setPendingActionKey(null)
-        return
-      }
-
-      window.dispatchEvent(
-        new CustomEvent(PromptFeaturesEnabledEventName, {
-          detail: {
-            sessionId,
-            promptFeatures,
-            settle: ({ ok }: { ok: boolean }) => {
-              if (!ok) {
-                pendingActionKeyRef.current = null
-                setPendingActionKey(null)
-                return
-              }
-              finishAction({
-                actionKind: action.kind,
-                approved: true,
-              })
-            },
-          },
-        })
-      )
-      return
-    }
-
     finishAction({
       actionKind: action.kind,
       approved: action.kind !== 'reject',
@@ -389,8 +357,6 @@ export function useUserActionCardViewModel({
       interactionDisabled ||
       settled ||
       !!pendingActionKey ||
-      (action.kind === 'enable_prompt_features' &&
-        isEmpty(normalizePromptFeatures(action.promptFeatures))) ||
       (isCompleted && shouldDisableAfterCompletion(card, action))
     )
   }

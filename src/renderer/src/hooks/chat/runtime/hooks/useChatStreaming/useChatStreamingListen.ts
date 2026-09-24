@@ -11,7 +11,6 @@ import { useMemoizedFn } from '@hooks/ahooks'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'
 import {
   isTerminalStreamEvent,
-  readEnabledPromptFeatures,
   shouldDropLateStreamInput,
   shouldRecoverStoppedSessionForStreamEvent,
   shouldRecoverStreamingAfterDisconnect,
@@ -37,8 +36,6 @@ interface UseChatStreamingListenOptions {
   applyStreamSnapshot: (snapshot: ChatStreamSnapshot) => void
   /** 回放某会话积压的流日志（drain pending → 应用 → 提交 + 收尾）。终止后台会话时用。 */
   replayPendingLog: (sessionId: string) => void
-  /** 宿主开启 prompt features（tool-result 副作用，到达即应用，不随帧队列节流）。 */
-  onPromptFeaturesEnabled?: (features: ChatPromptFeatureId[], sessionId: string) => void
 }
 
 /**
@@ -63,22 +60,18 @@ const DeferredTerminalGraceMs = 1_500
  *  4. **前台活跃流** → 交起搏器帧队列。**起搏器是唯一的顺序与写入权威**（揭示层唯一权威，
  *     见 docs/chat-stream-rendering.md）——这一层禁止自行写会话。
  *
- * ## 两个必须理解的时序设计
+ * ## 必须理解的时序设计
  *  - **终止事件暂缓（deferred terminal）**：`delta` 与 `event` 是两条 IPC 通道，终止事件可能
  *    先于尾部 delta 到达。此时若直接收尾，随后的尾部 delta 会被判为「非流式的迟到输入」丢弃，
  *    用户看到的最后一句被截断。因此有序号缺口时先把终止事件挂起，等缺口补齐或 grace 超时再放。
  *    前台/后台一视同仁——后台同样要等缺口补齐才 drain，否则回放出的答案本身就是截断的。
  *    **用户主动中止不暂缓**：那种情况下缺口是预期的（尾包不会再来），暂缓只会平添 1.5s 卡顿。
- *  - **prompt-feature 副作用到达即应用，不进帧队列**：帧队列按阅读速度放帧，main 侧 run 结束时
- *    renderer 可能还在放前面的帧；紧随其后的 hook send 会读到尚未更新的会话模式。
- *    副作用幂等，提早应用无害；帧内的第二次应用是无害重放。
  */
 export function useChatStreamingListen({
   registry,
   pacer,
   applyStreamSnapshot,
   replayPendingLog,
-  onPromptFeaturesEnabled,
 }: UseChatStreamingListenOptions): void {
   const {
     isSessionActive,
@@ -87,19 +80,11 @@ export function useChatStreamingListen({
     markSessionRecoveredStreaming,
   } = registry
 
-  // 见文件头「prompt-feature 副作用到达即应用」。
-  const applyPromptFeatureSideEffectsEagerly = (envelope: ChatStreamEventEnvelope): void => {
-    const { sourceSessionId, event } = envelope
-    if (event.type !== 'tool-result') return
-    onPromptFeaturesEnabled?.(readEnabledPromptFeatures(event.payload.result), sourceSessionId)
-  }
-
   // 真正处理一个 stream 事件（不含暂缓逻辑）。终止事件的暂缓在 handleStreamEvent 里把关。
   const processStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
     const { sourceSessionId, event, sequence } = envelope
     const streamScopeId = sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
-    applyPromptFeatureSideEffectsEagerly(envelope)
 
     if (!isSessionActive(sourceSessionId)) {
       if (!consumer.acceptAppliedSequence(sequence)) return

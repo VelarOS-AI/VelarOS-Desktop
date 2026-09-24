@@ -3,8 +3,6 @@ import { isBlank, isEmpty, isNumber } from '@velaros-ai/core'
 
 import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
-export const PromptFeaturesEnabledEventName = 'velaros:prompt-features-enabled'
-
 export function buildSessionLineageContext(
   session: ChatSession,
   overrides: { cutoffTimestamp?: LooseOptional<number> } = {}

@@ -193,14 +193,14 @@ test('derived card actions follow actual direction and never invent input payloa
   const result = resolveHookCardResults(
     undefined,
     [
-      card('enable', ['enable_prompt_features']),
+      card('approve', ['acknowledge']),
       card('input', ['submit_input']),
       card('notice', ['acknowledge'], false),
     ],
     true
   )
   assert.deepEqual(result.results, [
-    { cardId: 'enable', actionKind: 'enable_prompt_features', approved: true },
+    { cardId: 'approve', actionKind: 'acknowledge', approved: true },
   ])
   assert.deepEqual(result.uncovered, [{ cardId: 'input', reason: 'requires_payload' }])
 })
@@ -245,7 +245,7 @@ test('explicit mixed card decisions retain payloads and per-card direction', () 
 for (const entry of [
   { cardId: 'missing', actionKind: 'acknowledge', approved: true },
   { cardId: 'notice', actionKind: 'acknowledge', approved: true },
-  { cardId: 'a', actionKind: 'enable_prompt_features', approved: true },
+  { cardId: 'a', actionKind: 'submit_form', approved: true },
   { cardId: 'a', actionKind: 'timeout', approved: true },
   { cardId: 'a', actionKind: 'skip', approved: true },
 ])

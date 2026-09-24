@@ -29,10 +29,7 @@ export type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatS
  * pacer 依赖 applicator，listen 依赖 pacer。反过来接会形成回边（起搏器反依 listen），
  * 那正是"两处排队、顺序打架"的起点。
  */
-export function useChatStreaming({
-  locale,
-  onPromptFeaturesEnabled,
-}: UseChatStreamingOptions): UseChatStreamingReturn {
+export function useChatStreaming({ locale }: UseChatStreamingOptions): UseChatStreamingReturn {
   const registry = useChatStreamingSessionRegistry()
 
   const typing = useChatStreamingTypingFlush({ registry })
@@ -41,7 +38,6 @@ export function useChatStreaming({
     locale,
     registry,
     typing,
-    onPromptFeaturesEnabled,
   })
 
   const pacer = useChatStreamPacer({
@@ -71,7 +67,6 @@ export function useChatStreaming({
     pacer,
     applyStreamSnapshot: applyRecoveredStreamSnapshot,
     replayPendingLog: applicators.flushSessionCache,
-    onPromptFeaturesEnabled,
   })
 
   const {

@@ -8,10 +8,6 @@ export interface PrepareSessionStreamStartOptions {
 
 export interface UseChatStreamingOptions {
   locale: AppLocale
-  onPromptFeaturesEnabled?: (
-    features: ChatPromptFeatureId[],
-    sessionId: string,
-  ) => void
 }
 
 // 命名约定：`streamScopeId` = 流式寻址用的 scope key；member=session 下它**恒等于**
