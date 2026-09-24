@@ -126,14 +126,6 @@ function checkRendererPageRegistry(report) {
     resolve(SRC_DIR, 'mods/rendererCatalog.tsx'),
     'utf-8'
   )
-  const scheduledTasksPageContributionSource = readFileSync(
-    resolve(SRC_DIR, 'mods/scheduled-tasks/renderer/contribution.tsx'),
-    'utf-8'
-  )
-  const scheduledTasksPageSource = readFileSync(
-    resolve(SRC_DIR, 'mods/scheduled-tasks/renderer/features/tasks/TasksPagePresentation.tsx'),
-    'utf-8'
-  )
   const hostTasksPageSource = readFileSync(resolve(RENDERER_PAGES_DIR, 'TasksPage.tsx'), 'utf-8')
   const rendererPageRegistrationFiles = collectFilesIfExists(RENDERER_PAGES_DIR, new Set(['.tsx']))
     .filter((file) => file.endsWith('.page.tsx'))
@@ -163,25 +155,9 @@ function checkRendererPageRegistry(report) {
   if (
     !rendererPageDefinitionsSource.includes("id: 'tasks'") ||
     !rendererPageDefinitionsSource.includes("path: '/tasks'") ||
-    !hostTasksPageSource.includes('useBackgroundTasksPageModel') ||
-    hostTasksPageSource.includes('ScheduledTask')
+    !hostTasksPageSource.includes('useBackgroundTasksPageModel')
   ) {
-    pageSection.add(
-      'Host 必须固定注册只承载后台任务的 /tasks 页面；定时任务实现不得混回系统任务页。'
-    )
-  }
-
-  if (
-    !scheduledTasksPageContributionSource.includes("id: 'scheduled-tasks'") ||
-    !scheduledTasksPageContributionSource.includes("path: '/scheduled-tasks'") ||
-    scheduledTasksPageContributionSource.includes("id: 'tasks'") ||
-    /SystemBackgroundTaskRecord|BackgroundTaskList|useBackgroundTasks/u.test(
-      scheduledTasksPageSource
-    )
-  ) {
-    pageSection.add(
-      'scheduled-tasks Mod 必须通过标准 pages 轴独立注册 /scheduled-tasks，不得占用 Host 的 /tasks。'
-    )
+    pageSection.add('Host 必须固定注册承载后台任务的 /tasks 页面。')
   }
 
   if (

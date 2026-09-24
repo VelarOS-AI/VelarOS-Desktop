@@ -3,7 +3,7 @@ import { isEmpty, optionalWhen, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
 import { IpcChannel } from '@velaros/ipc'
-import type { ScheduledTaskCreateInput, AppBrowserPreviewWindowRequest } from '@velaros/ipc'
+import type { AppBrowserPreviewWindowRequest } from '@velaros/ipc'
 import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { parseOptionalWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {

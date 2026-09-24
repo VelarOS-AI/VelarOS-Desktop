@@ -86,12 +86,6 @@
     "src/mods/project/renderer/features/chat/ChatProjectWorkspaceStage.tsx": {
       "escapeComment": 1
     },
-    "src/mods/scheduled-tasks/renderer/components/ScheduledTaskList.tsx": {
-      "escapeComment": 1
-    },
-    "src/mods/scheduled-tasks/renderer/models/scheduleFormat.ts": {
-      "escapeComment": 2
-    },
     "src/renderer/src/components/debug/panel/DebugNetworkRow.tsx": {
       "escapeComment": 1
     },

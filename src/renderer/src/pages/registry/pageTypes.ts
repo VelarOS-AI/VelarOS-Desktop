@@ -5,15 +5,7 @@ import type { MessageKey } from '@/i18n'
 
 import type { SettingsFocusTarget, SettingsTab } from './settingsRouteContract'
 
-export const PageIds = [
-  'chat',
-  'tasks',
-  'scheduled-tasks',
-  'archive',
-  'profile',
-  'token-usage',
-  'settings',
-] as const
+export const PageIds = ['chat', 'tasks', 'archive', 'profile', 'token-usage', 'settings'] as const
 
 /** Host 壳必须始终提供的页面；其余 PageId 可以由随发行裁剪的官方 Mod 贡献。 */
 export const RequiredHostPageIds = [

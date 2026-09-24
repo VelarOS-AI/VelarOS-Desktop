@@ -91,8 +91,7 @@ export interface DesktopBrowserConfig {
   automationMode: BrowserAutomationMode
 }
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
-export type SystemNotificationSource =
-  'tool' | 'scheduled-task' | 'execution' | 'background-execution'
+export type SystemNotificationSource = 'tool' | 'execution' | 'background-execution'
 export type SystemNotificationUrgency = 'normal' | 'attention'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
 export type ScreenRecordingPermissionStatus =

@@ -37,7 +37,6 @@ const AllowedFocusWithin = [
   'src/mods/browser/renderer/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css .addressForm:focus-within',
   'src/mods/browser/renderer/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css .addressForm:focus-within .addressInput',
   'src/mods/browser/renderer/styles/components/chat/browser/workspace/BrowserWorkspaceStage.module.css .startSearchBox:focus-within',
-  'src/mods/scheduled-tasks/renderer/styles/TasksPage.module.css .scheduledTaskToolbarUrlField:focus-within',
   'src/renderer/src/pages/ArchivePage.module.css .searchField:focus-within',
   'src/renderer/src/styles/components/shell/Sidebar.module.css .sessionListKeyboardActive .sessionItem:focus-within',
   'src/renderer/src/styles/components/shell/Sidebar.module.css .sessionListKeyboardActive .sessionFolderHeader:focus-within',

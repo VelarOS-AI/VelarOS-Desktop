@@ -4,7 +4,6 @@ import { currentPlatform } from '@velaros-ai/core/platform'
 import { optionalWhen } from '@velaros-ai/core/utils/optionalWhen'
 import { BrowserWindow, screen } from 'electron'
 import {
-  isScheduledTaskSessionId,
   resolveBrowserRuntimeSessionId,
   type AppBrowserPreviewWindowIdentity,
   type AppBrowserPreviewWindowRequest,
@@ -63,13 +62,7 @@ export class BrowserPreviewWindows {
     const sessionId = request?.sessionId?.trim()
     const browserScopeId = request?.browserScopeId?.trim()
     const title = request?.title?.trim().slice(0, 160)
-    if (
-      !sessionId ||
-      !title ||
-      isScheduledTaskSessionId(sessionId) ||
-      sessionId.length > 200 ||
-      (browserScopeId ?? '').length > 200
-    )
+    if (!sessionId || !title || sessionId.length > 200 || (browserScopeId ?? '').length > 200)
       return null
 
     return {

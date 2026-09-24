@@ -32,7 +32,7 @@ describe('页面 owner 门禁', () => {
 
 describe('静态页表校验', () => {
   test('路径重复的页面不能注册', () => {
-    const duplicatePath = { ...PageDefinitionById.chat, id: 'scheduled-tasks' as const }
+    const duplicatePath = { ...PageDefinitionById.chat, id: 'archive' as const }
 
     expect(() => buildStaticPageDefinitions([...PageDefinitions, duplicatePath])).toThrow()
   })

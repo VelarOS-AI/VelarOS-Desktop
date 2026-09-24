@@ -131,17 +131,9 @@ import type {
   DesktopProjectRootsChangedEvent,
   DesktopProjectRootScope,
   DesktopSpaceOverview,
-  GeneratedScheduleRule,
-  GenerateScheduleRuleInput,
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
-  ScheduledTask,
-  ScheduledTaskCreateInput,
-  ScheduledTaskRun,
-  ScheduledTaskRunTranscript,
-  ScheduledTasksChangedEvent,
-  ScheduledTaskUpdateInput,
   ScreenRecordingPermissionStatus,
   SystemBackgroundTasksChangedEvent,
   SystemConfig,
@@ -338,21 +330,6 @@ export interface RendererIpcMethodTable {
   getModSettings: () => Promise<Result<ModSettingsValuesByMod>>
   /** 只合并进一个 mod 的分片，回写后的全量视图当返回值，免二次拉取。 */
   patchModSettings: (request: ModSettingsPatchRequest) => Promise<Result<ModSettingsValuesByMod>>
-
-  // Scheduler（定时任务）
-  listScheduledTasks: () => Promise<Result<ScheduledTask[]>>
-  getScheduledTask: (id: string) => Promise<Result<ScheduledTask>>
-  createScheduledTask: (input: ScheduledTaskCreateInput) => Promise<Result<ScheduledTask>>
-  updateScheduledTask: (input: ScheduledTaskUpdateInput) => Promise<Result<ScheduledTask>>
-  deleteScheduledTask: (id: string) => Promise<Result<void>>
-  runScheduledTaskNow: (id: string) => Promise<Result<ScheduledTaskRun>>
-  terminateScheduledTaskRun: (id: string) => Promise<Result<boolean>>
-  listScheduledTaskRuns: (taskId: string, limit?: number) => Promise<Result<ScheduledTaskRun[]>>
-  loadScheduledTaskRunTranscript: (
-    runId: string
-  ) => Promise<Result<Nullable<ScheduledTaskRunTranscript>>>
-  generateScheduleRule: (input: GenerateScheduleRuleInput) => Promise<Result<GeneratedScheduleRule>>
-  onScheduledTasksChanged: (cb: (event: ScheduledTasksChangedEvent) => void) => () => void
 
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
   listMemoryScopes: () => Promise<Result<MemoryScopeSummary[]>>
@@ -629,19 +606,6 @@ export interface RendererIpcApi {
   }
   hooks: RendererIpcMethodPick<
     'listVelarHookEvents' | 'invokeVelarHookCommand' | 'onGuideCommand' | 'submitGuideResult'
-  >
-  scheduler: RendererIpcMethodPick<
-    | 'listScheduledTasks'
-    | 'getScheduledTask'
-    | 'createScheduledTask'
-    | 'updateScheduledTask'
-    | 'deleteScheduledTask'
-    | 'runScheduledTaskNow'
-    | 'terminateScheduledTaskRun'
-    | 'listScheduledTaskRuns'
-    | 'loadScheduledTaskRunTranscript'
-    | 'generateScheduleRule'
-    | 'onScheduledTasksChanged'
   >
   desktop: RendererIpcMethodPick<'getDesktopSpaceOverview'>
   system: RendererIpcMethodPick<

@@ -278,21 +278,6 @@ export const rendererIpc = {
     onGuideCommand: (listener) => onIpc(IpcChannel.Onboarding_GuideCommand, listener),
     submitGuideResult: (result) => invokeIpc(IpcChannel.Onboarding_GuideResult, result),
   },
-  scheduler: {
-    listScheduledTasks: () => invokeIpc(IpcChannel.Scheduler_ListTasks),
-    getScheduledTask: (id) => invokeIpc(IpcChannel.Scheduler_GetTask, id),
-    createScheduledTask: (input) => invokeIpc(IpcChannel.Scheduler_CreateTask, input),
-    updateScheduledTask: (input) => invokeIpc(IpcChannel.Scheduler_UpdateTask, input),
-    deleteScheduledTask: (id) => invokeIpc(IpcChannel.Scheduler_DeleteTask, id),
-    runScheduledTaskNow: (id) => invokeIpc(IpcChannel.Scheduler_RunNow, id),
-    terminateScheduledTaskRun: (id) => invokeIpc(IpcChannel.Scheduler_TerminateRun, id),
-    listScheduledTaskRuns: (taskId, limit?) =>
-      invokeIpc(IpcChannel.Scheduler_ListRuns, taskId, limit),
-    loadScheduledTaskRunTranscript: (runId) =>
-      invokeIpc(IpcChannel.Scheduler_LoadRunTranscript, runId),
-    generateScheduleRule: (input) => invokeIpc(IpcChannel.Scheduler_GenerateRule, input),
-    onScheduledTasksChanged: (listener) => onIpc(IpcChannel.Scheduler_TasksChanged, listener),
-  },
   settings: {
     getSystemConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.SYSTEM) as Promise<Result<SystemConfig>>,

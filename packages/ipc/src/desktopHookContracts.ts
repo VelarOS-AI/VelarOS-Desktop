@@ -6,7 +6,6 @@ import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts
 
 import type { AgentEngineId } from './desktopAgentEngineContracts'
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
-import type { ScheduledTaskSchedule } from './desktopScheduledTaskContracts'
 
 export type VelarHookEventKind =
   | 'chat.send.accepted'
@@ -110,7 +109,7 @@ export interface VelarHookSendTaskConfig {
   executionModes?: ExecutionModeId[]
 }
 
-/** hook 发送携带的图片输入;与 SerializedImageAttachment 同构(types 模块不反向依赖 index 聚合,先例同 scheduledTask)。 */
+/** hook 发送携带的图片输入;与 SerializedImageAttachment 同构(types 模块不反向依赖 index 聚合)。 */
 export interface VelarHookSerializedImageAttachment {
   id: string
   kind: 'image'
@@ -260,7 +259,7 @@ export interface VelarHookResolveConfirmationCommand extends VelarHookBaseComman
   /**
    * 内嵌 user-action-card 的点选结果(可选),等价前端点卡片上的具体动作按钮。
    * 只传 approved 对「读卡结果决定语义」的工具不够——如 proposal_review 要求
-   * actionKind==='acknowledge' 才算批准、scheduled-task 提案卡点确认才建任务;
+   * actionKind==='acknowledge' 才算批准;
    * headless 驱动(自驱测试/无人值守)不带该字段时这类卡会被判为退回。
    */
   cardResults?: Array<{

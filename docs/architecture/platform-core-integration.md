@@ -100,12 +100,12 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 - 外部引擎：去掉旧 span 记录；项目符号查询扩展工具暂不提供，入口保留；Codex app-server 的进程树终止改用 core 平台命令描述。
 - 旧代码已删除：`src/main/kernel`、`src/main/tools`、`src/main/agent`，各 Mod 与插件的主进程部分（`src/mods/*/main`、`manifest.ts`、根 `index.ts` 与 Mod 目录/注册表），构建期 Mod 组合的主进程部分，随包技能 `resources/skills` 与 Mod 发布清单 `resources/mods`，以及只为它们存在的检查脚本、打包脚本、测试（含只测旧 `@velaros-ai/browser` 包的测试）和类型分区。主进程只剩 `src/main/platform`；`src/mods/*` 与 `src/plugins/*` 只剩渲染层与身份常量，前端改造时一起处理。
 - **技能体系与 Mod 体系之后重新设计**，不按旧实现恢复。旧设计文档（`docs/mod-architecture-blueprint.md`、`mod-integration-guide.md`、`desktop-agent-mod-wiring.md`、`mod-registry-settings-organization.md`）加了状态说明，只作重新设计时的参考；旧实现与随包技能文本可从删除前的提交取回。
-- IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（现剩 35 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
+- IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（现剩 24 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
 - 渲染层：
   - 协议与聊天辅助：`@velaros-ai/agent/protocol`、`chat-stream` 的导入全部改为 `@velaros/ipc/protocol`，渲染侧流消费器 `ChatStreamConsumer` 与执行模式归一化一并收进协议；目标卡的视图模型类型取自 ui 的会话卡片内容；工具参数原样保存，工具结果只做 `serializeToolResult` 序列化（主进程历史仍以它存储、去重），不再按旧回放档位裁剪。
   - 上下文用量表：去掉渲染层的本地估算。主进程收到 Platform 的 `usage` 事件时发出 `context-usage-estimate`（来源 `provider-usage`：分子是供应方报告的请求输入 token，分母是模型驱动的输入上限），用量表只显示这份数字，还没有请求时不显示。
   - 退役包：浏览器契约改用 `@velaros-ai/velaros/browser/contracts`，地址栏、截图选项与合成边界改用 `browser/renderer` 的 `browserAddress`、`browserScreenshotPolicy`、`browserComposition`（Provider 是实例方法，按方法调用）；html 制品改用 `@velaros-ai/ui/html-artifacts`。当前 Platform 没有对应物的数据形状（项目命令与 git、后台任务与命令输出、浏览器配方与站点产物、旧记忆树快照）收进 `@velaros/ipc` 的领域契约文件，服务于尚未接回的休眠界面。
-  - 休眠界面：浏览器配方、定时任务等界面还在，调用已断开的通道会失败。它们按领域接回或删除。
+  - 休眠界面：浏览器配方等界面还在，调用已断开的通道会失败。它们按领域接回或删除。
 - Mod 与技能界面下线（两套体系重新设计）：
   - 删除：Mods 管理页与账户菜单入口、外部 Mod 页、Mod 外壳贡献（T1 卡片、沙箱框、原生模块、插槽、打开面板意图、Mod 工具卡）、Mod 智能体侧栏与它专用的 agent surface 会话、声明式 Mod 设置分区、技能列表与市场与预览、输入区的技能选择（草稿、队列、发送合同、Hook `send --skills` 里的 `selectedSkillIds`）、个人页「让 Agent 反馈问题」（依赖问题反馈技能）、定时任务的「从 Skill 导入」、新手引导里进 Mods 页的三步、Hook 的 `mod_op` 命令与 CLI 的 `mod` 子命令；22 条 IPC 通道及其契约（`desktopSkillContracts`、`desktopModMarketContracts`、`desktopModShellContracts`、协议里的 `mods.ts`、`types/skill.ts` 与 product-surface 契约），以及只为它们存在的存储路径与文案。
   - 官方功能的界面（页面、工作区舞台、设置分区、会话卡片、提示特性、浏览器面）改按 `src/mods/identityCatalog.ts` 的 `isDesktopModConnected` 判定：某个领域接回当前 Platform 后把它的身份加进名单，界面才出现。目前名单里有 Project 与 Memory。
@@ -128,6 +128,7 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
   - 外部 Agent（ChatGPT 网页桥）：渲染层的桥（`src/plugins/chatgpt`，早已没有挂载点）、4 条 `ExternalAgent_*` 通道、桥协议（`protocol/external-agent-bridge.ts`）与契约，`chatgpt` 资源插件的身份、目录描述、解析器与打包脚本（含开发态扩展热更新），设备恢复令牌路径与 20 条文案删除；`src/plugins` 目录与它的路径别名一并删除。用户数据目录里已存的恢复令牌文件不动。
   - 语音输入：本机 whisper 转写服务与 `System_TranscribeLocalSpeech`，麦克风权限的 3 条通道、权限页的麦克风一行与主进程的麦克风请求，`whisper` 资源插件的身份、目录描述、解析器与打包脚本，Info.plist 的麦克风用途说明与 5 条文案删除；应用自己的渲染层不再放行 `media` 权限（只有录音用它）。输入框的麦克风按钮由 UI 包新增的 `features.voiceInput`（VelarOS-UI 9781514，默认开）关掉——没有 whisper 时它会退回浏览器语音识别，而 Electron 里没有语音服务，按钮只会报错。已装的 whisper 插件文件不动。
   - 标记任务（Agent 顺手登记的改进项）：`flagged-tasks` Mod（改进项页面、对话里的建议卡与状态镜像，早已不在任何贡献名单里）、9 条 `Chat_FlaggedTask*` 通道与契约、页面 id、架构检查里「标记任务代码不得回流宿主」的守卫与 32 条文案删除。旧会话里存着的 `flagged-task` 对话块照旧能读（渲染为空），它的数据类型与投影随聊天展示按 ScriptAct 重做时一起处理。
+  - 定时任务：`scheduled-tasks` Mod（定时任务页、任务编辑框、运行记录与回放、对话里的定时任务提案卡，同样早已不在贡献名单里）、11 条 `Scheduler_*` 通道与契约、运行记录与执行账本的存储路径、页面 id、预览窗口对定时任务会话的排除、引导锚点、架构检查里「定时任务页不得占用 /tasks」的约束与 81 条文案删除；只有它用的 `useObjectUrl` 一并删除。数据目录里的 `scheduled-task-runs/`、`scheduled-task-ledgers/` 不动。旧会话里的 `scheduled-task-proposal` 对话块与 `flagged-task` 同样保留读取。`src/devtools/agent-lab` 里还有定时任务的验收用例，随测试台按当前 agent-lab 重写时删除。
 - 数据：初始迁移里的记忆树建表 SQL 逐字取自当年执行的 memory 0.4.6，保证新装与老用户的 v1 迁移一致。
 - 验证：node-core、node-shell、node-bootstrap、node-agent-engines、node-tests-core 类型分区通过，node-tests-runtime 除 agent-lab 测试台外通过；类型分区门、IPC 风险分级、脚本规范与根命令合同通过；devFast 主进程构建通过；临时数据目录启动收到成功标记并以 0 退出。顺带修复主窗口 closed 回调读取已销毁的 webContents 抛出异常、开发态弹框导致退出挂起的问题。渲染层改完后：web-app、web-tests-chat、web-tests-settings 分区 0 错误；渲染层与 devtools 维护测试 80 个文件全过；`electron-vite build` 通过；`check:renderer-agent`、`check:project-prompts`（含真实 HTTP 流用例，顺带核对上下文估算）转绿；以调试端口启动开发版，经 CDP 截图确认聊天页正常渲染。Mod 与技能界面下线后：全部类型分区通过（node-tests-runtime 仍只有 agent-lab）；渲染层维护测试逐文件全过；主进程维护测试除下列已知项外全过；脚本层测试与会话测试全过（`stream-delivery` 把 `@velaros/ipc/protocol` 也映射到源码，原先因外部解析到陈旧 dist 而失败）；`check:architecture` 只剩下列已知项，`check:dead-exports` 仍是 67 条；`check:ipc-risk`、`check:renderer-agent`、`check:project-prompts`、类型分区门、`electron-vite build`、启动冒烟通过；CDP 截图聊天页正常，Mod 列表与技能列表的调用失败消失，空间岛重新列出系统与项目空间。
 - 已知仍红（断开前就如此，不是本轮引入）：
@@ -142,7 +143,6 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 | --- | --- | --- |
 | `platform/index.ts` 与外围 bootstrap | Electron 启动、窗口和应用服务 | 将宿主启动设施按职责迁入新根 |
 | `chat/` 与产品流存储 | IPC、外部引擎派发、renderer 和会话恢复 | 定型产品 DTO 与运行事件边界，迁入对应业务域 |
-| 定时任务 | 渲染层对应页面（主进程实现已删除） | 按当前 Runtime 重新实现并验证取消、关闭和持久恢复 |
 | 产品模型配置与旧模型包调用 | 设置、模型验证、辅助模型任务、provider adapter | 按当前 Model 契约迁移消费者 |
 | 领域能力 | browser、project、system、office、memory 等（主进程实现已删除，渲染层保留） | 用当前 Platform（`@velaros-ai/velaros`）逐域接回 |
 | 技能与 Mod | 无（主进程实现与界面均已删除） | 重新设计，不按旧实现恢复 |

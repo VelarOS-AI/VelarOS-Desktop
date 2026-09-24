@@ -15,7 +15,7 @@ import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
  * 转写与麦克风三项沿用包内的空实现。
  *
  * 依赖 CloudAccountProvider + GlobalMessageProvider 均在上层——故按工具渲染能力面的同款
- * 「渲染边界就近挂载」先例，在 composer 渲染面（`ChatSessionPaneSurface` / `ScheduledTaskComposerDialog`）就近包裹。
+ * 「渲染边界就近挂载」先例，在 composer 渲染面（`ChatSessionPaneSurface`）就近包裹。
  */
 export function DesktopConversationComposerPortProvider({
   children,

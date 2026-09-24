@@ -30,9 +30,6 @@ export interface StoragePathServiceApi {
   getDesktopRoutingManifestPath(market: 'cn' | 'global'): string
   getDatabasePath(): string
   getFileChangeSnapshotPath(): string
-  getScheduledTaskRunsDir(): string
-  getScheduledTaskRunTranscriptPath(runId: string): string
-  getScheduledTaskLedgerPath(taskId: string): string
   getVelarOSSharedResourcesDir(): string
   getAgentsDir(): string
   getKernelModuleStateDatabasePath(moduleId: string): string
@@ -143,30 +140,6 @@ class StoragePathService implements StoragePathServiceApi {
   public getExecutionRecordsPath(): string {
     const directory = this.ensureDir(join(this.getRootDir(), StoragePaths.EXECUTION_DIR))
     return join(directory, StoragePaths.EXECUTION_RECORDS_FILE)
-  }
-
-  /** 定时任务运行 transcript 目录（每个 runId 一个 JSON 文件）。 */
-  public getScheduledTaskRunsDir(): string {
-    return this.ensureDir(join(this.getRootDir(), StoragePaths.SCHEDULED_TASK_RUNS_DIR))
-  }
-
-  /** 单次定时任务运行 transcript 的文件路径。runId 已是 UUID，无需再清洗。 */
-  public getScheduledTaskRunTranscriptPath(runId: string): string {
-    return join(this.getScheduledTaskRunsDir(), `${runId}.json`)
-  }
-
-  /** 定时任务执行账本目录（每个 taskId 一个子目录）。 */
-  private getScheduledTaskLedgersDir(): string {
-    return this.ensureDir(join(this.getRootDir(), StoragePaths.SCHEDULED_TASK_LEDGERS_DIR))
-  }
-
-  /** 单个定时任务的执行账本路径。 */
-  public getScheduledTaskLedgerPath(taskId: string): string {
-    return join(
-      this.getScheduledTaskLedgersDir(),
-      getSafeStorageSegment(taskId, 'task'),
-      'memory.md'
-    )
   }
 
   /** 当前系统用户下供全部 VelarOS 产品复用的资源安装根（结构 <resource-id>/<pkg>）。 */

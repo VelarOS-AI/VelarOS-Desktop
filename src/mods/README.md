@@ -42,10 +42,10 @@ Mod 是轻量、可组合、用户可自定义的有限能力单元，只能进�
 8. `codeViewerPreviewRenderers` 等 renderer 扩展也必须由 Mod contribution 注册。文件
    查看器只消费注册表，不得静态识别 Office 或其他具体格式实现。
 
-当前官方 Mod：`system`、`project`、`browser`、`memory`、`office`、`scheduled-tasks`。
+当前官方 Mod：`system`、`project`、`browser`、`memory`、`office`。
 
 - 默认随包并首次启用：System、Project、Memory、Browser。
-- 默认从 Mod 市场按需下载：Office、Scheduled Tasks。
+- 默认从 Mod 市场按需下载：Office。
 
 开发引擎持久化模型与注册面属于 Host；Claude SDK、Codex SDK 与 ChatGPT 网页桥分别归属资源
 插件，由插件市场安装、启停并注册能力。资源型插件由插件目录和构建脚本共同定义；有产品代码的

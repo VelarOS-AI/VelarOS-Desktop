@@ -124,19 +124,6 @@ export enum IpcChannel {
    */
   Config_ChangedExternally = 'config:changed-externally',
 
-  // Scheduler（定时任务）
-  Scheduler_ListTasks = 'scheduler:list-tasks',
-  Scheduler_GetTask = 'scheduler:get-task',
-  Scheduler_CreateTask = 'scheduler:create-task',
-  Scheduler_UpdateTask = 'scheduler:update-task',
-  Scheduler_DeleteTask = 'scheduler:delete-task',
-  Scheduler_RunNow = 'scheduler:run-now',
-  Scheduler_TerminateRun = 'scheduler:terminate-run',
-  Scheduler_ListRuns = 'scheduler:list-runs',
-  Scheduler_LoadRunTranscript = 'scheduler:load-run-transcript',
-  Scheduler_GenerateRule = 'scheduler:generate-rule',
-  Scheduler_TasksChanged = 'scheduler:tasks-changed',
-
   // 长期记忆：设置页列出有记忆的作用域、看里面的条目、删一条。
   Memory_ListScopes = 'memory:list-scopes',
   Memory_ListEntries = 'memory:list-entries',

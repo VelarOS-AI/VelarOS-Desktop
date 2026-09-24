@@ -41,8 +41,6 @@ export const StoragePaths = {
    */
   CHAT_SESSION_ENGINE_DIR: 'engine',
   SANDBOX_WORKTREE_DIR: 'sandbox-worktrees',
-  SCHEDULED_TASK_RUNS_DIR: 'scheduled-task-runs',
-  SCHEDULED_TASK_LEDGERS_DIR: 'scheduled-task-ledgers',
   LANGUAGE_GRAMMARS_DIR: 'language-grammars',
   AGENTS_DIR: 'agents',
   /** Mod 自有用户数据；与可删除/替换的安装产物目录物理分离。 */

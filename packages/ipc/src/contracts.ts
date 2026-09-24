@@ -146,17 +146,9 @@ import type {
   DesktopSpaceOverview,
   DesktopUpdateChannel,
   DesktopUpdatePolicy,
-  GeneratedScheduleRule,
-  GenerateScheduleRuleInput,
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
-  ScheduledTask,
-  ScheduledTaskCreateInput,
-  ScheduledTaskRun,
-  ScheduledTaskRunTranscript,
-  ScheduledTasksChangedEvent,
-  ScheduledTaskUpdateInput,
   ScreenRecordingPermissionStatus,
   SystemBackgroundTasksChangedEvent,
   SystemLocalAttachmentFileRequest,
@@ -446,32 +438,6 @@ export type IpcRequestContracts = {
     Result<ModSettingsValuesByMod>
   >
 
-  [IpcChannel.Scheduler_ListTasks]: IpcRequestContract<void, Result<ScheduledTask[]>>
-  [IpcChannel.Scheduler_GetTask]: IpcRequestContract<string, Result<ScheduledTask>>
-  [IpcChannel.Scheduler_CreateTask]: IpcRequestContract<
-    ScheduledTaskCreateInput,
-    Result<ScheduledTask>
-  >
-  [IpcChannel.Scheduler_UpdateTask]: IpcRequestContract<
-    ScheduledTaskUpdateInput,
-    Result<ScheduledTask>
-  >
-  [IpcChannel.Scheduler_DeleteTask]: IpcRequestContract<string, Result<void>>
-  [IpcChannel.Scheduler_RunNow]: IpcRequestContract<string, Result<ScheduledTaskRun>>
-  [IpcChannel.Scheduler_TerminateRun]: IpcRequestContract<string, Result<boolean>>
-  [IpcChannel.Scheduler_ListRuns]: IpcRequestContract<
-    [taskId: string, limit?: number],
-    Result<ScheduledTaskRun[]>
-  >
-  [IpcChannel.Scheduler_LoadRunTranscript]: IpcRequestContract<
-    string,
-    Result<Nullable<ScheduledTaskRunTranscript>>
-  >
-  [IpcChannel.Scheduler_GenerateRule]: IpcRequestContract<
-    GenerateScheduleRuleInput,
-    Result<GeneratedScheduleRule>
-  >
-
   [IpcChannel.Memory_ListScopes]: IpcRequestContract<void, Result<MemoryScopeSummary[]>>
   [IpcChannel.Memory_ListEntries]: IpcRequestContract<MemoryScopeRequest, Result<MemoryEntry[]>>
   [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<MemoryEntryRequest, Result<MemoryRemoved>>
@@ -713,7 +679,6 @@ export type IpcEventContracts = {
   [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
   [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_WorkingNotesChanged]: IpcEventContract<{ sessionId: string }>
-  [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
   [IpcChannel.Browser_SiteChanged]: IpcEventContract<DesktopBrowserSiteChangedEvent>
   [IpcChannel.Browser_ViewportChanged]: IpcEventContract<DesktopBrowserViewportChangedEvent>
   [IpcChannel.Project_RootsChanged]: IpcEventContract<DesktopProjectRootsChangedEvent>

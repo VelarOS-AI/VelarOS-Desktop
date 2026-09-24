@@ -24,17 +24,6 @@
     "Project_RestoreCheckpoint",
     "Project_RestoreCheckpointPaths",
     "Project_RestoreFileChange",
-    "Project_RollbackFileChange",
-    "Scheduler_CreateTask",
-    "Scheduler_DeleteTask",
-    "Scheduler_GenerateRule",
-    "Scheduler_GetTask",
-    "Scheduler_ListRuns",
-    "Scheduler_ListTasks",
-    "Scheduler_LoadRunTranscript",
-    "Scheduler_RunNow",
-    "Scheduler_TasksChanged",
-    "Scheduler_TerminateRun",
-    "Scheduler_UpdateTask"
+    "Project_RollbackFileChange"
   ]
 }

@@ -69,9 +69,7 @@ const RENDERER_IPC_GROUP_NAMES = new Set([
   'desktop',
   'hooks',
   'project',
-  'scheduler',
   'settings',
-  'skill',
   'system',
 ])
 const FILE_PERSISTENCE_HELPER_FILE = resolve(ROOT_DIR, 'packages/core/src/utils/FilePersistence.ts')
