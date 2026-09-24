@@ -38,6 +38,8 @@ import type {
   ChatWorkerThread,
 } from '@hooks/chat/runtime/models/chatTypes'
 
+import { foldScriptNarrations, projectScriptExecutionBlockForUi } from './scriptExecutionProjection'
+
 /**
  * 域：**宿主会话模型 ⇄ 会话 UI 包契约**的唯一转换层（跨层接缝）。
  *
@@ -355,6 +357,8 @@ function projectProductConversationBlockForUi(
           space: projectFlaggedTaskSpaceForConversationUi(block.suggestion.space),
         },
       }
+    case 'script-execution':
+      return projectScriptExecutionBlockForUi(block)
     case 'text':
     case 'thinking':
     case 'html-artifact':
@@ -390,13 +394,20 @@ export function projectProductConversationMessageForUi(
 function buildConversationMessageForUi(
   message: ProductConversationMessage
 ): ConversationChatMessage {
+  const { folded, narrations } = foldScriptNarrations(message.blocks)
   return {
     id: message.id,
     role: message.role,
     conversationKind: projectConversationMessageKind(message.conversationKind),
     runId: message.runId,
     turnId: message.turnId,
-    blocks: message.blocks.map(projectProductConversationBlockForUi),
+    blocks: message.blocks
+      .filter((block) => !folded.has(block))
+      .map((block) =>
+        block.type === 'script-execution'
+          ? projectScriptExecutionBlockForUi(block, narrations.get(block))
+          : projectProductConversationBlockForUi(block)
+      ),
     attachments: message.attachments,
     browserElementSelections: message.browserElementSelections,
     serialized: message.serialized,

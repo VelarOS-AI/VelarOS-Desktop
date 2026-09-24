@@ -238,26 +238,22 @@ test(
         (event) => event.kind === 'conversation-text' && event.payload.phase === 'accepted'
       )
     )
-    const records = f.events.filter((event) => event.kind === 'conversation-execution')
+    const scripts = f.events.filter((event) => event.kind === 'conversation-script')
+    const calls = scripts.flatMap((event) => event.payload.calls)
     assert(
-      records.some(
-        (event) =>
-          event.payload.summary.moduleId === 'velaros:project' &&
-          event.payload.summary.operation === 'edit' &&
-          event.payload.summary.status === 'succeeded'
+      calls.some(
+        (call) =>
+          call.moduleId === 'velaros:project' &&
+          call.operation === 'edit' &&
+          call.status === 'succeeded'
       )
     )
-    assert(
-      records.some(
-        (event) =>
-          event.payload.summary.moduleId === 'velaros:shell' &&
-          event.payload.summary.status === 'succeeded'
-      )
-    )
+    assert(calls.some((call) => call.moduleId === 'velaros:shell' && call.status === 'succeeded'))
+    assert(scripts.some((event) => event.payload.status === 'succeeded' && event.payload.source))
     assert.equal(
-      new Set(records.map((event) => event.payload.id)).size,
-      records.length,
-      'unchanged receipts are delivered once'
+      new Set(scripts.map((event) => JSON.stringify(event.payload))).size,
+      scripts.length,
+      'unchanged script cards are delivered once'
     )
     const { createRuntime } = await import('@velaros-ai/velaros')
     const historyRuntime = await createRuntime({
@@ -470,7 +466,7 @@ test('a failed state before the first model turn never confirms input admission'
   const f = await fixture(t, async function* () {}, {
     open: async () => ({
       session: {
-        trace: async () => ({ invocations: [] }),
+        trace: async () => ({ executions: [], invocations: [], records: [] }),
         context: { inspect: async () => ({ cursor: 1, protected: [{}] }) },
         async *submit() {
           yield { type: 'error', runId: 'failed', message: 'context unavailable' }
@@ -507,7 +503,7 @@ test('every run end notifies settled listeners, whether it succeeded or failed',
   const failing = await fixture(t, async function* () {}, {
     open: async () => ({
       session: {
-        trace: async () => ({ invocations: [] }),
+        trace: async () => ({ executions: [], invocations: [], records: [] }),
         context: { inspect: async () => ({ cursor: 1, protected: [{}] }) },
         async *submit() {
           yield { type: 'error', runId: 'failed', message: 'context unavailable' }
@@ -533,7 +529,7 @@ test('Desktop admits on the input receipt and cancellation uses retained identit
   const f = await fixture(t, async function* () {}, {
     open: async () => ({
       session: {
-        trace: async () => ({ invocations: [] }),
+        trace: async () => ({ executions: [], invocations: [], records: [] }),
         context: { inspect: async () => ({ cursor: 1, protected: [{}] }) },
         inspect: async () => ({ pending: [] }),
         cancel() {},
@@ -811,7 +807,7 @@ test('Desktop reads queued and retained input state from Platform archival ident
   const f = await fixture(t, async function* () {}, {
     open: async () => ({
       session: {
-        trace: async () => ({ invocations: [] }),
+        trace: async () => ({ executions: [], invocations: [], records: [] }),
         context: { inspect: async () => ({ protected: [{}] }) },
         inspect: async () => ({ pending: [] }),
         cancel() {},
@@ -867,9 +863,27 @@ test('Desktop refreshes late receipts before close and preserves unknown effects
           observed.push(turnId)
           return {
             gaps: [],
+            records: [],
+            runId: 'run',
+            turnId,
+            // 这段执行是第一回合派发的；收尾时调用已取消，但外部效果仍未知
+            executions:
+              turnId === 'one'
+                ? [
+                    {
+                      executionId: 'execution',
+                      position: 0,
+                      status: final ? 'unknown' : 'running',
+                      failure: null,
+                      source: '',
+                      sourceTruncated: false,
+                    },
+                  ]
+                : [],
             invocations: [
               {
                 id: 'call',
+                executionId: 'execution',
                 summary: {
                   moduleId: 'velaros:shell',
                   operation: 'run',
@@ -905,13 +919,18 @@ test('Desktop refreshes late receipts before close and preserves unknown effects
   const run = f.runtime.resolve('session').submit({}, request(f.workspace))
   await run.accepted
   await run.completed
-  const records = f.events.filter((event) => event.kind === 'conversation-execution')
+  // 没有 program 事件的执行也单独成卡；收尾追踪读到调用已取消、效果仍未知，卡片提示先核对。
+  const scripts = f.events.filter((event) => event.kind === 'conversation-script')
   assert.deepEqual(
-    records.map((event) => event.payload.summary.status),
-    ['pending', 'cancelled']
+    scripts.map((event) => [event.payload.status, event.payload.calls[0]?.status]),
+    [
+      ['running', 'pending'],
+      ['failed', 'cancelled'],
+    ]
   )
-  assert.equal(records[0].payload.id, records[1].payload.id)
-  assert(records.every((event) => event.payload.summary.effect === 'unknown'))
+  assert.match(scripts.at(-1).payload.error, /外部效果未知/)
+  assert.equal(new Set(scripts.map((event) => event.payload.id)).size, 1)
+  assert(scripts.every((event) => event.payload.calls[0]?.effect === 'unknown'))
   assert.deepEqual(observed, ['one', 'one', 'two', 'one', 'two'])
   assert.equal(closed, true)
   assert.equal(f.events.at(-1).payload.kind, 'aborted')
@@ -1451,7 +1470,7 @@ for (const failingPhase of ['preview', 'rejected']) {
       open: async () => ({
         session: {
           id: 'session',
-          trace: async () => ({ invocations: [] }),
+          trace: async () => ({ executions: [], invocations: [], records: [] }),
           async *submit() {
             yield {
               type: 'input',

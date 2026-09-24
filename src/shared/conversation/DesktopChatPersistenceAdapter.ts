@@ -11,20 +11,24 @@ import type {
   ProductConversationMessage,
 } from './ProductConversation'
 
-const ProductConversationBlockTypes = new Set([
-  'text',
-  'thinking',
-  'tool-call',
-  'html-artifact',
-  'assistant-generated-file',
-  'assistant-source',
-  'capability-auto-approval',
-  'user-action-card',
-  'system-tool-install-suggestion',
-  'scheduled-task-proposal',
-  'flagged-task',
-  'project-auto-approval',
-])
+/** 产品消息允许的块类型，按块联合穷举：新增块忘了登记会编译不过，而不是在分页恢复时被拒。 */
+const ProductConversationBlockTypes = new Set(
+  Object.keys({
+    text: true,
+    thinking: true,
+    'tool-call': true,
+    'script-execution': true,
+    'html-artifact': true,
+    'assistant-generated-file': true,
+    'assistant-source': true,
+    'capability-auto-approval': true,
+    'user-action-card': true,
+    'system-tool-install-suggestion': true,
+    'scheduled-task-proposal': true,
+    'flagged-task': true,
+    'project-auto-approval': true,
+  } satisfies Record<ProductConversationContentBlock['type'], true>)
+)
 
 function isProductConversationContentBlock(
   value: unknown

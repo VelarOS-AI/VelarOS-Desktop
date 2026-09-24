@@ -29,7 +29,7 @@
 
 ## 当前主聊天的流形状
 
-当前 Platform 主聊天（`ConversationRuntime`）不发 `text-delta` / `reasoning` 增量。正文以 `conversation-text` 通知下发：`preview` 是 Platform 已拼好的整段预览，协议接纳后 `accepted` 以正式消息身份替换，`rejected` 撤回预览（`applyConversationTextToSession`，`src/renderer/src/hooks/chat/state/stream/chatStreamConversationState.ts`）；执行记录以 `conversation-execution` 通知下发，落成工具卡（还没结算的先显示为一段状态文字）。通知在起搏器里是结构事件：每帧应用一条，整段替换正文块。所以现在字符预算只作用在增量事件上（流协议 `chatStreamProtocol.bridgeAgentEvent` 仍支持），主聊天正文的上屏粒度是 Platform 的一次文本事件。
+当前 Platform 主聊天（`ConversationRuntime`）不发 `text-delta` / `reasoning` 增量。正文以 `conversation-text` 通知下发：`preview` 是 Platform 已拼好的整段预览，协议接纳后 `accepted` 以正式消息身份替换，`rejected` 撤回预览（`applyConversationTextToSession`，`src/renderer/src/hooks/chat/state/stream/chatStreamConversationState.ts`）；脚本执行以 `conversation-script` 通知下发：模型写 execute 声明时建卡（编写中），声明写完转为执行中并带上源码；回合追踪的执行摘要（Platform 的 `ActTurnTrace.executions`）按「本回合第几段 execute」对上卡片，补上状态、失败原因与调用明细，协议没通过的回合发 `discarded` 撤卡（`ConversationScriptBoard`，`src/main/application/runtime/ConversationScripts.ts`）；observe 不展示。上次停在运行中的会话恢复时，还在编写或执行中的卡按取消收掉。同一次运行的回合正文与脚本卡落在同一条助手消息里（`conversation:run:<runId>`），投影到界面时，回合里够短的旁白收进该回合第一张卡的标题（`scriptExecutionProjection.ts`）。通知在起搏器里是结构事件：每帧应用一条，整段替换正文块。所以现在字符预算只作用在增量事件上（流协议 `chatStreamProtocol.bridgeAgentEvent` 仍支持），主聊天正文的上屏粒度是 Platform 的一次文本事件。
 
 ## 界面层只渲染状态
 

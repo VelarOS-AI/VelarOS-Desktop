@@ -13,10 +13,11 @@ import {
   ConversationTextNotice,
   type ConversationTextProjection,
 } from '../../../shared/conversation/ConversationText'
-import { ConversationExecutionNotice } from '../../../shared/conversation/ConversationExecution'
+import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
 import { userFacingError } from '../../../shared/errors/UserFacingError'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
+import { ConversationScriptBoard } from './ConversationScripts'
 import { WorkspaceSession } from './WorkspaceSession'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import {
@@ -431,8 +432,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const sink = this.options.stream(window, request.sessionId, (error) =>
       run.controller.abort(error)
     )
-    const turns = new Set<string>()
-    const executions = new Map<string, string>()
+    // 回合 → 所属运行；回合边界与收尾按它读追踪。
+    const turns = new Map<string, string>()
+    const delivered = new Map<string, string>()
+    const scripts = new ConversationScriptBoard((payload) =>
+      sink.handleEvent({ type: 'notice', kind: ConversationScriptNotice, payload })
+    )
     let lastTurn: string | undefined
     let admitted = false
     let failure: unknown
@@ -480,11 +485,23 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           signal.throwIfAborted()
         }
         if (event.type === 'turn' && !turns.has(event.turnId)) {
-          if (lastTurn) await this.projectTrace(sink, run, lastTurn, executions, false)
-          turns.add(event.turnId)
+          if (lastTurn)
+            await this.projectTrace(
+              sink,
+              run,
+              turns.get(lastTurn)!,
+              lastTurn,
+              delivered,
+              scripts,
+              false
+            )
+          turns.set(event.turnId, event.runId)
           lastTurn = event.turnId
-          await this.projectTrace(sink, run, event.turnId, executions, false)
+          await this.projectTrace(sink, run, event.runId, event.turnId, delivered, scripts, false)
         }
+        // program 事件不带回合身份：它总属于最近开始的那个回合。
+        if (event.type === 'program' && lastTurn) scripts.program(lastTurn, event)
+        if (event.type === 'rejected') scripts.reject(event.turnId)
         this.project(sink, run, event)
       }
       if (!admitted) {
@@ -501,7 +518,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       failure = AppError.from(error)
     } finally {
       try {
-        for (const turnId of turns) await this.projectTrace(sink, run, turnId, executions, true)
+        for (const [turnId, runId] of turns)
+          await this.projectTrace(sink, run, runId, turnId, delivered, scripts, true)
+        scripts.settle()
         if (run.projector) {
           const previous = run.projector.snapshot()
           this.projectText(sink, previous, run.projector.finish())
@@ -558,8 +577,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private async projectTrace(
     sink: ConversationStreamSink,
     run: ActiveConversationRun,
+    runId: string,
     turnId: string,
     delivered: Map<string, string>,
+    scripts: ConversationScriptBoard,
     final: boolean
   ): Promise<void> {
     const session = run.handle?.session
@@ -585,17 +606,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       if (final && trace.gaps?.length)
         this.text(sink, {
           id: `conversation:trace-gaps:${turnId}`,
+          runId,
+          turnId,
           phase: 'accepted',
           text: '部分执行证据缺失，当前记录可能不完整。',
         })
-      for (const invocation of trace.invocations) {
-        const id = `conversation:execution:${session.id}:${invocation.id}`
-        const payload = { id, summary: invocation.summary }
-        const fingerprint = JSON.stringify(payload)
-        if (delivered.get(id) === fingerprint) continue
-        sink.handleEvent({ type: 'notice', kind: ConversationExecutionNotice, payload })
-        delivered.set(id, fingerprint)
-      }
+      scripts.trace(trace)
     } catch (error) {
       Log.tag('ConversationTrace').warn('执行记录读取失败', {
         turnId,
@@ -604,6 +620,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       if (final)
         this.text(sink, {
           id: `conversation:trace-error:${turnId}`,
+          runId,
+          turnId,
           phase: 'accepted',
           text: '部分执行记录暂时无法读取。',
         })
@@ -694,20 +712,26 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const prior = previous.runs[runId]
       if (
         prior?.preview &&
+        prior.turnId &&
         (!current.preview || current.turnId !== prior.turnId) &&
         !current.messages.some((message) => message.turnId === prior.turnId)
       )
         this.text(sink, {
           id: `conversation:${runId}:${prior.turnId}`,
+          runId,
+          turnId: prior.turnId,
           phase: 'rejected',
           text: '',
         })
       if (
         current.preview &&
+        current.turnId &&
         (current.preview !== prior?.preview || current.turnId !== prior?.turnId)
       )
         this.text(sink, {
           id: `conversation:${runId}:${current.turnId}`,
+          runId,
+          turnId: current.turnId,
           phase: 'preview',
           text: current.preview,
         })
@@ -715,6 +739,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         if (prior?.messages.some((item) => item.turnId === message.turnId)) continue
         this.text(sink, {
           id: `conversation:${runId}:${message.turnId}`,
+          runId,
+          turnId: message.turnId,
           phase: 'accepted',
           text: message.text,
         })

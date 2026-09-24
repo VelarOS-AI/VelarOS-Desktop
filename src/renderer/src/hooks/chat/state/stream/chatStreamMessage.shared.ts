@@ -2,7 +2,7 @@ import { isNonBlankString, last } from '@velaros-ai/core'
 
 import type { ChatMessage, ChatSession } from '@hooks/chat'
 
-import { genId } from '../session/chatSessionState'
+import { genId } from '../session/chatSessionFactories'
 
 type ChatMessageRunScope = Pick<ChatMessage, 'runId' | 'turnId'>
 

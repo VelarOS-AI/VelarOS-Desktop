@@ -1,5 +1,4 @@
 import type { StreamStatePayload } from '@velaros/ipc/protocol'
-import { isConversationPreviewId } from '@shared/conversation/ConversationText'
 
 import type { ChatSession } from '@hooks/chat'
 
@@ -18,6 +17,7 @@ import {
   applyUsageTelemetryState,
 } from './chatStreamProgressState'
 import { type ChatStreamSessionUpdateResult } from './chatStreamRuntime.shared'
+import { withoutConversationPreviews } from './chatStreamConversationState'
 
 function reduceStreamStateToSession(
   session: ChatSession,
@@ -68,7 +68,7 @@ function reduceStreamStateToSession(
 export function applyStreamStateToSession(session: ChatSession, payload: StreamStatePayload): ChatStreamSessionUpdateResult {
   const result = reduceStreamStateToSession(session, payload)
   if (payload.kind === 'done' || payload.kind === 'aborted' || payload.kind === 'error') {
-    result.session = { ...result.session, messages: result.session.messages.filter((message) => !isConversationPreviewId(message.id)) }
+    result.session = { ...result.session, messages: withoutConversationPreviews(result.session.messages) }
   }
   // 终态流帧可先于 worker 清理到达；停止中的可见终态由取消回执提交。
   if (session.runtime.status !== 'stopping') return result

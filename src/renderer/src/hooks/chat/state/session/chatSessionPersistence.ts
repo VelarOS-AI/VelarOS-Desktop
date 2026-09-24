@@ -46,7 +46,10 @@ import {
 } from '@shared/capabilities/DesktopCapabilityScopes'
 import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'
 import { DefaultSystemConfig } from '@shared/constants/config'
-import { isConversationPreviewId } from '@shared/conversation/ConversationText'
+import {
+  withSettledScripts,
+  withoutConversationPreviews,
+} from '../stream/chatStreamConversationState'
 import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import type {
   ProductConversationMessage as ChatMessage,
@@ -738,12 +741,14 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     stored.runtime?.status === 'running' ||
     stored.runtime?.status === 'stopping'
   const allMessages = sealStreamingHtmlArtifactBlocks(
-    (stored.messages ?? []).filter((message) => !isConversationPreviewId(message.id))
-  ).map((message) =>
-    interrupted && message.guidanceStatus === 'accepted'
-      ? { ...message, guidanceStatus: 'paused' as const }
-      : message
-  )
+    withoutConversationPreviews(stored.messages ?? [])
+  ).map((message) => {
+    if (!interrupted) return message
+    const settled = withSettledScripts(message)
+    return settled.guidanceStatus === 'accepted'
+      ? { ...settled, guidanceStatus: 'paused' as const }
+      : settled
+  })
   const totalCount = allMessages.length
   const storedMessagePaging = normalizeStoredMessagePaging(stored.messagePaging)
   const needsPaging = totalCount > getMessageFullLoadThreshold()

@@ -38,8 +38,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/ProductConversation.ts',
   // Desktop 将 ScriptAct 预览投影到已有聊天流的私有 notice，不属于 Platform 执行契约。
   'conversation/ConversationText.ts',
-  // Desktop 可靠流的执行卡片 notice 信封；摘要数据直接引用 Platform，shared 只存产品协议。
-  'conversation/ConversationExecution.ts',
+  // Desktop 可靠流的脚本执行卡 notice 信封；调用摘要直接引用 Platform，shared 只存产品协议。
+  'conversation/ConversationScript.ts',
   // 主进程与调试面共用的封存请求 notice，正文投影来自 Platform。
   'conversation/ConversationRequest.ts',
   'constants/brandIcon.ts',

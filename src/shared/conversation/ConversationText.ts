@@ -6,6 +6,9 @@ export const ConversationTextNotice = 'conversation-text'
 export interface ConversationTextProjection {
   /** 同一模型回合的稳定展示身份。 */
   id: string
+  /** 所属运行与模型回合；渲染层按运行把回合正文和脚本卡归进同一条助手消息。 */
+  runId: string
+  turnId: string
   /** preview 是 Platform 已拼接的完整预览；accepted 替换正文；rejected 撤回预览。 */
   phase: 'preview' | 'accepted' | 'rejected'
   /** 完整预览或已经被协议接受的完整正文。 */
@@ -18,12 +21,9 @@ export function isConversationTextProjection(value: unknown): value is Conversat
     isPlainObject(value) &&
     isString(value.id) &&
     value.id.startsWith('conversation:') &&
+    isString(value.runId) &&
+    isString(value.turnId) &&
     isString(value.text) &&
     ['preview', 'accepted', 'rejected'].includes(String(value.phase))
   )
-}
-
-/** 尚未被协议接受的预览不能作为重启后已完成的回答恢复。 */
-export function isConversationPreviewId(id: string): boolean {
-  return id.startsWith('conversation:') && id.endsWith(':preview')
 }

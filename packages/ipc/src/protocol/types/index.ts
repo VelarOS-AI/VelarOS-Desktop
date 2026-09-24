@@ -61,6 +61,41 @@ export interface TextBlock {
   type: 'text'
   text: string
   tone?: 'default' | 'error'
+  /** 运行消息里的正文段身份（`conversation:${runId}:${turnId}` 或固定提示的 id）；旧消息没有。 */
+  segmentId?: string
+  /** 所属模型回合；脚本卡按它找到本回合的说明文字。 */
+  turnId?: string
+  /** 尚未被协议接纳的预览；运行收尾与重启恢复时清掉。 */
+  preview?: boolean
+}
+
+/** 一次脚本执行里落定的能力调用。 */
+export interface ScriptExecutionCall {
+  /** 模块 id，如 `velaros:shell`。 */
+  module: string
+  operation: string
+  status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
+  effect: 'none' | 'committed' | 'partial' | 'unknown'
+  /** 有界参数原文（JSON 文本）。 */
+  input: string
+  /** 有界返回值或错误原文（JSON 文本）。 */
+  output: string
+  inputTruncated: boolean
+  outputTruncated: boolean
+}
+
+/** 一次 ScriptAct 脚本执行：模型一轮里的一个 execute 声明；标题与模块在展示时推出。 */
+export interface ScriptExecutionBlock {
+  type: 'script-execution'
+  /** 稳定身份，同一张卡的更新原位替换。 */
+  id: string
+  turnId: string
+  status: 'writing' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+  source: string
+  sourceTruncated: boolean
+  calls: ScriptExecutionCall[]
+  /** 脚本本身失败（导入、检查或运行错误）的原因。 */
+  error: Nullable<string>
 }
 
 export interface ThinkingBlock {
@@ -180,6 +215,7 @@ export type ContentBlock =
   | TextBlock
   | ThinkingBlock
   | ToolCallBlock
+  | ScriptExecutionBlock
   | HtmlArtifactBlock
   | AssistantGeneratedFileBlock
   | AssistantSourceBlock

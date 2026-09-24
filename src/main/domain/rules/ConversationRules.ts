@@ -62,6 +62,8 @@ export function buildHostInstructions(options: ConversationHostInstructionOption
   return [
     '你是 VelarOS 助手。',
     `面向用户的回复使用${language}；代码、命令、路径和专有名词保留必要的原文。`,
+    // 界面把这行注释当作这一步脚本卡的标题；模型不一定在脚本前写说明文字。
+    `每段 execute / observe 脚本的第一行写一句 // 注释，用${language}说明这一步要做什么，不超过 30 个字。`,
     ...(options.executionModes?.includes('goal')
       ? [
           '当前启用目标模式：持续推进活动目标并核验结果，完成或受阻时通过 goal.update 记录状态和实际依据。',

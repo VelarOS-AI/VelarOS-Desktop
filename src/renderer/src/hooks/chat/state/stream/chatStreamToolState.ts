@@ -1,10 +1,10 @@
 import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
 import { applyConversationRequestToSession } from './chatStreamConversationContext'
-import { ConversationExecutionNotice } from '@shared/conversation/ConversationExecution'
+import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import {
   applyConversationTextToSession,
-  applyConversationExecutionToSession,
+  applyConversationScriptToSession,
 } from './chatStreamConversationState'
 
 import type {
@@ -402,8 +402,8 @@ export function applyNoticeToSession(
 ): ChatSession {
   if (event.kind === ConversationRequestNotice)
     return applyConversationRequestToSession(session, event.payload)
-  if (event.kind === ConversationExecutionNotice)
-    return applyConversationExecutionToSession(session, event.payload)
+  if (event.kind === ConversationScriptNotice)
+    return applyConversationScriptToSession(session, event.payload)
   if (event.kind === ConversationTextNotice) return applyConversationTextToSession(session, event.payload)
   const productBlock = projectProductConversationNotice(event.kind, event.payload)
   if (productBlock) {

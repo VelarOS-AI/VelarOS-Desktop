@@ -10,54 +10,77 @@ import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 const project = (
   session: ReturnType<typeof createSession>,
   phase: 'preview' | 'accepted' | 'rejected',
-  text = ''
+  text = '',
+  turnId = 'turn-1'
 ) =>
   applyNoticeToSession(session, {
     type: 'notice',
     kind: ConversationTextNotice,
-    payload: { id: 'conversation:run:turn', phase, text },
+    payload: { id: `conversation:run-1:${turnId}`, runId: 'run-1', turnId, phase, text },
   })
+
+const texts = (session: ReturnType<typeof createSession>) =>
+  session.messages.flatMap((message) =>
+    message.blocks.map((block) => (block.type === 'text' ? block.text : block.type))
+  )
 
 void test('streamed previews replace atomically with the accepted answer and replay stays idempotent', () => {
   let session = project(createSession(), 'preview', 'Hello')
   session = project(session, 'preview', 'Hello world')
   assert.equal(session.messages.length, 1)
-  assert.deepEqual(
-    session.messages[0]?.blocks.map((block) => (block.type === 'text' ? block.text : '')),
-    ['Hello world']
-  )
+  assert.deepEqual(texts(session), ['Hello world'])
   session = project(session, 'accepted', 'Hello world!')
-  assert.equal(session.messages[0]?.id, 'conversation:run:turn')
+  assert.equal(session.messages[0]?.id, 'conversation:run:run-1')
+  assert.deepEqual(texts(session), ['Hello world!'])
   assert.deepEqual(project(session, 'accepted', 'Hello world!').messages, session.messages)
   assert.deepEqual(project(session, 'preview', 'late preview').messages, session.messages)
 })
 
-void test('protocol rejection removes only the preview and retains earlier accepted messages', () => {
+void test('every turn of one run lands in the same assistant message, in order', () => {
+  let session = project(createSession(), 'accepted', 'first', 'turn-1')
+  session = project(session, 'preview', 'second', 'turn-2')
+  session = project(session, 'accepted', 'second!', 'turn-2')
+  assert.equal(session.messages.length, 1)
+  assert.deepEqual(texts(session), ['first', 'second!'])
+})
+
+void test('protocol rejection removes only the preview and retains earlier accepted text', () => {
   const session = project(createSession(), 'preview', 'invalid candidate')
   assert.equal(project(session, 'rejected').messages.length, 0)
   const committed = project(session, 'accepted', 'valid answer')
   assert.deepEqual(project(committed, 'rejected').messages, committed.messages)
 })
 
-void test('interruption and startup remove unaccepted previews', () => {
-  const session = project(createSession(), 'preview', 'incomplete answer')
+void test('interruption and startup remove unaccepted previews but keep accepted turns', () => {
+  const session = project(
+    project(createSession(), 'accepted', 'kept', 'turn-1'),
+    'preview',
+    'incomplete answer',
+    'turn-2'
+  )
   const stopped = applyStreamStateToSession(session, {
     kind: 'aborted',
     message: 'stopped',
   }).session
-  assert.equal(stopped.messages.length, 0)
+  assert.deepEqual(texts(stopped), ['kept'])
   const restored = restoreSessionFromDisk({ ...session, executionModes: [], isStreaming: true })
-  assert.equal(restored.messages.length, 0)
+  assert.deepEqual(texts(restored), ['kept'])
+  const onlyPreview = project(createSession(), 'preview', 'incomplete')
+  assert.equal(
+    restoreSessionFromDisk({ ...onlyPreview, executionModes: [], isStreaming: true }).messages
+      .length,
+    0
+  )
 })
 
 void test('malformed platform notices cannot modify conversation messages', () => {
   const session = createSession()
-  assert.equal(
-    applyNoticeToSession(session, {
-      type: 'notice',
-      kind: ConversationTextNotice,
-      payload: { id: 'unrelated', phase: 'accepted', text: 'bad' },
-    }),
-    session
-  )
+  for (const payload of [
+    { id: 'unrelated', runId: 'run-1', turnId: 'turn-1', phase: 'accepted', text: 'bad' },
+    { id: 'conversation:run-1:turn-1', phase: 'accepted', text: 'no run identity' },
+  ])
+    assert.equal(
+      applyNoticeToSession(session, { type: 'notice', kind: ConversationTextNotice, payload }),
+      session
+    )
 })

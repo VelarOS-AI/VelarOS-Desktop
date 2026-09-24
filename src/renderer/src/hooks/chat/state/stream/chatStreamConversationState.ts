@@ -1,106 +1,181 @@
-import { isPlainObject, isString, optionalWhen } from '@velaros-ai/core'
-import type { ConversationExecutionProjection } from '@shared/conversation/ConversationExecution'
+import type { ScriptExecutionBlock, TextBlock } from '@velaros/ipc/protocol'
+import { isArray, isBoolean, isEmpty, isPlainObject, isString } from '@velaros-ai/core'
+import {
+  type ConversationScriptProjection,
+  ConversationScriptSourceMaxChars,
+} from '@shared/conversation/ConversationScript'
 import { isConversationTextProjection } from '@shared/conversation/ConversationText'
-import type { ChatSession } from '@hooks/chat'
+import type { ChatMessage, ChatSession } from '@hooks/chat'
 
-import { makeTextBlock } from '../session/chatSessionState'
 import { appendAssistantMessage, createAssistantMessage } from './chatStreamMessage.shared'
 
-/** 按模型回合更新可撤回预览，只有 accepted 正文使用正式消息身份。 */
-export function applyConversationTextToSession(session: ChatSession, payload: unknown): ChatSession {
-  if (!isConversationTextProjection(payload)) return session
-  const previewId = `${payload.id}:preview`
-  const preview = session.messages.find((message) => message.id === previewId)
-  const accepted = session.messages.find((message) => message.id === payload.id)
-  if (payload.phase === 'preview' && accepted) return session
-  const messages = session.messages.filter((message) => message.id !== previewId)
-  if (payload.phase === 'rejected') return { ...session, messages, updatedAt: Date.now() }
-  const text = payload.text
-  const id = payload.phase === 'accepted' ? payload.id : previewId
-  if (!text) return { ...session, messages, updatedAt: Date.now() }
-  const message = {
-    ...(preview ?? accepted ?? createAssistantMessage([])),
-    id,
-    blocks: [makeTextBlock(text)],
-  }
-  if (accepted)
-    return {
-      ...session,
-      messages: messages.map((item) => (item.id === id ? message : item)),
-      updatedAt: Date.now(),
-    }
-  return appendAssistantMessage({ ...session, messages }, message)
+type Block = ChatMessage['blocks'][number]
+
+const ScriptStatuses = ['writing', 'running', 'succeeded', 'failed', 'cancelled', 'discarded']
+const CallStatuses = ['pending', 'succeeded', 'failed', 'cancelled']
+const CallEffects = ['none', 'committed', 'partial', 'unknown']
+
+/** 一次运行的全部回合正文与脚本卡都在这一条助手消息里。 */
+function conversationRunMessageId(runId: string): string {
+  return `conversation:run:${runId}`
 }
 
-/** 同一调用在观察更新及恢复重放时原位替换，未结算记录使用明确的状态文字。 */
-export function applyConversationExecutionToSession(
+/** 回合正文：preview 原位更新，accepted 转为正式正文，rejected 撤回还没接纳的预览。 */
+export function applyConversationTextToSession(
   session: ChatSession,
   payload: unknown
 ): ChatSession {
-  if (!isConversationExecutionProjection(payload)) return session
-  const { id, summary: s } = payload
+  if (!isConversationTextProjection(payload)) return session
+  return updateRunMessage(session, payload.runId, (blocks) => {
+    const current = blocks.find(
+      (block): block is TextBlock => block.type === 'text' && block.segmentId === payload.id
+    )
+    const index = current ? blocks.indexOf(current) : -1
+    if (payload.phase === 'preview' && current && !current.preview) return blocks
+    if (payload.phase === 'rejected' || !payload.text)
+      return current?.preview ? blocks.filter((_, position) => position !== index) : blocks
+    const next: TextBlock = {
+      type: 'text',
+      text: payload.text,
+      segmentId: payload.id,
+      turnId: payload.turnId,
+    }
+    if (payload.phase === 'preview') next.preview = true
+    return current ? replaceAt(blocks, index, next) : [...blocks, next]
+  })
+}
+
+/** 脚本卡：同一张卡的编写、执行与结果按 id 原位替换，恢复重放幂等；被撤回的卡移除。 */
+export function applyConversationScriptToSession(
+  session: ChatSession,
+  payload: unknown
+): ChatSession {
+  if (!isConversationScriptProjection(payload)) return session
+  if (payload.status === 'discarded')
+    return updateRunMessage(session, payload.runId, (blocks) => {
+      const index = blocks.findIndex(
+        (item) => item.type === 'script-execution' && item.id === payload.id
+      )
+      return index < 0 ? blocks : blocks.filter((_, position) => position !== index)
+    })
+  const block: ScriptExecutionBlock = {
+    type: 'script-execution',
+    id: payload.id,
+    turnId: payload.turnId,
+    status: payload.status,
+    source: payload.source,
+    sourceTruncated: payload.sourceTruncated,
+    calls: payload.calls.map((call) => ({
+      module: call.moduleId,
+      operation: call.operation,
+      status: call.status,
+      effect: call.effect,
+      input: call.input,
+      output: call.output,
+      inputTruncated: call.inputTruncated,
+      outputTruncated: call.outputTruncated,
+    })),
+    error: payload.error,
+  }
+  return updateRunMessage(session, payload.runId, (blocks) => {
+    const index = blocks.findIndex(
+      (item) => item.type === 'script-execution' && item.id === payload.id
+    )
+    return index >= 0 ? replaceAt(blocks, index, block) : [...blocks, block]
+  })
+}
+
+/**
+ * 去掉还没被协议接纳的预览：运行消息里标了 preview 的正文块，以及旧版单独成条的预览消息；
+ * 块清空的消息整条去掉。运行收尾与重启恢复都经这里。
+ */
+export function withoutConversationPreviews(messages: ChatMessage[]): ChatMessage[] {
+  return messages.flatMap((message) => {
+    if (message.id.startsWith('conversation:') && message.id.endsWith(':preview')) return []
+    if (!message.blocks.some(isPreviewBlock)) return [message]
+    const blocks = message.blocks.filter((block) => !isPreviewBlock(block))
+    return isEmpty(blocks) ? [] : [{ ...message, blocks }]
+  })
+}
+
+/** 上次停在运行中的会话恢复时，编写中或执行中的脚本卡不会再有消息，按取消收掉。 */
+export function withSettledScripts(message: ChatMessage): ChatMessage {
+  if (!message.blocks.some(isUnsettledScript)) return message
+  return {
+    ...message,
+    blocks: message.blocks.map((block) =>
+      isUnsettledScript(block) ? { ...block, status: 'cancelled' } : block
+    ),
+  }
+}
+
+function isUnsettledScript(block: Block): block is ScriptExecutionBlock {
+  return block.type === 'script-execution' && ['writing', 'running'].includes(block.status)
+}
+
+function isPreviewBlock(block: Block): boolean {
+  return block.type === 'text' && !!block.preview
+}
+
+function updateRunMessage(
+  session: ChatSession,
+  runId: string,
+  update: (blocks: Block[]) => Block[]
+): ChatSession {
+  const id = conversationRunMessageId(runId)
   const existing = session.messages.find((message) => message.id === id)
-  const clipped = (text: string, truncated: boolean) =>
-    truncated ? `${text}\n（内容已截断）` : text
-  const input = clipped(s.input, s.inputTruncated)
-  const output = clipped(s.output, s.outputTruncated)
-  const effect = {
-    none: '无外部变更',
-    committed: '已提交变更',
-    partial: '部分变更',
-    unknown: '效果尚未确认',
-  }[s.effect]
-  const blocks: ChatSession['messages'][number]['blocks'] =
-    s.status === 'pending' || s.status === 'cancelled'
-      ? [
-          makeTextBlock(
-            `执行记录：${s.moduleId}.${s.operation}\n\n${s.status === 'pending' ? '尚无完成回执' : '已取消'} · ${effect}\n\n${input}\n\n${output}`
-          ),
-        ]
-      : [
-          {
-            type: 'tool-call',
-            toolCallId: id,
-            toolName: `${s.moduleId}.${s.operation}`,
-            args: { input },
-            result: { output, effect },
-            serializedResult: `${output}\n${effect}`,
-            isRunning: false,
-            error: optionalWhen(s.status === 'failed', output || '操作失败'),
-          },
-        ]
-  const message = { ...(existing ?? createAssistantMessage([])), id, blocks }
+  const blocks = update(existing?.blocks ?? [])
+  if (existing?.blocks === blocks) return session
+  if (existing && isEmpty(blocks))
+    return {
+      ...session,
+      messages: session.messages.filter((message) => message.id !== id),
+      updatedAt: Date.now(),
+    }
   if (existing)
     return {
       ...session,
-      messages: session.messages.map((item) => (item.id === id ? message : item)),
+      messages: session.messages.map((message) =>
+        message.id === id ? { ...message, blocks } : message
+      ),
       updatedAt: Date.now(),
     }
-  return appendAssistantMessage(session, message)
+  if (isEmpty(blocks)) return session
+  return appendAssistantMessage(session, { ...createAssistantMessage(blocks), id })
 }
 
-/** 只接受有完整状态和有界正文的执行展示，未知内容不能修改消息。 */
-function isConversationExecutionProjection(value: unknown): value is ConversationExecutionProjection {
+function replaceAt(blocks: Block[], index: number, block: Block): Block[] {
+  return blocks.map((item, position) => (position === index ? block : item))
+}
+
+/** 只接受形状完整、正文有界的脚本卡投影，未知内容不能修改消息。 */
+function isConversationScriptProjection(value: unknown): value is ConversationScriptProjection {
   if (
     !isPlainObject(value) ||
     !isString(value.id) ||
-    !value.id.startsWith('conversation:execution:') ||
-    !isPlainObject(value.summary)
+    !value.id.startsWith('conversation:script:') ||
+    !isString(value.runId) ||
+    !isString(value.turnId) ||
+    !ScriptStatuses.includes(String(value.status)) ||
+    !isString(value.source) ||
+    value.source.length > ConversationScriptSourceMaxChars ||
+    !isBoolean(value.sourceTruncated) ||
+    !(value.error === null || isString(value.error)) ||
+    !isArray(value.calls)
   )
     return false
-  const s = value.summary
-  return (
-    isString(s.moduleId) &&
-    isString(s.operation) &&
-    isString(s.status) &&
-    ['pending', 'succeeded', 'failed', 'cancelled'].includes(s.status) &&
-    isString(s.effect) &&
-    ['none', 'committed', 'partial', 'unknown'].includes(s.effect) &&
-    isString(s.input) &&
-    s.input.length <= 2000 &&
-    isString(s.output) &&
-    s.output.length <= 6000 &&
-    typeof s.inputTruncated === 'boolean' &&
-    typeof s.outputTruncated === 'boolean'
+  return value.calls.every(
+    (call) =>
+      isPlainObject(call) &&
+      isString(call.moduleId) &&
+      isString(call.operation) &&
+      CallStatuses.includes(String(call.status)) &&
+      CallEffects.includes(String(call.effect)) &&
+      isString(call.input) &&
+      call.input.length <= 2000 &&
+      isString(call.output) &&
+      call.output.length <= 6000 &&
+      isBoolean(call.inputTruncated) &&
+      isBoolean(call.outputTruncated)
   )
 }

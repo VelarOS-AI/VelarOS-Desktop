@@ -18,28 +18,30 @@ function request(index: number, messages = 'sealed provider request') {
   }
 }
 
-void test('projects saved Platform requests and execution evidence without changing session data', () => {
+void test('projects saved Platform requests and script cards without changing session data', () => {
+  const script = (id: string, status: string) => ({
+    type: 'script-execution',
+    id,
+    turnId: 'turn-1',
+    status,
+    source: '// 读取入口文件\nimport { project } from "velaros:project"',
+    sourceTruncated: false,
+    calls: [],
+    error: status === 'failed' ? '第 1 行：找不到模块' : null,
+  })
   const session = coerceChatHookSessionRecord({
     turnContexts: [request(0)],
     messages: [
       { id: 'user:1', role: 'user', blocks: [{ type: 'text', text: 'input' }] },
       {
-        id: 'conversation:execution:1',
+        id: 'conversation:run:run-1',
         role: 'assistant',
         timestamp: 2,
         blocks: [
-          {
-            type: 'tool-call',
-            toolName: 'project.read',
-            args: { path: 'a.ts' },
-            result: 'content',
-          },
+          script('conversation:script:run-1:turn-1:0', 'succeeded'),
+          { type: 'text', text: '完成' },
+          script('conversation:script:run-1:turn-1:1', 'failed'),
         ],
-      },
-      {
-        id: 'conversation:execution:2',
-        role: 'assistant',
-        blocks: [{ type: 'text', text: '取消；实际效果待核对' }],
       },
     ],
   })
@@ -49,8 +51,8 @@ void test('projects saved Platform requests and execution evidence without chang
   assert.equal(result.requestCount, 1)
   assert.deepEqual(result.requests, [request(0).requestSnapshot])
   assert.equal(result.executionCount, 2)
-  assert.equal(result.executions[0]?.id, 'conversation:execution:1')
-  assert.deepEqual(result.executions[1]?.blocks, [{ kind: 'text', text: '取消；实际效果待核对' }])
+  assert.equal(result.executions[0]?.id, 'conversation:script:run-1:turn-1:0')
+  assert.equal(result.executions[1]?.error, '第 1 行：找不到模块')
   assert.equal(JSON.stringify(session), original)
 })
 

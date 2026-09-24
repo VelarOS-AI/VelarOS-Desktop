@@ -157,13 +157,13 @@ function projectHookPlatformDebug(
   })
   const executions = session.messages.flatMap<Record<string, unknown> & { id: string }>(
     (message) => {
-      if (
-        !isPlainObject(message) ||
-        !isString(message.id) ||
-        !message.id.startsWith('conversation:execution:')
-      )
-        return []
-      return [{ id: message.id, ...compactHookTranscriptMessage(message) }]
+      if (!isPlainObject(message) || !isArray(message.blocks)) return []
+      return message.blocks.flatMap((block) => {
+        if (!isPlainObject(block) || block.type !== 'script-execution' || !isString(block.id))
+          return []
+        const projected = deepTruncateHookValue(block, options.full ? 32000 : 2000)
+        return isPlainObject(projected) ? [{ ...projected, id: block.id }] : []
+      })
     }
   )
   if (isEmpty(requests) && isEmpty(executions)) return null
