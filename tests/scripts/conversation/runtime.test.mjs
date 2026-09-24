@@ -1192,6 +1192,20 @@ test('goal mode with a message longer than the objective limit still runs and cl
   assert(long.startsWith(goal.objective))
 })
 
+test('a run paused for making no progress tells the user how to continue', { timeout: 60000 }, async (t) => {
+  const f = await fixture(t, async function* (input) {
+    // 每轮交同一段脚本、同样的输出：没有进展，满 9 步后暂停
+    yield { type: 'text', text: execute(input, "import {output} from 'velaros';output(1);") }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace, '反复试'))
+  await run.accepted
+  await run.completed
+  const last = f.events.at(-1).payload
+  assert.equal(last.kind, 'aborted')
+  assert.match(last.message, /连续 \d+ 步没有进展，已暂停；回复任意内容/)
+})
+
 test('a goal run the model ends without completing the goal says so instead of a bare failure', async (t) => {
   const f = await fixture(t, async function* (input) {
     yield { type: 'text', text: done(input) }

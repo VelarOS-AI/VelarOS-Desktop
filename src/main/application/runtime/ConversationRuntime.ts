@@ -31,7 +31,9 @@ import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import {
   buildHostInstructions,
   contextUsageFromProvider,
+  stalledMessage,
   terminalStatusMessage,
+  throttledMessage,
   toConversationInput,
 } from '../../domain/rules/ConversationRules'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
@@ -602,12 +604,17 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         executionId: request.sessionId,
       })
     else if (run.presentation?.status === 'completed') sink.handleExecutionState({ kind: 'done' })
-    else
+    else {
+      const notice = run.presentation?.notice
       sink.handleExecutionState({
         kind: 'aborted',
-        message: '任务等待新的输入。',
+        message:
+          notice?.kind === 'stalled'
+            ? stalledMessage(notice.repeatedSteps, run.locale)
+            : '任务等待新的输入。',
         executionId: request.sessionId,
       })
+    }
     await sink.flush()
   }
 
@@ -700,6 +707,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         break
       case 'answer':
         sink.handleExecutionState({ kind: 'phase', teamPhase: 'executing' })
+        break
+      case 'throttled':
+        sink.handleExecutionState({
+          kind: 'reconnecting',
+          attempt: 1,
+          message: throttledMessage(event.retryAfterMs, run.locale),
+        })
         break
       case 'state':
         if (event.status === 'thinking' || event.status === 'executing')
