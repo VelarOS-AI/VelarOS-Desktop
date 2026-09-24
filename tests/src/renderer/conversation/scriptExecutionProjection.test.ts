@@ -63,3 +63,11 @@ void test('cards without narration or comment leave the title to the interface a
   assert.deepEqual(projected.modules, ['velaros:shell', 'velaros:project'])
   assert.equal(projected.error, undefined)
 })
+
+void test('a narration written twice around the script appears once in the title', () => {
+  const line = '我先查看当前可用的交互能力。'
+  const narration = text('turn-1', `${line}  \n${line}  \n`)
+  const block = script('turn-1', 'await modules.list()')
+  const { narrations } = foldScriptNarrations([narration, block])
+  assert.equal(narrations.get(block), line)
+})

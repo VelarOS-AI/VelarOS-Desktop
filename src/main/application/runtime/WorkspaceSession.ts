@@ -21,8 +21,11 @@ interface WorkspaceSessionApi {
   openControl(options: ConversationControlOptions): Promise<ConversationWorkspaceHandle>
 }
 
-/** 每轮都会用到的模块：合同直接附进运行说明，模型不必先 list / describe；没挂载的由 Platform 忽略。 */
-const ResidentModules = ['velaros:project', 'velaros:shell']
+/**
+ * 每轮都会用到的模块：合同直接附进运行说明，模型不必先 list / describe；没挂载的由 Platform 忽略。
+ * 交互模块也常驻：向用户提问、给选项或表单是对话里的日常动作，现查用法会白跑几轮。
+ */
+const ResidentModules = ['velaros:project', 'velaros:shell', 'velaros:interaction']
 
 export class WorkspaceSession implements WorkspaceSessionApi {
   public constructor(

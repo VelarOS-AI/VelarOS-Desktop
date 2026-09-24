@@ -55,11 +55,13 @@ export function projectScriptExecutionBlockForUi(
   }
 }
 
-/** 标题按纯文本显示：去掉行内代码的反引号，折叠空白。 */
+/** 标题按纯文本显示：去掉行内代码的反引号，折叠空白；模型偶尔在脚本前后各写一遍同一句，只留一遍。 */
 function toTitleSentence(text: string): Nullable<string> {
   const plain = text.replace(/`([^`]+)`/gu, '$1').trim()
-  if (isBlank(plain) || plain.includes('\n\n') || plain.length > NarrationTitleMaxChars) return null
-  return plain.replace(/\s+/gu, ' ')
+  if (isBlank(plain) || plain.includes('\n\n')) return null
+  const lines = new Set(plain.split('\n').map((line) => line.replace(/\s+/gu, ' ').trim()))
+  const sentence = [...lines].filter(Boolean).join(' ')
+  return sentence.length > NarrationTitleMaxChars ? null : sentence
 }
 
 function readLeadingComment(source: string): Nullable<string> {
