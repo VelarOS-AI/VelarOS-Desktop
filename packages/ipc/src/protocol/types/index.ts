@@ -43,7 +43,6 @@ import type {
 import type { ChatMessageTurnContext, ContextDeltaReceipt } from './turnContext'
 
 export * from './agent'
-export * from './agentWorkflow'
 export * from './chatRuntime'
 export * from './contextUsage'
 export * from './execution'
