@@ -15,7 +15,7 @@ const LAYERS = new Set([
   'utils',
 ])
 const ADAPTERS = new Set(['ipc', 'hooks', 'windows'])
-const INFRASTRUCTURE = new Set(['native', 'network', 'process', 'resources', 'storage'])
+const INFRASTRUCTURE = new Set(['native', 'network', 'process', 'storage'])
 const BOOTSTRAP = new Set(['assembly', 'runtime'])
 const APPLICATION = new Set(['runtime', 'state', 'services'])
 const DOMAIN = new Set(['types', 'rules'])

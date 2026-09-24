@@ -7,9 +7,57 @@ import { fileURLToPath } from 'node:url'
 import { definePlugin, runArchGuard, type Check } from '@velaros-ai/arch-guard'
 
 import { markdownLinkIntegrity } from '../../../packages/arch-guard-velaros/src/checks/generic/docs/markdownLinkIntegrity'
+import { layerBoundaries } from '../../../packages/arch-guard-velaros/src/checks/generic/imports/layerBoundaries'
+import {
+  VelarosAliases,
+  VelarosLayerRules,
+  VelarosLayers,
+} from '../../../packages/arch-guard-velaros/src/policies'
 import { checkSourceBoundaries } from '../../../packages/arch-guard-velaros/src/project/architectureSourceChecks.mjs'
 
 describe('architecture source checks', () => {
+  test('keeps shared, renderer, preload and main imports one-way', async () => {
+    await withFixture(
+      {
+        'src/renderer/src/features/panel.ts': [
+          "import { mainValue } from '../../../main/application/services/value'",
+          "import { preloadValue } from '../../../preload/value'",
+          "import { sharedValue } from '@shared/constants/value'",
+          'export const panel = [mainValue, preloadValue, sharedValue]',
+          '',
+        ].join('\n'),
+        'src/shared/constants/value.ts':
+          "import { panel } from '@/features/panel'\nexport const sharedValue = panel\n",
+        'src/main/application/services/value.ts': [
+          "import icon from '../../../renderer/public/icon.png?asset'",
+          "import { rule } from '../../domain/rules/rule'",
+          'export const mainValue = [icon, rule]',
+          '',
+        ].join('\n'),
+        'src/main/domain/rules/rule.ts': 'export const rule = 1\n',
+        'src/preload/value.ts': 'export const preloadValue = 1\n',
+      },
+      async (repositoryRoot) => {
+        expect(
+          (
+            await runChecks(repositoryRoot, [layerBoundaries], {
+              'imports/layer-boundaries': {
+                aliases: VelarosAliases,
+                layers: VelarosLayers,
+                rules: VelarosLayerRules,
+                include: ['src/**/*.{ts,tsx}'],
+              },
+            })
+          ).sort()
+        ).toEqual([
+          'src/renderer/src/features/panel.ts (renderer) cannot import "../../../main/application/services/value" → main.',
+          'src/renderer/src/features/panel.ts (renderer) cannot import "../../../preload/value" → preload.',
+          'src/shared/constants/value.ts (shared) cannot import "@/features/panel" → renderer.',
+        ])
+      }
+    )
+  })
+
   test('limits the historical-link exception to its exact document and target', async () => {
     await withFixture(
       {
@@ -104,10 +152,7 @@ describe('architecture source checks', () => {
           },
         }
 
-        await checkSourceBoundaries(
-          { allSourceFiles: [], allTypeScriptFiles: files, sourceFiles: [] },
-          report
-        )
+        await checkSourceBoundaries({ allTypeScriptFiles: files, sourceFiles: [] }, report)
 
         expect(messages).toHaveLength(1)
         expect(messages[0]).toContain('InlineType.ts:1: inline import() type/property references')
@@ -146,11 +191,7 @@ describe('architecture source checks', () => {
         }
 
         checkSourceBoundaries(
-          {
-            allSourceFiles: [sourceFile],
-            allTypeScriptFiles: [sourceFile],
-            sourceFiles: [sourceFile],
-          },
+          { allTypeScriptFiles: [sourceFile], sourceFiles: [sourceFile] },
           report
         )
 
@@ -191,14 +232,7 @@ describe('architecture source checks', () => {
           },
         }
 
-        checkSourceBoundaries(
-          {
-            allSourceFiles: sourceFiles,
-            allTypeScriptFiles: sourceFiles,
-            sourceFiles,
-          },
-          report
-        )
+        checkSourceBoundaries({ allTypeScriptFiles: sourceFiles, sourceFiles }, report)
 
         expect(messages).toContainEqual(expect.stringContaining('renderer runtime import cycle'))
       }

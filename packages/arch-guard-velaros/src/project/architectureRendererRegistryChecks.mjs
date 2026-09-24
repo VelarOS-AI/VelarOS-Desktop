@@ -1,133 +1,54 @@
-// VelarOS project architecture checks.
+// renderer 注册表检查：页面定义单源驱动路由与侧栏，提示特性白名单来自共享清单。
 import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 
-import {
-  collectFilesIfExists,
-  extractBusinessCatalogEntries,
-  isInsideDirectory,
-  kebabToPascalCase,
-} from './architectureFileUtils.mjs'
+import { collectFilesIfExists } from './architectureFileUtils.mjs'
 import {
   RENDERER_APP_FILE,
-  RENDERER_BUSINESS_COMPONENT_CATALOG_FILE,
-  RENDERER_BUSINESS_COMPONENTS_DIR,
-  RENDERER_BUSINESS_COMPONENTS_INDEX_FILE,
-  RENDERER_CHAT_INPUT_UTILS_FILE,
   RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE,
+  RENDERER_PAGE_DEFINITIONS_FILE,
   RENDERER_PAGE_REGISTRY_FILE,
   RENDERER_PAGE_TYPES_FILE,
   RENDERER_PAGES_CONFIG_FILE,
   RENDERER_PAGES_DIR,
   RENDERER_SIDEBAR_FILE,
   RENDERER_SIDEBAR_NAVIGATION_FILE,
-  RENDERER_TOOL_CALL_BLOCK_FILE,
-  RENDERER_TOOL_RENDER_REGISTRATIONS_DIR,
-  RENDERER_TOOL_RENDERS_DIR,
 } from './architecturePaths.mjs'
 
-function checkToolRenderRegistry(context, report) {
-  const toolRenderSection = report.section('Tool render registry')
-  const rendererToolCallBlockSource = readFileSync(RENDERER_TOOL_CALL_BLOCK_FILE, 'utf-8')
+function checkPromptFeatureWhitelist(report) {
+  const eventModelSource = readFileSync(RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE, 'utf-8')
 
-  for (const file of context.sourceFiles) {
-    if (
-      isInsideDirectory(file, RENDERER_TOOL_RENDERS_DIR) &&
-      file !== RENDERER_TOOL_CALL_BLOCK_FILE &&
-      /\bToolRenderRegistry\.register\s*\(/.test(readFileSync(file, 'utf-8'))
-    ) {
-      toolRenderSection.add(`${file}: 工具渲染必须在注册目录声明，不得在渲染实现里直接注册。`)
-    }
-  }
-
-  // tool-render 入包后由 tsc 构建，Vite `import.meta.glob` 不可用：改显式静态注册表
-  // （静态 import ./registrations/*.tool-render + registerRegistration 循环 + setFallback）。
   if (
-    !rendererToolCallBlockSource.includes('./registrations/') ||
-    !rendererToolCallBlockSource.includes('registerRegistration') ||
-    !rendererToolCallBlockSource.includes('setFallback')
+    !eventModelSource.includes('PluginPromptFeatures') ||
+    /new\s+Set<ChatPromptFeatureId>\s*\(\s*\[/.test(eventModelSource)
   ) {
-    toolRenderSection.add(
-      'ToolCallBlock must register ./registrations/*.tool-render via a static registration table (registerRegistration + setFallback).'
-    )
-  }
-
-  const rendererToolRenderRegistrationFiles = collectFilesIfExists(
-    RENDERER_TOOL_RENDER_REGISTRATIONS_DIR,
-    new Set(['.tsx'])
-  )
-
-  for (const file of rendererToolRenderRegistrationFiles) {
-    const source = readFileSync(file, 'utf-8')
-    if (!source.includes('toolRenderToolNames')) {
-      toolRenderSection.add(
-        `${file}: tool render registrations must import tool name lists from ../toolRenderToolNames (derived from @velaros-ai/core tool metadata catalog).`
+    report
+      .section('Prompt feature manifests')
+      .add(
+        'chatStreamingEventModel must filter enabled prompt features with DesktopPluginPromptFeatures from @shared/capabilities/DesktopPromptFeatures instead of a hand-written set.'
       )
-    }
-
-    if (/toolNames\s*:\s*\[/.test(source)) {
-      toolRenderSection.add(
-        `${file}: tool render registrations must not hard-code toolNames arrays; derive the group in tool-render/toolRenderToolNames.ts from the core catalog.`
-      )
-    }
-  }
-}
-
-function checkPromptFeatureManifests(report) {
-  const promptSection = report.section('Prompt feature manifests')
-  const rendererChatInputUtilsSource = readFileSync(RENDERER_CHAT_INPUT_UTILS_FILE, 'utf-8')
-  const rendererChatStreamingEventModelSource = readFileSync(
-    RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE,
-    'utf-8'
-  )
-
-  if (
-    !rendererChatInputUtilsSource.includes('PromptFeatureManifests') ||
-    !rendererChatInputUtilsSource.includes('PromptFeatureGroupManifests') ||
-    /export\s+const\s+ChatPromptFeatureOptions\s*:\s*[^=]+=\s*\[/.test(
-      rendererChatInputUtilsSource
-    ) ||
-    /export\s+const\s+OfficePromptFeatureOptions\s*:\s*[^=]+=\s*\[/.test(
-      rendererChatInputUtilsSource
-    )
-  ) {
-    promptSection.add(
-      'chatInputUtils.tsx must derive prompt feature menu options from the core-backed prompt feature manifest.'
-    )
-  }
-
-  if (
-    !rendererChatStreamingEventModelSource.includes('PluginPromptFeatures') ||
-    /new\s+Set<ChatPromptFeatureId>\s*\(\s*\[/.test(rendererChatStreamingEventModelSource)
-  ) {
-    promptSection.add(
-      'chatStreamingEventModel must filter enabled prompt features with PluginPromptFeatures from the core-backed prompt feature manifest.'
-    )
   }
 }
 
 function checkRendererPageRegistry(report) {
   const pageSection = report.section('Renderer page registry')
-  const rendererPageRegistrySource = readFileSync(RENDERER_PAGE_REGISTRY_FILE, 'utf-8')
-  const rendererPageTypesSource = readFileSync(RENDERER_PAGE_TYPES_FILE, 'utf-8')
-  const rendererPagesConfigSource = readFileSync(RENDERER_PAGES_CONFIG_FILE, 'utf-8')
-  const rendererAppSource = readFileSync(RENDERER_APP_FILE, 'utf-8')
-  const rendererSidebarSource = readFileSync(RENDERER_SIDEBAR_FILE, 'utf-8')
-  const rendererSidebarNavigationSource = readFileSync(RENDERER_SIDEBAR_NAVIGATION_FILE, 'utf-8')
-  const rendererPageDefinitionsFile = resolve(RENDERER_PAGES_DIR, 'registry/pageDefinitions.tsx')
-  const rendererPageDefinitionsSource = existsSync(rendererPageDefinitionsFile)
-    ? readFileSync(rendererPageDefinitionsFile, 'utf-8')
+  const pageRegistrySource = readFileSync(RENDERER_PAGE_REGISTRY_FILE, 'utf-8')
+  const pageTypesSource = readFileSync(RENDERER_PAGE_TYPES_FILE, 'utf-8')
+  const pagesConfigSource = readFileSync(RENDERER_PAGES_CONFIG_FILE, 'utf-8')
+  const appSource = readFileSync(RENDERER_APP_FILE, 'utf-8')
+  const sidebarSource = readFileSync(RENDERER_SIDEBAR_FILE, 'utf-8')
+  const sidebarNavigationSource = readFileSync(RENDERER_SIDEBAR_NAVIGATION_FILE, 'utf-8')
+  const pageDefinitionsSource = existsSync(RENDERER_PAGE_DEFINITIONS_FILE)
+    ? readFileSync(RENDERER_PAGE_DEFINITIONS_FILE, 'utf-8')
     : ''
-  const hostTasksPageSource = readFileSync(resolve(RENDERER_PAGES_DIR, 'TasksPage.tsx'), 'utf-8')
-  const rendererPageRegistrationFiles = collectFilesIfExists(RENDERER_PAGES_DIR, new Set(['.tsx']))
+  const pageRegistrationFiles = collectFilesIfExists(RENDERER_PAGES_DIR, new Set(['.tsx']))
     .filter((file) => file.endsWith('.page.tsx'))
     .sort()
 
   if (
-    !rendererPageRegistrySource.includes("from './pageDefinitions'") ||
-    !rendererPageRegistrySource.includes('PageDefinitionList') ||
-    !rendererPageRegistrySource.includes('renderPageRoute') ||
-    !rendererPageRegistrySource.includes('getVisibleNavigationPageDefinitions')
+    !pageRegistrySource.includes("from './pageDefinitions'") ||
+    !pageRegistrySource.includes('PageDefinitionList') ||
+    !pageRegistrySource.includes('renderPageRoute') ||
+    !pageRegistrySource.includes('getVisibleNavigationPageDefinitions')
   ) {
     pageSection.add(
       'pages/registry/pageRegistry.tsx 必须消费 pages/registry/pageDefinitions.tsx，并暴露路由与侧栏辅助方法。'
@@ -135,36 +56,28 @@ function checkRendererPageRegistry(report) {
   }
 
   if (
-    !rendererPageDefinitionsSource.includes("id: 'tasks'") ||
-    !rendererPageDefinitionsSource.includes("path: '/tasks'") ||
-    !hostTasksPageSource.includes('useBackgroundTasksPageModel')
-  ) {
-    pageSection.add('Host 必须固定注册承载后台任务的 /tasks 页面。')
-  }
-
-  if (
-    !rendererPageDefinitionsSource.includes('PageDefinitionList') ||
-    !rendererPageDefinitionsSource.includes('definePage') ||
-    !rendererPageDefinitionsSource.includes('path:') ||
-    !rendererPageDefinitionsSource.includes('labelKey:') ||
-    !rendererPageDefinitionsSource.includes('icon:') ||
-    !rendererPageDefinitionsSource.includes('render:')
+    !pageDefinitionsSource.includes('PageDefinitionList') ||
+    !pageDefinitionsSource.includes('definePage') ||
+    !pageDefinitionsSource.includes('path:') ||
+    !pageDefinitionsSource.includes('labelKey:') ||
+    !pageDefinitionsSource.includes('icon:') ||
+    !pageDefinitionsSource.includes('render:')
   ) {
     pageSection.add('pages/registry/pageDefinitions.tsx 必须作为页面定义的单一注册表。')
   }
 
-  for (const file of rendererPageRegistrationFiles) {
+  for (const file of pageRegistrationFiles) {
     pageSection.add(
       `${file}: 页面定义必须放在 pages/registry/pageDefinitions.tsx，不再拆成单独的 *.page.tsx 文件。`
     )
   }
 
   if (
-    !rendererPageTypesSource.includes('labelKey') ||
-    !rendererPageTypesSource.includes('icon') ||
-    !rendererPageTypesSource.includes('devGate') ||
-    !rendererPageTypesSource.includes('sessionKind') ||
-    !rendererPageTypesSource.includes('render:')
+    !pageTypesSource.includes('labelKey') ||
+    !pageTypesSource.includes('icon') ||
+    !pageTypesSource.includes('devGate') ||
+    !pageTypesSource.includes('sessionKind') ||
+    !pageTypesSource.includes('render:')
   ) {
     pageSection.add(
       'pages/registry/pageTypes.ts 的页面定义类型必须包含路径、文案键、图标、调试门禁、会话类型和路由渲染器字段。'
@@ -172,8 +85,8 @@ function checkRendererPageRegistry(report) {
   }
 
   if (
-    !rendererPagesConfigSource.includes('@/pages/registry/pageRegistry') ||
-    /export\s+const\s+Pages\s*=\s*\[/.test(rendererPagesConfigSource)
+    !pagesConfigSource.includes('@/pages/registry/pageRegistry') ||
+    /export\s+const\s+Pages\s*=\s*\[/.test(pagesConfigSource)
   ) {
     pageSection.add(
       'config/pages.config/index.ts must re-export the page registry instead of declaring a separate Pages array.'
@@ -181,33 +94,26 @@ function checkRendererPageRegistry(report) {
   }
 
   if (
-    !rendererAppSource.includes('PageDefinitions.map') ||
-    !rendererAppSource.includes('renderPageRoute') ||
-    /<Route\s+path=\{getPagePath\(['"](chat|memory|settings|devWorkbench)['"]\)\}/.test(
-      rendererAppSource
-    ) ||
-    /from\s+['"]\.\/pages\/(?:ChatPage|SettingsPage|DevWorkbenchPage)['"]/.test(rendererAppSource)
+    !appSource.includes('PageDefinitions.map') ||
+    !appSource.includes('renderPageRoute') ||
+    /<Route\s+path=\{getPagePath\(/.test(appSource) ||
+    /from\s+['"]\.\/pages\/[A-Z]\w*Page['"]/.test(appSource)
   ) {
     pageSection.add(
       'App.tsx must render main page routes from PageDefinitions instead of binding individual page components.'
     )
   }
 
-  if (
-    !rendererSidebarSource.includes('getVisibleNavigationPageDefinitions') ||
-    /\bshow(?:DevWorkbench|ComponentLibrary)\b/.test(rendererSidebarSource)
-  ) {
+  if (!sidebarSource.includes('getVisibleNavigationPageDefinitions')) {
     pageSection.add(
       'Sidebar.tsx must derive visible navigation pages from the page registry instead of duplicating dev gates.'
     )
   }
 
   if (
-    !rendererSidebarNavigationSource.includes('pages.map') ||
-    rendererSidebarNavigationSource.includes('@phosphor-icons/react') ||
-    /id:\s*['"](chat|workbench|memory|devWorkbench|settings)['"]/.test(
-      rendererSidebarNavigationSource
-    )
+    !sidebarNavigationSource.includes('pages.map') ||
+    sidebarNavigationSource.includes('@phosphor-icons/react') ||
+    /\bid:\s*['"]/.test(sidebarNavigationSource)
   ) {
     pageSection.add(
       'SidebarNavigation.tsx must render the provided page definitions instead of hard-coding labels/icons.'
@@ -215,75 +121,9 @@ function checkRendererPageRegistry(report) {
   }
 }
 
-function checkBusinessComponentCatalog(report) {
-  const businessSection = report.section('Business component catalog')
-  const businessCatalogSource = readFileSync(RENDERER_BUSINESS_COMPONENT_CATALOG_FILE, 'utf-8')
-  const businessCatalogEntries = extractBusinessCatalogEntries(businessCatalogSource)
-  const businessRootIndexSource = readFileSync(RENDERER_BUSINESS_COMPONENTS_INDEX_FILE, 'utf-8')
-
-  for (const entry of businessCatalogEntries) {
-    if (entry.status !== 'active') {
-      continue
-    }
-
-    if (!entry.source.startsWith('components/business/')) {
-      businessSection.add(`${entry.id}: active business 组件必须位于 components/business 目录。`)
-      continue
-    }
-
-    const businessImportOk =
-      entry.publicImport === '@business' ||
-      entry.publicImport.startsWith('@business/') ||
-      entry.publicImport.startsWith('@/components/business') ||
-      entry.publicImport.startsWith('@components/business')
-
-    if (!businessImportOk) {
-      businessSection.add(`${entry.id}: active business 组件必须暴露 @business 公共导入。`)
-    }
-
-    const relativeBusinessSource = entry.source.slice('components/business/'.length)
-    const domainName = relativeBusinessSource.split('/')[0]
-    const sourceDir = resolve(RENDERER_BUSINESS_COMPONENTS_DIR, relativeBusinessSource)
-    const domainIndexPath = resolve(sourceDir, 'index.ts')
-    const domainReadmePath = resolve(sourceDir, 'readme.md')
-    const componentName = kebabToPascalCase(entry.id)
-    const componentPath = resolve(sourceDir, `${componentName}.tsx`)
-
-    if (!existsSync(sourceDir)) {
-      businessSection.add(`${entry.id}: source 目录不存在：${entry.source}。`)
-      continue
-    }
-
-    if (!existsSync(domainIndexPath)) {
-      businessSection.add(`${entry.id}: active business 域必须提供 index.ts。`)
-    } else {
-      const domainIndexSource = readFileSync(domainIndexPath, 'utf-8')
-      if (!domainIndexSource.includes(`'./${componentName}'`)) {
-        businessSection.add(
-          `${entry.id}: active business 域 index.ts 必须导出 ./${componentName}。`
-        )
-      }
-    }
-
-    if (!existsSync(domainReadmePath)) {
-      businessSection.add(`${entry.id}: active business 域必须提供 readme.md。`)
-    }
-
-    if (!existsSync(componentPath)) {
-      businessSection.add(`${entry.id}: active business 组件文件不存在：${componentName}.tsx。`)
-    }
-
-    if (!businessRootIndexSource.includes(`'./${domainName}'`)) {
-      businessSection.add(`${entry.id}: components/business/index.ts 必须导出 ./${domainName}。`)
-    }
-  }
-}
-
-function checkRendererRegistries(context, report) {
-  checkToolRenderRegistry(context, report)
-  checkPromptFeatureManifests(report)
+function checkRendererRegistries(_context, report) {
+  checkPromptFeatureWhitelist(report)
   checkRendererPageRegistry(report)
-  checkBusinessComponentCatalog(report)
 }
 
 export { checkRendererRegistries }

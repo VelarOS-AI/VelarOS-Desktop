@@ -1,4 +1,4 @@
-// VelarOS project architecture checks.
+// IPC 强绑定检查：原始 ipcMain 注册只在 IPC 适配器里，通道枚举、契约、main 接线与 renderer 门面互相覆盖。
 import { existsSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
@@ -14,7 +14,6 @@ import {
   IPC_CONTRACTS_FILE,
   MAIN_IPC_BASE_FILE,
   MAIN_IPC_DIR,
-  MAIN_SERVICES_DIR,
   MAIN_SOURCE_DIR,
   MAIN_TYPED_IPC_FILE,
   PRELOAD_API_FILE,
@@ -25,8 +24,6 @@ import {
   ROOT_DIR,
   SOURCE_EXTENSIONS,
 } from './architecturePaths.mjs'
-import { ALLOWED_NON_IPC_HANDLER_FILES } from './architecturePolicies.mjs'
-import { collectIpcContractMembers, collectStringEnumMembers } from './architectureTsUtils.mjs'
 
 const MAIN_ONLY_IPC_CHANNELS = new Set([
   'System_CaptureWindow',
@@ -42,32 +39,49 @@ const MAIN_DISCONNECTED_IPC_CHANNELS_FILE = resolve(
   'scripts/checks/ipcDisconnectedChannels.json'
 )
 
+const RENDERER_IPC_GROUP_NAMES = [
+  'app',
+  'browser',
+  'chat',
+  'desktop',
+  'hooks',
+  'project',
+  'settings',
+  'system',
+]
+
+function collectStringEnumMembers(filePath, enumName) {
+  const source = readFileSync(filePath, 'utf-8')
+  const enumMatch = source.match(new RegExp(`export\\s+enum\\s+${enumName}\\s*{([\\s\\S]*?)\\n}`))
+
+  if (!enumMatch) {
+    throw new Error(`Unable to find enum ${enumName} in ${filePath}`)
+  }
+
+  return new Map(
+    [...enumMatch[1].matchAll(/\b([A-Za-z0-9_]+)\s*=\s*'([^']+)'/g)].map((match) => [
+      match[1],
+      match[2],
+    ])
+  )
+}
+
+function collectIpcContractMembers(filePath) {
+  const source = readFileSync(filePath, 'utf-8')
+  return new Set(
+    [...source.matchAll(/\[\s*IpcChannel\.([A-Za-z0-9_]+)\s*\]\s*:/g)].map((match) => match[1])
+  )
+}
+
 function checkMainIpcRegistrationShape(context, report) {
   const registrationSection = report.section('Main IPC registration layout')
 
   for (const file of context.sourceFiles) {
-    const source = readFileSync(file, 'utf-8')
-    const codeSource = stripCodeComments(source)
-
-    if (isInsideDirectory(file, MAIN_SOURCE_DIR)) {
-      const relativeMainSourceFile = normalizePathSeparators(relative(MAIN_SOURCE_DIR, file))
-      const mainPathSegments = relativeMainSourceFile.split('/')
-
-      if (
-        mainPathSegments.length > 2 &&
-        mainPathSegments[1] === 'ipc' &&
-        !isInsideDirectory(file, MAIN_IPC_DIR)
-      ) {
-        registrationSection.add(
-          `${file}: module IPC registration must stay in src/main/<module>/Ipc.ts; move helper logic to src/main/<module>/IpcHelpers.ts.`
-        )
-      }
-    }
+    const codeSource = stripCodeComments(readFileSync(file, 'utf-8'))
 
     if (
       /(?:\bipcMain|\belectron\.ipcMain)\.handle\s*\(/.test(codeSource) &&
-      !isInsideDirectory(file, MAIN_IPC_DIR) &&
-      !ALLOWED_NON_IPC_HANDLER_FILES.has(file)
+      !isInsideDirectory(file, MAIN_IPC_DIR)
     ) {
       registrationSection.add(
         `${file}: ipcMain.handle must live behind typed IPC registration helpers.`
@@ -80,15 +94,6 @@ function checkMainIpcRegistrationShape(context, report) {
     ) {
       registrationSection.add(
         `${file}: ipcMain.on must be registered through typed sync helpers in src/main/adapters/ipc/IpcEndpoint.ts.`
-      )
-    }
-
-    if (
-      isInsideDirectory(file, MAIN_SERVICES_DIR) &&
-      /\bregisterHandlers\s*\(\)\s*:\s*void\s*\{/.test(source)
-    ) {
-      registrationSection.add(
-        `${file}: Service.registerHandlers is forbidden; add IPC handlers through module Ipc.ts registration files.`
       )
     }
   }
@@ -302,16 +307,7 @@ function checkRendererIpcBindings(report) {
     )
   }
 
-  for (const groupName of [
-    'app',
-    'browser',
-    'chat',
-    'desktop',
-    'hooks',
-    'project',
-    'settings',
-    'system',
-  ]) {
+  for (const groupName of RENDERER_IPC_GROUP_NAMES) {
     if (
       !rendererIpcSource.includes(`export const rendererIpc = {`) ||
       !rendererIpcSource.includes(`  ${groupName}: {`)

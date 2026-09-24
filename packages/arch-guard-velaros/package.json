@@ -1,7 +1,7 @@
 {
   "name": "@velaros/arch-guard-velaros",
   "version": "0.1.0",
-  "description": "VelarOS-specific arch-guard plugin: injects project paths, layer rules, forbidden imports, comment-drift rules and project-specific checks.",
+  "description": "VelarOS Desktop arch-guard plugin: project paths, layer rules, forbidden imports and project-specific checks.",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",

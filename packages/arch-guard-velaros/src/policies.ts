@@ -1,8 +1,7 @@
 /**
- * VelarOS 项目特有策略表。
+ * VelarOS 项目策略表。
  *
- * 这里只描述"配置型"策略；真正的扫描逻辑由 @velaros-ai/arch-guard 的内置规则承担。
- * 项目专属逻辑（IPC 绑定、Renderer Registries 等）以单独 check 形式存在于 ./checks/。
+ * 这里只放数据：经 plugin defaults 注入各条检查，或由 `./project` 下的项目检查直接导入。
  */
 
 const VelarosForbiddenImports: Readonly<Record<string, string>> = {
@@ -19,85 +18,10 @@ const VelarosBarrelImports: Readonly<Record<string, string>> = {
   '@/i18n/messages': '@/i18n',
 }
 
-/** App-only `@shared/*` import paths that must not be replaced with `@velaros-ai/core/*`. */
-const VelarosAppSharedImportAllowlist: ReadonlySet<string> = new Set([
-  '@shared/constants/brandIcon',
-  '@shared/constants/config',
-  '@shared/constants/storage',
-  '@shared/constants/toolRendering',
-  '@shared/constants/windows',
-  '@shared/constants/workspaceAgentSignals',
-  '@shared/extensions',
-] as const)
-
-function buildSharedCoreDirectImportMap(): Readonly<Record<string, string>> {
-  const relativePaths = [
-    'assert',
-    'chat-stream',
-    'constants/agentRoles',
-    'constants/chat',
-    'constants/modelCatalog',
-    'constants/modelProviderManifest',
-    'constants/promptFeatures',
-    'constants/runProfiles',
-    'constants/skills',
-    'constants/steps',
-    'constants/teamModelScores',
-    'constants/toolSurfaceProfiles',
-    'constants/typedFieldAsserts',
-    'constants/workspaceVisibility',
-    'error',
-    'logger',
-    'result',
-    'types',
-    'types/agent',
-    'types/chatRuntime',
-    'types/devWorkbench',
-    'types/execution',
-    'types/knowledge',
-    'types/skill',
-    'types/storage',
-    'types/system',
-    'types/systemTool',
-    'types/team',
-    'types/tool',
-    'types/workbench',
-    'types/workspace',
-    'utils/CommandParsingHelper',
-    'utils/PathContainmentHelper',
-    'utils/PlatformCompatibilityHelper',
-    'utils/contextUsage',
-    'utils/sessionSearchText',
-    'utils/toolResultSerialization',
-  ] as const
-
-  const entries: Record<string, string> = {}
-  for (const relativePath of relativePaths) {
-    const sharedSpecifier = `@shared/${relativePath}`
-    if (VelarosAppSharedImportAllowlist.has(sharedSpecifier)) continue
-
-    const modulePath = relativePath.replace(/\/index$/, '')
-    const coreSpecifier =
-      modulePath === 'logger'
-        ? '@velaros-ai/core/logger'
-        : modulePath === 'types'
-          ? '@velaros-ai/agent/protocol'
-          : `@velaros-ai/core/${modulePath}`
-
-    entries[sharedSpecifier] = coreSpecifier
-  }
-
-  return entries
-}
-
-const VelarosCanonicalCoreDirectImports: Readonly<Record<string, string>> =
-  buildSharedCoreDirectImportMap()
-
 const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   // 浏览器 webview 分区登记与视口设备语义：主进程装权限基线、渲染层挂 webview 共用同一份。
   'browser/browserViewport.ts',
   'browser/browserWebviewPartition.ts',
-  'bun-test.d.ts',
   'capabilities/DesktopCapabilityScopeDescriptors.ts',
   'capabilities/DesktopCapabilityScopes.ts',
   'capabilities/DesktopPromptFeatures.ts',
@@ -105,7 +29,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   // 空间「此刻能不能干活」的运行期门判定：判据是 Desktop 空间 descriptor 的 connected 声明，
   // 全是 app 私有语义，core 无对应物。
   'capabilities/DesktopSpaceRuntimeGates.ts',
-  'capabilities/DesktopToolCategoryOverrides.ts',
   'capabilities/DesktopToolSpacePolicy.ts',
   // 产品会话搜索的词项、高亮与摘要规则；复用 Core 的 Unicode 边界。
   'chat/searchText.ts',
@@ -122,9 +45,7 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'constants/brandIcon.ts',
   'constants/config.ts',
   'constants/storage.ts',
-  'constants/team.ts',
   'constants/toolRendering.ts',
-  'constants/workspaceAgentSignals.ts',
   // 官网市场与正式域名是 Desktop 主进程和 renderer 共用的产品路由，不属于 Platform core。
   'VelarOSOfficialWebsite.ts',
   'constants/windows.ts',
@@ -132,7 +53,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   // 主进程挂 key、渲染层翻译，两侧必须共用同一个约定与读取口，所以住 shared。
   // 语义是 Desktop 私有的（key 指向 app 自己的 i18n 目录），core 无对应物。
   'errors/UserFacingError.ts',
-  'extensions.ts',
   'model/DesktopModelCatalog.ts',
   'types/globals.d.ts',
 ] as const)
@@ -144,70 +64,21 @@ const VelarosPackageReadmeRequiredSections: readonly string[] = [
 ]
 
 /**
- * VelarOS 分层定义（用于通用 layer-boundaries 规则）。
- *
- * 把现有 detectLayer + isForbiddenImport 的硬编码逻辑改写成数据驱动版本。
+ * 进程分层（`imports/layer-boundaries` 读取）：shared、renderer、preload、main 之间只准单向依赖。
+ * 主进程内部各层的依赖方向归 scripts/checks/mainRuntimeBoundary.mjs，这里不再细分。
  */
 const VelarosLayers: Readonly<Record<string, readonly string[]>> = {
   shared: ['src/shared/**'],
   renderer: ['src/renderer/src/**'],
   preload: ['src/preload/**'],
-  'main-domain': ['src/main/domain/**'],
-  'main-services': ['src/main/services/**'],
-  'main-tools': ['src/main/tools/**'],
-  'main-storage': ['src/main/kernel/storage/**'],
-  'main-agent': ['src/main/agent/**'],
-  'main-interface': ['src/main/interface/**'],
-  'main-infrastructure': ['src/main/infrastructure/**'],
-  'main-other': ['src/main/**'],
+  main: ['src/main/**'],
 }
 
 const VelarosLayerRules: Readonly<Record<string, { cannotImport: readonly string[] }>> = {
-  shared: {
-    cannotImport: [
-      'renderer',
-      'preload',
-      'main-domain',
-      'main-services',
-      'main-tools',
-      'main-storage',
-      'main-agent',
-      'main-interface',
-      'main-infrastructure',
-      'main-other',
-    ],
-  },
-  renderer: {
-    cannotImport: [
-      'preload',
-      'main-domain',
-      'main-services',
-      'main-tools',
-      'main-storage',
-      'main-agent',
-      'main-interface',
-      'main-infrastructure',
-      'main-other',
-    ],
-  },
-  preload: {
-    cannotImport: [
-      'renderer',
-      'main-domain',
-      'main-services',
-      'main-tools',
-      'main-storage',
-      'main-agent',
-      'main-interface',
-      'main-infrastructure',
-      'main-other',
-    ],
-  },
-  'main-domain': {
-    cannotImport: ['renderer', 'preload', 'main-services', 'main-tools'],
-  },
-  'main-tools': { cannotImport: ['renderer', 'preload', 'main-storage'] },
-  'main-storage': { cannotImport: ['renderer', 'preload', 'main-services', 'main-tools'] },
+  shared: { cannotImport: ['renderer', 'preload', 'main'] },
+  renderer: { cannotImport: ['preload', 'main'] },
+  preload: { cannotImport: ['renderer', 'main'] },
+  main: { cannotImport: ['renderer', 'preload'] },
 }
 
 /**
@@ -230,28 +101,6 @@ const VelarosAliases: ReadonlyArray<{ prefix: string; target: string }> = [
 ]
 
 /**
- * VelarOS 注释漂移规则集（迁自历史 scripts/checks/architectureCommentDriftChecks.mjs，原文件已删除）。
- *
- * 这是注入到通用 `comments/responsibility-comment-drift` 规则的数据；
- * 项目内有新的"已迁移走的旧职责"需要禁止时，在这里追加即可。
- */
-const VelarosResponsibilityCommentDriftRules = [
-  {
-    id: 'main-agent-runner-host-assembly',
-    scopes: ['src/main/agent/', 'src/main/legacy/execution/'],
-    stalePatterns: [
-      /AgentRunner\s*(?:是|作为).{0,24}(?:LLM\s*\+\s*tool\s*loop|Agent\s*Loop|while\s*主循环).{0,24}执行引擎/,
-      /真正运行\s*LLM\s*\+\s*tool\s*loop\s*的执行引擎/,
-      /从这里开始真正的\s*LLM\s*\+\s*tool\s*loop/,
-      /AgentRunner\s+—\s+Agent\s+Loop\s*执行引擎/,
-      /AgentRunner.{0,24}ToolExecutor.{0,24}工具并发编排/,
-    ],
-    guidance:
-      'AgentRunner 只做 main 宿主装配入口；通用 loop、tool executor、history 写回在 @velaros-ai/agent。',
-  },
-] as const
-
-/**
  * code-style 规则集在本仓的扫描面坐标。
  *
  * 规则本体住在公开包 `@velaros-ai/arch-guard/checks/code-style`（判据与仓库无关），
@@ -259,48 +108,19 @@ const VelarosResponsibilityCommentDriftRules = [
  */
 const VelarosCodeStyleScanRoots: readonly string[] = ['src', 'packages']
 
-/** monorepo 中"被视为运行时业务代码"的根，code-style 主要约束这部分。 */
+/** 被视为运行时业务代码的根，code-style 主要约束这部分。 */
 const VelarosCodeStyleRuntimeRoots: readonly string[] = [
   'src/main/',
   'src/preload/',
   'src/renderer/src/',
   'src/shared/',
-  'packages/agent-runtime/src/',
-  'packages/browser-runtime/src/',
-  'packages/browser-tools/src/',
-  'packages/cli/src/',
-  'packages/core/src/',
-  'packages/model-runtime/src/',
-  'packages/office/src/',
-  'packages/system/src/',
-  'packages/ui/src/',
-  'packages/project/src/',
 ]
 
 /** 前端渲染层根。某些约束（如显式强转风格）只在 frontend 生效。 */
-const VelarosCodeStyleFrontendRoots: readonly string[] = [
-  'src/renderer/src/',
-  'packages/ui/src/',
-]
+const VelarosCodeStyleFrontendRoots: readonly string[] = ['src/renderer/src/']
 
 /** 凡是 arch-guard 自身等工具包，统一豁免 VelarOS 项目风格规则。 */
 const VelarosCodeStylePortablePrefixes: readonly string[] = ['packages/arch-guard-velaros/']
-
-/**
- * 语义扩展实现本体等不参与扫描的文件（正则源串）。
- *
- * - **extensions**：装配入口，内部允许被业务禁止的底层写法。
- * - **logger**：`logRuntime` 在 extensions 完成 `globalThis` 注入前即被求值，实现层显式 import typeGuards。
- * - **typeGuards / optionalWhen / mapDefined**：守卫与缺席值 helper 本体，语义上不能套用自身 autofix。
- */
-const VelarosCodeStyleSkipPatterns: readonly string[] = [
-  '^packages/core/src/extensions\\.ts$',
-  '^packages/core/src/utils/optionalWhen\\.ts$',
-  '^packages/core/src/utils/mapDefined\\.ts$',
-  '^src/shared/extensions\\.ts$',
-  '^packages/core/src/logger/',
-  '^packages/core/src/typeGuards\\.ts$',
-]
 
 /** 单属性条件对象展开门的扫描面：全部产品源码根（runtime 根之外再加 IPC 契约包）。 */
 const VelarosSinglePropertyConditionalSpreadRoots: readonly string[] = [
@@ -313,12 +133,9 @@ const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<s
   'code-style/forbid-console': {
     allowFiles: ['src/renderer/src/utils/debug/runtimeInspectionBuffer.ts'],
   },
-  'code-style/forbid-raw-timers': {
-    allowFiles: ['packages/core/src/utils/TimerScope.ts'],
-  },
   'code-style/require-chinese-comments': {
     // 已显式产出的英文 i18n 字典不参与团队语言约束（公开 API JSDoc 由规则自身分档豁免）。
-    skipPatterns: [...VelarosCodeStyleSkipPatterns, '/i18n/messages/en-US\\.ts$'],
+    skipPatterns: ['/i18n/messages/en-US\\.ts$'],
   },
   'code-style/forbid-single-property-conditional-spread': {
     runtimeRoots: VelarosSinglePropertyConditionalSpreadRoots,
@@ -328,19 +145,15 @@ const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<s
 export {
   VelarosAliases,
   VelarosAppSharedImplementationAllowlist,
-  VelarosAppSharedImportAllowlist,
   VelarosBarrelImports,
-  VelarosCanonicalCoreDirectImports,
   VelarosCodeStyleFrontendRoots,
   VelarosCodeStylePerCheckOptions,
   VelarosCodeStylePortablePrefixes,
   VelarosCodeStyleRuntimeRoots,
   VelarosCodeStyleScanRoots,
-  VelarosCodeStyleSkipPatterns,
   VelarosForbiddenImports,
   VelarosLayerRules,
   VelarosLayers,
   VelarosNoTailwindMarker,
   VelarosPackageReadmeRequiredSections,
-  VelarosResponsibilityCommentDriftRules,
 }

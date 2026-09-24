@@ -3,9 +3,6 @@ import { CodeStyleFixPhase, collectCodeStyleFiles, getCachedSourceFile, lineOf, 
 import type { FixContext } from '@velaros-ai/arch-guard/plugin'
 import ts from 'typescript'
 
-/** 权威的 JSON 「plain object」读取器 —— 唯一定义克隆入口。 */
-const CanonicalUnknownJsonRecordFile = 'packages/core/src/utils/unknownJsonRecord.ts'
-
 const CoreUnknownJsonRecordSpecifier = '@velaros-ai/core/utils/unknownJsonRecord'
 const UnknownJsonRecordImportSpecifiers = new Set([CoreUnknownJsonRecordSpecifier])
 
@@ -19,7 +16,7 @@ const ForbiddenDuplicateHelperNames = new Set([
 ])
 
 /**
- * 强制直接使用 `packages/core/src/utils/unknownJsonRecord.ts` 解析 `unknown`/JSON，
+ * 强制直接使用 `@velaros-ai/core/utils/unknownJsonRecord` 解析 `unknown`/JSON，
  * 禁止散落 record/字段读取副本，也禁止经 renderer 根级总桶间接引用。
  */
 const canonicalUnknownJsonRecord = defineCheck({
@@ -28,7 +25,7 @@ const canonicalUnknownJsonRecord = defineCheck({
   description:
     'JSON payload 收窄与字段读取必须直接使用 @velaros-ai/core/utils/unknownJsonRecord，避免 renderer 根级总桶扩大启动依赖图。',
   verifies: [
-    '除权威文件外，禁止声明 canonical record/字段读取器的同名函数、方法与 const 箭头克隆。',
+    '禁止声明 canonical record/字段读取器的同名函数、方法与 const 箭头克隆。',
     'renderer 直接从 @velaros-ai/core/utils/unknownJsonRecord 取用字段读取器，不经根级 @utils 总桶。',
   ],
   tags: ['code-style', 'json', 'architecture'],
@@ -36,10 +33,6 @@ const canonicalUnknownJsonRecord = defineCheck({
   run({ context, report }) {
     const section = report.section('Canonical unknown JSON record')
     for (const info of collectCodeStyleFiles(context)) {
-      if (info.relativePath === CanonicalUnknownJsonRecordFile) {
-        continue
-      }
-
       const sourceFile = getCachedSourceFile(context, info)
 
       walk(sourceFile, (node) =>

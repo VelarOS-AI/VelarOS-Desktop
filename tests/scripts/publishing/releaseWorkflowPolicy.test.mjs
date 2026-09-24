@@ -38,7 +38,7 @@ test('native package commands keep implicit publisher disabled', async () => {
     resolve(repoRoot, 'scripts/package-scripts/full-root-scripts.mjs'),
     'utf8'
   )
-  assert.match(packageScripts, /package:mac[\s\S]+release:1\.0[\s\S]+electron-vite build/u)
+  assert.match(packageScripts, /package:mac[\s\S]+check:release[\s\S]+electron-vite build/u)
   assert.doesNotMatch(packageScripts, /package:mac[\s\S]+bun run build/u)
   assert.match(
     getFullRootScriptCommand('package:mac') ?? '',

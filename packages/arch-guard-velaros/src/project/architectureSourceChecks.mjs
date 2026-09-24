@@ -1,4 +1,4 @@
-// VelarOS project architecture checks.
+// 源码边界检查：导出形态与写法约定、全局与文件访问、renderer IPC 门面、组件导入方向与运行时 import 环。
 import { readFileSync } from 'node:fs'
 import { basename, dirname, extname, relative, resolve } from 'node:path'
 
@@ -9,40 +9,23 @@ import {
   normalizePathSeparators,
   stripCodeComments,
 } from './architectureFileUtils.mjs'
+import { extractImports, resolveImport } from './architectureImportUtils.mjs'
 import {
-  detectLayer,
-  extractImports,
-  isForbiddenImport,
-  resolveImport,
-} from './architectureImportUtils.mjs'
-import {
+  RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE,
   RENDERER_ALIAS_DIR,
+  RENDERER_APP_CONFIG_PROVIDER_MODULE,
   RENDERER_BUSINESS_COMPONENTS_DIR,
   RENDERER_BUSINESS_FORBIDDEN_COMPONENT_IMPORT_DIRS,
-  RENDERER_CHAT_COMPONENTS_DIR,
-  RENDERER_CHAT_EXECUTION_ACTIONS_FILE,
-  RENDERER_CHAT_FEATURE_BARREL_FILE,
-  RENDERER_CHAT_INPUT_FILE,
+  RENDERER_CHAT_HOOKS_DIR,
+  RENDERER_CHAT_PAGE_COMPOSER_SURFACE_DIR,
   RENDERER_CHAT_PAGE_FILE,
   RENDERER_CHAT_PAGE_SURFACE_DIR,
-  RENDERER_CHAT_PERSISTENCE_FILE,
-  RENDERER_CHAT_RUNTIME_ROOT_FILE,
-  RENDERER_CHAT_SESSION_ACTIONS_FILE,
   RENDERER_CHAT_STREAMING_FILE,
   RENDERER_IPC_DIR,
-  RENDERER_MESSAGE_BUBBLE_ACTIONS_FILE,
-  RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE,
   RENDERER_SETTINGS_COMPONENTS_DIR,
   RENDERER_SETTINGS_HOOKS_DIR,
-  RENDERER_SYSTEM_TOOL_INSTALL_SUGGESTION_CARD_FILE,
   ROOT_DIR,
 } from './architecturePaths.mjs'
-import {
-  ALLOWED_NON_INDEX_REEXPORT_SHIMS,
-  CANONICAL_CORE_DIRECT_IMPORTS,
-  FORBIDDEN_EXTERNAL_IMPORTS,
-  STABLE_MESSAGING_HOOK_PATTERN,
-} from './architecturePolicies.mjs'
 
 const PURE_RE_EXPORT_STATEMENT_PATTERN =
   /^(?:export\s+type\s+\*\s+from\s+['"][^'"]+['"]\s*;?|export\s+\*\s+from\s+['"][^'"]+['"]\s*;?|export\s+type\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"]\s*;?|export\s+\{[\s\S]*?\}\s+from\s+['"][^'"]+['"]\s*;?)\s*/
@@ -60,33 +43,8 @@ const RENDERER_GLOBAL_THIS_BROWSER_GLOBAL_PATTERN =
   /\bglobalThis\.(?:window|document|navigator|crypto|localStorage|sessionStorage|self)\b/
 const RENDERER_OPTIONAL_BROWSER_GLOBAL_PATTERN =
   /\b(?:window|document|navigator|crypto|localStorage|sessionStorage|self)\?\./
-const RENDERER_OPTIONAL_PRELOAD_API_PATTERN = /\bwindow\.(?:api|electron)\?\./
+const RENDERER_OPTIONAL_PRELOAD_API_PATTERN = /\bwindow\.electron\?\./
 const RENDERER_DIRECT_ELECTRON_API_PATTERN = /\bwindow\.electron\b/
-const RENDERER_IPC_GROUP_NAMES = new Set([
-  'app',
-  'browser',
-  'chat',
-  'desktop',
-  'hooks',
-  'project',
-  'settings',
-  'system',
-])
-const FILE_PERSISTENCE_HELPER_FILE = resolve(ROOT_DIR, 'packages/core/src/utils/FilePersistence.ts')
-const FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES = new Set([
-  // WS3-S1 的 keyring 代际协议需要 file fsync + rename + parent-dir fsync，并在每一步注入
-  // 崩溃；通用 FilePersistence 只保证可见性原子，不提供持久性顺序与步骤钩子，不能替代。
-  resolve(ROOT_DIR, 'node_modules/@velaros-ai/memory/dist/memory-tree/v2/storage/AtomicFile.js'),
-])
-// 私有架构插件不能反向依赖 @velaros-ai/core，因此维护一份等价 helper。
-// 这些前缀与 _shared.ts 中 `PortableLibraryPrefixes` 保持一致。
-const PORTABLE_LIBRARY_PACKAGE_DIRS = [resolve(ROOT_DIR, 'packages/arch-guard-velaros')]
-const RENDERER_BARREL_ONLY_IMPORTS = new Map([
-  ['@/i18n/core/I18nContext', '@/i18n'],
-  ['@/i18n/core/I18nProvider', '@/i18n/provider'],
-  ['@/i18n/core/i18n.shared', '@/i18n'],
-  ['@/i18n/messages', '@/i18n'],
-])
 const RENDERER_ROOT_BARREL_IMPORTS = new Set([
   '@/components',
   '@/features',
@@ -113,6 +71,15 @@ const RENDERER_EAGER_IMPLEMENTATION_BARREL_IMPORTS = new Set([
   '@features/agentSurface',
   '@features/onboarding',
   '@features/shell/contributions',
+])
+// 允许保留的非 index 纯重导出文件。
+const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
+  'src/renderer/src/features/chat/hooks/useChatPageSurface.ts',
+  'src/renderer/src/hooks/ahooks.ts',
+  'src/renderer/src/hooks/chat/state/session/chatSessionState.ts',
+  'src/renderer/src/hooks/chat/state/stream/chatStreamMessageState.ts',
+  'src/renderer/src/hooks/chat/state/stream/chatStreamState.ts',
+  'src/renderer/src/hooks/workspace/sessionWorkspacePersistence.ts',
 ])
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = ['src/main/infrastructure/storage/']
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
@@ -142,7 +109,7 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
 ])
 const NODE_FILE_SYSTEM_IMPORTS = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises'])
 
-function isRendererRuntimeSource(file) {
+function isRendererSource(file) {
   return normalizePathSeparators(file).includes('/src/renderer/src/')
 }
 
@@ -195,7 +162,7 @@ function extractRuntimeImports(file, source) {
 }
 
 function findRendererRuntimeImportCycles(sourceFiles) {
-  const rendererFiles = sourceFiles.filter(isRendererRuntimeSource)
+  const rendererFiles = sourceFiles.filter(isRendererSource)
   const moduleFileByKey = new Map()
   for (const file of rendererFiles) {
     for (const key of runtimeModuleResolutionKeys(file)) moduleFileByKey.set(key, file)
@@ -349,162 +316,48 @@ function checkRedundantStringOptionalFallback(file, source, report) {
   }
 }
 
-function checkRendererCanonicalImports(file, source, imports, sourceLayer, report) {
-  if (sourceLayer !== 'renderer') return
-  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+function checkFilePersistenceGuardrails(file, source, report) {
+  const sourceText = stripCodeComments(source)
+  const hasManualTmpPath = /(?:['"`]\.tmp['"`]|`[^`]*\.tmp`|['"][^'"]*\.tmp['"])/.test(sourceText)
+  const hasManualRename = /\brename(?:Sync)?\s*\(/.test(sourceText)
+  const hasManualWrite = /\bwriteFile(?:Sync)?\s*\(/.test(sourceText)
 
-  const canonicalSection = report.section('Renderer canonical imports')
-
-  for (const specifier of imports) {
-    if (RENDERER_ROOT_BARREL_IMPORTS.has(specifier)) {
-      canonicalSection.add(
-        `${file} -> ${specifier}: root barrel imports are forbidden in renderer code. Import the owning domain or source module directly to preserve dependency direction, startup performance, and tree shaking.`
+  if (hasManualTmpPath && hasManualRename && hasManualWrite) {
+    report
+      .section('File persistence guardrails')
+      .add(
+        `${file}: 手写 tmp + writeFile + rename 原子写入会分散错误处理；请使用 @velaros-ai/core/utils/FilePersistence 的 writeTextFileAtomically/writeJsonFileAtomically。`
       )
-    }
-    if (RENDERER_EAGER_IMPLEMENTATION_BARREL_IMPORTS.has(specifier)) {
-      canonicalSection.add(
-        `${file} -> ${specifier}: eager implementation barrel imports are forbidden in renderer code. Import the concrete component, hook, registry, or model owner directly to avoid pulling unrelated startup modules into the same chunk.`
-      )
-    }
-  }
-
-  if (
-    new RegExp(
-      `import\\s*(?:type\\s*)?\\{[^}]*\\b(?:${STABLE_MESSAGING_HOOK_PATTERN})\\b[^}]*\\}\\s*from\\s*['"](?:@hooks/generic|@/hooks/generic)['"]`
-    ).test(source)
-  ) {
-    canonicalSection.add(
-      `${file}: stable i18n/toast hooks must be imported from @hooks/useStableMessaging, not @hooks/generic.`
-    )
-  }
-
-  if (
-    new RegExp(
-      `import\\(['"](?:@hooks/generic|@/hooks/generic)['"]\\)\\.(?:${STABLE_MESSAGING_HOOK_PATTERN})`
-    ).test(source)
-  ) {
-    canonicalSection.add(
-      `${file}: stable i18n/toast dynamic imports must target @hooks/useStableMessaging, not @hooks/generic.`
-    )
-  }
-
-  for (const specifier of imports) {
-    const barrelImport = RENDERER_BARREL_ONLY_IMPORTS.get(specifier)
-    if (barrelImport) {
-      canonicalSection.add(
-        `${file} -> ${specifier}: import renderer public contracts from ${barrelImport} instead of a concrete implementation file.`
-      )
-    }
-
-    if (
-      file !== RENDERER_CHAT_FEATURE_BARREL_FILE &&
-      specifier === '@/features/chat' &&
-      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat['"]/.test(source)
-    ) {
-      canonicalSection.add(
-        `${file} -> ${specifier}: import useChatPageSurface from @/features/chat/hooks/useChatPageSurface to avoid barrel chunk cycles.`
-      )
-    }
-
-    if (
-      file !== RENDERER_CHAT_PAGE_FILE &&
-      specifier === '@/features/chat/hooks/useChatPageSurface' &&
-      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
-        source
-      )
-    ) {
-      canonicalSection.add(
-        `${file} -> ${specifier}: useChatPageSurface is private to ChatPage. Use a dedicated agent surface hook for memory, workbench, dev console, or future surfaces.`
-      )
-    }
-
-    if (
-      !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      !relativeFile.startsWith(
-        'src/renderer/src/features/chat/hooks/useChatPageComposerSurface/'
-      ) &&
-      relativeFile !== 'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceComposer.ts' &&
-      specifier === '@/features/chat/hooks/useChatPageComposerSurface' &&
-      /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(
-        source
-      )
-    ) {
-      canonicalSection.add(
-        `${file} -> ${specifier}: shared surfaces must import composer wiring from @/features/agentSurface, not the ChatPage composer implementation.`
-      )
-    }
-
-    if (
-      !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      relativeFile !==
-        'src/renderer/src/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts' &&
-      specifier === '@/features/chat/hooks/useChatPageSurface' &&
-      /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
-        source
-      )
-    ) {
-      canonicalSection.add(
-        `${file} -> ${specifier}: shared surfaces must import workspace-browser wiring from @/features/agentSurface, not the ChatPage surface implementation.`
-      )
-    }
-
-    if (
-      isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
-      specifier === '@/features/chat'
-    ) {
-      canonicalSection.add(
-        `${file} -> ${specifier}: useChatPageSurface internals must import sibling feature modules directly, not through the chat barrel.`
-      )
-    }
-
-    if (CANONICAL_CORE_DIRECT_IMPORTS.has(specifier)) {
-      canonicalSection.add(
-        `${file} -> ${specifier}: import this canonical contract from ${CANONICAL_CORE_DIRECT_IMPORTS.get(specifier)}.`
-      )
-    }
-
-    const resolved = resolveImport(file, specifier)
-    if (specifier === './i18n' && resolved === resolve(RENDERER_ALIAS_DIR, 'i18n')) {
-      canonicalSection.add(`${file} -> ${specifier}: import i18n public contracts from @/i18n.`)
-    }
   }
 }
 
-function checkSourceLayerImports(file, imports, sourceLayer, report) {
-  const layerSection = report.section('Source layer import boundaries')
+function checkSourceGlobalGuardrails(file, source, isRenderer, report) {
+  const sourceText = stripCodeComments(source)
+  const section = report.section('Source global guardrails')
 
-  for (const specifier of imports) {
-    const resolved = resolveImport(file, specifier)
-    if (!resolved) continue
-
-    const targetLayer = detectLayer(resolved)
-    if (targetLayer === 'unknown') continue
-
-    if (isForbiddenImport(sourceLayer, targetLayer)) {
-      layerSection.add(`${file} -> ${specifier} (${sourceLayer} -> ${targetLayer})`)
-    }
+  if (/\bnew\s+Error\s*\(/.test(sourceText)) {
+    section.add(`${file}: use AppError or a domain-specific AppError wrapper instead of new Error.`)
   }
-}
 
-function checkForbiddenExternalImports(file, imports, report) {
-  const externalSection = report.section('Forbidden external imports')
-  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
+  if (GLOBAL_UNDEFINED_CHECK_PATTERN.test(sourceText)) {
+    section.add(
+      `${file}: avoid explicit global undefined checks. Use optional chaining or a direct capability check instead.`
+    )
+  }
 
-  for (const specifier of imports) {
-    for (const [forbiddenImport, reason] of FORBIDDEN_EXTERNAL_IMPORTS) {
-      if (specifier === forbiddenImport || specifier.startsWith(`${forbiddenImport}/`)) {
-        externalSection.add(`${file} -> ${specifier}: ${reason}`)
-      }
-    }
+  if (!isRenderer) return
 
-    if (
-      specifier === '@velaros-ai/core/typeGuards' &&
-      !relativeFile.startsWith('packages/core/src/')
-    ) {
-      externalSection.add(
-        `${relativeFile} -> ${specifier}: import type guard helpers from @velaros-ai/core, or use globals in app runtime code. Do not import the core subpath.`
-      )
-    }
+  if (RENDERER_GLOBAL_THIS_BROWSER_GLOBAL_PATTERN.test(sourceText)) {
+    section.add(`${file}: renderer code must use browser globals directly instead of globalThis.*.`)
+  }
+
+  if (
+    RENDERER_OPTIONAL_BROWSER_GLOBAL_PATTERN.test(sourceText) ||
+    RENDERER_OPTIONAL_PRELOAD_API_PATTERN.test(sourceText)
+  ) {
+    section.add(
+      `${file}: renderer browser globals and preload API are deterministic; use direct access instead of optional chaining.`
+    )
   }
 }
 
@@ -531,124 +384,76 @@ function checkMainDirectFileSystemBoundary(file, imports, report) {
     )
 }
 
-function isTestSourceFile(file) {
-  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  return relativeFile.includes('/__tests__/') || /\.(?:test|spec)\.(?:ts|tsx)$/.test(relativeFile)
-}
+function checkRendererIpcFacadeBoundary(file, source, report) {
+  if (isInsideDirectory(file, RENDERER_IPC_DIR)) return
+  if (!RENDERER_DIRECT_ELECTRON_API_PATTERN.test(stripCodeComments(source))) return
 
-function checkSourceGlobalGuardrails(file, source, sourceLayer, report) {
-  if (isTestSourceFile(file)) return
-
-  const sourceText = stripCodeComments(source)
-  const section = report.section('Source global guardrails')
-
-  if (/\bnew\s+Error\s*\(/.test(sourceText)) {
-    section.add(`${file}: use AppError or a domain-specific AppError wrapper instead of new Error.`)
-  }
-
-  if (
-    sourceLayer === 'renderer' &&
-    /import\s+{[^}]*\bRendererError\b[^}]*}\s+from\s+['"]@\/errors['"]/.test(sourceText)
-  ) {
-    section.add(
-      `${file}: RendererError is a renderer global; use it directly instead of importing it.`
+  report
+    .section('Renderer IPC facade')
+    .add(
+      `${normalizePathSeparators(relative(ROOT_DIR, file))}: window.electron access must stay inside src/renderer/src/ipc; use grouped rendererIpc domains.`
     )
-  }
-
-  if (GLOBAL_UNDEFINED_CHECK_PATTERN.test(sourceText)) {
-    section.add(
-      `${file}: avoid explicit global undefined checks. Use optional chaining or a direct capability check instead.`
-    )
-  }
-
-  if (sourceLayer === 'renderer' && RENDERER_GLOBAL_THIS_BROWSER_GLOBAL_PATTERN.test(sourceText)) {
-    section.add(`${file}: renderer code must use browser globals directly instead of globalThis.*.`)
-  }
-
-  if (
-    sourceLayer === 'renderer' &&
-    (RENDERER_OPTIONAL_BROWSER_GLOBAL_PATTERN.test(sourceText) ||
-      RENDERER_OPTIONAL_PRELOAD_API_PATTERN.test(sourceText))
-  ) {
-    section.add(
-      `${file}: renderer browser globals and preload API are deterministic; use direct access instead of optional chaining.`
-    )
-  }
 }
 
-function checkFilePersistenceGuardrails(file, source, report) {
-  if (isTestSourceFile(file) || file === FILE_PERSISTENCE_HELPER_FILE) return
-  if (FILE_PERSISTENCE_SPECIALIZED_ALLOWED_FILES.has(file)) return
-  if (PORTABLE_LIBRARY_PACKAGE_DIRS.some((dir) => isInsideDirectory(file, dir))) return
+function checkRendererCanonicalImports(file, source, imports, report) {
+  const canonicalSection = report.section('Renderer canonical imports')
 
-  const sourceText = stripCodeComments(source)
-  const hasManualTmpPath = /(?:['"`]\.tmp['"`]|`[^`]*\.tmp`|['"][^'"]*\.tmp['"])/.test(sourceText)
-  const hasManualRename = /\brename(?:Sync)?\s*\(/.test(sourceText)
-  const hasManualWrite = /\bwriteFile(?:Sync)?\s*\(/.test(sourceText)
-
-  if (hasManualTmpPath && hasManualRename && hasManualWrite) {
-    report
-      .section('File persistence guardrails')
-      .add(
-        `${file}: 手写 tmp + writeFile + rename 原子写入会分散错误处理；请使用 @velaros-ai/core/utils/FilePersistence 的 writeTextFileAtomically/writeJsonFileAtomically。`
-      )
-  }
-}
-
-function collectWindowApiMemberAccessCounts(source) {
-  const counts = new Map()
-  const pattern = /\bwindow\s*\??\s*\.\s*api\s*\??\s*\.\s*([A-Za-z_$][\w$]*)/g
-
-  for (const match of source.matchAll(pattern)) {
-    const memberName = match[1]
-    counts.set(memberName, (counts.get(memberName) ?? 0) + 1)
-  }
-
-  return counts
-}
-
-function collectRendererIpcFlatMemberAccessCounts(source) {
-  const counts = new Map()
-  const pattern = /\brendererIpc\s*\.\s*([A-Za-z_$][\w$]*)/g
-
-  for (const match of source.matchAll(pattern)) {
-    const memberName = match[1]
-    if (!RENDERER_IPC_GROUP_NAMES.has(memberName)) {
-      counts.set(memberName, (counts.get(memberName) ?? 0) + 1)
-    }
-  }
-
-  return counts
-}
-
-function checkRendererIpcFacadeBoundary(file, source, sourceLayer, report) {
-  if (sourceLayer !== 'renderer' || isInsideDirectory(file, RENDERER_IPC_DIR)) return
-
-  const ipcSection = report.section('Renderer IPC facade')
-  const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  const sourceText = stripCodeComments(source)
-  const memberCounts = collectWindowApiMemberAccessCounts(sourceText)
-  const flatRendererIpcMemberCounts = collectRendererIpcFlatMemberAccessCounts(sourceText)
-
-  for (const [memberName, count] of memberCounts) {
-    if (count > 0) {
-      ipcSection.add(
-        `${relativeFile}: window.api.${memberName} is forbidden; use the grouped src/renderer/src/ipc rendererIpc object table.`
+  for (const specifier of imports) {
+    if (RENDERER_ROOT_BARREL_IMPORTS.has(specifier)) {
+      canonicalSection.add(
+        `${file} -> ${specifier}: root barrel imports are forbidden in renderer code. Import the owning domain or source module directly to preserve dependency direction, startup performance, and tree shaking.`
       )
     }
-  }
 
-  if (RENDERER_DIRECT_ELECTRON_API_PATTERN.test(sourceText)) {
-    ipcSection.add(
-      `${relativeFile}: window.electron access must stay inside src/renderer/src/ipc; use grouped rendererIpc domains.`
-    )
-  }
-
-  for (const [memberName, count] of flatRendererIpcMemberCounts) {
-    if (count > 0) {
-      ipcSection.add(
-        `${relativeFile}: rendererIpc.${memberName} is a flat historical IPC call; use rendererIpc.<domain>.${memberName}.`
+    if (RENDERER_EAGER_IMPLEMENTATION_BARREL_IMPORTS.has(specifier)) {
+      canonicalSection.add(
+        `${file} -> ${specifier}: eager implementation barrel imports are forbidden in renderer code. Import the concrete component, hook, registry, or model owner directly to avoid pulling unrelated startup modules into the same chunk.`
       )
+    }
+
+    if (
+      file !== RENDERER_CHAT_PAGE_FILE &&
+      specifier === '@/features/chat/hooks/useChatPageSurface' &&
+      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
+        source
+      )
+    ) {
+      canonicalSection.add(
+        `${file} -> ${specifier}: useChatPageSurface is private to ChatPage. Other surfaces compose the hooks from @/features/agentSurface.`
+      )
+    }
+
+    if (
+      !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
+      !isInsideDirectory(file, RENDERER_CHAT_PAGE_COMPOSER_SURFACE_DIR) &&
+      specifier === '@/features/chat/hooks/useChatPageComposerSurface' &&
+      /import\s*{[^}]*\buseChatPageComposerSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageComposerSurface['"]/.test(
+        source
+      )
+    ) {
+      canonicalSection.add(
+        `${file} -> ${specifier}: useChatPageComposerSurface is the ChatPage composer implementation; only the ChatPage surface may import it.`
+      )
+    }
+
+    if (
+      !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
+      file !== RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE &&
+      specifier === '@/features/chat/hooks/useChatPageSurface' &&
+      /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
+        source
+      )
+    ) {
+      canonicalSection.add(
+        `${file} -> ${specifier}: shared surfaces must import workspace-browser wiring from @/features/agentSurface, not the ChatPage surface implementation.`
+      )
+    }
+
+    if (
+      specifier === './i18n' &&
+      resolveImport(file, specifier) === resolve(RENDERER_ALIAS_DIR, 'i18n')
+    ) {
+      canonicalSection.add(`${file} -> ${specifier}: import i18n public contracts from @/i18n.`)
     }
   }
 }
@@ -660,18 +465,6 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
   const isRendererBusinessComponent = isInsideDirectory(file, RENDERER_BUSINESS_COMPONENTS_DIR)
   const isRendererSettingsComponent = isInsideDirectory(file, RENDERER_SETTINGS_COMPONENTS_DIR)
   const isRendererSettingsHook = isInsideDirectory(file, RENDERER_SETTINGS_HOOKS_DIR)
-
-  if (isRendererBusinessComponent && /\bwindow\.api\b/.test(source)) {
-    businessSection.add(
-      `${file}: components/business must not call preload IPC directly. Use a hook or feature adapter.`
-    )
-  }
-
-  if (isRendererSettingsComponent && /\bwindow\.api\b/.test(source)) {
-    settingsSection.add(
-      `${file}: components/settings must not call preload IPC directly. Move side effects to hooks/settings.`
-    )
-  }
 
   if (
     isRendererSettingsComponent &&
@@ -688,14 +481,8 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
 
     if (
       isRendererSettingsComponent &&
-      (specifier === '@/hooks/app/AppConfigProvider' ||
-        specifier.startsWith('@/hooks/app/AppConfigProvider') ||
-        specifier === '@hooks/app/AppConfigProvider' ||
-        specifier.startsWith('@hooks/app/AppConfigProvider') ||
-        specifier === '@/hooks/chat' ||
-        specifier.startsWith('@/hooks/chat/') ||
-        specifier === '@hooks/chat' ||
-        specifier.startsWith('@hooks/chat/'))
+      (isInsideDirectory(resolved, RENDERER_APP_CONFIG_PROVIDER_MODULE) ||
+        isInsideDirectory(resolved, RENDERER_CHAT_HOOKS_DIR))
     ) {
       settingsSection.add(
         `${file} -> ${specifier}: components/settings must read app/chat state through hooks/settings facades.`
@@ -732,84 +519,33 @@ function checkRendererComponentBoundaries(file, source, imports, report) {
 }
 
 function checkRendererChatBoundaries(file, source, imports, report) {
-  const pageSection = report.section('Renderer chat page surface')
-  const componentSection = report.section('Renderer chat components')
-  const composerSection = report.section('Renderer chat composer')
-  const conversationSection = report.section('Renderer chat conversation')
+  if (file === RENDERER_CHAT_PAGE_FILE) {
+    const pageSection = report.section('Renderer chat page surface')
+
+    for (const specifier of imports) {
+      if (
+        specifier === 'react-dom' ||
+        ((specifier.startsWith('@/styles/') || specifier.startsWith('@styles/')) &&
+          specifier.endsWith('/ChatWindow.module.css'))
+      ) {
+        pageSection.add(
+          `${file} -> ${specifier}: ChatPage must stay a route composition entry; keep DOM mounting and legacy ChatWindow styling outside the page file.`
+        )
+      }
+    }
+  }
+
+  if (file !== RENDERER_CHAT_STREAMING_FILE) return
+
   const runtimeSection = report.section('Renderer chat runtime')
 
-  const isRendererChatComponent = isInsideDirectory(file, RENDERER_CHAT_COMPONENTS_DIR)
-  const isSpecificChatSideEffectComponent =
-    file === RENDERER_CHAT_INPUT_FILE ||
-    file === RENDERER_MESSAGE_BUBBLE_ACTIONS_FILE ||
-    file === RENDERER_SYSTEM_TOOL_INSTALL_SUGGESTION_CARD_FILE ||
-    file === RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE
-
-  for (const specifier of imports) {
-    if (file !== RENDERER_CHAT_PAGE_FILE) {
-      continue
-    }
-
-    if (
-      specifier === 'react-dom' ||
-      (specifier.startsWith('@/styles/') && specifier.endsWith('/ChatWindow.module.css')) ||
-      (specifier.startsWith('@styles/') && specifier.endsWith('/ChatWindow.module.css'))
-    ) {
-      pageSection.add(
-        `${file} -> ${specifier}: ChatPage must stay a route composition entry; keep DOM mounting and legacy ChatWindow styling outside the page file.`
-      )
-    }
-  }
-
-  if (file === RENDERER_CHAT_INPUT_FILE && /\bwindow\.api\b/.test(source)) {
-    composerSection.add(
-      `${file}: ChatInput must stay render-focused. Move composer side effects to hooks/chat.`
-    )
-  }
-
-  if (
-    isRendererChatComponent &&
-    !isSpecificChatSideEffectComponent &&
-    /\bwindow\.api\b/.test(source)
-  ) {
-    componentSection.add(
-      `${file}: components/chat must not call preload IPC directly. Move chat side effects to hooks/chat or features/chat.`
-    )
-  }
-
-  if (file === RENDERER_MESSAGE_BUBBLE_ACTIONS_FILE && /\bwindow\.api\b/.test(source)) {
-    conversationSection.add(
-      `${file}: MessageBubbleActions must stay render-only. Move chat message action side effects to hooks/chat.`
-    )
-  }
-
-  if (
-    file === RENDERER_SYSTEM_TOOL_INSTALL_SUGGESTION_CARD_FILE &&
-    /\bwindow\.api\b/.test(source)
-  ) {
-    conversationSection.add(
-      `${file}: SystemToolInstallSuggestionCard must stay render-only. Move install side effects to hooks/chat.`
-    )
-  }
-
-  if (file === RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE && /\bwindow\.api\b/.test(source)) {
-    conversationSection.add(
-      `${file}: MessageFileChangeSummary must stay render-only. Move file change side effects to hooks/chat.`
-    )
-  }
-
-  if (file === RENDERER_CHAT_STREAMING_FILE && /\bgetChatStreamSnapshots\b/.test(source)) {
+  if (/\bgetChatStreamSnapshots\b/.test(source)) {
     runtimeSection.add(
       `${file}: stream snapshot recovery must stay in useChatStreamSnapshotRecovery.`
     )
   }
 
-  if (file === RENDERER_CHAT_STREAMING_FILE && /\bwindow\.api\.abortChat\b/.test(source)) {
-    runtimeSection.add(`${file}: stream abort IPC must stay in chatStreamingIpcEffects.`)
-  }
-
   if (
-    file === RENDERER_CHAT_STREAMING_FILE &&
     /\b(?:applyDebugPayloadToSession|applyReasoningDeltaToSession|applyStreamErrorToSession|applyToolCallToSession|applyToolResultToSession|readEnabledPromptFeatures|shouldSyncRuntimeModelToSession)\b/.test(
       source
     )
@@ -818,53 +554,12 @@ function checkRendererChatBoundaries(file, source, imports, report) {
       `${file}: stream event reducer bridge must stay in ChatStreamEventApplicator.`
     )
   }
-
-  if (
-    file === RENDERER_CHAT_EXECUTION_ACTIONS_FILE &&
-    /\bwindow\.api\.rollbackFileChange\b/.test(source)
-  ) {
-    runtimeSection.add(
-      `${file}: rewind file-change side effects must stay in chatExecutionRewindEffects.`
-    )
-  }
-
-  if (
-    file === RENDERER_CHAT_EXECUTION_ACTIONS_FILE &&
-    /\bwindow\.api\.(?:provideExecutionInput|sendChat|resolveExecutionConfirmation)\b/.test(source)
-  ) {
-    runtimeSection.add(`${file}: execution IPC calls must stay in chatExecutionIpcEffects.`)
-  }
-
-  if (
-    file === RENDERER_CHAT_RUNTIME_ROOT_FILE &&
-    /\bwindow\.api\.(?:loadChatSessionWorkspacePayloads|rescanProjectDiscovery)\b/.test(source)
-  ) {
-    runtimeSection.add(`${file}: workspace IPC calls must stay in chatWorkspaceIpcEffects.`)
-  }
-
-  if (
-    file === RENDERER_CHAT_PERSISTENCE_FILE &&
-    /\bwindow\.api\.persistChatSessionWorkspacePayloads\b/.test(source)
-  ) {
-    runtimeSection.add(`${file}: persistence IPC calls must stay in chatPersistenceIpcEffects.`)
-  }
-
-  if (
-    file === RENDERER_CHAT_SESSION_ACTIONS_FILE &&
-    /\bwindow\.api\.deleteSession\b/.test(source)
-  ) {
-    runtimeSection.add(`${file}: session delete IPC calls must stay in chatSessionIpcEffects.`)
-  }
 }
 
 function checkSourceBoundaries(context, report) {
-  for (const file of context.allSourceFiles ?? context.allTypeScriptFiles) {
-    const source = readFileSync(file, 'utf-8')
-    checkNonIndexReExportShims(file, source, report)
-  }
-
   for (const file of context.allTypeScriptFiles) {
     const source = readFileSync(file, 'utf-8')
+    checkNonIndexReExportShims(file, source, report)
     checkFilePersistenceGuardrails(file, source, report)
     checkInlineImportTypeReferences(file, source, report)
     checkJsxTitleFalsyUndefinedFallback(file, source, report)
@@ -872,18 +567,18 @@ function checkSourceBoundaries(context, report) {
   }
 
   for (const file of context.sourceFiles) {
-    const sourceLayer = detectLayer(file)
     const source = readFileSync(file, 'utf-8')
     const imports = extractImports(source)
+    const isRenderer = isRendererSource(file)
 
-    checkSourceGlobalGuardrails(file, source, sourceLayer, report)
-    checkForbiddenExternalImports(file, imports, report)
+    checkSourceGlobalGuardrails(file, source, isRenderer, report)
     checkMainDirectFileSystemBoundary(file, imports, report)
-    checkRendererIpcFacadeBoundary(file, source, sourceLayer, report)
-    checkRendererCanonicalImports(file, source, imports, sourceLayer, report)
+    if (!isRenderer) continue
+
+    checkRendererIpcFacadeBoundary(file, source, report)
+    checkRendererCanonicalImports(file, source, imports, report)
     checkRendererComponentBoundaries(file, source, imports, report)
     checkRendererChatBoundaries(file, source, imports, report)
-    checkSourceLayerImports(file, imports, sourceLayer, report)
   }
 
   checkRendererRuntimeImportCycles(context, report)

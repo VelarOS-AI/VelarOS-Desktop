@@ -1,20 +1,16 @@
 import { type Check, definePlugin, type SeverityLevel } from '@velaros-ai/arch-guard'
 import { createCodeStyleDefaults } from '@velaros-ai/arch-guard/checks/code-style'
-import { crossFileDuplication, duplicationChecks } from '@velaros-ai/arch-guard/checks/duplication'
+import { crossFileDuplication } from '@velaros-ai/arch-guard/checks/duplication'
 
 import { architectureChecks } from './checks/architecture'
 import { velarosCodeStyleChecks, velarosProjectCodeStyleChecks } from './checks/code-style'
-import { codeStyleChecks } from './checks/generic/code-style'
-import { commentsChecks, responsibilityCommentDrift } from './checks/generic/comments'
-import {
-  docsChecks,
-  markdownLinkIntegrity,
-  markdownPathLowercase,
-  moduleDocsIndex,
-} from './checks/generic/docs'
-import { i18nChecks, localeKeyParity } from './checks/generic/i18n'
-import { importsChecks } from './checks/generic/imports'
-import { dependencyVersionConsistency, packagesChecks } from './checks/generic/packages'
+import { markdownLinkIntegrity } from './checks/generic/docs/markdownLinkIntegrity'
+import { markdownPathLowercase } from './checks/generic/docs/markdownPathLowercase'
+import { localeKeyParity } from './checks/generic/i18n/localeKeyParity'
+import { forbiddenImports } from './checks/generic/imports/forbiddenImports'
+import { layerBoundaries } from './checks/generic/imports/layerBoundaries'
+import { requireBarrelImports } from './checks/generic/imports/requireBarrelImports'
+import { dependencyVersionConsistency } from './checks/generic/packages/dependencyVersionConsistency'
 import { VelarosPaths } from './paths'
 import {
   VelarosAliases,
@@ -24,37 +20,11 @@ import {
   VelarosCodeStylePortablePrefixes,
   VelarosCodeStyleRuntimeRoots,
   VelarosCodeStyleScanRoots,
-  VelarosCodeStyleSkipPatterns,
   VelarosForbiddenImports,
   VelarosLayerRules,
   VelarosLayers,
-  VelarosPackageReadmeRequiredSections,
-  VelarosResponsibilityCommentDriftRules,
 } from './policies'
 import { velarosProjectChecks } from './project-checks'
-
-interface VelarosPluginOptions {
-  /**
-   * 是否注册 VelarOS 项目架构检查。默认 true。
-   */
-  includeProjectArchitectureChecks?: boolean
-  /**
-   * 是否注册 code-style 规则集（公开包通用族 + 本插件专属族）。
-   * 默认 true。这些 check 替代了旧的 `velaros/code-style-guardrails` 单体。
-   */
-  includeVelarosCodeStyleChecks?: boolean
-  /**
-   * 是否把 VelarOS-hosted policy check pack 全部一并注册到 plugin.checks。
-   * 默认 false——多数 policy pack 与项目检查覆盖面重叠，同时启用会重复报告。
-   * 若你只想启用部分 policy check，请用下方的精细化开关。
-   */
-  bundleBuiltinChecks?: boolean
-  /**
-   * 是否注册 packages/dependency-version-consistency check。默认 true。
-   * 这条 policy check 与项目检查不重叠，直接享受其价值。
-   */
-  enableDependencyVersionConsistency?: boolean
-}
 
 const CodeStyleSeverityDowngrade: Record<SeverityLevel, SeverityLevel> = {
   error: 'warning',
@@ -78,56 +48,24 @@ function buildCodeStyleSeverities(checks: readonly Check[]): Record<string, Seve
 }
 
 /**
- * VelarOS arch-guard plugin 工厂。
- *
- * 该 plugin 的核心任务：
- *  1. 把项目坐标、forbidden imports、layer 规则、注释漂移规则等"配置"注入到 VelarOS-hosted policy checks 的 defaults
- *     （供未来开启完整 policy pack 时使用）。
- *  2. 注册 VelarOS 项目架构检查。
- *
- * 用户在 arch-guard.config 中:
- *   ```ts
- *   import velaros from '@velaros/arch-guard-velaros'
- *   export default { plugins: [velaros()] }
- *   ```
+ * VelarOS arch-guard plugin：注册本仓的全部检查（架构与项目检查、code-style、进程分层与导入、
+ * 文档、i18n、依赖版本、跨文件重复），并把项目坐标与 `policies.ts` 的策略数据注入各检查的 defaults。
+ * code-style 规则统一降一级，要拦的在根目录 `arch-guard.config.mjs` 里钉回 error。
  */
-function velarosPlugin(options: VelarosPluginOptions = {}) {
-  const includeProjectArchitecture = options.includeProjectArchitectureChecks !== false
-  const includeVelarosCodeStyle = options.includeVelarosCodeStyleChecks !== false
-  const bundleBuiltins = options.bundleBuiltinChecks === true
-  const enableDepVersions = options.enableDependencyVersionConsistency !== false
-
-  const projectChecks = [
-    ...(includeProjectArchitecture ? architectureChecks : []),
-    ...(includeProjectArchitecture ? velarosProjectChecks : []),
-    ...(includeVelarosCodeStyle ? velarosCodeStyleChecks : []),
-    // 项目坐标和规则数据都在下方 defaults 中一并注入。
+function velarosPlugin() {
+  const checks = [
+    ...architectureChecks,
+    ...velarosProjectChecks,
+    ...velarosCodeStyleChecks,
+    forbiddenImports,
+    layerBoundaries,
+    requireBarrelImports,
     markdownLinkIntegrity,
     markdownPathLowercase,
-    moduleDocsIndex,
     localeKeyParity,
-    responsibilityCommentDrift,
+    dependencyVersionConsistency,
     crossFileDuplication,
   ]
-  const projectCheckIds = new Set(projectChecks.map((check) => check.id))
-
-  const builtinChecks = bundleBuiltins
-    ? [
-        ...importsChecks,
-        ...packagesChecks,
-        ...i18nChecks,
-        ...docsChecks,
-        ...codeStyleChecks,
-        ...commentsChecks,
-        ...duplicationChecks,
-      ].filter((check) => !projectCheckIds.has(check.id))
-    : []
-
-  // 即使不开 bundleBuiltinChecks，也可以单独启用依赖版本一致性检查。
-  const standaloneChecks =
-    !bundleBuiltins && enableDepVersions ? [dependencyVersionConsistency] : []
-
-  const checks = [...projectChecks, ...builtinChecks, ...standaloneChecks]
 
   return definePlugin({
     name: '@velaros/arch-guard-velaros',
@@ -141,7 +79,6 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
           runtimeRoots: VelarosCodeStyleRuntimeRoots,
           frontendRoots: VelarosCodeStyleFrontendRoots,
           portableLibraryPrefixes: VelarosCodeStylePortablePrefixes,
-          skipPatterns: VelarosCodeStyleSkipPatterns,
         },
         perCheck: {
           ...VelarosCodeStylePerCheckOptions,
@@ -151,6 +88,13 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       }),
       'imports/forbidden-imports': {
         entries: VelarosForbiddenImports,
+        // 禁掉一个包也禁掉它的全部子路径。
+        prefixes: Object.fromEntries(
+          Object.entries(VelarosForbiddenImports).map(([specifier, reason]) => [
+            `${specifier}/`,
+            reason,
+          ])
+        ),
       },
       'imports/require-barrel-imports': {
         entries: VelarosBarrelImports,
@@ -159,25 +103,11 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
         aliases: VelarosAliases,
         layers: VelarosLayers,
         rules: VelarosLayerRules,
-        include: ['src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
-      },
-      'packages/exports-contract': {
-        packagesDir: VelarosPaths.packagesDir,
-      },
-      'packages/readme-sections': {
-        packagesDir: VelarosPaths.packagesDir,
-        requireSections: VelarosPackageReadmeRequiredSections,
-      },
-      'packages/internal-dependencies': {
-        packagesDir: VelarosPaths.packagesDir,
-        internalScope: '@velaros/',
+        include: ['src/**/*.{ts,tsx}'],
       },
       'packages/dependency-version-consistency': {
         packagesDir: VelarosPaths.packagesDir,
         ignoreScopes: ['@velaros/'],
-        // `@velaros-ai/project` 是可独立发布给外部消费者的包，typescript 故意用更宽的 ^5.0.0
-        // 作为下限，避免下游不得不升级到精确次版本；不算 monorepo "漂移"。
-        ignoreDependencies: ['typescript'],
       },
       'i18n/locale-key-parity': {
         messagesDir: VelarosPaths.rendererI18nMessagesDir,
@@ -189,16 +119,6 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
       },
       'docs/markdown-path-lowercase': {
         docsDirs: [VelarosPaths.docsDir],
-      },
-      'docs/module-docs-index': {
-        indexFile: VelarosPaths.modulesDocsIndexFile,
-        moduleDir: VelarosPaths.modulesDocsDir,
-      },
-      // 注：VelarOS-hosted generic/code-style/* 不在 defaults 中注入；
-      // 本仓走「公开包 code-style/* 通用族 + 本插件 velaros/code-style/* 专属族」的组合。
-      'comments/responsibility-comment-drift': {
-        rules: VelarosResponsibilityCommentDriftRules,
-        roots: ['src', 'packages'],
       },
       'duplication/cross-file': {
         roots: ['src', 'packages'],
@@ -212,7 +132,6 @@ function velarosPlugin(options: VelarosPluginOptions = {}) {
           'src/preload/**',
           'src/renderer/src/i18n/messages/**',
           'packages/ipc/src/contracts.ts',
-          'src/main/**/Ipc.ts',
         ],
       },
     },
@@ -238,13 +157,10 @@ export {
 export {
   VelarosAliases,
   VelarosAppSharedImplementationAllowlist,
-  VelarosAppSharedImportAllowlist,
   VelarosBarrelImports,
-  VelarosCanonicalCoreDirectImports,
   VelarosForbiddenImports,
   VelarosLayerRules,
   VelarosLayers,
   VelarosNoTailwindMarker,
   VelarosPackageReadmeRequiredSections,
-  VelarosResponsibilityCommentDriftRules,
 } from './policies'

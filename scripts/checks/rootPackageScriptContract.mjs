@@ -13,12 +13,6 @@ import {
 const ScriptDirectory = dirname(fileURLToPath(import.meta.url))
 const RootDirectory = resolve(ScriptDirectory, '../..')
 const PackageJsonPath = resolve(RootDirectory, 'package.json')
-const ForbiddenRootScriptReferences = [
-  'scripts/checkArchitecture.mjs',
-  'scripts/checkMigrations.mjs',
-  'scripts/checkComponentLibraryDocsFreshness.mjs',
-  'scripts/checks/architecture.mjs',
-]
 
 const packageJson = JSON.parse(readFileSync(PackageJsonPath, 'utf8'))
 const scripts = packageJson.scripts ?? {}
@@ -39,15 +33,9 @@ for (const scriptName of ROOT_PACKAGE_DIRECT_SCRIPT_NAMES) {
   }
 }
 
-for (const [scriptName, command] of Object.entries(scripts)) {
+for (const scriptName of Object.keys(scripts)) {
   if (!ROOT_PACKAGE_DIRECT_SCRIPT_NAMES.has(scriptName)) {
     violations.push(`${scriptName}: 不属于日常入口，请通过 scripts:run 暴露低频命令。`)
-  }
-
-  for (const forbiddenReference of ForbiddenRootScriptReferences) {
-    if (command.includes(forbiddenReference)) {
-      violations.push(`${scriptName}: 引用了已退役入口 ${forbiddenReference}。`)
-    }
   }
 }
 

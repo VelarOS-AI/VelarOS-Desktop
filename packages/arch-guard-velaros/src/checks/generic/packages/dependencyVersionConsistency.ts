@@ -1,12 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 import { defineCheck } from '@velaros-ai/arch-guard/plugin'
-import { toRelativePosix } from '@velaros-ai/arch-guard/plugin'
 
 import { isStringArray, readOption } from '../_helpers'
 
-import { discoverPackages, type PackageManifest } from './_packageJson'
+type PackageManifest = Record<string, unknown>
+
+interface ManifestEntry {
+  relativePath: string
+  manifest: PackageManifest
+}
 
 /**
  * 通用规则：monorepo 内同一个外部依赖在多个 package.json 中必须使用一致的版本号。
@@ -49,7 +53,7 @@ const dependencyVersionConsistency = defineCheck({
       isStringArray
     )
 
-    const manifests: Array<{ relativePath: string; manifest: PackageManifest }> = []
+    const manifests: ManifestEntry[] = []
 
     if (includeRoot) {
       const rootPath = resolve(context.rootDir, 'package.json')
@@ -65,12 +69,7 @@ const dependencyVersionConsistency = defineCheck({
       }
     }
 
-    for (const pkg of discoverPackages(context, packagesDir)) {
-      manifests.push({
-        relativePath: toRelativePosix(context.rootDir, pkg.packageJsonPath),
-        manifest: pkg.manifest,
-      })
-    }
+    manifests.push(...readChildManifests(context.rootDir, packagesDir))
 
     const versionsByDependency = new Map<string, Map<string, string[]>>()
 
@@ -110,6 +109,28 @@ const dependencyVersionConsistency = defineCheck({
     }
   },
 })
+
+/** packagesDir 下每个一级子目录的 package.json；读不出来的跳过。 */
+function readChildManifests(rootDir: string, packagesDir: string): ManifestEntry[] {
+  const absoluteDir = resolve(rootDir, packagesDir)
+  if (!existsSync(absoluteDir)) return []
+
+  const entries: ManifestEntry[] = []
+  for (const entry of readdirSync(absoluteDir)) {
+    const relativePath = `${packagesDir}/${entry}/package.json`
+    const packageJsonPath = resolve(rootDir, relativePath)
+    if (!existsSync(packageJsonPath)) continue
+    try {
+      entries.push({
+        relativePath,
+        manifest: JSON.parse(readFileSync(packageJsonPath, 'utf-8')) as PackageManifest,
+      })
+    } catch {
+      continue
+    }
+  }
+  return entries
+}
 
 function isInternalSpecifier(version: string): boolean {
   return (

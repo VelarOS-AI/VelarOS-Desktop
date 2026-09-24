@@ -1,202 +1,112 @@
-// VelarOS project architecture checks.
+// 项目检查共用的路径坐标（绝对路径，根目录由 ARCH_GUARD_ROOT 或向上查找确定）。
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { findProjectRoot } from './architectureFileUtils.mjs'
 
-const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
-const ROOT_DIR = findProjectRoot(SCRIPT_DIR)
+const ROOT_DIR = findProjectRoot(dirname(fileURLToPath(import.meta.url)))
 const PACKAGES_DIR = resolve(ROOT_DIR, 'packages')
-const IPC_PACKAGE_DIR = resolve(PACKAGES_DIR, 'ipc')
-const IPC_SOURCE_DIR = resolve(IPC_PACKAGE_DIR, 'src')
+const PACKAGE_JSON_PATH = resolve(ROOT_DIR, 'package.json')
+const ELECTRON_VITE_CONFIG_FILE = resolve(ROOT_DIR, 'electron.vite.config.ts')
+
+const IPC_SOURCE_DIR = resolve(PACKAGES_DIR, 'ipc/src')
 const IPC_CHANNEL_FILE = resolve(IPC_SOURCE_DIR, 'channels.ts')
 const IPC_CONTRACTS_FILE = resolve(IPC_SOURCE_DIR, 'contracts.ts')
 const RENDERER_IPC_CONTRACT_FILE = resolve(IPC_SOURCE_DIR, 'rendererIpcContract.ts')
-const SCRIPTS_DIR = resolve(ROOT_DIR, 'scripts')
-const SRC_DIR = resolve(ROOT_DIR, 'src')
-const DOCS_DIR = resolve(ROOT_DIR, 'docs')
-const ELECTRON_VITE_CONFIG_FILE = resolve(ROOT_DIR, 'electron.vite.config.ts')
 
-const MAIN_IPC_DIR = resolve(SRC_DIR, 'main/adapters/ipc')
+const MAIN_SOURCE_DIR = resolve(ROOT_DIR, 'src/main')
+const MAIN_IPC_DIR = resolve(MAIN_SOURCE_DIR, 'adapters/ipc')
 const MAIN_IPC_BASE_FILE = resolve(MAIN_IPC_DIR, 'IpcEndpoint.ts')
 const MAIN_TYPED_IPC_FILE = resolve(MAIN_IPC_DIR, 'IpcTransport.ts')
-const MAIN_SOURCE_DIR = resolve(SRC_DIR, 'main')
-const MAIN_SERVICES_DIR = resolve(SRC_DIR, 'main/services')
-const MAIN_PROCESS_BOOTSTRAP_FILE = resolve(SRC_DIR, 'main/bootstrap/runtime/application.ts')
-const MAIN_APP_RUNTIME_CONFIG_FILE = resolve(SRC_DIR, 'main/domain/rules/ConfigNormalizeConfig.ts')
 
-const PRELOAD_API_FILE = resolve(SRC_DIR, 'preload/index.ts')
-const PRELOAD_BRIDGE_FILE = resolve(SRC_DIR, 'preload/IpcBridge.ts')
-const PRELOAD_TYPES_FILE = resolve(SRC_DIR, 'preload/index.d.ts')
+const PRELOAD_API_FILE = resolve(ROOT_DIR, 'src/preload/index.ts')
+const PRELOAD_BRIDGE_FILE = resolve(ROOT_DIR, 'src/preload/IpcBridge.ts')
+const PRELOAD_TYPES_FILE = resolve(ROOT_DIR, 'src/preload/index.d.ts')
 
+const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'src/shared')
 const RENDERER_ALIAS_DIR = resolve(ROOT_DIR, 'src/renderer/src')
 const RENDERER_IPC_DIR = resolve(RENDERER_ALIAS_DIR, 'ipc')
 const RENDERER_IPC_FILE = resolve(RENDERER_IPC_DIR, 'index.ts')
-const RENDERER_I18N_MESSAGES_DIR = resolve(RENDERER_ALIAS_DIR, 'i18n/messages')
-const RENDERER_BUSINESS_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/business')
-const RENDERER_SETTINGS_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/settings')
-const RENDERER_SETTINGS_HOOKS_DIR = resolve(RENDERER_ALIAS_DIR, 'hooks/settings')
 const RENDERER_APP_FILE = resolve(RENDERER_ALIAS_DIR, 'App.tsx')
 const RENDERER_PAGES_CONFIG_FILE = resolve(RENDERER_ALIAS_DIR, 'config/pages.config/index.ts')
-const RENDERER_PAGE_REGISTRY_FILE = resolve(RENDERER_ALIAS_DIR, 'pages/registry/pageRegistry.tsx')
-const RENDERER_PAGE_TYPES_FILE = resolve(RENDERER_ALIAS_DIR, 'pages/registry/pageTypes.ts')
 const RENDERER_PAGES_DIR = resolve(RENDERER_ALIAS_DIR, 'pages')
+const RENDERER_CHAT_PAGE_FILE = resolve(RENDERER_PAGES_DIR, 'ChatPage.tsx')
+const RENDERER_PAGE_DEFINITIONS_FILE = resolve(RENDERER_PAGES_DIR, 'registry/pageDefinitions.tsx')
+const RENDERER_PAGE_REGISTRY_FILE = resolve(RENDERER_PAGES_DIR, 'registry/pageRegistry.tsx')
+const RENDERER_PAGE_TYPES_FILE = resolve(RENDERER_PAGES_DIR, 'registry/pageTypes.ts')
 const RENDERER_SIDEBAR_FILE = resolve(RENDERER_ALIAS_DIR, 'components/shell/Sidebar.tsx')
 const RENDERER_SIDEBAR_NAVIGATION_FILE = resolve(
   RENDERER_ALIAS_DIR,
   'components/shell/sidebar/SidebarNavigation.tsx'
 )
-const RENDERER_CHAT_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/chat')
-const RENDERER_CHAT_FEATURE_BARREL_FILE = resolve(RENDERER_ALIAS_DIR, 'features/chat/index.ts')
-const RENDERER_CHAT_PAGE_SURFACE_DIR = resolve(
-  RENDERER_ALIAS_DIR,
-  'features/chat/hooks/useChatPageSurface'
-)
-const RENDERER_BUSINESS_COMPONENTS_INDEX_FILE = resolve(
-  RENDERER_BUSINESS_COMPONENTS_DIR,
-  'index.ts'
-)
-const RENDERER_BUSINESS_COMPONENT_CATALOG_FILE = resolve(
-  RENDERER_BUSINESS_COMPONENTS_DIR,
-  'businessComponentCatalog.ts'
-)
+
+const RENDERER_BUSINESS_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/business')
 const RENDERER_BUSINESS_FORBIDDEN_COMPONENT_IMPORT_DIRS = [
   resolve(RENDERER_ALIAS_DIR, 'components/chat'),
   resolve(RENDERER_ALIAS_DIR, 'components/debug'),
   resolve(RENDERER_ALIAS_DIR, 'components/settings'),
   resolve(RENDERER_ALIAS_DIR, 'components/shell'),
 ]
-const RENDERER_CHAT_PAGE_FILE = resolve(RENDERER_ALIAS_DIR, 'pages/ChatPage.tsx')
-const RENDERER_CHAT_INPUT_FILE = resolve(
+const RENDERER_SETTINGS_COMPONENTS_DIR = resolve(RENDERER_ALIAS_DIR, 'components/settings')
+const RENDERER_SETTINGS_HOOKS_DIR = resolve(RENDERER_ALIAS_DIR, 'hooks/settings')
+const RENDERER_APP_CONFIG_PROVIDER_MODULE = resolve(
   RENDERER_ALIAS_DIR,
-  'components/chat/composer/ChatInput.tsx'
+  'hooks/app/provider/AppConfigProvider'
 )
-const RENDERER_CHAT_INPUT_UTILS_FILE = resolve(
-  ROOT_DIR,
-  'node_modules/@velaros-ai/ui/dist/conversation/composer/chatInputUtils.js'
+const RENDERER_CHAT_HOOKS_DIR = resolve(RENDERER_ALIAS_DIR, 'hooks/chat')
+
+const RENDERER_CHAT_PAGE_SURFACE_DIR = resolve(
+  RENDERER_ALIAS_DIR,
+  'features/chat/hooks/useChatPageSurface'
+)
+const RENDERER_CHAT_PAGE_COMPOSER_SURFACE_DIR = resolve(
+  RENDERER_ALIAS_DIR,
+  'features/chat/hooks/useChatPageComposerSurface'
+)
+const RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE = resolve(
+  RENDERER_ALIAS_DIR,
+  'features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser.ts'
+)
+const RENDERER_CHAT_STREAMING_FILE = resolve(
+  RENDERER_ALIAS_DIR,
+  'hooks/chat/runtime/hooks/useChatStreaming.ts'
 )
 const RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE = resolve(
   RENDERER_ALIAS_DIR,
   'hooks/chat/runtime/models/chatStreamingEventModel.ts'
 )
-const RENDERER_MESSAGE_BUBBLE_ACTIONS_FILE = resolve(
-  RENDERER_ALIAS_DIR,
-  'components/chat/conversation/actions/MessageBubbleActions.tsx'
-)
-const RENDERER_SYSTEM_TOOL_INSTALL_SUGGESTION_CARD_FILE = resolve(
-  RENDERER_ALIAS_DIR,
-  'components/chat/conversation/tools/SystemToolInstallSuggestionCard.tsx'
-)
-const RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE = resolve(
-  RENDERER_ALIAS_DIR,
-  'components/chat/conversation/files/MessageFileChangeSummary.tsx'
-)
-const RENDERER_TOOL_RENDERS_DIR = resolve(
-  ROOT_DIR,
-  'node_modules/@velaros-ai/ui/dist/conversation/tool-render'
-)
-const RENDERER_TOOL_RENDER_REGISTRATIONS_DIR = resolve(RENDERER_TOOL_RENDERS_DIR, 'registrations')
-const RENDERER_TOOL_CALL_BLOCK_FILE = resolve(RENDERER_TOOL_RENDERS_DIR, 'ToolCallBlock.js')
-const RENDERER_CHAT_STREAMING_FILE = resolve(
-  RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/hooks/useChatStreaming.ts'
-)
-const RENDERER_CHAT_EXECUTION_ACTIONS_FILE = resolve(
-  RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/hooks/useChatExecutionActions/index.ts'
-)
-const RENDERER_CHAT_RUNTIME_ROOT_FILE = resolve(
-  RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/hooks/useChat/index.tsx'
-)
-const RENDERER_CHAT_RUNTIME_README_FILE = resolve(
-  RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/readme.md'
-)
-const RENDERER_CHAT_PERSISTENCE_FILE = resolve(
-  RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/hooks/useChatPersistence.ts'
-)
-const RENDERER_CHAT_SESSION_ACTIONS_FILE = resolve(
-  RENDERER_ALIAS_DIR,
-  'hooks/chat/runtime/hooks/useChatSessionActions.ts'
-)
-
-const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'src/shared')
-
-const CORE_CHAT_FILE = resolve(ROOT_DIR, 'node_modules/@velaros-ai/core/dist/constants/chat.js')
-const CORE_MODEL_PROVIDER_MANIFEST_FILE = resolve(
-  ROOT_DIR,
-  'node_modules/@velaros-ai/core/dist/constants/modelProviderManifest.js'
-)
-const MODEL_ADAPTER_REGISTRY_FILE = resolve(
-  ROOT_DIR,
-  'node_modules/@velaros-ai/model/dist/impl/composition/ModelAdapterRegistry.js'
-)
-const MAIN_MODEL_SERVICE_FILE = resolve(SRC_DIR, 'main/application/services/ModelService.ts')
-
-const RENDERER_STYLES_DIR = resolve(ROOT_DIR, 'src/renderer/src/styles')
-const RENDERER_INDEX_CSS_FILE = resolve(RENDERER_ALIAS_DIR, 'index.css')
-const UI_FOUNDATION_DESIGN_TOKENS_FILE = resolve(
-  ROOT_DIR,
-  'node_modules/@velaros-ai/ui/dist/styles/tokens/design-tokens.css'
-)
-const PACKAGE_JSON_PATH = resolve(ROOT_DIR, 'package.json')
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
-const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less'])
-const MARKDOWN_EXTENSIONS = new Set(['.md'])
 
 export {
-  CORE_CHAT_FILE,
-  CORE_MODEL_PROVIDER_MANIFEST_FILE,
-  DOCS_DIR,
   ELECTRON_VITE_CONFIG_FILE,
   IPC_CHANNEL_FILE,
   IPC_CONTRACTS_FILE,
-  IPC_PACKAGE_DIR,
-  IPC_SOURCE_DIR,
-  MAIN_APP_RUNTIME_CONFIG_FILE,
   MAIN_IPC_BASE_FILE,
   MAIN_IPC_DIR,
-  MAIN_MODEL_SERVICE_FILE,
-  MAIN_PROCESS_BOOTSTRAP_FILE,
-  MAIN_SERVICES_DIR,
   MAIN_SOURCE_DIR,
   MAIN_TYPED_IPC_FILE,
-  MARKDOWN_EXTENSIONS,
-  MODEL_ADAPTER_REGISTRY_FILE,
   PACKAGE_JSON_PATH,
   PACKAGES_DIR,
   PRELOAD_API_FILE,
   PRELOAD_BRIDGE_FILE,
   PRELOAD_TYPES_FILE,
+  RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE,
   RENDERER_ALIAS_DIR,
+  RENDERER_APP_CONFIG_PROVIDER_MODULE,
   RENDERER_APP_FILE,
-  RENDERER_BUSINESS_COMPONENT_CATALOG_FILE,
   RENDERER_BUSINESS_COMPONENTS_DIR,
-  RENDERER_BUSINESS_COMPONENTS_INDEX_FILE,
   RENDERER_BUSINESS_FORBIDDEN_COMPONENT_IMPORT_DIRS,
-  RENDERER_CHAT_COMPONENTS_DIR,
-  RENDERER_CHAT_EXECUTION_ACTIONS_FILE,
-  RENDERER_CHAT_FEATURE_BARREL_FILE,
-  RENDERER_CHAT_INPUT_FILE,
-  RENDERER_CHAT_INPUT_UTILS_FILE,
+  RENDERER_CHAT_HOOKS_DIR,
+  RENDERER_CHAT_PAGE_COMPOSER_SURFACE_DIR,
   RENDERER_CHAT_PAGE_FILE,
   RENDERER_CHAT_PAGE_SURFACE_DIR,
-  RENDERER_CHAT_PERSISTENCE_FILE,
-  RENDERER_CHAT_RUNTIME_README_FILE,
-  RENDERER_CHAT_RUNTIME_ROOT_FILE,
-  RENDERER_CHAT_SESSION_ACTIONS_FILE,
   RENDERER_CHAT_STREAMING_EVENT_MODEL_FILE,
   RENDERER_CHAT_STREAMING_FILE,
-  RENDERER_I18N_MESSAGES_DIR,
-  RENDERER_INDEX_CSS_FILE,
   RENDERER_IPC_CONTRACT_FILE,
   RENDERER_IPC_DIR,
   RENDERER_IPC_FILE,
-  RENDERER_MESSAGE_BUBBLE_ACTIONS_FILE,
-  RENDERER_MESSAGE_FILE_CHANGE_SUMMARY_FILE,
+  RENDERER_PAGE_DEFINITIONS_FILE,
   RENDERER_PAGE_REGISTRY_FILE,
   RENDERER_PAGE_TYPES_FILE,
   RENDERER_PAGES_CONFIG_FILE,
@@ -205,16 +115,7 @@ export {
   RENDERER_SETTINGS_HOOKS_DIR,
   RENDERER_SIDEBAR_FILE,
   RENDERER_SIDEBAR_NAVIGATION_FILE,
-  RENDERER_STYLES_DIR,
-  RENDERER_SYSTEM_TOOL_INSTALL_SUGGESTION_CARD_FILE,
-  RENDERER_TOOL_CALL_BLOCK_FILE,
-  RENDERER_TOOL_RENDER_REGISTRATIONS_DIR,
-  RENDERER_TOOL_RENDERS_DIR,
   ROOT_DIR,
-  SCRIPTS_DIR,
   SHARED_ALIAS_DIR,
   SOURCE_EXTENSIONS,
-  SRC_DIR,
-  STYLE_EXTENSIONS,
-  UI_FOUNDATION_DESIGN_TOKENS_FILE,
 }

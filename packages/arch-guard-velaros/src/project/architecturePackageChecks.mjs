@@ -1,23 +1,16 @@
-// VelarOS project architecture checks.
+// 可发布包边界检查：本仓 packages/* 的清单形状、包间导入走 exports、根依赖策略与生产 source map 开关。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
 
+// policies.ts 编译到 dist/policies.js，与 dist/project/ 下的检查同级发布；Bun 直接跑源码时解析到 .ts。
+import { VelarosForbiddenImports, VelarosPackageReadmeRequiredSections } from '../policies.js'
 import {
   collectFilesIfExists,
+  isInsideDirectory,
   normalizePathSeparators,
   stripCodeComments,
 } from './architectureFileUtils.mjs'
-import {
-  collectInternalDependencyNames,
-  collectPublicImportsFromPackageManifest,
-  exportsReferenceSourceFiles,
-  extractImports,
-  findPackageNameForPath,
-  getInternalPackageNameFromSpecifier,
-  isForbiddenPackageImport,
-  packageBuildCleansDist,
-  packageManifestSupportsSpecifier,
-} from './architectureImportUtils.mjs'
+import { extractImports } from './architectureImportUtils.mjs'
 import {
   ELECTRON_VITE_CONFIG_FILE,
   MAIN_SOURCE_DIR,
@@ -26,10 +19,161 @@ import {
   ROOT_DIR,
   SOURCE_EXTENSIONS,
 } from './architecturePaths.mjs'
-import {
-  FORBIDDEN_EXTERNAL_IMPORTS,
-  PACKAGE_README_REQUIRED_SECTIONS,
-} from './architecturePolicies.mjs'
+
+const VersionedRangeSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+// arch-guard 是**公开**包，住组织仓 VelarOS-AI/VelarOS-Arch-Guard，发在 npmjs；
+// 而 `.npmrc` 把整个 `@velaros-ai` scope 路由到 GitHub Packages（Platform 的私有包在那儿）。
+// npm/bun 的 registry 只能按 scope 配、**不能按单个包配**，所以这个 scope 事实上劈在两个
+// registry 上，`^0.2.0` 这种 range 永远会被送去 GH Packages 然后 404。
+// 版本 tag 的 github 引用绕开 registry：公开仓免鉴权、tag 可读、按 commit 锁定可复现。
+// 允许它不是放松纪律——原来那条「必须是 npm range」的前提（npm 解析可用）在这个 scope 上不成立。
+const PublicTaggedGitHubSpecifierPattern = /^github:[\w.-]+\/[\w.-]+#v\d+\.\d+\.\d+$/
+const isAcceptableArchGuardSpecifier = (specifier) =>
+  VersionedRangeSpecifierPattern.test(specifier) ||
+  PublicTaggedGitHubSpecifierPattern.test(specifier)
+// 已按职责并入当前 Platform 包或删除的旧能力包；Desktop 直接链接当前 Platform，不再单独安装。
+const RETIRED_PLATFORM_PACKAGES = [
+  '@velaros-ai/browser',
+  '@velaros-ai/computer',
+  '@velaros-ai/html-artifacts',
+  '@velaros-ai/memory',
+  '@velaros-ai/office',
+  '@velaros-ai/project',
+  '@velaros-ai/project-agent-tools',
+  '@velaros-ai/surface-protocol',
+  '@velaros-ai/system',
+]
+
+function getInternalPackageNameFromSpecifier(specifier) {
+  const match = specifier.match(/^(@velaros\/[^/]+)(?:\/|$)/)
+  return match?.[1] ?? null
+}
+
+function collectInternalDependencyNames(packageManifest) {
+  const dependencySections = [
+    'dependencies',
+    'devDependencies',
+    'peerDependencies',
+    'optionalDependencies',
+  ]
+  const dependencyNames = new Set()
+
+  for (const sectionName of dependencySections) {
+    const section = packageManifest[sectionName]
+    if (!section || typeof section !== 'object') continue
+
+    for (const dependencyName of Object.keys(section)) {
+      if (dependencyName.startsWith('@velaros/')) {
+        dependencyNames.add(dependencyName)
+      }
+    }
+  }
+
+  return dependencyNames
+}
+
+function exportsReferenceSourceFiles(exportsValue, conditionKey = null) {
+  if (typeof exportsValue === 'string')
+    return (
+      conditionKey !== 'source' &&
+      (exportsValue.startsWith('./src') || exportsValue.includes('/src/'))
+    )
+
+  if (Array.isArray(exportsValue))
+    return exportsValue.some((item) => exportsReferenceSourceFiles(item, conditionKey))
+
+  if (exportsValue && typeof exportsValue === 'object')
+    return Object.entries(exportsValue).some(([key, value]) =>
+      exportsReferenceSourceFiles(value, key)
+    )
+
+  return false
+}
+
+function getPackageExportKeys(packageManifest) {
+  const exportsValue = packageManifest.exports
+
+  if (!exportsValue) return packageManifest.main ? ['.'] : []
+
+  if (typeof exportsValue === 'string' || Array.isArray(exportsValue)) return ['.']
+
+  if (typeof exportsValue !== 'object') return []
+
+  const keys = Object.keys(exportsValue)
+  if (keys.some((key) => key.startsWith('.'))) return keys
+
+  // 条件导出对象只描述根入口。
+  return ['.']
+}
+
+function exportKeyToPublicImport(packageName, exportKey) {
+  if (exportKey === '.') return packageName
+
+  if (exportKey.startsWith('./')) return `${packageName}/${exportKey.slice(2)}`
+
+  return null
+}
+
+function collectPublicImportsFromPackageManifest(packageManifest) {
+  return getPackageExportKeys(packageManifest)
+    .map((exportKey) => exportKeyToPublicImport(packageManifest.name, exportKey))
+    .filter(Boolean)
+    .sort()
+}
+
+function exportKeyMatchesSpecifier(exportKey, subpathKey) {
+  if (exportKey === subpathKey) return true
+
+  if (!exportKey.includes('*')) return false
+
+  const [prefix, suffix = ''] = exportKey.split('*')
+  return subpathKey.startsWith(prefix) && subpathKey.endsWith(suffix)
+}
+
+function packageManifestSupportsSpecifier(packageManifest, specifier) {
+  if (getInternalPackageNameFromSpecifier(specifier) !== packageManifest.name) return false
+
+  if (specifier === packageManifest.name)
+    return getPackageExportKeys(packageManifest).includes('.') || Boolean(packageManifest.main)
+
+  const exportsValue = packageManifest.exports
+  if (!exportsValue || typeof exportsValue !== 'object' || Array.isArray(exportsValue)) return false
+
+  const subpathKey = `.${specifier.slice(packageManifest.name.length)}`
+  return getPackageExportKeys(packageManifest).some((exportKey) =>
+    exportKeyMatchesSpecifier(exportKey, subpathKey)
+  )
+}
+
+/** 包源码不得借用 Desktop 应用的 shared / renderer 别名。 */
+function isForbiddenPackageImport(specifier) {
+  return (
+    specifier === '@shared' ||
+    specifier.startsWith('@shared/') ||
+    specifier === '@/' ||
+    specifier.startsWith('@/') ||
+    specifier === '@business' ||
+    specifier.startsWith('@business/') ||
+    specifier.startsWith('@business-styles/') ||
+    specifier.startsWith('@components/') ||
+    specifier.startsWith('@hooks/') ||
+    specifier.startsWith('@features/') ||
+    specifier.startsWith('@pages/') ||
+    specifier.startsWith('@styles/')
+  )
+}
+
+function packageBuildCleansDist(buildScript) {
+  return (
+    /\brm\s+-rf\s+dist\b/.test(buildScript) ||
+    /\b(?:bun|npm|pnpm|yarn)\s+run\s+clean\b/.test(buildScript)
+  )
+}
+
+function findPackageNameForPath(filePath, packageRoots) {
+  return packageRoots.find((packageRoot) => isInsideDirectory(filePath, packageRoot.directory))
+    ?.packageName
+}
 
 function collectPackageJsonFiles() {
   if (!existsSync(PACKAGES_DIR)) return []
@@ -46,47 +190,6 @@ function collectPackageSourceFiles() {
     collectFilesIfExists(resolve(PACKAGES_DIR, entry, 'src'), SOURCE_EXTENSIONS)
   )
 }
-
-const EXTERNALIZED_PUBLIC_PACKAGE_NAMES = new Set(['@velaros-ai/arch-guard'])
-// 外部包按最终所有者消费（当前链接本机 Platform 与 UI 仓）。契约从 node_modules 安装副本解析；
-// 包源码纯度门归各独立仓自持，本仓不要求 sibling checkout。
-const SIBLING_PACKAGE_REPOS = new Map([
-  ['@velaros-ai/agent', 'VelarOS-Platform'],
-  ['@velaros-ai/core', 'VelarOS-Platform'],
-  ['@velaros-ai/kernel', 'VelarOS-Platform'],
-  ['@velaros-ai/model', 'VelarOS-Platform'],
-  ['@velaros-ai/script', 'VelarOS-Platform'],
-  ['@velaros-ai/velaros', 'VelarOS-Platform'],
-  ['@velaros-ai/ui', 'VelarOS-UI'],
-])
-const SIBLING_PACKAGE_NAMES = new Set(SIBLING_PACKAGE_REPOS.keys())
-const PrivatePackageSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-// arch-guard 是**公开**包，住组织仓 VelarOS-AI/VelarOS-Arch-Guard，发在 npmjs；
-// 而 `.npmrc` 把整个 `@velaros-ai` scope 路由到 GitHub Packages（Platform 的私有包在那儿）。
-// npm/bun 的 registry 只能按 scope 配、**不能按单个包配**，所以这个 scope 事实上劈在两个
-// registry 上，`^0.2.0` 这种 range 永远会被送去 GH Packages 然后 404。
-// 版本 tag 的 github 引用绕开 registry：公开仓免鉴权、tag 可读、按 commit 锁定可复现。
-// 允许它不是放松纪律——原来那条「必须是 npm range」的前提（npm 解析可用）在这个 scope 上不成立。
-const PublicTaggedGitHubSpecifierPattern = /^github:[\w.-]+\/[\w.-]+#v\d+\.\d+\.\d+$/
-const isAcceptableArchGuardSpecifier = (specifier) =>
-  PrivatePackageSpecifierPattern.test(specifier) ||
-  PublicTaggedGitHubSpecifierPattern.test(specifier)
-// 已按职责并入当前 Platform 包或删除的旧能力包；Desktop 直接链接当前 Platform，不再单独安装。
-const RETIRED_PLATFORM_PACKAGES = [
-  '@velaros-ai/browser',
-  '@velaros-ai/computer',
-  '@velaros-ai/html-artifacts',
-  '@velaros-ai/memory',
-  '@velaros-ai/office',
-  '@velaros-ai/project',
-  '@velaros-ai/project-agent-tools',
-  '@velaros-ai/surface-protocol',
-  '@velaros-ai/system',
-]
-// arch-guard 已独立发布公开 npm（2026-07-29 @velaros-ai/arch-guard）：spec 改判 semver range,
-// github 40 位钉死时代结束;本地开发解析走 link 脚本。
-// 任意外部化 @velaros 公共制品包（html-artifacts …）：须钉到 40 位公共仓提交。
-const IMMUTABLE_EXTERNAL_PACKAGE_SPECIFIER = /^github:Error-Zhang\/VelarOS-[A-Za-z-]+#[0-9a-f]{40}$/
 
 function checkProductionSourceMapPolicy(report) {
   const buildSection = report.section('Build configuration')
@@ -122,7 +225,6 @@ function readPackageManifests(report) {
   const packageManifestEntries = []
   const packageManifestsByName = new Map()
   const packageDeclaredInternalDependenciesByName = new Map()
-  const externalPackageManifestsByName = new Map()
 
   for (const packageJsonFile of collectPackageJsonFiles()) {
     try {
@@ -166,47 +268,7 @@ function readPackageManifests(report) {
     }
   }
 
-  for (const packageName of EXTERNALIZED_PUBLIC_PACKAGE_NAMES) {
-    const packageJsonFile = resolve(ROOT_DIR, 'node_modules', packageName, 'package.json')
-    try {
-      const packageManifest = JSON.parse(readFileSync(packageJsonFile, 'utf-8'))
-      externalPackageManifestsByName.set(packageName, {
-        directory: dirname(packageJsonFile),
-        packageJsonFile,
-        packageManifest,
-        packageName,
-      })
-    } catch (error) {
-      manifestSection.add(
-        `${packageName}: externalized public package manifest is unavailable: ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      )
-    }
-  }
-
-  // 独立私有包契约从 node_modules 安装副本解析。
-  for (const [packageName, repoName] of SIBLING_PACKAGE_REPOS) {
-    const packageJsonFile = resolve(ROOT_DIR, 'node_modules', packageName, 'package.json')
-    try {
-      const packageManifest = JSON.parse(readFileSync(packageJsonFile, 'utf-8'))
-      externalPackageManifestsByName.set(packageName, {
-        directory: dirname(packageJsonFile),
-        packageJsonFile,
-        packageManifest,
-        packageName,
-      })
-    } catch (error) {
-      manifestSection.add(
-        `${packageName}: private package manifest is unavailable (run bun install with GitHub Packages access; owning repo ${repoName}): ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      )
-    }
-  }
-
   return {
-    externalPackageManifestsByName,
     packageDeclaredInternalDependenciesByName,
     packageManifestEntries,
     packageManifestsByName,
@@ -290,7 +352,7 @@ function checkPackageManifestShape(packageContext, report) {
         manifestSection.add(`${readmeFile}: README title must match ${packageName}.`)
       }
 
-      for (const requiredSection of PACKAGE_README_REQUIRED_SECTIONS) {
+      for (const requiredSection of VelarosPackageReadmeRequiredSections) {
         if (!readmeSource.includes(requiredSection)) {
           manifestSection.add(`${readmeFile}: README must include ${requiredSection}.`)
         }
@@ -309,61 +371,27 @@ function checkPackageManifestShape(packageContext, report) {
       packageContext.packageDeclaredInternalDependenciesByName.get(packageName) ?? new Set()
 
     for (const internalDependency of declaredInternalDependencies) {
-      if (EXTERNALIZED_PUBLIC_PACKAGE_NAMES.has(internalDependency)) {
-        const dependencySpecifier =
-          packageManifest.dependencies?.[internalDependency] ??
-          packageManifest.devDependencies?.[internalDependency] ??
-          packageManifest.peerDependencies?.[internalDependency]
-        if (!IMMUTABLE_EXTERNAL_PACKAGE_SPECIFIER.test(dependencySpecifier ?? '')) {
-          manifestSection.add(
-            `${relativePackageJsonFile}: ${internalDependency} must be pinned to a 40-character public repository commit.`
-          )
-        }
-        continue
-      }
-      if (SIBLING_PACKAGE_NAMES.has(internalDependency)) {
-        const repoName = SIBLING_PACKAGE_REPOS.get(internalDependency)
-        const dependencySpecifier =
-          packageManifest.dependencies?.[internalDependency] ??
-          packageManifest.devDependencies?.[internalDependency] ??
-          packageManifest.peerDependencies?.[internalDependency]
-        if (!PrivatePackageSpecifierPattern.test(dependencySpecifier ?? '')) {
-          manifestSection.add(
-            `${relativePackageJsonFile}: ${internalDependency} must use a versioned private-registry range such as ^0.1.0 (owning repo ${repoName}).`
-          )
-        }
-        continue
-      }
       if (!packageContext.packageManifestsByName.has(internalDependency)) {
         manifestSection.add(
           `${relativePackageJsonFile}: declared internal dependency ${internalDependency} is not a local package.`
         )
-        continue
       }
     }
   }
 }
 
-function getPackageContractEntry(packageContext, packageName) {
-  return (
-    packageContext.packageManifestsByName.get(packageName) ??
-    packageContext.externalPackageManifestsByName.get(packageName)
-  )
-}
-
-function checkPackageBuildAndDependencyDeclarations(report) {
+function checkPackageBuildAndDependencyDeclarations(packageContext, report) {
   const manifestSection = report.section('Package manifests')
 
-  for (const packageJsonFile of collectPackageJsonFiles()) {
-    const packageJsonSource = readFileSync(packageJsonFile, 'utf-8')
-    const packageManifest = JSON.parse(packageJsonSource)
+  for (const { packageJsonFile, packageManifest } of packageContext.packageManifestEntries) {
+    const relativePackageJsonFile = normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))
     const publishesDist =
       Array.isArray(packageManifest.files) && packageManifest.files.includes('dist')
     const buildScript = packageManifest.scripts?.build ?? ''
 
     if (publishesDist && !packageBuildCleansDist(buildScript)) {
       manifestSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: packages that publish dist must clean dist in their build script.`
+        `${relativePackageJsonFile}: packages that publish dist must clean dist in their build script.`
       )
     }
 
@@ -373,7 +401,7 @@ function checkPackageBuildAndDependencyDeclarations(report) {
       packageManifest.peerDependencies?.electron
     ) {
       manifestSection.add(
-        `${normalizePathSeparators(relative(ROOT_DIR, packageJsonFile))}: Electron must not be declared by workspace packages; inject host capabilities instead.`
+        `${relativePackageJsonFile}: Electron must not be declared by workspace packages; inject host capabilities instead.`
       )
     }
   }
@@ -388,22 +416,14 @@ function checkMainPackageImports(packageContext, report) {
 
     for (const specifier of extractImports(source)) {
       const packageName = getInternalPackageNameFromSpecifier(specifier)
-      if (!packageName || packageName === '@velaros-ai/core') {
-        continue
-      }
+      if (!packageName) continue
 
-      const packageEntry = getPackageContractEntry(packageContext, packageName)
+      const packageEntry = packageContext.packageManifestsByName.get(packageName)
       if (!packageEntry) {
         mainSection.add(
           `${relativeMainFile} -> ${specifier}: main imports an unknown local package.`
         )
         continue
-      }
-
-      if (packageName.startsWith('@velaros/ui-')) {
-        mainSection.add(
-          `${relativeMainFile} -> ${specifier}: main must not import renderer UI packages.`
-        )
       }
 
       if (!packageManifestSupportsSpecifier(packageEntry.packageManifest, specifier)) {
@@ -431,7 +451,7 @@ function checkPackageSourceImports(packageContext, report) {
     for (const specifier of extractImports(source)) {
       const internalPackageName = getInternalPackageNameFromSpecifier(specifier)
       if (internalPackageName) {
-        const internalPackageEntry = getPackageContractEntry(packageContext, internalPackageName)
+        const internalPackageEntry = packageContext.packageManifestsByName.get(internalPackageName)
 
         if (!internalPackageEntry) {
           sourceSection.add(
@@ -462,7 +482,7 @@ function checkPackageSourceImports(packageContext, report) {
 
       if (isForbiddenPackageImport(specifier)) {
         sourceSection.add(
-          `${file} -> ${specifier}: publishable packages must not depend on Desktop app-private IPC or renderer aliases.`
+          `${file} -> ${specifier}: publishable packages must not depend on Desktop renderer or shared aliases.`
         )
       }
 
@@ -500,7 +520,7 @@ function checkRootDependencyPolicy(report) {
     }
   }
 
-  for (const [forbiddenImport, reason] of FORBIDDEN_EXTERNAL_IMPORTS) {
+  for (const [forbiddenImport, reason] of Object.entries(VelarosForbiddenImports)) {
     if (packageDependencyBuckets.some((bucket) => !!bucket[forbiddenImport])) {
       dependencySection.add(`${forbiddenImport}: ${reason}`)
     }
@@ -512,7 +532,7 @@ function checkPackageBoundaries(_context, report) {
 
   checkProductionSourceMapPolicy(report)
   checkPackageManifestShape(packageContext, report)
-  checkPackageBuildAndDependencyDeclarations(report)
+  checkPackageBuildAndDependencyDeclarations(packageContext, report)
   checkMainPackageImports(packageContext, report)
   checkPackageSourceImports(packageContext, report)
   checkRootDependencyPolicy(report)

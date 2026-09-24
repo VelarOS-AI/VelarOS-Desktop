@@ -1,4 +1,3 @@
-export * from './businessComponentCatalog'
 export * from './chat'
 export * from './model'
 export * from './session'

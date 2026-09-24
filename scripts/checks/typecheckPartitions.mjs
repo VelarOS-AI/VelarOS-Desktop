@@ -55,7 +55,7 @@ const expectedRunner = 'node scripts/typecheck/runTypecheckPartitions.mjs'
 assert.equal(getFullRootScriptCommand('typecheck'), expectedRunner)
 assert.equal(getFullRootScriptCommand('typecheck:node'), `${expectedRunner} --group node`)
 assert.equal(getFullRootScriptCommand('typecheck:web'), `${expectedRunner} --group web`)
-assert.match(getFullRootScriptCommand('release:1.0'), /run\.mjs typecheck(?:\s|$)/u)
+assert.match(getFullRootScriptCommand('check:release'), /run\.mjs typecheck(?:\s|$)/u)
 
 const packageScripts = readJson('package.json').scripts ?? {}
 assert.match(packageScripts.check ?? '', /run\.mjs typecheck$/u, '常规 check 必须检查全部分区')

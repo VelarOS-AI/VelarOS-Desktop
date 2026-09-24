@@ -16,18 +16,8 @@ const LARGE_TYPED_OBJECT_MIN_DOMAIN_COUNT = 3
 const LARGE_TYPED_OBJECT_MIN_CLASSIFIED_RATIO = 0.6
 const ACTION_NAME_PATTERN =
   /^(set|handle|on|toggle|open|close|clear|run|validate|request|restore|resolve|stop|send|append|start|ensure|select|rename|delete|load|refresh|apply|update|replace|persist|save|confirm|approve|abort|finish|commit|dispatch|emit|interrupt)[A-Z_]/
-const OBJECT_ASSEMBLY_EXCLUDED_FILE_PATTERNS = [
-  /\.d\.ts$/,
-  /\.generated\./,
-  /\/generated\//,
-  /\/i18n\/messages\//,
-  /\/test\//,
-  /\/tests\//,
-  /\/__tests__\//,
-  /\/fixtures?\//,
-  /\/mocks?\//,
-  /\/constants\//,
-]
+// 声明文件、生成物、测试与夹具已由 arch-guard.config 的 files 作用域排除。
+const OBJECT_ASSEMBLY_EXCLUDED_FILE_PATTERNS = [/\/i18n\/messages\//, /\/constants\//]
 const OBJECT_ASSEMBLY_DOMAINS = [
   {
     name: 'identity',
@@ -539,7 +529,7 @@ function checkLargeConsumerDestructuring(file, source, section) {
 function checkRendererObjectAssembly(context, report) {
   const section = report.section('Renderer object assembly')
   const typedObjectSection = report.section('Typed object assembly')
-  const sourceFiles = context.allTypeScriptFiles ?? context.sourceFiles
+  const sourceFiles = context.allTypeScriptFiles
   const rendererFiles = sourceFiles.filter((file) =>
     isInsideDirectory(file, RENDERER_ALIAS_DIR)
   )
@@ -557,7 +547,6 @@ function checkRendererObjectAssembly(context, report) {
     checkPageModelSnapshots(file, source, section)
     checkLargeConsumerDestructuring(file, source, section)
   }
-
 }
 
 export { checkRendererObjectAssembly }

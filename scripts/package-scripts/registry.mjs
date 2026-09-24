@@ -167,26 +167,20 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '运行 Desktop 独立仓库门禁：架构、脚本、migration、包边界和 typecheck。',
   },
-  'release:1.0': {
+  'check:release': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary:
-      '运行 1.0 发布门禁：全仓类型、当前差异架构和 diff 空白检查（组件目录与 workspace preflight 分别由 UI / Kernel 仓自持）。',
+    summary: '打包前的门禁：项目提示词、全部类型分区、完整架构检查与 diff 空白检查。',
   },
   'check:scripts': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
-    summary: '验证 scripts 下所有 JS/MJS 脚本都有用途说明，且不接入原型扩展或全局对象。',
+    summary: '验证 scripts 下所有 JS/MJS 脚本都有用途说明，且不改写内建原型、不经 globalThis 取全局对象。',
   },
   'check:script-contract': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary: '验证 package.json 的日常入口与完整根命令表一致，防止脚本契约复制后漂移。',
-  },
-  'arch-guard:velaros-plugin-build': {
-    category: CATEGORY_LABELS.architecture,
-    audience: AUDIENCE_LABELS.release,
-    summary: '为打包或发布流程构建 VelarOS arch-guard 插件包。',
   },
   'check:architecture': {
     category: CATEGORY_LABELS.architecture,
@@ -197,11 +191,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.architecture,
     audience: AUDIENCE_LABELS.ai,
     summary: 'AI 改完代码后优先运行：自动修复确定性的架构和代码样式问题。',
-  },
-  'check:architecture:baseline': {
-    category: CATEGORY_LABELS.architecture,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '刷新架构检查 baseline 文件。',
   },
   'check:migrations': {
     category: CATEGORY_LABELS.quality,

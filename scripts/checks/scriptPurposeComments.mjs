@@ -12,21 +12,8 @@ const SCRIPTS_DIR = resolve(ROOT_DIR, 'scripts')
 const SCRIPT_EXTENSIONS = new Set(['.js', '.mjs'])
 const FORBIDDEN_SCRIPT_EXTENSIONS = new Set(['.ts', '.tsx'])
 const PURPOSE_COMMENT_PATTERN = /^\/\/\s*用途：\S/u
-const CORE_PACKAGE_NAME = '@velaros-ai/core'
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
 
 const FORBIDDEN_RUNTIME_PATTERNS = [
-  {
-    pattern: new RegExp(escapeRegExp(`${CORE_PACKAGE_NAME}/extensions`), 'u'),
-    reason: `不得导入 ${CORE_PACKAGE_NAME}/extensions`,
-  },
-  {
-    pattern: new RegExp(escapeRegExp(`${CORE_PACKAGE_NAME}/src/extensions`), 'u'),
-    reason: `不得导入 ${CORE_PACKAGE_NAME}/src/extensions`,
-  },
   {
     pattern: /\b(?:String|Number|Array|Boolean|Object)\.prototype\./u,
     reason: '不得直接改写内建原型',
@@ -34,10 +21,6 @@ const FORBIDDEN_RUNTIME_PATTERNS = [
   {
     pattern: /\bglobalThis\./u,
     reason: '不得通过 globalThis 接入全局对象',
-  },
-  {
-    pattern: /\.(?:isEmpty|isNotEmpty|isBlank|isPresent)\b/u,
-    reason: '不得依赖 VelarOS 原型扩展属性',
   },
 ]
 

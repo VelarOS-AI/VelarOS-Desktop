@@ -19,15 +19,15 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],
   [
     'package:mac',
-    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/verifyMacLaunch.mjs && node scripts/build/finalizeMacDmg.mjs',
+    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run check:release && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/verifyMacLaunch.mjs && node scripts/build/finalizeMacDmg.mjs',
   ],
   [
     'package:win',
-    'node scripts/build/assertNativePackageHost.mjs win32 && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --win --publish never',
+    'node scripts/build/assertNativePackageHost.mjs win32 && bun run scripts:run check:release && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --win --publish never',
   ],
   [
     'package:linux',
-    'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run release:1.0 && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --linux --publish never',
+    'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run check:release && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --linux --publish never',
   ],
   [
     'package:dir',
@@ -48,27 +48,17 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck',
   ],
   [
-    // Project preflight 与 UI 组件目录门由 VelarOS-Platform 各 owner 包自持。
-    'release:1.0',
+    'check:release',
     'node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs typecheck && node scripts/package-scripts/run.mjs check:architecture && git diff --check',
   ],
-  ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
-  // `--no-prune-stale-baseline`：门不许改棘轮。arch-guard `run` 默认 prune —— 它会把指纹失配的
-  // 冻结条目从 .arch-guard/baseline.json 里删掉**并回写**（本仓 919KB 的那份）。而基线指纹含行号，
-  // 于是「编辑一个含存量违规的文件」就会让门自己把基线改小、当场变绿；重新 checkout 基线又变红。
-  // 这正是本月一次「报告 exit 0、实测 exit 1」假绿的机制。要退役已修好的条目走
-  // `check:architecture:baseline`（显式、可审）。
+  // arch-guard 不用基线：error 级规则对存量同样生效。
   [
     'check:architecture',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --no-prune-stale-baseline',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run',
   ],
   [
     'check:architecture:fix',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --fix --no-prune-stale-baseline --log-level info',
-  ],
-  [
-    'check:architecture:baseline',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard baseline update',
+    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --fix --log-level info',
   ],
   ['check:scripts', 'node scripts/checks/scriptPurposeComments.mjs'],
   ['check:script-contract', 'node scripts/checks/rootPackageScriptContract.mjs'],
