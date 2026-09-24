@@ -175,15 +175,11 @@ export enum IpcChannel {
   Memory_SetSessionCapture = 'memory:set-session-capture',
   Memory_SessionCaptureChanged = 'memory:session-capture-changed',
 
-  // Desktop 聊天页项目侧栏（只读查看 + 聊天命令台）
+  // Desktop 聊天页项目侧栏（只读查看）
   Project_ListDirectory = 'project:list-directory',
   Project_ReadFile = 'project:read-file',
   Project_SearchEntries = 'project:search-entries',
   Project_SearchContent = 'project:search-content',
-  Project_RunCommand = 'project:run-command',
-  Project_CancelCommand = 'project:cancel-command',
-  Project_GetCommandRun = 'project:get-command-run',
-  Project_CommandOutput = 'project:command-output',
 
   // Models
   Model_ListProviderModels = 'model:list-provider-models',
@@ -248,6 +244,11 @@ export enum IpcChannel {
   System_BackgroundTasksChanged = 'system:background-tasks-changed',
   System_TerminateBackgroundTask = 'system:terminate-background-task',
   System_TerminateSessionBackgroundTasks = 'system:terminate-session-background-tasks',
+  // 命令台：带控制台的后台任务（起命令、按游标读输出、写输入、中断）
+  System_StartConsoleCommand = 'system:start-console-command',
+  System_ReadConsoleOutput = 'system:read-console-output',
+  System_WriteConsoleInput = 'system:write-console-input',
+  System_InterruptConsole = 'system:interrupt-console',
   Project_AddRoot = 'project:add-root',
   Project_RemoveRoot = 'project:remove-root',
   Project_SetActiveRoot = 'project:set-active-root',

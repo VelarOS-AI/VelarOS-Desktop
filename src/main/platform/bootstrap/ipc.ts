@@ -43,7 +43,10 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         roots: services.workspaceRootService,
         conversations: services.conversationRuntime,
       }),
-      createBackgroundTasksIpc(services.shellHosts),
+      createBackgroundTasksIpc({
+        shells: services.shellHosts,
+        roots: services.workspaceRootService,
+      }),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
       createConfigIpc(services.configService),

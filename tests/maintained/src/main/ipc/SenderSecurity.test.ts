@@ -35,7 +35,7 @@ function subFrameEvent(url: string): { senderFrame: SenderFrameStub } {
 
 /** 高危抽样：这几条一旦对任意来源开放，等于把本机执行权交出去。 */
 const CriticalChannels = [
-  IpcChannel.Project_RunCommand,
+  IpcChannel.System_StartConsoleCommand,
   IpcChannel.Config_Set,
   IpcChannel.System_WriteLocalAttachmentFile,
   IpcChannel.Execution_ResolveConfirmation,
@@ -112,7 +112,7 @@ void describe('IPC 发送方安全门', () => {
     assert.throws(
       () =>
         assertTrustedIpcSender(
-          IpcChannel.Project_RunCommand,
+          IpcChannel.System_StartConsoleCommand,
           {},
           { trustedOrigins: TrustedOrigins }
         ),
@@ -122,7 +122,7 @@ void describe('IPC 发送方安全门', () => {
     assert.throws(
       () =>
         assertTrustedIpcSender(
-          IpcChannel.Project_RunCommand,
+          IpcChannel.System_StartConsoleCommand,
           { senderFrame: { url: 'file:///app/index.html' } },
           { trustedOrigins: TrustedOrigins }
         ),
@@ -133,7 +133,7 @@ void describe('IPC 发送方安全门', () => {
   void test('senderFrame.url 缺失时回落到 sender.getURL', () => {
     assert.doesNotThrow(() =>
       assertTrustedIpcSender(
-        IpcChannel.Project_RunCommand,
+        IpcChannel.System_StartConsoleCommand,
         { ...mainFrameEvent(), sender: { getURL: () => 'file:///app/index.html' } },
         { trustedOrigins: TrustedOrigins }
       )

@@ -966,18 +966,41 @@ if (process.argv[2] === 'background-tasks') {
       calls.push(['terminate-session', sessionId, force])
       return { sessionId, requestedCount: 0, terminatedCount: 0, results: [] }
     },
+    startConsoleCommand: async (request) => {
+      calls.push(['start-console', request])
+      return { task: { id: 'console', recentOutput: 'x'.repeat(10) }, shell: { name: 'zsh' } }
+    },
+    readConsoleOutput: async (request) => {
+      calls.push(['read-console', request])
+      return { taskId: request.taskId, text: 'out', cursor: 3 }
+    },
+    writeConsoleInput: async (request) => {
+      calls.push(['write-console', request])
+      return { taskId: request.taskId, accepted: true }
+    },
+    interruptConsole: async (request) => {
+      calls.push(['interrupt-console', request])
+      return { taskId: request.taskId, accepted: true }
+    },
     addBackgroundTasksListener: (next) => {
       listener = next
       return () => (listener = undefined)
     },
   }
-  const release = createIpcRegistry({ adapters: [createBackgroundTasksIpc(shells)] }).register()
+  const roots = { getExecutionRootPath: (sessionId) => `/roots/${sessionId}` }
+  const release = createIpcRegistry({
+    adapters: [createBackgroundTasksIpc({ shells, roots })],
+  }).register()
   assert.deepEqual(
     [...handlers.keys()].sort(),
     [
+      'System_InterruptConsole',
       'System_ListBackgroundTasks',
+      'System_ReadConsoleOutput',
+      'System_StartConsoleCommand',
       'System_TerminateBackgroundTask',
       'System_TerminateSessionBackgroundTasks',
+      'System_WriteConsoleInput',
     ]
       .map((name) => IpcChannel[name])
       .sort()
@@ -1010,6 +1033,37 @@ if (process.argv[2] === 'background-tasks') {
     force: true,
   })
   assert.deepEqual(calls.at(-1), ['terminate-session', 's', true])
+  // 命令台的命令在会话的执行根里起，回执同样不带输出。
+  const started = await handlers.get(IpcChannel.System_StartConsoleCommand)(caller, {
+    sessionId: 's',
+    command: 'bun test',
+  })
+  assert.deepEqual(started, { ok: true, data: { task: { id: 'console' }, shell: { name: 'zsh' } } })
+  assert.deepEqual(calls.at(-1), [
+    'start-console',
+    { sessionId: 's', command: 'bun test', cwd: '/roots/s' },
+  ])
+  const blankCommand = await handlers.get(IpcChannel.System_StartConsoleCommand)(caller, {
+    sessionId: 's',
+    command: '',
+  })
+  assert.equal(blankCommand.ok, false)
+  await handlers.get(IpcChannel.System_ReadConsoleOutput)(caller, { taskId: 'console', cursor: 3 })
+  assert.deepEqual(calls.at(-1), [
+    'read-console',
+    { taskId: 'console', cursor: 3, sessionId: 'window:7' },
+  ])
+  await handlers.get(IpcChannel.System_WriteConsoleInput)(caller, {
+    sessionId: 's',
+    taskId: 'console',
+    text: '',
+  })
+  assert.deepEqual(calls.at(-1), ['write-console', { sessionId: 's', taskId: 'console', text: '' }])
+  await handlers.get(IpcChannel.System_InterruptConsole)(caller, {
+    sessionId: 's',
+    taskId: 'console',
+  })
+  assert.deepEqual(calls.at(-1), ['interrupt-console', { sessionId: 's', taskId: 'console' }])
   const change = {
     kind: 'velaros.systemBackgroundTasksChanged',
     changeKind: 'exited',

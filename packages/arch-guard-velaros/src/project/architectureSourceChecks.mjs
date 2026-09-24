@@ -137,9 +137,6 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/platform/infrastructure/resources/CodeGraphBinaryResolver.ts',
   'src/main/platform/application/services/FeedbackLogReader.ts',
   'src/main/platform/application/services/WhisperTranscriptionService.ts',
-  // 命令输出域持有产物读写。
-  'src/main/platform/application/state/CommandOutputLog.ts',
-  'src/main/platform/application/state/CommandOutputStore.ts',
   'src/main/platform/infrastructure/resources/ResourceResolvers.ts',
   'src/main/platform/infrastructure/resources/ChatGptPluginResolver.ts',
   'src/main/platform/application/services/AttachmentService.ts',

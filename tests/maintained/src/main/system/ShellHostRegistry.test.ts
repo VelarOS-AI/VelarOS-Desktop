@@ -62,6 +62,21 @@ function userMessageKey(error: unknown): string | undefined {
   return readUserFacingErrorMessage(error)?.key
 }
 
+/** 按游标一直读到任务结束，返回读到的全部输出和最后一次读的结果。 */
+async function readUntilExit(shells: ShellHostRegistryApi, sessionId: string, taskId: string) {
+  const deadline = Date.now() + 5_000
+  let text = ''
+  let cursor = 0
+  for (;;) {
+    const read = await shells.readConsoleOutput({ sessionId, taskId, cursor })
+    text += read.text
+    cursor = read.cursor
+    if (read.status !== 'running') return { text, last: read }
+    if (Date.now() > deadline) throw new Error('console task did not finish in time')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+}
+
 describe('shared shell hosts', () => {
   test('a background task keeps running and shows up for its session only', async () => {
     await withRegistry(async (shells, events) => {
@@ -188,6 +203,82 @@ describe('shared shell hosts', () => {
         cwd: root,
       })
       assert.equal(result.stdout, 'ok')
+    })
+  })
+
+  test('a console command takes typed input and reports how it ended', async () => {
+    await withRegistry(async (shells) => {
+      const { task } = await shells.startConsoleCommand({
+        sessionId: 'session-a',
+        command: 'read line; printf "got:%s" "$line"',
+        cwd: root,
+      })
+      assert.equal(task.console?.acceptsInput, true)
+
+      const written = await shells.writeConsoleInput({
+        sessionId: 'session-a',
+        taskId: task.id,
+        text: 'hello',
+      })
+      assert.equal(written.accepted, true)
+
+      const { text, last } = await readUntilExit(shells, 'session-a', task.id)
+      assert.equal(text, 'got:hello')
+      assert.equal(last.status, 'exited')
+      assert.equal(last.exitCode, 0)
+      assert.equal(last.acceptsInput, false)
+      assert.ok(last.finishedAt)
+    })
+  })
+
+  test('console output keeps characters whose bytes arrive in separate chunks', async () => {
+    await withRegistry(async (shells) => {
+      // 中 = E4 B8 AD、文 = E6 96 87、🙂 = F0 9F 99 82：第一个字的字节拆在两次输出里。
+      const { task } = await shells.startConsoleCommand({
+        sessionId: 'session-a',
+        command:
+          "printf '\\344\\270'; sleep 0.2; printf '\\255\\346\\226\\207\\360\\237\\231\\202'",
+        cwd: root,
+      })
+
+      const { text } = await readUntilExit(shells, 'session-a', task.id)
+      assert.equal(text, '中文🙂')
+    })
+  })
+
+  test('interrupting a console command stops it like Ctrl+C', async () => {
+    await withRegistry(async (shells) => {
+      const { task } = await shells.startConsoleCommand({
+        sessionId: 'session-a',
+        command: 'sleep 30',
+        cwd: root,
+      })
+
+      const interrupted = await shells.interruptConsole({ sessionId: 'session-a', taskId: task.id })
+      assert.equal(interrupted.accepted, true)
+
+      const { last } = await readUntilExit(shells, 'session-a', task.id)
+      assert.equal(last.status, 'exited')
+    })
+  })
+
+  test('another session cannot read, type into or interrupt a console', async () => {
+    await withRegistry(async (shells) => {
+      const { task } = await shells.startConsoleCommand({
+        sessionId: 'session-a',
+        command: 'sleep 30',
+        cwd: root,
+      })
+      const request = { sessionId: 'session-b', taskId: task.id }
+      for (const attempt of [
+        shells.readConsoleOutput(request),
+        shells.writeConsoleInput({ ...request, text: 'x' }),
+        shells.interruptConsole(request),
+      ])
+        await assert.rejects(
+          attempt,
+          (error: unknown) => userMessageKey(error) === 'errors.backgroundTasks.otherSession'
+        )
     })
   })
 

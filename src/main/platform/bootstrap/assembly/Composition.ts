@@ -1,5 +1,4 @@
 import { shellEnvironment, streamRecoveryStore } from './SharedResources'
-import { commandOutputStore } from './SharedResources'
 import { cliService } from './Services'
 import { assembleAppResources, initializeAppResources } from './resources'
 import { assembleConversation } from './ConversationAssembly'
@@ -156,7 +155,6 @@ class MainComposition {
       sessionSearchService,
       cliService,
       shellHosts,
-      commandOutputStore,
       streamRecoveryStore,
       workspaceRootService,
       cloudAccountService: account.cloudAccountService,

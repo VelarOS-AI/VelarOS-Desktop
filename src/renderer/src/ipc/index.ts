@@ -277,6 +277,10 @@ export const rendererIpc = {
         sessionId,
         force: options?.force,
       }),
+    startConsoleCommand: (request) => invokeIpc(IpcChannel.System_StartConsoleCommand, request),
+    readConsoleOutput: (request) => invokeIpc(IpcChannel.System_ReadConsoleOutput, request),
+    writeConsoleInput: (request) => invokeIpc(IpcChannel.System_WriteConsoleInput, request),
+    interruptConsole: (request) => invokeIpc(IpcChannel.System_InterruptConsole, request),
     externalAgent: {
       getExternalAgentBridgeStatus: (request) =>
         invokeIpc(IpcChannel.ExternalAgent_GetStatus, request),
@@ -386,10 +390,6 @@ export const rendererIpc = {
     readProjectFile: (request) => invokeIpc(IpcChannel.Project_ReadFile, request),
     searchProjectEntries: (request) => invokeIpc(IpcChannel.Project_SearchEntries, request),
     searchProjectContent: (request) => invokeIpc(IpcChannel.Project_SearchContent, request),
-    cancelProjectCommand: (request) => invokeIpc(IpcChannel.Project_CancelCommand, request),
-    getProjectCommandRun: (request) => invokeIpc(IpcChannel.Project_GetCommandRun, request),
-    runProjectCommand: (request) => invokeIpc(IpcChannel.Project_RunCommand, request),
-    onProjectCommandOutput: (listener) => onIpc(IpcChannel.Project_CommandOutput, listener),
     createProjectDirectory: (name) => invokeIpc(IpcChannel.Project_CreateDirectory, { name }),
     addProjectRoot: (sessionId, path, options?: DesktopProjectRootAddOptions) =>
       invokeIpc(IpcChannel.Project_AddRoot, {

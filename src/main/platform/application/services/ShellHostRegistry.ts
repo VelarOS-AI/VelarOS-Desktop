@@ -9,6 +9,11 @@ import type {
 import type {
   ShellBackgroundTaskQueryOptions,
   ShellBackgroundTaskRecord,
+  ShellConsoleControlResult,
+  ShellConsoleInputRequest,
+  ShellConsoleInterruptRequest,
+  ShellConsoleOutputRequest,
+  ShellDescriptor,
   ShellProcessConfinementMode,
   ShellTaskTerminateReport,
   ShellTaskTerminateRequest,
@@ -17,6 +22,7 @@ import { createLocalShellHost } from '@velaros-ai/velaros/shell/local'
 import type {
   SystemBackgroundTasksChangedEvent,
   SystemBackgroundTasksChangedKind,
+  SystemConsoleOutput,
   SystemSessionBackgroundTasksTerminateResult,
 } from '@velaros/ipc'
 
@@ -30,6 +36,25 @@ const log = Log.tag('ShellHostRegistry')
 type SharedShellHost = Required<ShellHostPort>
 
 type BackgroundTasksListener = (event: SystemBackgroundTasksChangedEvent) => void
+
+/** 任务和登记它的宿主。 */
+interface OwnedTask {
+  host: LocalShellHostApi
+  task: ShellBackgroundTaskRecord
+}
+
+/** 命令台起一条命令：哪个会话、敲了什么、在哪个目录跑。 */
+interface ConsoleCommand {
+  sessionId: string
+  command: string
+  cwd: string
+}
+
+/** 命令台起来的任务，和跑它的 shell。 */
+interface ConsoleCommandStart {
+  task: ShellBackgroundTaskRecord
+  shell?: ShellDescriptor
+}
 
 /**
  * 应用共用的本机 shell 宿主：每个工作区根、每种进程约束各一个，活到应用退出。
@@ -52,6 +77,17 @@ export interface ShellHostRegistryApi {
   ): Promise<SystemSessionBackgroundTasksTerminateResult>
   /** 强杀全部后台任务（退出登录时）；宿主留着，之后照常能用。 */
   terminateAll(): Promise<void>
+  /**
+   * 命令台：在会话的执行根里把用户敲的命令起成带控制台的后台任务。
+   * 命令台是用户自己的终端，不受 Agent 的沙箱设置约束，也不问危险命令。
+   */
+  startConsoleCommand(request: ConsoleCommand): Promise<ConsoleCommandStart>
+  /** 读控制台从 cursor 起的增量输出；任务结束后带上退出码、信号与结束时间。 */
+  readConsoleOutput(request: ShellConsoleOutputRequest): Promise<SystemConsoleOutput>
+  /** 往控制台写一段输入，缺省在末尾补回车。 */
+  writeConsoleInput(request: ShellConsoleInputRequest): Promise<ShellConsoleControlResult>
+  /** 给控制台发中断，相当于按 Ctrl+C。 */
+  interruptConsole(request: ShellConsoleInterruptRequest): Promise<ShellConsoleControlResult>
   /** 订阅后台任务的起停；返回退订函数。 */
   addBackgroundTasksListener(listener: BackgroundTasksListener): () => void
   /** 应用退出：停掉全部后台任务，之后不再借出宿主。 */
@@ -113,17 +149,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
   public async terminateBackgroundTask(
     request: ShellTaskTerminateRequest
   ): Promise<ShellTaskTerminateReport> {
-    const owner = await this.findOwner(request.taskId)
-    if (!owner)
-      throw userFacingError('NOT_FOUND', `未找到后台任务：${request.taskId}`, {
-        key: 'errors.backgroundTasks.notFound',
-      })
-    if (request.sessionId && owner.task.sessionId !== request.sessionId)
-      throw userFacingError(
-        'PERMISSION',
-        `后台任务 ${request.taskId} 不属于会话 ${request.sessionId}`,
-        { key: 'errors.backgroundTasks.otherSession' }
-      )
+    const owner = await this.requireTask(request.taskId, request.sessionId)
     const report = await owner.host.terminateBackgroundTask(request).catch((error: unknown) => {
       throw ShellHostRegistry.explainTerminateFailure(error)
     })
@@ -170,6 +196,53 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     )
   }
 
+  public async startConsoleCommand({
+    sessionId,
+    command,
+    cwd,
+  }: ConsoleCommand): Promise<ConsoleCommandStart> {
+    const result = await this.host(cwd, 'danger-full-access').runCommand(command, {
+      cwd,
+      background: true,
+      interactive: true,
+      sessionId,
+    })
+    const taskId = result.backgroundProcess?.taskId
+    const [task] = taskId ? await this.listBackgroundTasks({ taskId }) : []
+    if (!task?.console)
+      throw userFacingError('PLATFORM', `命令没能在控制台里起来：${command}`, {
+        key: 'errors.backgroundTasks.consoleUnavailable',
+      })
+    return { task, shell: result.shell }
+  }
+
+  public async readConsoleOutput(request: ShellConsoleOutputRequest): Promise<SystemConsoleOutput> {
+    const { host } = await this.requireTask(request.taskId, request.sessionId)
+    const chunk = await host.readConsoleOutput(request)
+    if (chunk.status === 'running') return chunk
+    const [task] = await host.listBackgroundTasks({ taskId: request.taskId })
+    return {
+      ...chunk,
+      exitCode: task?.exitCode,
+      signal: task?.signal,
+      finishedAt: task?.finishedAt,
+    }
+  }
+
+  public async writeConsoleInput(
+    request: ShellConsoleInputRequest
+  ): Promise<ShellConsoleControlResult> {
+    const { host } = await this.requireTask(request.taskId, request.sessionId)
+    return host.writeConsoleInput(request)
+  }
+
+  public async interruptConsole(
+    request: ShellConsoleInterruptRequest
+  ): Promise<ShellConsoleControlResult> {
+    const { host } = await this.requireTask(request.taskId, request.sessionId)
+    return host.interruptConsole(request)
+  }
+
   public addBackgroundTasksListener(listener: BackgroundTasksListener): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
@@ -200,15 +273,20 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     return host
   }
 
-  /** 找出任务在哪个宿主上。 */
-  private async findOwner(
-    taskId: string
-  ): Promise<{ host: LocalShellHostApi; task: ShellBackgroundTaskRecord } | undefined> {
+  /** 找出任务在哪个宿主上并核对会话；不在表里、属于别的会话都报用户看得懂的错。 */
+  private async requireTask(taskId: string, sessionId: LooseOptional<string>): Promise<OwnedTask> {
     for (const host of this.hosts.values()) {
       const [task] = await host.listBackgroundTasks({ taskId })
-      if (task) return { host, task }
+      if (!task) continue
+      if (sessionId && task.sessionId !== sessionId)
+        throw userFacingError('PERMISSION', `后台任务 ${taskId} 不属于会话 ${sessionId}`, {
+          key: 'errors.backgroundTasks.otherSession',
+        })
+      return { host, task }
     }
-    return undefined
+    throw userFacingError('NOT_FOUND', `未找到后台任务：${taskId}`, {
+      key: 'errors.backgroundTasks.notFound',
+    })
   }
 
   /** 记下刚在后台起来的任务、通知订阅者，并开始留意它什么时候自己退出。 */

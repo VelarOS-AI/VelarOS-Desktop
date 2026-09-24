@@ -191,7 +191,6 @@ export class MainServices implements MainServicesApi {
           if (result.status === 'rejected') throw result.reason
         },
       },
-      { name: '命令输出', dispose: () => this.services.commandOutputStore.close() },
       { name: '工作区上下文', dispose: () => this.services.workspaceRootService.close() },
       {
         name: '资源安装',

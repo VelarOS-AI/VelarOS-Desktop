@@ -14,10 +14,8 @@ const LazyChatCommandConsoleSurface = lazy(async () =>
 )
 
 interface ChatCommandConsoleEntryPointProps {
-  activeProjectRootPath: Nullable<string>
   messages: ChatMessage[]
   sessionId: string
-  sessionRootPath: Nullable<string>
 }
 
 /**
@@ -29,10 +27,8 @@ interface ChatCommandConsoleEntryPointProps {
  * `chatCommandConsoleOpenStore` 的判决。
  */
 export function ChatCommandConsoleEntryPoint({
-  activeProjectRootPath,
   messages,
   sessionId,
-  sessionRootPath,
 }: ChatCommandConsoleEntryPointProps): Nullable<ReactElement> {
   const windowState = useChatCommandConsoleWindowState()
 
@@ -45,10 +41,8 @@ export function ChatCommandConsoleEntryPoint({
     <Suspense fallback={null}>
       <LazyChatCommandConsoleSurface
         activationRequest={windowState.activationRequest}
-        activeProjectRootPath={activeProjectRootPath}
         messages={messages}
         sessionId={sessionId}
-        sessionRootPath={sessionRootPath}
         onClose={() => setChatCommandConsoleOpen(false)}
       />
     </Suspense>

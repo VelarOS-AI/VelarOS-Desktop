@@ -13,7 +13,6 @@ for (const scenario of [
   'consent-failed',
   'cli-close',
   'cli-failed',
-  'output-close',
   'workspace-close',
   'attachment-close',
   'stream-close',

@@ -1,20 +1,18 @@
-import type { ToolCallBlock } from '@velaros/ipc/protocol'
-import type { ProjectBackgroundProcessInfo, ProjectCommandResult } from '@velaros/ipc'
-import type { SystemBackgroundTaskRecord, SystemShellDescriptor } from '@velaros/ipc'
-
 import type {
-  WorkspaceProjectCommandOutputEvent,
-  WorkspaceProjectCommandRunSnapshot,
-} from '@velaros/ipc'
+  ShellBackgroundTaskStatus,
+  ShellDescriptor,
+} from '@velaros-ai/velaros/shell/contracts'
+import type { SystemBackgroundTaskRecord, SystemConsoleOutput } from '@velaros/ipc'
 
 const MaximumOutputChars = 12_000
 const MaximumSessions = 16
 
-function boundOutput(value: string): string {
+/** 输出只留末尾一段，截断点不落在代理对中间；返回留下的文本和丢掉的字符数。 */
+function boundOutput(value: string): { output: string; trimmed: number } {
   let start = Math.max(0, value.length - MaximumOutputChars)
   const first = value.charCodeAt(start)
   if (start > 0 && first >= 0xdc00 && first <= 0xdfff) start += 1
-  return value.slice(start)
+  return { output: value.slice(start), trimmed: start }
 }
 
 /** 显示层按 UTF-16 长度截断时，把边界留在完整字符之后。 */
@@ -26,44 +24,45 @@ function commandOutputDisplayLimit(value: string, maximum = 6_000): number {
     : maximum
 }
 
-type ChatCommandConsoleEntrySource = 'agent' | 'human'
+/** 谁起的命令：用户在命令台敲的，或 Agent 以交互方式起、等用户输入的。 */
+type ChatCommandConsoleTaskSource = 'human' | 'agent'
 
-interface ChatCommandConsoleEntry {
-  id: string
-  source: ChatCommandConsoleEntrySource
-  block: ToolCallBlock
-  result: Nullable<ProjectCommandResult>
-  backgroundProcess: Nullable<ProjectBackgroundProcessInfo>
-  runningBackgroundTask: Nullable<SystemBackgroundTaskRecord>
+/** 命令台里的一条控制台任务。 */
+interface ChatCommandConsoleTask {
+  taskId: string
+  source: ChatCommandConsoleTaskSource
   command: string
-  cwd: Nullable<string>
-  isRunning: boolean
-  stdout?: string
-  stderr?: string
-  shell?: SystemShellDescriptor
+  cwd: string
+  startedAt: number
+  /** 输出的末尾一段。 */
+  output: string
+  /** 下一次从这里接着读输出。 */
+  cursor: number
+  /** 再也看不到的字符数：Platform 缓冲区挤掉的，加上这里只留末尾时截掉的。 */
+  droppedChars: number
+  status: ShellBackgroundTaskStatus
+  acceptsInput: boolean
+  exitCode: LooseOptional<number>
+  signal: LooseOptional<string>
+  finishedAt: LooseOptional<number>
+  shell?: ShellDescriptor
 }
 
 interface ChatCommandConsoleSessionState {
-  entries: ChatCommandConsoleEntry[]
-  runningRunId: Nullable<string>
+  tasks: ChatCommandConsoleTask[]
 }
 
-const EmptyChatCommandConsoleSessionState: ChatCommandConsoleSessionState = {
-  entries: [],
-  runningRunId: null,
-}
+const EmptyChatCommandConsoleSessionState: ChatCommandConsoleSessionState = { tasks: [] }
 
 /**
- * 原生窗口之外的会话级命令状态。
+ * 各会话命令台里的控制台任务与读到的输出。
  *
- * 生命周期跟随主 renderer，不跟随命令台窗口 mount；关窗只会移除 portal，运行状态和输出仍由
- * 这里接收，重开时 `getSessionState` 会返回同一会话的快照。
+ * 生命周期跟随主 renderer，不跟随命令台窗口 mount；关窗后重开拿到的是同一份状态，
+ * 输出从上次读到的位置接着读。
  */
 class ChatCommandConsoleStateStore {
-  private readonly sessionStates = new Map<string, ChatCommandConsoleSessionState>()
-  private readonly runSessionIds = new Map<string, string>()
+  private readonly sessions = new Map<string, ChatCommandConsoleSessionState>()
   private readonly listeners = new Set<() => void>()
-  private readonly sequences = new Map<string, number>()
 
   constructor(private readonly historyLimit: number) {}
 
@@ -73,105 +72,104 @@ class ChatCommandConsoleStateStore {
   }
 
   public getSessionState(sessionId: string): ChatCommandConsoleSessionState {
-    return this.sessionStates.get(sessionId) ?? EmptyChatCommandConsoleSessionState
+    return this.sessions.get(sessionId) ?? EmptyChatCommandConsoleSessionState
   }
 
-  public begin(sessionId: string, runId: string, entry: ChatCommandConsoleEntry): boolean {
-    if (!this.sessionStates.has(sessionId) && this.sessionStates.size >= MaximumSessions) {
-      const removable = [...this.sessionStates].find(([, state]) => !state.runningRunId)
-      if (!removable) return false
-      for (const old of removable[1].entries) this.sequences.delete(old.block.toolCallId)
-      this.sessionStates.delete(removable[0])
-    }
+  /**
+   * 登记一条控制台任务，返回它是不是新登记的。已登记的只补上来源与 shell：命令台自己起的命令，
+   * 可能先被任务变更的通知当成 Agent 的登记进来。
+   */
+  public track(
+    sessionId: string,
+    task: SystemBackgroundTaskRecord,
+    source: ChatCommandConsoleTaskSource,
+    shell?: ShellDescriptor
+  ): boolean {
     const current = this.getSessionState(sessionId)
-    if (current.runningRunId) return false
-
-    this.runSessionIds.set(runId, sessionId)
-    const entries = [...current.entries, entry].slice(-Math.min(this.historyLimit, 100))
-    for (const old of current.entries) {
-      if (!entries.includes(old)) this.sequences.delete(old.block.toolCallId)
+    const known = current.tasks.find((item) => item.taskId === task.id)
+    if (known) {
+      if (source === 'human' && known.source !== 'human')
+        this.updateTask(sessionId, task.id, (item) => ({ ...item, source, shell }))
+      return false
     }
-    this.publish(sessionId, {
-      entries,
-      runningRunId: runId,
-    })
+    if (!this.sessions.has(sessionId) && this.sessions.size >= MaximumSessions) {
+      const idle = [...this.sessions].find(
+        ([, state]) => !state.tasks.some((item) => item.status === 'running')
+      )
+      if (idle) this.sessions.delete(idle[0])
+    }
+    const added: ChatCommandConsoleTask = {
+      taskId: task.id,
+      source,
+      command: task.command,
+      cwd: task.cwd,
+      startedAt: task.startedAt,
+      output: '',
+      cursor: 0,
+      droppedChars: 0,
+      status: task.status,
+      acceptsInput: !!task.console?.acceptsInput,
+      exitCode: task.exitCode,
+      signal: task.signal,
+      finishedAt: task.finishedAt,
+      shell,
+    }
+    const tasks = [...current.tasks, added]
+      .sort((a, b) => a.startedAt - b.startedAt)
+      .slice(-this.historyLimit)
+    this.publish(sessionId, { tasks })
     return true
   }
 
-  public appendOutput(event: WorkspaceProjectCommandOutputEvent): void {
-    if (event.snapshot) {
-      this.applySnapshot(event.snapshot)
-      return
-    }
-    if (event.closed || !event.chunk || event.stream === 'system') return
-
-    const sessionId = this.runSessionIds.get(event.runId)
-    if (!sessionId) return
-
-    this.updateEntry(sessionId, event.runId, (entry) => ({
-      ...entry,
-      stdout:
-        event.stream === 'stdout'
-          ? boundOutput(`${entry.stdout ?? ''}${event.chunk}`)
-          : entry.stdout,
-      stderr:
-        event.stream === 'stderr'
-          ? boundOutput(`${entry.stderr ?? ''}${event.chunk}`)
-          : entry.stderr,
-    }))
-  }
-
-  public applySnapshot(snapshot: WorkspaceProjectCommandRunSnapshot): boolean {
-    if (snapshot.sequence <= (this.sequences.get(snapshot.runId) ?? -1)) return false
-    this.sequences.set(snapshot.runId, snapshot.sequence)
-    this.updateEntry(snapshot.sessionId, snapshot.runId, (entry) => ({
-      ...entry,
-      stdout: boundOutput(snapshot.stdout),
-      stderr: boundOutput(snapshot.stderr),
-      shell: snapshot.shell,
-    }))
-    return true
-  }
-
-  public settle(
+  /** 并进一段从 `from` 起读到的输出；读的时候任务已经从别处读过了（位置对不上）就丢掉，免得重复。 */
+  public applyOutput(
     sessionId: string,
-    runId: string,
-    update: (entry: ChatCommandConsoleEntry) => ChatCommandConsoleEntry
+    taskId: string,
+    from: number,
+    read: SystemConsoleOutput
+  ): void {
+    this.updateTask(sessionId, taskId, (task) => {
+      if (task.cursor !== from) return task
+      const { output, trimmed } = boundOutput(`${task.output}${read.text}`)
+      return {
+        ...task,
+        output,
+        cursor: read.cursor,
+        droppedChars: task.droppedChars + read.droppedChars + trimmed,
+        status: read.status,
+        acceptsInput: read.acceptsInput,
+        exitCode: read.exitCode,
+        signal: read.signal,
+        finishedAt: read.finishedAt,
+      }
+    })
+  }
+
+  /** 读不到了（任务已被清出任务表）：不再当它在跑。 */
+  public markUnavailable(sessionId: string, taskId: string): void {
+    this.updateTask(sessionId, taskId, (task) =>
+      task.status === 'running' ? { ...task, status: 'unknown', acceptsInput: false } : task
+    )
+  }
+
+  private updateTask(
+    sessionId: string,
+    taskId: string,
+    update: (task: ChatCommandConsoleTask) => ChatCommandConsoleTask
   ): void {
     const current = this.getSessionState(sessionId)
     let changed = false
-    const entries = current.entries.map((entry) => {
-      if (entry.block.toolCallId !== runId) return entry
-      changed = true
-      return update(entry)
+    const tasks = current.tasks.map((task) => {
+      if (task.taskId !== taskId) return task
+      const next = update(task)
+      changed ||= next !== task
+      return next
     })
-    this.runSessionIds.delete(runId)
-    if (!changed) return
-
-    this.publish(sessionId, {
-      entries,
-      runningRunId: current.runningRunId === runId ? null : current.runningRunId,
-    })
-  }
-
-  private updateEntry(
-    sessionId: string,
-    runId: string,
-    update: (entry: ChatCommandConsoleEntry) => ChatCommandConsoleEntry
-  ): void {
-    const current = this.getSessionState(sessionId)
-    let changed = false
-    const entries = current.entries.map((entry) => {
-      if (entry.block.toolCallId !== runId) return entry
-      changed = true
-      return update(entry)
-    })
-    if (!changed) return
-    this.publish(sessionId, { ...current, entries })
+    if (changed) this.publish(sessionId, { tasks })
   }
 
   private publish(sessionId: string, state: ChatCommandConsoleSessionState): void {
-    this.sessionStates.set(sessionId, state)
+    this.sessions.set(sessionId, state)
     for (const listener of this.listeners) listener()
   }
 }
@@ -181,4 +179,4 @@ export {
   EmptyChatCommandConsoleSessionState,
   commandOutputDisplayLimit,
 }
-export type { ChatCommandConsoleEntry, ChatCommandConsoleSessionState }
+export type { ChatCommandConsoleSessionState, ChatCommandConsoleTask }

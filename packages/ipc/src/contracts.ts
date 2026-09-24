@@ -58,11 +58,18 @@ import type { ProjectReadFileResult } from './desktopProjectContracts'
 import type {
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateRequest,
+  SystemConsoleCommandRequest,
+  SystemConsoleCommandStart,
+  SystemConsoleOutput,
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from './desktopSystemContracts'
 import type {
   ShellBackgroundTaskQueryOptions,
+  ShellConsoleControlResult,
+  ShellConsoleInputRequest,
+  ShellConsoleInterruptRequest,
+  ShellConsoleOutputRequest,
   ShellTaskTerminateReport,
 } from '@velaros-ai/velaros/shell/contracts'
 
@@ -196,16 +203,10 @@ import type {
   DesktopProjectRunChangesCaptureResult,
 } from './projectCheckpointContracts'
 import type {
-  WorkspaceProjectCommandOutputEvent,
-  WorkspaceProjectCancelCommandRequest,
-  WorkspaceProjectCommandRunRequest,
-  WorkspaceProjectCommandRunSnapshot,
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
   WorkspaceProjectReadFileRequest,
   WorkspaceProjectReadFileResult,
-  WorkspaceProjectRunCommandRequest,
-  WorkspaceProjectRunCommandResult,
   WorkspaceProjectSearchContentRequest,
   WorkspaceProjectSearchContentResult,
   WorkspaceProjectSearchEntriesRequest,
@@ -590,18 +591,6 @@ export type IpcRequestContracts = {
     WorkspaceProjectSearchContentRequest,
     Result<WorkspaceProjectSearchContentResult>
   >
-  [IpcChannel.Project_CancelCommand]: IpcRequestContract<
-    WorkspaceProjectCancelCommandRequest,
-    Result<boolean>
-  >
-  [IpcChannel.Project_GetCommandRun]: IpcRequestContract<
-    WorkspaceProjectCommandRunRequest,
-    Result<Nullable<WorkspaceProjectCommandRunSnapshot>>
-  >
-  [IpcChannel.Project_RunCommand]: IpcRequestContract<
-    WorkspaceProjectRunCommandRequest,
-    Result<WorkspaceProjectRunCommandResult>
-  >
 
   [IpcChannel.Desktop_GetSpaceOverview]: IpcRequestContract<
     DesktopSessionRequest,
@@ -771,6 +760,22 @@ export type IpcRequestContracts = {
     SystemSessionBackgroundTasksTerminateRequest,
     Result<SystemSessionBackgroundTasksTerminateResult>
   >
+  [IpcChannel.System_StartConsoleCommand]: IpcRequestContract<
+    SystemConsoleCommandRequest,
+    Result<SystemConsoleCommandStart>
+  >
+  [IpcChannel.System_ReadConsoleOutput]: IpcRequestContract<
+    ShellConsoleOutputRequest,
+    Result<SystemConsoleOutput>
+  >
+  [IpcChannel.System_WriteConsoleInput]: IpcRequestContract<
+    ShellConsoleInputRequest,
+    Result<ShellConsoleControlResult>
+  >
+  [IpcChannel.System_InterruptConsole]: IpcRequestContract<
+    ShellConsoleInterruptRequest,
+    Result<ShellConsoleControlResult>
+  >
   [IpcChannel.Project_AddRoot]: IpcRequestContract<
     DesktopProjectRootMutationRequest,
     Result<DesktopSpaceOverview>
@@ -815,7 +820,6 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_FlaggedTaskChanged]: IpcEventContract<FlaggedTaskChangedEvent>
   [IpcChannel.ExternalAgent_BridgeEvent]: IpcEventContract<ExternalAgentBridgeEvent>
   [IpcChannel.Scheduler_TasksChanged]: IpcEventContract<ScheduledTasksChangedEvent>
-  [IpcChannel.Project_CommandOutput]: IpcEventContract<WorkspaceProjectCommandOutputEvent>
   [IpcChannel.Browser_SiteChanged]: IpcEventContract<DesktopBrowserSiteChangedEvent>
   [IpcChannel.Browser_ViewportChanged]: IpcEventContract<DesktopBrowserViewportChangedEvent>
   [IpcChannel.Project_RootsChanged]: IpcEventContract<DesktopProjectRootsChangedEvent>

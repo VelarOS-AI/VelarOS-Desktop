@@ -48,11 +48,18 @@ import type {
 import type { ProjectReadFileResult } from './desktopProjectContracts'
 import type {
   SystemBackgroundTaskRecord,
+  SystemConsoleCommandRequest,
+  SystemConsoleCommandStart,
+  SystemConsoleOutput,
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from './desktopSystemContracts'
 import type {
   ShellBackgroundTaskQueryOptions,
+  ShellConsoleControlResult,
+  ShellConsoleInputRequest,
+  ShellConsoleInterruptRequest,
+  ShellConsoleOutputRequest,
   ShellTaskTerminateReport,
 } from '@velaros-ai/velaros/shell/contracts'
 
@@ -181,16 +188,10 @@ import type {
   DesktopProjectRunChangesCaptureResult,
 } from './projectCheckpointContracts'
 import type {
-  WorkspaceProjectCommandOutputEvent,
-  WorkspaceProjectCancelCommandRequest,
-  WorkspaceProjectCommandRunRequest,
-  WorkspaceProjectCommandRunSnapshot,
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
   WorkspaceProjectReadFileRequest,
   WorkspaceProjectReadFileResult,
-  WorkspaceProjectRunCommandRequest,
-  WorkspaceProjectRunCommandResult,
   WorkspaceProjectSearchContentRequest,
   WorkspaceProjectSearchContentResult,
   WorkspaceProjectSearchEntriesRequest,
@@ -339,14 +340,6 @@ export interface RendererIpcMethodTable {
   searchProjectContent: (
     request: WorkspaceProjectSearchContentRequest
   ) => Promise<Result<WorkspaceProjectSearchContentResult>>
-  cancelProjectCommand: (request: WorkspaceProjectCancelCommandRequest) => Promise<Result<boolean>>
-  getProjectCommandRun: (
-    request: WorkspaceProjectCommandRunRequest
-  ) => Promise<Result<Nullable<WorkspaceProjectCommandRunSnapshot>>>
-  runProjectCommand: (
-    request: WorkspaceProjectRunCommandRequest
-  ) => Promise<Result<WorkspaceProjectRunCommandResult>>
-  onProjectCommandOutput: (cb: (event: WorkspaceProjectCommandOutputEvent) => void) => () => void
   onProjectFilesChanged: (cb: (event: DesktopProjectFilesChangedEvent) => void) => () => void
   onProjectRootsChanged: (cb: (event: DesktopProjectRootsChangedEvent) => void) => () => void
   onStreamDelta: (cb: (envelope: ChatStreamDeltaEnvelope) => void) => () => void
@@ -537,6 +530,16 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     options?: { force?: boolean }
   ) => Promise<Result<SystemSessionBackgroundTasksTerminateResult>>
+  startConsoleCommand: (
+    request: SystemConsoleCommandRequest
+  ) => Promise<Result<SystemConsoleCommandStart>>
+  readConsoleOutput: (request: ShellConsoleOutputRequest) => Promise<Result<SystemConsoleOutput>>
+  writeConsoleInput: (
+    request: ShellConsoleInputRequest
+  ) => Promise<Result<ShellConsoleControlResult>>
+  interruptConsole: (
+    request: ShellConsoleInterruptRequest
+  ) => Promise<Result<ShellConsoleControlResult>>
   openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
   revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
   getFileChangePreview: (
@@ -683,6 +686,10 @@ export interface RendererIpcApi {
     | 'onBackgroundTasksChanged'
     | 'terminateBackgroundTask'
     | 'terminateSessionBackgroundTasks'
+    | 'startConsoleCommand'
+    | 'readConsoleOutput'
+    | 'writeConsoleInput'
+    | 'interruptConsole'
   > & {
     agentEngine: RendererIpcMethodPick<
       | 'probeAgentEngine'
@@ -722,10 +729,6 @@ export interface RendererIpcApi {
     | 'readProjectFile'
     | 'searchProjectEntries'
     | 'searchProjectContent'
-    | 'runProjectCommand'
-    | 'cancelProjectCommand'
-    | 'getProjectCommandRun'
-    | 'onProjectCommandOutput'
     | 'createProjectDirectory'
     | 'addProjectRoot'
     | 'removeProjectRoot'

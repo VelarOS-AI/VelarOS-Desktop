@@ -1,10 +1,7 @@
-import type { SystemCommandOutputCapture, SystemProcessConfinementEvidence, SystemShellDescriptor } from './desktopSystemContracts'
-
 /**
- * Desktop 聊天页项目侧栏的窄 IPC 契约。
+ * Desktop 聊天页项目侧栏的窄 IPC 契约：文件树、只读预览与搜索。
  *
- * 这里只描述文件树、只读预览、搜索、聊天命令台和既有 CodeGraph 同步。
- * IDE 编辑、语言服务、Git 工具窗、终端会话和本地历史不属于 Desktop。
+ * IDE 编辑、语言服务、Git 工具窗、终端会话和本地历史不属于 Desktop；命令台在后台任务的契约里。
  */
 export interface WorkspaceProjectDirectoryEntry {
   name: string
@@ -85,79 +82,4 @@ export interface WorkspaceProjectSearchContentResult {
   query: string
   matches: WorkspaceProjectContentSearchMatch[]
   truncated: boolean
-}
-
-export interface WorkspaceProjectRunCommandRequest {
-  sessionId: string
-  /** 缺省时由主进程解析当前会话执行根；renderer 不需要知道隐藏系统工作区路径。 */
-  projectRoot?: string
-  command: string
-  runId?: string
-  cwd?: string
-  timeoutMs?: number
-  maxOutputChars?: number
-}
-
-export interface WorkspaceProjectRunCommandResult {
-  runId: string
-  projectRoot: string
-  command: string
-  cwd: string
-  exitCode: Nullable<number>
-  signal: Nullable<string>
-  stdout: string
-  stderr: string
-  durationMs: number
-  timedOut: boolean
-  aborted: boolean
-  truncated: boolean
-  success: boolean
-  startedAt: number
-  finishedAt: number
-  logPath?: string
-  capture?: SystemCommandOutputCapture
-  shell?: SystemShellDescriptor
-  confinement?: SystemProcessConfinementEvidence
-  cleanupIncomplete?: boolean
-  error?: string
-}
-
-export interface WorkspaceProjectCommandRunRequest {
-  sessionId: string
-  runId?: string
-  afterSequence?: number
-  acknowledgeSequence?: number
-}
-
-export interface WorkspaceProjectCancelCommandRequest {
-  sessionId: string
-  runId: string
-}
-
-export interface WorkspaceProjectCommandRunSnapshot {
-  sessionId: string
-  runId: string
-  sequence: number
-  command: string
-  cwd: string
-  startedAt: number
-  stdout: string
-  stderr: string
-  stdoutOmittedChars: number
-  stderrOmittedChars: number
-  running: boolean
-  shell?: SystemShellDescriptor
-  result: Nullable<WorkspaceProjectRunCommandResult>
-}
-
-export interface WorkspaceProjectCommandOutputEvent {
-  runId: string
-  stream: 'stderr' | 'stdout' | 'system'
-  chunk: string
-  closed?: boolean
-  exitCode?: LooseOptional<number>
-  signal?: LooseOptional<string>
-  sessionId?: string
-  sequence?: number
-  snapshot?: WorkspaceProjectCommandRunSnapshot
 }

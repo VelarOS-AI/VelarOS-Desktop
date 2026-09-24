@@ -5,10 +5,11 @@ import type { AppLocale } from './protocol'
 import type { DesktopSessionRequest, DesktopSpaceOverview } from './desktopSpaceContracts'
 
 /**
- * 项目命令、git 与文件读取的数据形状，原先借用旧 `@velaros-ai/project` 包的契约。
+ * 项目空间的数据形状。
  *
- * 对应的主进程实现已随旧包断开（通道见 `scripts/checks/ipcDisconnectedChannels.json`）；按领域
- * 接回当前 Platform 时对照 `@velaros-ai/velaros/project`、`shell` 的契约重新定形。
+ * `ProjectCommandResult` 一组是旧会话转录里项目命令调用（`project:run`）的结果形状，命令台展示旧会话的
+ * 命令时照它读，当前 Platform 的会话不产生这种块。改动预览与撤回的形状服务于还没接回的界面（通道见
+ * `scripts/checks/ipcDisconnectedChannels.json`）。
  */
 
 export interface ProjectBackgroundProcessInfo {

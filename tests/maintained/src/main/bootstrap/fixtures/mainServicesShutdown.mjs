@@ -147,7 +147,6 @@ const engineReleased = deferred()
 const engineFailure = new Error('engine close failed')
 const speechReleased = deferred()
 const cliReleased = deferred()
-const outputReleased = deferred()
 const workspaceReleased = deferred()
 const attachmentReleased = deferred()
 const streamReleased = deferred()
@@ -178,12 +177,6 @@ const services = new MainServices({
       calls.push('stream-recovery')
       if (process.argv[2] === 'stream-close') await streamReleased.promise
       if (process.argv[2] === 'stream-failed') throw streamFailure
-    },
-  },
-  commandOutputStore: {
-    close: async () => {
-      calls.push('command-output-close')
-      if (process.argv[2] === 'output-close') await outputReleased.promise
     },
   },
   cliService: {
@@ -327,26 +320,19 @@ try {
     await new Promise((done) => setImmediate(done))
     assert.equal(calls.includes('chat-write'), true)
     assert.equal(calls.includes('stream-recovery'), true)
-    assert.equal(calls.includes('command-output-close'), false)
+    assert.equal(calls.includes('workspaces'), false)
     streamReleased.resolve()
   }
   if (process.argv[2] === 'attachment-close') {
     await new Promise((done) => setImmediate(done))
     assert.equal(calls.includes('stream-recovery'), true)
-    assert.equal(calls.includes('command-output-close'), false)
-    attachmentReleased.resolve()
-  }
-  if (process.argv[2] === 'output-close') {
-    await new Promise((done) => setImmediate(done))
-    assert.equal(calls.includes('stream-recovery'), true)
-    assert.equal(calls.includes('command-output-close'), true)
     assert.equal(calls.includes('workspaces'), false)
-    outputReleased.resolve()
+    attachmentReleased.resolve()
   }
   if (process.argv[2] === 'workspace-close') {
     await new Promise((done) => setImmediate(done))
     assert.equal(calls.includes('workspaces'), true)
-    assert.equal(calls.includes('command-output-close'), true)
+    assert.equal(calls.includes('stream-recovery'), true)
     assert.equal(calls.includes('update'), false)
     workspaceReleased.resolve()
   }
@@ -393,7 +379,6 @@ try {
     'shell-hosts',
     'chat-write',
     'stream-recovery',
-    'command-output-close',
     'workspaces',
     'update',
     'analytics',
@@ -414,7 +399,6 @@ try {
   speechReleased.resolve()
   consentReleased.resolve()
   cliReleased.resolve()
-  outputReleased.resolve()
   workspaceReleased.resolve()
   attachmentReleased.resolve()
   streamReleased.resolve()

@@ -15,8 +15,8 @@
 
 - **现象**：中文、emoji 输出在实时控制台或后台日志预览中出现替换字符。
 - **根因**：每个 Buffer 独立转字符串会把跨块字符拆开；日志从任意字节偏移读取，也可能落在字符中间。
-- **解决**：命令执行器为 stdout/stderr 分别设置 UTF-8 流式解码；日志预览跳过起始续字节，并等待末尾未完成字符的后续字节。
-- **防回归**：`CommandOutputEncoding.test.ts` 以真实子进程逐字节输出中文和 emoji，`CommandLogTail.test.ts` 覆盖截断边界及日志继续写入后的重读。
+- **解决**：命令由 Platform 本机宿主执行，它为 stdout/stderr 分别做 UTF-8 流式解码（`ShellOutputDecoder`），命令台按游标读的控制台缓冲已是解码后的文本；Desktop 自己的日志预览随旧命令台一起删除。
+- **防回归**：`ShellHostRegistry.test.ts` 让真实子进程把中文和 emoji 拆成跨块的字节输出，经控制台读回的文本完整。
 
 ## 聊天流状态
 

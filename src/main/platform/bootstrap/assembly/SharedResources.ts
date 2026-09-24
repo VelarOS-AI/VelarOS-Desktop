@@ -16,7 +16,6 @@ import { Log } from '@velaros-ai/core'
 import { StorageMigrations } from '../../infrastructure/storage/Migrations'
 import { StreamRecoveryStore } from '../../application/state/StreamRecoveryStore'
 import { StreamRecoveryFileName } from '../../domain/rules/StreamingRules'
-import { CommandOutputStore } from '../../application/state/CommandOutputStore'
 import { createHttpClient } from '../../infrastructure/network/HttpClient'
 import { createShellEnvironment } from '@velaros-ai/velaros/shell/local'
 import { createComputerHelperLocator } from '@velaros-ai/velaros/computer'
@@ -97,9 +96,6 @@ export const streamRecoveryStore = new StreamRecoveryStore({
   reportError: (error, sessionId) =>
     Log.tag('StreamRecovery').error('聊天流持久化或恢复失败', { error, sessionId }),
 })
-
-/** 命令输出文件、活动写入器与清理任务由应用统一持有。 */
-export const commandOutputStore = new CommandOutputStore()
 
 /** 生产 Fetch 由启动组装绑定，账号与嵌入请求共用相同的 Cloud 错误语义。 */
 export const httpClient = createHttpClient()

@@ -1,33 +1,57 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
+import type { ShellDescriptor } from '@velaros-ai/velaros/shell/contracts'
+import type { SystemBackgroundTaskRecord, SystemConsoleOutput } from '@velaros/ipc'
+
 import {
-  type ChatCommandConsoleEntry,
   ChatCommandConsoleStateStore,
   commandOutputDisplayLimit,
 } from '../../../../../../src/renderer/src/features/chat/surfaces/ChatCommandConsoleState'
 
-function createRunningEntry(runId: string, command: string): ChatCommandConsoleEntry {
+function consoleTask(id: string, startedAt = 1): SystemBackgroundTaskRecord {
   return {
-    id: `human:${runId}`,
-    source: 'human',
-    block: {
-      type: 'tool-call',
-      toolCallId: runId,
-      toolName: 'run_command',
-      args: { command },
-      isRunning: true,
-      startedAt: 1,
-    },
-    result: null,
-    backgroundProcess: null,
-    runningBackgroundTask: null,
-    command,
+    id,
+    runId: id,
+    sessionId: 'session-a',
+    command: `run ${id}`,
     cwd: '/project',
-    isRunning: true,
-    stdout: '',
-    stderr: '',
+    pid: 42,
+    logPath: null,
+    ports: [],
+    reason: null,
+    terminateCommand: null,
+    forceTerminateCommand: null,
+    fallbackTerminateCommand: null,
+    requested: true,
+    autoStarted: false,
+    startedAt,
+    updatedAt: startedAt,
+    status: 'running',
+    console: { taskId: id, channel: 'pipe', acceptsInput: true, note: '' },
   }
+}
+
+function read(fields: Partial<SystemConsoleOutput>): SystemConsoleOutput {
+  return {
+    taskId: 'task-a',
+    text: '',
+    cursor: 0,
+    droppedChars: 0,
+    status: 'running',
+    acceptsInput: true,
+    ...fields,
+  }
+}
+
+const shell: ShellDescriptor = {
+  kind: 'posix',
+  name: 'zsh',
+  shellPath: '/bin/zsh',
+  args: [],
+  readiness: 'ready',
+  version: null,
+  recommendation: null,
 }
 
 void describe('chat command console state', () => {
@@ -37,60 +61,96 @@ void describe('chat command console state', () => {
     assert.equal(text.slice(0, commandOutputDisplayLimit(text)), 'x'.repeat(5_999))
     assert.equal(commandOutputDisplayLimit(`${'x'.repeat(6_000)}🙂`), 6_000)
   })
-  void test('bounds streaming output and rejects stale recovery snapshots', () => {
+
+  void test('registers a console task once and lets the console claim one first seen as the agent’s', () => {
     const store = new ChatCommandConsoleStateStore(100)
-    store.begin('session-a', 'run-a', createRunningEntry('run-a', 'output'))
-    store.appendOutput({ runId: 'run-a', stream: 'stdout', chunk: '🙂'.repeat(10_000) })
-    assert.equal(store.getSessionState('session-a').entries[0]?.stdout?.length, 12_000)
-    const snapshot = {
-      sessionId: 'session-a',
-      runId: 'run-a',
-      sequence: 2,
-      command: 'output',
-      cwd: '/project',
-      startedAt: 1,
-      stdout: '新输出',
-      stderr: '',
-      stdoutOmittedChars: 10,
-      stderrOmittedChars: 0,
-      running: true,
-      result: null,
-    }
-    assert.equal(store.applySnapshot(snapshot), true)
-    assert.equal(store.applySnapshot({ ...snapshot, sequence: 1, stdout: '旧输出' }), false)
-    assert.equal(store.getSessionState('session-a').entries[0]?.stdout, '新输出')
+
+    assert.equal(store.track('session-a', consoleTask('task-a'), 'agent'), true)
+    assert.equal(store.track('session-a', consoleTask('task-a'), 'human', shell), false)
+
+    const [task] = store.getSessionState('session-a').tasks
+    assert.equal(task?.source, 'human')
+    assert.equal(task?.shell?.name, 'zsh')
+    assert.equal(store.track('session-a', consoleTask('task-a'), 'agent'), false)
+    assert.equal(store.getSessionState('session-a').tasks[0]?.source, 'human')
   })
-  void test('keeps command state across window subscriber teardown', () => {
+
+  void test('appends output from the expected cursor and drops a read that raced another', () => {
     const store = new ChatCommandConsoleStateStore(100)
+    store.track('session-a', consoleTask('task-a'), 'human')
+
+    store.applyOutput('session-a', 'task-a', 0, read({ text: 'first\n', cursor: 6 }))
+    store.applyOutput('session-a', 'task-a', 0, read({ text: 'first\n', cursor: 6 }))
+    store.applyOutput('session-a', 'task-a', 6, read({ text: 'second\n', cursor: 13 }))
+
+    const [task] = store.getSessionState('session-a').tasks
+    assert.equal(task?.output, 'first\nsecond\n')
+    assert.equal(task?.cursor, 13)
+  })
+
+  void test('keeps only the tail of long output and counts what can no longer be seen', () => {
+    const store = new ChatCommandConsoleStateStore(100)
+    store.track('session-a', consoleTask('task-a'), 'human')
+
+    const text = '🙂'.repeat(10_000)
+    store.applyOutput(
+      'session-a',
+      'task-a',
+      0,
+      read({ text, cursor: text.length, droppedChars: 5 })
+    )
+
+    const [task] = store.getSessionState('session-a').tasks
+    assert.equal(task?.output.length, 12_000)
+    assert.equal(task?.output.codePointAt(0), '🙂'.codePointAt(0))
+    assert.equal(task?.droppedChars, 5 + text.length - 12_000)
+  })
+
+  void test('records how a task ended and stops taking input', () => {
+    const store = new ChatCommandConsoleStateStore(100)
+    store.track('session-a', consoleTask('task-a'), 'human')
+
+    store.applyOutput(
+      'session-a',
+      'task-a',
+      0,
+      read({ cursor: 0, status: 'exited', acceptsInput: false, exitCode: 2, finishedAt: 9 })
+    )
+
+    const [task] = store.getSessionState('session-a').tasks
+    assert.equal(task?.status, 'exited')
+    assert.equal(task?.acceptsInput, false)
+    assert.equal(task?.exitCode, 2)
+    assert.equal(task?.finishedAt, 9)
+  })
+
+  void test('a task that can no longer be read stops counting as running', () => {
+    const store = new ChatCommandConsoleStateStore(100)
+    store.track('session-a', consoleTask('task-a'), 'agent')
+
+    store.markUnavailable('session-a', 'task-a')
+
+    const [task] = store.getSessionState('session-a').tasks
+    assert.equal(task?.status, 'unknown')
+    assert.equal(task?.acceptsInput, false)
+  })
+
+  void test('keeps tasks in start order within the history limit and across subscriber teardown', () => {
+    const store = new ChatCommandConsoleStateStore(2)
     let notifications = 0
     const unsubscribe = store.subscribe(() => {
       notifications += 1
     })
 
-    assert.equal(store.begin('session-a', 'run-a', createRunningEntry('run-a', 'bun test')), true)
-    store.appendOutput({ runId: 'run-a', stream: 'stdout', chunk: 'first\n' })
+    store.track('session-a', consoleTask('late', 3), 'agent')
+    store.track('session-a', consoleTask('early', 1), 'human')
     unsubscribe()
+    store.track('session-a', consoleTask('middle', 2), 'human')
 
-    // 模拟原生窗口关闭：没有 UI subscriber 时输出仍进入会话级状态。
-    store.appendOutput({ runId: 'run-a', stream: 'stderr', chunk: 'warning\n' })
-    const reopened = store.getSessionState('session-a')
-    assert.equal(reopened.runningRunId, 'run-a')
-    assert.equal(reopened.entries[0]?.stdout, 'first\n')
-    assert.equal(reopened.entries[0]?.stderr, 'warning\n')
+    assert.deepEqual(
+      store.getSessionState('session-a').tasks.map((task) => task.taskId),
+      ['middle', 'late']
+    )
     assert.equal(notifications, 2)
-  })
-
-  void test('isolates sessions and settles only the owning command', () => {
-    const store = new ChatCommandConsoleStateStore(100)
-    assert.equal(store.begin('session-a', 'run-a', createRunningEntry('run-a', 'one')), true)
-    assert.equal(store.begin('session-a', 'run-b', createRunningEntry('run-b', 'two')), false)
-    assert.equal(store.begin('session-b', 'run-b', createRunningEntry('run-b', 'two')), true)
-
-    store.settle('session-a', 'run-a', (entry) => ({ ...entry, isRunning: false }))
-
-    assert.equal(store.getSessionState('session-a').runningRunId, null)
-    assert.equal(store.getSessionState('session-a').entries[0]?.isRunning, false)
-    assert.equal(store.getSessionState('session-b').runningRunId, 'run-b')
-    assert.equal(store.getSessionState('session-b').entries[0]?.isRunning, true)
   })
 })

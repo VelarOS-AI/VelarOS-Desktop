@@ -357,12 +357,7 @@ function LocalChatPage({
 
   return (
     <>
-      <ChatCommandConsoleEntryPoint
-        activeProjectRootPath={workspace.activeProjectRootPath}
-        messages={session.messages}
-        sessionId={session.id}
-        sessionRootPath={session.rootPath}
-      />
+      <ChatCommandConsoleEntryPoint messages={session.messages} sessionId={session.id} />
       {isBrowserLayoutActive ? (
         <Suspense fallback={<ChatWindow mainPane={workspaceChromeChatPane} />}>
           <DesktopModBrowserWorkspaceSurface

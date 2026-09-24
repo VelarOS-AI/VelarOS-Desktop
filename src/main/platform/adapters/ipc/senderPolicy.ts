@@ -81,9 +81,11 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.System_TerminateBackgroundTask,
   IpcChannel.System_TerminateSessionBackgroundTasks,
   IpcChannel.System_WriteLocalAttachmentFile,
-  IpcChannel.Project_RunCommand,
-  IpcChannel.Project_CancelCommand,
-  IpcChannel.Project_GetCommandRun,
+  // 命令台跑用户敲的命令、读它的输出、往里写输入：都走可信 sender 门与参数 schema。
+  IpcChannel.System_StartConsoleCommand,
+  IpcChannel.System_ReadConsoleOutput,
+  IpcChannel.System_WriteConsoleInput,
+  IpcChannel.System_InterruptConsole,
 ])
 
 /** 请求来源默认校验；豁免必须有明确理由。 */

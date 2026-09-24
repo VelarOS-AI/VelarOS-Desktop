@@ -11,7 +11,6 @@ import type { SessionSearchServiceApi } from '../../application/services/Session
 import type { HistoryServiceApi } from '../../application/services/HistoryService'
 import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecoveryStore'
 import type { WorkspaceRootServiceApi } from '@main/platform/application/services/WorkspaceRootService'
-import type { CommandOutputStoreApi } from '../../application/state/CommandOutputStore'
 import type { CliServiceApi } from '../../application/services/CliService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'
@@ -50,7 +49,6 @@ interface ServiceBundle {
   cliService: CliServiceApi
   /** 应用共用的本机 shell 宿主与它们的后台任务。 */
   shellHosts: ShellHostRegistryApi
-  commandOutputStore: CommandOutputStoreApi
   streamRecoveryStore: StreamRecoveryStoreApi
   workspaceRootService: WorkspaceRootServiceApi
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */
