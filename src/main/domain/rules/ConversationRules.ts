@@ -1,6 +1,7 @@
 import type { SerializedMessage, ActiveContextArtifact, StreamStatePayload } from '@velaros/ipc/protocol'
-import { AppError } from '@velaros-ai/core/error'
 import type { GoalState } from '@velaros-ai/velaros/contracts'
+
+import { userFacingError } from '../../../shared/errors/UserFacingError'
 import type {
   ConversationHostInstructionOptions,
   ConversationInput,
@@ -16,7 +17,10 @@ export function toConversationInput(message: SerializedMessage): ConversationInp
     mediaType: image.mediaType,
     label: image.filename,
   }))
-  if (!text.trim() && !images?.length) throw new AppError('VALIDATION', '消息不能为空。')
+  if (!text.trim() && !images?.length)
+    throw userFacingError('VALIDATION', '消息不能为空。', {
+      key: 'errors.conversation.emptyMessage',
+    })
   return { text, images, inputId: message.messageId }
 }
 

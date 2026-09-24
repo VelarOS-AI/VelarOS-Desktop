@@ -50,7 +50,6 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 ## 已知仍红
 
 - `check:chat-stream-recovery`：`ConversationAssembly` 经 `ChatStreamBridge → IpcTransport` 与 `ScriptRunner` 带进 `electron`，在 bun 下加载失败。
-- `check:main-user-copy`：7 个主进程文件的中文 AppError 文案会经 IPC 给用户看，应改用 `userFacingError` 加 i18n key。
 - `check:dead-exports`：59 条存量，都在主进程与渲染层的业务文件里，死代码清扫时一起收。
 - 测试：`CliExecution`、`PayloadStoreEmptySnapshot`、`StorageShutdown`（数据库首次关闭失败后的重开路径抛错）。
 

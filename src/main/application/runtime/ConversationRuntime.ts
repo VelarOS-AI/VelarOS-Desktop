@@ -14,6 +14,7 @@ import {
   type ConversationTextProjection,
 } from '../../../shared/conversation/ConversationText'
 import { ConversationExecutionNotice } from '../../../shared/conversation/ConversationExecution'
+import { userFacingError } from '../../../shared/errors/UserFacingError'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
 import { WorkspaceSession } from './WorkspaceSession'
@@ -132,7 +133,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       input: async (answer) => {
         const session = this.requireSession(sessionId)
         const request = (await session.inspect()).pending.find((item) => item.kind === 'input')
-        if (!request) throw new AppError('VALIDATION', '当前会话没有等待回答的问题。')
+        if (!request)
+          throw userFacingError('VALIDATION', '当前会话没有等待回答的问题。', {
+            key: 'errors.conversation.noPendingQuestion',
+          })
         await session.answer({ id: request.id, runId: request.runId, value: answer })
       },
       approve: async (input) => {
@@ -140,7 +144,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         const request = (await session.inspect()).pending.find(
           (item) => item.kind !== 'input' && item.id === input.confirmationId
         )
-        if (!request) throw new AppError('VALIDATION', '确认请求已经过期。')
+        if (!request)
+          throw userFacingError('VALIDATION', '确认请求已经过期。', {
+            key: 'errors.conversation.confirmationExpired',
+          })
         await session.answer({ id: request.id, runId: request.runId, value: input.approved })
       },
       guidance: async (message, authorization) => {
@@ -162,9 +169,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       sessionId,
       async (session) => {
         const goal = await session.getGoal()
-        if (!goal) throw new AppError('NOT_FOUND', '当前会话没有目标。')
+        if (!goal)
+          throw userFacingError('NOT_FOUND', '当前会话没有目标。', {
+            key: 'errors.conversation.noGoal',
+          })
         if (input.baseRevision !== goal.revision)
-          throw new AppError('VALIDATION', '目标已变化，请刷新后重试。')
+          throw userFacingError('VALIDATION', '目标已变化，请刷新后重试。', {
+            key: 'errors.conversation.goalChanged',
+          })
         return session.controlGoal({ ...input, baseRevision: goal.revision })
       },
       undefined,
@@ -243,17 +255,26 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     } = {}
   ): Promise<T> {
     if (!sessionId.trim() || this.closing || this.deleting.has(sessionId))
-      throw new AppError('UNAVAILABLE', '会话正在关闭或身份无效。')
+      throw userFacingError('UNAVAILABLE', '会话正在关闭或身份无效。', {
+        key: 'errors.conversation.closingOrInvalid',
+      })
     if (this.active.has(sessionId) && !options.readActive && !options.controlActive)
-      throw new AppError('UNAVAILABLE', '当前会话正在运行，请在本轮结束后查看或整理工作笔记。')
+      throw userFacingError('UNAVAILABLE', '当前会话正在运行，请在本轮结束后查看或整理工作笔记。', {
+        key: 'errors.conversation.notesBusyRunning',
+      })
     const previous = this.controlOperations.get(sessionId)
     // 队列等待前一操作结算；各操作的成功或失败仍由各自调用者接收。
     const pending = Promise.allSettled(previous ? [previous] : []).then(async () => {
       if (this.closing || this.deleting.has(sessionId))
-        throw new AppError('UNAVAILABLE', '会话正在关闭。')
+        throw userFacingError('UNAVAILABLE', '会话正在关闭。', {
+          key: 'errors.conversation.closing',
+        })
       const active = this.active.get(sessionId)
       if (options.controlActive && active) {
-        if (!active.handle) throw new AppError('UNAVAILABLE', '会话正在准备，请稍后再操作目标。')
+        if (!active.handle)
+          throw userFacingError('UNAVAILABLE', '会话正在准备，请稍后再操作目标。', {
+            key: 'errors.conversation.goalPreparing',
+          })
         const result = await operation(active.handle.session)
         if (options.stopAfter) await this.cancel(sessionId)
         return result
@@ -263,7 +284,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       }
       if (!(await this.storage.exists(sessionId))) {
         if (isNotUndefined(missing)) return missing
-        throw new AppError('NOT_FOUND', '当前会话尚无工作笔记。')
+        throw userFacingError('NOT_FOUND', '当前会话尚无工作笔记。', {
+          key: 'errors.conversation.noNotes',
+        })
       }
       const workspace = await this.storage.resolveWorkspace(this.options.workspace?.(sessionId))
       const handle = await (
@@ -334,7 +357,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private requireSession(sessionId: string): ConversationWorkspaceHandle['session'] {
     const session = this.active.get(sessionId)?.handle?.session
-    if (!session) throw new AppError('VALIDATION', '当前会话没有活动运行。')
+    if (!session)
+      throw userFacingError('VALIDATION', '当前会话没有活动运行。', {
+        key: 'errors.conversation.noActiveRun',
+      })
     return session
   }
 
@@ -344,13 +370,20 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     onAccepted?: () => void
   ): ReturnType<SessionExecutionPort['submit']> {
     if (this.closing || this.cancelling || this.deleting.has(request.sessionId))
-      throw new AppError('VALIDATION', '会话正在关闭。')
+      throw userFacingError('VALIDATION', '会话正在关闭。', { key: 'errors.conversation.closing' })
     if (this.controlOperations.has(request.sessionId))
-      throw new AppError('UNAVAILABLE', '工作笔记正在读取或保存，请稍后重试。')
+      throw userFacingError('UNAVAILABLE', '工作笔记正在读取或保存，请稍后重试。', {
+        key: 'errors.conversation.notesBusy',
+      })
     if (this.active.has(request.sessionId))
-      throw new AppError('VALIDATION', '当前会话正在运行，请追加引导或先停止。')
+      throw userFacingError('VALIDATION', '当前会话正在运行，请追加引导或先停止。', {
+        key: 'errors.conversation.alreadyRunning',
+      })
     const message = request.messages.findLast((item) => item.role === 'user')
-    if (!message) throw new AppError('VALIDATION', '没有可发送的用户消息。')
+    if (!message)
+      throw userFacingError('VALIDATION', '没有可发送的用户消息。', {
+        key: 'errors.conversation.noUserMessage',
+      })
     const input = toConversationInput(message)
     let accept!: () => void
     let reject!: (error: unknown) => void
@@ -448,8 +481,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         }
         this.project(sink, run, event)
       }
-      if (!admitted)
-        throw new AppError('VALIDATION', run.presentation?.failure ?? '会话未接纳本次输入。')
+      if (!admitted) {
+        // Platform 给了具体原因就原样透出；没有时才用通用文案。
+        const reason = run.presentation?.failure
+        throw reason
+          ? new AppError('VALIDATION', reason)
+          : userFacingError('VALIDATION', '会话未接纳本次输入。', {
+              key: 'errors.conversation.inputRejected',
+            })
+      }
     } catch (error) {
       // 错误统一留到资源关闭后通过同一流发出终态。
       failure = AppError.from(error)

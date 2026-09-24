@@ -212,6 +212,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     if (!task?.console)
       throw userFacingError('PLATFORM', `命令没能在控制台里起来：${command}`, {
         key: 'errors.backgroundTasks.consoleUnavailable',
+        params: { command },
       })
     return { task, shell: result.shell }
   }

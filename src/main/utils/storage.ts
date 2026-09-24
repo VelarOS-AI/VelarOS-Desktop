@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
-import { AppError } from '@velaros-ai/core/error'
 import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
+
+import { userFacingError } from '../../shared/errors/UserFacingError'
 
 /** 生成稳定的 SHA-256 文本指纹。 */
 export function sha256Hex(value: string): string {
@@ -47,7 +48,9 @@ export function getBrowserWorkspaceDirectoryName(url: string): string {
 function normalizeBrowserWorkspaceSiteKey(url: string): string {
   const rawUrl = url.trim()
   if (!rawUrl) {
-    throw new AppError('VALIDATION', '浏览器工作区 URL 不能为空')
+    throw userFacingError('VALIDATION', '浏览器工作区 URL 不能为空', {
+      key: 'errors.browserWorkspace.urlRequired',
+    })
   }
 
   const normalizedUrl = parseBrowserWorkspaceUrl(rawUrl)
@@ -74,6 +77,11 @@ function parseBrowserWorkspaceUrl(url: string): URL {
   try {
     return new URL(candidate)
   } catch (error) {
-    throw new AppError('VALIDATION', `无效的浏览器 URL：${url}`, error)
+    throw userFacingError(
+      'VALIDATION',
+      `无效的浏览器 URL：${url}`,
+      { key: 'errors.browserWorkspace.urlInvalid', params: { url } },
+      { cause: error }
+    )
   }
 }

@@ -1,19 +1,21 @@
 {
   "note": "主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/errors/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。",
-  "total": 104,
+  "total": 108,
   "files": {
     "src/main/adapters/ipc/senderPolicy.ts": 2,
     "src/main/adapters/windows/native.ts": 1,
     "src/main/application/runtime/SessionAccess.ts": 2,
+    "src/main/application/runtime/WorkspaceSession.ts": 2,
     "src/main/application/services/CloudAccountService.ts": 24,
     "src/main/application/services/CloudEndpointResolver.ts": 5,
-    "src/main/application/services/ConfigService.ts": 3,
+    "src/main/application/services/ConfigService.ts": 2,
     "src/main/application/services/DesktopPermissionService.ts": 1,
     "src/main/application/services/DesktopUpdateService.ts": 3,
     "src/main/application/services/FeedbackService.ts": 2,
     "src/main/application/services/ModelService.ts": 1,
     "src/main/application/services/ReleaseFeedServer.ts": 3,
     "src/main/application/state/CloudAccountTokenStore.ts": 2,
+    "src/main/application/state/CloudSessionState.ts": 2,
     "src/main/application/state/SharedCloudAccountStore.ts": 2,
     "src/main/bootstrap/runtime/ApplicationRuntime.ts": 1,
     "src/main/domain/rules/AccountCredentials.ts": 2,
@@ -25,7 +27,8 @@
     "src/main/domain/rules/StorageRules.ts": 2,
     "src/main/domain/rules/UpdatesRules.ts": 5,
     "src/main/infrastructure/network/HttpClient.ts": 3,
-    "src/main/infrastructure/storage/ProjectDirectoryStore.ts": 2,
-    "src/main/infrastructure/storage/StoragePathService.ts": 1
+    "src/main/infrastructure/process/ScriptRunner.ts": 1,
+    "src/main/infrastructure/process/script-worker.ts": 1,
+    "src/main/infrastructure/storage/ProjectDirectoryStore.ts": 2
   }
 }

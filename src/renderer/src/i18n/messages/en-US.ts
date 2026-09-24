@@ -1175,6 +1175,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'Background process termination could not be confirmed. Check its cleanup status.',
       someNotStopped: '{count} background tasks could not be stopped.',
       closing: 'The app is quitting. Commands can no longer run.',
+      consoleUnavailable: 'The command could not start in the console: {command}',
     },
     memory: {
       treeGovernanceUnavailable:
@@ -1192,6 +1193,28 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       snapshotInvalid: 'The folder data is invalid, so writing folders.json was refused.',
       duplicateMembership:
         'A session can belong to only one folder. Please back up and repair {path}: remove the duplicated session from the extra folder, then restart VelarOS.',
+    },
+    conversation: {
+      closing: 'This conversation is closing.',
+      closingOrInvalid: 'This conversation is closing or its identity is invalid.',
+      alreadyRunning: 'This conversation is already running. Add guidance or stop it first.',
+      noActiveRun: 'This conversation has no active run.',
+      noUserMessage: 'There is no user message to send.',
+      emptyMessage: 'The message cannot be empty.',
+      inputRejected: 'The conversation did not accept this input.',
+      noPendingQuestion: 'This conversation has no question waiting for an answer.',
+      confirmationExpired: 'This confirmation request has expired.',
+      noGoal: 'This conversation has no goal.',
+      goalChanged: 'The goal has changed. Refresh and try again.',
+      goalPreparing: 'The conversation is still starting. Try the goal action again shortly.',
+      noNotes: 'This conversation has no working notes yet.',
+      notesBusy: 'Working notes are being read or saved. Try again shortly.',
+      notesBusyRunning:
+        'This conversation is running. View or organize working notes after this turn ends.',
+    },
+    browserWorkspace: {
+      urlRequired: 'The browser workspace address cannot be empty.',
+      urlInvalid: 'Invalid browser address: {url}',
     },
     browserPreview: {
       noFramePort: 'Browser preview is unavailable in this host.',
