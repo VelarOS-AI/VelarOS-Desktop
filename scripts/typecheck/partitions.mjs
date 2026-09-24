@@ -2,12 +2,6 @@
 
 const TypecheckPartitions = Object.freeze([
   {
-    name: 'document-renderer',
-    group: 'node',
-    config: 'packages/document-renderer/tsconfig.json',
-    paths: ['packages/document-renderer/', 'products/document-renderer/'],
-  },
-  {
     name: 'node-core',
     group: 'node',
     config: 'tsconfig/typecheck/node-core.json',

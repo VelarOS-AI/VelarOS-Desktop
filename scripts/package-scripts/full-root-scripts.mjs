@@ -1,35 +1,6 @@
 // 用途：集中登记低频 root package scripts 的完整执行命令。
 const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:main-runtime-boundary', 'node scripts/checks/mainRuntimeBoundary.mjs'],
-  [
-    'check:document-renderer',
-    'bun run --cwd packages/document-renderer test && node --test scripts/document-renderer/*.test.mjs && bun run scripts:run check:module-ownership',
-  ],
-  [
-    'check:module-ownership',
-    'bun scripts/ownership/check-module-ownership.mjs',
-  ],
-  [
-    'build:document-renderer',
-    'bun run --cwd packages/document-renderer build',
-  ],
-  [
-    'release:document-renderer',
-    'node scripts/document-renderer/release-product.mjs',
-  ],
-  [
-    'release:document-renderer:mac',
-    'node scripts/document-renderer/release-product.mjs --local-macos',
-  ],
-  [
-    'release:document-renderer:win',
-    'node scripts/document-renderer/release-product.mjs --local-windows',
-  ],
-  [
-    'release:document-renderer:linux',
-    'node scripts/document-renderer/release-product.mjs --local-linux',
-  ],
-
   ['postinstall', 'electron-rebuild -f -w better-sqlite3'],
   ['prepare', 'husky'],
   ['dev', 'node scripts/dev/devFast.mjs'],

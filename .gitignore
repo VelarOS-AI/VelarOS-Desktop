@@ -52,5 +52,3 @@ electron.vite.config.*.mjs
 scratchpad/
 
 # Document Renderer standalone product
-dist-document-renderer/
-release/document-renderer/
