@@ -1,20 +1,19 @@
 # Scripts
 
-`scripts/` 存放仓库级工具脚本。根目录只保留本说明文件，不直接放可执行脚本；新增脚本必须放到最贴近用途的子目录。
+`scripts/` 存放仓库级工具脚本。根目录只放本说明和 `generatedPaths.mjs`（生成物目录的单一登记处）；新增脚本放到最贴近用途的子目录。
 
 ## 目录分工
 
-| 目录                 | 用途                                                         |
-| -------------------- | ------------------------------------------------------------ |
-| `build/`             | 构建、打包、vendor 生成和 package dist 辅助脚本。            |
-| `checks/`            | 不属于 `@velaros/arch-guard` 的轻量仓库检查。                |
-| `context/`           | context attention replay / benchmark 命令。                  |
-| `dev/`               | 本地 Electron、Vite、启动分析和 dev smoke runner。           |
-| `harness/`           | MCP、会话账本等隔离验证工具。                                |
-| `maintenance/`       | 清理、本机进程监控和低频维护工具。                           |
-| `package-scripts/`   | root script 注册表、帮助输出和脚本运行器。                   |
-| `provider-scripts/`  | 本地 provider 注入脚本和示例配置；用途不明确时先确认再删除。 |
-| `tools/`             | Agent / tool 审计 CLI 和 Velar hooks 工具。                  |
+| 目录               | 用途                                           |
+| ------------------ | ---------------------------------------------- |
+| `build/`           | 构建、打包、发布安全检查与安装包收尾。         |
+| `checks/`          | 不属于 arch-guard 的轻量仓库检查与测试运行器。 |
+| `dev/`             | 本地开发启动（devFast）与 dev smoke。          |
+| `maintenance/`     | 低频维护工具（清理无用 i18n key）。            |
+| `package-scripts/` | 根命令注册表、帮助输出和命令运行器。           |
+| `publishing/`      | 发布候选的规划、打包上传与本机 macOS 发布。    |
+| `tools/`           | Velar hooks CLI：从命令行驱动运行中的应用。    |
+| `typecheck/`       | 类型检查分区登记、调度与覆盖判定。             |
 
 ## 脚本格式规范
 

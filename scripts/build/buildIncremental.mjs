@@ -228,7 +228,6 @@ function electronInputFingerprint(packageDirectories) {
     'apps',
     'tsconfig/typecheck',
     'resources',
-    'scripts/provider-scripts',
   ]
   const sourceFiles = [
     'bun.lock',

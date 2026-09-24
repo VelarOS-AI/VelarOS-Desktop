@@ -1,36 +1,23 @@
 # Checks
 
-这个目录现在只放仓库级的轻量检查脚本（含构造级探针）——**架构检查已经全部迁到 `@velaros/arch-guard` 包里**，不要再往这里加 architecture 相关的 `.mjs`。
+仓库级的轻量检查脚本。架构、代码风格与包边界规则在 arch-guard（`packages/arch-guard-velaros` + 根目录 `arch-guard.config.mjs`），不要在这里加 architecture 类脚本。`bun run check` 按顺序跑下面这些门与 arch-guard、类型检查。
 
-## 当前入口
+| 脚本                              | 检查什么                                                                               |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| `mainRuntimeBoundary.mjs`         | 主进程文件归入抽象层、IPC 只在单一入口注册、层间依赖方向。                             |
+| `scriptPurposeComments.mjs`       | `scripts/` 只放 `.mjs`/`.js`，顶部有用途说明，不接入原型扩展与全局对象。               |
+| `rootPackageScriptContract.mjs`   | `package.json` 的日常入口与完整根命令表一致。                                          |
+| `typecheckPartitions.mjs`         | 类型分区的配置形状、生产源码都有编译归属、测试都是分区编译根。                         |
+| `chatStreamRecovery.mjs`          | 流恢复快照与历史投影的恢复路径。                                                       |
+| `migrations.mjs`                  | 数据库迁移全部登记、版本递增不复用。                                                   |
+| `noSiblingSourceDependencies.mjs` | 不从兄弟仓源码目录导入（Platform、UI 只经安装的包入口）。                              |
+| `rendererAgentBoundary.mjs`       | 渲染层不导入 Agent 运行时，聊天协议经 `@velaros/ipc/protocol`，并实际打包验证。        |
+| `rendererModelBoundary.mjs`       | 渲染层只用 Model 包的 browser-safe 入口。                                              |
+| `projectPrompts.mjs`              | 项目空间提示词的构造与上下文估算（含真实 HTTP 流用例）。                               |
+| `deadExports.mjs`                 | 只在本文件使用却 `export` 的命名导出（零基线；逃生门 `// check:dead-export-ok`）。     |
+| `normalizeKeyCoverage.mjs`        | `normalize*` 返回的对象键穷举其声明返回类型（棘轮，丢字段须写 `// normalize-drop:`）。 |
+| `ipcRiskClassification.mjs`       | 每条 renderer request 通道显式分级，高危通道有 zod 参数 schema（低危表是棘轮）。       |
+| `silentCatchRatchet.mjs`          | 静默吞错逃生口按文件冻结，只准降不准升。                                               |
+| `mainUserFacingCopyRatchet.mjs`   | 主进程会给用户看的中文 AppError 文案只准降（改用 `userFacingError` + i18n key）。      |
 
-| 脚本                        | 用途                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `migrations.mjs`            | 数据库 migration 版本号连续性 + 命名规范校验。由 `bun run scripts:run check:migrations` 调用。                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `scriptPurposeComments.mjs` | 校验 `scripts` 下的 `.mjs` 或 `.js` 是否符合 JS-only、顶部用途说明、禁止原型扩展/全局对象接入的规范。由 `bun run scripts:run check:scripts` 调用。                                                                                                                                                                                                                                                                                                                                              |
-| `deadExports.mjs`           | 零基线硬门：扫描 renderer + main，使用面索引覆盖全仓；只在本文件内使用的命名 `export` 直接报错，`--fix` 可安全去掉。默认导出不进入标识符判定；逃生门 `// check:dead-export-ok <原因>`。由 `bun run scripts:run check:dead-exports` 调用；判据见附录 A-16。                                                                                                                                                                                         |
-| `normalizeKeyCoverage.mjs`  | 棘轮：`normalize*` 函数**直接 return 的对象字面量**键集必须穷举其声明返回类型的字段集（跨包 `.d.ts` 也跟进去解析）。白名单归一 + 上游可选字段曾经静默吃掉 `folders.json` 的 `memberExecutionBindings`，一次写盘就永久丢数据且零信号。要丢字段就在函数体里写 `// normalize-drop: <字段名> -- <原因>`（理由必填）。存量冻在 `normalizeKeyCoverage.baseline.json`，只准缩小。由 `bun run scripts:run check:normalize-keys` 调用，`check:normalize-keys:update` 收紧基线。 |
-| `ipcRiskClassification.mjs` | 安全边界门：`IpcRequestContracts` 里每条 renderer request 通道必须被显式分级——要么在 `HighRiskRendererIpcChannels` 里，要么在 `ipcRiskClassification.lowrisk.json` 里带理由登记；高危通道必须有 zod 参数 schema（把运行期 fail-closed 提前到提交期）；名单里不许出现不存在的通道；来源信任豁免必须带非空理由。低危表是棘轮，只准缩小。由 `bun run scripts:run check:ipc-risk` 调用，`check:ipc-risk:update` 收紧登记表。 |
-| `silentCatchRatchet.mjs`    | 棘轮：静默吞错逃生口（`arch-guard:silent-catch-ok` 注释 / `.catch(() => 空值)` / 空 `catch {}`）按「文件 × 类别」冻在 `silentCatchRatchet.baseline.json`，任何一格只准降不准升。补的是 arch-guard 那条 `forbid-swallowed-errors` 降级为 warning 之后留下的缺口——而且 arch-guard 的基线落在被 `.gitignore` 整个忽略的 `.arch-guard/`，仓库里根本没有可提交的冻结点。由 `bun run scripts:run check:silent-catch` 调用，`check:silent-catch:update` 收紧基线。 |
-
-## 架构检查在哪里
-
-仓库的全部架构 / 代码风格 / 包边界检查已经统一到 `@velaros/arch-guard` 引擎 + `@velaros/arch-guard-velaros` 项目插件，配置入口是根目录的 [`arch-guard.config.mjs`](../../arch-guard.config.mjs)。
-
-不要再在 `scripts/checks/` 下新增 `architecture*.mjs`——历史上的 monolithic 入口 (`index.mjs` / `architectureRunner.mjs` / 19 个 `architecture*Checks.mjs`) 已经在迁移完成后整体删除。新增 / 修改架构检查请去：
-
-- 通用、可复用规则 → [VelarOS Arch Guard](https://github.com/VelarOS-AI/VelarOS-Arch-Guard) 公共仓库（先发布版本，再升级本仓库固定依赖）
-- VelarOS 项目专属规则 → [`packages/arch-guard-velaros/src/checks/`](../../packages/arch-guard-velaros/src/checks)（VelarOS 私有目录结构、IPC 契约、renderer 注册中心等）
-
-CLI 入口（已在根 `package.json` 暴露为 npm scripts）：
-
-```bash
-bun run scripts:run check:architecture          # 完整跑，输出所有违规
-bun run scripts:run check:architecture:fix      # AI 改完代码后优先跑，自动修复确定性样式问题
-bun run scripts:run check:architecture:verify   # CI / AI agent 友好的一行总结
-bun run scripts:run check:architecture:list     # 列出所有已注册 check
-bun run scripts:run check:architecture:explain  # 解释某条 check 的判定逻辑
-bun run scripts:run check:architecture:baseline # 把当前违规全部写入 .arch-guard/baseline.json
-```
-
-完整的迁移记录见 [`packages/arch-guard-velaros/README.md`](../../packages/arch-guard-velaros/README.md) 的 _Migration status_ 表。
+带 `:update` 的变体（`check:ipc-risk:update` 等）只用于收紧基线。`runTests.mjs` 是 `bun run test` 的逐文件测试运行器。

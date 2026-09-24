@@ -1,5 +1,6 @@
 // 用途：锁定 Desktop 本机原生发布、GitHub Actions 禁用和安装包配置边界。
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -9,25 +10,9 @@ import { getFullRootScriptCommand } from '../../../scripts/package-scripts/full-
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
-test('every GitHub Actions route is an inert local-only sentinel', async () => {
-  for (const relativePath of [
-    '.github/workflows/nightly.yml',
-    '.github/workflows/pr.yml',
-    '.github/workflows/refresh-private-lock-self-hosted.yml',
-    '.github/workflows/release.yml',
-    '.github/workflows/finalize-staged-release.yml',
-  ]) {
-    const workflow = await readFile(resolve(repoRoot, relativePath), 'utf8')
-    assert.match(workflow, /^name: '\[DISABLED\]/mu)
-    assert.match(workflow, /^on: \[\]$/mu)
-    assert.match(workflow, /^permissions: \{\}$/mu)
-    assert.match(workflow, /^ {4}if: \$\{\{ false \}\}$/mu)
-    assert.doesNotMatch(workflow, /workflow_dispatch:|schedule:|pull_request:|push:/u)
-    assert.doesNotMatch(workflow, /^\s*-?\s*uses:/mu)
-    assert.doesNotMatch(workflow, /\$\{\{\s*(?:secrets|vars)\./u)
-    assert.doesNotMatch(workflow, /^\s*runs-on:.*self-hosted/mu)
-    assert.match(workflow, /本地|local/u)
-  }
+test('the repository carries no GitHub Actions workflows', () => {
+  // 发布、检查都在本机跑；一个工作流文件都没有，推送就不会触发任何 Actions。
+  assert.equal(existsSync(resolve(repoRoot, '.github/workflows')), false)
 })
 
 test('the public release entry stages and finalizes macOS entirely on the local host', async () => {
@@ -46,13 +31,6 @@ test('the public release entry stages and finalizes macOS entirely on the local 
   assert.match(localRelease, /mac-local-release/u)
   assert.match(localRelease, /gh', \['auth', 'token'/u)
   assert.doesNotMatch(localRelease, /workflow run|gh workflow/u)
-
-  const legacyDispatcher = await readFile(
-    resolve(repoRoot, 'scripts/publishing/dispatchReleaseCandidates.mjs'),
-    'utf8'
-  )
-  assert.match(legacyDispatcher, /GitHub Actions 发布链路已禁用/u)
-  assert.doesNotMatch(legacyDispatcher, /workflow run|stageMacReleaseCandidates/u)
 })
 
 test('native package commands keep implicit publisher disabled', async () => {

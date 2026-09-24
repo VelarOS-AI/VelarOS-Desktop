@@ -59,11 +59,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '运行 Electron 开发环境冒烟检查。',
   },
-  'dev:startup-profile': {
-    category: CATEGORY_LABELS.dev,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '采样 Electron 开发启动的 renderer 首屏、开屏动画和关键资源加载时序。',
-  },
   'dev:sourcemap': {
     category: CATEGORY_LABELS.dev,
     audience: AUDIENCE_LABELS.rare,
@@ -142,11 +137,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '合并本机 staged 与远端产物，幂等上传完整私有 prerelease 候选和 Cloud 清单。',
   },
-  'release:one-click': {
-    category: CATEGORY_LABELS.packaging,
-    audience: AUDIENCE_LABELS.release,
-    summary: '已禁用的 GitHub Actions 发布入口；调用时只返回迁移提示。',
-  },
   'release:local-mac': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
@@ -166,11 +156,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.test,
     audience: AUDIENCE_LABELS.daily,
     summary: '逐文件运行全部回归测试，并按测试契约自动选择 Node 或 Bun。',
-  },
-  'analyze:tools': {
-    category: CATEGORY_LABELS.maintenance,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '离线统计本机聊天存档里的工具调用、成功率和失败原因。',
   },
   hooks: {
     category: CATEGORY_LABELS.dev,
@@ -208,35 +193,10 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary: '使用固定版本的公共 arch-guard 引擎运行架构检查。',
   },
-  'check:architecture:changed': {
-    category: CATEGORY_LABELS.architecture,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '只针对当前 git diff 和未跟踪文件运行架构检查。',
-  },
   'check:architecture:fix': {
     category: CATEGORY_LABELS.architecture,
     audience: AUDIENCE_LABELS.ai,
     summary: 'AI 改完代码后优先运行：自动修复确定性的架构和代码样式问题。',
-  },
-  'check:architecture:changed:fix': {
-    category: CATEGORY_LABELS.architecture,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '只针对当前 git diff 和未跟踪文件运行架构检查，并尝试自动修复。',
-  },
-  'check:architecture:verify': {
-    category: CATEGORY_LABELS.architecture,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '运行架构检查，并输出适合 CI/AI agent 的紧凑结果。',
-  },
-  'check:architecture:list': {
-    category: CATEGORY_LABELS.architecture,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '列出已注册的架构检查。',
-  },
-  'check:architecture:explain': {
-    category: CATEGORY_LABELS.architecture,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '解释架构检查的判定逻辑。',
   },
   'check:architecture:baseline': {
     category: CATEGORY_LABELS.architecture,
@@ -308,12 +268,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '清理完静默吞错后收紧逃生口基线。',
   },
-  'check:integration:memory': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary:
-      '显式指定 VelarOS-Platform checkout 后运行其记忆域自持的完整门禁；不属于 Desktop 默认检查。',
-  },
   'check:typecheck-partitions': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
@@ -344,11 +298,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '为 Electron 强制重建 better-sqlite3。',
   },
-  'cleanup:tailwind': {
-    category: CATEGORY_LABELS.maintenance,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '停止异常增多的 Tailwind language-server 辅助进程。',
-  },
   'cleanup:i18n': {
     category: CATEGORY_LABELS.maintenance,
     audience: AUDIENCE_LABELS.rare,
@@ -358,11 +307,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.maintenance,
     audience: AUDIENCE_LABELS.rare,
     summary: '删除未使用的 i18n key。',
-  },
-  'watch:tailwind': {
-    category: CATEGORY_LABELS.maintenance,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '监控 Tailwind 进程风暴。',
   },
   format: {
     category: CATEGORY_LABELS.maintenance,

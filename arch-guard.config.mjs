@@ -3,47 +3,15 @@ import { defineConfig } from '@velaros-ai/arch-guard'
 import velaros from '@velaros/arch-guard-velaros'
 
 /**
- * VelarOS Desktop 仓库的 arch-guard 配置入口。
+ * VelarOS Desktop 仓库的 arch-guard 配置入口。一行 plugin 接管全部检查：公开包的 code-style 通用族、
+ * 本仓专属的 velaros/code-style 与架构规则、IPC / 源码分层 / 渲染层注册表等项目检查，以及 docs、i18n、
+ * 注释漂移与跨文件重复检查。
  *
- * 一行 plugin 接管全部检查：
- *   - code-style/*（公开包 @velaros-ai/arch-guard/checks/code-style 的语言级通用族，37 条）
- *   - velaros/code-style/*（本仓专属族 7 条：前后端强转风格、unknown JSON 单源、注入式全局、i18n 文案、ToolContext、AppError、extensions 装载）
- *   - 4 条原生 velaros 架构规则（model provider bindings、centralized runtime config、shared-core single source、renderer styles）
- *   - 5 条剩余 velaros legacy 业务规则（IPC、source layer boundaries、object assembly、renderer registries、publishable package boundaries）
- *   - docs / i18n / comments / packages 等 VelarOS-hosted 策略型 checks
- *   - 1 条 core 通用重复代码块检查 duplication/cross-file
+ *   bun run scripts:run check:architecture           # 完整跑，输出每条违规
+ *   bun run scripts:run check:architecture:fix       # 同上并自动修复确定性样式问题
+ *   bun run scripts:run check:architecture:baseline  # 把当前违规写入 .arch-guard/baseline.json
  *
- * 常用命令（公共引擎固定到外部仓库 commit；本仓库只维护 arch-guard-velaros 私有插件）：
- *   bun run check:architecture            # 完整跑，输出每条违规
- *   bun run check:architecture:changed    # 只跑当前 git diff + 未跟踪文件
- *   bun run check:architecture:fix        # 同上并尝试自动修复（亦可用 CLI `--fix` 或配置项 `fix: true`）
- *   bun run check:architecture:changed:fix # 只修当前 git diff + 未跟踪文件
- *   bun run check:architecture:verify     # CI / AI agent 友好的一行总结
- *   bun run check:architecture -- src/main/foo.ts packages/core/src/bar.ts
- *                                          # 按指定文件 / 目录 / glob 跑
- *   bun run check:architecture:list       # 列出所有已注册 check
- *   bun run check:architecture:baseline   # 跑一遍并把所有违规写入 .arch-guard/baseline.json
- *
- * 自动修复（可选，默认关闭）：
- *   fix: true
- *   // 或仅关闭某条的 autofix：rules: { 'imports/require-barrel-imports': { fix: false } }
- *
- * 按需关闭某条 check：
- *   rules: {
- *     'code-style/forbid-raw-timers':   { severity: 'warning' },  // 降级
- *   },
- *
- * 需要整体关闭项目专属架构规则时：
- *   plugins: [velaros({ includeProjectArchitectureChecks: false })],
- *
- * 还想临时屏蔽某条项目检查内的一段时：
- *   rules: {
- *     'velaros/source-layer-boundaries': {
- *       suppressSections: ['Renderer IPC discipline'],
- *     },
- *   },
- *
- * 详细规则列表见 packages/arch-guard-velaros/README.md。
+ * 规则清单见 packages/arch-guard-velaros/README.md。
  */
 export default defineConfig({
   // 代码风格类规则在 VelarOS plugin 内统一降一级，保留提示但不阻断架构检查。

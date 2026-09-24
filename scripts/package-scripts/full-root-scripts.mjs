@@ -7,7 +7,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:auto', 'node scripts/dev/devFast.mjs --auto-restart-main'],
   ['dev:main-build', 'node scripts/dev/devFast.mjs --build-only'],
   ['dev:smoke', 'node scripts/dev/devElectronSmoke.mjs'],
-  ['dev:startup-profile', 'node scripts/dev/devStartupProfile.mjs'],
   ['dev:sourcemap', 'node scripts/dev/devFast.mjs --sourcemap'],
   [
     'build',
@@ -39,11 +38,9 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['release', 'node scripts/package-scripts/run.mjs release:local-mac'],
   ['release:candidates', 'node scripts/publishing/publishReleaseCandidates.mjs'],
   ['release:local-mac', 'node scripts/publishing/releaseLocalMacCandidates.mjs'],
-  ['release:one-click', 'node scripts/publishing/dispatchReleaseCandidates.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
   ['test', 'node scripts/checks/runTests.mjs'],
-  ['analyze:tools', 'bun --conditions=source scripts/tools/analyzeToolUsage.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
@@ -53,7 +50,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // Project preflight 与 UI 组件目录门由 VelarOS-Platform 各 owner 包自持。
     'release:1.0',
-    'node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs typecheck && node scripts/package-scripts/run.mjs check:architecture:changed --no-baseline && git diff --check',
+    'node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs typecheck && node scripts/package-scripts/run.mjs check:architecture && git diff --check',
   ],
   ['arch-guard:velaros-plugin-build', 'bun run --cwd packages/arch-guard-velaros build'],
   // `--no-prune-stale-baseline`：门不许改棘轮。arch-guard `run` 默认 prune —— 它会把指纹失配的
@@ -66,28 +63,8 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --no-prune-stale-baseline',
   ],
   [
-    'check:architecture:changed',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --changed --no-prune-stale-baseline',
-  ],
-  [
-    'check:architecture:verify',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard verify',
-  ],
-  [
-    'check:architecture:list',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard list',
-  ],
-  [
-    'check:architecture:explain',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard explain',
-  ],
-  [
     'check:architecture:fix',
     'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --fix --no-prune-stale-baseline --log-level info',
-  ],
-  [
-    'check:architecture:changed:fix',
-    'bun run --cwd packages/arch-guard-velaros build && bun run arch-guard run --changed --fix --no-prune-stale-baseline --log-level info',
   ],
   [
     'check:architecture:baseline',
@@ -115,16 +92,12 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:silent-catch:update', 'node scripts/checks/silentCatchRatchet.mjs --update'],
   ['check:main-user-copy', 'node scripts/checks/mainUserFacingCopyRatchet.mjs'],
   ['check:main-user-copy:update', 'node scripts/checks/mainUserFacingCopyRatchet.mjs --update'],
-  // Memory 产品探针由其所属仓自持；跨仓验证必须显式提供仓库路径，不进入 Desktop 默认门禁。
-  ['check:integration:memory', 'node scripts/integration/runMemoryRepositoryCheck.mjs'],
   ['typecheck:node', 'node scripts/typecheck/runTypecheckPartitions.mjs --group node'],
   ['typecheck:web', 'node scripts/typecheck/runTypecheckPartitions.mjs --group web'],
   ['typecheck', 'node scripts/typecheck/runTypecheckPartitions.mjs'],
   ['rebuild:native', 'electron-rebuild -f -w better-sqlite3'],
-  ['cleanup:tailwind', 'node scripts/maintenance/tailwindProcessCleanup.mjs'],
   ['cleanup:i18n', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs'],
   ['cleanup:i18n:write', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs --write'],
-  ['watch:tailwind', 'node scripts/maintenance/tailwindProcessWatch.mjs'],
   ['format', 'prettier --write .'],
 ])
 

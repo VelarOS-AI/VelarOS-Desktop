@@ -4,10 +4,6 @@ import { generateKeyPairSync } from 'node:crypto'
 import { test } from 'node:test'
 
 import {
-  disabledMessage,
-  rejectDisabledDispatch,
-} from '../../../scripts/publishing/dispatchReleaseCandidates.mjs'
-import {
   loadLocalCatalogSigning,
   parseArguments,
   preflight,
@@ -164,11 +160,6 @@ test('stages only darwin-arm64 software and finalizes its catalog locally', asyn
     calls[1].args.some((argument) => argument.includes('workflow')),
     false
   )
-})
-
-test('the legacy Actions dispatcher is a hard failure', () => {
-  assert.match(disabledMessage, /GitHub Actions 发布链路已禁用/u)
-  assert.throws(rejectDisabledDispatch, /已禁用/u)
 })
 
 test('local release accepts only the native Apple Silicon host and macOS installer assets', () => {

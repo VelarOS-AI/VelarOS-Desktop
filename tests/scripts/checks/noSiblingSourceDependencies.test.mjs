@@ -66,13 +66,8 @@ describe('Desktop sibling-source boundary', () => {
     )
   })
 
-  it('keeps Memory repository checks explicit and outside the default gate', () => {
-    const defaultCheck = getFullRootScriptCommand('check')
-    const integrationCheck = getFullRootScriptCommand('check:integration:memory')
-
-    assert.match(defaultCheck, /check:sibling-sources/u)
-    assert.doesNotMatch(defaultCheck, /memory|VelarOS-Memory/iu)
-    assert.equal(integrationCheck, 'node scripts/integration/runMemoryRepositoryCheck.mjs')
+  it('runs in the default gate', () => {
+    assert.match(getFullRootScriptCommand('check'), /check:sibling-sources/u)
   })
 })
 
