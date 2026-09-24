@@ -111,8 +111,6 @@ export class MainServices implements MainServicesApi {
     const closedCli = Promise.allSettled([this.services.cliService.dispose()])
     const closedAttachments = Promise.allSettled([this.services.attachmentService.close()])
     const closedEnvironment = Promise.allSettled([shellEnvironment.dispose()])
-    // 当前预热可能仍在磁盘操作中；先停止已开放的调度与执行入口，清理继续等其真实收尾。
-    const closedResources = Promise.allSettled([this.services.appResourcePluginInstaller.dispose()])
     const closedConsent = Promise.allSettled([this.services.productAnalyticsConsent.dispose()])
     this.accountRuntime.dispose()
     const shutdown = createMainServiceShutdown([
@@ -172,13 +170,6 @@ export class MainServices implements MainServicesApi {
         },
       },
       { name: '工作区上下文', dispose: () => this.services.workspaceRootService.close() },
-      {
-        name: '资源安装',
-        dispose: async () => {
-          const [result] = await closedResources
-          if (result.status === 'rejected') throw result.reason
-        },
-      },
       { name: '更新服务', dispose: () => this.services.desktopUpdateService.dispose() },
       {
         name: '产品改进选择',

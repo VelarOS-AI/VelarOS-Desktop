@@ -496,7 +496,6 @@ export function useCloudFeatureAccess(): CloudFeatureAccess {
       state.status === 'ready'
         ? {
             workbenchEditor: true,
-            pluginMarketplace: true,
             experimentalFeatures:
               state.snapshot.account.membershipLevel === 'ultra' ||
               !!state.snapshot.account.administrator,

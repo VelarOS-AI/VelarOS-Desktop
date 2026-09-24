@@ -16,7 +16,6 @@ export const SettingsTabRouteIds = [
   'permissions',
   'model',
   'memory',
-  'plugins',
   // 「扩展」是通用 Mod 设置声明没给领域提示（或给了闭集外的值）时的落点。
   'extensions',
 ] as const

@@ -6,15 +6,13 @@
 
 | 类别   | 命令                                                                             | 说明                                                                                                                                                         |
 | ------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 发现   | `list`                                                                           | 全部对话+工作区成员(id/space/活跃/archivedAt/executionBinding);不知道 id 先跑这个                                                                            |
+| 发现   | `list`                                                                           | 全部对话+工作区成员(id/space/活跃/archivedAt);不知道 id 先跑这个                                                                                             |
 | 驱动   | `send` / `guide` / `input`                                                       | 发任务/中途指导/应答"等待输入"追问                                                                                                                           |
 | 观察   | `status` / `runtime` / `transcript` / `debug`                                    | debug 是全量上下文钥匙(系统提示词逐段/控制面账本/telemetry)                                                                                                  |
 | 等待   | `wait` / `stream` / `follow`                                                     | 长轮询到空闲/SSE 实时流/监督循环(可 --auto-approve)                                                                                                          |
 | 干预   | `abort` / `approve` / `reject`                                                   | 中止/批准/拒绝待确认工具                                                                                                                                     |
 | 界面   | `focus` / `screenshot`                                                           | 窗口前置/截图存 PNG(自证界面反馈)                                                                                                                            |
-| 治理   | `compact`                                                                       | 驱动上下文压缩                                                                                                                                              |
-| 运维   | `plugin list\|install\|enable\|disable` / `mod list\|enable\|disable`            | headless 插件市场链路 / 产品 mod 注册表(与设置页同一条激活路径)                                                                                              |
-| 控制面 | `navigate` / `config get\|patch` / `bubble show\|wait\|hide` / `schedule-create` | AI 操控应用（页面导航/配置读写/引导气泡/定时任务直建）；**official/administrator 账号门控**，架构见 [ai-guide-control-plane.md](./ai-guide-control-plane.md) |
+| 控制面 | `navigate` / `config get\|patch` / `bubble show\|wait\|hide`                     | AI 操控应用（页面导航/配置读写/引导气泡）；**official/administrator 账号门控**，架构见 [ai-guide-control-plane.md](./ai-guide-control-plane.md)               |
 
 会话 id 解析:`--session` 既可传对话(folder)id 也可传工作区成员 id,统一解析到最近活跃成员;返回里的 `resolvedSessionId` 告诉你实际命中谁。**`events` 也解析**(2026-07-31 修:此前只有 SSE 分支解析,传 folder id 给 `events` 会静默返回空列表)。
 

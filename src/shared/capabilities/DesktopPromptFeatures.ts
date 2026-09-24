@@ -1,7 +1,6 @@
 import { OfficeModId } from '@mods/office/identity'
 import type { ChatPromptFeatureId, ToolCategoryId } from '@velaros/ipc/protocol'
 import { normalizePromptFeatures as normalizeOpaquePromptFeatures } from '@velaros/ipc/protocol'
-import type { AppResourcePluginId } from '@velaros/ipc'
 
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
@@ -16,8 +15,6 @@ interface DesktopPromptFeatureDefinition {
   office?: boolean
   /** 对应 Mod 未接回当前 Platform 时，输入栏必须把该能力入口与已选态一起移除。 */
   ownerModId?: string
-  /** 插件未安装或停用时，输入栏必须把该能力入口与已选态一起移除。 */
-  ownerPluginId?: AppResourcePluginId
   allowedScopes?: readonly WorkspaceSpaceKind[]
 }
 
@@ -102,15 +99,6 @@ const DesktopPromptFeatureDefinitions: readonly DesktopPromptFeatureDefinition[]
     allowedScopes: SystemOnly,
   },
   {
-    id: 'computer-use',
-    label: 'Computer Use',
-    categoryIds: ['computer-control'],
-    defaultForCategory: true,
-    plugin: true,
-    ownerPluginId: 'computeruse',
-    allowedScopes: SystemOnly,
-  },
-  {
     id: 'widget',
     label: 'Widget',
     categoryIds: ['interaction'],
@@ -133,32 +121,16 @@ const DesktopPromptFeatureById = new Map(
   DesktopPromptFeatureDefinitions.map((definition) => [definition.id, definition])
 )
 
-const OfficeToolFeatureByName: Readonly<Record<string, ChatPromptFeatureId>> = {
-  'office:create_word_document': 'office-document',
-  'office:create_spreadsheet': 'office-spreadsheet',
-  'office:create_presentation': 'office-presentation',
-  'office:convert_word_to_pdf': 'office-pdf-convert',
-  'office:convert_pdf_to_word': 'office-pdf-convert',
-  'office:edit_pdf_document': 'office-pdf-edit',
-  'office:create_latex_pdf': 'office-latex-pdf',
-  'office:convert_document_to_markdown': 'office',
-}
-
 export const DesktopPluginPromptFeatures = DesktopPromptFeatureDefinitions.filter(
   (definition) => definition.plugin
 ).map((definition) => definition.id)
 
-/** 返回 owner Mod 未接回、owner 插件不可用时必须从 composer 退场的能力。 */
-export function getDesktopPromptFeaturesUnavailableForOwners(
-  owners: {
-    isModConnected: (modId: string) => boolean
-    availablePluginIds: ReadonlySet<AppResourcePluginId>
-  }
-): ChatPromptFeatureId[] {
+/** 返回 owner Mod 未接回时必须从 composer 退场的能力。 */
+export function getDesktopPromptFeaturesUnavailableForOwners(owners: {
+  isModConnected: (modId: string) => boolean
+}): ChatPromptFeatureId[] {
   return DesktopPromptFeatureDefinitions.filter(
-    (definition) =>
-      (definition.ownerModId && !owners.isModConnected(definition.ownerModId)) ||
-      (definition.ownerPluginId && !owners.availablePluginIds.has(definition.ownerPluginId))
+    (definition) => definition.ownerModId && !owners.isModConnected(definition.ownerModId)
   ).map((definition) => definition.id)
 }
 
@@ -210,16 +182,6 @@ export function getDesktopPromptFeaturesForToolCategories(
       definition.defaultForCategory &&
       definition.categoryIds.some((categoryId) => categorySet.has(categoryId))
   ).map((definition) => definition.id)
-}
-
-export function getDesktopRequiredPromptFeatureForTool(
-  toolName: string,
-  categoryId?: LooseOptional<ToolCategoryId>
-): Nullable<ChatPromptFeatureId> {
-  const toolFeature = OfficeToolFeatureByName[toolName]
-  if (toolFeature) return toolFeature
-  if (categoryId === 'computer-control') return 'computer-use'
-  return null
 }
 
 export function isDesktopOfficePromptFeature(feature: ChatPromptFeatureId): boolean {

@@ -15,7 +15,6 @@ export interface StoragePathOptions {
   readonly development: boolean
   dataRoot(): string
   appPath(name: 'userData' | 'appData' | 'logs'): string
-  sharedResourcesRoot(): string
 }
 
 /** Desktop 产品数据布局；Path 只计算路径，Dir 会尽力创建所需目录。 */
@@ -30,7 +29,6 @@ export interface StoragePathServiceApi {
   getDesktopRoutingManifestPath(market: 'cn' | 'global'): string
   getDatabasePath(): string
   getFileChangeSnapshotPath(): string
-  getVelarOSSharedResourcesDir(): string
   getAgentsDir(): string
   getKernelModuleStateDatabasePath(moduleId: string): string
   getMemoryDir(): string
@@ -139,11 +137,6 @@ class StoragePathService implements StoragePathServiceApi {
   public getExecutionRecordsPath(): string {
     const directory = this.ensureDir(join(this.getRootDir(), StoragePaths.EXECUTION_DIR))
     return join(directory, StoragePaths.EXECUTION_RECORDS_FILE)
-  }
-
-  /** 当前系统用户下供全部 VelarOS 产品复用的资源安装根（结构 <resource-id>/<pkg>）。 */
-  public getVelarOSSharedResourcesDir(): string {
-    return this.ensureDir(this.options.sharedResourcesRoot())
   }
 
   /** 文件式自定义子智能体目录（每个 agent 一个 markdown 文件）。 */

@@ -41,7 +41,6 @@ function fixture(overrides: Partial<VelarHookCommandAdapters> = {}) {
     getRuntimeStatus: record,
     waitForIdle: record,
     listSessions: record,
-    pluginOp: record,
     navigatePage: record,
     configOp: record,
     guideOp: record,
@@ -174,7 +173,7 @@ void test('new project members can join a folder; existing members keep their ow
   assert.equal(f.commands[1]?.sessionId, 'member')
 })
 
-void test('plugin writes require enabled and closed runtime gates return actionable rejection', async () => {
+void test('closed runtime gates return an explained rejection', async () => {
   const f = fixture({
     resolveSendTargetSpaceAvailability: async () => ({
       space: 'browser',
@@ -183,11 +182,6 @@ void test('plugin writes require enabled and closed runtime gates return actiona
       reason: 'not connected',
     }),
   })
-  assert.equal(
-    (await f.gateway.execute({ kind: 'plugin_op', op: 'set_enabled', pluginId: 'plugin' })).error
-      ?.code,
-    'INVALID_ENABLED'
-  )
   const result = await f.gateway.execute({
     kind: 'send_task',
     sessionId: 'member',
@@ -211,12 +205,7 @@ void test('the command gateway rejects a revoked account before a control mutati
   const f = fixture()
   f.revoke()
   await assert.rejects(
-    f.gateway.execute({
-      kind: 'plugin_op',
-      op: 'set_enabled',
-      pluginId: 'markitdown',
-      enabled: true,
-    }),
+    f.gateway.execute({ kind: 'config_op', key: 'chat', op: 'patch', patch: { model: 'm' } }),
     /logged out/
   )
   assert.deepEqual(f.commands, [])

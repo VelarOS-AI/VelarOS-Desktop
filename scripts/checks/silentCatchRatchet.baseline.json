@@ -1,8 +1,8 @@
 {
   "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
   "totals": {
-    "escapeComment": 45,
-    "catchToEmptyValue": 37,
+    "escapeComment": 42,
+    "catchToEmptyValue": 36,
     "emptyCatchBlock": 4
   },
   "files": {
@@ -62,13 +62,6 @@
       "escapeComment": 1
     },
     "src/main/platform/infrastructure/native/AccountDevice.ts": {
-      "escapeComment": 2
-    },
-    "src/main/platform/infrastructure/resources/AppResourcePluginInstaller.ts": {
-      "escapeComment": 1,
-      "catchToEmptyValue": 1
-    },
-    "src/main/platform/infrastructure/resources/CodeGraphBinaryResolver.ts": {
       "escapeComment": 2
     },
     "src/mods/browser/renderer/hooks/chat/browser/useBrowserPageStageActions.ts": {

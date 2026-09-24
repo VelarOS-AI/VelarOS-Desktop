@@ -23,8 +23,6 @@ export type PersistedOpenRouterRoutingConfigInput =
 export type PersistedAuxiliaryModelConfigsInput =
   NonNullable<PersistedSystemConfigInput>['auxiliaryModels']
 export type PersistedBrowserConfigInput = PersistedConfigStoreInput['browser']
-export type PersistedAppResourcePluginConfigInput =
-  NonNullable<PersistedSystemConfigInput>['appResourcePlugins']
 export type PersistedMemoryConfigInput = NonNullable<PersistedSystemConfigInput>['memory']
 export type PersistedAdvancedRuntimeConfigInput =
   NonNullable<PersistedSystemConfigInput>['advancedRuntime']

@@ -11,18 +11,6 @@ class DesktopPermissionIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.System_RequestNotificationPermission, () =>
       this.service.requestNotificationPermission()
     )
-    this.handleResult(IpcChannel.System_GetScreenRecordingPermissionStatus, () =>
-      this.service.getScreenRecordingPermissionStatus()
-    )
-    this.handleResult(IpcChannel.System_RequestScreenRecordingPermission, () =>
-      this.service.requestScreenRecordingPermission()
-    )
-    this.handleResult(IpcChannel.System_GetAccessibilityPermissionStatus, () =>
-      this.service.getAccessibilityPermissionStatus()
-    )
-    this.handleResult(IpcChannel.System_RequestAccessibilityPermission, () =>
-      this.service.requestAccessibilityPermission()
-    )
   }
 }
 

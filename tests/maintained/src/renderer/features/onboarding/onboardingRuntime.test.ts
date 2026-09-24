@@ -26,7 +26,6 @@ void describe('new user tour', () => {
         'welcome',
         'open-settings',
         'model-setup',
-        'plugins',
         'open-chat',
         'workspace-picker',
         'workspace-island',
@@ -65,7 +64,7 @@ void describe('new user tour', () => {
   void test('groups configuration, workspace, and profile guidance into selectable stages', () => {
     assert.deepEqual(
       NewUserTour.stages?.map((stage) => stage.id),
-      ['model', 'extensions', 'workspace', 'community']
+      ['model', 'workspace', 'community']
     )
     for (const stage of NewUserTour.stages ?? []) {
       assert.deepEqual(
@@ -81,13 +80,9 @@ void describe('new user tour', () => {
       settingsTab: 'model',
       settingsFocus: 'provider',
     })
-    assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'plugins')?.location, {
-      page: 'settings',
-      settingsTab: 'plugins',
-    })
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'open-chat')?.location, {
       page: 'settings',
-      settingsTab: 'plugins',
+      settingsTab: 'model',
     })
     assert.deepEqual(NewUserTour.steps.find((step) => step.id === 'profile-feedback')?.location, {
       page: 'profile',

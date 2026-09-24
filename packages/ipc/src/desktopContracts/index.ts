@@ -1,10 +1,8 @@
 export * from '../chatPersistenceContracts'
-export type * from '../desktopAppResourceContracts'
 export type * from '../desktopBrowserContracts'
 export type * from '../desktopCapabilityContracts'
 export type * from '../desktopChatContracts'
 export type * from '../desktopCloudContracts'
-export * from '../desktopCodeIntelligenceContracts'
 // 值导出（辅助任务开关的闭集常量与守卫），故非 `export type *`。
 export * from '../desktopConfigContracts'
 // 值导出（同伴面免登录命令的闭集常量与守卫），故非 `export type *`。

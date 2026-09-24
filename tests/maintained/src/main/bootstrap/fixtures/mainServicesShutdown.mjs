@@ -210,7 +210,6 @@ const services = new MainServices({
     },
   },
   desktopUpdateService: { dispose: mark('update') },
-  appResourcePluginInstaller: { dispose: mark('resources') },
   productAnalyticsConsent: {
     start: noop,
     dispose: () => {
@@ -322,7 +321,6 @@ try {
   assert.deepEqual(calls, [
     'cli',
     'attachments',
-    'resources',
     'consent',
     'cli-interrupt',
     'shell-hosts-interrupt',

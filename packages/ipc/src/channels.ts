@@ -133,10 +133,6 @@ export enum IpcChannel {
   // Desktop aggregate
   Desktop_GetSpaceOverview = 'desktop:get-space-overview',
 
-  System_ListAppResourcePlugins = 'system:list-app-resource-plugins',
-  System_InstallAppResourcePlugin = 'system:install-app-resource-plugin',
-  System_SetAppResourcePluginEnabled = 'system:set-app-resource-plugin-enabled',
-  System_AppResourcePluginsChanged = 'system:app-resource-plugins-changed',
   // Browser
   Browser_GetWorkspaceArtifacts = 'browser:get-workspace-artifacts',
   Browser_ManageUserScripts = 'browser:manage-user-scripts',
@@ -162,10 +158,6 @@ export enum IpcChannel {
   System_CaptureWindow = 'system:capture-window',
   System_RelaunchApp = 'system:relaunch-app',
   System_RequestNotificationPermission = 'system:request-notification-permission',
-  System_GetScreenRecordingPermissionStatus = 'system:get-screen-recording-permission-status',
-  System_RequestScreenRecordingPermission = 'system:request-screen-recording-permission',
-  System_GetAccessibilityPermissionStatus = 'system:get-accessibility-permission-status',
-  System_RequestAccessibilityPermission = 'system:request-accessibility-permission',
   System_ReadLocalAttachmentFile = 'system:read-local-attachment-file',
   System_WriteLocalAttachmentFile = 'system:write-local-attachment-file',
   System_OpenPath = 'system:open-path',

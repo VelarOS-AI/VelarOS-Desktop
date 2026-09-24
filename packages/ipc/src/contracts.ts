@@ -102,8 +102,6 @@ import type {
   ChatTranslateThinkingRequest as DesktopChatTranslateThinkingRequest,
 } from './desktopContracts'
 import type {
-  AppResourcePluginCatalog,
-  AppResourcePluginId,
   CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
   CloudAccountRewardsSnapshot,
@@ -137,7 +135,6 @@ import type {
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
-  ScreenRecordingPermissionStatus,
   SystemBackgroundTasksChangedEvent,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
@@ -175,10 +172,6 @@ export interface IpcEventContract<Payload> {
   payload: Payload
 }
 
-export interface SystemInstallAppResourcePluginRequest {
-  id: AppResourcePluginId
-}
-
 export interface AppOpenSettingsWindowRequest {
   tab?: string
   focus?: string
@@ -210,11 +203,6 @@ export interface AppBrowserPreviewWindowRequest extends AppBrowserPreviewWindowI
 export interface AppBrowserPreviewWindowMoveRequest {
   x: number
   y: number
-}
-
-export interface SystemSetAppResourcePluginEnabledRequest {
-  id: AppResourcePluginId
-  enabled: boolean
 }
 
 export type IpcRequestContracts = {
@@ -432,18 +420,6 @@ export type IpcRequestContracts = {
     DesktopSessionRequest,
     Result<DesktopSpaceOverview>
   >
-  [IpcChannel.System_ListAppResourcePlugins]: IpcRequestContract<
-    void,
-    Result<AppResourcePluginCatalog>
-  >
-  [IpcChannel.System_InstallAppResourcePlugin]: IpcRequestContract<
-    SystemInstallAppResourcePluginRequest,
-    Result<AppResourcePluginCatalog>
-  >
-  [IpcChannel.System_SetAppResourcePluginEnabled]: IpcRequestContract<
-    SystemSetAppResourcePluginEnabledRequest,
-    Result<AppResourcePluginCatalog>
-  >
   [IpcChannel.Browser_GetWorkspaceArtifacts]: IpcRequestContract<
     DesktopBrowserWorkspaceArtifactsRequest,
     Result<BrowserWorkspaceArtifactsOverview>
@@ -510,16 +486,6 @@ export type IpcRequestContracts = {
     void,
     Result<SystemNotificationPermissionStatus>
   >
-  [IpcChannel.System_GetScreenRecordingPermissionStatus]: IpcRequestContract<
-    void,
-    Result<ScreenRecordingPermissionStatus>
-  >
-  [IpcChannel.System_RequestScreenRecordingPermission]: IpcRequestContract<
-    void,
-    Result<ScreenRecordingPermissionStatus>
-  >
-  [IpcChannel.System_GetAccessibilityPermissionStatus]: IpcRequestContract<void, Result<boolean>>
-  [IpcChannel.System_RequestAccessibilityPermission]: IpcRequestContract<void, Result<boolean>>
   [IpcChannel.System_ReadLocalAttachmentFile]: IpcRequestContract<
     SystemLocalAttachmentFileRequest,
     Result<SystemLocalAttachmentFileResult>
@@ -613,7 +579,6 @@ export type IpcEventContracts = {
   [IpcChannel.Project_FilesChanged]: IpcEventContract<DesktopProjectFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
-  [IpcChannel.System_AppResourcePluginsChanged]: IpcEventContract<AppResourcePluginCatalog>
 }
 
 export type IpcRequestChannel = keyof IpcRequestContracts & string

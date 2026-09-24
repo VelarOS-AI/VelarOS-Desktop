@@ -44,7 +44,6 @@ const TypecheckPartitions = Object.freeze([
       'tests/maintained/src/main/feedback/',
       'tests/maintained/src/main/cli/',
       'tests/maintained/src/main/model/',
-      'tests/maintained/src/main/resources/',
       'tests/maintained/src/main/permissions/',
       'tests/maintained/src/main/storage/',
       'tests/maintained/src/main/updates/',

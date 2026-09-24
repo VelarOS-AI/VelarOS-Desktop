@@ -19,7 +19,6 @@ import type {
   SystemConfig,
 } from '@velaros/ipc'
 
-import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
 import {
   DefaultBrowserConfig,
   DefaultProjectConfig,
@@ -34,7 +33,6 @@ import type {
   PersistedGitConfigInput,
   PersistedOpenRouterRoutingConfigInput,
   PersistedBrowserConfigInput,
-  PersistedAppResourcePluginConfigInput,
   PersistedMemoryConfigInput,
   PersistedAdvancedRuntimeConfigInput,
   PersistedProviderRuntimeConfigInput,
@@ -197,15 +195,6 @@ export function normalizeBrowserConfig(input: PersistedBrowserConfigInput): Desk
     automationMode:
       BrowserAutomationModes.find((mode) => mode === automationMode) ??
       DefaultBrowserConfig.automationMode,
-  }
-}
-
-/** 归一化资源插件配置：只保留合法插件 id 的停用记录。 */
-export function normalizeAppResourcePluginConfig(
-  input: PersistedAppResourcePluginConfigInput
-): SystemConfig['appResourcePlugins'] {
-  return {
-    disabled: [...new Set((input?.disabled ?? []).filter(isAppResourcePluginId))],
   }
 }
 

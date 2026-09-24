@@ -35,7 +35,6 @@ export interface VelarHookCommandAdapters {
   getRuntimeStatus: VelarHookCommandAdapter<'get_runtime_status'>
   waitForIdle: VelarHookCommandAdapter<'wait_for_idle'>
   listSessions: VelarHookCommandAdapter<'list_sessions'>
-  pluginOp: VelarHookCommandAdapter<'plugin_op'>
   navigatePage: VelarHookCommandAdapter<'navigate_page'>
   configOp: VelarHookCommandAdapter<'config_op'>
   guideOp: VelarHookCommandAdapter<'guide_op'>
@@ -140,9 +139,7 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
       const data = await this.dispatch(command, authorization)
       authorization.assertCurrent()
       const enriched =
-        command.kind === 'list_sessions' ||
-        command.kind === 'plugin_op' ||
-        command.kind === 'bridge_ping'
+        command.kind === 'list_sessions' || command.kind === 'bridge_ping'
           ? data
           : { ...data, resolvedSessionId: resolved.sessionId, sessionFound: resolved.found }
       this.recordCommandEvent('command.completed', command, commandId, { result: enriched })
@@ -162,7 +159,6 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
   ): Promise<{ sessionId: string; found: boolean }> {
     if (
       command.kind === 'list_sessions' ||
-      command.kind === 'plugin_op' ||
       command.kind === 'navigate_page' ||
       command.kind === 'config_op' ||
       command.kind === 'guide_op' ||
@@ -232,8 +228,6 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
         return this.options.adapters.waitForIdle(command, authorization)
       case 'list_sessions':
         return this.options.adapters.listSessions(command, authorization)
-      case 'plugin_op':
-        return this.options.adapters.pluginOp(command, authorization)
       case 'navigate_page':
         return this.options.adapters.navigatePage(command, authorization)
       case 'config_op':

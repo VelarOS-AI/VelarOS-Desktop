@@ -37,7 +37,6 @@ export type VelarHookCommandKind =
   | 'get_runtime_status'
   | 'wait_for_idle'
   | 'list_sessions'
-  | 'plugin_op'
   | 'navigate_page'
   | 'config_op'
   | 'guide_op'
@@ -180,7 +179,7 @@ export interface VelarHookFocusSessionCommand extends VelarHookBaseCommand {
  * - 省略 = 「拍现在屏幕上的东西」：不聚焦、不选会话、不改路由。
  *
  * 后者是控制面自证的唯一可行路径：`navigate --page settings` 之后如果截图还强行选会话，
- * 主窗口会被拉回 `#/chat`，永远拍不到设置/插件市场/任务/归档页（真机踩坑）。
+ * 主窗口会被拉回 `#/chat`，永远拍不到设置/任务/归档页（真机踩坑）。
  */
 export interface VelarHookCaptureWindowCommand {
   kind: 'capture_window'
@@ -334,24 +333,6 @@ export interface VelarHookSessionFolderSummary {
 export interface VelarHookListSessionsData extends Record<string, unknown> {
   folderCount: number
   folders: VelarHookSessionFolderSummary[]
-}
-
-/**
- * 资源插件运维命令(headless 驱动插件市场链路;无需 sessionId,直通 main 侧 installer)。
- * op=list 返回目录+安装态;install 后台起安装(结果轮询 list 观察 status);
- * set_enabled 启停已装插件。
- */
-export interface VelarHookPluginOpCommand {
-  kind: 'plugin_op'
-  id?: string
-  source?: string
-  sessionId?: string
-  metadata?: Record<string, unknown>
-  op: 'list' | 'install' | 'set_enabled'
-  /** install/set_enabled 的目标插件 id。 */
-  pluginId?: string
-  /** set_enabled 的目标状态。 */
-  enabled?: boolean
 }
 
 /**
@@ -569,7 +550,6 @@ export type VelarHookCommand =
   | VelarHookGetRuntimeStatusCommand
   | VelarHookWaitForIdleCommand
   | VelarHookListSessionsCommand
-  | VelarHookPluginOpCommand
   | VelarHookNavigatePageCommand
   | VelarHookConfigOpCommand
   | VelarHookGuideOpCommand

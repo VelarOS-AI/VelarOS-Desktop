@@ -29,7 +29,6 @@ interface ConfigDomainAdapter<T> {
   initial: T
   get: (api: SettingsApi) => Promise<Result<T>>
   set: (api: SettingsApi, value: T) => Promise<Result<void>>
-  refreshOnResourcePluginChange?: boolean
 }
 
 const SystemConfigAdapter: ConfigDomainAdapter<SystemConfig> = {
@@ -37,7 +36,6 @@ const SystemConfigAdapter: ConfigDomainAdapter<SystemConfig> = {
   initial: DefaultSystemConfig,
   get: (api) => api.getSystemConfig(),
   set: (api, value) => api.setSystemConfig(value),
-  refreshOnResourcePluginChange: true,
 }
 
 const ProjectConfigAdapter: ConfigDomainAdapter<DesktopProjectConfig> = {
@@ -98,13 +96,9 @@ function useConfigDomainState<T>(adapter: ConfigDomainAdapter<T>): {
     const unsubscribeConfig = api.onConfigChangedExternally((event) => {
       if (event.key === adapter.key) hydrate()
     })
-    const unsubscribePlugins = adapter.refreshOnResourcePluginChange
-      ? api.onAppResourcePluginsChanged(hydrate)
-      : undefined
 
     return () => {
       unsubscribeConfig()
-      unsubscribePlugins?.()
       abandonHydration()
     }
   }, [abandonHydration, adapter, completeHydration, isHydrationActive, startHydration])

@@ -24,7 +24,6 @@ const Snapshot: CloudAccountSnapshot = {
   },
   features: {
     workbenchEditor: true,
-    pluginMarketplace: true,
     experimentalFeatures: true,
   },
   managedModels: [

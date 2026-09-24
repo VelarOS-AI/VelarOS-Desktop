@@ -620,65 +620,6 @@ if (process.argv[2] === 'desktop-domains') {
     )
     assert.equal(granted, false)
   }
-} else if (process.argv[2] === 'resources') {
-  const { createAppResourcePluginIpc } = await import(
-    resolve(root, 'src/main/platform/adapters/ipc/AppResourcePluginIpc.ts')
-  )
-  const listeners = new Set()
-  const calls = []
-  const catalog = { plugins: [] }
-  const adapter = createAppResourcePluginIpc(
-    {
-      listCatalog: () => catalog,
-      setEnabled: (id, enabled) => {
-        calls.push([id, enabled])
-        return catalog
-      },
-    },
-    {
-      subscribe: (listener) => {
-        listeners.add(listener)
-        return () => listeners.delete(listener)
-      },
-      install: async (id) => {
-        calls.push(id)
-      },
-    }
-  )
-  const release = adapter.register()
-  assert.equal(adapter.register(), release)
-  assert.equal(listeners.size, 1)
-  assert.deepEqual(
-    (await handlers.get(IpcChannel.System_ListAppResourcePlugins)(trusted)).data,
-    catalog
-  )
-  assert.deepEqual(
-    (await handlers.get(IpcChannel.System_InstallAppResourcePlugin)(trusted, { id: 'markitdown' }))
-      .data,
-    catalog
-  )
-  assert.deepEqual(
-    (
-      await handlers.get(IpcChannel.System_SetAppResourcePluginEnabled)(trusted, {
-        id: 'markitdown',
-        enabled: false,
-      })
-    ).data,
-    catalog
-  )
-  assert.equal(
-    (await handlers.get(IpcChannel.System_InstallAppResourcePlugin)(trusted, { id: 'unknown' })).ok,
-    false
-  )
-  assert.deepEqual(calls, ['markitdown', ['markitdown', false]])
-  release()
-  assert.equal(listeners.size, 0)
-  assert.equal(handlers.size, 0)
-  const next = adapter.register()
-  release()
-  assert.equal(listeners.size, 1)
-  next()
-  assert.equal(listeners.size, 0)
 } else if (process.argv[2] === 'storage') {
   const { createStorageIpc } = await import(resolve(root, 'src/main/platform/adapters/ipc/StorageIpc.ts'))
   const names = []
@@ -752,10 +693,6 @@ if (process.argv[2] === 'desktop-domains') {
   const calls = []
   const channels = [
     ['System_RequestNotificationPermission', 'requestNotificationPermission', 'unknown'],
-    ['System_GetScreenRecordingPermissionStatus', 'getScreenRecordingPermissionStatus', 'denied'],
-    ['System_RequestScreenRecordingPermission', 'requestScreenRecordingPermission', 'granted'],
-    ['System_GetAccessibilityPermissionStatus', 'getAccessibilityPermissionStatus', false],
-    ['System_RequestAccessibilityPermission', 'requestAccessibilityPermission', true],
   ]
   const service = Object.fromEntries(
     channels.map(([, method, result]) => [

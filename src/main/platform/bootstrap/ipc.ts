@@ -13,7 +13,6 @@ import { sessionAccess } from '../application/runtime/SessionAccess'
 import { createIpcRegistry, type IpcRegistryApi } from '../adapters/ipc'
 import { ModelIpc } from '../adapters/ipc/ModelIpc'
 import { createDesktopUpdateIpc } from '../adapters/ipc/DesktopUpdateIpc'
-import { createAppResourcePluginIpc } from '../adapters/ipc/AppResourcePluginIpc'
 import { createDesktopPermissionIpc } from '../adapters/ipc/DesktopPermissionIpc'
 import { assemblePermissions } from './assembly/RendererIntegration'
 import { createStorageIpc } from '../adapters/ipc/StorageIpc'
@@ -50,10 +49,6 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       createCloudAccountIpc(services.cloudAccountService),
       createConfigIpc(services.configService),
       createStorageIpc(projectDirectoryStore),
-      createAppResourcePluginIpc(
-        services.appResourcePluginService,
-        services.appResourcePluginInstaller
-      ),
       createDesktopPermissionIpc(assemblePermissions(services.configService)),
       new ChatIpc(services.chatService, services.hookBridge, services.hookTaskDelivery),
       createVelarHooksIpc(

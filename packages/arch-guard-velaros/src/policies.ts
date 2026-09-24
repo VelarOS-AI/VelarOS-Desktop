@@ -21,7 +21,6 @@ const VelarosBarrelImports: Readonly<Record<string, string>> = {
 
 /** App-only `@shared/*` import paths that must not be replaced with `@velaros-ai/core/*`. */
 const VelarosAppSharedImportAllowlist: ReadonlySet<string> = new Set([
-  '@shared/constants/appResourcePlugins',
   '@shared/constants/brandIcon',
   '@shared/constants/config',
   '@shared/constants/storage',
@@ -117,7 +116,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/ConversationExecution.ts',
   // 主进程与调试面共用的封存请求 notice，正文投影来自 Platform。
   'conversation/ConversationRequest.ts',
-  'constants/appResourcePlugins.ts',
   'constants/brandIcon.ts',
   'constants/config.ts',
   'constants/storage.ts',

@@ -1,11 +1,5 @@
 import { createHash } from 'node:crypto'
-import {
-  stableStringify,
-  isBoolean,
-  isNonBlankString,
-  isPlainObject,
-  isPresent,
-} from '@velaros-ai/core'
+import { stableStringify, isNonBlankString, isPlainObject, isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { ReasoningLevels, type ChatProviderId } from '@velaros-ai/model/contracts'
 import { isSettingsTabRouteId, SettingsTabRouteIds } from '@velaros/ipc'
@@ -116,11 +110,6 @@ const CommandSchemas = {
     startupGraceMs: NumberValue.optional(),
   }),
   list_sessions: commandSchema('list_sessions', {}),
-  plugin_op: commandSchema('plugin_op', {
-    op: z.enum(['list', 'install', 'set_enabled']),
-    pluginId: Text.optional(),
-    enabled: z.boolean().optional(),
-  }),
   navigate_page: commandSchema('navigate_page', {
     page: z.enum(['chat', 'tasks', 'archive', 'profile', 'token-usage', 'settings']),
     settingsTab: Text.optional(),
@@ -199,15 +188,6 @@ export function normalizeHookError(error: unknown): HookCommandError {
 /** 字段间的产品约束；成员创建约束在完成寻址后校验。 */
 function validateHookCommand(command: VelarHookCommand): Nullable<HookCommandError> {
   switch (command.kind) {
-    case 'plugin_op':
-      if (command.op !== 'list' && !isNonBlankString(command.pluginId))
-        return {
-          code: 'INVALID_PLUGIN_ID',
-          message: 'pluginId is required for install/set_enabled.',
-        }
-      if (command.op === 'set_enabled' && !isBoolean(command.enabled))
-        return { code: 'INVALID_ENABLED', message: 'enabled must be a boolean.' }
-      return null
     case 'navigate_page':
       if (isPresent(command.settingsTab) && command.page !== 'settings')
         return { code: 'INVALID_TAB', message: 'settingsTab is only valid with page=settings.' }

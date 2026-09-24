@@ -17,12 +17,6 @@ export const NewUserTour: TourDefinition = {
       stepIds: ['open-settings', 'model-setup'],
     },
     {
-      id: 'extensions',
-      titleKey: 'tour.stageExtensionsTitle',
-      bodyKey: 'tour.stageExtensionsBody',
-      stepIds: ['plugins'],
-    },
-    {
       id: 'workspace',
       titleKey: 'tour.stageWorkspaceTitle',
       bodyKey: 'tour.stageWorkspaceBody',
@@ -71,24 +65,13 @@ export const NewUserTour: TourDefinition = {
       advance: { kind: 'next' },
     },
     {
-      id: 'plugins',
-      stageId: 'extensions',
-      titleKey: 'tour.quickPluginTitle',
-      bodyKey: 'tour.quickPluginBody',
-      anchorId: 'plugin-marketplace-options',
-      location: { page: 'settings', settingsTab: 'plugins' },
-      placement: 'left',
-      missingAnchor: 'center',
-      advance: { kind: 'next' },
-    },
-    {
       id: 'open-chat',
       stageId: 'workspace',
       titleKey: 'tour.openChatTitle',
       bodyKey: 'tour.openChatBody',
       ctaKey: 'tour.doLaterCta',
       anchorId: 'sidebar-nav-chat',
-      location: { page: 'settings', settingsTab: 'plugins' },
+      location: { page: 'settings', settingsTab: 'model' },
       placement: 'right',
       missingAnchor: 'center',
       advance: {

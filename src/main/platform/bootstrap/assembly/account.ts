@@ -31,11 +31,7 @@ function resolveCloudMarket(market: CloudDeployment['market']): CloudMarket {
   return locale === 'zh-cn' || timeZone === 'Asia/Shanghai' ? 'cn' : 'global'
 }
 
-/**
- * 账号 + 云端 + 托管资源插件装配。
- *
- * 账号域同时提供应用资源插件的下载与启停目录。
- */
+/** 账号 + 云端装配。 */
 export function assembleAccount(deps: {
   configService: ConfigServiceApi
   deploymentConfiguration: CloudDeployment
@@ -80,7 +76,7 @@ export function assembleAccount(deps: {
     rootDir: sharedAccountRoot,
     secureStorage: createFileSecureStorage(join(sharedAccountRoot, 'credential-storage.key')),
   })
-  let officialPluginAccess = false
+  let officialMemberAccess = false
   let currentCloudAccountSnapshot: Nullable<CloudAccountSnapshot> = null
   const productAnalyticsConsent = assembleProductAnalyticsConsent(configService, {
     recordConsent: (decision, signal) =>
@@ -101,7 +97,7 @@ export function assembleAccount(deps: {
       powerMonitor.getSystemIdleTime() < 5 * 60,
     onAccountSnapshot: (snapshot) => {
       currentCloudAccountSnapshot = snapshot
-      officialPluginAccess =
+      officialMemberAccess =
         snapshot?.account.membershipLevel === 'ultra' || !!snapshot?.account.administrator
       if (snapshot) typedIpc.renderer.broadcast(IpcChannel.Account_SnapshotChanged, snapshot)
     },
@@ -135,7 +131,7 @@ export function assembleAccount(deps: {
   return {
     cloudAccountService,
     productAnalyticsConsent,
-    getOfficialPluginAccess: () => officialPluginAccess,
+    hasOfficialMemberAccess: () => officialMemberAccess,
     getCurrentCloudAccountSnapshot: () => currentCloudAccountSnapshot,
   }
 }

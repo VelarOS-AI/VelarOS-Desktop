@@ -23,7 +23,6 @@ void describe('composer prompt feature workspace scope', () => {
     const browserPluginIds = getAvailablePluginIds(WorkspaceSpaceKind.Browser)
 
     assert.equal(dailyPluginIds.includes('office'), true)
-    assert.equal(dailyPluginIds.includes('computer-use'), true)
 
     for (const pluginIds of [dailyPluginIds, projectPluginIds, browserPluginIds]) {
       assert.equal(pluginIds.includes('widget'), false)
@@ -33,52 +32,24 @@ void describe('composer prompt feature workspace scope', () => {
     for (const pluginIds of [projectPluginIds, browserPluginIds]) {
       assert.equal(pluginIds.includes('office'), false)
       assert.equal(pluginIds.includes('office-document'), false)
-      assert.equal(pluginIds.includes('computer-use'), false)
     }
   })
 
-  void test('removes Office and Computer Use menu entries with their owning Mod or plugin', () => {
-    const officeFeatures = DesktopPluginPromptFeatures.filter((feature) =>
-      feature.startsWith('office')
-    )
-    const noneActive = getDesktopPromptFeaturesUnavailableForOwners({
-      isModConnected: () => false,
-      availablePluginIds: new Set(),
-    })
-    assert.deepEqual(noneActive, DesktopPluginPromptFeatures)
-
+  void test('removes the Office menu entries with their owning Mod', () => {
     assert.deepEqual(
-      getDesktopPromptFeaturesUnavailableForOwners({
-        isModConnected: (modId) => modId === OfficeModId,
-        availablePluginIds: new Set(),
-      }),
-      ['computer-use']
-    )
-    assert.deepEqual(
-      getDesktopPromptFeaturesUnavailableForOwners({
-        isModConnected: () => false,
-        availablePluginIds: new Set(['computeruse']),
-      }),
-      officeFeatures
+      getDesktopPromptFeaturesUnavailableForOwners({ isModConnected: () => false }),
+      DesktopPluginPromptFeatures
     )
     assert.deepEqual(
       getDesktopPromptFeaturesUnavailableForOwners({
         isModConnected: (modId) => modId === OfficeModId,
-        availablePluginIds: new Set(['computeruse']),
       }),
       []
     )
   })
 
-  void test('registers Computer Use only while its plugin is available', () => {
-    const unavailable = new Set(
-      getDesktopPromptFeaturesUnavailableForOwners({
-        isModConnected: () => false,
-        availablePluginIds: new Set(['computeruse']),
-      })
-    )
-    assert.equal(unavailable.has('computer-use'), false)
-    assert.equal(DesktopPluginPromptFeatures.includes('computer-use'), true)
-    assert.equal(normalizeDesktopPromptFeatures([]).includes('computer-use'), false)
+  void test('does not register Computer Use, and strips it from stored sessions', () => {
+    assert.equal(DesktopPluginPromptFeatures.includes('computer-use'), false)
+    assert.equal(normalizeDesktopPromptFeatures(['computer-use']).includes('computer-use'), false)
   })
 })

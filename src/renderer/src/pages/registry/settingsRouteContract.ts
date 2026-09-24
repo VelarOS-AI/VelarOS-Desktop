@@ -29,7 +29,6 @@ const SettingsTabLabelKeys = {
   permissions: 'settings.tabPermissions',
   model: 'settings.tabModel',
   memory: 'settings.tabMemory',
-  plugins: 'settings.tabPlugins',
   extensions: 'settings.tabExtensions',
 } as const satisfies Record<SettingsTab, MessageKey>
 

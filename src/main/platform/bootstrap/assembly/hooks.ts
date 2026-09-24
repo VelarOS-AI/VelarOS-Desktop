@@ -14,8 +14,6 @@ import type { HookBridgeApi } from '@main/platform/adapters/hooks/HookBridge'
 import type { HookTaskDeliveryApi } from '@main/platform/adapters/hooks/VelarHookTaskDeliveryRegistry'
 import type { VelarHookGuideRelayApi } from '@main/platform/adapters/hooks/VelarHookGuideRelay'
 import type { VelarHookRuntimeApi } from '@main/platform/adapters/hooks/VelarHookRuntime'
-import type { AppResourcePluginInstallerApi } from '../../infrastructure/resources/AppResourcePluginInstaller'
-import type { AppResourcePluginServiceApi } from '../../infrastructure/resources/AppResourcePluginService'
 import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
 import type { DesktopActions } from './RuntimeTypes'
 
@@ -32,11 +30,9 @@ export function assembleHooks(deps: {
   chatService: ChatService
   sessionInspection: SessionInspectionApi
   runtimeInspection: RuntimeInspectionApi
-  appResourcePluginService: AppResourcePluginServiceApi
-  appResourcePluginInstaller: AppResourcePluginInstallerApi
   configService: ConfigServiceApi
   /** 控制面 op 内测门控（official/administrator）。 */
-  getOfficialPluginAccess: () => boolean
+  hasOfficialMemberAccess: () => boolean
   desktopActions: DesktopActions
 }) {
   const { hookBridge, hookTaskDelivery, velarHookGuideRelay } = deps
@@ -60,12 +56,10 @@ export function assembleHooks(deps: {
     chatService: deps.chatService,
     sessionInspection: deps.sessionInspection,
     runtimeInspection: deps.runtimeInspection,
-    appResourcePluginService: deps.appResourcePluginService,
-    appResourcePluginInstaller: deps.appResourcePluginInstaller,
     configService: deps.configService,
     guideRelay: velarHookGuideRelay,
     // 控制面 op 家族（导航/配置/引导气泡）内测门控：official/administrator。
-    controlPlaneAccess: deps.getOfficialPluginAccess,
+    controlPlaneAccess: deps.hasOfficialMemberAccess,
     desktopActions: deps.desktopActions,
     resolveHookTargetWindow: getVelarHookTargetWindow,
   })

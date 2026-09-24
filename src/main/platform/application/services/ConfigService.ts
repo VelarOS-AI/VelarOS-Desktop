@@ -37,11 +37,6 @@ export interface ConfigServiceApi {
   onSystemConfigChanged(
     listener: (previous: SystemConfig, next: SystemConfig) => void | Promise<void>
   ): () => void
-  getDisabledAppResourcePlugins(): SystemConfig['appResourcePlugins']['disabled']
-  setAppResourcePluginEnabled(
-    id: SystemConfig['appResourcePlugins']['disabled'][number],
-    enabled: boolean
-  ): SystemConfig['appResourcePlugins']['disabled']
   refreshProviderScriptAvailability(): void
   selectChatProviderDefault(provider: ChatProviderId, model?: string): void
   getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue]
@@ -153,32 +148,6 @@ class ConfigService implements ConfigServiceApi {
   ): () => void {
     this.systemConfigListeners.add(listener)
     return () => this.systemConfigListeners.delete(listener)
-  }
-
-  /** 读取用户停用的资源插件集合。 */
-  public getDisabledAppResourcePlugins(): SystemConfig['appResourcePlugins']['disabled'] {
-    return this.systemConfig.appResourcePlugins.disabled
-  }
-
-  /** 持久化资源插件启停：enabled=false 加入停用集，enabled=true 移出。 */
-  public setAppResourcePluginEnabled(
-    id: SystemConfig['appResourcePlugins']['disabled'][number],
-    enabled: boolean
-  ): SystemConfig['appResourcePlugins']['disabled'] {
-    const system = this.systemConfig
-    const disabled = new Set(system.appResourcePlugins.disabled)
-    if (enabled) {
-      disabled.delete(id)
-    } else {
-      disabled.add(id)
-    }
-
-    this.systemConfig = {
-      ...system,
-      appResourcePlugins: { ...system.appResourcePlugins, disabled: [...disabled] },
-    }
-
-    return [...disabled]
   }
 
   /** 动态 provider 注册/撤销后重新对齐运行配置，并把最新 manifest 下发给 renderer。 */

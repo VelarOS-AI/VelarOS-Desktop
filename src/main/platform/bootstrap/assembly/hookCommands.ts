@@ -10,8 +10,6 @@ import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
 import { typedIpc } from '../../adapters/ipc'
-import type { AppResourcePluginInstallerApi } from '../../infrastructure/resources/AppResourcePluginInstaller'
-import type { AppResourcePluginServiceApi } from '../../infrastructure/resources/AppResourcePluginService'
 import { HookCaptureStore } from '../../adapters/hooks/HookCaptureStore'
 import { HookSessionCommands } from '../../adapters/hooks/HookSessionCommands'
 import { HookControlCommands } from '../../adapters/hooks/HookControlCommands'
@@ -32,8 +30,6 @@ interface HookCommandCompositionOptions {
   chatService: ChatService
   sessionInspection: SessionInspectionApi
   runtimeInspection: RuntimeInspectionApi
-  appResourcePluginService: AppResourcePluginServiceApi
-  appResourcePluginInstaller: AppResourcePluginInstallerApi
   configService: ConfigServiceApi
   guideRelay: VelarHookGuideRelayApi
   hookBridge: HookBridgeApi
@@ -73,8 +69,6 @@ export function assembleHookCommands(
   })
   const controlCommands = new HookControlCommands({
     config: deps.configService,
-    resources: deps.appResourcePluginService,
-    installer: deps.appResourcePluginInstaller,
     renderer: typedIpc.renderer,
     controlPlaneAccess: deps.controlPlaneAccess,
   })
@@ -116,7 +110,6 @@ export function assembleHookCommands(
       navigatePage: windowCommands.navigatePage,
       guideOp: guideCommands.guideOp,
       configOp: controlCommands.configOp,
-      pluginOp: controlCommands.pluginOp,
       resolveSendTargetSpaceAvailability: sessionCommands.resolveSendTargetSpaceAvailability,
       sendTask: sessionCommands.sendTask,
       abortSession: sessionCommands.abortSession,

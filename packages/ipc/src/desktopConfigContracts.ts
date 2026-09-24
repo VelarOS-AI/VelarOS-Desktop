@@ -8,7 +8,6 @@ import type {
   OpenRouterRoutingConfig,
   ThinkingDepth,
 } from '@velaros-ai/model/contracts'
-import type { AppResourcePluginId } from './desktopAppResourceContracts'
 
 export interface ChatConfig {
   provider: ChatProviderId
@@ -94,8 +93,6 @@ export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-ev
 export type SystemNotificationSource = 'tool' | 'execution' | 'background-execution'
 export type SystemNotificationUrgency = 'normal' | 'attention'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
-export type ScreenRecordingPermissionStatus =
-  'granted' | 'denied' | 'not-determined' | 'restricted' | 'unknown'
 export type SystemNotificationSuppressedReason =
   | 'disabled'
   | 'app-focused'
@@ -114,9 +111,6 @@ export interface SystemNotificationResult {
   sent: boolean
   suppressedReason: Nullable<SystemNotificationSuppressedReason>
   message: string
-}
-export interface SystemAppResourcePluginConfig {
-  disabled: AppResourcePluginId[]
 }
 export interface SystemAdvancedRuntimeConfig {
   runProfileOverride: RunProfileSelectionId
@@ -151,7 +145,6 @@ export interface SystemConfig {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   auxiliaryModels: AuxiliaryModelConfigs
-  appResourcePlugins: SystemAppResourcePluginConfig
   memory: SystemMemoryConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
   mcpServers: McpServerConfig[]

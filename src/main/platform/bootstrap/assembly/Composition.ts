@@ -1,6 +1,5 @@
 import { shellEnvironment, storagePathService, streamRecoveryStore } from './SharedResources'
 import { cliService } from './Services'
-import { assembleAppResources, initializeAppResources } from './resources'
 import { assembleConversation } from './ConversationAssembly'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import { createWorkspaceRootService } from './workspaces'
@@ -47,20 +46,17 @@ class MainComposition {
       this.modelRuntime.providerScriptRegistry,
       this.modelRuntime.localModelEnvironment.variables
     )
-    initializeAppResources(configService)
 
     const selectModel = createExecutionChatConfigResolver(
       this.modelRuntime.modelAdapterRegistry,
       this.modelRuntime.providerCollection
     )
 
-    // 账号与资源域分别组装，资源下载安装使用账号的下载端口。
     const account = assembleAccount({
       configService,
       deploymentConfiguration,
       velarCloudRuntime: this.modelRuntime.velarCloudRuntime,
     })
-    const resources = assembleAppResources(configService, account.cloudAccountService)
     assembleFeedback(account.cloudAccountService)
 
     const workspaceRootService = createWorkspaceRootService(configStore, {
@@ -117,10 +113,8 @@ class MainComposition {
       chatService,
       sessionInspection,
       runtimeInspection,
-      appResourcePluginService: resources.appResourcePluginService,
-      appResourcePluginInstaller: resources.appResourcePluginInstaller,
       configService,
-      getOfficialPluginAccess: account.getOfficialPluginAccess,
+      hasOfficialMemberAccess: account.hasOfficialMemberAccess,
       desktopActions: this.desktopActions,
     })
 
@@ -161,8 +155,6 @@ class MainComposition {
         providerCollection: this.modelRuntime.providerCollection,
         providerModelCatalogService: this.modelRuntime.providerModelCatalogService,
       }),
-      appResourcePluginInstaller: resources.appResourcePluginInstaller,
-      appResourcePluginService: resources.appResourcePluginService,
       // 应用独立持有主聊天运行与关闭回执。
       conversationRuntime,
       modelResolver: this.modelRuntime.agentModelResolver,

@@ -1,50 +1,21 @@
-import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { IpcChannel } from '@velaros/ipc'
-import { isAppResourcePluginId } from '@shared/constants/appResourcePlugins'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { IpcTransportApi } from '../ipc'
-import type { AppResourcePluginInstallerApi } from '../../infrastructure/resources/AppResourcePluginInstaller'
-import type { AppResourcePluginServiceApi } from '../../infrastructure/resources/AppResourcePluginService'
 import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 import { mergeHookConfigPatch, redactControlPlaneConfig } from '../../domain/rules/HooksConfig'
-import { normalizeHookText } from '../../domain/rules/HooksEvents'
 
 export interface HookControlCommandsOptions {
   config: Pick<ConfigServiceApi, 'chatConfig' | 'systemConfig'>
-  resources: Pick<AppResourcePluginServiceApi, 'listCatalog' | 'setEnabled'>
-  installer: Pick<AppResourcePluginInstallerApi, 'install'>
   renderer: Pick<IpcTransportApi['renderer'], 'broadcast'>
   controlPlaneAccess(): boolean
 }
 
-/** 配置、资源与治理命令使用正式服务写入，并同步当前窗口的配置视图。 */
-export interface HookControlCommandsApi extends Pick<
-  VelarHookCommandAdapters,
-  'pluginOp' | 'configOp'
-> {}
+/** 配置命令使用正式服务写入，并同步当前窗口的配置视图。 */
+export interface HookControlCommandsApi extends Pick<VelarHookCommandAdapters, 'configOp'> {}
 
 export class HookControlCommands implements HookControlCommandsApi {
-  private readonly log = Log.tag('HookControlCommands')
-
   constructor(private readonly options: HookControlCommandsOptions) {}
-
-  public readonly pluginOp: HookControlCommandsApi['pluginOp'] = async (command) => {
-    const { resources, installer } = this.options
-    if (command.op === 'list') return { catalog: resources.listCatalog() }
-    const pluginId = normalizeHookText(command.pluginId)
-    if (!isAppResourcePluginId(pluginId))
-      throw new AppError('VALIDATION', `Unknown resource plugin: ${String(command.pluginId)}`)
-    if (command.op === 'install') {
-      // 安装 owner 持有并发任务和退出回收，Hook 返回接收回执，目录提供进度。
-      void installer.install(pluginId).catch((error) => {
-        this.log.warn('Hook resource installation failed', { pluginId, error })
-      })
-      return { installStarted: true, pluginId, catalog: resources.listCatalog() }
-    }
-    const enabled = command.enabled ?? false
-    return { pluginId, enabled, catalog: resources.setEnabled(pluginId, enabled) }
-  }
 
   public readonly configOp: HookControlCommandsApi['configOp'] = async (command) => {
     this.assertControlAccess()

@@ -33,7 +33,6 @@ void test('paths cache their own root and keep Electron and conversation state i
       development: true,
       dataRoot: () => configured,
       appPath: (name) => join(root, name),
-      sharedResourcesRoot: () => join(root, 'shared'),
     })
     assert.equal(paths.getDataRootDir(), configured)
     configured = join(root, 'second')
@@ -61,7 +60,6 @@ void test('current Platform browser policy keeps site workspace names stable and
       development: false,
       dataRoot: () => root,
       appPath: (name) => join(root, name),
-      sharedResourcesRoot: () => join(root, 'shared'),
     })
     assert.equal(
       paths.getBrowserSiteWorkspacePath('https://www.example.com/a?b=1'),

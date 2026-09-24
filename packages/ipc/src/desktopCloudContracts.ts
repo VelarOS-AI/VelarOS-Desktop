@@ -16,7 +16,6 @@ export interface CloudAccountIdentitySnapshot {
 
 export interface CloudSoftwareFeatureAccessSnapshot {
   workbenchEditor: true
-  pluginMarketplace: true
   experimentalFeatures: boolean
 }
 

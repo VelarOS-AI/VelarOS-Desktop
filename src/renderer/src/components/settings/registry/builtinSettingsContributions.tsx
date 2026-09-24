@@ -1,7 +1,6 @@
 import { DesktopModSettingsSections } from '@mods/rendererCatalog'
 
 import { ModelSettingsSection } from '../model/ModelSettingsSection'
-import { AppResourcePluginMarketplacePanel } from '../sections/AppResourcePluginMarketplacePanel'
 import { PermissionsSettingsSection } from '../sections/PermissionsSettingsSection'
 import { PreferencesSettingsSection } from '../sections/PreferencesSettingsSection'
 
@@ -40,15 +39,5 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
     render: ({ providerCardRef }) => (
       <ModelSettingsSection providerCardRef={providerCardRef as ModelSettingsProviderCardRef} />
     ),
-  }),
-  /*
-   * 资源插件保留独立页签：Computer Use、MarkItDown、CodeGraph 都是需要单独下载、
-   * 启停和查看运行态的外部项目，因此保留「插件」为可直接进入的安装页。Mod 仍是能力组合层，
-   * 资源插件则只负责平台相关二进制/运行时的交付，两者不混成同一个生命周期。
-   */
-  defineSettingsContribution({
-    id: 'builtin.plugins',
-    domain: 'plugins',
-    render: () => <AppResourcePluginMarketplacePanel />,
   }),
 ]

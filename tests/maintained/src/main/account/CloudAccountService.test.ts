@@ -42,7 +42,6 @@ const Snapshot: CloudAccountSnapshot = {
   },
   features: {
     workbenchEditor: true,
-    pluginMarketplace: true,
     experimentalFeatures: false,
   },
   updatedAt: '2026-07-15T00:00:00.000Z',

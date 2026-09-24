@@ -132,13 +132,6 @@ const PersistedMcpServerConfigSchema = z.object({
   autoApprove: z.union([z.boolean(), z.array(z.string().trim())]).default(false),
 })
 
-/** 应用资源插件（插件市场）配置：仅记录用户手动停用的插件。 */
-const PersistedAppResourcePluginConfigSchema = z
-  .object({
-    disabled: z.array(z.string().trim()).optional(),
-  })
-  .partial()
-
 /** 聊天配置持久化 schema。 */
 const PersistedChatConfigSchema = z.object({
   provider: z.string().trim().optional(),
@@ -155,7 +148,6 @@ const PersistedSystemConfigSchema = z.looseObject({
   providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
   openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
   auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
-  appResourcePlugins: PersistedAppResourcePluginConfigSchema.optional(),
   memory: PersistedMemoryConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
   // 一个坏条目不打碎整份配置：数组整体解析失败时回落到未提供（由 Normalizer 落空）。

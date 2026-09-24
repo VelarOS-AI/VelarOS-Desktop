@@ -1,24 +1,15 @@
-import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
-import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
-import { EmptyArgsSchema } from '../../adapters/ipc/schemaPrimitives'
-
 import { isNonBlankString, isPlainObject } from '@velaros-ai/core'
 
-/** 平台系统设置地址；未提供原生入口的平台由调用方决定产品提示。 */
-export function permissionSettingsUrl(
-  platform: NodeJS.Platform,
-  kind: 'notifications' | 'screen' | 'accessibility'
-): string | undefined {
-  if (platform === 'darwin') {
-    const panes = {
-      notifications: 'notifications',
-      screen: 'security?Privacy_ScreenCapture',
-      accessibility: 'security?Privacy_Accessibility',
-    }
-    return `x-apple.systempreferences:com.apple.preference.${panes[kind]}`
+/** 系统通知设置地址；未提供原生入口的平台由调用方决定产品提示。 */
+export function notificationSettingsUrl(platform: NodeJS.Platform): string | undefined {
+  switch (platform) {
+    case 'darwin':
+      return 'x-apple.systempreferences:com.apple.preference.notifications'
+    case 'win32':
+      return 'ms-settings:notifications'
+    default:
+      return undefined
   }
-  if (platform === 'win32' && kind === 'notifications') return 'ms-settings:notifications'
-  return undefined
 }
 
 /** 网页同步检查只放行普通交互；设备、位置和剪贴板读取由请求流程决定。 */
@@ -34,10 +25,3 @@ export function readPermissionDetailString(details: unknown, key: string): Nulla
   const value = details[key]
   return isNonBlankString(value) ? value : null
 }
-
-export const PermissionsIpcRequestArgSchemas = {
-  [IpcChannel.System_GetScreenRecordingPermissionStatus]: EmptyArgsSchema,
-  [IpcChannel.System_RequestScreenRecordingPermission]: EmptyArgsSchema,
-  [IpcChannel.System_GetAccessibilityPermissionStatus]: EmptyArgsSchema,
-  [IpcChannel.System_RequestAccessibilityPermission]: EmptyArgsSchema,
-} satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

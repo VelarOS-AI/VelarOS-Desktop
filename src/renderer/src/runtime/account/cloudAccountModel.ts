@@ -24,13 +24,11 @@ interface CloudAccountIdentity {
 
 export interface CloudFeatureAccessSnapshot {
   readonly workbenchEditor: true
-  readonly pluginMarketplace: true
   readonly experimentalFeatures: boolean
 }
 
 export const StandardCloudFeatureAccess: CloudFeatureAccessSnapshot = {
   workbenchEditor: true,
-  pluginMarketplace: true,
   experimentalFeatures: false,
 }
 

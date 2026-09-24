@@ -64,8 +64,7 @@ Usage:
   node scripts/tools/velar-hooks.mjs status --session ID
   node scripts/tools/velar-hooks.mjs transcript --session ID [--limit N]
   node scripts/tools/velar-hooks.mjs debug --session ID [--limit N] [--full]                    # providerTurns（调试面板下载等价，按工作区分区）
-  node scripts/tools/velar-hooks.mjs plugin list|install <id>|enable <id>|disable <id>          # 资源插件运维（headless 驱动插件市场链路；装态轮询 plugin list）
-  node scripts/tools/velar-hooks.mjs navigate --page settings [--tab plugins] [--focus provider]   # 主窗口页面导航（控制面，官方账号）
+  node scripts/tools/velar-hooks.mjs navigate --page settings [--tab model] [--focus provider]     # 主窗口页面导航（控制面，官方账号）
   node scripts/tools/velar-hooks.mjs config get --key chat|system                               # 读配置（控制面，官方账号）
   node scripts/tools/velar-hooks.mjs config patch --key chat --json '{"provider":"<provider-id>","model":"<model-id>"}'   # 改配置：嵌套块深合并、数组整块替换（控制面，官方账号）
   node scripts/tools/velar-hooks.mjs bubble show --title T --body B [--anchor ID] [--options a=选项A,b=选项B] [--input] [--next]  # AI 引导气泡
@@ -415,28 +414,8 @@ async function main() {
     return
   }
 
-  if (command === 'plugin') {
-    // plugin list | plugin install <id> | plugin enable <id> | plugin disable <id>
-    const sub = rest[0]
-    const pluginId = rest[1]
-    const payload =
-      sub === 'list'
-        ? { op: 'list' }
-        : sub === 'install'
-          ? { op: 'install', pluginId }
-          : sub === 'enable' || sub === 'disable'
-            ? { op: 'set_enabled', pluginId, enabled: sub === 'enable' }
-            : null
-    if (!payload)
-      throw new Error(
-        '用法: plugin list | plugin install <id> | plugin enable <id> | plugin disable <id>'
-      )
-    printCommandResult(await postHookCommand({ kind: 'plugin_op', source: 'codex', ...payload }))
-    return
-  }
-
   if (command === 'navigate') {
-    // navigate --page chat|tasks|archive|profile|token-usage|mods|settings [--tab plugins] [--focus provider]
+    // navigate --page chat|tasks|archive|profile|token-usage|settings [--tab model] [--focus provider]
     // 页面名与主进程 validPages 单源一致；传错时错误信息会把全表列出来。
     printCommandResult(
       await postHookCommand({

@@ -48,7 +48,7 @@ function createRuntime(session: CloudPasswordSession): CloudAccountRuntimeRespon
   const now = new Date().toISOString()
   const snapshot: CloudAccountSnapshot = {
     account: { ...session.account, initials: 'VU', membershipLevel: 'ultra' },
-    features: { workbenchEditor: true, pluginMarketplace: true, experimentalFeatures: true },
+    features: { workbenchEditor: true, experimentalFeatures: true },
     updatedAt: now,
   }
   const payload: CloudAccountRuntimeResponse['offlineLease']['payload'] = {

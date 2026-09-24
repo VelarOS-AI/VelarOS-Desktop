@@ -285,13 +285,6 @@ export const rendererIpc = {
     setChatConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config),
     getModSettings: () => invokeIpc(IpcChannel.Config_GetModSettings),
     patchModSettings: (request) => invokeIpc(IpcChannel.Config_PatchModSettings, request),
-    listAppResourcePlugins: () => invokeIpc(IpcChannel.System_ListAppResourcePlugins),
-    installAppResourcePlugin: (request) =>
-      invokeIpc(IpcChannel.System_InstallAppResourcePlugin, request),
-    setAppResourcePluginEnabled: (request) =>
-      invokeIpc(IpcChannel.System_SetAppResourcePluginEnabled, request),
-    onAppResourcePluginsChanged: (listener) =>
-      onIpc(IpcChannel.System_AppResourcePluginsChanged, listener),
     onConfigChangedExternally: (listener) => onIpc(IpcChannel.Config_ChangedExternally, listener),
     listMemoryScopes: () => invokeIpc(IpcChannel.Memory_ListScopes),
     listMemoryEntries: (scope) => invokeIpc(IpcChannel.Memory_ListEntries, { scope }),
@@ -301,14 +294,6 @@ export const rendererIpc = {
       invokeIpc(IpcChannel.Model_ValidateProviderRuntime, request),
     requestSystemNotificationPermission: () =>
       invokeIpc(IpcChannel.System_RequestNotificationPermission),
-    getScreenRecordingPermissionStatus: () =>
-      invokeIpc(IpcChannel.System_GetScreenRecordingPermissionStatus),
-    requestScreenRecordingPermission: () =>
-      invokeIpc(IpcChannel.System_RequestScreenRecordingPermission),
-    getAccessibilityPermissionStatus: () =>
-      invokeIpc(IpcChannel.System_GetAccessibilityPermissionStatus),
-    requestAccessibilityPermission: () =>
-      invokeIpc(IpcChannel.System_RequestAccessibilityPermission),
   },
   desktop: {
     getDesktopSpaceOverview: (sessionId) =>

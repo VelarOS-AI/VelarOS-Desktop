@@ -50,7 +50,6 @@ export const DefaultSystemConfig: SystemConfig = {
   providerRuntimeConfigs: createDesktopDefaultProviderRuntimeConfigs(),
   openRouter: { useFreeModelsForDebug: false },
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
-  appResourcePlugins: { disabled: [] },
   memory: { enabled: true },
   advancedRuntime: {
     runProfileOverride: 'auto',

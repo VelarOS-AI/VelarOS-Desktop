@@ -32,12 +32,9 @@ export const TourAnchorSelectors = {
   'archive-demo-session': '[data-tour-id="archive-demo-session"]',
   'archive-demo-restore': '[data-tour-id="archive-demo-restore"]',
   /** 设置页顶部 tab 触发器（value 与 SettingsTab 一致）。 */
-  'settings-tab-plugins': '[data-tour-id="settings-tab-plugins"]',
   'settings-tab-model': '[data-tour-id="settings-tab-model"]',
   'settings-tab-memory': '[data-tour-id="settings-tab-memory"]',
   'settings-navigation': '[data-tour-id="settings-navigation"]',
-  /** 插件市场里的单个插件卡片。 */
-  'plugin-marketplace-options': '[data-tour-id="plugin-marketplace-options"]',
   /** 独立 Mod 配置页标题下方的完整 Mod 内容列表。 */
   /** 账户页里的反馈按钮组与邀请卡片。 */
   'profile-feedback': '[data-tour-id="profile-feedback"]',

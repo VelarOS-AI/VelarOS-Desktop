@@ -11,7 +11,7 @@ import {
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
 } from '../../adapters/ipc'
-import { desktopCapturer, Notification, session, shell, systemPreferences } from 'electron'
+import { Notification, session, shell } from 'electron'
 import { BrowserWebviewPartitions } from '@mods/browser/shared/browserWebviewPartition'
 import {
   DesktopPermissionService,
@@ -49,15 +49,6 @@ export function assembleProductAnalyticsConsent(
 export function assemblePermissions(config: ConfigServiceApi): DesktopPermissionServiceApi {
   return new DesktopPermissionService({
     platform: process.platform,
-    getScreenAccessStatus: () => systemPreferences.getMediaAccessStatus('screen'),
-    isTrustedAccessibilityClient: (prompt) =>
-      systemPreferences.isTrustedAccessibilityClient(prompt),
-    triggerScreenCapturePermission: async () => {
-      await desktopCapturer.getSources({
-        types: ['screen'],
-        thumbnailSize: { width: 1, height: 1 },
-      })
-    },
     isNotificationSupported: () => Notification.isSupported(),
     getNotificationPermissionStatus: () =>
       config.systemConfig.advancedRuntime.systemNotificationsPermissionStatus,

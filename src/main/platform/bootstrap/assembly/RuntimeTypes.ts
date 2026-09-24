@@ -28,8 +28,6 @@ import type { VelarHookGuideRelayApi } from '@main/platform/adapters/hooks/Velar
 import type { VelarHookHttpServerApi } from '../../adapters/hooks/VelarHookHttpServer'
 import type { VelarHookRuntimeApi } from '@main/platform/adapters/hooks/VelarHookRuntime'
 import type { ModelService } from '../../application/services/ModelService'
-import type { AppResourcePluginInstallerApi } from '../../infrastructure/resources/AppResourcePluginInstaller'
-import type { AppResourcePluginServiceApi } from '../../infrastructure/resources/AppResourcePluginService'
 import type { DesktopUpdateServiceApi } from '../../application/services/DesktopUpdateService'
 
 /** IPC 层最终会使用的应用服务集合。 */
@@ -83,10 +81,6 @@ interface ServiceBundle {
   projectGitStatusReader: ProjectGitStatusReaderApi
   /** 模型供应商配置与校验。 */
   modelService: ModelService
-  /** 应用托管资源插件下载安装器。 */
-  appResourcePluginInstaller: AppResourcePluginInstallerApi
-  /** 应用托管资源插件状态目录。 */
-  appResourcePluginService: AppResourcePluginServiceApi
 }
 
 /** 应用层交给 Hook 控制面的桌面动作。 */

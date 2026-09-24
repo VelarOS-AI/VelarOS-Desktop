@@ -28,7 +28,6 @@ function assembleChatHistory() {
     development: true,
     dataRoot: () => process.env.VELAROS_DATA_ROOT!,
     appPath: (name) => join(process.env.VELAROS_DATA_ROOT!, name),
-    sharedResourcesRoot: () => join(process.env.VELAROS_DATA_ROOT!, 'shared'),
   })
   return {
     chatStateStore: new ChatStateStore({

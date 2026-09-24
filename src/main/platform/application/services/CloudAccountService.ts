@@ -1,4 +1,4 @@
-import { isString, Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
@@ -96,7 +96,6 @@ export interface CloudAccountServiceApi {
   submitFeedback(input: CloudFeedbackSubmission): Promise<{ id: string }>
   openWebsitePage(target: CloudWebsitePageTarget): Promise<void>
   openAccountPage(target: CloudAccountPageTarget): Promise<void>
-  getPluginArtifactBaseUrl(): string
   getManagedModelBaseUrl(providerId?: CloudManagedModelProviderId): string
   getCurrentSoftwareReleases(input: {
     readonly channel: string
@@ -113,7 +112,6 @@ export interface CloudAccountServiceApi {
     input: string | URL | Request,
     init?: RequestInit
   ): Promise<Response>
-  fetchPluginResource(input: string | URL | Request, init?: RequestInit): Promise<Response>
   flushProductAnalytics(): Promise<void>
   recordProductAnalyticsConsent(
     decision: 'allowed' | 'declined',
@@ -388,11 +386,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
     await this.#openExternal(url.toString())
   }
 
-  public getPluginArtifactBaseUrl(): string {
-    this.#requireConfigured()
-    return `${this.#endpoints.currentBaseUrl()}/v1/plugins/`
-  }
-
   public getManagedModelBaseUrl(providerId: CloudManagedModelProviderId = 'velaros'): string {
     this.#requireConfigured()
     return `${this.#endpoints.currentBaseUrl()}${managedModelEndpointPath(providerId)}`
@@ -558,37 +551,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
       }
     }
     await this.getSnapshot()
-  }
-
-  public async fetchPluginResource(
-    input: string | URL | Request,
-    init?: RequestInit
-  ): Promise<Response> {
-    const target = new URL(input instanceof Request ? input.url : input.toString())
-    const candidates = await this.#endpoints.candidates()
-    const trustedBase = candidates
-      .map((baseUrl) => new URL(`${baseUrl}/v1/plugins/`))
-      .find(
-        (baseUrl) =>
-          target.origin === baseUrl.origin && target.pathname.startsWith(baseUrl.pathname)
-      )
-    if (!trustedBase) {
-      throw new AppError('SECURITY', '插件下载地址不受信任。')
-    }
-    const activeBase = new URL(this.getPluginArtifactBaseUrl())
-    const activeTarget = new URL(
-      `${target.pathname.slice(trustedBase.pathname.length)}${target.search}`,
-      activeBase
-    )
-
-    const lease = await this.#requireSession()
-    const headers = new Headers(init?.headers)
-    headers.set('Authorization', `Bearer ${lease.session.accessToken}`)
-    const response = await this.#fetch(activeTarget, { ...init, headers })
-    if (response.status === 401) {
-      await this.#throwAuthenticationError(response, lease, '插件下载')
-    }
-    return response
   }
 
   async #authorizedJson<T>(path: string, options: AuthorizedJsonOptions<T> = {}): Promise<T> {

@@ -16,7 +16,6 @@ import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRule
 import { ProjectFilesIpcRequestArgSchemas } from '../../domain/rules/ProjectFilesRules'
 import { BackgroundTasksIpcRequestArgSchemas } from '../../domain/rules/BackgroundTasksRules'
 import { MemoryIpcRequestArgSchemas } from '../../domain/rules/MemoryRules'
-import { PermissionsIpcRequestArgSchemas } from '../../domain/rules/PermissionsRules'
 import { AttachmentsIpcRequestArgSchemas } from '../../domain/rules/AttachmentsRules'
 
 const IpcRequestArgSchemas = {
@@ -45,7 +44,6 @@ const IpcRequestArgSchemas = {
   ...ProjectFilesIpcRequestArgSchemas,
   ...BackgroundTasksIpcRequestArgSchemas,
   ...MemoryIpcRequestArgSchemas,
-  ...PermissionsIpcRequestArgSchemas,
   ...AttachmentsIpcRequestArgSchemas,
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 

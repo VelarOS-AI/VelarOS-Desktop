@@ -3,7 +3,6 @@ import { describe, test } from 'node:test'
 import { HookControlCommands, type HookControlCommandsOptions } from '@main/platform/adapters/hooks/HookControlCommands'
 import { createConfigNormalizer } from '@main/platform/application/services/ConfigNormalizer'
 import { createConfigService } from '@main/platform/application/services/ConfigService'
-import { IpcChannel } from '@velaros/ipc'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 import { mergeHookConfigPatch, redactControlPlaneConfig } from '@main/platform/domain/rules/HooksConfig'
 
@@ -22,24 +21,9 @@ function fixture() {
     providers
   )
   const broadcasts: unknown[] = []
-  const installed: string[] = []
-  const toggled: string[] = []
-  const catalog = { generatedAt: 1, plugins: [] }
   const authorization = { assertCurrent: () => undefined }
   const options: HookControlCommandsOptions = {
     config,
-    resources: {
-      listCatalog: () => catalog,
-      setEnabled: (id, enabled) => {
-        toggled.push(`${id}:${enabled}`)
-        return catalog
-      },
-    },
-    installer: {
-      install: async (id) => {
-        installed.push(id)
-      },
-    },
     renderer: {
       broadcast: (channel, payload) => {
         broadcasts.push({ channel, payload })
@@ -53,9 +37,6 @@ function fixture() {
     config,
     authorization,
     broadcasts,
-    installed,
-    toggled,
-    catalog,
   }
 }
 
@@ -101,40 +82,6 @@ test('config reads and patch receipts redact credentials while storage retains t
     emptyToken: '',
     nilSecret: null,
   })
-})
-
-test('resource management uses the same service ports as settings and retains its existing access policy', async () => {
-  const f = fixture()
-  f.options.controlPlaneAccess = () => false
-  await f.controller.pluginOp(
-    { kind: 'plugin_op', op: 'set_enabled', pluginId: 'markitdown', enabled: true },
-    f.authorization
-  )
-  assert.deepEqual(f.toggled, ['markitdown:true'])
-  await assert.rejects(
-    f.controller.pluginOp(
-      { kind: 'plugin_op', op: 'install', pluginId: 'missing' },
-      f.authorization
-    ),
-    /Unknown resource plugin/
-  )
-  assert.deepEqual(f.installed, [])
-})
-
-test('installation returns its admission receipt while the resource owner keeps the download alive', async () => {
-  const f = fixture()
-  let finish!: () => void
-  const installing = new Promise<void>((resolve) => {
-    finish = resolve
-  })
-  f.options.installer.install = () => installing
-  const result = await f.controller.pluginOp(
-    { kind: 'plugin_op', op: 'install', pluginId: 'markitdown' },
-    f.authorization
-  )
-  assert.equal(result.installStarted, true)
-  finish()
-  await installing
 })
 
 void describe('Desktop hook control-plane config redaction', () => {

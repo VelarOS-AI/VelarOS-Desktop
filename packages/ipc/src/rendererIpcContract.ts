@@ -87,8 +87,6 @@ import type {
   AppOpenSettingsWindowRequest,
   DesktopUpdateState,
   IpcResponse,
-  SystemInstallAppResourcePluginRequest,
-  SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
 import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
@@ -99,7 +97,6 @@ import type {
   ChatTranslateThinkingRequest as DesktopChatTranslateThinkingRequest,
 } from './desktopContracts'
 import type {
-  AppResourcePluginCatalog,
   ChatConfig,
   CloudAccountGoogleSignInRequest,
   CloudAccountPageTarget,
@@ -125,7 +122,6 @@ import type {
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
-  ScreenRecordingPermissionStatus,
   SystemBackgroundTasksChangedEvent,
   SystemConfig,
   SystemLocalAttachmentFileRequest,
@@ -310,14 +306,6 @@ export interface RendererIpcMethodTable {
 
   // System
   getDesktopSpaceOverview: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
-  listAppResourcePlugins: () => Promise<Result<AppResourcePluginCatalog>>
-  installAppResourcePlugin: (
-    request: SystemInstallAppResourcePluginRequest
-  ) => Promise<Result<AppResourcePluginCatalog>>
-  setAppResourcePluginEnabled: (
-    request: SystemSetAppResourcePluginEnabledRequest
-  ) => Promise<Result<AppResourcePluginCatalog>>
-  onAppResourcePluginsChanged: (listener: (catalog: AppResourcePluginCatalog) => void) => () => void
   /** 主进程侧改了配置（如 hook 控制面 config_op）后的失效通知；收到即重读，别沿用手上的快照。 */
   onConfigChangedExternally: (listener: (event: { key: 'chat' | 'system' }) => void) => () => void
   getBrowserWorkspaceArtifacts: (
@@ -386,10 +374,6 @@ export interface RendererIpcMethodTable {
   captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
   relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
   requestSystemNotificationPermission: () => Promise<Result<SystemNotificationPermissionStatus>>
-  getScreenRecordingPermissionStatus: () => Promise<Result<ScreenRecordingPermissionStatus>>
-  requestScreenRecordingPermission: () => Promise<Result<ScreenRecordingPermissionStatus>>
-  getAccessibilityPermissionStatus: () => Promise<Result<boolean>>
-  requestAccessibilityPermission: () => Promise<Result<boolean>>
   readLocalAttachmentFile: (
     request: SystemLocalAttachmentFileRequest
   ) => Promise<Result<SystemLocalAttachmentFileResult>>
@@ -584,10 +568,6 @@ export interface RendererIpcApi {
     | 'setChatConfig'
     | 'getModSettings'
     | 'patchModSettings'
-    | 'listAppResourcePlugins'
-    | 'installAppResourcePlugin'
-    | 'setAppResourcePluginEnabled'
-    | 'onAppResourcePluginsChanged'
     | 'onConfigChangedExternally'
     | 'listMemoryScopes'
     | 'listMemoryEntries'
@@ -595,9 +575,5 @@ export interface RendererIpcApi {
     | 'listProviderModels'
     | 'validateProviderRuntime'
     | 'requestSystemNotificationPermission'
-    | 'getScreenRecordingPermissionStatus'
-    | 'requestScreenRecordingPermission'
-    | 'getAccessibilityPermissionStatus'
-    | 'requestAccessibilityPermission'
   >
 }

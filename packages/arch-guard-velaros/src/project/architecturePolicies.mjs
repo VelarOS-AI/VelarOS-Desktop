@@ -14,7 +14,6 @@ const FORBIDDEN_EXTERNAL_IMPORTS = new Map([
 ])
 
 const APP_SHARED_IMPORT_ALLOWLIST = new Set([
-  '@shared/constants/appResourcePlugins',
   '@shared/constants/brandIcon',
   '@shared/constants/config',
   '@shared/constants/storage',
@@ -94,7 +93,6 @@ const APP_SHARED_IMPLEMENTATION_ALLOWLIST = new Set([
   'capabilities/DesktopResidentTools.ts',
   'capabilities/DesktopToolCategoryOverrides.ts',
   'capabilities/DesktopToolSpacePolicy.ts',
-  'constants/appResourcePlugins.ts',
   'constants/brandIcon.ts',
   'constants/config.ts',
   'constants/storage.ts',

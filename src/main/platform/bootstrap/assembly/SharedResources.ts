@@ -1,6 +1,5 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { velarosSharedResources } from '@velaros-ai/core/platform/shared-resources'
 import BetterSqlite3 from 'better-sqlite3'
 import electron from 'electron'
 import { DatabaseConfig, StoragePaths } from '@shared/constants/storage'
@@ -18,11 +17,6 @@ import { StreamRecoveryStore } from '../../application/state/StreamRecoveryStore
 import { StreamRecoveryFileName } from '../../domain/rules/StreamingRules'
 import { createHttpClient } from '../../infrastructure/network/HttpClient'
 import { createShellEnvironment } from '@velaros-ai/velaros/shell/local'
-import { createComputerHelperLocator } from '@velaros-ai/velaros/computer'
-import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
-import { AppResourceRuntimeRegistry } from '../../infrastructure/resources/AppResourceRuntimeRegistry'
-import { CodeGraphBinaryResolver } from '../../infrastructure/resources/CodeGraphBinaryResolver'
-import { ModulePluginResolver } from '../../infrastructure/resources/ResourceResolvers'
 /** 产品默认项目容器；用户目录由宿主选择，创建与名称校验由存储持有。 */
 export const projectDirectoryStore = createProjectDirectoryStore(join(homedir(), 'VelarOSProjects'))
 
@@ -43,7 +37,6 @@ export const storagePathService = createStoragePathService({
         : app.getPath('userData'),
     }),
   appPath: (name) => app.getPath(name),
-  sharedResourcesRoot: () => velarosSharedResources.resourcesRoot(),
 })
 
 export const dataRootLock = createDataRootLock({
@@ -101,43 +94,3 @@ export const httpClient = createHttpClient()
 
 /** 应用持有共享登录环境，工作区、Git 与外部 CLI 只借用读取。 */
 export const shellEnvironment = createShellEnvironment()
-
-/** 进程资源状态和 Platform 定位器共同持有同一个注册表。 */
-export const appResourceRuntime = new AppResourceRuntimeRegistry()
-
-export const computerHelperLocator = createComputerHelperLocator({ resources: appResourceRuntime })
-
-export const markItDownLocator = createMarkItDownLocator({ resources: appResourceRuntime })
-
-export const codeGraphBinaryResolver = new CodeGraphBinaryResolver({ resources: appResourceRuntime })
-
-const resourceRoots = () => appResourceRuntime.extraResourceRoots()
-
-export const claudeAgentPluginResolver = new ModulePluginResolver({
-  directory: 'claude-agent',
-  moduleRelativePath: 'node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs',
-  commandRelativePath: `node_modules/@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude${process.platform === 'win32' ? '.exe' : ''}`,
-  resourceRoots,
-  isDisabled: () => appResourceRuntime.isDisabled('claude-agent'),
-})
-
-const CodexTargetTriple: Readonly<Record<string, string>> = {
-  'darwin-arm64': 'aarch64-apple-darwin',
-  'darwin-x64': 'x86_64-apple-darwin',
-  'linux-arm64': 'aarch64-unknown-linux-musl',
-  'linux-x64': 'x86_64-unknown-linux-musl',
-  'win32-arm64': 'aarch64-pc-windows-msvc',
-  'win32-x64': 'x86_64-pc-windows-msvc',
-}
-
-const codexTargetTriple = CodexTargetTriple[`${process.platform}-${process.arch}`]
-
-export const codexAgentPluginResolver = new ModulePluginResolver({
-  directory: 'codex-agent',
-  moduleRelativePath: 'node_modules/@openai/codex-sdk/dist/index.js',
-  commandRelativePath: codexTargetTriple
-    ? `node_modules/@openai/codex-${process.platform}-${process.arch}/vendor/${codexTargetTriple}/bin/codex${process.platform === 'win32' ? '.exe' : ''}`
-    : '__unsupported_platform__',
-  resourceRoots,
-  isDisabled: () => appResourceRuntime.isDisabled('codex-agent'),
-})
