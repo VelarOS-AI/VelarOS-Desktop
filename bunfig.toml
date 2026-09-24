@@ -1,4 +1,3 @@
-# 外部 VelarOS 包只从 GitHub Packages 安装。钉死 hoisted 链接器，避免 isolated
-# 布局让带品牌类型的共享库被多实例加载。
+# 钉死 hoisted 链接器：isolated 布局会让带品牌类型的共享库被多实例加载。
 [install]
 linker = "hoisted"

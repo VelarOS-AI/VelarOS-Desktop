@@ -16,12 +16,9 @@
       "@shared/*": ["./src/shared/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
       "@velaros/ipc/*": ["./packages/ipc/src/*"],
-      // @velaros-ai/*（core / agent / browser / memory / model / ui 及各能力包）由 VelarOS-Platform
-      // 单版本火车统一发版，只从 GitHub Packages 安装，走 node_modules dist+types 解析；
-      // Desktop 不把这些入口切换到 sibling Platform 源码。
-      // @velaros-ai/core 全量钉到本仓 node_modules 单实例：Platform 各包的 dist d.ts 经 realpath
-      // 会把 @velaros-ai/core 解析进各自 .bun store 快照,品牌类型(unique symbol)identity 分裂
-      // 炸 typecheck,paths 全局钉单源。
+      // @velaros-ai/* 走 node_modules 里链接包的 dist 与类型，不切到兄弟仓源码。
+      // @velaros-ai/core 钉到本仓 node_modules 单实例：各包 dist 的 d.ts 经 realpath 会各自解析出一份
+      // core，品牌类型（unique symbol）身份分裂会让类型检查报错。
       "@velaros-ai/core": ["./node_modules/@velaros-ai/core/dist/index.d.ts"],
       "@velaros-ai/core/*": ["./node_modules/@velaros-ai/core/dist/*"]
     }

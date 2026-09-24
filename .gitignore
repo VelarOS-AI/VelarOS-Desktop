@@ -2,16 +2,12 @@ node_modules/
 /build/
 /packages/*/dist/
 
-# 编译产物只能 emit 到 dist/，禁止提交进 packages/*/src(债务普查 2026-07 §5 波#12)。
-# .js/.js.map/.d.ts.map/编译型 .d.ts 一律忽略;手写 ambient .d.ts(每包的
-# velaros-globals.d.ts + 少量第三方类型兜底 shim)是源码,用 ! 负向豁免。
-# 新增手写 .d.ts shim 时必须在下方补一条 ! 规则,否则会被静默忽略。
+# 包的编译产物只进 dist/；src 下的 .js / .d.ts 一律是误 emit。手写的 ambient 声明用 ! 豁免。
 packages/*/src/**/*.js
 packages/*/src/**/*.js.map
 packages/*/src/**/*.d.ts.map
 packages/*/src/**/*.d.ts
 !packages/*/src/**/velaros-globals.d.ts
-
 
 package-lock.json
 
@@ -26,25 +22,24 @@ package-lock.json
 Thumbs.db
 
 .vite/
-
 .idea
-/.velaros/
 .cursor
 .claude
 .arch-guard/*
-.tmp
-.codegraph/
-# 临时测试只留在本机；长期回归测试统一跟踪在 tests。
-# 从 velaros-icon.svg 自动生成的打包图标
-resources/packaging/icon.png
-# Developer ID provisioning profile 由 Apple Developer 账户生成，只在发布机本地保存。
-resources/packaging/VelarOS_Developer_ID.provisionprofile
-# 本机发版候选与发版记录（release:local-mac 的输出根）
-/artifacts/
-scripts/harness/session-ledger/runs/
 
-# electron-vite 加载配置时的临时编译产物（崩溃残留）
+# 开发版数据根与冒烟启动写在仓库里的账号数据（含凭据密钥）。
+/.velaros/
+/shared-data/
+
+# 从 velaros-icon.svg 生成的打包图标；Developer ID provisioning profile 只在发布机本地保存。
+resources/packaging/icon.png
+resources/packaging/VelarOS_Developer_ID.provisionprofile
+
+# 本机发版候选与发版记录（release:local-mac 的输出根）。
+/artifacts/
+
+# electron-vite 加载配置时的临时编译产物（崩溃残留）。
 electron.vite.config.*.mjs
 
-# 临时探索脚本与一次性截图产物（docs/rules.md「本地自测文件」：写进 scratchpad/，不提交）
+# 本地探索脚本与截图，不提交。
 scratchpad/
