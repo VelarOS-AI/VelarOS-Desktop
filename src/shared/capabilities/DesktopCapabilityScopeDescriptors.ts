@@ -3,57 +3,23 @@
 import { BrowserModId } from '@mods/browser/identity'
 import { AppError } from '@velaros-ai/core/error'
 
-import type { SystemAdvancedRuntimeConfig } from '@velaros/ipc'
-
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
 export type SpaceBinding = 'root' | 'site' | 'none'
-export type SpaceToolScope = 'system' | 'project' | 'browser' | 'engine'
+export type SpaceToolScope = 'system' | 'project' | 'browser'
 export type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site-origin'
 
 /**
- * 空间在产品入口（启动页选择器、侧栏「添加工作区」菜单）的暴露档。
- *
- * `gated` = 随包能力但**默认不出现**，由启用门决定何时可见。判决口径原为「默认不出现 /
- * 启用才可见 / 停用净退场」，其中第三句已按 2026-08-05 裁决拆成两句：
- *
- *  - **停用 = 新建入口消失 + 运行被拒**；
- *  - **已存在的会话保持可见可读可删**（卡片打 disabled 徽标并指向开关）。
- *
- * 合成一句会让一个可用性开关变成数据可见性开关：磁盘上的会话完好，界面上既看不到也删不掉，
- * 用户只能靠重新打开开关才知道数据还在。可见性因此刻意与枚举合法性分离——gated 空间仍是
- * 合法的持久化与 IPC 取值，门关上不会把已存在的会话变成非法数据。
- */
-export type SpaceAvailability = 'default' | 'gated'
-
-/**
- * `advancedRuntime` 里的布尔开关名。
- *
- * 从配置契约反推而不是抄一份字面量联合：开关改名/改类型会在这里编译红，
- * 而不是变成一道「永远查不到、于是永远放行」的哑门。
- */
-type AdvancedRuntimeFlagId = {
-  [K in keyof SystemAdvancedRuntimeConfig]-?: SystemAdvancedRuntimeConfig[K] extends boolean
-    ? K
-    : never
-}[keyof SystemAdvancedRuntimeConfig]
-
-/**
- * 空间的**运行期**启用门。
- *
- * 与 {@link SpaceAvailability} 是两件事，必须分开：`availability` 答的是「默认出不出现在
- * 产品入口」（静态档，随包不变），本字段答的是「此刻它的工具档 / 执行体到底开着没有」
- * （随官方 Mod 接回当前 Platform 与设置开关变）。合并成一个字段就会得出「合法 ⇒ 能干活」
- * 这个错误推论——headless 网关照着它放行，驱动方拿到 ok:true，对着一个跑不起来的会话。
+ * 空间的**运行期**启用门：此刻它的工具到底开着没有。门关着时新建入口不出现、send 被拒，已存在的
+ * 会话照旧可见可读——不然 headless 网关照着「值合法」放行，驱动方拿到 ok:true，对着一个跑不起来
+ * 的会话。
  *
  * 门的种类只是**声明**：真去问的是 `DesktopSpaceRuntimeGates` 的探针，装配层才接官方 Mod
- * 接入名单与 ConfigService。shared 层不认识那些服务，也就不会被它们的加载顺序绑架。
+ * 接入名单。shared 层不认识那些服务，也就不会被它们的加载顺序绑架。
  */
 export type SpaceRuntimeGate =
   /** 空间背后的官方 Mod 还没接回当前 Platform → 这个空间的会话跑不起来，用户也无从开启。 */
-  | { kind: 'desktop-mod'; modId: string }
-  /** 高级运行时开关关着 → 会话建得出来，但执行体在 main 侧被拒（EngineExecutionCoordinator 抛 UNAVAILABLE）。 */
-  | { kind: 'advanced-runtime-flag'; flag: AdvancedRuntimeFlagId }
+  { kind: 'desktop-mod'; modId: string }
 
 export interface SpaceDescriptor {
   id: WorkspaceSpaceKind
@@ -62,18 +28,16 @@ export interface SpaceDescriptor {
     hintKey: string
     startTitleKey: string
   }
-  iconName: 'desktop' | 'folder-open' | 'browser' | 'agent'
+  iconName: 'desktop' | 'folder-open' | 'browser'
   binding: SpaceBinding
   toolScope: SpaceToolScope
   memoryScope: SpaceMemoryScopeKind
-  /** Agent 每轮只需知道的当前空间契约；null 表示该执行体不由 Desktop Agent 提示词驱动。 */
-  agentWorkspaceContract: Nullable<string>
-  availability: SpaceAvailability
+  /** Agent 每轮只需知道的当前空间契约。 */
+  agentWorkspaceContract: string
   /**
    * 该空间此刻能不能干活由谁说了算；`null` = 无门，随包即用。
    *
-   * 刻意**不是可选字段**：新增空间必须显式回答这一栏，忘记写是编译错误。上一轮
-   * engine 空间就是靠「没人想起来还有一道运行开关」漏掉的。
+   * 刻意**不是可选字段**：新增空间必须显式回答这一栏，忘记写是编译错误。
    */
   runtimeGate: Nullable<SpaceRuntimeGate>
 }
@@ -92,7 +56,6 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'system',
     agentWorkspaceContract:
       '当前是系统工作区：处理本机文件、进程、桌面、Office 与计划任务。以当前系统状态为准，并用可验证结果收口。',
-    availability: 'default',
     // 会话由当前 Platform 执行，文件与命令能力随会话就绪，不设门。
     runtimeGate: null,
   },
@@ -109,7 +72,6 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'project-root',
     agentWorkspaceContract:
       '当前是项目工作区：在已绑定项目根内阅读、修改、运行和验证。先理解相关代码与约束，再完成最小充分改动。',
-    availability: 'default',
     runtimeGate: null,
   },
   {
@@ -125,49 +87,19 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'site-origin',
     agentWorkspaceContract:
       '当前是浏览器工作区：基于当前页面完成观察和操作。动作前读取实时页面状态，页面变化后重新确认关键结果。',
-    // `default` + 有门 = 「恒列，除非门关着」：浏览器运行时接回当前 Platform 之前，新建入口
-    // 不出现、send 被判 SPACE_UNAVAILABLE，而**已存在的浏览器会话照旧可见可读**（见
-    // listEnterableSpaces 的「入口 ≠ 数据面」）。没有这道门，空间照常建得出来却一个浏览器工具
-    // 都没有——那才是真的 brick。
-    availability: 'default',
+    // 浏览器运行时接回当前 Platform 之前，新建入口不出现、send 被判 SPACE_UNAVAILABLE，而**已存在的
+    // 浏览器会话照旧可见可读**（见 listEnterableSpaces 的「入口 ≠ 数据面」）。没有这道门，空间照常
+    // 建得出来却一个浏览器工具都没有——那才是真的 brick。
     runtimeGate: { kind: 'desktop-mod', modId: BrowserModId },
-  },
-  {
-    id: Scope.Engine,
-    text: {
-      labelKey: 'workspace.engineRoot',
-      hintKey: 'workspace.engineRootHint',
-      startTitleKey: 'workspace.engineStartTitle',
-    },
-    iconName: 'agent',
-    binding: 'root',
-    // 专属工具档且**类别为空集**：外部引擎自带全套工具与上下文，Velar 侧零注入
-    // （机械表达在 DesktopToolSpacePolicy 的 VelarToolFreeSpaceToolScopes）。
-    toolScope: 'engine',
-    memoryScope: 'project-root',
-    agentWorkspaceContract: null,
-    // 持久化空间属于宿主；创建入口由 Claude/Codex 资源插件分别注册，不发布通用引擎入口。
-    availability: 'gated',
-    runtimeGate: null,
   },
 ]
 
 class DesktopCapabilityScopeRegistry {
   private readonly byId = new Map(descriptors.map((descriptor) => [descriptor.id, descriptor]))
 
-  /** 全集（含 gated）。查表、反查、按空间建 Record 一律用它——合法值不随门开合变。 */
+  /** 全集。查表、反查、按空间建 Record 一律用它——合法值不随门开合变。 */
   public list(): readonly SpaceDescriptor[] {
     return descriptors
-  }
-
-  /**
-   * 默认暴露给用户的空间（产品入口列表用）。
-   *
-   * 「能被用户新建」与「是合法空间值」是两件事：入口列表读本方法，数据面读 {@link list}。
-   * 两者混用会让启用门一关就把存量会话打成非法值。
-   */
-  public listDefaultAvailable(): readonly SpaceDescriptor[] {
-    return descriptors.filter((descriptor) => descriptor.availability === 'default')
   }
 
   public get(id: WorkspaceSpaceKind): SpaceDescriptor {
@@ -192,19 +124,16 @@ export function getSpaceDescriptor(id: WorkspaceSpaceKind): SpaceDescriptor {
 }
 
 /**
- * 某种绑定形态的**默认**空间（= 该 binding 下唯一 `availability: 'default'` 的空间）。
+ * 某种绑定形态的**默认**空间（= 该 binding 下唯一的空间）。
  *
  * 用途是「只给了绑定参数、没给空间」时反推落点：给了项目根 → 绑根空间，给了站点 → 绑站点空间，
- * 都没给 → 无绑定空间。gated 空间刻意不参与反推：它们要显式点名才进得去，
- * 否则一条普通的 `--workspace-root` 就会莫名其妙落进一个受门控的空间。
+ * 都没给 → 无绑定空间。
  *
  * 不唯一即装配错误，当场炸：这条规则的正确性依赖"每种 binding 恰好一个默认空间"，静默挑第一个
  * 会让新增空间在某一天悄悄改变所有隐式路径的落点。
  */
 export function getDefaultSpaceForBinding(binding: SpaceBinding): WorkspaceSpaceKind {
-  const matched = spaceRegistry
-    .listDefaultAvailable()
-    .filter((descriptor) => descriptor.binding === binding)
+  const matched = spaceRegistry.list().filter((descriptor) => descriptor.binding === binding)
   if (matched.length !== 1)
     throw new AppError(
       'INVARIANT',

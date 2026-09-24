@@ -105,9 +105,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'capabilities/DesktopSpaceRuntimeGates.ts',
   'capabilities/DesktopToolCategoryOverrides.ts',
   'capabilities/DesktopToolSpacePolicy.ts',
-  // 「这个工作区归哪个外部 agent 执行」的解析规则：主进程路由与 renderer 显示必须逐字一致，
-  // 所以住 shared。语义是 Desktop 私有的（folder/成员/执行体绑定三者的关系），core 无对应物。
-  'chat/folderExecutionBinding.ts',
   // 产品会话搜索的词项、高亮与摘要规则；复用 Core 的 Unicode 边界。
   'chat/searchText.ts',
   // Desktop 的会话快照与打字投影共同使用的保存游标，含半条文本偏移；不是 Platform 通用流协议。
@@ -308,13 +305,12 @@ const VelarosCodeStyleSkipPatterns: readonly string[] = [
 /**
  * 单属性条件对象展开门的扫描面：全部产品源码根。
  *
- * 通用 runtime 根停在模块化改造前的布局（main / preload / renderer / shared），mods、
- * agent-engines 等后来的产品源码不进通用 code-style 族；这条门单独放宽到全部产品根——
- * 同一种写法在一处被禁、在另一处放行，等于没禁。
+ * 通用 runtime 根停在模块化改造前的布局（main / preload / renderer / shared），mods 等后来的
+ * 产品源码不进通用 code-style 族；这条门单独放宽到全部产品根——同一种写法在一处被禁、在另一处
+ * 放行，等于没禁。
  */
 const VelarosSinglePropertyConditionalSpreadRoots: readonly string[] = [
   ...VelarosCodeStyleRuntimeRoots,
-  'src/agent-engines/',
   'src/composition/',
   'src/mods/',
   'packages/ipc/src/',

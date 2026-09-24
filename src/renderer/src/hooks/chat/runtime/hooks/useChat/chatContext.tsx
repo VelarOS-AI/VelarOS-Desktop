@@ -10,14 +10,11 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type { ConversationRewindPlan } from '@velaros-ai/ui/conversation'
 import type React from 'react'
 
-import type { AgentEngineId } from '@velaros/ipc'
-
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ClosedSpaceRuntimeGate } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
   ChatComposerSubmission,
-  ChatFolderExecutionBinding,
   ChatMessage,
   ChatRuntimeState,
   ChatSession,
@@ -82,7 +79,6 @@ export interface UseChatReturn {
     options?: { sessionId?: LooseOptional<string> }
   ) => Promise<Nullable<ChatMessage>>
   startNewChat: (options?: StartNewChatOptions) => string
-  startNewEngineFolder: (engineId: AgentEngineId, workspaceRoot: string) => Promise<string>
   startNewFolder: (options?: { readonly title?: string }) => string
   clearActiveSessionSelection: () => void
   ensureSessionKind: () => void
@@ -102,8 +98,6 @@ export interface UseChatReturn {
       browserSiteUrl?: LooseOptional<string>
       forceNew?: boolean
       deferProjectBinding?: boolean
-      /** engine 空间必填：这个工作区归哪个外部 agent、盯哪个目录（绑定属于工作区，不属于 folder）。 */
-      engineBinding?: LooseOptional<ChatFolderExecutionBinding>
     }
   ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
@@ -153,14 +147,6 @@ export interface ChatSessionListItem {
   workspaceSpace: WorkspaceSpaceKind
   workspaceRoot: Nullable<string>
   browserSiteUrl: Nullable<string>
-  /**
-   * 这个**工作区**归哪个外部 agent 执行（没绑就是 null）。
-   *
-   * 权威源是注册表里的成员级绑定（解析规则见 `shared/chat/folderExecutionBinding`，与
-   * `useSessionEngineBinding`、主进程路由同一份）；列表项在投影时一次查好，侧边栏各行才不必
-   * 各自回查 store。它只用于**显示身份**（画哪家的 logo），不参与任何执行路由判断。
-   */
-  engineId: Nullable<AgentEngineId>
   /** 只裁决当前工作区成员；同 folder 的其他成员不受连带影响。 */
   runtimeGate: Nullable<ClosedSpaceRuntimeGate>
   isMemberPinned: boolean
@@ -191,7 +177,6 @@ type ChatContextActionSlice = Pick<
 type ChatContextSessionActionSlice = Pick<
   UseChatReturn,
   | 'startNewChat'
-  | 'startNewEngineFolder'
   | 'startNewFolder'
   | 'clearActiveSessionSelection'
   | 'ensureSessionKind'

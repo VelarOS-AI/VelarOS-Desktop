@@ -87,7 +87,7 @@ export function closeStorage(): void {
   }
 }
 
-/** 应用唯一恢复日志所有者，主聊天、外部引擎与后台任务共用。 */
+/** 应用唯一恢复日志所有者，主聊天与后台任务共用。 */
 export const streamRecoveryStore = new StreamRecoveryStore({
   pathOf: (sessionId) =>
     join(storagePathService.getSessionArchivePath(sessionId), StreamRecoveryFileName),

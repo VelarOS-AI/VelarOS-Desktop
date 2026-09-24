@@ -98,11 +98,6 @@ function mergeHydratedFolder(
       baseline.archivedMembers,
       current.archivedMembers
     ),
-    memberExecutionBindings: mergeMemberRecords(
-      disk.memberExecutionBindings,
-      baseline.memberExecutionBindings,
-      current.memberExecutionBindings
-    ),
   }
 }
 

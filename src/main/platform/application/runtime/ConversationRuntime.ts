@@ -126,8 +126,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   public resolve(sessionId: string): SessionExecutionPort {
     return {
-      kind: 'agent',
-      capabilities: { guidance: true, contextGovernance: false },
       submit: (window, request, accepted) => this.submit(window, request, accepted),
       status: () => this.status(sessionId),
       pending: (kind) => this.pending(sessionId, kind),

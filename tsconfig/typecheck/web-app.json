@@ -16,8 +16,6 @@
   "include": [
     "../../src/renderer/**/*.ts",
     "../../src/renderer/**/*.tsx",
-    "../../src/agent-engines/renderer/**/*.ts",
-    "../../src/agent-engines/renderer/**/*.tsx",
     "../../src/mods/**/renderer/**/*.ts",
     "../../src/mods/**/renderer/**/*.tsx"
   ]

@@ -236,10 +236,9 @@ function isConversationRoleId(
 }
 
 /**
- * flagged task 卡片上的来源空间：组件库自持一份**三值闭集**（project/browser/system），宿主的
- * 空间全集比它宽（受启用门控的 engine 空间等）。闭集外的值回落 `null`——卡片少一个来源标签，
- * 好过把包侧没有兜底分支的枚举值送进渲染期炸掉整条消息（本文件「白名单过滤不是断言」同一判据）。
- * 组件库扩闭集后本函数自然收窄回直通。
+ * flagged task 卡片上的来源空间：组件库自持一份**三值闭集**（project/browser/system）。存量数据里
+ * 可能有闭集外的值（已下线的空间），回落 `null`——卡片少一个来源标签，好过把包侧没有兜底分支的
+ * 枚举值送进渲染期炸掉整条消息（本文件「白名单过滤不是断言」同一判据）。
  */
 function projectFlaggedTaskSpaceForConversationUi(
   space: Nullable<string>

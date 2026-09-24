@@ -31,7 +31,6 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 import { renderDesktopModWorkspaceStage } from '@mods/rendererCatalog'
 import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { ProjectRootEntry } from '@velaros/ipc'
@@ -50,8 +49,6 @@ import {
 } from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
 import type { ChatMessage, ChatWorkerThread } from '@hooks/chat'
-import { useEventListener } from '@hooks/generic'
-import { useSpaceRuntimeAvailability } from '@hooks/workspace/useSpaceRuntimeGates'
 import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
@@ -369,12 +366,7 @@ export function ChatWorkspaceStageChrome({
       projectRoots,
     ]
   )
-  // 门关着时引擎跑不起来，舞台归回项目区；绑定与门是两个事实，各读一次（见 useSessionEngineBinding
-  // 的判决）。门的判定走空间注册表的 runtimeGate，不在这里内联读配置键。
-  const engineBinding = useSessionEngineBinding(sessionId)
-  const isActiveSpaceRunnable = useSpaceRuntimeAvailability(activeWorkspaceSpace).available
-  const hasEngineSession = !!engineBinding && isActiveSpaceRunnable
-  const hasProjectStage = !!workspaceRootPath && !hasEngineSession
+  const hasProjectStage = !!workspaceRootPath
   const workspaceStageKey = `${sessionId}:${activeWorkspaceSpace}:${workspaceRootPath ?? 'system'}`
   /**
    * 面板可见性的求值上下文**不含**面板自己带来的舞台可见性——否则「面板的 when 依赖舞台可见，
@@ -572,8 +564,6 @@ export function ChatWorkspaceStageChrome({
     onOpenFileChange: handleChatRailFileChangeOpen,
     onReviewFileChanges: handleChatRailFileChangesReview,
   }
-  // 引擎可用状态**不在这里**：它是顶栏左上角的一枚 chip（EngineReadinessIndicator），
-  // 不再占对话正上方那一格。聊天列因此只有对话本身。
   const chatRail = isFunction(children) ? children(chatRailFileActions) : children
 
   useEffect(() => {

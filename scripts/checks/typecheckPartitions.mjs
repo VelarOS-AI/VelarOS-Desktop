@@ -269,16 +269,6 @@ try {
     'PR 必须使用 merge-base，不能包含基线分支独有改动'
   )
 
-  writeFixture('src/agent-engines/main/untracked.ts')
-  assert.deepEqual(selectFixture(), ['node-agent-engines'])
-  assert.deepEqual(selectFixture(['--base', base]), [
-    'node-agent-engines',
-    'node-core',
-    'node-shell',
-    'web-app',
-  ])
-  rmSync(resolve(fixtureRoot, 'src/agent-engines/main/untracked.ts'))
-
   for (const [path, expected] of [
     [
       'tsconfig.node.json',

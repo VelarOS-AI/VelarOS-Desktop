@@ -35,7 +35,7 @@ import { readDesktopExecutionEvidence } from './DesktopExecutionEvidence'
 import { applyLegMutation, prepareFixture, resolveFixtureRoot } from './Fixtures'
 import type { DesktopAgentLabSessionTarget } from './SessionTopology'
 
-export const DesktopExecutorIds = ['velar-internal', 'codex', 'claude-code'] as const
+export const DesktopExecutorIds = ['velar-internal'] as const
 export type DesktopExecutorId = (typeof DesktopExecutorIds)[number]
 
 /**
@@ -180,28 +180,16 @@ function observedFaces(entries: Partial<Record<ObservationFace, ObservationCover
 }
 
 function identity(executorId: DesktopExecutorId, trial: TrialSpec): ExecutorIdentity {
-  if (executorId === 'velar-internal')
-    return {
-      executorId,
-      adapterVersion: 'desktop-hooks-v3',
-      cliVersion: null,
-      provider: 'velaros',
-      model: null,
-      modelRevision: null,
-      contextWindow: null,
-      reasoningProfile: null,
-      configuration: { arm: trial.arm, nativeRuntime: 'kernel-session' },
-    }
   return {
     executorId,
     adapterVersion: 'desktop-hooks-v3',
     cliVersion: null,
-    provider: executorId === 'codex' ? 'openai' : 'anthropic',
+    provider: 'velaros',
     model: null,
     modelRevision: null,
     contextWindow: null,
     reasoningProfile: null,
-    configuration: { arm: trial.arm, nativeRuntime: 'engine-coordinator', engineId: executorId },
+    configuration: { arm: trial.arm, nativeRuntime: 'kernel-session' },
   }
 }
 
@@ -216,18 +204,6 @@ function hookParameters(leg: LegSpec): JsonObject {
     )
   }
   return { config: { ...baseConfig, provider, model, requireExactModel: true } }
-}
-
-function externalExecutorUnavailable(transcript: readonly TranscriptBlock[]): string | null {
-  const lastAssistantText = [...transcript]
-    .reverse()
-    .find(
-      (block) =>
-        block.role === 'assistant' && block.kind === 'text' && typeof block.text === 'string'
-    )?.text
-  if (!lastAssistantText) return null
-  const match = /^(?:Codex|Claude Code) 执行失败：(.+)$/u.exec(lastAssistantText.trim())
-  return match ? match[1]! : null
 }
 
 function modelInputUnavailable(transcript: readonly TranscriptBlock[]): string | null {
@@ -324,7 +300,6 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
     throw new Error(`Unknown Desktop Agent Lab executor: ${options.trial.executorId}`)
   }
   const executorId = options.trial.executorId as DesktopExecutorId
-  const external = executorId !== 'velar-internal'
   let currentIdentity = identity(executorId, options.trial)
   const hookRetryOverride = agentLabHookRetryOverride(process.env.VELAR_AGENT_LAB_HOOK_RETRIES)
   const client =
@@ -347,7 +322,6 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
   >()
   // 命令参数走 JSON：可选键按条件赋值，不写 undefined。
   const commandExtras: Record<string, JsonValue> = {}
-  if (external) commandExtras.engineId = executorId
   if (options.sessionTarget) commandExtras.folderId = options.sessionTarget.folderId
   const base = createVelarHooksDriver({
     id: `desktop-hooks:${executorId}`,
@@ -358,7 +332,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
       ? () => options.sessionTarget!.memberSessionId
       : undefined,
     resolveWorkspaceRoot: (spec) => resolveFixtureRoot(spec, options.sessionTarget?.workspaceKey),
-    resolveSpace: () => (external ? 'engine' : options.journey.space),
+    resolveSpace: () => options.journey.space,
     sendParameters: (session, leg) => {
       const imageAttachment = corpusRuntime.imageAttachment(session)
       const parameters: Record<string, JsonValue> = { ...hookParameters(leg) }
@@ -368,7 +342,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
       if (imageAttachment) parameters.imageAttachments = [imageAttachment]
       return parameters
     },
-    classifyUnavailable: external ? externalExecutorUnavailable : modelInputUnavailable,
+    classifyUnavailable: modelInputUnavailable,
     observationScope: DesktopAgentLabObservationScope,
     prepare: async (session, setup) => {
       if (options.trial.arm) {
@@ -477,7 +451,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
               record = { ...record, state: 'sent', updatedAt: Date.now() }
               await writeCampaignAttempt(attemptTarget.path, record)
             }
-            if (!external && !observed.busy && !observed.awaitingInput && observed.delivered) {
+            if (!observed.busy && !observed.awaitingInput && observed.delivered) {
               const execution = await readDesktopExecutionEvidence(session.externalId ?? session.id)
               const belongsToAttempt =
                 execution &&
@@ -550,15 +524,13 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
     },
     polling: { confirmation: 'wait' },
     capabilities: {
-      observes: external
-        ? observedFaces({ transcript: 'full', runtime: 'full' })
-        : observedFaces({
-            transcript: 'full',
-            turns: 'partial',
-            runtime: 'full',
-            usage: 'partial',
-            'context-residency': 'partial',
-          }),
+      observes: observedFaces({
+        transcript: 'full',
+        turns: 'partial',
+        runtime: 'full',
+        usage: 'partial',
+        'context-residency': 'partial',
+      }),
       settleSignal: 'coordinator-idle',
       preservesNativeExecution: true,
     },
@@ -752,7 +724,7 @@ export function createDesktopDriver(options: DesktopDriverOptions): LabDriver {
       const projectNativeExecutionOutcome = async (
         settledOutcome: typeof outcome
       ): Promise<typeof outcome> => {
-        if (external || settledOutcome.kind !== 'settled') return settledOutcome
+        if (settledOutcome.kind !== 'settled') return settledOutcome
         const execution = await readDesktopExecutionEvidence(session.externalId ?? session.id)
         if (!execution) return settledOutcome
 

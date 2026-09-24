@@ -49,7 +49,7 @@ interface CloudAccountContextValue {
   readonly signIn: (email: string, password: string) => Promise<void>
   readonly signInWithGoogle: () => Promise<void>
   readonly signOut: () => Promise<void>
-  /** Velar 聊天等账号能力按需调用；外部引擎会话不经过这里。 */
+  /** Velar 聊天等账号能力按需调用。 */
   readonly requestSignIn: () => Promise<boolean>
   readonly submitFeedback: (input: FeedbackSubmission) => Promise<{ readonly id: string }>
   readonly getRewards: () => Promise<CloudAccountRewardsSnapshot>

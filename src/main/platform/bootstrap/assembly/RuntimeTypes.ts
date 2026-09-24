@@ -2,7 +2,6 @@ import type { HookBridgeApi } from '../../adapters/hooks/HookBridge'
 import type { HookTaskDeliveryApi } from '../../adapters/hooks/VelarHookTaskDeliveryRegistry'
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
-import type { EngineChatServiceApi } from '@agent-engines/main/chat/EngineChatService'
 import type { AssistanceServiceApi } from '../../application/services/AssistanceService'
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFolderRegistryStore'
@@ -15,7 +14,6 @@ import type { CliServiceApi } from '../../application/services/CliService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'
-import type { EngineSessionLedger, EngineSessionService } from '@agent-engines/main/runtime'
 import type { AgentModelResolverApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
 
 import type { CloudAccountServiceApi } from '../../application/services/CloudAccountService'
@@ -36,7 +34,6 @@ import type { DesktopUpdateServiceApi } from '../../application/services/Desktop
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
-  engineChatService: EngineChatServiceApi
   sessionInspection: SessionInspectionApi
   runtimeInspection: RuntimeInspectionApi
   assistanceService: AssistanceServiceApi
@@ -69,11 +66,7 @@ interface ServiceBundle {
   conversationRuntime: ConversationRuntimeApi
   /** 产品共享模型解析服务。 */
   modelResolver: AgentModelResolverApi
-  /** 外部引擎 turn WAL 的进程级唯一账本。 */
-  engineSessionLedger: EngineSessionLedger
-  /** 外部引擎 driver、互斥、审批与恢复的进程级唯一 owner。 */
-  engineSessionService: EngineSessionService
-  /** Velar Hooks 事件总线，供内部 UI、脚本和 Codex adapter 观察执行链路。 */
+  /** Velar Hooks 事件总线，供内部 UI 与脚本观察执行链路。 */
   hookBridge: HookBridgeApi
   hookTaskDelivery: HookTaskDeliveryApi
   velarHookRuntime: VelarHookRuntimeApi

@@ -7,16 +7,7 @@ import type {
   RunProfileSelectionId,
 } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/velaros/browser/contracts'
-import {
-  isBlank,
-  isEmpty,
-  optionalWhenLazy,
-  toNullable,
-  toOptional,
-  truncate,
-} from '@velaros-ai/core'
-
-import type { AgentEngineTurnOverrides } from '@velaros/ipc'
+import { isBlank, isEmpty, optionalWhenLazy, toNullable, truncate } from '@velaros-ai/core'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
@@ -41,8 +32,6 @@ interface SubmitComposerDraftInput {
   promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   planMode: boolean
-  /** 外部引擎会话的本轮覆盖项；Velar 执行链会话恒缺席。 */
-  engineOverrides?: AgentEngineTurnOverrides
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   surfaceContextBlock?: LooseOptional<string>
@@ -179,7 +168,6 @@ export function createChatComposerSubmission({
     promptFeatures,
     goalMode,
     planMode,
-    engineOverrides,
     virtualPasteReferences,
     agentSurfaceId,
     surfaceContextBlock,
@@ -226,7 +214,6 @@ export function createChatComposerSubmission({
       promptFeatures,
       goalMode,
       planMode,
-      engineOverrides: toOptional(engineOverrides),
       agentSurfaceId: toNullable(agentSurfaceId),
       developerContext: toNullable(developerContext),
       isGuidance,

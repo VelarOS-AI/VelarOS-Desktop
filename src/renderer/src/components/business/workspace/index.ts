@@ -1,4 +1,3 @@
-export * from './spaceRuntimeGatePresentation'
 export * from './WorkspaceSessionControl'
 export type {
   WorkspaceSessionControlProps,

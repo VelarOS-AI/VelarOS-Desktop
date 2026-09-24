@@ -2,12 +2,11 @@ import { isBlank } from '@velaros-ai/core'
 import type { DragEvent } from 'react'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { AgentEngineId } from '@velaros/ipc'
 import type { ChatSessionListItem } from '@hooks/chat'
 import type { SidebarFolderGroup } from '@hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
 import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
-import type { PageDefinition, PageId, PageSessionKind } from '@/config/pages.config'
+import type { PageDefinition, PageId } from '@/config/pages.config'
 
 interface SidebarSessionTitleLabels {
   chat: string
@@ -77,12 +76,6 @@ export interface SidebarControl {
   onToggleSidebar: () => void
   /** 新增浏览器工作区后进入浏览器起始页（浏览器视图状态在 App 顶层）。 */
   onShowBrowserStartPage?: () => void
-  /**
-   * 请求在指定 folder 里新增一个已注册的开发引擎工作区。
-   *
-   * 引擎身份由插件入口决定；弹窗只收项目目录，确认后才创建成员。缺席承接方时不显示入口。
-   */
-  onRequestEngineWorkspace?: (folderId: string, engineId: AgentEngineId) => void
 }
 
 export interface SidebarHeaderControl {
@@ -108,7 +101,6 @@ interface SidebarSessionListActions {
   onStartNewFolder: () => string
   /** 在指定 folder 上新增一个工作区成员（系统/项目/浏览器）并切过去。 */
   onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind) => void
-  onAddEngineWorkspaceToFolder: (folderId: string, engineId: AgentEngineId) => void
   onReorderFolders: (orderedFolderIds: readonly string[]) => void
   onMoveSession: (request: SidebarFolderMemberMoveRequest) => void
   onSetFolderPinned: (folderId: string, pinned: boolean) => void
@@ -130,7 +122,6 @@ export interface SidebarSessionListControl {
   sessions: ChatSessionListItem[]
   /** folder 分组（折叠目录 + 嵌套工作区成员）。主列表据此渲染；sessions 仍供搜索/键盘导航。 */
   folderGroups: SidebarFolderGroup[]
-  newSessionKind: PageSessionKind
   activeSessionId: string
   activeMemberSessionId: string
   activeSessionVisible: boolean

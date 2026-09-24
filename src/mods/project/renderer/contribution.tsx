@@ -67,7 +67,6 @@ export const ProjectRendererContribution = {
   ],
   chatSessionBoundaries: [],
   topBarStatus: [],
-  workspaceCreationDialogs: [],
   workspaceSetupPlaceholders: [
     {
       id: 'project.workspace-setup',

@@ -40,7 +40,6 @@ function toPeerSummary(
     title: member.title,
     updatedAt: member.updatedAt,
     isSelf: member.sessionId === selfSessionId,
-    enginePowered: !!member.executionBinding || member.space === 'engine',
   }
 }
 

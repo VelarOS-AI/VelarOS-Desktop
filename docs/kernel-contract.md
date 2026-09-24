@@ -14,9 +14,6 @@
 > 默认，`velaros serve` 是同一栈的可选部署组合。Core 只保留纯共享 primitives，Agent、
 > Model、Project、Computer、System、Office、Browser、Memory 等能力归各自 owner。
 >
-> **外部 agent 引擎**：Claude Code / Codex 作为会话执行体接入；主进程绑定权威、单 driver、
-> 互斥、流、审批 WAL 与 fail-closed 恢复见 **[§17](#17-外部-agent-引擎判决2026-07-30)**。
->
 > 架构事实以 import 门、独立构建、运行测试和产品装配验证为准。
 
 ---
@@ -890,47 +887,8 @@ pi 全栈在一个信任域里，这是最容易被极简主义话术掩盖的�
 - 实验中形成的通用能力缺口必须经过 owner 审计后修回 Platform；迁移只接受宿主无关、无私人品牌、具备独立测试与公开契约的部分。
 - 该边界不新增 Kernel protocol、权限特例或第二条 Agent 执行主干。实验 Mod 仍使用标准 manifest、权限声明、用户批准与既有贡献轴。
 
-## 17. 外部 agent 引擎判决（2026-07-30）
+## 17. 外部 agent 引擎（2026-09-24 下线）
 
-> **定位**：Claude Code / Codex 这类**完整外部 agent CLI**（自带工具、自管上下文与压缩、有自己的
-> 会话账本）以「**执行体（executor）**」身份接入：**以对方为主体，Velar 打辅助**（渲染增强 / 原生
-> 审批 / 登录探针 / 记忆注入 / 工作区绑定）——对标 VS Code / JetBrains 嵌入形态，仓内同哲学先例 =
-> 浏览器扩展桥。实施蓝图 = [agent-engines-blueprint.md](./agent-engines-blueprint.md)（分层 / 契约
-> 形状 / 引擎事实 / spine 清单 / 分批分工归它，本节只留判决）。
->
-> **实现者能动性 mandate**：本节及蓝图是方向参考，实现者一手判断更高；除安全铁律（§4 / §10 /
-> 本节裁决五）外皆可推翻，推翻后按首条程序并回本文。
-
-- **裁决一 —— 执行路合一律的适用面澄清（§15.3 补充，非例外）**：§15.3「Solo 即唯一执行路」保护的
-  是**同一会话种类不得有两条路**。engine 会话是**新会话种类**，走自己唯一的一条路
-  （EngineExecutionCoordinator，ExecutionCoordinator 的同级兄弟）；Solo 会话永不进 engine 路，
-  engine 会话永不进 Solo。engine 路必须逐条继承协调器三不变量（流事件只走 chatStreamProtocol 帧
-  不旁路 / 一次发送一次 run / 中止失败也走完终态帧），外加多宿主一条：**一条引擎会话只有
-  EngineSessionService 里的一个 driver 实例、一把互斥、一条流；surface（engine 空间 / workbench）
-  只做视图与增强，禁自起 driver**——否则「每 surface 一条执行路」会复刻双路漂移。
-
-- **裁决二 —— 否决记录（三条不走的路）**：① 不接模型适配器层（它们不是补全端点，双 agent loop
-  打架）；② MCP 不当主路（同步调用挂整轮 / 无探针自愈 / 无原生审批；`codex mcp-server` 留给用户
-  手配尝鲜）；③ 子 agent 派发不当主形态（派工是引擎落地后的廉价副产品：exec 一次性方言 +
-  task.lifecycle，非主干）。
-
-- **裁决三 —— 归一化目标 = AgentEvent 子集，不造第二套事件词汇**：方言适配器（Agent SDK /
-  codex app-server）把引擎事件直译成 `AgentEvent` 子集 + 单调 seq，由此 ChatStreamBridge /
-  chatStreamProtocol / 快照回放 / 渲染卡片**全复用，零第二渲染路**。适配器只做翻译，禁长业务
-  （记忆注入 / 渲染增强 / 跑分采集全在抽象层之外消费归一化流）。
-
-- **裁决四 —— 空间与边界**：第五预制空间 `engine`（binding:'root' / toolScope:'engine' 专属档且
-  类别空集 = Velar 工具零注入的机械表达 / memoryScope:'project-root'），spine 走 §16.2 裁决五同款
-  分派点清单；**主进程从 `folders.json` 权威解析执行体路由，renderer 不能经 space 或发送载荷
-  伪造；分流键 = 会话的执行体绑定（folder 声明），空间不参与路由**（多宿主由此免费）。
-  engine 会话不进上下文治理 v2 / 压缩 / handoff（引擎自管）。层名 `agent-engines`
-  （`ExternalAgent*` 已被浏览器扩展桥占用）；代码 v1 住 Desktop wing，抽取判据 = 独立消费者成真。
-
-- **裁决五 —— 安全铁律（不可推翻档）**：危险旗标（`--dangerously-skip-permissions` /
-  `--dangerously-bypass-approvals-and-sandbox`）**不进任何默认档**；沙箱默认工作区内写、区外拦；
-  凭据零经手（引擎用用户自己的订阅/key，Velar 不注入不存储）；审批走既有确认链且挂起态必须落盘
-  （WAL，重启重建）；turn 开始前先写 WAL（崩溃后 reattach 不留半孤儿）。**审批挂起的可恢复性
-  以引擎原生协议为限，不可恢复时 fail-closed，禁止伪装可批**。
-
-- **交付与验收**：随包能力 + 启用门（§16.3 精神：默认不出现 / 启用才可见 / 停用净退场，载体由
-  实现者判断）；journey-engines 与四引擎对比套件**常设独立，不并入 friction 默认门**。
+用户裁决下线 Claude Code / Codex 这类外部 agent 执行体：会话只剩 Velar 一条执行路，`engine` 空间、
+成员执行体绑定、引擎插件与它们的 IPC 一并删除。2026-07-30 的判决与实施蓝图随代码移除，历史见 git。
+存量 `space:'engine'` 会话读成项目会话，`folders.json` 里的旧绑定字段读时忽略。

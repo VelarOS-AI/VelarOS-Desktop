@@ -18,15 +18,12 @@ import {
 import { fingerprintHookTask, parseHookCommand } from '@main/platform/domain/rules/HooksCommands'
 
 test('invalid Hook command reports a dotted nested field path', () => {
-  const result = parseHookCommand(
-    {
-      kind: 'send_task',
-      sessionId: 'session',
-      message: 'task',
-      config: { reasoningLevel: 'invalid' },
-    },
-    { engineIds: [], spaces: [] }
-  )
+  const result = parseHookCommand({
+    kind: 'send_task',
+    sessionId: 'session',
+    message: 'task',
+    config: { reasoningLevel: 'invalid' },
+  })
   assert.equal(result.ok, false)
   if (!result.ok) assert.match(result.error.message, /config\.reasoningLevel:/u)
 })
@@ -60,8 +57,6 @@ function fixture(t: TestContext) {
   const delivery = new VelarHookTaskDeliveryRegistry()
   t.after(() => delivery.close())
   const port: SessionExecutionPort = {
-    kind: 'agent',
-    capabilities: { guidance: true, contextGovernance: true },
     submit: () => {
       throw new Error('unused submit')
     },
@@ -84,7 +79,7 @@ function fixture(t: TestContext) {
   }
   const options: HookSessionCommandsOptions = {
     execution: {
-      resolve: async (id) => {
+      resolve: (id) => {
         calls.push({ kind: 'resolve', value: id })
         return port
       },
@@ -159,12 +154,9 @@ function fixture(t: TestContext) {
     },
     runtime: { listEvents: () => ({ events: [], nextSequence: 1, droppedBeforeSequence: 0 }) },
     delivery,
-    spaceRuntimeGateProbes: {
-      isDesktopModConnected: () => available,
-      isAdvancedRuntimeFlagEnabled: () => available,
-    },
+    spaceRuntimeGateProbes: { isDesktopModConnected: () => available },
     resolveWindow: () => window,
-    abort: async () => ({ aborted: true, engine: false }),
+    abort: async () => ({ aborted: true }),
   }
   return {
     commands: new HookSessionCommands(options),
@@ -352,7 +344,7 @@ test('input and guidance use the injected current execution router', async (t) =
 for (const operation of ['input', 'guidance', 'approval'] as const)
   test(`logout during execution routing prevents ${operation} mutation`, async (t) => {
     const f = fixture(t)
-    f.options.execution.resolve = async () => {
+    f.options.execution.resolve = () => {
       f.revoke()
       return f.port
     }

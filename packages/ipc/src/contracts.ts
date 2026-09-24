@@ -94,14 +94,6 @@ import type {
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
 import type {
-  AgentEngineComposerCapabilities,
-  AgentEngineComposerCapabilitiesRequest,
-  AgentEngineListModelsRequest,
-  AgentEngineModelCatalog,
-  AgentEngineProbeReport,
-  AgentEngineProbeRequest,
-} from './desktopAgentEngineContracts'
-import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
   ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
@@ -226,23 +218,6 @@ export interface SystemSetAppResourcePluginEnabledRequest {
 }
 
 export type IpcRequestContracts = {
-  [IpcChannel.AgentEngine_Probe]: IpcRequestContract<
-    AgentEngineProbeRequest,
-    Result<AgentEngineProbeReport>
-  >
-  // 请求形状与探针共用：两条都只需要「哪个引擎」，登录完回的也是一份探针报告。
-  [IpcChannel.AgentEngine_Login]: IpcRequestContract<
-    AgentEngineProbeRequest,
-    Result<AgentEngineProbeReport>
-  >
-  [IpcChannel.AgentEngine_ReadComposerCapabilities]: IpcRequestContract<
-    AgentEngineComposerCapabilitiesRequest,
-    Result<AgentEngineComposerCapabilities>
-  >
-  [IpcChannel.AgentEngine_ListModels]: IpcRequestContract<
-    AgentEngineListModelsRequest,
-    Result<AgentEngineModelCatalog>
-  >
   [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_CheckForUpdates]: IpcRequestContract<void, Result<DesktopUpdateState>>

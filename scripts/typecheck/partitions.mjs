@@ -26,12 +26,6 @@ const TypecheckPartitions = Object.freeze([
     paths: ['src/main/platform/bootstrap/assembly/', 'src/main/platform/adapters/', 'src/preload/', 'electron.vite.config.ts'],
   },
   {
-    name: 'node-agent-engines',
-    group: 'node',
-    config: 'tsconfig/typecheck/node-agent-engines.json',
-    paths: ['src/agent-engines/index.ts', 'src/agent-engines/main/'],
-  },
-  {
     name: 'node-devtools',
     group: 'node',
     config: 'tsconfig/typecheck/node-devtools.json',
@@ -61,7 +55,6 @@ const TypecheckPartitions = Object.freeze([
     group: 'node',
     config: 'tsconfig/typecheck/node-tests-runtime.json',
     paths: [
-      'tests/maintained/src/main/agent/',
       'tests/maintained/src/main/bootstrap/',
       'tests/maintained/src/main/application/',
       'tests/maintained/src/main/assistance/',
@@ -82,7 +75,6 @@ const TypecheckPartitions = Object.freeze([
     paths: [
       'src/renderer/',
       'src/preload/index.d.ts',
-      'src/agent-engines/renderer/',
       'src/mods/',
       'src/composition/buildTimeMods/renderer.tsx',
       'src/shared/',

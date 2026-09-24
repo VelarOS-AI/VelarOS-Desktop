@@ -22,7 +22,6 @@ import {
 } from '@components/business/workspace/workspaceSessionControl.shared'
 import {
   getWorkspaceSpaceDescriptor,
-  hasWorkspaceSpaceToolScope,
   isRootBoundSpace,
   isSiteBoundSpace,
   isUnboundSpace,
@@ -30,13 +29,7 @@ import {
 import type { MessageKey } from '@/i18n'
 
 type ChatSpaceSwitcherMenuActionKind =
-  | 'system'
-  | 'project-root'
-  | 'browser-site'
-  | 'add-system'
-  | 'add-project'
-  | 'add-browser'
-  | 'add-engine'
+  'system' | 'project-root' | 'browser-site' | 'add-system' | 'add-project' | 'add-browser'
 
 interface ChatSpaceSwitcherWorkspaceContextSummary {
   id: string
@@ -97,15 +90,9 @@ interface ResolveChatSpaceSwitcherItemsInput {
     | 'projectRoots'
   >
   t: (key: MessageKey) => string
-  /** 此刻真正可新建的完整空间集（含 default 与 gated）。 */
+  /** 此刻真正可新建的空间集。 */
   enterableSpaces: readonly WorkspaceSpaceKind[]
 }
-
-const BaseWorkspaceSpaceKinds = new Set<WorkspaceSpaceKind>([
-  WorkspaceSpaceKind.System,
-  WorkspaceSpaceKind.Project,
-  WorkspaceSpaceKind.Browser,
-])
 
 function spaceLabelKey(kind: WorkspaceSpaceKind): MessageKey {
   return getWorkspaceSpaceDescriptor(kind).labelKey
@@ -149,28 +136,21 @@ function listProjectWorkspaceContexts(
   )
 }
 
-function listWorkspaceContextsForSpace(
-  currentSession: LooseOptional<ChatSpaceSwitcherSessionContext>,
-  space: WorkspaceSpaceKind
-): ChatSpaceSwitcherWorkspaceContextSummary[] {
-  return currentSession?.workspaceContexts?.filter((context) => context.space === space) ?? []
-}
-
 function listSystemWorkspaceContexts(
   currentSession?: LooseOptional<ChatSpaceSwitcherSessionContext>
 ): ChatSpaceSwitcherWorkspaceContextSummary[] {
   return currentSession?.workspaceContexts?.filter((context) => isUnboundSpace(context.space)) ?? []
 }
 
-/** 可新建集合之外，已存在的成员也必须继续可见，避免停用插件后历史会话从界面消失。 */
-function listVisibleSpaceKinds(
+/** 可新建集合之外，已存在的成员也必须继续可见，避免空间关门后历史会话从界面消失。 */
+function resolveVisibleSpaceKinds(
   currentSession: LooseOptional<ChatSpaceSwitcherSessionContext>,
   enterableSpaces: readonly WorkspaceSpaceKind[]
-): WorkspaceSpaceKind[] {
+): ReadonlySet<WorkspaceSpaceKind> {
   const spaces = new Set(enterableSpaces)
   for (const context of currentSession?.workspaceContexts ?? []) spaces.add(context.space)
   if (currentSession?.space) spaces.add(currentSession.space)
-  return [...spaces]
+  return spaces
 }
 
 function getWorkspaceContextLabel(
@@ -221,8 +201,7 @@ export function resolveChatSpaceSwitcherItems({
   t,
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherItem[] {
-  const visibleSpaces = listVisibleSpaceKinds(currentSession, enterableSpaces)
-  const visibleSpaceSet = new Set(visibleSpaces)
+  const visibleSpaceSet = resolveVisibleSpaceKinds(currentSession, enterableSpaces)
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
   const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
@@ -283,27 +262,8 @@ export function resolveChatSpaceSwitcherItems({
       targetUrl: toOptional(browserUrl),
       targetContextId: toOptional(activeBrowserWorkspaceContext?.id),
     },
-  ].filter((item) => visibleSpaceSet.has(item.space))
-  for (const space of visibleSpaces) {
-    if (BaseWorkspaceSpaceKinds.has(space)) continue
-    if (!isRootBoundSpace(space)) continue
-    const contexts = listWorkspaceContextsForSpace(currentSession, space)
-    const activeContext = activeWorkspaceContext?.space === space ? activeWorkspaceContext : null
-    const firstContext = contexts[0]
-    items.push({
-      space,
-      label: t(spaceLabelKey(space)),
-      detail: t(spaceHintKey(space)),
-      active: !!activeContext,
-      disabled: !!activeContext,
-      targetPath:
-        toOptional(activeContext?.rootPath) ??
-        toOptional(firstContext?.rootPath) ??
-        toOptional(workspace.activeRootEntry?.path),
-      targetContextId: toOptional(activeContext?.id ?? firstContext?.id),
-    })
-  }
-  return items
+  ]
+  return items.filter((item) => visibleSpaceSet.has(item.space))
 }
 
 export function resolveChatSpaceSwitcherMenuActions({
@@ -313,8 +273,7 @@ export function resolveChatSpaceSwitcherMenuActions({
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherMenuAction[] {
   const enterableSpaceSet = new Set(enterableSpaces)
-  const visibleSpaces = listVisibleSpaceKinds(currentSession, enterableSpaces)
-  const visibleSpaceSet = new Set(visibleSpaces)
+  const visibleSpaceSet = resolveVisibleSpaceKinds(currentSession, enterableSpaces)
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
   const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
@@ -409,35 +368,5 @@ export function resolveChatSpaceSwitcherMenuActions({
       active: false,
       disabled: workspace.isMutating,
     })
-  for (const space of visibleSpaces) {
-    if (BaseWorkspaceSpaceKinds.has(space)) continue
-    if (!isRootBoundSpace(space)) continue
-    listWorkspaceContextsForSpace(currentSession, space).forEach((context) => {
-      const active = context.id === activeMemberSessionId
-      actions.push({
-        kind: 'project-root',
-        space,
-        label: getWorkspaceContextLabel(
-          context,
-          context.rootPath ? getWorkspaceLabel(context.rootPath) : t(spaceLabelKey(space))
-        ),
-        detail: t(spaceHintKey(space)),
-        active,
-        disabled: active,
-        targetPath: toOptional(context.rootPath),
-        targetContextId: context.id,
-      })
-    })
-    if (enterableSpaceSet.has(space) && hasWorkspaceSpaceToolScope(space, 'engine')) {
-      actions.push({
-        kind: 'add-engine',
-        space,
-        label: t('workspace.add'),
-        detail: t('workspace.add'),
-        active: false,
-        disabled: workspace.isMutating,
-      })
-    }
-  }
   return actions
 }

@@ -18,18 +18,11 @@ import {
   renderDesktopModTopBarStatus,
   renderDesktopModWorkspaceSetupPlaceholder,
 } from '@mods/rendererCatalog'
-import {
-  renderAgentEngineTopBarStatus,
-  renderAgentEngineWorkspaceCreationDialog,
-} from '@agent-engines/renderer/contribution'
-import { useAvailableAgentEnginePluginContributions } from '@agent-engines/renderer/hooks/useAvailableAgentEnginePluginContributions'
 import { isFunction, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-
-import type { AgentEngineId } from '@velaros/ipc'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
@@ -128,9 +121,6 @@ function MainApp(): ReactElement {
   // 外壳因此不再内联读任何一个运行开关，也不认识任何具体门控空间。
   const enterableSpaces = useEnterableWorkspaceSpaces()
   const browserWorkspaceAvailable = enterableSpaces.includes(WorkspaceSpaceKind.Browser)
-  const engineContributions = useAvailableAgentEnginePluginContributions()
-  const [engineSetupRequest, setEngineSetupRequest] =
-    useState<Nullable<{ engineId: AgentEngineId; folderId: string }>>(null)
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
@@ -140,7 +130,6 @@ function MainApp(): ReactElement {
     ensureSessionKind,
     selectOrCreateActiveSessionBrowserWorkspaceContext,
     startNewChat,
-    startNewEngineFolder,
     startNewFolder,
   } = chatShellActions
   const page = getPageIdFromPath(location.pathname)
@@ -250,9 +239,6 @@ function MainApp(): ReactElement {
     },
     [addWorkspaceToFolder, enterableSpaces, startNewChat, startNewFolder]
   )
-  const launchEngineWorkspace = useCallback((engineId: AgentEngineId): void => {
-    setEngineSetupRequest({ engineId, folderId: '' })
-  }, [])
   const bindActiveProjectWorkspaceFolder = useCallback(
     async (projectRef: string, source: OnboardingProjectSource): Promise<void> => {
       const folderId = chatShellSession.currentSessionFolderId
@@ -301,38 +287,6 @@ function MainApp(): ReactElement {
     },
     [addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
   )
-  /**
-   * 新建一个外部 agent 工作区。
-   *
-   * 判决（2026-08-07）：**优先加进当前对话**，没有当前对话才新建一条。上一版无条件走
-   * `startNewEngineFolder`，于是用户在某个文件夹里点「+」，侧边栏却冒出一个新文件夹——绑定当时
-   * 挂在 folder 上，除了新建没有第二条路。绑定下沉到工作区之后这条路就通了。
-   *
-   * `projectRef` 传的就是引擎的工作目录：engine 空间是 root 绑定空间，不传会再弹一次选目录。
-   */
-  const createEngineWorkspace = useCallback(
-    async (workspaceRoot: string): Promise<void> => {
-      if (!engineSetupRequest) throw new AppError('UNAVAILABLE', '开发引擎插件当前不可用。')
-      const { engineId } = engineSetupRequest
-      // 目标 folder：侧边栏点的是哪一条就加进哪一条；顶栏「+」没指定就用当前对话。
-      const folderId = engineSetupRequest.folderId || chatShellSession.currentSessionFolderId
-      if (folderId) {
-        const added = await addWorkspaceToFolder(folderId, WorkspaceSpaceKind.Engine, {
-          forceNew: true,
-          projectRef: workspaceRoot,
-          engineBinding: { kind: 'engine', engineId, workspaceRoot },
-        })
-        if (added) return
-      }
-      await startNewEngineFolder(engineId, workspaceRoot)
-    },
-    [
-      addWorkspaceToFolder,
-      chatShellSession.currentSessionFolderId,
-      engineSetupRequest,
-      startNewEngineFolder,
-    ]
-  )
   const closeBrowserStartPage = useCallback((): void => {
     setBrowserStartPageActive(false)
     setBrowserLayoutActive(false)
@@ -342,16 +296,6 @@ function MainApp(): ReactElement {
     // 侧边栏展开状态属于用户偏好；浏览器布局装载/卸载不能替用户改写它。
     setBrowserLayoutActive(active)
   }, [])
-
-  useEffect(() => {
-    // 关门只收「新建入口」，**不动已打开的会话**：启用门是可用性门，fail 方向是数据可见、
-    // 能力拒绝（design-principles §7）。此处曾把用户从引擎会话上强行拽走（startNewChat），
-    // 配合列表过滤后净效果是「我的对话没了」——磁盘上完好、界面上既看不到也删不掉。
-    // 现在留在原地：转录照读，输入区由 composer 的门关提示禁用并指向开关。
-    if (!engineSetupRequest) return
-    if (engineContributions.some((entry) => entry.engineId === engineSetupRequest.engineId)) return
-    setEngineSetupRequest(null)
-  }, [engineContributions, engineSetupRequest])
 
   useEffect(() => {
     if (previousPageTransitionSignalRef.current === pageTransitionSignal) return
@@ -476,19 +420,13 @@ function MainApp(): ReactElement {
       {chatTopBarActions}
     </>
   )
-  // 引擎可用状态挂在顶栏左上角，与右侧按钮同一行；非引擎会话时组件自己回 null。
+  // 空间的运行状态挂在顶栏左上角，与右侧按钮同一行；没有可报的状态时组件自己回 null。
   const chatTopBarStatus = optionalWhen(
     isBrowserLayoutCapablePage && !!chatTopBarSession,
-    <>
-      {renderDesktopModTopBarStatus({
-        sessionId: chatShellSession.currentSessionId,
-        space: chatShellSession.currentSessionSpace,
-      })}
-      {renderAgentEngineTopBarStatus({
-        sessionId: chatShellSession.currentSessionId,
-        space: chatShellSession.currentSessionSpace,
-      })}
-    </>
+    renderDesktopModTopBarStatus({
+      sessionId: chatShellSession.currentSessionId,
+      space: chatShellSession.currentSessionSpace,
+    })
   )
   const appHeader = (
     <div className={styles.appHeaderLayer}>
@@ -533,9 +471,6 @@ function MainApp(): ReactElement {
               collapsed: sidebarCollapsed,
               onToggleSidebar: toggleSidebar,
               onShowBrowserStartPage: showBrowserStartPage,
-              onRequestEngineWorkspace: (folderId: string, engineId: AgentEngineId): void => {
-                setEngineSetupRequest({ folderId, engineId })
-              },
             }}
           />
         }
@@ -549,10 +484,7 @@ function MainApp(): ReactElement {
               onOpenFolder: openPendingProjectWorkspaceFolder,
             })
           ) : !chatShellSession.hasConversation && isChatPage ? (
-            <ChatEmptyPlaceholder
-              onLaunchWorkspace={launchWorkspace}
-              onLaunchEngine={launchEngineWorkspace}
-            />
+            <ChatEmptyPlaceholder onLaunchWorkspace={launchWorkspace} />
           ) : (
             <Routes>
               <Route path="/" element={<Navigate to={DefaultPagePath} replace />} />
@@ -586,12 +518,6 @@ function MainApp(): ReactElement {
         <TourHost />
         <DynamicGuideHost />
       </RenderErrorBoundary>
-      {renderAgentEngineWorkspaceCreationDialog({
-        engineId: engineSetupRequest?.engineId ?? 'codex',
-        open: !!engineSetupRequest,
-        onOpenChange: (open) => !open && setEngineSetupRequest(null),
-        onConfirm: createEngineWorkspace,
-      })}
     </>
   )
 }

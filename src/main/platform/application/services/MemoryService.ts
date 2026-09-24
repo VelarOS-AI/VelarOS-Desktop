@@ -14,7 +14,7 @@ import type { ConversationMemory } from '../../domain/types/ConversationTypes'
  * 每轮开始时看到这个作用域的索引。
  *
  * 作用域由 Desktop 定：项目会话按项目根的真实路径各一份（`project:<路径>`），系统会话共用一份（`system`）；
- * 浏览器与外部引擎的会话不接记忆。设置里关掉记忆时一轮都不接，已有的记忆留在盘上。
+ * 浏览器会话不接记忆。设置里关掉记忆时一轮都不接，已有的记忆留在盘上。
  */
 export interface MemoryServiceApi {
   /** 这一轮运行接的记忆；关了记忆、或这个空间不用记忆时为 undefined。 */

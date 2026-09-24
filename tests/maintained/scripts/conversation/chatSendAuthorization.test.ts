@@ -64,7 +64,6 @@ function fixture() {
   }
   const folders = { folders: [{ memberSessionIds: [payload.sessionId] }] }
   const runtime = {
-    kind: 'conversation',
     submit(_win: unknown, request: unknown) {
       assert.equal(request, payload)
       submissions += 1
@@ -74,7 +73,7 @@ function fixture() {
   }
   const context = {
     folderRegistryStore: { load: async () => folders },
-    options: { execution: { resolve: async () => runtime } },
+    conversationRuntime: { resolve: () => runtime },
     recordHookEvent: (...args: unknown[]) => events.push(args),
     log: { error: (...args: unknown[]) => errors.push(args) },
   }
@@ -84,41 +83,31 @@ function fixture() {
   }
 }
 
-for (const waitAt of ['folder', 'binding'] as const) {
-  void test(`ChatService rejects a previous login lease after ${waitAt} lookup awaits`, async () => {
-    const f = fixture()
-    const entered = deferred<void>()
-    const resume = deferred<void>()
-    if (waitAt === 'folder') {
-      f.context.folderRegistryStore.load = async () => {
-        entered.resolve()
-        await resume.promise
-        return f.folders
-      }
-    } else {
-      f.context.options.execution.resolve = async () => {
-        entered.resolve()
-        await resume.promise
-        return f.runtime
-      }
-    }
-    let confirmed = false
-    const sending = handleSend.call(f.context, {}, f.payload, f.authorization, () => { confirmed = true })
-    await entered.promise
-    f.access.setAuthenticated(false)
-    f.access.setAuthenticated(true)
-    // 新登录本身可用，但已跨过注销边界的本次请求不能被复活。
-    assert.doesNotThrow(() => f.access.createLease().assertCurrent())
-    const rejected = assert.rejects(sending, (error: unknown) =>
-      error instanceof AppError && (error as { code: string }).code === 'AUTH'
-    )
-    resume.resolve()
-    await rejected
-    assert.equal(f.submissions(), 0)
-    assert.equal(confirmed, false)
-    assert.deepEqual(f.events, [])
-  })
-}
+void test('ChatService rejects a previous login lease after the folder lookup awaits', async () => {
+  const f = fixture()
+  const entered = deferred<void>()
+  const resume = deferred<void>()
+  f.context.folderRegistryStore.load = async () => {
+    entered.resolve()
+    await resume.promise
+    return f.folders
+  }
+  let confirmed = false
+  const sending = handleSend.call(f.context, {}, f.payload, f.authorization, () => { confirmed = true })
+  await entered.promise
+  f.access.setAuthenticated(false)
+  f.access.setAuthenticated(true)
+  // 新登录本身可用，但已跨过注销边界的本次请求不能被复活。
+  assert.doesNotThrow(() => f.access.createLease().assertCurrent())
+  const rejected = assert.rejects(sending, (error: unknown) =>
+    error instanceof AppError && (error as { code: string }).code === 'AUTH'
+  )
+  resume.resolve()
+  await rejected
+  assert.equal(f.submissions(), 0)
+  assert.equal(confirmed, false)
+  assert.deepEqual(f.events, [])
+})
 
 void test('ChatService preserves admission and completion receipts for the current login lease', async () => {
   const f = fixture()

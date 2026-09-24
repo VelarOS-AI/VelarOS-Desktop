@@ -89,7 +89,7 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
         : this.options.sessionAccess.createLease())
     explicitAuthorization?.assertCurrent()
     const commandId = identity.id ?? randomUUID()
-    const parsed = parseHookCommand(input, this.options.policy)
+    const parsed = parseHookCommand(input)
     if (!parsed.ok) {
       const validationError = parsed.error
       this.recordCommandEvent('command.received', identity, commandId)
@@ -187,23 +187,14 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
     })
     if (availability.available) return null
 
-    const remedy = availability.remedy
     return {
       availability,
       error: {
         code: 'SPACE_UNAVAILABLE',
         message: [
-          `space "${availability.space}" is not usable right now: ${availability.reason ?? 'gated'}`,
-          remedy ? `Enable it: ${remedy.command}` : null,
-          // 界面轴缺席 = 这道门在出厂形态下**没有**可达的界面入口（见 SpaceRuntimeGateRemedy）。
-          // 这一行随之整条不出现，而不是打印一个 null 让调用方去导航一条死路。
-          remedy?.settingsPath && remedy.settingsCommand
-            ? `Or in the UI: ${remedy.settingsPath} (${remedy.settingsCommand})`
-            : null,
+          `space "${availability.space}" is not usable right now: ${availability.reason}`,
           'Sending anyway would create a session that looks fine and never actually runs.',
-        ]
-          .filter((line) => !!line)
-          .join('\n'),
+        ].join('\n'),
       },
     }
   }

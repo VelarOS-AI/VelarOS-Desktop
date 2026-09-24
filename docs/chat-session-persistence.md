@@ -53,10 +53,11 @@ storage/chat/
 
 `folders.json`（`ChatFolderRegistryStore.ts`，schema v1）是 folder 的唯一落盘真值：`title` /
 `titleManuallyEdited` / `isPinned` / `sidebarOrder` / `archivedAt` / `archivedMembers` /
-`memberExecutionBindings` / `memberSessionIds` / `activeMemberSessionId`，加顶层 `activeFolderId`。
+`memberSessionIds` / `activeMemberSessionId`，加顶层 `activeFolderId`。
 成员会话的 `manifest.json` 只保存会话内容与元数据；folder 改动只重写注册表。
-展示读取遇到文件缺失或损坏时返回 `null`；不可读和解析错误会报告诊断。执行路由与保存使用严格读取，
-权威注册表不可读、损坏或包含非法绑定时拒绝继续，防止误派到其他执行体或覆盖原文件。
+读取遇到文件缺失、不可读或损坏时返回 `null`，后两种记一条诊断；保存只校验待写快照（结构合法、
+同一成员只归一个 folder），不回读旧文件。外部引擎下线前写下的 `executionBinding` /
+`memberExecutionBindings` 字段读时忽略，不做文件迁移。
 
 首屏活跃会话也由注册表给出：`loadActiveMemberSessionId()` 从 `activeFolderId` 找到活跃 folder，跳过
 `archivedMembers` 里的成员，返回可见的活跃成员 sessionId；活跃 folder 不可用时按顺序找第一个未归档
@@ -88,15 +89,14 @@ folder 的第一个可见成员。
 
 ### 门关着不等于数据消失
 
-空间的运行启用门（`SpaceDescriptor.runtimeGate`，如「开发引擎」开关）是**可用性门**，fail 方向
-是数据可见、能力拒绝（[design-principles.md §7](./design-principles.md)）。停用只收两件事：产品入口
-里不再出现该空间（`listEnterableSpaces`），以及主进程拒绝执行。**已存在的 folder 照常出现在侧边栏与
-归档页**，只多带一条 `SidebarFolderGroup.runtimeGate` 裁决供卡片打 disabled 徽标并引用
-`SpaceRuntimeGateRemedy.settingsPath` 指路；会话打开后是只读转录（输入区由 composer 的门关提示禁用）。
+空间的运行门（`SpaceDescriptor.runtimeGate`，目前只有还没接回当前 Platform 的浏览器空间挂着它）是
+**可用性门**，fail 方向是数据可见、能力拒绝（[design-principles.md §7](./design-principles.md)）。门关着
+只收两件事：产品入口里不再出现该空间（`listEnterableSpaces`），以及 headless 新建被网关判
+`SPACE_UNAVAILABLE`。**已存在的 folder 照常出现在侧边栏与归档页**，只在对应成员上多带一条
+`runtimeGate` 裁决供卡片打 disabled 徽标并说明暂不可用。
 
-> **修掉的旧行为**：会话列表切片曾按开关把带 `executionBinding` 的 folder 整个滤掉，而侧边栏与归档页
-> 读的是同一份被过滤的列表——关掉开关后磁盘上完好的会话在界面上既看不到也删不掉；App 外壳还有一个
-> effect 会把用户从引擎会话上强行拽到新会话。两者都已删除。回归电池：
+> **修掉的旧行为**：会话列表切片曾按开关把门关着的 folder 整个滤掉，而侧边栏与归档页读的是同一份被
+> 过滤的列表——关掉开关后磁盘上完好的会话在界面上既看不到也删不掉。回归电池：
 > `tests/maintained/src/renderer/hooks/chat/spaceRuntimeGateVisibility.test.ts`。
 
 ### 三分区是物理隔离，不是规则隔离

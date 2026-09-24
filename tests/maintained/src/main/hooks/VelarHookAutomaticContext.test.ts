@@ -8,12 +8,10 @@ import { type HookCommandPolicy } from '@main/platform/domain/types/HooksTypes'
 import type { VelarHookCommand, VelarHookEvent } from '@velaros/ipc'
 
 const policy: HookCommandPolicy = {
-  engineIds: ['codex', 'claude-code'],
   spaces: [
-    { id: 'system', binding: 'none', externalEngine: false },
-    { id: 'project', binding: 'root', externalEngine: false },
-    { id: 'engine', binding: 'root', externalEngine: true },
-    { id: 'browser', binding: 'site', externalEngine: false },
+    { id: 'system', binding: 'none' },
+    { id: 'project', binding: 'root' },
+    { id: 'browser', binding: 'site' },
   ],
 }
 
@@ -60,7 +58,6 @@ function fixture(overrides: Partial<VelarHookCommandAdapters> = {}) {
       available: true,
       reasonCode: null,
       reason: null,
-      remedy: null,
     }),
     ...overrides,
   }
@@ -134,15 +131,14 @@ void test('unknown and malformed commands cannot enter adapters', async () => {
   assert.equal(f.commands.length, 0)
 })
 
-void test('engine members can join a folder; existing members retain their authoritative binding', async () => {
+void test('new project members can join a folder; existing members keep their own binding', async () => {
   const f = fixture()
   const created = await f.gateway.execute({
     kind: 'send_task',
     sessionId: 'new',
     folderId: 'folder',
     message: 'work',
-    space: 'engine',
-    engineId: 'codex',
+    space: 'project',
     workspaceRoot: '/project',
   })
   assert.equal(created.ok, true)
@@ -154,24 +150,23 @@ void test('engine members can join a folder; existing members retain their autho
     kind: 'send_task',
     sessionId: 'new',
     message: 'work',
-    space: 'engine',
+    space: 'project',
   })
   assert.equal(missing.error?.code, 'INVALID_WORKSPACE_ROOT')
-  const noEngine = await f.gateway.execute({
+  const unknown = await f.gateway.execute({
     kind: 'send_task',
     sessionId: 'new',
     message: 'work',
     space: 'engine',
-    workspaceRoot: '/project',
   })
-  assert.equal(noEngine.error?.code, 'INVALID_ENGINE')
+  assert.equal(unknown.error?.code, 'INVALID_COMMAND')
   assert.equal(
     (
       await f.gateway.execute({
         kind: 'send_task',
         sessionId: 'folder',
         message: 'continue',
-        space: 'engine',
+        space: 'project',
       })
     ).ok,
     true
@@ -182,11 +177,10 @@ void test('engine members can join a folder; existing members retain their autho
 void test('plugin writes require enabled and closed runtime gates return actionable rejection', async () => {
   const f = fixture({
     resolveSendTargetSpaceAvailability: async () => ({
-      space: 'engine',
+      space: 'browser',
       available: false,
-      reasonCode: 'runtime-flag-disabled',
-      reason: 'disabled',
-      remedy: null,
+      reasonCode: 'mod-disconnected',
+      reason: 'not connected',
     }),
   })
   assert.equal(
@@ -268,7 +262,7 @@ for (const stage of ['resolveSessionId', 'resolveSendTargetSpaceAvailability'] a
         await release.promise
         return stage === 'resolveSessionId'
           ? { sessionId: 'member', found: true }
-          : { space: 'system', available: true, reasonCode: null, reason: null, remedy: null }
+          : { space: 'system', available: true, reasonCode: null, reason: null }
       },
     } as Partial<VelarHookCommandAdapters>)
     const pending = f.gateway.execute({ kind: 'send_task', sessionId: 'member', message: 'work' })

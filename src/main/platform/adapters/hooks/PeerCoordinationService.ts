@@ -119,7 +119,6 @@ export class PeerCoordinationService implements PeerCoordinationApi {
       folderId: context.folderId,
       workspaceRoot: self.workspaceRoot,
       space: self.space,
-      executionBinding: self.executionBinding,
     })
     const decision = await input.requestApproval({
       title: '新开一条协作会话？',
@@ -152,7 +151,6 @@ export class PeerCoordinationService implements PeerCoordinationApi {
           folderId: current.folderId,
           workspaceRoot: member.workspaceRoot,
           space: member.space,
-          executionBinding: member.executionBinding,
         })
     ) {
       throw new AppError(
@@ -164,8 +162,7 @@ export class PeerCoordinationService implements PeerCoordinationApi {
     this.effects.send(window, authorization, IpcChannel.Chat_HookSendTask, {
       sessionId,
       folderId: current.folderId,
-      workspaceRoot: toOptional(member.executionBinding?.workspaceRoot ?? member.workspaceRoot),
-      engineId: toOptional(member.executionBinding?.engineId),
+      workspaceRoot: toOptional(member.workspaceRoot),
       space: isWorkspaceSpaceKind(member.space) ? member.space : undefined,
       messageId: `peer-spawn:${randomUUID()}`,
       timestamp: Date.now(),

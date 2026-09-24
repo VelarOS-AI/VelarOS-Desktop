@@ -16,14 +16,13 @@
  * 别把 `ChatSessionPaneCapabilities` 摊平成扁平总线（那正是 `UseChatReturn` 51 成员的老路，§4.1）。
  */
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
-import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 import type { BrowserScreenshotDisplayMode } from '@mods/browser/renderer/components/chat/BrowserScreenshotGroup'
 import type {
   ChatSuggestionItem,
   UserActionCard,
   UserActionCardResult,
 } from '@velaros/ipc/protocol'
-import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
+import { optionalWhen } from '@velaros-ai/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type {
   ChatConversationPaneProps,
@@ -153,17 +152,11 @@ export function ChatSessionPaneSurface({
   // 不要在 transcript 绘制后再 lazy/双 RAF 挂载：workspace chrome 的 Suspense 切换会重挂
   // ChatPane，进而重跑延迟流程，并在 dev 下形成数秒 composer 模块瀑布。
   // pass-5：ChatComposer 不再硬编上下文用量指示器（读会话运行态，宿主耦合），改由宿主经插槽注入。
-  //
-  // 外部引擎会话**整格不注入**：这个仪表是 Velar 会话最近一次模型请求的上下文占用，引擎自管上下文，
-  // Velar 侧没有它的请求计量。
-  const engineBinding = useSessionEngineBinding(sessionId)
   const composerControlWithChrome: ChatComposerControl = {
     ...composerControl,
     slots: {
       ...composerControl.slots,
-      contextUsageIndicator: optionalWhenLazy(!isPresent(engineBinding), () => (
-        <ChatContextUsageIndicator variant="icon" />
-      )),
+      contextUsageIndicator: <ChatContextUsageIndicator variant="icon" />,
     },
   }
   const composer = <ChatSurfaceComposer control={composerControlWithChrome} variant={variant} />

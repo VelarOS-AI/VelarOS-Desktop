@@ -184,7 +184,6 @@ export function SidebarSessionSearchDialog({
                     >
                       <WorkspaceSpaceStatusIcon
                         space={session?.workspaceSpace ?? WorkspaceSpaceKind.Project}
-                        engineId={session?.engineId}
                         running={!!session?.isStreaming}
                       />
                       <span className={styles.sessionSearchResultContent}>
@@ -237,7 +236,6 @@ export function SidebarSessionSearchDialog({
                     >
                       <WorkspaceSpaceStatusIcon
                         space={session.workspaceSpace}
-                        engineId={session.engineId}
                         running={session.isStreaming}
                       />
                       <span className={styles.sessionSearchResultContent}>

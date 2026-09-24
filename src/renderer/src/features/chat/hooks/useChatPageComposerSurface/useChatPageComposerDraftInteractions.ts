@@ -8,8 +8,6 @@ import type {
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 
-import type { AgentEngineTurnOverrides } from '@velaros/ipc'
-
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
@@ -75,7 +73,6 @@ interface SubmitComposerDraftFn {
     promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     planMode: boolean
-    engineOverrides?: AgentEngineTurnOverrides
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
     agentSurfaceId?: LooseOptional<AgentSurfaceId>
     surfaceContextBlock?: LooseOptional<string>
@@ -93,15 +90,6 @@ interface UseChatPageComposerDraftInteractionsParams {
   developerContext?: LooseOptional<AgentDeveloperContext>
   queuedComposerDrafts: QueuedComposerDraftsLike
   resolvePromptFeatures: (features: readonly ChatPromptFeatureId[]) => ChatPromptFeatureId[]
-  /**
-   * 本轮引擎覆盖项。**由装配层按引擎目录钳制后给出**，这里不碰草稿里的原始选择——
-   * 交互层不该知道「哪些格是引擎的、取值域是什么」，否则钳制逻辑会在这里长出第二份。
-   * 非引擎会话恒回 undefined（payload 整格缺席）。
-   */
-  resolveEngineTurnOverrides: (
-    goalMode: boolean,
-    planMode: boolean
-  ) => AgentEngineTurnOverrides | undefined
   submitComposerDraft: SubmitComposerDraftFn
   queuedDraftContextBridge: QueuedDraftContextBridge
   onPendingPreflightDecision?: (input: string) => void
@@ -125,7 +113,6 @@ export function createChatPageComposerDraftInteractions({
   developerContext = null,
   queuedComposerDrafts,
   resolvePromptFeatures,
-  resolveEngineTurnOverrides,
   submitComposerDraft,
   queuedDraftContextBridge,
   onPendingPreflightDecision,
@@ -191,10 +178,6 @@ export function createChatPageComposerDraftInteractions({
         promptFeatures: resolvePromptFeatures(draft.promptFeatures),
         goalMode: draft.goalMode,
         planMode: draft.planMode,
-        // 引擎覆盖项：模型 / 推理档 / 闭集档是**会话级设置**（不随单条消息走），目标模式是
-        // 本条消息的档。目标模式还会过一次 preflight，最终生效值在 sendMessage 侧统一覆盖，
-        // 因此这里带的是草稿值（见 useChatExecutionSendMessage 的 engineOverrides 装配）。
-        engineOverrides: resolveEngineTurnOverrides(draft.goalMode, draft.planMode),
         agentSurfaceId:
           queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
         surfaceContextBlock:
@@ -251,7 +234,6 @@ export function createChatPageComposerDraftInteractions({
         promptFeatures: resolvePromptFeatures(item.promptFeatures),
         goalMode: item.goalMode,
         planMode: item.planMode,
-        engineOverrides: resolveEngineTurnOverrides(item.goalMode, item.planMode),
         agentSurfaceId: item.agentSurfaceId,
         surfaceContextBlock: item.surfaceContextBlock,
         developerContext: item.developerContext,

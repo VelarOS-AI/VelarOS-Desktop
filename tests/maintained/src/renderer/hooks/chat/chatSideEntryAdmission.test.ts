@@ -208,19 +208,17 @@ test('Widget rejection and throws retain the original task input and its selecte
   }
 })
 
-test('Widget clicks while awaiting interaction stay paused; native after-current input can drain later', async () => {
-  for (const delivery of ['paused', 'after-current'] as const) {
-    const f = widgetFixture()
-    let sent = 0
-    const submit = async () => {
-      sent++
-      return true
-    }
-    await submitWidgetPrompt({ ...f, delivery, submit })
-    assert.equal(sent, 0)
-    await f.store.drain('original', { busy: false, paused: false }, submit)
-    assert.equal(sent, delivery === 'paused' ? 0 : 1)
+test('Widget clicks while awaiting interaction stay paused', async () => {
+  const f = widgetFixture()
+  let sent = 0
+  const submit = async () => {
+    sent++
+    return true
   }
+  await submitWidgetPrompt({ ...f, delivery: 'paused', submit })
+  assert.equal(sent, 0)
+  await f.store.drain('original', { busy: false, paused: false }, submit)
+  assert.equal(sent, 0)
 })
 
 test('Widget in-flight receipt cannot recreate a deleted task queue', async () => {
@@ -335,49 +333,33 @@ test('Hook confirmation resume settles the observed card; duplicate and stale no
   assert.equal(getChatState().sessions[0]?.runtime.awaitingConfirmationId, 'new-card')
 })
 
-test('Hook persists an engine binding for a new member in an existing folder before preparation', async (t) => {
+test('Hook persists a new member of an existing folder before preparation', async (t) => {
   const original = {
-    saveFolderRegistrySync: rendererIpc.chat.saveFolderRegistrySync,
     saveSessionState: rendererIpc.chat.saveSessionState,
     saveFolderRegistry: rendererIpc.chat.saveFolderRegistry,
   }
   t.after(() => Object.assign(rendererIpc.chat, original))
   const calls: string[] = []
   rendererIpc.chat.saveSessionState = async () => Result.ok(undefined)
-  rendererIpc.chat.saveFolderRegistry = async () => {
-    calls.push('async-registry')
-    return Result.ok(undefined)
-  }
-  rendererIpc.chat.saveFolderRegistrySync = (request) => {
-    calls.push('binding-persisted')
-    assert.equal(request.snapshot.folders.length, 1)
-    assert.deepEqual(request.snapshot.folders[0]?.memberExecutionBindings, [
-      {
-        memberSessionId: 'new-engine',
-        kind: 'engine',
-        engineId: 'codex',
-        workspaceRoot: '/workspace',
-      },
-    ])
+  rendererIpc.chat.saveFolderRegistry = async (request) => {
+    calls.push('registry-persisted')
+    assert.equal(request.snapshot.folders[0]?.activeMemberSessionId, 'new-member')
     return Result.ok(undefined)
   }
   const f = hookFixture({
     prepareWorkspace: async () => {
       calls.push('prepare')
-      assert.deepEqual(calls, ['binding-persisted', 'prepare'])
+      assert.deepEqual(calls, ['registry-persisted', 'prepare'])
     },
   })
   const folder = getChatState().folders[0]!
   await f.send({
     ...f.event,
-    sessionId: 'new-engine',
+    sessionId: 'new-member',
     folderId: folder.id,
-    space: 'engine',
-    engineId: 'codex',
+    space: 'project',
     workspaceRoot: '/workspace',
   })
-  const current = getChatState().folders[0]!
-  assert.deepEqual(current.memberSessionIds, [f.session.id, 'new-engine'])
-  assert.equal(current.memberExecutionBindings[0]?.memberSessionId, 'new-engine')
+  assert.deepEqual(getChatState().folders[0]!.memberSessionIds, [f.session.id, 'new-member'])
   assert.equal(f.calls.includes('admit'), true)
 })

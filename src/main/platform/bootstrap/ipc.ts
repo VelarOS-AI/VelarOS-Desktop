@@ -5,8 +5,6 @@ import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
 import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
 import { createBackgroundTasksIpc } from '../adapters/ipc/BackgroundTasksIpc'
 import { createMemoryIpc } from '../adapters/ipc/MemoryIpc'
-import { AgentEngineIpc } from '@agent-engines/main/runtime/Ipc'
-import { findAgentEnginePluginContribution } from '@agent-engines/shared/pluginContributions'
 import { createCloudAccountIpc } from '../adapters/ipc/CloudAccountIpc'
 import { ChatIpc } from '../adapters/ipc/ChatIpc'
 import { createConfigIpc } from '../adapters/ipc/ConfigIpc'
@@ -58,17 +56,6 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       ),
       createDesktopPermissionIpc(assemblePermissions(services.configService)),
       new ChatIpc(services.chatService, services.hookBridge, services.hookTaskDelivery),
-      new AgentEngineIpc(services.engineSessionService, (engineId) => {
-        const contribution = findAgentEnginePluginContribution(engineId)
-        return Boolean(
-          contribution &&
-          services.appResourcePluginService
-            .listCatalog()
-            .plugins.some(
-              (plugin) => plugin.id === contribution.pluginId && plugin.status === 'available'
-            )
-        )
-      }),
       createVelarHooksIpc(
         services.velarHookRuntime,
         services.velarHookCommandGateway,

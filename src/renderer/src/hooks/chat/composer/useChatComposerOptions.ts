@@ -156,8 +156,8 @@ export function useChatComposerOptions({
     if (isEmpty(providerModelOptions)) return undefined
 
     return {
-      // `label` 是**菜单里模型段的段头**（组件库此前一格都没渲染它，等于死数据；引擎会话接线时
-      // 才被接上）。段头一直显示的是「模型」，所以这里给的也必须是它，不是按钮占位文案。
+      // `label` 是**菜单里模型段的段头**。段头一直显示的是「模型」，所以这里给的也必须是它，
+      // 不是按钮占位文案。
       label: t('chat.composerModelSection'),
       provider: effectiveSelection.provider,
       model: visibleModel,

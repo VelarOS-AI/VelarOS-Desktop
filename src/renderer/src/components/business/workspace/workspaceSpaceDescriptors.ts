@@ -2,7 +2,6 @@ import { isString, toNullable } from '@velaros-ai/core'
 
 import {
   buildProjectSpaceRecord,
-  type SpaceAvailability,
   type SpaceBinding,
   type SpaceDescriptor,
   spaceRegistry,
@@ -27,8 +26,6 @@ interface WorkspaceSpaceDescriptor {
   startTitleKey: MessageKey
   /** 成员绑定语义（root|site|none）——空间身份判定的查表出口。 */
   binding: SpaceBinding
-  /** 产品入口暴露档——切换器据此区分常设空间与启用后才出现的空间。 */
-  availability: SpaceAvailability
   /** 工具作用域——renderer 的产品语义分派不再反向依赖具体枚举值。 */
   toolScope: SpaceToolScope
   /**
@@ -57,10 +54,9 @@ function projectViewDescriptor(descriptor: SpaceDescriptor): WorkspaceSpaceDescr
     hintKey: toMessageKey(descriptor.text.hintKey),
     startTitleKey: toMessageKey(descriptor.text.startTitleKey),
     binding: descriptor.binding,
-    availability: descriptor.availability,
     toolScope: descriptor.toolScope,
     supportsProjectFiles: descriptor.binding === 'root',
-    supportsGoalMode: descriptor.binding !== 'none' && descriptor.toolScope !== 'engine',
+    supportsGoalMode: descriptor.binding !== 'none',
   }
 }
 
@@ -69,14 +65,6 @@ const WORKSPACE_SPACE_DESCRIPTORS: Readonly<Record<WorkspaceSpaceKind, Workspace
 
 export function getWorkspaceSpaceDescriptor(kind: WorkspaceSpaceKind): WorkspaceSpaceDescriptor {
   return WORKSPACE_SPACE_DESCRIPTORS[kind]
-}
-
-/** 该空间是否属于指定工具作用域；业务分派必须查描述符，不得反向依赖枚举值。 */
-export function hasWorkspaceSpaceToolScope(
-  kind: WorkspaceSpaceKind,
-  toolScope: SpaceToolScope
-): boolean {
-  return getWorkspaceSpaceDescriptor(kind).toolScope === toolScope
 }
 
 /** 空间绑定语义（root|site|none）——身份判定统一从这里查表。 */

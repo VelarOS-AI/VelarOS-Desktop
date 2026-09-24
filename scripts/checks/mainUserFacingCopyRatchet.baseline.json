@@ -1,17 +1,7 @@
 {
   "note": "主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/errors/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。",
-  "total": 146,
+  "total": 121,
   "files": {
-    "src/agent-engines/main/chat/EngineExecutionCoordinator.ts": 4,
-    "src/agent-engines/main/runtime/AgentEngineExtensionTools.ts": 2,
-    "src/agent-engines/main/runtime/ClaudeAgentSdkPlugin.ts": 1,
-    "src/agent-engines/main/runtime/EngineSessionLedger.ts": 3,
-    "src/agent-engines/main/runtime/EngineSessionService.ts": 3,
-    "src/agent-engines/main/runtime/EngineTurnWalStore.ts": 1,
-    "src/agent-engines/main/runtime/Ipc.ts": 1,
-    "src/agent-engines/main/runtime/dialects/claudeAgentSdk.ts": 2,
-    "src/agent-engines/main/runtime/dialects/codexAppServer.ts": 2,
-    "src/agent-engines/main/runtime/dialects/index.ts": 1,
     "src/main/platform/adapters/ipc/AppResourcePluginIpc.ts": 2,
     "src/main/platform/adapters/ipc/senderPolicy.ts": 2,
     "src/main/platform/adapters/windows/native.ts": 1,

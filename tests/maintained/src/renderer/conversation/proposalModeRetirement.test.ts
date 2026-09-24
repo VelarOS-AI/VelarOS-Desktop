@@ -53,7 +53,6 @@ void describe('retired proposal prompt feature is stripped from stored state', (
     assert.deepEqual(filterDesktopPromptFeaturesForScope([], WorkspaceSpaceKind.Browser), [
       'widget',
     ])
-    assert.deepEqual(filterDesktopPromptFeaturesForScope([], WorkspaceSpaceKind.Engine), [])
     assert.equal(DesktopPluginPromptFeatures.includes('widget'), false)
     assert.equal(DesktopPluginPromptFeatures.includes('html-artifact'), false)
     assert.equal(shouldDescribeDesktopPromptFeatureAsSelected('widget'), false)

@@ -15,7 +15,6 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 
 import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
-import { resolveSpaceRuntimeGateHint } from '@components/business/workspace/spaceRuntimeGatePresentation'
 import { useLatest, useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n'
@@ -327,7 +326,6 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
       >
         <WorkspaceSpaceStatusIcon
           space={session.workspaceSpace}
-          engineId={session.engineId}
           running={runIndicator?.tone === 'running'}
         />
         {isEditing ? (
@@ -384,7 +382,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
           className={styles.sessionRuntimeGateStatus}
           role="img"
           aria-label={t('workspace.runtimeGateDisabledBadge')}
-          title={resolveSpaceRuntimeGateHint(runtimeGate, t)}
+          title={t('workspace.runtimeGateDisconnectedHint')}
         >
           <ProhibitIcon className={styles.sessionRuntimeGateIcon} aria-hidden="true" />
         </span>

@@ -1,7 +1,6 @@
 import { type ReactElement } from 'react'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { isVelarToolFreeSpace } from '@shared/capabilities/DesktopToolSpacePolicy'
 
 import { ChatSpaceSwitcher } from './ChatSpaceSwitcher'
 import type { ChatSpaceSwitcherSessionContext } from './chatSpaceSwitcherModel'
@@ -58,7 +57,6 @@ export function ChatTopBarControls({
       <ChatTopBarOverflowMenu
         sessionId={currentSession.id}
         sessionStarted={showWorkspaceSwitcher}
-        workspaceToolsSupported={!isVelarToolFreeSpace(currentSession.space)}
         debugOpen={debugOpen}
         onToggleDebugPane={onToggleDebugPane}
       />

@@ -18,8 +18,6 @@ interface ChatTopBarOverflowMenuProps {
   sessionId: string
   /** 会话是否已经开始：没开始的会话没有指令可看。 */
   sessionStarted: boolean
-  /** 当前空间是否有 Velar 侧的工作区指令（外部引擎空间没有）。 */
-  workspaceToolsSupported: boolean
   debugOpen: boolean
   onToggleDebugPane?: (open: boolean) => void
 }
@@ -33,7 +31,6 @@ interface ChatTopBarOverflowMenuProps {
 export function ChatTopBarOverflowMenu({
   sessionId,
   sessionStarted,
-  workspaceToolsSupported,
   debugOpen,
   onToggleDebugPane,
 }: ChatTopBarOverflowMenuProps): Nullable<ReactElement> {
@@ -41,7 +38,7 @@ export function ChatTopBarOverflowMenu({
   const { debugFeaturesEnabled } = useRendererPreferences()
   const commandConsoleOpen = useChatCommandConsoleOpen()
   const [open, setOpen] = useState(false)
-  const showWorkspaceItems = sessionStarted && workspaceToolsSupported
+  const showWorkspaceItems = sessionStarted
   const showDebugItem = debugFeaturesEnabled && !!onToggleDebugPane
 
   // 命令台恒在（它不依赖会话内容，空会话也能翻历史命令），所以这里不再判「全空则不渲染」。

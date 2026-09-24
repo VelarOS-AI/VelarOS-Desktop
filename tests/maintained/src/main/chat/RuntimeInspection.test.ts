@@ -16,8 +16,6 @@ const idle: SessionExecutionStatus = {
 
 function fixture() {
   const port: SessionExecutionPort = {
-    kind: 'agent',
-    capabilities: { guidance: true, contextGovernance: true },
     submit: () => {
       throw new Error('read-only inspection must not submit')
     },
@@ -34,7 +32,7 @@ function fixture() {
   let count = 0
   const options = {
     sessions,
-    execution: { resolve: async (_id: string) => port },
+    execution: { resolve: (_id: string) => port },
     activity: (_id: string) => ({
       executionEventCount: count,
       lastExecutionEventAt: count ? 42 : null,
@@ -110,7 +108,7 @@ test('timeout includes session lookup and drains it before close completes', asy
   const lookup = Promise.withResolvers<{ sessionId: string; found: boolean }>()
   f.sessions.resolveHookMemberSessionId = () => lookup.promise
   let routed = false
-  f.options.execution.resolve = async () => {
+  f.options.execution.resolve = () => {
     routed = true
     return f.port
   }
@@ -190,7 +188,7 @@ test('authorization is rechecked after an asynchronous session lookup', async ()
     return { sessionId: 's', found: true }
   }
   let routed = false
-  f.options.execution.resolve = async () => {
+  f.options.execution.resolve = () => {
     routed = true
     return f.port
   }

@@ -48,22 +48,6 @@ const Bubble = z.object({
   showNext: z.boolean().optional(),
   placement: z.enum(['top', 'bottom', 'left', 'right', 'auto']).optional(),
 })
-const Schedule = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('interval'),
-    everyMs: NumberValue.positive(),
-    startAt: NumberValue.nullish(),
-  }),
-  z.object({ kind: z.literal('daily'), minuteOfDay: NumberValue.int().min(0).max(1439) }),
-  z.object({
-    kind: z.literal('rrule'),
-    rrule: Text,
-    timezone: Text,
-    startAt: NumberValue,
-    endAt: NumberValue.nullish(),
-    description: Text.optional(),
-  }),
-])
 const CardResult = z.object({
   cardId: Text,
   actionKind: Text.optional(),
@@ -94,10 +78,9 @@ const CommandSchemas = {
     ...Session,
     message: RequiredText,
     workspaceRoot: Text.optional(),
-    space: z.enum(['system', 'project', 'browser', 'engine']).optional(),
+    space: z.enum(['system', 'project', 'browser']).optional(),
     folderId: Text.optional(),
     browserSiteUrl: Text.optional(),
-    engineId: z.enum(['claude-code', 'codex']).optional(),
     config: Config.optional(),
     imageAttachments: z.array(ImageAttachment).optional(),
   }),
@@ -188,8 +171,7 @@ export function readHookCommandIdentity(input: unknown): HookCommandIdentity {
 
 /** HTTP 与 IPC 共用字段解析，递归固定通过校验的命令快照。 */
 export function parseHookCommand(
-  input: unknown,
-  policy: HookCommandPolicy
+  input: unknown
 ): { ok: true; command: VelarHookCommand } | { ok: false; error: HookCommandError } {
   const identity = readHookCommandIdentity(input)
   const parsed = CommandSchemas[identity.kind].safeParse(input)
@@ -204,7 +186,7 @@ export function parseHookCommand(
       },
     }
   const command = structuredClone(parsed.data)
-  const error = validateHookCommand(command, policy)
+  const error = validateHookCommand(command)
   return error ? { ok: false, error } : { ok: true, command }
 }
 
@@ -215,10 +197,7 @@ export function normalizeHookError(error: unknown): HookCommandError {
     : { code: 'HOOK_COMMAND_FAILED', message: AppError.getMessage(error) }
 }
 /** 字段间的产品约束；成员创建约束在完成寻址后校验。 */
-function validateHookCommand(
-  command: VelarHookCommand,
-  policy: HookCommandPolicy
-): Nullable<HookCommandError> {
+function validateHookCommand(command: VelarHookCommand): Nullable<HookCommandError> {
   switch (command.kind) {
     case 'plugin_op':
       if (command.op !== 'list' && !isNonBlankString(command.pluginId))
@@ -259,7 +238,7 @@ function validateHookCommand(
   }
 }
 
-/** 新成员需要完整的空间及执行体绑定；既有成员继续使用自己的权威绑定。 */
+/** 新成员需要完整的空间绑定（项目根 / 站点）；既有成员继续使用自己的绑定。 */
 export function validateHookExecutionTarget(
   command: VelarHookCommand,
   policy: HookCommandPolicy
@@ -278,15 +257,6 @@ export function validateHookExecutionTarget(
       code: 'INVALID_BROWSER_SITE',
       message: `space "${descriptor.id}" requires browserSiteUrl.`,
     }
-  if (descriptor?.externalEngine) {
-    if (!command.engineId || !policy.engineIds.includes(command.engineId))
-      return {
-        code: 'INVALID_ENGINE',
-        message: `space "${descriptor.id}" requires engineId (${policy.engineIds.join(', ')}).`,
-      }
-  } else if (command.engineId) {
-    return { code: 'INVALID_ENGINE', message: 'engineId requires an engine-backed space.' }
-  }
   return null
 }
 

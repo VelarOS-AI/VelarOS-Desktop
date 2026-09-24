@@ -1,7 +1,6 @@
 import { normalizeExecutionModes } from '@velaros/ipc/protocol'
 import type { AppLocale, ChatSendContextView } from '@velaros/ipc/protocol'
 import {
-  first,
   isBlank,
   isEmpty,
   isNumber,
@@ -404,7 +403,7 @@ export function createChatExecutionSendMessage(
       workspaceSourceRoot: effectiveWorkspaceRoot || session.workspaceSourceRoot,
     }))
 
-    // 目标模式的最终生效值算一次，Velar 侧与引擎覆盖项共用——两处各算一次必然分家。
+    // 目标模式的最终生效值只算这一次。
     const effectiveGoalMode = isSystemSpace
       ? false
       : (submission.goalMode ?? currentSession.goalMode)
@@ -434,13 +433,6 @@ export function createChatExecutionSendMessage(
         promptFeatures: effectivePromptFeatures,
         agentSurfaceId: toNullable(submission.agentSurfaceId),
         developerContext: toNullable(submission.developerContext),
-        // 外部引擎覆盖项：目标模式取**本次真正生效**的值（preflight 可能改过它），其余格
-        // 原样带过去。Velar 执行链会话里主进程整格不读，因此无需在这里判「是不是引擎会话」。
-        engineOverrides: optionalWhen(isPresent(submission.engineOverrides), {
-          ...submission.engineOverrides,
-          goalMode: effectiveGoalMode,
-          planMode: effectivePlanMode,
-        }),
       })
       updateChatSession(sessionId, (session) =>
         session.runtime.pendingSubmissionId === userMessage.id

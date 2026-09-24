@@ -183,10 +183,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     empty: 'No workspace roots are available in this session yet.',
     select: 'Select workspace',
     runtimeGateDisabledBadge: 'Disabled',
-    runtimeGateDisabledHint:
-      'This workspace is turned off: its content stays read-only. Enable it under "{path}" to continue.',
-    runtimeGateDisabledHintNoSettings:
-      'This workspace is turned off: its content stays read-only. Enable it to continue.',
     runtimeGateDisconnectedHint:
       'This workspace is not available in this version yet: its content stays read-only.',
     launchEyebrow: 'VELAROS',
@@ -215,33 +211,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     browserSite: 'Web work',
     browserSiteHint: 'Automated web tasks in the managed browser',
     browserStartTitle: 'Start a browser task',
-    engineRoot: 'Coding engines',
-    engineRootHint: 'Let ChatGPT or Claude take on this project',
-    engineStartTitle: 'Let ChatGPT or Claude do the work',
-    engineStartTitleNamed: 'Let {name} work with you',
-    engineSetupTitle: 'New {engine} workspace',
-    engineSetupDescription:
-      'Choose the only project folder this coding engine may work in. This binding cannot be changed later.',
-    enginePluginStartHint: 'Use the installed {engine} coding engine for this project',
-    engineSelectLabel: 'Execution engine',
-    engineFolderLabel: 'Project folder',
-    engineChooseFolder: 'Choose a project folder',
-    engineBindingHint:
-      'The engine and folder are fixed for this conversation. To switch either one, create a new conversation.',
-    engineCreate: 'Create workspace',
-    engineCreating: 'Creating…',
-    engineProbeChecking: 'Checking the coding engines…',
-    engineReady: '{name} is ready',
-    engineProbeFailed: '{name} is unavailable',
-    engineLoginAction: 'Sign in to {name}',
-    engineLoginHint: 'Opens your browser to authorize {name}; credentials stay with the CLI.',
-    engineLoginWaiting: 'Waiting for browser authorization…',
-    engineLoginFailed: 'Sign-in incomplete — click to retry',
-    engineLoginFailedHint:
-      '{name} sign-in did not complete (authorization cancelled, or the CLI needs an interactive terminal).',
-    engineProbeFailedHint:
-      'Confirm that the corresponding SDK plugin is installed and enabled in Settings · Plugins, then try again.',
-    engineProbeRetry: 'Check again',
     folderRegistrySaveFailed: 'Failed to save conversation folders',
     folderRegistrySaveFailedHint:
       'The disk write failed. This folder change was not applied; fix the issue and try again.',
@@ -605,21 +574,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     goalModePreflightEnabledDescription:
       'Goal mode is enabled for this task and will keep going until completion, a manual stop, or a clear blocker.',
     goalModePreflightCancel: 'Cancel',
-    // Engine sessions only: the card chrome is Velar copy; the mode name and body come from the
-    // engine's own declaration (both engines run this turn read-only).
-    engineGoalModePreflightTitle: 'Enable “{mode}”?',
-    engineGoalModePreflightEnabled: '“{mode}” enabled',
-    engineReasoningModelDefaultHint: ' (this model’s default tier)',
-    engineModelCatalogLoading: 'Reading the model catalog…',
-    engineModelCatalogUnavailable: 'Model catalog unavailable',
-    engineModelCatalogRequestFailed:
-      'Could not read the model catalog. Try again — the engine may have been turned off in Settings → System.',
-    engineComposerCapabilitiesLoading: 'Reading engine capabilities…',
-    engineComposerCapabilitiesUnavailable: 'Engine capabilities unavailable',
-    engineComposerGateClosed: 'Engine turned off',
-    engineControlUnsupported: 'This composer version cannot render that control shape yet.',
-    engineSessionDisabledNotice:
-      'Coding engines are turned off. Re-enable them in Settings → System to continue this session.',
     goalDockTitle: 'Goal',
     goalDockActionPause: 'Pause goal',
     goalDockActionContinue: 'Continue goal',
@@ -1221,10 +1175,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     bgStarted: 'Started',
   },
   errors: {
-    chat: {
-      workingNotesExternalEngine:
-        'Working notes for this session are managed by the external engine.',
-    },
     command: {
       empty: 'Enter a command.',
       denied: 'The command was rejected by the safety policy: {command}',
@@ -1288,21 +1238,9 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       someNotStopped: '{count} background tasks could not be stopped.',
       closing: 'The app is quitting. Commands can no longer run.',
     },
-    taskLifecycle: {
-      confirmationExpired:
-        'This confirmation has expired. Refresh the current request and try again.',
-      recoveryRequired:
-        'The previous execution has no confirmed outcome. Recover the session before continuing.',
-      approvalExpired: 'This approval is no longer available. Refresh and try again.',
-      contextWriteFailed: 'Task context could not be confirmed as saved. Please try again.',
-    },
     memory: {
       treeGovernanceUnavailable:
         'Tree governance is not enabled in the current memory configuration.',
-    },
-    agentEngine: {
-      pluginUnavailable:
-        'The required coding-engine plugin is not installed or enabled. Open Settings · Plugins to finish setup.',
     },
     peer: {
       notInFolder: 'This session is not part of any conversation, so it has no peer sessions.',
@@ -1331,19 +1269,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         'The mod registry has an invalid shape. Continuing with an empty registry was refused because it would wipe every installed mod. Please back up and repair {path}, then restart VelarOS.',
     },
     chatFolder: {
-      registryUnavailable:
-        'Conversation group data could not be read or is invalid. Execution and saving were stopped. Check disk access and try again.',
       snapshotInvalid: 'The folder data is invalid, so writing folders.json was refused.',
-      folderBindingImmutable:
-        "A folder's execution target cannot be changed after creation. Create a new folder to switch between Solo and an engine.",
-      memberBindingImmutable:
-        'An existing session cannot cross the Solo/engine boundary or switch engines. Create a new folder instead.',
-      workspaceRootNotDirectory:
-        'The external engine workspace must be an existing directory: {workspaceRoot}',
-      workspaceRootUnreachable:
-        'The external engine workspace does not exist or is not accessible: {workspaceRoot}',
-      workspaceRootTooBroad:
-        'The external engine workspace cannot be the filesystem root or your home directory. Please pick a specific project directory: {workspaceRoot}',
       duplicateMembership:
         'A session can belong to only one folder. Please back up and repair {path}: remove the duplicated session from the extra folder, then restart VelarOS.',
     },
@@ -1362,7 +1288,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       stopping: 'Auxiliary tasks are stopping. Please try again shortly.',
     },
     model: {
-      engineInputEmpty: 'There is no user text for this engine request.',
       auxiliaryUnavailable: 'This auxiliary task has no model configured or is turned off.',
       unsupportedProvider: 'Model provider {provider} is not supported by this version.',
     },

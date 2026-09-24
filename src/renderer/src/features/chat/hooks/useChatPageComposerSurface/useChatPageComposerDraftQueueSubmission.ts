@@ -3,12 +3,6 @@
  * 这里集中组装组合器提交路径的各个子钩子，避免页面表面层直接感知细节。
  */
 import { useEffect, useMemo, useState } from 'react'
-import {
-  buildEngineGoalModeCopy,
-  buildEngineTurnOverrides,
-  type ChatComposerEngineSession,
-  resolveEngineComposerSelection,
-} from '@agent-engines/renderer/features/chat/buildEngineComposerSurface'
 import type {
   AgentDeveloperContext,
   AgentSurfaceId,
@@ -17,7 +11,7 @@ import type {
   UserActionCardResult,
 } from '@velaros/ipc/protocol'
 import { normalizePromptFeatures } from '@velaros/ipc/protocol'
-import { isPresent, optionalWhen, toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { usePromptFeaturesEnabledBridge } from '@hooks/chat/bridges/usePromptFeaturesEnabledBridge'
@@ -81,29 +75,26 @@ function resolveChatComposerWorkspaceContextDraftScopeKey(session: { id: string 
   return session.id
 }
 
-export function useChatPageComposerDraftQueueSubmission(
-  {
-    clearPreflightNotice,
-    composerWorkspaceSpace,
-    config,
-    currentSession,
-    isModelSaving,
-    isStreaming,
-    locale,
-    lockedPromptFeatures = [],
-    providerRuntimeConfigs,
-    queuedMessages,
-    runtime,
-    sendMessage,
-    agentSurfaceId = null,
-    surfaceContextBlock,
-    developerContext = null,
-    setSessionGoalMode,
-    setSessionModelSelection,
-    validateBeforeSend,
-  }: UseChatPageComposerSurfaceParams,
-  engineSession: ChatComposerEngineSession
-): UseChatPageComposerDraftQueueSubmissionReturn {
+export function useChatPageComposerDraftQueueSubmission({
+  clearPreflightNotice,
+  composerWorkspaceSpace,
+  config,
+  currentSession,
+  isModelSaving,
+  isStreaming,
+  locale,
+  lockedPromptFeatures = [],
+  providerRuntimeConfigs,
+  queuedMessages,
+  runtime,
+  sendMessage,
+  agentSurfaceId = null,
+  surfaceContextBlock,
+  developerContext = null,
+  setSessionGoalMode,
+  setSessionModelSelection,
+  validateBeforeSend,
+}: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
   const { requestSignIn } = useCloudAccount()
   const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const composerDraftScopeKey = resolveChatComposerWorkspaceContextDraftScopeKey(currentSession)
@@ -173,25 +164,6 @@ export function useChatPageComposerDraftQueueSubmission(
     composerDraftLatest.current.setPromptFeatures(scopedFeatures)
   }, [activeWorkspaceSpace, composerDraftLatest])
 
-  // 引擎会话本轮生效的选择（模型 / 推理档 / 闭集档），按所选模型的取值域钳制过一次。
-  // 与渲染装配（buildEngineComposerSurface）**调用同一个纯函数、传同一组入参**：
-  // 显示的档必须等于真跑的档，见 resolveEngineComposerSelection 的判决。
-  //
-  // `goalMode` 只喂给 `buildEngineTurnOverrides` 自己那格（发送 payload 的逐条消息档），
-  // 不再参与 `resolveEngineComposerSelection` 的解析——三个发送入口的 goalMode 各不相同
-  // （直发用 draft.goalMode、排队草稿用它自己那条的、目标续跑恒 true），因此仍按参数传入而不缓存。
-  const resolveEngineTurnOverrides = useMemoizedFn((goalMode: boolean, planMode: boolean) =>
-    buildEngineTurnOverrides({
-      active: engineSession.active,
-      selection:
-        engineSession.capabilities.status === 'ready'
-          ? resolveEngineComposerSelection(engineSession.capabilities, draft.engineOverrides)
-          : null,
-      goalMode,
-      planMode,
-    })
-  )
-
   const setComposerGoalMode = useMemoizedFn((enabled: typeof draft.goalMode) => {
     setSessionGoalMode(enabled)
     composerDraft.setGoalMode(enabled)
@@ -216,21 +188,7 @@ export function useChatPageComposerDraftQueueSubmission(
   // 渲染正常的页面照样抛良性运行时错误,导致对话被无意义的「异步修复收尾请求」污染。
   // 现改为:渲染真损坏时只在 artifact 卡片上显示不打扰的重试提示（HtmlArtifactBlock）,由用户决定。
 
-  // 目标模式的发送前询问卡只在这条会话**真的提供**目标模式时才有意义：引擎会话按声明判
-  // （声明还没到 = 先不问），否则会弹一张「要不要开目标模式」而输入区里根本没有这个开关。
-  const isGoalModeOffered = engineSession.active
-    ? engineSession.capabilities.status === 'ready' &&
-      isPresent(engineSession.capabilities.capabilities.goalMode)
-    : true
-  // 卡上的文案与输入区开关**同一份来源**：引擎会话里 Velar 那句「不会按时间或步骤上限提前停下，
-  // 可能运行很久并消耗大量 token 和费用」是反的——两家的原生档本轮都只读。
-  const engineGoalModeCopy = buildEngineGoalModeCopy(engineSession.capabilities, locale)
-  const goalModePreflight = useGoalModePreflight({
-    enabled: isGoalModeOffered,
-    locale,
-    copy: engineGoalModeCopy,
-    scopeKey: composerDraftScopeKey,
-  })
+  const goalModePreflight = useGoalModePreflight({ locale, scopeKey: composerDraftScopeKey })
   const preflightUserActionCard = goalModePreflight.goalModePreflightCard
   const preflightDecisionMessages = useMemo(
     () =>
@@ -298,7 +256,7 @@ export function useChatPageComposerDraftQueueSubmission(
     async (input: Parameters<typeof submitComposerDraft>[0]): Promise<boolean> => {
       const submittingScope = composerDraftLatest.current.scopeId
       const submittingRunStartedAt = composerRunStartedAtLatest.current
-      if (!engineSession.active && !(await requestSignIn())) return false
+      if (!(await requestSignIn())) return false
       if (
         composerDraftLatest.current.scopeId !== submittingScope ||
         composerRunStartedAtLatest.current !== submittingRunStartedAt
@@ -321,8 +279,6 @@ export function useChatPageComposerDraftQueueSubmission(
         promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
         goalMode: true,
         planMode: draft.planMode,
-        // 目标续跑也是引擎会话的一轮：漏带覆盖项就等于这一轮悄悄回落到引擎缺省模型与推理档。
-        engineOverrides: resolveEngineTurnOverrides(true, draft.planMode),
         agentSurfaceId: toNullable(agentSurfaceId),
         surfaceContextBlock,
         developerContext,
@@ -355,9 +311,6 @@ export function useChatPageComposerDraftQueueSubmission(
       promptFeatures: resolveScopedPromptFeatures(item.promptFeatures),
       goalMode: item.goalMode,
       planMode: item.planMode,
-      // 模型 / 推理档 / 闭集档是会话级设置，取**当前**生效选择（队列条目不复制它们）；
-      // 目标模式随条目走。
-      engineOverrides: resolveEngineTurnOverrides(item.goalMode, item.planMode),
       virtualPasteReferences: item.virtualPasteReferences,
       agentSurfaceId: item.agentSurfaceId,
       surfaceContextBlock: item.surfaceContextBlock,
@@ -374,7 +327,6 @@ export function useChatPageComposerDraftQueueSubmission(
   const queuedDrafts = queuedComposerDrafts.drafts
 
   useWidgetPromptBridge((prompt) => {
-    const isGuidance = canQueueComposerDraft && !engineSession.active
     void submitWidgetPrompt({
       draft: {
         value: prompt,
@@ -390,19 +342,13 @@ export function useChatPageComposerDraftQueueSubmission(
         surfaceContextBlock: toNullable(surfaceContextBlock),
         developerContext: toNullable(developerContext),
       },
-      delivery:
-        isAwaitingInteraction || runtime.status === 'stopping'
-          ? 'paused'
-          : canQueueComposerDraft && engineSession.active
-            ? 'after-current'
-            : 'current',
+      delivery: isAwaitingInteraction || runtime.status === 'stopping' ? 'paused' : 'current',
       queue: queuedComposerDrafts,
       submit: (item) =>
         submitAuthenticatedComposerDraft({
           ...item,
           input: item.value,
-          isGuidance,
-          engineOverrides: resolveEngineTurnOverrides(item.goalMode, item.planMode),
+          isGuidance: canQueueComposerDraft,
         }),
     })
   })
@@ -411,14 +357,13 @@ export function useChatPageComposerDraftQueueSubmission(
     useChatPageComposerDraftInteractions({
       draft,
       canQueueComposerDraft,
-      canGuideCurrentTask: canQueueComposerDraft && !engineSession.active,
+      canGuideCurrentTask: canQueueComposerDraft,
       composerDraftLatest,
       surfaceContextBlock,
       developerContext,
       agentSurfaceId,
       queuedComposerDrafts,
       resolvePromptFeatures: resolveScopedPromptFeatures,
-      resolveEngineTurnOverrides,
       submitComposerDraft: submitAuthenticatedComposerDraft,
       queuedDraftContextBridge,
       onPendingPreflightDecision: showPendingPreflightDecision,

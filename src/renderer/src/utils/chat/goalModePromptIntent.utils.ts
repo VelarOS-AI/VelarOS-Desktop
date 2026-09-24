@@ -12,11 +12,9 @@ function detectGoalModePromptHint(input: string): boolean {
 export function shouldRequestGoalModePreflight({
   input,
   goalMode,
-  enabled,
 }: {
   input: string
   goalMode: boolean
-  enabled: boolean
 }): boolean {
-  return enabled && !goalMode && detectGoalModePromptHint(input)
+  return !goalMode && detectGoalModePromptHint(input)
 }

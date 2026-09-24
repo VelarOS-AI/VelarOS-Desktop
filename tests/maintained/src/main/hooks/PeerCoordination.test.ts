@@ -27,7 +27,6 @@ function fixture(t: TestContext, ready = true) {
         workspaceRoot: '/work',
         messageCount: 0,
         updatedAt: 1,
-        executionBinding: null,
       })),
     },
   ]
@@ -154,25 +153,20 @@ test('declined peer approval cannot create a member', async (t) => {
   assert.equal(f.messages.length, 0)
 })
 
-test('approved member inherits the current source workspace and engine binding', async (t) => {
+test('approved member inherits the current source workspace and space', async (t) => {
   const f = fixture(t)
-  f.folders[0]!.members[0]!.executionBinding = {
-    kind: 'engine',
-    engineId: 'codex',
-    workspaceRoot: '/engine-work',
-  }
   const result = await f.service.spawnMember(
     { ...spawnInput, requestApproval: async () => ({ approved: true, reason: null }) },
     f.authorization
   )
   assert.equal(result.approved, true)
   assert.equal(f.messages[0]?.folderId, 'folder')
-  assert.equal(f.messages[0]?.workspaceRoot, '/engine-work')
-  assert.equal(f.messages[0]?.engineId, 'codex')
+  assert.equal(f.messages[0]?.workspaceRoot, '/work')
+  assert.equal(f.messages[0]?.space, 'project')
   assert.equal(f.messages[0]?.sessionId, result.sessionId)
 })
 
-for (const change of ['folder', 'workspace', 'engine'] as const)
+for (const change of ['folder', 'workspace', 'space'] as const)
   test(`changing ${change} during approval requires a new decision`, async (t) => {
     const f = fixture(t)
     await assert.rejects(
@@ -182,12 +176,7 @@ for (const change of ['folder', 'workspace', 'engine'] as const)
           requestApproval: async () => {
             if (change === 'folder') f.folders[0]!.folderId = 'other'
             if (change === 'workspace') f.folders[0]!.members[0]!.workspaceRoot = '/different'
-            if (change === 'engine')
-              f.folders[0]!.members[0]!.executionBinding = {
-                kind: 'engine',
-                engineId: 'codex',
-                workspaceRoot: '/work',
-              }
+            if (change === 'space') f.folders[0]!.members[0]!.space = 'browser'
             return { approved: true, reason: null }
           },
         },

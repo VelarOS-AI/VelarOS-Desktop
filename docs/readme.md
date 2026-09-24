@@ -27,7 +27,6 @@
 | [mod-integration-guide.md](./mod-integration-guide.md) | 当前有哪些 Mod 接口、内外部怎样接入、能力到什么程度 |
 | [desktop-agent-mod-wiring.md](./desktop-agent-mod-wiring.md) | Desktop Host 如何装配 Mod |
 | [mod-registry-settings-organization.md](./mod-registry-settings-organization.md) | Mods 管理页、设置贡献与内部模块可见性 |
-| [agent-engines-blueprint.md](./agent-engines-blueprint.md) | 外部 Agent 引擎的 driver 契约与装配方式 |
 | [workbench-product-architecture.md](./workbench-product-architecture.md) | 独立 Workbench 与 Desktop 的产品边界 |
 
 ## Agent、上下文与状态

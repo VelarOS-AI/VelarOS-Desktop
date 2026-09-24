@@ -1,10 +1,6 @@
 import type { ToolCategoryId } from '@velaros/ipc/protocol'
 
-import {
-  getSpaceDescriptor,
-  type SpaceBinding,
-  type SpaceToolScope,
-} from './DesktopCapabilityScopeDescriptors'
+import { getSpaceDescriptor, type SpaceBinding } from './DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
 type ToolSpaceCategoryScope = 'shared' | 'system' | 'project' | 'browser' | 'virtual'
@@ -311,24 +307,6 @@ const ToolSpaceCategoryRules: Record<ToolCategoryId, ToolSpaceCategoryRule> = {
 /** Desktop 壳认识的完整工具类别目录；设置、Agent 文件和运行策略共用这一份身份集合。 */
 const AllDesktopToolCategoryIds = Object.keys(ToolSpaceCategoryRules) as ToolCategoryId[]
 
-/**
- * 类别档为**空集**的空间工具档。
- *
- * `engine` 空间的执行体是外部 agent（自带工具、自管上下文），Velar 侧一个类别都不注入——
- * 包括 `shared` 常驻档。判定入口一票否决而不是给每条规则补 `deniedIn`：后者要求每个新增类别
- * 都记得排除 engine，忘一次就是「Velar 工具零注入」这条判决的静默破口。
- *
- * 与 {@link ToolSpaceCategoryScope} 的关系：那个联合里**刻意没有** `engine` 成员——没有任何
- * 类别归 engine 所有，所以「空集」不需要一张空表来表达，只需要这道门。
- */
-const VelarToolFreeSpaceToolScopes: ReadonlySet<SpaceToolScope> = new Set<SpaceToolScope>([
-  'engine',
-])
-
-function isVelarToolFreeSpace(space: WorkspaceSpaceKind): boolean {
-  return VelarToolFreeSpaceToolScopes.has(getSpaceDescriptor(space).toolScope)
-}
-
 function getToolSpaceCategoryRule(categoryId: ToolCategoryId): ToolSpaceCategoryRule {
   return ToolSpaceCategoryRules[categoryId]
 }
@@ -345,8 +323,7 @@ function isCategoryScopeBoundToSpace(scope: ToolSpaceCategoryScope): boolean {
  * 项目类工具（文件读写、命令执行、代码索引）的真实前提是「有一个可写的项目根」，
  * 而哪些空间绑根是描述符声明的事实，因此新增绑根空间时不需要修改这张表。
  *
- * 其余档各自对齐描述符声明的工具档轴。外部引擎空间同样绑根，但两个判定入口都先过
- * 工具零注入空间的一票否决，不受本函数影响。
+ * 其余档各自对齐描述符声明的工具档轴。
  */
 function isCategoryScopeOwnedBySpace(
   scope: ToolSpaceCategoryScope,
@@ -410,8 +387,6 @@ function canUseToolCategoryInSpace(
   categoryId: ToolCategoryId,
   state: ToolSpaceRuntimeState
 ): ToolSpaceCategoryDecision {
-  if (isVelarToolFreeSpace(state.activeSpace)) return { allowed: false, reason: 'space-denied' }
-
   const rule = getToolSpaceCategoryRule(categoryId)
   if (rule.deniedIn?.includes(state.activeSpace)) return { allowed: false, reason: 'space-denied' }
   if (rule.requiresProjectRoot && !state.hasProjectWorkspace)
@@ -443,8 +418,6 @@ function isToolCategoryHiddenByWorkspaceIsolation(
   categoryId: ToolCategoryId,
   state: ToolSpaceRuntimeState
 ): boolean {
-  if (isVelarToolFreeSpace(state.activeSpace)) return true
-
   const rule = getToolSpaceCategoryRule(categoryId)
   if (
     isCategoryScopeBoundToSpace(rule.scope) &&
@@ -470,7 +443,6 @@ function isCategoryDefaultForSpace(
   space: WorkspaceSpaceKind,
   includeShared: boolean
 ): boolean {
-  if (isVelarToolFreeSpace(space)) return false
   if (rule.deniedIn?.includes(space)) return false
   if (rule.defaultIn?.includes(space)) return true
   if (includeShared && rule.scope === 'shared' && rule.tier === 'resident') return true
@@ -519,7 +491,6 @@ export {
   getToolSpaceCategoryRule,
   isProjectBundleMemberCategory,
   isToolCategoryHiddenByWorkspaceIsolation,
-  isVelarToolFreeSpace,
   ProjectBundleMemberIds,
   SharedControlCategoryIds,
   SharedControlPlaneCategoryIds,

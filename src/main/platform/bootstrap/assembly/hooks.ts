@@ -1,6 +1,4 @@
-import { ENGINE_DESCRIPTORS } from '@agent-engines/main/runtime'
 import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-import { isVelarToolFreeSpace } from '@shared/capabilities/DesktopToolSpacePolicy'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { assembleHookTransport } from './HooksAssembly'
 import { assembleHookCommands } from './hookCommands'
@@ -9,7 +7,7 @@ import type { RuntimeInspectionApi } from '../../application/services/RuntimeIns
 
 import { PeerCoordinationService } from '../../adapters/hooks/PeerCoordinationService'
 import { typedIpc } from '../../adapters/ipc'
-import type { SessionExecutionRouterApi } from '../../application/runtime/SessionExecutionRouter'
+import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
 import type { ChatService } from '../../application/services/ChatService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { HookBridgeApi } from '@main/platform/adapters/hooks/HookBridge'
@@ -26,7 +24,7 @@ import type { DesktopActions } from './RuntimeTypes'
  * loopback HTTP 服务。命令实现由 `platform/hooks` 持有，本文件连接现有业务服务与应用入口。
  */
 export function assembleHooks(deps: {
-  execution: SessionExecutionRouterApi
+  execution: SessionExecutionResolver
   velarHookRuntime: VelarHookRuntimeApi
   hookBridge: HookBridgeApi
   hookTaskDelivery: HookTaskDeliveryApi
@@ -42,7 +40,7 @@ export function assembleHooks(deps: {
   desktopActions: DesktopActions
 }) {
   const { hookBridge, hookTaskDelivery, velarHookGuideRelay } = deps
-  // 同伴面服务在装配根成型，hook 网关的外部引擎成员经 HTTP 使用它。
+  // 同伴面服务在装配根成型，外部 AI 客户端经 hook 网关的 HTTP 使用它。
   const peerCoordination = new PeerCoordinationService({
     sessions: deps.sessionInspection,
     resolveWindow: getVelarHookTargetWindow,
@@ -53,12 +51,7 @@ export function assembleHooks(deps: {
     execution: deps.execution,
     sessionAccess,
     commandPolicy: {
-      engineIds: ENGINE_DESCRIPTORS.map((engine) => engine.id),
-      spaces: spaceRegistry.list().map((space) => ({
-        id: space.id,
-        binding: space.binding,
-        externalEngine: isVelarToolFreeSpace(space.id),
-      })),
+      spaces: spaceRegistry.list().map((space) => ({ id: space.id, binding: space.binding })),
     },
     peerCoordination,
     hookBridge,

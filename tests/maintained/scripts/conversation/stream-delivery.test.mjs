@@ -11,7 +11,7 @@ const build = await mkdtemp(join(root, '.velaros/workspace/delivery-test-'))
 after(() => rm(build, { recursive: true, force: true }))
 const outfile = join(build, 'ChatStreamBridge.mjs')
 const script = `
-const result = await Bun.build({entrypoints:['src/main/platform/adapters/ipc/ChatStreamBridge.ts','src/agent-engines/main/chat/EngineHookEventBridge.ts'],target:'node',format:'esm',packages:'external',outdir:${JSON.stringify(build)},naming:'[name].mjs',plugins:[{name:'host-ports',setup(build){
+const result = await Bun.build({entrypoints:['src/main/platform/adapters/ipc/ChatStreamBridge.ts','src/main/platform/adapters/hooks/HookStreamEvents.ts'],target:'node',format:'esm',packages:'external',outdir:${JSON.stringify(build)},naming:'[name].mjs',plugins:[{name:'host-ports',setup(build){
  build.onResolve({filter: new RegExp('^@velaros/ipc$')}, () => ({path:process.cwd()+'/packages/ipc/src/channels.ts',external:false}));
  build.onResolve({filter: new RegExp('^@velaros/ipc/protocol$')}, () => ({path:process.cwd()+'/packages/ipc/src/protocol/index.ts',external:false}));
  build.onResolve({filter: /UserFacingError$/}, () => ({path:process.cwd()+'/src/shared/errors/UserFacingError.ts',external:false}));
@@ -23,8 +23,8 @@ const result = await Bun.build({entrypoints:['src/main/platform/adapters/ipc/Cha
 const bundled = spawnSync('bun', ['-e', script], { cwd: root, encoding: 'utf8' })
 assert.equal(bundled.status, 0, bundled.stderr)
 const { ChatStreamBridge } = await import(pathToFileURL(outfile).href)
-const { withEngineHookEvents } = await import(
-  pathToFileURL(join(build, 'EngineHookEventBridge.mjs')).href
+const { withHookStreamEvents } = await import(
+  pathToFileURL(join(build, 'HookStreamEvents.mjs')).href
 )
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 function deferred() {
@@ -121,12 +121,9 @@ test('Bridge initialization failure cannot begin event persistence', async () =>
 test('Hook decorator forwards the actual delivery barrier and its rejection', async () => {
   const f = setup(Promise.resolve(0))
   const hookEvents = []
-  const bridge = withEngineHookEvents(
-    f.bridge,
-    'session',
-    { recordEvent: (event) => hookEvents.push(event) },
-    'velar'
-  )
+  const bridge = withHookStreamEvents(f.bridge, 'session', {
+    recordEvent: (event) => hookEvents.push(event),
+  })
   bridge.handleExecutionState({ kind: 'done' })
   let flushed = false
   const flush = bridge.flush().then(() => {
@@ -138,7 +135,7 @@ test('Hook decorator forwards the actual delivery barrier and its rejection', as
   for (const [index, write] of f.writes.entries())
     write.pending.resolve({ ...write.payload, sequence: index + 1 })
   await flush
-  const failed = withEngineHookEvents(
+  const failed = withHookStreamEvents(
     {
       handleEvent() {},
       handleExecutionState() {},

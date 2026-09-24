@@ -22,7 +22,6 @@ function member(
     title: null,
     messageCount: 0,
     updatedAt: 1,
-    executionBinding: null,
     ...overrides,
   }
 }
@@ -71,39 +70,6 @@ describe('buildPeerListing', () => {
         ['a', true],
         ['b', false],
       ]
-    )
-  })
-
-  it('成员执行体绑定只覆盖对应成员', () => {
-    const context = findPeerContext(
-      [
-        folder('f-1', [
-          member('a', {
-            executionBinding: {
-              kind: 'engine',
-              engineId: 'claude-code',
-              workspaceRoot: '/work',
-            },
-          }),
-          member('b'),
-        ]),
-      ],
-      'a'
-    )
-    assert.deepEqual(
-      buildPeerListing(context).peers.map((peer) => peer.enginePowered),
-      [true, false]
-    )
-  })
-
-  it('成员级 engine 空间只覆盖它自己', () => {
-    const context = findPeerContext(
-      [folder('f-1', [member('a'), member('b', { space: 'engine' })])],
-      'a'
-    )
-    assert.deepEqual(
-      buildPeerListing(context).peers.map((peer) => peer.enginePowered),
-      [false, true]
     )
   })
 

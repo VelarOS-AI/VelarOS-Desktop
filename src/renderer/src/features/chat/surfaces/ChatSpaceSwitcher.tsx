@@ -1,5 +1,4 @@
 import { type ReactElement, useEffect, useState } from 'react'
-import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -77,11 +76,6 @@ export function ChatSpaceSwitcher({
   readOnly = false,
   variant = 'topbar',
 }: ChatSpaceSwitcherProps): ReactElement {
-  // engine 段画的是**执行体的真 logo**（谁在跑这条会话），不是通用机器人；非 engine 空间这一格
-  // 恒为 null，图标照旧按 descriptor 的图标名走。
-  const engineBinding = useSessionEngineBinding(
-    currentSession.activeMemberSessionId || currentSession.id
-  )
   const [menuOpen, setMenuOpen] = useState(false)
   const [openDockMenuSpace, setOpenDockMenuSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
   const { debugFeaturesEnabled } = useRendererPreferences()
@@ -157,11 +151,6 @@ export function ChatSpaceSwitcher({
         return
       case 'root':
         onCloseBrowserStartPage?.()
-        if (getWorkspaceSpaceDescriptor(item.space).availability === 'gated') {
-          if (item.targetContextId) onSelectWorkspaceContext?.(item.targetContextId)
-          else onAddWorkspace?.(item.space)
-          return
-        }
         if (!item.targetPath) return
         openProjectTarget(item.targetPath)
         return
@@ -187,12 +176,6 @@ export function ChatSpaceSwitcher({
         void setSystemWorkspaceActive()
         return
       case 'project-root':
-        if (getWorkspaceSpaceDescriptor(action.space).availability === 'gated') {
-          onCloseBrowserStartPage?.()
-          if (action.targetContextId) onSelectWorkspaceContext?.(action.targetContextId)
-          else onAddWorkspace?.(action.space)
-          return
-        }
         if (!action.targetPath) return
         onCloseBrowserStartPage?.()
         openProjectTarget(action.targetPath)
@@ -222,11 +205,6 @@ export function ChatSpaceSwitcher({
         onCloseBrowserStartPage?.()
         onAddWorkspace?.(WorkspaceSpaceKind.Project)
         return
-      // 门控空间的「添加」一律用动作自带的 space（动作是按注册表生成的），不回查任何常量。
-      case 'add-engine':
-        onCloseBrowserStartPage?.()
-        onAddWorkspace?.(action.space)
-        return
     }
   }
   const renderSegmentButton = (item: ChatSpaceSwitcherItem): ReactElement => {
@@ -249,12 +227,7 @@ export function ChatSpaceSwitcher({
         onClick={() => switchSpace(item)}
       >
         <span className={styles.segmentGlyph} aria-hidden="true">
-          <WorkspaceSpaceIcon
-            space={item.space}
-            engineId={engineBinding?.engineId}
-            size={13}
-            weight="bold"
-          />
+          <WorkspaceSpaceIcon space={item.space} size={13} weight="bold" />
         </span>
         <span className={styles.segmentLabel}>{item.label}</span>
       </Button>
@@ -274,8 +247,7 @@ export function ChatSpaceSwitcher({
         const isAddAction =
           action.kind === 'add-system' ||
           action.kind === 'add-project' ||
-          action.kind === 'add-browser' ||
-          action.kind === 'add-engine'
+          action.kind === 'add-browser'
 
         return (
           <Button
@@ -350,12 +322,7 @@ export function ChatSpaceSwitcher({
           aria-label={title}
         >
           <span className={styles.segmentGlyph} aria-hidden="true">
-            <WorkspaceSpaceIcon
-              space={item.space}
-              engineId={engineBinding?.engineId}
-              size={13}
-              weight="bold"
-            />
+            <WorkspaceSpaceIcon space={item.space} size={13} weight="bold" />
           </span>
           <span className={styles.segmentLabel}>{item.label}</span>
           <CaretDownIcon

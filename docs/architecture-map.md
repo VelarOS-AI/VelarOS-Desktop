@@ -113,12 +113,11 @@ renderer
   -> IpcChannel.Chat_Send
   -> src/main/platform/adapters/ipc/ChatIpc.ts
   -> ChatService.handleSend()
-  -> SessionExecutionRouter.resolve()
-  -> ConversationRuntime
+  -> ConversationRuntime.resolve()
   -> createRuntime / openSession / session.submit
 ```
 
-Desktop 装配用户配置、工作区与授权策略，Platform 持有模型循环、ScriptAct 能力执行和持久上下文。外部引擎按会话 execution binding 派发。
+Desktop 装配用户配置、工作区与授权策略，Platform 持有模型循环、ScriptAct 能力执行和持久上下文。
 
 ```text
 Platform session notices

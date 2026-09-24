@@ -20,7 +20,7 @@ import { MainServiceWarmup } from './Lifecycle'
  *
  * 职责：
  *  1. 接收组合根创建的服务实例，持有它们的运行期。
- *  2. 启动预热：登录环境、凭据目录、账号与外部引擎。
+ *  2. 启动预热：登录环境、凭据目录与账号。
  *  3. 通过进程通信适配器层注册所有处理器。
  *  4. 释放资源。
  *
@@ -51,7 +51,6 @@ export class MainServices implements MainServicesApi {
         () => this.services.conversationRuntime.cancelAll(),
         () => this.services.assistanceService.interrupt(),
         () => this.services.runtimeInspection.interrupt(),
-        () => this.services.engineChatService.interrupt(),
         () => this.services.cliService.interrupt(),
         // 退出登录时 Agent 与命令台起的后台进程一并强杀。
         () => this.services.shellHosts.terminateAll(),
@@ -79,8 +78,6 @@ export class MainServices implements MainServicesApi {
       () => this.services.productAnalyticsConsent.start(),
       // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
       () => this.accountRuntime.start(),
-      // 外部引擎按资源插件的可用性收敛遗留 WAL 与审批；可用时保留可恢复会话。
-      () => this.services.engineChatService.reconcileAvailability(),
     ])
   }
 
@@ -109,7 +106,6 @@ export class MainServices implements MainServicesApi {
     this.services.velarHookGuideRelay.dispose()
     const closedHookDelivery = Promise.allSettled([this.services.hookTaskDelivery.close()])
     const closedInspection = Promise.allSettled([this.services.runtimeInspection.close()])
-    const closedEngine = Promise.allSettled([this.services.engineChatService.close()])
     const closedAssistance = Promise.allSettled([this.services.assistanceService.close()])
     const closedConversation = Promise.allSettled([this.services.conversationRuntime.close()])
     const closedCli = Promise.allSettled([this.services.cliService.dispose()])
@@ -147,13 +143,6 @@ export class MainServices implements MainServicesApi {
         name: '原生短命令',
         dispose: async () => {
           const [result] = await closedCli
-          if (result.status === 'rejected') throw result.reason
-        },
-      },
-      {
-        name: '原生执行引擎',
-        dispose: async () => {
-          const [result] = await closedEngine
           if (result.status === 'rejected') throw result.reason
         },
       },

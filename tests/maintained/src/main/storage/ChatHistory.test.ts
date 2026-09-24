@@ -245,21 +245,17 @@ test('partition deletion awaits every path before reporting a failed partition',
   }
 })
 
-test('missing group data is empty while unreadable authority blocks routing and writes', async () => {
+test('missing or unreadable group data loads as empty without touching the file', async () => {
   const f = await fixture()
   try {
     assert.equal(await f.folders.load(), null)
-    assert.equal(await f.folders.resolveExecutionBinding('session'), null)
     await mkdir(f.folderPath)
     assert.equal(await f.folders.load(), null)
-    await assert.rejects(f.folders.resolveExecutionBinding('session'), { code: 'EXECUTION_FAILED' })
-    await assert.rejects(f.folders.save(folderSnapshot()), { code: 'EXECUTION_FAILED' })
-    assert.throws(() => f.folders.saveSync(folderSnapshot()), { code: 'EXECUTION_FAILED' })
+    assert.equal(f.folders.loadSync(), null)
     await rm(f.folderPath, { recursive: true })
     await writeFile(f.folderPath, '{broken groups')
-    await assert.rejects(f.folders.resolveExecutionBinding('session'), { code: 'INVARIANT' })
-    await assert.rejects(f.folders.save(folderSnapshot()), { code: 'INVARIANT' })
-    assert.throws(() => f.folders.saveSync(folderSnapshot()), { code: 'INVARIANT' })
+    assert.equal(await f.folders.load(), null)
+    assert.equal(f.folders.loadSync(), null)
     assert.equal(await readFile(f.folderPath, 'utf8'), '{broken groups')
   } finally {
     await f.dispose()

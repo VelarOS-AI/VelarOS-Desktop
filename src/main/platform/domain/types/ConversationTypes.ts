@@ -76,7 +76,7 @@ export interface SessionExecutionStatus {
   backgroundJobs: number
 }
 
-export interface SessionExecutionSubmission {
+interface SessionExecutionSubmission {
   /** 本条输入已获运行时准入；不等模型执行完成。 */
   accepted: Promise<void>
   /** 本条运行已收尾；业务终态通过既有执行流投影。 */
@@ -87,10 +87,13 @@ export interface SessionExecutionAuthorization {
   assertCurrent(): void
 }
 
+/** 按会话取执行端口；会话运行时是唯一实现。 */
+export interface SessionExecutionResolver {
+  resolve(sessionId: string): SessionExecutionPort
+}
+
 /** 会话控制面不持有队列、运行状态或恢复状态；这些事实归各自 runtime owner。 */
 export interface SessionExecutionPort {
-  readonly kind: 'agent' | 'engine'
-  readonly capabilities: { readonly guidance: boolean; readonly contextGovernance: boolean }
   submit(
     window: BrowserWindow,
     payload: ChatSendRequest,

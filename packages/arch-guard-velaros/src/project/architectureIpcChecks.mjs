@@ -144,14 +144,10 @@ function checkIpcChannelCoverage(ipcMembers, report) {
   const disconnectedChannels = readMainDisconnectedIpcChannels()
   const rendererIpcSource = stripCodeComments(readFileSync(RENDERER_IPC_FILE, 'utf-8'))
   const modsSourceDir = resolve(ROOT_DIR, 'src/mods')
-  const pluginsSourceDir = resolve(ROOT_DIR, 'src/plugins')
-  const agentEnginesSourceDir = resolve(ROOT_DIR, 'src/agent-engines')
   // 风险分级名单只给通道定级，不注册处理者，不能算作接线。
   const ipcProducerSource = [
     ...collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS),
     ...collectFilesIfExists(modsSourceDir, SOURCE_EXTENSIONS),
-    ...collectFilesIfExists(pluginsSourceDir, SOURCE_EXTENSIONS),
-    ...collectFilesIfExists(agentEnginesSourceDir, SOURCE_EXTENSIONS),
   ]
     .filter((filePath) => filePath !== MAIN_IPC_SENDER_POLICY_FILE)
     .map((filePath) => stripCodeComments(readFileSync(filePath, 'utf-8')))

@@ -11,24 +11,6 @@ import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/compos
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
 
-/**
- * 外部引擎会话的输入区选择（模型 / 推理档 / 语气 / 审批档）。
- *
- * 与 `runProfile` / `thinkingDepth` **刻意分开一格**：那两格是 Velar 执行链的参数，外部引擎一个
- * 都不读。共用会让 engine 会话看起来配好了档、实际全丢（真机截图就是这个形态）。
- * 值是引擎自报的原样字符串，renderer 不做闭集校验——校验在方言层（它才知道自己那格是不是闭集）。
- *
- * **这里存的是「用户挑了什么」，不是「本轮真跑什么」**：换模型只写 model 那一格，旧模型的推理档
- * 会留在这里。生效值由 `resolveEngineComposerSelection` 按所选模型的取值域钳制后算出，渲染与发送
- * 共用那一份——所以切回旧模型时旧选择还在（粘滞），而界面显示的档永远等于真跑的档。
- */
-export interface ComposerEngineOverridesState {
-  model: Nullable<string>
-  reasoningEffort: Nullable<string>
-  personality: Nullable<string>
-  approvalProfile: Nullable<string>
-}
-
 interface ComposerDraftState {
   files: File[]
   browserElementSelections: BrowserElementSelection[]
@@ -41,8 +23,6 @@ interface ComposerDraftState {
   /** 执行模式轴（与 promptFeatures 正交）：目标 / 计划各一格。 */
   goalMode: boolean
   planMode: boolean
-  /** 仅对外部引擎会话有意义；Velar 执行链完全不读它。 */
-  engineOverrides: ComposerEngineOverridesState
   selection: Nullable<ChatInputSelectionRange>
   virtualPasteReferences: ChatVirtualPasteReference[]
 }
@@ -84,7 +64,6 @@ interface UseChatComposerDraftStateReturn {
   setPromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   setGoalMode: (enabled: boolean) => void
   setPlanMode: (enabled: boolean) => void
-  setEngineOverride: (id: keyof ComposerEngineOverridesState, value: Nullable<string>) => void
   setSelection: (selection: ChatInputSelectionRange) => void
   setVirtualPasteReferences: (references: ChatVirtualPasteReference[]) => void
 }
@@ -121,10 +100,6 @@ function normalizeBrowserElementSelections(
   return [...latestByKey.values()].slice(-BrowserElementSelectionLimit)
 }
 
-function createEmptyComposerEngineOverrides(): ComposerEngineOverridesState {
-  return { model: null, reasoningEffort: null, personality: null, approvalProfile: null }
-}
-
 function createEmptyComposerDraftState(
   input: {
     goalMode?: boolean
@@ -140,7 +115,6 @@ function createEmptyComposerDraftState(
     promptFeatures: [],
     goalMode: isTrue(input.goalMode),
     planMode: false,
-    engineOverrides: createEmptyComposerEngineOverrides(),
     selection: null,
     virtualPasteReferences: [],
   }
@@ -376,14 +350,6 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
-  const setEngineOverride = useCallback(
-    (id: keyof ComposerEngineOverridesState, value: Nullable<string>): void => {
-      setDraft((previous) => ({
-        engineOverrides: { ...previous.engineOverrides, [id]: value },
-      }))
-    },
-    [setDraft]
-  )
   const setSelection = useCallback(
     (selection: ChatInputSelectionRange): void => {
       setDraft({ selection })
@@ -421,7 +387,6 @@ export function useChatComposerDraftState({
     setPromptFeatures,
     setGoalMode,
     setPlanMode,
-    setEngineOverride,
     setSelection,
     setVirtualPasteReferences,
   }

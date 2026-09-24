@@ -1636,15 +1636,15 @@ Commands:
   audit    --session ID [--run ID] [--acceptance FILE] [--feedback FILE] [--include-content] [--output DIR]
   feedback --session ID --run ID --verdict accepted|rejected [--detail TEXT]
   promote  --record FILE --acceptance FILE --case-id ID --source-path DIR --reference REF --capability ID --objective TEXT [--prompt-file FILE]
-  run      --task ID --provider ID --model ID [--executor velar-internal|codex|claude-code] [--plan] [--output DIR]
-  sample   --provider ID --model ID [--count 3] [--seed N] [--ids task-a,task-b] [--executor ...] [--plan] [--output DIR] [--active FILE]
-  replay   --case FILE --provider ID --model ID [--executor velar-internal|codex|claude-code] [--plan] [--output DIR]
-  campaign --surface system|project|browser --provider ID --model ID [--executor ...] [--resume DIR] [--ids task-a,task-b] [--limit N] [--failure-budget N] [--notebook FILE] [--plan]
+  run      --task ID --provider ID --model ID [--executor velar-internal] [--plan] [--output DIR]
+  sample   --provider ID --model ID [--count 3] [--seed N] [--ids task-a,task-b] [--executor velar-internal] [--plan] [--output DIR] [--active FILE]
+  replay   --case FILE --provider ID --model ID [--executor velar-internal] [--plan] [--output DIR]
+  campaign --surface system|project|browser --provider ID --model ID [--executor velar-internal] [--resume DIR] [--ids task-a,task-b] [--limit N] [--failure-budget N] [--notebook FILE] [--plan]
   rebase-campaign --campaign FILE --reason TEXT [--drop task-a,task-b] [--notebook FILE]
   mistake  --notebook FILE --key KEY --state diagnosed|fixed [--class CLASS] [--root-cause TEXT] [--fix-reference REF] [--proof task-a,task-b]
-  certify  --level acceptance|marathon --provider ID --model ID [--executor ...] [--notebook FILE] [--plan] [--output DIR]
+  certify  --level acceptance|marathon --provider ID --model ID [--executor velar-internal] [--notebook FILE] [--plan] [--output DIR]
   coverage [--surface system|project|browser] [--campaign DIR/campaign.json]
-  probe    --provider ID --model ID [--executor ...] [--plan] [--output DIR]  仅诊断驱动链，不是产品回归门
+  probe    --provider ID --model ID [--executor velar-internal] [--plan] [--output DIR]  仅诊断驱动链，不是产品回归门
   observe  (--session ID | --active FILE) [--follow] [--interval-ms 5000] [--warn-after-ms 120000] [--output DIR]
   abort    --session ID [--active FILE] --reason TEXT
   analyze-sample --input DIR [--observations DIR,DIR]

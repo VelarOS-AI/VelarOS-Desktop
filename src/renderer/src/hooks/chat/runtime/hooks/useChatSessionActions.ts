@@ -1,20 +1,16 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { normalizeBrowserDisplayUrl } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import type { AppLocale } from '@velaros/ipc/protocol'
-import { isBlank, isEmpty, isPresent, Log, toNullable } from '@velaros-ai/core'
+import { isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
-import type { AgentEngineId } from '@velaros/ipc'
-
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { getAgentEngineDisplayName } from '@components/brand'
 import { getWorkspaceLabel } from '@components/business/workspace/workspaceSessionControl.shared'
 import {
   getWorkspaceSpaceBinding,
   getWorkspaceSpaceDescriptor,
-  hasWorkspaceSpaceToolScope,
   isRootBoundSpace,
   isSiteBoundSpace,
   isUnboundSpace,
@@ -26,11 +22,7 @@ import { chatSessionLifecycleOperations } from '@hooks/chat/runtime/models/chatS
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
 import { chatStore, getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
-import type {
-  ChatFolderExecutionBinding,
-  ChatSession,
-  ChatState,
-} from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
 import { saveFolderRegistryToDiskSync } from '@hooks/chat/state/session/chatSessionDiskIO'
 import {
   syncBrowserWorkspaceForSelectedWorkspaceContext,
@@ -95,7 +87,6 @@ interface UseChatSessionActionsOptions {
 
 export interface UseChatSessionActionsReturn {
   startNewChat: (options?: StartNewChatOptions) => string
-  startNewEngineFolder: (engineId: AgentEngineId, workspaceRoot: string) => Promise<string>
   startNewFolder: (options?: { readonly title?: string }) => string
   clearActiveSessionSelection: () => void
   ensureSessionKind: () => void
@@ -115,8 +106,6 @@ export interface UseChatSessionActionsReturn {
       browserSiteUrl?: LooseOptional<string>
       forceNew?: boolean
       deferProjectBinding?: boolean
-      /** engine 空间必填：这个工作区归哪个外部 agent、盯哪个目录。 */
-      engineBinding?: LooseOptional<ChatFolderExecutionBinding>
     }
   ) => Promise<boolean>
   bindActiveSessionProject: (projectRef: string) => boolean
@@ -231,58 +220,6 @@ export function useChatSessionActions({
   const startNewChat = useCallback(
     (options?: StartNewChatOptions): string => startNewSession(options),
     [startNewSession]
-  )
-
-  const startNewEngineFolder = useCallback(
-    async (engineId: AgentEngineId, workspaceRoot: string): Promise<string> => {
-      const normalizedRoot = workspaceRoot.trim()
-      if (!normalizedRoot) throw new AppError('VALIDATION', '外部引擎工作区目录不能为空。')
-      if (!chatStore.getState().diskSessionHydrated)
-        throw new AppError('UNAVAILABLE', '会话目录仍在恢复中，请稍后再创建外部引擎工作区。')
-
-      const executionBinding: ChatFolderExecutionBinding = {
-        kind: 'engine',
-        engineId,
-        workspaceRoot: normalizedRoot,
-      }
-      // 新建 folder 的**标题种子**（此后用户可改名）：用界面显示名而不是 CLI 真名。这一跳发生在
-      // 能力声明到达之前（folder 得先建出来才谈得上问引擎），所以读 renderer 侧那份单源。
-      const engineName = getAgentEngineDisplayName(engineId)
-      const { folder, session } = createFreshFolder({
-        space: WorkspaceSpaceKind.Engine,
-        projectRef: normalizedRoot,
-        title: `${engineName} · ${getWorkspaceLabel(normalizedRoot)}`,
-        executionBinding,
-      })
-      const previousChatState = getChatState()
-      const nextChatState = activateFolderInChatState(
-        {
-          ...previousChatState,
-          folders: [folder, ...previousChatState.folders],
-          sessions: sortSessions([session, ...previousChatState.sessions]),
-        },
-        folder.id
-      )
-      // 先把不可变绑定同步落进 folders.json，再向 renderer 暴露 folder。写失败时本地状态根本
-      // 没有变化，等价于完整回滚；绝不留下“界面是 engine、主进程却按 Solo 路由”的裂开态。
-      saveFolderRegistryToDiskSync(nextChatState)
-      setChatState(nextChatState)
-      bumpConversationVersion()
-
-      try {
-        Result.unwrap(await rendererIpc.project.addProjectRoot(session.id, normalizedRoot))
-        void syncWorkspaceRootForSelectedWorkspaceContext(session.id, normalizedRoot, rendererIpc)
-      } catch (error) {
-        log.warn('外部引擎工作区根挂载失败，保留绑定并显示探针引导', {
-          error,
-          engineId,
-          workspaceRoot: normalizedRoot,
-        })
-      }
-      flushSessionCache(session.id)
-      return folder.id
-    },
-    [bumpConversationVersion, flushSessionCache]
   )
 
   const startNewFolder = useCallback(
@@ -550,11 +487,6 @@ export function useChatSessionActions({
         browserSiteUrl?: LooseOptional<string>
         forceNew?: boolean
         deferProjectBinding?: boolean
-        /**
-         * 外部 agent 工作区的绑定（engine 空间必填）：绑定属于**这个工作区**，folder 不带。
-         * 缺席时 engine 空间整格拒绝——没有引擎和目录的 engine 会话 = 零工具且发不出去。
-         */
-        engineBinding?: LooseOptional<ChatFolderExecutionBinding>
       }
     ): Promise<boolean> => {
       const folder = getChatState().folders.find((entry) => entry.id === folderId)
@@ -565,8 +497,6 @@ export function useChatSessionActions({
         !canSelectSessionWorkspaceContext(folderId)
       )
         return false
-      const isEngineSpace = hasWorkspaceSpaceToolScope(space, 'engine')
-      if (isEngineSpace && !options?.engineBinding) return false
 
       let projectRef: Nullable<string> = toNullable(options?.projectRef?.trim())
       // 空间可组装（宪章 §2）：创建/同步行为按绑定语义分派（site→URL / root→目录 / none→系统）。
@@ -605,25 +535,7 @@ export function useChatSessionActions({
           forceNew: !!options?.forceNew || binding !== 'root',
         })
         memberId = toNullable(getActiveSession(next))?.id ?? ''
-        if (!memberId || !options?.engineBinding) return next
-        // 绑定跟着这个成员落表；folder 自己仍然没有绑定，所以它照样能装别的工作区。
-        const engineBinding = options.engineBinding
-        return {
-          ...next,
-          folders: next.folders.map((entry) =>
-            entry.id === folderId
-              ? {
-                  ...entry,
-                  memberExecutionBindings: [
-                    ...entry.memberExecutionBindings.filter(
-                      (binding) => binding.memberSessionId !== memberId
-                    ),
-                    { memberSessionId: memberId, ...engineBinding },
-                  ],
-                }
-              : entry
-          ),
-        }
+        return next
       })
       bumpConversationVersion()
       if (!memberId) return false
@@ -983,7 +895,6 @@ export function useChatSessionActions({
 
   return {
     startNewChat,
-    startNewEngineFolder,
     startNewFolder,
     clearActiveSessionSelection,
     ensureSessionKind,

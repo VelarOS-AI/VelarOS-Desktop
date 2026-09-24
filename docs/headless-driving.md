@@ -24,32 +24,27 @@
 
 `--session` 指向的会话不存在时,`send` 会按这几个 flag 新建成员;已存在的会话按它自己的空间跑,这些 flag 会被忽略。
 
-| 空间    | 怎么建                                                                                            |
-| ------- | ------------------------------------------------------------------------------------------------- |
-| system  | `send --session <新id> <消息>`（什么都不给就是它）                                                |
-| project | `send --session <新id> --workspace-root <目录> <消息>`                                            |
-| browser | `send --session <新id> --browser-site <URL> <消息>`                                               |
-| engine  | `send --session <新id> --space engine --engine codex\|claude-code --workspace-root <目录> <消息>` |
+| 空间    | 怎么建                                                 |
+| ------- | ------------------------------------------------------ |
+| system  | `send --session <新id> <消息>`（什么都不给就是它）     |
+| project | `send --session <新id> --workspace-root <目录> <消息>` |
+| browser | `send --session <新id> --browser-site <URL> <消息>`    |
 
 - **空间合法值不在 CLI 里写死**:传错时网关的错误信息会把宿主注册表的全表列出来。受门控空间在 CLI 侧同样合法——「默认不出现在产品入口」与「是不是合法空间值」是两件事。
 - **不给 `--space` 时空间是推断出来的**:给了 `--workspace-root` 即 project、给了 `--browser-site` 即 browser、都没给即 system(两个都给时**站点优先**)。这条规则单源在空间注册表(`inferWorkspaceSpaceFromBindings`),网关的门、send 回执的 `space`、渲染层真正建出来的会话读的是同一份——此前网关那份只认显式 `--space`、其余一律回落 system,于是最常用的隐式 project 路径回执报 `space:'system'`,而下面「判返回体」的表正教你拿它当结论。
-- **显式 `--space` 时绑定参数必须配齐**:`binding='root'` 的空间(project / engine)必须带 `--workspace-root`,`binding='site'` 的空间(browser)必须带 `--browser-site`,否则判 `INVALID_WORKSPACE_ROOT` / `INVALID_BROWSER_SITE`。缺根不是"稍后再绑"——Project 的 `project:*`（含 `project:code`）不会进入工具清单，调用方必须先通过产品或 hook 绑定项目根，不能让模型写入隐蔽的会话临时目录。
-- **合法 ≠ 此刻能干活**:受门控空间还有一道**运行期**门。门关着时 `send` 直接回 `ok:false` + `SPACE_UNAVAILABLE`,错误信息带**可执行补救**,`data.spaceAvailability` 是同一结论的机读版(`reasonCode` / `remedy.command` / `remedy.settingsCommand`)。这道门读的是空间 descriptor 的 `runtimeGate` 声明,不是网关里抄的空间闭集；新增受门控空间只要在注册表里声明归谁管就自动被罩住。`remedy.settingsPath` / `settingsCommand` 可以是 `null`，此时 `remedy.command` 是唯一可达路径，不能伪造一个不存在的设置入口。
-- **engine 空间还要给 `--engine`**:engine 空间的 Velar 工具注入是**空集**,执行体只能来自 folder 的 `executionBinding`。缺引擎 id 建出来的会话是零工具 + 无引擎的空壳,发什么都不动——所以网关直接判非法而不是让它静默变砖。engine 成员也不能用 `--folder` 塞进已存在对话(绑定是 folder 级且不可变)。
-- 引擎会话的 `guide` / `input` 会被判 UNAVAILABLE（外部 agent 有自己的审批与会话账本）；`list` 的 `executionBinding` 就是用来提前看出这件事的。
-- **定时任务只支持 system / project / browser**:`schedule-create --space engine` 判 `SPACE_UNSUPPORTED`。这不是"门没挂上",是**结构性不支持**——`ScheduledTask` 契约里没有 engineId 这一栏（触发时跑的是 SoloExecution）。判据落在服务层（hook / renderer IPC / 提案卡三条入口共用），所以换个入口也绕不过去。
-  - `schedule-create` 不给 `--space` 时同样走上面那条推断规则，带 `--workspace-root` 的任务会得到 Project Mod 工具面。
+- **显式 `--space` 时绑定参数必须配齐**:`binding='root'` 的空间(project)必须带 `--workspace-root`,`binding='site'` 的空间(browser)必须带 `--browser-site`,否则判 `INVALID_WORKSPACE_ROOT` / `INVALID_BROWSER_SITE`。缺根不是"稍后再绑"——Project 的 `project:*`（含 `project:code`）不会进入工具清单，调用方必须先通过产品或 hook 绑定项目根，不能让模型写入隐蔽的会话临时目录。
+- **合法 ≠ 此刻能干活**:受门控空间还有一道**运行期**门。门关着时 `send` 直接回 `ok:false` + `SPACE_UNAVAILABLE`,错误信息说明原因,`data.spaceAvailability` 是同一结论的机读版(`reasonCode` / `reason`)。这道门读的是空间 descriptor 的 `runtimeGate` 声明,不是网关里抄的空间闭集。目前只有还没接回当前 Platform 的浏览器空间挂着这道门，用户无从开启，所以不给补救命令。
 
 ## 产品行为契约(依赖这些行为的测试/脚本注意)
 
 - **窗口先行**:`send` 每次把会话窗口带到前台聚焦(操作可见是硬要求);workbench 任务先注册项目工作区+开窗+ready 握手后才投递,不允许后台隐形执行。
-- **发送回执**：`accepted:true` 表示 renderer 已完成准备，main 已将普通 Agent 输入入队或注册外部引擎运行。回执包含 `commandId` / `messageId`，用同一 ID 关联命令与会话输入；执行结果继续通过 `runtime` / `events` 读取。
+- **发送回执**：`accepted:true` 表示 renderer 已完成准备，main 已将 Agent 输入入队。回执包含 `commandId` / `messageId`，用同一 ID 关联命令与会话输入；执行结果继续通过 `runtime` / `events` 读取。
 - **发送重试**：HTTP `send_task.id` 或 CLI `send --command-id <ID>` 标识同一逻辑任务。在 main 存活期间，同 ID 的在途提交合并，已接受回执至少保留十分钟；同 ID 改任务内容会拒绝。最多保留 256 份回执，容量满时明确拒绝新任务；过期或 app 重启后去重窗口结束，先查询会话输入再决定是否重新发送。renderer 在提交前丢失或准备超时（15 秒）会回失败并撤销旧投递票据，同 ID 重试生成新票据，迟到旧请求不能起跑。
 - **会话选中跟随**：`focus`、`send`、带会话的 `screenshot`、确认等可见性操作通过 `HookWindowCommands.focus` 聚焦主窗口，并发送 `Chat_HookFocusSession` 选中目标会话。需要投递界面事件的冷启动窗口先等待 Hook 桥就绪。已归档 folder 按 UI 规则保持当前选择，可结合 `sessionFound` 和截图核对。省略会话的截图保持当前页面和窗口可见状态。
 - **确认链路**:hook 的 `approve` 走专用 IPC(`Chat_HookResolveConfirmation`)让 renderer 正确 re-prime 流——早期版本 hook 批准后会话尾段不落盘,已修;如果观察到"批准后 transcript 冻结在确认点",先怀疑这条链路回归。
 - **发送即冻结 turn-context**:hook 发送与 UI 发送同样携带环境上下文冻结(项目根 anchors 等);纯文本 hook 消息也会构造 serialized。
 - **模型解析链**:每次发送实际使用的 provider/model = `send --provider/--model`(显式发送配置) > 会话粘性(该会话 composer 上次手选) > **全局 chat 配置**(设置页默认)。hook 无中生有创建的会话没有粘性值,一律落到全局默认。要让 headless 会话稳定使用某个模型，可发送时带 `--provider custom-provider --model model-id`，或用 `config patch --key chat --json '{"provider":"custom-provider","model":"model-id"}'` 改全局默认（chat 与 system 两个 key 的补丁都会广播给渲染层重读）。
-- **配置补丁是深合并**:`config patch` 对**嵌套对象递归合并**、数组与标量整块替换。所以改一个深层键只写那一个键即可——`config patch --key system --json '{"advancedRuntime":{"maxConcurrentSubAgents":6}}'` 不会把同块的 `runProfileOverride` / `permissionConfirmationMode` 打回默认值(顶层浅合并的年代会,因为缺席子键随后被 Normalizer 按默认值回填)。开发引擎编排属于 Host；Claude 运行时只跟随 `claude-agent` 插件的安装和启停状态。
+- **配置补丁是深合并**:`config patch` 对**嵌套对象递归合并**、数组与标量整块替换。所以改一个深层键只写那一个键即可——`config patch --key system --json '{"advancedRuntime":{"maxConcurrentSubAgents":6}}'` 不会把同块的 `runProfileOverride` / `permissionConfirmationMode` 打回默认值(顶层浅合并的年代会,因为缺席子键随后被 Normalizer 按默认值回填)。
 - **截图与页面导航是两条路**:`screenshot --session ID` 走窗口先行(前置+选中目标会话),而窗口先行会把主窗口**拉回聊天页**。所以 `navigate --page settings` 之后要自证界面,必须用**不带 `--session`** 的 `screenshot`(拍当前界面,不聚焦不选会话)。**两条路都有落定屏障**:一次桥往返 + 一小段帧预算,避免拍到切换前那一帧;`navigate` 自己也在返回前做一次(它内部只 await 到 `location.hash` 赋值返回,React 提交与绘制都在后面)。屏障覆盖不到的一格:**首次**进设置页要现下载懒 chunk,那是磁盘/网络往返——真拍到 loading 就再拍一张。
 - **批准卡片**:`approve` / `reject` 不带卡片结果时,主进程按**当前挂起卡的真实动作面**补一条同向的无载荷动作。这修的是「headless 说批准、产品听成拒绝」——`proposal_review` / 定时任务提案卡这类「读卡结果决定语义」的卡,只给 `approved` 布尔会被判成退回。
   - **判据单源在动作 kind 自己身上**:「哪些动作能被 headless 代点、代点算批准还是拒绝、要不要用户载荷」由 `UserActionCard.ts` 的 `CardActionHeadlessPolicies` 声明(`satisfies Record<CardActionKind, …>` 咬合,新增动作 kind 不声明它的代点语义就编译红),hook 侧只查表。此前 hook 那侧在调用点自己写死了「批准→`acknowledge` / 拒绝→`reject`」两条,于是**真实卡型一个都没覆盖到**:preset 确认卡只产出 `acknowledge`(拒绝补不出)、插件卡的批准位是 `enable_prompt_features`(批准补不出 → 一个能力都没开却回 `approved:true`,模型随后去调根本不在清单里的工具)、`ask_user` 卡只有 `submit_form`(两个方向都补不出)。

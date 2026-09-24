@@ -45,11 +45,11 @@ Folder+Session 模型：--session 既可是对话(folder)id，也可是其中某
 命令级失败会打印 JSON(ok:false) 并以退出码 1 结束——shell 驱动可以直接看 $?。
 
 Usage:
-  node scripts/tools/velar-hooks.mjs list                                                   # 列出所有对话+成员(id/space/标题/活跃/archivedAt/executionBinding)
+  node scripts/tools/velar-hooks.mjs list                                                   # 列出所有对话+成员(id/space/标题/活跃/archivedAt)
   node scripts/tools/velar-hooks.mjs ping [--timeout-ms N]                                   # renderer hook 桥活性探测(ping/pong 往返;零副作用,不建会话)
   node scripts/tools/velar-hooks.mjs events [--after N] [--session ID] [--kind KIND]           # 事件账;--session 同样支持 folder id
   node scripts/tools/velar-hooks.mjs send --session ID [--command-id ID] [目标空间] [发送配置] <message> # 重试保留 command-id；每次聚焦窗口
-  node scripts/tools/velar-hooks.mjs guide --session ID <message>                              # 运行中追加引导（外部引擎会话不支持）
+  node scripts/tools/velar-hooks.mjs guide --session ID <message>                              # 运行中追加引导
   node scripts/tools/velar-hooks.mjs input --session ID <answer>                              # 应答会话的"等待输入"追问（等价前端输入框回答）
   node scripts/tools/velar-hooks.mjs focus --session ID                                       # 窗口前置+把目标会话切成界面当前选中（纯界面导航，不发消息；归档对话不切）
   node scripts/tools/velar-hooks.mjs screenshot [--session ID] [--out-dir DIR]                 # 截主窗口存 PNG。省略 --session = 拍当前界面(navigate 之后必须省略,否则会被拉回聊天页)
@@ -76,11 +76,9 @@ Usage:
   --space ID              产品空间 id（合法值由宿主注册表决定，传错时错误信息会把全表列出来）
   --workspace-root PATH   项目根（binding=root 的空间用它绑定目录）
   --browser-site URL      站点（binding=site 的空间用它绑定站点）
-  --engine ID             外部 agent 引擎 id；**engine 空间必填**，且必须配 --workspace-root
-                          （engine 空间 Velar 侧零工具注入，没有引擎绑定建出来的就是空壳会话）
   --folder ID             把新成员追加进这个已存在的对话（一个对话多个工作区成员）
   --image a.png,b.png     图片输入（等价 composer 贴图，最多 4 张）
-  受门控的空间在门关着时 send 直接判 SPACE_UNAVAILABLE 并给出补救命令，
+  受门控的空间在门关着时 send 直接判 SPACE_UNAVAILABLE 并说明原因，
   不再回 ok:true 造一条永远不起跑的会话；放行时返回体带 space + spaceAvailability。
 
 发送配置（send，等价 UI composer 的选择，省略则用上下文默认）:
@@ -408,7 +406,6 @@ async function main() {
         // 目标空间：只在会话不存在需要新建时生效。合法值不在这里抄一份闭集——宿主注册表是
         // 单源，传错时网关的错误信息会把全表列出来（CLI 抄一份必然随新空间漂）。
         space: optionalFlag(flags, 'space'),
-        engineId: optionalFlag(flags, 'engine'),
         folderId: optionalFlag(flags, 'folder'),
         browserSiteUrl: optionalFlag(flags, 'browser-site'),
         config: buildSendConfig(flags),

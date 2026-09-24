@@ -207,11 +207,7 @@ async function readSession(
   return { manifest, messages }
 }
 
-async function resolveExecutor(
-  root: string,
-  sessionId: string,
-  spans: readonly RealTaskSpan[]
-): Promise<RealTaskRecord['executor']> {
+function resolveExecutor(spans: readonly RealTaskSpan[]): RealTaskRecord['executor'] {
   const modelSpan = [...spans].reverse().find((span) => span.category === 'model')
   const turnModel = [...spans].reverse().find((span) => span.category === 'turn')?.model ?? null
   if (modelSpan)
@@ -221,27 +217,6 @@ async function resolveExecutor(
       model: modelSpan.model,
       reasoningProfile: null,
     }
-  const registry = await json(join(root, 'folders.json'))
-  const folders = Array.isArray(registry?.folders) ? registry.folders : []
-  for (const folderValue of folders) {
-    const folder = record(folderValue)
-    const members = Array.isArray(folder?.memberSessionIds) ? folder.memberSessionIds : []
-    if (!members.includes(sessionId)) continue
-    const bindings = Array.isArray(folder?.memberExecutionBindings)
-      ? folder.memberExecutionBindings
-      : []
-    const binding = record(
-      bindings.find((value) => text(record(value)?.memberSessionId) === sessionId)
-    )
-    const engineId = text(binding?.engineId)
-    if (engineId)
-      return {
-        executorId: engineId,
-        provider: engineId,
-        model: turnModel,
-        reasoningProfile: null,
-      }
-  }
   return {
     executorId: 'unknown',
     provider: null,
@@ -390,7 +365,7 @@ export async function captureRealTaskRecord(input: CaptureRealTaskInput): Promis
       finishedAt,
       terminalStatus,
     },
-    executor: await resolveExecutor(root, input.sessionId, spans),
+    executor: resolveExecutor(spans),
     privacy: {
       classification: 'local-only',
       containsPrompt: includeContent && !!triggeringUser?.text,

@@ -16,8 +16,6 @@ for (const scenario of [
   'attachment-close',
   'stream-close',
   'stream-failed',
-  'engine-close',
-  'engine-failed',
 ]) {
   test(`application shutdown closes chat admission before pending cleanup: ${scenario}`, async () => {
     const { stdout } = await promisify(execFile)(

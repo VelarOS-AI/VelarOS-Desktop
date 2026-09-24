@@ -196,7 +196,7 @@ export class SessionInspectionService implements SessionInspectionApi {
   }
 
   /**
-   * 读取会话调试包：同时提供 Platform 保存快照与执行 span，保留切换执行引擎前后的调试证据。
+   * 读取会话调试包：同时提供 Platform 保存快照与执行 span。
    */
   public async handleLoadSessionDebug(payload: {
     sessionId: string

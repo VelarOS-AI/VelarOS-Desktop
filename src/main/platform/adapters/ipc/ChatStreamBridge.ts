@@ -44,14 +44,14 @@ type StreamDeliveryReceipt =
  *
  * ## 数据流
  * ```
- * ConversationRuntime / 外部引擎事件投影
+ * ConversationRuntime 事件投影
  *   → ChatStreamBridge.handleEvent | handleExecutionState | handleExecutionDebug
  *   → chatStreamProtocol（map / bridge）
  *   → streamRecoveryStore.recordDelta | recordEvent（可重放）
  *   → typedIpc Chat_StreamDelta | Chat_StreamEvent → renderer
  * ```
  *
- * 每次 Platform 或外部引擎会话执行创建独立 Bridge 实例；
+ * 每次 Platform 会话执行创建独立 Bridge 实例；
  * 构造时调用 options.recovery.start(sessionId) 保留未确认日志并开启本轮。
  */
 class ChatStreamBridge {

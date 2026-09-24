@@ -1,5 +1,5 @@
 import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
-import { isArray, isPresent, isString, optionalWhenLazy, toOptional } from '@velaros-ai/core'
+import { isArray, isPresent, isString, toOptional } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 
 import type { ChatConfig, DesktopBrowserConfig, DesktopProjectConfig } from '@velaros/ipc'
@@ -180,14 +180,6 @@ export const rendererIpc = {
     onBrowserSiteChanged: (listener) => onIpc(IpcChannel.Browser_SiteChanged, listener),
   },
   chat: {
-    agentEngine: {
-      probeAgentEngine: (engineId) => invokeIpc(IpcChannel.AgentEngine_Probe, { engineId }),
-      loginAgentEngine: (engineId) => invokeIpc(IpcChannel.AgentEngine_Login, { engineId }),
-      readAgentEngineComposerCapabilities: (engineId) =>
-        invokeIpc(IpcChannel.AgentEngine_ReadComposerCapabilities, { engineId }),
-      listAgentEngineModels: (engineId, refresh) =>
-        invokeIpc(IpcChannel.AgentEngine_ListModels, { engineId, refresh }),
-    },
     sendChat: (request) => invokeIpc(IpcChannel.Chat_Send, request),
     abortChat: (input) =>
       invokeIpc(

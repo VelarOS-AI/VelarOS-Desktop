@@ -4,9 +4,9 @@
 
 ## 主聊天与所有权
 
-`ChatService → SessionExecutionRouter → ConversationRuntime → createRuntime → openSession → session.submit`。
+`ChatService → ConversationRuntime → createRuntime → openSession → session.submit`。
 
-Desktop 持有用户配置、窗口、IPC、产品转录与授权策略；Platform 持有模型循环、能力执行、持久上下文和运行状态。外部引擎按文件夹中的 execution binding 派发。
+Desktop 持有用户配置、窗口、IPC、产品转录与授权策略；Platform 持有模型循环、能力执行、持久上下文和运行状态。
 
 `platform/bootstrap/conversation.ts` 连接配置服务、产品模型解析器、工作区路径和事件流。`ConversationConfiguration` 每次发送读取最新设置，通过静态导入的 `createAiSdkModelDriver` 创建当前模型驱动；模型选择与解析由产品组合根注入。`ConversationRuntime` 协调会话与产品交付，`WorkspaceSession` 持有 Runtime 会话资源。应用服务独立持有会话运行对象。
 
@@ -26,7 +26,7 @@ Desktop 向当前 Platform 输入传递 messageId；主输入以持久化 `input
 
 辅助模型任务位于 `platform/assistance/`：服务持有运行与中断回执，纯场景规则归 utils，记忆筛选由 Memory Mod 的只读端口提供。模型解析和请求共用中止信号，计时覆盖解析阶段；退出登录中断，应用退出等待真实收尾，窗口隐藏不释放任务。翻译和建议通道独立注册。
 
-执行路由由 `conversation/impl/SessionExecutionRouter.ts` 根据持久绑定选择注入的所有者；SessionExecutionPort 与运行状态合同归 conversation。外部引擎的端口和生命周期由 `agent-engines/main/chat/` 持有，组合根注入配置、账户与 Memory 提示词。注销中断运行，退出封闭准入并等待恢复准备和插件清理，窗口隐藏保持执行；恢复代次和取消信号阻止迟到准备再次启动或确认上下文来源。
+会话只有一个执行者：`ConversationRuntime` 实现 `SessionExecutionResolver`，按会话 id 给出 `SessionExecutionPort`；端口与运行状态合同归 conversation。Hook 的事件账挂在装配根：`adapters/hooks/HookStreamEvents.ts` 给每条会话的流桥套一层记账，Hook 的事件账、实时流与监督循环从这里读到执行事件，记账失败不影响流本身。注销中断运行，退出封闭准入并等待恢复准备和插件清理，窗口隐藏保持执行；恢复代次和取消信号阻止迟到准备再次启动或确认上下文来源。
 
 ## 产品历史存储
 
@@ -96,8 +96,7 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 
 - 依赖：`@velaros-ai/agent`、`kernel`、`agent-lab` 与 `core`、`model`、`script`、`velaros` 一样链接当前 Platform；`browser`、`computer`、`development`、`html-artifacts`、`memory`、`office`、`project`、`surface-protocol`、`system` 已从依赖移除（能力在 `@velaros-ai/velaros` 的子路径里）。`@velaros-ai/ui` 链接独立仓 `VelarOS-UI` 的 `packages/ui`（0.2.54，已不依赖任何 `@velaros-ai/*` 包）。`packages/document-renderer`（单独安装的文档渲染命令包）仍用注册表上的旧 `core` 与 `office`，改用 `@velaros-ai/velaros/office/renderer` 是后续项。
 - 产品聊天协议（聊天请求、流事件信封、会话载荷、Hook 事件与 `chatStreamProtocol`）原来借用旧 `@velaros-ai/agent/protocol`，现由 `@velaros/ipc/protocol` 持有；主进程、共享代码与后端测试已改用它。
-- 主进程组合根只装配当前能用的服务：配置、账号、资源、反馈、Hook、主聊天、产品历史、辅助任务、外部引擎、附件、更新、权限、模型服务与工作区根目录。已断开：旧 Mod 宿主（旧 kernel、Mod 运行时、服务、市场、能力代理与权限）、旧工具注册表与技能、旧 memory 与向量索引、旧浏览器运行时与预览、project 与 system Mod 的主进程服务、旧执行 span 诊断。
-- 外部引擎：去掉旧 span 记录；项目符号查询扩展工具暂不提供，入口保留；Codex app-server 的进程树终止改用 core 平台命令描述。
+- 主进程组合根只装配当前能用的服务：配置、账号、资源、反馈、Hook、主聊天、产品历史、辅助任务、附件、更新、权限、模型服务与工作区根目录。已断开：旧 Mod 宿主（旧 kernel、Mod 运行时、服务、市场、能力代理与权限）、旧工具注册表与技能、旧 memory 与向量索引、旧浏览器运行时与预览、project 与 system Mod 的主进程服务、旧执行 span 诊断。
 - 旧代码已删除：`src/main/kernel`、`src/main/tools`、`src/main/agent`，各 Mod 与插件的主进程部分（`src/mods/*/main`、`manifest.ts`、根 `index.ts` 与 Mod 目录/注册表），构建期 Mod 组合的主进程部分，随包技能 `resources/skills` 与 Mod 发布清单 `resources/mods`，以及只为它们存在的检查脚本、打包脚本、测试（含只测旧 `@velaros-ai/browser` 包的测试）和类型分区。主进程只剩 `src/main/platform`；`src/mods/*` 与 `src/plugins/*` 只剩渲染层与身份常量，前端改造时一起处理。
 - **技能体系与 Mod 体系之后重新设计**，不按旧实现恢复。旧设计文档（`docs/mod-architecture-blueprint.md`、`mod-integration-guide.md`、`desktop-agent-mod-wiring.md`、`mod-registry-settings-organization.md`）加了状态说明，只作重新设计时的参考；旧实现与随包技能文本可从删除前的提交取回。
 - IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（现剩 16 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
@@ -119,7 +118,7 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
   - 项目 Git：界面上真正挂着的只有文件树的 Git 状态装饰；提交、分支菜单、新建分支、远程操作这些控件早已没有挂载点。新通道 `Project_GetGitStatus` 由 `ProjectGitStatusReader` 在会话已登记的项目根里跑 `git rev-parse --show-prefix` 与 `git status --porcelain=v1 -z --no-renames`（经 `CliService`，带登录 shell 环境），路径折回项目根；找不到仓库（退出码 128）时如实回 `repository: false`，git 起不来或超时报 `errors.projectGit.statusFailed`，每轮结束随文件变更一起刷新。未挂载的 Git 控件、它们的 7 条通道、DTO 与 53 条文案一并删除。
   - 后台任务（`System_ListBackgroundTasks`、`TerminateBackgroundTask`、`TerminateSessionBackgroundTasks` 与 `BackgroundTasksChanged` 事件）：先改了本机 shell 宿主的归属。原先会话每轮运行新建一个 Platform `LocalShellHost`、结束时释放，而宿主释放会强杀它起的全部后台进程——Agent 用 `velaros:shell` 起的开发服务器、等用户输入的交互式命令，一轮结束就被杀掉。现在由应用持有 `ShellHostRegistry`：每个工作区根、每种进程约束（沙箱开或关）各一个宿主，活到应用退出；会话每轮只借用，不释放。各宿主的任务合成一张表，模型的 `listTasks`、`stop` 与界面走同一张表（按会话筛），换了沙箱设置也看得到、停得了以前起的任务。任务起来、被停下时通知；自己退出的由每秒一次的检查发现并通知（只在有任务在跑时检查），后台任务页与侧栏据此刷新。会话删除时强杀它的后台任务（停不下只记日志，不拦删除）；退出登录时强杀全部（与旧实现一致）；应用退出时释放全部宿主。停任务失败给 `errors.backgroundTasks.*` 文案（不在表里、属于别的会话、身份核对不上、期限内没确认停下）。列表不带任务输出（Platform 记录里的 `recentOutput` 最长五百万字）。没有调用方的 `System_ListAllBackgroundTasks` 删除。
   - 命令台：旧的四条通道（`Project_RunCommand`、`CancelCommand`、`GetCommandRun` 与 `CommandOutput` 事件）和它们的带序号快照确认协议换成 Platform 控制台的原语：`System_StartConsoleCommand` 在会话的执行根（项目会话是活动项目根，系统会话是系统工作区）里把用户敲的命令起成带控制台的后台任务（共享宿主，不受 Agent 沙箱设置约束、不问危险命令——命令台是用户自己的终端），`System_ReadConsoleOutput` 按游标读增量输出（任务结束后带退出码、信号、结束时间），`System_WriteConsoleInput` 写一行输入，`System_InterruptConsole` 发 Ctrl+C；停止走后台任务的终止。四条都进高危名单。渲染层命令台只在窗口打开期间、只对在跑的任务每 200ms 读一次；输入行在有控制台任务在跑时接到最新那条上（回车写输入、中断按钮发 Ctrl+C），否则起新命令。Agent 以交互方式（`velaros:shell` 的 `interactive`）起、等用户输入的命令也出现在命令台里，用户在这里给它打字——聊天里的控制台卡片随展示按 ScriptAct 重做时再做。主进程旧的命令输出存储、日志写入器、命令规则与它们的测试，`errors.commandLifecycle` 文案与界面的 cwd 解析一并删除；UTF-8 跨块解码的回归测试改在 `ShellHostRegistry.test.ts` 里经控制台读回。
-  - 长期记忆（Platform ADR 0010：一个作用域一个目录的 Markdown）：主进程 `MemoryService` 持有记忆库（数据根下的 `long-term-memory/`；旧版 `memory/` 里的记忆树与文件档原样留着、不迁移），每轮按会话定作用域——项目会话按工作区真实路径各一份 `project:<路径>`，系统会话共用 `system`，浏览器与外部引擎会话不接；设置里的总开关关掉时一轮都不接。接上的作用域交给 Platform 运行时（模型经 `velaros:system` 的 `memory.recall/save/remove` 读写），这一轮开始时排好的索引附在宿主指令最后（前缀缓存只在索引变了时失效一次）。设置页「记忆」页签换成总开关加按作用域列出的记忆（看正文、确认后删除）；三条新通道 `Memory_ListScopes`、`ListEntries`、`RemoveEntry` 进高危名单。旧的 8 条记忆通道（存储概览、记忆树诊断、立即整理、重建派生索引、按会话排除、会话「自动记忆」开关与其变更事件）、顶栏「⋯」里的「保存本会话为记忆」、设置里的采集来源/后台生长/电池/深层回忆开关与对应配置项、旧记忆路径与文案一并删除；Memory 已进接入名单。Platform 记忆库的 `listScopes()` 原先会因根目录里的普通文件（如 Finder 的 `.DS_Store`）报 ENOTDIR，已在 Platform d7af6353 改成只看子目录。
+  - 长期记忆（Platform ADR 0010：一个作用域一个目录的 Markdown）：主进程 `MemoryService` 持有记忆库（数据根下的 `long-term-memory/`；旧版 `memory/` 里的记忆树与文件档原样留着、不迁移），每轮按会话定作用域——项目会话按工作区真实路径各一份 `project:<路径>`，系统会话共用 `system`，浏览器会话不接；设置里的总开关关掉时一轮都不接。接上的作用域交给 Platform 运行时（模型经 `velaros:system` 的 `memory.recall/save/remove` 读写），这一轮开始时排好的索引附在宿主指令最后（前缀缓存只在索引变了时失效一次）。设置页「记忆」页签换成总开关加按作用域列出的记忆（看正文、确认后删除）；三条新通道 `Memory_ListScopes`、`ListEntries`、`RemoveEntry` 进高危名单。旧的 8 条记忆通道（存储概览、记忆树诊断、立即整理、重建派生索引、按会话排除、会话「自动记忆」开关与其变更事件）、顶栏「⋯」里的「保存本会话为记忆」、设置里的采集来源/后台生长/电池/深层回忆开关与对应配置项、旧记忆路径与文案一并删除；Memory 已进接入名单。Platform 记忆库的 `listScopes()` 原先会因根目录里的普通文件（如 Finder 的 `.DS_Store`）报 ENOTDIR，已在 Platform d7af6353 改成只看子目录。
   - LanceDB 资源插件下线（ADR 0010 删掉了向量层，插件已不起作用）：插件身份、目录描述与解析器，记忆页签里的「语义向量增强」设置与它的 embedding 配置（`memoryEmbedding`、`memory.derivedIndexBackends`），打包脚本与插件发布目录里的条目，`@lancedb/lancedb` 依赖（连同只为它存在的 `apache-arrow` 等）与打包排除项、旧的向量库路径与检索调参常量一并删除。用户机器上已装的插件文件不动（与 Workbench 共用安装目录）；Cloud 的官方插件清单里还有 `lancedb`，下次 Cloud 发版时顺手删。
   - 同时删掉渲染层已无调用方的 10 条项目通道（Git 的摘要、行数统计、差量、历史版本、日志、单文件动作与提交信息生成，检查点差量，CodeGraph 同步，项目发现重扫）及其契约；每轮结束后的 CodeGraph 同步请求与发消息前的项目发现预热随之删除——当前 Platform 的代码能力自带索引。
 - 领域下线（用户裁决：浏览器改为内置、接回当前 Platform，其余休眠领域与插件全部不要）：
@@ -129,8 +128,9 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
   - 标记任务（Agent 顺手登记的改进项）：`flagged-tasks` Mod（改进项页面、对话里的建议卡与状态镜像，早已不在任何贡献名单里）、9 条 `Chat_FlaggedTask*` 通道与契约、页面 id、架构检查里「标记任务代码不得回流宿主」的守卫与 32 条文案删除。旧会话里存着的 `flagged-task` 对话块照旧能读（渲染为空），它的数据类型与投影随聊天展示按 ScriptAct 重做时一起处理。
   - 定时任务：`scheduled-tasks` Mod（定时任务页、任务编辑框、运行记录与回放、对话里的定时任务提案卡，同样早已不在贡献名单里）、11 条 `Scheduler_*` 通道与契约、运行记录与执行账本的存储路径、页面 id、预览窗口对定时任务会话的排除、引导锚点、架构检查里「定时任务页不得占用 /tasks」的约束与 81 条文案删除；只有它用的 `useObjectUrl` 一并删除。数据目录里的 `scheduled-task-runs/`、`scheduled-task-ledgers/` 不动。旧会话里的 `scheduled-task-proposal` 对话块与 `flagged-task` 同样保留读取。`src/devtools/agent-lab` 里还有定时任务的验收用例，随测试台按当前 agent-lab 重写时删除。
   - 检查点与改动撤回：发送前的工作区快照与每轮的改动归属、一轮收尾的改动采集、回溯时按快照或按路径还原文件、消息下方的「本轮改动」卡片（预览、单文件撤销与恢复），连同 8 条通道与契约（`projectCheckpointContracts`、文件改动预览/撤销/恢复的 DTO）、只为它们存在的工作区互斥锁、调试面板里的「工具 IPC」分组与 18 条文案删除。对话检查点时间线整条删除：它只为文件快照存在，`sessionLineage` 里的 `activeCheckpointId` 主进程从不读取。回溯照旧按消息截断对话，从此只撤回对话：确认框在项目空间里跑过工具时说明「回退只撤回对话，这些文件保持当前内容」（覆盖 UI 包的「没有可用快照」文案），留给模型的说明列出被移除轮次改过的文件。旧会话里存着的检查点字段读取时忽略；用户仓库里留下的影子快照 ref 不做清理。
+  - 外部引擎（Claude Code / Codex）：`src/agent-engines` 整层（方言、会话服务与账本、审批 WAL、登录探针、渲染层的建工作区弹窗、就绪徽标、输入区的引擎控件与品牌标）、`engine` 空间与它的 `gated` 暴露档和「开发引擎」运行开关、成员执行体绑定、主进程按绑定派发的 `SessionExecutionRouter`、4 条 `AgentEngine_*` 通道与契约、Hook 的 `--engine` 参数与同组消息里的 `enginePowered`、会话目录下的 `engine/` 分区路径、`node-agent-engines` 类型分区、46 条文案与相关测试删除。只有引擎用到的几处一并收掉：输入区的能力位（只剩引擎会话会关它们）、目标模式询问卡的文案覆盖、运行门的补救命令与设置路径（只剩「尚未接回」一种门，用户无从开启）。存量 `space:'engine'` 会话读成项目会话，`folders.json` 里的旧绑定字段读时忽略；`folders.json` 不再为执行路由做严格读取，读不出来就当空、保存只校验待写快照。设置页插件目录里 Claude / Codex 两个插件的文案随插件系统一起删。
 - 数据：初始迁移里的记忆树建表 SQL 逐字取自当年执行的 memory 0.4.6，保证新装与老用户的 v1 迁移一致。
-- 验证：node-core、node-shell、node-bootstrap、node-agent-engines、node-tests-core 类型分区通过，node-tests-runtime 除 agent-lab 测试台外通过；类型分区门、IPC 风险分级、脚本规范与根命令合同通过；devFast 主进程构建通过；临时数据目录启动收到成功标记并以 0 退出。顺带修复主窗口 closed 回调读取已销毁的 webContents 抛出异常、开发态弹框导致退出挂起的问题。渲染层改完后：web-app、web-tests-chat、web-tests-settings 分区 0 错误；渲染层与 devtools 维护测试 80 个文件全过；`electron-vite build` 通过；`check:renderer-agent`、`check:project-prompts`（含真实 HTTP 流用例，顺带核对上下文估算）转绿；以调试端口启动开发版，经 CDP 截图确认聊天页正常渲染。Mod 与技能界面下线后：全部类型分区通过（node-tests-runtime 仍只有 agent-lab）；渲染层维护测试逐文件全过；主进程维护测试除下列已知项外全过；脚本层测试与会话测试全过（`stream-delivery` 把 `@velaros/ipc/protocol` 也映射到源码，原先因外部解析到陈旧 dist 而失败）；`check:architecture` 只剩下列已知项，`check:dead-exports` 仍是 67 条；`check:ipc-risk`、`check:renderer-agent`、`check:project-prompts`、类型分区门、`electron-vite build`、启动冒烟通过；CDP 截图聊天页正常，Mod 列表与技能列表的调用失败消失，空间岛重新列出系统与项目空间。
+- 验证：node-core、node-shell、node-bootstrap、node-tests-core 类型分区通过，node-tests-runtime 除 agent-lab 测试台外通过；类型分区门、IPC 风险分级、脚本规范与根命令合同通过；devFast 主进程构建通过；临时数据目录启动收到成功标记并以 0 退出。顺带修复主窗口 closed 回调读取已销毁的 webContents 抛出异常、开发态弹框导致退出挂起的问题。渲染层改完后：web-app、web-tests-chat、web-tests-settings 分区 0 错误；渲染层与 devtools 维护测试 80 个文件全过；`electron-vite build` 通过；`check:renderer-agent`、`check:project-prompts`（含真实 HTTP 流用例，顺带核对上下文估算）转绿；以调试端口启动开发版，经 CDP 截图确认聊天页正常渲染。Mod 与技能界面下线后：全部类型分区通过（node-tests-runtime 仍只有 agent-lab）；渲染层维护测试逐文件全过；主进程维护测试除下列已知项外全过；脚本层测试与会话测试全过（`stream-delivery` 把 `@velaros/ipc/protocol` 也映射到源码，原先因外部解析到陈旧 dist 而失败）；`check:architecture` 只剩下列已知项，`check:dead-exports` 仍是 67 条；`check:ipc-risk`、`check:renderer-agent`、`check:project-prompts`、类型分区门、`electron-vite build`、启动冒烟通过；CDP 截图聊天页正常，Mod 列表与技能列表的调用失败消失，空间岛重新列出系统与项目空间。
 - 已知仍红（断开前就如此，不是本轮引入）：
   - `src/devtools/agent-lab` 测试台依赖旧 agent-lab 的 `workload`、`drivers`、`protocol` 子路径，当前 agent-lab 已没有，node-devtools 分区、`check:agent-lab` 与相关测试失败，需按当前 agent-lab 重写；
   - `check:main-user-copy`：`ConversationRuntime` 等 7 个新主进程文件的中文 AppError 文案会经 IPC 给用户看，应改用 `userFacingError` 加 i18n key；`check:silent-catch`：`packages/document-renderer/src/utils/paths.ts` 两处 `.catch(() => null)`；
@@ -142,7 +142,7 @@ Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform�
 | 当前部分 | 实际调用方 | 后续迁移单元 |
 | --- | --- | --- |
 | `platform/index.ts` 与外围 bootstrap | Electron 启动、窗口和应用服务 | 将宿主启动设施按职责迁入新根 |
-| `chat/` 与产品流存储 | IPC、外部引擎派发、renderer 和会话恢复 | 定型产品 DTO 与运行事件边界，迁入对应业务域 |
+| `chat/` 与产品流存储 | IPC、renderer 和会话恢复 | 定型产品 DTO 与运行事件边界，迁入对应业务域 |
 | 产品模型配置与旧模型包调用 | 设置、模型验证、辅助模型任务、provider adapter | 按当前 Model 契约迁移消费者 |
 | 领域能力 | browser、project、system、office、memory 等（主进程实现已删除，渲染层保留） | 用当前 Platform（`@velaros-ai/velaros`）逐域接回 |
 | 技能与 Mod | 无（主进程实现与界面均已删除） | 重新设计，不按旧实现恢复 |

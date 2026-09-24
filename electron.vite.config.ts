@@ -114,7 +114,6 @@ export default defineConfig(({ mode }) => {
         alias: {
           '@velaros/ipc': resolve('packages/ipc/src'),
           '@main': resolve('src/main'),
-          '@agent-engines': resolve('src/agent-engines'),
           '@mods': resolve('src/mods'),
           '@shared': resolve('src/shared'),
         },

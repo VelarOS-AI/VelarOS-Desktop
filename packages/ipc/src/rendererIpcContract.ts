@@ -91,12 +91,6 @@ import type {
   SystemSetAppResourcePluginEnabledRequest,
 } from './contracts'
 import type {
-  AgentEngineComposerCapabilities,
-  AgentEngineId,
-  AgentEngineModelCatalog,
-  AgentEngineProbeReport,
-} from './desktopAgentEngineContracts'
-import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
   ChatHookSendTaskEvent as DesktopChatHookSendTaskEvent,
@@ -160,20 +154,6 @@ import type {
 } from './projectWorkspace'
 
 export interface RendererIpcMethodTable {
-  probeAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
-  /**
-   * 代跑引擎自己的登录命令：CLI 打开浏览器走 OAuth，授权完成后回一份**新的**探针报告。
-   *
-   * 凭据不经过这条通道——主进程既不读也不存，界面拿到的只有「现在就绪没有」。
-   */
-  loginAgentEngine: (engineId: AgentEngineId) => Promise<Result<AgentEngineProbeReport>>
-  readAgentEngineComposerCapabilities: (
-    engineId: AgentEngineId
-  ) => Promise<Result<AgentEngineComposerCapabilities>>
-  listAgentEngineModels: (
-    engineId: AgentEngineId,
-    refresh?: boolean
-  ) => Promise<Result<AgentEngineModelCatalog>>
   getVersion: () => Promise<string>
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>
@@ -554,14 +534,7 @@ export interface RendererIpcApi {
     | 'readConsoleOutput'
     | 'writeConsoleInput'
     | 'interruptConsole'
-  > & {
-    agentEngine: RendererIpcMethodPick<
-      | 'probeAgentEngine'
-      | 'loginAgentEngine'
-      | 'readAgentEngineComposerCapabilities'
-      | 'listAgentEngineModels'
-    >
-  }
+  >
   hooks: RendererIpcMethodPick<
     'listVelarHookEvents' | 'invokeVelarHookCommand' | 'onGuideCommand' | 'submitGuideResult'
   >

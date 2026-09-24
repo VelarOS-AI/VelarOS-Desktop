@@ -5,7 +5,6 @@ import { assembleConversation } from './ConversationAssembly'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import { createWorkspaceRootService } from './workspaces'
 import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
-import type { AppResourcePluginId } from '@velaros/ipc'
 
 import { createLocalFileSearch } from '@velaros-ai/velaros/files/local'
 import { AttachmentService } from '../../application/services/AttachmentService'
@@ -63,10 +62,6 @@ class MainComposition {
     })
     const resources = assembleAppResources(configService, account.cloudAccountService)
     assembleFeedback(account.cloudAccountService)
-    const isAppResourcePluginAvailable = (id: AppResourcePluginId): boolean =>
-      resources.appResourcePluginService
-        .listCatalog()
-        .plugins.some((plugin) => plugin.id === id && plugin.status === 'available')
 
     const workspaceRootService = createWorkspaceRootService(configStore, {
       onSessionDeleted: (sessionId) => {
@@ -101,38 +96,20 @@ class MainComposition {
       memory: memoryService,
     })
 
-    // 聊天门面（执行路由 + ChatService）。
-    const {
-      execution,
-      chatService,
-      assistanceService,
-      sessionInspection,
-      runtimeInspection,
-      engineChatService,
-      historyService,
-      engineSessionLedger,
-      engineSessionService,
-    } = assembleChat({
-      conversationRuntime,
-      modelResolver: this.modelRuntime.agentModelResolver,
-      configService,
-      isEngineRuntimeEnabled: () => true,
-      velarHookRuntime,
-      chatPayloadStore,
-      chatStateStore,
-      chatFolderRegistryStore,
-    })
-
-    resources.appResourcePluginInstaller.registerRuntimeSynchronizer('claude-agent', async () => {
-      if (!isAppResourcePluginAvailable('claude-agent'))
-        await engineChatService.stopPlugin('claude-code')
-    })
-    resources.appResourcePluginInstaller.registerRuntimeSynchronizer('codex-agent', async () => {
-      if (!isAppResourcePluginAvailable('codex-agent')) await engineChatService.stopPlugin('codex')
-    })
+    // 聊天门面（ChatService 与会话检视）。
+    const { chatService, assistanceService, sessionInspection, runtimeInspection, historyService } =
+      assembleChat({
+        conversationRuntime,
+        modelResolver: this.modelRuntime.agentModelResolver,
+        configService,
+        velarHookRuntime,
+        chatPayloadStore,
+        chatStateStore,
+        chatFolderRegistryStore,
+      })
     // Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
     const { velarHookCommandGateway, velarHookHttpServer } = assembleHooks({
-      execution,
+      execution: conversationRuntime,
       hookBridge,
       hookTaskDelivery,
       velarHookGuideRelay,
@@ -149,7 +126,6 @@ class MainComposition {
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
-      engineChatService,
       assistanceService,
       sessionInspection,
       runtimeInspection,
@@ -169,8 +145,6 @@ class MainComposition {
       configService,
       providerScriptRegistry: this.modelRuntime.providerScriptRegistry,
       chatService,
-      engineSessionLedger,
-      engineSessionService,
       velarHookRuntime,
       hookBridge,
       hookTaskDelivery,

@@ -178,8 +178,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     select: '选择工作区',
     // 空间运行门关着时的卡片徽标与指路。停用只收「新建入口 + 运行」，存量对话照常可见可读可删。
     runtimeGateDisabledBadge: '已停用',
-    runtimeGateDisabledHint: '该工作区的运行开关已关闭：内容只读，到「{path}」开启后可继续。',
-    runtimeGateDisabledHintNoSettings: '该工作区的运行开关已关闭：内容只读，启用后可继续。',
     runtimeGateDisconnectedHint: '该工作区在当前版本暂不可用：内容只读。',
     launchEyebrow: 'VELAROS',
     launchTitle: '从一个工作区开始',
@@ -207,31 +205,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     browserSite: '网页办公',
     browserSiteHint: '在受控浏览器中执行网页任务',
     browserStartTitle: '开始一个网页任务',
-    engineRoot: '开发引擎',
-    engineRootHint: '使用 ChatGPT 或 Claude 接管项目开发',
-    engineStartTitle: '让 ChatGPT、Claude 帮你工作',
-    // 会话已经绑定执行体时用它：是哪家就写哪家（空状态此时只留这一行，不要眉标与副标题）。
-    engineStartTitleNamed: '让 {name} 协助你工作',
-    engineSetupTitle: '新建 {engine} 工作区',
-    engineSetupDescription: '选择这个开发引擎唯一可操作的项目目录。创建后绑定不可更改。',
-    enginePluginStartHint: '使用已安装的 {engine} 开发引擎处理项目',
-    engineSelectLabel: '执行引擎',
-    engineFolderLabel: '项目目录',
-    engineChooseFolder: '选择项目目录',
-    engineBindingHint: '本会话会固定使用这个引擎和目录；如需切换，请新建会话。',
-    engineCreate: '创建工作区',
-    engineCreating: '创建中…',
-    engineProbeChecking: '正在检查开发引擎…',
-    engineReady: '{name} 已就绪',
-    engineProbeFailed: '{name} 当前不可用',
-    // 未登录那一档不给说明面板：一枚按钮直接代跑 CLI 的登录命令（它自己开浏览器走 OAuth）。
-    engineLoginAction: '登录 {name}',
-    engineLoginHint: '点击后在浏览器完成 {name} 授权；凭据由 CLI 自己保管。',
-    engineLoginWaiting: '等待浏览器授权…',
-    engineLoginFailed: '登录未完成，点击重试',
-    engineLoginFailedHint: '{name} 登录没有完成（可能取消了授权，或该 CLI 需要在终端交互登录）。',
-    engineProbeFailedHint: '请在「设置 · 插件」确认对应 SDK 插件已安装并启用，然后重试。',
-    engineProbeRetry: '重新检查',
     folderRegistrySaveFailed: '会话目录保存失败',
     folderRegistrySaveFailedHint: '磁盘写入失败；本次目录变更没有生效，请修复后重试。',
     openProject: '打开已有项目',
@@ -577,24 +550,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     goalModePreflightEnabledDescription:
       '目标模式已开启，本次任务会持续推进直到完成、你手动停止或出现明确阻塞。',
     goalModePreflightCancel: '取消',
-    // 引擎会话专用：卡壳是 Velar 的界面文案，模式名与正文来自引擎自报的声明（两家本轮都只读）。
-    engineGoalModePreflightTitle: '开启「{mode}」？',
-    engineGoalModePreflightEnabled: '已开启「{mode}」',
-    // 推理档滑杆上**没有「跟随引擎设置」那一格**（滑杆每一格都是真档位）；这一句挂在模型自报的
-    // 缺省档那一格上，告诉用户「不动它的话跑的就是这档」。
-    engineReasoningModelDefaultHint: '（当前模型的缺省档）',
-    engineModelCatalogLoading: '正在读取模型目录…',
-    engineModelCatalogUnavailable: '模型目录不可用',
-    // 目录那一跳**本地失败**（引擎一个字都没说过）时的正文：引擎说「不可用」时正文用引擎自己的
-    // 多语原因，这一句只给「根本没到引擎」的那一档——把 main 的成品中文塞过来当正文，
-    // 正是第七轮 ② 修掉的那条路。
-    engineModelCatalogRequestFailed:
-      '读取模型目录失败，请重试；引擎可能已在「设置 → 系统」里被关闭。',
-    engineComposerCapabilitiesLoading: '正在读取引擎能力…',
-    engineComposerCapabilitiesUnavailable: '引擎能力不可用',
-    engineComposerGateClosed: '引擎已关闭',
-    engineControlUnsupported: '当前版本的输入区还不支持这个控件形态。',
-    engineSessionDisabledNotice: '开发引擎已关闭：到「设置 → 系统」重新开启后才能继续这条会话。',
     goalDockTitle: '目标',
     goalDockActionPause: '暂停目标',
     goalDockActionContinue: '继续目标',
@@ -1176,7 +1131,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
    * 只进日志的技术文案不进这张表。
    */
   errors: {
-    chat: { workingNotesExternalEngine: '此会话的工作笔记由外部引擎管理。' },
     command: {
       empty: '命令不能为空。',
       denied: '命令被安全策略拒绝：{command}',
@@ -1236,17 +1190,8 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       someNotStopped: '有 {count} 个后台任务没能停下。',
       closing: '应用正在退出，不再执行命令。',
     },
-    taskLifecycle: {
-      confirmationExpired: '确认卡片已过期，请刷新当前确认请求后重试。',
-      recoveryRequired: '上一轮原生执行尚未确认结束，请先恢复会话。',
-      approvalExpired: '该授权记录已失效，请刷新后重试。',
-      contextWriteFailed: '无法确认任务上下文已保存，请重试。',
-    },
     memory: {
       treeGovernanceUnavailable: '当前记忆配置未启用树治理功能。',
-    },
-    agentEngine: {
-      pluginUnavailable: '对应的开发引擎插件尚未安装或启用，请前往「设置 · 插件」完成配置。',
     },
     peer: {
       notInFolder: '当前会话不属于任何对话组，没有可以通信的同组会话。',
@@ -1271,14 +1216,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
         'Mod 注册表格式不合法，已拒绝以空表继续（否则会清空全部安装态）。请备份并修复 {path} 后重启 VelarOS。',
     },
     chatFolder: {
-      registryUnavailable: '会话分组数据无法读取或无效，已停止执行和保存。请检查磁盘和权限后重试。',
       snapshotInvalid: '文件夹数据无效，已拒绝写入 folders.json。',
-      folderBindingImmutable: '文件夹的执行体创建后不可更改；切换 Solo/引擎请新建文件夹。',
-      memberBindingImmutable: '既有会话不能跨 Solo/引擎边界或更换引擎；请新建文件夹。',
-      workspaceRootNotDirectory: '外部引擎工作区必须是已存在的目录：{workspaceRoot}',
-      workspaceRootUnreachable: '外部引擎工作区不存在或不可访问：{workspaceRoot}',
-      workspaceRootTooBroad:
-        '外部引擎工作区不能是文件系统根目录或用户主目录，请选择具体的项目目录：{workspaceRoot}',
       duplicateMembership:
         '同一会话只能属于一个文件夹。请备份并修复 {path}：从重复的文件夹中移除该会话后重启 VelarOS。',
     },
@@ -1296,7 +1234,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       stopping: '辅助任务正在停止，请稍后重试。',
     },
     model: {
-      engineInputEmpty: '外部引擎请求缺少用户文本。',
       auxiliaryUnavailable: '辅助任务尚未配置模型或已关闭。',
       unsupportedProvider: '当前版本不支持模型供应商 {provider}。',
     },

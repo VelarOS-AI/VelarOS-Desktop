@@ -100,7 +100,7 @@ if (process.argv[2] === 'browser-preview') {
   const runtime = new VelarHookRuntime()
   let authenticated = false, executed = 0, submitted = 0
   const assertAuthenticated = () => { if (!authenticated) throw new AppError('AUTH', 'logged out') }
-  const gateway = new VelarHookCommandGateway({ runtime, policy: { engineIds: [], spaces: [] },
+  const gateway = new VelarHookCommandGateway({ runtime, policy: { spaces: [] },
     sessionAccess: { createLease: () => ({ assertCurrent: assertAuthenticated }) },
     adapters: {
       resolveSessionId: async (sessionId) => ({ sessionId, found: true }),

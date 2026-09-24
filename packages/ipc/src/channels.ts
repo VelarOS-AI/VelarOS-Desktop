@@ -33,15 +33,6 @@ export enum IpcChannel {
   Account_SessionInvalidated = 'account:session-invalidated',
   Account_SnapshotChanged = 'account:snapshot-changed',
 
-  // 外部 Agent 引擎
-  AgentEngine_Probe = 'agent-engine:probe',
-  // 代跑 CLI 自己的登录命令（打开浏览器走 OAuth），回一份新探针报告。凭据不经过这条通道。
-  AgentEngine_Login = 'agent-engine:login',
-  // 静态能力声明（同步、纯数据）与运行态模型目录（可能起进程）刻意分成两条：
-  // 输入区首帧不能等一次 CLI spawn。
-  AgentEngine_ReadComposerCapabilities = 'agent-engine:read-composer-capabilities',
-  AgentEngine_ListModels = 'agent-engine:list-models',
-
   // Chat
   Chat_Send = 'chat:send',
   Chat_StreamDelta = 'chat:stream-delta',

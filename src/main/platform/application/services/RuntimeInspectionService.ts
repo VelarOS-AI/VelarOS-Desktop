@@ -2,7 +2,7 @@ import { isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { isRuntimeStatusBusy } from '../../domain/rules/ConversationRules'
-import { type SessionExecutionRouterApi } from '../runtime/SessionExecutionRouter'
+import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
 import type {
   ChatHookRuntimeIdleStatus,
   ChatHookRuntimeStatus,
@@ -15,7 +15,7 @@ import type { SessionInspectionApi } from './SessionInspectionService'
 /** 运行检视从当前执行路由取状态，事件账只提供短任务的活动证据。 */
 export interface RuntimeInspectionOptions {
   sessions: Pick<SessionInspectionApi, 'resolveHookMemberSessionId'>
-  execution: SessionExecutionRouterApi
+  execution: SessionExecutionResolver
   activity?(sessionId: string): SessionExecutionActivity
 }
 
@@ -40,7 +40,7 @@ export class RuntimeInspectionService implements RuntimeInspectionApi {
 
   public isSessionBusy(sessionId: string): Promise<boolean> {
     return this.run(30_000, async () => {
-      const runtime = await this.options.execution.resolve(sessionId)
+      const runtime = this.options.execution.resolve(sessionId)
       const status = await runtime.status()
       return isRuntimeStatusBusy(status)
     })
@@ -49,7 +49,7 @@ export class RuntimeInspectionService implements RuntimeInspectionApi {
   public status(request: { sessionId: string }): Promise<ChatHookRuntimeStatus> {
     return this.run(30_000, async (signal) => {
       const resolved = await this.options.sessions.resolveHookMemberSessionId(request.sessionId)
-      const runtime = await this.options.execution.resolve(resolved.sessionId)
+      const runtime = this.options.execution.resolve(resolved.sessionId)
       const status = await runtime.status()
       signal.throwIfAborted()
       let pendingConfirmation: ChatHookRuntimeStatus['pendingConfirmation']
@@ -93,7 +93,7 @@ export class RuntimeInspectionService implements RuntimeInspectionApi {
         signal.throwIfAborted()
         authorization?.assertCurrent()
         const initialEvents = this.options.activity?.(resolved.sessionId).executionEventCount
-        const runtime = await this.options.execution.resolve(resolved.sessionId)
+        const runtime = this.options.execution.resolve(resolved.sessionId)
         let observedRunning = false
         for (;;) {
           sampled = undefined

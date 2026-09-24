@@ -39,7 +39,6 @@ import {
 } from '@hooks/chat/runtime/models/chatStore'
 import type {
   ChatFolder,
-  ChatFolderExecutionBinding,
   ChatMessage,
   ChatSession,
   ChatState,
@@ -61,7 +60,6 @@ import {
 } from '../../../state/session/chatExecutionActions'
 import {
   saveFolderRegistryToDisk,
-  saveFolderRegistryToDiskSync,
   saveSessionToDisk,
 } from '../../../state/session/chatSessionDiskIO'
 import {
@@ -98,22 +96,6 @@ function resolveHookTargetMemberSession(
     if (activeMember) return activeMember
   }
   return toNullable(state.sessions.find((session) => session.folderId === event.sessionId))
-}
-
-/**
- * hook 新建 folder 的执行体绑定：带 engineId 才有绑定，否则 Velar Solo（缺省）。
- *
- * 合法性（引擎 id 是否已实装、workspaceRoot 是否给了）已在 hook 网关判过，这里只做装配；
- * 打进**已存在**会话时这里根本不会被调用——绑定按成员保存，切执行体须创建新成员。
- */
-function buildHookExecutionBinding(
-  event: Pick<ChatHookSendTaskEvent, 'engineId'>,
-  workspaceRoot: LooseOptional<string>
-): Nullable<ChatFolderExecutionBinding> {
-  const engineId = event.engineId
-  const root = workspaceRoot?.trim()
-  if (!engineId || !root) return null
-  return { kind: 'engine', engineId, workspaceRoot: root }
 }
 
 interface UseChatGatewayBridgesOptions {
@@ -187,7 +169,6 @@ export function createHookSendTask(
         folderId: event.folderId,
       })
 
-      const executionBinding = buildHookExecutionBinding(event, hookProjectRoot)
       if (existingFolder) {
         const session = createSession({
           id: event.sessionId,
@@ -204,12 +185,6 @@ export function createHookSendTask(
                       ...folder,
                       memberSessionIds: [...folder.memberSessionIds, session.id],
                       activeMemberSessionId: session.id,
-                      memberExecutionBindings: executionBinding
-                        ? [
-                            ...folder.memberExecutionBindings,
-                            { memberSessionId: session.id, ...executionBinding },
-                          ]
-                        : folder.memberExecutionBindings,
                       updatedAt: Date.now(),
                     }
                   : folder
@@ -222,11 +197,9 @@ export function createHookSendTask(
         // hook 寻址读磁盘：新成员与注册表指针立即落盘，避免紧随其后的
         // follow/send --project-root 解析到陈旧成员。
         saveSessionToDisk(session)
-        if (executionBinding) saveFolderRegistryToDiskSync(getChatState())
-        else await saveFolderRegistryToDisk(getChatState())
+        await saveFolderRegistryToDisk(getChatState())
         targetSession = session
       } else {
-        // 外部引擎会话的执行体权威是成员绑定（主进程从 folders.json 读）。
         const folder = createFolder({ id: event.folderId?.trim() || undefined })
         const session = createSession({
           id: event.sessionId,
@@ -237,9 +210,6 @@ export function createHookSendTask(
           ...folder,
           memberSessionIds: [session.id],
           activeMemberSessionId: session.id,
-          memberExecutionBindings: executionBinding
-            ? [{ memberSessionId: session.id, ...executionBinding }]
-            : [],
           updatedAt: Date.now(),
         }
         setChatState((prev) =>
@@ -253,10 +223,7 @@ export function createHookSendTask(
           )
         )
         saveSessionToDisk(session)
-        // 绑定必须在下一次 await 之前落盘：主进程按 folders.json 路由，晚一步就会出现
-        // 「界面是 engine、主进程按 Solo 跑」的裂开态（与 startNewEngineFolder 同款纪律）。
-        if (executionBinding) saveFolderRegistryToDiskSync(getChatState())
-        else await saveFolderRegistryToDisk(getChatState())
+        await saveFolderRegistryToDisk(getChatState())
         targetSession = session
       }
     }

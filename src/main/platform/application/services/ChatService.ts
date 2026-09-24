@@ -4,8 +4,6 @@ import type {
   ChatReadWorkingNoteRequest,
   ChatSetWorkingNoteResidentRequest,
 } from '@velaros/ipc'
-import { userFacingError } from '@shared/errors/UserFacingError'
-import type { TaskApprovalRecord } from '@velaros/ipc/protocol'
 import { chatStreamProtocol } from '@velaros/ipc/protocol'
 import { goalArtifact } from '../../domain/rules/ConversationRules'
 import type {
@@ -13,14 +11,10 @@ import type {
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
   ChatUpdateGoalLifecycleResponse,
-  ExecutionAbortSubAgentWorkerRequest,
-  ExecutionAbortSubAgentWorkerResult,
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
-  ExecutionRelaySubAgentGuidanceRequest,
-  ExecutionRelaySubAgentGuidanceResult,
   ExecutionResolveConfirmationRequest,
 } from '@velaros/ipc/protocol'
 import type { ChatStreamSnapshotRequest, ChatStreamEventEnvelope } from '@velaros/ipc/protocol'
@@ -38,7 +32,6 @@ import type { VelarHookEventInput } from '@velaros/ipc'
 import type { ChatFolderRegistryStore } from '../state/ChatFolderRegistryStore'
 
 import type { StreamRecoveryStoreApi } from '../state/StreamRecoveryStore'
-import type { SessionExecutionRouterApi } from '../runtime/SessionExecutionRouter'
 import type { ConversationRuntimeApi } from '../runtime/ConversationRuntime'
 interface ChatServiceOptions {
   folderRegistryStore: ChatFolderRegistryStore
@@ -46,7 +39,6 @@ interface ChatServiceOptions {
   recordHookEvent?: (event: VelarHookEventInput) => void
   streamRecovery: Pick<StreamRecoveryStoreApi, 'recordEvent' | 'getSnapshots'>
   sendStreamEvent(window: BrowserWindow, envelope: ChatStreamEventEnvelope): void
-  execution: SessionExecutionRouterApi
 }
 
 /**
@@ -56,7 +48,7 @@ interface ChatServiceOptions {
  * ```
  * ChatIpc（协议 + 窗口绑定）
  *   → ChatService（本类 `handle*`）
- *       → ConversationRuntime / 外部引擎
+ *       → ConversationRuntime
  * ```
  *
  * ## 职责分组
@@ -94,9 +86,7 @@ class ChatService {
       if (!folders.some((folder) => folder.memberSessionIds.includes(payload.sessionId)))
         throw new AppError('VALIDATION', 'Hook target session is not registered.')
     }
-    const runtime = await this.options.execution.resolve(payload.sessionId)
-    if (payload.hookSubmission && payload.space === 'engine' && runtime.kind !== 'engine')
-      throw new AppError('VALIDATION', 'Hook engine session has no execution binding.')
+    const runtime = this.conversationRuntime.resolve(payload.sessionId)
     const confirmSubmitted = (): void => {
       this.recordHookEvent('chat.send.accepted', payload.sessionId, {
         commandId: toNullable(payload.hookSubmission?.commandId),
@@ -127,7 +117,7 @@ class ChatService {
    * 按 sessionId 定位当前活跃 execution。
    */
   public async handleProvideInput(payload: ExecutionProvideInputRequest): Promise<void> {
-    const runtime = await this.options.execution.resolve(payload.sessionId)
+    const runtime = this.conversationRuntime.resolve(payload.sessionId)
     await runtime.input(payload.answer)
   }
 
@@ -139,14 +129,14 @@ class ChatService {
     payload: ExecutionProvideGuidanceRequest,
     authorization?: { assertCurrent(): void }
   ): Promise<void> {
-    const runtime = await this.options.execution.resolve(payload.sessionId)
+    const runtime = this.conversationRuntime.resolve(payload.sessionId)
     await runtime.guidance(payload.message, authorization)
   }
 
   public async handleResolveConfirmation(
     payload: ExecutionResolveConfirmationRequest
   ): Promise<void> {
-    const runtime = await this.options.execution.resolve(payload.sessionId)
+    const runtime = this.conversationRuntime.resolve(payload.sessionId)
     await runtime.approve(payload)
   }
 
@@ -157,7 +147,7 @@ class ChatService {
     payload: ExecutionHasPendingInteractionRequest,
     window?: LooseOptional<BrowserWindow>
   ): Promise<ExecutionHasPendingInteractionResult> {
-    const runtime = await this.options.execution.resolve(payload.sessionId)
+    const runtime = this.conversationRuntime.resolve(payload.sessionId)
     return runtime.pending(payload.kind, toOptional(window))
   }
 
@@ -185,20 +175,20 @@ class ChatService {
     window: Nullable<BrowserWindow>,
     payload: ChatAbortRequest & { reason?: LooseOptional<string> },
     authorization?: { assertCurrent(): void }
-  ): Promise<{ aborted: boolean; engine: boolean; retainedInputIds?: string[] }> {
+  ): Promise<{ aborted: boolean; retainedInputIds?: string[] }> {
     authorization?.assertCurrent()
-    if (!payload?.sessionId) return { aborted: false, engine: false }
+    if (!payload?.sessionId) return { aborted: false }
 
     this.recordHookEvent('chat.abort.requested', payload.sessionId, {
       source: 'chat-service',
       reason: toNullable(payload.reason),
     })
 
-    const runtime = await this.options.execution.resolve(payload.sessionId)
+    const runtime = this.conversationRuntime.resolve(payload.sessionId)
     authorization?.assertCurrent()
-    const result = { ...(await runtime.cancel()), engine: runtime.kind === 'engine' }
+    const result = await runtime.cancel()
 
-    if (result.aborted && !result.engine && window && !window.isDestroyed()) {
+    if (result.aborted && window && !window.isDestroyed()) {
       this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
     }
     if (window && isPresent(window.id)) {
@@ -268,15 +258,7 @@ class ChatService {
     return this.conversationRuntime.subscribeNotesChanged(listener)
   }
 
-  private async assertWorkingNotebook(sessionId: string): Promise<void> {
-    if ((await this.options.execution.resolve(sessionId)).kind !== 'agent')
-      throw userFacingError('UNAVAILABLE', '此会话由外部引擎管理工作笔记。', {
-        key: 'errors.chat.workingNotesExternalEngine',
-      })
-  }
-
   public async handleListWorkingNotes(payload: ChatListWorkingNotesRequest) {
-    await this.assertWorkingNotebook(payload.sessionId)
     return this.conversationRuntime.listNotes(payload.sessionId, {
       after: payload.after,
       limit: payload.limit,
@@ -284,12 +266,10 @@ class ChatService {
   }
 
   public async handleReadWorkingNote(payload: ChatReadWorkingNoteRequest) {
-    await this.assertWorkingNotebook(payload.sessionId)
     return this.conversationRuntime.readNote(payload.sessionId, payload)
   }
 
   public async handleSetWorkingNoteResident(payload: ChatSetWorkingNoteResidentRequest) {
-    await this.assertWorkingNotebook(payload.sessionId)
     return this.conversationRuntime.setNoteResident(payload.sessionId, payload)
   }
 
@@ -298,9 +278,6 @@ class ChatService {
     _window: Nullable<BrowserWindow>,
     payload: ChatUpdateGoalLifecycleRequest
   ): Promise<ChatUpdateGoalLifecycleResponse> {
-    const runtime = await this.options.execution.resolve(payload.sessionId)
-    if (runtime.kind !== 'agent')
-      throw new AppError('UNAVAILABLE', '当前会话运行时暂未接入目标控制。')
     const goal = await this.conversationRuntime.controlGoal(payload.sessionId, {
       action: payload.action,
       baseRevision: payload.baseRevision,
@@ -311,16 +288,8 @@ class ChatService {
   public async handleGetGoalLifecycle(
     payload: ChatGetGoalLifecycleRequest
   ): Promise<ChatGetGoalLifecycleResponse> {
-    const runtime = await this.options.execution.resolve(payload.sessionId)
-    if (runtime.kind === 'agent') {
-      return {
-        goal: goalArtifact(
-          payload.sessionId,
-          await this.conversationRuntime.getGoal(payload.sessionId)
-        ),
-      }
-    }
-    return { goal: null }
+    const goal = await this.conversationRuntime.getGoal(payload.sessionId)
+    return { goal: goalArtifact(payload.sessionId, goal) }
   }
 }
 export { ChatService }

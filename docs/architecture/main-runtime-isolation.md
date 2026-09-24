@@ -14,7 +14,7 @@
 
 辅助模型任务位于 `platform/assistance/`：服务持有运行与中断回执，纯场景规则归 utils，记忆筛选由 Memory Mod 的只读端口提供。模型解析和请求共用中止信号，计时覆盖解析阶段；退出登录中断，应用退出等待真实收尾，窗口隐藏不释放任务。翻译和建议通道独立注册。
 
-执行路由由 `conversation/impl/SessionExecutionRouter.ts` 根据持久绑定选择注入的所有者；SessionExecutionPort 与运行状态合同归 conversation。外部引擎的端口和生命周期由 `agent-engines/main/chat/` 持有，组合根注入配置、账户与 Memory 提示词。注销中断运行，退出封闭准入并等待恢复准备和插件清理，窗口隐藏保持执行；恢复代次和取消信号阻止迟到准备再次启动或确认上下文来源。
+会话只有一个执行者：`ConversationRuntime` 实现 `SessionExecutionResolver`，按会话 id 给出 `SessionExecutionPort`；端口与运行状态合同归 conversation。注销中断运行，退出封闭准入并等待恢复准备和插件清理，窗口隐藏保持执行；恢复代次和取消信号阻止迟到准备再次启动或确认上下文来源。
 
 产品转录、分页、回退和文件夹注册表位于 `platform/history/`，组合根 `bootstrap/history.ts` 注入路径与轮次判定。
 有状态类位于 impl，数据位于 types.ts，纯规则位于 utils；产品格式和时间线键由 `@velaros/ipc` 统一提供。
@@ -27,7 +27,7 @@ HistoryService 持有保存、删除、在途观察和退出回执；Hook、记�
 
 ## 聊天流恢复与会话目录接入差量
 
-- 产品流恢复集中在 `platform/streaming/`：数据归 types.ts，有状态存储归 impl/StreamRecoveryStore.ts，事件校验与终态规则归 utils.ts。组装层注入路径与诊断，主聊天、外部引擎和后台任务直接使用同一个存储实例。
+- 产品流恢复集中在 `platform/streaming/`：数据归 types.ts，有状态存储归 impl/StreamRecoveryStore.ts，事件校验与终态规则归 utils.ts。组装层注入路径与诊断，主聊天和后台任务直接使用同一个存储实例。
 - 存储直接生成带序号的持久回执，事件输入、恢复游标、返回回执与快照隔离可变对象；产品快照确认后裁剪，重启时修复未结束的流。确认与修复使用当前 Core 的原子文件写入，合批追加保留文件同步回执。
 - `close()` 立即封闭新操作，持有同一关闭回执，等待已接受的读取、确认、会话删除和全部写入；单会话失败仍排空其余会话。应用在事件生产者与执行资源结束后关闭恢复存储。删除会话等待在途文件工作收尾，重新使用同名会话须由任务所有者显式重开。
 - 产品会话目录映射归 `conversation/impl/ConversationSessionStore.ts`，工作区解析、目录查询和删除由会话模块持有。该批次完成时，新根外有 167 个 TypeScript 源文件，其中 legacy 14 个。

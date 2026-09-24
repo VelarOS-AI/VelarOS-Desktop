@@ -11,7 +11,7 @@ export function submitWidgetPrompt({
   submit,
 }: {
   draft: EnqueueQueuedComposerDraftInput
-  delivery: 'current' | 'after-current' | 'paused'
+  delivery: 'current' | 'paused'
   queue: {
     enqueueDraft: (draft: EnqueueQueuedComposerDraftInput, options: { paused: boolean }) => string
     submitDraftById: (
@@ -21,6 +21,6 @@ export function submitWidgetPrompt({
   }
   submit: (draft: QueuedComposerDraft) => Promise<boolean>
 }): Promise<void> {
-  const id = queue.enqueueDraft(draft, { paused: delivery !== 'after-current' })
+  const id = queue.enqueueDraft(draft, { paused: true })
   return delivery === 'current' ? queue.submitDraftById(id, submit) : Promise.resolve()
 }

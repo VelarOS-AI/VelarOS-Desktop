@@ -14,8 +14,6 @@ import type {
 } from '@velaros-ai/ui/conversation'
 import type { ToolRenderRegistration } from '@velaros-ai/ui/conversation/tool-render'
 
-import type { AgentEngineId } from '@velaros/ipc'
-
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { SettingsContribution } from '@components/settings/registry/settingsContributionRegistry'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
@@ -59,9 +57,10 @@ export type DesktopRendererSidebarSlotContribution =
       readonly Component: ComponentType<{ readonly onNavigateChat: () => void }>
     }
 
-export type DesktopRendererBrandIconRequest =
-  | { readonly kind: 'browser'; readonly size?: number | string }
-  | { readonly kind: 'agent-engine'; readonly engineId: AgentEngineId; readonly size?: number }
+export type DesktopRendererBrandIconRequest = {
+  readonly kind: 'browser'
+  readonly size?: number | string
+}
 
 export interface DesktopRendererBrandContribution {
   readonly id: string
@@ -110,16 +109,6 @@ export interface DesktopRendererTopBarStatusContribution {
     readonly sessionId: string
     readonly space: WorkspaceSpaceKind
   }) => Nullable<ReactElement>
-}
-
-export interface DesktopRendererWorkspaceCreationDialogContribution {
-  readonly id: string
-  readonly kind: 'agent-engine'
-  readonly render: (context: {
-    readonly open: boolean
-    readonly onOpenChange: (open: boolean) => void
-    readonly onConfirm: (engineId: AgentEngineId, workspaceRoot: string) => Promise<void>
-  }) => ReactElement
 }
 
 export interface DesktopRendererWorkspaceSetupPlaceholderContribution {
@@ -176,7 +165,6 @@ export interface DesktopRendererModContribution {
   readonly workspaceStages: readonly DesktopRendererWorkspaceStageContribution[]
   readonly chatSessionBoundaries: readonly DesktopRendererChatSessionBoundaryContribution[]
   readonly topBarStatus: readonly DesktopRendererTopBarStatusContribution[]
-  readonly workspaceCreationDialogs: readonly DesktopRendererWorkspaceCreationDialogContribution[]
   readonly workspaceSetupPlaceholders: readonly DesktopRendererWorkspaceSetupPlaceholderContribution[]
   readonly browserWorkspaceSurfaces: readonly DesktopRendererBrowserWorkspaceSurfaceContribution[]
   readonly navigationEffects: readonly DesktopRendererNavigationEffectContribution[]
@@ -281,11 +269,6 @@ const DesktopModTopBarStatusContributions = Object.freeze(
     topBarStatus.map((status) => ({ ...status, ownerModId: modId }))
   )
 )
-const DesktopModWorkspaceCreationDialogs = Object.freeze(
-  DesktopRendererModContributions.flatMap(({ modId, workspaceCreationDialogs }) =>
-    workspaceCreationDialogs.map((dialog) => ({ ...dialog, ownerModId: modId }))
-  )
-)
 const DesktopModWorkspaceSetupPlaceholders = Object.freeze(
   DesktopRendererModContributions.flatMap(({ modId, workspaceSetupPlaceholders }) =>
     workspaceSetupPlaceholders.map((placeholder) => ({ ...placeholder, ownerModId: modId }))
@@ -323,7 +306,6 @@ assertUniqueIds('brand', DesktopModBrandContributions)
 assertUniqueIds('workspace-stage', DesktopModWorkspaceStages)
 assertUniqueIds('chat-session-boundary', DesktopModChatSessionBoundaryContributions)
 assertUniqueIds('top-bar-status', DesktopModTopBarStatusContributions)
-assertUniqueIds('workspace-creation-dialog', DesktopModWorkspaceCreationDialogs)
 assertUniqueIds('workspace-setup-placeholder', DesktopModWorkspaceSetupPlaceholders)
 assertUniqueIds('browser-workspace-surface', DesktopModBrowserWorkspaceSurfaces)
 assertUniqueIds('navigation-effect', DesktopModNavigationEffects)
@@ -516,24 +498,6 @@ export function renderDesktopModTopBarStatus(context: {
     return status ? [status] : []
   })
   return rendered.length > 0 ? <>{rendered}</> : null
-}
-
-export function renderDesktopModWorkspaceCreationDialog(context: {
-  readonly kind: 'agent-engine'
-  readonly open: boolean
-  readonly onOpenChange: (open: boolean) => void
-  readonly onConfirm: (engineId: AgentEngineId, workspaceRoot: string) => Promise<void>
-}): Nullable<ReactElement> {
-  const dialogs = DesktopModWorkspaceCreationDialogs.filter(
-    ({ kind, ownerModId }) => kind === context.kind && isDesktopModConnected(ownerModId)
-  )
-  if (dialogs.length > 1) {
-    throw new AppError(
-      'VALIDATION',
-      `多个 renderer Mod 同时接管 ${context.kind} workspace creation dialog`
-    )
-  }
-  return dialogs[0]?.render(context) ?? null
 }
 
 export function renderDesktopModWorkspaceSetupPlaceholder(context: {

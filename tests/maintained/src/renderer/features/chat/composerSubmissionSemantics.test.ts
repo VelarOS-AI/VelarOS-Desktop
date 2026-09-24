@@ -48,7 +48,6 @@ function fixture(active = true, supportsGuidance = true) {
       submitDraftById: async () => {},
     },
     resolvePromptFeatures: (features) => [...features],
-    resolveEngineTurnOverrides: () => undefined,
     submitComposerDraft: async (input) => {
       sent.push(input)
       return true
@@ -191,12 +190,9 @@ test('只有明确开启目标模式才进入该模式的确认流程', () => {
     'explain how to enable goal mode',
     '不要开启目标模式',
   ]) {
-    assert.equal(shouldRequestGoalModePreflight({ input, goalMode: false, enabled: true }), false)
+    assert.equal(shouldRequestGoalModePreflight({ input, goalMode: false }), false)
   }
-  assert.equal(
-    shouldRequestGoalModePreflight({ input: '开启目标模式继续', goalMode: false, enabled: true }),
-    true
-  )
+  assert.equal(shouldRequestGoalModePreflight({ input: '开启目标模式继续', goalMode: false }), true)
 })
 
 test('真实提交控制器在附件、验证和模式准备期间切任务均不跨会话投递', async () => {

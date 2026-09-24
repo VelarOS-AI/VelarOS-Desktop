@@ -26,15 +26,11 @@ function readMessageCount(session: Record<string, unknown>): number {
   return isArray(session.messages) ? session.messages.length : 0
 }
 
-/** 投影落盘成员及其执行绑定。 */
+/** 投影落盘成员。 */
 function createMemberSummary(
   entry: SessionCatalogEntry,
-  session: Record<string, unknown>,
-  folder: LooseOptional<ChatFolderRegistryEntry>
+  session: Record<string, unknown>
 ): VelarHookSessionMemberSummary {
-  const executionBinding = folder?.memberExecutionBindings?.find(
-    (binding) => binding.memberSessionId === entry.sessionId
-  )
   return {
     sessionId: entry.sessionId,
     space: readStringScalar(session.space),
@@ -43,13 +39,6 @@ function createMemberSummary(
     title: readStringScalar(session.title),
     messageCount: readMessageCount(session),
     updatedAt: isNumber(session.updatedAt) ? session.updatedAt : 0,
-    executionBinding: executionBinding
-      ? {
-          kind: executionBinding.kind,
-          engineId: executionBinding.engineId,
-          workspaceRoot: executionBinding.workspaceRoot,
-        }
-      : null,
   }
 }
 
@@ -66,9 +55,6 @@ function createRegistryOnlyMember(
     title: null,
     messageCount: 0,
     updatedAt: folder.updatedAt,
-    executionBinding: toNullable(
-      folder.memberExecutionBindings?.find((binding) => binding.memberSessionId === sessionId)
-    ),
   }
 }
 
@@ -113,7 +99,7 @@ export function buildVelarHookSessionCatalog(
     const { session } = entry
     const folderId = readStringScalar(session.folderId) ?? entry.sessionId
     const members = membersByFolder.get(folderId) ?? []
-    members.push(createMemberSummary(entry, session, registryFolders.get(folderId)))
+    members.push(createMemberSummary(entry, session))
     membersByFolder.set(folderId, members)
   }
 

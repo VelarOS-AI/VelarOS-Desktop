@@ -3,7 +3,7 @@ import type { BrowserWindow } from 'electron'
 import { isDesktopModConnected } from '@mods/identityCatalog'
 import type { SpaceRuntimeGateProbes } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import type { PeerCoordinationApi } from '../../adapters/hooks/PeerCoordinationService'
-import type { SessionExecutionRouterApi } from '../../application/runtime/SessionExecutionRouter'
+import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
 import type { ChatService } from '../../application/services/ChatService'
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
@@ -44,7 +44,7 @@ interface HookCommandCompositionOptions {
   /** hook 目标窗口窄查询（WindowIdentity 标签判定，装配层注入）。 */
   resolveHookTargetWindow: () => Nullable<BrowserWindow>
   /** 同组会话横向协调；装配根建好后同时交给本网关与 `peer:*` 工具，两边共用一个实例。 */
-  execution: SessionExecutionRouterApi
+  execution: SessionExecutionResolver
   peerCoordination: PeerCoordinationApi
 }
 
@@ -88,7 +88,6 @@ export function assembleHookCommands(
    */
   const spaceRuntimeGateProbes: SpaceRuntimeGateProbes = {
     isDesktopModConnected,
-    isAdvancedRuntimeFlagEnabled: (flag) => deps.configService.systemConfig.advancedRuntime[flag],
   }
 
   const sessionCommands = new HookSessionCommands({

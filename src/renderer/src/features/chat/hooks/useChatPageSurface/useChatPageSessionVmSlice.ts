@@ -18,10 +18,7 @@ import type {
 import { isEmpty, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
-import {
-  FullChatComposerCapabilities,
-  useChatPageComposerSurface,
-} from '@/features/chat/hooks/useChatPageComposerSurface'
+import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
@@ -65,7 +62,6 @@ export function useChatPageSessionVmSlice({
   })
 
   const composer = useChatPageComposerSurface({
-    composerCapabilities: FullChatComposerCapabilities,
     clearPreflightNotice: chat.preflight.clearPreflightNotice,
     config: chat.chatConfig.config,
     currentSession: chat.chatRuntime.currentSession,

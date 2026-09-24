@@ -10,8 +10,6 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { DesktopModSidebarSessionListBeforeSlots } from '@mods/rendererCatalog'
-import { AgentEngineBrandIcon } from '@agent-engines/renderer/brand/AgentEngineBrandIcon'
-import { useAvailableAgentEnginePluginContributions } from '@agent-engines/renderer/hooks/useAvailableAgentEnginePluginContributions'
 import {
   ArchiveIcon,
   CaretDownIcon,
@@ -106,15 +104,13 @@ function hasTransferType(event: DragEvent<HTMLElement>, type: string): boolean {
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
   const { t } = useI18n()
-  // folder「+」弹层的取值域：与启动页同一份（注册表 + 运行门），门控空间开了门才出现。
+  // folder「+」弹层的取值域：与启动页同一份（注册表 + 运行门），空间开了门才出现。
   const enterableSpaces = useEnterableWorkspaceSpaces()
-  const engineContributions = useAvailableAgentEnginePluginContributions()
   const timers = useTimerScope('SidebarSessionList')
   const {
     collapsed,
     sessions,
     folderGroups,
-    newSessionKind,
     activeSessionId,
     activeMemberSessionId,
     activeSessionVisible,
@@ -978,8 +974,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               onMouseEnter={cancelAddMenuClose}
               onMouseLeave={scheduleAddMenuClose}
             >
-              {/* 取值域 = 注册表按「暴露档 + 运行门」筛出的可新建集合：外部 agent 等
-                  门控空间**开了门就出现**，不再写死三档（那份写死的清单认不出后注册的空间）。 */}
+              {/* 取值域 = 注册表按运行门筛出的可新建集合，不在这里另写一份空间清单。 */}
               {enterableSpaces.map((space) => {
                 const descriptor = getWorkspaceSpaceDescriptor(space)
                 return (
@@ -995,21 +990,6 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                   </button>
                 )
               })}
-              {engineContributions.map((engine) => (
-                <button
-                  key={engine.pluginId}
-                  type="button"
-                  className={styles.folderAddItem}
-                  title={engine.displayName}
-                  onClick={() => {
-                    actions.onAddEngineWorkspaceToFolder(addMenu.folderId, engine.engineId)
-                    setAddMenu(null)
-                  }}
-                >
-                  <AgentEngineBrandIcon engineId={engine.engineId} size={15} />
-                  <span className={styles.folderAddItemTip}>{engine.displayName}</span>
-                </button>
-              ))}
             </div>,
             document.body
           )

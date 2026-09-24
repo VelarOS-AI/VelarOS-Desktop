@@ -46,7 +46,6 @@ export interface StoragePathServiceApi {
   getSessionArchivePath(sessionId: string): string
   getSessionArchiveDir(sessionId: string): string
   getSessionScratchPath(sessionId: string): string
-  getSessionEngineTurnWalPath(sessionId: string): string
   getBrowserSiteWorkspacePath(url: string): string
   getBrowserSiteWorkspaceDir(url: string): string
 }
@@ -208,8 +207,7 @@ class StoragePathService implements StoragePathServiceApi {
 
   /**
    * chat 存储根：folders.json 注册表 + sessions/<memberId>/ 成员目录。
-   * 成员目录内四分区：archive/（app 私有存档）、workspace/（system 执行根）、browser/<site>/、
-   * engine/（外部 agent 引擎 turn WAL 与挂起审批）。
+   * 成员目录内三分区：archive/（app 私有存档）、workspace/（system 执行根）、browser/<site>/。
    */
   private getChatDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.CHAT_DIR))
@@ -270,21 +268,6 @@ class StoragePathService implements StoragePathServiceApi {
   /** system 空间执行根路径（模型可见 scratch）。 */
   public getSessionScratchPath(sessionId: string): string {
     return join(this.getMemberSessionPath(sessionId), StoragePaths.CHAT_SESSION_SCRATCH_DIR)
-  }
-
-  /** session 下外部 agent 引擎分区路径（archive/workspace/browser 的兄弟目录）。 */
-  private getSessionEnginePath(sessionId: string): string {
-    return join(this.getMemberSessionPath(sessionId), StoragePaths.CHAT_SESSION_ENGINE_DIR)
-  }
-
-  /**
-   * 单会话引擎 turn WAL 文件路径（<member>/engine/turns.jsonl）。
-   *
-   * 只拼路径不建目录：WAL 写入方在 turn 开始前自建父目录并原子落盘，读路径（重启后
-   * reattach 扫描）不该因为「还没跑过引擎」而凭空造出一个空目录。
-   */
-  public getSessionEngineTurnWalPath(sessionId: string): string {
-    return join(this.getSessionEnginePath(sessionId), 'turns.jsonl')
   }
 
   /**

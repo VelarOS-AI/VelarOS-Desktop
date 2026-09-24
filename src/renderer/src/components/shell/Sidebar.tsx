@@ -5,8 +5,6 @@ import { StyleUtils } from '@velaros-ai/ui'
 import { Divider } from '@velaros-ai/ui/primitives/layout/Divider'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 
-import type { AgentEngineId } from '@velaros/ipc'
-
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   isRootBoundSpace,
@@ -55,14 +53,7 @@ function notifyLeavingCustomSession(): void {
 }
 
 export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElement {
-  const {
-    activePageId,
-    onNavigate,
-    collapsed,
-    onToggleSidebar,
-    onShowBrowserStartPage,
-    onRequestEngineWorkspace,
-  } = control
+  const { activePageId, onNavigate, collapsed, onToggleSidebar, onShowBrowserStartPage } = control
   const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
   const chatSessionList = useChatSessionList()
   const {
@@ -156,10 +147,6 @@ export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElemen
         if (isSiteBoundSpace(space)) onShowBrowserStartPage?.()
       })
     },
-    onAddEngineWorkspaceToFolder: (folderId: string, engineId: AgentEngineId): void => {
-      notifyLeavingCustomSession()
-      onRequestEngineWorkspace?.(folderId, engineId)
-    },
     onReorderFolders: chatSessionList.reorderSidebarFolders,
     onMoveSession: chatSessionList.moveSidebarFolderMember,
     onSetFolderPinned: chatSessionList.setSidebarFolderPinned,
@@ -210,7 +197,6 @@ export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElemen
                 collapsed,
                 sessions: paneSessions,
                 folderGroups: paneFolderGroups,
-                newSessionKind: activeSessionKind,
                 activeSessionId: chatSessionList.activeSessionId,
                 activeMemberSessionId: chatSessionList.activeMemberSessionId,
                 activeSessionVisible,

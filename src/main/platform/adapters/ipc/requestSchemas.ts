@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { IpcChannel, type IpcRequestArgs, type IpcRequestChannel } from '@velaros/ipc'
 import type { IpcRequestArgsSchema } from './types'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
-import { EngineIpcRequestArgSchemas } from '../../../../agent-engines/main/runtime/requestSchemas'
 import { UpdatesIpcRequestArgSchemas } from '../../domain/rules/UpdatesRules'
 import { AccountIpcRequestArgSchemas } from './AccountRequestSchemas'
 import { ChatIpcRequestArgSchemas } from './ChatRequestSchemas'
@@ -21,7 +20,6 @@ import { PermissionsIpcRequestArgSchemas } from '../../domain/rules/PermissionsR
 import { AttachmentsIpcRequestArgSchemas } from '../../domain/rules/AttachmentsRules'
 
 const IpcRequestArgSchemas = {
-  ...EngineIpcRequestArgSchemas,
   ...UpdatesIpcRequestArgSchemas,
   ...AccountIpcRequestArgSchemas,
   ...ChatIpcRequestArgSchemas,

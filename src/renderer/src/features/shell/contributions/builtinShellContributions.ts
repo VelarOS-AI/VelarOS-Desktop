@@ -80,9 +80,8 @@ export function buildProjectStageActionContributions({
     }),
   ]
 
-  // 没有任何舞台可开时**整格不渲染**，而不是渲染一个恒 disabled 的按钮。
-  // 真机在外部引擎空间实锤过：那里 Velar 侧一个舞台都没有，顶栏却挂着两个永远点不动的图标
-  // ——用户读到的是「功能坏了」，实际是「这个空间没有这功能」。
+  // 没有任何舞台可开时**整格不渲染**，而不是渲染一个恒 disabled 的按钮：顶栏挂着永远点不动的图标，
+  // 用户读到的是「功能坏了」，实际是「这个空间没有这功能」。
   if (hasWorkspaceStage) {
     contributions.push(
       defineShellActionContribution({

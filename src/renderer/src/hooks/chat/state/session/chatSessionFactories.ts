@@ -17,13 +17,7 @@ import {
   getWorkspaceSpaceDescriptor,
   isSiteBoundSpace,
 } from '@components/business/workspace/workspaceSpaceDescriptors'
-import type {
-  ChatFolder,
-  ChatFolderExecutionBinding,
-  ChatFolderMemberExecutionBinding,
-  ChatRuntimeState,
-  ChatSession,
-} from '@hooks/chat'
+import type { ChatFolder, ChatRuntimeState, ChatSession } from '@hooks/chat'
 
 let msgCounter = 0
 let traceCounter = 0
@@ -291,12 +285,10 @@ export function createFolder({
   id = genSessionId(),
   createdAt = Date.now(),
   title = '',
-  memberExecutionBindings = [],
 }: {
   id?: string
   createdAt?: number
   title?: string
-  memberExecutionBindings?: ChatFolderMemberExecutionBinding[]
 } = {}): ChatFolder {
   const normalizedTitle = title.trim()
   return {
@@ -307,7 +299,6 @@ export function createFolder({
     sidebarOrder: null,
     archivedAt: null,
     archivedMembers: [],
-    memberExecutionBindings,
     createdAt,
     updatedAt: createdAt,
     memberSessionIds: [],
@@ -354,7 +345,6 @@ interface CreateFreshSessionOptions {
   id?: string
   createdAt?: number
   goalMode?: boolean
-  executionBinding?: LooseOptional<ChatFolderExecutionBinding>
   space?: WorkspaceSpaceKindValue
   projectRef?: LooseOptional<string>
   /** 首个成员（默认系统工作区）的名称；省略时由工厂派生。 */
@@ -369,12 +359,10 @@ export function createFreshFolder({
   id,
   createdAt = Date.now(),
   goalMode = false,
-  executionBinding = null,
   projectRef = null,
   title,
   space = toNullable(projectRef?.trim()) ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System,
 }: CreateFreshSessionOptions = {}): { folder: ChatFolder; session: ChatSession } {
-  // 绑定落在**首个成员**上，folder 自己不带（folder 只是虚拟承载方，2026-08-07 判决）。
   const folder = createFolder({ id, createdAt })
   const session = createSession({
     folderId: folder.id,
@@ -389,10 +377,6 @@ export function createFreshFolder({
       ...folder,
       memberSessionIds: [session.id],
       activeMemberSessionId: session.id,
-      // 外部 agent 绑定挂在**这个成员**上：folder 不带绑定，因此它之后照样能装别的工作区。
-      memberExecutionBindings: executionBinding
-        ? [{ memberSessionId: session.id, ...executionBinding }]
-        : [],
     },
     session,
   }

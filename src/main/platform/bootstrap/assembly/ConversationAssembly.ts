@@ -1,7 +1,7 @@
 import { streamRecoveryStore } from './SharedResources'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
 import { toOptional } from '@velaros-ai/core'
-import { withEngineHookEvents } from '@agent-engines/main/chat/EngineHookEventBridge'
+import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
 import { ChatStreamBridge } from '../../adapters/ipc/ChatStreamBridge'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { VelarHookRuntimeApi } from '@main/platform/adapters/hooks/VelarHookRuntime'
@@ -43,11 +43,10 @@ export function assembleConversation(deps: {
     workspace: (sessionId) => toOptional(deps.workspaceRootService.getActiveRootPath(sessionId)),
     memory: (request, workspace) => deps.memory.forRun(request, workspace),
     stream: (window, sourceSessionId, onRecoveryFailure) =>
-      withEngineHookEvents(
+      withHookStreamEvents(
         new ChatStreamBridge({ window, sourceSessionId, onRecoveryFailure, recovery: streamRecoveryStore }),
         sourceSessionId,
-        deps.velarHookRuntime,
-        'velar'
+        deps.velarHookRuntime
       ),
   })
 }

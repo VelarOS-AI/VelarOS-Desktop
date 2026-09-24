@@ -80,7 +80,6 @@ export const BrowserRendererContribution = {
   workspaceStages: [],
   chatSessionBoundaries: [],
   topBarStatus: [],
-  workspaceCreationDialogs: [],
   workspaceSetupPlaceholders: [],
   browserWorkspaceSurfaces: [
     {

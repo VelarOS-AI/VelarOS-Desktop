@@ -47,9 +47,8 @@ describe('memory service', () => {
     assert.match(two?.index ?? '', /共用的记忆/)
   })
 
-  test('browser and engine sessions, a project without a workspace and a disabled switch get none', async () => {
+  test('browser sessions, a project without a workspace and a disabled switch get none', async () => {
     assert.equal(await service.forRun({ space: 'browser' }, '/sites/example'), undefined)
-    assert.equal(await service.forRun({ space: 'engine' }, '/work/app'), undefined)
     assert.equal(await service.forRun({ space: 'project' }, undefined), undefined)
     assert.equal(await service.forRun({}, '/work/app'), undefined)
     enabled = false

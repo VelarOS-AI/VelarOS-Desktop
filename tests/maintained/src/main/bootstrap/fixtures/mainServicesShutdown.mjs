@@ -143,8 +143,6 @@ const hookDeliveryCancelled = assert.rejects(
 )
 const calls = []
 const historyReleased = deferred()
-const engineReleased = deferred()
-const engineFailure = new Error('engine close failed')
 const cliReleased = deferred()
 const workspaceReleased = deferred()
 const attachmentReleased = deferred()
@@ -211,14 +209,6 @@ const services = new MainServices({
       if (process.argv[2] === 'blocked-disposal') await historyReleased.promise
     },
   },
-  engineChatService: {
-    close: async () => {
-      calls.push('engine')
-      if (process.argv[2] === 'engine-close') await engineReleased.promise
-      if (process.argv[2] === 'engine-failed') throw engineFailure
-    },
-    interrupt: async () => {},
-  },
   desktopUpdateService: { dispose: mark('update') },
   appResourcePluginInstaller: { dispose: mark('resources') },
   productAnalyticsConsent: {
@@ -284,12 +274,6 @@ try {
     assert.equal(calls.includes('chat-write'), true)
     historyReleased.resolve()
   }
-  if (process.argv[2] === 'engine-close') {
-    await new Promise((done) => setImmediate(done))
-    assert.equal(calls.includes('execution'), false)
-    assert.equal(calls.includes('chat-write'), false)
-    engineReleased.resolve()
-  }
   if (process.argv[2] === 'stream-close') {
     await new Promise((done) => setImmediate(done))
     assert.equal(calls.includes('chat-write'), true)
@@ -317,32 +301,25 @@ try {
     consentReleased.resolve()
   }
   const [outcome] = await finished
-  if (
-    ['failed-close', 'consent-failed', 'cli-failed', 'stream-failed', 'engine-failed'].includes(
-      process.argv[2]
-    )
-  ) {
+  if (['failed-close', 'consent-failed', 'cli-failed', 'stream-failed'].includes(process.argv[2])) {
     assert.equal(outcome.status, 'rejected')
     assert.ok(outcome.reason instanceof AggregateError)
     assert.deepEqual(
       outcome.reason.errors.map((error) => error.cause),
       [
-        process.argv[2] === 'engine-failed'
-          ? engineFailure
-          : process.argv[2] === 'stream-failed'
-            ? streamFailure
-            : process.argv[2] === 'cli-failed'
-              ? cliFailure
-              : process.argv[2] === 'consent-failed'
-                ? consentFailure
-                : closeFailure,
+        process.argv[2] === 'stream-failed'
+          ? streamFailure
+          : process.argv[2] === 'cli-failed'
+            ? cliFailure
+            : process.argv[2] === 'consent-failed'
+              ? consentFailure
+              : closeFailure,
       ]
     )
   } else {
     assert.equal(outcome.status, 'fulfilled')
   }
   assert.deepEqual(calls, [
-    'engine',
     'cli',
     'attachments',
     'resources',
@@ -368,7 +345,6 @@ try {
 } finally {
   process.off('unhandledRejection', onUnhandled)
   historyReleased.resolve()
-  engineReleased.resolve()
   consentReleased.resolve()
   cliReleased.resolve()
   workspaceReleased.resolve()

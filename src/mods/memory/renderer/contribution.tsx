@@ -24,7 +24,6 @@ export const MemoryRendererContribution = {
   workspaceStages: [],
   chatSessionBoundaries: [],
   topBarStatus: [],
-  workspaceCreationDialogs: [],
   workspaceSetupPlaceholders: [],
   browserWorkspaceSurfaces: [],
   codeViewerPreviewRenderers: [],

@@ -36,13 +36,11 @@ export interface VelarHookEndpointRecord extends VelarHookHttpEndpoint {
 /** 命令登记所需的身份字段，非法载荷不会进入领域适配器。 */
 export type HookCommandIdentity = Pick<VelarHookCommand, 'kind' | 'id' | 'source' | 'sessionId'>
 
-/** 组合根提供当前产品能力事实，网关不加载引擎或无人值守执行器。 */
+/** 组合根提供当前产品能力事实，网关不加载无人值守执行器。 */
 export interface HookCommandPolicy {
-  engineIds: readonly string[]
   spaces: readonly {
     id: DesktopCapabilityScope
     binding: 'root' | 'site' | 'none'
-    externalEngine: boolean
   }[]
 }
 

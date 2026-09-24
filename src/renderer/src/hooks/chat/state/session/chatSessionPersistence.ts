@@ -23,7 +23,6 @@ import {
   type ChatFolderRegistrySnapshot,
   type ExecutionModeId,
   isConversationTurnInputMessage,
-  type UserActionCard,
 } from '@velaros/ipc/protocol'
 import {
   isArray,
@@ -37,7 +36,6 @@ import {
   isPresent,
   isString,
   isTrue,
-  numberOrNull,
   optionalWhen,
   toNullable,
 } from '@velaros-ai/core'
@@ -46,7 +44,7 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type { ChatSessionStateSaveSnapshot, ChatSessionStateTimelineSnapshot } from '@velaros/ipc'
 
 import {
-  resolveWorkspaceSpaceKind,
+  resolveStoredWorkspaceSpaceKind,
   type WorkspaceSpaceKind,
 } from '@shared/capabilities/DesktopCapabilityScopes'
 import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'
@@ -159,7 +157,6 @@ export function deriveFoldersFromSessions(
       sidebarOrder: session.sidebarOrder,
       archivedAt: null,
       archivedMembers: [],
-      memberExecutionBindings: [],
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
       memberSessionIds: [session.id],
@@ -209,10 +206,6 @@ export function restoreFoldersFromRegistry(
     archivedMembers: normalizeArchivedFolderMembers(
       entry.archivedMembers ?? [],
       entry.memberSessionIds
-    ),
-    // 成员级绑定按成员关系收敛：注册表里指向已不存在成员的记录读时丢掉（与 archivedMembers 同款）。
-    memberExecutionBindings: (entry.memberExecutionBindings ?? []).filter((binding) =>
-      entry.memberSessionIds.includes(binding.memberSessionId)
     ),
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
@@ -780,7 +773,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     ...storedSessionFields
   } = stored as StoredChatSession & { pureChatMode?: unknown }
   const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
-  const resolvedSpace = resolveWorkspaceSpaceKind(stored.space)
+  const resolvedSpace = resolveStoredWorkspaceSpaceKind(stored.space)
   const resolvedStoredSessionFields = {
     space: resolvedSpace,
     goalMode: restoredExecutionModes.includes('goal'),
@@ -978,10 +971,6 @@ export function moveSidebarFolderMember(
     : null
   const targetFolder = state.folders.find((folder) => folder.id === targetFolderId)
   if (!movingSession || !sourceFolder || !targetFolder) return state
-  // 绑定属于工作区，跨 folder 拖动时跟随成员移动。
-  const movingBinding = sourceFolder.memberExecutionBindings.find(
-    (binding) => binding.memberSessionId === memberSessionId
-  )
 
   const sourceMemberIds = sourceFolder.memberSessionIds.filter((id) => id !== memberSessionId)
   const sameFolder = sourceFolder.id === targetFolder.id
@@ -1017,10 +1006,6 @@ export function moveSidebarFolderMember(
       return {
         ...folder,
         memberSessionIds: sourceMemberIds,
-        // 绑定随成员离开源 folder；留在这里就成了指向别人成员的孤儿记录。
-        memberExecutionBindings: folder.memberExecutionBindings.filter(
-          (binding) => binding.memberSessionId !== memberSessionId
-        ),
         activeMemberSessionId: resolveMovedFolderActiveMemberId(
           folder.activeMemberSessionId,
           sourceMemberIds,
@@ -1032,14 +1017,6 @@ export function moveSidebarFolderMember(
       return {
         ...folder,
         memberSessionIds: targetMemberIds,
-        memberExecutionBindings: movingBinding
-          ? [
-              ...folder.memberExecutionBindings.filter(
-                (binding) => binding.memberSessionId !== memberSessionId
-              ),
-              movingBinding,
-            ]
-          : folder.memberExecutionBindings,
         activeMemberSessionId: memberSessionId,
       }
 

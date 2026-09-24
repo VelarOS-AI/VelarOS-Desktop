@@ -4,7 +4,6 @@ import type { ChatPromptFeatureId, ExecutionModeId } from './protocol'
 import type { RunProfileSelectionId } from './protocol'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
-import type { AgentEngineId } from './desktopAgentEngineContracts'
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 
 export type VelarHookEventKind =
@@ -133,15 +132,6 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   folderId?: string
   /** 浏览器工作区成员的目标站点 URL；给了则把新成员建成 browser 工作区。 */
   browserSiteUrl?: string
-  /**
-   * 外部 agent 引擎 id；**engine 空间新建会话必填**（配合 `workspaceRoot`）。
-   *
-   * 为什么不能省：engine 空间的 Velar 工具注入是空集（`VelarToolFreeSpaceToolScopes`），
-   * 执行体只能来自成员绑定。没有它建出来的 engine 会话 = 零工具 + 无引擎
-   * 的空壳，发什么都跑不动且不报错。所以缺席在网关判非法，而不是让它静默变砖。
-   * 只在**新建**成员时使用；打进已存在会话时忽略（绑定按成员保存，切执行体须创建新成员）。
-   */
-  engineId?: AgentEngineId
   /** 本次发送的运行参数覆盖；等价 UI composer 的模型/运行模式/思考力度等选择。 */
   config?: VelarHookSendTaskConfig
   /** 图片输入（等价 composer 贴图/选图）；renderer 会按 image part 发给模型。 */
@@ -324,11 +314,6 @@ export interface VelarHookSessionMemberSummary {
   title: Nullable<string>
   messageCount: number
   updatedAt: number
-  executionBinding: Nullable<{
-    kind: 'engine'
-    engineId: AgentEngineId
-    workspaceRoot: string
-  }>
 }
 
 export interface VelarHookSessionFolderSummary {
@@ -503,8 +488,6 @@ export interface VelarHookPeerSummary {
   updatedAt: number
   /** 是否为本次调用方自己（同伴表含自己，便于调用方核对身份）。 */
   isSelf: boolean
-  /** 该成员是否由外部 agent 引擎执行（引擎成员不吃 Velar 的运行中干预）。 */
-  enginePowered: boolean
 }
 
 /** 列出与 `sessionId` 同组的成员会话。只读、无副作用、不聚焦窗口。 */

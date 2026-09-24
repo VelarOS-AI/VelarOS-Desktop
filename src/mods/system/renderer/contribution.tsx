@@ -36,7 +36,6 @@ export const SystemRendererContribution = {
   ],
   chatSessionBoundaries: [],
   topBarStatus: [],
-  workspaceCreationDialogs: [],
   workspaceSetupPlaceholders: [],
   browserWorkspaceSurfaces: [],
   navigationEffects: [],

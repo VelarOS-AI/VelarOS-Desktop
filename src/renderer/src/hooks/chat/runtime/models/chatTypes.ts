@@ -3,7 +3,6 @@ import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatAttachmentMeta,
-  ChatFolderRegistryEntry,
   ChatPromptFeatureId,
   ChatSessionContextView,
   ChatSessionContextViewStore,
@@ -30,8 +29,6 @@ import type {
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
-import type { AgentEngineTurnOverrides } from '@velaros/ipc'
-
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
 import type {
@@ -54,14 +51,6 @@ export type ChatRunStatus =
 
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running' | 'stopping'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
-export type ChatFolderExecutionBinding = Omit<
-  NonNullable<ChatFolderRegistryEntry['memberExecutionBindings']>[number],
-  'memberSessionId'
->
-/** 一条成员级执行体绑定（工作区 → 外部 agent）。 */
-export type ChatFolderMemberExecutionBinding = NonNullable<
-  ChatFolderRegistryEntry['memberExecutionBindings']
->[number]
 type ChatRuntimeContextUsageEstimateSource =
   StreamContextUsageEstimateSource | 'context-view-compaction'
 
@@ -351,14 +340,6 @@ export interface ChatFolder {
     memberSessionId: string
     archivedAt: number
   }>
-  /**
-   * **成员级执行体绑定**：哪个工作区归哪个外部 agent 执行（写入面唯一权威）。
-   *
-   * folder 只是虚拟承载方，绑定是工作区自己的属性——所以同一个 folder 里可以 system /
-   * project / browser / 外部 agent 并列。成员被挪到别的 folder 时这条记录必须**跟着走**
-   * （见 `moveSidebarFolderMember`），否则挪一下就换了执行体。
-   */
-  memberExecutionBindings: ChatFolderMemberExecutionBinding[]
   createdAt: number
   updatedAt: number
   /** 成员会话 id（每个成员一个固定工作区）。 */
@@ -395,14 +376,6 @@ export interface ChatComposerSubmission {
   workspaceRootOverride?: LooseOptional<string>
   agentSurfaceId?: LooseOptional<AgentSurfaceId>
   developerContext?: LooseOptional<AgentDeveloperContext>
-  /** 用户在 composer 删掉的环境 delta id；冻结时排除且 cursor 越过（不再重现）。 */
-  /**
-   * 外部引擎会话的本轮覆盖项（引擎自报的模型 / 推理档 / 语气）。
-   *
-   * 与 `runProfile` / `thinkingDepth` 是两根轴：那两格喂 Velar 执行链，这一格喂外部引擎，
-   * 一条会话只有一边生效。合并成一格会让「界面显示的档」与「真实跑的档」不一致。
-   */
-  engineOverrides?: AgentEngineTurnOverrides
 }
 
 export interface QueuedChatSubmission {

@@ -32,7 +32,6 @@
       "@pages/*": ["./src/renderer/src/pages/*"],
       "@styles/*": ["./src/renderer/src/styles/*"],
       "@/*": ["./src/renderer/src/*"],
-      "@agent-engines/*": ["./src/agent-engines/*"],
       "@mods/*": ["./src/mods/*"],
       "@shared/*": ["./src/shared/*"],
       // @velaros-ai/* 由 VelarOS-Platform 单版本火车统一发版，只从 GitHub Packages 安装，

@@ -13,7 +13,6 @@
       "@styles/*": ["./src/renderer/src/styles/*"],
       "@/*": ["./src/renderer/src/*"],
       "@main/*": ["./src/main/*"],
-      "@agent-engines/*": ["./src/agent-engines/*"],
       "@mods/*": ["./src/mods/*"],
       "@shared/*": ["./src/shared/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],

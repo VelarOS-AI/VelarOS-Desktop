@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { isEmpty, optionalWhen, toNullable, toOptional } from '@velaros-ai/core'
+import { isEmpty, optionalWhen, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
 import { IpcChannel } from '@velaros/ipc'
@@ -10,7 +10,7 @@ import {
   resolveSpaceRuntimeAvailability,
   type SpaceRuntimeGateProbes,
 } from '@shared/capabilities/DesktopSpaceRuntimeGates'
-import type { SessionExecutionRouterApi } from '../../application/runtime/SessionExecutionRouter'
+import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
 import type { HookWindowCommandsApi } from './HookWindowCommands'
@@ -35,7 +35,7 @@ export interface HookSessionCommandsOptions {
     | 'handleListHookSessions'
   >
   inspection: Pick<RuntimeInspectionApi, 'status' | 'wait'>
-  execution: SessionExecutionRouterApi
+  execution: SessionExecutionResolver
   windows: Pick<HookWindowCommandsApi, 'focus' | 'send'>
   guides: Pick<HookGuideCommandsApi, 'requestApproval'>
   delivery: Pick<HookTaskDeliveryApi, 'deliver'>
@@ -46,7 +46,7 @@ export interface HookSessionCommandsOptions {
     window: Nullable<BrowserWindow>,
     input: { sessionId: string; reason: Nullable<string> },
     authorization: SessionLease
-  ): Promise<{ aborted: boolean; engine: boolean; retainedInputIds?: string[] }>
+  ): Promise<{ aborted: boolean; retainedInputIds?: string[] }>
   browserPreview?: {
     show(input: {
       target: AppBrowserPreviewWindowRequest
@@ -106,7 +106,6 @@ export class HookSessionCommands implements HookSessionCommandsApi {
       space: toOptional(command.space),
       folderId: toOptional(normalizeHookText(command.folderId)),
       browserSiteUrl: toOptional(normalizeHookText(command.browserSiteUrl)),
-      engineId: toOptional(command.engineId),
       messageId: commandId,
       message: command.message.trim(),
       config: toOptional(command.config),
@@ -166,7 +165,7 @@ export class HookSessionCommands implements HookSessionCommandsApi {
     const { window: guidanceWindow } = await this.options.windows.focus(sessionId, {
       authorization,
     })
-    const runtime = await this.options.execution.resolve(sessionId)
+    const runtime = this.options.execution.resolve(sessionId)
     authorization.assertCurrent()
     await runtime.guidance(
       {
@@ -196,7 +195,7 @@ export class HookSessionCommands implements HookSessionCommandsApi {
     await this.options.windows.focus(command.sessionId.trim(), {
       authorization,
     })
-    const runtime = await this.options.execution.resolve(command.sessionId.trim())
+    const runtime = this.options.execution.resolve(command.sessionId.trim())
     authorization.assertCurrent()
     await runtime.input(command.answer.trim())
     return { delivered: true }
@@ -263,7 +262,7 @@ export class HookSessionCommands implements HookSessionCommandsApi {
       waitBridgeReady: true,
       authorization,
     })
-    const runtime = await this.options.execution.resolve(sessionId)
+    const runtime = this.options.execution.resolve(sessionId)
     const pendingCards = await this.readPendingCards(sessionId, command.confirmationId)
     const resolution = resolveHookCardResults(command.cardResults, pendingCards, command.approved)
     this.options.windows.send(window, authorization, IpcChannel.Chat_HookResolveConfirmation, {

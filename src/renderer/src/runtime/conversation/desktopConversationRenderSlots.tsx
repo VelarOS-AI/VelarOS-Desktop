@@ -128,8 +128,8 @@ const desktopConversationRenderSlotsImplementation: CompatibleConversationRender
     </RenderErrorBoundary>
   ),
   messageFileChangeSummary: () => null,
-  // 运行中那一行的执行体标记（替换槽）：Velar 会话画帆标、引擎会话画那家的品牌标，认不出回 null 落转圈。
-  runningRuntimeMark: ({ sessionId }) => <ChatRunningRuntimeMark sessionId={sessionId} />,
+  // 运行中那一行的执行体标记（替换槽）：画 Velar 帆标。
+  runningRuntimeMark: () => <ChatRunningRuntimeMark />,
   ...DesktopModConversationRenderSlots,
 }
 

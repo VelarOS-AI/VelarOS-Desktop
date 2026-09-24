@@ -1,11 +1,9 @@
-import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 import { isEmpty } from '@velaros-ai/core'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import type { ReactElement } from 'react'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { getAgentEngineDisplayName } from '@components/brand'
 import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@components/business/workspace'
 import { WorkspaceSessionControl } from '@components/business/workspace/WorkspaceSessionControl'
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
@@ -45,9 +43,6 @@ export const EmptyState = ({
 }: EmptyStateProps): ReactElement => {
   const { t } = useI18n()
   const workspaceDescriptor = getWorkspaceSpaceDescriptor(workspaceSpace)
-  // 绑了执行体的会话：标题**点名那一家**，眉标与副标题一起去掉——「开发引擎」和
-  // 「使用 ChatGPT 或 Claude 接管项目开发」在这里都是同一句话的第二、第三遍，而用户已经站在里面了。
-  const engineBinding = useSessionEngineBinding(sessionId)
 
   return (
     <Stack
@@ -59,22 +54,14 @@ export const EmptyState = ({
     >
       <div className={styles.launchRow} data-has-suggestions={!isEmpty(suggestions)}>
         <div className={styles.identity}>
-          {!engineBinding && (
-            <div className={styles.workspaceLabel}>
-              <span aria-hidden="true">
-                <WorkspaceSpaceIcon space={workspaceSpace} size={13} />
-              </span>
-              <span>{t(workspaceDescriptor.labelKey)}</span>
-            </div>
-          )}
-          <h1 className={styles.title}>
-            {engineBinding
-              ? t('workspace.engineStartTitleNamed', {
-                  name: getAgentEngineDisplayName(engineBinding.engineId),
-                })
-              : t(workspaceDescriptor.startTitleKey)}
-          </h1>
-          {!engineBinding && <p className={styles.subtitle}>{t(workspaceDescriptor.hintKey)}</p>}
+          <div className={styles.workspaceLabel}>
+            <span aria-hidden="true">
+              <WorkspaceSpaceIcon space={workspaceSpace} size={13} />
+            </span>
+            <span>{t(workspaceDescriptor.labelKey)}</span>
+          </div>
+          <h1 className={styles.title}>{t(workspaceDescriptor.startTitleKey)}</h1>
+          <p className={styles.subtitle}>{t(workspaceDescriptor.hintKey)}</p>
         </div>
         {!isEmpty(suggestions) && !!onSelectSuggestion && (
           <section className={styles.promptSection} aria-label={t('chat.memorySuggestionsTitle')}>

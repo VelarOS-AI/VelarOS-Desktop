@@ -15,7 +15,6 @@ export const OfficeRendererContribution = {
   workspaceStages: [],
   chatSessionBoundaries: [],
   topBarStatus: [],
-  workspaceCreationDialogs: [],
   workspaceSetupPlaceholders: [],
   browserWorkspaceSurfaces: [],
   navigationEffects: [],

@@ -33,13 +33,6 @@ export const StoragePaths = {
    * 空间 manifest 声明的 `identityStrategy: 'origin'` 现在在存储上是真的。
    */
   BROWSER_SITES_DIR: 'browser-sites',
-  /**
-   * 外部 agent 引擎分区（engine 空间会话）：turn WAL + 挂起审批。
-   *
-   * 与 archive/ 平行、在 workspace/ 执行根之外 —— 引擎在项目根上跑，Velar 的分区只存
-   * 「这一轮跑到哪了」，绝不搬引擎自家账本（`~/.claude/projects` / `~/.codex/sessions`）。
-   */
-  CHAT_SESSION_ENGINE_DIR: 'engine',
   SANDBOX_WORKTREE_DIR: 'sandbox-worktrees',
   LANGUAGE_GRAMMARS_DIR: 'language-grammars',
   AGENTS_DIR: 'agents',

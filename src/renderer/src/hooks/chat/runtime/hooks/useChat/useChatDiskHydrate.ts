@@ -2,7 +2,6 @@ import { useEffect } from 'react'
 import type { ThinkingDepth } from '@velaros/ipc/protocol'
 import { Log } from '@velaros-ai/core'
 
-import { listFolderEngineMemberSessionIds } from '@shared/chat/folderExecutionBinding'
 import {
   getChatState,
   setChatDiskSessionHydrated,
@@ -44,14 +43,8 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
       markChatStartup('chat-disk-hydrate:started')
       // folder 注册表是 folder 元数据唯一落盘真值；缺失时 restore 内部回退成员分组兜底。
       const registry = await loadFolderRegistryFromDisk()
-      const engineMemberSessionIds = new Set(
-        registry?.folders.flatMap((folder) => listFolderEngineMemberSessionIds(folder)) ?? []
-      )
       markChatStartup('chat-folder-registry:loaded')
-      const startupState = await loadStartupSessionFromDisk(
-        defaultRunStrategy,
-        engineMemberSessionIds
-      )
+      const startupState = await loadStartupSessionFromDisk(defaultRunStrategy)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (startupState) {
@@ -68,7 +61,7 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
         markChatStartup('chat-startup-session:committed-to-store')
       }
 
-      const diskState = await loadAllSessionsFromDisk(defaultRunStrategy, engineMemberSessionIds)
+      const diskState = await loadAllSessionsFromDisk(defaultRunStrategy)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (!diskState) {

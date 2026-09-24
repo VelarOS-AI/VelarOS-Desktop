@@ -1,10 +1,6 @@
 {
   "note": "低危 renderer request 通道登记表。key = IpcChannel 成员名，value = 判定为低危的理由（必填）。新增通道要么进 HighRiskRendererIpcChannels，要么在这里写清楚为什么它不需要 zod 参数 schema。",
   "channels": {
-    "AgentEngine_ListModels": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "AgentEngine_Login": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "AgentEngine_Probe": "存量：已登记 zod 参数 schema，参数面已收窄；门禁引入时冻结为低危。",
-    "AgentEngine_ReadComposerCapabilities": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "App_ActivateBrowserPreviewWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "App_CloseBrowserPreviewWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "App_FocusCommandConsoleWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",

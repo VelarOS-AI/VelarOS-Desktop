@@ -72,10 +72,14 @@ function toVelarManagedModelOptionValue(model: string): string {
 export function getVelarManagedModelUseCase(
   workspaceSpace: WorkspaceSpaceKindValue
 ): CloudManagedModelUseCase {
-  const toolScope = getSpaceDescriptor(workspaceSpace).toolScope
-  if (toolScope === 'browser') return 'browser'
-  if (toolScope === 'project' || toolScope === 'engine') return 'project'
-  return 'daily'
+  switch (getSpaceDescriptor(workspaceSpace).toolScope) {
+    case 'browser':
+      return 'browser'
+    case 'project':
+      return 'project'
+    case 'system':
+      return 'daily'
+  }
 }
 
 export function getVelarManagedModelSelectionValue(

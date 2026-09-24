@@ -31,7 +31,7 @@ const fail = (message) => {
 
 if (DesktopJourneyCatalog.length !== 1) fail('only the infrastructure probe may remain in catalog')
 if (Object.keys(DesktopSuites).join(',') !== 'probe') fail('synthetic product suites were restored')
-if (DesktopExecutorIds.join(',') !== 'velar-internal,codex,claude-code') {
+if (DesktopExecutorIds.join(',') !== 'velar-internal') {
   fail('executor registry drifted')
 }
 
