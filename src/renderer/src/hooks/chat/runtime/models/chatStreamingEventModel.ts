@@ -1,5 +1,4 @@
 import type {
-  ChatPromptFeatureId,
   ChatStreamConsumer,
   ChatStreamEvent,
   ChatStreamSnapshot,

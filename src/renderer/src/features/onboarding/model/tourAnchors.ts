@@ -35,7 +35,6 @@ export const TourAnchorSelectors = {
   'settings-tab-model': '[data-tour-id="settings-tab-model"]',
   'settings-tab-memory': '[data-tour-id="settings-tab-memory"]',
   'settings-navigation': '[data-tour-id="settings-navigation"]',
-  /** 独立 Mod 配置页标题下方的完整 Mod 内容列表。 */
   /** 账户页里的反馈按钮组与邀请卡片。 */
   'profile-feedback': '[data-tour-id="profile-feedback"]',
   'profile-invite': '[data-tour-id="profile-invite"]',
@@ -52,8 +51,6 @@ export const TourAnchorSelectors = {
   'chat-model-run-menu': '[data-tour-id="chat-model-run-menu"]',
   'chat-add-menu-trigger': '[data-tour-id="chat-add-menu-trigger"]',
   'chat-add-menu': '[data-tour-id="chat-add-menu"]',
-  'chat-add-menu-plugins': '[data-tour-id="chat-add-menu-plugins"]',
-  'chat-plugin-office': '[data-tour-id="chat-plugin-office"]',
   'chat-result-link': '[data-tour-id="chat-result-link"]',
   /** 顶部工作区切换 dock（复用既有属性；无会话时不存在）。 */
   'workspace-dock': '[data-chat-space-dock]',

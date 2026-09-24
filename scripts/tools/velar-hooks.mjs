@@ -689,8 +689,6 @@ async function main() {
     while (Date.now() - started < timeoutMs) {
       const q = new URLSearchParams({ afterSequence: String(lastSeq), sessionId })
       const ev = await request(`/v1/hooks/events?${q.toString()}`).catch(ignoreTransientHookError)
-      let think = 0
-      let out = 0
       let agentEvents = 0
       for (const e of ev?.events ?? []) {
         lastSeq = Math.max(lastSeq, e.sequence)
@@ -698,14 +696,10 @@ async function main() {
         // command.* 是 follow 自身 poll 产生的噪音，跳过、不计入活动。
         if (e.kind.startsWith('command.')) continue
         agentEvents += 1
-        if (e.kind === 'execution.agent' && p.type === 'reasoning-delta') think += p.textLength || 0
-        else if (e.kind === 'execution.agent' && p.type === 'text-delta') out += p.textLength || 0
-        else if (e.kind === 'execution.agent' && p.type) log(`· agent/${p.type}`)
-        else if (e.kind !== 'session.saved' && e.kind !== 'execution.debug') log(`· ${e.kind}`)
+        if (e.kind === 'execution.agent' && p.type) log(`· agent/${p.type}`)
+        else if (e.kind !== 'session.saved') log(`· ${e.kind}`)
       }
       if (agentEvents > 0) sawActivity = true
-      if (think) log(`· thinking +${think}c`)
-      if (out) log(`· output +${out}c`)
 
       const st = await post('get_runtime_status')
       const s = st?.data ?? {}

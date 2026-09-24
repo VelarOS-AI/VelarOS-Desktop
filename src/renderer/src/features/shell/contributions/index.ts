@@ -1,5 +1,0 @@
-export * from './builtinShellContributions'
-export * from './shellContributionIcons'
-export * from './shellContributionRegistry'
-export * from './ShellContributionSurfaces'
-export * from './shellSidePanelProjection'

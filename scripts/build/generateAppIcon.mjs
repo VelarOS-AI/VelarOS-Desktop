@@ -1,6 +1,6 @@
 // 用途：从品牌 SVG 单一真源渲染出生产打包图标和带 DEV 标记的开发图标。
 //
-// 输入：src/renderer/public/velaros-icon.svg（与 brandIcon.ts 的 VelarSailIconSvg 同一帆标）
+// 输入：src/renderer/public/velaros-icon.svg（帆标）
 // 输出：resources/packaging/icon.png（1024×1024，透明圆角）——electron-builder 以
 //       buildResources(resources/packaging/)
 //       下的 icon.png 为源，自动生成 mac 的 .icns 与 win 的 .ico；

@@ -127,7 +127,7 @@ bun run release --channel canary --replace-existing
 
 图标从**单一 SVG 真源自动生成**，不手放静态文件：
 
-- 源：`src/renderer/public/velaros-icon.svg`（与 `brandIcon.ts` 的 `VelarSailIconSvg` 同一帆标，也是运行时窗口/favicon 图标）。
+- 源：`src/renderer/public/velaros-icon.svg`（帆标，也是运行时窗口/favicon 图标）。
 - `bun run scripts:run build:icon`（脚本 `scripts/build/generateAppIcon.mjs`）用 `@napi-rs/canvas` 把它渲染成 `resources/packaging/icon.png`（1024²，已 gitignore）。
 - electron-builder 以 `resources/packaging/icon.png` 为源，**自动生成 mac 的 `.icns` 与 win 的 `.ico`**。
 - `package:mac/win/linux` 已在打包前自动调用 `build:icon`，无需手动。

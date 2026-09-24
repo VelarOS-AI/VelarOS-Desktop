@@ -1,10 +1,6 @@
 import { isNonBlankString, isPlainObject, isPresent, isString } from '@velaros-ai/core'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type {
-  AgentEvent,
-  StreamExecutionGraphPayload,
-  StreamStatePayload,
-} from '@velaros/ipc/protocol'
+import type { AgentEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { VelarHookEvent } from '@velaros/ipc'
 
 /** Hook 查询使用固定窗口，避免一次读取放大事件账。 */
@@ -78,18 +74,4 @@ export function summarizeHookAgentEvent(event: AgentEvent): Record<string, unkno
 /** 执行状态摘要（phase/status/message 等节点信息）。 */
 export function summarizeHookStatePayload(payload: StreamStatePayload): Record<string, unknown> {
   return pickHookPayload(asRecord(payload)!, ['kind', 'phase', 'status', 'executionId', 'message'])
-}
-
-/** 执行图调试摘要（任务/节点计数等）。 */
-export function summarizeHookDebugPayload(
-  payload: StreamExecutionGraphPayload
-): Record<string, unknown> {
-  return pickHookPayload(asRecord(payload)!, [
-    'kind',
-    'executionId',
-    'currentTaskId',
-    'activeTaskId',
-    'taskCount',
-    'nodeCount',
-  ])
 }

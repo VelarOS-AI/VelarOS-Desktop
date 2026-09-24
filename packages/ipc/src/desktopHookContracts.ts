@@ -15,7 +15,6 @@ export type VelarHookEventKind =
   | 'session.deleted'
   | 'execution.agent'
   | 'execution.state'
-  | 'execution.debug'
   | 'command.received'
   | 'command.accepted'
   | 'command.completed'

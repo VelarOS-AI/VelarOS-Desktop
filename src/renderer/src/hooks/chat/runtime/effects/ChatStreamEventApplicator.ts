@@ -1,7 +1,6 @@
 import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros/ipc/protocol'
 import type {
   AppLocale,
-  ChatPromptFeatureId,
   ChatStreamEvent,
   SerializedMessage,
   StreamStatePayload,

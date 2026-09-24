@@ -1,4 +1,4 @@
-import type { AppLocale, ChatPromptFeatureId, SerializedMessage } from '@velaros/ipc/protocol'
+import type { AppLocale, SerializedMessage } from '@velaros/ipc/protocol'
 
 import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
 
