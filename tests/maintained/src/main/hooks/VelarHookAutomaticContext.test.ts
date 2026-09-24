@@ -217,7 +217,12 @@ void test('the command gateway rejects a revoked account before a control mutati
   const f = fixture()
   f.revoke()
   await assert.rejects(
-    f.gateway.execute({ kind: 'plugin_op', op: 'set_enabled', pluginId: 'whisper', enabled: true }),
+    f.gateway.execute({
+      kind: 'plugin_op',
+      op: 'set_enabled',
+      pluginId: 'markitdown',
+      enabled: true,
+    }),
     /logged out/
   )
   assert.deepEqual(f.commands, [])

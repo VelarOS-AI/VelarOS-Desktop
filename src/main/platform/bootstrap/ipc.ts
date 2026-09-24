@@ -16,7 +16,6 @@ import { createIpcRegistry, type IpcRegistryApi } from '../adapters/ipc'
 import { ModelIpc } from '../adapters/ipc/ModelIpc'
 import { createDesktopUpdateIpc } from '../adapters/ipc/DesktopUpdateIpc'
 import { createAppResourcePluginIpc } from '../adapters/ipc/AppResourcePluginIpc'
-import { createSpeechIpc } from '../adapters/ipc/SpeechIpc'
 import { createDesktopPermissionIpc } from '../adapters/ipc/DesktopPermissionIpc'
 import { assemblePermissions } from './assembly/RendererIntegration'
 import { createStorageIpc } from '../adapters/ipc/StorageIpc'
@@ -57,7 +56,6 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         services.appResourcePluginService,
         services.appResourcePluginInstaller
       ),
-      createSpeechIpc(services.whisperTranscriptionService),
       createDesktopPermissionIpc(assemblePermissions(services.configService)),
       new ChatIpc(services.chatService, services.hookBridge, services.hookTaskDelivery),
       new AgentEngineIpc(services.engineSessionService, (engineId) => {

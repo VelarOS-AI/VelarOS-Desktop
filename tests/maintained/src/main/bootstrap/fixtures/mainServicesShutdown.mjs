@@ -145,7 +145,6 @@ const calls = []
 const historyReleased = deferred()
 const engineReleased = deferred()
 const engineFailure = new Error('engine close failed')
-const speechReleased = deferred()
 const cliReleased = deferred()
 const workspaceReleased = deferred()
 const attachmentReleased = deferred()
@@ -154,7 +153,6 @@ const streamFailure = new Error('Stream recovery cleanup failed')
 const cliFailure = new Error('CLI cleanup failed')
 const consentReleased = deferred()
 const consentFailure = new Error('consent cleanup failed')
-let speechInterrupted = 0
 const mark = (name) => () => {
   calls.push(name)
 }
@@ -223,15 +221,6 @@ const services = new MainServices({
   },
   desktopUpdateService: { dispose: mark('update') },
   appResourcePluginInstaller: { dispose: mark('resources') },
-  whisperTranscriptionService: {
-    dispose: () => {
-      calls.push('speech')
-      return process.argv[2] === 'speech-close' ? speechReleased.promise : Promise.resolve()
-    },
-    interrupt: () => {
-      speechInterrupted++
-    },
-  },
   productAnalyticsConsent: {
     start: noop,
     dispose: () => {
@@ -267,21 +256,6 @@ try {
   // 准入必须在 disposeAsync 返回前关闭，而非等到清理队列走到会话步骤。
   assert.throws(() => runtime.resolve('immediate').submit({}, request('immediate')))
   assert.equal(services.disposeAsync(), completion)
-  assert.equal(speechInterrupted, 1)
-  if (process.argv[2] === 'speech-close') {
-    await new Promise((done) => setImmediate(done))
-    assert.deepEqual(calls, [
-      'engine',
-      'cli',
-      'attachments',
-      'speech',
-      'resources',
-      'consent',
-      'cli-interrupt',
-      'shell-hosts-interrupt',
-    ])
-    speechReleased.resolve()
-  }
   if (process.argv[2] === 'cli-close') {
     await new Promise((done) => setImmediate(done))
     assert.equal(calls.includes('chat-write'), false)
@@ -371,7 +345,6 @@ try {
     'engine',
     'cli',
     'attachments',
-    'speech',
     'resources',
     'consent',
     'cli-interrupt',
@@ -396,7 +369,6 @@ try {
   process.off('unhandledRejection', onUnhandled)
   historyReleased.resolve()
   engineReleased.resolve()
-  speechReleased.resolve()
   consentReleased.resolve()
   cliReleased.resolve()
   workspaceReleased.resolve()

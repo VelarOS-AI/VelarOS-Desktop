@@ -136,7 +136,6 @@ import type {
   FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
-  MicrophonePermissionStatus,
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
@@ -153,8 +152,6 @@ import type {
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
-  SystemLocalSpeechTranscriptionRequest,
-  SystemLocalSpeechTranscriptionResult,
   SystemNotificationPermissionStatus,
   SystemRelaunchAppRequest,
   SystemSessionBackgroundTasksTerminateResult,
@@ -457,12 +454,6 @@ export interface RendererIpcMethodTable {
   getDevelopmentWorkspaceRoot: () => Promise<Result<Nullable<string>>>
   captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
   relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
-  openMicrophoneSettings: () => Promise<Result<void>>
-  getMicrophonePermissionStatus: () => Promise<Result<MicrophonePermissionStatus>>
-  requestMicrophonePermission: () => Promise<Result<MicrophonePermissionStatus>>
-  transcribeLocalSpeech: (
-    request: SystemLocalSpeechTranscriptionRequest
-  ) => Promise<Result<SystemLocalSpeechTranscriptionResult>>
   requestSystemNotificationPermission: () => Promise<Result<SystemNotificationPermissionStatus>>
   getScreenRecordingPermissionStatus: () => Promise<Result<ScreenRecordingPermissionStatus>>
   requestScreenRecordingPermission: () => Promise<Result<ScreenRecordingPermissionStatus>>
@@ -737,10 +728,6 @@ export interface RendererIpcApi {
     | 'removeMemoryEntry'
     | 'listProviderModels'
     | 'validateProviderRuntime'
-    | 'openMicrophoneSettings'
-    | 'getMicrophonePermissionStatus'
-    | 'requestMicrophonePermission'
-    | 'transcribeLocalSpeech'
     | 'requestSystemNotificationPermission'
     | 'getScreenRecordingPermissionStatus'
     | 'requestScreenRecordingPermission'

@@ -204,11 +204,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.release,
     summary: '独立构建全部或指定资源插件，不触发 Desktop 主程序构建。',
   },
-  'plugins:prepare:whisper': {
-    category: CATEGORY_LABELS.packaging,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '构建 whisper.cpp CLI 并下载 small 模型，生成当前平台的 Whisper 资源插件目录。',
-  },
   'scripts:help': {
     category: CATEGORY_LABELS.docs,
     audience: AUDIENCE_LABELS.daily,

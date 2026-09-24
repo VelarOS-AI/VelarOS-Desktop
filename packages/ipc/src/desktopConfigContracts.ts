@@ -95,17 +95,8 @@ export type SystemNotificationSource =
   'tool' | 'scheduled-task' | 'execution' | 'background-execution'
 export type SystemNotificationUrgency = 'normal' | 'attention'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
-export type MicrophonePermissionStatus =
-  'granted' | 'denied' | 'not-determined' | 'restricted' | 'unknown'
 export type ScreenRecordingPermissionStatus =
   'granted' | 'denied' | 'not-determined' | 'restricted' | 'unknown'
-export interface SystemLocalSpeechTranscriptionRequest {
-  audioBase64: string
-  locale: string
-}
-export interface SystemLocalSpeechTranscriptionResult {
-  text: string
-}
 export type SystemNotificationSuppressedReason =
   | 'disabled'
   | 'app-focused'

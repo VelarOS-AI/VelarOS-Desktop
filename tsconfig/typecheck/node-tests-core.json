@@ -18,7 +18,6 @@
     "../../tests/maintained/src/main/cli/**/*.ts",
     "../../tests/maintained/src/main/model/**/*.ts",
     "../../tests/maintained/src/main/resources/**/*.ts",
-    "../../tests/maintained/src/main/speech/**/*.ts",
     "../../tests/maintained/src/main/permissions/**/*.ts",
     "../../tests/maintained/src/main/storage/**/*.ts",
     "../../tests/maintained/src/main/updates/**/*.ts"

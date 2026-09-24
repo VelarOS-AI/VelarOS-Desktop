@@ -24,7 +24,7 @@
   `isDesktopModConnected`）；Scheduled Tasks 正式发行默认不携带，Shell 必须把其 contribution
   缺席视为正常状态。
 - 设置里的「插件」是独立顶层 tab，展示 CodeGraph、MarkItDown、Computer Use
-  runtime 与 Whisper 等需下载的资源插件；不与「扩展」分区混成同一生命周期。
+  runtime 等需下载的资源插件；不与「扩展」分区混成同一生命周期。
 
 ## 不负责
 

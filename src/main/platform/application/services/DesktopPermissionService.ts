@@ -1,7 +1,6 @@
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
-  MicrophonePermissionStatus,
   ScreenRecordingPermissionStatus,
   SystemNotificationPermissionStatus,
 } from '@velaros/ipc'
@@ -11,8 +10,7 @@ import { permissionSettingsUrl } from '../../domain/rules/PermissionsRules'
 /** 原生探测、系统设置和通知配置均由宿主注入。 */
 export interface DesktopPermissionServiceOptions {
   platform: NodeJS.Platform
-  getMediaAccessStatus(kind: 'microphone' | 'screen'): MicrophonePermissionStatus
-  askForMicrophoneAccess(): Promise<boolean>
+  getScreenAccessStatus(): ScreenRecordingPermissionStatus
   isTrustedAccessibilityClient(prompt: boolean): boolean
   triggerScreenCapturePermission(): Promise<void>
   isNotificationSupported(): boolean
@@ -22,9 +20,6 @@ export interface DesktopPermissionServiceOptions {
 
 /** 持有一次授权请求；同一权限的并发点击共用系统交互回执。 */
 export interface DesktopPermissionServiceApi {
-  getMicrophonePermissionStatus(): MicrophonePermissionStatus
-  requestMicrophonePermission(): Promise<MicrophonePermissionStatus>
-  openMicrophoneSettings(): Promise<void>
   getScreenRecordingPermissionStatus(): ScreenRecordingPermissionStatus
   requestScreenRecordingPermission(): Promise<ScreenRecordingPermissionStatus>
   getAccessibilityPermissionStatus(): boolean
@@ -34,36 +29,15 @@ export interface DesktopPermissionServiceApi {
 
 export class DesktopPermissionService implements DesktopPermissionServiceApi {
   private readonly log = Log.tag('DesktopPermissions')
-  private microphoneRequest?: Promise<MicrophonePermissionStatus>
   private screenRequest?: Promise<ScreenRecordingPermissionStatus>
   private accessibilityRequest?: Promise<boolean>
   private notificationRequest?: Promise<SystemNotificationPermissionStatus>
 
   constructor(private readonly options: DesktopPermissionServiceOptions) {}
 
-  public getMicrophonePermissionStatus(): MicrophonePermissionStatus {
-    if (!['darwin', 'win32'].includes(this.options.platform)) return 'granted'
-    return this.options.getMediaAccessStatus('microphone')
-  }
-
-  public async openMicrophoneSettings(): Promise<void> {
-    const url = permissionSettingsUrl(this.options.platform, 'microphone')
-    if (!url) throw new AppError('PLATFORM', '当前系统不支持直接打开麦克风权限设置')
-    await this.options.openExternal(url)
-  }
-
-  public requestMicrophonePermission(): Promise<MicrophonePermissionStatus> {
-    this.microphoneRequest ??= Promise.resolve()
-      .then(() => this.requestMicrophone())
-      .finally(() => {
-        this.microphoneRequest = undefined
-      })
-    return this.microphoneRequest
-  }
-
   public getScreenRecordingPermissionStatus(): ScreenRecordingPermissionStatus {
     if (this.options.platform !== 'darwin') return 'granted'
-    return this.options.getMediaAccessStatus('screen')
+    return this.options.getScreenAccessStatus()
   }
 
   public requestScreenRecordingPermission(): Promise<ScreenRecordingPermissionStatus> {
@@ -113,16 +87,6 @@ export class DesktopPermissionService implements DesktopPermissionServiceApi {
     return this.notificationRequest
   }
 
-  private async requestMicrophone(): Promise<MicrophonePermissionStatus> {
-    const initial = this.getMicrophonePermissionStatus()
-    if (initial === 'granted') return initial
-    if (this.options.platform === 'darwin' && initial === 'not-determined') {
-      if (await this.options.askForMicrophoneAccess()) return 'granted'
-    }
-    await this.tryOpenSettings('microphone')
-    return this.getMicrophonePermissionStatus()
-  }
-
   private async requestScreenRecording(): Promise<ScreenRecordingPermissionStatus> {
     const initial = this.getScreenRecordingPermissionStatus()
     if (initial === 'granted') return initial
@@ -149,7 +113,7 @@ export class DesktopPermissionService implements DesktopPermissionServiceApi {
     }
   }
 
-  private async tryOpenSettings(kind: 'microphone' | 'screen' | 'accessibility'): Promise<void> {
+  private async tryOpenSettings(kind: 'screen' | 'accessibility'): Promise<void> {
     const url = permissionSettingsUrl(this.options.platform, kind)
     if (!url) return
     try {

@@ -42,7 +42,7 @@ export const BuiltinSettingsContributions: readonly SettingsContribution[] = [
     ),
   }),
   /*
-   * 资源插件保留独立页签：Computer Use、MarkItDown、CodeGraph、Whisper 都是需要单独下载、
+   * 资源插件保留独立页签：Computer Use、MarkItDown、CodeGraph 都是需要单独下载、
    * 启停和查看运行态的外部项目，因此保留「插件」为可直接进入的安装页。Mod 仍是能力组合层，
    * 资源插件则只负责平台相关二进制/运行时的交付，两者不混成同一个生命周期。
    */

@@ -130,7 +130,6 @@ interface BuildChatPageComposerControlArgs {
   /** 提示特性可用性能力位（装配层从空间描述符 + 插件快照派生；pass-5 起壳件按此分派）。 */
   promptFeatureAvailability?: {
     unavailablePromptFeatures: ChatPromptFeatureId[]
-    localWhisperAvailable: boolean
   }
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
@@ -295,7 +294,8 @@ export function buildChatPageComposerControl({
               promptFeatureAvailability.unavailablePromptFeatures
             )
           : undefined,
-        localWhisperAvailable: promptFeatureAvailability?.localWhisperAvailable,
+        // 语音输入已下线：没有可用的转写，麦克风按钮不显示。
+        voiceInput: false,
         lockedPromptFeatures: projectPromptFeaturesForConversationUi(lockedPromptFeatures ?? []),
         promptFeatures: projectPromptFeaturesForConversationUi(draft.promptFeatures),
         manualTestPrompts: optionalWhen(capabilities.manualTests, manualTestPrompts),

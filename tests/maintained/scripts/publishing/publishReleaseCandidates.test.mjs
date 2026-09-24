@@ -886,11 +886,11 @@ describe('release candidate publisher', () => {
       kind: 'plugins',
       desktopVersion: '0.1.0',
       channel: 'canary',
-      pluginIds: ['codegraph', 'whisper'],
+      pluginIds: ['codegraph', 'markitdown'],
     })
     assert.deepEqual(
       plans.map(({ pluginId }) => pluginId),
-      ['codegraph', 'whisper']
+      ['codegraph', 'markitdown']
     )
     assert.equal(
       plans.every(({ artifacts }) => artifacts.length === 0),

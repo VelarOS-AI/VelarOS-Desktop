@@ -336,20 +336,20 @@ test('workflow outputs only missing plugin ids', () => {
       software: { needed: false },
       plugins: [
         { id: 'codegraph', needed: false },
-        { id: 'whisper', needed: true },
+        { id: 'markitdown', needed: true },
       ],
     }),
     {
       software_needed: 'false',
       plugins_needed: 'true',
-      plugin_ids: 'whisper',
+      plugin_ids: 'markitdown',
       all_existing: 'false',
     }
   )
 })
 
 test('checks remote plugin versions independently and skips only unchanged ids', async () => {
-  const unchanged = new Set(['codegraph', 'whisper'])
+  const unchanged = new Set(['codegraph', 'markitdown'])
   const probe = {
     assertPublicRepository: async () => {},
     hasCompleteCandidate: async (tag) => {
@@ -361,10 +361,9 @@ test('checks remote plugin versions independently and skips only unchanged ids',
   const plan = await createBuildPlan({ dryRun: false, probe })
   assert.deepEqual(
     plan.plugins.filter(({ needed }) => !needed).map(({ id }) => id),
-    ['codegraph', 'whisper']
+    ['codegraph', 'markitdown']
   )
   assert.deepEqual(githubOutputs(plan).plugin_ids.split(' '), [
-    'markitdown',
     'computeruse',
     'claude-agent',
     'codex-agent',

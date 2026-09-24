@@ -589,11 +589,13 @@ if (process.argv[2] === 'desktop-domains') {
   }
   const renderer = captures.get('default')
   for (const origin of ['file:///desktop/index.html', 'http://localhost:5173/workspace']) {
-    assert.equal(renderer.check(contents(origin), 'media', origin, {}), true)
+    assert.equal(renderer.check(contents(origin), 'notifications', origin, {}), true)
+    // 应用自己的界面不再录音，麦克风与摄像头一律不放行。
+    assert.equal(renderer.check(contents(origin), 'media', origin, {}), false)
     let granted
     renderer.request(
       contents(origin),
-      'media',
+      'notifications',
       (value) => {
         granted = value
       },
@@ -602,12 +604,15 @@ if (process.argv[2] === 'desktop-domains') {
     assert.equal(granted, true)
   }
   service.dispose()
-  assert.equal(renderer.check(contents('file:///desktop/index.html'), 'media', '', {}), false)
+  assert.equal(
+    renderer.check(contents('file:///desktop/index.html'), 'notifications', '', {}),
+    false
+  )
   for (const handlers of captures.values()) {
     let granted
     handlers.request(
       contents('file:///desktop/index.html'),
-      'media',
+      'notifications',
       (value) => {
         granted = value
       },
@@ -648,14 +653,14 @@ if (process.argv[2] === 'desktop-domains') {
     catalog
   )
   assert.deepEqual(
-    (await handlers.get(IpcChannel.System_InstallAppResourcePlugin)(trusted, { id: 'whisper' }))
+    (await handlers.get(IpcChannel.System_InstallAppResourcePlugin)(trusted, { id: 'markitdown' }))
       .data,
     catalog
   )
   assert.deepEqual(
     (
       await handlers.get(IpcChannel.System_SetAppResourcePluginEnabled)(trusted, {
-        id: 'whisper',
+        id: 'markitdown',
         enabled: false,
       })
     ).data,
@@ -665,7 +670,7 @@ if (process.argv[2] === 'desktop-domains') {
     (await handlers.get(IpcChannel.System_InstallAppResourcePlugin)(trusted, { id: 'unknown' })).ok,
     false
   )
-  assert.deepEqual(calls, ['whisper', ['whisper', false]])
+  assert.deepEqual(calls, ['markitdown', ['markitdown', false]])
   release()
   assert.equal(listeners.size, 0)
   assert.equal(handlers.size, 0)
@@ -746,9 +751,6 @@ if (process.argv[2] === 'desktop-domains') {
   )
   const calls = []
   const channels = [
-    ['System_OpenMicrophoneSettings', 'openMicrophoneSettings', undefined],
-    ['System_GetMicrophonePermissionStatus', 'getMicrophonePermissionStatus', 'denied'],
-    ['System_RequestMicrophonePermission', 'requestMicrophonePermission', 'granted'],
     ['System_RequestNotificationPermission', 'requestNotificationPermission', 'unknown'],
     ['System_GetScreenRecordingPermissionStatus', 'getScreenRecordingPermissionStatus', 'denied'],
     ['System_RequestScreenRecordingPermission', 'requestScreenRecordingPermission', 'granted'],
@@ -774,24 +776,6 @@ if (process.argv[2] === 'desktop-domains') {
     calls,
     channels.map(([, method]) => method)
   )
-  release()
-  assert.equal(handlers.size, 0)
-} else if (process.argv[2] === 'speech') {
-  const { createSpeechIpc } = await import(resolve(root, 'src/main/platform/adapters/ipc/SpeechIpc.ts'))
-  const calls = []
-  const adapter = createSpeechIpc({
-    transcribe: async (request) => {
-      calls.push(request)
-      return { text: '转录结果' }
-    },
-  })
-  const release = adapter.register()
-  const invoke = handlers.get(IpcChannel.System_TranscribeLocalSpeech)
-  assert.equal((await invoke(trusted, { audioBase64: 'short', locale: 'zh-CN' })).ok, false)
-  assert.equal(calls.length, 0)
-  const request = { audioBase64: 'a'.repeat(80), locale: 'zh-CN' }
-  assert.deepEqual((await invoke(trusted, request)).data, { text: '转录结果' })
-  assert.deepEqual(calls, [request])
   release()
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'validation') {

@@ -3,7 +3,6 @@ import type { RendererIpcAdmissionInput, RendererIpcAdmissionOptions } from './t
 export const TrustedRendererProtocols = new Set(['file:', 'app:'])
 
 export const RendererIpcPermissionAllowList = new Set([
-  'media',
   'clipboard-read',
   'clipboard-write',
   'clipboard-sanitized-write',

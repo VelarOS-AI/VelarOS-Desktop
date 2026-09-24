@@ -12,7 +12,6 @@ const ResourceToolNamesByPlugin = {
     'computer:type',
     'computer:key',
   ],
-  whisper: [],
   'claude-agent': [],
   'codex-agent': [],
 } as const satisfies Record<AppResourcePluginId, readonly string[]>

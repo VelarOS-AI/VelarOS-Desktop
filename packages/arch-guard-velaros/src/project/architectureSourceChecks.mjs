@@ -130,13 +130,10 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/platform/infrastructure/native/AccountDevice.ts',
   // 原生宿主适配器：在文件管理器里定位路径前先确认它存在。
   'src/main/platform/adapters/windows/native.ts',
-  // 本机临时目录工厂：宿主选择 OS 目录，语音领域持有任务目录内的读写与回收。
-  'src/main/platform/bootstrap/assembly/Services.ts',
   'src/main/platform/infrastructure/resources/AppResourcePluginInstaller.ts',
   // codegraph 二进制只读探测：开发依赖目录与已安装资源插件目录。
   'src/main/platform/infrastructure/resources/CodeGraphBinaryResolver.ts',
   'src/main/platform/application/services/FeedbackLogReader.ts',
-  'src/main/platform/application/services/WhisperTranscriptionService.ts',
   'src/main/platform/infrastructure/resources/ResourceResolvers.ts',
   'src/main/platform/application/services/AttachmentService.ts',
   // 项目侧栏的只读浏览：列目录、读预览。

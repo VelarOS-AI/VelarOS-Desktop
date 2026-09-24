@@ -107,10 +107,10 @@ test('resource management uses the same service ports as settings and retains it
   const f = fixture()
   f.options.controlPlaneAccess = () => false
   await f.controller.pluginOp(
-    { kind: 'plugin_op', op: 'set_enabled', pluginId: 'whisper', enabled: true },
+    { kind: 'plugin_op', op: 'set_enabled', pluginId: 'markitdown', enabled: true },
     f.authorization
   )
-  assert.deepEqual(f.toggled, ['whisper:true'])
+  assert.deepEqual(f.toggled, ['markitdown:true'])
   await assert.rejects(
     f.controller.pluginOp(
       { kind: 'plugin_op', op: 'install', pluginId: 'missing' },
@@ -129,7 +129,7 @@ test('installation returns its admission receipt while the resource owner keeps 
   })
   f.options.installer.install = () => installing
   const result = await f.controller.pluginOp(
-    { kind: 'plugin_op', op: 'install', pluginId: 'whisper' },
+    { kind: 'plugin_op', op: 'install', pluginId: 'markitdown' },
     f.authorization
   )
   assert.equal(result.installStarted, true)

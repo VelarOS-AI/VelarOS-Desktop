@@ -17,7 +17,6 @@ import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { assembleFeedback } from './Services'
 import { assembleHookState } from './HooksAssembly'
 import { ModelService } from '../../application/services/ModelService'
-import { assembleSpeech } from './Services'
 
 import { assembleAccount } from './account'
 import { assembleUpdates } from './Updates'
@@ -190,7 +189,6 @@ class MainComposition {
       }),
       appResourcePluginInstaller: resources.appResourcePluginInstaller,
       appResourcePluginService: resources.appResourcePluginService,
-      whisperTranscriptionService: assembleSpeech(),
       // 应用独立持有主聊天运行与关闭回执。
       conversationRuntime,
       modelResolver: this.modelRuntime.agentModelResolver,

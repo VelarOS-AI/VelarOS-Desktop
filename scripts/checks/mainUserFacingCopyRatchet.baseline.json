@@ -25,7 +25,6 @@
     "src/main/platform/application/services/FeedbackService.ts": 2,
     "src/main/platform/application/services/ModelService.ts": 1,
     "src/main/platform/application/services/ReleaseFeedServer.ts": 3,
-    "src/main/platform/application/services/WhisperTranscriptionService.ts": 5,
     "src/main/platform/application/state/CloudAccountTokenStore.ts": 2,
     "src/main/platform/application/state/SharedCloudAccountStore.ts": 2,
     "src/main/platform/bootstrap/runtime/ApplicationRuntime.ts": 1,

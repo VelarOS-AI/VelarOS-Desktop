@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-for (const scenario of ['browser-preview', 'hooks', 'assistance', 'history', 'rollback', 'validation', 'broadcast', 'account-subscription', 'update-subscription', 'resources', 'speech', 'permissions', 'storage', 'native-window', 'session-permissions', 'environment', 'analytics-consent', 'desktop-domains', 'project-files', 'background-tasks', 'memory']) {
+for (const scenario of ['browser-preview', 'hooks', 'assistance', 'history', 'rollback', 'validation', 'broadcast', 'account-subscription', 'update-subscription', 'resources', 'permissions', 'storage', 'native-window', 'session-permissions', 'environment', 'analytics-consent', 'desktop-domains', 'project-files', 'background-tasks', 'memory']) {
   void test(`IPC ownership and delivery: ${scenario}`, () => {
     const output = execFileSync(
       process.execPath,

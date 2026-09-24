@@ -180,10 +180,7 @@ export function useChatPageComposerSurface(
     onSelectFollowUpSuggestion: suggestions.selectFollowUp,
     runtime: params.runtime,
     stopStreaming: params.stopStreaming,
-    promptFeatureAvailability: {
-      unavailablePromptFeatures,
-      localWhisperAvailable: appResourcePlugins.availableIds.has('whisper'),
-    },
+    promptFeatureAvailability: { unavailablePromptFeatures },
     wiring,
   })
   const attachFiles = useMemoizedFn((files: Iterable<File>): boolean => {

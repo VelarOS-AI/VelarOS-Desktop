@@ -8,7 +8,6 @@ for (const scenario of [
   'blocked-disposal',
   'failed-close',
   'reentrant-close',
-  'speech-close',
   'consent-close',
   'consent-failed',
   'cli-close',

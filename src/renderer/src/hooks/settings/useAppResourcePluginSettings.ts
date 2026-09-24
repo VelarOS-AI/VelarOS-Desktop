@@ -52,10 +52,6 @@ const PluginCopyKeys = {
     title: 'settings.pluginComputerUseTitle',
     description: 'settings.pluginComputerUseDescription',
   },
-  whisper: {
-    title: 'settings.pluginWhisperTitle',
-    description: 'settings.pluginWhisperDescription',
-  },
   'claude-agent': {
     title: 'settings.pluginClaudeAgentTitle',
     description: 'settings.pluginClaudeAgentDescription',

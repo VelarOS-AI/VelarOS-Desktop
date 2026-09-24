@@ -52,7 +52,6 @@ export class MainServices implements MainServicesApi {
         () => this.services.assistanceService.interrupt(),
         () => this.services.runtimeInspection.interrupt(),
         () => this.services.engineChatService.interrupt(),
-        () => this.services.whisperTranscriptionService.interrupt(),
         () => this.services.cliService.interrupt(),
         // 退出登录时 Agent 与命令台起的后台进程一并强杀。
         () => this.services.shellHosts.terminateAll(),
@@ -115,7 +114,6 @@ export class MainServices implements MainServicesApi {
     const closedConversation = Promise.allSettled([this.services.conversationRuntime.close()])
     const closedCli = Promise.allSettled([this.services.cliService.dispose()])
     const closedAttachments = Promise.allSettled([this.services.attachmentService.close()])
-    const closedSpeech = Promise.allSettled([this.services.whisperTranscriptionService.dispose()])
     const closedEnvironment = Promise.allSettled([shellEnvironment.dispose()])
     // 当前预热可能仍在磁盘操作中；先停止已开放的调度与执行入口，清理继续等其真实收尾。
     const closedResources = Promise.allSettled([this.services.appResourcePluginInstaller.dispose()])
@@ -145,13 +143,6 @@ export class MainServices implements MainServicesApi {
         },
       },
       { name: '账户任务准入', dispose: () => this.accountRuntime.disposeAsync() },
-      {
-        name: '本地语音',
-        dispose: async () => {
-          const [result] = await closedSpeech
-          if (result.status === 'rejected') throw result.reason
-        },
-      },
       {
         name: '原生短命令',
         dispose: async () => {

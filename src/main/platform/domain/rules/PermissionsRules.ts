@@ -7,21 +7,17 @@ import { isNonBlankString, isPlainObject } from '@velaros-ai/core'
 /** 平台系统设置地址；未提供原生入口的平台由调用方决定产品提示。 */
 export function permissionSettingsUrl(
   platform: NodeJS.Platform,
-  kind: 'microphone' | 'notifications' | 'screen' | 'accessibility'
+  kind: 'notifications' | 'screen' | 'accessibility'
 ): string | undefined {
   if (platform === 'darwin') {
     const panes = {
-      microphone: 'security?Privacy_Microphone',
       notifications: 'notifications',
       screen: 'security?Privacy_ScreenCapture',
       accessibility: 'security?Privacy_Accessibility',
     }
     return `x-apple.systempreferences:com.apple.preference.${panes[kind]}`
   }
-  if (platform === 'win32') {
-    if (kind === 'microphone') return 'ms-settings:privacy-microphone'
-    if (kind === 'notifications') return 'ms-settings:notifications'
-  }
+  if (platform === 'win32' && kind === 'notifications') return 'ms-settings:notifications'
   return undefined
 }
 
@@ -40,9 +36,6 @@ export function readPermissionDetailString(details: unknown, key: string): Nulla
 }
 
 export const PermissionsIpcRequestArgSchemas = {
-  [IpcChannel.System_OpenMicrophoneSettings]: EmptyArgsSchema,
-  [IpcChannel.System_GetMicrophonePermissionStatus]: EmptyArgsSchema,
-  [IpcChannel.System_RequestMicrophonePermission]: EmptyArgsSchema,
   [IpcChannel.System_GetScreenRecordingPermissionStatus]: EmptyArgsSchema,
   [IpcChannel.System_RequestScreenRecordingPermission]: EmptyArgsSchema,
   [IpcChannel.System_GetAccessibilityPermissionStatus]: EmptyArgsSchema,

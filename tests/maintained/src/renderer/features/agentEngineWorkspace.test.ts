@@ -32,7 +32,7 @@ void describe('external agent engine workspace gate', () => {
   void test('maps SDK plugins to engines and ignores other plugins', () => {
     assert.equal(getAgentEnginePluginId('claude-code'), 'claude-agent')
     assert.equal(getAgentEnginePluginId('codex'), 'codex-agent')
-    assert.deepEqual(listAvailableAgentEnginePluginContributions(new Set(['whisper'])), [])
+    assert.deepEqual(listAvailableAgentEnginePluginContributions(new Set(['markitdown'])), [])
   })
 
   void test('keeps an existing engine workspace visible without exposing a generic add action', () => {

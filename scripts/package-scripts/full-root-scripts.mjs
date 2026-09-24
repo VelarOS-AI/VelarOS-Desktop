@@ -72,7 +72,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['release:one-click', 'node scripts/publishing/dispatchReleaseCandidates.mjs'],
   ['plugins:build', 'node scripts/build/buildResourcePlugins.mjs'],
   ['plugins:archive', 'node scripts/build/packagePluginArtifacts.mjs'],
-  ['plugins:prepare:whisper', 'node scripts/build/packageWhisperResources.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
   ['agent-lab', 'bun src/devtools/agent-lab/cli.ts'],

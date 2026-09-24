@@ -142,14 +142,13 @@ bun run release --channel canary --replace-existing
 
 主进程被 vite bundle 进 `build/electron/main`，应用本体只从 `node_modules` external require
 `better-sqlite3` 与 `@napi-rs/canvas`。`asarUnpack` 只解包需要 `dlopen` 的 `.node` 文件；
-SQLite 每个平台只保留当前目标的预编译文件。LanceDB 由资源插件提供，tokenizer 直接收进 main bundle。
+SQLite 每个平台只保留当前目标的预编译文件，tokenizer 直接收进 main bundle。
 
 ## 外置插件
 
 资源插件用于大型原生依赖、外部可执行程序和独立运行环境。当前目录包含 `codegraph`、
-`markitdown`、`computeruse`、`whisper`、`lancedb`、`claude-agent`、`codex-agent` 与 `chatgpt`；它们通过
+`markitdown`、`computeruse`、`claude-agent` 与 `codex-agent`；它们通过
 `plugins:build [ids...]` 构建、`plugins:archive [ids...]` 归档，再由 Cloud 插件目录下载。
-Whisper 的构建缓存位于 `build/cache/whisper/`，缓存和 runtime 都不进入 Desktop 安装包。
 
 ### 前端库「双份重复」瘦身
 

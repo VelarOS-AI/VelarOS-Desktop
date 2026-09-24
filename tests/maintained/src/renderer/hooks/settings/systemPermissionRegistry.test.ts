@@ -7,19 +7,14 @@ void describe('system permission registry', () => {
   void test('always registers the host permissions', () => {
     const permissions = collectRegisteredSystemPermissionIds({ pluginPermissions: new Set() })
 
-    assert.deepEqual([...permissions], ['microphone', 'notification'])
+    assert.deepEqual([...permissions], ['notification'])
   })
 
   void test('merges plugin registrations into one row per permission id', () => {
     const permissions = collectRegisteredSystemPermissionIds({
-      pluginPermissions: new Set(['screenRecording', 'accessibility', 'microphone']),
+      pluginPermissions: new Set(['screenRecording', 'accessibility', 'notification']),
     })
 
-    assert.deepEqual([...permissions], [
-      'microphone',
-      'notification',
-      'screenRecording',
-      'accessibility',
-    ])
+    assert.deepEqual([...permissions], ['notification', 'screenRecording', 'accessibility'])
   })
 })

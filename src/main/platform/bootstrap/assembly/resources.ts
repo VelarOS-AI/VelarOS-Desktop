@@ -10,7 +10,6 @@ import { AppResourcePluginInstaller } from '../../infrastructure/resources/AppRe
 import { AppResourcePluginService } from '../../infrastructure/resources/AppResourcePluginService'
 import { type InstalledAppResourceRuntime } from '../../domain/types/ResourcesTypes'
 import { claudeAgentPluginResolver, codexAgentPluginResolver } from './SharedResources'
-import { whisperRuntimeResolver } from './SharedResources'
 import { appResourceRuntime, computerHelperLocator, markItDownLocator } from './SharedResources'
 import { codeGraphBinaryResolver } from './SharedResources'
 import { storagePathService } from './SharedResources'
@@ -46,7 +45,6 @@ export function assembleAppResources(config: ConfigServiceApi, account: CloudAcc
         ? { packageRoot: spec.packageRoot, command: spec.pythonCommand, version: spec.version }
         : null
     },
-    whisper: () => whisperRuntimeResolver.resolveIgnoringDisabled(),
     'claude-agent': () => claudeAgentPluginResolver.resolveIgnoringDisabled(),
     'codex-agent': () => codexAgentPluginResolver.resolveIgnoringDisabled(),
   }

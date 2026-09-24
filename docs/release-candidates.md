@@ -115,8 +115,8 @@ Linux 使用相同 staged/finalize 合同，把 package:win 与 win32-x64 分别
 | latest YML                             | update-metadata | yml        |
 | blockmap                               | update-metadata | blockmap   |
 
-主程序不携带 codegraph、markitdown、computer-use、whisper、LanceDB、Claude Agent SDK 或
-ChatGPT 扩展；这些资源继续由独立插件产物分发。
+主程序不携带 codegraph、markitdown、computer-use、Claude Agent SDK 或 Codex SDK；
+这些资源继续由独立插件产物分发。
 
 ## catalog 签名边界
 

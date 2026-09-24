@@ -8,15 +8,6 @@ class DesktopPermissionIpc extends IpcEndpoint implements IpcAdapter {
   }
 
   protected registerHandlers(): void {
-    this.handleResult(IpcChannel.System_OpenMicrophoneSettings, () =>
-      this.service.openMicrophoneSettings()
-    )
-    this.handleResult(IpcChannel.System_GetMicrophonePermissionStatus, () =>
-      this.service.getMicrophonePermissionStatus()
-    )
-    this.handleResult(IpcChannel.System_RequestMicrophonePermission, () =>
-      this.service.requestMicrophonePermission()
-    )
     this.handleResult(IpcChannel.System_RequestNotificationPermission, () =>
       this.service.requestNotificationPermission()
     )

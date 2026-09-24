@@ -53,7 +53,7 @@
 | Cloud 账号与授权 | `src/main/platform/account/`、`src/main/platform/bootstrap/account.ts` | 快照和离线凭据绑定会话代次；账号变化控制后台准入；组装显式提供网络、凭据、设备与统计 |
 | Desktop 更新 | `src/main/platform/updates/`、`src/main/platform/bootstrap/updates.ts` | 当前通道发布目录、原生更新器、本机产物转发与下载收尾 |
 | 问题反馈 | `src/main/platform/feedback/`、`src/main/platform/bootstrap/feedback.ts` | 本机证据准备、日志限量读取、脱敏和确认后的单次提交 |
-| 系统权限 | `src/main/platform/permissions/`、`src/main/platform/bootstrap/permissions.ts` | 麦克风、屏幕录制、辅助功能和通知设置交互；原生设施由宿主注入 |
+| 系统权限 | `src/main/platform/permissions/`、`src/main/platform/bootstrap/permissions.ts` | 屏幕录制、辅助功能和通知设置交互；原生设施由宿主注入 |
 | 本地转录 | `src/main/platform/speech/`、`src/main/platform/bootstrap/speech.ts` | 单任务转录、输入校验、原生执行、取消与文件收尾；Electron IPC 独立入口 |
 | 资源插件 | `src/main/platform/resources/`、`src/main/platform/bootstrap/resources.ts`、`src/plugins/**` | 安装、启用和运行时就绪分别由对应 owner 负责 |
 | Mod 生命周期 | `src/main/kernel/ModService.ts` | 启停、安装和更新排序；caller 租约跨停用失效 |

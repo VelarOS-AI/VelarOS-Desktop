@@ -13,7 +13,6 @@ export const AppResourcePluginIdList = [
   'codegraph',
   'markitdown',
   'computeruse',
-  'whisper',
   'claude-agent',
   'codex-agent',
 ] as const satisfies readonly AppResourcePluginId[]

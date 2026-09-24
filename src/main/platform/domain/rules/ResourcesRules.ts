@@ -44,17 +44,6 @@ export const PluginDescriptors: Record<AppResourcePluginId, AppResourcePluginDes
     // 无兜底：未安装 = 桌面控制整体不可用（由权限网关引导安装）。
     missingReason: 'computeruse-resource-missing',
   },
-  whisper: {
-    id: 'whisper',
-    category: 'speech',
-    upstreamUrl: 'https://github.com/ggml-org/whisper.cpp',
-    publisher: 'whisper.cpp',
-    enhancedCapabilities: ['local-speech-to-text'],
-    systemPermissions: ['microphone'],
-    fallbackCapability: 'chromium-web-speech',
-    fallbackReason: 'chromium-web-speech',
-    missingReason: 'whisper-resource-missing',
-  },
   'claude-agent': {
     id: 'claude-agent',
     category: 'external-agent',
@@ -136,7 +125,6 @@ export const PluginToolDirs: Record<AppResourcePluginId, string> = {
   codegraph: 'codegraph',
   markitdown: 'markitdown',
   computeruse: 'computer-use',
-  whisper: 'whisper',
   'claude-agent': 'claude-agent',
   'codex-agent': 'codex-agent',
 }

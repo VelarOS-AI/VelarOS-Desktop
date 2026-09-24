@@ -18,7 +18,6 @@ import { ProjectFilesIpcRequestArgSchemas } from '../../domain/rules/ProjectFile
 import { BackgroundTasksIpcRequestArgSchemas } from '../../domain/rules/BackgroundTasksRules'
 import { MemoryIpcRequestArgSchemas } from '../../domain/rules/MemoryRules'
 import { PermissionsIpcRequestArgSchemas } from '../../domain/rules/PermissionsRules'
-import { SpeechIpcRequestArgSchemas } from '../../domain/rules/SpeechRules'
 import { AttachmentsIpcRequestArgSchemas } from '../../domain/rules/AttachmentsRules'
 
 const IpcRequestArgSchemas = {
@@ -49,7 +48,6 @@ const IpcRequestArgSchemas = {
   ...BackgroundTasksIpcRequestArgSchemas,
   ...MemoryIpcRequestArgSchemas,
   ...PermissionsIpcRequestArgSchemas,
-  ...SpeechIpcRequestArgSchemas,
   ...AttachmentsIpcRequestArgSchemas,
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 

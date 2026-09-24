@@ -49,8 +49,7 @@ export function assembleProductAnalyticsConsent(
 export function assemblePermissions(config: ConfigServiceApi): DesktopPermissionServiceApi {
   return new DesktopPermissionService({
     platform: process.platform,
-    getMediaAccessStatus: (kind) => systemPreferences.getMediaAccessStatus(kind),
-    askForMicrophoneAccess: () => systemPreferences.askForMediaAccess('microphone'),
+    getScreenAccessStatus: () => systemPreferences.getMediaAccessStatus('screen'),
     isTrustedAccessibilityClient: (prompt) =>
       systemPreferences.isTrustedAccessibilityClient(prompt),
     triggerScreenCapturePermission: async () => {

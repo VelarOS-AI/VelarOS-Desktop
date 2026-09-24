@@ -151,7 +151,6 @@ import type {
   FlaggedTaskRecord,
   GeneratedScheduleRule,
   GenerateScheduleRuleInput,
-  MicrophonePermissionStatus,
   ModSettingsPatchRequest,
   ModSettingsValuesByMod,
   OnboardingGuideCommandEvent,
@@ -167,8 +166,6 @@ import type {
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
-  SystemLocalSpeechTranscriptionRequest,
-  SystemLocalSpeechTranscriptionResult,
   SystemNotificationPermissionStatus,
   SystemPathActionRequest,
   SystemRelaunchAppRequest,
@@ -614,19 +611,6 @@ export type IpcRequestContracts = {
   [IpcChannel.System_RelaunchApp]: IpcRequestContract<
     SystemRelaunchAppRequest | undefined,
     Result<void>
-  >
-  [IpcChannel.System_OpenMicrophoneSettings]: IpcRequestContract<void, Result<void>>
-  [IpcChannel.System_GetMicrophonePermissionStatus]: IpcRequestContract<
-    void,
-    Result<MicrophonePermissionStatus>
-  >
-  [IpcChannel.System_RequestMicrophonePermission]: IpcRequestContract<
-    void,
-    Result<MicrophonePermissionStatus>
-  >
-  [IpcChannel.System_TranscribeLocalSpeech]: IpcRequestContract<
-    SystemLocalSpeechTranscriptionRequest,
-    Result<SystemLocalSpeechTranscriptionResult>
   >
   [IpcChannel.System_RequestNotificationPermission]: IpcRequestContract<
     void,

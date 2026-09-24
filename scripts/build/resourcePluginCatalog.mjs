@@ -29,12 +29,6 @@ const ResourcePlugins = [
     version: '0.1.0',
   },
   {
-    id: 'whisper',
-    dir: 'whisper',
-    buildScript: 'scripts/build/packageWhisperResources.mjs',
-    version: '1.8.6',
-  },
-  {
     id: 'claude-agent',
     dir: 'claude-agent',
     buildScript: 'scripts/build/packageClaudeAgentResources.mjs',

@@ -1,11 +1,6 @@
 import { join } from 'node:path'
 import type { ModelProviderCollectionApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
-import {
-  dataRootSchemaGuard,
-  storagePathService,
-  whisperRuntimeResolver,
-  shellEnvironment,
-} from './SharedResources'
+import { dataRootSchemaGuard, storagePathService, shellEnvironment } from './SharedResources'
 import { createConfigNormalizer } from '../../application/services/ConfigNormalizer'
 import { createConfigService } from '../../application/services/ConfigService'
 import { createConfigStore } from '../../application/state/ConfigStore'
@@ -15,13 +10,7 @@ import { app } from 'electron'
 import type { CloudAccountServiceApi } from '../../application/services/CloudAccountService'
 import { FeedbackLogReader } from '../../application/services/FeedbackLogReader'
 import { FeedbackService } from '../../application/services/FeedbackService'
-import { mkdtemp } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { createLocalShellHost } from '@velaros-ai/velaros/shell/local'
-import {
-  WhisperTranscriptionService,
-  type WhisperTranscriptionServiceApi,
-} from '../../application/services/WhisperTranscriptionService'
 import { CliService } from '../../application/services/CliService'
 
 /** 配置组装只注入模型目录、宿主环境和文件位置。 */
@@ -59,32 +48,6 @@ export function assembleFeedback(account: CloudAccountServiceApi) {
     },
     readLogs: () => logs.readRecent(),
     upload: (submission) => account.submitFeedback(submission),
-  })
-}
-
-/** 每次转录借用应用登录环境；Platform 负责原生 argv、超时和进程树回收。 */
-export function assembleSpeech(): WhisperTranscriptionServiceApi {
-  return new WhisperTranscriptionService({
-    resolveRuntime: () => whisperRuntimeResolver.resolve(),
-    createTempDir: () => mkdtemp(join(tmpdir(), 'velaros-whisper-')),
-    runCli: async (runtime, args, signal) => {
-      const host = createLocalShellHost({ cwd: runtime.packageRoot, environment: shellEnvironment })
-      try {
-        return await host.runCommand(
-          'whisper-transcription',
-          {
-            nativeCommand: { file: runtime.command, args },
-            timeoutMs: 180_000,
-            maxOutputChars: 512 * 1024,
-            background: false,
-          },
-          false,
-          signal
-        )
-      } finally {
-        await host.dispose()
-      }
-    },
   })
 }
 

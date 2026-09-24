@@ -57,10 +57,6 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   // 收尾采集会在用户仓库里写 git 对象；按路径撤回直接改工作树文件：都走可信 sender 门与参数 schema。
   IpcChannel.Project_CaptureRunChanges,
   IpcChannel.Project_RestoreCheckpointPaths,
-  IpcChannel.System_OpenMicrophoneSettings,
-  IpcChannel.System_GetMicrophonePermissionStatus,
-  IpcChannel.System_RequestMicrophonePermission,
-  IpcChannel.System_TranscribeLocalSpeech,
   IpcChannel.System_GetScreenRecordingPermissionStatus,
   IpcChannel.System_RequestScreenRecordingPermission,
   IpcChannel.System_GetAccessibilityPermissionStatus,

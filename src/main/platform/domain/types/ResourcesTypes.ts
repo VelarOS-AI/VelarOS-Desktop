@@ -42,11 +42,3 @@ export interface ModulePluginRuntimeSpec {
   command?: string
   version: string
 }
-
-/** 本机语音转录 CLI 和模型文件。 */
-export interface WhisperRuntimeSpec {
-  command: string
-  modelPath: string
-  packageRoot: string
-  version: string
-}

@@ -32,7 +32,6 @@ import type { VelarHookRuntimeApi } from '@main/platform/adapters/hooks/VelarHoo
 import type { ModelService } from '../../application/services/ModelService'
 import type { AppResourcePluginInstallerApi } from '../../infrastructure/resources/AppResourcePluginInstaller'
 import type { AppResourcePluginServiceApi } from '../../infrastructure/resources/AppResourcePluginService'
-import type { WhisperTranscriptionServiceApi } from '../../application/services/WhisperTranscriptionService'
 import type { DesktopUpdateServiceApi } from '../../application/services/DesktopUpdateService'
 
 /** IPC 层最终会使用的应用服务集合。 */
@@ -95,8 +94,6 @@ interface ServiceBundle {
   appResourcePluginInstaller: AppResourcePluginInstallerApi
   /** 应用托管资源插件状态目录。 */
   appResourcePluginService: AppResourcePluginServiceApi
-  /** 可选 Whisper 资源插件的本地语音转写服务。 */
-  whisperTranscriptionService: WhisperTranscriptionServiceApi
 }
 
 /** 应用层交给 Hook 控制面的桌面动作。 */

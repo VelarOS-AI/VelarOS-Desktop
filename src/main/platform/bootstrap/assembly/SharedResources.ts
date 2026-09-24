@@ -22,7 +22,7 @@ import { createComputerHelperLocator } from '@velaros-ai/velaros/computer'
 import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
 import { AppResourceRuntimeRegistry } from '../../infrastructure/resources/AppResourceRuntimeRegistry'
 import { CodeGraphBinaryResolver } from '../../infrastructure/resources/CodeGraphBinaryResolver'
-import { ModulePluginResolver, WhisperRuntimeResolver } from '../../infrastructure/resources/ResourceResolvers'
+import { ModulePluginResolver } from '../../infrastructure/resources/ResourceResolvers'
 /** 产品默认项目容器；用户目录由宿主选择，创建与名称校验由存储持有。 */
 export const projectDirectoryStore = createProjectDirectoryStore(join(homedir(), 'VelarOSProjects'))
 
@@ -140,11 +140,4 @@ export const codexAgentPluginResolver = new ModulePluginResolver({
     : '__unsupported_platform__',
   resourceRoots,
   isDisabled: () => appResourceRuntime.isDisabled('codex-agent'),
-})
-
-export const whisperRuntimeResolver = new WhisperRuntimeResolver({
-  resourceRoots,
-  isDisabled: () => appResourceRuntime.isDisabled('whisper'),
-  platform: process.platform,
-  arch: process.arch,
 })
