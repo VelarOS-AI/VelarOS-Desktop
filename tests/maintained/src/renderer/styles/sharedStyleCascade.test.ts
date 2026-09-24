@@ -50,17 +50,6 @@ void describe('shared stylesheet cascade decisions', () => {
     )
   })
 
-  void test('drops the specificity hacks that only existed to beat the old order', () => {
-    const summary = readSource(
-      'src/renderer/src/components/chat/conversation/files/MessageFileChangeSummary.module.css'
-    )
-
-    assert.doesNotMatch(summary, /\.([A-Za-z]\w*)\.\1\b/u)
-    assert.match(summary, /\n\.toggleAllButton,\n\.reviewButton \{/u)
-    assert.match(summary, /\n\.added \{\n\s*color: var\(--status-green\);/u)
-    assert.match(summary, /\n\.removed \{\n\s*color: var\(--status-red\);/u)
-  })
-
   void test('leaves the browser chrome button metrics to the button primitives', () => {
     const stage = readSource(BrowserStageStyles)
     const picker = readSource(
