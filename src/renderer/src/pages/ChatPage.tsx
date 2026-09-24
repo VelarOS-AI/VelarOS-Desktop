@@ -14,8 +14,8 @@ import {
   DesktopModBrowserWorkspaceSurface,
   DesktopModChatSessionBoundaries,
 } from '@mods/rendererCatalog'
-import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/agent/protocol'
-import type { BrowserScreenshotArtifact } from '@velaros-ai/browser/core/contracts'
+import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/ipc/protocol'
+import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
 import { last, Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type { ChatInputSkillOption } from '@velaros-ai/ui/conversation/composer'
 

@@ -11,7 +11,7 @@ import {
   WarningCircleIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import type { ChatStreamSnapshot, StreamWorkerThreadPayload } from '@velaros-ai/agent/protocol'
+import type { ChatStreamSnapshot, StreamWorkerThreadPayload } from '@velaros/ipc/protocol'
 import { isEmpty, isPresent, Log } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

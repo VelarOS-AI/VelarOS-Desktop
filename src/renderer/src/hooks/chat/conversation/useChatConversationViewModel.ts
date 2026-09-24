@@ -1,8 +1,8 @@
 import { type RefObject, useCallback, useMemo } from 'react'
-import { type AppLocale, isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+import { type AppLocale, isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 import { isBlank, isEmpty, last, optionalWhen } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
-import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
+import type { ProjectRootEntry } from '@velaros/ipc'
 import {
   type ConversationView,
   getThinkingStageLabel,

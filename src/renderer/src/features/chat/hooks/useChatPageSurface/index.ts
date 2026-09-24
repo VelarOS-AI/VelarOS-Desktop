@@ -7,10 +7,10 @@
 
 import { type useChatPageChromeState } from '@mods/browser/renderer/hooks/chat/browser/useChatPageChromeState'
 import { getActiveProjectWorkspaceRootPath } from '@mods/project/renderer/hooks/workspaceGitActiveRoot'
-import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros-ai/agent/protocol'
-import type { BrowserSiteContext } from '@velaros-ai/browser/core/contracts'
+import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/ipc/protocol'
+import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 import { toNullable } from '@velaros-ai/core'
-import { type ProjectRootEntry, ProjectRootSource } from '@velaros-ai/project/contracts'
+import { type ProjectRootEntry, ProjectRootSource } from '@velaros/ipc'
 import type { ChatInputSkillDetailHandler } from '@velaros-ai/ui/conversation/composer'
 
 import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'

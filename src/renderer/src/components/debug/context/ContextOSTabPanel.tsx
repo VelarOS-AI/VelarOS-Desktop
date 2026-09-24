@@ -1,7 +1,7 @@
 import type {
   AppLocale,
   ChatSessionContextView,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isEmpty, isFiniteNumber, isPresent, toOptional, truncate } from '@velaros-ai/core'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'

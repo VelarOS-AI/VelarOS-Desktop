@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import type { SystemBackgroundTaskRecord } from '@velaros-ai/system/contracts'
+import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
 import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

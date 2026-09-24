@@ -49,44 +49,19 @@ import type {
   SkillListRequest,
   SkillSetEnabledRequest,
 } from './protocol'
-import type {
-  BrowserSaveRecipeStepRequest,
-  BrowserSaveRecipeStepResult,
-} from '@velaros-ai/browser/core/contracts'
-import type {
-  BrowserPageNavigationResult,
-  BrowserPagePreviewStreamEvent,
-  BrowserPageWindowState,
-  BrowserRecipeDryRunSummary,
-  BrowserRecipeSkeletonPreview,
-  BrowserScreenshotArtifact,
-  BrowserUserScriptMutationResult,
-  BrowserViewportResult,
-  BrowserWorkspaceArtifactsOverview,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult } from './desktopBrowserContracts'
+import type { BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptMutationResult, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserRecipeDryRunSummary, BrowserRecipeSkeletonPreview, BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
 import type { Result } from '@velaros-ai/core/result'
-import type {
-  MemoryDreamRunResult as MemoryTreeDreamRunSummary,
-  MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
-} from '@velaros-ai/memory/contracts'
+import type { MemoryDreamRunResult as MemoryTreeDreamRunSummary, MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot } from './desktopMemoryContracts'
 import type {
   ListProviderModelsRequest,
   ModelPricingCatalog,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model/contracts'
-import type { ProjectReadFileResult } from '@velaros-ai/project/contracts'
-import type {
-  SystemBackgroundTaskQueryOptions,
-  SystemBackgroundTaskRecord,
-  SystemBackgroundTaskTerminateRequest,
-  SystemBackgroundTaskTerminateResult,
-  SystemOpenPathResult,
-  SystemRevealPathResult,
-  SystemShellEnvironmentRefreshResult,
-  SystemToolInstallRequest,
-  SystemToolInstallResult,
-} from '@velaros-ai/system/contracts'
+import type { ProjectReadFileResult } from './desktopProjectContracts'
+import type { SystemBackgroundTaskQueryOptions, SystemBackgroundTaskRecord, SystemBackgroundTaskTerminateRequest, SystemBackgroundTaskTerminateResult, SystemOpenPathResult, SystemRevealPathResult, SystemShellEnvironmentRefreshResult, SystemToolInstallRequest, SystemToolInstallResult } from './desktopSystemContracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type {

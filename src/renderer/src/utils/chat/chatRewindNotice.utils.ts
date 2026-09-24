@@ -1,4 +1,4 @@
-import type { AppLocale } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import { isEmpty } from '@velaros-ai/core'
 
 import { translateMessage } from '@/i18n'

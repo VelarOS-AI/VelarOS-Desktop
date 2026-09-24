@@ -1,4 +1,4 @@
-import type { SerializedMessage, StreamDebugPayload } from '@velaros-ai/agent/protocol'
+import type { SerializedMessage, StreamDebugPayload } from '@velaros/ipc/protocol'
 
 import type { ChatSession } from '@hooks/chat'
 

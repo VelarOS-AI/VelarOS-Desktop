@@ -2,7 +2,7 @@ import type {
   SerializedMessage,
   StreamAssistantRawPayload,
   StreamTurnContextPayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { last,toNullable } from '@velaros-ai/core'
 
 import type { ChatTraceEvent, ChatTraceEventKind, ChatTurnContextSnapshot } from '@hooks/chat'

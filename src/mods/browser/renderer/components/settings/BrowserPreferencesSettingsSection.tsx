@@ -1,7 +1,4 @@
-import type {
-  BrowserAutomationMode,
-  BrowserSearchEngineId,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserAutomationMode, BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'

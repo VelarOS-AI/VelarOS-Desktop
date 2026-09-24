@@ -1,11 +1,11 @@
-import type { ChatStreamConsumer } from '@velaros-ai/agent/chat-stream'
 import type {
   ChatPromptFeatureId,
+  ChatStreamConsumer,
   ChatStreamDeltaEnvelope,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotItem,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'

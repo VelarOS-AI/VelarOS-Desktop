@@ -1,4 +1,4 @@
-import { BrowserCompositionProvider } from '@velaros-ai/browser/composition'
+import { browserComposition } from '@velaros-ai/velaros/browser/renderer'
 import type { ReactElement, ReactNode } from 'react'
 
 import { desktopBrowserCompositionAdapter } from './desktopBrowserCompositionAdapter'
@@ -11,9 +11,6 @@ export function DesktopBrowserProductRuntimeProvider({
 }: {
   children: ReactNode
 }): ReactElement {
-  return (
-    <BrowserCompositionProvider adapter={desktopBrowserCompositionAdapter}>
-      {children}
-    </BrowserCompositionProvider>
-  )
+  // Provider 是合成边界实例上的方法，按方法调用才绑得上它的 context。
+  return browserComposition.Provider({ adapter: desktopBrowserCompositionAdapter, children })
 }

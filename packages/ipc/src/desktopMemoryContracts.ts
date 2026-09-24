@@ -85,3 +85,35 @@ export interface MemoryDerivedIndexRebuildSummary {
   removedOrphanCount: number
   version: string
 }
+
+/**
+ * 旧记忆树的运行与诊断快照，原先借用 `@velaros-ai/memory` 0.4.6 的契约。记忆树已按 ADR 0010
+ * 废弃，这两个形状只服务于尚未改造的记忆页。
+ */
+
+export interface MemoryDreamRunResult {
+  runId: string
+  state: 'committed' | 'skipped' | 'failed' | 'cancelled'
+  frontierBefore: number
+  frontierAfter: number
+  candidateCount: number
+  acceptedCount: number
+  rejectedCount: number
+  treeVersionBefore: number
+  treeVersionAfter: number
+}
+
+export interface MemoryTreeDiagnostics {
+  evidenceCount: number
+  conceptCount: number
+  episodeCount: number
+  claimCount: number
+  relationCount: number
+  treeNodeCount: number
+  dreamRunCount: number
+  ingestFrontier: number
+  dreamFrontier: number
+  treeVersion: number
+  pendingEvidenceCount: number
+  stalledDreamRunCount: number
+}

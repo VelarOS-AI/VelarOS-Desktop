@@ -1,4 +1,4 @@
-import { resolveChatMessageConversationKind } from '@velaros-ai/agent/protocol'
+import { resolveChatMessageConversationKind } from '@velaros/ipc/protocol'
 
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 

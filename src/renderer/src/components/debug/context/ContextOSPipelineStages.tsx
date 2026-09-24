@@ -1,4 +1,4 @@
-import type { ChatContextPipelineStageRun } from '@velaros-ai/agent/protocol'
+import type { ChatContextPipelineStageRun } from '@velaros/ipc/protocol'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import type { ReactElement } from 'react'
 

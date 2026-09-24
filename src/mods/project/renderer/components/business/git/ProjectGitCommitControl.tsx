@@ -10,7 +10,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 import { isEmpty, isPresent, optionalWhen, toNullable } from '@velaros-ai/core'
-import type { ProjectGitBranch } from '@velaros-ai/project/contracts'
+import type { ProjectGitBranch } from '@velaros/ipc'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

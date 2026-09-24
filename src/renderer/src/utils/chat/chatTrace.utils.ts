@@ -1,4 +1,4 @@
-import type { AppLocale } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import { isPresent, isString, Log, stringifyPretty, truncate } from '@velaros-ai/core'
 import { getToolActivitySummary } from '@velaros-ai/ui/conversation'
 

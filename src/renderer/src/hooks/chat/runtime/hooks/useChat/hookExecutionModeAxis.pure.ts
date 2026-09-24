@@ -1,6 +1,6 @@
 // hook send_task 的执行模式轴：显式声明覆盖会话粘性，省略则沿用会话当前值。
-import { normalizeExecutionModes } from '@velaros-ai/agent/chat'
-import type { ExecutionModeId } from '@velaros-ai/agent/protocol'
+import { normalizeExecutionModes } from '@velaros/ipc/protocol'
+import type { ExecutionModeId } from '@velaros/ipc/protocol'
 import { isPresent } from '@velaros-ai/core'
 
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'

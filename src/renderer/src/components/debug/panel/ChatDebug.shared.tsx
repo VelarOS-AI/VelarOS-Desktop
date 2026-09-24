@@ -1,5 +1,5 @@
 import { Children, type ReactNode } from 'react'
-import type { AppLocale, StreamExecutionGraphPayload } from '@velaros-ai/agent/protocol'
+import type { AppLocale, StreamExecutionGraphPayload } from '@velaros/ipc/protocol'
 import { isEmpty } from '@velaros-ai/core'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'

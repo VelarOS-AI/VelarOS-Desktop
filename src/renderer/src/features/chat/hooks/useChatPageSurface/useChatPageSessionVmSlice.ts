@@ -14,7 +14,7 @@ import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatPromptFeatureId,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isEmpty, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type { ChatInputSkillDetailHandler } from '@velaros-ai/ui/conversation/composer'
 

@@ -18,7 +18,11 @@ import { ConversationExecutionNotice } from '../../../../shared/conversation/Con
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
 import { WorkspaceSession } from './WorkspaceSession'
-import { buildHostInstructions, toConversationInput } from '../../domain/rules/ConversationRules'
+import {
+  buildHostInstructions,
+  contextUsageFromProvider,
+  toConversationInput,
+} from '../../domain/rules/ConversationRules'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
 import type { AgentEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { CodeRunnerApi } from '@velaros-ai/script'
@@ -372,7 +376,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       signal.throwIfAborted()
       run.projector = createActEventProjector()
       const configuration = await this.options.configure(request, signal)
-      run.modelId = 'model' in configuration.model ? configuration.model.model : configuration.model.id
+      if ('model' in configuration.model) run.modelId = configuration.model.model
+      else {
+        run.modelId = configuration.model.id
+        run.modelLimits = configuration.model.limits
+      }
       signal.throwIfAborted()
       const dataDir = this.storage.path(request.sessionId)
       const workspace = await this.storage.resolveWorkspace(
@@ -583,6 +591,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           source: 'provider',
           confidence: 'high',
         })
+        if (run.modelLimits)
+          sink.handleExecutionState(
+            contextUsageFromProvider({
+              turn: run.presentation?.turn ?? 0,
+              model: run.modelId ?? '',
+              inputTokens: event.inputTokens,
+              limits: run.modelLimits,
+              timestamp: Date.now(),
+            })
+          )
         break
     }
   }

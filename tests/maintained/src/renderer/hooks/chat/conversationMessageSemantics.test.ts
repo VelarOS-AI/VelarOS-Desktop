@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ChatMessage } from '@velaros-ai/agent/protocol'
+import type { ChatMessage } from '@velaros/ipc/protocol'
 
 import {
   deriveSessionTitle,

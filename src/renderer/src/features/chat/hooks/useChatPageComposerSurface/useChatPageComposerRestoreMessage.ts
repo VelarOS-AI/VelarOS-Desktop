@@ -1,4 +1,4 @@
-import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 import { isEmpty, Log } from '@velaros-ai/core'
 
 import { readLocalAttachmentFile } from '@hooks/chat/runtime/ipc/chatAttachmentIpcEffects'

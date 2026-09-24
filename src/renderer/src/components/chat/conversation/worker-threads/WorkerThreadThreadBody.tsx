@@ -1,5 +1,5 @@
 import { type ReactElement, useMemo } from 'react'
-import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
+import type { ProjectRootEntry } from '@velaros/ipc'
 import { StyleUtils } from '@velaros-ai/ui'
 import type {
   ConversationTurnContextView,

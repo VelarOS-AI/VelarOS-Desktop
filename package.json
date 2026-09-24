@@ -82,7 +82,7 @@
     "@velaros-ai/kernel": "link:@velaros-ai/kernel",
     "@velaros-ai/model": "link:@velaros-ai/model",
     "@velaros-ai/script": "link:@velaros-ai/script",
-    "@velaros-ai/ui": "^0.2.53",
+    "@velaros-ai/ui": "link:@velaros-ai/ui",
     "@velaros-ai/velaros": "link:@velaros-ai/velaros",
     "@velaros/ipc": "workspace:*",
     "ahooks": "^3.9.7",

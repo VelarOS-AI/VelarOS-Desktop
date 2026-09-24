@@ -4,7 +4,7 @@ import type {
   ChatPromptFeatureId,
   TextBlock,
   ThinkingBlock,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { toNullable, toOptional } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 

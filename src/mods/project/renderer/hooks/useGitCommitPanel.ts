@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { useProjectGitActions } from '@mods/project/renderer/hooks/useProjectGitActions'
 import { isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ProjectGitBranch } from '@velaros-ai/project/contracts'
+import type { ProjectGitBranch } from '@velaros/ipc'
 
 import type { DesktopProjectGitRemoteActionRequest } from '@velaros/ipc'
 import { type DesktopProjectGitSummary } from '@velaros/ipc'

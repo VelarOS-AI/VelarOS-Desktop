@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
 import type {
   ControlledBrowserSurface,
-  ControlledBrowserSurfaceInput,
   ControlledBrowserSurfaceRenderOptions,
-} from '@velaros-ai/browser/composition'
+} from '@velaros-ai/velaros/browser'
+import type { ControlledBrowserSurfaceInput } from '@velaros-ai/velaros/browser/contracts'
 import { toNullable } from '@velaros-ai/core'
 
 import { useAgentSurfaceWorkspaceBrowser } from '@/features/agentSurface/hooks/useAgentSurfaceWorkspaceBrowser'

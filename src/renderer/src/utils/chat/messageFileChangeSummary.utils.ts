@@ -1,4 +1,4 @@
-import type { ToolCallBlock } from '@velaros-ai/agent/protocol'
+import type { ToolCallBlock } from '@velaros/ipc/protocol'
 import {
   isEmpty,
   isFalse,

@@ -1,98 +1,26 @@
-import {
-  ContextUsageCompactionPercent,
-  type ContextUsageEstimate,
-  ContextUsageHighWatermarkPercent,
-  estimateContextUsage,
-} from '@velaros-ai/agent/chat'
-import { isEmpty, last } from '@velaros-ai/core'
+import type { ContextUsageEstimate } from '@velaros/ipc/protocol'
 
-import type {
-  ChatMessage,
-  ChatRuntimeContextUsageEstimate,
-  ChatTurnContextSnapshot,
-} from '@hooks/chat/runtime/models/chatTypes'
-import { serializeMessages } from '@hooks/chat/state/session/chatSessionMessageState'
+import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat/runtime/models/chatTypes'
 
 type ChatContextUsageTone = 'safe' | 'warning' | 'danger'
 
 interface ChatContextUsageSnapshot extends ContextUsageEstimate {
   model: string
-  isRuntimeBacked: boolean
-  isEarlyEstimate: boolean
 }
 
 const MinimumVisibleContextUsageRingPercent = 3
+/** 色阶只表示余量：占可用窗口 90% 起提示，超过 100% 表示请求已超出可用窗口。 */
+const ContextUsageWarningPercent = 90
+const ContextUsageOverflowPercent = 100
 
-interface BuildChatContextUsageArgs {
-  messages: ChatMessage[]
-  turnContexts: ChatTurnContextSnapshot[]
-  lastRuntimeEstimate?: LooseOptional<ChatRuntimeContextUsageEstimate>
-  selectedModel: string
-  includeEmpty?: boolean
-}
-
-export function buildChatContextUsageSnapshot({
-  messages,
-  turnContexts,
-  lastRuntimeEstimate = null,
-  selectedModel,
-  includeEmpty = false,
-}: BuildChatContextUsageArgs): Nullable<ChatContextUsageSnapshot> {
-  if (!messages.length && !includeEmpty) return null
-
-  const latestTurnContext = last(turnContexts)
-  // main 的请求计量优先；debug 接收时间来自 renderer，不能跨两种时间戳推翻实际发送估算。
-  const activeTurnContext = lastRuntimeEstimate ? null : latestTurnContext
-  const systemPrompt = activeTurnContext?.systemPrompt ?? ''
-  const toolSchemaReserveChars = activeTurnContext
-    ? (activeTurnContext.toolSchemaTelemetry?.currentSerializedChars ??
-      activeTurnContext.allowedTools.length * 800)
-    : 0
-  const contextUsageToolOptions =
-    activeTurnContext &&
-    (!isEmpty(activeTurnContext.allowedTools) || !isEmpty(activeTurnContext.enabledToolCategories))
-      ? {
-          extraContext: {
-            allowedTools: activeTurnContext.allowedTools,
-            enabledToolCategories: activeTurnContext.enabledToolCategories,
-            toolSchemaTelemetry: activeTurnContext.toolSchemaTelemetry,
-            runProfileTelemetry: activeTurnContext.runProfileTelemetry,
-          },
-          extraEstimatedChars: toolSchemaReserveChars,
-          extraEstimatedTokens: Math.ceil(toolSchemaReserveChars / 4),
-        }
-      : {}
-  const usage = activeTurnContext
-    ? estimateContextUsage(
-        activeTurnContext.roleRuntimeModel?.model ?? selectedModel,
-        systemPrompt,
-        activeTurnContext.messages,
-        {
-          contextWindow: activeTurnContext.roleRuntimeModel?.contextWindow,
-          ...contextUsageToolOptions,
-        }
-      )
-    : lastRuntimeEstimate
-      ? mapRuntimeContextUsageEstimate(lastRuntimeEstimate)
-      : estimateContextUsage(selectedModel, systemPrompt, serializeMessages(messages))
-  const isRuntimeBacked = !!activeTurnContext || !!lastRuntimeEstimate
-  const model =
-    activeTurnContext?.roleRuntimeModel?.model ?? lastRuntimeEstimate?.model ?? selectedModel
-
-  return {
-    ...usage,
-    model,
-    isRuntimeBacked,
-    isEarlyEstimate: !lastRuntimeEstimate,
-  }
-}
-
-function mapRuntimeContextUsageEstimate(
-  estimate: ChatRuntimeContextUsageEstimate
-): ContextUsageEstimate {
-  const tokenPercent = estimate.tokenPercent
-  const payloadPercent = estimate.payloadPercent
-  const percent = estimate.percent
+/**
+ * 用量表只读主进程报告的最近一次真实模型请求：分子是供应方计量的输入 token，分母是模型的
+ * 可用窗口。还没有发出过请求时不显示。
+ */
+export function buildChatContextUsageSnapshot(
+  estimate: LooseOptional<ChatRuntimeContextUsageEstimate>
+): Nullable<ChatContextUsageSnapshot> {
+  if (!estimate) return null
 
   return {
     mediaTokenCoverage: estimate.mediaTokenCoverage,
@@ -102,17 +30,18 @@ function mapRuntimeContextUsageEstimate(
     contextWindow: estimate.contextWindow,
     usableContextWindow: estimate.usableContextWindow,
     reservedOutputTokens: estimate.reservedOutputTokens,
-    tokenPercent,
-    payloadPercent,
-    percent,
+    tokenPercent: estimate.tokenPercent,
+    payloadPercent: estimate.payloadPercent,
+    percent: estimate.percent,
+    model: estimate.model,
   }
 }
 
 /** 按完整输入占可用容量的比例显示；颜色只表示余量，压缩决策由运行时自动完成。 */
 export function resolveChatContextUsageTone(percent: number): ChatContextUsageTone {
-  if (percent > ContextUsageCompactionPercent) return 'danger'
+  if (percent > ContextUsageOverflowPercent) return 'danger'
 
-  if (percent >= ContextUsageHighWatermarkPercent) return 'warning'
+  if (percent >= ContextUsageWarningPercent) return 'warning'
 
   return 'safe'
 }

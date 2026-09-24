@@ -1,11 +1,11 @@
-import type { ChatStreamConsumer } from '@velaros-ai/agent/chat-stream'
-import { chatStreamProtocol } from '@velaros-ai/agent/chat-stream'
 import type {
   ChatPromptFeatureId,
+  ChatStreamConsumer,
   ChatStreamEvent,
   ChatStreamSnapshot,
   StreamTurnContextPayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
+import { chatStreamProtocol } from '@velaros/ipc/protocol'
 import { isArray, isObject, isString } from '@velaros-ai/core'
 
 // 域：流事件的**纯判定**（要不要丢/要不要恢复/事件里带了什么开关），不碰 session 状态。

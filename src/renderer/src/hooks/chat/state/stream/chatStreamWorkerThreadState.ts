@@ -1,4 +1,3 @@
-import { serializeToolResultForRecall } from '@velaros-ai/agent/chat'
 import type {
   CapabilityAutoApprovalNotice,
   StreamWorkerThreadChatEvent,
@@ -7,7 +6,7 @@ import type {
   ThinkingBlock,
   ToolCallBlock,
   UserActionCard,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isObject, isPresent, isString, optionalWhen, toNullable } from '@velaros-ai/core'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
@@ -18,6 +17,7 @@ import type {
   ChatWorkerThreadWorkspaceTarget,
 } from '@hooks/chat'
 import { projectProductConversationNotice } from '@/runtime/conversation/projectProductConversationNotice'
+import { serializeToolResult } from '@utils/chat/toolResultSerialization.utils'
 
 const WorkerThreadOutputMaxChars = 8000
 const WorkerThreadOutputTruncatedSuffix = '\n...'
@@ -347,8 +347,7 @@ function applyToolResult(
       return {
         ...block,
         result: event.result,
-        // 全保真持久化:同 chatStreamToolState——serializedResult 供召回,不做模型档预裁。
-        serializedResult: serializeToolResultForRecall(event.result),
+        serializedResult: serializeToolResult(event.result),
         error: event.error,
         effects: event.effects,
         isRunning: false,

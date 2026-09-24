@@ -11,11 +11,7 @@ import {
   PlayIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import type {
-  BrowserRecipeDryRunSummary,
-  BrowserWorkspaceArtifactKind,
-  BrowserWorkspaceArtifactListItem,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserRecipeDryRunSummary, BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactListItem } from '@velaros/ipc'
 import { isEmpty } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

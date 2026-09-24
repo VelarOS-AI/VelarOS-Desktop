@@ -1,13 +1,16 @@
 import { PauseIcon, PlayIcon, TargetIcon, TrashIcon } from '@phosphor-icons/react'
-import type { GoalDockViewModel } from '@velaros-ai/agent/chat'
-import type { ChatGoalLifecycleAction } from '@velaros-ai/agent/protocol'
+import type { ChatGoalLifecycleAction } from '@velaros/ipc/protocol'
 import { InteractionSuggestionCard } from '@velaros-ai/ui'
+import type { ConversationCardContent } from '@velaros-ai/ui/conversation/render-slots'
 import type { ReactElement } from 'react'
 
 import { ActionCardIconButton } from '@components/business/chat'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/business/session/GoalDockCard.module.css'
+
+/** 会话壳交给目标卡的视图模型，形状由 ui 的会话卡片内容定义。 */
+type GoalDockViewModel = Extract<ConversationCardContent, { kind: 'goal-lifecycle' }>['model']
 
 interface GoalDockCardProps {
   model: GoalDockViewModel

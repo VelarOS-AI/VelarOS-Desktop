@@ -1,4 +1,4 @@
-import type { AppLocale } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import { isBlank, isEmpty } from '@velaros-ai/core'
 
 export interface ChatVirtualPasteReference {

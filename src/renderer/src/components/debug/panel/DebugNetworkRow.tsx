@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { AppLocale } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import { isPresent } from '@velaros-ai/core'
 import type { ReactElement, ReactNode } from 'react'
 

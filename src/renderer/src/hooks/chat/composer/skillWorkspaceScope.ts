@@ -1,4 +1,4 @@
-import type { SkillSummary } from '@velaros-ai/agent/protocol'
+import type { SkillSummary } from '@velaros/ipc/protocol'
 import type { ChatInputSkillOption } from '@velaros-ai/ui/conversation/composer'
 
 import type { WorkspaceSpaceKind } from '../../../../../shared/capabilities/DesktopCapabilityScopes'

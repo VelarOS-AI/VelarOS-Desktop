@@ -1,4 +1,4 @@
-import { type ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
+import { type ChatPromptFeatureId } from '@velaros/ipc/protocol'
 import { isEmpty } from '@velaros-ai/core'
 
 import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'

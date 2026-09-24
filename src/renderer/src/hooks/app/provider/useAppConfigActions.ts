@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
-import type { ThinkingDepth } from '@velaros-ai/agent/protocol'
-import { resolveRunProfileSelectionId } from '@velaros-ai/agent/protocol'
+import type { ThinkingDepth } from '@velaros/ipc/protocol'
+import { resolveRunProfileSelectionId } from '@velaros/ipc/protocol'
 import { isBoolean, isNumber, isPresent, isUndefined } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 import type {

@@ -1,4 +1,4 @@
-import type { StreamErrorPayload } from '@velaros-ai/agent/protocol'
+import type { StreamErrorPayload } from '@velaros/ipc/protocol'
 
 import type { ChatSession } from '@hooks/chat'
 

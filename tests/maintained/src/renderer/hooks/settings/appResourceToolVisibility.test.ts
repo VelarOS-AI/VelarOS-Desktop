@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { ProjectToolNames } from '@velaros-ai/project/contracts'
-
 import {
   AllAppResourceToolNames,
   buildAppResourceHiddenToolNames,
 } from '../../../../../../src/renderer/src/hooks/settings/appResourceToolVisibility'
+
+/** 项目代码理解工具在持久会话里的名字。 */
+const ProjectCodeToolName = 'project:code'
 
 void describe('app resource tool visibility', () => {
   void test('keeps Project code understanding visible without CodeGraph', () => {
@@ -31,7 +32,7 @@ void describe('app resource tool visibility', () => {
       ],
     })
 
-    assert.equal(AllAppResourceToolNames.includes(ProjectToolNames.code), false)
-    assert.equal(hidden.has(ProjectToolNames.code), false)
+    assert.equal(AllAppResourceToolNames.includes(ProjectCodeToolName), false)
+    assert.equal(hidden.has(ProjectCodeToolName), false)
   })
 })

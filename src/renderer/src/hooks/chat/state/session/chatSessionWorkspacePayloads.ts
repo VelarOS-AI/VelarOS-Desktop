@@ -1,8 +1,3 @@
-import {
-  compactToolInputForModel,
-  compactToolResultForDisplay,
-  serializeToolResultForRecall,
-} from '@velaros-ai/agent/chat'
 import type {
   ChatSessionPayloadSnapshot,
   ChatSessionToolResultPayload,
@@ -10,10 +5,11 @@ import type {
   SerializedMessage,
   TextBlock,
   ToolCallBlock,
-} from '@velaros-ai/agent/protocol'
-import { isBlank, isEmpty, isPresent, isString } from '@velaros-ai/core'
+} from '@velaros/ipc/protocol'
+import { isBlank, isPresent, isString } from '@velaros-ai/core'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
+import { serializeToolResult } from '@utils/chat/toolResultSerialization.utils'
 
 import type { ChatMessage, ChatSession, ChatTraceEvent } from '../../runtime/models/chatTypes'
 
@@ -25,40 +21,6 @@ import {
   buildWidgetArtifactRef,
   hydrateWidgetArtifactSnapshot,
 } from './chatSessionWidgetArtifacts'
-
-type SessionStorageShape =
-  Omit<ChatSession, 'turnContexts' | 'executionGraph' | 'workerThreads'> | ChatSession
-
-function sanitizeSerializedMessageToolInputs(message: SerializedMessage): SerializedMessage {
-  if (isEmpty(message.toolCalls)) return message
-
-  return {
-    ...message,
-    toolCalls: message.toolCalls.map((toolCall) => ({
-      ...toolCall,
-      args: compactToolInputForModel(toolCall.args, toolCall.toolCallId),
-    })),
-  }
-}
-
-function sanitizeToolCallBlockInput(block: ToolCallBlock): ToolCallBlock {
-  return {
-    ...block,
-    args:
-      block.toolName === 'ui:show_widget'
-        ? block.args
-        : compactToolInputForModel(block.args, block.toolCallId),
-  }
-}
-
-function sanitizeTraceEventToolInput(event: ChatTraceEvent): ChatTraceEvent {
-  if (event.kind !== 'tool-start' || !event.args) return event
-
-  return {
-    ...event,
-    args: compactToolInputForModel(event.args, event.toolCallId),
-  }
-}
 
 function getMessageText(message: ChatMessage): string {
   return message.blocks
@@ -148,30 +110,13 @@ function hydrateToolResultEvent(
   }
 }
 
-export function sanitizeSessionModelPayloads(session: SessionStorageShape): SessionStorageShape {
-  return {
-    ...session,
-    messages: session.messages.map((message) => ({
-      ...message,
-      serialized: message.serialized
-        ? sanitizeSerializedMessageToolInputs(message.serialized)
-        : message.serialized,
-      blocks: message.blocks.map((block): ContentBlock =>
-        block.type === 'tool-call' ? sanitizeToolCallBlockInput(block) : block
-      ),
-    })),
-    trace: session.trace.map((event) => sanitizeTraceEventToolInput(event)),
-  }
-}
-
 function buildStoredToolResult(
-  result: any,
+  result: unknown,
   serializedResult?: string
 ): ChatSessionToolResultPayload {
   return {
-    // 全保真持久化:serializedResult 是 context:recall 唯一数据源,预算收敛在读取/回放侧。
-    serializedResult: serializedResult ?? serializeToolResultForRecall(result),
-    displayResult: compactToolResultForDisplay(result),
+    serializedResult: serializedResult ?? serializeToolResult(result),
+    displayResult: result,
   }
 }
 

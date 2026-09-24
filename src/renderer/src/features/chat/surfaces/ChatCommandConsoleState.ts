@@ -1,12 +1,6 @@
-import type { ToolCallBlock } from '@velaros-ai/agent/protocol'
-import type {
-  ProjectBackgroundProcessInfo,
-  ProjectCommandResult,
-} from '@velaros-ai/project/contracts'
-import type {
-  SystemBackgroundTaskRecord,
-  SystemShellDescriptor,
-} from '@velaros-ai/system/contracts'
+import type { ToolCallBlock } from '@velaros/ipc/protocol'
+import type { ProjectBackgroundProcessInfo, ProjectCommandResult } from '@velaros/ipc'
+import type { SystemBackgroundTaskRecord, SystemShellDescriptor } from '@velaros/ipc'
 
 import type {
   WorkspaceProjectCommandOutputEvent,

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type {
   ChatSessionContextView,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
 import type { ReactElement } from 'react'

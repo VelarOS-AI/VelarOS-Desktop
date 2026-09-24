@@ -1,5 +1,4 @@
-import type { AppLocale } from '@velaros-ai/agent/protocol'
-import type { SerializedMessage, UserActionCardResult } from '@velaros-ai/agent/protocol'
+import type { AppLocale, SerializedMessage, UserActionCardResult } from '@velaros/ipc/protocol'
 import type { ConversationRewindPlan } from '@velaros-ai/ui/conversation'
 
 import type { PrepareSessionStreamStartOptions } from '@hooks/chat/runtime/hooks/useChatStreaming/types'

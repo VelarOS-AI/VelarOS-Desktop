@@ -1,4 +1,4 @@
-import type { ChatFolderRegistrySnapshot } from '@velaros-ai/agent/protocol'
+import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 import { isBlank, isEmpty, isObject, isString, Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 

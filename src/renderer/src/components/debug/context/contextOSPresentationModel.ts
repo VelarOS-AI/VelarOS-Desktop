@@ -4,7 +4,7 @@ import type {
   ChatContextPipelineStageRun,
   ChatContextRetrievalHandle,
   ChatSessionContextView,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isFiniteNumber } from '@velaros-ai/core'
 
 import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat'

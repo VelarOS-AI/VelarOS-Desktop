@@ -1,4 +1,4 @@
-import type { ProjectGitBranch } from '@velaros-ai/project/contracts'
+import type { ProjectGitBranch } from '@velaros/ipc'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Label } from '@velaros-ai/ui/primitives/display/Label'

@@ -1,4 +1,4 @@
-import type { BrowserViewportOptions } from '@velaros-ai/browser/core/contracts'
+import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
 import { areBrowserViewportsEqual } from '../../../../shared/browserViewport'
 

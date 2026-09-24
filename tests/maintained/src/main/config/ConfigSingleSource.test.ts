@@ -6,10 +6,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import {
-  DefaultBrowserAutomationMode,
-  DefaultBrowserSearchEngine,
-} from '@velaros-ai/browser/core/contracts'
+import { DefaultBrowserAutomationMode, DefaultBrowserSearchEngine } from '@velaros-ai/velaros/browser/contracts'
 
 import { ToggleableAuxiliaryModelTaskIds } from '../../../../../packages/ipc/src/desktopConfigContracts'
 

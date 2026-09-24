@@ -8,10 +8,7 @@ import {
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
 } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
-import type {
-  BrowserNavigationHistoryEntry,
-  BrowserNavigationHistoryRestore,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserNavigationHistoryEntry, BrowserNavigationHistoryRestore } from '@velaros-ai/velaros/browser/contracts'
 import {
   isArray,
   isBlank,
@@ -25,7 +22,7 @@ import {
   toNullable,
 } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
-import { isProjectRootSource } from '@velaros-ai/project/contracts'
+import { isProjectRootSource } from '@velaros/ipc'
 
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 

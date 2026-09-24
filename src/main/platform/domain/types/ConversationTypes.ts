@@ -14,6 +14,8 @@ import type { ChatSendRequest } from '@velaros/ipc'
 export type ConversationHostInstructionOptions = Pick<ChatSendRequest, 'locale' | 'executionModes'>
 /** 当前模型驱动。 */
 export type ConversationModel = NonNullable<VelarosRuntimeOptions['model']>
+/** 模型驱动声明的窗口上限。 */
+export type ConversationModelLimits = Extract<ConversationModel, { limits: unknown }>['limits']
 /** Platform 实时事件。 */
 export type ConversationSessionEvent = Awaited<
   ReturnType<VelarosSession['events']>
@@ -47,6 +49,8 @@ export interface ActiveConversationRun {
   projector?: ActEventProjectorApi
   presentation?: ActPresentation['runs'][string]
   modelId?: string
+  /** 模型驱动的输入、输出与总窗口上限；上下文用量按它换算。 */
+  modelLimits?: ConversationModelLimits
 }
 
 /** Desktop 对运行时的观察合同；执行事实由各自运行时提供。 */

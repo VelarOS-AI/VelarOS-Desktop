@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { isFalse, Log, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
+import type { ProjectRootEntry } from '@velaros/ipc'
 import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai/ui/conversation'
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
 

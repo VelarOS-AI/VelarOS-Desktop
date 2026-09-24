@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import type { AppLocale } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import { Result } from '@velaros-ai/core/result'
 
 import {

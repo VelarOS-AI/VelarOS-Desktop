@@ -2,7 +2,7 @@ import type { IconProps } from '@phosphor-icons/react'
 import type {
   AgentProductSurfaceDefinition,
   AgentSurfaceContextSnapshot,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 
 import type {

@@ -46,7 +46,7 @@ test(
           typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
         )
         .join('\n')
-      const text = done({ instructions }, 'HTTP provider answer')
+      const text = done({ compiledPrompt: instructions }, 'HTTP provider answer')
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       const base = {
         id: 'test-stream',
@@ -117,6 +117,11 @@ test(
         (event) => event.payload?.kind === 'usage-telemetry' && event.payload.inputTokens === 1000
       )
     )
+    const usage = f.events.find((event) => event.payload?.kind === 'context-usage-estimate')?.payload
+    assert.equal(usage?.source, 'provider-usage')
+    assert.equal(usage?.estimatedTokens, 1000)
+    assert.equal(usage?.contextWindow, 128000)
+    assert.equal(usage?.usableContextWindow, 128000 - 12000 - 4096)
   }
 )
 

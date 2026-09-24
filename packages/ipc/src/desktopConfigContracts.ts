@@ -1,10 +1,7 @@
 /** Desktop 持久化配置与设置 IPC 契约。 */
 
 import type { AppLocale, RunProfileSelectionId } from './protocol'
-import type {
-  BrowserAutomationMode,
-  BrowserSearchEngineId,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserAutomationMode, BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -84,7 +81,7 @@ export interface DesktopProjectConfig {
   git: DesktopProjectGitConfig
 }
 /**
- * 浏览器两个枚举的权威在 `@velaros-ai/browser/core/contracts`（浏览器语义的主人）。
+ * 浏览器两个枚举的权威在 `@velaros-ai/velaros/browser/contracts`（浏览器能力的主人）。
  *
  * 这里**只是转出口**，不再复制一份联合类型：此前 IPC 与浏览器包各写一遍，结构等价所以 TS
  * 永远不报错，加一个搜索引擎必然漏改其中一处。渲染层与主进程本来就已各自直接引浏览器包那份，
@@ -93,7 +90,7 @@ export interface DesktopProjectConfig {
 export type {
   BrowserAutomationMode,
   BrowserSearchEngineId,
-} from '@velaros-ai/browser/core/contracts'
+} from '@velaros-ai/velaros/browser/contracts'
 export interface DesktopBrowserConfig {
   searchEngine: BrowserSearchEngineId
   automationMode: BrowserAutomationMode

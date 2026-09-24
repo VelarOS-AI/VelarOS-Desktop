@@ -1,4 +1,4 @@
-import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId } from '@velaros/ipc/protocol'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {

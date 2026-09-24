@@ -1,6 +1,6 @@
 import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
 import { useEffect, useState } from 'react'
-import type { AppLocale, ChatSuggestionItem } from '@velaros-ai/agent/protocol'
+import type { AppLocale, ChatSuggestionItem } from '@velaros/ipc/protocol'
 import { Log, toOptional } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 

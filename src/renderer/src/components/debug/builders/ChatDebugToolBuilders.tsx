@@ -1,4 +1,4 @@
-import { type AppLocale } from '@velaros-ai/agent/protocol'
+import { type AppLocale } from '@velaros/ipc/protocol'
 import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import type { ReactNode } from 'react'
 

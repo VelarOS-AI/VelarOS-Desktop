@@ -1,7 +1,6 @@
 import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
 import { applyConversationRequestToSession } from './chatStreamConversationContext'
 import { ConversationExecutionNotice } from '@shared/conversation/ConversationExecution'
-import { serializeToolResultForRecall } from '@velaros-ai/agent/chat'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import {
   applyConversationTextToSession,
@@ -19,8 +18,8 @@ import type {
   ToolCallBlock,
   ToolCategoryId,
   UserActionCard,
-} from '@velaros-ai/agent/protocol'
-import { isConversationTurnInputMessage } from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
+import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 import { isNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
 
 import type {
@@ -30,6 +29,7 @@ import type {
   ProductConversationSystemToolInstallSuggestion,
 } from '@shared/conversation/ProductConversation'
 import type { ChatSession } from '@hooks/chat'
+import { serializeToolResult } from '@utils/chat/toolResultSerialization.utils'
 import { createLocalStorageJsonStore, normalizeLocalStorageBooleanFlag } from '@utils/storage'
 import { projectProductConversationNotice } from '@/runtime/conversation/projectProductConversationNotice'
 
@@ -358,9 +358,7 @@ export function applyToolResultToSession(
             const completedBlock: ToolCallBlock = {
               ...block,
               result: payload.result,
-              // 全保真持久化:serializedResult 是 context:recall 的数据源,写入即裁=永久销毁;
-              // 模型视图预算在 history 写入/回放 sanitize 收敛。
-              serializedResult: serializeToolResultForRecall(payload.result),
+              serializedResult: serializeToolResult(payload.result),
               error: payload.error,
               isRunning: false,
               finishedAt,

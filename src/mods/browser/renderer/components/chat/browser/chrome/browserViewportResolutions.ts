@@ -1,4 +1,4 @@
-import type { BrowserViewportOptions } from '@velaros-ai/browser/core/contracts'
+import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 import { isUndefined } from '@velaros-ai/core'
 
 import type { BrowserViewMode } from '../../../../hooks/chat/browser/browserPageStage.shared'

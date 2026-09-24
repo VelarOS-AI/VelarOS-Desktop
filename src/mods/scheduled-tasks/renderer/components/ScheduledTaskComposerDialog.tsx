@@ -20,11 +20,12 @@ import {
   FolderOpenIcon,
   PuzzlePieceIcon,
 } from '@phosphor-icons/react'
-import { normalizeExecutionModes } from '@velaros-ai/agent/chat'
-import type { ChatPromptFeatureId, ExecutionModeId } from '@velaros-ai/agent/protocol'
-import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
-import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
-import { ReasoningLevelValues } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId, ExecutionModeId, ReasoningLevel } from '@velaros/ipc/protocol'
+import {
+  normalizeExecutionModes,
+  normalizePromptFeatures,
+  ReasoningLevelValues,
+} from '@velaros/ipc/protocol'
 import { isBlank, isEmpty, isPresent, last, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'

@@ -3,13 +3,10 @@ import type {
   AgentSurfaceId,
   AppLocale,
   ChatPromptFeatureId,
+  ReasoningLevel,
   RunProfileSelectionId,
-} from '@velaros-ai/agent/protocol'
-import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
-import type {
-  BrowserElementSelection,
-  BrowserElementSelectionStep,
-} from '@velaros-ai/browser/core/contracts'
+} from '@velaros/ipc/protocol'
+import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/velaros/browser/contracts'
 import {
   isBlank,
   isEmpty,

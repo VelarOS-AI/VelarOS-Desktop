@@ -2,10 +2,10 @@ import type {
   ChatSessionWidgetArtifactRef,
   ChatSessionWidgetArtifactVersion,
   ToolCallBlock,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isPlainObject, isString } from '@velaros-ai/core'
 import { readRawStringScalar as readString } from '@velaros-ai/core/utils/unknownJsonRecord'
-import { normalizeHtmlArtifactSource } from '@velaros-ai/html-artifacts/sandbox'
+import { htmlArtifactDocuments } from '@velaros-ai/ui/html-artifacts'
 import { buildHtmlPreviewDocument } from '@velaros-ai/ui/conversation/html-preview/htmlPreviewDocument'
 
 const WidgetArtifactVersionId = 'v1'
@@ -50,7 +50,7 @@ function createWidgetArtifactVersion(input: {
   const { block } = input
   if (block.toolName !== 'ui:show_widget' || block.error || block.isRunning) return null
 
-  const htmlSource = normalizeHtmlArtifactSource(readString(block.args.widget_code) ?? '')
+  const htmlSource = htmlArtifactDocuments.normalizeSource(readString(block.args.widget_code) ?? '')
   if (!htmlSource.trim()) return null
 
   const ref = block.widgetArtifact ?? buildWidgetArtifactRef(block.toolCallId)

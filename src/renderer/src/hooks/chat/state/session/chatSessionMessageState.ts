@@ -1,15 +1,14 @@
-import { compactToolInputForModel, serializeToolResultForRecall } from '@velaros-ai/agent/chat'
 import type {
   AppLocale,
   ChatMessageConversationKind,
   SerializedMessage,
   TextBlock,
   ToolCallBlock,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import {
   isConversationTurnInputMessage,
   resolveChatMessageConversationKind,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import {
   isBlank,
   isEmpty,
@@ -24,6 +23,7 @@ import {
 import { type AppError } from '@velaros-ai/core/error'
 
 import { translateAppErrorMessage, translateMessage } from '@/i18n'
+import { serializeToolResult } from '@utils/chat/toolResultSerialization.utils'
 
 import type {
   ChatMessage,
@@ -304,9 +304,8 @@ export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] 
         .map((block) => ({
           toolCallId: block.toolCallId,
           toolName: block.toolName,
-          args: compactToolInputForModel(block.args, block.toolCallId),
-          // 回放走全保真档:超模型预算的部分由 main 侧 sanitize 统一重裁,存储层不预裁。
-          serializedResult: block.serializedResult ?? serializeToolResultForRecall(block.result),
+          args: block.args,
+          serializedResult: block.serializedResult ?? serializeToolResult(block.result),
         }))
     )
 

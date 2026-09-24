@@ -3,7 +3,7 @@ import { describe, test } from 'node:test'
 import {
   mergeAgentSurfaceSkillSelection,
   serializeAgentSurfaceContextSnapshot,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 
 void describe('product Agent surface context', () => {
   void test('merges product skills without replacing explicit user selections', () => {

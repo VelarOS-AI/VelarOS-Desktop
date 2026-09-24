@@ -1,8 +1,4 @@
-import type {
-  SystemCommandOutputCapture,
-  SystemProcessConfinementEvidence,
-  SystemShellDescriptor,
-} from '@velaros-ai/system/contracts'
+import type { SystemCommandOutputCapture, SystemProcessConfinementEvidence, SystemShellDescriptor } from './desktopSystemContracts'
 
 /**
  * Desktop 聊天页项目侧栏的窄 IPC 契约。

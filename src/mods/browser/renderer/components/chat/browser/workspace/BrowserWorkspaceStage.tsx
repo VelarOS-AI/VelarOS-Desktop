@@ -18,10 +18,7 @@ import {
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
 } from '@phosphor-icons/react'
-import type {
-  BrowserPageZoomOptions,
-  BrowserViewportOptions,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 import { isNull, Log, toNullable } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

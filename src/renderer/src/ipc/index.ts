@@ -1,5 +1,5 @@
 import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
-import type { SkillListRequest } from '@velaros-ai/agent/protocol'
+import type { SkillListRequest } from '@velaros/ipc/protocol'
 import { isArray, isPresent, isString, optionalWhenLazy, toOptional } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 

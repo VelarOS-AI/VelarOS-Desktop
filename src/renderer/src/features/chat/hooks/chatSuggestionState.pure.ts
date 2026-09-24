@@ -1,4 +1,4 @@
-import type { ChatSuggestionItem } from '@velaros-ai/agent/protocol'
+import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 
 /**
  * 清空建议时保留已经为空的引用。

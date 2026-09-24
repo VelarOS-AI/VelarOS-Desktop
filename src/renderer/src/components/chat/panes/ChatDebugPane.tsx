@@ -1,7 +1,7 @@
 import type {
   ChatSessionContextView,
   StreamExecutionGraphPayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { ReactElement } from 'react'
 
 import { ChatDebugPanel } from '@components/debug'

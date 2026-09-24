@@ -1,4 +1,4 @@
-import type { SerializedMessage } from '@velaros-ai/agent/protocol'
+import type { SerializedMessage } from '@velaros/ipc/protocol'
 import { isFiniteNumber, isPresent, isString, toNullable } from '@velaros-ai/core'
 
 import { useMemoizedFn } from '@hooks/ahooks'

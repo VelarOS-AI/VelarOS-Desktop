@@ -1,4 +1,4 @@
-import type { ToolCategoryId } from '@velaros-ai/agent/protocol'
+import type { ToolCategoryId } from '@velaros/ipc/protocol'
 
 /**
  * 设置页工具目录的**展示布局**：哪些运行时分类拼成一张卡、卡内怎么分组、组叫什么。

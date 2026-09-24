@@ -1,7 +1,7 @@
 import { type ReactElement, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRightIcon, ChatCircleIcon } from '@phosphor-icons/react'
-import { serializeAgentSurfaceContextSnapshot } from '@velaros-ai/agent/protocol'
+import { serializeAgentSurfaceContextSnapshot } from '@velaros/ipc/protocol'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import { createLinkedChatPopoutWindowFrameName } from '@shared/constants/windows'

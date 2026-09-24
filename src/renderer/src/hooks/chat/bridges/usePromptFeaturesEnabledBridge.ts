@@ -1,5 +1,5 @@
-import type { ChatPromptFeatureId } from '@velaros-ai/agent/protocol'
-import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId } from '@velaros/ipc/protocol'
+import { normalizePromptFeatures } from '@velaros/ipc/protocol'
 import { isArray, isEmpty, isFunction, isString } from '@velaros-ai/core'
 
 import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'

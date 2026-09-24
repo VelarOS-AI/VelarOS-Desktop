@@ -2,10 +2,10 @@ import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatPromptFeatureId,
+  ReasoningLevel,
   RunProfileSelectionId,
-} from '@velaros-ai/agent/protocol'
-import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
-import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
+} from '@velaros/ipc/protocol'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 
 import type { AgentEngineTurnOverrides } from '@velaros/ipc'

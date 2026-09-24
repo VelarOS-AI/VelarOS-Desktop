@@ -1,4 +1,4 @@
-import type { AppLocale, ThinkingDepth } from '@velaros-ai/agent/protocol'
+import type { AppLocale, ThinkingDepth } from '@velaros/ipc/protocol'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   AgentProviderRuntimeConfig,

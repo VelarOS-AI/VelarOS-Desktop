@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ChatPromptFeatureId, RunProfileSelectionId } from '@velaros-ai/agent/protocol'
-import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
-import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
+import type {
+  ChatPromptFeatureId,
+  ReasoningLevel,
+  RunProfileSelectionId,
+} from '@velaros/ipc/protocol'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { isBlank, isEmpty, isFunction, isTrue } from '@velaros-ai/core'
 import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/composer'
 

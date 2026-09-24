@@ -1,4 +1,4 @@
-import type { AppLocale } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import { isBoolean, isObject, isString, Log } from '@velaros-ai/core'
 
 import { type RendererPreferences } from '@velaros/ipc'

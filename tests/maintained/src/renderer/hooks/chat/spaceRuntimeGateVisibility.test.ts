@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { BrowserModId } from '@velaros-ai/browser/core/contracts'
+import { BrowserModId } from '@mods/browser/identity'
 
 import { ProjectModId } from '@mods/project/identity'
 import { SystemModId } from '@mods/system/identity'

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import type { ThinkingDepth } from '@velaros-ai/agent/protocol'
+import type { ThinkingDepth } from '@velaros/ipc/protocol'
 import { Log } from '@velaros-ai/core'
 
 import { listFolderEngineMemberSessionIds } from '@shared/chat/folderExecutionBinding'

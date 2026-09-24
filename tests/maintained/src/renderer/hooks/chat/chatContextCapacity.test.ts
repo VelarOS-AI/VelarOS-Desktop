@@ -15,56 +15,30 @@ void test('context indicator reflects available capacity without an early compac
   assert.equal(resolveChatContextUsageTone(100.1), 'danger')
 })
 
-void test('compiled request usage wins over a later debug receipt timestamp', () => {
+void test('the indicator reads the latest runtime estimate', () => {
   const usage = buildChatContextUsageSnapshot({
-    messages: [],
-    includeEmpty: true,
-    selectedModel: 'test-model',
-    turnContexts: [
-      {
-        timestamp: 200,
-        systemPrompt: '',
-        messages: [],
-        allowedTools: [],
-        enabledToolCategories: [],
-      },
-    ] as never,
-    lastRuntimeEstimate: {
-      timestamp: 100,
-      model: 'test-model',
-      estimatedTokens: 8000,
-      estimatedChars: 32000,
-      contextWindow: 12000,
-      usableContextWindow: 10000,
-      reservedOutputTokens: 1520,
-      tokenPercent: 80,
-      payloadPercent: 6.4,
-      percent: 80,
-      mediaTokenCoverage: 'none',
-      mediaPartCount: 0,
-    } as never,
+    timestamp: 100,
+    turn: 3,
+    model: 'test-model',
+    estimatedTokens: 8000,
+    estimatedChars: 0,
+    contextWindow: 12000,
+    usableContextWindow: 10000,
+    reservedOutputTokens: 2000,
+    tokenPercent: 80,
+    payloadPercent: 0,
+    percent: 80,
+    source: 'provider-usage',
+    pressureKind: 'none',
+    ledger: [],
   })
   assert.equal(usage?.estimatedTokens, 8000)
   assert.equal(usage?.usableContextWindow, 10000)
-  assert.equal(usage?.reservedOutputTokens, 1520)
+  assert.equal(usage?.reservedOutputTokens, 2000)
   assert.equal(usage?.percent, 80)
-  assert.equal(usage?.isEarlyEstimate, false)
+  assert.equal(usage?.model, 'test-model')
 })
 
-void test('debug-only context remains an early estimate', () => {
-  const usage = buildChatContextUsageSnapshot({
-    messages: [],
-    includeEmpty: true,
-    selectedModel: 'test-model',
-    turnContexts: [
-      {
-        timestamp: 200,
-        systemPrompt: '',
-        messages: [],
-        allowedTools: [],
-        enabledToolCategories: [],
-      },
-    ] as never,
-  })
-  assert.equal(usage?.isEarlyEstimate, true)
+void test('no runtime estimate hides the indicator', () => {
+  assert.equal(buildChatContextUsageSnapshot(null), null)
 })

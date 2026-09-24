@@ -1,4 +1,4 @@
-import type { AppLocale } from '@velaros-ai/agent/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import { useEffect, useMemo, useState } from 'react'
 
 import type {

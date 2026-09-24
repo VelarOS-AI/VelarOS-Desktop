@@ -1,4 +1,4 @@
-import type { ChatMessage, ContentBlock } from '@velaros-ai/agent/protocol'
+import type { ChatMessage, ContentBlock } from '@velaros/ipc/protocol'
 import { isBlank, isEmpty, isNull, isPresent, isString, optionalWhen } from '@velaros-ai/core'
 
 import type { ScheduledTaskRunStatus, ScheduledTaskTranscriptBlock } from '@velaros/ipc'

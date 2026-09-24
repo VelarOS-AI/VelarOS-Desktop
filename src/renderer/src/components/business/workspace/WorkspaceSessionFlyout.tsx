@@ -2,7 +2,7 @@ import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useSt
 import { areBrowserSiteUrlsEquivalent } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
-import { isProjectRootSource } from '@velaros-ai/project/contracts'
+import { isProjectRootSource } from '@velaros/ipc'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { HoverRevealRow } from '@velaros-ai/ui/primitives/layout/HoverRevealRow'

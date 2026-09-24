@@ -1,4 +1,4 @@
-import type { ChatAttachmentMeta } from '@velaros-ai/agent/protocol'
+import type { ChatAttachmentMeta } from '@velaros/ipc/protocol'
 import { Result } from '@velaros-ai/core/result'
 
 import { rendererIpc } from '@/ipc'

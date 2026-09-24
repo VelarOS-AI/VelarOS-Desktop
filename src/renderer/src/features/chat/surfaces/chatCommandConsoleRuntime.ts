@@ -1,9 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import type { ToolCallBlock } from '@velaros-ai/agent/protocol'
+import type { ToolCallBlock } from '@velaros/ipc/protocol'
 import { isNonBlankString, Log, optionalWhen, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { ProjectCommandResult } from '@velaros-ai/project/contracts'
+import type { ProjectCommandResult } from '@velaros/ipc'
 
 import type {
   WorkspaceProjectCommandRunSnapshot,

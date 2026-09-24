@@ -9,7 +9,7 @@ import type {
   AppLocale,
   ChatPromptFeatureId,
   SkillSummary,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 import type {
   ChatInputManualTestPromptOption,

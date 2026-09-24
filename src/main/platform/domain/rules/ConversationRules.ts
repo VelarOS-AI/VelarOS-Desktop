@@ -1,7 +1,11 @@
-import type { SerializedMessage, ActiveContextArtifact } from '@velaros/ipc/protocol'
+import type { SerializedMessage, ActiveContextArtifact, StreamStatePayload } from '@velaros/ipc/protocol'
 import { AppError } from '@velaros-ai/core/error'
 import type { GoalState } from '@velaros-ai/velaros/contracts'
-import type { ConversationHostInstructionOptions, ConversationInput } from '../types/ConversationTypes'
+import type {
+  ConversationHostInstructionOptions,
+  ConversationInput,
+  ConversationModelLimits,
+} from '../types/ConversationTypes'
 
 /** 只投递本次用户输入；图片保持真实多模态数据，历史由 Platform 持有。 */
 export function toConversationInput(message: SerializedMessage): ConversationInput {
@@ -14,6 +18,38 @@ export function toConversationInput(message: SerializedMessage): ConversationInp
   }))
   if (!text.trim() && !images?.length) throw new AppError('VALIDATION', '消息不能为空。')
   return { text, images, inputId: message.messageId }
+}
+
+/**
+ * 一次模型请求的上下文占用：分子是供应方报告的输入 token，分母是模型驱动的输入上限（已扣输出
+ * 预留与安全余量）。这个来源没有字符计量，字符数记 0。
+ */
+export function contextUsageFromProvider(input: {
+  turn: number
+  model: string
+  inputTokens: number
+  limits: ConversationModelLimits
+  timestamp: number
+}): Extract<StreamStatePayload, { kind: 'context-usage-estimate' }> {
+  const usableContextWindow = Math.max(1, input.limits.inputTokens)
+  const percent = (input.inputTokens / usableContextWindow) * 100
+  return {
+    kind: 'context-usage-estimate',
+    turn: input.turn,
+    model: input.model,
+    source: 'provider-usage',
+    pressureKind: 'none',
+    ledger: [],
+    estimatedTokens: input.inputTokens,
+    estimatedChars: 0,
+    contextWindow: input.limits.contextTokens,
+    usableContextWindow,
+    reservedOutputTokens: input.limits.contextTokens - usableContextWindow,
+    tokenPercent: percent,
+    payloadPercent: 0,
+    percent,
+    timestamp: input.timestamp,
+  }
 }
 
 /** 按本次执行模式提供任务说明和回复语言。 */

@@ -2,20 +2,15 @@ import type {
   HtmlArtifactBlock,
   HtmlArtifactProtocolDiagnostic,
   HtmlArtifactRenderPatch,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { last } from '@velaros-ai/core'
 import type {
   HtmlArtifactDescriptor,
   HtmlArtifactProtocolEvent,
   HtmlArtifactProtocolStreamOptions,
   HtmlArtifactProtocolStreamState as PackageHtmlArtifactProtocolStreamState,
-} from '@velaros-ai/html-artifacts/protocol'
-import {
-  applyHtmlArtifactProtocolChunk,
-  createHtmlArtifactProtocolStreamState as createPackageHtmlArtifactProtocolStreamState,
-  DEFAULT_HTML_ARTIFACT_HEIGHT,
-  finalizeHtmlArtifactProtocol,
-} from '@velaros-ai/html-artifacts/protocol'
+} from '@velaros-ai/ui/html-artifacts'
+import { HtmlArtifactDefaults, htmlArtifactProtocol } from '@velaros-ai/ui/html-artifacts'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
 import type { ChatMessage, ChatSession } from '@hooks/chat'
@@ -36,7 +31,7 @@ export type HtmlArtifactProtocolStreamState = PackageHtmlArtifactProtocolStreamS
 export function createHtmlArtifactProtocolStreamState(
   options: HtmlArtifactProtocolStreamOptions = {}
 ): HtmlArtifactProtocolStreamState {
-  return createPackageHtmlArtifactProtocolStreamState(options)
+  return htmlArtifactProtocol.createState(options)
 }
 
 function isArtifactBlock(block: ContentBlock, artifactId: string): block is HtmlArtifactBlock {
@@ -109,7 +104,7 @@ function ensureArtifactBlock(
       patches: [],
       patchRevision: 0,
       isStreaming: streaming,
-      initialHeight: artifact.initialHeight ?? DEFAULT_HTML_ARTIFACT_HEIGHT,
+      initialHeight: artifact.initialHeight ?? HtmlArtifactDefaults.initialHeight,
       updateCount: 0,
       createdAt: now,
       updatedAt: now,
@@ -265,7 +260,7 @@ export function applyHtmlArtifactProtocolDeltaToSession(
 ): ChatSession {
   return applyHtmlArtifactProtocolEventsToSession(
     session,
-    applyHtmlArtifactProtocolChunk(state, chunk)
+    htmlArtifactProtocol.applyChunk(state, chunk)
   )
 }
 
@@ -273,5 +268,5 @@ export function finalizeHtmlArtifactProtocolSession(
   session: ChatSession,
   state: HtmlArtifactProtocolStreamState
 ): ChatSession {
-  return applyHtmlArtifactProtocolEventsToSession(session, finalizeHtmlArtifactProtocol(state))
+  return applyHtmlArtifactProtocolEventsToSession(session, htmlArtifactProtocol.finalize(state))
 }

@@ -13,11 +13,7 @@
  * `BrowserPageZoomWheelConsolePrefix` 是**旧桥接的前缀**，只出现在读取侧：webview 里可能还挂着上个版本
  * 注入的桥（新桥注入时会 dispose 它，但 dispose 之前的事件仍会到）。新代码一律用 `...InputConsolePrefix`。
  */
-import type {
-  BrowserElementSelection,
-  BrowserElementSelectionStep,
-  BrowserPageZoomOptions,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserElementSelection, BrowserElementSelectionStep, BrowserPageZoomOptions } from '@velaros-ai/velaros/browser/contracts'
 import {
   isArray,
   isEmpty,

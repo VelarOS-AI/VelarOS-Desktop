@@ -82,7 +82,8 @@ export interface StreamUsageTelemetryPayload {
   timestamp: number
 }
 
-export type StreamContextUsageEstimateSource = 'provider-request-compiler'
+/** `provider-usage`：供应方报告的真实请求输入量；`provider-request-compiler` 只见于旧会话的落盘记录。 */
+export type StreamContextUsageEstimateSource = 'provider-request-compiler' | 'provider-usage'
 export type StreamContextUsagePressureKind =
   | 'none'
   | 'tokens'

@@ -4,7 +4,7 @@ import type {
   ToolCallBlock,
   UserActionCard,
   UserActionCardAction,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isBlank, isString, toNullable } from '@velaros-ai/core'
 import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/model/contracts'
 import type {

@@ -136,7 +136,7 @@ export interface ModShellNativeModule {
  * 渲染档描述符 —— **右侧栏面板与聊天工具卡共用同一把梯子**（10.7 缝合判决：渲染只有三档梯，
  * 不为「自定义 entry 的渲染器」长出第四种渲染机制）。
  *  - `t1` = 声明式卡片 DSL（壳用 CardKit 词表渲染，mod 零渲染代码，任何信任级）；
- *  - `t2` = 沙箱 HTML（复用 `@velaros-ai/html-artifacts` 的 iframe 运行时，任何信任级）；
+ *  - `t2` = 沙箱 HTML（复用 `@velaros-ai/ui/html-artifacts` 的 iframe 运行时，任何信任级）；
  *  - `t3` = 原生 React 模块（仅 bundled-official / marketplace-signed，见
  *    {@link ModShellNativeTierTrustLevels}）。
  *

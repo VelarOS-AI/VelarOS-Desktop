@@ -1,5 +1,5 @@
 import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
-import type { ChatSuggestionItem } from '@velaros-ai/agent/protocol'
+import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 import { isEmpty } from '@velaros-ai/core'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 import type { ReactElement } from 'react'

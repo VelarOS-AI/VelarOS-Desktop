@@ -2,10 +2,10 @@ import type {
   AgentDeveloperContext,
   AgentSurfaceId,
   ChatPromptFeatureId,
+  ReasoningLevel,
   RunProfileSelectionId,
-} from '@velaros-ai/agent/protocol'
-import type { ReasoningLevel } from '@velaros-ai/agent/protocol'
-import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
+} from '@velaros/ipc/protocol'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
 

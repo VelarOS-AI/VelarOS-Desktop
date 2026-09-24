@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ChatStreamEvent } from '@velaros-ai/agent/protocol'
+import type { ChatStreamEvent } from '@velaros/ipc/protocol'
 
 import { createDesktopChatStreamPacer } from '../../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
 import { replayChatStreamProjectionItem } from '../../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingEventApplicators'

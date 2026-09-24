@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type {
-  BrowserRecipeDryRunSummary,
-  BrowserRecipeSkeletonPreview,
-  BrowserWorkspaceArtifactsOverview,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserRecipeDryRunSummary, BrowserRecipeSkeletonPreview, BrowserWorkspaceArtifactsOverview } from '@velaros/ipc'
 import { AppError } from '@velaros-ai/core/error'
-import type { ProjectReadFileResult } from '@velaros-ai/project/contracts'
+import type { ProjectReadFileResult } from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
 

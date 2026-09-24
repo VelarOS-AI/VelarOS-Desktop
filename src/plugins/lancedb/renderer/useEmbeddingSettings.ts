@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { MemoryVectorBackendId } from '@velaros-ai/memory/vector'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -7,6 +6,9 @@ import type {
 } from '@velaros-ai/model'
 
 import type { EmbeddingProviderTarget } from '@velaros/ipc'
+
+/** 记忆配置里向量派生索引的后端标识（旧 `@velaros-ai/memory` 的取值）。 */
+const MemoryVectorBackendId = 'vector'
 
 import {
   getDesktopModelProviderPreset,

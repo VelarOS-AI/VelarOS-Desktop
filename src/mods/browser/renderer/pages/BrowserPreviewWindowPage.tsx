@@ -1,10 +1,7 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { XIcon } from '@phosphor-icons/react'
-import type {
-  BrowserPagePreviewFrame,
-  BrowserPagePreviewPointerEvent,
-} from '@velaros-ai/browser/core/contracts'
-import { BrowserFallbackVirtualPointer } from '@velaros-ai/browser/core/contracts'
+import type { BrowserPagePreviewFrame, BrowserPagePreviewPointerEvent } from '@velaros-ai/velaros/browser/contracts'
+import { BrowserFallbackVirtualPointer } from '@velaros-ai/velaros/browser/contracts'
 import { isNotNull, isNull, Log, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'

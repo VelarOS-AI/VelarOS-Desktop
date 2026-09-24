@@ -20,7 +20,7 @@ import type {
   ChatSuggestionItem,
   UserActionCard,
   UserActionCardResult,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'

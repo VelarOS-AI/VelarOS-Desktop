@@ -37,15 +37,8 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  type BrowserElementSelection,
-  type BrowserPageNavigationAction,
-  type BrowserPageZoomOptions,
-  type BrowserScreenshotArtifact,
-  type BrowserSiteContext,
-  type BrowserViewportOptions,
-  buildBrowserScreenshotOptions,
-} from '@velaros-ai/browser/core/contracts'
+import { type BrowserElementSelection, type BrowserPageNavigationAction, type BrowserPageZoomOptions, type BrowserScreenshotArtifact, type BrowserSiteContext, type BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import { browserScreenshotPolicy } from '@velaros-ai/velaros/browser/renderer'
 import {
   isPlainObject,
   isPresent,
@@ -1030,7 +1023,7 @@ export function useBrowserPageStageActions({
         await rendererIpc.browser.captureBrowserPageScreenshot(
           targetSessionId,
           targetScopeId,
-          buildBrowserScreenshotOptions({
+          browserScreenshotPolicy.buildOptions({
             width,
             height,
           })

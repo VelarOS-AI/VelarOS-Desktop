@@ -1,4 +1,4 @@
-import { isConversationTurnInputMessage, isSystemNoticeMessage } from '@velaros-ai/agent/protocol'
+import { isConversationTurnInputMessage, isSystemNoticeMessage } from '@velaros/ipc/protocol'
 import { isEmpty, isPresent } from '@velaros-ai/core'
 import type { ConversationRewindPlan } from '@velaros-ai/ui/conversation'
 

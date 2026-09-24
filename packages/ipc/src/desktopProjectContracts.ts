@@ -1,23 +1,219 @@
 /** Desktop Project 空间 IPC contracts. */
 
 import type { AppLocale } from './protocol'
-import type {
-  ProjectGitBranch,
-  ProjectGitCommitResult,
-  ProjectGitDiffOptions,
-  ProjectGitDiffResult,
-  ProjectGitFileAction,
-  ProjectGitFileActionResult,
-  ProjectGitLineStats,
-  ProjectGitLogEntry,
-  ProjectGitLogOptions,
-  ProjectGitRemoteAction,
-  ProjectGitRemoteActionResult,
-  ProjectGitRestoreResult,
-  ProjectGitStatusResult,
-} from '@velaros-ai/project/contracts'
 
 import type { DesktopSessionRequest, DesktopSpaceOverview } from './desktopSpaceContracts'
+
+/**
+ * 项目命令、git 与文件读取的数据形状，原先借用旧 `@velaros-ai/project` 包的契约。
+ *
+ * 对应的主进程实现已随旧包断开（通道见 `scripts/checks/ipcDisconnectedChannels.json`）；按领域
+ * 接回当前 Platform 时对照 `@velaros-ai/velaros/project`、`shell` 的契约重新定形。
+ */
+
+export interface ProjectBackgroundProcessInfo {
+  taskId: Nullable<string>
+  sessionId: Nullable<string>
+  pid: Nullable<number>
+  logPath: Nullable<string>
+  ports: number[]
+  reason: Nullable<string>
+  terminateCommand: Nullable<string>
+  forceTerminateCommand: Nullable<string>
+  fallbackTerminateCommand: Nullable<string>
+  requested: boolean
+  autoStarted: boolean
+}
+
+export interface ProjectCommandResult {
+  command: string
+  cwd: string
+  exitCode: Nullable<number>
+  signal: Nullable<string>
+  stdout: string
+  stderr: string
+  logPath?: LooseOptional<string>
+  durationMs: number
+  timedOut: boolean
+  aborted: boolean
+  truncated: boolean
+  capture?: ProjectCommandOutputCapture
+  cleanupIncomplete?: boolean
+  ownership?: {
+    backend: 'windows-job' | 'process-tree'
+    parentDeathCleanup: boolean
+    reason: string
+  }
+  success: boolean
+  backgroundProcess?: LooseOptional<ProjectBackgroundProcessInfo>
+  verification: ProjectVerificationSummary
+  systemToolSuggestion?: LooseOptional<ProjectToolInstallSuggestion>
+}
+
+export interface ProjectCommandOutputCapture {
+  status: 'complete' | 'truncated' | 'failed'
+  encoding: 'utf-8'
+  totalBytes: number
+  storedBytes: number
+  omittedBytes: number
+  decodeErrors: number
+  error?: string
+}
+
+export interface ProjectVerificationSummary {
+  kind: ProjectVerificationKind
+  status: ProjectVerificationStatus
+  issues: string[]
+}
+
+export type ProjectVerificationKind = 'build' | 'lint' | 'test' | 'typecheck' | 'unknown'
+
+export type ProjectVerificationStatus = 'aborted' | 'failed' | 'passed' | 'timed-out' | 'unknown'
+
+export interface ProjectToolInstallSuggestion {
+  id: string
+  toolId: string
+  label: string
+  command: string
+  packageName: string
+  reason: string
+  installCommand: Nullable<string>
+  installAvailable: boolean
+  detectedAt: number
+  triggeredBy: {
+    scope: 'project' | 'system'
+    command: string
+  }
+  alternatives?: ProjectToolInstallAlternative[]
+}
+
+export interface ProjectToolInstallAlternative {
+  id: string
+  label: {
+    'zh-CN': string
+    'en-US': string
+  }
+  description: {
+    'zh-CN': string
+    'en-US': string
+  }
+  draft: {
+    'zh-CN': string
+    'en-US': string
+  }
+}
+
+export interface ProjectGitBranch {
+  name: string
+  current: boolean
+  upstream: Nullable<string>
+  /** 本地分支或远程跟踪引用；旧调用方未提供时按本地分支处理。 */
+  kind?: 'local' | 'remote'
+  /** 最近一次提交时间，用于让分支菜单保持稳定、常用分支优先。 */
+  lastCommitAt?: number
+}
+
+export interface ProjectGitCommitResult {
+  commitSha: string
+  message: string
+  changedFiles: number
+  lineStats: ProjectGitLineStats
+}
+
+export interface ProjectGitLineStats {
+  additions: number
+  deletions: number
+  changedFiles: number
+  binaryFiles: number
+}
+
+export interface ProjectGitDiffOptions {
+  commitSha?: string
+  staged?: boolean
+  path?: string
+  originalPath?: string
+  maxChars?: number
+}
+
+export interface ProjectGitDiffResult {
+  scope: 'commit' | 'working' | 'staged'
+  path?: string
+  diff: string
+  truncated: boolean
+}
+
+export type ProjectGitFileAction = 'discard' | 'stage' | 'unstage'
+
+export interface ProjectGitFileActionResult {
+  action: ProjectGitFileAction
+  path: string
+  status: ProjectGitStatusResult
+}
+
+export interface ProjectGitStatusResult {
+  branch: Nullable<string>
+  upstream: Nullable<string>
+  ahead: number
+  behind: number
+  isClean: boolean
+  changedFiles: number
+  stagedFiles: number
+  unstagedFiles: number
+  untrackedFiles: number
+  entries: ProjectGitFileStatusEntry[]
+}
+
+export interface ProjectGitFileStatusEntry {
+  path: string
+  originalPath?: string
+  indexStatus: string
+  workTreeStatus: string
+}
+
+export interface ProjectGitLogEntry {
+  sha: string
+  shortSha: string
+  subject: string
+  authorName: string
+  authorEmail: Nullable<string>
+  authoredAt: number
+  refs: string[]
+}
+
+export interface ProjectGitLogOptions {
+  branch?: string
+  limit?: number
+  /** 限定为某个文件的历史（`git log --follow -- <path>`），用于「查看 Git 历史」。 */
+  path?: string
+}
+
+export type ProjectGitRemoteAction = 'fetch' | 'update' | 'upload'
+
+export interface ProjectGitRemoteActionResult {
+  action: ProjectGitRemoteAction
+  branch: string
+  upstream: Nullable<string>
+  output: string
+}
+
+export interface ProjectGitRestoreResult {
+  commitSha: string
+  changedFiles: number
+}
+
+export interface ProjectReadFileResult {
+  path: string
+  content: string
+  totalLines: number
+  startLine: number
+  endLine: number
+  totalChars: number
+  returnedChars: number
+  truncated: boolean
+  hasMore?: boolean
+  remainingLines?: number
+  nextStartLine?: LooseOptional<number>
+}
 
 export interface DesktopProjectRootsChangedEvent {
   sessionId: string

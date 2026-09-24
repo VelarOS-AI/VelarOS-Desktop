@@ -1,5 +1,5 @@
-import { normalizeExecutionModes } from '@velaros-ai/agent/chat'
-import type { AppLocale, ChatSendContextView } from '@velaros-ai/agent/protocol'
+import { normalizeExecutionModes } from '@velaros/ipc/protocol'
+import type { AppLocale, ChatSendContextView } from '@velaros/ipc/protocol'
 import {
   first,
   isBlank,

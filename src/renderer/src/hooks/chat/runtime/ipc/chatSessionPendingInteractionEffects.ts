@@ -1,7 +1,7 @@
 import type {
   ExecutionPendingInteractionKind,
   ExecutionPendingInteractionSnapshot,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { Log,toNullable } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 

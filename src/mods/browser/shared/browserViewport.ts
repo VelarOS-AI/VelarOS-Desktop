@@ -1,4 +1,4 @@
-import type { BrowserViewportOptions } from '@velaros-ai/browser/core/contracts'
+import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
 /**
  * Desktop 在 Platform 正式 viewport contract 上携带设备模拟语义。

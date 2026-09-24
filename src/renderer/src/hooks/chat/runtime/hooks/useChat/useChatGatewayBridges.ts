@@ -12,7 +12,7 @@ import type {
   ChatHookProvideGuidanceEvent,
   ChatHookResolveConfirmationEvent,
   SerializedMessage,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import {
   AppError,
   isBlank,

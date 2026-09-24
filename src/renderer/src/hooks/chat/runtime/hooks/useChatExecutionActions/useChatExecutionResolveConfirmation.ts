@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 
-import type { AppLocale, UserActionCardResult } from '@velaros-ai/agent/protocol'
+import type { AppLocale, UserActionCardResult } from '@velaros/ipc/protocol'
 import { toNullable } from '@velaros-ai/core'
 
 import { useMemoizedFn } from '@hooks/ahooks'

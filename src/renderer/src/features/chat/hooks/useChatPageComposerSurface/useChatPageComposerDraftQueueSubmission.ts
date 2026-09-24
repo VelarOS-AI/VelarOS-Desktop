@@ -15,9 +15,8 @@ import type {
   ChatPromptFeatureId,
   UserActionCard,
   UserActionCardResult,
-} from '@velaros-ai/agent/protocol'
-import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
-import { mergeAgentSurfaceSkillSelection } from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
+import { mergeAgentSurfaceSkillSelection, normalizePromptFeatures } from '@velaros/ipc/protocol'
 import { isPresent, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 

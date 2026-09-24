@@ -1,7 +1,4 @@
-import type {
-  BrowserWorkspaceArtifactKind,
-  BrowserWorkspaceArtifactListItem,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactListItem } from '@velaros/ipc'
 
 const BrowserWorkspaceArtifactKindLabelKeys = {
   page: 'browser.workspaceArtifactKindPage',

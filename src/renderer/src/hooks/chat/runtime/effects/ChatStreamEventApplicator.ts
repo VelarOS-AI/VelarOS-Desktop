@@ -1,11 +1,11 @@
-import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros-ai/agent/chat-stream'
+import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros/ipc/protocol'
 import type {
   AppLocale,
   ChatPromptFeatureId,
   ChatStreamEvent,
   SerializedMessage,
   StreamStatePayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isFalse, isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 

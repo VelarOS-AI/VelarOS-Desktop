@@ -21,8 +21,12 @@ import {
   TrashIcon,
   XIcon,
 } from '@phosphor-icons/react'
-import { isExecutionModeActive, normalizeExecutionModes } from '@velaros-ai/agent/chat'
-import { type ReasoningLevel, type SerializedMessage } from '@velaros-ai/agent/protocol'
+import {
+  isExecutionModeActive,
+  normalizeExecutionModes,
+  type ReasoningLevel,
+  type SerializedMessage,
+} from '@velaros/ipc/protocol'
 import { isEmpty, isPresent } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

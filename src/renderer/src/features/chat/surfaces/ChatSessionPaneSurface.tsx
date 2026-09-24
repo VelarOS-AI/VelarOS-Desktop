@@ -22,7 +22,7 @@ import type {
   ChatSuggestionItem,
   UserActionCard,
   UserActionCardResult,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type {
@@ -157,10 +157,8 @@ export function ChatSessionPaneSurface({
   // ChatPane，进而重跑延迟流程，并在 dev 下形成数秒 composer 模块瀑布。
   // pass-5：ChatComposer 不再硬编上下文用量指示器（读会话运行态，宿主耦合），改由宿主经插槽注入。
   //
-  // 外部引擎会话**整格不注入**：这个仪表是 Velar 上下文治理的投影——百分比拿 Velar 选中模型的
-  // 上下文窗口去算 Velar 侧转录，而引擎自管上下文与压缩（Velar 侧 turnContexts /
-  // lastContextUsageEstimate 恒空）。指望它「自然隐身」不成立：icon 档传的是 includeEmpty:true，
-  // usage 永不为 null，于是零消息的引擎会话上也常驻一个恒 0% 的仪表 + 一条无意义的 tooltip。
+  // 外部引擎会话**整格不注入**：这个仪表是 Velar 会话最近一次模型请求的上下文占用，引擎自管上下文，
+  // Velar 侧没有它的请求计量。
   const engineBinding = useSessionEngineBinding(sessionId)
   const composerControlWithChrome: ChatComposerControl = {
     ...composerControl,

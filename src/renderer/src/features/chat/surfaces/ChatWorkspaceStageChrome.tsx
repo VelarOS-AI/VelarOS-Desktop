@@ -37,7 +37,7 @@ import { createPortal } from 'react-dom'
 import { useSessionEngineBinding } from '@agent-engines/renderer/hooks/useSessionEngineBinding'
 import { renderDesktopModWorkspaceStage } from '@mods/rendererCatalog'
 import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
-import type { ProjectRootEntry } from '@velaros-ai/project/contracts'
+import type { ProjectRootEntry } from '@velaros/ipc'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import {
   findWorkerThreadReplacementForDispatchPlaceholder,

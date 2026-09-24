@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { SkillSummary } from '@velaros-ai/agent/protocol'
+import type { SkillSummary } from '@velaros/ipc/protocol'
 import { Result } from '@velaros-ai/core/result'
 
 import { rendererIpc } from '@/ipc'

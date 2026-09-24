@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
-import type { SkillSummary } from '@velaros-ai/agent/protocol'
+import type { SkillSummary } from '@velaros/ipc/protocol'
 
 import {
   buildUserSelectableSkillOptions,

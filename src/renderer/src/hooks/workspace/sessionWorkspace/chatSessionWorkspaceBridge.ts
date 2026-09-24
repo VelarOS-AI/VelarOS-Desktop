@@ -4,7 +4,7 @@
  */
 import { isEmpty, isPresent, Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import { isProjectRootSource } from '@velaros-ai/project/contracts'
+import { isProjectRootSource } from '@velaros/ipc'
 
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 

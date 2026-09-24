@@ -1,4 +1,4 @@
-import type { ChatStreamSnapshotItem } from '@velaros-ai/agent/protocol'
+import type { ChatStreamSnapshotItem } from '@velaros/ipc/protocol'
 
 import {
   type ChatStreamRecoveryCheckpoint,

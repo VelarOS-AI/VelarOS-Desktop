@@ -9,6 +9,8 @@ import type {
   ChatSessionContextViewStore,
   ChatSuggestionItem,
   ConfirmationRequestDetail,
+  ExecutionModeId,
+  ReasoningLevel,
   RunProfileSelectionId,
   SerializedMessage,
   StreamAssistantRawPayload,
@@ -20,16 +22,12 @@ import type {
   StreamExecutionGraphPayload,
   StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
-  StreamWorkerThreadPayload,
   StreamVerificationSummary,
-  UserActionCard,
-} from '@velaros-ai/agent/protocol'
-import type {
-  ExecutionModeId,
-  ReasoningLevel,
+  StreamWorkerThreadPayload,
   TeamExecutionPhase,
-} from '@velaros-ai/agent/protocol'
-import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
+  UserActionCard,
+} from '@velaros/ipc/protocol'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type {

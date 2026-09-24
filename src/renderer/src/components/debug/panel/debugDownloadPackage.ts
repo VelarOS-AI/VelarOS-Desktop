@@ -2,7 +2,7 @@ import type {
   AppLocale,
   ChatSessionContextView,
   StreamExecutionGraphPayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isBlank, TypeGuards } from '@velaros-ai/core'
 
 import type {

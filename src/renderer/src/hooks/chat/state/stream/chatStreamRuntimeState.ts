@@ -1,4 +1,4 @@
-import type { StreamStatePayload } from '@velaros-ai/agent/protocol'
+import type { StreamStatePayload } from '@velaros/ipc/protocol'
 import { isConversationPreviewId } from '@shared/conversation/ConversationText'
 
 import type { ChatSession } from '@hooks/chat'

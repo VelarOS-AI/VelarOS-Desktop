@@ -18,13 +18,13 @@ import {
 
 import { normalizeBrowserDisplayUrl } from '@mods/browser/renderer/utils/browser/browserAddress.utils'
 import { isConversationPreviewId } from '@shared/conversation/ConversationText'
-import { normalizeExecutionModes } from '@velaros-ai/agent/chat'
+import { normalizeExecutionModes } from '@velaros/ipc/protocol'
 import {
   type ChatFolderRegistrySnapshot,
   type ExecutionModeId,
   isConversationTurnInputMessage,
   type UserActionCard,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import {
   isArray,
   isBlank,
@@ -91,7 +91,6 @@ import {
 } from './chatSessionMessageState'
 import { normalizeStoredCheckpointRunChanges } from './chatProjectCheckpointDiff.pure'
 import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
-import { sanitizeSessionModelPayloads } from './chatSessionWorkspacePayloads'
 import { createCheckpointTimeline } from './conversationCheckpoints.pure'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
@@ -843,7 +842,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     promptFeatures: filterDesktopPromptFeaturesForScope(stored.promptFeatures, resolvedSpace),
   }
   const restoredConversationBackend = restoreConversationBackend(stored)
-  const restored = sanitizeSessionModelPayloads({
+  const restored = {
     ...storedSessionFields,
     ...resolvedStoredSessionFields,
     isPinned: false,
@@ -873,7 +872,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     messageRunMarkers: stored.messageRunMarkers ?? [],
     trace: stored.trace ?? [],
     workspaceVersion: stored.workspaceVersion ?? 0,
-  }) as ChatSession
+  } as ChatSession
   // 成员即会话：恢复出的 restored 本身就是一个工作区固定的成员会话，无需再水化容器内 contexts。
   return restored
 }

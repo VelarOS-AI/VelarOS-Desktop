@@ -19,8 +19,8 @@ import {
   type ScheduleFormDraft,
 } from '@mods/scheduled-tasks/renderer/models/scheduleFormat'
 import { CalendarCheckIcon, CheckCircleIcon } from '@phosphor-icons/react'
-import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros-ai/agent/protocol'
-import { normalizePromptFeatures } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId, ReasoningLevel } from '@velaros/ipc/protocol'
+import { normalizePromptFeatures } from '@velaros/ipc/protocol'
 import { isBlank, isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'

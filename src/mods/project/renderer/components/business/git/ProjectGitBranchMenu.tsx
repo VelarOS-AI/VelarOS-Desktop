@@ -19,7 +19,7 @@ import {
   PlusIcon,
 } from '@phosphor-icons/react'
 import { isBlank, isEmpty } from '@velaros-ai/core'
-import type { ProjectGitBranch } from '@velaros-ai/project/contracts'
+import type { ProjectGitBranch } from '@velaros/ipc'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'

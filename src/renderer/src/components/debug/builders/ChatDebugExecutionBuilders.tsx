@@ -3,7 +3,7 @@ import {
   type ExecutionEventRecord,
   type ExecutionPlanView,
   type StreamExecutionGraphPayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { isEmpty,toNullable } from '@velaros-ai/core'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'

@@ -4,7 +4,7 @@
  * 依赖聊天组合器组件和草稿队列提交钩子。
  */
 import type { EngineComposerSurface } from '@agent-engines/renderer/features/chat/buildEngineComposerSurface'
-import type { ChatPromptFeatureId, ChatSuggestionItem } from '@velaros-ai/agent/protocol'
+import type { ChatPromptFeatureId, ChatSuggestionItem } from '@velaros/ipc/protocol'
 import { isPresent, optionalWhen, toOptional } from '@velaros-ai/core'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type {

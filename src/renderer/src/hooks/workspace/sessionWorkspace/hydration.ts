@@ -10,7 +10,7 @@
  */
 import { isEmpty } from '@velaros-ai/core'
 import { Result, type Result as ResultValue } from '@velaros-ai/core/result'
-import { isProjectRootSource } from '@velaros-ai/project/contracts'
+import { isProjectRootSource } from '@velaros/ipc'
 
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 import type { DesktopProjectRootScope } from '@velaros/ipc'

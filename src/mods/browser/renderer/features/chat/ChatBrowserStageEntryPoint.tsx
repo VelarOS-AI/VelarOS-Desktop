@@ -1,5 +1,5 @@
 import { lazy, type ReactElement, Suspense, useMemo } from 'react'
-import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { toNullable } from '@velaros-ai/core'
 
 import {

@@ -1,9 +1,4 @@
-import type {
-  BrowserAutomationMode,
-  BrowserNavigationHistoryEntry,
-  BrowserScreenshotArtifact,
-  BrowserSiteContext,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserAutomationMode, BrowserNavigationHistoryEntry, BrowserScreenshotArtifact, BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 
 import type { BrowserPageStageController } from '../useBrowserPageStage'
 

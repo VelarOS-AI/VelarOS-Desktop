@@ -1,16 +1,13 @@
 import { existsSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { resolve } from 'node:path'
 
 import { defineCheck } from '@velaros-ai/arch-guard/plugin'
-import {
-  collectFiles,
-  normalizePathSeparators,
-  stripCodeComments,
-} from '@velaros-ai/arch-guard/plugin'
+import { stripCodeComments } from '@velaros-ai/arch-guard/plugin'
 
-const DistributionExtensions = new Set(['.js', '.ts'])
 const ForbiddenBrowserCompositionImportPattern =
-  /(?:from\s+|import\s*\()\s*['"](?:electron|@velaros-ai\/browser\/runtime|@velaros\/ipc|@\/|@components\/|@features\/|@hooks\/|@pages\/|@styles\/|@shared\/)/
+  /(?:from\s+|import\s*\()\s*['"](?:electron|@velaros\/ipc|@\/|@components\/|@features\/|@hooks\/|@pages\/|@styles\/|@shared\/)/
+/** 受控浏览器合成边界在当前 Platform 的实现与渲染入口（`@velaros-ai/velaros/browser/renderer`）。 */
+const CompositionDistributionFiles = ['browser/impl/BrowserComposition.js', 'browser/renderer.js']
 
 const browserCompositionBoundary = defineCheck({
   id: 'velaros/browser-composition-boundary',
@@ -18,42 +15,28 @@ const browserCompositionBoundary = defineCheck({
   description:
     '受控浏览器 composition 只描述 renderer-neutral 产品协议，具体 stage、Electron 与 IPC 必须留在宿主适配器。',
   verifies: [
-    '@velaros-ai/browser/composition 是否具有独立包边界。',
-    'composition contract 是否反向依赖 Desktop、Electron、IPC 或 browser runtime。',
+    '@velaros-ai/velaros/browser/renderer 是否提供受控浏览器合成边界。',
+    '合成边界是否反向依赖 Desktop、Electron 或 IPC。',
     'Desktop 是否在 runtime/browser 中提供唯一 renderer 适配器。',
   ],
   tags: ['velaros', 'browser', 'boundary'],
   defaultSeverity: 'error',
   run({ context, report }) {
     const section = report.section('Browser composition boundary')
-    const packageDir = resolve(context.rootDir, 'node_modules/@velaros-ai/browser')
-    const distributionDir = resolve(packageDir, 'dist/composition')
-
-    if (!existsSync(resolve(packageDir, 'package.json'))) {
-      section.add(
-        'node_modules/@velaros-ai/browser/package.json: Browser composition 私有包未安装。'
-      )
-      return
-    }
-
-    if (!existsSync(resolve(distributionDir, 'BrowserCompositionProvider.js'))) {
-      section.add(
-        'node_modules/@velaros-ai/browser/dist/composition/BrowserCompositionProvider.js: 缺少受控浏览器 composition contract。'
-      )
-    }
-
-    if (existsSync(distributionDir)) {
-      for (const file of collectFiles(distributionDir, DistributionExtensions)) {
-        const source = stripCodeComments(context.cache.readSource(file))
-        const lines = source.split('\n')
-        const relativeFile = normalizePathSeparators(relative(context.rootDir, file))
-
-        for (const [index, line] of lines.entries()) {
-          if (!ForbiddenBrowserCompositionImportPattern.test(line)) continue
-          section.add(
-            `${relativeFile}:${index + 1}: Browser composition 不得依赖 Desktop、Electron、IPC 或具体 browser runtime。`
-          )
-        }
+    const distributionDir = resolve(context.rootDir, 'node_modules/@velaros-ai/velaros/dist')
+    for (const relativeFile of CompositionDistributionFiles) {
+      const file = resolve(distributionDir, relativeFile)
+      const displayPath = `node_modules/@velaros-ai/velaros/dist/${relativeFile}`
+      if (!existsSync(file)) {
+        section.add(`${displayPath}: 缺少受控浏览器合成边界。`)
+        continue
+      }
+      const lines = stripCodeComments(context.cache.readSource(file)).split('\n')
+      for (const [index, line] of lines.entries()) {
+        if (!ForbiddenBrowserCompositionImportPattern.test(line)) continue
+        section.add(
+          `${displayPath}:${index + 1}: Browser composition 不得依赖 Desktop、Electron 或 IPC。`
+        )
       }
     }
 

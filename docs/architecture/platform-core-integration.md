@@ -71,12 +71,18 @@ preload 运行在 Electron sandbox 提供的受限 CommonJS 环境，独立生�
 首次准备时，在各自仓库运行：
 
 ```sh
+# VelarOS-UI 仓 packages/ui
+bun run build && bun link
+
 # Platform 根目录
 node scripts/build/buildPackageTopology.mjs --for @velaros-ai/velaros
 (cd packages/velaros && bun link)
 (cd packages/model && bun link)
 (cd packages/script && bun link)
 (cd packages/core && bun link)
+(cd packages/agent && bun link)
+(cd packages/agent-lab && bun link)
+(cd packages/kernel && bun link)
 
 # Desktop 根目录
 bun install
@@ -86,23 +92,27 @@ bun install
 
 ## 旧包断开（2026-09-24）
 
-Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform；断开的功能按领域逐个重新接入。本轮先整理主进程，渲染层随后改。
+Desktop 不再依赖旧的已发布 Platform 包，全部改连当前 Platform；断开的功能按领域逐个重新接入。先整理主进程，再整理渲染层。
 
-- 依赖：`@velaros-ai/agent`、`kernel`、`agent-lab` 与 `core`、`model`、`script`、`velaros` 一样链接当前 Platform；`browser`、`computer`、`development`、`html-artifacts`、`memory`、`office`、`project`、`surface-protocol`、`system` 已从依赖移除（能力在 `@velaros-ai/velaros` 的子路径里）。`ui` 与 `document-renderer` 属于渲染层，下一步处理。
+- 依赖：`@velaros-ai/agent`、`kernel`、`agent-lab` 与 `core`、`model`、`script`、`velaros` 一样链接当前 Platform；`browser`、`computer`、`development`、`html-artifacts`、`memory`、`office`、`project`、`surface-protocol`、`system` 已从依赖移除（能力在 `@velaros-ai/velaros` 的子路径里）。`@velaros-ai/ui` 链接独立仓 `VelarOS-UI` 的 `packages/ui`（0.2.54，已不依赖任何 `@velaros-ai/*` 包）。`packages/document-renderer`（单独安装的文档渲染命令包）仍用注册表上的旧 `core` 与 `office`，改用 `@velaros-ai/velaros/office/renderer` 是后续项。
 - 产品聊天协议（聊天请求、流事件信封、会话载荷、Hook 事件与 `chatStreamProtocol`）原来借用旧 `@velaros-ai/agent/protocol`，现由 `@velaros/ipc/protocol` 持有；主进程、共享代码与后端测试已改用它。
 - 主进程组合根只装配当前能用的服务：配置、账号、资源、反馈、Hook、主聊天、产品历史、辅助任务、外部引擎、附件、更新、语音、权限、模型服务与工作区根目录。已断开：旧 Mod 宿主（旧 kernel、Mod 运行时、服务、市场、能力代理与权限）、旧工具注册表与技能、旧 memory 与向量索引、旧浏览器运行时与预览、project 与 system Mod 的主进程服务、旧执行 span 诊断。Hook 的 Mod 操作如实回答「Mod 宿主已断开」，依赖 Mod 的空间视为不可用。
 - 外部引擎：去掉旧 span 记录；项目符号查询扩展工具暂不提供，入口保留；Codex app-server 的进程树终止改用 core 平台命令描述。
 - 旧代码已删除：`src/main/kernel`、`src/main/tools`、`src/main/agent`，各 Mod 与插件的主进程部分（`src/mods/*/main`、`manifest.ts`、根 `index.ts` 与 Mod 目录/注册表），构建期 Mod 组合的主进程部分，随包技能 `resources/skills` 与 Mod 发布清单 `resources/mods`，以及只为它们存在的检查脚本、打包脚本、测试（含只测旧 `@velaros-ai/browser` 包的测试）和类型分区。主进程只剩 `src/main/platform`；`src/mods/*` 与 `src/plugins/*` 只剩渲染层与身份常量，前端改造时一起处理。
 - **技能体系与 Mod 体系之后重新设计**，不按旧实现恢复。旧设计文档（`docs/mod-architecture-blueprint.md`、`mod-integration-guide.md`、`desktop-agent-mod-wiring.md`、`mod-registry-settings-organization.md`）加了状态说明，只作重新设计时的参考；旧实现与随包技能文本可从删除前的提交取回。
 - IPC：主进程一侧已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`（118 条）。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。领域接回时移出名单（接上处理者后 `check:architecture` 会提示）；前端删掉引用后连同通道一起删除。
+- 渲染层：
+  - 协议与聊天辅助：`@velaros-ai/agent/protocol`、`chat-stream` 的导入全部改为 `@velaros/ipc/protocol`，渲染侧流消费器 `ChatStreamConsumer` 与执行模式归一化一并收进协议；目标卡的视图模型类型取自 ui 的会话卡片内容；工具参数原样保存，工具结果只做 `serializeToolResult` 序列化（主进程历史仍以它存储、去重），不再按旧回放档位裁剪。
+  - 上下文用量表：去掉渲染层的本地估算。主进程收到 Platform 的 `usage` 事件时发出 `context-usage-estimate`（来源 `provider-usage`：分子是供应方报告的请求输入 token，分母是模型驱动的输入上限），用量表只显示这份数字，还没有请求时不显示。
+  - 退役包：浏览器契约改用 `@velaros-ai/velaros/browser/contracts`，地址栏、截图选项与合成边界改用 `browser/renderer` 的 `browserAddress`、`browserScreenshotPolicy`、`browserComposition`（Provider 是实例方法，按方法调用）；html 制品改用 `@velaros-ai/ui/html-artifacts`。当前 Platform 没有对应物的数据形状（项目命令与 git、后台任务与命令输出、浏览器配方与站点产物、旧记忆树快照）收进 `@velaros/ipc` 的领域契约文件，服务于尚未接回的休眠界面。
+  - 休眠界面：后台任务、Mod、技能、记忆树、浏览器配方、项目 git 与命令台等界面还在，调用已断开的通道会失败（开发版运行时能看到后台任务、Mod 列表、技能列表三处未处理的调用失败）。它们按领域接回或删除，Mod 与技能界面随两套体系重新设计。
 - 数据：初始迁移里的记忆树建表 SQL 逐字取自当年执行的 memory 0.4.6，保证新装与老用户的 v1 迁移一致。
-- 验证：node-core、node-shell、node-bootstrap、node-agent-engines、node-tests-core 类型分区通过，node-tests-runtime 除 agent-lab 测试台外通过；类型分区门、IPC 风险分级、脚本规范与根命令合同通过；devFast 主进程构建通过；临时数据目录启动收到成功标记并以 0 退出。顺带修复主窗口 closed 回调读取已销毁的 webContents 抛出异常、开发态弹框导致退出挂起的问题。
-- 已知仍红（删除前就如此，不是本轮引入）：
-  - `electron-vite build` 的渲染层打包失败：渲染层仍从旧 `@velaros-ai/agent` 的 `./chat`、`./protocol` 子路径导入（17 处），前端改造时改用 `@velaros/ipc/protocol`；
+- 验证：node-core、node-shell、node-bootstrap、node-agent-engines、node-tests-core 类型分区通过，node-tests-runtime 除 agent-lab 测试台外通过；类型分区门、IPC 风险分级、脚本规范与根命令合同通过；devFast 主进程构建通过；临时数据目录启动收到成功标记并以 0 退出。顺带修复主窗口 closed 回调读取已销毁的 webContents 抛出异常、开发态弹框导致退出挂起的问题。渲染层改完后：web-app、web-tests-chat、web-tests-settings 分区 0 错误；渲染层与 devtools 维护测试 80 个文件全过；`electron-vite build` 通过；`check:renderer-agent`、`check:project-prompts`（含真实 HTTP 流用例，顺带核对上下文估算）转绿；以调试端口启动开发版，经 CDP 截图确认聊天页正常渲染。
+- 已知仍红（断开前就如此，不是本轮引入）：
   - `src/devtools/agent-lab` 测试台依赖旧 agent-lab 的 `workload`、`drivers`、`protocol` 子路径，当前 agent-lab 已没有，node-devtools 分区、`check:agent-lab` 与相关测试失败，需按当前 agent-lab 重写；
   - `check:main-user-copy`：`ConversationRuntime` 等 7 个新主进程文件的中文 AppError 文案会经 IPC 给用户看，应改用 `userFacingError` 加 i18n key；`check:silent-catch`：`packages/document-renderer/src/utils/paths.ts` 两处 `.catch(() => null)`；
-  - `check:dead-exports` 67 条、document-renderer 的 README 与 re-export 规则、`check:chat-stream-recovery` 与 `check:renderer-agent`（渲染层仍引用旧 agent 子路径）、`check:migrations`（迁移目录形态变了）、`check:project-prompts` 里的真实 HTTP 流用例；
-  - 导入链碰到 `import { app } from 'electron'` 的 6 个后端测试在 bun 下失败；`StorageShutdown` 测试里数据库首次关闭失败后的重开路径抛错。
+  - `check:dead-exports` 67 条、document-renderer 的 README 与 re-export 规则、`check:migrations`（迁移目录形态变了）；
+  - 导入链碰到 `import { app, ipcMain, utilityProcess } from 'electron'` 的主进程代码在 bun 下加载失败：6 个后端测试，以及 `check:chat-stream-recovery`（`ConversationAssembly` 经 `ChatStreamBridge → IpcTransport` 与 `ScriptRunner` 带进 electron）；`StorageShutdown` 测试里数据库首次关闭失败后的重开路径抛错。
 
 ## 迁移边界
 

@@ -30,7 +30,7 @@ import {
   StopIcon,
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
-import type { AppLocale, ToolCallBlock } from '@velaros-ai/agent/protocol'
+import type { AppLocale, ToolCallBlock } from '@velaros/ipc/protocol'
 import {
   isBoolean,
   isEmpty,
@@ -43,8 +43,8 @@ import {
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { ProjectCommandResult } from '@velaros-ai/project/contracts'
-import type { SystemBackgroundTaskRecord } from '@velaros-ai/system/contracts'
+import type { ProjectCommandResult } from '@velaros/ipc'
+import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 import { truncateLocalizedCommandOutput } from '@velaros-ai/ui/conversation'
 import {
   getStatusTone,

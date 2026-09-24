@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo } from 'react'
 import type {
   ChatSessionContextView,
   StreamExecutionGraphPayload,
-} from '@velaros-ai/agent/protocol'
+} from '@velaros/ipc/protocol'
 import { stringifyPretty } from '@velaros-ai/core'
 import type { ReactElement, ReactNode } from 'react'
 

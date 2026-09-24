@@ -1,6 +1,6 @@
 import { Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import type { ChatStreamSnapshot } from '@velaros-ai/agent/protocol'
+import type { ChatStreamSnapshot } from '@velaros/ipc/protocol'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'

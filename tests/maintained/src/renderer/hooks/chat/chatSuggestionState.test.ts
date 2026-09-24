@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ChatSuggestionItem } from '@velaros-ai/agent/protocol'
+import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 
 import { clearChatSuggestionItems } from '../../../../../../src/renderer/src/features/chat/hooks/chatSuggestionState.pure'
 

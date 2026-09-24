@@ -1,11 +1,5 @@
-import type { BrowserSearchEngineId } from '@velaros-ai/browser/core/contracts'
-import {
-  getBrowserSiteHost,
-  getBrowserUrlCandidate,
-  isLocalBrowserUrl,
-  resolveBrowserNavigationInput as resolveCoreBrowserNavigationInput,
-  resolveBrowserSearchOrNavigationInput as resolveCoreBrowserSearchOrNavigationInput,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
+import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
 import { Log } from '@velaros-ai/core'
 
 const BrowserPlaceholderUrls = new Set(['about:blank', 'about:srcdoc'])
@@ -45,7 +39,7 @@ export function resolveBrowserNavigationInput(
   const value = normalizeBrowserDisplayUrl(input)
   if (!value) return undefined
 
-  const url = resolveCoreBrowserNavigationInput(value)
+  const url = browserAddress.resolveNavigationInput(value)
   if (!url) getBrowserAddressLog()?.debug('解析浏览器导航输入失败', { input })
   return url
 }
@@ -59,20 +53,20 @@ export function resolveBrowserSearchOrNavigationInput(
   const value = input?.trim()
   if (!value) return undefined
 
-  return resolveCoreBrowserSearchOrNavigationInput(value, options)
+  return browserAddress.resolveSearchOrNavigationInput(value, options.searchEngine)
 }
 
 export function getBrowserSiteKey(url?: LooseOptional<string>): LooseOptional<string> {
   const displayUrl = normalizeBrowserDisplayUrl(url)
   if (!displayUrl) return undefined
 
-  const candidate = getBrowserUrlCandidate(displayUrl)
+  const candidate = browserAddress.urlCandidate(displayUrl)
 
   try {
     const parsedUrl = new URL(candidate)
-    if (isLocalBrowserUrl(parsedUrl)) return `local://${parsedUrl.host.toLowerCase()}`
+    if (browserAddress.isLocalUrl(parsedUrl)) return `local://${parsedUrl.host.toLowerCase()}`
 
-    const siteHost = getBrowserSiteHost(parsedUrl.hostname)
+    const siteHost = browserAddress.siteHost(parsedUrl.hostname)
     return siteHost
       ? `site://${siteHost}${parsedUrl.port ? `:${parsedUrl.port}` : ''}`
       : parsedUrl
@@ -118,7 +112,7 @@ function normalizeBrowserPageUrlForComparison(url?: LooseOptional<string>): Loos
   if (!displayUrl) return undefined
 
   try {
-    return new URL(getBrowserUrlCandidate(displayUrl)).toString()
+    return new URL(browserAddress.urlCandidate(displayUrl)).toString()
   } catch (error) {
     // arch-guard:silent-catch-ok 无法解析时仍可用稳定文本避免相同输入重复导航。
     getBrowserAddressLog()?.debug('规范化浏览器页面比较地址失败', {

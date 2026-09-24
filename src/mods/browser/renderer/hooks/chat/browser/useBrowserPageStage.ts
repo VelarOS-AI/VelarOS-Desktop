@@ -13,16 +13,7 @@
 //  - **舞台可以不存在**：browser 空间未绑站点时舞台为空是**正常态**，不是错误态；这里的每
 //    条路径都要能在「没有 webContents」时安静返回（曾有过「未绑站点即报错刷屏」的回归）。
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type {
-  BrowserAutomationMode,
-  BrowserElementSelection,
-  BrowserNavigationHistoryRestore,
-  BrowserPageNavigationAction,
-  BrowserPageZoomOptions,
-  BrowserScreenshotArtifact,
-  BrowserSiteContext,
-  BrowserViewportOptions,
-} from '@velaros-ai/browser/core/contracts'
+import type { BrowserAutomationMode, BrowserElementSelection, BrowserNavigationHistoryRestore, BrowserPageNavigationAction, BrowserPageZoomOptions, BrowserScreenshotArtifact, BrowserSiteContext, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 import { Log, toNullable } from '@velaros-ai/core'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'

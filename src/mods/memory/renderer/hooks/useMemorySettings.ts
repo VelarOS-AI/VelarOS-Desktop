@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type {
-  MemoryDreamRunResult as MemoryTreeDreamRunSummary,
-  MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot,
-} from '@velaros-ai/memory/contracts'
+import type { MemoryDreamRunResult as MemoryTreeDreamRunSummary, MemoryTreeDiagnostics as MemoryTreeDiagnosticsSnapshot } from '@velaros/ipc'
 
 import type { MemoryStoreOverview } from '@velaros/ipc'
 

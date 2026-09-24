@@ -1,6 +1,5 @@
 import { type CSSProperties, useMemo } from 'react'
 
-import { useChatConfig } from '@hooks/chat/config/useChatConfig'
 import { useChat } from '@hooks/chat/runtime/hooks/useChat'
 import {
   buildChatContextUsageSnapshot,
@@ -33,24 +32,9 @@ export function useChatContextUsageIndicatorViewModel(
 ): ChatContextUsageIndicatorViewModel {
   const { t, locale } = useI18n()
   const { currentSession } = useChat()
-  const { config } = useChatConfig()
-  const selectedModel = currentSession.selectedModel || config.model
   const usage = useMemo(
-    () =>
-      buildChatContextUsageSnapshot({
-        messages: currentSession.messages,
-        turnContexts: currentSession.turnContexts,
-        lastRuntimeEstimate: currentSession.runtime.lastContextUsageEstimate,
-        selectedModel,
-        includeEmpty: variant === 'icon',
-      }),
-    [
-      variant,
-      currentSession.messages,
-      currentSession.turnContexts,
-      currentSession.runtime.lastContextUsageEstimate,
-      selectedModel,
-    ]
+    () => buildChatContextUsageSnapshot(currentSession.runtime.lastContextUsageEstimate),
+    [currentSession.runtime.lastContextUsageEstimate]
   )
   const isIconOnly = variant === 'icon'
   /**

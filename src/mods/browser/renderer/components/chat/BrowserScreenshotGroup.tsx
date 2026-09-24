@@ -1,6 +1,6 @@
 import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { CaretRightIcon } from '@phosphor-icons/react'
-import type { ToolCallBlock as ToolCallBlockType } from '@velaros-ai/agent/protocol'
+import type { ToolCallBlock as ToolCallBlockType } from '@velaros/ipc/protocol'
 import {
   isArray,
   isEmpty,

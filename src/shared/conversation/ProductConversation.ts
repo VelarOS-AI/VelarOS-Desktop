@@ -4,7 +4,7 @@ import type {
   ConversationCardResolution,
   ReasoningLevel,
 } from '@velaros/ipc/protocol'
-import type { BrowserElementSelection } from '@velaros-ai/browser/core/contracts'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type { WorkspaceSpaceKind } from '../capabilities/DesktopCapabilityScopes'
