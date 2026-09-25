@@ -19,6 +19,7 @@ import { type HookCommandPolicy } from '../../domain/types/HooksTypes'
 import { type HookTaskDeliveryApi } from '../../adapters/hooks/VelarHookTaskDeliveryRegistry'
 import { type VelarHookGuideRelayApi } from '../../adapters/hooks/VelarHookGuideRelay'
 import { type VelarHookRuntimeApi } from '../../adapters/hooks/VelarHookRuntime'
+import type { BrowserPreviewServiceApi } from '../../application/services/BrowserPreviewService'
 import type { DesktopActions } from './RuntimeTypes'
 
 interface HookCommandCompositionOptions {
@@ -35,6 +36,8 @@ interface HookCommandCompositionOptions {
   /** 控制面 op 内测门控（official/administrator）。 */
   controlPlaneAccess: () => boolean
   desktopActions: DesktopActions
+  /** 画中画观察窗此刻能不能出帧，随 preview 的回执交给驱动方。 */
+  browserPreview: Pick<BrowserPreviewServiceApi, 'describe'>
   /** hook 目标窗口窄查询（WindowIdentity 标签判定，装配层注入）。 */
   resolveHookTargetWindow: () => Nullable<BrowserWindow>
   /** 同组会话横向协调；装配根建好后同时交给本网关与 `peer:*` 工具，两边共用一个实例。 */
@@ -83,6 +86,12 @@ export function assembleHookCommands(
     resolveWindow: deps.resolveHookTargetWindow,
     abort: (window, input, authorization) =>
       deps.chatService.handleAbortAndReport(window, input, authorization),
+    browserPreview: deps.desktopActions.showBrowserPreviewWindow
+      ? {
+          show: deps.desktopActions.showBrowserPreviewWindow,
+          describe: () => deps.browserPreview.describe(),
+        }
+      : undefined,
   })
 
   return new VelarHookCommandGateway({

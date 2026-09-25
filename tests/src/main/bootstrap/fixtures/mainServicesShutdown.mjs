@@ -192,6 +192,12 @@ const services = new MainServices({
     },
   },
   browserService: { close: () => calls.push('browser') },
+  browserPreviewService: {
+    interrupt: async () => {},
+    close: async () => {
+      calls.push('browser-preview')
+    },
+  },
   velarHookHttpServer: { revokeAuthenticatedConnections: noop, stop: async () => {} },
   attachmentService: {
     close: async () => {
@@ -315,6 +321,7 @@ try {
     assert.equal(outcome.status, 'fulfilled')
   }
   assert.deepEqual(calls, [
+    'browser-preview',
     'cli',
     'attachments',
     'consent',

@@ -109,6 +109,11 @@ export interface BrowserServiceApi {
   ): Promise<BrowserUserScriptMutationResult>
   /** 这个会话这一轮交给模型的浏览器。 */
   conversation(sessionId: string): ConversationBrowser
+  /** 画中画观察窗的取帧源：外部浏览器模式下由运行时经 CDP 持续取帧。 */
+  readonly previewFrames: Pick<
+    ElectronBrowserRuntimeApi,
+    'startPreviewFrameStream' | 'stopPreviewFrameStream'
+  >
   /** 订阅站点上下文变化；返回退订函数。 */
   onSiteChanged(listener: SiteChangedListener): () => void
   /** 订阅受控页面的视口变化（模型或主进程改的）；返回退订函数。 */
@@ -124,6 +129,10 @@ export class BrowserService implements BrowserServiceApi {
   private readonly sites = new Map<string, BrowserSiteContext>()
   private readonly siteListeners = new Set<SiteChangedListener>()
   private readonly viewportListeners = new Set<ViewportChangedListener>()
+  public readonly previewFrames: BrowserServiceApi['previewFrames'] = {
+    startPreviewFrameStream: (...args) => this.runtime.startPreviewFrameStream(...args),
+    stopPreviewFrameStream: (sessionId) => this.runtime.stopPreviewFrameStream(sessionId),
+  }
 
   public constructor(private readonly options: BrowserServiceOptions) {
     this.runtime = options.createRuntime({

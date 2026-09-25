@@ -49,6 +49,7 @@ export class MainServices implements MainServicesApi {
         () => this.services.hookTaskDelivery.interrupt(),
         () => this.services.velarHookGuideRelay.clear(),
         () => this.services.conversationRuntime.cancelAll(),
+        () => this.services.browserPreviewService.interrupt(),
         () => this.services.assistanceService.interrupt(),
         () => this.services.runtimeInspection.interrupt(),
         () => this.services.cliService.interrupt(),
@@ -105,6 +106,7 @@ export class MainServices implements MainServicesApi {
     this.services.hookBridge.close()
     this.services.velarHookGuideRelay.dispose()
     const closedHookDelivery = Promise.allSettled([this.services.hookTaskDelivery.close()])
+    const closedPreview = Promise.allSettled([this.services.browserPreviewService.close()])
     const closedInspection = Promise.allSettled([this.services.runtimeInspection.close()])
     const closedAssistance = Promise.allSettled([this.services.assistanceService.close()])
     const closedConversation = Promise.allSettled([this.services.conversationRuntime.close()])
@@ -153,7 +155,14 @@ export class MainServices implements MainServicesApi {
       },
       // 聊天会话关停后不再有新命令，这时停掉全部后台进程。
       { name: '后台命令', dispose: () => this.services.shellHosts.dispose() },
-      // 同理，聊天会话关停后才释放浏览器运行时：外部浏览器随会话一起收。
+      {
+        name: '画中画取帧',
+        dispose: async () => {
+          const [result] = await closedPreview
+          if (result.status === 'rejected') throw result.reason
+        },
+      },
+      // 同理，聊天会话关停、取帧流停下后才释放浏览器运行时：外部浏览器随会话一起收。
       { name: '浏览器运行时', dispose: () => this.services.browserService.close() },
       {
         name: '辅助模型任务',

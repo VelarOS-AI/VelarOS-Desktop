@@ -15,6 +15,7 @@ import type { HookTaskDeliveryApi } from '@main/adapters/hooks/VelarHookTaskDeli
 import type { VelarHookGuideRelayApi } from '@main/adapters/hooks/VelarHookGuideRelay'
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
+import type { BrowserPreviewServiceApi } from '../../application/services/BrowserPreviewService'
 import type { DesktopActions } from './RuntimeTypes'
 
 /**
@@ -34,6 +35,7 @@ export function assembleHooks(deps: {
   /** 控制面 op 内测门控（official/administrator）。 */
   hasOfficialMemberAccess: () => boolean
   desktopActions: DesktopActions
+  browserPreview: Pick<BrowserPreviewServiceApi, 'describe'>
 }) {
   const { hookBridge, hookTaskDelivery, velarHookGuideRelay } = deps
   // 同伴面服务在装配根成型，外部 AI 客户端经 hook 网关的 HTTP 使用它。
@@ -61,6 +63,7 @@ export function assembleHooks(deps: {
     // 控制面 op 家族（导航/配置/引导气泡）内测门控：official/administrator。
     controlPlaneAccess: deps.hasOfficialMemberAccess,
     desktopActions: deps.desktopActions,
+    browserPreview: deps.browserPreview,
     resolveHookTargetWindow: getVelarHookTargetWindow,
   })
   const velarHookHttpServer = assembleHookTransport({

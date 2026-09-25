@@ -3,7 +3,7 @@ import { cliService } from './cli'
 import { assembleConversation } from './ConversationAssembly'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import { createWorkspaceRootService } from './workspaces'
-import { assembleBrowser } from './browser'
+import { assembleBrowser, assembleBrowserPreview } from './browser'
 import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -71,6 +71,7 @@ class MainComposition {
       configService,
       sessionPermissions: this.sessionPermissions,
     })
+    const browserPreviewService = assembleBrowserPreview({ browser: browserService, configService })
     const workspaceRootService = createWorkspaceRootService({
       browserSite: (sessionId) => browserService.getSite(sessionId),
       onSessionDeleted: (sessionId) => {
@@ -137,6 +138,7 @@ class MainComposition {
       configService,
       hasOfficialMemberAccess: account.hasOfficialMemberAccess,
       desktopActions: this.desktopActions,
+      browserPreview: browserPreviewService,
     })
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
@@ -155,6 +157,7 @@ class MainComposition {
       streamRecoveryStore,
       workspaceRootService,
       browserService,
+      browserPreviewService,
       cloudAccountService: account.cloudAccountService,
       productAnalyticsConsent: account.productAnalyticsConsent,
       desktopUpdateService: assembleUpdates(account.cloudAccountService),

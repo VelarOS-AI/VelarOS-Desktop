@@ -5,7 +5,9 @@ import {
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
 } from '../../adapters/ipc'
-import { BrowserService } from '../../application/services/BrowserService'
+import { sessionAccess } from '../../application/runtime/SessionAccess'
+import { BrowserPreviewService } from '../../application/services/BrowserPreviewService'
+import { BrowserService, type BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 import { selectBrowserWebAuthnAccount } from '../../domain/rules/BrowserRules'
@@ -37,5 +39,18 @@ export function assembleBrowser(deps: {
     siteWorkspacePath: (url) => storagePathService.getBrowserSiteWorkspacePath(url),
     userScriptsPath: storagePathService.getBrowserUserScriptsPath(),
     searchEngine: () => deps.configService.browserConfig.searchEngine,
+  })
+}
+
+/** 画中画观察窗：只在外部浏览器模式下有画面；账号掉线时取帧租约失效，流随之停下。 */
+export function assembleBrowserPreview(deps: {
+  browser: Pick<BrowserServiceApi, 'getSite' | 'previewFrames'>
+  configService: Pick<ConfigServiceApi, 'browserConfig'>
+}): BrowserPreviewService {
+  return new BrowserPreviewService({
+    createLease: () => sessionAccess.createLease(),
+    automationMode: () => deps.configService.browserConfig.automationMode,
+    context: (sessionId) => deps.browser.getSite(sessionId),
+    source: deps.browser.previewFrames,
   })
 }

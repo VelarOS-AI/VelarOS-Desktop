@@ -11,6 +11,8 @@ import type { HistoryServiceApi } from '../../application/services/HistoryServic
 import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecoveryStore'
 import type { WorkspaceRootServiceApi } from '@main/application/services/WorkspaceRootService'
 import type { BrowserServiceApi } from '../../application/services/BrowserService'
+import type { BrowserPreviewServiceApi } from '../../application/services/BrowserPreviewService'
+import type { WindowManager } from '../../adapters/windows/WindowManager'
 import type { CliServiceApi } from '../../application/services/CliService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
@@ -51,6 +53,8 @@ interface ServiceBundle {
   workspaceRootService: WorkspaceRootServiceApi
   /** 浏览器空间：站点上下文、受控页面与交给模型的浏览器能力。 */
   browserService: BrowserServiceApi
+  /** 画中画观察窗的取帧流。 */
+  browserPreviewService: BrowserPreviewServiceApi
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */
   cloudAccountService: CloudAccountServiceApi
   /** 产品改进选择的订阅、同步与退出回执。 */
@@ -90,6 +94,8 @@ interface ServiceBundle {
 interface DesktopActions {
   /** hook 控制面 navigate_page：把主窗口导航到指定 hash 路由并聚焦。 */
   focusMainWindowAtPagePath?: (pagePath: string) => Promise<void>
+  /** hook 的 preview：给一个浏览器会话开画中画观察窗。 */
+  showBrowserPreviewWindow?: WindowManager['showBrowserPreviewWindow']
 }
 
 export type { DesktopActions, ServiceBundle }
