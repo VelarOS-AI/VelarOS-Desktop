@@ -55,6 +55,7 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 
 - 正文按 `conversation-text` 通知整段下发，现在没有逐字揭示；起搏器每帧只放一个结构事件，预览快照比帧率快时会排队（见 [chat-stream-rendering.md](./chat-stream-rendering.md) 的约定）。
 - HTML 制品在当前主聊天里不会产生新块：宿主指令里没有 `<artifact>` 协议，正文通知直接写成普通文本块、不经协议解析器。渲染链还在，存量会话里的制品照常显示。
+- Platform 的协议修复与用量暂停也发 `error` 事件，展示投影的 `failure` 一直留着最近那条；Desktop 只认之后没有回合被接纳的错误（`ConversationRuntime`），Platform 侧要不要在回合被接纳时清掉，待维护者定。
 - velar-hooks：`preview` 恒失败（`hookCommands.ts` 没把 `browserPreview` 接进装配）；Hook 事件账只在内存里，应用重启后 `wait` 会把之前跑过的会话判成 `never-ran`。
 
 ## 待办
@@ -78,3 +79,4 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 | 封存请求查看         | `desktop-request-context.md`               |
 | 目标生命周期         | `desktop-goal-lifecycle.md`                |
 | 工作笔记             | `desktop-working-notes.md`                 |
+| 思考摘要             | `desktop-reasoning.md`                     |
