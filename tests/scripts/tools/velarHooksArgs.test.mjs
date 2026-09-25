@@ -53,10 +53,10 @@ test('double dash makes every following token positional', () => {
 })
 
 test('choice flags reject stale values before a hook request is sent', () => {
-  const levels = ['off', 'low', 'medium', 'high', 'ultra']
+  const levels = ['low', 'medium', 'high', 'xhigh', 'max']
   assert.equal(validateHookChoiceFlag({ reasoning: 'high' }, 'reasoning', levels), 'high')
   assert.throws(
-    () => validateHookChoiceFlag({ reasoning: 'max' }, 'reasoning', levels),
-    /--reasoning must be one of: off, low, medium, high, ultra\. Received: max/
+    () => validateHookChoiceFlag({ reasoning: 'ultra' }, 'reasoning', levels),
+    /--reasoning must be one of: low, medium, high, xhigh, max\. Received: ultra/
   )
 })

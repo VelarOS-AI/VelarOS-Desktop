@@ -84,7 +84,7 @@ interface VelarHookBaseCommand {
  * 省略的字段回落到目标 session/workspace 上下文的默认值。非法值由后端 resolveChatSendRequest 兜底校验。
  */
 export interface VelarHookSendTaskConfig {
-  /** 思考力度 5 档（off/low/medium/high/ultra）。 */
+  /** 思考力度 5 档（low/medium/high/xhigh/max）。 */
   reasoningLevel?: ReasoningLevel
   /** 指定 provider（不指定用上下文已选 provider）。 */
   provider?: ChatProviderId

@@ -346,7 +346,7 @@ export interface ChatComposerSubmission {
   browserElementSelections?: BrowserElementSelection[]
   serialized: SerializedMessage
   isGuidance?: boolean
-  /** Composer 思考力度 5 档（off/low/medium/high/ultra）；映射到 chat:send 的 reasoningLevel。 */
+  /** Composer 思考力度 5 档（low/medium/high/xhigh/max）；映射到 chat:send 的 reasoningLevel。 */
   thinkingDepth?: ReasoningLevel
   /** 执行模式轴（缺席 = 回落会话粘性值）。 */
   goalMode?: boolean
