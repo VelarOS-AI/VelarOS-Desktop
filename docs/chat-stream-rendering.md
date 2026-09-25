@@ -3,7 +3,7 @@
 主进程把一次运行的产品事件经一条有序通道推给渲染层，渲染层按序写进会话状态，界面只渲染状态。Desktop 这一侧的几个件都在 `src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/`：
 
 - `useChatStreamingListen.ts`：IPC 流事件的入口分流，判定每条事件该交给谁。
-- `useChatStreamPacer.ts`（`createDesktopChatStreamPacer`）：把 `@velaros-ai/ui/conversation` 的 `ChatStreamPacer` 接到事件应用器 `ChatStreamEventApplicator`，按帧放出事件。
+- `useChatStreamPacer.ts`（`createDesktopChatStreamPacer`）：把 `@velaros-ai/ui/conversation` 的 `ChatStreamPacer` 接到事件应用器 `ChatStreamEventApplicator`，按帧放出事件；正文与思考经揭示账（`ChatStreamRevealLedger`，`hooks/chat/runtime/models/`）逐字写进会话。
 - `useChatStreamingFinalize.ts`：`done` 与 `end` 配齐后的终态收口。
 - `useChatStreamingLifecycle.ts`：开流清场、用户中断、丢弃状态、退出前排空。
 
@@ -11,7 +11,7 @@
 
 当前 Platform 主聊天（`ConversationRuntime`）只发四类事件：
 
-- 产品消息 `notice`：`conversation-text` 是回合正文，`preview` 是 Platform 已拼好的整段预览，协议接纳后 `accepted` 以正式消息身份替换，`rejected` 撤回预览；`conversation-script` 是脚本卡，模型写 execute 声明时建卡（编写中），声明写完转为执行中并带上源码，回合追踪的执行摘要（Platform 的 `ActTurnTrace.executions`）按「本回合第几段 execute」对上卡片，补上状态、失败原因与调用明细，协议没通过的回合发 `discarded` 撤卡（`ConversationScriptBoard`，`src/main/application/runtime/ConversationScripts.ts`）；`conversation-thinking` 是回合思考，Platform 的 `reasoning` 事件逐字到达，主进程按回合累积全文、节流后整段下发（`update`，回合第一段立即发，之后最多每 150ms 一次，别的事件发出前先把欠的发掉），那一回合的响应作废时发 `rejected` 撤掉（`ConversationThinkingBoard`，`src/main/application/runtime/ConversationThinking.ts`）；`conversation-request` 是封存的模型请求，只进调试面板。observe 不展示。
+- 产品消息 `notice`：`conversation-text` 是回合正文，`preview` 是 Platform 已拼好的整段预览，协议接纳后 `accepted` 以正式消息身份替换，`rejected` 撤回预览；Platform 每来一段文字就有一次新预览，主进程按回合节流后才发（回合第一段立即发，之后最多每 150ms 一次，接纳与撤回立即发并替掉欠着的预览，别的事件发出前先把欠的发掉；`ConversationTextBoard`，`src/main/application/runtime/ConversationText.ts`）；`conversation-script` 是脚本卡，模型写 execute 声明时建卡（编写中），声明写完转为执行中并带上源码，回合追踪的执行摘要（Platform 的 `ActTurnTrace.executions`）按「本回合第几段 execute」对上卡片，补上状态、失败原因与调用明细，协议没通过的回合发 `discarded` 撤卡（`ConversationScriptBoard`，`src/main/application/runtime/ConversationScripts.ts`）；`conversation-thinking` 是回合思考，Platform 的 `reasoning` 事件逐字到达，主进程按回合累积全文、节流后整段下发（`update`，回合第一段立即发，之后最多每 150ms 一次，别的事件发出前先把欠的发掉），那一回合的响应作废时发 `rejected` 撤掉（`ConversationThinkingBoard`，`src/main/application/runtime/ConversationThinking.ts`）；`conversation-request` 是封存的模型请求，只进调试面板。observe 不展示。
 - 运行状态 `state`：阶段、轮次、用量与上下文占用、限流等待、等待确认或输入，以及终态 `done` / `aborted`。
 - `error` 与 `end`：主进程在 `done` / `aborted` 之后补一条 `end`，出错时发 `error` 再补 `end`。
 
@@ -26,14 +26,14 @@
    - 等待确认或输入的会话：`applyCachedInOrder` 先排空起搏器积压再按序直写，确认卡和它之后的内容保持顺序。
    - 已停但可恢复（断连后又来事件）：先 `markSessionRecoveredStreaming` 拉回流式，再走直播路径；不可恢复的只吃掉序号。
    - 前台活跃流：交给起搏器。入口层自己不写会话。
-4. 起搏器按帧放出事件：结构事件每帧一个；`done` / `end` 挂起到前面的积压放完再应用；`error`、`aborted`、`awaiting-confirmation`、`awaiting-input` 先排空积压再立即应用。Desktop 用自己的分类器（`classifyPacedEvent`）把事件和序号一起交给起搏器，不经界面事件类型往返。
+4. 起搏器按帧放出事件：正文与思考的快照先过揭示账，比已交出去的字长出来的那一截进起搏器的正文通道，按字符预算逐帧吐（速度带惯性，积压多了平滑提速），吐出的字按先进先出换回「到这个位置为止」的整段快照写进会话；接纳时没有多出字、撤回、对不上前缀的快照照结构事件排在这些字后面。结构事件每帧一个；`done` / `end` 挂起到前面的积压放完再应用；`error`、`aborted`、`awaiting-confirmation`、`awaiting-input` 先排空积压再立即应用。Desktop 用自己的分类器（`classifyPacedEvent`）把事件和序号一起交给起搏器，不经界面事件类型往返。
 5. 每应用一项就推进 `ChatStreamProjectionCheckpoint`，写回会话的 `streamRecoveryCheckpoint`；会话快照落盘后主进程按它裁剪恢复日志。游标只在真正应用后推进，所以重载后从落盘快照对应的位置接着回放，已经进了快照的部分不会重放。
 
 升级前留下的恢复日志里可能有旧内核的正文增量（`delta` 项）和思考、工具、子线程、调试事件。它们照常读回、只推进序号，不投影；主进程的恢复日志校验不收窄，否则整条会话的流写入会被判坏。
 
 ## 界面层只渲染状态
 
-- `@velaros-ai/ui` 的 `MessageMarkdownBlocks.tsx` 直接渲染会话状态里的文本，不维护落后于状态的影子文本。正文的上屏粒度是 Platform 的一次文本事件。
+- `@velaros-ai/ui` 的 `MessageMarkdownBlocks.tsx` 直接渲染会话状态里的文本，不维护落后于状态的影子文本。正文与思考的上屏粒度是起搏器一帧吐出的字。
 - 刚上屏的字由 `streamTextFade.tsx` 淡入：相隔 48ms 内上屏的字并成一批、一个 span，300ms 淡完后并回普通文本；进度只由批次的上屏时刻决定（Web Animations 的绝对 `startTime`），重挂载、元素复用、StrictMode 双调用都不会从 0 重播；只动 opacity；系统开了「减少动态效果」就不淡入。流结束后多留一个淡入时长再切到静态渲染，最后一批字不会被顶成不透明。
 - Streamdown 按插件函数名缓存 unified 处理器，所有块共用一个，所以淡入的 rehype 插件（`velarStreamFadeTextPlugin`）只给文本节点标偏移、不存块状态，切分由渲染期组件从 context 读本块的计划。
 
@@ -45,7 +45,7 @@
 
 ## 约定
 
-- 正文快照过来就整段替换，现在没有逐字揭示。以后要做，只能有一个时钟：要么在应用层按快照差量逐段写进会话，要么在界面层按可见长度渲染，不能两处各排一套节奏，否则会出现「正文和下面的卡片并行打字」。
-- 起搏器每帧只放一个结构事件，预览快照比帧率快时会排队；做逐字揭示时把同一段正文的相邻快照并成一个块再放。
+- 逐字揭示只有一个时钟：起搏器。揭示在应用层做（揭示账按快照差量逐段写进会话），界面层不再按可见长度另排节奏，否则会出现「正文和下面的卡片并行打字」。同一段正文的相邻快照并进起搏器的同一个正文块，脚本卡等结构事件排在前面的字吐完之后。
+- 揭示账写进会话的每一步都是整段前缀快照，重放幂等；一个快照揭示完整才确认它的流序号，重载后从没揭示完的那条快照接着回放。揭示从会话里这个块现有的字接着吐（后台积压回放、快照恢复都绕过起搏器直接写会话），预览与思考只会变长：比现有的字短、又是它前缀的快照是过时的，不回退。
 - 淡入只能装饰已经写进会话的字：不许用 opacity 队列、延时 state 或组件里的文本副本推迟显示。
 - 需要「揭示完成」这个概念时，它等价于流结束（`!isStreaming`），不另设门控。

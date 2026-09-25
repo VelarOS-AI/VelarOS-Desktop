@@ -57,6 +57,44 @@ export function applyNoticeToSession(
   }
 }
 
+/**
+ * 这条正文或思考通知对应的块此刻在会话里的字；块还没有时返回 undefined。起搏器逐字揭示时从这里
+ * 接着吐，不把界面上已有的字再吐一遍。
+ */
+export function conversationNoticeText(
+  session: LooseOptional<ChatSession>,
+  event: ChatStreamNoticeEvent
+): LooseOptional<string> {
+  const payload = event.payload
+  if (event.kind === ConversationTextNotice && isConversationTextProjection(payload))
+    return findRunBlock(
+      session,
+      payload.runId,
+      (block) => block.type === 'text' && block.segmentId === payload.id
+    )?.text
+  if (event.kind === ConversationThinkingNotice && isConversationThinkingProjection(payload))
+    return findRunBlock(
+      session,
+      payload.runId,
+      (block) => block.type === 'thinking' && block.streamId === payload.id
+    )?.text
+  return undefined
+}
+
+function findRunBlock(
+  session: LooseOptional<ChatSession>,
+  runId: string,
+  match: (block: Block) => boolean
+): LooseOptional<TextBlock | ThinkingBlock> {
+  const message = session?.messages.find((item) => item.id === conversationRunMessageId(runId))
+  return message?.blocks.find(match) as LooseOptional<TextBlock | ThinkingBlock>
+}
+
+/** 预览与思考只会变长：比块里现有的字短、又是它前缀的快照已经过时（逐字揭示追上来之前的那一步），不回退。 */
+function isStaleSnapshot(current: string, incoming: string): boolean {
+  return incoming.length < current.length && current.startsWith(incoming)
+}
+
 /** 回合正文：preview 原位更新，accepted 转为正式正文，rejected 撤回还没接纳的预览。 */
 function applyConversationTextToSession(session: ChatSession, payload: unknown): ChatSession {
   if (!isConversationTextProjection(payload)) return session
@@ -66,6 +104,8 @@ function applyConversationTextToSession(session: ChatSession, payload: unknown):
     )
     const index = current ? blocks.indexOf(current) : -1
     if (payload.phase === 'preview' && current && !current.preview) return blocks
+    if (payload.phase === 'preview' && current && isStaleSnapshot(current.text, payload.text))
+      return blocks
     if (payload.phase === 'rejected' || !payload.text)
       return current?.preview ? blocks.filter((_, position) => position !== index) : blocks
     const next: TextBlock = {
@@ -91,7 +131,9 @@ function applyConversationThinkingToSession(session: ChatSession, payload: unkno
     )
     if (payload.phase === 'rejected' || !payload.text)
       return index < 0 ? blocks : blocks.filter((_, position) => position !== index)
-    if (index >= 0 && (blocks[index] as ThinkingBlock).text === payload.text) return blocks
+    const current = index >= 0 ? (blocks[index] as ThinkingBlock).text : undefined
+    if (current === payload.text || (current && isStaleSnapshot(current, payload.text)))
+      return blocks
     const next: ThinkingBlock = { type: 'thinking', text: payload.text, streamId: payload.id }
     return index >= 0 ? replaceAt(blocks, index, next) : [...blocks, next]
   })

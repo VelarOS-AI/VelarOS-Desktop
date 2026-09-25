@@ -13,6 +13,7 @@ import { ChatStreamProjectionCheckpoint } from '../../src/renderer/src/hooks/cha
 import { ChatStreamIngressOrder } from '../../src/renderer/src/hooks/chat/runtime/models/ChatStreamIngressOrder'
 import { createDesktopChatStreamPacer } from '../../src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
 import { replayChatStreamProjectionItem } from '../../src/renderer/src/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingEventApplicators'
+import { conversationNoticeText } from '../../src/renderer/src/hooks/chat/state/stream/chatStreamConversationState'
 import { createSession } from '../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   serializeSessionForDiskSnapshot,
@@ -93,6 +94,7 @@ function createProjection(initialSession) {
     {
       checkpointFor: () => checkpoint,
       publishCheckpoint: publish,
+      shownText: (_id, event) => conversationNoticeText(session, event),
       timers: {
         nextFrame(callback) {
           const entry = { callback, cancelled: false }
@@ -155,7 +157,12 @@ check(
     live.pacer.enqueueLiveEvent(id, 1, text('Hel'))
     live.pacer.enqueueLiveEvent(id, 2, text('Hello', 'accepted'))
     live.pacer.enqueueLiveEvent(id, 3, terminal)
-    live.frame()
+    live.frame(0)
+    const first = visibleText(live.session())
+    assert.ok(first.length < 3 && 'Hel'.startsWith(first), `正文按帧逐字揭示：${first}`)
+    assert.equal(live.checkpoint.snapshot().sequence, 0, '快照没揭示完整不能确认')
+    for (let time = 17; visibleText(live.session()) !== 'Hel' && time < 2000; time += 17)
+      live.frame(time)
     assert.equal(visibleText(live.session()), 'Hel')
     assert.equal(live.checkpoint.snapshot().sequence, 1, '入队/收到 end 不能确认未应用的事件')
     assert.deepEqual(await store.saveSession(id, serializeSessionForDiskSnapshot(live.session())), {

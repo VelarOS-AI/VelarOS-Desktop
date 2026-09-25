@@ -9,10 +9,7 @@ import type { BrowserWindow } from 'electron'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 
 import type { ChatSendRequest } from '@velaros/ipc'
-import {
-  ConversationTextNotice,
-  type ConversationTextProjection,
-} from '../../../shared/conversation/ConversationText'
+import { ConversationTextNotice } from '../../../shared/conversation/ConversationText'
 import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
 import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
 import { userFacingError } from '../../../shared/errors/UserFacingError'
@@ -26,6 +23,7 @@ import {
   questionCardId,
 } from './ConversationInteractions'
 import { ConversationScriptBoard } from './ConversationScripts'
+import { ConversationTextBoard } from './ConversationText'
 import { ConversationThinkingBoard } from './ConversationThinking'
 import { WorkspaceSession } from './WorkspaceSession'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
@@ -457,6 +455,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const thinking = new ConversationThinkingBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationThinkingNotice, payload })
     )
+    const text = new ConversationTextBoard((payload) =>
+      sink.handleEvent({ type: 'notice', kind: ConversationTextNotice, payload })
+    )
     let lastTurn: string | undefined
     let admitted = false
     let failure: unknown
@@ -511,6 +512,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           continue
         }
         thinking.flush()
+        // 正文预览节流发出；别的事件发出前先把欠的发掉，保持同一回合里正文在脚本卡前面。
+        if (event.type !== 'text') text.flush()
         if (!admitted && event.type === 'input' && event.source === 'submit') {
           signal.throwIfAborted()
           accept()
@@ -520,6 +523,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           if (lastTurn)
             await this.projectTrace(
               sink,
+              text,
               run,
               turns.get(lastTurn)!,
               lastTurn,
@@ -529,7 +533,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             )
           turns.set(event.turnId, event.runId)
           lastTurn = event.turnId
-          await this.projectTrace(sink, run, event.runId, event.turnId, delivered, scripts, false)
+          await this.projectTrace(
+            sink,
+            text,
+            run,
+            event.runId,
+            event.turnId,
+            delivered,
+            scripts,
+            false
+          )
         }
         // program 事件不带回合身份：它总属于最近开始的那个回合。
         if (event.type === 'program' && lastTurn) scripts.program(lastTurn, event)
@@ -537,7 +550,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           scripts.reject(event.turnId)
           thinking.reject(event.turnId)
         }
-        this.project(sink, run, event)
+        this.project(sink, text, run, event)
       }
       if (!admitted) {
         // Platform 给了具体原因就原样透出；没有时才用通用文案。
@@ -555,12 +568,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       thinking.flush()
       try {
         for (const [turnId, runId] of turns)
-          await this.projectTrace(sink, run, runId, turnId, delivered, scripts, true)
+          await this.projectTrace(sink, text, run, runId, turnId, delivered, scripts, true)
         scripts.settle()
         if (run.projector) {
           const previous = run.projector.snapshot()
-          this.projectText(sink, previous, run.projector.finish())
+          this.projectText(text, previous, run.projector.finish())
         }
+        text.flush()
       } catch (error) {
         failure ??= AppError.from(error)
       }
@@ -619,13 +633,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     await sink.flush()
   }
 
-  private text(sink: ConversationStreamSink, payload: ConversationTextProjection): void {
-    sink.handleEvent({ type: 'notice', kind: ConversationTextNotice, payload })
-  }
-
   /** 在请求封存、回合边界和关闭前读取追踪；观察失败不改变已发生的执行结果。 */
   private async projectTrace(
     sink: ConversationStreamSink,
+    text: ConversationTextBoard,
     run: ActiveConversationRun,
     runId: string,
     turnId: string,
@@ -654,7 +665,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         }
       }
       if (final && trace.gaps?.length)
-        this.text(sink, {
+        text.settle({
           id: `conversation:trace-gaps:${turnId}`,
           runId,
           turnId,
@@ -668,7 +679,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         error: AppError.getMessage(error),
       })
       if (final)
-        this.text(sink, {
+        text.settle({
           id: `conversation:trace-error:${turnId}`,
           runId,
           turnId,
@@ -680,6 +691,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private project(
     sink: ConversationStreamSink,
+    text: ConversationTextBoard,
     run: ActiveConversationRun,
     event: ConversationSessionEvent
   ): void {
@@ -688,7 +700,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     if (run.projector && previous) {
       const next = run.projector.applyLive(event)
       run.presentation = next.runs[event.runId]
-      this.projectText(sink, previous, next)
+      this.projectText(text, previous, next)
     }
     switch (event.type) {
       case 'input-applied':
@@ -752,7 +764,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   /** 将 Platform 展示快照映射为 Desktop 消息身份，不自行解释正文接纳或拼接增量。 */
   private projectText(
-    sink: ConversationStreamSink,
+    text: ConversationTextBoard,
     previous: ActPresentation,
     next: ActPresentation
   ): void {
@@ -764,7 +776,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         (!current.preview || current.turnId !== prior.turnId) &&
         !current.messages.some((message) => message.turnId === prior.turnId)
       )
-        this.text(sink, {
+        text.settle({
           id: `conversation:${runId}:${prior.turnId}`,
           runId,
           turnId: prior.turnId,
@@ -776,7 +788,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         current.turnId &&
         (current.preview !== prior?.preview || current.turnId !== prior?.turnId)
       )
-        this.text(sink, {
+        text.preview({
           id: `conversation:${runId}:${current.turnId}`,
           runId,
           turnId: current.turnId,
@@ -785,7 +797,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
       for (const message of current.messages) {
         if (prior?.messages.some((item) => item.turnId === message.turnId)) continue
-        this.text(sink, {
+        text.settle({
           id: `conversation:${runId}:${message.turnId}`,
           runId,
           turnId: message.turnId,

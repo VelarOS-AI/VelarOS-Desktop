@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import type { ChatStreamEvent } from '@velaros/ipc/protocol'
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty, isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
   ChatStreamPacer,
@@ -8,11 +8,17 @@ import {
   classifyChatStreamStateKind,
 } from '@velaros-ai/ui/conversation'
 
+import { getChatState } from '@hooks/chat/runtime/models/chatStore'
 import {
   chatStreamingStore,
   getChatStreamProjectionCheckpoint,
   publishChatStreamProjectionCheckpoint,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
+import {
+  ChatStreamRevealLedger,
+  type ChatStreamShownText,
+} from '@hooks/chat/runtime/models/ChatStreamRevealLedger'
+import { conversationNoticeText } from '@hooks/chat/state/stream/chatStreamConversationState'
 
 import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 
@@ -53,28 +59,38 @@ function classifyPacedEvent({ event }: PacedStreamEvent): ChatStreamPacerEventCl
   }
 }
 
-/** Desktop 的流里没有正文与思考增量：正文随 conversation-text 整段到达，起搏器只排结构事件。 */
-function rejectStreamedText(): never {
-  throw new AppError('INTERNAL', 'Desktop 聊天流不传正文增量')
+/** 思考和正文一样整段快照到达、经揭示账走正文通道，起搏器的思考通道不用。 */
+function rejectReasoningAppend(): never {
+  throw new AppError('INTERNAL', 'Desktop 聊天流的思考走正文通道逐字揭示')
 }
+
+/** 会话里某条正文或思考通知对应的块此刻的字。 */
+const readShownText: ChatStreamShownText = (sessionId, event) =>
+  conversationNoticeText(
+    getChatState().sessions.find((session) => session.id === sessionId),
+    event
+  )
 
 /**
  * 域：把包侧 `ChatStreamPacer`（屏显节奏的**唯一权威**）接到 desktop 的事件应用器上。
  *
- * 实时事件逐帧放出，同一帧里只应用一个结构事件；收尾事件等前面的积压放完再应用，
- * 已收到的 done / end 在下一轮开始前由 {@link ChatStreamPacerApi.flushImmediate} 补齐。
- * 每应用一项就推进投影游标，会话快照落盘时带上它，主进程据此裁剪恢复日志。
+ * 实时事件逐帧放出，同一帧里只应用一个结构事件；正文与思考的快照经揭示账（`ChatStreamRevealLedger`）
+ * 把长出来的字交给正文通道，按字符预算逐帧写进会话。收尾事件等前面的积压放完再应用，已收到的
+ * done / end 在下一轮开始前由 {@link ChatStreamPacerApi.flushImmediate} 补齐。每应用一项就推进投影
+ * 游标（快照揭示完整才算应用），会话快照落盘时带上它，主进程据此裁剪恢复日志。
  */
 export function createDesktopChatStreamPacer(
   { applicator, registry }: Pick<UseChatStreamPacerOptions, 'applicator' | 'registry'>,
   ports: {
     checkpointFor?: typeof getChatStreamProjectionCheckpoint
     publishCheckpoint?: typeof publishChatStreamProjectionCheckpoint
+    shownText?: ChatStreamShownText
     timers?: ConstructorParameters<typeof ChatStreamPacer>[0]['timers']
   } = {}
 ): ChatStreamPacerApi {
   const checkpointFor = ports.checkpointFor ?? getChatStreamProjectionCheckpoint
   const publishCheckpoint = ports.publishCheckpoint ?? publishChatStreamProjectionCheckpoint
+  const ledger = new ChatStreamRevealLedger(ports.shownText ?? readShownText)
 
   const pendingTerminals = new Map<string, PacedStreamEvent[]>()
   const applyPaced = (
@@ -94,6 +110,18 @@ export function createDesktopChatStreamPacer(
   }
   const applyLive = applicator.applyLive.bind(applicator)
   const applyCached = applicator.applyCached.bind(applicator)
+  // 起搏器吐出一段字：换成整段快照写进会话；流已停时（排空积压）按直写落。
+  const applyRevealed = (sessionId: string, text: string): void => {
+    const apply = registry.isSessionStreaming(sessionId) ? applyLive : applyCached
+    let completed = false
+    for (const step of ledger.take(sessionId, text.length)) {
+      apply(sessionId, step.event)
+      if (!isPresent(step.completedSequence)) continue
+      checkpointFor(sessionId).complete(step.completedSequence)
+      completed = true
+    }
+    if (completed) publishCheckpoint(sessionId)
+  }
   const pacer = new ChatStreamPacer<PacedStreamEvent>({
     timers: ports.timers ?? chatStreamingStore.timers,
     classifyEvent: classifyPacedEvent,
@@ -101,9 +129,9 @@ export function createDesktopChatStreamPacer(
     applyImmediateLiveEvent: (sessionId, paced) => applyPaced(sessionId, paced, applyLive),
     applyCachedEvent: (sessionId, paced) => applyPaced(sessionId, paced, applyCached),
     isSessionStreaming: registry.isSessionStreaming,
-    applyTextChunk: rejectStreamedText,
-    appendImmediateText: rejectStreamedText,
-    getReasoningAppendText: rejectStreamedText,
+    applyTextChunk: applyRevealed,
+    appendImmediateText: applyRevealed,
+    getReasoningAppendText: rejectReasoningAppend,
   })
 
   const flushImmediate = (sessionId: string): void => {
@@ -116,10 +144,16 @@ export function createDesktopChatStreamPacer(
   return {
     clearSession: (sessionId: string) => {
       pacer.clearSession(sessionId)
+      ledger.clear(sessionId)
       pendingTerminals.delete(sessionId)
     },
     flushImmediate,
     enqueueLiveEvent: (sessionId: string, sequence: number, event: ChatStreamEvent) => {
+      const revealed = ledger.admit(sessionId, sequence, event)
+      if (revealed) {
+        pacer.enqueueText(sessionId, sequence, revealed)
+        return
+      }
       const paced = { sequence, event }
       if (event.type === 'end' || (event.type === 'state' && event.payload.kind === 'done'))
         pendingTerminals.set(sessionId, [...(pendingTerminals.get(sessionId) ?? []), paced])
