@@ -3,8 +3,8 @@ import type { VelarHookEvent, VelarHookEventKind } from '@velaros/ipc'
 
 /** 只推送这几类"有意义的节点"事件；chat 持久化等噪声不推。 */
 const StreamRelayEventKinds = new Set(['execution.agent', 'execution.state'])
-/** 正文预览每个模型增量都会刷新一次，只刷新 idle 不逐条推；运行状态里的用量遥测同理。 */
-const StreamNoiseNoticeKinds = new Set(['conversation-text'])
+/** 正文预览与思考随模型增量反复刷新，只刷新 idle 不逐条推；运行状态里的用量遥测同理。 */
+const StreamNoiseNoticeKinds = new Set(['conversation-text', 'conversation-thinking'])
 const StreamNoiseStateKinds = new Set(['usage-telemetry', 'context-usage-estimate'])
 
 /**

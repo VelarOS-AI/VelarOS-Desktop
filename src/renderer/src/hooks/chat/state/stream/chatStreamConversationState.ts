@@ -1,4 +1,9 @@
-import type { ChatStreamNoticeEvent, ScriptExecutionBlock, TextBlock } from '@velaros/ipc/protocol'
+import type {
+  ChatStreamNoticeEvent,
+  ScriptExecutionBlock,
+  TextBlock,
+  ThinkingBlock,
+} from '@velaros/ipc/protocol'
 import { isArray, isBoolean, isEmpty, isPlainObject, isString } from '@velaros-ai/core'
 import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
 import {
@@ -10,6 +15,10 @@ import {
   ConversationTextNotice,
   isConversationTextProjection,
 } from '@shared/conversation/ConversationText'
+import {
+  ConversationThinkingNotice,
+  isConversationThinkingProjection,
+} from '@shared/conversation/ConversationThinking'
 import type { ChatMessage, ChatSession } from '@hooks/chat'
 
 import { applyConversationRequestToSession } from './chatStreamConversationContext'
@@ -21,13 +30,13 @@ const ScriptStatuses = ['writing', 'running', 'succeeded', 'failed', 'cancelled'
 const CallStatuses = ['pending', 'succeeded', 'failed', 'cancelled']
 const CallEffects = ['none', 'committed', 'partial', 'unknown']
 
-/** 一次运行的全部回合正文与脚本卡都在这一条助手消息里。 */
+/** 一次运行的全部回合思考、正文与脚本卡都在这一条助手消息里。 */
 function conversationRunMessageId(runId: string): string {
   return `conversation:run:${runId}`
 }
 
 /**
- * 产品消息写进会话：脚本卡、回合正文、封存请求。别的种类只会出现在升级前留下的恢复日志里，
+ * 产品消息写进会话：脚本卡、回合思考与正文、封存请求。别的种类只会出现在升级前留下的恢复日志里，
  * 当前运行时不再产生，重放时忽略。
  */
 export function applyNoticeToSession(
@@ -39,6 +48,8 @@ export function applyNoticeToSession(
       return applyConversationScriptToSession(session, event.payload)
     case ConversationTextNotice:
       return applyConversationTextToSession(session, event.payload)
+    case ConversationThinkingNotice:
+      return applyConversationThinkingToSession(session, event.payload)
     case ConversationRequestNotice:
       return applyConversationRequestToSession(session, event.payload)
     default:
@@ -65,6 +76,24 @@ function applyConversationTextToSession(session: ChatSession, payload: unknown):
     }
     if (payload.phase === 'preview') next.preview = true
     return current ? replaceAt(blocks, index, next) : [...blocks, next]
+  })
+}
+
+/**
+ * 回合思考：同一回合的思考整段原位替换，恢复重放幂等；这一回合的响应作废时撤掉。思考变长后旧的译文
+ * 对不上，一并去掉，结束后按需重新翻译。
+ */
+function applyConversationThinkingToSession(session: ChatSession, payload: unknown): ChatSession {
+  if (!isConversationThinkingProjection(payload)) return session
+  return updateRunMessage(session, payload.runId, (blocks) => {
+    const index = blocks.findIndex(
+      (block) => block.type === 'thinking' && block.streamId === payload.id
+    )
+    if (payload.phase === 'rejected' || !payload.text)
+      return index < 0 ? blocks : blocks.filter((_, position) => position !== index)
+    if (index >= 0 && (blocks[index] as ThinkingBlock).text === payload.text) return blocks
+    const next: ThinkingBlock = { type: 'thinking', text: payload.text, streamId: payload.id }
+    return index >= 0 ? replaceAt(blocks, index, next) : [...blocks, next]
   })
 }
 

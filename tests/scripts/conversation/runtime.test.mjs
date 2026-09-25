@@ -319,6 +319,52 @@ test('rejected protocol previews are withdrawn before a repaired answer is commi
   assert(accepted[0].payload.text.includes('accepted answer'))
 })
 
+test('reasoning becomes one thinking segment per turn ahead of its text; a rejected turn withdraws it', async (t) => {
+  let trailing
+  const f = await fixture(t, async function* (input, _signal, call) {
+    yield { type: 'reasoning', text: call === 1 ? '先想一下' : '看过目录' }
+    yield { type: 'reasoning', text: call === 1 ? '，再回答' : '，可以回答' }
+    if (call === 2) {
+      // 后面暂时没有别的事件：节流欠下的那一段按时发出，不等正文
+      await pause(400)
+      trailing = f.events.filter((event) => event.kind === 'conversation-thinking').at(-1)
+    }
+    yield {
+      type: 'text',
+      text: call === 1 ? 'invalid response with no decision' : done(input, '回答'),
+    }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-4)))
+  const thinking = f.events.filter((event) => event.kind === 'conversation-thinking')
+  const [rejectedTurn, acceptedTurn] = [...new Set(thinking.map((event) => event.payload.turnId))]
+  const ofTurn = (turnId) => thinking.filter((event) => event.payload.turnId === turnId)
+  assert.deepEqual(
+    ofTurn(rejectedTurn).map((event) => [event.payload.phase, event.payload.text]),
+    [
+      ['update', '先想一下'],
+      ['update', '先想一下，再回答'],
+      ['rejected', ''],
+    ]
+  )
+  assert.deepEqual(trailing?.payload, {
+    id: `conversation:thinking:${trailing?.payload.runId}:${acceptedTurn}`,
+    runId: trailing?.payload.runId,
+    turnId: acceptedTurn,
+    phase: 'update',
+    text: '看过目录，可以回答',
+  })
+  assert.equal(ofTurn(acceptedTurn).at(-1).payload.text, '看过目录，可以回答')
+  const firstText = f.events.findIndex(
+    (event) => event.kind === 'conversation-text' && event.payload.turnId === acceptedTurn
+  )
+  assert(f.events.indexOf(ofTurn(acceptedTurn)[0]) < firstText, 'thinking comes before the text')
+  assert(!JSON.stringify(f.frames.at(-1)).includes('先想一下'), 'thinking never enters the context')
+})
+
 test('cancel interrupts model generation, waits for cleanup, and releases the session', async (t) => {
   const f = await fixture(t, async function* (_input, signal) {
     await new Promise((resolve) => {
@@ -1629,6 +1675,7 @@ test('conversation configuration reads current settings and preserves selected m
     read: () => ({
       chat: { provider: 'chosen', model: `model-${version}` },
       system: {
+        thinkingDepth: 'deep',
         advancedRuntime: {
           workspaceSandboxEnabled: version === 1,
           permissionConfirmationMode: version === 1 ? 'standard-open' : 'ask-every-time',
@@ -1664,6 +1711,7 @@ test('conversation configuration reads current settings and preserves selected m
   assert.equal(first.model.id, 'chosen/model-1')
   assert.equal(second.model.id, 'chosen/explicit')
   assert.equal(resolvedSelections[0].reasoningLevel, 'high')
+  assert.equal(resolvedSelections[0].thinkingDepth, 'deep')
   assert.deepEqual(providerCalls[1].options.runtimeContext, {
     source: 'desktop',
     sessionId: 'second',

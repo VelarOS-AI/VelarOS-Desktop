@@ -14,6 +14,7 @@ import {
   type ConversationTextProjection,
 } from '../../../shared/conversation/ConversationText'
 import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
+import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
 import { userFacingError } from '../../../shared/errors/UserFacingError'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
@@ -25,6 +26,7 @@ import {
   questionCardId,
 } from './ConversationInteractions'
 import { ConversationScriptBoard } from './ConversationScripts'
+import { ConversationThinkingBoard } from './ConversationThinking'
 import { WorkspaceSession } from './WorkspaceSession'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import {
@@ -449,9 +451,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const scripts = new ConversationScriptBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationScriptNotice, payload })
     )
+    const thinking = new ConversationThinkingBoard((payload) =>
+      sink.handleEvent({ type: 'notice', kind: ConversationThinkingNotice, payload })
+    )
     let lastTurn: string | undefined
     let admitted = false
     let failure: unknown
+    // 运行报过、之后没有回合再被接纳的错误。Platform 的协议修复、用量暂停也发 error 事件，展示投影的
+    // failure 一直留着最近那条；修复后接纳了回合就不再算失败。
+    let unresolvedError: string | undefined
     try {
       // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
@@ -496,6 +504,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const submitOptions: { goal?: string } = {}
       if (request.executionModes?.includes('goal') && input.text) submitOptions.goal = input.text
       for await (const event of session.submit(input, signal, submitOptions)) {
+        // 思考和 program 一样不带回合身份，总属于最近开始的那个回合；它只作展示，节流后成段发出。
+        if (event.type === 'reasoning') {
+          if (lastTurn) thinking.append(lastTurn, event.runId, event.text)
+          continue
+        }
+        thinking.flush()
         if (!admitted && event.type === 'input' && event.source === 'submit') {
           signal.throwIfAborted()
           accept()
@@ -518,12 +532,17 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         }
         // program 事件不带回合身份：它总属于最近开始的那个回合。
         if (event.type === 'program' && lastTurn) scripts.program(lastTurn, event)
-        if (event.type === 'rejected') scripts.reject(event.turnId)
+        if (event.type === 'rejected') {
+          scripts.reject(event.turnId)
+          thinking.reject(event.turnId)
+        }
+        if (event.type === 'error') unresolvedError = event.message
+        if (event.type === 'accepted') unresolvedError = undefined
         this.project(sink, run, event)
       }
       if (!admitted) {
         // Platform 给了具体原因就原样透出；没有时才用通用文案。
-        const reason = run.presentation?.failure
+        const reason = unresolvedError
         throw reason
           ? new AppError('VALIDATION', reason)
           : userFacingError('VALIDATION', '会话未接纳本次输入。', {
@@ -534,6 +553,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       // 错误统一留到资源关闭后通过同一流发出终态。
       failure = AppError.from(error)
     } finally {
+      thinking.flush()
       try {
         for (const [turnId, runId] of turns)
           await this.projectTrace(sink, run, runId, turnId, delivered, scripts, true)
@@ -556,12 +576,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const status = run.presentation?.status
     if (
       failure ||
-      run.presentation?.failure ||
+      unresolvedError ||
       status === 'failed' ||
       status === 'context_blocked' ||
       status === 'needs_reconcile'
     ) {
-      const reason = failure ?? run.presentation?.failure
+      const reason = failure ?? unresolvedError
       // 没有具体原因时不把状态名当文案给用户
       const message = reason
         ? AppError.getMessage(reason)

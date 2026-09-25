@@ -39,6 +39,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/ConversationScript.ts',
   // 主进程与调试面共用的封存请求 notice，正文投影来自 Platform。
   'conversation/ConversationRequest.ts',
+  // 模型思考摘要按回合投影到已有聊天流的私有 notice，思考本身来自 Platform 的 reasoning 事件。
+  'conversation/ConversationThinking.ts',
   'constants/config.ts',
   'constants/storage.ts',
   'constants/toolRendering.ts',
