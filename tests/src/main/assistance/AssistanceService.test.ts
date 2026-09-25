@@ -29,7 +29,6 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
   }
   const config: any = {
     systemConfig: {
-      thinkingDepth: 'balanced',
       auxiliaryModels: Object.fromEntries(
         ['thinkingTranslation', 'chatSuggestions'].map((id) => [
           id,
@@ -54,7 +53,7 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
   return { service, runtime, requests, config, selections, contexts }
 }
 
-void test('uses the configured auxiliary model, depth and session context', async () => {
+void test('uses the configured auxiliary model at the low reasoning level with the session context', async () => {
   const { service, requests, selections, contexts } = fixture()
   requests.collectTextStream = async (input) => {
     assert.match(String(input.system), /Translate the input into English/u)
@@ -64,11 +63,7 @@ void test('uses the configured auxiliary model, depth and session context', asyn
     return ' translated '
   }
   assert.deepEqual(
-    await service.translateThinking({
-      ...request,
-      thinkingDepth: 'deep',
-      model: 'ignored-selection',
-    }),
+    await service.translateThinking({ ...request, model: 'ignored-selection' }),
     { text: 'translated' }
   )
   assert.deepEqual(selections, [
@@ -77,7 +72,7 @@ void test('uses the configured auxiliary model, depth and session context', asyn
       model: 'configured-model',
       apiKey: 'configured-key',
       baseURL: '',
-      thinkingDepth: 'deep',
+      reasoningLevel: 'low',
     },
   ])
   assert.deepEqual(contexts, [

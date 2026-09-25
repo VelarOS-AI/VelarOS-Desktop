@@ -84,10 +84,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     setPrimaryColor,
   }
   const appConfigValue: AppConfigContextValue = {
-    execution: {
-      defaultRunStrategy: runtimeConfig.thinkingDepth,
-      setDefaultRunStrategy: appConfigActions.setDefaultRunStrategy,
-    },
     projectDiscovery: {
       config: projectConfig.discovery,
       setConfig: appConfigActions.setProjectDiscoveryConfig,

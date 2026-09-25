@@ -2,7 +2,6 @@ import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 import { isBlank, isEmpty, isObject, isString, Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
-import { DefaultSystemConfig } from '@shared/constants/config'
 import { rendererIpc } from '@/ipc'
 import { getChatState } from '../../runtime/models/chatStore'
 import { captureChatStreamRecoveryPendingState } from '../../runtime/models/chatStreamingStore'
@@ -144,9 +143,7 @@ function isFlatWorkspaceSessionRecord(value: unknown): boolean {
   return isString(record.id) && !isBlank(record.id.trim())
 }
 
-export async function loadStartupSessionFromDisk(
-  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
-): Promise<Nullable<RestoredStartupChatDiskState>> {
+export async function loadStartupSessionFromDisk(): Promise<Nullable<RestoredStartupChatDiskState>> {
   try {
     markChatStartup('chat-startup-session:request')
     const result = await rendererIpc.chat.loadStartupSessionState()
@@ -172,9 +169,7 @@ export async function loadStartupSessionFromDisk(
   }
 }
 
-export async function loadAllSessionsFromDisk(
-  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
-): Promise<Nullable<RestoredChatDiskState>> {
+export async function loadAllSessionsFromDisk(): Promise<Nullable<RestoredChatDiskState>> {
   try {
     markChatStartup('chat-all-sessions:request')
     const result = await rendererIpc.chat.loadAllSessionStates()

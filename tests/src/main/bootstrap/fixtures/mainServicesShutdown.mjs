@@ -86,7 +86,6 @@ const assistance = new AssistanceService({
   assertAccess: () => sessionAccess.assertAuthenticated(),
   config: {
     systemConfig: {
-      thinkingDepth: 'balanced',
       auxiliaryModels: {
         thinkingTranslation: { enabled: true, provider: 'openai', model: 'test' },
       },

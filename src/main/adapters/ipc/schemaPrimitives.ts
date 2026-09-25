@@ -1,4 +1,3 @@
-import { ThinkingDepthValues } from '@velaros/ipc/protocol'
 import { z } from 'zod'
 import type { IpcRequestArgsSchema } from './types'
 
@@ -7,7 +6,6 @@ export const LooseRecordSchema = z.looseObject({})
 export const RequiredStringSchema = z.string().min(1)
 export const OptionalStringSchema = z.string().nullish()
 export const OptionalNumberSchema = z.number().finite().nullish()
-export const ThinkingDepthSchema = z.enum(ThinkingDepthValues)
 export const SessionRequestSchema = z.looseObject({
   sessionId: RequiredStringSchema,
 })

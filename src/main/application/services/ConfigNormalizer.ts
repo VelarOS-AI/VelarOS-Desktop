@@ -1,7 +1,6 @@
 import { modelCatalog } from '@velaros-ai/model/catalog'
-import { assertThinkingDepth } from '@velaros/ipc/protocol'
 
-import { isBlank, isBoolean, isNotUndefined, isString } from '@velaros-ai/core'
+import { isBlank, isBoolean, isString } from '@velaros-ai/core'
 import {
   type AgentProviderRuntimeConfig,
   type ChatProviderId,
@@ -147,9 +146,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     persistedDynamicProviderIds: ReadonlySet<string>
   ): SystemConfig {
     return {
-      thinkingDepth: isNotUndefined(input?.thinkingDepth)
-        ? assertThinkingDepth(input.thinkingDepth, 'system.thinkingDepth')
-        : DefaultSystemConfig.thinkingDepth,
       providerRuntimeConfigs: this.normalizeProviderRuntimeConfigs(
         input?.providerRuntimeConfigs ?? [],
         chatConfig,

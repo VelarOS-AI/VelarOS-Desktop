@@ -44,7 +44,6 @@ import {
   resolveStoredWorkspaceSpaceKind,
   type WorkspaceSpaceKind,
 } from '@shared/capabilities/DesktopCapabilityScopes'
-import { DefaultSystemConfig } from '@shared/constants/config'
 import {
   withSettledScripts,
   withoutConversationPreviews,
@@ -108,9 +107,7 @@ export function sortSessions(sessions: ChatSession[]): ChatSession[] {
 }
 
 /** 启动时同步返回空初始状态；真正的数据由 loadAllSessionsFromDisk 异步填充。 */
-export function createInitialState(
-  _defaultRunStrategy = DefaultSystemConfig.thinkingDepth
-): ChatState {
+export function createInitialState(): ChatState {
   // 空起步：无会话时右侧由占位页承载（带「新建会话」按钮），不再自动补建一段对话。
   return { folders: [], sessions: [], activeFolderId: '' }
 }

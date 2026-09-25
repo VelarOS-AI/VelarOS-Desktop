@@ -1,12 +1,7 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
-import {
-  RequiredStringSchema,
-  single,
-  ThinkingDepthSchema,
-  withSession,
-} from '../../adapters/ipc/schemaPrimitives'
+import { RequiredStringSchema, single, withSession } from '../../adapters/ipc/schemaPrimitives'
 
 import { z } from 'zod'
 import type { ChatGenerateSuggestionsRequest, ChatGenerateSuggestionsResponse } from '@velaros/ipc'
@@ -104,7 +99,6 @@ export const ChatGenerateSuggestionsRequestSchema = withSession({
   transcript: z.string().max(60_000).optional(),
   provider: z.string().max(120).optional(),
   model: z.string().max(300).optional(),
-  thinkingDepth: ThinkingDepthSchema.optional(),
 })
 
 export const AssistanceIpcRequestArgSchemas = {
@@ -114,7 +108,6 @@ export const AssistanceIpcRequestArgSchemas = {
       blockIndex: z.number().int().nonnegative(),
       text: z.string(),
       locale: z.enum(['zh-CN', 'en-US']),
-      thinkingDepth: ThinkingDepthSchema.optional(),
     })
   ),
   [IpcChannel.Chat_GenerateSuggestions]: single(ChatGenerateSuggestionsRequestSchema),

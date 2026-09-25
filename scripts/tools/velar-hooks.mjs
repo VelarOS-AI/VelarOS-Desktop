@@ -81,7 +81,7 @@ Usage:
   不再回 ok:true 造一条永远不起跑的会话；放行时返回体带 space + spaceAvailability。
 
 发送配置（send，等价 UI composer 的选择，省略则用上下文默认）:
-  --reasoning off|low|medium|high|ultra   思考力度 5 档
+  --reasoning low|medium|high|ultra   思考力度 4 档
   --model ID                              指定模型
   --provider ID                           指定 provider
   --goal-mode / --no-goal-mode            目标模式开关（写成执行模式；省略则沿用会话当前模式）
@@ -225,7 +225,6 @@ function optionalBooleanFlag(flags, name) {
 function buildSendConfig(flags) {
   const config = {}
   const reasoningLevel = validateHookChoiceFlag(flags, 'reasoning', [
-    'off',
     'low',
     'medium',
     'high',

@@ -41,7 +41,6 @@ export const DefaultChatConfig: ChatConfig = {
 }
 
 export const DefaultSystemConfig: SystemConfig = {
-  thinkingDepth: 'balanced',
   providerRuntimeConfigs: createDesktopDefaultProviderRuntimeConfigs(),
   openRouter: { useFreeModelsForDebug: false },
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),

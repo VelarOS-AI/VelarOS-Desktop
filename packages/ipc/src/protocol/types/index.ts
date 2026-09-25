@@ -26,7 +26,6 @@ import type {
   ExecutionTaskRecord,
 } from './execution'
 import type { AgentRoleId, AppLocale } from './system'
-import type { ThinkingDepth } from './team'
 import type {
   CapabilityAutoApprovalNoticeBlock,
   CapabilityScopeId,
@@ -370,7 +369,6 @@ export interface ChatTranslateThinkingRequest {
   locale: AppLocale
   provider?: string
   model?: string
-  thinkingDepth?: ThinkingDepth
 }
 
 export interface ChatTranslateThinkingResponse {
@@ -400,7 +398,6 @@ export interface ChatGenerateSuggestionsRequest {
   transcript?: string
   provider?: string
   model?: string
-  thinkingDepth?: ThinkingDepth
 }
 
 export interface ChatGenerateSuggestionsResponse {

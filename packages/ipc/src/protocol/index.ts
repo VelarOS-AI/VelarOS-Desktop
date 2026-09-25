@@ -1,5 +1,4 @@
 export * from './constants/executionModes'
-export * from './constants/typedFieldAsserts'
 export * from './types'
 
 // 产品聊天流协议：终态判定、运行状态物化，以及渲染进程的流消费

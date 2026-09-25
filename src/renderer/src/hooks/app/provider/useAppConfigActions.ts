@@ -1,5 +1,4 @@
 import { useCallback } from 'react'
-import type { ThinkingDepth } from '@velaros/ipc/protocol'
 import { isBoolean, isNumber, isPresent } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 import type {
@@ -33,7 +32,6 @@ interface UseAppConfigActionsOptions {
 }
 
 interface UseAppConfigActionsReturn {
-  setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAuxiliaryModelEnabled: (
     taskId: AuxiliaryModelTaskId,
     enabled: boolean
@@ -58,15 +56,6 @@ export function useAppConfigActions({
   persistProjectConfig,
   persistBrowserConfig,
 }: UseAppConfigActionsOptions): UseAppConfigActionsReturn {
-  const setDefaultRunStrategy = useCallback(
-    async (defaultRunStrategy: ThinkingDepth): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        thinkingDepth: defaultRunStrategy,
-      })),
-    [persistConfig]
-  )
-
   /** 辅助任务开关的唯一写路径。 */
   const setAuxiliaryModelEnabled = useCallback(
     async (taskId: AuxiliaryModelTaskId, enabled: boolean): Promise<Result<void>> =>
@@ -211,7 +200,6 @@ export function useAppConfigActions({
   )
 
   return {
-    setDefaultRunStrategy,
     setAuxiliaryModelEnabled,
     setGitConfig,
     setProjectDiscoveryConfig,

@@ -111,11 +111,10 @@ function useCurrentChatSessionShell(): {
 
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
-  const { execution, modelProvider } = useAppConfig()
-  const defaultRunStrategy = execution.defaultRunStrategy
+  const { modelProvider } = useAppConfig()
   const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
 
-  const isDiskSessionHydrated = useChatDiskHydrateEffect(defaultRunStrategy)
+  const isDiskSessionHydrated = useChatDiskHydrateEffect()
 
   const ensureSessionWorkspacePayloadsHydrated = useEnsureSessionWorkspacePayloadsHydrated()
 
@@ -168,7 +167,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     ensureSessionWorkspacePayloadsHydrated,
   })
 
-  const translateThinkingBlock = useChatThinkingTranslation({ locale, defaultRunStrategy })
+  const translateThinkingBlock = useChatThinkingTranslation({ locale })
 
   const sessionActions = useChatSessionActions({
     locale,

@@ -32,9 +32,8 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
     signal.throwIfAborted()
     const { chat, system } = this.options.read()
     const selected = this.options.selectModel(chat, system, request)
-    // 思考深度是设置里的基线，思考力度是这次输入框选的档，两个都交给模型解析。
     const resolved = await this.options.modelResolver.resolve(
-      { ...selected, thinkingDepth: system.thinkingDepth, reasoningLevel: request.reasoningLevel },
+      { ...selected, reasoningLevel: request.reasoningLevel },
       system,
       signal
     )

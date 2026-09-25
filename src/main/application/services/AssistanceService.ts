@@ -4,7 +4,6 @@ import {
   type ModelRequestClientApi,
   type ModelRequestLanguageModel,
   type ModelRequestOptions,
-  type ThinkingDepth,
 } from '@velaros-ai/model'
 import { isBlank, truncate } from '@velaros-ai/core'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
@@ -86,7 +85,6 @@ export class AssistanceService implements AssistanceServiceApi {
     const translatedText = await this.runAuxiliaryTask({
       taskId: 'thinkingTranslation',
       sessionId: payload.sessionId,
-      thinkingDepth: payload.thinkingDepth,
       timeoutMs: this.thinkingTranslationTimeoutMs,
       label: 'chat.thinkingTranslation',
       timeoutMessage: '思考过程翻译请求超时。',
@@ -152,7 +150,6 @@ export class AssistanceService implements AssistanceServiceApi {
     const draftSet = await this.runAuxiliaryTask({
       taskId: 'chatSuggestions',
       sessionId: payload.sessionId,
-      thinkingDepth: payload.thinkingDepth,
       timeoutMs: ChatSuggestionsTimeoutMs,
       label: `chat.suggestions.${payload.phase}`,
       timeoutMessage: '聊天建议生成请求超时。',
@@ -210,7 +207,6 @@ export class AssistanceService implements AssistanceServiceApi {
   private async runAuxiliaryTask<T>(input: {
     taskId: AuxiliaryModelTaskId
     sessionId: string
-    thinkingDepth?: ThinkingDepth
     timeoutMs: number
     label: string
     timeoutMessage: string
@@ -244,7 +240,6 @@ export class AssistanceService implements AssistanceServiceApi {
               systemConfig,
               modelResolver: this.options.modelResolver,
               providerCollection: this.options.config.modelProviders,
-              thinkingDepth: input.thinkingDepth ?? systemConfig.thinkingDepth,
               signal: abortSignal,
             })
             abortSignal.throwIfAborted()

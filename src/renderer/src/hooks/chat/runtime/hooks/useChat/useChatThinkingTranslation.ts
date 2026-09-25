@@ -2,7 +2,7 @@
  * 思考过程翻译控制器（从 useChat Provider 拆出）：
  * 点击语义解析（显示原文/缓存/发起翻译）→ IPC 翻译 → 写回块级翻译字段并持久化。
  */
-import type { AppLocale, ThinkingBlock, ThinkingDepth } from '@velaros/ipc/protocol'
+import type { AppLocale, ThinkingBlock } from '@velaros/ipc/protocol'
 import { isBlank } from '@velaros-ai/core'
 import { resolveThinkingTranslationClick } from '@velaros-ai/ui/conversation'
 
@@ -37,16 +37,8 @@ function updateThinkingBlockInSession(
   }
 }
 
-function deriveSessionRunStrategy(
-  _session: ChatSession,
-  defaultRunStrategy: ThinkingDepth
-): ThinkingDepth {
-  return defaultRunStrategy
-}
-
 interface UseChatThinkingTranslationOptions {
   locale: AppLocale
-  defaultRunStrategy: ThinkingDepth
 }
 
 type TranslateThinkingBlockAction = (request: {
@@ -57,7 +49,6 @@ type TranslateThinkingBlockAction = (request: {
 
 export function useChatThinkingTranslation({
   locale,
-  defaultRunStrategy,
 }: UseChatThinkingTranslationOptions): TranslateThinkingBlockAction {
   return useMemoizedFn(
     async ({
@@ -111,7 +102,6 @@ export function useChatThinkingTranslation({
         blockIndex,
         text: clickResolution.sourceText,
         locale,
-        thinkingDepth: deriveSessionRunStrategy(session, defaultRunStrategy),
       }
       if (session.selectedProvider) {
         translationRequest.provider = session.selectedProvider

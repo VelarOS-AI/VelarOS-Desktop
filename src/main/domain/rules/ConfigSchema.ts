@@ -133,9 +133,6 @@ const PersistedChatConfigSchema = z.object({
 
 /** 系统配置持久化 schema；未知字段由归一化器过滤。 */
 const PersistedSystemConfigSchema = z.looseObject({
-  thinkingDepth: z.enum(['fast', 'balanced', 'deep']).optional(),
-  // WS2 阶段 C 会话账本读路径开关；宽容：非法值（含已删的旧档 authoritative）落 undefined 由
-  // Normalizer 回落 verify，不卡配置加载。
   providerRuntimeConfigs: z.array(PersistedProviderRuntimeConfigSchema).optional(),
   openRouter: PersistedOpenRouterRoutingConfigSchema.optional(),
   auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),

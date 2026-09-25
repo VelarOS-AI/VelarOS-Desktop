@@ -1,4 +1,4 @@
-import type { AppLocale, ThinkingDepth } from '@velaros/ipc/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   AgentProviderRuntimeConfig,
@@ -23,11 +23,6 @@ export interface RendererPreferencesContextValue {
   setDebugFeaturesEnabled: (enabled: boolean) => Promise<void>
   setShowTranslationKeys: (enabled: boolean) => Promise<void>
   setPrimaryColor: (color: string) => Promise<void>
-}
-
-interface AppConfigExecutionContextValue {
-  defaultRunStrategy: ThinkingDepth
-  setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
 }
 
 interface AppConfigProjectDiscoveryContextValue {
@@ -74,7 +69,6 @@ interface AppConfigBrowserContextValue {
 }
 
 export interface AppConfigContextValue {
-  execution: AppConfigExecutionContextValue
   projectDiscovery: AppConfigProjectDiscoveryContextValue
   git: AppConfigGitContextValue
   modelProvider: AppConfigModelProviderContextValue

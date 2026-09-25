@@ -51,7 +51,6 @@ function createSuggestionOwner(
   const config: any = {
     chatConfig: { provider: 'openai', model: 'fixture-model', apiKey: '', baseURL: '' },
     systemConfig: {
-      thinkingDepth: 'balanced',
       auxiliaryModels: {
         chatSuggestions: {
           enabled,

@@ -1,9 +1,5 @@
 import { userFacingError } from '@shared/errors/UserFacingError'
-import type {
-  AgentModelResolverApi,
-  ModelProviderCollectionApi,
-  ThinkingDepth,
-} from '@velaros-ai/model'
+import type { AgentModelResolverApi, ModelProviderCollectionApi } from '@velaros-ai/model'
 
 import type { AuxiliaryModelTaskId } from '@velaros/ipc'
 import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
@@ -17,7 +13,6 @@ interface ResolveAuxiliaryModelRuntimeInput {
   modelResolver: AgentModelResolverApi
   providerCollection: ModelProviderCollectionApi
   signal?: AbortSignal
-  thinkingDepth?: LooseOptional<ThinkingDepth>
 }
 
 /** 辅助任务同时满足明确模型配置与功能开关时才执行。 */
@@ -35,7 +30,6 @@ function resolveAuxiliaryModelRuntime({
   systemConfig,
   modelResolver,
   providerCollection,
-  thinkingDepth,
   signal,
 }: ResolveAuxiliaryModelRuntimeInput): Promise<ResolvedAuxiliaryModelRuntime> {
   const selection = systemConfig.auxiliaryModels[taskId]
@@ -58,7 +52,8 @@ function resolveAuxiliaryModelRuntime({
       model: selection.model,
       apiKey: providerRuntime.apiKey,
       baseURL: providerRuntime.baseURL,
-      thinkingDepth,
+      // 辅助任务都是轻活（翻译思考、生成建议），按低档思考力度跑。
+      reasoningLevel: 'low',
     },
     systemConfig,
     signal

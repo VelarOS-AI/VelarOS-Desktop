@@ -1675,7 +1675,6 @@ test('conversation configuration reads current settings and preserves selected m
     read: () => ({
       chat: { provider: 'chosen', model: `model-${version}` },
       system: {
-        thinkingDepth: 'deep',
         advancedRuntime: {
           workspaceSandboxEnabled: version === 1,
           permissionConfirmationMode: version === 1 ? 'standard-open' : 'ask-every-time',
@@ -1711,7 +1710,6 @@ test('conversation configuration reads current settings and preserves selected m
   assert.equal(first.model.id, 'chosen/model-1')
   assert.equal(second.model.id, 'chosen/explicit')
   assert.equal(resolvedSelections[0].reasoningLevel, 'high')
-  assert.equal(resolvedSelections[0].thinkingDepth, 'deep')
   assert.deepEqual(providerCalls[1].options.runtimeContext, {
     source: 'desktop',
     sessionId: 'second',

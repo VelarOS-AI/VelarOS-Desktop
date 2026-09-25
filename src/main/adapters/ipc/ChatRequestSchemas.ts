@@ -2,6 +2,7 @@ import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import type { IpcRequestArgsSchema } from './types'
 import { z } from 'zod'
 import { isBlank } from '@velaros-ai/core'
+import { ReasoningLevels } from '@velaros-ai/model/contracts'
 import {
   LooseRecordSchema,
   OptionalStringSchema,
@@ -20,6 +21,7 @@ export const ChatSendRequestSchema = z
   .looseObject({
     sessionId: RequiredStringSchema,
     hookSubmission: HookTaskSubmissionSchema.optional(),
+    reasoningLevel: z.enum(ReasoningLevels).optional(),
     message: z.looseObject({
       messageId: z.string().optional(),
       role: z.literal('user'),

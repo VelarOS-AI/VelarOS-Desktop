@@ -1,5 +1,4 @@
-export type ThinkingDepth = 'fast' | 'balanced' | 'deep'
-export type ReasoningLevel = 'off' | 'low' | 'medium' | 'high' | 'ultra'
+export type ReasoningLevel = 'low' | 'medium' | 'high' | 'ultra'
 
 /** Product-owned execution phase and worker identifiers. */
 export type TeamExecutionPhase = string

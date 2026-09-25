@@ -197,7 +197,7 @@ test('normalizing disk writes cannot re-enable a selected but unavailable provid
   assert.equal(service.systemConfig.providerRuntimeConfigs.find(
     ({ provider }) => provider === InjectedProviderId
   )?.enabled, false)
-  service.systemConfig = { ...service.systemConfig, thinkingDepth: 'deep' }
+  service.systemConfig = { ...service.systemConfig, memory: { enabled: false } }
   assert.equal(store.store.system.providerRuntimeConfigs.find(
     ({ provider }) => provider === InjectedProviderId
   )?.enabled, false)
@@ -211,12 +211,12 @@ test('one broken settings subscriber does not prevent the next subscriber from u
   })
   const changes: string[] = []
   service.onSystemConfigChanged((previous, next) => {
-    changes.push(`${previous.thinkingDepth}:${next.thinkingDepth}`)
+    changes.push(`${previous.memory.enabled}:${next.memory.enabled}`)
   })
   assert.doesNotThrow(() => {
-    service.systemConfig = { ...service.systemConfig, thinkingDepth: 'deep' }
+    service.systemConfig = { ...service.systemConfig, memory: { enabled: false } }
   })
-  assert.deepEqual(changes, ['balanced:deep'])
-  assert.equal(store.value.system.thinkingDepth, 'deep')
+  assert.deepEqual(changes, ['true:false'])
+  assert.equal(store.value.system.memory.enabled, false)
   assert.throws(() => service.getConfigByKeyPublic('__proto__'))
 })

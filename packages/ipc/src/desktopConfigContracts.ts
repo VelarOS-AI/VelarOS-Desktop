@@ -6,7 +6,6 @@ import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   OpenRouterRoutingConfig,
-  ThinkingDepth,
 } from '@velaros-ai/model/contracts'
 
 export interface ChatConfig {
@@ -89,7 +88,6 @@ export interface McpServerConfig {
   autoApprove: boolean | string[]
 }
 export interface SystemConfig {
-  thinkingDepth: ThinkingDepth
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   auxiliaryModels: AuxiliaryModelConfigs

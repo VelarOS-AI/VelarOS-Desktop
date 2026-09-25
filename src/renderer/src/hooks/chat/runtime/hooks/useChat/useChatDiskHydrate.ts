@@ -1,5 +1,4 @@
 import { useEffect } from 'react'
-import type { ThinkingDepth } from '@velaros/ipc/protocol'
 import { Log } from '@velaros-ai/core'
 
 import {
@@ -23,7 +22,7 @@ function markChatStartup(name: string): void {
   globalThis.performance?.mark(`velaros:${name}`)
 }
 
-export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boolean {
+export function useChatDiskHydrateEffect(): boolean {
   // 水合标记放 store：HMR 重挂载后不重复触发磁盘加载，依赖它的副作用也能拿到一致值。
   const isHydrated = useChatStore((state) => state.diskSessionHydrated)
   const {
@@ -44,7 +43,7 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
       // folder 注册表是 folder 元数据唯一落盘真值；缺失时 restore 内部回退成员分组兜底。
       const registry = await loadFolderRegistryFromDisk()
       markChatStartup('chat-folder-registry:loaded')
-      const startupState = await loadStartupSessionFromDisk(defaultRunStrategy)
+      const startupState = await loadStartupSessionFromDisk()
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (startupState) {
@@ -61,7 +60,7 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
         markChatStartup('chat-startup-session:committed-to-store')
       }
 
-      const diskState = await loadAllSessionsFromDisk(defaultRunStrategy)
+      const diskState = await loadAllSessionsFromDisk()
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (!diskState) {
@@ -105,7 +104,6 @@ export function useChatDiskHydrateEffect(defaultRunStrategy: ThinkingDepth): boo
   }, [
     abandonDiskSessionHydrate,
     completeDiskSessionHydrateIfActive,
-    defaultRunStrategy,
     isDiskSessionHydrateGenerationActive,
     isHydrated,
     startDiskSessionHydrate,
