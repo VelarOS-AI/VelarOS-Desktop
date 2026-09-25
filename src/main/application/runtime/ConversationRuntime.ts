@@ -407,10 +407,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   ): ReturnType<SessionExecutionPort['submit']> {
     if (this.closing || this.cancelling || this.deleting.has(request.sessionId))
       throw userFacingError('VALIDATION', '会话正在关闭。', { key: 'errors.conversation.closing' })
-    if (this.controlOperations.has(request.sessionId))
-      throw userFacingError('UNAVAILABLE', '工作笔记正在读取或保存，请稍后重试。', {
-        key: 'errors.conversation.notesBusy',
-      })
     if (this.active.has(request.sessionId))
       throw userFacingError('VALIDATION', '当前会话正在运行，请追加引导或先停止。', {
         key: 'errors.conversation.alreadyRunning',
@@ -474,6 +470,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     let admitted = false
     let failure: unknown
     try {
+      // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
+      // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
+      await Promise.allSettled([this.controlOperations.get(request.sessionId)])
       signal.throwIfAborted()
       run.projector = createActEventProjector()
       run.locale = request.locale

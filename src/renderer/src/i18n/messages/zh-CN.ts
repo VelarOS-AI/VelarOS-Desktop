@@ -992,7 +992,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       goalChanged: '目标已变化，请刷新后重试。',
       goalPreparing: '会话正在准备，请稍后再操作目标。',
       noNotes: '当前会话尚无工作笔记。',
-      notesBusy: '工作笔记正在读取或保存，请稍后重试。',
       notesBusyRunning: '当前会话正在运行，请在本轮结束后查看或整理工作笔记。',
     },
     browserWorkspace: {

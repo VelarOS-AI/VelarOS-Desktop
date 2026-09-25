@@ -1103,12 +1103,11 @@ test(
 )
 
 test(
-  'notebook operations serialize with send, close and deletion',
+  'a send that arrives while notes are being read waits for the read; deletion and close wait too',
   { timeout: 30000 },
   async (t) => {
-    let entered = false,
+    let entered = 0,
       release
-    const held = new Promise((resolve) => (release = resolve))
     const f = await fixture(
       t,
       async function* (input) {
@@ -1117,8 +1116,8 @@ test(
       },
       {
         control: async () => {
-          entered = true
-          await held
+          entered++
+          await new Promise((resolve) => (release = resolve))
           return {
             session: { listNotes: async () => ({ items: [], nextAfter: null }) },
             close: async () => {},
@@ -1126,17 +1125,29 @@ test(
         },
       }
     )
-    const first = f.runtime.resolve('session').submit({}, request(f.workspace))
-    await first.completed
+    await f.runtime.resolve('session').submit({}, request(f.workspace)).completed
     const listing = f.runtime.listNotes('session')
-    await until(() => entered)
-    assert.throws(() => f.runtime.resolve('session').submit({}, request(f.workspace)), /工作笔记/)
+    await until(() => entered === 1)
+    const second = f.runtime.resolve('session').submit({}, request(f.workspace, '再检查一次'))
+    await pause(10)
+    assert.equal(
+      f.configurations(),
+      1,
+      'the run starts only after the notes read closed its handle'
+    )
+    release()
+    await listing
+    await second.accepted
+    await second.completed
+    assert.equal(f.configurations(), 2)
+    const reading = f.runtime.listNotes('session')
+    await until(() => entered === 2)
     let deleted = false
     const deletion = f.runtime.deleteSession('session').then(() => (deleted = true))
     await pause(10)
     assert.equal(deleted, false)
     release()
-    await listing
+    await reading
     await deletion
     assert.deepEqual(await f.runtime.listNotes('session'), { items: [], nextAfter: null })
     await f.runtime.close()
