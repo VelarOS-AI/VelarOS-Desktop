@@ -1,7 +1,7 @@
 {
   "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
   "totals": {
-    "escapeComment": 35,
+    "escapeComment": 32,
     "catchToEmptyValue": 0,
     "emptyCatchBlock": 4
   },
@@ -30,9 +30,6 @@
     "src/main/infrastructure/native/AccountDevice.ts": {
       "escapeComment": 2
     },
-    "src/renderer/src/components/debug/panel/DebugNetworkRow.tsx": {
-      "escapeComment": 1
-    },
     "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts": {
       "escapeComment": 5
     },
@@ -50,9 +47,6 @@
     },
     "src/renderer/src/hooks/debug/debugLogBridge.ts": {
       "escapeComment": 1
-    },
-    "src/renderer/src/hooks/debug/debugNetworkBody.utils.ts": {
-      "escapeComment": 2
     },
     "src/renderer/src/hooks/debug/debugPanelStore.ts": {
       "escapeComment": 2
