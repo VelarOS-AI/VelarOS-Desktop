@@ -846,26 +846,10 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
         hint: 'Translates model reasoning into the interface language.',
         enabledLabel: 'Auto-translate thinking',
       },
-      gitCommitMessage: {
-        label: 'Git commit subject',
-        hint: 'Generates a one-line commit message from Git status and diff.',
-      },
-      subAgentGuidanceRelay: {
-        label: 'Sub-agent guidance relay',
-        hint: 'Rewrites appended user guidance for the relevant running sub-agents.',
-      },
       chatSuggestions: {
         label: 'Next-step suggestions',
         hint: 'Generates memory-based starters and likely next-step prompts after a completed turn.',
         enabledLabel: 'Enable next-step suggestions',
-      },
-      webAgentDispatch: {
-        label: 'Web workspace sub-agent',
-        hint: 'Desktop model used when ChatGPT.com calls agent:dispatch. Auto follows the existing team model route.',
-      },
-      editorTabCompletion: {
-        label: 'Editor Tab completion',
-        hint: 'Inline code completion model used by independent editor products.',
       },
     },
     permissionSystemGroupTitle: 'System permissions',

@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import type { ThinkingDepth } from '@velaros/ipc/protocol'
-import { isBoolean, isNumber, isPresent, isUndefined } from '@velaros-ai/core'
+import { isBoolean, isNumber, isPresent } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   AgentProviderRuntimeConfig,
@@ -16,7 +16,6 @@ import type {
   SystemMemoryConfig,
   SystemNotificationPermissionStatus,
 } from '@velaros/ipc'
-import type { AuxiliaryModelConfig, ToggleableAuxiliaryModelTaskId } from '@velaros/ipc'
 
 import { getDesktopDefaultProviderRuntimeConfig } from '@shared/model/DesktopModelCatalog'
 import type {
@@ -36,7 +35,7 @@ interface UseAppConfigActionsOptions {
 interface UseAppConfigActionsReturn {
   setDefaultRunStrategy: (strategy: ThinkingDepth) => Promise<Result<void>>
   setAuxiliaryModelEnabled: (
-    taskId: ToggleableAuxiliaryModelTaskId,
+    taskId: AuxiliaryModelTaskId,
     enabled: boolean
   ) => Promise<Result<void>>
   setProjectDiscoveryConfig: (
@@ -44,10 +43,6 @@ interface UseAppConfigActionsReturn {
   ) => Promise<Result<void>>
   setGitConfig: (patch: Partial<DesktopProjectGitConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
-  setAuxiliaryModelConfig: (
-    taskId: AuxiliaryModelTaskId,
-    patch: Partial<AuxiliaryModelConfig>
-  ) => Promise<Result<void>>
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
     patch: Partial<AgentProviderRuntimeConfig>
@@ -74,7 +69,7 @@ export function useAppConfigActions({
 
   /** 辅助任务开关的唯一写路径。 */
   const setAuxiliaryModelEnabled = useCallback(
-    async (taskId: ToggleableAuxiliaryModelTaskId, enabled: boolean): Promise<Result<void>> =>
+    async (taskId: AuxiliaryModelTaskId, enabled: boolean): Promise<Result<void>> =>
       persistConfig((current) => ({
         ...current,
         auxiliaryModels: {
@@ -127,27 +122,6 @@ export function useAppConfigActions({
         openRouter: {
           ...current.openRouter,
           ...patch,
-        },
-      })),
-    [persistConfig]
-  )
-
-  const setAuxiliaryModelConfig = useCallback(
-    async (
-      taskId: AuxiliaryModelTaskId,
-      patch: Partial<AuxiliaryModelConfig>
-    ): Promise<Result<void>> =>
-      persistConfig((current) => ({
-        ...current,
-        auxiliaryModels: {
-          ...current.auxiliaryModels,
-          [taskId]: {
-            ...current.auxiliaryModels[taskId],
-            ...patch,
-            model: isUndefined(patch.model)
-              ? current.auxiliaryModels[taskId].model
-              : patch.model.trim(),
-          },
         },
       })),
     [persistConfig]
@@ -242,7 +216,6 @@ export function useAppConfigActions({
     setGitConfig,
     setProjectDiscoveryConfig,
     setOpenRouterConfig,
-    setAuxiliaryModelConfig,
     setProviderRuntimeConfig,
     setBrowserConfig,
     setMemoryConfig,

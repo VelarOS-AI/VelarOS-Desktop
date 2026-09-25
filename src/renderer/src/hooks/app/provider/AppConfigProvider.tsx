@@ -101,7 +101,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       openRouter: runtimeConfig.openRouter,
       auxiliaryModels: runtimeConfig.auxiliaryModels,
       setOpenRouterConfig: appConfigActions.setOpenRouterConfig,
-      setAuxiliaryModelConfig: appConfigActions.setAuxiliaryModelConfig,
       setAuxiliaryModelEnabled: appConfigActions.setAuxiliaryModelEnabled,
       setProviderRuntimeConfig: appConfigActions.setProviderRuntimeConfig,
     },

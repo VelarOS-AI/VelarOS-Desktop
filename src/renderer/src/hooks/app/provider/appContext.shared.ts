@@ -5,7 +5,6 @@ import type {
   OpenRouterRoutingConfig,
 } from '@velaros-ai/model/contracts'
 import type {
-  AuxiliaryModelConfig,
   AuxiliaryModelConfigs,
   AuxiliaryModelTaskId,
   DesktopBrowserConfig,
@@ -13,7 +12,6 @@ import type {
   DesktopProjectGitConfig,
   SystemAdvancedRuntimeConfig,
   SystemMemoryConfig,
-  ToggleableAuxiliaryModelTaskId,
 } from '@velaros/ipc'
 
 export interface RendererPreferencesContextValue {
@@ -47,13 +45,9 @@ interface AppConfigModelProviderContextValue {
   openRouter: OpenRouterRoutingConfig
   auxiliaryModels: AuxiliaryModelConfigs
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
-  setAuxiliaryModelConfig: (
-    taskId: AuxiliaryModelTaskId,
-    patch: Partial<AuxiliaryModelConfig>
-  ) => Promise<Result<void>>
-  /** 辅助任务开关：只有 `ToggleableAuxiliaryModelTaskIds` 里的任务有这条轴。 */
+  /** 辅助任务开关；模型本身在配置文件里指定。 */
   setAuxiliaryModelEnabled: (
-    taskId: ToggleableAuxiliaryModelTaskId,
+    taskId: AuxiliaryModelTaskId,
     enabled: boolean
   ) => Promise<Result<void>>
   setProviderRuntimeConfig: (

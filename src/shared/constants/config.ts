@@ -20,17 +20,12 @@ import {
 /**
  * 辅助任务表出厂值。
  *
- * `enabled` 只在可切换任务上存在（契约 `ToggleableAuxiliaryModelTaskIds`）。思考翻译和下一步
- * 建议均出厂关闭：前者会为每条思考追加一次模型调用，后者应由用户按需主动开启。
+ * 思考翻译和下一步建议均出厂关闭：前者会为每条思考追加一次模型调用，后者应由用户按需主动开启。
  */
 function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
   return {
     thinkingTranslation: { provider: '', model: '', enabled: false },
-    gitCommitMessage: { provider: '', model: '' },
-    subAgentGuidanceRelay: { provider: '', model: '' },
     chatSuggestions: { provider: '', model: '', enabled: false },
-    webAgentDispatch: { provider: '', model: '' },
-    editorTabCompletion: { provider: '', model: '' },
   }
 }
 

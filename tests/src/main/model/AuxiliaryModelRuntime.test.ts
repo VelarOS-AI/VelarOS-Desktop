@@ -13,7 +13,7 @@ function configuration(selection: AuxiliaryModelConfig) {
     ...structuredClone(DefaultSystemConfig),
     auxiliaryModels: {
       ...structuredClone(DefaultSystemConfig.auxiliaryModels),
-      gitCommitMessage: selection,
+      chatSuggestions: selection,
     },
   }
 }
@@ -25,15 +25,15 @@ test('incomplete auxiliary configuration cannot resolve or call a model', async 
   })
   let resolutions = 0
   for (const selection of [
-    { provider: '' as const, model: '' },
-    { provider: 'openai' as const, model: '' },
-    { provider: '' as const, model: 'chosen' },
+    { provider: '' as const, model: '', enabled: true },
+    { provider: 'openai' as const, model: '', enabled: true },
+    { provider: '' as const, model: 'chosen', enabled: true },
   ]) {
     const systemConfig = configuration(selection)
-    assert.equal(isAuxiliaryModelTaskEnabled(systemConfig, 'gitCommitMessage'), false)
+    assert.equal(isAuxiliaryModelTaskEnabled(systemConfig, 'chatSuggestions'), false)
     await assert.rejects(
       resolveAuxiliaryModelRuntime({
-        taskId: 'gitCommitMessage',
+        taskId: 'chatSuggestions',
         systemConfig,
         providerCollection: composition.providerCollection,
         modelResolver: {
@@ -58,9 +58,13 @@ test('configured official auxiliary models reach the current resolver unchanged'
     baseURL: 'https://cloud.example/v1/model',
     fetch: async () => Response.json({}),
   })
-  const systemConfig = configuration({ provider: 'velaros', model: 'VelarOS/chosen' })
+  const systemConfig = configuration({
+    provider: 'velaros',
+    model: 'VelarOS/chosen',
+    enabled: true,
+  })
   const runtime = await resolveAuxiliaryModelRuntime({
-    taskId: 'gitCommitMessage',
+    taskId: 'chatSuggestions',
     systemConfig,
     providerCollection: composition.providerCollection,
     modelResolver: composition.agentModelResolver,
@@ -74,12 +78,12 @@ test('failed auxiliary resolution never retries with the primary model', async (
     environment: {},
     providerScripts: { configPaths: [] },
   })
-  const systemConfig = configuration({ provider: 'openai', model: 'chosen' })
+  const systemConfig = configuration({ provider: 'openai', model: 'chosen', enabled: true })
   let resolutions = 0
   const failure = new Error('configured provider unavailable')
   await assert.rejects(
     resolveAuxiliaryModelRuntime({
-      taskId: 'gitCommitMessage',
+      taskId: 'chatSuggestions',
       systemConfig,
       providerCollection: composition.providerCollection,
       modelResolver: {

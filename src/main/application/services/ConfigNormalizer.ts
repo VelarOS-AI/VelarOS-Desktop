@@ -11,7 +11,6 @@ import {
 import { modelProfiles } from '@velaros-ai/model'
 import type { SystemConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
-import { isToggleableAuxiliaryModelTaskId } from '@velaros/ipc'
 
 import {
   DefaultBrowserConfig,
@@ -301,19 +300,9 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       const rawInput = input?.[taskId]
       const rawProvider = rawInput?.provider?.trim()
       const model = rawInput?.model?.trim() ?? defaultConfig.model
-      const enabledPatch = isToggleableAuxiliaryModelTaskId(taskId)
-        ? {
-            enabled: isBoolean(rawInput?.enabled)
-              ? rawInput.enabled
-              : 'enabled' in defaultConfig
-                ? defaultConfig.enabled
-                : true,
-          }
-        : {}
-      const provider = this.normalizeProviderId(rawProvider)
-      if (provider) return [taskId, { provider, model, ...enabledPatch }] as const
-
-      return [taskId, { provider: defaultConfig.provider, model, ...enabledPatch }] as const
+      const enabled = isBoolean(rawInput?.enabled) ? rawInput.enabled : defaultConfig.enabled
+      const provider = this.normalizeProviderId(rawProvider) ?? defaultConfig.provider
+      return [taskId, { provider, model, enabled }] as const
     })
 
     return Object.fromEntries(entries) as SystemConfig['auxiliaryModels']

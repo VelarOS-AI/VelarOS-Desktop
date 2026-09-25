@@ -26,10 +26,7 @@ function isAuxiliaryModelTaskEnabled(
   taskId: AuxiliaryModelTaskId
 ): boolean {
   const selection = systemConfig.auxiliaryModels?.[taskId]
-  return (
-    isDesktopAuxiliaryModelConfigured(selection) &&
-    (!('enabled' in selection) || selection.enabled === true)
-  )
+  return isDesktopAuxiliaryModelConfigured(selection) && selection.enabled
 }
 
 /** 解析明确配置的辅助模型；未配置或关闭时拒绝执行，配置失败由当前任务处理。 */

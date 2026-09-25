@@ -129,14 +129,15 @@ void describe('ConfigServiceApi provider-script availability', () => {
   })
 })
 
-void describe('ConfigNormalizerApi web workspace sub-agent model', () => {
-  void test('leaves website agent dispatch disabled until configured', () => {
+void describe('ConfigNormalizerApi auxiliary models', () => {
+  void test('leaves next-step suggestions off and unconfigured by default', () => {
     const normalizer = createConfigNormalizer(createTestModelProviderCollection())
     const normalized = normalizer.normalizeStore({})
 
-    assert.deepEqual(normalized.system.auxiliaryModels.webAgentDispatch, {
+    assert.deepEqual(normalized.system.auxiliaryModels.chatSuggestions, {
       provider: '',
       model: '',
+      enabled: false,
     })
   })
 
@@ -145,7 +146,7 @@ void describe('ConfigNormalizerApi web workspace sub-agent model', () => {
     const normalized = normalizer.normalizeStore({
       system: {
         auxiliaryModels: {
-          webAgentDispatch: {
+          chatSuggestions: {
             provider: 'openai',
             model: 'gpt-5.5',
           },
@@ -153,9 +154,10 @@ void describe('ConfigNormalizerApi web workspace sub-agent model', () => {
       },
     })
 
-    assert.deepEqual(normalized.system.auxiliaryModels.webAgentDispatch, {
+    assert.deepEqual(normalized.system.auxiliaryModels.chatSuggestions, {
       provider: 'openai',
       model: 'gpt-5.5',
+      enabled: false,
     })
   })
 })

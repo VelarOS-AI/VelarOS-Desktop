@@ -806,26 +806,10 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
         hint: '在模型思考结束之后自动翻译。',
         enabledLabel: '自动翻译思考过程',
       },
-      gitCommitMessage: {
-        label: 'Git 提交标题',
-        hint: '根据当前 Git 状态和 diff 生成一行提交信息。',
-      },
-      subAgentGuidanceRelay: {
-        label: '子 Agent 指导转发',
-        hint: '将用户追加引导改写并转发给相关子 Agent。',
-      },
       chatSuggestions: {
         label: '下一步建议',
         hint: '根据记忆生成新会话起点，并在单轮结束后预测下一步提示词。',
         enabledLabel: '启用下一步建议',
-      },
-      webAgentDispatch: {
-        label: '官网工作区子 Agent',
-        hint: 'ChatGPT 官网调用 agent:dispatch 时使用的 Desktop 模型。Auto 会沿用现有团队模型路由。',
-      },
-      editorTabCompletion: {
-        label: '编辑器 Tab 补全',
-        hint: '独立编辑器产品使用的内联代码补全模型。',
       },
     },
     permissionSystemGroupTitle: '系统权限',

@@ -8,7 +8,7 @@ import { describe, test } from 'node:test'
 
 import { DefaultBrowserAutomationMode, DefaultBrowserSearchEngine } from '@velaros-ai/velaros/browser/contracts'
 
-import { ToggleableAuxiliaryModelTaskIds } from '../../../../packages/ipc/src/desktopConfigContracts'
+import { AuxiliaryModelTaskIds } from '../../../../packages/ipc/src/desktopConfigContracts'
 
 import {
   createConfigNormalizer,
@@ -66,31 +66,28 @@ void describe('辅助任务 enabled 轴', () => {
   })
 })
 
-void describe('辅助任务 enabled 轴：只有可切换任务带这条轴', () => {
-  void test('不可切换任务盘上写了 enabled 也被丢掉（不留诱饵字段）', () => {
+void describe('辅助任务表', () => {
+  void test('已下线任务盘上留下的配置读时丢掉', () => {
     const normalized = normalize({
       system: {
         auxiliaryModels: {
-          gitCommitMessage: { model: '', enabled: false },
-          subAgentGuidanceRelay: { model: '', enabled: false },
-          webAgentDispatch: { model: '', enabled: false },
+          gitCommitMessage: { provider: 'openai', model: 'gpt-5.5', enabled: true },
+          webAgentDispatch: { provider: 'openai', model: 'gpt-5.5' },
         },
       },
     })
 
-    assert.equal('enabled' in normalized.system.auxiliaryModels.gitCommitMessage, false)
-    assert.equal('enabled' in normalized.system.auxiliaryModels.subAgentGuidanceRelay, false)
-    assert.equal('enabled' in normalized.system.auxiliaryModels.webAgentDispatch, false)
+    assert.deepEqual(
+      Object.keys(normalized.system.auxiliaryModels).sort(),
+      [...AuxiliaryModelTaskIds].sort()
+    )
   })
 
-  void test('可切换清单与出厂值表逐格对齐（漏接一个即红）', () => {
-    const defaults = DefaultSystemConfig.auxiliaryModels
-    const withSwitch = Object.entries(defaults)
-      .filter(([, config]) => 'enabled' in config)
-      .map(([taskId]) => taskId)
-      .sort()
-
-    assert.deepEqual(withSwitch, [...ToggleableAuxiliaryModelTaskIds].sort())
+  void test('任务清单与出厂值表逐格对齐（漏接一个即红）', () => {
+    assert.deepEqual(
+      Object.keys(DefaultSystemConfig.auxiliaryModels).sort(),
+      [...AuxiliaryModelTaskIds].sort()
+    )
   })
 })
 

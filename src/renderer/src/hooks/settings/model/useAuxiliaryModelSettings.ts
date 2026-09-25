@@ -1,7 +1,7 @@
 import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
 import { useMemo } from 'react'
 
-import { ToggleableAuxiliaryModelTaskIds } from '@velaros/ipc'
+import { AuxiliaryModelTaskIds } from '@velaros/ipc'
 
 import type {
   AuxiliaryModelFeatureToggleItem,
@@ -17,7 +17,7 @@ export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
 
   return useMemo(
     (): AuxiliaryModelSettingsCardProps => ({
-      items: ToggleableAuxiliaryModelTaskIds.map((taskId): AuxiliaryModelFeatureToggleItem => ({
+      items: AuxiliaryModelTaskIds.map((taskId): AuxiliaryModelFeatureToggleItem => ({
         taskId,
         title: t(`settings.auxiliaryModelTask.${taskId}.label`),
         description: isDesktopAuxiliaryModelConfigured(auxiliaryModels[taskId])
