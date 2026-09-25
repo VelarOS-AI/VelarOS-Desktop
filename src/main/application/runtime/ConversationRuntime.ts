@@ -1,6 +1,5 @@
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 import type { VelarosSession } from '@velaros-ai/velaros'
-import { GoalLimits } from '@velaros-ai/velaros/contracts'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead, RuntimeNoteRetention } from '@velaros-ai/velaros/contracts'
 import { ConversationRequestNotice } from '../../../shared/conversation/ConversationRequest'
@@ -214,22 +213,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       undefined,
       { controlActive: true, stopAfter: input.action !== 'resume' }
     )
-  }
-
-  private async prepareGoal(
-    session: ConversationWorkspaceHandle['session'],
-    request: ChatSendRequest,
-    objective: string
-  ): Promise<void> {
-    if (!request.executionModes?.includes('goal')) return
-    const goal = await session.getGoal()
-    if ((!goal || ['complete', 'cancelled', 'removed'].includes(goal.status)) && objective.trim()) {
-      // 目标描述有上限；长消息只取开头作目标，全文照常作为这一轮的输入
-      await session.updateGoal({
-        baseRevision: goal?.revision ?? 0,
-        objective: objective.slice(0, GoalLimits.objectiveChars),
-      })
-    }
   }
 
   public subscribeNotesChanged(listener: (sessionId: string) => void): () => void {
@@ -509,13 +492,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       })
       signal.throwIfAborted()
       const session = run.handle.session
-      for await (const event of session.submit(input, signal)) {
+      // 目标模式把这条消息交给 Platform 作目标：首帧读取目标之前写入，已有进行中的目标时保持原样。
+      const submitOptions: { goal?: string } = {}
+      if (request.executionModes?.includes('goal') && input.text) submitOptions.goal = input.text
+      for await (const event of session.submit(input, signal, submitOptions)) {
         if (!admitted && event.type === 'input' && event.source === 'submit') {
           signal.throwIfAborted()
           accept()
           admitted = true
-          await this.prepareGoal(session, request, input.text ?? '')
-          signal.throwIfAborted()
         }
         if (event.type === 'turn' && !turns.has(event.turnId)) {
           if (lastTurn)

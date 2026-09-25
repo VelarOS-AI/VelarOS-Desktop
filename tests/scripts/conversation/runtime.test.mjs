@@ -1195,6 +1195,26 @@ test('a run paused for making no progress tells the user how to continue', { tim
   assert.match(last.message, /连续 \d+ 步没有进展，已暂停；回复任意内容/)
 })
 
+test('in goal mode a simple question finishes in one model request when the answer carries its completion reason', async (t) => {
+  const f = await fixture(t, async function* (input) {
+    const goal = JSON.parse(input.materials.find((m) => m.origin === 'runtime-view').text)
+      .partitions.runtime.goal
+    assert.equal(goal?.status, 'active', 'the goal is visible in the first frame')
+    yield { type: 'text', text: `答案是 2。\n${marker(input)} done("已回答 1+1 的结果")` }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime
+    .resolve('session')
+    .submit({}, { ...request(f.workspace, '1+1 等于几？'), executionModes: ['goal'] })
+  await run.accepted
+  await run.completed
+  assert.equal(f.frames.length, 1)
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-3)))
+  const goal = await f.runtime.getGoal('session')
+  assert.equal(goal.status, 'complete')
+  assert.equal(goal.reason, '已回答 1+1 的结果')
+})
+
 test('a goal run the model ends without completing the goal says so instead of a bare failure', async (t) => {
   const f = await fixture(t, async function* (input) {
     yield { type: 'text', text: done(input) }

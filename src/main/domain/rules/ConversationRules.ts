@@ -71,7 +71,7 @@ export function buildHostInstructions(options: ConversationHostInstructionOption
     `每段 execute / observe 脚本的第一行写一句 // 注释，用${language}说明这一步要做什么，不超过 30 个字。`,
     ...(options.executionModes?.includes('goal')
       ? [
-          '当前启用目标模式：持续推进活动目标并核验结果，完成或受阻时通过 goal.update 记录状态和实际依据。',
+          '当前启用目标模式：持续推进活动目标并核验结果；达成时用 done("完成依据") 收尾，受阻时用 goal.update 记录阻碍和实际依据。',
         ]
       : []),
     ...(options.executionModes?.includes('plan')
@@ -159,6 +159,7 @@ const TerminalStatusCopy = {
 /** 完成检查没通过时的原因码（`reason` 冒号前的部分）对应哪句话。 */
 const VerificationCopyKeys: Readonly<Record<string, keyof (typeof TerminalStatusCopy)['zh-CN']>> = {
   GOAL_ACTIVE: 'goal_active',
+  GOAL_CHANGED: 'stale',
   NEEDS_RECONCILE: 'needs_reconcile',
   CHILD_NEEDS_RECONCILE: 'needs_reconcile',
   CONTEXT_REQUIRED: 'evidence_missing',
