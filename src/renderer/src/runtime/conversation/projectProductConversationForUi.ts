@@ -353,6 +353,7 @@ function buildConversationMessageForUi(
     // 同伴归属随投影出门：UI 靠它显示「这条不是用户说的，是同组另一条会话投来的」署名。
     // 本投影是逐字段的，漏一格就等于该字段在界面上根本不存在。
     peerOrigin: message.peerOrigin,
+    revertOf: message.revertOf,
     timestamp: message.timestamp,
   }
 }

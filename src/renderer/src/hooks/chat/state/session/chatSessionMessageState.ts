@@ -8,22 +8,14 @@ import {
   isConversationTurnInputMessage,
   resolveChatMessageConversationKind,
 } from '@velaros/ipc/protocol'
-import { isBlank, isNonBlankString, isPresent, last, toNullable, truncate } from '@velaros-ai/core'
+import { isBlank, isNonBlankString, isPresent, last, truncate } from '@velaros-ai/core'
 import { type AppError } from '@velaros-ai/core/error'
 
 import { translateAppErrorMessage, translateMessage } from '@/i18n'
 
 import type { ChatMessage, ChatSession } from '../../runtime/models/chatTypes'
 
-import { createAssistantTextMessage, createRuntimeState } from './chatSessionFactories'
-import { resolveAbsoluteMessageIndex } from './chatMessagePaging.pure'
-
-export interface RewindSessionBeforeMessageResult {
-  session: ChatSession
-  cutoffTimestamp: number
-  removedMessageCount: number
-  removedMessages: ChatMessage[]
-}
+import { createAssistantTextMessage } from './chatSessionFactories'
 
 interface FormatChatErrorMessageOptions {
   didRetry?: boolean
@@ -205,56 +197,4 @@ export function serializeUserMessage(message: ChatMessage): SerializedMessage {
   if (isPresent(message.runId)) serialized.runId = message.runId
   if (isPresent(message.turnId)) serialized.turnId = message.turnId
   return serialized
-}
-
-export function rewindSessionBeforeMessage(
-  session: ChatSession,
-  messageId: string,
-  now: number = Date.now(),
-  options: { notice?: Nullable<ChatMessage> } = {}
-): Nullable<RewindSessionBeforeMessageResult> {
-  const targetIndex = session.messages.findIndex((message) => message.id === messageId)
-  if (targetIndex < 0) return null
-
-  const targetMessage = session.messages[targetIndex]
-  const cutoffTimestamp =
-    Number.isFinite(targetMessage.timestamp) && targetMessage.timestamp > 0
-      ? targetMessage.timestamp
-      : now
-  const removedMessages = session.messages.slice(targetIndex)
-  const notice = toNullable(options.notice)
-  const messages = notice
-    ? [...session.messages.slice(0, targetIndex), notice]
-    : session.messages.slice(0, targetIndex)
-  const keptMessageIds = new Set(messages.map((message) => message.id))
-
-  return {
-    session: {
-      ...session,
-      // member.title = 工作区身份名，rewind 不改它；对话名由 folder 层按消息派生。
-      updatedAt: now,
-      messages,
-      // 分页会话必须同步收窄总数，否则落盘走 partial merge：磁盘上「回溯点之后」的消息原样留着，
-      // 重启或再翻页就把被删的对话复活。totalCount 收到新的绝对末尾，StateStore 才会真截断。
-      messagePaging: session.messagePaging
-        ? {
-            ...session.messagePaging,
-            totalCount: resolveAbsoluteMessageIndex(session.messagePaging, messages.length),
-          }
-        : session.messagePaging,
-      messageRunMarkers: session.messageRunMarkers.filter((marker) =>
-        keptMessageIds.has(marker.messageId)
-      ),
-      isStreaming: false,
-      runtime: createRuntimeState(),
-      trace: session.trace.filter((event) => event.timestamp < cutoffTimestamp),
-      turnContexts: session.turnContexts.filter((context) => context.timestamp < cutoffTimestamp),
-      workerThreads: [],
-      // 建议缓存是按被删掉的那一轮算出来的，留着会在回溯后继续推荐已经不存在的下一步。
-      nextStepSuggestionCache: null,
-    },
-    cutoffTimestamp,
-    removedMessageCount: removedMessages.length,
-    removedMessages,
-  }
 }

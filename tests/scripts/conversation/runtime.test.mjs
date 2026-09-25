@@ -1215,6 +1215,34 @@ test('in goal mode a simple question finishes in one model request when the answ
   assert.equal(goal.reason, '已回答 1+1 的结果')
 })
 
+test('a revert cancels the goal the reverted turns set and never becomes a goal itself', async (t) => {
+  const f = await fixture(t, async function* (input) {
+    yield { type: 'text', text: done(input) }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const since = Date.now()
+  const first = f.runtime
+    .resolve('session')
+    .submit({}, { ...request(f.workspace, '做一件事'), executionModes: ['goal'] })
+  await first.accepted
+  await first.completed
+  assert.equal((await f.runtime.getGoal('session')).status, 'active')
+  const revert = f.runtime.resolve('session').submit(
+    {},
+    {
+      ...request(f.workspace, '撤回：请把从「做一件事」开始的 1 轮对话当作没有发生。'),
+      executionModes: ['goal'],
+      revert: { since },
+    }
+  )
+  await revert.accepted
+  await revert.completed
+  const goal = await f.runtime.getGoal('session')
+  assert.equal(goal.status, 'cancelled')
+  assert.equal(goal.objective, '做一件事')
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-3)))
+})
+
 test('a goal run the model ends without completing the goal says so instead of a bare failure', async (t) => {
   const f = await fixture(t, async function* (input) {
     yield { type: 'text', text: done(input) }

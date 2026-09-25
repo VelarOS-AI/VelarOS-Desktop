@@ -77,11 +77,7 @@ import {
   normalizeArchivedFolderMembers,
 } from './chatFolderArchiveState.pure'
 import { createFolder, createRuntimeState, createSession } from './chatSessionFactories'
-import {
-  deriveSessionTitle,
-  rewindSessionBeforeMessage,
-  type RewindSessionBeforeMessageResult,
-} from './chatSessionMessageState'
+import { deriveSessionTitle } from './chatSessionMessageState'
 import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
@@ -848,17 +844,9 @@ function pushTimeline(
   timelines: ChatSessionStateTimelineSnapshot[],
   key: string,
   messages: ChatMessage[],
-  messagePaging: LooseOptional<ChatMessagePaging>,
-  truncateToTotalCount?: LooseOptional<number>
+  messagePaging: LooseOptional<ChatMessagePaging>
 ): void {
-  timelines.push(
-    createDesktopChatTimelineSnapshot(
-      key,
-      messages,
-      toNullable(messagePaging),
-      truncateToTotalCount
-    )
-  )
+  timelines.push(createDesktopChatTimelineSnapshot(key, messages, toNullable(messagePaging)))
 }
 
 export function canSelectSessionWorkspaceContext(folderId: LooseOptional<string>): boolean {
@@ -1524,17 +1512,6 @@ export function selectOrCreateFolderMemberSession(
   return createFolderMemberSession(state, folderId, options)
 }
 
-export function rewindSessionWorkspaceContextBeforeMessage(
-  session: ChatSession,
-  _contextId: string,
-  messageId: string,
-  now: number = Date.now(),
-  options: { notice?: Nullable<ChatMessage> } = {}
-): Nullable<RewindSessionBeforeMessageResult> {
-  // 成员即会话：直接对该成员会话回退（不再有容器内 context 维度）。
-  return rewindSessionBeforeMessage(session, messageId, now, options)
-}
-
 /** 扁平会话快照：剥离内联 messages 等大字段。 */
 function stripSessionSnapshotMessages(stored: Record<string, unknown>): Record<string, unknown> {
   const { workerThreads: _workerThreads, ...sessionMetadata } = stored
@@ -1551,13 +1528,9 @@ function collectSessionWorkerThreads(session: ChatSession): Array<Record<string,
   return session.workerThreads.map((thread) => ({ ...thread }))
 }
 
-/**
- * @param options.truncateTimelines 让本次保存**缩短**磁盘上的时间线（丢弃超出内存末尾的消息）。
- *   只有会话回退会传 true：平时的分页保存只增不减，否则一份陈旧的尾窗快照就能删掉磁盘历史。
- */
+/** 分页保存只增不减：一份陈旧的尾窗快照不能删掉磁盘历史。 */
 export function serializeSessionForDiskSnapshot(
-  session: ChatSession,
-  options: { truncateTimelines?: boolean } = {}
+  session: ChatSession
 ): ChatSessionStateSaveSnapshot {
   const normalizedSession = session
   const stored = JSON.parse(serializeSessionForDisk(normalizedSession)) as Record<string, unknown>
@@ -1569,10 +1542,7 @@ export function serializeSessionForDiskSnapshot(
     timelines,
     activeTimelineKey,
     normalizedSession.messages,
-    normalizedSession.messagePaging,
-    options.truncateTimelines
-      ? (normalizedSession.messagePaging?.loadedFromIndex ?? 0) + normalizedSession.messages.length
-      : null
+    normalizedSession.messagePaging
   )
 
   return {

@@ -94,8 +94,6 @@ export interface TimelineSaveInput {
   totalCount: Nullable<number>
   /** true 表示只更新了窗口片段，需与磁盘已有 timeline merge。 */
   partial: boolean
-  /** 权威总长（仅会话回退填写）：磁盘上超出它的消息一律丢弃。 */
-  truncateToTotalCount: Nullable<number>
 }
 
 /** load 时 rehydrate 给 renderer 的 messages + 可选 paging。 */

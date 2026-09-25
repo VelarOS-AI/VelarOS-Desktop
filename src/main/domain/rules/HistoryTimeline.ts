@@ -88,7 +88,6 @@ export function normalizeTimelineSaveInput(
       loadedStart: paging?.loadedFromIndex ?? 0,
       totalCount: toNullable(paging?.totalCount),
       partial: !!paging,
-      truncateToTotalCount: normalizeTruncateTotalCount(value.truncateToTotalCount),
     },
   ]
 }
@@ -186,10 +185,6 @@ export function shouldIgnoreDestructiveEmptySave(
     existing?.timelines.reduce((total, timeline) => total + timeline.messageCount, 0) ?? 0
   if (existingMessageCount <= 0) return false
 
-  // 声明了权威总长 = 用户明确要求截断（回退到第一条消息就会得到一个空窗口）。这不是竞态，
-  // 不能按「renderer 还没 hydrate」丢弃，否则回退到开头永远存不下去、重启原样复活。
-  if (inputs.some((input) => isPresent(input.truncateToTotalCount))) return false
-
   return !inputs.some((input) => !isEmpty(input.messages))
 }
 
@@ -212,12 +207,6 @@ export function stripMessagesFromSession(session: Record<string, any>): Record<s
     messages: [],
     messagePaging: null,
   }
-}
-
-/** 归一化回退声明的权威总长；非法（缺席 / 非数字 / 负数）一律视为未声明。 */
-export function normalizeTruncateTotalCount(value: unknown): Nullable<number> {
-  const total = numberOrNull(value)
-  return isPresent(total) && total >= 0 ? Math.floor(total) : null
 }
 
 /** 校验并归一化 virtual scroll 的 messagePaging；非法则视为全量 timeline。 */

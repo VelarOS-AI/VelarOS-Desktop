@@ -21,15 +21,14 @@ import {
   isChatInteractionRunActive,
   resolveChatInteractionState,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import type { PreparedChatRevert } from '@hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionStopRevert'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
-import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisionMessage.pure'
 import { useChatPageComposerDraftInteractions } from './useChatPageComposerDraftInteractions'
-import { useChatPageComposerMonotonicSessionSync } from './useChatPageComposerMonotonicSessionSync'
-import { useChatPageComposerRestoreMessage } from './useChatPageComposerRestoreMessage'
 
 export interface UseChatPageComposerDraftQueueSubmissionReturn {
   composerDraft: ReturnType<typeof useChatComposerDraftState> & {
@@ -47,7 +46,8 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   preflightUserActionCard: Nullable<UserActionCard>
   preflightDecisionMessages: ChatMessage[]
   continueGoal: (input: string) => Promise<boolean>
-  restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
+  /** 追加一条撤回消息并接着跑；没发出去（没登录、会话已切走）时返回 false。 */
+  submitRevert: (revert: PreparedChatRevert) => Promise<boolean>
   resolvePreflightUserActionCard: (result: UserActionCardResult) => void
   returnQueuedComposerDraftToInput: (id: string) => void
   submitAwaitingInput: (answer: string) => Promise<void>
@@ -75,10 +75,7 @@ export function useChatPageComposerDraftQueueSubmission({
   validateBeforeSend,
 }: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
   const { requestSignIn } = useCloudAccount()
-  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
   const composerDraftScopeKey = resolveChatComposerWorkspaceContextDraftScopeKey(currentSession)
-
-  useChatPageComposerMonotonicSessionSync(composerDraftScopeKey, abandonInFlightRequests)
 
   // 单一交互状态：run 推进（流式/运行中）与等待交互互斥，不再各自组合原始信号。
   const interactionState = resolveChatInteractionState(isStreaming, runtime.status)
@@ -216,6 +213,19 @@ export function useChatPageComposerDraftQueueSubmission({
     }
   })
 
+  const submitRevert = useMemoizedFn((revert: PreparedChatRevert): Promise<boolean> =>
+    submitAuthenticatedComposerDraft({
+      input: revert.text,
+      files: [],
+      browserElementSelections: [],
+      virtualPasteReferences: [],
+      thinkingDepth: draft.thinkingDepth,
+      goalMode: draft.goalMode,
+      planMode: draft.planMode,
+      revertOf: revert.revertOf,
+    })
+  )
+
   const submitQueuedComposerDraft = useMemoizedFn((item: QueuedComposerDraft): Promise<boolean> =>
     submitAuthenticatedComposerDraft({
       input: item.value,
@@ -271,12 +281,6 @@ export function useChatPageComposerDraftQueueSubmission({
       onPendingPreflightDecisionSettled: clearPendingPreflightDecision,
     })
 
-  const restoreMessageToInput = useChatPageComposerRestoreMessage({
-    sessionId: currentSession.id,
-    composerDraftLatest,
-    monotonic: { start, completeIfActive, isActive },
-  })
-
   return {
     composerDraft: {
       ...composerDraft,
@@ -295,7 +299,7 @@ export function useChatPageComposerDraftQueueSubmission({
     preflightUserActionCard,
     preflightDecisionMessages,
     continueGoal,
-    restoreMessageToInput,
+    submitRevert,
     resolvePreflightUserActionCard: (result) => {
       goalModePreflight.resolveGoalModePreflightCard(result)
     },

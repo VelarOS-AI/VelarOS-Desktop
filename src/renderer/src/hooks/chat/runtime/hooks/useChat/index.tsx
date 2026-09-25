@@ -5,7 +5,7 @@
  * Provider 只做两件事：装配需要 React 编排的动作（流式/执行/会话管理），经单一
  * ChatRuntimeActionsContext 下发；挂接副作用（磁盘水合、持久化、压缩看门、网关桥接）。
  */
-import React, { useCallback, useContext, useEffect, useMemo } from 'react'
+import React, { useContext, useEffect, useMemo } from 'react'
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 
@@ -21,7 +21,6 @@ import {
   bumpChatConversationVersion,
   chatStore,
   type ChatStoreState,
-  clearQueuedChatSubmissionsForSession,
   enqueueDeferredChatSubmission,
   getChatState,
   getCurrentChatSession,
@@ -32,7 +31,7 @@ import {
   updateChatSession,
   useChatStore,
 } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatMessage, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { registerDebugTracePersistenceSink } from '@hooks/debug/debugTracePersistence'
 import { exportDebugTraceStoreForSession } from '@hooks/debug/debugTraceSessionStore'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
@@ -152,8 +151,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     sendMessage,
     resolveConfirmation,
     stopStreaming,
-    buildRewindPlanForMessage,
-    rewindToMessage: rewindSessionToMessage,
+    buildRevertPlanForMessage,
+    prepareRevert,
   } = useChatExecutionActions({
     locale,
     prepareSessionStreamStart,
@@ -161,7 +160,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     discardSessionStreamState,
     enqueueDeferredSubmission: enqueueDeferredChatSubmission,
     ensureSessionWorkspacePayloadsHydrated,
-    bumpConversationVersion: bumpChatConversationVersion,
     markSessionStreaming,
     isSessionStreaming,
   })
@@ -175,22 +173,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     flushSessionCache,
     ensureSessionWorkspacePayloadsHydrated,
   })
-
-  const rewindToMessage = useCallback(
-    async (
-      messageId: string,
-      options?: { sessionId?: LooseOptional<string> }
-    ): Promise<Nullable<ChatMessage>> => {
-      // 排队提交是按**成员会话 id**存的（enqueue 时用的是 session.id），
-      // 拿 activeFolderId 当 key 永远清不掉——回溯后那条排队消息还会照发。
-      const sessionId = options?.sessionId?.trim() || getActiveSession(getChatState()).id
-      const rewoundMessage = await rewindSessionToMessage(messageId, options)
-      clearQueuedChatSubmissionsForSession(sessionId)
-
-      return rewoundMessage
-    },
-    [rewindSessionToMessage]
-  )
 
   const translateThinkingBlock = useChatThinkingTranslation({ locale, defaultRunStrategy })
 
@@ -263,8 +245,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       resolveConfirmation,
       stopStreaming,
       translateThinkingBlock,
-      buildRewindPlanForMessage,
-      rewindToMessage,
+      buildRevertPlanForMessage,
+      prepareRevert,
       dismissConversationCard,
       startNewChat: sessionActions.startNewChat,
       startNewFolder: sessionActions.startNewFolder,
@@ -301,12 +283,12 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       loadOlderMessages,
     }),
     [
-      buildRewindPlanForMessage,
+      buildRevertPlanForMessage,
       dismissConversationCard,
       isLoadingOlderMessages,
       loadOlderMessages,
+      prepareRevert,
       resolveConfirmation,
-      rewindToMessage,
       sendMessage,
       sessionActions.addWorkspaceToFolder,
       sessionActions.archiveSession,

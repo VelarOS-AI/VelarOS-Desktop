@@ -3,9 +3,10 @@ import type { ConversationRewindPlan } from '@velaros-ai/ui/conversation'
 
 import type {
   ChatComposerSubmission,
-  ChatMessage,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
+
+import type { PreparedChatRevert } from './useChatExecutionStopRevert'
 
 export interface UseChatExecutionActionsOptions {
   locale: AppLocale
@@ -17,7 +18,6 @@ export interface UseChatExecutionActionsOptions {
   discardSessionStreamState: (sessionId: string) => void
   enqueueDeferredSubmission: (queued: QueuedChatSubmission) => void
   ensureSessionWorkspacePayloadsHydrated: (sessionId: string) => Promise<void>
-  bumpConversationVersion: () => void
   markSessionStreaming: (sessionId: string, streaming: boolean) => void
   isSessionStreaming: (sessionId: string) => boolean
 }
@@ -37,13 +37,14 @@ export interface UseChatExecutionActionsReturn {
     }
   ) => Promise<void>
   stopStreaming: (options?: { sessionId?: LooseOptional<string> }) => void
-  /** 回溯确认框打开那一刻的预览；返回 null 表示这条消息回溯不了。 */
-  buildRewindPlanForMessage: (
+  /** 撤回确认框打开那一刻的预览；返回 null 表示这条消息不能作撤回点。 */
+  buildRevertPlanForMessage: (
     messageId: string,
     options?: { sessionId?: LooseOptional<string> }
   ) => Nullable<ConversationRewindPlan>
-  rewindToMessage: (
+  /** 算出撤回消息（不删记录）；运行中或消息不在时抛错。 */
+  prepareRevert: (
     messageId: string,
     options?: { sessionId?: LooseOptional<string> }
-  ) => Promise<Nullable<ChatMessage>>
+  ) => PreparedChatRevert
 }

@@ -2,7 +2,7 @@ import { type MutableRefObject, useRef } from 'react'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 
-export interface UseMonotonicAsyncRequestResult {
+interface UseMonotonicAsyncRequestResult {
   /** 开始一次逻辑异步请求代际，并标记刷新进行中。 */
   start: () => number
   /** 传入代际匹配最近一次开始结果时返回真。 */

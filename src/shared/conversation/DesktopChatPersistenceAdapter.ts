@@ -53,14 +53,12 @@ function isProductConversationMessageEnvelope(
 export function createDesktopChatTimelineSnapshot(
   key: string,
   messages: ProductConversationMessage[],
-  messagePaging: LooseOptional<ChatPersistedMessagePaging>,
-  truncateToTotalCount?: LooseOptional<number>
+  messagePaging: LooseOptional<ChatPersistedMessagePaging>
 ): ChatSessionStateTimelineSnapshot {
   return {
     key,
     messages,
     messagePaging,
-    truncateToTotalCount,
   }
 }
 

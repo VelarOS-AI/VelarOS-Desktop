@@ -26,6 +26,7 @@ export const ChatSendRequestSchema = z
       textBlocks: z.array(z.string()),
       toolCalls: z.array(LooseRecordSchema),
     }),
+    revert: z.object({ since: z.number().nonnegative() }).optional(),
   })
   .superRefine((request, context) => {
     if (!request.hookSubmission) return

@@ -515,24 +515,25 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     modelCapabilityReasoning: 'complex reasoning',
     modelCapabilityStructuredOutput: 'structured output',
     userActionCardTimedOut: 'The action card timed out without a response.',
-    rewindMessageNotFound: 'The message to rewind to could not be found.',
     rewindDialogNoSnapshot:
-      '{files} files changed. Rewinding only removes the conversation; the files keep their current content.',
-    rewindNoticeListOverflow: '{items} and {rest} more',
-    rewindNoticeSummaryDiverged:
-      'Rewound {turns} turn(s), {messages} message(s) · files not rolled back',
-    rewindNoticeRemoved:
-      '[conversation rewind] The {turns} turn(s) starting here — {messages} message(s) — were removed from the history by the user. Those turns issued {tools} tool call(s): {toolNames}.',
-    rewindNoticeRemovedNoTools:
-      '[conversation rewind] The {turns} turn(s) starting here — {messages} message(s) — were removed from the history by the user.',
-    rewindNoticeCarriedDivergence:
-      'The removed range also contained {notices} earlier rewind notice(s): that earlier rewind was likewise never reconciled, and its original record is gone along with this one.',
-    rewindNoticeFilesKept:
-      'Files were NOT rolled back: these files were modified during the removed turns and were not restored by this rewind — {files}.',
-    rewindNoticeFilesUntouched:
-      'No file changes were recorded in those turns; whatever those tool calls did outside the filesystem was not undone.',
-    rewindNoticeGuidance:
-      'So: do not assume the files on disk match the conversation history above — re-read any file before changing it. Tool results from the removed turns may still be retrievable via context:recall; do not resume that work from them unless the user asks again.',
+      '{files} operation(s) in these turns changed files or the environment; reverting does not undo them.',
+    revertMessage:
+      'Revert: treat the {turns} turn(s) starting from “{excerpt}” as if they never happened; this message takes over from here.',
+    revertMessageEffects:
+      ' The {effects} change(s) made in those turns (files, commands and so on) were not undone; check the current state before relying on them.',
+    revertMessageNotFound: 'The message to revert from is no longer there.',
+    revertNotSent: 'The revert message was not sent; the conversation is unchanged.',
+    rewindToBeforeMessage: 'Revert this turn and later',
+    rewindDialogTitle: 'Revert this turn and everything after it?',
+    rewindDialogDescription:
+      'Nothing is deleted. A revert message is added so the model treats these {turns} turn(s) as if they never happened, and the conversation continues.',
+    rewindConfirmAction: 'Revert',
+    rewindPendingAction: 'Reverting…',
+    rewindSuccessTitle: 'Reverted',
+    rewindSuccessDescription: 'A revert message was added; the conversation continues from here.',
+    rewindErrorTitle: 'Revert failed',
+    rewindErrorFallback: 'Something went wrong while reverting. Please try again.',
+    rewindWhileActive: 'The current run has not finished yet, so it cannot be reverted now.',
     messageRenderFailed: 'This message is temporarily unavailable',
     messageRenderDescription:
       'VelarOS ran into a software problem. This was not caused by anything you did.',

@@ -58,7 +58,7 @@ storage/chat/
 - 用订阅而不是 effect：流式结束要在状态变更那一刻判定；等到下一次渲染提交，会漏掉此刻没挂载的后台会话，它们的答案就不落盘。
 - 关键不变量：磁盘水合完成（`diskSessionHydrated`）前只登记指纹基线、不写盘，水合后补写一次。水合前内存里只有空壳，这时写盘会把空状态盖回磁盘，清掉用户历史。
 - 全量写（卸载、退出）按 folder 取成员：folder 里只要有一个成员可持久化，其余成员一起写，重启后对话结构完整。其它显式写盘点（调试 trace、思考翻译、卡片结算）走 `persistChatSessionToDiskNow`，同样过 `shouldPersistChatSessionToDisk`。
-- 分页会话的普通保存只修补已加载的窗口，总长只增不减。唯一能缩短磁盘时间线的是会话回退（`persistRewoundChatSessionToDiskNow`，快照里声明 `truncateToTotalCount`）。理由：renderer 手上只有尾窗，一份陈旧快照不能有权删磁盘上的历史。
+- 分页会话的保存只修补已加载的窗口，总长只增不减，时间线没有缩短的路径（撤回是追加一条消息，不删记录）。理由：renderer 手上只有尾窗，一份陈旧快照不能有权删磁盘上的历史。
 - 每份会话快照都带投影游标 `streamRecoveryCheckpoint`，供主进程回收恢复日志；流进行中还带 `streamRecoveryPendingState`（HTML 制品协议缓冲、未收口的 done/end 等），供重载后接着解析。
 
 ### 主进程
@@ -67,7 +67,7 @@ storage/chat/
 - 三个 store 各持一个 `SnapshotWriteQueue`（`src/main/infrastructure/storage/`，基于 Core 的 `createKeyedSerialQueue`）：同一会话串行、会话之间并行，注册表共用一个写入键。异步写先暂存再提交；同步写让此前已准入的异步快照作废，迟到的旧快照不会盖掉新内容。输入在准入时克隆，排队期间调用方改对象不影响已提交的请求。
 - 写之前必须读懂已有的 manifest：损坏或读不了就拒绝写（`historyWriteError`），只有文件不存在才当新会话。理由：分页合并要以盘上完整时间线为底，读不懂还写等于丢历史。
 - 每层先比指纹再落笔：manifest 内容指纹不变就不写；分片按内容哈希跳过未变的，删掉不再引用的时间线目录；子 Agent 摘要与详情分别比较；载荷逐个比内容。单个 JSON 文件原子写（`@velaros-ai/core/utils/FilePersistence`）；一次保存涉及的多个文件在同一个同步提交段里依次改名发布（`SnapshotWriteBatch`），只保证进程内顺序，不是断电事务。
-- 防误删：磁盘已有消息、而本次所有时间线都为空时忽略这次保存（`shouldIgnoreDestructiveEmptySave`），声明了 `truncateToTotalCount` 的回退除外。
+- 防误删：磁盘已有消息、而本次所有时间线都为空时忽略这次保存（`shouldIgnoreDestructiveEmptySave`）。
 - 会话快照提交成功后，先通知观察者（`SessionInspectionService`：hook 的会话索引与使用统计），再按快照里的游标确认恢复日志，日志随之裁剪。理由：只有权威快照已落盘，恢复日志里对应的那一段才可以丢。
 
 ## 读路径

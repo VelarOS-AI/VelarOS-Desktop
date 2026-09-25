@@ -495,20 +495,22 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     modelCapabilityReasoning: '复杂推理',
     modelCapabilityStructuredOutput: '结构化输出',
     userActionCardTimedOut: '用户动作卡片超时未处理。',
-    rewindNoticeListOverflow: '{items} 等 {rest} 项',
-    rewindNoticeSummaryDiverged: '已回退 {turns} 轮对话（{messages} 条消息）· 文件未回退',
-    rewindNoticeRemoved:
-      '［会话回退］此处起的 {turns} 轮对话（共 {messages} 条消息）已被用户从历史中移除。这些轮次里发起过 {tools} 次工具调用：{toolNames}。',
-    rewindNoticeRemovedNoTools:
-      '［会话回退］此处起的 {turns} 轮对话（共 {messages} 条消息）已被用户从历史中移除。',
-    rewindNoticeCarriedDivergence:
-      '被移除的内容里还包含 {notices} 条更早的回退说明——那次回退造成的错位当时也没有被还原，其原始记录已随本次回退一并消失。',
-    rewindNoticeFilesKept:
-      '文件未回退：以下文件在被移除的那几轮里被改动过，且没有随本次回退还原 —— {files}。',
-    rewindNoticeFilesUntouched:
-      '这几轮没有记录到文件改动；工具调用在文件之外产生的影响没有被撤销。',
-    rewindNoticeGuidance:
-      '因此：不要假设当前文件内容与上面的对话历史一致，改动任何文件前先重新读取它的真实内容；被移除轮次的工具结果仍可能被 context:recall 检索到，除非用户重新提出，不要据此继续之前的工作。',
+    revertMessage: '撤回：请把从「{excerpt}」开始的 {turns} 轮对话当作没有发生，之后以这条消息为准。',
+    revertMessageEffects:
+      '那几轮做过的 {effects} 个改动（改文件、跑命令等）没有还原，用到相关结果之前先确认现状。',
+    revertMessageNotFound: '要撤回的那条消息不在了。',
+    revertNotSent: '撤回消息没有发出去，对话没有变化。',
+    rewindToBeforeMessage: '撤回这轮及之后',
+    rewindDialogTitle: '撤回这轮及之后的对话？',
+    rewindDialogDescription:
+      '记录会保留。系统会追加一条撤回消息，让模型把这 {turns} 轮当作没有发生，然后接着对话。',
+    rewindConfirmAction: '撤回',
+    rewindPendingAction: '正在撤回…',
+    rewindSuccessTitle: '已撤回',
+    rewindSuccessDescription: '已追加撤回消息，对话从这里接着进行。',
+    rewindErrorTitle: '撤回失败',
+    rewindErrorFallback: '撤回时出错，请稍后再试。',
+    rewindWhileActive: '当前运行还没结束，暂时不能撤回。',
     messageRenderFailed: '这条消息暂时无法显示',
     messageRenderDescription: 'VelarOS 遇到了一个软件问题，不是你的操作导致的。',
     messageRenderRetry: '重试',
@@ -519,8 +521,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     messageRenderStaleTitle: '这条消息暂时无法显示',
     messageRenderStaleRecovering: 'VelarOS 的界面资源加载异常，正在自动恢复…',
     messageRenderStaleFailed: 'VelarOS 的界面资源没有正确加载，请重新加载后再试。',
-    rewindMessageNotFound: '未找到要回退到的消息。',
-    rewindDialogNoSnapshot: '检测到 {files} 个文件已更改；回退只撤回对话，这些文件保持当前内容。',
+    rewindDialogNoSnapshot: '这几轮有 {files} 个操作改动了文件或环境，撤回不会还原它们。',
     goalModePreflightTitle: '开启目标模式？',
     goalModePreflightDescription:
       '检测到这次输入像是一个需要持续推进到完成的目标。开启后系统不会按时间或步骤上限提前停下，可能运行很久并消耗大量 token 和费用；请确认这是你想要的执行方式。',

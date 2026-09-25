@@ -3,7 +3,7 @@ export type * from '../desktopBrowserContracts'
 export type * from '../desktopCapabilityContracts'
 export type * from '../desktopChatContracts'
 export type * from '../desktopCloudContracts'
-// 值导出（辅助任务开关的闭集常量与守卫），故非 `export type *`。
+// 值导出（辅助任务的闭集常量），故非 `export type *`。
 export * from '../desktopConfigContracts'
 // 值导出（同伴面免登录命令的闭集常量与守卫），故非 `export type *`。
 export * from '../desktopHookContracts'

@@ -578,12 +578,10 @@ export class ChatStateStore implements ChatStateStoreApi {
       const merged = canMergePartial
         ? mergeLoadedMessages(existingMessages, input.messages, loadedStart)
         : input.messages
-      // 分页合并平时只增不减：renderer 手上只有尾窗，一份陈旧快照的小 totalCount 不该有权
-      // 删掉磁盘上的消息。只有会话回退会显式声明 truncateToTotalCount——那是用户按下的
-      // 「这之后的都不要了」，此时它就是权威总长，压过既有数量。
+      // 分页合并只增不减：renderer 手上只有尾窗，一份陈旧快照的小 totalCount 不该有权
+      // 删掉磁盘上的消息。
       const totalCount = canMergePartial
-        ? (input.truncateToTotalCount ??
-          Math.max(input.totalCount ?? 0, existingCount, loadedStart + input.messages.length))
+        ? Math.max(input.totalCount ?? 0, existingCount, loadedStart + input.messages.length)
         : input.messages.length
 
       timelines.set(input.key, merged.slice(0, totalCount))

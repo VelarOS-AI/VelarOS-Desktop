@@ -128,7 +128,7 @@ test('chunked history preserves opaque product fields and pages at injected turn
   }
 })
 
-test('partial saves preserve the unseen prefix and an explicit rewind persists synchronously', async () => {
+test('partial saves preserve the unseen prefix and an empty snapshot never wipes saved history', async () => {
   const f = await fixture()
   try {
     const initial = snapshot(180)
@@ -148,12 +148,12 @@ test('partial saves preserve the unseen prefix and an explicit rewind persists s
       ...initial.timelines[0].messages.slice(0, 160),
       ...tail,
     ])
-    const rewind = snapshot(0)
-    rewind.timelines[0].truncateToTotalCount = 0
-    assert.deepEqual(f.state.saveSessionSync('session', rewind), { status: 'committed' })
-    assert.deepEqual(await f.state.loadSessionMessages('session'), [])
-    const fresh = await f.state.loadStartupSessionState('session')
-    assert.deepEqual(JSON.parse(fresh.activeEntry!.data).messages, [])
+    // 撤回不删记录，时间线没有缩短的路径：一份空快照不能覆盖掉已经存下的消息。
+    assert.deepEqual(f.state.saveSessionSync('session', snapshot(0)), {
+      status: 'not-committed',
+      reason: 'not-applied',
+    })
+    assert.equal((await f.state.loadSessionMessages('session')).length, 180)
   } finally {
     await f.dispose()
   }

@@ -44,15 +44,6 @@ export interface ChatSessionStateTimelineSnapshot {
   key: string
   messages: ChatPersistedMessageEnvelope[]
   messagePaging?: LooseOptional<ChatPersistedMessagePaging>
-  /**
-   * 权威总长：磁盘上超出这个数量的消息一律丢弃。
-   *
-   * 分页保存平时**只增不减**（合并时对磁盘既有数量取 max），因为 renderer 手上只有尾窗，
-   * 一份陈旧快照的小 totalCount 不能拿来删磁盘上的消息。而会话回退是用户明确要求「这之后的
-   * 都不要了」——它必须能缩短时间线，所以把这个意图做成一个显式字段，而不是让保存路径去
-   * 猜哪个 totalCount 可信。只有回退这一条路会填它。
-   */
-  truncateToTotalCount?: LooseOptional<number>
 }
 
 export interface ChatSessionStateSaveSnapshot {

@@ -138,11 +138,24 @@ export interface ProductConversationPeerOrigin {
   folderId: string
 }
 
+/**
+ * 撤回：这条用户消息作废了从 `fromMessageId` 起的几轮对话。记录照常保留（revert 而不是 reset），
+ * 模型从这条消息里知道那几轮不算数；它照样起一轮，和同伴署名一样是独立的一根轴。
+ */
+export interface ProductConversationRevert {
+  /** 被撤回的第一条用户消息。 */
+  fromMessageId: string
+  /** 撤回的用户轮次数。 */
+  turnCount: number
+}
+
 export interface ProductConversationMessage extends Omit<KernelChatMessage, 'blocks'> {
   blocks: ProductConversationContentBlock[]
   browserElementSelections?: BrowserElementSelection[]
   /** 非空 = 这条 user role 消息来自同组同伴，不是用户本人。 */
   peerOrigin?: ProductConversationPeerOrigin
+  /** 非空 = 这条用户消息撤回了此前的几轮。 */
+  revertOf?: ProductConversationRevert
 }
 
 /**

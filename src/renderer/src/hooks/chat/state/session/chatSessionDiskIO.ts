@@ -32,15 +32,12 @@ function markChatStartup(name: string): void {
   globalThis.performance?.mark(`velaros:${name}`)
 }
 
-export function saveSessionToDisk(
-  session: ChatSession,
-  options: { truncateTimelines?: boolean } = {}
-): void {
+export function saveSessionToDisk(session: ChatSession): void {
   // 事件应用可能同步触发多次 store 订阅；等当前投影步骤提交游标后再取同一份会话。
   void Promise.resolve().then(async () => {
     const latest = getChatState().sessions.find((entry) => entry.id === session.id)
     if (!latest) return
-    const snapshot = serializeSessionForDiskSnapshot(latest, options)
+    const snapshot = serializeSessionForDiskSnapshot(latest)
     snapshot.session.streamRecoveryPendingState = captureChatStreamRecoveryPendingState(latest.id)
     Result.unwrap(await rendererIpc.chat.saveSessionState({
       sessionId: latest.id,

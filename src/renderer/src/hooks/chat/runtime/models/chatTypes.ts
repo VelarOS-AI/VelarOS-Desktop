@@ -29,6 +29,7 @@ import type { ChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStre
 import type {
   ProductConversationMessage,
   ProductConversationProjectAutoApprovalNotice,
+  ProductConversationRevert,
 } from '@shared/conversation/ProductConversation'
 import type { DebugIpcTapEvent } from '@hooks/debug/debugTraceTypes'
 
@@ -354,6 +355,8 @@ export interface ChatComposerSubmission {
   space?: WorkspaceSpaceKind
   /** 嵌入式 Agent 表面按请求覆盖项目根目录。 */
   workspaceRootOverride?: LooseOptional<string>
+  /** 非空 = 这是一条撤回消息。 */
+  revertOf?: ProductConversationRevert
 }
 
 export interface QueuedChatSubmission {

@@ -4,12 +4,11 @@ import type {
   SerializedImageAttachment,
   SerializedMessage,
 } from '@velaros/ipc/protocol'
-import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 import { isBlank, isEmpty, isPresent, optionalWhen, truncate } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'
 
-import type { ChatComposerSubmission, ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n'
 
 import {
@@ -26,121 +25,6 @@ export function mergeChatComposerFiles(
     normalizeIncomingFile(file, index)
   )
   return mergeChatInputFiles(currentFiles, normalizedFiles)
-}
-
-export function getChatMessageComposerDraftText(message: ChatMessage | undefined): string {
-  if (!message || !isConversationTurnInputMessage(message)) return ''
-
-  const textBlocks: string[] = []
-
-  for (const block of message.blocks) {
-    if (block.type !== 'text') continue
-
-    const text = block.text.trimEnd()
-    if (isBlank(text)) continue
-
-    textBlocks.push(text)
-  }
-
-  return textBlocks.join('\n\n').trim()
-}
-
-export function getChatMessageComposerRestorableAttachments(
-  message: ChatMessage | undefined
-): ChatMessageComposerRestorableAttachment[] {
-  if (!message || !isConversationTurnInputMessage(message)) return []
-
-  const serializedImages = message.serialized?.imageAttachments ?? []
-  const serializedImageById = new Map(serializedImages.map((image) => [image.id, image]))
-  const matchedImageIds = new Set<string>()
-  const restorable = (message.attachments ?? []).flatMap((attachment) => {
-    const serializedImage =
-      serializedImageById.get(attachment.id) ??
-      serializedImages.find(
-        (image) =>
-          image.filename === attachment.name &&
-          image.mediaType === attachment.mediaType &&
-          image.size === attachment.size
-      )
-
-    if (serializedImage) matchedImageIds.add(serializedImage.id)
-    if (!attachment.path?.trim() && !serializedImage) return []
-
-    return [{ attachment, serializedImage }]
-  })
-
-  for (const image of serializedImages) {
-    if (matchedImageIds.has(image.id)) continue
-    restorable.push({
-      attachment: {
-        id: image.id,
-        kind: 'image',
-        name: image.filename,
-        mediaType: image.mediaType,
-        size: image.size,
-      },
-      serializedImage: image,
-    })
-  }
-
-  return restorable
-}
-
-interface ChatMessageComposerRestorableAttachment {
-  attachment: ChatAttachmentMeta
-  serializedImage?: SerializedImageAttachment
-}
-
-function defineRestoredFilePath(file: File, path: LooseOptional<string>): void {
-  const normalizedPath = path?.trim()
-  if (!normalizedPath) return
-
-  Object.defineProperty(file, 'path', {
-    configurable: true,
-    value: normalizedPath,
-  })
-}
-
-/**
- * 非图片附件在模型请求里只使用名称、类型、大小与本地路径，不需要把原文件整份读进 renderer。
- * 回退时恢复一个轻量引用 File，避免几百 MB 的安装包/视频把 UI 进程内存打满。
- */
-export function createChatComposerAttachmentReferenceFile(attachment: ChatAttachmentMeta): File {
-  const file = new File([], attachment.name, {
-    type: attachment.mediaType,
-    lastModified: attachment.lastModified,
-  })
-  Object.defineProperty(file, 'size', {
-    configurable: true,
-    value: attachment.size,
-  })
-  defineRestoredFilePath(file, attachment.path)
-  return file
-}
-
-function decodeBase64Bytes(data: string): Uint8Array {
-  const binary = atob(data)
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index)
-  }
-  return bytes
-}
-
-/** 图片原始字节已经随 user serialized payload 持久化，回退优先直接使用这份载荷。 */
-export function createChatComposerEmbeddedImageFile(
-  attachment: ChatAttachmentMeta,
-  image: SerializedImageAttachment
-): File {
-  const bytes = decodeBase64Bytes(image.data)
-  const buffer = new ArrayBuffer(bytes.byteLength)
-  new Uint8Array(buffer).set(bytes)
-  const file = new File([buffer], image.filename || attachment.name, {
-    type: image.mediaType || attachment.mediaType,
-    lastModified: attachment.lastModified,
-  })
-  defineRestoredFilePath(file, attachment.path)
-  return file
 }
 
 function formatFileSize(bytes: number): string {

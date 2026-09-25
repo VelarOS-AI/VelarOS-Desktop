@@ -21,6 +21,7 @@ import type {
   ChatTraceEvent,
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
+import type { PreparedChatRevert } from '@hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionStopRevert'
 import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
 
 import type { SidebarFolderGroup } from './chatSessionListItems.pure'
@@ -68,15 +69,16 @@ export interface UseChatReturn {
     blockIndex: number
     text: string
   }) => Promise<void>
-  /** 回溯确认框打开那一刻的预览；返回 null 表示这条消息回溯不了。 */
-  buildRewindPlanForMessage: (
+  /** 撤回确认框打开那一刻的预览；返回 null 表示这条消息不能作撤回点。 */
+  buildRevertPlanForMessage: (
     messageId: string,
     options?: { sessionId?: LooseOptional<string> }
   ) => Nullable<ConversationRewindPlan>
-  rewindToMessage: (
+  /** 算出撤回消息（不删记录）；运行中或消息不在时抛错。 */
+  prepareRevert: (
     messageId: string,
     options?: { sessionId?: LooseOptional<string> }
-  ) => Promise<Nullable<ChatMessage>>
+  ) => PreparedChatRevert
   startNewChat: (options?: StartNewChatOptions) => string
   startNewFolder: (options?: { readonly title?: string }) => string
   clearActiveSessionSelection: () => void
@@ -168,8 +170,8 @@ type ChatContextActionSlice = Pick<
   | 'resolveConfirmation'
   | 'stopStreaming'
   | 'translateThinkingBlock'
-  | 'buildRewindPlanForMessage'
-  | 'rewindToMessage'
+  | 'buildRevertPlanForMessage'
+  | 'prepareRevert'
   | 'dismissConversationCard'
 >
 

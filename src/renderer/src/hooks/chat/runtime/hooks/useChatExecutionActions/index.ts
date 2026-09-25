@@ -2,7 +2,7 @@ import type { UseChatExecutionActionsOptions, UseChatExecutionActionsReturn } fr
 import { useChatExecutionFailureHandler } from './useChatExecutionFailureHandler'
 import { useChatExecutionResolveConfirmation } from './useChatExecutionResolveConfirmation'
 import { useChatExecutionSendMessage } from './useChatExecutionSendMessage'
-import { useChatExecutionStopRewind } from './useChatExecutionStopRewind'
+import { useChatExecutionStopRevert } from './useChatExecutionStopRevert'
 
 export type { UseChatExecutionActionsOptions, UseChatExecutionActionsReturn } from './types'
 
@@ -13,7 +13,6 @@ export function useChatExecutionActions({
   discardSessionStreamState,
   enqueueDeferredSubmission,
   ensureSessionWorkspacePayloadsHydrated,
-  bumpConversationVersion,
   markSessionStreaming,
   isSessionStreaming,
 }: UseChatExecutionActionsOptions): UseChatExecutionActionsReturn {
@@ -40,17 +39,16 @@ export function useChatExecutionActions({
     handleExecutionFailureForSession,
   })
 
-  const { stopStreaming, buildRewindPlanForMessage, rewindToMessage } = useChatExecutionStopRewind({
+  const { stopStreaming, buildRevertPlanForMessage, prepareRevert } = useChatExecutionStopRevert({
     locale,
     interruptActiveStream,
-    bumpConversationVersion,
   })
 
   return {
     sendMessage,
     resolveConfirmation,
     stopStreaming,
-    buildRewindPlanForMessage,
-    rewindToMessage,
+    buildRevertPlanForMessage,
+    prepareRevert,
   }
 }

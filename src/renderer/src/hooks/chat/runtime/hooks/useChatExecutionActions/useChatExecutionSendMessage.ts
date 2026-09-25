@@ -1,4 +1,5 @@
 import { normalizeExecutionModes } from '@velaros/ipc/protocol'
+import type { ChatSendRevert } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
 import { isBlank, isEmpty, isPresent, Log, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -34,6 +35,7 @@ import {
 import type {
   ChatComposerSubmission,
   ChatMessage,
+  ChatSession,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
@@ -84,6 +86,7 @@ function createUserMessage(
     ),
     serialized: submission.serialized,
     guidanceStatus,
+    revertOf: submission.revertOf,
     timestamp: Date.now(),
   }
 }
@@ -96,6 +99,17 @@ function createRunScope(
     runId,
     turnId: continuedTurnId?.trim() || runId,
   }
+}
+
+/** 撤回消息告诉主进程被撤回的第一条消息是什么时候发的：那之后建立的目标随之作废。 */
+function buildRevertRequest(
+  session: ChatSession,
+  submission: ChatComposerSubmission
+): ChatSendRevert | undefined {
+  if (!submission.revertOf) return undefined
+  const { fromMessageId } = submission.revertOf
+  const reverted = session.messages.find((message) => message.id === fromMessageId)
+  return reverted ? { since: reverted.timestamp } : undefined
 }
 
 function toOptionalProvider(provider: Nullable<ChatProviderId>): ChatProviderId | undefined {
@@ -352,6 +366,7 @@ export function createChatExecutionSendMessage(
         space: sessionSpace,
         model: currentSession.selectedModel || undefined,
         reasoningLevel: submission.thinkingDepth,
+        revert: buildRevertRequest(currentSession, submission),
       })
       updateChatSession(sessionId, (session) =>
         session.runtime.pendingSubmissionId === userMessage.id

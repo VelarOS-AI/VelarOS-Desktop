@@ -23,7 +23,6 @@ export {
   formatChatErrorMessage,
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
-  rewindSessionBeforeMessage,
   serializeUserMessage,
   shouldContinueInterruptedConversation,
 } from './chatSessionMessageState'
@@ -58,7 +57,6 @@ export {
   restoreFoldersFromRegistry,
   restoreSessionFromDisk,
   restoreSingleMemberFromArchivedFolderInChatState,
-  rewindSessionWorkspaceContextBeforeMessage,
   selectFolderMemberSession,
   selectOrCreateFolderMemberSession,
   serializeSessionForDisk,

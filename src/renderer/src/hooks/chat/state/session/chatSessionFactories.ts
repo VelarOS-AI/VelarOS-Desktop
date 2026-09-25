@@ -79,29 +79,6 @@ export const createAssistantTextMessage = (
   timestamp: Date.now(),
 })
 
-/**
- * 系统通知消息：宿主对会话本身做过的事（当前只有回溯）的留痕。
- *
- * 协议里只有 user / assistant 两种 role，所以它落成 user role + `conversationKind: 'system-notice'`；
- * 后者让分页、回卷、「最近一次用户诉求」、回溯按钮等一切走 `isConversationTurnInputMessage`
- * 的判定自动把它排除在外。
- *
- * `summary` 是给人看的一行，`detail` 是完整说明，UI 默认只显示 summary。它现在只留在界面上：
- * 发送只带这次提交的一条消息，Platform 会话的上下文只追加、不随回溯撤回，也收不到这条说明
- * （见 docs/platform-cutover.md 的已知问题）。
- */
-export const createSystemNoticeMessage = (input: {
-  summary: string
-  detail: string
-  timestamp?: number
-}): ChatMessage => ({
-  id: genId(),
-  role: 'user',
-  conversationKind: 'system-notice',
-  blocks: [makeTextBlock(input.summary), makeTextBlock(input.detail)],
-  timestamp: input.timestamp ?? Date.now(),
-})
-
 const createRuntimeProgressFields = (): ChatRuntimeProgressFields => ({
   status: 'idle',
   teamPhase: null,

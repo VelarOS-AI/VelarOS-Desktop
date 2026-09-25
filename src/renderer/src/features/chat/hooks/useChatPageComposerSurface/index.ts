@@ -6,7 +6,6 @@
  *   └─ buildChatPageComposerControl             → 将接线映射为组合器控制对象
  */
 
-import { useMemo } from 'react'
 import type { UserActionCardResult } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { toOptional } from '@velaros-ai/core'
@@ -15,7 +14,6 @@ import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
-import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
 import { mergeChatComposerFiles } from '@utils/chat/chatComposer.utils'
 import {
@@ -46,7 +44,7 @@ interface UseChatPageComposerSurfaceReturn {
   >['preflightDecisionMessages']
   continueGoal: (input: string) => Promise<boolean>
   queuedDrafts: QueuedComposerDraft[]
-  restoreMessageToInput: (message: Nullable<ChatMessage>) => Promise<void>
+  submitRevert: ReturnType<typeof useChatPageComposerDraftQueueSubmission>['submitRevert']
   resolvePreflightUserActionCard: (result: UserActionCardResult) => void
   submitAwaitingInput: (answer: string) => Promise<void>
   suggestions: ChatSuggestionsState & {
@@ -120,7 +118,7 @@ export function useChatPageComposerSurface(
     preflightDecisionMessages: wiring.preflightDecisionMessages,
     continueGoal: wiring.continueGoal,
     queuedDrafts: wiring.queuedDrafts,
-    restoreMessageToInput: wiring.restoreMessageToInput,
+    submitRevert: wiring.submitRevert,
     resolvePreflightUserActionCard: wiring.resolvePreflightUserActionCard,
     submitAwaitingInput: wiring.submitAwaitingInput,
     suggestions: {
