@@ -4,9 +4,7 @@ type ProvideExecutionInputPayload = Parameters<typeof rendererIpc.chat.provideEx
 type ProvideExecutionGuidancePayload = Parameters<
   typeof rendererIpc.chat.provideExecutionGuidance
 >[0]
-type ResolveExecutionConfirmationPayload = Parameters<
-  typeof rendererIpc.chat.resolveExecutionConfirmation
->[0]
+type AnswerInteractionPayload = Parameters<typeof rendererIpc.chat.answerInteraction>[0]
 type SendChatPayload = Parameters<typeof rendererIpc.chat.sendChat>[0]
 
 export async function provideChatExecutionInput(
@@ -25,8 +23,6 @@ export async function sendChatExecutionRequest(payload: SendChatPayload): Promis
   await rendererIpc.chat.sendChat(payload)
 }
 
-export async function resolveChatExecutionConfirmation(
-  payload: ResolveExecutionConfirmationPayload
-): Promise<void> {
-  await rendererIpc.chat.resolveExecutionConfirmation(payload)
+export async function answerChatInteraction(payload: AnswerInteractionPayload): Promise<void> {
+  await rendererIpc.chat.answerInteraction(payload)
 }

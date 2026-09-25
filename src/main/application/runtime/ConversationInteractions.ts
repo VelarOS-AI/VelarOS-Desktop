@@ -1,185 +1,215 @@
 import type {
-  AppLocale,
-  ConfirmationRequestDetail,
+  ExecutionPendingInteractionSnapshot,
+  InteractionAnswer,
+  InteractionField as InteractionFieldView,
+  InteractionKind,
+  InteractionOption as InteractionOptionView,
   StreamAwaitingConfirmationPayload,
   StreamAwaitingInputPayload,
-  UserActionCard,
-  UserActionCardResult,
-  UserActionFormField,
-  UserActionFormValue,
 } from '@velaros/ipc/protocol'
-import { isArray, isNonBlankString, isNull, isPlainObject, isString } from '@velaros-ai/core'
+import { isArray, isNonBlankString, isPlainObject, isString, isUndefined } from '@velaros-ai/core'
 import {
   type InteractionField,
   type InteractionOption,
-  type InteractionRequest,
   interactionQuestions,
 } from '@velaros-ai/velaros/act/agents'
 
+import {
+  ConversationInteractionLimits,
+  type ConversationInteractionProjection,
+} from '../../../shared/conversation/ConversationInteraction'
 import type { ConversationSessionEvent } from '../../domain/types/ConversationTypes'
 
 type Interaction = Extract<ConversationSessionEvent, { type: 'interaction' }>['request']
 
-/** 卡片上的按钮与提示按界面语言给；和宿主指令挑回复语言用的是同一个 locale。 */
-const QuestionCopy = {
-  'zh-CN': { submit: '提交', skip: '跳过', other: '其他（可选）' },
-  'en-US': { submit: 'Submit', skip: 'Skip', other: 'Other (optional)' },
-} as const satisfies Record<AppLocale, Record<string, string>>
-
-/** 选项题的选择与另写的回答在表单里的格子。 */
-const ChoicesFieldId = 'choices'
-const TextFieldId = 'text'
-
-/** 这个交互是不是画成表单卡的提问（带选项或表单的 ask）；其余提问走输入框回答。 */
-export function isQuestion(request: Interaction): boolean {
-  return !isNull(interactionQuestions.read(request))
-}
+/** 登录墙确认的补充：界面据此画成登录卡，用户在页面里登录好了点「继续」。 */
+export const LoginConfirmation = Object.freeze({ purpose: 'login' as const })
 
 /**
- * 审批选项里的操作身份（危险命令的命令与工作目录）转成确认卡认识的授权详情；
- * 模型自己发起的确认没有详情，卡片按确认文案显示。
+ * 卡的种类：能力申请、提问（按有没有选项或表单分三种）、确认。确认里带操作身份的是危险命令，带
+ * {@link LoginConfirmation} 的是登录墙，其余是普通确认（模型的 confirm、每次都问的写入）。
  */
-export function confirmationDetail(request: Interaction): ConfirmationRequestDetail | undefined {
+export function interactionKind(request: Interaction): InteractionKind {
+  if (request.kind === 'capability') return 'capability'
+  if (request.kind === 'input') {
+    const question = interactionQuestions.read(request)
+    return question?.options ? 'choice' : question?.fields ? 'form' : 'input'
+  }
   const detail = request.detail
-  if (!isPlainObject(detail) || !isPlainObject(detail.operation)) return undefined
-  const { label, target } = detail.operation
-  if (!isNonBlankString(label)) return undefined
-  const authorization: { label: string; target?: string; scope: 'call' } = { label, scope: 'call' }
-  if (isNonBlankString(target)) authorization.target = target
-  return { kind: 'operation-authorization', authorization }
-}
-
-/** 选项题与表单题的卡片身份：由交互身份派生，同一问题重放不会叠出第二张。 */
-export function questionCardId(request: Interaction): string {
-  return `interaction:${request.id}`
-}
-
-/** 带选项或表单的提问画成一张阻塞表单卡；只有一句话的问题、确认与能力请求返回 null。 */
-export function questionCard(
-  request: Interaction,
-  locale: AppLocale = 'zh-CN'
-): Nullable<UserActionCard> {
-  const question = interactionQuestions.read(request)
-  if (!question) return null
-  const copy = QuestionCopy[locale]
-  return {
-    id: questionCardId(request),
-    title: question.message,
-    description: '',
-    tone: 'info',
-    icon: 'info',
-    blocking: true,
-    actions: [
-      { kind: 'submit_form', label: copy.submit, icon: 'send', disableAfterClick: true },
-      { kind: 'reject', label: copy.skip, icon: 'reject', disableAfterClick: true },
-    ],
-    form: { fields: formFields(question, copy.other), submitLabel: copy.submit },
-    createdAt: Date.now(),
+  if (isPlainObject(detail) && detail.purpose === LoginConfirmation.purpose) return 'login'
+  if (isPlainObject(detail) && isPlainObject(detail.operation)) {
+    if (isNonBlankString(detail.operation.label)) return 'danger'
   }
+  return 'confirm'
+}
+
+/** 请求投影成交互卡；说明保留原文与换行，选项、表单与危险命令的操作原样带上。 */
+export function interactionView(
+  runId: string,
+  request: Interaction
+): ConversationInteractionProjection {
+  const kind = interactionKind(request)
+  const view: ConversationInteractionProjection = {
+    id: request.id,
+    runId,
+    kind,
+    message: request.message.slice(0, ConversationInteractionLimits.messageChars),
+    status: 'pending',
+  }
+  const question = interactionQuestions.read(request)
+  if (question?.options) {
+    view.options = question.options.map(toOption)
+    if (question.multiple) view.multiple = true
+    if (question.allowText) view.allowText = true
+  }
+  if (question?.fields) view.fields = question.fields.map(toField)
+  const detail = request.detail
+  if (kind === 'danger' && isPlainObject(detail) && isPlainObject(detail.operation)) {
+    const { label, target } = detail.operation
+    view.operation = isNonBlankString(target)
+      ? { label: String(label), target }
+      : { label: String(label) }
+  }
+  if (kind === 'capability' && !isUndefined(detail))
+    view.detail = JSON.stringify(detail, null, 2).slice(
+      0,
+      ConversationInteractionLimits.detailChars
+    )
+  return view
 }
 
 /**
- * 卡片结果转回 Platform 约定的回答：提交给选中的选项 id 或各项的值，跳过给 declined 与理由。
- * 值的类型与范围由 Platform 按原问题再核对一遍，这里只做字段搬运。
+ * 还在等的请求交给界面对账与看不到界面的驱动：一句话的提问给问题；其余给卡的种类和回答要用的选项、字段
+ * 与危险命令的操作。
  */
-export function questionAnswer(
-  request: Interaction,
-  result?: UserActionCardResult
-): Record<string, unknown> {
-  const question = interactionQuestions.read(request)
-  if (!result || !question || result.actionKind !== 'submit_form') {
-    const answer: Record<string, unknown> = { declined: true }
-    if (isNonBlankString(result?.message)) answer.reason = result.message
-    return answer
+export function pendingSnapshot(request: Interaction): ExecutionPendingInteractionSnapshot {
+  const view = interactionView(request.runId, request)
+  if (view.kind === 'input')
+    return {
+      kind: 'input',
+      executionId: request.runId,
+      requestId: request.id,
+      question: request.message,
+    }
+  const snapshot: Extract<ExecutionPendingInteractionSnapshot, { kind: 'confirmation' }> = {
+    kind: 'confirmation',
+    executionId: request.runId,
+    confirmationId: request.id,
+    message: view.message,
+    cardKind: view.kind,
   }
-  const values = result.values ?? {}
-  if (question.options) {
-    const answer: Record<string, unknown> = { choices: asList(values[ChoicesFieldId]) }
-    if (isNonBlankString(values[TextFieldId])) answer.text = values[TextFieldId]
-    return answer
-  }
-  return { values }
-}
-
-function formFields(question: InteractionRequest, otherLabel: string): UserActionFormField[] {
-  if (question.options) {
-    const fields: UserActionFormField[] = [
-      {
-        id: ChoicesFieldId,
-        type: question.multiple ? 'checkboxes' : 'radio',
-        label: '',
-        // 允许另写时，选项可以不选
-        required: !question.allowText,
-        options: formOptions(question.options),
-      },
-    ]
-    if (question.allowText)
-      fields.push({ id: TextFieldId, type: 'textarea', label: otherLabel, required: false })
-    return fields
-  }
-  return (question.fields ?? []).map(formField)
-}
-
-function formField(field: InteractionField): UserActionFormField {
-  const shared = {
-    id: field.id,
-    label: field.label,
-    required: field.required ?? false,
-    placeholder: field.placeholder,
-  }
-  switch (field.kind) {
-    case 'text':
-      return { ...shared, type: 'text' }
-    case 'number':
-      return { ...shared, type: 'number' }
-    case 'boolean':
-      return { ...shared, type: 'checkbox' }
-    case 'choice':
-      return {
-        ...shared,
-        type: field.multiple ? 'checkboxes' : 'radio',
-        options: formOptions(field.options ?? []),
-      }
-  }
-}
-
-function formOptions(
-  options: readonly InteractionOption[]
-): NonNullable<UserActionFormField['options']> {
-  return options.map((option) => ({
-    value: option.id,
-    label: option.label,
-    description: option.description,
-    recommended: option.recommended,
-  }))
-}
-
-/** 单选给的是一个值，多选给的是列表；统一成列表。 */
-function asList(value?: UserActionFormValue): string[] {
-  if (isArray(value)) return value.filter(isString)
-  return isString(value) && value ? [value] : []
+  if (view.options) snapshot.options = view.options
+  if (view.multiple) snapshot.multiple = true
+  if (view.allowText) snapshot.allowText = true
+  if (view.fields) snapshot.fields = view.fields
+  if (view.operation) snapshot.operation = view.operation
+  return snapshot
 }
 
 /**
- * 交互请求投影成界面的等待状态：一句话的问题走输入框；带选项或表单的提问是一张阻塞表单卡；
- * 确认与能力请求是确认卡，危险命令这类带操作身份的确认附上授权详情。
+ * 卡片的回答转成 Platform 这个请求认的值。确认给 `{ approved, reason }`（宿主自己的确认也按这个读）；
+ * 能力申请的回答原样交给模型，给一段话；提问给 `{ text, choices, values }` 或跳过的 `{ declined, reason }`，
+ * 类型与范围由 Platform 按原问题再核一遍。
+ */
+export function platformAnswer(request: Interaction, answer: InteractionAnswer): unknown {
+  const reason = clipText(answer.reason)
+  if (request.kind === 'confirmation') {
+    const value: Record<string, unknown> = {
+      approved: answer.approved === true && !answer.declined,
+    }
+    if (reason) value.reason = reason
+    return value
+  }
+  if (answer.declined) {
+    const value: Record<string, unknown> = { declined: true }
+    if (reason) value.reason = reason
+    return value
+  }
+  if (request.kind === 'capability') return clipText(answer.text) ?? ''
+  const value: Record<string, unknown> = {}
+  const text = clipText(answer.text)
+  if (text) value.text = text
+  if (isArray(answer.choices)) value.choices = answer.choices.filter(isString)
+  if (isPlainObject(answer.values)) value.values = answer.values
+  return value
+}
+
+/** 回答算已回答还是跳过、拒绝：确认看批准与否，提问看是不是跳过。 */
+function answeredStatus(answer: InteractionAnswer): 'answered' | 'declined' {
+  return answer.declined || answer.approved === false ? 'declined' : 'answered'
+}
+
+/**
+ * 界面的等待状态：一句话的提问让输入框直接回答；其余请求等卡片上的回答。卡片本身由交互卡通知画，
+ * 这里只给状态与身份。
  */
 export function awaitingState(
   runId: string,
-  request: Interaction,
-  locale?: AppLocale
+  request: Interaction
 ): StreamAwaitingConfirmationPayload | StreamAwaitingInputPayload {
-  const card = questionCard(request, locale)
-  if (request.kind === 'input' && !card)
+  if (interactionKind(request) === 'input')
     return { kind: 'awaiting-input', executionId: runId, question: request.message }
-  const state: StreamAwaitingConfirmationPayload = {
+  return {
     kind: 'awaiting-confirmation',
     executionId: runId,
     confirmationId: request.id,
     confirmationMessage: request.message,
   }
-  if (card) state.userActionCards = [card]
-  const detail = confirmationDetail(request)
-  if (detail) state.confirmationDetail = detail
-  return state
+}
+
+/**
+ * 一次运行里交互卡的账。请求到达建卡（等回答）；回答交给 Platform 成功后原位写上回答；运行收尾时还没答的
+ * 卡不会再被回答，按失效收掉。每张卡的每次变化都发出去，渲染层原位替换并落盘。
+ */
+export class ConversationInteractionBoard {
+  private readonly cards = new Map<string, ConversationInteractionProjection>()
+
+  public constructor(
+    private readonly emit: (projection: ConversationInteractionProjection) => void
+  ) {}
+
+  public open(runId: string, request: Interaction): void {
+    const view = interactionView(runId, request)
+    this.cards.set(view.id, view)
+    this.emit(view)
+  }
+
+  public answer(id: string, answer: InteractionAnswer): void {
+    const card = this.cards.get(id)
+    if (card?.status !== 'pending') return
+    this.publish({ ...card, status: answeredStatus(answer), answer })
+  }
+
+  /** 运行结束：还在等的卡不会再有回答。 */
+  public settle(): void {
+    for (const card of this.cards.values())
+      if (card.status === 'pending') this.publish({ ...card, status: 'expired' })
+  }
+
+  private publish(card: ConversationInteractionProjection): void {
+    this.cards.set(card.id, card)
+    this.emit(card)
+  }
+}
+
+function toOption(option: InteractionOption): InteractionOptionView {
+  const view: InteractionOptionView = { id: option.id, label: option.label }
+  if (option.description) view.description = option.description
+  if (option.recommended) view.recommended = true
+  return view
+}
+
+function toField(field: InteractionField): InteractionFieldView {
+  const view: InteractionFieldView = { id: field.id, label: field.label, kind: field.kind }
+  if (field.options) view.options = field.options.map(toOption)
+  if (field.multiple) view.multiple = true
+  if (field.required) view.required = true
+  if (field.placeholder) view.placeholder = field.placeholder
+  return view
+}
+
+function clipText(value: unknown): string | undefined {
+  return isNonBlankString(value)
+    ? value.slice(0, ConversationInteractionLimits.answerChars)
+    : undefined
 }

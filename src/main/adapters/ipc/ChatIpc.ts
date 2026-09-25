@@ -25,7 +25,7 @@ import type {
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
   ExecutionRelaySubAgentGuidanceRequest,
-  ExecutionResolveConfirmationRequest,
+  ExecutionAnswerInteractionRequest,
 } from '@velaros/ipc/protocol'
 import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -100,9 +100,9 @@ class ChatIpc extends IpcEndpoint {
     )
 
     this.handleRaw(
-      IpcChannel.Execution_ResolveConfirmation,
-      async (_event, payload: ExecutionResolveConfirmationRequest): Promise<void> => {
-        await this.chatService.handleResolveConfirmation(payload)
+      IpcChannel.Execution_AnswerInteraction,
+      async (_event, payload: ExecutionAnswerInteractionRequest): Promise<void> => {
+        await this.chatService.handleAnswerInteraction(payload)
       }
     )
 

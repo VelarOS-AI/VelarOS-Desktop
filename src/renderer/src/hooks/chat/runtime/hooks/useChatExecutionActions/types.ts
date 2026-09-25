@@ -1,4 +1,4 @@
-import type { AppLocale, UserActionCardResult } from '@velaros/ipc/protocol'
+import type { AppLocale, InteractionAnswer } from '@velaros/ipc/protocol'
 
 import type {
   ChatComposerSubmission,
@@ -24,14 +24,11 @@ export interface UseChatExecutionActionsReturn {
     submission: ChatComposerSubmission,
     options?: { sessionId?: LooseOptional<string> }
   ) => Promise<boolean>
-  resolveConfirmation: (
-    approved: boolean,
-    rejectionMessage?: LooseOptional<string>,
-    options?: {
-      sessionId?: LooseOptional<string>
-      confirmationId?: string
-      userActionCardResults?: UserActionCardResult[]
-    }
+  /** 交互卡上的回答，按会话与请求身份交回。 */
+  answerInteraction: (
+    sessionId: string,
+    requestId: string,
+    answer: InteractionAnswer
   ) => Promise<void>
   stopStreaming: (options?: { sessionId?: LooseOptional<string> }) => void
 }

@@ -36,6 +36,12 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/ConversationScript.ts',
   // 子任务卡的 notice 信封；子任务摘要来自 Platform 的回合追踪，shared 只存产品协议。
   'conversation/ConversationAgent.ts',
+  // 小部件的 notice 信封；小部件由 Platform velaros:widget 交给宿主，shared 只存产品协议。
+  'conversation/ConversationWidget.ts',
+  // 交互卡的 notice 信封；请求来自 Platform 的交互事件，shared 只存产品协议。
+  'conversation/ConversationInteraction.ts',
+  // 旧会话读入时换掉退役块（HTML 制品、旧动作卡、没有来源的产品卡）；主进程与渲染层共用同一套换法。
+  'conversation/RetiredConversationBlocks.ts',
   // 主进程与调试面共用的封存请求 notice，正文投影来自 Platform。
   'conversation/ConversationRequest.ts',
   // 模型思考摘要按回合投影到已有聊天流的私有 notice，思考本身来自 Platform 的 reasoning 事件。

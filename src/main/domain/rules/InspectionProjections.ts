@@ -1,5 +1,5 @@
 import { isNull } from '@velaros-ai/core'
-import type { UserActionCard } from '@velaros/ipc/protocol'
+import type { ExecutionPendingInteractionSnapshot } from '@velaros/ipc/protocol'
 import type { ChatHookWaitSettleReason, HookPendingConfirmationProjection } from '../types/InspectionTypes'
 
 import type { ChatHookSessionRecord } from '../types/InspectionTypes'
@@ -289,17 +289,21 @@ export function resolveWaitSettleReason(input: {
 }
 
 /**
- * Headless 驱动必须拿到与界面同一张卡的动作参数与表单字段，才能构造合法回执。
- * 只投影 actionKinds 会让 submit_form / submit_input 卡不可驱动，最终逼调用方去翻 transcript 猜字段。
+ * Headless 驱动要拿到与界面同一张卡的种类、选项 id 与字段 id，才能给出合法的回答；只给说明会逼调用方去翻
+ * transcript 猜。
  */
 export function projectHookPendingConfirmation(
-  message: string,
-  cards?: LooseOptional<readonly UserActionCard[]>,
-  confirmationId?: string
+  card: Extract<ExecutionPendingInteractionSnapshot, { kind: 'confirmation' }>
 ): HookPendingConfirmationProjection {
-  return {
-    confirmationId,
-    message: message.slice(0, 600),
-    userActionCards: [...(cards ?? [])],
+  const projection: HookPendingConfirmationProjection = {
+    confirmationId: card.confirmationId,
+    cardKind: card.cardKind,
+    message: card.message.slice(0, 600),
   }
+  if (card.options) projection.options = card.options
+  if (card.multiple) projection.multiple = true
+  if (card.allowText) projection.allowText = true
+  if (card.fields) projection.fields = card.fields
+  if (card.operation) projection.operation = card.operation
+  return projection
 }

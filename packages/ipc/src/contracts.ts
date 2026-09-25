@@ -40,7 +40,7 @@ import type {
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
-  ExecutionResolveConfirmationRequest,
+  ExecutionAnswerInteractionRequest,
 } from './protocol'
 import type { BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptMutationResult, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
 import type { BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
@@ -352,8 +352,8 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Execution_ProvideInput]: IpcRequestContract<ExecutionProvideInputRequest, void>
   [IpcChannel.Execution_ProvideGuidance]: IpcRequestContract<ExecutionProvideGuidanceRequest, void>
-  [IpcChannel.Execution_ResolveConfirmation]: IpcRequestContract<
-    ExecutionResolveConfirmationRequest,
+  [IpcChannel.Execution_AnswerInteraction]: IpcRequestContract<
+    ExecutionAnswerInteractionRequest,
     void
   >
   [IpcChannel.Execution_HasPendingInteraction]: IpcRequestContract<

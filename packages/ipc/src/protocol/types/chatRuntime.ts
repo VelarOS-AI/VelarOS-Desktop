@@ -5,9 +5,7 @@ import { optionalWhen } from '@velaros-ai/core/utils/optionalWhen'
 
 import type { ContextUsageEstimate } from './contextUsage'
 
-import type { ConfirmationRequestDetail } from './agent'
 import type { TeamExecutionPhase } from './team'
-import type { UserActionCard } from './tool'
 
 export interface StreamPhasePayload {
   kind: 'phase'
@@ -249,15 +247,12 @@ export interface StreamErrorPayload {
   context?: ErrorContext
 }
 
+/** 等卡片上的回答；卡片本身由交互卡通知画在运行消息里，这里只给状态与请求身份。 */
 export interface StreamAwaitingConfirmationPayload {
   confirmationId?: string
   kind: 'awaiting-confirmation'
   executionId: string
-  /** 兜底散文：模型自由撰写的确认文案，或结构化 detail 的降级表述。 */
   confirmationMessage: string
-  userActionCards?: UserActionCard[]
-  /** 结构化信封（生产者声明）；缺席时渲染层按 `confirmationMessage` 兜底。 */
-  confirmationDetail?: ConfirmationRequestDetail
 }
 
 export interface StreamAwaitingInputPayload {
@@ -421,8 +416,6 @@ export const ChatRuntimeEvents = {
   awaitingConfirmation(
     executionId: string,
     confirmationMessage: string,
-    userActionCards?: UserActionCard[],
-    confirmationDetail?: ConfirmationRequestDetail,
     confirmationId?: string
   ): StreamAwaitingConfirmationPayload {
     return {
@@ -430,8 +423,6 @@ export const ChatRuntimeEvents = {
       confirmationId,
       executionId,
       confirmationMessage,
-      userActionCards,
-      confirmationDetail,
     }
   },
 

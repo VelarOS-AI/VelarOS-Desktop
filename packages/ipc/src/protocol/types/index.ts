@@ -26,12 +26,7 @@ import type {
   ExecutionTaskRecord,
 } from './execution'
 import type { AgentRoleId, AppLocale } from './system'
-import type {
-  CapabilityAutoApprovalNoticeBlock,
-  CapabilityScopeId,
-  ToolCategoryId,
-  UserActionCardBlock,
-} from './tool'
+import type { CapabilityScopeId, ToolCategoryId } from './tool'
 
 export * from './agent'
 export * from './chatRuntime'
@@ -88,6 +83,82 @@ export interface ScriptExecutionBlock {
   error: Nullable<string>
   /** 这次执行用了多少毫秒；还没有结果、或升级前存下的块没有时为空。 */
   durationMs?: Nullable<number>
+}
+
+/**
+ * 交互卡的种类：choice 选项题、form 表单、input 一句话的提问、confirm 确认、danger 危险命令确认、
+ * login 登录墙（用户登录完点继续）、capability 缺能力的申请。
+ */
+export type InteractionKind =
+  'choice' | 'form' | 'input' | 'confirm' | 'danger' | 'login' | 'capability'
+
+/** pending 等回答；answered 已回答或已批准；declined 跳过或拒绝；expired 运行结束前没答，不再有效。 */
+export type InteractionStatus = 'pending' | 'answered' | 'declined' | 'expired'
+
+export interface InteractionOption {
+  id: string
+  label: string
+  description?: string
+  recommended?: boolean
+}
+
+export interface InteractionField {
+  id: string
+  label: string
+  kind: 'text' | 'number' | 'boolean' | 'choice'
+  options?: InteractionOption[]
+  multiple?: boolean
+  required?: boolean
+  placeholder?: string
+}
+
+/** 表单里一项的值：文字、数、真假，或选项 id（多选时是 id 列表）。 */
+export type InteractionValue = string | number | boolean | string[]
+
+/**
+ * 用户给的回答：选项题是选中的 id 与另写的话，表单是各项的值，提问与能力申请是一段话，确认是批准；
+ * 拒绝确认、跳过提问都是 declined，可以带理由。
+ */
+export interface InteractionAnswer {
+  choices?: string[]
+  text?: string
+  values?: Record<string, InteractionValue>
+  approved?: boolean
+  declined?: boolean
+  reason?: string
+}
+
+/**
+ * 与用户的一次交互：模型的提问、表单、确认与能力申请，宿主的危险命令确认与登录墙。说明保留原文与换行；
+ * 回答后原位写上回答，运行收尾时没答的标成失效。
+ */
+export interface InteractionBlock {
+  type: 'interaction'
+  /** 请求身份，同一张卡的更新原位替换。 */
+  id: string
+  kind: InteractionKind
+  message: string
+  options?: InteractionOption[]
+  multiple?: boolean
+  allowText?: boolean
+  fields?: InteractionField[]
+  /** 危险命令的操作：命令与它的工作目录。 */
+  operation?: { label: string; target?: string }
+  /** 能力申请附带的补充（JSON 文本）。 */
+  detail?: string
+  status: InteractionStatus
+  answer?: InteractionAnswer
+}
+
+/** 模型用 `velaros:widget` 交来的小部件：HTML 片段或 SVG，界面在沙箱里显示。 */
+export interface WidgetBlock {
+  type: 'widget'
+  /** 交来它的那次调用的身份，同一个小部件的重放原位替换。 */
+  id: string
+  title: string
+  code: string
+  /** 初始高度，像素。 */
+  height: number
 }
 
 export interface ThinkingBlock {
@@ -153,23 +224,6 @@ export interface ChatSessionWidgetArtifactVersion extends ChatSessionWidgetArtif
   createdAt: number
 }
 
-export interface HtmlArtifactBlock {
-  type: 'html-artifact'
-  artifactId: string
-  protocolVersion?: string
-  title: string
-  html: string
-  protocolText?: string
-  protocolDiagnostics?: HtmlArtifactProtocolDiagnostic[]
-  patches?: HtmlArtifactRenderPatch[]
-  patchRevision?: number
-  isStreaming?: boolean
-  initialHeight?: number
-  updateCount?: number
-  createdAt?: number
-  updatedAt?: number
-}
-
 export interface AssistantGeneratedFileBlock {
   type: 'assistant-generated-file'
   id: string
@@ -188,31 +242,15 @@ export interface AssistantSourceBlock {
   title?: string
 }
 
-export type HtmlArtifactRenderPatch =
-  | { type: 'replace'; target?: string; html: string }
-  | { type: 'append'; target?: string; html: string }
-  | { type: 'style'; styleId: string; css: string }
-  | { type: 'script'; scriptId: string; code: string }
-
-export interface HtmlArtifactProtocolDiagnostic {
-  code: string
-  message: string
-  phase: 'protocol'
-  patchType?: HtmlArtifactRenderPatch['type']
-  patchId?: string
-  createdAt?: number
-}
-
 export type ContentBlock =
   | TextBlock
   | ThinkingBlock
   | ToolCallBlock
   | ScriptExecutionBlock
-  | HtmlArtifactBlock
+  | InteractionBlock
+  | WidgetBlock
   | AssistantGeneratedFileBlock
   | AssistantSourceBlock
-  | CapabilityAutoApprovalNoticeBlock
-  | UserActionCardBlock
 
 export interface ChatAttachmentMeta {
   id: string

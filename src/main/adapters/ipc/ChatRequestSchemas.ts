@@ -5,7 +5,6 @@ import { isBlank } from '@velaros-ai/core'
 import { ReasoningLevels } from '@velaros-ai/model/contracts'
 import {
   LooseRecordSchema,
-  OptionalStringSchema,
   RequiredStringSchema,
   SessionRequestSchema,
   single,
@@ -49,11 +48,24 @@ export const ExecutionProvideGuidanceRequestSchema = withSession({
   message: LooseRecordSchema,
 })
 
-export const ExecutionResolveConfirmationRequestSchema = withSession({
-  confirmationId: z.string().min(1).optional(),
-  approved: z.boolean(),
-  rejectionMessage: OptionalStringSchema,
-  userActionCardResults: z.array(LooseRecordSchema).nullish(),
+/** 交互卡上的一项值：文字、数、真假，或选项 id 列表。 */
+const InteractionValueSchema = z.union([
+  z.string().max(8000),
+  z.number(),
+  z.boolean(),
+  z.array(z.string().max(200)).max(8),
+])
+
+const ExecutionAnswerInteractionRequestSchema = withSession({
+  requestId: RequiredStringSchema,
+  answer: z.strictObject({
+    choices: z.array(z.string().max(200)).max(8).optional(),
+    text: z.string().max(60_000).optional(),
+    values: z.record(z.string().max(200), InteractionValueSchema).optional(),
+    approved: z.boolean().optional(),
+    declined: z.boolean().optional(),
+    reason: z.string().max(8000).optional(),
+  }),
 })
 
 export const ChatUpdateGoalLifecycleRequestSchema = withSession({
@@ -93,5 +105,5 @@ export const ChatIpcRequestArgSchemas = {
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
   [IpcChannel.Execution_ProvideGuidance]: single(ExecutionProvideGuidanceRequestSchema),
   [IpcChannel.Execution_ProvideInput]: single(ExecutionProvideInputRequestSchema),
-  [IpcChannel.Execution_ResolveConfirmation]: single(ExecutionResolveConfirmationRequestSchema),
+  [IpcChannel.Execution_AnswerInteraction]: single(ExecutionAnswerInteractionRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

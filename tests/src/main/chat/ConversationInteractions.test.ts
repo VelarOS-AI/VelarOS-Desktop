@@ -3,22 +3,24 @@ import { test } from 'node:test'
 
 import {
   awaitingState,
-  confirmationDetail,
-  isQuestion,
-  questionAnswer,
-  questionCard,
-  questionCardId,
+  ConversationInteractionBoard,
+  interactionKind,
+  interactionView,
+  LoginConfirmation,
+  pendingSnapshot,
+  platformAnswer,
 } from '@main/application/runtime/ConversationInteractions'
+import type { ConversationInteractionProjection } from '@shared/conversation/ConversationInteraction'
 
 const choice = {
   id: 'ask-1',
   runId: 'run-1',
   kind: 'input' as const,
-  message: '改动先应用到哪个环境？',
+  message: '改动先应用到哪个环境？\n预发环境没人在用。',
   detail: {
     options: [
       { id: 'staging', label: '预发环境', recommended: true },
-      { id: 'production', label: '生产环境' },
+      { id: 'production', label: '生产环境', description: '直接上线' },
     ],
     allowText: true,
   },
@@ -36,92 +38,150 @@ const form = {
   },
 }
 const plain = { id: 'ask-3', runId: 'run-1', kind: 'input' as const, message: '文件在哪？' }
+const dangerous = {
+  id: 'confirm-1',
+  runId: 'run-1',
+  kind: 'confirmation' as const,
+  message: '这条命令会删除目录，确认执行？',
+  detail: {
+    approvalRisk: 'high',
+    operation: { key: 'shell-command:abc', label: 'rm -rf build', target: '/tmp/project' },
+  },
+}
+const login = {
+  id: 'confirm-2',
+  runId: 'run-1',
+  kind: 'confirmation' as const,
+  message: '请在页面里登录 GitHub，登录好了点继续。',
+  detail: LoginConfirmation,
+}
+const confirm = {
+  id: 'confirm-3',
+  runId: 'run-1',
+  kind: 'confirmation' as const,
+  message: '确认把报告发到群里？',
+}
+const capability = {
+  id: 'capability-1',
+  runId: 'run-1',
+  kind: 'capability' as const,
+  message: '需要读取日历的能力。',
+  detail: { module: 'calendar', reason: '排会议' },
+}
 
-void test('questions with options or fields become one blocking form card; plain questions stay in the composer', () => {
-  assert.equal(isQuestion(choice), true)
-  assert.equal(isQuestion(plain), false)
-  const card = questionCard(choice, 'en-US')
-  assert.equal(card?.id, questionCardId(choice))
-  assert.equal(card?.blocking, true)
+void test('each request becomes the card of its kind with the message kept verbatim', () => {
   assert.deepEqual(
-    card?.form?.fields.map((field) => [field.id, field.type, field.required]),
+    [choice, form, plain, dangerous, login, confirm, capability].map(interactionKind),
+    ['choice', 'form', 'input', 'danger', 'login', 'confirm', 'capability']
+  )
+  assert.deepEqual(interactionView('run-1', choice), {
+    id: 'ask-1',
+    runId: 'run-1',
+    kind: 'choice',
+    message: '改动先应用到哪个环境？\n预发环境没人在用。',
+    status: 'pending',
+    options: [
+      { id: 'staging', label: '预发环境', recommended: true },
+      { id: 'production', label: '生产环境', description: '直接上线' },
+    ],
+    allowText: true,
+  })
+  assert.deepEqual(
+    interactionView('run-1', form).fields?.map((field) => [field.id, field.kind, !!field.required]),
     [
-      ['choices', 'radio', false],
-      ['text', 'textarea', false],
+      ['version', 'text', true],
+      ['notify', 'boolean', false],
     ]
   )
-  assert.equal(card?.form?.fields[0]?.options?.[0]?.recommended, true)
-  assert.deepEqual(
-    card?.actions.map((action) => [action.kind, action.label]),
-    [
-      ['submit_form', 'Submit'],
-      ['reject', 'Skip'],
-    ]
-  )
-  assert.deepEqual(
-    questionCard(form)?.form?.fields.map((field) => [field.id, field.type]),
-    [
-      ['version', 'text'],
-      ['notify', 'checkbox'],
-    ]
-  )
+  assert.deepEqual(interactionView('run-1', dangerous).operation, {
+    label: 'rm -rf build',
+    target: '/tmp/project',
+  })
+  assert.equal(interactionView('run-1', login).operation, undefined)
+  assert.match(interactionView('run-1', capability).detail ?? '', /"module": "calendar"/)
+})
+
+void test('card answers come back as the value each request expects', () => {
+  assert.deepEqual(platformAnswer(choice, { choices: ['staging'], text: '先试一下' }), {
+    choices: ['staging'],
+    text: '先试一下',
+  })
+  assert.deepEqual(platformAnswer(form, { values: { version: 'v2', notify: true } }), {
+    values: { version: 'v2', notify: true },
+  })
+  assert.deepEqual(platformAnswer(choice, { declined: true, reason: '稍后再定' }), {
+    declined: true,
+    reason: '稍后再定',
+  })
+  assert.deepEqual(platformAnswer(dangerous, { approved: true }), { approved: true })
+  assert.deepEqual(platformAnswer(dangerous, { declined: true, reason: '别删' }), {
+    approved: false,
+    reason: '别删',
+  })
+  assert.equal(platformAnswer(capability, { text: '给你只读权限' }), '给你只读权限')
+})
+
+void test('only a plain question waits on the composer; everything else waits on its card', () => {
   assert.deepEqual(awaitingState('run-1', plain), {
     kind: 'awaiting-input',
     executionId: 'run-1',
     question: '文件在哪？',
   })
-  const state = awaitingState('run-1', choice)
-  assert.equal(state.kind, 'awaiting-confirmation')
-  if (state.kind === 'awaiting-confirmation') assert.equal(state.userActionCards?.length, 1)
+  assert.deepEqual(awaitingState('run-1', choice), {
+    kind: 'awaiting-confirmation',
+    executionId: 'run-1',
+    confirmationId: 'ask-1',
+    confirmationMessage: choice.message,
+  })
+  assert.deepEqual(pendingSnapshot(plain), {
+    kind: 'input',
+    executionId: 'run-1',
+    requestId: 'ask-3',
+    question: '文件在哪？',
+  })
+  const snapshot = pendingSnapshot(form)
+  assert.equal(snapshot.kind, 'confirmation')
+  if (snapshot.kind === 'confirmation') {
+    assert.equal(snapshot.confirmationId, 'ask-2')
+    assert.equal(snapshot.cardKind, 'form')
+    assert.equal(snapshot.fields?.length, 2)
+  }
 })
 
-void test('card results come back as the answer shape Platform expects', () => {
-  const submitted = (values: Record<string, string | boolean | string[]>) => ({
-    cardId: questionCardId(choice),
-    actionKind: 'submit_form' as const,
-    approved: true,
-    values,
-  })
-  assert.deepEqual(questionAnswer(choice, submitted({ choices: 'staging', text: '先试一下' })), {
-    choices: ['staging'],
-    text: '先试一下',
-  })
-  assert.deepEqual(questionAnswer(form, submitted({ version: 'v2', notify: true })), {
-    values: { version: 'v2', notify: true },
-  })
+void test('the board records answers in place and expires what the run left unanswered', () => {
+  const emitted: ConversationInteractionProjection[] = []
+  const board = new ConversationInteractionBoard((card) => emitted.push(card))
+  board.open('run-1', choice)
+  board.open('run-1', dangerous)
+  board.answer('ask-1', { choices: ['staging'] })
+  board.answer('missing', { approved: true })
+  board.settle()
   assert.deepEqual(
-    questionAnswer(choice, {
-      cardId: questionCardId(choice),
-      actionKind: 'reject',
-      approved: false,
-      message: '稍后再定',
-    }),
-    { declined: true, reason: '稍后再定' }
+    emitted.map((card) => [card.id, card.status]),
+    [
+      ['ask-1', 'pending'],
+      ['confirm-1', 'pending'],
+      ['ask-1', 'answered'],
+      ['confirm-1', 'expired'],
+    ]
   )
-  assert.deepEqual(questionAnswer(choice, undefined), { declined: true })
+  assert.deepEqual(emitted[2]?.answer, { choices: ['staging'] })
+  board.answer('confirm-1', { declined: true })
+  assert.equal(emitted.length, 4)
 })
 
-void test('approvals that carry an operation get an authorization detail for the confirmation card', () => {
-  const dangerous = {
-    id: 'confirm-1',
-    runId: 'run-1',
-    kind: 'confirmation' as const,
-    message: '这条命令会删除目录，确认执行？',
-    detail: {
-      approvalRisk: 'high',
-      operation: { key: 'shell-command:abc', label: 'rm -rf build', target: '/tmp/project' },
-    },
-  }
-  assert.deepEqual(confirmationDetail(dangerous), {
-    kind: 'operation-authorization',
-    authorization: { label: 'rm -rf build', target: '/tmp/project', scope: 'call' },
-  })
-  assert.equal(confirmationDetail({ ...dangerous, detail: undefined }), undefined)
-  const state = awaitingState('run-1', dangerous)
-  assert.equal(state.kind, 'awaiting-confirmation')
-  if (state.kind === 'awaiting-confirmation') {
-    assert.equal(state.confirmationId, 'confirm-1')
-    assert.equal(state.userActionCards, undefined)
-    assert.equal(state.confirmationDetail?.kind, 'operation-authorization')
-  }
+void test('a rejected confirmation or a skipped question reads as declined', () => {
+  const emitted: ConversationInteractionProjection[] = []
+  const board = new ConversationInteractionBoard((card) => emitted.push(card))
+  board.open('run-1', dangerous)
+  board.open('run-1', form)
+  board.answer('confirm-1', { declined: true, reason: '别删' })
+  board.answer('ask-2', { declined: true })
+  assert.deepEqual(
+    emitted.slice(2).map((card) => [card.id, card.status]),
+    [
+      ['confirm-1', 'declined'],
+      ['ask-2', 'declined'],
+    ]
+  )
 })

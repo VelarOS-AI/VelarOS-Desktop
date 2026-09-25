@@ -42,7 +42,7 @@ import { rendererIpc } from '@/ipc'
 import { resumeQueuedSubmissionsForSession } from '../useChat/pure'
 import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import {
-  applyAwaitingInputSubmitToSession,
+  applyInteractionAnswerToSession,
   applyGuidanceAcceptedToSession,
   applyOptimisticUserMessageToSession,
   applySendStartToSession,
@@ -249,21 +249,11 @@ export function createChatExecutionSendMessage(
       return true
     }
 
+    // 等一句话回答时，输入框里写的就是回答：交给那张提问卡，回答写在卡上，不另起一条消息。
     if (isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
       if (isBlank(normalizedText)) return false
 
-      const userMessage: ChatMessage = {
-        id: genId(),
-        role: 'user',
-        conversationKind: 'interaction-reply',
-        ...resolveLatestMessageRunScope(sessionForStreamingChecks.messages),
-        blocks: [makeTextBlock(normalizedText)],
-        timestamp: Date.now(),
-      }
-
-      updateChatSession(sessionId, (session) =>
-        applyAwaitingInputSubmitToSession(session, userMessage)
-      )
+      updateChatSession(sessionId, applyInteractionAnswerToSession)
       prepareSessionStreamStart(sessionId)
       markSessionStreaming(sessionId, true)
 

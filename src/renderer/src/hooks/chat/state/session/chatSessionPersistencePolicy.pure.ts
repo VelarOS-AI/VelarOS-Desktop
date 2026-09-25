@@ -71,7 +71,6 @@ function buildRuntimeInteractionFingerprint(session: ChatSession): Record<string
     awaitingConfirmationId: runtime.awaitingConfirmationId,
     awaitingConfirmationExecutionId: runtime.awaitingConfirmationExecutionId,
     awaitingConfirmationMessage: runtime.awaitingConfirmationMessage,
-    awaitingConfirmationUserActionCardCount: runtime.awaitingConfirmationUserActionCards.length,
     awaitingInputExecutionId: runtime.awaitingInputExecutionId,
     awaitingInputQuestion: runtime.awaitingInputQuestion,
   }

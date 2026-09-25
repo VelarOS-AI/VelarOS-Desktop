@@ -2,7 +2,7 @@ import {
   UserActionCard as UserActionCardContent,
   type UserActionResolution,
 } from '@velaros-ai/ui/conversation'
-import type { ContentBlock } from '@velaros-ai/ui/conversation/contracts'
+import type { UserActionCard as UserActionCardData } from '@velaros-ai/ui/conversation/contracts'
 import type { ReactElement } from 'react'
 
 import { useUserActionCardViewModel } from '@hooks/chat/messages/useUserActionCardViewModel'
@@ -10,19 +10,19 @@ import { useUserActionCardViewModel } from '@hooks/chat/messages/useUserActionCa
 export type { UserActionResolution }
 
 /**
- * UserActionCard 宿主容器（投影装配点）：调 `useUserActionCardViewModel`（有状态半壁——localStorage /
- * 超时 / 表单校验）产出 `UserActionCardView`，注入包内纯渲染件 `@velaros-ai/ui/conversation` UserActionCard。
- * 消费方（transcript / MessageContentBlock 等）不变。
+ * UserActionCard 宿主容器（投影装配点）：调 `useUserActionCardViewModel`（有状态半壁——超时 / 表单校验）
+ * 产出 `UserActionCardView`，注入包内纯渲染件 `@velaros-ai/ui/conversation` UserActionCard。会话坞上的
+ * 预检卡用它。
  */
 export function UserActionCard({
-  block,
+  card,
   onActionComplete,
   onDismiss,
   onOpenArtifact,
   disabled = false,
   sessionId,
 }: {
-  block: Extract<ContentBlock, { type: 'user-action-card' }>
+  card: UserActionCardData
   onActionComplete?: (resolution: UserActionResolution) => void | Promise<void>
   onDismiss?: () => void
   onOpenArtifact?: (path: string) => unknown
@@ -30,7 +30,7 @@ export function UserActionCard({
   sessionId: string
 }): ReactElement {
   const view = useUserActionCardViewModel({
-    block,
+    card,
     sessionId,
     disabled,
     onActionComplete,

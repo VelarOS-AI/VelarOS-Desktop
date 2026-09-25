@@ -11,20 +11,6 @@ export type ToolCategoryId = string
  */
 export type CapabilityScopeId = string
 
-export interface CapabilityAutoApprovalNotice {
-  id: string
-  categories: ToolCategoryId[]
-  promptFeatures: string[]
-  reason: string
-  message: string
-  approvedAt: number
-}
-
-export interface CapabilityAutoApprovalNoticeBlock {
-  type: 'capability-auto-approval'
-  notice: CapabilityAutoApprovalNotice
-}
-
 export type UserActionCardTone = 'info' | 'warning' | 'success' | 'danger'
 export type UserActionCardIcon = string
 export type UserActionCardActionIcon = string
@@ -167,9 +153,3 @@ export interface ConversationCardResolution {
   settledAt: number
 }
 
-export interface UserActionCardBlock {
-  type: 'user-action-card'
-  card: UserActionCard
-  /** 结算记录（单源）：有值即「已作答」，渲染层只读它。 */
-  resolution?: ConversationCardResolution
-}

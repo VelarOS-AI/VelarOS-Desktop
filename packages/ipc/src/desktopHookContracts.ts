@@ -1,6 +1,6 @@
 /** Desktop Hook 产品契约。 */
 
-import type { ExecutionModeId } from './protocol'
+import type { ExecutionModeId, InteractionValue } from './protocol'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
@@ -221,34 +221,24 @@ export interface VelarHookGetDebugCommand extends VelarHookBaseCommand {
   full?: boolean
 }
 
-/** 程序化 resolve 工具确认流（permission/confirmation 卡片），等价前端点「批准/拒绝」。 */
+/**
+ * 回答当前等着的交互卡，等价在卡上点：确认与危险命令是批准或拒绝；选项题、表单与能力申请批准时带上回答，
+ * 拒绝即跳过。
+ */
 export interface VelarHookResolveConfirmationCommand extends VelarHookBaseCommand {
   kind: 'resolve_confirmation'
-  /** runtime 返回的当前确认请求 ID；回执仅作用于该请求。 */
-  confirmationId?: string
-  /** true=批准，false=拒绝。 */
+  /** runtime 返回的当前请求 ID（pendingConfirmation.confirmationId）；回答只作用于这一个请求。 */
+  confirmationId: string
+  /** true=批准或回答，false=拒绝或跳过。 */
   approved: boolean
-  /** 拒绝时给模型的说明（可选）。 */
+  /** 拒绝或跳过时给模型的理由（可选）。 */
   rejectionMessage?: string
-  /**
-   * 内嵌 user-action-card 的点选结果(可选),等价前端点卡片上的具体动作按钮。
-   * 只传 approved 对「读卡结果决定语义」的工具不够——如 proposal_review 要求
-   * actionKind==='acknowledge' 才算批准;
-   * headless 驱动(自驱测试/无人值守)不带该字段时这类卡会被判为退回。
-   */
-  cardResults?: Array<{
-    cardId: string
-    /**
-     * 卡片动作 kind（如 'acknowledge' / 'reject' / 'submit_form'）。
-     *
-     * **可省略**：省略时主进程按该卡的真实动作面解析出同向的无载荷动作。调用方一般看不到卡面，
-     * 自己猜一个默认值就会指向卡上根本没有的按钮（例如确认卡没有 reject），而结果照样被收下。
-     */
-    actionKind?: string
-    approved: boolean
-    message?: string
-    values?: Record<string, string | number | boolean | string[]>
-  }>
+  /** 批准时的回答：选项题给选中的选项 id，表单给各字段的值，能力申请与可另写的选项题给一段话。 */
+  answer?: {
+    choices?: string[]
+    text?: string
+    values?: Record<string, InteractionValue>
+  }
 }
 
 /** 查询会话实时运行态（running / 待确认 / 待输入 / 排队 / 后台 job），用于实时观测与自动放行决策。 */

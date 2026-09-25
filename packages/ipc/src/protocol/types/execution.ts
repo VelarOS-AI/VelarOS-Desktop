@@ -4,7 +4,7 @@ import type {
   AgentRoleId,
   WorkflowType,
 } from './system'
-import type { UserActionCard, UserActionCardResult } from './tool'
+import type { InteractionAnswer, InteractionBlock, InteractionKind } from './index'
 
 export type ExecutionStatus =
   | 'pending'
@@ -29,12 +29,11 @@ export interface ExecutionProvideInputRequest {
   answer: string
 }
 
-export interface ExecutionResolveConfirmationRequest {
+/** 交互卡上的回答：按请求身份交回主进程，由它转成 Platform 这个请求认的值。 */
+export interface ExecutionAnswerInteractionRequest {
   sessionId: string
-  confirmationId?: string
-  approved: boolean
-  rejectionMessage?: LooseOptional<string>
-  userActionCardResults?: LooseOptional<UserActionCardResult[]>
+  requestId: string
+  answer: InteractionAnswer
 }
 
 export type ExecutionPendingInteractionKind = 'confirmation' | 'input'
@@ -44,17 +43,22 @@ export interface ExecutionHasPendingInteractionRequest {
   kind: ExecutionPendingInteractionKind
 }
 
+/**
+ * 还在等回答的请求。一句话的提问从输入框回答；其余都等卡片上的回答，这里带上卡的种类和回答要用的选项、
+ * 字段与危险命令的操作，给看不到界面的驱动用。
+ */
 export type ExecutionPendingInteractionSnapshot =
-  | {
+  | ({
       kind: 'confirmation'
       executionId: string
-      confirmationId?: string
+      confirmationId: string
       message: string
-      userActionCards?: LooseOptional<UserActionCard[]>
-    }
+      cardKind: InteractionKind
+    } & Pick<InteractionBlock, 'options' | 'multiple' | 'allowText' | 'fields' | 'operation'>)
   | {
       kind: 'input'
       executionId: string
+      requestId: string
       question: string
     }
 

@@ -23,7 +23,7 @@ function fixture() {
     pending: async () => ({ available: false }),
     input: async () => {},
     guidance: async () => {},
-    approve: async () => {},
+    answer: async () => {},
     cancel: async () => ({ aborted: false }),
   }
   const sessions = {

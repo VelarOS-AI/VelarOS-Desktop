@@ -8,6 +8,7 @@ import { Result } from '@velaros-ai/core/result'
 import {
   applyRestoredPendingInteraction,
   clearRestoredPendingInteraction,
+  expireStalePendingInteractions,
   sessionNeedsPendingInteractionReconcile,
 } from '@utils/chat/chatSessionPendingInteraction.utils'
 import { rendererIpc } from '@/ipc'
@@ -29,20 +30,27 @@ async function readPendingInteractionFromMain(
   }
 }
 
-// member=session：会话即工作区，直接对该成员会话对账等待交互态。
+/**
+ * member=session：会话即工作区，直接对该成员会话对账等待交互态。主进程还在等的请求决定会话停在哪种等待；
+ * 消息里主进程已经不在等的交互卡收成失效。
+ */
 export async function reconcileSessionPendingInteractionWithMain(
   session: ChatSession
 ): Promise<ChatSession> {
-  const persistedInteraction = sessionNeedsPendingInteractionReconcile(session)
-  if (!persistedInteraction) return session
+  if (!sessionNeedsPendingInteractionReconcile(session)) return session
 
-  const kind: ExecutionPendingInteractionKind =
-    session.runtime.status === 'awaiting-input' ? 'input' : 'confirmation'
-  const interaction = await readPendingInteractionFromMain(session.id, kind)
-
+  const [confirmation, input] = await Promise.all([
+    readPendingInteractionFromMain(session.id, 'confirmation'),
+    readPendingInteractionFromMain(session.id, 'input'),
+  ])
+  const pendingIds = new Set<string>()
+  if (confirmation?.kind === 'confirmation') pendingIds.add(confirmation.confirmationId)
+  if (input?.kind === 'input') pendingIds.add(input.requestId)
+  const reconciled = expireStalePendingInteractions(session, pendingIds)
+  const interaction = confirmation ?? input
   return interaction
-    ? applyRestoredPendingInteraction(session, interaction)
-    : clearRestoredPendingInteraction(session)
+    ? applyRestoredPendingInteraction(reconciled, interaction)
+    : clearRestoredPendingInteraction(reconciled)
 }
 
 export async function reconcileSessionsPendingInteractionWithMain(

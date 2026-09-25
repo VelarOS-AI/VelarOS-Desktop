@@ -1,32 +1,24 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { UserActionCard } from '@velaros/ipc/protocol'
-
 import { projectHookPendingConfirmation } from '../../../../src/main/domain/rules/InspectionProjections'
 
 void describe('hook pending confirmation projection', () => {
-  void test('preserves form fields and action input constraints for headless drivers', () => {
-    const card: UserActionCard = {
-      id: 'ask_user',
-      title: '输入测试',
-      description: '请输入',
-      tone: 'info',
-      icon: 'message',
-      blocking: true,
-      actions: [{ kind: 'submit_form', label: '提交' }],
-      form: {
-        presentation: 'wizard',
-        fields: [{ id: 'q0', type: 'text', label: '请输入 TEST', required: true }],
-      },
-      createdAt: 1,
-    }
+  void test('keeps the card kind, option ids and field ids a headless driver answers with', () => {
+    const projection = projectHookPendingConfirmation({
+      kind: 'confirmation',
+      executionId: 'run-1',
+      confirmationId: 'ask-1',
+      message: '请填写发布信息。'.repeat(100),
+      cardKind: 'form',
+      fields: [{ id: 'version', label: '版本号', kind: 'text', required: true }],
+    })
 
-    const projection = projectHookPendingConfirmation('确认详情', [card], 'observed-confirmation')
-
-    assert.equal(projection.confirmationId, 'observed-confirmation')
-    assert.equal(projection.userActionCards[0]?.actions[0]?.kind, 'submit_form')
-    assert.equal(projection.userActionCards[0]?.form?.fields[0]?.id, 'q0')
-    assert.equal(projection.userActionCards[0]?.form?.fields[0]?.required, true)
+    assert.equal(projection.confirmationId, 'ask-1')
+    assert.equal(projection.cardKind, 'form')
+    assert.equal(projection.fields?.[0]?.id, 'version')
+    assert.equal(projection.fields?.[0]?.required, true)
+    assert.equal(projection.message.length, 600)
+    assert.equal('executionId' in projection, false)
   })
 })

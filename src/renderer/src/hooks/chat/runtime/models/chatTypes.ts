@@ -4,7 +4,6 @@ import type {
   ChatSessionContextView,
   ChatSessionContextViewStore,
   ChatSuggestionItem,
-  ConfirmationRequestDetail,
   ExecutionModeId,
   ReasoningLevel,
   SerializedMessage,
@@ -19,17 +18,13 @@ import type {
   StreamVerificationSummary,
   StreamWorkerThreadPayload,
   TeamExecutionPhase,
-  UserActionCard,
 } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
-import type {
-  ProductConversationMessage,
-  ProductConversationProjectAutoApprovalNotice,
-} from '@shared/conversation/ProductConversation'
+import type { ProductConversationMessage } from '@shared/conversation/ProductConversation'
 import type { DebugIpcTapEvent } from '@hooks/debug/debugTraceTypes'
 
 export type ChatMessage = ProductConversationMessage
@@ -100,15 +95,6 @@ export interface ChatSessionNextStepSuggestionCache {
   generatedAt: number
 }
 
-interface ConversationCardProjectAutoApprovalItem {
-  kind: 'project-auto-approval'
-  id: string
-  createdAt: number
-  notice: ProductConversationProjectAutoApprovalNotice
-}
-
-export type ConversationCardItem = ConversationCardProjectAutoApprovalItem
-
 export interface ChatRuntimeState {
   status: ChatRunStatus
   /** 消费回执可能先于发送 IPC 返回；消息入表时按身份合并。 */
@@ -132,15 +118,10 @@ export interface ChatRuntimeState {
   lastRunFinishedAt: Nullable<number>
   awaitingConfirmationId?: LooseOptional<string>
   awaitingConfirmationExecutionId: Nullable<string>
-  /** 兜底散文：结构化信封缺席（旧存档 / 模型自由撰写）时确认卡渲染它。 */
+  /** 等回答的那张交互卡的说明；卡本身画在运行消息里，这里给状态行与调试用。 */
   awaitingConfirmationMessage: Nullable<string>
-  /** 确认请求的结构化信封（单源）；渲染层按 kind 分发，缺席才回落散文。 */
-  awaitingConfirmationDetail: Nullable<ConfirmationRequestDetail>
-  awaitingConfirmationUserActionCards: UserActionCard[]
   awaitingInputExecutionId: Nullable<string>
   awaitingInputQuestion: Nullable<string>
-  /** 会话正文里的宿主卡片；停靠位置不属于这份数据契约。 */
-  conversationCards: ConversationCardItem[]
 }
 
 export type ChatTraceEventKind =

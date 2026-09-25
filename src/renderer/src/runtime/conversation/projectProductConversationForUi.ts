@@ -133,16 +133,6 @@ const ConversationUserActionCardActionIcons = new Set<ConversationUserActionCard
   'memory',
 ])
 
-type ConversationFlaggedTaskSpace = NonNullable<
-  Extract<ConversationContentBlock, { type: 'flagged-task' }>['suggestion']['space']
->
-
-const ConversationFlaggedTaskSpaces = new Set<ConversationFlaggedTaskSpace>([
-  'system',
-  'project',
-  'browser',
-])
-
 function isConversationChatProviderId(value: unknown): value is ConversationChatProviderId {
   return isString(value) && !isBlank(value)
 }
@@ -160,20 +150,6 @@ function isConversationRoleId(
   value: string
 ): value is NonNullable<ConversationWorkerThread['roleId']> {
   return ConversationRoleIds.has(value as NonNullable<ConversationWorkerThread['roleId']>)
-}
-
-/**
- * flagged task 卡片上的来源空间：组件库自持一份**三值闭集**（project/browser/system）。存量数据里
- * 可能有闭集外的值（已下线的空间），回落 `null`——卡片少一个来源标签，好过把包侧没有兜底分支的
- * 枚举值送进渲染期炸掉整条消息（本文件「白名单过滤不是断言」同一判据）。
- */
-function projectFlaggedTaskSpaceForConversationUi(
-  space: Nullable<string>
-): Nullable<ConversationFlaggedTaskSpace> {
-  if (!space) return null
-  return ConversationFlaggedTaskSpaces.has(space as ConversationFlaggedTaskSpace)
-    ? (space as ConversationFlaggedTaskSpace)
-    : null
 }
 
 function isConversationUserActionCardIcon(value: string): value is ConversationUserActionCardIcon {
@@ -277,32 +253,13 @@ function projectProductConversationBlockForUi(
         ...block,
         storedInWorkspace: block.storedExternally,
       }
-    case 'capability-auto-approval':
-      return block
-    case 'user-action-card':
-      return {
-        type: block.type,
-        card: projectUserActionCardForConversationUi(block.card),
-        // 结算记录必须随卡一起过界：它是「已作答」的唯一判据，丢了就等于卡片整片复活。
-        resolution: block.resolution,
-      }
-    case 'flagged-task':
-      return {
-        ...block,
-        suggestion: {
-          ...block.suggestion,
-          space: projectFlaggedTaskSpaceForConversationUi(block.suggestion.space),
-        },
-      }
     case 'script-execution':
       return projectScriptExecutionBlockForUi(block)
     case 'text':
     case 'thinking':
-    case 'html-artifact':
+    case 'interaction':
+    case 'widget':
     case 'assistant-source':
-    case 'project-auto-approval':
-    case 'system-tool-install-suggestion':
-    case 'scheduled-task-proposal':
       return block
   }
 
@@ -399,16 +356,25 @@ export function restoreConversationBlockForProduct(
         ...block,
         storedExternally: block.storedInWorkspace,
       }
+    // 回合身份在投影时已经丢了；逆投影只给宿主件渲染用。
+    case 'script-execution':
+      return {
+        type: block.type,
+        id: block.id,
+        kind: block.kind,
+        turnId: '',
+        status: block.status,
+        source: block.source,
+        sourceTruncated: block.sourceTruncated,
+        calls: block.calls,
+        error: toNullable(block.error),
+        durationMs: block.durationMs,
+      }
     case 'text':
     case 'thinking':
-    case 'html-artifact':
+    case 'interaction':
+    case 'widget':
     case 'assistant-source':
-    case 'capability-auto-approval':
-    case 'user-action-card':
-    case 'project-auto-approval':
-    case 'system-tool-install-suggestion':
-    case 'scheduled-task-proposal':
-    case 'flagged-task':
       return block
   }
 
@@ -518,7 +484,6 @@ export function restoreConversationWorkerThreadForProduct(
 export function projectConversationRuntimeForUi(
   runtime: ChatRuntimeState
 ): ConversationRuntimeView {
-  const conversationCards = runtime.conversationCards
   const runtimeView = {
     status: runtime.status,
     verification: runtime.verification,
@@ -535,16 +500,10 @@ export function projectConversationRuntimeForUi(
     lastRunStartedAt: runtime.lastRunStartedAt,
     awaitingConfirmationMessage: runtime.awaitingConfirmationMessage,
     awaitingInputQuestion: runtime.awaitingInputQuestion,
-    conversationCards,
-    // 已发布的 UI 0.2.8 启动时仍读取此字段；内容只镜像正文卡数据，不恢复位置所有权。
-    stickyDockItems: conversationCards,
-    awaitingConfirmationUserActionCards: runtime.awaitingConfirmationUserActionCards.map(
-      projectUserActionCardForConversationUi
-    ),
+    // Desktop 没有正文里的宿主卡；等回答的请求是运行消息里的交互卡。
+    conversationCards: [],
     awaitingConfirmationId: runtime.awaitingConfirmationId,
     awaitingConfirmationExecutionId: runtime.awaitingConfirmationExecutionId,
-    // 结构化信封是闭集判别联合，包侧契约与 agent 协议同形，直接透传（未知 kind 由卡片回落散文）。
-    awaitingConfirmationDetail: runtime.awaitingConfirmationDetail,
     lastRunFinishedAt: runtime.lastRunFinishedAt,
     usageTelemetry: runtime.usageTelemetry.map(projectUsageTelemetryForConversationUi),
   }

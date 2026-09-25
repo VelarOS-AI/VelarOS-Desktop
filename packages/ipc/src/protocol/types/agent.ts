@@ -290,46 +290,6 @@ export interface StreamWorkerThreadPayload {
   result?: LooseOptional<SubAgentTaskResult>
 }
 
-/**
- * 一次确认请求的**结构化信封**（生产者与渲染层共用的单源）。
- *
- * 旧形态只有一根散文 `message`，渲染层想画结构卡就只能反解中文字面量
- * （`if (lines[0] === '<某类授权请求标题>')` 一类的字面量比对）：提示文案改一个字，结构卡就静默退化成一行灰字，
- * 没有任何门会红；写死的简体中文也让 en-US 永远触发不到结构布局。所以身份走本联合的 `kind`，
- * 字段由生产者声明，`message` 降级为**兜底散文**——kind 缺席（旧会话存档、模型自由撰写的确认）
- * 或渲染层不认识该 kind 时按散文渲染，永远不会白屏。
- *
- * 新增 kind 的规矩：**生产者与渲染分支同一批改**。只加类型不加生产者 = 死枝；
- * 只加生产者不加分支 = 自动回落散文（安全，但结构信息白丢）。
- */
-export type ConfirmationRequestDetail = {
-  authorization?: { label: string; target?: string; requester?: string; scope: 'call' | 'task-operation' }
-} & (
-  | { kind: 'operation-authorization' }
-  | {
-      /** 会话级工具类别授权：批准后本会话同类工具不再重复询问。 */
-      kind: 'tool-category-authorization'
-      categoryId: string
-      categoryLabel: string
-      toolName: string
-    }
-  | {
-      /** 外部 MCP 服务器上的一次工具调用。 */
-      kind: 'mcp-tool-call'
-      serverName: string
-      toolName: string
-      argumentsPreview?: string
-      approvalScope?: 'call' | 'session-tool' | 'task-operation'
-    }
-  | {
-      /** 模型自动读取一份非内置技能的正文。 */
-      kind: 'skill-load'
-      skillId: string
-      label: string
-      description?: LooseOptional<string>
-    }
-)
-
 export interface StreamToolResultEffects {
   /** Capability-owned context invalidation signal. */
   contextInvalidated?: boolean

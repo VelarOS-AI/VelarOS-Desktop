@@ -15,15 +15,11 @@ import {
   type UserActionCardView,
 } from '@velaros-ai/ui/conversation'
 import type {
-  ContentBlock,
   ConversationCardResolution,
+  UserActionCard,
 } from '@velaros-ai/ui/conversation/contracts'
 
 import { useTimerScope } from '@hooks/generic'
-import {
-  buildChatCardResolution,
-  recordChatCardResolution,
-} from '@utils/chat/chatCardResolutionStore'
 import { useI18n } from '@/i18n'
 
 import {
@@ -47,7 +43,7 @@ import {
 export type { UserActionResolution }
 
 interface UseUserActionCardViewModelOptions {
-  block: Extract<ContentBlock, { type: 'user-action-card' }>
+  card: UserActionCard
   sessionId: string
   disabled?: boolean
   onActionComplete?: (resolution: UserActionResolution) => void | Promise<void>
@@ -58,11 +54,8 @@ interface UseUserActionCardViewModelOptions {
 type UseUserActionCardViewModelReturn = UserActionCardView
 
 /**
- * user-action 卡的有状态半壁。
- *
- * ## 「已作答」只有一个权威：block 上的 `resolution`
- * 它随会话存档落盘，本 hook 只读它、并在用户动作时经 `recordChatCardResolution` 写回去。
- * localStorage 三前缀（completed / consumed / timeout）已整体退役——那份既不跟着存档走，也永不回收。
+ * user-action 卡（会话坞上的预检卡）的有状态半壁。卡不在消息里，作答结果只在这张卡挂着的期间有效，
+ * 由卡的创建方在回调里收掉它。
  *
  * ## 20 秒是折叠，不是超时
  * 非阻塞卡到点只 `autoCollapsed = true`（收成一行、留展开入口），按钮照常可点、不落任何盘。
@@ -70,7 +63,7 @@ type UseUserActionCardViewModelReturn = UserActionCardView
  * 那段时间用户根本不在场（应用关着 / 会话没打开），替他判一个"未处理"再永久禁用是最坏的失败方向。
  */
 export function useUserActionCardViewModel({
-  block,
+  card,
   sessionId,
   disabled = false,
   onActionComplete,
@@ -78,8 +71,7 @@ export function useUserActionCardViewModel({
 }: UseUserActionCardViewModelOptions): UseUserActionCardViewModelReturn {
   const { t } = useI18n()
   const timers = useTimerScope('UserActionCard')
-  const card = block.card
-  const resolution = toNullable(block.resolution)
+  const [resolution, setResolution] = useState<Nullable<ConversationCardResolution>>(null)
   const formFields = useMemo(() => getFormFields(card.form), [card.form])
   const actionEntries = useMemo(() => buildActionEntries(sessionId, card), [card, sessionId])
   const cardStateKey = useMemo(
@@ -182,15 +174,12 @@ export function useUserActionCardViewModel({
       if (settledRef.current || pendingActionKeyRef.current) return
       timeoutRemainingMsRef.current = 0
       settledRef.current = true
-      recordChatCardResolution({
-        sessionId,
-        target: { kind: 'user-action-card', cardId: card.id },
-        resolution: buildChatCardResolution({
-          actionKind: 'timeout',
-          approved: false,
-          message: t('chat.userActionCardTimedOut'),
-          timedOut: true,
-        }),
+      setResolution({
+        actionKind: 'timeout',
+        approved: false,
+        message: t('chat.userActionCardTimedOut'),
+        timedOut: true,
+        settledAt: Date.now(),
       })
       resolveUserActionCardTimeout({ onActionComplete, onDismiss })
     })
@@ -231,13 +220,7 @@ export function useUserActionCardViewModel({
   const shouldShowSkipButton = !hasRejectActionEntry(actionEntries) && !settled
 
   const settleCard = (resolved: UserActionResolution): void => {
-    recordChatCardResolution({
-      sessionId,
-      target: { kind: 'user-action-card', cardId: card.id },
-      resolution: buildChatCardResolution(
-        resolved as Omit<ConversationCardResolution, 'settledAt'>
-      ),
-    })
+    setResolution({ ...resolved, settledAt: Date.now() })
   }
 
   const finishAction = (resolved: UserActionResolution): void => {

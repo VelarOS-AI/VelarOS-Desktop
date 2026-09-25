@@ -5,7 +5,7 @@
  * Context 只分发 Provider 内装配的动作集合（发送/确认/会话管理等需要 React 侧编排的函数）。
  */
 import { createContext } from 'react'
-import type { UserActionCardResult } from '@velaros/ipc/protocol'
+import type { InteractionAnswer } from '@velaros/ipc/protocol'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type React from 'react'
 
@@ -51,14 +51,11 @@ export interface UseChatReturn {
     submission: ChatComposerSubmission,
     options?: { sessionId?: LooseOptional<string> }
   ) => Promise<boolean>
-  resolveConfirmation: (
-    approved: boolean,
-    rejectionMessage?: LooseOptional<string>,
-    options?: {
-      sessionId?: LooseOptional<string>
-      confirmationId?: string
-      userActionCardResults?: UserActionCardResult[]
-    }
+  /** 交互卡上的回答，按会话与请求身份交回。 */
+  answerInteraction: (
+    sessionId: string,
+    requestId: string,
+    answer: InteractionAnswer
   ) => Promise<void>
   stopStreaming: (options?: { sessionId?: LooseOptional<string> }) => void
   translateThinkingBlock: (request: {
@@ -124,7 +121,6 @@ export interface UseChatReturn {
   hasOlderMessages: boolean
   isLoadingOlderMessages: boolean
   loadOlderMessages: () => Promise<void>
-  dismissConversationCard: (itemId: string) => void
 }
 
 export interface ChatSessionListItem {
@@ -151,11 +147,7 @@ export interface ChatSessionListItem {
 
 type ChatContextActionSlice = Pick<
   UseChatReturn,
-  | 'sendMessage'
-  | 'resolveConfirmation'
-  | 'stopStreaming'
-  | 'translateThinkingBlock'
-  | 'dismissConversationCard'
+  'sendMessage' | 'answerInteraction' | 'stopStreaming' | 'translateThinkingBlock'
 >
 
 type ChatContextSessionActionSlice = Pick<

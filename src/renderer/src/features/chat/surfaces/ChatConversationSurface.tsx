@@ -65,15 +65,13 @@ interface ChatConversationSurfaceProps {
   onOpenWorkerThread?: ChatConversationPaneProps['onOpenWorkerThread']
   onOpenProjectPath?: (path: string) => unknown
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
-  onSubmitInput?: (answer: string) => void | Promise<void>
+  onAnswerInteraction?: ChatConversationPaneProps['onAnswerInteraction']
   onContinueGoal?: ChatConversationPaneProps['onContinueGoal']
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
     text: string
   }) => Promise<void>
-  onDismissConversationCard?: (itemId: string) => void
   onFollowLockedChange: (locked: boolean) => void
   onResolvePreflightUserActionCard?: (result: UserActionCardResult) => void
   onSelectLandingSuggestion?: (id: string) => void
@@ -104,11 +102,9 @@ export function ChatConversationSurface({
   onOpenWorkerThread,
   onOpenProjectPath,
   onReviewFileChanges,
-  onResolveConfirmation,
-  onSubmitInput,
+  onAnswerInteraction,
   onContinueGoal,
   onTranslateThinkingBlock,
-  onDismissConversationCard,
   onFollowLockedChange,
   onResolvePreflightUserActionCard,
   onSelectLandingSuggestion,
@@ -168,11 +164,9 @@ export function ChatConversationSurface({
       onOpenWorkerThread={onOpenWorkerThread}
       onOpenProjectPath={onOpenProjectPath}
       onReviewFileChanges={onReviewFileChanges}
-      onResolveConfirmation={onResolveConfirmation}
-      onSubmitInput={onSubmitInput}
+      onAnswerInteraction={onAnswerInteraction}
       onContinueGoal={onContinueGoal}
       onTranslateThinkingBlock={onTranslateThinkingBlock}
-      onDismissStickyDockItem={onDismissConversationCard}
       onFollowLockedChange={onFollowLockedChange}
       onResolvePreflightUserActionCard={onResolvePreflightUserActionCard}
     />

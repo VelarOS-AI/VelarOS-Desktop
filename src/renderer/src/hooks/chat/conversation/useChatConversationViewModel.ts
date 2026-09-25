@@ -124,8 +124,6 @@ export function useChatConversationViewModel({
   const lastBlock = last(lastMessage?.blocks ?? [])
   const lastQueuedMessage = last(queuedMessages)
   const lastOutboundMessage = findLastUserMessage(queuedMessages) ?? findLastUserMessage(messages)
-  const lastConversationCard = last(runtime.conversationCards)
-  const lastAwaitingConfirmationUserActionCard = last(runtime.awaitingConfirmationUserActionCards)
   const scrollScopeKey = currentSession.id
   const scrollKey = [
     scrollScopeKey,
@@ -134,17 +132,12 @@ export function useChatConversationViewModel({
     lastMessage?.blocks.length ?? 0,
     lastBlock?.type ?? '',
     lastBlock?.type === 'text' || lastBlock?.type === 'thinking' ? lastBlock.text.length : '',
+    lastBlock?.type === 'interaction' ? lastBlock.status : '',
     queuedMessages.length,
     lastQueuedMessage?.id ?? '',
     queuedComposerDrafts.length,
     queuedComposerDrafts[0]?.id ?? '',
     preflightUserActionCardId ?? '',
-    runtime.conversationCards.length,
-    lastConversationCard?.id ?? '',
-    lastConversationCard?.createdAt ?? '',
-    runtime.awaitingConfirmationUserActionCards.length,
-    lastAwaitingConfirmationUserActionCard?.id ?? '',
-    lastAwaitingConfirmationUserActionCard?.createdAt ?? '',
     runtime.status,
     runtime.awaitingInputQuestion ?? '',
     runtime.awaitingConfirmationMessage ?? '',

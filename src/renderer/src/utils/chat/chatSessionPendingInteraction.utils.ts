@@ -30,7 +30,6 @@ function applyRestoredConfirmationInteraction(
       awaitingConfirmationId: interaction.confirmationId,
       awaitingConfirmationExecutionId: interaction.executionId,
       awaitingConfirmationMessage: interaction.message,
-      awaitingConfirmationUserActionCards: interaction.userActionCards ?? [],
       awaitingInputExecutionId: null,
       awaitingInputQuestion: null,
     },
@@ -53,7 +52,6 @@ function applyRestoredInputInteraction(
       awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
-      awaitingConfirmationUserActionCards: [],
       awaitingInputExecutionId: interaction.executionId,
       awaitingInputQuestion: interaction.question,
     },
@@ -75,7 +73,6 @@ export function clearRestoredPendingInteraction(session: ChatSession): ChatSessi
       awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
-      awaitingConfirmationUserActionCards: [],
       awaitingInputExecutionId: null,
       awaitingInputQuestion: null,
     },
@@ -91,9 +88,39 @@ export function applyRestoredPendingInteraction(
     : applyRestoredInputInteraction(session, interaction)
 }
 
+/** 会话停在等回答，或者消息里还有等着回答的交互卡：都要和主进程对一遍。 */
 export function sessionNeedsPendingInteractionReconcile(session: ChatSession): boolean {
   return (
     session.runtime.status === 'awaiting-confirmation' ||
-    session.runtime.status === 'awaiting-input'
+    session.runtime.status === 'awaiting-input' ||
+    session.messages.some((message) => message.blocks.some(isPendingInteractionBlock))
   )
+}
+
+function isPendingInteractionBlock(
+  block: ChatSession['messages'][number]['blocks'][number]
+): boolean {
+  return block.type === 'interaction' && block.status === 'pending'
+}
+
+/**
+ * 主进程已经不在等的交互卡按失效收掉：应用关掉重开、或者运行收尾时渲染层没收到那条更新，卡都会停在
+ * 等回答的样子，点了也只会报过期。还在等的留着，照常能答。
+ */
+export function expireStalePendingInteractions(
+  session: ChatSession,
+  pendingIds: ReadonlySet<string>
+): ChatSession {
+  let changed = false
+  const messages = session.messages.map((message) => {
+    if (!message.blocks.some(isPendingInteractionBlock)) return message
+    const blocks = message.blocks.map((block) => {
+      if (block.type !== 'interaction' || block.status !== 'pending' || pendingIds.has(block.id))
+        return block
+      changed = true
+      return { ...block, status: 'expired' as const }
+    })
+    return { ...message, blocks }
+  })
+  return changed ? { ...session, messages } : session
 }

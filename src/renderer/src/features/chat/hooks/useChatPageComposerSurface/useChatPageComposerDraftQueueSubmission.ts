@@ -47,7 +47,6 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   continueGoal: (input: string) => Promise<boolean>
   resolvePreflightUserActionCard: (result: UserActionCardResult) => void
   returnQueuedComposerDraftToInput: (id: string) => void
-  submitAwaitingInput: (answer: string) => Promise<void>
 }
 
 function resolveChatComposerWorkspaceContextDraftScopeKey(session: { id: string }): string {
@@ -169,7 +168,7 @@ export function useChatPageComposerDraftQueueSubmission({
     }
   )
 
-  const { submitComposerDraft, submitAwaitingInput } = useChatComposerSubmission({
+  const { submitComposerDraft } = useChatComposerSubmission({
     sessionId: currentSession.id,
     runStartedAt: runtime.lastRunStartedAt,
     clearPreflightNotice,
@@ -287,6 +286,5 @@ export function useChatPageComposerDraftQueueSubmission({
       goalModePreflight.resolveGoalModePreflightCard(result)
     },
     returnQueuedComposerDraftToInput,
-    submitAwaitingInput,
   }
 }

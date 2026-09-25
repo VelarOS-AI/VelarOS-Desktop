@@ -5,9 +5,10 @@ import type {
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
-  ExecutionResolveConfirmationRequest,
+  InteractionAnswer,
 } from '@velaros/ipc/protocol'
 import type { VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
+import type { WidgetView } from '@velaros-ai/velaros/act/agents'
 import type { BrowserSpacePort } from '@velaros-ai/velaros/browser'
 import type { MemoryScopeApi, MemoryScopePort } from '@velaros-ai/velaros/memory'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
@@ -57,6 +58,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   memory?: MemoryScopePort
   /** 浏览器会话的浏览器；不给就不挂浏览器能力。 */
   browser?: ConversationBrowser
+  /** 把模型用 `velaros:widget` 交来的小部件显示到对话里。 */
+  showWidget(widget: WidgetView): void
   model: ConversationModel
   sandbox: boolean
   confirmationMode: 'standard-open' | 'never-ask' | 'ask-every-time'
@@ -126,6 +129,7 @@ export interface SessionExecutionPort {
     message: ExecutionProvideGuidanceRequest['message'],
     authorization?: SessionExecutionAuthorization
   ): Promise<void>
-  approve(input: Omit<ExecutionResolveConfirmationRequest, 'sessionId'>): Promise<void>
+  /** 交互卡上的回答，按请求身份交回；请求已经不在等了抛「已过期」。 */
+  answer(requestId: string, answer: InteractionAnswer): Promise<void>
   cancel(): Promise<{ aborted: boolean; retainedInputIds?: string[] }>
 }

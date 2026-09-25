@@ -28,8 +28,6 @@ function clearPendingRuntimeState(): Pick<
   | 'awaitingConfirmationId'
   | 'awaitingConfirmationExecutionId'
   | 'awaitingConfirmationMessage'
-  | 'awaitingConfirmationDetail'
-  | 'awaitingConfirmationUserActionCards'
   | 'awaitingInputExecutionId'
   | 'awaitingInputQuestion'
   | 'connectionRetryAttempt'
@@ -40,8 +38,6 @@ function clearPendingRuntimeState(): Pick<
     awaitingConfirmationId: null,
     awaitingConfirmationExecutionId: null,
     awaitingConfirmationMessage: null,
-    awaitingConfirmationDetail: null,
-    awaitingConfirmationUserActionCards: [],
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,
     connectionRetryAttempt: null,

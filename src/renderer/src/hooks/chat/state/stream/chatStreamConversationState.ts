@@ -1,8 +1,10 @@
 import type {
   ChatStreamNoticeEvent,
+  InteractionBlock,
   ScriptExecutionBlock,
   TextBlock,
   ThinkingBlock,
+  WidgetBlock,
 } from '@velaros/ipc/protocol'
 import {
   isArray,
@@ -19,6 +21,11 @@ import {
   ConversationAgentNotice,
   ConversationAgentTextMaxChars,
 } from '@shared/conversation/ConversationAgent'
+import {
+  type ConversationInteractionProjection,
+  ConversationInteractionLimits,
+  ConversationInteractionNotice,
+} from '@shared/conversation/ConversationInteraction'
 import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
 import {
   type ConversationScriptProjection,
@@ -33,6 +40,11 @@ import {
   ConversationThinkingNotice,
   isConversationThinkingProjection,
 } from '@shared/conversation/ConversationThinking'
+import {
+  type ConversationWidgetProjection,
+  ConversationWidgetLimits,
+  ConversationWidgetNotice,
+} from '@shared/conversation/ConversationWidget'
 import type { ChatMessage, ChatSession, ChatWorkerThread } from '@hooks/chat'
 
 import { applyConversationRequestToSession } from './chatStreamConversationContext'
@@ -49,15 +61,18 @@ const ScriptKinds = ['execute', 'observe']
 const CallStatuses = ['pending', 'succeeded', 'failed', 'cancelled']
 const CallEffects = ['none', 'committed', 'partial', 'unknown']
 const AgentStatuses = ['running', 'awaiting_input', 'completed', 'failed', 'aborted']
+const InteractionKinds = ['choice', 'form', 'input', 'confirm', 'danger', 'login', 'capability']
+const InteractionStatuses = ['pending', 'answered', 'declined', 'expired']
+const InteractionFieldKinds = ['text', 'number', 'boolean', 'choice']
 
-/** 一次运行的全部回合思考、正文与脚本卡都在这一条助手消息里。 */
+/** 一次运行的全部回合思考、正文、脚本卡与小部件都在这一条助手消息里。 */
 function conversationRunMessageId(runId: string): string {
   return `conversation:run:${runId}`
 }
 
 /**
- * 产品消息写进会话：脚本卡、子 Agent 线程、回合思考与正文、封存请求。别的种类只会出现在升级前留下的恢复
- * 日志里，当前运行时不再产生，重放时忽略。
+ * 产品消息写进会话：脚本卡、交互卡、小部件、子 Agent 线程、回合思考与正文、封存请求。别的种类只会出现在
+ * 升级前留下的恢复日志里，当前运行时不再产生，重放时忽略。
  */
 export function applyNoticeToSession(
   session: ChatSession,
@@ -68,6 +83,10 @@ export function applyNoticeToSession(
       return applyConversationScriptToSession(session, event.payload)
     case ConversationAgentNotice:
       return applyConversationAgentToSession(session, event.payload)
+    case ConversationWidgetNotice:
+      return applyConversationWidgetToSession(session, event.payload)
+    case ConversationInteractionNotice:
+      return applyConversationInteractionToSession(session, event.payload)
     case ConversationTextNotice:
       return applyConversationTextToSession(session, event.payload)
     case ConversationThinkingNotice:
@@ -241,6 +260,36 @@ function applyConversationAgentToSession(session: ChatSession, payload: unknown)
   }
 }
 
+/** 小部件：按交来的先后接在运行消息后面，同一个小部件的重放原位替换。 */
+function applyConversationWidgetToSession(session: ChatSession, payload: unknown): ChatSession {
+  if (!isConversationWidgetProjection(payload)) return session
+  const block: WidgetBlock = {
+    type: 'widget',
+    id: payload.id,
+    title: payload.title,
+    code: payload.code,
+    height: payload.height,
+  }
+  return updateRunMessage(session, payload.runId, (blocks) => {
+    const index = blocks.findIndex((item) => item.type === 'widget' && item.id === payload.id)
+    return index >= 0 ? replaceAt(blocks, index, block) : [...blocks, block]
+  })
+}
+
+/** 交互卡：请求到达时接在运行消息后面；回答、跳过或失效时按请求身份原位替换，恢复重放幂等。 */
+function applyConversationInteractionToSession(
+  session: ChatSession,
+  payload: unknown
+): ChatSession {
+  if (!isConversationInteractionProjection(payload)) return session
+  const { runId, ...card } = payload
+  const block: InteractionBlock = { type: 'interaction', ...card }
+  return updateRunMessage(session, runId, (blocks) => {
+    const index = blocks.findIndex((item) => item.type === 'interaction' && item.id === card.id)
+    return index >= 0 ? replaceAt(blocks, index, block) : [...blocks, block]
+  })
+}
+
 /**
  * 去掉还没被协议接纳的预览：运行消息里标了 preview 的正文块，以及旧版单独成条的预览消息；
  * 块清空的消息整条去掉。运行收尾与重启恢复都经这里。
@@ -366,5 +415,60 @@ function isConversationAgentProjection(value: unknown): value is ConversationAge
     (value.error === null || isString(value.error)) &&
     isFiniteNumber(value.startedAt) &&
     isFiniteNumber(value.updatedAt)
+  )
+}
+
+/** 只接受形状完整、长度与高度都在约定里的小部件。 */
+function isConversationWidgetProjection(value: unknown): value is ConversationWidgetProjection {
+  return (
+    isPlainObject(value) &&
+    isString(value.id) &&
+    isString(value.runId) &&
+    isString(value.title) &&
+    value.title.length <= ConversationWidgetLimits.titleChars &&
+    isString(value.code) &&
+    value.code.length <= ConversationWidgetLimits.codeChars &&
+    isFiniteNumber(value.height) &&
+    value.height >= ConversationWidgetLimits.minHeight &&
+    value.height <= ConversationWidgetLimits.maxHeight
+  )
+}
+
+/** 只接受种类、状态已知，说明与回答都在约定长度里的交互卡。 */
+function isConversationInteractionProjection(
+  value: unknown
+): value is ConversationInteractionProjection {
+  return (
+    isPlainObject(value) &&
+    isString(value.id) &&
+    isString(value.runId) &&
+    InteractionKinds.includes(String(value.kind)) &&
+    InteractionStatuses.includes(String(value.status)) &&
+    isString(value.message) &&
+    value.message.length <= ConversationInteractionLimits.messageChars &&
+    (isUndefined(value.options) || isInteractionOptions(value.options)) &&
+    (isUndefined(value.fields) ||
+      (isArray(value.fields) &&
+        value.fields.every(
+          (field) =>
+            isPlainObject(field) &&
+            isString(field.id) &&
+            isString(field.label) &&
+            InteractionFieldKinds.includes(String(field.kind)) &&
+            (isUndefined(field.options) || isInteractionOptions(field.options))
+        ))) &&
+    (isUndefined(value.operation) ||
+      (isPlainObject(value.operation) && isString(value.operation.label))) &&
+    (isUndefined(value.detail) ||
+      (isString(value.detail) &&
+        value.detail.length <= ConversationInteractionLimits.detailChars)) &&
+    (isUndefined(value.answer) || isPlainObject(value.answer))
+  )
+}
+
+function isInteractionOptions(value: unknown): boolean {
+  return (
+    isArray(value) &&
+    value.every((option) => isPlainObject(option) && isString(option.id) && isString(option.label))
   )
 }

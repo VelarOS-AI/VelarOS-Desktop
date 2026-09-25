@@ -55,9 +55,9 @@ Usage:
   node scripts/tools/velar-hooks.mjs screenshot [--session ID] [--out-dir DIR]                 # 截主窗口存 PNG。省略 --session = 拍当前界面(navigate 之后必须省略,否则会被拉回聊天页)
   node scripts/tools/velar-hooks.mjs preview --session ID [--scope BROWSER_SCOPE] [--title TITLE] # 画中画观察窗;返回体 frameSource 告诉你到底会不会出帧
   node scripts/tools/velar-hooks.mjs abort --session ID [reason]                               # 返回 aborted 告诉你当时到底有没有活跃执行
-  node scripts/tools/velar-hooks.mjs approve --session ID --confirmation-id ID [卡片结果]                           # 批准待确认的工具调用
-  node scripts/tools/velar-hooks.mjs reject --session ID --confirmation-id ID [卡片结果] [reason]                   # 拒绝待确认的工具调用
-  node scripts/tools/velar-hooks.mjs runtime --session ID                                      # 实时运行态（running/待确认(含卡 id/动作)/待输入/排队/后台job）
+  node scripts/tools/velar-hooks.mjs approve --session ID --confirmation-id ID [回答]                               # 批准或回答等着的交互卡
+  node scripts/tools/velar-hooks.mjs reject --session ID --confirmation-id ID [reason]                              # 拒绝确认或跳过提问
+  node scripts/tools/velar-hooks.mjs runtime --session ID                                      # 实时运行态（running/待回答的卡(含种类/选项/字段)/待输入/排队/后台job）
   node scripts/tools/velar-hooks.mjs wait --session ID [--timeout-ms N] [--startup-grace-ms N]  # 长轮询到空闲/待确认/待输入/超时；结论看 settleReason(completed|already-idle|never-ran|…)
   node scripts/tools/velar-hooks.mjs stream --session ID [--keep] [--timeout-ms N]            # SSE 实时进度流：运行事件+心跳(idleMs)逐行推送，默认遇终态自动结束
   node scripts/tools/velar-hooks.mjs follow --session ID [--timeout S] [--interval S] [--auto-approve]  # 实时监督循环
@@ -85,15 +85,12 @@ Usage:
   --provider ID                           指定 provider
   --goal-mode / --no-goal-mode            目标模式开关（写成执行模式；省略则沿用会话当前模式）
 
-卡片结果（approve / reject；省略时主进程按当前挂起卡的**真实动作面**补一条同向的无载荷动作）:
-  reject 的理由（末尾位置参数）与自动补的卡结果**并存**：理由随卡结果进同一个信封下发，
-  逐卡 message 缺席时由信封级理由兜底 —— 所以 reject --session S --confirmation-id C "理由" 这个简写就是对的。
-  补不出来的卡（卡上没有同向动作 / 那条动作要用户填值）逐张列在回执的 uncoveredCards 里。
-  --confirmation-id ID    本次确认请求 ID —— 从 runtime 的 pendingConfirmation.confirmationId 读
-  --card ID[,ID2]         目标卡 id —— 从 runtime 返回的 pendingConfirmation.userActionCards[].id 读
-  --action-kind KIND      卡片动作 kind；省略时主进程按该卡动作面解析（别自己猜默认值）
-  --card-values '<JSON>'  submit_form / submit_input 的字段值
-  --cards-json '<JSON>'   完整 cardResults 数组（上面几个表达不了时的逃生口）
+回答（approve；等价在卡上作答，选项 id 与字段 id 从 runtime 的 pendingConfirmation 读）:
+  确认、危险命令与登录墙只要批准，不用带回答；reject 末尾的理由交给模型。
+  --confirmation-id ID    本次请求 ID —— 从 runtime 的 pendingConfirmation.confirmationId 读
+  --choices ID[,ID2]      选项题选中的选项 id（pendingConfirmation.options[].id）
+  --text TEXT             另写的话；能力申请的回答也放这里
+  --values '<JSON>'       表单各字段的值，键是 pendingConfirmation.fields[].id
 
 Environment:
   VELAR_HOOKS_ENDPOINT_FILE  Endpoint JSON file path. Defaults to ${DefaultEndpointFile}
@@ -246,46 +243,19 @@ function buildScopedCommand(kind, flags, message) {
   return command
 }
 
-/**
- * approve / reject 的 cardResults（等价点卡片上的具体动作按钮）。
- *
- * 省略时刻意不在这里编一个：主进程按**当前真实挂起卡**的动作面补一条同向的无载荷动作，
- * CLI 猜不到卡 id 也猜不到它支持哪些动作。要点具体动作或填表单值时才用这几个 flag 显式给。
- *
- * `--action-kind` 也一样**不给默认值**：这里曾写死「批准→acknowledge / 拒绝→reject」，而真实
- * 卡型远不止这两种（插件卡的批准位是 enable_prompt_features、preset 确认卡没有 reject），
- * 默认值于是指向一条卡上根本没有的按钮。省略时交主进程按该卡的动作面解析——那边有卡面，
- * 这边没有。
- */
-function buildCardResults(flags, approved) {
-  const cardsJson = optionalFlag(flags, 'cards-json')
-  if (cardsJson) {
-    const parsed = JSON.parse(cardsJson)
-    if (!Array.isArray(parsed)) throw new Error('--cards-json 必须是 cardResults 数组。')
-    return parsed
-  }
-  const cardIds = (optionalFlag(flags, 'card') ?? '')
+/** approve 的回答：选项、另写的话与表单值，省略的不带。 */
+function buildInteractionAnswer(flags) {
+  const answer = {}
+  const choices = (optionalFlag(flags, 'choices') ?? '')
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean)
-  const actionKindFlag = optionalFlag(flags, 'action-kind')
-  const valuesJson = optionalFlag(flags, 'card-values')
-  if (!cardIds.length) {
-    if (actionKindFlag || valuesJson) {
-      throw new Error(
-        '--action-kind / --card-values 需要配合 --card <CARD_ID>。卡 id 在 runtime 的返回里：' +
-          'node scripts/tools/velar-hooks.mjs runtime --session <ID> → pendingConfirmation.userActionCards[].id'
-      )
-    }
-    return undefined
-  }
-  const values = valuesJson ? JSON.parse(valuesJson) : undefined
-  return cardIds.map((cardId) => {
-    const cardResult = { cardId, approved }
-    if (actionKindFlag) cardResult.actionKind = actionKindFlag
-    if (values) cardResult.values = values
-    return cardResult
-  })
+  if (choices.length) answer.choices = choices
+  const text = optionalFlag(flags, 'text')
+  if (text) answer.text = text
+  const valuesJson = optionalFlag(flags, 'values')
+  if (valuesJson) answer.values = JSON.parse(valuesJson)
+  return Object.keys(answer).length > 0 ? answer : undefined
 }
 
 const HookImageMediaTypes = {
@@ -549,7 +519,7 @@ async function main() {
         confirmationId: flags['confirmation-id'],
         approved,
         rejectionMessage: !approved ? rest.join(' ').trim() || undefined : undefined,
-        cardResults: buildCardResults(flags, approved),
+        answer: approved ? buildInteractionAnswer(flags) : undefined,
       })
     )
     return
@@ -695,9 +665,7 @@ async function main() {
           if (approval?.ok === false) {
             log(`⚠ auto-approve 被拒: [${approval.error?.code}] ${approval.error?.message}`)
           } else {
-            log(
-              `⏵ auto-approved pending confirmation (cards=${approval?.data?.cardResultCount ?? 0})`
-            )
+            log(`⏵ auto-approved pending ${s.pendingConfirmation?.cardKind ?? 'confirmation'}`)
           }
         } else {
           log(

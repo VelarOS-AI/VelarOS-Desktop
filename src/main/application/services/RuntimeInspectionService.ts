@@ -55,13 +55,8 @@ export class RuntimeInspectionService implements RuntimeInspectionApi {
       let pendingConfirmation: ChatHookRuntimeStatus['pendingConfirmation']
       if (status.hasPendingConfirmation) {
         const { interaction } = await runtime.pending('confirmation')
-        if (interaction?.kind === 'confirmation') {
-          pendingConfirmation = projectHookPendingConfirmation(
-            interaction.message,
-            interaction.userActionCards,
-            interaction.confirmationId
-          )
-        }
+        if (interaction?.kind === 'confirmation')
+          pendingConfirmation = projectHookPendingConfirmation(interaction)
       }
       const activity = this.options.activity?.(resolved.sessionId)
       return {

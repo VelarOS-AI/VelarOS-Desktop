@@ -12,16 +12,18 @@ import type { ChatSendRequest } from '@velaros/ipc'
 import { ConversationTextNotice } from '../../../shared/conversation/ConversationText'
 import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
 import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
+import { ConversationWidgetNotice } from '../../../shared/conversation/ConversationWidget'
+import { ConversationInteractionNotice } from '../../../shared/conversation/ConversationInteraction'
 import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
 import { userFacingError } from '../../../shared/errors/UserFacingError'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
 import {
   awaitingState,
-  isQuestion,
-  questionAnswer,
-  questionCard,
-  questionCardId,
+  ConversationInteractionBoard,
+  interactionKind,
+  pendingSnapshot,
+  platformAnswer,
 } from './ConversationInteractions'
 import { ConversationAgentBoard } from './ConversationAgents'
 import { ConversationScriptBoard } from './ConversationScripts'
@@ -39,11 +41,7 @@ import {
   toConversationInput,
 } from '../../domain/rules/ConversationRules'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
-import type {
-  ChatStreamNoticeEvent,
-  ExecutionPendingInteractionSnapshot,
-  StreamStatePayload,
-} from '@velaros/ipc/protocol'
+import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { CodeRunnerApi } from '@velaros-ai/script'
 import type {
   ConversationBrowser,
@@ -144,6 +142,8 @@ export interface ConversationRuntimeApi {
 export class ConversationRuntime implements ConversationRuntimeApi {
   private readonly workspace: WorkspaceSession
   private readonly active = new Map<string, ActiveConversationRun>()
+  /** 每次运行的交互卡账；回答从 IPC 进来时按会话找到当前运行的这一本。 */
+  private readonly interactions = new WeakMap<ActiveConversationRun, ConversationInteractionBoard>()
   private readonly controlOperations = new Map<string, Promise<unknown>>()
   private readonly notebookListeners = new Set<(sessionId: string) => void>()
   private readonly settledListeners = new Set<(sessionId: string) => void>()
@@ -162,37 +162,33 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       submit: (window, request, accepted) => this.submit(window, request, accepted),
       status: () => this.status(sessionId),
       pending: (kind) => this.pending(sessionId, kind),
+      // 输入框里回答一句话的提问；卡片上照样写上这句回答
       input: async (answer) => {
         const session = this.requireSession(sessionId)
         const request = (await session.inspect()).pending.find(
-          (item) => item.kind === 'input' && !isQuestion(item)
+          (item) => interactionKind(item) === 'input'
         )
         if (!request)
           throw userFacingError('VALIDATION', '当前会话没有等待回答的问题。', {
             key: 'errors.conversation.noPendingQuestion',
           })
         await session.answer({ id: request.id, runId: request.runId, value: answer })
+        this.interactionBoard(sessionId)?.answer(request.id, { text: answer })
       },
-      approve: async (input) => {
+      // 交互卡上的回答：按请求身份找到还在等的那一个，转成它认的值交回；交成功了再把回答写上卡
+      answer: async (requestId, answer) => {
         const session = this.requireSession(sessionId)
-        const request = (await session.inspect()).pending.find(
-          (item) => item.id === input.confirmationId && (item.kind !== 'input' || isQuestion(item))
-        )
+        const request = (await session.inspect()).pending.find((item) => item.id === requestId)
         if (!request)
-          throw userFacingError('VALIDATION', '确认请求已经过期。', {
+          throw userFacingError('VALIDATION', '这个请求已经过期。', {
             key: 'errors.conversation.confirmationExpired',
           })
-        // 表单卡的提问按卡片结果作答；确认带上拒绝理由，Platform 归一成 { approved, reason }
-        const value =
-          request.kind === 'input'
-            ? questionAnswer(
-                request,
-                input.userActionCardResults?.find(
-                  (result) => result.cardId === questionCardId(request)
-                )
-              )
-            : { approved: input.approved, message: input.rejectionMessage }
-        await session.answer({ id: request.id, runId: request.runId, value })
+        await session.answer({
+          id: request.id,
+          runId: request.runId,
+          value: platformAnswer(request, answer),
+        })
+        this.interactionBoard(sessionId)?.answer(request.id, answer)
       },
       guidance: async (message, authorization) => {
         authorization?.assertCurrent()
@@ -387,6 +383,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return this.closing
   }
 
+  /** 这个会话当前运行的交互卡账；没有运行时没有。 */
+  private interactionBoard(sessionId: string): ConversationInteractionBoard | undefined {
+    const run = this.active.get(sessionId)
+    return run && this.interactions.get(run)
+  }
+
   private requireSession(sessionId: string): ConversationWorkspaceHandle['session'] {
     const session = this.active.get(sessionId)?.handle?.session
     if (!session)
@@ -465,6 +467,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const agents = new ConversationAgentBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationAgentNotice, payload })
     )
+    const interactions = new ConversationInteractionBoard((payload) =>
+      sink.handleEvent({ type: 'notice', kind: ConversationInteractionNotice, payload })
+    )
+    this.interactions.set(run, interactions)
     const thinking = new ConversationThinkingBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationThinkingNotice, payload })
     )
@@ -518,6 +524,20 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         environment: this.options.environment,
         memory: memory?.scope,
         browser: this.options.browser?.(request),
+        // 小部件在脚本执行时交来：先把欠着的正文发掉，再按所在运行放进运行消息
+        showWidget: (widget) => {
+          const runId = lastTurn && turns.get(lastTurn)
+          if (!runId) {
+            Log.tag('ConversationWidget').warn('还没有模型回合，小部件没处放', { id: widget.id })
+            return
+          }
+          text.flush()
+          sink.handleEvent({
+            type: 'notice',
+            kind: ConversationWidgetNotice,
+            payload: { ...widget, runId },
+          })
+        },
         instructions: buildHostInstructions({
           locale: request.locale,
           executionModes: request.executionModes,
@@ -584,6 +604,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         for (const turnId of turns.keys()) await traces.read(turnId, true)
         scripts.settle()
         agents.settle()
+        interactions.settle()
         if (run.projector) {
           const previous = run.projector.snapshot()
           this.projectText(text, previous, run.projector.finish())
@@ -730,7 +751,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         sink.handleExecutionState({ kind: 'turn-end', turn: run.presentation?.turn ?? 0 })
         break
       case 'interaction':
-        sink.handleExecutionState(awaitingState(event.runId, event.request, run.locale))
+        this.interactions.get(run)?.open(event.runId, event.request)
+        sink.handleExecutionState(awaitingState(event.runId, event.request))
         break
       case 'answer':
         sink.handleExecutionState({ kind: 'phase', teamPhase: 'executing' })
@@ -825,8 +847,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private async status(sessionId: string): ReturnType<SessionExecutionPort['status']> {
     const run = this.active.get(sessionId)
     const pending = (await run?.handle?.session.inspect())?.pending ?? []
-    const hasPendingInput = pending.some((item) => item.kind === 'input' && !isQuestion(item))
-    const hasPendingConfirmation = pending.some((item) => item.kind !== 'input' || isQuestion(item))
+    const hasPendingInput = pending.some((item) => interactionKind(item) === 'input')
+    const hasPendingConfirmation = pending.some((item) => interactionKind(item) !== 'input')
     return {
       hasPendingConfirmation,
       hasPendingInput,
@@ -844,26 +866,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     kind: 'input' | 'confirmation'
   ): ReturnType<SessionExecutionPort['pending']> {
     const session = this.active.get(sessionId)?.handle?.session
-    const request = (await session?.inspect())?.pending.find((item) =>
-      kind === 'input'
-        ? item.kind === 'input' && !isQuestion(item)
-        : item.kind !== 'input' || isQuestion(item)
+    const request = (await session?.inspect())?.pending.find(
+      (item) => (interactionKind(item) === 'input') === (kind === 'input')
     )
-    if (!request) return { available: false }
-    if (kind === 'input')
-      return {
-        available: true,
-        interaction: { kind, executionId: request.runId, question: request.message },
-      }
-    const card = questionCard(request, this.active.get(sessionId)?.locale)
-    const interaction: Extract<ExecutionPendingInteractionSnapshot, { kind: 'confirmation' }> = {
-      kind,
-      executionId: request.runId,
-      confirmationId: request.id,
-      message: request.message,
-    }
-    if (card) interaction.userActionCards = [card]
-    return { available: true, interaction }
+    return request
+      ? { available: true, interaction: pendingSnapshot(request) }
+      : { available: false }
   }
 
   private async cancel(sessionId: string): ReturnType<SessionExecutionPort['cancel']> {

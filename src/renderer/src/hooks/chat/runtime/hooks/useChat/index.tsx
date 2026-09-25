@@ -146,7 +146,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     []
   )
 
-  const { sendMessage, resolveConfirmation, stopStreaming } = useChatExecutionActions({
+  const { sendMessage, answerInteraction, stopStreaming } = useChatExecutionActions({
     locale,
     prepareSessionStreamStart,
     interruptActiveStream,
@@ -173,17 +173,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     locale,
     flushSessionCache,
     bumpConversationVersion: bumpChatConversationVersion,
-  })
-
-  const dismissConversationCard = useMemoizedFn((itemId: string) => {
-    const session = getActiveSession(getChatState())
-    updateChatSession(session.id, (current) => ({
-      ...current,
-      runtime: {
-        ...current.runtime,
-        conversationCards: current.runtime.conversationCards.filter((item) => item.id !== itemId),
-      },
-    }))
   })
 
   const currentSession = useCurrentChatSessionShell()
@@ -235,10 +224,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   const actionsValue = useMemo<ChatRuntimeActionsContextValue>(
     () => ({
       sendMessage,
-      resolveConfirmation,
+      answerInteraction,
       stopStreaming,
       translateThinkingBlock,
-      dismissConversationCard,
       startNewChat: sessionActions.startNewChat,
       startNewFolder: sessionActions.startNewFolder,
       clearActiveSessionSelection: sessionActions.clearActiveSessionSelection,
@@ -274,10 +262,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       loadOlderMessages,
     }),
     [
-      dismissConversationCard,
+      answerInteraction,
       isLoadingOlderMessages,
       loadOlderMessages,
-      resolveConfirmation,
       sendMessage,
       sessionActions.addWorkspaceToFolder,
       sessionActions.archiveSession,

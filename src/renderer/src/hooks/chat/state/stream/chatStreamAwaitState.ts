@@ -2,11 +2,8 @@ import type {
   StreamAwaitingConfirmationPayload,
   StreamAwaitingInputPayload,
 } from '@velaros/ipc/protocol'
-import { isEmpty, toNullable } from '@velaros-ai/core'
 
 import type { ChatSession } from '@hooks/chat'
-
-import { appendAssistantFeedbackMessage, genId } from '../session/chatSessionState'
 
 import {
   appendSessionTrace,
@@ -16,49 +13,10 @@ import {
   setLastAssistantMessageRunMarker,
 } from './chatStreamRuntime.shared'
 
-function appendAwaitingUserActionCardMessages(
-  session: ChatSession,
-  payload: StreamAwaitingConfirmationPayload
-): ChatSession['messages'] {
-  const cards = payload.userActionCards ?? []
-  if (isEmpty(cards)) return session.messages
-
-  const existingCardIds = new Set(
-    session.messages.flatMap((message) =>
-      message.blocks.flatMap((block) => (block.type === 'user-action-card' ? [block.card.id] : []))
-    )
-  )
-  const newCards = cards.filter((card) => card.id && !existingCardIds.has(card.id))
-  if (isEmpty(newCards)) return session.messages
-
-  const newCardBlocks = newCards.map((card) => ({
-    type: 'user-action-card' as const,
-    card,
-  }))
-  const lastAssistantMessageIndex = session.messages.findLastIndex(
-    (message) => message.role === 'assistant'
-  )
-  if (lastAssistantMessageIndex < 0)
-    return [
-      ...session.messages,
-      {
-        id: genId(),
-        role: 'assistant',
-        blocks: newCardBlocks,
-        timestamp: Date.now(),
-      },
-    ]
-
-  return session.messages.map((message, index) =>
-    index === lastAssistantMessageIndex
-      ? {
-          ...message,
-          blocks: [...message.blocks, ...newCardBlocks],
-        }
-      : message
-  )
-}
-
+/**
+ * 等回答的状态只管运行态与输入框：卡片本身由交互卡通知画在运行消息里，一句话的提问也在那张卡上，
+ * 这里不再另起消息。
+ */
 export function applyAwaitingConfirmationState(
   session: ChatSession,
   payload: StreamAwaitingConfirmationPayload
@@ -70,25 +28,17 @@ export function applyAwaitingConfirmationState(
     shouldStopStreaming: true,
     session: appendSessionTrace(
       setLastAssistantMessageRunMarker(
-        createStoppedSession(
-          {
-            ...session,
-            messages: appendAwaitingUserActionCardMessages(session, payload),
-          },
-          {
-            status: 'awaiting-confirmation',
-            teamPhase: 'waiting-confirmation',
-            activeTurn: null,
-            lastError: null,
-            awaitingConfirmationId: payload.confirmationId,
-            awaitingConfirmationExecutionId:
-              payload.executionId ?? session.runtime.awaitingConfirmationExecutionId,
-            awaitingConfirmationMessage:
-              payload.confirmationMessage ?? session.runtime.awaitingConfirmationMessage,
-            awaitingConfirmationDetail: toNullable(payload.confirmationDetail),
-            awaitingConfirmationUserActionCards: payload.userActionCards ?? [],
-          }
-        ),
+        createStoppedSession(session, {
+          status: 'awaiting-confirmation',
+          teamPhase: 'waiting-confirmation',
+          activeTurn: null,
+          lastError: null,
+          awaitingConfirmationId: payload.confirmationId,
+          awaitingConfirmationExecutionId:
+            payload.executionId ?? session.runtime.awaitingConfirmationExecutionId,
+          awaitingConfirmationMessage:
+            payload.confirmationMessage ?? session.runtime.awaitingConfirmationMessage,
+        }),
         'awaiting-confirmation',
         summary,
         turnMeta
@@ -119,17 +69,7 @@ export function applyAwaitingInputState(
   return {
     shouldStopStreaming: true,
     session: appendSessionTrace(
-      setLastAssistantMessageRunMarker(
-        {
-          ...nextSession,
-          messages: summary
-            ? appendAssistantFeedbackMessage(session.messages, summary)
-            : session.messages,
-        },
-        'awaiting-input',
-        summary,
-        turnMeta
-      ),
+      setLastAssistantMessageRunMarker(nextSession, 'awaiting-input', summary, turnMeta),
       'awaiting-input',
       {
         summary,

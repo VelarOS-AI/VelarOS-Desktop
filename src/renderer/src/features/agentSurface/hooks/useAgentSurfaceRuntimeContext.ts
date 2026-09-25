@@ -34,9 +34,8 @@ type ChatRuntimePick = Pick<
   | 'hasOlderMessages'
   | 'isLoadingOlderMessages'
   | 'loadOlderMessages'
-  | 'resolveConfirmation'
+  | 'answerInteraction'
   | 'translateThinkingBlock'
-  | 'dismissConversationCard'
 >
 
 export interface UseAgentSurfaceRuntimeContextResult {

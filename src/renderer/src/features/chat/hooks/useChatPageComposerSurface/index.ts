@@ -45,7 +45,6 @@ interface UseChatPageComposerSurfaceReturn {
   continueGoal: (input: string) => Promise<boolean>
   queuedDrafts: QueuedComposerDraft[]
   resolvePreflightUserActionCard: (result: UserActionCardResult) => void
-  submitAwaitingInput: (answer: string) => Promise<void>
   suggestions: ChatSuggestionsState & {
     applyLandingSuggestion: (id: string) => void
   }
@@ -118,7 +117,6 @@ export function useChatPageComposerSurface(
     continueGoal: wiring.continueGoal,
     queuedDrafts: wiring.queuedDrafts,
     resolvePreflightUserActionCard: wiring.resolvePreflightUserActionCard,
-    submitAwaitingInput: wiring.submitAwaitingInput,
     suggestions: {
       ...suggestions,
       applyLandingSuggestion,

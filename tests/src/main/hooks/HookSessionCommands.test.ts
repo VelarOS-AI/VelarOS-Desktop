@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test, type TestContext } from 'node:test'
-import type { UserActionCard } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 import { IpcChannel } from '@velaros/ipc'
 import type { VelarHookSendTaskCommand } from '@velaros/ipc'
@@ -11,10 +10,7 @@ import {
 } from '@main/adapters/hooks/HookSessionCommands'
 import { VelarHookTaskDeliveryRegistry } from '@main/adapters/hooks/VelarHookTaskDeliveryRegistry'
 import type { SessionExecutionPort } from '@main/domain/types/ConversationTypes'
-import {
-  resolveHookCardResults,
-  selectHeadlessCardAction,
-} from '@main/domain/rules/HooksConfirmation'
+import { hookInteractionAnswer } from '@main/domain/rules/HooksConfirmation'
 import { fingerprintHookTask, parseHookCommand } from '@main/domain/rules/HooksCommands'
 
 test('invalid Hook command reports a dotted nested field path', () => {
@@ -38,21 +34,15 @@ function fixture(t: TestContext) {
   const renderer = Object.assign(new EventEmitter(), { id: 1, isDestroyed: () => false })
   const window = { webContents: renderer } as unknown as BrowserWindow
   const calls: Array<{ kind: string; value: unknown }> = []
-  const cards: UserActionCard[] = [
-    {
-      id: 'card',
-      title: 'Confirm',
-      description: '',
-      tone: 'info',
-      icon: 'check',
-      createdAt: 1,
-      blocking: true,
-      actions: [
-        { kind: 'acknowledge', label: 'approve' },
-        { kind: 'reject', label: 'reject' },
-      ],
-    },
-  ]
+  const pending = {
+    confirmationId: 'confirmation',
+    cardKind: 'choice' as const,
+    message: 'Pick one',
+    options: [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+    ],
+  }
   const delivery = new VelarHookTaskDeliveryRegistry()
   t.after(() => delivery.close())
   const port: SessionExecutionPort = {
@@ -72,8 +62,8 @@ function fixture(t: TestContext) {
     guidance: async (message: unknown) => {
       calls.push({ kind: 'guidance', value: message })
     },
-    approve: async (value: unknown) => {
-      calls.push({ kind: 'approve', value })
+    answer: async (requestId: string, answer: unknown) => {
+      calls.push({ kind: 'answer', value: { requestId, answer } })
     },
   }
   const options: HookSessionCommandsOptions = {
@@ -107,11 +97,7 @@ function fixture(t: TestContext) {
         cancellable: false,
         queuedInputs: 0,
         backgroundJobs: 0,
-        pendingConfirmation: {
-          confirmationId: 'confirmation',
-          message: 'Confirm',
-          userActionCards: cards,
-        },
+        pendingConfirmation: pending,
       }),
       wait: async () => {
         throw new Error('unused wait')
@@ -161,7 +147,7 @@ function fixture(t: TestContext) {
     options,
     authorization,
     calls,
-    cards,
+    pending,
     window,
     port,
     delivery,
@@ -171,97 +157,22 @@ function fixture(t: TestContext) {
   }
 }
 
-const card = (id: string, kinds: string[], blocking = true) => ({
-  id,
-  blocking,
-  actions: kinds.map((kind) => ({ kind })),
-})
-
-test('derived card actions follow actual direction and never invent input payloads', () => {
-  assert.deepEqual(selectHeadlessCardAction(['submit_form'], true), {
-    actionKind: null,
-    gapReason: 'requires_payload',
-  })
-  assert.deepEqual(selectHeadlessCardAction(['acknowledge'], false), {
-    actionKind: null,
-    gapReason: 'no_matching_action',
-  })
-  const result = resolveHookCardResults(
-    undefined,
-    [
-      card('approve', ['acknowledge']),
-      card('input', ['submit_input']),
-      card('notice', ['acknowledge'], false),
-    ],
-    true
-  )
-  assert.deepEqual(result.results, [
-    { cardId: 'approve', actionKind: 'acknowledge', approved: true },
-  ])
-  assert.deepEqual(result.uncovered, [{ cardId: 'input', reason: 'requires_payload' }])
-})
-
-test('explicit mixed card decisions retain payloads and per-card direction', () => {
-  const result = resolveHookCardResults(
-    [
-      { cardId: 'a', approved: false, message: ' fix this ' },
-      { cardId: 'b', approved: true, actionKind: 'submit_form', values: { answer: 'yes' } },
-    ],
-    [card('a', ['acknowledge', 'reject']), card('b', ['submit_form'])],
-    true
-  )
-  assert.equal(result.source, 'explicit')
+test('hook approvals carry the answer; rejections decline with the reason', () => {
   assert.deepEqual(
-    result.results.map(({ cardId, actionKind, approved, message, values }) => ({
-      cardId,
-      actionKind,
-      approved,
-      message,
-      values,
-    })),
-    [
-      {
-        cardId: 'a',
-        actionKind: 'reject',
-        approved: false,
-        message: 'fix this',
-        values: undefined,
-      },
-      {
-        cardId: 'b',
-        actionKind: 'submit_form',
-        approved: true,
-        message: undefined,
-        values: { answer: 'yes' },
-      },
-    ]
+    hookInteractionAnswer({
+      approved: true,
+      answer: { choices: ['a'], text: ' 先试试 ', values: { version: 'v2' } },
+    }),
+    { approved: true, text: '先试试', choices: ['a'], values: { version: 'v2' } }
   )
-})
-
-for (const entry of [
-  { cardId: 'missing', actionKind: 'acknowledge', approved: true },
-  { cardId: 'notice', actionKind: 'acknowledge', approved: true },
-  { cardId: 'a', actionKind: 'submit_form', approved: true },
-  { cardId: 'a', actionKind: 'timeout', approved: true },
-  { cardId: 'a', actionKind: 'skip', approved: true },
-])
-  test(`explicit confirmation rejects ${entry.cardId}/${entry.actionKind}`, () => {
-    assert.throws(
-      () =>
-        resolveHookCardResults(
-          [entry],
-          [card('a', ['acknowledge']), card('notice', ['acknowledge'], false)],
-          true
-        ),
-      { code: 'VALIDATION' }
-    )
+  assert.deepEqual(hookInteractionAnswer({ approved: true }), { approved: true })
+  assert.deepEqual(hookInteractionAnswer({ approved: false, rejectionMessage: ' revise ' }), {
+    declined: true,
+    reason: 'revise',
   })
-
-test('duplicate explicit decisions cannot settle the same card twice', () => {
-  const result = { cardId: 'a', approved: true }
-  assert.throws(
-    () => resolveHookCardResults([result, result], [card('a', ['acknowledge'])], true),
-    /duplicated/
+  assert.deepEqual(
+    hookInteractionAnswer({ approved: false, rejectionMessage: '  ', answer: { choices: ['a'] } }),
+    { declined: true }
   )
 })
 
@@ -351,32 +262,35 @@ for (const operation of ['input', 'guidance', 'approval'] as const)
     assert.equal(f.calls.length, 0)
   })
 
-test('confirmation rechecks current cards after window readiness and rejects unavailable actions before resuming renderer', async (t) => {
+test('confirmation answer resumes the renderer, then goes to the current execution', async (t) => {
   const f = fixture(t)
-  f.options.windows.focus = async () => {
-    f.cards[0]!.actions = [{ kind: 'reject', label: 'reject' }]
-    return { window: f.window, surface: 'chat' }
-  }
-  await assert.rejects(
-    f.commands.resolveConfirmation(
-      {
-        kind: 'resolve_confirmation',
-        sessionId: 'session',
-        confirmationId: 'confirmation',
-        approved: true,
-        cardResults: [{ cardId: 'card', approved: true, actionKind: 'acknowledge' }],
-      },
-      f.authorization
-    ),
-    /not available/
+  const result = await f.commands.resolveConfirmation(
+    {
+      kind: 'resolve_confirmation',
+      sessionId: 'session',
+      confirmationId: 'confirmation',
+      approved: true,
+      answer: { choices: ['b'] },
+    },
+    f.authorization
   )
+  assert.deepEqual(result, {
+    resolved: true,
+    approved: true,
+    cardKind: 'choice',
+    rejectionMessageSent: false,
+  })
   assert.deepEqual(
     f.calls.map((call) => call.kind),
-    ['resolve']
+    ['resolve', IpcChannel.Chat_HookResolveConfirmation, 'answer']
   )
+  assert.deepEqual(f.calls.at(-1)?.value, {
+    requestId: 'confirmation',
+    answer: { approved: true, choices: ['b'] },
+  })
 })
 
-test('confirmation id and resolved card result are delivered through current execution approval', async (t) => {
+test('rejection declines the card with the trimmed reason', async (t) => {
   const f = fixture(t)
   const result = await f.commands.resolveConfirmation(
     {
@@ -388,16 +302,10 @@ test('confirmation id and resolved card result are delivered through current exe
     },
     f.authorization
   )
-  assert.equal(result.cardResultCount, 1)
-  assert.deepEqual(
-    f.calls.map((call) => call.kind),
-    ['resolve', IpcChannel.Chat_HookResolveConfirmation, 'approve']
-  )
+  assert.equal(result.rejectionMessageSent, true)
   assert.deepEqual(f.calls.at(-1)?.value, {
-    confirmationId: 'confirmation',
-    approved: false,
-    rejectionMessage: 'revise',
-    userActionCardResults: [{ cardId: 'card', actionKind: 'reject', approved: false }],
+    requestId: 'confirmation',
+    answer: { declined: true, reason: 'revise' },
   })
 })
 

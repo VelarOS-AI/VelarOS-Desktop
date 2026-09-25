@@ -1,5 +1,5 @@
 import type { SessionExecutionStatus } from './ConversationTypes'
-import type { UserActionCard } from '@velaros/ipc/protocol'
+import type { ExecutionPendingInteractionSnapshot } from '@velaros/ipc/protocol'
 import type { z } from 'zod'
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatHookSessionRecordSchema, projectHookPlatformDebug } from '../rules/InspectionProjections'
@@ -48,11 +48,11 @@ export type ChatHookTranscriptData = {
   messages?: Array<Record<string, unknown>>
 }
 
-export interface HookPendingConfirmationProjection {
-  confirmationId?: string
-  message: string
-  userActionCards: UserActionCard[]
-}
+/** 待回答的交互卡：回答用的请求 id、卡的种类与说明，以及选项、字段与危险命令的操作。 */
+export type HookPendingConfirmationProjection = Omit<
+  Extract<ExecutionPendingInteractionSnapshot, { kind: 'confirmation' }>,
+  'kind' | 'executionId'
+>
 
 /** 会话运行态与 Hook 寻址结果。 */
 export type ChatHookRuntimeStatus = SessionExecutionStatus & {
@@ -64,7 +64,7 @@ export type ChatHookRuntimeStatus = SessionExecutionStatus & {
   executionEventCount: number
   /** 最近一次执行事件时间；从未执行时为 null。 */
   lastExecutionEventAt: Nullable<number>
-  /** 待确认时附上的确认详情（headless 批准卡结果需要真实 cardId）。 */
+  /** 等卡片回答时附上这张卡（headless 回答要用它的请求 id、选项 id 与字段 id）。 */
   pendingConfirmation?: HookPendingConfirmationProjection
 }
 

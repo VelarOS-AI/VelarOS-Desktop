@@ -18,7 +18,7 @@ const ChatExecutionDebugIpcChannels = new Set<string>([
   IpcChannel.Chat_Abort,
   IpcChannel.Execution_ProvideInput,
   IpcChannel.Execution_ProvideGuidance,
-  IpcChannel.Execution_ResolveConfirmation,
+  IpcChannel.Execution_AnswerInteraction,
 ])
 
 type DebugIpcTapListener = (events: DebugIpcTapEvent[]) => void

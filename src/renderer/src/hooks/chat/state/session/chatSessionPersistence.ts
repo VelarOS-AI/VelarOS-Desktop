@@ -50,10 +50,8 @@ import {
   withoutConversationPreviews,
 } from '../stream/chatStreamConversationState'
 import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
-import type {
-  ProductConversationMessage as ChatMessage,
-  ProductConversationProjectAutoApprovalNotice as ProjectAutoApprovalNotice,
-} from '@shared/conversation/ProductConversation'
+import type { ProductConversationMessage as ChatMessage } from '@shared/conversation/ProductConversation'
+import { replaceRetiredConversationBlocks } from '@shared/conversation/RetiredConversationBlocks'
 import {
   isRootBoundSpace,
   isSiteBoundSpace,
@@ -66,7 +64,6 @@ import type {
   ChatSession,
   ChatState,
   ChatWorkerThread,
-  ConversationCardItem,
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
 
@@ -248,31 +245,6 @@ function restoreConversationBackend(stored: StoredChatSession): {
   }
 }
 
-function sanitizeConversationCards(raw: unknown): ConversationCardItem[] {
-  if (!isArray(raw)) return []
-
-  const next: ConversationCardItem[] = []
-  for (const item of raw) {
-    if (!item || !isObject(item)) {
-      continue
-    }
-    const rec = item as Record<string, unknown>
-    if (rec.kind === 'project-auto-approval' && isString(rec.id) && rec.notice) {
-      const notice = rec.notice as ProjectAutoApprovalNotice
-      if (isString(notice.id) && isString(notice.path)) {
-        next.push({
-          kind: 'project-auto-approval',
-          id: rec.id,
-          createdAt: isNumber(rec.createdAt) ? rec.createdAt : notice.approvedAt,
-          notice,
-        })
-      }
-      continue
-    }
-  }
-  return next
-}
-
 type RestoredRuntimeContextUsageEstimate = NonNullable<
   ChatSession['runtime']['lastContextUsageEstimate']
 >
@@ -423,8 +395,6 @@ type RestoredPendingInteractionFields = Pick<
   | 'awaitingConfirmationId'
   | 'awaitingConfirmationExecutionId'
   | 'awaitingConfirmationMessage'
-  | 'awaitingConfirmationDetail'
-  | 'awaitingConfirmationUserActionCards'
   | 'awaitingInputExecutionId'
   | 'awaitingInputQuestion'
 >
@@ -440,8 +410,6 @@ function resolveRestoredPendingInteraction(
     awaitingConfirmationId: null,
     awaitingConfirmationExecutionId: null,
     awaitingConfirmationMessage: null,
-    awaitingConfirmationDetail: null,
-    awaitingConfirmationUserActionCards: [],
     awaitingInputExecutionId: null,
     awaitingInputQuestion: null,
   }
@@ -455,10 +423,6 @@ function resolveRestoredPendingInteraction(
       awaitingConfirmationId: toNullable(rawRuntime.awaitingConfirmationId),
       awaitingConfirmationExecutionId: rawRuntime.awaitingConfirmationExecutionId,
       awaitingConfirmationMessage: toNullable(rawRuntime.awaitingConfirmationMessage),
-      awaitingConfirmationDetail: toNullable(rawRuntime.awaitingConfirmationDetail),
-      awaitingConfirmationUserActionCards: isArray(rawRuntime.awaitingConfirmationUserActionCards)
-        ? rawRuntime.awaitingConfirmationUserActionCards
-        : [],
       awaitingInputExecutionId: null,
       awaitingInputQuestion: null,
     }
@@ -486,7 +450,6 @@ function normalizeRestoredRuntime(
 ): ChatSession['runtime'] {
   const rawRuntime = (session.runtime ?? createRuntimeState()) as Partial<ChatSession['runtime']>
   const defaultRuntime = createRuntimeState()
-  const conversationCards = sanitizeConversationCards(rawRuntime.conversationCards)
   const restoredPendingInteraction = resolveRestoredPendingInteraction(
     rawRuntime.status === 'stopping' ? {} : rawRuntime
   )
@@ -496,7 +459,6 @@ function normalizeRestoredRuntime(
   return {
     ...defaultRuntime,
     ...rawRuntime,
-    conversationCards,
     unmatchedAppliedInputIds: [],
     pendingSubmissionId: undefined,
     pendingSubmissionStopRequested: undefined,
@@ -524,9 +486,6 @@ function normalizeRestoredRuntime(
     awaitingConfirmationId: restoredPendingInteraction.awaitingConfirmationId,
     awaitingConfirmationExecutionId: restoredPendingInteraction.awaitingConfirmationExecutionId,
     awaitingConfirmationMessage: restoredPendingInteraction.awaitingConfirmationMessage,
-    awaitingConfirmationDetail: restoredPendingInteraction.awaitingConfirmationDetail,
-    awaitingConfirmationUserActionCards:
-      restoredPendingInteraction.awaitingConfirmationUserActionCards,
     awaitingInputExecutionId: restoredPendingInteraction.awaitingInputExecutionId,
     awaitingInputQuestion: restoredPendingInteraction.awaitingInputQuestion,
   }
@@ -643,16 +602,18 @@ function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag']
 function normalizeStoredWorkerThreadMessages(value: unknown): ChatMessage[] {
   if (!isArray(value)) return []
 
-  return value.filter((message): message is ChatMessage => {
-    if (!message || !isObject(message)) return false
-    const candidate = message as Partial<ChatMessage>
-    return (
-      isString(candidate.id) &&
-      (candidate.role === 'user' || candidate.role === 'assistant') &&
-      isArray(candidate.blocks) &&
-      isNumber(candidate.timestamp)
-    )
-  })
+  return value
+    .filter((message): message is ChatMessage => {
+      if (!message || !isObject(message)) return false
+      const candidate = message as Partial<ChatMessage>
+      return (
+        isString(candidate.id) &&
+        (candidate.role === 'user' || candidate.role === 'assistant') &&
+        isArray(candidate.blocks) &&
+        isNumber(candidate.timestamp)
+      )
+    })
+    .map(replaceRetiredConversationBlocks)
 }
 
 function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
@@ -712,34 +673,14 @@ function normalizeStoredMessagePaging(value: unknown): Nullable<ChatMessagePagin
 
 // ─── 磁盘恢复 ─────────────────────────────────────────────────────────────────
 
-// 中止/崩溃可能把 html-artifact 块以 isStreaming:true 落盘;恢复时一律封口——流已不存在,
-// 不封会让块永久卡「生成中」占位并在每次进入会话时自动拉起全屏预览层。
-function sealStreamingHtmlArtifactBlocks(
-  messages: ChatSession['messages']
-): ChatSession['messages'] {
-  return messages.map((message) => {
-    if (!message.blocks.some((block) => block.type === 'html-artifact' && block.isStreaming))
-      return message
-
-    return {
-      ...message,
-      blocks: message.blocks.map((block) =>
-        block.type === 'html-artifact' && block.isStreaming
-          ? { ...block, isStreaming: false }
-          : block
-      ),
-    }
-  })
-}
-
 export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   // 成员即会话：每条磁盘记录就是一个工作区固定的成员会话，无需容器内 context 隔离元数据校验。
   const interrupted =
     stored.isStreaming ||
     stored.runtime?.status === 'running' ||
     stored.runtime?.status === 'stopping'
-  const allMessages = sealStreamingHtmlArtifactBlocks(
-    withoutConversationPreviews(stored.messages ?? [])
+  const allMessages = withoutConversationPreviews(
+    (stored.messages ?? []).map(replaceRetiredConversationBlocks)
   ).map((message) => {
     if (!interrupted) return message
     const settled = withSettledScripts(message)

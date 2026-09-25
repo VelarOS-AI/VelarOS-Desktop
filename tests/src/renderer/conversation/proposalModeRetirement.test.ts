@@ -1,19 +1,15 @@
-// 用途：方案模式（proposal）2026-08-05 降级为技能后的防回潮断言：模式没了，但
-// `proposal:get` / `proposal:review` 两个工具和它们的审批卡是资产。历史会话里已经存在的方案卡
-// 必须照常投影进渲染契约（工具名、卡片动作、文档产物一个不丢）。
+// 用途：旧运行时留下的方案审批卡（`proposal:review` 的动作卡）读入时换成回看用的交互卡：
+// 标题、说明与完整方案的路径都还在，当时没作答的按失效显示，工具调用照常投影。
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ProductConversationMessage } from '../../../../src/shared/conversation/ProductConversation'
-import {
-  projectProductConversationMessageForUi,
-  restoreConversationMessageForProduct,
-} from '../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
+import { replaceRetiredConversationBlocks } from '../../../../src/shared/conversation/RetiredConversationBlocks'
+import { projectProductConversationMessageForUi } from '../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
-void describe('historical proposal review cards still render', () => {
-  const historicalMessage: ProductConversationMessage = {
+void describe('historical proposal review cards', () => {
+  const stored = {
     id: 'msg-proposal-history',
-    role: 'assistant',
+    role: 'assistant' as const,
     timestamp: 1_700_000_000_000,
     blocks: [
       {
@@ -44,41 +40,36 @@ void describe('historical proposal review cards still render', () => {
           ],
           createdAt: 1_700_000_000_000,
         },
+        resolution: { actionKind: 'acknowledge', approved: true, settledAt: 1_700_000_000_500 },
       },
+      { type: 'flagged-task', suggestion: { id: 'flag-1', title: '已退役的建议任务' } },
     ],
   }
 
-  void test('projects the proposal tool call and its approval card intact', () => {
-    const projected = projectProductConversationMessageForUi(historicalMessage)
-    const [toolBlock, cardBlock] = projected.blocks
-
-    assert.equal(toolBlock?.type, 'tool-call')
-    assert.equal(toolBlock?.type === 'tool-call' ? toolBlock.toolName : null, 'proposal:review')
-
-    assert.equal(cardBlock?.type, 'user-action-card')
-    if (cardBlock?.type !== 'user-action-card') return
-    assert.equal(cardBlock.card.id, 'proposal-review:1:1700000000000')
-    assert.equal(cardBlock.card.icon, 'plan')
+  void test('read in as an answered confirmation that keeps the proposal text and path', () => {
+    const message = replaceRetiredConversationBlocks(stored)
     assert.deepEqual(
-      cardBlock.card.actions.map((action) => action.kind),
-      ['acknowledge', 'reject']
+      message.blocks.map((block) => (block as { type: string }).type),
+      ['tool-call', 'interaction']
     )
+    const projected = projectProductConversationMessageForUi(
+      message as Parameters<typeof projectProductConversationMessageForUi>[0]
+    )
+    const [toolBlock, card] = projected.blocks
+    assert.equal(toolBlock?.type === 'tool-call' ? toolBlock.toolName : null, 'proposal:review')
+    assert.equal(card?.type, 'interaction')
+    if (card?.type !== 'interaction') return
+    assert.equal(card.kind, 'confirm')
+    assert.equal(card.status, 'answered')
+    assert.deepEqual(card.answer, { approved: true })
     assert.equal(
-      cardBlock.card.artifact?.path,
-      '/workspace/.velaros/artifacts/markdown/auth-proposal.md'
+      card.message,
+      '统一认证改造方案\n收敛到单一会话来源，分两阶段迁移。\n查看完整方案：/workspace/.velaros/artifacts/markdown/auth-proposal.md'
     )
   })
 
-  void test('round-trips back to the host model without losing the card', () => {
-    const restored = restoreConversationMessageForProduct(
-      projectProductConversationMessageForUi(historicalMessage)
-    )
-    const cardBlock = restored.blocks.find((block) => block.type === 'user-action-card')
-
-    assert.ok(cardBlock)
-    assert.equal(
-      cardBlock.type === 'user-action-card' ? cardBlock.card.title : null,
-      '统一认证改造方案'
-    )
+  void test('messages without retired blocks come back as the same object', () => {
+    const plain = { ...stored, blocks: [stored.blocks[0]] }
+    assert.equal(replaceRetiredConversationBlocks(plain), plain)
   })
 })

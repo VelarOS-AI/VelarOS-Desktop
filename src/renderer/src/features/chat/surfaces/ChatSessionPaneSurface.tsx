@@ -6,8 +6,8 @@
  *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  *
  * ## 只读会话是**剥能力**，不是禁按钮（安全门口径）
- * `conversationReadOnly` 为真时，所有会写回会话的回调（确认、提交输入、继续目标、翻译、
- * 关闭常驻卡、解决预检卡、选落地建议）一律经 `optionalWhen` 变成**不存在**，而不是传进去再 disable。
+ * `conversationReadOnly` 为真时，所有会写回会话的回调（回答交互卡、继续目标、翻译、解决预检卡、
+ * 选落地建议）一律经 `optionalWhen` 变成**不存在**，而不是传进去再 disable。
  * 判据：下游只要拿到回调就可能有路径调用它（键盘、程序化触发、mod 渲染档）；「没有这个能力」比
  * 「有但被禁用」少一整类绕过。加新的写类回调时照抄这个形状。
  *
@@ -18,6 +18,7 @@
 import { type ReactElement, type ReactNode, type RefObject, useMemo } from 'react'
 import type {
   ChatSuggestionItem,
+  InteractionAnswer,
   UserActionCard,
   UserActionCardResult,
 } from '@velaros/ipc/protocol'
@@ -42,15 +43,10 @@ import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/
 import { useThinkingTranslationAvailable } from '@/runtime/conversation/desktopConversationBlockHooks'
 import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 
-type ResolveConfirmationArgs = Parameters<
-  NonNullable<ChatConversationPaneProps['onResolveConfirmation']>
->
-
 interface ChatSessionPaneComposerCapabilities {
   preflightUserActionCard?: LooseOptional<UserActionCard>
   continueGoal: (input: string) => unknown | Promise<unknown>
   resolvePreflightUserActionCard?: (result: UserActionCardResult) => void
-  submitAwaitingInput: (answer: string) => void | Promise<void>
   suggestions: {
     landing: ChatSuggestionItem[]
     applyLandingSuggestion: (id: string) => void
@@ -58,8 +54,11 @@ interface ChatSessionPaneComposerCapabilities {
 }
 
 interface ChatSessionPaneExecutionCapabilities {
-  dismissConversationCard: (itemId: string) => void
-  resolveConfirmation: (...args: ResolveConfirmationArgs) => void | Promise<void>
+  answerInteraction: (
+    sessionId: string,
+    requestId: string,
+    answer: InteractionAnswer
+  ) => Promise<void>
   translateThinkingBlock: NonNullable<ChatConversationPaneProps['onTranslateThinkingBlock']>
 }
 
@@ -183,22 +182,16 @@ export function ChatSessionPaneSurface({
             onOpenWorkerThread={onOpenWorkerThread}
             onOpenProjectPath={onOpenProjectPath}
             onReviewFileChanges={onReviewFileChanges}
-            onResolveConfirmation={optionalWhen(!conversationReadOnly, (...args) => {
-              void capabilities.execution.resolveConfirmation(...args)
-            })}
-            onSubmitInput={optionalWhen(
+            onAnswerInteraction={optionalWhen(
               !conversationReadOnly,
-              capabilities.composer.submitAwaitingInput
+              (requestId: string, answer: InteractionAnswer) =>
+                capabilities.execution.answerInteraction(sessionId, requestId, answer)
             )}
             onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
             // 思考翻译没开或没配模型时不给回调，思考块就不显示翻译按钮。
             onTranslateThinkingBlock={optionalWhen(
               !conversationReadOnly && thinkingTranslationAvailable,
               capabilities.execution.translateThinkingBlock
-            )}
-            onDismissConversationCard={optionalWhen(
-              !conversationReadOnly,
-              capabilities.execution.dismissConversationCard
             )}
             onFollowLockedChange={onFollowLockedChange}
             onResolvePreflightUserActionCard={optionalWhen(

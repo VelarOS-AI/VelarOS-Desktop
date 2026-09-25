@@ -87,9 +87,10 @@ export function buildChatPageComposerControl({
           selectedId: selectedFollowUpSuggestionId,
           onSelect: onSelectFollowUpSuggestion,
         },
+        // 等卡片上的回答时输入框停用；等一句话的回答时输入框写的就是回答。
         disabled:
           runtime.status === 'stopping' ||
-          wiring.isAwaitingInteraction ||
+          (wiring.isAwaitingInteraction && !wiring.isAwaitingInput) ||
           wiring.isPreflightPending,
         onValueChange: wiring.composerDraft.setInput,
         onSelectionChange: wiring.composerDraft.setSelection,
@@ -112,6 +113,7 @@ export function buildChatPageComposerControl({
           !wiring.isAwaitingInteraction &&
           !wiring.isPreflightPending,
         canGuideCurrentTask: true,
+        answering: wiring.isAwaitingInput && runtime.status !== 'stopping',
         isPaused: wiring.queuedComposerDrafts.isPaused,
         errorMessage: wiring.queuedComposerDrafts.errorMessage,
         onResume: wiring.queuedComposerDrafts.resume,

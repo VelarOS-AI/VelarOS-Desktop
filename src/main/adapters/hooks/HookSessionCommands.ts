@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { isEmpty, optionalWhen, toOptional } from '@velaros-ai/core'
+import { isEmpty, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
 import { IpcChannel } from '@velaros/ipc'
@@ -19,7 +19,6 @@ import type { VelarHookRuntimeApi } from './VelarHookRuntime'
 import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 import type { PeerCoordinationApi } from './PeerCoordinationService'
 import type {
-  HookPendingCard,
   HookBrowserPreviewState,
   HookBrowserFrameSource,
   VelarHookSendTargetInput,
@@ -27,7 +26,7 @@ import type {
 import type { SessionLease } from '../../domain/types/AccountTypes'
 import { fingerprintHookTask } from '../../domain/rules/HooksCommands'
 import { normalizeHookText } from '../../domain/rules/HooksEvents'
-import { resolveHookCardResults, blockingHookCards } from '../../domain/rules/HooksConfirmation'
+import { hookInteractionAnswer } from '../../domain/rules/HooksConfirmation'
 
 export interface HookSessionCommandsOptions {
   runtime: Pick<VelarHookRuntimeApi, 'listEvents'>
@@ -246,35 +245,30 @@ export class HookSessionCommands implements HookSessionCommandsApi {
     authorization
   ) => {
     const sessionId = command.sessionId.trim()
-    const rejectionMessage = toOptional(normalizeHookText(command.rejectionMessage))
+    const requestId = command.confirmationId.trim()
     const { window } = await this.options.windows.focus(sessionId, {
       waitBridgeReady: true,
       authorization,
     })
     const runtime = this.options.execution.resolve(sessionId)
-    const pendingCards = await this.readPendingCards(sessionId, command.confirmationId)
-    const resolution = resolveHookCardResults(command.cardResults, pendingCards, command.approved)
+    // 回答只作用于 runtime 给出的那张卡；卡已换过就让调用方重读，不把回答套到新卡上
+    const { pendingConfirmation } = await this.options.inspection.status({ sessionId })
+    if (pendingConfirmation?.confirmationId !== requestId)
+      throw new AppError(
+        'VALIDATION',
+        'Confirmation changed. Read runtime and reply with its confirmationId.'
+      )
+    const answer = hookInteractionAnswer(command)
     this.options.windows.send(window, authorization, IpcChannel.Chat_HookResolveConfirmation, {
       sessionId,
-      confirmationId: command.confirmationId,
+      confirmationId: requestId,
     })
-    await runtime.approve({
-      confirmationId: command.confirmationId,
-      approved: command.approved,
-      rejectionMessage,
-      userActionCardResults: optionalWhen(!isEmpty(resolution.results), resolution.results),
-    })
+    await runtime.answer(requestId, answer)
     return {
       resolved: true,
       approved: command.approved,
-      cardResultCount: resolution.results.length,
-      cardResultSource: resolution.source,
-
-      pendingCardCount: blockingHookCards(pendingCards).length,
-
-      uncoveredCards: resolution.uncovered,
-
-      rejectionMessageSent: !!rejectionMessage,
+      cardKind: pendingConfirmation.cardKind,
+      rejectionMessageSent: !!answer.reason,
     }
   }
 
@@ -341,18 +335,6 @@ export class HookSessionCommands implements HookSessionCommandsApi {
     return { ...data }
   }
 
-  private async readPendingCards(
-    sessionId: string,
-    confirmationId?: string
-  ): Promise<HookPendingCard[]> {
-    const status = await this.options.inspection.status({ sessionId })
-    if (!confirmationId || status.pendingConfirmation?.confirmationId !== confirmationId)
-      throw new AppError(
-        'VALIDATION',
-        'Confirmation changed. Read runtime and reply with its confirmationId.'
-      )
-    return status.pendingConfirmation.userActionCards ?? []
-  }
 
   /**
    * 这条 send 落到哪个空间：已存在的会话按它自己的空间，新建的按调用方给的 `space`，都没有时由绑定参数反推。

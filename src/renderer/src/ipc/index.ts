@@ -201,8 +201,7 @@ export const rendererIpc = {
     getGoalLifecycle: (request) => invokeIpc(IpcChannel.Chat_GetGoalLifecycle, request),
     provideExecutionInput: (request) => invokeIpc(IpcChannel.Execution_ProvideInput, request),
     provideExecutionGuidance: (request) => invokeIpc(IpcChannel.Execution_ProvideGuidance, request),
-    resolveExecutionConfirmation: (request) =>
-      invokeIpc(IpcChannel.Execution_ResolveConfirmation, request),
+    answerInteraction: (request) => invokeIpc(IpcChannel.Execution_AnswerInteraction, request),
     hasPendingExecutionInteraction: (request) =>
       invokeIpc(IpcChannel.Execution_HasPendingInteraction, request),
     onStreamEvent: (listener) => onIpc(IpcChannel.Chat_StreamEvent, listener),

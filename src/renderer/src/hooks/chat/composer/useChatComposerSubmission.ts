@@ -47,7 +47,6 @@ interface UseChatComposerSubmissionOptions {
 }
 
 interface UseChatComposerSubmissionReturn {
-  submitAwaitingInput: (answer: string) => Promise<void>
   submitComposerDraft: (draft: SubmitComposerDraftInput) => Promise<boolean>
 }
 
@@ -222,29 +221,7 @@ export function createChatComposerSubmission({
     )
   }
 
-  const submitAwaitingInput = async (answer: string): Promise<void> => {
-    if (!isCurrentSession()) return
-    const violation = getChatComposerDraftLimitViolation({
-      input: answer,
-      files: [],
-    })
-    if (violation) {
-      showLimitViolation(
-        formatChatComposerLimitViolation(violation, (key, params) =>
-          translateMessage(locale, key, params)
-        )
-      )
-      return
-    }
-
-    const submission = await buildMessage(answer, [], locale)
-    if (!isCurrentSession()) return
-    clearPreflightNotice()
-    await sendMessage(submission, { sessionId })
-  }
-
   return {
-    submitAwaitingInput,
     submitComposerDraft,
   }
 }
@@ -266,6 +243,5 @@ export function useChatComposerSubmission(
   })
   return {
     submitComposerDraft: useMemoizedFn(actions.submitComposerDraft),
-    submitAwaitingInput: useMemoizedFn(actions.submitAwaitingInput),
   }
 }

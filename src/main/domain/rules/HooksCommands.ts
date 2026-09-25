@@ -40,11 +40,10 @@ const Bubble = z.object({
   showNext: z.boolean().optional(),
   placement: z.enum(['top', 'bottom', 'left', 'right', 'auto']).optional(),
 })
-const CardResult = z.object({
-  cardId: Text,
-  actionKind: Text.optional(),
-  approved: z.boolean(),
-  message: Text.optional(),
+/** 交互卡的回答；选项 id、字段与取值由运行时按原问题再核一遍。 */
+const Answer = z.object({
+  choices: z.array(Text).optional(),
+  text: Text.optional(),
   values: z.record(Text, z.union([Text, NumberValue, z.boolean(), z.array(Text)])).optional(),
 })
 
@@ -96,10 +95,10 @@ const CommandSchemas = {
   }),
   resolve_confirmation: commandSchema('resolve_confirmation', {
     ...Session,
-    confirmationId: Text.optional(),
+    confirmationId: RequiredText,
     approved: z.boolean(),
     rejectionMessage: Text.optional(),
-    cardResults: z.array(CardResult).optional(),
+    answer: Answer.optional(),
   }),
   get_runtime_status: commandSchema('get_runtime_status', Session),
   wait_for_idle: commandSchema('wait_for_idle', {
@@ -207,10 +206,6 @@ function validateHookCommand(command: VelarHookCommand): Nullable<HookCommandErr
       return command.sessionId.trim() === command.toSessionId.trim()
         ? { code: 'INVALID_PEER', message: 'toSessionId must differ from sessionId.' }
         : null
-    case 'resolve_confirmation':
-      return isNonBlankString(command.confirmationId)
-        ? null
-        : { code: 'INVALID_CONFIRMATION', message: 'confirmationId from runtime is required.' }
     default:
       return null
   }

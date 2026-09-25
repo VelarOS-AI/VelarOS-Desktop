@@ -31,7 +31,7 @@ import type {
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
-  ExecutionResolveConfirmationRequest,
+  ExecutionAnswerInteractionRequest,
 } from './protocol'
 import type { BrowserCaptureScreenshotOptions, BrowserNavigationHistoryRestore, BrowserPageNavigationOptions, BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserViewportOptions, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
 import type { BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
@@ -233,7 +233,7 @@ export interface RendererIpcMethodTable {
   ) => Promise<Result<ChatGetGoalLifecycleResponse>>
   provideExecutionInput: (request: ExecutionProvideInputRequest) => Promise<void>
   provideExecutionGuidance: (request: ExecutionProvideGuidanceRequest) => Promise<void>
-  resolveExecutionConfirmation: (request: ExecutionResolveConfirmationRequest) => Promise<void>
+  answerInteraction: (request: ExecutionAnswerInteractionRequest) => Promise<void>
   hasPendingExecutionInteraction: (
     request: ExecutionHasPendingInteractionRequest
   ) => Promise<Result<ExecutionHasPendingInteractionResult>>
@@ -467,7 +467,7 @@ export interface RendererIpcApi {
     | 'getGoalLifecycle'
     | 'provideExecutionInput'
     | 'provideExecutionGuidance'
-    | 'resolveExecutionConfirmation'
+    | 'answerInteraction'
     | 'hasPendingExecutionInteraction'
     | 'onStreamEvent'
     | 'onHookSendTask'

@@ -33,6 +33,8 @@ import type {
 } from '../../domain/types/ConversationTypes'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
+import { LoginConfirmation } from './ConversationInteractions'
+
 /** 工作区装配和空闲控制的资源所有权。 */
 interface WorkspaceSessionApi {
   /** 打开可执行模型与工作区操作的主会话。 */
@@ -43,13 +45,14 @@ interface WorkspaceSessionApi {
 
 /**
  * 每轮都会用到的模块：合同直接附进运行说明，模型不必先 list / describe；没挂载的由 Platform 忽略。
- * 交互模块也常驻：向用户提问、给选项或表单是对话里的日常动作，现查用法会白跑几轮。浏览器会话里
- * 浏览器模块常驻；开发者工具与 CDP 用得少，要用时再查。
+ * 交互模块也常驻：向用户提问、给选项或表单是对话里的日常动作，现查用法会白跑几轮；小部件同理，
+ * 不常驻模型就想不起能直接画图。浏览器会话里浏览器模块常驻；开发者工具与 CDP 用得少，要用时再查。
  */
 const ResidentModules = [
   'velaros:project',
   'velaros:shell',
   'velaros:interaction',
+  'velaros:widget',
   'velaros:browser',
 ]
 
@@ -72,16 +75,16 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     const memory = options.memory
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
-    // 审批选项（危险命令的操作身份与风险）随请求交给确认卡；回答是确认卡给的 { approved, message }
+    // 审批选项（危险命令的操作身份与风险）或登录墙的标记随请求交给交互卡；回答是卡上给的 { approved, reason }
     const decide = async (
       message: string,
       signal: AbortSignal,
-      detail?: ToolConfirmationDecisionOptions
+      detail?: ToolConfirmationDecisionOptions | typeof LoginConfirmation
     ): Promise<ApprovalDecision> => {
       if (!session) throw new AppError('UNAVAILABLE', '会话尚未就绪。')
       const answer = await session.request('confirmation', message, signal, detail)
       const approved = isBoolean(answer) ? answer : isPlainObject(answer) && isTrue(answer.approved)
-      const reason = isPlainObject(answer) && isNonBlankString(answer.message) ? answer.message : null
+      const reason = isPlainObject(answer) && isNonBlankString(answer.reason) ? answer.reason : null
       return { approved, message: approved ? null : reason }
     }
     const confirm = async (
@@ -124,8 +127,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       if (browser) {
         // 登录墙门控一轮一份：同一个站点这一轮最多问一次，问过之后批准还是拒绝都不再拦。
         const gate = createBrowserLoginGate({
-          requestLoginCompletion: ({ message }) =>
-            decide(message, options.signal, { requireManualApproval: true }),
+          requestLoginCompletion: ({ message }) => decide(message, options.signal, LoginConfirmation),
         })
         const mount = (call: OperationContext): BrowserOperationContext => ({
           abortSignal: call.signal,
@@ -170,6 +172,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         // 子任务用 Platform 的默认配置 worker：与主会话同一个模型、同一套模块。系统会话没有工作区，
         // Platform 不会默认打开，这里明说
         agents: true,
+        widgets: { show: (widget) => options.showWidget(widget) },
         search: false,
         memory: memory ? () => memory : false,
         authorize: async (invocation, descriptor, signal) => {

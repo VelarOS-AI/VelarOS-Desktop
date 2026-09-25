@@ -90,7 +90,6 @@ function DebugModulePanel({
             awaitingConfirmation: {
               executionId: runtime.awaitingConfirmationExecutionId,
               message: runtime.awaitingConfirmationMessage,
-              cards: runtime.awaitingConfirmationUserActionCards,
             },
             awaitingInput: {
               executionId: runtime.awaitingInputExecutionId,

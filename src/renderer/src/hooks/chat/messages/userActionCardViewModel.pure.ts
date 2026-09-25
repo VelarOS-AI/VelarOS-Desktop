@@ -26,7 +26,6 @@ import type {
 } from '@velaros-ai/ui/conversation'
 import { buildActionCompletionKey } from '@velaros-ai/ui/conversation'
 import type {
-  ContentBlock,
   ConversationCardResolution,
   UserActionCard,
   UserActionCardAction,
@@ -265,9 +264,7 @@ function normalizeUserActionCardAction(value: unknown): Nullable<UserActionCardA
   }
 }
 
-function getCardActions(
-  card: Extract<ContentBlock, { type: 'user-action-card' }>['card']
-): UserActionCardAction[] {
+function getCardActions(card: UserActionCard): UserActionCardAction[] {
   const rawCard = card as typeof card & {
     actions?: unknown
   }
@@ -284,10 +281,7 @@ function getCardActions(
   return actions
 }
 
-export function buildActionEntries(
-  sessionId: string,
-  card: Extract<ContentBlock, { type: 'user-action-card' }>['card']
-): UserActionEntry[] {
+export function buildActionEntries(sessionId: string, card: UserActionCard): UserActionEntry[] {
   const entries: UserActionEntry[] = []
   const actions = getCardActions(card)
   for (let index = 0; index < actions.length; index += 1) {
@@ -377,7 +371,7 @@ export function buildCardStateKey({
   formFields,
 }: {
   sessionId: string
-  card: Extract<ContentBlock, { type: 'user-action-card' }>['card']
+  card: UserActionCard
   actionEntries: readonly UserActionEntry[]
   formFields: readonly UserActionFormField[]
 }): string {
@@ -402,7 +396,7 @@ export function buildCardStateKey({
  * 默认值——那等于把一个纯展示性的防堆积策略实现成不可逆的能力剥夺。
  */
 export function resolveEffectiveTimeoutMs(
-  card: Pick<Extract<ContentBlock, { type: 'user-action-card' }>['card'], 'blocking' | 'timeoutMs'>
+  card: Pick<UserActionCard, 'blocking' | 'timeoutMs'>
 ): Nullable<number> {
   return card.timeoutMs && card.timeoutMs > 0 ? card.timeoutMs : null
 }
@@ -412,7 +406,7 @@ export function resolveEffectiveTimeoutMs(
  * 阻塞卡永不自动折叠——它正挡着执行，收起来等于把用户困在一个看不见的门前。
  */
 export function resolveAutoCollapseMs(
-  card: Pick<Extract<ContentBlock, { type: 'user-action-card' }>['card'], 'blocking' | 'timeoutMs'>
+  card: Pick<UserActionCard, 'blocking' | 'timeoutMs'>
 ): Nullable<number> {
   if (card.blocking) return null
   if (card.timeoutMs && card.timeoutMs > 0) return null

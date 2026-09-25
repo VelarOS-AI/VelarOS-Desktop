@@ -54,7 +54,7 @@ import { rendererIpc } from '@/ipc'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import {
-  applyConfirmationResolveToSession,
+  applyInteractionAnswerToSession,
   applyExecutionFailureToSession,
   applyOptimisticUserMessageToSession,
 } from '../../../state/session/chatExecutionActions'
@@ -390,7 +390,7 @@ export function resumeHookConfirmation(
     targetSession.runtime.status !== 'awaiting-confirmation'
   )
     return
-  updateChatSession(sessionId, applyConfirmationResolveToSession)
+  updateChatSession(sessionId, applyInteractionAnswerToSession)
   prepareSessionStreamStart(sessionId)
   markSessionStreaming(sessionId, true)
 }

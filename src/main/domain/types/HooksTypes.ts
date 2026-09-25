@@ -1,9 +1,9 @@
-import type { UserActionCardResult, UserActionCardAction } from '@velaros/ipc/protocol'
 import type {
-  VelarHookResolveConfirmationCommand,
+  DesktopCapabilityScope,
+  VelarHookCommand,
+  VelarHookHttpEndpoint,
   VelarHookSessionFolderSummary,
 } from '@velaros/ipc'
-import type { DesktopCapabilityScope, VelarHookCommand, VelarHookHttpEndpoint } from '@velaros/ipc'
 
 /** PNG 快照的持久化输入；目录缺席时采用宿主默认目录。 */
 export interface HookCaptureInput {
@@ -70,33 +70,6 @@ export interface HookApprovalDecision {
   reason: Nullable<string>
 }
 
-/** 当前确认卡及动作投影。 */
-export interface HookPendingCard {
-  id: string
-  blocking: boolean
-  actions: Array<{ kind: string }>
-}
-export type HookCardActionKind = UserActionCardAction['kind']
-type HookCardActionGapReason = 'no_matching_action' | 'requires_payload'
-export type HookCardActionSelection =
-  | { actionKind: HookCardActionKind; gapReason: null }
-  | { actionKind: null; gapReason: HookCardActionGapReason }
-export interface HookCardActionPolicy {
-  intent: 'approve' | 'reject'
-  requiresPayload: boolean
-}
-export type HookExplicitCardResult = NonNullable<
-  VelarHookResolveConfirmationCommand['cardResults']
->[number]
-interface HookUncoveredCard {
-  cardId: string
-  reason: HookCardActionGapReason
-}
-export interface HookCardResultResolution {
-  results: UserActionCardResult[]
-  source: 'explicit' | 'derived' | 'none'
-  uncovered: HookUncoveredCard[]
-}
 /** 同伴操作使用当前会话目录的组归属。 */
 export interface PeerContext {
   folderId: string

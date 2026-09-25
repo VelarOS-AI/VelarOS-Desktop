@@ -1,7 +1,4 @@
-import { isBlank } from '@velaros-ai/core'
-
 import type { ChatMessage, ChatSession } from '@hooks/chat'
-import { clearRestoredPendingInteraction } from '@utils/chat/chatSessionPendingInteraction.utils'
 
 import { getRunMarkerTurnMeta } from '../stream/chatStreamRuntime.shared'
 
@@ -12,34 +9,6 @@ import {
   createRuntimeState,
   createTraceEvent,
 } from './chatSessionState'
-
-function applyAwaitingInputSubmitToSession(
-  session: ChatSession,
-  userMessage: ChatMessage
-): ChatSession {
-  return {
-    ...session,
-    updatedAt: Date.now(),
-    messages: [...session.messages, userMessage],
-    isStreaming: true,
-    runtime: {
-      ...session.runtime,
-      status: 'running',
-      teamPhase: 'creating-task',
-      lastContextUsageEstimate: null,
-      lastError: null,
-      connectionRetryAttempt: null,
-      connectionRetryMaxAttempts: null,
-      connectionRetryMessage: null,
-      awaitingConfirmationId: null,
-      awaitingConfirmationExecutionId: null,
-      awaitingConfirmationMessage: null,
-      awaitingConfirmationUserActionCards: [],
-      awaitingInputExecutionId: null,
-      awaitingInputQuestion: null,
-    },
-  }
-}
 
 function applySendStartToSession(
   session: ChatSession,
@@ -59,7 +28,6 @@ function applySendStartToSession(
       status: 'running',
       teamPhase: 'creating-task',
       usageTelemetry: session.runtime.usageTelemetry,
-      conversationCards: session.runtime.conversationCards,
       lastRunStartedAt: session.runtime.lastRunStartedAt ?? startedAt,
       pendingSubmissionId: session.runtime.pendingSubmissionId,
       pendingSubmissionStopRequested: session.runtime.pendingSubmissionStopRequested,
@@ -106,7 +74,6 @@ function applyOptimisticUserMessageToSession(
       awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
-      awaitingConfirmationUserActionCards: [],
       awaitingInputExecutionId: null,
       awaitingInputQuestion: null,
       lastRunStartedAt: startedAt,
@@ -168,27 +135,8 @@ function applyGuidanceAcceptedToSession(session: ChatSession, message: ChatMessa
   }
 }
 
-function applyStalePendingInteractionNoticeToSession(
-  session: ChatSession,
-  message: string
-): ChatSession {
-  const cleared = clearRestoredPendingInteraction(session)
-  const normalizedMessage = message.trim()
-
-  if (isBlank(normalizedMessage)) return cleared
-
-  return {
-    ...cleared,
-    updatedAt: Date.now(),
-    messages: appendAssistantFeedbackMessage(
-      cleared.messages,
-      buildAssistantFailureMessage(normalizedMessage),
-      'default'
-    ),
-  }
-}
-
-function applyConfirmationResolveToSession(session: ChatSession): ChatSession {
+/** 交回回答后运行接着跑：会话回到运行态，等回答的状态清掉；回答本身由主进程写上交互卡。 */
+function applyInteractionAnswerToSession(session: ChatSession): ChatSession {
   return {
     ...session,
     isStreaming: true,
@@ -205,7 +153,8 @@ function applyConfirmationResolveToSession(session: ChatSession): ChatSession {
       awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
-      awaitingConfirmationUserActionCards: [],
+      awaitingInputExecutionId: null,
+      awaitingInputQuestion: null,
     },
   }
 }
@@ -255,7 +204,6 @@ function applyExecutionFailureToSession(session: ChatSession, message: string): 
       awaitingConfirmationId: null,
       awaitingConfirmationExecutionId: null,
       awaitingConfirmationMessage: null,
-      awaitingConfirmationUserActionCards: [],
       awaitingInputExecutionId: null,
       awaitingInputQuestion: null,
     },
@@ -270,11 +218,9 @@ function applyExecutionFailureToSession(session: ChatSession, message: string): 
 }
 
 export {
-  applyAwaitingInputSubmitToSession,
-  applyConfirmationResolveToSession,
   applyExecutionFailureToSession,
   applyGuidanceAcceptedToSession,
+  applyInteractionAnswerToSession,
   applyOptimisticUserMessageToSession,
   applySendStartToSession,
-  applyStalePendingInteractionNoticeToSession,
 }

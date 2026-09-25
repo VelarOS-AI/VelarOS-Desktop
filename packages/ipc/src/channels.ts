@@ -91,7 +91,7 @@ export enum IpcChannel {
   // Execution
   Execution_ProvideInput = 'execution:provide-input',
   Execution_ProvideGuidance = 'execution:provide-guidance',
-  Execution_ResolveConfirmation = 'execution:resolve-confirmation',
+  Execution_AnswerInteraction = 'execution:answer-interaction',
   Execution_HasPendingInteraction = 'execution:has-pending-interaction',
 
   // Velar Hooks

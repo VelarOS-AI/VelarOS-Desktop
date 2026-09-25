@@ -53,10 +53,9 @@ export interface UseChatPageSurfaceResult {
     >['selectOrCreateActiveSessionSystemWorkspaceContext']
   }
   execution: {
-    resolveConfirmation: ReturnType<typeof useChat>['resolveConfirmation']
+    answerInteraction: ReturnType<typeof useChat>['answerInteraction']
     translateThinkingBlock: ReturnType<typeof useChat>['translateThinkingBlock']
     isWorkspaceMutating: boolean
-    dismissConversationCard: ReturnType<typeof useChat>['dismissConversationCard']
   }
   debug: {
     open: boolean
@@ -126,10 +125,9 @@ export function useChatPageSurface({
         chatContext.chatRuntime.selectOrCreateActiveSessionSystemWorkspaceContext,
     },
     execution: {
-      resolveConfirmation: chatContext.chatRuntime.resolveConfirmation,
+      answerInteraction: chatContext.chatRuntime.answerInteraction,
       translateThinkingBlock: chatContext.chatRuntime.translateThinkingBlock,
       isWorkspaceMutating: workspaceBrowser.isWorkspaceMutating,
-      dismissConversationCard: chatContext.chatRuntime.dismissConversationCard,
     },
     debug: {
       open: debugOpen,

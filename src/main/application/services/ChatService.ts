@@ -15,7 +15,7 @@ import type {
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
-  ExecutionResolveConfirmationRequest,
+  ExecutionAnswerInteractionRequest,
 } from '@velaros/ipc/protocol'
 import type { ChatStreamSnapshotRequest, ChatStreamEventEnvelope } from '@velaros/ipc/protocol'
 import { ChatRuntimeEvents } from '@velaros/ipc/protocol'
@@ -131,11 +131,10 @@ class ChatService {
     await runtime.guidance(payload.message, authorization)
   }
 
-  public async handleResolveConfirmation(
-    payload: ExecutionResolveConfirmationRequest
-  ): Promise<void> {
+  /** 交互卡上的回答（选项、表单、确认、登录墙、能力申请）交回当前运行。 */
+  public async handleAnswerInteraction(payload: ExecutionAnswerInteractionRequest): Promise<void> {
     const runtime = this.conversationRuntime.resolve(payload.sessionId)
-    await runtime.approve(payload)
+    await runtime.answer(payload.requestId, payload.answer)
   }
 
   /**
