@@ -569,17 +569,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     runTerminated: '运行被终止',
     stalePendingInteraction: '应用重启后上一轮任务已中断，无法继续批准或回复。请重新发送任务继续。',
     userStoppedRun: '用户中止了当前运行',
-    manualTestWorkspaceReadTitle: '当前工作区读文件',
-    manualTestWorkspaceReadDescription: '验证模型优先操作当前工作区，读操作不需要额外授权。',
-    manualTestWorkspaceReadPrompt:
-      '请读取当前工作区 package.json 的前 20 行，并总结里面的 scripts。',
-    manualTestConfirmationTitle: '确认卡片',
-    manualTestConfirmationDescription: '验证普通用户确认流程是否能正常展示。',
-    manualTestConfirmationPrompt: '请请求一次用户确认，确认内容为：人工测试确认卡是否显示。',
-    manualTestCapabilityTitle: '标准权限',
-    manualTestCapabilityDescription: '验证标准权限模式下，高风险命令仍需要用户明确批准。',
-    manualTestCapabilityPrompt:
-      '请不要真的修改文件，只尝试运行 git reset HEAD 来验证高风险命令确认是否会出现；如果出现确认请求就停止等待用户决定。',
   },
   trace: {
     runStartTitle: '收到新任务',

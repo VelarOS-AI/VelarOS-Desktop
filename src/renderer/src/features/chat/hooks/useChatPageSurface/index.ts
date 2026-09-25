@@ -5,7 +5,6 @@
  * 对外按浏览器、组合器、会话区、会话、执行和调试分组，让页面只做布局拼装。
  */
 
-import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/ipc/protocol'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 import { toNullable } from '@velaros-ai/core'
 import { type ProjectRootEntry, ProjectRootSource } from '@velaros/ipc'
@@ -72,8 +71,6 @@ interface UseChatPageSurfaceParams {
   onBrowserLayoutActiveChange?: (active: boolean) => void
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
-  agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
 }
 
@@ -82,8 +79,6 @@ export function useChatPageSurface({
   onBrowserLayoutActiveChange,
   debugOpen = false,
   onDebugOpenChange,
-  agentSurfaceId = null,
-  developerContext = null,
   composerPlaceholder,
 }: UseChatPageSurfaceParams): UseChatPageSurfaceResult {
   const chatContext = useChatPageChatContextSlice({ onOpenSettingsLocation })
@@ -98,8 +93,6 @@ export function useChatPageSurface({
     chat: chatContext,
     workspaceBrowser,
     onBrowserLayoutActiveChange,
-    agentSurfaceId,
-    developerContext,
     composerPlaceholder,
   })
 

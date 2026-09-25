@@ -24,7 +24,6 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'browser/browserWebviewPartition.ts',
   'capabilities/DesktopCapabilityScopeDescriptors.ts',
   'capabilities/DesktopCapabilityScopes.ts',
-  'capabilities/DesktopPromptFeatures.ts',
   // 空间「此刻能不能干活」的运行期门判定：判据是 Desktop 空间 descriptor 的 connected 声明，
   // 全是 app 私有语义，core 无对应物。
   'capabilities/DesktopSpaceRuntimeGates.ts',

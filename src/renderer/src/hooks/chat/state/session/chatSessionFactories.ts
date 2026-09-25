@@ -1,9 +1,4 @@
-import type {
-  ChatMessage,
-  ChatPromptFeatureId,
-  TextBlock,
-  ThinkingBlock,
-} from '@velaros/ipc/protocol'
+import type { ChatMessage, TextBlock, ThinkingBlock } from '@velaros/ipc/protocol'
 import { toNullable, toOptional } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -11,7 +6,6 @@ import {
   WorkspaceSpaceKind,
   type WorkspaceSpaceKind as WorkspaceSpaceKindValue,
 } from '@shared/capabilities/DesktopCapabilityScopes'
-import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'
 import {
   getWorkspaceSpaceDescriptor,
   isSiteBoundSpace,
@@ -92,9 +86,9 @@ export const createAssistantTextMessage = (
  * 后者让分页、回卷、「最近一次用户诉求」、回溯按钮等一切走 `isConversationTurnInputMessage`
  * 的判定自动把它排除在外。
  *
- * `summary` 是给人看的一行，`detail` 是完整说明——两段都会序列化给模型（`serializeMessages`
- * 收全部 text 块），UI 默认只显示 summary。刻意不做「UI 一份、模型另一份」：回溯是破坏性操作，
- * 留痕不留暗话。
+ * `summary` 是给人看的一行，`detail` 是完整说明，UI 默认只显示 summary。它现在只留在界面上：
+ * 发送只带这次提交的一条消息，Platform 会话的上下文只追加、不随回溯撤回，也收不到这条说明
+ * （见 docs/platform-cutover.md 的已知问题）。
  */
 export const createSystemNoticeMessage = (input: {
   summary: string
@@ -164,7 +158,6 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'browserSiteUrl'
   | 'goalMode'
   | 'planMode'
-  | 'promptFeatures'
   | 'selectedProvider'
   | 'selectedModel'
   | 'workspaceVersion'
@@ -222,7 +215,6 @@ interface CreateWorkspaceContextOptions {
   browserSiteUrl?: LooseOptional<string>
   goalMode?: boolean
   planMode?: boolean
-  promptFeatures?: ChatPromptFeatureId[]
   selectedProvider?: LooseOptional<ChatProviderId>
   selectedModel?: string
   workspaceVersion?: number
@@ -239,7 +231,6 @@ function createWorkspaceContext({
   browserSiteUrl = null,
   goalMode = false,
   planMode = false,
-  promptFeatures = [],
   selectedProvider = null,
   selectedModel = '',
   workspaceVersion = 0,
@@ -268,7 +259,6 @@ function createWorkspaceContext({
     browserSiteUrl: normalizedBrowserSiteUrl,
     goalMode: spaceDescriptor.supportsGoalMode ? goalMode : false,
     planMode,
-    promptFeatures: filterDesktopPromptFeaturesForScope(promptFeatures, space),
     selectedProvider,
     selectedModel: selectedModel.trim(),
     workspaceVersion,

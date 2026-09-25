@@ -1,6 +1,6 @@
 /** Desktop 持久化配置与设置 IPC 契约。 */
 
-import type { AppLocale, RunProfileSelectionId } from './protocol'
+import type { AppLocale } from './protocol'
 import type { BrowserAutomationMode, BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 import type {
   AgentProviderRuntimeConfig,
@@ -113,7 +113,6 @@ export interface SystemNotificationResult {
   message: string
 }
 export interface SystemAdvancedRuntimeConfig {
-  runProfileOverride: RunProfileSelectionId
   maxConcurrentSubAgents: number
   productAnalyticsEnabled: boolean
   productAnalyticsNoticeRequired: boolean

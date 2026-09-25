@@ -7,7 +7,7 @@ import {
   deriveSessionTitle,
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
-  serializeMessages,
+  serializeUserMessage,
   shouldContinueInterruptedConversation,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionMessageState'
 import { createRuntimeState } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
@@ -84,7 +84,7 @@ void describe('desktop conversation message semantics', () => {
       turnId: 'turn-1',
     })
 
-    assert.equal(serializeMessages([guidance])[0]?.conversationKind, 'run-guidance')
+    assert.equal(serializeUserMessage(guidance).conversationKind, 'run-guidance')
   })
 
   void test('internal user-role messages do not own the session title', () => {

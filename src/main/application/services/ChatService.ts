@@ -19,7 +19,7 @@ import type {
 } from '@velaros/ipc/protocol'
 import type { ChatStreamSnapshotRequest, ChatStreamEventEnvelope } from '@velaros/ipc/protocol'
 import { ChatRuntimeEvents } from '@velaros/ipc/protocol'
-import { isArray, isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
+import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
 import type { SerializedError } from '@velaros-ai/core/error'
 import { AppError } from '@velaros-ai/core/error'
 import { type BrowserWindow } from 'electron'
@@ -90,9 +90,7 @@ class ChatService {
     const confirmSubmitted = (): void => {
       this.recordHookEvent('chat.send.accepted', payload.sessionId, {
         commandId: toNullable(payload.hookSubmission?.commandId),
-        messageCount: isArray(payload.messages) ? payload.messages.length : 0,
         workspaceRoot: toNullable(payload.workspaceRoot),
-        agentSurfaceId: toNullable(payload.agentSurfaceId),
         source: 'chat-service',
       })
       onSubmitted?.(submission.completed)

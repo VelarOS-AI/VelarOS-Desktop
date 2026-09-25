@@ -5,7 +5,6 @@
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
-import type { AgentDeveloperContext, AgentSurfaceId } from '@velaros/ipc/protocol'
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
 import { last, Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 
@@ -53,8 +52,6 @@ const log = Log.tag('chat-page')
 interface ChatPageProps {
   conversationRefreshKey: number
   browserStartPageActive?: boolean
-  agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
   onOpenSettingsLocation?: (tab: 'model', focus: 'provider') => void
   onBrowserLayoutActiveChange?: (active: boolean) => void
@@ -67,8 +64,6 @@ interface ChatPageProps {
 function ChatPage({
   conversationRefreshKey,
   browserStartPageActive = false,
-  agentSurfaceId = null,
-  developerContext = null,
   composerPlaceholder,
   onOpenSettingsLocation,
   onBrowserLayoutActiveChange,
@@ -83,8 +78,6 @@ function ChatPage({
       onBrowserLayoutActiveChange,
       debugOpen,
       onDebugOpenChange,
-      agentSurfaceId,
-      developerContext,
       composerPlaceholder,
     })
   const {

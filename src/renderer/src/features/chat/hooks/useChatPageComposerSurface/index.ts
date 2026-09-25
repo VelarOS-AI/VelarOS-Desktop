@@ -79,7 +79,6 @@ export function useChatPageComposerSurface(
   }
 
   const control = buildChatPageComposerControl({
-    manualTestPrompts: params.manualTestPrompts,
     onOpenFile: openAttachedFile,
     placeholder: params.placeholder,
     followUpSuggestions: suggestions.followUp,

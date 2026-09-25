@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type {
-  ChatPromptFeatureId,
-  ReasoningLevel,
-  RunProfileSelectionId,
-} from '@velaros/ipc/protocol'
+import type { ReasoningLevel } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { isBlank, isEmpty, isFunction, isTrue } from '@velaros-ai/core'
 import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/composer'
@@ -15,12 +11,10 @@ interface ComposerDraftState {
   files: File[]
   browserElementSelections: BrowserElementSelection[]
   input: string
-  runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
   /** 纯渲染偏好：不进入发送 payload，也不改变 thinkingDepth。 */
   showThinkingProcess: boolean
-  promptFeatures: ChatPromptFeatureId[]
-  /** 执行模式轴（与 promptFeatures 正交）：目标 / 计划各一格。 */
+  /** 执行模式轴：目标 / 计划各一格。 */
   goalMode: boolean
   planMode: boolean
   selection: Nullable<ChatInputSelectionRange>
@@ -30,9 +24,7 @@ interface ComposerDraftState {
 interface ComposerQueuedDraftLike {
   files: File[]
   browserElementSelections?: BrowserElementSelection[]
-  runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
-  promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   planMode: boolean
   virtualPasteReferences?: ChatVirtualPasteReference[]
@@ -57,10 +49,8 @@ interface UseChatComposerDraftStateReturn {
   replaceWithPrompt: (prompt: string) => void
   setFiles: (files: File[]) => void
   setInput: (input: string) => void
-  setRunProfile: (profile: RunProfileSelectionId) => void
   setThinkingDepth: (depth: ReasoningLevel) => void
   setShowThinkingProcess: (visible: boolean) => void
-  setPromptFeatures: (promptFeatures: ChatPromptFeatureId[]) => void
   setGoalMode: (enabled: boolean) => void
   setPlanMode: (enabled: boolean) => void
   setSelection: (selection: ChatInputSelectionRange) => void
@@ -69,10 +59,6 @@ interface UseChatComposerDraftStateReturn {
 
 let composerDraftsByScopeCache: Record<string, ComposerDraftState> = {}
 const BrowserElementSelectionLimit = 6
-
-function uniqueValues<T>(values: T[]): T[] {
-  return [...new Set(values)]
-}
 
 function browserElementSelectionKey(selection: BrowserElementSelection): string {
   return [
@@ -108,10 +94,8 @@ function createEmptyComposerDraftState(
     input: '',
     files: [],
     browserElementSelections: [],
-    runProfile: 'balanced',
     thinkingDepth: 'medium',
     showThinkingProcess: true,
-    promptFeatures: [],
     goalMode: isTrue(input.goalMode),
     planMode: false,
     selection: null,
@@ -279,9 +263,7 @@ export function useChatComposerDraftState({
             ...previous.virtualPasteReferences,
             ...(item.virtualPasteReferences ?? []),
           ],
-          runProfile: item.runProfile,
           thinkingDepth: item.thinkingDepth,
-          promptFeatures: uniqueValues([...previous.promptFeatures, ...item.promptFeatures]),
           goalMode: previous.goalMode || item.goalMode,
           planMode: previous.planMode || item.planMode,
           selection: {
@@ -305,12 +287,6 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
-  const setRunProfile = useCallback(
-    (runProfile: RunProfileSelectionId): void => {
-      setDraft({ runProfile })
-    },
-    [setDraft]
-  )
   const setThinkingDepth = useCallback(
     (thinkingDepth: ReasoningLevel): void => {
       setDraft({ thinkingDepth })
@@ -320,12 +296,6 @@ export function useChatComposerDraftState({
   const setShowThinkingProcess = useCallback(
     (showThinkingProcess: boolean): void => {
       setDraft({ showThinkingProcess })
-    },
-    [setDraft]
-  )
-  const setPromptFeatures = useCallback(
-    (promptFeatures: ChatPromptFeatureId[]): void => {
-      setDraft({ promptFeatures })
     },
     [setDraft]
   )
@@ -371,10 +341,8 @@ export function useChatComposerDraftState({
     removeBrowserElementSelection,
     setFiles,
     setInput,
-    setRunProfile,
     setThinkingDepth,
     setShowThinkingProcess,
-    setPromptFeatures,
     setGoalMode,
     setPlanMode,
     setSelection,

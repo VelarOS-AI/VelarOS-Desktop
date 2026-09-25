@@ -24,7 +24,6 @@ import {
 } from '@/runtime/conversation/projectProductConversationForUi'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
 
-import { buildSessionLineageContext } from '../runtime/hooks/useChat/pure'
 import type {
   ChatMessage,
   ChatRuntimeState,
@@ -203,7 +202,6 @@ export function useChatConversationViewModel({
     sessionId: currentSession.id,
     activeMemberSessionId: currentSession.id,
     supportsProjectFiles: getWorkspaceSpaceDescriptor(currentSession.space).supportsProjectFiles,
-    sessionLineage: buildSessionLineageContext(currentSession),
   }
   const conversationMessageState = {
     messages: projectProductConversationMessagesForUi(messages),

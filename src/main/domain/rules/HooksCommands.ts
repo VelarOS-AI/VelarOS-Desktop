@@ -14,11 +14,9 @@ const RecordValue = z.record(z.string(), z.unknown())
 /** provider 的可用性由执行时模型解析器核对；传输层接收内置或注入标识。 */
 const Config = z.object({
   reasoningLevel: z.enum(ReasoningLevels).optional(),
-  runProfile: z.enum(['auto', 'compact', 'balanced', 'expanded']).optional(),
   provider: RequiredText.transform((value) => value.trim() as ChatProviderId).optional(),
   model: Text.optional(),
   requireExactModel: z.boolean().optional(),
-  promptFeatures: z.array(Text).optional(),
   executionModes: z.array(z.enum(['goal', 'plan'])).optional(),
 })
 const ImageAttachment = z.object({

@@ -5,11 +5,14 @@ import type {
   WorkspaceEntry,
 } from '@velaros-ai/velaros/contracts'
 import type {
+  AppLocale,
   ChatGenerateSuggestionsRequest as KernelChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as KernelChatGenerateSuggestionsResponse,
   ChatHookSendTaskEvent as KernelChatHookSendTaskEvent,
-  ChatSendRequest as KernelChatSendRequest,
   ChatTranslateThinkingRequest as KernelChatTranslateThinkingRequest,
+  ExecutionModeId,
+  ReasoningLevel,
+  SerializedMessage,
 } from './protocol'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -17,20 +20,24 @@ import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { VelarHookSendTaskConfig } from './desktopHookContracts'
 
 /**
- * Desktop 聊天请求。Kernel 只接收不透明的能力作用域与资源标识，
- * system、project、browser 等产品界面映射由 Desktop 持有。
+ * Desktop 聊天请求：这次提交的一条用户消息，加上本次运行的模型与执行设置。更早的对话在主进程
+ * 的会话里，不随请求重发。
  */
-export interface ChatSendRequest extends Omit<
-  KernelChatSendRequest,
-  'provider' | 'resourceId' | 'scope' | 'pureChatMode'
-> {
-  /** 外部 Hook 的投递票据；main 接管本请求后才确认 send_task 已接受。 */
-  hookSubmission?: ChatHookTaskSubmission
-  workspaceRoot?: LooseOptional<string>
-  space?: DesktopCapabilityScope
+export interface ChatSendRequest {
+  sessionId: string
+  message: SerializedMessage
+  locale?: AppLocale
   provider?: ChatProviderId
+  model?: string
   /** Hook/Agent Lab 专用：禁止对显式 provider/model 做默认回退。 */
   requireExactModel?: boolean
+  /** Composer 思考力度 5 档（off/low/medium/high/ultra）。 */
+  reasoningLevel?: ReasoningLevel
+  executionModes?: ExecutionModeId[]
+  workspaceRoot?: LooseOptional<string>
+  space?: DesktopCapabilityScope
+  /** 外部 Hook 的投递票据；main 接管本请求后才确认 send_task 已接受。 */
+  hookSubmission?: ChatHookTaskSubmission
 }
 
 export interface ChatHookTaskSubmission {

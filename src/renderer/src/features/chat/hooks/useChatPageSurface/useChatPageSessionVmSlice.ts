@@ -8,30 +8,20 @@
  */
 
 import { useEffect, useMemo } from 'react'
-import type {
-  AgentDeveloperContext,
-  AgentSurfaceId,
-  ChatPromptFeatureId,
-} from '@velaros/ipc/protocol'
-import { isEmpty, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import { isEmpty, toNullable } from '@velaros-ai/core'
 
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
 import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
-import { buildChatManualTestPrompts } from '@/features/chat/models/chatManualTestPrompts'
 import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
 import { useChatPageChromeState } from '@/features/browser/hooks/useChatPageChromeState'
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
 import type { UseChatPageWorkspaceSliceResult } from './useChatPageWorkspaceSlice'
 
-const EmptyLockedPromptFeatures: ChatPromptFeatureId[] = []
-
 export interface UseChatPageSessionVmSliceParams {
   chat: UseChatPageChatContextSliceResult
   workspaceBrowser: UseChatPageWorkspaceSliceResult
   onBrowserLayoutActiveChange?: (active: boolean) => void
-  agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  developerContext?: LooseOptional<AgentDeveloperContext>
   composerPlaceholder?: string
 }
 
@@ -45,17 +35,12 @@ export function useChatPageSessionVmSlice({
   chat,
   workspaceBrowser,
   onBrowserLayoutActiveChange,
-  agentSurfaceId = null,
-  developerContext = null,
   composerPlaceholder,
 }: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
   const { workspaceOverview } = workspaceBrowser
   const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(
     chat.chatRuntime.currentSession.space
   )
-  // 浏览器是独立工作区，不再作为 prompt feature 锁定；这里恒为空锁定集。
-  const lockedPromptFeatures: ChatPromptFeatureId[] = EmptyLockedPromptFeatures
-
   const chrome = useChatPageChromeState({
     isBrowserLayoutActive,
     onBrowserLayoutActiveChange,
@@ -68,10 +53,6 @@ export function useChatPageSessionVmSlice({
     isModelSaving: chat.chatConfig.isSaving,
     isStreaming: chat.chatRuntime.isStreaming,
     locale: chat.i18n.locale,
-    lockedPromptFeatures,
-    manualTestPrompts: optionalWhenLazy(chat.rendererPrefs.debugFeaturesEnabled, () =>
-      buildChatManualTestPrompts(chat.i18n.t)
-    ),
     messages: chat.chatRuntime.messages,
     placeholder: composerPlaceholder ?? chat.i18n.t('chat.placeholder'),
     providerRuntimeConfigs: chat.system.providerRuntimeConfigs,
@@ -79,8 +60,6 @@ export function useChatPageSessionVmSlice({
     runtime: chat.chatRuntime.runtime,
     sendMessage: chat.chatRuntime.sendMessage,
     startNewChat: chat.chatRuntime.startNewChat,
-    agentSurfaceId,
-    developerContext,
     setSessionModelSelection: chat.chatRuntime.setSessionModelSelection,
     setSessionGoalMode: chat.chatRuntime.setSessionGoalMode,
     stopStreaming: chat.chatRuntime.stopStreaming,

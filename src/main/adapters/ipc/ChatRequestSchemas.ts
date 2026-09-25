@@ -20,21 +20,18 @@ export const ChatSendRequestSchema = z
   .looseObject({
     sessionId: RequiredStringSchema,
     hookSubmission: HookTaskSubmissionSchema.optional(),
-    messages: z.array(
-      z.looseObject({
-        messageId: z.string().optional(),
-        role: z.enum(['user', 'assistant']),
-        textBlocks: z.array(z.string()),
-        toolCalls: z.array(LooseRecordSchema),
-      })
-    ),
+    message: z.looseObject({
+      messageId: z.string().optional(),
+      role: z.literal('user'),
+      textBlocks: z.array(z.string()),
+      toolCalls: z.array(LooseRecordSchema),
+    }),
   })
   .superRefine((request, context) => {
     if (!request.hookSubmission) return
-    const latestUser = [...request.messages].reverse().find((message) => message.role === 'user')
     if (
-      latestUser?.messageId !== request.hookSubmission.commandId ||
-      !latestUser.textBlocks.some((text) => !isBlank(text))
+      request.message.messageId !== request.hookSubmission.commandId ||
+      !request.message.textBlocks.some((text) => !isBlank(text))
     )
       context.addIssue({
         code: 'custom',

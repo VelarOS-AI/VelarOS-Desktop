@@ -23,11 +23,11 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 ## 主线：一次发送
 
-1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`（输入与附件、空间与工作区、模型选择、执行模式），经 `Chat_Send` 发给主进程。
+1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`（这次提交的一条用户消息与附件、空间与工作区、模型选择与推理力度、执行模式；更早的对话在 Platform 会话里，不随请求重发），经 `Chat_Send` 发给主进程。
 2. **主进程受理**：`ChatIpc` → `ChatService.handleSend`（账号授权、会话状态前置）→ `ConversationRuntime.resolve(sessionId).submit(...)`。
 3. **打开 Platform 会话**：`ConversationRuntime` 按请求解析模型与沙箱（`ConversationConfiguration`），由 `WorkspaceSession` 用 `@velaros-ai/velaros` 的 `createRuntime` 打开会话。项目空间与系统空间都挂 shell 能力模块（项目会话在项目根里跑，系统会话在它的系统工作区里跑），命令借用应用共用的本机宿主（`ShellHostRegistry`，后台任务活过一轮运行）；接入长期记忆（`MemoryService`）时，本轮开场附上作用域的记忆索引；宿主指令由 `ConversationRules.buildHostInstructions` 生成。模型写的 ScriptAct 脚本在 utilityProcess 里执行（`ScriptRunner` + `script-worker`）。
-4. **事件回流**：Platform 的运行事件经 `createActEventProjector` 投影成产品事件（`@velaros/ipc/protocol` 的 `AgentEvent`），`ChatStreamBridge` 推给窗口（`Chat_StreamEvent` / `Chat_StreamDelta`），同时写流恢复快照（`StreamRecoveryStore`）；Hook 事件记账包在它外面（`withHookStreamEvents`）。
-5. **渲染层落状态**：`useChatStreamingListen` → `ChatStreamEventApplicator` 写入聊天 store（zustand，唯一写路径），会话界面来自 `@velaros-ai/ui/conversation`；正文逐字揭示只由起搏器驱动（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
+4. **事件回流**：Platform 的运行事件经 `createActEventProjector` 投影成产品消息（脚本卡、回合正文、封存请求）与运行状态，`ChatStreamBridge` 先写流恢复日志（`StreamRecoveryStore`）再经 `Chat_StreamEvent` 推给窗口；Hook 事件记账包在它外面（`withHookStreamEvents`）。
+5. **渲染层落状态**：`useChatStreamingListen` → `ChatStreamEventApplicator` 写入聊天 store（zustand，唯一写路径），会话界面来自 `@velaros-ai/ui/conversation`；事件按帧由起搏器放出（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
 6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，界面经 `Execution_ResolveConfirmation` / `Execution_ProvideInput` 回答；`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
 7. **持久化**：渲染层在一轮结束与退出前保存会话（`Chat_SaveSessionState`），主进程 `ChatStateStore` / `ChatPayloadStore` / `ChatFolderRegistryStore` 落盘（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）；Platform 会话自己的状态由 `ConversationSessionStore` 管。
 
@@ -61,7 +61,7 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 - 入口 `main.tsx` → `RootRuntime`（路由、配置、账号、i18n）→ `StartupSequence` → `App`（侧栏、顶栏、页面路由）。页面是静态页表（`pages/registry`）：对话、后台任务、归档、个人、用量、设置。
 - 目录：`components/`（通用与业务组件）、`features/`（chat、system、project、browser、memory、codeViewer、onboarding、shell…）、`hooks/`（聊天运行时与 store、设置、工作区）、`runtime/`（账号、价格、会话投影、会话渲染槽）、`styles/`、`utils/`、`i18n/`、`ipc/`（renderer IPC facade，所有调用经 `rendererIpc`）。
 - 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆。
-- 构建期 CSP 注入在 `electron.vite.config.ts`；Vite 陈旧 chunk 的自愈见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)，HTML 制品流式渲染见 [html-artifact-streaming.md](./html-artifact-streaming.md)。
+- 构建期 CSP 注入在 `electron.vite.config.ts`；Vite 陈旧 chunk 的自愈见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)，HTML 制品见 [html-artifacts.md](./html-artifacts.md)。
 
 ## 数据根
 

@@ -16,6 +16,7 @@ import {
   AppError,
   isBlank,
   isPresent,
+  isTrue,
   Log,
   optionalWhen,
   toNullable,
@@ -68,7 +69,7 @@ import {
   makeTextBlock,
   resolveLatestMessageRunScope,
   selectFolderMemberSession,
-  serializeMessages,
+  serializeUserMessage,
   sortSessions,
 } from '../../../state/session/chatSessionState'
 
@@ -254,7 +255,7 @@ export function createHookSendTask(
     const runId = genRunId()
     const timestamp = event.timestamp || Date.now()
     // hook 携带的图片输入:装配等价 composer 贴图——attachments 供 UI 气泡展示,
-    // 预构建 serialized 带 imageAttachments 让 serializeMessages 原样透传给模型(image part)。
+    // 预构建 serialized 带 imageAttachments 让 serializeUserMessage 原样透传给模型(image part)。
     const hookImages = event.imageAttachments ?? []
     const userMessage: ChatMessage = {
       id: event.messageId,
@@ -287,19 +288,12 @@ export function createHookSendTask(
         : {}),
       timestamp,
     }
-    const nextMessages = targetSession.messages.some((message) => message.id === userMessage.id)
-      ? targetSession.messages.map((message) =>
-          message.id === userMessage.id ? userMessage : message
-        )
-      : [...targetSession.messages, userMessage]
-    const requestPayload = serializeMessages(nextMessages)
     const streamScopeId = memberId
 
     // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
     const config = event.config ?? {}
     const isSystemSpace = targetSession.space === 'system'
     const sessionForSend = targetSession
-    const effectivePromptFeatures = config.promptFeatures ?? sessionForSend.promptFeatures
     // 执行模式轴单独回落：显式声明覆盖会话粘性，省略则沿用会话当前值。
     const effectiveExecutionModes = resolveHookExecutionModes({
       executionModes: config.executionModes,
@@ -315,7 +309,6 @@ export function createHookSendTask(
           messages: session.messages.map((message) =>
             message.id === userMessage.id ? userMessage : message
           ),
-          promptFeatures: effectivePromptFeatures,
           goalMode: isSystemSpace ? false : effectiveExecutionModes.includes('goal'),
           planMode: effectiveExecutionModes.includes('plan'),
         },
@@ -346,12 +339,11 @@ export function createHookSendTask(
         spaceSelectionApi: rendererIpc,
       })
       assertPreparing()
-      assertPreparing()
       await ports.sendChat({
         hookSubmission: event.hookSubmission,
         sessionId: memberId,
         workspaceRoot: event.workspaceRoot?.trim() || sessionForSend.rootPath || undefined,
-        messages: requestPayload,
+        message: serializeUserMessage(userMessage),
         locale,
         space: sessionForSend.space,
         executionModes: isSystemSpace
@@ -359,10 +351,8 @@ export function createHookSendTask(
           : effectiveExecutionModes,
         provider: config.provider || sessionForSend.selectedProvider || undefined,
         model: config.model?.trim() || sessionForSend.selectedModel || undefined,
-        requireExactModel: config.requireExactModel === true,
-        runProfile: config.runProfile,
+        requireExactModel: isTrue(config.requireExactModel),
         reasoningLevel: config.reasoningLevel,
-        promptFeatures: effectivePromptFeatures,
       })
       updateChatSession(memberId, (session) =>
         ownsSubmission(session)

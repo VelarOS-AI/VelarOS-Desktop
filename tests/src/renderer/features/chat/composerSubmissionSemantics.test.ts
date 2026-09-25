@@ -16,9 +16,7 @@ function fixture(active = true, supportsGuidance = true) {
     input: '先只分析',
     files,
     browserElementSelections: [],
-    runProfile: 'balanced',
     thinkingDepth: 'medium',
-    promptFeatures: [],
     goalMode: false,
     planMode: false,
     virtualPasteReferences: [],
@@ -47,18 +45,9 @@ function fixture(active = true, supportsGuidance = true) {
       takeDraftToInput: () => null,
       submitDraftById: async () => {},
     },
-    resolvePromptFeatures: (features) => [...features],
     submitComposerDraft: async (input) => {
       sent.push(input)
       return true
-    },
-    queuedDraftContextBridge: {
-      pendingAgentSurfaceId: null,
-      pendingSurfaceContextBlock: null,
-      pendingDeveloperContext: null,
-      setPendingAgentSurfaceId: () => {},
-      setPendingSurfaceContextBlock: () => {},
-      setPendingDeveloperContext: () => {},
     },
   }
   return {
@@ -160,9 +149,6 @@ test('排队输入指导失败保持原身份、位置和附件，成功才移�
     files: f.files,
     browserElementSelections: [],
     virtualPasteReferences: [],
-    agentSurfaceId: null,
-    surfaceContextBlock: null,
-    developerContext: null,
     createdAt: 1,
   }
   let removed = 0

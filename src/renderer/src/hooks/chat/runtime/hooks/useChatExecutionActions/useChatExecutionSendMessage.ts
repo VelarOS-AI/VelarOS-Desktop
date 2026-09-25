@@ -1,15 +1,6 @@
 import { normalizeExecutionModes } from '@velaros/ipc/protocol'
-import type { AppLocale, ChatSendContextView } from '@velaros/ipc/protocol'
-import {
-  isBlank,
-  isEmpty,
-  isNumber,
-  isPresent,
-  Log,
-  optionalWhen,
-  optionalWhenLazy,
-  toNullable,
-} from '@velaros-ai/core'
+import type { AppLocale } from '@velaros/ipc/protocol'
+import { isBlank, isEmpty, isPresent, Log, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -43,12 +34,10 @@ import {
 import type {
   ChatComposerSubmission,
   ChatMessage,
-  ChatSession,
   QueuedChatSubmission,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
-import { useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import { resumeQueuedSubmissionsForSession } from '../useChat/pure'
 import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
@@ -66,10 +55,9 @@ import {
   makeTextBlock,
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
-  serializeMessages,
+  serializeUserMessage,
   shouldContinueInterruptedConversation,
 } from '../../../state/session/chatSessionState'
-import { buildSessionLineageContext } from '../useChat/pure'
 
 function createUserMessage(
   submission: ChatComposerSubmission,
@@ -110,38 +98,6 @@ function createRunScope(
   }
 }
 
-function buildModelContextViewPayload(
-  session: ChatSession,
-  nextMessages: ChatMessage[]
-): Nullable<ChatSendContextView> {
-  const view = session.contextView
-  if (!view || view.coveredMessageCount > nextMessages.length) return null
-
-  if (view.coveredMessageCount === 0)
-    return !isPresent(view.sourceLastMessageId)
-      ? {
-          viewId: view.id,
-          messages: view.messages,
-          coveredMessageCount: view.coveredMessageCount,
-          sourceLastMessageId: null,
-          sourceLastMessageTimestamp: null,
-        }
-      : null
-
-  const coveredMessage = nextMessages[view.coveredMessageCount - 1]
-  if (!coveredMessage || coveredMessage.id !== view.sourceLastMessageId) return null
-  if (!isNumber(view.sourceLastMessageTimestamp)) return null
-  if (coveredMessage.timestamp !== view.sourceLastMessageTimestamp) return null
-
-  return {
-    viewId: view.id,
-    messages: view.messages,
-    coveredMessageCount: view.coveredMessageCount,
-    sourceLastMessageId: view.sourceLastMessageId,
-    sourceLastMessageTimestamp: view.sourceLastMessageTimestamp,
-  }
-}
-
 function toOptionalProvider(provider: Nullable<ChatProviderId>): ChatProviderId | undefined {
   return optionalWhenLazy(isPresent(provider), () => provider as ChatProviderId)
 }
@@ -179,10 +135,7 @@ export function createChatExecutionSendMessage(
     markSessionStreaming,
     handleExecutionFailureForSession,
   }: UseChatExecutionSendMessageParams,
-  options: {
-    experimentalFeatures?: boolean
-    ports?: Partial<ChatExecutionSendPorts>
-  } = {}
+  options: { ports?: Partial<ChatExecutionSendPorts> } = {}
 ): ChatExecutionSendMessage {
   const ports: ChatExecutionSendPorts = {
     prepareWorkspace: prepareWorkspaceForOutboundMessage,
@@ -259,11 +212,8 @@ export function createChatExecutionSendMessage(
           'sent',
           resolveLatestMessageRunScope(sessionForStreamingChecks.messages)
         )
-        const [serializedGuidance] = serializeMessages([message])
-        if (!serializedGuidance) return false
-
         try {
-          await ports.provideGuidance({ sessionId, message: serializedGuidance })
+          await ports.provideGuidance({ sessionId, message: serializeUserMessage(message) })
           updateChatSession(sessionId, (session) =>
             applyGuidanceAcceptedToSession(session, message)
           )
@@ -344,20 +294,15 @@ export function createChatExecutionSendMessage(
       continuesInterruptedRun
     )
     const nextMessages = [...currentSession.messages, userMessage]
-    const requestPayload = serializeMessages(nextMessages)
 
-    // 会话能力/模式粘性：省略时回落会话上次生效值；同时把本次生效值写回会话,
-    // 作为后续 hook send 省略 config 时的回落默认（「省略字段回落 session 默认」契约）。
-    const effectivePromptFeatures = submission.promptFeatures ?? currentSession.promptFeatures
+    // 模式粘性：省略时回落会话上次生效值；同时把本次生效值写回会话，作为后续 hook send 省略
+    // config 时的回落默认（「省略字段回落 session 默认」契约）。
     const effectivePlanMode = submission.planMode ?? currentSession.planMode
 
     prepareSessionStreamStart(sessionId)
     markSessionStreaming(sessionId, true)
     updateChatSession(sessionId, (session) =>
-      applyOptimisticUserMessageToSession(
-        { ...session, promptFeatures: effectivePromptFeatures, planMode: effectivePlanMode },
-        userMessage
-      )
+      applyOptimisticUserMessageToSession({ ...session, planMode: effectivePlanMode }, userMessage)
     )
 
     const stillPreparing = () =>
@@ -396,11 +341,7 @@ export function createChatExecutionSendMessage(
       await ports.sendRequest({
         sessionId,
         workspaceRoot: effectiveWorkspaceRoot || undefined,
-        messages: requestPayload,
-        modelContextView: buildModelContextViewPayload(currentSession, nextMessages),
-        sessionLineage: buildSessionLineageContext(currentSession, {
-          cutoffTimestamp: userMessage.timestamp,
-        }),
+        message: serializeUserMessage(userMessage),
         locale,
         provider: toOptionalProvider(currentSession.selectedProvider),
         // 执行模式轴出线形态：renderer 的两个布尔在这里投影成内核规范数组。
@@ -410,14 +351,7 @@ export function createChatExecutionSendMessage(
         ]),
         space: sessionSpace,
         model: currentSession.selectedModel || undefined,
-        runProfile:
-          submission.runProfile === 'expanded' && !options.experimentalFeatures
-            ? 'balanced'
-            : submission.runProfile,
         reasoningLevel: submission.thinkingDepth,
-        promptFeatures: effectivePromptFeatures,
-        agentSurfaceId: toNullable(submission.agentSurfaceId),
-        developerContext: toNullable(submission.developerContext),
       })
       updateChatSession(sessionId, (session) =>
         session.runtime.pendingSubmissionId === userMessage.id
@@ -448,10 +382,5 @@ export function createChatExecutionSendMessage(
 export function useChatExecutionSendMessage(
   params: UseChatExecutionSendMessageParams
 ): ChatExecutionSendMessage {
-  const featureAccess = useCloudFeatureAccess()
-  return useMemoizedFn(
-    createChatExecutionSendMessage(params, {
-      experimentalFeatures: featureAccess.experimentalFeatures,
-    })
-  )
+  return useMemoizedFn(createChatExecutionSendMessage(params))
 }

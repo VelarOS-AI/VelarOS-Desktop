@@ -1,12 +1,6 @@
-import type {
-  AgentDeveloperContext,
-  AgentSurfaceId,
-  ChatPromptFeatureId,
-  ReasoningLevel,
-  RunProfileSelectionId,
-} from '@velaros/ipc/protocol'
+import type { ReasoningLevel } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
-import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
+import { isBlank, isEmpty } from '@velaros-ai/core'
 
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'
@@ -16,21 +10,10 @@ interface ComposerDraftSlice {
   input: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
-  runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
-  promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   planMode: boolean
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
-}
-
-interface QueuedDraftContextBridge {
-  pendingAgentSurfaceId: Nullable<AgentSurfaceId>
-  pendingSurfaceContextBlock: Nullable<string>
-  pendingDeveloperContext: Nullable<AgentDeveloperContext>
-  setPendingAgentSurfaceId: (id: Nullable<AgentSurfaceId>) => void
-  setPendingSurfaceContextBlock: (value: Nullable<string>) => void
-  setPendingDeveloperContext: (ctx: Nullable<AgentDeveloperContext>) => void
 }
 
 interface QueuedComposerDraftsLike {
@@ -42,15 +25,10 @@ interface QueuedComposerDraftsLike {
     value: string
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
-    runProfile: RunProfileSelectionId
     thinkingDepth: ReasoningLevel
-    promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     planMode: boolean
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
-    agentSurfaceId: Nullable<AgentSurfaceId>
-    surfaceContextBlock: Nullable<string>
-    developerContext: Nullable<AgentDeveloperContext>
   }) => void
   takeDraftToInput: (id: string) => Nullable<QueuedComposerDraft>
 }
@@ -68,15 +46,10 @@ interface SubmitComposerDraftFn {
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
     isGuidance?: boolean
-    runProfile: RunProfileSelectionId
     thinkingDepth: ReasoningLevel
-    promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     planMode: boolean
     virtualPasteReferences: readonly ChatVirtualPasteReference[]
-    agentSurfaceId?: LooseOptional<AgentSurfaceId>
-    surfaceContextBlock?: LooseOptional<string>
-    developerContext?: LooseOptional<AgentDeveloperContext>
   }): Promise<boolean>
 }
 
@@ -85,13 +58,8 @@ interface UseChatPageComposerDraftInteractionsParams {
   canQueueComposerDraft: boolean
   canGuideCurrentTask: boolean
   composerDraftLatest: { current: ComposerDraftMutableLike }
-  agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  surfaceContextBlock?: LooseOptional<string>
-  developerContext?: LooseOptional<AgentDeveloperContext>
   queuedComposerDrafts: QueuedComposerDraftsLike
-  resolvePromptFeatures: (features: readonly ChatPromptFeatureId[]) => ChatPromptFeatureId[]
   submitComposerDraft: SubmitComposerDraftFn
-  queuedDraftContextBridge: QueuedDraftContextBridge
   onPendingPreflightDecision?: (input: string) => void
   onPendingPreflightDecisionSettled?: () => void
 }
@@ -108,13 +76,8 @@ export function createChatPageComposerDraftInteractions({
   canQueueComposerDraft,
   canGuideCurrentTask,
   composerDraftLatest,
-  agentSurfaceId = null,
-  surfaceContextBlock = null,
-  developerContext = null,
   queuedComposerDrafts,
-  resolvePromptFeatures,
   submitComposerDraft,
-  queuedDraftContextBridge,
   onPendingPreflightDecision,
   onPendingPreflightDecisionSettled,
 }: UseChatPageComposerDraftInteractionsParams): {
@@ -146,21 +109,11 @@ export function createChatPageComposerDraftInteractions({
         files: [...files],
         browserElementSelections,
         virtualPasteReferences,
-        runProfile: draft.runProfile,
         thinkingDepth: draft.thinkingDepth,
-        promptFeatures: resolvePromptFeatures(draft.promptFeatures),
         goalMode: draft.goalMode,
         planMode: draft.planMode,
-        agentSurfaceId:
-          queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
-        surfaceContextBlock:
-          queuedDraftContextBridge.pendingSurfaceContextBlock ?? surfaceContextBlock,
-        developerContext: queuedDraftContextBridge.pendingDeveloperContext ?? developerContext,
       })
       composerDraftLatest.current.clearMessageDraft()
-      queuedDraftContextBridge.setPendingAgentSurfaceId(null)
-      queuedDraftContextBridge.setPendingSurfaceContextBlock(null)
-      queuedDraftContextBridge.setPendingDeveloperContext(null)
       return
     }
 
@@ -173,16 +126,9 @@ export function createChatPageComposerDraftInteractions({
         browserElementSelections,
         isGuidance: canGuideCurrentTask,
         virtualPasteReferences,
-        runProfile: draft.runProfile,
         thinkingDepth: draft.thinkingDepth,
-        promptFeatures: resolvePromptFeatures(draft.promptFeatures),
         goalMode: draft.goalMode,
         planMode: draft.planMode,
-        agentSurfaceId:
-          queuedDraftContextBridge.pendingAgentSurfaceId ?? toNullable(agentSurfaceId),
-        surfaceContextBlock:
-          queuedDraftContextBridge.pendingSurfaceContextBlock ?? surfaceContextBlock,
-        developerContext: queuedDraftContextBridge.pendingDeveloperContext ?? developerContext,
       })
     } finally {
       onPendingPreflightDecisionSettled?.()
@@ -200,24 +146,12 @@ export function createChatPageComposerDraftInteractions({
       current.virtualPasteReferences === draft.virtualPasteReferences
     ) {
       composerDraftLatest.current.clearMessageDraft()
-      queuedDraftContextBridge.setPendingAgentSurfaceId(null)
-      queuedDraftContextBridge.setPendingSurfaceContextBlock(null)
-      queuedDraftContextBridge.setPendingDeveloperContext(null)
     }
   }
 
   const returnQueuedComposerDraftToInput = (id: string): void => {
     const item = queuedComposerDrafts.takeDraftToInput(id)
-    if (!item) return
-
-    const resolvedItem = {
-      ...item,
-      promptFeatures: resolvePromptFeatures(item.promptFeatures),
-    }
-    composerDraftLatest.current.mergeQueuedDraftToInput(resolvedItem)
-    queuedDraftContextBridge.setPendingAgentSurfaceId(item.agentSurfaceId)
-    queuedDraftContextBridge.setPendingSurfaceContextBlock(item.surfaceContextBlock)
-    queuedDraftContextBridge.setPendingDeveloperContext(item.developerContext)
+    if (item) composerDraftLatest.current.mergeQueuedDraftToInput(item)
   }
 
   const guideQueuedComposerDraft = async (id: string): Promise<void> => {
@@ -229,14 +163,9 @@ export function createChatPageComposerDraftInteractions({
         browserElementSelections: item.browserElementSelections,
         virtualPasteReferences: item.virtualPasteReferences,
         isGuidance: true,
-        runProfile: item.runProfile,
         thinkingDepth: item.thinkingDepth,
-        promptFeatures: resolvePromptFeatures(item.promptFeatures),
         goalMode: item.goalMode,
         planMode: item.planMode,
-        agentSurfaceId: item.agentSurfaceId,
-        surfaceContextBlock: item.surfaceContextBlock,
-        developerContext: item.developerContext,
       })
     )
   }

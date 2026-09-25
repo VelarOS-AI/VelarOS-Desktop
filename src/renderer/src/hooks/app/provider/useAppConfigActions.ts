@@ -1,6 +1,5 @@
 import { useCallback } from 'react'
 import type { ThinkingDepth } from '@velaros/ipc/protocol'
-import { resolveRunProfileSelectionId } from '@velaros/ipc/protocol'
 import { isBoolean, isNumber, isPresent, isUndefined } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 import type {
@@ -221,11 +220,6 @@ export function useAppConfigActions({
           advancedRuntime: {
             ...current.advancedRuntime,
             ...patch,
-            runProfileOverride: resolveRunProfileSelectionId(
-              patch.runProfileOverride,
-              current.advancedRuntime.runProfileOverride,
-              'advancedRuntime.runProfileOverride'
-            ),
             workspaceSandboxEnabled: isBoolean(patch.workspaceSandboxEnabled)
               ? patch.workspaceSandboxEnabled
               : current.advancedRuntime.workspaceSandboxEnabled,

@@ -369,35 +369,6 @@ export interface SerializedMessage {
   }>
 }
 
-export interface ChatSendRequest {
-  sessionId: string
-  resourceId?: LooseOptional<string>
-  messages: SerializedMessage[]
-  modelContextView?: LooseOptional<ChatSendContextView>
-  sessionLineage?: LooseOptional<SessionLineageContext>
-  locale?: AppLocale
-  provider?: string
-  thinkingDepth?: ThinkingDepth
-  /** Composer 思考力度 5 档（off/low/medium/high/ultra）；优先于 thinkingDepth，决定本次请求 reasoning 力度。 */
-  reasoningLevel?: ReasoningLevel
-  model?: string
-  /** 能力轴：只表达「哪些能力本轮开着」。执行模式走 `executionModes`。 */
-  promptFeatures?: ChatPromptFeatureId[]
-  /** 执行模式轴（权威）；缺席时由 `resolveChatSendRequestOptions` 从旧形态折算。 */
-  executionModes?: ExecutionModeId[]
-  /** @deprecated 已并入 `executionModes`；旧宿主入口保留，读取一律经 `resolveExecutionModes`。 */
-  goalMode?: boolean
-  /** 纯聊天模式，与 space 正交：由 active context 的 pureChatMode 显式传入，不再由 space===System 推断。 */
-  pureChatMode?: boolean
-  scope?: CapabilityScopeId
-  runProfile?: RunProfileSelectionId
-  toolSurfaceProfile?: ToolSurfaceProfileId
-  agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  developerContext?: LooseOptional<AgentDeveloperContext>
-  /** 本次发送冻结的环境回合上下文回执；main 在 accept 后据此推进 cursor。 */
-  turnContextReceipt?: LooseOptional<ContextDeltaReceipt>
-}
-
 export interface ExecutionProvideGuidanceRequest {
   sessionId: string
   message: SerializedMessage

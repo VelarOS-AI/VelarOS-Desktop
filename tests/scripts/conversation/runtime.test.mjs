@@ -139,7 +139,7 @@ const message = (text) => ({ role: 'user', textBlocks: [text], toolCalls: [] })
 const request = (workspace, text = '检查工作区') => ({
   sessionId: 'session',
   workspaceRoot: workspace,
-  messages: [message(text)],
+  message: message(text),
 })
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 async function until(check) {
@@ -451,28 +451,6 @@ test('a changed workspace fails admission instead of reopening context on a diff
   const second = f.runtime.resolve('session').submit({}, request(other))
   await assert.rejects(second.accepted, /工作区已经变化/)
   await assert.rejects(second.completed, /工作区已经变化/)
-})
-
-test('first Platform turn uses current input without importing a legacy transcript', async (t) => {
-  const f = await fixture(t, async function* (input) {
-    yield { type: 'text', text: done(input) }
-    yield { type: 'finish', reason: 'stop' }
-  })
-  const run = f.runtime.resolve('session').submit(
-    {},
-    {
-      ...request(f.workspace),
-      messages: [
-        message('历史任务：把蓝鲸图标放在左侧'),
-        { role: 'assistant', textBlocks: ['已记录蓝鲸布局'], toolCalls: [] },
-        message('继续之前的任务'),
-      ],
-    }
-  )
-  await run.accepted
-  await run.completed
-  assert.doesNotMatch(JSON.stringify(f.frames[0]), /蓝鲸/)
-  assert.match(JSON.stringify(f.frames[0]), /继续之前的任务/)
 })
 
 test(
@@ -1277,7 +1255,7 @@ test(
     assert.equal((await f.runtime.resolve('session').status()).running, false)
     const followup = f.runtime
       .resolve('session')
-      .submit({}, { ...req, messages: [message('普通新消息')] })
+      .submit({}, { ...req, message: message('普通新消息') })
     await followup.accepted
     await followup.completed
     assert.equal((await f.runtime.getGoal('session')).status, 'paused')

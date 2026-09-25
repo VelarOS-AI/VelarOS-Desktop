@@ -74,7 +74,7 @@ storage/chat/
 
 1. `useChatDiskHydrate.ts` 先读注册表，再 `loadStartupSessionState()` 按注册表给的活跃成员 id 直读那一份 manifest（PERF GUARD：不许为定位它去扫全部成员目录，数百份会话时首屏会卡数秒），然后 `loadAllSessions()` 在后台读全部（`Promise.allSettled`，单份坏只记错），最后翻起 `diskSessionHydrated`。
 2. 每个会话只带活跃时间线的尾窗：不超过 80 条全量，否则尾部 60 条加 `messagePaging`；向上翻页走 `loadOlderMessages`，对齐到用户消息边界，不把一轮对话从中间切开。
-3. `restoreSessionFromDisk()` 把在途状态对账成终态：清掉流式临时态、`isStreaming` 置假；未被协议接纳的正文预览（`conversation:…:preview`）丢弃；仍在流式态的 html-artifact 块封口（`sealStreamingHtmlArtifactBlocks`）；promptFeatures 按空间过滤后保留。重启后没有续跑，启动时还会与主进程核对待处理交互（`reconcileSessionsPendingInteractionWithMain`）。
+3. `restoreSessionFromDisk()` 把在途状态对账成终态：清掉流式临时态、`isStreaming` 置假；未被协议接纳的正文预览（`conversation:…:preview`）丢弃；仍在流式态的 html-artifact 块封口（`sealStreamingHtmlArtifactBlocks`）；旧版本落过的 `pureChatMode`、`promptFeatures` 读回时丢掉。重启后没有续跑，启动时还会与主进程核对待处理交互（`reconcileSessionsPendingInteractionWithMain`）。
 4. 载荷按需水合：`sessionNeedsWorkspacePayloadHydration()` 判定 → `Chat_LoadSessionWorkspacePayloads` → `applyWorkspacePayloadSnapshotToSession()` 回填；发送前 `ensureSessionWorkspacePayloadsHydrated` 再兜一次，保证历史轮次能序列化。
 5. 水合后 `useChatStreamSnapshotRecovery` 按各会话的投影游标向主进程取恢复日志（`Chat_GetStreamSnapshots`）回放，renderer 重载不丢在途输出。
 

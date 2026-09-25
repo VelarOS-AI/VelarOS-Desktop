@@ -1,16 +1,12 @@
 import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import type {
-  AgentDeveloperContext,
-  AgentSurfaceId,
   ChatAttachmentMeta,
-  ChatPromptFeatureId,
   ChatSessionContextView,
   ChatSessionContextViewStore,
   ChatSuggestionItem,
   ConfirmationRequestDetail,
   ExecutionModeId,
   ReasoningLevel,
-  RunProfileSelectionId,
   SerializedMessage,
   StreamAssistantRawPayload,
   StreamContextGovernanceState,
@@ -282,19 +278,8 @@ export interface ChatSession {
    * 换成数组的收益全在类型整洁、风险全在回归——拆轴要解决的是「模式混在能力轴里」，不是这个。
    */
   goalMode: boolean
-  /**
-   * 执行模式轴 · 计划模式（会话粘性）。
-   *
-   * 2026-08-06 之前它是 `promptFeatures` 数组里的一个 id——于是任何只想改能力的写入
-   * （hook send 只传 promptFeatures、能力目录归一剥除未登记 id）都会连模式一起改掉。
-   */
+  /** 执行模式轴 · 计划模式（会话粘性）。 */
   planMode: boolean
-  /**
-   * 会话能力粘性：上次发送实际生效的 prompt features（**只含能力**，执行模式已拆出去）。
-   * hook send 省略 config.promptFeatures 时回落到它，兑现「省略字段回落 session 默认」契约；
-   * 宿主自动关停会同步剥除，保证一次性退出语义。
-   */
-  promptFeatures: ChatPromptFeatureId[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   workspaceVersion: number
@@ -361,8 +346,6 @@ export interface ChatComposerSubmission {
   browserElementSelections?: BrowserElementSelection[]
   serialized: SerializedMessage
   isGuidance?: boolean
-  promptFeatures?: ChatPromptFeatureId[]
-  runProfile?: RunProfileSelectionId
   /** Composer 思考力度 5 档（off/low/medium/high/ultra）；映射到 chat:send 的 reasoningLevel。 */
   thinkingDepth?: ReasoningLevel
   /** 执行模式轴（缺席 = 回落会话粘性值）。 */
@@ -371,8 +354,6 @@ export interface ChatComposerSubmission {
   space?: WorkspaceSpaceKind
   /** 嵌入式 Agent 表面按请求覆盖项目根目录。 */
   workspaceRootOverride?: LooseOptional<string>
-  agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  developerContext?: LooseOptional<AgentDeveloperContext>
 }
 
 export interface QueuedChatSubmission {
@@ -384,18 +365,11 @@ export interface QueuedChatSubmission {
 
 export type StoredChatSession = Omit<
   ChatSession,
-  | 'turnContexts'
-  | 'workerThreads'
-  | 'goalMode'
-  | 'planMode'
-  | 'promptFeatures'
-  | 'isPinned'
-  | 'sidebarOrder'
+  'turnContexts' | 'workerThreads' | 'goalMode' | 'planMode' | 'isPinned' | 'sidebarOrder'
 > & {
   isMemberPinned: boolean
   /** 执行模式轴的落盘规范形态（renderer 的 goalMode/planMode 两个布尔在序列化时投影成它）。 */
   executionModes: ExecutionModeId[]
-  promptFeatures: ChatPromptFeatureId[]
   turnContexts?: ChatTurnContextSnapshot[]
   debugIpcTrace?: DebugIpcTapEvent[]
   workerThreads?: ChatWorkerThread[]

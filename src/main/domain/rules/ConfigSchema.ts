@@ -53,10 +53,6 @@ const PersistedAuxiliaryModelConfigSchema = z.object({
 /** 高级运行时控制。 */
 const PersistedAdvancedRuntimeConfigSchema = z
   .object({
-    runProfileOverride: z
-      .enum(['auto', 'compact', 'balanced', 'expanded'])
-      .optional()
-      .catch(undefined),
     maxConcurrentSubAgents: z.number().int().min(1).max(16).optional(),
     productAnalyticsEnabled: z.boolean().optional(),
     productAnalyticsNoticeRequired: z.boolean().optional(),

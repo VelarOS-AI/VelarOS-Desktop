@@ -44,7 +44,6 @@ import {
   resolveStoredWorkspaceSpaceKind,
   type WorkspaceSpaceKind,
 } from '@shared/capabilities/DesktopCapabilityScopes'
-import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'
 import { DefaultSystemConfig } from '@shared/constants/config'
 import {
   withSettledScripts,
@@ -772,18 +771,19 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const contextView = normalizeRestoredContextView(stored.contextView)
   const storedTitle = (stored.title ?? '').trim()
   const derivedTitle = deriveSessionTitle(messages)
+  // 旧版本还落过纯聊天模式与提示特性两个字段，读回时丢掉，下次保存就不再带。
   const {
     executionModes: _executionModes,
     pureChatMode: _retiredMode,
+    promptFeatures: _retiredPromptFeatures,
     ...storedSessionFields
-  } = stored as StoredChatSession & { pureChatMode?: unknown }
+  } = stored as StoredChatSession & { pureChatMode?: unknown; promptFeatures?: unknown }
   const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
   const resolvedSpace = resolveStoredWorkspaceSpaceKind(stored.space)
   const resolvedStoredSessionFields = {
     space: resolvedSpace,
     goalMode: restoredExecutionModes.includes('goal'),
     planMode: restoredExecutionModes.includes('plan'),
-    promptFeatures: filterDesktopPromptFeaturesForScope(stored.promptFeatures, resolvedSpace),
   }
   const restoredConversationBackend = restoreConversationBackend(stored)
   const restored = {

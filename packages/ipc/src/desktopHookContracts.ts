@@ -1,7 +1,6 @@
 /** Desktop Hook 产品契约。 */
 
-import type { ChatPromptFeatureId, ExecutionModeId } from './protocol'
-import type { RunProfileSelectionId } from './protocol'
+import type { ExecutionModeId } from './protocol'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
@@ -87,22 +86,13 @@ interface VelarHookBaseCommand {
 export interface VelarHookSendTaskConfig {
   /** 思考力度 5 档（off/low/medium/high/ultra）。 */
   reasoningLevel?: ReasoningLevel
-  /** 运行模式（工具面/提示词预算/上下文窗口）。 */
-  runProfile?: RunProfileSelectionId
   /** 指定 provider（不指定用上下文已选 provider）。 */
   provider?: ChatProviderId
   /** 指定模型（不指定用上下文已选模型）。 */
   model?: string
   /** 严格按 provider/model 执行；未配置或解析成其他模型时直接失败。 */
   requireExactModel?: boolean
-  /** 能力开关（**只含能力**）；省略时回落会话上次生效值。 */
-  promptFeatures?: ChatPromptFeatureId[]
-  /**
-   * 执行模式轴（目标 / 计划）；省略时回落会话上次生效值。
-   *
-   * 与 `promptFeatures` 分开是 2026-08-06 拆轴的产物：两者的「省略即回落」语义相同，但
-   * 挤在一根轴上时，任何一处只想改能力的调用都会连模式一起覆盖（proposal 模式漏传 footgun）。
-   */
+  /** 执行模式轴（目标 / 计划）；省略时回落会话上次生效值。 */
   executionModes?: ExecutionModeId[]
 }
 

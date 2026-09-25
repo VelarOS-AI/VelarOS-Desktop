@@ -1,19 +1,6 @@
-import type { SessionLineageContext } from '@velaros/ipc/protocol'
-import { isBlank, isEmpty, isNumber } from '@velaros-ai/core'
+import { isBlank, isEmpty } from '@velaros-ai/core'
 
-import type { ChatSession, QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
-
-export function buildSessionLineageContext(
-  session: ChatSession,
-  overrides: { cutoffTimestamp?: LooseOptional<number> } = {}
-): SessionLineageContext {
-  return {
-    sessionId: session.id,
-    activeBranchId: session.activeBranchId,
-    visibleBranchIds: [session.activeBranchId],
-    cutoffTimestamp: overrides.cutoffTimestamp,
-  }
-}
+import type { QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
 
 export function normalizeManualSessionTitle(title: string): Nullable<string> {
   const normalized = title.replace(/\s+/g, ' ').trim()

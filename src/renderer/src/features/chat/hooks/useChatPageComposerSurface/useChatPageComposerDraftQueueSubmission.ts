@@ -3,15 +3,7 @@
  * 这里集中组装组合器提交路径的各个子钩子，避免页面表面层直接感知细节。
  */
 import { useEffect, useMemo, useState } from 'react'
-import type {
-  AgentDeveloperContext,
-  AgentSurfaceId,
-  ChatPromptFeatureId,
-  UserActionCard,
-  UserActionCardResult,
-} from '@velaros/ipc/protocol'
-import { normalizePromptFeatures } from '@velaros/ipc/protocol'
-import { toNullable } from '@velaros-ai/core'
+import type { UserActionCard, UserActionCardResult } from '@velaros/ipc/protocol'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
@@ -32,7 +24,6 @@ import {
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
-import { filterDesktopPromptFeaturesForScope } from '@shared/capabilities/DesktopPromptFeatures'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisionMessage.pure'
@@ -62,13 +53,6 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   submitAwaitingInput: (answer: string) => Promise<void>
 }
 
-function mergeLockedPromptFeatures(
-  promptFeatures: readonly ChatPromptFeatureId[],
-  lockedPromptFeatures: readonly ChatPromptFeatureId[]
-): ChatPromptFeatureId[] {
-  return normalizePromptFeatures([...promptFeatures, ...lockedPromptFeatures])
-}
-
 function resolveChatComposerWorkspaceContextDraftScopeKey(session: { id: string }): string {
   // member=session：会话即工作区，草稿 scope key 就是 sessionId。
   return session.id
@@ -82,14 +66,10 @@ export function useChatPageComposerDraftQueueSubmission({
   isModelSaving,
   isStreaming,
   locale,
-  lockedPromptFeatures = [],
   providerRuntimeConfigs,
   queuedMessages,
   runtime,
   sendMessage,
-  agentSurfaceId = null,
-  surfaceContextBlock,
-  developerContext = null,
   setSessionGoalMode,
   setSessionModelSelection,
   validateBeforeSend,
@@ -140,53 +120,11 @@ export function useChatPageComposerDraftQueueSubmission({
   const composerDraftLatest = useLatest(composerDraft)
   const composerRunStartedAtLatest = useLatest(runtime.lastRunStartedAt)
   const { draft } = composerDraft
-  const activeWorkspaceSpace = composerWorkspaceSpace ?? currentSession.space
-  const resolveScopedPromptFeatures = useMemoizedFn(
-    (promptFeatures: readonly ChatPromptFeatureId[]): ChatPromptFeatureId[] =>
-      filterDesktopPromptFeaturesForScope(
-        mergeLockedPromptFeatures(promptFeatures, lockedPromptFeatures),
-        activeWorkspaceSpace
-      )
-  )
-
-  useEffect(() => {
-    const currentFeatures = composerDraftLatest.current.draft.promptFeatures
-    const scopedFeatures = filterDesktopPromptFeaturesForScope(
-      currentFeatures,
-      activeWorkspaceSpace
-    )
-    if (
-      scopedFeatures.length === currentFeatures.length &&
-      scopedFeatures.every((feature, index) => feature === currentFeatures[index])
-    )
-      return
-    composerDraftLatest.current.setPromptFeatures(scopedFeatures)
-  }, [activeWorkspaceSpace, composerDraftLatest])
 
   const setComposerGoalMode = useMemoizedFn((enabled: typeof draft.goalMode) => {
     setSessionGoalMode(enabled)
     composerDraft.setGoalMode(enabled)
   })
-  // 排队草稿退回输入框时保留其 Agent 表面与开发上下文。
-  const [pendingAgentSurfaceId, setPendingAgentSurfaceId] = useState<Nullable<AgentSurfaceId>>(null)
-  const [pendingSurfaceContextBlock, setPendingSurfaceContextBlock] =
-    useState<Nullable<string>>(null)
-  const [pendingDeveloperContext, setPendingDeveloperContext] =
-    useState<Nullable<AgentDeveloperContext>>(null)
-  const queuedDraftContextBridge = {
-    pendingAgentSurfaceId,
-    pendingSurfaceContextBlock,
-    pendingDeveloperContext,
-    setPendingAgentSurfaceId,
-    setPendingSurfaceContextBlock,
-    setPendingDeveloperContext,
-  }
-
-  // HTML artifact 自动修复已彻底移除（2026-07 用户裁定）：曾用预览错误事件触发一次
-  // 可见的引导对话往返修复,但触发信号是 iframe 的任意 window.onerror/unhandledrejection——
-  // 渲染正常的页面照样抛良性运行时错误,导致对话被无意义的「异步修复收尾请求」污染。
-  // 现改为:渲染真损坏时只在 artifact 卡片上显示不打扰的重试提示（HtmlArtifactBlock）,由用户决定。
-
   const goalModePreflight = useGoalModePreflight({ locale, scopeKey: composerDraftScopeKey })
   const preflightUserActionCard = goalModePreflight.goalModePreflightCard
   const preflightDecisionMessages = useMemo(
@@ -214,16 +152,13 @@ export function useChatPageComposerDraftQueueSubmission({
   const resolveComposerOptionsBeforeSend = useMemoizedFn(
     async ({
       input,
-      promptFeatures,
       goalMode,
       planMode,
     }: {
       input: string
-      promptFeatures: ChatPromptFeatureId[]
       goalMode: boolean
       planMode: boolean
     }): Promise<{
-      promptFeatures: ChatPromptFeatureId[]
       goalMode: boolean
       planMode: boolean
     }> => {
@@ -234,7 +169,6 @@ export function useChatPageComposerDraftQueueSubmission({
       })
 
       return {
-        promptFeatures,
         goalMode: resolvedGoalMode,
         planMode,
       }
@@ -273,14 +207,9 @@ export function useChatPageComposerDraftQueueSubmission({
         files: [],
         browserElementSelections: [],
         virtualPasteReferences: [],
-        runProfile: draft.runProfile,
         thinkingDepth: draft.thinkingDepth,
-        promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
         goalMode: true,
         planMode: draft.planMode,
-        agentSurfaceId: toNullable(agentSurfaceId),
-        surfaceContextBlock,
-        developerContext,
       })
     } finally {
       clearPendingPreflightDecision()
@@ -293,15 +222,10 @@ export function useChatPageComposerDraftQueueSubmission({
       files: item.files,
       browserElementSelections: item.browserElementSelections,
       isGuidance: false,
-      runProfile: item.runProfile,
       thinkingDepth: item.thinkingDepth,
-      promptFeatures: resolveScopedPromptFeatures(item.promptFeatures),
       goalMode: item.goalMode,
       planMode: item.planMode,
       virtualPasteReferences: item.virtualPasteReferences,
-      agentSurfaceId: item.agentSurfaceId,
-      surfaceContextBlock: item.surfaceContextBlock,
-      developerContext: item.developerContext,
     })
   )
 
@@ -320,14 +244,9 @@ export function useChatPageComposerDraftQueueSubmission({
         files: [],
         browserElementSelections: [],
         virtualPasteReferences: [],
-        runProfile: draft.runProfile,
         thinkingDepth: draft.thinkingDepth,
-        promptFeatures: resolveScopedPromptFeatures(draft.promptFeatures),
         goalMode: draft.goalMode,
         planMode: draft.planMode,
-        agentSurfaceId: toNullable(agentSurfaceId),
-        surfaceContextBlock: toNullable(surfaceContextBlock),
-        developerContext: toNullable(developerContext),
       },
       delivery: isAwaitingInteraction || runtime.status === 'stopping' ? 'paused' : 'current',
       queue: queuedComposerDrafts,
@@ -346,13 +265,8 @@ export function useChatPageComposerDraftQueueSubmission({
       canQueueComposerDraft,
       canGuideCurrentTask: canQueueComposerDraft,
       composerDraftLatest,
-      surfaceContextBlock,
-      developerContext,
-      agentSurfaceId,
       queuedComposerDrafts,
-      resolvePromptFeatures: resolveScopedPromptFeatures,
       submitComposerDraft: submitAuthenticatedComposerDraft,
-      queuedDraftContextBridge,
       onPendingPreflightDecision: showPendingPreflightDecision,
       onPendingPreflightDecisionSettled: clearPendingPreflightDecision,
     })

@@ -6,14 +6,12 @@
 import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 import { optionalWhen } from '@velaros-ai/core'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
-import type { ChatInputManualTestPromptOption } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
 
 interface BuildChatPageComposerControlArgs {
-  manualTestPrompts?: ChatInputManualTestPromptOption[]
   followUpSuggestions?: ChatSuggestionItem[]
   selectedFollowUpSuggestionId?: LooseOptional<string>
   onSelectFollowUpSuggestion?: (id: string) => void
@@ -62,7 +60,6 @@ function resolveChatPageComposerRunActive({
 }
 
 export function buildChatPageComposerControl({
-  manualTestPrompts,
   followUpSuggestions,
   selectedFollowUpSuggestionId,
   onSelectFollowUpSuggestion,
@@ -143,11 +140,6 @@ export function buildChatPageComposerControl({
         planMode: draft.planMode,
         onPlanModeChange: wiring.composerDraft.setPlanMode,
       },
-      runProfile: {
-        value: draft.runProfile,
-        disabled: wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPreflightPending,
-        onChange: wiring.composerDraft.setRunProfile,
-      },
       thinkingDepth: {
         value: draft.thinkingDepth,
         disabled: wiring.isStreaming || wiring.isAwaitingInteraction || wiring.isPreflightPending,
@@ -162,7 +154,6 @@ export function buildChatPageComposerControl({
         browserElementSelections: draft.browserElementSelections,
         // 语音输入已下线：没有可用的转写，麦克风按钮不显示。
         voiceInput: false,
-        manualTestPrompts,
         onRemoveBrowserElementSelection: wiring.composerDraft.removeBrowserElementSelection,
       },
       streaming: {

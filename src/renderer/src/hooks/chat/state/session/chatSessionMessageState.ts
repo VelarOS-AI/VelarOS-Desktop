@@ -3,27 +3,15 @@ import type {
   ChatMessageConversationKind,
   SerializedMessage,
   TextBlock,
-  ToolCallBlock,
 } from '@velaros/ipc/protocol'
 import {
   isConversationTurnInputMessage,
   resolveChatMessageConversationKind,
 } from '@velaros/ipc/protocol'
-import {
-  isBlank,
-  isEmpty,
-  isNonBlankString,
-  isNumber,
-  isPresent,
-  isString,
-  last,
-  toNullable,
-  truncate,
-} from '@velaros-ai/core'
+import { isBlank, isNonBlankString, isPresent, last, toNullable, truncate } from '@velaros-ai/core'
 import { type AppError } from '@velaros-ai/core/error'
 
 import { translateAppErrorMessage, translateMessage } from '@/i18n'
-import { serializeToolResult } from '@utils/chat/toolResultSerialization.utils'
 
 import type { ChatMessage, ChatSession } from '../../runtime/models/chatTypes'
 
@@ -39,35 +27,6 @@ export interface RewindSessionBeforeMessageResult {
 
 interface FormatChatErrorMessageOptions {
   didRetry?: boolean
-}
-
-function isModelVisibleTextBlock(message: ChatMessage, block: TextBlock): boolean {
-  return message.role !== 'assistant' || block.tone !== 'error'
-}
-
-function isProviderReplayToolCallBlock(block: ToolCallBlock): boolean {
-  const toolCallId = block.toolCallId.trim()
-
-  return (
-    !toolCallId.startsWith('worker:') &&
-    !toolCallId.endsWith(':nested') &&
-    !/:step-\d+$/.test(toolCallId)
-  )
-}
-
-function withRuntimeMessageMetadata(
-  serialized: SerializedMessage,
-  message: ChatMessage
-): SerializedMessage {
-  const next: SerializedMessage = { ...serialized }
-  // user role 同时承载新任务、运行内引导、交互回复和系统通知；跨 IPC 必须保留产品语义，
-  // 否则续接执行到了主进程会重新退化成一轮新任务。
-  if (message.role === 'user') next.conversationKind = resolveChatMessageConversationKind(message)
-  if (isPresent(message.id)) next.messageId = message.id
-  if (isPresent(message.runId)) next.runId = message.runId
-  if (isPresent(message.turnId)) next.turnId = message.turnId
-  if (isPresent(message.timestamp)) next.timestamp = message.timestamp
-  return next
 }
 
 /** 当前运行的消息归属；运行中追加引导必须沿用它，不能伪造一轮新对话。 */
@@ -98,32 +57,6 @@ export function shouldContinueInterruptedConversation(
   const latestMarker = last(session.messageRunMarkers)
   const status = latestMarker?.status ?? session.runtime.status
   return status === 'failed' || status === 'aborted'
-}
-
-function collapseRepeatedSequence<T>(values: T[], isEqual: (left: T, right: T) => boolean): T[] {
-  if (values.length < 2) return values
-
-  for (let length = 1; length <= Math.floor(values.length / 2); length += 1) {
-    if (values.length % length !== 0) {
-      continue
-    }
-
-    let repeated = true
-    for (let index = length; index < values.length; index += 1) {
-      if (!isEqual(values[index], values[index % length])) {
-        repeated = false
-        break
-      }
-    }
-
-    if (repeated) return values.slice(0, length)
-  }
-
-  return values
-}
-
-function normalizeTextBlocks(textBlocks: string[]): string[] {
-  return collapseRepeatedSequence(textBlocks, (left, right) => left === right)
 }
 
 function isConnectionInterruptedError(error: AppError, message: string): boolean {
@@ -159,26 +92,6 @@ function isContextCapacityError(error: AppError, message: string): boolean {
     normalized.includes('prompt is too long') ||
     normalized.includes('input is too large')
   )
-}
-
-function dedupeToolCallsById(
-  toolCalls: SerializedMessage['toolCalls']
-): SerializedMessage['toolCalls'] {
-  const deduped: SerializedMessage['toolCalls'] = []
-  const seenIndexes = new Map<string, number>()
-
-  toolCalls.forEach((toolCall) => {
-    const existingIndex = seenIndexes.get(toolCall.toolCallId)
-    if (isNumber(existingIndex)) {
-      deduped[existingIndex] = toolCall
-      return
-    }
-
-    seenIndexes.set(toolCall.toolCallId, deduped.length)
-    deduped.push(toolCall)
-  })
-
-  return deduped
 }
 
 export function formatChatErrorMessage(
@@ -268,44 +181,30 @@ export function deriveSessionTitle(messages: ChatMessage[]): string {
   return truncate(firstText.replace(/\s+/g, ' '), 28)
 }
 
-export function serializeMessages(messages: ChatMessage[]): SerializedMessage[] {
-  return messages.map((message): SerializedMessage => {
-    if (message.role === 'user' && message.serialized?.role === 'user')
-      return withRuntimeMessageMetadata(message.serialized, message)
-
-    const textBlocks = normalizeTextBlocks(
-      message.blocks
-        .filter((block): block is TextBlock => block.type === 'text')
-        .filter((block) => isModelVisibleTextBlock(message, block))
-        .map((block) => block.text)
-        .filter((text) => !isBlank(text))
-    )
-
-    const toolCalls = dedupeToolCallsById(
-      message.blocks
-        .filter(
-          (block): block is ToolCallBlock =>
-            block.type === 'tool-call' &&
-            isProviderReplayToolCallBlock(block) &&
-            !block.isRunning &&
-            (isPresent(block.result) || isString(block.serializedResult))
-        )
-        .map((block) => ({
-          toolCallId: block.toolCallId,
-          toolName: block.toolName,
-          args: block.args,
-          serializedResult: block.serializedResult ?? serializeToolResult(block.result),
-        }))
-    )
-
-    const serialized: SerializedMessage = {
-      role: message.role,
-      textBlocks,
-      toolCalls,
-    }
-    if (isEmpty(textBlocks) && isEmpty(toolCalls)) return serialized
-    return withRuntimeMessageMetadata(serialized, message)
-  })
+/**
+ * 这次提交的一条用户消息跨 IPC 的形态；更早的对话在 Platform 会话里，不随请求重发。
+ *
+ * user role 同时承载新任务、运行内引导、交互回复和系统通知，产品语义（conversationKind）要随消息
+ * 带过去，否则续接执行到了主进程会重新退化成一轮新任务。
+ */
+export function serializeUserMessage(message: ChatMessage): SerializedMessage {
+  const serialized: SerializedMessage =
+    message.serialized?.role === 'user'
+      ? { ...message.serialized }
+      : {
+          role: 'user',
+          textBlocks: message.blocks
+            .filter((block): block is TextBlock => block.type === 'text')
+            .map((block) => block.text)
+            .filter((text) => !isBlank(text)),
+          toolCalls: [],
+        }
+  serialized.conversationKind = resolveChatMessageConversationKind(message)
+  serialized.messageId = message.id
+  serialized.timestamp = message.timestamp
+  if (isPresent(message.runId)) serialized.runId = message.runId
+  if (isPresent(message.turnId)) serialized.turnId = message.turnId
+  return serialized
 }
 
 export function rewindSessionBeforeMessage(

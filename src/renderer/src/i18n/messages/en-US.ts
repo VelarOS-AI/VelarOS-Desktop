@@ -598,21 +598,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     stalePendingInteraction:
       'The previous run was interrupted after restart. Approval or reply is no longer available. Send a new task to continue.',
     userStoppedRun: 'The user stopped the current run',
-    manualTestWorkspaceReadTitle: 'Read file in current workspace',
-    manualTestWorkspaceReadDescription:
-      'Verify that the model prioritizes the active workspace and read actions do not require extra approval.',
-    manualTestWorkspaceReadPrompt:
-      'Read the first 20 lines of package.json in the current workspace and summarize its scripts.',
-    manualTestConfirmationTitle: 'Confirmation card',
-    manualTestConfirmationDescription:
-      'Verify that the regular user confirmation flow renders correctly.',
-    manualTestConfirmationPrompt:
-      'Request user confirmation with this content: does the manual test confirmation card render?',
-    manualTestCapabilityTitle: 'Standard permissions',
-    manualTestCapabilityDescription:
-      'Verify that high-risk commands still require explicit approval in standard permission mode.',
-    manualTestCapabilityPrompt:
-      'Do not actually change files. Try to run git reset HEAD only to verify that the high-risk command confirmation appears; if a confirmation request appears, stop and wait for the user decision.',
   },
   trace: {
     runStartTitle: 'Received a new task',

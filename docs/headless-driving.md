@@ -44,14 +44,12 @@
 - 重试：同 `--command-id`（HTTP 的 `id`）的在途提交合并，已接受的回执在本轮结束后再保留十分钟；同 id 换内容会被拒；最多 256 份，满了拒新。renderer 15 秒内没把请求提交回来（重载、窗口销毁都会这样）就判失败并作废票据，同 id 重试拿新票据，迟到的旧提交起不了跑。去重只在主进程存活期间有效。
 - 目标会话正在跑时 send 失败，改用 `guide` 或等本轮结束。
 
-| 发送配置                         | 去向                                                                                                                                                                          |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--provider` / `--model`         | 显式值 > 会话上次手选（`selectedProvider` / `selectedModel`）> 设置里的全局 chat 配置；hook 新建的会话没有手选值，落到全局默认                                                |
-| `--reasoning`                    | 思考力度五档 off / low / medium / high / ultra，交给模型解析                                                                                                                  |
-| `--prompt-features a,b`          | 覆盖会话 promptFeatures（renderer 由它派生 HTML 制品解析开关等）；主进程不读                                                                                                  |
-| `--run-profile`                  | 随请求下发，当前主进程不消费                                                                                                                                                  |
-| `--image a.png,b.png`            | 最多 4 张、单张不超过 5MB，等价输入框贴图                                                                                                                                     |
-| `--goal-mode` / `--no-goal-mode` | CLI 写成 `config.goalMode`，网关 schema 不认、直接丢弃。执行模式只能经 HTTP 的 `config.executionModes`（`goal` / `plan`）指定，省略时沿用会话当前模式，system 空间去掉 `goal` |
+| 发送配置                         | 去向                                                                                                                                                                                                                    |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--provider` / `--model`         | 显式值 > 会话上次手选（`selectedProvider` / `selectedModel`）> 设置里的全局 chat 配置；hook 新建的会话没有手选值，落到全局默认                                                                                          |
+| `--reasoning`                    | 思考力度五档 off / low / medium / high / ultra，交给模型解析                                                                                                                                                            |
+| `--image a.png,b.png`            | 最多 4 张、单张不超过 5MB，等价输入框贴图                                                                                                                                                                               |
+| `--goal-mode` / `--no-goal-mode` | 写成 `config.executionModes`：`--goal-mode` 为 `['goal']`，`--no-goal-mode` 为 `[]`（计划模式一并关掉）；省略时沿用会话当前模式，system 空间去掉 `goal`。HTTP 调用方可直接给 `config.executionModes`（`goal` / `plan`） |
 
 HTTP 调用方还可以给 `config.requireExactModel: true`：指定的 provider/model 不可用时直接失败，不回落到别的模型。
 

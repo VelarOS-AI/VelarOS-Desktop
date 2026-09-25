@@ -1,5 +1,3 @@
-import { resolveRunProfileSelectionId } from '@velaros/ipc/protocol'
-
 import { BrowserAutomationModes, BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
 import {
   isArray,
@@ -191,11 +189,6 @@ export function normalizeAdvancedRuntimeConfig(
     : DefaultSystemConfig.advancedRuntime.systemNotificationsEnabled
 
   return {
-    runProfileOverride: resolveRunProfileSelectionId(
-      input?.runProfileOverride,
-      DefaultSystemConfig.advancedRuntime.runProfileOverride,
-      'system.advancedRuntime.runProfileOverride'
-    ),
     maxConcurrentSubAgents: resolveMaxConcurrentSubAgents(input?.maxConcurrentSubAgents),
     productAnalyticsEnabled: isBoolean(input?.productAnalyticsEnabled)
       ? input.productAnalyticsEnabled

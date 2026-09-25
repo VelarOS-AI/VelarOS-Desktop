@@ -433,17 +433,9 @@ export function CloudAccountProvider({
       !!state.snapshot.account.administrator
     )
       return
-    if (
-      !advancedRuntimeConfig.workspaceSandboxEnabled &&
-      advancedRuntimeConfig.runProfileOverride === 'auto'
-    )
-      return
-    void setAdvancedRuntimeConfig({
-      workspaceSandboxEnabled: false,
-      runProfileOverride: 'auto',
-    })
+    if (!advancedRuntimeConfig.workspaceSandboxEnabled) return
+    void setAdvancedRuntimeConfig({ workspaceSandboxEnabled: false })
   }, [
-    advancedRuntimeConfig.runProfileOverride,
     advancedRuntimeConfig.workspaceSandboxEnabled,
     setAdvancedRuntimeConfig,
     state,

@@ -18,20 +18,16 @@ function storedSession(overrides: Partial<StoredChatSession>): StoredChatSession
     messages: [],
     isMemberPinned: false,
     executionModes: [],
-    promptFeatures: [],
     ...overrides,
   } as StoredChatSession
 }
 
 void describe('正式版执行模式持久化', () => {
   void test('从 executionModes 恢复 renderer 模式布尔', () => {
-    const restored = restoreSessionFromDisk(
-      storedSession({ executionModes: ['goal', 'plan'], promptFeatures: ['html-artifact'] })
-    )
+    const restored = restoreSessionFromDisk(storedSession({ executionModes: ['goal', 'plan'] }))
 
     assert.equal(restored.goalMode, true)
     assert.equal(restored.planMode, true)
-    assert.deepEqual(restored.promptFeatures, ['html-artifact', 'widget'])
   })
 
   void test('序列化只写规范执行模式数组', () => {
@@ -51,20 +47,21 @@ void describe('正式版执行模式持久化', () => {
 
     assert.equal(second.planMode, first.planMode)
     assert.equal(second.goalMode, first.goalMode)
-    assert.deepEqual(second.promptFeatures, first.promptFeatures)
   })
 })
 
-void test('历史会话迁移丢弃旧模式字段，保存后保持工作区设置', () => {
+void test('历史会话迁移丢弃旧模式与提示特性字段，保存后保持工作区设置', () => {
   const legacy = {
-    ...storedSession({ executionModes: ['plan'], promptFeatures: ['html-artifact'] }),
+    ...storedSession({ executionModes: ['plan'] }),
     pureChatMode: true,
+    promptFeatures: ['html-artifact'],
   }
   const restored = restoreSessionFromDisk(legacy)
   assert.equal('pureChatMode' in restored, false)
+  assert.equal('promptFeatures' in restored, false)
   assert.equal(restored.planMode, true)
-  assert.deepEqual(restored.promptFeatures, ['html-artifact', 'widget'])
   const written = JSON.parse(serializeSessionForDisk(restored))
   assert.equal('pureChatMode' in written, false)
+  assert.equal('promptFeatures' in written, false)
   assert.deepEqual(written.executionModes, ['plan'])
 })

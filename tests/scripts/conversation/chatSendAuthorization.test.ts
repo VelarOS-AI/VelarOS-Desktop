@@ -58,7 +58,7 @@ function fixture() {
   let submissions = 0
   const payload = {
     sessionId: 'session-1',
-    messages: [{ role: 'user', textBlocks: ['continue'] }],
+    message: { role: 'user', textBlocks: ['continue'] },
     hookSubmission: { commandId: 'command-1' },
     space: 'workspace',
   }

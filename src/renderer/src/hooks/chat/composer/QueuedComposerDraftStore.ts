@@ -1,10 +1,4 @@
-import type {
-  AgentDeveloperContext,
-  AgentSurfaceId,
-  ChatPromptFeatureId,
-  ReasoningLevel,
-  RunProfileSelectionId,
-} from '@velaros/ipc/protocol'
+import type { ReasoningLevel } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
@@ -14,15 +8,10 @@ import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteRefe
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   browserElementSelections: BrowserElementSelection[]
-  runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
-  promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   planMode: boolean
   virtualPasteReferences: ChatVirtualPasteReference[]
-  agentSurfaceId: Nullable<AgentSurfaceId>
-  surfaceContextBlock: Nullable<string>
-  developerContext: Nullable<AgentDeveloperContext>
   createdAt: number
 }
 
@@ -30,15 +19,10 @@ export interface EnqueueQueuedComposerDraftInput {
   value: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
-  runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
-  promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   planMode: boolean
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
-  agentSurfaceId: Nullable<AgentSurfaceId>
-  surfaceContextBlock: Nullable<string>
-  developerContext: Nullable<AgentDeveloperContext>
 }
 
 interface QueueSnapshot {
@@ -106,7 +90,6 @@ export class QueuedComposerDraftStore {
           files: [...input.files],
           browserElementSelections: [...input.browserElementSelections],
           virtualPasteReferences: [...input.virtualPasteReferences],
-          promptFeatures: [...input.promptFeatures],
         },
       ],
     })

@@ -53,15 +53,14 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 
 ## 已知问题
 
-- 正文按 `conversation-text` 通知整段下发，脚本卡也走通知；起搏器把通知当结构事件，每帧应用一条、整段替换正文块，所以逐字揭示的预算目前不作用于主聊天正文。
+- 正文按 `conversation-text` 通知整段下发，现在没有逐字揭示；起搏器每帧只放一个结构事件，预览快照比帧率快时会排队（见 [chat-stream-rendering.md](./chat-stream-rendering.md) 的约定）。
 - HTML 制品在当前主聊天里不会产生新块：宿主指令里没有 `<artifact>` 协议，正文通知直接写成普通文本块、不经协议解析器。渲染链还在，存量会话里的制品照常显示。
-- velar-hooks：`--goal-mode` / `--no-goal-mode` 无效（CLI 写 `config.goalMode`，网关 schema 只认 `executionModes`，字段被静默丢掉）；`--run-profile` 主进程不消费；`preview` 恒失败（`hookCommands.ts` 没把 `browserPreview` 接进装配）；Hook 事件账只在内存里，应用重启后 `wait` 会把之前跑过的会话判成 `never-ran`。
+- velar-hooks：`preview` 恒失败（`hookCommands.ts` 没把 `browserPreview` 接进装配）；Hook 事件账只在内存里，应用重启后 `wait` 会把之前跑过的会话判成 `never-ran`。
+- 回溯只改界面上的时间线。发送只带这次提交的一条消息，更早的对话在 Platform 会话里；Platform 的上下文只追加，没有回退接口，所以被撤回的几轮模型仍然记得，回溯说明（`createSystemNoticeMessage`）也到不了模型。切断之后一直如此（切断前主进程也只取最后一条用户消息）。要修得先定语义：Platform 给上下文账本加分叉或撤回，还是宿主经 `context.append` 追加一条说明、让模型把那几轮当作已撤回。
 
 ## 待办
 
 - 聊天展示按 ScriptAct 继续重做：正文的流式揭示、HTML 制品、控制台卡片，以及旧对话块（标记任务、定时任务提案、工具安装建议）的数据投影。
-- 精简发送合同：`agentSurfaceId`、`surfaceContextBlock`、`developerContext`、`activeSkillMarkdown`，以及整条提示特性轴（`promptFeatures`，主线从不读）。
-- 删掉 `chatManualTestPrompts` 调试功能。
 - 浏览器接回。
 - 接入子任务（`velaros:agents`）时，给子任务的上下文状态补上剩余轮数、时间与调用预算；主线到点会封段续跑，不给这些数字。
 

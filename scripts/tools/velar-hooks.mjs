@@ -82,11 +82,9 @@ Usage:
 
 发送配置（send，等价 UI composer 的选择，省略则用上下文默认）:
   --reasoning off|low|medium|high|ultra   思考力度 5 档
-  --run-profile compact|balanced|expanded|auto        运行模式
   --model ID                              指定模型
   --provider ID                           指定 provider
-  --prompt-features a,b,c                  逗号分隔的提示词特性
-  --goal-mode / --no-goal-mode            目标导向模式开关
+  --goal-mode / --no-goal-mode            目标模式开关（写成执行模式；省略则沿用会话当前模式）
 
 卡片结果（approve / reject；省略时主进程按当前挂起卡的**真实动作面**补一条同向的无载荷动作）:
   reject 的理由（末尾位置参数）与自动补的卡结果**并存**：理由随卡结果进同一个信封下发，
@@ -234,26 +232,12 @@ function buildSendConfig(flags) {
     'ultra',
   ])
   if (reasoningLevel) config.reasoningLevel = reasoningLevel
-  const runProfile = validateHookChoiceFlag(flags, 'run-profile', [
-    'compact',
-    'balanced',
-    'expanded',
-    'auto',
-  ])
-  if (runProfile) config.runProfile = runProfile
   const model = optionalFlag(flags, 'model')
   if (model) config.model = model
   const provider = optionalFlag(flags, 'provider')
   if (provider) config.provider = provider
-  const promptFeatures = optionalFlag(flags, 'prompt-features')
-  if (promptFeatures) {
-    config.promptFeatures = promptFeatures
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean)
-  }
   const goalMode = optionalBooleanFlag(flags, 'goal-mode')
-  if (goalMode !== undefined) config.goalMode = goalMode
+  if (goalMode !== undefined) config.executionModes = goalMode ? ['goal'] : []
   return Object.keys(config).length > 0 ? config : undefined
 }
 

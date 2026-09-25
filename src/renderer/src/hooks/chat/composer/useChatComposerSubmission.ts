@@ -1,13 +1,6 @@
-import type {
-  AgentDeveloperContext,
-  AgentSurfaceId,
-  AppLocale,
-  ChatPromptFeatureId,
-  ReasoningLevel,
-  RunProfileSelectionId,
-} from '@velaros/ipc/protocol'
+import type { AppLocale, ReasoningLevel } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/velaros/browser/contracts'
-import { isBlank, isEmpty, optionalWhenLazy, toNullable, truncate } from '@velaros-ai/core'
+import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/core'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
@@ -27,15 +20,10 @@ interface SubmitComposerDraftInput {
   browserElementSelections: readonly BrowserElementSelection[]
   input: string
   isGuidance?: boolean
-  runProfile: RunProfileSelectionId
   thinkingDepth: ReasoningLevel
-  promptFeatures: ChatPromptFeatureId[]
   goalMode: boolean
   planMode: boolean
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
-  agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  surfaceContextBlock?: LooseOptional<string>
-  developerContext?: LooseOptional<AgentDeveloperContext>
 }
 
 interface UseChatComposerSubmissionOptions {
@@ -45,11 +33,9 @@ interface UseChatComposerSubmissionOptions {
   locale: AppLocale
   resolveComposerOptionsBeforeSend?: (input: {
     input: string
-    promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     planMode: boolean
   }) => Promise<{
-    promptFeatures: ChatPromptFeatureId[]
     goalMode: boolean
     planMode: boolean
   }>
@@ -163,15 +149,10 @@ export function createChatComposerSubmission({
     files,
     browserElementSelections,
     isGuidance = false,
-    runProfile,
     thinkingDepth,
-    promptFeatures,
     goalMode,
     planMode,
     virtualPasteReferences,
-    agentSurfaceId,
-    surfaceContextBlock,
-    developerContext,
   }: SubmitComposerDraftInput): Promise<boolean> => {
     if (!isCurrentSession()) return false
     const violation = getChatComposerDraftLimitViolation({
@@ -206,16 +187,11 @@ export function createChatComposerSubmission({
         textBlocks: [
           ...baseSubmission.serialized.textBlocks,
           ...(browserElementContext ? [browserElementContext] : []),
-          ...(surfaceContextBlock?.trim() ? [surfaceContextBlock.trim()] : []),
         ],
       },
-      runProfile,
       thinkingDepth,
-      promptFeatures,
       goalMode,
       planMode,
-      agentSurfaceId: toNullable(agentSurfaceId),
-      developerContext: toNullable(developerContext),
       isGuidance,
     }
     if (
@@ -230,17 +206,15 @@ export function createChatComposerSubmission({
 
     const resolvedOptions = (await resolveComposerOptionsBeforeSend?.({
       input,
-      promptFeatures,
       goalMode,
       planMode,
-    })) ?? { promptFeatures, goalMode, planMode }
+    })) ?? { goalMode, planMode }
 
     if (!isCurrentSession()) return false
     clearPreflightNotice()
     return await sendMessage(
       {
         ...submission,
-        promptFeatures: resolvedOptions.promptFeatures,
         goalMode: resolvedOptions.goalMode,
         planMode: resolvedOptions.planMode,
       },

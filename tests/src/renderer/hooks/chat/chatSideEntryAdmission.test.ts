@@ -155,14 +155,9 @@ function widgetFixture() {
     files: [],
     browserElementSelections: [],
     virtualPasteReferences: [],
-    runProfile: 'balanced',
     thinkingDepth: 'medium',
-    promptFeatures: [],
     goalMode: false,
     planMode: true,
-    agentSurfaceId: null,
-    surfaceContextBlock: null,
-    developerContext: null,
   }
   const queue = {
     enqueueDraft: (value: EnqueueQueuedComposerDraftInput, options: { paused: boolean }) =>

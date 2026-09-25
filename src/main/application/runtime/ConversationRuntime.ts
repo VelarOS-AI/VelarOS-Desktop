@@ -415,12 +415,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       throw userFacingError('VALIDATION', '当前会话正在运行，请追加引导或先停止。', {
         key: 'errors.conversation.alreadyRunning',
       })
-    const message = request.messages.findLast((item) => item.role === 'user')
-    if (!message)
+    if (request.message.role !== 'user')
       throw userFacingError('VALIDATION', '没有可发送的用户消息。', {
         key: 'errors.conversation.noUserMessage',
       })
-    const input = toConversationInput(message)
+    const input = toConversationInput(request.message)
     let accept!: () => void
     let reject!: (error: unknown) => void
     const accepted = new Promise<void>((yes, no) => {

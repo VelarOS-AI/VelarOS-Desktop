@@ -221,7 +221,7 @@ services.registerHandlers()
 assert.equal(ipcRegistrations, 1)
 const request = (sessionId) => ({
   sessionId,
-  messages: [{ role: 'user', textBlocks: ['继续'], toolCalls: [] }],
+  message: { role: 'user', textBlocks: ['继续'], toolCalls: [] },
 })
 sessionAccess.setAuthenticated(true)
 const assistanceCancelled = assert.rejects(assistance.translateThinking(assistanceRequest), {

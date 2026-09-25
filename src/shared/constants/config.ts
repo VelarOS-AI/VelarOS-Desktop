@@ -52,7 +52,6 @@ export const DefaultSystemConfig: SystemConfig = {
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
   memory: { enabled: true },
   advancedRuntime: {
-    runProfileOverride: 'auto',
     maxConcurrentSubAgents: 4,
     productAnalyticsEnabled: true,
     productAnalyticsNoticeRequired: false,

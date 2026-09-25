@@ -24,7 +24,7 @@ export {
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
   rewindSessionBeforeMessage,
-  serializeMessages,
+  serializeUserMessage,
   shouldContinueInterruptedConversation,
 } from './chatSessionMessageState'
 export type {

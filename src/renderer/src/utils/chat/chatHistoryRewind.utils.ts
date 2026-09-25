@@ -148,7 +148,7 @@ function extractMessageChangedFilePaths(message: Pick<ChatMessage, 'blocks'>): s
  * 一条消息里**已完成**的工具调用名（按出现序，不去重——回溯说明要报次数）。
  *
  * 只数已完成的：中止运行会留下 isRunning 且无结果的 block，把它算成「执行过」会让回溯说明
- * 向模型陈述一次根本没跑到底的调用。判据与 `serializeMessages` 的回放过滤保持同一条口径。
+ * 向模型陈述一次根本没跑到底的调用。
  */
 function extractMessageToolCallNames(message: Pick<ChatMessage, 'blocks'>): string[] {
   const names: string[] = []

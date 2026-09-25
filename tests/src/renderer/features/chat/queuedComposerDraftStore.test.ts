@@ -11,15 +11,10 @@ function input(value: string): EnqueueQueuedComposerDraftInput {
     value,
     files: [new File(['document'], 'source.txt')],
     browserElementSelections: [],
-    runProfile: 'balanced',
     thinkingDepth: 'medium',
-    promptFeatures: [],
     goalMode: false,
     planMode: false,
     virtualPasteReferences: [],
-    agentSurfaceId: null,
-    surfaceContextBlock: null,
-    developerContext: null,
   }
 }
 

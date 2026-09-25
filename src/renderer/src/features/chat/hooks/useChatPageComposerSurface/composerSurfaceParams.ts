@@ -3,14 +3,8 @@
  *
  * 依赖共享类型、聊天运行时类型、聊天输入类型和模型选项工具。
  */
-import type {
-  AgentDeveloperContext,
-  AgentSurfaceId,
-  AppLocale,
-  ChatPromptFeatureId,
-} from '@velaros/ipc/protocol'
+import type { AppLocale } from '@velaros/ipc/protocol'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
-import type { ChatInputManualTestPromptOption } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatConfig } from '@velaros/ipc'
 
@@ -31,8 +25,6 @@ export interface UseChatPageComposerSurfaceParams {
   isModelSaving: boolean
   isStreaming: boolean
   locale: AppLocale
-  lockedPromptFeatures?: ChatPromptFeatureId[]
-  manualTestPrompts?: ChatInputManualTestPromptOption[]
   messages: ChatMessage[]
   placeholder: string
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
@@ -43,10 +35,6 @@ export interface UseChatPageComposerSurfaceParams {
     options?: { sessionId?: LooseOptional<string> }
   ) => Promise<boolean>
   startNewChat?: (options?: StartNewChatOptions) => string
-  agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  /** 已格式化并受预算约束的产品数据快照，作为独立 serialized text block 发送。 */
-  surfaceContextBlock?: string
-  developerContext?: LooseOptional<AgentDeveloperContext>
   setSessionModelSelection: (
     provider: ChatProviderId,
     model: string,

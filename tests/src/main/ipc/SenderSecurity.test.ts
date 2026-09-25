@@ -146,14 +146,16 @@ void describe('IPC 通道安全等级名单的防腐', () => {
     const request = {
       sessionId: 'session-a',
       hookSubmission: { commandId: 'command-a', deliveryId: 'delivery-a' },
-      messages: [{ role: 'user' as const, messageId: 'command-a', textBlocks: ['Run this task'], toolCalls: [] }],
+      message: { role: 'user' as const, messageId: 'command-a', textBlocks: ['Run this task'], toolCalls: [] },
     }
     assert.deepEqual(validateIpcRequestArgs(IpcChannel.Chat_Send, [request]), [request])
-    assert.throws(() => validateIpcRequestArgs(IpcChannel.Chat_Send, [{ ...request, messages: [] }]),
-      /Invalid IPC request payload/u)
     assert.throws(() => validateIpcRequestArgs(IpcChannel.Chat_Send, [{
       ...request,
-      messages: [{ ...request.messages[0]!, messageId: 'another-command' }],
+      message: { ...request.message, textBlocks: [' '] },
+    }]), /Invalid IPC request payload/u)
+    assert.throws(() => validateIpcRequestArgs(IpcChannel.Chat_Send, [{
+      ...request,
+      message: { ...request.message, messageId: 'another-command' },
     }]), /Invalid IPC request payload/u)
     assert.throws(() => validateIpcRequestArgs(IpcChannel.Chat_HookTaskFailed, [{
       commandId: 'command-a', deliveryId: '', error: 'preparation failed',
