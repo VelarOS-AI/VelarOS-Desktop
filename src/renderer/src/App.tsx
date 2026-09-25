@@ -71,6 +71,7 @@ import {
   type OnboardingProjectSource,
 } from './utils/onboarding/onboardingInteractionEvents'
 import { rendererIpc } from './ipc'
+import { SessionInvalidationNotice } from './runtime/account/SessionInvalidationNotice'
 
 import styles from '@/styles/app/App.module.css'
 
@@ -103,6 +104,7 @@ function App(): ReactElement {
   // 名字里的 Global 就是它该待的位置：任何层级的 hook 都能吐 toast，这条不变式靠位置保证。
   return (
     <GlobalMessageProvider semanticIconColors position="top-right">
+      <SessionInvalidationNotice />
       <ChatProvider>
         <MainApp />
       </ChatProvider>

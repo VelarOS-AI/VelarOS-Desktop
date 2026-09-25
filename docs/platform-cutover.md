@@ -56,7 +56,6 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 - 正文按 `conversation-text` 通知整段下发，现在没有逐字揭示；起搏器每帧只放一个结构事件，预览快照比帧率快时会排队（见 [chat-stream-rendering.md](./chat-stream-rendering.md) 的约定）。
 - HTML 制品在当前主聊天里不会产生新块：宿主指令里没有 `<artifact>` 协议，正文通知直接写成普通文本块、不经协议解析器。渲染链还在，存量会话里的制品照常显示。
 - velar-hooks：`preview` 恒失败（`hookCommands.ts` 没把 `browserPreview` 接进装配）；Hook 事件账只在内存里，应用重启后 `wait` 会把之前跑过的会话判成 `never-ran`。
-- 设备被移除或登录会话被替换时，界面只会变成未登录，不说原因：08-30 删认证门时连同 `SessionInvalidationNotice` 一起删了，`CloudAccountContext` 里的 `reason` 和 `account.deviceRevoked*` / `account.sessionReplaced*` 四条文案还在，没人读。
 - 回溯只改界面上的时间线。发送只带这次提交的一条消息，更早的对话在 Platform 会话里；Platform 的上下文只追加，没有回退接口，所以被撤回的几轮模型仍然记得，回溯说明（`createSystemNoticeMessage`）也到不了模型。切断之后一直如此（切断前主进程也只取最后一条用户消息）。要修得先定语义：Platform 给上下文账本加分叉或撤回，还是宿主经 `context.append` 追加一条说明、让模型把那几轮当作已撤回。
 
 ## 待办

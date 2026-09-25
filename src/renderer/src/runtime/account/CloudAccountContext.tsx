@@ -349,9 +349,6 @@ export function CloudAccountProvider({
     void refresh()
   }, [refresh])
 
-  // 辅助窗口不能越过账号门禁：启动/退出登录时先收起，账号就绪后再按用户原有开关恢复。
-  useEffect((): void => {}, [state.status])
-
   useEffect(() => {
     if (previewEnabled) return
     const bridge = readCloudAccountBridge()
