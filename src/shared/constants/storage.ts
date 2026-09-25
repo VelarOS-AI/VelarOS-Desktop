@@ -7,21 +7,11 @@ export const StoragePaths = {
   CONFIG_DIR: 'config',
   DATABASE_DIR: 'db',
   DATABASE_FILE: 'vela.sqlite',
-  EXECUTION_DIR: 'executions',
-  EXECUTION_RECORDS_FILE: 'execution-records.json',
-  FILE_CHANGE_SNAPSHOT_FILE: 'file-change-snapshots.json',
   CHAT_DIR: 'chat',
   CHAT_SESSIONS_DIR: 'sessions',
   CHAT_FOLDERS_FILE: 'folders.json',
   CHAT_SESSION_ARCHIVE_DIR: 'archive',
   CHAT_SESSION_SCRATCH_DIR: 'workspace',
-  /**
-   * 会话下的浏览器工作区根（**历史位置**，现只读）。
-   *
-   * 站点资产 2026-08-05 起按 origin 落 {@link BROWSER_SITES_DIR}；这一格保留是为了让老会话
-   * 攒下的 recipe / 快照 / 用户脚本仍读得出来（写只写新位置，不做一次性搬迁脚本）。
-   */
-  CHAT_SESSION_BROWSER_DIR: 'browser',
   /**
    * 站点浏览器工作区（**按站点分格，跨会话共享**）。
    *
@@ -33,9 +23,6 @@ export const StoragePaths = {
    * 空间 manifest 声明的 `identityStrategy: 'origin'` 现在在存储上是真的。
    */
   BROWSER_SITES_DIR: 'browser-sites',
-  SANDBOX_WORKTREE_DIR: 'sandbox-worktrees',
-  LANGUAGE_GRAMMARS_DIR: 'language-grammars',
-  AGENTS_DIR: 'agents',
   /**
    * 长期记忆库：一个作用域一个子目录，一条记忆一个 Markdown 文件，人可读、可手改。
    * 旧版记忆住在 `memory/`（`MEMORY.md` 加 `entries/`），留在原处、不迁移，所以新库另起一个目录。

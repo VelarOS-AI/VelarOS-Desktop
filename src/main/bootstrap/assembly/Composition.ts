@@ -59,7 +59,7 @@ class MainComposition {
     })
     assembleFeedback(account.cloudAccountService)
 
-    const workspaceRootService = createWorkspaceRootService(configStore, {
+    const workspaceRootService = createWorkspaceRootService({
       onSessionDeleted: (sessionId) => {
         velarHookRuntime.recordEvent({
           kind: 'session.deleted',

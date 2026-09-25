@@ -931,12 +931,8 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       closing: '应用正在关闭，无法开始附件操作。',
     },
     workspaceRoots: {
-      required: '请先添加并选择工作区。',
       managedDirectory: '应用管理的会话目录不能作为项目工作区加入。',
-      emptySite: '请输入网站地址或搜索词。',
-      cyclicSession: '会话不能从自身或其后代派生。',
       closing: '工作区会话正在关闭。',
-      expiredScope: '这次工作区操作所属的会话已经失效。',
     },
     systemPaths: {
       openFailed: '系统无法打开这个文件或目录。',

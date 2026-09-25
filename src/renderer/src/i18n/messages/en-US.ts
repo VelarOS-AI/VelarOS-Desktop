@@ -969,12 +969,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       closing: 'The application is closing. Attachment operations are unavailable.',
     },
     workspaceRoots: {
-      required: 'Add and select a workspace first.',
       managedDirectory: 'An app-managed session directory cannot be added as a project workspace.',
-      emptySite: 'Enter a website address or search query.',
-      cyclicSession: 'A session cannot be derived from itself or one of its descendants.',
       closing: 'The workspace session is closing.',
-      expiredScope: 'The session for this workspace operation is no longer available.',
     },
     systemPaths: {
       openFailed: 'The system could not open this file or folder.',

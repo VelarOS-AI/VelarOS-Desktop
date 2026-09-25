@@ -20,7 +20,6 @@ Object.defineProperty(globalThis, 'window', {
 
 function createOverview(url) {
   return {
-    providers: [],
     projectRoots: [],
     activeProjectRoot: null,
     browserSiteContext: url

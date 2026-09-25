@@ -9,7 +9,7 @@ export function sha256Hex(value: string): string {
 }
 
 /** 生成稳定的 SHA-1 文本指纹，供已有目录命名规则使用。 */
-export function sha1Hex(value: string): string {
+function sha1Hex(value: string): string {
   return createHash('sha1').update(value).digest('hex')
 }
 

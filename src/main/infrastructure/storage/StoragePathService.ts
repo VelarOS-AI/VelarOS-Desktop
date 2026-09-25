@@ -1,11 +1,10 @@
 import { existsSync, mkdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { logRuntime } from '@velaros-ai/core/logger'
 import { StoragePaths } from '@shared/constants/storage'
 import {
   getSafeStorageSegment,
   getBrowserWorkspaceDirectoryName,
-  sha1Hex,
   sha256Hex,
 } from '../../utils/storage'
 
@@ -18,7 +17,6 @@ interface StoragePathOptions {
 
 /** Desktop 产品数据布局；Path 只计算路径，Dir 会尽力创建所需目录。 */
 export interface StoragePathServiceApi {
-  getExecutionRecordsPath(): string
   getConfigDir(): string
   getElectronUserDataDir(): string
   getDataRootDir(): string
@@ -27,12 +25,9 @@ export interface StoragePathServiceApi {
   getCloudAccountSessionPath(): string
   getDesktopRoutingManifestPath(market: 'cn' | 'global'): string
   getDatabasePath(): string
-  getFileChangeSnapshotPath(): string
-  getAgentsDir(): string
   getMemoryDir(): string
   getLogsDir(): string
   getMainLogPath(): string
-  getSandboxWorktreesBaseDir(sourceRoot: string): string
   getChatFoldersRegistryPath(): string
   getChatSessionsPath(): string
   getExecutionSpanPartitionPath(): string
@@ -43,7 +38,6 @@ export interface StoragePathServiceApi {
   getSessionArchiveDir(sessionId: string): string
   getSessionScratchPath(sessionId: string): string
   getBrowserSiteWorkspacePath(url: string): string
-  getBrowserSiteWorkspaceDir(url: string): string
 }
 
 const EXECUTION_SPANS_LEDGER_DIR = 'execution-spans'
@@ -126,22 +120,6 @@ class StoragePathService implements StoragePathServiceApi {
     return join(this.getDatabaseDir(), StoragePaths.DATABASE_FILE)
   }
 
-  /** 文件变更快照持久化路径。 */
-  public getFileChangeSnapshotPath(): string {
-    return join(this.getRootDir(), StoragePaths.FILE_CHANGE_SNAPSHOT_FILE)
-  }
-
-  /** 后台执行运行时的记录文件；由执行包经宿主端口消费。 */
-  public getExecutionRecordsPath(): string {
-    const directory = this.ensureDir(join(this.getRootDir(), StoragePaths.EXECUTION_DIR))
-    return join(directory, StoragePaths.EXECUTION_RECORDS_FILE)
-  }
-
-  /** 文件式自定义子智能体目录（每个 agent 一个 markdown 文件）。 */
-  public getAgentsDir(): string {
-    return this.ensureDir(join(this.getRootDir(), StoragePaths.AGENTS_DIR))
-  }
-
   /**
    * 长期记忆库的根目录：一个作用域一个子目录，一条记忆一个 Markdown 文件（Platform ADR 0010）。
    * 不预建，记忆库第一次写入时才建。
@@ -164,19 +142,9 @@ class StoragePathService implements StoragePathServiceApi {
   }
 
   /**
-   * 任务级 sandbox worktree 的 app 受管容器目录（按源根哈希分桶）。
-   * RuntimeWorkspaceStore 会在跨卷时自动回退到源根同级目录。
-   */
-  public getSandboxWorktreesBaseDir(sourceRoot: string): string {
-    const digest = sha1Hex(resolve(sourceRoot)).slice(0, 12)
-    return this.ensureDir(
-      join(this.getRootDir(), StoragePaths.SANDBOX_WORKTREE_DIR, `repo-${digest}`)
-    )
-  }
-
-  /**
    * chat 存储根：folders.json 注册表 + sessions/<memberId>/ 成员目录。
-   * 成员目录内三分区：archive/（app 私有存档）、workspace/（system 执行根）、browser/<site>/。
+   * 成员目录内两个分区：archive/（app 私有存档）、workspace/（system 执行根）；老会话里可能还有
+   * 旧版浏览器资产 browser/<site>/，现在不读不写，随会话删除一起清掉。
    */
   private getChatDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.CHAT_DIR))
@@ -251,11 +219,6 @@ class StoragePathService implements StoragePathServiceApi {
       StoragePaths.BROWSER_SITES_DIR,
       getBrowserWorkspaceDirectoryName(url)
     )
-  }
-
-  /** 确保并返回某个网站的全局浏览器 workspace 目录。 */
-  public getBrowserSiteWorkspaceDir(url: string): string {
-    return this.ensureDir(this.getBrowserSiteWorkspacePath(url))
   }
 }
 
