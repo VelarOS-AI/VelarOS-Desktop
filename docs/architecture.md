@@ -9,7 +9,7 @@ src/
   main/       主进程，按抽象层分目录（见 src/main/README.md）
   preload/    contextBridge 暴露窄 IPC 桥 window.electron
   renderer/   渲染进程：index.html + src/（React）
-  shared/     主进程与渲染进程共用：空间描述与运行门、提示能力目录、会话投影、错误约定、全局类型
+  shared/     主进程与渲染进程共用：空间描述、提示能力目录、会话投影、错误约定、全局类型
 packages/
   ipc/                 @velaros/ipc：IPC 通道、请求/事件契约、renderer IPC 面、产品聊天协议（protocol/）
   arch-guard-velaros/  本仓的 arch-guard 规则插件
@@ -33,7 +33,7 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 ## 空间
 
-空间描述的唯一来源是 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`：绑定形态、工具作用域、记忆作用域、每轮的空间契约，以及是否已接回当前 Platform（`connected`）。
+空间描述的唯一来源是 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`：绑定形态、工具作用域、记忆作用域与每轮的空间契约。
 
 | 空间              | 绑定   | 说明                                                                                                                                                    |
 | ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -54,7 +54,6 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 - 通道定义在 `packages/ipc/src/channels.ts`，请求/事件契约在 `contracts.ts`，渲染层可见面在 `rendererIpcContract.ts`；产品聊天协议在 `protocol/`。
 - 主进程适配器是 `src/main/adapters/ipc/*Ipc.ts`，只在 `bootstrap/ipc.ts` 统一注册；请求参数的 zod schema 写在 `adapters/ipc/*RequestSchemas.ts` 或各领域规则文件（`*IpcRequestArgSchemas`），由 `adapters/ipc/requestSchemas.ts` 汇总校验。
 - 每条 renderer request 通道必须分级：高危通道要有参数 schema 并经可信 sender 门（`senderPolicy.ts`），低危通道带理由登记在 `scripts/checks/ipcRiskClassification.lowrisk.json`（`check:ipc-risk`）。
-- 主进程已删、渲染层还在引用的通道登记在 `scripts/checks/ipcDisconnectedChannels.json`；领域接回时移出名单。
 
 ## 渲染层
 
@@ -75,4 +74,4 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 - 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览、浏览器。
 - 已下线：定时任务、标记任务、检查点、改动撤回与对话回溯、外部 Agent、联网搜索、媒体生成、外部引擎、语音输入、资源插件、浏览器配方、Mod 机制（以后只设计一个扩展入口）。
-- 断开与接回的逐项记录、已知仍红的门：[platform-cutover.md](./platform-cutover.md)。
+- 接回与下线的逐项记录、已知问题：[platform-cutover.md](./platform-cutover.md)。

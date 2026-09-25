@@ -3,7 +3,7 @@ import { SpinnerGapIcon } from '@phosphor-icons/react'
 import { Log } from '@velaros-ai/core'
 
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
-import { EnterableWorkspaceSpaces } from '@shared/capabilities/DesktopSpaceRuntimeGates'
+import { WorkspaceSpaces } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@components/business/workspace'
 import { dispatchOnboardingWorkspaceDemoSelected } from '@utils/onboarding/onboardingInteractionEvents'
 import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
@@ -60,7 +60,7 @@ export function ChatEmptyPlaceholder({
             aria-label={t('workspace.launchAriaLabel')}
             data-tour-id="workspace-launcher-options"
           >
-            {EnterableWorkspaceSpaces.map((space) => {
+            {WorkspaceSpaces.map((space) => {
               const descriptor = getWorkspaceSpaceDescriptor(space)
               const isLaunching = launchingSpace === space
               return (

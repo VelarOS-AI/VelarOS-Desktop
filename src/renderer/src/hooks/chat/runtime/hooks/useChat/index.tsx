@@ -332,14 +332,7 @@ function useRequiredChatActions(): ChatRuntimeActionsContextValue {
  * 侧边栏低频切片：派生列表项/分组后按值比较，消息级高频变更（流式 delta 等）不触发
  * 消费方重渲染，仅列表结构/标题/流式标记变化时更新。
  */
-/**
- * 会话列表切片。
- *
- * **不按任何运行门过滤 folder**：启用门是可用性门，关门只该拒绝「跑」，把存量 folder 从列表里
- * 滤掉等于用一个可用性开关做数据可见性开关——磁盘上完好、侧边栏和归档页同时蒸发、用户既
- * 看不到也删不掉。门关着的工作区成员照常列出，只在对应成员项带 `runtimeGate` 裁决；同 folder
- * 的其他成员不受连带影响。
- */
+/** 会话列表切片：列出全部 folder 与成员。 */
 function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionListStateSlice {
   const folders = state.chat.folders
   const visibleFolderIds = new Set(folders.map((folder) => folder.id))

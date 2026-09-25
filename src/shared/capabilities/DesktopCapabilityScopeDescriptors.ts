@@ -20,14 +20,6 @@ export interface SpaceDescriptor {
   memoryScope: SpaceMemoryScopeKind
   /** Agent 每轮只需知道的当前空间契约。 */
   agentWorkspaceContract: string
-  /**
-   * 空间背后的能力是否已接回当前 Platform。没接回的空间新建入口不出现、send 被拒，已存在的会话
-   * 照旧可见可读——不然 headless 网关照着「值合法」放行，驱动方拿到 ok:true，对着一个跑不起来的
-   * 会话。
-   *
-   * 刻意**不是可选字段**：新增空间必须显式回答这一栏，忘记写是编译错误。
-   */
-  connected: boolean
 }
 
 const descriptors: readonly SpaceDescriptor[] = [
@@ -44,7 +36,6 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'system',
     agentWorkspaceContract:
       '当前是系统工作区：处理本机文件、进程、桌面、Office 与计划任务。以当前系统状态为准，并用可验证结果收口。',
-    connected: true,
   },
   {
     id: Scope.Project,
@@ -59,7 +50,6 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'project-root',
     agentWorkspaceContract:
       '当前是项目工作区：在已绑定项目根内阅读、修改、运行和验证。先理解相关代码与约束，再完成最小充分改动。',
-    connected: true,
   },
   {
     id: Scope.Browser,
@@ -74,7 +64,6 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'site',
     agentWorkspaceContract:
       '当前是浏览器工作区：基于当前页面完成观察和操作。动作前读取实时页面状态，页面变化后重新确认关键结果。',
-    connected: true,
   },
 ]
 
@@ -102,6 +91,11 @@ class DesktopCapabilityScopeRegistry {
 }
 
 export const spaceRegistry = new DesktopCapabilityScopeRegistry()
+
+/** 全部空间，按产品入口的展示顺序：日常任务、项目开发、网页办公。 */
+export const WorkspaceSpaces: readonly WorkspaceSpaceKind[] = descriptors.map(
+  (descriptor) => descriptor.id
+)
 
 export function getSpaceDescriptor(id: WorkspaceSpaceKind): SpaceDescriptor {
   return spaceRegistry.get(id)

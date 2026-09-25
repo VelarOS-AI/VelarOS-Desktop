@@ -2,7 +2,6 @@ import { type ReactElement, useEffect, useRef, useState } from 'react'
 import {
   ArchiveIcon,
   PencilSimpleIcon,
-  ProhibitIcon,
   PushPinSimpleIcon,
   PushPinSimpleSlashIcon,
   SpinnerGapIcon,
@@ -72,10 +71,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     readSidebarRunIndicatorViewedKey(session.memberSessionId)
   )
   const actionsLatest = useLatest(actions)
-  const runtimeGate = session.runtimeGate
-  const isRuntimeDisabled = !!runtimeGate
   // 重命名作用于成员（工作区）会话：用 workspaceContextId（成员 id），而非 session.id（=folderId）。
-  const canRenameSession = !isRuntimeDisabled && isSidebarSessionRenameAllowed(session)
+  const canRenameSession = isSidebarSessionRenameAllowed(session)
   const isEditing =
     canRenameSession &&
     state.editingSessionId === session.memberSessionId &&
@@ -265,43 +262,20 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
     <li
       className={cx(
         'sessionItem',
-        isRuntimeDisabled && 'sessionItemRuntimeDisabled',
         session.id === control.activeSessionId &&
           session.memberSessionId === control.activeMemberSessionId
           ? 'sessionItemActive'
           : 'sessionItemInactive'
       )}
-      draggable={!isRuntimeDisabled && !isEditing && !isDeletingThisSession}
-      aria-disabled={isRuntimeDisabled}
+      draggable={!isEditing && !isDeletingThisSession}
       data-dragging={control.memberDrag.draggingMemberSessionId === session.memberSessionId}
       data-drop-placement={optionalWhen(
         !!control.memberDrag.dropPlacement,
         control.memberDrag.dropPlacement
       )}
-      onDragStart={
-        isRuntimeDisabled
-          ? undefined
-          : (event) => control.memberDrag.onBeginSessionDrag(event, session)
-      }
-      onDragOver={(event) => {
-        if (isRuntimeDisabled) {
-          event.preventDefault()
-          event.stopPropagation()
-          event.dataTransfer.dropEffect = 'none'
-          return
-        }
-
-        control.memberDrag.onUpdateSessionDragTarget(event, session)
-      }}
-      onDrop={(event) => {
-        if (isRuntimeDisabled) {
-          event.preventDefault()
-          event.stopPropagation()
-          return
-        }
-
-        control.memberDrag.onFinishSessionDrop(event, session)
-      }}
+      onDragStart={(event) => control.memberDrag.onBeginSessionDrag(event, session)}
+      onDragOver={(event) => control.memberDrag.onUpdateSessionDragTarget(event, session)}
+      onDrop={(event) => control.memberDrag.onFinishSessionDrop(event, session)}
       onDragEnd={control.memberDrag.onEndSessionDrag}
       onMouseEnter={() => setMarqueeActive(true)}
       onMouseLeave={() => setMarqueeActive(false)}
@@ -316,9 +290,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         variant="ghost"
         size="sm"
         className={styles.sessionMain}
-        disabled={isDeletingThisSession || isRuntimeDisabled}
+        disabled={isDeletingThisSession}
         onClick={() => {
-          if (isRuntimeDisabled) return
           markRunIndicatorViewed()
           actions.onSelectSession(session.id, session.memberSessionId)
           actions.onNavigateChat()
@@ -366,7 +339,7 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
             </span>
           </span>
         )}
-        {!isRuntimeDisabled && !isEditing && showRunIndicator && runIndicator && (
+        {!isEditing && showRunIndicator && runIndicator && (
           <span
             className={styles.sessionRunIndicator}
             data-tone={runIndicator.tone}
@@ -377,45 +350,18 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
         )}
       </Button>
 
-      {runtimeGate && (
-        <span
-          className={styles.sessionRuntimeGateStatus}
-          role="img"
-          aria-label={t('workspace.runtimeGateDisabledBadge')}
-          title={t('workspace.runtimeGateDisconnectedHint')}
-        >
-          <ProhibitIcon className={styles.sessionRuntimeGateIcon} aria-hidden="true" />
-        </span>
-      )}
-
       <div
         className={cx(
           'sessionActions',
-          isRuntimeDisabled && 'sessionActionsRuntimeDisabled',
           (control.hasRunningBackgroundTasks || terminatingBackgroundTasks) &&
-            !isRuntimeDisabled &&
             'sessionActionsWithStatus'
         )}
         data-can-rename={canRenameSession}
-        data-member-pinned={!isRuntimeDisabled && session.isMemberPinned}
+        data-member-pinned={session.isMemberPinned}
         data-session-drag-exempt="true"
         draggable={false}
       >
-        {!isEditing && isRuntimeDisabled && (
-          <IconButton
-            label={t('sidebar.archiveWorkspace')}
-            size="icon-sm"
-            className={styles.sessionAction}
-            disabled={isDeletingThisSession}
-            onClick={(event) => {
-              event.stopPropagation()
-              void handleArchiveWorkspace()
-            }}
-          >
-            <ArchiveIcon className={styles.sessionActionIcon} />
-          </IconButton>
-        )}
-        {!isEditing && !isRuntimeDisabled && (
+        {!isEditing && (
           <>
             {(control.hasRunningBackgroundTasks || terminatingBackgroundTasks) && (
               <IconButton

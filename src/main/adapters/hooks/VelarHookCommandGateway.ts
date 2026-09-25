@@ -3,11 +3,10 @@ import { isNonBlankString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { isVelarHookLocalCommandKind } from '@velaros/ipc'
 import type { VelarHookCommand, VelarHookCommandResult, VelarHookEventKind } from '@velaros/ipc'
-import type { SpaceRuntimeAvailability } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import type { SessionLease } from '../../domain/types/AccountTypes'
 import type { VelarHookRuntimeApi } from './VelarHookRuntime'
-import type { HookCommandIdentity, HookCommandPolicy, VelarHookSendTargetInput } from '../../domain/types/HooksTypes'
+import type { HookCommandIdentity, HookCommandPolicy } from '../../domain/types/HooksTypes'
 import {
   parseHookCommand,
   readHookCommandIdentity,
@@ -44,16 +43,6 @@ export interface VelarHookCommandAdapters {
   spawnMember: VelarHookCommandAdapter<'spawn_member'>
   /** 把传入 id（可能是 folder 或成员 id）解析到「成员（工作区）会话 id」，统一 send/读/控的寻址。 */
   resolveSessionId: (rawSessionId: string) => Promise<{ sessionId: string; found: boolean }>
-  /**
-   * 「这条 send 最终落到的空间，此刻能不能真的干活」。
-   *
-   * 生效空间由**已存在会话自己的空间**、调用方给的 `space`、以及绑定参数反推共同决定
-   * （后两者只对新建生效），判定则读该空间 descriptor 声明的运行期门——网关自己不认识
-   * 任何具体门控空间。绑定参数必须一起传：不传就只能回落 system，而那是个错的结论（见实现）。
-   */
-  resolveSendTargetSpaceAvailability: (
-    input: VelarHookSendTargetInput
-  ) => Promise<SpaceRuntimeAvailability>
 }
 
 /** 命令处理依赖在组合根装配，所有传输入口共用同一个网关。 */
@@ -117,24 +106,6 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
         this.recordCommandEvent('command.rejected', command, commandId, { error: targetError })
         return { ok: false, commandId, kind: command.kind, status: 'rejected', error: targetError }
       }
-      const gateRejection =
-        command.kind === 'send_task' ? await this.rejectClosedSpaceRuntimeGate(command) : null
-      if (command.kind === 'send_task') authorization.assertCurrent()
-      if (gateRejection) {
-        this.recordCommandEvent('command.rejected', command, commandId, { error: gateRejection })
-        return {
-          ok: false,
-          commandId,
-          kind: command.kind,
-          status: 'rejected',
-          error: gateRejection.error,
-          data: {
-            spaceAvailability: gateRejection.availability,
-            resolvedSessionId: resolved.sessionId,
-            sessionFound: resolved.found,
-          },
-        }
-      }
       this.recordCommandEvent('command.accepted', command, commandId)
       const data = await this.dispatch(command, authorization)
       authorization.assertCurrent()
@@ -167,32 +138,6 @@ export class VelarHookCommandGateway implements VelarHookCommandGatewayApi {
     )
       return { sessionId: (command.sessionId ?? '').trim(), found: true }
     return this.options.adapters.resolveSessionId(command.sessionId.trim())
-  }
-
-  /** 已寻址成员所在空间没接回当前 Platform 时，拒绝发送。 */
-  private async rejectClosedSpaceRuntimeGate(
-    command: Extract<VelarHookCommand, { kind: 'send_task' }>
-  ): Promise<
-    Nullable<{ error: { code: string; message: string }; availability: SpaceRuntimeAvailability }>
-  > {
-    const availability = await this.options.adapters.resolveSendTargetSpaceAvailability({
-      sessionId: (command.sessionId ?? '').trim(),
-      requestedSpace: command.space,
-      workspaceRoot: command.workspaceRoot,
-      browserSiteUrl: command.browserSiteUrl,
-    })
-    if (availability.available) return null
-
-    return {
-      availability,
-      error: {
-        code: 'SPACE_UNAVAILABLE',
-        message: [
-          `space "${availability.space}" is not usable right now: ${availability.reason}`,
-          'Sending anyway would create a session that looks fine and never actually runs.',
-        ].join('\n'),
-      },
-    }
   }
 
   private dispatch(

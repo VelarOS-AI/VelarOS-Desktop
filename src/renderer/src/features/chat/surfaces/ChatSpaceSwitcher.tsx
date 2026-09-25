@@ -14,7 +14,6 @@ import {
 } from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { EnterableWorkspaceSpaces } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import {
   getWorkspaceSpaceBinding,
   getWorkspaceSpaceDescriptor,
@@ -108,7 +107,6 @@ export function ChatSpaceSwitcher({
       isBrowserStartPageActive: browserStartPageActive,
     },
     t,
-    enterableSpaces: EnterableWorkspaceSpaces,
   })
   const menuActions = resolveChatSpaceSwitcherMenuActions({
     currentSession,
@@ -117,7 +115,6 @@ export function ChatSpaceSwitcher({
       isBrowserStartPageActive: browserStartPageActive,
     },
     t,
-    enterableSpaces: EnterableWorkspaceSpaces,
   })
   const menuActionsForSpace = (space: WorkspaceSpaceKind): ChatSpaceSwitcherMenuAction[] =>
     menuActions.filter((action) => action.space === space)

@@ -49,7 +49,7 @@ export interface HookCommandError {
   message: string
 }
 
-/** 运行门查询包含成员身份及新成员的绑定参数。 */
+/** 发送目标：成员身份，以及新建成员时的空间与绑定参数。 */
 export interface VelarHookSendTargetInput {
   sessionId: string
   requestedSpace: LooseOptional<string>

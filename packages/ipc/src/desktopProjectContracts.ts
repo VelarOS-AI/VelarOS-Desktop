@@ -6,8 +6,7 @@ import type { DesktopSessionRequest, DesktopSpaceOverview } from './desktopSpace
  * 项目空间的数据形状。
  *
  * `ProjectCommandResult` 一组是旧会话转录里项目命令调用（`project:run`）的结果形状，命令台展示旧会话的
- * 命令时照它读，当前 Platform 的会话不产生这种块。改动预览与撤回的形状服务于还没接回的界面（通道见
- * `scripts/checks/ipcDisconnectedChannels.json`）。
+ * 命令时照它读，当前 Platform 的会话不产生这种块。
  */
 
 export interface ProjectBackgroundProcessInfo {

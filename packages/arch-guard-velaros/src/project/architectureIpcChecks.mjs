@@ -1,5 +1,5 @@
 // IPC 强绑定检查：原始 ipcMain 注册只在 IPC 适配器里，通道枚举、契约、main 接线与 renderer 门面互相覆盖。
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
 import {
@@ -32,12 +32,6 @@ const MAIN_ONLY_IPC_CHANNELS = new Set([
 ])
 
 const MAIN_IPC_SENDER_POLICY_FILE = resolve(MAIN_IPC_DIR, 'senderPolicy.ts')
-
-/** 主进程一侧已断开、renderer 仍在引用的通道；名单与 IPC 风险门共用一份。 */
-const MAIN_DISCONNECTED_IPC_CHANNELS_FILE = resolve(
-  ROOT_DIR,
-  'scripts/checks/ipcDisconnectedChannels.json'
-)
 
 const RENDERER_IPC_GROUP_NAMES = [
   'app',
@@ -139,14 +133,8 @@ function checkIpcContractCoverage(report) {
   return ipcMembers
 }
 
-function readMainDisconnectedIpcChannels() {
-  if (!existsSync(MAIN_DISCONNECTED_IPC_CHANNELS_FILE)) return new Set()
-  return new Set(JSON.parse(readFileSync(MAIN_DISCONNECTED_IPC_CHANNELS_FILE, 'utf-8')).channels)
-}
-
 function checkIpcChannelCoverage(ipcMembers, report) {
   const coverageSection = report.section('IPC channel wiring coverage')
-  const disconnectedChannels = readMainDisconnectedIpcChannels()
   const rendererIpcSource = stripCodeComments(readFileSync(RENDERER_IPC_FILE, 'utf-8'))
   // 风险分级名单只给通道定级，不注册处理者，不能算作接线。
   const ipcProducerSource = collectFilesIfExists(MAIN_SOURCE_DIR, SOURCE_EXTENSIONS)
@@ -161,25 +149,8 @@ function checkIpcChannelCoverage(ipcMembers, report) {
       coverageSection.add(`${name}: missing from src/renderer/src/ipc/index.ts API wiring.`)
     }
 
-    const wiredInMain = ipcProducerSource.includes(memberReference)
-    if (disconnectedChannels.has(name)) {
-      if (wiredInMain) {
-        coverageSection.add(
-          `${name}: main process wiring is back; remove it from scripts/checks/ipcDisconnectedChannels.json.`
-        )
-      }
-      continue
-    }
-    if (!wiredInMain) {
+    if (!ipcProducerSource.includes(memberReference)) {
       coverageSection.add(`${name}: missing from main process handler/producer wiring.`)
-    }
-  }
-
-  for (const name of disconnectedChannels) {
-    if (!ipcMembers.has(name)) {
-      coverageSection.add(
-        `${name}: no longer an IpcChannel member; remove it from scripts/checks/ipcDisconnectedChannels.json.`
-      )
     }
   }
 }

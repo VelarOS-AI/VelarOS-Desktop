@@ -5,8 +5,10 @@ import type { BrowserWindow } from 'electron'
 import { IpcChannel } from '@velaros/ipc'
 import type { AppBrowserPreviewWindowRequest } from '@velaros/ipc'
 import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
-import { parseOptionalWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { resolveSpaceRuntimeAvailability } from '@shared/capabilities/DesktopSpaceRuntimeGates'
+import {
+  parseOptionalWorkspaceSpaceKind,
+  type WorkspaceSpaceKind,
+} from '@shared/capabilities/DesktopCapabilityScopes'
 import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
@@ -16,7 +18,12 @@ import type { HookTaskDeliveryApi } from './VelarHookTaskDeliveryRegistry'
 import type { VelarHookRuntimeApi } from './VelarHookRuntime'
 import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 import type { PeerCoordinationApi } from './PeerCoordinationService'
-import type { HookPendingCard, HookBrowserPreviewState, HookBrowserFrameSource } from '../../domain/types/HooksTypes'
+import type {
+  HookPendingCard,
+  HookBrowserPreviewState,
+  HookBrowserFrameSource,
+  VelarHookSendTargetInput,
+} from '../../domain/types/HooksTypes'
 import type { SessionLease } from '../../domain/types/AccountTypes'
 import { fingerprintHookTask } from '../../domain/rules/HooksCommands'
 import { normalizeHookText } from '../../domain/rules/HooksEvents'
@@ -67,28 +74,18 @@ interface HookSessionCommandsApi extends Omit<
 export class HookSessionCommands implements HookSessionCommandsApi {
   constructor(private readonly options: HookSessionCommandsOptions) {}
 
-  public readonly resolveSendTargetSpaceAvailability: HookSessionCommandsApi['resolveSendTargetSpaceAvailability'] =
-    async (input) =>
-      resolveSpaceRuntimeAvailability(
-        (await this.options.sessions.resolveHookSessionSpace(input.sessionId)) ??
-          parseOptionalWorkspaceSpaceKind(input.requestedSpace, 'hook.send_task.space') ??
-          inferWorkspaceSpaceFromBindings(input)
-      )
-
   public readonly sendTask: HookSessionCommandsApi['sendTask'] = async (command, authorization) => {
     const sessionId = command.sessionId.trim()
     const { window, surface } = await this.options.windows.focus(sessionId, {
       waitBridgeReady: true,
       authorization,
     })
-    const currentAvailability = await this.resolveSendTargetSpaceAvailability({
+    const space = await this.resolveSendTargetSpace({
       sessionId,
       requestedSpace: command.space,
       workspaceRoot: normalizeHookText(command.workspaceRoot),
       browserSiteUrl: normalizeHookText(command.browserSiteUrl),
     })
-    if (!currentAvailability.available)
-      throw new AppError('UNAVAILABLE', `SPACE_UNAVAILABLE: ${currentAvailability.space}`)
     const imageAttachments = (command.imageAttachments ?? [])
       .filter((item) => !!item?.data?.trim() && item.mediaType?.startsWith('image/'))
       .slice(0, 4)
@@ -125,9 +122,7 @@ export class HookSessionCommands implements HookSessionCommandsApi {
       sessionId,
       surface,
       windowFocused: true,
-
-      space: currentAvailability.space,
-      spaceAvailability: currentAvailability,
+      space,
     }
   }
 
@@ -357,5 +352,17 @@ export class HookSessionCommands implements HookSessionCommandsApi {
         'Confirmation changed. Read runtime and reply with its confirmationId.'
       )
     return status.pendingConfirmation.userActionCards ?? []
+  }
+
+  /**
+   * 这条 send 落到哪个空间：已存在的会话按它自己的空间，新建的按调用方给的 `space`，都没有时由绑定参数反推。
+   * 绑定参数必须一起传：不传就只能回落 system，而那是个错的结论。
+   */
+  private async resolveSendTargetSpace(input: VelarHookSendTargetInput): Promise<WorkspaceSpaceKind> {
+    return (
+      (await this.options.sessions.resolveHookSessionSpace(input.sessionId)) ??
+      parseOptionalWorkspaceSpaceKind(input.requestedSpace, 'hook.send_task.space') ??
+      inferWorkspaceSpaceFromBindings(input)
+    )
   }
 }

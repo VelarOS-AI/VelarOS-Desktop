@@ -52,12 +52,6 @@ function fixture(overrides: Partial<VelarHookCommandAdapters> = {}) {
       sessionId: sessionId === 'folder' ? 'member' : sessionId,
       found: sessionId !== 'new',
     }),
-    resolveSendTargetSpaceAvailability: async () => ({
-      space: 'system',
-      available: true,
-      reasonCode: null,
-      reason: null,
-    }),
     ...overrides,
   }
   const sessionAccess = {
@@ -173,25 +167,6 @@ void test('new project members can join a folder; existing members keep their ow
   assert.equal(f.commands[1]?.sessionId, 'member')
 })
 
-void test('closed runtime gates return an explained rejection', async () => {
-  const f = fixture({
-    resolveSendTargetSpaceAvailability: async () => ({
-      space: 'browser',
-      available: false,
-      reasonCode: 'not-connected',
-      reason: 'it is not connected to the current Platform yet, so it cannot run.',
-    }),
-  })
-  const result = await f.gateway.execute({
-    kind: 'send_task',
-    sessionId: 'member',
-    message: 'work',
-  })
-  assert.equal(result.error?.code, 'SPACE_UNAVAILABLE')
-  assert.equal(f.commands.length, 0)
-  assert.equal(f.events.at(-1)?.kind, 'command.rejected')
-})
-
 void test('local peer commands share the product exemption; other commands require a current account', async () => {
   const f = fixture()
   f.revoke()
@@ -241,45 +216,42 @@ void test('input is fixed before asynchronous routing, including nested metadata
   assert.deepEqual(command.metadata, { nested: { key: 'before' } })
 })
 
-for (const stage of ['resolveSessionId', 'resolveSendTargetSpaceAvailability'] as const) {
-  void test(`logout during ${stage} prevents dispatch and records failure`, async () => {
-    const entered = gate(),
-      release = gate()
-    const f = fixture({
-      [stage]: async () => {
-        entered.resolve()
-        await release.promise
-        return stage === 'resolveSessionId'
-          ? { sessionId: 'member', found: true }
-          : { space: 'system', available: true, reasonCode: null, reason: null }
-      },
-    } as Partial<VelarHookCommandAdapters>)
-    const pending = f.gateway.execute({ kind: 'send_task', sessionId: 'member', message: 'work' })
-    await entered.promise
-    f.revoke()
-    release.resolve()
-    await assert.rejects(pending, /logged out/)
-    assert.equal(f.commands.length, 0)
-    assert.equal(f.events.at(-1)?.kind, 'command.failed')
+void test('logout while the session id resolves prevents dispatch and records failure', async () => {
+  const entered = gate(),
+    release = gate()
+  const f = fixture({
+    resolveSessionId: async () => {
+      entered.resolve()
+      await release.promise
+      return { sessionId: 'member', found: true }
+    },
   })
-  void test(`failure during ${stage} has a terminal command receipt`, async () => {
-    const f = fixture({
-      [stage]: async () => {
-        throw new Error('lookup failed')
-      },
-    })
-    const result = await f.gateway.execute({
-      kind: 'send_task',
-      sessionId: 'member',
-      message: 'work',
-    })
-    assert.equal(result.status, 'failed')
-    assert.deepEqual(
-      f.events.map((event) => event.kind),
-      ['command.received', 'command.failed']
-    )
+  const pending = f.gateway.execute({ kind: 'send_task', sessionId: 'member', message: 'work' })
+  await entered.promise
+  f.revoke()
+  release.resolve()
+  await assert.rejects(pending, /logged out/)
+  assert.equal(f.commands.length, 0)
+  assert.equal(f.events.at(-1)?.kind, 'command.failed')
+})
+
+void test('a failing session id lookup has a terminal command receipt', async () => {
+  const f = fixture({
+    resolveSessionId: async () => {
+      throw new Error('lookup failed')
+    },
   })
-}
+  const result = await f.gateway.execute({
+    kind: 'send_task',
+    sessionId: 'member',
+    message: 'work',
+  })
+  assert.equal(result.status, 'failed')
+  assert.deepEqual(
+    f.events.map((event) => event.kind),
+    ['command.received', 'command.failed']
+  )
+})
 
 void test('HTTP delegates malformed payloads and local account policy to the real gateway', async (t) => {
   const f = fixture()

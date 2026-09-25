@@ -105,7 +105,6 @@ export function assembleHookCommands(
       navigatePage: windowCommands.navigatePage,
       guideOp: guideCommands.guideOp,
       configOp: controlCommands.configOp,
-      resolveSendTargetSpaceAvailability: sessionCommands.resolveSendTargetSpaceAvailability,
       sendTask: sessionCommands.sendTask,
       abortSession: sessionCommands.abortSession,
       provideGuidance: sessionCommands.provideGuidance,

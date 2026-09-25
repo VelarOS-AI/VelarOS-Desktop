@@ -1,7 +1,6 @@
 import { isEmpty, isPresent } from '@velaros-ai/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { resolveClosedSpaceRuntimeGate } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 
 import {
   findArchivedFolderMember,
@@ -41,7 +40,6 @@ function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
       workspaceSpace: session.space as WorkspaceSpaceKind,
       workspaceRoot: session.rootPath,
       browserSiteUrl: session.browserSiteUrl,
-      runtimeGate: resolveClosedSpaceRuntimeGate(session.space as WorkspaceSpaceKind),
       isMemberPinned: session.isMemberPinned,
       kind: 'chat',
       title: session.title,
@@ -277,8 +275,6 @@ function areChatSessionListItemsEqual(
       item.workspaceSpace === next.workspaceSpace &&
       item.workspaceRoot === next.workspaceRoot &&
       item.browserSiteUrl === next.browserSiteUrl &&
-      item.runtimeGate?.space === next.runtimeGate?.space &&
-      item.runtimeGate?.reasonCode === next.runtimeGate?.reasonCode &&
       item.isMemberPinned === next.isMemberPinned &&
       item.kind === next.kind &&
       item.title === next.title &&

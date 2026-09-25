@@ -713,19 +713,6 @@ button.sessionFolderMain {
   background: var(--shell-sidebar-hover-bg);
 }
 
-/*
- * 运行门属于工作区成员，不属于上层 folder。停用行仍保留在数据面供用户归档，但主入口、拖动和
- * 成员操作全部锁住；内容降色，避免看起来仍像可点击的正常工作区。
- */
-.sessionItemRuntimeDisabled .sessionMain {
-  cursor: default;
-  opacity: 0.46;
-}
-
-.sessionItemRuntimeDisabled.sessionItemInactive:hover {
-  color: var(--foreground-secondary);
-}
-
 button.sessionMain {
   min-height: var(--shell-sidebar-item-height);
   gap: var(--shell-sidebar-item-gap);
@@ -761,34 +748,6 @@ button.sessionMain {
 /* MarqueeText 文本 color: inherit——由包裹的 .sessionTitle 取得 active-ink 并向下继承。 */
 .sessionItemActive .sessionTitle {
   color: var(--shell-sidebar-active-ink);
-}
-
-.sessionItemRuntimeDisabled :global(.velar-space-status-icon[data-tone='default']),
-.sessionItemRuntimeDisabled .sessionTitle {
-  color: var(--muted-foreground);
-}
-
-/* 常态右侧只放一枚中性的停用图标；悬浮/键盘聚焦时原位让给唯一动作「归档」。 */
-.sessionRuntimeGateStatus {
-  @apply flex shrink-0 items-center justify-center overflow-hidden text-muted-foreground;
-  width: var(--shell-sidebar-action-size);
-  height: var(--shell-sidebar-action-size);
-  opacity: 0.58;
-  pointer-events: none;
-  transition:
-    width 0.14s ease,
-    opacity 0.12s ease;
-}
-
-.sessionRuntimeGateIcon {
-  width: var(--shell-sidebar-action-icon-size);
-  height: var(--shell-sidebar-action-icon-size);
-}
-
-.sessionItemRuntimeDisabled:hover .sessionRuntimeGateStatus,
-.sessionItemRuntimeDisabled:is(:focus-visible, :has(:focus-visible)) .sessionRuntimeGateStatus {
-  width: 0;
-  opacity: 0;
 }
 
 .sessionRunIndicator {
@@ -880,14 +839,6 @@ button.sessionMain {
 .sessionItem:is(:focus-visible, :has(:focus-visible))
   .sessionActionsWithStatus[data-can-rename='true'] {
   width: calc(var(--shell-sidebar-action-size) * 4 + 6px);
-}
-
-.sessionItemRuntimeDisabled:hover .sessionActionsRuntimeDisabled,
-.sessionItemRuntimeDisabled:is(:focus-visible, :has(:focus-visible))
-  .sessionActionsRuntimeDisabled {
-  width: var(--shell-sidebar-action-size);
-  opacity: 1;
-  pointer-events: auto;
 }
 
 .sessionAction {

@@ -10,7 +10,6 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type React from 'react'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { ClosedSpaceRuntimeGate } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
   ChatComposerSubmission,
@@ -136,8 +135,6 @@ export interface ChatSessionListItem {
   workspaceSpace: WorkspaceSpaceKind
   workspaceRoot: Nullable<string>
   browserSiteUrl: Nullable<string>
-  /** 只裁决当前工作区成员；同 folder 的其他成员不受连带影响。 */
-  runtimeGate: Nullable<ClosedSpaceRuntimeGate>
   isMemberPinned: boolean
   /** 侧边栏会话列表分组判别子；单一值 —— 仅剩聊天会话（开发工作台已随该轴一并移除）。 */
   kind: 'chat'

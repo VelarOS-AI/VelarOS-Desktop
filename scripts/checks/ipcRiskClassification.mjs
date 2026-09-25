@@ -12,8 +12,6 @@
 //     都不在即红（棘轮：低危表只准缩小，存量条目已冻结）。
 //  ② fail-closed schema：高危通道必须在各 IPC 所有者的请求 schema 表里
 //     有 zod schema。运行期已经 fail-closed（缺 schema 抛 VALIDATION），这条门把它提前到提交期。
-//     主进程一侧已断开的通道（`ipcDisconnectedChannels.json`）没有处理者，调用到不了校验，暂免；
-//     重新接上处理者时 check:architecture 会要求把它移出名单，schema 要求随之恢复。
 //  ③ 名单本身不许烂：高危名单与低危表里的通道必须都是真实存在的 request 通道
 //     （拼错 / 改名 / 只在事件面存在的通道会让「已登记」变成幻觉）。
 //  ④ 来源信任豁免必须带理由：`SenderTrustExemptRendererIpcChannels` 的每条 value 非空。
@@ -32,7 +30,6 @@ const CHANNELS_PATH = resolve(ROOT_DIR, 'packages/ipc/src/channels.ts')
 const SENDER_SECURITY_PATH = resolve(ROOT_DIR, 'src/main/adapters/ipc/senderPolicy.ts')
 const REQUEST_VALIDATION_PATH = resolve(ROOT_DIR, 'src/main/adapters/ipc/requestSchemas.ts')
 const LOW_RISK_REGISTRY_PATH = resolve(SCRIPT_DIR, 'ipcRiskClassification.lowrisk.json')
-const DISCONNECTED_CHANNELS_PATH = resolve(SCRIPT_DIR, 'ipcDisconnectedChannels.json')
 const HighRiskSetName = 'HighRiskRendererIpcChannels'
 const SenderTrustExemptMapName = 'SenderTrustExemptRendererIpcChannels'
 const SchemaRegistryName = 'IpcRequestArgSchemas'
@@ -240,15 +237,6 @@ function readLowRiskRegistry() {
   }
 }
 
-function readDisconnectedChannels() {
-  try {
-    return new Set(JSON.parse(readFileSync(DISCONNECTED_CHANNELS_PATH, 'utf8')).channels)
-  } catch {
-    // 名单读不到就当空表：所有高危通道照常要求 schema，不静默放宽。
-    return new Set()
-  }
-}
-
 const requestChannels = collectRequestChannels()
 const enumChannelNames = collectEnumChannelNames()
 const highRiskChannels = collectHighRiskChannels()
@@ -285,7 +273,6 @@ if (structuralFailures.length > 0) {
 const requestChannelSet = new Set(requestChannels)
 const highRiskSet = new Set(highRiskChannels)
 const lowRiskRegistry = readLowRiskRegistry()
-const disconnectedChannels = readDisconnectedChannels()
 const unclassifiedChannels = requestChannels
   .filter((channel) => !highRiskSet.has(channel) && !lowRiskRegistry[channel])
   .sort()
@@ -327,7 +314,7 @@ for (const channel of unclassifiedChannels)
   )
 
 for (const channel of [...highRiskSet].sort())
-  if (!schemaChannels.has(channel) && !disconnectedChannels.has(channel))
+  if (!schemaChannels.has(channel))
     violations.push(
       `${channel}: 高危通道缺 zod 参数 schema，请在 ${toPosix(REQUEST_VALIDATION_PATH)} 的 ${SchemaRegistryName} 里补。`
     )

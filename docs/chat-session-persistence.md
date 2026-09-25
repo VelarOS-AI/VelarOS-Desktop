@@ -34,10 +34,6 @@ storage/chat/
 - 唯一同时写两格的是 `restoreSingleMemberFromArchivedFolderInChatState`：在整条已归档的对话里只恢复一个工作区——folder 解除归档，其余成员各补一条成员归档（时间沿用 folder 原来的 `archivedAt`）；调用前界面要向用户讲明代价。
 - 回归测试：`tests/src/renderer/hooks/chat/chatWorkspaceArchiveState.test.ts`。
 
-### 空间关着不等于数据消失
-
-没接回的空间（描述里 `connected: false`，目前没有）只挡新建和运行：入口列表取 `EnterableWorkspaceSpaces`，已存在的 folder 照常出现在侧栏与归档页，成员上带 `resolveClosedSpaceRuntimeGate` 的窄裁决供界面打徽标。理由：关门只该拒绝「跑」，磁盘上完好的会话不能在界面上变得既看不到也删不掉。回归测试：`tests/src/renderer/hooks/chat/spaceRuntimeGateVisibility.test.ts`。
-
 ## 消息载荷
 
 - `ChatPayloadStore` 独占 `archive/payloads/`，文件名是 `sha256(键).json`：`messages/user/` 与 `messages/assistant/` 存消息的 `serialized`（键 messageId），`tools/` 存工具结果（键 toolCallId 或 `ctx-payload:` 内容寻址引用），`artifacts/widgets/` 存 Widget 制品版本。

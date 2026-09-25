@@ -90,8 +90,6 @@ interface ResolveChatSpaceSwitcherItemsInput {
     | 'projectRoots'
   >
   t: (key: MessageKey) => string
-  /** 此刻真正可新建的空间集。 */
-  enterableSpaces: readonly WorkspaceSpaceKind[]
 }
 
 function spaceLabelKey(kind: WorkspaceSpaceKind): MessageKey {
@@ -142,17 +140,6 @@ function listSystemWorkspaceContexts(
   return currentSession?.workspaceContexts?.filter((context) => isUnboundSpace(context.space)) ?? []
 }
 
-/** 可新建集合之外，已存在的成员也必须继续可见，避免空间关门后历史会话从界面消失。 */
-function resolveVisibleSpaceKinds(
-  currentSession: LooseOptional<ChatSpaceSwitcherSessionContext>,
-  enterableSpaces: readonly WorkspaceSpaceKind[]
-): ReadonlySet<WorkspaceSpaceKind> {
-  const spaces = new Set(enterableSpaces)
-  for (const context of currentSession?.workspaceContexts ?? []) spaces.add(context.space)
-  if (currentSession?.space) spaces.add(currentSession.space)
-  return spaces
-}
-
 function getWorkspaceContextLabel(
   context: ChatSpaceSwitcherWorkspaceContextSummary,
   fallback: string
@@ -197,11 +184,9 @@ function pushBrowserSiteAction(
 
 export function resolveChatSpaceSwitcherItems({
   currentSession,
-  enterableSpaces,
   t,
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherItem[] {
-  const visibleSpaceSet = resolveVisibleSpaceKinds(currentSession, enterableSpaces)
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
   const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
@@ -237,7 +222,7 @@ export function resolveChatSpaceSwitcherItems({
   // 具体工作区的名称在各自下拉里逐项展示。detail 为分类定位说明，用于悬浮提示。
   const projectLabel = t(spaceLabelKey(WorkspaceSpaceKind.Project))
   const browserLabel = t(spaceLabelKey(WorkspaceSpaceKind.Browser))
-  const items: ChatSpaceSwitcherItem[] = [
+  return [
     {
       space: WorkspaceSpaceKind.System,
       label: t(spaceLabelKey(WorkspaceSpaceKind.System)),
@@ -263,17 +248,13 @@ export function resolveChatSpaceSwitcherItems({
       targetContextId: toOptional(activeBrowserWorkspaceContext?.id),
     },
   ]
-  return items.filter((item) => visibleSpaceSet.has(item.space))
 }
 
 export function resolveChatSpaceSwitcherMenuActions({
   currentSession,
-  enterableSpaces,
   t,
   workspace,
 }: ResolveChatSpaceSwitcherItemsInput): ChatSpaceSwitcherMenuAction[] {
-  const enterableSpaceSet = new Set(enterableSpaces)
-  const visibleSpaceSet = resolveVisibleSpaceKinds(currentSession, enterableSpaces)
   const activeBrowserUrl = toNullable(workspace.activeBrowserSiteContext?.url)
   const isBrowserStartPageActive = !!workspace.isBrowserStartPageActive && !activeBrowserUrl
   const activeWorkspaceContext = getActiveWorkspaceContext(currentSession)
@@ -287,58 +268,50 @@ export function resolveChatSpaceSwitcherMenuActions({
   const actions: ChatSpaceSwitcherMenuAction[] = []
 
   // 只列出真实存在的成员；空分类由末尾唯一的「添加工作区」负责创建，避免重复入口。
-  if (visibleSpaceSet.has(WorkspaceSpaceKind.System)) {
-    listSystemWorkspaceContexts(currentSession).forEach((context) => {
-      const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
-      actions.push({
-        kind: 'system',
-        space: WorkspaceSpaceKind.System,
-        label: getWorkspaceContextLabel(context, t(spaceLabelKey(WorkspaceSpaceKind.System))),
-        detail: t(spaceHintKey(WorkspaceSpaceKind.System)),
-        active,
-        disabled: active,
-        targetContextId: context.id,
-      })
+  listSystemWorkspaceContexts(currentSession).forEach((context) => {
+    const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
+    actions.push({
+      kind: 'system',
+      space: WorkspaceSpaceKind.System,
+      label: getWorkspaceContextLabel(context, t(spaceLabelKey(WorkspaceSpaceKind.System))),
+      detail: t(spaceHintKey(WorkspaceSpaceKind.System)),
+      active,
+      disabled: active,
+      targetContextId: context.id,
     })
-    if (enterableSpaceSet.has(WorkspaceSpaceKind.System))
-      actions.push({
-        kind: 'add-system',
-        space: WorkspaceSpaceKind.System,
-        label: t('workspace.add'),
-        detail: t('workspace.add'),
-        active: false,
-        disabled: workspace.isMutating,
-      })
-  }
+  })
+  actions.push({
+    kind: 'add-system',
+    space: WorkspaceSpaceKind.System,
+    label: t('workspace.add'),
+    detail: t('workspace.add'),
+    active: false,
+    disabled: workspace.isMutating,
+  })
   // Folder+Session 模型：每个项目成员会话 = 一个项目工作区；选中即切到该成员会话。
-  if (visibleSpaceSet.has(WorkspaceSpaceKind.Project)) {
-    listProjectWorkspaceContexts(currentSession).forEach((context) => {
-      const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
-      actions.push({
-        kind: 'project-root',
-        space: WorkspaceSpaceKind.Project,
-        label: getWorkspaceContextLabel(
-          context,
-          context.rootPath
-            ? getWorkspaceLabel(context.rootPath)
-            : t(spaceLabelKey(WorkspaceSpaceKind.Project))
-        ),
-        detail: t(spaceHintKey(WorkspaceSpaceKind.Project)),
-        active,
-        disabled: active,
-        targetPath: toOptional(context.rootPath),
-        targetContextId: context.id,
-      })
+  listProjectWorkspaceContexts(currentSession).forEach((context) => {
+    const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
+    actions.push({
+      kind: 'project-root',
+      space: WorkspaceSpaceKind.Project,
+      label: getWorkspaceContextLabel(
+        context,
+        context.rootPath
+          ? getWorkspaceLabel(context.rootPath)
+          : t(spaceLabelKey(WorkspaceSpaceKind.Project))
+      ),
+      detail: t(spaceHintKey(WorkspaceSpaceKind.Project)),
+      active,
+      disabled: active,
+      targetPath: toOptional(context.rootPath),
+      targetContextId: context.id,
     })
-  }
+  })
 
-  const browserContexts = visibleSpaceSet.has(WorkspaceSpaceKind.Browser)
-    ? listBrowserWorkspaceContexts(currentSession)
-    : []
   // 一个会话一个浏览器工作区：下拉只列「浏览器成员会话」（每个成员 = 一个浏览器工作区，URL=当前页），
   // 不再按历史 browserSiteUrls 一个网址列一项（那会出现同 host 不同 URL 的重复项）。
   const seenBrowserSiteKeys = new Set<string>()
-  browserContexts.forEach((context) => {
+  listBrowserWorkspaceContexts(currentSession).forEach((context) => {
     if (seenBrowserSiteKeys.has(context.id)) return
     seenBrowserSiteKeys.add(context.id)
     pushBrowserSiteAction(actions, {
@@ -350,23 +323,23 @@ export function resolveChatSpaceSwitcherMenuActions({
     })
   })
 
-  if (enterableSpaceSet.has(WorkspaceSpaceKind.Browser))
-    actions.push({
+  actions.push(
+    {
       kind: 'add-browser',
       space: WorkspaceSpaceKind.Browser,
       label: t('workspace.add'),
       detail: t('workspace.add'),
       active: false,
       disabled: workspace.isMutating,
-    })
-  if (enterableSpaceSet.has(WorkspaceSpaceKind.Project))
-    actions.push({
+    },
+    {
       kind: 'add-project',
       space: WorkspaceSpaceKind.Project,
       label: t('workspace.add'),
       detail: t('workspace.add'),
       active: false,
       disabled: workspace.isMutating,
-    })
+    }
+  )
   return actions
 }

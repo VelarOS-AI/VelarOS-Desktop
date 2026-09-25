@@ -77,8 +77,7 @@ Usage:
   --browser-site URL      站点（binding=site 的空间用它绑定站点）
   --folder ID             把新成员追加进这个已存在的对话（一个对话多个工作区成员）
   --image a.png,b.png     图片输入（等价 composer 贴图，最多 4 张）
-  受门控的空间在门关着时 send 直接判 SPACE_UNAVAILABLE 并说明原因，
-  不再回 ok:true 造一条永远不起跑的会话；放行时返回体带 space + spaceAvailability。
+  返回体带 space：这条 send 实际落到的空间（已存在的会话按它自己的空间）。
 
 发送配置（send，等价 UI composer 的选择，省略则用上下文默认）:
   --reasoning low|medium|high|xhigh|max   思考力度 5 档

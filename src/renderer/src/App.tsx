@@ -19,7 +19,6 @@ import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { EnterableWorkspaceSpaces } from '@shared/capabilities/DesktopSpaceRuntimeGates'
 import {
   getWorkspaceSpaceBinding,
   isRootBoundSpace,
@@ -205,10 +204,6 @@ function MainApp(): ReactElement {
   }, [])
   const launchWorkspace = useCallback(
     async (space: WorkspaceSpaceKind): Promise<void> => {
-      // 启动页给的选项已经过同一道筛；这里复查一遍是为了拦住引导/深链这类不经过列表的入口，
-      // 而不是替它们猜一个回落空间。
-      if (!EnterableWorkspaceSpaces.includes(space))
-        throw new AppError('UNAVAILABLE', '该工作区还没有接回，暂时不能创建。')
       // 空间可组装（宪章 §2）：启动行为按绑定语义分派——none 直接开聊，root 先建未绑定成员，
       // site 建成员后翻开起始页。
       const binding = getWorkspaceSpaceBinding(space)

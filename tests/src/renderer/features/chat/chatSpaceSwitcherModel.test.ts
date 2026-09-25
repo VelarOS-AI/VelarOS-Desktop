@@ -18,27 +18,22 @@ const BaseWorkspace = {
 }
 
 void describe('chat space switcher model', () => {
-  void test('hides the segments and add actions of spaces that cannot be entered', () => {
-    const input = {
-      t: (key: string) => key,
-      workspace: BaseWorkspace,
-      enterableSpaces: [WorkspaceSpaceKind.Project],
-    }
+  void test('offers every space with one add action each', () => {
+    const input = { t: (key: string) => key, workspace: BaseWorkspace }
     assert.deepEqual(
       resolveChatSpaceSwitcherItems(input).map((item) => item.space),
-      [WorkspaceSpaceKind.Project]
+      [WorkspaceSpaceKind.System, WorkspaceSpaceKind.Project, WorkspaceSpaceKind.Browser]
     )
     assert.deepEqual(
       resolveChatSpaceSwitcherMenuActions(input).map((action) => action.kind),
-      ['add-project']
+      ['add-system', 'add-browser', 'add-project']
     )
   })
 
-  void test('keeps an existing workspace visible after its space closes, without an add action', () => {
+  void test('lists an existing browser workspace before the add action of its space', () => {
     const input = {
       t: (key: string) => key,
       workspace: BaseWorkspace,
-      enterableSpaces: [WorkspaceSpaceKind.System, WorkspaceSpaceKind.Project],
       currentSession: {
         id: 'browser-session',
         kind: 'chat' as const,
@@ -56,14 +51,13 @@ void describe('chat space switcher model', () => {
       },
     }
     assert.deepEqual(
-      resolveChatSpaceSwitcherItems(input).map((item) => item.space),
-      [WorkspaceSpaceKind.System, WorkspaceSpaceKind.Project, WorkspaceSpaceKind.Browser]
-    )
-    assert.deepEqual(
       resolveChatSpaceSwitcherMenuActions(input)
         .filter((action) => action.space === WorkspaceSpaceKind.Browser)
-        .map((action) => action.kind),
-      ['browser-site']
+        .map((action) => [action.kind, action.label]),
+      [
+        ['browser-site', 'Example'],
+        ['add-browser', 'workspace.add'],
+      ]
     )
   })
 })

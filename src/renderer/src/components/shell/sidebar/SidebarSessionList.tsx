@@ -36,7 +36,7 @@ import {
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { EnterableWorkspaceSpaces } from '@shared/capabilities/DesktopSpaceRuntimeGates'
+import { WorkspaceSpaces } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
 import type { ChatSessionListItem } from '@hooks/chat'
@@ -970,8 +970,8 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               onMouseEnter={cancelAddMenuClose}
               onMouseLeave={scheduleAddMenuClose}
             >
-              {/* 取值域 = 注册表按运行门筛出的可新建集合，不在这里另写一份空间清单。 */}
-              {EnterableWorkspaceSpaces.map((space) => {
+              {/* 取值域 = 注册表的空间全集，不在这里另写一份空间清单。 */}
+              {WorkspaceSpaces.map((space) => {
                 const descriptor = getWorkspaceSpaceDescriptor(space)
                 return (
                   <button
