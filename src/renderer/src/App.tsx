@@ -48,10 +48,7 @@ import {
   type PageSessionKind,
   renderPageRoute,
 } from '@/pages/registry/pageRegistry'
-import {
-  BrowserWorkspaceConnected,
-  shouldPresentBrowserWorkspaceStage,
-} from '@/features/browser/browserWorkspacePresentation'
+import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
 import { ProjectWorkspaceSetupPlaceholder } from '@/features/project/ProjectWorkspaceSetupPlaceholder'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
@@ -144,9 +141,9 @@ function MainApp(): ReactElement {
   const [pageTransitionKey, setPageTransitionKey] = useState(0)
   // 浏览器起始页只属于当前浏览器成员。切到/新建 system 或 project 成员时，即使全局开关
   // 还保留着上一个浏览器成员的恢复意图，也不能继续把浏览器舞台投影到新成员上。
-  const isCurrentBrowserWorkspace =
-    BrowserWorkspaceConnected &&
-    shouldPresentBrowserWorkspaceStage(chatShellSession.currentSessionSpace)
+  const isCurrentBrowserWorkspace = shouldPresentBrowserWorkspaceStage(
+    chatShellSession.currentSessionSpace
+  )
   const effectiveBrowserStartPageActive =
     isBrowserLayoutCapablePage &&
     isCurrentBrowserWorkspace &&

@@ -18,10 +18,7 @@ import {
   resolveBrowserLinkWorkspaceAction,
   shouldOpenBrowserSideChatInitially,
 } from '@/features/browser/browserLinkWorkspaceRouting'
-import {
-  BrowserWorkspaceConnected,
-  shouldPresentBrowserWorkspaceStage,
-} from '@/features/browser/browserWorkspacePresentation'
+import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
 import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
@@ -98,8 +95,7 @@ function ChatPage({
         attachFiles: composer.attachFiles,
       })
   )
-  const isBrowserLayoutActive =
-    BrowserWorkspaceConnected && shouldPresentBrowserWorkspaceStage(session.space)
+  const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(session.space)
   const browserLinkOpenInFlightRef = useRef<Nullable<string>>(null)
   const currentBrowserPageUrlRef = useRef<Nullable<string>>(
     toNullable(browserContext?.url ?? session.browserSiteUrl)
@@ -117,10 +113,6 @@ function ChatPage({
       targetUrl: url,
     })
     if (action.kind === 'ignore' || browserLinkOpenInFlightRef.current === action.url) return
-    if (!BrowserWorkspaceConnected) {
-      window.open(action.url, '_blank', 'noopener,noreferrer')
-      return
-    }
 
     browserLinkOpenInFlightRef.current = action.url
     try {

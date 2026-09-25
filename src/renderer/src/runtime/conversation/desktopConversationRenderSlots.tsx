@@ -16,7 +16,6 @@ import {
   renderErrorSelfHealPort,
 } from '@components/shell/RenderErrorBoundary'
 import { BrowserScreenshotGroup } from '@/features/browser/BrowserScreenshotGroup'
-import { BrowserWorkspaceConnected } from '@/features/browser/browserWorkspacePresentation'
 import { ProjectAutoApprovalNoticeCard } from '@/features/project/ProjectAutoApprovalNoticeCard'
 
 import {
@@ -75,15 +74,14 @@ const desktopConversationRenderSlotsImplementation: CompatibleConversationRender
   // 旧会话里存着的定时任务提案与标记任务块只读不画。
   scheduledTaskProposal: () => null,
   flaggedTaskSuggestion: () => null,
-  browserScreenshotGroup: ({ blocks, displayMode, sessionId }) =>
-    BrowserWorkspaceConnected ? (
-      <BrowserScreenshotGroup
-        key="browser-screenshots"
-        blocks={blocks.map(restoreConversationBlockForProduct)}
-        displayMode={displayMode}
-        sessionId={sessionId}
-      />
-    ) : null,
+  browserScreenshotGroup: ({ blocks, displayMode, sessionId }) => (
+    <BrowserScreenshotGroup
+      key="browser-screenshots"
+      blocks={blocks.map(restoreConversationBlockForProduct)}
+      displayMode={displayMode}
+      sessionId={sessionId}
+    />
+  ),
   workerThreadPanel: ({ threads, sessionId, variant, selectedThreadId, onOpenThread }) => (
     <Suspense fallback={null}>
       <LazyWorkerThreadPanel

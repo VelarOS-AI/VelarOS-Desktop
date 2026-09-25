@@ -19,4 +19,3 @@
 - 所有 IPC 调用经 `ipc/` 的 `rendererIpc`；`window.electron` 只在 `ipc/` 里出现。
 - `components/business` 不引 `features/**`、`pages/**`，不直接调 IPC；副作用由调用方的 hook 传进来。
 - 会话状态只在 `hooks/chat/runtime/models/chatStore.ts`（zustand）；会话写盘只经 `hooks/chat/runtime/hooks/useChatPersistence.ts`。
-- 浏览器空间接回当前 Platform 之前，浏览器相关界面统一按 `BrowserWorkspaceConnected` 隐藏。

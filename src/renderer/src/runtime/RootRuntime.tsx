@@ -1,7 +1,7 @@
 /**
  * 根运行时：Hash 路由、启动引导序列，以及主应用分包的按需加载。
  */
-import { lazy, type ReactElement, type ReactNode, Suspense } from 'react'
+import { lazy, type ReactElement, Suspense } from 'react'
 import type { AppLocale } from '@velaros/ipc/protocol'
 import { HashRouter } from 'react-router-dom'
 
@@ -10,7 +10,6 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@components/shell/RenderErrorBoundary'
-import { BrowserWorkspaceConnected } from '@/features/browser/browserWorkspacePresentation'
 import { DesktopBrowserProductRuntimeProvider } from '@/features/browser/runtime/DesktopBrowserProductRuntimeProvider'
 import { I18nProvider, StaticI18nProvider } from '@/i18n/provider'
 
@@ -26,20 +25,11 @@ const LazyBrowserPreviewWindowPage = lazy(async () =>
   }))
 )
 
-/** 浏览器预览窗口走 `#/browser-preview` 路由，只在浏览器运行时接回之后接管窗口。 */
+/** 浏览器预览窗口走 `#/browser-preview` 路由。 */
 function resolveBrowserPreviewWindowLocale(location: Location): Nullable<AppLocale> {
-  if (!BrowserWorkspaceConnected) return null
   const route = new URL(location.hash.slice(1) || '/', 'http://velaros.local')
   if (route.pathname !== '/browser-preview') return null
   return route.searchParams.get('locale') === 'en-US' ? 'en-US' : 'zh-CN'
-}
-
-function BrowserRuntime({ children }: { readonly children: ReactNode }): ReactElement {
-  return BrowserWorkspaceConnected ? (
-    <DesktopBrowserProductRuntimeProvider>{children}</DesktopBrowserProductRuntimeProvider>
-  ) : (
-    <>{children}</>
-  )
 }
 
 function RootRuntime(): ReactElement {
@@ -59,7 +49,7 @@ function RootRuntime(): ReactElement {
   return (
     <HashRouter>
       <AppConfigProvider>
-        <BrowserRuntime>
+        <DesktopBrowserProductRuntimeProvider>
           <I18nProvider>
             <CloudAccountProvider>
               {/* 账号按能力使用时再登录；应用壳、项目与本地能力始终可以匿名启动。 */}
@@ -74,7 +64,7 @@ function RootRuntime(): ReactElement {
               </RenderErrorBoundary>
             </CloudAccountProvider>
           </I18nProvider>
-        </BrowserRuntime>
+        </DesktopBrowserProductRuntimeProvider>
       </AppConfigProvider>
     </HashRouter>
   )

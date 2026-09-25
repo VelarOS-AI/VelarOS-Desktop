@@ -20,7 +20,6 @@ import {
   useSettingsPageModel,
 } from '@hooks/settings/useSettingsPageModel'
 import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
-import { BrowserWorkspaceConnected } from '@/features/browser/browserWorkspacePresentation'
 import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
 import { useI18n } from '@/i18n'
 import { SettingsTabRouteDefinitions } from '@/pages/registry/settingsRouteContract'
@@ -36,7 +35,7 @@ function renderSettingsTab(
       return (
         <>
           <PreferencesSettingsSection />
-          {BrowserWorkspaceConnected && <BrowserPreferencesSettingsSection />}
+          <BrowserPreferencesSettingsSection />
         </>
       )
     case 'permissions':
