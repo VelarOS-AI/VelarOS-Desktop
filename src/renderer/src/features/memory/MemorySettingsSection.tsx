@@ -30,8 +30,9 @@ const MemoryTypeLabels: Record<MemoryType, MessageKey> = {
   reference: 'settings.memoryTypeReference',
 }
 
-/** 项目会话的作用域是 `project:<项目根>`，系统会话共用 `system`。 */
+/** 项目会话的作用域是 `project:<项目根>`，浏览器会话是 `site:<站点>`，系统会话共用 `system`。 */
 const ProjectScopePrefix = 'project:'
+const SiteScopePrefix = 'site:'
 
 interface MemoryRemoval {
   scope: string
@@ -58,13 +59,12 @@ export function MemorySettingsSection(): ReactElement {
       minute: '2-digit',
     })
 
-  const scopeTitle = (scope: MemoryScopeView): string =>
-    scope.scope.startsWith(ProjectScopePrefix)
-      ? (scope.scope.slice(ProjectScopePrefix.length).split(/[\\/]/).filter(Boolean).at(-1) ??
-        scope.scope)
-      : scope.scope === 'system'
-        ? t('settings.memoryScopeSystem')
-        : scope.scope
+  const scopeTitle = ({ scope }: MemoryScopeView): string => {
+    if (scope.startsWith(ProjectScopePrefix))
+      return scope.slice(ProjectScopePrefix.length).split(/[\\/]/).filter(Boolean).at(-1) ?? scope
+    if (scope.startsWith(SiteScopePrefix)) return scope.slice(SiteScopePrefix.length)
+    return scope === 'system' ? t('settings.memoryScopeSystem') : scope
+  }
 
   const toggleEntry = (key: string): void =>
     setOpenEntries((current) => {

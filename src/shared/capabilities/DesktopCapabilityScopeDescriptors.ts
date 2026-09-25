@@ -4,7 +4,8 @@ import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopC
 
 export type SpaceBinding = 'root' | 'site' | 'none'
 export type SpaceToolScope = 'system' | 'project' | 'browser'
-export type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site-origin'
+/** 长期记忆按什么分作用域：系统空间共用一份，项目按项目根，浏览器按站点（与站点工作区同一分格）。 */
+export type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site'
 
 export interface SpaceDescriptor {
   id: WorkspaceSpaceKind
@@ -70,7 +71,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     iconName: 'browser',
     binding: 'site',
     toolScope: 'browser',
-    memoryScope: 'site-origin',
+    memoryScope: 'site',
     agentWorkspaceContract:
       '当前是浏览器工作区：基于当前页面完成观察和操作。动作前读取实时页面状态，页面变化后重新确认关键结果。',
     connected: true,

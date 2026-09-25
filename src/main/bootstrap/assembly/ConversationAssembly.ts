@@ -35,7 +35,7 @@ export function assembleConversation(deps: {
   velarHookRuntime: VelarHookRuntimeApi
   shellHosts: ShellHostRegistryApi
   memory: MemoryServiceApi
-  browser: Pick<BrowserServiceApi, 'conversation'>
+  browser: Pick<BrowserServiceApi, 'conversation' | 'getSite'>
 }) {
   const configuration = createConversationConfiguration({
     read: () => ({ chat: deps.configService.chatConfig, system: deps.configService.systemConfig }),
@@ -51,7 +51,12 @@ export function assembleConversation(deps: {
     // 系统会话没有项目根，shell 在它的系统工作区里跑（与命令台同一个执行根）。
     shellRoot: (sessionId) => deps.workspaceRootService.getExecutionRootPath(sessionId),
     environment: () => hostEnvironment,
-    memory: (request, workspace) => deps.memory.forRun(request, workspace),
+    memory: (request, workspace) =>
+      deps.memory.forRun({
+        space: request.space,
+        workspace,
+        site: deps.browser.getSite(request.sessionId)?.url,
+      }),
     // 只有浏览器空间的会话挂浏览器能力：受控页面只在浏览器空间的界面里显示。
     browser: (request) =>
       spaceRegistry.resolve(request.space)?.toolScope === 'browser'

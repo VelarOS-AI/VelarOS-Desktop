@@ -29,31 +29,49 @@ after(async () => {
 
 describe('memory service', () => {
   test('a project session gets its own scope and sees what was saved in it', async () => {
-    const first = await service.forRun({ space: 'project' }, '/work/app')
+    const first = await service.forRun({ space: 'project', workspace: '/work/app' })
     assert.ok(first)
     await first.scope.save(note)
 
-    const next = await service.forRun({ space: 'project' }, '/work/app')
+    const next = await service.forRun({ space: 'project', workspace: '/work/app' })
     assert.match(next?.index ?? '', /汇报用中文/)
-    const other = await service.forRun({ space: 'project' }, '/work/other')
+    const other = await service.forRun({ space: 'project', workspace: '/work/other' })
     assert.doesNotMatch(other?.index ?? '', /汇报用中文/)
   })
 
   test('system sessions share one scope', async () => {
-    const one = await service.forRun({ space: 'system' }, '/data/sessions/a/workspace')
+    const one = await service.forRun({ space: 'system', workspace: '/data/sessions/a/workspace' })
     await one?.scope.save({ ...note, id: 'shared-note', title: '共用的记忆' })
 
-    const two = await service.forRun({ space: 'system' }, '/data/sessions/b/workspace')
+    const two = await service.forRun({ space: 'system', workspace: '/data/sessions/b/workspace' })
     assert.match(two?.index ?? '', /共用的记忆/)
   })
 
-  test('browser sessions, a project without a workspace and a disabled switch get none', async () => {
-    assert.equal(await service.forRun({ space: 'browser' }, '/sites/example'), undefined)
-    assert.equal(await service.forRun({ space: 'project' }, undefined), undefined)
-    assert.equal(await service.forRun({}, '/work/app'), undefined)
+  test('browser sessions share one scope per site, the same split as the site workspace', async () => {
+    const docs = await service.forRun({ space: 'browser', site: 'https://docs.example.com/guide' })
+    await docs?.scope.save({ ...note, id: 'site-note', title: '这个站点要先登录' })
+
+    const home = await service.forRun({ space: 'browser', site: 'https://www.example.com/' })
+    assert.match(home?.index ?? '', /这个站点要先登录/)
+    const other = await service.forRun({ space: 'browser', site: 'https://other.org/' })
+    assert.doesNotMatch(other?.index ?? '', /这个站点要先登录/)
+    const local = await service.forRun({ space: 'browser', site: 'http://localhost:5173/app' })
+    assert.doesNotMatch(local?.index ?? '', /这个站点要先登录/)
+    assert.deepEqual(
+      (await service.listScopes())
+        .map((scope) => scope.scope)
+        .filter((scope) => scope.startsWith('site:')),
+      ['site:example.com']
+    )
+  })
+
+  test('a browser session off any site, a project without a workspace and a disabled switch get none', async () => {
+    assert.equal(await service.forRun({ space: 'browser' }), undefined)
+    assert.equal(await service.forRun({ space: 'project' }), undefined)
+    assert.equal(await service.forRun({ space: undefined, workspace: '/work/app' }), undefined)
     enabled = false
     try {
-      assert.equal(await service.forRun({ space: 'system' }, undefined), undefined)
+      assert.equal(await service.forRun({ space: 'system' }), undefined)
     } finally {
       enabled = true
     }
@@ -61,7 +79,11 @@ describe('memory service', () => {
 
   test('the settings page lists scopes and entries and can delete one', async () => {
     const scopes = await service.listScopes()
-    assert.deepEqual(scopes.map((scope) => scope.scope).sort(), ['project:/work/app', 'system'])
+    assert.deepEqual(scopes.map((scope) => scope.scope).sort(), [
+      'project:/work/app',
+      'site:example.com',
+      'system',
+    ])
 
     const [entry] = await service.listEntries('project:/work/app')
     assert.equal(entry?.content, note.content)
@@ -72,9 +94,9 @@ describe('memory service', () => {
 
   test('a stray file at the root does not hide the scopes', async () => {
     await writeFile(join(root, '.DS_Store'), 'finder')
-    assert.deepEqual(
-      (await service.listScopes()).map((scope) => scope.scope),
-      ['system']
-    )
+    assert.deepEqual((await service.listScopes()).map((scope) => scope.scope).sort(), [
+      'site:example.com',
+      'system',
+    ])
   })
 })

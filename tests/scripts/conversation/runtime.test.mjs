@@ -764,7 +764,7 @@ test('a memory the model saves in one run opens the next run of that project', a
       }
       yield { type: 'finish', reason: 'stop' }
     },
-    { memory: (sendRequest, workspace) => memory.forRun(sendRequest, workspace) }
+    { memory: (sendRequest, workspace) => memory.forRun({ space: sendRequest.space, workspace }) }
   )
   const port = f.runtime.resolve('session')
   const first = port.submit({}, { ...request(f.workspace), space: 'project' })
