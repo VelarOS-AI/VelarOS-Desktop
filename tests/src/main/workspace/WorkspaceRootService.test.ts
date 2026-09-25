@@ -26,6 +26,19 @@ async function createFixture(overrides: Partial<WorkspaceRootServiceOptions> = {
   }
 }
 
+test('the overview carries the browser site the session is on', async () => {
+  const site = { url: 'https://example.com/', workspaceRoot: '/sites/example.com' }
+  const fixture = await createFixture({
+    browserSite: (sessionId) => (sessionId === 'browser-member' ? site : null),
+  })
+  try {
+    assert.deepEqual(fixture.service.getOverview('browser-member').browserSiteContext, site)
+    assert.equal(fixture.service.getOverview('member').browserSiteContext, null)
+  } finally {
+    await fixture.close()
+  }
+})
+
 test('overview reads do not materialize scratch; execution creates only the selected member directory', async () => {
   const fixture = await createFixture()
   const { service, directories } = fixture

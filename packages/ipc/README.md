@@ -9,7 +9,7 @@ Desktop app IPC 的唯一契约包。
 - 定义 renderer IPC client 可见的 `RendererIpcApi`。
 - 定义产品聊天持久化消息外框、快照版本和时间线键；main 存储、镜像与 renderer 序列化共用。
 - 持有产品聊天协议（`protocol/`）：聊天请求、流事件信封、会话载荷、Hook 事件、执行模式归一化，以及主进程的流协议工具与渲染进程的流消费器（`ChatStreamConsumer`）。
-- 还留着几类尚未接回或待清理的领域数据形状（浏览器配方与站点产物、旧的项目命令输出与工具安装建议等）：浏览器接回当前 Platform、聊天展示按 ScriptAct 重做时重新定形或删除。
+- 还留着几类待清理的领域数据形状（旧的项目命令输出与工具安装建议等）：聊天展示按 ScriptAct 重做时重新定形或删除。
 
 ## Public Imports
 

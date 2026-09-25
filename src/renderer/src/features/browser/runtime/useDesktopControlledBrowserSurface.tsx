@@ -24,12 +24,11 @@ export function useDesktopControlledBrowserSurface({
     ({ onElementPicked, onRequestClose }: ControlledBrowserSurfaceRenderOptions) => (
       <DesktopControlledBrowserSurfaceView
         browserSurface={browserSurface}
-        sessionId={sessionId}
         onElementPicked={onElementPicked}
         onRequestClose={onRequestClose}
       />
     ),
-    [browserSurface, sessionId]
+    [browserSurface]
   )
 
   return {

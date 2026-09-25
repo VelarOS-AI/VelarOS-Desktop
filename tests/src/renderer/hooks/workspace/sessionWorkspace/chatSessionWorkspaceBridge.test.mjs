@@ -4,6 +4,7 @@ import { describe, test } from 'node:test'
 import { Result } from '@velaros-ai/core/result'
 
 import { syncBrowserWorkspaceForSelectedWorkspaceContext } from '../../../../../../src/renderer/src/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+import { persistSessionWorkspaceOverview } from '../../../../../../src/renderer/src/hooks/workspace/sessionWorkspace/sessionSync'
 
 const storage = new Map()
 Object.defineProperty(globalThis, 'window', {
@@ -79,6 +80,30 @@ void describe('syncBrowserWorkspaceForSelectedWorkspaceContext', () => {
 
     assert.equal(enteredUrl, 'https://example.com/initial')
     assert.equal(overview?.browserSiteContext?.url, 'https://example.com/initial')
+  })
+
+  void test('returns to the page the session last stood on after a restart', async () => {
+    persistSessionWorkspaceOverview('session-4', createOverview('https://docs.example.org/last'))
+    const emptyOverview = createOverview(null)
+    let enteredUrl = null
+
+    await syncBrowserWorkspaceForSelectedWorkspaceContext(
+      'session-4',
+      'https://example.com/initial',
+      {
+        desktop: { getDesktopSpaceOverview: async () => Result.ok(emptyOverview) },
+        project: { setActiveProjectRoot: async () => Result.ok(emptyOverview) },
+        system: { setSystemWorkspaceActive: async () => Result.ok(emptyOverview) },
+        browser: {
+          enterBrowserSite: async (_sessionId, url) => {
+            enteredUrl = url
+            return Result.ok(createOverview(url))
+          },
+        },
+      }
+    )
+
+    assert.equal(enteredUrl, 'https://docs.example.org/last')
   })
 
   void test('does not overwrite navigation when the live context cannot be read', async () => {

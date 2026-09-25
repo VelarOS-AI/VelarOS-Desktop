@@ -30,7 +30,6 @@ test('invalid Hook command reports a dotted nested field path', () => {
 
 function fixture(t: TestContext) {
   let current = true
-  let space: 'system' | 'browser' = 'system'
   const authorization = {
     assertCurrent: () => {
       if (!current) throw new Error('revoked')
@@ -85,7 +84,7 @@ function fixture(t: TestContext) {
       },
     },
     sessions: {
-      resolveHookSessionSpace: async () => space,
+      resolveHookSessionSpace: async () => 'system',
       handleLoadSessionTranscript: async () => {
         throw new Error('unused transcript')
       },
@@ -168,9 +167,6 @@ function fixture(t: TestContext) {
     delivery,
     revoke: () => {
       current = false
-    },
-    moveToDisconnectedSpace: () => {
-      space = 'browser'
     },
   }
 }
@@ -303,22 +299,6 @@ test('send uses real admission receipt and deduplicates repeated command ids', a
   assert.equal((await f.commands.sendTask(command, f.authorization)).accepted, true)
   assert.equal((await f.commands.sendTask(command, f.authorization)).accepted, true)
   assert.equal(f.calls.filter((call) => call.kind === IpcChannel.Chat_HookSendTask).length, 1)
-})
-
-test('a session that moves to a disconnected space while focusing cannot receive the task', async (t) => {
-  const f = fixture(t)
-  f.options.windows.focus = async () => {
-    f.moveToDisconnectedSpace()
-    return { window: f.window, surface: 'chat' }
-  }
-  await assert.rejects(
-    f.commands.sendTask(
-      { kind: 'send_task', sessionId: 'session', message: 'hello' },
-      f.authorization
-    ),
-    /SPACE_UNAVAILABLE/
-  )
-  assert.equal(f.calls.length, 0)
 })
 
 test('input and guidance use the injected current execution router', async (t) => {

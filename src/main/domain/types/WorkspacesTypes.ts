@@ -1,3 +1,5 @@
+import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
+
 /**
  * 成员会话的工作区状态：用户登记的项目根、当前活动根，以及成员固定的 scratch 目录。
  * 成员 scratch 目录由宿主注入，实际执行使用时才创建。
@@ -13,6 +15,8 @@ export interface WorkspaceSessionState {
 
 export interface WorkspaceRootServiceOptions {
   onSessionDeleted?: (sessionId: string) => void
+  /** 会话当前进的浏览器站点，放进空间概览；不给就一律没有站点。 */
+  browserSite?: (sessionId: string) => Nullable<BrowserSiteContext>
 
   directories: {
     sessionPath(sessionId: string): string

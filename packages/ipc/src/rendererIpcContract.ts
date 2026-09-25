@@ -33,9 +33,8 @@ import type {
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
 } from './protocol'
-import type { BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult } from './desktopBrowserContracts'
 import type { BrowserCaptureScreenshotOptions, BrowserNavigationHistoryRestore, BrowserPageNavigationOptions, BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserViewportOptions, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
-import type { BrowserRecipeDryRunSummary, BrowserRecipeSkeletonPreview, BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
+import type { BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   MemoryEntry,
@@ -302,7 +301,7 @@ export interface RendererIpcMethodTable {
   onConfigChangedExternally: (listener: (event: { key: 'chat' | 'system' }) => void) => () => void
   getBrowserWorkspaceArtifacts: (
     sessionId: string,
-    options?: { kind?: BrowserWorkspaceArtifactKind; limit?: number }
+    options?: { limit?: number }
   ) => Promise<Result<BrowserWorkspaceArtifactsOverview>>
   manageBrowserUserScripts: (
     sessionId: string,
@@ -312,24 +311,6 @@ export interface RendererIpcMethodTable {
     sessionId: string,
     request: Omit<DesktopBrowserWorkspaceFileRequest, 'sessionId'>
   ) => Promise<Result<ProjectReadFileResult>>
-  getBrowserRecipeSkeletonPreview: (
-    sessionId: string,
-    path: string
-  ) => Promise<Result<BrowserRecipeSkeletonPreview>>
-  /**
-   * 干跑一份 recipe skeleton（`dryRun=true` 预检，不执行页面动作、不写 run record）。
-   *
-   * 制品面板「干跑」按钮的落点。刻意是**结构化 IPC** 而不是往输入框塞一句提示词：
-   * UI 动作与执行器之间必须是编译期关系，否则工具改名之后没有任何门拦得住那段字符串。
-   */
-  dryRunBrowserRecipe: (
-    sessionId: string,
-    path: string
-  ) => Promise<Result<BrowserRecipeDryRunSummary>>
-  saveBrowserRecipeStepFromSelection: (
-    sessionId: string,
-    request: Omit<BrowserSaveRecipeStepRequest, 'sessionId'>
-  ) => Promise<Result<BrowserSaveRecipeStepResult>>
   attachBrowserPage: (
     sessionId: string,
     browserScopeId: LooseOptional<string>,
@@ -540,9 +521,6 @@ export interface RendererIpcApi {
     | 'getBrowserWorkspaceArtifacts'
     | 'manageBrowserUserScripts'
     | 'readBrowserWorkspaceFile'
-    | 'getBrowserRecipeSkeletonPreview'
-    | 'dryRunBrowserRecipe'
-    | 'saveBrowserRecipeStepFromSelection'
     | 'onBrowserViewportChanged'
     | 'enterBrowserSite'
     | 'leaveBrowserSite'

@@ -153,6 +153,8 @@ export class MainServices implements MainServicesApi {
       },
       // 聊天会话关停后不再有新命令，这时停掉全部后台进程。
       { name: '后台命令', dispose: () => this.services.shellHosts.dispose() },
+      // 同理，聊天会话关停后才释放浏览器运行时：外部浏览器随会话一起收。
+      { name: '浏览器运行时', dispose: () => this.services.browserService.close() },
       {
         name: '辅助模型任务',
         dispose: async () => {

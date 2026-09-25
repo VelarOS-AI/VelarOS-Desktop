@@ -19,10 +19,11 @@ import {
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 
 void describe('space runtime gate — product entries', () => {
-  void test('keeps the Platform-run spaces and drops the browser entry until it is connected', () => {
+  void test('offers every space once it runs on Platform', () => {
     assert.deepEqual(EnterableWorkspaceSpaces, [
       WorkspaceSpaceKind.System,
       WorkspaceSpaceKind.Project,
+      WorkspaceSpaceKind.Browser,
     ])
   })
 })
@@ -43,29 +44,5 @@ void describe('space runtime gate — existing data stays visible', () => {
     const groups = toSidebarFolderGroups([member], [folder])
 
     assert.equal(groups[0].members[0]?.runtimeGate, null)
-  })
-
-  void test('does not disable a healthy sibling workspace in the same folder', () => {
-    const browserMember = createSession({
-      id: 'browser-member',
-      folderId: 'mixed-folder',
-      space: WorkspaceSpaceKind.Browser,
-      createdAt: 10,
-    })
-    const systemMember = createSession({
-      id: 'system-member',
-      folderId: 'mixed-folder',
-      space: WorkspaceSpaceKind.System,
-      createdAt: 11,
-    })
-    const folder = {
-      ...createFolder({ id: 'mixed-folder', createdAt: 10 }),
-      memberSessionIds: [browserMember.id, systemMember.id],
-      activeMemberSessionId: systemMember.id,
-    }
-    const groups = toSidebarFolderGroups([browserMember, systemMember], [folder])
-
-    assert.equal(groups[0].members[0]?.runtimeGate?.reasonCode, 'not-connected')
-    assert.equal(groups[0].members[1]?.runtimeGate, null)
   })
 })

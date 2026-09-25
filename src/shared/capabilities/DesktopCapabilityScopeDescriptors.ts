@@ -73,10 +73,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     memoryScope: 'site-origin',
     agentWorkspaceContract:
       '当前是浏览器工作区：基于当前页面完成观察和操作。动作前读取实时页面状态，页面变化后重新确认关键结果。',
-    // 浏览器运行时接回当前 Platform 之前，新建入口不出现、send 被判 SPACE_UNAVAILABLE，而**已存在的
-    // 浏览器会话照旧可见可读**（见 EnterableWorkspaceSpaces 的「入口 ≠ 数据面」）。没有这道门，空间
-    // 照常建得出来却一个浏览器工具都没有——那才是真的 brick。
-    connected: false,
+    connected: true,
   },
 ]
 

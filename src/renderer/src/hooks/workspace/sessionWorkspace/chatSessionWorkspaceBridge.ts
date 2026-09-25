@@ -11,6 +11,7 @@ import type { SpaceBinding } from '@shared/capabilities/DesktopCapabilityScopeDe
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceSpaceBinding } from '@components/business/workspace/workspaceSpaceDescriptors'
 
+import { loadPersistedSessionWorkspace } from './persistedWorkspace'
 import { persistSessionWorkspaceOverview } from './sessionSync'
 
 const log = Log.tag('chat-session-workspace-bridge')
@@ -170,10 +171,12 @@ export async function syncBrowserWorkspaceForSelectedWorkspaceContext(
     return null
   }
 
+  // 主进程没有站点（冷启动、主进程重启）时回到上次停留的地址；browserSiteUrl 是会话创建时的
+  // 起始地址，只在没有持久化记录时用。水合那条路用的也是持久化的地址，两条路才不会互相覆盖。
+  const restoreUrl =
+    loadPersistedSessionWorkspace(sessionId).browserSiteUrl ?? normalizedBrowserSiteUrl
   try {
-    const overview = Result.unwrap(
-      await api.browser.enterBrowserSite(sessionId, normalizedBrowserSiteUrl)
-    )
+    const overview = Result.unwrap(await api.browser.enterBrowserSite(sessionId, restoreUrl))
     persistSessionWorkspaceOverview(sessionId, overview)
     return overview
   } catch (error) {

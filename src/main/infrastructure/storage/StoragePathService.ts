@@ -38,6 +38,7 @@ export interface StoragePathServiceApi {
   getSessionArchiveDir(sessionId: string): string
   getSessionScratchPath(sessionId: string): string
   getBrowserSiteWorkspacePath(url: string): string
+  getBrowserUserScriptsPath(): string
 }
 
 const EXECUTION_SPANS_LEDGER_DIR = 'execution-spans'
@@ -218,6 +219,15 @@ class StoragePathService implements StoragePathServiceApi {
       this.getRootDir(),
       StoragePaths.BROWSER_SITES_DIR,
       getBrowserWorkspaceDirectoryName(url)
+    )
+  }
+
+  /** 浏览器用户脚本的**全局**目录：索引与代码跨站点、跨会话共用。 */
+  public getBrowserUserScriptsPath(): string {
+    return join(
+      this.getRootDir(),
+      StoragePaths.BROWSER_SITES_DIR,
+      StoragePaths.BROWSER_USER_SCRIPTS_DIR
     )
   }
 }

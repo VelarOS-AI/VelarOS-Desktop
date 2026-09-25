@@ -42,9 +42,8 @@ import type {
   ExecutionProvideInputRequest,
   ExecutionResolveConfirmationRequest,
 } from './protocol'
-import type { BrowserSaveRecipeStepRequest, BrowserSaveRecipeStepResult } from './desktopBrowserContracts'
 import type { BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptMutationResult, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
-import type { BrowserRecipeDryRunSummary, BrowserRecipeSkeletonPreview, BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
+import type { BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   MemoryEntry,
@@ -113,7 +112,6 @@ import type {
   DesktopBrowserPageNavigationRequest,
   DesktopBrowserPagePresentationRequest,
   DesktopBrowserPageRuntimeRequest,
-  DesktopBrowserRecipeSkeletonPreviewRequest,
   DesktopBrowserScreenshotRequest,
   DesktopBrowserSiteChangedEvent,
   DesktopBrowserSiteRequest,
@@ -423,18 +421,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Browser_ReadWorkspaceFile]: IpcRequestContract<
     DesktopBrowserWorkspaceFileRequest,
     Result<ProjectReadFileResult>
-  >
-  [IpcChannel.Browser_GetRecipeSkeletonPreview]: IpcRequestContract<
-    DesktopBrowserRecipeSkeletonPreviewRequest,
-    Result<BrowserRecipeSkeletonPreview>
-  >
-  [IpcChannel.Browser_DryRunRecipe]: IpcRequestContract<
-    DesktopBrowserRecipeSkeletonPreviewRequest,
-    Result<BrowserRecipeDryRunSummary>
-  >
-  [IpcChannel.Browser_SaveRecipeStepFromSelection]: IpcRequestContract<
-    BrowserSaveRecipeStepRequest,
-    Result<BrowserSaveRecipeStepResult>
   >
   [IpcChannel.Browser_AttachPage]: IpcRequestContract<
     DesktopBrowserPagePresentationRequest,

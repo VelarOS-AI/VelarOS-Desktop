@@ -1,6 +1,5 @@
 import { lazy, type ReactElement, Suspense, useMemo } from 'react'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
-import { toNullable } from '@velaros-ai/core'
 
 import {
   useChatBrowserWorkspaceSurface,
@@ -17,21 +16,12 @@ const LazyBrowserElementPickerButton = lazy(async () =>
     default: module.BrowserElementPickerButton,
   }))
 )
-const LazyBrowserSaveRecipeStepButton = lazy(async () =>
-  import('./chrome/BrowserSaveRecipeStepButton').then((module) => ({
-    default: module.BrowserSaveRecipeStepButton,
-  }))
-)
 
 interface ChatBrowserStageEntryPointProps
   extends
-    Omit<
-      ChatBrowserStageSurfaceProps,
-      'browserSurface' | 'stageToolbarSlot' | 'stageCollapsibleActions'
-    >,
+    Omit<ChatBrowserStageSurfaceProps, 'browserSurface' | 'stageToolbarSlot'>,
     UseChatBrowserWorkspaceSurfaceOptions {
   forceBrowserLayoutActive?: boolean
-  browserElementSelection?: LooseOptional<BrowserElementSelection>
   onBrowserElementPicked: (selection: BrowserElementSelection) => void
 }
 
@@ -43,7 +33,6 @@ export function ChatBrowserStageEntryPoint({
   persistedBrowserNavigationHistoryIndex,
   persistedBrowserSiteUrls,
   forceBrowserLayoutActive = false,
-  browserElementSelection = null,
   onBrowserElementPicked,
   onScreenshotCaptured,
   isWorkspaceMutating,
@@ -76,15 +65,6 @@ export function ChatBrowserStageEntryPoint({
       />
     </Suspense>
   )
-  const stageCollapsibleActions = (
-    <Suspense fallback={null}>
-      <LazyBrowserSaveRecipeStepButton
-        sessionId={sessionId}
-        selection={toNullable(browserElementSelection)}
-        disabled={isWorkspaceMutating}
-      />
-    </Suspense>
-  )
 
   return (
     <ChatBrowserStageSurface
@@ -93,7 +73,6 @@ export function ChatBrowserStageEntryPoint({
       isWorkspaceMutating={isWorkspaceMutating}
       sessionId={sessionId}
       stageToolbarSlot={stageToolbarSlot}
-      stageCollapsibleActions={stageCollapsibleActions}
     />
   )
 }

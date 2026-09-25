@@ -886,6 +886,86 @@ test('Desktop host environment reaches every Platform frame next to the local cl
   assert.match(environment.localTime, / [A-Z][a-z]+day$/)
 })
 
+test('a browser session drives its page through velaros:browser and sees the page every frame', async (t) => {
+  const site = { url: 'https://example.com/', workspaceRoot: '/sites/example.com' }
+  const portCalls = []
+  const answers = {
+    isActive: () => true,
+    getContext: () => site,
+    getPageState: async () => ({
+      url: site.url,
+      title: 'Example',
+      loadState: 'loaded',
+      viewport: null,
+      lastNavigationError: null,
+    }),
+    listPageTargets: async () => ({ targets: [] }),
+    listPendingEvents: async () => ({ pending: [] }),
+  }
+  // 登录墙门控用对象展开包端口，替身得是普通对象
+  const port = Object.fromEntries(
+    Object.entries(answers).map(([method, answer]) => [
+      method,
+      (...args) => {
+        portCalls.push(method)
+        return answer(...args)
+      },
+    ])
+  )
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                "import {state} from 'velaros:browser';import {output} from 'velaros';output(await state());"
+              )
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      browser: (request) =>
+        request.space === 'browser'
+          ? { port: () => port, environment: () => ({ browser: 'https://example.com/「Example」' }) }
+          : undefined,
+    }
+  )
+  const run = f.runtime
+    .resolve('session')
+    .submit({}, { ...request(undefined, '看看页面'), space: 'browser' })
+  await run.accepted
+  await run.completed
+  assert(portCalls.includes('getPageState'), JSON.stringify(portCalls))
+  assert.equal(
+    JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.browser,
+    'https://example.com/「Example」'
+  )
+  const calls = f.events
+    .filter((event) => event.kind === 'conversation-script')
+    .flatMap((event) => event.payload.calls)
+  assert(
+    calls.some(
+      (call) =>
+        call.moduleId === 'velaros:browser' &&
+        call.operation === 'state' &&
+        call.status === 'succeeded'
+    ),
+    JSON.stringify(calls)
+  )
+
+  // 不是浏览器会话就不挂浏览器能力
+  const plain = f.runtime
+    .resolve('plain')
+    .submit({}, { ...request(undefined, '随便聊聊'), sessionId: 'plain' })
+  await plain.accepted
+  await plain.completed
+  assert.equal(JSON.parse(f.frames.at(-1).materials[0].text).partitions.runtime.environment.browser, undefined)
+})
+
 test('Desktop reads queued and retained input state from Platform archival identities', async (t) => {
   const ref = (id) => ({ sessionId: 'session', id })
   const f = await fixture(t, async function* () {}, {

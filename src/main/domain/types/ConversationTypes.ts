@@ -8,6 +8,7 @@ import type {
   ExecutionResolveConfirmationRequest,
 } from '@velaros/ipc/protocol'
 import type { VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
+import type { BrowserSpacePort } from '@velaros-ai/velaros/browser'
 import type { MemoryScopeApi, MemoryScopePort } from '@velaros-ai/velaros/memory'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
 import type { ChatSendRequest } from '@velaros/ipc'
@@ -38,6 +39,13 @@ export interface ConversationControlOptions {
   dataDir: string
   workspace?: string
 }
+/** 浏览器会话这一轮交给模型的浏览器。 */
+export interface ConversationBrowser {
+  /** 绑好会话的空间端口，取消信号是这一次调用的；登录墙门控由执行会话自己包。 */
+  port(signal: AbortSignal): BrowserSpacePort
+  /** 每帧交给模型的当前页面条目，和宿主环境条目放在一起。 */
+  environment(): Readonly<Record<string, string>>
+}
 /** 执行会话的模型、权限及取消边界。 */
 export interface ConversationWorkspaceOptions extends ConversationControlOptions {
   /** 没有项目根时 shell 的执行根：系统会话的系统工作区。 */
@@ -47,6 +55,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   environment?: () => Readonly<Record<string, string>>
   /** 这一轮的长期记忆作用域；不给就不接记忆。 */
   memory?: MemoryScopePort
+  /** 浏览器会话的浏览器；不给就不挂浏览器能力。 */
+  browser?: ConversationBrowser
   model: ConversationModel
   sandbox: boolean
   confirmationMode: 'standard-open' | 'never-ask' | 'ask-every-time'

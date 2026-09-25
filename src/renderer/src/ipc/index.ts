@@ -156,21 +156,6 @@ export const rendererIpc = {
         sessionId,
         request,
       }),
-    getBrowserRecipeSkeletonPreview: (sessionId, path) =>
-      invokeIpc(IpcChannel.Browser_GetRecipeSkeletonPreview, {
-        sessionId,
-        path,
-      }),
-    dryRunBrowserRecipe: (sessionId, path) =>
-      invokeIpc(IpcChannel.Browser_DryRunRecipe, {
-        sessionId,
-        path,
-      }),
-    saveBrowserRecipeStepFromSelection: (sessionId, request) =>
-      invokeIpc(IpcChannel.Browser_SaveRecipeStepFromSelection, {
-        sessionId,
-        ...request,
-      }),
     onBrowserViewportChanged: (listener) => onIpc(IpcChannel.Browser_ViewportChanged, listener),
     enterBrowserSite: (sessionId, url) =>
       invokeIpc(IpcChannel.Browser_EnterSite, { sessionId, url }),

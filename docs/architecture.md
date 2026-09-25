@@ -35,11 +35,11 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 空间描述的唯一来源是 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`：绑定形态、工具作用域、记忆作用域、每轮的空间契约，以及是否已接回当前 Platform（`connected`）。
 
-| 空间              | 绑定   | 说明                                                                                                                                         |
-| ----------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 系统（system）    | 无     | 处理本机事务；命令在会话的系统工作区里跑，舞台是只读文件查看器。                                                                             |
-| 项目（project）   | 项目根 | 在根内读写、运行命令；舞台是文件树 + 查看器（含 Office 预览）+ Git 状态。                                                                    |
-| 浏览器（browser） | 站点   | 浏览器运行时还没接回当前 Platform（`connected: false`）：新建入口隐藏、send 被拒、存量会话照常可读；界面统一看 `BrowserWorkspaceConnected`。 |
+| 空间              | 绑定   | 说明                                                                                                                                                    |
+| ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 系统（system）    | 无     | 处理本机事务；命令在会话的系统工作区里跑，舞台是只读文件查看器。                                                                                        |
+| 项目（project）   | 项目根 | 在根内读写、运行命令；舞台是文件树 + 查看器（含 Office 预览）+ Git 状态。                                                                               |
+| 浏览器（browser） | 站点   | 舞台是内嵌 webview（或外部 Chrome）；模型经 `velaros:browser`、`velaros:devtools`、`velaros:cdp` 操作界面上同一张页面，产物落在按站点分格的站点工作区。 |
 
 会话按 folder 组织：侧栏一行是一个对话（folder），folder 里每个成员会话对应一个工作区。
 
@@ -47,7 +47,7 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 分层与依赖方向由 `check:main-runtime-boundary` 检查：`bootstrap`（启动与对象图装配，`bootstrap/assembly/Composition.ts` 是组合根）、`application`（`runtime/` 执行协调、`state/` 状态与持久化所有者、`services/` 服务流程）、`domain`（`types/`、`rules/`，不依赖上层）、`adapters`（`ipc/`、`hooks/`、`windows/`）、`infrastructure`（`storage/`、`network/`、`process/`、`native/`）、`utils`（无状态纯函数）。
 
-主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
+主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
 
 ## IPC
 
@@ -73,7 +73,6 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 ## 当前状态
 
-- 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览。
-- 未接回：浏览器（`Browser_*` 通道仍在断开名单里）。
-- 已下线：定时任务、标记任务、检查点、改动撤回与对话回溯、外部 Agent、联网搜索、媒体生成、外部引擎、语音输入、资源插件、Mod 机制（以后只设计一个扩展入口）。
+- 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览、浏览器。
+- 已下线：定时任务、标记任务、检查点、改动撤回与对话回溯、外部 Agent、联网搜索、媒体生成、外部引擎、语音输入、资源插件、浏览器配方、Mod 机制（以后只设计一个扩展入口）。
 - 断开与接回的逐项记录、已知仍红的门：[platform-cutover.md](./platform-cutover.md)。

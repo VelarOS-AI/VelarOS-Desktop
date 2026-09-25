@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { BrowserRecipeDryRunSummary, BrowserRecipeSkeletonPreview, BrowserWorkspaceArtifactsOverview } from '@velaros/ipc'
+import type { BrowserWorkspaceArtifactsOverview } from '@velaros/ipc'
 import { AppError } from '@velaros-ai/core/error'
 import type { ProjectReadFileResult } from '@velaros/ipc'
 
@@ -21,9 +21,6 @@ interface UseBrowserWorkspaceArtifactsPanelResult {
   error: Nullable<string>
   refresh: () => Promise<void>
   loadFilePreview: (path: string) => Promise<Nullable<ProjectReadFileResult>>
-  loadRecipePreview: (path: string) => Promise<Nullable<BrowserRecipeSkeletonPreview>>
-  /** 干跑一份 recipe（IPC 直调执行器，不经模型）；失败时返回 null 并把原因写进 error。 */
-  dryRunRecipe: (path: string) => Promise<Nullable<BrowserRecipeDryRunSummary>>
   artifactsByKind: BrowserWorkspaceArtifactGroups
 }
 
@@ -66,17 +63,6 @@ export function useBrowserWorkspaceArtifactsPanel(
     [overview?.artifacts]
   )
 
-  const loadRecipePreview = useCallback(
-    async (path: string): Promise<Nullable<BrowserRecipeSkeletonPreview>> => {
-      const result = await rendererIpc.browser.getBrowserRecipeSkeletonPreview(
-        options.sessionId,
-        path
-      )
-      return result.ok ? result.data : null
-    },
-    [options.sessionId]
-  )
-
   const loadFilePreview = useCallback(
     async (path: string): Promise<Nullable<ProjectReadFileResult>> => {
       try {
@@ -99,33 +85,12 @@ export function useBrowserWorkspaceArtifactsPanel(
     [options.sessionId]
   )
 
-  const dryRunRecipe = useCallback(
-    async (path: string): Promise<Nullable<BrowserRecipeDryRunSummary>> => {
-      try {
-        const result = await rendererIpc.browser.dryRunBrowserRecipe(options.sessionId, path)
-        if (!result.ok) {
-          setError(result.error.message)
-          return null
-        }
-
-        setError(null)
-        return result.data
-      } catch (dryRunError) {
-        setError(AppError.getMessage(dryRunError))
-        return null
-      }
-    },
-    [options.sessionId]
-  )
-
   return {
     overview,
     isLoading,
     error,
     refresh,
     loadFilePreview,
-    loadRecipePreview,
-    dryRunRecipe,
     artifactsByKind,
   }
 }

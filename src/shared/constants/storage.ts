@@ -24,6 +24,11 @@ export const StoragePaths = {
    */
   BROWSER_SITES_DIR: 'browser-sites',
   /**
+   * 用户脚本不属于某一个站点：在 A 站导入、匹配 B 站的脚本要在 B 站被找到，所以住在站点工作区的
+   * 容器目录里（`browser-sites/_user-scripts`），跨站点、跨会话共用一份索引。
+   */
+  BROWSER_USER_SCRIPTS_DIR: '_user-scripts',
+  /**
    * 长期记忆库：一个作用域一个子目录，一条记忆一个 Markdown 文件，人可读、可手改。
    * 旧版记忆住在 `memory/`（`MEMORY.md` 加 `entries/`），留在原处、不迁移，所以新库另起一个目录。
    */

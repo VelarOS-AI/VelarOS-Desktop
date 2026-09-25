@@ -12,6 +12,8 @@ import { storagePathService } from './SharedResources'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
+import type { BrowserServiceApi } from '../../application/services/BrowserService'
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { createDesktopScriptRunner } from '../../infrastructure/process/ScriptRunner'
 import workerPath from '../../infrastructure/process/script-worker.ts?modulePath'
 const PlatformNames: Partial<Record<NodeJS.Platform, string>> = {
@@ -33,6 +35,7 @@ export function assembleConversation(deps: {
   velarHookRuntime: VelarHookRuntimeApi
   shellHosts: ShellHostRegistryApi
   memory: MemoryServiceApi
+  browser: Pick<BrowserServiceApi, 'conversation'>
 }) {
   const configuration = createConversationConfiguration({
     read: () => ({ chat: deps.configService.chatConfig, system: deps.configService.systemConfig }),
@@ -49,6 +52,11 @@ export function assembleConversation(deps: {
     shellRoot: (sessionId) => deps.workspaceRootService.getExecutionRootPath(sessionId),
     environment: () => hostEnvironment,
     memory: (request, workspace) => deps.memory.forRun(request, workspace),
+    // 只有浏览器空间的会话挂浏览器能力：受控页面只在浏览器空间的界面里显示。
+    browser: (request) =>
+      spaceRegistry.resolve(request.space)?.toolScope === 'browser'
+        ? deps.browser.conversation(request.sessionId)
+        : undefined,
     stream: (window, sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(
         new ChatStreamBridge({ window, sourceSessionId, onRecoveryFailure, recovery: streamRecoveryStore }),

@@ -10,6 +10,7 @@ import type { SessionSearchServiceApi } from '../../application/services/Session
 import type { HistoryServiceApi } from '../../application/services/HistoryService'
 import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecoveryStore'
 import type { WorkspaceRootServiceApi } from '@main/application/services/WorkspaceRootService'
+import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { CliServiceApi } from '../../application/services/CliService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
@@ -48,6 +49,8 @@ interface ServiceBundle {
   memoryService: MemoryServiceApi
   streamRecoveryStore: StreamRecoveryStoreApi
   workspaceRootService: WorkspaceRootServiceApi
+  /** 浏览器空间：站点上下文、受控页面与交给模型的浏览器能力。 */
+  browserService: BrowserServiceApi
   /** VelarOS Cloud 登录、授权、兑换与反馈。 */
   cloudAccountService: CloudAccountServiceApi
   /** 产品改进选择的订阅、同步与退出回执。 */

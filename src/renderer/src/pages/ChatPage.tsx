@@ -6,7 +6,7 @@
  */
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
-import { last, Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@components/chat/ChatWindow'
@@ -143,9 +143,6 @@ function ChatPage({
       onCloseBrowserStartPage?.()
     }
   }, [browserContext, browserStartPageActive, onCloseBrowserStartPage])
-  const lastBrowserElementSelection = toNullable(
-    last(composer.control.input.features?.browserElementSelections ?? [])
-  )
   const chatPaneVariant = isBrowserLayoutActive ? 'side' : 'default'
   const [requestedWorkspacePath, setRequestedWorkspacePath] = useState<Nullable<string>>(null)
   const [requestedWorkspaceRootPath, setRequestedWorkspaceRootPath] =
@@ -359,7 +356,6 @@ function ChatPage({
             }
             persistedBrowserSiteUrls={persistedWorkspace.browserSiteUrls}
             forceBrowserLayoutActive={isBrowserLayoutActive}
-            browserElementSelection={lastBrowserElementSelection}
             chatPane={workspaceChromeChatPane}
             fullChatPane={fullChatPane}
             chromeState={chromeState}

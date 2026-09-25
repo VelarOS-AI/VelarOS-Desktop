@@ -1,10 +1,30 @@
-import { createRuntime, createShellCapabilityModule } from '@velaros-ai/velaros'
+import {
+  createCapabilityModule,
+  createRuntime,
+  createShellCapabilityModule,
+} from '@velaros-ai/velaros'
+import {
+  browserOperations,
+  cdpOperations,
+  createBrowserLoginGate,
+  devtoolsOperations,
+  type BrowserOperationContext,
+} from '@velaros-ai/velaros/browser'
+import {
+  VelarBrowserModule,
+  VelarCdpModule,
+  VelarDevtoolsModule,
+} from '@velaros-ai/velaros/browser/contracts'
 import { projectCapabilityPorts } from '@velaros-ai/velaros/project'
 import { isBoolean, isNonBlankString, isPlainObject, isTrue } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { VelarosRuntime, VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
 import type { CodeRunnerApi } from '@velaros-ai/script'
-import type { ApprovalDecision, ToolConfirmationDecisionOptions } from '@velaros-ai/kernel'
+import type {
+  ApprovalDecision,
+  OperationContext,
+  ToolConfirmationDecisionOptions,
+} from '@velaros-ai/kernel'
 
 import type {
   ConversationWorkspaceHandle,
@@ -23,9 +43,15 @@ interface WorkspaceSessionApi {
 
 /**
  * 每轮都会用到的模块：合同直接附进运行说明，模型不必先 list / describe；没挂载的由 Platform 忽略。
- * 交互模块也常驻：向用户提问、给选项或表单是对话里的日常动作，现查用法会白跑几轮。
+ * 交互模块也常驻：向用户提问、给选项或表单是对话里的日常动作，现查用法会白跑几轮。浏览器会话里
+ * 浏览器模块常驻；开发者工具与 CDP 用得少，要用时再查。
  */
-const ResidentModules = ['velaros:project', 'velaros:shell', 'velaros:interaction']
+const ResidentModules = [
+  'velaros:project',
+  'velaros:shell',
+  'velaros:interaction',
+  'velaros:browser',
+]
 
 export class WorkspaceSession implements WorkspaceSessionApi {
   public constructor(
@@ -37,6 +63,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
    * 只在公开 ESM 入口装配当前 Platform，保留隔离执行器与模板的包内路径。
    * 命令借用应用共用的宿主：这一轮起的后台任务在运行结束后接着跑，关闭时不释放宿主。
    * 项目会话的 shell 在项目根里跑；系统会话没有项目根，shell 在它的系统工作区里跑，不挂项目模块。
+   * 浏览器会话另挂浏览器、开发者工具与 CDP 三件能力，操作的是界面上这个会话的受控页面。
    */
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
     options.signal.throwIfAborted()
@@ -93,12 +120,50 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           })
         )
       }
+      const browser = options.browser
+      if (browser) {
+        // 登录墙门控一轮一份：同一个站点这一轮最多问一次，问过之后批准还是拒绝都不再拦。
+        const gate = createBrowserLoginGate({
+          requestLoginCompletion: ({ message }) =>
+            decide(message, options.signal, { requireManualApproval: true }),
+        })
+        const mount = (call: OperationContext): BrowserOperationContext => ({
+          abortSignal: call.signal,
+          browser: gate.wrap(browser.port(call.signal)),
+          attachImage: (image) => call.attach({ type: 'image-data', ...image }),
+        })
+        const instanceId = options.sessionId
+        modules.push(
+          createCapabilityModule({
+            surface: VelarBrowserModule,
+            implementation: browserOperations,
+            instanceId,
+            context: mount,
+          }),
+          createCapabilityModule({
+            surface: VelarDevtoolsModule,
+            implementation: devtoolsOperations,
+            instanceId,
+            context: mount,
+          }),
+          createCapabilityModule({
+            surface: VelarCdpModule,
+            implementation: cdpOperations,
+            instanceId,
+            context: mount,
+          })
+        )
+      }
+      const hostEnvironment = options.environment
       runtime = await createRuntime({
         runner: this.runner,
         workspace: root,
         instructions: options.instructions,
         residentModules: ResidentModules,
-        environment: options.environment,
+        // 浏览器会话每帧带上当前页面，模型不用先查就知道用户把页面翻到了哪里。
+        environment: browser
+          ? () => ({ ...hostEnvironment?.(), ...browser.environment() })
+          : hostEnvironment,
         dataDir: options.dataDir,
         model: options.model,
         modules,

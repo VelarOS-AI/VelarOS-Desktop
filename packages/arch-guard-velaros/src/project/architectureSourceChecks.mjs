@@ -96,6 +96,8 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/application/services/AttachmentService.ts',
   // 项目侧栏的只读浏览：列目录、读预览。
   'src/main/application/services/ProjectFileBrowser.ts',
+  // 浏览器制品面板：Platform 列出的是解开符号链接后的路径，相对路径要按站点工作区根的真实路径算。
+  'src/main/application/services/BrowserService.ts',
   'src/main/application/state/StreamRecoveryStore.ts',
   'src/main/adapters/hooks/VelarHookEndpointStore.ts',
   'src/main/adapters/hooks/HookCaptureStore.ts',

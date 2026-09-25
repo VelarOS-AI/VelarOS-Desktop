@@ -41,7 +41,7 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
 
   constructor(private readonly options: WorkspaceRootServiceOptions) {}
 
-  /** 工作区概览由同一份会话绑定状态生成；浏览器断开期间没有站点上下文。 */
+  /** 工作区概览：项目根取自会话绑定状态，浏览器站点取自浏览器服务。 */
   public getOverview(sessionId: string): DesktopSpaceOverview {
     const state = this.ensureSessionState(sessionId)
     return {
@@ -53,7 +53,7 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
         source: 'project',
       })),
       activeProjectRoot: state.activeRoot,
-      browserSiteContext: null,
+      browserSiteContext: toNullable(this.options.browserSite?.(sessionId)),
     }
   }
 

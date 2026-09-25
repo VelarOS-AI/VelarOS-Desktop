@@ -1,0 +1,88 @@
+import { IpcChannel } from '@velaros/ipc'
+import { IpcEndpoint, type IpcAdapter, typedIpc } from './'
+import {
+  normalizeDesktopBrowserScreenshotRequest,
+  withResolvedDesktopSession,
+} from '../windows/native'
+import type { BrowserServiceApi } from '../../application/services/BrowserService'
+import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
+
+interface BrowserIpcOptions {
+  browser: BrowserServiceApi
+  roots: Pick<WorkspaceRootServiceApi, 'getOverview'>
+}
+
+/** 浏览器空间：受控页面、站点进出、站点工作区与用户脚本，以及站点、视口变化的通知。 */
+class BrowserIpc extends IpcEndpoint implements IpcAdapter {
+  constructor(private readonly options: BrowserIpcOptions) {
+    super()
+  }
+
+  protected registerHandlers(): void {
+    const { browser, roots } = this.options
+    this.handleResult(IpcChannel.Browser_AttachPage, (event, request) =>
+      browser.attachPage(withResolvedDesktopSession(event, request))
+    )
+    this.handleResult(IpcChannel.Browser_LaunchExternalPage, (event, request) =>
+      browser.launchExternalPage(withResolvedDesktopSession(event, request))
+    )
+    this.handleResult(IpcChannel.Browser_DetachPage, (event, request) =>
+      browser.detachPage(withResolvedDesktopSession(event, request))
+    )
+    this.handleResult(IpcChannel.Browser_NavigatePage, (event, request) =>
+      browser.navigatePage(withResolvedDesktopSession(event, request))
+    )
+    this.handleResult(IpcChannel.Browser_SetViewport, (event, request) =>
+      browser.setViewport(withResolvedDesktopSession(event, request))
+    )
+    this.handleResult(IpcChannel.Browser_CapturePageScreenshot, (event, request) =>
+      browser.captureScreenshot(normalizeDesktopBrowserScreenshotRequest(event, request))
+    )
+    this.handleResult(IpcChannel.Browser_EnterSite, (event, request) => {
+      const { sessionId, url } = withResolvedDesktopSession(event, request)
+      browser.enterSite(sessionId, url)
+      return roots.getOverview(sessionId)
+    })
+    this.handleResult(IpcChannel.Browser_LeaveSite, async (event, request) => {
+      const { sessionId } = withResolvedDesktopSession(event, request)
+      await browser.leaveSite(sessionId)
+      return roots.getOverview(sessionId)
+    })
+    this.handleResult(IpcChannel.Browser_GetWorkspaceArtifacts, (event, request) => {
+      const normalized = withResolvedDesktopSession(event, request)
+      return browser.listArtifacts(normalized.sessionId, normalized.limit)
+    })
+    this.handleResult(IpcChannel.Browser_ReadWorkspaceFile, (event, request) => {
+      const normalized = withResolvedDesktopSession(event, request)
+      return browser.readWorkspaceFile(normalized.sessionId, normalized.path, normalized.maxChars)
+    })
+    this.handleResult(IpcChannel.Browser_ManageUserScripts, (event, request) => {
+      const normalized = withResolvedDesktopSession(event, request)
+      return browser.manageUserScripts(normalized.sessionId, normalized.request)
+    })
+    // 站点变化一律经这里通知界面：界面、模型、页面自己导航，哪条路进出站点都一样。
+    this.onRelease(
+      browser.onSiteChanged((sessionId, navigationHistory) =>
+        typedIpc.renderer.broadcast(IpcChannel.Browser_SiteChanged, {
+          sessionId,
+          overview: roots.getOverview(sessionId),
+          navigationHistory,
+        })
+      )
+    )
+    this.onRelease(
+      browser.onViewportChanged((sessionId, viewport) =>
+        typedIpc.renderer.broadcast(IpcChannel.Browser_ViewportChanged, {
+          sessionId,
+          viewport,
+          changedAt: Date.now(),
+        })
+      )
+    )
+  }
+}
+
+/** 浏览器 IPC 由应用注册器统一安装和释放。 */
+export function createBrowserIpc(options: BrowserIpcOptions): IpcAdapter {
+  return new BrowserIpc(options)
+}

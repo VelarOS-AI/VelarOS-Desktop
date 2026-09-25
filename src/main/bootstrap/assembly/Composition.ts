@@ -3,7 +3,11 @@ import { cliService } from './cli'
 import { assembleConversation } from './ConversationAssembly'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import { createWorkspaceRootService } from './workspaces'
+import { assembleBrowser } from './browser'
 import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 
 import { createLocalFileSearch } from '@velaros-ai/velaros/files/local'
 import { AttachmentService } from '../../application/services/AttachmentService'
@@ -27,13 +31,16 @@ import type { DesktopActions, ServiceBundle } from './RuntimeTypes'
 /**
  * 按配置、宿主资源、聊天、Hook 的依赖顺序装配；启动与关闭由 MainServices 管理。
  *
- * 主聊天、文件与命令能力由当前 Platform 会话持有。旧 Mod 宿主、工具注册表、技能、记忆、
- * 浏览器运行时与项目 Mod 服务已断开，之后按领域逐一接到当前 Platform。
+ * 主聊天、文件、命令与浏览器能力由当前 Platform 会话持有；Desktop 只装配宿主一侧的资源。
  */
 class MainComposition {
   constructor(
     private readonly modelRuntime: ModelRuntimeCompositionApi,
     private readonly deploymentConfiguration: CloudDeployment,
+    private readonly sessionPermissions: Pick<
+      SessionPermissionServiceApi,
+      'registerBrowserHandler'
+    >,
     private readonly desktopActions: DesktopActions = {}
   ) {}
 
@@ -59,8 +66,21 @@ class MainComposition {
     })
     assembleFeedback(account.cloudAccountService)
 
+    // 浏览器运行时一个进程一份；空间概览里的站点上下文从它读。
+    const browserService = assembleBrowser({
+      configService,
+      sessionPermissions: this.sessionPermissions,
+    })
     const workspaceRootService = createWorkspaceRootService({
+      browserSite: (sessionId) => browserService.getSite(sessionId),
       onSessionDeleted: (sessionId) => {
+        // 会话删掉后它的页面没人看得到了：关掉页面、清掉站点；关不掉记日志，不拦删除。
+        browserService.leaveSite(sessionId).catch((error: unknown) =>
+          Log.tag('MainComposition').warn('删除会话时没能关掉它的浏览器页面', {
+            sessionId,
+            error: AppError.getMessage(error),
+          })
+        )
         velarHookRuntime.recordEvent({
           kind: 'session.deleted',
           source: 'velar',
@@ -90,6 +110,7 @@ class MainComposition {
       velarHookRuntime,
       shellHosts,
       memory: memoryService,
+      browser: browserService,
     })
 
     // 聊天门面（ChatService 与会话检视）。
@@ -133,6 +154,7 @@ class MainComposition {
       memoryService,
       streamRecoveryStore,
       workspaceRootService,
+      browserService,
       cloudAccountService: account.cloudAccountService,
       productAnalyticsConsent: account.productAnalyticsConsent,
       desktopUpdateService: assembleUpdates(account.cloudAccountService),

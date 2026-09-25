@@ -36,7 +36,7 @@ storage/chat/
 
 ### 空间关着不等于数据消失
 
-没接回的空间（目前是浏览器，描述里 `connected: false`）只挡新建和运行：入口列表取 `EnterableWorkspaceSpaces`，已存在的 folder 照常出现在侧栏与归档页，成员上带 `resolveClosedSpaceRuntimeGate` 的窄裁决供界面打徽标。理由：关门只该拒绝「跑」，磁盘上完好的会话不能在界面上变得既看不到也删不掉。回归测试：`tests/src/renderer/hooks/chat/spaceRuntimeGateVisibility.test.ts`。
+没接回的空间（描述里 `connected: false`，目前没有）只挡新建和运行：入口列表取 `EnterableWorkspaceSpaces`，已存在的 folder 照常出现在侧栏与归档页，成员上带 `resolveClosedSpaceRuntimeGate` 的窄裁决供界面打徽标。理由：关门只该拒绝「跑」，磁盘上完好的会话不能在界面上变得既看不到也删不掉。回归测试：`tests/src/renderer/hooks/chat/spaceRuntimeGateVisibility.test.ts`。
 
 ## 消息载荷
 

@@ -19,13 +19,15 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 | 长期记忆         | 已接回 | `MemoryService`：数据根下 `long-term-memory/`；项目会话按真实路径 `project:<路径>`，系统会话共用 `system`，浏览器会话不接                                                                                                                                                                                                                                                                                                                                                                                                       |
 | 路径打开与定位   | 已接回 | `WorkspaceIpc`（`System_OpenPath` / `System_RevealPath`），相对路径落在会话执行根                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Office 预览      | 内置   | `features/codeViewer/office`，纯渲染层；Office 工具入口等 Platform 有对应能力时再加                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 浏览器           | 未接回 | 见下                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| 浏览器           | 已接回 | `BrowserService` 持有进程唯一的 Electron 浏览器运行时，按会话登记站点；浏览器空间的会话每轮挂 `velaros:browser`（常驻）、`velaros:devtools`、`velaros:cdp`，操作界面上同一张受控页面；详见下                                                                                                                                                                                                                                                                                                                                    |
 
 ## 浏览器
 
-- 空间描述里 `connected: false`：新建入口隐藏、send 被拒、存量会话照常可读；界面统一看 `BrowserWorkspaceConnected`。
-- 16 条 `Browser_*` 通道登记在 `scripts/checks/ipcDisconnectedChannels.json`。它们没有主进程处理者，调用由 Electron 直接拒绝；`check:architecture` 的接线覆盖与 `check:ipc-risk` 的高危 schema 要求对名单内通道暂免。
-- 接回的顺序：主进程按 Platform 的 `velaros/browser` 接上处理者 → 通道移出名单（接上后 `check:architecture` 会提示）→ 浏览器描述的 `connected` 改成真。配方（recipe）那几条通道留不留，接回时再定。
+- 运行时一个进程一份（`bootstrap/assembly/browser.ts`），页面发起的权限请求经 `SessionPermissionService` 交给运行时，由模型或用户处理；一个网站有多个 Passkey 账号时弹对话框让用户选。
+- 站点上下文只在主进程内存里（`BrowserService`）：界面进站、模型 `open`、页面自己导航都改这里，改完经 `Browser_SiteChanged` 通知界面。应用重启后界面按持久化的最后地址重新进站。
+- 模型的空间端口按会话绑好，站点每次调用现读；登录墙门控一轮一份，命中时弹必须用户亲自裁决的确认卡；截图经 `attachImage` 交给模型。浏览器会话每帧的 `runtime.environment.browser` 是当前页面的地址、标题与待处理的弹窗、下载、权限请求。
+- 站点工作区按站点分格（`browser-sites/<站点>`，跨会话共用），截图、PDF、录屏、trace 都落在 Platform 定的 `artifacts/<类别>/` 下，制品面板按这几类列。用户脚本住在 `browser-sites/_user-scripts`，跨站点共用；模型建的一律先停用，页面就绪后注入命中的已启用脚本。
+- 外部浏览器模式由 Platform 自己找本机 Chrome 启动；界面只给起始地址，不给可执行文件与启动参数。
 
 ## 已下线
 
@@ -34,6 +36,7 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 - Mod 机制：官方功能全部内置。以后只设计一个扩展入口，现在不为它预留任何东西。
 - 资源插件与插件市场（LanceDB、whisper、ChatGPT 桥、CodeGraph、MarkItDown、Computer Use、Claude / Codex SDK），以及它们的打包与发布链路。
 - 技能（skill）体系。
+- 浏览器配方（recipe）：Platform 按 ADR 0011 删掉，由脚本时间线接替；Desktop 的配方预览、试跑与「保存为流程步骤」一并删除。
 - 定时任务、标记任务。
 - 检查点、改动撤回与对话回溯：消息上没有回溯入口，文件与对话都不回退。
 - 外部 Agent（ChatGPT 网页桥）、外部引擎（Claude Code / Codex）。
@@ -56,11 +59,11 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 - 正文按 `conversation-text` 通知整段下发，现在没有逐字揭示；起搏器每帧只放一个结构事件，预览快照比帧率快时会排队（见 [chat-stream-rendering.md](./chat-stream-rendering.md) 的约定）。
 - HTML 制品在当前主聊天里不会产生新块：宿主指令里没有 `<artifact>` 协议，正文通知直接写成普通文本块、不经协议解析器。渲染链还在，存量会话里的制品照常显示。
 - velar-hooks：`preview` 恒失败（`hookCommands.ts` 没把 `browserPreview` 接进装配）；Hook 事件账只在内存里，应用重启后 `wait` 会把之前跑过的会话判成 `never-ran`。
+- 重启后浏览器的前进后退历史恢复不了：webview 以 `about:blank` 起步，Electron 不许在加载过页面的 webContents 上恢复历史，Platform 的 `restoreNavigationHistory` 因此总是退回直接加载地址。
 
 ## 待办
 
 - 聊天展示按 ScriptAct 继续重做：正文的流式揭示、HTML 制品、控制台卡片，以及旧对话块（标记任务、定时任务提案、工具安装建议）的数据投影。
-- 浏览器接回。
 - 接入子任务（`velaros:agents`）时，给子任务的上下文状态补上剩余轮数、时间与调用预算；主线到点会封段续跑，不给这些数字。
 
 ## Platform 侧的共享合同

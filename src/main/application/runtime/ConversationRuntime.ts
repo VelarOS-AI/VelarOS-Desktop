@@ -45,6 +45,7 @@ import type {
 } from '@velaros/ipc/protocol'
 import type { CodeRunnerApi } from '@velaros-ai/script'
 import type {
+  ConversationBrowser,
   ConversationControlOptions,
   ConversationWorkspaceOptions,
   ActiveConversationRun,
@@ -91,6 +92,8 @@ interface ConversationRuntimeOptions {
   environment?(): Readonly<Record<string, string>>
   /** 这一轮接的长期记忆：会话所在作用域与开场索引；不给或返回 undefined 就不接记忆。 */
   memory?(request: ChatSendRequest, workspace?: string): Promise<ConversationMemory | undefined>
+  /** 浏览器会话这一轮交给模型的浏览器；不是浏览器会话返回 undefined。 */
+  browser?(request: ChatSendRequest): ConversationBrowser | undefined
   /** 注入空闲状态控制会话的资源所有者。 */
   control?(options: ConversationControlOptions): Promise<ConversationWorkspaceHandle>
   /** 注入执行会话的资源所有者。 */
@@ -487,6 +490,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         shellRoot,
         environment: this.options.environment,
         memory: memory?.scope,
+        browser: this.options.browser?.(request),
         instructions: buildHostInstructions({
           locale: request.locale,
           executionModes: request.executionModes,

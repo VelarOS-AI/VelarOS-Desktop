@@ -191,6 +191,7 @@ const services = new MainServices({
       return Promise.resolve()
     },
   },
+  browserService: { close: () => calls.push('browser') },
   velarHookHttpServer: { revokeAuthenticatedConnections: noop, stop: async () => {} },
   attachmentService: {
     close: async () => {
@@ -320,6 +321,7 @@ try {
     'cli-interrupt',
     'shell-hosts-interrupt',
     'shell-hosts',
+    'browser',
     'chat-write',
     'stream-recovery',
     'workspaces',

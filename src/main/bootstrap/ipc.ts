@@ -2,6 +2,7 @@ import { createAssistanceIpc } from '../adapters/ipc/AssistanceIpc'
 import { createHistoryIpc } from '../adapters/ipc/HistoryIpc'
 import { createAttachmentIpc } from '../adapters/ipc/AttachmentIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
+import { createBrowserIpc } from '../adapters/ipc/BrowserIpc'
 import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
 import { createBackgroundTasksIpc } from '../adapters/ipc/BackgroundTasksIpc'
 import { createMemoryIpc } from '../adapters/ipc/MemoryIpc'
@@ -34,6 +35,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       }),
       createAttachmentIpc(services.attachmentService),
       createWorkspaceIpc(services.workspaceRootService),
+      createBrowserIpc({ browser: services.browserService, roots: services.workspaceRootService }),
       createProjectFilesIpc({
         files: services.projectFileBrowser,
         git: services.projectGitStatusReader,
