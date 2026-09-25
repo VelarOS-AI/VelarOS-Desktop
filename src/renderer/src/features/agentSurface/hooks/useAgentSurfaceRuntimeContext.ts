@@ -35,8 +35,6 @@ type ChatRuntimePick = Pick<
   | 'isLoadingOlderMessages'
   | 'loadOlderMessages'
   | 'resolveConfirmation'
-  | 'buildRevertPlanForMessage'
-  | 'prepareRevert'
   | 'translateThinkingBlock'
   | 'dismissConversationCard'
 >

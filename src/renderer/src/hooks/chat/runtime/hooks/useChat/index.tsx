@@ -147,13 +147,7 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
     []
   )
 
-  const {
-    sendMessage,
-    resolveConfirmation,
-    stopStreaming,
-    buildRevertPlanForMessage,
-    prepareRevert,
-  } = useChatExecutionActions({
+  const { sendMessage, resolveConfirmation, stopStreaming } = useChatExecutionActions({
     locale,
     prepareSessionStreamStart,
     interruptActiveStream,
@@ -245,8 +239,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       resolveConfirmation,
       stopStreaming,
       translateThinkingBlock,
-      buildRevertPlanForMessage,
-      prepareRevert,
       dismissConversationCard,
       startNewChat: sessionActions.startNewChat,
       startNewFolder: sessionActions.startNewFolder,
@@ -283,11 +275,9 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       loadOlderMessages,
     }),
     [
-      buildRevertPlanForMessage,
       dismissConversationCard,
       isLoadingOlderMessages,
       loadOlderMessages,
-      prepareRevert,
       resolveConfirmation,
       sendMessage,
       sessionActions.addWorkspaceToFolder,

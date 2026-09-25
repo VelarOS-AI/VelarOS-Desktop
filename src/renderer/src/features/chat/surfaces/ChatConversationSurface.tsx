@@ -68,8 +68,6 @@ interface ChatConversationSurfaceProps {
   onResolveConfirmation?: ChatConversationPaneProps['onResolveConfirmation']
   onSubmitInput?: (answer: string) => void | Promise<void>
   onContinueGoal?: ChatConversationPaneProps['onContinueGoal']
-  onRewindToMessage?: ChatConversationPaneProps['onRewindToMessage']
-  getRewindPlan?: ChatConversationPaneProps['getRewindPlan']
   onTranslateThinkingBlock?: (request: {
     messageId: string
     blockIndex: number
@@ -109,8 +107,6 @@ export function ChatConversationSurface({
   onResolveConfirmation,
   onSubmitInput,
   onContinueGoal,
-  onRewindToMessage,
-  getRewindPlan,
   onTranslateThinkingBlock,
   onDismissConversationCard,
   onFollowLockedChange,
@@ -175,8 +171,6 @@ export function ChatConversationSurface({
       onResolveConfirmation={onResolveConfirmation}
       onSubmitInput={onSubmitInput}
       onContinueGoal={onContinueGoal}
-      onRewindToMessage={onRewindToMessage}
-      getRewindPlan={getRewindPlan}
       onTranslateThinkingBlock={onTranslateThinkingBlock}
       onDismissStickyDockItem={onDismissConversationCard}
       onFollowLockedChange={onFollowLockedChange}

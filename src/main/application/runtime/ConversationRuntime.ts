@@ -215,17 +215,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     )
   }
 
-  /** 撤回区间里（被撤回的第一条消息发出之后）建立、还没结束的目标作废。 */
-  private async cancelRevertedGoal(
-    session: ConversationWorkspaceHandle['session'],
-    since: number
-  ): Promise<void> {
-    const goal = await session.getGoal()
-    if (!goal || goal.createdAt < since) return
-    if (!['active', 'paused', 'blocked'].includes(goal.status)) return
-    await session.controlGoal({ baseRevision: goal.revision, action: 'cancel' })
-  }
-
   public subscribeNotesChanged(listener: (sessionId: string) => void): () => void {
     this.notebookListeners.add(listener)
     return () => this.notebookListeners.delete(listener)
@@ -503,12 +492,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       })
       signal.throwIfAborted()
       const session = run.handle.session
-      // 撤回的那几轮里建立的目标随撤回作废；撤回消息本身不作目标。
-      if (request.revert) await this.cancelRevertedGoal(session, request.revert.since)
       // 目标模式把这条消息交给 Platform 作目标：首帧读取目标之前写入，已有进行中的目标时保持原样。
       const submitOptions: { goal?: string } = {}
-      if (request.executionModes?.includes('goal') && !request.revert && input.text)
-        submitOptions.goal = input.text
+      if (request.executionModes?.includes('goal') && input.text) submitOptions.goal = input.text
       for await (const event of session.submit(input, signal, submitOptions)) {
         if (!admitted && event.type === 'input' && event.source === 'submit') {
           signal.throwIfAborted()

@@ -44,7 +44,6 @@ interface UseChatPageComposerSurfaceReturn {
   >['preflightDecisionMessages']
   continueGoal: (input: string) => Promise<boolean>
   queuedDrafts: QueuedComposerDraft[]
-  submitRevert: ReturnType<typeof useChatPageComposerDraftQueueSubmission>['submitRevert']
   resolvePreflightUserActionCard: (result: UserActionCardResult) => void
   submitAwaitingInput: (answer: string) => Promise<void>
   suggestions: ChatSuggestionsState & {
@@ -118,7 +117,6 @@ export function useChatPageComposerSurface(
     preflightDecisionMessages: wiring.preflightDecisionMessages,
     continueGoal: wiring.continueGoal,
     queuedDrafts: wiring.queuedDrafts,
-    submitRevert: wiring.submitRevert,
     resolvePreflightUserActionCard: wiring.resolvePreflightUserActionCard,
     submitAwaitingInput: wiring.submitAwaitingInput,
     suggestions: {

@@ -6,7 +6,7 @@
  *   └─ ChatConversationSurface（懒加载面板钩子见对应文件）
  *
  * ## 只读会话是**剥能力**，不是禁按钮（安全门口径）
- * `conversationReadOnly` 为真时，所有会写回会话的回调（确认、提交输入、继续目标、撤回、翻译、
+ * `conversationReadOnly` 为真时，所有会写回会话的回调（确认、提交输入、继续目标、翻译、
  * 关闭常驻卡、解决预检卡、选落地建议）一律经 `optionalWhen` 变成**不存在**，而不是传进去再 disable。
  * 判据：下游只要拿到回调就可能有路径调用它（键盘、程序化触发、mod 渲染档）；「没有这个能力」比
  * 「有但被禁用」少一整类绕过。加新的写类回调时照抄这个形状。
@@ -22,13 +22,8 @@ import type {
   UserActionCardResult,
 } from '@velaros/ipc/protocol'
 import { optionalWhen } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
-import type {
-  ChatConversationPaneProps,
-  ConversationRewindPlan,
-  ConversationView,
-} from '@velaros-ai/ui/conversation'
+import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import {
   ChatThinkingVisibilityProvider,
   ChatToolRenderCapabilitiesProvider,
@@ -39,10 +34,8 @@ import { type ChatComposerControl, ChatSurfaceComposer } from '@velaros-ai/ui/co
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
 import { ChatContextUsageIndicator } from '@components/chat/ChatContextUsageIndicator'
-import type { PreparedChatRevert } from '@hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionStopRevert'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useI18n } from '@/i18n'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
@@ -56,7 +49,6 @@ interface ChatSessionPaneComposerCapabilities {
   preflightUserActionCard?: LooseOptional<UserActionCard>
   continueGoal: (input: string) => unknown | Promise<unknown>
   resolvePreflightUserActionCard?: (result: UserActionCardResult) => void
-  submitRevert: (revert: PreparedChatRevert) => Promise<boolean>
   submitAwaitingInput: (answer: string) => void | Promise<void>
   suggestions: {
     landing: ChatSuggestionItem[]
@@ -67,14 +59,6 @@ interface ChatSessionPaneComposerCapabilities {
 interface ChatSessionPaneExecutionCapabilities {
   dismissConversationCard: (itemId: string) => void
   resolveConfirmation: (...args: ResolveConfirmationArgs) => void | Promise<void>
-  buildRevertPlanForMessage: (
-    messageId: string,
-    options?: { sessionId?: LooseOptional<string> }
-  ) => Nullable<ConversationRewindPlan>
-  prepareRevert: (
-    messageId: string,
-    options?: { sessionId?: LooseOptional<string> }
-  ) => PreparedChatRevert
   translateThinkingBlock: NonNullable<ChatConversationPaneProps['onTranslateThinkingBlock']>
 }
 
@@ -145,7 +129,6 @@ export function ChatSessionPaneSurface({
   onReviewFileChanges,
   onFollowLockedChange,
 }: ChatSessionPaneSurfaceProps): ReactElement {
-  const { t } = useI18n()
   const globalMessage = useGlobalMessage()
   const sideChatNavigatorHidden = useChatScrollNavigatorHidden(
     sideChatScrollNavigatorVisibilityStore
@@ -206,17 +189,6 @@ export function ChatSessionPaneSurface({
               capabilities.composer.submitAwaitingInput
             )}
             onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
-            // 回溯按钮在 Desktop 是撤回：记录不删，追加一条撤回消息接着跑。
-            onRewindToMessage={optionalWhen(!conversationReadOnly, async (messageId) => {
-              const revert = capabilities.execution.prepareRevert(messageId, { sessionId })
-              if (!(await capabilities.composer.submitRevert(revert)))
-                throw new AppError('VALIDATION', t('chat.revertNotSent'))
-            })}
-            // 绑住本 pane 正在渲染的 sessionId：裸传的话实现层会回落到「活跃会话」，
-            // 侧边栏 / 非活跃面板上算出来的就是别的会话的预览。
-            getRewindPlan={optionalWhen(!conversationReadOnly, (messageId) =>
-              capabilities.execution.buildRevertPlanForMessage(messageId, { sessionId })
-            )}
             onTranslateThinkingBlock={optionalWhen(
               !conversationReadOnly,
               capabilities.execution.translateThinkingBlock

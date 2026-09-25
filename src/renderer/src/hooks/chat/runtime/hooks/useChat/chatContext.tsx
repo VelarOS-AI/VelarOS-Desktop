@@ -7,7 +7,6 @@
 import { createContext } from 'react'
 import type { UserActionCardResult } from '@velaros/ipc/protocol'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
-import type { ConversationRewindPlan } from '@velaros-ai/ui/conversation'
 import type React from 'react'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
@@ -21,7 +20,6 @@ import type {
   ChatTraceEvent,
   ChatTurnContextSnapshot,
 } from '@hooks/chat/runtime/models/chatTypes'
-import type { PreparedChatRevert } from '@hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionStopRevert'
 import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
 
 import type { SidebarFolderGroup } from './chatSessionListItems.pure'
@@ -69,16 +67,6 @@ export interface UseChatReturn {
     blockIndex: number
     text: string
   }) => Promise<void>
-  /** 撤回确认框打开那一刻的预览；返回 null 表示这条消息不能作撤回点。 */
-  buildRevertPlanForMessage: (
-    messageId: string,
-    options?: { sessionId?: LooseOptional<string> }
-  ) => Nullable<ConversationRewindPlan>
-  /** 算出撤回消息（不删记录）；运行中或消息不在时抛错。 */
-  prepareRevert: (
-    messageId: string,
-    options?: { sessionId?: LooseOptional<string> }
-  ) => PreparedChatRevert
   startNewChat: (options?: StartNewChatOptions) => string
   startNewFolder: (options?: { readonly title?: string }) => string
   clearActiveSessionSelection: () => void
@@ -170,8 +158,6 @@ type ChatContextActionSlice = Pick<
   | 'resolveConfirmation'
   | 'stopStreaming'
   | 'translateThinkingBlock'
-  | 'buildRevertPlanForMessage'
-  | 'prepareRevert'
   | 'dismissConversationCard'
 >
 

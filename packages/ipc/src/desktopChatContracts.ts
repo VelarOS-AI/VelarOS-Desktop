@@ -38,14 +38,6 @@ export interface ChatSendRequest {
   space?: DesktopCapabilityScope
   /** 外部 Hook 的投递票据；main 接管本请求后才确认 send_task 已接受。 */
   hookSubmission?: ChatHookTaskSubmission
-  /** 非空 = 这是一条撤回消息。 */
-  revert?: ChatSendRevert
-}
-
-/** 撤回消息随请求带给主进程的信息。 */
-export interface ChatSendRevert {
-  /** 被撤回的第一条用户消息的发送时间（毫秒）：那之后建立的目标随撤回作废。 */
-  since: number
 }
 
 export interface ChatHookTaskSubmission {

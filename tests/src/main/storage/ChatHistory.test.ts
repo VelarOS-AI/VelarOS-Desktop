@@ -148,7 +148,7 @@ test('partial saves preserve the unseen prefix and an empty snapshot never wipes
       ...initial.timelines[0].messages.slice(0, 160),
       ...tail,
     ])
-    // 撤回不删记录，时间线没有缩短的路径：一份空快照不能覆盖掉已经存下的消息。
+    // 时间线没有缩短的路径：一份空快照不能覆盖掉已经存下的消息。
     assert.deepEqual(f.state.saveSessionSync('session', snapshot(0)), {
       status: 'not-committed',
       reason: 'not-applied',

@@ -21,7 +21,6 @@ import {
   isChatInteractionRunActive,
   resolveChatInteractionState,
 } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import type { PreparedChatRevert } from '@hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionStopRevert'
 import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
@@ -46,8 +45,6 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   preflightUserActionCard: Nullable<UserActionCard>
   preflightDecisionMessages: ChatMessage[]
   continueGoal: (input: string) => Promise<boolean>
-  /** 追加一条撤回消息并接着跑；没发出去（没登录、会话已切走）时返回 false。 */
-  submitRevert: (revert: PreparedChatRevert) => Promise<boolean>
   resolvePreflightUserActionCard: (result: UserActionCardResult) => void
   returnQueuedComposerDraftToInput: (id: string) => void
   submitAwaitingInput: (answer: string) => Promise<void>
@@ -213,19 +210,6 @@ export function useChatPageComposerDraftQueueSubmission({
     }
   })
 
-  const submitRevert = useMemoizedFn((revert: PreparedChatRevert): Promise<boolean> =>
-    submitAuthenticatedComposerDraft({
-      input: revert.text,
-      files: [],
-      browserElementSelections: [],
-      virtualPasteReferences: [],
-      thinkingDepth: draft.thinkingDepth,
-      goalMode: draft.goalMode,
-      planMode: draft.planMode,
-      revertOf: revert.revertOf,
-    })
-  )
-
   const submitQueuedComposerDraft = useMemoizedFn((item: QueuedComposerDraft): Promise<boolean> =>
     submitAuthenticatedComposerDraft({
       input: item.value,
@@ -299,7 +283,6 @@ export function useChatPageComposerDraftQueueSubmission({
     preflightUserActionCard,
     preflightDecisionMessages,
     continueGoal,
-    submitRevert,
     resolvePreflightUserActionCard: (result) => {
       goalModePreflight.resolveGoalModePreflightCard(result)
     },

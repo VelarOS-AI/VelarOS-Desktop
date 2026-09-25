@@ -2,7 +2,6 @@ import type { AppLocale, ReasoningLevel } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/velaros/browser/contracts'
 import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/core'
 
-import type { ProductConversationRevert } from '@shared/conversation/ProductConversation'
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
 import {
@@ -25,8 +24,6 @@ interface SubmitComposerDraftInput {
   goalMode: boolean
   planMode: boolean
   virtualPasteReferences: readonly ChatVirtualPasteReference[]
-  /** 非空 = 撤回消息：正文由宿主生成，不走目标模式的预检。 */
-  revertOf?: ProductConversationRevert
 }
 
 interface UseChatComposerSubmissionOptions {
@@ -156,7 +153,6 @@ export function createChatComposerSubmission({
     goalMode,
     planMode,
     virtualPasteReferences,
-    revertOf,
   }: SubmitComposerDraftInput): Promise<boolean> => {
     if (!isCurrentSession()) return false
     const violation = getChatComposerDraftLimitViolation({
@@ -198,7 +194,6 @@ export function createChatComposerSubmission({
       planMode,
       isGuidance,
     }
-    if (revertOf) submission.revertOf = revertOf
     if (
       isBlank(submission.displayText) &&
       isEmpty(submission.attachments) &&
@@ -209,13 +204,11 @@ export function createChatComposerSubmission({
     const canProceed = await validateBeforeSend()
     if (!canProceed || !isCurrentSession()) return false
 
-    // 撤回消息的正文是宿主写的，不拿它去问「要不要开目标模式」。
-    const resolvedOptions = revertOf
-      ? { goalMode, planMode }
-      : ((await resolveComposerOptionsBeforeSend?.({ input, goalMode, planMode })) ?? {
-          goalMode,
-          planMode,
-        })
+    const resolvedOptions = (await resolveComposerOptionsBeforeSend?.({
+      input,
+      goalMode,
+      planMode,
+    })) ?? { goalMode, planMode }
 
     if (!isCurrentSession()) return false
     clearPreflightNotice()
