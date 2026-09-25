@@ -24,7 +24,7 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 ## 浏览器
 
 - 运行时一个进程一份（`bootstrap/assembly/browser.ts`），页面发起的权限请求经 `SessionPermissionService` 交给运行时，由模型或用户处理；一个网站有多个 Passkey 账号时弹对话框让用户选。
-- 站点上下文只在主进程内存里（`BrowserService`）：界面进站、模型 `open`、页面自己导航都改这里，改完经 `Browser_SiteChanged` 通知界面。应用重启后界面按持久化的最后地址重新进站。
+- 站点上下文只在主进程内存里（`BrowserService`）：界面进站、模型 `open`、页面自己导航都改这里，改完经 `Browser_SiteChanged` 通知界面。应用重启后界面按持久化的最后地址重新进站，并把存下的前进后退历史随挂接交给运行时恢复；Electron 只在没加载过页面的 webContents 上恢复历史，所以占位 webview 挂上时不加载 `about:blank`（`WindowManager` 的 `will-attach-webview`）。外部浏览器模式每次用新的临时配置目录，不恢复历史。
 - 模型的空间端口按会话绑好，站点每次调用现读；登录墙门控一轮一份，命中时弹必须用户亲自裁决的确认卡；截图经 `attachImage` 交给模型。浏览器会话每帧的 `runtime.environment.browser` 是当前页面的地址、标题与待处理的弹窗、下载、权限请求。
 - 站点工作区按站点分格（`browser-sites/<站点>`，跨会话共用），截图、PDF、录屏、trace 都落在 Platform 定的 `artifacts/<类别>/` 下，制品面板按这几类列。用户脚本住在 `browser-sites/_user-scripts`，跨站点共用；模型建的一律先停用，页面就绪后注入命中的已启用脚本。
 - 外部浏览器模式由 Platform 自己找本机 Chrome 启动；界面只给起始地址，不给可执行文件与启动参数。
@@ -60,7 +60,6 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 - 正文按 `conversation-text` 通知整段下发，现在没有逐字揭示；起搏器每帧只放一个结构事件，预览快照比帧率快时会排队（见 [chat-stream-rendering.md](./chat-stream-rendering.md) 的约定）。
 - HTML 制品在当前主聊天里不会产生新块：宿主指令里没有 `<artifact>` 协议，正文通知直接写成普通文本块、不经协议解析器。渲染链还在，存量会话里的制品照常显示。
 - velar-hooks：Hook 事件账只在内存里，应用重启后 `wait` 会把之前跑过的会话判成 `never-ran`。
-- 重启后浏览器的前进后退历史还恢复不了：Electron 只许在没加载过页面的 webContents 上恢复历史，Desktop 已让占位 webview 不再加载 `about:blank`；剩下 Platform 的 `restoreNavigationHistory` 只认占位地址，见到没加载过页面的空地址就跳过恢复，这一处待改。
 
 ## 待办
 
