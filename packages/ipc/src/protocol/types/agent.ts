@@ -31,9 +31,6 @@ export interface DebugModelMessage {
  */
 export type ExecutionModeId = 'goal' | 'plan'
 
-/** Opaque product surface id. */
-export type AgentSurfaceId = string
-
 export interface PromptSegmentTrace {
   id: string
   label?: string
