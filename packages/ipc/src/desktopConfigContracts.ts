@@ -90,28 +90,7 @@ export interface DesktopBrowserConfig {
   automationMode: BrowserAutomationMode
 }
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
-export type SystemNotificationSource = 'tool' | 'execution' | 'background-execution'
-export type SystemNotificationUrgency = 'normal' | 'attention'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
-export type SystemNotificationSuppressedReason =
-  | 'disabled'
-  | 'app-focused'
-  | 'unsupported'
-  | 'permission-denied'
-  | 'invalid-request'
-  | 'send-failed'
-export interface SystemNotificationRequest {
-  title: string
-  body?: LooseOptional<string>
-  source: SystemNotificationSource
-  urgency?: SystemNotificationUrgency
-  focusMainWindowOnClick?: boolean
-}
-export interface SystemNotificationResult {
-  sent: boolean
-  suppressedReason: Nullable<SystemNotificationSuppressedReason>
-  message: string
-}
 export interface SystemAdvancedRuntimeConfig {
   maxConcurrentSubAgents: number
   productAnalyticsEnabled: boolean

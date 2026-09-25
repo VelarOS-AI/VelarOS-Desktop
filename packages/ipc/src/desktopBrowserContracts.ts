@@ -3,7 +3,6 @@
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserElementSelection,
-  BrowserElementSelectionStep,
   BrowserNavigationHistoryRestore,
   BrowserPageNavigationOptions,
   BrowserSiteContext,
@@ -156,18 +155,6 @@ export interface DesktopBrowserWorkspaceFileRequest extends DesktopSessionReques
 
 export interface DesktopBrowserRecipeSkeletonPreviewRequest extends DesktopSessionRequest {
   path: string
-}
-
-export interface DesktopBrowserSaveRecipeStepRequest extends DesktopSessionRequest {
-  selection: BrowserElementSelection
-  stepKind?: BrowserRecipeSkeletonStepKind
-  recipePath?: string
-}
-
-export interface DesktopBrowserSaveRecipeStepResult {
-  recipePath: string
-  stepId: string
-  stepCount: number
 }
 
 export interface DesktopBrowserPagePresentationRequest extends DesktopBrowserPageRuntimeRequest {

@@ -1,9 +1,6 @@
-import { isArray, isPresent, isString } from '@velaros-ai/core'
+import { isPresent, isString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { isBlank } from '@velaros-ai/core/utils/string'
 
-import type { RunProfileId, RunProfileSelectionId, ToolSurfaceProfileId } from '../types'
-import type { ChatPromptFeatureId } from '../types/agent'
 import type { ReasoningLevel, ThinkingDepth } from '../types/team'
 
 interface TypedEnumAsserts<T extends string> {
@@ -47,39 +44,6 @@ const ThinkingDepthValues = ['fast', 'balanced', 'deep'] as const satisfies read
 const thinkingDepthField = createTypedEnumAsserts(ThinkingDepthValues, 'thinkingDepth')
 
 const ReasoningLevelValues = ['off', 'low', 'medium', 'high', 'ultra'] as const satisfies readonly ReasoningLevel[]
-const reasoningLevelField = createTypedEnumAsserts(ReasoningLevelValues, 'reasoningLevel')
-
-/** 把 Composer 的 5 档思考力度映射到团队 3 档 ThinkingDepth（用于 prompt 段/编码追踪等既有运行时消费方）。 */
-function reasoningLevelToThinkingDepth(level?: LooseOptional<ReasoningLevel>): ThinkingDepth {
-  switch (level) {
-    case 'off':
-    case 'low':
-      return 'fast'
-    case 'high':
-    case 'ultra':
-      return 'deep'
-    default:
-      return 'balanced'
-  }
-}
-
-const RunProfileIdValues = ['compact', 'balanced', 'expanded'] as const satisfies readonly RunProfileId[]
-const runProfileIdField = createTypedEnumAsserts(RunProfileIdValues, 'runProfile')
-
-const RunProfileSelectionIdValues = [
-  'auto',
-  ...RunProfileIdValues,
-] as const satisfies readonly RunProfileSelectionId[]
-const runProfileSelectionIdField = createTypedEnumAsserts(
-  RunProfileSelectionIdValues,
-  'runProfile'
-)
-
-const ToolSurfaceProfileIdValues = ['preset', 'guided', 'direct', 'expert'] as const satisfies readonly ToolSurfaceProfileId[]
-const toolSurfaceProfileIdField = createTypedEnumAsserts(
-  ToolSurfaceProfileIdValues,
-  'toolSurfaceProfile'
-)
 
 const {
   is: isThinkingDepth,
@@ -88,83 +52,14 @@ const {
   resolve: resolveThinkingDepth,
 } = thinkingDepthField
 
-const {
-  is: isReasoningLevel,
-  assert: assertReasoningLevel,
-  parseOptional: parseOptionalReasoningLevel,
-  resolve: resolveReasoningLevel,
-} = reasoningLevelField
-
-const {
-  is: isRunProfileId,
-  assert: assertRunProfileId,
-  parseOptional: parseOptionalRunProfileId,
-  resolve: resolveRunProfileId,
-} = runProfileIdField
-
-const {
-  is: isRunProfileSelectionId,
-  assert: assertRunProfileSelectionId,
-  parseOptional: parseOptionalRunProfileSelectionId,
-  resolve: resolveRunProfileSelectionId,
-} = runProfileSelectionIdField
-
-const {
-  is: isToolSurfaceProfileId,
-  assert: assertToolSurfaceProfileId,
-  parseOptional: parseOptionalToolSurfaceProfileId,
-  resolve: resolveToolSurfaceProfileId,
-} = toolSurfaceProfileIdField
-
-/** 校验 prompt feature 数组元素为非空字符串；未知 id 由上层 feature manifest 再过滤。 */
-function assertChatPromptFeatureIds(
-  value: unknown,
-  field = 'promptFeatures'
-): ChatPromptFeatureId[] {
-  if (!isPresent(value)) return []
-
-  if (!isArray(value)) {
-    throw new AppError('VALIDATION', `无效的 ${field}：必须是数组`)
-  }
-
-  return value.map((entry, index) => {
-    if (!isString(entry) || isBlank(entry)) {
-      throw new AppError('VALIDATION', `无效的 ${field}[${index}]：${String(entry)}`)
-    }
-
-    return entry as ChatPromptFeatureId
-  })
-}
-
 export {
-  assertChatPromptFeatureIds,
-  assertReasoningLevel,
-  assertRunProfileId,
-  assertRunProfileSelectionId,
   assertThinkingDepth,
-  assertToolSurfaceProfileId,
   createTypedEnumAsserts,
-  isReasoningLevel,
-  isRunProfileId,
-  isRunProfileSelectionId,
   isThinkingDepth,
-  isToolSurfaceProfileId,
-  parseOptionalReasoningLevel,
-  parseOptionalRunProfileId,
-  parseOptionalRunProfileSelectionId,
   parseOptionalThinkingDepth,
-  parseOptionalToolSurfaceProfileId,
-  reasoningLevelToThinkingDepth,
   ReasoningLevelValues,
-  resolveReasoningLevel,
-  resolveRunProfileId,
-  resolveRunProfileSelectionId,
   resolveThinkingDepth,
-  resolveToolSurfaceProfileId,
-  RunProfileIdValues,
-  RunProfileSelectionIdValues,
   ThinkingDepthValues,
-  ToolSurfaceProfileIdValues,
 }
 
 export type { TypedEnumAsserts }

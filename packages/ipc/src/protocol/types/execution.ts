@@ -1,4 +1,3 @@
-import type { ConfirmationRequestDetail } from './agent'
 import type {
   AgentDelegationContract,
   AgentRoleExpectedOutputKind,
@@ -24,21 +23,6 @@ export type ExecutionTaskStatus =
   | 'aborted'
   | 'completed'
   | 'failed'
-
-export interface ExecutionInputRequest {
-  question: string
-  askedAt: number
-}
-
-export interface ExecutionConfirmationRequest {
-  /** 当前卡的身份；回复必须携带，不能用 execution/session 身份替代。 */
-  confirmationId?: string
-  message: string
-  askedAt: number
-  userActionCards?: UserActionCard[]
-  /** 结构化信封；缺席时消费方按 `message` 散文兜底。 */
-  detail?: ConfirmationRequestDetail
-}
 
 export interface ExecutionProvideInputRequest {
   sessionId: string
@@ -85,18 +69,10 @@ export interface ExecutionAbortSubAgentWorkerRequest {
   reason?: LooseOptional<string>
 }
 
-export interface ExecutionAbortSubAgentWorkerResult {
-  aborted: boolean
-}
-
 export interface ExecutionRelaySubAgentGuidanceRequest {
   sessionId: string
   threadId: string
   message: string
-}
-
-export interface ExecutionRelaySubAgentGuidanceResult {
-  relayed: boolean
 }
 
 export type ExecutionTaskPlanStepStatus =
@@ -241,21 +217,3 @@ export interface ExecutionTaskRecord {
   error: Nullable<string>
 }
 
-export interface ExecutionRecord {
-  id: string
-  sourceSessionId: string
-  status: ExecutionStatus
-  summary: string
-  resourceId: Nullable<string>
-  createdAt: number
-  updatedAt: number
-  roleId: Nullable<AgentRoleId>
-  roleLabel: Nullable<string>
-  roleDescription: Nullable<string>
-  awaitingConfirmation: Nullable<ExecutionConfirmationRequest>
-  awaitingInput: Nullable<ExecutionInputRequest>
-  error: Nullable<string>
-  currentTaskId: string
-  tasks: ExecutionTaskRecord[]
-  events: ExecutionEventRecord[]
-}

@@ -1,7 +1,5 @@
 /** Desktop Project 空间 IPC contracts. */
 
-import type { AppLocale } from './protocol'
-
 import type { DesktopSessionRequest, DesktopSpaceOverview } from './desktopSpaceContracts'
 
 /**
@@ -168,9 +166,4 @@ export interface DesktopProjectRootMutationRequest extends DesktopSessionRequest
   path: string
   scope?: DesktopProjectRootScope
   activate?: boolean
-}
-
-export interface ProjectGitRemoteActionOptions {
-  githubToken?: string
-  privateKeyPath?: string
 }

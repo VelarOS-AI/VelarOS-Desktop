@@ -3,11 +3,7 @@ import type { SerializedError } from '@velaros-ai/core/error'
 import type { ContextUsageEstimate } from './contextUsage'
 
 import type {
-  AgentDeveloperContext,
-  AgentSurfaceId,
-  ChatPromptFeatureId,
   DebugModelMessage,
-  ExecutionModeId,
   StreamAssistantGeneratedFilePayload,
   StreamAssistantRawPayload,
   StreamToolResultEffects,
@@ -29,30 +25,24 @@ import type {
   ExecutionTaskExecutionAdvice,
   ExecutionTaskRecord,
 } from './execution'
-import type { RunProfileSelectionId } from './runProfile'
-import type { SessionLineageContext } from './storage'
 import type { AgentRoleId, AppLocale } from './system'
-import type { ReasoningLevel, ThinkingDepth } from './team'
+import type { ThinkingDepth } from './team'
 import type {
   CapabilityAutoApprovalNoticeBlock,
   CapabilityScopeId,
   ToolCategoryId,
-  ToolSurfaceProfileId,
   UserActionCardBlock,
 } from './tool'
-import type { ChatMessageTurnContext, ContextDeltaReceipt } from './turnContext'
 
 export * from './agent'
 export * from './chatRuntime'
 export * from './contextUsage'
 export * from './execution'
 export * from './runProfile'
-export * from './storage'
 export * from './subAgentTask'
 export * from './system'
 export * from './team'
 export * from './tool'
-export * from './turnContext'
 
 // ─── 消息内容块 ───────────────────────────────────────────────────────────────
 
@@ -275,8 +265,6 @@ export interface ChatMessage {
   /** 结构化内容块列表；纯文本时 blocks 只有一个 TextBlock */
   blocks: ContentBlock[]
   attachments?: ChatAttachmentMeta[]
-  /** 发送时冻结的环境回合上下文（receipt + 气泡 chips）；仅用户消息。 */
-  turnContext?: ChatMessageTurnContext
   serialized?: SerializedMessage
   /** 用户原始 serialized payload 已移到隐藏的宿主资源文件中 */
   serializedStoredExternally?: boolean
@@ -389,22 +377,6 @@ export interface ChatTranslateThinkingResponse {
   text: string
 }
 
-export interface ChatSummarizeForHandoffRequest {
-  sessionId: string
-  /** 供续跑简报总结的对话正文（调用方已做裁剪/序列化）。 */
-  transcript: string
-  /** 会话的资源范围提示（本地根路径 / 远端 URL 等），供简报点明落点。 */
-  scopeHint?: string
-  locale: AppLocale
-  provider?: string
-  model?: string
-  thinkingDepth?: ThinkingDepth
-}
-
-export interface ChatSummarizeForHandoffResponse {
-  brief: string
-}
-
 export type ChatSuggestionPhase = 'new-session' | 'next-turn'
 
 export interface ChatSuggestionItem {
@@ -439,14 +411,6 @@ export interface ChatGenerateSuggestionsResponse {
 // 手动压缩功能已移除(2026-07-18 用户裁决:压缩由内部看门自治);旧落盘数据里的 'manual'
 // 在恢复时归一为 'auto'。
 export type ChatContextCompactionTrigger = 'auto'
-
-export interface ChatSendContextView {
-  viewId: string
-  messages: DebugModelMessage[]
-  coveredMessageCount: number
-  sourceLastMessageId: Nullable<string>
-  sourceLastMessageTimestamp: Nullable<number>
-}
 
 export type ChatContextOSSourceKind = string
 
@@ -517,204 +481,6 @@ export interface ChatContextRetrievalHandle {
   metadata?: Record<string, unknown>
 }
 
-export interface ChatContextRetrievePayloadRequest {
-  sessionId: string
-  handleId: string
-  jsonPath?: LooseOptional<string>
-  /**
-   * 续读起点（0 起）：jsonPath 命中数组时是**条目**下标，其余情况是正文**字符**下标；
-   * 两条路径都在返回的 metadata 里回带 `nextOffset`，模型按同一个字段推进。
-   */
-  offset?: LooseOptional<number>
-  retrievalScopeId?: LooseOptional<string>
-  sessionLineage?: LooseOptional<SessionLineageContext>
-  reason?: LooseOptional<string>
-  maxChars?: LooseOptional<number>
-}
-
-export interface ChatContextRetrievedPayload {
-  handleId: string
-  sessionId: string
-  found: boolean
-  kind: ChatContextRetrievalHandleKind | 'unknown'
-  content: Nullable<string>
-  repeated: boolean
-  retrievalCount: number
-  warning?: LooseOptional<string>
-  metadata?: Record<string, unknown>
-}
-
-export interface ChatContextSearchConversationHistoryRequest {
-  sessionId: string
-  query: string
-  retrievalScopeId?: LooseOptional<string>
-  sessionLineage?: LooseOptional<SessionLineageContext>
-  maxResults?: LooseOptional<number>
-  maxChars?: LooseOptional<number>
-}
-
-export interface ChatContextSearchConversationHistoryItem {
-  handleId: string
-  messageId: string
-  messageIndex: number
-  role: SerializedMessage['role'] | ChatMessage['role']
-  timestamp: number
-  score: number
-  matchReasons: string[]
-  pathHints: string[]
-  symbolHints: string[]
-  recencyScore: number
-  errorFingerprint: Nullable<string>
-  summary: string
-  matchedText: Nullable<string>
-  toolNames: string[]
-}
-
-export interface ChatContextSearchConversationHistoryResult {
-  sessionId: string
-  query: string
-  totalMessages: number
-  items: ChatContextSearchConversationHistoryItem[]
-  trace: ChatContextRetrievalQueryTraceEntry
-  retryHints?: LooseOptional<string[]>
-  warning?: LooseOptional<string>
-}
-
-export interface ChatContextReadEvidenceRequest {
-  sessionId: string
-  evidenceId: string
-  retrievalScopeId?: LooseOptional<string>
-  sessionLineage?: LooseOptional<SessionLineageContext>
-  maxChars?: LooseOptional<number>
-}
-
-export interface ChatContextReadEvidenceResult {
-  sessionId: string
-  evidenceId: string
-  found: boolean
-  evidence: Nullable<ChatContextEvidenceRecord>
-  payloadHandleId: Nullable<string>
-  repeated?: boolean
-  retrievalCount?: number
-  warning?: LooseOptional<string>
-}
-
-export interface ChatContextReadToolPayloadRequest {
-  sessionId: string
-  toolCallId?: string
-  payloadRef?: string
-  jsonPath?: LooseOptional<string>
-  /** jsonPath 命中数组时的起始条目（0 起）；配合 __truncatedItems 标记的 nextOffset 续读。 */
-  offset?: LooseOptional<number>
-  retrievalScopeId?: LooseOptional<string>
-  sessionLineage?: LooseOptional<SessionLineageContext>
-  reason?: LooseOptional<string>
-  maxChars?: LooseOptional<number>
-}
-
-export interface ChatContextSearchTerminalOutputRequest {
-  sessionId: string
-  query: string
-  retrievalScopeId?: LooseOptional<string>
-  sessionLineage?: LooseOptional<SessionLineageContext>
-  maxResults?: LooseOptional<number>
-  maxChars?: LooseOptional<number>
-}
-
-export interface ChatContextSearchTerminalOutputItem {
-  handleId: string
-  toolCallId: string
-  logPath: string
-  source: string
-  score: number
-  matchReasons: string[]
-  snippet: string
-  truncated: boolean
-  warning?: LooseOptional<string>
-}
-
-export interface ChatContextSearchTerminalOutputResult {
-  sessionId: string
-  query: string
-  items: ChatContextSearchTerminalOutputItem[]
-  trace: ChatContextRetrievalQueryTraceEntry
-  retryHints?: LooseOptional<string[]>
-  warning?: LooseOptional<string>
-}
-
-export interface ChatContextRetrievalIndexSourceFingerprint {
-  stateMtimeMs: Nullable<number>
-  payloadMtimeMs: Nullable<number>
-  payloadFingerprint: Nullable<string>
-}
-
-export type ChatContextRetrievalQueryKind = 'conversation-history' | 'terminal-output' | 'evidence'
-
-export interface ChatContextRetrievalScoreBucket {
-  label: string
-  minScore: number
-  maxScore: number
-  count: number
-}
-
-export interface ChatContextRetrievalScoreStats {
-  min: Nullable<number>
-  max: Nullable<number>
-  average: Nullable<number>
-  buckets: ChatContextRetrievalScoreBucket[]
-}
-
-export interface ChatContextRetrievalQueryTraceEntry {
-  id: string
-  sessionId: string
-  retrievalScopeId: string
-  kind: ChatContextRetrievalQueryKind
-  query: string
-  normalizedQuery: string
-  requestedAt: number
-  repeated: boolean
-  retrievalCount: number
-  totalCandidates: number
-  matchedCount: number
-  returnedCount: number
-  topScore: Nullable<number>
-  topHandleIds: string[]
-  matchReasons: string[]
-  scoreStats: ChatContextRetrievalScoreStats
-  warning?: LooseOptional<string>
-}
-
-export type ChatContextRetrievalIndexLoadSource =
-  | 'fresh-index'
-  | 'rebuilt-index'
-  | 'missing-index'
-  | 'invalid-index'
-  | 'stale-index'
-
-export interface ChatContextRetrievalIndexDiagnostics {
-  sessionId: string
-  indexPath: string
-  exists: boolean
-  fresh: boolean
-  staleReason: Nullable<string>
-  builtAt: Nullable<number>
-  sourceFingerprint: Nullable<ChatContextRetrievalIndexSourceFingerprint>
-  currentFingerprint: ChatContextRetrievalIndexSourceFingerprint
-  messageCount: number
-  toolPayloadCount: number
-  evidenceCount: number
-  logReferenceCount: number
-  artifactReferenceCount: number
-  lastLoadSource: Nullable<ChatContextRetrievalIndexLoadSource>
-  lastBuildDurationMs: Nullable<number>
-  lastBuiltAt: Nullable<number>
-  recentQueries: ChatContextRetrievalQueryTraceEntry[]
-}
-
-export interface ChatContextRetrievalIndexDiagnosticsRequest {
-  sessionId: string
-}
-
 export type ChatContextRetentionAction =
   | 'keep-full'
   | 'keep-pinned'
@@ -783,12 +549,6 @@ export interface ChatSessionContextViewStore {
   maxViews: number
 }
 
-/** Capability-owned evidence freshness snapshot used during compaction. */
-export interface ChatCompactContextCapabilityTruth {
-  revisionsByResource: Readonly<Record<string, string>>
-  externallyTouchedResourceIds: readonly string[]
-}
-
 export interface ChatAbortRequest {
   sessionId: string
 }
@@ -796,12 +556,6 @@ export interface ChatAbortRequest {
 export type ActiveContextArtifactKind = 'plan' | 'decision' | 'requirement'
 export type ActiveContextArtifactScope = string
 export type ActiveContextArtifactStatus = 'active' | 'completed' | 'archived'
-export type ActiveDirectiveType =
-  | 'prohibition'
-  | 'preference'
-  | 'process'
-  | 'requirement'
-  | 'other'
 
 export interface ActiveContextArtifact {
   id: string
@@ -818,129 +572,6 @@ export interface ActiveContextArtifact {
   updatedAt: number
 }
 
-export interface ActiveContextUpsertInput {
-  id?: string
-  kind: ActiveContextArtifactKind
-  scope?: ActiveContextArtifactScope
-  status?: ActiveContextArtifactStatus
-  resourceId?: LooseOptional<string>
-  title: string
-  content: string
-  sourceMessageId?: LooseOptional<string>
-  metadata?: Record<string, unknown>
-}
-
-export interface ActiveDirectiveUpsertInput {
-  id?: string
-  title: string
-  content: string
-  directiveType: ActiveDirectiveType
-  sourceMessageId?: string
-}
-
-export interface ActiveDirectiveArchiveInput {
-  ids?: string[]
-  title?: string
-  directiveType?: ActiveDirectiveType
-}
-
-export interface ActiveContextListOptions {
-  status?: ActiveContextArtifactStatus | 'all'
-  kinds?: ActiveContextArtifactKind[]
-  resourceId?: LooseOptional<string>
-}
-
-export interface ActiveContextArchiveFilter {
-  ids?: string[]
-  kinds?: ActiveContextArtifactKind[]
-  resourceId?: LooseOptional<string>
-}
-
-export type ActiveContextGovernanceAction =
-  | 'keep'
-  | 'suggest-complete'
-  | 'suggest-archive'
-  | 'review'
-
-export type ActiveContextGovernanceSeverity = 'low' | 'medium' | 'high'
-
-export interface ActiveContextGovernanceSuggestion {
-  id: string
-  artifactId: string
-  kind: ActiveContextArtifactKind
-  status: ActiveContextArtifactStatus
-  title: string
-  action: ActiveContextGovernanceAction
-  severity: ActiveContextGovernanceSeverity
-  score: number
-  reason: string
-  ageMs: number
-  inactiveMs: number
-  metadata?: Record<string, unknown>
-}
-
-export interface ActiveContextGovernanceOptions {
-  resourceId?: LooseOptional<string>
-  now?: LooseOptional<number>
-  staleAfterMs?: LooseOptional<number>
-  completedArchiveAfterMs?: LooseOptional<number>
-  maxActiveArtifacts?: LooseOptional<number>
-}
-
-export interface ActiveContextGovernanceReport {
-  sessionId: string
-  generatedAt: number
-  activeCount: number
-  completedCount: number
-  archivedCount: number
-  maxActiveArtifacts: number
-  suggestions: ActiveContextGovernanceSuggestion[]
-  summary: string
-}
-
-export type ActiveContextGovernanceDecision = 'accept' | 'reject' | 'ignore'
-
-export interface ActiveContextApplyGovernanceDecisionInput {
-  suggestionId: string
-  artifactId: string
-  action: ActiveContextGovernanceAction
-  decision: ActiveContextGovernanceDecision
-  reason?: LooseOptional<string>
-}
-
-export interface ActiveContextGovernanceApplyResult {
-  artifact: Nullable<ActiveContextArtifact>
-  report: ActiveContextGovernanceReport
-}
-
-export interface ChatActiveContextRequest {
-  sessionId: string
-}
-
-export interface ChatArchiveActiveDirectiveRequest {
-  sessionId: string
-  ids: string[]
-}
-
-export interface ChatActiveDirectivesChangedEvent {
-  sessionId: string
-}
-
-export interface ChatAssessActiveContextGovernanceRequest {
-  sessionId: string
-  options?: ActiveContextGovernanceOptions
-}
-
-export interface ChatApplyActiveContextGovernanceRequest extends ActiveContextApplyGovernanceDecisionInput {
-  sessionId: string
-  options?: ActiveContextGovernanceOptions
-}
-
-export interface ChatArchiveActiveContextRequest {
-  sessionId: string
-  filter: ActiveContextArchiveFilter
-}
-
 export type ChatGoalLifecycleAction =
   | 'resume'
   | 'pause'
@@ -948,11 +579,6 @@ export type ChatGoalLifecycleAction =
   | 'complete'
   | 'cancel'
   | 'remove'
-
-export interface ChatUpdateGoalLifecycleRequest {
-  sessionId: string
-  action: ChatGoalLifecycleAction
-}
 
 export interface ChatUpdateGoalLifecycleResponse {
   goal: ActiveContextArtifact
@@ -998,93 +624,6 @@ export interface ChatLoadSessionPayloadRequest {
 
 // ─── Session State Disk Storage ───────────────────────────────────────────────
 
-export interface ChatSessionStateTimelineSnapshot {
-  key: string
-  messages: ChatMessage[]
-  messagePaging?: LooseOptional<ChatMessagePaging>
-}
-
-export interface ChatMessagePaging {
-  /** 当前 messages[] 在全量数组中的起始下标 */
-  loadedFromIndex: number
-  /** 全量消息数 */
-  totalCount: number
-}
-
-/**
- * 会话磁盘快照的规范 JSON 形状。
- *
- * - 写出：`serializeSessionForDisk`（renderer，不含 executionGraph）
- * - 重组：`ChatStateStore.loadAllSessions` → `entry.data`
- * - 持久化：manifest 中的 `session` 为去掉 messages 后的 metadata；完整快照由上述路径重组
- *
- * renderer `chatTypes.StoredChatSession` 与之同构。
- */
-export interface StoredChatSession {
-  id: string
-  /** 所属 folder id；成员会话搜索结果需要用它回到正确的侧边栏容器。 */
-  folderId?: LooseOptional<string>
-  title: string
-  titleManuallyEdited?: boolean
-  isPinned?: boolean
-  /** 成员在所属 folder 内的置顶状态；不影响外层 folder 排序。 */
-  isMemberPinned?: boolean
-  sidebarOrder?: LooseOptional<number>
-  createdAt: number
-  updatedAt: number
-  thinkingDepth?: ThinkingDepth
-  /** @deprecated 已并入 `executionModes`；存量磁盘会话仍可能只有这一格，读入时折算。 */
-  goalMode?: boolean
-  /**
-   * 会话执行模式粘性（权威轴）：上次发送实际生效的执行模式。
-   * hook send 省略 config 时回落到它，兑现「省略字段回落 session 默认」契约。
-   */
-  executionModes?: ExecutionModeId[]
-  /** 会话能力粘性：上次发送实际生效的 prompt features（**只含能力**，模式已拆到 `executionModes`）。 */
-  promptFeatures?: ChatPromptFeatureId[]
-  scope?: CapabilityScopeId
-  pureChatMode?: boolean
-  toolSurfaceProfile?: ToolSurfaceProfileId
-  selectedProvider?: LooseOptional<string>
-  selectedModel?: string
-  resourceId?: LooseOptional<string>
-  scopeMetadata?: Record<string, unknown>
-  resourceVersion?: number
-  messages: ChatMessage[]
-  messageRunMarkers?: unknown[]
-  isStreaming?: boolean
-  runtime?: Record<string, unknown>
-  contextView?: LooseOptional<ChatSessionContextView>
-  contextViewStore?: ChatSessionContextViewStore
-  trace?: unknown[]
-  turnContexts?: unknown[]
-  workerThreads?: unknown[]
-  crewAgentRuns?: unknown[]
-  headSnapshot?: LooseOptional<Record<string, unknown>>
-  branches?: unknown[]
-  activeBranchId?: string
-  sourceResourceId?: LooseOptional<string>
-  messagePaging?: LooseOptional<ChatMessagePaging>
-}
-
-export interface ChatSessionStateSaveSnapshot {
-  version: 1
-  /** 已移除时间线消息数组的 `StoredChatSession` 元数据。 */
-  session: Record<string, unknown>
-  timelines: ChatSessionStateTimelineSnapshot[]
-  /** 子 Agent 执行线程独立保存，不写入 session manifest。 */
-  workerThreads?: unknown[]
-}
-
-/**
- * 单个 session 状态的保存请求。
- * snapshot 是 renderer 侧已拆分的 metadata + timeline windows。
- */
-export interface ChatSaveSessionStateRequest {
-  sessionId: string
-  snapshot?: LooseOptional<ChatSessionStateSaveSnapshot>
-}
-
 /**
  * folder 注册表单条：虚拟文件夹（会话组）元数据的唯一落盘真值。
  * 成员会话不再反范式复制 pin/排序等 folder 级字段。
@@ -1124,51 +663,6 @@ export interface ChatSaveFolderRegistryRequest {
   snapshot: ChatFolderRegistrySnapshot
 }
 
-/** 单个 session 磁盘文件记录。 */
-export interface ChatSessionStateDiskEntry {
-  sessionId: string
-  /** JSON 序列化的 {@link StoredChatSession}。 */
-  data: string
-}
-
-/** 启动首屏快速恢复：先返回最近 session 的可显示窗口，再由 renderer 后台补全全部 session。 */
-export interface ChatStartupSessionStateResponse {
-  activeEntry: Nullable<ChatSessionStateDiskEntry>
-  sessionCount: number
-}
-
-/** 启动时批量返回所有已保存的 session 状态。 */
-export interface ChatLoadAllSessionStatesResponse {
-  sessions: ChatSessionStateDiskEntry[]
-}
-
-/**
- * 按需加载较老消息的请求。
- *
- * beforeIndex: 当前已加载部分在全量数组中的起始下标（即 messages[beforeIndex..]已在内存中）。
- * count: 本次期望加载多少条消息。
- */
-export interface ChatLoadOlderMessagesRequest {
-  sessionId: string
-  /** Optional capability-owned context selector. */
-  /** 当前活动分支；省略时由磁盘 manifest 的 activeBranchId 兜底。 */
-  branchId?: LooseOptional<string>
-  /** 已在内存中的消息在全量数组里的起始位置 */
-  beforeIndex: number
-  /** 期望加载的条数 */
-  count: number
-}
-
-/** 加载较老消息的响应。 */
-export interface ChatLoadOlderMessagesResponse {
-  /** 载入的消息（按时间顺序） */
-  messages: ChatMessage[]
-  /** 这批消息在全量数组里的起始位置 */
-  loadedFromIndex: number
-  /** 是否还有更老的消息 */
-  hasMore: boolean
-}
-
 /** 按需加载子 Agent 执行线程详情。 */
 export interface ChatLoadWorkerThreadDetailRequest {
   sessionId: string
@@ -1179,41 +673,7 @@ export interface ChatLoadWorkerThreadDetailResponse {
   workerThread: Nullable<Record<string, unknown>>
 }
 
-// ─── Session Search ───────────────────────────────────────────────────────────
-
-export type ChatSessionSearchMatchType = 'keyword'
-
-export interface ChatSessionSearchRequest {
-  query: string
-  limit?: LooseOptional<number>
-  kinds?: LooseOptional<Array<'chat'>>
-}
-
-export interface ChatSessionSearchMatch {
-  messageId: string
-  messageIndex: number
-  role: SerializedMessage['role'] | ChatMessage['role']
-  timestamp: number
-  score: number
-  matchType: ChatSessionSearchMatchType
-  snippet: string
-}
-
-export interface ChatSessionSearchResultGroup {
-  sessionId: string
-  folderId: string
-  title: string
-  kind: 'chat'
-  createdAt: number
-  updatedAt: number
-  topScore: number
-  matches: ChatSessionSearchMatch[]
-}
-
-export interface ChatSessionSearchResponse {
-  query: string
-  groups: ChatSessionSearchResultGroup[]
-}
+// ─── 流恢复快照 ─────────────────────────────────────────────────────────────────
 
 export interface ChatStreamSnapshotCursor {
   sessionId: string
@@ -1355,17 +815,6 @@ export interface ChatHookResolveConfirmationEvent {
   sessionId: string
 }
 
-/** hook arm_handoff：绕过降级判定，直接给目标会话布防转交建议卡（测试驱动）。 */
-export interface ChatHookArmHandoffEvent {
-  sessionId: string
-}
-
-/** hook resolve_handoff：程序化解析目标会话当前布防的转交建议卡（等价点击卡片按钮）。 */
-export interface ChatHookResolveHandoffEvent {
-  sessionId: string
-  approved: boolean
-}
-
 export type BackendLogNotificationLevel = 'warn' | 'error' | 'fatal'
 export type BackendLogNotificationTone = 'warning' | 'error'
 
@@ -1391,12 +840,4 @@ export interface ChatStreamSnapshot {
   isStreaming: boolean
   latestSequence: number
   items: ChatStreamSnapshotItem[]
-}
-
-// ─── 配置 ─────────────────────────────────────────────────────────────────────
-
-export interface ChatConfig {
-  /** Product-owned model selection. Core does not define provider/catalog/auth DTOs. */
-  modelSelection?: unknown
-  systemPromptAppend: string
 }

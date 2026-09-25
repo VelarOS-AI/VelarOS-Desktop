@@ -298,14 +298,6 @@ export const TERMINAL_STREAM_RUNTIME_STATE_KINDS = [
 
 export type TerminalStreamRuntimeStateKind = (typeof TERMINAL_STREAM_RUNTIME_STATE_KINDS)[number]
 
-/** 表示执行失败/中止、用于抑制重复 error 广播的 runtime kind。 */
-export const STREAM_FAILURE_RUNTIME_STATE_KINDS = [
-  'error',
-  'aborted',
-] as const satisfies readonly StreamStateKind[]
-
-export type StreamFailureRuntimeStateKind = (typeof STREAM_FAILURE_RUNTIME_STATE_KINDS)[number]
-
 /** 契约测试与 bridge exhaustive switch 用的完整 kind 列表。 */
 export const ALL_STREAM_RUNTIME_STATE_KINDS = [
   'input-applied',

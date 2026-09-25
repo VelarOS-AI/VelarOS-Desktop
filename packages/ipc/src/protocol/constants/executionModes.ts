@@ -14,10 +14,3 @@ export function normalizeExecutionModes(values: readonly unknown[] = []): Execut
   const selected = new Set(values.filter(isExecutionModeId))
   return ExecutionModeOrder.filter((id) => selected.has(id))
 }
-
-export function isExecutionModeActive(
-  id: ExecutionModeId,
-  modes: readonly ExecutionModeId[] = []
-): boolean {
-  return modes.includes(id)
-}

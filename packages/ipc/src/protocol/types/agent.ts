@@ -1,47 +1,27 @@
 import type { StreamReconnectingPayload } from './chatRuntime'
 import type {
-  ExecutionTaskExecutionAdvice,
-  ExecutionTaskPlanStep,
-  ExecutionTaskPlanStepStatus,
-  ExecutionTaskRecord,
   ExecutionTaskStatus,
 } from './execution'
-import type { RunProfileId, RunProfileSelectionId } from './runProfile'
-import type { SessionLineageContext } from './storage'
+import type { RunProfileId } from './runProfile'
 import type { SubAgentTaskResult } from './subAgentTask'
 import type {
   AgentRoleExpectedOutputKind,
   AgentRoleId,
-  AppLocale,
-  PermissionConfirmationMode,
-  ToolApprovalRiskLevel,
   WorkflowType,
 } from './system'
 import type {
   CapabilityTaskTarget,
   PlanTaskDagContract,
-  ReasoningLevel,
   TeamExecutionPhase,
-  ThinkingDepth,
 } from './team'
-import type { CapabilityScopeId } from './tool'
-import type { ToolCategoryId, ToolSurfaceProfileId, UserActionCard } from './tool'
+import type { ToolCategoryId, ToolSurfaceProfileId } from './tool'
 
-export type { RunProfileId, RunProfileSelectionId } from './runProfile'
+export type { RunProfileId } from './runProfile'
 
 export interface DebugModelMessage {
   role: string
   content: unknown
 }
-
-/**
- * Opaque prompt feature id registered by a product or capability package.
- *
- * **只表达「这项能力本轮开着」**。执行模式（目标 / 计划）不是能力，走 {@link ExecutionModeId}
- * 独立轴——2026-08-06 拆轴前它们挤在同一根数组里，于是「hook 省略 promptFeatures」这类漏传
- * 会同时丢掉能力与模式，而两者的回落语义本就不同（能力缺席=不开，模式缺席=回落会话粘性）。
- */
-export type ChatPromptFeatureId = string
 
 /**
  * 执行模式轴（封闭集）。
@@ -50,9 +30,6 @@ export type ChatPromptFeatureId = string
  * 官方预制两档，descriptor 单源见 `execution-modes/ExecutionModeRegistry`。
  */
 export type ExecutionModeId = 'goal' | 'plan'
-
-/** 迁移期字段已清空；新场景只使用 AgentSurfaceId。 */
-export type AgentDeveloperContext = never
 
 /** Opaque product surface id. */
 export type AgentSurfaceId = string
@@ -73,57 +50,6 @@ export interface SkippedPromptSegmentTrace {
   source: string
   priority: number
   reason: string
-}
-
-export interface RunProfileBudget {
-  maxToolCount: Nullable<number>
-  maxSystemPromptChars: Nullable<number>
-  /**
-   * 单次运行的累计输入工作集上限，独立于模型声明的物理 context window。
-   * 大窗口模型仍需受 profile 认知/成本预算约束；达到上限后由 ContextOS 压缩和降级阶梯回收历史。
-   */
-  maxInputWorkingSetTokens: Nullable<number>
-  /**
-   * 本轮直接暴露给模型的工具 `JSON Schema` 总字节上限（含 `name`/`description`/`wrapper`）。
-   * 作为“工具换页”的硬天花板：工具空间先按每个工具的实际 `schema` 占用做驻留集选择，
-   * `maxToolCount` 只作为带容错的软护栏。
-   * 为 `null` 表示不施加字节预算并退回 `maxToolCount` 裁剪。
-   * 仅当调用方提供各工具的 `schema` 字节实测时才会生效。
-   */
-  maxToolSchemaChars: Nullable<number>
-}
-
-/**
- * 档位提供的**缺席默认**——不是覆盖。显式配置（`AgentExecutionConfig.thinkingDepth` 等）永远赢，
- * 档位只在那一格没给时兜底。
- *
- * 这里曾经还有一格 `modelRequestPolicy`（temperature / topP / maxOutputTokens，2026-08-06 删）：
- * 三档各声明了一组采样参数，全仓零读取点。档位描述宣称 compact/balanced/expanded 是「运行成本
- * 与发散度」三档，实际只有工具预算生效；调 temperature 的人在这里改半天没反应，把它接上去则
- * 会让所有用户的采样参数在某次发版后突然变了。判决：采样参数交模型/供应商默认，档位只管
- * 「本次运行允许长期携带多少」（工具面与提示词预算）。
- */
-export interface RunProfileDefaults {
-  thinkingDepth: ThinkingDepth
-  toolSurfaceProfile: ToolSurfaceProfileId
-}
-
-export interface RunProfileDefinition {
-  id: RunProfileId
-  label: string
-  description: string
-  budget: RunProfileBudget
-  defaults: RunProfileDefaults
-  automaticToolCategories: readonly ToolCategoryId[]
-}
-
-export interface RunProfileRuntimePolicy {
-  requested: RunProfileSelectionId
-  profile: RunProfileId
-  reason: string
-  contextWindow: number
-  defaults: RunProfileDefaults
-  budget: RunProfileBudget
 }
 
 export interface ToolSchemaTelemetryPayload {
@@ -227,16 +153,6 @@ export interface ToolAllocatorTelemetryPayload {
   turnsPerCompletedTask: Nullable<number>
 }
 
-export type ToolLayerTelemetryMetrics = Pick<
-  ToolAllocatorTelemetryPayload,
-  | 'enableToolsPerSession'
-  | 'dedupeHitCount'
-  | 'invisibleToolCallCount'
-  | 'confirmCardsPerSession'
-  | 'toolsBlockCacheInvalidationRate'
-  | 'turnsPerCompletedTask'
->
-
 export type ControlPlaneLedgerSource =
   | 'intent'
   | 'capability'
@@ -251,12 +167,6 @@ export interface ControlPlaneLedgerEntry {
   action: string
   reason: string
   details?: Record<string, unknown>
-}
-
-export interface AgentTurnRouteIdentity {
-  roleId: Nullable<AgentRoleId>
-  workflowType: Nullable<WorkflowType>
-  expectedOutput: Nullable<AgentRoleExpectedOutputKind>
 }
 
 export interface StreamTurnContextPayload {
@@ -383,26 +293,6 @@ export interface StreamWorkerThreadPayload {
   result?: LooseOptional<SubAgentTaskResult>
 }
 
-export type ToolExecutionPlanItemStatus = ExecutionTaskPlanStepStatus | 'in_progress'
-
-export interface ToolExecutionPlanItem {
-  id?: string
-  step: string
-  objective?: string
-  status: ToolExecutionPlanItemStatus
-  roleId?: AgentRoleId
-  kind?: ExecutionTaskPlanStep['kind']
-  mode?: ExecutionTaskPlanStep['mode']
-  dependsOn?: string[]
-  required?: boolean
-}
-
-export interface ToolExecutionPlanUpdate {
-  explanation?: LooseOptional<string>
-  lifecycle?: 'active' | 'paused' | 'completed' | 'archived'
-  plan: ToolExecutionPlanItem[]
-}
-
 /**
  * 一次确认请求的**结构化信封**（生产者与渲染层共用的单源）。
  *
@@ -443,106 +333,6 @@ export type ConfirmationRequestDetail = {
     }
 )
 
-export interface ToolConfirmationDecisionOptions {
-  /** 同一操作的稳定身份；跨工具入口应使用相同 key，不能包含展示用的截断参数。 */
-  operation?: { key: string; label: string; target?: string }
-  /** 发起审批的 Agent；授权归属仍是当前任务。 */
-  requester?: { agentId: string; label?: string }
-  /** 需要用户亲自点击确认；不能被会话风险确认自动批准短路。 */
-  requireManualApproval?: boolean
-  /** 本次确认的风险等级；未声明时按高风险处理。 */
-  approvalRisk?: ToolApprovalRiskLevel
-  /** 本会话内可复用的稳定风险分类；相同 scope 用户批准一次后可自动放行。 */
-  riskScope?: string
-  /** 是否在用户批准后记住 riskScope；默认记住，manual confirmation 不会被记住或复用。 */
-  rememberRiskScope?: boolean
-  /** 使用一组通用用户动作卡片渲染本次确认。 */
-  userActionCards?: UserActionCard[]
-  /** 本次确认的结构化信封；缺席时渲染层按 `message` 散文兜底。 */
-  detail?: ConfirmationRequestDetail
-}
-
-/** 一次工具执行审批的结构化决策（审批通道与 execution 确认机制共用的单一形状）。 */
-export interface ApprovalDecision {
-  /** 是否放行本次操作。 */
-  approved: boolean
-  /** 拒绝原因或用户批注；无则为 null。 */
-  message: Nullable<string>
-  /** 是否由策略自动放行（standard-open 低风险等），未经用户交互。 */
-  autoApproved?: boolean
-  /** 当前任务已拒绝过同一操作，本次未再次展示确认卡。 */
-  previouslyDenied?: boolean
-}
-
-/** 当前任务审批事实；内部操作 key 不投影给界面。 */
-export interface TaskApprovalRecord {
-  id: string
-  label: string
-  target?: string
-  requester?: { agentId: string; label?: string }
-  status: 'approved' | 'denied' | 'revoked'
-  reason?: string
-  decidedAt: number
-}
-
-export interface ToolExecutionApi {
-  executionId: string
-  awaitConfirmation: (
-    message: string,
-    abortSignal?: AbortSignal,
-    options?: ToolConfirmationDecisionOptions
-  ) => Promise<void>
-  awaitConfirmationDecision: (
-    message: string,
-    abortSignal?: AbortSignal,
-    options?: ToolConfirmationDecisionOptions
-  ) => Promise<ApprovalDecision>
-  awaitUserInput: (question: string, abortSignal?: AbortSignal) => Promise<string>
-  startTask: (taskId: string) => void
-  completeTask: (taskId: string, result?: LooseOptional<string>) => void
-  failTask: (taskId: string, error: string) => void
-  getCurrentTaskId: () => string
-  getCurrentTask: () => ExecutionTaskRecord
-  getCurrentPlan: () => ExecutionTaskPlanStep[]
-  updateCurrentPlan: (input: ToolExecutionPlanUpdate) => ExecutionTaskPlanStep[]
-  getCurrentRecommendedAction: () => ExecutionTaskRecord['recommendedAction']
-  getCurrentExecutionAdvice: () => Nullable<ExecutionTaskExecutionAdvice>
-}
-
-export interface AgentConfig {
-  /** Product-owned model selection; interpreted by an injected model package. */
-  modelSelection?: unknown
-  locale?: AppLocale
-  sessionId?: string
-  tools?: string[]
-  thinkingDepth?: ThinkingDepth
-  /** 本次请求的 Composer 思考力度 5 档；adapter 会据此决定 reasoning 开关/力度/预算。 */
-  reasoningLevel?: ReasoningLevel
-  sessionLineage?: LooseOptional<SessionLineageContext>
-  promptFeatures?: ChatPromptFeatureId[]
-  /**
-   * 执行模式轴（权威）。缺席时读取方按 {@link resolveExecutionModes} 从旧形态
-   * （`promptFeatures` 里的模式 id / `goalMode` 布尔）折算，存量宿主路径因此零改动可用。
-   */
-  executionModes?: ExecutionModeId[]
-  /** @deprecated 目标模式已并入 `executionModes`；保留为旧宿主入口，读取一律经 `resolveExecutionModes`。 */
-  goalMode?: boolean
-  scope?: CapabilityScopeId
-  toolSurfaceProfile?: ToolSurfaceProfileId
-  runProfile?: RunProfileSelectionId
-  permissionConfirmationMode?: PermissionConfirmationMode
-  /**
-   * 无人值守执行（定时任务等）：不会创建等待 UI 应答的确认卡。显式低风险确认可按
-   * permissionConfirmationMode 自动处理；高风险或要求人工确认的操作直接拒绝，避免后台挂起。
-   */
-  unattended?: boolean
-  windowId?: number
-  abortController?: AbortController
-  execution?: LooseOptional<ToolExecutionApi>
-  agentSurfaceId?: LooseOptional<AgentSurfaceId>
-  developerContext?: LooseOptional<AgentDeveloperContext>
-}
-
 export interface StreamToolResultEffects {
   /** Capability-owned context invalidation signal. */
   contextInvalidated?: boolean
@@ -574,12 +364,5 @@ export interface StreamAssistantGeneratedFilePayload {
   data: string
   size: number
   filename?: string
-}
-
-export interface StreamAssistantSourcePayload {
-  id: string
-  sourceType: 'url'
-  url: string
-  title?: string
 }
 

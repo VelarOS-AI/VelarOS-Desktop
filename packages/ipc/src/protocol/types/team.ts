@@ -3,7 +3,6 @@ export type ReasoningLevel = 'off' | 'low' | 'medium' | 'high' | 'ultra'
 
 /** Product-owned execution phase and worker identifiers. */
 export type TeamExecutionPhase = string
-export type TeamWorkerType = string
 export type TeamModelRouteCategory = string
 
 export interface CapabilityTaskTarget {

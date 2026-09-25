@@ -212,16 +212,12 @@ export interface VelarHookGetTranscriptCommand extends VelarHookBaseCommand {
   limit?: number
 }
 
-/** 读取会话调试包（等价调试面板下载的 providerTurns），用于外部分析执行链路。 */
+/** 读取会话调试包：落盘的封存模型请求与脚本卡，用于外部分析执行链路。 */
 export interface VelarHookGetDebugCommand extends VelarHookBaseCommand {
   kind: 'get_debug'
-  /** 只取最近 N 轮 turnContext；省略取全部。 */
+  /** 只取最近 N 次模型请求（最多 24）；省略取最近 24 次。 */
   limit?: number
-  /**
-   * full=true 返回未截断的完整上下文可观测性：系统提示词全文、逐段 promptSegments（含文本）、
-   * 跳过的段及原因、召回记忆、完整消息与助手响应、允许工具全表、工具分配/规划/控制面账本。
-   * 供自动化测试工作台把内部 agent 的每一步与完整上下文归档到磁盘。默认 false（紧凑截断视图）。
-   */
+  /** true 时每个字段截到 32000 字；默认截到 2000 字。 */
   full?: boolean
 }
 
