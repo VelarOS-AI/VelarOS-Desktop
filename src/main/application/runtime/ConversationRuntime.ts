@@ -457,9 +457,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     let lastTurn: string | undefined
     let admitted = false
     let failure: unknown
-    // 运行报过、之后没有回合再被接纳的错误。Platform 的协议修复、用量暂停也发 error 事件，展示投影的
-    // failure 一直留着最近那条；修复后接纳了回合就不再算失败。
-    let unresolvedError: string | undefined
     try {
       // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
@@ -536,13 +533,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           scripts.reject(event.turnId)
           thinking.reject(event.turnId)
         }
-        if (event.type === 'error') unresolvedError = event.message
-        if (event.type === 'accepted') unresolvedError = undefined
         this.project(sink, run, event)
       }
       if (!admitted) {
         // Platform 给了具体原因就原样透出；没有时才用通用文案。
-        const reason = unresolvedError
+        const reason = run.presentation?.failure
         throw reason
           ? new AppError('VALIDATION', reason)
           : userFacingError('VALIDATION', '会话未接纳本次输入。', {
@@ -576,12 +571,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const status = run.presentation?.status
     if (
       failure ||
-      unresolvedError ||
+      run.presentation?.failure ||
       status === 'failed' ||
       status === 'context_blocked' ||
       status === 'needs_reconcile'
     ) {
-      const reason = failure ?? unresolvedError
+      const reason = failure ?? run.presentation?.failure
       // 没有具体原因时不把状态名当文案给用户
       const message = reason
         ? AppError.getMessage(reason)
