@@ -477,6 +477,9 @@ class WindowManager extends IpcEndpoint {
         return
       }
 
+      // about:blank 只是让 Electron 建出页面的占位，不真加载：加载过页面的 webContents 不能再
+      // 恢复导航历史，页面交给浏览器运行时接管后，由它恢复上次的前进后退历史或按站点打开。
+      delete params.src
       delete webPreferences.preload
       webPreferences.nodeIntegration = false
       webPreferences.contextIsolation = true

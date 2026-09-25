@@ -60,7 +60,7 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 - 正文按 `conversation-text` 通知整段下发，现在没有逐字揭示；起搏器每帧只放一个结构事件，预览快照比帧率快时会排队（见 [chat-stream-rendering.md](./chat-stream-rendering.md) 的约定）。
 - HTML 制品在当前主聊天里不会产生新块：宿主指令里没有 `<artifact>` 协议，正文通知直接写成普通文本块、不经协议解析器。渲染链还在，存量会话里的制品照常显示。
 - velar-hooks：Hook 事件账只在内存里，应用重启后 `wait` 会把之前跑过的会话判成 `never-ran`。
-- 重启后浏览器的前进后退历史恢复不了：webview 以 `about:blank` 起步，Electron 不许在加载过页面的 webContents 上恢复历史，Platform 的 `restoreNavigationHistory` 因此总是退回直接加载地址。
+- 重启后浏览器的前进后退历史还恢复不了：Electron 只许在没加载过页面的 webContents 上恢复历史，Desktop 已让占位 webview 不再加载 `about:blank`；剩下 Platform 的 `restoreNavigationHistory` 只认占位地址，见到没加载过页面的空地址就跳过恢复，这一处待改。
 
 ## 待办
 
