@@ -19,6 +19,7 @@ function execution(
     position,
     status: 'succeeded',
     failure: null,
+    durationMs: 40,
     source: Source,
     sourceTruncated: false,
     ...changes,
@@ -48,7 +49,8 @@ function invocation(executionId: string) {
 function trace(
   executions: ActExecutionSummary[],
   invocations: ActTurnTrace['invocations'] = [],
-  turnId = 'turn-1'
+  turnId = 'turn-1',
+  observation: ActTurnTrace['observation'] = { registration: null, run: null }
 ): ActTurnTrace {
   return {
     sessionId: 's',
@@ -71,6 +73,7 @@ function trace(
     decision: null,
     records: [],
     executions,
+    observation,
     invocations,
     nextTurnId: null,
     snapshotVersion: 1,
@@ -135,6 +138,7 @@ void test('execution summaries land on the card at the same position of their tu
   )
   const byId = new Map(emitted.map((item) => [item.id, item]))
   assert.equal(byId.get('conversation:script:run-1:turn-1:0')?.status, 'succeeded')
+  assert.equal(byId.get('conversation:script:run-1:turn-1:0')?.durationMs, 40)
   assert.equal(byId.get('conversation:script:run-1:turn-1:0')?.calls[0]?.moduleId, 'velaros:shell')
   assert.equal(byId.get('conversation:script:run-1:turn-1:2')?.status, 'succeeded')
   assert.deepEqual(byId.get('conversation:script:run-1:turn-1:2')?.calls, [])
@@ -146,7 +150,7 @@ void test('execution summaries land on the card at the same position of their tu
   assert.equal(emitted.length, count)
 })
 
-void test('failures carry the failing line, and unknown effects are shown as failures to verify', () => {
+void test('failures carry the failing line; unknown effects are not shown, only a real script failure is', () => {
   const { emitted, board: target } = board()
   writeProgram(target, 0, Source)
   writeProgram(target, 1, Source)
@@ -159,6 +163,9 @@ void test('failures carry the failing line, and unknown effects are shown as fai
       execution(ExecutionB, 1, { status: 'unknown' }),
     ])
   )
+  const quiet = emitted.findLast((item) => item.id === 'conversation:script:run-1:turn-1:1')
+  assert.equal(quiet?.status, 'succeeded')
+  assert.equal(quiet?.error, null)
   const last = (id: string) => emitted.findLast((item) => item.id === id)
   assert.equal(last('conversation:script:run-1:turn-1:0')?.status, 'failed')
   assert.equal(last('conversation:script:run-1:turn-1:0')?.error, '第 3 行：拼写错误')
@@ -178,8 +185,28 @@ void test('failures carry the failing line, and unknown effects are shown as fai
     last('conversation:script:run-1:turn-1:0')?.error,
     '第 5 行：用户拒绝了此操作：先别删'
   )
+  // 脚本自己也出错时照常算失败，原因行不提外部效果
+  target.trace(
+    trace([
+      execution(ExecutionA, 0),
+      execution(ExecutionB, 1, {
+        status: 'unknown',
+        failure: { code: 'UNSETTLED', message: '调用没有落定', line: null },
+      }),
+    ])
+  )
   assert.equal(last('conversation:script:run-1:turn-1:1')?.status, 'failed')
-  assert.match(last('conversation:script:run-1:turn-1:1')?.error ?? '', /外部效果未知/)
+  assert.equal(last('conversation:script:run-1:turn-1:1')?.error, '调用没有落定')
+  // 调用被取消、效果未知：这一步没做完，按取消收
+  const cancelled = invocation(ExecutionB)
+  target.trace(
+    trace(
+      [execution(ExecutionA, 0), execution(ExecutionB, 1, { status: 'unknown' })],
+      [{ ...cancelled, summary: { ...cancelled.summary, status: 'cancelled', effect: 'unknown' } }]
+    )
+  )
+  assert.equal(last('conversation:script:run-1:turn-1:1')?.status, 'cancelled')
+  assert.equal(last('conversation:script:run-1:turn-1:1')?.error, null)
 })
 
 void test('a summary without a program card gets its own card; other turns are left alone', () => {
@@ -225,9 +252,101 @@ void test('cards still writing or running when the run ends are settled as cance
   )
 })
 
-void test('observe declarations never open a card', () => {
+const Watch = '// 盯着构建日志\nconst log = await shell.output({ task: "build" })'
+const RunA = '33333333-3333-4333-8333-333333333333'
+const RunB = '44444444-4444-4444-8444-444444444444'
+
+function registration(
+  status: 'updated' | 'rejected',
+  source = Watch
+): NonNullable<ActTurnTrace['observation']['registration']> {
+  return {
+    status,
+    failure:
+      status === 'rejected'
+        ? { code: 'OBSERVATION_CHECK', message: "Cannot find name 'missingName'.", line: 2 }
+        : null,
+    source,
+    sourceTruncated: false,
+  }
+}
+
+function observationRun(
+  executionId: string,
+  changes: Partial<NonNullable<ActTurnTrace['observation']['run']>> = {}
+): NonNullable<ActTurnTrace['observation']['run']> {
+  return {
+    executionId,
+    status: 'succeeded',
+    failure: null,
+    durationMs: 12,
+    source: Watch,
+    sourceTruncated: false,
+    ...changes,
+  }
+}
+
+void test('an observe declaration opens its own card; the registration settles it and later runs fill it in', () => {
   const { emitted, board: target } = board()
-  writeProgram(target, 0, 'observe()', 'observe')
-  target.settle()
+  writeProgram(target, 0, Watch, 'observe')
+  const id = 'conversation:script:run-1:turn-1:0'
+  const last = () => emitted.findLast((item) => item.id === id)
+  assert.equal(last()?.kind, 'observe')
+  assert.equal(last()?.status, 'running')
+  target.trace(trace([], [], 'turn-1', { registration: registration('updated'), run: null }))
+  assert.equal(last()?.status, 'succeeded')
+  assert.equal(last()?.source, Watch)
+  target.trace(
+    trace([], [invocation(RunA)], 'turn-2', { registration: null, run: observationRun(RunA) })
+  )
+  assert.equal(last()?.calls[0]?.operation, 'run')
+  assert.equal(last()?.durationMs, 12)
+  target.trace(
+    trace([], [], 'turn-3', {
+      registration: null,
+      run: observationRun(RunB, {
+        status: 'failed',
+        failure: { code: 'PROGRAM_ERROR', message: 'boom', line: 2 },
+      }),
+    })
+  )
+  assert.equal(last()?.status, 'failed')
+  assert.equal(last()?.error, '第 2 行：boom')
+  assert.deepEqual(last()?.calls, [])
+  // 登记那一回合的追踪再读一次：卡上已经有运行结果了，登记结果不把它盖回去
+  const count = emitted.length
+  target.trace(trace([], [], 'turn-1', { registration: registration('updated'), run: null }))
+  assert.equal(emitted.length, count)
+})
+
+void test('a rejected registration only fails its own card; runs keep landing on the registered one', () => {
+  const { emitted, board: target } = board()
+  writeProgram(target, 0, Watch, 'observe', 'turn-1')
+  target.trace(trace([], [], 'turn-1', { registration: registration('updated'), run: null }))
+  writeProgram(target, 0, 'output(missingName)', 'observe', 'turn-2')
+  target.trace(
+    trace([], [invocation(RunA)], 'turn-2', {
+      registration: registration('rejected', 'output(missingName)'),
+      run: observationRun(RunA),
+    })
+  )
+  const last = (id: string) => emitted.findLast((item) => item.id === id)
+  assert.equal(last('conversation:script:run-1:turn-2:0')?.status, 'failed')
+  assert.equal(
+    last('conversation:script:run-1:turn-2:0')?.error,
+    "第 2 行：Cannot find name 'missingName'."
+  )
+  assert.equal(last('conversation:script:run-1:turn-1:0')?.status, 'succeeded')
+  assert.equal(last('conversation:script:run-1:turn-1:0')?.calls.length, 1)
+})
+
+void test('runs of an observation registered before this run touch no card; a rejected turn withdraws its observe card', () => {
+  const { emitted, board: target } = board()
+  target.trace(
+    trace([], [invocation(RunA)], 'turn-1', { registration: null, run: observationRun(RunA) })
+  )
   assert.equal(emitted.length, 0)
+  writeProgram(target, 0, Watch, 'observe', 'turn-2')
+  target.reject('turn-2')
+  assert.equal(emitted.at(-1)?.status, 'discarded')
 })

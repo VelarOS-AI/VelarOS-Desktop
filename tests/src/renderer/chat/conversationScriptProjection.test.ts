@@ -16,6 +16,7 @@ import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 type Session = ReturnType<typeof createSession>
 
 const base: ConversationScriptProjection = {
+  kind: 'execute',
   id: 'conversation:script:run-1:turn-1:0',
   runId: 'run-1',
   turnId: 'turn-1',
@@ -24,6 +25,7 @@ const base: ConversationScriptProjection = {
   sourceTruncated: false,
   calls: [],
   error: null,
+  durationMs: null,
 }
 const call = {
   moduleId: 'velaros:shell',
@@ -134,6 +136,7 @@ void test('invalid script notices cannot mutate conversation history', () => {
     { ...base, id: 'other' },
     { ...base, status: 'done' },
     { ...base, error: undefined },
+    { ...base, kind: 'blobs' },
     { ...base, calls: [{ ...call, output: 'x'.repeat(6001) }] },
   ]) {
     assert.equal(
@@ -141,4 +144,20 @@ void test('invalid script notices cannot mutate conversation history', () => {
       session
     )
   }
+})
+
+void test('observe cards keep their kind, and cards replayed from logs before kinds existed read as execute', () => {
+  const kinds = (session: Session) =>
+    session.messages.flatMap((message) =>
+      message.blocks.flatMap((block) => (block.type === 'script-execution' ? [block.kind] : []))
+    )
+  const observed = script(createSession(), { kind: 'observe', status: 'succeeded' })
+  assert.deepEqual(kinds(observed), ['observe'])
+  const { kind: _kind, ...legacy } = base
+  const replayed = applyNoticeToSession(createSession(), {
+    type: 'notice',
+    kind: ConversationScriptNotice,
+    payload: legacy,
+  })
+  assert.deepEqual(kinds(replayed), ['execute'])
 })

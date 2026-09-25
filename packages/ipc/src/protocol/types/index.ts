@@ -77,6 +77,8 @@ export interface ScriptExecutionBlock {
   type: 'script-execution'
   /** 稳定身份，同一张卡的更新原位替换。 */
   id: string
+  /** 哪种程序声明：execute 这一轮执行一次，observe 登记持续观察；升级前存下的块没有，按 execute 读。 */
+  kind?: 'execute' | 'observe'
   turnId: string
   status: 'writing' | 'running' | 'succeeded' | 'failed' | 'cancelled'
   source: string
@@ -84,6 +86,8 @@ export interface ScriptExecutionBlock {
   calls: ScriptExecutionCall[]
   /** 脚本本身失败（导入、检查或运行错误）的原因。 */
   error: Nullable<string>
+  /** 这次执行用了多少毫秒；还没有结果、或升级前存下的块没有时为空。 */
+  durationMs?: Nullable<number>
 }
 
 export interface ThinkingBlock {

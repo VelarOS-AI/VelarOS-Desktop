@@ -1083,16 +1083,16 @@ test('Desktop refreshes late receipts before close and preserves unknown effects
   const run = f.runtime.resolve('session').submit({}, request(f.workspace))
   await run.accepted
   await run.completed
-  // 没有 program 事件的执行也单独成卡；收尾追踪读到调用已取消、效果仍未知，卡片提示先核对。
+  // 没有 program 事件的执行也单独成卡；收尾追踪读到调用已取消、效果仍未知：卡片按取消收，不在卡上提核对。
   const scripts = f.events.filter((event) => event.kind === 'conversation-script')
   assert.deepEqual(
     scripts.map((event) => [event.payload.status, event.payload.calls[0]?.status]),
     [
       ['running', 'pending'],
-      ['failed', 'cancelled'],
+      ['cancelled', 'cancelled'],
     ]
   )
-  assert.match(scripts.at(-1).payload.error, /外部效果未知/)
+  assert.equal(scripts.at(-1).payload.error, null)
   assert.equal(new Set(scripts.map((event) => event.payload.id)).size, 1)
   assert(scripts.every((event) => event.payload.calls[0]?.effect === 'unknown'))
   assert.deepEqual(observed, ['one', 'one', 'two', 'one', 'two'])

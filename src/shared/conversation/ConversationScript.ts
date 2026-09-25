@@ -1,7 +1,10 @@
 import type { ActInvocationSummary } from '@velaros-ai/velaros/contracts'
 
-/** 脚本执行展示沿用可靠 notice 通道：模型一轮里的一个 execute 声明一张卡；observe 不展示。 */
+/** 脚本执行展示沿用可靠 notice 通道：模型一轮里的一个 execute 或 observe 声明一张卡。 */
 export const ConversationScriptNotice = 'conversation-script'
+
+/** 程序声明的种类：execute 这一轮执行一次；observe 登记持续观察，从下一回合起每帧运行。 */
+export type ConversationScriptKind = 'execute' | 'observe'
 
 export type ConversationScriptStatus = 'writing' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 
@@ -11,16 +14,19 @@ export type ConversationScriptNoticeStatus = ConversationScriptStatus | 'discard
 export interface ConversationScriptProjection {
   /** 卡片身份：`conversation:script:${runId}:${turnId}:${index}`（程序事件没建出卡时末段是执行身份），同一张卡的更新原位替换。 */
   id: string
+  kind: ConversationScriptKind
   runId: string
   turnId: string
   status: ConversationScriptNoticeStatus
   /** 脚本源码（有界）；编写中可能为空。 */
   source: string
   sourceTruncated: boolean
-  /** 这次执行落定的能力调用，按发出顺序。 */
+  /** 这次执行落定的能力调用，按发出顺序；观察卡是最近一次观察运行的调用。 */
   calls: ActInvocationSummary[]
-  /** 脚本本身失败（导入、检查或运行错误）的原因。 */
+  /** 脚本本身失败（导入、检查或运行错误）的原因；观察卡还包括登记被拒与最近一次运行失败。 */
   error: Nullable<string>
+  /** 这次执行用了多少毫秒；观察卡是最近一次运行的。还没有结果时为 null。 */
+  durationMs: Nullable<number>
 }
 
 /** 源码展示上限：足够看清一次脚本，又不让单条 notice 过大。 */

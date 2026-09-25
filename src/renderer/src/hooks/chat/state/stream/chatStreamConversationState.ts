@@ -4,7 +4,16 @@ import type {
   TextBlock,
   ThinkingBlock,
 } from '@velaros/ipc/protocol'
-import { isArray, isBoolean, isEmpty, isPlainObject, isString } from '@velaros-ai/core'
+import {
+  isArray,
+  isBoolean,
+  isEmpty,
+  isFiniteNumber,
+  isPlainObject,
+  isPresent,
+  isString,
+  isUndefined,
+} from '@velaros-ai/core'
 import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
 import {
   type ConversationScriptProjection,
@@ -26,7 +35,12 @@ import { appendAssistantMessage, createAssistantMessage } from './chatStreamMess
 
 type Block = ChatMessage['blocks'][number]
 
+/** 恢复日志里升级前的脚本卡没有 kind（那时只有 execute 建卡）和耗时，其余字段与现在一样。 */
+type ReplayedScriptProjection = Omit<ConversationScriptProjection, 'kind' | 'durationMs'> &
+  Partial<Pick<ConversationScriptProjection, 'kind' | 'durationMs'>>
+
 const ScriptStatuses = ['writing', 'running', 'succeeded', 'failed', 'cancelled', 'discarded']
+const ScriptKinds = ['execute', 'observe']
 const CallStatuses = ['pending', 'succeeded', 'failed', 'cancelled']
 const CallEffects = ['none', 'committed', 'partial', 'unknown']
 
@@ -152,6 +166,7 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
   const block: ScriptExecutionBlock = {
     type: 'script-execution',
     id: payload.id,
+    kind: payload.kind ?? 'execute',
     turnId: payload.turnId,
     status: payload.status,
     source: payload.source,
@@ -167,6 +182,7 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
       outputTruncated: call.outputTruncated,
     })),
     error: payload.error,
+    durationMs: payload.durationMs ?? null,
   }
   return updateRunMessage(session, payload.runId, (blocks) => {
     const index = blocks.findIndex(
@@ -240,11 +256,16 @@ function replaceAt(blocks: Block[], index: number, block: Block): Block[] {
 }
 
 /** 只接受形状完整、正文有界的脚本卡投影，未知内容不能修改消息。 */
-function isConversationScriptProjection(value: unknown): value is ConversationScriptProjection {
+function isConversationScriptProjection(value: unknown): value is ReplayedScriptProjection {
   if (
     !isPlainObject(value) ||
     !isString(value.id) ||
     !value.id.startsWith('conversation:script:') ||
+    !(isUndefined(value.kind) || ScriptKinds.includes(String(value.kind))) ||
+    !(
+      !isPresent(value.durationMs) ||
+      (isFiniteNumber(value.durationMs) && value.durationMs >= 0)
+    ) ||
     !isString(value.runId) ||
     !isString(value.turnId) ||
     !ScriptStatuses.includes(String(value.status)) ||

@@ -11,11 +11,11 @@
 
 当前 Platform 主聊天（`ConversationRuntime`）只发四类事件：
 
-- 产品消息 `notice`：`conversation-text` 是回合正文，`preview` 是 Platform 已拼好的整段预览，协议接纳后 `accepted` 以正式消息身份替换，`rejected` 撤回预览；Platform 每来一段文字就有一次新预览，主进程按回合节流后才发（回合第一段立即发，之后最多每 150ms 一次，接纳与撤回立即发并替掉欠着的预览，别的事件发出前先把欠的发掉；`ConversationTextBoard`，`src/main/application/runtime/ConversationText.ts`）；`conversation-script` 是脚本卡，模型写 execute 声明时建卡（编写中），声明写完转为执行中并带上源码，回合追踪的执行摘要（Platform 的 `ActTurnTrace.executions`）按「本回合第几段 execute」对上卡片，补上状态、失败原因与调用明细，协议没通过的回合发 `discarded` 撤卡（`ConversationScriptBoard`，`src/main/application/runtime/ConversationScripts.ts`）；`conversation-thinking` 是回合思考，Platform 的 `reasoning` 事件逐字到达，主进程按回合累积全文、节流后整段下发（`update`，回合第一段立即发，之后最多每 150ms 一次，别的事件发出前先把欠的发掉），那一回合的响应作废时发 `rejected` 撤掉（`ConversationThinkingBoard`，`src/main/application/runtime/ConversationThinking.ts`）；`conversation-request` 是封存的模型请求，只进调试面板。observe 不展示。
+- 产品消息 `notice`：`conversation-text` 是回合正文，`preview` 是 Platform 已拼好的整段预览，协议接纳后 `accepted` 以正式消息身份替换，`rejected` 撤回预览；Platform 每来一段文字就有一次新预览，主进程按回合节流后才发（回合第一段立即发，之后最多每 150ms 一次，接纳与撤回立即发并替掉欠着的预览，别的事件发出前先把欠的发掉；`ConversationTextBoard`，`src/main/application/runtime/ConversationText.ts`）；`conversation-script` 是脚本卡，模型写 execute 或 observe 声明时建卡（编写中），声明写完转为执行中并带上源码；execute 卡由回合追踪的执行摘要（Platform 的 `ActTurnTrace.executions`）按「本回合第几段 execute」对上，补上状态、失败原因、耗时与调用明细；observe 卡由追踪的观察摘要（`ActTurnTrace.observation`）补上：登记那一回合给出登记结果，之后每个回合喂进那一帧的观察运行换成最近一次的调用、结局与耗时。外部效果未知不在卡上说：脚本本身没出错就算成功。协议没通过的回合发 `discarded` 撤卡（`ConversationScriptBoard`，`src/main/application/runtime/ConversationScripts.ts`）；`conversation-thinking` 是回合思考，Platform 的 `reasoning` 事件逐字到达，主进程按回合累积全文、节流后整段下发（`update`，回合第一段立即发，之后最多每 150ms 一次，别的事件发出前先把欠的发掉），那一回合的响应作废时发 `rejected` 撤掉（`ConversationThinkingBoard`，`src/main/application/runtime/ConversationThinking.ts`）；`conversation-request` 是封存的模型请求，只进调试面板。
 - 运行状态 `state`：阶段、轮次、用量与上下文占用、限流等待、等待确认或输入，以及终态 `done` / `aborted`。
 - `error` 与 `end`：主进程在 `done` / `aborted` 之后补一条 `end`，出错时发 `error` 再补 `end`。
 
-同一次运行的回合思考、正文与脚本卡落在同一条助手消息里（`conversation:run:<runId>`），思考块排在同一回合的正文前面；由 `applyNoticeToSession`（`src/renderer/src/hooks/chat/state/stream/chatStreamConversationState.ts`）按 id 原位替换，重放幂等。投影到界面时，回合里够短的旁白收进该回合第一张卡的标题（`scriptExecutionProjection.ts`）。上次停在运行中的会话恢复时，还在编写或执行中的卡按取消收掉。
+同一次运行的回合思考、正文与脚本卡落在同一条助手消息里（`conversation:run:<runId>`），思考块排在同一回合的正文前面；由 `applyNoticeToSession`（`src/renderer/src/hooks/chat/state/stream/chatStreamConversationState.ts`）按 id 原位替换，重放幂等。投影到界面时，每张卡的描述只取它脚本第一行的注释，没写注释时界面按第一次调用的「模块 · 操作」兜底；回合里的旁白照常作为正文显示（`scriptExecutionProjection.ts`）。上次停在运行中的会话恢复时，还在编写或执行中的卡按取消收掉。
 
 ## 一条事件从 IPC 到屏幕
 
