@@ -74,6 +74,7 @@ function trace(
     records: [],
     executions,
     observation,
+    agents: [],
     invocations,
     nextTurnId: null,
     snapshotVersion: 1,
@@ -138,6 +139,10 @@ void test('execution summaries land on the card at the same position of their tu
   )
   const byId = new Map(emitted.map((item) => [item.id, item]))
   assert.equal(byId.get('conversation:script:run-1:turn-1:0')?.status, 'succeeded')
+  // 子 Agent 线程靠它找到派发自己的那张卡
+  assert.equal(target.cardOf(ExecutionA), 'conversation:script:run-1:turn-1:0')
+  assert.equal(target.cardOf(ExecutionB), 'conversation:script:run-1:turn-1:2')
+  assert.equal(target.cardOf('unknown'), null)
   assert.equal(byId.get('conversation:script:run-1:turn-1:0')?.durationMs, 40)
   assert.equal(byId.get('conversation:script:run-1:turn-1:0')?.calls[0]?.moduleId, 'velaros:shell')
   assert.equal(byId.get('conversation:script:run-1:turn-1:2')?.status, 'succeeded')
@@ -338,6 +343,35 @@ void test('a rejected registration only fails its own card; runs keep landing on
   )
   assert.equal(last('conversation:script:run-1:turn-1:0')?.status, 'succeeded')
   assert.equal(last('conversation:script:run-1:turn-1:0')?.calls.length, 1)
+})
+
+void test('re-reading a turn that registered a new observation keeps its run on the card that fed it', () => {
+  const { emitted, board: target } = board()
+  const last = (id: string) => emitted.findLast((item) => item.id === id)
+  const first = 'conversation:script:run-1:turn-1:0'
+  const second = 'conversation:script:run-1:turn-2:0'
+  writeProgram(target, 0, Watch, 'observe', 'turn-1')
+  target.trace(trace([], [], 'turn-1', { registration: registration('updated'), run: null }))
+  // 第二回合开始时读一次：喂进这一帧的是第一张卡的观察运行
+  target.trace(
+    trace([], [invocation(RunA)], 'turn-2', { registration: null, run: observationRun(RunA) })
+  )
+  writeProgram(target, 0, 'output(2)', 'observe', 'turn-2')
+  // 这一回合的响应登记了新的观察，之后这一回合又被重读两次（执行期间与收尾）
+  for (let read = 0; read < 2; read++)
+    target.trace(
+      trace([], [invocation(RunA)], 'turn-2', {
+        registration: registration('updated', 'output(2)'),
+        run: observationRun(RunA),
+      })
+    )
+  assert.equal(last(first)?.calls.length, 1)
+  assert.equal(last(second)?.status, 'succeeded')
+  assert.deepEqual(last(second)?.calls, [])
+  target.trace(
+    trace([], [invocation(RunB)], 'turn-3', { registration: null, run: observationRun(RunB) })
+  )
+  assert.equal(last(second)?.calls.length, 1)
 })
 
 void test('runs of an observation registered before this run touch no card; a rejected turn withdraws its observe card', () => {

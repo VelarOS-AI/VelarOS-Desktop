@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ScriptExecutionBlock, TextBlock } from '@velaros/ipc/protocol'
 
-import { projectProductConversationMessageForUi } from '@/runtime/conversation/projectProductConversationForUi'
+import {
+  projectConversationWorkerThreadForUi,
+  projectProductConversationMessageForUi,
+} from '@/runtime/conversation/projectProductConversationForUi'
 import { projectScriptExecutionBlockForUi } from '@/runtime/conversation/scriptExecutionProjection'
 
 const call = (module: string) => ({
@@ -69,4 +72,33 @@ void test('a script without a leading comment leaves the title to the interface;
       .durationMs,
     42
   )
+})
+
+void test('a worker thread keeps the script card it hangs under when it reaches the interface', () => {
+  const projected = projectConversationWorkerThreadForUi({
+    threadId: 'conversation:agent:execution-1:job-1:0',
+    activationId: 'conversation:agent:execution-1:job-1:0',
+    anchorId: 'conversation:script:run-1:turn-1:0',
+    taskId: null,
+    nodeId: null,
+    title: '数一数根目录的文件',
+    agentName: null,
+    roleId: null,
+    phase: null,
+    status: 'completed',
+    workspaceTarget: null,
+    dag: null,
+    subagentType: 'worker',
+    mode: null,
+    model: null,
+    startedAt: 1_000,
+    updatedAt: 2_000,
+    input: '数一数根目录的文件',
+    output: '根目录下有 3 个文件。',
+    summary: null,
+    error: null,
+    messages: [],
+  })
+  assert.equal(projected.anchorId, 'conversation:script:run-1:turn-1:0')
+  assert.equal(projected.output, '根目录下有 3 个文件。')
 })

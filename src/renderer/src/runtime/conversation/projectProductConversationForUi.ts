@@ -481,6 +481,7 @@ export function projectConversationWorkerThreadForUi(
   return {
     threadId: thread.threadId,
     activationId: thread.activationId,
+    anchorId: thread.anchorId,
     taskId: thread.taskId,
     nodeId: thread.nodeId,
     title: thread.title,

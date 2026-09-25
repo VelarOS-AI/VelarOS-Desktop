@@ -167,7 +167,9 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         dataDir: options.dataDir,
         model: options.model,
         modules,
-        agents: false,
+        // 子任务用 Platform 的默认配置 worker：与主会话同一个模型、同一套模块。系统会话没有工作区，
+        // Platform 不会默认打开，这里明说
+        agents: true,
         search: false,
         memory: memory ? () => memory : false,
         authorize: async (invocation, descriptor, signal) => {

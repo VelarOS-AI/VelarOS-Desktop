@@ -54,7 +54,6 @@ function applySendStartToSession(
     updatedAt: startedAt,
     messages: nextMessages,
     isStreaming: true,
-    workerThreads: [],
     runtime: {
       ...createRuntimeState(),
       status: 'running',
@@ -94,7 +93,6 @@ function applyOptimisticUserMessageToSession(
     ...baseSession,
     updatedAt: startedAt,
     isStreaming: true,
-    workerThreads: [],
     runtime: {
       ...baseSession.runtime,
       status: 'running',

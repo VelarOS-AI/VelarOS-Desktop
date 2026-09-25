@@ -206,6 +206,8 @@ export interface ChatTurnContextSnapshot {
 export interface ChatWorkerThread {
   threadId: string
   activationId?: string
+  /** 派发它的那张脚本卡；有它就挂在那张卡后面。 */
+  anchorId?: string
   taskId: Nullable<string>
   nodeId: Nullable<string>
   title: string

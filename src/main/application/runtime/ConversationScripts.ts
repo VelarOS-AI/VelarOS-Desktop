@@ -37,6 +37,13 @@ export class ConversationScriptBoard {
   private readonly observations = new Map<string, string>()
   /** 登记上的最近一张观察卡：之后回合的观察运行都记在它上面；这次运行里还没登记过时没有。 */
   private watching?: string
+  /**
+   * 每个回合的观察运行记在哪张卡上：第一次读到这一回合时定下。同一回合的追踪会重读（执行期间定时重读、
+   * 下一回合开始时、收尾时），那时 watching 可能已换成这一回合新登记的卡，运行结果不能跟着记过去。
+   */
+  private readonly runTargets = new Map<string, string | undefined>()
+  /** 每段执行对应的卡片：子 Agent 线程挂在派发它的那张卡后面。 */
+  private readonly executionCards = new Map<string, string>()
 
   public constructor(private readonly emit: (projection: ConversationScriptProjection) => void) {}
 
@@ -70,6 +77,7 @@ export class ConversationScriptBoard {
           ? adopted
           : this.open(adopted, 'execute', trace.runId, trace.turnId, 'running'))
       const card = this.cards.get(id)!
+      this.executionCards.set(execution.executionId, id)
       const calls = trace.invocations
         .filter((invocation) => invocation.executionId === execution.executionId)
         .map((invocation) => invocation.summary)
@@ -82,6 +90,11 @@ export class ConversationScriptBoard {
       })
     }
     this.observe(trace)
+  }
+
+  /** 这段执行的卡片；还没从追踪里对上时为 null。 */
+  public cardOf(executionId: string): Nullable<string> {
+    return this.executionCards.get(executionId) ?? null
   }
 
   /** 协议没通过的回合一段程序都没执行：撤掉它写的卡，修复后的回合会重新写。 */
@@ -101,16 +114,18 @@ export class ConversationScriptBoard {
   }
 
   /**
-   * 观察摘要：喂进这一帧的运行发生在这一回合响应之前，先记到当时登记上的那张卡；再处理这一回合的登记，
-   * 登记上了之后的运行就归新卡。登记被拒的卡标成失败，原来那张照常接着收运行结果。
+   * 观察摘要：喂进这一帧的运行发生在这一回合响应之前，记到第一次读到这一回合时登记上的那张卡；再处理这一
+   * 回合的登记，登记上了之后的运行就归新卡。登记被拒的卡标成失败，原来那张照常接着收运行结果。
    */
   private observe(trace: ActTurnTrace): void {
     const { registration, run } = trace.observation
-    if (run && this.watching) {
+    if (!this.runTargets.has(trace.turnId)) this.runTargets.set(trace.turnId, this.watching)
+    const target = this.runTargets.get(trace.turnId)
+    if (run && target) {
       const calls = trace.invocations
         .filter((invocation) => invocation.executionId === run.executionId)
         .map((invocation) => invocation.summary)
-      this.update(this.watching, {
+      this.update(target, {
         status: settledStatus(run, calls),
         calls,
         error: describeFailure(run.failure),

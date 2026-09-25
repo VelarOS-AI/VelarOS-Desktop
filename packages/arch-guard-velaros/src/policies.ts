@@ -34,6 +34,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/ConversationText.ts',
   // Desktop 可靠流的脚本执行卡 notice 信封；调用摘要直接引用 Platform，shared 只存产品协议。
   'conversation/ConversationScript.ts',
+  // 子任务卡的 notice 信封；子任务摘要来自 Platform 的回合追踪，shared 只存产品协议。
+  'conversation/ConversationAgent.ts',
   // 主进程与调试面共用的封存请求 notice，正文投影来自 Platform。
   'conversation/ConversationRequest.ts',
   // 模型思考摘要按回合投影到已有聊天流的私有 notice，思考本身来自 Platform 的 reasoning 事件。

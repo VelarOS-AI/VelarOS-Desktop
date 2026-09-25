@@ -6,6 +6,7 @@ type WorkerThreadDisplaySource = {
   agentName?: LooseOptional<string>
   phase?: LooseOptional<string>
   roleId?: LooseOptional<string>
+  subagentType?: LooseOptional<string>
   threadId?: LooseOptional<string>
 }
 
@@ -37,11 +38,12 @@ const WorkerThreadFallbackCodenames = [
   'Warden',
 ]
 
-function getWorkerThreadRoleLabel(roleId: Nullable<string>): string {
-  const normalizedRoleId = roleId?.trim()
-  if (!normalizedRoleId) return 'Unknown Role'
+/** 线程的角色：旧线程有 roleId；ScriptAct 子任务没有角色，用它的配置名（subagentType）；都没有时为空。 */
+function getWorkerThreadRoleLabel(thread: WorkerThreadDisplaySource): Nullable<string> {
+  const roleId = thread.roleId?.trim()
+  if (roleId) return WorkerThreadRoleLabels[roleId] ?? roleId
 
-  return WorkerThreadRoleLabels[normalizedRoleId] ?? normalizedRoleId
+  return toNullable(thread.subagentType?.trim() || null)
 }
 
 export function formatWorkerThreadDisplayName(
@@ -50,8 +52,8 @@ export function formatWorkerThreadDisplayName(
   t: TranslateFn
 ): string {
   const name = getWorkerThreadAgentName(thread, index)
-  const role = getWorkerThreadRoleLabel(toNullable(thread.roleId))
-  return t('chat.workerThreadDisplayName', { name, role })
+  const role = getWorkerThreadRoleLabel(thread)
+  return role ? t('chat.workerThreadDisplayName', { name, role }) : name
 }
 
 function getWorkerThreadAgentName(thread: WorkerThreadDisplaySource, index: number): string {

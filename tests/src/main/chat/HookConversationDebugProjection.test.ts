@@ -18,7 +18,7 @@ function request(index: number, messages = 'sealed provider request') {
   }
 }
 
-void test('projects saved Platform requests and script cards without changing session data', () => {
+void test('projects saved Platform requests, script cards and sub-agent threads without changing session data', () => {
   const script = (id: string, status: string) => ({
     type: 'script-execution',
     id,
@@ -31,6 +31,14 @@ void test('projects saved Platform requests and script cards without changing se
   })
   const session = coerceChatHookSessionRecord({
     turnContexts: [request(0)],
+    workerThreads: [
+      {
+        threadId: 'conversation:agent:execution-1:job-1:0',
+        anchorId: 'conversation:script:run-1:turn-1:0',
+        status: 'completed',
+        output: '根目录下有 3 个文件。',
+      },
+    ],
     messages: [
       { id: 'user:1', role: 'user', blocks: [{ type: 'text', text: 'input' }] },
       {
@@ -53,6 +61,8 @@ void test('projects saved Platform requests and script cards without changing se
   assert.equal(result.executionCount, 2)
   assert.equal(result.executions[0]?.id, 'conversation:script:run-1:turn-1:0')
   assert.equal(result.executions[1]?.error, '第 1 行：找不到模块')
+  assert.equal(result.workerThreadCount, 1)
+  assert.equal(result.workerThreads[0]?.output, '根目录下有 3 个文件。')
   assert.equal(JSON.stringify(session), original)
 })
 

@@ -11,6 +11,7 @@ import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import type { ChatSendRequest } from '@velaros/ipc'
 import { ConversationTextNotice } from '../../../shared/conversation/ConversationText'
 import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
+import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
 import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
 import { userFacingError } from '../../../shared/errors/UserFacingError'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
@@ -22,9 +23,11 @@ import {
   questionCard,
   questionCardId,
 } from './ConversationInteractions'
+import { ConversationAgentBoard } from './ConversationAgents'
 import { ConversationScriptBoard } from './ConversationScripts'
 import { ConversationTextBoard } from './ConversationText'
 import { ConversationThinkingBoard } from './ConversationThinking'
+import { ConversationTraceQueue } from './ConversationTraceQueue'
 import { WorkspaceSession } from './WorkspaceSession'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import {
@@ -52,6 +55,13 @@ import type {
   ConversationSessionEvent,
   ConversationWorkspaceHandle,
 } from '../../domain/types/ConversationTypes'
+
+/** 回合追踪投到的几块账：正文（缺证据的提示）、脚本卡与子 Agent 线程。 */
+interface ConversationTraceBoards {
+  readonly text: ConversationTextBoard
+  readonly scripts: ConversationScriptBoard
+  readonly agents: ConversationAgentBoard
+}
 
 /** Desktop 展示流交付端口。 */
 interface ConversationStreamSink {
@@ -452,6 +462,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const scripts = new ConversationScriptBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationScriptNotice, payload })
     )
+    const agents = new ConversationAgentBoard((payload) =>
+      sink.handleEvent({ type: 'notice', kind: ConversationAgentNotice, payload })
+    )
     const thinking = new ConversationThinkingBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationThinkingNotice, payload })
     )
@@ -459,6 +472,19 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       sink.handleEvent({ type: 'notice', kind: ConversationTextNotice, payload })
     )
     let lastTurn: string | undefined
+    // 这一回合的响应派发了执行、还没进下一回合：执行开始到下一回合思考之间，等执行收尾的 waiting 也算
+    let executing = false
+    const traces = new ConversationTraceQueue((turnId, final) =>
+      this.projectTrace(
+        sink,
+        { text, scripts, agents },
+        run,
+        turns.get(turnId)!,
+        turnId,
+        delivered,
+        final
+      )
+    )
     let admitted = false
     let failure: unknown
     try {
@@ -502,6 +528,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       })
       signal.throwIfAborted()
       const session = run.handle.session
+      // 运行期间定时重读：执行中的当前回合（父脚本等子任务时也看得到子任务在跑），以及还有子任务在跑的回合
+      traces.watch(() => [
+        ...new Set([...(executing && lastTurn ? [lastTurn] : []), ...agents.pendingTurns()]),
+      ])
       // 目标模式把这条消息交给 Platform 作目标：首帧读取目标之前写入，已有进行中的目标时保持原样。
       const submitOptions: { goal?: string } = {}
       if (request.executionModes?.includes('goal') && input.text) submitOptions.goal = input.text
@@ -520,30 +550,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           admitted = true
         }
         if (event.type === 'turn' && !turns.has(event.turnId)) {
-          if (lastTurn)
-            await this.projectTrace(
-              sink,
-              text,
-              run,
-              turns.get(lastTurn)!,
-              lastTurn,
-              delivered,
-              scripts,
-              false
-            )
+          if (lastTurn) await traces.read(lastTurn, false)
           turns.set(event.turnId, event.runId)
           lastTurn = event.turnId
-          await this.projectTrace(
-            sink,
-            text,
-            run,
-            event.runId,
-            event.turnId,
-            delivered,
-            scripts,
-            false
-          )
+          await traces.read(event.turnId, false)
         }
+        if (event.type === 'state')
+          executing = event.status === 'executing' || (executing && event.status === 'waiting')
         // program 事件不带回合身份：它总属于最近开始的那个回合。
         if (event.type === 'program' && lastTurn) scripts.program(lastTurn, event)
         if (event.type === 'rejected') {
@@ -566,10 +579,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       failure = AppError.from(error)
     } finally {
       thinking.flush()
+      traces.stop()
       try {
-        for (const [turnId, runId] of turns)
-          await this.projectTrace(sink, text, run, runId, turnId, delivered, scripts, true)
+        for (const turnId of turns.keys()) await traces.read(turnId, true)
         scripts.settle()
+        agents.settle()
         if (run.projector) {
           const previous = run.projector.snapshot()
           this.projectText(text, previous, run.projector.finish())
@@ -636,12 +650,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   /** 在请求封存、回合边界和关闭前读取追踪；观察失败不改变已发生的执行结果。 */
   private async projectTrace(
     sink: ConversationStreamSink,
-    text: ConversationTextBoard,
+    { text, scripts, agents }: ConversationTraceBoards,
     run: ActiveConversationRun,
     runId: string,
     turnId: string,
     delivered: Map<string, string>,
-    scripts: ConversationScriptBoard,
     final: boolean
   ): Promise<void> {
     const session = run.handle?.session
@@ -673,6 +686,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           text: '部分执行证据缺失，当前记录可能不完整。',
         })
       scripts.trace(trace)
+      agents.trace(trace, (executionId) => scripts.cardOf(executionId))
     } catch (error) {
       Log.tag('ConversationTrace').warn('执行记录读取失败', {
         turnId,

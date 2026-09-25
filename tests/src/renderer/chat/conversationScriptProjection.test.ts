@@ -8,6 +8,10 @@ import {
 } from '@hooks/chat/state/session/chatSessionPersistence'
 import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
 import {
+  ConversationAgentNotice,
+  type ConversationAgentProjection,
+} from '@shared/conversation/ConversationAgent'
+import {
   ConversationScriptNotice,
   type ConversationScriptProjection,
 } from '@shared/conversation/ConversationScript'
@@ -160,4 +164,76 @@ void test('observe cards keep their kind, and cards replayed from logs before ki
     payload: legacy,
   })
   assert.deepEqual(kinds(replayed), ['execute'])
+})
+
+const agentBase: ConversationAgentProjection = {
+  id: 'conversation:agent:execution-1:job-1:0',
+  anchorId: 'conversation:script:run-1:turn-1:0',
+  task: '数一数根目录的文件\n只数第一层',
+  profile: 'worker',
+  status: 'running',
+  answer: '',
+  error: null,
+  startedAt: 1_000,
+  updatedAt: 1_000,
+}
+const agentThread = (session: Session, changes: Partial<ConversationAgentProjection> = {}) =>
+  applyNoticeToSession(session, {
+    type: 'notice',
+    kind: ConversationAgentNotice,
+    payload: { ...agentBase, ...changes },
+  })
+
+void test('a sub-agent notice becomes a worker thread anchored to its script card and updates in place', () => {
+  let session = script(createSession(), { status: 'running', source: 'await agents.start()' })
+  session = agentThread(session)
+  const done = { status: 'completed' as const, answer: '根目录下有 3 个文件。', updatedAt: 2_000 }
+  session = agentThread(session, done)
+  assert.deepEqual(agentThread(session, done).workerThreads, session.workerThreads)
+  // 线程不进消息，消息里只有脚本卡
+  assert.deepEqual(blockTypes(session), ['script-execution'])
+  assert.equal(session.workerThreads.length, 1)
+  const [thread] = session.workerThreads
+  assert.equal(thread?.anchorId, 'conversation:script:run-1:turn-1:0')
+  assert.equal(thread?.title, '数一数根目录的文件')
+  assert.equal(thread?.input, '数一数根目录的文件\n只数第一层')
+  assert.equal(thread?.output, '根目录下有 3 个文件。')
+  assert.equal(thread?.status, 'completed')
+  assert.equal(thread?.subagentType, 'worker')
+  assert.equal(thread?.startedAt, 1_000)
+  assert.equal(thread?.updatedAt, 2_000)
+})
+
+void test('worker threads survive a save and restore; an interrupted restore aborts the running ones', () => {
+  const session = agentThread(agentThread(createSession()), {
+    id: 'conversation:agent:execution-1:job-2:0',
+    status: 'failed',
+    error: '配置不存在',
+  })
+  const saved = JSON.parse(serializeSessionForDisk(session))
+  assert.equal(restoreSessionFromDisk(saved).workerThreads[0]?.anchorId, agentBase.anchorId)
+  const restored = restoreSessionFromDisk(
+    JSON.parse(serializeSessionForDisk({ ...session, isStreaming: true }))
+  )
+  assert.deepEqual(
+    restored.workerThreads.map((thread) => thread.status),
+    ['aborted', 'failed']
+  )
+})
+
+void test('invalid sub-agent notices cannot mutate the session', () => {
+  const session = createSession()
+  for (const payload of [
+    null,
+    { ...agentBase, id: 'conversation:script:run-1:turn-1:0' },
+    { ...agentBase, status: 'succeeded' },
+    { ...agentBase, anchorId: undefined },
+    { ...agentBase, startedAt: Number.NaN },
+    { ...agentBase, answer: 'x'.repeat(8_001) },
+  ]) {
+    assert.equal(
+      applyNoticeToSession(session, { type: 'notice', kind: ConversationAgentNotice, payload }),
+      session
+    )
+  }
 })

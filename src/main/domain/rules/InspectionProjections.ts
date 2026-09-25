@@ -41,6 +41,8 @@ export const ChatHookSessionRecordSchema = z.object({
   title: z.unknown().optional(),
   space: z.unknown().optional(),
   messages: z.array(z.unknown()).catch([]),
+  /** 子 Agent 线程（ScriptAct 子任务），调试投影原样截断后给出。 */
+  workerThreads: z.array(z.unknown()).catch([]),
   turnContexts: z.array(z.unknown()).catch([]),
   runtime: z.unknown().optional(),
   contextViewStore: z.unknown().optional(),
@@ -166,7 +168,11 @@ function projectHookPlatformDebug(
       })
     }
   )
-  if (isEmpty(requests) && isEmpty(executions)) return null
+  const workerThreads = session.workerThreads.flatMap((thread) => {
+    const projected = deepTruncateHookValue(thread, options.full ? 32000 : 2000)
+    return isPlainObject(projected) ? [projected] : []
+  })
+  if (isEmpty(requests) && isEmpty(executions) && isEmpty(workerThreads)) return null
   const limit =
     isNumber(options.limit) && Number.isSafeInteger(options.limit) && options.limit > 0
       ? Math.min(options.limit, 24)
@@ -181,6 +187,8 @@ function projectHookPlatformDebug(
       ),
     executionCount: executions.length,
     executions: executions.slice(-200),
+    workerThreadCount: workerThreads.length,
+    workerThreads: workerThreads.slice(-200),
   }
 }
 

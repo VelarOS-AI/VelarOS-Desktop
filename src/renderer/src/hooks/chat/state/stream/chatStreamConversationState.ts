@@ -14,6 +14,11 @@ import {
   isString,
   isUndefined,
 } from '@velaros-ai/core'
+import {
+  type ConversationAgentProjection,
+  ConversationAgentNotice,
+  ConversationAgentTextMaxChars,
+} from '@shared/conversation/ConversationAgent'
 import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
 import {
   type ConversationScriptProjection,
@@ -28,7 +33,7 @@ import {
   ConversationThinkingNotice,
   isConversationThinkingProjection,
 } from '@shared/conversation/ConversationThinking'
-import type { ChatMessage, ChatSession } from '@hooks/chat'
+import type { ChatMessage, ChatSession, ChatWorkerThread } from '@hooks/chat'
 
 import { applyConversationRequestToSession } from './chatStreamConversationContext'
 import { appendAssistantMessage, createAssistantMessage } from './chatStreamMessage.shared'
@@ -43,6 +48,7 @@ const ScriptStatuses = ['writing', 'running', 'succeeded', 'failed', 'cancelled'
 const ScriptKinds = ['execute', 'observe']
 const CallStatuses = ['pending', 'succeeded', 'failed', 'cancelled']
 const CallEffects = ['none', 'committed', 'partial', 'unknown']
+const AgentStatuses = ['running', 'awaiting_input', 'completed', 'failed', 'aborted']
 
 /** 一次运行的全部回合思考、正文与脚本卡都在这一条助手消息里。 */
 function conversationRunMessageId(runId: string): string {
@@ -50,8 +56,8 @@ function conversationRunMessageId(runId: string): string {
 }
 
 /**
- * 产品消息写进会话：脚本卡、回合思考与正文、封存请求。别的种类只会出现在升级前留下的恢复日志里，
- * 当前运行时不再产生，重放时忽略。
+ * 产品消息写进会话：脚本卡、子 Agent 线程、回合思考与正文、封存请求。别的种类只会出现在升级前留下的恢复
+ * 日志里，当前运行时不再产生，重放时忽略。
  */
 export function applyNoticeToSession(
   session: ChatSession,
@@ -60,6 +66,8 @@ export function applyNoticeToSession(
   switch (event.kind) {
     case ConversationScriptNotice:
       return applyConversationScriptToSession(session, event.payload)
+    case ConversationAgentNotice:
+      return applyConversationAgentToSession(session, event.payload)
     case ConversationTextNotice:
       return applyConversationTextToSession(session, event.payload)
     case ConversationThinkingNotice:
@@ -193,6 +201,47 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
 }
 
 /**
+ * 子 Agent 线程：父任务每次派发或续跑一个，按身份原位替换，恢复重放幂等。线程挂在派发它的脚本卡后面，
+ * 卡上的标题是任务第一行，点开看任务与回答。
+ */
+function applyConversationAgentToSession(session: ChatSession, payload: unknown): ChatSession {
+  if (!isConversationAgentProjection(payload)) return session
+  const thread: ChatWorkerThread = {
+    threadId: payload.id,
+    activationId: payload.id,
+    taskId: null,
+    nodeId: null,
+    title: payload.task.split('\n').find((line) => line.trim())?.trim() ?? '',
+    agentName: null,
+    roleId: null,
+    phase: null,
+    status: payload.status,
+    workspaceTarget: null,
+    dag: null,
+    subagentType: payload.profile,
+    mode: null,
+    model: null,
+    startedAt: payload.startedAt,
+    updatedAt: payload.updatedAt,
+    input: payload.task,
+    output: payload.answer || null,
+    summary: null,
+    error: payload.error,
+    messages: [],
+  }
+  if (payload.anchorId) thread.anchorId = payload.anchorId
+  const index = session.workerThreads.findIndex((item) => item.threadId === payload.id)
+  return {
+    ...session,
+    workerThreads:
+      index >= 0
+        ? session.workerThreads.map((item, position) => (position === index ? thread : item))
+        : [...session.workerThreads, thread],
+    updatedAt: Date.now(),
+  }
+}
+
+/**
  * 去掉还没被协议接纳的预览：运行消息里标了 preview 的正文块，以及旧版单独成条的预览消息；
  * 块清空的消息整条去掉。运行收尾与重启恢复都经这里。
  */
@@ -218,6 +267,15 @@ export function withSettledScripts(message: ChatMessage): ChatMessage {
 
 function isUnsettledScript(block: Block): block is ScriptExecutionBlock {
   return block.type === 'script-execution' && ['writing', 'running'].includes(block.status)
+}
+
+/** 同样的恢复：还在跑或等回答的子 Agent 线程不会再有消息，按中断收掉。 */
+export function withSettledWorkerThreads(threads: ChatWorkerThread[]): ChatWorkerThread[] {
+  return threads.map((thread) =>
+    thread.status === 'running' || thread.status === 'awaiting_input'
+      ? { ...thread, status: 'aborted' }
+      : thread
+  )
 }
 
 function isPreviewBlock(block: Block): boolean {
@@ -289,5 +347,24 @@ function isConversationScriptProjection(value: unknown): value is ReplayedScript
       call.output.length <= 6000 &&
       isBoolean(call.inputTruncated) &&
       isBoolean(call.outputTruncated)
+  )
+}
+
+/** 只接受形状完整、正文有界的子 Agent 线程投影。 */
+function isConversationAgentProjection(value: unknown): value is ConversationAgentProjection {
+  return (
+    isPlainObject(value) &&
+    isString(value.id) &&
+    value.id.startsWith('conversation:agent:') &&
+    (value.anchorId === null || isString(value.anchorId)) &&
+    isString(value.task) &&
+    value.task.length <= ConversationAgentTextMaxChars &&
+    isString(value.profile) &&
+    AgentStatuses.includes(String(value.status)) &&
+    isString(value.answer) &&
+    value.answer.length <= ConversationAgentTextMaxChars &&
+    (value.error === null || isString(value.error)) &&
+    isFiniteNumber(value.startedAt) &&
+    isFiniteNumber(value.updatedAt)
   )
 }

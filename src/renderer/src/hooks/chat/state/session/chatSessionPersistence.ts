@@ -46,6 +46,7 @@ import {
 } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   withSettledScripts,
+  withSettledWorkerThreads,
   withoutConversationPreviews,
 } from '../stream/chatStreamConversationState'
 import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
@@ -663,29 +664,33 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
       const candidate = thread as Partial<ChatWorkerThread>
       return isString(candidate.threadId) && isString(candidate.title)
     })
-    .map((thread) => ({
-      threadId: thread.threadId,
-      activationId: isNonBlankString(thread.activationId) ? thread.activationId : thread.threadId,
-      taskId: isString(thread.taskId) ? thread.taskId : null,
-      nodeId: isString(thread.nodeId) ? thread.nodeId : null,
-      title: thread.title,
-      agentName: isString(thread.agentName) ? thread.agentName : null,
-      roleId: toNullable(thread.roleId),
-      phase: thread.phase || null,
-      status: thread.status || null,
-      workspaceTarget: thread.workspaceTarget || null,
-      dag: normalizeStoredWorkerThreadDag(thread.dag),
-      subagentType: isString(thread.subagentType) ? thread.subagentType : null,
-      mode: thread.mode === 'sync' || thread.mode === 'async' ? thread.mode : null,
-      model: isString(thread.model) ? thread.model : null,
-      startedAt: isNumber(thread.startedAt) ? thread.startedAt : 0,
-      updatedAt: isNumber(thread.updatedAt) ? thread.updatedAt : 0,
-      input: isString(thread.input) ? thread.input : null,
-      output: normalizeStoredWorkerThreadOutput(thread.output),
-      summary: isString(thread.summary) ? thread.summary : null,
-      error: isString(thread.error) ? thread.error : null,
-      messages: normalizeStoredWorkerThreadMessages(thread.messages),
-    }))
+    .map((thread) => {
+      const normalized: ChatWorkerThread = {
+        threadId: thread.threadId,
+        activationId: isNonBlankString(thread.activationId) ? thread.activationId : thread.threadId,
+        taskId: isString(thread.taskId) ? thread.taskId : null,
+        nodeId: isString(thread.nodeId) ? thread.nodeId : null,
+        title: thread.title,
+        agentName: isString(thread.agentName) ? thread.agentName : null,
+        roleId: toNullable(thread.roleId),
+        phase: thread.phase || null,
+        status: thread.status || null,
+        workspaceTarget: thread.workspaceTarget || null,
+        dag: normalizeStoredWorkerThreadDag(thread.dag),
+        subagentType: isString(thread.subagentType) ? thread.subagentType : null,
+        mode: thread.mode === 'sync' || thread.mode === 'async' ? thread.mode : null,
+        model: isString(thread.model) ? thread.model : null,
+        startedAt: isNumber(thread.startedAt) ? thread.startedAt : 0,
+        updatedAt: isNumber(thread.updatedAt) ? thread.updatedAt : 0,
+        input: isString(thread.input) ? thread.input : null,
+        output: normalizeStoredWorkerThreadOutput(thread.output),
+        summary: isString(thread.summary) ? thread.summary : null,
+        error: isString(thread.error) ? thread.error : null,
+        messages: normalizeStoredWorkerThreadMessages(thread.messages),
+      }
+      if (isNonBlankString(thread.anchorId)) normalized.anchorId = thread.anchorId
+      return normalized
+    })
 }
 
 function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {
@@ -791,7 +796,9 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     turnContexts: stored.turnContexts ?? [],
     debugIpcTrace: isArray(stored.debugIpcTrace) ? stored.debugIpcTrace : [],
     nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(stored.nextStepSuggestionCache),
-    workerThreads: normalizeStoredWorkerThreads(stored.workerThreads),
+    workerThreads: interrupted
+      ? withSettledWorkerThreads(normalizeStoredWorkerThreads(stored.workerThreads))
+      : normalizeStoredWorkerThreads(stored.workerThreads),
     rootPath: normalizeProjectRef(stored.rootPath),
     activeBranchId: stored.activeBranchId || `main-${stored.createdAt}`,
     workspaceSourceRoot: isNonBlankString(stored.workspaceSourceRoot)
