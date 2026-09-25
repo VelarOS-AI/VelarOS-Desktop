@@ -5,11 +5,10 @@ import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
 
 /**
- * 思考块自动翻译开关注入 hook；包内 ThinkingBlock 经端口读取。
- *
- * 辅助模型配置与 enabled 开关共同决定是否启用。
+ * 思考翻译这个辅助任务能不能用：设置里开着、并且数据目录的配置文件给了模型。它同时决定思考块给不给
+ * 翻译按钮、要不要自动翻译；包内 ThinkingBlock 经端口读取自动翻译开关。
  */
-function useAutoTranslateThinkingEnabled(): boolean {
+export function useThinkingTranslationAvailable(): boolean {
   const config = useAppConfig().modelProvider.auxiliaryModels.thinkingTranslation
   return config.enabled && isDesktopAuxiliaryModelConfigured(config)
 }
@@ -22,5 +21,5 @@ function useAutoTranslateThinkingEnabled(): boolean {
  */
 export const desktopConversationBlockHooks: ConversationBlockHooks = {
   useMessageActionView: useChatMessageActionViewModel,
-  useAutoTranslateThinkingEnabled,
+  useAutoTranslateThinkingEnabled: useThinkingTranslationAvailable,
 }

@@ -39,6 +39,7 @@ import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
+import { useThinkingTranslationAvailable } from '@/runtime/conversation/desktopConversationBlockHooks'
 import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 
 type ResolveConfirmationArgs = Parameters<
@@ -130,6 +131,7 @@ export function ChatSessionPaneSurface({
   onFollowLockedChange,
 }: ChatSessionPaneSurfaceProps): ReactElement {
   const globalMessage = useGlobalMessage()
+  const thinkingTranslationAvailable = useThinkingTranslationAvailable()
   const sideChatNavigatorHidden = useChatScrollNavigatorHidden(
     sideChatScrollNavigatorVisibilityStore
   )
@@ -189,8 +191,9 @@ export function ChatSessionPaneSurface({
               capabilities.composer.submitAwaitingInput
             )}
             onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
+            // 思考翻译没开或没配模型时不给回调，思考块就不显示翻译按钮。
             onTranslateThinkingBlock={optionalWhen(
-              !conversationReadOnly,
+              !conversationReadOnly && thinkingTranslationAvailable,
               capabilities.execution.translateThinkingBlock
             )}
             onDismissConversationCard={optionalWhen(
