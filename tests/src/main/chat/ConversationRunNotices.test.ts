@@ -47,7 +47,7 @@ void test('usage telemetry carries the cache reads and writes only when the prov
   assert.equal('cacheWriteInputTokens' in plain, false)
 })
 
-void test('a completed run reports a passed domain check and the goal it changed, nothing else', () => {
+void test('a completed run carries the status of the goal it changed, and nothing for an older goal', () => {
   const goal = (status: GoalState['status'], updatedAt: number): GoalState => ({
     id: 'goal',
     revision: 3,
@@ -57,27 +57,14 @@ void test('a completed run reports a passed domain check and the goal it changed
     createdAt: 1,
     updatedAt,
   })
-  // 没配领域验收器时每次完成都是未验证交付：不挂「尚未验证」
-  assert.deepEqual(conversationDone({ verified: false, goal: null, startedAt: 100 }), {
-    kind: 'done',
-  })
-  assert.deepEqual(conversationDone({ verified: true, goal: null, startedAt: 100 }), {
-    kind: 'done',
-    verification: { status: 'passed' },
-  })
+  assert.deepEqual(conversationDone({ goal: null, startedAt: 100 }), { kind: 'done' })
   // 这次运行完成了目标：带上 complete，界面据此给出目标完成摘要
-  assert.deepEqual(
-    conversationDone({ verified: false, goal: goal('complete', 150), startedAt: 100 }),
-    {
-      kind: 'done',
-      goalStatus: 'complete',
-    }
-  )
+  assert.deepEqual(conversationDone({ goal: goal('complete', 150), startedAt: 100 }), {
+    kind: 'done',
+    goalStatus: 'complete',
+  })
   // 早先完成的目标不算这次运行的，普通回复不再重复目标完成摘要
-  assert.deepEqual(
-    conversationDone({ verified: false, goal: goal('complete', 50), startedAt: 100 }),
-    {
-      kind: 'done',
-    }
-  )
+  assert.deepEqual(conversationDone({ goal: goal('complete', 50), startedAt: 100 }), {
+    kind: 'done',
+  })
 })

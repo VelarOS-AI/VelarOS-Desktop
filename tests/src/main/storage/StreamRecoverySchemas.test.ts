@@ -196,15 +196,11 @@ test('判别联合将校验错误定位到对应分支字段', () => {
   assert.deepEqual(wrongKind.error?.issues[0]?.path, ['kind'], '判别不中的错误落在判别字段上')
 })
 
-test('完成状态带上的验证结果与目标状态逐字段校验', () => {
-  const done = { kind: 'done', verification: { status: 'passed' }, goalStatus: 'complete' }
+test('完成状态带上的目标状态逐字段校验', () => {
+  const done = { kind: 'done', goalStatus: 'complete' }
   assert.equal(StreamStateCheckedPayloadSchema.safeParse(done).success, true)
   assert.equal(
     StreamStateCheckedPayloadSchema.safeParse({ ...done, goalStatus: 'finished' }).success,
-    false
-  )
-  assert.equal(
-    StreamStateCheckedPayloadSchema.safeParse({ ...done, verification: { status: 'ok' } }).success,
     false
   )
 })

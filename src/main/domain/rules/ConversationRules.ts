@@ -93,16 +93,14 @@ export function usageTelemetryFromProvider(
 }
 
 /**
- * 运行完成时的结果。最近一次完成检查经过了领域验收才记「验证通过」：没配验收器时 Platform 对每次完成都报
- * 未验证交付，不给每条回复挂「尚未验证」。目标在这次运行里改过（建立、完成、受阻、暂停），带上它现在的状态。
+ * 运行完成时的结果：目标在这次运行里改过（建立、完成、受阻、暂停），带上它现在的状态；之前就是这个状态的
+ * 目标不算这次运行的，普通回复不再重复目标完成摘要。
  */
 export function conversationDone(input: {
-  verified: boolean
   goal: Nullable<GoalState>
   startedAt: number
 }): Extract<StreamStatePayload, { kind: 'done' }> {
   const done: Extract<StreamStatePayload, { kind: 'done' }> = { kind: 'done' }
-  if (input.verified) done.verification = { status: 'passed' }
   if (input.goal && input.goal.updatedAt >= input.startedAt) done.goalStatus = input.goal.status
   return done
 }

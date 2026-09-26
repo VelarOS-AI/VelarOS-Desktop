@@ -88,8 +88,6 @@ export interface ActiveConversationRun {
   modelLimits?: ConversationModelLimits
   /** 这一轮的界面语言；提问卡上的按钮与提示按它给。 */
   locale?: AppLocale
-  /** 最近一次完成检查是否经过了领域验收；运行完成时据此给出验证结果。 */
-  verified?: boolean
 }
 
 /** Desktop 对运行时的观察合同；执行事实由各自运行时提供。 */

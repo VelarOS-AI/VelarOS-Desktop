@@ -1344,7 +1344,6 @@ test('in goal mode a simple question finishes in one model request when the answ
   // 这次运行完成了目标，完成状态带着它：界面据此在回答后面给出目标完成摘要
   const finished = f.events.findLast((event) => event.payload?.kind === 'done').payload
   assert.equal(finished.goalStatus, 'complete')
-  assert.equal(finished.verification, undefined, 'no domain verifier, so no verification label')
   // 目标已经完成，下一次普通运行不再带它
   const next = f.runtime.resolve('session').submit({}, request(f.workspace, '再说一遍'))
   await next.accepted

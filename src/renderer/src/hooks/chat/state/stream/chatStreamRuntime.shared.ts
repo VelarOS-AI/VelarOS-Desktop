@@ -161,7 +161,6 @@ export function setLastAssistantMessageRunMarker(
     durationMs: isFiniteNumber(startedAt) ? timestamp - startedAt : undefined,
     goalMode: isTrue(session.goalMode),
     goalStatus: session.runtime.goalStatus,
-    verification: session.runtime.verification,
     timestamp,
   }
   const existingIndex = session.messageRunMarkers.findIndex(
@@ -181,8 +180,7 @@ export function setLastAssistantMessageRunMarker(
       currentMarker.startedAt === nextMarker.startedAt &&
       currentMarker.durationMs === nextMarker.durationMs &&
       currentMarker.goalMode === nextMarker.goalMode &&
-      currentMarker.goalStatus === nextMarker.goalStatus &&
-      currentMarker.verification === nextMarker.verification
+      currentMarker.goalStatus === nextMarker.goalStatus
     )
       return session
 

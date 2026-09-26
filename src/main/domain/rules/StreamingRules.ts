@@ -60,21 +60,6 @@ const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.
     z.object({
       kind: z.literal('done'),
       message: z.string().optional(),
-      verification: z
-        .object({
-          status: z.enum([
-            'not-run',
-            'stale',
-            'passed',
-            'failed',
-            'timed-out',
-            'aborted',
-            'unknown',
-          ]),
-          command: z.string().optional(),
-          issues: z.array(z.string()).optional(),
-        })
-        .optional(),
       goalStatus: z
         .enum(['active', 'paused', 'complete', 'blocked', 'cancelled', 'removed'])
         .optional(),

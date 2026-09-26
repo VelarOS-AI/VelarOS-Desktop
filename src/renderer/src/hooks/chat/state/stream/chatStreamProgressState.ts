@@ -221,7 +221,6 @@ export function applyDoneState(
   const turnMeta = getRunMarkerTurnMeta(session, 'completed')
   const stoppedSession = createStoppedSession(session, {
     activeTurn: null,
-    verification: payload.verification,
     goalStatus: payload.goalStatus,
     status: getCompletedRuntimeStatus(session),
     teamPhase: 'completed',

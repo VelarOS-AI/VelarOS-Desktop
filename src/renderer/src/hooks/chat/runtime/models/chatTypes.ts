@@ -16,7 +16,6 @@ import type {
   StreamContextUsagePressureKind,
   StreamContextUsageZoneDiagnostic,
   StreamUsageTelemetryPayload,
-  StreamVerificationSummary,
   TeamExecutionPhase,
 } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
@@ -54,7 +53,6 @@ export interface ChatMessageRunMarker {
   durationMs?: number
   goalMode?: boolean
   goalStatus?: 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
-  verification?: StreamVerificationSummary
   timestamp: number
 }
 
@@ -102,7 +100,6 @@ export interface ChatRuntimeState {
   unmatchedPausedInputIds?: string[]
   pendingSubmissionId?: string
   pendingSubmissionStopRequested?: boolean
-  verification?: StreamVerificationSummary
   goalStatus?: ChatMessageRunMarker['goalStatus']
   teamPhase: Nullable<TeamExecutionPhase>
   activeTurn: Nullable<number>

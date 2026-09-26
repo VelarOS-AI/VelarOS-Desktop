@@ -206,14 +206,7 @@ export interface StreamReconnectingPayload {
 export interface StreamDonePayload {
   kind: 'done'
   message?: string
-  verification?: StreamVerificationSummary
   goalStatus?: 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
-}
-
-export interface StreamVerificationSummary {
-  status: 'not-run' | 'stale' | 'passed' | 'failed' | 'timed-out' | 'aborted' | 'unknown'
-  command?: string
-  issues?: string[]
 }
 
 /** 运行中输入已从接收队列进入本轮历史，身份沿用用户消息。 */

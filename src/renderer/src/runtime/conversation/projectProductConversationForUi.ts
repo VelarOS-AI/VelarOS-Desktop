@@ -413,7 +413,6 @@ export function projectConversationMessageRunMarkerForUi(
     durationMs: marker.durationMs,
     goalMode: marker.goalMode,
     goalStatus: marker.goalStatus,
-    verification: marker.verification,
     timestamp: marker.timestamp,
   }
 }
@@ -491,7 +490,6 @@ export function projectConversationRuntimeForUi(
 ): ConversationRuntimeView {
   const runtimeView = {
     status: runtime.status,
-    verification: runtime.verification,
     goalStatus: runtime.goalStatus,
     teamPhase:
       runtime.teamPhase && isConversationTeamExecutionPhase(runtime.teamPhase)

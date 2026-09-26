@@ -67,24 +67,23 @@ void test('cancel retains unconsumed guidance and handles a late acceptance with
   assert.equal(late.runtime.status, 'aborted')
 })
 
-void test('normal ending records real failed verification and active goal without proving completion', () => {
-  const done = applyStreamStateToSession(running(), { kind: 'done', goalStatus: 'active', verification: { status: 'failed', command: 'bun test', issues: ['test failed'] } }).session
+void test('normal ending records the goal status the run left without proving completion', () => {
+  const done = applyStreamStateToSession(running(), { kind: 'done', goalStatus: 'active' }).session
   assert.equal(done.runtime.status, 'completed')
   assert.equal(done.runtime.goalStatus, 'active')
   assert.equal(done.messageRunMarkers.at(-1)?.goalStatus, 'active')
-  assert.equal(done.messageRunMarkers.at(-1)?.verification?.status, 'failed')
   const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(done)) as StoredChatSession)
-  assert.deepEqual(restored.messageRunMarkers.at(-1)?.verification, done.messageRunMarkers.at(-1)?.verification)
+  assert.equal(restored.messageRunMarkers.at(-1)?.goalStatus, 'active')
   assert.equal(restored.runtime.goalStatus, 'active')
 })
 
 void test('natural completion racing with stop preserves its actual outcome when no execution remained to abort', () => {
-  const done = applyStreamStateToSession(beginChatStop(running()), { kind: 'done', goalStatus: 'active', verification: { status: 'not-run' } }).session
+  const done = applyStreamStateToSession(beginChatStop(running()), { kind: 'done', goalStatus: 'active' }).session
   assert.equal(done.runtime.status, 'stopping')
   const receipt = settleChatStop(done, { aborted: false }, 'stopped')
   assert.equal(receipt.runtime.status, 'completed')
   assert.equal(receipt.messageRunMarkers.at(-1)?.status, 'completed')
-  assert.equal(receipt.messageRunMarkers.at(-1)?.verification?.status, 'not-run')
+  assert.equal(receipt.messageRunMarkers.at(-1)?.goalStatus, 'active')
 })
 
 void test('restart preserves adopted and paused inputs and does not restore an unconfirmed run as idle', () => {

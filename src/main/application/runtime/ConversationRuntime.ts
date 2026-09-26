@@ -3,7 +3,7 @@ import type { VelarosSession } from '@velaros-ai/velaros'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead, RuntimeNoteRetention } from '@velaros-ai/velaros/contracts'
 import { ConversationRequestNotice } from '../../../shared/conversation/ConversationRequest'
-import { isNotUndefined, isTrue, Log, toNullable } from '@velaros-ai/core'
+import { isNotUndefined, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
@@ -677,9 +677,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         executionId: request.sessionId,
       })
     else if (run.presentation?.status === 'completed')
-      sink.handleExecutionState(
-        conversationDone({ verified: isTrue(run.verified), goal, startedAt })
-      )
+      sink.handleExecutionState(conversationDone({ goal, startedAt }))
     else {
       const notice = run.presentation?.notice
       sink.handleExecutionState({
@@ -797,9 +795,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             kind: 'phase',
             teamPhase: event.status === 'thinking' ? 'researching' : 'executing',
           })
-        break
-      case 'verification':
-        run.verified = event.completed && event.verified
         break
       case 'usage':
         sink.handleExecutionState(
