@@ -20,6 +20,7 @@ import {
   PushPinSimpleSlashIcon,
 } from '@phosphor-icons/react'
 import { isEmpty, optionalWhen, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 import { MarqueeText } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -42,12 +43,12 @@ import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpac
 import type { ChatSessionListItem } from '@hooks/chat'
 import { useTimerScope } from '@hooks/generic'
 import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
+import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import {
   dispatchOnboardingSidebarDemoFolderArchived,
   OnboardingCloseSidebarSessionSearchEventName,
   readOnboardingSidebarDemoFolderId,
 } from '@utils/onboarding/onboardingInteractionEvents'
-import { useI18n } from '@/i18n'
 
 import { resolveSidebarFolderAddMenuPosition } from './sidebarFolderAddMenuPosition.pure'
 import {
@@ -102,7 +103,7 @@ function hasTransferType(event: DragEvent<HTMLElement>, type: string): boolean {
 }
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
-  const { t } = useI18n()
+  const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const timers = useTimerScope('SidebarSessionList')
   const {
     collapsed,
@@ -211,6 +212,26 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       actions.onAddWorkspaceToFolder(folderId, space)
     },
     [actions, cancelAddMenuClose]
+  )
+
+  /** 确认对话框已经关了：归档被拒（还有工作区在跑、别的会话在处理）或失败时弹出原因，不能悄无声息。 */
+  const archiveFolder = useCallback(
+    async (folderId: string): Promise<void> => {
+      try {
+        await actions.onArchiveFolder(folderId)
+        dispatchOnboardingSidebarDemoFolderArchived(folderId)
+      } catch (error) {
+        const appError = AppError.from(error)
+        messageLatest.current.open({
+          title: tLatest.current('sidebar.archiveFolderErrorTitle'),
+          description:
+            appError.message.trim() || tLatest.current('sidebar.archiveFolderErrorFallback'),
+          tone: appError.code === 'VALIDATION' ? 'warning' : 'error',
+          showClose: true,
+        })
+      }
+    },
+    [actions, messageLatest, tLatest]
   )
 
   const resolveReorderedFolderIds = useCallback(
@@ -1019,10 +1040,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
                 const folderId = pendingArchiveFolder?.folderId
                 archiveDialogOpenedByTourRef.current = false
                 setPendingArchiveFolder(null)
-                if (folderId)
-                  void actions.onArchiveFolder(folderId).then(() => {
-                    dispatchOnboardingSidebarDemoFolderArchived(folderId)
-                  })
+                if (folderId) void archiveFolder(folderId)
               }}
             >
               {t('sidebar.archiveConfirmAction')}

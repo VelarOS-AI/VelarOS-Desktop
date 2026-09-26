@@ -394,6 +394,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     archiveWorkspace: 'Archive workspace',
     archiveWorkspaceErrorTitle: 'Failed to archive workspace',
     archiveWorkspaceErrorFallback: 'Something went wrong while archiving the workspace.',
+    archiveFolderErrorTitle: 'Failed to archive folder',
+    archiveFolderErrorFallback: 'Something went wrong while archiving the folder.',
     archiveFolderDialogTitle: 'Archive folder “{title}”?',
     archiveFolderDialogDescription:
       'The folder will be hidden from the sidebar while its workspaces and messages are kept.',
