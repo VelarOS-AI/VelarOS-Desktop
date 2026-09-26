@@ -106,6 +106,24 @@ void describe('chat command console state', () => {
     assert.equal(task?.droppedChars, 5 + text.length - 12_000)
   })
 
+  void test('echoes a written line into a pipe console’s output, never into a real terminal’s', () => {
+    const store = new ChatCommandConsoleStateStore(100)
+    const terminal = consoleTask('task-b', 2)
+    terminal.console = { taskId: 'task-b', channel: 'pty', acceptsInput: true, note: '' }
+    store.track('session-a', consoleTask('task-a'), 'agent')
+    store.track('session-a', terminal, 'agent')
+
+    store.applyOutput('session-a', 'task-a', 0, read({ text: 'name: ', cursor: 6 }))
+    store.echoInput('session-a', 'task-a', 'Bob')
+    store.echoInput('session-a', 'task-b', 'Bob')
+    store.applyOutput('session-a', 'task-a', 6, read({ text: 'hi Bob\n', cursor: 13 }))
+
+    const [pipe, pty] = store.getSessionState('session-a').tasks
+    assert.equal(pipe?.output, 'name: Bob\nhi Bob\n')
+    assert.equal(pipe?.cursor, 13)
+    assert.equal(pty?.output, '')
+  })
+
   void test('records how a task ended and stops taking input', () => {
     const store = new ChatCommandConsoleStateStore(100)
     store.track('session-a', consoleTask('task-a'), 'human')

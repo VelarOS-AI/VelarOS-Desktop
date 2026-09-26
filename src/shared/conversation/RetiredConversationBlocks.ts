@@ -16,43 +16,46 @@ import {
   isTrue,
 } from '@velaros-ai/core'
 
-/** 这几种产品卡已经没有来源，读入时直接去掉：定时任务提案、建议任务、系统工具安装建议、两种自动批准提示。 */
-const DroppedBlockTypes = new Set([
-  'scheduled-task-proposal',
-  'flagged-task',
-  'system-tool-install-suggestion',
-  'project-auto-approval',
-  'capability-auto-approval',
-])
+import type { ProductConversationContentBlock } from './ProductConversation'
+
+/** 这一版认得的块类型，按块联合穷举：新增块忘了登记会编译不过，而不是在读入时被当成认不出来的块去掉。 */
+const ProductConversationBlockTypes = new Set(
+  Object.keys({
+    text: true,
+    thinking: true,
+    'tool-call': true,
+    'script-execution': true,
+    interaction: true,
+    widget: true,
+    'assistant-generated-file': true,
+    'assistant-source': true,
+  } satisfies Record<ProductConversationContentBlock['type'], true>)
+)
+
+export function isProductConversationContentBlock(
+  value: unknown
+): value is ProductConversationContentBlock {
+  return isRecord(value) && isString(value.type) && ProductConversationBlockTypes.has(value.type)
+}
 
 /**
  * 读入旧会话时换掉已经退役的块，认不出来的块不再让整段会话读不进来：流式 HTML 制品转成一段 ```html 代码的
- * 正文，内容不丢、不再渲染；旧运行时的动作卡与提问卡转成回看用的交互卡；没有来源的产品卡去掉。没有退役块的
- * 消息原样返回，同一个对象，下游按引用做的缓存不受影响。
+ * 正文，内容不丢、不再渲染；旧运行时的动作卡与提问卡转成回看用的交互卡；其余认不出来的块（没有来源的产品卡、
+ * 别的版本写下的块）去掉。块都认得的消息原样返回，同一个对象，下游按引用做的缓存不受影响。
  */
 export function replaceRetiredConversationBlocks<Message extends { blocks: readonly unknown[] }>(
   message: Message
 ): Message {
-  if (!message.blocks.some(isRetiredBlock)) return message
+  if (message.blocks.every(isProductConversationContentBlock)) return message
   return { ...message, blocks: message.blocks.flatMap(replaceRetiredBlock) } as Message
 }
 
-function isRetiredBlock(block: unknown): boolean {
-  return (
-    isRecord(block) &&
-    isString(block.type) &&
-    (DroppedBlockTypes.has(block.type) ||
-      block.type === 'html-artifact' ||
-      block.type === 'user-action-card')
-  )
-}
-
 function replaceRetiredBlock(block: unknown): unknown[] {
-  if (!isRecord(block) || !isString(block.type)) return [block]
-  if (DroppedBlockTypes.has(block.type)) return []
+  if (isProductConversationContentBlock(block)) return [block]
+  if (!isRecord(block)) return []
   if (block.type === 'html-artifact') return [htmlArtifactText(block)]
   if (block.type === 'user-action-card') return actionCardInteraction(block)
-  return [block]
+  return []
 }
 
 /** 标题一行，下面是 HTML 源码的代码块；源码里有三个反引号时围栏多用一个。 */

@@ -130,4 +130,14 @@ void describe('retired conversation blocks', () => {
       [text]
     )
   })
+
+  void test('blocks this version does not know, or that have no type, are dropped instead of breaking the session', () => {
+    const widget = { type: 'widget', id: 'w', title: '图', code: '<svg></svg>', height: 200 }
+    assert.deepEqual(
+      blocksOf({ type: 'console', id: 'task-1', command: 'bash' }, widget, null, {
+        text: 'no type',
+      }),
+      [widget]
+    )
+  })
 })

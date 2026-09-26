@@ -1,5 +1,6 @@
 import type {
   ShellBackgroundTaskStatus,
+  ShellConsoleChannel,
   ShellDescriptor,
 } from '@velaros-ai/velaros/shell/contracts'
 import type { SystemBackgroundTaskRecord, SystemConsoleOutput } from '@velaros/ipc'
@@ -42,6 +43,8 @@ interface ChatCommandConsoleTask {
   droppedChars: number
   status: ShellBackgroundTaskStatus
   acceptsInput: boolean
+  /** 控制台后面是真终端还是管道；登记时任务已经没了控制台就不知道。 */
+  channel: Nullable<ShellConsoleChannel>
   exitCode: LooseOptional<number>
   signal: LooseOptional<string>
   finishedAt: LooseOptional<number>
@@ -109,6 +112,7 @@ class ChatCommandConsoleStateStore {
       droppedChars: 0,
       status: task.status,
       acceptsInput: !!task.console?.acceptsInput,
+      channel: task.console?.channel ?? null,
       exitCode: task.exitCode,
       signal: task.signal,
       finishedAt: task.finishedAt,
@@ -142,6 +146,15 @@ class ChatCommandConsoleStateStore {
         signal: read.signal,
         finishedAt: read.finishedAt,
       }
+    })
+  }
+
+  /** 管道背后的进程不回显：写进去的一行由这里补进输出，用户才看得到自己打了什么；真终端自己回显，不补。 */
+  public echoInput(sessionId: string, taskId: string, text: string): void {
+    this.updateTask(sessionId, taskId, (task) => {
+      if (task.channel !== 'pipe') return task
+      const { output, trimmed } = boundOutput(`${task.output}${text}\n`)
+      return { ...task, output, droppedChars: task.droppedChars + trimmed }
     })
   }
 

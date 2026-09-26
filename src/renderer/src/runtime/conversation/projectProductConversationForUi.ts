@@ -263,7 +263,9 @@ function projectProductConversationBlockForUi(
       return block
   }
 
-  throw new TypeError(`Unsupported conversation block: ${String(block)}`)
+  throw new TypeError(
+    `Unsupported conversation block: ${String((block as { type?: unknown }).type)}`
+  )
 }
 
 /**
@@ -378,7 +380,9 @@ export function restoreConversationBlockForProduct(
       return block
   }
 
-  throw new TypeError(`Unsupported conversation block: ${String(block)}`)
+  throw new TypeError(
+    `Unsupported conversation block: ${String((block as { type?: unknown }).type)}`
+  )
 }
 
 export function restoreConversationMessageForProduct(

@@ -28,13 +28,17 @@ async function runChatCommandConsoleCommand(sessionId: string, command: string):
   stateStore.track(sessionId, started.task, 'human', started.shell)
 }
 
-/** 把一行输入写给正在跑的命令，末尾补回车。 */
+/** 把一行输入写给正在跑的命令，末尾补回车；写进去了就把这一行回显到输出里（管道不会自己回显）。 */
 async function sendChatCommandConsoleInput(
   sessionId: string,
   taskId: string,
   text: string
 ): Promise<ShellConsoleControlResult> {
-  return Result.unwrap(await rendererIpc.chat.writeConsoleInput({ sessionId, taskId, text }))
+  const written = Result.unwrap(
+    await rendererIpc.chat.writeConsoleInput({ sessionId, taskId, text })
+  )
+  if (written.accepted) stateStore.echoInput(sessionId, taskId, text)
+  return written
 }
 
 /** 给正在跑的命令发 Ctrl+C。 */
