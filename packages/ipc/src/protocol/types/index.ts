@@ -199,29 +199,10 @@ export interface ToolCallBlock {
   metadata?: Record<string, unknown>
   /** 工具副作用语义，由后端计算后附加，前端无需解析结果 */
   effects?: StreamToolResultEffects
-  /** Widget artifact lightweight reference; large content is stored externally. */
-  widgetArtifact?: ChatSessionWidgetArtifactRef
-  /** 当前内存/已水化的 widget artifact 版本快照，持久化主 session 时会卸载。 */
-  widgetArtifactSnapshot?: ChatSessionWidgetArtifactVersion
   /** 工具提供给模型读取的图片数据，仅用于聊天界面预览，持久化时会卸载。 */
   modelImage?: StreamToolResultModelImage
   /** 工具提供给模型读取的有序内容块；二进制内容持久化时应卸载。 */
   modelContent?: ToolResultModelContentPart[]
-}
-
-export interface ChatSessionWidgetArtifactRef {
-  artifactId: string
-  versionId: string
-}
-
-export interface ChatSessionWidgetArtifactVersion extends ChatSessionWidgetArtifactRef {
-  title: string
-  htmlSource: string
-  compiledHtml: string
-  sessionId: string
-  createdFromMessageId: string
-  createdFromToolCallId: string
-  createdAt: number
 }
 
 export interface AssistantGeneratedFileBlock {
@@ -649,7 +630,6 @@ export interface ChatSessionPayloadSnapshot {
   /** assistant 消息的 serialized payload，卸载到文件以减少 localStorage 体积 */
   assistantMessages: Record<string, SerializedMessage>
   toolResults: Record<string, ChatSessionToolResultPayload>
-  widgetArtifacts?: Record<string, ChatSessionWidgetArtifactVersion>
   generatedFiles?: Record<string, StreamAssistantGeneratedFilePayload>
 }
 

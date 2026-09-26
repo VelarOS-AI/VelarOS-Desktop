@@ -36,7 +36,7 @@ storage/chat/
 
 ## 消息载荷
 
-- `ChatPayloadStore` 独占 `archive/payloads/`，文件名是 `sha256(键).json`：`messages/user/` 与 `messages/assistant/` 存消息的 `serialized`（键 messageId），`tools/` 存工具结果（键 toolCallId 或 `ctx-payload:` 内容寻址引用），`artifacts/widgets/` 存 Widget 制品版本。
+- `ChatPayloadStore` 独占 `archive/payloads/`，文件名是 `sha256(键).json`：`messages/user/` 与 `messages/assistant/` 存消息的 `serialized`（键 messageId），`tools/` 存工具结果（键 toolCallId 或 `ctx-payload:` 内容寻址引用）。旧版本写下的 `artifacts/widgets/`（旧 `ui:show_widget` 的制品版本）不再读写，整包载荷清空时随 `payloads/` 一起删掉。
 - 卸载哪些字段由 renderer 的 `chatSessionWorkspacePayloads.ts` 决定：assistant 消息的 `serialized` 一律卸载；user 消息有附件、有图片、或 `serialized` 与明文不同时才卸载。消息上以 `serializedStoredExternally` / `resultStoredExternally` 标记。
 - 保存以本次快照的键集为准回收不再引用的 blob，全空就删掉整个 `payloads/`。所以：renderer 只为载荷已水合的会话写载荷（`buildPersistableSessionWorkspacePayloads` 跳过 `sessionNeedsWorkspacePayloadHydration` 的会话）；`HistoryService.savePayloads` 带 `preserveRuntimePayloads`，把盘上仍被引用的内容寻址工具结果合并回来（`mergeContentAddressedToolResults`）；读改写只能用 `mutateSessionPayloads`，在同一个串行槽位里读最新盘面再写——在队列外读快照再写回，会把并发落盘的 blob 当孤儿删掉。
 

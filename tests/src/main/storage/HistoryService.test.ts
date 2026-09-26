@@ -30,7 +30,6 @@ function payload(sessionId: string): ChatSessionPayloadSnapshot {
     userMessages: {},
     assistantMessages: {},
     toolResults: {},
-    widgetArtifacts: {},
   }
 }
 

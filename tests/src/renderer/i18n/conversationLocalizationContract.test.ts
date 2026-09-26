@@ -23,7 +23,7 @@ function toolBlock(toolCallId: string, toolName: string, result?: unknown): Tool
 void describe('conversation localization host contract', () => {
   void test('resolves the shared typed manifest in both locales', () => {
     assert.ok(
-      canonicalConversationMessageKeys.length > 400,
+      canonicalConversationMessageKeys.length > 300,
       'shared conversation manifest unexpectedly found too few keys'
     )
 

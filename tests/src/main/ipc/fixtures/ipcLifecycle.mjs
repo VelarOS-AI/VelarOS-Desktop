@@ -166,7 +166,7 @@ if (process.argv[2] === 'browser-preview') {
       loadWorkerThreadDetail: record('worker', null),
     },
     folders: {load: record('folders', null)},
-    payloads: {loadSessionPayloads: record('payloads', {messages: {}, toolResults: {}, widgetArtifacts: {}})},
+    payloads: {loadSessionPayloads: record('payloads', {messages: {}, toolResults: {}})},
     search: {searchSessions: record('search', {query: 'needle', groups: []})},
   })
   const release = adapter.register()

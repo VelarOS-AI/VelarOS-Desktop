@@ -1,8 +1,4 @@
-import type {
-  ChatSessionToolResultPayload,
-  ChatSessionWidgetArtifactVersion,
-  SerializedMessage,
-} from '@velaros/ipc/protocol'
+import type { ChatSessionToolResultPayload, SerializedMessage } from '@velaros/ipc/protocol'
 import type { PayloadBlobVersion } from '../rules/HistoryPayloads'
 import type { ChatPersistedMessageEnvelope } from '@velaros/ipc'
 import type {
@@ -122,13 +118,6 @@ export interface StoredToolPayloadBlob {
   version: typeof PayloadBlobVersion
   key: string
   payload: ChatSessionToolResultPayload
-}
-
-/** Widget artifact 版本磁盘格式。 */
-export interface StoredWidgetArtifactPayloadBlob {
-  version: typeof PayloadBlobVersion
-  key: string
-  artifact: ChatSessionWidgetArtifactVersion
 }
 
 /** 保存时由宿主选择是否保留运行期附加载荷。 */

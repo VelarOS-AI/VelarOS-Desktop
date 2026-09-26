@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import type {
   ChatSessionPayloadSnapshot,
   ChatSessionToolResultPayload,
-  ChatSessionWidgetArtifactVersion,
   SerializedMessage,
 } from '@velaros/ipc/protocol'
 import { Log } from '@velaros-ai/core'
@@ -18,7 +17,6 @@ import { unreferencedJsonFiles } from '../../utils/history'
 import type {
   StoredMessagePayloadBlob,
   StoredToolPayloadBlob,
-  StoredWidgetArtifactPayloadBlob,
   SaveSessionPayloadOptions,
 } from '../../domain/types/HistoryTypes'
 import {
@@ -28,15 +26,12 @@ import {
   isEmptySnapshot,
   emptySnapshot,
   normalizeSnapshot,
-  optionalWidgetArtifacts,
   parseMessagePayloadBlob,
   parseToolPayloadBlob,
-  parseWidgetArtifactPayloadBlob,
   PayloadRootDirectoryName,
   UserMessagePayloadDirectoryName,
   AssistantMessagePayloadDirectoryName,
   ToolPayloadDirectoryName,
-  WidgetArtifactPayloadDirectoryName,
   PayloadBlobVersion,
 } from '../../domain/rules/HistoryPayloads'
 /** 路径、展示摘要和运行期载荷保留策略由组装层注入。 */
@@ -117,9 +112,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
       mkdir(this.getToolPayloadDir(normalized.sessionId), {
         recursive: true,
       }),
-      mkdir(this.getWidgetArtifactPayloadDir(normalized.sessionId), {
-        recursive: true,
-      }),
     ])
 
     await batch.prepareAll([
@@ -136,11 +128,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
       this.writeToolBlobs(
         this.getToolPayloadDir(normalized.sessionId),
         normalized.toolResults,
-        batch
-      ),
-      this.writeWidgetArtifactBlobs(
-        this.getWidgetArtifactPayloadDir(normalized.sessionId),
-        normalized.widgetArtifacts ?? {},
         batch
       ),
     ])
@@ -182,10 +169,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
       normalized.assistantMessages
     )
     this.writeToolBlobsSync(this.getToolPayloadDir(normalized.sessionId), normalized.toolResults)
-    this.writeWidgetArtifactBlobsSync(
-      this.getWidgetArtifactPayloadDir(normalized.sessionId),
-      normalized.widgetArtifacts ?? {}
-    )
   }
 
   /**
@@ -228,9 +211,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) return emptySnapshot(normalizedSessionId)
 
-    const widgetArtifacts = await this.loadWidgetArtifactBlobs(
-      this.getWidgetArtifactPayloadDir(normalizedSessionId)
-    )
     return {
       sessionId: normalizedSessionId,
       userMessages: await this.loadMessageBlobs(
@@ -242,7 +222,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
         'assistant'
       ),
       toolResults: await this.loadToolBlobs(this.getToolPayloadDir(normalizedSessionId)),
-      ...optionalWidgetArtifacts(widgetArtifacts),
     }
   }
 
@@ -272,9 +251,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
     const normalizedSessionId = sessionId.trim()
     if (!normalizedSessionId) return emptySnapshot(normalizedSessionId)
 
-    const widgetArtifacts = this.loadWidgetArtifactBlobsSync(
-      this.getWidgetArtifactPayloadDir(normalizedSessionId)
-    )
     return {
       sessionId: normalizedSessionId,
       userMessages: this.loadMessageBlobsSync(
@@ -286,7 +262,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
         'assistant'
       ),
       toolResults: this.loadToolBlobsSync(this.getToolPayloadDir(normalizedSessionId)),
-      ...optionalWidgetArtifacts(widgetArtifacts),
     }
   }
 
@@ -365,45 +340,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
     this.deleteUnreferencedBlobsSync(dir, keys)
   }
 
-  /** 异步写入 widget artifact 版本 blob 集合并清理 orphan 文件。 */
-  private async writeWidgetArtifactBlobs(
-    dir: string,
-    artifacts: Record<string, ChatSessionWidgetArtifactVersion>,
-    batch: SnapshotWriteBatchApi
-  ): Promise<void> {
-    const keys = new Set(Object.keys(artifacts))
-    await batch.prepareAll(
-      Object.entries(artifacts).map(([key, artifact]) =>
-        this.writeJsonBlobIfChanged(
-          getBlobPath(dir, key),
-          {
-            version: PayloadBlobVersion,
-            key,
-            artifact,
-          } satisfies StoredWidgetArtifactPayloadBlob,
-          batch
-        )
-      )
-    )
-    await this.deleteUnreferencedBlobs(dir, keys, batch)
-  }
-
-  /** {@link writeWidgetArtifactBlobs} 同步版。 */
-  private writeWidgetArtifactBlobsSync(
-    dir: string,
-    artifacts: Record<string, ChatSessionWidgetArtifactVersion>
-  ): void {
-    const keys = new Set(Object.keys(artifacts))
-    for (const [key, artifact] of Object.entries(artifacts)) {
-      this.writeJsonBlobIfChangedSync(getBlobPath(dir, key), {
-        version: PayloadBlobVersion,
-        key,
-        artifact,
-      } satisfies StoredWidgetArtifactPayloadBlob)
-    }
-    this.deleteUnreferencedBlobsSync(dir, keys)
-  }
-
   /** 扫描目录加载 message blob，校验 role 与 schema version。 */
   private async loadMessageBlobs(
     dir: string,
@@ -458,33 +394,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
     )
   }
 
-  /** 扫描目录加载 widget artifact 版本 blob。 */
-  private async loadWidgetArtifactBlobs(
-    dir: string
-  ): Promise<Record<string, ChatSessionWidgetArtifactVersion>> {
-    const files = await this.listBlobFiles(dir)
-    const entries = await Promise.all(
-      files.map(async (file) => {
-        const raw = await this.readBlob(join(dir, file))
-        return raw ? this.normalizeWidgetArtifactBlob(raw) : null
-      })
-    )
-    return Object.fromEntries(
-      entries.filter((entry): entry is [string, ChatSessionWidgetArtifactVersion] => !!entry)
-    )
-  }
-
-  /** {@link loadWidgetArtifactBlobs} 同步版。 */
-  private loadWidgetArtifactBlobsSync(
-    dir: string
-  ): Record<string, ChatSessionWidgetArtifactVersion> {
-    return Object.fromEntries(
-      this.listBlobFilesSync(dir)
-        .map((file) => this.normalizeWidgetArtifactBlob(readFileSync(join(dir, file), 'utf-8')))
-        .filter((entry): entry is [string, ChatSessionWidgetArtifactVersion] => !!entry)
-    )
-  }
-
   /** 解析单条 message blob JSON；version/role 不匹配则丢弃。 */
   private normalizeMessageBlob(
     raw: string,
@@ -504,18 +413,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
       return parseToolPayloadBlob(raw, this.options.compactToolResult)
     } catch (error) {
       Log.tag('ChatPayloadStore').warn('failed to parse tool payload blob', { error })
-      return null
-    }
-  }
-
-  /** 解析单条 widget artifact blob；必填字段缺失则丢弃。 */
-  private normalizeWidgetArtifactBlob(
-    raw: string
-  ): Nullable<[string, ChatSessionWidgetArtifactVersion]> {
-    try {
-      return parseWidgetArtifactPayloadBlob(raw)
-    } catch (error) {
-      Log.tag('ChatPayloadStore').warn('failed to parse widget artifact payload blob', { error })
       return null
     }
   }
@@ -579,9 +476,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
   }
   private getToolPayloadDir(sessionId: string): string {
     return join(this.getPayloadRootPath(sessionId), ToolPayloadDirectoryName)
-  }
-  private getWidgetArtifactPayloadDir(sessionId: string): string {
-    return join(this.getPayloadRootPath(sessionId), WidgetArtifactPayloadDirectoryName)
   }
 
   private removeSessionWorkspaceIfEmptySync(sessionId: string): void {

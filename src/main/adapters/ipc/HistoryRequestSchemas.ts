@@ -18,7 +18,6 @@ export const ChatSessionPayloadSnapshotSchema = z.looseObject({
   userMessages: UnknownRecordSchema,
   assistantMessages: UnknownRecordSchema,
   toolResults: UnknownRecordSchema,
-  widgetArtifacts: UnknownRecordSchema.optional(),
 })
 
 export const ChatPersistSessionPayloadsRequestSchema = z.looseObject({

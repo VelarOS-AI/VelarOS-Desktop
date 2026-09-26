@@ -1,12 +1,11 @@
 import type {
   ChatSessionPayloadSnapshot,
   ChatSessionToolResultPayload,
-  ChatSessionWidgetArtifactVersion,
   SerializedMessage,
   TextBlock,
   ToolCallBlock,
 } from '@velaros/ipc/protocol'
-import { isBlank, isPresent, isString } from '@velaros-ai/core'
+import { isBlank, isPresent } from '@velaros-ai/core'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
 import { serializeToolResult } from '@utils/chat/toolResultSerialization.utils'
@@ -14,13 +13,6 @@ import { serializeToolResult } from '@utils/chat/toolResultSerialization.utils'
 import type { ChatMessage, ChatSession, ChatTraceEvent } from '../../runtime/models/chatTypes'
 
 type ContentBlock = ProductConversationContentBlock
-
-import {
-  attachWidgetArtifactSnapshot,
-  buildWidgetArtifactKey,
-  buildWidgetArtifactRef,
-  hydrateWidgetArtifactSnapshot,
-} from './chatSessionWidgetArtifacts'
 
 function getMessageText(message: ChatMessage): string {
   return message.blocks
@@ -55,28 +47,25 @@ function shouldStoreSerializedInWorkspace(message: ChatMessage): boolean {
 
 function hydrateToolResultBlock(
   block: ToolCallBlock,
-  toolResults: Record<string, ChatSessionToolResultPayload>,
-  widgetArtifacts?: Record<string, ChatSessionWidgetArtifactVersion>
+  toolResults: Record<string, ChatSessionToolResultPayload>
 ): ToolCallBlock {
-  const widgetHydratedBlock = hydrateWidgetArtifactSnapshot(block, widgetArtifacts)
+  if (!block.resultStoredExternally) return block
 
-  if (!widgetHydratedBlock.resultStoredExternally) return widgetHydratedBlock
-
-  if (isPresent(widgetHydratedBlock.result) || isPresent(widgetHydratedBlock.serializedResult))
+  if (isPresent(block.result) || isPresent(block.serializedResult))
     return {
-      ...widgetHydratedBlock,
+      ...block,
       resultStoredExternally: undefined,
     }
 
-  const storedResult = toolResults[widgetHydratedBlock.toolCallId]
+  const storedResult = toolResults[block.toolCallId]
   if (!storedResult)
     return {
-      ...widgetHydratedBlock,
+      ...block,
       resultStoredExternally: undefined,
     }
 
   return {
-    ...widgetHydratedBlock,
+    ...block,
     result: storedResult.displayResult,
     serializedResult: storedResult.serializedResult,
     resultStoredExternally: undefined,
@@ -198,63 +187,6 @@ function listWorkspacePayloadScopes(
   return [session]
 }
 
-function collectWidgetArtifacts(
-  session: ChatSession
-): Record<string, ChatSessionWidgetArtifactVersion> {
-  const artifacts: Record<string, ChatSessionWidgetArtifactVersion> = {}
-  const collectScope = (scope: Pick<ChatSession, 'messages'>): void => {
-    scope.messages.forEach((message) => {
-      message.blocks.forEach((block) => {
-        if (block.type !== 'tool-call') return
-
-        const artifact =
-          block.widgetArtifactSnapshot ??
-          attachWidgetArtifactSnapshot({
-            sessionId: session.id,
-            messageId: message.id,
-            block,
-            createdAt: message.timestamp,
-          }).widgetArtifactSnapshot
-        if (!artifact) return
-
-        artifacts[buildWidgetArtifactKey(artifact)] = artifact
-      })
-    })
-  }
-
-  collectScope(session)
-  return artifacts
-}
-
-function collectWidgetArtifactKeys(session: ChatSession): string[] {
-  const keys = new Set<string>()
-  const collectScope = (scope: Pick<ChatSession, 'messages'>): void => {
-    scope.messages.forEach((message) => {
-      message.blocks.forEach((block) => {
-        if (block.type !== 'tool-call') return
-
-        if (block.widgetArtifact) {
-          keys.add(buildWidgetArtifactKey(block.widgetArtifact))
-          return
-        }
-
-        if (
-          block.toolName === 'ui:show_widget' &&
-          !block.error &&
-          !block.isRunning &&
-          isString(block.args.widget_code) &&
-          !isBlank(block.args.widget_code)
-        ) {
-          keys.add(buildWidgetArtifactKey(buildWidgetArtifactRef(block.toolCallId)))
-        }
-      })
-    })
-  }
-
-  collectScope(session)
-  return Array.from(keys).toSorted()
-}
-
 function mergePayloadMaps<T>(maps: Array<Record<string, T>>): Record<string, T> {
   return Object.assign({}, ...maps)
 }
@@ -270,8 +202,8 @@ export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boo
               return !!block.storedExternally && !block.data
             return (
               block.type === 'tool-call' &&
-              ((block.resultStoredExternally && !isPresent(block.result)) ||
-                (!!block.widgetArtifact && !block.widgetArtifactSnapshot))
+              !!block.resultStoredExternally &&
+              !isPresent(block.result)
             )
           })
       ) ||
@@ -295,14 +227,13 @@ function buildSessionWorkspacePayloadFingerprint(session: ChatSession): string {
     .flatMap((scope) => Object.keys(collectToolResults(scope)))
     .toSorted()
     .join(',')
-  const widgetArtifactIds = collectWidgetArtifactKeys(session).join(',')
   const generatedFileIds = scopes
     .flatMap((scope) => Object.values(collectGeneratedFiles(scope)))
     .map((file) => `${file.id}:${file.size}`)
     .toSorted()
     .join(',')
 
-  return `${session.id}|serialized:${serializedMessageIds}|tools:${toolResultIds}|widgets:${widgetArtifactIds}|generated:${generatedFileIds}`
+  return `${session.id}|serialized:${serializedMessageIds}|tools:${toolResultIds}|generated:${generatedFileIds}`
 }
 
 export function buildSessionWorkspacePayloadSnapshot(
@@ -315,7 +246,6 @@ export function buildSessionWorkspacePayloadSnapshot(
       listWorkspacePayloadScopes(session).map(collectAssistantMessages)
     ),
     toolResults: mergePayloadMaps(listWorkspacePayloadScopes(session).map(collectToolResults)),
-    widgetArtifacts: collectWidgetArtifacts(session),
     generatedFiles: mergePayloadMaps(
       listWorkspacePayloadScopes(session).map(collectGeneratedFiles)
     ),
@@ -380,11 +310,7 @@ export function applyWorkspacePayloadSnapshotToSession(
 
         if (block.type !== 'tool-call') return block
 
-        const hydrated = hydrateToolResultBlock(
-          block,
-          snapshot.toolResults,
-          snapshot.widgetArtifacts
-        )
+        const hydrated = hydrateToolResultBlock(block, snapshot.toolResults)
         if (hydrated !== block) {
           didChange = true
           didChangeBlocks = true

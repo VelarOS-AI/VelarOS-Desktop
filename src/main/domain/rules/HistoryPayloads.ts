@@ -6,24 +6,17 @@ import { join } from 'node:path'
 import type {
   ChatSessionPayloadSnapshot,
   ChatSessionToolResultPayload,
-  ChatSessionWidgetArtifactVersion,
   SerializedMessage,
 } from '@velaros/ipc/protocol'
-import type {
-  StoredMessagePayloadBlob,
-  StoredToolPayloadBlob,
-  StoredWidgetArtifactPayloadBlob,
-} from '../types/HistoryTypes'
+import type { StoredMessagePayloadBlob, StoredToolPayloadBlob } from '../types/HistoryTypes'
 import {
   isArray,
   isBlank,
   isEmpty,
   isPresent,
   isTrue,
-  isNumber,
   isPlainObject,
   isString,
-  numberOrNull,
 } from '@velaros-ai/core'
 
 /** 隐藏系统工作区下 payload 根目录名。 */
@@ -37,9 +30,6 @@ export const AssistantMessagePayloadDirectoryName = 'messages/assistant'
 
 /** 工具结果 blob 子目录（含 toolCallId 与 ctx-payload: 键）。 */
 export const ToolPayloadDirectoryName = 'tools'
-
-/** Widget artifact 版本 blob 子目录。 */
-export const WidgetArtifactPayloadDirectoryName = 'artifacts/widgets'
 
 /** 单个 blob JSON 文件的 schema 版本。 */
 export const PayloadBlobVersion = 1
@@ -58,8 +48,7 @@ export function isEmptySnapshot(snapshot: ChatSessionPayloadSnapshot): boolean {
   return (
     isEmpty(Object.keys(snapshot.userMessages)) &&
     isEmpty(Object.keys(snapshot.assistantMessages)) &&
-    isEmpty(Object.keys(snapshot.toolResults)) &&
-    isEmpty(Object.keys(snapshot.widgetArtifacts ?? {}))
+    isEmpty(Object.keys(snapshot.toolResults))
   )
 }
 
@@ -78,21 +67,12 @@ export function normalizeSnapshot(
   snapshot: ChatSessionPayloadSnapshot,
   compactToolResult: (value: unknown) => unknown
 ): ChatSessionPayloadSnapshot {
-  const widgetArtifacts = normalizeWidgetArtifacts(snapshot.widgetArtifacts)
   return {
     sessionId: snapshot.sessionId.trim(),
     userMessages: normalizeSerializedMessages(snapshot.userMessages, 'user'),
     assistantMessages: normalizeSerializedMessages(snapshot.assistantMessages, 'assistant'),
     toolResults: normalizeToolResults(snapshot.toolResults, compactToolResult),
-    ...optionalWidgetArtifacts(widgetArtifacts),
   }
-}
-
-/** 仅在存在组件产物时加入可选快照字段。 */
-export function optionalWidgetArtifacts(
-  widgetArtifacts: Record<string, ChatSessionWidgetArtifactVersion>
-): Partial<Pick<ChatSessionPayloadSnapshot, 'widgetArtifacts'>> {
-  return isEmpty(Object.keys(widgetArtifacts)) ? {} : { widgetArtifacts }
 }
 
 /** 过滤非法 SerializedMessage 条目，强制 role 与目录一致。 */
@@ -148,21 +128,6 @@ export function parseToolPayloadBlob(
   return payload ? [parsed.key, payload] : null
 }
 
-/** 解析单条组件产物 blob。 */
-export function parseWidgetArtifactPayloadBlob(
-  raw: string
-): Nullable<[string, ChatSessionWidgetArtifactVersion]> {
-  const parsed = JSON.parse(raw) as Partial<StoredWidgetArtifactPayloadBlob>
-  if (
-    parsed.version !== PayloadBlobVersion ||
-    !isString(parsed.key) ||
-    !isPlainObject(parsed.artifact)
-  )
-    return null
-  const artifact = normalizeWidgetArtifact(parsed.artifact)
-  return artifact ? [parsed.key, artifact] : null
-}
-
 /** 批量 normalize toolResults Record。 */
 export function normalizeToolResults(
   toolResults: LooseOptional<Record<string, unknown>>,
@@ -176,22 +141,6 @@ export function normalizeToolResults(
 
       const normalizedPayload = normalizeToolResultPayload(payload, compactToolResult)
       return normalizedPayload ? [[toolCallId, normalizedPayload] as const] : []
-    })
-  )
-}
-
-/** 批量 normalize widget artifact 版本 Record。 */
-export function normalizeWidgetArtifacts(
-  artifacts: LooseOptional<Record<string, unknown>>
-): Record<string, ChatSessionWidgetArtifactVersion> {
-  if (!isPlainObject(artifacts)) return {}
-
-  return Object.fromEntries(
-    Object.entries(artifacts).flatMap(([key, artifact]) => {
-      if (!key.trim()) return []
-
-      const normalizedArtifact = normalizeWidgetArtifact(artifact)
-      return normalizedArtifact ? [[key, normalizedArtifact] as const] : []
     })
   )
 }
@@ -225,50 +174,6 @@ export function normalizeToolResultPayload(
   if (toolName) normalized.toolName = toolName
   if (payloadRef) normalized.payloadRef = payloadRef
   if (hash) normalized.hash = hash
-  return normalized
-}
-
-/** 单条 widget artifact 版本校验：源码和编译 HTML 均必须可用。 */
-export function normalizeWidgetArtifact(
-  payload: unknown
-): Nullable<ChatSessionWidgetArtifactVersion> {
-  if (!isPlainObject(payload)) return null
-
-  const artifactId = optionalTrimmedString(payload.artifactId)
-  const versionId = optionalTrimmedString(payload.versionId)
-  const title = optionalTrimmedString(payload.title)
-  const htmlSource = isString(payload.htmlSource) ? payload.htmlSource : ''
-  const compiledHtml = isString(payload.compiledHtml) ? payload.compiledHtml : ''
-  const sessionId = optionalTrimmedString(payload.sessionId)
-  const createdFromMessageId = optionalTrimmedString(payload.createdFromMessageId)
-  const createdFromToolCallId = optionalTrimmedString(payload.createdFromToolCallId)
-  const createdAt = numberOrNull(payload.createdAt)
-
-  if (
-    !artifactId ||
-    !versionId ||
-    !title ||
-    isBlank(htmlSource) ||
-    isBlank(compiledHtml) ||
-    !sessionId ||
-    !createdFromMessageId ||
-    !createdFromToolCallId ||
-    !isNumber(createdAt)
-  )
-    return null
-
-  const normalized: ChatSessionWidgetArtifactVersion = {
-    artifactId,
-    versionId,
-    title,
-    htmlSource,
-    compiledHtml,
-    sessionId,
-    createdFromMessageId,
-    createdFromToolCallId,
-    createdAt,
-  }
-
   return normalized
 }
 

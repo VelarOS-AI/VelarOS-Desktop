@@ -45,19 +45,6 @@ function snapshot(sessionId = 'session'): ChatSessionPayloadSnapshot {
       },
     },
     toolResults: { tool: { serializedResult: 'full result', displayResult: { text: 'preview' } } },
-    widgetArtifacts: {
-      widget: {
-        artifactId: 'artifact',
-        versionId: 'version',
-        title: 'Preview',
-        htmlSource: '<p>source</p>',
-        compiledHtml: '<p>compiled</p>',
-        sessionId,
-        createdFromMessageId: 'assistant',
-        createdFromToolCallId: 'tool',
-        createdAt: 3,
-      },
-    },
   }
 }
 
@@ -73,7 +60,6 @@ test('all payload partitions round trip and accepted inputs are isolated from ca
     const writing = f.store.saveSessionPayloads(input)
     input.userMessages.user.textBlocks[0] = 'mutated'
     input.toolResults.tool.displayResult = 'mutated'
-    input.widgetArtifacts!.widget.compiledHtml = 'mutated'
     await writing
     assert.deepEqual(await f.store.loadSessionPayloads('session'), expected)
     const restored = new ChatPayloadStore({

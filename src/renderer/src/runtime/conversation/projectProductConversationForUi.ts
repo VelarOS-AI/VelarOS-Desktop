@@ -236,8 +236,6 @@ export function projectToolCallBlockForConversationUi(
     title: block.title,
     metadata: block.metadata,
     effects: projectToolResultEffectsForConversationUi(block.effects),
-    widgetArtifact: block.widgetArtifact,
-    widgetArtifactSnapshot: block.widgetArtifactSnapshot,
     modelImage: block.modelImage,
   }
 }
@@ -341,8 +339,6 @@ function restoreConversationToolCallBlockForProduct(
           changedResourceId: block.effects.changedRoot,
         }
       : undefined,
-    widgetArtifact: block.widgetArtifact,
-    widgetArtifactSnapshot: block.widgetArtifactSnapshot,
     modelImage: block.modelImage,
   }
 }
