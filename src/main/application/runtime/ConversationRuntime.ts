@@ -16,6 +16,7 @@ import { ConversationWidgetNotice } from '../../../shared/conversation/Conversat
 import { ConversationCommandOutputNotice } from '../../../shared/conversation/ConversationCommandOutput'
 import { ConversationInteractionNotice } from '../../../shared/conversation/ConversationInteraction'
 import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
+import { ConversationRunChangesNotice } from '../../../shared/conversation/ConversationRunChanges'
 import { userFacingError } from '../../../shared/errors/UserFacingError'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
@@ -28,6 +29,10 @@ import {
 } from './ConversationInteractions'
 import { ConversationAgentBoard } from './ConversationAgents'
 import { ConversationCommandOutputBoard } from './ConversationCommandOutput'
+import type {
+  ConversationRunChangesApi,
+  ConversationRunChangesTrack,
+} from './ConversationRunChanges'
 import { readDebugTrace, readDebugTurnDetail } from './ConversationDebugTrace'
 import { ConversationScriptBoard } from './ConversationScripts'
 import { ConversationTextBoard } from './ConversationText'
@@ -115,6 +120,8 @@ interface ConversationRuntimeOptions {
   control?(options: ConversationControlOptions): Promise<ConversationWorkspaceHandle>
   /** 注入执行会话的资源所有者。 */
   open?(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle>
+  /** 项目会话每轮的本轮改动：开跑前拍下工作区，收尾时比出这一轮改了哪些文件；不给就没有改动卡。 */
+  runChanges?: ConversationRunChangesApi
 }
 
 /** Desktop 主聊天的 Platform 控制面。 */
@@ -555,6 +562,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     let admitted = false
     let failure: unknown
     let goal: Nullable<GoalState> = null
+    let changes: Nullable<ConversationRunChangesTrack> = null
     try {
       // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
@@ -571,9 +579,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       }
       signal.throwIfAborted()
       const dataDir = this.storage.path(request.sessionId)
-      const workspace = await this.storage.resolveWorkspace(
-        request.workspaceRoot?.trim() || undefined
-      )
+      const workspaceRoot = request.workspaceRoot?.trim() || undefined
+      const workspace = await this.storage.resolveWorkspace(workspaceRoot)
+      // 项目会话开跑前拍下工作区，收尾时比出这一轮改了哪些文件（回答末尾的改动卡）；与打开会话并行
+      if (workspace && workspaceRoot)
+        changes = toNullable(
+          this.options.runChanges?.begin(request.sessionId, workspace, workspaceRoot)
+        )
       const shellRoot = workspace
         ? undefined
         : await this.storage.resolveWorkspace(this.options.shellRoot?.(request.sessionId))
@@ -610,6 +622,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         dataDir,
         signal,
       })
+      signal.throwIfAborted()
+      // 检查点要在模型动手之前拍好；等不到这一轮就不出改动卡，照常开跑
+      await changes?.ready(signal)
       signal.throwIfAborted()
       const session = run.handle.session
       // 运行期间定时重读：执行中的当前回合（父脚本等子任务时也看得到子任务在跑），以及还有子任务在跑的回合
@@ -695,6 +710,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         run.handle = undefined
       }
     }
+    // 本轮改动排在终态之前发：终态之后这条流就收尾了。被停下的运行不比，只放掉检查点。
+    const runChanges = await changes?.finish(
+      lastTurn ? toNullable(turns.get(lastTurn)) : null,
+      admitted && !signal.aborted
+    )
+    if (runChanges)
+      sink.handleEvent({ type: 'notice', kind: ConversationRunChangesNotice, payload: runChanges })
     const status = run.presentation?.status
     if (
       failure ||

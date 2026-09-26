@@ -47,7 +47,7 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 分层与依赖方向由 `check:main-runtime-boundary` 检查：`bootstrap`（启动与对象图装配，`bootstrap/assembly/Composition.ts` 是组合根）、`application`（`runtime/` 执行协调、`state/` 状态与持久化所有者、`services/` 服务流程）、`domain`（`types/`、`rules/`，不依赖上层）、`adapters`（`ipc/`、`hooks/`、`windows/`）、`infrastructure`（`storage/`、`network/`、`process/`、`native/`）、`utils`（无状态纯函数）。
 
-主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
+主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、本轮改动（`ConversationRunChanges`、`ProjectRunCheckpoints`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
 
 ## IPC
 
@@ -72,6 +72,6 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 ## 当前状态
 
-- 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览、浏览器。
-- 已下线：定时任务、标记任务、检查点、改动撤回与对话回溯、外部 Agent、联网搜索、媒体生成、外部引擎、语音输入、资源插件、浏览器配方、Mod 机制（以后只设计一个扩展入口）。
+- 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、本轮改动卡（只看不回推）、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览、浏览器。
+- 已下线：定时任务、标记任务、检查点还原、改动撤回与对话回溯、外部 Agent、联网搜索、媒体生成、外部引擎、语音输入、资源插件、浏览器配方、Mod 机制（以后只设计一个扩展入口）。
 - 接回与下线的逐项记录、已知问题：[platform-cutover.md](./platform-cutover.md)。

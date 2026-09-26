@@ -28,6 +28,10 @@ import {
 } from '@shared/conversation/ConversationInteraction'
 import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
 import {
+  ConversationRunChangesNotice,
+  isConversationRunChangesProjection,
+} from '@shared/conversation/ConversationRunChanges'
+import {
   type ConversationScriptProjection,
   ConversationScriptNotice,
   ConversationScriptSourceMaxChars,
@@ -71,8 +75,8 @@ function conversationRunMessageId(runId: string): string {
 }
 
 /**
- * 产品消息写进会话：脚本卡、交互卡、小部件、子 Agent 线程、回合思考与正文、封存请求。别的种类只会出现在
- * 升级前留下的恢复日志里，当前运行时不再产生，重放时忽略。
+ * 产品消息写进会话：脚本卡、交互卡、小部件、子 Agent 线程、回合思考与正文、封存请求、本轮改动。别的种类只会
+ * 出现在升级前留下的恢复日志里，当前运行时不再产生，重放时忽略。
  */
 export function applyNoticeToSession(
   session: ChatSession,
@@ -93,6 +97,8 @@ export function applyNoticeToSession(
       return applyConversationThinkingToSession(session, event.payload)
     case ConversationRequestNotice:
       return applyConversationRequestToSession(session, event.payload)
+    case ConversationRunChangesNotice:
+      return applyConversationRunChangesToSession(session, event.payload)
     default:
       return session
   }
@@ -288,6 +294,23 @@ function applyConversationInteractionToSession(
     const index = blocks.findIndex((item) => item.type === 'interaction' && item.id === card.id)
     return index >= 0 ? replaceAt(blocks, index, block) : [...blocks, block]
   })
+}
+
+/**
+ * 本轮改动：记在这次运行的助手消息上，回答末尾画成改动卡；同一次采集的重放不再改写消息。运行消息不在（这一轮
+ * 什么都没画出来）就不记。
+ */
+function applyConversationRunChangesToSession(session: ChatSession, payload: unknown): ChatSession {
+  if (!isConversationRunChangesProjection(payload)) return session
+  const { runId, ...runChanges } = payload
+  const id = conversationRunMessageId(runId)
+  const message = session.messages.find((item) => item.id === id)
+  if (!message || message.runChanges?.capturedAt === runChanges.capturedAt) return session
+  return {
+    ...session,
+    messages: session.messages.map((item) => (item.id === id ? { ...item, runChanges } : item)),
+    updatedAt: Date.now(),
+  }
 }
 
 /**

@@ -8,6 +8,9 @@ import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import { createConversationConfiguration } from '../../application/runtime/ConversationConfiguration'
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
+import { createConversationRunChanges } from '../../application/runtime/ConversationRunChanges'
+import { ProjectRunCheckpoints } from '../../infrastructure/storage/ProjectRunCheckpoints'
+import { cliService } from './cli'
 import { storagePathService } from './SharedResources'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
@@ -62,6 +65,13 @@ export function assembleConversation(deps: {
       spaceRegistry.resolve(request.space)?.toolScope === 'browser'
         ? deps.browser.conversation(request.sessionId)
         : undefined,
+    // 项目会话的本轮改动卡：git 走应用共用的 CLI 执行期，影子 index 放在会话存档区，随会话删除。
+    runChanges: createConversationRunChanges(
+      new ProjectRunCheckpoints({
+        run: (request) => cliService.run(request),
+        sessionDirectory: (sessionId) => storagePathService.getSessionArchiveDir(sessionId),
+      })
+    ),
     stream: (window, sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(
         new ChatStreamBridge({ window, sourceSessionId, onRecoveryFailure, recovery: streamRecoveryStore }),

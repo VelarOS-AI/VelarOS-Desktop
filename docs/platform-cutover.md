@@ -15,6 +15,7 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 | 主聊天           | 已接回 | `ConversationRuntime` → `WorkspaceSession`（`createRuntime`）；脚本在 utilityProcess 里跑（`ScriptRunner`）；事件经 `ChatStreamBridge` 回窗口；一次运行一条助手消息，脚本卡由回合追踪的执行摘要驱动；子任务（`velaros:agents`）用 Platform 的默认配置 `worker`（与主会话同一个模型、同一套模块），每次派发或续跑是会话里的一个子 Agent 线程，画成原来的子 Agent 卡、挂在派发它的脚本卡后面，运行期间每秒重读执行中的回合与还有子任务在跑的回合，卡片实时更新；项目与 shell 是常驻模块，每帧带上系统描述；`ask` 的选项与表单画成阻塞表单卡，确认卡带危险命令的操作详情、拒绝理由回传（`ConversationInteractions`）；目标模式把消息随 `submit` 交给 Platform 作目标，模型用 `done("完成依据")` 收尾；模型的思考摘要按回合画成思考块（`ConversationThinking`），翻译由 Desktop 的辅助模型做 |
 | 项目文件         | 已接回 | `ProjectFileBrowser` + `ProjectFilesIpc`：只读浏览会话登记的项目根，每轮结束广播文件变更；外部编辑器改动的即时监听还没有                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 项目 Git 状态    | 已接回 | `ProjectGitStatusReader`（`Project_GetGitStatus`），只给文件树做状态装饰                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 本轮改动卡       | 已接回 | 项目会话每轮开跑前 `ProjectRunCheckpoints` 用影子 index 拍下工作树（私有 ref `refs/velaros/run-changes/…`，不动用户的 index、HEAD、分支与 stash），收尾时比出这一轮改了哪些文件，发 `conversation-run-changes`，记在运行消息上，回答末尾画成改动卡（`MessageFileChangeSummary`）；ref 比完即删。不回推，不分谁改的，详见下                                                                                                                                                                                                      |
 | 命令台与后台任务 | 已接回 | `ShellHostRegistry`：每个工作区根 × 沙箱开关各一个宿主，活到应用退出，会话每轮借用；命令台走 `System_*Console*` 通道                                                                                                                                                                                                                                                                                                                                                                                                            |
 | 长期记忆         | 已接回 | `MemoryService`：数据根下 `long-term-memory/`；作用域按空间描述的 `memoryScope` 分：项目会话按真实路径 `project:<路径>`，浏览器会话按这一轮开始时的站点 `site:<站点>`（与站点工作区同一分格），系统会话共用 `system`                                                                                                                                                                                                                                                                                                            |
 | 路径打开与定位   | 已接回 | `WorkspaceIpc`（`System_OpenPath` / `System_RevealPath`），相对路径落在会话执行根                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -39,7 +40,7 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 - 技能（skill）体系。
 - 浏览器配方（recipe）：Platform 按 ADR 0011 删掉，由脚本时间线接替；Desktop 的配方预览、试跑与「保存为流程步骤」一并删除。
 - 定时任务、标记任务。
-- 检查点、改动撤回与对话回溯：消息上没有回溯入口，文件与对话都不回退。
+- 改动撤回与对话回溯：消息上没有回溯入口，文件与对话都不回退。检查点只剩本轮改动卡比改动用的那一份（见下），比完即删，不能拿来还原。
 - 外部 Agent（ChatGPT 网页桥）、外部引擎（Claude Code / Codex）。
 - 联网搜索、图片与视频生成、语音输入（输入框的麦克风按钮由 UI 包的 `features.voiceInput` 关掉）。
 - Agent 测试台（agent-lab）与单独发布的文档渲染命令包。Agent 行为验证暂时只靠 velar-hooks 驱动运行中的应用。
@@ -47,9 +48,19 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 存量数据的处理：
 
 - 配置里已删领域的字段读时丢弃（`mods`、`appResourcePlugins`、`memoryEmbedding` 等），不回写清理。
-- 用户数据目录里已装的插件文件、`scheduled-task-runs/`、`scheduled-task-ledgers/`、旧版 `memory/`、外部 Agent 的恢复令牌都不动；用户仓库里残留的检查点影子 ref 也不清理。
+- 用户数据目录里已装的插件文件、`scheduled-task-runs/`、`scheduled-task-ledgers/`、旧版 `memory/`、外部 Agent 的恢复令牌都不动；用户仓库里旧版留下的检查点影子 ref（`refs/velaros/checkpoints/…`）也不清理。
 - 旧会话照常可读：`flagged-task`、`scheduled-task-proposal` 对话块渲染为空，检查点字段读时忽略，`space: 'engine'` 的会话读成项目会话。
 - Cloud 的官方插件清单里还有 `lancedb`，Cloud 下次发版时删。
+
+## 本轮改动卡
+
+用户要回原来那张「AI 改动」卡，但不要回推按钮（09-27）。
+
+- 拍：项目会话（有项目根、项目根在 git 工作树里）每轮开跑前，`ConversationRunChanges` 让 `ProjectRunCheckpoints` 用这个会话在这个项目根上的持久影子 index（会话存档区的 `run-change-indexes/`）暂存项目根之内的工作树（`git add -A -- .`，遵守 .gitignore；项目在更大的仓库里时不碰外面的文件），写出无父提交挂到 `refs/velaros/run-changes/<会话>/<一次性 id>`；不跑用户仓库的钩子，也不按 `commit.gpgSign` 签名（不弹口令框）。拍检查点与打开 Platform 会话并行，提交输入前最多等 10 秒：再慢（大仓库头一次要算全部哈希）这一轮就不出卡，检查点在后台拍完即弃，下一轮 index 已经热了。不是 git 仓库、拍不成都不拦运行。
+- 比：运行收尾、终态之前，用同一份 index 把工作树写成 tree，拿检查点提交比（`--relative`，项目是大仓子目录时只看它自己），清单最多 1000 个文件，补丁按文件与总量都有上限，超出的只给计数；最多比 30 秒。用户停下的运行、应用退出时不比。比完删掉 ref。影子 index 读不动（残留的锁、引用了已被 gc 收走的对象）就换一份新的重拍一次。
+- 发：`conversation-run-changes` 通知（`src/shared/conversation/ConversationRunChanges.ts`），渲染层记在运行消息的 `runChanges` 上，随消息落盘；没有改动不发，比不出来发一份带原因的，卡片说读不出来。
+- 画：UI 包的 `messageFileChangeSummary` 槽位（`MessageFileChangeSummary`）：「N 个文件已更改 +a -d」、逐文件展开看差异、点开在项目舞台里打开；「审核」给每个文件备好前后全文开成对比页签，改过的文件读此刻的内容按补丁倒推，对不上（之后又改过）的只打开它现在的样子。UI 只在运行正常完成（或没有运行标记）时画这张卡。
+- 没有的：撤销 / 恢复、按检查点还原、对话回溯；改动不分 AI 与 AI 之外（运行期间用户自己或别的会话改的也在里面）——旧版的改动归属靠旧运行时的写文件工具与命令时间窗，当前 Platform 没有对应的钩子。
 
 ## 已知仍红
 

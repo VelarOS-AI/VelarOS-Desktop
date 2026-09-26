@@ -2,3 +2,5 @@ export { createConversationRuntime } from '../../../../src/main/application/runt
 export { createConversationConfiguration } from '../../../../src/main/application/runtime/ConversationConfiguration'
 export { createShellHostRegistry } from '../../../../src/main/application/services/ShellHostRegistry'
 export { MemoryService } from '../../../../src/main/application/services/MemoryService'
+export { createConversationRunChanges } from '../../../../src/main/application/runtime/ConversationRunChanges'
+export { ProjectRunCheckpoints } from '../../../../src/main/infrastructure/storage/ProjectRunCheckpoints'

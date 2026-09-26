@@ -4,6 +4,8 @@ import type {
 } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
+import type { ConversationRunChanges } from './ConversationRunChanges'
+
 /**
  * Desktop 会话账本里的块就是 IPC 的通用块；UI 不能直接消费这组类型，必须经过 renderer composition
  * boundary 的单向投影。
@@ -36,6 +38,11 @@ export interface ProductConversationMessage extends Omit<KernelChatMessage, 'blo
   browserElementSelections?: BrowserElementSelection[]
   /** 非空 = 这条 user role 消息来自同组同伴，不是用户本人。 */
   peerOrigin?: ProductConversationPeerOrigin
+  /**
+   * 项目会话里这次运行在磁盘上改了哪些文件（本轮改动），只记在运行的助手消息上，回答末尾画成改动卡。
+   * 随消息原样落盘；读回来的是外来数据，画之前按 `isConversationRunChanges` 校验。
+   */
+  runChanges?: ConversationRunChanges
 }
 
 /**

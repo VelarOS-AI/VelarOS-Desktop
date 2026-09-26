@@ -9,6 +9,8 @@ export interface CliCommandRequest {
   env?: Record<string, string | undefined>
   input?: string
   timeoutMs?: number
+  /** stdout、stderr 各留多少字符，超出时只留末尾并标 `truncated`；不给按默认的五万字符。 */
+  maxOutputChars?: number
   signal?: AbortSignal
 }
 

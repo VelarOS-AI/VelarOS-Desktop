@@ -25,6 +25,10 @@ import type {
   UserActionCardIcon as ConversationUserActionCardIcon,
 } from '@velaros-ai/ui/conversation/contracts'
 
+import {
+  type ConversationRunChanges,
+  isConversationRunChanges,
+} from '@shared/conversation/ConversationRunChanges'
 import type {
   ProductConversationContentBlock,
   ProductConversationMessage,
@@ -275,6 +279,15 @@ const ProjectedConversationMessages = new WeakMap<
   ConversationChatMessage
 >()
 
+/**
+ * 界面消息投影自的那条产品消息上记的本轮改动。改动卡由会话 UI 的宿主槽位画，槽位只拿得到界面消息，而本轮改动
+ * 不进界面契约：投影时按界面消息记下（随盘读回的外来数据先过校验），卡片按引用取，不用再回会话仓库里找。
+ */
+const RunChangesByConversationMessage = new WeakMap<
+  ConversationChatMessage,
+  ConversationRunChanges
+>()
+
 export function projectProductConversationMessageForUi(
   message: ProductConversationMessage
 ): ConversationChatMessage {
@@ -282,7 +295,16 @@ export function projectProductConversationMessageForUi(
   if (cached) return cached
   const projected = buildConversationMessageForUi(message)
   ProjectedConversationMessages.set(message, projected)
+  if (isConversationRunChanges(message.runChanges))
+    RunChangesByConversationMessage.set(projected, message.runChanges)
   return projected
+}
+
+/** 这条界面消息所在运行的本轮改动；不是运行消息、这一轮没有改动或记录读不懂时为 null。 */
+export function conversationMessageRunChanges(
+  message: ConversationChatMessage
+): Nullable<ConversationRunChanges> {
+  return toNullable(RunChangesByConversationMessage.get(message))
 }
 
 function buildConversationMessageForUi(

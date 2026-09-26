@@ -24,7 +24,7 @@ export const cliService = new CliService({
             Number.isFinite(request.timeoutMs) && request.timeoutMs! > 0
               ? request.timeoutMs
               : 60_000,
-          maxOutputChars: 50_000,
+          maxOutputChars: request.maxOutputChars ?? 50_000,
           background: false,
         },
         false,

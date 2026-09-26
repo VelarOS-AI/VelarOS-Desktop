@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
 import { nodeSubprocessCodeRunner } from '@velaros-ai/script'
 
 const root = resolve(import.meta.dirname, '../../..')
@@ -30,8 +31,10 @@ assert.equal(result.status, 0, result.stderr)
 const {
   createConversationRuntime,
   createConversationConfiguration,
+  createConversationRunChanges,
   createShellHostRegistry,
   MemoryService,
+  ProjectRunCheckpoints,
 } = await import(pathToFileURL(bundle).href)
 
 test(
@@ -1887,5 +1890,107 @@ test(
     controller.abort()
     await rejected
     assert.equal(transportSignal.aborted, true)
+  }
+)
+
+const execFileAsync = promisify(execFile)
+
+/** 真实跑 git 的执行器（本轮改动的检查点用）：参数不经 shell，环境只叠加请求给的几项。 */
+async function gitRunner(request) {
+  const base = {
+    command: request.executable,
+    cwd: request.cwd ?? '',
+    signal: null,
+    durationMs: 1,
+    timedOut: false,
+    aborted: false,
+    truncated: false,
+    executable: request.executable,
+    args: [...(request.args ?? [])],
+  }
+  try {
+    const { stdout, stderr } = await execFileAsync(request.executable, base.args, {
+      cwd: request.cwd,
+      env: { ...process.env, ...request.env },
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    return { ...base, exitCode: 0, stdout, stderr, success: true }
+  } catch (error) {
+    return {
+      ...base,
+      exitCode: error.code ?? null,
+      stdout: error.stdout ?? '',
+      stderr: error.stderr ?? '',
+      success: false,
+    }
+  }
+}
+
+test(
+  'a project run in a git repository reports its file changes before it ends and leaves no checkpoint behind',
+  { timeout: 30000 },
+  async (t) => {
+    const f = await fixture(
+      t,
+      async function* (input, _signal, call) {
+        yield {
+          type: 'text',
+          text:
+            call === 1
+              ? execute(
+                  input,
+                  "import {edit} from 'velaros:project';import {run} from 'velaros:shell';await edit({steps:[{action:'replace',path:'hello.txt',oldText:'before',newText:'after'}]});await run({command:'printf created > created.txt'});"
+                )
+              : done(input),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        runChanges: createConversationRunChanges(
+          new ProjectRunCheckpoints({
+            run: gitRunner,
+            sessionDirectory: () => join(build, 'run-change-session'),
+          })
+        ),
+      }
+    )
+    const git = (...args) => execFileSync('git', args, { cwd: f.workspace, encoding: 'utf8' })
+    git('init', '--quiet')
+    await writeFile(join(f.workspace, 'hello.txt'), 'before\n')
+    git('add', '-A')
+    git(
+      '-c',
+      'user.name=Velaros',
+      '-c',
+      'user.email=test@velaros.local',
+      'commit',
+      '--quiet',
+      '-m',
+      'initial'
+    )
+
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    await run.accepted
+    await run.completed
+    const changesAt = f.events.findIndex((event) => event.kind === 'conversation-run-changes')
+    const doneAt = f.events.findIndex((event) => event.payload?.kind === 'done')
+    assert(changesAt >= 0 && changesAt < doneAt, JSON.stringify(f.events.slice(-4)))
+    const { payload } = f.events[changesAt]
+    const script = f.events.find((event) => event.kind === 'conversation-script')
+    assert.equal(payload.runId, script.payload.runId, 'the changes belong to the run message')
+    assert.equal(payload.root, f.workspace)
+    assert.equal(payload.error, null)
+    assert.deepEqual(
+      payload.files.map((file) => [file.path, file.status, file.additions, file.deletions]),
+      [
+        ['created.txt', 'added', 1, 0],
+        ['hello.txt', 'modified', 1, 1],
+      ]
+    )
+    assert.match(payload.files[1].patch, /^-before$/mu)
+    assert.match(payload.files[1].patch, /^\+after$/mu)
+    // 检查点比完就删；用户的暂存区、分支没被动过。
+    assert.equal(git('for-each-ref', 'refs/velaros'), '')
+    assert.equal(git('status', '--porcelain'), ' M hello.txt\n?? created.txt\n')
   }
 )
