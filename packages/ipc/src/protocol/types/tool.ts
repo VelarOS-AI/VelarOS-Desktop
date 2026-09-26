@@ -138,18 +138,3 @@ export interface UserActionCard {
   createdAt: number
 }
 
-/**
- * 卡片结算记录：一张卡「是否已作答」的**唯一权威**，随会话存档落盘在对应 block 上。
- *
- * 渲染层不得再自持第二份「已消费」状态（localStorage / 组件 useState）：那些都不跟着存档走，
- * 换台机器或清一次渲染层本地存储就让历史卡整片复活成可点状态，审批也留不下痕。
- */
-export interface ConversationCardResolution {
-  actionKind: UserActionCardAction['kind'] | 'timeout' | 'skip'
-  approved: boolean
-  message?: string
-  values?: Record<string, UserActionFormValue>
-  timedOut?: boolean
-  settledAt: number
-}
-

@@ -39,8 +39,8 @@ interface ChatStreamEventApplicatorContext {
  *  - **终态只由 `finalizePendingStop` 收口**：`end` 与 `done` 是两个独立信号，先到的一方只
  *    登记 pending 标记，两者齐了才真正收尾（见 useChatStreamingFinalize）。
  *  - **本层不判断该不该应用**：谁该被丢弃（用户已中止 / 迟到序号）由 listen + consumer 判定。
- *  - **旧版本恢复日志里的事件忽略**：正文增量、思考、工具、子线程、调试这些当前运行时不再产生，
- *    重放时只确认序号（见 {@link replayLogEntry}），switch 里没有它们的分支。
+ *  - **旧版本恢复日志里的条目不投影**：正文增量与思考、工具、子线程、调试这些当前运行时不再产生的
+ *    事件，主进程读日志时已读成 `retired`，重放时只确认序号（见 {@link replayLogEntry}）。
  */
 export class ChatStreamEventApplicator {
   constructor(private readonly context: ChatStreamEventApplicatorContext) {}

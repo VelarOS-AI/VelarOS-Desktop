@@ -35,7 +35,7 @@ interface ChatStreamingEventApplicatorsApi {
 
 /**
  * 直播缺口、启动快照与后台积压共用同一套已投影处理：已经写进会话的项跳过，其余按序应用并推进
- * 游标。旧版本日志里的正文增量不投影，只确认序号。
+ * 游标。旧版本留下的条目（`retired`）不投影，只确认序号。
  */
 export function replayChatStreamProjectionItem({
   sessionId,

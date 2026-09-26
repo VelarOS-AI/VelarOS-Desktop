@@ -9,7 +9,7 @@ import type {
 } from '@velaros/ipc/protocol'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { textFileIo } from '@velaros-ai/core/text-files'
-import { isEmpty, isPresent, isString } from '@velaros-ai/core'
+import { isArray, isBoolean, isEmpty, isPlainObject, isPresent, isString } from '@velaros-ai/core'
 import { userFacingError } from '@shared/errors/UserFacingError'
 import { rejectedReasons } from '../../utils/async'
 import type {
@@ -19,8 +19,8 @@ import type {
   StreamRecoveryOptions,
 } from '../../domain/types/StreamingTypes'
 import {
-  ChatStreamSnapshotSchema,
   StreamRecoveryFileName,
+  readRecoveryItem,
   recoveryError,
   isTerminalStreamEvent,
 } from '../../domain/rules/StreamingRules'
@@ -322,17 +322,25 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
     }
     const lines = raw.slice(0, completeEnd).split('\n').filter(Boolean)
     if (isEmpty(lines)) throw recoveryError('聊天流恢复日志没有完整头记录', 'STORAGE_READ_FAILED')
-    const state = JSON.parse(lines[0]) as RecoveryState
+    const header = JSON.parse(lines[0]) as RecoveryState
     if (
-      state.version !== 1 ||
-      state.sourceSessionId !== sessionId ||
-      !Number.isSafeInteger(state.latestSequence) ||
-      !Number.isSafeInteger(state.acknowledgedSequence) ||
-      state.acknowledgedSequence < 0 ||
-      state.acknowledgedSequence > state.latestSequence ||
-      !ChatStreamSnapshotSchema.safeParse(state).success
+      header.version !== 1 ||
+      header.sourceSessionId !== sessionId ||
+      !Number.isSafeInteger(header.latestSequence) ||
+      !Number.isSafeInteger(header.acknowledgedSequence) ||
+      header.acknowledgedSequence < 0 ||
+      header.acknowledgedSequence > header.latestSequence ||
+      !isBoolean(header.isStreaming) ||
+      !isArray(header.items)
     )
       throw recoveryError('聊天流恢复日志头损坏', 'STORAGE_READ_FAILED')
+    // 旧版本写下的正文增量与这一版不再产生的事件读成 retired，只占序号。
+    const state: RecoveryState = { ...header, items: [] }
+    for (const entry of header.items) {
+      const item = readRecoveryItem(entry)
+      if (!item) throw recoveryError('聊天流恢复日志头损坏', 'STORAGE_READ_FAILED')
+      state.items.push(item)
+    }
     let expectedSequence = state.acknowledgedSequence + 1
     for (const item of state.items) {
       if (item.sequence !== expectedSequence++)
@@ -341,22 +349,13 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
     if (expectedSequence - 1 !== state.latestSequence)
       throw recoveryError('聊天流恢复日志头缺少未确认事件', 'STORAGE_READ_FAILED')
     for (const line of lines.slice(1)) {
-      const item = JSON.parse(line) as ChatStreamSnapshotItem | { kind: 'start' }
-      if (item.kind === 'start') {
+      const record: unknown = JSON.parse(line)
+      if (isPlainObject(record) && record.kind === 'start') {
         state.isStreaming = true
         continue
       }
-      // `delta` 行只会出现在升级前的日志里：照常读回，渲染端只确认它的序号。
-      if (
-        !['delta', 'event'].includes(item.kind) ||
-        item.sequence !== state.latestSequence + 1 ||
-        !ChatStreamSnapshotSchema.safeParse({
-          sourceSessionId: sessionId,
-          isStreaming: true,
-          latestSequence: item.sequence,
-          items: [item],
-        }).success
-      )
+      const item = readRecoveryItem(record)
+      if (!item || item.sequence !== state.latestSequence + 1)
         throw recoveryError('聊天流恢复日志事件损坏或序号不连续', 'STORAGE_READ_FAILED')
       state.items.push(item)
       state.latestSequence = item.sequence

@@ -9,10 +9,10 @@ import {
 
 import {
   ChatStreamEventSchema,
-  ChatStreamSnapshotSchema,
   StreamStateCheckedPayloadSchema,
   StreamStatePayloadSchema,
   isTerminalStreamEvent,
+  readRecoveryItem,
 } from '../../../../src/main/domain/rules/StreamingRules'
 
 /**
@@ -21,31 +21,12 @@ import {
  * state 的逐字段分支与三支 kind-pinned 分支共同覆盖协议导出的全部 runtime kind。
  */
 
-/** 每一支 case 的最小合法样本；键集由 TS 强制等于协议的 11 支。 */
+/** 每一支 case 的最小合法样本；键集由 TS 强制等于协议的 4 支。 */
 const EventSamples: Record<ChatStreamEvent['type'], ChatStreamEvent> = {
-  debug: { payload: { content: {}, kind: 'assistant-raw', turn: 1 }, type: 'debug' },
   end: { type: 'end' },
   error: { payload: { code: 'NETWORK', message: '断了' }, type: 'error' },
   notice: { kind: 'anything', payload: { whatever: true }, type: 'notice' },
-  reasoning: { payload: { id: 'inline-think', text: '想一下' }, type: 'reasoning' },
   state: { payload: { kind: 'done' }, type: 'state' },
-  'tool-call': {
-    payload: { args: { path: 'a.ts' }, toolCallId: 'c1', toolName: 'read_file' },
-    type: 'tool-call',
-  },
-  'tool-metadata': { payload: { title: '读文件', toolCallId: 'c1' }, type: 'tool-metadata' },
-  'tool-progress': { payload: { chunk: '...', toolCallId: 'c1' }, type: 'tool-progress' },
-  'tool-result': { payload: { result: { ok: true }, toolCallId: 'c1' }, type: 'tool-result' },
-  'worker-thread': {
-    payload: {
-      event: 'started',
-      kind: 'worker-thread',
-      threadId: 't1',
-      timestamp: 1,
-      title: '子任务',
-    },
-    type: 'worker-thread',
-  },
 }
 
 /** 每个 runtime kind 的最小合法样本；键集由协议类型约束并由协议常量遍历核对。 */
@@ -79,7 +60,6 @@ const StateSamples: Record<StreamStatePayload['kind'], StreamStatePayload> = {
   'input-applied': { inputId: 'input-1', kind: 'input-applied' },
   phase: { kind: 'phase', teamPhase: 'planning' },
   reconnecting: { attempt: 1, kind: 'reconnecting' },
-  'retrying-turn': { attempt: 1, kind: 'retrying-turn', turn: 2 },
   'turn-end': { kind: 'turn-end', turn: 1 },
   'turn-start': { kind: 'turn-start', turn: 1 },
   'usage-telemetry': {
@@ -109,7 +89,7 @@ test('恢复日志的终态判断覆盖当前产品协议全部事件与状态',
   }
 })
 
-test('11 支事件 case 各自可解析，且键集与协议联合逐支对齐', () => {
+test('4 支事件 case 各自可解析，且键集与协议联合逐支对齐', () => {
   const parsedTypes = new Set<string>()
   for (const [type, sample] of Object.entries(EventSamples)) {
     const parsed = ChatStreamEventSchema.safeParse(sample)
@@ -122,7 +102,7 @@ test('11 支事件 case 各自可解析，且键集与协议联合逐支对齐',
   }
 
   // 样本表的类型约束与运行期分支数同时验证当前产品事件协议。
-  assert.equal(parsedTypes.size, 11, `事件联合应当恰好 11 支，实际 ${parsedTypes.size} 支`)
+  assert.equal(parsedTypes.size, 4, `事件联合应当恰好 4 支，实际 ${parsedTypes.size} 支`)
 })
 
 test('未登记的事件 type 被拒绝（闭集不是开放式透传）', () => {
@@ -224,45 +204,35 @@ test('输入消费回执保留输入身份，并拒绝缺失或错误的身份�
   }
 })
 
-test('深层载荷停在判别字段：kind 对就收，kind 错就拒', () => {
-  // 第 2 档校验（见 schema 文件头）：`debug` 的三支 kind 是闭集，载荷深处交回协议类型。
-  for (const kind of ['turn-context', 'assistant-raw', 'execution-graph']) {
-    assert.equal(
-      ChatStreamEventSchema.safeParse({ payload: { kind }, type: 'debug' }).success,
-      true,
-      `debug 的 kind ${kind} 应当被接收`
-    )
-  }
-  assert.equal(
-    ChatStreamEventSchema.safeParse({ payload: { kind: 'not-a-debug-kind' }, type: 'debug' })
-      .success,
-    false,
-    'debug 载荷的 kind 不在闭集里时必须被拒'
-  )
-  assert.equal(
-    ChatStreamEventSchema.safeParse({ payload: 'not-an-object', type: 'debug' }).success,
-    false,
-    'debug 载荷不是对象时必须被拒'
-  )
-})
-
-test('快照条目与推送同形：delta / event 两支，各自带 sequence', () => {
-  const parsed = ChatStreamSnapshotSchema.safeParse({
-    isStreaming: false,
-    items: [
-      { kind: 'delta', sequence: 1, text: 'Hello' },
-      { event: { payload: { kind: 'done' }, type: 'state' }, kind: 'event', sequence: 2 },
-    ],
-    latestSequence: 2,
-    sourceSessionId: 's',
-  })
-  assert.equal(parsed.success, true, JSON.stringify(parsed.error?.issues))
-
-  const missingSequence = ChatStreamSnapshotSchema.safeParse({
-    isStreaming: false,
-    items: [{ kind: 'delta', text: 'Hello' }],
-    latestSequence: 1,
-    sourceSessionId: 's',
-  })
-  assert.equal(missingSequence.success, false, '快照条目的 sequence 是重放游标的依据，不能缺席')
+test('读回恢复日志：旧版本的条目只占序号，这一版的事件照闭集校验', () => {
+  const end = { kind: 'event', sequence: 3, event: { type: 'end' } }
+  assert.deepEqual(readRecoveryItem(end), end)
+  // 旧版本的正文增量、这一版不再产生的事件类型与运行状态，一律读成 retired。
+  for (const raw of [
+    { kind: 'delta', sequence: 1, text: 'Hello' },
+    { kind: 'retired', sequence: 1 },
+    { kind: 'event', sequence: 1, event: { type: 'reasoning', payload: { id: 'r', text: '想' } } },
+    { kind: 'event', sequence: 1, event: { type: 'debug', payload: { kind: 'assistant-raw' } } },
+    {
+      kind: 'event',
+      sequence: 1,
+      event: { type: 'state', payload: { kind: 'retrying-turn', turn: 1, attempt: 1 } },
+    },
+  ])
+    assert.deepEqual(readRecoveryItem(raw), { kind: 'retired', sequence: 1 }, JSON.stringify(raw))
+  // 这一版认得的事件校验不过、缺序号或形状不对，都是损坏。
+  for (const raw of [
+    {
+      kind: 'event',
+      sequence: 1,
+      event: { type: 'state', payload: { kind: 'done', message: 42 } },
+    },
+    { kind: 'event', sequence: 1, event: { type: 'error', payload: {} } },
+    { kind: 'event', sequence: 1, event: { payload: {} } },
+    { kind: 'delta', text: 'Hello' },
+    { kind: 'event', sequence: 1.5, event: { type: 'end' } },
+    { kind: 'unknown', sequence: 1 },
+    'not-an-object',
+  ])
+    assert.equal(readRecoveryItem(raw), null, JSON.stringify(raw))
 })

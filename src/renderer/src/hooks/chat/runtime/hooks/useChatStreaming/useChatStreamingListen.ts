@@ -112,8 +112,8 @@ export function useChatStreamingListen({
     pacer.enqueueLiveEvent(streamScopeId, sequence ?? 0, event)
   })
 
-  // 旧版本的正文增量只会经恢复快照进入合流（实时通道不会再有）：不投影，只确认序号并推进游标。
-  const skipLegacyDelta = useMemoizedFn((sessionId: string, sequence: number): void => {
+  // 旧版本留下的条目只会经恢复快照进入合流（实时通道不会再有）：不投影，只确认序号并推进游标。
+  const skipRetiredItem = useMemoizedFn((sessionId: string, sequence: number): void => {
     getChatStreamConsumer(sessionId).acceptAppliedSequence(sequence)
     getChatStreamProjectionCheckpoint(sessionId).complete(sequence)
     publishChatStreamProjectionCheckpoint(sessionId)
@@ -130,7 +130,7 @@ export function useChatStreamingListen({
             event: ready.event,
             sequence: ready.sequence,
           })
-        else skipLegacyDelta(sessionId, ready.sequence)
+        else skipRetiredItem(sessionId, ready.sequence)
       }
       if (item.sequence <= order.latestContiguousSequence || recoveringGaps.has(sessionId)) return
       recoveringGaps.add(sessionId)

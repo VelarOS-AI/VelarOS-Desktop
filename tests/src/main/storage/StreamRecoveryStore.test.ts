@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import type { ChatStreamEvent } from '@velaros/ipc/protocol'
 import { StreamRecoveryFileName } from '@main/domain/rules/StreamingRules'
@@ -130,27 +130,30 @@ test('producer, receipt and snapshot mutations cannot change the stored event', 
   const f = await fixture()
   try {
     const started = f.store.start('session')
-    const event: ChatStreamEvent = {
-      type: 'tool-call',
-      payload: { toolCallId: 'call', toolName: 'read', args: { path: 'original' } },
-    }
-    const written = f.store.recordEvent('session', event)
-    event.payload.args.path = 'producer mutation'
+    const payload = { args: { path: 'original' } }
+    const written = f.store.recordEvent('session', {
+      type: 'notice',
+      kind: 'conversation-script',
+      payload,
+    })
+    payload.args.path = 'producer mutation'
     const ended = f.store.recordEvent('session', { type: 'end' })
     await f.store.flush()
     await Promise.all([started, ended])
     const receipt = await written
-    assert.equal(receipt.event.type, 'tool-call')
-    if (receipt.event.type === 'tool-call') receipt.event.payload.args.path = 'receipt mutation'
+    assert.equal(receipt.event.type, 'notice')
+    if (receipt.event.type === 'notice')
+      (receipt.event.payload as typeof payload).args.path = 'receipt mutation'
     const cursors = [{ sessionId: 'session', afterSequence: 0 }]
     const read = f.store.getSnapshots(cursors)
     cursors[0].afterSequence = 2
     const [first] = await read
     const item = first.items[0]
     assert.equal(item.kind, 'event')
-    if (item.kind === 'event' && item.event.type === 'tool-call') {
-      assert.equal(item.event.payload.args.path, 'original')
-      item.event.payload.args.path = 'snapshot mutation'
+    if (item.kind === 'event' && item.event.type === 'notice') {
+      const stored = item.event.payload as typeof payload
+      assert.equal(stored.args.path, 'original')
+      stored.args.path = 'snapshot mutation'
     }
     first.items.length = 0
     const [second] = await f.store.getSnapshots([{ sessionId: 'session' }])
@@ -221,7 +224,7 @@ test('one failed journal cannot prevent another lane from draining before close 
   }
 })
 
-test('logs written before the upgrade still load their text deltas', async () => {
+test('entries written before the upgrade load as retired items that only hold their sequence', async () => {
   const f = await fixture()
   try {
     const writes = Promise.all([
@@ -231,25 +234,80 @@ test('logs written before the upgrade still load their text deltas', async () =>
     await f.store.close()
     await writes
     const path = f.pathOf('session')
+    const legacy = [
+      { kind: 'delta', sequence: 2, text: 'old' },
+      {
+        kind: 'event',
+        sequence: 3,
+        event: { type: 'tool-call', payload: { toolCallId: 't', toolName: 'read', args: {} } },
+      },
+      {
+        kind: 'event',
+        sequence: 4,
+        event: { type: 'state', payload: { kind: 'retrying-turn', turn: 1, attempt: 1 } },
+      },
+      { kind: 'event', sequence: 5, event: { type: 'end' } },
+    ]
     await writeFile(
       path,
-      `${await readFile(path, 'utf8')}${JSON.stringify({ kind: 'delta', sequence: 2, text: 'old' })}\n${JSON.stringify({ kind: 'event', sequence: 3, event: { type: 'end' } })}\n`
+      `${await readFile(path, 'utf8')}${legacy.map((item) => `${JSON.stringify(item)}\n`).join('')}`
     )
     const fresh = new StreamRecoveryStore(f.options)
     try {
       const [snapshot] = await fresh.getSnapshots()
       assert.equal(snapshot.isStreaming, false)
-      assert.deepEqual(
-        snapshot.items.map((item) => [item.sequence, item.kind]),
-        [
-          [1, 'event'],
-          [2, 'delta'],
-          [3, 'event'],
-        ]
-      )
+      assert.deepEqual(snapshot.items, [
+        { kind: 'event', sequence: 1, event: text('first') },
+        { kind: 'retired', sequence: 2 },
+        { kind: 'retired', sequence: 3 },
+        { kind: 'retired', sequence: 4 },
+        { kind: 'event', sequence: 5, event: { type: 'end' } },
+      ])
     } finally {
       await fresh.close()
     }
+    assert.deepEqual(f.errors, [])
+  } finally {
+    await f.dispose()
+  }
+})
+
+test('old entries inside the header load as retired, a malformed current event is still corruption', async () => {
+  const f = await fixture()
+  const writeHeader = async (sessionId: string, items: unknown[]) => {
+    const path = f.pathOf(sessionId)
+    await mkdir(dirname(path), { recursive: true })
+    const header = {
+      version: 1,
+      sourceSessionId: sessionId,
+      latestSequence: items.length,
+      acknowledgedSequence: 0,
+      isStreaming: false,
+      items,
+    }
+    await writeFile(path, `${JSON.stringify(header)}\n`)
+  }
+  try {
+    await writeHeader('session', [
+      { kind: 'delta', sequence: 1, text: 'old' },
+      { kind: 'event', sequence: 2, event: { type: 'end' } },
+    ])
+    const [snapshot] = await f.store.getSnapshots([{ sessionId: 'session' }])
+    assert.deepEqual(snapshot.items, [
+      { kind: 'retired', sequence: 1 },
+      { kind: 'event', sequence: 2, event: { type: 'end' } },
+    ])
+
+    await writeHeader('other', [
+      {
+        kind: 'event',
+        sequence: 1,
+        event: { type: 'state', payload: { kind: 'done', message: 42 } },
+      },
+    ])
+    await assert.rejects(f.store.getSnapshots([{ sessionId: 'other' }]), {
+      code: 'STORAGE_READ_FAILED',
+    })
   } finally {
     await f.dispose()
   }

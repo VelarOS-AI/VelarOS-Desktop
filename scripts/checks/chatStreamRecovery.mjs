@@ -69,7 +69,7 @@ function createProjection(initialSession) {
   const publish = () => {
     session = { ...session, streamRecoveryCheckpoint: checkpoint.snapshot() }
   }
-  // 真实应用器：旧版本日志里的事件在这里被忽略，只有产品消息与终态写进会话。
+  // 真实应用器：只有产品消息与终态写进会话；旧版本日志里的条目读成 retired，到不了这里。
   const pending = { pendingDonePayload: null, pendingStreamEnd: false }
   const applicator = new ChatStreamEventApplicator({
     clearPendingStreamState: () => {},
@@ -226,37 +226,52 @@ check('乱序 ingress 先收到 2 后收到 1 仍投影全部输入', () => {
   )
 })
 
-check('升级前的日志：正文增量与旧事件只确认序号，不投影也不卡住游标', async () => {
-  const id = 'legacy-log'
-  const recovery = createRecovery()
-  await persistOperations(recovery, [recovery.start(id), recovery.recordEvent(id, text('new'))])
-  await recovery.close()
-  const legacy = [
-    { kind: 'delta', sequence: 2, text: 'old text' },
-    { kind: 'event', sequence: 3, event: { type: 'reasoning', payload: { id: 'r', text: 'hm' } } },
-    {
-      kind: 'event',
-      sequence: 4,
-      event: { type: 'tool-call', payload: { toolCallId: 't', toolName: 'read', args: {} } },
-    },
-    { kind: 'event', sequence: 5, event: terminal },
-  ]
-  await writeFile(
-    pathOf(id),
-    `${await readFile(pathOf(id), 'utf8')}${legacy.map((item) => `${JSON.stringify(item)}\n`).join('')}`
-  )
-  const fresh = createRecovery()
-  const [snapshot] = await fresh.getSnapshots([{ sessionId: id }])
-  assert.equal(snapshot.items.length, 5)
-  const projection = createProjection(createSession({ id }))
-  projection.replay(snapshot.items)
-  assert.equal(visibleText(projection.session()), 'new')
-  assert.equal(projection.checkpoint.snapshot().sequence, 5)
-  assert.deepEqual(projection.appliedEvents, ['notice', 'reasoning', 'tool-call', 'end'])
-  await fresh.acknowledge(id, 5)
-  assert.deepEqual(await createRecovery().getSnapshots([{ sessionId: id }]), [])
-  await fresh.closeSession(id)
-})
+check(
+  '升级前的日志：正文增量、旧事件与退役状态读成 retired，只确认序号，不投影也不卡住游标',
+  async () => {
+    const id = 'legacy-log'
+    const recovery = createRecovery()
+    await persistOperations(recovery, [recovery.start(id), recovery.recordEvent(id, text('new'))])
+    await recovery.close()
+    const legacy = [
+      { kind: 'delta', sequence: 2, text: 'old text' },
+      {
+        kind: 'event',
+        sequence: 3,
+        event: { type: 'reasoning', payload: { id: 'r', text: 'hm' } },
+      },
+      {
+        kind: 'event',
+        sequence: 4,
+        event: { type: 'tool-call', payload: { toolCallId: 't', toolName: 'read', args: {} } },
+      },
+      {
+        kind: 'event',
+        sequence: 5,
+        event: { type: 'state', payload: { kind: 'retrying-turn', turn: 1, attempt: 1 } },
+      },
+      { kind: 'event', sequence: 6, event: terminal },
+    ]
+    await writeFile(
+      pathOf(id),
+      `${await readFile(pathOf(id), 'utf8')}${legacy.map((item) => `${JSON.stringify(item)}\n`).join('')}`
+    )
+    const fresh = createRecovery()
+    const [snapshot] = await fresh.getSnapshots([{ sessionId: id }])
+    assert.deepEqual(
+      snapshot.items.map((item) => item.kind),
+      ['event', 'retired', 'retired', 'retired', 'retired', 'event']
+    )
+    const projection = createProjection(createSession({ id }))
+    projection.replay(snapshot.items)
+    assert.equal(visibleText(projection.session()), 'new')
+    assert.equal(projection.checkpoint.snapshot().sequence, 6)
+    assert.deepEqual(projection.appliedEvents, ['notice', 'end'])
+    await fresh.acknowledge(id, 6)
+    assert.deepEqual(await createRecovery().getSnapshots([{ sessionId: id }]), [])
+    await fresh.closeSession(id)
+  }
+)
 
 check('非法 ack 不毒化 writer；后台 run 确认不能跨过未持久化前轮', async () => {
   const id = 'ack-gap'

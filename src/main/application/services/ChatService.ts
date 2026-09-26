@@ -18,7 +18,6 @@ import type {
   ExecutionAnswerInteractionRequest,
 } from '@velaros/ipc/protocol'
 import type { ChatStreamSnapshotRequest, ChatStreamEventEnvelope } from '@velaros/ipc/protocol'
-import { ChatRuntimeEvents } from '@velaros/ipc/protocol'
 import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
 import type { SerializedError } from '@velaros-ai/core/error'
 import { AppError } from '@velaros-ai/core/error'
@@ -207,7 +206,7 @@ class ChatService {
       message: payload.message,
     })
     const streamEvents = chatStreamProtocol.materializeRuntimeEvents(
-      ChatRuntimeEvents.aborted(message, undefined, 'EXECUTION_ABORTED'),
+      { kind: 'aborted', message, code: 'EXECUTION_ABORTED' },
       serializeError
     )
 

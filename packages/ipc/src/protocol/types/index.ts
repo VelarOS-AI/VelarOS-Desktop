@@ -5,11 +5,8 @@ import type { ContextUsageEstimate } from './contextUsage'
 import type {
   DebugModelMessage,
   StreamAssistantGeneratedFilePayload,
-  StreamAssistantRawPayload,
   StreamToolResultEffects,
   StreamToolResultModelImage,
-  StreamTurnContextPayload,
-  StreamWorkerThreadPayload,
   ToolResultModelContentPart,
 } from './agent'
 import type { StreamStatePayload } from './chatRuntime'
@@ -18,14 +15,7 @@ import type {
   ChatContextUsageAccountingConfidence,
   ChatContextUsageAccountingSource,
 } from './chatRuntime'
-import type {
-  ExecutionEventRecord,
-  ExecutionPlanView,
-  ExecutionStatus,
-  ExecutionTaskExecutionAdvice,
-  ExecutionTaskRecord,
-} from './execution'
-import type { AgentRoleId, AppLocale } from './system'
+import type { AppLocale } from './system'
 import type { CapabilityScopeId, ToolCategoryId } from './tool'
 
 export * from './agent'
@@ -332,12 +322,6 @@ export function isRunGuidanceMessage(
   message: ChatMessageConversationSemanticInput
 ): boolean {
   return resolveChatMessageConversationKind(message) === 'run-guidance'
-}
-
-export function isSystemNoticeMessage(
-  message: ChatMessageConversationSemanticInput
-): boolean {
-  return resolveChatMessageConversationKind(message) === 'system-notice'
 }
 
 // ─── IPC 传输格式（纯数据，主进程用来构造 CoreMessage） ───────────────────────
@@ -705,64 +689,6 @@ export interface ChatStreamSnapshotRequest {
 
 // ─── IPC 事件载荷 ──────────────────────────────────────────────────────────────
 
-export interface StreamToolCallPayload {
-  toolCallId: string
-  toolName: string
-  args: Record<string, unknown>
-  /** 工具所属类别，由后端 ToolRegistry 解析注入，前端直接用于渲染 */
-  categoryId?: ToolCategoryId
-}
-
-export interface StreamReasoningPayload {
-  id: string
-  text: string
-}
-
-export interface StreamToolResultPayload {
-  toolCallId: string
-  result: unknown
-  error?: string
-  /** 工具执行产生的副作用语义，由后端计算后附加，前端无需解析结果 */
-  effects?: StreamToolResultEffects
-  /** 工具提供给模型读取的图片数据，renderer 用它做聊天内预览。 */
-  modelImage?: StreamToolResultModelImage
-  /** 工具提供给下一模型轮次的有序文本、图片与文件内容块。 */
-  modelContent?: ToolResultModelContentPart[]
-}
-
-export interface StreamToolProgressPayload {
-  toolCallId: string
-  chunk: string
-  timestamp?: number
-}
-
-export interface StreamToolMetadataPayload {
-  toolCallId: string
-  title?: string
-  metadata?: Record<string, unknown>
-  timestamp?: number
-}
-
-export interface StreamExecutionGraphPayload {
-  kind: 'execution-graph'
-  executionId: string
-  sourceSessionId: string
-  status: ExecutionStatus
-  currentTaskId: Nullable<string>
-  currentRecommendedAction: ExecutionTaskRecord['recommendedAction']
-  currentExecutionAdvice: Nullable<ExecutionTaskExecutionAdvice>
-  planView: Nullable<ExecutionPlanView>
-  roleId: Nullable<AgentRoleId>
-  roleLabel: Nullable<string>
-  tasks: ExecutionTaskRecord[]
-  events: ExecutionEventRecord[]
-}
-
-export type StreamDebugPayload =
-  | StreamTurnContextPayload
-  | StreamAssistantRawPayload
-  | StreamExecutionGraphPayload
-
 export type ChatStreamNoticeEvent = {
   type: 'notice'
   kind: string
@@ -770,14 +696,7 @@ export type ChatStreamNoticeEvent = {
 }
 
 export type ChatStreamEvent =
-  | { type: 'reasoning'; payload: StreamReasoningPayload }
-  | { type: 'tool-call'; payload: StreamToolCallPayload }
-  | { type: 'tool-progress'; payload: StreamToolProgressPayload }
-  | { type: 'tool-metadata'; payload: StreamToolMetadataPayload }
-  | { type: 'tool-result'; payload: StreamToolResultPayload }
-  | { type: 'worker-thread'; payload: StreamWorkerThreadPayload }
   | { type: 'state'; payload: StreamStatePayload }
-  | { type: 'debug'; payload: StreamDebugPayload }
   | ChatStreamNoticeEvent
   | { type: 'end' }
   | { type: 'error'; payload: SerializedError }
@@ -847,11 +766,12 @@ export interface BackendLogNotificationEvent {
 }
 
 /**
- * 恢复日志里的一项。`delta` 是旧版本的正文增量：当前运行时整段下发正文，只有升级前中断的运行
- * 留下的日志里还会有它，渲染端只确认序号不投影。
+ * 恢复日志里的一项。`retired` 是旧版本留下的：整段下发正文之前的正文增量，以及这一版不再产生的
+ * 事件（思考、工具、子线程、调试、已退役的运行状态）。只有升级前中断的运行留下的日志里还有，
+ * 主进程读日志时读成这一支，渲染端只确认序号不投影。
  */
 export type ChatStreamSnapshotItem =
-  | { kind: 'delta'; sequence: number; text: string }
+  | { kind: 'retired'; sequence: number }
   | { kind: 'event'; sequence: number; event: ChatStreamEvent }
 
 export interface ChatStreamSnapshot {
