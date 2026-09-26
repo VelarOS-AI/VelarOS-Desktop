@@ -1,0 +1,96 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { isNotNull } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { ChatDebugTracePage, ChatDebugTraceRequest } from '@velaros/ipc'
+
+import { useTimerScope } from '@hooks/generic'
+import { debugTraceRefreshCursor, mergeDebugTracePage } from '@utils/debug/debugTurns'
+import { rendererIpc } from '@/ipc'
+
+/** 运行推进时两次增量重读至少隔多久，毫秒：流事件一秒几十个，不能每个都读一遍追踪。 */
+const RefreshIntervalMs = 1_500
+
+interface DebugTurnTraceInput {
+  open: boolean
+  sessionId: string
+  /** 读哪条支线；null 是根会话。 */
+  branch: Nullable<string>
+  /** 运行推进的标记：它一变就排一次增量重读。 */
+  revision: string
+}
+
+/**
+ * 调试面板「回合」分区的数据：面板打开、换会话或换支线时整页读；之后 revision 每变一次排一次增量重读
+ * （只读最后一个回合及之后的），两次之间至少隔 RefreshIntervalMs。晚到的旧结果按代次丢掉。
+ */
+export function useDebugTurnTrace({ open, sessionId, branch, revision }: DebugTurnTraceInput): {
+  page: Nullable<ChatDebugTracePage>
+  loading: boolean
+  error: Nullable<string>
+  reload: () => void
+} {
+  const [page, setPage] = useState<Nullable<ChatDebugTracePage>>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<Nullable<string>>(null)
+  const pageRef = useRef(page)
+  pageRef.current = page
+  const timers = useTimerScope('useDebugTurnTrace')
+  const generation = useRef(0)
+  const lastLoadAt = useRef(0)
+  // 已经读到的运行进度：整页读时记下当时的 revision，没变过就不排增量重读
+  const latestRevision = useRef(revision)
+  latestRevision.current = revision
+  const coveredRevision = useRef(revision)
+
+  const load = useCallback(
+    async (incremental: boolean): Promise<void> => {
+      const id = ++generation.current
+      const after = incremental ? debugTraceRefreshCursor(pageRef.current) : null
+      lastLoadAt.current = Date.now()
+      setLoading(true)
+      try {
+        const request: ChatDebugTraceRequest = { sessionId }
+        if (branch) request.branch = branch
+        if (isNotNull(after)) request.after = after
+        const result = await rendererIpc.chat.getDebugTrace(request)
+        if (generation.current !== id) return
+        if (!result.ok) throw new AppError('UNAVAILABLE', result.error.message)
+        setPage((current) => mergeDebugTracePage(current, result.data, after))
+        setError(null)
+      } catch (failure) {
+        if (generation.current === id) setError(AppError.getMessage(failure))
+      } finally {
+        if (generation.current === id) setLoading(false)
+      }
+    },
+    [sessionId, branch]
+  )
+
+  useEffect(() => {
+    ++generation.current
+    setPage(null)
+    setError(null)
+    setLoading(false)
+    coveredRevision.current = latestRevision.current
+    if (open) void load(false)
+  }, [open, load])
+
+  useEffect(() => {
+    if (!open || coveredRevision.current === revision) return
+    const wait = Math.max(0, lastLoadAt.current + RefreshIntervalMs - Date.now())
+    const timer = timers.after(
+      wait,
+      () => {
+        coveredRevision.current = revision
+        void load(true)
+      },
+      { label: 'debug-turns.refresh' }
+    )
+    return () => {
+      timer.cancel()
+    }
+  }, [open, revision, load, timers])
+
+  const reload = useCallback(() => void load(false), [load])
+  return { page, loading, error, reload }
+}

@@ -140,3 +140,145 @@
 .empty {
   @apply text-xs text-muted-foreground;
 }
+
+/* 「回合」分区：工具条、回合卡片、程序与调用 */
+
+.turnsSection {
+  @apply flex min-w-0 flex-col gap-2 px-2 pb-2;
+}
+
+.turnsToolbar {
+  @apply sticky top-0 z-10 flex min-w-0 items-center gap-2 bg-white py-1.5;
+}
+
+.turnsBranch {
+  @apply w-36 shrink-0;
+}
+
+.turnsTotals {
+  @apply min-w-0 flex-1 break-words text-[11px] leading-4 text-muted-foreground;
+}
+
+.turnsReload {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.turnCard {
+  @apply min-w-0 border border-l-[3px] px-2.5 py-1.5;
+  border-radius: var(--ui-radius-control);
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
+}
+
+.turnCard[data-tone='running'] {
+  border-left-color: rgba(var(--status-blue-rgb), 0.6);
+}
+
+.turnCard[data-tone='success'] {
+  border-left-color: color-mix(in srgb, var(--status-green) 60%, transparent);
+}
+
+.turnCard[data-tone='warning'] {
+  border-left-color: color-mix(in srgb, var(--status-amber) 70%, transparent);
+}
+
+.turnCard[data-tone='error'] {
+  border-left-color: color-mix(in srgb, var(--status-red) 70%, transparent);
+}
+
+.turnCard[open] .turnCaret {
+  transform: rotate(180deg);
+}
+
+.turnBadges {
+  @apply mt-1 flex flex-wrap gap-1;
+}
+
+.turnBadge {
+  @apply rounded px-1.5 py-px text-[10px] leading-4;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--muted-foreground);
+}
+
+.turnBadge[data-tone='success'] {
+  background: color-mix(in srgb, var(--status-green) 14%, transparent);
+  color: var(--status-green);
+}
+
+.turnBadge[data-tone='warning'] {
+  background: color-mix(in srgb, var(--status-amber) 16%, transparent);
+  color: var(--status-amber);
+}
+
+.turnBadge[data-tone='error'] {
+  background: color-mix(in srgb, var(--status-red) 14%, transparent);
+  color: var(--status-red);
+}
+
+.turnSections {
+  @apply flex min-w-0 flex-col;
+}
+
+.turnMeta {
+  @apply break-words text-[11px] leading-5 text-muted-foreground;
+}
+
+.failure {
+  @apply break-words text-[11px] leading-5;
+  color: var(--status-red);
+}
+
+.executionCard {
+  @apply flex min-w-0 flex-col gap-1.5 border px-2 py-2;
+  border-radius: var(--ui-radius-control);
+  border-color: color-mix(in srgb, var(--border) 67%, transparent);
+}
+
+.executionCard[data-failed='true'] {
+  border-color: color-mix(in srgb, var(--status-red) 40%, transparent);
+}
+
+.executionHeader {
+  @apply flex min-w-0 flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground;
+}
+
+.executionKind {
+  @apply font-semibold text-foreground;
+}
+
+.callRow {
+  @apply min-w-0 border-t pt-1;
+  border-color: color-mix(in srgb, var(--border) 50%, transparent);
+}
+
+.callSummary {
+  @apply flex cursor-pointer list-none items-baseline justify-between gap-2 text-[11px];
+}
+
+.callSummary::-webkit-details-marker {
+  display: none;
+}
+
+.callName {
+  @apply min-w-0 truncate font-mono text-foreground;
+}
+
+.callMeta {
+  @apply shrink-0 text-muted-foreground;
+}
+
+.callMeta[data-status='failed'],
+.callMeta[data-status='cancelled'] {
+  color: var(--status-red);
+}
+
+.callBody {
+  @apply flex min-w-0 flex-col gap-1 pt-1;
+}
+
+.agentLink {
+  @apply self-start;
+}
+
+.rawLoader {
+  @apply flex min-w-0 flex-col items-start gap-1.5;
+}

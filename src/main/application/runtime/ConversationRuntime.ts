@@ -8,7 +8,7 @@ import { AppError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 
-import type { ChatSendRequest } from '@velaros/ipc'
+import type { ChatDebugTracePage, ChatDebugTurnDetail, ChatSendRequest } from '@velaros/ipc'
 import { ConversationTextNotice } from '../../../shared/conversation/ConversationText'
 import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
 import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
@@ -28,6 +28,7 @@ import {
 } from './ConversationInteractions'
 import { ConversationAgentBoard } from './ConversationAgents'
 import { ConversationCommandOutputBoard } from './ConversationCommandOutput'
+import { readDebugTrace, readDebugTurnDetail } from './ConversationDebugTrace'
 import { ConversationScriptBoard } from './ConversationScripts'
 import { ConversationTextBoard } from './ConversationText'
 import { ConversationThinkingBoard } from './ConversationThinking'
@@ -60,6 +61,13 @@ import type {
 } from '../../domain/types/ConversationTypes'
 
 /** 回合追踪投到的几块账：正文（缺证据的提示）、脚本卡、子 Agent 线程与脚本卡上的运行中输出。 */
+/** 会话控制操作在运行中怎么办：readActive 读活动运行时，controlActive 改活动运行时，stopAfter 改完停下这一轮。 */
+interface SessionControlOptions {
+  readActive?: boolean
+  controlActive?: boolean
+  stopAfter?: boolean
+}
+
 interface ConversationTraceBoards {
   readonly text: ConversationTextBoard
   readonly scripts: ConversationScriptBoard
@@ -133,6 +141,16 @@ export interface ConversationRuntimeApi {
     sessionId: string,
     input: RuntimeNoteRetention
   ): ReturnType<VelarosSession['setNoteResident']>
+  /** 调试面板：这个会话（或它的一条支线）after 之后的模型回合摘要。 */
+  debugTrace(
+    sessionId: string,
+    input?: { branch?: string; after?: number }
+  ): Promise<ChatDebugTracePage>
+  /** 调试面板：一个回合的请求与回复原文。 */
+  debugTurnDetail(
+    sessionId: string,
+    input: { branch?: string; sequence: number }
+  ): Promise<ChatDebugTurnDetail>
   /** 停止会话并删除其 Platform 数据。 */
   deleteSession(sessionId: string): Promise<void>
   /** 中断当前运行并等待释放，随后仍可接收新任务。 */
@@ -248,6 +266,26 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return this.withSessionControl(sessionId, (session) => session.readNote(input))
   }
 
+  /** 调试面板读这个会话（或它的一条支线）的模型回合：运行中读活动运行时，空闲时临时打开控制会话。 */
+  public debugTrace(sessionId: string, input: { branch?: string; after?: number } = {}) {
+    return this.withSessionHandle(
+      sessionId,
+      (handle) => readDebugTrace((query) => handle.trace(query), sessionId, input),
+      { sessionId: input.branch ?? sessionId, branches: [], turns: [], omitted: 0 },
+      { readActive: true }
+    )
+  }
+
+  /** 调试面板取一个回合的请求与回复原文。 */
+  public debugTurnDetail(sessionId: string, input: { branch?: string; sequence: number }) {
+    return this.withSessionHandle(
+      sessionId,
+      (handle) => readDebugTurnDetail((query) => handle.trace(query), input),
+      undefined,
+      { readActive: true }
+    )
+  }
+
   public async setNoteResident(sessionId: string, input: RuntimeNoteRetention) {
     const result = await this.withSessionControl(sessionId, (session) =>
       session.setNoteResident(input)
@@ -275,15 +313,29 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     }
   }
 
-  private async withSessionControl<T>(
+  private withSessionControl<T>(
     sessionId: string,
     operation: (session: ConversationWorkspaceHandle['session']) => Promise<T>,
     missing?: T,
-    options: {
-      readActive?: boolean
-      controlActive?: boolean
-      stopAfter?: boolean
-    } = {}
+    options: SessionControlOptions = {}
+  ): Promise<T> {
+    return this.withSessionHandle(
+      sessionId,
+      (handle) => operation(handle.session),
+      missing,
+      options
+    )
+  }
+
+  /**
+   * 在会话上做一件控制或读取：运行中按选项用活动运行时（readActive 只读、controlActive 可改），
+   * 空闲时临时打开一个不带模型的控制会话，做完就关。同一会话的这类操作排成一队。
+   */
+  private async withSessionHandle<T>(
+    sessionId: string,
+    operation: (handle: ConversationWorkspaceHandle) => Promise<T>,
+    missing?: T,
+    options: SessionControlOptions = {}
   ): Promise<T> {
     if (!sessionId.trim() || this.closing || this.deleting.has(sessionId))
       throw userFacingError('UNAVAILABLE', '会话正在关闭或身份无效。', {
@@ -306,12 +358,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           throw userFacingError('UNAVAILABLE', '会话正在准备，请稍后再操作目标。', {
             key: 'errors.conversation.goalPreparing',
           })
-        const result = await operation(active.handle.session)
+        const result = await operation(active.handle)
         if (options.stopAfter) await this.cancel(sessionId)
         return result
       }
       if (options.readActive && active) {
-        return active.handle ? operation(active.handle.session) : (missing as T)
+        return active.handle ? operation(active.handle) : (missing as T)
       }
       if (!(await this.storage.exists(sessionId))) {
         if (isNotUndefined(missing)) return missing
@@ -328,7 +380,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         workspace,
       })
       try {
-        return await operation(handle.session)
+        return await operation(handle)
       } finally {
         await handle.close()
       }

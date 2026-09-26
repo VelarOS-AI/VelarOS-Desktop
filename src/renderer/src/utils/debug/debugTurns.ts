@@ -1,0 +1,76 @@
+import { isEmpty, isNull } from '@velaros-ai/core'
+import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
+
+import type { ChatTraceTone } from '@utils/chat/chatTrace.utils'
+
+/** 面板里最多留多少个回合（最近的）：长会话增量接上来时照这个数截掉最早的，只记个数。 */
+const DebugTurnLimit = 200
+
+/**
+ * 增量刷新从哪个请求序号之后读：最后一个回合要重读（它的执行、子任务可能还在推进），之后的是新回合；
+ * 不到两个回合时整页重读。
+ */
+export function debugTraceRefreshCursor(page: Nullable<ChatDebugTracePage>): Nullable<number> {
+  const turns = page?.turns ?? []
+  return turns.length < 2 ? null : turns[turns.length - 2]!.sequence
+}
+
+/** 把读回来的一页接到面板上：after 为 null 是整页替换；给了就把 after 之后的旧回合换成新读的。 */
+export function mergeDebugTracePage(
+  previous: Nullable<ChatDebugTracePage>,
+  next: ChatDebugTracePage,
+  after: Nullable<number>
+): ChatDebugTracePage {
+  if (isNull(after) || !previous || previous.sessionId !== next.sessionId) return next
+  const turns = [...previous.turns.filter((turn) => turn.sequence <= after), ...next.turns]
+  const dropped = Math.max(0, turns.length - DebugTurnLimit)
+  return {
+    ...next,
+    turns: turns.slice(dropped),
+    omitted: previous.omitted + next.omitted + dropped,
+  }
+}
+
+/**
+ * 一个回合的色调：回复被拒、程序失败或取消是错误；还在跑（或还没回复）是进行中；
+ * 收尾被拦下、有缺失的证据或效果未知是警告；收尾通过是成功；其余平常。
+ */
+export function debugTurnTone(turn: ChatDebugTurn): ChatTraceTone {
+  const statuses = turn.executions.map((execution) => execution.status)
+  if (turn.response === 'rejected' || statuses.includes('failed') || statuses.includes('cancelled'))
+    return 'error'
+  if (isNull(turn.response) || statuses.includes('running')) return 'running'
+  if (
+    turn.verifications.some((verification) => !verification.completed) ||
+    statuses.includes('unknown') ||
+    !isEmpty(turn.gaps)
+  )
+    return 'warning'
+  if (turn.verifications.some((verification) => verification.completed)) return 'success'
+  return 'neutral'
+}
+
+/** 几个回合的合计：供应方报告的输入、缓存命中、输出与模型耗时；没报用量的回合不计。 */
+export function debugTraceTotals(turns: readonly ChatDebugTurn[]): {
+  inputTokens: number
+  cacheReadTokens: number
+  outputTokens: number
+  modelMs: number
+} {
+  return turns.reduce(
+    (total, turn) => ({
+      inputTokens: total.inputTokens + (turn.usage?.inputTokens ?? 0),
+      cacheReadTokens: total.cacheReadTokens + (turn.usage?.cacheReadTokens ?? 0),
+      outputTokens: total.outputTokens + (turn.usage?.outputTokens ?? 0),
+      modelMs: total.modelMs + (turn.timing.modelMs ?? 0),
+    }),
+    { inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, modelMs: 0 }
+  )
+}
+
+/** 调试面板里的耗时：不到一秒写毫秒，否则写一位小数的秒。 */
+export function formatDebugDuration(ms: Nullable<number>): string {
+  if (isNull(ms) || !Number.isFinite(ms)) return '—'
+  const rounded = Math.max(0, Math.round(ms))
+  return rounded < 1_000 ? `${rounded}ms` : `${(rounded / 1_000).toFixed(1)}s`
+}

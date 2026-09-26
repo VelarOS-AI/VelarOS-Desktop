@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import { stringifyPretty } from '@velaros-ai/core'
 import type { ReactElement, ReactNode } from 'react'
 
@@ -11,6 +11,7 @@ import {
   useDebugSessionSnapshot,
 } from '@hooks/debug'
 import { isDebugPanelExpandedWidth } from '@hooks/debug/debugPanelWidth'
+import { useDebugTurnTrace } from '@hooks/debug/useDebugTurnTrace'
 import { downloadTextFile } from '@utils/dom/download.utils'
 import { useI18n } from '@/i18n'
 
@@ -66,6 +67,12 @@ export const ChatDebugPanel = memo(
       isStreaming,
       goalMode,
     })
+    // 「回合」分区读 Platform 的回合追踪：运行一推进（状态、回合数、流事件变了）就增量重读
+    const [branch, setBranch] = useState<Nullable<string>>(null)
+    useEffect(() => setBranch(null), [sessionId])
+    const revision = `${runtime.status}|${runtime.completedTurns}|${runtime.activeTurn ?? ''}|${trace.length}|${isStreaming}`
+    const turnTraceData = useDebugTurnTrace({ open, sessionId, branch, revision })
+    const turnTrace = { ...turnTraceData, branch, setBranch }
     const ipcEvents = useDebugIpcTrace(open, sessionId)
     const consoleEntries = useDebugConsoleEntries(open)
     const logRecords = useDebugLogRecords(open)
@@ -77,6 +84,7 @@ export const ChatDebugPanel = memo(
           sessionId,
           activeModule,
           snapshot,
+          turns: turnTrace.page,
           ipcEvents,
           consoleEntries,
           logRecords,
@@ -85,7 +93,16 @@ export const ChatDebugPanel = memo(
       downloadTextFile(buildDownloadFilename(), text, {
         mimeType: 'application/json;charset=utf-8',
       })
-    }, [activeModule, consoleEntries, ipcEvents, locale, logRecords, sessionId, snapshot])
+    }, [
+      activeModule,
+      consoleEntries,
+      ipcEvents,
+      locale,
+      logRecords,
+      sessionId,
+      snapshot,
+      turnTrace.page,
+    ])
 
     return (
       <DebugPanelShell
@@ -100,9 +117,11 @@ export const ChatDebugPanel = memo(
       >
         {open && (
           <DebugModuleSections
+            sessionId={sessionId}
             activeModule={activeModule}
             onActiveModuleChange={setActiveModule}
             snapshot={snapshot}
+            turnTrace={turnTrace}
             collected={{ ipcEvents, consoleEntries, logRecords }}
           />
         )}

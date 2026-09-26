@@ -3,17 +3,20 @@ import { isNumber, isString } from '@velaros-ai/core'
 
 import { clampDebugPanelWidth, DEBUG_PANEL_DEFAULT_WIDTH_PX } from './debugPanelWidth'
 
-export type DebugModuleId = 'runtime' | 'prompt' | 'context' | 'trace' | 'ipc' | 'console' | 'logs'
+export type DebugModuleId = 'turns' | 'overview' | 'stream' | 'ipc' | 'console' | 'logs'
 
-const DEBUG_MODULE_IDS: DebugModuleId[] = [
-  'runtime',
-  'prompt',
-  'context',
-  'trace',
-  'ipc',
-  'console',
-  'logs',
-]
+const DEBUG_MODULE_IDS: DebugModuleId[] = ['turns', 'overview', 'stream', 'ipc', 'console', 'logs']
+
+/**
+ * 改版前的分区读回来落到现在的：原来默认的运行时落到现在默认的回合，模型请求并进回合，
+ * 上下文并进概览，执行轨迹改叫流事件。
+ */
+const RetiredDebugModules: Readonly<Record<string, DebugModuleId>> = {
+  runtime: 'turns',
+  context: 'overview',
+  prompt: 'turns',
+  trace: 'stream',
+}
 
 function isDebugModuleId(value: unknown): value is DebugModuleId {
   return isString(value) && DEBUG_MODULE_IDS.includes(value as DebugModuleId)
@@ -33,7 +36,7 @@ interface DebugPanelStoreScope {
 
 const defaultState: DebugPanelStoreState = {
   panelWidthPx: DEBUG_PANEL_DEFAULT_WIDTH_PX,
-  activeModule: 'runtime',
+  activeModule: 'turns',
 }
 
 function normalizeDebugPanelScopeKey(scope: DebugPanelStoreScope): string {
@@ -44,7 +47,7 @@ function getScopedStorageKey(scopeKey: string): string {
   return scopeKey === DEFAULT_DEBUG_PANEL_SCOPE_KEY ? STORAGE_KEY : `${STORAGE_KEY}:${scopeKey}`
 }
 
-/** 旧版本存的是 `moduleFilter`，已下线的分区（执行图、工具、后端请求）读回来退到默认分区。 */
+/** 存的键是 `moduleFilter`；改版前的分区按 RetiredDebugModules 换过来，更早下线的（执行图、工具、后端请求）退到默认分区。 */
 function readStoredState(scopeKey: string): DebugPanelStoreState {
   try {
     const raw = sessionStorage.getItem(getScopedStorageKey(scopeKey))
@@ -55,7 +58,10 @@ function readStoredState(scopeKey: string): DebugPanelStoreState {
       panelWidthPx: isNumber(parsed.panelWidthPx)
         ? clampDebugPanelWidth(parsed.panelWidthPx)
         : DEBUG_PANEL_DEFAULT_WIDTH_PX,
-      activeModule: isDebugModuleId(parsed.moduleFilter) ? parsed.moduleFilter : 'runtime',
+      activeModule: isDebugModuleId(parsed.moduleFilter)
+        ? parsed.moduleFilter
+        : (isString(parsed.moduleFilter) && RetiredDebugModules[parsed.moduleFilter]) ||
+          defaultState.activeModule,
     }
   } catch {
     // arch-guard:silent-catch-ok sessionStorage 状态损坏退回默认面板状态

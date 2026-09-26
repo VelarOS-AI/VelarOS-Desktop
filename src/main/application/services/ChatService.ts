@@ -1,5 +1,7 @@
 import type { ChatUpdateGoalLifecycleRequest } from '@velaros/ipc'
 import type {
+  ChatDebugTraceRequest,
+  ChatDebugTurnDetailRequest,
   ChatListWorkingNotesRequest,
   ChatReadWorkingNoteRequest,
   ChatSetWorkingNoteResidentRequest,
@@ -267,6 +269,22 @@ class ChatService {
 
   public async handleSetWorkingNoteResident(payload: ChatSetWorkingNoteResidentRequest) {
     return this.conversationRuntime.setNoteResident(payload.sessionId, payload)
+  }
+
+  /** 调试面板：这个会话（或它的一条支线）的模型回合摘要。 */
+  public async handleGetDebugTrace(payload: ChatDebugTraceRequest) {
+    return this.conversationRuntime.debugTrace(payload.sessionId, {
+      branch: payload.branch,
+      after: payload.after,
+    })
+  }
+
+  /** 调试面板：一个回合的请求与回复原文。 */
+  public async handleGetDebugTurnDetail(payload: ChatDebugTurnDetailRequest) {
+    return this.conversationRuntime.debugTurnDetail(payload.sessionId, {
+      branch: payload.branch,
+      sequence: payload.sequence,
+    })
   }
 
   /** 用户侧按读取版本更新 Platform 目标，持久写入成功后停止活动执行。 */

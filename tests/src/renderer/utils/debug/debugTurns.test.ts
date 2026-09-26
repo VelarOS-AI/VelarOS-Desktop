@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict'
+import { describe, test } from 'node:test'
+
+import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
+
+import {
+  debugTraceRefreshCursor,
+  debugTraceTotals,
+  debugTurnTone,
+  formatDebugDuration,
+  mergeDebugTracePage,
+} from '../../../../../src/renderer/src/utils/debug/debugTurns'
+
+function turn(sequence: number, overrides: Partial<ChatDebugTurn> = {}): ChatDebugTurn {
+  return {
+    turnId: `turn-${sequence}`,
+    runId: 'run',
+    turn: sequence / 10,
+    repair: 0,
+    sequence,
+    model: 'gpt-5.5',
+    admission: { inputTokens: 100, precision: 'estimate', outputTokens: 4096 },
+    usage: { inputTokens: 100, outputTokens: 10, cacheReadTokens: 40, cacheWriteTokens: 0 },
+    timing: { observationMs: null, contextMs: 5, modelMs: 1_000, firstTextMs: 300 },
+    response: 'accepted',
+    finish: 'stop',
+    error: null,
+    message: '',
+    done: false,
+    executions: [],
+    observe: null,
+    agents: [],
+    verifications: [],
+    states: [],
+    gaps: [],
+    ...overrides,
+  }
+}
+
+function page(turns: ChatDebugTurn[], sessionId = 'root', omitted = 0): ChatDebugTracePage {
+  return { sessionId, branches: [], turns, omitted }
+}
+
+const execution = (status: ChatDebugTurn['executions'][number]['status']) => ({
+  executionId: status,
+  kind: 'execute' as const,
+  status,
+  failure: null,
+  durationMs: 10,
+  source: '',
+  sourceTruncated: false,
+  calls: [],
+})
+
+void describe('debug panel turns', () => {
+  void test('an incremental read starts after the second-to-last turn, so the last one is read again', () => {
+    assert.equal(debugTraceRefreshCursor(null), null)
+    assert.equal(debugTraceRefreshCursor(page([turn(10)])), null)
+    assert.equal(debugTraceRefreshCursor(page([turn(10), turn(20), turn(30)])), 20)
+  })
+
+  void test('an incremental page replaces the turns after the cursor and keeps the earlier ones', () => {
+    const previous = page([turn(10), turn(20), turn(30, { response: null })], 'root', 2)
+    const merged = mergeDebugTracePage(previous, page([turn(30), turn(40)]), 20)
+    assert.deepEqual(
+      merged.turns.map((item) => [item.sequence, item.response]),
+      [
+        [10, 'accepted'],
+        [20, 'accepted'],
+        [30, 'accepted'],
+        [40, 'accepted'],
+      ]
+    )
+    assert.equal(merged.omitted, 2)
+    // 整页读（没有 after）或换了会话时整页替换
+    assert.equal(mergeDebugTracePage(previous, page([turn(50)]), null).turns.length, 1)
+    assert.equal(mergeDebugTracePage(previous, page([turn(50)], 'branch'), 20).turns.length, 1)
+  })
+
+  void test('the panel keeps at most 200 turns and counts the ones it drops', () => {
+    const previous = page(Array.from({ length: 200 }, (_, index) => turn((index + 1) * 10)))
+    // 最后一个回合（2000）重读，新来一个（2010）：共 201 个，最早的那个截掉
+    const merged = mergeDebugTracePage(previous, page([turn(2_000), turn(2_010)]), 1_990)
+    assert.equal(merged.turns.length, 200)
+    assert.equal(merged.omitted, 1)
+    assert.equal(merged.turns[0]!.sequence, 20)
+    assert.equal(merged.turns.at(-1)!.sequence, 2_010)
+  })
+
+  void test('a turn is coloured by what went wrong first: failure, then still running, then warnings', () => {
+    assert.equal(debugTurnTone(turn(10)), 'neutral')
+    assert.equal(debugTurnTone(turn(10, { response: 'rejected' })), 'error')
+    assert.equal(debugTurnTone(turn(10, { executions: [execution('failed')] })), 'error')
+    assert.equal(debugTurnTone(turn(10, { response: null })), 'running')
+    assert.equal(debugTurnTone(turn(10, { executions: [execution('running')] })), 'running')
+    const blocked = {
+      completed: false,
+      verified: false,
+      reason: 'STALE_OBSERVATION',
+      recovery: 'refresh',
+    }
+    assert.equal(debugTurnTone(turn(10, { verifications: [blocked] })), 'warning')
+    assert.equal(debugTurnTone(turn(10, { gaps: ['部分执行证据缺失'] })), 'warning')
+    const passed = { completed: true, verified: false, reason: null, recovery: null }
+    assert.equal(debugTurnTone(turn(10, { verifications: [passed] })), 'success')
+  })
+
+  void test('totals add up reported usage and model time; turns without usage count as zero', () => {
+    assert.deepEqual(debugTraceTotals([turn(10), turn(20, { usage: null })]), {
+      inputTokens: 100,
+      cacheReadTokens: 40,
+      outputTokens: 10,
+      modelMs: 2_000,
+    })
+  })
+
+  void test('durations read as milliseconds under a second and seconds after', () => {
+    assert.equal(formatDebugDuration(null), '—')
+    assert.equal(formatDebugDuration(250.4), '250ms')
+    assert.equal(formatDebugDuration(8_721), '8.7s')
+  })
+})

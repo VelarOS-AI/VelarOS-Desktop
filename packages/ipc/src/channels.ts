@@ -86,6 +86,10 @@ export enum IpcChannel {
   Chat_UpdateGoalLifecycle = 'chat:update-goal-lifecycle',
   /** 读取当前目标生命周期状态，包括 completed/blocked 终态。 */
   Chat_GetGoalLifecycle = 'chat:get-goal-lifecycle',
+  /** 调试面板读一个会话（或它的支线）的模型回合追踪。 */
+  Chat_GetDebugTrace = 'chat:get-debug-trace',
+  /** 调试面板取一个回合的请求与回复原文。 */
+  Chat_GetDebugTurnDetail = 'chat:get-debug-turn-detail',
 
   // Execution
   Execution_ProvideInput = 'execution:provide-input',

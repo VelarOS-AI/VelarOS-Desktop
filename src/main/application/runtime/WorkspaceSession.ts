@@ -239,7 +239,11 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       options.signal.throwIfAborted()
       session = await runtime.openSession(options.sessionId)
       const owner = runtime
-      return { session, close: () => owner.close() }
+      return {
+        session,
+        trace: (query) => owner.trace(options.sessionId, query),
+        close: () => owner.close(),
+      }
     } catch (error) {
       await runtime?.close()
       throw error
@@ -260,7 +264,11 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       context: { maintenance: false },
     })
     try {
-      return { session: await runtime.openSession(options.sessionId), close: () => runtime.close() }
+      return {
+        session: await runtime.openSession(options.sessionId),
+        trace: (query) => runtime.trace(options.sessionId, query),
+        close: () => runtime.close(),
+      }
     } catch (error) {
       await runtime.close()
       throw error

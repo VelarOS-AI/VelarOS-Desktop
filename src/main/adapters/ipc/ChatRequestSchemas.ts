@@ -101,6 +101,18 @@ export const ChatIpcRequestArgSchemas = {
       resident: z.boolean(),
     })
   ),
+  [IpcChannel.Chat_GetDebugTrace]: single(
+    withSession({
+      branch: z.string().min(1).max(512).optional(),
+      after: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+    })
+  ),
+  [IpcChannel.Chat_GetDebugTurnDetail]: single(
+    withSession({
+      branch: z.string().min(1).max(512).optional(),
+      sequence: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    })
+  ),
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
   [IpcChannel.Execution_ProvideGuidance]: single(ExecutionProvideGuidanceRequestSchema),

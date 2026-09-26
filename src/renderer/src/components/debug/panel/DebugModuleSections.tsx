@@ -12,8 +12,8 @@ import type { RuntimeInspectionConsoleEntry } from '@utils/debug'
 import { type MessageKey, useI18n } from '@/i18n'
 
 import { ChatDebugContextSection } from './ChatDebugContextSection'
-import { ChatDebugPromptSection } from './ChatDebugPromptSection'
 import { ChatDebugTimeline } from './ChatDebugTimeline'
+import { type ChatDebugTurnTrace, ChatDebugTurns } from './ChatDebugTurns'
 import { DebugConsoleRow } from './DebugConsoleRow'
 import { DebugIpcRow } from './DebugIpcRow'
 import { DebugJsonBlock } from './DebugJsonBlock'
@@ -25,19 +25,20 @@ const MAX_DEBUG_LIST_ITEMS = 50
 
 /** 分区按这张表的顺序排在标签栏上。 */
 const DebugModuleLabels: Record<DebugModuleId, MessageKey> = {
-  runtime: 'debug.sections.runtime',
-  prompt: 'debug.sections.prompt',
-  context: 'debug.sections.context',
-  trace: 'debug.sections.trace',
+  turns: 'debug.sections.turns',
+  overview: 'debug.sections.overview',
+  stream: 'debug.sections.stream',
   ipc: 'debug.sections.ipc',
   console: 'debug.sections.console',
   logs: 'debug.sections.logs',
 }
 
 interface DebugModuleSectionsProps {
+  sessionId: string
   activeModule: DebugModuleId
   onActiveModuleChange: (moduleId: DebugModuleId) => void
   snapshot: DebugSessionSnapshot
+  turnTrace: ChatDebugTurnTrace
   collected: {
     ipcEvents: DebugIpcTapEvent[]
     consoleEntries: RuntimeInspectionConsoleEntry[]
@@ -59,50 +60,55 @@ function DebugEmptyLine(): ReactElement {
 
 function DebugModulePanel({
   moduleId,
+  sessionId,
   snapshot,
+  turnTrace,
   collected,
 }: {
   moduleId: DebugModuleId
+  sessionId: string
   snapshot: DebugSessionSnapshot
+  turnTrace: ChatDebugTurnTrace
   collected: DebugModuleSectionsProps['collected']
 }): ReactElement {
   const { t, locale } = useI18n()
   const { runtime } = snapshot
 
   switch (moduleId) {
-    case 'runtime':
+    case 'turns':
+      return <ChatDebugTurns sessionId={sessionId} trace={turnTrace} />
+    case 'overview':
       return (
-        <DebugJsonBlock
-          value={{
-            status: runtime.status,
-            teamPhase: runtime.teamPhase,
-            activeTurn: runtime.activeTurn,
-            completedTurns: runtime.completedTurns,
-            isStreaming: snapshot.isStreaming,
-            goalMode: snapshot.goalMode,
-            lastError: runtime.lastError,
-            connectionRetryAttempt: runtime.connectionRetryAttempt,
-            connectionRetryMaxAttempts: runtime.connectionRetryMaxAttempts,
-            connectionRetryMessage: runtime.connectionRetryMessage,
-            lastRunStartedAt: runtime.lastRunStartedAt,
-            lastRunFinishedAt: runtime.lastRunFinishedAt,
-            usageTelemetry: runtime.usageTelemetry,
-            awaitingConfirmation: {
-              executionId: runtime.awaitingConfirmationExecutionId,
-              message: runtime.awaitingConfirmationMessage,
-            },
-            awaitingInput: {
-              executionId: runtime.awaitingInputExecutionId,
-              question: runtime.awaitingInputQuestion,
-            },
-          }}
-        />
+        <>
+          <ChatDebugContextSection estimate={runtime.lastContextUsageEstimate} />
+          <DebugJsonBlock
+            value={{
+              status: runtime.status,
+              teamPhase: runtime.teamPhase,
+              activeTurn: runtime.activeTurn,
+              completedTurns: runtime.completedTurns,
+              isStreaming: snapshot.isStreaming,
+              goalMode: snapshot.goalMode,
+              lastError: runtime.lastError,
+              connectionRetryAttempt: runtime.connectionRetryAttempt,
+              connectionRetryMaxAttempts: runtime.connectionRetryMaxAttempts,
+              connectionRetryMessage: runtime.connectionRetryMessage,
+              lastRunStartedAt: runtime.lastRunStartedAt,
+              lastRunFinishedAt: runtime.lastRunFinishedAt,
+              usageTelemetry: runtime.usageTelemetry,
+              awaitingConfirmation: {
+                executionId: runtime.awaitingConfirmationExecutionId,
+                message: runtime.awaitingConfirmationMessage,
+              },
+              awaitingInput: {
+                executionId: runtime.awaitingInputExecutionId,
+                question: runtime.awaitingInputQuestion,
+              },
+            }}
+          />
+        </>
       )
-    case 'prompt':
-      return <ChatDebugPromptSection request={snapshot.latestRequest} />
-    case 'context':
-      return <ChatDebugContextSection estimate={runtime.lastContextUsageEstimate} />
-    case 'trace': {
+    case 'stream': {
       const items = [...snapshot.trace]
         .sort((left, right) => left.timestamp - right.timestamp)
         .slice(-MAX_DEBUG_LIST_ITEMS)
@@ -172,18 +178,19 @@ function DebugModulePanel({
 }
 
 export function DebugModuleSections({
+  sessionId,
   activeModule,
   onActiveModuleChange,
   snapshot,
+  turnTrace,
   collected,
 }: DebugModuleSectionsProps): ReactElement {
   const { t } = useI18n()
 
   const badgeCounts: Record<DebugModuleId, number> = {
-    runtime: snapshot.isStreaming ? 1 : 0,
-    prompt: snapshot.latestRequest ? 1 : 0,
-    context: snapshot.runtime.lastContextUsageEstimate ? 1 : 0,
-    trace: Math.min(snapshot.trace.length, MAX_DEBUG_LIST_ITEMS),
+    turns: turnTrace.page?.turns.length ?? 0,
+    overview: 0,
+    stream: Math.min(snapshot.trace.length, MAX_DEBUG_LIST_ITEMS),
     ipc: collected.ipcEvents.length,
     console: collected.consoleEntries.length,
     logs: collected.logRecords.length,
@@ -211,7 +218,13 @@ export function DebugModuleSections({
           aria-labelledby={`debug-tab-${activeModule}`}
         >
           <div className={styles.tabPanel}>
-            <DebugModulePanel moduleId={activeModule} snapshot={snapshot} collected={collected} />
+            <DebugModulePanel
+              moduleId={activeModule}
+              sessionId={sessionId}
+              snapshot={snapshot}
+              turnTrace={turnTrace}
+              collected={collected}
+            />
           </div>
         </div>
       </ScrollArea>

@@ -1,0 +1,235 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import type { ActTracePage, ActTraceQuery, ActTurnTrace } from '@velaros-ai/velaros'
+
+import {
+  readDebugTrace,
+  readDebugTurnDetail,
+} from '@main/application/runtime/ConversationDebugTrace'
+
+const record = (sequence: number, title: string, body: unknown, truncated = false) => ({
+  ref: { sessionId: 'root', id: `${title}-${sequence}` },
+  sequence,
+  title,
+  chars: JSON.stringify(body).length,
+  body: typeof body === 'string' ? body : JSON.stringify(body),
+  truncated,
+  sources: [],
+})
+
+/** 一个回合的追踪：只填调试面板读的那些字段。 */
+function turn(index: number, overrides: Partial<ActTurnTrace> = {}): ActTurnTrace {
+  const sequence = index * 10
+  return {
+    sessionId: 'root',
+    turnId: `turn-${index}`,
+    runId: 'run-1',
+    turn: index,
+    repair: 0,
+    timing: { observationMs: 5, contextMs: 12, modelMs: 8_000, firstTextMs: 3_000 },
+    request: record(sequence, 'model-request', 'sealed'),
+    requestSummary: {
+      model: 'gpt-5.5',
+      fingerprint: `fp-${index}`,
+      inputTokens: 14_000,
+      precision: 'estimate',
+      basis: 'estimate',
+      outputTokens: 4_096,
+      system: 'SYSTEM PROMPT',
+      messages: '[{"role":"user"}]',
+      systemTruncated: false,
+      messagesTruncated: false,
+      mediaOmitted: false,
+    },
+    response: record(sequence + 2, 'assistant', 'raw reply'),
+    decision: record(sequence + 3, 'model-response', {
+      status: 'accepted',
+      finish: { type: 'finish', reason: 'stop' },
+      usage: { inputTokens: 1, outputTokens: 1 },
+      decoded: { message: '已查完', done: true },
+    }),
+    records: [
+      record(sequence + 4, 'act:event', { type: 'state', status: 'thinking' }),
+      record(sequence + 5, 'act:event', {
+        type: 'usage',
+        inputTokens: 14_710,
+        outputTokens: 896,
+        cacheReadTokens: 12_000,
+        cacheWriteTokens: 0,
+      }),
+      record(sequence + 6, 'act:event', { type: 'state', status: 'executing' }),
+      record(sequence + 7, 'act:event', {
+        type: 'verification',
+        completed: false,
+        verified: false,
+        reason: 'STALE_OBSERVATION',
+        recovery: 'refresh',
+      }),
+      // 截断了的事件读不出来，只少这一项
+      record(sequence + 8, 'act:event', '{"type":"verif', true),
+      record(sequence + 9, 'act:state', { status: 'idle' }),
+    ],
+    executions: [
+      {
+        executionId: `exec-${index}`,
+        position: 0,
+        status: 'failed',
+        failure: { code: 'OUTPUT_SCHEMA', message: '返回值不符合 schema', line: 3 },
+        durationMs: 120,
+        source: 'x'.repeat(5_000),
+        sourceTruncated: false,
+      },
+    ],
+    observation: { registration: null, run: null },
+    agents: [],
+    invocations: [
+      {
+        id: 'call-1',
+        executionId: `exec-${index}`,
+        chars: 10,
+        body: '{}',
+        truncated: false,
+        summary: {
+          moduleId: 'velaros:code',
+          operation: 'query',
+          status: 'failed',
+          effect: 'none',
+          input: '{"intent":"definition"}',
+          output: '{"code":"OUTPUT_SCHEMA"}',
+          inputTruncated: false,
+          outputTruncated: false,
+        },
+      },
+    ],
+    nextTurnId: null,
+    snapshotVersion: 1,
+    gaps: [],
+    ...overrides,
+  }
+}
+
+/** 假的追踪读取：按 after 与 limit 从回合表里切页，记下每次查询。 */
+function pages(turns: ActTurnTrace[], branches: ActTracePage['branches'] = []) {
+  const queries: ActTraceQuery[] = []
+  const read = async (query: ActTraceQuery): Promise<ActTracePage> => {
+    queries.push(query)
+    const after = query.after ?? 0
+    const rest = turns.filter((item) => item.request.sequence > after)
+    const page = rest.slice(0, query.limit ?? 8)
+    return {
+      rootSessionId: 'root',
+      sessionId: query.sessionId ?? 'root',
+      branches,
+      turns: page,
+      nextAfter: rest.length > page.length ? page.at(-1)!.request.sequence : null,
+      snapshotVersion: 1,
+    }
+  }
+  return { read, queries }
+}
+
+void test('each turn becomes one summary row: usage with cache reads, decision, programs with their calls, wrap-up checks and states', async () => {
+  const { read } = pages([turn(1)])
+  const page = await readDebugTrace(read, 'root')
+  assert.equal(page.turns.length, 1)
+  const [row] = page.turns
+  assert.equal(row!.turn, 2)
+  assert.equal(row!.sequence, 10)
+  assert.equal(row!.model, 'gpt-5.5')
+  // 供应方的用量取 usage 事件（带缓存），不取回复判定里只有输入输出的那份
+  assert.deepEqual(row!.usage, {
+    inputTokens: 14_710,
+    outputTokens: 896,
+    cacheReadTokens: 12_000,
+    cacheWriteTokens: 0,
+  })
+  assert.equal(row!.response, 'accepted')
+  assert.equal(row!.finish, 'stop')
+  assert.equal(row!.message, '已查完')
+  assert.equal(row!.done, true)
+  assert.deepEqual(row!.states, ['thinking', 'executing'])
+  assert.deepEqual(row!.verifications, [
+    { completed: false, verified: false, reason: 'STALE_OBSERVATION', recovery: 'refresh' },
+  ])
+  const [execution] = row!.executions
+  assert.equal(execution!.status, 'failed')
+  assert.equal(execution!.failure?.code, 'OUTPUT_SCHEMA')
+  // 摘要里的源码截过，原文另按回合取
+  assert.equal(execution!.sourceTruncated, true)
+  assert.ok(execution!.source.length < 5_000)
+  assert.deepEqual(
+    execution!.calls.map((call) => `${call.module}.${call.operation}:${call.status}`),
+    ['velaros:code.query:failed']
+  )
+  // 完整的入参与返回按两格缩进排开；面板渲染时不再解析，也就不会在渲染里写日志
+  assert.equal(execution!.calls[0]!.input, '{\n  "intent": "definition"\n}')
+})
+
+void test('a call payload cut short by the page budget is passed through as it is', async () => {
+  const cut = turn(1)
+  const invocation = cut.invocations[0]!
+  const trace = turn(1, {
+    invocations: [
+      {
+        ...invocation,
+        summary: { ...invocation.summary, output: '{"code":"OUT', outputTruncated: true },
+      },
+    ],
+  })
+  const { read } = pages([trace])
+  const [call] = (await readDebugTrace(read, 'root')).turns[0]!.executions[0]!.calls
+  assert.equal(call!.output, '{"code":"OUT')
+  assert.equal(call!.truncated, true)
+})
+
+void test('pages are read until the end, projected as they arrive, and only the latest 200 turns are kept', async () => {
+  const turns = Array.from({ length: 205 }, (_, index) => turn(index + 1))
+  const { read, queries } = pages(turns, [
+    {
+      sessionId: 'agent:root:job-1',
+      parentSessionId: 'root',
+      rootSessionId: 'root',
+      kind: 'agent',
+      depth: 1,
+      activationId: 'a',
+      deadline: 0,
+      status: 'closed',
+    },
+  ])
+  const page = await readDebugTrace(read, 'root', { after: 0 })
+  assert.equal(page.turns.length, 200)
+  assert.equal(page.omitted, 5)
+  assert.equal(page.turns[0]!.turnId, 'turn-6')
+  assert.equal(page.turns.at(-1)!.turnId, 'turn-205')
+  assert.deepEqual(page.branches, [
+    { sessionId: 'agent:root:job-1', kind: 'agent', status: 'closed' },
+  ])
+  // 一页八个回合、预算取上限，读到没有下一页为止
+  assert.ok(queries.every((query) => query.limit === 8 && query.maxChars === 8_000_000))
+  assert.equal(queries.length, Math.ceil(205 / 8))
+})
+
+void test('a branch is read with its own session id, and an incremental read starts after the given request', async () => {
+  const { read, queries } = pages([turn(1), turn(2), turn(3)])
+  const page = await readDebugTrace(read, 'root', { branch: 'agent:root:job-1', after: 20 })
+  assert.equal(page.sessionId, 'agent:root:job-1')
+  assert.deepEqual(
+    page.turns.map((item) => item.turnId),
+    ['turn-3']
+  )
+  assert.equal(queries[0]!.sessionId, 'agent:root:job-1')
+  assert.equal(queries[0]!.after, 20)
+})
+
+void test('the raw text of one turn is read by its request sequence; a sequence that is gone is NOT_FOUND', async () => {
+  const { read, queries } = pages([turn(1), turn(2)])
+  const detail = await readDebugTurnDetail(read, { sequence: 20 })
+  assert.equal(detail.fingerprint, 'fp-2')
+  assert.equal(detail.system, 'SYSTEM PROMPT')
+  assert.equal(detail.response, 'raw reply')
+  // 协议判定是 JSON：排开之后面板的预览才折得起来
+  assert.match(detail.decision, /\n  "status": "accepted",\n/)
+  assert.deepEqual(queries[0], { sessionId: undefined, after: 19, limit: 1, maxChars: 8_000_000 })
+  await assert.rejects(readDebugTurnDetail(read, { sequence: 25 }), { code: 'NOT_FOUND' })
+})

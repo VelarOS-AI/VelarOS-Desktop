@@ -114,6 +114,140 @@ export interface ChatSetWorkingNoteResidentRequest extends RuntimeNoteRetention 
 }
 export type { RuntimeNoteContent, WorkspaceEntry }
 
+/** 调试面板读一个会话的模型回合：branch 省略读根会话，给了就读它的一条支线；after 给了只要这个请求序号之后的回合。 */
+export interface ChatDebugTraceRequest {
+  sessionId: string
+  branch?: string
+  after?: number
+}
+
+/** 回合里的一次能力调用：状态与外部效果，入参和返回（或错误）各截一段。 */
+export interface ChatDebugCall {
+  module: string
+  operation: string
+  status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
+  effect: 'none' | 'committed' | 'partial' | 'unknown'
+  input: string
+  output: string
+  truncated: boolean
+}
+
+/** 回合里跑的一段程序：execute 是这一回合派发的，observe 是请求发出前运行、结果进了这一帧的那次观察。 */
+export interface ChatDebugExecution {
+  executionId: string
+  kind: 'execute' | 'observe'
+  status: 'running' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'
+  failure: Nullable<{ code: string; message: string; line: Nullable<number> }>
+  durationMs: Nullable<number>
+  source: string
+  sourceTruncated: boolean
+  calls: ChatDebugCall[]
+}
+
+/** 一次收尾检查：没通过时 reason 以原因码开头，recovery 是运行接下来怎么办。 */
+export interface ChatDebugVerification {
+  completed: boolean
+  verified: boolean
+  reason: Nullable<string>
+  recovery: Nullable<string>
+}
+
+/** 这一回合派发或续跑的一段子任务；它自己的回合按 sessionId 当支线读。 */
+export interface ChatDebugAgent {
+  id: string
+  sessionId: string
+  profile: string
+  status: string
+  task: string
+  error: Nullable<string>
+  answer: string
+  durationMs: Nullable<number>
+}
+
+/** 一次模型请求和它引出的执行；请求与回复的原文按 sequence 另取。 */
+export interface ChatDebugTurn {
+  turnId: string
+  runId: string
+  /** 从 1 起的回合号。 */
+  turn: number
+  repair: number
+  /** 请求记录的序号：取这一回合的原文、增量刷新时交回。 */
+  sequence: number
+  model: Nullable<string>
+  /** 发送准入时的输入计量与输出预留。 */
+  admission: {
+    inputTokens: Nullable<number>
+    precision: Nullable<'exact' | 'estimate'>
+    outputTokens: Nullable<number>
+  }
+  /** 供应方报告的用量；没收到时为 null。 */
+  usage: Nullable<{
+    inputTokens: number
+    outputTokens: number
+    cacheReadTokens: number
+    cacheWriteTokens: number
+  }>
+  timing: {
+    observationMs: Nullable<number>
+    contextMs: Nullable<number>
+    modelMs: Nullable<number>
+    firstTextMs: Nullable<number>
+  }
+  /** 回复接纳与否：accepted、rejected；还没有回复时为 null。 */
+  response: Nullable<string>
+  /** 回复停下的原因（stop、length……）。 */
+  finish: Nullable<string>
+  /** 回复被拒的原因。 */
+  error: Nullable<string>
+  /** 模型写给用户的话（截一段）。 */
+  message: string
+  done: boolean
+  executions: ChatDebugExecution[]
+  /** 这一回合登记的持续观察：updated、unchanged、cleared、rejected。 */
+  observe: Nullable<{ status: string; failure: Nullable<string> }>
+  agents: ChatDebugAgent[]
+  verifications: ChatDebugVerification[]
+  /** 这一回合运行状态的先后（thinking、executing……）。 */
+  states: string[]
+  gaps: string[]
+}
+
+/** 一个会话的模型回合（按先后）与根会话的支线。 */
+export interface ChatDebugTracePage {
+  /** 这次读的会话：根会话或它的一条支线。 */
+  sessionId: string
+  /** 根会话当前任务的支线：子任务、搜索与整理各自的会话。 */
+  branches: Array<{
+    sessionId: string
+    kind: 'search' | 'agent' | 'context'
+    status: 'active' | 'closed'
+  }>
+  turns: ChatDebugTurn[]
+  /** 超出上限、没有带回的最早几个回合。 */
+  omitted: number
+}
+
+/** 取一个回合的原文。 */
+export interface ChatDebugTurnDetailRequest {
+  sessionId: string
+  branch?: string
+  sequence: number
+}
+
+/** 一个回合的原文：封存请求的系统指令与消息、模型回复原文与协议判定，各自可能截断。 */
+export interface ChatDebugTurnDetail {
+  fingerprint: Nullable<string>
+  system: string
+  systemTruncated: boolean
+  messages: string
+  messagesTruncated: boolean
+  mediaOmitted: boolean
+  response: string
+  responseTruncated: boolean
+  decision: string
+  decisionTruncated: boolean
+}
+
 /** 用户目标操作针对读取到的版本，防止延迟点击修改新目标。 */
 export interface ChatUpdateGoalLifecycleRequest {
   sessionId: string

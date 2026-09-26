@@ -1,3 +1,4 @@
+import type { ChatDebugTracePage } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
 import { isArray, isObject, isString } from '@velaros-ai/core'
 
@@ -7,7 +8,7 @@ import type { DebugModuleId } from '@hooks/debug/debugPanelStore'
 import type { DebugIpcTapEvent } from '@hooks/debug/debugTraceTypes'
 import type { RuntimeInspectionConsoleEntry } from '@utils/debug'
 
-const DebugDownloadPackageSchemaVersion = 3
+const DebugDownloadPackageSchemaVersion = 4
 const RedactedSecret = '[REDACTED_SECRET]'
 const SensitiveKeyPattern =
   /(?:api[_-]?key|access[_-]?token|auth[_-]?token|authorization|bearer|password|passwd|secret|private[_-]?key|client[_-]?secret|refresh[_-]?token)/iu
@@ -56,20 +57,23 @@ interface StructuredDebugDownloadPackageInput {
   sessionId: string
   activeModule: DebugModuleId
   snapshot: DebugSessionSnapshot
+  /** 「回合」分区读到的 Platform 回合追踪；还没读到时为 null。 */
+  turns: Nullable<ChatDebugTracePage>
   ipcEvents: DebugIpcTapEvent[]
   consoleEntries: RuntimeInspectionConsoleEntry[]
   logRecords: DebugLogPanelRecord[]
 }
 
 /**
- * 调试面板「下载调试包」的内容：运行态（含最近一次上下文占用）、Platform 封存的模型请求、执行
- * 轨迹，以及本窗口采集到的 IPC 调用、控制台与结构化日志。导出前统一脱敏。
+ * 调试面板「下载调试包」的内容：运行态（含最近一次上下文占用）、Platform 的回合追踪、封存的模型请求、
+ * 流事件，以及本窗口采集到的 IPC 调用、控制台与结构化日志。导出前统一脱敏。
  */
 export function buildStructuredDebugDownloadPackage({
   locale,
   sessionId,
   activeModule,
   snapshot,
+  turns,
   ipcEvents,
   consoleEntries,
   logRecords,
@@ -86,6 +90,7 @@ export function buildStructuredDebugDownloadPackage({
       goalMode: snapshot.goalMode,
     },
     runtime: redact(snapshot.runtime),
+    turns: redact(turns),
     requests: redact(
       snapshot.turnContexts.flatMap((context) =>
         context.requestSnapshot ? [context.requestSnapshot] : []

@@ -67,6 +67,12 @@ class ChatIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.Chat_SetWorkingNoteResident, (_event, payload) =>
       this.chatService.handleSetWorkingNoteResident(payload)
     )
+    this.handleResult(IpcChannel.Chat_GetDebugTrace, (_event, payload) =>
+      this.chatService.handleGetDebugTrace(payload)
+    )
+    this.handleResult(IpcChannel.Chat_GetDebugTurnDetail, (_event, payload) =>
+      this.chatService.handleGetDebugTurnDetail(payload)
+    )
 
     this.handleRaw(IpcChannel.Chat_Send, async (event, payload: ChatSendRequest) => {
       const authorization = sessionAccess.createLease()
