@@ -728,7 +728,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     debugFeaturesHint: '控制调试视图、工具面板和运行细节入口是否对当前界面可见。',
     permissionConfirmationModeLabel: '权限确认策略',
     permissionConfirmationModeHint:
-      '选择模型执行工具时的确认强度。标准开放是默认策略，低风险操作直接放行；每次询问会对每一个需要确认的操作都问你一次；完全访问会自动批准确认请求。',
+      '选择模型执行时的确认强度。标准开放是默认策略，只在删整个目录、清掉未跟踪文件、强推、抹盘这类找不回来的操作前问你一句；每次询问会在每次改文件、跑命令前都问你；完全访问一律自动批准（登录网站仍需你自己登录）。',
     permissionConfirmationModeStandardOpenLabel: '标准开放',
     permissionConfirmationModeAskEveryTimeLabel: '每次询问',
     permissionConfirmationModeNeverAskLabel: '完全访问',

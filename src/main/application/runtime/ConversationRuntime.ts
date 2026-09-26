@@ -648,15 +648,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       failure ||
       run.presentation?.failure ||
       status === 'failed' ||
-      status === 'context_blocked' ||
-      status === 'needs_reconcile'
+      status === 'context_blocked'
     ) {
       const reason = failure ?? run.presentation?.failure
       // 没有具体原因时不把状态名当文案给用户
       const message = reason
         ? AppError.getMessage(reason)
         : terminalStatusMessage(
-            status as 'failed' | 'context_blocked' | 'needs_reconcile',
+            status as 'failed' | 'context_blocked',
             run.locale,
             run.presentation?.verification?.reason
           )

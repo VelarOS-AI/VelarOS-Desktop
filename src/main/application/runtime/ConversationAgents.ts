@@ -11,7 +11,6 @@ const StatusBySummary = {
   waiting: 'awaiting_input',
   completed: 'completed',
   failed: 'failed',
-  needs_reconcile: 'failed',
   cancelled: 'aborted',
   interrupted: 'aborted',
 } as const satisfies Record<ActAgentSummary['status'], ConversationAgentStatus>

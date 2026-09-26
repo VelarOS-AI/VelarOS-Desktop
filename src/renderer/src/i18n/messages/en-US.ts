@@ -764,7 +764,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'Controls whether debug view, tool panel, and runtime inspection entry points are visible in the UI.',
     permissionConfirmationModeLabel: 'Permission confirmation strategy',
     permissionConfirmationModeHint:
-      'Choose how strongly tool execution asks for confirmation. Standard open is the default and lets low-risk actions through; ask every time prompts for every action that needs confirmation; full access automatically approves confirmation requests.',
+      'Choose how strongly execution asks for confirmation. Standard open is the default and only asks before unrecoverable operations such as deleting a whole folder, cleaning untracked files, force-pushing or wiping a disk; ask every time asks before every file change and command; full access approves everything automatically (signing in to a website is still up to you).',
     permissionConfirmationModeStandardOpenLabel: 'Standard open',
     permissionConfirmationModeAskEveryTimeLabel: 'Ask every time',
     permissionConfirmationModeNeverAskLabel: 'Full access',

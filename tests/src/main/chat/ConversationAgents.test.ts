@@ -82,12 +82,11 @@ void test('each start or resume is one thread that walks from running to its out
   assert.ok(emitted[1]!.updatedAt >= emitted[0]!.updatedAt)
 })
 
-void test('statuses fold into what the sub-agent card knows: a question waits for input, reconcile fails, interruption aborts', () => {
+void test('statuses fold into what the sub-agent card knows: a question waits for input, interruption aborts', () => {
   const { emitted, board: target } = board()
   const statuses: Array<ActAgentSummary['status']> = [
     'waiting',
     'failed',
-    'needs_reconcile',
     'cancelled',
     'interrupted',
   ]
@@ -97,7 +96,7 @@ void test('statuses fold into what the sub-agent card knows: a question waits fo
   )
   assert.deepEqual(
     emitted.map((item) => item.status),
-    ['awaiting_input', 'failed', 'failed', 'aborted', 'aborted']
+    ['awaiting_input', 'failed', 'aborted', 'aborted']
   )
 })
 

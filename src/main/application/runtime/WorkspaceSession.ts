@@ -81,6 +81,9 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       signal: AbortSignal,
       detail?: ToolConfirmationDecisionOptions | typeof LoginConfirmation
     ): Promise<ApprovalDecision> => {
+      // 「从不询问」档连危险命令也直接放行；登录墙要用户自己去登录，照常弹卡
+      if (options.confirmationMode === 'never-ask' && detail !== LoginConfirmation)
+        return { approved: true, message: null }
       if (!session) throw new AppError('UNAVAILABLE', '会话尚未就绪。')
       const answer = await session.request('confirmation', message, signal, detail)
       const approved = isBoolean(answer) ? answer : isPlainObject(answer) && isTrue(answer.approved)
@@ -193,7 +196,6 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       })
       options.signal.throwIfAborted()
       session = await runtime.openSession(options.sessionId)
-      await session.reconcile(options.signal)
       const owner = runtime
       return { session, close: () => owner.close() }
     } catch (error) {

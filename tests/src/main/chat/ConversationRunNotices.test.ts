@@ -17,7 +17,7 @@ void test('ended runs without a failure explain the last failed completion check
     /目标还没有记成完成/
   )
   assert.match(terminalStatusMessage('failed', 'en-US', 'STALE_VIEW'), /changed before/)
-  assert.match(terminalStatusMessage('needs_reconcile'), /下一条消息开始前会先核对/)
+  assert.match(terminalStatusMessage('context_blocked'), /超出了上下文容量/)
   // 认不出的原因码按终态说，写给模型的说明不外露
   const unknown = terminalStatusMessage('failed', 'zh-CN', 'SOMETHING_NEW: 请重试')
   assert.equal(unknown, terminalStatusMessage('failed'))

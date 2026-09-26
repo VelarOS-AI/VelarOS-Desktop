@@ -179,7 +179,6 @@ const TerminalStatusCopy = {
   'zh-CN': {
     failed: '这一轮运行失败了，没有拿到具体原因。',
     context_blocked: '这一轮需要的材料超出了上下文容量；请精简任务，或开一个新会话再试。',
-    needs_reconcile: '有操作的结果还不确定；下一条消息开始前会先核对这些操作。',
     goal_active: '助手结束了这一轮，但目标还没有记成完成；可以让它继续核实并收尾，或关掉目标模式。',
     evidence_missing: '收尾需要的材料没有完整拿到，这一轮没能完成；可以让助手缩小范围再试。',
     stale: '收尾时依据的内容已经变化，结果没能确认；可以让助手重新检查。',
@@ -189,8 +188,6 @@ const TerminalStatusCopy = {
     failed: 'This run failed without a specific reason.',
     context_blocked:
       'This run needs more material than the context can hold; narrow the task or start a new conversation.',
-    needs_reconcile:
-      'Some operations have an uncertain outcome; they are checked before your next message runs.',
     goal_active:
       'The assistant ended this run without marking the goal complete; ask it to verify and finish, or turn goal mode off.',
     evidence_missing:
@@ -205,8 +202,6 @@ const TerminalStatusCopy = {
 const VerificationCopyKeys: Readonly<Record<string, keyof (typeof TerminalStatusCopy)['zh-CN']>> = {
   GOAL_ACTIVE: 'goal_active',
   GOAL_CHANGED: 'stale',
-  NEEDS_RECONCILE: 'needs_reconcile',
-  CHILD_NEEDS_RECONCILE: 'needs_reconcile',
   CONTEXT_REQUIRED: 'evidence_missing',
   REQUIRED_EVIDENCE_MISSING: 'evidence_missing',
   STALE_VIEW: 'stale',
@@ -220,7 +215,7 @@ const VerificationCopyKeys: Readonly<Record<string, keyof (typeof TerminalStatus
  * 原因里跟在码后面的是写给模型的说明，不给用户看。
  */
 export function terminalStatusMessage(
-  status: 'failed' | 'context_blocked' | 'needs_reconcile',
+  status: 'failed' | 'context_blocked',
   locale: AppLocale = 'zh-CN',
   verificationReason?: string
 ): string {
