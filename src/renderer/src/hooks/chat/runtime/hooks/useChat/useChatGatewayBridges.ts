@@ -10,7 +10,6 @@ import type {
   AppLocale,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
-  ChatHookResolveConfirmationEvent,
 } from '@velaros/ipc/protocol'
 import {
   AppError,
@@ -54,7 +53,6 @@ import { rendererIpc } from '@/ipc'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import {
-  applyInteractionAnswerToSession,
   applyExecutionFailureToSession,
   applyOptimisticUserMessageToSession,
 } from '../../../state/session/chatExecutionActions'
@@ -373,28 +371,6 @@ export function createHookSendTask(
   }
 }
 
-/** headless 确认结果与界面点击共用状态转换，过期卡不能复活或覆盖当前轮。 */
-export function resumeHookConfirmation(
-  event: ChatHookResolveConfirmationEvent,
-  {
-    prepareSessionStreamStart,
-    markSessionStreaming,
-  }: Pick<UseChatGatewayBridgesOptions, 'prepareSessionStreamStart' | 'markSessionStreaming'>
-): void {
-  const sessionId = event.sessionId.trim()
-  if (!sessionId) return
-  const targetSession = getChatState().sessions.find((session) => session.id === sessionId)
-  if (
-    !event.confirmationId ||
-    targetSession?.runtime.awaitingConfirmationId !== event.confirmationId ||
-    targetSession.runtime.status !== 'awaiting-confirmation'
-  )
-    return
-  updateChatSession(sessionId, applyInteractionAnswerToSession)
-  prepareSessionStreamStart(sessionId)
-  markSessionStreaming(sessionId, true)
-}
-
 export function useChatGatewayBridges({
   locale,
   prepareSessionStreamStart,
@@ -472,12 +448,6 @@ export function useChatGatewayBridges({
     bumpChatConversationVersion()
   })
 
-  const handleHookResolveConfirmation = useMemoizedFn(
-    (event: ChatHookResolveConfirmationEvent): void => {
-      resumeHookConfirmation(event, { prepareSessionStreamStart, markSessionStreaming })
-    }
-  )
-
   useEffect(() => {
     if (!isDiskSessionHydrated) return
 
@@ -534,17 +504,4 @@ export function useChatGatewayBridges({
     if (!isDiskSessionHydrated) return
     return rendererIpc.chat.onHookProvideGuidance(handleHookProvideGuidance)
   }, [handleHookProvideGuidance, isDiskSessionHydrated])
-
-  useEffect(() => {
-    if (!isDiskSessionHydrated) return
-    const unsubscribeConfirm = rendererIpc.chat.onHookResolveConfirmation(
-      handleHookResolveConfirmation
-    )
-    return () => {
-      unsubscribeConfirm()
-    }
-  }, [
-    handleHookResolveConfirmation,
-    isDiskSessionHydrated,
-  ])
 }

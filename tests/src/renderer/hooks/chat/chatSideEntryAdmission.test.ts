@@ -3,10 +3,7 @@ import { rendererIpc } from '../../../../../src/renderer/src/ipc'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import {
-  createHookSendTask,
-  resumeHookConfirmation,
-} from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges'
+import { createHookSendTask } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges'
 import {
   getChatState,
   setChatState,
@@ -287,42 +284,6 @@ test('Hook retry with the same message identity cannot be claimed by a timed-out
     f.calls.filter((call) => call === 'admit'),
     ['admit']
   )
-})
-
-test('Hook confirmation resume settles the observed card; duplicate and stale notifications do not reset a newer wait', () => {
-  const f = hookFixture()
-  updateChatSession(f.session.id, (session) => ({
-    ...session,
-    runtime: {
-      ...session.runtime,
-      status: 'awaiting-confirmation',
-      awaitingConfirmationId: 'observed-card',
-    },
-  }))
-  let primed = 0
-  const ports = {
-    prepareSessionStreamStart: () => {
-      primed++
-    },
-    markSessionStreaming: () => {},
-  }
-  resumeHookConfirmation({ sessionId: f.session.id, confirmationId: 'old-card' }, ports)
-  assert.equal(primed, 0)
-  resumeHookConfirmation({ sessionId: f.session.id, confirmationId: 'observed-card' }, ports)
-  assert.equal(primed, 1)
-  assert.equal(getChatState().sessions[0]?.runtime.status, 'running')
-  assert.equal(getChatState().sessions[0]?.runtime.awaitingConfirmationId, null)
-  updateChatSession(f.session.id, (session) => ({
-    ...session,
-    runtime: {
-      ...session.runtime,
-      status: 'awaiting-confirmation',
-      awaitingConfirmationId: 'new-card',
-    },
-  }))
-  resumeHookConfirmation({ sessionId: f.session.id, confirmationId: 'observed-card' }, ports)
-  assert.equal(primed, 1)
-  assert.equal(getChatState().sessions[0]?.runtime.awaitingConfirmationId, 'new-card')
 })
 
 test('Hook persists a new member of an existing folder before preparation', async (t) => {

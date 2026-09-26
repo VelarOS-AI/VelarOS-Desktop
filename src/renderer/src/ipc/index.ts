@@ -212,8 +212,6 @@ export const rendererIpc = {
     hookBridgePong: (payload) => invokeIpc(IpcChannel.Chat_HookBridgePong, payload),
     hookTaskFailed: (payload) => invokeIpc(IpcChannel.Chat_HookTaskFailed, payload),
     onHookProvideGuidance: (listener) => onIpc(IpcChannel.Chat_HookProvideGuidance, listener),
-    onHookResolveConfirmation: (listener) =>
-      onIpc(IpcChannel.Chat_HookResolveConfirmation, listener),
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
     readLocalAttachmentFile: (request) =>
       invokeIpc(IpcChannel.System_ReadLocalAttachmentFile, request),

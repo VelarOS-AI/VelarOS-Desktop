@@ -78,6 +78,28 @@ const answered: ChatStreamEvent = {
   payload: { kind: 'phase', teamPhase: 'executing' },
 }
 
+const Confirmation = '要删掉 build 目录吗？'
+
+/** 等批准的确认卡：hooks 的 approve 按这张卡的身份交回答。 */
+function approval(status: 'pending' | 'answered'): ChatStreamEvent {
+  const payload = { id: 'confirm-1', runId: RunId, kind: 'confirm', message: Confirmation, status }
+  return {
+    type: 'notice',
+    kind: ConversationInteractionNotice,
+    payload: status === 'answered' ? { ...payload, answer: { approved: true } } : payload,
+  }
+}
+
+const awaitingConfirmation: ChatStreamEvent = {
+  type: 'state',
+  payload: {
+    kind: 'awaiting-confirmation',
+    executionId: RunId,
+    confirmationId: 'confirm-1',
+    confirmationMessage: Confirmation,
+  },
+}
+
 /** 手动驱动的帧：一次跑完当前排上的回调。 */
 function frames() {
   const queue: FrameRequestCallback[] = []
@@ -180,6 +202,37 @@ void test('an answer given outside the card resumes the live stream: the card, t
   assert.equal(reply?.type === 'text' && reply.text, Answer, '最后的回答显示出来了')
   assert.equal(settled.runtime.status, 'completed')
   assert.equal(settled.isStreaming, false)
+  assert.equal(live.streaming(), false)
+})
+
+void test('an approval given outside the card resumes the live stream the same way', () => {
+  const live = liveSession('external-approval')
+  live.receive(script('running'), approval('pending'), awaitingConfirmation)
+  assert.equal(live.session().runtime.status, 'awaiting-confirmation')
+  assert.equal(live.session().runtime.awaitingConfirmationId, 'confirm-1')
+  assert.equal(live.streaming(), false, '等批准时流先停下')
+
+  // hooks 的 approve：主进程核对卡的身份后直接交给运行，渲染层同样只收到接着推来的流
+  live.receive(answered, approval('answered'), script('succeeded'))
+  assert.equal(live.streaming(), true, '批准后流重新开了')
+  assert.equal(live.session().runtime.status, 'running')
+  assert.equal(live.session().isStreaming, true)
+  assert.equal(live.session().runtime.awaitingConfirmationId, null)
+
+  live.receive(answerText, { type: 'state', payload: { kind: 'done' } }, { type: 'end' })
+  const settled = live.session()
+  const shown = blocks(settled)
+  const confirmCard = shown.find((block) => block.type === 'interaction')
+  assert.equal(
+    confirmCard?.type === 'interaction' && confirmCard.status,
+    'answered',
+    '卡上写上了批准'
+  )
+  const scriptCard = shown.find((block) => block.type === 'script-execution')
+  assert.equal(scriptCard?.type === 'script-execution' && scriptCard.status, 'succeeded')
+  const reply = shown.find((block) => block.type === 'text')
+  assert.equal(reply?.type === 'text' && reply.text, Answer, '批准之后的回答显示出来了')
+  assert.equal(settled.runtime.status, 'completed')
   assert.equal(live.streaming(), false)
 })
 

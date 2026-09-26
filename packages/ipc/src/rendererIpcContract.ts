@@ -16,7 +16,6 @@ import type {
   ChatHookBridgePingEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
-  ChatHookResolveConfirmationEvent,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
   ChatPersistSessionPayloadsRequest,
@@ -269,7 +268,6 @@ export interface RendererIpcMethodTable {
   hookBridgePong: (payload: ChatHookBridgePingEvent) => Promise<void>
   hookTaskFailed: (payload: ChatHookTaskFailureRequest) => Promise<void>
   onHookProvideGuidance: (cb: (event: ChatHookProvideGuidanceEvent) => void) => () => void
-  onHookResolveConfirmation: (cb: (event: ChatHookResolveConfirmationEvent) => void) => () => void
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
   onBrowserSiteChanged: (cb: (event: DesktopBrowserSiteChangedEvent) => void) => () => void
   onBrowserViewportChanged: (cb: (event: DesktopBrowserViewportChangedEvent) => void) => () => void
@@ -481,7 +479,6 @@ export interface RendererIpcApi {
     | 'hookBridgePong'
     | 'hookTaskFailed'
     | 'onHookProvideGuidance'
-    | 'onHookResolveConfirmation'
     | 'getChatStreamSnapshots'
     | 'readLocalAttachmentFile'
     | 'writeLocalAttachmentFile'

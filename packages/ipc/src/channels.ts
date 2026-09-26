@@ -43,7 +43,6 @@ export enum IpcChannel {
   Chat_HookBridgePong = 'chat:hook-bridge-pong',
   Chat_HookTaskFailed = 'chat:hook-task-failed',
   Chat_HookProvideGuidance = 'chat:hook-provide-guidance',
-  Chat_HookResolveConfirmation = 'chat:hook-resolve-confirmation',
   Onboarding_GuideCommand = 'onboarding:guide-command',
   Onboarding_GuideResult = 'onboarding:guide-result',
   Chat_Abort = 'chat:abort',

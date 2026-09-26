@@ -24,7 +24,6 @@ import type {
   ChatHookBridgePingEvent,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
-  ChatHookResolveConfirmationEvent,
   ChatLoadSessionPayloadRequest,
   ChatLoadWorkerThreadDetailRequest,
   ChatLoadWorkerThreadDetailResponse,
@@ -552,7 +551,6 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_HookFocusSession]: IpcEventContract<ChatHookFocusSessionEvent>
   [IpcChannel.Chat_HookBridgePing]: IpcEventContract<ChatHookBridgePingEvent>
   [IpcChannel.Chat_HookProvideGuidance]: IpcEventContract<ChatHookProvideGuidanceEvent>
-  [IpcChannel.Chat_HookResolveConfirmation]: IpcEventContract<ChatHookResolveConfirmationEvent>
   [IpcChannel.Onboarding_GuideCommand]: IpcEventContract<OnboardingGuideCommandEvent>
   [IpcChannel.Chat_BrowserPreviewEvent]: IpcEventContract<BrowserPagePreviewStreamEvent>
   [IpcChannel.Chat_WorkingNotesChanged]: IpcEventContract<{ sessionId: string }>

@@ -246,7 +246,7 @@ export class HookSessionCommands implements HookSessionCommandsApi {
   ) => {
     const sessionId = command.sessionId.trim()
     const requestId = command.confirmationId.trim()
-    const { window } = await this.options.windows.focus(sessionId, {
+    await this.options.windows.focus(sessionId, {
       waitBridgeReady: true,
       authorization,
     })
@@ -259,10 +259,7 @@ export class HookSessionCommands implements HookSessionCommandsApi {
         'Confirmation changed. Read runtime and reply with its confirmationId.'
       )
     const answer = hookInteractionAnswer(command)
-    this.options.windows.send(window, authorization, IpcChannel.Chat_HookResolveConfirmation, {
-      sessionId,
-      confirmationId: requestId,
-    })
+    authorization.assertCurrent()
     await runtime.answer(requestId, answer)
     return {
       resolved: true,

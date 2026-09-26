@@ -262,7 +262,7 @@ for (const operation of ['input', 'guidance', 'approval'] as const)
     assert.equal(f.calls.length, 0)
   })
 
-test('confirmation answer resumes the renderer, then goes to the current execution', async (t) => {
+test('confirmation answer goes straight to the current execution, with no renderer event', async (t) => {
   const f = fixture(t)
   const result = await f.commands.resolveConfirmation(
     {
@@ -282,7 +282,7 @@ test('confirmation answer resumes the renderer, then goes to the current executi
   })
   assert.deepEqual(
     f.calls.map((call) => call.kind),
-    ['resolve', IpcChannel.Chat_HookResolveConfirmation, 'answer']
+    ['resolve', 'answer']
   )
   assert.deepEqual(f.calls.at(-1)?.value, {
     requestId: 'confirmation',
@@ -309,7 +309,7 @@ test('rejection declines the card with the trimmed reason', async (t) => {
   })
 })
 
-test('stale confirmation identity cannot resume the renderer or execution', async (t) => {
+test('stale confirmation identity never reaches the execution', async (t) => {
   const f = fixture(t)
   await assert.rejects(
     f.commands.resolveConfirmation(
