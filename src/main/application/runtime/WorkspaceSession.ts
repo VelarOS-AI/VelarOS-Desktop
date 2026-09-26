@@ -27,6 +27,7 @@ import { createLocalImagePort } from '@velaros-ai/velaros/images/local'
 import { officeOperations, type OfficeSpacePort } from '@velaros-ai/velaros/office'
 import { VelarOfficeModule } from '@velaros-ai/velaros/office/contracts'
 import { projectCapabilityPorts } from '@velaros-ai/velaros/project'
+import type { ShellSpacePort } from '@velaros-ai/velaros/shell'
 import { isBoolean, isNonBlankString, isPlainObject, isTrue } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { currentPlatform } from '@velaros-ai/core/platform'
@@ -124,13 +125,21 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           shellRoot,
           options.sandbox ? 'workspace-write' : 'danger-full-access'
         )
-        const port = projectCapabilityPorts.shell(
-          { ...shell, getRootPath: () => shellRoot },
-          options.signal
-        )
         // 系统会话里模型写的路径：`~` 展开到家目录，相对路径相对系统工作区。
         const resolveSystemPath = (path: string) =>
           resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
+        // 项目里命令的工作目录钳在项目内、按项目排队，确认文案说「当前项目」；系统会话的工作目录可以是本机任何目录，
+        // 确认文案说在哪个目录跑、按系统命令分类。
+        const port: ShellSpacePort = root
+          ? projectCapabilityPorts.shell({ ...shell, getRootPath: () => shellRoot }, options.signal)
+          : {
+              ...shell,
+              resolveCwd: async (cwd) => resolveSystemPath(cwd ?? '.'),
+              commandPolicy: (cwd) => ({
+                scopeLabel: cwd ? resolveSystemPath(cwd) : '系统工作区',
+                riskScope: 'system-command:dangerous',
+              }),
+            }
         // 办公文档（Word、PPT、Excel、PDF、转 Markdown）：LibreOffice、LaTeX、MarkItDown 经同一个宿主按原生 argv 跑。
         // 项目里路径相对项目根、出不了项目；系统会话里按上面的换算，整台机器都是它的根。
         const office: OfficeSpacePort = {
