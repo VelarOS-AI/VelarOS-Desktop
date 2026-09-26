@@ -476,7 +476,12 @@ export function restoreConversationWorkerThreadForProduct(
 ): ChatWorkerThread {
   return {
     ...thread,
+    roleId: toNullable(thread.roleId),
+    phase: toNullable(thread.phase),
+    status: toNullable(thread.status),
     workspaceTarget: toNullable(thread.workspaceTarget),
+    dag: toNullable(thread.dag),
+    mode: toNullable(thread.mode),
     messages: thread.messages.map(restoreConversationMessageForProduct),
   }
 }

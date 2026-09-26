@@ -1,7 +1,6 @@
 import { isPlainObject, isString } from '@velaros-ai/core'
 import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
-import type { ChatSession } from '@hooks/chat'
-import { appendAssistantRaw } from '../session/chatSessionTraceState'
+import type { ChatSession, ChatTurnContextSnapshot } from '@hooks/chat'
 
 /** 校验有限大小的只读调试信封，缺失计量必须为 null。 */
 function isConversationRequest(value: unknown): value is ConversationRequestProjection {
@@ -45,17 +44,11 @@ function isConversationRequest(value: unknown): value is ConversationRequestProj
 export function applyConversationRequestToSession(session: ChatSession, payload: unknown): ChatSession {
   if (!isConversationRequest(payload)) return session
   if (session.turnContexts.some((item) => item.id === payload.id)) return session
-  const base = appendAssistantRaw([], {
-    kind: 'assistant-raw',
-    turn: payload.turn,
-    content: null,
-  })[0]!
-  const snapshot = {
-    ...base,
+  const snapshot: ChatTurnContextSnapshot = {
     id: payload.id,
+    timestamp: Date.now(),
+    turn: payload.turn,
     requestSnapshot: payload,
-    systemPrompt: payload.summary.system,
-    messages: [{ role: 'request', content: payload.summary.messages }],
   }
   return {
     ...session,

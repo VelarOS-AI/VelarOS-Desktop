@@ -69,9 +69,4 @@ export {
   updateActiveSession,
   updateSession,
 } from './chatSessionPersistence'
-export {
-  appendAssistantRaw,
-  appendTraceEvent,
-  appendTurnContext,
-  createTraceEvent,
-} from './chatSessionTraceState'
+export { appendTraceEvent, createTraceEvent } from './chatSessionTraceState'

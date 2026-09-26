@@ -2,13 +2,6 @@ export type ReasoningLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 /** Product-owned execution phase and worker identifiers. */
 export type TeamExecutionPhase = string
-export type TeamModelRouteCategory = string
-
-export interface CapabilityTaskTarget {
-  scopeId: string
-  resourceId?: string
-  metadata?: Readonly<Record<string, unknown>>
-}
 
 export interface PlanTaskContract {
   inputs: string[]
@@ -25,14 +18,4 @@ export interface PlanTaskDagContract extends PlanTaskContract {
     summary: string
   }>
   latestSummary?: LooseOptional<string>
-}
-
-/** Opaque model-routing trace published for diagnostics. */
-export interface TeamModelSelectionTrace {
-  category: TeamModelRouteCategory
-  providerId: string
-  model: string
-  reason: string
-  timestamp: number
-  metadata?: Readonly<Record<string, unknown>>
 }

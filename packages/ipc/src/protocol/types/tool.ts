@@ -1,5 +1,3 @@
-export type ToolSurfaceProfileId = string
-
 /** Opaque category id registered by a capability package. */
 export type ToolCategoryId = string
 

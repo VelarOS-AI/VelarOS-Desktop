@@ -1,22 +1,22 @@
 import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import type {
+  AgentRoleId,
   ChatAttachmentMeta,
   ChatSessionContextView,
   ChatSessionContextViewStore,
   ChatSuggestionItem,
   ExecutionModeId,
+  ExecutionTaskStatus,
+  PlanTaskDagContract,
   ReasoningLevel,
   SerializedMessage,
-  StreamAssistantRawPayload,
   StreamContextGovernanceState,
   StreamContextUsageEstimateSource,
   StreamContextUsageLedgerEntry,
   StreamContextUsagePressureKind,
   StreamContextUsageZoneDiagnostic,
-  StreamTurnContextPayload,
   StreamUsageTelemetryPayload,
   StreamVerificationSummary,
-  StreamWorkerThreadPayload,
   TeamExecutionPhase,
 } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
@@ -152,36 +152,28 @@ export interface ChatTraceEvent {
   error?: string
 }
 
+/**
+ * 一回合的封存请求：Platform 每回合发一份请求摘要，调试面板只读展示，按请求身份去重、只留最近 24 份。
+ * 旧版本会话留下的回合上下文没有请求摘要，只有当时解析出的模型，用量统计与费用估算按它归属模型。
+ */
 export interface ChatTurnContextSnapshot {
-  /** 当前 Platform 封存请求的只读展示；身份独立于旧回合序号。 */
-  requestSnapshot?: ConversationRequestProjection
   id: string
   timestamp: number
   turn: number
-  roleId: Nullable<StreamTurnContextPayload['roleId']>
-  roleLabel: Nullable<string>
-  roleDescription: Nullable<string>
-  workflowType: Nullable<StreamTurnContextPayload['workflowType']>
-  roleExpectedOutput: Nullable<StreamTurnContextPayload['roleExpectedOutput']>
-  activeSkillMarkdown: Nullable<string>
-  roleRouteNote: Nullable<string>
-  roleRuntimeModel: StreamTurnContextPayload['roleRuntimeModel']
-  systemPrompt: string
-  devEnvironmentContext: StreamTurnContextPayload['devEnvironmentContext']
-  stableCutoff: number
-  promptSegments: StreamTurnContextPayload['promptSegments']
-  skippedPromptSegments: StreamTurnContextPayload['skippedPromptSegments']
-  recalledMemories: StreamTurnContextPayload['capabilityContextAudit']
-  messages: StreamTurnContextPayload['messages']
-  allowedTools: string[]
-  enabledToolCategories: StreamTurnContextPayload['enabledToolCategories']
-  contextPhaseTelemetry: StreamTurnContextPayload['contextPhaseTelemetry']
-  toolSchemaTelemetry?: StreamTurnContextPayload['toolSchemaTelemetry']
-  runProfileTelemetry?: StreamTurnContextPayload['runProfileTelemetry']
-  toolAllocatorTelemetry?: StreamTurnContextPayload['toolAllocatorTelemetry']
-  turnPlanningTelemetry?: StreamTurnContextPayload['turnPlanningTelemetry']
-  clientRequest: Nullable<SerializedMessage[]>
-  assistantResponse: Nullable<StreamAssistantRawPayload['content']>
+  requestSnapshot?: ConversationRequestProjection
+  roleRuntimeModel?: LooseOptional<ChatTurnRuntimeModel>
+}
+
+/** 旧版本会话记下的回合模型。 */
+interface ChatTurnRuntimeModel {
+  provider: string
+  /** 用户或路由层选的模型或档位。 */
+  model: string
+  /** 实际请求用的底层模型；网关可把逻辑档位解析成真实模型。 */
+  providerModel?: LooseOptional<string>
+  contextWindow?: LooseOptional<number>
+  resolutionSource: string
+  fallbackReason?: LooseOptional<string>
 }
 
 export interface ChatWorkerThread {
@@ -193,13 +185,13 @@ export interface ChatWorkerThread {
   nodeId: Nullable<string>
   title: string
   agentName: Nullable<string>
-  roleId: Nullable<StreamWorkerThreadPayload['roleId']>
-  phase: Nullable<StreamWorkerThreadPayload['phase']>
-  status: Nullable<StreamWorkerThreadPayload['status']>
+  roleId: Nullable<AgentRoleId>
+  phase: Nullable<TeamExecutionPhase>
+  status: Nullable<ExecutionTaskStatus>
   workspaceTarget: Nullable<ChatWorkerThreadWorkspaceTarget>
-  dag: Nullable<StreamWorkerThreadPayload['dag']>
+  dag: Nullable<PlanTaskDagContract>
   subagentType: Nullable<string>
-  mode: Nullable<StreamWorkerThreadPayload['mode']>
+  mode: Nullable<'sync' | 'async'>
   model: Nullable<string>
   startedAt: number
   updatedAt: number

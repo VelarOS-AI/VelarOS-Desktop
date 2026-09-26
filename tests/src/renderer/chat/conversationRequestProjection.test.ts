@@ -46,6 +46,39 @@ void test('sealed context snapshots retain flags and identity through disk seria
   assert.deepEqual(restored.turnContexts[0]?.requestSnapshot, payload)
   assert.equal(apply(restored), restored)
 })
+void test('old turn contexts read back with only their request summary and runtime model', () => {
+  const session = apply(createSession())
+  const stored = JSON.parse(serializeSessionForDisk(session))
+  const runtimeModel = {
+    provider: 'openrouter',
+    model: 'auto',
+    providerModel: 'openai/gpt-5.5',
+    resolutionSource: 'chat-config',
+  }
+  stored.turnContexts = [
+    {
+      id: 'old',
+      timestamp: 1,
+      turn: 2,
+      roleId: 'coder',
+      systemPrompt: 'old prompt',
+      promptSegments: [],
+      contextPhaseTelemetry: { phase: 'operational' },
+      roleRuntimeModel: runtimeModel,
+    },
+    'not-a-context',
+    ...stored.turnContexts,
+  ]
+  const restored = restoreSessionFromDisk(stored)
+  assert.deepEqual(restored.turnContexts[0], {
+    id: 'old',
+    timestamp: 1,
+    turn: 2,
+    roleRuntimeModel: runtimeModel,
+  })
+  assert.equal(restored.turnContexts.length, 2)
+  assert.deepEqual(restored.turnContexts[1]?.requestSnapshot, payload)
+})
 void test('new request evidence triggers persistence without an incidental UI event', () => {
   const session = {
     ...createSession(),
