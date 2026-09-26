@@ -133,27 +133,6 @@ function collectToolResults(
   return toolResults
 }
 
-function collectGeneratedFiles(
-  scope: Pick<ChatSession, 'messages'>
-): NonNullable<ChatSessionPayloadSnapshot['generatedFiles']> {
-  const generatedFiles: NonNullable<ChatSessionPayloadSnapshot['generatedFiles']> = {}
-
-  scope.messages.forEach((message) => {
-    message.blocks.forEach((block) => {
-      if (block.type !== 'assistant-generated-file' || !block.data) return
-      generatedFiles[block.id] = {
-        id: block.id,
-        mediaType: block.mediaType,
-        data: block.data,
-        size: block.size,
-        filename: block.filename,
-      }
-    })
-  })
-
-  return generatedFiles
-}
-
 function collectUserMessages(
   scope: Pick<ChatSession, 'messages'>
 ): Record<string, SerializedMessage> {
@@ -197,15 +176,12 @@ export function sessionNeedsWorkspacePayloadHydration(session: ChatSession): boo
       scope.messages.some(
         (message) =>
           (message.serializedStoredExternally && !message.serialized) ||
-          message.blocks.some((block) => {
-            if (block.type === 'assistant-generated-file')
-              return !!block.storedExternally && !block.data
-            return (
+          message.blocks.some(
+            (block) =>
               block.type === 'tool-call' &&
               !!block.resultStoredExternally &&
               !isPresent(block.result)
-            )
-          })
+          )
       ) ||
       scope.trace.some(
         (event) =>
@@ -227,13 +203,7 @@ function buildSessionWorkspacePayloadFingerprint(session: ChatSession): string {
     .flatMap((scope) => Object.keys(collectToolResults(scope)))
     .toSorted()
     .join(',')
-  const generatedFileIds = scopes
-    .flatMap((scope) => Object.values(collectGeneratedFiles(scope)))
-    .map((file) => `${file.id}:${file.size}`)
-    .toSorted()
-    .join(',')
-
-  return `${session.id}|serialized:${serializedMessageIds}|tools:${toolResultIds}|generated:${generatedFileIds}`
+  return `${session.id}|serialized:${serializedMessageIds}|tools:${toolResultIds}`
 }
 
 export function buildSessionWorkspacePayloadSnapshot(
@@ -246,9 +216,6 @@ export function buildSessionWorkspacePayloadSnapshot(
       listWorkspacePayloadScopes(session).map(collectAssistantMessages)
     ),
     toolResults: mergePayloadMaps(listWorkspacePayloadScopes(session).map(collectToolResults)),
-    generatedFiles: mergePayloadMaps(
-      listWorkspacePayloadScopes(session).map(collectGeneratedFiles)
-    ),
   }
 }
 
@@ -286,28 +253,6 @@ export function applyWorkspacePayloadSnapshotToSession(
 
       let didChangeBlocks = false
       const nextBlocks = nextMessage.blocks.map((block): ContentBlock => {
-        if (block.type === 'assistant-generated-file') {
-          if (!block.storedExternally) return block
-          if (block.data) {
-            didChange = true
-            didChangeBlocks = true
-            return { ...block, storedExternally: undefined }
-          }
-
-          const storedFile = snapshot.generatedFiles?.[block.id]
-          if (!storedFile) return block
-          didChange = true
-          didChangeBlocks = true
-          return {
-            ...block,
-            mediaType: storedFile.mediaType,
-            data: storedFile.data,
-            size: storedFile.size,
-            filename: storedFile.filename ?? block.filename,
-            storedExternally: undefined,
-          }
-        }
-
         if (block.type !== 'tool-call') return block
 
         const hydrated = hydrateToolResultBlock(block, snapshot.toolResults)

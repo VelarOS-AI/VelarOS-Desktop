@@ -11,7 +11,7 @@ import {
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionWorkspacePayloads'
 
 void describe('assistant provider artifacts', () => {
-  void test('mirrors generated images into the payload sidecar and hydrates externalized records', () => {
+  void test('generated images stay in the session: the payload snapshot does not copy them and nothing waits for hydration', () => {
     const base = createSession({ id: 'provider-artifacts' })
     const session = {
       ...base,
@@ -33,33 +33,16 @@ void describe('assistant provider artifacts', () => {
         },
       ],
     }
+    // 主进程的 payload 存储不收生成文件：快照里不带它，也就不会把整份数据经 IPC 再送一遍
     const snapshot = buildSessionWorkspacePayloadSnapshot(session)
-    const externalized = {
-      ...session,
-      messages: session.messages.map((message) => ({
-        ...message,
-        blocks: message.blocks.map((block) =>
-          block.type === 'assistant-generated-file'
-            ? { ...block, data: undefined, storedExternally: true }
-            : block
-        ),
-      })),
-    }
-    const storedBlock = externalized.messages[0]?.blocks[0]
-
-    assert.equal(storedBlock?.type, 'assistant-generated-file')
-    if (storedBlock?.type !== 'assistant-generated-file') return
-    assert.equal(storedBlock.data, undefined)
-    assert.equal(storedBlock.storedExternally, true)
-    assert.equal(snapshot.generatedFiles?.['generated-1']?.data, 'AQIDBA==')
-    assert.equal(sessionNeedsWorkspacePayloadHydration(externalized), true)
-
-    const hydrated = applyWorkspacePayloadSnapshotToSession(externalized, snapshot)
-    const hydratedBlock = hydrated.messages[0]?.blocks[0]
-    assert.equal(hydratedBlock?.type, 'assistant-generated-file')
-    if (hydratedBlock?.type !== 'assistant-generated-file') return
-    assert.equal(hydratedBlock.data, 'AQIDBA==')
-    assert.equal(hydratedBlock.storedExternally, undefined)
+    assert.deepEqual(Object.keys(snapshot).toSorted(), [
+      'assistantMessages',
+      'sessionId',
+      'toolResults',
+      'userMessages',
+    ])
+    assert.equal(sessionNeedsWorkspacePayloadHydration(session), false)
+    assert.equal(applyWorkspacePayloadSnapshotToSession(session, snapshot), session)
   })
 
   void test('renders only hydrated images and safe HTTP sources', () => {

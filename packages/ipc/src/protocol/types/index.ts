@@ -4,7 +4,6 @@ import type { ContextUsageEstimate } from './contextUsage'
 
 import type {
   DebugModelMessage,
-  StreamAssistantGeneratedFilePayload,
   StreamToolResultEffects,
   StreamToolResultModelImage,
   ToolResultModelContentPart,
@@ -610,7 +609,6 @@ export interface ChatSessionPayloadSnapshot {
   /** assistant 消息的 serialized payload，卸载到文件以减少 localStorage 体积 */
   assistantMessages: Record<string, SerializedMessage>
   toolResults: Record<string, ChatSessionToolResultPayload>
-  generatedFiles?: Record<string, StreamAssistantGeneratedFilePayload>
 }
 
 export interface ChatPersistSessionPayloadsRequest {

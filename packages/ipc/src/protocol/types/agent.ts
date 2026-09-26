@@ -31,11 +31,4 @@ export type ToolResultModelContentPart =
   | { type: 'image-data'; data: string; mediaType: string }
   | { type: 'file-data'; data: string; mediaType: string; filename?: string }
 
-export interface StreamAssistantGeneratedFilePayload {
-  id: string
-  mediaType: string
-  data: string
-  size: number
-  filename?: string
-}
 
