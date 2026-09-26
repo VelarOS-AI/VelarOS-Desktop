@@ -54,6 +54,7 @@ import type {
   ActiveConversationRun,
   ConversationInput,
   ConversationMemory,
+  ConversationRunConfiguration,
   ConversationSessionEvent,
   ConversationWorkspaceHandle,
 } from '../../domain/types/ConversationTypes'
@@ -84,11 +85,8 @@ interface ConversationRuntimeOptions {
   shells: ShellHostRegistryApi
   /** 产品会话数据根目录。 */
   dataDir: string
-  /** 按当前请求解析模型与权限。 */
-  configure(
-    request: ChatSendRequest,
-    signal: AbortSignal
-  ): Promise<Pick<ConversationWorkspaceOptions, 'model' | 'sandbox' | 'confirmationMode'>>
+  /** 按当前请求解析模型、服务商与权限。 */
+  configure(request: ChatSendRequest, signal: AbortSignal): Promise<ConversationRunConfiguration>
   /** 创建带交付失败回调的产品事件流。 */
   stream(
     window: BrowserWindow,
@@ -512,7 +510,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       signal.throwIfAborted()
       run.projector = createActEventProjector()
       run.locale = request.locale
-      const configuration = await this.options.configure(request, signal)
+      const { provider, ...configuration } = await this.options.configure(request, signal)
+      run.provider = provider
       if ('model' in configuration.model) run.modelId = configuration.model.model
       else {
         run.modelId = configuration.model.id
@@ -800,6 +799,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         sink.handleExecutionState(
           usageTelemetryFromProvider(event, {
             turn: run.presentation?.turn ?? 0,
+            provider: run.provider,
             model: run.modelId ?? '',
             timestamp: Date.now(),
           })

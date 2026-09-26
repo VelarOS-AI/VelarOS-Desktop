@@ -64,15 +64,15 @@ export function contextUsageFromProvider(input: {
 }
 
 /**
- * Platform 一次用量回报 → 用量遥测。输入含读自与写进前缀缓存的部分；供应商报告了缓存读写才带上那两个数，
- * 费用估算按缓存价算那一截，没报告就不带（不当成零）。
+ * Platform 一次用量回报 → 用量遥测。带上这一轮的服务商，用量统计按它计价；输入含读自与写进前缀缓存的部分，
+ * 供应商报告了缓存读写才带上那两个数，费用估算按缓存价算那一截，没报告就不带（不当成零）。
  */
 export function usageTelemetryFromProvider(
   usage: Pick<
     Extract<ConversationSessionEvent, { type: 'usage' }>,
     'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'
   >,
-  context: { turn: number; model: string; timestamp: number }
+  context: { turn: number; provider?: string; model: string; timestamp: number }
 ): Extract<StreamStatePayload, { kind: 'usage-telemetry' }> {
   const telemetry: Extract<StreamStatePayload, { kind: 'usage-telemetry' }> = {
     kind: 'usage-telemetry',
@@ -86,6 +86,7 @@ export function usageTelemetryFromProvider(
     source: 'provider',
     confidence: 'high',
   }
+  if (context.provider) telemetry.provider = context.provider
   if (isNotUndefined(usage.cacheReadTokens)) telemetry.cacheReadInputTokens = usage.cacheReadTokens
   if (isNotUndefined(usage.cacheWriteTokens))
     telemetry.cacheWriteInputTokens = usage.cacheWriteTokens

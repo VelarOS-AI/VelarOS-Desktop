@@ -285,22 +285,21 @@ function resolveRuntimeModel(
   if (!matchedByTurn && closestDistance > RuntimeModelMatchWindowMs) closestContext = null
 
   const runtimeModel = closestContext?.roleRuntimeModel
-  const provider = projectModelChatProviderId(
-    usage.provider ?? runtimeModel?.provider ?? session.selectedProvider
-  )
   const providerModel = runtimeModel?.providerModel?.trim() ?? ''
   const model =
     providerModel ||
     (usage.model !== 'auto' ? usage.model : '') ||
     runtimeModel?.model ||
     session.selectedModel
-  const providerFromModel = providerModel.includes('/')
-    ? providerModel.slice(0, providerModel.indexOf('/'))
-    : ''
+  // 没记服务商的用量按模型 id 的前缀归属：Desktop 记下的模型 id 是「服务商/模型」
+  const providerFromModel = model.includes('/') ? model.slice(0, model.indexOf('/')) : ''
+  const provider = projectModelChatProviderId(
+    usage.provider ?? runtimeModel?.provider ?? session.selectedProvider ?? providerFromModel
+  )
 
   return {
     provider,
-    providerLabel: formatProviderLabel(provider || providerFromModel || 'unknown'),
+    providerLabel: formatProviderLabel(provider || 'unknown'),
     model: model.trim() || 'auto',
     context: closestContext,
   }

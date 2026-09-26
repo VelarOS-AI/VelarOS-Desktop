@@ -76,6 +76,11 @@ export interface ConversationWorkspaceHandle {
   session: VelarosSession
   close(): Promise<void>
 }
+/** 本轮的模型与权限配置，外加解析出的服务商（用量记录按它计价）。 */
+export type ConversationRunConfiguration = Pick<
+  ConversationWorkspaceOptions,
+  'model' | 'sandbox' | 'confirmationMode'
+> & { provider: string }
 /** 单次运行的资源及当前展示快照。 */
 export interface ActiveConversationRun {
   controller: AbortController
@@ -84,6 +89,8 @@ export interface ActiveConversationRun {
   projector?: ActEventProjectorApi
   presentation?: ActPresentation['runs'][string]
   modelId?: string
+  /** 这一轮解析出的服务商；用量记录带上它，按服务商计价。 */
+  provider?: string
   /** 模型驱动的输入、输出与总窗口上限；上下文用量按它换算。 */
   modelLimits?: ConversationModelLimits
   /** 这一轮的界面语言；提问卡上的按钮与提示按它给。 */

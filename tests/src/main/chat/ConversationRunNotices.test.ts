@@ -32,11 +32,12 @@ void test('rate waits round up to whole minutes and stalls say how to continue, 
 })
 
 void test('usage telemetry carries the cache reads and writes only when the provider reported them', () => {
-  const context = { turn: 2, model: 'openai/gpt-5.5', timestamp: 7 }
+  const context = { turn: 2, provider: 'openai', model: 'openai/gpt-5.5', timestamp: 7 }
   const cached = usageTelemetryFromProvider(
     { inputTokens: 900, outputTokens: 20, cacheReadTokens: 600, cacheWriteTokens: 100 },
     context
   )
+  assert.equal(cached.provider, 'openai')
   assert.equal(cached.inputTokens, 900)
   assert.equal(cached.totalTokens, 920)
   assert.equal(cached.cacheReadInputTokens, 600)

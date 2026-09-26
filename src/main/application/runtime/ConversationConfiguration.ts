@@ -2,7 +2,7 @@ import { createAiSdkModelDriver } from '@velaros-ai/model'
 import type { ChatSendRequest, ChatConfig, SystemConfig } from '@velaros/ipc'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
-import type { ConversationWorkspaceOptions } from '../../domain/types/ConversationTypes'
+import type { ConversationRunConfiguration } from '../../domain/types/ConversationTypes'
 
 /** 主聊天每次提交使用的产品配置与模型解析端口。 */
 interface ConversationConfigurationOptions {
@@ -16,10 +16,7 @@ interface ConversationConfigurationOptions {
 /** 当前聊天的模型、工作区权限配置入口。 */
 interface ConversationConfigurationApi {
   /** 按请求和最新设置创建本轮模型驱动。 */
-  configure(
-    request: ChatSendRequest,
-    signal: AbortSignal
-  ): Promise<Pick<ConversationWorkspaceOptions, 'model' | 'sandbox' | 'confirmationMode'>>
+  configure(request: ChatSendRequest, signal: AbortSignal): Promise<ConversationRunConfiguration>
 }
 
 export class ConversationConfiguration implements ConversationConfigurationApi {
@@ -28,7 +25,7 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
   public async configure(
     request: ChatSendRequest,
     signal: AbortSignal
-  ): Promise<Pick<ConversationWorkspaceOptions, 'model' | 'sandbox' | 'confirmationMode'>> {
+  ): Promise<ConversationRunConfiguration> {
     signal.throwIfAborted()
     const { chat, system } = this.options.read()
     const selected = this.options.selectModel(chat, system, request)
@@ -53,6 +50,7 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
     })
     return {
       model,
+      provider: resolved.providerId,
       sandbox: system.advancedRuntime.workspaceSandboxEnabled,
       confirmationMode: system.advancedRuntime.permissionConfirmationMode,
     }
