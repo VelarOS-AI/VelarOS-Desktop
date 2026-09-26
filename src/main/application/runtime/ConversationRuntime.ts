@@ -13,6 +13,7 @@ import { ConversationTextNotice } from '../../../shared/conversation/Conversatio
 import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
 import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
 import { ConversationWidgetNotice } from '../../../shared/conversation/ConversationWidget'
+import { ConversationCommandOutputNotice } from '../../../shared/conversation/ConversationCommandOutput'
 import { ConversationInteractionNotice } from '../../../shared/conversation/ConversationInteraction'
 import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
 import { userFacingError } from '../../../shared/errors/UserFacingError'
@@ -26,6 +27,7 @@ import {
   platformAnswer,
 } from './ConversationInteractions'
 import { ConversationAgentBoard } from './ConversationAgents'
+import { ConversationCommandOutputBoard } from './ConversationCommandOutput'
 import { ConversationScriptBoard } from './ConversationScripts'
 import { ConversationTextBoard } from './ConversationText'
 import { ConversationThinkingBoard } from './ConversationThinking'
@@ -54,11 +56,12 @@ import type {
   ConversationWorkspaceHandle,
 } from '../../domain/types/ConversationTypes'
 
-/** 回合追踪投到的几块账：正文（缺证据的提示）、脚本卡与子 Agent 线程。 */
+/** 回合追踪投到的几块账：正文（缺证据的提示）、脚本卡、子 Agent 线程与脚本卡上的运行中输出。 */
 interface ConversationTraceBoards {
   readonly text: ConversationTextBoard
   readonly scripts: ConversationScriptBoard
   readonly agents: ConversationAgentBoard
+  readonly commandOutput: ConversationCommandOutputBoard
 }
 
 /** Desktop 展示流交付端口。 */
@@ -477,13 +480,18 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const text = new ConversationTextBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationTextNotice, payload })
     )
+    const commandOutput = new ConversationCommandOutputBoard(
+      (payload) =>
+        sink.handleEvent({ type: 'notice', kind: ConversationCommandOutputNotice, payload }),
+      (executionId) => scripts.cardOf(executionId)
+    )
     let lastTurn: string | undefined
     // 这一回合的响应派发了执行、还没进下一回合：执行开始到下一回合思考之间，等执行收尾的 waiting 也算
     let executing = false
     const traces = new ConversationTraceQueue((turnId, final) =>
       this.projectTrace(
         sink,
-        { text, scripts, agents },
+        { text, scripts, agents, commandOutput },
         run,
         turns.get(turnId)!,
         turnId,
@@ -538,6 +546,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             payload: { ...widget, runId },
           })
         },
+        showCommandOutput: (output) => commandOutput.write(output),
         instructions: buildHostInstructions({
           locale: request.locale,
           executionModes: request.executionModes,
@@ -605,6 +614,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         scripts.settle()
         agents.settle()
         interactions.settle()
+        commandOutput.close()
         if (run.projector) {
           const previous = run.projector.snapshot()
           this.projectText(text, previous, run.projector.finish())
@@ -671,7 +681,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   /** 在请求封存、回合边界和关闭前读取追踪；观察失败不改变已发生的执行结果。 */
   private async projectTrace(
     sink: ConversationStreamSink,
-    { text, scripts, agents }: ConversationTraceBoards,
+    { text, scripts, agents, commandOutput }: ConversationTraceBoards,
     run: ActiveConversationRun,
     runId: string,
     turnId: string,
@@ -708,6 +718,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
       scripts.trace(trace)
       agents.trace(trace, (executionId) => scripts.cardOf(executionId))
+      commandOutput.settle(trace)
     } catch (error) {
       Log.tag('ConversationTrace').warn('执行记录读取失败', {
         turnId,

@@ -7,7 +7,11 @@ import type {
   ExecutionProvideInputRequest,
   InteractionAnswer,
 } from '@velaros/ipc/protocol'
-import type { VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
+import type {
+  ShellInvocationOutput,
+  VelarosRuntimeOptions,
+  VelarosSession,
+} from '@velaros-ai/velaros'
 import type { WidgetView } from '@velaros-ai/velaros/act/agents'
 import type { BrowserSpacePort } from '@velaros-ai/velaros/browser'
 import type { MemoryScopeApi, MemoryScopePort } from '@velaros-ai/velaros/memory'
@@ -60,6 +64,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   browser?: ConversationBrowser
   /** 把模型用 `velaros:widget` 交来的小部件显示到对话里。 */
   showWidget(widget: WidgetView): void
+  /** 把 `velaros:shell` 前台命令跑着时吐出的输出画到它所在的脚本卡上。 */
+  showCommandOutput(output: ShellInvocationOutput): void
   model: ConversationModel
   sandbox: boolean
   confirmationMode: 'standard-open' | 'never-ask' | 'ask-every-time'

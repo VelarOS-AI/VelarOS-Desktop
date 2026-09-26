@@ -2,6 +2,12 @@ import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros/ipc/protoc
 import type { AppLocale, ChatStreamEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import { isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import {
+  ConversationCommandOutputNotice,
+  isConversationCommandOutputProjection,
+} from '@shared/conversation/ConversationCommandOutput'
+
+import { applyScriptLiveOutput } from '@/runtime/conversation/scriptLiveOutput'
 
 import { formatChatErrorMessage } from '../../state/session/chatSessionState'
 import { applyNoticeToSession } from '../../state/stream/chatStreamConversationState'
@@ -56,6 +62,12 @@ export class ChatStreamEventApplicator {
   private applyEvent(sessionId: string, event: ChatStreamEvent): void {
     switch (event.type) {
       case 'notice':
+        // 脚本卡上的运行中输出只是展示，不进会话记录。
+        if (event.kind === ConversationCommandOutputNotice) {
+          if (isConversationCommandOutputProjection(event.payload))
+            applyScriptLiveOutput(event.payload)
+          return
+        }
         this.context.updateSession(sessionId, (session) => applyNoticeToSession(session, event))
         return
       case 'state':

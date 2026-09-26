@@ -114,6 +114,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           createShellCapabilityModule({
             instanceId: shellRoot,
             shell: port,
+            // 前台命令跑着时的输出画到脚本卡上，跑完换成结果。
+            output: (output) => options.showCommandOutput(output),
             approval: {
               awaitConfirmation: (message, signal = options.signal, detail) =>
                 confirm(message, signal, detail),
