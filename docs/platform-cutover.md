@@ -62,6 +62,8 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 ## 待办
 
 - 接入子任务（`velaros:agents`）时，给子任务的上下文状态补上剩余轮数、时间与调用预算；主线到点会封段续跑，不给这些数字。
+- 运行结束的 `done` 状态还留着验证结果与目标状态两个字段，渲染层也会把它们记进运行标记、交给界面，但现在没人填：验证结果可以由 Platform 的 `verification` 会话事件（完成、通过、原因）接上，目标状态可以从目标读取接上。
+- 用量里的缓存命中（`cacheReadInputTokens` / `cacheWriteInputTokens`）费用估算认得，但 Platform 的会话 `usage` 事件只带输入、输出两个数，模型层的 `cacheReadTokens` / `cacheWriteTokens` 没往上传；要接得先改 Platform。
 
 ## 聊天展示改造方案（09-26）
 
