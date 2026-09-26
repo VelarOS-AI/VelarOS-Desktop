@@ -37,7 +37,8 @@ import { rejectedReasons } from '../../utils/async'
 const log = Log.tag('ShellHostRegistry')
 
 /** 借出去的宿主：命令在它自己上面跑，后台任务的查与停走整张表；借用方不释放它。 */
-type SharedShellHost = Required<ShellHostPort>
+/** 共用的宿主：Platform 的宿主端口全套，外加查本机有没有某几个命令（办公文档找 LibreOffice、LaTeX 用）。 */
+type SharedShellHost = Required<ShellHostPort> & Pick<LocalShellHostApi, 'inspectEnvironment'>
 
 type BackgroundTasksListener = (event: SystemBackgroundTasksChangedEvent) => void
 
@@ -153,6 +154,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
       listBackgroundTasks: (query) => this.listBackgroundTasks(query),
       terminateBackgroundTask: (request) => this.terminateBackgroundTask(request),
       refreshShellEnvironment: () => host.refreshShellEnvironment(),
+      inspectEnvironment: (commands) => host.inspectEnvironment(commands),
     }
   }
 

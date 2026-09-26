@@ -205,8 +205,6 @@ const VerificationCopyKeys: Readonly<Record<string, keyof (typeof TerminalStatus
   CONTEXT_REQUIRED: 'evidence_missing',
   REQUIRED_EVIDENCE_MISSING: 'evidence_missing',
   STALE_VIEW: 'stale',
-  STALE_OBSERVATION: 'stale',
-  OBSERVATION_UNVERIFIABLE: 'stale',
   PENDING_EXECUTIONS: 'pending',
 }
 

@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { resolve } from 'node:path'
+import { parse, resolve } from 'node:path'
 
 import {
   createCapabilityModule,
@@ -24,6 +24,8 @@ import { createLocalFilePort } from '@velaros-ai/velaros/files/local'
 import { imageOperations } from '@velaros-ai/velaros/images'
 import { VelarImagesModule } from '@velaros-ai/velaros/images/contracts'
 import { createLocalImagePort } from '@velaros-ai/velaros/images/local'
+import { officeOperations, type OfficeSpacePort } from '@velaros-ai/velaros/office'
+import { VelarOfficeModule } from '@velaros-ai/velaros/office/contracts'
 import { projectCapabilityPorts } from '@velaros-ai/velaros/project'
 import { isBoolean, isNonBlankString, isPlainObject, isTrue } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -126,6 +128,25 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           { ...shell, getRootPath: () => shellRoot },
           options.signal
         )
+        // 系统会话里模型写的路径：`~` 展开到家目录，相对路径相对系统工作区。
+        const resolveSystemPath = (path: string) =>
+          resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
+        // 办公文档（Word、PPT、Excel、PDF、转 Markdown）：LibreOffice、LaTeX、MarkItDown 经同一个宿主按原生 argv 跑。
+        // 项目里路径相对项目根、出不了项目；系统会话里按上面的换算，整台机器都是它的根。
+        const office: OfficeSpacePort = {
+          getRootPath: () => root ?? parse(shellRoot).root,
+          inspectEnvironment: async (commands) => ({
+            commands: (await shell.inspectEnvironment(commands)).commands,
+          }),
+          runCommand: (command, commandOptions) =>
+            shell.runCommand([command.file, ...command.args].join(' '), {
+              cwd: commandOptions.cwd,
+              timeoutMs: commandOptions.timeoutMs,
+              maxOutputChars: commandOptions.maxOutputChars,
+              nativeCommand: command,
+            }),
+        }
+        if (!root) office.resolvePath = resolveSystemPath
         modules.push(
           createShellCapabilityModule({
             instanceId: shellRoot,
@@ -138,34 +159,38 @@ export class WorkspaceSession implements WorkspaceSessionApi {
               awaitConfirmationDecision: (message, signal = options.signal, detail) =>
                 decide(message, signal, detail),
             },
-          })
-        )
-      }
-      // 系统会话读改本机文件走 velaros:files（保留编码与换行、整次能撤回），看图走 velaros:images（图跟在结果后面交给模型）：
-      // `~` 展开到家目录，相对路径相对系统工作区。项目会话的这两件由 Platform 在项目内核上挂（见下面的 project）。
-      if (!root && shellRoot) {
-        const resolvePath = (path: string) =>
-          resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
-        const files = createLocalFilePort({ resolvePath })
-        const images = createLocalImagePort({ resolvePath })
-        modules.push(
-          createCapabilityModule({
-            surface: VelarFilesModule,
-            implementation: fileOperations,
-            instanceId: shellRoot,
-            context: (call) => ({ abortSignal: call.signal, files }),
           }),
           createCapabilityModule({
-            surface: VelarImagesModule,
-            implementation: imageOperations,
+            surface: VelarOfficeModule,
+            implementation: officeOperations,
             instanceId: shellRoot,
-            context: (call) => ({
-              abortSignal: call.signal,
-              images,
-              attachImage: (image) => call.attach({ type: 'image-data', ...image }),
-            }),
+            context: (call) => ({ abortSignal: call.signal, office }),
           })
         )
+        // 系统会话读改本机文件走 velaros:files（保留编码与换行、整次能撤回），看图走 velaros:images（图跟在结果后面交给模型）。
+        // 项目会话的这两件由 Platform 在项目内核上挂（见下面的 project）。
+        if (!root) {
+          const files = createLocalFilePort({ resolvePath: resolveSystemPath })
+          const images = createLocalImagePort({ resolvePath: resolveSystemPath })
+          modules.push(
+            createCapabilityModule({
+              surface: VelarFilesModule,
+              implementation: fileOperations,
+              instanceId: shellRoot,
+              context: (call) => ({ abortSignal: call.signal, files }),
+            }),
+            createCapabilityModule({
+              surface: VelarImagesModule,
+              implementation: imageOperations,
+              instanceId: shellRoot,
+              context: (call) => ({
+                abortSignal: call.signal,
+                images,
+                attachImage: (image) => call.attach({ type: 'image-data', ...image }),
+              }),
+            })
+          )
+        }
       }
       const browser = options.browser
       if (browser) {
@@ -202,6 +227,18 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         )
       }
       const hostEnvironment = options.environment
+      // 这个会话里路径怎么写、能到哪儿：看图、办公文档、本机文件的说明都指着环境报告里的这一条。
+      const workspace = root
+        ? `项目 ${root}：velaros:project、看图、办公文档的路径相对项目根，出不了项目；命令在项目根里跑`
+        : shellRoot
+          ? `系统工作区 ${shellRoot}：相对路径按它算，~ 是家目录 ${homedir()}，本机任何位置都能读写`
+          : null
+      const environment = (): Readonly<Record<string, string>> => {
+        const entries: Record<string, string> = { ...hostEnvironment?.() }
+        if (browser) Object.assign(entries, browser.environment())
+        if (workspace) entries.workspace = workspace
+        return entries
+      }
       runtime = await createRuntime({
         runner: this.runner,
         workspace: root,
@@ -210,9 +247,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         instructions: options.instructions,
         residentModules: ResidentModules,
         // 浏览器会话每帧带上当前页面，模型不用先查就知道用户把页面翻到了哪里。
-        environment: browser
-          ? () => ({ ...hostEnvironment?.(), ...browser.environment() })
-          : hostEnvironment,
+        environment,
         dataDir: options.dataDir,
         model: options.model,
         modules,
