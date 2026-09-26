@@ -64,6 +64,7 @@ import type {
   SystemConsoleCommandRequest,
   SystemConsoleCommandStart,
   SystemConsoleOutput,
+  SystemConsoleOutputEvent,
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from './desktopSystemContracts'
@@ -73,6 +74,7 @@ import type {
   ShellConsoleInputRequest,
   ShellConsoleInterruptRequest,
   ShellConsoleOutputRequest,
+  ShellConsoleResizeRequest,
   ShellTaskTerminateReport,
 } from '@velaros-ai/velaros/shell/contracts'
 
@@ -511,6 +513,10 @@ export type IpcRequestContracts = {
     ShellConsoleInterruptRequest,
     Result<ShellConsoleControlResult>
   >
+  [IpcChannel.System_ResizeConsole]: IpcRequestContract<
+    ShellConsoleResizeRequest,
+    Result<ShellConsoleControlResult>
+  >
   [IpcChannel.Project_AddRoot]: IpcRequestContract<
     DesktopProjectRootMutationRequest,
     Result<DesktopSpaceOverview>
@@ -555,6 +561,7 @@ export type IpcEventContracts = {
   [IpcChannel.Project_RootsChanged]: IpcEventContract<DesktopProjectRootsChangedEvent>
   [IpcChannel.Project_FilesChanged]: IpcEventContract<DesktopProjectFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
+  [IpcChannel.System_ConsoleOutput]: IpcEventContract<SystemConsoleOutputEvent>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
 }
 

@@ -13,7 +13,7 @@ interface ChatCommandConsoleWindowProps {
   onClose: () => void
 }
 
-const CommandConsoleWindowFeatures = ['popup=yes', 'width=720', 'height=600'].join(',')
+const CommandConsoleWindowFeatures = ['popup=yes', 'width=920', 'height=620'].join(',')
 const CommandConsoleRootId = 'velaros-chat-command-console-root'
 
 function syncDocumentIdentity(targetDocument: Document): void {

@@ -3,18 +3,10 @@ import type {
   ShellConsoleChannel,
   ShellDescriptor,
 } from '@velaros-ai/velaros/shell/contracts'
-import type { SystemBackgroundTaskRecord, SystemConsoleOutput } from '@velaros/ipc'
+import { toNullable } from '@velaros-ai/core'
+import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
-const MaximumOutputChars = 12_000
 const MaximumSessions = 16
-
-/** 输出只留末尾一段，截断点不落在代理对中间；返回留下的文本和丢掉的字符数。 */
-function boundOutput(value: string): { output: string; trimmed: number } {
-  let start = Math.max(0, value.length - MaximumOutputChars)
-  const first = value.charCodeAt(start)
-  if (start > 0 && first >= 0xdc00 && first <= 0xdfff) start += 1
-  return { output: value.slice(start), trimmed: start }
-}
 
 /** 显示层按 UTF-16 长度截断时，把边界留在完整字符之后。 */
 function commandOutputDisplayLimit(value: string, maximum = 6_000): number {
@@ -28,19 +20,13 @@ function commandOutputDisplayLimit(value: string, maximum = 6_000): number {
 /** 谁起的命令：用户在命令台敲的，或 Agent 以交互方式起、等用户输入的。 */
 type ChatCommandConsoleTaskSource = 'human' | 'agent'
 
-/** 命令台里的一条控制台任务。 */
+/** 命令台里的一条控制台任务；输出在它的终端里，不在这里。 */
 interface ChatCommandConsoleTask {
   taskId: string
   source: ChatCommandConsoleTaskSource
   command: string
   cwd: string
   startedAt: number
-  /** 输出的末尾一段。 */
-  output: string
-  /** 下一次从这里接着读输出。 */
-  cursor: number
-  /** 再也看不到的字符数：Platform 缓冲区挤掉的，加上这里只留末尾时截掉的。 */
-  droppedChars: number
   status: ShellBackgroundTaskStatus
   acceptsInput: boolean
   /** 控制台后面是真终端还是管道；登记时任务已经没了控制台就不知道。 */
@@ -57,11 +43,24 @@ interface ChatCommandConsoleSessionState {
 
 const EmptyChatCommandConsoleSessionState: ChatCommandConsoleSessionState = { tasks: [] }
 
+/** 任务表里的一条此刻的状态：跑没跑完、还收不收输入、怎么结束的。 */
+function statusOf(
+  task: SystemBackgroundTaskRecord
+): Pick<ChatCommandConsoleTask, 'status' | 'acceptsInput' | 'exitCode' | 'signal' | 'finishedAt'> {
+  return {
+    status: task.status,
+    acceptsInput: !!task.console?.acceptsInput && task.status === 'running',
+    exitCode: task.exitCode,
+    signal: task.signal,
+    finishedAt: task.finishedAt,
+  }
+}
+
 /**
- * 各会话命令台里的控制台任务与读到的输出。
+ * 各会话命令台里的控制台任务：谁起的、跑的什么、此刻的状态。
  *
- * 生命周期跟随主 renderer，不跟随命令台窗口 mount；关窗后重开拿到的是同一份状态，
- * 输出从上次读到的位置接着读。
+ * 生命周期跟随主 renderer，不跟随命令台窗口 mount；关窗后重开拿到的是同一份任务，
+ * 输出由终端按 cursor 从 Platform 的控制台缓冲回头读。
  */
 class ChatCommandConsoleStateStore {
   private readonly sessions = new Map<string, ChatCommandConsoleSessionState>()
@@ -107,16 +106,9 @@ class ChatCommandConsoleStateStore {
       command: task.command,
       cwd: task.cwd,
       startedAt: task.startedAt,
-      output: '',
-      cursor: 0,
-      droppedChars: 0,
-      status: task.status,
-      acceptsInput: !!task.console?.acceptsInput,
-      channel: task.console?.channel ?? null,
-      exitCode: task.exitCode,
-      signal: task.signal,
-      finishedAt: task.finishedAt,
+      channel: toNullable(task.console?.channel),
       shell,
+      ...statusOf(task),
     }
     const tasks = [...current.tasks, added]
       .sort((a, b) => a.startedAt - b.startedAt)
@@ -125,44 +117,39 @@ class ChatCommandConsoleStateStore {
     return true
   }
 
-  /** 并进一段从 `from` 起读到的输出；读的时候任务已经从别处读过了（位置对不上）就丢掉，免得重复。 */
-  public applyOutput(
+  /**
+   * 按任务表对一遍状态：列到的带控制台的任务新的登记成 Agent 的、已知的更新状态；
+   * 还当它在跑、表里却已经没有了的（被清出任务表、应用重启过），不再当它在跑。
+   * `listedAt` 是发出列表请求的时刻：在它之后才起的任务列表里本来就没有，不算没了。
+   */
+  public sync(
     sessionId: string,
-    taskId: string,
-    from: number,
-    read: SystemConsoleOutput
+    records: readonly SystemBackgroundTaskRecord[],
+    listedAt: number
   ): void {
-    this.updateTask(sessionId, taskId, (task) => {
-      if (task.cursor !== from) return task
-      const { output, trimmed } = boundOutput(`${task.output}${read.text}`)
-      return {
-        ...task,
-        output,
-        cursor: read.cursor,
-        droppedChars: task.droppedChars + read.droppedChars + trimmed,
-        status: read.status,
-        acceptsInput: read.acceptsInput,
-        exitCode: read.exitCode,
-        signal: read.signal,
-        finishedAt: read.finishedAt,
-      }
+    for (const record of records) if (record.console) this.track(sessionId, record, 'agent')
+    const byId = new Map(records.map((record) => [record.id, record]))
+    const current = this.getSessionState(sessionId)
+    let changed = false
+    const tasks = current.tasks.map((task) => {
+      const record = byId.get(task.taskId)
+      const vanished = !record && task.status === 'running' && task.startedAt <= listedAt
+      const next = record
+        ? { ...task, ...statusOf(record) }
+        : vanished
+          ? { ...task, status: 'unknown' as const, acceptsInput: false }
+          : task
+      const same =
+        next.status === task.status &&
+        next.acceptsInput === task.acceptsInput &&
+        next.exitCode === task.exitCode &&
+        next.signal === task.signal &&
+        next.finishedAt === task.finishedAt
+      if (same) return task
+      changed = true
+      return next
     })
-  }
-
-  /** 管道背后的进程不回显：写进去的一行由这里补进输出，用户才看得到自己打了什么；真终端自己回显，不补。 */
-  public echoInput(sessionId: string, taskId: string, text: string): void {
-    this.updateTask(sessionId, taskId, (task) => {
-      if (task.channel !== 'pipe') return task
-      const { output, trimmed } = boundOutput(`${task.output}${text}\n`)
-      return { ...task, output, droppedChars: task.droppedChars + trimmed }
-    })
-  }
-
-  /** 读不到了（任务已被清出任务表）：不再当它在跑。 */
-  public markUnavailable(sessionId: string, taskId: string): void {
-    this.updateTask(sessionId, taskId, (task) =>
-      task.status === 'running' ? { ...task, status: 'unknown', acceptsInput: false } : task
-    )
+    if (changed) this.publish(sessionId, { tasks })
   }
 
   private updateTask(

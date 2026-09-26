@@ -1,23 +1,26 @@
-// 域：**独立命令台窗口**（把会话里的命令并列成一条时间线，并接一个输入行）。
+// 域：**独立命令台窗口**：左边一列命令，右边是选中那条的终端（或旧会话里命令的结果），底部起新命令。
 //
-// ## 两类行（合流成同一种行，来源只体现在图标上）
-//  1. **转录里的命令调用**：旧会话里 `project:run` / `system:run` 的 `tool-call` 块，只读派生——
-//     转录变它就变；`isRunning` 兼看块自身与后台任务表。ScriptAct 会话的执行记录不是这种块。
-//  2. **控制台任务**：带控制台的后台任务（`chatCommandConsoleRuntime`）——用户在这里敲的命令，
-//     以及 Agent 以交互方式起、等用户输入的命令。输出按游标增量读，状态按会话留在 renderer 生命周期内，
-//     关闭/重开窗口不丢。
+// ## 两类条目
+//  1. **转录里的命令调用**：旧会话里 `project:run` / `system:run` 的 `tool-call` 块，只读派生——转录变它就变；
+//     `isRunning` 兼看块自身与后台任务表。选中时按命令卡的样子显示结果。ScriptAct 会话的执行记录不是这种块。
+//  2. **控制台任务**：带控制台的后台任务（`chatCommandConsoleRuntime`）——用户在这里敲的命令，以及 Agent 以交互方式
+//     起、等用户输入的命令。选中时右边是它的终端（`consoleTerminals`）：真终端里按键直接进进程，管道后面的只显示输出。
+//
+// ## 选中与聚焦
+//  命令台带着任务 id 打开（Agent 新起的交互式命令、这里刚起的命令）就选中它，并把键盘焦点给它的终端；
+//  没指定时选最新一条还收输入的，再没有就选最新一条。点左边的条目同样选中并聚焦。
 //
 // ## 输入行
-//  有控制台任务在跑且收输入时，输入行接在最新那条上：回车把这一行写给它，中断按钮发 Ctrl+C；
-//  没有时回车在会话的执行根里起一条新命令。
+//  选中的是管道后面、还收输入的任务时，回车把这一行写给它（命令台补回显），Ctrl+C 给它发中断；
+//  否则在会话的执行根里起一条新命令。真终端里的中断就在终端里按 Ctrl+C。
 //
 // ## 时序（改这些会破什么）
 //  - **`sessionId` 必须进 submit 回调的依赖表**：命令是按会话授权与定位的，漏了它会拿上一个会话的
 //    id 去跑当前会话的命令（曾经就是这么错的）。会话切换会关闭窗口，但闭包不会自己更新。
-//  - **行的 key 带运行态**：`running → idle` 时 key 变化会重挂该行，从而让 `defaultOpen={isRunning}`
-//    重新求值——命令跑完自动收起详情。要保持"跑完仍展开"的话得改的是这个 key，不是 defaultOpen。
+//  - **终端随窗口释放**：终端画在子窗里，窗口一关全部释放；重开时重建，按 cursor 从 Platform 的控制台缓冲回头读。
 import {
   type FormEvent,
+  type KeyboardEvent,
   memo,
   type ReactElement,
   useCallback,
@@ -45,7 +48,6 @@ import {
   toNullable,
 } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import type { ShellDescriptor } from '@velaros-ai/velaros/shell/contracts'
 import type { ProjectBackgroundProcessInfo, ProjectCommandResult } from '@velaros/ipc'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 import { truncateLocalizedCommandOutput } from '@velaros-ai/ui/conversation'
@@ -54,12 +56,12 @@ import {
   normalizeArgs,
 } from '@velaros-ai/ui/conversation/tool-render/command/commandToolRender.shared'
 import { CommandToolRenderDetails } from '@velaros-ai/ui/conversation/tool-render/command/CommandToolRenderDetails'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 
 import { isCommandToolName } from '@shared/constants/toolRendering'
 import type { ChatMessage } from '@hooks/chat'
 import { useDebugBackgroundTasks } from '@hooks/debug/useDebugBackgroundTasks'
-import { useTimerScope } from '@hooks/generic'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
@@ -68,25 +70,30 @@ import { projectToolCallBlockForConversationUi } from '@/runtime/conversation/pr
 import {
   interruptChatCommandConsoleCommand,
   runChatCommandConsoleCommand,
-  sendChatCommandConsoleInput,
+  sendChatCommandConsoleLine,
   useChatCommandConsoleSessionState,
 } from './chatCommandConsoleRuntime'
-import { ChatCommandConsoleWindow } from './ChatCommandConsoleWindow'
 import { type ChatCommandConsoleTask, commandOutputDisplayLimit } from './ChatCommandConsoleState'
+import { ChatCommandConsoleTerminal } from './ChatCommandConsoleTerminal'
+import { ChatCommandConsoleWindow } from './ChatCommandConsoleWindow'
+import { releaseConsoleTerminals } from './consoleTerminals'
 
 import styles from '@/styles/features/chat/ChatCommandConsole.module.css'
 
+type Translate = ReturnType<typeof useStableGlobalMessageTranslate>['t']
+
 interface ChatCommandConsoleSurfaceProps {
   activationRequest: number
+  /** 打开或聚焦时要选中的控制台任务。 */
+  focusTaskId: Nullable<string>
   messages: ChatMessage[]
   sessionId: string
   onClose: () => void
 }
 
-/** 命令台里的一行：按命令卡的形状展示，来源只决定图标。 */
+/** 旧会话转录里的一条命令调用，按命令卡的形状展示。 */
 interface ChatCommandConsoleEntry {
   id: string
-  source: 'agent' | 'human'
   block: ToolCallBlock
   result: Nullable<ProjectCommandResult>
   backgroundProcess: Nullable<ProjectBackgroundProcessInfo>
@@ -95,11 +102,22 @@ interface ChatCommandConsoleEntry {
   command: string
   cwd: Nullable<string>
   isRunning: boolean
-  stdout?: string
-  stderr?: string
-  shell?: ShellDescriptor
   /** 有一段输出再也看不到了。 */
   outputIncomplete: boolean
+}
+
+/** 条目此刻的状态类别：收输入、在跑、成功、失败、不明；失败的状态文字标红，没指定时选中最新一条收输入的。 */
+type ChatCommandConsoleTone = 'input' | 'running' | 'success' | 'error' | 'idle'
+
+/** 左边列表里的一条：控制台任务，或旧会话转录里的命令调用。 */
+interface ChatCommandConsoleItem {
+  id: string
+  source: 'agent' | 'human'
+  command: string
+  tone: ChatCommandConsoleTone
+  statusLabel: string
+  task: Nullable<ChatCommandConsoleTask>
+  entry: Nullable<ChatCommandConsoleEntry>
 }
 
 function isProjectCommandResult(value: unknown): value is ProjectCommandResult {
@@ -143,7 +161,6 @@ function collectTranscriptCommandEntries(
 
       entries.push({
         id: `${message.id}:${block.toolCallId}:${blockIndex}`,
-        source: 'agent',
         block,
         result,
         backgroundProcess,
@@ -161,64 +178,55 @@ function collectTranscriptCommandEntries(
   return entries
 }
 
-/** 控制台任务按命令卡的形状展示：跑完后才有结果（退出码、耗时）。 */
-function toConsoleEntry(task: ChatCommandConsoleTask): ChatCommandConsoleEntry {
-  const isRunning = task.status === 'running'
-  const finishedAt = toNullable(task.finishedAt)
-  const block: ToolCallBlock = {
-    type: 'tool-call',
-    toolCallId: task.taskId,
-    toolName: 'run_command',
-    args: { command: task.command, cwd: task.cwd },
-    isRunning,
-    startedAt: task.startedAt,
-  }
-  if (finishedAt) block.finishedAt = finishedAt
-  const result: Nullable<ProjectCommandResult> = isRunning
-    ? null
-    : {
-        command: task.command,
-        cwd: task.cwd,
-        exitCode: toNullable(task.exitCode),
-        signal: toNullable(task.signal),
-        stdout: task.output,
-        stderr: '',
-        durationMs: Math.max(0, (finishedAt ?? task.startedAt) - task.startedAt),
-        timedOut: false,
-        aborted: !!task.signal,
-        truncated: task.droppedChars > 0,
-        success: task.exitCode === 0,
-        verification: {
-          kind: 'unknown',
-          status: task.exitCode === 0 ? 'passed' : 'failed',
-          issues: [],
-        },
-      }
+const consoleItemId = (taskId: string): string => `console:${taskId}`
 
+/** 控制台任务此刻的状态类别与一句状态：在跑（收不收输入）、完成、退出码非零（标红）、被信号停下（多是自己停的，不标红）、状态不明。 */
+function consoleItem(task: ChatCommandConsoleTask, t: Translate): ChatCommandConsoleItem {
+  const failedCode = task.exitCode ?? '?'
+  const [tone, statusLabel]: [ChatCommandConsoleTone, string] =
+    task.status === 'running'
+      ? [task.acceptsInput ? 'input' : 'running', t('commandConsole.statusRunning')]
+      : task.status === 'unknown'
+        ? ['idle', t('commandConsole.statusUnknown')]
+        : task.signal
+          ? ['idle', t('commandConsole.statusSignal', { signal: task.signal })]
+          : task.exitCode === 0
+            ? ['success', t('commandConsole.statusSucceeded')]
+            : ['error', t('commandConsole.statusExitCode', { code: failedCode })]
   return {
-    id: `console:${task.taskId}`,
+    id: consoleItemId(task.taskId),
     source: task.source,
-    block,
-    result,
-    backgroundProcess: null,
-    runningTaskId: isRunning ? task.taskId : null,
     command: task.command,
-    cwd: task.cwd,
-    isRunning,
-    stdout: task.output,
-    stderr: '',
-    shell: task.shell,
-    outputIncomplete: task.droppedChars > 0,
+    tone,
+    statusLabel,
+    task,
+    entry: null,
   }
 }
 
-function getCurrentRunningEntryId(entries: ChatCommandConsoleEntry[]): Nullable<string> {
-  for (let index = entries.length - 1; index >= 0; index -= 1) {
-    const entry = entries[index]
-    if (entry?.isRunning) return entry.id
+/** 旧会话里的命令调用：在跑、成功、失败，没有结果的不上色。 */
+function transcriptItem(entry: ChatCommandConsoleEntry, t: Translate): ChatCommandConsoleItem {
+  const [tone, statusLabel]: [ChatCommandConsoleTone, string] = entry.isRunning
+    ? ['running', t('commandConsole.statusRunning')]
+    : !entry.result
+      ? ['idle', t('commandConsole.statusUnknown')]
+      : entry.result.success
+        ? ['success', t('commandConsole.statusSucceeded')]
+        : ['error', t('commandConsole.statusExitCode', { code: entry.result.exitCode ?? '?' })]
+  return {
+    id: entry.id,
+    source: 'agent',
+    command: entry.command || entry.block.toolName,
+    tone,
+    statusLabel,
+    task: null,
+    entry,
   }
+}
 
-  return null
+/** 没指定选哪条时：最新一条还收输入的，再没有就最新一条。 */
+function defaultItem(items: readonly ChatCommandConsoleItem[]): Nullable<ChatCommandConsoleItem> {
+  return toNullable(items.findLast((item) => item.tone === 'input') ?? items.at(-1))
 }
 
 function getStatusBlock(entry: ChatCommandConsoleEntry): ToolCallBlock {
@@ -230,20 +238,147 @@ function getStatusBlock(entry: ChatCommandConsoleEntry): ToolCallBlock {
   }
 }
 
+interface ChatCommandConsoleListItemProps {
+  item: ChatCommandConsoleItem
+  selected: boolean
+  onSelect: (id: string) => void
+}
+
+/** 左边的一条：来源图标、命令、状态，底色表状态；选中的露在可见处。 */
+const ChatCommandConsoleListItem = memo(function ChatCommandConsoleListItem({
+  item,
+  selected,
+  onSelect,
+}: ChatCommandConsoleListItemProps): ReactElement {
+  const buttonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (selected) buttonRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [selected])
+
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className={styles.taskItem}
+      data-tone={item.tone}
+      data-selected={selected}
+      aria-pressed={selected}
+      title={item.command}
+      onClick={() => onSelect(item.id)}
+    >
+      <span className={styles.taskItemIcon}>
+        {item.source === 'agent' ? <RobotIcon size={13} /> : <TerminalWindowIcon size={13} />}
+      </span>
+      <span className={styles.taskItemBody}>
+        <span className={styles.taskItemCommand}>{item.command}</span>
+        <span className={styles.taskItemStatus}>{item.statusLabel}</span>
+      </span>
+    </button>
+  )
+})
+
+interface ChatCommandConsoleTaskPaneProps {
+  sessionId: string
+  item: ChatCommandConsoleItem
+  task: ChatCommandConsoleTask
+  focusRequest: number
+}
+
+/**
+ * 一条控制台任务：头上是命令与目录，右边只有一个终止按钮（还在跑时），下面是它的终端。
+ * 状态看左边那一条；中断在终端里按 Ctrl+C。头的高度和左边条目一样，两边的下边线对齐。
+ */
+function ChatCommandConsoleTaskPane({
+  sessionId,
+  item,
+  task,
+  focusRequest,
+}: ChatCommandConsoleTaskPaneProps): ReactElement {
+  const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const [terminating, setTerminating] = useState(false)
+  const terminateLabel = t(
+    terminating ? 'commandTool.terminateBackgroundPending' : 'commandTool.terminateBackground'
+  )
+
+  const handleTerminate = useCallback(async (): Promise<void> => {
+    setTerminating(true)
+    try {
+      Result.unwrap(await rendererIpc.chat.terminateBackgroundTask(sessionId, task.taskId))
+    } catch (error) {
+      messageLatest.current.open({
+        title: tLatest.current('commandTool.terminateBackgroundErrorTitle'),
+        description:
+          translateAppErrorMessage(locale, error).trim() ||
+          tLatest.current('commandTool.terminateBackgroundErrorFallback'),
+        tone: 'error',
+        showClose: true,
+      })
+    } finally {
+      setTerminating(false)
+    }
+  }, [locale, messageLatest, sessionId, tLatest, task.taskId])
+
+  return (
+    <div className={styles.pane}>
+      <header className={styles.paneHeader}>
+        <div className={styles.paneHeading}>
+          <code className={styles.paneCommand} title={task.command}>
+            {task.command}
+          </code>
+          <span className={styles.paneMeta}>
+            <span className={styles.paneCwd} title={task.cwd}>
+              {task.cwd}
+            </span>
+            {task.shell?.recommendation?.code === 'INSTALL_GIT_BASH' && (
+              <button
+                type="button"
+                className={styles.paneLink}
+                onClick={() =>
+                  window.open('https://git-scm.com/downloads/win', '_blank', 'noopener,noreferrer')
+                }
+              >
+                {t('commandConsole.installGitBash')}
+              </button>
+            )}
+          </span>
+        </div>
+        {task.status === 'running' && (
+          <IconButton
+            variant="ghost"
+            size="icon-sm"
+            className={styles.paneAction}
+            label={terminateLabel}
+            title={terminateLabel}
+            disabled={terminating}
+            onClick={() => void handleTerminate()}
+          >
+            {terminating ? (
+              <SpinnerGapIcon size={14} className={styles.spinIcon} />
+            ) : (
+              <StopIcon size={14} />
+            )}
+          </IconButton>
+        )}
+      </header>
+      <div className={styles.terminalFrame}>
+        <ChatCommandConsoleTerminal sessionId={sessionId} task={task} focusRequest={focusRequest} />
+      </div>
+    </div>
+  )
+}
+
 interface ChatCommandConsoleRowProps {
-  active: boolean
   entry: ChatCommandConsoleEntry
   locale: AppLocale
   sessionId: string
-  onRunningEntryMount: (element: Nullable<HTMLDivElement>) => void
 }
 
-const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
-  active,
+/** 旧会话里的一条命令调用：按命令卡的样子展开结果，还在跑的后台任务可以停下。 */
+function ChatCommandConsoleRow({
   entry,
   locale,
   sessionId,
-  onRunningEntryMount,
 }: ChatCommandConsoleRowProps): ReactElement {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [isTerminatingBackgroundTask, setIsTerminatingBackgroundTask] = useState(false)
@@ -251,10 +386,9 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
   const statusBlock = getStatusBlock(entry)
   const conversationStatusBlock = projectToolCallBlockForConversationUi(statusBlock)
   const tone = getStatusTone(conversationStatusBlock, entry.result)
-  const displayCommand = entry.command
-  const titleText = displayCommand || entry.block.toolName
-  const stdoutSource = entry.stdout ?? entry.result?.stdout ?? ''
-  const stderrSource = entry.stderr ?? entry.result?.stderr ?? ''
+  const titleText = entry.command || entry.block.toolName
+  const stdoutSource = entry.result?.stdout ?? ''
+  const stderrSource = entry.result?.stderr ?? ''
   const stdout = stdoutSource
     ? truncateLocalizedCommandOutput(stdoutSource, locale, commandOutputDisplayLimit(stdoutSource))
     : ''
@@ -324,23 +458,18 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
       </button>
     </span>
   ) : undefined
-  const leadingIcon = (
-    <span className={styles.leadingIcon}>
-      {entry.source === 'agent' ? <RobotIcon size={13} /> : <TerminalWindowIcon size={13} />}
-    </span>
-  )
 
   return (
-    <div
-      ref={optionalWhen(active, onRunningEntryMount)}
-      className={styles.commandRow}
-      data-active={active}
-    >
+    <div className={styles.commandRow}>
       <ToolDisclosureCard
         className={styles.commandCard}
         statusTone={tone}
-        defaultOpen={entry.isRunning}
-        leadingIcon={leadingIcon}
+        defaultOpen
+        leadingIcon={
+          <span className={styles.leadingIcon}>
+            <RobotIcon size={13} />
+          </span>
+        }
         title={
           <span className={styles.commandTitle} title={titleText}>
             {titleText}
@@ -348,22 +477,6 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
         }
         meta={cardMeta}
       >
-        {entry.shell && (
-          <div className={styles.cardMeta}>
-            <span>{entry.shell.name}</span>
-            {entry.shell.recommendation?.code === 'INSTALL_GIT_BASH' && (
-              <button
-                type="button"
-                className={styles.terminateButton}
-                onClick={() =>
-                  window.open('https://git-scm.com/downloads/win', '_blank', 'noopener,noreferrer')
-                }
-              >
-                {t('commandConsole.installGitBash')}
-              </button>
-            )}
-          </div>
-        )}
         {entry.outputIncomplete && <p role="status">{t('commandConsole.outputIncomplete')}</p>}
         <CommandToolRenderDetails
           block={conversationStatusBlock}
@@ -383,53 +496,55 @@ const ChatCommandConsoleRow = memo(function ChatCommandConsoleRow({
       </ToolDisclosureCard>
     </div>
   )
-})
+}
 
 export function ChatCommandConsoleSurface({
   activationRequest,
+  focusTaskId,
   messages,
   sessionId,
   onClose,
 }: ChatCommandConsoleSurfaceProps): ReactElement {
   const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const timers = useTimerScope('ChatCommandConsoleSurface')
-  const runningEntryRef = useRef<Nullable<HTMLDivElement>>(null)
   const [consoleInput, setConsoleInput] = useState('')
   const [starting, setStarting] = useState(false)
+  const [selectedId, setSelectedId] = useState<Nullable<string>>(null)
+  const [focusRequest, setFocusRequest] = useState(0)
   const consoleState = useChatCommandConsoleSessionState(sessionId)
   const backgroundTasks = useDebugBackgroundTasks(true, sessionId)
   const transcriptEntries = useMemo(
     () => collectTranscriptCommandEntries(messages, backgroundTasks),
     [backgroundTasks, messages]
   )
-  const entries = [...transcriptEntries, ...consoleState.tasks.map(toConsoleEntry)]
-  const runningEntryId = getCurrentRunningEntryId(entries)
-  // 输入行接在最新一条还在跑、还收输入的控制台任务上；没有就起新命令。
-  const inputTask = consoleState.tasks.findLast(
-    (task) => task.status === 'running' && task.acceptsInput
+  const items = useMemo(
+    () => [
+      ...transcriptEntries.map((entry) => transcriptItem(entry, t)),
+      ...consoleState.tasks.map((task) => consoleItem(task, t)),
+    ],
+    [consoleState.tasks, t, transcriptEntries]
   )
-  const canSubmit = inputTask ? true : !!consoleInput.trim() && !starting
+  const selected = items.find((item) => item.id === selectedId) ?? defaultItem(items)
+  // 选中的是管道后面、还收输入的任务时，输入行写给它；否则起新命令。
+  const lineInputTask =
+    selected?.task?.status === 'running' &&
+    selected.task.acceptsInput &&
+    selected.task.channel !== 'pty'
+      ? selected.task
+      : null
+  const canSubmit = lineInputTask ? true : !!consoleInput.trim() && !starting
 
-  useEffect(() => {
-    if (!runningEntryId) return undefined
-
-    const frame = timers.nextFrame(
-      () => {
-        runningEntryRef.current?.scrollIntoView({ block: 'center' })
-      },
-      {
-        label: 'scroll-running-command',
-      }
-    )
-
-    return () => {
-      frame.cancel()
-    }
-  }, [entries.length, runningEntryId, timers])
-
-  const handleRunningEntryMount = useCallback((element: Nullable<HTMLDivElement>): void => {
-    runningEntryRef.current = element
+  const select = useCallback((id: string): void => {
+    setSelectedId(id)
+    setFocusRequest((request) => request + 1)
   }, [])
+
+  // 带着任务 id 打开或聚焦：选中它、把焦点给它的终端。
+  useEffect(() => {
+    if (focusTaskId) select(consoleItemId(focusTaskId))
+  }, [activationRequest, focusTaskId, select])
+
+  // 窗口关了：终端画在子窗里，一并释放。
+  useEffect(() => () => releaseConsoleTerminals(), [])
 
   const showCommandError = useCallback(
     (error: unknown): void => {
@@ -441,15 +556,35 @@ export function ChatCommandConsoleSurface({
     [locale, messageLatest, tLatest]
   )
 
+  // 管道后面的任务没有终端可按：在输入行里按 Ctrl+C（没选中文字时）给它发中断。
+  const handleInputKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLInputElement>): void => {
+      const input = event.currentTarget
+      const selecting = input.selectionStart !== input.selectionEnd
+      if (!lineInputTask || !event.ctrlKey || event.key.toLowerCase() !== 'c' || selecting) return
+      event.preventDefault()
+      void interruptChatCommandConsoleCommand(sessionId, lineInputTask.taskId)
+        .then((interrupted) => {
+          if (!interrupted.accepted && interrupted.status === 'running')
+            messageLatest.current.open({
+              title: tLatest.current('commandConsole.interruptFailed'),
+              tone: 'warning',
+            })
+        })
+        .catch(showCommandError)
+    },
+    [lineInputTask, messageLatest, sessionId, showCommandError, tLatest]
+  )
+
   const handleSubmit = useCallback(
     async (event: FormEvent<HTMLFormElement>): Promise<void> => {
       event.preventDefault()
 
-      if (inputTask) {
+      if (lineInputTask) {
         const text = consoleInput
         setConsoleInput('')
         try {
-          const written = await sendChatCommandConsoleInput(sessionId, inputTask.taskId, text)
+          const written = await sendChatCommandConsoleLine(sessionId, lineInputTask.taskId, text)
           if (!written.accepted)
             messageLatest.current.open({
               title: tLatest.current(
@@ -471,29 +606,24 @@ export function ChatCommandConsoleSurface({
       setConsoleInput('')
       setStarting(true)
       try {
-        await runChatCommandConsoleCommand(sessionId, command)
+        select(consoleItemId(await runChatCommandConsoleCommand(sessionId, command)))
       } catch (error) {
         showCommandError(error)
       } finally {
         setStarting(false)
       }
     },
-    [consoleInput, inputTask, messageLatest, sessionId, showCommandError, starting, tLatest]
+    [
+      consoleInput,
+      lineInputTask,
+      messageLatest,
+      select,
+      sessionId,
+      showCommandError,
+      starting,
+      tLatest,
+    ]
   )
-
-  const handleInterrupt = useCallback(async (): Promise<void> => {
-    if (!inputTask) return
-    try {
-      const interrupted = await interruptChatCommandConsoleCommand(sessionId, inputTask.taskId)
-      if (!interrupted.accepted && interrupted.status === 'running')
-        messageLatest.current.open({
-          title: tLatest.current('commandConsole.interruptFailed'),
-          tone: 'warning',
-        })
-    } catch (error) {
-      showCommandError(error)
-    }
-  }, [inputTask, messageLatest, sessionId, showCommandError, tLatest])
 
   return (
     <ChatCommandConsoleWindow
@@ -503,21 +633,38 @@ export function ChatCommandConsoleSurface({
     >
       <section className={styles.window} aria-label={t('commandConsole.title')}>
         <div className={styles.windowSafeArea} aria-hidden="true" />
-        <div className={styles.commandList}>
-          {!isEmpty(entries) ? (
-            entries.map((entry) => (
+        {/* 一条命令都没有时整个窗口只有一句提示，不留空白的左栏。 */}
+        <div className={styles.body} data-empty={isEmpty(items)}>
+          <nav className={styles.taskList} aria-label={t('commandConsole.taskListLabel')}>
+            {items.map((item) => (
+              <ChatCommandConsoleListItem
+                key={item.id}
+                item={item}
+                selected={item.id === selected?.id}
+                onSelect={select}
+              />
+            ))}
+          </nav>
+          <div className={styles.detail}>
+            {selected?.task ? (
+              <ChatCommandConsoleTaskPane
+                key={selected.id}
+                sessionId={sessionId}
+                item={selected}
+                task={selected.task}
+                focusRequest={focusRequest}
+              />
+            ) : selected?.entry ? (
               <ChatCommandConsoleRow
-                key={`${entry.id}:${entry.isRunning ? 'running' : 'idle'}`}
-                active={entry.id === runningEntryId}
-                entry={entry}
+                key={`${selected.id}:${selected.entry.isRunning ? 'running' : 'idle'}`}
+                entry={selected.entry}
                 locale={locale}
                 sessionId={sessionId}
-                onRunningEntryMount={handleRunningEntryMount}
               />
-            ))
-          ) : (
-            <div className={styles.emptyState}>{t('commandConsole.noRecentCommands')}</div>
-          )}
+            ) : (
+              <div className={styles.emptyState}>{t('commandConsole.noRecentCommands')}</div>
+            )}
+          </div>
         </div>
         <div className={styles.commandInputDock}>
           <form className={styles.commandInputForm} onSubmit={handleSubmit}>
@@ -527,28 +674,22 @@ export function ChatCommandConsoleSurface({
               value={consoleInput}
               disabled={starting}
               placeholder={t(
-                inputTask ? 'commandConsole.inputPlaceholder' : 'commandConsole.commandPlaceholder'
+                lineInputTask
+                  ? 'commandConsole.inputPlaceholder'
+                  : 'commandConsole.commandPlaceholder'
               )}
               spellCheck={false}
               onChange={(event) => setConsoleInput(event.currentTarget.value)}
+              onKeyDown={handleInputKeyDown}
             />
-            {inputTask && (
-              <button
-                type="button"
-                className={styles.commandInputSubmit}
-                onClick={() => void handleInterrupt()}
-                aria-label={t('commandConsole.interruptCommand')}
-                title={t('commandConsole.interruptCommand')}
-              >
-                <StopIcon size={13} />
-              </button>
-            )}
             <button
               type="submit"
               className={styles.commandInputSubmit}
               disabled={!canSubmit}
-              aria-label={t(inputTask ? 'commandConsole.sendInput' : 'commandConsole.runCommand')}
-              title={t(inputTask ? 'commandConsole.sendInput' : 'commandConsole.runCommand')}
+              aria-label={t(
+                lineInputTask ? 'commandConsole.sendInput' : 'commandConsole.runCommand'
+              )}
+              title={t(lineInputTask ? 'commandConsole.sendInput' : 'commandConsole.runCommand')}
             >
               <ArrowUpIcon size={13} />
             </button>

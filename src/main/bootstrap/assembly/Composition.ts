@@ -14,6 +14,7 @@ import { AttachmentService } from '../../application/services/AttachmentService'
 import { ProjectFileBrowser } from '../../application/services/ProjectFileBrowser'
 import { ProjectGitStatusReader } from '../../application/services/ProjectGitStatusReader'
 import { createShellHostRegistry } from '../../application/services/ShellHostRegistry'
+import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal'
 import { MemoryService } from '../../application/services/MemoryService'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { assembleFeedback } from './Services'
@@ -97,8 +98,8 @@ class MainComposition {
     // Velar Hooks 事件总线：网关/HTTP 晚于聊天门面才接线，总线本身按原装配序此处构造。
     const { velarHookRuntime, hookBridge, hookTaskDelivery, velarHookGuideRelay } =
       assembleHookState()
-    // 本机 shell 宿主全应用共用，后台任务才能活过一轮运行。
-    const shellHosts = createShellHostRegistry(shellEnvironment)
+    // 本机 shell 宿主全应用共用，后台任务才能活过一轮运行；交互式命令跑在 node-pty 的真终端里。
+    const shellHosts = createShellHostRegistry(shellEnvironment, loadNodePtyTerminal)
     const memoryService = new MemoryService({
       root: storagePathService.getMemoryDir(),
       enabled: () => configService.systemConfig.memory.enabled,

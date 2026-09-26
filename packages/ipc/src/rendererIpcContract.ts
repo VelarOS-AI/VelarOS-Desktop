@@ -53,6 +53,7 @@ import type {
   SystemConsoleCommandRequest,
   SystemConsoleCommandStart,
   SystemConsoleOutput,
+  SystemConsoleOutputEvent,
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from './desktopSystemContracts'
@@ -62,6 +63,7 @@ import type {
   ShellConsoleInputRequest,
   ShellConsoleInterruptRequest,
   ShellConsoleOutputRequest,
+  ShellConsoleResizeRequest,
   ShellTaskTerminateReport,
 } from '@velaros-ai/velaros/shell/contracts'
 
@@ -378,6 +380,8 @@ export interface RendererIpcMethodTable {
   interruptConsole: (
     request: ShellConsoleInterruptRequest
   ) => Promise<Result<ShellConsoleControlResult>>
+  resizeConsole: (request: ShellConsoleResizeRequest) => Promise<Result<ShellConsoleControlResult>>
+  onConsoleOutput: (cb: (event: SystemConsoleOutputEvent) => void) => () => void
   openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
   revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
@@ -490,6 +494,8 @@ export interface RendererIpcApi {
     | 'readConsoleOutput'
     | 'writeConsoleInput'
     | 'interruptConsole'
+    | 'resizeConsole'
+    | 'onConsoleOutput'
   >
   hooks: RendererIpcMethodPick<
     'listVelarHookEvents' | 'invokeVelarHookCommand' | 'onGuideCommand' | 'submitGuideResult'

@@ -244,6 +244,8 @@ export const rendererIpc = {
     readConsoleOutput: (request) => invokeIpc(IpcChannel.System_ReadConsoleOutput, request),
     writeConsoleInput: (request) => invokeIpc(IpcChannel.System_WriteConsoleInput, request),
     interruptConsole: (request) => invokeIpc(IpcChannel.System_InterruptConsole, request),
+    resizeConsole: (request) => invokeIpc(IpcChannel.System_ResizeConsole, request),
+    onConsoleOutput: (listener) => onIpc(IpcChannel.System_ConsoleOutput, listener),
   },
   hooks: {
     listVelarHookEvents: (query?) => invokeIpc(IpcChannel.VelarHooks_ListEvents, query),

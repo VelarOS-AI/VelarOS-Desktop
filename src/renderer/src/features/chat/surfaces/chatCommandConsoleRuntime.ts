@@ -1,35 +1,31 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { Log, optionalWhen } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 import type { ShellConsoleControlResult } from '@velaros-ai/velaros/shell/contracts'
 
-import { useInterval } from '@hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 import {
   type ChatCommandConsoleSessionState,
-  type ChatCommandConsoleTask,
   ChatCommandConsoleStateStore,
   EmptyChatCommandConsoleSessionState,
 } from './ChatCommandConsoleState'
+import { deliverConsoleOutput, echoConsoleInput } from './consoleTerminals'
 
-/** 有命令在跑时多久读一次输出。 */
-const ReadIntervalMs = 200
 const HistoryLimit = 100
 
 const log = Log.tag('CommandConsole')
 const stateStore = new ChatCommandConsoleStateStore(HistoryLimit)
-/** 正在读输出的任务：上一次读还没回来就不再发，免得同一段读两遍。 */
-const reading = new Set<string>()
 
-/** 在命令台跑一条命令：主进程在会话的执行根里把它起成带控制台的后台任务。 */
-async function runChatCommandConsoleCommand(sessionId: string, command: string): Promise<void> {
+/** 在命令台跑一条命令：主进程在会话的执行根里把它起成带控制台的后台任务；返回任务 id，命令台选中它。 */
+async function runChatCommandConsoleCommand(sessionId: string, command: string): Promise<string> {
   const started = Result.unwrap(await rendererIpc.chat.startConsoleCommand({ sessionId, command }))
   stateStore.track(sessionId, started.task, 'human', started.shell)
+  return started.task.id
 }
 
-/** 把一行输入写给正在跑的命令，末尾补回车；写进去了就把这一行回显到输出里（管道不会自己回显）。 */
-async function sendChatCommandConsoleInput(
+/** 把一行输入写给管道后面的命令，末尾补回车；写进去了就把这一行补进它的终端（管道不回显）。 */
+async function sendChatCommandConsoleLine(
   sessionId: string,
   taskId: string,
   text: string
@@ -37,7 +33,7 @@ async function sendChatCommandConsoleInput(
   const written = Result.unwrap(
     await rendererIpc.chat.writeConsoleInput({ sessionId, taskId, text })
   )
-  if (written.accepted) stateStore.echoInput(sessionId, taskId, text)
+  if (written.accepted) echoConsoleInput(taskId, text)
   return written
 }
 
@@ -49,67 +45,33 @@ async function interruptChatCommandConsoleCommand(
   return Result.unwrap(await rendererIpc.chat.interruptConsole({ sessionId, taskId }))
 }
 
-/** 读一条任务从上次位置起的输出。 */
-async function readTask(sessionId: string, task: ChatCommandConsoleTask): Promise<void> {
-  if (reading.has(task.taskId)) return
-  reading.add(task.taskId)
-  try {
-    const read = await rendererIpc.chat.readConsoleOutput({
-      sessionId,
-      taskId: task.taskId,
-      cursor: task.cursor,
-    })
-    if (read.ok) stateStore.applyOutput(sessionId, task.taskId, task.cursor, read.data)
-    else {
-      log.debug('读控制台输出失败', { taskId: task.taskId, error: read.error })
-      stateStore.markUnavailable(sessionId, task.taskId)
-    }
-  } finally {
-    reading.delete(task.taskId)
-  }
-}
-
-/** 找出会话里带控制台的任务（包括 Agent 起的交互式命令），新登记的先读一遍输出。 */
-async function discoverTasks(sessionId: string): Promise<void> {
+/** 对一遍会话里带控制台的任务：新起的登记（包括 Agent 起的交互式命令），已知的更新状态。 */
+async function syncTasks(sessionId: string): Promise<void> {
+  const listedAt = Date.now()
   const listed = await rendererIpc.chat.listBackgroundTasks(sessionId, { limit: HistoryLimit })
   if (!listed.ok) {
     log.debug('列出控制台任务失败', { sessionId, error: listed.error })
     return
   }
-  const added = new Set<string>()
-  for (const task of listed.data)
-    if (task.console && stateStore.track(sessionId, task, 'agent')) added.add(task.id)
-  await Promise.all(
-    stateStore
-      .getSessionState(sessionId)
-      .tasks.filter((task) => added.has(task.taskId))
-      .map((task) => readTask(sessionId, task))
-  )
+  stateStore.sync(sessionId, listed.data, listedAt)
 }
 
-/** 命令台打开期间：跟着任务变更找新的控制台任务，并持续读在跑的那些的输出。 */
+/** 命令台打开期间：跟着任务的起停对状态，主进程推来的新输出直送各自的终端。 */
 function useChatCommandConsoleSessionState(sessionId: string): ChatCommandConsoleSessionState {
   const state = useSyncExternalStore(
     stateStore.subscribe,
     () => stateStore.getSessionState(sessionId),
     () => EmptyChatCommandConsoleSessionState
   )
-  const running = state.tasks.some((task) => task.status === 'running')
 
   useEffect(() => {
-    void discoverTasks(sessionId)
+    void syncTasks(sessionId)
     return rendererIpc.chat.onBackgroundTasksChanged((event) => {
-      if (event.sessionId === sessionId) void discoverTasks(sessionId)
+      if (event.sessionId === sessionId) void syncTasks(sessionId)
     })
   }, [sessionId])
 
-  useInterval(
-    () => {
-      for (const task of stateStore.getSessionState(sessionId).tasks)
-        if (task.status === 'running') void readTask(sessionId, task)
-    },
-    optionalWhen(running, ReadIntervalMs)
-  )
+  useEffect(() => rendererIpc.chat.onConsoleOutput(deliverConsoleOutput), [])
 
   return state
 }
@@ -117,6 +79,6 @@ function useChatCommandConsoleSessionState(sessionId: string): ChatCommandConsol
 export {
   interruptChatCommandConsoleCommand,
   runChatCommandConsoleCommand,
-  sendChatCommandConsoleInput,
+  sendChatCommandConsoleLine,
   useChatCommandConsoleSessionState,
 }

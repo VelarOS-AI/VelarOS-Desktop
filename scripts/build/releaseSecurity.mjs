@@ -408,6 +408,30 @@ function assertLeanArchive(entries) {
   }
 }
 
+/**
+ * 交互式命令的终端后端（@lydell/node-pty）：当前平台那一份 pty.node 必须在，而且以真文件解包（原生模块不能从
+ * asar 里 dlopen）；macOS、Linux 上它还要 exec 同目录的 spawn-helper，也得解包出来并且可执行。
+ */
+async function assertPackagedTerminalBackend(entries, unpackedRoot) {
+  const target = `${process.platform}-${process.arch}`
+  const prebuild = `/node_modules/@lydell/node-pty-${target}/prebuilds/${target}`
+  const natives = entries.filter((entry) =>
+    /^\/node_modules\/@lydell\/node-pty-[^/]+\/prebuilds\/[^/]+\/pty\.node$/u.test(entry)
+  )
+  if (natives.length !== 1 || natives[0] !== `${prebuild}/pty.node`) {
+    throw new Error(`app.asar 必须只包含当前平台的终端后端：${natives.join(', ')}`)
+  }
+  if (!(await pathExists(`${unpackedRoot}${prebuild}/pty.node`))) {
+    throw new Error(`终端后端没有解包：${prebuild}/pty.node`)
+  }
+  if (process.platform === 'win32') return
+  const helper = `${unpackedRoot}${prebuild}/spawn-helper`
+  const helperStats = await stat(helper).catch(() => null)
+  if (!helperStats) throw new Error(`终端后端缺少解包的 spawn-helper：${helper}`)
+  if ((helperStats.mode & 0o111) === 0)
+    throw new Error(`终端后端的 spawn-helper 不可执行：${helper}`)
+}
+
 async function afterPack(context) {
   const resourcesDirectory = context.packager.getResourcesDir(context.appOutDir)
   const archivePath = join(resourcesDirectory, 'app.asar')
@@ -466,6 +490,7 @@ async function afterPack(context) {
   if (await pathExists(unpackedRoot)) {
     await assertSafeUnpackedTree(unpackedRoot)
   }
+  await assertPackagedTerminalBackend(entries, unpackedRoot)
 
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
     ignore: (path) =>

@@ -1,6 +1,11 @@
 import { isTrue } from '@velaros-ai/core'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { ShellBackgroundTaskRecord } from '@velaros-ai/velaros/shell/contracts'
-import { IpcChannel, type SystemBackgroundTaskRecord } from '@velaros/ipc'
+import {
+  IpcChannel,
+  type SystemBackgroundTaskRecord,
+  type SystemConsoleOutputEvent,
+} from '@velaros/ipc'
 import { IpcEndpoint, type IpcAdapter, typedIpc } from './'
 import { withResolvedDesktopSession } from '../windows/native'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
@@ -11,8 +16,19 @@ interface BackgroundTasksIpcOptions {
   roots: Pick<WorkspaceRootServiceApi, 'getExecutionRootPath'>
 }
 
-/** 后台任务页、侧栏与命令台：按会话列出、停下后台任务，命令台的起命令与控制台读写，并广播任务的起停。 */
+/**
+ * 后台任务页、侧栏与命令台：按会话列出、停下后台任务，命令台的起命令与控制台读写，并广播任务的起停；
+ * 带控制台的任务的新输出攒一小会儿按任务合并后推给命令台。
+ */
 class BackgroundTasksIpc extends IpcEndpoint implements IpcAdapter {
+  /** 控制台新输出攒多少毫秒发一批：终端刷屏时一段一条消息会把 IPC 挤满。 */
+  private static readonly ConsoleOutputBatchMs = 16
+
+  private readonly timers = new TimerScope({ name: 'BackgroundTasksIpc' })
+  /** 还没发出去的控制台输出，按任务合并。 */
+  private readonly pendingOutput = new Map<string, SystemConsoleOutputEvent>()
+  private flushLease?: TimerLease
+
   constructor(private readonly options: BackgroundTasksIpcOptions) {
     super()
   }
@@ -52,11 +68,39 @@ class BackgroundTasksIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.System_InterruptConsole, (event, request) =>
       shells.interruptConsole(withResolvedDesktopSession(event, request))
     )
+    this.handleResult(IpcChannel.System_ResizeConsole, (event, request) =>
+      shells.resizeConsole(withResolvedDesktopSession(event, request))
+    )
     this.onRelease(
       shells.addBackgroundTasksListener((change) =>
         typedIpc.renderer.broadcast(IpcChannel.System_BackgroundTasksChanged, change)
       )
     )
+    this.onRelease(shells.addConsoleOutputListener((output) => this.queueConsoleOutput(output)))
+    this.onRelease(() => {
+      this.flushLease?.cancel()
+      this.flushLease = undefined
+      this.pendingOutput.clear()
+    })
+  }
+
+  /** 同一任务接连几段并成一段（cursor 取最后一段的），攒满一批一起发。 */
+  private queueConsoleOutput(output: SystemConsoleOutputEvent): void {
+    const pending = this.pendingOutput.get(output.taskId)
+    this.pendingOutput.set(
+      output.taskId,
+      pending ? { ...output, text: pending.text + output.text } : output
+    )
+    this.flushLease ??= this.timers.after(BackgroundTasksIpc.ConsoleOutputBatchMs, () =>
+      this.flushConsoleOutput()
+    )
+  }
+
+  private flushConsoleOutput(): void {
+    this.flushLease = undefined
+    for (const output of this.pendingOutput.values())
+      typedIpc.renderer.broadcast(IpcChannel.System_ConsoleOutput, output)
+    this.pendingOutput.clear()
   }
 }
 

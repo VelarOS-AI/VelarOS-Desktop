@@ -8,6 +8,7 @@ import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 
 import {
   requestChatCommandConsoleOpen,
+  useChatCommandConsoleAwaitingInput,
   useChatCommandConsoleOpen,
 } from './chatCommandConsoleOpenStore'
 import { WorkspaceNotebook } from './WorkspaceNotebook'
@@ -37,6 +38,8 @@ export function ChatTopBarOverflowMenu({
   const { t } = useStableGlobalMessageTranslate()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const commandConsoleOpen = useChatCommandConsoleOpen()
+  // 有命令开着控制台收输入：「⋯」上挂个点，命令台那一行标出几条。
+  const awaitingInput = useChatCommandConsoleAwaitingInput()
   const [open, setOpen] = useState(false)
   const showWorkspaceItems = sessionStarted
   const showDebugItem = debugFeaturesEnabled && !!onToggleDebugPane
@@ -58,6 +61,7 @@ export function ChatTopBarOverflowMenu({
             aria-expanded={open}
             aria-haspopup="menu"
             data-active={open}
+            data-attention={awaitingInput > 0}
             data-tour-id="chat-topbar-more"
             onClick={() => setOpen((current) => !current)}
           >
@@ -86,6 +90,14 @@ export function ChatTopBarOverflowMenu({
           >
             <TerminalWindowIcon size={17} />
             <span>{t('commandConsole.title')}</span>
+            {awaitingInput > 0 && (
+              <span
+                className={styles.overflowBadge}
+                title={t('commandConsole.awaitingInput', { count: awaitingInput })}
+              >
+                {awaitingInput}
+              </span>
+            )}
           </button>
           {showDebugItem && (
             <button

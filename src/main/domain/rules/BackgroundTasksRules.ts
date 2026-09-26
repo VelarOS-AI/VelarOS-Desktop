@@ -42,4 +42,11 @@ export const BackgroundTasksIpcRequestArgSchemas = {
     z.looseObject({ ...ConsoleTaskShape, text: z.string(), submit: z.boolean().optional() })
   ),
   [IpcChannel.System_InterruptConsole]: single(z.looseObject(ConsoleTaskShape)),
+  [IpcChannel.System_ResizeConsole]: single(
+    z.looseObject({
+      ...ConsoleTaskShape,
+      cols: z.number().int().positive(),
+      rows: z.number().int().positive(),
+    })
+  ),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

@@ -873,6 +873,7 @@ if (process.argv[2] === 'background-tasks') {
     },
   ]
   let listener
+  let outputListener
   const shells = {
     listBackgroundTasks: async (query) => {
       calls.push(['list', query])
@@ -902,9 +903,17 @@ if (process.argv[2] === 'background-tasks') {
       calls.push(['interrupt-console', request])
       return { taskId: request.taskId, accepted: true }
     },
+    resizeConsole: async (request) => {
+      calls.push(['resize-console', request])
+      return { taskId: request.taskId, accepted: true }
+    },
     addBackgroundTasksListener: (next) => {
       listener = next
       return () => (listener = undefined)
+    },
+    addConsoleOutputListener: (next) => {
+      outputListener = next
+      return () => (outputListener = undefined)
     },
   }
   const roots = { getExecutionRootPath: (sessionId) => `/roots/${sessionId}` }
@@ -917,6 +926,7 @@ if (process.argv[2] === 'background-tasks') {
       'System_InterruptConsole',
       'System_ListBackgroundTasks',
       'System_ReadConsoleOutput',
+      'System_ResizeConsole',
       'System_StartConsoleCommand',
       'System_TerminateBackgroundTask',
       'System_TerminateSessionBackgroundTasks',
@@ -984,6 +994,32 @@ if (process.argv[2] === 'background-tasks') {
     taskId: 'console',
   })
   assert.deepEqual(calls.at(-1), ['interrupt-console', { sessionId: 's', taskId: 'console' }])
+  await handlers.get(IpcChannel.System_ResizeConsole)(caller, {
+    sessionId: 's',
+    taskId: 'console',
+    cols: 100,
+    rows: 30,
+  })
+  assert.deepEqual(calls.at(-1), [
+    'resize-console',
+    { sessionId: 's', taskId: 'console', cols: 100, rows: 30 },
+  ])
+  const badSize = await handlers.get(IpcChannel.System_ResizeConsole)(caller, {
+    sessionId: 's',
+    taskId: 'console',
+    cols: 0,
+    rows: 30,
+  })
+  assert.equal(badSize.ok, false)
+  // 控制台新输出攒一小会儿按任务合并成一段再推，cursor 取最后一段的。
+  outputListener({ sessionId: 's', taskId: 'console', text: 'a', cursor: 1 })
+  outputListener({ sessionId: 's', taskId: 'console', text: 'b', cursor: 2 })
+  assert.deepEqual(sent, [])
+  await new Promise((done) => setTimeout(done, 40))
+  assert.deepEqual(sent, [
+    [IpcChannel.System_ConsoleOutput, { sessionId: 's', taskId: 'console', text: 'ab', cursor: 2 }],
+  ])
+  sent.length = 0
   const change = {
     kind: 'velaros.systemBackgroundTasksChanged',
     changeKind: 'exited',
@@ -996,6 +1032,7 @@ if (process.argv[2] === 'background-tasks') {
   release()
   assert.equal(handlers.size, 0)
   assert.equal(listener, undefined)
+  assert.equal(outputListener, undefined)
 }
 if (process.argv[2] === 'memory') {
   const { createMemoryIpc } = await import(

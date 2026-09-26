@@ -91,6 +91,8 @@ files:
   - '!node_modules/react-router/**'
   - '!node_modules/react-day-picker/**'
   - '!node_modules/katex/**'
+  # 命令台的终端画面（xterm 与插件）只在 renderer 里用。
+  - '!node_modules/@xterm/**'
 
 # 外置插件与 Desktop 主体分离；资源由独立插件构建上传，默认安装包不复制这些目录。
 
@@ -102,6 +104,8 @@ asar:
 asarUnpack:
   # 只解包 dlopen 必需的原生二进制；JS loader 继续留在带完整性校验的 app.asar。
   - '**/*.node'
+  # 终端后端 node-pty 在 macOS、Linux 上要 exec 它自带的 spawn-helper（路径里的 app.asar 由它自己换成 app.asar.unpacked）。
+  - '**/node_modules/@lydell/node-pty-*/prebuilds/*/spawn-helper'
 
 mac:
   artifactName: VelarOS-Desktop-${version}-${arch}-mac.${ext}

@@ -1,14 +1,5 @@
 @reference "../../../index.css";
 
-.topBarButton {
-  @apply shrink-0;
-}
-
-.topBarButton[data-active='true'] {
-  color: var(--foreground);
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
-}
-
 .window {
   @apply flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-card;
   -webkit-app-region: no-drag;
@@ -25,21 +16,152 @@
   height: 38px;
 }
 
-.commandList {
-  @apply flex min-h-0 flex-1 flex-col overflow-y-auto;
+/* 左边一列命令，右边选中那条的终端或结果；窄窗口时列表收到上面横着排。
+   左边的条目和右边的标题栏同一个高度，两边的下边线对齐。 */
+.body {
+  --console-row-height: 52px;
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr);
+}
+
+.body[data-empty='true'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.body[data-empty='true'] .taskList {
+  display: none;
+}
+
+.taskList {
+  @apply flex min-h-0 flex-col overflow-y-auto;
+  border-right: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+/* 不整块着色：选中的一条浅灰底，状态只在第二行的文字上，失败的标红。 */
+.taskItem {
+  @apply flex w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 border-0 px-2.5 text-left text-foreground outline-none transition-colors;
+  height: var(--console-row-height);
+  background: transparent;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.taskItem:hover,
+.taskItem:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+.taskItem[data-selected='true'] {
+  @apply bg-muted;
+}
+
+.taskItem[data-tone='error'] .taskItemStatus {
+  color: var(--status-red);
+}
+
+.taskItemIcon {
+  @apply inline-flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground;
+}
+
+/* 两行：命令、状态；右边标题栏的命令、目录用同样的字号行高。 */
+.taskItemBody {
+  @apply flex min-w-0 flex-1 flex-col;
+  gap: 2px;
+}
+
+.taskItemCommand {
+  @apply block min-w-0 truncate font-mono;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.taskItemStatus {
+  @apply truncate text-muted-foreground;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.detail {
+  @apply flex min-h-0 min-w-0 flex-col overflow-y-auto;
+}
+
+.pane {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
+}
+
+.paneHeader {
+  @apply flex shrink-0 items-center gap-2;
+  height: var(--console-row-height);
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.paneHeading {
+  @apply flex min-w-0 flex-1 flex-col;
+  gap: 2px;
+}
+
+.paneCommand {
+  @apply block min-w-0 truncate font-mono;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.paneMeta {
+  @apply flex min-w-0 items-center gap-2 text-muted-foreground;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.paneCwd {
+  @apply min-w-0 truncate;
+}
+
+.paneLink {
+  @apply shrink-0 cursor-pointer border-0 bg-transparent p-0 text-muted-foreground underline underline-offset-2;
+  font-size: 11px;
+}
+
+.paneAction {
+  @apply shrink-0;
+}
+
+/* 终端铺满剩下的高度；xterm 按容器量格子数。 */
+.terminalFrame {
+  @apply min-h-0 flex-1 bg-card;
+  padding: 6px 4px 6px 10px;
+}
+
+.terminalHost {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 
 .commandRow {
-  @apply min-w-0 scroll-m-12;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 58%, transparent);
+  @apply min-w-0;
 }
 
-.commandRow:last-child {
-  border-bottom: 0;
-}
+@media (max-width: 560px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
 
-.commandRow[data-active='true'] {
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--status-blue) 72%, transparent);
+  .taskList {
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  }
+
+  .taskItem {
+    width: 180px;
+    border-bottom: 0;
+    border-right: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+  }
 }
 
 .commandCard {

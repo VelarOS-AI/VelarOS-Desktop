@@ -8,7 +8,19 @@
 }
 
 .overflowButton {
-  @apply shrink-0 shadow-none;
+  @apply relative shrink-0 shadow-none;
+}
+
+/* 有命令开着控制台收输入：右上角一个蓝点。 */
+.overflowButton[data-attention='true']::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--status-blue);
 }
 
 .overflowAnchor {
@@ -59,4 +71,11 @@
 
 .overflowMenuList button[data-active='true'] svg {
   @apply text-foreground;
+}
+
+/* 命令台那一行：几条命令在收输入。 */
+.overflowBadge {
+  @apply ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium;
+  color: var(--status-blue);
+  background: color-mix(in srgb, var(--status-blue) 14%, transparent);
 }

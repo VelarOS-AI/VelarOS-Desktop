@@ -33,6 +33,14 @@ export interface SystemConsoleCommandStart {
   shell?: ShellDescriptor
 }
 
+/** 带控制台的任务刚吐出的一段输出：主进程攒一小会儿推给命令台；`cursor` 是这段结束处的位置，与读增量输出同一把尺子。 */
+export interface SystemConsoleOutputEvent {
+  sessionId: Nullable<string>
+  taskId: string
+  text: string
+  cursor: number
+}
+
 /** 控制台的一段增量输出；任务结束后带上退出码、信号与结束时间。 */
 export interface SystemConsoleOutput extends ShellConsoleOutputChunk {
   exitCode?: LooseOptional<number>

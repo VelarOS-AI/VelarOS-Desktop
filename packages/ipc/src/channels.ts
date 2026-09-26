@@ -163,11 +163,13 @@ export enum IpcChannel {
   System_BackgroundTasksChanged = 'system:background-tasks-changed',
   System_TerminateBackgroundTask = 'system:terminate-background-task',
   System_TerminateSessionBackgroundTasks = 'system:terminate-session-background-tasks',
-  // 命令台：带控制台的后台任务（起命令、按游标读输出、写输入、中断）
+  // 命令台：带控制台的后台任务（起命令、按游标读输出、推新输出、写输入、中断、改终端尺寸）
   System_StartConsoleCommand = 'system:start-console-command',
   System_ReadConsoleOutput = 'system:read-console-output',
+  System_ConsoleOutput = 'system:console-output',
   System_WriteConsoleInput = 'system:write-console-input',
   System_InterruptConsole = 'system:interrupt-console',
+  System_ResizeConsole = 'system:resize-console',
   Project_AddRoot = 'project:add-root',
   Project_RemoveRoot = 'project:remove-root',
   Project_SetActiveRoot = 'project:set-active-root',

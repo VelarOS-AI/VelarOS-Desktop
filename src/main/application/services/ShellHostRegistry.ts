@@ -3,8 +3,10 @@ import { AppError, type ErrorCode } from '@velaros-ai/core/error'
 import { TimerScope, type TimerLease } from '@velaros-ai/core/utils/TimerScope'
 import type {
   LocalShellHostApi,
+  LocalShellHostOptions,
   ShellEnvironmentApi,
   ShellHostPort,
+  ShellTerminalFactory,
 } from '@velaros-ai/velaros/shell'
 import type {
   ShellBackgroundTaskQueryOptions,
@@ -13,6 +15,7 @@ import type {
   ShellConsoleInputRequest,
   ShellConsoleInterruptRequest,
   ShellConsoleOutputRequest,
+  ShellConsoleResizeRequest,
   ShellDescriptor,
   ShellProcessConfinementMode,
   ShellTaskTerminateReport,
@@ -23,6 +26,7 @@ import type {
   SystemBackgroundTasksChangedEvent,
   SystemBackgroundTasksChangedKind,
   SystemConsoleOutput,
+  SystemConsoleOutputEvent,
   SystemSessionBackgroundTasksTerminateResult,
 } from '@velaros/ipc'
 
@@ -36,6 +40,11 @@ const log = Log.tag('ShellHostRegistry')
 type SharedShellHost = Required<ShellHostPort>
 
 type BackgroundTasksListener = (event: SystemBackgroundTasksChangedEvent) => void
+
+type ConsoleOutputListener = (event: SystemConsoleOutputEvent) => void
+
+/** 交互式命令用的终端：第一次建宿主时才问，没有就用管道。 */
+type ShellTerminalLoader = () => Nullable<ShellTerminalFactory>
 
 /** 任务和登记它的宿主。 */
 interface OwnedTask {
@@ -62,6 +71,7 @@ interface ConsoleCommandStart {
  * 后台任务登记在启动它的宿主上，宿主释放时一并停掉，所以宿主不能跟着一轮运行开关：Agent 起的开发服务器、
  * 等用户输入的交互式命令，这一轮结束后都要接着跑，由后台任务页、侧栏和命令台去看、去停。
  * 这里把各宿主的任务合成一张表，按会话列、按会话停；任务起来、被停下、自己退出时通知订阅者。
+ * 有终端后端时交互式命令跑在真终端里；带控制台的任务一起来就订阅它的新输出，推给命令台，直到它结束。
  */
 export interface ShellHostRegistryApi {
   /** 取这个根、这种约束下的宿主，没有就建一个。 */
@@ -88,8 +98,12 @@ export interface ShellHostRegistryApi {
   writeConsoleInput(request: ShellConsoleInputRequest): Promise<ShellConsoleControlResult>
   /** 给控制台发中断，相当于按 Ctrl+C。 */
   interruptConsole(request: ShellConsoleInterruptRequest): Promise<ShellConsoleControlResult>
+  /** 改控制台的终端尺寸；不在终端里跑的任务没有尺寸，`accepted` 为 false。 */
+  resizeConsole(request: ShellConsoleResizeRequest): Promise<ShellConsoleControlResult>
   /** 订阅后台任务的起停；返回退订函数。 */
   addBackgroundTasksListener(listener: BackgroundTasksListener): () => void
+  /** 订阅带控制台的任务的新输出（每段带着结束处的 cursor）；返回退订函数。 */
+  addConsoleOutputListener(listener: ConsoleOutputListener): () => void
   /** 应用退出：停掉全部后台任务，之后不再借出宿主。 */
   dispose(): Promise<void>
 }
@@ -106,13 +120,19 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
 
   private readonly hosts = new Map<string, LocalShellHostApi>()
   private readonly listeners = new Set<BackgroundTasksListener>()
+  private readonly consoleListeners = new Set<ConsoleOutputListener>()
+  /** 正在订阅新输出的控制台任务 → 退订函数；任务结束或被停下时退订。 */
+  private readonly consoleWatches = new Map<string, () => void>()
   /** 在跑的任务 → 所属会话；自己退出时据此通知。 */
   private readonly running = new Map<string, Nullable<string>>()
   private readonly timers = new TimerScope({ name: 'ShellHostRegistry' })
   private exitCheck?: TimerLease
   private closing?: Promise<void>
 
-  constructor(private readonly environment?: ShellEnvironmentApi) {}
+  constructor(
+    private readonly environment?: ShellEnvironmentApi,
+    private readonly terminal?: ShellTerminalLoader
+  ) {}
 
   public host(root: string, mode: ShellProcessConfinementMode): SharedShellHost {
     this.assertOpen()
@@ -122,7 +142,10 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
         this.assertOpen()
         const result = await host.runCommand(command, options, allowDangerous, signal)
         const started = result.backgroundProcess
-        if (started?.taskId) this.recordStarted(started.taskId, started.sessionId)
+        if (started?.taskId) {
+          this.recordStarted(started.taskId, started.sessionId)
+          if (started.console) this.watchConsole(host, started.taskId, started.sessionId)
+        }
         return result
       },
       runObservationCommand: (command, options, signal) =>
@@ -154,6 +177,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
       throw ShellHostRegistry.explainTerminateFailure(error)
     })
     this.running.delete(report.taskId)
+    this.unwatchConsole(report.taskId)
     this.notify('terminated', report.sessionId, [report.taskId])
     return report
   }
@@ -189,7 +213,10 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     const tasks = await this.listBackgroundTasks({ onlyRunning: true })
     // 宿主的释放就是强杀它起过的全部后台进程并清空任务表；释放后的宿主照常能跑新命令。
     await Promise.all([...this.hosts.values()].map((host) => host.dispose()))
-    for (const task of tasks) this.running.delete(task.id)
+    for (const task of tasks) {
+      this.running.delete(task.id)
+      this.unwatchConsole(task.id)
+    }
     this.notifyBySession(
       'terminated',
       tasks.map((task) => [task.id, task.sessionId])
@@ -244,15 +271,28 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     return host.interruptConsole(request)
   }
 
+  public async resizeConsole(
+    request: ShellConsoleResizeRequest
+  ): Promise<ShellConsoleControlResult> {
+    const { host } = await this.requireTask(request.taskId, request.sessionId)
+    return host.resizeConsole(request)
+  }
+
   public addBackgroundTasksListener(listener: BackgroundTasksListener): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  public addConsoleOutputListener(listener: ConsoleOutputListener): () => void {
+    this.consoleListeners.add(listener)
+    return () => this.consoleListeners.delete(listener)
   }
 
   public dispose(): Promise<void> {
     this.closing ??= this.terminateAll().finally(() => {
       this.timers.dispose()
       this.listeners.clear()
+      this.consoleListeners.clear()
     })
     return this.closing
   }
@@ -265,11 +305,15 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
   }
 
   private createHost(root: string, mode: ShellProcessConfinementMode): LocalShellHostApi {
-    const host = createLocalShellHost({
+    const options: LocalShellHostOptions = {
       cwd: root,
       environment: this.environment,
       processConfinement: { mode, workspaceRoot: root },
-    })
+    }
+    // 有终端后端时交互式命令跑在真终端里，没有就用管道。
+    const terminal = this.terminal?.()
+    if (terminal) options.terminal = terminal
+    const host = createLocalShellHost(options)
     this.hosts.set(`${mode}:${root}`, host)
     return host
   }
@@ -304,13 +348,40 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     )
   }
 
+  /**
+   * 订阅一条带控制台的任务的新输出，转给订阅者，带上它所属的会话；任务结束或被停下时退订。
+   * 起来到订阅之间吐的那一点输出不会丢：命令台按 cursor 发现有缺口就回头读。
+   */
+  private watchConsole(host: LocalShellHostApi, taskId: string, sessionId: Nullable<string>): void {
+    if (this.consoleWatches.has(taskId)) return
+    const stop = host.watchConsoleOutput({ taskId }, ({ text, cursor }) => {
+      const event: SystemConsoleOutputEvent = { sessionId, taskId, text, cursor }
+      for (const listener of this.consoleListeners) {
+        try {
+          listener(event)
+        } catch (error) {
+          log.warn('控制台新输出通知失败', { taskId, error })
+        }
+      }
+    })
+    this.consoleWatches.set(taskId, stop)
+  }
+
+  private unwatchConsole(taskId: string): void {
+    this.consoleWatches.get(taskId)?.()
+    this.consoleWatches.delete(taskId)
+  }
+
   /** 找出自己退出的任务，按会话通知；没有要留意的任务就停下。 */
   private async checkExits(): Promise<void> {
     const alive = new Set(
       (await this.listBackgroundTasks({ onlyRunning: true })).map((task) => task.id)
     )
     const exited = [...this.running].filter(([taskId]) => !alive.has(taskId))
-    for (const [taskId] of exited) this.running.delete(taskId)
+    for (const [taskId] of exited) {
+      this.running.delete(taskId)
+      this.unwatchConsole(taskId)
+    }
     this.notifyBySession('exited', exited)
     if (this.running.size) return
     this.exitCheck?.cancel()
@@ -357,7 +428,10 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
   }
 }
 
-/** 由应用组装持有；工作区借用宿主，登录环境由应用统一刷新和关闭。 */
-export function createShellHostRegistry(environment?: ShellEnvironmentApi): ShellHostRegistryApi {
-  return new ShellHostRegistry(environment)
+/** 由应用组装持有；工作区借用宿主，登录环境由应用统一刷新和关闭；给了终端后端，交互式命令跑在真终端里。 */
+export function createShellHostRegistry(
+  environment?: ShellEnvironmentApi,
+  terminal?: ShellTerminalLoader
+): ShellHostRegistryApi {
+  return new ShellHostRegistry(environment, terminal)
 }
