@@ -98,7 +98,8 @@ void test('each request becomes the card of its kind with the message kept verba
     target: '/tmp/project',
   })
   assert.equal(interactionView('run-1', login).operation, undefined)
-  assert.match(interactionView('run-1', capability).detail ?? '', /"module": "calendar"/)
+  // 卡上只写说明，不摊开模型附带的补充
+  assert.equal('detail' in interactionView('run-1', capability), false)
 })
 
 void test('card answers come back as the value each request expects', () => {

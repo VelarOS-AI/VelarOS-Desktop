@@ -208,7 +208,7 @@ test(
           type: 'text',
           text: execute(
             input,
-            "import {read,edit} from 'velaros:project';import {run} from 'velaros:shell';import {output} from 'velaros';const [file]=(await read({files:[{path:'hello.txt'}]})).files;if(!file.fileRef)throw new Error('missing file');await edit({steps:[{action:'edit',fileRef:file.fileRef,edits:[{op:'replace',range:1,text:'after'}]}]});output(await run({command:'printf verified > shell-proof.txt'}));"
+            "import {read,edit} from 'velaros:project';import {run} from 'velaros:shell';import {output} from 'velaros';const [file]=(await read({files:[{path:'hello.txt'}]})).files;if(file.text!=='before\\n')throw new Error('unexpected text');await edit({steps:[{action:'replace',path:'hello.txt',oldText:'before',newText:'after'}]});output(await run({command:'printf verified > shell-proof.txt'}));"
           ),
         }
       } else yield { type: 'text', text: done(input, `回答 ${call}`) }

@@ -9,9 +9,8 @@ export const ConversationInteractionNotice = 'conversation-interaction'
 /** 一张交互卡的整份内容，外加它所在的运行。 */
 export type ConversationInteractionProjection = Omit<InteractionBlock, 'type'> & { runId: string }
 
-/** 说明、补充与回答文字的上限：说明与回答同 Platform 的约定，补充只给看个大概。 */
+/** 说明与回答文字的上限，同 Platform 的约定。 */
 export const ConversationInteractionLimits = Object.freeze({
   messageChars: 8000,
-  detailChars: 4000,
   answerChars: 8000,
 })

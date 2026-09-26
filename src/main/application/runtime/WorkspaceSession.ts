@@ -1,3 +1,6 @@
+import { homedir } from 'node:os'
+import { resolve } from 'node:path'
+
 import {
   createCapabilityModule,
   createRuntime,
@@ -15,9 +18,13 @@ import {
   VelarCdpModule,
   VelarDevtoolsModule,
 } from '@velaros-ai/velaros/browser/contracts'
+import { fileOperations } from '@velaros-ai/velaros/files'
+import { VelarFilesModule } from '@velaros-ai/velaros/files/contracts'
+import { createLocalFilePort } from '@velaros-ai/velaros/files/local'
 import { projectCapabilityPorts } from '@velaros-ai/velaros/project'
 import { isBoolean, isNonBlankString, isPlainObject, isTrue } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { currentPlatform } from '@velaros-ai/core/platform'
 import type { VelarosRuntime, VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
 import type { CodeRunnerApi } from '@velaros-ai/script'
 import type {
@@ -47,9 +54,11 @@ interface WorkspaceSessionApi {
  * 每轮都会用到的模块：合同直接附进运行说明，模型不必先 list / describe；没挂载的由 Platform 忽略。
  * 交互模块也常驻：向用户提问、给选项或表单是对话里的日常动作，现查用法会白跑几轮；小部件同理，
  * 不常驻模型就想不起能直接画图。浏览器会话里浏览器模块常驻；开发者工具与 CDP 用得少，要用时再查。
+ * 系统会话里本机文件模块常驻：不常驻模型就拿命令改配置文件，编码与换行守不住、改错了也撤不回。
  */
 const ResidentModules = [
   'velaros:project',
+  'velaros:files',
   'velaros:shell',
   'velaros:interaction',
   'velaros:widget',
@@ -65,7 +74,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
   /**
    * 只在公开 ESM 入口装配当前 Platform，保留隔离执行器与模板的包内路径。
    * 命令借用应用共用的宿主：这一轮起的后台任务在运行结束后接着跑，关闭时不释放宿主。
-   * 项目会话的 shell 在项目根里跑；系统会话没有项目根，shell 在它的系统工作区里跑，不挂项目模块。
+   * 项目会话的 shell 在项目根里跑；系统会话没有项目根，shell 在它的系统工作区里跑，不挂项目模块，
+   * 改本机文件挂 velaros:files。
    * 浏览器会话另挂浏览器、开发者工具与 CDP 三件能力，操作的是界面上这个会话的受控页面。
    */
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
@@ -125,6 +135,21 @@ export class WorkspaceSession implements WorkspaceSessionApi {
               awaitConfirmationDecision: (message, signal = options.signal, detail) =>
                 decide(message, signal, detail),
             },
+          })
+        )
+      }
+      // 系统会话读改本机文件走 velaros:files（保留编码与换行、整次能撤回）：`~` 展开到家目录，相对路径相对系统工作区。
+      if (!root && shellRoot) {
+        const files = createLocalFilePort({
+          resolvePath: (path) =>
+            resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir())),
+        })
+        modules.push(
+          createCapabilityModule({
+            surface: VelarFilesModule,
+            implementation: fileOperations,
+            instanceId: shellRoot,
+            context: (call) => ({ abortSignal: call.signal, files }),
           })
         )
       }

@@ -459,9 +459,6 @@ function isConversationInteractionProjection(
         ))) &&
     (isUndefined(value.operation) ||
       (isPlainObject(value.operation) && isString(value.operation.label))) &&
-    (isUndefined(value.detail) ||
-      (isString(value.detail) &&
-        value.detail.length <= ConversationInteractionLimits.detailChars)) &&
     (isUndefined(value.answer) || isPlainObject(value.answer))
   )
 }

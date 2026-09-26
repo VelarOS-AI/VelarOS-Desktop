@@ -7,7 +7,7 @@ import type {
   StreamAwaitingConfirmationPayload,
   StreamAwaitingInputPayload,
 } from '@velaros/ipc/protocol'
-import { isArray, isNonBlankString, isPlainObject, isString, isUndefined } from '@velaros-ai/core'
+import { isArray, isNonBlankString, isPlainObject, isString } from '@velaros-ai/core'
 import {
   type InteractionField,
   type InteractionOption,
@@ -26,7 +26,7 @@ type Interaction = Extract<ConversationSessionEvent, { type: 'interaction' }>['r
 export const LoginConfirmation = Object.freeze({ purpose: 'login' as const })
 
 /**
- * 卡的种类：能力申请、提问（按有没有选项或表单分三种）、确认。确认里带操作身份的是危险命令，带
+ * 卡的种类：能力申请（只剩旧记录里还没答的）、提问（按有没有选项或表单分三种）、确认。确认里带操作身份的是危险命令，带
  * {@link LoginConfirmation} 的是登录墙，其余是普通确认（模型的 confirm、每次都问的写入）。
  */
 export function interactionKind(request: Interaction): InteractionKind {
@@ -43,7 +43,7 @@ export function interactionKind(request: Interaction): InteractionKind {
   return 'confirm'
 }
 
-/** 请求投影成交互卡；说明保留原文与换行，选项、表单与危险命令的操作原样带上。 */
+/** 请求投影成交互卡；说明保留原文与换行，选项、表单与危险命令的操作原样带上。卡上只写说明，不摊开模型附带的补充。 */
 export function interactionView(
   runId: string,
   request: Interaction
@@ -70,11 +70,6 @@ export function interactionView(
       ? { label: String(label), target }
       : { label: String(label) }
   }
-  if (kind === 'capability' && !isUndefined(detail))
-    view.detail = JSON.stringify(detail, null, 2).slice(
-      0,
-      ConversationInteractionLimits.detailChars
-    )
   return view
 }
 
