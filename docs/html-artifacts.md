@@ -2,7 +2,7 @@
 
 模型按 `<artifact>` 协议输出的 HTML，在聊天里生成、预览，完成后平铺成沙箱 iframe。三方分工：
 
-- `@velaros-ai/ui/html-artifacts`（VelarOS-UI 仓 `packages/ui/html-artifacts/`）：增量协议解析、沙箱文档、尺寸控制、外链白名单。产品无关，模块卡片与不变量在该目录的 `MODULE.md`、`spec/invariants.md`。
+- `@velaros-ai/ui/html-artifacts`（VelarOS-UI 仓 `src/html-artifacts/`）：增量协议解析、沙箱文档、尺寸控制、外链白名单。产品无关，模块卡片与不变量在该目录的 `MODULE.md`、`spec/invariants.md`。
 - `@velaros-ai/ui/conversation`：聊天里的制品块 `HtmlArtifactBlock`、生成层与预览外壳（`html-preview/`）。
 - Desktop：把会话里的制品块投影给界面、落盘，恢复时封口。
 

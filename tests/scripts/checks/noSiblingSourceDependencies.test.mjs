@@ -36,7 +36,7 @@ describe('Desktop sibling-source boundary', () => {
     const repositoryRoot = await createFixture()
     await writeFile(
       join(repositoryRoot, 'apps/runtime.ts'),
-      "import '../../../VelarOS-UI/packages/ui/src/index.ts'\n"
+      "import '../../../VelarOS-UI/src/index.ts'\n"
     )
 
     assert.throws(

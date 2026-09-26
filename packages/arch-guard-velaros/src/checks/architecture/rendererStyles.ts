@@ -87,7 +87,7 @@ const rendererStyles = defineCheck({
         const tokenName = match[1]
         if (tokenName && !declaredUiTokens.has(tokenName)) {
           undefinedTokenSection.add(
-            `${file}: ${tokenName} is used but not declared in renderer index.css or packages/ui/src/styles/tokens/design-tokens.css.`
+            `${file}: ${tokenName} is used but not declared in renderer index.css or @velaros-ai/ui/styles/tokens/design-tokens.css.`
           )
         }
       }

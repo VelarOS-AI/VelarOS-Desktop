@@ -5,7 +5,7 @@
 Desktop 通过 `bun link` 消费本机的 Platform 与 UI 仓（`package.json` 里是 `link:@velaros-ai/*`）。首次准备：
 
 ```sh
-# VelarOS-UI 仓 packages/ui
+# VelarOS-UI 根目录（仓根就是 @velaros-ai/ui 包）
 bun run build && bun link
 
 # VelarOS-Platform 根目录
