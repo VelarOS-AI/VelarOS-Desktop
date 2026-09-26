@@ -57,7 +57,28 @@ const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.
       maxAttempts: z.number().nullish(),
       message: z.string().nullish(),
     }),
-    z.object({ kind: z.literal('done'), message: z.string().optional() }),
+    z.object({
+      kind: z.literal('done'),
+      message: z.string().optional(),
+      verification: z
+        .object({
+          status: z.enum([
+            'not-run',
+            'stale',
+            'passed',
+            'failed',
+            'timed-out',
+            'aborted',
+            'unknown',
+          ]),
+          command: z.string().optional(),
+          issues: z.array(z.string()).optional(),
+        })
+        .optional(),
+      goalStatus: z
+        .enum(['active', 'paused', 'complete', 'blocked', 'cancelled', 'removed'])
+        .optional(),
+    }),
     z.object({
       kind: z.literal('aborted'),
       message: z.string(),

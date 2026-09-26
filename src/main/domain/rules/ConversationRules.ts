@@ -4,6 +4,7 @@ import type {
   SerializedMessage,
   StreamStatePayload,
 } from '@velaros/ipc/protocol'
+import { isNotUndefined } from '@velaros-ai/core'
 import type { GoalState } from '@velaros-ai/velaros/contracts'
 
 import { userFacingError } from '../../../shared/errors/UserFacingError'
@@ -11,6 +12,7 @@ import type {
   ConversationHostInstructionOptions,
   ConversationInput,
   ConversationModelLimits,
+  ConversationSessionEvent,
 } from '../types/ConversationTypes'
 
 /** 只投递本次用户输入；图片保持真实多模态数据，历史由 Platform 持有。 */
@@ -59,6 +61,50 @@ export function contextUsageFromProvider(input: {
     percent,
     timestamp: input.timestamp,
   }
+}
+
+/**
+ * Platform 一次用量回报 → 用量遥测。输入含读自与写进前缀缓存的部分；供应商报告了缓存读写才带上那两个数，
+ * 费用估算按缓存价算那一截，没报告就不带（不当成零）。
+ */
+export function usageTelemetryFromProvider(
+  usage: Pick<
+    Extract<ConversationSessionEvent, { type: 'usage' }>,
+    'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'
+  >,
+  context: { turn: number; model: string; timestamp: number }
+): Extract<StreamStatePayload, { kind: 'usage-telemetry' }> {
+  const telemetry: Extract<StreamStatePayload, { kind: 'usage-telemetry' }> = {
+    kind: 'usage-telemetry',
+    timestamp: context.timestamp,
+    turn: context.turn,
+    model: context.model,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    totalTokens: usage.inputTokens + usage.outputTokens,
+    reasoningTokens: null,
+    source: 'provider',
+    confidence: 'high',
+  }
+  if (isNotUndefined(usage.cacheReadTokens)) telemetry.cacheReadInputTokens = usage.cacheReadTokens
+  if (isNotUndefined(usage.cacheWriteTokens))
+    telemetry.cacheWriteInputTokens = usage.cacheWriteTokens
+  return telemetry
+}
+
+/**
+ * 运行完成时的结果。最近一次完成检查经过了领域验收才记「验证通过」：没配验收器时 Platform 对每次完成都报
+ * 未验证交付，不给每条回复挂「尚未验证」。目标在这次运行里改过（建立、完成、受阻、暂停），带上它现在的状态。
+ */
+export function conversationDone(input: {
+  verified: boolean
+  goal: Nullable<GoalState>
+  startedAt: number
+}): Extract<StreamStatePayload, { kind: 'done' }> {
+  const done: Extract<StreamStatePayload, { kind: 'done' }> = { kind: 'done' }
+  if (input.verified) done.verification = { status: 'passed' }
+  if (input.goal && input.goal.updatedAt >= input.startedAt) done.goalStatus = input.goal.status
+  return done
 }
 
 /** 按本次执行模式提供任务说明和回复语言，最后附上这一轮开始时的记忆索引。 */

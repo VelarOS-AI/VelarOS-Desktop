@@ -3,7 +3,7 @@ import type { VelarosSession } from '@velaros-ai/velaros'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead, RuntimeNoteRetention } from '@velaros-ai/velaros/contracts'
 import { ConversationRequestNotice } from '../../../shared/conversation/ConversationRequest'
-import { isNotUndefined, Log } from '@velaros-ai/core'
+import { isNotUndefined, isTrue, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { BrowserWindow } from 'electron'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
@@ -37,10 +37,12 @@ import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import {
   buildHostInstructions,
   contextUsageFromProvider,
+  conversationDone,
   stalledMessage,
   terminalStatusMessage,
   throttledMessage,
   toConversationInput,
+  usageTelemetryFromProvider,
 } from '../../domain/rules/ConversationRules'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
@@ -458,6 +460,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     accept: () => void
   ): Promise<void> {
     const signal = run.controller.signal
+    const startedAt = Date.now()
     const sink = this.options.stream(window, request.sessionId, (error) =>
       run.controller.abort(error)
     )
@@ -501,6 +504,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     )
     let admitted = false
     let failure: unknown
+    let goal: Nullable<GoalState> = null
     try {
       // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
@@ -623,6 +627,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       } catch (error) {
         failure ??= AppError.from(error)
       }
+      // 这次运行改过的目标，完成时带上它现在的状态；读不到不影响收尾
+      try {
+        goal = toNullable(await run.handle?.session.getGoal())
+      } catch (error) {
+        Log.tag('ConversationRuntime').warn('收尾时读不到目标', {
+          error,
+          sessionId: request.sessionId,
+        })
+      }
       try {
         await run.handle?.close()
       } catch (error) {
@@ -663,7 +676,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         message: '运行已停止。',
         executionId: request.sessionId,
       })
-    else if (run.presentation?.status === 'completed') sink.handleExecutionState({ kind: 'done' })
+    else if (run.presentation?.status === 'completed')
+      sink.handleExecutionState(
+        conversationDone({ verified: isTrue(run.verified), goal, startedAt })
+      )
     else {
       const notice = run.presentation?.notice
       sink.handleExecutionState({
@@ -782,19 +798,17 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             teamPhase: event.status === 'thinking' ? 'researching' : 'executing',
           })
         break
+      case 'verification':
+        run.verified = event.completed && event.verified
+        break
       case 'usage':
-        sink.handleExecutionState({
-          kind: 'usage-telemetry',
-          timestamp: Date.now(),
-          turn: run.presentation?.turn ?? 0,
-          model: run.modelId ?? '',
-          inputTokens: event.inputTokens,
-          outputTokens: event.outputTokens,
-          totalTokens: event.inputTokens + event.outputTokens,
-          reasoningTokens: null,
-          source: 'provider',
-          confidence: 'high',
-        })
+        sink.handleExecutionState(
+          usageTelemetryFromProvider(event, {
+            turn: run.presentation?.turn ?? 0,
+            model: run.modelId ?? '',
+            timestamp: Date.now(),
+          })
+        )
         if (run.modelLimits)
           sink.handleExecutionState(
             contextUsageFromProvider({

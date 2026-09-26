@@ -61,7 +61,7 @@ test(
         `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { role: 'assistant', content: text }, finish_reason: null }] })}\n\n`
       )
       res.write(
-        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 20, total_tokens: 1020 } })}\n\n`
+        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 20, total_tokens: 1020, prompt_tokens_details: { cached_tokens: 600 } } })}\n\n`
       )
       res.end('data: [DONE]\n\n')
     })
@@ -115,11 +115,10 @@ test(
           event.payload?.phase === 'accepted' && event.payload.text.includes('HTTP provider answer')
       )
     )
-    assert(
-      f.events.some(
-        (event) => event.payload?.kind === 'usage-telemetry' && event.payload.inputTokens === 1000
-      )
-    )
+    const telemetry = f.events.find((event) => event.payload?.kind === 'usage-telemetry')?.payload
+    assert.equal(telemetry?.inputTokens, 1000)
+    // 供应商报告的前缀缓存命中随用量带到界面，费用按缓存价算那一截
+    assert.equal(telemetry?.cacheReadInputTokens, 600)
     const usage = f.events.find((event) => event.payload?.kind === 'context-usage-estimate')?.payload
     assert.equal(usage?.source, 'provider-usage')
     assert.equal(usage?.estimatedTokens, 1000)
@@ -408,15 +407,16 @@ test(
     )
     const pending = await port.pending('confirmation')
     assert.equal(pending.available, true, JSON.stringify(f.events.slice(-5)))
-    await assert.rejects(port.approve({ confirmationId: 'stale', approved: true }), /过期/)
-    await port.approve({ confirmationId: pending.interaction.confirmationId, approved: true })
+    assert.equal(pending.interaction.cardKind, 'confirm')
+    await assert.rejects(port.answer('stale', { approved: true }), /过期/)
+    await port.answer(pending.interaction.confirmationId, { approved: true })
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done')
   }
 )
 
 test(
-  'a choice question becomes a form card and the card result reaches the script as chosen ids',
+  'a choice question becomes a choice card and the answer reaches the script as chosen ids',
   { timeout: 30000 },
   async (t) => {
     const f = await fixture(t, async function* (input, _signal, call) {
@@ -440,19 +440,15 @@ test(
       async () => (await port.pending('confirmation')).available || !(await port.status()).running
     )
     const pending = await port.pending('confirmation')
-    const [card] = pending.interaction.userActionCards
-    assert.equal(card.form.fields[0].type, 'radio')
-    assert.equal(card.actions[0].label, 'Submit')
+    assert.equal(pending.interaction.cardKind, 'choice')
+    assert.deepEqual(
+      pending.interaction.options.map((option) => option.id),
+      ['staging', 'production']
+    )
     assert.equal((await port.pending('input')).available, false)
     const awaiting = f.events.find((event) => event.payload?.kind === 'awaiting-confirmation')
-    assert.equal(awaiting.payload.userActionCards[0].id, card.id)
-    await port.approve({
-      confirmationId: pending.interaction.confirmationId,
-      approved: true,
-      userActionCardResults: [
-        { cardId: card.id, actionKind: 'submit_form', approved: true, values: { choices: 'staging' } },
-      ],
-    })
+    assert.equal(awaiting.payload.confirmationId, pending.interaction.confirmationId)
+    await port.answer(pending.interaction.confirmationId, { choices: ['staging'] })
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done')
   }
@@ -1325,6 +1321,12 @@ test('in goal mode a simple question finishes in one model request when the answ
   const f = await fixture(t, async function* (input) {
     const goal = JSON.parse(input.materials.find((m) => m.origin === 'runtime-view').text)
       .partitions.runtime.goal
+    // 目标完成之后的普通运行直接回答
+    if (goal?.status === 'complete') {
+      yield { type: 'text', text: done(input, '答案还是 2。') }
+      yield { type: 'finish', reason: 'stop' }
+      return
+    }
     assert.equal(goal?.status, 'active', 'the goal is visible in the first frame')
     yield { type: 'text', text: `答案是 2。\n${marker(input)} done("已回答 1+1 的结果")` }
     yield { type: 'finish', reason: 'stop' }
@@ -1339,6 +1341,17 @@ test('in goal mode a simple question finishes in one model request when the answ
   const goal = await f.runtime.getGoal('session')
   assert.equal(goal.status, 'complete')
   assert.equal(goal.reason, '已回答 1+1 的结果')
+  // 这次运行完成了目标，完成状态带着它：界面据此在回答后面给出目标完成摘要
+  const finished = f.events.findLast((event) => event.payload?.kind === 'done').payload
+  assert.equal(finished.goalStatus, 'complete')
+  assert.equal(finished.verification, undefined, 'no domain verifier, so no verification label')
+  // 目标已经完成，下一次普通运行不再带它
+  const next = f.runtime.resolve('session').submit({}, request(f.workspace, '再说一遍'))
+  await next.accepted
+  await next.completed
+  const again = f.events.findLast((event) => event.payload?.kind === 'done').payload
+  assert.notEqual(again, finished)
+  assert.equal(again.goalStatus, undefined)
 })
 
 test('a goal run the model ends without completing the goal says so instead of a bare failure', async (t) => {

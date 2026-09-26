@@ -196,6 +196,19 @@ test('判别联合将校验错误定位到对应分支字段', () => {
   assert.deepEqual(wrongKind.error?.issues[0]?.path, ['kind'], '判别不中的错误落在判别字段上')
 })
 
+test('完成状态带上的验证结果与目标状态逐字段校验', () => {
+  const done = { kind: 'done', verification: { status: 'passed' }, goalStatus: 'complete' }
+  assert.equal(StreamStateCheckedPayloadSchema.safeParse(done).success, true)
+  assert.equal(
+    StreamStateCheckedPayloadSchema.safeParse({ ...done, goalStatus: 'finished' }).success,
+    false
+  )
+  assert.equal(
+    StreamStateCheckedPayloadSchema.safeParse({ ...done, verification: { status: 'ok' } }).success,
+    false
+  )
+})
+
 test('输入消费回执保留输入身份，并拒绝缺失或错误的身份字段', () => {
   const event = { payload: StateSamples['input-applied'], type: 'state' }
   assert.deepEqual(ChatStreamEventSchema.parse(event), event)
