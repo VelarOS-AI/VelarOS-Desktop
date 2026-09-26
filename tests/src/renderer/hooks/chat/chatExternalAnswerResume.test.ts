@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
+import type {
+  ChatStreamEvent,
+  InteractionAnswer,
+  StreamAwaitingInputPayload,
+} from '@velaros/ipc/protocol'
+
+import { createChatStreamEventRouter } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingListen'
+import { useChatStreamingEventApplicators } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingEventApplicators'
+import { useChatStreamingFinalize } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingFinalize'
+import { useChatStreamingSessionRegistry } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingSessionRegistry'
+import { createDesktopChatStreamPacer } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
+import { getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
+import { getChatStreamConsumer } from '@hooks/chat/runtime/models/chatStreamingStore'
+import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import { createFolder, createSession } from '@hooks/chat/state/session/chatSessionFactories'
+import { applyStreamStateToSession } from '@hooks/chat/state/stream/chatStreamRuntimeState'
+import { ConversationInteractionNotice } from '@shared/conversation/ConversationInteraction'
+import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
+import { ConversationTextNotice } from '@shared/conversation/ConversationText'
+
+const RunId = 'run-1'
+const Question = '请告诉我一个数字。'
+const Answer = '你给的数字是 21，它乘以 2 是 42。'
+
+function card(status: 'pending' | 'answered', answer?: InteractionAnswer): ChatStreamEvent {
+  const payload = { id: 'ask-1', runId: RunId, kind: 'input', message: Question, status }
+  return {
+    type: 'notice',
+    kind: ConversationInteractionNotice,
+    payload: answer ? { ...payload, answer } : payload,
+  }
+}
+
+function script(status: 'running' | 'succeeded'): ChatStreamEvent {
+  return {
+    type: 'notice',
+    kind: ConversationScriptNotice,
+    payload: {
+      id: `conversation:script:${RunId}:turn-1:0`,
+      kind: 'execute',
+      runId: RunId,
+      turnId: 'turn-1',
+      status,
+      source: `await ask('${Question}')`,
+      sourceTruncated: false,
+      calls: [],
+      error: null,
+      durationMs: status === 'running' ? null : 12,
+    },
+  }
+}
+
+const answerText: ChatStreamEvent = {
+  type: 'notice',
+  kind: ConversationTextNotice,
+  payload: {
+    id: `conversation:${RunId}:turn-2`,
+    runId: RunId,
+    turnId: 'turn-2',
+    phase: 'accepted',
+    text: Answer,
+  },
+}
+
+const awaitingInputState: StreamAwaitingInputPayload = {
+  kind: 'awaiting-input',
+  executionId: RunId,
+  question: Question,
+}
+const awaitingInput: ChatStreamEvent = { type: 'state', payload: awaitingInputState }
+/** 主进程把 Platform 的 answer 事件投成 phase：回答不论从哪交，流里都先到这一条。 */
+const answered: ChatStreamEvent = {
+  type: 'state',
+  payload: { kind: 'phase', teamPhase: 'executing' },
+}
+
+/** 手动驱动的帧：一次跑完当前排上的回调。 */
+function frames() {
+  const queue: FrameRequestCallback[] = []
+  let time = 0
+  return {
+    timers: {
+      nextFrame: (callback: FrameRequestCallback) => {
+        queue.push(callback)
+        return {
+          cancel: () => {
+            const index = queue.indexOf(callback)
+            if (index >= 0) queue.splice(index, 1)
+            return index >= 0
+          },
+        }
+      },
+    },
+    drain: () => {
+      for (let frame = 0; frame < 2000 && queue.length > 0; frame++) {
+        time += 1000 / 60
+        for (const callback of queue.splice(0)) callback(time)
+      }
+      assert.equal(queue.length, 0, '起搏器应当在有限帧内吐完')
+    },
+  }
+}
+
+/** 真实的登记处、收尾、应用器、起搏器与入口分流接在一起，会话在跑、正被看着。 */
+function liveSession(sessionId: string) {
+  const session = createSession({ id: sessionId, folderId: `${sessionId}-folder` })
+  const folder = {
+    ...createFolder({ id: `${sessionId}-folder` }),
+    memberSessionIds: [sessionId],
+    activeMemberSessionId: sessionId,
+  }
+  setChatState({
+    folders: [folder],
+    sessions: [
+      {
+        ...session,
+        isStreaming: true,
+        runtime: { ...session.runtime, status: 'running', lastRunStartedAt: 1 },
+      },
+    ],
+    activeFolderId: folder.id,
+  })
+  getChatStreamConsumer(sessionId).prepareForStreamStart()
+  const clock = frames()
+  let route: Nullable<ReturnType<typeof createChatStreamEventRouter>> = null
+  function Capture() {
+    const registry = useChatStreamingSessionRegistry()
+    const finalize = useChatStreamingFinalize({ registry })
+    const { applicator, flushSessionCache } = useChatStreamingEventApplicators({
+      locale: 'zh-CN',
+      registry,
+      finalize,
+    })
+    const pacer = createDesktopChatStreamPacer({ applicator, registry }, { timers: clock.timers })
+    route = createChatStreamEventRouter({ registry, pacer, replayPendingLog: flushSessionCache })
+    return null
+  }
+  renderToString(createElement(Capture))
+  let sequence = 0
+  return {
+    receive(...events: ChatStreamEvent[]): void {
+      for (const event of events)
+        route!({ sourceSessionId: sessionId, event, sequence: ++sequence })
+      clock.drain()
+    },
+    session: (): ChatSession => getChatState().sessions.find((item) => item.id === sessionId)!,
+    streaming: (): boolean => getChatStreamConsumer(sessionId).isActive,
+  }
+}
+
+function blocks(session: ChatSession) {
+  return session.messages.flatMap((message) => message.blocks)
+}
+
+void test('an answer given outside the card resumes the live stream: the card, the script and the reply all land', () => {
+  const live = liveSession('external-answer')
+  live.receive(script('running'), card('pending'), awaitingInput)
+  assert.equal(live.session().runtime.status, 'awaiting-input')
+  assert.equal(live.streaming(), false, '等回答时流先停下，输入框交给回答')
+
+  // hooks 的 input 或别的窗口交了回答：渲染层没有经过卡片，只收到主进程接着推来的流
+  live.receive(answered, card('answered', { text: '21' }), script('succeeded'))
+  assert.equal(live.streaming(), true, '运行接着跑，流重新开了')
+  assert.equal(live.session().runtime.status, 'running')
+  assert.equal(live.session().isStreaming, true)
+  assert.equal(live.session().runtime.awaitingInputQuestion, null)
+
+  live.receive(answerText, { type: 'state', payload: { kind: 'done' } }, { type: 'end' })
+  const settled = live.session()
+  const shown = blocks(settled)
+  const askCard = shown.find((block) => block.type === 'interaction')
+  assert.equal(askCard?.type === 'interaction' && askCard.status, 'answered', '卡上写上了回答')
+  const scriptCard = shown.find((block) => block.type === 'script-execution')
+  assert.equal(scriptCard?.type === 'script-execution' && scriptCard.status, 'succeeded')
+  const reply = shown.find((block) => block.type === 'text')
+  assert.equal(reply?.type === 'text' && reply.text, Answer, '最后的回答显示出来了')
+  assert.equal(settled.runtime.status, 'completed')
+  assert.equal(settled.isStreaming, false)
+  assert.equal(live.streaming(), false)
+})
+
+void test('only a running state resumes a session that waits for an answer', () => {
+  const session = createSession({ id: 'waiting' })
+  const waiting = applyStreamStateToSession(
+    { ...session, isStreaming: true, runtime: { ...session.runtime, status: 'running' } },
+    awaitingInputState
+  ).session
+  assert.equal(waiting.runtime.status, 'awaiting-input')
+
+  const lateTurnEnd = applyStreamStateToSession(waiting, { kind: 'turn-end', turn: 1 })
+  assert.equal(lateTurnEnd.shouldResumeStreaming, undefined, '等回答前那一回合迟到的收尾不算回答')
+  assert.equal(lateTurnEnd.session.runtime.status, 'awaiting-input')
+
+  const resumed = applyStreamStateToSession(waiting, { kind: 'phase', teamPhase: 'executing' })
+  assert.equal(resumed.shouldResumeStreaming, true)
+  assert.equal(resumed.session.runtime.status, 'running')
+  assert.equal(resumed.session.isStreaming, true)
+  assert.equal(resumed.session.runtime.awaitingInputExecutionId, null)
+
+  const running = applyStreamStateToSession(resumed.session, {
+    kind: 'phase',
+    teamPhase: 'researching',
+  })
+  assert.equal(running.shouldResumeStreaming, undefined, '已经在跑的会话不再重新开流')
+})

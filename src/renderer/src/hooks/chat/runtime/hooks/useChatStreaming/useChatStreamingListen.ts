@@ -36,11 +36,7 @@ interface UseChatStreamingListenOptions {
 
 /**
  * 域：IPC 流事件的**入口分流器**——「这条事件属于哪种会话状态、该交给谁」的唯一判定点。
- * 它不改会话状态（那是应用器的事），也不排节奏（那是起搏器的事）。
- *
- * ## 入口顺序
- * 带序号的事件先经 {@link getChatStreamIngressOrder} 合流：实时事件与恢复快照按原始序号排好、
- * 去重后才往下分流；出现缺口时向主进程要一次快照补齐。
+ * 它不改会话状态（那是应用器的事），也不排节奏（那是起搏器的事）。React 与回归测试走同一条分流。
  *
  * ## 四种去向（分类判据，不是流程）
  *  1. **没有任何 surface 在看的会话** → 只入 consumer 的积压日志；直到终止事件到达才
@@ -48,26 +44,25 @@ interface UseChatStreamingListenOptions {
  *     不在此收尾，答案只会在用户下次切回该会话时才回放，headless / 后台 run 永久丢失；
  *     主进程恢复日志会一直保留未确认部分，后台收尾让权威会话快照及时落盘并确认回收。
  *  2. **等待用户交互的会话** → 按序直写（`applyCachedInOrder`）。此时没有流式节奏可言，直写才能让
- *     确认卡与其后的内容保持顺序。
+ *     确认卡与其后的内容保持顺序。回答交上后运行接着跑，应用器按那条状态重新开流（不管回答从哪来），
+ *     后面的事件回到去向 4。
  *  3. **已停但可恢复的会话**（断连后重新有事件）→ 先 `markSessionRecoveredStreaming` 把
  *     UI 拉回流式，再走直播路径；不可恢复则只吃掉序号不落状态。
  *  4. **前台活跃流** → 交起搏器帧队列。**起搏器是唯一的顺序与写入权威**——这一层禁止自行写会话。
  */
-export function useChatStreamingListen({
-  registry,
-  pacer,
-  applyStreamSnapshot,
-  replayPendingLog,
-}: UseChatStreamingListenOptions): void {
-  const {
+export function createChatStreamEventRouter({
+  registry: {
     isSessionActive,
     isSessionStreaming,
     isSessionAwaitingInteraction,
     markSessionRecoveredStreaming,
-  } = registry
-
-  const processStreamEvent = useMemoizedFn((envelope: ChatStreamEventEnvelope): void => {
-    const { sourceSessionId, event, sequence } = envelope
+  },
+  pacer,
+  replayPendingLog,
+}: Omit<UseChatStreamingListenOptions, 'applyStreamSnapshot'>): (
+  envelope: ChatStreamEventEnvelope
+) => void {
+  return ({ sourceSessionId, event, sequence }) => {
     const streamScopeId = sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
 
@@ -110,7 +105,23 @@ export function useChatStreamingListen({
     if (!consumer.acceptAppliedSequence(sequence)) return
 
     pacer.enqueueLiveEvent(streamScopeId, sequence ?? 0, event)
-  })
+  }
+}
+
+/**
+ * 把主进程推来的流事件接进 {@link createChatStreamEventRouter}。带序号的事件先经
+ * {@link getChatStreamIngressOrder} 合流：实时事件与恢复快照按原始序号排好、去重后才往下分流；
+ * 出现缺口时向主进程要一次快照补齐。
+ */
+export function useChatStreamingListen({
+  registry,
+  pacer,
+  applyStreamSnapshot,
+  replayPendingLog,
+}: UseChatStreamingListenOptions): void {
+  const processStreamEvent = useMemoizedFn(
+    createChatStreamEventRouter({ registry, pacer, replayPendingLog })
+  )
 
   // 旧版本留下的条目只会经恢复快照进入合流（实时通道不会再有）：不投影，只确认序号并推进游标。
   const skipRetiredItem = useMemoizedFn((sessionId: string, sequence: number): void => {

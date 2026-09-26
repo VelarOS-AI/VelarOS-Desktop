@@ -94,9 +94,11 @@ export class ChatStreamEventApplicator {
     }
 
     let shouldStop = false
+    let shouldResume = false
     this.context.updateSession(sessionId, (session) => {
       const result = applyStreamStateToSession(session, payload)
       shouldStop = !!result.shouldStopStreaming
+      shouldResume = !!result.shouldResumeStreaming
       return result.session
     })
 
@@ -104,6 +106,8 @@ export class ChatStreamEventApplicator {
       this.context.markSessionStreaming(sessionId, false)
       this.context.clearPendingStreamState(sessionId)
     }
+    // 等回答时停下的流在运行接着跑时重新开：回答不经卡片（hooks、别的入口）也一样
+    if (shouldResume) this.context.markSessionStreaming(sessionId, true)
   }
 
   private applyError(

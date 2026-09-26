@@ -2,6 +2,9 @@ import { isRunGuidanceMessage, type StreamStatePayload } from '@velaros/ipc/prot
 
 import type { ChatSession } from '@hooks/chat'
 
+import { isAwaitingInteractionRunStatus } from '../../runtime/models/chatRuntimeLifecycle'
+import { applyInteractionAnswerToSession } from '../session/chatExecutionActions'
+
 import { applyAwaitingConfirmationState, applyAwaitingInputState } from './chatStreamAwaitState'
 import { applyErrorState, applyStreamErrorToSession } from './chatStreamFailureState'
 import {
@@ -17,6 +20,13 @@ import {
 } from './chatStreamProgressState'
 import { type ChatStreamSessionUpdateResult } from './chatStreamRuntime.shared'
 import { withoutConversationPreviews } from './chatStreamConversationState'
+
+/** 说运行正在跑的状态：主进程把 Platform 的 answer 投成 phase，之后才有回合开始与重连。 */
+const RunningStateKinds: ReadonlySet<StreamStatePayload['kind']> = new Set([
+  'phase',
+  'turn-start',
+  'reconnecting',
+])
 
 function reduceStreamStateToSession(
   session: ChatSession,
@@ -65,7 +75,16 @@ function reduceStreamStateToSession(
 }
 
 export function applyStreamStateToSession(session: ChatSession, payload: StreamStatePayload): ChatStreamSessionUpdateResult {
-  const result = reduceStreamStateToSession(session, payload)
+  // 停在等回答的会话收到运行在跑的状态：回答已经交上了，不管是卡片、输入框、hooks 还是别的入口交的。
+  // 按卡上回答的同一个转换切回运行，再由应用器重新开流；只改运行态、流还停着，后面的卡片、脚本卡和
+  // 正文都会被当成已停会话的迟到输入丢掉。
+  const resumed =
+    isAwaitingInteractionRunStatus(session.runtime.status) && RunningStateKinds.has(payload.kind)
+  const result = reduceStreamStateToSession(
+    resumed ? applyInteractionAnswerToSession(session) : session,
+    payload
+  )
+  if (resumed) result.shouldResumeStreaming = true
   if (payload.kind === 'done' || payload.kind === 'aborted' || payload.kind === 'error') {
     result.session = { ...result.session, messages: withoutConversationPreviews(result.session.messages) }
   }

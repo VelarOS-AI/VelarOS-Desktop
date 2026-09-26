@@ -15,6 +15,8 @@ import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
 export interface ChatStreamSessionUpdateResult {
   session: ChatSession
   shouldStopStreaming?: boolean
+  /** 停在等回答的会话又跑起来了：应用器重新开流，后面的事件回到直播路径。 */
+  shouldResumeStreaming?: boolean
 }
 
 type TracePayload = Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'>
