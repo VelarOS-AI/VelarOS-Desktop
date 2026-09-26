@@ -21,6 +21,9 @@ import {
 import { fileOperations } from '@velaros-ai/velaros/files'
 import { VelarFilesModule } from '@velaros-ai/velaros/files/contracts'
 import { createLocalFilePort } from '@velaros-ai/velaros/files/local'
+import { imageOperations } from '@velaros-ai/velaros/images'
+import { VelarImagesModule } from '@velaros-ai/velaros/images/contracts'
+import { createLocalImagePort } from '@velaros-ai/velaros/images/local'
 import { projectCapabilityPorts } from '@velaros-ai/velaros/project'
 import { isBoolean, isNonBlankString, isPlainObject, isTrue } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -138,18 +141,29 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           })
         )
       }
-      // 系统会话读改本机文件走 velaros:files（保留编码与换行、整次能撤回）：`~` 展开到家目录，相对路径相对系统工作区。
+      // 系统会话读改本机文件走 velaros:files（保留编码与换行、整次能撤回），看图走 velaros:images（图跟在结果后面交给模型）：
+      // `~` 展开到家目录，相对路径相对系统工作区。项目会话的这两件由 Platform 在项目内核上挂（见下面的 project）。
       if (!root && shellRoot) {
-        const files = createLocalFilePort({
-          resolvePath: (path) =>
-            resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir())),
-        })
+        const resolvePath = (path: string) =>
+          resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
+        const files = createLocalFilePort({ resolvePath })
+        const images = createLocalImagePort({ resolvePath })
         modules.push(
           createCapabilityModule({
             surface: VelarFilesModule,
             implementation: fileOperations,
             instanceId: shellRoot,
             context: (call) => ({ abortSignal: call.signal, files }),
+          }),
+          createCapabilityModule({
+            surface: VelarImagesModule,
+            implementation: imageOperations,
+            instanceId: shellRoot,
+            context: (call) => ({
+              abortSignal: call.signal,
+              images,
+              attachImage: (image) => call.attach({ type: 'image-data', ...image }),
+            }),
           })
         )
       }
@@ -157,7 +171,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       if (browser) {
         // 登录墙门控一轮一份：同一个站点这一轮最多问一次，问过之后批准还是拒绝都不再拦。
         const gate = createBrowserLoginGate({
-          requestLoginCompletion: ({ message }) => decide(message, options.signal, LoginConfirmation),
+          requestLoginCompletion: ({ message }) =>
+            decide(message, options.signal, LoginConfirmation),
         })
         const mount = (call: OperationContext): BrowserOperationContext => ({
           abortSignal: call.signal,
@@ -190,6 +205,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       runtime = await createRuntime({
         runner: this.runner,
         workspace: root,
+        // 项目会话在同一个项目内核上另挂问代码（定义、引用、诊断）与看项目里的图；系统会话没有工作区，这一项不起作用。
+        project: { code: true, images: true },
         instructions: options.instructions,
         residentModules: ResidentModules,
         // 浏览器会话每帧带上当前页面，模型不用先查就知道用户把页面翻到了哪里。
