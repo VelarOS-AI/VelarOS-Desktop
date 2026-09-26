@@ -173,7 +173,12 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             surface: VelarOfficeModule,
             implementation: officeOperations,
             instanceId: shellRoot,
-            context: (call) => ({ abortSignal: call.signal, office }),
+            // 只读的预览与转 Markdown 经 recordEffect 记成没有效果，不算写入
+            context: (call) => ({
+              abortSignal: call.signal,
+              office,
+              recordEffect: call.recordEffect,
+            }),
           })
         )
         // 系统会话读改本机文件走 velaros:files（保留编码与换行、整次能撤回），看图走 velaros:images（图跟在结果后面交给模型）。
