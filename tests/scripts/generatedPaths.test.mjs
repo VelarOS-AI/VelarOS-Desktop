@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 
-import { GeneratedDirectories, resolveGeneratedPath } from '../../../scripts/generatedPaths.mjs'
+import { GeneratedDirectories, resolveGeneratedPath } from '../../scripts/generatedPaths.mjs'
 
-const repoRoot = resolve(import.meta.dirname, '../../..')
+const repoRoot = resolve(import.meta.dirname, '../..')
 
 test('keeps every repository-generated directory under three root groups', () => {
   assert.deepEqual(GeneratedDirectories, {

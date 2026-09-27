@@ -12,6 +12,7 @@
     "../tests/bun-sqlite.d.ts",
     "../tests/electronViteConfig.test.ts",
     "../tests/src/main/**/*.ts",
-    "../tests/scripts/**/*.ts"
+    "../tests/scripts/**/*.ts",
+    "../tests/packages/**/*.ts"
   ]
 }
