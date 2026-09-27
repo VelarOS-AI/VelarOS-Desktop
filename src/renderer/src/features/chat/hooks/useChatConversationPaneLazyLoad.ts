@@ -38,10 +38,7 @@ export function scheduleChatConversationPanePreload(): () => void {
   const timing = resolveChatConversationPanePreloadTiming()
   const runtime = globalThis as typeof globalThis & {
     cancelIdleCallback?: (handle: number) => void
-    requestIdleCallback?: (
-      callback: () => void,
-      options?: { timeout?: number }
-    ) => number
+    requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number
   }
 
   let cancelled = false
@@ -54,9 +51,12 @@ export function scheduleChatConversationPanePreload(): () => void {
     if (cancelled || loadedChatConversationPane || chatConversationPanePreload) return
 
     if (runtime.requestIdleCallback && runtime.cancelIdleCallback) {
-      const handle = runtime.requestIdleCallback(() => {
-        void preloadChatConversationPane()
-      }, { timeout: timing.idleTimeoutMs })
+      const handle = runtime.requestIdleCallback(
+        () => {
+          void preloadChatConversationPane()
+        },
+        { timeout: timing.idleTimeoutMs }
+      )
 
       idleCleanup = () => runtime.cancelIdleCallback?.(handle)
       return
@@ -104,15 +104,11 @@ export function scheduleChatConversationPanePreload(): () => void {
 export function useChatConversationPaneLazyLoad(
   enabled = true
 ): Nullable<ChatConversationPaneComponent> {
-  const [ChatConversationPaneComponent, setChatConversationPaneComponent] =
-    useState<Nullable<ChatConversationPaneComponent>>(() => loadedChatConversationPane)
+  const [ChatConversationPaneComponent, setChatConversationPaneComponent] = useState<
+    Nullable<ChatConversationPaneComponent>
+  >(() => loadedChatConversationPane)
 
-  const {
-    abandonInFlightRequests,
-    completeIfActive,
-    isActive,
-    start,
-  } = useMonotonicAsyncRequest()
+  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
 
   useEffect(() => {
     if (!enabled || ChatConversationPaneComponent) return

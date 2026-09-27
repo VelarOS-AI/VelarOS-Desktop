@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import {
-  readUserFacingErrorMessage,
-  userFacingError,
-} from '@shared/errors/UserFacingError'
+import { readUserFacingErrorMessage, userFacingError } from '@shared/errors/UserFacingError'
 
 import { translateAppErrorMessage } from '../../../src/renderer/src/i18n/core/errorMessage'
 
@@ -31,6 +28,9 @@ void describe('user-facing error localization', () => {
   })
 
   void test('falls back to the original message when no localized descriptor exists', () => {
-    assert.equal(translateAppErrorMessage('en-US', new Error('fallback message')), 'fallback message')
+    assert.equal(
+      translateAppErrorMessage('en-US', new Error('fallback message')),
+      'fallback message'
+    )
   })
 })

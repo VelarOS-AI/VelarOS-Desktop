@@ -26,7 +26,8 @@ function readJson(relativePath) {
 /** 按 extends 展开后的编译选项。 */
 function readCompilerOptions(relativePath) {
   const absolutePath = resolve(DesktopRoot, relativePath)
-  return ts.parseJsonConfigFileContent(readJson(relativePath), ts.sys, dirname(absolutePath)).options
+  return ts.parseJsonConfigFileContent(readJson(relativePath), ts.sys, dirname(absolutePath))
+    .options
 }
 
 // 共用选项的基底不是程序：带了文件就会被当成一个整仓程序跑起来。
@@ -50,7 +51,9 @@ const describeAliases = (configPath) =>
 const rootAliases = describeAliases('tsconfig.json').sort()
 assert.deepEqual(
   rootAliases,
-  [...new Set(TypecheckPartitions.flatMap((partition) => describeAliases(partition.config)))].sort(),
+  [
+    ...new Set(TypecheckPartitions.flatMap((partition) => describeAliases(partition.config))),
+  ].sort(),
   '根 tsconfig.json 的 paths 必须正好是各分区源码别名的并集'
 )
 assert.equal(

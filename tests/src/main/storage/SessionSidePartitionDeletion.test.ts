@@ -19,7 +19,10 @@ import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 
 import { ChatPayloadStore } from '../../../../src/main/application/state/ChatPayloadStore'
 import { ChatStateStore } from '../../../../src/main/application/state/ChatStateStore'
-import { createStoragePathService, type StoragePathServiceApi } from '../../../../src/main/infrastructure/storage/StoragePathService'
+import {
+  createStoragePathService,
+  type StoragePathServiceApi,
+} from '../../../../src/main/infrastructure/storage/StoragePathService'
 
 let storagePathService: StoragePathServiceApi
 
@@ -37,9 +40,7 @@ function assembleChatHistory() {
         storagePathService.getExecutionSpanLedgerPath(id),
         storagePathService.getPromptAuditLedgerPath(id),
       ],
-      sidePartitionDirectories: () => [
-        storagePathService.getExecutionSpanPartitionPath(),
-      ],
+      sidePartitionDirectories: () => [storagePathService.getExecutionSpanPartitionPath()],
     }),
     chatPayloadStore: new ChatPayloadStore({
       resolveArchivePath: (id) => storagePathService.getSessionArchivePath(id),

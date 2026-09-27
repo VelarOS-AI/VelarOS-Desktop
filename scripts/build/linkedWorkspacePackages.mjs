@@ -65,9 +65,8 @@ function installedVersionSatisfiesSpec(version, spec) {
   const normalizedSpec = spec.trim()
   if (/^(workspace:|file:|link:|github:|git\+)/.test(normalizedSpec)) return true
 
-  const operator = normalizedSpec.startsWith('^') || normalizedSpec.startsWith('~')
-    ? normalizedSpec[0]
-    : ''
+  const operator =
+    normalizedSpec.startsWith('^') || normalizedSpec.startsWith('~') ? normalizedSpec[0] : ''
   const minimum = parsePlainSemver(operator ? normalizedSpec.slice(1) : normalizedSpec)
   const installed = parsePlainSemver(version)
   if (!minimum || !installed) return version === normalizedSpec
@@ -93,7 +92,8 @@ function assertInstalledVelarosPackageVersions(desktopRoot) {
         const rootPackageRoot = resolve(desktopRoot, 'node_modules', name)
         const installedRoot = existsSync(localPackageRoot) ? localPackageRoot : rootPackageRoot
         const installed = existsSync(resolve(installedRoot, 'package.json'))
-          ? JSON.parse(readFileSync(resolve(realpathSync(installedRoot), 'package.json'), 'utf8')).version
+          ? JSON.parse(readFileSync(resolve(realpathSync(installedRoot), 'package.json'), 'utf8'))
+              .version
           : undefined
         if (
           typeof installed === 'string' &&
@@ -132,7 +132,9 @@ function linkedPackageExportsReady(entry) {
   try {
     const manifest = JSON.parse(readFileSync(resolve(entry.realRoot, 'package.json'), 'utf8'))
     const targets = [...new Set(collectExportTargets(manifest.exports))]
-    return targets.length > 0 && targets.every((target) => existsSync(resolve(entry.realRoot, target)))
+    return (
+      targets.length > 0 && targets.every((target) => existsSync(resolve(entry.realRoot, target)))
+    )
   } catch {
     return false
   }

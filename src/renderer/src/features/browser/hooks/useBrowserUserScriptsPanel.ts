@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { isPresent, optionalWhen, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserUserScriptOverview, BrowserUserScriptRecord } from '@velaros-ai/velaros/browser/contracts'
+import type {
+  BrowserUserScriptManageRequest,
+  BrowserUserScriptMutationResult,
+  BrowserUserScriptOverview,
+  BrowserUserScriptRecord,
+} from '@velaros-ai/velaros/browser/contracts'
 
 import { rendererIpc } from '@/ipc'
 

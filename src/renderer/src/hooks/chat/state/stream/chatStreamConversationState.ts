@@ -244,7 +244,11 @@ function applyConversationAgentToSession(session: ChatSession, payload: unknown)
     activationId: payload.id,
     taskId: null,
     nodeId: null,
-    title: payload.task.split('\n').find((line) => line.trim())?.trim() ?? '',
+    title:
+      payload.task
+        .split('\n')
+        .find((line) => line.trim())
+        ?.trim() ?? '',
     agentName: null,
     roleId: null,
     phase: null,
@@ -316,7 +320,9 @@ function applyConversationRunChangesToSession(session: ChatSession, payload: unk
     return session
   return {
     ...session,
-    messages: session.messages.map((item, index) => (index === last ? { ...item, runChanges } : item)),
+    messages: session.messages.map((item, index) =>
+      index === last ? { ...item, runChanges } : item
+    ),
     updatedAt: Date.now(),
   }
 }

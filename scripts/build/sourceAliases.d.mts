@@ -7,4 +7,6 @@ export interface SourceAlias {
 }
 
 export function readSourceAliases(tsconfigPath: string): SourceAlias[]
-export function toViteAliases(aliases: readonly SourceAlias[]): Array<{ find: RegExp; replacement: string }>
+export function toViteAliases(
+  aliases: readonly SourceAlias[]
+): Array<{ find: RegExp; replacement: string }>

@@ -75,10 +75,7 @@ async function createFixture() {
   const repositoryRoot = await mkdtemp(join(tmpdir(), 'velaros-sibling-boundary-'))
   temporaryDirectories.push(repositoryRoot)
 
-  const tailwindEntry = join(
-    repositoryRoot,
-    'src/renderer/src/styles/entry/tailwind.css'
-  )
+  const tailwindEntry = join(repositoryRoot, 'src/renderer/src/styles/entry/tailwind.css')
   const uiManifest = join(repositoryRoot, 'node_modules/@velaros-ai/ui/package.json')
   await Promise.all([
     mkdir(join(repositoryRoot, 'apps'), { recursive: true }),

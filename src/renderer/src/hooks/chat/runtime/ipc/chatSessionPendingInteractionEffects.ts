@@ -3,7 +3,7 @@ import type {
   ExecutionPendingInteractionSnapshot,
 } from '@velaros/ipc/protocol'
 
-import { Log,toNullable } from '@velaros-ai/core'
+import { Log, toNullable } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
 import { rendererIpc } from '@/ipc'
@@ -26,7 +26,11 @@ async function readPendingInteractionFromMain(
     )
     return result.available ? toNullable(result.interaction) : null
   } catch (error) {
-    Log.tag('chat-persistence').warn('查询主进程等待交互状态失败，按不可用处理', { error, sessionId, kind })
+    Log.tag('chat-persistence').warn('查询主进程等待交互状态失败，按不可用处理', {
+      error,
+      sessionId,
+      kind,
+    })
     return null
   }
 }

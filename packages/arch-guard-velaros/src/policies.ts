@@ -124,18 +124,19 @@ const VelarosSinglePropertyConditionalSpreadRoots: readonly string[] = [
 ]
 
 /** 单条规则的文件级豁免与扫描面（键为公开包的 check id）。 */
-const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
-  'code-style/forbid-console': {
-    allowFiles: ['src/renderer/src/utils/debug/runtimeInspectionBuffer.ts'],
-  },
-  'code-style/require-chinese-comments': {
-    // 已显式产出的英文 i18n 字典不参与团队语言约束（公开 API JSDoc 由规则自身分档豁免）。
-    skipPatterns: ['/i18n/messages/en-US\\.ts$'],
-  },
-  'code-style/forbid-single-property-conditional-spread': {
-    runtimeRoots: VelarosSinglePropertyConditionalSpreadRoots,
-  },
-}
+const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
+  {
+    'code-style/forbid-console': {
+      allowFiles: ['src/renderer/src/utils/debug/runtimeInspectionBuffer.ts'],
+    },
+    'code-style/require-chinese-comments': {
+      // 已显式产出的英文 i18n 字典不参与团队语言约束（公开 API JSDoc 由规则自身分档豁免）。
+      skipPatterns: ['/i18n/messages/en-US\\.ts$'],
+    },
+    'code-style/forbid-single-property-conditional-spread': {
+      runtimeRoots: VelarosSinglePropertyConditionalSpreadRoots,
+    },
+  }
 
 export {
   VelarosAliases,

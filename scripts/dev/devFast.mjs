@@ -325,7 +325,6 @@ function createElectronChangeRoots(root) {
     addPathIdentity(changeRoots, resolvePackageRealRoot(packageRoot, 'dist'))
   }
 
-
   return [...changeRoots]
 }
 
@@ -345,7 +344,6 @@ function createElectronWatchRoots(root) {
     addPathIdentity(watchRoots, packageRoot)
     addPathIdentity(watchRoots, resolvePackageRealRoot(packageRoot))
   }
-
 
   return [...watchRoots]
 }
@@ -487,10 +485,7 @@ async function buildElectronEntrypoints(options) {
       format: 'esm',
       entryPoints: ['src/main/index.ts'],
       outfile: join(outDir, 'main/index.mjs'),
-      plugins: [
-        createAssetPlugin(outDir),
-        createModulePathPlugin(common, outDir),
-      ],
+      plugins: [createAssetPlugin(outDir), createModulePathPlugin(common, outDir)],
     }),
     esbuild({
       ...common,

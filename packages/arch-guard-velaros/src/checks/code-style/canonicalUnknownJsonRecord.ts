@@ -1,7 +1,14 @@
 import ts from 'typescript'
 
 import { type CheckReportSection, defineCheck } from '@velaros-ai/arch-guard'
-import { CodeStyleFixPhase, collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
+import {
+  CodeStyleFixPhase,
+  collectCodeStyleFiles,
+  getCachedSourceFile,
+  lineOf,
+  snippetOf,
+  walk,
+} from '@velaros-ai/arch-guard/checks/code-style'
 import type { FixContext } from '@velaros-ai/arch-guard/plugin'
 
 const CoreUnknownJsonRecordSpecifier = '@velaros-ai/core/utils/unknownJsonRecord'
@@ -231,7 +238,8 @@ function readDirectReadStringCall(
 ): { base: ts.Expression; key: string } | undefined {
   if (!ts.isCallExpression(expression) || !ts.isIdentifier(expression.expression)) return undefined
 
-  if (expression.expression.text !== 'readString' || expression.arguments.length < 2) return undefined
+  if (expression.expression.text !== 'readString' || expression.arguments.length < 2)
+    return undefined
 
   const base = expression.arguments[0]
   const key = expression.arguments[1]
@@ -255,7 +263,8 @@ function readReadStringIdentifierStarts(expression: ts.Expression): number[] {
 
 function flattenNullishOperands(expression: ts.Expression): ts.Expression[] {
   const unwrapped = stripParentheses(expression)
-  if (isNullishBinary(unwrapped)) return [...flattenNullishOperands(unwrapped.left), ...flattenNullishOperands(unwrapped.right)]
+  if (isNullishBinary(unwrapped))
+    return [...flattenNullishOperands(unwrapped.left), ...flattenNullishOperands(unwrapped.right)]
   return [unwrapped]
 }
 
@@ -394,7 +403,8 @@ function formatUnknownJsonImport(
 ): string {
   const importClause = importInfo.node.importClause
   const namedBindings = importClause?.namedBindings
-  if (!importClause || !namedBindings || !ts.isNamedImports(namedBindings)) return importInfo.node.getText(sourceFile)
+  if (!importClause || !namedBindings || !ts.isNamedImports(namedBindings))
+    return importInfo.node.getText(sourceFile)
 
   const moduleSpecifier = importInfo.node.moduleSpecifier.getText(sourceFile)
   const specifiers = namedBindings.elements
@@ -417,16 +427,19 @@ function formatUnknownJsonImport(
 }
 
 function readForbiddenBoundName(node: ts.Node): string | undefined {
-  if (ts.isFunctionDeclaration(node) && node.name && ts.isIdentifier(node.name)) return ForbiddenDuplicateHelperNames.has(node.name.text) ? node.name.text : undefined
+  if (ts.isFunctionDeclaration(node) && node.name && ts.isIdentifier(node.name))
+    return ForbiddenDuplicateHelperNames.has(node.name.text) ? node.name.text : undefined
 
-  if (ts.isMethodDeclaration(node) && node.name && ts.isIdentifier(node.name)) return ForbiddenDuplicateHelperNames.has(node.name.text) ? node.name.text : undefined
+  if (ts.isMethodDeclaration(node) && node.name && ts.isIdentifier(node.name))
+    return ForbiddenDuplicateHelperNames.has(node.name.text) ? node.name.text : undefined
 
   if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
     if (!ForbiddenDuplicateHelperNames.has(node.name.text)) return undefined
     if (
       node.initializer &&
       (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
-    ) return node.name.text
+    )
+      return node.name.text
   }
 
   return undefined

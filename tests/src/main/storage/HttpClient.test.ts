@@ -127,13 +127,15 @@ void test('HTTP failures preserve authentication handling and bounded text detai
   )
 })
 
-
 void test('a request cancelled before starting never invokes Fetch', async () => {
   const controller = new AbortController()
   const reason = new Error('application closed')
   controller.abort(reason)
   const http = createHttpClient(async () => assert.fail('cancelled request reached Fetch'))
-  await assert.rejects(http.requestJson({ url: 'https://cloud.example.com/cancelled', signal: controller.signal }), error => error === reason)
+  await assert.rejects(
+    http.requestJson({ url: 'https://cloud.example.com/cancelled', signal: controller.signal }),
+    (error) => error === reason
+  )
 })
 
 for (const status of [200, 401, 503]) {
@@ -142,17 +144,30 @@ for (const status of [200, 401, 503]) {
     const entered = Promise.withResolvers<void>()
     const reason = new Error('consent synchronization stopped')
     let aborted = false
-    const http = createHttpClient(async (_url, init) => new Response(new ReadableStream({
-      start(stream) {
-        init!.signal!.addEventListener('abort', () => {
-          aborted = true
-          stream.error(init!.signal!.reason)
-        }, { once: true })
-        entered.resolve()
-      },
-    }), { status }))
-    const request = http.requestJson({ url: 'https://cloud.example.com/stalled', signal: controller.signal })
-    const rejected = assert.rejects(request, error => error === reason)
+    const http = createHttpClient(
+      async (_url, init) =>
+        new Response(
+          new ReadableStream({
+            start(stream) {
+              init!.signal!.addEventListener(
+                'abort',
+                () => {
+                  aborted = true
+                  stream.error(init!.signal!.reason)
+                },
+                { once: true }
+              )
+              entered.resolve()
+            },
+          }),
+          { status }
+        )
+    )
+    const request = http.requestJson({
+      url: 'https://cloud.example.com/stalled',
+      signal: controller.signal,
+    })
+    const rejected = assert.rejects(request, (error) => error === reason)
     await entered.promise
     controller.abort(reason)
     await rejected

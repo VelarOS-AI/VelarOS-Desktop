@@ -25,7 +25,10 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
-import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import type {
+  BrowserPageZoomOptions,
+  BrowserViewportOptions,
+} from '@velaros-ai/velaros/browser/contracts'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@/hooks/generic'

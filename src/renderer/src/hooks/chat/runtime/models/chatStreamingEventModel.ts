@@ -1,8 +1,4 @@
-import type {
-  ChatStreamConsumer,
-  ChatStreamEvent,
-  ChatStreamSnapshot,
-} from '@velaros/ipc/protocol'
+import type { ChatStreamConsumer, ChatStreamEvent, ChatStreamSnapshot } from '@velaros/ipc/protocol'
 import { chatStreamProtocol } from '@velaros/ipc/protocol'
 
 // 域：流事件的**纯判定**（要不要丢 / 要不要恢复），不碰 session 状态。

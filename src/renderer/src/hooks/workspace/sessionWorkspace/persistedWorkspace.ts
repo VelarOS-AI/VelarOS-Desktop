@@ -20,7 +20,10 @@ import {
   toNullable,
 } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { BrowserNavigationHistoryEntry, BrowserNavigationHistoryRestore } from '@velaros-ai/velaros/browser/contracts'
+import type {
+  BrowserNavigationHistoryEntry,
+  BrowserNavigationHistoryRestore,
+} from '@velaros-ai/velaros/browser/contracts'
 
 import { createLocalStorageJsonStore } from '@/utils/storage'
 import {

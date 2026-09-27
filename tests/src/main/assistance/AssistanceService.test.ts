@@ -4,7 +4,10 @@ import { setImmediate as nextTick } from 'node:timers/promises'
 
 import { createModelRequestClient } from '@velaros-ai/model'
 
-import { AssistanceService, type AssistanceServiceOptions } from '../../../../src/main/application/services/AssistanceService'
+import {
+  AssistanceService,
+  type AssistanceServiceOptions,
+} from '../../../../src/main/application/services/AssistanceService'
 
 const request = {
   messageId: 'message',
@@ -62,10 +65,9 @@ void test('uses the configured auxiliary model at the low reasoning level with t
     assert.deepEqual(input.messages, [{ role: 'user', content: 'reasoning' }])
     return ' translated '
   }
-  assert.deepEqual(
-    await service.translateThinking({ ...request, model: 'ignored-selection' }),
-    { text: 'translated' }
-  )
+  assert.deepEqual(await service.translateThinking({ ...request, model: 'ignored-selection' }), {
+    text: 'translated',
+  })
   assert.deepEqual(selections, [
     {
       provider: 'openai',

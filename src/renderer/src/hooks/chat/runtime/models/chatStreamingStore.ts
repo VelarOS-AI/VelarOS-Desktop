@@ -55,7 +55,8 @@ function normalizeChatStreamingStore(candidate?: Partial<ChatStreamingStore>): C
 
   const nextStore: ChatStreamingStore = {
     ingressOrders: candidate.ingressOrders instanceof Map ? candidate.ingressOrders : new Map(),
-    projectionCheckpoints: candidate.projectionCheckpoints instanceof Map ? candidate.projectionCheckpoints : new Map(),
+    projectionCheckpoints:
+      candidate.projectionCheckpoints instanceof Map ? candidate.projectionCheckpoints : new Map(),
     streamConsumers:
       candidate.streamConsumers instanceof Map ? candidate.streamConsumers : new Map(),
     streamSessions: candidate.streamSessions instanceof Map ? candidate.streamSessions : new Map(),
@@ -83,10 +84,14 @@ export function getChatStreamIngressOrder(sessionId: string): ChatStreamIngressO
   return order
 }
 
-export function getChatStreamProjectionCheckpoint(sessionId: string): ChatStreamProjectionCheckpoint {
+export function getChatStreamProjectionCheckpoint(
+  sessionId: string
+): ChatStreamProjectionCheckpoint {
   let checkpoint = store.projectionCheckpoints.get(sessionId)
   if (!checkpoint) {
-    checkpoint = new ChatStreamProjectionCheckpoint(getChatState().sessions.find((session) => session.id === sessionId)?.streamRecoveryCheckpoint)
+    checkpoint = new ChatStreamProjectionCheckpoint(
+      getChatState().sessions.find((session) => session.id === sessionId)?.streamRecoveryCheckpoint
+    )
     store.projectionCheckpoints.set(sessionId, checkpoint)
   }
   return checkpoint
@@ -95,11 +100,19 @@ export function getChatStreamProjectionCheckpoint(sessionId: string): ChatStream
 /** 在真实投影步骤结束后更新游标；异步保存入口在当前 JS 步骤完成后取同一份最新会话。 */
 export function publishChatStreamProjectionCheckpoint(sessionId: string): void {
   const checkpoint = getChatStreamProjectionCheckpoint(sessionId).snapshot()
-  updateChatSession(sessionId, (session) => ({ ...session, streamRecoveryCheckpoint: checkpoint, streamRecoveryPendingState: store.streamSessions.has(sessionId) ? session.streamRecoveryPendingState : null }))
+  updateChatSession(sessionId, (session) => ({
+    ...session,
+    streamRecoveryCheckpoint: checkpoint,
+    streamRecoveryPendingState: store.streamSessions.has(sessionId)
+      ? session.streamRecoveryPendingState
+      : null,
+  }))
 }
 
 /** 保存快照时带上还没配齐的收尾信号，重启后按同一份状态收尾。 */
-export function captureChatStreamRecoveryPendingState(sessionId: string): Nullable<Record<string, unknown>> {
+export function captureChatStreamRecoveryPendingState(
+  sessionId: string
+): Nullable<Record<string, unknown>> {
   const pending = store.streamSessions.get(sessionId)
   return pending ? structuredClone({ ...pending }) : null
 }

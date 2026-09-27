@@ -20,7 +20,8 @@ export function subscribeDebugLogExternalStore(listener: () => void): () => void
 
 export function readStableDebugLogSnapshot(): DebugLogPanelRecord[] {
   const storeRevision = getDebugLogStoreRevision()
-  if (logSnapshotCache.current && logSnapshotCache.current.storeRevision === storeRevision) return logSnapshotCache.current.snapshot
+  if (logSnapshotCache.current && logSnapshotCache.current.storeRevision === storeRevision)
+    return logSnapshotCache.current.snapshot
 
   const snapshot = getDebugLogRecords()
   logSnapshotCache.current = {

@@ -52,11 +52,15 @@ function toPosix(filePath) {
  * `.claude` 下的 worktree 都不算——否则同一份代码在干净 clone 里和本机上判出两种结果。
  */
 function listRepositoryFiles(extensions, prefixes = ['']) {
-  const output = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-    cwd: ROOT_DIR,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  })
+  const output = execFileSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+    {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    }
+  )
   return output
     .split('\0')
     .filter(
@@ -64,7 +68,9 @@ function listRepositoryFiles(extensions, prefixes = ['']) {
         path &&
         extensions.has(extname(path)) &&
         prefixes.some((prefix) => path.startsWith(prefix)) &&
-        !path.split('/').some((segment) => segment.startsWith('.') || SkipDirectoryNames.has(segment))
+        !path
+          .split('/')
+          .some((segment) => segment.startsWith('.') || SkipDirectoryNames.has(segment))
     )
     .map((path) => resolve(ROOT_DIR, path))
     .filter((path) => existsSync(path))
@@ -134,7 +140,11 @@ function fixDeadExports(entries, scopePrefix) {
         let removedAny = false
 
         for (const entry of exportEntries) {
-          const publicName = entry.split(/\s+as\s+/u).at(-1)?.trim() ?? ''
+          const publicName =
+            entry
+              .split(/\s+as\s+/u)
+              .at(-1)
+              ?.trim() ?? ''
           if (pending.has(publicName)) {
             pending.delete(publicName)
             fixedNames += 1
@@ -200,7 +210,12 @@ function collectExportedNames(source) {
   let bracedMatch
   while ((bracedMatch = BracedExportPattern.exec(normalizedSource))) {
     for (const entry of bracedMatch[1].split(',')) {
-      const alias = entry.trim().split(/\s+as\s+/u).at(-1)?.trim() ?? ''
+      const alias =
+        entry
+          .trim()
+          .split(/\s+as\s+/u)
+          .at(-1)
+          ?.trim() ?? ''
       if (alias === 'default' || !/^[A-Za-z_$][\w$]*$/u.test(alias)) continue
       remember(alias, bracedMatch.index)
     }

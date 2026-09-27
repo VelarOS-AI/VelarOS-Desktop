@@ -506,9 +506,7 @@ describe('release candidate publisher', () => {
       manifestDirectory: manifests,
       sourceCommit: 'a'.repeat(40),
       signingOptions: {
-        privateKeyBase64: privateKey
-          .export({ format: 'der', type: 'pkcs8' })
-          .toString('base64'),
+        privateKeyBase64: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
         keyId: 'release-fixture',
       },
     })
@@ -960,10 +958,7 @@ describe('release candidate publisher', () => {
       sourceCommit: 'a'.repeat(40),
       deferCompletionManifest: true,
     })
-    assert.equal(
-      client.uploads.includes('candidate-desktop-v6.2.0-stable.json'),
-      false
-    )
+    assert.equal(client.uploads.includes('candidate-desktop-v6.2.0-stable.json'), false)
 
     const { privateKey } = generateKeyPairSync('ed25519')
     const upload = client.uploadAsset.bind(client)
@@ -978,18 +973,13 @@ describe('release candidate publisher', () => {
         manifestDirectory: manifests,
         sourceCommit: 'a'.repeat(40),
         signingOptions: {
-          privateKeyBase64: privateKey
-            .export({ format: 'der', type: 'pkcs8' })
-            .toString('base64'),
+          privateKeyBase64: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
           keyId: 'release-fixture',
         },
       }),
       /catalog upload failed/u
     )
-    assert.equal(
-      client.uploads.includes('candidate-desktop-v6.2.0-stable.json'),
-      false
-    )
+    assert.equal(client.uploads.includes('candidate-desktop-v6.2.0-stable.json'), false)
 
     client.uploadAsset = upload
     await publishCloudImportCatalog({
@@ -998,9 +988,7 @@ describe('release candidate publisher', () => {
       manifestDirectory: manifests,
       sourceCommit: 'a'.repeat(40),
       signingOptions: {
-        privateKeyBase64: privateKey
-          .export({ format: 'der', type: 'pkcs8' })
-          .toString('base64'),
+        privateKeyBase64: privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
         keyId: 'release-fixture',
       },
     })

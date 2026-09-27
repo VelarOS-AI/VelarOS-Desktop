@@ -17,7 +17,12 @@ const { createSessionAccess } = await import(
   pathToFileURL(path.join(root, 'src/main/application/runtime/SessionAccess.ts')).href
 )
 const servicePath = path.join(root, 'src/main/application/services/ChatService.ts')
-const source = ts.createSourceFile(servicePath, readFileSync(servicePath, 'utf8'), ts.ScriptTarget.Latest, true)
+const source = ts.createSourceFile(
+  servicePath,
+  readFileSync(servicePath, 'utf8'),
+  ts.ScriptTarget.Latest,
+  true
+)
 const service = source.statements.find(
   (node) => ts.isClassDeclaration(node) && node.name?.text === 'ChatService'
 )
@@ -31,7 +36,10 @@ const compiled = ts.transpileModule(`class ChatService { ${method.getText(source
 }).outputText
 // eslint-disable-next-line @typescript-eslint/no-implied-eval -- 把源码里的 handleSend 抽出来单独跑，只能现编译现求值
 const handleSend = new Function(
-  'AppError', 'isArray', 'toNullable', `${compiled}\nreturn ChatService.prototype.handleSend;`
+  'AppError',
+  'isArray',
+  'toNullable',
+  `${compiled}\nreturn ChatService.prototype.handleSend;`
 )(AppError, isArray, toNullable) as (
   this: unknown,
   win: unknown,
@@ -43,7 +51,10 @@ const handleSend = new Function(
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void
   let reject!: (error: unknown) => void
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no })
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes
+    reject = no
+  })
   return { promise, resolve, reject }
 }
 
@@ -79,8 +90,18 @@ function fixture() {
     log: { error: (...args: unknown[]) => errors.push(args) },
   }
   return {
-    access, authorization, accepted, completed, submitted, events,
-    errors, payload, folders, runtime, context, submissions: () => submissions,
+    access,
+    authorization,
+    accepted,
+    completed,
+    submitted,
+    events,
+    errors,
+    payload,
+    folders,
+    runtime,
+    context,
+    submissions: () => submissions,
   }
 }
 
@@ -94,14 +115,17 @@ void test('ChatService rejects a previous login lease after the folder lookup aw
     return f.folders
   }
   let confirmed = false
-  const sending = handleSend.call(f.context, {}, f.payload, f.authorization, () => { confirmed = true })
+  const sending = handleSend.call(f.context, {}, f.payload, f.authorization, () => {
+    confirmed = true
+  })
   await entered.promise
   f.access.setAuthenticated(false)
   f.access.setAuthenticated(true)
   // 新登录本身可用，但已跨过注销边界的本次请求不能被复活。
   assert.doesNotThrow(() => f.access.createLease().assertCurrent())
-  const rejected = assert.rejects(sending, (error: unknown) =>
-    error instanceof AppError && (error as { code: string }).code === 'AUTH'
+  const rejected = assert.rejects(
+    sending,
+    (error: unknown) => error instanceof AppError && (error as { code: string }).code === 'AUTH'
   )
   resume.resolve()
   await rejected
@@ -114,9 +138,13 @@ void test('ChatService preserves admission and completion receipts for the curre
   const f = fixture()
   let receipt: Promise<void> | undefined
   let returned = false
-  const sending = handleSend.call(f.context, {}, f.payload, f.authorization, (completed) => {
-    receipt = completed
-  }).then(() => { returned = true })
+  const sending = handleSend
+    .call(f.context, {}, f.payload, f.authorization, (completed) => {
+      receipt = completed
+    })
+    .then(() => {
+      returned = true
+    })
   await f.submitted.promise
   assert.equal(f.submissions(), 1)
   assert.equal(returned, false)
@@ -130,7 +158,9 @@ void test('ChatService preserves admission and completion receipts for the curre
   assert.equal(f.events.length, 1)
   assert.equal(f.events[0][0], 'chat.send.accepted')
   let executionFinished = false
-  const observing = (receipt as Promise<void> | undefined)!.then(() => { executionFinished = true })
+  const observing = (receipt as Promise<void> | undefined)!.then(() => {
+    executionFinished = true
+  })
   await Promise.resolve()
   assert.equal(executionFinished, false)
   f.completed.resolve()

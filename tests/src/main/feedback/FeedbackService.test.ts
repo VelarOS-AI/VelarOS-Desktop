@@ -4,7 +4,10 @@ import { test } from 'node:test'
 import type { CloudFeedbackSubmission } from '@velaros/ipc'
 import JSZip from 'jszip'
 
-import { FeedbackService, type FeedbackServiceOptions } from '../../../../src/main/application/services/FeedbackService'
+import {
+  FeedbackService,
+  type FeedbackServiceOptions,
+} from '../../../../src/main/application/services/FeedbackService'
 
 function createService(options: Partial<FeedbackServiceOptions> = {}) {
   return new FeedbackService({

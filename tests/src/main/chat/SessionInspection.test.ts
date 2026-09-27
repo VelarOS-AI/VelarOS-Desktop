@@ -7,7 +7,10 @@ import {
   ChatSessionStorageVersion,
 } from '@velaros/ipc'
 
-import { type SessionInspectionOptions,SessionInspectionService } from '@main/application/services/SessionInspectionService'
+import {
+  type SessionInspectionOptions,
+  SessionInspectionService,
+} from '@main/application/services/SessionInspectionService'
 
 function snapshot(
   folderId: string,
@@ -164,16 +167,29 @@ void test('malformed JSON is skipped in catalog and returned as a transcript par
 void test('catalog filters deleted registry members while preserving unsaved members and fresh selection', async () => {
   const f = fixture()
   f.options.loadFolderRegistry = async () => ({
-    version: 1, activeFolderId: 'folder', updatedAt: 5,
-    folders: [{
-      id: 'folder', title: 'Group', titleManuallyEdited: false,
-      isPinned: false, sidebarOrder: null, createdAt: 0, updatedAt: 5,
-      memberSessionIds: ['old', 'new', 'unsaved'], activeMemberSessionId: 'new',
-    }],
+    version: 1,
+    activeFolderId: 'folder',
+    updatedAt: 5,
+    folders: [
+      {
+        id: 'folder',
+        title: 'Group',
+        titleManuallyEdited: false,
+        isPinned: false,
+        sidebarOrder: null,
+        createdAt: 0,
+        updatedAt: 5,
+        memberSessionIds: ['old', 'new', 'unsaved'],
+        activeMemberSessionId: 'new',
+      },
+    ],
   })
   f.service.deleting('new')
   const catalog = await f.service.handleListHookSessions()
-  assert.deepEqual(catalog.folders[0]?.members.map((member) => member.sessionId), ['unsaved', 'old'])
+  assert.deepEqual(
+    catalog.folders[0]?.members.map((member) => member.sessionId),
+    ['unsaved', 'old']
+  )
   assert.equal(catalog.folders[0]?.activeMemberSessionId, 'unsaved')
   assert.equal(catalog.folders[0]?.members[0]?.messageCount, 0)
 })

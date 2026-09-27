@@ -16,10 +16,7 @@ function getLocalStorage(): Nullable<Storage> {
 }
 
 export function readSidebarRunIndicatorFeatureActivatedAt(now = Date.now()): number {
-  if (
-    isFiniteNumber(fallbackFeatureActivatedAt)
-  )
-    return fallbackFeatureActivatedAt
+  if (isFiniteNumber(fallbackFeatureActivatedAt)) return fallbackFeatureActivatedAt
 
   const storage = getLocalStorage()
   let storedValue: Nullable<string> = null
@@ -48,7 +45,9 @@ export function readSidebarRunIndicatorViewedKey(memberSessionId: string): Nulla
   if (fallbackValue) return fallbackValue
 
   try {
-    return getLocalStorage()?.getItem(`${ViewedIndicatorStorageKeyPrefix}${memberSessionId}`) ?? null
+    return (
+      getLocalStorage()?.getItem(`${ViewedIndicatorStorageKeyPrefix}${memberSessionId}`) ?? null
+    )
   } catch {
     // arch-guard:silent-catch-ok localStorage 读失败按未读过处理，进程内 Map 兜底
     return null
@@ -62,10 +61,7 @@ export function writeSidebarRunIndicatorViewedKey(
   fallbackViewedIndicatorKeys.set(memberSessionId, indicatorKey)
 
   try {
-    getLocalStorage()?.setItem(
-      `${ViewedIndicatorStorageKeyPrefix}${memberSessionId}`,
-      indicatorKey
-    )
+    getLocalStorage()?.setItem(`${ViewedIndicatorStorageKeyPrefix}${memberSessionId}`, indicatorKey)
   } catch {
     // arch-guard:silent-catch-ok localStorage 不可写时进程内 Map 仍保证本次使用期间不会重新出现。
   }

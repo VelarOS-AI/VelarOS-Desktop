@@ -7,12 +7,7 @@ function normalizeTourDisplayName(displayName?: string): string | undefined {
   return normalized || undefined
 }
 
-export function resolveTourWelcomeTitle(
-  t: TourTranslate,
-  displayName?: string
-): string {
+export function resolveTourWelcomeTitle(t: TourTranslate, displayName?: string): string {
   const normalized = normalizeTourDisplayName(displayName)
-  return normalized
-    ? t('tour.welcomeTitleNamed', { name: normalized })
-    : t('tour.welcomeTitle')
+  return normalized ? t('tour.welcomeTitleNamed', { name: normalized }) : t('tour.welcomeTitle')
 }

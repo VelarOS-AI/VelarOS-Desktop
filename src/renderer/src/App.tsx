@@ -25,7 +25,10 @@ import {
   isRootBoundSpace,
 } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { ProductAnalyticsNoticeDialog } from '@/components/settings/ProductAnalyticsNoticeDialog'
-import { RenderErrorBoundary, renderErrorSelfHealPort } from '@/components/shell/RenderErrorBoundary'
+import {
+  RenderErrorBoundary,
+  renderErrorSelfHealPort,
+} from '@/components/shell/RenderErrorBoundary'
 import { Sidebar } from '@/components/shell/Sidebar'
 import { TopBar } from '@/components/shell/TopBar'
 import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'

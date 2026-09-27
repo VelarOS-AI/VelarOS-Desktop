@@ -9,7 +9,10 @@ import { HookGuideCommands } from '../../adapters/hooks/HookGuideCommands'
 import { HookSessionCommands } from '../../adapters/hooks/HookSessionCommands'
 import { HookWindowCommands } from '../../adapters/hooks/HookWindowCommands'
 import type { PeerCoordinationApi } from '../../adapters/hooks/PeerCoordinationService'
-import { VelarHookCommandGateway, type VelarHookCommandGatewayApi } from '../../adapters/hooks/VelarHookCommandGateway'
+import {
+  VelarHookCommandGateway,
+  type VelarHookCommandGatewayApi,
+} from '../../adapters/hooks/VelarHookCommandGateway'
 import { type VelarHookGuideRelayApi } from '../../adapters/hooks/VelarHookGuideRelay'
 import { type VelarHookRuntimeApi } from '../../adapters/hooks/VelarHookRuntime'
 import { type HookTaskDeliveryApi } from '../../adapters/hooks/VelarHookTaskDeliveryRegistry'

@@ -4,10 +4,7 @@ import type {
   ChatSessionStateSaveSnapshot,
   ChatStartupSessionStateResponse,
 } from '@velaros/ipc'
-import type {
-  ChatFolderRegistrySnapshot,
-  ChatSessionPayloadSnapshot,
-} from '@velaros/ipc/protocol'
+import type { ChatFolderRegistrySnapshot, ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 
 import { isEmpty, Log } from '@velaros-ai/core'
 

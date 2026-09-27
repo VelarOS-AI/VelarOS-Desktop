@@ -9,31 +9,17 @@ export interface StreamPhasePayload {
 }
 
 export type ChatContextUsageAccountingSource =
-  | 'provider'
-  | 'provider-count'
-  | 'gateway-cost'
-  | 'local-estimate'
+  'provider' | 'provider-count' | 'gateway-cost' | 'local-estimate'
 
 export type ChatContextUsageAccountingConfidence = 'high' | 'medium' | 'low'
 
 export type ChatContextEvidenceKind =
-  | 'file-read'
-  | 'file-change'
-  | 'command-output'
-  | 'verification'
-  | 'artifact'
-  | 'generic'
+  'file-read' | 'file-change' | 'command-output' | 'verification' | 'artifact' | 'generic'
 
 export type ChatContextEvidenceImportance = 'pinned' | 'high' | 'medium' | 'low'
 export type ChatContextEvidenceFreshness = 'fresh' | 'stale' | 'unknown'
 export type ChatContextEvidenceLifecycle =
-  | 'active'
-  | 'pinned'
-  | 'consumed'
-  | 'verified'
-  | 'demoted'
-  | 'stale'
-  | 'reread-required'
+  'active' | 'pinned' | 'consumed' | 'verified' | 'demoted' | 'stale' | 'reread-required'
 
 export interface ChatContextEvidenceRecord {
   id: string
@@ -78,12 +64,7 @@ export interface StreamUsageTelemetryPayload {
 
 /** `provider-usage`：供应方报告的真实请求输入量；`provider-request-compiler` 只见于旧会话的落盘记录。 */
 export type StreamContextUsageEstimateSource = 'provider-request-compiler' | 'provider-usage'
-export type StreamContextUsagePressureKind =
-  | 'none'
-  | 'tokens'
-  | 'payload'
-  | 'tool-schema'
-  | 'mixed'
+export type StreamContextUsagePressureKind = 'none' | 'tokens' | 'payload' | 'tool-schema' | 'mixed'
 
 export interface StreamContextUsageZoneDiagnostic {
   zone: string

@@ -18,10 +18,7 @@ function createTimerScopeLifecycleState(): TimerScopeLifecycleState {
   }
 }
 
-function prepareTimerScopeRender(
-  state: TimerScopeLifecycleState,
-  name?: string
-): TimerScope {
+function prepareTimerScopeRender(state: TimerScopeLifecycleState, name?: string): TimerScope {
   if (!state.scope || state.scope.isDisposed) {
     state.scope = new TimerScope({ name })
   }
@@ -48,9 +45,5 @@ function markTimerScopeCommitted(
   }
 }
 
-export {
-  createTimerScopeLifecycleState,
-  markTimerScopeCommitted,
-  prepareTimerScopeRender,
-}
+export { createTimerScopeLifecycleState, markTimerScopeCommitted, prepareTimerScopeRender }
 export type { TimerScopeLifecycleState }

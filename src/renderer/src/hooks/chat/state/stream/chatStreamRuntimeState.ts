@@ -40,12 +40,20 @@ function reduceStreamStateToSession(
       return {
         session: {
           ...session,
-          messages: session.messages.map((message) => message.id === payload.inputId
-            ? { ...message, guidanceStatus: 'applied' } : message),
-          runtime: target ? session.runtime : {
-            ...session.runtime,
-            unmatchedAppliedInputIds: [...new Set([...(session.runtime.unmatchedAppliedInputIds ?? []), payload.inputId])],
-          },
+          messages: session.messages.map((message) =>
+            message.id === payload.inputId ? { ...message, guidanceStatus: 'applied' } : message
+          ),
+          runtime: target
+            ? session.runtime
+            : {
+                ...session.runtime,
+                unmatchedAppliedInputIds: [
+                  ...new Set([
+                    ...(session.runtime.unmatchedAppliedInputIds ?? []),
+                    payload.inputId,
+                  ]),
+                ],
+              },
         },
       }
     }
@@ -74,7 +82,10 @@ function reduceStreamStateToSession(
   }
 }
 
-export function applyStreamStateToSession(session: ChatSession, payload: StreamStatePayload): ChatStreamSessionUpdateResult {
+export function applyStreamStateToSession(
+  session: ChatSession,
+  payload: StreamStatePayload
+): ChatStreamSessionUpdateResult {
   // 停在等回答的会话收到运行在跑的状态：回答已经交上了，不管是卡片、输入框、hooks 还是别的入口交的。
   // 按卡上回答的同一个转换切回运行，再由应用器重新开流；只改运行态、流还停着，后面的卡片、脚本卡和
   // 正文都会被当成已停会话的迟到输入丢掉。
@@ -86,7 +97,10 @@ export function applyStreamStateToSession(session: ChatSession, payload: StreamS
   )
   if (resumed) result.shouldResumeStreaming = true
   if (payload.kind === 'done' || payload.kind === 'aborted' || payload.kind === 'error') {
-    result.session = { ...result.session, messages: withoutConversationPreviews(result.session.messages) }
+    result.session = {
+      ...result.session,
+      messages: withoutConversationPreviews(result.session.messages),
+    }
   }
   // 终态流帧可先于 worker 清理到达；停止中的可见终态由取消回执提交。
   if (session.runtime.status !== 'stopping') return result

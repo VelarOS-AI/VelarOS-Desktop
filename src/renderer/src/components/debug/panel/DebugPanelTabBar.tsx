@@ -59,8 +59,7 @@ export function DebugPanelTabBar({
     if (!container) return
 
     const handleWheel = (event: WheelEvent): void => {
-      const delta =
-        Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
       if (delta === 0) return
 
       event.preventDefault()
@@ -71,47 +70,53 @@ export function DebugPanelTabBar({
     return () => container.removeEventListener('wheel', handleWheel)
   }, [])
 
-  const handleScrollContainerMouseDown = useCallback((event: ReactMouseEvent<HTMLDivElement>): void => {
-    if (event.button !== 0) return
+  const handleScrollContainerMouseDown = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>): void => {
+      if (event.button !== 0) return
 
-    const container = scrollContainerRef.current
-    if (!container) return
+      const container = scrollContainerRef.current
+      if (!container) return
 
-    const startX = event.clientX
-    const startScrollLeft = container.scrollLeft
-    let isDragging = false
+      const startX = event.clientX
+      const startScrollLeft = container.scrollLeft
+      let isDragging = false
 
-    const handleMouseMove = (moveEvent: globalThis.MouseEvent): void => {
-      const deltaX = moveEvent.clientX - startX
-      if (!isDragging && Math.abs(deltaX) >= DRAG_SCROLL_THRESHOLD_PX) {
-        isDragging = true
-        setIsDragScrolling(true)
+      const handleMouseMove = (moveEvent: globalThis.MouseEvent): void => {
+        const deltaX = moveEvent.clientX - startX
+        if (!isDragging && Math.abs(deltaX) >= DRAG_SCROLL_THRESHOLD_PX) {
+          isDragging = true
+          setIsDragScrolling(true)
+        }
+        if (!isDragging) return
+
+        moveEvent.preventDefault()
+        container.scrollLeft = startScrollLeft - deltaX
       }
-      if (!isDragging) return
 
-      moveEvent.preventDefault()
-      container.scrollLeft = startScrollLeft - deltaX
-    }
-
-    const endDrag = (): void => {
-      window.removeEventListener('mousemove', handleMouseMove)
-      window.removeEventListener('mouseup', endDrag)
-      activeDragEndRef.current = null
-      setIsDragScrolling(false)
-      if (isDragging) {
-        suppressNextClickAfterDrag()
+      const endDrag = (): void => {
+        window.removeEventListener('mousemove', handleMouseMove)
+        window.removeEventListener('mouseup', endDrag)
+        activeDragEndRef.current = null
+        setIsDragScrolling(false)
+        if (isDragging) {
+          suppressNextClickAfterDrag()
+        }
       }
-    }
 
-    activeDragEndRef.current = endDrag
-    window.addEventListener('mousemove', handleMouseMove)
-    window.addEventListener('mouseup', endDrag)
-  }, [])
+      activeDragEndRef.current = endDrag
+      window.addEventListener('mousemove', handleMouseMove)
+      window.addEventListener('mouseup', endDrag)
+    },
+    []
+  )
 
-  const handleScrollContainerMouseLeave = useCallback((event: ReactMouseEvent<HTMLDivElement>): void => {
-    if (event.buttons !== 0) return
-    activeDragEndRef.current?.()
-  }, [])
+  const handleScrollContainerMouseLeave = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>): void => {
+      if (event.buttons !== 0) return
+      activeDragEndRef.current?.()
+    },
+    []
+  )
 
   return (
     <div className={styles.tabBar} role="tablist" aria-label={t('debug.tabBarAriaLabel')}>

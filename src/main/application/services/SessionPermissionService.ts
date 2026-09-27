@@ -3,7 +3,10 @@ import type electron from 'electron'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { readPermissionDetailString, WebviewPermissionCheckAllowList } from '../../domain/rules/PermissionsRules'
+import {
+  readPermissionDetailString,
+  WebviewPermissionCheckAllowList,
+} from '../../domain/rules/PermissionsRules'
 
 export type SessionPermissionRequestHandler = NonNullable<
   Parameters<electron.Session['setPermissionRequestHandler']>[0]
@@ -39,7 +42,10 @@ interface SessionPermissions {
 export interface SessionPermissionServiceApi {
   installRendererSession(session: PermissionSession): void
   installBrowserSession(session: PermissionSession): void
-  registerBrowserHandler(session: PermissionSession, handler: SessionPermissionRequestHandler): () => void
+  registerBrowserHandler(
+    session: PermissionSession,
+    handler: SessionPermissionRequestHandler
+  ): () => void
   dispose(): void
 }
 
@@ -138,12 +144,14 @@ export class SessionPermissionService implements SessionPermissionServiceApi {
         registration.pending.add(settle)
         registration.handler(contents, permission, settle, details)
       } else {
-        settle(this.options.admitRendererPermission({
-          permission,
-          requestingUrl: readPermissionDetailString(details, 'requestingUrl'),
-          embeddingOrigin: readPermissionDetailString(details, 'embeddingOrigin'),
-          url: this.readContentsUrl(contents),
-        }))
+        settle(
+          this.options.admitRendererPermission({
+            permission,
+            requestingUrl: readPermissionDetailString(details, 'requestingUrl'),
+            embeddingOrigin: readPermissionDetailString(details, 'embeddingOrigin'),
+            url: this.readContentsUrl(contents),
+          })
+        )
       }
     } catch (error) {
       this.log.warn('Session permission request failed', { error, permission })

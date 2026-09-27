@@ -1,7 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import { FolderOpenIcon, PlusIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
-import { isBlank,Log } from '@velaros-ai/core'
+import { isBlank, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'

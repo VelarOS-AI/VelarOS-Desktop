@@ -8,8 +8,14 @@ import { describe, test } from 'node:test'
 import { IpcChannel } from '@velaros/ipc'
 
 import { validateIpcRequestArgs } from '../../../../src/main/adapters/ipc/requestSchemas'
-import { assertTrustedIpcSender, isHighRiskRendererIpcChannel } from '../../../../src/main/adapters/ipc/senderPolicy'
-import { HighRiskRendererIpcChannels, SenderTrustExemptRendererIpcChannels } from '../../../../src/main/adapters/ipc/senderPolicy'
+import {
+  assertTrustedIpcSender,
+  isHighRiskRendererIpcChannel,
+} from '../../../../src/main/adapters/ipc/senderPolicy'
+import {
+  HighRiskRendererIpcChannels,
+  SenderTrustExemptRendererIpcChannels,
+} from '../../../../src/main/adapters/ipc/senderPolicy'
 
 const DevOrigin = 'http://localhost:5173'
 const TrustedOrigins = [DevOrigin] as const
@@ -145,20 +151,45 @@ void describe('IPC 通道安全等级名单的防腐', () => {
     const request = {
       sessionId: 'session-a',
       hookSubmission: { commandId: 'command-a', deliveryId: 'delivery-a' },
-      message: { role: 'user' as const, messageId: 'command-a', textBlocks: ['Run this task'], toolCalls: [] },
+      message: {
+        role: 'user' as const,
+        messageId: 'command-a',
+        textBlocks: ['Run this task'],
+        toolCalls: [],
+      },
     }
     assert.deepEqual(validateIpcRequestArgs(IpcChannel.Chat_Send, [request]), [request])
-    assert.throws(() => validateIpcRequestArgs(IpcChannel.Chat_Send, [{
-      ...request,
-      message: { ...request.message, textBlocks: [' '] },
-    }]), /Invalid IPC request payload/u)
-    assert.throws(() => validateIpcRequestArgs(IpcChannel.Chat_Send, [{
-      ...request,
-      message: { ...request.message, messageId: 'another-command' },
-    }]), /Invalid IPC request payload/u)
-    assert.throws(() => validateIpcRequestArgs(IpcChannel.Chat_HookTaskFailed, [{
-      commandId: 'command-a', deliveryId: '', error: 'preparation failed',
-    }]), /Invalid IPC request payload/u)
+    assert.throws(
+      () =>
+        validateIpcRequestArgs(IpcChannel.Chat_Send, [
+          {
+            ...request,
+            message: { ...request.message, textBlocks: [' '] },
+          },
+        ]),
+      /Invalid IPC request payload/u
+    )
+    assert.throws(
+      () =>
+        validateIpcRequestArgs(IpcChannel.Chat_Send, [
+          {
+            ...request,
+            message: { ...request.message, messageId: 'another-command' },
+          },
+        ]),
+      /Invalid IPC request payload/u
+    )
+    assert.throws(
+      () =>
+        validateIpcRequestArgs(IpcChannel.Chat_HookTaskFailed, [
+          {
+            commandId: 'command-a',
+            deliveryId: '',
+            error: 'preparation failed',
+          },
+        ]),
+      /Invalid IPC request payload/u
+    )
   })
 
   void test('官网页面入口只接受注册页与产品改进数据说明页', () => {

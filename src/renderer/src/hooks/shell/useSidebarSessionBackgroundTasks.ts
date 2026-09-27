@@ -52,22 +52,13 @@ export function useSidebarSessionBackgroundTasks(
 
       setRunningSessionIds(
         new Set(
-          result.ok
-            ? result.data.flatMap((task) => (task.sessionId ? [task.sessionId] : []))
-            : []
+          result.ok ? result.data.flatMap((task) => (task.sessionId ? [task.sessionId] : [])) : []
         )
       )
     } finally {
       completeIfActive(generation, () => {})
     }
-  }, [
-    abandonInFlightRequests,
-    completeIfActive,
-    enabled,
-    isActive,
-    normalizedSessionIds,
-    start,
-  ])
+  }, [abandonInFlightRequests, completeIfActive, enabled, isActive, normalizedSessionIds, start])
 
   useEffect(() => {
     void refresh()

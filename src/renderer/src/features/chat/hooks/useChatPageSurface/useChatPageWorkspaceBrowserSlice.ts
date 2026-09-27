@@ -21,8 +21,7 @@ import {
 
 export type UseChatPageWorkspaceBrowserSliceParams = UseChatPageWorkspaceSliceParams
 
-export interface UseChatPageWorkspaceBrowserSliceResult
-  extends UseChatPageWorkspaceSliceResult {
+export interface UseChatPageWorkspaceBrowserSliceResult extends UseChatPageWorkspaceSliceResult {
   browserSurface: ChatBrowserWorkspaceSurfaceModel
 }
 

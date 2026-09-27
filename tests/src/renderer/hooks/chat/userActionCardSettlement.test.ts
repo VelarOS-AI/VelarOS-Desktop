@@ -39,19 +39,10 @@ void describe('user action card settlement', () => {
 
   void test('a card whose deadline passed before this mount is never settled', () => {
     const mountedAt = 10_000
-    assert.equal(
-      shouldSettleCardTimeout({ createdAt: 1_000, timeoutMs: 5_000, mountedAt }),
-      false
-    )
-    assert.equal(
-      shouldSettleCardTimeout({ createdAt: 9_000, timeoutMs: 5_000, mountedAt }),
-      true
-    )
+    assert.equal(shouldSettleCardTimeout({ createdAt: 1_000, timeoutMs: 5_000, mountedAt }), false)
+    assert.equal(shouldSettleCardTimeout({ createdAt: 9_000, timeoutMs: 5_000, mountedAt }), true)
     // createdAt 缺席（无法判定历史与否）时按可结算处理，倒计时仍从挂载起算。
-    assert.equal(
-      shouldSettleCardTimeout({ createdAt: null, timeoutMs: 5_000, mountedAt }),
-      true
-    )
+    assert.equal(shouldSettleCardTimeout({ createdAt: null, timeoutMs: 5_000, mountedAt }), true)
   })
 
   void test('completed action key comes from the persisted resolution only', () => {
@@ -62,18 +53,12 @@ void describe('user action card settlement', () => {
 
     assert.equal(getCompletedActionKey(null, entries), null)
     assert.equal(
-      getCompletedActionKey(
-        { actionKind: 'reject', approved: false, settledAt: 1 },
-        entries
-      ),
+      getCompletedActionKey({ actionKind: 'reject', approved: false, settledAt: 1 }, entries),
       'reject-key'
     )
     // 结算记的动作在这张卡上不存在（卡被改过）时不硬猜。
     assert.equal(
-      getCompletedActionKey(
-        { actionKind: 'submit_form', approved: true, settledAt: 1 },
-        entries
-      ),
+      getCompletedActionKey({ actionKind: 'submit_form', approved: true, settledAt: 1 }, entries),
       null
     )
   })

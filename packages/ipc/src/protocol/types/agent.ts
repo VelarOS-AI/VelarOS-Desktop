@@ -30,5 +30,3 @@ export type ToolResultModelContentPart =
   | { type: 'text'; text: string }
   | { type: 'image-data'; data: string; mediaType: string }
   | { type: 'file-data'; data: string; mediaType: string; filename?: string }
-
-

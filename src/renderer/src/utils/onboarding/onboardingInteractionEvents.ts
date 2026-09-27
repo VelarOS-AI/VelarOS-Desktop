@@ -3,8 +3,7 @@ import { toNullable } from '@velaros-ai/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-export const OnboardingWorkspaceDemoSelectedEventName =
-  'velaros:onboarding-workspace-demo-selected'
+export const OnboardingWorkspaceDemoSelectedEventName = 'velaros:onboarding-workspace-demo-selected'
 const OnboardingProjectBoundEventName = 'velaros:onboarding-project-bound'
 export const OnboardingBrowserPageChoiceSelectedEventName =
   'velaros:onboarding-browser-page-choice-selected'
@@ -21,14 +20,12 @@ export const OnboardingCloseWorkspaceDockMenusEventName =
   'velaros:onboarding-close-workspace-dock-menus'
 export const OnboardingCloseSidebarSessionSearchEventName =
   'velaros:onboarding-close-sidebar-session-search'
-const OnboardingSidebarDemoFolderCreatedEventName =
-  'velaros:onboarding-sidebar-demo-folder-created'
+const OnboardingSidebarDemoFolderCreatedEventName = 'velaros:onboarding-sidebar-demo-folder-created'
 const OnboardingSidebarDemoFolderArchivedEventName =
   'velaros:onboarding-sidebar-demo-folder-archived'
 const OnboardingSidebarDemoFolderRestoredEventName =
   'velaros:onboarding-sidebar-demo-folder-restored'
-export const OnboardingSidebarPageSelectedEventName =
-  'velaros:onboarding-sidebar-page-selected'
+export const OnboardingSidebarPageSelectedEventName = 'velaros:onboarding-sidebar-page-selected'
 
 interface SidebarPageSelectedDetail {
   /** 页面注册表 id；Mod 页面同样通过这条事件进入按需教学。 */
@@ -129,4 +126,3 @@ export function dispatchOnboardingBrowserStartPageSubmitted(): void {
 export function dispatchOnboardingBrowserElementPickerFinished(): void {
   window.dispatchEvent(new CustomEvent(OnboardingBrowserElementPickerFinishedEventName))
 }
-

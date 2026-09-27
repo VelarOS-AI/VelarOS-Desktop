@@ -12,12 +12,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { python } from '@codemirror/lang-python'
 import type { Extension } from '@codemirror/state'
 
-const JsonBaseNames = new Set([
-  '.babelrc',
-  '.eslintrc',
-  '.prettierrc',
-  'tsconfig.json',
-])
+const JsonBaseNames = new Set(['.babelrc', '.eslintrc', '.prettierrc', 'tsconfig.json'])
 
 function fileExtension(fileName: string): string {
   const dotIndex = fileName.lastIndexOf('.')

@@ -1,6 +1,10 @@
 import { defineCheck } from '@velaros-ai/arch-guard/plugin'
 import { matchesAnyGlob } from '@velaros-ai/arch-guard/plugin'
-import { createAliasResolver, extractImports, type ImportAlias } from '@velaros-ai/arch-guard/plugin'
+import {
+  createAliasResolver,
+  extractImports,
+  type ImportAlias,
+} from '@velaros-ai/arch-guard/plugin'
 import { toRelativePosix } from '@velaros-ai/arch-guard/plugin'
 
 import { collectSourceFilesForCheck, readOption } from '../_helpers'
@@ -29,18 +33,8 @@ const layerBoundaries = defineCheck({
   tags: ['imports', 'boundaries'],
   defaultSeverity: 'error',
   run({ context, report }) {
-    const aliases = readOption<readonly ImportAlias[]>(
-      context,
-      'aliases',
-      [],
-      isImportAliasArray
-    )
-    const layers = readOption<Record<string, readonly string[]>>(
-      context,
-      'layers',
-      {},
-      isLayerMap
-    )
+    const aliases = readOption<readonly ImportAlias[]>(context, 'aliases', [], isImportAliasArray)
+    const layers = readOption<Record<string, readonly string[]>>(context, 'layers', {}, isLayerMap)
     const rules = readOption<Record<string, { cannotImport: readonly string[] }>>(
       context,
       'rules',
@@ -110,7 +104,9 @@ function expandLayerPatterns(
       result.add(pattern)
       continue
     }
-    const regex = new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`)
+    const regex = new RegExp(
+      `^${pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`
+    )
     for (const name of allLayerNames) {
       if (regex.test(name)) result.add(name)
     }

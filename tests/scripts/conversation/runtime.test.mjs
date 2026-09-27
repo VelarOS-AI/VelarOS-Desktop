@@ -123,7 +123,9 @@ test(
     assert.equal(telemetry?.inputTokens, 1000)
     // 供应商报告的前缀缓存命中随用量带到界面，费用按缓存价算那一截
     assert.equal(telemetry?.cacheReadInputTokens, 600)
-    const usage = f.events.find((event) => event.payload?.kind === 'context-usage-estimate')?.payload
+    const usage = f.events.find(
+      (event) => event.payload?.kind === 'context-usage-estimate'
+    )?.payload
     assert.equal(usage?.source, 'provider-usage')
     assert.equal(usage?.estimatedTokens, 1000)
     assert.equal(usage?.contextWindow, 128000)
@@ -736,9 +738,9 @@ test('Desktop shell delegates symlink and parent-directory boundaries to the Pla
         call <= 2
           ? execute(
               input,
-              `import {run} from 'velaros:shell';import {output} from 'velaros';output(await run({command:'printf escaped > boundary-proof.txt',cwd:${ 
-                JSON.stringify(call === 1 ? '../outside' : 'escape') 
-                }}));`
+              `import {run} from 'velaros:shell';import {output} from 'velaros';output(await run({command:'printf escaped > boundary-proof.txt',cwd:${JSON.stringify(
+                call === 1 ? '../outside' : 'escape'
+              )}}));`
             )
           : done(input),
     }
@@ -1013,7 +1015,10 @@ test('a browser session drives its page through velaros:browser and sees the pag
     .submit({}, { ...request(undefined, '随便聊聊'), sessionId: 'plain' })
   await plain.accepted
   await plain.completed
-  assert.equal(JSON.parse(f.frames.at(-1).materials[0].text).partitions.runtime.environment.browser, undefined)
+  assert.equal(
+    JSON.parse(f.frames.at(-1).materials[0].text).partitions.runtime.environment.browser,
+    undefined
+  )
 })
 
 test('every session can import velaros:web and velaros:sessions, and their calls reach the host ports', async (t) => {
@@ -1047,7 +1052,15 @@ test('every session can import velaros:web and velaros:sessions, and their calls
         list: async () => {
           hostCalls.push(`sessions.list:${sendRequest.sessionId}`)
           return [
-            { id: 'b1', workspace: 'browser', title: '网页办公', root: null, site: null, running: false, self: false },
+            {
+              id: 'b1',
+              workspace: 'browser',
+              title: '网页办公',
+              root: null,
+              site: null,
+              running: false,
+              self: false,
+            },
           ]
         },
         ask: async () => {
@@ -1059,7 +1072,9 @@ test('every session can import velaros:web and velaros:sessions, and their calls
       }),
     }
   )
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace, '看看同组会话，再搜一下天气'))
+  const run = f.runtime
+    .resolve('session')
+    .submit({}, request(f.workspace, '看看同组会话，再搜一下天气'))
   await run.accepted
   await run.completed
   assert.deepEqual(hostCalls, ['sessions.list:session', 'web.openPage'])
@@ -1068,7 +1083,10 @@ test('every session can import velaros:web and velaros:sessions, and their calls
     .flatMap((event) => event.payload.calls)
   assert(
     calls.some(
-      (call) => call.moduleId === 'velaros:sessions' && call.operation === 'list' && call.status === 'succeeded'
+      (call) =>
+        call.moduleId === 'velaros:sessions' &&
+        call.operation === 'list' &&
+        call.status === 'succeeded'
     ),
     JSON.stringify(calls)
   )
@@ -1126,8 +1144,8 @@ test('Desktop reads queued and retained input state from Platform archival ident
 })
 
 test('Desktop refreshes late receipts before close and preserves unknown effects on cancellation', async (t) => {
-  let final = false;
-    let closed = false
+  let final = false
+  let closed = false
   const observed = []
   const f = await fixture(t, async function* () {}, {
     open: async () => ({
@@ -1343,8 +1361,8 @@ test(
   'a send that arrives while notes are being read waits for the read; deletion and close wait too',
   { timeout: 30000 },
   async (t) => {
-    let entered = 0;
-      let release
+    let entered = 0
+    let release
     const f = await fixture(
       t,
       async function* (input) {
@@ -1418,19 +1436,23 @@ test('goal mode with a message longer than the objective limit still runs and cl
   assert(long.startsWith(goal.objective))
 })
 
-test('a run paused for making no progress tells the user how to continue', { timeout: 60000 }, async (t) => {
-  const f = await fixture(t, async function* (input) {
-    // 每轮交同一段脚本、同样的输出：没有进展，满 9 步后暂停
-    yield { type: 'text', text: execute(input, "import {output} from 'velaros';output(1);") }
-    yield { type: 'finish', reason: 'stop' }
-  })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace, '反复试'))
-  await run.accepted
-  await run.completed
-  const last = f.events.at(-1).payload
-  assert.equal(last.kind, 'aborted')
-  assert.match(last.message, /连续 \d+ 步没有进展，已暂停；回复任意内容/)
-})
+test(
+  'a run paused for making no progress tells the user how to continue',
+  { timeout: 60000 },
+  async (t) => {
+    const f = await fixture(t, async function* (input) {
+      // 每轮交同一段脚本、同样的输出：没有进展，满 9 步后暂停
+      yield { type: 'text', text: execute(input, "import {output} from 'velaros';output(1);") }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace, '反复试'))
+    await run.accepted
+    await run.completed
+    const last = f.events.at(-1).payload
+    assert.equal(last.kind, 'aborted')
+    assert.match(last.message, /连续 \d+ 步没有进展，已暂停；回复任意内容/)
+  }
+)
 
 test('in goal mode a simple question finishes in one model request when the answer carries its completion reason', async (t) => {
   const f = await fixture(t, async function* (input) {

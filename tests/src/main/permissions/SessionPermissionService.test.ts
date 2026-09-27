@@ -4,18 +4,16 @@ import { join, relative, resolve } from 'node:path'
 import { describe, test } from 'node:test'
 
 import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
-import { type PermissionSession, type SessionPermissionRequestHandler,SessionPermissionService } from '@main/application/services/SessionPermissionService'
+import {
+  type PermissionSession,
+  type SessionPermissionRequestHandler,
+  SessionPermissionService,
+} from '@main/application/services/SessionPermissionService'
 
 interface CapturedHandlers {
-  permissionRequest: Nullable<
-    Parameters<PermissionSession['setPermissionRequestHandler']>[0]
-  >
-  permissionCheck: Nullable<
-    Parameters<PermissionSession['setPermissionCheckHandler']>[0]
-  >
-  devicePermission: Nullable<
-    Parameters<PermissionSession['setDevicePermissionHandler']>[0]
-  >
+  permissionRequest: Nullable<Parameters<PermissionSession['setPermissionRequestHandler']>[0]>
+  permissionCheck: Nullable<Parameters<PermissionSession['setPermissionCheckHandler']>[0]>
+  devicePermission: Nullable<Parameters<PermissionSession['setDevicePermissionHandler']>[0]>
 }
 
 function installOnFakePartitions(): Map<string, CapturedHandlers> {
@@ -149,16 +147,25 @@ function fakeSession() {
   let request: SessionPermissionRequestHandler | null = null
   let installations = 0
   const sink: PermissionSession = {
-    setPermissionRequestHandler: (handler) => { request = handler; installations++ },
+    setPermissionRequestHandler: (handler) => {
+      request = handler
+      installations++
+    },
     setPermissionCheckHandler: () => undefined,
     setDevicePermissionHandler: () => undefined,
   }
   return {
     sink,
-    get installations() { return installations },
+    get installations() {
+      return installations
+    },
     request: (callback: (allowed: boolean) => void) => {
       assert.ok(request)
-      request(null!, 'media', callback, { requestingUrl: 'https://example.com', securityOrigin: 'https://example.com', isMainFrame: true })
+      request(null!, 'media', callback, {
+        requestingUrl: 'https://example.com',
+        securityOrigin: 'https://example.com',
+        isMainFrame: true,
+      })
     },
   }
 }
@@ -172,17 +179,19 @@ void test('isolates browser handlers by session and does not reinstall native ha
   service.installBrowserSession(first.sink)
   service.installBrowserSession(second.sink)
   service.installBrowserSession(first.sink)
-  const release = service.registerBrowserHandler(first.sink, (_contents, _permission, callback) => callback(true))
+  const release = service.registerBrowserHandler(first.sink, (_contents, _permission, callback) =>
+    callback(true)
+  )
   service.registerBrowserHandler(second.sink, (_contents, _permission, callback) => callback(false))
   const receipts: boolean[] = []
-  first.request(value => receipts.push(value))
-  second.request(value => receipts.push(value))
-  renderer.request(value => receipts.push(value))
+  first.request((value) => receipts.push(value))
+  second.request((value) => receipts.push(value))
+  renderer.request((value) => receipts.push(value))
   assert.deepEqual(receipts, [true, false, false])
   assert.equal(first.installations, 1)
   assert.equal(second.installations, 1)
   release()
-  first.request(value => receipts.push(value))
+  first.request((value) => receipts.push(value))
   assert.equal(receipts.at(-1), false)
 })
 
@@ -190,14 +199,16 @@ void test('replacement denies pending requests and an old release cannot remove 
   const service = new SessionPermissionService({ admitRendererPermission: () => false })
   const session = fakeSession()
   const pending: Array<(allowed: boolean) => void> = []
-  const handler: SessionPermissionRequestHandler = (_contents, _permission, callback) => { pending.push(callback) }
+  const handler: SessionPermissionRequestHandler = (_contents, _permission, callback) => {
+    pending.push(callback)
+  }
   const first = service.registerBrowserHandler(session.sink, handler)
   const receipts: boolean[] = []
-  session.request(value => receipts.push(value))
+  session.request((value) => receipts.push(value))
   const second = service.registerBrowserHandler(session.sink, handler)
   assert.deepEqual(receipts, [false])
   first()
-  session.request(value => receipts.push(value))
+  session.request((value) => receipts.push(value))
   pending[0]!(true)
   assert.deepEqual(receipts, [false])
   second()
@@ -213,32 +224,40 @@ void test('disposal settles all sessions once and leaves their native request ha
   const sessions = [fakeSession(), fakeSession()]
   const receipts: boolean[] = []
   for (const session of sessions) {
-    service.registerBrowserHandler(session.sink, (_contents, _permission, callback) => { pending.push(callback) })
-    session.request(value => receipts.push(value))
+    service.registerBrowserHandler(session.sink, (_contents, _permission, callback) => {
+      pending.push(callback)
+    })
+    session.request((value) => receipts.push(value))
   }
   service.dispose()
   service.dispose()
   assert.deepEqual(receipts, [false, false])
   for (const callback of pending) callback(true)
-  sessions[0]!.request(value => receipts.push(value))
+  sessions[0]!.request((value) => receipts.push(value))
   assert.deepEqual(receipts, [false, false, false])
   assert.throws(() => service.installBrowserSession(fakeSession().sink), /closed/)
 })
 
 void test('request failures and repeated settlements cannot leave requests pending or grant twice', () => {
-  const service = new SessionPermissionService({ admitRendererPermission: () => { throw new Error('policy failed') } })
+  const service = new SessionPermissionService({
+    admitRendererPermission: () => {
+      throw new Error('policy failed')
+    },
+  })
   const session = fakeSession()
   service.installRendererSession(session.sink)
   const receipts: boolean[] = []
-  session.request(value => receipts.push(value))
-  service.registerBrowserHandler(session.sink, () => { throw new Error('browser failed') })
-  session.request(value => receipts.push(value))
+  session.request((value) => receipts.push(value))
+  service.registerBrowserHandler(session.sink, () => {
+    throw new Error('browser failed')
+  })
+  session.request((value) => receipts.push(value))
   service.registerBrowserHandler(session.sink, (_contents, _permission, callback) => {
     callback(true)
     callback(false)
     throw new Error('failed after response')
   })
-  session.request(value => receipts.push(value))
+  session.request((value) => receipts.push(value))
   service.dispose()
   assert.deepEqual(receipts, [false, false, true])
 })

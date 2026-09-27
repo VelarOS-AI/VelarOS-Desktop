@@ -163,7 +163,8 @@ export function normalizeOpenRouterConfig(
 export function normalizeBrowserConfig(input: PersistedBrowserConfigInput): DesktopBrowserConfig {
   const searchEngine = input?.searchEngine
   return {
-    searchEngine: BrowserSearchEngineIds.find((id) => id === searchEngine) ?? DefaultBrowserConfig.searchEngine,
+    searchEngine:
+      BrowserSearchEngineIds.find((id) => id === searchEngine) ?? DefaultBrowserConfig.searchEngine,
   }
 }
 

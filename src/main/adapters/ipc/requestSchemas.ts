@@ -17,7 +17,13 @@ import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRule
 import { AccountIpcRequestArgSchemas } from './AccountRequestSchemas'
 import { ChatIpcRequestArgSchemas } from './ChatRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
-import { EmptyArgsSchema, optionalSingle, OptionalStringSchema, single, withSession } from './schemaPrimitives'
+import {
+  EmptyArgsSchema,
+  optionalSingle,
+  OptionalStringSchema,
+  single,
+  withSession,
+} from './schemaPrimitives'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
 import type { IpcRequestArgsSchema } from './types'
 

@@ -37,17 +37,19 @@ function printList() {
 function parseArgs(argv) {
   const [scriptName, ...scriptArgs] = argv
 
-  if (!scriptName || scriptName === '--help' || scriptName === '-h') return {
-    mode: 'help',
-    scriptArgs: [],
-    scriptName: null,
-  }
+  if (!scriptName || scriptName === '--help' || scriptName === '-h')
+    return {
+      mode: 'help',
+      scriptArgs: [],
+      scriptName: null,
+    }
 
-  if (scriptName === '--list') return {
-    mode: 'list',
-    scriptArgs: [],
-    scriptName: null,
-  }
+  if (scriptName === '--list')
+    return {
+      mode: 'list',
+      scriptArgs: [],
+      scriptName: null,
+    }
 
   return { mode: 'run', scriptArgs, scriptName }
 }

@@ -215,7 +215,8 @@ function skipTopLevelValue(source, index) {
     if (char === '(') parenDepth += 1
     if (char === ')') parenDepth -= 1
 
-    if (char === ',' && curlyDepth === 0 && bracketDepth === 0 && parenDepth === 0) return cursor + 1
+    if (char === ',' && curlyDepth === 0 && bracketDepth === 0 && parenDepth === 0)
+      return cursor + 1
 
     cursor += 1
   }
@@ -280,7 +281,8 @@ function isObjectAssemblyExcludedFile(file) {
 }
 
 function getTsPropertyNameText(name) {
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name)) return name.text
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name))
+    return name.text
 
   return null
 }
@@ -333,7 +335,8 @@ function classifyObjectAssemblyDomains(names) {
 function describeObjectAssemblyContainer(sourceFile, objectLiteral) {
   const parent = objectLiteral.parent
 
-  if (ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)) return `object "${parent.name.text}"`
+  if (ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name))
+    return `object "${parent.name.text}"`
 
   if (ts.isPropertyAssignment(parent)) {
     const propertyName = getTsPropertyNameText(parent.name)
@@ -465,9 +468,8 @@ function checkLargeTypedObjectAssembly(file, source, section) {
       if (!hasSpread && !isArrayItem) {
         const propertyNames = collectTsObjectPropertyNames(node)
         const classification = classifyObjectAssemblyDomains(propertyNames)
-        const classifiedRatio = propertyNames.length > 0
-          ? classification.classifiedCount / propertyNames.length
-          : 0
+        const classifiedRatio =
+          propertyNames.length > 0 ? classification.classifiedCount / propertyNames.length : 0
 
         if (
           propertyNames.length > LARGE_TYPED_OBJECT_ASSEMBLY_LIMIT &&
@@ -530,9 +532,7 @@ function checkRendererObjectAssembly(context, report) {
   const section = report.section('Renderer object assembly')
   const typedObjectSection = report.section('Typed object assembly')
   const sourceFiles = context.allTypeScriptFiles
-  const rendererFiles = sourceFiles.filter((file) =>
-    isInsideDirectory(file, RENDERER_ALIAS_DIR)
-  )
+  const rendererFiles = sourceFiles.filter((file) => isInsideDirectory(file, RENDERER_ALIAS_DIR))
 
   for (const file of sourceFiles) {
     const source = readFileSync(file, 'utf-8')

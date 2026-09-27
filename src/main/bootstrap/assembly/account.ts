@@ -17,8 +17,11 @@ import { CloudAccountTokenStore } from '../../application/state/CloudAccountToke
 import { CloudRoutingManifestStore } from '../../application/state/CloudRoutingManifestStore'
 import { SharedCloudAccountStore } from '../../application/state/SharedCloudAccountStore'
 import { prepareFeedbackSubmission } from '../../domain/rules/FeedbackEvidence'
-import { type CloudDeployment,type CloudMarket } from '../../domain/types/AccountTypes'
-import { describeThisDevice, readMachineIdentifier } from '../../infrastructure/native/AccountDevice'
+import { type CloudDeployment, type CloudMarket } from '../../domain/types/AccountTypes'
+import {
+  describeThisDevice,
+  readMachineIdentifier,
+} from '../../infrastructure/native/AccountDevice'
 import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
 
 import { assembleProductAnalyticsConsent, productAnalyticsMetrics } from './RendererIntegration'

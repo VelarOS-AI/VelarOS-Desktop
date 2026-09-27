@@ -5,7 +5,6 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const API_VERSION = '2022-11-28'
 const NATIVE_SOFTWARE_PLATFORMS = ['darwin-arm64', 'win32-x64', 'linux-x64']

@@ -23,7 +23,8 @@ export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflight
   const { currentSession } = useChat()
   const { validateProviderPreflight } = useProviderPreflightValidation()
 
-  const [preflightNotice, setPreflightNotice] = useState<UseChatPreflightReturn['preflightNotice']>()
+  const [preflightNotice, setPreflightNotice] =
+    useState<UseChatPreflightReturn['preflightNotice']>()
   const [preflightFocus, setPreflightFocus] = useState<'provider'>('provider')
   const [preflightNoticeKey, setPreflightNoticeKey] = useState(0)
 

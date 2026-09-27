@@ -22,7 +22,10 @@ import {
 import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
 import type { CloudOfflineRuntimeCache } from '@main/domain/types/AccountTypes'
 
-import type { HttpClientApi, JsonRequestOptions } from '../../../../src/main/infrastructure/network/HttpClient'
+import type {
+  HttpClientApi,
+  JsonRequestOptions,
+} from '../../../../src/main/infrastructure/network/HttpClient'
 
 const DeviceId = '11111111-1111-4111-8111-111111111111'
 const keys = generateKeyPairSync('ed25519')

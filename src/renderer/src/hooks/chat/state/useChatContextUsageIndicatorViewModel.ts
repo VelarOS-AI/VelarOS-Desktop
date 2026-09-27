@@ -50,8 +50,14 @@ export function useChatContextUsageIndicatorViewModel(
    */
   const percent = usage?.percent ?? 0
   const unknownMedia = usage?.mediaTokenCoverage === 'unknown'
-  const percentLabel = unknownMedia ? t('topBar.contextUsageMediaUnknown') : usage ? formatChatContextUsagePercent(percent) : ''
-  const usedTokenLabel = usage ? `${unknownMedia ? t('topBar.contextUsageTextEstimate') : ''}${formatRoundedKNumber(locale, usage.estimatedTokens)}` : ''
+  const percentLabel = unknownMedia
+    ? t('topBar.contextUsageMediaUnknown')
+    : usage
+      ? formatChatContextUsagePercent(percent)
+      : ''
+  const usedTokenLabel = usage
+    ? `${unknownMedia ? t('topBar.contextUsageTextEstimate') : ''}${formatRoundedKNumber(locale, usage.estimatedTokens)}`
+    : ''
   const totalTokenLabel = usage ? formatRoundedKNumber(locale, usage.usableContextWindow) : ''
   const progressStyle = {
     '--usage-progress': usage && !unknownMedia ? formatChatContextUsageRingProgress(percent) : '0%',

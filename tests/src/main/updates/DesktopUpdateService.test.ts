@@ -14,7 +14,10 @@ import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater
 import type { SoftwareReleaseSource } from '../../../../src/main/application/services/DesktopUpdateService'
 import { DesktopUpdateService } from '../../../../src/main/application/services/DesktopUpdateService'
 import { ReleaseFeedServer } from '../../../../src/main/application/services/ReleaseFeedServer'
-import type { CurrentSoftwareReleaseArtifact, ResolvedSoftwareReleaseCatalog } from '../../../../src/main/domain/types/UpdatesTypes'
+import type {
+  CurrentSoftwareReleaseArtifact,
+  ResolvedSoftwareReleaseCatalog,
+} from '../../../../src/main/domain/types/UpdatesTypes'
 
 class FakeUpdater extends EventEmitter {
   public autoDownload = true

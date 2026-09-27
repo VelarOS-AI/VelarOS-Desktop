@@ -5,7 +5,10 @@ import type { CloudFeedbackSubmission } from '@velaros/ipc'
 import { stringifyPretty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { createFeedbackEvidencePackage, sanitizeFeedbackSensitiveText } from '../../domain/rules/FeedbackEvidence'
+import {
+  createFeedbackEvidencePackage,
+  sanitizeFeedbackSensitiveText,
+} from '../../domain/rules/FeedbackEvidence'
 import type {
   FeedbackEnvironment,
   FeedbackEvidenceTextEntry,

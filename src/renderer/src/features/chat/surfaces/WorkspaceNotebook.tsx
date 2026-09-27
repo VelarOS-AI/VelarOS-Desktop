@@ -183,9 +183,7 @@ export function WorkspaceNotebook({ sessionId }: { sessionId: string }): ReactEl
                     disabled={isNotNull(pending) || loading}
                     onClick={() => void change(note)}
                   >
-                    {note.resident
-                      ? t('chat.workingNotesArchive')
-                      : t('chat.workingNotesRestore')}
+                    {note.resident ? t('chat.workingNotesArchive') : t('chat.workingNotesRestore')}
                   </Button>
                 </div>
                 {detail?.entry.key === note.key && detail.entry.revision === note.revision && (

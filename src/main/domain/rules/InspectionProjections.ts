@@ -16,7 +16,10 @@ import {
   toOptional,
 } from '@velaros-ai/core'
 
-import type { ChatHookWaitSettleReason, HookPendingConfirmationProjection } from '../types/InspectionTypes'
+import type {
+  ChatHookWaitSettleReason,
+  HookPendingConfirmationProjection,
+} from '../types/InspectionTypes'
 import type { ChatHookSessionRecord } from '../types/InspectionTypes'
 
 /**

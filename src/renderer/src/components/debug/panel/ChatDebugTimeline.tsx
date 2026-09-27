@@ -24,7 +24,8 @@ interface ChatDebugTimelineProps {
 export function ChatDebugTimeline({ items }: ChatDebugTimelineProps): ReactElement {
   const { locale } = useI18n()
 
-  if (!items.length) return (
+  if (!items.length)
+    return (
       <Paragraph spacing="none" className={styles.empty}>
         —
       </Paragraph>

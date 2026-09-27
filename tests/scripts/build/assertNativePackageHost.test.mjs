@@ -6,7 +6,10 @@ import { assertNativePackageHost } from '../../../scripts/build/assertNativePack
 
 describe('native package host guard', () => {
   test('accepts the configured native host and architecture', () => {
-    assert.equal(assertNativePackageHost('darwin', { platform: 'darwin', arch: 'arm64' }), 'darwin-arm64')
+    assert.equal(
+      assertNativePackageHost('darwin', { platform: 'darwin', arch: 'arm64' }),
+      'darwin-arm64'
+    )
     assert.equal(assertNativePackageHost('win32', { platform: 'win32', arch: 'x64' }), 'win32-x64')
     assert.equal(assertNativePackageHost('linux', { platform: 'linux', arch: 'x64' }), 'linux-x64')
   })

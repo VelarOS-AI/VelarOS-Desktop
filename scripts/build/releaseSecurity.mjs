@@ -305,7 +305,10 @@ async function verifyProductionBuild(root = repoRoot) {
     assertMacWebAuthnProvisioningProfile(localProvisioningProfile)
   }
 
-  const windowManager = await readFile(join(root, 'src/main/adapters/windows/WindowManager.ts'), 'utf8')
+  const windowManager = await readFile(
+    join(root, 'src/main/adapters/windows/WindowManager.ts'),
+    'utf8'
+  )
   if (!windowManager.includes('devTools: is.dev')) {
     throw new Error('生产 BrowserWindow 必须通过 devTools: is.dev 关闭调试能力')
   }

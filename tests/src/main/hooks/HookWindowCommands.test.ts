@@ -10,7 +10,10 @@ import type { BrowserWindow } from 'electron'
 
 import { HookBridge } from '@main/adapters/hooks/HookBridge'
 import { HookCaptureStore } from '@main/adapters/hooks/HookCaptureStore'
-import { HookWindowCommands, type HookWindowCommandsOptions } from '@main/adapters/hooks/HookWindowCommands'
+import {
+  HookWindowCommands,
+  type HookWindowCommandsOptions,
+} from '@main/adapters/hooks/HookWindowCommands'
 
 function deferred<T>() {
   let resolve!: (value: T) => void

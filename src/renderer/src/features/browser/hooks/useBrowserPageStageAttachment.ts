@@ -22,7 +22,11 @@ import { isPositiveNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
-import type { BrowserNavigationHistoryRestore, BrowserPageWindowState, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import type {
+  BrowserNavigationHistoryRestore,
+  BrowserPageWindowState,
+  BrowserViewportOptions,
+} from '@velaros-ai/velaros/browser/contracts'
 
 import { useLatest, useTimerScope } from '@/hooks/generic'
 import { rendererIpc } from '@/ipc'

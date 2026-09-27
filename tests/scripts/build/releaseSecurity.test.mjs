@@ -114,11 +114,17 @@ test('maps TypeScript standard libraries into their native ASAR package path', a
     macroExpander: (value) => value,
     customBuildOptions: {},
   })
-  const library = matchers.find((matcher) => matcher.from === join(root, 'node_modules/typescript/lib'))
+  const library = matchers.find(
+    (matcher) => matcher.from === join(root, 'node_modules/typescript/lib')
+  )
   assert.ok(library, 'the library needs an explicit file mapping independent of source exclusions')
   assert.equal(library.to, join(root, 'output/node_modules/typescript/lib'))
   const filter = library.createFilter()
-  for (const [name, expected] of [['lib.es5.d.ts', true], ['typescript.d.ts', false], ['index.ts', false]]) {
+  for (const [name, expected] of [
+    ['lib.es5.d.ts', true],
+    ['typescript.d.ts', false],
+    ['index.ts', false],
+  ]) {
     const path = join(library.from, name)
     assert.equal(filter(path, await stat(path)), expected, name)
   }
@@ -131,9 +137,14 @@ test('requires the complete original TypeScript standard library inside app.asar
     'lib.es5.d.ts': 'interface Array<T> {}',
   }
   const source = await fixture({ ...libraries, 'typescript.js': 'module.exports={}' })
-  const input = await fixture(Object.fromEntries(Object.entries(libraries).map(([name, content]) => [
-    `node_modules/typescript/lib/${name}`, content,
-  ])))
+  const input = await fixture(
+    Object.fromEntries(
+      Object.entries(libraries).map(([name, content]) => [
+        `node_modules/typescript/lib/${name}`,
+        content,
+      ])
+    )
+  )
   const output = await fixture({})
   const archivePath = join(output, 'app.asar')
   const asar = builderRequire('@electron/asar')
@@ -144,9 +155,13 @@ test('requires the complete original TypeScript standard library inside app.asar
   assert.equal(await assertPackagedTypeScriptStandardLibrary({ entries, read }, source), 2)
 
   await assert.rejects(
-    assertPackagedTypeScriptStandardLibrary({
-      entries: entries.filter((path) => !path.endsWith('/lib.es5.d.ts')), read,
-    }, source),
+    assertPackagedTypeScriptStandardLibrary(
+      {
+        entries: entries.filter((path) => !path.endsWith('/lib.es5.d.ts')),
+        read,
+      },
+      source
+    ),
     /不完整，缺少：lib\.es5\.d\.ts/u
   )
   await assert.rejects(
@@ -156,10 +171,12 @@ test('requires the complete original TypeScript standard library inside app.asar
 })
 
 test('limits the declaration exemption to native TypeScript standard library paths', async () => {
-  assert.doesNotThrow(() => assertSafeArchiveEntries([
-    '/node_modules/typescript/lib/lib.d.ts',
-    '/node_modules/typescript/lib/lib.es2022.array.d.ts',
-  ]))
+  assert.doesNotThrow(() =>
+    assertSafeArchiveEntries([
+      '/node_modules/typescript/lib/lib.d.ts',
+      '/node_modules/typescript/lib/lib.es2022.array.d.ts',
+    ])
+  )
   for (const path of [
     '/node_modules/typescript/lib/typescript.d.ts',
     '/node_modules/typescript/lib/index.ts',
@@ -167,17 +184,27 @@ test('limits the declaration exemption to native TypeScript standard library pat
     '/node_modules/other/lib/lib.d.ts',
     '/build/electron/main/lib.d.ts',
     '/node_modules/typescript/lib/lib.d.ts.map',
-  ]) assert.throws(() => assertSafeArchiveEntries([path]), /源码或 source map/u)
-  const unpacked = await fixture({ 'node_modules/typescript/lib/lib.d.ts': 'interface Array<T> {}' })
+  ])
+    assert.throws(() => assertSafeArchiveEntries([path]), /源码或 source map/u)
+  const unpacked = await fixture({
+    'node_modules/typescript/lib/lib.d.ts': 'interface Array<T> {}',
+  })
   await assert.rejects(assertSafeUnpackedTree(unpacked), /源码或 source map/u)
 })
 
 test('rejects modified or additional TypeScript declarations in the resource exemption', async () => {
   const source = await fixture({ 'lib.d.ts': 'interface Array<T> {}' })
-  const archive = new Map([['/node_modules/typescript/lib/lib.d.ts', 'export const projectSource = 1']])
-  const check = () => assertPackagedTypeScriptStandardLibrary({
-    entries: [...archive.keys()], read: (path) => archive.get(path),
-  }, source)
+  const archive = new Map([
+    ['/node_modules/typescript/lib/lib.d.ts', 'export const projectSource = 1'],
+  ])
+  const check = () =>
+    assertPackagedTypeScriptStandardLibrary(
+      {
+        entries: [...archive.keys()],
+        read: (path) => archive.get(path),
+      },
+      source
+    )
   await assert.rejects(check(), /内容不匹配：lib\.d\.ts/u)
   archive.set('/node_modules/typescript/lib/lib.d.ts', 'interface Array<T> {}')
   archive.set('/node_modules/typescript/lib/lib.custom.d.ts', 'export {}')
@@ -314,7 +341,10 @@ test('runs the packaged launch smoke through full startup without user plugins',
   assert.match(launchVerifier, /VELAROS_SHARED_DATA_ROOT: join\(smokeRoot, 'shared-data'\)/u)
   assert.match(launchVerifier, /--user-data-dir=\$\{join\(smokeRoot, 'user-data'\)\}/u)
   assert.match(mainEntry, /const result = await application\.start\(\)/u)
-  assert.match(mainEntry, /result === 'ready' && process\.argv\.includes\(MacLaunchSmokeArgument\)/u)
+  assert.match(
+    mainEntry,
+    /result === 'ready' && process\.argv\.includes\(MacLaunchSmokeArgument\)/u
+  )
   assert.match(mainEntry, /process\.stdout\.write\(`\$\{MacLaunchSmokeSuccessMarker\}\\n`\)/u)
 })
 

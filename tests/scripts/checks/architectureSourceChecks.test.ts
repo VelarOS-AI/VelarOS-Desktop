@@ -103,7 +103,9 @@ describe('architecture source checks', () => {
       resolve(repositoryRoot, 'src/renderer/src')
     )) {
       const source = await readFile(rendererSourceFile, 'utf8')
-      expect(source).not.toMatch(/from ['"]@\/(?:components|features|hooks|pages|styles|utils)['"]/u)
+      expect(source).not.toMatch(
+        /from ['"]@\/(?:components|features|hooks|pages|styles|utils)['"]/u
+      )
       expect(source).not.toMatch(
         /from ['"]@\/(?:components\/shell|features\/(?:agentSurface|onboarding|shell\/contributions))['"]/u
       )

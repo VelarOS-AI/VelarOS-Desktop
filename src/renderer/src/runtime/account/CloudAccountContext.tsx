@@ -124,10 +124,12 @@ export function CloudAccountProvider({
   const heartbeatTimers = useTimerScope('CloudAccountProvider.sessionHeartbeat')
   const [state, setState] = useState<CloudAccountState>({ status: 'loading' })
   const [signInDialogOpen, setSignInDialogOpen] = useState(false)
-  const pendingSignInRef = useRef<Nullable<{
-    readonly promise: Promise<boolean>
-    readonly resolve: (signedIn: boolean) => void
-  }>>(null)
+  const pendingSignInRef = useRef<
+    Nullable<{
+      readonly promise: Promise<boolean>
+      readonly resolve: (signedIn: boolean) => void
+    }>
+  >(null)
   const previewEnabled =
     import.meta.env.DEV &&
     new URLSearchParams(location.search).get(CloudAccountPreviewQueryKey) === 'active'
@@ -432,11 +434,7 @@ export function CloudAccountProvider({
       return
     if (!advancedRuntimeConfig.workspaceSandboxEnabled) return
     void setAdvancedRuntimeConfig({ workspaceSandboxEnabled: false })
-  }, [
-    advancedRuntimeConfig.workspaceSandboxEnabled,
-    setAdvancedRuntimeConfig,
-    state,
-  ])
+  }, [advancedRuntimeConfig.workspaceSandboxEnabled, setAdvancedRuntimeConfig, state])
 
   const value: CloudAccountContextValue = {
     state,

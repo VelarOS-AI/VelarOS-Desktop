@@ -194,13 +194,19 @@ void test('normalizing disk writes cannot re-enable a selected but unavailable p
     isProviderScriptAvailable: () => false,
   })
   assert.equal(service.chatConfig.provider, InjectedProviderId)
-  assert.equal(service.systemConfig.providerRuntimeConfigs.find(
-    ({ provider }) => provider === InjectedProviderId
-  )?.enabled, false)
+  assert.equal(
+    service.systemConfig.providerRuntimeConfigs.find(
+      ({ provider }) => provider === InjectedProviderId
+    )?.enabled,
+    false
+  )
   service.systemConfig = { ...service.systemConfig, memory: { enabled: false } }
-  assert.equal(store.store.system.providerRuntimeConfigs.find(
-    ({ provider }) => provider === InjectedProviderId
-  )?.enabled, false)
+  assert.equal(
+    store.store.system.providerRuntimeConfigs.find(
+      ({ provider }) => provider === InjectedProviderId
+    )?.enabled,
+    false
+  )
 })
 
 void test('one broken settings subscriber does not prevent the next subscriber from updating', async () => {

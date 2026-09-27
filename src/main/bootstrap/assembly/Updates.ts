@@ -10,9 +10,7 @@ import EmbeddedDesktopUpdateChannel from '../../domain/rules/UpdatesEmbeddedUpda
 import { resolveDesktopUpdateChannel } from '../../domain/rules/UpdatesRules'
 
 /** 构建写入安装包的固定通道；开发构建为 stable。 */
-const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(
-  EmbeddedDesktopUpdateChannel
-)
+const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(EmbeddedDesktopUpdateChannel)
 
 /** 注入原生更新器与安装身份，更新服务只借用账号的发布源接口。 */
 export function assembleUpdates(releases: SoftwareReleaseSource): DesktopUpdateServiceApi {

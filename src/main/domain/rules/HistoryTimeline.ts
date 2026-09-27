@@ -66,10 +66,7 @@ function filterLinearTimelineInputs(
 }
 
 /** 强制 session.id 与 IPC 传入的 sessionId 对齐。 */
-function withSessionId(
-  session: Record<string, any>,
-  sessionId: string
-): Record<string, any> {
+function withSessionId(session: Record<string, any>, sessionId: string): Record<string, any> {
   return {
     ...session,
     id: sessionId,
@@ -77,9 +74,7 @@ function withSessionId(
 }
 
 /** 将 renderer 单条 timeline snapshot 转为内部 TimelineSaveInput（含 partial 标记）。 */
-function normalizeTimelineSaveInput(
-  value: ChatSessionStateTimelineSnapshot
-): TimelineSaveInput[] {
+function normalizeTimelineSaveInput(value: ChatSessionStateTimelineSnapshot): TimelineSaveInput[] {
   if (!value || !isString(value.key) || isBlank(value.key)) return []
   const paging = normalizeMessagePaging(value.messagePaging)
   return [

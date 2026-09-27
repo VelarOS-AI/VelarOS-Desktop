@@ -28,4 +28,4 @@ function useAppConfig(): AppConfigContextValue {
   return context
 }
 
-export { AppConfigContext, RendererPreferencesContext, useAppConfig,useRendererPreferences }
+export { AppConfigContext, RendererPreferencesContext, useAppConfig, useRendererPreferences }

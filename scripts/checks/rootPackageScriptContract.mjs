@@ -60,7 +60,9 @@ for (const entry of readdirSync(PackagesDirectory, { withFileTypes: true })) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
   for (const scriptName of Object.keys(manifest.scripts ?? {})) {
     if (getScriptMetadata(manifest.name, scriptName).source === 'missing') {
-      violations.push(`${manifest.name} ${scriptName}: 没在 scripts/package-scripts/registry.mjs 登记说明。`)
+      violations.push(
+        `${manifest.name} ${scriptName}: 没在 scripts/package-scripts/registry.mjs 登记说明。`
+      )
     }
   }
 }

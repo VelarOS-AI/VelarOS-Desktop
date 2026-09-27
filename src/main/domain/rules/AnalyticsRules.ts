@@ -10,22 +10,37 @@ import type {
 
 /** 上传要求用户已允许，且当前选择已获得 Cloud 回执。 */
 export function isProductAnalyticsReady(state: ProductAnalyticsConsentState): boolean {
-  return state.productAnalyticsEnabled && state.productAnalyticsNoticeResolved &&
-    state.productAnalyticsConsentDecision === 'allowed' && state.productAnalyticsConsentReceiptRecorded
+  return (
+    state.productAnalyticsEnabled &&
+    state.productAnalyticsNoticeResolved &&
+    state.productAnalyticsConsentDecision === 'allowed' &&
+    state.productAnalyticsConsentReceiptRecorded
+  )
 }
 
 /** 允许和拒绝都需要同步回执；未作选择或已记录时没有待发送内容。 */
-export function pendingConsentDecision(state: ProductAnalyticsConsentState): 'allowed' | 'declined' | undefined {
-  if (!state.productAnalyticsNoticeResolved || state.productAnalyticsConsentReceiptRecorded ||
-    state.productAnalyticsConsentDecision === 'unresolved') return undefined
+export function pendingConsentDecision(
+  state: ProductAnalyticsConsentState
+): 'allowed' | 'declined' | undefined {
+  if (
+    !state.productAnalyticsNoticeResolved ||
+    state.productAnalyticsConsentReceiptRecorded ||
+    state.productAnalyticsConsentDecision === 'unresolved'
+  )
+    return undefined
   return state.productAnalyticsConsentDecision
 }
 
 /** 仅选择及回执的变化产生新代次；普通系统设置变化不触发同步。 */
-export function sameConsentSelection(previous: ProductAnalyticsConsentState, next: ProductAnalyticsConsentState): boolean {
-  return previous.productAnalyticsNoticeResolved === next.productAnalyticsNoticeResolved &&
+export function sameConsentSelection(
+  previous: ProductAnalyticsConsentState,
+  next: ProductAnalyticsConsentState
+): boolean {
+  return (
+    previous.productAnalyticsNoticeResolved === next.productAnalyticsNoticeResolved &&
     previous.productAnalyticsConsentDecision === next.productAnalyticsConsentDecision &&
     previous.productAnalyticsConsentReceiptRecorded === next.productAnalyticsConsentReceiptRecorded
+  )
 }
 
 /** 统计快照的归一化、增量合并与已提交计数扣减。 */

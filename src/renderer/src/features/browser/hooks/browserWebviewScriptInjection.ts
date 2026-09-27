@@ -77,7 +77,8 @@ export function injectBrowserWebviewScript(
   userGesture = false
 ): Promise<unknown> {
   const executeJavaScript = webview.executeJavaScript
-  if (!executeJavaScript) return Promise.reject(new AppError('NOT_SUPPORTED', '浏览器页面不支持脚本注入'))
+  if (!executeJavaScript)
+    return Promise.reject(new AppError('NOT_SUPPORTED', '浏览器页面不支持脚本注入'))
 
   const state = resolveInjectionState(webview)
   const existing = state.pendingByKey.get(key)

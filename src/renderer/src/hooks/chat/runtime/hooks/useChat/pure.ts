@@ -32,10 +32,13 @@ export function restoreUnacceptedQueuedSubmission(
   queue: Record<string, QueuedChatSubmission[]>,
   queued: QueuedChatSubmission
 ): Record<string, QueuedChatSubmission[]> {
-  return { ...queue, [queued.sessionId]: [
-    { ...queued, message: { ...queued.message, guidanceStatus: 'paused' } },
-    ...(queue[queued.sessionId] ?? []).filter((entry) => entry.id !== queued.id),
-  ] }
+  return {
+    ...queue,
+    [queued.sessionId]: [
+      { ...queued, message: { ...queued.message, guidanceStatus: 'paused' } },
+      ...(queue[queued.sessionId] ?? []).filter((entry) => entry.id !== queued.id),
+    ],
+  }
 }
 
 /** 用户显式发送并获准入后，继续该会话保留的队列。 */
@@ -45,6 +48,12 @@ export function resumeQueuedSubmissionsForSession(
 ): Record<string, QueuedChatSubmission[]> {
   const entries = queue[sessionId]
   if (!entries?.some((entry) => entry.message.guidanceStatus === 'paused')) return queue
-  return { ...queue, [sessionId]: entries.map((entry) => entry.message.guidanceStatus === 'paused'
-    ? { ...entry, message: { ...entry.message, guidanceStatus: 'pending' } } : entry) }
+  return {
+    ...queue,
+    [sessionId]: entries.map((entry) =>
+      entry.message.guidanceStatus === 'paused'
+        ? { ...entry, message: { ...entry.message, guidanceStatus: 'pending' } }
+        : entry
+    ),
+  }
 }

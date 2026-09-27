@@ -250,11 +250,7 @@ export interface SerializedImageAttachment {
  * turn-input——所有这类判定都走 `isConversationTurnInputMessage`，新增本档不需要逐处改判。
  */
 export type ChatMessageConversationKind =
-  | 'turn-input'
-  | 'run-guidance'
-  | 'interaction-reply'
-  | 'system-notice'
-  | 'assistant-output'
+  'turn-input' | 'run-guidance' | 'interaction-reply' | 'system-notice' | 'assistant-output'
 
 /** 系统通知是哪一类宿主留痕：会话回溯，或目标仍在进行中时宿主替用户接着开的一轮。 */
 export type ChatMessageSystemNoticeKind = 'rewind' | 'goal-continuation'
@@ -312,9 +308,7 @@ export function isConversationTurnInputMessage(
   return resolveChatMessageConversationKind(message) === 'turn-input'
 }
 
-export function isRunGuidanceMessage(
-  message: ChatMessageConversationSemanticInput
-): boolean {
+export function isRunGuidanceMessage(message: ChatMessageConversationSemanticInput): boolean {
   return resolveChatMessageConversationKind(message) === 'run-guidance'
 }
 
@@ -480,11 +474,7 @@ export interface ChatContextRetrievalHandle {
 }
 
 export type ChatContextRetentionAction =
-  | 'keep-full'
-  | 'keep-pinned'
-  | 'summarize'
-  | 'reference-only'
-  | 'drop'
+  'keep-full' | 'keep-pinned' | 'summarize' | 'reference-only' | 'drop'
 
 export interface ChatContextDroppedRange {
   startMessageIndex: number
@@ -571,12 +561,7 @@ export interface ActiveContextArtifact {
 }
 
 export type ChatGoalLifecycleAction =
-  | 'resume'
-  | 'pause'
-  | 'block'
-  | 'complete'
-  | 'cancel'
-  | 'remove'
+  'resume' | 'pause' | 'block' | 'complete' | 'cancel' | 'remove'
 
 export interface ChatUpdateGoalLifecycleResponse {
   goal: ActiveContextArtifact

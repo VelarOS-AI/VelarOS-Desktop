@@ -9,7 +9,10 @@ import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import { parseSharedCloudAccountRegistry } from '../../domain/rules/AccountCredentials'
-import type { CloudOfflineRuntimeCache, SharedCloudAccountRegistry } from '../../domain/types/AccountTypes'
+import type {
+  CloudOfflineRuntimeCache,
+  SharedCloudAccountRegistry,
+} from '../../domain/types/AccountTypes'
 import type { SecureStorageApi } from '../../infrastructure/storage/FileSecureStorage'
 
 import type { CloudAccountTokenStoreApi } from './CloudAccountTokenStore'
@@ -66,7 +69,8 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
     return this.#mutate((registry) => {
       const binding = registry.productBindings[this.#productId]
       if (binding === null) return { registry, value: null }
-      if (binding && registry.sessions[binding]) return { registry, value: registry.sessions[binding] }
+      if (binding && registry.sessions[binding])
+        return { registry, value: registry.sessions[binding] }
 
       const fallbackAccountId =
         (registry.lastUsedAccountId && registry.sessions[registry.lastUsedAccountId]
@@ -108,7 +112,8 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
         !current ||
         current.account.id !== session.account.id ||
         current.refreshToken !== expectedRefreshToken
-      ) return { registry, value: false }
+      )
+        return { registry, value: false }
       return {
         registry: {
           ...registry,
@@ -130,7 +135,8 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
     return this.#mutate((registry) => {
       const accountId = registry.productBindings[this.#productId]
       const productBindings = { ...registry.productBindings, [this.#productId]: null }
-      if (!accountId) return {
+      if (!accountId)
+        return {
           registry: { ...registry, productBindings, updatedAt: new Date().toISOString() },
           value: false,
         }

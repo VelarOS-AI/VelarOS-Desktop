@@ -1,16 +1,15 @@
-import {
-  isArray,
-  isBoolean,
-  isPlainObject,
-  isString,
-  stableStringify,
-} from '@velaros-ai/core'
+import { isArray, isBoolean, isPlainObject, isString, stableStringify } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { VelarOSWebsiteOrigins } from '@shared/VelarOSOfficialWebsite'
 
 import { normalizeWebsiteOrigin as normalizeSafeWebsiteOrigin } from '../../utils/network'
-import type { CloudDeployment, CloudOrigin, CloudRoutingManifestPayload, SignedCloudRoutingManifest } from '../types/AccountTypes'
+import type {
+  CloudDeployment,
+  CloudOrigin,
+  CloudRoutingManifestPayload,
+  SignedCloudRoutingManifest,
+} from '../types/AccountTypes'
 
 /** 部署入口与签名路由使用相同地址规则；显式 Cloud 覆盖独立于内置回落地址。 */
 export function readCloudDeployment(

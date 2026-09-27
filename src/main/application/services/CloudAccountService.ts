@@ -20,7 +20,10 @@ import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 
 import { accountMarketToWebsiteMarket } from '@shared/VelarOSOfficialWebsite'
 
-import { acceptOnlineAccountRuntime, resolveOfflineAccountSnapshot } from '../../domain/rules/AccountOffline'
+import {
+  acceptOnlineAccountRuntime,
+  resolveOfflineAccountSnapshot,
+} from '../../domain/rules/AccountOffline'
 import {
   DesktopDeviceIdHeader,
   GoogleSignInWaitMaxMs,
@@ -43,7 +46,10 @@ import type {
   CloudOfflineRuntimeCache,
   DesktopProductAnalyticsMetadata,
 } from '../../domain/types/AccountTypes'
-import type { CurrentSoftwareReleaseCatalog, ResolvedSoftwareReleaseCatalog } from '../../domain/types/UpdatesTypes'
+import type {
+  CurrentSoftwareReleaseCatalog,
+  ResolvedSoftwareReleaseCatalog,
+} from '../../domain/types/UpdatesTypes'
 import type { JsonRequestOptions } from '../../infrastructure/network/HttpClient'
 import type { SessionAccessApi } from '../runtime/SessionAccess'
 import { CloudSessionState } from '../state/CloudSessionState'

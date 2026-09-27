@@ -52,7 +52,8 @@ test('development startup leaves git-pinned packages to bun install', async () =
       resolve(desktopRoot, 'package.json'),
       JSON.stringify({
         devDependencies: {
-          '@velaros-ai/arch-guard': 'github:VelarOS-AI/VelarOS-Arch-Guard#ce2b221d99c1b93736568f281a180ad3593f086f',
+          '@velaros-ai/arch-guard':
+            'github:VelarOS-AI/VelarOS-Arch-Guard#ce2b221d99c1b93736568f281a180ad3593f086f',
         },
       })
     )
@@ -76,7 +77,10 @@ test('development startup rejects stale Platform packages nested in a workspace'
   try {
     await mkdir(rootPackage, { recursive: true })
     await mkdir(nestedPackage, { recursive: true })
-    await writeFile(resolve(desktopRoot, 'package.json'), JSON.stringify({ workspaces: ['packages/*'] }))
+    await writeFile(
+      resolve(desktopRoot, 'package.json'),
+      JSON.stringify({ workspaces: ['packages/*'] })
+    )
     await writeFile(
       resolve(workspaceRoot, 'package.json'),
       JSON.stringify({ dependencies: { '@velaros-ai/model': '^0.4.12' } })

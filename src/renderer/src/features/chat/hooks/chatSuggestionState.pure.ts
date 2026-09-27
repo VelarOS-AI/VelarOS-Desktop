@@ -6,8 +6,6 @@ import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
  * 流式会话会高频刷新 session/runtime；若每次 effect 都写入新的 `[]`，React 会把本来没有变化的
  * 空态也当成新状态，继而再次触发外部 store 同步与 effect。这里把“清空”做成真正的幂等操作。
  */
-export function clearChatSuggestionItems(
-  current: ChatSuggestionItem[]
-): ChatSuggestionItem[] {
+export function clearChatSuggestionItems(current: ChatSuggestionItem[]): ChatSuggestionItem[] {
   return current.length === 0 ? current : []
 }

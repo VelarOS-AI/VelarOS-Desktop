@@ -2,12 +2,24 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { isChatSessionBusy } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatRuntimeLifecycle'
-import type { ChatMessage, StoredChatSession } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
-import { applyGuidanceAcceptedToSession, applyOptimisticUserMessageToSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatExecutionActions'
+import type {
+  ChatMessage,
+  StoredChatSession,
+} from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
+import {
+  applyGuidanceAcceptedToSession,
+  applyOptimisticUserMessageToSession,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatExecutionActions'
 import { createSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { restoreSessionFromDisk, serializeSessionForDisk } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import {
+  restoreSessionFromDisk,
+  serializeSessionForDisk,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import { isCurrentPreparedSubmission } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSubmissionLifecycle.pure'
-import { beginChatStop, settleChatStop } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStopSettlement.pure'
+import {
+  beginChatStop,
+  settleChatStop,
+} from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStopSettlement.pure'
 import { applyStreamStateToSession } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
 import { projectProductConversationMessageForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
@@ -16,8 +28,12 @@ function message(id: string, role: 'assistant' | 'user' = 'user'): ChatMessage {
 }
 function running() {
   const session = createSession()
-  return { ...session, messages: [message('request'), message('result', 'assistant')], isStreaming: true,
-    runtime: { ...session.runtime, status: 'running' as const, activeTurn: 1, lastRunStartedAt: 1 } }
+  return {
+    ...session,
+    messages: [message('request'), message('result', 'assistant')],
+    isStreaming: true,
+    runtime: { ...session.runtime, status: 'running' as const, activeTurn: 1, lastRunStartedAt: 1 },
+  }
 }
 
 void test('a terminal frame during stop cannot release busy state before the cancellation receipt', () => {
@@ -35,22 +51,34 @@ void test('a terminal frame during stop cannot release busy state before the can
 void test('accepted guidance is adopted only after its matching runtime receipt', () => {
   const accepted = applyGuidanceAcceptedToSession(running(), message('guidance'))
   assert.equal(accepted.messages.at(-1)?.guidanceStatus, 'accepted')
-  const applied = applyStreamStateToSession(accepted, { kind: 'input-applied', inputId: 'guidance' }).session
+  const applied = applyStreamStateToSession(accepted, {
+    kind: 'input-applied',
+    inputId: 'guidance',
+  }).session
   assert.equal(applied.messages.at(-1)?.guidanceStatus, 'applied')
-  assert.equal(projectProductConversationMessageForUi(applied.messages.at(-1)!).guidanceStatus, 'applied')
+  assert.equal(
+    projectProductConversationMessageForUi(applied.messages.at(-1)!).guidanceStatus,
+    'applied'
+  )
 })
 
 void test('the input that starts a run is not labelled as adopted guidance', () => {
   const session = running()
   const request = { ...session.messages[0]!, conversationKind: 'turn-input' as const }
   const started = { ...session, messages: [request, ...session.messages.slice(1)] }
-  const applied = applyStreamStateToSession(started, { kind: 'input-applied', inputId: 'request' }).session
+  const applied = applyStreamStateToSession(started, {
+    kind: 'input-applied',
+    inputId: 'request',
+  }).session
   assert.equal(applied.messages[0]?.guidanceStatus, undefined)
   assert.deepEqual(applied.runtime.unmatchedAppliedInputIds ?? [], [])
 })
 
 void test('adoption arriving before acceptance is retained and consumed exactly once by message identity', () => {
-  const early = applyStreamStateToSession(running(), { kind: 'input-applied', inputId: 'guidance' }).session
+  const early = applyStreamStateToSession(running(), {
+    kind: 'input-applied',
+    inputId: 'guidance',
+  }).session
   const accepted = applyGuidanceAcceptedToSession(early, message('guidance'))
   assert.equal(accepted.messages.at(-1)?.guidanceStatus, 'applied')
   assert.deepEqual(accepted.runtime.unmatchedAppliedInputIds, [])
@@ -59,7 +87,11 @@ void test('adoption arriving before acceptance is retained and consumed exactly 
 
 void test('cancel retains unconsumed guidance and handles a late acceptance without reviving it', () => {
   const session = applyGuidanceAcceptedToSession(running(), message('accepted'))
-  const stopped = settleChatStop(beginChatStop(session), { aborted: true, retainedInputIds: ['accepted', 'late'] }, 'stopped')
+  const stopped = settleChatStop(
+    beginChatStop(session),
+    { aborted: true, retainedInputIds: ['accepted', 'late'] },
+    'stopped'
+  )
   assert.equal(stopped.messages.at(-1)?.guidanceStatus, 'paused')
   const late = applyGuidanceAcceptedToSession(stopped, message('late'))
   assert.equal(late.messages.at(-1)?.guidanceStatus, 'paused')
@@ -72,13 +104,18 @@ void test('normal ending records the goal status the run left without proving co
   assert.equal(done.runtime.status, 'completed')
   assert.equal(done.runtime.goalStatus, 'active')
   assert.equal(done.messageRunMarkers.at(-1)?.goalStatus, 'active')
-  const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(done)) as StoredChatSession)
+  const restored = restoreSessionFromDisk(
+    JSON.parse(serializeSessionForDisk(done)) as StoredChatSession
+  )
   assert.equal(restored.messageRunMarkers.at(-1)?.goalStatus, 'active')
   assert.equal(restored.runtime.goalStatus, 'active')
 })
 
 void test('natural completion racing with stop preserves its actual outcome when no execution remained to abort', () => {
-  const done = applyStreamStateToSession(beginChatStop(running()), { kind: 'done', goalStatus: 'active' }).session
+  const done = applyStreamStateToSession(beginChatStop(running()), {
+    kind: 'done',
+    goalStatus: 'active',
+  }).session
   assert.equal(done.runtime.status, 'stopping')
   const receipt = settleChatStop(done, { aborted: false }, 'stopped')
   assert.equal(receipt.runtime.status, 'completed')
@@ -88,8 +125,13 @@ void test('natural completion racing with stop preserves its actual outcome when
 
 void test('restart preserves adopted and paused inputs and does not restore an unconfirmed run as idle', () => {
   const accepted = applyGuidanceAcceptedToSession(running(), message('pending'))
-  const applied = applyStreamStateToSession(applyGuidanceAcceptedToSession(accepted, message('applied')), { kind: 'input-applied', inputId: 'applied' }).session
-  const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(beginChatStop(applied))) as StoredChatSession)
+  const applied = applyStreamStateToSession(
+    applyGuidanceAcceptedToSession(accepted, message('applied')),
+    { kind: 'input-applied', inputId: 'applied' }
+  ).session
+  const restored = restoreSessionFromDisk(
+    JSON.parse(serializeSessionForDisk(beginChatStop(applied))) as StoredChatSession
+  )
   assert.equal(restored.runtime.status, 'failed')
   assert.equal(restored.messages.find((entry) => entry.id === 'pending')?.guidanceStatus, 'paused')
   assert.equal(restored.messages.find((entry) => entry.id === 'applied')?.guidanceStatus, 'applied')
@@ -102,7 +144,11 @@ void test('cancel receipt pauses the retained input while preserving applied gui
     applyGuidanceAcceptedToSession(pending, message('applied')),
     { kind: 'input-applied', inputId: 'applied' }
   ).session
-  const stopped = settleChatStop(beginChatStop(applied), { aborted: true, retainedInputIds: ['pending'] }, 'stopped')
+  const stopped = settleChatStop(
+    beginChatStop(applied),
+    { aborted: true, retainedInputIds: ['pending'] },
+    'stopped'
+  )
   assert.equal(stopped.messages.find((entry) => entry.id === 'pending')?.guidanceStatus, 'paused')
   assert.equal(stopped.messages.find((entry) => entry.id === 'applied')?.guidanceStatus, 'applied')
 })
@@ -110,7 +156,9 @@ void test('cancel receipt pauses the retained input while preserving applied gui
 void test('stop during preparation prevents a late launch without cancelling the next generation', async () => {
   let session = applyOptimisticUserMessageToSession(createSession(), message('preparing-first'))
   let release!: () => void
-  const readiness = new Promise<void>((resolve) => { release = resolve })
+  const readiness = new Promise<void>((resolve) => {
+    release = resolve
+  })
   let launched = false
   const prepared = (async () => {
     await readiness
@@ -129,7 +177,9 @@ void test('stop during preparation prevents a late launch without cancelling the
 })
 
 void test('an unconfirmed stop request still prevents its prepared draft from starting later', () => {
-  const stopped = beginChatStop(applyOptimisticUserMessageToSession(createSession(), message('prepared')))
+  const stopped = beginChatStop(
+    applyOptimisticUserMessageToSession(createSession(), message('prepared'))
+  )
   const retryable = { ...stopped, runtime: { ...stopped.runtime, status: 'running' as const } }
   assert.equal(isCurrentPreparedSubmission(retryable, 'prepared'), false)
 })

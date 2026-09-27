@@ -8,7 +8,10 @@ import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { expectedUpdateFiles, releaseContentType } from '../../domain/rules/UpdatesRules'
-import type { CurrentSoftwareReleaseArtifact, ResolvedSoftwareReleaseCatalog } from '../../domain/types/UpdatesTypes'
+import type {
+  CurrentSoftwareReleaseArtifact,
+  ResolvedSoftwareReleaseCatalog,
+} from '../../domain/types/UpdatesTypes'
 
 import type { SoftwareReleaseSource } from './DesktopUpdateService'
 

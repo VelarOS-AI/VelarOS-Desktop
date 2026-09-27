@@ -67,8 +67,7 @@ export function CodeViewerPreviewPane({
     />
   )
 
-  if (!tab.file)
-    return fallbackCard(tab.loadError || t('codeViewer.previewRenderFailed'))
+  if (!tab.file) return fallbackCard(tab.loadError || t('codeViewer.previewRenderFailed'))
   if (!renderer) return fallbackCard(t('codeViewer.previewRenderFailed'))
   if (renderer.maxBytes !== undefined && tab.file.size > renderer.maxBytes)
     return fallbackCard(t('codeViewer.previewTooLarge'))

@@ -337,12 +337,13 @@ export class HookSessionCommands implements HookSessionCommandsApi {
     return { ...data }
   }
 
-
   /**
    * 这条 send 落到哪个空间：已存在的会话按它自己的空间，新建的按调用方给的 `space`，都没有时由绑定参数反推。
    * 绑定参数必须一起传：不传就只能回落 system，而那是个错的结论。
    */
-  private async resolveSendTargetSpace(input: VelarHookSendTargetInput): Promise<WorkspaceSpaceKind> {
+  private async resolveSendTargetSpace(
+    input: VelarHookSendTargetInput
+  ): Promise<WorkspaceSpaceKind> {
     return (
       (await this.options.sessions.resolveHookSessionSpace(input.sessionId)) ??
       parseOptionalWorkspaceSpaceKind(input.requestedSpace, 'hook.send_task.space') ??

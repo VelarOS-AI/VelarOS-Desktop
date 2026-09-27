@@ -24,7 +24,11 @@ import {
 } from '../../domain/rules/HooksPeers'
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import type { SessionLease } from '../../domain/types/AccountTypes'
-import type { HookApprovalDecision, HookApprovalInput, PeerContext } from '../../domain/types/HooksTypes'
+import type {
+  HookApprovalDecision,
+  HookApprovalInput,
+  PeerContext,
+} from '../../domain/types/HooksTypes'
 import type { IpcTransportApi } from '../ipc'
 
 import type { HookBridgeApi } from './HookBridge'

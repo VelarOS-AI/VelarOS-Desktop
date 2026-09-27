@@ -34,16 +34,25 @@ function markChatStartup(name: string): void {
 
 export function saveSessionToDisk(session: ChatSession): void {
   // 事件应用可能同步触发多次 store 订阅；等当前投影步骤提交游标后再取同一份会话。
-  void Promise.resolve().then(async () => {
-    const latest = getChatState().sessions.find((entry) => entry.id === session.id)
-    if (!latest) return
-    const snapshot = serializeSessionForDiskSnapshot(latest)
-    snapshot.session.streamRecoveryPendingState = captureChatStreamRecoveryPendingState(latest.id)
-    Result.unwrap(await rendererIpc.chat.saveSessionState({
-      sessionId: latest.id,
-      snapshot,
-    }))
-  }).catch((error) => Log.tag('chat-persistence').error('会话快照写入失败，恢复日志尚未确认回收', { error, sessionId: session.id }))
+  void Promise.resolve()
+    .then(async () => {
+      const latest = getChatState().sessions.find((entry) => entry.id === session.id)
+      if (!latest) return
+      const snapshot = serializeSessionForDiskSnapshot(latest)
+      snapshot.session.streamRecoveryPendingState = captureChatStreamRecoveryPendingState(latest.id)
+      Result.unwrap(
+        await rendererIpc.chat.saveSessionState({
+          sessionId: latest.id,
+          snapshot,
+        })
+      )
+    })
+    .catch((error) =>
+      Log.tag('chat-persistence').error('会话快照写入失败，恢复日志尚未确认回收', {
+        error,
+        sessionId: session.id,
+      })
+    )
 }
 
 export function saveSessionToDiskSync(session: ChatSession): void {
@@ -144,7 +153,9 @@ function isFlatWorkspaceSessionRecord(value: unknown): boolean {
   return isString(record.id) && !isBlank(record.id.trim())
 }
 
-export async function loadStartupSessionFromDisk(): Promise<Nullable<RestoredStartupChatDiskState>> {
+export async function loadStartupSessionFromDisk(): Promise<
+  Nullable<RestoredStartupChatDiskState>
+> {
   try {
     markChatStartup('chat-startup-session:request')
     const result = await rendererIpc.chat.loadStartupSessionState()

@@ -10,10 +10,7 @@ export {
   shouldAdmitRendererIpcPermission,
 } from './rendererPolicy'
 export { validateIpcRequestArgs } from './requestSchemas'
-export {
-  HighRiskRendererIpcChannels,
-  SenderTrustExemptRendererIpcChannels,
-} from './senderPolicy'
+export { HighRiskRendererIpcChannels, SenderTrustExemptRendererIpcChannels } from './senderPolicy'
 export { assertTrustedIpcSender, isHighRiskRendererIpcChannel } from './senderPolicy'
 export type {
   IpcSenderEventLike,

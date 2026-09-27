@@ -177,7 +177,7 @@ export function applyReconnectingState(
         connectionRetryMessage: errorMessage,
       }),
       'reconnecting',
-      reconnectingTracePayload,
+      reconnectingTracePayload
     ),
   }
 }
@@ -229,12 +229,7 @@ export function applyDoneState(
   })
   const completedSessionBase =
     getCompletedRuntimeStatus(session) === 'completed'
-      ? setLastAssistantMessageRunMarker(
-          stoppedSession,
-          'completed',
-          payload.message,
-          turnMeta
-        )
+      ? setLastAssistantMessageRunMarker(stoppedSession, 'completed', payload.message, turnMeta)
       : stoppedSession
 
   const doneTracePayload: Omit<ChatTraceEvent, 'id' | 'kind' | 'timestamp'> = {}

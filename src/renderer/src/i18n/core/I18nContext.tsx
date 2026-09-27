@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type React from 'react';
+import type React from 'react'
 
 import type { I18nContextValue } from './i18n.shared'
 

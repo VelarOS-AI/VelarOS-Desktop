@@ -87,7 +87,12 @@ export function assembleConversation(deps: {
     ),
     stream: (window, sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(
-        new ChatStreamBridge({ window, sourceSessionId, onRecoveryFailure, recovery: streamRecoveryStore }),
+        new ChatStreamBridge({
+          window,
+          sourceSessionId,
+          onRecoveryFailure,
+          recovery: streamRecoveryStore,
+        }),
         sourceSessionId,
         deps.velarHookRuntime
       ),

@@ -1,7 +1,14 @@
 import ts from 'typescript'
 
 import { defineCheck } from '@velaros-ai/arch-guard'
-import { collectCodeStyleFiles, getCachedSourceFile, isFrontendFile, lineOf, snippetOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
+import {
+  collectCodeStyleFiles,
+  getCachedSourceFile,
+  isFrontendFile,
+  lineOf,
+  snippetOf,
+  walk,
+} from '@velaros-ai/arch-guard/checks/code-style'
 
 /**
  * 显式类型转换的"前后端一致风格"约定：
@@ -17,7 +24,8 @@ import { collectCodeStyleFiles, getCachedSourceFile, isFrontendFile, lineOf, sni
 const canonicalCoercion = defineCheck({
   id: 'velaros/code-style/canonical-coercion',
   title: 'Canonical type coercion style',
-  description: '前端用 !!/+ 符号转换，后端用 Boolean()/Number() 函数转换；禁用 new Boolean/Number/String。',
+  description:
+    '前端用 !!/+ 符号转换，后端用 Boolean()/Number() 函数转换；禁用 new Boolean/Number/String。',
   verifies: [
     '后端代码中 `+value` 数字转换 → 改用 Number(value)。',
     '前端代码中 Boolean(...) → 改用 !!value；Number(...) → 改用 +value。',
@@ -57,17 +65,20 @@ function describeCoercionViolation(
   sourceFile: ts.SourceFile,
   isFrontend: boolean
 ): CoercionViolation | undefined {
-  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.PlusToken && !isFrontend) return {
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.PlusToken && !isFrontend)
+    return {
       ruleId: 'backend-symbolic-number',
       text: `"${snippetOf(sourceFile, node)}" uses symbolic numeric coercion outside frontend/UI code. Use Number(value).`,
     }
 
   if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-    if (isFrontend && node.expression.text === 'Boolean') return {
+    if (isFrontend && node.expression.text === 'Boolean')
+      return {
         ruleId: 'frontend-Boolean-call',
         text: `"${snippetOf(sourceFile, node)}" uses Boolean(...) in frontend/UI code. Use !!value.`,
       }
-    if (isFrontend && node.expression.text === 'Number') return {
+    if (isFrontend && node.expression.text === 'Number')
+      return {
         ruleId: 'frontend-Number-call',
         text: `"${snippetOf(sourceFile, node)}" uses Number(...) in frontend/UI code. Use +value.`,
       }
@@ -88,7 +99,8 @@ function describeCoercionViolation(
     ts.isNewExpression(node) &&
     ts.isIdentifier(node.expression) &&
     ['Boolean', 'Number', 'String'].includes(node.expression.text)
-  ) return {
+  )
+    return {
       ruleId: 'frontend-primitive-wrapper',
       text: `"${snippetOf(sourceFile, node)}" constructs a primitive wrapper in frontend/UI code. Use a primitive conversion function or a typed value.`,
     }

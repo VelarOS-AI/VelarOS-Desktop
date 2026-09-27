@@ -169,7 +169,10 @@ function resolveLinkedPlatformRoot() {
   if (!existsSync(linkedAgentRoot)) return null
 
   const sourceRoot = realpathSync(linkedAgentRoot)
-  if (sourceRoot === linkedAgentRoot || sourceRoot.startsWith(resolve(DesktopRoot, 'node_modules'))) {
+  if (
+    sourceRoot === linkedAgentRoot ||
+    sourceRoot.startsWith(resolve(DesktopRoot, 'node_modules'))
+  ) {
     return null
   }
 
@@ -184,8 +187,10 @@ function resolveLinkedPlatformRoot() {
 function declaredVelarosPackageRoots() {
   const manifest = readJson(resolve(DesktopRoot, 'package.json'))
   const names = new Set(
-    [...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.devDependencies ?? {})]
-      .filter((name) => name.startsWith('@velaros-ai/'))
+    [
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.devDependencies ?? {}),
+    ].filter((name) => name.startsWith('@velaros-ai/'))
   )
   return [...names]
     .sort()

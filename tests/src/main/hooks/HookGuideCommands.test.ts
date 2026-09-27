@@ -2,11 +2,14 @@ import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
 import { test, type TestContext } from 'node:test'
 
-import type { VelarHookGuideBubbleInput,VelarHookGuideBubbleResult } from '@velaros/ipc'
+import type { VelarHookGuideBubbleInput, VelarHookGuideBubbleResult } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
 import { HookBridge } from '@main/adapters/hooks/HookBridge'
-import { HookGuideCommands, type HookGuideCommandsOptions } from '@main/adapters/hooks/HookGuideCommands'
+import {
+  HookGuideCommands,
+  type HookGuideCommandsOptions,
+} from '@main/adapters/hooks/HookGuideCommands'
 import { VelarHookGuideRelay } from '@main/adapters/hooks/VelarHookGuideRelay'
 
 const input = { title: 'Approve', body: 'Create a peer', timeoutMs: 30000 }

@@ -110,7 +110,6 @@ const ConversationRoleIds = new Set<NonNullable<ConversationWorkerThread['roleId
   'primary-agent',
 ])
 
-
 const ConversationUserActionCardIcons = new Set<ConversationUserActionCardIcon>([
   'info',
   'warning',

@@ -5,7 +5,19 @@ import type {
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model/contracts'
-import type { BrowserCaptureScreenshotOptions, BrowserNavigationHistoryRestore, BrowserPageNavigationOptions, BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserViewportOptions, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
+import type {
+  BrowserCaptureScreenshotOptions,
+  BrowserNavigationHistoryRestore,
+  BrowserPageNavigationOptions,
+  BrowserPageNavigationResult,
+  BrowserPagePreviewStreamEvent,
+  BrowserPageWindowState,
+  BrowserScreenshotArtifact,
+  BrowserUserScriptManageRequest,
+  BrowserUserScriptMutationResult,
+  BrowserViewportOptions,
+  BrowserViewportResult,
+} from '@velaros-ai/velaros/browser/contracts'
 import type {
   MemoryEntry,
   MemoryRemoved,

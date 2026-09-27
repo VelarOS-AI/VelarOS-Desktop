@@ -64,7 +64,9 @@ const dependencyVersionConsistency = defineCheck({
             manifest: JSON.parse(readFileSync(rootPath, 'utf-8')) as PackageManifest,
           })
         } catch {
-          context.log.warn('packages/dependency-version-consistency: failed to parse root package.json')
+          context.log.warn(
+            'packages/dependency-version-consistency: failed to parse root package.json'
+          )
         }
       }
     }

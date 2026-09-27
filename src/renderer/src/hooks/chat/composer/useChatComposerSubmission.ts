@@ -1,7 +1,10 @@
 import type { AppLocale, ReasoningLevel } from '@velaros/ipc/protocol'
 
 import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/core'
-import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/velaros/browser/contracts'
+import type {
+  BrowserElementSelection,
+  BrowserElementSelectionStep,
+} from '@velaros-ai/velaros/browser/contracts'
 
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useLatest, useMemoizedFn } from '@/hooks/generic'

@@ -83,8 +83,7 @@ const ROOT_SCRIPT_METADATA = {
   'check:conversation-runtime': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary:
-      '提交前跑一遍对话运行时的集成用例：模式说明、上下文按需注入、归档恢复、准入与取消等。',
+    summary: '提交前跑一遍对话运行时的集成用例：模式说明、上下文按需注入、归档恢复、准入与取消等。',
   },
   'check:bundle-budget': {
     category: CATEGORY_LABELS.quality,
@@ -155,7 +154,8 @@ const ROOT_SCRIPT_METADATA = {
   'check:scripts': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
-    summary: '验证 scripts 下所有 JS/MJS 脚本都有用途说明，且不改写内建原型、不经 globalThis 取全局对象。',
+    summary:
+      '验证 scripts 下所有 JS/MJS 脚本都有用途说明，且不改写内建原型、不经 globalThis 取全局对象。',
   },
   'check:script-contract': {
     category: CATEGORY_LABELS.quality,

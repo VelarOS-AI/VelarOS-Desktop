@@ -6,7 +6,10 @@ import { useSearchParams } from 'react-router-dom'
 import { isNotNull, isNull, Log, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import type { BrowserPagePreviewFrame, BrowserPagePreviewPointerEvent } from '@velaros-ai/velaros/browser/contracts'
+import type {
+  BrowserPagePreviewFrame,
+  BrowserPagePreviewPointerEvent,
+} from '@velaros-ai/velaros/browser/contracts'
 import { BrowserFallbackVirtualPointer } from '@velaros-ai/velaros/browser/contracts'
 
 import { useTimerScope } from '@/hooks/generic'
@@ -48,8 +51,7 @@ const log = Log.tag('browser-preview-window')
  * 整条拆了重建。
  */
 type BrowserPreviewStreamStatus =
-  | { kind: 'waiting' }
-  | { kind: 'terminated'; detail: Nullable<string> }
+  { kind: 'waiting' } | { kind: 'terminated'; detail: Nullable<string> }
 
 interface BrowserPreviewTarget {
   sessionId: string

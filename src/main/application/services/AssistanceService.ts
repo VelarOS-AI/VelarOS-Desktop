@@ -17,14 +17,20 @@ import {
 
 import { userFacingError } from '@shared/errors/UserFacingError'
 
-import type { ChatSuggestionDraftSet, SuggestionMemoryContext } from '../../domain/rules/AssistanceRules'
+import type {
+  ChatSuggestionDraftSet,
+  SuggestionMemoryContext,
+} from '../../domain/rules/AssistanceRules'
 import {
   buildChatSuggestionsSystemPrompt,
   ChatSuggestionDraftSetSchema,
   MinimumNewSessionSuggestionMemoryCount,
   normalizeChatSuggestionDrafts,
 } from '../../domain/rules/AssistanceRules'
-import { isAuxiliaryModelTaskEnabled, resolveAuxiliaryModelRuntime } from '../runtime/AuxiliaryModelRuntime'
+import {
+  isAuxiliaryModelTaskEnabled,
+  resolveAuxiliaryModelRuntime,
+} from '../runtime/AuxiliaryModelRuntime'
 
 import type { ConfigServiceApi } from './ConfigService'
 

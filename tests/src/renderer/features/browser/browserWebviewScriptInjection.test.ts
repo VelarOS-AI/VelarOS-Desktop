@@ -57,7 +57,10 @@ void test('coalesces repeated lifecycle injections behind one loading listener',
   webview.isPageLoading = false
   webview.dispatchEvent(new Event('did-stop-loading'))
 
-  assert.deepEqual(await Promise.all(pending), Array.from({ length: 24 }, () => 'install()'))
+  assert.deepEqual(
+    await Promise.all(pending),
+    Array.from({ length: 24 }, () => 'install()')
+  )
   assert.equal(webview.executeCount, 1)
   assert.equal(webview.activeListeners.get('did-stop-loading'), 0)
   assert.equal(webview.activeListeners.get('did-fail-load'), 0)

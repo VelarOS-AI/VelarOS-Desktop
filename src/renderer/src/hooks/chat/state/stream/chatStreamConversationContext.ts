@@ -42,7 +42,10 @@ function isConversationRequest(value: unknown): value is ConversationRequestProj
 }
 
 /** 以请求身份缓存最近 24 个封存快照，修复回合与后续运行不会覆盖同序号的历史。 */
-export function applyConversationRequestToSession(session: ChatSession, payload: unknown): ChatSession {
+export function applyConversationRequestToSession(
+  session: ChatSession,
+  payload: unknown
+): ChatSession {
   if (!isConversationRequest(payload)) return session
   if (session.turnContexts.some((item) => item.id === payload.id)) return session
   const snapshot: ChatTurnContextSnapshot = {

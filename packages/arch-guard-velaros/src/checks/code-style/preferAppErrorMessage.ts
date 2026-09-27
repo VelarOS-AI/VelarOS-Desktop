@@ -1,7 +1,14 @@
 import ts from 'typescript'
 
 import { defineCheck } from '@velaros-ai/arch-guard'
-import { CodeStyleFixPhase, collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
+import {
+  CodeStyleFixPhase,
+  collectCodeStyleFiles,
+  getCachedSourceFile,
+  lineOf,
+  snippetOf,
+  walk,
+} from '@velaros-ai/arch-guard/checks/code-style'
 import type { FixContext } from '@velaros-ai/arch-guard/plugin'
 
 interface ErrorMessageConditional {
@@ -70,7 +77,8 @@ function readInstanceofErrorExpression(expression: ts.Expression): ts.Expression
   if (
     !ts.isBinaryExpression(unwrapped) ||
     unwrapped.operatorToken.kind !== ts.SyntaxKind.InstanceOfKeyword
-  ) return undefined
+  )
+    return undefined
   const right = unwrapParens(unwrapped.right)
   return ts.isIdentifier(right) && right.text === 'Error' ? unwrapped.left : undefined
 }
@@ -101,7 +109,8 @@ function readStringCallArgumentText(
   const arg = unwrapped.arguments[0]
   if (!arg) return undefined
   if (arg.getText(sourceFile) === errorExpressionText) return errorExpressionText
-  if (isEmptyStringNullishFallback(arg, errorExpressionText, sourceFile)) return arg.getText(sourceFile)
+  if (isEmptyStringNullishFallback(arg, errorExpressionText, sourceFile))
+    return arg.getText(sourceFile)
   return undefined
 }
 
@@ -114,7 +123,8 @@ function isEmptyStringNullishFallback(
   if (
     !ts.isBinaryExpression(unwrapped) ||
     unwrapped.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken
-  ) return false
+  )
+    return false
   if (unwrapped.left.getText(sourceFile) !== errorExpressionText) return false
   const right = unwrapParens(unwrapped.right)
   return ts.isStringLiteralLike(right) && right.text === ''

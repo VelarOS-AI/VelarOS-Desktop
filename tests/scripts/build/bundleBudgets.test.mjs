@@ -20,10 +20,13 @@ function createFixture(t, chunkSource = ChunkSource) {
   mkdirSync(join(rendererRoot, 'assets'), { recursive: true })
   writeFileSync(join(mainRoot, 'index.mjs'), MainSource)
   writeFileSync(join(mainRoot, 'chunks/session.mjs'), chunkSource)
-  writeFileSync(join(rendererRoot, 'index.html'), [
-    '<link rel="stylesheet" href="./assets/main.css">',
-    '<script type="module" src="./assets/main.js"></script>',
-  ].join('\n'))
+  writeFileSync(
+    join(rendererRoot, 'index.html'),
+    [
+      '<link rel="stylesheet" href="./assets/main.css">',
+      '<script type="module" src="./assets/main.js"></script>',
+    ].join('\n')
+  )
   writeFileSync(join(rendererRoot, 'assets/main.js'), RendererSource)
   writeFileSync(join(rendererRoot, 'assets/main.css'), RendererStyle)
   return root

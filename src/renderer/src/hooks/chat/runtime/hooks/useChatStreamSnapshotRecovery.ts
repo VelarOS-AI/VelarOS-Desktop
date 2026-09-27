@@ -19,13 +19,10 @@ export function useChatStreamSnapshotRecovery({
   applyStreamSnapshot,
 }: UseChatStreamSnapshotRecoveryOptions): void {
   const hydrated = useChatStore((state) => state.diskSessionHydrated)
-  const sessionIds = useChatStore((state) => state.chat.sessions.map((session) => session.id).join('\0'))
-  const {
-    abandonInFlightRequests,
-    completeIfActive,
-    isActive,
-    start,
-  } = useMonotonicAsyncRequest()
+  const sessionIds = useChatStore((state) =>
+    state.chat.sessions.map((session) => session.id).join('\0')
+  )
+  const { abandonInFlightRequests, completeIfActive, isActive, start } = useMonotonicAsyncRequest()
 
   useEffect(() => {
     if (!hydrated) return
@@ -43,7 +40,9 @@ export function useChatStreamSnapshotRecovery({
 
         for (const snapshot of snapshots) {
           applyStreamSnapshot(snapshot)
-          const session = getChatState().sessions.find((entry) => entry.id === snapshot.sourceSessionId)
+          const session = getChatState().sessions.find(
+            (entry) => entry.id === snapshot.sourceSessionId
+          )
           if (session) saveSessionToDisk(session)
         }
       } catch (error) {
@@ -61,5 +60,13 @@ export function useChatStreamSnapshotRecovery({
     return () => {
       abandonInFlightRequests()
     }
-  }, [abandonInFlightRequests, applyStreamSnapshot, completeIfActive, hydrated, isActive, sessionIds, start])
+  }, [
+    abandonInFlightRequests,
+    applyStreamSnapshot,
+    completeIfActive,
+    hydrated,
+    isActive,
+    sessionIds,
+    start,
+  ])
 }

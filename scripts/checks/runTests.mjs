@@ -25,19 +25,14 @@ function selectRunner(filePath) {
 
   const relativePath = relative(repositoryRoot, filePath).split('\\').join('/')
   const source = readFileSync(filePath, 'utf8')
-  if (
-    relativePath.startsWith('tests/src/') ||
-    /from\s+['"]bun:test['"]/u.test(source)
-  )
-    return 'bun'
+  if (relativePath.startsWith('tests/src/') || /from\s+['"]bun:test['"]/u.test(source)) return 'bun'
 
   return 'node'
 }
 
 function runTestFile(filePath) {
   const runner = selectRunner(filePath)
-  const args =
-    runner === 'bun' ? ['test', filePath] : ['--test', filePath]
+  const args = runner === 'bun' ? ['test', filePath] : ['--test', filePath]
   const result = spawnSync(runner, args, {
     cwd: repositoryRoot,
     encoding: 'utf8',
@@ -66,9 +61,7 @@ for (const [index, filePath] of testFiles.entries()) {
   }
 
   if ((index + 1) % 20 === 0) {
-    console.log(
-      `[tests] progress ${index + 1}/${testFiles.length}, failures=${failures.length}`
-    )
+    console.log(`[tests] progress ${index + 1}/${testFiles.length}, failures=${failures.length}`)
   }
 }
 

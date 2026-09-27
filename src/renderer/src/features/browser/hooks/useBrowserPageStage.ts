@@ -15,7 +15,15 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { Log, toNullable } from '@velaros-ai/core'
-import type { BrowserElementSelection, BrowserNavigationHistoryRestore, BrowserPageNavigationAction, BrowserPageZoomOptions, BrowserScreenshotArtifact, BrowserSiteContext, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import type {
+  BrowserElementSelection,
+  BrowserNavigationHistoryRestore,
+  BrowserPageNavigationAction,
+  BrowserPageZoomOptions,
+  BrowserScreenshotArtifact,
+  BrowserSiteContext,
+  BrowserViewportOptions,
+} from '@velaros-ai/velaros/browser/contracts'
 
 import { areBrowserViewportsEqual } from '@shared/browser/browserViewport'
 import { useLatest, useMemoizedFn } from '@/hooks/generic'

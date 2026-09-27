@@ -3,7 +3,10 @@ import type { z } from 'zod'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
-import type { ChatHookSessionRecordSchema, projectHookPlatformDebug } from '../rules/InspectionProjections'
+import type {
+  ChatHookSessionRecordSchema,
+  projectHookPlatformDebug,
+} from '../rules/InspectionProjections'
 
 import type { SessionExecutionStatus } from './ConversationTypes'
 

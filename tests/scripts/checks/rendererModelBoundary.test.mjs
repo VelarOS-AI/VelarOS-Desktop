@@ -70,8 +70,7 @@ describe('RendererModelBoundaryCheck', () => {
 
   it('rejects the Model root entry in renderer-facing code', async () => {
     const repositoryRoot = await createFixture({
-      rendererSource:
-        "import { legacyRootValue } from '@velaros-ai/model'\nvoid legacyRootValue\n",
+      rendererSource: "import { legacyRootValue } from '@velaros-ai/model'\nvoid legacyRootValue\n",
     })
 
     await assert.rejects(

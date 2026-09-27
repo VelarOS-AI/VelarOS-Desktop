@@ -69,8 +69,7 @@ export function useGoalModePreflight({
   const activeScopeKey = scopeKey?.trim() || 'session'
   const pendingRef = useRef<Nullable<PendingGoalModePreflight>>(null)
   const [cardState, setCardState] = useState<Nullable<ScopedGoalModePreflightCard>>(null)
-  const goalModePreflightCard =
-    cardState?.scopeKey === activeScopeKey ? cardState.card : null
+  const goalModePreflightCard = cardState?.scopeKey === activeScopeKey ? cardState.card : null
 
   const finishPending = useMemoizedFn((enableGoalMode: boolean): void => {
     const pending = pendingRef.current

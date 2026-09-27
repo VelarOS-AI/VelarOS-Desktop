@@ -3,10 +3,7 @@ import {
   type VelarHookSessionFolderSummary,
   type VelarHookSessionMemberSummary,
 } from '@velaros/ipc'
-import type {
-  ChatFolderRegistryEntry,
-  ChatFolderRegistrySnapshot,
-} from '@velaros/ipc/protocol'
+import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import { isArray, isNumber, toNullable } from '@velaros-ai/core'
 import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'

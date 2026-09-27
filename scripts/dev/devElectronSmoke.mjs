@@ -17,7 +17,9 @@ const OutputTailLimit = 160
 
 async function main() {
   if (!existsSync(DevFastScript)) {
-    throw new Error('scripts/dev/devFast.mjs is missing. Restore the dev launcher before dev smoke.')
+    throw new Error(
+      'scripts/dev/devFast.mjs is missing. Restore the dev launcher before dev smoke.'
+    )
   }
 
   const debugPort = await findAvailablePort(PreferredDebugPort)
@@ -37,12 +39,7 @@ function startDevProcess(remoteDebuggingPort) {
   const outputLines = []
   const child = spawn(
     process.execPath,
-    [
-      DevFastScript,
-      '--remoteDebuggingPort',
-      String(remoteDebuggingPort),
-      '--clearScreen=false',
-    ],
+    [DevFastScript, '--remoteDebuggingPort', String(remoteDebuggingPort), '--clearScreen=false'],
     {
       cwd: RootDir,
       detached: process.platform !== 'win32',
@@ -355,7 +352,10 @@ class CdpClient {
   }
 
   close() {
-    if (this.socket.readyState === WebSocket.OPEN || this.socket.readyState === WebSocket.CONNECTING) {
+    if (
+      this.socket.readyState === WebSocket.OPEN ||
+      this.socket.readyState === WebSocket.CONNECTING
+    ) {
       this.socket.close()
     }
   }

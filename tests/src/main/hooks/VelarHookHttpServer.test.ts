@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { type IncomingMessage,request as httpRequest } from 'node:http'
+import { type IncomingMessage, request as httpRequest } from 'node:http'
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,7 +10,10 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { AppError } from '@velaros-ai/core/error'
 
 import { VelarHookEndpointStore } from '@main/adapters/hooks/VelarHookEndpointStore'
-import { VelarHookHttpServer, type VelarHookHttpServerOptions } from '@main/adapters/hooks/VelarHookHttpServer'
+import {
+  VelarHookHttpServer,
+  type VelarHookHttpServerOptions,
+} from '@main/adapters/hooks/VelarHookHttpServer'
 import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
 import { type VelarHookEndpointRecord } from '@main/domain/types/HooksTypes'
 

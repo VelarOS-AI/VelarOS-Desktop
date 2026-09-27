@@ -367,9 +367,12 @@ function collectUsedKeys(sourceFiles, allKeys) {
     const { sourceFile } = readSourceFile(filePath)
 
     function visit(node) {
-      if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && allKeys.has(node.text)) {
-          usedKeys.add(node.text)
-        }
+      if (
+        (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+        allKeys.has(node.text)
+      ) {
+        usedKeys.add(node.text)
+      }
 
       if (ts.isTemplateExpression(node)) {
         const prefix = node.head.text

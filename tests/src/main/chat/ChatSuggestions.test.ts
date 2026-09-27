@@ -134,9 +134,7 @@ void describe('chat suggestion request ownership', () => {
       await createSuggestionOwner(client.client, memoryContext(4)).generateSuggestions(payload),
       { suggestions: [], memoryCount: 4 }
     )
-    await createSuggestionOwner(client.client, memoryContext(5), false).generateSuggestions(
-      payload
-    )
+    await createSuggestionOwner(client.client, memoryContext(5), false).generateSuggestions(payload)
     await createSuggestionOwner(client.client, memoryContext(5), true, false).generateSuggestions(
       payload
     )

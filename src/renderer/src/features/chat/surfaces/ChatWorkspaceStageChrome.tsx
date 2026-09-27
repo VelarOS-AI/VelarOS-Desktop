@@ -82,9 +82,11 @@ const LazyChatSystemWorkspaceStage = lazy(async () =>
   }))
 )
 const LazyWorkerThreadEditorPanel = lazy(async () =>
-  import('@/components/chat/conversation/worker-threads/WorkerThreadEditorPanel').then((module) => ({
-    default: module.WorkerThreadEditorPanel,
-  }))
+  import('@/components/chat/conversation/worker-threads/WorkerThreadEditorPanel').then(
+    (module) => ({
+      default: module.WorkerThreadEditorPanel,
+    })
+  )
 )
 
 const DefaultWorkspaceStageChatRailWidth = 560

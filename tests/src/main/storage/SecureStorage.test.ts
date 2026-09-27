@@ -47,9 +47,14 @@ void describe('file credential storage', () => {
     try {
       const keyPath = join(root, 'key')
       await writeFile(keyPath, Buffer.alloc(32, 7), { mode: 0o600 })
-      const payload = Buffer.from('VkVMQVJPUy1MT0NBTC1DUkVERU5USUFMLVYxAAMDAwMDAwMDAwMDA69Yz0WDdSok4tEZ/INmrGlWisxxP0xzIQglJzmFI5ZtgQ==', 'base64')
+      const payload = Buffer.from(
+        'VkVMQVJPUy1MT0NBTC1DUkVERU5USUFMLVYxAAMDAwMDAwMDAwMDA69Yz0WDdSok4tEZ/INmrGlWisxxP0xzIQglJzmFI5ZtgQ==',
+        'base64'
+      )
       assert.equal(createFileSecureStorage(keyPath).decryptString(payload), 'stored-credential')
       assert.deepEqual(await readFile(keyPath), Buffer.alloc(32, 7))
-    } finally { await rm(root, { recursive: true, force: true }) }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })

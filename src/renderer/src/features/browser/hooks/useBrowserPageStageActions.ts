@@ -48,7 +48,14 @@ import {
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import { type BrowserElementSelection, type BrowserPageNavigationAction, type BrowserPageZoomOptions, type BrowserScreenshotArtifact, type BrowserSiteContext, type BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import {
+  type BrowserElementSelection,
+  type BrowserPageNavigationAction,
+  type BrowserPageZoomOptions,
+  type BrowserScreenshotArtifact,
+  type BrowserSiteContext,
+  type BrowserViewportOptions,
+} from '@velaros-ai/velaros/browser/contracts'
 import { browserScreenshotPolicy } from '@velaros-ai/velaros/browser/renderer'
 
 import { useLatest, useMemoizedFn, useTimerScope } from '@/hooks/generic'

@@ -41,7 +41,10 @@ void describe('chat follow lock', () => {
       'utf8'
     )
 
-    assert.match(source, /import \{[^}]*\buseScrollToBottom\b[^}]*\} from '@velaros-ai\/ui\/conversation'/u)
+    assert.match(
+      source,
+      /import \{[^}]*\buseScrollToBottom\b[^}]*\} from '@velaros-ai\/ui\/conversation'/u
+    )
     assert.doesNotMatch(source, /@hooks\/ui\/useScrollToBottom/u)
   })
 

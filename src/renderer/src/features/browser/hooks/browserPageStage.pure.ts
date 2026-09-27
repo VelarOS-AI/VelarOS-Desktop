@@ -23,7 +23,11 @@ import {
   Log,
   optionalWhen,
 } from '@velaros-ai/core'
-import type { BrowserElementSelection, BrowserElementSelectionStep, BrowserPageZoomOptions } from '@velaros-ai/velaros/browser/contracts'
+import type {
+  BrowserElementSelection,
+  BrowserElementSelectionStep,
+  BrowserPageZoomOptions,
+} from '@velaros-ai/velaros/browser/contracts'
 
 export const BrowserPageZoomDefaultFactor = 1
 const BrowserPageZoomDefaultStep = 0.1

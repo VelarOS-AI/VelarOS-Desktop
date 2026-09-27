@@ -14,7 +14,10 @@ import {
   PreferencesSettingsSection,
   SettingsTabsFrame,
 } from '@/components/settings'
-import { RenderErrorBoundary, renderErrorSelfHealPort } from '@/components/shell/RenderErrorBoundary'
+import {
+  RenderErrorBoundary,
+  renderErrorSelfHealPort,
+} from '@/components/shell/RenderErrorBoundary'
 import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
 import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
 import {

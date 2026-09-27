@@ -40,5 +40,7 @@ export function DesktopConversationComposerPortProvider({
     [featureAccess.experimentalFeatures, message]
   )
 
-  return <ConversationComposerPortProvider value={port}>{children}</ConversationComposerPortProvider>
+  return (
+    <ConversationComposerPortProvider value={port}>{children}</ConversationComposerPortProvider>
+  )
 }

@@ -1,7 +1,13 @@
 import ts from 'typescript'
 
 import { type CheckReportSection, defineCheck } from '@velaros-ai/arch-guard'
-import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
+import {
+  collectCodeStyleFiles,
+  getCachedSourceFile,
+  lineOf,
+  snippetOf,
+  walk,
+} from '@velaros-ai/arch-guard/checks/code-style'
 
 /** BCP 47-ish locale tag（用于排除 localeCompare 等 API 的地区码，而非界面文案）。 */
 const LocaleTagTextPattern = /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/i
@@ -25,7 +31,9 @@ const forbidIsZhLocaleCopyTernary = defineCheck({
     for (const info of collectCodeStyleFiles(context, { frontendOnly: true })) {
       if (!info.relativePath.endsWith('.tsx')) continue
       const sourceFile = getCachedSourceFile(context, info)
-      walk(sourceFile, (node) => reportIsZhTernaryIfNeeded(section, info.relativePath, sourceFile, node))
+      walk(sourceFile, (node) =>
+        reportIsZhTernaryIfNeeded(section, info.relativePath, sourceFile, node)
+      )
     }
   },
 })
@@ -52,7 +60,8 @@ function reportIsZhTernaryIfNeeded(
     line,
     message: `${relativePath}:${line}: 禁止 isZh 三元文案（${snippetOf(sourceFile, node)}）；请用 useI18n().t('…') 与 zh-CN/en-US 消息表。`,
     fingerprintInput: `${relativePath}::${line}::iszh-locale-copy-ternary`,
-    suggestion: '将两侧文案迁入 i18n messages；组件内只保留 t(\'componentLibrary…\') 或相应命名空间键。',
+    suggestion:
+      "将两侧文案迁入 i18n messages；组件内只保留 t('componentLibrary…') 或相应命名空间键。",
   })
 }
 

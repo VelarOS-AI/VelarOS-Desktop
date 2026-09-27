@@ -1,9 +1,6 @@
 import { trimmedStringOrEmpty } from '@velaros-ai/core'
 
-import {
-  getDebugTraceStoreRevision,
-  subscribeDebugTraceStore,
-} from './debugTraceSessionStore'
+import { getDebugTraceStoreRevision, subscribeDebugTraceStore } from './debugTraceSessionStore'
 
 type SnapshotCache<T> = {
   scopeKey: string
@@ -27,7 +24,8 @@ export function readStableDebugTraceSnapshot<T>(
     cache.current &&
     cache.current.scopeKey === scopeKey &&
     cache.current.storeRevision === storeRevision
-  ) return cache.current.snapshot
+  )
+    return cache.current.snapshot
 
   const snapshot = readEntries(normalizedSessionId)
   cache.current = {

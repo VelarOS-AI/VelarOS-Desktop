@@ -16,13 +16,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas'
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const SVG_SOURCE = join(repoRoot, 'src', 'renderer', 'public', 'velaros-icon.svg')
 const PACKAGED_OUTPUT = join(repoRoot, 'resources', 'packaging', 'icon.png')
-const DEVELOPMENT_OUTPUT = join(
-  repoRoot,
-  'src',
-  'renderer',
-  'public',
-  'velaros-icon-dev.png'
-)
+const DEVELOPMENT_OUTPUT = join(repoRoot, 'src', 'renderer', 'public', 'velaros-icon-dev.png')
 const PACKAGED_ICON_SIZE = 1024
 const DEVELOPMENT_ICON_SIZE = 512
 
@@ -68,10 +62,7 @@ await mkdir(dirname(PACKAGED_OUTPUT), { recursive: true })
 await mkdir(dirname(DEVELOPMENT_OUTPUT), { recursive: true })
 await Promise.all([
   writeFile(PACKAGED_OUTPUT, createAppIcon(PACKAGED_ICON_SIZE)),
-  writeFile(
-    DEVELOPMENT_OUTPUT,
-    createAppIcon(DEVELOPMENT_ICON_SIZE, drawDevelopmentBadge)
-  ),
+  writeFile(DEVELOPMENT_OUTPUT, createAppIcon(DEVELOPMENT_ICON_SIZE, drawDevelopmentBadge)),
 ])
 
 console.log(

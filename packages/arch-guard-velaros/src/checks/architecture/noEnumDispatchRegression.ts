@@ -19,7 +19,11 @@ import { existsSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
 import { defineCheck } from '@velaros-ai/arch-guard/plugin'
-import { collectFiles, normalizePathSeparators, stripCodeComments } from '@velaros-ai/arch-guard/plugin'
+import {
+  collectFiles,
+  normalizePathSeparators,
+  stripCodeComments,
+} from '@velaros-ai/arch-guard/plugin'
 
 const SourceExtensions = new Set(['.ts', '.tsx'])
 
@@ -32,7 +36,10 @@ const SkipPathFragments = ['/node_modules/', '/dist/', '/out/', '/build/', '/arc
 // 枚举硬分派的三种形态。均以 `WorkspaceSpaceKind.<Member>` 锚定，只匹配分支/建表位置。
 const EnumDispatchPatterns: ReadonlyArray<{ label: string; pattern: RegExp }> = [
   { label: 'switch-case', pattern: /\bcase\s+WorkspaceSpaceKind\.\w+/ },
-  { label: 'equality', pattern: /(?:WorkspaceSpaceKind\.\w+\s*[=!]==|[=!]==\s*WorkspaceSpaceKind\.\w+)/ },
+  {
+    label: 'equality',
+    pattern: /(?:WorkspaceSpaceKind\.\w+\s*[=!]==|[=!]==\s*WorkspaceSpaceKind\.\w+)/,
+  },
   { label: 'enum-keyed-literal', pattern: /\[\s*WorkspaceSpaceKind\.\w+\s*\]\s*:/ },
 ]
 
@@ -92,7 +99,7 @@ const noEnumDispatchRegression = defineCheck({
           file: relativeFile,
           fingerprintInput: `no-enum-dispatch-regression::${relativeFile}`,
           message: `${relativeFile}: 含 WorkspaceSpaceKind 硬分派（${[...tally.labels].join(
-            ' / ',
+            ' / '
           )}，共 ${tally.occurrences} 处）；空间可组装要求改查 SpaceRegistry/getSpaceDescriptor（阶段②迁移）。棘轮基线只减不增，新增分派文件即红。`,
         })
       }

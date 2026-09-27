@@ -21,10 +21,8 @@ export function readStableConsoleSnapshot(
   readEntries: () => RuntimeInspectionConsoleEntry[]
 ): RuntimeInspectionConsoleEntry[] {
   const storeRevision = getRuntimeInspectionConsoleRevision()
-  if (
-    consoleSnapshotCache.current &&
-    consoleSnapshotCache.current.storeRevision === storeRevision
-  ) return consoleSnapshotCache.current.snapshot
+  if (consoleSnapshotCache.current && consoleSnapshotCache.current.storeRevision === storeRevision)
+    return consoleSnapshotCache.current.snapshot
 
   const snapshot = readEntries()
   consoleSnapshotCache.current = {

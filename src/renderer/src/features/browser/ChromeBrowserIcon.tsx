@@ -10,10 +10,7 @@ interface ChromeBrowserIconProps extends Omit<SVGProps<SVGSVGElement>, 'height' 
  * 使用 currentColor 跟随所在控件的前景色。图形由直接描边组成，不依赖 SVG mask、
  * clipPath 或页面内片段引用，因此放进 portal、顶栏和菜单时都能稳定显示。
  */
-function ChromeBrowserIcon({
-  size = 16,
-  ...props
-}: ChromeBrowserIconProps): ReactElement {
+function ChromeBrowserIcon({ size = 16, ...props }: ChromeBrowserIconProps): ReactElement {
   return (
     <svg
       {...props}

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { HookControlCommands, type HookControlCommandsOptions } from '@main/adapters/hooks/HookControlCommands'
+import {
+  HookControlCommands,
+  type HookControlCommandsOptions,
+} from '@main/adapters/hooks/HookControlCommands'
 import { createConfigNormalizer } from '@main/application/services/ConfigNormalizer'
 import { createConfigService } from '@main/application/services/ConfigService'
 import { mergeHookConfigPatch, redactControlPlaneConfig } from '@main/domain/rules/HooksConfig'

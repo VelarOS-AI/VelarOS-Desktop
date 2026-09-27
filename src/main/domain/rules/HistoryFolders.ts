@@ -1,7 +1,4 @@
-import type {
-  ChatFolderRegistryEntry,
-  ChatFolderRegistrySnapshot,
-} from '@velaros/ipc/protocol'
+import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import {
   isArray,

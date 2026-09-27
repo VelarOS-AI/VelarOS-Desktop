@@ -356,11 +356,7 @@ export default function ProfilePage(): ReactElement {
               </p>
               <div className={styles.inviteLink}>
                 <code>{rewards.referral.inviteUrl}</code>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void copyInviteLink()}
-                >
+                <Button variant="outline" size="sm" onClick={() => void copyInviteLink()}>
                   {inviteLinkCopied ? (
                     <CheckCircleIcon size={14} weight="fill" />
                   ) : (

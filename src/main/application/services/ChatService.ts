@@ -7,9 +7,7 @@ import type {
   ChatSetWorkingNoteResidentRequest,
 } from '@velaros/ipc'
 import type { VelarHookEventInput } from '@velaros/ipc'
-import {
-  type ChatSendRequest,
-} from '@velaros/ipc'
+import { type ChatSendRequest } from '@velaros/ipc'
 import type {
   ChatAbortRequest,
   ChatGetGoalLifecycleRequest,
@@ -21,7 +19,7 @@ import type {
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
 } from '@velaros/ipc/protocol'
-import type { ChatStreamEventEnvelope,ChatStreamSnapshotRequest } from '@velaros/ipc/protocol'
+import type { ChatStreamEventEnvelope, ChatStreamSnapshotRequest } from '@velaros/ipc/protocol'
 import { chatStreamProtocol } from '@velaros/ipc/protocol'
 import { type BrowserWindow } from 'electron'
 

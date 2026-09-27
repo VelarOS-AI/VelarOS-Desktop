@@ -21,7 +21,10 @@ import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
 import { createSessionAccess } from '../../../../src/main/application/runtime/SessionAccess'
 import { CloudAccountService } from '../../../../src/main/application/services/CloudAccountService'
 import { CloudSessionState } from '../../../../src/main/application/state/CloudSessionState'
-import type { HttpClientApi, JsonRequestOptions } from '../../../../src/main/infrastructure/network/HttpClient'
+import type {
+  HttpClientApi,
+  JsonRequestOptions,
+} from '../../../../src/main/infrastructure/network/HttpClient'
 
 const Session: CloudPasswordSession = {
   account: {
@@ -726,7 +729,8 @@ void describe('CloudAccountService startup request sharing', () => {
       const url = input instanceof Request ? input.url : input.toString()
       const headers = new Headers(init?.headers)
       fetchRequests.push({ url, authorization: headers.get('authorization') })
-      if (url.startsWith('https://cloud.example.com/api/')) return new Response(null, {
+      if (url.startsWith('https://cloud.example.com/api/'))
+        return new Response(null, {
           status: 302,
           headers: {
             Location: 'https://release-assets.githubusercontent.com/velaros/update.zip',
@@ -781,20 +785,27 @@ function testEndpoints(baseUrl: string): CloudEndpointResolverApi {
   }
 }
 
-
 void test('consent cancellation during credential loading prevents the Cloud request', async () => {
   const device = Promise.withResolvers<string>()
   const controller = new AbortController()
   const reason = new Error('application closed')
-  const service = createService(async () => null, async () => assert.fail('cancelled consent was sent'), fetch, {
-    tokens: { ...createTokenStore(async () => null), getDeviceId: () => device.promise },
-  })
+  const service = createService(
+    async () => null,
+    async () => assert.fail('cancelled consent was sent'),
+    fetch,
+    {
+      tokens: { ...createTokenStore(async () => null), getDeviceId: () => device.promise },
+    }
+  )
   const request = service.recordProductAnalyticsConsent('allowed', controller.signal)
-  const rejected = assert.rejects(request, error => error === reason)
+  const rejected = assert.rejects(request, (error) => error === reason)
   controller.abort(reason)
   device.resolve('11111111-1111-4111-8111-111111111111')
   await rejected
-  await assert.rejects(service.recordProductAnalyticsConsent('declined', controller.signal), error => error === reason)
+  await assert.rejects(
+    service.recordProductAnalyticsConsent('declined', controller.signal),
+    (error) => error === reason
+  )
 })
 
 void test('consent cancellation is forwarded to HTTP and stops endpoint fallback', async () => {
@@ -803,17 +814,32 @@ void test('consent cancellation is forwarded to HTTP and stops endpoint fallback
   let calls = 0
   const reason = new Error('application closed')
   const endpoints = testEndpoints('https://cloud.example.com/api')
-  const service = createService(async () => null, async (options) => {
-    calls++
-    assert.equal(options.signal, controller.signal)
-    assert.equal((options.body as { decision: string }).decision, 'declined')
-    entered.resolve()
-    await new Promise((_resolve, reject) => options.signal!.addEventListener('abort', () => reject(new AppError('NETWORK', 'aborted transport')), { once: true }))
-  }, fetch, {
-    endpoint: { ...endpoints, candidates: async () => ['https://first.example.com/api', 'https://second.example.com/api'], markHealthy: () => assert.fail('cancelled route marked healthy') },
-  })
+  const service = createService(
+    async () => null,
+    async (options) => {
+      calls++
+      assert.equal(options.signal, controller.signal)
+      assert.equal((options.body as { decision: string }).decision, 'declined')
+      entered.resolve()
+      await new Promise((_resolve, reject) =>
+        options.signal!.addEventListener(
+          'abort',
+          () => reject(new AppError('NETWORK', 'aborted transport')),
+          { once: true }
+        )
+      )
+    },
+    fetch,
+    {
+      endpoint: {
+        ...endpoints,
+        candidates: async () => ['https://first.example.com/api', 'https://second.example.com/api'],
+        markHealthy: () => assert.fail('cancelled route marked healthy'),
+      },
+    }
+  )
   const request = service.recordProductAnalyticsConsent('declined', controller.signal)
-  const rejected = assert.rejects(request, error => error === reason)
+  const rejected = assert.rejects(request, (error) => error === reason)
   await entered.promise
   controller.abort(reason)
   await rejected
@@ -829,17 +855,40 @@ for (const stage of ['device', 'routing']) {
       let ready = true
       const entered = Promise.withResolvers<void>()
       const released = Promise.withResolvers<void>()
-      const wait = async () => { entered.resolve(); await released.promise }
+      const wait = async () => {
+        entered.resolve()
+        await released.promise
+      }
       const endpoint = testEndpoints('https://cloud.example.com/api')
       const tokens = createTokenStore(async () => null)
       let requests = 0
-      const service = createService(async () => null, async () => { requests++; return { recorded: true } }, fetch, {
-        isActivelyUsed: () => true,
-        isProductAnalyticsEnabled: () => true,
-        isProductAnalyticsReady: () => ready,
-        tokens: { ...tokens, getDeviceId: async () => { if (stage === 'device') await wait(); return tokens.getDeviceId() } },
-        endpoint: { ...endpoint, candidates: async () => { if (stage === 'routing') await wait(); return ['https://cloud.example.com/api'] } },
-      })
+      const service = createService(
+        async () => null,
+        async () => {
+          requests++
+          return { recorded: true }
+        },
+        fetch,
+        {
+          isActivelyUsed: () => true,
+          isProductAnalyticsEnabled: () => true,
+          isProductAnalyticsReady: () => ready,
+          tokens: {
+            ...tokens,
+            getDeviceId: async () => {
+              if (stage === 'device') await wait()
+              return tokens.getDeviceId()
+            },
+          },
+          endpoint: {
+            ...endpoint,
+            candidates: async () => {
+              if (stage === 'routing') await wait()
+              return ['https://cloud.example.com/api']
+            },
+          },
+        }
+      )
       now += 90_000
       const flushed = service.flushProductAnalytics()
       await entered.promise

@@ -8,7 +8,10 @@ import { test } from 'node:test'
 
 import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 
-import { ChatPayloadStore, type ChatPayloadStoreOptions } from '@main/application/state/ChatPayloadStore'
+import {
+  ChatPayloadStore,
+  type ChatPayloadStoreOptions,
+} from '@main/application/state/ChatPayloadStore'
 
 async function fixture(overrides: Partial<ChatPayloadStoreOptions> = {}) {
   const root = await mkdtemp(join(tmpdir(), 'velaros-product-payloads-'))

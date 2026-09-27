@@ -10,7 +10,10 @@ import {
   subtractSnapshot,
   summarizeSnapshot,
 } from '../../domain/rules/AnalyticsRules'
-import type { DesktopProductAnalyticsMetricsSnapshot,SessionSummary } from '../../domain/types/AnalyticsTypes'
+import type {
+  DesktopProductAnalyticsMetricsSnapshot,
+  SessionSummary,
+} from '../../domain/types/AnalyticsTypes'
 
 /** 产品统计实例只保存当前进程的待提交增量。 */
 export interface ProductAnalyticsMetricsApi {

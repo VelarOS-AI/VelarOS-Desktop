@@ -1,6 +1,11 @@
 import { useCallback } from 'react'
 import { DownloadSimpleIcon, XIcon } from '@phosphor-icons/react'
-import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
+import type {
+  CSSProperties,
+  PointerEvent as ReactPointerEvent,
+  ReactElement,
+  ReactNode,
+} from 'react'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
@@ -95,7 +100,7 @@ export function DebugPanelShell({
               </IconButton>
             )}
             {headerAction}
-            {(!headerAction && showCloseButton) && (
+            {!headerAction && showCloseButton && (
               <IconButton
                 label={t('debug.closePanel')}
                 size="icon-sm"

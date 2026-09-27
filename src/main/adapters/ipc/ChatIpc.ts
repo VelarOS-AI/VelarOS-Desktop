@@ -1,8 +1,5 @@
 import type { ChatUpdateGoalLifecycleRequest } from '@velaros/ipc'
-import {
-  type ChatHookTaskFailureRequest,
-  type ChatSendRequest,
-} from '@velaros/ipc'
+import { type ChatHookTaskFailureRequest, type ChatSendRequest } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 /**
  * `Chat` / `Execution` **IPC 注册层**。
