@@ -1,8 +1,4 @@
-import type { VelarHookSessionActivity } from '../../domain/types/HooksTypes'
-import { cloneHookEvent, normalizeHookLimit, normalizeHookText } from '../../domain/rules/HooksEvents'
 import { randomUUID } from 'node:crypto'
-
-import { Log, toOptional } from '@velaros-ai/core'
 
 import type { VelarHookEvent } from '@velaros/ipc'
 import {
@@ -10,6 +6,11 @@ import {
   type VelarHookEventQuery,
   type VelarHookSnapshot,
 } from '@velaros/ipc'
+
+import { Log, toOptional } from '@velaros-ai/core'
+
+import { cloneHookEvent, normalizeHookLimit, normalizeHookText } from '../../domain/rules/HooksEvents'
+import type { VelarHookSessionActivity } from '../../domain/types/HooksTypes'
 
 /** 应用可调整保留窗口，并为确定性验证注入时钟和标识。 */
 interface VelarHookRuntimeOptions {

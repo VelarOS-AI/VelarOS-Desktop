@@ -1,7 +1,8 @@
+import type { VelarHookEvent } from '@velaros/ipc'
+import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
+
 import { isNonBlankString, isPlainObject, isPresent, isString } from '@velaros-ai/core'
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
-import type { VelarHookEvent } from '@velaros/ipc'
 
 /** Hook 查询使用固定窗口，避免一次读取放大事件账。 */
 export function normalizeHookLimit(limit: unknown): number {

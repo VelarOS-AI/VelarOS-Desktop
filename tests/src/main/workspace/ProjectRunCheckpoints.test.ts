@@ -5,10 +5,8 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import { after, before, describe, test } from 'node:test'
-
-import { ConversationRunChangesLimits } from '@shared/conversation/ConversationRunChanges'
+import { promisify } from 'node:util'
 
 import {
   attachRunChangePatches,
@@ -17,6 +15,8 @@ import {
 } from '@main/domain/rules/ProjectRunChangesRules'
 import type { CliCommandRequest, CliCommandResult, CliRunner } from '@main/domain/types/CliTypes'
 import { ProjectRunCheckpoints } from '@main/infrastructure/storage/ProjectRunCheckpoints'
+
+import { ConversationRunChangesLimits } from '@shared/conversation/ConversationRunChanges'
 
 const exec = promisify(execFile)
 const SessionId = 'project-member'
@@ -81,7 +81,7 @@ async function commitAll(repository: string, message: string): Promise<void> {
   )
 }
 
-describe('project run checkpoints', () => {
+void describe('project run checkpoints', () => {
   let workspace: string
   let sessionDirectory: string
 
@@ -110,7 +110,7 @@ describe('project run checkpoints', () => {
     return root
   }
 
-  test('reports what changed during the run, and nothing that changed before it', async () => {
+  void test('reports what changed during the run, and nothing that changed before it', async () => {
     const root = await repository('basic')
     // 开跑前就有的未提交改动与已暂存的文件：在检查点里，不算这一轮的。
     await writeFile(join(root, 'src', 'kept.ts'), 'export const kept = 2\n')
@@ -173,7 +173,7 @@ describe('project run checkpoints', () => {
     )
   })
 
-  test('a project inside a larger repository only sees its own files, relative to itself', async () => {
+  void test('a project inside a larger repository only sees its own files, relative to itself', async () => {
     const root = await repository('monorepo')
     const project = join(root, 'src')
     const engine = checkpoints()
@@ -195,13 +195,13 @@ describe('project run checkpoints', () => {
     await engine.release(checkpoint)
   })
 
-  test('a folder outside any git work tree has no checkpoint', async () => {
+  void test('a folder outside any git work tree has no checkpoint', async () => {
     const folder = join(workspace, 'plain')
     await mkdir(folder)
     assert.equal(await checkpoints().capture(SessionId, folder), null)
   })
 
-  test('a stale lock on the shadow index and refs left by an earlier process do not get in the way', async () => {
+  void test('a stale lock on the shadow index and refs left by an earlier process do not get in the way', async () => {
     const root = await repository('recovery')
     const first = checkpoints()
     const stale = await first.capture(SessionId, root)
@@ -233,8 +233,8 @@ describe('project run checkpoints', () => {
   })
 })
 
-describe('run change listing', () => {
-  test('reads raw and numstat output, including paths with tabs and binary files', () => {
+void describe('run change listing', () => {
+  void test('reads raw and numstat output, including paths with tabs and binary files', () => {
     const oid = 'a'.repeat(40)
     const zero = '0'.repeat(40)
     const raw = [
@@ -254,7 +254,7 @@ describe('run change listing', () => {
     ])
   })
 
-  test('patches stay inside the per-file and total budgets; the rest keep only their counts', () => {
+  void test('patches stay inside the per-file and total budgets; the rest keep only their counts', () => {
     const { patchLinesPerFile, patchCharsPerFile, patchCharsTotal } = ConversationRunChangesLimits
     const files = [
       { path: 'small.ts', status: 'modified' as const, additions: 1, deletions: 1, binary: false },

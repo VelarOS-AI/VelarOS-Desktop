@@ -1,21 +1,22 @@
-import { userFacingError } from '@shared/errors/UserFacingError'
-import { chatStreamProtocol } from '@velaros/ipc/protocol'
+import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
 import type {
   ChatStreamEvent,
   ChatStreamEventEnvelope,
   ChatStreamNoticeEvent,
   StreamStatePayload,
 } from '@velaros/ipc/protocol'
+import { chatStreamProtocol } from '@velaros/ipc/protocol'
+import type { BrowserWindow } from 'electron'
+
 import { Log, toOptional } from '@velaros-ai/core'
 import type { SerializedError } from '@velaros-ai/core/error'
-import type { BrowserWindow } from 'electron'
 import { createEventDelivery, type EventDeliveryApi } from '@velaros-ai/velaros'
 
-import { IpcChannel, type IpcEventChannel, type IpcEventPayload } from '@velaros/ipc'
-
-import { typedIpc } from './IpcTransport'
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecoveryStore'
+
+import { typedIpc } from './IpcTransport'
 
 /**
  * {@link ChatStreamBridge} 构造参数。
@@ -63,12 +64,12 @@ class ChatStreamBridge {
 
   constructor(private readonly options: ChatStreamBridgeOptions) {
     const started = options.recovery.start(options.sourceSessionId)
-    this.delivery = started.then(() => {
-      return createEventDelivery<ChatStreamEvent, ChatStreamEventEnvelope>({
+    this.delivery = started.then(() =>
+      createEventDelivery<ChatStreamEvent, ChatStreamEventEnvelope>({
         persist: (event) => options.recovery.recordEvent(options.sourceSessionId, event),
         deliver: (envelope) => this.sendToWindow(IpcChannel.Chat_StreamEvent, envelope),
       })
-    })
+    )
     void this.delivery.catch((error) => this.reportRecoveryFailure(error))
   }
 

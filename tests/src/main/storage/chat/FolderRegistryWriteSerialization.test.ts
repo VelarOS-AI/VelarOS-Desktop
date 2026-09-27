@@ -35,8 +35,8 @@ function buildSnapshot(
   return { version: 1, activeFolderId: folderId, updatedAt: 1, folders }
 }
 
-describe('folders.json 并发写', () => {
-  test('并发 save 按调用顺序串行落地，后一次整份覆盖前一次', async () => {
+void describe('folders.json 并发写', () => {
+  void test('并发 save 按调用顺序串行落地，后一次整份覆盖前一次', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'velaros-folder-registry-'))
     const store = new ChatFolderRegistryStore(() => join(directory, 'folders.json'))
 
@@ -61,7 +61,7 @@ describe('folders.json 并发写', () => {
     }
   })
 
-  test('同一成员会话归两个 folder 的快照被拒绝，文件保持原样', async () => {
+  void test('同一成员会话归两个 folder 的快照被拒绝，文件保持原样', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'velaros-folder-ownership-'))
     const store = new ChatFolderRegistryStore(() => join(directory, 'folders.json'))
 
@@ -82,7 +82,7 @@ describe('folders.json 并发写', () => {
     }
   })
 
-  test('同步快照提交后，较早的在途和排队快照均不能覆盖它', async () => {
+  void test('同步快照提交后，较早的在途和排队快照均不能覆盖它', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'velaros-folder-sync-'))
     const store = new ChatFolderRegistryStore(() => join(directory, 'folders.json'))
     try {
@@ -99,7 +99,7 @@ describe('folders.json 并发写', () => {
     }
   })
 
-  test('已暂存的旧文件与GC不会穿过同步提交边界', async () => {
+  void test('已暂存的旧文件与GC不会穿过同步提交边界', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'velaros-snapshot-commit-'))
     const target = join(directory, 'state.json')
     const retained = join(directory, 'new-blob.json')

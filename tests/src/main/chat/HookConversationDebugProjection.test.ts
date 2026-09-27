@@ -3,8 +3,8 @@ import { test } from 'node:test'
 
 import {
   coerceChatHookSessionRecord,
-  projectHookPlatformDebug,
   parseChatHookSessionRecord,
+  projectHookPlatformDebug,
 } from '../../../../src/main/domain/rules/InspectionProjections'
 
 function request(index: number, messages = 'sealed provider request') {

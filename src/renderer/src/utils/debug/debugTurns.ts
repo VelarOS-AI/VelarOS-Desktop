@@ -1,5 +1,6 @@
-import { isEmpty, isNull } from '@velaros-ai/core'
 import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
+
+import { isEmpty, isNull } from '@velaros-ai/core'
 
 import type { ChatTraceTone } from '@utils/chat/chatTrace.utils'
 

@@ -17,7 +17,7 @@ function deferred() {
   return { promise, resolve, reject }
 }
 
-test('quit during warmup waits for the current owner before disposal and never starts later steps', async () => {
+void test('quit during warmup waits for the current owner before disposal and never starts later steps', async () => {
   const startup = new MainServiceWarmup()
   const current = deferred()
   const entered = deferred()
@@ -57,7 +57,7 @@ test('quit during warmup waits for the current owner before disposal and never s
   assert.deepEqual(calls, ['initialized', 'disposed'])
 })
 
-test('a failed initialization still releases previously created resources without a self wait', async () => {
+void test('a failed initialization still releases previously created resources without a self wait', async () => {
   const startup = new MainServiceWarmup()
   const current = deferred()
   let disposed = false
@@ -78,7 +78,7 @@ test('a failed initialization still releases previously created resources withou
   assert.equal(disposed, true)
 })
 
-test('quit before ready prevents subsequent warmup admission', async () => {
+void test('quit before ready prevents subsequent warmup admission', async () => {
   const startup = new MainServiceWarmup()
   await startup.stop()
   let started = false
@@ -90,7 +90,7 @@ test('quit before ready prevents subsequent warmup admission', async () => {
   assert.equal(started, false)
 })
 
-test('one failed parallel warmup cannot release storage while its sibling is still initializing', async () => {
+void test('one failed parallel warmup cannot release storage while its sibling is still initializing', async () => {
   const startup = new MainServiceWarmup()
   const sibling = deferred()
   const entered = deferred()

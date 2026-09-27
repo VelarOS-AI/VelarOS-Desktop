@@ -1,25 +1,27 @@
-import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
-import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
-import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
-import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
-import type { CloudOfflineRuntimeCache } from '@main/domain/types/AccountTypes'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { test } from 'node:test'
 
-import { AppError } from '@velaros-ai/core/error'
+import { createSessionAccess } from '@main/application/runtime/SessionAccess'
+import { CloudAccountService } from '@main/application/services/CloudAccountService'
+import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
+import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
+import {
+  canonicalizeOfflineAccountLease,
+  digestCloudAccountSnapshot,
+} from '@main/domain/rules/AccountOffline'
+import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
+import type { CloudOfflineRuntimeCache } from '@main/domain/types/AccountTypes'
 import type {
   CloudAccountRuntimeResponse,
   CloudAccountSnapshot,
   CloudPasswordSession,
 } from '@velaros/ipc'
 
-import { CloudAccountService } from '@main/application/services/CloudAccountService'
-import {
-  canonicalizeOfflineAccountLease,
-  digestCloudAccountSnapshot,
-} from '@main/domain/rules/AccountOffline'
-import { createSessionAccess } from '@main/application/runtime/SessionAccess'
+import { AppError } from '@velaros-ai/core/error'
+
+import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
+
 import type { HttpClientApi, JsonRequestOptions } from '../../../../src/main/infrastructure/network/HttpClient'
 
 const DeviceId = '11111111-1111-4111-8111-111111111111'
@@ -117,7 +119,7 @@ function createHarness(options: { pauseReadAt?: number; pauseSaveAt?: number } =
   const service = new CloudAccountService({
     endpoint: testEndpoints('https://cloud.example.com/api'),
     websiteOrigin: 'https://velaros.example.com',
-    http: http,
+    http,
     tokens: {
       getDeviceId: async () => DeviceId,
       load: async () => storedSession,
@@ -145,7 +147,7 @@ function createHarness(options: { pauseReadAt?: number; pauseSaveAt?: number } =
       },
     },
     openExternal: async () => undefined,
-    fetch: fetch,
+    fetch,
     onFeatureAccess: () => undefined,
     sessionAccess: access,
     isActivelyUsed: () => true,

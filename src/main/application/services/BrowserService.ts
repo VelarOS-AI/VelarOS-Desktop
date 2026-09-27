@@ -1,18 +1,28 @@
 import { realpath, stat } from 'node:fs/promises'
 import { basename, relative, sep } from 'node:path'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import {
+  type BrowserWorkspaceArtifactsOverview,
+  type DesktopBrowserPageNavigationRequest,
+  type DesktopBrowserPagePresentationRequest,
+  type DesktopBrowserPageRuntimeRequest,
+  type DesktopBrowserScreenshotRequest,
+  type DesktopBrowserViewportRequest,
+  type ProjectReadFileResult,
+  resolveBrowserRuntimeSessionId,
+} from '@velaros/ipc'
+import type { WebContents } from 'electron'
+
 import { isEmpty, Log, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
-  createBrowserSiteWorkspaceFileAccess,
   type BrowserSpacePort,
+  createBrowserSiteWorkspaceFileAccess,
   type ElectronBrowserRuntimeApi,
   type ElectronBrowserRuntimeOptions,
 } from '@velaros-ai/velaros/browser'
 import {
   BrowserFileLimits,
-  ExternalBrowserUnavailableReason,
   type BrowserNavigationHistoryRestore,
   type BrowserPageNavigationResult,
   type BrowserPageWindowState,
@@ -23,19 +33,11 @@ import {
   type BrowserUserScriptMutationResult,
   type BrowserViewportOptions,
   type BrowserViewportResult,
+  ExternalBrowserUnavailableReason,
 } from '@velaros-ai/velaros/browser/contracts'
 import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
-import type { WebContents } from 'electron'
-import {
-  resolveBrowserRuntimeSessionId,
-  type BrowserWorkspaceArtifactsOverview,
-  type DesktopBrowserPageNavigationRequest,
-  type DesktopBrowserPagePresentationRequest,
-  type DesktopBrowserPageRuntimeRequest,
-  type DesktopBrowserScreenshotRequest,
-  type DesktopBrowserViewportRequest,
-  type ProjectReadFileResult,
-} from '@velaros/ipc'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import {
   browserArtifactKind,
@@ -49,6 +51,7 @@ import type {
   ConversationBrowser,
   ConversationBrowserMode,
 } from '../../domain/types/ConversationTypes'
+
 import { BrowserUserScriptService } from './BrowserUserScriptService'
 
 /** 服务接给运行时的回调；运行时由装配层建，建的时候接进去。 */

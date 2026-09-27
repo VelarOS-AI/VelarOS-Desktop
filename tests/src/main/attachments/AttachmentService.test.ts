@@ -4,8 +4,8 @@ import {
   link,
   lstat,
   mkdtemp,
-  readFile,
   readdir,
+  readFile,
   rm,
   stat,
   symlink,
@@ -15,6 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+
 import { AttachmentService } from '@main/application/services/AttachmentService'
 
 async function fixture() {
@@ -30,7 +31,7 @@ async function fixture() {
   }
 }
 
-test('binary attachment restoration preserves bytes and reports actual file metadata', async () => {
+void test('binary attachment restoration preserves bytes and reports actual file metadata', async () => {
   const f = await fixture()
   try {
     const path = join(f.root, 'data.bin')
@@ -55,7 +56,7 @@ test('binary attachment restoration preserves bytes and reports actual file meta
   }
 })
 
-test('missing paths, directories, oversized files and mismatched versions fail before restoration', async () => {
+void test('missing paths, directories, oversized files and mismatched versions fail before restoration', async () => {
   const f = await fixture()
   try {
     const read = (path: string, extra = {}) =>
@@ -75,7 +76,7 @@ test('missing paths, directories, oversized files and mismatched versions fail b
   }
 })
 
-test('saving atomically replaces UTF-8 bytes and preserves permissions and empty content', async () => {
+void test('saving atomically replaces UTF-8 bytes and preserves permissions and empty content', async () => {
   const f = await fixture()
   try {
     const path = join(f.root, 'note')
@@ -104,7 +105,7 @@ test('saving atomically replaces UTF-8 bytes and preserves permissions and empty
   }
 })
 
-test('stale metadata and multiple hard links leave the original file unchanged', async () => {
+void test('stale metadata and multiple hard links leave the original file unchanged', async () => {
   const f = await fixture()
   try {
     const path = join(f.root, 'note')
@@ -127,7 +128,7 @@ test('stale metadata and multiple hard links leave the original file unchanged',
   }
 })
 
-test('concurrent saves through a symlink share the target queue and recheck queued metadata', async () => {
+void test('concurrent saves through a symlink share the target queue and recheck queued metadata', async () => {
   const f = await fixture()
   try {
     const path = join(f.root, 'note')
@@ -150,7 +151,7 @@ test('concurrent saves through a symlink share the target queue and recheck queu
   }
 })
 
-test('a failed queued save releases the next request and does not create a missing target', async () => {
+void test('a failed queued save releases the next request and does not create a missing target', async () => {
   const f = await fixture()
   try {
     const path = join(f.root, 'note')
@@ -173,7 +174,7 @@ test('a failed queued save releases the next request and does not create a missi
   }
 })
 
-test('close seals admission, shares its receipt and waits for accepted reads and writes', async () => {
+void test('close seals admission, shares its receipt and waits for accepted reads and writes', async () => {
   const f = await fixture()
   try {
     const path = join(f.root, 'note')

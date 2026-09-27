@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, renameSync, rmSync } from 'node:fs'
+
 import { isEmpty, Log } from '@velaros-ai/core'
 import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 
@@ -10,7 +11,7 @@ import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
  */
 /** 异步准备仅登记发布与清理计划；正式文件在同步提交段改变。 */
 export interface SnapshotWriteBatchApi {
-  prepareAll(operations: Promise<unknown>[]): Promise<void>
+  prepareAll(operations: Array<Promise<unknown>>): Promise<void>
   stageJson(
     destination: string,
     payload: unknown,
@@ -27,7 +28,7 @@ export class SnapshotWriteBatch implements SnapshotWriteBatchApi {
   private readonly committed: Array<() => void> = []
 
   /** 并行准备必须全部结束再退出；其中一项失败时，兄弟项仍可能在读取后创建暂存文件。 */
-  public async prepareAll(operations: Promise<unknown>[]): Promise<void> {
+  public async prepareAll(operations: Array<Promise<unknown>>): Promise<void> {
     const results = await Promise.allSettled(operations)
     for (const result of results) {
       if (result.status === 'rejected') throw result.reason

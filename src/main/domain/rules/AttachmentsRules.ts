@@ -1,6 +1,11 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
-import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import { z } from 'zod'
+
+import { AppError } from '@velaros-ai/core/error'
+import { TextFileErrorCodes } from '@velaros-ai/core/text-files/contracts'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import {
   OptionalNumberSchema,
   OptionalStringSchema,
@@ -8,10 +13,7 @@ import {
   single,
   withSession,
 } from '../../adapters/ipc/schemaPrimitives'
-
-import { TextFileErrorCodes } from '@velaros-ai/core/text-files/contracts'
-import { AppError } from '@velaros-ai/core/error'
-import { userFacingError } from '@shared/errors/UserFacingError'
+import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
 /** 附件预览、恢复与保存使用同一字节预算。 */
 export const AttachmentMaxBytes = 100 * 1024 * 1024

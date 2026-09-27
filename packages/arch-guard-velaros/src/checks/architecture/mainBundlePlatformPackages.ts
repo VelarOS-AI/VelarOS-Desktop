@@ -8,6 +8,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
+import ts from 'typescript'
+
 import type { CheckReportSection, CheckRunContext } from '@velaros-ai/arch-guard/plugin'
 import {
   collectFiles,
@@ -15,7 +17,6 @@ import {
   getPackageNameFromSpecifier,
   normalizePathSeparators,
 } from '@velaros-ai/arch-guard/plugin'
-import ts from 'typescript'
 
 const SourceExtensions = new Set(['.ts', '.tsx', '.mts'])
 const ManifestFilePath = 'scripts/build/mainBundledPlatformPackages.json'

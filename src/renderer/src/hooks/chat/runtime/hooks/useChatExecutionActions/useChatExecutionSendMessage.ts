@@ -1,5 +1,6 @@
-import { normalizeExecutionModes } from '@velaros/ipc/protocol'
 import type { AppLocale } from '@velaros/ipc/protocol'
+import { normalizeExecutionModes } from '@velaros/ipc/protocol'
+
 import { isBlank, isEmpty, isPresent, Log, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
@@ -39,25 +40,25 @@ import type {
 import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
 
-import { resumeQueuedSubmissionsForSession } from '../useChat/pure'
-import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import {
-  applyInteractionAnswerToSession,
   applyGuidanceAcceptedToSession,
+  applyInteractionAnswerToSession,
   applyOptimisticUserMessageToSession,
   applySendStartToSession,
 } from '../../../state/session/chatExecutionActions'
 import {
+  formatChatErrorMessage,
   genId,
   genRunId,
   getActiveSession,
-  formatChatErrorMessage,
   makeTextBlock,
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
   serializeUserMessage,
   shouldContinueInterruptedConversation,
 } from '../../../state/session/chatSessionState'
+import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
+import { resumeQueuedSubmissionsForSession } from '../useChat/pure'
 
 function createUserMessage(
   submission: ChatComposerSubmission,

@@ -11,7 +11,6 @@
   "include": [
     "../../src/shared/types/globals.d.ts",
     "../../tests/bun-sqlite.d.ts",
-    "../../tests/setup.ts",
     "../../tests/electronViteConfig.test.ts",
     "../../tests/src/main/**/*.ts",
     "../../tests/src/shared/**/*.ts",

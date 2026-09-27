@@ -1,10 +1,11 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import { SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
-import type { ReactElement } from 'react'
 
 import { usePreferencesSettings } from '@hooks/settings/usePreferencesSettings'
 

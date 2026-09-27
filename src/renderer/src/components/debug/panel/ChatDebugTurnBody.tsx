@@ -1,8 +1,4 @@
 import { useState } from 'react'
-import { isEmpty, isNotNull, isNull } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
-import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import type {
   ChatDebugExecution,
   ChatDebugTurn,
@@ -10,6 +6,11 @@ import type {
   ChatDebugTurnDetailRequest,
 } from '@velaros/ipc'
 import type { ReactElement, ReactNode } from 'react'
+
+import { isEmpty, isNotNull, isNull } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 
 import { formatDebugDuration } from '@utils/debug/debugTurns'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'

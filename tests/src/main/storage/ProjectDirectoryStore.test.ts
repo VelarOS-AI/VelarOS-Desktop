@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readdir, rm, writeFile, readFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'node:test'
 
 import { AppError } from '@velaros-ai/core/error'
+
 import { createProjectDirectoryStore } from '../../../../src/main/infrastructure/storage/ProjectDirectoryStore'
 
 const roots: string[] = []
@@ -20,7 +21,7 @@ async function fixture() {
   return { root, container, store: createProjectDirectoryStore(container) }
 }
 
-test('directory validation precedes filesystem writes and accepts a normalized Unicode project name', async () => {
+void test('directory validation precedes filesystem writes and accepts a normalized Unicode project name', async () => {
   const { container, store } = await fixture()
   for (const name of [
     '',
@@ -45,7 +46,7 @@ test('directory validation precedes filesystem writes and accepts a normalized U
   assert.deepEqual(await readdir(container), ['café project'])
 })
 
-test('concurrent creation has one winner and an existing project is never replaced', async () => {
+void test('concurrent creation has one winner and an existing project is never replaced', async () => {
   const { container, store } = await fixture()
   const results = await Promise.allSettled([store.create('shared'), store.create('shared')])
   assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1)

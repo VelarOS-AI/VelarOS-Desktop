@@ -1,12 +1,13 @@
-import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros/ipc/protocol'
 import type { AppLocale, ChatStreamEvent, StreamStatePayload } from '@velaros/ipc/protocol'
+import { type ChatStreamLogEntry, chatStreamProtocol } from '@velaros/ipc/protocol'
+
 import { isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+
 import {
   ConversationCommandOutputNotice,
   isConversationCommandOutputProjection,
 } from '@shared/conversation/ConversationCommandOutput'
-
 import { applyScriptLiveOutput } from '@/runtime/conversation/scriptLiveOutput'
 
 import { formatChatErrorMessage } from '../../state/session/chatSessionState'

@@ -20,7 +20,7 @@ async function until(check: () => Promise<boolean>): Promise<void> {
   }
 }
 
-test('the backoff survives a restart: written once, read back by the next store', async (t) => {
+void test('the backoff survives a restart: written once, read back by the next store', async (t) => {
   const path = join(await directory(t), 'web-engine-backoff.json')
   const first = new WebEngineBackoffStore(path)
   assert.equal(first.read('google'), null)
@@ -40,7 +40,7 @@ test('the backoff survives a restart: written once, read back by the next store'
   assert.equal(restarted.read('bing'), null)
 })
 
-test('a broken file counts as no record instead of breaking searches', async (t) => {
+void test('a broken file counts as no record instead of breaking searches', async (t) => {
   const path = join(await directory(t), 'web-engine-backoff.json')
   await writeFile(path, '{ not json')
   assert.equal(new WebEngineBackoffStore(path).read('google'), null)

@@ -29,6 +29,7 @@ assert.ok(method && ts.isMethodDeclaration(method), 'handleSend method must exis
 const compiled = ts.transpileModule(`class ChatService { ${method.getText(source)} }`, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
 }).outputText
+// eslint-disable-next-line @typescript-eslint/no-implied-eval -- 把源码里的 handleSend 抽出来单独跑，只能现编译现求值
 const handleSend = new Function(
   'AppError', 'isArray', 'toNullable', `${compiled}\nreturn ChatService.prototype.handleSend;`
 )(AppError, isArray, toNullable) as (

@@ -3,9 +3,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import type { ChatStreamEvent } from '@velaros/ipc/protocol'
-import { StreamRecoveryFileName } from '@main/domain/rules/StreamingRules'
+
 import { StreamRecoveryStore } from '@main/application/state/StreamRecoveryStore'
+import { StreamRecoveryFileName } from '@main/domain/rules/StreamingRules'
+import type { ChatStreamEvent } from '@velaros/ipc/protocol'
 
 /** 回合正文快照：当前运行时正文随它整段下发。 */
 function text(value: string): ChatStreamEvent {
@@ -38,7 +39,7 @@ async function fixture() {
   }
 }
 
-test('close drains pending writes without waiting for the batch timer and seals every entry', async () => {
+void test('close drains pending writes without waiting for the batch timer and seals every entry', async () => {
   const f = await fixture()
   try {
     const started = f.store.start('session')
@@ -74,7 +75,7 @@ test('close drains pending writes without waiting for the batch timer and seals 
   }
 })
 
-test('close owns an accepted snapshot discovery and its restart repair', async () => {
+void test('close owns an accepted snapshot discovery and its restart repair', async () => {
   const f = await fixture()
   try {
     const writes = Promise.all([
@@ -100,7 +101,7 @@ test('close owns an accepted snapshot discovery and its restart repair', async (
   }
 })
 
-test('close waits for accepted acknowledgements to atomically retain the unconfirmed suffix', async () => {
+void test('close waits for accepted acknowledgements to atomically retain the unconfirmed suffix', async () => {
   const f = await fixture()
   try {
     const writes = Promise.all([
@@ -126,7 +127,7 @@ test('close waits for accepted acknowledgements to atomically retain the unconfi
   }
 })
 
-test('producer, receipt and snapshot mutations cannot change the stored event', async () => {
+void test('producer, receipt and snapshot mutations cannot change the stored event', async () => {
   const f = await fixture()
   try {
     const started = f.store.start('session')
@@ -167,7 +168,7 @@ test('producer, receipt and snapshot mutations cannot change the stored event', 
   }
 })
 
-test('session deletion shares a receipt, rejects stale writers and requires explicit reopening', async () => {
+void test('session deletion shares a receipt, rejects stale writers and requires explicit reopening', async () => {
   const f = await fixture()
   try {
     const rejected = Promise.allSettled([
@@ -199,7 +200,7 @@ test('session deletion shares a receipt, rejects stale writers and requires expl
   }
 })
 
-test('one failed journal cannot prevent another lane from draining before close rejects', async () => {
+void test('one failed journal cannot prevent another lane from draining before close rejects', async () => {
   const f = await fixture()
   try {
     await writeFile(join(f.root, 'blocked'), 'not a directory')
@@ -224,7 +225,7 @@ test('one failed journal cannot prevent another lane from draining before close 
   }
 })
 
-test('entries written before the upgrade load as retired items that only hold their sequence', async () => {
+void test('entries written before the upgrade load as retired items that only hold their sequence', async () => {
   const f = await fixture()
   try {
     const writes = Promise.all([
@@ -272,7 +273,7 @@ test('entries written before the upgrade load as retired items that only hold th
   }
 })
 
-test('old entries inside the header load as retired, a malformed current event is still corruption', async () => {
+void test('old entries inside the header load as retired, a malformed current event is still corruption', async () => {
   const f = await fixture()
   const writeHeader = async (sessionId: string, items: unknown[]) => {
     const path = f.pathOf(sessionId)

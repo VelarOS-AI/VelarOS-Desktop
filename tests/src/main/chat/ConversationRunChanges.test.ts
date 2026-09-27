@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { ConversationRunFileChange } from '@shared/conversation/ConversationRunChanges'
-
 import { createConversationRunChanges } from '@main/application/runtime/ConversationRunChanges'
 import type {
   ProjectRunCheckpoint,
   ProjectRunCheckpointsApi,
   ProjectRunDiff,
 } from '@main/infrastructure/storage/ProjectRunCheckpoints'
+
+import type { ConversationRunFileChange } from '@shared/conversation/ConversationRunChanges'
 
 const Timing = { captureWaitMs: 50, collectTimeoutMs: 200 }
 

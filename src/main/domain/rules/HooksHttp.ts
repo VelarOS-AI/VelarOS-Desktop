@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+
 import type { VelarHookEvent, VelarHookEventKind } from '@velaros/ipc'
 
 /** 只推送这几类"有意义的节点"事件；chat 持久化等噪声不推。 */

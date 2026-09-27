@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { ChatConfig } from '@velaros/ipc'
+
 import { isBlank, Log } from '@velaros-ai/core'
 import type {
   AgentProviderRuntimeConfig,
@@ -6,8 +8,6 @@ import type {
   ListProviderModelsRequest,
   ProviderModelCatalog,
 } from '@velaros-ai/model/contracts'
-
-import type { ChatConfig } from '@velaros/ipc'
 
 import {
   getDesktopDefaultProviderRuntimeConfig,

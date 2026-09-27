@@ -1,4 +1,5 @@
 import type { AppLocale, ChatSuggestionItem } from '@velaros/ipc/protocol'
+
 import { isArray, isFiniteNumber, isObject, isString } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 

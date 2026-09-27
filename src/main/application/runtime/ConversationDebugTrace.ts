@@ -1,3 +1,12 @@
+import type {
+  ChatDebugAgent,
+  ChatDebugExecution,
+  ChatDebugTracePage,
+  ChatDebugTurn,
+  ChatDebugTurnDetail,
+  ChatDebugVerification,
+} from '@velaros/ipc'
+
 import {
   isEmpty,
   isNotNull,
@@ -11,14 +20,6 @@ import {
   truncate,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type {
-  ChatDebugAgent,
-  ChatDebugExecution,
-  ChatDebugTracePage,
-  ChatDebugTurn,
-  ChatDebugTurnDetail,
-  ChatDebugVerification,
-} from '@velaros/ipc'
 import type { ActTracePage, ActTraceQuery, ActTraceRecord, ActTurnTrace } from '@velaros-ai/velaros'
 
 import { userFacingError } from '../../../shared/errors/UserFacingError'

@@ -1,27 +1,28 @@
 import { join } from 'node:path'
 
+import type { CloudAccountSnapshot } from '@velaros/ipc'
+import { IpcChannel } from '@velaros/ipc'
+import { app, BrowserWindow, powerMonitor, shell } from 'electron'
+
 import { Log } from '@velaros-ai/core'
 import { velarosSharedResources } from '@velaros-ai/core/platform/shared-resources'
 import { type VelarCloudModelRuntimeApi } from '@velaros-ai/model'
-import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 
-import type { CloudAccountSnapshot } from '@velaros/ipc'
-import { IpcChannel } from '@velaros/ipc'
-
+import { typedIpc } from '../../adapters/ipc'
+import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { CloudAccountService } from '../../application/services/CloudAccountService'
-import { CloudAccountTokenStore } from '../../application/state/CloudAccountTokenStore'
 import { createCloudEndpointResolver } from '../../application/services/CloudEndpointResolver'
+import type { ConfigServiceApi } from '../../application/services/ConfigService'
+import { CloudAccountTokenStore } from '../../application/state/CloudAccountTokenStore'
 import { CloudRoutingManifestStore } from '../../application/state/CloudRoutingManifestStore'
 import { SharedCloudAccountStore } from '../../application/state/SharedCloudAccountStore'
-import { sessionAccess } from '../../application/runtime/SessionAccess'
-import { type CloudMarket, type CloudDeployment } from '../../domain/types/AccountTypes'
-import type { ConfigServiceApi } from '../../application/services/ConfigService'
-import { typedIpc } from '../../adapters/ipc'
-import { appLocalSecureStorage, storagePathService } from './SharedResources'
-import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
-import { describeThisDevice, readMachineIdentifier } from '../../infrastructure/native/AccountDevice'
-import { assembleProductAnalyticsConsent, productAnalyticsMetrics } from './RendererIntegration'
 import { prepareFeedbackSubmission } from '../../domain/rules/FeedbackEvidence'
+import { type CloudDeployment,type CloudMarket } from '../../domain/types/AccountTypes'
+import { describeThisDevice, readMachineIdentifier } from '../../infrastructure/native/AccountDevice'
+import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
+
+import { assembleProductAnalyticsConsent, productAnalyticsMetrics } from './RendererIntegration'
+import { appLocalSecureStorage, storagePathService } from './SharedResources'
 import { httpClient } from './SharedResources'
 
 function resolveCloudMarket(market: CloudDeployment['market']): CloudMarket {
@@ -89,9 +90,9 @@ export function assembleAccount(deps: {
     http: httpClient,
     tokens: cloudAccountStore,
     openExternal: (url) => shell.openExternal(url),
-    fetch: fetch,
+    fetch,
     onFeatureAccess: () => undefined,
-    sessionAccess: sessionAccess,
+    sessionAccess,
     isActivelyUsed: () =>
       BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()) &&
       powerMonitor.getSystemIdleTime() < 5 * 60,

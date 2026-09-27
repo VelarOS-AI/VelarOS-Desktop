@@ -1,5 +1,6 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
+
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import { useMemoizedFn } from '@hooks/generic'

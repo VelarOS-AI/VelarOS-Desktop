@@ -4,7 +4,9 @@
  * 只负责：规范化后的 {@link PersistedSessionWorkspace} 读写、与 {@link DesktopSpaceOverview} 的投影（toPersisted）。
  * 不涉及主进程 IPC、也不派发 UI 事件；调用方在需要时自行组合 sessionSync / hydration。
  */
-import type { BrowserNavigationHistoryEntry, BrowserNavigationHistoryRestore } from '@velaros-ai/velaros/browser/contracts'
+import type { DesktopSpaceOverview } from '@velaros/ipc'
+import { isProjectRootSource } from '@velaros/ipc'
+
 import {
   isArray,
   isBlank,
@@ -18,9 +20,7 @@ import {
   toNullable,
 } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
-import { isProjectRootSource } from '@velaros/ipc'
-
-import type { DesktopSpaceOverview } from '@velaros/ipc'
+import type { BrowserNavigationHistoryEntry, BrowserNavigationHistoryRestore } from '@velaros-ai/velaros/browser/contracts'
 
 import { createLocalStorageJsonStore } from '@utils/storage'
 import {

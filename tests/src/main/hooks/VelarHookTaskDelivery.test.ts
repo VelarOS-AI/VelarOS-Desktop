@@ -2,9 +2,8 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { describe, test } from 'node:test'
 
-import type { ChatHookTaskSubmission } from '@velaros/ipc'
-
 import { VelarHookTaskDeliveryRegistry } from '@main/adapters/hooks/VelarHookTaskDeliveryRegistry'
+import type { ChatHookTaskSubmission } from '@velaros/ipc'
 
 class Renderer extends EventEmitter {
   public readonly id = 7

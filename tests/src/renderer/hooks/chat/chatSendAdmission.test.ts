@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { restoreUnacceptedQueuedSubmission } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/pure'
 import { createChatExecutionSendMessage } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChatExecutionActions/useChatExecutionSendMessage'
 import { chatStore, getChatState, setChatState, updateChatSession } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
 import { getChatStreamConsumer } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatComposerSubmission } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { restoreUnacceptedQueuedSubmission } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/pure'
 import { beginChatStop } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStopSettlement.pure'
 
 function gate() {

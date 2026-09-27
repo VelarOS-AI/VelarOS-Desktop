@@ -3,6 +3,7 @@ import { describe, test } from 'node:test'
 
 import type { ChatMessage } from '@velaros/ipc/protocol'
 
+import { createRuntimeState } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   deriveSessionTitle,
   resolveLatestMessageRunScope,
@@ -10,7 +11,6 @@ import {
   serializeUserMessage,
   shouldContinueInterruptedConversation,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionMessageState'
-import { createRuntimeState } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   projectProductConversationMessageForUi,
   restoreConversationMessageForProduct,

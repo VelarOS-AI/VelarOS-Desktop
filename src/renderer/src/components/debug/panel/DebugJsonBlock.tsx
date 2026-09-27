@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import type { ReactElement } from 'react'
+
+import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 
 import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { useI18n } from '@/i18n'

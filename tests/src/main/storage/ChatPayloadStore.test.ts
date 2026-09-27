@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
+
 import { ChatPayloadStore, type ChatPayloadStoreOptions } from '@main/application/state/ChatPayloadStore'
+import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 
 async function fixture(overrides: Partial<ChatPayloadStoreOptions> = {}) {
   const root = await mkdtemp(join(tmpdir(), 'velaros-product-payloads-'))
@@ -52,7 +53,7 @@ function toolPath(archive: string, key: string) {
   return join(archive, 'payloads/tools', `${createHash('sha256').update(key).digest('hex')}.json`)
 }
 
-test('all payload partitions round trip and accepted inputs are isolated from caller mutation', async () => {
+void test('all payload partitions round trip and accepted inputs are isolated from caller mutation', async () => {
   const f = await fixture()
   try {
     const input = snapshot()
@@ -75,7 +76,7 @@ test('all payload partitions round trip and accepted inputs are isolated from ca
   }
 })
 
-test('preservation options are captured on admission and explicit empty snapshots clear every partition', async () => {
+void test('preservation options are captured on admission and explicit empty snapshots clear every partition', async () => {
   const f = await fixture()
   try {
     await f.store.saveSessionPayloads(snapshot())
@@ -99,7 +100,7 @@ test('preservation options are captured on admission and explicit empty snapshot
   }
 })
 
-test('read and both save paths report inaccessible blobs without replacing the original path', async () => {
+void test('read and both save paths report inaccessible blobs without replacing the original path', async () => {
   const f = await fixture()
   try {
     const path = toolPath(f.archive('session'), 'tool')
@@ -115,7 +116,7 @@ test('read and both save paths report inaccessible blobs without replacing the o
   }
 })
 
-test('an unreadable partition cannot masquerade as an empty snapshot during a merge', async () => {
+void test('an unreadable partition cannot masquerade as an empty snapshot during a merge', async () => {
   const f = await fixture()
   try {
     const path = join(f.archive('session'), 'payloads/tools')
@@ -136,7 +137,7 @@ test('an unreadable partition cannot masquerade as an empty snapshot during a me
   }
 })
 
-test('a queued mutation cannot write into another session or create that session directory', async () => {
+void test('a queued mutation cannot write into another session or create that session directory', async () => {
   const f = await fixture()
   try {
     await f.store.saveSessionPayloads(snapshot())
@@ -154,7 +155,7 @@ test('a queued mutation cannot write into another session or create that session
   }
 })
 
-test('closing payload admission prevents late writes and reads never recreate deleted directories', async () => {
+void test('closing payload admission prevents late writes and reads never recreate deleted directories', async () => {
   const f = await fixture()
   try {
     await f.store.saveSessionPayloads(snapshot())

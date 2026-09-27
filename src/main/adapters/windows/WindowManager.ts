@@ -1,36 +1,36 @@
 import { join } from 'node:path'
 
 import { is } from '@electron-toolkit/utils'
+import {
+  type AppBrowserPreviewWindowRequest,
+  type AppOpenSettingsWindowRequest,
+  buildMainSettingsWindowRoute,
+  IpcChannel,
+  type SystemRelaunchAppRequest,
+} from '@velaros/ipc'
+import { app, BrowserWindow, nativeImage, shell } from 'electron'
+
 import { isEmpty, isFunction, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { currentPlatform } from '@velaros-ai/core/platform'
 import { optionalWhen, optionalWhenLazy } from '@velaros-ai/core/utils/optionalWhen'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { app, BrowserWindow, nativeImage, shell } from 'electron'
-
-import {
-  type AppBrowserPreviewWindowRequest,
-  type SystemRelaunchAppRequest,
-  type AppOpenSettingsWindowRequest,
-  buildMainSettingsWindowRoute,
-  IpcChannel,
-} from '@velaros/ipc'
 
 import productionAppIconPath from '../../../renderer/public/velaros-icon.png?asset'
 import developmentAppIconPath from '../../../renderer/public/velaros-icon-dev.png?asset'
+import {
+  type InternalPopoutWindowKind,
+  resolveAllowedExternalUrl,
+  resolveInternalPopoutWindowKind,
+  resolveManagedWindowFrameOptions,
+} from '../../domain/rules/WindowPolicy'
+import { resolveApplicationIconVariant } from '../../utils/application'
 import { IpcEndpoint } from '../ipc'
 
-import { resolveApplicationIconVariant } from '../../utils/application'
 import { BrowserPreviewWindows } from './BrowserPreviewWindows'
 import { CommandConsoleWindows } from './CommandConsoleWindows'
-import { listAppWindows, listBrowserBackgroundWindows, tagVelarWindow } from './WindowIdentity'
 import { captureSenderWindow, pickDirectory } from './native'
-import {
-  resolveAllowedExternalUrl,
-  resolveManagedWindowFrameOptions,
-  type InternalPopoutWindowKind,
-  resolveInternalPopoutWindowKind,
-} from '../../domain/rules/WindowPolicy'
+import { listAppWindows, listBrowserBackgroundWindows, tagVelarWindow } from './WindowIdentity'
 
 type ManagedWindowOptions = Electron.BrowserWindowConstructorOptions & {
   allowEmbeddedWebviews?: boolean

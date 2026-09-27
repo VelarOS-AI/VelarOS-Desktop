@@ -3,9 +3,9 @@ import { describe, test } from 'node:test'
 
 import {
   getProcessedActivitySummaryBoundaryIndex,
+  type MessageRenderSegment,
   partitionProcessedActivitySummarySegments,
   shouldUseProcessedActivitySummaryBoundary,
-  type MessageRenderSegment,
 } from '@velaros-ai/ui/conversation'
 
 function textSegment(key: string, text: string): MessageRenderSegment {

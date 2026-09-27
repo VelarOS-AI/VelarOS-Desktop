@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { setImmediate, setTimeout } from 'node:timers/promises'
+
 import { mock } from 'bun:test'
+
 import { AppError } from '@velaros-ai/core/error'
 
 const scenario = process.argv[2]
@@ -31,14 +33,14 @@ const app = Object.assign(new EventEmitter(), {
   },
   exit: () => assert.fail('relaunch uses graceful shutdown'),
 })
-mock.module('electron', () => ({ app }))
-mock.module('@velaros-ai/core', () => ({
+void mock.module('electron', () => ({ app }))
+void mock.module('@velaros-ai/core', () => ({
   Log: {
     tag: () => ({ info: () => {}, caught: () => failed.resolve() }),
     dispose: async () => {},
   },
 }))
-mock.module('@velaros-ai/core/platform', () => ({
+void mock.module('@velaros-ai/core/platform', () => ({
   currentPlatform: { handleAllWindowsClosed: () => undefined },
 }))
 const { createApplication } = await import('../../../../../src/main/bootstrap/runtime/ApplicationRuntime')

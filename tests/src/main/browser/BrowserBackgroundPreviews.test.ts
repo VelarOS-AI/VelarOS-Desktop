@@ -39,7 +39,7 @@ function fixture(options: { title?: Nullable<string>; site?: string } = {}) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-test('a background page opens a picture-in-picture titled after its session; closing the page closes it', async () => {
+void test('a background page opens a picture-in-picture titled after its session; closing the page closes it', async () => {
   const f = fixture()
   f.change('s1', true)
   f.titles.resolve('书店下单')
@@ -49,7 +49,7 @@ test('a background page opens a picture-in-picture titled after its session; clo
   assert.deepEqual(f.calls, ['show:s1:书店下单', 'close:s1'])
 })
 
-test('without a session title the window is named after the site, or just the browser', async () => {
+void test('without a session title the window is named after the site, or just the browser', async () => {
   const named = fixture({ site: 'https://shop.example.com/books' })
   named.change('s1', true)
   named.titles.resolve(null)
@@ -65,7 +65,7 @@ test('without a session title the window is named after the site, or just the br
   assert.deepEqual(bare.calls, ['show:s2:浏览器'])
 })
 
-test('a page that closes before its window is up leaves no window behind', async () => {
+void test('a page that closes before its window is up leaves no window behind', async () => {
   // 标题还没查回来就关了：不开
   const early = fixture()
   early.change('s1', true)
@@ -85,7 +85,7 @@ test('a page that closes before its window is up leaves no window behind', async
   assert.deepEqual(late.calls, ['show:s1:任务', 'close:s1', 'close:s1'])
 })
 
-test('a session title comes from its member, else its conversation', () => {
+void test('a session title comes from its member, else its conversation', () => {
   const catalog = {
     folderCount: 1,
     folders: [

@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
-import {
-  restoreSessionFromDisk,
-  serializeSessionForDisk,
-} from '@hooks/chat/state/session/chatSessionPersistence'
-import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
 import {
   ConversationAgentNotice,
   type ConversationAgentProjection,
@@ -16,6 +10,12 @@ import {
   type ConversationScriptProjection,
 } from '@shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
+import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
+import {
+  restoreSessionFromDisk,
+  serializeSessionForDisk,
+} from '@hooks/chat/state/session/chatSessionPersistence'
+import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
 
 type Session = ReturnType<typeof createSession>
 

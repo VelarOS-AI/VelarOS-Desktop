@@ -8,11 +8,11 @@
  */
 import { type CSSProperties, type ReactElement, useEffect, useLayoutEffect, useRef, useState, } from 'react'
 import { createPortal } from 'react-dom'
-import { isEmpty } from '@velaros-ai/core'
-import { StyleUtils } from '@velaros-ai/ui'
-
 import type { VelarHookGuideBubbleInput } from '@velaros/ipc'
 import { type VelarHookGuideResultKind } from '@velaros/ipc'
+
+import { isEmpty } from '@velaros-ai/core'
+import { StyleUtils } from '@velaros-ai/ui'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'

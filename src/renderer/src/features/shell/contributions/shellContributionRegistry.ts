@@ -1,6 +1,7 @@
+import type { ReactElement, ReactNode } from 'react'
+
 import { isNotNull, isUndefined, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ReactElement, ReactNode } from 'react'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 

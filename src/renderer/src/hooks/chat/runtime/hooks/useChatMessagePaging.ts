@@ -10,6 +10,7 @@
  * 触发 loadOlderMessages()；本 hook 负责数据层逻辑。
  */
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
+
 import { Log } from '@velaros-ai/core'
 
 import { restoreDesktopConversationMessages } from '@shared/conversation/DesktopChatPersistenceAdapter'

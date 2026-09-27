@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { ShellDescriptor } from '@velaros-ai/velaros/shell/contracts'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
+
+import type { ShellDescriptor } from '@velaros-ai/velaros/shell/contracts'
 
 import {
   ChatCommandConsoleStateStore,

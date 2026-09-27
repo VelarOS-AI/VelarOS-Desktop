@@ -1,9 +1,10 @@
-import type { HttpClientApi } from '../../infrastructure/network/HttpClient'
 import type {
   CloudAccountSnapshot,
-  CloudSignedOfflineAccountLease,
   CloudPasswordSession,
+  CloudSignedOfflineAccountLease,
 } from '@velaros/ipc'
+
+import type { HttpClientApi } from '../../infrastructure/network/HttpClient'
 
 /** 绑定签发时的登录代次；退出后不能由下一次登录恢复。 */
 export interface SessionLease {

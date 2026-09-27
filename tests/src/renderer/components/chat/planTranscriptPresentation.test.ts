@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import {
-  getVisibleMessageBlocks,
   getLatestPlanToolCallId,
-  partitionProcessedActivitySummarySegments,
+  getVisibleMessageBlocks,
   type MessageRenderSegment,
+  partitionProcessedActivitySummarySegments,
 } from '@velaros-ai/ui/conversation'
 import type { ChatMessage, ToolCallBlock } from '@velaros-ai/ui/conversation/contracts'
 

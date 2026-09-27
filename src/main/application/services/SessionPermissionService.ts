@@ -1,6 +1,7 @@
+import type electron from 'electron'
+
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type electron from 'electron'
 
 import { readPermissionDetailString, WebviewPermissionCheckAllowList } from '../../domain/rules/PermissionsRules'
 

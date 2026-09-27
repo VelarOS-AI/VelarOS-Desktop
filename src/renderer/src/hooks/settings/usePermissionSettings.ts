@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-
 import { type SystemNotificationPermissionStatus } from '@velaros/ipc'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+
 import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
 
 import { userFacingError } from '../../shared/errors/UserFacingError'

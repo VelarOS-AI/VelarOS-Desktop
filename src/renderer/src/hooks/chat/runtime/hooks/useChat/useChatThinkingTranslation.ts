@@ -3,6 +3,7 @@
  * 点击语义解析（显示原文/缓存/发起翻译）→ IPC 翻译 → 写回块级翻译字段并持久化。
  */
 import type { AppLocale, ThinkingBlock } from '@velaros/ipc/protocol'
+
 import { isBlank } from '@velaros-ai/core'
 import { resolveThinkingTranslationClick } from '@velaros-ai/ui/conversation'
 

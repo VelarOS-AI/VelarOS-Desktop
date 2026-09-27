@@ -1,6 +1,3 @@
-import { logRuntime } from '@velaros-ai/core/logger'
-import { ipcMain } from 'electron'
-import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
 import type {
   IpcEventChannel,
   IpcEventPayload,
@@ -8,6 +5,10 @@ import type {
   IpcRequestChannel,
   IpcResponse,
 } from '@velaros/ipc'
+import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
+import { ipcMain } from 'electron'
+
+import { logRuntime } from '@velaros-ai/core/logger'
 
 import { listAppWindows } from '../windows/WindowIdentity'
 

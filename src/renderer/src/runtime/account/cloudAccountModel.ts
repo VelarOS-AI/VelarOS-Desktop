@@ -1,5 +1,3 @@
-import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
-
 import type {
   CloudAccountPageTarget,
   CloudAccountRewardsSnapshot,
@@ -9,6 +7,9 @@ import type {
   CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
 } from '@velaros/ipc'
+
+import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
+
 import { VelarOSWebsiteOrigins } from '@shared/VelarOSOfficialWebsite'
 
 interface CloudAccountIdentity {

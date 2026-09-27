@@ -1,13 +1,14 @@
-import type { HookRenderer } from './HookBridge'
 import { randomUUID } from 'node:crypto'
+
+import type { ChatHookTaskFailureRequest, ChatHookTaskSubmission } from '@velaros/ipc'
 
 import { isPresent } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
-import type { ChatHookTaskFailureRequest, ChatHookTaskSubmission } from '@velaros/ipc'
-
 import type { SessionLease } from '../../domain/types/AccountTypes'
+
+import type { HookRenderer } from './HookBridge'
 
 interface HookTaskDelivery {
   submission: ChatHookTaskSubmission

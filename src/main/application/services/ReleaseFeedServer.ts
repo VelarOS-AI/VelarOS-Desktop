@@ -3,10 +3,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
+
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { CurrentSoftwareReleaseArtifact, ResolvedSoftwareReleaseCatalog } from '../../domain/types/UpdatesTypes'
+
 import { expectedUpdateFiles, releaseContentType } from '../../domain/rules/UpdatesRules'
+import type { CurrentSoftwareReleaseArtifact, ResolvedSoftwareReleaseCatalog } from '../../domain/types/UpdatesTypes'
+
 import type { SoftwareReleaseSource } from './DesktopUpdateService'
 
 const LoopbackHost = '127.0.0.1'

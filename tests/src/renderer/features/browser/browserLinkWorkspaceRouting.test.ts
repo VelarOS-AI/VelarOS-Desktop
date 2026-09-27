@@ -5,15 +5,15 @@ import { describe, test } from 'node:test'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
 import {
-  createFreshFolder,
-  getActiveSession,
-  selectOrCreateFolderMemberSession,
-} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionState'
-import {
   resolveBrowserLinkWorkspaceAction,
   shouldOpenBrowserSideChatInitially,
 } from '../../../../../src/renderer/src/features/browser/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '../../../../../src/renderer/src/features/browser/browserWorkspacePresentation'
+import {
+  createFreshFolder,
+  getActiveSession,
+  selectOrCreateFolderMemberSession,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionState'
 
 void describe('browser link workspace routing', () => {
   void test('renders the start search and address controls as one visual input layer', () => {

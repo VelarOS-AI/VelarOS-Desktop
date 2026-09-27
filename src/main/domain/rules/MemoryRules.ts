@@ -1,8 +1,8 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
-import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import { EmptyArgsSchema, RequiredStringSchema, single } from '../../adapters/ipc/schemaPrimitives'
+import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
 /** 长期记忆设置页的请求形状；作用域取自作用域列表，条目 id 的格式由记忆库自己核对。 */
 export const MemoryIpcRequestArgSchemas = {

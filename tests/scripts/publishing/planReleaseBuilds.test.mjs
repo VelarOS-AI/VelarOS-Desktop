@@ -114,14 +114,12 @@ test('completion requires a matching catalog and verified remote asset digest', 
 
 test('completion marker without its catalog remains resumable', async () => {
   const request = async (url) => {
-    if (url.includes('/releases/tags/desktop-v1.2.3')) {
+    if (url.includes('/releases/tags/desktop-v1.2.3'))
       return response(200, { id: 7, draft: false, prerelease: true })
-    }
-    if (url.includes('/releases/7/assets')) {
+    if (url.includes('/releases/7/assets'))
       return response(200, [
         { id: 2, name: 'candidate-desktop-v1.2.3-canary.json', url: 'https://assets/marker' },
       ])
-    }
     throw new Error(`unexpected ${url}`)
   }
   const probe = new GitHubReleaseProbe({ repository: 'owner/releases', token: 'token', request })

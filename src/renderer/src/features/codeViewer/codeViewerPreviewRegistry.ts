@@ -4,11 +4,12 @@
  * 按扩展名（首选）/ mediaType（兜底）挑一个渲染器；没有命中的类型走既有降级链（文本 → 二进制提示 →
  * 系统默认应用打开）。渲染组件都是 lazy 的，重依赖各自分 chunk，这份清单本身零重量。
  */
-import { toNullable } from '@velaros-ai/core'
 import type { ComponentType } from 'react'
 
-import type { CodeViewerPreviewFile } from './codeViewerTypes'
+import { toNullable } from '@velaros-ai/core'
+
 import { officePreviewRenderer } from './office/officePreviewRenderer'
+import type { CodeViewerPreviewFile } from './codeViewerTypes'
 
 export interface CodeViewerPreviewRendererProps {
   file: CodeViewerPreviewFile

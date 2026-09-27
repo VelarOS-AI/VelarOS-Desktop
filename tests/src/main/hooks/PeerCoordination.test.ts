@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test, type TestContext } from 'node:test'
-import type { BrowserWindow } from 'electron'
-import type { VelarHookSessionFolderSummary } from '@velaros/ipc'
+
 import { HookBridge } from '@main/adapters/hooks/HookBridge'
-import { PeerCoordinationService, type PeerCoordinationOptions } from '@main/adapters/hooks/PeerCoordinationService'
+import { type PeerCoordinationOptions,PeerCoordinationService } from '@main/adapters/hooks/PeerCoordinationService'
+import type { VelarHookSessionFolderSummary } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
 
 function fixture(t: TestContext, ready = true) {
   let active = true
@@ -75,7 +76,7 @@ function fixture(t: TestContext, ready = true) {
 }
 const spawnInput = { fromSessionId: 'self', purpose: 'run tests', initialTask: 'check the app' }
 
-test('peer message stays in the same folder, preserves source identity and does not focus the window', async (t) => {
+void test('peer message stays in the same folder, preserves source identity and does not focus the window', async (t) => {
   const f = fixture(t)
   const result = await f.service.sendPeerMessage(
     { fromSessionId: 'self', toSessionId: 'peer', message: 'hello' },
@@ -92,7 +93,7 @@ test('peer message stays in the same folder, preserves source identity and does 
 })
 
 for (const target of ['self', 'outside'])
-  test(`peer target ${target} cannot receive a message`, async (t) => {
+  void test(`peer target ${target} cannot receive a message`, async (t) => {
     const f = fixture(t)
     await assert.rejects(
       f.service.sendPeerMessage(
@@ -103,7 +104,7 @@ for (const target of ['self', 'outside'])
     assert.equal(f.messages.length, 0)
   })
 
-test('cold renderer waits for readiness before a peer message is dispatched', async (t) => {
+void test('cold renderer waits for readiness before a peer message is dispatched', async (t) => {
   const f = fixture(t, false)
   const pending = f.service.sendPeerMessage(
     { fromSessionId: 'self', toSessionId: 'peer', message: 'hello' },
@@ -114,7 +115,7 @@ test('cold renderer waits for readiness before a peer message is dispatched', as
   assert.equal((await pending).delivered, true)
 })
 
-test('a peer removed while waiting for renderer readiness is not addressed using an old catalog', async (t) => {
+void test('a peer removed while waiting for renderer readiness is not addressed using an old catalog', async (t) => {
   const f = fixture(t, false)
   const pending = f.service.sendPeerMessage(
     { fromSessionId: 'self', toSessionId: 'peer', message: 'hello' },
@@ -126,7 +127,7 @@ test('a peer removed while waiting for renderer readiness is not addressed using
   assert.equal(f.messages.length, 0)
 })
 
-test('revocation during peer resolution prevents any send', async (t) => {
+void test('revocation during peer resolution prevents any send', async (t) => {
   const f = fixture(t)
   f.options.sessions.resolveHookMemberSessionId = async (sessionId) => {
     f.revoke()
@@ -142,7 +143,7 @@ test('revocation during peer resolution prevents any send', async (t) => {
   assert.equal(f.messages.length, 0)
 })
 
-test('declined peer approval cannot create a member', async (t) => {
+void test('declined peer approval cannot create a member', async (t) => {
   const f = fixture(t)
   const result = await f.service.spawnMember(
     { ...spawnInput, requestApproval: async () => ({ approved: false, reason: 'declined' }) },
@@ -153,7 +154,7 @@ test('declined peer approval cannot create a member', async (t) => {
   assert.equal(f.messages.length, 0)
 })
 
-test('approved member inherits the current source workspace and space', async (t) => {
+void test('approved member inherits the current source workspace and space', async (t) => {
   const f = fixture(t)
   const result = await f.service.spawnMember(
     { ...spawnInput, requestApproval: async () => ({ approved: true, reason: null }) },
@@ -167,7 +168,7 @@ test('approved member inherits the current source workspace and space', async (t
 })
 
 for (const change of ['folder', 'workspace', 'space'] as const)
-  test(`changing ${change} during approval requires a new decision`, async (t) => {
+  void test(`changing ${change} during approval requires a new decision`, async (t) => {
     const f = fixture(t)
     await assert.rejects(
       f.service.spawnMember(
@@ -187,7 +188,7 @@ for (const change of ['folder', 'workspace', 'space'] as const)
     assert.equal(f.messages.length, 0)
   })
 
-test('caller cancellation after approval cannot create a new peer', async (t) => {
+void test('caller cancellation after approval cannot create a new peer', async (t) => {
   const f = fixture(t)
   await assert.rejects(
     f.service.spawnMember(
@@ -205,7 +206,7 @@ test('caller cancellation after approval cannot create a new peer', async (t) =>
   assert.equal(f.messages.length, 0)
 })
 
-test('application close after approval prevents dispatch even for a local authorization', async (t) => {
+void test('application close after approval prevents dispatch even for a local authorization', async (t) => {
   const f = fixture(t)
   await assert.rejects(
     f.service.spawnMember(
@@ -223,7 +224,7 @@ test('application close after approval prevents dispatch even for a local author
   assert.equal(f.messages.length, 0)
 })
 
-test('destroyed peer window cannot receive a task', async (t) => {
+void test('destroyed peer window cannot receive a task', async (t) => {
   const f = fixture(t)
   f.destroy()
   await assert.rejects(

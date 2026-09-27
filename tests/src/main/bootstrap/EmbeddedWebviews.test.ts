@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-test('the placeholder webview is admitted without loading it, other initial pages are blocked', () => {
+void test('the placeholder webview is admitted without loading it, other initial pages are blocked', () => {
   const output = execFileSync(
     process.execPath,
     [join(import.meta.dirname, 'fixtures/embeddedWebviews.mjs')],

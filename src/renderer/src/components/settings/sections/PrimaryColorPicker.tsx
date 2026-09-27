@@ -1,8 +1,9 @@
 import { type ReactElement } from 'react'
 import { CaretDownIcon } from '@phosphor-icons/react'
+import { HexColorInput, HexColorPicker } from 'react-colorful'
+
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopover'
-import { HexColorInput, HexColorPicker } from 'react-colorful'
 
 import { usePrimaryColorPicker } from '@hooks/settings/usePrimaryColorPicker'
 

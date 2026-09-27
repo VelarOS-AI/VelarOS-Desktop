@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
 import { applyInteractionAnswerToSession } from '@hooks/chat/state/session/chatExecutionActions'
+import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
 import {
   applyRestoredPendingInteraction,
   isPendingConfirmationCurrent,

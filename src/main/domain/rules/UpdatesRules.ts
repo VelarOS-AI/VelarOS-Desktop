@@ -1,13 +1,14 @@
+import type { DesktopUpdateChannel } from '@velaros/ipc'
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
-import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
-import { EmptyArgsSchema } from '../../adapters/ipc/schemaPrimitives'
 
 import { AppError } from '@velaros-ai/core/error'
-import type { DesktopUpdateChannel } from '@velaros/ipc'
+
+import { EmptyArgsSchema } from '../../adapters/ipc/schemaPrimitives'
+import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import type {
-  ResolvedSoftwareReleaseCatalog,
-  DesktopUpdateTarget,
   CurrentSoftwareReleaseArtifact,
+  DesktopUpdateTarget,
+  ResolvedSoftwareReleaseCatalog,
 } from '../types/UpdatesTypes'
 
 /** 当前安装平台要求的更新元数据与包格式。 */

@@ -1,11 +1,12 @@
-import type { ChatSessionToolResultPayload, SerializedMessage } from '@velaros/ipc/protocol'
-import type { PayloadBlobVersion } from '../rules/HistoryPayloads'
 import type { ChatPersistedMessageEnvelope } from '@velaros/ipc'
+import type { ChatSessionToolResultPayload, SerializedMessage } from '@velaros/ipc/protocol'
+
 import type {
-  SessionStateSchemaVersion,
-  MessageChunkSize,
   MessageChunkSchemaVersion,
+  MessageChunkSize,
+  SessionStateSchemaVersion,
 } from '../../utils/history'
+import type { PayloadBlobVersion } from '../rules/HistoryPayloads'
 /**
  * manifest 中对一个 chunk 文件的索引条目。
  * hash 为 chunk 内容 SHA256，用于 skip 未变化 chunk 的重复写入。

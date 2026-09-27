@@ -5,7 +5,7 @@ import { computeBrowserPreviewWindowBounds } from '@main/domain/rules/WindowPoli
 
 const workArea = { x: 0, y: 0, width: 1440, height: 900 }
 
-test('the first picture-in-picture sits in the bottom-right corner', () => {
+void test('the first picture-in-picture sits in the bottom-right corner', () => {
   assert.deepEqual(computeBrowserPreviewWindowBounds(workArea, []), {
     x: 1440 - 24 - 320,
     y: 900 - 24 - 180,
@@ -14,7 +14,7 @@ test('the first picture-in-picture sits in the bottom-right corner', () => {
   })
 })
 
-test('more pictures-in-picture stack up the right edge, then start a new column, never overlapping', () => {
+void test('more pictures-in-picture stack up the right edge, then start a new column, never overlapping', () => {
   const placed: Array<{ x: number; y: number; width: number; height: number }> = []
   for (let index = 0; index < 6; index += 1)
     placed.push(computeBrowserPreviewWindowBounds(workArea, placed))
@@ -41,7 +41,7 @@ test('more pictures-in-picture stack up the right edge, then start a new column,
       )
 })
 
-test('a window the user dragged elsewhere frees its slot; one dragged onto a slot takes it', () => {
+void test('a window the user dragged elsewhere frees its slot; one dragged onto a slot takes it', () => {
   const draggedAway = { x: 100, y: 100, width: 320, height: 180 }
   assert.deepEqual(computeBrowserPreviewWindowBounds(workArea, [draggedAway]), {
     x: 1096,
@@ -54,7 +54,7 @@ test('a window the user dragged elsewhere frees its slot; one dragged onto a slo
   assert.deepEqual(computeBrowserPreviewWindowBounds(workArea, [draggedOntoCorner]).y, 296)
 })
 
-test('a full screen falls back to a small cascade from the corner', () => {
+void test('a full screen falls back to a small cascade from the corner', () => {
   const tiny = { x: 0, y: 0, width: 400, height: 260 }
   const first = computeBrowserPreviewWindowBounds(tiny, [])
   const second = computeBrowserPreviewWindowBounds(tiny, [first])

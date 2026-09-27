@@ -1,6 +1,4 @@
-import { userFacingError } from '@shared/errors/UserFacingError'
 import { createHash } from 'node:crypto'
-
 import { join } from 'node:path'
 
 import type {
@@ -8,16 +6,20 @@ import type {
   ChatSessionToolResultPayload,
   SerializedMessage,
 } from '@velaros/ipc/protocol'
-import type { StoredMessagePayloadBlob, StoredToolPayloadBlob } from '../types/HistoryTypes'
+
 import {
   isArray,
   isBlank,
   isEmpty,
-  isPresent,
-  isTrue,
   isPlainObject,
+  isPresent,
   isString,
+  isTrue,
 } from '@velaros-ai/core'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
+
+import type { StoredMessagePayloadBlob, StoredToolPayloadBlob } from '../types/HistoryTypes'
 
 /** 隐藏系统工作区下 payload 根目录名。 */
 export const PayloadRootDirectoryName = 'payloads'

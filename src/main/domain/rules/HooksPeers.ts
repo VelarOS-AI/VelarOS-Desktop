@@ -1,10 +1,10 @@
-import { toNullable } from '@velaros-ai/core'
-
 import type {
   VelarHookListPeersData,
   VelarHookPeerSummary,
   VelarHookSessionFolderSummary,
 } from '@velaros/ipc'
+
+import { toNullable } from '@velaros-ai/core'
 
 import { userFacingError } from '@shared/errors/UserFacingError'
 

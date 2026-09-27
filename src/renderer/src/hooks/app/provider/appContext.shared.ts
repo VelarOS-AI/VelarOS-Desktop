@@ -1,9 +1,3 @@
-import type { AppLocale } from '@velaros/ipc/protocol'
-import type { Result } from '@velaros-ai/core/result'
-import type {
-  AgentProviderRuntimeConfig,
-  OpenRouterRoutingConfig,
-} from '@velaros-ai/model/contracts'
 import type {
   AuxiliaryModelConfigs,
   AuxiliaryModelTaskId,
@@ -13,6 +7,13 @@ import type {
   SystemAdvancedRuntimeConfig,
   SystemMemoryConfig,
 } from '@velaros/ipc'
+import type { AppLocale } from '@velaros/ipc/protocol'
+
+import type { Result } from '@velaros-ai/core/result'
+import type {
+  AgentProviderRuntimeConfig,
+  OpenRouterRoutingConfig,
+} from '@velaros-ai/model/contracts'
 
 export interface RendererPreferencesContextValue {
   locale: AppLocale

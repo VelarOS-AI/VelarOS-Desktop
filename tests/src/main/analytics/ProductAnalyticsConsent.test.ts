@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+
 import { ProductAnalyticsConsent, type ProductAnalyticsConsentOptions } from '@main/application/state/ProductAnalyticsConsent'
 import { type ProductAnalyticsConsentState } from '@main/domain/types/AnalyticsTypes'
 

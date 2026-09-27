@@ -1,9 +1,9 @@
 /** Desktop Hook 产品契约。 */
 
-import type { ExecutionModeId, InteractionValue } from './protocol'
 import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
 
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
+import type { ExecutionModeId, InteractionValue } from './protocol'
 
 export type VelarHookEventKind =
   | 'chat.send.accepted'

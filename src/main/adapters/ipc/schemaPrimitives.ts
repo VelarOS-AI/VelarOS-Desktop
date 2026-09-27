@@ -1,4 +1,5 @@
 import { z } from 'zod'
+
 import type { IpcRequestArgsSchema } from './types'
 
 export const UnknownRecordSchema = z.record(z.string(), z.unknown())

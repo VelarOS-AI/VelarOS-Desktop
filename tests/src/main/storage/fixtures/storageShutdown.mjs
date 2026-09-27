@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+
 import { mock } from 'bun:test'
 
 const root = mkdtempSync(join(tmpdir(), 'velaros-storage-shutdown-'))
@@ -40,5 +41,5 @@ try {
   assert.equal(existsSync(join(root, 'run/velaros.lock')), false)
   closeStorage()
   assert.deepEqual(calls, ['database', 'database', 'lock'])
-  console.log('storage shutdown verified')
+  console.info('storage shutdown verified')
 } finally { rmSync(root, { recursive: true, force: true }) }

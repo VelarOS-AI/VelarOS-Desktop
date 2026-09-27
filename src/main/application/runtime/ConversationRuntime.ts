@@ -1,45 +1,28 @@
-import { createActEventProjector } from '@velaros-ai/velaros/renderer'
+import type { ChatDebugTracePage, ChatDebugTurnDetail, ChatSendRequest } from '@velaros/ipc'
+import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
+import type { BrowserWindow } from 'electron'
+
+import { isNotUndefined, Log, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import type { CodeRunnerApi } from '@velaros-ai/script'
 import type { VelarosSession } from '@velaros-ai/velaros'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead, RuntimeNoteRetention } from '@velaros-ai/velaros/contracts'
-import { ConversationRequestNotice } from '../../../shared/conversation/ConversationRequest'
-import { isNotUndefined, Log, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import type { BrowserWindow } from 'electron'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
+import { createActEventProjector } from '@velaros-ai/velaros/renderer'
+import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
+import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
-import type { ChatDebugTracePage, ChatDebugTurnDetail, ChatSendRequest } from '@velaros/ipc'
-import { ConversationTextNotice } from '../../../shared/conversation/ConversationText'
-import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
 import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
-import { ConversationWidgetNotice } from '../../../shared/conversation/ConversationWidget'
 import { ConversationCommandOutputNotice } from '../../../shared/conversation/ConversationCommandOutput'
 import { ConversationInteractionNotice } from '../../../shared/conversation/ConversationInteraction'
-import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
+import { ConversationRequestNotice } from '../../../shared/conversation/ConversationRequest'
 import { ConversationRunChangesNotice } from '../../../shared/conversation/ConversationRunChanges'
+import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
+import { ConversationTextNotice } from '../../../shared/conversation/ConversationText'
+import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
+import { ConversationWidgetNotice } from '../../../shared/conversation/ConversationWidget'
 import { userFacingError } from '../../../shared/errors/UserFacingError'
-import { ConversationSessionStore } from '../state/ConversationSessionStore'
-
-import {
-  awaitingState,
-  ConversationInteractionBoard,
-  interactionKind,
-  pendingSnapshot,
-  platformAnswer,
-} from './ConversationInteractions'
-import { ConversationAgentBoard } from './ConversationAgents'
-import { ConversationCommandOutputBoard } from './ConversationCommandOutput'
-import type {
-  ConversationRunChangesApi,
-  ConversationRunChangesTrack,
-} from './ConversationRunChanges'
-import { readDebugTrace, readDebugTurnDetail } from './ConversationDebugTrace'
-import { ConversationScriptBoard } from './ConversationScripts'
-import { ConversationTextBoard } from './ConversationText'
-import { ConversationThinkingBoard } from './ConversationThinking'
-import { ConversationTraceQueue } from './ConversationTraceQueue'
-import { WorkspaceSession } from './WorkspaceSession'
-import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import {
   buildHostInstructions,
   contextUsageFromProvider,
@@ -51,22 +34,40 @@ import {
   usageTelemetryFromProvider,
 } from '../../domain/rules/ConversationRules'
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
-import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
-import type { CodeRunnerApi } from '@velaros-ai/script'
-import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
-import type { WebSpacePort } from '@velaros-ai/velaros/web'
 import type {
+  ActiveConversationRun,
   ConversationBrowser,
   ConversationControlOptions,
-  ConversationWorkspaceOptions,
-  ActiveConversationRun,
   ConversationInput,
   ConversationMemory,
   ConversationRunConfiguration,
   ConversationRunOutcome,
   ConversationSessionEvent,
   ConversationWorkspaceHandle,
+  ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
+import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
+import { ConversationSessionStore } from '../state/ConversationSessionStore'
+
+import { ConversationAgentBoard } from './ConversationAgents'
+import { ConversationCommandOutputBoard } from './ConversationCommandOutput'
+import { readDebugTrace, readDebugTurnDetail } from './ConversationDebugTrace'
+import {
+  awaitingState,
+  ConversationInteractionBoard,
+  interactionKind,
+  pendingSnapshot,
+  platformAnswer,
+} from './ConversationInteractions'
+import type {
+  ConversationRunChangesApi,
+  ConversationRunChangesTrack,
+} from './ConversationRunChanges'
+import { ConversationScriptBoard } from './ConversationScripts'
+import { ConversationTextBoard } from './ConversationText'
+import { ConversationThinkingBoard } from './ConversationThinking'
+import { ConversationTraceQueue } from './ConversationTraceQueue'
+import { WorkspaceSession } from './WorkspaceSession'
 
 /** 回合追踪投到的几块账：正文（缺证据的提示）、脚本卡、子 Agent 线程与脚本卡上的运行中输出。 */
 /** 会话控制操作在运行中怎么办：readActive 读活动运行时，controlActive 改活动运行时，stopAfter 改完停下这一轮。 */
@@ -390,9 +391,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         if (options.stopAfter) await this.cancel(sessionId)
         return result
       }
-      if (options.readActive && active) {
+      if (options.readActive && active)
         return active.handle ? operation(active.handle) : (missing as T)
-      }
       if (!(await this.storage.exists(sessionId))) {
         if (isNotUndefined(missing)) return missing
         throw userFacingError('NOT_FOUND', '当前会话尚无工作笔记。', {

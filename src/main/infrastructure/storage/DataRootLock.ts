@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+
 import { logRuntime } from '@velaros-ai/core/logger'
 import {
   createExclusiveSqliteLock,
@@ -8,8 +9,9 @@ import {
   type ExclusiveSqliteLockConnection,
 } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
-import type { DataRootLockAcquisition, DataRootLockRecord } from '../../domain/types/StorageTypes'
+
 import { parseLockRecord } from '../../domain/rules/StorageRules'
+import type { DataRootLockAcquisition, DataRootLockRecord } from '../../domain/types/StorageTypes'
 
 interface DataRootLockOptions {
   dataRoot(): string

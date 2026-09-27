@@ -4,19 +4,20 @@ import { isEmpty, isPresent, readErrnoCode } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
 import { fetchWithTimeout } from '@velaros-ai/core/utils/fetchWithTimeout'
+
 import {
   resolveVelarOSWebsiteOrigin,
   type VelarOSWebsiteMarket,
 } from '@shared/VelarOSOfficialWebsite'
 
-import type { CloudMarket, SignedCloudRoutingManifest } from '../../domain/types/AccountTypes'
-import type { CloudRoutingManifestStoreApi } from '../state/CloudRoutingManifestStore'
 import {
   canonicalizeCloudRoutingManifest,
   normalizeBaseUrl,
   normalizeWebsiteOrigin,
   parseManifest,
 } from '../../domain/rules/AccountRouting'
+import type { CloudMarket, SignedCloudRoutingManifest } from '../../domain/types/AccountTypes'
+import type { CloudRoutingManifestStoreApi } from '../state/CloudRoutingManifestStore'
 
 const ManifestRequestTimeoutMs = 3_000
 const log = logRuntime.tag('cloud-routing')

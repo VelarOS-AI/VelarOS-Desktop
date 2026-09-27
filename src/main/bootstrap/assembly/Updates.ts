@@ -1,12 +1,13 @@
 import { app } from 'electron'
 import electronUpdater from 'electron-updater'
-import { DesktopUpdateService } from '../../application/services/DesktopUpdateService'
-import { resolveDesktopUpdateChannel } from '../../domain/rules/UpdatesRules'
+
 import type {
   DesktopUpdateServiceApi,
   SoftwareReleaseSource,
 } from '../../application/services/DesktopUpdateService'
+import { DesktopUpdateService } from '../../application/services/DesktopUpdateService'
 import EmbeddedDesktopUpdateChannel from '../../domain/rules/UpdatesEmbeddedUpdateChannel'
+import { resolveDesktopUpdateChannel } from '../../domain/rules/UpdatesRules'
 
 /** 构建写入安装包的固定通道；开发构建为 stable。 */
 export const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(

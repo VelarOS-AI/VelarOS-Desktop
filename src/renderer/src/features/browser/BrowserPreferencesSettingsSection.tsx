@@ -1,8 +1,9 @@
-import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
+import { useMemo } from 'react'
+import type { ReactElement } from 'react'
+
 import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
-import type { ReactElement } from 'react'
-import { useMemo } from 'react'
+import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'

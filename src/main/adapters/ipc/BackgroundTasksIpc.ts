@@ -1,15 +1,18 @@
-import { isTrue } from '@velaros-ai/core'
-import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { ShellBackgroundTaskRecord } from '@velaros-ai/velaros/shell/contracts'
 import {
   IpcChannel,
   type SystemBackgroundTaskRecord,
   type SystemConsoleOutputEvent,
 } from '@velaros/ipc'
-import { IpcEndpoint, type IpcAdapter, typedIpc } from './'
-import { withResolvedDesktopSession } from '../windows/native'
+
+import { isTrue } from '@velaros-ai/core'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import type { ShellBackgroundTaskRecord } from '@velaros-ai/velaros/shell/contracts'
+
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
+import { withResolvedDesktopSession } from '../windows/native'
+
+import { type IpcAdapter, IpcEndpoint, typedIpc } from './'
 
 interface BackgroundTasksIpcOptions {
   shells: ShellHostRegistryApi

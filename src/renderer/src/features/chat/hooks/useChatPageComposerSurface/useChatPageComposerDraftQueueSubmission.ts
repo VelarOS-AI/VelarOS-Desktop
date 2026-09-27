@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { UserActionCard, UserActionCardResult } from '@velaros/ipc/protocol'
+
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'

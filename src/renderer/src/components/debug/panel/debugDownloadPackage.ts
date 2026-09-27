@@ -1,5 +1,6 @@
 import type { ChatDebugTracePage } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
+
 import { isArray, isObject, isString } from '@velaros-ai/core'
 
 import type { DebugSessionSnapshot } from '@hooks/debug'

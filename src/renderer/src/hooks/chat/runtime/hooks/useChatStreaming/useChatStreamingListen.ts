@@ -1,10 +1,11 @@
+import { useMemo } from 'react'
 import type {
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
   ChatStreamSnapshotItem,
 } from '@velaros/ipc/protocol'
+
 import { isNumber, Log } from '@velaros-ai/core'
-import { useMemo } from 'react'
 
 import { useMemoizedFn } from '@hooks/ahooks'
 import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'
@@ -21,6 +22,7 @@ import {
   publishChatStreamProjectionCheckpoint,
 } from '@hooks/chat/runtime/models/chatStreamingStore'
 import { rendererIpc } from '@/ipc'
+
 import { chatStore } from '../../models/chatStore'
 
 import type { ChatStreamingSessionRegistry } from './types'

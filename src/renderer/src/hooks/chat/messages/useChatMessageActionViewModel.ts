@@ -1,7 +1,8 @@
 import { useCallback, useMemo } from 'react'
+import type { ProjectRootEntry } from '@velaros/ipc'
+
 import { isFalse, Log, optionalWhen } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import type { ProjectRootEntry } from '@velaros/ipc'
 import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai/ui/conversation'
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
 

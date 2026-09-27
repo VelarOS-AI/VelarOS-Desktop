@@ -66,7 +66,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     [updateRendererPreferences]
   )
   const appConfigActions = useAppConfigActions({
-    runtimeConfig,
     persistConfig,
     persistProjectConfig,
     persistBrowserConfig,

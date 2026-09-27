@@ -1,8 +1,10 @@
 import { createKeyedSerialQueue } from '@velaros-ai/core/utils/KeyedSerialQueue'
-import { SnapshotWriteBatch } from './SnapshotWriteBatch'
-import type { SnapshotWriteBatchApi } from './SnapshotWriteBatch'
-import type { SnapshotWriteState } from '../../domain/types/StorageTypes'
+
 import { closedStorageResourceError } from '../../domain/rules/StorageRules'
+import type { SnapshotWriteState } from '../../domain/types/StorageTypes'
+
+import type { SnapshotWriteBatchApi } from './SnapshotWriteBatch'
+import { SnapshotWriteBatch } from './SnapshotWriteBatch'
 
 /** 同资源异步写串行；同步写使先前全量快照失效，读改写则重新基于最新盘面合并。 */
 interface SnapshotWriteQueueApi {

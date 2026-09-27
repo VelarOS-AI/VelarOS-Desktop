@@ -1,4 +1,5 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
+
 import { AppError } from '@velaros-ai/core/error'
 
 import { useMemoizedFn } from '@hooks/ahooks'

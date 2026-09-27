@@ -1,21 +1,24 @@
-import { isEmpty, Log } from '@velaros-ai/core'
-import { readChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
-import type {
-  ChatFolderRegistrySnapshot,
-  ChatSessionPayloadSnapshot,
-} from '@velaros/ipc/protocol'
 import type {
   ChatSaveSessionStateRequest,
   ChatSessionStateDiskEntry,
   ChatSessionStateSaveSnapshot,
   ChatStartupSessionStateResponse,
 } from '@velaros/ipc'
-import type { StreamRecoveryStoreApi } from '../state/StreamRecoveryStore'
-import type { ChatStateStoreApi } from '../state/ChatStateStore'
-import type { ChatPayloadStoreApi } from '../state/ChatPayloadStore'
-import type { ChatFolderRegistryStoreApi } from '../state/ChatFolderRegistryStore'
-import { HistoryOperationScope } from '../runtime/HistoryOperationScope'
+import type {
+  ChatFolderRegistrySnapshot,
+  ChatSessionPayloadSnapshot,
+} from '@velaros/ipc/protocol'
+
+import { isEmpty, Log } from '@velaros-ai/core'
+
+import { readChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
+
 import { settleTasks } from '../../utils/async'
+import { HistoryOperationScope } from '../runtime/HistoryOperationScope'
+import type { ChatFolderRegistryStoreApi } from '../state/ChatFolderRegistryStore'
+import type { ChatPayloadStoreApi } from '../state/ChatPayloadStore'
+import type { ChatStateStoreApi } from '../state/ChatStateStore'
+import type { StreamRecoveryStoreApi } from '../state/StreamRecoveryStore'
 
 /** 历史变更的旁路观察者；普通通知失败只记诊断，关闭失败参与收尾回执。 */
 export interface HistoryObserver {
@@ -272,7 +275,7 @@ export class HistoryService implements HistoryServiceApi {
   ): void {
     try {
       const result = operation()
-      this.operations.track(
+      void this.operations.track(
         sessionId,
         Promise.resolve(result).catch((error) => {
           this.log.warn('history observer failed', { sessionId, action, error })

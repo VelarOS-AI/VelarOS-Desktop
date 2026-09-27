@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { AppError } from '@velaros-ai/core/error'
+
 import { DesktopPermissionService, type DesktopPermissionServiceOptions } from '../../../../src/main/application/services/DesktopPermissionService'
 
 function fixture(overrides: Partial<DesktopPermissionServiceOptions> = {}) {
@@ -18,7 +19,7 @@ function fixture(overrides: Partial<DesktopPermissionServiceOptions> = {}) {
   return { service, opened }
 }
 
-test('notification settings do not imply granted and subsequent requests read current configuration', async () => {
+void test('notification settings do not imply granted and subsequent requests read current configuration', async () => {
   const opened = Promise.withResolvers<void>()
   let state: 'unknown' | 'granted' = 'unknown'
   let calls = 0

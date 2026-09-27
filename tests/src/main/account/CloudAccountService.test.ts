@@ -1,23 +1,25 @@
+import assert from 'node:assert/strict'
+import { describe, test } from 'node:test'
+
+import type { CloudAccountServiceOptions } from '@main/application/services/CloudAccountService'
+import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
 import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
 import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
-import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
-import type { CloudAccountServiceOptions } from '@main/application/services/CloudAccountService'
-import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
-import assert from 'node:assert/strict'
 import {
-  CloudAccountRewardsSnapshot,
-  CloudAccountSnapshot,
-  CloudPasswordSession,
+  type CloudAccountRewardsSnapshot,
+  type CloudAccountSnapshot,
+  type CloudPasswordSession,
 } from '@velaros/ipc'
-import { describe, test } from 'node:test'
 import JSZip from 'jszip'
 
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { createMemoryTransport } from '@velaros-ai/core/logger'
 
-import { CloudAccountService } from '../../../../src/main/application/services/CloudAccountService'
+import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
+
 import { createSessionAccess } from '../../../../src/main/application/runtime/SessionAccess'
+import { CloudAccountService } from '../../../../src/main/application/services/CloudAccountService'
 import { CloudSessionState } from '../../../../src/main/application/state/CloudSessionState'
 import type { HttpClientApi, JsonRequestOptions } from '../../../../src/main/infrastructure/network/HttpClient'
 
@@ -78,7 +80,7 @@ function deferred<T>(): {
   return { promise, resolve }
 }
 
-test('a new login does not reuse the previous session refresh', async () => {
+void test('a new login does not reuse the previous session refresh', async () => {
   const state = new CloudSessionState()
   const oldRefresh = deferred<CloudPasswordSession>()
   const newRefresh = deferred<CloudPasswordSession>()
@@ -332,7 +334,7 @@ void describe('CloudAccountService startup request sharing', () => {
         }),
         tokens: createTokenStore(async () => null),
         openExternal: async () => undefined,
-        fetch: fetch,
+        fetch,
         onFeatureAccess: () => undefined,
         sessionAccess: createSessionAccess(),
         isActivelyUsed: () => true,
@@ -401,9 +403,9 @@ void describe('CloudAccountService startup request sharing', () => {
             requests.push(options)
             return { recorded: true }
           }),
-          tokens: tokens,
+          tokens,
           openExternal: async () => undefined,
-          fetch: fetch,
+          fetch,
           onFeatureAccess: () => undefined,
           sessionAccess: createSessionAccess(),
           isActivelyUsed: () => true,
@@ -450,7 +452,7 @@ void describe('CloudAccountService startup request sharing', () => {
         }),
         tokens: createTokenStore(async () => null),
         openExternal: async () => undefined,
-        fetch: fetch,
+        fetch,
         onFeatureAccess: () => undefined,
         sessionAccess: createSessionAccess(),
         isActivelyUsed: () => true,
@@ -534,7 +536,7 @@ void describe('CloudAccountService startup request sharing', () => {
       openExternal: async (url) => {
         opened.push(url)
       },
-      fetch: fetch,
+      fetch,
       onFeatureAccess: () => undefined,
       sessionAccess: createSessionAccess(),
       productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
@@ -568,7 +570,7 @@ void describe('CloudAccountService startup request sharing', () => {
       openExternal: async (url) => {
         opened.push(url)
       },
-      fetch: fetch,
+      fetch,
       onFeatureAccess: () => undefined,
       sessionAccess: createSessionAccess(),
       productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
@@ -642,7 +644,7 @@ void describe('CloudAccountService startup request sharing', () => {
         },
       },
       openExternal: async () => undefined,
-      fetch: fetch,
+      fetch,
       onFeatureAccess: () => undefined,
       sessionAccess: createSessionAccess(),
       productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
@@ -686,7 +688,7 @@ void describe('CloudAccountService startup request sharing', () => {
         },
       },
       openExternal: async () => undefined,
-      fetch: fetch,
+      fetch,
       onFeatureAccess: () => undefined,
       sessionAccess: createSessionAccess(),
       productAnalytics: { appVersion: 'test', platform: 'other', arch: 'test' },
@@ -724,14 +726,12 @@ void describe('CloudAccountService startup request sharing', () => {
       const url = input instanceof Request ? input.url : input.toString()
       const headers = new Headers(init?.headers)
       fetchRequests.push({ url, authorization: headers.get('authorization') })
-      if (url.startsWith('https://cloud.example.com/api/')) {
-        return new Response(null, {
+      if (url.startsWith('https://cloud.example.com/api/')) return new Response(null, {
           status: 302,
           headers: {
             Location: 'https://release-assets.githubusercontent.com/velaros/update.zip',
           },
         })
-      }
       return new Response('package', { status: 200 })
     }) as typeof fetch
     const service = createService(

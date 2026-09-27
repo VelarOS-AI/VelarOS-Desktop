@@ -1,9 +1,10 @@
+import type { ReactElement } from 'react'
+
 import { optionalWhen } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { List } from '@velaros-ai/ui/primitives/layout/List'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
-import type { ReactElement } from 'react'
 
 import { dispatchOnboardingSidebarPageSelected } from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'

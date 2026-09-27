@@ -1,11 +1,12 @@
-import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 import { isUndefined } from '@velaros-ai/core'
+import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
-import type { BrowserViewMode } from '../hooks/browserPageStage.shared'
 import {
   type BrowserViewportWithDeviceMode,
   readBrowserViewportMobile,
 } from '@shared/browser/browserViewport'
+
+import type { BrowserViewMode } from '../hooks/browserPageStage.shared'
 
 /** 预设按设备分组：电脑走桌面模式，平板与手机走移动模式。 */
 type BrowserViewportDevice = 'desktop' | 'tablet' | 'phone'

@@ -5,18 +5,19 @@ import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
 import {
-  BrowserService,
   type BrowserRuntimeCallbacks,
+  BrowserService,
 } from '@main/application/services/BrowserService'
+import type { WebContents } from 'electron'
+
 import { AppError } from '@velaros-ai/core/error'
 import type { ElectronBrowserRuntimeApi } from '@velaros-ai/velaros/browser'
-import { ExternalBrowserUnavailableReason } from '@velaros-ai/velaros/browser/contracts'
 import type {
   BrowserNavigationHistoryRestore,
   BrowserTurnContextSnapshot,
   BrowserUserScriptLastRun,
 } from '@velaros-ai/velaros/browser/contracts'
-import type { WebContents } from 'electron'
+import { ExternalBrowserUnavailableReason } from '@velaros-ai/velaros/browser/contracts'
 
 type RuntimeMethod = keyof ElectronBrowserRuntimeApi
 
@@ -36,12 +37,12 @@ async function fixture(t: TestContext) {
     }),
   }
   const runtime = new Proxy({} as ElectronBrowserRuntimeApi, {
-    get: (_target, method: RuntimeMethod) => {
-      return (...args: unknown[]) => {
+    get:
+      (_target, method: RuntimeMethod) =>
+      (...args: unknown[]) => {
         calls.push({ method, args })
         return answers[method]?.(...args)
-      }
-    },
+      },
   })
   let callbacks!: BrowserRuntimeCallbacks
   // 假的后台页面：记下开关；开出来的页面按会话给同一个对象。
@@ -95,7 +96,7 @@ async function waitFor(check: () => boolean | Promise<boolean>): Promise<void> {
   }
 }
 
-test('entering a site records it with its site workspace and tells the listeners', async (t) => {
+void test('entering a site records it with its site workspace and tells the listeners', async (t) => {
   const f = await fixture(t)
   const site = f.service.enterSite('s1', 'example.com')
   assert.equal(new URL(site.url).hostname, 'example.com')
@@ -112,7 +113,7 @@ test('entering a site records it with its site workspace and tells the listeners
   assert.equal(f.service.getSite('s3'), null)
 })
 
-test('the page leads: navigation moves the site, closing the page clears it once', async (t) => {
+void test('the page leads: navigation moves the site, closing the page clears it once', async (t) => {
   const f = await fixture(t)
   f.service.enterSite('s1', 'https://example.com')
   const history = { entries: [{ url: 'https://docs.example.org/' }], index: 0 }
@@ -137,7 +138,7 @@ test('the page leads: navigation moves the site, closing the page clears it once
   assert.equal(f.service.getSite('s1'), null)
 })
 
-test("the model's port opens sites through the page and reads the current site on every call", async (t) => {
+void test("the model's port opens sites through the page and reads the current site on every call", async (t) => {
   const f = await fixture(t)
   const signal = new AbortController().signal
   const port = f.service.conversation('s1', 'embedded').port(signal)
@@ -167,7 +168,7 @@ test("the model's port opens sites through the page and reads the current site o
   assert.deepEqual(f.called('closeSession').at(-1)?.args, ['s1'])
 })
 
-test('every frame tells the model which page the session is on', async (t) => {
+void test('every frame tells the model which page the session is on', async (t) => {
   const f = await fixture(t)
   const browser = f.service.conversation('s1', 'embedded')
   assert.deepEqual(browser.environment(), { browser: '还没进站点' })
@@ -190,7 +191,7 @@ test('every frame tells the model which page the session is on', async (t) => {
   })
 })
 
-test('artifacts are grouped by the directory Platform writes them to', async (t) => {
+void test('artifacts are grouped by the directory Platform writes them to', async (t) => {
   const f = await fixture(t)
   const site = f.service.enterSite('s1', 'https://example.com')
   const files = [
@@ -240,7 +241,7 @@ test('artifacts are grouped by the directory Platform writes them to', async (t)
   await assert.rejects(f.service.readWorkspaceFile('s1', '../outside.txt'))
 })
 
-test('scripts the model writes start disabled; the interface keeps its switch and page-ready injects', async (t) => {
+void test('scripts the model writes start disabled; the interface keeps its switch and page-ready injects', async (t) => {
   const f = await fixture(t)
   f.service.enterSite('s1', 'https://example.com')
   const draft = { name: '标记', code: 'console.info(1)', match: ['https://example.com/*'] }
@@ -277,7 +278,7 @@ test('scripts the model writes start disabled; the interface keeps its switch an
   })
 })
 
-test('a running session with no page on screen gets a background page at its site; it goes when the interface takes over, the run ends or the site is left', async (t) => {
+void test('a running session with no page on screen gets a background page at its site; it goes when the interface takes over, the run ends or the site is left', async (t) => {
   const f = await fixture(t)
   f.service.enterSite('s1', 'https://example.com/books')
   // 没有运行拿着浏览器（比如界面自己的操作）：不开，照旧等界面挂载
@@ -321,7 +322,7 @@ test('a running session with no page on screen gets a background page at its sit
   assert.deepEqual(changes, [['s1', true]])
 })
 
-test("outside the browser workspace the model gets the user's Chrome: its own tab, reopened when closed, its site kept from the interface", async (t) => {
+void test("outside the browser workspace the model gets the user's Chrome: its own tab, reopened when closed, its site kept from the interface", async (t) => {
   const f = await fixture(t)
   const signal = new AbortController().signal
   const browser = f.service.conversation('p1', 'external')
@@ -365,7 +366,7 @@ test("outside the browser workspace the model gets the user's Chrome: its own ta
   assert.deepEqual(f.siteChanges, [])
 })
 
-test('with no Chrome to connect to, opening a site fails with a hint to hand the page work to a browser-workspace session', async (t) => {
+void test('with no Chrome to connect to, opening a site fails with a hint to hand the page work to a browser-workspace session', async (t) => {
   const f = await fixture(t)
   const signal = new AbortController().signal
   f.answers.launchExternalBrowserPage = () =>

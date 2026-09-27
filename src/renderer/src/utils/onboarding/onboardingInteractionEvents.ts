@@ -1,10 +1,5 @@
 // composer ↔ 引导的 DOM 事件名契约收敛到 @velaros-ai/ui/conversation/composer 单源（pass-5）。
 import { toNullable } from '@velaros-ai/core'
-import {
-  OnboardingCloseComposerMenusEventName,
-  OnboardingComposerAddMenuOpenedEventName,
-  OnboardingComposerModelMenuOpenedEventName,
-} from '@velaros-ai/ui/conversation/composer'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
@@ -51,26 +46,9 @@ interface OnboardingProjectSelection {
   source: OnboardingProjectSource
 }
 
-interface OnboardingBrowserPageChoice {
-  address: string
-  prompt: string
-}
-
-interface BrowserPageChoiceSelectedDetail {
-  choice: OnboardingBrowserPageChoice
-}
-
 let selectedProject: Nullable<OnboardingProjectSelection> = null
-let selectedBrowserPageChoice: Nullable<OnboardingBrowserPageChoice> = null
 let pendingBrowserStartPageDraft: Nullable<{ address: string }> = null
 let sidebarDemoFolderId: Nullable<string> = null
-
-function resetOnboardingInteractionState(): void {
-  selectedProject = null
-  selectedBrowserPageChoice = null
-  pendingBrowserStartPageDraft = null
-  sidebarDemoFolderId = null
-}
 
 export function dispatchOnboardingSidebarDemoFolderCreated(folderId: string): void {
   const normalizedFolderId = folderId.trim()
@@ -137,26 +115,6 @@ export function dispatchOnboardingProjectBound(
   )
 }
 
-function readOnboardingProjectSelection(): Nullable<OnboardingProjectSelection> {
-  return selectedProject
-}
-
-function dispatchOnboardingBrowserPageChoiceSelected(
-  choice: OnboardingBrowserPageChoice
-): void {
-  selectedBrowserPageChoice = choice
-  pendingBrowserStartPageDraft = { address: choice.address }
-  window.dispatchEvent(
-    new CustomEvent<BrowserPageChoiceSelectedDetail>(OnboardingBrowserPageChoiceSelectedEventName, {
-      detail: { choice },
-    })
-  )
-}
-
-function readOnboardingBrowserPageChoice(): Nullable<OnboardingBrowserPageChoice> {
-  return selectedBrowserPageChoice
-}
-
 /** 空字符串代表“自定义网址”，因此用对象区分“待处理空值”和“没有请求”。 */
 export function consumeOnboardingBrowserStartPageDraft(): Nullable<string> {
   const request = pendingBrowserStartPageDraft
@@ -168,26 +126,7 @@ export function dispatchOnboardingBrowserStartPageSubmitted(): void {
   window.dispatchEvent(new CustomEvent(OnboardingBrowserStartPageSubmittedEventName))
 }
 
-function dispatchOnboardingShowBrowserSideChat(): void {
-  window.dispatchEvent(new CustomEvent(OnboardingShowBrowserSideChatEventName))
-}
-
 export function dispatchOnboardingBrowserElementPickerFinished(): void {
   window.dispatchEvent(new CustomEvent(OnboardingBrowserElementPickerFinishedEventName))
 }
 
-function dispatchOnboardingStopBrowserElementPicker(): void {
-  window.dispatchEvent(new CustomEvent(OnboardingStopBrowserElementPickerEventName))
-}
-
-function dispatchOnboardingCloseComposerMenus(): void {
-  window.dispatchEvent(new CustomEvent(OnboardingCloseComposerMenusEventName))
-}
-
-function dispatchOnboardingCloseWorkspaceDockMenus(): void {
-  window.dispatchEvent(new CustomEvent(OnboardingCloseWorkspaceDockMenusEventName))
-}
-
-function dispatchOnboardingCloseSidebarSessionSearch(): void {
-  window.dispatchEvent(new CustomEvent(OnboardingCloseSidebarSessionSearchEventName))
-}

@@ -1,18 +1,21 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+
 import { app } from 'electron'
+
 import { isNonBlankString } from '@velaros-ai/core'
-import { sessionAccess } from '../../application/runtime/SessionAccess'
+
+import { HookBridge } from '../../adapters/hooks/HookBridge'
+import { VelarHookEndpointStore } from '../../adapters/hooks/VelarHookEndpointStore'
+import { VelarHookGuideRelay } from '../../adapters/hooks/VelarHookGuideRelay'
 import {
   VelarHookHttpServer,
-  type VelarHookHttpServerOptions,
   type VelarHookHttpServerApi,
+  type VelarHookHttpServerOptions,
 } from '../../adapters/hooks/VelarHookHttpServer'
-import { VelarHookEndpointStore } from '../../adapters/hooks/VelarHookEndpointStore'
-import { HookBridge } from '../../adapters/hooks/HookBridge'
 import { VelarHookRuntime } from '../../adapters/hooks/VelarHookRuntime'
 import { VelarHookTaskDeliveryRegistry } from '../../adapters/hooks/VelarHookTaskDeliveryRegistry'
-import { VelarHookGuideRelay } from '../../adapters/hooks/VelarHookGuideRelay'
+import { sessionAccess } from '../../application/runtime/SessionAccess'
 
 /** 应用唯一的 Hook 事件账、窗口握手、投递回执和用户应答所有者。 */
 export function assembleHookState() {

@@ -1,8 +1,9 @@
 import { PauseIcon, PlayIcon, TargetIcon, TrashIcon } from '@phosphor-icons/react'
 import type { ChatGoalLifecycleAction } from '@velaros/ipc/protocol'
+import type { ReactElement } from 'react'
+
 import { InteractionSuggestionCard } from '@velaros-ai/ui'
 import type { ConversationCardContent } from '@velaros-ai/ui/conversation/render-slots'
-import type { ReactElement } from 'react'
 
 import { ActionCardIconButton } from '@components/business/chat'
 import { useI18n } from '@/i18n'

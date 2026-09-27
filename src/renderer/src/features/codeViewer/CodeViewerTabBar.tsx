@@ -1,7 +1,8 @@
 import { GitDiffIcon, XIcon } from '@phosphor-icons/react'
+import type { MouseEvent, ReactElement } from 'react'
+
 import { isEmpty } from '@velaros-ai/core'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
-import type { MouseEvent, ReactElement } from 'react'
 
 import { useI18n } from '@/i18n'
 

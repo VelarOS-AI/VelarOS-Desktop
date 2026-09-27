@@ -1,7 +1,7 @@
 import { type ReactElement, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
+  ArrowSquareOutIcon,
   CameraIcon,
   FileIcon,
   FilePdfIcon,
@@ -12,6 +12,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import type { BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactListItem } from '@velaros/ipc'
+
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'

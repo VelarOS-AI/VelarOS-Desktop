@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { shellEnvironment } from '@main/bootstrap/assembly/SharedResources'
-import { cliService } from '@main/bootstrap/assembly/cli'
 
-test('does not launch when cancellation arrives during environment lookup', async () => {
+import { cliService } from '@main/bootstrap/assembly/cli'
+import { shellEnvironment } from '@main/bootstrap/assembly/SharedResources'
+
+void test('does not launch when cancellation arrives during environment lookup', async () => {
   const controller = new AbortController()
   const originalEnvironment = shellEnvironment.getEnvironment
   shellEnvironment.getEnvironment = (signal) => {
@@ -26,7 +27,7 @@ test('does not launch when cancellation arrives during environment lookup', asyn
   }
 })
 
-test('observes a real exit code after stdin EOF and bounds timeout cleanup', async () => {
+void test('observes a real exit code after stdin EOF and bounds timeout cleanup', async () => {
   const originalEnvironment = shellEnvironment.getEnvironment
   shellEnvironment.getEnvironment = async () => ({ ...process.env })
   try {
@@ -54,7 +55,7 @@ test('observes a real exit code after stdin EOF and bounds timeout cleanup', asy
   }
 })
 
-test('the application CLI adapter forwards literal argv, stdin and per-command environment deletion', async () => {
+void test('the application CLI adapter forwards literal argv, stdin and per-command environment deletion', async () => {
   const originalEnvironment = shellEnvironment.getEnvironment
   shellEnvironment.getEnvironment = async () => ({
     ...process.env,

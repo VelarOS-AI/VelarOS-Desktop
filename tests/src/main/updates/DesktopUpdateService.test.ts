@@ -1,20 +1,20 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { execFile } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { promisify } from 'node:util'
 import { describe, test } from 'node:test'
+import { promisify } from 'node:util'
 
-import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater'
 import type { DesktopUpdateState } from '@velaros/ipc'
+import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater'
 
+import type { SoftwareReleaseSource } from '../../../../src/main/application/services/DesktopUpdateService'
 import { DesktopUpdateService } from '../../../../src/main/application/services/DesktopUpdateService'
 import { ReleaseFeedServer } from '../../../../src/main/application/services/ReleaseFeedServer'
 import type { CurrentSoftwareReleaseArtifact, ResolvedSoftwareReleaseCatalog } from '../../../../src/main/domain/types/UpdatesTypes'
-import type { SoftwareReleaseSource } from '../../../../src/main/application/services/DesktopUpdateService'
 
 class FakeUpdater extends EventEmitter {
   public autoDownload = true

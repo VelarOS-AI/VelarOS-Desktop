@@ -1,10 +1,9 @@
 import type { DesktopBrowserConfig, DesktopProjectConfig, SystemConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
-
-import { type ConfigKey } from '@velaros/ipc'
-
 import type { AppConfigMap, ConfigKeyValue } from '@velaros/ipc'
+import { type ConfigKey } from '@velaros/ipc'
 import type { z } from 'zod'
+
 import type { PersistedConfigStoreSchema } from '../rules/ConfigSchema'
 export type PersistedConfigStoreInput = z.infer<typeof PersistedConfigStoreSchema>
 export type PersistedChatConfigInput = PersistedConfigStoreInput['chat']

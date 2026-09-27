@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { setImmediate } from 'node:timers/promises'
+
 import { mock } from 'bun:test'
 
 const scenario = process.argv[2]
@@ -39,8 +40,8 @@ const app = Object.assign(new EventEmitter(), {
 })
 
 // 每个场景运行在独立子进程，Electron 替身不会影响其他真实包测试。
-mock.module('electron', () => ({ app }))
-mock.module('@velaros-ai/core', () => ({
+void mock.module('electron', () => ({ app }))
+void mock.module('@velaros-ai/core', () => ({
   Log: {
     tag: () => ({ caught: (message: string) => errors.push(message) }),
     dispose: async () => {
@@ -49,7 +50,7 @@ mock.module('@velaros-ai/core', () => ({
     },
   },
 }))
-mock.module('@velaros-ai/core/platform', () => ({
+void mock.module('@velaros-ai/core/platform', () => ({
   currentPlatform: { handleAllWindowsClosed: () => undefined },
 }))
 

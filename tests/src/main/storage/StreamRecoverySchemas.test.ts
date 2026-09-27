@@ -9,10 +9,10 @@ import {
 
 import {
   ChatStreamEventSchema,
-  StreamStateCheckedPayloadSchema,
-  StreamStatePayloadSchema,
   isTerminalStreamEvent,
   readRecoveryItem,
+  StreamStateCheckedPayloadSchema,
+  StreamStatePayloadSchema,
 } from '../../../../src/main/domain/rules/StreamingRules'
 
 /**
@@ -76,20 +76,20 @@ const StateSamples: Record<StreamStatePayload['kind'], StreamStatePayload> = {
   },
 }
 
-test('恢复日志的终态判断覆盖当前产品协议全部事件与状态', () => {
+void test('恢复日志的终态判断覆盖当前产品协议全部事件与状态', () => {
   for (const [type, event] of Object.entries(EventSamples)) {
     assert.equal(isTerminalStreamEvent(event), ['end', 'error', 'state'].includes(type), type)
   }
   for (const [kind, payload] of Object.entries(StateSamples)) {
     assert.equal(
       isTerminalStreamEvent({ type: 'state', payload }),
-      TERMINAL_STREAM_RUNTIME_STATE_KINDS.some((terminal) => terminal === kind),
+      (TERMINAL_STREAM_RUNTIME_STATE_KINDS as readonly string[]).includes(kind),
       kind
     )
   }
 })
 
-test('4 支事件 case 各自可解析，且键集与协议联合逐支对齐', () => {
+void test('4 支事件 case 各自可解析，且键集与协议联合逐支对齐', () => {
   const parsedTypes = new Set<string>()
   for (const [type, sample] of Object.entries(EventSamples)) {
     const parsed = ChatStreamEventSchema.safeParse(sample)
@@ -105,12 +105,12 @@ test('4 支事件 case 各自可解析，且键集与协议联合逐支对齐', 
   assert.equal(parsedTypes.size, 4, `事件联合应当恰好 4 支，实际 ${parsedTypes.size} 支`)
 })
 
-test('未登记的事件 type 被拒绝（闭集不是开放式透传）', () => {
+void test('未登记的事件 type 被拒绝（闭集不是开放式透传）', () => {
   const parsed = ChatStreamEventSchema.safeParse({ payload: {}, type: 'not-a-real-case' })
   assert.equal(parsed.success, false, '不在闭集里的 type 必须被拒')
 })
 
-test('state runtime kind 与协议常量逐支对齐', () => {
+void test('state runtime kind 与协议常量逐支对齐', () => {
   for (const kind of ALL_STREAM_RUNTIME_STATE_KINDS) {
     const sample = StateSamples[kind]
     assert.ok(sample, `协议登记了 runtime kind ${kind}，但样本表里没有它`)
@@ -139,7 +139,7 @@ const OpaqueStateKinds = [
   'awaiting-confirmation',
 ] as const
 
-test('两种校验深度的状态分支合起来完整覆盖协议闭集', () => {
+void test('两种校验深度的状态分支合起来完整覆盖协议闭集', () => {
   const opaque = new Set<string>(OpaqueStateKinds)
   let checked = 0
   for (const kind of ALL_STREAM_RUNTIME_STATE_KINDS) {
@@ -168,14 +168,14 @@ test('两种校验深度的状态分支合起来完整覆盖协议闭集', () =>
   )
 })
 
-test('完整 union 接收每一个协议状态', () => {
+void test('完整 union 接收每一个协议状态', () => {
   for (const kind of ALL_STREAM_RUNTIME_STATE_KINDS) {
     const parsed = StreamStatePayloadSchema.safeParse(StateSamples[kind])
     assert.equal(parsed.success, true, `协议状态 ${kind} 被完整 union 拒绝`)
   }
 })
 
-test('判别联合将校验错误定位到对应分支字段', () => {
+void test('判别联合将校验错误定位到对应分支字段', () => {
   // 按 kind 只校验 done 分支。
   const wrongField = StreamStateCheckedPayloadSchema.safeParse({ kind: 'done', message: 42 })
   assert.equal(wrongField.success, false, 'done 的 message 不是字符串，必须被拒')
@@ -196,7 +196,7 @@ test('判别联合将校验错误定位到对应分支字段', () => {
   assert.deepEqual(wrongKind.error?.issues[0]?.path, ['kind'], '判别不中的错误落在判别字段上')
 })
 
-test('完成状态带上的目标状态逐字段校验', () => {
+void test('完成状态带上的目标状态逐字段校验', () => {
   const done = { kind: 'done', goalStatus: 'complete' }
   assert.equal(StreamStateCheckedPayloadSchema.safeParse(done).success, true)
   assert.equal(
@@ -205,7 +205,7 @@ test('完成状态带上的目标状态逐字段校验', () => {
   )
 })
 
-test('输入消费回执保留输入身份，并拒绝缺失或错误的身份字段', () => {
+void test('输入消费回执保留输入身份，并拒绝缺失或错误的身份字段', () => {
   const event = { payload: StateSamples['input-applied'], type: 'state' }
   assert.deepEqual(ChatStreamEventSchema.parse(event), event)
   for (const payload of [{ kind: 'input-applied' }, { inputId: 42, kind: 'input-applied' }]) {
@@ -213,7 +213,7 @@ test('输入消费回执保留输入身份，并拒绝缺失或错误的身份�
   }
 })
 
-test('读回恢复日志：旧版本的条目只占序号，这一版的事件照闭集校验', () => {
+void test('读回恢复日志：旧版本的条目只占序号，这一版的事件照闭集校验', () => {
   const end = { kind: 'event', sequence: 3, event: { type: 'end' } }
   assert.deepEqual(readRecoveryItem(end), end)
   // 旧版本的正文增量、这一版不再产生的事件类型与运行状态，一律读成 retired。

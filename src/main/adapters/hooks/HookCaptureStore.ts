@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
+
 import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+
 import type { HookCaptureInput } from '../../domain/types/HooksTypes'
 
 /** 截图产物持久化；默认目录由宿主注入，每次写入拥有独立文件。 */

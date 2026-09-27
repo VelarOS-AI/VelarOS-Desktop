@@ -1,10 +1,11 @@
-import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
-import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
-import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
-import { RequiredStringSchema, single, withSession } from '../../adapters/ipc/schemaPrimitives'
-
-import { z } from 'zod'
 import type { ChatGenerateSuggestionsRequest, ChatGenerateSuggestionsResponse } from '@velaros/ipc'
+import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import { z } from 'zod'
+
+import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
+
+import { RequiredStringSchema, single, withSession } from '../../adapters/ipc/schemaPrimitives'
+import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
 /** Memory 模块向辅助任务交付的只读摘要。 */
 export interface SuggestionMemoryContext {

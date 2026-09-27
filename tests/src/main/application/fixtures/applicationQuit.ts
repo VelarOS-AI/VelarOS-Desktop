@@ -39,8 +39,8 @@ app.on('will-quit', () => {
 })
 
 // 模块替身仅驻留本子进程，实际生命周期类与事件分发按生产顺序运行。
-mock.module('electron', () => ({ app }))
-mock.module('@velaros-ai/core', () => ({
+void mock.module('electron', () => ({ app }))
+void mock.module('@velaros-ai/core', () => ({
   Log: {
     tag: () => ({ caught: () => assert.fail('清理不应报错') }),
     dispose: async () => {
@@ -50,7 +50,7 @@ mock.module('@velaros-ai/core', () => ({
     },
   },
 }))
-mock.module('@velaros-ai/core/platform', () => ({
+void mock.module('@velaros-ai/core/platform', () => ({
   currentPlatform: { handleAllWindowsClosed: (quit: () => void) => quit() },
 }))
 const { createApplication } = await import('../../../../../src/main/bootstrap/runtime/ApplicationRuntime')

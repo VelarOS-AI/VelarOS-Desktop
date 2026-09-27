@@ -6,6 +6,7 @@ import type {
   InteractionValue,
   TextBlock,
 } from '@velaros/ipc/protocol'
+
 import {
   isArray,
   isBoolean,

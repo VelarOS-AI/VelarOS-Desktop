@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { writeFileSync } from 'node:fs'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+
 import { AppError } from '@velaros-ai/core/error'
+
 import { createSnapshotWriteQueue } from '../../../../src/main/infrastructure/storage/SnapshotWriteQueue'
 
 void test('close drains staged work before deletion and rejects late writes', async () => {

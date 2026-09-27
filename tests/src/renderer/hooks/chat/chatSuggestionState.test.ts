@@ -5,14 +5,14 @@ import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 
 import { clearChatSuggestionItems } from '../../../../../src/renderer/src/features/chat/hooks/chatSuggestionState.pure'
 
-describe('chat suggestion state', () => {
-  test('clearing an empty list is referentially stable', () => {
+void describe('chat suggestion state', () => {
+  void test('clearing an empty list is referentially stable', () => {
     const empty: ChatSuggestionItem[] = []
 
     assert.equal(clearChatSuggestionItems(empty), empty)
   })
 
-  test('clearing populated suggestions produces an empty list', () => {
+  void test('clearing populated suggestions produces an empty list', () => {
     const populated: ChatSuggestionItem[] = [
       {
         id: 'next',

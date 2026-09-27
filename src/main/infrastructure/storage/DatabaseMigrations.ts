@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
-import { randomUUID } from 'node:crypto'
+
+import type BetterSqlite3 from 'better-sqlite3'
+
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
@@ -8,7 +11,6 @@ import {
   type SqliteMigration,
   type SqliteMigrationsApi,
 } from '@velaros-ai/core/utils/SqliteMigrations'
-import type BetterSqlite3 from 'better-sqlite3'
 
 type DesktopDatabase = InstanceType<typeof BetterSqlite3>
 

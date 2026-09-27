@@ -1,6 +1,7 @@
-import { AppError } from '@velaros-ai/core/error'
-import { Log } from '@velaros-ai/core'
 import type BetterSqlite3 from 'better-sqlite3'
+
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 type DesktopDatabase = InstanceType<typeof BetterSqlite3>
 

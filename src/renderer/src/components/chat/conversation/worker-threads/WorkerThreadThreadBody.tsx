@@ -1,5 +1,6 @@
 import { type ReactElement, useMemo } from 'react'
 import type { ProjectRootEntry } from '@velaros/ipc'
+
 import { StyleUtils } from '@velaros-ai/ui'
 import type {
   ConversationTurnContextView,
@@ -10,6 +11,7 @@ import { ChatTranscript } from '@velaros-ai/ui/conversation'
 import type { ChatWorkerThread } from '@hooks/chat'
 import type { MessageKey } from '@/i18n'
 import { projectProductConversationMessagesForUi } from '@/runtime/conversation/projectProductConversationForUi'
+
 import { createWorkerThreadTranscriptMessages } from './workerThreadPresentation.pure'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'

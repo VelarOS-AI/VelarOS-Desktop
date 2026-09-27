@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { WorkspaceSpaceKind } from '../../../../../src/shared/capabilities/DesktopCapabilityScopes'
 import {
   resolveChatSpaceSwitcherItems,
   resolveChatSpaceSwitcherMenuActions,
 } from '../../../../../src/renderer/src/features/chat/surfaces/chatSpaceSwitcherModel'
+import { WorkspaceSpaceKind } from '../../../../../src/shared/capabilities/DesktopCapabilityScopes'
 
 const BaseWorkspace = {
   activeBrowserSiteContext: null,

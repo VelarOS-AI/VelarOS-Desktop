@@ -12,11 +12,12 @@ import {
   useRef,
   useState,
 } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+
 import { isFunction, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
@@ -34,21 +35,21 @@ import {
   type SettingsFocusTarget,
   type SettingsTab,
 } from '@utils/settings/settingsRouteGuards'
+import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
+import { ProjectWorkspaceSetupPlaceholder } from '@/features/project/ProjectWorkspaceSetupPlaceholder'
 import {
   canRenderPageForRuntimeSession,
   DefaultPagePath,
   getPageDefinition,
   getPageDefinitionForSessionKind,
   isPageVisible,
+  PageDefinitions,
   type PageGateContext,
   type PageId,
-  PageDefinitions,
   type PageRouteContext,
   type PageSessionKind,
   renderPageRoute,
 } from '@/pages/registry/pageRegistry'
-import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
-import { ProjectWorkspaceSetupPlaceholder } from '@/features/project/ProjectWorkspaceSetupPlaceholder'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
@@ -62,12 +63,12 @@ import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
+import { SessionInvalidationNotice } from './runtime/account/SessionInvalidationNotice'
 import {
   dispatchOnboardingProjectBound,
   type OnboardingProjectSource,
 } from './utils/onboarding/onboardingInteractionEvents'
 import { rendererIpc } from './ipc'
-import { SessionInvalidationNotice } from './runtime/account/SessionInvalidationNotice'
 
 import styles from '@/styles/app/App.module.css'
 

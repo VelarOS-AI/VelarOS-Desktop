@@ -16,13 +16,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
-import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
+import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'
+import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 
-import { PayloadRootDirectoryName } from '../../../../src/main/domain/rules/HistoryPayloads'
-import { storagePathService } from '../../../../src/main/bootstrap/assembly/SharedResources'
 import { assembleChatStores } from '../../../../src/main/bootstrap/assembly/chatStores'
+import { storagePathService } from '../../../../src/main/bootstrap/assembly/SharedResources'
+import { PayloadRootDirectoryName } from '../../../../src/main/domain/rules/HistoryPayloads'
 
 const SessionId = 'session-payload-empty'
 const UserBlobKey = `ctx-user-payload:${SessionId}:hash-1`
@@ -212,7 +212,7 @@ void test('并行blob准备失败会等其余准备结束后清理，不发布�
   const restoreDataRoot = useTemporaryDataRoot(dataRoot)
   const store = assembleChatStores().chatPayloadStore
   const originalWrite = Reflect.get(store, 'writeJsonBlobIfChanged').bind(store)
-  const preparations: Promise<void>[] = []
+  const preparations: Array<Promise<void>> = []
   Reflect.set(store, 'writeJsonBlobIfChanged', (...args: unknown[]) => {
     const pending: Promise<void> = originalWrite(...args)
     preparations.push(pending)

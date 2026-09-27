@@ -1,4 +1,5 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
+
 import { isEmpty, isObject, isString } from '@velaros-ai/core'
 
 import { type MessageKey, messages } from '../messages'

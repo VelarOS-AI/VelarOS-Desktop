@@ -1,8 +1,13 @@
-import { Result } from '@velaros-ai/core/result'
-import { rendererIpc } from '../../../../../src/renderer/src/ipc'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { Result } from '@velaros-ai/core/result'
+
+import { submitWidgetPrompt } from '../../../../../src/renderer/src/hooks/chat/bridges/widgetPromptSubmission.pure'
+import {
+  type EnqueueQueuedComposerDraftInput,
+  QueuedComposerDraftStore,
+} from '../../../../../src/renderer/src/hooks/chat/composer/QueuedComposerDraftStore'
 import { createHookSendTask } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/useChatGatewayBridges'
 import {
   getChatState,
@@ -14,11 +19,7 @@ import {
   beginChatStop,
   settleChatStop,
 } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStopSettlement.pure'
-import {
-  QueuedComposerDraftStore,
-  type EnqueueQueuedComposerDraftInput,
-} from '../../../../../src/renderer/src/hooks/chat/composer/QueuedComposerDraftStore'
-import { submitWidgetPrompt } from '../../../../../src/renderer/src/hooks/chat/bridges/widgetPromptSubmission.pure'
+import { rendererIpc } from '../../../../../src/renderer/src/ipc'
 
 function gate() {
   let resolve!: () => void
@@ -63,7 +64,7 @@ function hookFixture(ports: Parameters<typeof createHookSendTask>[1] = {}) {
 
 for (const stage of ['prepareWorkspace'] as const) {
   for (const action of ['stop', 'delete', 'supersede'] as const) {
-    test(`Hook ${stage}: ${action} before admission never launches the old input`, async () => {
+    void test(`Hook ${stage}: ${action} before admission never launches the old input`, async () => {
       const entered = gate()
       const released = gate()
       const f = hookFixture({
@@ -91,7 +92,7 @@ for (const stage of ['prepareWorkspace'] as const) {
   }
 }
 
-test('Hook rejects concurrent input while the first input is preparing', async () => {
+void test('Hook rejects concurrent input while the first input is preparing', async () => {
   const entered = gate()
   const released = gate()
   const f = hookFixture({
@@ -112,7 +113,7 @@ test('Hook rejects concurrent input while the first input is preparing', async (
   assert.equal(getChatState().sessions[0]?.runtime.pendingSubmissionId, undefined)
 })
 
-test('Hook late admission error reports failure without settling a new input', async () => {
+void test('Hook late admission error reports failure without settling a new input', async () => {
   const entered = gate()
   const released = gate()
   const f = hookFixture({
@@ -134,7 +135,7 @@ test('Hook late admission error reports failure without settling a new input', a
   assert.equal(getChatState().sessions[0]?.runtime.pendingSubmissionId, 'new-input')
 })
 
-test('Hook own preparation failure settles its state and remains reportable to sender', async () => {
+void test('Hook own preparation failure settles its state and remains reportable to sender', async () => {
   const f = hookFixture({
     prepareWorkspace: async () => {
       throw new Error('workspace unavailable')
@@ -165,7 +166,7 @@ function widgetFixture() {
   return { store, draft, queue }
 }
 
-test('Widget rejection and throws retain the original task input and its selected modes', async () => {
+void test('Widget rejection and throws retain the original task input and its selected modes', async () => {
   for (const throws of [false, true]) {
     const f = widgetFixture()
     const entered = gate()
@@ -197,7 +198,7 @@ test('Widget rejection and throws retain the original task input and its selecte
   }
 })
 
-test('Widget clicks while awaiting interaction stay paused', async () => {
+void test('Widget clicks while awaiting interaction stay paused', async () => {
   const f = widgetFixture()
   let sent = 0
   const submit = async () => {
@@ -210,7 +211,7 @@ test('Widget clicks while awaiting interaction stay paused', async () => {
   assert.equal(sent, 0)
 })
 
-test('Widget in-flight receipt cannot recreate a deleted task queue', async () => {
+void test('Widget in-flight receipt cannot recreate a deleted task queue', async () => {
   const f = widgetFixture()
   const entered = gate()
   const released = gate()
@@ -231,7 +232,7 @@ test('Widget in-flight receipt cannot recreate a deleted task queue', async () =
   assert.equal(f.store.snapshot('original').blockedId, null)
 })
 
-test('Widget immediate submission preserves the pause on an earlier failed input', async () => {
+void test('Widget immediate submission preserves the pause on an earlier failed input', async () => {
   const f = widgetFixture()
   const oldId = f.store.enqueue('original', { ...f.draft, value: 'earlier failed input' })
   await f.store.submit('original', oldId, async () => {
@@ -248,11 +249,11 @@ test('Widget immediate submission preserves the pause on an earlier failed input
   assert.equal(retries, 0)
 })
 
-test('Hook retry with the same message identity cannot be claimed by a timed-out delivery', async () => {
-  const oldEntered = gate(),
-    retryEntered = gate(),
-    oldReady = gate(),
-    retryReady = gate()
+void test('Hook retry with the same message identity cannot be claimed by a timed-out delivery', async () => {
+  const oldEntered = gate()
+  const retryEntered = gate()
+  const oldReady = gate()
+  const retryReady = gate()
   let preparation = 0
   const f = hookFixture({
     prepareWorkspace: async () => {
@@ -286,7 +287,7 @@ test('Hook retry with the same message identity cannot be claimed by a timed-out
   )
 })
 
-test('Hook persists a new member of an existing folder before preparation', async (t) => {
+void test('Hook persists a new member of an existing folder before preparation', async (t) => {
   const original = {
     saveSessionState: rendererIpc.chat.saveSessionState,
     saveFolderRegistry: rendererIpc.chat.saveFolderRegistry,

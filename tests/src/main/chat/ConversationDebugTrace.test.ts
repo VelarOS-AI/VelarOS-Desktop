@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { ActTracePage, ActTraceQuery, ActTurnTrace } from '@velaros-ai/velaros'
-
 import {
   readDebugTrace,
   readDebugTurnDetail,
 } from '@main/application/runtime/ConversationDebugTrace'
+
+import type { ActTracePage, ActTraceQuery, ActTurnTrace } from '@velaros-ai/velaros'
 
 const record = (sequence: number, title: string, body: unknown, truncated = false) => ({
   ref: { sessionId: 'root', id: `${title}-${sequence}` },
@@ -229,7 +229,7 @@ void test('the raw text of one turn is read by its request sequence; a sequence 
   assert.equal(detail.system, 'SYSTEM PROMPT')
   assert.equal(detail.response, 'raw reply')
   // 协议判定是 JSON：排开之后面板的预览才折得起来
-  assert.match(detail.decision, /\n  "status": "accepted",\n/)
+  assert.match(detail.decision, /\n {2}"status": "accepted",\n/)
   assert.deepEqual(queries[0], { sessionId: undefined, after: 19, limit: 1, maxChars: 8_000_000 })
   await assert.rejects(readDebugTurnDetail(read, { sequence: 25 }), { code: 'NOT_FOUND' })
 })

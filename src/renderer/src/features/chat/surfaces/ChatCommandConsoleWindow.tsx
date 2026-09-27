@@ -1,5 +1,6 @@
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+
 import { isPresent } from '@velaros-ai/core'
 
 import { ChatCommandConsoleWindowFrameName } from '@shared/constants/windows'

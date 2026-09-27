@@ -6,6 +6,7 @@ import {
   StopCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
+
 import { StyleUtils } from '@velaros-ai/ui'
 import { ToolActivityDisclosure } from '@velaros-ai/ui/conversation'
 import { useQueuedLiveStatusText } from '@velaros-ai/ui/conversation'
@@ -152,7 +153,6 @@ export function WorkerThreadPanel({
           const targetText = thread.title?.trim() || targetLabel
           const displayName = formatWorkerThreadDisplayName(thread, index, t)
           const statusLabel = getWorkerThreadStatusLabel(thread, t)
-          const threadIsActive = isWorkerThreadActive(thread)
           const threadIsOpen = showInlineDetails && expandedThreadIds.has(displayThreadId)
           const activityLabel = targetText
             ? t('chat.workerThreadActivityLabelWithMeta', {

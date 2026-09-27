@@ -1,5 +1,6 @@
-import { AppError } from '@velaros-ai/core/error'
 import type { SystemNotificationPermissionStatus } from '@velaros/ipc'
+
+import { AppError } from '@velaros-ai/core/error'
 
 import { notificationSettingsUrl } from '../../domain/rules/PermissionsRules'
 

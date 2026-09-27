@@ -1,14 +1,18 @@
 import { mkdir, readFile, rmdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+
+import type { CloudPasswordSession } from '@velaros/ipc'
+
 import { Log, readErrnoCode } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { CloudPasswordSession } from '@velaros/ipc'
-import type { SecureStorageApi } from '../../infrastructure/storage/FileSecureStorage'
-import type { CloudOfflineRuntimeCache, SharedCloudAccountRegistry } from '../../domain/types/AccountTypes'
-import type { CloudAccountTokenStoreApi } from './CloudAccountTokenStore'
+
 import { parseSharedCloudAccountRegistry } from '../../domain/rules/AccountCredentials'
+import type { CloudOfflineRuntimeCache, SharedCloudAccountRegistry } from '../../domain/types/AccountTypes'
+import type { SecureStorageApi } from '../../infrastructure/storage/FileSecureStorage'
+
+import type { CloudAccountTokenStoreApi } from './CloudAccountTokenStore'
 
 const RegistryFileName = 'account-sessions.local-v1.bin'
 const MutationLockDirectoryName = '.account-sessions.lock'
@@ -62,9 +66,7 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
     return this.#mutate((registry) => {
       const binding = registry.productBindings[this.#productId]
       if (binding === null) return { registry, value: null }
-      if (binding && registry.sessions[binding]) {
-        return { registry, value: registry.sessions[binding] }
-      }
+      if (binding && registry.sessions[binding]) return { registry, value: registry.sessions[binding] }
 
       const fallbackAccountId =
         (registry.lastUsedAccountId && registry.sessions[registry.lastUsedAccountId]
@@ -106,9 +108,7 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
         !current ||
         current.account.id !== session.account.id ||
         current.refreshToken !== expectedRefreshToken
-      ) {
-        return { registry, value: false }
-      }
+      ) return { registry, value: false }
       return {
         registry: {
           ...registry,
@@ -130,12 +130,10 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
     return this.#mutate((registry) => {
       const accountId = registry.productBindings[this.#productId]
       const productBindings = { ...registry.productBindings, [this.#productId]: null }
-      if (!accountId) {
-        return {
+      if (!accountId) return {
           registry: { ...registry, productBindings, updatedAt: new Date().toISOString() },
           value: false,
         }
-      }
 
       const sharedElsewhere = Object.entries(productBindings).some(
         ([productId, binding]) => productId !== this.#productId && binding === accountId

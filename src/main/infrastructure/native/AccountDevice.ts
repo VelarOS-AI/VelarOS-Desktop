@@ -1,7 +1,8 @@
-import os from 'node:os'
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
+import os from 'node:os'
 import { promisify } from 'node:util'
+
 import { Log } from '@velaros-ai/core'
 
 const execFileAsync = promisify(execFile)

@@ -1,22 +1,25 @@
+import { IpcChannel, type IpcRequestArgs, type IpcRequestChannel } from '@velaros/ipc'
+import { z } from 'zod'
+
 import { isEmpty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { z } from 'zod'
-import { IpcChannel, type IpcRequestArgs, type IpcRequestChannel } from '@velaros/ipc'
-import type { IpcRequestArgsSchema } from './types'
-import { HighRiskRendererIpcChannels } from './senderPolicy'
+
+import { AssistanceIpcRequestArgSchemas } from '../../domain/rules/AssistanceRules'
+import { AttachmentsIpcRequestArgSchemas } from '../../domain/rules/AttachmentsRules'
+import { BackgroundTasksIpcRequestArgSchemas } from '../../domain/rules/BackgroundTasksRules'
+import { ConfigIpcRequestArgSchemas } from '../../domain/rules/ConfigSchema'
+import { MemoryIpcRequestArgSchemas } from '../../domain/rules/MemoryRules'
+import { ProjectFilesIpcRequestArgSchemas } from '../../domain/rules/ProjectFilesRules'
+import { StorageIpcRequestArgSchemas } from '../../domain/rules/StorageRules'
 import { UpdatesIpcRequestArgSchemas } from '../../domain/rules/UpdatesRules'
+import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRules'
+
 import { AccountIpcRequestArgSchemas } from './AccountRequestSchemas'
 import { ChatIpcRequestArgSchemas } from './ChatRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
-import { AssistanceIpcRequestArgSchemas } from '../../domain/rules/AssistanceRules'
-import { ConfigIpcRequestArgSchemas } from '../../domain/rules/ConfigSchema'
-import { StorageIpcRequestArgSchemas } from '../../domain/rules/StorageRules'
-import { EmptyArgsSchema, OptionalStringSchema, optionalSingle, single, withSession } from './schemaPrimitives'
-import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRules'
-import { ProjectFilesIpcRequestArgSchemas } from '../../domain/rules/ProjectFilesRules'
-import { BackgroundTasksIpcRequestArgSchemas } from '../../domain/rules/BackgroundTasksRules'
-import { MemoryIpcRequestArgSchemas } from '../../domain/rules/MemoryRules'
-import { AttachmentsIpcRequestArgSchemas } from '../../domain/rules/AttachmentsRules'
+import { EmptyArgsSchema, optionalSingle, OptionalStringSchema, single, withSession } from './schemaPrimitives'
+import { HighRiskRendererIpcChannels } from './senderPolicy'
+import type { IpcRequestArgsSchema } from './types'
 
 const IpcRequestArgSchemas = {
   ...UpdatesIpcRequestArgSchemas,

@@ -1,6 +1,6 @@
 import { type ReactElement, type ReactNode, useCallback, useRef } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
-import { extractSearchTerms } from '@shared/chat/searchText'
+
 import { isBlank, isEmpty } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -15,6 +15,7 @@ import {
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { extractSearchTerms } from '@shared/chat/searchText'
 import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
 import type { ChatSessionListItem } from '@hooks/chat'
 import {

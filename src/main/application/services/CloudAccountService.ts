@@ -1,7 +1,3 @@
-import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 import {
   type CloudAccountPageTarget,
   type CloudAccountRewardsSnapshot,
@@ -16,37 +12,45 @@ import {
   type CloudVelarManagedModelConfig,
   type CloudWebsitePageTarget,
 } from '@velaros/ipc'
+
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
+
 import { accountMarketToWebsiteMarket } from '@shared/VelarOSOfficialWebsite'
-import type { JsonRequestOptions } from '../../infrastructure/network/HttpClient'
-import type { CurrentSoftwareReleaseCatalog, ResolvedSoftwareReleaseCatalog } from '../../domain/types/UpdatesTypes'
-import type { CloudEndpointResolverApi } from './CloudEndpointResolver'
-import type { SessionAccessApi } from '../runtime/SessionAccess'
-import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
-import { ProductAnalyticsUploader } from './ProductAnalyticsUploader'
-import { CloudSessionState } from '../state/CloudSessionState'
-import type {
-  CloudOfflineRuntimeCache,
-  CloudAccountSessionLease,
-  AuthorizedJsonOptions,
-  DesktopProductAnalyticsMetadata,
-  CloudAccountHttpClient,
-  CloudAccountSessionInvalidatedReason,
-  CloudAccountSessionInvalidatedListener,
-} from '../../domain/types/AccountTypes'
+
 import { acceptOnlineAccountRuntime, resolveOfflineAccountSnapshot } from '../../domain/rules/AccountOffline'
 import {
-  RefreshBeforeExpiryMs,
-  GoogleSignInWaitMaxMs,
-  PublicModelCostCatalogCacheMs,
   DesktopDeviceIdHeader,
-  WebsitePagePaths,
-  isTrustedReleaseRedirect,
-  isSessionAuthenticationError,
-  managedModelEndpointPath,
-  requireTrustedGoogleUrl,
-  normalizeWebsiteOrigin,
+  GoogleSignInWaitMaxMs,
   isOfflineFallbackError,
+  isSessionAuthenticationError,
+  isTrustedReleaseRedirect,
+  managedModelEndpointPath,
+  normalizeWebsiteOrigin,
+  PublicModelCostCatalogCacheMs,
+  RefreshBeforeExpiryMs,
+  requireTrustedGoogleUrl,
+  WebsitePagePaths,
 } from '../../domain/rules/AccountSession'
+import type {
+  AuthorizedJsonOptions,
+  CloudAccountHttpClient,
+  CloudAccountSessionInvalidatedListener,
+  CloudAccountSessionInvalidatedReason,
+  CloudAccountSessionLease,
+  CloudOfflineRuntimeCache,
+  DesktopProductAnalyticsMetadata,
+} from '../../domain/types/AccountTypes'
+import type { CurrentSoftwareReleaseCatalog, ResolvedSoftwareReleaseCatalog } from '../../domain/types/UpdatesTypes'
+import type { JsonRequestOptions } from '../../infrastructure/network/HttpClient'
+import type { SessionAccessApi } from '../runtime/SessionAccess'
+import { CloudSessionState } from '../state/CloudSessionState'
+import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
+
+import type { CloudEndpointResolverApi } from './CloudEndpointResolver'
+import { ProductAnalyticsUploader } from './ProductAnalyticsUploader'
 
 interface CloudAccountSessionStore {
   getDeviceId(): Promise<string>

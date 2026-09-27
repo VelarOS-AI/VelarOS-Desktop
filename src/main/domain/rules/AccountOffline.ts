@@ -1,10 +1,11 @@
 import { createHash, createPublicKey, verify } from 'node:crypto'
 
+import type { CloudAccountRuntimeResponse } from '@velaros/ipc'
+import type { CloudAccountSnapshot, CloudSignedOfflineAccountLease } from '@velaros/ipc'
+
 import { stableStringify } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import type { CloudAccountRuntimeResponse } from '@velaros/ipc'
-import type { CloudAccountSnapshot, CloudSignedOfflineAccountLease } from '@velaros/ipc'
 import type { CloudOfflineRuntimeCache } from '../types/AccountTypes'
 
 /** 按离线授权的既有字段投影生成签名字节。 */

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { Database } from 'bun:sqlite'
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { test } from 'node:test'
+
+import { Database } from 'bun:sqlite'
+
 import { createDatabaseMigrations } from '../../../../src/main/infrastructure/storage/DatabaseMigrations'
 import { StorageMigrations } from '../../../../src/main/infrastructure/storage/Migrations'
 
@@ -103,9 +105,11 @@ void test('current host schema contains command and memory tables and has no ext
   try {
     migrate(database)
     migrate(database)
-    const tables = database.query("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
+    const tables = database
+      .query("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all() as Array<{
       name: string
-    }[]
+    }>
     const names = tables.map((row) => row.name)
     assert.ok(names.includes('command_runs'))
     assert.ok(names.some((name) => name.startsWith('memory_')))

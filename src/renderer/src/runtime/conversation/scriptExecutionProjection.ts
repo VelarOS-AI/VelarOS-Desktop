@@ -1,4 +1,5 @@
 import type { ScriptExecutionBlock } from '@velaros/ipc/protocol'
+
 import { isBlank, isNonBlankString, toOptional } from '@velaros-ai/core'
 import type { ScriptExecutionBlock as ConversationScriptExecutionBlock } from '@velaros-ai/ui/conversation/contracts'
 

@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { GoalState } from '@velaros-ai/velaros/contracts'
-
 import {
   conversationDone,
   stalledMessage,
@@ -10,6 +8,8 @@ import {
   throttledMessage,
   usageTelemetryFromProvider,
 } from '@main/domain/rules/ConversationRules'
+
+import type { GoalState } from '@velaros-ai/velaros/contracts'
 
 void test('ended runs without a failure explain the last failed completion check by its reason code', () => {
   assert.match(

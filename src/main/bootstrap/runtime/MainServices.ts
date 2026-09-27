@@ -1,17 +1,18 @@
-import { Log } from '@velaros-ai/core'
 import { app } from 'electron'
 
+import { Log } from '@velaros-ai/core'
+
+import type { IpcRegistryApi } from '../../adapters/ipc'
 import {
-  createAccountRuntime,
   type AccountRuntimeApi,
+  createAccountRuntime,
 } from '../../application/runtime/AccountRuntime'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
-import type { IpcRegistryApi } from '../../adapters/ipc'
-import { shellEnvironment } from '../assembly/SharedResources'
-
 import type { ServiceBundle } from '../assembly/RuntimeTypes'
-import type { ApplicationServices } from './ApplicationRuntime'
+import { shellEnvironment } from '../assembly/SharedResources'
 import { createApplicationIpcRegistry } from '../ipc'
+
+import type { ApplicationServices } from './ApplicationRuntime'
 import { createMainServiceShutdown } from './Lifecycle'
 import { MainServiceWarmup } from './Lifecycle'
 

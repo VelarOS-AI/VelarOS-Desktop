@@ -7,11 +7,12 @@
  */
 
 import type { UserActionCardResult } from '@velaros/ipc/protocol'
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+
 import { toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'

@@ -1,6 +1,7 @@
 import type { AuxiliaryModelConfig } from '@velaros/ipc'
-import { modelCatalog } from '@velaros-ai/model/catalog'
+
 import { first, isBlank } from '@velaros-ai/core'
+import { modelCatalog } from '@velaros-ai/model/catalog'
 import { DefaultProviderModels, ModelProviderOperationalManifests } from '@velaros-ai/model/catalog'
 import type {
   AgentProviderRuntimeConfig,

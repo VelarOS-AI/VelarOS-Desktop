@@ -1,4 +1,5 @@
-import { modelCatalog } from '@velaros-ai/model/catalog'
+import type { SystemConfig } from '@velaros/ipc'
+import type { ChatConfig } from '@velaros/ipc'
 
 import { isBlank, isBoolean, isString } from '@velaros-ai/core'
 import {
@@ -8,8 +9,7 @@ import {
   OllamaProviderId,
 } from '@velaros-ai/model'
 import { modelProfiles } from '@velaros-ai/model'
-import type { SystemConfig } from '@velaros/ipc'
-import type { ChatConfig } from '@velaros/ipc'
+import { modelCatalog } from '@velaros-ai/model/catalog'
 
 import {
   DefaultBrowserConfig,
@@ -19,24 +19,24 @@ import {
 } from '@shared/constants/config'
 import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
 
-import type {
-  PersistedConfigStoreInput,
-  PersistedChatConfigInput,
-  PersistedSystemConfigInput,
-  PersistedAuxiliaryModelConfigsInput,
-  PersistedProviderRuntimeConfigInput,
-  ConfigStoreShape,
-} from '../../domain/types/ConfigTypes'
 import {
   collectPersistedDynamicProviderIds,
-  normalizeProjectConfig,
-  normalizeMcpServerConfigs,
-  preservePersistedDynamicProviderRuntimeConfig,
-  normalizeOpenRouterConfig,
-  normalizeBrowserConfig,
-  normalizeMemoryConfig,
   normalizeAdvancedRuntimeConfig,
+  normalizeBrowserConfig,
+  normalizeMcpServerConfigs,
+  normalizeMemoryConfig,
+  normalizeOpenRouterConfig,
+  normalizeProjectConfig,
+  preservePersistedDynamicProviderRuntimeConfig,
 } from '../../domain/rules/ConfigNormalizeConfig'
+import type {
+  ConfigStoreShape,
+  PersistedAuxiliaryModelConfigsInput,
+  PersistedChatConfigInput,
+  PersistedConfigStoreInput,
+  PersistedProviderRuntimeConfigInput,
+  PersistedSystemConfigInput,
+} from '../../domain/types/ConfigTypes'
 
 /** 依据当前模型目录及产品配置生成运行态快照。 */
 export interface ConfigNormalizerApi {

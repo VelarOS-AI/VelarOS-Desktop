@@ -6,11 +6,11 @@ import type {
 import { IpcChannel } from '@velaros/ipc'
 
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
-import { IpcEndpoint, type IpcAdapter } from './'
-
 import type { VelarHookCommandGatewayApi } from '../hooks/VelarHookCommandGateway'
 import type { VelarHookGuideRelayApi } from '../hooks/VelarHookGuideRelay'
 import type { VelarHookRuntimeApi } from '../hooks/VelarHookRuntime'
+
+import { type IpcAdapter, IpcEndpoint } from './'
 
 class VelarHooksIpc extends IpcEndpoint implements IpcAdapter {
   constructor(
@@ -27,9 +27,9 @@ class VelarHooksIpc extends IpcEndpoint implements IpcAdapter {
       this.sessionAccess.assertAuthenticated()
       return this.runtime.listEvents(query)
     })
-    this.handleResult(IpcChannel.VelarHooks_InvokeCommand, (_event, command: VelarHookCommand) => {
-      return this.commandGateway.execute(command)
-    })
+    this.handleResult(IpcChannel.VelarHooks_InvokeCommand, (_event, command: VelarHookCommand) =>
+      this.commandGateway.execute(command)
+    )
     // renderer 投递用户对动态引导气泡的应答（点选/输入/继续/关闭）。
     this.handleResult(
       IpcChannel.Onboarding_GuideResult,

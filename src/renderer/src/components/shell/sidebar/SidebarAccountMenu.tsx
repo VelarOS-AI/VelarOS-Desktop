@@ -9,6 +9,7 @@ import {
   SignOutIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react'
+
 import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopover'
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
 

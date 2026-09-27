@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { ChatState } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import { ChatDiskHydrationMerge } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/chatDiskHydrateMerge.pure'
+import type { ChatState } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import { serializeFolderRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
 import {
   createFolder,
@@ -45,7 +45,7 @@ function beginHydration() {
   return { disk, registry, merge, current }
 }
 
-test('later hydration keeps archive, title and pin changes while adding unloaded members', () => {
+void test('later hydration keeps archive, title and pin changes while adding unloaded members', () => {
   const f = beginHydration()
   const archived = archiveFolderInChatState(f.current, 'task', 123)
   const current = {
@@ -73,7 +73,7 @@ test('later hydration keeps archive, title and pin changes while adding unloaded
   assert.equal(restored[0].archivedAt, 123)
 })
 
-test('a deleted task and its unloaded members stay deleted across late hydration receipts', () => {
+void test('a deleted task and its unloaded members stay deleted across late hydration receipts', () => {
   const f = beginHydration()
   const draft = createFolder({ id: 'new-task', title: 'New task' })
   const deleted = deleteFolderFromChatState(f.current, 'task')
@@ -99,7 +99,7 @@ test('a deleted task and its unloaded members stay deleted across late hydration
   assert.equal(repeated.activeFolderId, draft.id)
 })
 
-test('deleting one member preserves the late sibling and its archived metadata', () => {
+void test('deleting one member preserves the late sibling and its archived metadata', () => {
   const f = beginHydration()
   f.registry.folders[0].archivedMembers = [{ memberSessionId: 'later', archivedAt: 80 }]
   const secondVisible = { ...f.current, folders: f.disk.folders, sessions: f.disk.sessions }
@@ -123,7 +123,7 @@ test('deleting one member preserves the late sibling and its archived metadata',
   assert.deepEqual(next.folders[0].archivedMembers, [{ memberSessionId: 'later', archivedAt: 80 }])
 })
 
-test('member archive and ownership changes made while loading survive with the late sibling', () => {
+void test('member archive and ownership changes made while loading survive with the late sibling', () => {
   const f = beginHydration()
   const destination = createFolder({ id: 'destination', title: 'Destination' })
   const withDestination = { ...f.current, folders: [...f.current.folders, destination] }
@@ -148,7 +148,7 @@ test('member archive and ownership changes made while loading survive with the l
   assert.equal(new Set(next.folders.map((folder) => folder.id)).size, next.folders.length)
 })
 
-test('member title edits survive a late disk snapshot', () => {
+void test('member title edits survive a late disk snapshot', () => {
   const f = beginHydration()
   const edited = {
     ...f.current,
@@ -171,7 +171,7 @@ test('member title edits survive a late disk snapshot', () => {
   )
 })
 
-test('a running task with no streaming delta stays authoritative during hydration', () => {
+void test('a running task with no streaming delta stays authoritative during hydration', () => {
   const f = beginHydration()
   const live = {
     ...f.current.sessions[0],
@@ -194,7 +194,7 @@ test('a running task with no streaming delta stays authoritative during hydratio
   )
 })
 
-test('changes before the first receipt remain authoritative through the second receipt', () => {
+void test('changes before the first receipt remain authoritative through the second receipt', () => {
   const disk = diskFixture()
   const registry = serializeFolderRegistry(disk)
   const initial = { ...disk, sessions: [disk.sessions[0]] }

@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 
+import ts from 'typescript'
+
 import { defineCheck } from '@velaros-ai/arch-guard/plugin'
 import { collectFiles, isInsideDirectory } from '@velaros-ai/arch-guard/plugin'
-import ts from 'typescript'
 
 import { VelarosPaths } from '../../paths'
 import { VelarosNoTailwindMarker } from '../../policies'

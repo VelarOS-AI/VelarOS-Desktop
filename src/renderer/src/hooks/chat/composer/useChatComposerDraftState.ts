@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+
 import { isBlank, isEmpty, isFunction, isTrue } from '@velaros-ai/core'
 import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/composer'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'

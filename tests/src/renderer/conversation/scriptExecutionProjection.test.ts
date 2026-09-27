@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+
 import type { ScriptExecutionBlock, TextBlock } from '@velaros/ipc/protocol'
 
 import {

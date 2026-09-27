@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
-import { isPageVisible } from '../../../../src/renderer/src/pages/registry/pageTypes'
 import {
   buildStaticPageDefinitions,
   PageDefinitionById,
   PageDefinitions,
 } from '../../../../src/renderer/src/pages/registry/pageRegistry'
+import { isPageVisible } from '../../../../src/renderer/src/pages/registry/pageTypes'
 
 describe('页面可见性', () => {
   test('没有开发门的页面始终可见', () => {

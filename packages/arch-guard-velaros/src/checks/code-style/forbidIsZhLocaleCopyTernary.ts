@@ -1,6 +1,7 @@
+import ts from 'typescript'
+
 import { type CheckReportSection, defineCheck } from '@velaros-ai/arch-guard'
 import { collectCodeStyleFiles, getCachedSourceFile, lineOf, snippetOf, walk } from '@velaros-ai/arch-guard/checks/code-style'
-import ts from 'typescript'
 
 /** BCP 47-ish locale tag（用于排除 localeCompare 等 API 的地区码，而非界面文案）。 */
 const LocaleTagTextPattern = /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/i

@@ -1,12 +1,12 @@
-import { copyFileSync, readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { copyFileSync, readFileSync } from 'node:fs'
 
 import { isPlainObject, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 
-import type { ConfigStoreShape } from '../../domain/types/ConfigTypes'
 import { PersistedConfigStoreSchema } from '../../domain/rules/ConfigSchema'
+import type { ConfigStoreShape } from '../../domain/types/ConfigTypes'
 import type { ConfigNormalizerApi } from '../services/ConfigNormalizer'
 
 /** 组装层提供配置位置、当前模型目录的归一化器与数据目录写入许可。 */

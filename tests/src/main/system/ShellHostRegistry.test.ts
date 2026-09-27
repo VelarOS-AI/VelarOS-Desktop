@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 
-import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
-import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
-
 import {
   createShellHostRegistry,
   type ShellHostRegistryApi,
 } from '@main/application/services/ShellHostRegistry'
+import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
+
+import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 
 let root: string
 
@@ -77,8 +77,8 @@ async function readUntilExit(shells: ShellHostRegistryApi, sessionId: string, ta
   }
 }
 
-describe('shared shell hosts', () => {
-  test('a background task keeps running and shows up for its session only', async () => {
+void describe('shared shell hosts', () => {
+  void test('a background task keeps running and shows up for its session only', async () => {
     await withRegistry(async (shells, events) => {
       const taskId = await startInBackground(shells, 'session-a')
 
@@ -95,7 +95,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('the same root under another confinement mode is a separate host but one task list', async () => {
+  void test('the same root under another confinement mode is a separate host but one task list', async () => {
     await withRegistry(async (shells) => {
       const open = await startInBackground(shells, 'session-a')
       const confined = await startInBackground(
@@ -114,7 +114,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('stopping a task from another session is refused with a readable reason', async () => {
+  void test('stopping a task from another session is refused with a readable reason', async () => {
     await withRegistry(async (shells) => {
       const taskId = await startInBackground(shells, 'session-a')
 
@@ -130,7 +130,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('stopping a task reports it and tells listeners', async () => {
+  void test('stopping a task reports it and tells listeners', async () => {
     await withRegistry(async (shells, events) => {
       const taskId = await startInBackground(shells, 'session-a')
 
@@ -148,7 +148,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('stopping a session stops every running task in it and leaves the others', async () => {
+  void test('stopping a session stops every running task in it and leaves the others', async () => {
     await withRegistry(async (shells) => {
       await startInBackground(shells, 'session-a')
       await startInBackground(shells, 'session-a')
@@ -165,7 +165,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('a task that exits on its own is announced once', async () => {
+  void test('a task that exits on its own is announced once', async () => {
     await withRegistry(async (shells, events) => {
       const taskId = await startInBackground(shells, 'session-a', 'sleep 0.2')
 
@@ -184,7 +184,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('stopping everything keeps the hosts usable', async () => {
+  void test('stopping everything keeps the hosts usable', async () => {
     await withRegistry(async (shells, events) => {
       await startInBackground(shells, 'session-a')
       await startInBackground(shells, 'session-b')
@@ -206,7 +206,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('a console command takes typed input and reports how it ended', async () => {
+  void test('a console command takes typed input and reports how it ended', async () => {
     await withRegistry(async (shells) => {
       const { task } = await shells.startConsoleCommand({
         sessionId: 'session-a',
@@ -231,7 +231,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('console output keeps characters whose bytes arrive in separate chunks', async () => {
+  void test('console output keeps characters whose bytes arrive in separate chunks', async () => {
     await withRegistry(async (shells) => {
       // 中 = E4 B8 AD、文 = E6 96 87、🙂 = F0 9F 99 82：第一个字的字节拆在两次输出里。
       const { task } = await shells.startConsoleCommand({
@@ -246,7 +246,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('interrupting a console command stops it like Ctrl+C', async () => {
+  void test('interrupting a console command stops it like Ctrl+C', async () => {
     await withRegistry(async (shells) => {
       const { task } = await shells.startConsoleCommand({
         sessionId: 'session-a',
@@ -262,7 +262,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('another session cannot read, type into or interrupt a console', async () => {
+  void test('another session cannot read, type into or interrupt a console', async () => {
     await withRegistry(async (shells) => {
       const { task } = await shells.startConsoleCommand({
         sessionId: 'session-a',
@@ -282,7 +282,7 @@ describe('shared shell hosts', () => {
     })
   })
 
-  test('after dispose no host is lent and nothing keeps running', async () => {
+  void test('after dispose no host is lent and nothing keeps running', async () => {
     const shells = createShellHostRegistry()
     const host = shells.host(root, 'danger-full-access')
     await startInBackground(shells, 'session-a')

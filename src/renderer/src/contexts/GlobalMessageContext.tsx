@@ -1,7 +1,8 @@
 /** 全局轻量通知：支持堆叠、滑动、可访问性焦点回归和键盘热键。 */
 import React, { createContext, useContext, useMemo } from 'react'
-import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import { toast, Toaster } from 'sonner'
+
+import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 
 import {
   type GlobalMessagePosition,

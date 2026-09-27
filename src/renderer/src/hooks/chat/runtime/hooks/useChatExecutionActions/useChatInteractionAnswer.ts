@@ -1,5 +1,4 @@
 import { useRef } from 'react'
-
 import type { InteractionAnswer } from '@velaros/ipc/protocol'
 
 import { useMemoizedFn } from '@hooks/ahooks'

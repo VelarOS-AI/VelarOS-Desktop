@@ -1,15 +1,16 @@
+import type { DesktopBrowserConfig, DesktopProjectConfig, SystemConfig } from '@velaros/ipc'
+import type { ChatConfig } from '@velaros/ipc'
+import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/ipc'
+
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId, ModelProviderCollectionApi } from '@velaros-ai/model'
 
-import type { DesktopBrowserConfig, DesktopProjectConfig, SystemConfig } from '@velaros/ipc'
-import type { ChatConfig } from '@velaros/ipc'
-import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/ipc'
-import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
 import { userFacingError } from '@shared/errors/UserFacingError'
+import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
 
+import type { ConfigBinding, ConfigStoreShape } from '../../domain/types/ConfigTypes'
 import type { ConfigStoreApi } from '../state/ConfigStore'
-import type { ConfigStoreShape, ConfigBinding } from '../../domain/types/ConfigTypes'
 
 interface ConfigServiceOptions {
   isProviderScriptAvailable?: (provider: ChatProviderId) => boolean

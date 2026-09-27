@@ -5,6 +5,7 @@ import { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegis
 import { ChatPayloadStore } from '../../application/state/ChatPayloadStore'
 import { ChatStateStore } from '../../application/state/ChatStateStore'
 import { mergeContentAddressedToolResults } from '../../domain/rules/HistoryPayloads'
+
 import { storagePathService } from './SharedResources'
 
 /**

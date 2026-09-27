@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import type { ChatConfig } from '@velaros/ipc'
+
 import { isEmpty, Log } from '@velaros-ai/core'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'
 import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/composer'
-
-import type { ChatConfig } from '@velaros/ipc'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
@@ -91,6 +91,7 @@ export function useChatComposerOptions({
         workspaceSpace,
         t,
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- providerValidationRevision 是有意加的重算信号：服务商校验结果变了，候选模型要跟着刷新
     [
       config,
       effectiveSelection.provider,

@@ -1,9 +1,9 @@
 import { IpcChannel } from '@velaros/ipc'
 
-import { IpcEndpoint, typedIpc } from './'
-import type { IpcAdapter } from './'
-
 import type { CloudAccountServiceApi } from '../../application/services/CloudAccountService'
+
+import type { IpcAdapter } from './'
+import { IpcEndpoint, typedIpc } from './'
 
 class CloudAccountIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly service: CloudAccountServiceApi) {

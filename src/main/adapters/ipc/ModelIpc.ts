@@ -1,17 +1,17 @@
 /**
  * ModelIpc — Model 相关 IPC 注册适配器
  */
+import { IpcChannel } from '@velaros/ipc'
+
 import type {
   ListProviderModelsRequest,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model'
 
-import { IpcChannel } from '@velaros/ipc'
+import type { ModelService } from '../../application/services/ModelService'
 
 import { IpcEndpoint } from './'
-
-import type { ModelService } from '../../application/services/ModelService'
 
 class ModelIpc extends IpcEndpoint {
   constructor(private readonly modelService: ModelService) {

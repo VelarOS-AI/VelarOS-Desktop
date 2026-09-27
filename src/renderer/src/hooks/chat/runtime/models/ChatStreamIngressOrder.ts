@@ -35,9 +35,8 @@ export class ChatStreamIngressOrder {
       item.sequence <= this.sequence ||
       this.applied.has(item.sequence) ||
       this.pending.has(item.sequence)
-    ) {
+    )
       return []
-    }
 
     // 已交付序号由连续游标去重；尚未交付序号只在 pending 中保留一份。
     this.pending.set(item.sequence, item)

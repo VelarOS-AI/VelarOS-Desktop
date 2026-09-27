@@ -1,5 +1,6 @@
-import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import type { ReactElement } from 'react'
+
+import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 
 import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'

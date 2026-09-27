@@ -6,11 +6,13 @@
  * 状态读写全部走 chatStore；仅流式生命周期函数由 Provider 注入（与流式编排共生）。
  */
 import { useEffect } from 'react'
+import type { ChatHookSendTaskEvent } from '@velaros/ipc'
 import type {
   AppLocale,
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
 } from '@velaros/ipc/protocol'
+
 import {
   AppError,
   isBlank,
@@ -21,8 +23,6 @@ import {
   toNullable,
   toOptional,
 } from '@velaros-ai/core'
-
-import type { ChatHookSendTaskEvent } from '@velaros/ipc'
 
 import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import {
@@ -43,8 +43,6 @@ import type {
   ChatState,
 } from '@hooks/chat/runtime/models/chatTypes'
 import { useMemoizedFn } from '@hooks/generic'
-import { isChatSessionBusy } from '../../models/chatRuntimeLifecycle'
-import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import {
   prepareWorkspaceForOutboundMessage,
   syncSelectedWorkspaceContextForSpace,
@@ -70,6 +68,8 @@ import {
   serializeUserMessage,
   sortSessions,
 } from '../../../state/session/chatSessionState'
+import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
+import { isChatSessionBusy } from '../../models/chatRuntimeLifecycle'
 
 import { activateHookTargetFolder, resolveHookCreationFolder } from './hookChatTargeting.pure'
 import { resolveHookExecutionModes } from './hookExecutionModeAxis.pure'

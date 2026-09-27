@@ -1,12 +1,13 @@
-import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { execFile, execFileSync, spawnSync } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
+
 import { nodeSubprocessCodeRunner } from '@velaros-ai/script'
 
 const root = resolve(import.meta.dirname, '../../..')
@@ -368,6 +369,7 @@ test('reasoning becomes one thinking segment per turn ahead of its text; a rejec
 })
 
 test('cancel interrupts model generation, waits for cleanup, and releases the session', async (t) => {
+  // eslint-disable-next-line require-yield -- 模型一个字也不吐，只等取消
   const f = await fixture(t, async function* (_input, signal) {
     await new Promise((resolve) => {
       if (signal.aborted) resolve()
@@ -734,9 +736,9 @@ test('Desktop shell delegates symlink and parent-directory boundaries to the Pla
         call <= 2
           ? execute(
               input,
-              "import {run} from 'velaros:shell';import {output} from 'velaros';output(await run({command:'printf escaped > boundary-proof.txt',cwd:" +
-                JSON.stringify(call === 1 ? '../outside' : 'escape') +
-                '}));'
+              `import {run} from 'velaros:shell';import {output} from 'velaros';output(await run({command:'printf escaped > boundary-proof.txt',cwd:${ 
+                JSON.stringify(call === 1 ? '../outside' : 'escape') 
+                }}));`
             )
           : done(input),
     }
@@ -1124,8 +1126,8 @@ test('Desktop reads queued and retained input state from Platform archival ident
 })
 
 test('Desktop refreshes late receipts before close and preserves unknown effects on cancellation', async (t) => {
-  let final = false,
-    closed = false
+  let final = false;
+    let closed = false
   const observed = []
   const f = await fixture(t, async function* () {}, {
     open: async () => ({
@@ -1245,8 +1247,7 @@ test('trace failure is visible without changing a successful run or skipping res
 })
 
 test('sealed request is visible during model streaming and stays distinct across submissions', async (t) => {
-  let f
-  f = await fixture(t, async function* (input, _signal, call) {
+  const f = await fixture(t, async function* (input, _signal, call) {
     await until(
       () => f.events.filter((event) => event.kind === 'conversation-request').length === call
     )
@@ -1342,8 +1343,8 @@ test(
   'a send that arrives while notes are being read waits for the read; deletion and close wait too',
   { timeout: 30000 },
   async (t) => {
-    let entered = 0,
-      release
+    let entered = 0;
+      let release
     const f = await fixture(
       t,
       async function* (input) {
@@ -1723,6 +1724,7 @@ test('cancelAll aborts configuration and opening before admission and awaits a l
       return {
         session: {
           cancel() {},
+          // eslint-disable-next-line require-yield -- 假会话：只记提交次数，不产出事件
           async *submit() {
             submitted++
           },

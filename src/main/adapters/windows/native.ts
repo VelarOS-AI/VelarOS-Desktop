@@ -1,15 +1,18 @@
 import { access } from 'node:fs/promises'
-import { userFacingError } from '@shared/errors/UserFacingError'
-import { isFiniteNumber, Log, optionalWhen, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
-import { BrowserWindow, dialog, type IpcMainInvokeEvent, shell } from 'electron'
+
 import type {
   DesktopBrowserScreenshotRequest,
   SystemOpenPathResult,
   SystemRevealPathResult,
   SystemWindowScreenshotResult,
 } from '@velaros/ipc'
+import { BrowserWindow, dialog, type IpcMainInvokeEvent, shell } from 'electron'
+
+import { isFiniteNumber, Log, optionalWhen, toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 type SessionRequest = { sessionId?: string }
 type ResolvedSessionRequest<T extends SessionRequest> = Omit<T, 'sessionId'> & { sessionId: string }

@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { ChatConfig, SystemConfig } from '@velaros/ipc'
+
 import type {
   ChatProviderId,
   ModelAdapterRegistryApi,
   ProviderScriptManifest,
 } from '@velaros-ai/model'
 
-import type { ChatConfig, SystemConfig } from '@velaros/ipc'
-
 import { createExecutionChatConfigResolver } from '../../../../src/main/domain/rules/ModelExecutionChatConfig'
+
 import { createTestModelProviderCollection } from './modelProviderFixture'
 
 const FixtureProvider = 'fixture-provider' as ChatProviderId

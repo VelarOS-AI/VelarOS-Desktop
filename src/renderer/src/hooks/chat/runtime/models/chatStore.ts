@@ -20,10 +20,11 @@
  * `reconcilePlaceholder` 亦然。上游据此用引用比较做订阅裁剪——破坏它不会有功能错，
  * 但会让每条 delta 触发全树重渲染。
  */
-import { isFunction } from '@velaros-ai/core'
 import type { Dispatch, SetStateAction } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
+
+import { isFunction } from '@velaros-ai/core'
 
 import {
   createFreshFolder,

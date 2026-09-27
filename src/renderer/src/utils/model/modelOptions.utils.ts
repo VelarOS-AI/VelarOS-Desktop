@@ -1,5 +1,14 @@
-import { modelCatalog } from '@velaros-ai/model/catalog'
+import type {
+  CloudManagedModelConfig,
+  CloudManagedModelProviderId,
+  CloudManagedModelUseCase,
+  CloudVelarDevManagedModelConfig,
+  CloudVelarManagedModelConfig,
+} from '@velaros/ipc'
+import type { ChatConfig } from '@velaros/ipc'
+
 import { isBlank, isEmpty, isFalse } from '@velaros-ai/core'
+import { modelCatalog } from '@velaros-ai/model/catalog'
 import {
   CustomModelProviderIds,
   OllamaProviderId,
@@ -10,15 +19,6 @@ import type {
   ChatProviderId,
   ProviderModelCatalog,
 } from '@velaros-ai/model/contracts'
-
-import type {
-  CloudManagedModelConfig,
-  CloudManagedModelProviderId,
-  CloudManagedModelUseCase,
-  CloudVelarDevManagedModelConfig,
-  CloudVelarManagedModelConfig,
-} from '@velaros/ipc'
-import type { ChatConfig } from '@velaros/ipc'
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'

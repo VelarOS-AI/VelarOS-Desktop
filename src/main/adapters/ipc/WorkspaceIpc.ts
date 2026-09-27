@@ -1,11 +1,13 @@
 import { IpcChannel } from '@velaros/ipc'
-import { IpcEndpoint, type IpcAdapter } from './'
+
+import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import {
   openPathWithSystemDefault,
   revealPathInFileManager,
   withResolvedDesktopSession,
 } from '../windows/native'
-import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
+
+import { type IpcAdapter, IpcEndpoint } from './'
 
 /** 会话工作区的根目录与空间切换，以及按会话解析路径后交给系统打开或定位。 */
 class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {

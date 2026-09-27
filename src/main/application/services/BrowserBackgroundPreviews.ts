@@ -2,6 +2,7 @@ import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { getBrowserSiteName } from '../../utils/storage'
+
 import type { BrowserServiceApi } from './BrowserService'
 
 /** 画中画窗口的开关，由窗口层实现。 */

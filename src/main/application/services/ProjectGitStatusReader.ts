@@ -1,5 +1,6 @@
-import { userFacingError } from '@shared/errors/UserFacingError'
 import type { DesktopProjectGitStatus, DesktopProjectGitStatusRequest } from '@velaros/ipc'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import {
   GitNotRepositoryExitCode,
@@ -7,6 +8,7 @@ import {
   ProjectFileLimits,
 } from '../../domain/rules/ProjectFilesRules'
 import type { CliCommandResult, CliRunner } from '../../domain/types/CliTypes'
+
 import type { WorkspaceRootServiceApi } from './WorkspaceRootService'
 
 /**

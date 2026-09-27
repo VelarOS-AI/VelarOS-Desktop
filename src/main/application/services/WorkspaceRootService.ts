@@ -1,17 +1,21 @@
-import type { DesktopSpaceOverview } from '@velaros/ipc'
 import { existsSync, mkdirSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
+
+import type { DesktopSpaceOverview } from '@velaros/ipc'
+
 import { Log, toNullable } from '@velaros-ai/core'
+
 import { userFacingError } from '@shared/errors/UserFacingError'
-import { rejectedReasons } from '../../utils/async'
+
+import { isSameOrChild, mergeRoots } from '../../domain/rules/WorkspacesRules'
 import type {
-  WorkspaceSessionState,
-  WorkspaceRootServiceOptions,
-  WorkspaceRootAddOptions,
   ProjectRootsListener,
+  WorkspaceRootAddOptions,
+  WorkspaceRootServiceOptions,
+  WorkspaceSessionState,
 } from '../../domain/types/WorkspacesTypes'
-import { mergeRoots, isSameOrChild } from '../../domain/rules/WorkspacesRules'
+import { rejectedReasons } from '../../utils/async'
 
 const log = Log.tag('WorkspaceRootService')
 

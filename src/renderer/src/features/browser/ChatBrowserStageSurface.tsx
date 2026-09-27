@@ -34,6 +34,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { ChatCircleIcon, SidebarSimpleIcon } from '@phosphor-icons/react'
+
 import { isNotNull, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

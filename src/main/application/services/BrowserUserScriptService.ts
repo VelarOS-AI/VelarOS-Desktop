@@ -1,10 +1,9 @@
-import { userFacingError } from '@shared/errors/UserFacingError'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import {
+  type BrowserUserScriptManagerApi,
   createBrowserUserScriptStore,
   createBrowserWorkspaceFileAccess,
-  type BrowserUserScriptManagerApi,
   type ElectronBrowserRuntimeApi,
 } from '@velaros-ai/velaros/browser'
 import type {
@@ -13,6 +12,8 @@ import type {
   BrowserUserScriptManageRequest,
   BrowserUserScriptMutationResult,
 } from '@velaros-ai/velaros/browser/contracts'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 /** 谁在改脚本：模型建的一律先停用，改了代码或执行范围也自动停用；界面按用户给的开关。 */
 type BrowserUserScriptActor = 'agent' | 'user'

@@ -7,6 +7,7 @@ import {
   QueueIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react'
+
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
 import { definePage, type PageDefinition } from './pageTypes'

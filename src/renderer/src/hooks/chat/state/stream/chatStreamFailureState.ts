@@ -1,4 +1,5 @@
 import type { StreamErrorPayload } from '@velaros/ipc/protocol'
+
 import { optionalWhen } from '@velaros-ai/core'
 
 import type { ChatSession } from '@hooks/chat'

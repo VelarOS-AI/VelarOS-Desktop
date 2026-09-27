@@ -1,4 +1,5 @@
 import type { ChatAttachmentMeta } from '@velaros/ipc/protocol'
+
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
 
 function getBrowserScreenshotFileName(screenshot: BrowserScreenshotArtifact): string {

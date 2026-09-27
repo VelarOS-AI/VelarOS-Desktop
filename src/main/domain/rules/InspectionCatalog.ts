@@ -1,22 +1,22 @@
 import {
-  isWorkspaceSpaceKind,
-  type WorkspaceSpaceKind,
-} from '@shared/capabilities/DesktopCapabilityScopes'
-import type { HookSessionIndexEntry } from '../types/InspectionTypes'
-
-import type {
-  ChatFolderRegistryEntry,
-  ChatFolderRegistrySnapshot,
-} from '@velaros/ipc/protocol'
-import { isArray, isNumber, toNullable } from '@velaros-ai/core'
-import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
-
-import {
   type VelarHookListSessionsData,
   type VelarHookSessionFolderSummary,
   type VelarHookSessionMemberSummary,
 } from '@velaros/ipc'
+import type {
+  ChatFolderRegistryEntry,
+  ChatFolderRegistrySnapshot,
+} from '@velaros/ipc/protocol'
 
+import { isArray, isNumber, toNullable } from '@velaros-ai/core'
+import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+
+import {
+  isWorkspaceSpaceKind,
+  type WorkspaceSpaceKind,
+} from '@shared/capabilities/DesktopCapabilityScopes'
+
+import type { HookSessionIndexEntry } from '../types/InspectionTypes'
 import type { SessionCatalogEntry } from '../types/InspectionTypes'
 
 /** 使用分页总数投影消息数量。 */

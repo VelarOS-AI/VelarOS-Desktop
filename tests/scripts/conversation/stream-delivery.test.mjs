@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, mkdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
@@ -28,7 +28,8 @@ const { withHookStreamEvents } = await import(
 )
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 function deferred() {
-  let resolve, reject
+  let resolve
+  let reject
   const promise = new Promise((yes, no) => {
     resolve = yes
     reject = no
@@ -43,9 +44,9 @@ async function until(check) {
   assert.fail('condition not reached')
 }
 function setup(start) {
-  const writes = [],
-    sent = [],
-    failures = []
+  const writes = []
+  const sent = []
+  const failures = []
   const persist = (payload) => {
     const pending = deferred()
     writes.push({ pending, payload })

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-test('activate and second-instance focus obey shutdown, including renderer loading in flight', () => {
+void test('activate and second-instance focus obey shutdown, including renderer loading in flight', () => {
   const output = execFileSync(
     process.execPath,
     [join(import.meta.dirname, 'fixtures/windowShutdown.mjs')],

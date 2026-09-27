@@ -1,19 +1,23 @@
 import { realpath, stat } from 'node:fs/promises'
 import { basename } from 'node:path'
-import { textFileIo } from '@velaros-ai/core/text-files'
-import { createKeyedSerialQueue } from '@velaros-ai/core/utils/KeyedSerialQueue'
-import { userFacingError } from '@shared/errors/UserFacingError'
+
 import type {
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
   SystemLocalAttachmentFileWriteRequest,
   SystemLocalAttachmentFileWriteResult,
 } from '@velaros/ipc'
+
+import { textFileIo } from '@velaros-ai/core/text-files'
+import { createKeyedSerialQueue } from '@velaros-ai/core/utils/KeyedSerialQueue'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import {
-  AttachmentMaxBytes,
   assertAttachmentVersion,
-  normalizeAttachmentPath,
+  AttachmentMaxBytes,
   describeAttachmentFailure,
+  normalizeAttachmentPath,
 } from '../../domain/rules/AttachmentsRules'
 
 /** 本机附件读写、同文件串行保存与应用退出回执。 */

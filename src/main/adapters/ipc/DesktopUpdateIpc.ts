@@ -1,9 +1,9 @@
-import type { IpcAdapter } from './'
 import { IpcChannel } from '@velaros/ipc'
 
-import { IpcEndpoint, typedIpc } from './'
-
 import type { DesktopUpdateServiceApi } from '../../application/services/DesktopUpdateService'
+
+import type { IpcAdapter } from './'
+import { IpcEndpoint, typedIpc } from './'
 
 class DesktopUpdateIpc extends IpcEndpoint implements IpcAdapter {
   public constructor(private readonly service: DesktopUpdateServiceApi) {

@@ -1,4 +1,9 @@
 import type { ChatUpdateGoalLifecycleRequest } from '@velaros/ipc'
+import {
+  type ChatHookTaskFailureRequest,
+  type ChatSendRequest,
+} from '@velaros/ipc'
+import { IpcChannel } from '@velaros/ipc'
 /**
  * `Chat` / `Execution` **IPC 注册层**。
  *
@@ -20,29 +25,22 @@ import type {
   ChatGetGoalLifecycleRequest,
   ChatHookBridgePingEvent,
   ChatStreamSnapshotRequest,
-  ExecutionAbortSubAgentWorkerRequest,
+  ExecutionAnswerInteractionRequest,
   ExecutionHasPendingInteractionRequest,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
-  ExecutionRelaySubAgentGuidanceRequest,
-  ExecutionAnswerInteractionRequest,
 } from '@velaros/ipc/protocol'
-import { toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import { BrowserWindow } from 'electron'
 
-import {
-  type ChatHookTaskFailureRequest,
-  type ChatSendRequest,
-} from '@velaros/ipc'
-import { IpcChannel } from '@velaros/ipc'
+import { toNullable } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 
 import { sessionAccess } from '../../application/runtime/SessionAccess'
+import type { ChatService } from '../../application/services/ChatService'
 import type { HookBridgeApi } from '../hooks/HookBridge'
 import type { HookTaskDeliveryApi } from '../hooks/VelarHookTaskDeliveryRegistry'
-import { IpcEndpoint, typedIpc } from './index'
 
-import type { ChatService } from '../../application/services/ChatService'
+import { IpcEndpoint, typedIpc } from './index'
 
 class ChatIpc extends IpcEndpoint {
   constructor(

@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactElement, useEffect, useMemo, useState } from 'react'
 import {
-  ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
+  ArrowSquareOutIcon,
   ChartLineUpIcon,
   ChatCircleTextIcon,
   CheckCircleIcon,
@@ -11,12 +11,12 @@ import {
   UserCircleIcon,
   UsersThreeIcon,
 } from '@phosphor-icons/react'
+import type { CloudAccountRewardsSnapshot } from '@velaros/ipc'
+import { useNavigate } from 'react-router-dom'
+
 import { isEmpty, Log } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
-import { useNavigate } from 'react-router-dom'
-
-import type { CloudAccountRewardsSnapshot } from '@velaros/ipc'
 
 import { getDesktopModelProviderPreset } from '@shared/model/DesktopModelCatalog'
 import { FeedbackDialog } from '@components/account/FeedbackDialog'

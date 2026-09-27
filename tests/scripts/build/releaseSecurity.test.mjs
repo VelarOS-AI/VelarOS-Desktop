@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'node:test'
 
+import { assertExternalEsmArchive } from '../../../scripts/build/externalEsmArchive.mjs'
 import {
   assertMacWebAuthnProvisioningProfile,
   assertNoPlatformRequire,
@@ -17,7 +18,6 @@ import {
   describeAsarEntry,
   normalizeAsarEntry,
 } from '../../../scripts/build/releaseSecurity.mjs'
-import { assertExternalEsmArchive } from '../../../scripts/build/externalEsmArchive.mjs'
 import { assertSuccessfulMacLaunchSmoke } from '../../../scripts/build/verifyMacLaunch.mjs'
 
 const repoRoot = join(import.meta.dirname, '../../..')

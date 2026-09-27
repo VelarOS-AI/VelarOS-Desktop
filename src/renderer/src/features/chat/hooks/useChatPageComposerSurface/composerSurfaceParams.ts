@@ -3,10 +3,10 @@
  *
  * 依赖共享类型、聊天运行时类型、聊天输入类型和模型选项工具。
  */
-import type { AppLocale } from '@velaros/ipc/protocol'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
-
 import type { ChatConfig } from '@velaros/ipc'
+import type { AppLocale } from '@velaros/ipc/protocol'
+
+import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { StartNewChatOptions } from '@hooks/chat/runtime/hooks/useChat/chatContext'

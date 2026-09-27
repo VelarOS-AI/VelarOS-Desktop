@@ -31,8 +31,9 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { ProjectRootEntry } from '@velaros/ipc'
+
+import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import {
   findWorkerThreadReplacementForDispatchPlaceholder,

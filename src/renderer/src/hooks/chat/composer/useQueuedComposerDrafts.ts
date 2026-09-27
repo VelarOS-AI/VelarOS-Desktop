@@ -1,11 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react'
+
 import { useMemoizedFn } from '@hooks/generic'
 
-import { queuedComposerDraftStore as store } from './QueuedComposerDraftStore'
 import type {
   EnqueueQueuedComposerDraftInput,
   QueuedComposerDraft,
 } from './QueuedComposerDraftStore'
+import { queuedComposerDraftStore as store } from './QueuedComposerDraftStore'
 export type { QueuedComposerDraft } from './QueuedComposerDraftStore'
 
 interface UseQueuedComposerDraftsOptions {

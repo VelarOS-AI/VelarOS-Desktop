@@ -17,15 +17,16 @@
 // **attach 只做附着，不做导航**：URL 由用户/工具驱动，附着方向单向。让 attach 去"顺便纠正
 // URL"正是当初振荡的起点。
 import { type MutableRefObject, type RefObject, useCallback, useRef } from 'react'
-import type { BrowserNavigationHistoryRestore, BrowserPageWindowState, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+
 import { isPositiveNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import type { BrowserNavigationHistoryRestore, BrowserPageWindowState, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
 import { useLatest, useTimerScope } from '@hooks/generic'
-import { rendererIpc } from '@/ipc'
 import { resolveBrowserNavigationInput } from '@utils/workspace/browserAddress.utils'
+import { rendererIpc } from '@/ipc'
 
 import type { BrowserPageDisplayState, BrowserWebviewElement } from './browserPageStage.shared'
 import { resolveBrowserViewportIntentRestore } from './browserViewportIntent'

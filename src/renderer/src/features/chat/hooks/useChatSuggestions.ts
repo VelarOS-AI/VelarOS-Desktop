@@ -1,9 +1,10 @@
-import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
 import { useEffect, useState } from 'react'
 import type { AppLocale, ChatSuggestionItem } from '@velaros/ipc/protocol'
+
 import { Log, toOptional } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
+import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { updateChatSession, useChatStore } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatRuntimeState, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
@@ -14,8 +15,8 @@ import {
 } from '@hooks/chat/state/session/chatSessionSuggestionCache.pure'
 import { rendererIpc } from '@/ipc'
 
-import { buildChatSuggestionTranscript } from './chatSuggestionTranscript.pure'
 import { clearChatSuggestionItems } from './chatSuggestionState.pure'
+import { buildChatSuggestionTranscript } from './chatSuggestionTranscript.pure'
 
 const log = Log.tag('chat-suggestions')
 const responseCache = new Map<string, ChatSuggestionItem[]>()

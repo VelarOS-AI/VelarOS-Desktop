@@ -26,7 +26,7 @@ async function createFixture(overrides: Partial<WorkspaceRootServiceOptions> = {
   }
 }
 
-test('the overview carries the browser site the session is on', async () => {
+void test('the overview carries the browser site the session is on', async () => {
   const site = { url: 'https://example.com/', workspaceRoot: '/sites/example.com' }
   const fixture = await createFixture({
     browserSite: (sessionId) => (sessionId === 'browser-member' ? site : null),
@@ -39,7 +39,7 @@ test('the overview carries the browser site the session is on', async () => {
   }
 })
 
-test('overview reads do not materialize scratch; execution creates only the selected member directory', async () => {
+void test('overview reads do not materialize scratch; execution creates only the selected member directory', async () => {
   const fixture = await createFixture()
   const { service, directories } = fixture
   try {
@@ -59,7 +59,7 @@ test('overview reads do not materialize scratch; execution creates only the sele
   }
 })
 
-test('the active project root drives execution and relative paths; removing it falls back', async () => {
+void test('the active project root drives execution and relative paths; removing it falls back', async () => {
   const fixture = await createFixture()
   const { service, root, directories } = fixture
   try {
@@ -97,7 +97,7 @@ test('the active project root drives execution and relative paths; removing it f
   }
 })
 
-test('known-root queries never create a session and only confirm roots that still exist', async () => {
+void test('known-root queries never create a session and only confirm roots that still exist', async () => {
   const fixture = await createFixture()
   const { service, root } = fixture
   try {
@@ -116,7 +116,7 @@ test('known-root queries never create a session and only confirm roots that stil
   }
 })
 
-test('root notifications cannot let a consumer mutate another consumer state', async () => {
+void test('root notifications cannot let a consumer mutate another consumer state', async () => {
   const fixture = await createFixture()
   const { service, root } = fixture
   try {
@@ -140,7 +140,7 @@ test('root notifications cannot let a consumer mutate another consumer state', a
   }
 })
 
-test('managed member directories cannot be selected as project roots', async () => {
+void test('managed member directories cannot be selected as project roots', async () => {
   const fixture = await createFixture()
   const { service, directories } = fixture
   try {
@@ -156,7 +156,7 @@ test('managed member directories cannot be selected as project roots', async () 
   }
 })
 
-test('deletion shares a receipt, revokes admission immediately, and preserves user project files', async () => {
+void test('deletion shares a receipt, revokes admission immediately, and preserves user project files', async () => {
   const deleted: string[] = []
   const fixture = await createFixture({ onSessionDeleted: (id) => deleted.push(id) })
   const { service, root, directories } = fixture
@@ -181,7 +181,7 @@ test('deletion shares a receipt, revokes admission immediately, and preserves us
   }
 })
 
-test('a failed cleanup still drops the binding and reports the failure', async () => {
+void test('a failed cleanup still drops the binding and reports the failure', async () => {
   const fixture = await createFixture()
   const { root, directories } = fixture
   const failure = new Error('injected directory failure')
@@ -207,7 +207,7 @@ test('a failed cleanup still drops the binding and reports the failure', async (
   }
 })
 
-test('close seals bindings and waits for in-flight deletion without deleting unrelated member storage', async () => {
+void test('close seals bindings and waits for in-flight deletion without deleting unrelated member storage', async () => {
   const fixture = await createFixture()
   const { service, directories } = fixture
   try {
@@ -226,7 +226,7 @@ test('close seals bindings and waits for in-flight deletion without deleting unr
   }
 })
 
-test('scratch materialization errors reach the caller before a command can use an invalid cwd', async () => {
+void test('scratch materialization errors reach the caller before a command can use an invalid cwd', async () => {
   const fixture = await createFixture()
   const { service, directories } = fixture
   try {

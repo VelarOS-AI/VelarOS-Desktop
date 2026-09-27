@@ -1,10 +1,11 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   ProviderScriptManifest,
 } from '@velaros-ai/model'
-import assert from 'node:assert/strict'
-import { test } from 'node:test'
 
 import {
   BuiltInDesktopModelProviderPresets,

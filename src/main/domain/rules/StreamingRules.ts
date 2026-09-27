@@ -1,15 +1,18 @@
-import type { AppError } from '@velaros-ai/core/error'
-import { isPlainObject, isString } from '@velaros-ai/core'
-import { userFacingError } from '@shared/errors/UserFacingError'
-import type { StreamStateOpaqueKind, StreamStateCheckedPayload } from '../types/StreamingTypes'
 import {
   ALL_STREAM_RUNTIME_STATE_KINDS,
   type ChatStreamEvent,
   type ChatStreamSnapshotItem,
   type StreamStatePayload,
 } from '@velaros/ipc/protocol'
-import type { SerializedError } from '@velaros-ai/core/error'
 import { z } from 'zod'
+
+import { isPlainObject, isString } from '@velaros-ai/core'
+import type { AppError } from '@velaros-ai/core/error'
+import type { SerializedError } from '@velaros-ai/core/error'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
+
+import type { StreamStateCheckedPayload, StreamStateOpaqueKind } from '../types/StreamingTypes'
 
 /**
  * Desktop 恢复日志的事件校验与读回。

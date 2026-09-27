@@ -1,10 +1,10 @@
-import { modelCatalog } from '@velaros-ai/model/catalog'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ChatConfig } from '@velaros/ipc'
+
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
+import { modelCatalog } from '@velaros-ai/model/catalog'
 import { OpenRouterFreeModelId } from '@velaros-ai/model/catalog'
-
-import type { ChatConfig } from '@velaros/ipc'
 
 import { DefaultChatConfig } from '@shared/constants/config'
 import { useChatConfigPersistence } from '@hooks/chat/config/useChatConfigPersistence'

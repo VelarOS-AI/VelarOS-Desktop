@@ -4,9 +4,10 @@
  * 职责边界：这里只管「跑到哪一步」的纯状态推进与完成落盘；
  * 锚点解析/位置强制/事件订阅等 DOM 与 IPC 副作用在 TourHost / TourOverlay。
  */
-import { isEmpty, toNullable } from '@velaros-ai/core'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
+
+import { isEmpty, toNullable } from '@velaros-ai/core'
 
 import { hasTourBeenShown, markTourFinished, type TourFinishStatus } from './tourProgressStore'
 import type { TourDefinition, TourStepDefinition } from './tourTypes'
@@ -196,12 +197,6 @@ export function retreatTour(): void {
 export function skipTour(): void {
   if (tourStore.getState().status !== 'running') return
   finishTour('skipped')
-}
-
-/** 保留当前静态引导，只把后续按钮和选择交给语音引导控制。 */
-function activateTourVoiceGuidance(): void {
-  if (tourStore.getState().status !== 'running') return
-  tourStore.setState({ guidanceMode: 'voice' })
 }
 
 /** 是否应该自动开播（当前版本从未自动展示过）。 */

@@ -1,10 +1,11 @@
 import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
-import type { BrowserViewMode } from '../hooks/browserPageStage.shared'
 import {
   type BrowserViewportWithDeviceMode,
   readBrowserViewportMobile,
 } from '@shared/browser/browserViewport'
+
+import type { BrowserViewMode } from '../hooks/browserPageStage.shared'
 
 const BrowserViewportByMode: Record<BrowserViewMode, BrowserViewportWithDeviceMode> = {
   desktop: { width: 1440, height: 900, mobile: false },

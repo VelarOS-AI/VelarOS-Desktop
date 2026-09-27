@@ -4,6 +4,7 @@ import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { AccountIngress } from '../../domain/types/AccountTypes'
 import { rejectedReasons } from '../../utils/async'
+
 import type { SessionAccessApi } from './SessionAccess'
 
 /** 组装层提供账户绑定的任务、入口与账户刷新。 */
@@ -11,7 +12,7 @@ export interface AccountRuntimeOptions {
   access: SessionAccessApi
   ingress: AccountIngress
   /** 同步发出取消信号，返回任务真正收尾的回执。 */
-  interrupt: readonly (() => void | Promise<void>)[]
+  interrupt: ReadonlyArray<() => void | Promise<void>>
   refreshSession(): Promise<unknown>
   onAccountReady(): void
   onError?: (error: unknown) => void
@@ -122,7 +123,7 @@ class AccountRuntime implements AccountRuntimeApi {
       () => this.options.ingress.revokeAuthenticatedConnections(),
       ...this.options.interrupt,
     ]
-    const receipts: Promise<void>[] = []
+    const receipts: Array<Promise<void>> = []
     for (const operation of operations) {
       try {
         receipts.push(Promise.resolve(operation()))

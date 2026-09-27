@@ -1,13 +1,12 @@
 import { electronApp, is } from '@electron-toolkit/utils'
-import { Log } from '@velaros-ai/core'
-import { currentPlatform } from '@velaros-ai/core/platform'
-import type { LogTransport } from '@velaros-ai/core/logger'
-import { createFileLogTransport, resolveDatedLogFilePath } from '@velaros-ai/core/logger/node'
-import type { ProviderScriptRegistryApi } from '@velaros-ai/model'
-
+import { IpcChannel } from '@velaros/ipc'
 import { app, session, shell } from 'electron'
 
-import { IpcChannel } from '@velaros/ipc'
+import { Log } from '@velaros-ai/core'
+import type { LogTransport } from '@velaros-ai/core/logger'
+import { createFileLogTransport, resolveDatedLogFilePath } from '@velaros-ai/core/logger/node'
+import { currentPlatform } from '@velaros-ai/core/platform'
+import type { ProviderScriptRegistryApi } from '@velaros-ai/model'
 
 import { IpcEndpoint, typedIpc } from '../../adapters/ipc'
 import { listAppWindows } from '../../adapters/windows/WindowIdentity'

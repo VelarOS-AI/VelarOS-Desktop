@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url'
 
 const repositoryRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const testRoot = resolve(repositoryRoot, 'tests')
-const testSetup = resolve(testRoot, 'setup.ts')
 const testFilePattern = /\.test\.(?:mjs|ts|tsx)$/u
 
 function collectTestFiles(directory) {
@@ -38,9 +37,7 @@ function selectRunner(filePath) {
 function runTestFile(filePath) {
   const runner = selectRunner(filePath)
   const args =
-    runner === 'bun'
-      ? ['test', filePath, '--preload', testSetup]
-      : ['--test', filePath]
+    runner === 'bun' ? ['test', filePath] : ['--test', filePath]
   const result = spawnSync(runner, args, {
     cwd: repositoryRoot,
     encoding: 'utf8',

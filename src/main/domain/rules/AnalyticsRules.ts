@@ -1,10 +1,11 @@
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
+
 import type {
   CounterName,
-  ModelMetrics,
-  SessionSummary,
   DesktopProductAnalyticsMetricsSnapshot,
+  ModelMetrics,
   ProductAnalyticsConsentState,
+  SessionSummary,
 } from '../types/AnalyticsTypes'
 
 /** 上传要求用户已允许，且当前选择已获得 Cloud 回执。 */

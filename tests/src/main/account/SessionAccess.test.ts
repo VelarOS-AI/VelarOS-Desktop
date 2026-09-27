@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import { createSessionAccess } from '../../../../src/main/application/runtime/SessionAccess'
 
-test('a lease survives account refresh but cannot cross logout and a new login', () => {
+void test('a lease survives account refresh but cannot cross logout and a new login', () => {
   const access = createSessionAccess()
   assert.throws(() => access.createLease())
   access.setAuthenticated(true)
@@ -18,7 +18,7 @@ test('a lease survives account refresh but cannot cross logout and a new login',
   access.createLease().assertCurrent()
 })
 
-test('new subscriptions and later notifications retain outstanding logout cleanup', async () => {
+void test('new subscriptions and later notifications retain outstanding logout cleanup', async () => {
   const access = createSessionAccess()
   const cleanup = Promise.withResolvers<void>()
   access.setAuthenticated(true)
@@ -41,7 +41,7 @@ test('new subscriptions and later notifications retain outstanding logout cleanu
   assert.equal(done, true)
 })
 
-test('a failing listener cannot prevent remaining listeners or account cleanup', async () => {
+void test('a failing listener cannot prevent remaining listeners or account cleanup', async () => {
   const access = createSessionAccess()
   const calls: boolean[] = []
   access.subscribe(() => {
@@ -55,7 +55,7 @@ test('a failing listener cannot prevent remaining listeners or account cleanup',
   assert.deepEqual(calls, [false, true])
 })
 
-test('reentrant account changes preserve the revision of each notification', async () => {
+void test('reentrant account changes preserve the revision of each notification', async () => {
   const access = createSessionAccess()
   const revisions: Array<[boolean, number]> = []
   access.subscribe((authenticated) => {

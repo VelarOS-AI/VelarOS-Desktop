@@ -1,6 +1,7 @@
 import { isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { createFileSecretBox, type FileSecretBoxApi } from '@velaros-ai/core/utils/FileSecretBox'
+
 import { credentialStorageError } from '../../domain/rules/StorageRules'
 
 /** 账户、桥接和插件共用的凭据加密端口。 */

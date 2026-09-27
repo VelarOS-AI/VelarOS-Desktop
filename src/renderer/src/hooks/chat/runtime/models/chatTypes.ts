@@ -1,4 +1,3 @@
-import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import type {
   AgentRoleId,
   ChatAttachmentMeta,
@@ -18,11 +17,13 @@ import type {
   StreamUsageTelemetryPayload,
   TeamExecutionPhase,
 } from '@velaros/ipc/protocol'
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
+import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import type { ProductConversationMessage } from '@shared/conversation/ProductConversation'
 import type { DebugIpcTapEvent } from '@hooks/debug/debugTraceTypes'
 

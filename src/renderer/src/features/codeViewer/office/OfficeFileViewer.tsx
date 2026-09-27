@@ -14,10 +14,12 @@ import FileViewer, { type ViewerOptions } from '@file-viewer/react'
 import { presentationRenderer } from '@file-viewer/renderer-presentation'
 import { spreadsheetRenderer } from '@file-viewer/renderer-spreadsheet'
 import { wordRenderer } from '@file-viewer/renderer-word'
+
 import { AppError } from '@velaros-ai/core/error'
 
-import type { CodeViewerPreviewRendererProps } from '../codeViewerPreviewRegistry'
 import { useI18n } from '@/i18n'
+
+import type { CodeViewerPreviewRendererProps } from '../codeViewerPreviewRegistry'
 
 import { resolveOfficePreviewKind } from './officePreviewShared'
 

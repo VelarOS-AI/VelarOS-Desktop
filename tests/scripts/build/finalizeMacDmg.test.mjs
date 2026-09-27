@@ -72,9 +72,7 @@ test('keeps an existing expected Developer ID signature without resigning', asyn
   const calls = []
   const execute = async (command, args) => {
     calls.push([command, ...args])
-    if (args[0] === '-dv') {
-      return `Authority=${expectedAuthority}\nTeamIdentifier=BQLV66VD9C`
-    }
+    if (args[0] === '-dv') return `Authority=${expectedAuthority}\nTeamIdentifier=BQLV66VD9C`
     return ''
   }
 
@@ -99,9 +97,7 @@ test('signs an unsigned DMG and verifies the expected identity', async () => {
       firstVerification = false
       throw new Error('code object is not signed at all')
     }
-    if (args[0] === '-dv') {
-      return `Authority=${expectedAuthority}\nTeamIdentifier=BQLV66VD9C`
-    }
+    if (args[0] === '-dv') return `Authority=${expectedAuthority}\nTeamIdentifier=BQLV66VD9C`
     return ''
   }
 
@@ -193,9 +189,7 @@ test('runs disk-image, signature, ticket, and Gatekeeper checks on the finalized
   const calls = []
   const execute = async (command, args) => {
     calls.push([command, ...args])
-    if (args[0] === '-dv') {
-      return `Authority=${expectedAuthority}\nTeamIdentifier=BQLV66VD9C`
-    }
+    if (args[0] === '-dv') return `Authority=${expectedAuthority}\nTeamIdentifier=BQLV66VD9C`
     return ''
   }
 

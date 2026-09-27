@@ -1,17 +1,21 @@
 import { randomUUID } from 'node:crypto'
-import { AppError } from '@velaros-ai/core/error'
-import type { BrowserWindow } from 'electron'
-import { IpcChannel } from '@velaros/ipc'
+
 import type { VelarHookGuideBubbleInput } from '@velaros/ipc'
-import type { SessionLease } from '../../domain/types/AccountTypes'
-import type { IpcTransportApi } from '../ipc'
-import type { HookApprovalInput, HookApprovalDecision } from '../../domain/types/HooksTypes'
-import type { HookBridgeApi } from './HookBridge'
-import type { VelarHookGuideRelayApi } from './VelarHookGuideRelay'
-import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
+import { IpcChannel } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
+
+import { AppError } from '@velaros-ai/core/error'
+
 import { normalizeHookText } from '../../domain/rules/HooksEvents'
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
+import type { SessionLease } from '../../domain/types/AccountTypes'
+import type { HookApprovalDecision, HookApprovalInput } from '../../domain/types/HooksTypes'
+import type { IpcTransportApi } from '../ipc'
+
+import type { HookBridgeApi } from './HookBridge'
 import { HookWindowEffects } from './HookWindowEffects'
+import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
+import type { VelarHookGuideRelayApi } from './VelarHookGuideRelay'
 
 export interface HookGuideCommandsOptions {
   relay: VelarHookGuideRelayApi

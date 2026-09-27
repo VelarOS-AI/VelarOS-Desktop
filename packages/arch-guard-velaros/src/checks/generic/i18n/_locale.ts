@@ -1,12 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+import ts from 'typescript'
+
 import {
   getPropertyNameText,
   parseSourceFile,
   unwrapExpression,
 } from '@velaros-ai/arch-guard/plugin'
-import ts from 'typescript'
 
 const SharedConversationModule = '@velaros-ai/ui/conversation'
 const SharedConversationMergeExport = 'mergeConversationMessages'
@@ -72,12 +73,10 @@ function findExportedMessagesDefinition(
       if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
       if (!namePattern.test(declaration.name.text)) continue
       const initializer = unwrapExpression(declaration.initializer)
-      if (ts.isObjectLiteralExpression(initializer)) {
+      if (ts.isObjectLiteralExpression(initializer))
         return { localLeaves: collectMessageLeavesFromObject(initializer) }
-      }
-      if (ts.isCallExpression(initializer)) {
+      if (ts.isCallExpression(initializer))
         return readSharedConversationOverrides(initializer, sharedConversationImports)
-      }
       throw new Error(
         `arch-guard/i18n: exported messages must be an object literal or a controlled ${SharedConversationMergeExport}(sharedBase, objectLiteralOverrides) call`
       )
@@ -150,7 +149,7 @@ function readSharedConversationOverrides(
 function isSharedConversationCatalogExport(
   value: string
 ): value is SharedConversationCatalogExport {
-  return SharedConversationCatalogExports.some((candidate) => candidate === value)
+  return (SharedConversationCatalogExports as readonly string[]).includes(value)
 }
 
 function readSharedConversationCatalogs(

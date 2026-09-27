@@ -1,8 +1,7 @@
-import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
 import { useMemo } from 'react'
-
 import { AuxiliaryModelTaskIds } from '@velaros/ipc'
 
+import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
 import type {
   AuxiliaryModelFeatureToggleItem,
   AuxiliaryModelSettingsCardProps,

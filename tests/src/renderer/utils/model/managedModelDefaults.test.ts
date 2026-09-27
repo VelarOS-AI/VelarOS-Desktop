@@ -1,10 +1,10 @@
-import { describe, expect, test } from 'bun:test'
-
 import type {
   ChatConfig,
   CloudVelarDevManagedModelConfig,
   CloudVelarManagedModelConfig,
 } from '@velaros/ipc'
+import { describe, expect, test } from 'bun:test'
+
 import { DefaultChatConfig } from '@shared/constants/config'
 import { resolveDesktopProviderModel } from '@shared/model/DesktopModelCatalog'
 

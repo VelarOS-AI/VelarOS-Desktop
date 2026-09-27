@@ -1,8 +1,9 @@
+import { app } from 'electron'
+
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { app } from 'electron'
 import { currentPlatform } from '@velaros-ai/core/platform'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 /** 应用持有的服务集合，清理必须等待当前初始化和执行收尾。 */
 export interface ApplicationServices {

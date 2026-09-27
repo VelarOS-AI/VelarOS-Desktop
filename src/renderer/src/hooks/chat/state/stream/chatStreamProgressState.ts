@@ -8,10 +8,12 @@ import type {
   StreamTurnStartPayload,
   StreamUsageTelemetryPayload,
 } from '@velaros/ipc/protocol'
+
 import { isPresent, toNullable } from '@velaros-ai/core'
 
 import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
 
+import { markRunningToolCallsFinishedOnInterrupt } from './chatStreamFailureState'
 import {
   appendSessionTrace,
   type ChatStreamSessionUpdateResult,
@@ -21,7 +23,6 @@ import {
   getRunMarkerTurnMeta,
   setLastAssistantMessageRunMarker,
 } from './chatStreamRuntime.shared'
-import { markRunningToolCallsFinishedOnInterrupt } from './chatStreamFailureState'
 
 export function applyPhaseState(
   session: ChatSession,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+
 import { app, utilityProcess } from 'electron'
 
 if (process.env.VELAROS_SCRIPT_TEST_DATA) {

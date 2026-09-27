@@ -1,16 +1,18 @@
-import { WebSearchPartition } from '@shared/browser/browserWebviewPartition'
-import { userFacingError } from '@shared/errors/UserFacingError'
+import {
+  BrowserWindow,
+  net,
+  type Session,
+  session as electronSession,
+  type WebContents,
+} from 'electron'
+
 import { numberOrNull } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { WebPage, WebSpacePort } from '@velaros-ai/velaros/web'
-import {
-  BrowserWindow,
-  net,
-  session as electronSession,
-  type Session,
-  type WebContents,
-} from 'electron'
+
+import { WebSearchPartition } from '@shared/browser/browserWebviewPartition'
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import { tagVelarWindow } from './WindowIdentity'
 

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import {
-  QueuedComposerDraftStore,
   type EnqueueQueuedComposerDraftInput,
+  QueuedComposerDraftStore,
 } from '../../../../../src/renderer/src/hooks/chat/composer/QueuedComposerDraftStore'
 
 function input(value: string): EnqueueQueuedComposerDraftInput {
@@ -18,7 +18,7 @@ function input(value: string): EnqueueQueuedComposerDraftInput {
   }
 }
 
-test('停止暂停自动队列，显式继续保留原附件并推进一项', async () => {
+void test('停止暂停自动队列，显式继续保留原附件并推进一项', async () => {
   const store = new QueuedComposerDraftStore()
   const draft = input('next')
   store.enqueue('a', draft)
@@ -36,7 +36,7 @@ test('停止暂停自动队列，显式继续保留原附件并推进一项', as
   assert.equal(store.snapshot('a').drafts.length, 0)
 })
 
-test('视图离开后回执结清原会话，另一会话的输入保持原样', async () => {
+void test('视图离开后回执结清原会话，另一会话的输入保持原样', async () => {
   const store = new QueuedComposerDraftStore()
   store.enqueue('a', input('first'))
   store.enqueue('b', input('second'))
@@ -57,7 +57,7 @@ test('视图离开后回执结清原会话，另一会话的输入保持原样',
   assert.equal(store.snapshot('b').drafts[0].value, 'second')
 })
 
-test('连点与多视图并发只产生一个投递', async () => {
+void test('连点与多视图并发只产生一个投递', async () => {
   const store = new QueuedComposerDraftStore()
   store.enqueue('a', input('one'))
   const id = store.snapshot('a').drafts[0].id
@@ -76,7 +76,7 @@ test('连点与多视图并发只产生一个投递', async () => {
   await sending
 })
 
-test('失败保留原队列并停止自动重试，显式重试成功清除错误', async () => {
+void test('失败保留原队列并停止自动重试，显式重试成功清除错误', async () => {
   const store = new QueuedComposerDraftStore()
   store.enqueue('a', input('retry'))
   const id = store.snapshot('a').drafts[0].id
@@ -98,7 +98,7 @@ test('失败保留原队列并停止自动重试，显式重试成功清除错�
   assert.equal(store.snapshot('a').errorMessage, null)
 })
 
-test('等待期间修订的同一队列项不会被旧回执删除', async () => {
+void test('等待期间修订的同一队列项不会被旧回执删除', async () => {
   const store = new QueuedComposerDraftStore()
   store.enqueue('a', input('old'))
   const id = store.snapshot('a').drafts[0].id
@@ -117,7 +117,7 @@ test('等待期间修订的同一队列项不会被旧回执删除', async () =>
   assert.equal(store.snapshot('a').drafts[0].value, 'updated')
 })
 
-test('真删除释放该任务附件，迟到失败不复活队列，其他任务和普通卸载仍保留草稿', async () => {
+void test('真删除释放该任务附件，迟到失败不复活队列，其他任务和普通卸载仍保留草稿', async () => {
   const store = new QueuedComposerDraftStore()
   const retained = input('other task')
   store.enqueue('deleted', input('pending attachment'))

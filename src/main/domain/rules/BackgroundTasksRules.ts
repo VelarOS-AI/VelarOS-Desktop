@@ -1,8 +1,8 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
+import { optionalSingle, RequiredStringSchema, single } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
-import { RequiredStringSchema, optionalSingle, single } from '../../adapters/ipc/schemaPrimitives'
 
 /** 控制台操作针对一条任务；没给会话时按发送窗口的会话算。 */
 const ConsoleTaskShape = {

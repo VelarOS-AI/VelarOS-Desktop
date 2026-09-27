@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test, type TestContext } from 'node:test'
-import type { BrowserWindow } from 'electron'
-import { IpcChannel } from '@velaros/ipc'
-import type { VelarHookSendTaskCommand } from '@velaros/ipc'
+
 import {
   HookSessionCommands,
   type HookSessionCommandsOptions,
 } from '@main/adapters/hooks/HookSessionCommands'
 import { VelarHookTaskDeliveryRegistry } from '@main/adapters/hooks/VelarHookTaskDeliveryRegistry'
-import type { SessionExecutionPort } from '@main/domain/types/ConversationTypes'
-import { hookInteractionAnswer } from '@main/domain/rules/HooksConfirmation'
 import { fingerprintHookTask, parseHookCommand } from '@main/domain/rules/HooksCommands'
+import { hookInteractionAnswer } from '@main/domain/rules/HooksConfirmation'
+import type { SessionExecutionPort } from '@main/domain/types/ConversationTypes'
+import type { VelarHookSendTaskCommand } from '@velaros/ipc'
+import { IpcChannel } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
 
-test('invalid Hook command reports a dotted nested field path', () => {
+void test('invalid Hook command reports a dotted nested field path', () => {
   const result = parseHookCommand({
     kind: 'send_task',
     sessionId: 'session',
@@ -157,7 +158,7 @@ function fixture(t: TestContext) {
   }
 }
 
-test('hook approvals carry the answer; rejections decline with the reason', () => {
+void test('hook approvals carry the answer; rejections decline with the reason', () => {
   assert.deepEqual(
     hookInteractionAnswer({
       approved: true,
@@ -176,7 +177,7 @@ test('hook approvals carry the answer; rejections decline with the reason', () =
   )
 })
 
-test('stable fingerprint ignores image UI ids and object property insertion order, but tracks content', () => {
+void test('stable fingerprint ignores image UI ids and object property insertion order, but tracks content', () => {
   const images: NonNullable<VelarHookSendTaskCommand['imageAttachments']> = [
     {
       kind: 'image',
@@ -199,7 +200,7 @@ test('stable fingerprint ignores image UI ids and object property insertion orde
   )
 })
 
-test('send uses real admission receipt and deduplicates repeated command ids', async (t) => {
+void test('send uses real admission receipt and deduplicates repeated command ids', async (t) => {
   const f = fixture(t)
   const command: VelarHookSendTaskCommand = {
     kind: 'send_task',
@@ -212,7 +213,7 @@ test('send uses real admission receipt and deduplicates repeated command ids', a
   assert.equal(f.calls.filter((call) => call.kind === IpcChannel.Chat_HookSendTask).length, 1)
 })
 
-test('input and guidance use the injected current execution router', async (t) => {
+void test('input and guidance use the injected current execution router', async (t) => {
   const f = fixture(t)
   await f.commands.provideInput(
     { kind: 'provide_input', sessionId: 'session', answer: ' answer ' },
@@ -232,7 +233,7 @@ test('input and guidance use the injected current execution router', async (t) =
 })
 
 for (const operation of ['input', 'guidance', 'approval'] as const)
-  test(`logout during execution routing prevents ${operation} mutation`, async (t) => {
+  void test(`logout during execution routing prevents ${operation} mutation`, async (t) => {
     const f = fixture(t)
     f.options.execution.resolve = () => {
       f.revoke()
@@ -262,7 +263,7 @@ for (const operation of ['input', 'guidance', 'approval'] as const)
     assert.equal(f.calls.length, 0)
   })
 
-test('confirmation answer goes straight to the current execution, with no renderer event', async (t) => {
+void test('confirmation answer goes straight to the current execution, with no renderer event', async (t) => {
   const f = fixture(t)
   const result = await f.commands.resolveConfirmation(
     {
@@ -290,7 +291,7 @@ test('confirmation answer goes straight to the current execution, with no render
   })
 })
 
-test('rejection declines the card with the trimmed reason', async (t) => {
+void test('rejection declines the card with the trimmed reason', async (t) => {
   const f = fixture(t)
   const result = await f.commands.resolveConfirmation(
     {
@@ -309,7 +310,7 @@ test('rejection declines the card with the trimmed reason', async (t) => {
   })
 })
 
-test('stale confirmation identity never reaches the execution', async (t) => {
+void test('stale confirmation identity never reaches the execution', async (t) => {
   const f = fixture(t)
   await assert.rejects(
     f.commands.resolveConfirmation(

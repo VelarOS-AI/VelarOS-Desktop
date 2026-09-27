@@ -18,13 +18,14 @@ import {
   MagnifyingGlassMinusIcon,
   MagnifyingGlassPlusIcon,
 } from '@phosphor-icons/react'
-import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+
 import { isNull, Log, toNullable } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import type { BrowserPageZoomOptions, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'
@@ -33,15 +34,16 @@ import {
   dispatchOnboardingBrowserStartPageSubmitted,
   OnboardingBrowserPageChoiceSelectedEventName,
 } from '@utils/onboarding/onboardingInteractionEvents'
-import { useI18n } from '@/i18n'
 import {
   formatBrowserAddressLabel,
   resolveBrowserSearchOrNavigationInput,
 } from '@utils/workspace/browserAddress.utils'
+import { useI18n } from '@/i18n'
 
 import type { BrowserScreenshotShutter } from '../hooks/browserPageStage.shared'
 import type { BrowserViewMode, BrowserWebviewElement } from '../hooks/useBrowserPageStage'
 
+import { BrowserScreenshotShutterView } from './BrowserScreenshotShutter'
 import {
   computeBrowserViewportPresentation,
   resolveBrowserScrollbarLayoutThickness,
@@ -53,8 +55,6 @@ import {
   resolveDraggedBrowserViewport,
   resolveKeyboardResizedBrowserViewport,
 } from './browserViewportResize'
-
-import { BrowserScreenshotShutterView } from './BrowserScreenshotShutter'
 
 import styles from './BrowserWorkspaceStage.module.css'
 

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
-import type { Result } from '@velaros-ai/core/result'
-
 import type { DesktopSpaceOverview } from '@velaros/ipc'
+
+import type { Result } from '@velaros-ai/core/result'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'

@@ -9,10 +9,9 @@ import { describe, test } from 'node:test'
 import { DefaultBrowserSearchEngine } from '@velaros-ai/velaros/browser/contracts'
 
 import { AuxiliaryModelTaskIds } from '../../../../packages/ipc/src/desktopConfigContracts'
-
 import {
-  createConfigNormalizer,
   type ConfigNormalizerApi,
+  createConfigNormalizer,
 } from '../../../../src/main/application/services/ConfigNormalizer'
 import { DefaultChatConfig, DefaultSystemConfig } from '../../../../src/shared/constants/config'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'

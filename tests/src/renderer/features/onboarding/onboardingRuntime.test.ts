@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 
+import { getTourAnchorScrollBlock } from '../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
 import {
   advanceTour,
   getTourCurrentStep,
@@ -11,7 +12,6 @@ import {
   startTour,
   tourStore,
 } from '../../../../../src/renderer/src/features/onboarding/model/tourController'
-import { getTourAnchorScrollBlock } from '../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
 import { NewUserTour } from '../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
 
 void describe('new user tour', () => {

@@ -1,6 +1,7 @@
 import type { AppLocale, ReasoningLevel } from '@velaros/ipc/protocol'
-import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/velaros/browser/contracts'
+
 import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/core'
+import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/velaros/browser/contracts'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
 import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
@@ -211,7 +212,7 @@ export function createChatComposerSubmission({
 
     if (!isCurrentSession()) return false
     clearPreflightNotice()
-    return await sendMessage(
+    return sendMessage(
       {
         ...submission,
         goalMode: resolvedOptions.goalMode,

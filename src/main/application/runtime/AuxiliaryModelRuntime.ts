@@ -1,9 +1,10 @@
-import { userFacingError } from '@shared/errors/UserFacingError'
+import type { AuxiliaryModelTaskId } from '@velaros/ipc'
+import type { SystemConfig } from '@velaros/ipc'
+
 import type { AgentModelResolverApi, ModelProviderCollectionApi } from '@velaros-ai/model'
 
-import type { AuxiliaryModelTaskId } from '@velaros/ipc'
+import { userFacingError } from '@shared/errors/UserFacingError'
 import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
-import type { SystemConfig } from '@velaros/ipc'
 
 type ResolvedAuxiliaryModelRuntime = Awaited<ReturnType<AgentModelResolverApi['resolve']>>
 

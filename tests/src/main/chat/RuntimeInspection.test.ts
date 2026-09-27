@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+
 import { RuntimeInspectionService } from '@main/application/services/RuntimeInspectionService'
 import type { SessionExecutionPort, SessionExecutionStatus } from '@main/domain/types/ConversationTypes'
 
@@ -54,7 +55,7 @@ for (const [count, expected] of [
   [0, 'never-ran'],
   [4, 'already-idle'],
 ] as const) {
-  test(`idle wait distinguishes ${expected}`, async () => {
+  void test(`idle wait distinguishes ${expected}`, async () => {
     const f = fixture()
     f.setCount(count)
     const result = await f.service.wait({ sessionId: 'folder', startupGraceMs: 0 })
@@ -65,7 +66,7 @@ for (const [count, expected] of [
   })
 }
 
-test('short execution between polls is observed through activity', async () => {
+void test('short execution between polls is observed through activity', async () => {
   const f = fixture()
   f.port.status = async () => {
     f.setCount(1)
@@ -77,7 +78,7 @@ test('short execution between polls is observed through activity', async () => {
   await f.service.close()
 })
 
-test('unwired event activity reports unknown, not never-ran', async () => {
+void test('unwired event activity reports unknown, not never-ran', async () => {
   const f = fixture()
   const service = new RuntimeInspectionService({
     sessions: f.sessions,
@@ -88,7 +89,7 @@ test('unwired event activity reports unknown, not never-ran', async () => {
 })
 
 for (const flag of ['hasPendingConfirmation', 'hasPendingInput'] as const) {
-  test(`${flag} ends waiting for a user decision`, async () => {
+  void test(`${flag} ends waiting for a user decision`, async () => {
     const f = fixture()
     f.port.status = async () => ({ ...idle, [flag]: true })
     assert.equal((await f.service.wait({ sessionId: 's' })).settleReason, 'pending-user')
@@ -96,14 +97,14 @@ for (const flag of ['hasPendingConfirmation', 'hasPendingInput'] as const) {
   })
 }
 
-test('missing session is distinct from idle', async () => {
+void test('missing session is distinct from idle', async () => {
   const f = fixture()
   f.sessions.resolveHookMemberSessionId = async () => ({ sessionId: 'missing', found: false })
   assert.equal((await f.service.wait({ sessionId: 'missing' })).settleReason, 'session-not-found')
   await f.service.close()
 })
 
-test('timeout includes session lookup and drains it before close completes', async () => {
+void test('timeout includes session lookup and drains it before close completes', async () => {
   const f = fixture()
   const lookup = Promise.withResolvers<{ sessionId: string; found: boolean }>()
   f.sessions.resolveHookMemberSessionId = () => lookup.promise
@@ -124,7 +125,7 @@ test('timeout includes session lookup and drains it before close completes', asy
   assert.equal(routed, false)
 })
 
-test('busy polling returns a timeout conclusion within the requested budget', async () => {
+void test('busy polling returns a timeout conclusion within the requested budget', async () => {
   const f = fixture()
   f.port.status = async () => ({ ...idle, running: true })
   const result = await f.service.wait({ sessionId: 's', timeoutMs: 1_000 })
@@ -135,7 +136,7 @@ test('busy polling returns a timeout conclusion within the requested budget', as
   await f.service.close()
 })
 
-test('interrupt wakes polling and permits requests after draining; close stays sealed', async () => {
+void test('interrupt wakes polling and permits requests after draining; close stays sealed', async () => {
   const f = fixture()
   const entered = Promise.withResolvers<void>()
   f.port.status = async () => {
@@ -155,7 +156,7 @@ test('interrupt wakes polling and permits requests after draining; close stays s
   await assert.rejects(f.service.status({ sessionId: 's' }), { code: 'UNAVAILABLE' })
 })
 
-test('late status result cannot read confirmation after interruption', async () => {
+void test('late status result cannot read confirmation after interruption', async () => {
   const f = fixture()
   const entered = Promise.withResolvers<void>()
   const read = Promise.withResolvers<SessionExecutionStatus>()
@@ -180,7 +181,7 @@ test('late status result cannot read confirmation after interruption', async () 
   await f.service.close()
 })
 
-test('authorization is rechecked after an asynchronous session lookup', async () => {
+void test('authorization is rechecked after an asynchronous session lookup', async () => {
   const f = fixture()
   let authorized = true
   f.sessions.resolveHookMemberSessionId = async () => {

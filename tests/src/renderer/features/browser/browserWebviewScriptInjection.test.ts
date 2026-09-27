@@ -10,7 +10,7 @@ class FakeBrowserWebview extends EventTarget {
   readonly activeListeners = new Map<string, number>()
   readonly maxListeners = new Map<string, number>()
 
-  override addEventListener(
+  public override addEventListener(
     type: string,
     callback: EventListenerOrEventListenerObject | null,
     options?: AddEventListenerOptions | boolean
@@ -21,7 +21,7 @@ class FakeBrowserWebview extends EventTarget {
     super.addEventListener(type, callback, options)
   }
 
-  override removeEventListener(
+  public override removeEventListener(
     type: string,
     callback: EventListenerOrEventListenerObject | null,
     options?: EventListenerOptions | boolean
@@ -30,11 +30,11 @@ class FakeBrowserWebview extends EventTarget {
     super.removeEventListener(type, callback, options)
   }
 
-  isLoading(): boolean {
+  public isLoading(): boolean {
     return this.isPageLoading
   }
 
-  async executeJavaScript(code: string): Promise<string> {
+  public async executeJavaScript(code: string): Promise<string> {
     this.executeCount += 1
     return code
   }

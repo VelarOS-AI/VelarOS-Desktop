@@ -1,10 +1,11 @@
-import { describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { definePlugin, runArchGuard, type Check } from '@velaros-ai/arch-guard'
+import { describe, expect, test } from 'bun:test'
+
+import { type Check, definePlugin, runArchGuard } from '@velaros-ai/arch-guard'
 
 import { markdownLinkIntegrity } from '../../../packages/arch-guard-velaros/src/checks/generic/docs/markdownLinkIntegrity'
 import { layerBoundaries } from '../../../packages/arch-guard-velaros/src/checks/generic/imports/layerBoundaries'

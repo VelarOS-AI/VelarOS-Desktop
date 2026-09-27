@@ -1,16 +1,20 @@
-import { userFacingError } from '@shared/errors/UserFacingError'
-import { isEmpty, Log, optionalWhen } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
 import type { DesktopUpdateChannel } from '@velaros/ipc'
 import type { DesktopUpdateState } from '@velaros/ipc'
 import { type DesktopUpdatePolicy } from '@velaros/ipc'
+import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
+
+import { isEmpty, Log, optionalWhen } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
+
+import { expectedUpdateFiles, validateReleaseCatalog } from '../../domain/rules/UpdatesRules'
 import type {
-  ResolvedSoftwareReleaseCatalog,
   DesktopUpdateListener,
   DesktopUpdateTarget,
+  ResolvedSoftwareReleaseCatalog,
 } from '../../domain/types/UpdatesTypes'
-import { expectedUpdateFiles, validateReleaseCatalog } from '../../domain/rules/UpdatesRules'
+
 import { ReleaseFeedServer } from './ReleaseFeedServer'
 
 export interface SoftwareReleaseSource {

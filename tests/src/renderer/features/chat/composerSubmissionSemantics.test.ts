@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { createChatPageComposerDraftInteractions } from '../../../../../src/renderer/src/features/chat/hooks/useChatPageComposerSurface/useChatPageComposerDraftInteractions'
 import { createChatComposerSubmission } from '../../../../../src/renderer/src/hooks/chat/composer/useChatComposerSubmission'
 import { buildComposerMessage } from '../../../../../src/renderer/src/utils/chat/chatComposer.utils'
-
-import { createChatPageComposerDraftInteractions } from '../../../../../src/renderer/src/features/chat/hooks/useChatPageComposerSurface/useChatPageComposerDraftInteractions'
 import { shouldRequestGoalModePreflight } from '../../../../../src/renderer/src/utils/chat/goalModePromptIntent.utils'
 
 type Options = Parameters<typeof createChatPageComposerDraftInteractions>[0]
@@ -22,7 +21,7 @@ function fixture(active = true, supportsGuidance = true) {
     virtualPasteReferences: [],
   }
   const sent: Submission[] = []
-  const queued: Parameters<Options['queuedComposerDrafts']['enqueueDraft']>[0][] = []
+  const queued: Array<Parameters<Options['queuedComposerDrafts']['enqueueDraft']>[0]> = []
   let clears = 0
   const options: Options = {
     draft,
@@ -62,7 +61,7 @@ function fixture(active = true, supportsGuidance = true) {
   }
 }
 
-test('运行中普通发送指导当前任务，携带原附件与显式模式', async () => {
+void test('运行中普通发送指导当前任务，携带原附件与显式模式', async () => {
   const f = fixture()
   await createChatPageComposerDraftInteractions(f.options).handleSend()
   assert.equal(f.sent.length, 1)
@@ -72,7 +71,7 @@ test('运行中普通发送指导当前任务，携带原附件与显式模式',
   assert.equal(f.clears, 1)
 })
 
-test('稍后执行保留输入快照，当前运行不接收它', async () => {
+void test('稍后执行保留输入快照，当前运行不接收它', async () => {
   const f = fixture()
   await createChatPageComposerDraftInteractions(f.options).handleSend({ delivery: 'after-current' })
   assert.equal(f.sent.length, 0)
@@ -80,14 +79,14 @@ test('稍后执行保留输入快照，当前运行不接收它', async () => {
   assert.equal(f.queued[0].files[0], f.files[0])
 })
 
-test('不支持实时指导的执行体保持排队语义', async () => {
+void test('不支持实时指导的执行体保持排队语义', async () => {
   const f = fixture(true, false)
   await createChatPageComposerDraftInteractions(f.options).handleSend()
   assert.equal(f.sent.length, 0)
   assert.equal(f.queued.length, 1)
 })
 
-test('准入拒绝和提交异常均保留正文附件', async () => {
+void test('准入拒绝和提交异常均保留正文附件', async () => {
   const f = fixture()
   f.options.submitComposerDraft = async () => false
   await createChatPageComposerDraftInteractions(f.options).handleSend()
@@ -102,7 +101,7 @@ test('准入拒绝和提交异常均保留正文附件', async () => {
   assert.equal(f.clears, 0)
 })
 
-test('迟到的成功回执不会清空等待期间的新草稿', async () => {
+void test('迟到的成功回执不会清空等待期间的新草稿', async () => {
   const f = fixture()
   let accepted!: (value: boolean) => void
   f.options.submitComposerDraft = () =>
@@ -116,7 +115,7 @@ test('迟到的成功回执不会清空等待期间的新草稿', async () => {
   assert.equal(f.clears, 0)
 })
 
-test('领域正文不改变用户显式选择的计划模式', async () => {
+void test('领域正文不改变用户显式选择的计划模式', async () => {
   for (const input of ['修复计划任务的报错', '解释一下这个规划算法']) {
     const f = fixture(false)
     f.draft.input = input
@@ -126,7 +125,7 @@ test('领域正文不改变用户显式选择的计划模式', async () => {
   }
 })
 
-test('切换会话后迟到的成功回执不会清空相同内容的草稿', async () => {
+void test('切换会话后迟到的成功回执不会清空相同内容的草稿', async () => {
   const f = fixture()
   let accepted!: (value: boolean) => void
   f.options.submitComposerDraft = () =>
@@ -140,7 +139,7 @@ test('切换会话后迟到的成功回执不会清空相同内容的草稿', as
   assert.equal(f.clears, 0)
 })
 
-test('排队输入指导失败保持原身份、位置和附件，成功才移除', async () => {
+void test('排队输入指导失败保持原身份、位置和附件，成功才移除', async () => {
   const f = fixture()
   const item = {
     ...f.draft,
@@ -167,7 +166,7 @@ test('排队输入指导失败保持原身份、位置和附件，成功才移�
   assert.equal(removed, 1)
 })
 
-test('只有明确开启目标模式才进入该模式的确认流程', () => {
+void test('只有明确开启目标模式才进入该模式的确认流程', () => {
   for (const input of [
     '完整完成修复',
     'run end-to-end tests',
@@ -181,7 +180,7 @@ test('只有明确开启目标模式才进入该模式的确认流程', () => {
   assert.equal(shouldRequestGoalModePreflight({ input: '开启目标模式继续', goalMode: false }), true)
 })
 
-test('真实提交控制器在附件、验证和模式准备期间切任务均不跨会话投递', async () => {
+void test('真实提交控制器在附件、验证和模式准备期间切任务均不跨会话投递', async () => {
   const base = await buildComposerMessage('原任务内容', [], 'zh-CN')
   for (const boundary of ['attachment', 'validation', 'mode']) {
     let active = 'session-a'
@@ -232,7 +231,7 @@ test('真实提交控制器在附件、验证和模式准备期间切任务均�
   }
 })
 
-test('真实提交控制器固定目标会话并返回底层准入结果', async () => {
+void test('真实提交控制器固定目标会话并返回底层准入结果', async () => {
   const base = await buildComposerMessage('原任务内容', [], 'zh-CN')
   const f = fixture(false)
   for (const accepted of [false, true]) {
@@ -257,7 +256,7 @@ test('真实提交控制器固定目标会话并返回底层准入结果', async
   }
 })
 
-test('同一会话开始新执行后，旧附件准备结果失效', async () => {
+void test('同一会话开始新执行后，旧附件准备结果失效', async () => {
   const base = await buildComposerMessage('旧指导', [], 'zh-CN')
   let runStartedAt = 100
   let finish!: () => void

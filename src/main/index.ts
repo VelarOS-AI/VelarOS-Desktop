@@ -1,7 +1,8 @@
 import 'dotenv/config'
 
-import { Log } from '@velaros-ai/core'
 import { app } from 'electron'
+
+import { Log } from '@velaros-ai/core'
 
 import { assembleApplication } from './bootstrap/runtime/application'
 

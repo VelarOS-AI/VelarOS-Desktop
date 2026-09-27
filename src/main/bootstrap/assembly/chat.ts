@@ -1,22 +1,23 @@
-import { AssistanceService } from '../../application/services/AssistanceService'
-import { sessionAccess } from '../../application/runtime/SessionAccess'
-import { HistoryService } from '../../application/services/HistoryService'
-import { SessionInspectionService } from '../../application/services/SessionInspectionService'
-import { RuntimeInspectionService } from '../../application/services/RuntimeInspectionService'
-import { streamRecoveryStore } from './SharedResources'
-import { productAnalyticsMetrics } from './RendererIntegration'
-import type { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
-
+import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import { IpcChannel } from '@velaros/ipc'
 
-import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
+
+import { typedIpc } from '../../adapters/ipc'
+import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'
+import { sessionAccess } from '../../application/runtime/SessionAccess'
+import { AssistanceService } from '../../application/services/AssistanceService'
 import { ChatService } from '../../application/services/ChatService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
-import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
-import { typedIpc } from '../../adapters/ipc'
+import { HistoryService } from '../../application/services/HistoryService'
+import { RuntimeInspectionService } from '../../application/services/RuntimeInspectionService'
+import { SessionInspectionService } from '../../application/services/SessionInspectionService'
+import type { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
 import type { ChatPayloadStore } from '../../application/state/ChatPayloadStore'
 import type { ChatStateStore } from '../../application/state/ChatStateStore'
+
+import { productAnalyticsMetrics } from './RendererIntegration'
+import { streamRecoveryStore } from './SharedResources'
 
 /** 聊天门面装配：会话检视、辅助任务、历史与 ChatService。 */
 export function assembleChat(deps: {

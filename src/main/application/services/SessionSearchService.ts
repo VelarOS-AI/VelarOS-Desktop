@@ -1,14 +1,15 @@
 import type { ChatSessionSearchRequest, ChatSessionSearchResponse } from '@velaros/ipc'
-import type { ChatFolderRegistryStoreApi } from '../state/ChatFolderRegistryStore'
-import type { ChatStateStoreApi } from '../state/ChatStateStore'
-import type { HistorySearchCache, SearchSession } from '../../domain/types/HistoryTypes'
+
 import {
   indexHistorySession,
   normalizeSearchLimit,
   prepareHistoryQuery,
-  searchHistorySessions,
   SearchCacheTtlMs,
+  searchHistorySessions,
 } from '../../domain/rules/HistorySearch'
+import type { HistorySearchCache, SearchSession } from '../../domain/types/HistoryTypes'
+import type { ChatFolderRegistryStoreApi } from '../state/ChatFolderRegistryStore'
+import type { ChatStateStoreApi } from '../state/ChatStateStore'
 
 /** 产品历史搜索的存储读取与时钟注入。 */
 interface SessionSearchServiceOptions {

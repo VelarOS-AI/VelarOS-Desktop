@@ -1,12 +1,16 @@
 import { readFile } from 'node:fs/promises'
+
+import type { CloudPasswordSession } from '@velaros/ipc'
+
 import { isObject } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
-import type { CloudPasswordSession } from '@velaros/ipc'
+
 import { userFacingError } from '@shared/errors/UserFacingError'
-import type { SecureStorageApi } from '../../infrastructure/storage/FileSecureStorage'
-import type { CloudAccountLocalState, CloudOfflineRuntimeCache } from '../../domain/types/AccountTypes'
+
 import { deriveCloudDeviceId, readCloudAccountState } from '../../domain/rules/AccountCredentials'
+import type { CloudAccountLocalState, CloudOfflineRuntimeCache } from '../../domain/types/AccountTypes'
+import type { SecureStorageApi } from '../../infrastructure/storage/FileSecureStorage'
 
 /** 宿主注入凭据位置、加密后端和机器标识读取，不在存储内寻找全局实例。 */
 interface CloudAccountTokenStoreOptions {

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SessionInspectionService, type SessionInspectionOptions } from '@main/application/services/SessionInspectionService'
+
+import { type SessionInspectionOptions,SessionInspectionService } from '@main/application/services/SessionInspectionService'
 import {
-  ChatSessionStorageVersion,
-  type ChatSessionStateSaveSnapshot,
   type ChatSessionStateDiskEntry,
+  type ChatSessionStateSaveSnapshot,
+  ChatSessionStorageVersion,
 } from '@velaros/ipc'
 
 function snapshot(
@@ -34,7 +35,7 @@ function fixture() {
   return { options, service: new SessionInspectionService(options) }
 }
 
-test('session addressing prefers exact member, then most recently saved member', async () => {
+void test('session addressing prefers exact member, then most recently saved member', async () => {
   const f = fixture()
   assert.deepEqual(await f.service.resolveHookMemberSessionId(' old '), {
     sessionId: 'old',
@@ -51,7 +52,7 @@ test('session addressing prefers exact member, then most recently saved member',
   })
 })
 
-test('concurrent index readers share a load and committed save wins over its old snapshot', async () => {
+void test('concurrent index readers share a load and committed save wins over its old snapshot', async () => {
   const f = fixture()
   const loading = Promise.withResolvers<ChatSessionStateDiskEntry[]>()
   const entered = Promise.withResolvers<void>()
@@ -72,7 +73,7 @@ test('concurrent index readers share a load and committed save wins over its old
   assert.equal(reads, 1)
 })
 
-test('save callback during storage lookup cannot be overwritten by that lookup', async () => {
+void test('save callback during storage lookup cannot be overwritten by that lookup', async () => {
   const f = fixture()
   f.options.loadAllSessions = async () => {
     f.service.saved('old', snapshot('folder', 4))
@@ -81,7 +82,7 @@ test('save callback during storage lookup cannot be overwritten by that lookup',
   assert.equal((await f.service.resolveHookMemberSessionId('folder')).sessionId, 'old')
 })
 
-test('deletion during load survives stale reloads and a later committed save restores it', async () => {
+void test('deletion during load survives stale reloads and a later committed save restores it', async () => {
   const f = fixture()
   const loading = Promise.withResolvers<ChatSessionStateDiskEntry[]>()
   const entered = Promise.withResolvers<void>()
@@ -99,7 +100,7 @@ test('deletion during load survives stale reloads and a later committed save res
   assert.equal((await f.service.resolveHookMemberSessionId('folder')).sessionId, 'new')
 })
 
-test('a failed index read can be retried', async () => {
+void test('a failed index read can be retried', async () => {
   const f = fixture()
   f.options.loadAllSessions = async () => {
     throw new Error('read failed')
@@ -109,7 +110,7 @@ test('a failed index read can be retried', async () => {
   assert.equal((await f.service.resolveHookMemberSessionId('old')).found, true)
 })
 
-test('catalog and transcript do not expose deleted sessions from stale disk entries', async () => {
+void test('catalog and transcript do not expose deleted sessions from stale disk entries', async () => {
   const f = fixture()
   f.service.deleting('new')
   const catalog = await f.service.handleListHookSessions()
@@ -123,7 +124,7 @@ test('catalog and transcript do not expose deleted sessions from stale disk entr
   })
 })
 
-test('debug read finishing after deletion does not expose the deleted session', async () => {
+void test('debug read finishing after deletion does not expose the deleted session', async () => {
   const f = fixture()
   const entered = Promise.withResolvers<void>()
   const gate = Promise.withResolvers<void>()
@@ -140,7 +141,7 @@ test('debug read finishing after deletion does not expose the deleted session', 
   assert.deepEqual(await reading, { found: false, sessionId: 'new' })
 })
 
-test('malformed JSON is skipped in catalog and returned as a transcript parse error', async () => {
+void test('malformed JSON is skipped in catalog and returned as a transcript parse error', async () => {
   const f = fixture()
   f.options.loadAllSessions = async () => [
     { sessionId: 'bad', data: '{' },
@@ -159,7 +160,7 @@ test('malformed JSON is skipped in catalog and returned as a transcript parse er
   })
 })
 
-test('catalog filters deleted registry members while preserving unsaved members and fresh selection', async () => {
+void test('catalog filters deleted registry members while preserving unsaved members and fresh selection', async () => {
   const f = fixture()
   f.options.loadFolderRegistry = async () => ({
     version: 1, activeFolderId: 'folder', updatedAt: 5,

@@ -1,9 +1,10 @@
+import type { ReactElement } from 'react'
+
 import {
   UserActionCard as UserActionCardContent,
   type UserActionResolution,
 } from '@velaros-ai/ui/conversation'
 import type { UserActionCard as UserActionCardData } from '@velaros-ai/ui/conversation/contracts'
-import type { ReactElement } from 'react'
 
 import { useUserActionCardViewModel } from '@hooks/chat/messages/useUserActionCardViewModel'
 

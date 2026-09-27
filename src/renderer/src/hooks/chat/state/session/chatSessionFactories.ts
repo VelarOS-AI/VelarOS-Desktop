@@ -1,4 +1,5 @@
 import type { ChatMessage, TextBlock, ThinkingBlock } from '@velaros/ipc/protocol'
+
 import { toNullable, toOptional } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 

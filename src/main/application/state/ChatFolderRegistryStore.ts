@@ -1,16 +1,18 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
+
 import { Log } from '@velaros-ai/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 
 import { userFacingError } from '@shared/errors/UserFacingError'
 
-import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
 import {
   normalizeFolderSnapshot,
   resolveActiveMemberSessionId,
 } from '../../domain/rules/HistoryFolders'
+import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
 /** 单文件注册表共用一个写入键。 */
 const FolderRegistryWriteKey = 'folders'
 /** 产品持久化边界及读写回执。 */

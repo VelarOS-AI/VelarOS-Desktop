@@ -1,20 +1,20 @@
 import { randomUUID } from 'node:crypto'
-import { stableStringify, toNullable, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import type { BrowserWindow } from 'electron'
-import { IpcChannel } from '@velaros/ipc'
+
 import type {
   VelarHookListPeersData,
   VelarHookSendPeerMessageData,
   VelarHookSpawnMemberData,
 } from '@velaros/ipc'
+import { IpcChannel } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
+
+import { stableStringify, toNullable, toOptional } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+
 import { isWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { userFacingError } from '@shared/errors/UserFacingError'
-import type { SessionLease } from '../../domain/types/AccountTypes'
-import type { IpcTransportApi } from '../ipc'
+
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
-import type { HookBridgeApi } from './HookBridge'
-import type { HookApprovalInput, HookApprovalDecision, PeerContext } from '../../domain/types/HooksTypes'
 import {
   buildPeerListing,
   findPeerContext,
@@ -23,6 +23,11 @@ import {
   throwNotInFolder,
 } from '../../domain/rules/HooksPeers'
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
+import type { SessionLease } from '../../domain/types/AccountTypes'
+import type { HookApprovalDecision, HookApprovalInput, PeerContext } from '../../domain/types/HooksTypes'
+import type { IpcTransportApi } from '../ipc'
+
+import type { HookBridgeApi } from './HookBridge'
 import { HookWindowEffects } from './HookWindowEffects'
 
 type PeerApprovalRequest = (input: HookApprovalInput) => Promise<HookApprovalDecision>

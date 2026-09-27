@@ -1,6 +1,7 @@
 import { createLocalShellHost } from '@velaros-ai/velaros/shell/local'
 
 import { CliService } from '../../application/services/CliService'
+
 import { shellEnvironment } from './SharedResources'
 
 /** CLI 共用当前 Platform 的原生参数、解码、超时与进程树回收，应用只持有任务生命周期。 */

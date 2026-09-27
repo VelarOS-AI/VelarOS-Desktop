@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import { createMainServiceShutdown } from '../../../../src/main/bootstrap/runtime/Lifecycle'
 
-test('an early service error still drains execution, closes storage, and reports every failure', async () => {
+void test('an early service error still drains execution, closes storage, and reports every failure', async () => {
   const calls: string[] = []
   const transport = new Error('transport disconnected')
   const database = new Error('flush rejected')
@@ -46,7 +46,7 @@ test('an early service error still drains execution, closes storage, and reports
   assert.deepEqual(calls, ['ingress', 'execution', 'flush', 'storage'])
 })
 
-test('concurrent and reentrant shutdowns share the real cleanup receipt', async () => {
+void test('concurrent and reentrant shutdowns share the real cleanup receipt', async () => {
   let release!: () => void
   const blocked = new Promise<void>((resolve) => {
     release = resolve

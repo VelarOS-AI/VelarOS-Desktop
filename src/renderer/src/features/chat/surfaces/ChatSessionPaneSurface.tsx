@@ -22,6 +22,7 @@ import type {
   UserActionCard,
   UserActionCardResult,
 } from '@velaros/ipc/protocol'
+
 import { optionalWhen } from '@velaros-ai/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
@@ -37,11 +38,11 @@ import type { WorkspaceSessionControlProps } from '@components/business/workspac
 import { ChatContextUsageIndicator } from '@components/chat/ChatContextUsageIndicator'
 import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
+import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
-import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 import { useThinkingTranslationAvailable } from '@/runtime/conversation/desktopConversationBlockHooks'
-import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
+import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 
 interface ChatSessionPaneComposerCapabilities {
   preflightUserActionCard?: LooseOptional<UserActionCard>

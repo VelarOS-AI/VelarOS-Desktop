@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { AccountRuntimeOptions } from '../../../../src/main/application/runtime/AccountRuntime'
 import { createAccountRuntime } from '../../../../src/main/application/runtime/AccountRuntime'
 import { createSessionAccess } from '../../../../src/main/application/runtime/SessionAccess'
-import type { AccountRuntimeOptions } from '../../../../src/main/application/runtime/AccountRuntime'
 
 void test('interrupts authenticated work synchronously before completing session lock cleanup', async (t) => {
   const calls: string[] = []
@@ -99,7 +99,7 @@ function fixture(overrides: Partial<AccountRuntimeOptions> = {}) {
   return { access, runtime, calls, errors }
 }
 
-test('only the latest login can announce readiness after delayed ingress startup', async (t) => {
+void test('only the latest login can announce readiness after delayed ingress startup', async (t) => {
   const entered = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   let stopped = 0
@@ -135,7 +135,7 @@ test('only the latest login can announce readiness after delayed ingress startup
   assert.equal(stopped, 1)
 })
 
-test('shutdown waits for ingress startup and prevents every later restart', async () => {
+void test('shutdown waits for ingress startup and prevents every later restart', async () => {
   const entered = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   let stopped = 0
@@ -165,7 +165,7 @@ test('shutdown waits for ingress startup and prevents every later restart', asyn
   assert.equal(f.calls.includes('refresh'), false)
 })
 
-test('one broken cancellation does not block other resources or ingress shutdown', async () => {
+void test('one broken cancellation does not block other resources or ingress shutdown', async () => {
   const failure = new Error('cancel failed')
   let interrupted = 0
   const f = fixture({
@@ -191,7 +191,7 @@ test('one broken cancellation does not block other resources or ingress shutdown
   assert.equal(f.runtime.disposeAsync(), closed)
 })
 
-test('shutdown includes pending account refresh without notifying readiness afterward', async () => {
+void test('shutdown includes pending account refresh without notifying readiness afterward', async () => {
   const entered = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
   const f = fixture({
@@ -211,7 +211,7 @@ test('shutdown includes pending account refresh without notifying readiness afte
   assert.equal(f.calls.includes('ingress:stop'), true)
 })
 
-test('heartbeat is owned once, avoids overlapping refreshes and stays stopped after disposal', async (t) => {
+void test('heartbeat is owned once, avoids overlapping refreshes and stays stopped after disposal', async (t) => {
   const nativeInterval = globalThis.setInterval
   let tick: (() => void) | undefined
   let registrations = 0

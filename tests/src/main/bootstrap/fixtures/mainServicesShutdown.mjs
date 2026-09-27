@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
-import { mock } from 'bun:test'
 import { EventEmitter } from 'node:events'
+import { resolve } from 'node:path'
+
+import { mock } from 'bun:test'
 
 const repository = resolve(import.meta.dirname, '../../../../..')
 const source = (path) => resolve(repository, 'src', path)

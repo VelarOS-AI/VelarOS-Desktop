@@ -1,26 +1,28 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
 
-import { isBlank, isEmpty, isPresent, isString, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type {
   VelarHookCommandResult,
   VelarHookEventQuery,
   VelarHookHttpEndpoint,
 } from '@velaros/ipc'
 
+import { isBlank, isEmpty, isPresent, isString, toOptional } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
-import { rejectedReasons } from '../../utils/async'
-import type { SessionLease } from '../../domain/types/AccountTypes'
-import type { VelarHookEndpointStoreApi } from './VelarHookEndpointStore'
-import type { VelarHookRuntimeApi } from './VelarHookRuntime'
 import {
   matchesHookSecret,
   parseHookKinds,
   parseHookNumber,
   shouldRelayHookEvent,
 } from '../../domain/rules/HooksHttp'
+import type { SessionLease } from '../../domain/types/AccountTypes'
+import { rejectedReasons } from '../../utils/async'
+
+import type { VelarHookEndpointStoreApi } from './VelarHookEndpointStore'
+import type { VelarHookRuntimeApi } from './VelarHookRuntime'
 
 /** HTTP 只持有传输资源；命令、账号与成员寻址从组合根注入。 */
 export interface VelarHookHttpServerOptions {

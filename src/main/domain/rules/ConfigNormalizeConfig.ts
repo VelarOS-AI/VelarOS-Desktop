@@ -1,4 +1,5 @@
-import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
+import type { DesktopBrowserConfig, DesktopProjectConfig, SystemConfig } from '@velaros/ipc'
+
 import {
   isArray,
   isBlank,
@@ -9,8 +10,7 @@ import {
   isString,
 } from '@velaros-ai/core'
 import { type AgentProviderRuntimeConfig, type ChatProviderId } from '@velaros-ai/model'
-
-import type { DesktopBrowserConfig, DesktopProjectConfig, SystemConfig } from '@velaros/ipc'
+import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
 
 import {
   DefaultBrowserConfig,
@@ -19,16 +19,16 @@ import {
 } from '@shared/constants/config'
 
 import type {
-  PersistedSystemConfigInput,
+  PersistedAdvancedRuntimeConfigInput,
+  PersistedBrowserConfigInput,
+  PersistedGitConfigInput,
+  PersistedMcpServersConfigInput,
+  PersistedMemoryConfigInput,
+  PersistedOpenRouterRoutingConfigInput,
   PersistedProjectConfigInput,
   PersistedProjectDiscoveryConfigInput,
-  PersistedGitConfigInput,
-  PersistedOpenRouterRoutingConfigInput,
-  PersistedBrowserConfigInput,
-  PersistedMemoryConfigInput,
-  PersistedAdvancedRuntimeConfigInput,
   PersistedProviderRuntimeConfigInput,
-  PersistedMcpServersConfigInput,
+  PersistedSystemConfigInput,
 } from '../types/ConfigTypes'
 /**
  * 从持久化 providerRuntimeConfigs 收集 provider-script 动态 provider id。

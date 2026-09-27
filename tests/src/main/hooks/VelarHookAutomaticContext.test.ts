@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { AppError } from '@velaros-ai/core/error'
-import { VelarHookCommandGateway, type VelarHookCommandAdapters } from '@main/adapters/hooks/VelarHookCommandGateway'
-import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
+
+import { type VelarHookCommandAdapters,VelarHookCommandGateway } from '@main/adapters/hooks/VelarHookCommandGateway'
 import { VelarHookHttpServer } from '@main/adapters/hooks/VelarHookHttpServer'
+import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
 import { type HookCommandPolicy } from '@main/domain/types/HooksTypes'
 import type { VelarHookCommand, VelarHookEvent } from '@velaros/ipc'
+
+import { AppError } from '@velaros-ai/core/error'
 
 const policy: HookCommandPolicy = {
   spaces: [
@@ -187,8 +189,8 @@ void test('the command gateway rejects a revoked account before a control mutati
 })
 
 void test('input is fixed before asynchronous routing, including nested metadata', async () => {
-  const entered = gate(),
-    release = gate()
+  const entered = gate();
+    const release = gate()
   const f = fixture({
     resolveSessionId: async () => {
       entered.resolve()
@@ -217,8 +219,8 @@ void test('input is fixed before asynchronous routing, including nested metadata
 })
 
 void test('logout while the session id resolves prevents dispatch and records failure', async () => {
-  const entered = gate(),
-    release = gate()
+  const entered = gate();
+    const release = gate()
   const f = fixture({
     resolveSessionId: async () => {
       entered.resolve()

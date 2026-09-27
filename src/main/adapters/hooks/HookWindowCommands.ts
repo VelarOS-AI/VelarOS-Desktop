@@ -1,18 +1,22 @@
 import { randomUUID } from 'node:crypto'
+
+import type { IpcEventChannel, IpcEventPayload } from '@velaros/ipc'
+import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
+
 import { toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { BrowserWindow } from 'electron'
-import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
-import type { IpcEventChannel, IpcEventPayload } from '@velaros/ipc'
+
+import { normalizeHookText } from '../../domain/rules/HooksEvents'
+import { HookPageRoutes, HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import type { SessionLease } from '../../domain/types/AccountTypes'
 import type { IpcTransportApi } from '../ipc'
+
 import type { HookBridgeApi } from './HookBridge'
 import type { HookCaptureStoreApi } from './HookCaptureStore'
-import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
-import { normalizeHookText } from '../../domain/rules/HooksEvents'
-import { HookRendererBridgeReadyTimeoutMs, HookPageRoutes } from '../../domain/rules/HooksWindows'
 import { HookWindowEffects } from './HookWindowEffects'
+import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 
 export interface HookWindowCommandsOptions {
   bridge: HookBridgeApi

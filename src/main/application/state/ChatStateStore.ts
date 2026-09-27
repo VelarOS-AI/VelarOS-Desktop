@@ -2,9 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { isBlank, isEmpty, isPresent, Log, toNullable } from '@velaros-ai/core'
-import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
-import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import {
   type ChatLoadOlderMessagesResponse,
   type ChatPersistedMessageEnvelope,
@@ -13,41 +10,46 @@ import {
   type ChatStartupSessionStateResponse,
 } from '@velaros/ipc'
 
-import { WorkerThreadFiles } from './WorkerThreadFiles'
-import { TimelineChunkFiles } from './TimelineChunkFiles'
-import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
-import { rejectedReasons } from '../../utils/async'
-import { type SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
-import { type StorageCommitReceipt } from '../../domain/types/StorageTypes'
-import { type StoragePathServiceApi } from '../../infrastructure/storage/StoragePathService'
+import { isBlank, isEmpty, isPresent, Log, toNullable } from '@velaros-ai/core'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
+import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+
+import {
+  buildSessionManifest,
+  createWorkerThreadSummaries,
+  historyWriteError,
+  manifestContentFingerprint,
+  mergeLoadedMessages,
+  parseSessionManifest,
+  parseSessionSaveInput,
+  resolveTimelineRef,
+  shouldIgnoreDestructiveEmptySave,
+} from '../../domain/rules/HistoryTimeline'
 import type {
   HistorySearchSource,
   SessionManifest,
   SessionSavePlan,
   TimelineSaveInput,
 } from '../../domain/types/HistoryTypes'
+import { type StorageCommitReceipt } from '../../domain/types/StorageTypes'
+import { type SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
+import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
+import { type StoragePathServiceApi } from '../../infrastructure/storage/StoragePathService'
+import { rejectedReasons } from '../../utils/async'
 import {
-  historyWriteError,
-  parseSessionSaveInput,
-  buildSessionManifest,
-  parseSessionManifest,
-  mergeLoadedMessages,
-  shouldIgnoreDestructiveEmptySave,
-  createWorkerThreadSummaries,
-  manifestContentFingerprint,
-  resolveTimelineRef,
-} from '../../domain/rules/HistoryTimeline'
-import {
-  hashJson,
-  getManifestPathInDir,
-  getWorkerThreadsPathInDir,
-  getWorkerThreadDetailPath,
-  isMissingHistoryPath,
-  getMessageChunkDir,
-  getArchiveDirForMemberDirName,
   ChatSessionStateFileName,
+  getArchiveDirForMemberDirName,
+  getManifestPathInDir,
+  getMessageChunkDir,
+  getWorkerThreadDetailPath,
+  getWorkerThreadsPathInDir,
+  hashJson,
+  isMissingHistoryPath,
   toSidePartitionSessionSegment,
 } from '../../utils/history'
+
+import { TimelineChunkFiles } from './TimelineChunkFiles'
+import { WorkerThreadFiles } from './WorkerThreadFiles'
 
 /** 路径与产品消息语义由组合根注入，存储只维护消息外框与分片。 */
 interface ChatStateStoreOptions {

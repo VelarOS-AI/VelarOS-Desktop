@@ -1,7 +1,8 @@
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'

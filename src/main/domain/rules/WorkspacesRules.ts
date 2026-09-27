@@ -1,15 +1,16 @@
+import { isAbsolute, relative, resolve, sep } from 'node:path'
+
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
-import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import { z } from 'zod'
+
 import {
-  RequiredStringSchema,
   OptionalSessionRequestSchema,
   optionalSingle,
+  RequiredStringSchema,
   single,
   withSession,
 } from '../../adapters/ipc/schemaPrimitives'
-
-import { isAbsolute, relative, resolve, sep } from 'node:path'
+import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
 /** 词法路径范围判断；真实文件读写边界由相应执行能力校验。 */
 export function isSameOrChild(parentPath: string, childPath: string): boolean {

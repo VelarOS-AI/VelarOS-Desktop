@@ -1,11 +1,13 @@
 import { IpcChannel } from '@velaros/ipc'
-import { IpcEndpoint, type IpcAdapter, typedIpc } from './'
+
+import type { BrowserServiceApi } from '../../application/services/BrowserService'
+import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import {
   normalizeDesktopBrowserScreenshotRequest,
   withResolvedDesktopSession,
 } from '../windows/native'
-import type { BrowserServiceApi } from '../../application/services/BrowserService'
-import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
+
+import { type IpcAdapter, IpcEndpoint, typedIpc } from './'
 
 interface BrowserIpcOptions {
   browser: BrowserServiceApi

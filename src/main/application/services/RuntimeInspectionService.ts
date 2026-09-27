@@ -1,7 +1,9 @@
 import { isPresent, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+
 import { isRuntimeStatusBusy } from '../../domain/rules/ConversationRules'
+import { projectHookPendingConfirmation, resolveWaitSettleReason } from '../../domain/rules/InspectionProjections'
 import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
 import type {
   ChatHookRuntimeIdleStatus,
@@ -9,7 +11,7 @@ import type {
   RuntimeWaitRequest,
   SessionExecutionActivity,
 } from '../../domain/types/InspectionTypes'
-import { projectHookPendingConfirmation, resolveWaitSettleReason } from '../../domain/rules/InspectionProjections'
+
 import type { SessionInspectionApi } from './SessionInspectionService'
 
 /** 运行检视从当前执行路由取状态，事件账只提供短任务的活动证据。 */

@@ -1,7 +1,8 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
-import type { IpcRequestArgsSchema } from './types'
 import { z } from 'zod'
+
 import { EmptyArgsSchema, single } from './schemaPrimitives'
+import type { IpcRequestArgsSchema } from './types'
 
 export const CloudAccountSignInRequestSchema = z.looseObject({
   email: z.string().trim().email().max(320),

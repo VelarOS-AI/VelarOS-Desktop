@@ -1,6 +1,8 @@
-import { createAiSdkModelDriver } from '@velaros-ai/model'
-import type { ChatSendRequest, ChatConfig, SystemConfig } from '@velaros/ipc'
+import type { ChatConfig, ChatSendRequest, SystemConfig } from '@velaros/ipc'
+
 import type { AgentModelResolverApi } from '@velaros-ai/model'
+import { createAiSdkModelDriver } from '@velaros-ai/model'
+
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { ConversationRunConfiguration } from '../../domain/types/ConversationTypes'
 

@@ -1,6 +1,6 @@
-import { utilityProcess } from 'electron'
 import type { UtilityProcess } from 'electron'
-import { createSubprocessCodeRunner } from '@velaros-ai/script'
+import { utilityProcess } from 'electron'
+
 import { AppError } from '@velaros-ai/core/error'
 import type {
   CodeRunnerApi,
@@ -8,6 +8,7 @@ import type {
   ScriptProcessEvents,
   ScriptWorkerCommand,
 } from '@velaros-ai/script'
+import { createSubprocessCodeRunner } from '@velaros-ai/script'
 
 /** Desktop 子进程运行所需的构建产物。 */
 interface ScriptRunnerOptions {

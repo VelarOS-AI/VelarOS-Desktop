@@ -1,4 +1,5 @@
 import { isEmpty } from '@velaros-ai/core'
+
 import type { IpcAdapter } from './IpcEndpoint'
 
 /** 组装层注入具体协议适配器，注册器只持有生命周期。 */
@@ -15,7 +16,7 @@ class IpcRegistry implements IpcRegistryApi {
 
   public register(): () => void {
     if (this.release) return this.release
-    const receipts: (() => void)[] = []
+    const receipts: Array<() => void> = []
     const release = (): void => {
       if (this.release !== release) return
       this.release = undefined

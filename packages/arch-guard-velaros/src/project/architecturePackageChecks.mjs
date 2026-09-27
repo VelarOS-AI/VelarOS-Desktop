@@ -4,6 +4,7 @@ import { basename, dirname, relative, resolve } from 'node:path'
 
 // policies.ts 编译到 dist/policies.js，与 dist/project/ 下的检查同级发布；Bun 直接跑源码时解析到 .ts。
 import { VelarosForbiddenImports, VelarosPackageReadmeRequiredSections } from '../policies.js'
+
 import {
   collectFilesIfExists,
   isInsideDirectory,

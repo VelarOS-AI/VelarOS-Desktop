@@ -12,6 +12,7 @@
  */
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
+
 import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
 
 /** 侧边聊天默认 / 上下限宽度，以及主区必须保住的最小宽度（px）。 */

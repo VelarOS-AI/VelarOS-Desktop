@@ -1,6 +1,7 @@
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+
 import { isBlank, isEmpty } from '@velaros-ai/core'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@hooks/generic'

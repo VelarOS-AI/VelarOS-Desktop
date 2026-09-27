@@ -7,33 +7,35 @@ import type {
   ChatSessionToolResultPayload,
   SerializedMessage,
 } from '@velaros/ipc/protocol'
+
 import { Log } from '@velaros-ai/core'
-import { userFacingError } from '@shared/errors/UserFacingError'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 
-import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
-import { type SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
-import { unreferencedJsonFiles } from '../../utils/history'
-import type {
-  StoredMessagePayloadBlob,
-  StoredToolPayloadBlob,
-  SaveSessionPayloadOptions,
-} from '../../domain/types/HistoryTypes'
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import {
-  payloadReadError,
+  AssistantMessagePayloadDirectoryName,
+  emptySnapshot,
   getBlobPath,
   hashKey,
   isEmptySnapshot,
-  emptySnapshot,
   normalizeSnapshot,
   parseMessagePayloadBlob,
   parseToolPayloadBlob,
-  PayloadRootDirectoryName,
-  UserMessagePayloadDirectoryName,
-  AssistantMessagePayloadDirectoryName,
-  ToolPayloadDirectoryName,
   PayloadBlobVersion,
+  payloadReadError,
+  PayloadRootDirectoryName,
+  ToolPayloadDirectoryName,
+  UserMessagePayloadDirectoryName,
 } from '../../domain/rules/HistoryPayloads'
+import type {
+  SaveSessionPayloadOptions,
+  StoredMessagePayloadBlob,
+  StoredToolPayloadBlob,
+} from '../../domain/types/HistoryTypes'
+import { type SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
+import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
+import { unreferencedJsonFiles } from '../../utils/history'
 /** 路径、展示摘要和运行期载荷保留策略由组装层注入。 */
 export interface ChatPayloadStoreOptions {
   resolveArchivePath(sessionId: string): string

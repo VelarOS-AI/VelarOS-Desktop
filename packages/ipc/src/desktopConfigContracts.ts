@@ -1,12 +1,13 @@
 /** Desktop 持久化配置与设置 IPC 契约。 */
 
-import type { AppLocale } from './protocol'
-import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   OpenRouterRoutingConfig,
 } from '@velaros-ai/model/contracts'
+import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
+
+import type { AppLocale } from './protocol'
 
 export interface ChatConfig {
   provider: ChatProviderId

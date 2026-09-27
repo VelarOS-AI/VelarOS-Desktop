@@ -1,12 +1,12 @@
+import type { ChatConfig } from '@velaros/ipc'
+import { type SystemConfig } from '@velaros/ipc'
+
 import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatProviderId,
   ModelAdapterRegistryApi,
   ModelProviderCollectionApi,
 } from '@velaros-ai/model'
-
-import type { ChatConfig } from '@velaros/ipc'
-import { type SystemConfig } from '@velaros/ipc'
 
 interface ExecutionModelSelection {
   provider?: ChatProviderId

@@ -4,6 +4,7 @@ import type {
   SerializedMessage,
   StreamStatePayload,
 } from '@velaros/ipc/protocol'
+
 import { isNotUndefined } from '@velaros-ai/core'
 import type { GoalState } from '@velaros-ai/velaros/contracts'
 

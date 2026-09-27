@@ -3,13 +3,13 @@ import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import { describe, test } from 'node:test'
-
-import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
+import { promisify } from 'node:util'
 
 import { ProjectGitStatusReader } from '@main/application/services/ProjectGitStatusReader'
 import type { CliCommandRequest, CliCommandResult, CliRunner } from '@main/domain/types/CliTypes'
+
+import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 
 const SessionId = 'project-member'
 const exec = promisify(execFile)
@@ -63,8 +63,8 @@ function reader(run: CliRunner, root = '/project'): ProjectGitStatusReader {
   )
 }
 
-describe('project git status reader', () => {
-  test('only reads a project root registered for the session', async () => {
+void describe('project git status reader', () => {
+  void test('only reads a project root registered for the session', async () => {
     await assert.rejects(
       reader(scriptedRunner({})).read({ sessionId: 'other', projectRoot: '/project' }),
       (error: unknown) =>
@@ -72,7 +72,7 @@ describe('project git status reader', () => {
     )
   })
 
-  test('reports a folder outside any git work tree as not a repository', async () => {
+  void test('reports a folder outside any git work tree as not a repository', async () => {
     const status = await reader(
       scriptedRunner({ 'rev-parse': { exitCode: 128, stderr: 'fatal: not a git repository' } })
     ).read({ sessionId: SessionId, projectRoot: '/project' })
@@ -85,7 +85,7 @@ describe('project git status reader', () => {
     })
   })
 
-  test('fails honestly when git itself cannot answer', async () => {
+  void test('fails honestly when git itself cannot answer', async () => {
     await assert.rejects(
       reader(scriptedRunner({ 'rev-parse': { exitCode: null, timedOut: true } })).read({
         sessionId: SessionId,
@@ -96,7 +96,7 @@ describe('project git status reader', () => {
     )
   })
 
-  test('skips half records left by truncated output and passes the truncation on', async () => {
+  void test('skips half records left by truncated output and passes the truncation on', async () => {
     const status = await reader(
       scriptedRunner({
         'rev-parse': { stdout: '\n' },
@@ -111,7 +111,7 @@ describe('project git status reader', () => {
     assert.equal(status.truncated, true)
   })
 
-  test('reads a real repository relative to a project root inside it', async () => {
+  void test('reads a real repository relative to a project root inside it', async () => {
     const workspace = await realpath(await mkdtemp(join(tmpdir(), 'velaros-project-git-')))
     try {
       const repository = join(workspace, 'repo')

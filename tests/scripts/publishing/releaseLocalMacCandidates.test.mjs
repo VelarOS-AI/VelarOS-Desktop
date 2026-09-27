@@ -10,8 +10,8 @@ import {
   run,
 } from '../../../scripts/publishing/releaseLocalMacCandidates.mjs'
 import {
-  attachSoftwareReleaseNote,
   assertMacPackagingHost,
+  attachSoftwareReleaseNote,
   isMacInstallerAsset,
   isMacInstallerAssetForVersion,
   preflightMacCandidateLayout,

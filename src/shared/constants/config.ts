@@ -1,5 +1,3 @@
-import { DefaultBrowserSearchEngine } from '@velaros-ai/velaros/browser/contracts'
-
 import type {
   ChatConfig,
   DesktopBrowserConfig,
@@ -7,6 +5,8 @@ import type {
   RendererPreferences,
   SystemConfig,
 } from '@velaros/ipc'
+
+import { DefaultBrowserSearchEngine } from '@velaros-ai/velaros/browser/contracts'
 
 import {
   createDesktopDefaultProviderRuntimeConfigs,

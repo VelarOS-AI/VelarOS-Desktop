@@ -1,5 +1,6 @@
-import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import type { ReactElement, ReactNode } from 'react'
+
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
 

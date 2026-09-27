@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+
 import type { ChatStreamNoticeEvent } from '@velaros/ipc/protocol'
 
+import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
+import { ConversationTextNotice } from '@shared/conversation/ConversationText'
+import { ConversationThinkingNotice } from '@shared/conversation/ConversationThinking'
 import { ChatStreamEventApplicator } from '@hooks/chat/runtime/effects/ChatStreamEventApplicator'
 import type { ChatStreamingSessionRegistry } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
 import { createDesktopChatStreamPacer } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
@@ -13,9 +17,6 @@ import {
   applyNoticeToSession,
   conversationNoticeText,
 } from '@hooks/chat/state/stream/chatStreamConversationState'
-import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
-import { ConversationTextNotice } from '@shared/conversation/ConversationText'
-import { ConversationThinkingNotice } from '@shared/conversation/ConversationThinking'
 
 const Answer = '你好，这是一段比较长的回答，用来看它是不是一帧一帧地出现在界面上。'
 

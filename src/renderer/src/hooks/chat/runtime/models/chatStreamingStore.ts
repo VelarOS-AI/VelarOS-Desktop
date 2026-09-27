@@ -15,13 +15,14 @@
  *  - `timers`：本模块所有定时器的作用域（禁裸 setTimeout，见 code-standard §4.4）。
  */
 
-import { ChatStreamConsumer } from '@velaros/ipc/protocol'
 import type { StreamDonePayload } from '@velaros/ipc/protocol'
+import { ChatStreamConsumer } from '@velaros/ipc/protocol'
+
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import { getChatState, updateChatSession } from './chatStore'
-import { ChatStreamProjectionCheckpoint } from './ChatStreamProjectionCheckpoint'
 import { ChatStreamIngressOrder } from './ChatStreamIngressOrder'
+import { ChatStreamProjectionCheckpoint } from './ChatStreamProjectionCheckpoint'
 import type { ChatSession } from './chatTypes'
 
 interface ChatStreamingStore {

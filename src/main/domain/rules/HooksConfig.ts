@@ -1,4 +1,4 @@
-import { isPlainObject, isPresent, isString, isArray } from '@velaros-ai/core'
+import { isArray, isPlainObject, isPresent, isString } from '@velaros-ai/core'
 
 const ConfiguredSecretMarker = '[configured]'
 
@@ -45,14 +45,13 @@ function redactControlPlaneConfig(value: unknown, key = ''): unknown {
     return isPresent(value) ? ConfiguredSecretMarker : value
   }
   if (isArray(value)) return value.map((entry) => redactControlPlaneConfig(entry))
-  if (isPlainObject(value)) {
+  if (isPlainObject(value))
     return Object.fromEntries(
       Object.entries(value).map(([childKey, childValue]) => [
         childKey,
         redactControlPlaneConfig(childValue, childKey),
       ])
     )
-  }
   return isString(value) ? redactInlineConfigSecrets(value) : value
 }
 

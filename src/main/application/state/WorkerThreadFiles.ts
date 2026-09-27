@@ -1,25 +1,27 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
-import type {
-  StoredWorkerThreadsFile,
-  StoredWorkerThreadDetailFile,
-} from '../../domain/types/HistoryTypes'
+
 import {
   mergeWorkerThreadSummariesWithDetails,
   normalizeWorkerThreads,
 } from '../../domain/rules/HistoryTimeline'
+import type {
+  StoredWorkerThreadDetailFile,
+  StoredWorkerThreadsFile,
+} from '../../domain/types/HistoryTypes'
+import type { SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
 import {
-  getWorkerThreadsPathInDir,
-  getWorkerThreadDetailsDir,
-  workerThreadDetailFileName,
   getWorkerThreadDetailPath,
+  getWorkerThreadDetailsDir,
+  getWorkerThreadsPathInDir,
   isMissingHistoryPath,
   unreferencedJsonFiles,
+  workerThreadDetailFileName,
 } from '../../utils/history'
 
 /** worker 摘要和明细文件的异步/同步读写由同一所有者保持格式一致。 */

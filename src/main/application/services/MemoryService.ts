@@ -1,3 +1,5 @@
+import type { ChatSendRequest } from '@velaros/ipc'
+
 import {
   createMemoryStore,
   type MemoryEntry,
@@ -5,7 +7,6 @@ import {
   type MemoryScopeSummary,
   type MemoryStoreApi,
 } from '@velaros-ai/velaros/memory'
-import type { ChatSendRequest } from '@velaros/ipc'
 
 // 会话运行时的集成测试把这条链打成独立包，路径别名在那里解析不了，所以相对引用。
 import { spaceRegistry } from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'

@@ -1,8 +1,9 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
-import type { IpcRequestArgsSchema } from './types'
 import { z } from 'zod'
+
 import { isBlank } from '@velaros-ai/core'
 import { ReasoningLevels } from '@velaros-ai/model/contracts'
+
 import {
   LooseRecordSchema,
   RequiredStringSchema,
@@ -10,6 +11,7 @@ import {
   single,
   withSession,
 } from './schemaPrimitives'
+import type { IpcRequestArgsSchema } from './types'
 
 export const HookTaskSubmissionSchema = z.object({
   commandId: RequiredStringSchema,

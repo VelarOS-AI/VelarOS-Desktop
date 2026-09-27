@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-test('hidden web pages run scripts on the main frame (through DevTools when the page forbids scripts), cancel downloads and report file downloads', () => {
+void test('hidden web pages run scripts on the main frame (through DevTools when the page forbids scripts), cancel downloads and report file downloads', () => {
   const output = execFileSync(
     process.execPath,
     [join(import.meta.dirname, 'fixtures/webSearchPages.mjs')],

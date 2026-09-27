@@ -7,8 +7,9 @@
  * 引导只在主窗口出现：/light、/file-history、独立工作台不挂 MainApp。
  */
 import { type ReactElement, useEffect, useRef } from 'react'
-import { Log } from '@velaros-ai/core'
 import { useLocation, useNavigate } from 'react-router-dom'
+
+import { Log } from '@velaros-ai/core'
 
 import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'

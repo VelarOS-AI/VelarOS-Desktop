@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createModelRuntimeComposition } from '@velaros-ai/model'
+
 import type { AuxiliaryModelConfig } from '@velaros/ipc'
-import { DefaultSystemConfig } from '../../../../src/shared/constants/config'
+
+import { createModelRuntimeComposition } from '@velaros-ai/model'
+
 import {
   isAuxiliaryModelTaskEnabled,
   resolveAuxiliaryModelRuntime,
 } from '../../../../src/main/application/runtime/AuxiliaryModelRuntime'
+import { DefaultSystemConfig } from '../../../../src/shared/constants/config'
 
 function configuration(selection: AuxiliaryModelConfig) {
   return {
@@ -18,7 +21,7 @@ function configuration(selection: AuxiliaryModelConfig) {
   }
 }
 
-test('incomplete auxiliary configuration cannot resolve or call a model', async () => {
+void test('incomplete auxiliary configuration cannot resolve or call a model', async () => {
   const composition = createModelRuntimeComposition({
     environment: {},
     providerScripts: { configPaths: [] },
@@ -49,7 +52,7 @@ test('incomplete auxiliary configuration cannot resolve or call a model', async 
   assert.equal(resolutions, 0)
 })
 
-test('configured official auxiliary models reach the current resolver unchanged', async () => {
+void test('configured official auxiliary models reach the current resolver unchanged', async () => {
   const composition = createModelRuntimeComposition({
     environment: {},
     providerScripts: { configPaths: [] },
@@ -73,7 +76,7 @@ test('configured official auxiliary models reach the current resolver unchanged'
   assert.equal(runtime.model, 'VelarOS/chosen')
 })
 
-test('failed auxiliary resolution never retries with the primary model', async () => {
+void test('failed auxiliary resolution never retries with the primary model', async () => {
   const composition = createModelRuntimeComposition({
     environment: {},
     providerScripts: { configPaths: [] },
@@ -98,7 +101,7 @@ test('failed auxiliary resolution never retries with the primary model', async (
   assert.equal(resolutions, 1)
 })
 
-test('automatic auxiliary tasks require both configuration and their enabled switch', () => {
+void test('automatic auxiliary tasks require both configuration and their enabled switch', () => {
   const systemConfig = structuredClone(DefaultSystemConfig)
   systemConfig.auxiliaryModels.chatSuggestions.enabled = true
   assert.equal(isAuxiliaryModelTaskEnabled(systemConfig, 'chatSuggestions'), false)

@@ -3,20 +3,21 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
-import {
-  branchTimelineKey,
-  ChatSessionStorageVersion,
-  DEFAULT_ACTIVE_BRANCH_ID,
-  type ChatPersistedMessageEnvelope,
-  type ChatSessionStateSaveSnapshot,
-} from '@velaros/ipc'
+
 import { HistoryService } from '@main/application/services/HistoryService'
-import { ChatPayloadStore } from '@main/application/state/ChatPayloadStore'
 import { SessionSearchService } from '@main/application/services/SessionSearchService'
 import { ChatFolderRegistryStore } from '@main/application/state/ChatFolderRegistryStore'
-import { ChatSessionStateFileName } from '@main/utils/history'
+import { ChatPayloadStore } from '@main/application/state/ChatPayloadStore'
 import { ChatStateStore } from '@main/application/state/ChatStateStore'
+import { ChatSessionStateFileName } from '@main/utils/history'
+import {
+  branchTimelineKey,
+  type ChatPersistedMessageEnvelope,
+  type ChatSessionStateSaveSnapshot,
+  ChatSessionStorageVersion,
+  DEFAULT_ACTIVE_BRANCH_ID,
+} from '@velaros/ipc'
+import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-chat-history-'))
@@ -104,7 +105,7 @@ function folderSnapshot(): ChatFolderRegistrySnapshot {
   }
 }
 
-test('chunked history preserves opaque product fields and pages at injected turn boundaries', async () => {
+void test('chunked history preserves opaque product fields and pages at injected turn boundaries', async () => {
   const f = await fixture()
   try {
     const input = snapshot(180)
@@ -128,7 +129,7 @@ test('chunked history preserves opaque product fields and pages at injected turn
   }
 })
 
-test('partial saves preserve the unseen prefix and an empty snapshot never wipes saved history', async () => {
+void test('partial saves preserve the unseen prefix and an empty snapshot never wipes saved history', async () => {
   const f = await fixture()
   try {
     const initial = snapshot(180)
@@ -159,7 +160,7 @@ test('partial saves preserve the unseen prefix and an empty snapshot never wipes
   }
 })
 
-test('accepted snapshots are isolated from producer mutation while waiting for disk', async () => {
+void test('accepted snapshots are isolated from producer mutation while waiting for disk', async () => {
   const f = await fixture()
   try {
     const input = snapshot(1)
@@ -183,7 +184,7 @@ test('accepted snapshots are isolated from producer mutation while waiting for d
   }
 })
 
-test('an unreadable or corrupt existing manifest cannot be overwritten by either save path', async () => {
+void test('an unreadable or corrupt existing manifest cannot be overwritten by either save path', async () => {
   const f = await fixture()
   try {
     await f.state.saveSession('session', snapshot(4))
@@ -210,7 +211,7 @@ test('an unreadable or corrupt existing manifest cannot be overwritten by either
   }
 })
 
-test('deleting queued history seals writes and subsequent reads never create a member directory', async () => {
+void test('deleting queued history seals writes and subsequent reads never create a member directory', async () => {
   const f = await fixture()
   try {
     const accepted = f.state.saveSession('session', snapshot(10))
@@ -228,7 +229,7 @@ test('deleting queued history seals writes and subsequent reads never create a m
   }
 })
 
-test('partition deletion awaits every path before reporting a failed partition', async () => {
+void test('partition deletion awaits every path before reporting a failed partition', async () => {
   const f = await fixture()
   try {
     await f.state.saveSession('session', snapshot(3))
@@ -245,7 +246,7 @@ test('partition deletion awaits every path before reporting a failed partition',
   }
 })
 
-test('missing or unreadable group data loads as empty without touching the file', async () => {
+void test('missing or unreadable group data loads as empty without touching the file', async () => {
   const f = await fixture()
   try {
     assert.equal(await f.folders.load(), null)
@@ -262,7 +263,7 @@ test('missing or unreadable group data loads as empty without touching the file'
   }
 })
 
-test('search reads the complete timeline and observes async, sync, folder and delete commits immediately', async () => {
+void test('search reads the complete timeline and observes async, sync, folder and delete commits immediately', async () => {
   const f = await fixture()
   const search = new SessionSearchService({ state: f.state, folders: f.folders })
   try {
@@ -306,7 +307,7 @@ test('search reads the complete timeline and observes async, sync, folder and de
   }
 })
 
-test('history service commits real snapshots before acknowledging and deletes all owned files', async () => {
+void test('history service commits real snapshots before acknowledging and deletes all owned files', async () => {
   const f = await fixture()
   const payloads = new ChatPayloadStore({
     resolveArchivePath: f.pathOf,

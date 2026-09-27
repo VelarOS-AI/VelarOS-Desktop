@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Result } from '@velaros-ai/core/result'
-import { Result as ResultFactory } from '@velaros-ai/core/result'
-
 import type {
   ConfigKeyValue,
   DesktopBrowserConfig,
   DesktopProjectConfig,
   SystemConfig,
 } from '@velaros/ipc'
+
+import type { Result } from '@velaros-ai/core/result'
+import { Result as ResultFactory } from '@velaros-ai/core/result'
 
 import {
   DefaultBrowserConfig,

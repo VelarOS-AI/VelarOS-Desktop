@@ -1,5 +1,6 @@
-import { createElectronBrowserRuntime } from '@velaros-ai/velaros/browser/electron'
 import { BrowserWindow, dialog } from 'electron'
+
+import { createElectronBrowserRuntime } from '@velaros-ai/velaros/browser/electron'
 
 import {
   resolveTrustedRendererIpcOrigins,
@@ -12,6 +13,7 @@ import { BrowserService, type BrowserServiceApi } from '../../application/servic
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 import { selectBrowserWebAuthnAccount } from '../../domain/rules/BrowserRules'
+
 import { storagePathService } from './SharedResources'
 
 /**

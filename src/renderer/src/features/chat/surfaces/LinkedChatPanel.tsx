@@ -1,10 +1,11 @@
 import { ArrowSquareOutIcon, ChatCircleIcon } from '@phosphor-icons/react'
+import type { ReactElement, ReactNode } from 'react'
+
 import {
   ChatScrollNavigatorVisibilityToggle,
   useChatScrollNavigatorHidden,
 } from '@velaros-ai/ui/conversation'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
-import type { ReactElement, ReactNode } from 'react'
 
 import { ChatPopoutWindow } from './ChatPopoutWindow'
 import { sideChatScrollNavigatorVisibilityStore } from './chatScrollNavigatorStore'

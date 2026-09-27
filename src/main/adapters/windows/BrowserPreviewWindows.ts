@@ -1,16 +1,16 @@
+import {
+  type AppBrowserPreviewWindowIdentity,
+  type AppBrowserPreviewWindowRequest,
+  IpcChannel,
+  resolveBrowserRuntimeSessionId,
+} from '@velaros/ipc'
+import { BrowserWindow, screen } from 'electron'
+
 import { isNonBlankString, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { currentPlatform } from '@velaros-ai/core/platform'
 import { optionalWhen } from '@velaros-ai/core/utils/optionalWhen'
-import { BrowserWindow, screen } from 'electron'
-import {
-  resolveBrowserRuntimeSessionId,
-  type AppBrowserPreviewWindowIdentity,
-  type AppBrowserPreviewWindowRequest,
-  IpcChannel,
-} from '@velaros/ipc'
-import { typedIpc } from '../ipc'
-import { listAppWindows, tagVelarWindow } from './WindowIdentity'
+
 import {
   BrowserPreviewWindowChromeHeight,
   BrowserPreviewWindowMinimumSize,
@@ -19,6 +19,9 @@ import {
   fitBrowserPreviewWindowToAspectRatio,
   normalizeBrowserPreviewAspectRatio,
 } from '../../domain/rules/WindowPolicy'
+import { typedIpc } from '../ipc'
+
+import { listAppWindows, tagVelarWindow } from './WindowIdentity'
 
 interface BrowserPreviewWindowRecord {
   target: AppBrowserPreviewWindowRequest

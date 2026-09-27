@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { DesktopSpaceOverview } from '@velaros/ipc'
+
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-
-import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import {
   useEventListener,

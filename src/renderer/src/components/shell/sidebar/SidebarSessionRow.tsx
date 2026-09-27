@@ -6,6 +6,7 @@ import {
   PushPinSimpleSlashIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
+
 import { optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { MarqueeText, StyleUtils } from '@velaros-ai/ui'

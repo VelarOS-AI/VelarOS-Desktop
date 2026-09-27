@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { ConversationTextBoard } from '@main/application/runtime/ConversationText'
+
 import type { ConversationTextProjection } from '@shared/conversation/ConversationText'
 
 const projection = (

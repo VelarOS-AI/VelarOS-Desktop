@@ -1,9 +1,12 @@
-import { AppError } from '@velaros-ai/core/error'
 import { IpcChannel } from '@velaros/ipc'
+
+import { AppError } from '@velaros-ai/core/error'
+
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
-import type { IpcTransportApi } from '../ipc'
-import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 import { mergeHookConfigPatch, redactControlPlaneConfig } from '../../domain/rules/HooksConfig'
+import type { IpcTransportApi } from '../ipc'
+
+import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 
 export interface HookControlCommandsOptions {
   config: Pick<ConfigServiceApi, 'chatConfig' | 'systemConfig'>

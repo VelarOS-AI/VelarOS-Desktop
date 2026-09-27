@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
+
 import { HookBridge } from '@main/adapters/hooks/HookBridge'
 import { VelarHookGuideRelay } from '@main/adapters/hooks/VelarHookGuideRelay'
 import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
@@ -20,7 +21,7 @@ class Renderer extends EventEmitter {
   }
 }
 
-test('ready waiters share window readiness and release destroyed listeners', async () => {
+void test('ready waiters share window readiness and release destroyed listeners', async () => {
   const bridge = new HookBridge()
   const renderer = new Renderer(1)
   const first = bridge.waitFor(renderer, 30_000)
@@ -35,7 +36,7 @@ test('ready waiters share window readiness and release destroyed listeners', asy
   bridge.close()
 })
 
-test('readiness cannot be inherited by a different renderer reusing an ID', async () => {
+void test('readiness cannot be inherited by a different renderer reusing an ID', async () => {
   const bridge = new HookBridge()
   const old = new Renderer(1)
   const replacement = new Renderer(1)
@@ -47,7 +48,7 @@ test('readiness cannot be inherited by a different renderer reusing an ID', asyn
   bridge.close()
 })
 
-test('ping response must come from the probed window and nonce cannot replace a waiter', async () => {
+void test('ping response must come from the probed window and nonce cannot replace a waiter', async () => {
   const bridge = new HookBridge()
   const renderer = new Renderer(1)
   let settled = false
@@ -66,7 +67,7 @@ test('ping response must come from the probed window and nonce cannot replace a 
 })
 
 for (const action of ['reset', 'close', 'destroy'] as const) {
-  test(`${action} settles readiness and ping immediately`, async () => {
+  void test(`${action} settles readiness and ping immediately`, async () => {
     const bridge = new HookBridge()
     const renderer = new Renderer(1)
     const ready = bridge.waitFor(renderer, 30_000)
@@ -85,7 +86,7 @@ for (const action of ['reset', 'close', 'destroy'] as const) {
   })
 }
 
-test('timeout releases bridge listeners and can reuse the completed ping nonce', async () => {
+void test('timeout releases bridge listeners and can reuse the completed ping nonce', async () => {
   const bridge = new HookBridge()
   const renderer = new Renderer(1)
   assert.equal(await bridge.waitForPong(renderer, 'nonce', 1), false)
@@ -101,7 +102,7 @@ function result(id: string): VelarHookGuideBubbleResult {
 }
 
 for (const buffered of [true, false]) {
-  test(`guide result is consumed once (${buffered ? 'buffered' : 'waiting'})`, async () => {
+  void test(`guide result is consumed once (${buffered ? 'buffered' : 'waiting'})`, async () => {
     const guide = new VelarHookGuideRelay()
     guide.register('bubble')
     const waiting = buffered ? undefined : guide.waitForResult('bubble', 30_000)
@@ -113,7 +114,7 @@ for (const buffered of [true, false]) {
   })
 }
 
-test('new guide cancels the old waiter; disposal rejects new work', async () => {
+void test('new guide cancels the old waiter; disposal rejects new work', async () => {
   const guide = new VelarHookGuideRelay()
   guide.register('old')
   const waiting = guide.waitForResult('old', 30_000)
@@ -129,7 +130,7 @@ test('new guide cancels the old waiter; disposal rejects new work', async () => 
   assert.equal(guide.submitResult(result('new')), false)
 })
 
-test('event payloads are isolated across caller, listeners and query results', () => {
+void test('event payloads are isolated across caller, listeners and query results', () => {
   const runtime = new VelarHookRuntime({ now: () => 42, createId: () => 'event' })
   const input: VelarHookEventInput = {
     kind: 'execution.state',
@@ -157,7 +158,7 @@ test('event payloads are isolated across caller, listeners and query results', (
   assert.equal(runtime.sessionExecutionActivity('s').executionEventCount, 1)
 })
 
-test('event retention preserves session activity and reports the first available sequence', () => {
+void test('event retention preserves session activity and reports the first available sequence', () => {
   const runtime = new VelarHookRuntime({ retentionLimit: 1 })
   runtime.recordEvent({ kind: 'execution.state', source: 'velar', sessionId: 's', payload: {} })
   runtime.recordEvent({ kind: 'session.saved', source: 'velar', sessionId: 'other', payload: {} })

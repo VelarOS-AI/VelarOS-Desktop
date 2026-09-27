@@ -1,7 +1,8 @@
 import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
+import type { ReactElement } from 'react'
+
 import { isEmpty } from '@velaros-ai/core'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
-import type { ReactElement } from 'react'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@components/business/workspace'

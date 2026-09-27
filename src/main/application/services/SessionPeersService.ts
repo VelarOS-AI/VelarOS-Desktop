@@ -1,9 +1,20 @@
 import { randomUUID } from 'node:crypto'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import type { DesktopCapabilityScope, VelarHookListSessionsData } from '@velaros/ipc'
+
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { DesktopCapabilityScope, VelarHookListSessionsData } from '@velaros/ipc'
+import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
+import type {
+  SessionAnswer,
+  SessionAskInput,
+  SessionPeer,
+  SessionTellInput,
+  SessionTold,
+  SessionWorkspace,
+} from '@velaros-ai/velaros/sessions/contracts'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
 
 import {
   findPeerContext,
@@ -14,15 +25,6 @@ import {
 import type { ConversationRunOutcome } from '../../domain/types/ConversationTypes'
 import type { PeerContext } from '../../domain/types/HooksTypes'
 import type { ConversationRuntimeApi } from '../runtime/ConversationRuntime'
-import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
-import type {
-  SessionAnswer,
-  SessionAskInput,
-  SessionPeer,
-  SessionTellInput,
-  SessionTold,
-  SessionWorkspace,
-} from '@velaros-ai/velaros/sessions/contracts'
 
 /** 交给界面去投的一条同伴消息：新成员由界面建进对话，不切过去；主进程接下这一轮才算交上。 */
 export interface PeerTask {

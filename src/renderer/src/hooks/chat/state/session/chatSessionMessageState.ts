@@ -8,6 +8,7 @@ import {
   isConversationTurnInputMessage,
   resolveChatMessageConversationKind,
 } from '@velaros/ipc/protocol'
+
 import { isBlank, isNonBlankString, isPresent, last, truncate } from '@velaros-ai/core'
 import { type AppError } from '@velaros-ai/core/error'
 

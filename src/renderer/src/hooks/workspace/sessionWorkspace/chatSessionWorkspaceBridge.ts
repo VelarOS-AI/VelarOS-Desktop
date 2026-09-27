@@ -2,10 +2,10 @@
  * 聊天侧「工作区」编排：把大 payload 恢复与主进程 roots 对齐收敛到少数入口，避免
  * useChat / sendMessage 各自拼一套顺序。
  */
+import type { DesktopSpaceOverview } from '@velaros/ipc'
+
 import { isPresent, Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-
-import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import type { SpaceBinding } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'

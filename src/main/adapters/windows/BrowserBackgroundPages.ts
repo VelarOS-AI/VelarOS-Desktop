@@ -1,12 +1,15 @@
-import { SharedBrowserWebviewPartition } from '@shared/browser/browserWebviewPartition'
+import { BrowserWindow, type WebContents } from 'electron'
+
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { BrowserWindow, type WebContents } from 'electron'
+
+import { SharedBrowserWebviewPartition } from '@shared/browser/browserWebviewPartition'
 
 import type {
   BackgroundPageListener,
   BrowserBackgroundPagesApi,
 } from '../../application/services/BrowserService'
+
 import { tagVelarWindow } from './WindowIdentity'
 
 /** 后台页面的窗口尺寸：按常见桌面宽度排版，模型看到的布局与界面里的一致。 */

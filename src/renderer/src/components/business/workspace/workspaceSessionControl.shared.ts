@@ -1,9 +1,10 @@
-import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
-import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
-import type { MessageKey } from '@/i18n'
+import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
+import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
+
 import { formatBrowserAddressLabel } from '@utils/workspace/browserAddress.utils'
+import type { MessageKey } from '@/i18n'
 
 export { normalizeBrowserWorkspaceUrls } from '@utils/workspace/browserAddress.utils'
 

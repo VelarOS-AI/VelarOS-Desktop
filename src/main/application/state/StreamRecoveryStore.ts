@@ -1,29 +1,33 @@
-import { mkdir, open, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+
 import type {
   ChatStreamEvent,
   ChatStreamEventEnvelope,
   ChatStreamSnapshot,
-  ChatStreamSnapshotItem,
   ChatStreamSnapshotCursor,
+  ChatStreamSnapshotItem,
 } from '@velaros/ipc/protocol'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { textFileIo } from '@velaros-ai/core/text-files'
+
 import { isArray, isBoolean, isEmpty, isPlainObject, isPresent, isString } from '@velaros-ai/core'
+import { textFileIo } from '@velaros-ai/core/text-files'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+
 import { userFacingError } from '@shared/errors/UserFacingError'
-import { rejectedReasons } from '../../utils/async'
-import type {
-  RecoveryState,
-  RecoveryOperation,
-  RecoveryLane,
-  StreamRecoveryOptions,
-} from '../../domain/types/StreamingTypes'
+
 import {
-  StreamRecoveryFileName,
+  isTerminalStreamEvent,
   readRecoveryItem,
   recoveryError,
-  isTerminalStreamEvent,
+  StreamRecoveryFileName,
 } from '../../domain/rules/StreamingRules'
+import type {
+  RecoveryLane,
+  RecoveryOperation,
+  RecoveryState,
+  StreamRecoveryOptions,
+} from '../../domain/types/StreamingTypes'
+import { rejectedReasons } from '../../utils/async'
 
 /** 持久化成功后才交付带序号的事件；快照确认后裁剪恢复日志。 */
 export interface StreamRecoveryStoreApi {

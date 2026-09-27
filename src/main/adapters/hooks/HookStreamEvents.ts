@@ -2,6 +2,7 @@ import { AppError, Log } from '@velaros-ai/core'
 
 import { summarizeHookNotice, summarizeHookStatePayload } from '../../domain/rules/HooksEvents'
 import type { ChatStreamBridge } from '../ipc/ChatStreamBridge'
+
 import type { VelarHookRuntimeApi } from './VelarHookRuntime'
 
 const log = Log.tag('HookStreamEvents')

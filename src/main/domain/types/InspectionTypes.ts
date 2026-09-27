@@ -1,8 +1,11 @@
-import type { SessionExecutionStatus } from './ConversationTypes'
 import type { ExecutionPendingInteractionSnapshot } from '@velaros/ipc/protocol'
 import type { z } from 'zod'
+
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+
 import type { ChatHookSessionRecordSchema, projectHookPlatformDebug } from '../rules/InspectionProjections'
+
+import type { SessionExecutionStatus } from './ConversationTypes'
 
 export type ChatHookSessionRecord = z.infer<typeof ChatHookSessionRecordSchema>
 

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
 import { restoreSessionFromDisk } from '@hooks/chat/state/session/chatSessionPersistence'
 import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
 import { applyStreamStateToSession } from '@hooks/chat/state/stream/chatStreamRuntimeState'
-import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 
 const project = (
   session: ReturnType<typeof createSession>,

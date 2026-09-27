@@ -1,15 +1,19 @@
+import os from 'node:os'
 import { join } from 'node:path'
+
+import { app } from 'electron'
+
+import { toNullable } from '@velaros-ai/core'
 import type { ModelProviderCollectionApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
-import { dataRootSchemaGuard, storagePathService } from './SharedResources'
+
+import type { CloudAccountServiceApi } from '../../application/services/CloudAccountService'
 import { createConfigNormalizer } from '../../application/services/ConfigNormalizer'
 import { createConfigService } from '../../application/services/ConfigService'
-import { createConfigStore } from '../../application/state/ConfigStore'
-import os from 'node:os'
-import { toNullable } from '@velaros-ai/core'
-import { app } from 'electron'
-import type { CloudAccountServiceApi } from '../../application/services/CloudAccountService'
 import { FeedbackLogReader } from '../../application/services/FeedbackLogReader'
 import { FeedbackService } from '../../application/services/FeedbackService'
+import { createConfigStore } from '../../application/state/ConfigStore'
+
+import { dataRootSchemaGuard, storagePathService } from './SharedResources'
 
 /** 配置组装只注入模型目录、宿主环境和文件位置。 */
 export function assembleConfiguration(

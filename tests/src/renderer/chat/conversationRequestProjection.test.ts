@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+
+import {
+  ConversationRequestNotice,
+  type ConversationRequestProjection,
+} from '@shared/conversation/ConversationRequest'
 import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
@@ -7,10 +12,6 @@ import {
 } from '@hooks/chat/state/session/chatSessionPersistence'
 import { buildImmediateChatSessionPersistenceFingerprint } from '@hooks/chat/state/session/chatSessionPersistencePolicy.pure'
 import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
-import {
-  ConversationRequestNotice,
-  type ConversationRequestProjection,
-} from '@shared/conversation/ConversationRequest'
 
 const payload: ConversationRequestProjection = {
   id: 'conversation:request:s:one',

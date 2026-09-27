@@ -1,7 +1,8 @@
+import type { ReactElement } from 'react'
+
 import { isEmpty } from '@velaros-ai/core'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
-import type { ReactElement } from 'react'
 
 import type { DebugSessionSnapshot } from '@hooks/debug'
 import type { DebugLogPanelRecord } from '@hooks/debug/debugLogBridge'
@@ -13,7 +14,7 @@ import { type MessageKey, useI18n } from '@/i18n'
 
 import { ChatDebugContextSection } from './ChatDebugContextSection'
 import { ChatDebugTimeline } from './ChatDebugTimeline'
-import { type ChatDebugTurnTrace, ChatDebugTurns } from './ChatDebugTurns'
+import { ChatDebugTurns, type ChatDebugTurnTrace } from './ChatDebugTurns'
 import { DebugConsoleRow } from './DebugConsoleRow'
 import { DebugIpcRow } from './DebugIpcRow'
 import { DebugJsonBlock } from './DebugJsonBlock'

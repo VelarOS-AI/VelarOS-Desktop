@@ -3,6 +3,7 @@ import { test } from 'node:test'
 
 import type { CloudFeedbackSubmission } from '@velaros/ipc'
 import JSZip from 'jszip'
+
 import { FeedbackService, type FeedbackServiceOptions } from '../../../../src/main/application/services/FeedbackService'
 
 function createService(options: Partial<FeedbackServiceOptions> = {}) {
@@ -21,7 +22,7 @@ function createService(options: Partial<FeedbackServiceOptions> = {}) {
   })
 }
 
-test('all four cached packages remain submit-ready; preparing a fifth evicts only the oldest', async () => {
+void test('all four cached packages remain submit-ready; preparing a fifth evicts only the oldest', async () => {
   const service = createService()
   const prepared = await Promise.all(
     ['one', 'two', 'three', 'four'].map((issue) => service.prepare(issue))
@@ -35,7 +36,7 @@ test('all four cached packages remain submit-ready; preparing a fifth evicts onl
     assert.deepEqual(await service.submit(item.id), { id: 'receipt' })
 })
 
-test('expiry uses the displayed deadline and discard releases the prepared package', async () => {
+void test('expiry uses the displayed deadline and discard releases the prepared package', async () => {
   let now = 1_000
   const service = createService({ now: () => now })
   const expired = await service.prepare('expired')
@@ -49,7 +50,7 @@ test('expiry uses the displayed deadline and discard releases the prepared packa
   assert.deepEqual(await service.submit(valid.id), { id: 'receipt' })
 })
 
-test('concurrent and reentrant submissions share one upload; completed evidence cannot be reused', async () => {
+void test('concurrent and reentrant submissions share one upload; completed evidence cannot be reused', async () => {
   let calls = 0
   let nested: Promise<{ readonly id: string }> | undefined
   let release!: (value: { readonly id: string }) => void
@@ -74,7 +75,7 @@ test('concurrent and reentrant submissions share one upload; completed evidence 
   await assert.rejects(service.submit(prepared.id), { code: 'NOT_FOUND' })
 })
 
-test('failed upload retains evidence for an explicit retry without automatically retrying', async () => {
+void test('failed upload retains evidence for an explicit retry without automatically retrying', async () => {
   let calls = 0
   const service = createService({
     upload: async () => {
@@ -90,7 +91,7 @@ test('failed upload retains evidence for an explicit retry without automatically
   assert.equal(calls, 2)
 })
 
-test('preview, issue file, submitted text and redaction report describe the same sanitized evidence', async () => {
+void test('preview, issue file, submitted text and redaction report describe the same sanitized evidence', async () => {
   const uploads: CloudFeedbackSubmission[] = []
   const service = createService({
     upload: async (submission) => {
@@ -116,7 +117,7 @@ test('preview, issue file, submitted text and redaction report describe the same
   assert.equal(environment.evidencePolicy.recentLogFiles, 0)
 })
 
-test('empty feedback fails before reading logs or calling the upload port', async () => {
+void test('empty feedback fails before reading logs or calling the upload port', async () => {
   const service = createService({
     readLogs: async () => {
       throw new Error('must not read logs')

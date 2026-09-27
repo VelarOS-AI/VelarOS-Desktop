@@ -3,7 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { SessionPermissionService, type PermissionSession, type SessionPermissionRequestHandler } from '@main/application/services/SessionPermissionService'
+import { type PermissionSession, type SessionPermissionRequestHandler,SessionPermissionService } from '@main/application/services/SessionPermissionService'
+
 import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
 
 interface CapturedHandlers {

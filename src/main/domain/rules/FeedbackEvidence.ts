@@ -1,15 +1,17 @@
-import type { CloudFeedbackSubmission } from '@velaros/ipc'
-import type {
-  FeedbackEvidenceTextEntry,
-  FeedbackEvidencePackageReport,
-  SanitizedFeedbackEvidencePackage,
-  RedactionResult,
-} from '../types/FeedbackTypes'
 import { basename, extname } from 'node:path'
+
+import type { CloudFeedbackSubmission } from '@velaros/ipc'
+import JSZip, { type JSZipObject } from 'jszip'
 
 import { isEmpty, isNumber, isObject, isString, stringifyPretty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import JSZip, { type JSZipObject } from 'jszip'
+
+import type {
+  FeedbackEvidencePackageReport,
+  FeedbackEvidenceTextEntry,
+  RedactionResult,
+  SanitizedFeedbackEvidencePackage,
+} from '../types/FeedbackTypes'
 
 const FeedbackEvidencePackageLimits = Object.freeze({
   maximumArchiveBytes: 60 * 1_024 * 1_024,

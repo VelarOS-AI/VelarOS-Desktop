@@ -1,32 +1,37 @@
 import { randomUUID } from 'node:crypto'
+
+import type { AppBrowserPreviewWindowRequest } from '@velaros/ipc'
+import { IpcChannel } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
+
 import { isEmpty, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { BrowserWindow } from 'electron'
-import { IpcChannel } from '@velaros/ipc'
-import type { AppBrowserPreviewWindowRequest } from '@velaros/ipc'
+
 import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import {
   parseOptionalWorkspaceSpaceKind,
   type WorkspaceSpaceKind,
 } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
-import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
+
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
-import type { HookWindowCommandsApi } from './HookWindowCommands'
-import type { HookGuideCommandsApi } from './HookGuideCommands'
-import type { HookTaskDeliveryApi } from './VelarHookTaskDeliveryRegistry'
-import type { VelarHookRuntimeApi } from './VelarHookRuntime'
-import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
-import type { PeerCoordinationApi } from './PeerCoordinationService'
+import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
+import { fingerprintHookTask } from '../../domain/rules/HooksCommands'
+import { hookInteractionAnswer } from '../../domain/rules/HooksConfirmation'
+import { normalizeHookText } from '../../domain/rules/HooksEvents'
+import type { SessionLease } from '../../domain/types/AccountTypes'
+import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
 import type {
-  HookBrowserPreviewState,
   HookBrowserFrameSource,
+  HookBrowserPreviewState,
   VelarHookSendTargetInput,
 } from '../../domain/types/HooksTypes'
-import type { SessionLease } from '../../domain/types/AccountTypes'
-import { fingerprintHookTask } from '../../domain/rules/HooksCommands'
-import { normalizeHookText } from '../../domain/rules/HooksEvents'
-import { hookInteractionAnswer } from '../../domain/rules/HooksConfirmation'
+
+import type { HookGuideCommandsApi } from './HookGuideCommands'
+import type { HookWindowCommandsApi } from './HookWindowCommands'
+import type { PeerCoordinationApi } from './PeerCoordinationService'
+import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
+import type { VelarHookRuntimeApi } from './VelarHookRuntime'
+import type { HookTaskDeliveryApi } from './VelarHookTaskDeliveryRegistry'
 
 export interface HookSessionCommandsOptions {
   runtime: Pick<VelarHookRuntimeApi, 'listEvents'>

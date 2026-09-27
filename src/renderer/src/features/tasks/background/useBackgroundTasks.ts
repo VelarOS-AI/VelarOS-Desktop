@@ -1,7 +1,8 @@
 /** 系统任务页的后台进程投影；只复用 Host system IPC，不依赖任何可选 Mod。 */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isEmpty } from '@velaros-ai/core'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
+
+import { isEmpty } from '@velaros-ai/core'
 
 import { rendererIpc } from '@/ipc'
 

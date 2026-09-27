@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+
 import { first } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -52,7 +53,7 @@ export function useModelSettings(): UseModelSettingsReturn {
   const settingsProvider =
     cloudFeatures.resolved &&
     configuredProviderPreset.managedByCloud &&
-    !cloudFeatures.managedProviderIds.some((providerId) => providerId === cfg.provider)
+    !(cloudFeatures.managedProviderIds as readonly string[]).includes(cfg.provider)
       ? (first(
           providerPresets.filter((preset) => !preset.managedByCloud).map((preset) => preset.id)
         ) ?? cfg.provider)

@@ -1,6 +1,14 @@
+import type {
+  SystemBackgroundTasksChangedEvent,
+  SystemBackgroundTasksChangedKind,
+  SystemConsoleOutput,
+  SystemConsoleOutputEvent,
+  SystemSessionBackgroundTasksTerminateResult,
+} from '@velaros/ipc'
+
 import { Log } from '@velaros-ai/core'
 import { AppError, type ErrorCode } from '@velaros-ai/core/error'
-import { TimerScope, type TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type {
   LocalShellHostApi,
   LocalShellHostOptions,
@@ -22,13 +30,6 @@ import type {
   ShellTaskTerminateRequest,
 } from '@velaros-ai/velaros/shell/contracts'
 import { createLocalShellHost } from '@velaros-ai/velaros/shell/local'
-import type {
-  SystemBackgroundTasksChangedEvent,
-  SystemBackgroundTasksChangedKind,
-  SystemConsoleOutput,
-  SystemConsoleOutputEvent,
-  SystemSessionBackgroundTasksTerminateResult,
-} from '@velaros/ipc'
 
 // 会话运行时的集成测试把这条链打成独立包（外部包不打进去），路径别名在那里解析不了，所以相对引用。
 import { userFacingError } from '../../../shared/errors/UserFacingError'
@@ -198,7 +199,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
         'PLATFORM',
         `会话 ${sessionId} 有 ${failures.length} 个后台任务没能停下`,
         { key: 'errors.backgroundTasks.someNotStopped', params: { count: failures.length } },
-        { cause: new AggregateError(failures) }
+        { cause: new AggregateError(failures, 'Background tasks did not stop') }
       )
     const results = outcomes.flatMap((outcome) =>
       outcome.status === 'fulfilled' ? [outcome.value] : []
@@ -393,7 +394,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
   /** 一批任务的同一种变更，按会话各发一条通知。 */
   private notifyBySession(
     changeKind: SystemBackgroundTasksChangedKind,
-    tasks: readonly (readonly [taskId: string, sessionId: Nullable<string>])[]
+    tasks: ReadonlyArray<readonly [taskId: string, sessionId: Nullable<string>]>
   ): void {
     const bySession = new Map<Nullable<string>, string[]>()
     for (const [taskId, sessionId] of tasks)

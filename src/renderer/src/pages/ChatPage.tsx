@@ -5,8 +5,9 @@
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
-import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
+
 import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@components/chat/ChatWindow'

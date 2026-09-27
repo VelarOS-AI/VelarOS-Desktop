@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test, type TestContext } from 'node:test'
+
 import { BrowserPreviewService, type BrowserPreviewServiceOptions } from '@main/application/services/BrowserPreviewService'
 import { type BrowserPreviewClient } from '@main/domain/types/BrowserPreviewTypes'
+
 import type { BrowserPagePreviewStreamEvent, BrowserSiteContext } from '@velaros-ai/velaros/browser'
 
 function fixture(t: TestContext) {
@@ -96,9 +98,9 @@ const frame: BrowserPagePreviewStreamEvent = {
   },
 }
 
-test('preview forwards frames and releases the exact stream and listener once', async (t) => {
-  const f = fixture(t),
-    client = f.client()
+void test('preview forwards frames and releases the exact stream and listener once', async (t) => {
+  const f = fixture(t);
+    const client = f.client()
   await f.service.start(client.owner, request)
   f.emit(frame)
   assert.deepEqual(f.events, [frame])
@@ -111,11 +113,11 @@ test('preview forwards frames and releases the exact stream and listener once', 
   assert.equal(f.events.length, 1)
 })
 
-test('window destruction during startup waits for the late stream and stops it', async (t) => {
-  const f = fixture(t),
-    client = f.client(),
-    entered = Promise.withResolvers<void>(),
-    delayed = Promise.withResolvers<void>()
+void test('window destruction during startup waits for the late stream and stops it', async (t) => {
+  const f = fixture(t);
+    const client = f.client();
+    const entered = Promise.withResolvers<void>();
+    const delayed = Promise.withResolvers<void>()
   f.setBegin(async () => {
     entered.resolve()
     await delayed.promise
@@ -139,13 +141,13 @@ test('window destruction during startup waits for the late stream and stops it',
   assert.deepEqual(f.calls, ['start:session', 'stop:session'])
 })
 
-test('same-window replacement waits for both pending startup and old cleanup', async (t) => {
-  const f = fixture(t),
-    client = f.client(),
-    entered = Promise.withResolvers<void>(),
-    delayed = Promise.withResolvers<void>(),
-    stopped = Promise.withResolvers<void>(),
-    released = Promise.withResolvers<void>()
+void test('same-window replacement waits for both pending startup and old cleanup', async (t) => {
+  const f = fixture(t);
+    const client = f.client();
+    const entered = Promise.withResolvers<void>();
+    const delayed = Promise.withResolvers<void>();
+    const stopped = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>()
   f.setBegin(async () => {
     entered.resolve()
     await delayed.promise
@@ -166,7 +168,7 @@ test('same-window replacement waits for both pending startup and old cleanup', a
   assert.equal(client.emitter.listenerCount('destroyed'), 1)
 })
 
-test('another window cannot replace or stop the current browser subscriber', async (t) => {
+void test('another window cannot replace or stop the current browser subscriber', async (t) => {
   const f = fixture(t)
   await f.service.start(f.client(1).owner, request)
   await assert.rejects(f.service.start(f.client(2).owner, request), /already has/)
@@ -175,9 +177,9 @@ test('another window cannot replace or stop the current browser subscriber', asy
   assert.equal(f.events.length, 1)
 })
 
-test('failed startup releases ownership so another subscriber can retry', async (t) => {
-  const f = fixture(t),
-    client = f.client()
+void test('failed startup releases ownership so another subscriber can retry', async (t) => {
+  const f = fixture(t);
+    const client = f.client()
   f.setBegin(async () => {
     throw new Error('not ready')
   })
@@ -188,7 +190,7 @@ test('failed startup releases ownership so another subscriber can retry', async 
   assert.deepEqual(f.calls, ['start:session', 'start:session'])
 })
 
-test('revoked authorization after startup closes the late source', async (t) => {
+void test('revoked authorization after startup closes the late source', async (t) => {
   const f = fixture(t)
   f.setBegin(async () => {
     f.revoke()
@@ -197,10 +199,10 @@ test('revoked authorization after startup closes the late source', async (t) => 
   assert.deepEqual(f.calls, ['start:session', 'stop:session'])
 })
 
-test('interrupt drains pending startup, seals admission, and allows a later run', async (t) => {
-  const f = fixture(t),
-    entered = Promise.withResolvers<void>(),
-    delayed = Promise.withResolvers<void>()
+void test('interrupt drains pending startup, seals admission, and allows a later run', async (t) => {
+  const f = fixture(t);
+    const entered = Promise.withResolvers<void>();
+    const delayed = Promise.withResolvers<void>()
   f.setBegin(async () => {
     entered.resolve()
     await delayed.promise
@@ -215,13 +217,13 @@ test('interrupt drains pending startup, seals admission, and allows a later run'
   await f.service.start(f.client(2).owner, request)
 })
 
-test('close is permanent and shares the pending interrupt receipt', async (t) => {
-  const f = fixture(t),
-    delayed = Promise.withResolvers<void>()
+void test('close is permanent and shares the pending interrupt receipt', async (t) => {
+  const f = fixture(t);
+    const delayed = Promise.withResolvers<void>()
   await f.service.start(f.client().owner, request)
   f.setEnd(() => delayed.promise)
-  const interrupted = f.service.interrupt(),
-    closed = f.service.close()
+  const interrupted = f.service.interrupt();
+    const closed = f.service.close()
   assert.equal(f.service.close(), closed)
   assert.equal(f.service.interrupt(), closed)
   delayed.resolve()
@@ -229,9 +231,9 @@ test('close is permanent and shares the pending interrupt receipt', async (t) =>
   await assert.rejects(f.service.start(f.client(2).owner, request), /stopping/)
 })
 
-test('interrupt waits for every subscriber when one cleanup fails', async (t) => {
-  const f = fixture(t),
-    delayed = Promise.withResolvers<void>()
+void test('interrupt waits for every subscriber when one cleanup fails', async (t) => {
+  const f = fixture(t);
+    const delayed = Promise.withResolvers<void>()
   await f.service.start(f.client().owner, request)
   await f.service.start(f.client(2).owner, { sessionId: 'other' })
   let count = 0
@@ -247,9 +249,9 @@ test('interrupt waits for every subscriber when one cleanup fails', async (t) =>
   assert.deepEqual(f.calls.slice(2), ['stop:session', 'stop:other'])
 })
 
-test('availability distinguishes a missing frame port from a page still opening', async (t) => {
-  const f = fixture(t),
-    client = f.client()
+void test('availability distinguishes a missing frame port from a page still opening', async (t) => {
+  const f = fixture(t);
+    const client = f.client()
   f.options.context = () => null
   await assert.rejects(f.service.start(client.owner, request), { code: 'NOT_FOUND' })
   f.options.source = {}

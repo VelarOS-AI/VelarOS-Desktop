@@ -1,8 +1,8 @@
 import { isEmpty, Log } from '@velaros-ai/core'
-import { TimerScope, type TimerHost } from '@velaros-ai/core/utils/TimerScope'
+import { type TimerHost,TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
-import type { ProductAnalyticsConsentState } from '../../domain/types/AnalyticsTypes'
 import { isProductAnalyticsReady, pendingConsentDecision, sameConsentSelection } from '../../domain/rules/AnalyticsRules'
+import type { ProductAnalyticsConsentState } from '../../domain/types/AnalyticsTypes'
 
 const ConsentRetryIntervalMs = 10 * 60_000
 

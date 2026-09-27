@@ -12,11 +12,12 @@
  * staleModuleRecovery 硬刷新自愈，并让边界跳过 resetKeys 自动重试,避免流式更新造成重试风暴。
  */
 import React, { useState } from 'react'
+import JSZip from 'jszip'
+
 import { Log } from '@velaros-ai/core'
 import { type RenderErrorSelfHealPort } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Result } from '@velaros-ai/ui/primitives/display/Result'
-import JSZip from 'jszip'
 
 import {
   isStaleModuleLoadError,

@@ -1,15 +1,16 @@
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
-import type { SessionSummary, DesktopProductAnalyticsMetricsSnapshot } from '../../domain/types/AnalyticsTypes'
+
 import {
-  summarizeSnapshot,
-  positiveDelta,
-  emptySnapshot,
-  emptySessionSummary,
-  mergeModelDeltas,
-  mergeCounterDeltas,
   cloneSnapshot,
+  emptySessionSummary,
+  emptySnapshot,
+  mergeCounterDeltas,
+  mergeModelDeltas,
+  positiveDelta,
   subtractSnapshot,
+  summarizeSnapshot,
 } from '../../domain/rules/AnalyticsRules'
+import type { DesktopProductAnalyticsMetricsSnapshot,SessionSummary } from '../../domain/types/AnalyticsTypes'
 
 /** 产品统计实例只保存当前进程的待提交增量。 */
 export interface ProductAnalyticsMetricsApi {

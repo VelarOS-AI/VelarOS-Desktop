@@ -1,7 +1,4 @@
 import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
-import { isArray, isPresent, isString, toOptional } from '@velaros-ai/core'
-import type { Result } from '@velaros-ai/core/result'
-
 import type { ChatConfig, DesktopBrowserConfig, DesktopProjectConfig } from '@velaros/ipc'
 import { type DesktopProjectRootAddOptions, type SystemConfig } from '@velaros/ipc'
 import { ConfigKey } from '@velaros/ipc'
@@ -16,6 +13,9 @@ import {
   type IpcToolkitRendererEvents,
   type RendererIpcApi,
 } from '@velaros/ipc'
+
+import { isArray, isPresent, isString, toOptional } from '@velaros-ai/core'
+import type { Result } from '@velaros-ai/core/result'
 
 import { installDebugIpcInvokeTap } from '@hooks/debug/debugIpcTap'
 

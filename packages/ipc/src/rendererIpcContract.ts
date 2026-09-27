@@ -1,65 +1,16 @@
-import type { ChatUpdateGoalLifecycleRequest } from './desktopChatContracts'
-import type {
-  ChatDebugTracePage,
-  ChatDebugTraceRequest,
-  ChatDebugTurnDetail,
-  ChatDebugTurnDetailRequest,
-  ChatListWorkingNotesRequest,
-  ChatWorkingNotesPage,
-  ChatReadWorkingNoteRequest,
-  ChatSetWorkingNoteResidentRequest,
-  RuntimeNoteContent,
-  WorkspaceEntry,
-} from './desktopChatContracts'
-import type { IpcChannel } from './channels'
-import type {
-  BackendLogNotificationEvent,
-  ChatFolderRegistrySnapshot,
-  ChatGetGoalLifecycleRequest,
-  ChatGetGoalLifecycleResponse,
-  ChatHookBridgePingEvent,
-  ChatHookFocusSessionEvent,
-  ChatHookProvideGuidanceEvent,
-  ChatLoadWorkerThreadDetailRequest,
-  ChatLoadWorkerThreadDetailResponse,
-  ChatPersistSessionPayloadsRequest,
-  ChatSaveFolderRegistryRequest,
-  ChatSessionPayloadSnapshot,
-  ChatStreamEventEnvelope,
-  ChatStreamSnapshot,
-  ChatStreamSnapshotRequest,
-  ChatTranslateThinkingResponse,
-  ChatUpdateGoalLifecycleResponse,
-  ExecutionHasPendingInteractionRequest,
-  ExecutionHasPendingInteractionResult,
-  ExecutionProvideGuidanceRequest,
-  ExecutionProvideInputRequest,
-  ExecutionAnswerInteractionRequest,
-} from './protocol'
-import type { BrowserCaptureScreenshotOptions, BrowserNavigationHistoryRestore, BrowserPageNavigationOptions, BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserViewportOptions, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
-import type { BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
 import type { Result } from '@velaros-ai/core/result'
-import type {
-  MemoryEntry,
-  MemoryRemoved,
-  MemoryScopeSummary,
-} from '@velaros-ai/velaros/memory/contracts'
 import type {
   ListProviderModelsRequest,
   ModelPricingCatalog,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model/contracts'
-import type { ProjectReadFileResult } from './desktopProjectContracts'
+import type { BrowserCaptureScreenshotOptions, BrowserNavigationHistoryRestore, BrowserPageNavigationOptions, BrowserPageNavigationResult, BrowserPagePreviewStreamEvent, BrowserPageWindowState, BrowserScreenshotArtifact, BrowserUserScriptManageRequest, BrowserUserScriptMutationResult, BrowserViewportOptions, BrowserViewportResult } from '@velaros-ai/velaros/browser/contracts'
 import type {
-  SystemBackgroundTaskRecord,
-  SystemConsoleCommandRequest,
-  SystemConsoleCommandStart,
-  SystemConsoleOutput,
-  SystemConsoleOutputEvent,
-  SystemOpenPathResult,
-  SystemRevealPathResult,
-} from './desktopSystemContracts'
+  MemoryEntry,
+  MemoryRemoved,
+  MemoryScopeSummary,
+} from '@velaros-ai/velaros/memory/contracts'
 import type {
   ShellBackgroundTaskQueryOptions,
   ShellConsoleControlResult,
@@ -75,12 +26,13 @@ import type {
   AppBrowserPreviewWindowIdentity,
   ChatBrowserPreviewStreamRequest,
 } from './browserPreviewContracts'
+import type { IpcChannel } from './channels'
 import type {
-  ChatSessionSearchRequest,
-  ChatSessionSearchResponse,
   ChatLoadOlderMessagesRequest,
   ChatLoadOlderMessagesResponse,
   ChatSaveSessionStateRequest,
+  ChatSessionSearchRequest,
+  ChatSessionSearchResponse,
   ChatSessionStateDiskEntry,
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
@@ -91,6 +43,20 @@ import type {
   DesktopUpdateState,
   IpcResponse,
 } from './contracts'
+import type { BrowserWorkspaceArtifactsOverview } from './desktopBrowserContracts'
+import type { ChatUpdateGoalLifecycleRequest } from './desktopChatContracts'
+import type {
+  ChatDebugTracePage,
+  ChatDebugTraceRequest,
+  ChatDebugTurnDetail,
+  ChatDebugTurnDetailRequest,
+  ChatListWorkingNotesRequest,
+  ChatReadWorkingNoteRequest,
+  ChatSetWorkingNoteResidentRequest,
+  ChatWorkingNotesPage,
+  RuntimeNoteContent,
+  WorkspaceEntry,
+} from './desktopChatContracts'
 import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse as DesktopChatGenerateSuggestionsResponse,
@@ -138,6 +104,16 @@ import type {
   VelarHookGuideBubbleResult,
   VelarHookSnapshot,
 } from './desktopContracts'
+import type { ProjectReadFileResult } from './desktopProjectContracts'
+import type {
+  SystemBackgroundTaskRecord,
+  SystemConsoleCommandRequest,
+  SystemConsoleCommandStart,
+  SystemConsoleOutput,
+  SystemConsoleOutputEvent,
+  SystemOpenPathResult,
+  SystemRevealPathResult,
+} from './desktopSystemContracts'
 import type {
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
@@ -148,6 +124,30 @@ import type {
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
 } from './projectWorkspace'
+import type {
+  BackendLogNotificationEvent,
+  ChatFolderRegistrySnapshot,
+  ChatGetGoalLifecycleRequest,
+  ChatGetGoalLifecycleResponse,
+  ChatHookBridgePingEvent,
+  ChatHookFocusSessionEvent,
+  ChatHookProvideGuidanceEvent,
+  ChatLoadWorkerThreadDetailRequest,
+  ChatLoadWorkerThreadDetailResponse,
+  ChatPersistSessionPayloadsRequest,
+  ChatSaveFolderRegistryRequest,
+  ChatSessionPayloadSnapshot,
+  ChatStreamEventEnvelope,
+  ChatStreamSnapshot,
+  ChatStreamSnapshotRequest,
+  ChatTranslateThinkingResponse,
+  ChatUpdateGoalLifecycleResponse,
+  ExecutionAnswerInteractionRequest,
+  ExecutionHasPendingInteractionRequest,
+  ExecutionHasPendingInteractionResult,
+  ExecutionProvideGuidanceRequest,
+  ExecutionProvideInputRequest,
+} from './protocol'
 
 export interface RendererIpcMethodTable {
   getVersion: () => Promise<string>

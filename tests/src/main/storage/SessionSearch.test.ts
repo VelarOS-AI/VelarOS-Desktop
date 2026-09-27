@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { SessionSearchService } from '@main/application/services/SessionSearchService'
-import type { HistorySearchSource } from '@main/domain/types/HistoryTypes'
-import { createSearchSnippet } from '@shared/chat/searchText'
-import { prepareHistoryQuery, rankHistoryText } from '@main/domain/rules/HistorySearch'
+
 import { validateIpcRequestArgs } from '@main/adapters/ipc/requestSchemas'
+import { SessionSearchService } from '@main/application/services/SessionSearchService'
+import { prepareHistoryQuery, rankHistoryText } from '@main/domain/rules/HistorySearch'
+import type { HistorySearchSource } from '@main/domain/types/HistoryTypes'
 import { IpcChannel } from '@velaros/ipc'
+
+import { createSearchSnippet } from '@shared/chat/searchText'
 
 function source(id: string, count = 1): HistorySearchSource {
   return {
@@ -28,7 +30,7 @@ function deferred() {
   return { promise, resolve }
 }
 
-test('concurrent queries share reads; returned results cannot mutate the cache', async () => {
+void test('concurrent queries share reads; returned results cannot mutate the cache', async () => {
   const gate = deferred()
   let reads = 0
   const search = new SessionSearchService({
@@ -56,11 +58,11 @@ test('concurrent queries share reads; returned results cannot mutate the cache',
   )
 })
 
-test('an old read completing after deletion cannot republish deleted results', async () => {
-  const gate = deferred(),
-    started = deferred()
-  let revision = 0,
-    reads = 0
+void test('an old read completing after deletion cannot republish deleted results', async () => {
+  const gate = deferred()
+  const started = deferred()
+  let revision = 0
+  let reads = 0
   const search = new SessionSearchService({
     folders: { load: async () => null, getRevision: () => 0 },
     state: {
@@ -84,11 +86,11 @@ test('an old read completing after deletion cannot republish deleted results', a
   assert.equal(reads, 2)
 })
 
-test('failed reads are retried and expired cache observes external changes and backward clocks', async () => {
-  let now = 100,
-    reads = 0,
-    current = 'first',
-    fail = true
+void test('failed reads are retried and expired cache observes external changes and backward clocks', async () => {
+  let now = 100
+  let reads = 0
+  let current = 'first'
+  let fail = true
   const search = new SessionSearchService({
     now: () => now,
     folders: { load: async () => null, getRevision: () => 0 },
@@ -115,7 +117,7 @@ test('failed reads are retried and expired cache observes external changes and b
   assert.equal(reads, 4)
 })
 
-test('result limits apply to blank and content queries without starving matching sessions', async () => {
+void test('result limits apply to blank and content queries without starving matching sessions', async () => {
   const search = new SessionSearchService({
     folders: { load: async () => null, getRevision: () => 0 },
     state: {
@@ -133,7 +135,7 @@ test('result limits apply to blank and content queries without starving matching
   assert.ok(result.groups.every((group) => group.matches.length === 3))
 })
 
-test('tool names and parameters are searchable while opaque and partial blocks remain valid', async () => {
+void test('tool names and parameters are searchable while opaque and partial blocks remain valid', async () => {
   const input = source('session')
   input.messages[0].blocks = [
     null,
@@ -158,7 +160,7 @@ test('tool names and parameters are searchable while opaque and partial blocks r
   assert.deepEqual(input, original)
 })
 
-test('product ranking preserves relevance, code and topic signals and snippets preserve Unicode', () => {
+void test('product ranking preserves relevance, code and topic signals and snippets preserve Unicode', () => {
   assert.ok(Math.abs(rankHistoryText(prepareHistoryQuery('needle'), 'needle', 0, 1) - 0.96) < 1e-12)
   assert.equal(rankHistoryText(prepareHistoryQuery('无关'), 'ordinary text', 8, 10), 0)
   assert.ok(rankHistoryText(prepareHistoryQuery('src/task.ts'), 'task.ts', 0, 1) > 0)
@@ -171,7 +173,7 @@ test('product ranking preserves relevance, code and topic signals and snippets p
   }
 })
 
-test('history IPC validates search and read payloads before reaching stores', () => {
+void test('history IPC validates search and read payloads before reaching stores', () => {
   for (const value of [undefined, {}, { query: 123 }, { query: 'ok', limit: Infinity }])
     assert.throws(
       () => validateIpcRequestArgs(IpcChannel.Chat_SearchSessions, [value] as never),

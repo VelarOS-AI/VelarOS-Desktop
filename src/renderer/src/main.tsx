@@ -4,13 +4,14 @@ import './globalStyles'
 import './errors'
 
 import ReactDOM from 'react-dom/client'
+
 import { Log } from '@velaros-ai/core'
 
 import { installStaleModuleRecoveryListener } from '@utils/app/staleModuleRecovery'
 import { installRuntimeInspectionBuffer } from '@utils/debug/runtimeInspectionBuffer'
 
-import { rendererHostPlatform } from './ipc'
 import { RootRuntime } from './runtime/RootRuntime'
+import { rendererHostPlatform } from './ipc'
 
 Log.configure({
   appName: 'VelarOS Desktop',

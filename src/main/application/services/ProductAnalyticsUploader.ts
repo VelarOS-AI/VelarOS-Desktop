@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto'
+
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { JsonRequestOptions } from '../../infrastructure/network/HttpClient'
-import type { DesktopProductAnalyticsMetadata } from '../../domain/types/AccountTypes'
-import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
+
 import {
   DesktopDeviceIdHeader,
   FirstProductAnalyticsReportSeconds,
   MaximumProductAnalyticsSampleSeconds,
   ProductAnalyticsUploadIntervalMs,
 } from '../../domain/rules/AccountSession'
+import type { DesktopProductAnalyticsMetadata } from '../../domain/types/AccountTypes'
+import type { JsonRequestOptions } from '../../infrastructure/network/HttpClient'
+import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
 
 interface ProductAnalyticsUploaderOptions {
   tokens: {

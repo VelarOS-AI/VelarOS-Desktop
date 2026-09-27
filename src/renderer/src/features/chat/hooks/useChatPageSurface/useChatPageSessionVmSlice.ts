@@ -8,12 +8,13 @@
  */
 
 import { useEffect, useMemo } from 'react'
+
 import { isEmpty, toNullable } from '@velaros-ai/core'
 
 import { useChatConversationViewModel } from '@hooks/chat/conversation/useChatConversationViewModel'
-import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
 import { useChatPageChromeState } from '@/features/browser/hooks/useChatPageChromeState'
+import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
 import type { UseChatPageWorkspaceSliceResult } from './useChatPageWorkspaceSlice'

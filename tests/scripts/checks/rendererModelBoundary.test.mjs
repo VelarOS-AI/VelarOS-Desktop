@@ -1,9 +1,9 @@
 // 用途：验证 renderer Model 门禁只接受显式浏览器入口，并拒绝根入口、Node 子路径及传递内建模块。
 import assert from 'node:assert/strict'
-import { afterEach, describe, it } from 'node:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { afterEach, describe, it } from 'node:test'
 
 import { RendererModelBoundaryCheck } from '../../../scripts/checks/rendererModelBoundary.mjs'
 

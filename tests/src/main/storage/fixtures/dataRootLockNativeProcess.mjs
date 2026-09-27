@@ -1,7 +1,9 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import BetterSqlite3 from 'better-sqlite3'
 import { DatabaseSync } from 'node:sqlite'
+
+import BetterSqlite3 from 'better-sqlite3'
+
 import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
 
 const root = process.env.VELAR_LOCK_PROBE_ROOT

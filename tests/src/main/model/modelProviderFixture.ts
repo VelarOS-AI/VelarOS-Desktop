@@ -1,4 +1,4 @@
-import { ModelProviderCollectionApi, type ProviderScriptManifest } from '@velaros-ai/model'
+import { type ModelProviderCollectionApi, type ProviderScriptManifest } from '@velaros-ai/model'
 import { createModelRuntimeComposition } from '@velaros-ai/model'
 
 export function createTestModelProviderCollection(

@@ -1,11 +1,12 @@
 import type { ReactElement } from 'react'
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+
 import { toNullable } from '@velaros-ai/core'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import { BrowserElementPickerButton } from '../chrome/BrowserElementPickerButton'
 import { BrowserHeaderControls } from '../chrome/BrowserHeaderControls'
-import { BrowserWorkspaceStage } from '../workspace/BrowserWorkspaceStage'
 import type { ChatBrowserWorkspaceSurfaceModel } from '../hooks/useChatBrowserWorkspaceSurface'
+import { BrowserWorkspaceStage } from '../workspace/BrowserWorkspaceStage'
 
 interface DesktopControlledBrowserSurfaceViewProps {
   browserSurface: ChatBrowserWorkspaceSurfaceModel

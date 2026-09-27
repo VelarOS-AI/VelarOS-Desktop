@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -28,7 +28,7 @@ function fixture(t: TestContext) {
   }
 }
 
-test('configuration uses real files, atomic snapshots and private file permissions', (t) => {
+void test('configuration uses real files, atomic snapshots and private file permissions', (t) => {
   const f = fixture(t)
   const first = f.store.store
   first.project.git.githubToken = 'value'
@@ -43,7 +43,7 @@ test('configuration uses real files, atomic snapshots and private file permissio
   assert.deepEqual(readdirSync(f.directory), ['settings.json'])
 })
 
-test('corrupt configuration is backed up exactly before defaults replace it', (t) => {
+void test('corrupt configuration is backed up exactly before defaults replace it', (t) => {
   const f = fixture(t)
   const damaged = '{ "chat": broken'
   writeFileSync(f.filePath, damaged)
@@ -55,7 +55,7 @@ test('corrupt configuration is backed up exactly before defaults replace it', (t
   assert.equal(f.backups().length, 1)
 })
 
-test('read-only configuration performs no implicit write or corruption recovery', (t) => {
+void test('read-only configuration performs no implicit write or corruption recovery', (t) => {
   const f = fixture(t)
   f.lock()
   assert.ok(f.store.store.chat.provider)
@@ -67,7 +67,7 @@ test('read-only configuration performs no implicit write or corruption recovery'
   assert.deepEqual(f.backups(), [])
 })
 
-test('normalizer and filesystem errors leave the existing configuration intact', (t) => {
+void test('normalizer and filesystem errors leave the existing configuration intact', (t) => {
   const f = fixture(t)
   writeFileSync(f.filePath, '{}')
   const error = new Error('model catalog unavailable')
@@ -98,7 +98,7 @@ test('normalizer and filesystem errors leave the existing configuration intact',
   assert.equal(readFileSync(f.filePath, 'utf8'), '{}')
 })
 
-test('invalid writes do not change disk and environment values come from explicit injection', (t) => {
+void test('invalid writes do not change disk and environment values come from explicit injection', (t) => {
   const f = fixture(t)
   const original = f.store.store
   const before = readFileSync(f.filePath, 'utf8')
@@ -118,7 +118,7 @@ test('invalid writes do not change disk and environment values come from explici
   )
 })
 
-test('normalization drops retired context, embedding and memory settings', () => {
+void test('normalization drops retired context, embedding and memory settings', () => {
   const normalizer = createConfigNormalizer(createTestModelProviderCollection())
   const result = normalizer.normalizeStore({
     system: {

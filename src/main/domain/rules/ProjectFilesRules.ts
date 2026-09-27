@@ -3,8 +3,8 @@ import { relative, sep } from 'node:path'
 import { IpcChannel, type IpcRequestChannel, type ProjectGitFileStatusEntry } from '@velaros/ipc'
 import { z } from 'zod'
 
-import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import { RequiredStringSchema, single, withSession } from '../../adapters/ipc/schemaPrimitives'
+import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
 /** 项目侧栏的上限：列目录与搜索的条数、预览的字符与字节、读 Git 状态的时限。 */
 export const ProjectFileLimits = {

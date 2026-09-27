@@ -1,9 +1,9 @@
-import { createAccountRuntime } from '../../../../src/main/application/runtime/AccountRuntime'
-import { createSessionAccess } from '../../../../src/main/application/runtime/SessionAccess'
 import assert from 'node:assert/strict'
-import { setImmediate as nextTick } from 'node:timers/promises'
 import { test } from 'node:test'
+import { setImmediate as nextTick } from 'node:timers/promises'
+
 import { createModelRequestClient } from '@velaros-ai/model'
+
 import { AssistanceService, type AssistanceServiceOptions } from '../../../../src/main/application/services/AssistanceService'
 
 const request = {
@@ -184,17 +184,15 @@ void test('close aborts a live stream, waits for its cleanup and permanently sea
 })
 
 void test('resolver reentry sees its registered operation and shared close receipt', async () => {
-  let owner: AssistanceService
   let closing: Promise<void> | undefined
   const { service, runtime, requests } = fixture({
     modelResolver: {
       resolve: async () => {
-        closing = owner.close()
+        closing = service.close()
         return runtime
       },
     },
   })
-  owner = service
   requests.collectTextStream = async () =>
     assert.fail('close during resolution must stop execution')
   await assert.rejects(service.translateThinking(request), { code: 'CANCELLED' })

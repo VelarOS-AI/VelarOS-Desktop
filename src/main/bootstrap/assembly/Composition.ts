@@ -1,42 +1,42 @@
-import { shellEnvironment, storagePathService, streamRecoveryStore } from './SharedResources'
-import { cliService } from './cli'
-import { assembleConversation } from './ConversationAssembly'
-import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
-import { createWorkspaceRootService } from './workspaces'
-import { assembleBrowser, assembleBrowserPreview } from './browser'
-import { WebSearchPages } from '../../adapters/windows/WebSearchPages'
-import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
-import { SessionPeersService } from '../../application/services/SessionPeersService'
-import { sessionAccess } from '../../application/runtime/SessionAccess'
-import { createPeerTaskDelivery } from '../../adapters/hooks/PeerTaskDelivery'
-import { typedIpc } from '../../adapters/ipc'
-import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
-import { linkPreviewsToBackgroundPages } from '../../application/services/BrowserBackgroundPreviews'
-import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
 import { Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
-
+import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
 import { createLocalFileSearch } from '@velaros-ai/velaros/files/local'
+
+import { createPeerTaskDelivery } from '../../adapters/hooks/PeerTaskDelivery'
+import { typedIpc } from '../../adapters/ipc'
+import { WebSearchPages } from '../../adapters/windows/WebSearchPages'
+import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
+import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { AttachmentService } from '../../application/services/AttachmentService'
+import { linkPreviewsToBackgroundPages } from '../../application/services/BrowserBackgroundPreviews'
+import { MemoryService } from '../../application/services/MemoryService'
+import { ModelService } from '../../application/services/ModelService'
 import { ProjectFileBrowser } from '../../application/services/ProjectFileBrowser'
 import { ProjectGitStatusReader } from '../../application/services/ProjectGitStatusReader'
+import { SessionPeersService } from '../../application/services/SessionPeersService'
+import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 import { createShellHostRegistry } from '../../application/services/ShellHostRegistry'
-import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal'
-import { MemoryService } from '../../application/services/MemoryService'
-import type { CloudDeployment } from '../../domain/types/AccountTypes'
-import { assembleFeedback } from './Services'
-import { assembleHookState } from './HooksAssembly'
 import { findSessionTitle } from '../../domain/rules/InspectionCatalog'
-import { ModelService } from '../../application/services/ModelService'
+import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
+import type { CloudDeployment } from '../../domain/types/AccountTypes'
+import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal'
+import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
 
 import { assembleAccount } from './account'
-import { assembleUpdates } from './Updates'
+import { assembleBrowser, assembleBrowserPreview } from './browser'
 import { assembleChat } from './chat'
 import { assembleChatStores } from './chatStores'
-import { assembleConfiguration } from './Services'
+import { cliService } from './cli'
+import { assembleConversation } from './ConversationAssembly'
 import { assembleHooks } from './hooks'
+import { assembleHookState } from './HooksAssembly'
 import type { DesktopActions, ServiceBundle } from './RuntimeTypes'
+import { assembleFeedback } from './Services'
+import { assembleConfiguration } from './Services'
+import { shellEnvironment, storagePathService, streamRecoveryStore } from './SharedResources'
+import { assembleUpdates } from './Updates'
+import { createWorkspaceRootService } from './workspaces'
 
 /**
  * 按配置、宿主资源、聊天、Hook 的依赖顺序装配；启动与关闭由 MainServices 管理。
@@ -58,7 +58,7 @@ class MainComposition {
   public createServiceBundle(): ServiceBundle {
     const deploymentConfiguration = this.deploymentConfiguration
 
-    const { configStore, configService } = assembleConfiguration(
+    const { configService } = assembleConfiguration(
       this.modelRuntime.providerCollection,
       this.modelRuntime.providerScriptRegistry,
       this.modelRuntime.localModelEnvironment.variables

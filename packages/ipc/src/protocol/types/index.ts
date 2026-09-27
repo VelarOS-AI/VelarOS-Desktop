@@ -1,7 +1,5 @@
 import type { SerializedError } from '@velaros-ai/core/error'
 
-import type { ContextUsageEstimate } from './contextUsage'
-
 import type {
   DebugModelMessage,
   StreamToolResultEffects,
@@ -14,6 +12,7 @@ import type {
   ChatContextUsageAccountingConfidence,
   ChatContextUsageAccountingSource,
 } from './chatRuntime'
+import type { ContextUsageEstimate } from './contextUsage'
 import type { AppLocale } from './system'
 import type { CapabilityScopeId, ToolCategoryId } from './tool'
 

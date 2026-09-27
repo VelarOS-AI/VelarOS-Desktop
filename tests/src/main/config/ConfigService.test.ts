@@ -1,16 +1,16 @@
-import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/model'
 import assert from 'node:assert/strict'
-import { describe, test } from 'node:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { describe, test } from 'node:test'
 
-import { DefaultChatConfig } from '../../../../src/shared/constants/config'
+import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/model'
 
 import { createConfigNormalizer } from '../../../../src/main/application/services/ConfigNormalizer'
-import type { ConfigStoreShape } from '../../../../src/main/domain/types/ConfigTypes'
 import { createConfigService } from '../../../../src/main/application/services/ConfigService'
 import { createConfigStore } from '../../../../src/main/application/state/ConfigStore'
+import type { ConfigStoreShape } from '../../../../src/main/domain/types/ConfigTypes'
+import { DefaultChatConfig } from '../../../../src/shared/constants/config'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 class MemoryConfigStore {
@@ -162,7 +162,7 @@ void describe('ConfigNormalizerApi auxiliary models', () => {
   })
 })
 
-test('provider registration pending at startup retains its runtime configuration', () => {
+void test('provider registration pending at startup retains its runtime configuration', () => {
   const { store } = createInjectedProviderStore()
   const expected = structuredClone(
     store.value.system.providerRuntimeConfigs.find(
@@ -180,7 +180,7 @@ test('provider registration pending at startup retains its runtime configuration
   )
 })
 
-test('normalizing disk writes cannot re-enable a selected but unavailable provider script', (t) => {
+void test('normalizing disk writes cannot re-enable a selected but unavailable provider script', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'velaros-provider-settings-'))
   t.after(() => rmSync(directory, { recursive: true, force: true }))
   const initial = createInjectedProviderStore()
@@ -203,7 +203,7 @@ test('normalizing disk writes cannot re-enable a selected but unavailable provid
   )?.enabled, false)
 })
 
-test('one broken settings subscriber does not prevent the next subscriber from updating', async () => {
+void test('one broken settings subscriber does not prevent the next subscriber from updating', async () => {
   const { store, modelProviders } = createInjectedProviderStore()
   const service = createConfigService(store, modelProviders)
   service.onSystemConfigChanged(() => {

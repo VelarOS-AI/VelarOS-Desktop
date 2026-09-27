@@ -1,10 +1,12 @@
 import { IpcChannel } from '@velaros/ipc'
-import { IpcEndpoint, type IpcAdapter, typedIpc } from './'
-import { withResolvedDesktopSession } from '../windows/native'
+
 import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'
 import type { ProjectFileBrowserApi } from '../../application/services/ProjectFileBrowser'
 import type { ProjectGitStatusReaderApi } from '../../application/services/ProjectGitStatusReader'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
+import { withResolvedDesktopSession } from '../windows/native'
+
+import { type IpcAdapter, IpcEndpoint, typedIpc } from './'
 
 interface ProjectFilesIpcOptions {
   files: ProjectFileBrowserApi

@@ -1,17 +1,27 @@
 import { homedir } from 'node:os'
 import { parse, resolve } from 'node:path'
 
+import { isBoolean, isNonBlankString, isPlainObject, isTrue } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { currentPlatform } from '@velaros-ai/core/platform'
+import type {
+  ApprovalDecision,
+  OperationContext,
+  ToolConfirmationDecisionOptions,
+} from '@velaros-ai/kernel'
+import type { CodeRunnerApi } from '@velaros-ai/script'
+import type { VelarosRuntime, VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
 import {
   createCapabilityModule,
   createRuntime,
   createShellCapabilityModule,
 } from '@velaros-ai/velaros'
 import {
+  type BrowserOperationContext,
   browserOperations,
   cdpOperations,
   createBrowserLoginGate,
   devtoolsOperations,
-  type BrowserOperationContext,
 } from '@velaros-ai/velaros/browser'
 import {
   VelarBrowserModule,
@@ -27,26 +37,16 @@ import { createLocalImagePort } from '@velaros-ai/velaros/images/local'
 import { officeOperations, type OfficeSpacePort } from '@velaros-ai/velaros/office'
 import { VelarOfficeModule } from '@velaros-ai/velaros/office/contracts'
 import { projectCapabilityPorts } from '@velaros-ai/velaros/project'
-import type { ShellSpacePort } from '@velaros-ai/velaros/shell'
 import { sessionsOperations } from '@velaros-ai/velaros/sessions'
 import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
+import type { ShellSpacePort } from '@velaros-ai/velaros/shell'
 import { webOperations } from '@velaros-ai/velaros/web'
 import { VelarWebModule } from '@velaros-ai/velaros/web/contracts'
-import { isBoolean, isNonBlankString, isPlainObject, isTrue } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { currentPlatform } from '@velaros-ai/core/platform'
-import type { VelarosRuntime, VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
-import type { CodeRunnerApi } from '@velaros-ai/script'
-import type {
-  ApprovalDecision,
-  OperationContext,
-  ToolConfirmationDecisionOptions,
-} from '@velaros-ai/kernel'
 
 import type {
+  ConversationControlOptions,
   ConversationWorkspaceHandle,
   ConversationWorkspaceOptions,
-  ConversationControlOptions,
 } from '../../domain/types/ConversationTypes'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
@@ -128,7 +128,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         )
     }
     try {
-      const modules: NonNullable<VelarosRuntimeOptions['modules']>[number][] = []
+      const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
       if (shellRoot) {
         const shell = this.shells.host(
           shellRoot,

@@ -1,9 +1,9 @@
 // 用途：锁定 Desktop 默认链只消费正式包，并把跨仓 Memory 回归保留为显式集成命令。
 import assert from 'node:assert/strict'
-import { afterEach, describe, it } from 'node:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { afterEach, describe, it } from 'node:test'
 
 import {
   NoSiblingSourceDependencyCheck,

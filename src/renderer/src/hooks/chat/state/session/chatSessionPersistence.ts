@@ -23,6 +23,7 @@ import {
   isConversationTurnInputMessage,
   normalizeExecutionModes,
 } from '@velaros/ipc/protocol'
+
 import {
   isArray,
   isBlank,
@@ -45,11 +46,6 @@ import {
   resolveStoredWorkspaceSpaceKind,
   type WorkspaceSpaceKind,
 } from '@shared/capabilities/DesktopCapabilityScopes'
-import {
-  withSettledScripts,
-  withSettledWorkerThreads,
-  withoutConversationPreviews,
-} from '../stream/chatStreamConversationState'
 import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import type { ProductConversationMessage as ChatMessage } from '@shared/conversation/ProductConversation'
 import { replaceRetiredConversationBlocks } from '@shared/conversation/RetiredConversationBlocks'
@@ -68,6 +64,11 @@ import type {
   ChatWorkerThread,
   StoredChatSession,
 } from '../../runtime/models/chatTypes'
+import {
+  withoutConversationPreviews,
+  withSettledScripts,
+  withSettledWorkerThreads,
+} from '../stream/chatStreamConversationState'
 
 import {
   findArchivedFolderMember,

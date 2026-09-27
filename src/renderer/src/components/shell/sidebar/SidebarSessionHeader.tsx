@@ -1,9 +1,10 @@
 import { FolderSimpleIcon, KeyboardIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
+import type { ReactElement } from 'react'
+
 import { optionalWhen } from '@velaros-ai/core'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
-import type { ReactElement } from 'react'
 
 import { dispatchOnboardingSidebarDemoFolderCreated } from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'

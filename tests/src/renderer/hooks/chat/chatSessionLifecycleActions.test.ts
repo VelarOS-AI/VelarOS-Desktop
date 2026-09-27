@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
+
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
+
 import { Result } from '@velaros-ai/core/result'
 
+import { queuedComposerDraftStore } from '../../../../../src/renderer/src/hooks/chat/composer/QueuedComposerDraftStore'
 import {
   useChatSessionActions,
   type UseChatSessionActionsReturn,
@@ -11,16 +14,15 @@ import {
 import { chatSessionLifecycleOperations } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatSessionLifecycleOperations'
 import {
   getChatState,
-  setChatState,
   setChatDiskSessionHydrated,
+  setChatState,
 } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
+import { serializeFolderRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
 import {
   createFolder,
   createSession,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { restoreFoldersFromRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
-import { serializeFolderRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
-import { queuedComposerDraftStore } from '../../../../../src/renderer/src/hooks/chat/composer/QueuedComposerDraftStore'
 import { rendererIpc } from '../../../../../src/renderer/src/ipc'
 
 function fixture(t: TestContext, count = 1) {
@@ -91,7 +93,7 @@ function fixture(t: TestContext, count = 1) {
   }
 }
 
-test('disk deletion failure retains the task and reports failure with a retryable owner', async (t) => {
+void test('disk deletion failure retains the task and reports failure with a retryable owner', async (t) => {
   const f = fixture(t)
   const error = new Error('EACCES while deleting task')
   rendererIpc.chat.deleteSessionState = async () => {
@@ -104,7 +106,7 @@ test('disk deletion failure retains the task and reports failure with a retryabl
   assert.equal(chatSessionLifecycleOperations.snapshot(), null)
 })
 
-test('partial task deletion settles confirmed members and retry only deletes the remaining members', async (t) => {
+void test('partial task deletion settles confirmed members and retry only deletes the remaining members', async (t) => {
   const f = fixture(t, 2)
   let rejectSecond = true
   rendererIpc.chat.deleteSessionState = async (id) => {
@@ -126,7 +128,7 @@ test('partial task deletion settles confirmed members and retry only deletes the
   assert.deepEqual(f.restoredFolders(), [])
 })
 
-test('duplicate delete and restore are blocked before React rerenders', async (t) => {
+void test('duplicate delete and restore are blocked before React rerenders', async (t) => {
   const f = fixture(t)
   let release!: () => void
   const pending = new Promise<void>((resolve) => {
@@ -148,7 +150,7 @@ test('duplicate delete and restore are blocked before React rerenders', async (t
   assert.equal(chatSessionLifecycleOperations.snapshot(), null)
 })
 
-test('archive write failure does not publish or later roll back the user title', async (t) => {
+void test('archive write failure does not publish or later roll back the user title', async (t) => {
   const f = fixture(t)
   setChatState((state) => ({
     ...state,
@@ -170,7 +172,7 @@ test('archive write failure does not publish or later roll back the user title',
   assert.notEqual(getChatState().folders[0].archivedAt, null)
 })
 
-test('an awaiting run remains busy even when the streaming flag is false', async (t) => {
+void test('an awaiting run remains busy even when the streaming flag is false', async (t) => {
   const f = fixture(t)
   setChatState((state) => ({
     ...state,
@@ -186,7 +188,7 @@ test('an awaiting run remains busy even when the streaming flag is false', async
   assert.deepEqual(f.calls, [])
 })
 
-test('deletion waits for the complete restored member list', async (t) => {
+void test('deletion waits for the complete restored member list', async (t) => {
   const f = fixture(t)
   setChatDiskSessionHydrated(false)
   await assert.rejects(f.actions.deleteSession(f.folder.id), /restoring/i)

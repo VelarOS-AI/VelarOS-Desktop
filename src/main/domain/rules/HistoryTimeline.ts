@@ -1,4 +1,12 @@
-import { userFacingError } from '@shared/errors/UserFacingError'
+import {
+  branchTimelineKey,
+  type ChatPersistedMessageEnvelope,
+  type ChatSessionStateSaveSnapshot,
+  type ChatSessionStateTimelineSnapshot,
+  DEFAULT_ACTIVE_BRANCH_ID,
+  isChatPersistedMessageEnvelope,
+} from '@velaros/ipc'
+
 import {
   isArray,
   isBlank,
@@ -10,30 +18,23 @@ import {
   numberOrNull,
   toNullable,
 } from '@velaros-ai/core'
-
 import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
-import {
-  branchTimelineKey,
-  DEFAULT_ACTIVE_BRANCH_ID,
-  type ChatPersistedMessageEnvelope,
-  type ChatSessionStateSaveSnapshot,
-  type ChatSessionStateTimelineSnapshot,
-  isChatPersistedMessageEnvelope,
-} from '@velaros/ipc'
 
+import { userFacingError } from '@shared/errors/UserFacingError'
+
+import {
+  createChunkId,
+  hashJson,
+  MessageChunkSize,
+  SessionStateSchemaVersion,
+} from '../../utils/history'
 import type {
   MessageChunkRef,
   MessageTimelineRef,
+  ParsedSessionSaveInput,
   SessionManifest,
   TimelineSaveInput,
-  ParsedSessionSaveInput,
 } from '../types/HistoryTypes'
-import {
-  hashJson,
-  createChunkId,
-  SessionStateSchemaVersion,
-  MessageChunkSize,
-} from '../../utils/history'
 
 /** 解析当前保存输入并归一化消息窗口；格式不符时返回 null。 */
 export function parseSessionSaveInput(

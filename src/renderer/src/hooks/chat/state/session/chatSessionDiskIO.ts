@@ -1,12 +1,13 @@
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
+
 import { isBlank, isEmpty, isObject, isString, Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
 import { rendererIpc } from '@/ipc'
-import { getChatState } from '../../runtime/models/chatStore'
-import { captureChatStreamRecoveryPendingState } from '../../runtime/models/chatStreamingStore'
 
 import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'
+import { getChatState } from '../../runtime/models/chatStore'
+import { captureChatStreamRecoveryPendingState } from '../../runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState, StoredChatSession } from '../../runtime/models/chatTypes'
 
 import {

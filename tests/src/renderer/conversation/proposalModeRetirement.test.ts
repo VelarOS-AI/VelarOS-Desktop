@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { replaceRetiredConversationBlocks } from '../../../../src/shared/conversation/RetiredConversationBlocks'
 import { projectProductConversationMessageForUi } from '../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
+import { replaceRetiredConversationBlocks } from '../../../../src/shared/conversation/RetiredConversationBlocks'
 
 void describe('historical proposal review cards', () => {
   const stored = {

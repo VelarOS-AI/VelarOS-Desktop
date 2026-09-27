@@ -1,11 +1,12 @@
 import { memo, useMemo, useState } from 'react'
 import { ArrowClockwiseIcon, CaretDownIcon } from '@phosphor-icons/react'
+import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
+import type { ReactElement } from 'react'
+
 import { isEmpty } from '@velaros-ai/core'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
-import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
-import type { ReactElement } from 'react'
 
 import { debugTraceTotals, debugTurnTone, formatDebugDuration } from '@utils/debug/debugTurns'
 import { formatExactNumber } from '@utils/format/numberFormat.utils'
@@ -152,7 +153,7 @@ export function ChatDebugTurns({ sessionId, trace }: ChatDebugTurnsProps): React
   const totals = useMemo(() => debugTraceTotals(page?.turns ?? []), [page])
   const tokens = (value: number): string => formatExactNumber(locale, value)
 
-  const branchOptions = useMemo((): Array<SelectOption> => {
+  const branchOptions = useMemo((): SelectOption[] => {
     const listed = page?.branches ?? []
     const options: SelectOption[] = [
       { value: RootBranch, label: t('debug.turns.branchRoot') },

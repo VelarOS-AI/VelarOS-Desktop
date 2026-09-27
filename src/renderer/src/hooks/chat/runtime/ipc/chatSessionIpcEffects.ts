@@ -1,4 +1,5 @@
 import type { ChatSessionSearchRequest, ChatSessionSearchResultGroup } from '@velaros/ipc'
+
 import { Result } from '@velaros-ai/core/result'
 
 import { rendererIpc } from '@/ipc'

@@ -1,9 +1,13 @@
+import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type {
+  RuntimeNoteContent,
   RuntimeNoteRead,
   RuntimeNoteRetention,
-  RuntimeNoteContent,
   WorkspaceEntry,
 } from '@velaros-ai/velaros/contracts'
+
+import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
+import type { VelarHookSendTaskConfig } from './desktopHookContracts'
 import type {
   AppLocale,
   ChatGenerateSuggestionsRequest as KernelChatGenerateSuggestionsRequest,
@@ -14,10 +18,6 @@ import type {
   ReasoningLevel,
   SerializedMessage,
 } from './protocol'
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
-
-import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
-import type { VelarHookSendTaskConfig } from './desktopHookContracts'
 
 /**
  * Desktop 聊天请求：这次提交的一条用户消息，加上本次运行的模型与执行设置。更早的对话在主进程

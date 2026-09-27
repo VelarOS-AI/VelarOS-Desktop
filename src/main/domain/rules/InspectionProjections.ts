@@ -1,22 +1,23 @@
-import { isNull } from '@velaros-ai/core'
 import type { ExecutionPendingInteractionSnapshot } from '@velaros/ipc/protocol'
-import type { ChatHookWaitSettleReason, HookPendingConfirmationProjection } from '../types/InspectionTypes'
+import { z } from 'zod'
 
-import type { ChatHookSessionRecord } from '../types/InspectionTypes'
+import { isNull } from '@velaros-ai/core'
 import {
   isArray,
-  isNumber,
-  toNullable,
   isEmpty,
   isNonBlankString,
+  isNumber,
   isPlainObject,
   isPresent,
   isString,
   mapDefined,
   optionalWhen,
+  toNullable,
   toOptional,
 } from '@velaros-ai/core'
-import { z } from 'zod'
+
+import type { ChatHookWaitSettleReason, HookPendingConfirmationProjection } from '../types/InspectionTypes'
+import type { ChatHookSessionRecord } from '../types/InspectionTypes'
 
 /**
  * hook 检视域的会话磁盘记录边界解析与投影（纯函数半边，不依赖 Electron/存储）。
@@ -253,8 +254,8 @@ export {
   coerceChatHookSessionRecord,
   compactHookTranscriptMessage,
   parseChatHookSessionRecord,
-  projectHookSessionContextState,
   projectHookPlatformDebug,
+  projectHookSessionContextState,
 }
 
 /** 历史 Hook 只交付产品标题和种类的标量摘要。 */

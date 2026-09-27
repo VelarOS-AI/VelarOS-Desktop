@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
+import type { ChatConfig } from '@velaros/ipc'
+
 import { AppError } from '@velaros-ai/core/error'
 import type { AgentProviderRuntimeConfig } from '@velaros-ai/model/contracts'
-
-import type { ChatConfig } from '@velaros/ipc'
 
 import {
   useDebounceFn,

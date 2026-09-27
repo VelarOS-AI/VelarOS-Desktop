@@ -3,14 +3,15 @@ import { test } from 'node:test'
 
 import {
   browserArtifactKind,
+  type BrowserWebAuthnAccountDialogOptions,
   describeBrowserPage,
   isListedBrowserArtifact,
   selectBrowserWebAuthnAccount,
-  type BrowserWebAuthnAccountDialogOptions,
 } from '@main/domain/rules/BrowserRules'
+
 import type { BrowserTurnContextSnapshot } from '@velaros-ai/velaros/browser/contracts'
 
-test('artifact kinds follow the artifacts/<category> directory, everything else is a file', () => {
+void test('artifact kinds follow the artifacts/<category> directory, everything else is a file', () => {
   assert.equal(
     browserArtifactKind('artifacts/screenshots/recovery/target-action.png'),
     'screenshot'
@@ -24,13 +25,13 @@ test('artifact kinds follow the artifacts/<category> directory, everything else 
   assert.equal(browserArtifactKind('downloads/report.csv'), 'file')
 })
 
-test('the panel skips hidden files and the compressed copies of screenshots made for the model', () => {
+void test('the panel skips hidden files and the compressed copies of screenshots made for the model', () => {
   assert.equal(isListedBrowserArtifact('artifacts/screenshots/browser-1.png'), true)
   assert.equal(isListedBrowserArtifact('artifacts/screenshots/model/browser-1-model.webp'), false)
   assert.equal(isListedBrowserArtifact('downloads/.DS_Store'), false)
 })
 
-test('the page line says where the session is and what is waiting on the user', () => {
+void test('the page line says where the session is and what is waiting on the user', () => {
   const snapshot: BrowserTurnContextSnapshot = {
     url: 'https://example.com/a',
     title: null,
@@ -57,7 +58,7 @@ test('the page line says where the session is and what is waiting on the user', 
   )
 })
 
-test('passkey accounts: one is used as is, several are chosen by the user, cancel picks none', async () => {
+void test('passkey accounts: one is used as is, several are chosen by the user, cancel picks none', async () => {
   const shown: BrowserWebAuthnAccountDialogOptions[] = []
   const present = (response: number) => async (options: BrowserWebAuthnAccountDialogOptions) => {
     shown.push(options)

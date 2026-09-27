@@ -1,9 +1,9 @@
 import { useCallback, useRef } from 'react'
+import type { ChatConfig } from '@velaros/ipc'
+
 import type { Result } from '@velaros-ai/core/result'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
-
-import type { ChatConfig } from '@velaros/ipc'
 
 import { useLatest, useTimerScope, useUnmount } from '@hooks/generic'
 

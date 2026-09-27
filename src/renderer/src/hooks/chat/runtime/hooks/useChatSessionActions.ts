@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { AppLocale } from '@velaros/ipc/protocol'
+
 import { isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
@@ -17,8 +18,8 @@ import {
 import { queuedComposerDraftStore } from '@hooks/chat/composer/QueuedComposerDraftStore'
 import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
 import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
-import { chatSessionLifecycleOperations } from '@hooks/chat/runtime/models/chatSessionLifecycleOperations'
 import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { chatSessionLifecycleOperations } from '@hooks/chat/runtime/models/chatSessionLifecycleOperations'
 import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
 import { chatStore, getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
@@ -34,9 +35,9 @@ import {
   loadPersistedSessionWorkspace,
   persistSessionWorkspace,
 } from '@hooks/workspace/sessionWorkspacePersistence'
+import { normalizeBrowserDisplayUrl } from '@utils/workspace/browserAddress.utils'
 import { readMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
-import { normalizeBrowserDisplayUrl } from '@utils/workspace/browserAddress.utils'
 
 import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionState'
 import {

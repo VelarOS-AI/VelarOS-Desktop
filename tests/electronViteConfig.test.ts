@@ -4,9 +4,9 @@ import { describe, test } from 'node:test'
 import {
   createRendererGlobalStylesheetPlugin,
   moveStylesheetFirst,
-  RendererGlobalStylesChunkName,
   rendererBuildCsp,
   rendererDevCsp,
+  RendererGlobalStylesChunkName,
 } from '../electron.vite.config'
 
 /**
@@ -106,7 +106,9 @@ void describe('renderer global stylesheet plugin', () => {
     const config = (
       plugin.config as () => {
         build: {
-          rollupOptions: { output: { codeSplitting: { groups: { name: string; test: RegExp }[] } } }
+          rollupOptions: {
+            output: { codeSplitting: { groups: Array<{ name: string; test: RegExp }> } }
+          }
         }
       }
     )()

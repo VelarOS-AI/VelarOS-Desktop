@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { createSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { hasVisibleAssistantProviderArtifacts } from '@velaros-ai/ui/conversation'
+
+import { createSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   applyWorkspacePayloadSnapshotToSession,
   buildSessionWorkspacePayloadSnapshot,

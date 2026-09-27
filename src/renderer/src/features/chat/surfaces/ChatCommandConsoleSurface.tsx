@@ -36,7 +36,10 @@ import {
   StopIcon,
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
+import type { ProjectBackgroundProcessInfo, ProjectCommandResult } from '@velaros/ipc'
+import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 import type { AppLocale, ToolCallBlock } from '@velaros/ipc/protocol'
+
 import {
   isBoolean,
   isEmpty,
@@ -48,8 +51,6 @@ import {
   toNullable,
 } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
-import type { ProjectBackgroundProcessInfo, ProjectCommandResult } from '@velaros/ipc'
-import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 import { truncateLocalizedCommandOutput } from '@velaros-ai/ui/conversation'
 import {
   getStatusTone,
@@ -280,7 +281,6 @@ const ChatCommandConsoleListItem = memo(function ChatCommandConsoleListItem({
 
 interface ChatCommandConsoleTaskPaneProps {
   sessionId: string
-  item: ChatCommandConsoleItem
   task: ChatCommandConsoleTask
   focusRequest: number
 }
@@ -291,7 +291,6 @@ interface ChatCommandConsoleTaskPaneProps {
  */
 function ChatCommandConsoleTaskPane({
   sessionId,
-  item,
   task,
   focusRequest,
 }: ChatCommandConsoleTaskPaneProps): ReactElement {
@@ -650,7 +649,6 @@ export function ChatCommandConsoleSurface({
               <ChatCommandConsoleTaskPane
                 key={selected.id}
                 sessionId={sessionId}
-                item={selected}
                 task={selected.task}
                 focusRequest={focusRequest}
               />

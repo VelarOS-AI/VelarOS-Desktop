@@ -1,6 +1,4 @@
-import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
-import type { WebSpacePort } from '@velaros-ai/velaros/web'
-import type { BrowserWindow } from 'electron'
+import type { ChatSendRequest } from '@velaros/ipc'
 import type {
   AppLocale,
   ExecutionHasPendingInteractionRequest,
@@ -9,6 +7,8 @@ import type {
   ExecutionProvideInputRequest,
   InteractionAnswer,
 } from '@velaros/ipc/protocol'
+import type { BrowserWindow } from 'electron'
+
 import type {
   ActTracePage,
   ActTraceQuery,
@@ -20,7 +20,8 @@ import type { WidgetView } from '@velaros-ai/velaros/act/agents'
 import type { BrowserSpacePort } from '@velaros-ai/velaros/browser'
 import type { MemoryScopeApi, MemoryScopePort } from '@velaros-ai/velaros/memory'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
-import type { ChatSendRequest } from '@velaros/ipc'
+import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
+import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
 /** 当前提交的回复语言与执行模式，以及这一轮开始时的记忆索引。 */
 export type ConversationHostInstructionOptions = Pick<

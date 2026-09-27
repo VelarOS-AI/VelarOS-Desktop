@@ -27,8 +27,8 @@ after(async () => {
   await rm(root, { recursive: true, force: true })
 })
 
-describe('memory service', () => {
-  test('a project session gets its own scope and sees what was saved in it', async () => {
+void describe('memory service', () => {
+  void test('a project session gets its own scope and sees what was saved in it', async () => {
     const first = await service.forRun({ space: 'project', workspace: '/work/app' })
     assert.ok(first)
     await first.scope.save(note)
@@ -39,7 +39,7 @@ describe('memory service', () => {
     assert.doesNotMatch(other?.index ?? '', /汇报用中文/)
   })
 
-  test('system sessions share one scope', async () => {
+  void test('system sessions share one scope', async () => {
     const one = await service.forRun({ space: 'system', workspace: '/data/sessions/a/workspace' })
     await one?.scope.save({ ...note, id: 'shared-note', title: '共用的记忆' })
 
@@ -47,7 +47,7 @@ describe('memory service', () => {
     assert.match(two?.index ?? '', /共用的记忆/)
   })
 
-  test('browser sessions share one scope per site, the same split as the site workspace', async () => {
+  void test('browser sessions share one scope per site, the same split as the site workspace', async () => {
     const docs = await service.forRun({ space: 'browser', site: 'https://docs.example.com/guide' })
     await docs?.scope.save({ ...note, id: 'site-note', title: '这个站点要先登录' })
 
@@ -65,7 +65,7 @@ describe('memory service', () => {
     )
   })
 
-  test('a browser session off any site, a project without a workspace and a disabled switch get none', async () => {
+  void test('a browser session off any site, a project without a workspace and a disabled switch get none', async () => {
     assert.equal(await service.forRun({ space: 'browser' }), undefined)
     assert.equal(await service.forRun({ space: 'project' }), undefined)
     assert.equal(await service.forRun({ space: undefined, workspace: '/work/app' }), undefined)
@@ -77,7 +77,7 @@ describe('memory service', () => {
     }
   })
 
-  test('the settings page lists scopes and entries and can delete one', async () => {
+  void test('the settings page lists scopes and entries and can delete one', async () => {
     const scopes = await service.listScopes()
     assert.deepEqual(scopes.map((scope) => scope.scope).sort(), [
       'project:/work/app',
@@ -92,7 +92,7 @@ describe('memory service', () => {
     assert.deepEqual(await service.listEntries('project:/work/app'), [])
   })
 
-  test('a stray file at the root does not hide the scopes', async () => {
+  void test('a stray file at the root does not hide the scopes', async () => {
     await writeFile(join(root, '.DS_Store'), 'finder')
     assert.deepEqual((await service.listScopes()).map((scope) => scope.scope).sort(), [
       'site:example.com',

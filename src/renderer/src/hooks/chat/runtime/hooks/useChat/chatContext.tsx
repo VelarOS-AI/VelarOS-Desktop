@@ -6,8 +6,9 @@
  */
 import { createContext } from 'react'
 import type { InteractionAnswer } from '@velaros/ipc/protocol'
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type React from 'react'
+
+import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'

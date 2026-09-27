@@ -1,3 +1,5 @@
+import type { SerializedError } from '@velaros-ai/core/error'
+
 import type { ChatStreamEvent, StreamStatePayload } from '../index'
 import {
   type StreamDonePayload,
@@ -6,7 +8,6 @@ import {
   TERMINAL_STREAM_RUNTIME_STATE_KINDS,
   type TerminalStreamRuntimeStateKind,
 } from '../index'
-import type { SerializedError } from '@velaros-ai/core/error'
 
 /**
  * Chat stream 协议：终态判定与运行状态到流事件的物化。无 session 状态；有状态的部分见渲染端的

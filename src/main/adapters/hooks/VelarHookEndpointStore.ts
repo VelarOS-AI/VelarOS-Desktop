@@ -1,5 +1,7 @@
 import { rm } from 'node:fs/promises'
+
 import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+
 import type { VelarHookEndpointRecord } from '../../domain/types/HooksTypes'
 
 /** 凭据文件的发布和回收；调用顺序由 HTTP 生命周期所有者控制。 */

@@ -2,6 +2,7 @@ import type {
   ChatFolderRegistryEntry,
   ChatFolderRegistrySnapshot,
 } from '@velaros/ipc/protocol'
+
 import {
   isArray,
   isEmpty,
@@ -13,7 +14,6 @@ import {
   toNullable,
   trimmedStringOrEmpty,
 } from '@velaros-ai/core'
-
 import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 /** 当前文件夹注册表格式。 */

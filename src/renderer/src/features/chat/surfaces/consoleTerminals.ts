@@ -7,14 +7,15 @@
  * - 之后主进程推来的新输出按 cursor 接上，重复的丢掉，对不上（中间缺了一段）就再回头读。
  * 回头读的时候推来的先攒着，读完再按 cursor 接。
  */
+import type { SystemConsoleOutputEvent } from '@velaros/ipc'
 import { FitAddon } from '@xterm/addon-fit'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
+
 import { Log } from '@velaros-ai/core'
 import type { ShellConsoleChannel } from '@velaros-ai/velaros/shell/contracts'
-import type { SystemConsoleOutputEvent } from '@velaros/ipc'
 
 import { rendererIpc } from '@/ipc'
 

@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { promisify } from 'node:util'
 
 for (const scenario of ['coalesced', 'quit-cancels', 'production', 'failed-retry']) {
-  test(`application owns development relaunch: ${scenario}`, async () => {
+  void test(`application owns development relaunch: ${scenario}`, async () => {
     const { stdout } = await promisify(execFile)(
       process.execPath,
       [join(import.meta.dirname, 'fixtures/applicationRelaunch.ts'), scenario],

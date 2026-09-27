@@ -1,10 +1,13 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+
 import { logRuntime } from '@velaros-ai/core/logger'
+
 import { StoragePaths } from '@shared/constants/storage'
+
 import {
-  getSafeStorageSegment,
   getBrowserWorkspaceDirectoryName,
+  getSafeStorageSegment,
   sha256Hex,
 } from '../../utils/storage'
 

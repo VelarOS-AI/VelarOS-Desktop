@@ -1,3 +1,5 @@
+import '@/runtime/conversation/createDesktopConversationLocalization'
+
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
@@ -8,7 +10,6 @@ import {
 import type { ToolCallBlock } from '@velaros-ai/ui/conversation/contracts'
 
 import { readMessage } from '@/i18n'
-import '@/runtime/conversation/createDesktopConversationLocalization'
 
 function toolBlock(toolCallId: string, toolName: string, result?: unknown): ToolCallBlock {
   return {

@@ -13,12 +13,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
-
+import { branchTimelineKey, DEFAULT_ACTIVE_BRANCH_ID } from '@velaros/ipc'
 import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
-import { ChatStateStore } from '../../../../src/main/application/state/ChatStateStore'
+
 import { ChatPayloadStore } from '../../../../src/main/application/state/ChatPayloadStore'
+import { ChatStateStore } from '../../../../src/main/application/state/ChatStateStore'
 import { createStoragePathService, type StoragePathServiceApi } from '../../../../src/main/infrastructure/storage/StoragePathService'
 
 let storagePathService: StoragePathServiceApi

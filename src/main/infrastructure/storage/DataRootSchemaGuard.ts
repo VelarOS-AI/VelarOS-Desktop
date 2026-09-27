@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
+
 import { AppError } from '@velaros-ai/core/error'
 import { logRuntime } from '@velaros-ai/core/logger'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
-import type { SchemaGenerationAssessment, SchemaGenerationReadResult } from '../../domain/types/StorageTypes'
+
 import { assessSchemaGeneration, parseSchemaGeneration } from '../../domain/rules/StorageRules'
+import type { SchemaGenerationAssessment, SchemaGenerationReadResult } from '../../domain/types/StorageTypes'
 
 interface DataRootSchemaGuardOptions {
   filePath(): string

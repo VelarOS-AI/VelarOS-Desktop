@@ -1,8 +1,9 @@
+import type { ReactElement } from 'react'
+
 import {
   TopBarControlActionGroup,
   TopBarControlFrame,
 } from '@velaros-ai/ui/product/layout/TopBarControlFrame'
-import type { ReactElement } from 'react'
 
 import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
 

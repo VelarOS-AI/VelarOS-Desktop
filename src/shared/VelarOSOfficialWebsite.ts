@@ -39,9 +39,8 @@ export function resolveVelarOSWebsiteOrigin(input: {
 }): string {
   const configured = normalizeOrigin(input.configuredOrigin)
   if (isLoopbackHostname(configured.hostname)) return configured.origin
-  if (!isKnownVelarOSWebsiteHostname(configured.hostname) && !isIpHostname(configured.hostname)) {
+  if (!isKnownVelarOSWebsiteHostname(configured.hostname) && !isIpHostname(configured.hostname))
     return configured.origin
-  }
 
   if (input.routedOrigin) {
     const routed = normalizeOrigin(input.routedOrigin)

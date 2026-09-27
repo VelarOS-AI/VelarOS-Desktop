@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
 import { ConversationScriptBoard } from '@main/application/runtime/ConversationScripts'
+
+import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
+
 import type { ConversationScriptProjection } from '@shared/conversation/ConversationScript'
 
 const ExecutionA = '11111111-1111-4111-8111-111111111111'

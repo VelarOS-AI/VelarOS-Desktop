@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useState } from 'react'
-import { stringifyPretty } from '@velaros-ai/core'
 import type { ReactElement, ReactNode } from 'react'
+
+import { stringifyPretty } from '@velaros-ai/core'
 
 import type { ChatRuntimeState, ChatTraceEvent, ChatTurnContextSnapshot } from '@hooks/chat'
 import {

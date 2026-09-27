@@ -1,4 +1,5 @@
 import { type ReactElement } from 'react'
+
 import {
   WorkspaceSpaceStatusIcon as UiWorkspaceSpaceStatusIcon,
   type WorkspaceSpaceStatusTone,

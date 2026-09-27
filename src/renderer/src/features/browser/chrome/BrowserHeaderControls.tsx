@@ -22,16 +22,16 @@ import {
   FolderOpenIcon,
   HouseIcon,
 } from '@phosphor-icons/react'
-import type { BrowserPageNavigationAction } from '@velaros-ai/velaros/browser/contracts'
+
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
+import type { BrowserPageNavigationAction } from '@velaros-ai/velaros/browser/contracts'
 
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@hooks/generic'
-import { useI18n } from '@/i18n'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
@@ -39,6 +39,7 @@ import {
   resolveBrowserNavigationInput,
   resolveBrowserSearchOrNavigationInput,
 } from '@utils/workspace/browserAddress.utils'
+import { useI18n } from '@/i18n'
 
 import type { BrowserPageStageController } from '../hooks/useBrowserPageStage'
 

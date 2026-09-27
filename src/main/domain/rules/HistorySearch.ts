@@ -1,19 +1,22 @@
+import type { ChatPersistedMessageEnvelope, ChatSessionSearchResultGroup } from '@velaros/ipc'
+import type { ChatFolderRegistryEntry } from '@velaros/ipc/protocol'
+
 import {
   isEmpty,
-  isNonBlankString,
   isFiniteNumber,
+  isNonBlankString,
   isRecord,
   isString,
   truncate,
 } from '@velaros-ai/core'
 import { stringifyPretty } from '@velaros-ai/core/utils/json'
-import type { ChatFolderRegistryEntry } from '@velaros/ipc/protocol'
-import type { ChatPersistedMessageEnvelope, ChatSessionSearchResultGroup } from '@velaros/ipc'
+
 import {
   createSearchSnippet,
   extractSearchTerms,
   normalizeSearchText,
 } from '@shared/chat/searchText'
+
 import type {
   HistorySearchQuery,
   HistorySearchSource,

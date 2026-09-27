@@ -1,21 +1,22 @@
-import {
-  createModelRequestClient,
-  type AgentModelResolverApi,
-  type ModelRequestClientApi,
-  type ModelRequestLanguageModel,
-  type ModelRequestOptions,
-} from '@velaros-ai/model'
-import { isBlank, truncate } from '@velaros-ai/core'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import { userFacingError } from '@shared/errors/UserFacingError'
 import type {
   AuxiliaryModelTaskId,
   ChatGenerateSuggestionsRequest,
   ChatGenerateSuggestionsResponse,
   ChatTranslateThinkingRequest,
 } from '@velaros/ipc'
-import type { ConfigServiceApi } from './ConfigService'
-import { isAuxiliaryModelTaskEnabled, resolveAuxiliaryModelRuntime } from '../runtime/AuxiliaryModelRuntime'
+
+import { isBlank, truncate } from '@velaros-ai/core'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import {
+  type AgentModelResolverApi,
+  createModelRequestClient,
+  type ModelRequestClientApi,
+  type ModelRequestLanguageModel,
+  type ModelRequestOptions,
+} from '@velaros-ai/model'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import type { ChatSuggestionDraftSet, SuggestionMemoryContext } from '../../domain/rules/AssistanceRules'
 import {
   buildChatSuggestionsSystemPrompt,
@@ -23,6 +24,9 @@ import {
   MinimumNewSessionSuggestionMemoryCount,
   normalizeChatSuggestionDrafts,
 } from '../../domain/rules/AssistanceRules'
+import { isAuxiliaryModelTaskEnabled, resolveAuxiliaryModelRuntime } from '../runtime/AuxiliaryModelRuntime'
+
+import type { ConfigServiceApi } from './ConfigService'
 
 /** 统一请求层的流式调用不重试，失败由上层 AppError 处理。 */
 const AiSdkMaxRetries = 0

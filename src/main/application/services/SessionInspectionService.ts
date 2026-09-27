@@ -1,31 +1,35 @@
-import { Log, toNullable } from '@velaros-ai/core'
-import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
-import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 import type {
   ChatSessionStateDiskEntry,
   ChatSessionStateSaveSnapshot,
   VelarHookListSessionsData,
 } from '@velaros/ipc'
+import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
+
+import { Log, toNullable } from '@velaros-ai/core'
+import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
+
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { HistoryObserver } from './HistoryService'
-import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
+
+import { buildVelarHookSessionCatalog } from '../../domain/rules/InspectionCatalog'
+import { resolveFromIndex, toIndexedSpace } from '../../domain/rules/InspectionCatalog'
+import {
+  coerceChatHookSessionRecord,
+  compactHookTranscriptMessage,
+  historyEventPayload,
+  parseChatHookSessionRecord,
+  projectHookPlatformDebug,
+  projectHookSessionContextState,
+} from '../../domain/rules/InspectionProjections'
 import type {
   ChatHookDebugData,
   ChatHookTranscriptData,
   HookSessionIndexEntry,
-  SessionHistoryEvent,
   SessionCatalogEntry,
+  SessionHistoryEvent,
 } from '../../domain/types/InspectionTypes'
-import { buildVelarHookSessionCatalog } from '../../domain/rules/InspectionCatalog'
-import { resolveFromIndex, toIndexedSpace } from '../../domain/rules/InspectionCatalog'
-import {
-  historyEventPayload,
-  coerceChatHookSessionRecord,
-  compactHookTranscriptMessage,
-  parseChatHookSessionRecord,
-  projectHookSessionContextState,
-  projectHookPlatformDebug,
-} from '../../domain/rules/InspectionProjections'
+import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
+
+import type { HistoryObserver } from './HistoryService'
 
 /** 查询来源和观察端口由应用组装，不在检视域加载存储或执行包。 */
 export interface SessionInspectionOptions {

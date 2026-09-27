@@ -1,13 +1,13 @@
 import { type ReactElement, useEffect, useMemo, useRef, useState } from 'react'
 import { XIcon } from '@phosphor-icons/react'
-import type { BrowserPagePreviewFrame, BrowserPagePreviewPointerEvent } from '@velaros-ai/velaros/browser/contracts'
-import { BrowserFallbackVirtualPointer } from '@velaros-ai/velaros/browser/contracts'
+import { isTerminalBrowserPreviewFailure } from '@velaros/ipc'
+import { useSearchParams } from 'react-router-dom'
+
 import { isNotNull, isNull, Log, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
-import { useSearchParams } from 'react-router-dom'
-
-import { isTerminalBrowserPreviewFailure } from '@velaros/ipc'
+import type { BrowserPagePreviewFrame, BrowserPagePreviewPointerEvent } from '@velaros-ai/velaros/browser/contracts'
+import { BrowserFallbackVirtualPointer } from '@velaros-ai/velaros/browser/contracts'
 
 import { useTimerScope } from '@hooks/generic'
 import { useI18n } from '@/i18n'

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import type {
@@ -8,9 +9,12 @@ import type {
   StreamAwaitingInputPayload,
 } from '@velaros/ipc/protocol'
 
-import { createChatStreamEventRouter } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingListen'
+import { ConversationInteractionNotice } from '@shared/conversation/ConversationInteraction'
+import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
+import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import { useChatStreamingEventApplicators } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingEventApplicators'
 import { useChatStreamingFinalize } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingFinalize'
+import { createChatStreamEventRouter } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingListen'
 import { useChatStreamingSessionRegistry } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingSessionRegistry'
 import { createDesktopChatStreamPacer } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
 import { getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
@@ -18,9 +22,6 @@ import { getChatStreamConsumer } from '@hooks/chat/runtime/models/chatStreamingS
 import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
 import { createFolder, createSession } from '@hooks/chat/state/session/chatSessionFactories'
 import { applyStreamStateToSession } from '@hooks/chat/state/stream/chatStreamRuntimeState'
-import { ConversationInteractionNotice } from '@shared/conversation/ConversationInteraction'
-import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
-import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 
 const RunId = 'run-1'
 const Question = '请告诉我一个数字。'

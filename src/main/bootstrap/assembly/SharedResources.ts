@@ -1,22 +1,26 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+
 import BetterSqlite3 from 'better-sqlite3'
 import electron from 'electron'
-import { DatabaseConfig, StoragePaths } from '@shared/constants/storage'
-import { createDataRootLock } from '../../infrastructure/storage/DataRootLock'
-import { createProjectDirectoryStore } from '../../infrastructure/storage/ProjectDirectoryStore'
-import { createDatabaseManager } from '../../infrastructure/storage/DatabaseManager'
-import { createDatabaseMigrations } from '../../infrastructure/storage/DatabaseMigrations'
-import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
-import { createDataRootSchemaGuard } from '../../infrastructure/storage/DataRootSchemaGuard'
-import { createStoragePathService } from '../../infrastructure/storage/StoragePathService'
-import { resolveDataRoot } from '../../domain/rules/StorageRules'
+
 import { Log } from '@velaros-ai/core'
-import { StorageMigrations } from '../../infrastructure/storage/Migrations'
+import { createShellEnvironment } from '@velaros-ai/velaros/shell/local'
+
+import { DatabaseConfig, StoragePaths } from '@shared/constants/storage'
+
 import { StreamRecoveryStore } from '../../application/state/StreamRecoveryStore'
+import { resolveDataRoot } from '../../domain/rules/StorageRules'
 import { StreamRecoveryFileName } from '../../domain/rules/StreamingRules'
 import { createHttpClient } from '../../infrastructure/network/HttpClient'
-import { createShellEnvironment } from '@velaros-ai/velaros/shell/local'
+import { createDatabaseManager } from '../../infrastructure/storage/DatabaseManager'
+import { createDatabaseMigrations } from '../../infrastructure/storage/DatabaseMigrations'
+import { createDataRootLock } from '../../infrastructure/storage/DataRootLock'
+import { createDataRootSchemaGuard } from '../../infrastructure/storage/DataRootSchemaGuard'
+import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
+import { StorageMigrations } from '../../infrastructure/storage/Migrations'
+import { createProjectDirectoryStore } from '../../infrastructure/storage/ProjectDirectoryStore'
+import { createStoragePathService } from '../../infrastructure/storage/StoragePathService'
 /** 产品默认项目容器；用户目录由宿主选择，创建与名称校验由存储持有。 */
 export const projectDirectoryStore = createProjectDirectoryStore(join(homedir(), 'VelarOSProjects'))
 

@@ -1,6 +1,5 @@
-import { contextBridge, ipcRenderer } from 'electron'
-
 import { normalizeDesktopHostPlatform } from '@velaros/ipc'
+import { contextBridge, ipcRenderer } from 'electron'
 
 import { createRendererIpcBridge } from './IpcBridge'
 

@@ -5,6 +5,7 @@ import type {
   TextBlock,
   ToolCallBlock,
 } from '@velaros/ipc/protocol'
+
 import { isBlank, isPresent } from '@velaros-ai/core'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'

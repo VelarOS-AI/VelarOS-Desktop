@@ -1,4 +1,3 @@
-import type { ChatProviderId } from '@velaros-ai/model'
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
@@ -7,6 +6,9 @@ import type {
   CloudVelarDevManagedModelConfig,
   CloudVelarManagedModelConfig,
 } from '@velaros/ipc'
+
+import type { ChatProviderId } from '@velaros-ai/model'
+
 import { listDesktopModelProviderPresets } from '@shared/model/DesktopModelCatalog'
 
 import {

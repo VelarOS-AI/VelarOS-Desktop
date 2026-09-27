@@ -1,18 +1,22 @@
 import { randomUUID } from 'node:crypto'
+
+import type { VelarHookCommand, VelarHookCommandResult, VelarHookEventKind } from '@velaros/ipc'
+import { isVelarHookLocalCommandKind } from '@velaros/ipc'
+
 import { isNonBlankString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { isVelarHookLocalCommandKind } from '@velaros/ipc'
-import type { VelarHookCommand, VelarHookCommandResult, VelarHookEventKind } from '@velaros/ipc'
+
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
-import type { SessionLease } from '../../domain/types/AccountTypes'
-import type { VelarHookRuntimeApi } from './VelarHookRuntime'
-import type { HookCommandIdentity, HookCommandPolicy } from '../../domain/types/HooksTypes'
 import {
+  normalizeHookError,
   parseHookCommand,
   readHookCommandIdentity,
   validateHookExecutionTarget,
-  normalizeHookError,
 } from '../../domain/rules/HooksCommands'
+import type { SessionLease } from '../../domain/types/AccountTypes'
+import type { HookCommandIdentity, HookCommandPolicy } from '../../domain/types/HooksTypes'
+
+import type { VelarHookRuntimeApi } from './VelarHookRuntime'
 
 type VelarHookCommandAdapter<Kind extends VelarHookCommand['kind']> = (
   command: Extract<VelarHookCommand, { kind: Kind }>,

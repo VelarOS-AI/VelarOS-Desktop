@@ -1,12 +1,15 @@
-import { userFacingError } from '@shared/errors/UserFacingError'
-import { AppError } from '@velaros-ai/core/error'
 import { IpcChannel } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
+import { AppError } from '@velaros-ai/core/error'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import type { PeerTask } from '../../application/services/SessionPeersService'
-import type { SessionLease } from '../../domain/types/AccountTypes'
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
+import type { SessionLease } from '../../domain/types/AccountTypes'
 import type { IpcTransportApi } from '../ipc'
+
 import type { HookBridgeApi } from './HookBridge'
 import { HookWindowEffects } from './HookWindowEffects'
 import type { HookTaskDeliveryApi } from './VelarHookTaskDeliveryRegistry'

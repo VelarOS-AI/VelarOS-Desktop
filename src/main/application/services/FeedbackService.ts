@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 
+import type { CloudFeedbackSubmission } from '@velaros/ipc'
+
 import { stringifyPretty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { CloudFeedbackSubmission } from '@velaros/ipc'
 
 import { createFeedbackEvidencePackage, sanitizeFeedbackSensitiveText } from '../../domain/rules/FeedbackEvidence'
 import type {

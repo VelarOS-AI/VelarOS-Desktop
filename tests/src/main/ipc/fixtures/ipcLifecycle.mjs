@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { resolve } from 'node:path'
+
 import { mock } from 'bun:test'
 
 const handlers = new Map()
@@ -57,7 +58,7 @@ const trusted = event('file:///desktop/index.html')
 if (process.argv[2] === 'browser-preview') {
   const { createBrowserPreviewIpc } = await import(resolve(root, 'src/main/adapters/ipc/BrowserPreviewIpc.ts'))
   const { BrowserPreviewService } = await import(resolve(root, 'src/main/application/services/BrowserPreviewService.ts'))
-  let starts = 0, stops = 0, emit
+  let starts = 0; let stops = 0; let emit
   const service = new BrowserPreviewService({
     createLease: () => ({ assertCurrent: () => {} }),
     context: () => ({ url: 'https://example.com' }),
@@ -97,7 +98,7 @@ if (process.argv[2] === 'browser-preview') {
   const { VelarHookRuntime } = await import(resolve(root, 'src/main/adapters/hooks/VelarHookRuntime.ts'))
   const { AppError } = await import('@velaros-ai/core/error')
   const runtime = new VelarHookRuntime()
-  let authenticated = false, executed = 0, submitted = 0
+  let authenticated = false; let executed = 0; let submitted = 0
   const assertAuthenticated = () => { if (!authenticated) throw new AppError('AUTH', 'logged out') }
   const gateway = new VelarHookCommandGateway({ runtime, policy: { spaces: [] },
     sessionAccess: { createLease: () => ({ assertCurrent: assertAuthenticated }) },

@@ -1,20 +1,20 @@
 import { useCallback } from 'react'
-import { isBoolean, isNumber, isPresent } from '@velaros-ai/core'
-import type { Result } from '@velaros-ai/core/result'
-import type {
-  AgentProviderRuntimeConfig,
-  OpenRouterRoutingConfig,
-} from '@velaros-ai/model/contracts'
 import type {
   AuxiliaryModelTaskId,
   DesktopBrowserConfig,
   DesktopProjectDiscoveryConfig,
   DesktopProjectGitConfig,
   SystemAdvancedRuntimeConfig,
-  SystemConfig,
   SystemMemoryConfig,
   SystemNotificationPermissionStatus,
 } from '@velaros/ipc'
+
+import { isBoolean, isNumber, isPresent } from '@velaros-ai/core'
+import type { Result } from '@velaros-ai/core/result'
+import type {
+  AgentProviderRuntimeConfig,
+  OpenRouterRoutingConfig,
+} from '@velaros-ai/model/contracts'
 
 import { getDesktopDefaultProviderRuntimeConfig } from '@shared/model/DesktopModelCatalog'
 import type {
@@ -25,7 +25,6 @@ import type {
 import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.shared'
 
 interface UseAppConfigActionsOptions {
-  runtimeConfig: SystemConfig
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>
   persistProjectConfig: (updater: ProjectConfigUpdater) => Promise<Result<void>>
   persistBrowserConfig: (updater: BrowserConfigUpdater) => Promise<Result<void>>
@@ -51,7 +50,6 @@ interface UseAppConfigActionsReturn {
 }
 
 export function useAppConfigActions({
-  runtimeConfig,
   persistConfig,
   persistProjectConfig,
   persistBrowserConfig,

@@ -1,6 +1,6 @@
-import { defineConfig } from '@velaros-ai/arch-guard'
-
 import velaros from '@velaros/arch-guard-velaros'
+
+import { defineConfig } from '@velaros-ai/arch-guard'
 
 /**
  * VelarOS Desktop 仓库的 arch-guard 配置入口。一行 plugin 接管全部检查：公开包的 code-style 通用族、

@@ -6,6 +6,7 @@ import { isAwaitingInteractionRunStatus } from '../../runtime/models/chatRuntime
 import { applyInteractionAnswerToSession } from '../session/chatExecutionActions'
 
 import { applyAwaitingConfirmationState, applyAwaitingInputState } from './chatStreamAwaitState'
+import { withoutConversationPreviews } from './chatStreamConversationState'
 import { applyErrorState, applyStreamErrorToSession } from './chatStreamFailureState'
 import {
   applyAbortedState,
@@ -19,7 +20,6 @@ import {
   applyUsageTelemetryState,
 } from './chatStreamProgressState'
 import { type ChatStreamSessionUpdateResult } from './chatStreamRuntime.shared'
-import { withoutConversationPreviews } from './chatStreamConversationState'
 
 /** 说运行正在跑的状态：主进程把 Platform 的 answer 投成 phase，之后才有回合开始与重连。 */
 const RunningStateKinds: ReadonlySet<StreamStatePayload['kind']> = new Set([

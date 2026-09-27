@@ -1,12 +1,13 @@
-import { mock } from 'bun:test'
-import { Database } from 'bun:sqlite'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+
+import { Database } from 'bun:sqlite'
+import { mock } from 'bun:test'
 const root = process.env.VELAR_LOCK_PROBE_ROOT
 if (!root?.includes('velaros-dataroot-lock-')) throw Error('isolated lock probe root required')
-const repository = resolve(import.meta.dirname, '../../../../..'),
-  mode = process.env.VELAR_LOCK_PROBE_MODE ?? 'hold',
-  group = process.env.VELAR_LOCK_PROBE_GROUP
+const repository = resolve(import.meta.dirname, '../../../../..')
+const mode = process.env.VELAR_LOCK_PROBE_MODE ?? 'hold'
+const group = process.env.VELAR_LOCK_PROBE_GROUP
 
 const sqliteOperations = []
 class ProbeDatabase {
@@ -46,29 +47,29 @@ const dataRootLock = createDataRootLock({
 const { buildDataRootLockedDialog } = await import(
   resolve(repository, 'src/main/domain/rules/StartupDialogCopy.ts')
 )
-const metadataPath = join(root, 'run/velaros.lock'),
-  databasePath = join(root, 'run/velaros-lock.sqlite'),
-  resultPath = join(root, `result-${process.pid}.json`),
-  pause = new Int32Array(new SharedArrayBuffer(4)),
-  waitFor = (predicate) => {
-    const deadline = Date.now() + 1e4
-    while (!predicate()) {
-      if (Date.now() > deadline) throw Error('lock probe barrier timed out')
-      Atomics.wait(pause, 0, 0, 5)
-    }
+const metadataPath = join(root, 'run/velaros.lock')
+const databasePath = join(root, 'run/velaros-lock.sqlite')
+const resultPath = join(root, `result-${process.pid}.json`)
+const pause = new Int32Array(new SharedArrayBuffer(4))
+const waitFor = (predicate) => {
+  const deadline = Date.now() + 1e4
+  while (!predicate()) {
+    if (Date.now() > deadline) throw Error('lock probe barrier timed out')
+    Atomics.wait(pause, 0, 0, 5)
   }
+}
 try {
   if (mode === 'write-failure') mkdirSync(metadataPath, { recursive: true })
   const acquisition = dataRootLock.acquire()
   let extra = {}
   if (mode === 'reentrant' && acquisition.acquired) {
-    const original = readFileSync(metadataPath, 'utf8'),
-      second = dataRootLock.acquire(),
-      stableOwner = readFileSync(metadataPath, 'utf8') === original
+    const original = readFileSync(metadataPath, 'utf8')
+    const second = dataRootLock.acquire()
+    const stableOwner = readFileSync(metadataPath, 'utf8') === original
     dataRootLock.release()
-    const metadataRemoved = !existsSync(metadataPath),
-      lockDatabasePreserved = existsSync(databasePath),
-      third = dataRootLock.acquire()
+    const metadataRemoved = !existsSync(metadataPath)
+    const lockDatabasePreserved = existsSync(databasePath)
+    const third = dataRootLock.acquire()
     extra = { second, stableOwner, metadataRemoved, lockDatabasePreserved, third }
   }
   if (mode === 'foreign-metadata' && acquisition.acquired) {

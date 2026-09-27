@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { EventEmitter, once } from 'node:events'
 import { test, type TestContext } from 'node:test'
-import type { BrowserWindow } from 'electron'
+
 import { HookBridge } from '@main/adapters/hooks/HookBridge'
 import { HookGuideCommands, type HookGuideCommandsOptions } from '@main/adapters/hooks/HookGuideCommands'
 import { VelarHookGuideRelay } from '@main/adapters/hooks/VelarHookGuideRelay'
-import type { VelarHookGuideBubbleResult, VelarHookGuideBubbleInput } from '@velaros/ipc'
+import type { VelarHookGuideBubbleInput,VelarHookGuideBubbleResult } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
 
 const input = { title: 'Approve', body: 'Create a peer', timeoutMs: 30000 }
 const bubble: VelarHookGuideBubbleInput = { title: 'Guide', body: 'Next step' }
@@ -75,7 +76,7 @@ function fixture(t: TestContext, ready = true) {
   }
 }
 
-test('show waits for a cold renderer before focusing and publishing the bubble', async (t) => {
+void test('show waits for a cold renderer before focusing and publishing the bubble', async (t) => {
   const f = fixture(t, false)
   const pending = f.controller.guideOp({ kind: 'guide_op', op: 'show', bubble }, f.authorization)
   assert.equal(f.commands.length, 0)
@@ -87,7 +88,7 @@ test('show waits for a cold renderer before focusing and publishing the bubble',
   assert.equal(f.commands[0]?.kind, 'show')
 })
 
-test('logout during guide readiness wait does not register or publish a bubble', async (t) => {
+void test('logout during guide readiness wait does not register or publish a bubble', async (t) => {
   const f = fixture(t, false)
   const pending = f.controller.guideOp({ kind: 'guide_op', op: 'show', bubble }, f.authorization)
   f.revoke()
@@ -96,7 +97,7 @@ test('logout during guide readiness wait does not register or publish a bubble',
   assert.equal(f.commands.length, 0)
 })
 
-test('destroyed window cannot receive a guide after readiness wait', async (t) => {
+void test('destroyed window cannot receive a guide after readiness wait', async (t) => {
   const f = fixture(t, false)
   const pending = f.controller.guideOp({ kind: 'guide_op', op: 'show', bubble }, f.authorization)
   f.destroy()
@@ -104,7 +105,7 @@ test('destroyed window cannot receive a guide after readiness wait', async (t) =
   assert.equal(f.commands.length, 0)
 })
 
-test('guide results are consumed once and hide releases the current bubble', async (t) => {
+void test('guide results are consumed once and hide releases the current bubble', async (t) => {
   const f = fixture(t)
   const { bubbleId } = await f.controller.guideOp(
     { kind: 'guide_op', op: 'show', bubble },
@@ -119,7 +120,7 @@ test('guide results are consumed once and hide releases the current bubble', asy
   assert.equal(f.commands.at(-1)?.kind, 'hide')
 })
 
-test('guide access is checked before registration and missing windows are explicit', async (t) => {
+void test('guide access is checked before registration and missing windows are explicit', async (t) => {
   const f = fixture(t)
   f.options.controlPlaneAccess = () => false
   await assert.rejects(
@@ -136,7 +137,7 @@ test('guide access is checked before registration and missing windows are explic
   assert.equal((await f.controller.requestApproval(input, f.authorization)).approved, false)
 })
 
-test('approval uses a real option response and keeps current window visibility and focus', async (t) => {
+void test('approval uses a real option response and keeps current window visibility and focus', async (t) => {
   const f = fixture(t)
   const shown = f.shown()
   const pending = f.controller.requestApproval(input, f.authorization)
@@ -150,7 +151,7 @@ test('approval uses a real option response and keeps current window visibility a
 })
 
 for (const kind of ['input', 'next', 'dismiss'] as const) {
-  test(`an ${kind} result carrying optionId does not approve peer creation`, async (t) => {
+  void test(`an ${kind} result carrying optionId does not approve peer creation`, async (t) => {
     const f = fixture(t)
     const shown = f.shown()
     const pending = f.controller.requestApproval(input, f.authorization)
@@ -159,7 +160,7 @@ for (const kind of ['input', 'next', 'dismiss'] as const) {
   })
 }
 
-test('a new guide supersedes approval without old cleanup hiding or clearing the new bubble', async (t) => {
+void test('a new guide supersedes approval without old cleanup hiding or clearing the new bubble', async (t) => {
   const f = fixture(t)
   const shown = f.shown()
   const pending = f.controller.requestApproval(input, f.authorization)
@@ -175,7 +176,7 @@ test('a new guide supersedes approval without old cleanup hiding or clearing the
   assert.equal(f.answer(next.bubbleId as string), true)
 })
 
-test('concurrent peer approvals retain only the newer request and its answer', async (t) => {
+void test('concurrent peer approvals retain only the newer request and its answer', async (t) => {
   const f = fixture(t)
   const shown1 = f.shown()
   const first = f.controller.requestApproval(input, f.authorization)
@@ -195,7 +196,7 @@ test('concurrent peer approvals retain only the newer request and its answer', a
   assert.equal(f.commands.filter((command) => command.kind === 'hide').length, 1)
 })
 
-test('an answer superseded before its waiter resumes cannot approve a new peer', async (t) => {
+void test('an answer superseded before its waiter resumes cannot approve a new peer', async (t) => {
   const f = fixture(t)
   const shown = f.shown()
   const pending = f.controller.requestApproval(input, f.authorization)
@@ -209,7 +210,7 @@ test('an answer superseded before its waiter resumes cannot approve a new peer',
   )
 })
 
-test('destroying the approval window releases its waiter and listener', async (t) => {
+void test('destroying the approval window releases its waiter and listener', async (t) => {
   const f = fixture(t)
   const shown = f.shown()
   const pending = f.controller.requestApproval(input, f.authorization)
@@ -224,7 +225,7 @@ test('destroying the approval window releases its waiter and listener', async (t
   )
 })
 
-test('logout and late approval cannot resume a pending peer request', async (t) => {
+void test('logout and late approval cannot resume a pending peer request', async (t) => {
   const f = fixture(t)
   const shown = f.shown()
   const pending = f.controller.requestApproval(input, f.authorization)
@@ -235,7 +236,7 @@ test('logout and late approval cannot resume a pending peer request', async (t) 
   assert.equal(f.renderer.listenerCount('destroyed'), 0)
 })
 
-test('application shutdown ends approval waiting and rejects new local guide work', async (t) => {
+void test('application shutdown ends approval waiting and rejects new local guide work', async (t) => {
   const f = fixture(t)
   const shown = f.shown()
   const pending = f.controller.requestApproval(input, f.authorization)
@@ -247,7 +248,7 @@ test('application shutdown ends approval waiting and rejects new local guide wor
   assert.equal(f.renderer.listenerCount('destroyed'), 0)
 })
 
-test('native send failure releases the bubble before reporting failure', async (t) => {
+void test('native send failure releases the bubble before reporting failure', async (t) => {
   const f = fixture(t)
   f.options.renderer.send = () => {
     throw new Error('send failed')
@@ -257,7 +258,7 @@ test('native send failure releases the bubble before reporting failure', async (
   assert.equal(f.renderer.listenerCount('destroyed'), 1)
 })
 
-test('an expired approval rejects peer creation and releases only its own bubble', async (t) => {
+void test('an expired approval rejects peer creation and releases only its own bubble', async (t) => {
   const f = fixture(t)
   const result = await f.controller.requestApproval({ ...input, timeoutMs: 1 }, f.authorization)
   assert.equal(result.approved, false)

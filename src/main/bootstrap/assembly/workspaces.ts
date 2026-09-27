@@ -1,5 +1,6 @@
 import { WorkspaceRootService } from '../../application/services/WorkspaceRootService'
 import type { WorkspaceRootServiceOptions } from '../../domain/types/WorkspacesTypes'
+
 import { storagePathService } from './SharedResources'
 
 /**

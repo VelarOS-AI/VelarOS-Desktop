@@ -1,15 +1,18 @@
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { type ChatBrowserPreviewStreamRequest, resolveBrowserRuntimeSessionId } from '@velaros/ipc'
+
 import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { BrowserSiteContext, ElectronBrowserRuntimeApi } from '@velaros-ai/velaros/browser'
-import { resolveBrowserRuntimeSessionId, type ChatBrowserPreviewStreamRequest } from '@velaros/ipc'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import type { SessionLease } from '../../domain/types/AccountTypes'
-import { rejectedReasons } from '../../utils/async'
 import type {
   BrowserPreviewAvailability,
   BrowserPreviewClient,
   BrowserPreviewStream,
 } from '../../domain/types/BrowserPreviewTypes'
+import { rejectedReasons } from '../../utils/async'
 
 export interface BrowserPreviewServiceOptions {
   createLease(): SessionLease

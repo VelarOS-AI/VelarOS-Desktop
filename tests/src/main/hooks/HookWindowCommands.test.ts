@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import type { BrowserWindow } from 'electron'
-import { IpcChannel } from '@velaros/ipc'
+
 import { HookBridge } from '@main/adapters/hooks/HookBridge'
 import { HookCaptureStore } from '@main/adapters/hooks/HookCaptureStore'
 import { HookWindowCommands, type HookWindowCommandsOptions } from '@main/adapters/hooks/HookWindowCommands'
+import { IpcChannel } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -108,7 +109,7 @@ function fixture(overrides: Partial<HookWindowCommandsOptions> = {}) {
   }
 }
 
-test('cold focus waits for readiness before restoring, showing and selecting the session', async () => {
+void test('cold focus waits for readiness before restoring, showing and selecting the session', async () => {
   const f = fixture()
   const pending = f.controller.focusSession(
     { kind: 'focus_session', sessionId: ' session ' },
@@ -124,7 +125,7 @@ test('cold focus waits for readiness before restoring, showing and selecting the
   f.bridge.close()
 })
 
-test('logout during readiness wait cannot focus or send to the old window', async () => {
+void test('logout during readiness wait cannot focus or send to the old window', async () => {
   const f = fixture()
   const pending = f.controller.focusSession(
     { kind: 'focus_session', sessionId: 'session' },
@@ -138,7 +139,7 @@ test('logout during readiness wait cannot focus or send to the old window', asyn
   f.bridge.close()
 })
 
-test('destroyed window during readiness wait is not used after the bridge returns', async () => {
+void test('destroyed window during readiness wait is not used after the bridge returns', async () => {
   const f = fixture()
   const pending = f.controller.focusSession(
     { kind: 'focus_session', sessionId: 'session' },
@@ -150,7 +151,7 @@ test('destroyed window during readiness wait is not used after the bridge return
   f.bridge.close()
 })
 
-test('missing window fails focus and reports bridge probe unavailable', async () => {
+void test('missing window fails focus and reports bridge probe unavailable', async () => {
   const f = fixture({ resolveWindow: () => null })
   await assert.rejects(
     f.controller.focusSession({ kind: 'focus_session', sessionId: 'session' }, f.authorization),
@@ -163,7 +164,7 @@ test('missing window fails focus and reports bridge probe unavailable', async ()
   f.bridge.close()
 })
 
-test('bridge probe registers before synchronous pong and leaves window visibility alone', async () => {
+void test('bridge probe registers before synchronous pong and leaves window visibility alone', async () => {
   const f = fixture()
   const result = await f.controller.bridgePing(
     { kind: 'bridge_ping', timeoutMs: 1 },
@@ -176,7 +177,7 @@ test('bridge probe registers before synchronous pong and leaves window visibilit
   f.bridge.close()
 })
 
-test('failed native send releases bridge waiters', async () => {
+void test('failed native send releases bridge waiters', async () => {
   const f = fixture({
     renderer: {
       send: () => {
@@ -192,7 +193,7 @@ test('failed native send releases bridge waiters', async () => {
   f.bridge.close()
 })
 
-test('capture without session keeps the current page and hidden window state', async () => {
+void test('capture without session keeps the current page and hidden window state', async () => {
   const f = fixture()
   const result = await f.controller.captureWindow({ kind: 'capture_window' }, f.authorization)
   assert.equal(result.captured, true)
@@ -209,7 +210,7 @@ test('capture without session keeps the current page and hidden window state', a
   f.bridge.close()
 })
 
-test('session capture waits for readiness and selects session before requesting the frame', async () => {
+void test('session capture waits for readiness and selects session before requesting the frame', async () => {
   const f = fixture()
   const pending = f.controller.captureWindow(
     { kind: 'capture_window', sessionId: 'target' },
@@ -226,7 +227,7 @@ test('session capture waits for readiness and selects session before requesting 
   f.bridge.close()
 })
 
-test('logout during frame barrier never starts native capture', async () => {
+void test('logout during frame barrier never starts native capture', async () => {
   const f = fixture({ renderer: { send: () => {} } })
   const pending = f.controller.captureWindow({ kind: 'capture_window' }, f.authorization)
   f.revoke()
@@ -236,7 +237,7 @@ test('logout during frame barrier never starts native capture', async () => {
   f.bridge.close()
 })
 
-test('application shutdown ends a frame barrier even when its local lease remains valid', async () => {
+void test('application shutdown ends a frame barrier even when its local lease remains valid', async () => {
   const f = fixture({ renderer: { send: () => {} } })
   const pending = f.controller.captureWindow({ kind: 'capture_window' }, f.authorization)
   f.bridge.close()
@@ -246,7 +247,7 @@ test('application shutdown ends a frame barrier even when its local lease remain
   assert.equal(f.sender.listenerCount('destroyed'), 0)
 })
 
-test('window destruction during frame barrier never starts native capture', async () => {
+void test('window destruction during frame barrier never starts native capture', async () => {
   const f = fixture({ renderer: { send: () => {} } })
   const pending = f.controller.captureWindow({ kind: 'capture_window' }, f.authorization)
   f.destroy()
@@ -255,7 +256,7 @@ test('window destruction during frame barrier never starts native capture', asyn
   f.bridge.close()
 })
 
-test('logout while capturePage is pending cannot write the returned image', async () => {
+void test('logout while capturePage is pending cannot write the returned image', async () => {
   const f = fixture()
   const entered = deferred<void>()
   const image = deferred<Awaited<ReturnType<typeof f.sender.capturePage>>>()
@@ -272,7 +273,7 @@ test('logout while capturePage is pending cannot write the returned image', asyn
   f.bridge.close()
 })
 
-test('logout during artifact publication removes only that command artifact', async () => {
+void test('logout during artifact publication removes only that command artifact', async () => {
   const entered = deferred<void>()
   const written = deferred<string>()
   const removed: string[] = []
@@ -296,7 +297,7 @@ test('logout during artifact publication removes only that command artifact', as
   f.bridge.close()
 })
 
-test('application close during artifact publication removes the unfinished capture', async () => {
+void test('application close during artifact publication removes the unfinished capture', async () => {
   const entered = deferred<void>()
   const written = deferred<string>()
   const removed: string[] = []
@@ -319,7 +320,7 @@ test('application close during artifact publication removes the unfinished captu
   assert.deepEqual(removed, ['/captures/unfinished.png'])
 })
 
-test('navigation checks current product access before native navigation', async () => {
+void test('navigation checks current product access before native navigation', async () => {
   let navigations = 0
   const f = fixture({
     controlPlaneAccess: () => false,
@@ -336,7 +337,7 @@ test('navigation checks current product access before native navigation', async 
   f.bridge.close()
 })
 
-test('navigation uses current settings deep link and frame barrier without changing session', async () => {
+void test('navigation uses current settings deep link and frame barrier without changing session', async () => {
   const routes: string[] = []
   const f = fixture({
     focusPage: async (route) => {
@@ -359,7 +360,7 @@ test('navigation uses current settings deep link and frame barrier without chang
   f.bridge.close()
 })
 
-test('logout while navigation is pending prevents follow-up frame work', async () => {
+void test('logout while navigation is pending prevents follow-up frame work', async () => {
   const navigated = deferred<void>()
   const f = fixture({ focusPage: () => navigated.promise })
   const pending = f.controller.navigatePage(
@@ -373,7 +374,7 @@ test('logout while navigation is pending prevents follow-up frame work', async (
   f.bridge.close()
 })
 
-test('concurrent screenshot writes own unique complete files and snapshot their buffers', async () => {
+void test('concurrent screenshot writes own unique complete files and snapshot their buffers', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'hook-capture-'))
   try {
     const store = new HookCaptureStore(directory)
@@ -397,7 +398,7 @@ test('concurrent screenshot writes own unique complete files and snapshot their 
   }
 })
 
-test('capture output directory override creates parents and write failures do not publish a PNG', async () => {
+void test('capture output directory override creates parents and write failures do not publish a PNG', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'hook-capture-'))
   try {
     const store = new HookCaptureStore(directory)

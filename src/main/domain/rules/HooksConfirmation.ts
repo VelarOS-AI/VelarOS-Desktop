@@ -1,5 +1,6 @@
 import type { VelarHookResolveConfirmationCommand } from '@velaros/ipc'
 import type { InteractionAnswer } from '@velaros/ipc/protocol'
+
 import { normalizeHookText } from './HooksEvents'
 
 /**

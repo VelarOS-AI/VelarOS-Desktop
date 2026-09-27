@@ -1,9 +1,10 @@
-import { IpcChannel, ConfigKey, type IpcRequestChannel } from '@velaros/ipc'
-import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
-import { LooseRecordSchema, tuple } from '../../adapters/ipc/schemaPrimitives'
+import { ConfigKey, IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import { z } from 'zod'
 
 import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
-import { z } from 'zod'
+
+import { LooseRecordSchema, tuple } from '../../adapters/ipc/schemaPrimitives'
+import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
 const PersistedProviderScriptManifestSchema = z.object({
   id: z.string().trim(),

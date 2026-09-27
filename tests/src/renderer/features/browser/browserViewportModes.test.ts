@@ -2,17 +2,19 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 
+import type { BrowserViewportWithDeviceMode } from '@shared/browser/browserViewport'
 import {
   resolveBrowserViewModeForViewport,
+  resolveBrowserViewModeViewport,
   resolveBrowserViewportMode,
   resolveDefaultBrowserViewportMode,
-  resolveBrowserViewModeViewport,
 } from '@/features/browser/chrome/browserViewportModes'
 import {
   BrowserViewportResolutionPresets,
   groupBrowserViewportResolutionPresets,
   normalizeBrowserViewportResolution,
 } from '@/features/browser/chrome/browserViewportResolutions'
+import { resolveBrowserViewportIntentRestore } from '@/features/browser/hooks/browserViewportIntent'
 import {
   computeBrowserViewportPresentation,
   resolveBrowserScrollbarLayoutThickness,
@@ -21,8 +23,6 @@ import {
   resolveDraggedBrowserViewport,
   resolveKeyboardResizedBrowserViewport,
 } from '@/features/browser/workspace/browserViewportResize'
-import { resolveBrowserViewportIntentRestore } from '@/features/browser/hooks/browserViewportIntent'
-import type { BrowserViewportWithDeviceMode } from '@shared/browser/browserViewport'
 
 void describe('browser viewport modes', () => {
   void test('chooses a useful initial mode from the visible browser width', () => {

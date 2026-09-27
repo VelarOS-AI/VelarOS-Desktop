@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto'
-import { stableStringify, isNonBlankString, isPlainObject, isPresent } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { ReasoningLevels, type ChatProviderId } from '@velaros-ai/model/contracts'
-import { isSettingsTabRouteId, SettingsTabRouteIds } from '@velaros/ipc'
+
 import type { VelarHookCommand, VelarHookCommandKind, VelarHookSendTaskCommand } from '@velaros/ipc'
+import { isSettingsTabRouteId, SettingsTabRouteIds } from '@velaros/ipc'
 import { z } from 'zod'
+
+import { isNonBlankString, isPlainObject, isPresent, stableStringify } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { type ChatProviderId, ReasoningLevels } from '@velaros-ai/model/contracts'
+
 import type { HookCommandError, HookCommandIdentity, HookCommandPolicy } from '../types/HooksTypes'
 
 const Text = z.string()

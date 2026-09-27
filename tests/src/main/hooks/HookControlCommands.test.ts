@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+
 import { HookControlCommands, type HookControlCommandsOptions } from '@main/adapters/hooks/HookControlCommands'
 import { createConfigNormalizer } from '@main/application/services/ConfigNormalizer'
 import { createConfigService } from '@main/application/services/ConfigService'
-import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 import { mergeHookConfigPatch, redactControlPlaneConfig } from '@main/domain/rules/HooksConfig'
+
+import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 function fixture() {
   const providers = createTestModelProviderCollection()
@@ -40,7 +42,7 @@ function fixture() {
   }
 }
 
-test('config patch preserves nested siblings and replaces arrays without mutating inputs', () => {
+void test('config patch preserves nested siblings and replaces arrays without mutating inputs', () => {
   const current = { nested: { keep: 1, change: 2 }, list: [1, 2] }
   const patch = { nested: { change: 3 }, list: [4] }
   assert.deepEqual(mergeHookConfigPatch(current, patch), {
@@ -51,7 +53,7 @@ test('config patch preserves nested siblings and replaces arrays without mutatin
   assert.deepEqual(patch, { nested: { change: 3 }, list: [4] })
 })
 
-test('patch keys remain own data properties without invoking prototype setters', () => {
+void test('patch keys remain own data properties without invoking prototype setters', () => {
   const patch = JSON.parse(
     '{"__proto__":{"polluted":true},"nested":{"constructor":{"prototype":{"polluted":true}}}}'
   )
@@ -62,7 +64,7 @@ test('patch keys remain own data properties without invoking prototype setters',
   assert.equal(Object.getPrototypeOf(result.nested), Object.prototype)
 })
 
-test('config reads and patch receipts redact credentials while storage retains them', async () => {
+void test('config reads and patch receipts redact credentials while storage retains them', async () => {
   const f = fixture()
   const secret = 'configured-value-secret'
   const response = await f.controller.configOp(

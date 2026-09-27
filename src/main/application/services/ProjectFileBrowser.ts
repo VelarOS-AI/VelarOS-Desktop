@@ -2,13 +2,6 @@ import type { Dirent } from 'node:fs'
 import { opendir, readdir, realpath, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
-import { isPresent } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { createIgnorePolicy } from '@velaros-ai/core/path-rules'
-import { textCodec, textFileIo } from '@velaros-ai/core/text-files'
-import { TextFileErrorCodes } from '@velaros-ai/core/text-files/contracts'
-import type { LocalFileSearchApi } from '@velaros-ai/velaros/files'
 import type {
   WorkspaceProjectDirectoryEntry,
   WorkspaceProjectListDirectoryRequest,
@@ -21,6 +14,15 @@ import type {
   WorkspaceProjectSearchEntriesResult,
 } from '@velaros/ipc'
 
+import { isPresent } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+import { createIgnorePolicy } from '@velaros-ai/core/path-rules'
+import { textCodec, textFileIo } from '@velaros-ai/core/text-files'
+import { TextFileErrorCodes } from '@velaros-ai/core/text-files/contracts'
+import type { LocalFileSearchApi } from '@velaros-ai/velaros/files'
+
+import { userFacingError } from '@shared/errors/UserFacingError'
+
 import {
   clampProjectFileLimit,
   compareProjectEntries,
@@ -30,6 +32,7 @@ import {
   toProjectRelativePath,
 } from '../../domain/rules/ProjectFilesRules'
 import { isSameOrChild } from '../../domain/rules/WorkspacesRules'
+
 import type { WorkspaceRootServiceApi } from './WorkspaceRootService'
 
 /** 同一个路径的两种写法：`requested` 按项目根拼出来给界面看，`real` 解开符号链接后用来读。 */

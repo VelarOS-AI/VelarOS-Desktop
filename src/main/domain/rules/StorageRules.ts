@@ -1,17 +1,20 @@
-import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
-import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
-import { z } from 'zod'
-import { single } from '../../adapters/ipc/schemaPrimitives'
-
 import { dirname, resolve } from 'node:path'
+
+import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+import { z } from 'zod'
+
 import { isPlainObject, isString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+
 import { userFacingError } from '@shared/errors/UserFacingError'
+
+import { single } from '../../adapters/ipc/schemaPrimitives'
+import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import type {
-  DataRootResolverInput,
   DataRootLockRecord,
-  SchemaGenerationReadResult,
+  DataRootResolverInput,
   SchemaGenerationAssessment,
+  SchemaGenerationReadResult,
 } from '../types/StorageTypes'
 
 const DATA_ROOT_FLAG = '--data-root'
@@ -143,6 +146,7 @@ export function resolveProjectDirectory(root: string, name: string): string {
     !normalized ||
     normalized === '.' ||
     normalized === '..' ||
+    // eslint-disable-next-line no-control-regex -- 名字里不许有控制字符，正则就是要匹配它们
     /[<>:"/\\|?*\x00-\x1f]/u.test(normalized)
   ) {
     throw new AppError('VALIDATION', '项目名称无效。')

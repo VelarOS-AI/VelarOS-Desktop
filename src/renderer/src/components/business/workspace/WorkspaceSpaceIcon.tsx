@@ -1,5 +1,6 @@
 import { type ReactElement } from 'react'
 import { type IconWeight } from '@phosphor-icons/react'
+
 import { WorkspaceSpaceIcon as UiWorkspaceSpaceIcon } from '@velaros-ai/ui'
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'

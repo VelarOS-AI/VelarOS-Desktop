@@ -4,10 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 
-import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
+import { ProjectFileBrowser } from '@main/application/services/ProjectFileBrowser'
+
 import { createLocalFileSearch } from '@velaros-ai/velaros/files/local'
 
-import { ProjectFileBrowser } from '@main/application/services/ProjectFileBrowser'
+import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 
 const SessionId = 'project-member'
 
@@ -56,15 +57,15 @@ after(async () => {
   await rm(workspace, { recursive: true, force: true })
 })
 
-describe('project file browser — boundaries', () => {
-  test('only accepts a project root registered for the session', async () => {
+void describe('project file browser — boundaries', () => {
+  void test('only accepts a project root registered for the session', async () => {
     await assertRejectsWithKey(
       browser.listDirectory({ sessionId: 'other-member', projectRoot: root }),
       'errors.projectFiles.unknownRoot'
     )
   })
 
-  test('rejects paths that leave the project root, directly or through a symlink', async () => {
+  void test('rejects paths that leave the project root, directly or through a symlink', async () => {
     await assertRejectsWithKey(
       browser.readFile({ sessionId: SessionId, projectRoot: root, path: '../outside.txt' }),
       'errors.projectFiles.outsideRoot'
@@ -76,8 +77,8 @@ describe('project file browser — boundaries', () => {
   })
 })
 
-describe('project file browser — listing', () => {
-  test('lists one level with directories first and marks ignored entries', async () => {
+void describe('project file browser — listing', () => {
+  void test('lists one level with directories first and marks ignored entries', async () => {
     const listing = await browser.listDirectory({ sessionId: SessionId, projectRoot: root })
 
     assert.equal(listing.path, '.')
@@ -98,7 +99,7 @@ describe('project file browser — listing', () => {
     )
   })
 
-  test('reports whether a directory has entries that would be listed', async () => {
+  void test('reports whether a directory has entries that would be listed', async () => {
     const listing = await browser.listDirectory({ sessionId: SessionId, projectRoot: root })
     const hasChildren = Object.fromEntries(
       listing.entries.map((entry) => [entry.name, entry.hasChildren])
@@ -109,7 +110,7 @@ describe('project file browser — listing', () => {
     assert.equal(hasChildren.dotted, false)
   })
 
-  test('skips a dangling symlink and treats an unreadable directory as empty', async () => {
+  void test('skips a dangling symlink and treats an unreadable directory as empty', async () => {
     const listing = await browser.listDirectory({
       sessionId: SessionId,
       projectRoot: root,
@@ -122,7 +123,7 @@ describe('project file browser — listing', () => {
     )
   })
 
-  test('includes hidden entries only on request and never the repository internals', async () => {
+  void test('includes hidden entries only on request and never the repository internals', async () => {
     const listing = await browser.listDirectory({
       sessionId: SessionId,
       projectRoot: root,
@@ -135,7 +136,7 @@ describe('project file browser — listing', () => {
     assert.ok(!names.includes('.git'))
   })
 
-  test('lists a nested directory with project-relative paths and honours the limit', async () => {
+  void test('lists a nested directory with project-relative paths and honours the limit', async () => {
     const listing = await browser.listDirectory({
       sessionId: SessionId,
       projectRoot: root,
@@ -152,8 +153,8 @@ describe('project file browser — listing', () => {
   })
 })
 
-describe('project file browser — preview', () => {
-  test('reads text with its line count and truncates to the requested size', async () => {
+void describe('project file browser — preview', () => {
+  void test('reads text with its line count and truncates to the requested size', async () => {
     const file = await browser.readFile({
       sessionId: SessionId,
       projectRoot: root,
@@ -167,7 +168,7 @@ describe('project file browser — preview', () => {
     assert.equal(file.totalLines, 4)
   })
 
-  test('refuses binary files and directories', async () => {
+  void test('refuses binary files and directories', async () => {
     await assertRejectsWithKey(
       browser.readFile({ sessionId: SessionId, projectRoot: root, path: 'image.bin' }),
       'errors.projectFiles.notText'
@@ -179,8 +180,8 @@ describe('project file browser — preview', () => {
   })
 })
 
-describe('project file browser — search', () => {
-  test('finds entries by name with project-relative paths', async () => {
+void describe('project file browser — search', () => {
+  void test('finds entries by name with project-relative paths', async () => {
     const result = await browser.searchEntries({
       sessionId: SessionId,
       projectRoot: root,
@@ -194,7 +195,7 @@ describe('project file browser — search', () => {
     )
   })
 
-  test('finds content matches with their location', async () => {
+  void test('finds content matches with their location', async () => {
     const result = await browser.searchContent({
       sessionId: SessionId,
       projectRoot: root,

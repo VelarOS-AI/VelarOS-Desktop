@@ -1,5 +1,6 @@
 import { type ReactElement } from 'react'
 import { GaugeIcon } from '@phosphor-icons/react'
+
 import { StyleUtils } from '@velaros-ai/ui'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'

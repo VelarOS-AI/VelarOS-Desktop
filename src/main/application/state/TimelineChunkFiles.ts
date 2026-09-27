@@ -1,11 +1,13 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+
+import type { ChatPersistedMessageEnvelope } from '@velaros/ipc'
+
 import { isString, Log } from '@velaros-ai/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
-import type { ChatPersistedMessageEnvelope } from '@velaros/ipc'
-import type { SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
-import type { StoragePathServiceApi } from '../../infrastructure/storage/StoragePathService'
+
+import { findExistingChunkRef, normalizeMessages } from '../../domain/rules/HistoryTimeline'
 import type {
   MessageChunkRef,
   MessageTimelineRef,
@@ -14,15 +16,16 @@ import type {
   StoredMessageChunk,
   TimelineWindow,
 } from '../../domain/types/HistoryTypes'
-import { findExistingChunkRef, normalizeMessages } from '../../domain/rules/HistoryTimeline'
+import type { SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
+import type { StoragePathServiceApi } from '../../infrastructure/storage/StoragePathService'
 import {
   getChunkPath,
-  getTimelineChunkDir,
   getMessageChunkDir,
+  getTimelineChunkDir,
   hashJson,
   isMissingHistoryPath,
-  unreferencedJsonFiles,
   MessageChunkSchemaVersion,
+  unreferencedJsonFiles,
 } from '../../utils/history'
 
 /** timeline chunk 的增量提交、区间读取和孤儿清理由同一所有者维护。 */

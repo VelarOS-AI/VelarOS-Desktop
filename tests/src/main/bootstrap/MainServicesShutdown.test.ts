@@ -17,7 +17,7 @@ for (const scenario of [
   'stream-close',
   'stream-failed',
 ]) {
-  test(`application shutdown closes chat admission before pending cleanup: ${scenario}`, async () => {
+  void test(`application shutdown closes chat admission before pending cleanup: ${scenario}`, async () => {
     const { stdout } = await promisify(execFile)(
       process.execPath,
       [join(import.meta.dirname, 'fixtures/mainServicesShutdown.mjs'), scenario],

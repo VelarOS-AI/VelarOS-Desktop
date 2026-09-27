@@ -1,21 +1,21 @@
+import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
+
 import { isEmpty } from '@velaros-ai/core'
 import { logRuntime } from '@velaros-ai/core/logger'
 import { Result } from '@velaros-ai/core/result'
 
-import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
-
+import { typedIpc } from './IpcTransport'
+import { resolveTrustedRendererIpcOrigins } from './rendererPolicy'
 import { validateIpcRequestArgs } from './requestSchemas'
+import { assertTrustedIpcSender } from './senderPolicy'
 import type {
   IpcRawHandler,
   IpcResultHandler,
-  IpcSyncHandler,
-  IpcSyncResultHandler,
   IpcResultResponseValue,
   IpcResultRoute,
+  IpcSyncHandler,
+  IpcSyncResultHandler,
 } from './types'
-import { assertTrustedIpcSender } from './senderPolicy'
-import { resolveTrustedRendererIpcOrigins } from './rendererPolicy'
-import { typedIpc } from './IpcTransport'
 
 /** 主进程 IPC adapter 的最小契约，供 bootstrap 层配置表统一注册。 */
 export interface IpcAdapter {
@@ -32,7 +32,7 @@ abstract class IpcEndpoint implements IpcAdapter {
   private readonly trustedOrigins = resolveTrustedRendererIpcOrigins(process.env)
   private readonly endpointLog = logRuntime.tag('IpcEndpoint')
   private release: (() => void) | undefined
-  private readonly registrations: (() => void)[] = []
+  private readonly registrations: Array<() => void> = []
 
   public register(): () => void {
     if (this.release) return this.release

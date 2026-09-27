@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+
 import { HistoryService, type HistoryServiceOptions } from '@main/application/services/HistoryService'
-import { ChatSessionStorageVersion, type ChatSaveSessionStateRequest } from '@velaros/ipc'
+import { type ChatSaveSessionStateRequest,ChatSessionStorageVersion } from '@velaros/ipc'
 import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 
 function gate() {
@@ -84,9 +85,9 @@ async function tick() {
   await new Promise<void>((resolve) => setImmediate(resolve))
 }
 
-test('post-commit observers and recovery acknowledgement use the admitted immutable snapshot', async () => {
-  const { options, calls } = fixture(),
-    committed = gate()
+void test('post-commit observers and recovery acknowledgement use the admitted immutable snapshot', async () => {
+  const { options, calls } = fixture();
+    const committed = gate()
   const observed: unknown[] = []
   options.state.saveSession = async (_id, snapshot) => {
     await committed.promise
@@ -101,8 +102,8 @@ test('post-commit observers and recovery acknowledgement use the admitted immuta
       },
     },
   ]
-  const service = new HistoryService(options),
-    input = request()
+  const service = new HistoryService(options);
+    const input = request()
   const saved = service.saveSession(input)
   input.sessionId = 'other'
   input.snapshot!.session.title = 'mutated'
@@ -118,10 +119,10 @@ test('post-commit observers and recovery acknowledgement use the admitted immuta
   await service.close()
 })
 
-test('observer failures do not block committed recovery; close waits for every pending observer and startup purge', async () => {
-  const { options, calls } = fixture(),
-    observation = gate(),
-    purge = gate()
+void test('observer failures do not block committed recovery; close waits for every pending observer and startup purge', async () => {
+  const { options, calls } = fixture();
+    const observation = gate();
+    const purge = gate()
   options.state.purgeOrphanSidePartitions = async () => {
     await purge.promise
     return 0
@@ -165,16 +166,16 @@ test('observer failures do not block committed recovery; close waits for every p
   assert.ok(calls.indexOf('observed') < calls.indexOf('observer-close'))
 })
 
-test('async payload batches wait for all writes before returning failure', async () => {
-  const { options, calls } = fixture(),
-    slow = gate()
+void test('async payload batches wait for all writes before returning failure', async () => {
+  const { options, calls } = fixture();
+    const slow = gate()
   options.payloads.saveSessionPayloads = async (snapshot) => {
     if (snapshot.sessionId === 'failed') throw new Error('write failed')
     await slow.promise
     calls.push(snapshot.sessionId)
   }
-  const service = new HistoryService(options),
-    inputs = [payload('failed'), payload('slow')]
+  const service = new HistoryService(options);
+    const inputs = [payload('failed'), payload('slow')]
   let settled = false
   const result = service.savePayloads(inputs).then(
     () => {
@@ -193,9 +194,9 @@ test('async payload batches wait for all writes before returning failure', async
   await service.close()
 })
 
-test('deletion shares a receipt, seals late writes and waits for observation before closing handles', async () => {
-  const { options, calls } = fixture(),
-    observation = gate()
+void test('deletion shares a receipt, seals late writes and waits for observation before closing handles', async () => {
+  const { options, calls } = fixture();
+    const observation = gate()
   options.observers = [
     {
       name: 'ledger',
@@ -228,9 +229,9 @@ test('deletion shares a receipt, seals late writes and waits for observation bef
   await service.close()
 })
 
-test('failed deletion waits for sibling closers and still closes observers before reporting failure', async () => {
-  const { options, calls } = fixture(),
-    slow = gate()
+void test('failed deletion waits for sibling closers and still closes observers before reporting failure', async () => {
+  const { options, calls } = fixture();
+    const slow = gate()
   options.state.closeSessionWrites = () => {
     throw new Error('state close failed')
   }
@@ -264,10 +265,10 @@ test('failed deletion waits for sibling closers and still closes observers befor
   await service.close()
 })
 
-test('shutdown reports pending write failures only after recovery and all observer closes settle', async () => {
-  const { options, calls } = fixture(),
-    write = gate(),
-    observer = gate()
+void test('shutdown reports pending write failures only after recovery and all observer closes settle', async () => {
+  const { options, calls } = fixture();
+    const write = gate();
+    const observer = gate()
   options.state.saveSession = async () => {
     await write.promise
     throw new Error('write failure')
@@ -294,8 +295,8 @@ test('shutdown reports pending write failures only after recovery and all observ
   ]
   const service = new HistoryService(options)
   const saving = service.saveSession(request()).catch(() => undefined)
-  const closing = service.close(),
-    rejection = assert.rejects(closing, AggregateError)
+  const closing = service.close();
+    const rejection = assert.rejects(closing, AggregateError)
   write.resolve()
   await saving
   await tick()
@@ -306,9 +307,9 @@ test('shutdown reports pending write failures only after recovery and all observ
   assert.equal(service.close(), closing)
 })
 
-test('sync saves report failures to IPC and successful acknowledgements are tracked until shutdown', async () => {
-  const { options, calls } = fixture(),
-    acknowledgement = gate()
+void test('sync saves report failures to IPC and successful acknowledgements are tracked until shutdown', async () => {
+  const { options, calls } = fixture();
+    const acknowledgement = gate()
   options.recovery.acknowledge = async () => {
     await acknowledgement.promise
     calls.push('ack')
@@ -343,9 +344,9 @@ test('sync saves report failures to IPC and successful acknowledgements are trac
   await other.close()
 })
 
-test('load observations do not delay startup and close drains their asynchronous work', async () => {
-  const { options, calls } = fixture(),
-    reading = gate()
+void test('load observations do not delay startup and close drains their asynchronous work', async () => {
+  const { options, calls } = fixture();
+    const reading = gate()
   const entry = { sessionId: 'session', data: '{}' }
   options.state.loadStartupSessionState = async (id) => {
     assert.equal(id, 'session')
@@ -373,10 +374,10 @@ test('load observations do not delay startup and close drains their asynchronous
   assert.ok(calls.indexOf('startup') < calls.indexOf('observer-close'))
 })
 
-test('deletion drains committed recovery acknowledgements before closing the recovery writer', async () => {
-  const { options, calls } = fixture(),
-    acknowledgement = gate(),
-    entered = gate()
+void test('deletion drains committed recovery acknowledgements before closing the recovery writer', async () => {
+  const { options, calls } = fixture();
+    const acknowledgement = gate();
+    const entered = gate()
   let recoveryClosed = false
   options.recovery.acknowledge = async () => {
     entered.resolve()
@@ -400,9 +401,9 @@ test('deletion drains committed recovery acknowledgements before closing the rec
   await service.close()
 })
 
-test('a delayed load cannot restore or observe a session after deletion starts', async () => {
-  const { options, calls } = fixture(),
-    read = gate()
+void test('a delayed load cannot restore or observe a session after deletion starts', async () => {
+  const { options, calls } = fixture();
+    const read = gate()
   options.state.loadAllSessions = async () => {
     await read.promise
     return [{ sessionId: 'session', data: '{}' }]
@@ -424,9 +425,9 @@ test('a delayed load cannot restore or observe a session after deletion starts',
   await service.close()
 })
 
-test('a pending sync-save acknowledgement failure participates in shutdown without skipping observers', async () => {
-  const { options, calls } = fixture(),
-    acknowledgement = gate()
+void test('a pending sync-save acknowledgement failure participates in shutdown without skipping observers', async () => {
+  const { options, calls } = fixture();
+    const acknowledgement = gate()
   options.recovery.acknowledge = async () => {
     await acknowledgement.promise
     throw new Error('ack failed')
@@ -441,8 +442,8 @@ test('a pending sync-save acknowledgement failure participates in shutdown witho
   ]
   const service = new HistoryService(options)
   service.saveSessionSync(request())
-  const closing = service.close(),
-    result = assert.rejects(closing, AggregateError)
+  const closing = service.close();
+    const result = assert.rejects(closing, AggregateError)
   acknowledgement.resolve()
   await result
   assert.ok(calls.includes('ledger-close'))

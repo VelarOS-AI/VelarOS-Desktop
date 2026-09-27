@@ -1,7 +1,11 @@
 import { join } from 'node:path'
-import { isBlank } from '@velaros-ai/core'
-import { StoragePaths } from '@shared/constants/storage'
+
 import { ChatSessionStorageVersion } from '@velaros/ipc'
+
+import { isBlank } from '@velaros-ai/core'
+
+import { StoragePaths } from '@shared/constants/storage'
+
 import { sha256Hex } from './storage'
 
 /** 仅缺失路径可当作空存储，其余文件错误需要向调用者报告。 */

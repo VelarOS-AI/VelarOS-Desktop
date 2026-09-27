@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { SessionPeersService, type PeerTask } from '@main/application/services/SessionPeersService'
+import { type PeerTask, SessionPeersService } from '@main/application/services/SessionPeersService'
 import type { ConversationRunOutcome } from '@main/domain/types/ConversationTypes'
-import { AppError } from '@velaros-ai/core/error'
 import type { VelarHookListSessionsData } from '@velaros/ipc'
+
+import { AppError } from '@velaros-ai/core/error'
 
 /** 一个对话 f1：项目会话 p1（问话的）、浏览器会话 b1、系统会话 s1；另一个对话 f2 里有 x1。 */
 const catalog: VelarHookListSessionsData = {
@@ -92,7 +93,7 @@ function fixture() {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 const signal = () => new AbortController().signal
 
-test('list shows the sessions of the same conversation with their workspace, site and whether they run', async () => {
+void test('list shows the sessions of the same conversation with their workspace, site and whether they run', async () => {
   const f = fixture()
   f.running.add('b1')
   assert.deepEqual(await f.service.list('p1'), [
@@ -127,7 +128,7 @@ test('list shows the sessions of the same conversation with their workspace, sit
   await assert.rejects(f.service.list('nobody'), { code: 'VALIDATION' })
 })
 
-test('ask hands the task to a peer in the background and returns what its run said', async () => {
+void test('ask hands the task to a peer in the background and returns what its run said', async () => {
   const f = fixture()
   const asked = f.service.ask('p1', { to: 'b1', task: '查一下订单 42 的状态' }, signal())
   await flush()
@@ -149,7 +150,7 @@ test('ask hands the task to a peer in the background and returns what its run sa
   assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
 })
 
-test('ask waits for a busy peer to finish its run before handing the task over', async () => {
+void test('ask waits for a busy peer to finish its run before handing the task over', async () => {
   const f = fixture()
   f.running.add('s1')
   const asked = f.service.ask('p1', { to: 's1', task: '整理下载目录' }, signal())
@@ -166,7 +167,7 @@ test('ask waits for a busy peer to finish its run before handing the task over',
   assert.equal((await asked).status, 'waiting')
 })
 
-test('ask can open a new session in the conversation: a browser one at a site, a project one at a root', async () => {
+void test('ask can open a new session in the conversation: a browser one at a site, a project one at a root', async () => {
   const f = fixture()
   const browser = f.service.ask(
     'p1',
@@ -196,7 +197,7 @@ test('ask can open a new session in the conversation: a browser one at a site, a
   })
 })
 
-test('two sessions waiting on each other would deadlock: the second ask is refused', async () => {
+void test('two sessions waiting on each other would deadlock: the second ask is refused', async () => {
   const f = fixture()
   const first = f.service.ask('p1', { to: 'b1', task: '先做这个' }, signal())
   await flush()
@@ -210,7 +211,7 @@ test('two sessions waiting on each other would deadlock: the second ask is refus
   assert.equal((await first).answer, '做完了')
 })
 
-test('stopping the asking run stops the waiting, and leaves no listeners behind', async () => {
+void test('stopping the asking run stops the waiting, and leaves no listeners behind', async () => {
   const f = fixture()
   const controller = new AbortController()
   const asked = f.service.ask('p1', { to: 'b1', task: '慢慢做' }, controller.signal)
@@ -220,7 +221,7 @@ test('stopping the asking run stops the waiting, and leaves no listeners behind'
   assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
 })
 
-test('a delivery lost to a peer that just got busy is retried once it is idle; other failures surface', async () => {
+void test('a delivery lost to a peer that just got busy is retried once it is idle; other failures surface', async () => {
   const f = fixture()
   let attempts = 0
   f.onDeliver((task) => {
@@ -247,7 +248,7 @@ test('a delivery lost to a peer that just got busy is retried once it is idle; o
   })
 })
 
-test('tell delivers to an idle peer at once and queues for a busy one without making the caller wait', async () => {
+void test('tell delivers to an idle peer at once and queues for a busy one without making the caller wait', async () => {
   const f = fixture()
   assert.deepEqual(await f.service.tell('p1', { to: 's1', message: '我先走了' }, signal()), {
     session: 's1',
@@ -267,7 +268,7 @@ test('tell delivers to an idle peer at once and queues for a busy one without ma
   assert.equal(f.delivered[1]!.sessionId, 'b1')
 })
 
-test('a long answer comes back with its end, where the conclusion is', async () => {
+void test('a long answer comes back with its end, where the conclusion is', async () => {
   const f = fixture()
   const asked = f.service.ask('p1', { to: 's1', task: '写长文' }, signal())
   await flush()

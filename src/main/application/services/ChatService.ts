@@ -6,34 +6,33 @@ import type {
   ChatReadWorkingNoteRequest,
   ChatSetWorkingNoteResidentRequest,
 } from '@velaros/ipc'
-import { chatStreamProtocol } from '@velaros/ipc/protocol'
-import { goalArtifact } from '../../domain/rules/ConversationRules'
+import type { VelarHookEventInput } from '@velaros/ipc'
+import {
+  type ChatSendRequest,
+} from '@velaros/ipc'
 import type {
   ChatAbortRequest,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
   ChatUpdateGoalLifecycleResponse,
+  ExecutionAnswerInteractionRequest,
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
   ExecutionProvideInputRequest,
-  ExecutionAnswerInteractionRequest,
 } from '@velaros/ipc/protocol'
-import type { ChatStreamSnapshotRequest, ChatStreamEventEnvelope } from '@velaros/ipc/protocol'
+import type { ChatStreamEventEnvelope,ChatStreamSnapshotRequest } from '@velaros/ipc/protocol'
+import { chatStreamProtocol } from '@velaros/ipc/protocol'
+import { type BrowserWindow } from 'electron'
+
 import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
 import type { SerializedError } from '@velaros-ai/core/error'
 import { AppError } from '@velaros-ai/core/error'
-import { type BrowserWindow } from 'electron'
 
-import {
-  type ChatSendRequest,
-} from '@velaros/ipc'
-import type { VelarHookEventInput } from '@velaros/ipc'
-
-import type { ChatFolderRegistryStore } from '../state/ChatFolderRegistryStore'
-
-import type { StreamRecoveryStoreApi } from '../state/StreamRecoveryStore'
+import { goalArtifact } from '../../domain/rules/ConversationRules'
 import type { ConversationRuntimeApi } from '../runtime/ConversationRuntime'
+import type { ChatFolderRegistryStore } from '../state/ChatFolderRegistryStore'
+import type { StreamRecoveryStoreApi } from '../state/StreamRecoveryStore'
 interface ChatServiceOptions {
   folderRegistryStore: ChatFolderRegistryStore
   conversationRuntime: ConversationRuntimeApi

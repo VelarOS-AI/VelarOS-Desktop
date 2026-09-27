@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CloudManagedModelConfig } from '@velaros/ipc'
+
 import { isBlank } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 import type {
@@ -7,8 +9,6 @@ import type {
   ModelProviderPreset,
 } from '@velaros-ai/model/contracts'
 import type { SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
-
-import type { CloudManagedModelConfig } from '@velaros/ipc'
 
 import {
   getDesktopDefaultProviderRuntimeConfig,
@@ -127,21 +127,6 @@ function resolveRuntimeDefaultModel(
   )
 }
 
-function buildProviderPresetChatConfigPatch(
-  provider: ChatProviderId,
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-): ProviderPresetChatConfigPatch {
-  const providerPreset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
-  const runtimeConfig = resolveRuntimeConfig(provider, providerRuntimeConfigs)
-
-  return {
-    provider,
-    apiKey: runtimeConfig.apiKey || providerPreset.defaultApiKey || '',
-    baseURL: runtimeConfig.baseURL || providerPreset.defaultBaseURL,
-    model: resolveRuntimeDefaultModel(provider, runtimeConfig, providerRuntimeConfigs),
-  }
-}
-
 export function buildProviderSettingsOptions({
   presets,
   selectedProvider,
@@ -195,7 +180,7 @@ export function buildProviderSettingsOptions({
 
 export function isProviderSettingsSelectionEnabled(
   provider: ChatProviderId,
-  options: readonly SelectOption<ChatProviderId>[]
+  options: ReadonlyArray<SelectOption<ChatProviderId>>
 ): boolean {
   return options.some((option) => option.value === provider && !option.disabled)
 }

@@ -2,6 +2,7 @@ import type {
   ChatMessage as KernelChatMessage,
   ContentBlock as KernelContentBlock,
 } from '@velaros/ipc/protocol'
+
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import type { ConversationRunChanges } from './ConversationRunChanges'

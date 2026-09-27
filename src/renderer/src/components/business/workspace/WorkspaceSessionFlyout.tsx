@@ -1,7 +1,8 @@
 import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useState } from 'react'
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
-import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
 import { isProjectRootSource } from '@velaros/ipc'
+
+import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { HoverRevealRow } from '@velaros-ai/ui/primitives/layout/HoverRevealRow'
@@ -19,8 +20,8 @@ import {
   BusinessCascadingMenuSelectedIndicator,
 } from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
 
-import { useI18n } from '@/i18n'
 import { areBrowserSiteUrlsEquivalent } from '@utils/workspace/browserAddress.utils'
+import { useI18n } from '@/i18n'
 
 import {
   getBrowserWorkspaceLabel,

@@ -1,19 +1,21 @@
-import { createModelRuntimeComposition } from '@velaros-ai/model'
 import { app, dialog } from 'electron'
 
-import { MainComposition } from '../assembly/Composition'
-import { MainServices, type MainServicesApi } from './MainServices'
-import { readApplicationEnvironment, resolveAppDisplayName } from '../../utils/application'
-import { closeStorage, dataRootLock } from '../assembly/SharedResources'
-import { dataRootSchemaGuard } from '../assembly/SharedResources'
-import { createApplication, type ApplicationApi } from './ApplicationRuntime'
+import { createModelRuntimeComposition } from '@velaros-ai/model'
+
 import { WindowManager } from '../../adapters/windows/WindowManager'
-import { ApplicationEnvironment } from './ApplicationEnvironment'
-import { assembleSessionPermissions } from '../assembly/RendererIntegration'
 import {
   buildDataRootLockedDialog,
   buildSchemaGenerationBlockedDialog,
 } from '../../domain/rules/StartupDialogCopy'
+import { readApplicationEnvironment, resolveAppDisplayName } from '../../utils/application'
+import { MainComposition } from '../assembly/Composition'
+import { assembleSessionPermissions } from '../assembly/RendererIntegration'
+import { closeStorage, dataRootLock } from '../assembly/SharedResources'
+import { dataRootSchemaGuard } from '../assembly/SharedResources'
+
+import { ApplicationEnvironment } from './ApplicationEnvironment'
+import { type ApplicationApi, createApplication } from './ApplicationRuntime'
+import { MainServices, type MainServicesApi } from './MainServices'
 
 /** 组合根持有宿主设施，应用模块通过合同协调它们的启动与退出。 */
 export function assembleApplication(): ApplicationApi {

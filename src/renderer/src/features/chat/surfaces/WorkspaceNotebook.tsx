@@ -1,13 +1,15 @@
 import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpenTextIcon } from '@phosphor-icons/react'
+import type { RuntimeNoteContent, WorkspaceEntry } from '@velaros/ipc'
+
 import { isNotNull } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
-import type { RuntimeNoteContent, WorkspaceEntry } from '@velaros/ipc'
 
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
+
 import styles from '@/styles/features/chat/WorkspaceNotebook.module.css'
 
 /** 工作笔记直接读取当前聊天运行时。 */
@@ -66,9 +68,12 @@ export function WorkspaceNotebook({ sessionId }: { sessionId: string }): ReactEl
       if (event.sessionId === sessionId) void load()
     })
     return () => {
+      // 这三个 ref 是作废计数不是节点：清理时就是要在最新值上再加一，让还在路上的结果作废
+      /* eslint-disable react-hooks/exhaustive-deps -- 同上，读的就是清理那一刻的最新值 */
       ++scope.current
       ++generation.current
       ++selection.current
+      /* eslint-enable react-hooks/exhaustive-deps */
       unsubscribe()
     }
   }, [sessionId, open, load])

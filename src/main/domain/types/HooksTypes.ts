@@ -38,10 +38,10 @@ export type HookCommandIdentity = Pick<VelarHookCommand, 'kind' | 'id' | 'source
 
 /** 组合根提供当前产品能力事实，网关不加载无人值守执行器。 */
 export interface HookCommandPolicy {
-  spaces: readonly {
+  spaces: ReadonlyArray<{
     id: DesktopCapabilityScope
     binding: 'root' | 'site' | 'none'
-  }[]
+  }>
 }
 
 export interface HookCommandError {

@@ -4,6 +4,7 @@ import type {
   SerializedImageAttachment,
   SerializedMessage,
 } from '@velaros/ipc/protocol'
+
 import { isBlank, isEmpty, isPresent, optionalWhen, truncate } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'

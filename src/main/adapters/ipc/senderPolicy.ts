@@ -1,7 +1,9 @@
-import { AppError } from '@velaros-ai/core/error'
-import type { IpcSenderEventLike, IpcSenderSecurityOptions } from './types'
-import { isTrustedRendererIpcSource } from './rendererPolicy'
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
+
+import { AppError } from '@velaros-ai/core/error'
+
+import { isTrustedRendererIpcSource } from './rendererPolicy'
+import type { IpcSenderEventLike, IpcSenderSecurityOptions } from './types'
 
 /** 高风险通道必须配置参数 schema。 */
 export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([

@@ -1,7 +1,7 @@
 import { Fragment, type ReactElement, useState } from 'react'
 import { ArrowClockwiseIcon, EyeIcon, EyeSlashIcon, TrashIcon } from '@phosphor-icons/react'
+
 import { isEmpty, isPresent } from '@velaros-ai/core'
-import type { MemoryEntry, MemoryType } from '@velaros-ai/velaros/memory/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -14,6 +14,7 @@ import {
   SettingsSection,
   SettingsStatus,
 } from '@velaros-ai/ui/product/layout/Settings'
+import type { MemoryEntry, MemoryType } from '@velaros-ai/velaros/memory/contracts'
 
 import { type MessageKey, useI18n } from '@/i18n'
 

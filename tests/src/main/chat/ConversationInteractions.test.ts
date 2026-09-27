@@ -10,6 +10,7 @@ import {
   pendingSnapshot,
   platformAnswer,
 } from '@main/application/runtime/ConversationInteractions'
+
 import type { ConversationInteractionProjection } from '@shared/conversation/ConversationInteraction'
 
 const choice = {

@@ -1,6 +1,6 @@
-import { isString } from '@velaros-ai/core'
-
 import { isSettingsTabRouteId, type SettingsTabRouteId, SettingsTabRouteIds } from '@velaros/ipc'
+
+import { isString } from '@velaros-ai/core'
 
 import type { MessageKey } from '@/i18n'
 
@@ -20,8 +20,10 @@ const SettingsTabLabelKeys = {
   memory: 'settings.tabMemory',
 } as const satisfies Record<SettingsTab, MessageKey>
 
-export const SettingsTabRouteDefinitions: readonly { value: SettingsTab; labelKey: MessageKey }[] =
-  SettingsTabRouteIds.map((value) => ({ value, labelKey: SettingsTabLabelKeys[value] }))
+export const SettingsTabRouteDefinitions: ReadonlyArray<{
+  value: SettingsTab
+  labelKey: MessageKey
+}> = SettingsTabRouteIds.map((value) => ({ value, labelKey: SettingsTabLabelKeys[value] }))
 
 export const DefaultSettingsTab = 'preferences' satisfies SettingsTab
 
@@ -30,7 +32,7 @@ const SettingsFocusTargetDefinitions = [
     value: 'provider',
     tab: 'model',
   },
-] as const satisfies readonly { value: string; tab: SettingsTab }[]
+] as const satisfies ReadonlyArray<{ value: string; tab: SettingsTab }>
 
 export type SettingsFocusTarget = (typeof SettingsFocusTargetDefinitions)[number]['value']
 

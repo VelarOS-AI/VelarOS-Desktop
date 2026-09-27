@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { mock } from 'bun:test'
 import { resolve } from 'node:path'
+
+import { mock } from 'bun:test'
 
 const repository = resolve(import.meta.dirname, '../../../../..')
 mock.module('electron', () => ({

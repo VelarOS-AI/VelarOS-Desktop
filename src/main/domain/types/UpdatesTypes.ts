@@ -1,4 +1,4 @@
-import type { DesktopUpdateChannel, DesktopUpdateState, DesktopUpdatePolicy } from '@velaros/ipc'
+import type { DesktopUpdateChannel, DesktopUpdatePolicy, DesktopUpdateState } from '@velaros/ipc'
 
 type SoftwareReleaseArtifactRole = 'installer' | 'update-package' | 'update-metadata'
 

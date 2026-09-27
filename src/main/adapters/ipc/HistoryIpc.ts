@@ -1,10 +1,12 @@
-import type { HistoryServiceApi } from '../../application/services/HistoryService'
 import { IpcChannel } from '@velaros/ipc'
-import { IpcEndpoint, type IpcAdapter } from './'
-import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
+
+import type { HistoryServiceApi } from '../../application/services/HistoryService'
+import type { SessionSearchServiceApi } from '../../application/services/SessionSearchService'
 import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFolderRegistryStore'
 import type { ChatPayloadStoreApi } from '../../application/state/ChatPayloadStore'
-import type { SessionSearchServiceApi } from '../../application/services/SessionSearchService'
+import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
+
+import { type IpcAdapter, IpcEndpoint } from './'
 
 /** 历史查询与持久化服务的 IPC 注入。 */
 interface HistoryIpcOptions {

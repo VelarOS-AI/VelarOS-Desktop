@@ -6,6 +6,7 @@ import type {
   ProviderModelCatalogApi,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/model'
+
 import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
 
 interface ModelServiceOptions {

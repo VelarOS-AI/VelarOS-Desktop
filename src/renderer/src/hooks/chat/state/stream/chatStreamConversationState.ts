@@ -7,6 +7,7 @@ import {
   type ThinkingBlock,
   type WidgetBlock,
 } from '@velaros/ipc/protocol'
+
 import {
   isArray,
   isBoolean,
@@ -17,15 +18,16 @@ import {
   isString,
   isUndefined,
 } from '@velaros-ai/core'
+
 import {
-  type ConversationAgentProjection,
   ConversationAgentNotice,
+  type ConversationAgentProjection,
   ConversationAgentTextMaxChars,
 } from '@shared/conversation/ConversationAgent'
 import {
-  type ConversationInteractionProjection,
   ConversationInteractionLimits,
   ConversationInteractionNotice,
+  type ConversationInteractionProjection,
 } from '@shared/conversation/ConversationInteraction'
 import { ConversationRequestNotice } from '@shared/conversation/ConversationRequest'
 import {
@@ -33,8 +35,8 @@ import {
   isConversationRunChangesProjection,
 } from '@shared/conversation/ConversationRunChanges'
 import {
-  type ConversationScriptProjection,
   ConversationScriptNotice,
+  type ConversationScriptProjection,
   ConversationScriptSourceMaxChars,
 } from '@shared/conversation/ConversationScript'
 import {
@@ -46,9 +48,9 @@ import {
   isConversationThinkingProjection,
 } from '@shared/conversation/ConversationThinking'
 import {
-  type ConversationWidgetProjection,
   ConversationWidgetLimits,
   ConversationWidgetNotice,
+  type ConversationWidgetProjection,
 } from '@shared/conversation/ConversationWidget'
 import type { ChatMessage, ChatSession, ChatWorkerThread } from '@hooks/chat'
 

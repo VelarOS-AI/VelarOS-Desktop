@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+
 import { findMainRuntimeBoundaryViolations as check } from '../../../scripts/checks/mainRuntimeBoundary.mjs'
 
 const file = (name) => `src/main/${name}`

@@ -1,5 +1,4 @@
 import { type MutableRefObject, useEffect } from 'react'
-
 import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 
 import { useMemoizedFn } from '@hooks/generic'

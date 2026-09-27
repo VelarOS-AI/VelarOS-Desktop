@@ -20,6 +20,7 @@ import type {
   UserActionCard,
   UserActionCardResult,
 } from '@velaros/ipc/protocol'
+
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
@@ -30,12 +31,12 @@ import {
   shouldMountChatConversationPaneLoader,
   shouldScheduleChatConversationPanePreload,
 } from '@utils/chat/chatConversationPaneLazyLoad.utils'
+import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 import {
   scheduleChatConversationPanePreload,
   useChatConversationPaneLazyLoad,
 } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
 import { projectUserActionCardForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
-import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 
 type ChatConversationSurfaceVariant = 'default' | 'side'
 

@@ -1,18 +1,14 @@
-import { createProductAnalyticsMetrics } from '../../application/state/ProductAnalyticsMetrics'
-import {
-  ProductAnalyticsConsent,
-  type ProductAnalyticsConsentOptions,
-  type ProductAnalyticsConsentApi,
-} from '../../application/state/ProductAnalyticsConsent'
-import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import { IpcChannel } from '@velaros/ipc'
+import { Notification, session, shell } from 'electron'
+
+import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
+
 import {
-  typedIpc,
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
+  typedIpc,
 } from '../../adapters/ipc'
-import { Notification, session, shell } from 'electron'
-import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
+import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import {
   DesktopPermissionService,
   type DesktopPermissionServiceApi,
@@ -21,6 +17,12 @@ import {
   SessionPermissionService,
   type SessionPermissionServiceApi,
 } from '../../application/services/SessionPermissionService'
+import {
+  ProductAnalyticsConsent,
+  type ProductAnalyticsConsentApi,
+  type ProductAnalyticsConsentOptions,
+} from '../../application/state/ProductAnalyticsConsent'
+import { createProductAnalyticsMetrics } from '../../application/state/ProductAnalyticsMetrics'
 
 /** 聊天采样和账号上报共用一份进程内统计。 */
 export const productAnalyticsMetrics = createProductAnalyticsMetrics()

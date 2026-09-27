@@ -1,10 +1,11 @@
+import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
+
+import { toNullable } from '@velaros-ai/core'
 import type {
   ShellBackgroundTaskStatus,
   ShellConsoleChannel,
   ShellDescriptor,
 } from '@velaros-ai/velaros/shell/contracts'
-import { toNullable } from '@velaros-ai/core'
-import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
 const MaximumSessions = 16
 
@@ -176,7 +177,7 @@ class ChatCommandConsoleStateStore {
 
 export {
   ChatCommandConsoleStateStore,
-  EmptyChatCommandConsoleSessionState,
   commandOutputDisplayLimit,
+  EmptyChatCommandConsoleSessionState,
 }
 export type { ChatCommandConsoleSessionState, ChatCommandConsoleTask }

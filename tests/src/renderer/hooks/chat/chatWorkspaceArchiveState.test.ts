@@ -2,20 +2,21 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { ChatState } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
+
 import { toSidebarFolderGroups } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
+import type { ChatState } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import { serializeFolderRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
 import {
   createFolder,
   createSession,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
-  archiveFolderMemberInChatState,
   archiveFolderInChatState,
+  archiveFolderMemberInChatState,
   deleteFolderMemberFromChatState,
   restoreFoldersFromRegistry,
-  unarchiveFolderMemberInChatState,
   unarchiveFolderInChatState,
+  unarchiveFolderMemberInChatState,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 function createTwoWorkspaceState(): ChatState {

@@ -1,7 +1,8 @@
 import { type ReactElement, useState } from 'react'
+import type { CloudWebsitePageTarget } from '@velaros/ipc'
+
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
-import type { CloudWebsitePageTarget } from '@velaros/ipc'
 import { useI18n } from '@/i18n'
 import { CloudSignInForm } from '@/runtime/account/CloudSignInForm'
 
