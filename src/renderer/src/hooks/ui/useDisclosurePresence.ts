@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 
-import { useUnmount } from '@hooks/ahooks'
-import { useTimerScope } from '@hooks/ui/useTimerScope'
+import { useUnmount } from '@/hooks/ahooks'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 
 const DEFAULT_DISCLOSURE_PRESENCE_DURATION_MS = 220
 

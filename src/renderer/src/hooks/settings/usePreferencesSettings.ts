@@ -6,9 +6,9 @@ import type {
 } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { useAppConfig, useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useMemoizedFn } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useAppConfig, useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import { useMemoizedFn } from '@/hooks/generic'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { useCloudAccount, useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
 
 import { readNotificationPermission } from './notificationPermission'

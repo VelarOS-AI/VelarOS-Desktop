@@ -14,9 +14,9 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 
-import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
-import { useLatest, useTimerScope } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { WorkspaceSpaceStatusIcon } from '@/components/business/workspace'
+import { useLatest, useTimerScope } from '@/hooks/generic'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n'
 
 import {

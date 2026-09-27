@@ -7,14 +7,14 @@ import {
   getDesktopModelProviderPreset,
   resolveDesktopProviderModel,
 } from '@shared/model/DesktopModelCatalog'
-import { useStableGlobalMessageWithProvidedT } from '@hooks/useStableMessaging'
+import { useStableGlobalMessageWithProvidedT } from '@/hooks/useStableMessaging'
+import type { MessageKey } from '@/i18n'
 import {
   getCachedProviderValidation,
   getProviderValidationSignature,
   rememberProviderValidation,
   validateProviderRuntimeConfig,
-} from '@utils/model/providerValidation.utils'
-import type { MessageKey } from '@/i18n'
+} from '@/utils/model/providerValidation.utils'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 

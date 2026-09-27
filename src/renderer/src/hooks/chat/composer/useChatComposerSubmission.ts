@@ -3,16 +3,16 @@ import type { AppLocale, ReasoningLevel } from '@velaros/ipc/protocol'
 import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/core'
 import type { BrowserElementSelection, BrowserElementSelectionStep } from '@velaros-ai/velaros/browser/contracts'
 
-import { useLatest, useMemoizedFn } from '@hooks/generic'
-import { buildComposerMessage } from '@utils/chat/chatComposer.utils'
+import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
+import { useLatest, useMemoizedFn } from '@/hooks/generic'
+import { translateMessage } from '@/i18n'
+import { resolveDroppedFilePath } from '@/ipc'
+import { buildComposerMessage } from '@/utils/chat/chatComposer.utils'
 import {
   formatChatComposerLimitViolation,
   getChatComposerDraftLimitViolation,
-} from '@utils/chat/chatComposerLimits'
-import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
-import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { translateMessage } from '@/i18n'
-import { resolveDroppedFilePath } from '@/ipc'
+} from '@/utils/chat/chatComposerLimits'
+import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 

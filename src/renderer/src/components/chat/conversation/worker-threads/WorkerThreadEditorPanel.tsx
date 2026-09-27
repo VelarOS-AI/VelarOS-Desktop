@@ -5,10 +5,10 @@ import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-
 import { Result } from '@velaros-ai/core/result'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 
-import type { ChatWorkerThread } from '@hooks/chat'
-import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
+import type { ChatWorkerThread } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
+import { formatWorkerThreadDisplayName } from '@/utils/chat/workerThreadDisplay.utils'
 
 import { resolveWorkerThreadDetailThread } from './workerThreadDetail.pure'
 import { getWorkerThreadStatusLabel } from './workerThreadPresentation.pure'

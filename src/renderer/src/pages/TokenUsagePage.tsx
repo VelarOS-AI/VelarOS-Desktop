@@ -26,7 +26,7 @@ import {
 } from '@velaros-ai/ui/primitives/forms/Calendar'
 import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
 
-import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
+import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'

@@ -6,10 +6,9 @@ import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { promisify } from 'node:util'
 
+import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 import { ProjectGitStatusReader } from '@main/application/services/ProjectGitStatusReader'
 import type { CliCommandRequest, CliCommandResult, CliRunner } from '@main/domain/types/CliTypes'
-
-import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 
 const SessionId = 'project-member'
 const exec = promisify(execFile)

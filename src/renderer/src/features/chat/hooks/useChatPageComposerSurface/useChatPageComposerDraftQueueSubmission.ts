@@ -7,23 +7,23 @@ import type { UserActionCard, UserActionCardResult } from '@velaros/ipc/protocol
 
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
-import { useWidgetPromptBridge } from '@hooks/chat/bridges/useWidgetPromptBridge'
-import { submitWidgetPrompt } from '@hooks/chat/bridges/widgetPromptSubmission.pure'
-import { useChatComposerDraftState } from '@hooks/chat/composer/useChatComposerDraftState'
-import { useChatComposerOptions } from '@hooks/chat/composer/useChatComposerOptions'
-import { useChatComposerSubmission } from '@hooks/chat/composer/useChatComposerSubmission'
-import { useGoalModePreflight } from '@hooks/chat/composer/useGoalModePreflight'
+import { useWidgetPromptBridge } from '@/hooks/chat/bridges/useWidgetPromptBridge'
+import { submitWidgetPrompt } from '@/hooks/chat/bridges/widgetPromptSubmission.pure'
+import { useChatComposerDraftState } from '@/hooks/chat/composer/useChatComposerDraftState'
+import { useChatComposerOptions } from '@/hooks/chat/composer/useChatComposerOptions'
+import { useChatComposerSubmission } from '@/hooks/chat/composer/useChatComposerSubmission'
+import { useGoalModePreflight } from '@/hooks/chat/composer/useGoalModePreflight'
 import {
   type QueuedComposerDraft,
   useQueuedComposerDrafts,
-} from '@hooks/chat/composer/useQueuedComposerDrafts'
+} from '@/hooks/chat/composer/useQueuedComposerDrafts'
 import {
   isChatInteractionAwaiting,
   isChatInteractionRunActive,
   resolveChatInteractionState,
-} from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
-import { useLatest, useMemoizedFn } from '@hooks/generic'
+} from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
+import type { ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
+import { useLatest, useMemoizedFn } from '@/hooks/generic'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'

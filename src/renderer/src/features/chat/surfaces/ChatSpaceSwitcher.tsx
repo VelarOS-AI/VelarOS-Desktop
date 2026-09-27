@@ -21,14 +21,14 @@ import {
   isRootBoundSpace,
   isSiteBoundSpace,
   isUnboundSpace,
-} from '@components/business/workspace/workspaceSpaceDescriptors'
-import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
-import { OnboardingCloseWorkspaceDockMenusEventName } from '@utils/onboarding/onboardingInteractionEvents'
+} from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
 import { buildChatSpaceDockContributions } from '@/features/shell/contributions/builtinShellContributions'
 import { resolveVisibleShellContributions } from '@/features/shell/contributions/shellContributionRegistry'
 import { ShellDockContributionCell } from '@/features/shell/contributions/ShellContributionSurfaces'
+import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import { useWorkspaceSessionControlViewModel } from '@/hooks/workspace/useWorkspaceSessionControlViewModel'
+import { OnboardingCloseWorkspaceDockMenusEventName } from '@/utils/onboarding/onboardingInteractionEvents'
 
 import {
   type ChatSpaceSwitcherItem,

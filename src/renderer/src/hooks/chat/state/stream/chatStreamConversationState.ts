@@ -52,7 +52,7 @@ import {
   ConversationWidgetNotice,
   type ConversationWidgetProjection,
 } from '@shared/conversation/ConversationWidget'
-import type { ChatMessage, ChatSession, ChatWorkerThread } from '@hooks/chat'
+import type { ChatMessage, ChatSession, ChatWorkerThread } from '@/hooks/chat'
 
 import { applyConversationRequestToSession } from './chatStreamConversationContext'
 import { appendAssistantMessage, createAssistantMessage } from './chatStreamMessage.shared'

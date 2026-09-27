@@ -4,7 +4,7 @@
  */
 import { isNumber, isObject } from '@velaros-ai/core'
 
-import { createLocalStorageJsonStore } from '@utils/storage'
+import { createLocalStorageJsonStore } from '@/utils/storage'
 
 import type { TourDefinition } from './tourTypes'
 

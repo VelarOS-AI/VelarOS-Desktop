@@ -52,8 +52,8 @@ import { replaceRetiredConversationBlocks } from '@shared/conversation/RetiredCo
 import {
   isRootBoundSpace,
   isSiteBoundSpace,
-} from '@components/business/workspace/workspaceSpaceDescriptors'
-import { normalizeBrowserDisplayUrl } from '@utils/workspace/browserAddress.utils'
+} from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.utils'
 
 import type {
   ChatFolder,

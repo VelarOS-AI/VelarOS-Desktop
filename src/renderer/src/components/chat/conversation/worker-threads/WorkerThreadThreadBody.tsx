@@ -8,7 +8,7 @@ import type {
 } from '@velaros-ai/ui/conversation'
 import { ChatTranscript } from '@velaros-ai/ui/conversation'
 
-import type { ChatWorkerThread } from '@hooks/chat'
+import type { ChatWorkerThread } from '@/hooks/chat'
 import type { MessageKey } from '@/i18n'
 import { projectProductConversationMessagesForUi } from '@/runtime/conversation/projectProductConversationForUi'
 

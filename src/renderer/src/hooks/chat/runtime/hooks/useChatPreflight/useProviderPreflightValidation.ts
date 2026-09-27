@@ -12,22 +12,22 @@ import {
   getDesktopModelProviderPreset,
   resolveDesktopProviderModel,
 } from '@shared/model/DesktopModelCatalog'
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@hooks/chat/config/useChatConfig'
-import { useChat } from '@hooks/chat/runtime/hooks/useChat'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
+import { useChat } from '@/hooks/chat/runtime/hooks/useChat'
+import { useI18n } from '@/i18n'
+import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {
   getCloudManagedModelSelectionValue,
   getVelarManagedModelUseCase,
   parseCloudManagedModelOptionValue,
-} from '@utils/model/modelOptions.utils'
+} from '@/utils/model/modelOptions.utils'
 import {
   getCachedProviderValidation,
   getProviderValidationSignature,
   rememberProviderValidation,
   validateProviderRuntimeConfig,
-} from '@utils/model/providerValidation.utils'
-import { useI18n } from '@/i18n'
-import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
+} from '@/utils/model/providerValidation.utils'
 
 interface ProviderPreflightResult {
   notice?: ChatNoticeMeta

@@ -3,8 +3,8 @@ import type { ReactElement } from 'react'
 
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 
-import { formatDebugValue } from '@utils/chat/chatTrace.utils'
 import { useI18n } from '@/i18n'
+import { formatDebugValue } from '@/utils/chat/chatTrace.utils'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
 

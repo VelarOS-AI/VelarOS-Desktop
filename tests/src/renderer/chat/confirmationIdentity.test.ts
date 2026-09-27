@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { applyInteractionAnswerToSession } from '@hooks/chat/state/session/chatExecutionActions'
-import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
+import { applyInteractionAnswerToSession } from '@/hooks/chat/state/session/chatExecutionActions'
+import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   applyRestoredPendingInteraction,
   isPendingConfirmationCurrent,
-} from '@utils/chat/chatSessionPendingInteraction.utils'
+} from '@/utils/chat/chatSessionPendingInteraction.utils'
 
 void test('restoring a new confirmation cannot upgrade a reply from the previous card', () => {
   const first = applyRestoredPendingInteraction(createSession({ id: 'task' }), {

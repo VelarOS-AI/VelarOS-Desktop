@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { BrowserTurnContextSnapshot } from '@velaros-ai/velaros/browser/contracts'
+
 import {
   browserArtifactKind,
   type BrowserWebAuthnAccountDialogOptions,
@@ -8,8 +10,6 @@ import {
   isListedBrowserArtifact,
   selectBrowserWebAuthnAccount,
 } from '@main/domain/rules/BrowserRules'
-
-import type { BrowserTurnContextSnapshot } from '@velaros-ai/velaros/browser/contracts'
 
 void test('artifact kinds follow the artifacts/<category> directory, everything else is a file', () => {
   assert.equal(

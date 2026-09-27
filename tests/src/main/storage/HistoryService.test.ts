@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { HistoryService, type HistoryServiceOptions } from '@main/application/services/HistoryService'
 import { type ChatSaveSessionStateRequest,ChatSessionStorageVersion } from '@velaros/ipc'
 import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
+
+import { HistoryService, type HistoryServiceOptions } from '@main/application/services/HistoryService'
 
 function gate() {
   let resolve!: () => void

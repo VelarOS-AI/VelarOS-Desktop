@@ -6,38 +6,38 @@ import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
-import { useMemoizedFn } from '@hooks/ahooks'
+import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { useMemoizedFn } from '@/hooks/ahooks'
 import {
   provideChatExecutionGuidance,
   provideChatExecutionInput,
   sendChatExecutionRequest,
-} from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
+} from '@/hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import {
   clearInactiveStreamingFlag,
   hasStaleStreamClaim,
   hasStaleUserAbortForFreshSend,
   isAwaitingInputRunStatus,
   repairOrphanStreamingClaim,
-} from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+} from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
   chatStore,
   getChatState,
   setQueuedChatSubmissionsBySession,
   updateChatSession,
-} from '@hooks/chat/runtime/models/chatStore'
+} from '@/hooks/chat/runtime/models/chatStore'
 import {
   chatStreamingStore,
   getChatStreamConsumer,
   isChatStreamActive,
   wasChatStreamUserAborted,
-} from '@hooks/chat/runtime/models/chatStreamingStore'
+} from '@/hooks/chat/runtime/models/chatStreamingStore'
 import type {
   ChatComposerSubmission,
   ChatMessage,
   QueuedChatSubmission,
-} from '@hooks/chat/runtime/models/chatTypes'
-import { prepareWorkspaceForOutboundMessage } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+} from '@/hooks/chat/runtime/models/chatTypes'
+import { prepareWorkspaceForOutboundMessage } from '@/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
 
 import {

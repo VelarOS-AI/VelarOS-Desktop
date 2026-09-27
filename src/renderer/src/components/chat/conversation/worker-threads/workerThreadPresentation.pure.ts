@@ -1,6 +1,6 @@
 import { isEmpty } from '@velaros-ai/core'
 
-import type { ChatMessage, ChatWorkerThread } from '@hooks/chat'
+import type { ChatMessage, ChatWorkerThread } from '@/hooks/chat'
 import type { MessageKey } from '@/i18n'
 
 type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'

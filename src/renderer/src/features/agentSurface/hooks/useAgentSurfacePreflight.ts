@@ -1,9 +1,9 @@
-import { useChatPreflightNoticeToast } from '@hooks/chat/conversation/useChatPreflightNoticeToast'
+import { useChatPreflightNoticeToast } from '@/hooks/chat/conversation/useChatPreflightNoticeToast'
 import {
   useChatPreflight,
   type UseChatPreflightReturn,
-} from '@hooks/chat/runtime/hooks/useChatPreflight'
-import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
+} from '@/hooks/chat/runtime/hooks/useChatPreflight'
+import type { ChatRunStatus } from '@/hooks/chat/runtime/models/chatTypes'
 
 export interface UseAgentSurfacePreflightParams {
   runtimeStatus: ChatRunStatus

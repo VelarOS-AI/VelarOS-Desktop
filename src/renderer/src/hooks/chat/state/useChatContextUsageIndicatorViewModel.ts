@@ -1,14 +1,14 @@
 import { type CSSProperties, useMemo } from 'react'
 
-import { useChat } from '@hooks/chat/runtime/hooks/useChat'
+import { useChat } from '@/hooks/chat/runtime/hooks/useChat'
+import { useI18n } from '@/i18n'
 import {
   buildChatContextUsageSnapshot,
   formatChatContextUsagePercent,
   formatChatContextUsageRingProgress,
   resolveChatContextUsageTone,
-} from '@utils/chat/chatContextUsage.utils'
-import { formatRoundedKNumber } from '@utils/format/numberFormat.utils'
-import { useI18n } from '@/i18n'
+} from '@/utils/chat/chatContextUsage.utils'
+import { formatRoundedKNumber } from '@/utils/format/numberFormat.utils'
 
 interface ChatContextUsageIndicatorViewModel {
   hidden: boolean

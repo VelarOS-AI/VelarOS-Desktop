@@ -1,6 +1,6 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import type { PendingStreamSessionState } from '@hooks/chat/runtime/models/chatStreamingStore'
+import type { PendingStreamSessionState } from '@/hooks/chat/runtime/models/chatStreamingStore'
 
 export interface UseChatStreamingOptions {
   locale: AppLocale

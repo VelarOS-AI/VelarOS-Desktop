@@ -5,13 +5,13 @@ import {
   ConversationRequestNotice,
   type ConversationRequestProjection,
 } from '@shared/conversation/ConversationRequest'
-import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
+import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
   serializeSessionForDisk,
-} from '@hooks/chat/state/session/chatSessionPersistence'
-import { buildImmediateChatSessionPersistenceFingerprint } from '@hooks/chat/state/session/chatSessionPersistencePolicy.pure'
-import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
+} from '@/hooks/chat/state/session/chatSessionPersistence'
+import { buildImmediateChatSessionPersistenceFingerprint } from '@/hooks/chat/state/session/chatSessionPersistencePolicy.pure'
+import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 
 const payload: ConversationRequestProjection = {
   id: 'conversation:request:s:one',

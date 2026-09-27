@@ -6,17 +6,17 @@ import type { ChatStreamNoticeEvent } from '@velaros/ipc/protocol'
 import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import { ConversationThinkingNotice } from '@shared/conversation/ConversationThinking'
-import { ChatStreamEventApplicator } from '@hooks/chat/runtime/effects/ChatStreamEventApplicator'
-import type { ChatStreamingSessionRegistry } from '@hooks/chat/runtime/hooks/useChatStreaming/types'
-import { createDesktopChatStreamPacer } from '@hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
-import { ChatStreamProjectionCheckpoint } from '@hooks/chat/runtime/models/ChatStreamProjectionCheckpoint'
-import { ChatStreamRevealLedger } from '@hooks/chat/runtime/models/ChatStreamRevealLedger'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
+import { ChatStreamEventApplicator } from '@/hooks/chat/runtime/effects/ChatStreamEventApplicator'
+import type { ChatStreamingSessionRegistry } from '@/hooks/chat/runtime/hooks/useChatStreaming/types'
+import { createDesktopChatStreamPacer } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
+import { ChatStreamProjectionCheckpoint } from '@/hooks/chat/runtime/models/ChatStreamProjectionCheckpoint'
+import { ChatStreamRevealLedger } from '@/hooks/chat/runtime/models/ChatStreamRevealLedger'
+import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
+import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   applyNoticeToSession,
   conversationNoticeText,
-} from '@hooks/chat/state/stream/chatStreamConversationState'
+} from '@/hooks/chat/state/stream/chatStreamConversationState'
 
 const Answer = '你好，这是一段比较长的回答，用来看它是不是一帧一帧地出现在界面上。'
 

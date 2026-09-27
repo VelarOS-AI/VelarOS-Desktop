@@ -4,14 +4,14 @@ import { Log } from '@velaros-ai/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 
 import type { ConversationRunChanges } from '@shared/conversation/ConversationRunChanges'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 import {
   buildMessageFileChangeSummaryModel,
   buildRunChangePreview,
   type MessageFileChangeSummaryModel,
-} from '@utils/chat/messageFileChangeSummary.utils'
-import { translateAppErrorMessage } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+} from '@/utils/chat/messageFileChangeSummary.utils'
 
 const log = Log.tag('message-file-change-summary')
 

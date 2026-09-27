@@ -9,7 +9,7 @@
 
 import { useMemo } from 'react'
 
-import { useMemoizedFn } from '@hooks/generic'
+import { useMemoizedFn } from '@/hooks/generic'
 
 import { createChatSessionWebviewPartition } from '../../browserSessionPartition.utils'
 import { deriveChatBrowserSiteUrls } from '../chatBrowserWorkspaceDerived'

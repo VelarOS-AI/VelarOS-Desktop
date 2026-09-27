@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { type SessionInspectionOptions,SessionInspectionService } from '@main/application/services/SessionInspectionService'
 import {
   type ChatSessionStateDiskEntry,
   type ChatSessionStateSaveSnapshot,
   ChatSessionStorageVersion,
 } from '@velaros/ipc'
+
+import { type SessionInspectionOptions,SessionInspectionService } from '@main/application/services/SessionInspectionService'
 
 function snapshot(
   folderId: string,

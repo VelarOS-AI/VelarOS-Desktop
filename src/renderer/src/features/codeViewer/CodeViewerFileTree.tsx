@@ -19,7 +19,7 @@ import { Result } from '@velaros-ai/core/result'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import { useMemoizedFn } from '@hooks/generic'
+import { useMemoizedFn } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 

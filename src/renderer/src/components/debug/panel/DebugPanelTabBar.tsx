@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 
-import type { DebugModuleId } from '@hooks/debug/debugPanelStore'
+import type { DebugModuleId } from '@/hooks/debug/debugPanelStore'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'

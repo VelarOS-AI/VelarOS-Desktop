@@ -23,18 +23,11 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import {
   getWorkspaceSpaceBinding,
   isRootBoundSpace,
-} from '@components/business/workspace/workspaceSpaceDescriptors'
-import { ProductAnalyticsNoticeDialog } from '@components/settings/ProductAnalyticsNoticeDialog'
-import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
-import { Sidebar } from '@components/shell/Sidebar'
-import { TopBar } from '@components/shell/TopBar'
-import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
-import {
-  isSettingsFocusTarget,
-  isSettingsTab,
-  type SettingsFocusTarget,
-  type SettingsTab,
-} from '@utils/settings/settingsRouteGuards'
+} from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { ProductAnalyticsNoticeDialog } from '@/components/settings/ProductAnalyticsNoticeDialog'
+import { RenderErrorBoundary, renderErrorSelfHealPort } from '@/components/shell/RenderErrorBoundary'
+import { Sidebar } from '@/components/shell/Sidebar'
+import { TopBar } from '@/components/shell/TopBar'
 import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
 import { ProjectWorkspaceSetupPlaceholder } from '@/features/project/ProjectWorkspaceSetupPlaceholder'
 import {
@@ -50,6 +43,13 @@ import {
   type PageSessionKind,
   renderPageRoute,
 } from '@/pages/registry/pageRegistry'
+import { getPageIdFromPath, getPagePath } from '@/utils/app/layout.utils'
+import {
+  isSettingsFocusTarget,
+  isSettingsTab,
+  type SettingsFocusTarget,
+  type SettingsTab,
+} from '@/utils/settings/settingsRouteGuards'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'

@@ -3,7 +3,7 @@ import type { AppLocale, InteractionAnswer } from '@velaros/ipc/protocol'
 import type {
   ChatComposerSubmission,
   QueuedChatSubmission,
-} from '@hooks/chat/runtime/models/chatTypes'
+} from '@/hooks/chat/runtime/models/chatTypes'
 
 export interface UseChatExecutionActionsOptions {
   locale: AppLocale

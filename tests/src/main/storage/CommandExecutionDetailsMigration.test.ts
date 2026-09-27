@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { CommandExecutionDetailsMigration } from '@main/infrastructure/storage/Migration005CommandExecutionDetails'
 import { Database } from 'bun:sqlite'
+
+import { CommandExecutionDetailsMigration } from '@main/infrastructure/storage/Migration005CommandExecutionDetails'
 
 void test('execution metadata survives migration replay and follows command history deletion', () => {
   const database = new Database(':memory:')

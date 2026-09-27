@@ -10,12 +10,7 @@ import {
   useScrollToBottom,
 } from '@velaros-ai/ui/conversation'
 
-import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
-import { getLiveTraceSummary } from '@utils/chat/chatTrace.utils'
-import {
-  formatWorkspacePathForDisplay,
-  resolveWorkspacePath,
-} from '@utils/workspace/workspacePath.utils'
+import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import {
   projectConversationMessageRunMarkerForUi,
   projectConversationRuntimeForUi,
@@ -24,6 +19,11 @@ import {
   projectProductConversationMessagesForUi,
 } from '@/runtime/conversation/projectProductConversationForUi'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
+import { getLiveTraceSummary } from '@/utils/chat/chatTrace.utils'
+import {
+  formatWorkspacePathForDisplay,
+  resolveWorkspacePath,
+} from '@/utils/workspace/workspacePath.utils'
 
 import type {
   ChatMessage,

@@ -2,7 +2,7 @@ import { type ReactElement, useEffect, useRef } from 'react'
 
 import { isNotNull } from '@velaros-ai/core'
 
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
 import type { ChatCommandConsoleTask } from './ChatCommandConsoleState'
 import {

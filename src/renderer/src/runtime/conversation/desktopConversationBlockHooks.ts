@@ -1,8 +1,8 @@
 import type { ConversationBlockHooks } from '@velaros-ai/ui/conversation'
 
 import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChatMessageActionViewModel } from '@hooks/chat/messages/useChatMessageActionViewModel'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { useChatMessageActionViewModel } from '@/hooks/chat/messages/useChatMessageActionViewModel'
 
 import { useScriptLiveOutput } from './scriptLiveOutput'
 

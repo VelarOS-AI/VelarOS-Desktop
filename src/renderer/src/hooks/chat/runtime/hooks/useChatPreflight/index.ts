@@ -9,14 +9,14 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-import { useChatConfig } from '@hooks/chat/config/useChatConfig'
-import { useChat } from '@hooks/chat/runtime/hooks/useChat'
-import type { UseChatPreflightReturn } from '@hooks/chat/runtime/hooks/useChatPreflight/types'
-import { useProviderPreflightValidation } from '@hooks/chat/runtime/hooks/useChatPreflight/useProviderPreflightValidation'
-import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
-import { useMemoizedFn } from '@hooks/generic'
+import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
+import { useChat } from '@/hooks/chat/runtime/hooks/useChat'
+import type { UseChatPreflightReturn } from '@/hooks/chat/runtime/hooks/useChatPreflight/types'
+import { useProviderPreflightValidation } from '@/hooks/chat/runtime/hooks/useChatPreflight/useProviderPreflightValidation'
+import type { ChatRunStatus } from '@/hooks/chat/runtime/models/chatTypes'
+import { useMemoizedFn } from '@/hooks/generic'
 
-export type { UseChatPreflightReturn } from '@hooks/chat/runtime/hooks/useChatPreflight/types'
+export type { UseChatPreflightReturn } from '@/hooks/chat/runtime/hooks/useChatPreflight/types'
 
 export function useChatPreflight(runtimeStatus: ChatRunStatus): UseChatPreflightReturn {
   const { config } = useChatConfig()

@@ -12,9 +12,9 @@ import { ToolActivityDisclosure } from '@velaros-ai/ui/conversation'
 import { useQueuedLiveStatusText } from '@velaros-ai/ui/conversation'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 
-import type { ChatWorkerThread } from '@hooks/chat'
-import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
+import type { ChatWorkerThread } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
+import { formatWorkerThreadDisplayName } from '@/utils/chat/workerThreadDisplay.utils'
 
 import {
   formatWorkerThreadTarget,

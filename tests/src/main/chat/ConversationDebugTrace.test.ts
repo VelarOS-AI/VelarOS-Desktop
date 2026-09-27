@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { ActTracePage, ActTraceQuery, ActTurnTrace } from '@velaros-ai/velaros'
+
 import {
   readDebugTrace,
   readDebugTurnDetail,
 } from '@main/application/runtime/ConversationDebugTrace'
-
-import type { ActTracePage, ActTraceQuery, ActTurnTrace } from '@velaros-ai/velaros'
 
 const record = (sequence: number, title: string, body: unknown, truncated = false) => ({
   ref: { sessionId: 'root', id: `${title}-${sequence}` },

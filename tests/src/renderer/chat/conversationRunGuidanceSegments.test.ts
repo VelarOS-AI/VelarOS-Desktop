@@ -7,13 +7,13 @@ import {
   type ConversationScriptProjection,
 } from '@shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
-import type { ChatMessage } from '@hooks/chat'
-import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
+import type { ChatMessage } from '@/hooks/chat'
+import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   applyNoticeToSession,
   conversationNoticeText,
-} from '@hooks/chat/state/stream/chatStreamConversationState'
-import { applyStreamStateToSession } from '@hooks/chat/state/stream/chatStreamRuntimeState'
+} from '@/hooks/chat/state/stream/chatStreamConversationState'
+import { applyStreamStateToSession } from '@/hooks/chat/state/stream/chatStreamRuntimeState'
 
 type Session = ReturnType<typeof createSession>
 

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 
-import type { ChatRuntimeState, ChatTraceEvent, ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ChatRuntimeState, ChatTraceEvent, ChatTurnContextSnapshot } from '@/hooks/chat'
 
 interface DebugSessionSnapshotInput {
   turnContexts: ChatTurnContextSnapshot[]

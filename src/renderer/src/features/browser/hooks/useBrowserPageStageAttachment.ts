@@ -24,9 +24,9 @@ import { Result } from '@velaros-ai/core/result'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 import type { BrowserNavigationHistoryRestore, BrowserPageWindowState, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
-import { useLatest, useTimerScope } from '@hooks/generic'
-import { resolveBrowserNavigationInput } from '@utils/workspace/browserAddress.utils'
+import { useLatest, useTimerScope } from '@/hooks/generic'
 import { rendererIpc } from '@/ipc'
+import { resolveBrowserNavigationInput } from '@/utils/workspace/browserAddress.utils'
 
 import type { BrowserPageDisplayState, BrowserWebviewElement } from './browserPageStage.shared'
 import { resolveBrowserViewportIntentRestore } from './browserViewportIntent'

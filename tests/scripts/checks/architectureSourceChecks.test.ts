@@ -99,21 +99,13 @@ describe('architecture source checks', () => {
 
   test('renderer sources import owning modules instead of root barrels', async () => {
     const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-    const browserScreenshotSource = await readFile(
-      resolve(repositoryRoot, 'src/renderer/src/features/browser/BrowserScreenshotGroup.tsx'),
-      'utf8'
-    )
-    expect(browserScreenshotSource).not.toMatch(/from ['"](?:@utils|@\/utils)['"]/u)
-
     for (const rendererSourceFile of await collectTypeScriptFiles(
       resolve(repositoryRoot, 'src/renderer/src')
     )) {
       const source = await readFile(rendererSourceFile, 'utf8')
+      expect(source).not.toMatch(/from ['"]@\/(?:components|features|hooks|pages|styles|utils)['"]/u)
       expect(source).not.toMatch(
-        /from ['"](?:@(?:business|components|features|hooks|pages|shared|styles|utils)|@\/(?:components|features|hooks|pages|shared|styles|utils))['"]/u
-      )
-      expect(source).not.toMatch(
-        /from ['"](?:@components\/shell|@features\/(?:agentSurface|onboarding|shell\/contributions)|@\/components\/shell|@\/features\/(?:agentSurface|onboarding|shell\/contributions))['"]/u
+        /from ['"]@\/(?:components\/shell|features\/(?:agentSurface|onboarding|shell\/contributions))['"]/u
       )
     }
   })
@@ -165,8 +157,8 @@ describe('architecture source checks', () => {
     await withFixture(
       {
         'src/renderer/src/features/example.ts': [
-          "import { isRecord } from '@utils'",
-          "import { TopBar } from '@components'",
+          "import { isRecord } from '@/utils'",
+          "import { TopBar } from '@/components'",
           "import { useAgentSurfaceComposer } from '@/features/agentSurface'",
           'export const value = [isRecord({}), TopBar, useAgentSurfaceComposer]',
           '',

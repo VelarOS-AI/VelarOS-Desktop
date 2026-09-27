@@ -30,16 +30,16 @@ import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import type { BrowserPageNavigationAction } from '@velaros-ai/velaros/browser/contracts'
 
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useTimerScope } from '@hooks/generic'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { useTimerScope } from '@/hooks/generic'
+import { useI18n } from '@/i18n'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
   normalizeBrowserWorkspaceUrls,
   resolveBrowserNavigationInput,
   resolveBrowserSearchOrNavigationInput,
-} from '@utils/workspace/browserAddress.utils'
-import { useI18n } from '@/i18n'
+} from '@/utils/workspace/browserAddress.utils'
 
 import type { BrowserPageStageController } from '../hooks/useBrowserPageStage'
 

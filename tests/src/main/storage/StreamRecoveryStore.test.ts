@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 
+import type { ChatStreamEvent } from '@velaros/ipc/protocol'
+
 import { StreamRecoveryStore } from '@main/application/state/StreamRecoveryStore'
 import { StreamRecoveryFileName } from '@main/domain/rules/StreamingRules'
-import type { ChatStreamEvent } from '@velaros/ipc/protocol'
 
 /** 回合正文快照：当前运行时正文随它整段下发。 */
 function text(value: string): ChatStreamEvent {

@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ConversationAgentBoard } from '@main/application/runtime/ConversationAgents'
-
 import type { ActAgentSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
 import type { ConversationAgentProjection } from '@shared/conversation/ConversationAgent'
+import { ConversationAgentBoard } from '@main/application/runtime/ConversationAgents'
 
 const Execution = '11111111-1111-4111-8111-111111111111'
 

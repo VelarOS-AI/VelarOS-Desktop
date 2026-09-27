@@ -15,7 +15,6 @@ import { Result } from '@velaros-ai/core/result'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import { useMemoizedFn } from '@hooks/generic'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { CodeViewerCodePane } from '@/features/codeViewer/CodeViewerCodePane'
@@ -28,6 +27,7 @@ import type {
   CodeViewerContentTab,
   CodeViewerPreviewFile,
 } from '@/features/codeViewer/codeViewerTypes'
+import { useMemoizedFn } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 

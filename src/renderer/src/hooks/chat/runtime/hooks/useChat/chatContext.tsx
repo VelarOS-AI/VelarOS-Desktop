@@ -11,7 +11,7 @@ import type React from 'react'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import type { ChatSessionInteractionState } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type {
   ChatComposerSubmission,
   ChatMessage,
@@ -19,8 +19,8 @@ import type {
   ChatSession,
   ChatTraceEvent,
   ChatTurnContextSnapshot,
-} from '@hooks/chat/runtime/models/chatTypes'
-import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
+} from '@/hooks/chat/runtime/models/chatTypes'
+import type { SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/chatSessionState'
 
 import type { SidebarFolderGroup } from './chatSessionListItems.pure'
 

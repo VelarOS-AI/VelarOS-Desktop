@@ -5,7 +5,7 @@ import { HexColorInput, HexColorPicker } from 'react-colorful'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopover'
 
-import { usePrimaryColorPicker } from '@hooks/settings/usePrimaryColorPicker'
+import { usePrimaryColorPicker } from '@/hooks/settings/usePrimaryColorPicker'
 
 import styles from '@/styles/components/settings/SystemPrimaryColorPicker.module.css'
 

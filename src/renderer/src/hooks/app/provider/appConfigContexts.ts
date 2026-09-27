@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 import type {
   AppConfigContextValue,
   RendererPreferencesContextValue,
-} from '@hooks/app/provider/appContext.shared'
+} from '@/hooks/app/provider/appContext.shared'
 
 const RendererPreferencesContext = createContext<Nullable<RendererPreferencesContextValue>>(null)
 const AppConfigContext = createContext<Nullable<AppConfigContextValue>>(null)

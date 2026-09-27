@@ -1,9 +1,8 @@
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { HookBridgeApi } from '@main/adapters/hooks/HookBridge'
 import type { VelarHookGuideRelayApi } from '@main/adapters/hooks/VelarHookGuideRelay'
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import type { HookTaskDeliveryApi } from '@main/adapters/hooks/VelarHookTaskDeliveryRegistry'
-
-import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 
 import { PeerCoordinationService } from '../../adapters/hooks/PeerCoordinationService'
 import { typedIpc } from '../../adapters/ipc'

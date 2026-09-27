@@ -12,7 +12,7 @@ import {
   UiLocalizationProvider,
 } from '@velaros-ai/ui/i18n/UiLocalizationProvider'
 
-import { useRendererPreferences } from '@hooks/app/provider/appConfigContexts'
+import { useRendererPreferences } from '@/hooks/app/provider/appConfigContexts'
 import { createDesktopConversationLocalization } from '@/runtime/conversation/createDesktopConversationLocalization'
 import { desktopConversationActionPort } from '@/runtime/conversation/desktopConversationActionPort'
 import { desktopConversationBlockHooks } from '@/runtime/conversation/desktopConversationBlockHooks'

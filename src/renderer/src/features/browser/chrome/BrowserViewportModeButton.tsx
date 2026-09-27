@@ -3,7 +3,7 @@ import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
-import { useMemoizedFn } from '@hooks/generic'
+import { useMemoizedFn } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 
 import type { BrowserPageStageController } from '../hooks/useBrowserPageStage'

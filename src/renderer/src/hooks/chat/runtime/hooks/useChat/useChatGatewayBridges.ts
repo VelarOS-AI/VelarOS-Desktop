@@ -28,25 +28,25 @@ import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCap
 import {
   getWorkspaceSpaceBinding,
   resolveWorkspaceSpaceKind,
-} from '@components/business/workspace/workspaceSpaceDescriptors'
+} from '@/components/business/workspace/workspaceSpaceDescriptors'
 import {
   bumpChatConversationVersion,
   getChatState,
   setChatState,
   updateChatSession,
   useChatStore,
-} from '@hooks/chat/runtime/models/chatStore'
+} from '@/hooks/chat/runtime/models/chatStore'
 import type {
   ChatFolder,
   ChatMessage,
   ChatSession,
   ChatState,
-} from '@hooks/chat/runtime/models/chatTypes'
-import { useMemoizedFn } from '@hooks/generic'
+} from '@/hooks/chat/runtime/models/chatTypes'
+import { useMemoizedFn } from '@/hooks/generic'
 import {
   prepareWorkspaceForOutboundMessage,
   syncSelectedWorkspaceContextForSpace,
-} from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+} from '@/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { rendererIpc } from '@/ipc'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 

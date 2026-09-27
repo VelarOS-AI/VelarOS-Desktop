@@ -1,10 +1,10 @@
 import { useRef } from 'react'
 import type { InteractionAnswer } from '@velaros/ipc/protocol'
 
-import { useMemoizedFn } from '@hooks/ahooks'
-import { answerChatInteraction } from '@hooks/chat/runtime/ipc/chatExecutionIpcEffects'
-import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import { useMemoizedFn } from '@/hooks/ahooks'
+import { answerChatInteraction } from '@/hooks/chat/runtime/ipc/chatExecutionIpcEffects'
+import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
+import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 
 import { applyInteractionAnswerToSession } from '../../../state/session/chatExecutionActions'
 import { reconcileSessionPendingInteractionWithMain } from '../../ipc/chatSessionPendingInteractionEffects'

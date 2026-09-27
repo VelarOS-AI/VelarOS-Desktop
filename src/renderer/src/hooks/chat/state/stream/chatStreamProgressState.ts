@@ -11,7 +11,7 @@ import type {
 
 import { isPresent, toNullable } from '@velaros-ai/core'
 
-import type { ChatSession, ChatTraceEvent } from '@hooks/chat'
+import type { ChatSession, ChatTraceEvent } from '@/hooks/chat'
 
 import { markRunningToolCallsFinishedOnInterrupt } from './chatStreamFailureState'
 import {

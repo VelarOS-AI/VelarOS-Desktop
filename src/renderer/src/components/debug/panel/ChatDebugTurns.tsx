@@ -8,9 +8,9 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 
-import { debugTraceTotals, debugTurnTone, formatDebugDuration } from '@utils/debug/debugTurns'
-import { formatExactNumber } from '@utils/format/numberFormat.utils'
 import { useI18n } from '@/i18n'
+import { debugTraceTotals, debugTurnTone, formatDebugDuration } from '@/utils/debug/debugTurns'
+import { formatExactNumber } from '@/utils/format/numberFormat.utils'
 
 import { ChatDebugTurnBody } from './ChatDebugTurnBody'
 

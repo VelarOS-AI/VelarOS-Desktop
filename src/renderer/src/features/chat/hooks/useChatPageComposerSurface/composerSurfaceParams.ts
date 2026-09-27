@@ -9,13 +9,13 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { StartNewChatOptions } from '@hooks/chat/runtime/hooks/useChat/chatContext'
+import type { StartNewChatOptions } from '@/hooks/chat/runtime/hooks/useChat/chatContext'
 import type {
   ChatComposerSubmission,
   ChatMessage,
   ChatRuntimeState,
   ChatSession,
-} from '@hooks/chat/runtime/models/chatTypes'
+} from '@/hooks/chat/runtime/models/chatTypes'
 
 export interface UseChatPageComposerSurfaceParams {
   clearPreflightNotice: () => void

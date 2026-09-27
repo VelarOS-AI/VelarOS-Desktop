@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { IpcChannel } from '@velaros/ipc'
+
+import { createSearchSnippet } from '@shared/chat/searchText'
 import { validateIpcRequestArgs } from '@main/adapters/ipc/requestSchemas'
 import { SessionSearchService } from '@main/application/services/SessionSearchService'
 import { prepareHistoryQuery, rankHistoryText } from '@main/domain/rules/HistorySearch'
 import type { HistorySearchSource } from '@main/domain/types/HistoryTypes'
-import { IpcChannel } from '@velaros/ipc'
-
-import { createSearchSnippet } from '@shared/chat/searchText'
 
 function source(id: string, count = 1): HistorySearchSource {
   return {

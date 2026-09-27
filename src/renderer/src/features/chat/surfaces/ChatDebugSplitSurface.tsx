@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 
-import { ChatWindow } from '@components/chat/ChatWindow'
+import { ChatWindow } from '@/components/chat/ChatWindow'
 
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 

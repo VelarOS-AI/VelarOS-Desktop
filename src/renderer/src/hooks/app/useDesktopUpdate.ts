@@ -4,7 +4,7 @@ import type { DesktopUpdateState } from '@velaros/ipc'
 import { Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
 const InitialUpdateState: DesktopUpdateState = {

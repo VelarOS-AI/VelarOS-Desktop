@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import type { CloudAccountServiceOptions } from '@main/application/services/CloudAccountService'
-import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
-import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
-import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
 import {
   type CloudAccountRewardsSnapshot,
   type CloudAccountSnapshot,
@@ -17,6 +13,10 @@ import { AppError } from '@velaros-ai/core/error'
 import { createMemoryTransport } from '@velaros-ai/core/logger'
 
 import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
+import type { CloudAccountServiceOptions } from '@main/application/services/CloudAccountService'
+import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
+import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
+import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
 
 import { createSessionAccess } from '../../../../src/main/application/runtime/SessionAccess'
 import { CloudAccountService } from '../../../../src/main/application/services/CloudAccountService'

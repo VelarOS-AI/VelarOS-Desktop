@@ -5,15 +5,15 @@ import type {
   ConversationStickyDockContent,
 } from '@velaros-ai/ui/conversation'
 
-import { GoalDockCard } from '@components/business/session'
-import { ChatRunningRuntimeMark } from '@components/chat/conversation/ChatRunningRuntimeMark'
-import { MessageFileChangeSummary } from '@components/chat/conversation/files/MessageFileChangeSummary'
-import { UserActionCard } from '@components/chat/conversation/tools/UserActionCard'
+import { GoalDockCard } from '@/components/business/session'
+import { ChatRunningRuntimeMark } from '@/components/chat/conversation/ChatRunningRuntimeMark'
+import { MessageFileChangeSummary } from '@/components/chat/conversation/files/MessageFileChangeSummary'
+import { UserActionCard } from '@/components/chat/conversation/tools/UserActionCard'
 import {
   ChatMessageRenderFailureAlert,
   RenderErrorBoundary,
   renderErrorSelfHealPort,
-} from '@components/shell/RenderErrorBoundary'
+} from '@/components/shell/RenderErrorBoundary'
 import { BrowserScreenshotGroup } from '@/features/browser/BrowserScreenshotGroup'
 
 import {
@@ -22,7 +22,7 @@ import {
 } from './projectProductConversationForUi'
 
 const LazyWorkerThreadPanel = lazy(async () =>
-  import('@components/chat/conversation/worker-threads/WorkerThreadPanel').then((module) => ({
+  import('@/components/chat/conversation/worker-threads/WorkerThreadPanel').then((module) => ({
     default: module.WorkerThreadPanel,
   }))
 )

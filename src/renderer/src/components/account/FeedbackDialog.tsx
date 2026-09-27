@@ -6,7 +6,7 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
-import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
+import { useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 

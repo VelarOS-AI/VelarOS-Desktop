@@ -1,6 +1,6 @@
 import { isBlank, isEmpty } from '@velaros-ai/core'
 
-import type { QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import type { QueuedChatSubmission } from '@/hooks/chat/runtime/models/chatTypes'
 
 export function normalizeManualSessionTitle(title: string): Nullable<string> {
   const normalized = title.replace(/\s+/g, ' ').trim()

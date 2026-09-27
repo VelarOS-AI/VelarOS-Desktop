@@ -1,4 +1,4 @@
-import type { ChatFolder, ChatState } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatFolder, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
 
 interface HookCreationFolderTarget {
   folderId?: LooseOptional<string>

@@ -1,5 +1,5 @@
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { isSiteBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
+import { isSiteBoundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 
 /**
  * 浏览器舞台由当前成员的 space 决定，而不是由仅存在于当前 renderer 生命周期里的

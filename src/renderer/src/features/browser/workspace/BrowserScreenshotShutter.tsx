@@ -10,7 +10,7 @@ import {
 import { toNullable } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 
-import { useMemoizedFn, useTimerScope } from '@hooks/generic'
+import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 

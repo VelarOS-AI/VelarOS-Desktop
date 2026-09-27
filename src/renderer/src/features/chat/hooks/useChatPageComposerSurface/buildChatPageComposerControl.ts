@@ -8,7 +8,7 @@ import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 import { optionalWhen } from '@velaros-ai/core'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 
-import type { ChatRuntimeState } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatRuntimeState } from '@/hooks/chat/runtime/models/chatTypes'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
 

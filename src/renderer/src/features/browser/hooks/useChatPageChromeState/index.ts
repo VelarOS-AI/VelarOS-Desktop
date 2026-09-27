@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from 'react'
 
-import { useMemoizedFn } from '@hooks/generic'
+import { useMemoizedFn } from '@/hooks/generic'
 
 import { useBrowserLayoutActiveCallbackBridge } from './useBrowserLayoutActiveCallbackBridge'
 

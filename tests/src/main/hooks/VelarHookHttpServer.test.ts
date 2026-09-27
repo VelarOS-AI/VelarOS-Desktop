@@ -7,12 +7,12 @@ import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { AppError } from '@velaros-ai/core/error'
+
 import { VelarHookEndpointStore } from '@main/adapters/hooks/VelarHookEndpointStore'
 import { VelarHookHttpServer, type VelarHookHttpServerOptions } from '@main/adapters/hooks/VelarHookHttpServer'
 import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
 import { type VelarHookEndpointRecord } from '@main/domain/types/HooksTypes'
-
-import { AppError } from '@velaros-ai/core/error'
 
 const Token = 'test-hook-token'
 

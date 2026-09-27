@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { type PeerTask, SessionPeersService } from '@main/application/services/SessionPeersService'
-import type { ConversationRunOutcome } from '@main/domain/types/ConversationTypes'
 import type { VelarHookListSessionsData } from '@velaros/ipc'
 
 import { AppError } from '@velaros-ai/core/error'
+
+import { type PeerTask, SessionPeersService } from '@main/application/services/SessionPeersService'
+import type { ConversationRunOutcome } from '@main/domain/types/ConversationTypes'
 
 /** 一个对话 f1：项目会话 p1（问话的）、浏览器会话 b1、系统会话 s1；另一个对话 f2 里有 x1。 */
 const catalog: VelarHookListSessionsData = {

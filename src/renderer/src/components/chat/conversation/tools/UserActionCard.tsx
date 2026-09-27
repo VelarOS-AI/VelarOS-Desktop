@@ -6,7 +6,7 @@ import {
 } from '@velaros-ai/ui/conversation'
 import type { UserActionCard as UserActionCardData } from '@velaros-ai/ui/conversation/contracts'
 
-import { useUserActionCardViewModel } from '@hooks/chat/messages/useUserActionCardViewModel'
+import { useUserActionCardViewModel } from '@/hooks/chat/messages/useUserActionCardViewModel'
 
 export type { UserActionResolution }
 

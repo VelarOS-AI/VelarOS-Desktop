@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 
-import { normalizePrimaryColor } from '@utils/style/primaryColorTheme'
+import { normalizePrimaryColor } from '@/utils/style/primaryColorTheme'
 
 interface UsePrimaryColorPickerInput {
   value: string

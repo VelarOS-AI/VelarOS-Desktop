@@ -1,7 +1,7 @@
 import { type MutableRefObject, useEffect } from 'react'
 import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 
-import { useMemoizedFn } from '@hooks/generic'
+import { useMemoizedFn } from '@/hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 interface UseWorkspaceFilesChangedRefreshOptions {

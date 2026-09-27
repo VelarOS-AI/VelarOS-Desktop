@@ -4,8 +4,8 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 import { isBoolean, isObject, isString, Log } from '@velaros-ai/core'
 
 import { DefaultRendererPreferences } from '@shared/constants/config'
-import { createLocalStorageJsonStore, type StorageLike } from '@utils/storage'
-import { normalizePrimaryColor } from '@utils/style/primaryColorTheme'
+import { createLocalStorageJsonStore, type StorageLike } from '@/utils/storage'
+import { normalizePrimaryColor } from '@/utils/style/primaryColorTheme'
 
 export const RENDERER_PREFERENCES_STORAGE_KEY = 'renderer-preferences'
 export const RENDERER_PREFERENCES_CHANGED_EVENT = 'velaros:renderer-preferences-changed'

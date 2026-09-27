@@ -7,9 +7,9 @@ import { modelCatalog } from '@velaros-ai/model/catalog'
 import { OpenRouterFreeModelId } from '@velaros-ai/model/catalog'
 
 import { DefaultChatConfig } from '@shared/constants/config'
-import { useChatConfigPersistence } from '@hooks/chat/config/useChatConfigPersistence'
-import { useChatConfigProviderSync } from '@hooks/chat/config/useChatConfigProviderSync'
-import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useChatConfigPersistence } from '@/hooks/chat/config/useChatConfigPersistence'
+import { useChatConfigProviderSync } from '@/hooks/chat/config/useChatConfigProviderSync'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@/hooks/generic'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {

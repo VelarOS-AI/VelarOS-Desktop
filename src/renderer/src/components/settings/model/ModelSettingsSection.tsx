@@ -6,8 +6,8 @@ import {
   AuxiliaryModelSettingsCard,
   ModelProviderConfigCard,
   ModelSettingsStatusBlock,
-} from '@components/business/model'
-import { useModelSettings } from '@hooks/settings/model/useModelSettings'
+} from '@/components/business/model'
+import { useModelSettings } from '@/hooks/settings/model/useModelSettings'
 import { useI18n } from '@/i18n'
 
 interface ModelSettingsSectionProps {

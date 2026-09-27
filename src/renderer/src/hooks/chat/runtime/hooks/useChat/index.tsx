@@ -10,14 +10,14 @@ import { useStoreWithEqualityFn } from 'zustand/traditional'
 
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
 
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@hooks/chat/config/useChatConfig'
-import { useChatExecutionActions } from '@hooks/chat/runtime/hooks/useChatExecutionActions'
-import { useChatMessagePaging } from '@hooks/chat/runtime/hooks/useChatMessagePaging'
-import { useChatPersistence } from '@hooks/chat/runtime/hooks/useChatPersistence'
-import { useChatSessionActions } from '@hooks/chat/runtime/hooks/useChatSessionActions'
-import { useChatStreaming } from '@hooks/chat/runtime/hooks/useChatStreaming'
-import { resolveChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
+import { useChatExecutionActions } from '@/hooks/chat/runtime/hooks/useChatExecutionActions'
+import { useChatMessagePaging } from '@/hooks/chat/runtime/hooks/useChatMessagePaging'
+import { useChatPersistence } from '@/hooks/chat/runtime/hooks/useChatPersistence'
+import { useChatSessionActions } from '@/hooks/chat/runtime/hooks/useChatSessionActions'
+import { useChatStreaming } from '@/hooks/chat/runtime/hooks/useChatStreaming'
+import { resolveChatSessionInteractionState } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
   bumpChatConversationVersion,
   chatStore,
@@ -30,11 +30,11 @@ import {
   setQueuedChatSubmissionsBySession,
   updateChatSession,
   useChatStore,
-} from '@hooks/chat/runtime/models/chatStore'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { registerDebugTracePersistenceSink } from '@hooks/debug/debugTracePersistence'
-import { exportDebugTraceStoreForSession } from '@hooks/debug/debugTraceSessionStore'
-import { useLatest } from '@hooks/generic'
+} from '@/hooks/chat/runtime/models/chatStore'
+import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
+import { registerDebugTracePersistenceSink } from '@/hooks/debug/debugTracePersistence'
+import { exportDebugTraceStoreForSession } from '@/hooks/debug/debugTraceSessionStore'
+import { useLatest } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
@@ -508,14 +508,14 @@ function useChat(): UseChatReturn {
 
 export { ChatProvider, useChat, useChatAppShell, useChatSessionList }
 export type { ChatSessionListItem } from './chatContext'
-export type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+export type { ChatSessionInteractionState } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 export {
   isChatInteractionAwaiting,
   isChatInteractionBusy,
   isChatInteractionRunActive,
   resolveChatInteractionState,
   resolveChatSessionInteractionState,
-} from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+} from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 export type {
   ChatMessageRunMarker,
   ChatMessageRunMarkerStatus,
@@ -528,4 +528,4 @@ export type {
   ChatTraceEvent,
   ChatTraceEventKind,
   ChatTurnContextSnapshot,
-} from '@hooks/chat/runtime/models/chatTypes'
+} from '@/hooks/chat/runtime/models/chatTypes'

@@ -1,7 +1,7 @@
 import { lazy, type ReactElement, Suspense, useEffect } from 'react'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
-import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 import { rendererIpc } from '@/ipc'
 
 import {

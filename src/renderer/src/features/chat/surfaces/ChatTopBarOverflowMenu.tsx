@@ -4,8 +4,8 @@ import { DotsThreeIcon, TerminalWindowIcon, WrenchIcon } from '@phosphor-icons/r
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
 import {
   requestChatCommandConsoleOpen,

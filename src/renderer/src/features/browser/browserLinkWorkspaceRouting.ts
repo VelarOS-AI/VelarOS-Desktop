@@ -1,9 +1,9 @@
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { isSiteBoundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
+import { isSiteBoundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import {
   areBrowserPageUrlsEquivalent,
   normalizeBrowserDisplayUrl,
-} from '@utils/workspace/browserAddress.utils'
+} from '@/utils/workspace/browserAddress.utils'
 
 type BrowserLinkWorkspaceAction =
   | { kind: 'ignore' }

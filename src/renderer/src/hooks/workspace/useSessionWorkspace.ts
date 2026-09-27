@@ -9,8 +9,8 @@ import {
   useLatest,
   useMemoizedFn,
   useMonotonicAsyncRequest,
-} from '@hooks/generic'
-import { useStableTranslate } from '@hooks/useStableMessaging'
+} from '@/hooks/generic'
+import { useStableTranslate } from '@/hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
 import { ensureSessionWorkspaceHydratedWithIpc } from './sessionWorkspace/hydrationIpc'

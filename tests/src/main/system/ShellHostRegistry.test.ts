@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 
+import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
+
+import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 import {
   createShellHostRegistry,
   type ShellHostRegistryApi,
 } from '@main/application/services/ShellHostRegistry'
-import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
-
-import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 
 let root: string
 

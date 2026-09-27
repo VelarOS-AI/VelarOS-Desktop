@@ -4,8 +4,8 @@ import { AppError } from '@velaros-ai/core/error'
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
-import { clampChatComposerInput } from '@utils/chat/chatComposerLimits'
-import type { ChatVirtualPasteReference } from '@utils/chat/chatVirtualPasteReferences'
+import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
+import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   browserElementSelections: BrowserElementSelection[]

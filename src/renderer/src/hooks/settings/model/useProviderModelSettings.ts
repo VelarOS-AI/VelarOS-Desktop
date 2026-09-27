@@ -19,11 +19,11 @@ import {
 import {
   type ProviderValidationState,
   useProviderValidation,
-} from '@hooks/settings/model/useProviderValidation'
-import { isProviderAvailableForModelSelection } from '@utils/model/modelOptions.utils'
-import { getProviderValidationSignature } from '@utils/model/providerValidation.utils'
+} from '@/hooks/settings/model/useProviderValidation'
 import type { MessageKey } from '@/i18n'
 import { isManagedModelServiceAuthorized } from '@/runtime/account/cloudAccountModel'
+import { isProviderAvailableForModelSelection } from '@/utils/model/modelOptions.utils'
+import { getProviderValidationSignature } from '@/utils/model/providerValidation.utils'
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 

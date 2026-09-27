@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatSession } from '@hooks/chat'
+import type { ChatMessage, ChatSession } from '@/hooks/chat'
 
 import { getRunMarkerTurnMeta } from '../stream/chatStreamRuntime.shared'
 

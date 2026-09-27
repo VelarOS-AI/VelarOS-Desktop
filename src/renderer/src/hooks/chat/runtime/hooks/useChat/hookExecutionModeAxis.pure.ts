@@ -4,7 +4,7 @@ import { normalizeExecutionModes } from '@velaros/ipc/protocol'
 
 import { isPresent } from '@velaros-ai/core'
 
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 
 interface HookExecutionModeAxisInput {
   /** hook 本次显式给的模式轴；缺席 = 没声明整轴。 */

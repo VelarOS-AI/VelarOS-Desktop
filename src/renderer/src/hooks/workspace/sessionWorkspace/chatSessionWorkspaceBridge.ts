@@ -9,7 +9,7 @@ import { Result } from '@velaros-ai/core/result'
 
 import type { SpaceBinding } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
-import { getWorkspaceSpaceBinding } from '@components/business/workspace/workspaceSpaceDescriptors'
+import { getWorkspaceSpaceBinding } from '@/components/business/workspace/workspaceSpaceDescriptors'
 
 import { loadPersistedSessionWorkspace } from './persistedWorkspace'
 import { persistSessionWorkspaceOverview } from './sessionSync'

@@ -18,16 +18,16 @@ import { Log, toNullable } from '@velaros-ai/core'
 import type { BrowserElementSelection, BrowserNavigationHistoryRestore, BrowserPageNavigationAction, BrowserPageZoomOptions, BrowserScreenshotArtifact, BrowserSiteContext, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
 import { areBrowserViewportsEqual } from '@shared/browser/browserViewport'
-import { useLatest, useMemoizedFn } from '@hooks/generic'
+import { useLatest, useMemoizedFn } from '@/hooks/generic'
+import { useI18n } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 import {
   areBrowserSiteUrlsEquivalent,
   formatBrowserAddressLabel,
   getBrowserSiteKey,
   resolveBrowserAddressUrl,
   resolveBrowserNavigationInput,
-} from '@utils/workspace/browserAddress.utils'
-import { useI18n } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+} from '@/utils/workspace/browserAddress.utils'
 
 import {
   type BrowserPageCaptureFreeze,

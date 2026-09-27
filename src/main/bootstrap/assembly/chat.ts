@@ -1,7 +1,8 @@
-import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import { IpcChannel } from '@velaros/ipc'
 
 import type { AgentModelResolverApi } from '@velaros-ai/model'
+
+import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 
 import { typedIpc } from '../../adapters/ipc'
 import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'

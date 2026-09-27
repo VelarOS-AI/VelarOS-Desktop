@@ -3,7 +3,7 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 import { isPresent, isString, Log, stringifyPretty, truncate } from '@velaros-ai/core'
 import { getToolActivitySummary } from '@velaros-ai/ui/conversation'
 
-import { type ChatTraceEvent } from '@hooks/chat'
+import { type ChatTraceEvent } from '@/hooks/chat'
 import { translateMessage } from '@/i18n'
 
 const log = Log.tag('chat-trace-utils')

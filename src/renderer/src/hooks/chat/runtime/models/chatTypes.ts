@@ -25,7 +25,7 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
 import type { ChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
 import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import type { ProductConversationMessage } from '@shared/conversation/ProductConversation'
-import type { DebugIpcTapEvent } from '@hooks/debug/debugTraceTypes'
+import type { DebugIpcTapEvent } from '@/hooks/debug/debugTraceTypes'
 
 export type ChatMessage = ProductConversationMessage
 

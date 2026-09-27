@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// 用途：禁止恢复整仓单 Program 类型检查，并验证每个分区的独立增量缓存。
+// 用途：禁止恢复整仓单 Program 类型检查，验证每个分区的独立增量缓存，以及根 tsconfig 与分区的对应关系。
 
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
+import { readSourceAliases } from '../build/sourceAliases.mjs'
 import { getFullRootScriptCommand } from '../package-scripts/full-root-scripts.mjs'
 import { collectTypecheckCoverage } from '../typecheck/coverage.mjs'
 import { TypecheckPartitions } from '../typecheck/partitions.mjs'
@@ -33,6 +34,24 @@ assert.deepEqual(
   (readJson('tsconfig.json').references ?? []).map((reference) => reference.path),
   TypecheckPartitions.map((partition) => `./${partition.config}`),
   '根 tsconfig.json 的 references 必须与类型检查分区一一对应'
+)
+
+// bun test 只认根 tsconfig.json 的 paths（不跟 references）：它得正好是两份基底源码别名的并集，也只能有这些。
+const describeAliases = (configPath) =>
+  readSourceAliases(resolve(DesktopRoot, configPath)).map(
+    ({ specifier, wildcard, target }) =>
+      `${specifier}${wildcard ? '/*' : ''} -> ${relative(DesktopRoot, target)}`
+  )
+const rootAliases = describeAliases('tsconfig.json').sort()
+assert.deepEqual(
+  rootAliases,
+  [...new Set(['tsconfig.node.json', 'tsconfig.web.json'].flatMap(describeAliases))].sort(),
+  '根 tsconfig.json 的 paths 必须正好是 tsconfig.node.json 与 tsconfig.web.json 源码别名的并集'
+)
+assert.equal(
+  Object.keys(readJson('tsconfig.json').compilerOptions?.paths ?? {}).length,
+  rootAliases.length,
+  '根 tsconfig.json 的 paths 只放源码别名，类型钉子写在基底里'
 )
 
 const names = new Set()

@@ -5,7 +5,7 @@ import {
   TopBarControlFrame,
 } from '@velaros-ai/ui/product/layout/TopBarControlFrame'
 
-import { useWorkspaceSessionControlViewModel } from '@hooks/workspace/useWorkspaceSessionControlViewModel'
+import { useWorkspaceSessionControlViewModel } from '@/hooks/workspace/useWorkspaceSessionControlViewModel'
 
 import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
 import type { WorkspaceSessionControlProps } from './workspaceSessionControl.shared'

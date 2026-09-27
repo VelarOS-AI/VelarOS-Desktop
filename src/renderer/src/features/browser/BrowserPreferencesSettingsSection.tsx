@@ -5,8 +5,8 @@ import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Selec
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
 /** 浏览器设置。用内置还是外部浏览器不在这里选：浏览器工作区用内置的，别的工作区用外部的。 */
 export function BrowserPreferencesSettingsSection(): ReactElement {

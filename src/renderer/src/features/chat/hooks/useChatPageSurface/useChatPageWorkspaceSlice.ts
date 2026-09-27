@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 
-import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
+import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 
 export interface UseChatPageWorkspaceSliceParams {
   sessionId: string

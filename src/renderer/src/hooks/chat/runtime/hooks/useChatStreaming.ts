@@ -1,7 +1,7 @@
 import type { ChatStreamSnapshot } from '@velaros/ipc/protocol'
 
-import { useMemoizedFn } from '@hooks/ahooks'
-import { useChatStreamSnapshotRecovery } from '@hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
+import { useMemoizedFn } from '@/hooks/ahooks'
+import { useChatStreamSnapshotRecovery } from '@/hooks/chat/runtime/hooks/useChatStreamSnapshotRecovery'
 
 import type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatStreaming/types'
 import { useChatStreamingEventApplicators } from './useChatStreaming/useChatStreamingEventApplicators'

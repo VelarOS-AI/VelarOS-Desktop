@@ -6,13 +6,13 @@ import { Result } from '@velaros-ai/core/result'
 import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai/ui/conversation'
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
 
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n'
+import { rendererIpc } from '@/ipc'
 import {
   formatWorkspacePathForDisplay,
   resolveWorkspacePath,
-} from '@utils/workspace/workspacePath.utils'
-import { translateAppErrorMessage } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+} from '@/utils/workspace/workspacePath.utils'
 
 const log = Log.tag('chat-message-action-view-model')
 

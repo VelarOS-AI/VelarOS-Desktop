@@ -16,12 +16,12 @@ import {
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { extractSearchTerms } from '@shared/chat/searchText'
-import { WorkspaceSpaceStatusIcon } from '@components/business/workspace'
-import type { ChatSessionListItem } from '@hooks/chat'
+import { WorkspaceSpaceStatusIcon } from '@/components/business/workspace'
+import type { ChatSessionListItem } from '@/hooks/chat'
 import {
   type SidebarSessionSearchGroupView,
   useSidebarSessionSearch,
-} from '@hooks/shell/useSidebarSessionSearch'
+} from '@/hooks/shell/useSidebarSessionSearch'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'

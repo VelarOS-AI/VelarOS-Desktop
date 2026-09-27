@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { VelarHookListSessionsData } from '@velaros/ipc'
+
 import { linkPreviewsToBackgroundPages } from '@main/application/services/BrowserBackgroundPreviews'
 import { findSessionTitle } from '@main/domain/rules/InspectionCatalog'
-import type { VelarHookListSessionsData } from '@velaros/ipc'
 
 /** 一个能手动开关后台页面的浏览器替身，和记下开关的画中画窗口。 */
 function fixture(options: { title?: Nullable<string>; site?: string } = {}) {

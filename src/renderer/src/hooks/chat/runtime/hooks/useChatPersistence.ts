@@ -26,12 +26,12 @@ import { AppError } from '@velaros-ai/core/error'
 import {
   persistChatSessionWorkspacePayloads,
   persistChatSessionWorkspacePayloadsSync,
-} from '@hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
-import { chatStore, type ChatStoreState } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { flushDebugTracePersistenceNow } from '@hooks/debug/debugTracePersistence'
-import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+} from '@/hooks/chat/runtime/ipc/chatPersistenceIpcEffects'
+import { chatStore, type ChatStoreState } from '@/hooks/chat/runtime/models/chatStore'
+import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
+import { flushDebugTracePersistenceNow } from '@/hooks/debug/debugTracePersistence'
+import { useEventListener, useLatest, useMemoizedFn } from '@/hooks/generic'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage, useI18n } from '@/i18n'
 
 import {

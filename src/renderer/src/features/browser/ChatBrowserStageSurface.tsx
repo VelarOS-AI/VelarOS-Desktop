@@ -43,15 +43,15 @@ import {
   BrowserArtifactsWindowFrameName,
   BrowserUserScriptsWindowFrameName,
 } from '@shared/constants/windows'
-import { ChromeBrowserIcon } from '@components/brand'
-import { ChatWindow } from '@components/chat/ChatWindow'
-import { useMemoizedFn } from '@hooks/generic'
-import { OnboardingShowBrowserSideChatEventName } from '@utils/onboarding/onboardingInteractionEvents'
+import { ChromeBrowserIcon } from '@/components/brand'
+import { ChatWindow } from '@/components/chat/ChatWindow'
 import { ChatPopoutWindow } from '@/features/chat/surfaces/ChatPopoutWindow'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
 import { useStageSideChatWidth } from '@/features/chat/surfaces/useStageSideChatWidth'
+import { useMemoizedFn } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
+import { OnboardingShowBrowserSideChatEventName } from '@/utils/onboarding/onboardingInteractionEvents'
 
 import type { ChatBrowserWorkspaceSurfaceModel } from './hooks/useChatBrowserWorkspaceSurface'
 import type { useChatPageChromeState } from './hooks/useChatPageChromeState'

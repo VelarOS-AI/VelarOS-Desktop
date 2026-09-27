@@ -1,6 +1,6 @@
 import type { ExecutionPendingInteractionSnapshot } from '@velaros/ipc/protocol'
 
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 
 /** 点击必须仍指向界面当时展示的卡；查询新卡不能把旧点击升级成新授权。 */
 export function isPendingConfirmationCurrent(

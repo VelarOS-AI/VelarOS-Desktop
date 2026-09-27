@@ -3,7 +3,7 @@
  *
  * 依赖树：
  *   useChatConversationPaneLazyLoad
- *   └─ useMonotonicAsyncRequest (`@hooks/generic`)
+ *   └─ useMonotonicAsyncRequest (`@/hooks/generic`)
  */
 import { useEffect, useState } from 'react'
 
@@ -11,8 +11,8 @@ import { isFunction } from '@velaros-ai/core'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { ChatConversationPane } from '@velaros-ai/ui/conversation'
 
-import { useMonotonicAsyncRequest } from '@hooks/generic'
-import { resolveChatConversationPanePreloadTiming } from '@utils/chat/chatConversationPaneLazyLoad.utils'
+import { useMonotonicAsyncRequest } from '@/hooks/generic'
+import { resolveChatConversationPanePreloadTiming } from '@/utils/chat/chatConversationPaneLazyLoad.utils'
 
 type ChatConversationPaneComponent = typeof ChatConversationPane
 

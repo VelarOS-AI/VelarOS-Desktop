@@ -1,6 +1,6 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { useMemoizedFn } from '@hooks/ahooks'
+import { useMemoizedFn } from '@/hooks/ahooks'
 import { readMessage } from '@/i18n'
 
 interface UseChatExecutionStopParams {

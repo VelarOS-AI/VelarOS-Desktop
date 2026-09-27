@@ -3,11 +3,11 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 
 import { isArray, isObject, isString } from '@velaros-ai/core'
 
-import type { DebugSessionSnapshot } from '@hooks/debug'
-import type { DebugLogPanelRecord } from '@hooks/debug/debugLogBridge'
-import type { DebugModuleId } from '@hooks/debug/debugPanelStore'
-import type { DebugIpcTapEvent } from '@hooks/debug/debugTraceTypes'
-import type { RuntimeInspectionConsoleEntry } from '@utils/debug'
+import type { DebugSessionSnapshot } from '@/hooks/debug'
+import type { DebugLogPanelRecord } from '@/hooks/debug/debugLogBridge'
+import type { DebugModuleId } from '@/hooks/debug/debugPanelStore'
+import type { DebugIpcTapEvent } from '@/hooks/debug/debugTraceTypes'
+import type { RuntimeInspectionConsoleEntry } from '@/utils/debug'
 
 const DebugDownloadPackageSchemaVersion = 4
 const RedactedSecret = '[REDACTED_SECRET]'

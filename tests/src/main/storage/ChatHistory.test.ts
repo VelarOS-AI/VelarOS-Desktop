@@ -4,12 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { HistoryService } from '@main/application/services/HistoryService'
-import { SessionSearchService } from '@main/application/services/SessionSearchService'
-import { ChatFolderRegistryStore } from '@main/application/state/ChatFolderRegistryStore'
-import { ChatPayloadStore } from '@main/application/state/ChatPayloadStore'
-import { ChatStateStore } from '@main/application/state/ChatStateStore'
-import { ChatSessionStateFileName } from '@main/utils/history'
 import {
   branchTimelineKey,
   type ChatPersistedMessageEnvelope,
@@ -18,6 +12,13 @@ import {
   DEFAULT_ACTIVE_BRANCH_ID,
 } from '@velaros/ipc'
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
+
+import { HistoryService } from '@main/application/services/HistoryService'
+import { SessionSearchService } from '@main/application/services/SessionSearchService'
+import { ChatFolderRegistryStore } from '@main/application/state/ChatFolderRegistryStore'
+import { ChatPayloadStore } from '@main/application/state/ChatPayloadStore'
+import { ChatStateStore } from '@main/application/state/ChatStateStore'
+import { ChatSessionStateFileName } from '@main/utils/history'
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-chat-history-'))

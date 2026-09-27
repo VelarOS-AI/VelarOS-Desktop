@@ -7,9 +7,9 @@ import {
   setChatDiskSessionHydrated,
   setChatState,
   useChatStore,
-} from '@hooks/chat/runtime/models/chatStore'
-import { hydrateDebugTraceStoreFromSessions } from '@hooks/debug/debugTraceSessionStore'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
+} from '@/hooks/chat/runtime/models/chatStore'
+import { hydrateDebugTraceStoreFromSessions } from '@/hooks/debug/debugTraceSessionStore'
+import { useMonotonicAsyncRequest } from '@/hooks/generic'
 
 import {
   loadAllSessionsFromDisk,

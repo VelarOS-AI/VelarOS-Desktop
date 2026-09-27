@@ -3,10 +3,10 @@ import type { ProjectRootEntry } from '@velaros/ipc'
 import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 
-import { formatBrowserAddressLabel } from '@utils/workspace/browserAddress.utils'
 import type { MessageKey } from '@/i18n'
+import { formatBrowserAddressLabel } from '@/utils/workspace/browserAddress.utils'
 
-export { normalizeBrowserWorkspaceUrls } from '@utils/workspace/browserAddress.utils'
+export { normalizeBrowserWorkspaceUrls } from '@/utils/workspace/browserAddress.utils'
 
 export type WorkspaceSessionControlVariant = 'default' | 'plain'
 

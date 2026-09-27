@@ -2,6 +2,15 @@ import assert from 'node:assert/strict'
 import { generateKeyPairSync, sign } from 'node:crypto'
 import { test } from 'node:test'
 
+import type {
+  CloudAccountRuntimeResponse,
+  CloudAccountSnapshot,
+  CloudPasswordSession,
+} from '@velaros/ipc'
+
+import { AppError } from '@velaros-ai/core/error'
+
+import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
 import { createSessionAccess } from '@main/application/runtime/SessionAccess'
 import { CloudAccountService } from '@main/application/services/CloudAccountService'
 import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
@@ -12,15 +21,6 @@ import {
 } from '@main/domain/rules/AccountOffline'
 import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
 import type { CloudOfflineRuntimeCache } from '@main/domain/types/AccountTypes'
-import type {
-  CloudAccountRuntimeResponse,
-  CloudAccountSnapshot,
-  CloudPasswordSession,
-} from '@velaros/ipc'
-
-import { AppError } from '@velaros-ai/core/error'
-
-import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
 
 import type { HttpClientApi, JsonRequestOptions } from '../../../../src/main/infrastructure/network/HttpClient'
 

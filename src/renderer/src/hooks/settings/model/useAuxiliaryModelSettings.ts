@@ -5,8 +5,8 @@ import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCat
 import type {
   AuxiliaryModelFeatureToggleItem,
   AuxiliaryModelSettingsCardProps,
-} from '@components/business/model'
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
+} from '@/components/business/model'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useI18n } from '@/i18n'
 
 /** 已配置辅助模型后才开放功能开关。 */

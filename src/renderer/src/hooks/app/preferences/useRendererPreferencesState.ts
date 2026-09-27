@@ -6,8 +6,8 @@ import {
   RENDERER_PREFERENCES_CHANGED_EVENT,
   RENDERER_PREFERENCES_STORAGE_KEY,
   saveRendererPreferences,
-} from '@hooks/app/preferences/rendererPreferences'
-import type { RendererPreferencesUpdater } from '@hooks/app/provider/appConfig.shared'
+} from '@/hooks/app/preferences/rendererPreferences'
+import type { RendererPreferencesUpdater } from '@/hooks/app/provider/appConfig.shared'
 
 interface UseRendererPreferencesStateReturn {
   rendererPreferences: RendererPreferences

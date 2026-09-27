@@ -10,7 +10,7 @@ import {
   useMemoizedFn,
   useMonotonicAsyncRequest,
   useUnmount,
-} from '@hooks/generic'
+} from '@/hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 import {

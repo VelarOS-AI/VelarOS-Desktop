@@ -39,7 +39,7 @@ import type {
   ChatRuntimeState,
   ChatTurnContextSnapshot,
   ChatWorkerThread,
-} from '@hooks/chat/runtime/models/chatTypes'
+} from '@/hooks/chat/runtime/models/chatTypes'
 
 import { projectScriptExecutionBlockForUi } from './scriptExecutionProjection'
 

@@ -4,7 +4,7 @@ import type { DesktopSpaceOverview } from '@velaros/ipc'
 import type { Result } from '@velaros-ai/core/result'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { syncWorkspaceForActiveChatSession } from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+import { syncWorkspaceForActiveChatSession } from '@/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 
 interface DesktopSpaceSyncApi {
   desktop: { getDesktopSpaceOverview: (sessionId: string) => Promise<Result<DesktopSpaceOverview>> }

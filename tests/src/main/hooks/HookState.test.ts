@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test } from 'node:test'
 
+import type { VelarHookEventInput, VelarHookGuideBubbleResult } from '@velaros/ipc'
+
 import { HookBridge } from '@main/adapters/hooks/HookBridge'
 import { VelarHookGuideRelay } from '@main/adapters/hooks/VelarHookGuideRelay'
 import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
-import type { VelarHookEventInput, VelarHookGuideBubbleResult } from '@velaros/ipc'
 
 class Renderer extends EventEmitter {
   private destroyed = false

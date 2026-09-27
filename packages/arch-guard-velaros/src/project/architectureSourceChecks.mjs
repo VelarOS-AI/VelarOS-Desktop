@@ -50,27 +50,14 @@ const RENDERER_ROOT_BARREL_IMPORTS = new Set([
   '@/features',
   '@/hooks',
   '@/pages',
-  '@/shared',
   '@/styles',
   '@/utils',
-  '@business',
-  '@components',
-  '@features',
-  '@hooks',
-  '@pages',
-  '@shared',
-  '@styles',
-  '@utils',
 ])
 const RENDERER_EAGER_IMPLEMENTATION_BARREL_IMPORTS = new Set([
   '@/components/shell',
   '@/features/agentSurface',
   '@/features/onboarding',
   '@/features/shell/contributions',
-  '@components/shell',
-  '@features/agentSurface',
-  '@features/onboarding',
-  '@features/shell/contributions',
 ])
 // 允许保留的非 index 纯重导出文件。
 const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([

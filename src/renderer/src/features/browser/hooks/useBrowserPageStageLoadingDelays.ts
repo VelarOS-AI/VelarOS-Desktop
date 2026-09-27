@@ -15,7 +15,7 @@ import { useCallback, useRef, useState } from 'react'
 import { isPresent } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 
-import { useTimerScope, useUnmount } from '@hooks/generic'
+import { useTimerScope, useUnmount } from '@/hooks/generic'
 
 const BrowserLoadingMinimumMs = 280
 const BrowserLoadingRevealDelayMs = 140

@@ -14,19 +14,19 @@
 import { toNullable, toOptional } from '@velaros-ai/core'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { WorkspaceSessionFlyoutWorkspaceState } from '@components/business/workspace/workspaceSessionControl.shared'
+import type { WorkspaceSessionFlyoutWorkspaceState } from '@/components/business/workspace/workspaceSessionControl.shared'
 import {
   getBrowserWorkspaceLabel,
   getWorkspaceLabel,
-} from '@components/business/workspace/workspaceSessionControl.shared'
+} from '@/components/business/workspace/workspaceSessionControl.shared'
 import {
   getWorkspaceSpaceDescriptor,
   isRootBoundSpace,
   isSiteBoundSpace,
   isUnboundSpace,
-} from '@components/business/workspace/workspaceSpaceDescriptors'
-import { areBrowserSiteUrlsEquivalent } from '@utils/workspace/browserAddress.utils'
+} from '@/components/business/workspace/workspaceSpaceDescriptors'
 import type { MessageKey } from '@/i18n'
+import { areBrowserSiteUrlsEquivalent } from '@/utils/workspace/browserAddress.utils'
 
 type ChatSpaceSwitcherMenuActionKind =
   'system' | 'project-root' | 'browser-site' | 'add-system' | 'add-project' | 'add-browser'

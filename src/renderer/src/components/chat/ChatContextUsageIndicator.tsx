@@ -5,7 +5,7 @@ import { StyleUtils } from '@velaros-ai/ui'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
 
-import { useChatContextUsageIndicatorViewModel } from '@hooks/chat/state/useChatContextUsageIndicatorViewModel'
+import { useChatContextUsageIndicatorViewModel } from '@/hooks/chat/state/useChatContextUsageIndicatorViewModel'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'

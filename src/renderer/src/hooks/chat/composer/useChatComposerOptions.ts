@@ -7,20 +7,20 @@ import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversati
 import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/composer'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { useI18n } from '@/i18n'
+import { useCloudAccount, useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {
   buildAvailableProviderModelOptions,
   getCloudManagedModelSelectionValue,
   getVelarManagedModelUseCase,
   parseCloudManagedModelOptionValue,
   resolveEffectiveProviderModelSelection,
-} from '@utils/model/modelOptions.utils'
+} from '@/utils/model/modelOptions.utils'
 import {
   getProviderValidationRevision,
   subscribeProviderValidation,
-} from '@utils/model/providerValidation.utils'
-import { useI18n } from '@/i18n'
-import { useCloudAccount, useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
+} from '@/utils/model/providerValidation.utils'
 
 import { useChatProviderModelCatalog } from './useChatProviderModelCatalog'
 

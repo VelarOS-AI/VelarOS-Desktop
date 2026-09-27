@@ -1,6 +1,6 @@
-import { useAppConfig, useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@hooks/chat/config/useChatConfig'
-import { useChat } from '@hooks/chat/runtime/hooks/useChat'
+import { useAppConfig, useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
+import { useChat } from '@/hooks/chat/runtime/hooks/useChat'
 import { useI18n } from '@/i18n'
 
 import { agentSurfaceWorkspaceRefreshKey } from '../models/agentSurfaceWorkspaceRefreshKey'

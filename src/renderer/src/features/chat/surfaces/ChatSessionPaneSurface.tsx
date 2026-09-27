@@ -34,13 +34,13 @@ import {
 import { type ChatComposerControl, ChatSurfaceComposer } from '@velaros-ai/ui/conversation/composer'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { WorkspaceSessionControlProps } from '@components/business/workspace/workspaceSessionControl.shared'
-import { ChatContextUsageIndicator } from '@components/chat/ChatContextUsageIndicator'
-import { createLiveChatToolRenderCapabilities } from '@hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
+import type { WorkspaceSessionControlProps } from '@/components/business/workspace/workspaceSessionControl.shared'
+import { ChatContextUsageIndicator } from '@/components/chat/ChatContextUsageIndicator'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
+import { createLiveChatToolRenderCapabilities } from '@/hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
 import { useThinkingTranslationAvailable } from '@/runtime/conversation/desktopConversationBlockHooks'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 

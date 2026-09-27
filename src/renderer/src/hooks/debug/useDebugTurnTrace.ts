@@ -4,9 +4,9 @@ import type { ChatDebugTracePage, ChatDebugTraceRequest } from '@velaros/ipc'
 import { isNotNull } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { useTimerScope } from '@hooks/generic'
-import { debugTraceRefreshCursor, mergeDebugTracePage } from '@utils/debug/debugTurns'
+import { useTimerScope } from '@/hooks/generic'
 import { rendererIpc } from '@/ipc'
+import { debugTraceRefreshCursor, mergeDebugTracePage } from '@/utils/debug/debugTurns'
 
 /** 运行推进时两次增量重读至少隔多久，毫秒：流事件一秒几十个，不能每个都读一遍追踪。 */
 const RefreshIntervalMs = 1_500

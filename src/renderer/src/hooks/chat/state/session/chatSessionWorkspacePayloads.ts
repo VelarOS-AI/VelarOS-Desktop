@@ -9,7 +9,7 @@ import type {
 import { isBlank, isPresent } from '@velaros-ai/core'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
-import { serializeToolResult } from '@utils/chat/toolResultSerialization.utils'
+import { serializeToolResult } from '@/utils/chat/toolResultSerialization.utils'
 
 import type { ChatMessage, ChatSession, ChatTraceEvent } from '../../runtime/models/chatTypes'
 

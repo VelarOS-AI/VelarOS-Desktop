@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 import type { ChatStreamSnapshot } from '@velaros/ipc/protocol'
 
-import { useMemoizedFn } from '@hooks/ahooks'
+import { useMemoizedFn } from '@/hooks/ahooks'
 import {
   shouldDropLateStreamInput,
   shouldRecoverStreamSnapshot,
-} from '@hooks/chat/runtime/models/chatStreamingEventModel'
+} from '@/hooks/chat/runtime/models/chatStreamingEventModel'
 import {
   getChatStreamConsumer,
   getChatStreamIngressOrder,
@@ -13,7 +13,7 @@ import {
   publishChatStreamProjectionCheckpoint,
   updateChatStreamScopeSession,
   wasChatStreamUserAborted,
-} from '@hooks/chat/runtime/models/chatStreamingStore'
+} from '@/hooks/chat/runtime/models/chatStreamingStore'
 
 import { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 import type { ChatStreamProjectionCheckpoint } from '../../models/ChatStreamProjectionCheckpoint'

@@ -7,7 +7,7 @@ import {
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { ChromeBrowserIcon } from '@components/brand'
+import { ChromeBrowserIcon } from '@/components/brand'
 
 interface WorkspaceSpaceStatusIconProps {
   space: WorkspaceSpaceKind

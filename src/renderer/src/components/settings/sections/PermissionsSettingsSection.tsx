@@ -8,7 +8,7 @@ import {
   SettingsStatus,
 } from '@velaros-ai/ui/product/layout/Settings'
 
-import { usePermissionSettings } from '@hooks/settings/usePermissionSettings'
+import { usePermissionSettings } from '@/hooks/settings/usePermissionSettings'
 
 /**
  * 已授权是**状态**，不是动作。

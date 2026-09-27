@@ -1,6 +1,6 @@
 import type { ContextUsageEstimate } from '@velaros/ipc/protocol'
 
-import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatRuntimeContextUsageEstimate } from '@/hooks/chat/runtime/models/chatTypes'
 
 type ChatContextUsageTone = 'safe' | 'warning' | 'danger'
 

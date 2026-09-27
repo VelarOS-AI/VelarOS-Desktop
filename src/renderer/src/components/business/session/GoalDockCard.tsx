@@ -5,7 +5,7 @@ import type { ReactElement } from 'react'
 import { InteractionSuggestionCard } from '@velaros-ai/ui'
 import type { ConversationCardContent } from '@velaros-ai/ui/conversation/render-slots'
 
-import { ActionCardIconButton } from '@components/business/chat'
+import { ActionCardIconButton } from '@/components/business/chat'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/business/session/GoalDockCard.module.css'

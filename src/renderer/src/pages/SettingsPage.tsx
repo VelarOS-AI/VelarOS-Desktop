@@ -13,19 +13,19 @@ import {
   PermissionsSettingsSection,
   PreferencesSettingsSection,
   SettingsTabsFrame,
-} from '@components/settings'
-import { RenderErrorBoundary, renderErrorSelfHealPort } from '@components/shell/RenderErrorBoundary'
+} from '@/components/settings'
+import { RenderErrorBoundary, renderErrorSelfHealPort } from '@/components/shell/RenderErrorBoundary'
+import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
+import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
 import {
   type SettingsFocusTarget,
   type SettingsTab,
   useSettingsPageModel,
-} from '@hooks/settings/useSettingsPageModel'
-import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
-import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
+} from '@/hooks/settings/useSettingsPageModel'
 import { useI18n } from '@/i18n'
 import { SettingsTabRouteDefinitions } from '@/pages/registry/settingsRouteContract'
 
-export type { SettingsFocusTarget, SettingsTab } from '@hooks/settings/useSettingsPageModel'
+export type { SettingsFocusTarget, SettingsTab } from '@/hooks/settings/useSettingsPageModel'
 
 function renderSettingsTab(
   tab: SettingsTab,

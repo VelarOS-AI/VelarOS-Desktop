@@ -1,12 +1,12 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
-import { requestScrollIntoView } from '@utils/dom/scroll.utils'
 import {
   DefaultSettingsTab,
   getSettingsTabForFocusTarget,
   type SettingsFocusTarget,
   type SettingsTab,
 } from '@/pages/registry/settingsRouteContract'
+import { requestScrollIntoView } from '@/utils/dom/scroll.utils'
 
 interface UseSettingsPageModelInput {
   requestedTab?: SettingsTab

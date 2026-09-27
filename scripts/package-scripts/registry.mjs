@@ -260,7 +260,8 @@ const ROOT_SCRIPT_METADATA = {
   'check:typecheck-partitions': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
-    summary: '验证本地、PR 与 CI 分区选择及增量缓存契约，禁止整仓单 Program 类型检查。',
+    summary:
+      '验证类型检查分区与各自的增量缓存、根 tsconfig 的 references 与源码别名，禁止整仓单 Program 类型检查。',
   },
   'check:chat-stream-recovery': {
     category: CATEGORY_LABELS.quality,

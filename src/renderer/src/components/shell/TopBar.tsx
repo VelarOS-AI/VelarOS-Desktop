@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 
 import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 
-import { useWindowDragRegion } from '@hooks/ui/useWindowDragRegion'
+import { useWindowDragRegion } from '@/hooks/ui/useWindowDragRegion'
 
 import styles from '@/styles/components/shell/TopBar.module.css'
 

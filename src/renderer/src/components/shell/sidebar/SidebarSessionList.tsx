@@ -39,17 +39,17 @@ import {
 
 import { WorkspaceSpaces } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { getWorkspaceSpaceDescriptor } from '@components/business/workspace/workspaceSpaceDescriptors'
-import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
-import type { ChatSessionListItem } from '@hooks/chat'
-import { useTimerScope } from '@hooks/generic'
-import { useSidebarSessionBackgroundTasks } from '@hooks/shell/useSidebarSessionBackgroundTasks'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
+import type { ChatSessionListItem } from '@/hooks/chat'
+import { useTimerScope } from '@/hooks/generic'
+import { useSidebarSessionBackgroundTasks } from '@/hooks/shell/useSidebarSessionBackgroundTasks'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import {
   dispatchOnboardingSidebarDemoFolderArchived,
   OnboardingCloseSidebarSessionSearchEventName,
   readOnboardingSidebarDemoFolderId,
-} from '@utils/onboarding/onboardingInteractionEvents'
+} from '@/utils/onboarding/onboardingInteractionEvents'
 
 import { resolveSidebarFolderAddMenuPosition } from './sidebarFolderAddMenuPosition.pure'
 import {

@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test, type TestContext } from 'node:test'
 
-import { HookBridge } from '@main/adapters/hooks/HookBridge'
-import { type PeerCoordinationOptions,PeerCoordinationService } from '@main/adapters/hooks/PeerCoordinationService'
 import type { VelarHookSessionFolderSummary } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
+
+import { HookBridge } from '@main/adapters/hooks/HookBridge'
+import { type PeerCoordinationOptions,PeerCoordinationService } from '@main/adapters/hooks/PeerCoordinationService'
 
 function fixture(t: TestContext, ready = true) {
   let active = true

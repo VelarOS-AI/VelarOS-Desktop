@@ -5,14 +5,14 @@ import { Log, toOptional } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
 import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
-import { updateChatSession, useChatStore } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatRuntimeState, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { updateChatSession, useChatStore } from '@/hooks/chat/runtime/models/chatStore'
+import type { ChatRuntimeState, ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import {
   buildNextStepSuggestionCacheKey,
   createNextStepSuggestionCache,
   resolveNextStepSuggestionCache,
-} from '@hooks/chat/state/session/chatSessionSuggestionCache.pure'
+} from '@/hooks/chat/state/session/chatSessionSuggestionCache.pure'
 import { rendererIpc } from '@/ipc'
 
 import { clearChatSuggestionItems } from './chatSuggestionState.pure'

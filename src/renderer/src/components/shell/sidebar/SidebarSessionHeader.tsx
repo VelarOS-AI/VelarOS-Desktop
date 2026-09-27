@@ -6,8 +6,8 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 
-import { dispatchOnboardingSidebarDemoFolderCreated } from '@utils/onboarding/onboardingInteractionEvents'
 import { useI18n } from '@/i18n'
+import { dispatchOnboardingSidebarDemoFolderCreated } from '@/utils/onboarding/onboardingInteractionEvents'
 
 import {
   getSidebarSessionKeyboardItemId,

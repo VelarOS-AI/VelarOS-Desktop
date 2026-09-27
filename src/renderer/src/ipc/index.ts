@@ -17,7 +17,7 @@ import {
 import { isArray, isPresent, isString, toOptional } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 
-import { installDebugIpcInvokeTap } from '@hooks/debug/debugIpcTap'
+import { installDebugIpcInvokeTap } from '@/hooks/debug/debugIpcTap'
 
 const rendererGlobalWindow = (globalThis as { window?: Partial<Window> }).window
 

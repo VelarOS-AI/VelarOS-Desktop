@@ -7,37 +7,37 @@ import { Result } from '@velaros-ai/core/result'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { getWorkspaceLabel } from '@components/business/workspace/workspaceSessionControl.shared'
+import { getWorkspaceLabel } from '@/components/business/workspace/workspaceSessionControl.shared'
 import {
   getWorkspaceSpaceBinding,
   getWorkspaceSpaceDescriptor,
   isRootBoundSpace,
   isSiteBoundSpace,
   isUnboundSpace,
-} from '@components/business/workspace/workspaceSpaceDescriptors'
-import { queuedComposerDraftStore } from '@hooks/chat/composer/QueuedComposerDraftStore'
-import { normalizeManualSessionTitle } from '@hooks/chat/runtime/hooks/useChat/pure'
-import { deletePersistedChatSession } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
-import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import { chatSessionLifecycleOperations } from '@hooks/chat/runtime/models/chatSessionLifecycleOperations'
-import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
-import { chatStore, getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatSession, ChatState } from '@hooks/chat/runtime/models/chatTypes'
-import { saveFolderRegistryToDiskSync } from '@hooks/chat/state/session/chatSessionDiskIO'
+} from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { queuedComposerDraftStore } from '@/hooks/chat/composer/QueuedComposerDraftStore'
+import { normalizeManualSessionTitle } from '@/hooks/chat/runtime/hooks/useChat/pure'
+import { deletePersistedChatSession } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { chatSessionLifecycleOperations } from '@/hooks/chat/runtime/models/chatSessionLifecycleOperations'
+import { isWorkspaceSessionRenameAllowed } from '@/hooks/chat/runtime/models/chatSessionRenamePolicy'
+import { chatStore, getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStore'
+import type { ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
+import { saveFolderRegistryToDiskSync } from '@/hooks/chat/state/session/chatSessionDiskIO'
 import {
   syncBrowserWorkspaceForSelectedWorkspaceContext,
   syncSelectedWorkspaceContextForSpace,
   syncSystemWorkspaceForSelectedWorkspaceContext,
   syncWorkspaceRootForSelectedWorkspaceContext,
-} from '@hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
+} from '@/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import {
   clearPersistedSessionWorkspace,
   loadPersistedSessionWorkspace,
   persistSessionWorkspace,
-} from '@hooks/workspace/sessionWorkspacePersistence'
-import { normalizeBrowserDisplayUrl } from '@utils/workspace/browserAddress.utils'
+} from '@/hooks/workspace/sessionWorkspacePersistence'
 import { readMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
+import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.utils'
 
 import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionState'
 import {

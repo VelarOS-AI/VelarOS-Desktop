@@ -19,9 +19,9 @@ import { useLocation } from 'react-router-dom'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useTimerScope } from '@hooks/generic'
 import { CloudSignInDialog } from '@/components/shell/sidebar/CloudSignInDialog'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { useTimerScope } from '@/hooks/generic'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {

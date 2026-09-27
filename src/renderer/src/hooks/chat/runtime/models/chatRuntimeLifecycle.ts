@@ -1,4 +1,4 @@
-import type { ChatRunStatus, ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatRunStatus, ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 
 export const ACTIVE_CHAT_RUN_STATUSES: ReadonlySet<ChatRunStatus> = new Set([
   'running',

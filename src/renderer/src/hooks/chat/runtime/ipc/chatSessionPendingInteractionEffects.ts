@@ -6,13 +6,13 @@ import type {
 import { Log,toNullable } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
+import { rendererIpc } from '@/ipc'
 import {
   applyRestoredPendingInteraction,
   clearRestoredPendingInteraction,
   expireStalePendingInteractions,
   sessionNeedsPendingInteractionReconcile,
-} from '@utils/chat/chatSessionPendingInteraction.utils'
-import { rendererIpc } from '@/ipc'
+} from '@/utils/chat/chatSessionPendingInteraction.utils'
 
 import type { ChatSession } from '../models/chatTypes'
 

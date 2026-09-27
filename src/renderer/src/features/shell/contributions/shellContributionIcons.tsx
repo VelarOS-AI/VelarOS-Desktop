@@ -16,7 +16,7 @@ import {
 import type { ReactElement } from 'react'
 
 import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
-import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
+import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
 
 import { FallbackShellContributionIconId } from './shellContributionRegistry'
 

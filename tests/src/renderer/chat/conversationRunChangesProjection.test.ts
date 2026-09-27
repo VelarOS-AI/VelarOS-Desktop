@@ -7,16 +7,16 @@ import {
   type ConversationRunFileChange,
 } from '@shared/conversation/ConversationRunChanges'
 import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
-import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
-import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
-import {
-  buildMessageFileChangeSummaryModel,
-  buildRunChangePreview,
-} from '@utils/chat/messageFileChangeSummary.utils'
+import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
+import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 import {
   conversationMessageRunChanges,
   projectProductConversationMessageForUi,
 } from '@/runtime/conversation/projectProductConversationForUi'
+import {
+  buildMessageFileChangeSummaryModel,
+  buildRunChangePreview,
+} from '@/utils/chat/messageFileChangeSummary.utils'
 
 const Labels = { binary: 'Binary file changed', patchOmitted: 'Too large' }
 

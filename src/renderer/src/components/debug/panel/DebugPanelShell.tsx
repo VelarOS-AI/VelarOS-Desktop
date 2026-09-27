@@ -5,7 +5,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactElement, Re
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 
-import { getDebugPanelWidthCssValue } from '@hooks/debug/debugPanelStore'
+import { getDebugPanelWidthCssValue } from '@/hooks/debug/debugPanelStore'
 import { useI18n } from '@/i18n'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'

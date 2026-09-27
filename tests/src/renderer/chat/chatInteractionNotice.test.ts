@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { ConversationInteractionNotice } from '@shared/conversation/ConversationInteraction'
-import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
-import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
-import { expireStalePendingInteractions } from '@utils/chat/chatSessionPendingInteraction.utils'
+import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
+import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
+import { expireStalePendingInteractions } from '@/utils/chat/chatSessionPendingInteraction.utils'
 
 const notice = (payload: unknown) => ({
   type: 'notice' as const,

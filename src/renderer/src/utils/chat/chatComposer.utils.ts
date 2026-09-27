@@ -9,7 +9,7 @@ import { isBlank, isEmpty, isPresent, optionalWhen, truncate } from '@velaros-ai
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'
 
-import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatComposerSubmission } from '@/hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n'
 
 import {

@@ -10,11 +10,7 @@ import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { ChatWindow } from '@components/chat/ChatWindow'
-import { readLocalAttachmentFile } from '@hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
-import { useLatest, useMemoizedFn } from '@hooks/generic'
-import { attachBrowserScreenshotToCurrentComposer } from '@utils/chat/browserScreenshotComposerAttachment.utils'
-import { findWorkspaceRootForPath } from '@utils/workspace/workspacePath.utils'
+import { ChatWindow } from '@/components/chat/ChatWindow'
 import {
   resolveBrowserLinkWorkspaceAction,
   shouldOpenBrowserSideChatInitially,
@@ -28,7 +24,11 @@ import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
+import { readLocalAttachmentFile } from '@/hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
+import { useLatest, useMemoizedFn } from '@/hooks/generic'
 import { rendererIpc } from '@/ipc'
+import { attachBrowserScreenshotToCurrentComposer } from '@/utils/chat/browserScreenshotComposerAttachment.utils'
+import { findWorkspaceRootForPath } from '@/utils/workspace/workspacePath.utils'
 
 const LazyChatBrowserStageEntryPoint = lazy(async () =>
   import('@/features/browser/ChatBrowserStageEntryPoint').then((module) => ({

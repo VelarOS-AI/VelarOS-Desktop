@@ -9,7 +9,7 @@ import { Result } from '@velaros-ai/core/result'
 import type { BrowserPagePreviewFrame, BrowserPagePreviewPointerEvent } from '@velaros-ai/velaros/browser/contracts'
 import { BrowserFallbackVirtualPointer } from '@velaros-ai/velaros/browser/contracts'
 
-import { useTimerScope } from '@hooks/generic'
+import { useTimerScope } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 

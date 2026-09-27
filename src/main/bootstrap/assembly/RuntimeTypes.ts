@@ -1,8 +1,8 @@
+import type { AgentModelResolverApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
+
 import type { VelarHookGuideRelayApi } from '@main/adapters/hooks/VelarHookGuideRelay'
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import type { WorkspaceRootServiceApi } from '@main/application/services/WorkspaceRootService'
-
-import type { AgentModelResolverApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
 
 import type { HookBridgeApi } from '../../adapters/hooks/HookBridge'
 import type { VelarHookCommandGatewayApi } from '../../adapters/hooks/VelarHookCommandGateway'

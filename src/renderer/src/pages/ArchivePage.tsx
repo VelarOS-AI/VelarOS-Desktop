@@ -26,16 +26,16 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
 import {
   getWorkspaceSpaceBinding,
   isRootBoundSpace,
-} from '@components/business/workspace/workspaceSpaceDescriptors'
-import { WorkspaceSpaceIcon } from '@components/business/workspace/WorkspaceSpaceIcon'
-import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
-import type { ChatSessionListItem } from '@hooks/chat/runtime/hooks/useChat/chatContext'
-import type { SidebarFolderGroup } from '@hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+} from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
+import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
+import type { ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/chatContext'
+import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import {
   dispatchOnboardingSidebarDemoFolderRestored,
   readOnboardingSidebarDemoFolderId,
-} from '@utils/onboarding/onboardingInteractionEvents'
+} from '@/utils/onboarding/onboardingInteractionEvents'
 
 import styles from './ArchivePage.module.css'
 

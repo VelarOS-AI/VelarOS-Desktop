@@ -1,7 +1,7 @@
 import { Log } from '@velaros-ai/core'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 
-import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@hooks/generic'
+import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@/hooks/generic'
 
 const log = Log.tag('workspace-session-root-switcher')
 

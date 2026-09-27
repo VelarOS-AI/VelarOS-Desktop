@@ -7,13 +7,13 @@ import {
   getDesktopModelProviderPreset,
   getDesktopVisibleProviderModels,
 } from '@shared/model/DesktopModelCatalog'
-import { setChatState } from '@hooks/chat/runtime/models/chatStore'
+import { setChatState } from '@/hooks/chat/runtime/models/chatStore'
+import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {
   getCloudManagedModelSelectionValue,
   getVelarManagedModelUseCase,
   parseCloudManagedModelOptionValue,
-} from '@utils/model/modelOptions.utils'
-import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
+} from '@/utils/model/modelOptions.utils'
 
 export function useChatSupportedModelsGateEffect(params: {
   chatProvider: ChatProviderId

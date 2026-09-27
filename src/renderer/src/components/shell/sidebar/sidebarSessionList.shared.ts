@@ -3,11 +3,11 @@ import type { DragEvent } from 'react'
 import { isBlank } from '@velaros-ai/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { ChatSessionListItem } from '@hooks/chat'
-import type { SidebarFolderGroup } from '@hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
-import { isWorkspaceSessionRenameAllowed } from '@hooks/chat/runtime/models/chatSessionRenamePolicy'
-import type { SidebarFolderMemberMoveRequest } from '@hooks/chat/state/session/chatSessionState'
 import type { PageDefinition, PageId } from '@/config/pages.config'
+import type { ChatSessionListItem } from '@/hooks/chat'
+import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
+import { isWorkspaceSessionRenameAllowed } from '@/hooks/chat/runtime/models/chatSessionRenamePolicy'
+import type { SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/chatSessionState'
 
 interface SidebarSessionTitleLabels {
   chat: string

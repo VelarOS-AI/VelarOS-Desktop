@@ -7,20 +7,20 @@ import type {
 
 import { isNumber, Log } from '@velaros-ai/core'
 
-import { useMemoizedFn } from '@hooks/ahooks'
-import { useStreamListener } from '@hooks/chat/runtime/hooks/useStreamListener'
+import { useMemoizedFn } from '@/hooks/ahooks'
+import { useStreamListener } from '@/hooks/chat/runtime/hooks/useStreamListener'
 import {
   isTerminalStreamEvent,
   shouldDropLateStreamInput,
   shouldRecoverStoppedSessionForStreamEvent,
   shouldRecoverStreamingAfterDisconnect,
-} from '@hooks/chat/runtime/models/chatStreamingEventModel'
+} from '@/hooks/chat/runtime/models/chatStreamingEventModel'
 import {
   getChatStreamConsumer,
   getChatStreamIngressOrder,
   getChatStreamProjectionCheckpoint,
   publishChatStreamProjectionCheckpoint,
-} from '@hooks/chat/runtime/models/chatStreamingStore'
+} from '@/hooks/chat/runtime/models/chatStreamingStore'
 import { rendererIpc } from '@/ipc'
 
 import { chatStore } from '../../models/chatStore'

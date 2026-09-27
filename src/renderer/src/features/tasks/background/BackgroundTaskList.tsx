@@ -6,7 +6,7 @@ import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
-import { useInterval } from '@hooks/generic'
+import { useInterval } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 
 import {

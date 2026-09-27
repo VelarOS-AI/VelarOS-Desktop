@@ -22,11 +22,11 @@ import {
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { BrowserNavigationHistoryEntry, BrowserNavigationHistoryRestore } from '@velaros-ai/velaros/browser/contracts'
 
-import { createLocalStorageJsonStore } from '@utils/storage'
+import { createLocalStorageJsonStore } from '@/utils/storage'
 import {
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
-} from '@utils/workspace/browserAddress.utils'
+} from '@/utils/workspace/browserAddress.utils'
 
 const log = Log.tag('session-workspace-persistence')
 

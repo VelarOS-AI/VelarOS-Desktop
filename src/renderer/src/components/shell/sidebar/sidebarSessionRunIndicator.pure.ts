@@ -1,7 +1,7 @@
 import { isFiniteNumber } from '@velaros-ai/core'
 
-import type { ChatSessionInteractionState } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSessionInteractionState } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
+import type { ChatRunStatus } from '@/hooks/chat/runtime/models/chatTypes'
 
 export type SidebarSessionRunIndicatorTone = 'running' | 'blocked' | 'completed' | 'failed'
 

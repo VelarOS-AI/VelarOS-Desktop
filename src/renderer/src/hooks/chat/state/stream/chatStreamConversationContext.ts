@@ -1,7 +1,7 @@
 import { isPlainObject, isString } from '@velaros-ai/core'
 
 import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
-import type { ChatSession, ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ChatSession, ChatTurnContextSnapshot } from '@/hooks/chat'
 
 /** 校验有限大小的只读调试信封，缺失计量必须为 null。 */
 function isConversationRequest(value: unknown): value is ConversationRequestProjection {

@@ -6,7 +6,7 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import { estimateSessionCost } from '@velaros-ai/ui/conversation'
 
 import { BuiltInDesktopModelProviderPresets } from '@shared/model/DesktopModelCatalog'
-import type { ChatTurnContextSnapshot } from '@hooks/chat'
+import type { ChatTurnContextSnapshot } from '@/hooks/chat'
 import {
   projectConversationTurnContextForUi,
   projectModelChatProviderId,

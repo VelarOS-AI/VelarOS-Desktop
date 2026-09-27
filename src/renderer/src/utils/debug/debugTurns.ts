@@ -2,7 +2,7 @@ import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
 import { isEmpty, isNull } from '@velaros-ai/core'
 
-import type { ChatTraceTone } from '@utils/chat/chatTrace.utils'
+import type { ChatTraceTone } from '@/utils/chat/chatTrace.utils'
 
 /** 面板里最多留多少个回合（最近的）：长会话增量接上来时照这个数截掉最早的，只记个数。 */
 const DebugTurnLimit = 200

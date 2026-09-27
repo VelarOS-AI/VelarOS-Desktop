@@ -2,9 +2,9 @@ import type { ReactElement } from 'react'
 
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 
-import type { ChatRuntimeContextUsageEstimate } from '@hooks/chat'
-import { formatExactNumber } from '@utils/format/numberFormat.utils'
+import type { ChatRuntimeContextUsageEstimate } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
+import { formatExactNumber } from '@/utils/format/numberFormat.utils'
 
 import { DebugJsonBlock } from './DebugJsonBlock'
 

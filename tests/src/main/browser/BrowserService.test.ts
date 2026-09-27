@@ -4,10 +4,6 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
-import {
-  type BrowserRuntimeCallbacks,
-  BrowserService,
-} from '@main/application/services/BrowserService'
 import type { DesktopBrowserPageCaptureFreezeEvent } from '@velaros/ipc'
 import type { WebContents } from 'electron'
 
@@ -20,6 +16,11 @@ import type {
   BrowserUserScriptLastRun,
 } from '@velaros-ai/velaros/browser/contracts'
 import { ExternalBrowserUnavailableReason } from '@velaros-ai/velaros/browser/contracts'
+
+import {
+  type BrowserRuntimeCallbacks,
+  BrowserService,
+} from '@main/application/services/BrowserService'
 
 type RuntimeMethod = keyof ElectronBrowserRuntimeApi
 

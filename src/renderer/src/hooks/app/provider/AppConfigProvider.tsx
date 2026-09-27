@@ -1,13 +1,13 @@
 import React, { useCallback } from 'react'
 
-import { useRendererPreferencesState } from '@hooks/app/preferences/useRendererPreferencesState'
+import { useRendererPreferencesState } from '@/hooks/app/preferences/useRendererPreferencesState'
 import type {
   AppConfigContextValue,
   RendererPreferencesContextValue,
-} from '@hooks/app/provider/appContext.shared'
-import { useAppConfigActions } from '@hooks/app/provider/useAppConfigActions'
-import { useAppConfigState } from '@hooks/app/provider/useAppConfigState'
-import { usePrimaryColorTheme } from '@hooks/style/usePrimaryColorTheme'
+} from '@/hooks/app/provider/appContext.shared'
+import { useAppConfigActions } from '@/hooks/app/provider/useAppConfigActions'
+import { useAppConfigState } from '@/hooks/app/provider/useAppConfigState'
+import { usePrimaryColorTheme } from '@/hooks/style/usePrimaryColorTheme'
 
 import {
   AppConfigContext,

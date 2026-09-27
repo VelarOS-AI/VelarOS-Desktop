@@ -4,7 +4,7 @@ import { basename, resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'electron-vite'
-import type { AliasOptions, Plugin } from 'vite'
+import type { Plugin } from 'vite'
 
 import {
   isLinkedPackageDistPath,
@@ -12,6 +12,7 @@ import {
 } from './scripts/build/linkedWorkspacePackages.mjs'
 import mainBundledPlatformPackages from './scripts/build/mainBundledPlatformPackages.json'
 import mainExternalEsmPlatformPackages from './scripts/build/mainExternalEsmPlatformPackages.json'
+import { readSourceAliases, toViteAliases } from './scripts/build/sourceAliases.mjs'
 import { GeneratedDirectories } from './scripts/generatedPaths.mjs'
 
 function isEnabledEnv(value: string | undefined): boolean {
@@ -217,32 +218,9 @@ export function moveStylesheetFirst(html: string, fileName: string): string {
   return `${withoutTarget.slice(0, first.index)}${target[0]}\n${indent}${withoutTarget.slice(first.index)}`
 }
 
-function createRendererResolveAliases(): AliasOptions {
-  return [
-    {
-      find: /^@business$/,
-      replacement: resolve('src/renderer/src/components/business/index.ts'),
-    },
-    {
-      find: /^@business\/(.+)$/,
-      replacement: resolve('src/renderer/src/components/business/$1'),
-    },
-    {
-      find: /^@business-styles\/(.+)$/,
-      replacement: resolve('src/renderer/src/styles/components/business/$1'),
-    },
-    { find: '@components', replacement: resolve('src/renderer/src/components') },
-    { find: '@utils', replacement: resolve('src/renderer/src/utils') },
-    { find: '@hooks', replacement: resolve('src/renderer/src/hooks') },
-    { find: '@features', replacement: resolve('src/renderer/src/features') },
-    { find: '@pages', replacement: resolve('src/renderer/src/pages') },
-    { find: '@styles', replacement: resolve('src/renderer/src/styles') },
-    { find: '@', replacement: resolve('src/renderer/src') },
-    { find: '@shared', replacement: resolve('src/shared') },
-    { find: /^@velaros\/ipc$/, replacement: resolve('packages/ipc/src/index.ts') },
-    { find: /^@velaros\/ipc\/(.+)$/, replacement: resolve('packages/ipc/src/$1') },
-  ]
-}
+// 别名只在 tsconfig 的 paths 里定义：主进程与 preload 用 tsconfig.node.json 那份，渲染进程用 tsconfig.web.json 那份。
+const NodeSourceAliases = toViteAliases(readSourceAliases('tsconfig.node.json'))
+const WebSourceAliases = toViteAliases(readSourceAliases('tsconfig.web.json'))
 
 /** 开发态 CSS Modules 类名写成 `文件名__类名`，在 Elements 面板里能直接对上源码。 */
 function createDevScopedName(localName: string, filename: string): string {
@@ -305,11 +283,7 @@ export default defineConfig(({ mode }) => {
       },
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
-        alias: {
-          '@velaros/ipc': resolve('packages/ipc/src'),
-          '@main': resolve('src/main'),
-          '@shared': resolve('src/shared'),
-        },
+        alias: NodeSourceAliases,
       },
     },
     preload: {
@@ -336,10 +310,7 @@ export default defineConfig(({ mode }) => {
       },
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
-        alias: {
-          '@velaros/ipc': resolve('packages/ipc/src'),
-          '@shared': resolve('src/shared'),
-        },
+        alias: NodeSourceAliases,
       },
     },
     renderer: {
@@ -394,7 +365,7 @@ export default defineConfig(({ mode }) => {
       },
       resolve: {
         extensions: ['.ts', '.tsx', '.mts', '.js', '.mjs', '.json'],
-        alias: createRendererResolveAliases(),
+        alias: WebSourceAliases,
         // 链接进来的 UI 包也必须复用宿主的单一 React runtime，避免跨仓 node_modules 产生双实例。
         dedupe: ['react', 'react-dom'],
       },

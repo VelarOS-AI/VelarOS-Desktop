@@ -9,17 +9,17 @@ import {
   classifyChatStreamStateKind,
 } from '@velaros-ai/ui/conversation'
 
-import { getChatState } from '@hooks/chat/runtime/models/chatStore'
+import { getChatState } from '@/hooks/chat/runtime/models/chatStore'
 import {
   chatStreamingStore,
   getChatStreamProjectionCheckpoint,
   publishChatStreamProjectionCheckpoint,
-} from '@hooks/chat/runtime/models/chatStreamingStore'
+} from '@/hooks/chat/runtime/models/chatStreamingStore'
 import {
   ChatStreamRevealLedger,
   type ChatStreamShownText,
-} from '@hooks/chat/runtime/models/ChatStreamRevealLedger'
-import { conversationNoticeText } from '@hooks/chat/state/stream/chatStreamConversationState'
+} from '@/hooks/chat/runtime/models/ChatStreamRevealLedger'
+import { conversationNoticeText } from '@/hooks/chat/state/stream/chatStreamConversationState'
 
 import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
 

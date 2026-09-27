@@ -9,7 +9,7 @@ import {
   AppShellRenderFailureResult,
   RenderErrorBoundary,
   renderErrorSelfHealPort,
-} from '@components/shell/RenderErrorBoundary'
+} from '@/components/shell/RenderErrorBoundary'
 import { DesktopBrowserProductRuntimeProvider } from '@/features/browser/runtime/DesktopBrowserProductRuntimeProvider'
 import { I18nProvider, StaticI18nProvider } from '@/i18n/provider'
 

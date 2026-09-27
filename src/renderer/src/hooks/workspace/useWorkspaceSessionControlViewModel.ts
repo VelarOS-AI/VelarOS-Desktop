@@ -11,10 +11,10 @@ import {
   sortProjectRoots,
   type WorkspaceSessionControlProps,
   type WorkspaceSessionFlyoutWorkspaceState,
-} from '@components/business/workspace/workspaceSessionControl.shared'
-import { isUnboundSpace } from '@components/business/workspace/workspaceSpaceDescriptors'
-import { useSessionWorkspace } from '@hooks/workspace/useSessionWorkspace'
-import { useWorkspaceSessionRootSwitcher } from '@hooks/workspace/useWorkspaceSessionRootSwitcher'
+} from '@/components/business/workspace/workspaceSessionControl.shared'
+import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
+import { useWorkspaceSessionRootSwitcher } from '@/hooks/workspace/useWorkspaceSessionRootSwitcher'
 import { useI18n } from '@/i18n'
 
 interface UseWorkspaceSessionControlViewModelOptions {

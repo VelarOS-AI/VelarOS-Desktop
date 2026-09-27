@@ -7,7 +7,7 @@ import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import { useMessageFileChangeSummaryViewModel } from '@hooks/chat/messages/useMessageFileChangeSummaryViewModel'
+import { useMessageFileChangeSummaryViewModel } from '@/hooks/chat/messages/useMessageFileChangeSummaryViewModel'
 import { useI18n } from '@/i18n'
 import { conversationMessageRunChanges } from '@/runtime/conversation/projectProductConversationForUi'
 

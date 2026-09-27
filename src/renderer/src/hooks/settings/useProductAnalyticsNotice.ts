@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
-import { useMemoizedFn } from '@hooks/generic'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { useMemoizedFn } from '@/hooks/generic'
 
 type ProductAnalyticsNoticeDecision = 'allowed' | 'declined'
 

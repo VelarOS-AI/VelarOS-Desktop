@@ -5,11 +5,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 
+import { IpcChannel } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
+
 import { HookBridge } from '@main/adapters/hooks/HookBridge'
 import { HookCaptureStore } from '@main/adapters/hooks/HookCaptureStore'
 import { HookWindowCommands, type HookWindowCommandsOptions } from '@main/adapters/hooks/HookWindowCommands'
-import { IpcChannel } from '@velaros/ipc'
-import type { BrowserWindow } from 'electron'
 
 function deferred<T>() {
   let resolve!: (value: T) => void

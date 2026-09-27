@@ -19,14 +19,13 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 
 import { getDesktopModelProviderPreset } from '@shared/model/DesktopModelCatalog'
-import { FeedbackDialog } from '@components/account/FeedbackDialog'
+import { FeedbackDialog } from '@/components/account/FeedbackDialog'
 import {
   checkDesktopUpdates,
   downloadDesktopUpdate,
   useDesktopUpdateState,
-} from '@hooks/app/useDesktopUpdate'
-import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
-import { getPagePath } from '@utils/app/layout.utils'
+} from '@/hooks/app/useDesktopUpdate'
+import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
@@ -34,6 +33,7 @@ import {
   getAuthorizedCloudManagedModels,
 } from '@/runtime/account/cloudAccountModel'
 import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
+import { getPagePath } from '@/utils/app/layout.utils'
 
 import { buildTokenUsageOverview, formatLocalDateInput } from './tokenUsagePage.model'
 

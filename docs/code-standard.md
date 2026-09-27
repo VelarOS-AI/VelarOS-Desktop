@@ -83,7 +83,7 @@
 - `pages/` 只做路由与组合，数据、IPC、状态迁移进 `features/` 或 hook；路由与侧栏导航由 `pages/registry` 的页表驱动（门：`velaros/renderer-registries`）。
 - 调主进程只经 `@/ipc` 的 `rendererIpc`，`window.electron` 只在 `src/renderer/src/ipc/` 出现，`components/settings/**` 只渲染（门：`velaros/source-layer-boundaries`）。组件只收 view model 与回调，IPC 放在 hook 或 feature surface。
 - 渲染侧不导入 `@velaros-ai/agent`，聊天协议走 `@velaros/ipc/protocol`（门：`check:renderer-agent`）；Model 包只用浏览器入口（门：`check:renderer-model`）。
-- 导入走别名，不从根桶（`@components`、`@hooks`…）或整片实现的桶（`@components/shell`、`@features/agentSurface`）导入，运行时 import 不成环（门：`velaros/source-layer-boundaries`）；i18n 只经 `@/i18n`、`@/i18n/provider` 导入（门：`imports/require-barrel-imports`）；弹层用 `@velaros-ai/ui` 的原语，不直接引 Radix Popover（门：`imports/forbidden-imports`）。
+- 导入走别名，不从根桶（`@/components`、`@/hooks`…）或整片实现的桶（`@/components/shell`、`@/features/agentSurface`）导入，运行时 import 不成环（门：`velaros/source-layer-boundaries`）；i18n 只经 `@/i18n`、`@/i18n/provider` 导入（门：`imports/require-barrel-imports`）；弹层用 `@velaros-ai/ui` 的原语，不直接引 Radix Popover（门：`imports/forbidden-imports`）。
 - 一份状态一个 owner，能推导的用 selector，不复制副本；聊天状态只经 `chatStore.ts`（zustand）的 action 写；Provider value 按职责分组，不平铺（门：`velaros/object-assembly`）。
 - 流式正文的揭示只由起搏器驱动，组件层不加打字机（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
 - hook 依赖表列全外部值，刻意少列要写原因；参与身份、授权、路由、落盘 key 的依赖漏写就是 bug。

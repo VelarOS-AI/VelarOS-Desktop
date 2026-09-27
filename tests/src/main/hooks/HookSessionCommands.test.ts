@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { test, type TestContext } from 'node:test'
 
+import type { VelarHookSendTaskCommand } from '@velaros/ipc'
+import { IpcChannel } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
+
 import {
   HookSessionCommands,
   type HookSessionCommandsOptions,
@@ -10,9 +14,6 @@ import { VelarHookTaskDeliveryRegistry } from '@main/adapters/hooks/VelarHookTas
 import { fingerprintHookTask, parseHookCommand } from '@main/domain/rules/HooksCommands'
 import { hookInteractionAnswer } from '@main/domain/rules/HooksConfirmation'
 import type { SessionExecutionPort } from '@main/domain/types/ConversationTypes'
-import type { VelarHookSendTaskCommand } from '@velaros/ipc'
-import { IpcChannel } from '@velaros/ipc'
-import type { BrowserWindow } from 'electron'
 
 void test('invalid Hook command reports a dotted nested field path', () => {
   const result = parseHookCommand({

@@ -9,15 +9,10 @@ import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
 import {
   isRootBoundSpace,
   isSiteBoundSpace,
-} from '@components/business/workspace/workspaceSpaceDescriptors'
-import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
-import { terminateSessionBackgroundTasks } from '@hooks/chat/runtime/ipc/chatSessionIpcEffects'
-import { useSidebarSessionState } from '@hooks/useSidebarSessionState'
-import { resolveSidebarNewSessionKind } from '@utils/app/sidebarNewSession.utils'
-import {
-  isSidebarSessionFolderGroupVisibleInGlobalPane,
-  resolveSidebarSessionPane,
-} from '@utils/app/sidebarSessionPane.utils'
+} from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
+import { terminateSessionBackgroundTasks } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
+import { useSidebarSessionState } from '@/hooks/useSidebarSessionState'
 import {
   DefaultPageId,
   getPageDefinition,
@@ -28,6 +23,11 @@ import {
   type PageId,
   type PageSessionKind,
 } from '@/pages/registry/pageRegistry'
+import { resolveSidebarNewSessionKind } from '@/utils/app/sidebarNewSession.utils'
+import {
+  isSidebarSessionFolderGroupVisibleInGlobalPane,
+  resolveSidebarSessionPane,
+} from '@/utils/app/sidebarSessionPane.utils'
 
 import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
 import { SidebarHeader } from './sidebar/SidebarHeader'

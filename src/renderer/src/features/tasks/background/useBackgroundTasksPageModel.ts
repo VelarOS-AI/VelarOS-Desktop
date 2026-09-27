@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from 'react'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
-import { useChatSessionList } from '@hooks/chat/runtime/hooks/useChat'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n'
 
 import { getSidebarBackgroundTaskSessionIds } from './backgroundTaskPresentation'

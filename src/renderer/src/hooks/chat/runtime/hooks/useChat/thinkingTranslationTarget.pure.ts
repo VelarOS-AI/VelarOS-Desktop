@@ -1,6 +1,6 @@
 import type { ThinkingBlock } from '@velaros/ipc/protocol'
 
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 
 interface ThinkingTranslationTarget {
   session: ChatSession

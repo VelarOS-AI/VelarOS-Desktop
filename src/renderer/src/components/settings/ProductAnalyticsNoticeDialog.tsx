@@ -10,10 +10,10 @@ import {
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 
-import { useProductAnalyticsNotice } from '@hooks/settings/useProductAnalyticsNotice'
-import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
+import { useProductAnalyticsNotice } from '@/hooks/settings/useProductAnalyticsNotice'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
-import styles from '@styles/components/settings/ProductAnalyticsNoticeDialog.module.css'
+import styles from '@/styles/components/settings/ProductAnalyticsNoticeDialog.module.css'
 
 export function ProductAnalyticsNoticeDialog(): ReactElement | null {
   const { t } = useStableGlobalMessageTranslate()

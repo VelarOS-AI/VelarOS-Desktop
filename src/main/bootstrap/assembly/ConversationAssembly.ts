@@ -1,11 +1,10 @@
-import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
-
 import { toOptional } from '@velaros-ai/core'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
 import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 
 import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
 import { ChatStreamBridge } from '../../adapters/ipc/ChatStreamBridge'

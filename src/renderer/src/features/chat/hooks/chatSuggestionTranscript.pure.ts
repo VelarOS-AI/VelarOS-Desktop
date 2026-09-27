@@ -1,6 +1,6 @@
 import { resolveChatMessageConversationKind } from '@velaros/ipc/protocol'
 
-import type { ChatMessage } from '@hooks/chat/runtime/models/chatTypes'
+import type { ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 
 const DefaultSuggestionTranscriptMaxChars = 48_000
 

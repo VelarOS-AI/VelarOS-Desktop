@@ -7,8 +7,8 @@ import ReactDOM from 'react-dom/client'
 
 import { Log } from '@velaros-ai/core'
 
-import { installStaleModuleRecoveryListener } from '@utils/app/staleModuleRecovery'
-import { installRuntimeInspectionBuffer } from '@utils/debug/runtimeInspectionBuffer'
+import { installStaleModuleRecoveryListener } from '@/utils/app/staleModuleRecovery'
+import { installRuntimeInspectionBuffer } from '@/utils/debug/runtimeInspectionBuffer'
 
 import { RootRuntime } from './runtime/RootRuntime'
 import { rendererHostPlatform } from './ipc'

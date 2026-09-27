@@ -21,8 +21,8 @@ import type {
   BrowserConfigUpdater,
   ProjectConfigUpdater,
   SystemConfigUpdater,
-} from '@hooks/app/provider/appConfig.shared'
-import type { SystemMemoryConfigPatch } from '@hooks/app/provider/appContext.shared'
+} from '@/hooks/app/provider/appConfig.shared'
+import type { SystemMemoryConfigPatch } from '@/hooks/app/provider/appContext.shared'
 
 interface UseAppConfigActionsOptions {
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>

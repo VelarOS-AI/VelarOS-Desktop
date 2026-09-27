@@ -14,7 +14,7 @@ import { type VelarHookGuideResultKind } from '@velaros/ipc'
 import { isEmpty } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 
-import { useMemoizedFn, useTimerScope } from '@hooks/generic'
+import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 
 import {

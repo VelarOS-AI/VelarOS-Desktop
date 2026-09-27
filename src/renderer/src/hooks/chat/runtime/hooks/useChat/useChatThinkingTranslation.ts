@@ -7,9 +7,9 @@ import type { AppLocale, ThinkingBlock } from '@velaros/ipc/protocol'
 import { isBlank } from '@velaros-ai/core'
 import { resolveThinkingTranslationClick } from '@velaros-ai/ui/conversation'
 
-import { getChatState, updateChatSession } from '@hooks/chat/runtime/models/chatStore'
-import type { ChatSession } from '@hooks/chat/runtime/models/chatTypes'
-import { useMemoizedFn } from '@hooks/generic'
+import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
+import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
+import { useMemoizedFn } from '@/hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 import { persistChatSessionToDiskNow } from '../useChatPersistence'

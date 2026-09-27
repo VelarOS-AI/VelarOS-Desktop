@@ -1,6 +1,6 @@
 import { isRunGuidanceMessage, type StreamStatePayload } from '@velaros/ipc/protocol'
 
-import type { ChatSession } from '@hooks/chat'
+import type { ChatSession } from '@/hooks/chat'
 
 import { isAwaitingInteractionRunStatus } from '../../runtime/models/chatRuntimeLifecycle'
 import { applyInteractionAnswerToSession } from '../session/chatExecutionActions'

@@ -2,9 +2,9 @@ import { useState } from 'react'
 import type { AppLocale } from '@velaros/ipc/protocol'
 import type { ReactElement, ReactNode } from 'react'
 
-import type { DebugIpcTapEvent } from '@hooks/debug/debugIpcTap'
-import { formatTraceTimestamp } from '@utils/chat/chatTrace.utils'
+import type { DebugIpcTapEvent } from '@/hooks/debug/debugIpcTap'
 import { useI18n } from '@/i18n'
+import { formatTraceTimestamp } from '@/utils/chat/chatTrace.utils'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
 

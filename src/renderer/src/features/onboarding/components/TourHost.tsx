@@ -11,10 +11,10 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import { Log } from '@velaros-ai/core'
 
-import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
-import { useMemoizedFn, useTimerScope } from '@hooks/generic'
-import { getPageIdFromPath, getPagePath } from '@utils/app/layout.utils'
+import { useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
+import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
+import { getPageIdFromPath, getPagePath } from '@/utils/app/layout.utils'
 
 import {
   advanceTour,

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { VelarHookCommand, VelarHookEvent } from '@velaros/ipc'
+
+import { AppError } from '@velaros-ai/core/error'
+
 import { type VelarHookCommandAdapters,VelarHookCommandGateway } from '@main/adapters/hooks/VelarHookCommandGateway'
 import { VelarHookHttpServer } from '@main/adapters/hooks/VelarHookHttpServer'
 import { VelarHookRuntime } from '@main/adapters/hooks/VelarHookRuntime'
 import { type HookCommandPolicy } from '@main/domain/types/HooksTypes'
-import type { VelarHookCommand, VelarHookEvent } from '@velaros/ipc'
-
-import { AppError } from '@velaros-ai/core/error'
 
 const policy: HookCommandPolicy = {
   spaces: [

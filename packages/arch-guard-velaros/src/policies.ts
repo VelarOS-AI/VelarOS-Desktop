@@ -4,6 +4,8 @@
  * 这里只放数据：经 plugin defaults 注入各条检查，或由 `./project` 下的项目检查直接导入。
  */
 
+import { toArchGuardAliases } from './project/architectureAliases.mjs'
+
 const VelarosForbiddenImports: Readonly<Record<string, string>> = {
   '@radix-ui/react-popover':
     'Use `@velaros-ai/ui` Popover primitives. Radix Popover is intentionally banned.',
@@ -89,23 +91,9 @@ const VelarosLayerRules: Readonly<Record<string, { cannotImport: readonly string
 }
 
 /**
- * VelarOS 项目用到的 path alias 表，供 layer-boundaries 解析 @xxx 类 specifier。
+ * 本仓的源码别名，供 layer-boundaries 解析 @xxx 类 specifier：只在根 tsconfig.json 的 paths 里定义，这里照读。
  */
-const VelarosAliases: ReadonlyArray<{ prefix: string; target: string }> = [
-  { prefix: '@', target: 'src/renderer/src' },
-  { prefix: '@shared', target: 'src/shared' },
-  { prefix: '@hooks', target: 'src/renderer/src/hooks' },
-  { prefix: '@business', target: 'src/renderer/src/components/business' },
-  {
-    prefix: '@business-styles',
-    target: 'src/renderer/src/styles/components/business',
-  },
-  { prefix: '@utils', target: 'src/renderer/src/utils' },
-  { prefix: '@components', target: 'src/renderer/src/components' },
-  { prefix: '@features', target: 'src/renderer/src/features' },
-  { prefix: '@pages', target: 'src/renderer/src/pages' },
-  { prefix: '@styles', target: 'src/renderer/src/styles' },
-]
+const VelarosAliases: ReadonlyArray<{ prefix: string; target: string }> = toArchGuardAliases()
 
 /**
  * code-style 规则集在本仓的扫描面坐标。

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { isPresent } from '@velaros-ai/core'
 
 import { ChatCommandConsoleWindowFrameName } from '@shared/constants/windows'
-import { useEventListener, useLatest, useMemoizedFn } from '@hooks/generic'
+import { useEventListener, useLatest, useMemoizedFn } from '@/hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 interface ChatCommandConsoleWindowProps {

@@ -5,6 +5,7 @@ import { basename, dirname, relative, resolve } from 'node:path'
 // policies.ts 编译到 dist/policies.js，与 dist/project/ 下的检查同级发布；Bun 直接跑源码时解析到 .ts。
 import { VelarosForbiddenImports, VelarosPackageReadmeRequiredSections } from '../policies.js'
 
+import { isAppSourceAliasImport } from './architectureAliases.mjs'
 import {
   collectFilesIfExists,
   isInsideDirectory,
@@ -146,22 +147,9 @@ function packageManifestSupportsSpecifier(packageManifest, specifier) {
   )
 }
 
-/** 包源码不得借用 Desktop 应用的 shared / renderer 别名。 */
+/** 包源码不得借用 Desktop 应用源码的别名（@/、@main/、@shared/）。 */
 function isForbiddenPackageImport(specifier) {
-  return (
-    specifier === '@shared' ||
-    specifier.startsWith('@shared/') ||
-    specifier === '@/' ||
-    specifier.startsWith('@/') ||
-    specifier === '@business' ||
-    specifier.startsWith('@business/') ||
-    specifier.startsWith('@business-styles/') ||
-    specifier.startsWith('@components/') ||
-    specifier.startsWith('@hooks/') ||
-    specifier.startsWith('@features/') ||
-    specifier.startsWith('@pages/') ||
-    specifier.startsWith('@styles/')
-  )
+  return isAppSourceAliasImport(specifier)
 }
 
 function packageBuildCleansDist(buildScript) {

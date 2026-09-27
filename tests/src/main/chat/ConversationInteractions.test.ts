@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { ConversationInteractionProjection } from '@shared/conversation/ConversationInteraction'
 import {
   awaitingState,
   ConversationInteractionBoard,
@@ -10,8 +11,6 @@ import {
   pendingSnapshot,
   platformAnswer,
 } from '@main/application/runtime/ConversationInteractions'
-
-import type { ConversationInteractionProjection } from '@shared/conversation/ConversationInteraction'
 
 const choice = {
   id: 'ask-1',

@@ -14,15 +14,15 @@ import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
-import type { QueuedComposerDraft } from '@hooks/chat/composer/useQueuedComposerDrafts'
-import { useMemoizedFn } from '@hooks/generic'
-import { mergeChatComposerFiles } from '@utils/chat/chatComposer.utils'
+import type { QueuedComposerDraft } from '@/hooks/chat/composer/useQueuedComposerDrafts'
+import { useMemoizedFn } from '@/hooks/generic'
+import { translateMessage } from '@/i18n'
+import { rendererIpc } from '@/ipc'
+import { mergeChatComposerFiles } from '@/utils/chat/chatComposer.utils'
 import {
   formatChatComposerLimitViolation,
   getChatComposerDraftLimitViolation,
-} from '@utils/chat/chatComposerLimits'
-import { translateMessage } from '@/i18n'
-import { rendererIpc } from '@/ipc'
+} from '@/utils/chat/chatComposerLimits'
 
 import { type ChatSuggestionsState, useChatSuggestions } from '../useChatSuggestions'
 

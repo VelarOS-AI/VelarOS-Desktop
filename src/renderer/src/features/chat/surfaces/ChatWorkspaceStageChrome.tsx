@@ -46,10 +46,7 @@ import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capa
 import {
   getWorkerThreadStatusLabel,
   resolveWorkerThreadSummaryTone,
-} from '@components/chat/conversation/worker-threads/workerThreadPresentation.pure'
-import { useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import type { ChatMessage, ChatWorkerThread } from '@hooks/chat'
-import { formatWorkerThreadDisplayName } from '@utils/chat/workerThreadDisplay.utils'
+} from '@/components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
@@ -62,12 +59,15 @@ import {
 } from '@/features/shell/contributions/shellContributionRegistry'
 import { ShellActionBar } from '@/features/shell/contributions/ShellContributionSurfaces'
 import { projectShellSidePanelsToAuxiliaryTabs } from '@/features/shell/contributions/shellSidePanelProjection'
+import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import type { ChatMessage, ChatWorkerThread } from '@/hooks/chat'
 import { useI18n } from '@/i18n'
 import {
   projectConversationWorkerThreadForUi,
   projectProductConversationMessagesForUi,
   restoreConversationWorkerThreadForProduct,
 } from '@/runtime/conversation/projectProductConversationForUi'
+import { formatWorkerThreadDisplayName } from '@/utils/chat/workerThreadDisplay.utils'
 
 import styles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
 
@@ -82,7 +82,7 @@ const LazyChatSystemWorkspaceStage = lazy(async () =>
   }))
 )
 const LazyWorkerThreadEditorPanel = lazy(async () =>
-  import('@components/chat/conversation/worker-threads/WorkerThreadEditorPanel').then((module) => ({
+  import('@/components/chat/conversation/worker-threads/WorkerThreadEditorPanel').then((module) => ({
     default: module.WorkerThreadEditorPanel,
   }))
 )

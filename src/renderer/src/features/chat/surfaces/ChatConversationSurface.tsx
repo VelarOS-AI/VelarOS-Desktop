@@ -26,17 +26,17 @@ import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { ChatLandingPane } from '@components/chat/panes/ChatLandingPane'
-import {
-  shouldMountChatConversationPaneLoader,
-  shouldScheduleChatConversationPanePreload,
-} from '@utils/chat/chatConversationPaneLazyLoad.utils'
+import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
 import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 import {
   scheduleChatConversationPanePreload,
   useChatConversationPaneLazyLoad,
 } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
 import { projectUserActionCardForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
+import {
+  shouldMountChatConversationPaneLoader,
+  shouldScheduleChatConversationPanePreload,
+} from '@/utils/chat/chatConversationPaneLazyLoad.utils'
 
 type ChatConversationSurfaceVariant = 'default' | 'side'
 

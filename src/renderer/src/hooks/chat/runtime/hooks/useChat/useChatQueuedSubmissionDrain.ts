@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
-import { ACTIVE_CHAT_RUN_STATUSES } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
-import type { ChatComposerSubmission } from '@hooks/chat/runtime/models/chatTypes'
-import type { ChatRunStatus } from '@hooks/chat/runtime/models/chatTypes'
-import type { QueuedChatSubmission } from '@hooks/chat/runtime/models/chatTypes'
+import { ACTIVE_CHAT_RUN_STATUSES } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
+import type { ChatComposerSubmission } from '@/hooks/chat/runtime/models/chatTypes'
+import type { ChatRunStatus } from '@/hooks/chat/runtime/models/chatTypes'
+import type { QueuedChatSubmission } from '@/hooks/chat/runtime/models/chatTypes'
 
 import { removeQueuedSubmission, restoreUnacceptedQueuedSubmission } from './pure'
 

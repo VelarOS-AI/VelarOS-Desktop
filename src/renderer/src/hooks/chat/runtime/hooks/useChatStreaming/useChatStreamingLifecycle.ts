@@ -1,15 +1,15 @@
-import { useMemoizedFn } from '@hooks/ahooks'
-import { abortChatStream } from '@hooks/chat/runtime/ipc/chatStreamingIpcEffects'
-import { isChatSessionBusy } from '@hooks/chat/runtime/models/chatRuntimeLifecycle'
+import { useMemoizedFn } from '@/hooks/ahooks'
+import { abortChatStream } from '@/hooks/chat/runtime/ipc/chatStreamingIpcEffects'
+import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
   getChatState,
   setQueuedChatSubmissionsBySession,
   updateChatSession,
-} from '@hooks/chat/runtime/models/chatStore'
+} from '@/hooks/chat/runtime/models/chatStore'
 import {
   chatStreamingStore,
   getChatStreamConsumer,
-} from '@hooks/chat/runtime/models/chatStreamingStore'
+} from '@/hooks/chat/runtime/models/chatStreamingStore'
 
 import { beginChatStop, settleChatStop } from '../../../state/stream/chatStopSettlement.pure'
 

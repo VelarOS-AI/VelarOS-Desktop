@@ -1,8 +1,8 @@
-import { useMemoizedFn } from '@hooks/ahooks'
+import { useMemoizedFn } from '@/hooks/ahooks'
 import {
   chatStreamingStore,
   updateChatStreamScopeSession,
-} from '@hooks/chat/runtime/models/chatStreamingStore'
+} from '@/hooks/chat/runtime/models/chatStreamingStore'
 
 import {
   applyStreamEndToSession,

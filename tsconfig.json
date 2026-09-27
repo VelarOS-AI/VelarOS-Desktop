@@ -1,26 +1,13 @@
 {
+  // bun test 不读 references，只认这里的 paths 解析源码别名：必须正好是 node、web 两份基底里源码别名的并集
+  // （门：check:typecheck-partitions）。类型钉子（ai、zod、@velaros-ai/core…）只对类型检查有用，放在基底里。
   "compilerOptions": {
     "paths": {
-      "@business": ["./src/renderer/src/components/business/index.ts"],
-      "@business/*": ["./src/renderer/src/components/business/*"],
-      "@business-styles/*": ["./src/renderer/src/styles/components/business/*"],
-      "@components/*": ["./src/renderer/src/components/*"],
-      "@utils": ["./src/renderer/src/utils/index.ts"],
-      "@utils/*": ["./src/renderer/src/utils/*"],
-      "@hooks/*": ["./src/renderer/src/hooks/*"],
-      "@features/*": ["./src/renderer/src/features/*"],
-      "@pages/*": ["./src/renderer/src/pages/*"],
-      "@styles/*": ["./src/renderer/src/styles/*"],
       "@/*": ["./src/renderer/src/*"],
       "@main/*": ["./src/main/*"],
       "@shared/*": ["./src/shared/*"],
       "@velaros/ipc": ["./packages/ipc/src/index.ts"],
-      "@velaros/ipc/*": ["./packages/ipc/src/*"],
-      // @velaros-ai/* 走 node_modules 里链接包的 dist 与类型，不切到兄弟仓源码。
-      // @velaros-ai/core 钉到本仓 node_modules 单实例：各包 dist 的 d.ts 经 realpath 会各自解析出一份
-      // core，品牌类型（unique symbol）身份分裂会让类型检查报错。
-      "@velaros-ai/core": ["./node_modules/@velaros-ai/core/dist/index.d.ts"],
-      "@velaros-ai/core/*": ["./node_modules/@velaros-ai/core/dist/*"]
+      "@velaros/ipc/*": ["./packages/ipc/src/*"]
     }
   },
   "files": [],

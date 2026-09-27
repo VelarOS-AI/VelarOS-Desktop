@@ -9,10 +9,16 @@
 
 import reactHooks from 'eslint-plugin-react-hooks'
 
-import { createDomainConfig } from './eslint/_shared.config.mjs'
+import { commonRules, createDomainConfig } from './eslint/_shared.config.mjs'
 import { TypecheckPartitions } from './scripts/typecheck/partitions.mjs'
 
 const RepoRoot = import.meta.dirname
+
+// import 分组照共享规则，只把「本仓别名」那一组换成 Desktop 自己的三个源码别名（定义在 tsconfig 的 paths）。
+const [, sharedImportSort] = commonRules['simple-import-sort/imports']
+const ImportSortGroups = sharedImportSort.groups.map((group) =>
+  group.includes('^@/') ? ['^@shared/', '^@main/', '^@/'] : group
+)
 
 const TypecheckProjects = [
   ...TypecheckPartitions.map((partition) => `./${partition.config}`),
@@ -57,6 +63,9 @@ export default createDomainConfig({
         // 直接 error 会逼人往依赖里塞无效项；lint 用 --quiet 只收 error。
         'react-hooks/exhaustive-deps': 'warn',
       },
+    },
+    {
+      rules: { 'simple-import-sort/imports': ['error', { groups: ImportSortGroups }] },
     },
     {
       // 调试面板就是往控制台打东西的

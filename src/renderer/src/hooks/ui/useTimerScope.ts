@@ -7,7 +7,7 @@ import {
   markTimerScopeCommitted,
   prepareTimerScopeRender,
   type TimerScopeLifecycleState,
-} from '@hooks/ui/timerScopeLifecycle'
+} from '@/hooks/ui/timerScopeLifecycle'
 
 function useTimerScope(name?: string): TimerScope {
   const lifecycleRef = useRef<LooseOptional<TimerScopeLifecycleState>>(null)

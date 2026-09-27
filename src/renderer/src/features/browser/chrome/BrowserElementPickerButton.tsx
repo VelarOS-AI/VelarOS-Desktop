@@ -4,12 +4,12 @@ import { CursorClickIcon } from '@phosphor-icons/react'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
-import { useMemoizedFn } from '@hooks/generic'
+import { useMemoizedFn } from '@/hooks/generic'
+import { useI18n } from '@/i18n'
 import {
   dispatchOnboardingBrowserElementPickerFinished,
   OnboardingStopBrowserElementPickerEventName,
-} from '@utils/onboarding/onboardingInteractionEvents'
-import { useI18n } from '@/i18n'
+} from '@/utils/onboarding/onboardingInteractionEvents'
 
 import type { BrowserPageStageController } from '../hooks/useBrowserPageStage'
 

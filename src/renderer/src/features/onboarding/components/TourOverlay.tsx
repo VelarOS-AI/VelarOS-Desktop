@@ -22,7 +22,7 @@ import { CheckIcon, XIcon } from '@phosphor-icons/react'
 
 import { StyleUtils } from '@velaros-ai/ui'
 
-import { useMemoizedFn, useTimerScope } from '@hooks/generic'
+import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 
 import {

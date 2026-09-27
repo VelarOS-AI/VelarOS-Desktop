@@ -12,10 +12,10 @@ import { AppError } from '@velaros-ai/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 
-import { formatDebugDuration } from '@utils/debug/debugTurns'
-import { formatExactNumber } from '@utils/format/numberFormat.utils'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
+import { formatDebugDuration } from '@/utils/debug/debugTurns'
+import { formatExactNumber } from '@/utils/format/numberFormat.utils'
 
 import { DebugJsonBlock } from './DebugJsonBlock'
 

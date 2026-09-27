@@ -7,7 +7,7 @@ import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import { SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 
-import { usePreferencesSettings } from '@hooks/settings/usePreferencesSettings'
+import { usePreferencesSettings } from '@/hooks/settings/usePreferencesSettings'
 
 import { PrimaryColorPicker } from './PrimaryColorPicker'
 

@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react'
 
-import { loadChatSessionPayloadSnapshot } from '@hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
-import { getChatState, setChatState } from '@hooks/chat/runtime/models/chatStore'
+import { loadChatSessionPayloadSnapshot } from '@/hooks/chat/runtime/ipc/chatWorkspaceIpcEffects'
+import { getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStore'
 
 import {
   applyWorkspacePayloadSnapshotToSession,

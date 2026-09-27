@@ -1,6 +1,6 @@
 import { type ReactElement } from 'react'
 
-import { VelarSailMark } from '@components/brand'
+import { VelarSailMark } from '@/components/brand'
 
 import styles from './ChatRunningRuntimeMark.module.css'
 

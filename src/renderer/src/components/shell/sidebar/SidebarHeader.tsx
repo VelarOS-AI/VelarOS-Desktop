@@ -7,8 +7,8 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 
-import { VelarSailMark } from '@components/brand'
-import { useDesktopUpdateState } from '@hooks/app/useDesktopUpdate'
+import { VelarSailMark } from '@/components/brand'
+import { useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
 import { useI18n } from '@/i18n'
 
 import { resolveSidebarEditionLabel, type SidebarEditionLabel } from './sidebarEditionLabel.pure'

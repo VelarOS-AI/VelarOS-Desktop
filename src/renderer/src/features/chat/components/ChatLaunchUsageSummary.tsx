@@ -2,7 +2,7 @@ import { type ReactElement, useMemo, useState } from 'react'
 
 import { isEmpty } from '@velaros-ai/core'
 
-import { useChatStore } from '@hooks/chat/runtime/models/chatStore'
+import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useI18n } from '@/i18n'
 import type { TokenUsageBucket } from '@/pages/tokenUsagePage.model'
 import { buildTokenUsageOverview, formatLocalDateInput } from '@/pages/tokenUsagePage.model'

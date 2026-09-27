@@ -13,13 +13,13 @@ import {
 import { AnchoredPopover } from '@velaros-ai/ui/primitives/overlays/AnchoredPopover'
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
 
-import { dispatchOnboardingSidebarPageSelected } from '@utils/onboarding/onboardingInteractionEvents'
 import type { PageId } from '@/config/pages.config'
 import { requestTourStart } from '@/features/onboarding/model/tourController'
 import { NewUserTour } from '@/features/onboarding/tours/newUserTour'
 import { useDesktopUpdate } from '@/hooks/app/useDesktopUpdate'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
+import { dispatchOnboardingSidebarPageSelected } from '@/utils/onboarding/onboardingInteractionEvents'
 
 import { CloudSignInDialog } from './CloudSignInDialog'
 

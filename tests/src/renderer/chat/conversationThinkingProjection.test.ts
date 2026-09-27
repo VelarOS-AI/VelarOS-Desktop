@@ -3,8 +3,8 @@ import { test } from 'node:test'
 
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
 import { ConversationThinkingNotice } from '@shared/conversation/ConversationThinking'
-import { createSession } from '@hooks/chat/state/session/chatSessionFactories'
-import { applyNoticeToSession } from '@hooks/chat/state/stream/chatStreamConversationState'
+import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
+import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 
 type Session = ReturnType<typeof createSession>
 

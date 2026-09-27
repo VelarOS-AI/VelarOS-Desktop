@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
 import { promisify } from 'node:util'
 
+import { ConversationRunChangesLimits } from '@shared/conversation/ConversationRunChanges'
 import {
   attachRunChangePatches,
   parseRunChangeListing,
@@ -15,8 +16,6 @@ import {
 } from '@main/domain/rules/ProjectRunChangesRules'
 import type { CliCommandRequest, CliCommandResult, CliRunner } from '@main/domain/types/CliTypes'
 import { ProjectRunCheckpoints } from '@main/infrastructure/storage/ProjectRunCheckpoints'
-
-import { ConversationRunChangesLimits } from '@shared/conversation/ConversationRunChanges'
 
 const exec = promisify(execFile)
 const SessionId = 'project-member'

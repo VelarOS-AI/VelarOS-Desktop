@@ -41,8 +41,6 @@ import { Result } from '@velaros-ai/core/result'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import { useLatest, useMemoizedFn } from '@hooks/generic'
-import { useWorkspaceFilesChangedRefresh } from '@hooks/workspace/useWorkspaceFilesChangedRefresh'
 import {
   type ChatWorkspaceStageFileActions,
   EmptyChatWorkspaceStageFileActions,
@@ -67,6 +65,8 @@ import {
   type CodeViewerPreviewTab,
   EMPTY_CODE_VIEWER_GIT_DECORATIONS,
 } from '@/features/codeViewer/codeViewerTypes'
+import { useLatest, useMemoizedFn } from '@/hooks/generic'
+import { useWorkspaceFilesChangedRefresh } from '@/hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 

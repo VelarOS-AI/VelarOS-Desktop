@@ -11,8 +11,8 @@ import { pathToFileURL } from 'node:url'
 const root = process.cwd()
 const requireFromRoot = createRequire(path.join(root, 'package.json'))
 const ts = requireFromRoot('typescript') as typeof import('typescript')
-const { AppError } = requireFromRoot('@velaros-ai/core/error')
-const { isArray, toNullable } = requireFromRoot('@velaros-ai/core')
+const { AppError } = await import('@velaros-ai/core/error')
+const { isArray, toNullable } = await import('@velaros-ai/core')
 const { createSessionAccess } = await import(
   pathToFileURL(path.join(root, 'src/main/application/runtime/SessionAccess.ts')).href
 )

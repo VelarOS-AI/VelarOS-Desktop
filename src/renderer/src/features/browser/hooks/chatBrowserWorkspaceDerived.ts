@@ -4,7 +4,7 @@
 
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 
-import { normalizeBrowserWorkspaceUrls } from '@utils/workspace/browserAddress.utils'
+import { normalizeBrowserWorkspaceUrls } from '@/utils/workspace/browserAddress.utils'
 
 export function deriveChatBrowserSiteUrls(
   browserContext: Nullable<BrowserSiteContext>,

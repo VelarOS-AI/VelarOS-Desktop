@@ -10,15 +10,15 @@ import {
 import type {
   AuxiliaryModelSettingsCardProps,
   ModelProviderConfigCardControl,
-} from '@components/business/model'
-import { useAppConfig, useRendererPreferences } from '@hooks/app/provider/AppConfigProvider'
-import { useChatConfig } from '@hooks/chat/config/useChatConfig'
-import { useAuxiliaryModelSettings } from '@hooks/settings/model/useAuxiliaryModelSettings'
+} from '@/components/business/model'
+import { useAppConfig, useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
+import { useAuxiliaryModelSettings } from '@/hooks/settings/model/useAuxiliaryModelSettings'
 import {
   isProviderSettingsSelectionEnabled,
   type ProviderValidationState,
   useProviderModelSettings,
-} from '@hooks/settings/model/useProviderModelSettings'
+} from '@/hooks/settings/model/useProviderModelSettings'
 import { useI18n } from '@/i18n'
 import {
   useCloudFeatureAccess,

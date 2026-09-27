@@ -20,8 +20,8 @@ import {
   BusinessCascadingMenuSelectedIndicator,
 } from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
 
-import { areBrowserSiteUrlsEquivalent } from '@utils/workspace/browserAddress.utils'
 import { useI18n } from '@/i18n'
+import { areBrowserSiteUrlsEquivalent } from '@/utils/workspace/browserAddress.utils'
 
 import {
   getBrowserWorkspaceLabel,

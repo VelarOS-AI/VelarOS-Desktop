@@ -18,8 +18,8 @@ import type {
   BrowserConfigUpdater,
   ProjectConfigUpdater,
   SystemConfigUpdater,
-} from '@hooks/app/provider/appConfig.shared'
-import { useMonotonicAsyncRequest } from '@hooks/generic'
+} from '@/hooks/app/provider/appConfig.shared'
+import { useMonotonicAsyncRequest } from '@/hooks/generic'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 type SettingsApi = typeof rendererIpc.settings

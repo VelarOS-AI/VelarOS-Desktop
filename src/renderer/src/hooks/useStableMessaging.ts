@@ -1,5 +1,5 @@
-import { useLatest } from '@hooks/ahooks'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
+import { useLatest } from '@/hooks/ahooks'
 import type { MessageKey } from '@/i18n'
 import { useI18n } from '@/i18n'
 
