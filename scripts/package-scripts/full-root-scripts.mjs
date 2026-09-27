@@ -45,7 +45,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs typecheck',
+    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs lint && node scripts/package-scripts/run.mjs typecheck',
   ],
   [
     'check:release',
@@ -82,6 +82,9 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:silent-catch:update', 'node scripts/checks/silentCatchRatchet.mjs --update'],
   ['check:main-user-copy', 'node scripts/checks/mainUserFacingCopyRatchet.mjs'],
   ['check:main-user-copy:update', 'node scripts/checks/mainUserFacingCopyRatchet.mjs --update'],
+  // 规则集与 Platform、UI 同一份（eslint/_shared.config.mjs）；--quiet 只收 error。
+  ['lint', 'eslint . --quiet'],
+  ['lint:fix', 'eslint . --quiet --fix'],
   ['typecheck:node', 'node scripts/typecheck/runTypecheckPartitions.mjs --group node'],
   ['typecheck:web', 'node scripts/typecheck/runTypecheckPartitions.mjs --group web'],
   ['typecheck', 'node scripts/typecheck/runTypecheckPartitions.mjs'],
@@ -104,6 +107,7 @@ const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
   'build:incremental',
   'release',
   'check',
+  'lint',
   'typecheck',
   'format',
 ])
