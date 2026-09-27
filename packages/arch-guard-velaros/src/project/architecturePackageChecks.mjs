@@ -1,4 +1,4 @@
-// 可发布包边界检查：本仓 packages/* 的清单形状、包间导入走 exports、根依赖策略与生产 source map 开关。
+// 包边界检查：本仓 packages/* 的清单形状（要发布的包另有 npm 形状要求）、包间导入走 exports、根依赖策略与生产 source map 开关。
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, relative, resolve } from 'node:path'
 
@@ -282,46 +282,50 @@ function checkPackageManifestShape(packageContext, report) {
       )
     }
 
-    if (!Array.isArray(packageManifest.files) || !packageManifest.files.includes('dist')) {
-      manifestSection.add(
-        `${relativePackageJsonFile}: publishable packages must include dist in package files.`
-      )
-    }
+    // 要发布的包按 npm 包的形状：发 dist、从 dist 暴露入口、prepack 时构建。private 的 workspace 包
+    // （IPC 契约直接从 src 暴露、arch-guard 插件只在本仓构建）不受这组约束。
+    if (packageManifest.private !== true) {
+      if (!Array.isArray(packageManifest.files) || !packageManifest.files.includes('dist')) {
+        manifestSection.add(
+          `${relativePackageJsonFile}: publishable packages must include dist in package files.`
+        )
+      }
 
-    if (!Array.isArray(packageManifest.files) || !packageManifest.files.includes('README.md')) {
-      manifestSection.add(
-        `${relativePackageJsonFile}: publishable packages must include README.md in package files.`
-      )
-    }
+      if (!Array.isArray(packageManifest.files) || !packageManifest.files.includes('README.md')) {
+        manifestSection.add(
+          `${relativePackageJsonFile}: publishable packages must include README.md in package files.`
+        )
+      }
 
-    if (packageManifest.main !== './dist/index.js') {
-      manifestSection.add(
-        `${relativePackageJsonFile}: publishable packages must expose ./dist/index.js as main.`
-      )
-    }
+      if (packageManifest.main !== './dist/index.js') {
+        manifestSection.add(
+          `${relativePackageJsonFile}: publishable packages must expose ./dist/index.js as main.`
+        )
+      }
 
-    if (packageManifest.types !== './dist/index.d.ts') {
-      manifestSection.add(
-        `${relativePackageJsonFile}: publishable packages must expose ./dist/index.d.ts as types.`
-      )
-    }
+      if (packageManifest.types !== './dist/index.d.ts') {
+        manifestSection.add(
+          `${relativePackageJsonFile}: publishable packages must expose ./dist/index.d.ts as types.`
+        )
+      }
 
-    if (!packageManifest.scripts?.build) {
-      manifestSection.add(
-        `${relativePackageJsonFile}: publishable packages must define a build script.`
-      )
-    }
+      if (!packageManifest.scripts?.build) {
+        manifestSection.add(
+          `${relativePackageJsonFile}: publishable packages must define a build script.`
+        )
+      }
 
-    if (!packageManifest.scripts?.prepack) {
-      manifestSection.add(
-        `${relativePackageJsonFile}: publishable packages must build during prepack.`
-      )
-    }
+      if (!packageManifest.scripts?.prepack) {
+        manifestSection.add(
+          `${relativePackageJsonFile}: publishable packages must build during prepack.`
+        )
+      }
 
-    if (exportsReferenceSourceFiles(packageManifest.exports)) {
-      manifestSection.add(
-        `${relativePackageJsonFile}: package exports must point at dist artifacts, not src files.`
-      )
+      if (exportsReferenceSourceFiles(packageManifest.exports)) {
+        manifestSection.add(
+          `${relativePackageJsonFile}: package exports must point at dist artifacts, not src files.`
+        )
+      }
     }
 
     if (!publicImports.length) {

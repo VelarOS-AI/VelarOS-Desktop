@@ -14,9 +14,7 @@ VelarOS Desktop 的项目级 arch-guard 插件。
 
 ## Public Imports
 
-- `@velaros/arch-guard-velaros`：默认导出 `velarosPlugin`；
-- `@velaros/arch-guard-velaros/paths`；
-- `@velaros/arch-guard-velaros/policies`。
+- `@velaros/arch-guard-velaros`：默认导出 `velarosPlugin`。
 
 ## Boundary
 
@@ -28,7 +26,7 @@ VelarOS Desktop 的项目级 arch-guard 插件。
 | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `velaros/ipc-strong-bindings`                                  | IPC 通道、契约、主进程接线与 renderer IPC 表互相覆盖；原始 `ipcMain` 只在 IPC 适配器里；preload 只暴露窄桥                 |
 | `velaros/source-layer-boundaries`                              | renderer IPC facade、组件层导入方向、非 index 纯转导出、`new Error`、主进程直接用 `node:fs` 的白名单、运行时 import 成环等 |
-| `velaros/publishable-package-boundaries`                       | 本仓包的清单形状、README 段落、导入走 exports、根依赖策略、生产构建不出 source map                                         |
+| `velaros/publishable-package-boundaries`                       | 本仓包的清单形状（要发布的包另须 npm 形状）、README 段落、导入走 exports、根依赖策略、生产构建不出 source map              |
 | `velaros/object-assembly`                                      | Provider value 与大对象按职责分组，不平铺状态与动作                                                                        |
 | `velaros/renderer-registries`                                  | 页面注册表单一来源                                                                                                         |
 | `velaros/main-bundle-platform-packages`                        | 主进程对 `@velaros-ai/*` 只用静态导入，内联与外部 ESM 名单完整互斥                                                         |

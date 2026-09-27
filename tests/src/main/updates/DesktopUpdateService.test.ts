@@ -506,7 +506,7 @@ void describe('ReleaseFeedServer transfer ownership', () => {
             join(import.meta.dirname, 'fixtures/releaseFeedNative.mjs'),
             '--target=node',
             '--tsconfig-override',
-            join(root, 'tsconfig.node.json'),
+            join(root, 'tsconfig/node.json'),
             '--outfile',
             bundle,
           ],

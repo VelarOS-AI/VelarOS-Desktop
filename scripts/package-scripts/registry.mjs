@@ -73,7 +73,7 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.daily,
     summary:
-      '一键检查本地 Platform、Desktop packages 和 Electron 应用；输入与现有产物都未变化时跳过对应构建。',
+      '一键增量构建：先让已链接的 Platform 自己增量构建，再构建 Electron 应用；输入与产物都没变就跳过。',
   },
   release: {
     category: CATEGORY_LABELS.packaging,
@@ -84,12 +84,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.rare,
     summary: '从源素材重新生成应用图标资源。',
-  },
-  'build:packages': {
-    category: CATEGORY_LABELS.build,
-    audience: AUDIENCE_LABELS.release,
-    summary:
-      '从各 package 的 @velaros/* 依赖派生真实依赖图，拓扑排序后依序构建；加 --for <pkg> 只建某包的依赖闭包+自身。',
   },
   'check:project-prompts': {
     category: CATEGORY_LABELS.quality,
@@ -314,37 +308,12 @@ const COMMON_PACKAGE_SCRIPT_METADATA = {
   build: {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.release,
-    summary: '为 dist 消费路径或打包流程编译该 package。',
+    summary: '把该 package 编译到 dist。',
   },
   typecheck: {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
     summary: '只检查该 package 的 TypeScript 类型。',
-  },
-  prepack: {
-    category: CATEGORY_LABELS.packaging,
-    audience: AUDIENCE_LABELS.release,
-    summary: '打包前构建该 package 及必要的本地依赖。',
-  },
-  test: {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '运行该 package 自己维护的测试。',
-  },
-  'test:eval': {
-    category: CATEGORY_LABELS.test,
-    audience: AUDIENCE_LABELS.packageMaintainer,
-    summary: '运行该 package 的评估测试。',
-  },
-  preflight: {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.release,
-    summary: '运行该 package 的 build、测试和评估检查。',
-  },
-  'pack:local': {
-    category: CATEGORY_LABELS.packaging,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '创建本地 package tarball，用于手动安装验证。',
   },
   'copy:project-checks': {
     category: CATEGORY_LABELS.packaging,

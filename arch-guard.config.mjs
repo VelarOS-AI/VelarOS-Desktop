@@ -59,7 +59,6 @@ export default defineConfig({
       'packages/arch-guard-velaros/**',
       // IPC 契约和第三方声明/全局声明属于生成或环境适配层。
       'packages/ipc/src/contracts.ts',
-      'packages/*/src/velaros-globals.d.ts',
     ],
   },
   plugins: [velaros()],

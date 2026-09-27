@@ -1,0 +1,14 @@
+{
+  // 四个类型检查分区共用的编译选项。只放选项、不放文件：程序由分区各自圈定（门：check:typecheck-partitions）。
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "incremental": true
+  }
+}

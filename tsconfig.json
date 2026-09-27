@@ -1,6 +1,6 @@
 {
-  // bun test 不读 references，只认这里的 paths 解析源码别名：必须正好是 node、web 两份基底里源码别名的并集
-  // （门：check:typecheck-partitions）。类型钉子（ai、zod、@velaros-ai/core…）只对类型检查有用，放在基底里。
+  // bun test 不读 references，只认这里的 paths 解析源码别名：必须正好是各分区源码别名的并集
+  // （门：check:typecheck-partitions）。
   "compilerOptions": {
     "paths": {
       "@/*": ["./src/renderer/src/*"],
@@ -11,13 +11,12 @@
     }
   },
   "files": [],
-  // 编辑器（tsserver）靠这里的 references 找一个文件归哪份配置：直接引用类型检查的分区
-  // （scripts/typecheck/partitions.mjs），编辑器与 bun run typecheck 用同一套选项与文件归属。
-  // tsconfig.node.json / tsconfig.web.json 只是分区的选项基底，不含文件，引用它们编辑器就只能按默认选项猜。
+  // 编辑器（tsserver）与 Vite 靠这里的 references 找一个文件归哪份配置：正好是类型检查的四个分区
+  // （scripts/typecheck/partitions.mjs），编辑器、构建与 bun run typecheck 用同一套选项与文件归属。
   "references": [
-    { "path": "./tsconfig/typecheck/node.json" },
-    { "path": "./tsconfig/typecheck/node-tests.json" },
-    { "path": "./tsconfig/typecheck/web.json" },
-    { "path": "./tsconfig/typecheck/web-tests.json" }
+    { "path": "./tsconfig/node.json" },
+    { "path": "./tsconfig/node-tests.json" },
+    { "path": "./tsconfig/web.json" },
+    { "path": "./tsconfig/web-tests.json" }
   ]
 }

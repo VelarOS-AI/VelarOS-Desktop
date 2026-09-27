@@ -23,11 +23,16 @@ function readJson(relativePath) {
   return parsed.config
 }
 
-for (const baseConfigPath of ['tsconfig.node.json', 'tsconfig.web.json']) {
-  const config = readJson(baseConfigPath)
-  assert.deepEqual(config.files, [], `${baseConfigPath} 只能作为编译选项基底`)
-  assert.equal(config.include, undefined, `${baseConfigPath} 不得重建整仓 include`)
+/** 按 extends 展开后的编译选项。 */
+function readCompilerOptions(relativePath) {
+  const absolutePath = resolve(DesktopRoot, relativePath)
+  return ts.parseJsonConfigFileContent(readJson(relativePath), ts.sys, dirname(absolutePath)).options
 }
+
+// 共用选项的基底不是程序：带了文件就会被当成一个整仓程序跑起来。
+const baseConfig = readJson('tsconfig/base.json')
+assert.equal(baseConfig.files, undefined, 'tsconfig/base.json 只放编译选项，不放 files')
+assert.equal(baseConfig.include, undefined, 'tsconfig/base.json 只放编译选项，不放 include')
 
 // 编辑器按根 tsconfig 的 references 找文件归属：必须正好是这些分区，否则 IDE 用默认选项检查，满屏假报错。
 assert.deepEqual(
@@ -45,13 +50,13 @@ const describeAliases = (configPath) =>
 const rootAliases = describeAliases('tsconfig.json').sort()
 assert.deepEqual(
   rootAliases,
-  [...new Set(['tsconfig.node.json', 'tsconfig.web.json'].flatMap(describeAliases))].sort(),
-  '根 tsconfig.json 的 paths 必须正好是 tsconfig.node.json 与 tsconfig.web.json 源码别名的并集'
+  [...new Set(TypecheckPartitions.flatMap((partition) => describeAliases(partition.config)))].sort(),
+  '根 tsconfig.json 的 paths 必须正好是各分区源码别名的并集'
 )
 assert.equal(
   Object.keys(readJson('tsconfig.json').compilerOptions?.paths ?? {}).length,
   rootAliases.length,
-  '根 tsconfig.json 的 paths 只放源码别名，类型钉子写在基底里'
+  '根 tsconfig.json 的 paths 只放源码别名，类型钉子写在分区里'
 )
 
 const names = new Set()
@@ -59,10 +64,10 @@ const buildInfoPaths = new Set()
 for (const partition of TypecheckPartitions) {
   assert.equal(names.has(partition.name), false, `重复分区名：${partition.name}`)
   names.add(partition.name)
-  const config = readJson(partition.config)
-  assert.equal(config.compilerOptions?.noEmit, true, `${partition.name} 必须 noEmit`)
-  assert.equal(config.compilerOptions?.incremental, true, `${partition.name} 必须开启增量检查`)
-  const buildInfoPath = config.compilerOptions?.tsBuildInfoFile
+  const options = readCompilerOptions(partition.config)
+  assert.equal(options.noEmit, true, `${partition.name} 必须 noEmit`)
+  assert.equal(options.incremental, true, `${partition.name} 必须开启增量检查`)
+  const buildInfoPath = options.tsBuildInfoFile
   assert.equal(typeof buildInfoPath, 'string', `${partition.name} 缺少 tsBuildInfoFile`)
   assert.equal(
     buildInfoPaths.has(buildInfoPath),
@@ -109,9 +114,9 @@ const registeredCommands = [
 ].filter(Boolean)
 for (const command of registeredCommands) {
   assert.equal(
-    /tsc\b.*(?:tsconfig\.node\.json|tsconfig\.web\.json)/u.test(command),
+    /(?:^|[\s/])tsc(?:\s|$)/u.test(command),
     false,
-    `禁止整仓单 Program 类型检查：${command}`
+    `类型检查只经分区调度器，不直接起 tsc：${command}`
   )
 }
 

@@ -14,9 +14,9 @@ Desktop app IPC 的唯一契约包。
 ## Public Imports
 
 - `@velaros/ipc`
-- `@velaros/ipc/channels`
-- `@velaros/ipc/contracts`
 - `@velaros/ipc/protocol`：产品聊天协议、`chatStreamProtocol` 与 `ChatStreamConsumer`
+
+本包不构建：exports 直接指向 `src`，主进程、preload 与渲染进程的构建都把它当源码打进去（tsconfig 的 `@velaros/ipc` 别名也指向 `src`），类型检查归 node 分区。
 
 ## Boundary
 

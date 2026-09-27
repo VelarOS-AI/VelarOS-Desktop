@@ -4,35 +4,17 @@
   "description": "VelarOS Desktop arch-guard plugin: project paths, layer rules, forbidden imports and project-specific checks.",
   "private": true,
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    },
-    "./paths": {
-      "source": "./src/paths.ts",
-      "types": "./dist/paths.d.ts",
-      "import": "./dist/paths.js"
-    },
-    "./policies": {
-      "source": "./src/policies.ts",
-      "types": "./dist/policies.d.ts",
-      "import": "./dist/policies.js"
     }
   },
-  "files": [
-    "dist",
-    "README.md"
-  ],
   "scripts": {
     "clean": "rm -rf dist",
     "build": "bun run clean && tsc -p tsconfig.build.json && node ../../scripts/build/fixEsmExtensions.mjs dist && bun run copy:project-checks",
     "copy:project-checks": "mkdir -p dist/project && cp src/project/*.mjs dist/project/",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/arch-guard-velaros"
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@velaros-ai/arch-guard": "^0.3.2"

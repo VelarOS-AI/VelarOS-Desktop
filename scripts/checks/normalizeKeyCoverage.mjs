@@ -26,10 +26,12 @@ import { fileURLToPath } from 'node:url'
 
 import ts from 'typescript'
 
+import { readSourceAliases } from '../build/sourceAliases.mjs'
+import { TypecheckPartitions } from '../typecheck/partitions.mjs'
+
 const SCRIPT_DIR = resolve(fileURLToPath(import.meta.url), '..')
 const ROOT_DIR = resolve(SCRIPT_DIR, '../..')
 const SCAN_ROOTS = ['src', 'packages']
-const TSCONFIG_FILE_NAMES = ['tsconfig.json', 'tsconfig.node.json', 'tsconfig.web.json']
 const BASELINE_PATH = resolve(SCRIPT_DIR, 'normalizeKeyCoverage.baseline.json')
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx'])
 const EXCLUDED_DIRECTORY_NAMES = new Set([
@@ -65,23 +67,23 @@ function toPosix(filePath) {
   return relative(ROOT_DIR, filePath).split(sep).join('/')
 }
 
+/** 各类型检查分区的源码别名合成一张表（绝对路径），主进程与渲染进程的别名都要能跟进去。 */
 function loadPathAliases() {
-  const merged = {}
-  for (const fileName of TSCONFIG_FILE_NAMES) {
-    const { config } = ts.readConfigFile(resolve(ROOT_DIR, fileName), ts.sys.readFile)
-    Object.assign(merged, config?.compilerOptions?.paths ?? {})
-  }
-  return merged
+  const aliases = TypecheckPartitions.flatMap((partition) =>
+    readSourceAliases(resolve(ROOT_DIR, partition.config))
+  )
+  return Object.fromEntries(
+    aliases.map(({ specifier, wildcard, target }) =>
+      wildcard ? [`${specifier}/*`, [`${target}/*`]] : [specifier, [target]]
+    )
+  )
 }
 
-// 与 tsconfig 同款解析（bundler + preserveSymlinks + 全量 paths 别名），否则 `@shared/*`
-// 与 `@velaros-ai/*` 的类型一个都跟不进去。
+// 与类型检查同款解析（bundler + 源码别名），否则 `@shared/*` 与 `@velaros-ai/*` 的类型一个都跟不进去。
 const CompilerOptions = {
   allowJs: false,
-  baseUrl: ROOT_DIR,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   paths: loadPathAliases(),
-  preserveSymlinks: true,
 }
 const ModuleResolutionCache = ts.createModuleResolutionCache(ROOT_DIR, (value) => value)
 

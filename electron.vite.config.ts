@@ -218,9 +218,9 @@ export function moveStylesheetFirst(html: string, fileName: string): string {
   return `${withoutTarget.slice(0, first.index)}${target[0]}\n${indent}${withoutTarget.slice(first.index)}`
 }
 
-// 别名只在 tsconfig 的 paths 里定义：主进程与 preload 用 tsconfig.node.json 那份，渲染进程用 tsconfig.web.json 那份。
-const NodeSourceAliases = toViteAliases(readSourceAliases('tsconfig.node.json'))
-const WebSourceAliases = toViteAliases(readSourceAliases('tsconfig.web.json'))
+// 别名只在 tsconfig 的 paths 里定义：主进程与 preload 用 node 分区那份，渲染进程用 web 分区那份。
+const NodeSourceAliases = toViteAliases(readSourceAliases('tsconfig/node.json'))
+const WebSourceAliases = toViteAliases(readSourceAliases('tsconfig/web.json'))
 
 /** 开发态 CSS Modules 类名写成 `文件名__类名`，在 Elements 面板里能直接对上源码。 */
 function createDevScopedName(localName: string, filename: string): string {

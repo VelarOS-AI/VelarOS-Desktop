@@ -1,0 +1,25 @@
+{
+  // 主进程、预加载、共享代码与 IPC 契约，外加 electron.vite.config.ts。
+  "extends": "./base.json",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    // electron-vite 的 `?modulePath`、`?asset` 导入
+    "types": ["electron-vite/node"],
+    "tsBuildInfoFile": "../.velaros/workspace/typecheck/node.tsbuildinfo",
+    // 源码别名。根 tsconfig.json 另有一份给 bun test，两边由 check:typecheck-partitions 对齐。
+    "paths": {
+      "@main/*": ["../src/main/*"],
+      "@shared/*": ["../src/shared/*"],
+      "@velaros/ipc": ["../packages/ipc/src/index.ts"],
+      "@velaros/ipc/*": ["../packages/ipc/src/*"]
+    }
+  },
+  "include": [
+    "../src/shared/types/globals.d.ts",
+    "../src/main/**/*.ts",
+    "../src/preload/**/*.ts",
+    "../src/shared/**/*.ts",
+    "../packages/ipc/src/**/*.ts",
+    "../electron.vite.config.ts"
+  ]
+}

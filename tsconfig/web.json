@@ -1,0 +1,27 @@
+{
+  // 渲染进程。
+  "extends": "./base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "tsBuildInfoFile": "../.velaros/workspace/typecheck/web.tsbuildinfo",
+    "paths": {
+      // 链接进来的 @velaros-ai/ui 自带另一份 @types/react，编辑器用的 TS 5.9 会把两份 JSX 类型当成不同的
+      // （原生 TS 7 不会），所以钉到本仓这一份。
+      "react": ["../node_modules/@types/react"],
+      "react/*": ["../node_modules/@types/react/*"],
+      // 源码别名。根 tsconfig.json 另有一份给 bun test，两边由 check:typecheck-partitions 对齐。
+      "@/*": ["../src/renderer/src/*"],
+      "@shared/*": ["../src/shared/*"],
+      "@velaros/ipc": ["../packages/ipc/src/index.ts"],
+      "@velaros/ipc/*": ["../packages/ipc/src/*"]
+    }
+  },
+  "files": [
+    "../src/shared/types/globals.d.ts",
+    "../src/renderer/src/env.d.ts",
+    "../src/preload/index.d.ts",
+    "../src/renderer/src/main.tsx"
+  ],
+  "include": ["../src/renderer/**/*.ts", "../src/renderer/**/*.tsx"]
+}

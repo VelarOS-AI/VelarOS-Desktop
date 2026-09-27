@@ -4,8 +4,10 @@ import { dirname, resolve } from 'node:path'
 
 import ts from 'typescript'
 
-/** 指向本仓源码（src/ 或 packages/<包>/src）的才算别名；指向 node_modules 的是类型钉子，不算。 */
-const SourceTargetPattern = /^(?:src|packages\/[^/]+\/src)(?:\/|$)/u
+/** 指向 node_modules 的是类型钉子（如 react 钉到本仓的 @types/react），不算源码别名。 */
+function isTypePin(absoluteTarget) {
+  return absoluteTarget.split(/[\\/]/u).includes('node_modules')
+}
 
 /**
  * 读一份 tsconfig（含 extends）里的源码别名。`@/*` 这类带通配的记成目录别名，`@velaros/ipc` 这类精确名记成文件别名。
@@ -22,14 +24,10 @@ function readSourceAliases(tsconfigPath) {
   const aliases = []
   for (const [key, [target] = []] of Object.entries(options.paths ?? {})) {
     if (!target) continue
-    const relativeTarget = target.replace(/^\.\//u, '')
-    if (!SourceTargetPattern.test(relativeTarget)) continue
     const wildcard = key.endsWith('/*')
-    aliases.push({
-      specifier: wildcard ? key.slice(0, -2) : key,
-      wildcard,
-      target: resolve(basePath, wildcard ? relativeTarget.slice(0, -2) : relativeTarget),
-    })
+    const absoluteTarget = resolve(basePath, wildcard ? target.replace(/\/\*$/u, '') : target)
+    if (isTypePin(absoluteTarget)) continue
+    aliases.push({ specifier: wildcard ? key.slice(0, -2) : key, wildcard, target: absoluteTarget })
   }
   return aliases
 }

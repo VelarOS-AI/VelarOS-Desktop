@@ -4,35 +4,9 @@
   "description": "Desktop app IPC channels, typed contracts, and renderer IPC surface for VelarOS Desktop.",
   "private": true,
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    },
-    "./channels": {
-      "types": "./dist/channels.d.ts",
-      "import": "./dist/channels.js"
-    },
-    "./contracts": {
-      "types": "./dist/contracts.d.ts",
-      "import": "./dist/contracts.js"
-    },
-    "./protocol": {
-      "types": "./dist/protocol/index.d.ts",
-      "import": "./dist/protocol/index.js"
-    }
-  },
-  "files": [
-    "dist",
-    "README.md"
-  ],
-  "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json",
-    "clean": "rm -rf dist",
-    "build": "bun run clean && node ../../node_modules/typescript/bin/tsc -p tsconfig.build.json && node ../../scripts/build/copy-velaros-globals-to-dist.mjs",
-    "prepack": "node ../../scripts/build/buildPackageTopology.mjs --for @velaros/ipc"
+    ".": "./src/index.ts",
+    "./protocol": "./src/protocol/index.ts"
   },
   "dependencies": {
     "@velaros-ai/core": "link:@velaros-ai/core"

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用途：一键按依赖顺序构建已链接 Platform、Desktop packages 与 Electron 应用；输入和产物均未变化时跳过。
+// 用途：一键按依赖顺序构建已链接 Platform 与 Electron 应用；输入和产物均未变化时跳过。
 
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -181,35 +181,6 @@ function resolveLinkedPlatformRoot() {
   return null
 }
 
-function listDesktopPackageDirectories() {
-  const root = resolve(DesktopRoot, 'packages')
-  return readdirSync(root, { withFileTypes: true })
-    .filter(
-      (entry) => entry.isDirectory() && existsSync(resolve(root, entry.name, 'package.json'))
-    )
-    .map((entry) => resolve(root, entry.name))
-    .sort()
-}
-
-function desktopPackageInputFingerprint(packageDirectories) {
-  return fingerprint('desktop-packages:input', (hash) => {
-    for (const path of [
-      resolve(DesktopRoot, 'bun.lock'),
-      resolve(DesktopRoot, 'package.json'),
-      resolve(DesktopRoot, 'scripts/build/buildPackageTopology.mjs'),
-      resolve(DesktopRoot, 'tsconfig.json'),
-      resolve(DesktopRoot, 'tsconfig.node.json'),
-    ]) {
-      if (existsSync(path)) updateHashWithFile(hash, path, relative(DesktopRoot, path))
-    }
-    for (const directory of packageDirectories) {
-      updateHashWithTree(hash, directory, relative(DesktopRoot, directory), {
-        ignoredDirectories: IgnoredInputDirectoryNames,
-      })
-    }
-  })
-}
-
 function declaredVelarosPackageRoots() {
   const manifest = readJson(resolve(DesktopRoot, 'package.json'))
   const names = new Set(
@@ -222,22 +193,17 @@ function declaredVelarosPackageRoots() {
     .filter((entry) => existsSync(entry.root))
 }
 
-function electronInputFingerprint(packageDirectories) {
-  const sourceTrees = [
-    'src',
-    'apps',
-    'tsconfig/typecheck',
-    'resources',
-  ]
+function electronInputFingerprint() {
+  // IPC 契约包不单独构建，它的源码直接打进三个进程。
+  const sourceTrees = ['src', 'packages/ipc/src', 'tsconfig', 'resources']
   const sourceFiles = [
     'bun.lock',
     'electron.vite.config.ts',
     'package.json',
     'scripts/build/mainBundledPlatformPackages.json',
     'scripts/build/mainExternalEsmPlatformPackages.json',
+    'scripts/build/sourceAliases.mjs',
     'tsconfig.json',
-    'tsconfig.node.json',
-    'tsconfig.web.json',
   ]
 
   return fingerprint('electron-app:input', (hash) => {
@@ -250,13 +216,6 @@ function electronInputFingerprint(packageDirectories) {
     for (const relativePath of sourceFiles) {
       const path = resolve(DesktopRoot, relativePath)
       if (existsSync(path)) updateHashWithFile(hash, path, relativePath)
-    }
-    for (const directory of packageDirectories) {
-      updateHashWithTree(
-        hash,
-        resolve(directory, 'dist'),
-        `${relative(DesktopRoot, directory)}/dist`
-      )
     }
     for (const entry of declaredVelarosPackageRoots()) {
       updateHashWithTree(hash, resolve(entry.root, 'dist'), `linked/${entry.name}/dist`)
@@ -297,8 +256,8 @@ function printHelp() {
   bun run build:incremental
   bun run build:incremental -- --force
 
-顺序检查已明确链接的 VelarOS-Platform、Desktop packages、Electron main/preload/renderer。
-只有输入指纹和现有产物指纹同时未变化才跳过；--force 强制重建 Desktop 两层。
+先让已链接的 VelarOS-Platform 自己增量构建，再构建 Electron main/preload/renderer。
+只有输入指纹和现有产物指纹同时未变化才跳过；--force 强制重建 Electron 应用。
 `)
 }
 
@@ -317,26 +276,7 @@ function main() {
       console.log('· 未使用本地 Platform 链接，跳过 Platform 源码构建。')
     }
 
-    const packageDirectories = listDesktopPackageDirectories()
-    const packageInput = desktopPackageInputFingerprint(packageDirectories)
-    const packageOutputs = packageDirectories.map((directory) => resolve(directory, 'dist'))
-    const currentPackageOutput = outputFingerprint('desktop-packages', packageOutputs)
-    if (
-      shouldSkipStage(cache, 'desktop-packages', packageInput, currentPackageOutput, options.force)
-    ) {
-      console.log('· 跳过 Desktop packages（输入与 dist 均未变化）')
-    } else {
-      console.log('▸ 构建 Desktop packages')
-      run('node', ['scripts/build/buildPackageTopology.mjs'], DesktopRoot)
-      recordStage(
-        cache,
-        'desktop-packages',
-        packageInput,
-        outputFingerprint('desktop-packages', packageOutputs)
-      )
-    }
-
-    const electronInput = electronInputFingerprint(packageDirectories)
+    const electronInput = electronInputFingerprint()
     const electronOutputs = ['main', 'preload', 'renderer'].map((path) =>
       resolveGeneratedPath(DesktopRoot, 'electron', path)
     )
@@ -366,7 +306,7 @@ function main() {
     }
     run('node', ['scripts/build/checkBundleBudgets.mjs'], DesktopRoot)
 
-    console.log('完成：Platform、Desktop packages 与 Electron 应用均已是当前输入对应产物。')
+    console.log('完成：Platform 与 Electron 应用均已是当前输入对应产物。')
   } finally {
     releaseLock()
   }

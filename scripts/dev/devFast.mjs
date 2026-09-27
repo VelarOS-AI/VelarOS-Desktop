@@ -471,7 +471,7 @@ async function buildElectronEntrypoints(options) {
     sourcemap: options.sourcemap,
     sourcesContent: false,
     target: 'node22',
-    tsconfig: resolve(root, 'tsconfig.node.json'),
+    tsconfig: resolve(root, 'tsconfig/node.json'),
   }
 
   await Promise.all([

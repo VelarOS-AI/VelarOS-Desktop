@@ -1,0 +1,17 @@
+{
+  // 主进程、共享代码与脚本的测试。
+  "extends": "./node.json",
+  "compilerOptions": {
+    // 测试会导入 scripts/ 下的 .mjs
+    "allowJs": true,
+    "tsBuildInfoFile": "../.velaros/workspace/typecheck/node-tests.tsbuildinfo"
+  },
+  "files": ["../node_modules/bun-types/test.d.ts"],
+  "include": [
+    "../src/shared/types/globals.d.ts",
+    "../tests/bun-sqlite.d.ts",
+    "../tests/electronViteConfig.test.ts",
+    "../tests/src/main/**/*.ts",
+    "../tests/scripts/**/*.ts"
+  ]
+}

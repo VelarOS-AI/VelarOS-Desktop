@@ -14,7 +14,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   ['build:incremental', 'node scripts/build/buildIncremental.mjs'],
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
-  ['build:packages', 'node scripts/build/buildPackageTopology.mjs'],
   ['check:project-prompts', 'node scripts/checks/projectPrompts.mjs'],
   ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],
   [
