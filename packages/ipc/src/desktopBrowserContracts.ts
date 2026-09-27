@@ -26,6 +26,10 @@ export interface BrowserWorkspaceArtifactListItem {
   /** 相对站点工作区根的路径，分隔符统一为 `/`。 */
   relativePath: string
   name: string
+  /** 字节数；读不到是 0。 */
+  size: number
+  /** 最后修改时间（毫秒）；读不到是 0。 */
+  modifiedAt: number
 }
 
 export interface BrowserWorkspaceArtifactsOverview {

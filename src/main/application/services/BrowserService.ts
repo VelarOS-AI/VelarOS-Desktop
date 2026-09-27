@@ -1,4 +1,4 @@
-import { realpath } from 'node:fs/promises'
+import { realpath, stat } from 'node:fs/promises'
 import { basename, relative, sep } from 'node:path'
 
 import { userFacingError } from '@shared/errors/UserFacingError'
@@ -295,8 +295,29 @@ export class BrowserService implements BrowserServiceApi {
         }
       })
       .filter((artifact) => isListedBrowserArtifact(artifact.relativePath))
-      .slice(0, clampBrowserWorkspaceLimit(limit, BrowserWorkspaceLimits.artifacts))
-    return { browserContext: site, artifacts }
+    const stamped = await Promise.all(
+      artifacts.map(async (artifact) => ({ ...artifact, ...(await this.fileStamp(artifact.path)) }))
+    )
+    // 新的在前：条数到了上限截掉的是最旧的
+    stamped.sort((left, right) => right.modifiedAt - left.modifiedAt)
+    return {
+      browserContext: site,
+      artifacts: stamped.slice(
+        0,
+        clampBrowserWorkspaceLimit(limit, BrowserWorkspaceLimits.artifacts)
+      ),
+    }
+  }
+
+  /** 文件的大小与修改时间；刚被删掉之类读不到的记 0，照样列出来。 */
+  private async fileStamp(path: string): Promise<{ size: number; modifiedAt: number }> {
+    try {
+      const info = await stat(path)
+      return { size: info.size, modifiedAt: info.mtimeMs }
+    } catch (error) {
+      this.log.debug('站点文件读不到大小与时间', { path, error: AppError.getMessage(error) })
+      return { size: 0, modifiedAt: 0 }
+    }
   }
 
   public readWorkspaceFile(

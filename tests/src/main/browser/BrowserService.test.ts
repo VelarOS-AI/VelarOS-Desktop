@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, type TestContext } from 'node:test'
@@ -203,9 +203,12 @@ test('artifacts are grouped by the directory Platform writes them to', async (t)
     'downloads/report.csv',
     '.DS_Store',
   ]
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     await mkdir(dirname(join(site.workspaceRoot, file)), { recursive: true })
     await writeFile(join(site.workspaceRoot, file), 'x')
+    // 越往后写的越新
+    const modified = new Date(Date.UTC(2026, 8, 27, 8, index))
+    await utimes(join(site.workspaceRoot, file), modified, modified)
   }
 
   const overview = await f.service.listArtifacts('s1')
@@ -221,7 +224,18 @@ test('artifacts are grouped by the directory Platform writes them to', async (t)
       ['screenshot', 'artifacts/screenshots/browser-1.png'],
     ]
   )
-  assert.equal((await f.service.listArtifacts('s1', 2)).artifacts.length, 2)
+  // 新的在前，带大小与修改时间；到了上限截掉的是旧的
+  assert.deepEqual(
+    (await f.service.listArtifacts('s1', 2)).artifacts.map((artifact) => [
+      artifact.relativePath,
+      artifact.size,
+      artifact.modifiedAt,
+    ]),
+    [
+      ['downloads/report.csv', 1, Date.UTC(2026, 8, 27, 8, 6)],
+      ['artifacts/memory/heap-1.heapsnapshot', 1, Date.UTC(2026, 8, 27, 8, 5)],
+    ]
+  )
   assert.equal((await f.service.readWorkspaceFile('s1', 'downloads/report.csv')).content, 'x')
   await assert.rejects(f.service.readWorkspaceFile('s1', '../outside.txt'))
 })
