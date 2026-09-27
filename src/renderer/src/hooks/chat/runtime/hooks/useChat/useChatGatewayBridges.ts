@@ -314,7 +314,7 @@ export function createHookSendTask(
       )
     )
     // messageId 随同 commandId 重试复用；本次 runId 才能区分超时前后的投递世代。
-    const ownsSubmission = (session: ChatSession | undefined): boolean =>
+    const ownsSubmission = (session: LooseOptional<ChatSession>): boolean =>
       session?.runtime.pendingSubmissionId === userMessage.id &&
       session.messages.some((message) => message.id === userMessage.id && message.runId === runId)
     const stillPreparing = (): boolean => {

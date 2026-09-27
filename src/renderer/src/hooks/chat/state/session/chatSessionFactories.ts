@@ -275,7 +275,7 @@ interface CreateSessionOptions {
   title?: LooseOptional<string>
   createdAt?: number
   selectedModel?: string
-  selectedProvider?: Nullable<ChatProviderId>
+  selectedProvider?: LooseOptional<ChatProviderId>
   goalMode?: boolean
   /** 工作区创建即固定。无 projectRef 即 System。 */
   space?: WorkspaceSpaceKindValue

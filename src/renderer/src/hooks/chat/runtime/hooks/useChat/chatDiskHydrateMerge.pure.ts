@@ -1,6 +1,6 @@
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
-import { isEmpty, isNonBlankString, isPresent } from '@velaros-ai/core'
+import { isEmpty, isNonBlankString, isNotNull, isPresent } from '@velaros-ai/core'
 
 import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatFolder, ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
@@ -114,7 +114,7 @@ export class ChatDiskHydrationMerge {
     string,
     Array<{ previous?: ChatFolder; current: ChatFolder }>
   >()
-  private selectionOverride: string | undefined
+  private selectionOverride: Nullable<string> = null
 
   constructor(private baseline: ChatState) {}
 
@@ -202,19 +202,18 @@ export class ChatDiskHydrationMerge {
     }
     const isVisible = (id: string): boolean =>
       folders.some((folder) => folder.id === id && !isPresent(folder.archivedAt))
-    const activeFolderId =
-      this.selectionOverride !== undefined
-        ? isVisible(this.selectionOverride)
-          ? this.selectionOverride
-          : ''
-        : registry && !registry.activeFolderId
-          ? ''
-          : ([
-              registry?.activeFolderId,
-              sessions.find((session) => session.id === activeMemberId)?.folderId,
-              current.activeFolderId,
-              folders.find((folder) => !isPresent(folder.archivedAt))?.id,
-            ].find((id): id is string => !!id && isVisible(id)) ?? '')
+    const activeFolderId = isNotNull(this.selectionOverride)
+      ? isVisible(this.selectionOverride)
+        ? this.selectionOverride
+        : ''
+      : registry && !registry.activeFolderId
+        ? ''
+        : ([
+            registry?.activeFolderId,
+            sessions.find((session) => session.id === activeMemberId)?.folderId,
+            current.activeFolderId,
+            folders.find((folder) => !isPresent(folder.archivedAt))?.id,
+          ].find((id): id is string => !!id && isVisible(id)) ?? '')
     const next = { ...current, folders, sessions, activeFolderId }
     this.baseline = next
     return next

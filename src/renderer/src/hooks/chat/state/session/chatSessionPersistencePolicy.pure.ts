@@ -110,7 +110,7 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     projectRef: session.rootPath,
     workspaceSourceRoot: session.workspaceSourceRoot,
     contextGovernance: {
-      contextViewId: session.contextView?.id ?? null,
+      contextViewId: toNullable(session.contextView?.id),
       contextViewCount: session.contextViewStore.views.length,
     },
     // 建议在 run 结束后异步返回；单独纳入即时指纹，确保无需等待下一次消息或卸载就落盘。

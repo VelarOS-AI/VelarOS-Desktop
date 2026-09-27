@@ -13,10 +13,12 @@ import {
   isBoolean,
   isEmpty,
   isFiniteNumber,
+  isNull,
   isPlainObject,
   isPresent,
   isString,
   isUndefined,
+  toNullable,
 } from '@velaros-ai/core'
 
 import {
@@ -223,7 +225,7 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
       outputTruncated: call.outputTruncated,
     })),
     error: payload.error,
-    durationMs: payload.durationMs ?? null,
+    durationMs: toNullable(payload.durationMs),
   }
   return updateRunMessage(session, payload.runId, (blocks) => {
     const index = blocks.findIndex(
@@ -476,7 +478,7 @@ function isConversationScriptProjection(value: unknown): value is ReplayedScript
     !isString(value.source) ||
     value.source.length > ConversationScriptSourceMaxChars ||
     !isBoolean(value.sourceTruncated) ||
-    !(value.error === null || isString(value.error)) ||
+    !(isNull(value.error) || isString(value.error)) ||
     !isArray(value.calls)
   )
     return false
@@ -502,14 +504,14 @@ function isConversationAgentProjection(value: unknown): value is ConversationAge
     isPlainObject(value) &&
     isString(value.id) &&
     value.id.startsWith('conversation:agent:') &&
-    (value.anchorId === null || isString(value.anchorId)) &&
+    (isNull(value.anchorId) || isString(value.anchorId)) &&
     isString(value.task) &&
     value.task.length <= ConversationAgentTextMaxChars &&
     isString(value.profile) &&
     AgentStatuses.includes(String(value.status)) &&
     isString(value.answer) &&
     value.answer.length <= ConversationAgentTextMaxChars &&
-    (value.error === null || isString(value.error)) &&
+    (isNull(value.error) || isString(value.error)) &&
     isFiniteNumber(value.startedAt) &&
     isFiniteNumber(value.updatedAt)
   )

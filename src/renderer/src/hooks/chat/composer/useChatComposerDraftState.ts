@@ -73,7 +73,7 @@ function browserElementSelectionKey(selection: BrowserElementSelection): string 
 }
 
 function normalizeBrowserElementSelections(
-  selections: readonly BrowserElementSelection[] | undefined
+  selections?: readonly BrowserElementSelection[]
 ): BrowserElementSelection[] {
   const latestByKey = new Map<string, BrowserElementSelection>()
 

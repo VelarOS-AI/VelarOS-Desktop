@@ -1,5 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
+import { isNotNull, toNullable } from '@velaros-ai/core'
+
 import { useMemoizedFn } from '@/hooks/generic'
 
 import type {
@@ -52,7 +54,7 @@ export function useQueuedComposerDrafts({
   }, [scopeId, snapshot, isRunBlocked, pauseAutomaticDrain, send])
 
   const getDraft = (id: string): Nullable<QueuedComposerDraft> =>
-    store.snapshot(scopeId).drafts.find((draft) => draft.id === id) ?? null
+    toNullable(store.snapshot(scopeId).drafts.find((draft) => draft.id === id))
   const runDraftNow = async (id: string): Promise<void> => {
     if (!isRunBlocked) await store.submit(scopeId, id, send)
   }
@@ -63,7 +65,7 @@ export function useQueuedComposerDrafts({
     errorMessage: snapshot.errorMessage,
     drainingId: snapshot.drainingId,
     isDraining: !!snapshot.drainingId,
-    isPaused: pauseAutomaticDrain || snapshot.blockedId !== null,
+    isPaused: pauseAutomaticDrain || isNotNull(snapshot.blockedId),
     submitDraftById: (id, deliver) => store.submit(scopeId, id, deliver),
     enqueueDraft: (input, options) => store.enqueue(scopeId, input, options),
     moveDraft: (id, direction) => store.move(scopeId, id, direction),

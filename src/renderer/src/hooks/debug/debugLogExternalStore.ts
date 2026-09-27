@@ -10,7 +10,7 @@ type LogSnapshotCache = {
   snapshot: DebugLogPanelRecord[]
 }
 
-const logSnapshotCache: { current: LogSnapshotCache | null } = { current: null }
+const logSnapshotCache: { current: Nullable<LogSnapshotCache> } = { current: null }
 
 export function subscribeDebugLogExternalStore(listener: () => void): () => void {
   return subscribeDebugLogRecords(() => {

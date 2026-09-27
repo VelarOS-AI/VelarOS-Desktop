@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ChatConfig } from '@velaros/ipc'
 
-import { isBlank, Log } from '@velaros-ai/core'
+import { isBlank, isEmpty, Log } from '@velaros-ai/core'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -101,7 +101,7 @@ export function useChatProviderModelCatalog({
       .listProviderModels(request)
       .then((result) => {
         if (!active || !result.ok) return
-        if (result.data.models.length > 0) catalogCache.set(signature, result.data)
+        if (!isEmpty(result.data.models)) catalogCache.set(signature, result.data)
         setState({ signature, catalog: result.data })
       })
       .catch((error) => {

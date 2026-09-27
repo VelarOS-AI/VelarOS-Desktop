@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { isProjectRootSource } from '@velaros/ipc'
 
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
@@ -82,28 +81,16 @@ export function useWorkspaceSessionControlViewModel({
     : activeRootEntry
       ? getWorkspaceRootDisplayName(activeRootEntry)
       : t('workspace.systemRoot')
-  const flyoutWorkspace = useMemo<WorkspaceSessionFlyoutWorkspaceState>(
-    () => ({
-      activeRootEntry,
-      activeBrowserSiteContext: browserSiteContext,
-      isSystemWorkspaceActive,
-      activeRootLabel,
-      browserSiteUrls,
-      error,
-      isMutating,
-      projectRoots,
-    }),
-    [
-      activeRootEntry,
-      activeRootLabel,
-      browserSiteContext,
-      isSystemWorkspaceActive,
-      browserSiteUrls,
-      error,
-      isMutating,
-      projectRoots,
-    ]
-  )
+  const flyoutWorkspace: WorkspaceSessionFlyoutWorkspaceState = {
+    activeRootEntry,
+    activeBrowserSiteContext: browserSiteContext,
+    isSystemWorkspaceActive,
+    activeRootLabel,
+    browserSiteUrls,
+    error,
+    isMutating,
+    projectRoots,
+  }
 
   const { selectWorkspaceRootAndLeaveBrowserSite } = useWorkspaceSessionRootSwitcher({
     browserSiteContext,

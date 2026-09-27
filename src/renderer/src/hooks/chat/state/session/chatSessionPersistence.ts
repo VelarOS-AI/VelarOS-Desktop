@@ -283,11 +283,10 @@ function isRuntimeContextUsagePressureKind(
 }
 
 function normalizeRuntimeContextUsageLedgerEntry(
-  value: unknown
+  record: unknown
 ): Nullable<RestoredRuntimeContextUsageEstimate['ledger'][number]> {
-  if (!value || !isObject(value)) return null
+  if (!isPlainObject(record)) return null
 
-  const record = value as Record<string, unknown>
   if (
     !isString(record.id) ||
     !isString(record.zone) ||
@@ -318,11 +317,10 @@ function normalizeRuntimeContextUsageLedgerEntry(
 }
 
 function normalizeRuntimeContextUsageEstimate(
-  value: unknown
+  record: unknown
 ): ChatSession['runtime']['lastContextUsageEstimate'] {
-  if (!value || !isObject(value)) return null
+  if (!isPlainObject(record)) return null
 
-  const record = value as Record<string, unknown>
   if (
     (!isNull(record.turn) && !isFiniteNumber(record.turn)) ||
     !isString(record.model) ||
@@ -375,7 +373,7 @@ function normalizeRuntimeContextUsageEstimate(
 
   return {
     mediaTokenCoverage: record.mediaTokenCoverage === 'unknown' ? 'unknown' : 'none',
-    mediaPartCount: isFiniteNumber(record.mediaPartCount) ? record.mediaPartCount : undefined,
+    mediaPartCount: optionalWhen(isFiniteNumber, record.mediaPartCount),
     turn,
     model,
     estimatedTokens,
@@ -467,7 +465,7 @@ function normalizeRestoredRuntime(
     pendingSubmissionStopRequested: undefined,
     lastError: isRunningEphemeral
       ? 'The previous execution disconnected before its final state was confirmed.'
-      : (rawRuntime.lastError ?? null),
+      : toNullable(rawRuntime.lastError),
     usageTelemetry: isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
     lastContextUsageEstimate: normalizeRuntimeContextUsageEstimate(
       rawRuntime.lastContextUsageEstimate
@@ -579,10 +577,9 @@ function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag']
   const dependencySummaries = isArray(candidate.dependencySummaries)
     ? candidate.dependencySummaries
         .map((entry) => {
-          if (!entry || !isObject(entry)) return null
-          const item = entry as Record<string, unknown>
-          return isString(item.nodeId) && isString(item.summary)
-            ? { nodeId: item.nodeId, summary: item.summary }
+          if (!isPlainObject(entry)) return null
+          return isString(entry.nodeId) && isString(entry.summary)
+            ? { nodeId: entry.nodeId, summary: entry.summary }
             : null
         })
         .filter((entry): entry is { nodeId: string; summary: string } => !!entry)

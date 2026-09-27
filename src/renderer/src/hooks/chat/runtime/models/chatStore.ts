@@ -24,7 +24,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
-import { isFunction } from '@velaros-ai/core'
+import { isFunction, toNullable } from '@velaros-ai/core'
 
 import {
   createFreshFolder,
@@ -57,27 +57,26 @@ export interface ChatStoreState {
 }
 
 function getActiveFolderFromChat(chat: ChatState): Nullable<ChatFolder> {
-  return chat.folders.find((folder) => folder.id === chat.activeFolderId) ?? null
+  return toNullable(chat.folders.find((folder) => folder.id === chat.activeFolderId))
 }
 
 function getSelectedChatMember(chat: ChatState): Nullable<ChatSession> {
   const folder = getActiveFolderFromChat(chat)
   if (!folder) return null
 
-  return (
+  return toNullable(
     chat.sessions.find(
       (session) =>
         session.id === folder.activeMemberSessionId &&
         session.folderId === folder.id &&
         !isFolderMemberArchived(folder, session.id)
     ) ??
-    chat.sessions.find(
-      (session) =>
-        folder.memberSessionIds.includes(session.id) &&
-        session.folderId === folder.id &&
-        !isFolderMemberArchived(folder, session.id)
-    ) ??
-    null
+      chat.sessions.find(
+        (session) =>
+          folder.memberSessionIds.includes(session.id) &&
+          session.folderId === folder.id &&
+          !isFolderMemberArchived(folder, session.id)
+      )
   )
 }
 

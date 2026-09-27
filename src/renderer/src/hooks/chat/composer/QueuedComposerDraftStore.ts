@@ -1,5 +1,6 @@
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
+import { isEmpty, isNotNull } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
@@ -59,7 +60,7 @@ export class QueuedComposerDraftStore {
 
   private update(scopeId: string, patch: Partial<QueueSnapshot>): void {
     const next = { ...this.snapshot(scopeId), ...patch }
-    if (!next.drafts.length && !next.drainingId && !next.errorMessage) this.queues.delete(scopeId)
+    if (isEmpty(next.drafts) && !next.drainingId && !next.errorMessage) this.queues.delete(scopeId)
     else this.queues.set(scopeId, next)
     for (const listener of this.listeners) listener()
   }
@@ -171,7 +172,7 @@ export class QueuedComposerDraftStore {
   ): Promise<void> {
     const current = this.snapshot(scopeId)
     const first = current.drafts[0]
-    if (state.busy || state.paused || !first || current.blockedId !== null) return
+    if (state.busy || state.paused || !first || isNotNull(current.blockedId)) return
     await this.submit(scopeId, first.id, send)
   }
 }

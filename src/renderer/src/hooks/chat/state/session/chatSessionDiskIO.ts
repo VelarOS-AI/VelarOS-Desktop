@@ -1,6 +1,6 @@
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
-import { isBlank, isEmpty, isObject, isString, Log } from '@velaros-ai/core'
+import { isBlank, isEmpty, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
 import { rendererIpc } from '@/ipc'
@@ -137,12 +137,11 @@ function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {
 /**
  * 扁平「一 session = 一工作区」，只要求会话有非空 id。
  */
-function isFlatWorkspaceSessionRecord(value: unknown): boolean {
-  if (!value || !isObject(value)) return false
-  const record = value as Record<string, unknown>
+function isFlatWorkspaceSessionRecord(record: unknown): boolean {
+  if (!isPlainObject(record)) return false
   if (Object.hasOwn(record, 'kind')) return false
-  if (isObject(record.runtime)) {
-    const runtime = record.runtime as Record<string, unknown>
+  if (isPlainObject(record.runtime)) {
+    const runtime = record.runtime
     if (
       Object.hasOwn(runtime, 'evidenceLedger') ||
       Object.hasOwn(runtime, 'stickyDockItems') ||

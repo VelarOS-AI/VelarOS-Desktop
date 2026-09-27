@@ -312,7 +312,7 @@ export function getCompletedActionKey(
   if (!resolution) return null
 
   const entry = entries.find((candidate) => candidate.action.kind === resolution.actionKind)
-  return entry?.key ?? null
+  return toNullable(entry?.key)
 }
 
 function buildTextInputSignature(input: LooseOptional<UserActionCardTextInput>): unknown {

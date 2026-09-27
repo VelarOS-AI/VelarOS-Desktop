@@ -9,7 +9,7 @@ type ConsoleSnapshotCache = {
   snapshot: RuntimeInspectionConsoleEntry[]
 }
 
-const consoleSnapshotCache: { current: ConsoleSnapshotCache | null } = { current: null }
+const consoleSnapshotCache: { current: Nullable<ConsoleSnapshotCache> } = { current: null }
 
 export function subscribeDebugConsoleExternalStore(listener: () => void): () => void {
   return subscribeRuntimeInspectionConsoleEntries(() => {

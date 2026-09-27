@@ -124,7 +124,7 @@ function normalizeBrowserNavigationHistoryEntries(
 }
 
 function normalizeBrowserNavigationHistoryIndex(
-  index: number | undefined,
+  index: LooseOptional<number>,
   entries: BrowserNavigationHistoryEntry[]
 ): number {
   if (isEmpty(entries)) return -1
@@ -134,7 +134,7 @@ function normalizeBrowserNavigationHistoryIndex(
   return Math.min(Math.max(index as number, 0), entries.length - 1)
 }
 
-function mergeBrowserSiteUrls(previousUrls: string[], nextUrl: string | undefined): string[] {
+function mergeBrowserSiteUrls(previousUrls: string[], nextUrl?: string): string[] {
   const normalizedNextUrl = normalizeBrowserDisplayUrl(nextUrl)
   if (!normalizedNextUrl) return normalizeBrowserSiteUrls(previousUrls)
 
@@ -143,7 +143,7 @@ function mergeBrowserSiteUrls(previousUrls: string[], nextUrl: string | undefine
 
 function mergeBrowserNavigationHistory(
   previousWorkspace: PersistedSessionWorkspace,
-  nextUrl: string | undefined
+  nextUrl?: string
 ): {
   entries: BrowserNavigationHistoryEntry[]
   index: number

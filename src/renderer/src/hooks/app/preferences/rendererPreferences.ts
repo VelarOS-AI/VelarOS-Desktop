@@ -25,7 +25,7 @@ const rendererPreferencesStore = createLocalStorageJsonStore({
 })
 
 function normalizeRendererPreferences(
-  preferences: Partial<RendererPreferences> | undefined
+  preferences?: Partial<RendererPreferences>
 ): RendererPreferences {
   return {
     locale:

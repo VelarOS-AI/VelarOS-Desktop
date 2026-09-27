@@ -269,6 +269,7 @@ function persistAllChatSessionsSync(onFolderRegistryWriteError: (error: unknown)
   if (state.diskSessionHydrated) {
     try {
       saveFolderRegistryToDiskSync(state.chat)
+      // @arch-guard:suspend code-style/require-error-logging 理由：saveFolderRegistryToDiskSync 抛出前已记日志，这里交给 onFolderRegistryWriteError 弹窗告知用户，与异步写盘的 .catch 同一处理。
     } catch (error) {
       onFolderRegistryWriteError(error)
     }

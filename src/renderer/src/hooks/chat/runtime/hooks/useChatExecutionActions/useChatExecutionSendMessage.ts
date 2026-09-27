@@ -220,6 +220,9 @@ export function createChatExecutionSendMessage(
           )
           return true
         } catch (error) {
+          Log.tag('ChatSubmission').warn('运行中补充的话未被接收', {
+            error: AppError.getMessage(error),
+          })
           updateChatSession(sessionId, (session) =>
             session.runtime.lastRunStartedAt === currentSession.runtime.lastRunStartedAt
               ? {

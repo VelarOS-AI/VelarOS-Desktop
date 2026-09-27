@@ -1,4 +1,4 @@
-import { isPlainObject, isString } from '@velaros-ai/core'
+import { isBoolean, isNull, isNumber, isPlainObject, isString } from '@velaros-ai/core'
 
 import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import type { ChatSession, ChatTurnContextSnapshot } from '@/hooks/chat'
@@ -9,10 +9,10 @@ function isConversationRequest(value: unknown): value is ConversationRequestProj
     !isPlainObject(value) ||
     !isString(value.id) ||
     !value.id.startsWith('conversation:request:') ||
-    typeof value.turn !== 'number' ||
+    !isNumber(value.turn) ||
     !Number.isSafeInteger(value.turn) ||
     value.turn < 1 ||
-    typeof value.repair !== 'number' ||
+    !isNumber(value.repair) ||
     !Number.isSafeInteger(value.repair) ||
     value.repair < 0 ||
     !isPlainObject(value.summary)
@@ -22,22 +22,20 @@ function isConversationRequest(value: unknown): value is ConversationRequestProj
   return (
     isString(s.model) &&
     isString(s.fingerprint) &&
-    (s.inputTokens === null ||
-      (typeof s.inputTokens === 'number' &&
-        Number.isSafeInteger(s.inputTokens) &&
-        s.inputTokens >= 0)) &&
-    (s.precision === null || s.precision === 'exact' || s.precision === 'estimate') &&
-    (s.basis === null || isString(s.basis)) &&
-    typeof s.outputTokens === 'number' &&
+    (isNull(s.inputTokens) ||
+      (isNumber(s.inputTokens) && Number.isSafeInteger(s.inputTokens) && s.inputTokens >= 0)) &&
+    (isNull(s.precision) || s.precision === 'exact' || s.precision === 'estimate') &&
+    (isNull(s.basis) || isString(s.basis)) &&
+    isNumber(s.outputTokens) &&
     Number.isSafeInteger(s.outputTokens) &&
     s.outputTokens >= 0 &&
     isString(s.system) &&
     s.system.length <= 8000 &&
     isString(s.messages) &&
     s.messages.length <= 24000 &&
-    typeof s.systemTruncated === 'boolean' &&
-    typeof s.messagesTruncated === 'boolean' &&
-    typeof s.mediaOmitted === 'boolean'
+    isBoolean(s.systemTruncated) &&
+    isBoolean(s.messagesTruncated) &&
+    isBoolean(s.mediaOmitted)
   )
 }
 

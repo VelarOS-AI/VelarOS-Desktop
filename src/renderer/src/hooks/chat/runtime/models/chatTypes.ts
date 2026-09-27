@@ -229,7 +229,7 @@ export interface ChatSession {
   /** 与当前消息投影一起持久化的实际流消费游标。 */
   streamRecoveryCheckpoint?: ChatStreamRecoveryCheckpoint
   /** 已应用文本仍在 HTML 协议解析器内时，恢复同一解析状态以免吞掉半段标记。 */
-  streamRecoveryPendingState?: Record<string, unknown> | null
+  streamRecoveryPendingState?: LooseOptional<Record<string, unknown>>
   /** 所属 folder id（= 容器/目录 id）。 */
   folderId: string
   title: string
