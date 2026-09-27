@@ -163,6 +163,20 @@ function unwrapExpression(expression) {
   return current
 }
 
+/**
+ * 本仓自己的文案对象：直接写的对象字面量，或 `mergeConversationMessages(ui 的文案, { … })` 这类合并调用里
+ * 本仓传进去的那个（最后一个）对象参数。
+ */
+function findOwnMessagesLiteral(expression) {
+  if (ts.isObjectLiteralExpression(expression)) return expression
+  if (!ts.isCallExpression(expression)) return null
+  return (
+    expression.arguments
+      .map((argument) => unwrapExpression(argument))
+      .findLast((argument) => ts.isObjectLiteralExpression(argument)) ?? null
+  )
+}
+
 function findMessagesObject(sourceFile) {
   for (const statement of sourceFile.statements) {
     if (!ts.isVariableStatement(statement)) continue
@@ -176,13 +190,8 @@ function findMessagesObject(sourceFile) {
       if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
       if (!declaration.name.text.endsWith('Messages')) continue
 
-      const initializer = unwrapExpression(declaration.initializer)
-      if (ts.isObjectLiteralExpression(initializer)) {
-        return {
-          exportName: declaration.name.text,
-          object: initializer,
-        }
-      }
+      const object = findOwnMessagesLiteral(unwrapExpression(declaration.initializer))
+      if (object) return { exportName: declaration.name.text, object }
     }
   }
 
@@ -254,7 +263,7 @@ function readLocaleFiles(options) {
     const messagesObject = findMessagesObject(sourceFile)
 
     if (!messagesObject) {
-      throw new Error(`无法在 ${toRelativePath(filePath)} 中找到 export const *Messages = { ... }`)
+      throw new Error(`无法在 ${toRelativePath(filePath)} 中找到 export const *Messages 的文案对象`)
     }
 
     return {
