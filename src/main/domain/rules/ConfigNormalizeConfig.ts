@@ -8,6 +8,7 @@ import {
   isPlainObject,
   isPresent,
   isString,
+  toNullable,
 } from '@velaros-ai/core'
 import { type AgentProviderRuntimeConfig, type ChatProviderId } from '@velaros-ai/model'
 import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
@@ -121,7 +122,9 @@ export function preservePersistedDynamicProviderRuntimeConfig(
     apiKey: input.apiKey,
     baseURL: input.baseURL,
     defaultModel: input.defaultModel,
-    providerScript: (input.providerScript ?? null) as AgentProviderRuntimeConfig['providerScript'],
+    providerScript: toNullable(
+      input.providerScript as AgentProviderRuntimeConfig['providerScript']
+    ),
   }
 }
 

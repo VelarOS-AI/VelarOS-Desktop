@@ -11,7 +11,7 @@ export interface IpcRegistryApi {
   register(): () => void
 }
 class IpcRegistry implements IpcRegistryApi {
-  private release: (() => void) | undefined
+  private release?: () => void
   public constructor(private readonly options: IpcRegistryOptions) {}
 
   public register(): () => void {
@@ -24,6 +24,7 @@ class IpcRegistry implements IpcRegistryApi {
       for (const dispose of receipts.splice(0).reverse()) {
         try {
           dispose()
+          // @arch-guard:suspend code-style/require-error-logging 理由：单个释放失败不中断其余释放，错误收进 failures，循环后以 AggregateError 抛给调用方。
         } catch (error) {
           failures.push(error)
         }

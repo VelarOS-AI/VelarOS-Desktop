@@ -3,6 +3,8 @@ import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
+import { isEmpty } from '@velaros-ai/core'
+
 import {
   OptionalSessionRequestSchema,
   optionalSingle,
@@ -15,7 +17,7 @@ import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 /** 词法路径范围判断；真实文件读写边界由相应执行能力校验。 */
 export function isSameOrChild(parentPath: string, childPath: string): boolean {
   const value = relative(resolve(parentPath), resolve(childPath))
-  return value === '' || (value !== '..' && !value.startsWith(`..${sep}`) && !isAbsolute(value))
+  return isEmpty(value) || (value !== '..' && !value.startsWith(`..${sep}`) && !isAbsolute(value))
 }
 
 /** 合并并规范化工作区根。 */

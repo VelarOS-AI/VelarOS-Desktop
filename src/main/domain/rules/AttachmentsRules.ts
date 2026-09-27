@@ -49,7 +49,7 @@ export function normalizeAttachmentPath(path: string): string {
 /** 将当前 Platform 文件错误映射到产品文案；其他 I/O 错误保留原始原因。 */
 export function describeAttachmentFailure(error: unknown): unknown {
   const code =
-    error instanceof AppError ? error.code : (error as NodeJS.ErrnoException | null)?.code
+    error instanceof AppError ? error.code : (error as Nullable<NodeJS.ErrnoException>)?.code
   if (code === 'ENOENT')
     return userFacingError(
       'NOT_FOUND',

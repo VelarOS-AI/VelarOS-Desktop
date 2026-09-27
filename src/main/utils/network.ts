@@ -1,4 +1,11 @@
-import { isPlainObject, isPresent, isString, mapDefined, optionalWhen } from '@velaros-ai/core'
+import {
+  isEmpty,
+  isPlainObject,
+  isPresent,
+  isString,
+  mapDefined,
+  optionalWhen,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import type { HttpErrorDetail, JsonRequestOptions } from '../infrastructure/network/HttpClient'
@@ -23,7 +30,7 @@ export function normalizeWebsiteOrigin(
     url.password ||
     url.search ||
     url.hash ||
-    (url.pathname !== '/' && url.pathname !== '')
+    (url.pathname !== '/' && !isEmpty(url.pathname))
   ) {
     throw new AppError(code, unsafeMessage)
   }

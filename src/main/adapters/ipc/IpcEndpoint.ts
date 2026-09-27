@@ -31,7 +31,7 @@ export interface IpcAdapter {
 abstract class IpcEndpoint implements IpcAdapter {
   private readonly trustedOrigins = resolveTrustedRendererIpcOrigins(process.env)
   private readonly endpointLog = logRuntime.tag('IpcEndpoint')
-  private release: (() => void) | undefined
+  private release?: () => void
   private readonly registrations: Array<() => void> = []
 
   public register(): () => void {
@@ -43,6 +43,7 @@ abstract class IpcEndpoint implements IpcAdapter {
       for (const dispose of this.registrations.splice(0).reverse()) {
         try {
           dispose()
+          // @arch-guard:suspend code-style/require-error-logging 理由：单个释放失败不中断其余释放，错误收进 failures，循环后以 AggregateError 抛给调用方。
         } catch (error) {
           failures.push(error)
         }

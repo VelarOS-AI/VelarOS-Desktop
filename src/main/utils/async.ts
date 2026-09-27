@@ -1,3 +1,5 @@
+import { isEmpty } from '@velaros-ai/core'
+
 /** 从并行任务的结算结果中收集全部失败原因，供各所有者决定如何报告。 */
 export function rejectedReasons(results: ReadonlyArray<PromiseSettledResult<unknown>>): unknown[] {
   return results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []))
@@ -10,5 +12,5 @@ export async function settleTasks(
 ): Promise<void> {
   const results = await Promise.allSettled(tasks.map((task) => Promise.resolve().then(task)))
   const failures = rejectedReasons(results)
-  if (failures.length) throw new AggregateError(failures, message)
+  if (!isEmpty(failures)) throw new AggregateError(failures, message)
 }

@@ -84,8 +84,8 @@ export interface SharedCloudAccountRegistry {
   readonly schemaVersion: 1
   readonly deviceId: string
   readonly sessions: Readonly<Record<string, CloudPasswordSession>>
-  readonly productBindings: Readonly<Record<string, string | null>>
-  readonly lastUsedAccountId: string | null
+  readonly productBindings: Readonly<Record<string, Nullable<string>>>
+  readonly lastUsedAccountId: Nullable<string>
   readonly updatedAt: string
 }
 

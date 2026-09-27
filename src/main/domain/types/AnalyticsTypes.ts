@@ -26,7 +26,7 @@ interface WorkspaceMetrics {
 }
 
 export interface SessionSummary {
-  workspacePath: string | null
+  workspacePath: Nullable<string>
   toolCalls: number
   toolSuccesses: number
   toolFailures: number

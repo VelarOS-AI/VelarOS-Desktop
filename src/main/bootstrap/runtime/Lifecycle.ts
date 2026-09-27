@@ -1,3 +1,4 @@
+import { isEmpty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { settleTasks } from '../../utils/async'
@@ -14,11 +15,12 @@ export function createMainServiceShutdown(
       for (const step of steps) {
         try {
           await step.dispose()
+          // @arch-guard:suspend code-style/require-error-logging 理由：单步失败不中断后续清理，包成 AppError 收进 failures，全部跑完后以 AggregateError 抛出。
         } catch (cause) {
           failures.push(new AppError('INTERNAL', `Failed to dispose resource: ${step.name}`, cause))
         }
       }
-      if (failures.length) throw new AggregateError(failures, '部分资源清理失败。')
+      if (!isEmpty(failures)) throw new AggregateError(failures, '部分资源清理失败。')
     })
     return completion
   }

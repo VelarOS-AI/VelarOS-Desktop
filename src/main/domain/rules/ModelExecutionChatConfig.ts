@@ -1,6 +1,7 @@
 import type { ChatConfig } from '@velaros/ipc'
 import { type SystemConfig } from '@velaros/ipc'
 
+import { isFalse } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type {
   ChatProviderId,
@@ -58,7 +59,7 @@ function resolveExecutionChatConfig(
     if (
       resolution.didFallback ||
       resolution.model !== requestModel ||
-      declaredScriptModel?.available === false
+      isFalse(declaredScriptModel?.available)
     ) {
       throw new AppError('VALIDATION', `指定模型 ${requestProvider}/${requestModel} 不可用。`)
     }

@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { ChatSessionStorageVersion } from '@velaros/ipc'
 
-import { isBlank } from '@velaros-ai/core'
+import { isBlank, isObject } from '@velaros-ai/core'
 
 import { StoragePaths } from '@shared/constants/storage'
 
@@ -10,7 +10,7 @@ import { sha256Hex } from './storage'
 
 /** 仅缺失路径可当作空存储，其余文件错误需要向调用者报告。 */
 export function isMissingHistoryPath(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
+  return isObject(error) && 'code' in error && error.code === 'ENOENT'
 }
 
 /** 仅挑出未被当前快照引用的 JSON 文件；目录枚举和删除仍由存储所有者负责。 */

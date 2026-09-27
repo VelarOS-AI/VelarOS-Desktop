@@ -7,7 +7,7 @@ import type {
   VelarHookHttpEndpoint,
 } from '@velaros/ipc'
 
-import { isBlank, isEmpty, isPresent, isString, toOptional } from '@velaros-ai/core'
+import { isBlank, isEmpty, isNull, isPresent, isString, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
@@ -400,7 +400,7 @@ export class VelarHookHttpServer implements VelarHookHttpServerApi {
 
     let authorized = false
     for (const candidate of candidates) {
-      if (candidate === null) continue
+      if (isNull(candidate)) continue
       if (matchesHookSecret(candidate, this.options.token)) authorized = true
     }
     return authorized

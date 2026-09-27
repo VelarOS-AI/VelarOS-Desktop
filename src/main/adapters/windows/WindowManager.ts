@@ -323,6 +323,7 @@ class WindowManager extends IpcEndpoint {
           lastRecoveredSignature = signature
           this.windowLog.warn('recovered stale development renderer viewport', { signature })
         }
+        // @arch-guard:suspend code-style/require-error-logging 理由：已用 windowLog.debug 记录；开发期轮询里调试器被占用等失败属预期跳过，不升日志级别。
       } catch (error) {
         if (!window.isDestroyed() && !webContents.isDestroyed()) {
           this.windowLog.debug('development renderer viewport recovery skipped', error)

@@ -1,5 +1,14 @@
 import type { ChatSessionStateSaveSnapshot } from '@velaros/ipc'
 
+import {
+  isArray,
+  isFiniteNumber,
+  isNonBlankString,
+  isPlainObject,
+  isString,
+  isUndefined,
+} from '@velaros-ai/core'
+
 import type {
   CounterName,
   DesktopProductAnalyticsMetricsSnapshot,
@@ -47,7 +56,7 @@ export function sameConsentSelection(
 export function summarizeSnapshot(snapshot: ChatSessionStateSaveSnapshot): SessionSummary {
   const session = snapshot.session
   const runtime = record(session['runtime'])
-  const usage = Array.isArray(runtime['usageTelemetry']) ? runtime['usageTelemetry'] : []
+  const usage = isArray(runtime['usageTelemetry']) ? runtime['usageTelemetry'] : []
   const models = new Map<string, ModelMetrics>()
   let inputTokens = 0
   let outputTokens = 0
@@ -85,12 +94,12 @@ export function summarizeSnapshot(snapshot: ChatSessionStateSaveSnapshot): Sessi
         const block = record(opaqueBlock)
         if (block['type'] !== 'tool-call') continue
         toolCalls += 1
-        if (typeof block['error'] === 'string' && block['error'].trim()) {
+        if (isNonBlankString(block['error'])) {
           toolFailures += 1
           counters.set('errors', (counters.get('errors') ?? 0) + 1)
-        } else if (block['result'] !== undefined || block['serializedResult'] !== undefined)
+        } else if (!isUndefined(block['result']) || !isUndefined(block['serializedResult']))
           toolSuccesses += 1
-        const toolName = typeof block['toolName'] === 'string' ? block['toolName'] : ''
+        const toolName = isString(block['toolName']) ? block['toolName'] : ''
         for (const counter of toolCounters(toolName)) {
           counters.set(counter, (counters.get(counter) ?? 0) + 1)
         }
@@ -139,8 +148,8 @@ function toolCounters(toolName: string): CounterName[] {
 }
 
 function usageFailed(value: Record<string, unknown>): boolean {
-  const reasons = Array.isArray(value['finishReasons']) ? value['finishReasons'] : []
-  return reasons.some((reason) => typeof reason === 'string' && /error|fail/iu.test(reason))
+  const reasons = isArray(value['finishReasons']) ? value['finishReasons'] : []
+  return reasons.some((reason) => isString(reason) && /error|fail/iu.test(reason))
 }
 
 export function mergeModelDeltas(
@@ -257,7 +266,7 @@ export function emptySnapshot(): DesktopProductAnalyticsMetricsSnapshot {
   }
 }
 
-export function emptySessionSummary(workspacePath: string | null): SessionSummary {
+export function emptySessionSummary(workspacePath: Nullable<string>): SessionSummary {
   return {
     workspacePath,
     toolCalls: 0,
@@ -272,20 +281,18 @@ export function emptySessionSummary(workspacePath: string | null): SessionSummar
 }
 
 function record(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
+  return isPlainObject(value) ? value : {}
 }
 
-function firstString(...values: unknown[]): string | null {
+function firstString(...values: unknown[]): Nullable<string> {
   for (const value of values) {
-    if (typeof value === 'string' && value.trim()) return value.trim()
+    if (isNonBlankString(value)) return value.trim()
   }
   return null
 }
 
 function metricDimension(value: unknown): string {
-  if (typeof value !== 'string') return 'unknown'
+  if (!isString(value)) return 'unknown'
   return (
     value
       .trim()
@@ -295,7 +302,7 @@ function metricDimension(value: unknown): string {
 }
 
 function nonNegativeNumber(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0
+  return isFiniteNumber(value) ? Math.max(0, Math.floor(value)) : 0
 }
 
 export function positiveDelta(current: number, baseline: number): number {

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import type { CloudPasswordSession } from '@velaros/ipc'
 
-import { isPlainObject, isString } from '@velaros-ai/core'
+import { isNull, isPlainObject, isString } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import type {
@@ -97,10 +97,10 @@ export function parseSharedCloudAccountRegistry(value: unknown): SharedCloudAcco
         sessions[accountId] = session
     }
   }
-  const productBindings: Record<string, string | null> = Object.create(null)
+  const productBindings: Record<string, Nullable<string>> = Object.create(null)
   if (isPlainObject(value.productBindings)) {
     for (const [productId, accountId] of Object.entries(value.productBindings)) {
-      if (accountId === null || isString(accountId)) productBindings[productId] = accountId
+      if (isNull(accountId) || isString(accountId)) productBindings[productId] = accountId
     }
   }
   return {

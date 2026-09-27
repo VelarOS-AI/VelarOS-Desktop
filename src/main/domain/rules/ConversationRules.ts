@@ -172,7 +172,7 @@ export function isRuntimeStatusBusy(status: {
   readonly pendingPrompt?: boolean
   readonly queuedInputs?: number
 }): boolean {
-  return status.running === true || status.pendingPrompt === true || (status.queuedInputs ?? 0) > 0
+  return status.running || status.pendingPrompt || (status.queuedInputs ?? 0) > 0
 }
 
 /** 运行没给具体失败原因就收尾时，告诉用户发生了什么、接下来会怎样；按这一轮的界面语言给。 */
