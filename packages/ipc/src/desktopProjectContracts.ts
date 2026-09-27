@@ -48,7 +48,7 @@ export interface ProjectCommandResult {
   systemToolSuggestion?: LooseOptional<ProjectToolInstallSuggestion>
 }
 
-export interface ProjectCommandOutputCapture {
+interface ProjectCommandOutputCapture {
   status: 'complete' | 'truncated' | 'failed'
   encoding: 'utf-8'
   totalBytes: number
@@ -58,17 +58,17 @@ export interface ProjectCommandOutputCapture {
   error?: string
 }
 
-export interface ProjectVerificationSummary {
+interface ProjectVerificationSummary {
   kind: ProjectVerificationKind
   status: ProjectVerificationStatus
   issues: string[]
 }
 
-export type ProjectVerificationKind = 'build' | 'lint' | 'test' | 'typecheck' | 'unknown'
+type ProjectVerificationKind = 'build' | 'lint' | 'test' | 'typecheck' | 'unknown'
 
-export type ProjectVerificationStatus = 'aborted' | 'failed' | 'passed' | 'timed-out' | 'unknown'
+type ProjectVerificationStatus = 'aborted' | 'failed' | 'passed' | 'timed-out' | 'unknown'
 
-export interface ProjectToolInstallSuggestion {
+interface ProjectToolInstallSuggestion {
   id: string
   toolId: string
   label: string
@@ -85,7 +85,7 @@ export interface ProjectToolInstallSuggestion {
   alternatives?: ProjectToolInstallAlternative[]
 }
 
-export interface ProjectToolInstallAlternative {
+interface ProjectToolInstallAlternative {
   id: string
   label: {
     'zh-CN': string

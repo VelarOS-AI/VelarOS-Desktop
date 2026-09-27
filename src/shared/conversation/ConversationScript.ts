@@ -6,10 +6,10 @@ export const ConversationScriptNotice = 'conversation-script'
 /** 程序声明的种类：execute 这一轮执行一次；observe 登记持续观察，从下一回合起每帧运行。 */
 export type ConversationScriptKind = 'execute' | 'observe'
 
-export type ConversationScriptStatus = 'writing' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+type ConversationScriptStatus = 'writing' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 
 /** discarded：所在回合没通过协议校验、一段都没执行，渲染层移除这张卡。 */
-export type ConversationScriptNoticeStatus = ConversationScriptStatus | 'discarded'
+type ConversationScriptNoticeStatus = ConversationScriptStatus | 'discarded'
 
 export interface ConversationScriptProjection {
   /** 卡片身份：`conversation:script:${runId}:${turnId}:${index}`（程序事件没建出卡时末段是执行身份），同一张卡的更新原位替换。 */

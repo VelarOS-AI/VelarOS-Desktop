@@ -51,15 +51,3 @@ export interface ExecutionHasPendingInteractionResult {
   available: boolean
   interaction?: LooseOptional<ExecutionPendingInteractionSnapshot>
 }
-
-export interface ExecutionAbortSubAgentWorkerRequest {
-  sessionId: string
-  threadId: string
-  reason?: LooseOptional<string>
-}
-
-export interface ExecutionRelaySubAgentGuidanceRequest {
-  sessionId: string
-  threadId: string
-  message: string
-}

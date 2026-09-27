@@ -6,7 +6,7 @@ import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopC
 export type SpaceBinding = 'root' | 'site' | 'none'
 export type SpaceToolScope = 'system' | 'project' | 'browser'
 /** 长期记忆按什么分作用域：系统空间共用一份，项目按项目根，浏览器按站点（与站点工作区同一分格）。 */
-export type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site'
+type SpaceMemoryScopeKind = 'system' | 'project-root' | 'site'
 
 export interface SpaceDescriptor {
   id: WorkspaceSpaceKind
@@ -111,7 +111,7 @@ export function getSpaceDescriptor(id: WorkspaceSpaceKind): SpaceDescriptor {
  * 不唯一即装配错误，当场炸：这条规则的正确性依赖"每种 binding 恰好一个默认空间"，静默挑第一个
  * 会让新增空间在某一天悄悄改变所有隐式路径的落点。
  */
-export function getDefaultSpaceForBinding(binding: SpaceBinding): WorkspaceSpaceKind {
+function getDefaultSpaceForBinding(binding: SpaceBinding): WorkspaceSpaceKind {
   const matched = spaceRegistry.list().filter((descriptor) => descriptor.binding === binding)
   if (matched.length !== 1)
     throw new AppError(

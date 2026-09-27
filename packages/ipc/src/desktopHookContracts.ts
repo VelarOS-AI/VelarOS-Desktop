@@ -97,7 +97,7 @@ export interface VelarHookSendTaskConfig {
 }
 
 /** hook 发送携带的图片输入;与 SerializedImageAttachment 同构(types 模块不反向依赖 index 聚合)。 */
-export interface VelarHookSerializedImageAttachment {
+interface VelarHookSerializedImageAttachment {
   id: string
   kind: 'image'
   filename: string
@@ -126,7 +126,7 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
   imageAttachments?: VelarHookSerializedImageAttachment[]
 }
 
-export interface VelarHookAbortSessionCommand extends VelarHookBaseCommand {
+interface VelarHookAbortSessionCommand extends VelarHookBaseCommand {
   kind: 'abort_session'
   /**
    * 中止原因。**不进内核**（`ChatAbortRequest` 是包契约，只有 sessionId，中止对模型是
@@ -137,7 +137,7 @@ export interface VelarHookAbortSessionCommand extends VelarHookBaseCommand {
   reason?: string
 }
 
-export interface VelarHookProvideGuidanceCommand extends VelarHookBaseCommand {
+interface VelarHookProvideGuidanceCommand extends VelarHookBaseCommand {
   kind: 'provide_guidance'
   message: string
 }
@@ -146,7 +146,7 @@ export interface VelarHookProvideGuidanceCommand extends VelarHookBaseCommand {
  * 应答会话的"等待用户输入"提示（awaiting-input），等价前端在输入框回答被 agent 追问的问题。
  * 与 provide_guidance 不同：guidance 是运行中追加引导，provide_input 是应答显式的输入等待点。
  */
-export interface VelarHookProvideInputCommand extends VelarHookBaseCommand {
+interface VelarHookProvideInputCommand extends VelarHookBaseCommand {
   kind: 'provide_input'
   answer: string
 }
@@ -155,7 +155,7 @@ export interface VelarHookProvideInputCommand extends VelarHookBaseCommand {
  * 把目标会话所在的窗口/界面聚焦到前台并选中该会话——不发消息、不改运行态，纯界面导航。
  * 让外部驱动能"把人的视线带到正在操作的会话上"，实现操作可见。
  */
-export interface VelarHookFocusSessionCommand extends VelarHookBaseCommand {
+interface VelarHookFocusSessionCommand extends VelarHookBaseCommand {
   kind: 'focus_session'
 }
 
@@ -170,7 +170,7 @@ export interface VelarHookFocusSessionCommand extends VelarHookBaseCommand {
  * 后者是控制面自证的唯一可行路径：`navigate --page settings` 之后如果截图还强行选会话，
  * 主窗口会被拉回 `#/chat`，永远拍不到设置/任务/归档页（真机踩坑）。
  */
-export interface VelarHookCaptureWindowCommand {
+interface VelarHookCaptureWindowCommand {
   kind: 'capture_window'
   id?: string
   source?: string
@@ -185,7 +185,7 @@ export interface VelarHookCaptureWindowCommand {
  * 显示某条浏览器会话的系统级画中画观察窗。
  * 窗口由 Electron 主进程创建，不嵌在主窗口 DOM 中，可独立移动、缩放和跨桌面置顶。
  */
-export interface VelarHookShowBrowserPreviewCommand extends VelarHookBaseCommand {
+interface VelarHookShowBrowserPreviewCommand extends VelarHookBaseCommand {
   kind: 'show_browser_preview'
   /**
    * 浏览器运行时作用域 id；省略时观察 `sessionId` 本身那张页面。
@@ -201,19 +201,19 @@ export interface VelarHookShowBrowserPreviewCommand extends VelarHookBaseCommand
   locale?: 'zh-CN' | 'en-US'
 }
 
-export interface VelarHookGetStatusCommand extends VelarHookBaseCommand {
+interface VelarHookGetStatusCommand extends VelarHookBaseCommand {
   kind: 'get_status'
 }
 
 /** 读取会话转录（messages：role/text/工具调用 + 截断后的工具结果），用于外部调试分析。 */
-export interface VelarHookGetTranscriptCommand extends VelarHookBaseCommand {
+interface VelarHookGetTranscriptCommand extends VelarHookBaseCommand {
   kind: 'get_transcript'
   /** 只取最近 N 条消息；省略取全部。 */
   limit?: number
 }
 
 /** 读取会话调试包：落盘的封存模型请求与脚本卡，用于外部分析执行链路。 */
-export interface VelarHookGetDebugCommand extends VelarHookBaseCommand {
+interface VelarHookGetDebugCommand extends VelarHookBaseCommand {
   kind: 'get_debug'
   /** 只取最近 N 次模型请求（最多 24）；省略取最近 24 次。 */
   limit?: number
@@ -242,7 +242,7 @@ export interface VelarHookResolveConfirmationCommand extends VelarHookBaseComman
 }
 
 /** 查询会话实时运行态（running / 待确认 / 待输入 / 排队 / 后台 job），用于实时观测与自动放行决策。 */
-export interface VelarHookGetRuntimeStatusCommand extends VelarHookBaseCommand {
+interface VelarHookGetRuntimeStatusCommand extends VelarHookBaseCommand {
   kind: 'get_runtime_status'
 }
 
@@ -252,7 +252,7 @@ export interface VelarHookGetRuntimeStatusCommand extends VelarHookBaseCommand {
  * waited/timedOut 与 `settleReason`（真结论位：completed / already-idle / never-ran /
  * pending-user / timeout / session-not-found / unknown）。
  */
-export interface VelarHookWaitForIdleCommand extends VelarHookBaseCommand {
+interface VelarHookWaitForIdleCommand extends VelarHookBaseCommand {
   kind: 'wait_for_idle'
   /**
    * 本次等待的**总预算**（ms）；省略用服务端默认，服务端会 clamp 到安全上限。
@@ -272,7 +272,7 @@ export interface VelarHookWaitForIdleCommand extends VelarHookBaseCommand {
 }
 
 /** 列出所有 folder（对话）及其工作区成员（id/space/标题/活跃），用于发现成员会话 id。无需 sessionId。 */
-export interface VelarHookListSessionsCommand {
+interface VelarHookListSessionsCommand {
   kind: 'list_sessions'
   id?: string
   source?: string
@@ -316,15 +316,14 @@ export interface VelarHookListSessionsData extends Record<string, unknown> {
  * 网关的 validPages 也不收它。留着这个枚举位只会让调用方以为能导航过去，然后拿到一句泛泛的
  * INVALID_PAGE（能力搬走了就不许继续宣称，见 code-standard §2.10）。
  */
-export type VelarHookNavigatePageId =
-  'chat' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings'
+type VelarHookNavigatePageId = 'chat' | 'tasks' | 'archive' | 'profile' | 'token-usage' | 'settings'
 
 /**
  * 把主窗口导航到指定页面（AI 操控应用的基础动作之一）。page=settings 时可带
  * settingsTab/settingsFocus 深链（值由 renderer 设置路由契约校验，非法值按默认 tab 落地）。
  * 无需 sessionId。内测门控：official/administrator 账号。
  */
-export interface VelarHookNavigatePageCommand {
+interface VelarHookNavigatePageCommand {
   kind: 'navigate_page'
   id?: string
   source?: string
@@ -342,7 +341,7 @@ export interface VelarHookNavigatePageCommand {
  * `{"advancedRuntime":{"maxConcurrentSubAgents":6}}`）不会把同块兄弟键打回默认值。
  * 写入走 ConfigService 既有 normalizer 兜底。无需 sessionId。内测门控：official/administrator 账号。
  */
-export interface VelarHookConfigOpCommand {
+interface VelarHookConfigOpCommand {
   kind: 'config_op'
   id?: string
   source?: string
@@ -354,7 +353,7 @@ export interface VelarHookConfigOpCommand {
   patch?: Record<string, unknown>
 }
 
-export interface VelarHookGuideBubbleOption {
+interface VelarHookGuideBubbleOption {
   id: string
   label: string
 }
@@ -392,7 +391,7 @@ export interface VelarHookGuideBubbleResult extends Record<string, unknown> {
  * 用户应答（点选/输入/继续/关闭），hide 收起。配合 navigate_page/send_task 组成
  * 「AI 带用户逛」的完整原语。无需 sessionId。内测门控：official/administrator 账号。
  */
-export interface VelarHookGuideOpCommand {
+interface VelarHookGuideOpCommand {
   kind: 'guide_op'
   id?: string
   source?: string
@@ -417,7 +416,7 @@ export type OnboardingGuideCommandEvent =
  * main 侧命令照常 completed 而 send_task 事件被丢弃——只有 renderer 往返能抓到这种假活。
  * 不建会话、不发消息、不聚焦窗口，零 UI 副作用。无需 sessionId。
  */
-export interface VelarHookBridgePingCommand {
+interface VelarHookBridgePingCommand {
   kind: 'bridge_ping'
   id?: string
   source?: string
@@ -446,7 +445,7 @@ export interface VelarHookPeerSummary {
 }
 
 /** 列出与 `sessionId` 同组的成员会话。只读、无副作用、不聚焦窗口。 */
-export interface VelarHookListPeersCommand extends VelarHookBaseCommand {
+interface VelarHookListPeersCommand extends VelarHookBaseCommand {
   kind: 'list_peers'
 }
 
@@ -464,7 +463,7 @@ export interface VelarHookListPeersData extends Record<string, unknown> {
  *
  * 消息带发信人署名落进目标会话，用户与模型看到的是同一份归属信息。
  */
-export interface VelarHookSendPeerMessageCommand extends VelarHookBaseCommand {
+interface VelarHookSendPeerMessageCommand extends VelarHookBaseCommand {
   kind: 'send_peer_message'
   /** 目标同伴的成员会话 id；必须与 `sessionId` 同组，否则判 PEER_NOT_IN_FOLDER。 */
   toSessionId: string
@@ -490,7 +489,7 @@ export interface VelarHookSendPeerMessageData extends Record<string, unknown> {
  * 创建时定；同根意味着新成员天然与发起者在同一个协作租约域（`WorkspaceCollaborationCoordinator`）
  * 里，文件冲突由既有租约机制兜，而不是靠新开一套隔离。
  */
-export interface VelarHookSpawnMemberCommand extends VelarHookBaseCommand {
+interface VelarHookSpawnMemberCommand extends VelarHookBaseCommand {
   kind: 'spawn_member'
   /** 给用户看的一句话：为什么需要多开一条会话。批准弹窗直接显示它。 */
   purpose: string
@@ -541,7 +540,7 @@ export type VelarHookCommand =
  *
  * 闭集刻意写在契约里而不是网关里：豁免名单是安全面，读契约的人必须看得见它。
  */
-export const VelarHookLocalCommandKinds = [
+const VelarHookLocalCommandKinds = [
   'list_peers',
   'send_peer_message',
   'spawn_member',

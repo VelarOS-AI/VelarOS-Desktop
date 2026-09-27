@@ -13,12 +13,12 @@ export type ChatContextUsageAccountingSource =
 
 export type ChatContextUsageAccountingConfidence = 'high' | 'medium' | 'low'
 
-export type ChatContextEvidenceKind =
+type ChatContextEvidenceKind =
   'file-read' | 'file-change' | 'command-output' | 'verification' | 'artifact' | 'generic'
 
-export type ChatContextEvidenceImportance = 'pinned' | 'high' | 'medium' | 'low'
-export type ChatContextEvidenceFreshness = 'fresh' | 'stale' | 'unknown'
-export type ChatContextEvidenceLifecycle =
+type ChatContextEvidenceImportance = 'pinned' | 'high' | 'medium' | 'low'
+type ChatContextEvidenceFreshness = 'fresh' | 'stale' | 'unknown'
+type ChatContextEvidenceLifecycle =
   'active' | 'pinned' | 'consumed' | 'verified' | 'demoted' | 'stale' | 'reread-required'
 
 export interface ChatContextEvidenceRecord {
@@ -130,7 +130,7 @@ export interface StreamContextGovernanceState {
  * `@velaros@velaros-ai/agent` 的治理层，core 是它下游的契约包，复制一份联合等于给同一个枚举做两份
  * 定义，漂移时消费方还以为自己拿到了强类型。这里只承诺"是个可读的标签"。
  */
-export interface StreamContextDistillState {
+interface StreamContextDistillState {
   /** 档位标签：`off` | `aux` | `main` | `adaptive`。 */
   mode: string
   /** 本轮 epoch 应用的产物条数（0 = 本轮没有产物落地）。 */
@@ -190,7 +190,7 @@ export interface StreamDonePayload {
 }
 
 /** 运行中输入已从接收队列进入本轮历史，身份沿用用户消息。 */
-export interface StreamInputAppliedPayload {
+interface StreamInputAppliedPayload {
   kind: 'input-applied'
   inputId: string
 }

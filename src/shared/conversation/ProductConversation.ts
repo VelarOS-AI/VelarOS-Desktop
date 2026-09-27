@@ -25,7 +25,7 @@ export type ProductConversationContentBlock = KernelContentBlock
  * `isConversationTurnInputMessage`，而后者驱动分页、回卷与「最近一次用户请求」。同伴消息**确实
  * 会起一轮真实执行**，把它排除掉是另一个方向的错。所以信任轴单独用这个字段表达。
  */
-export interface ProductConversationPeerOrigin {
+interface ProductConversationPeerOrigin {
   /** 发信同伴的成员会话 id。 */
   sessionId: string
   /** 发信同伴的会话标题；manifest 尚未落盘时为 null。 */
@@ -44,15 +44,4 @@ export interface ProductConversationMessage extends Omit<KernelChatMessage, 'blo
    * 随消息原样落盘；读回来的是外来数据，画之前按 `isConversationRunChanges` 校验。
    */
   runChanges?: ConversationRunChanges
-}
-
-/**
- * 这条消息是不是同伴投来的。
- *
- * 入参刻意收成不透明记录：主进程读的是持久化信封（对产品字段不透明，按原样读），拿不到
- * `ProductConversationMessage` 的静态类型。判据只看字段在不在，不校验内部形状——它的用途是
- * 「要不要把这段文本当用户原话」，宁可对一条半旧的记录判成同伴消息，也不能反过来。
- */
-export function isPeerOriginMessage(message: { peerOrigin?: unknown }): boolean {
-  return !!message.peerOrigin
 }

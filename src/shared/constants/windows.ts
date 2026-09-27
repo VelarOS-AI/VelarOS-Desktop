@@ -1,6 +1,6 @@
 import { AppError } from '@velaros-ai/core/error'
 
-export const LinkedChatPopoutWindowFrameNamePrefix = 'velaros-linked-chat-popout:'
+const LinkedChatPopoutWindowFrameNamePrefix = 'velaros-linked-chat-popout:'
 
 const LinkedChatSurfaceIdPattern = /^[a-z0-9][a-z0-9.-]{0,63}$/u
 

@@ -91,7 +91,7 @@ export interface ChatSessionSearchRequest {
 }
 
 /** 命中位置使用完整消息时间线下标。 */
-export interface ChatSessionSearchMatch {
+interface ChatSessionSearchMatch {
   messageId: string
   messageIndex: number
   role: string

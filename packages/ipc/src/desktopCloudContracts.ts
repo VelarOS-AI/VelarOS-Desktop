@@ -3,7 +3,7 @@
 export type CloudWebsitePageTarget = 'register' | 'privacy-product-improvement'
 export type CloudAccountPageTarget = 'manageDevices' | 'credits'
 
-export interface CloudAccountIdentitySnapshot {
+interface CloudAccountIdentitySnapshot {
   id: string
   displayName: string
   email: string
@@ -33,7 +33,7 @@ export interface CloudAccountSnapshot {
   runtime?: CloudAccountRuntimeStatus
 }
 
-export interface CloudAccountRewardActivity {
+interface CloudAccountRewardActivity {
   id: string
   kind: 'earned' | 'spent'
   credits: number
@@ -70,7 +70,7 @@ export interface CloudAccountRuntimeStatus {
   revalidationRecommended?: boolean
 }
 
-export interface CloudOfflineAccountLeasePayload {
+interface CloudOfflineAccountLeasePayload {
   schemaVersion: 1
   leaseId: string
   authorityId: 'velaros-account-v1'
@@ -151,10 +151,10 @@ export interface CloudVelarDevManagedModelConfig {
 export type CloudManagedModelProviderId = 'velaros' | 'velar-dev'
 export type CloudManagedModelConfig = CloudVelarManagedModelConfig | CloudVelarDevManagedModelConfig
 
-export type CloudManagedModelTier = 'free' | 'lite' | 'balance' | 'pro' | 'extra'
+type CloudManagedModelTier = 'free' | 'lite' | 'balance' | 'pro' | 'extra'
 export type CloudManagedModelUseCase = 'daily' | 'project' | 'browser'
 
-export interface CloudManagedModelRoutePolicy {
+interface CloudManagedModelRoutePolicy {
   selectedTier: CloudManagedModelTier
   selectedModel?: string
   defaults?: Readonly<Partial<Record<CloudManagedModelUseCase, string>>>
@@ -224,7 +224,7 @@ export interface CloudAccountSignInRequest {
 
 export type CloudAccountGoogleSignInRequest = Record<string, never>
 
-export interface CloudFeedbackEvidencePackageInput {
+interface CloudFeedbackEvidencePackageInput {
   name: string
   mediaType: 'application/zip'
   bytes: Uint8Array

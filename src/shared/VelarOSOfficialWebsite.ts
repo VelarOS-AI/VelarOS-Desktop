@@ -1,5 +1,5 @@
 export type VelarOSWebsiteMarket = 'cn' | 'global'
-export type VelarOSAccountMarket = 'cn' | 'en'
+type VelarOSAccountMarket = 'cn' | 'en'
 
 export const VelarOSWebsiteOrigins: Readonly<Record<VelarOSWebsiteMarket, string>> = {
   cn: 'https://velaros.cn',

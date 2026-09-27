@@ -14,7 +14,7 @@
  */
 
 /** 浏览器运行时会话的寻址二元组；`DesktopBrowserPageRuntimeRequest` 是同一形状。 */
-export interface BrowserRuntimeSessionAddress {
+interface BrowserRuntimeSessionAddress {
   sessionId: string
   browserScopeId?: LooseOptional<string>
 }

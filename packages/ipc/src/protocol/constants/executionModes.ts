@@ -3,9 +3,9 @@ import { isString } from '@velaros-ai/core'
 import type { ExecutionModeId } from '../types'
 
 /** 执行模式的固定顺序；归一化后的列表按它排列，便于比较与持久化。 */
-export const ExecutionModeOrder: readonly ExecutionModeId[] = ['goal', 'plan']
+const ExecutionModeOrder: readonly ExecutionModeId[] = ['goal', 'plan']
 
-export function isExecutionModeId(value: unknown): value is ExecutionModeId {
+function isExecutionModeId(value: unknown): value is ExecutionModeId {
   return isString(value) && (ExecutionModeOrder as readonly string[]).includes(value)
 }
 

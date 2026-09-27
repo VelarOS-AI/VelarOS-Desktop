@@ -51,10 +51,7 @@ export function parseOptionalWorkspaceSpaceKind(
   return assertWorkspaceSpaceKind(value, label)
 }
 
-export function assertWorkspaceSpaceKind(
-  value: unknown,
-  label = 'capability scope'
-): WorkspaceSpaceKind {
+function assertWorkspaceSpaceKind(value: unknown, label = 'capability scope'): WorkspaceSpaceKind {
   if (!isWorkspaceSpaceKind(value)) {
     throw new TypeError(`${label} must be one of: ${WorkspaceSpaceKindValues.join(', ')}`)
   }

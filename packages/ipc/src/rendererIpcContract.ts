@@ -162,7 +162,7 @@ import type {
   ExecutionProvideInputRequest,
 } from './protocol'
 
-export interface RendererIpcMethodTable {
+interface RendererIpcMethodTable {
   getVersion: () => Promise<string>
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>

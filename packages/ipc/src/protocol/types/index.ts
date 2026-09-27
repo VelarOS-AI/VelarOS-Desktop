@@ -39,7 +39,7 @@ export interface TextBlock {
 }
 
 /** 一次脚本执行里落定的能力调用。 */
-export interface ScriptExecutionCall {
+interface ScriptExecutionCall {
   /** 模块 id，如 `velaros:shell`。 */
   module: string
   operation: string
@@ -79,7 +79,7 @@ export type InteractionKind =
   'choice' | 'form' | 'input' | 'confirm' | 'danger' | 'login' | 'capability'
 
 /** pending 等回答；answered 已回答或已批准；declined 跳过或拒绝；expired 运行结束前没答，不再有效。 */
-export type InteractionStatus = 'pending' | 'answered' | 'declined' | 'expired'
+type InteractionStatus = 'pending' | 'answered' | 'declined' | 'expired'
 
 export interface InteractionOption {
   id: string
@@ -189,7 +189,7 @@ export interface ToolCallBlock {
   modelContent?: ToolResultModelContentPart[]
 }
 
-export interface AssistantGeneratedFileBlock {
+interface AssistantGeneratedFileBlock {
   type: 'assistant-generated-file'
   id: string
   mediaType: string
@@ -199,7 +199,7 @@ export interface AssistantGeneratedFileBlock {
   storedExternally?: boolean
 }
 
-export interface AssistantSourceBlock {
+interface AssistantSourceBlock {
   type: 'assistant-source'
   id: string
   sourceType: 'url'
@@ -253,7 +253,7 @@ export type ChatMessageConversationKind =
   'turn-input' | 'run-guidance' | 'interaction-reply' | 'system-notice' | 'assistant-output'
 
 /** 系统通知是哪一类宿主留痕：会话回溯，或目标仍在进行中时宿主替用户接着开的一轮。 */
-export type ChatMessageSystemNoticeKind = 'rewind' | 'goal-continuation'
+type ChatMessageSystemNoticeKind = 'rewind' | 'goal-continuation'
 
 export interface ChatMessage {
   id: string
@@ -370,7 +370,7 @@ export interface ChatTranslateThinkingResponse {
   text: string
 }
 
-export type ChatSuggestionPhase = 'new-session' | 'next-turn'
+type ChatSuggestionPhase = 'new-session' | 'next-turn'
 
 export interface ChatSuggestionItem {
   id: string
@@ -402,11 +402,11 @@ export interface ChatGenerateSuggestionsResponse {
 
 // 手动压缩功能已移除(2026-07-18 用户裁决:压缩由内部看门自治);旧落盘数据里的 'manual'
 // 在恢复时归一为 'auto'。
-export type ChatContextCompactionTrigger = 'auto'
+type ChatContextCompactionTrigger = 'auto'
 
-export type ChatContextOSSourceKind = string
+type ChatContextOSSourceKind = string
 
-export interface ChatContextOSSourceSnapshot {
+interface ChatContextOSSourceSnapshot {
   kind: ChatContextOSSourceKind
   count: number
   label: string
@@ -414,40 +414,40 @@ export interface ChatContextOSSourceSnapshot {
   metadata?: Record<string, unknown>
 }
 
-export interface ChatContextOSSourceGraphSnapshot {
+interface ChatContextOSSourceGraphSnapshot {
   sessionId: string
   capturedAt: number
   sources: ChatContextOSSourceSnapshot[]
 }
 
-export type ChatContextPipelineProfileId = string
-export type ChatContextPipelineStageId = string
-export type ChatContextBudgetLaneId = string
+type ChatContextPipelineProfileId = string
+type ChatContextPipelineStageId = string
+type ChatContextBudgetLaneId = string
 
-export type ChatContextPipelineStageStatus = 'completed' | 'skipped' | 'pending'
+type ChatContextPipelineStageStatus = 'completed' | 'skipped' | 'pending'
 
-export interface ChatContextPipelineStageRun {
+interface ChatContextPipelineStageRun {
   id: ChatContextPipelineStageId
   required: boolean
   status: ChatContextPipelineStageStatus
   reason?: LooseOptional<string>
 }
 
-export interface ChatContextBudgetLaneDefinition {
+interface ChatContextBudgetLaneDefinition {
   id: ChatContextBudgetLaneId
   priority: number
   minPercent: number
   maxPercent: number
 }
 
-export interface ChatContextPipelineRun {
+interface ChatContextPipelineRun {
   profile: ChatContextPipelineProfileId
   stages: ChatContextPipelineStageRun[]
   budgetLanes: ChatContextBudgetLaneDefinition[]
   notes: string[]
 }
 
-export interface ChatContextDebugTraceEntry {
+interface ChatContextDebugTraceEntry {
   stage: ChatContextPipelineStageId
   action: 'inline' | 'summarize' | 'handle' | 'drop' | 'skip' | 'estimate' | 'retain'
   target: string
@@ -456,9 +456,9 @@ export interface ChatContextDebugTraceEntry {
   metadata?: Record<string, unknown>
 }
 
-export type ChatContextRetrievalHandleKind = string
+type ChatContextRetrievalHandleKind = string
 
-export interface ChatContextRetrievalHandle {
+interface ChatContextRetrievalHandle {
   id: string
   kind: ChatContextRetrievalHandleKind
   sessionId: string
@@ -473,10 +473,10 @@ export interface ChatContextRetrievalHandle {
   metadata?: Record<string, unknown>
 }
 
-export type ChatContextRetentionAction =
+type ChatContextRetentionAction =
   'keep-full' | 'keep-pinned' | 'summarize' | 'reference-only' | 'drop'
 
-export interface ChatContextDroppedRange {
+interface ChatContextDroppedRange {
   startMessageIndex: number
   endMessageIndex: number
   action: ChatContextRetentionAction
@@ -484,14 +484,14 @@ export interface ChatContextDroppedRange {
   retrievalHandleIds: string[]
 }
 
-export interface ChatContextViewTokenStats {
+interface ChatContextViewTokenStats {
   before: ContextUsageEstimate
   after: ContextUsageEstimate
   source: ChatContextUsageAccountingSource
   confidence: ChatContextUsageAccountingConfidence
 }
 
-export interface ChatContextViewRollbackMeta {
+interface ChatContextViewRollbackMeta {
   parentViewId: Nullable<string>
   sourceMessageCount: number
   sourceLastMessageId: Nullable<string>
@@ -541,9 +541,9 @@ export interface ChatAbortRequest {
   sessionId: string
 }
 
-export type ActiveContextArtifactKind = 'plan' | 'decision' | 'requirement'
-export type ActiveContextArtifactScope = string
-export type ActiveContextArtifactStatus = 'active' | 'completed' | 'archived'
+type ActiveContextArtifactKind = 'plan' | 'decision' | 'requirement'
+type ActiveContextArtifactScope = string
+type ActiveContextArtifactStatus = 'active' | 'completed' | 'archived'
 
 export interface ActiveContextArtifact {
   id: string
@@ -720,8 +720,8 @@ export interface ChatHookBridgePingEvent {
   nonce: string
 }
 
-export type BackendLogNotificationLevel = 'warn' | 'error' | 'fatal'
-export type BackendLogNotificationTone = 'warning' | 'error'
+type BackendLogNotificationLevel = 'warn' | 'error' | 'fatal'
+type BackendLogNotificationTone = 'warning' | 'error'
 
 export interface BackendLogNotificationEvent {
   id: string

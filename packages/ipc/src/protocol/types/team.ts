@@ -3,7 +3,7 @@ export type ReasoningLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 /** Product-owned execution phase and worker identifiers. */
 export type TeamExecutionPhase = string
 
-export interface PlanTaskContract {
+interface PlanTaskContract {
   inputs: string[]
   expectedOutputs: string[]
   dependencies: string[]

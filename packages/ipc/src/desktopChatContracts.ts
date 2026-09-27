@@ -127,7 +127,7 @@ export interface ChatDebugTraceRequest {
 }
 
 /** 回合里的一次能力调用：状态与外部效果，入参和返回（或错误）各截一段。 */
-export interface ChatDebugCall {
+interface ChatDebugCall {
   module: string
   operation: string
   status: 'pending' | 'succeeded' | 'failed' | 'cancelled'

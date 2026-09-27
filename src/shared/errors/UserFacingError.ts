@@ -36,10 +36,10 @@ import { AppError } from '@velaros-ai/core/error'
  */
 
 /** `AppError.context` 里承载用户可见文案的保留键。 */
-export const UserFacingErrorContextKey = 'userMessage'
+const UserFacingErrorContextKey = 'userMessage'
 
 /** 用户可见文案的结构化描述：i18n key + 插值参数。 */
-export interface UserFacingErrorMessage {
+interface UserFacingErrorMessage {
   /** 渲染层 `MessageKey` 的点路径；查不到时调用方回落 `error.message`。 */
   readonly key: string
   readonly params?: Readonly<Record<string, string | number>>

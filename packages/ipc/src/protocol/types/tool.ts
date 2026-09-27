@@ -9,7 +9,7 @@ export type ToolCategoryId = string
  */
 export type CapabilityScopeId = string
 
-export type UserActionCardTone = 'info' | 'warning' | 'success' | 'danger'
+type UserActionCardTone = 'info' | 'warning' | 'success' | 'danger'
 export type UserActionCardIcon = string
 export type UserActionCardActionIcon = string
 
@@ -24,7 +24,7 @@ export type UserActionFormFieldType =
 
 export type UserActionFormValue = string | number | boolean | string[]
 
-export interface UserActionFormOption {
+interface UserActionFormOption {
   value: string
   label: string
   description?: string
@@ -59,7 +59,7 @@ export interface UserActionForm {
   presentation?: 'wizard'
 }
 
-export interface UserActionCardAcknowledgeAction {
+interface UserActionCardAcknowledgeAction {
   kind: 'acknowledge'
   label: string
   completedLabel?: string
@@ -68,7 +68,7 @@ export interface UserActionCardAcknowledgeAction {
   disableAfterClick?: boolean
 }
 
-export interface UserActionCardRejectAction {
+interface UserActionCardRejectAction {
   kind: 'reject'
   label: string
   completedLabel?: string
@@ -78,7 +78,7 @@ export interface UserActionCardRejectAction {
   input?: UserActionCardTextInput
 }
 
-export interface UserActionCardSubmitInputAction {
+interface UserActionCardSubmitInputAction {
   kind: 'submit_input'
   label: string
   completedLabel?: string
@@ -88,7 +88,7 @@ export interface UserActionCardSubmitInputAction {
   input: UserActionCardTextInput
 }
 
-export interface UserActionCardSubmitFormAction {
+interface UserActionCardSubmitFormAction {
   kind: 'submit_form'
   label: string
   completedLabel?: string

@@ -7,7 +7,6 @@ import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   ModelProviderPreset,
-  ModelSelection,
   ProviderScriptManifest,
 } from '@velaros-ai/model/contracts'
 
@@ -142,29 +141,6 @@ export function resolveDesktopProviderModel(
   return requested && preset.modelSuggestions.includes(requested) ? requested : preset.defaultModel
 }
 
-export function resolveDesktopChatBaseURL(
-  selection: Pick<ModelSelection, 'baseURL' | 'provider'>,
-  runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
-): string {
-  const raw = isBlank(selection.baseURL)
-    ? getDesktopModelProviderPreset(selection.provider, runtimeConfigs).defaultBaseURL
-    : selection.baseURL
-  const trimmed = raw.trim()
-  return trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed
-}
-
-export function getDesktopProviderModelLabel(
-  provider: ChatProviderId,
-  model: string,
-  runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
-): string {
-  return (
-    getDesktopModelProviderPreset(provider, runtimeConfigs).providerScript?.models.find(
-      (entry) => entry.id === model
-    )?.label ?? model
-  )
-}
-
 export function getDesktopVisibleProviderModels(
   provider: ChatProviderId,
   models: string[],
@@ -174,34 +150,6 @@ export function getDesktopVisibleProviderModels(
   if (preset.adapterKind === 'provider-script')
     return [...new Set(models.map((model) => model.trim()).filter((model) => !isBlank(model)))]
   return modelCatalog.visibleModels(provider, models)
-}
-
-export function isDesktopProviderRuntimeConfigured(input: {
-  runtimeConfig: AgentProviderRuntimeConfig
-  providerRuntimeConfigs?: readonly AgentProviderRuntimeConfig[]
-  apiKeyOverride?: LooseOptional<string>
-  env?: Record<string, string | undefined>
-  supportsProvider?: (provider: ChatProviderId) => boolean
-}): boolean {
-  const {
-    runtimeConfig,
-    providerRuntimeConfigs = [],
-    apiKeyOverride,
-    env = {},
-    supportsProvider,
-  } = input
-  if (!runtimeConfig.enabled) return false
-  if (supportsProvider && !supportsProvider(runtimeConfig.provider)) return false
-
-  const config =
-    providerRuntimeConfigs.find((entry) => entry.provider === runtimeConfig.provider) ??
-    runtimeConfig
-  const preset = getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs)
-  if (preset.apiKeyOptional) return true
-  if (!isBlank(apiKeyOverride ?? '')) return true
-  if (!isBlank(runtimeConfig.apiKey) || !isBlank(config.apiKey)) return true
-  const envName = modelCatalog.manifest(runtimeConfig.provider)?.defaultApiKeyEnv ?? ''
-  return !isBlank(envName ? (env[envName] ?? '') : '')
 }
 
 /** 辅助任务必须明确配置供应商和模型，产品入口据此决定是否启用。 */

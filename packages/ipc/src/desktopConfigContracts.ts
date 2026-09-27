@@ -16,7 +16,7 @@ export interface ChatConfig {
   model: string
 }
 
-export type AuxiliaryModelProviderTarget = '' | ChatProviderId
+type AuxiliaryModelProviderTarget = '' | ChatProviderId
 /** 辅助任务：模型在数据目录的配置文件里指定，开关在设置页。 */
 export const AuxiliaryModelTaskIds = ['thinkingTranslation', 'chatSuggestions'] as const
 export type AuxiliaryModelTaskId = (typeof AuxiliaryModelTaskIds)[number]
@@ -76,7 +76,7 @@ export interface SystemMemoryConfig {
 }
 export type DesktopUpdateChannel = 'stable' | 'canary'
 export type DesktopUpdatePolicy = 'optional' | 'required'
-export interface McpServerConfig {
+interface McpServerConfig {
   name: string
   command: string
   args: string[]

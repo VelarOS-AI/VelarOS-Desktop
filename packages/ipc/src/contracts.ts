@@ -170,12 +170,12 @@ import type {
   ExecutionProvideInputRequest,
 } from './protocol'
 
-export interface IpcRequestContract<Req, Res> {
+interface IpcRequestContract<Req, Res> {
   request: Req
   response: Res
 }
 
-export interface IpcEventContract<Payload> {
+interface IpcEventContract<Payload> {
   payload: Payload
 }
 
@@ -185,8 +185,7 @@ export interface AppOpenSettingsWindowRequest {
   request?: number
 }
 
-export type DesktopUpdatePhase =
-  'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
+type DesktopUpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
 
 export interface DesktopUpdateState {
   revision: number
@@ -596,11 +595,11 @@ export type IpcRequestArgs<C extends IpcRequestChannel> = [IpcRequest<C>] extend
       ? IpcRequest<C>
       : [IpcRequest<C>]
 
-export type IpcToolkitHandleEvents = {
+type IpcToolkitHandleEvents = {
   [C in IpcRequestChannel]: (...args: IpcRequestArgs<C>) => IpcResponse<C>
 }
 
-export type IpcToolkitListenEvents = {
+type IpcToolkitListenEvents = {
   [C in IpcRequestChannel]: IpcRequestArgs<C>
 }
 
