@@ -383,9 +383,6 @@ function assertLeanArchive(entries) {
     forbiddenPrefixes.some((prefix) => entry.startsWith(prefix))
   )
   if (forbidden) throw new Error(`app.asar 包含应由 bundle 提供的重复运行时：${forbidden}`)
-  if (entries.includes('/node_modules/@file-viewer/ppt/ppt-font-cjk.otf')) {
-    throw new Error('app.asar 重复包含 PPT 原始字体；renderer 资产已经携带字体')
-  }
 
   const sqlitePrebuilds = entries.filter((entry) =>
     /^\/node_modules\/better-sqlite3\/prebuilds\/[^/]+\.node$/u.test(entry)

@@ -26,10 +26,10 @@ const PlatformPackageScope = '@velaros-ai/'
 /**
  * 会被打进主进程 bundle 的仓内源码。
  *
- * `packages/ipc/src` 在 electron.vite.config.ts 里既走 `@velaros/ipc` alias 又进
- * externalizeDeps.exclude，等于源码直接内联进主进程图，所以它的值导入与 main 同罪。
- * 注意 preload 不在此列：它有自己的一份更小的 exclude 名单（只有 core + ipc），
- * 是另一道尚未机械化的缝，别在这里顺手一起判。
+ * `packages/ipc/src` 经 `@velaros/ipc` 别名直接打进主进程图（main 的 external 只留原生模块与外部 ESM
+ * 平台包），所以它的值导入与 main 同罪。
+ * 注意 preload 不在此列：它的 external 只留 electron、其余全部内联，是另一道尚未机械化的缝，
+ * 别在这里顺手一起判。
  */
 const MainBundleSourceDirectories = Object.freeze(['src/main', 'src/shared', 'packages/ipc/src'])
 

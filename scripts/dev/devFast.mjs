@@ -24,7 +24,7 @@ import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const require = createRequire(import.meta.url)
 
-// 独立包统一从当前仓 node_modules 的 GitHub Packages dist 打进 Electron ESM 主进程；
+// 平台包统一从当前仓 node_modules（本机链接的 Platform）的 dist 打进 Electron ESM 主进程；
 // 开发与生产使用同一种来源，不要求也不探测固定的兄弟仓目录结构。
 //
 // ## 这份名单是什么、不是什么（2026-08 定案，动它之前读完）
@@ -40,7 +40,8 @@ const require = createRequire(import.meta.url)
 // 「名单 ⊆ package.json 声明的依赖」的 fail-fast 保证它跟随真实依赖：再有一次改名，
 // `bun run dev` 当场抛，而不是安静地少打一个包。
 //
-// 生产 electron-vite 与快速开发 esbuild 共读一份名单，避免跨构建器漂移。
+// 生产构建不读这份名单：electron-vite 的 external 只留原生模块与外部 ESM 平台包，其余一律内联，结果与
+// 这里一致；名单只给 esbuild 指明要内联谁，arch-guard 的 main-bundle-platform-packages 检查它登记完整。
 const MainBundledPlatformPackages = require('../build/mainBundledPlatformPackages.json')
 // 原生 ESM Runtime 保留包内 worker / WASM / 模板路径，变更后同样重启主进程。
 const MainExternalEsmPlatformPackages = require('../build/mainExternalEsmPlatformPackages.json')

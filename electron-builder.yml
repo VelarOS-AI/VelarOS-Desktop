@@ -33,7 +33,8 @@ electronFuses:
   # 当前 renderer 仍由 loadFile(file://) 加载；迁移到自定义 app:// 协议后才能安全关闭。
   grantFileProtocolExtraPrivileges: true
 
-# 只把编译产物与 package.json 打进 asar；node_modules 的生产依赖由 electron-builder 依赖图自动纳入。
+# 只把编译产物与 package.json 打进 asar；node_modules 里只带 dependencies 的依赖闭包。所以 package.json 的
+# dependencies 只放主进程运行时从 node_modules 加载的包；只在渲染进程用、或已打进 bundle 的一律放 devDependencies。
 files:
   - package.json
   # TypeScript 检查器按编译器自身位置读取完整标准库，保留它的原生包路径。
@@ -56,35 +57,10 @@ files:
   - '!**/*.cts'
   - '!**/*.tsbuildinfo'
   # 原生 ESM 平台包、其依赖及包内资源由生产依赖图交付；afterPack 校验实际 import 与资源闭包。
-  # Desktop IPC 已内联，仅排除本仓 workspace 原包。
-  - '!node_modules/@velaros/**'
-  # PPT 渲染器已经把这份字体作为带 hash 的 renderer asset 输出；依赖包里的原始副本不再复制。
-  - '!node_modules/@file-viewer/ppt/ppt-font-cjk.otf'
   # 当前发布目标只保留各自平台的 better-sqlite3 预编译文件；打包包装器在依赖扫描期间隔离其它平台。
   - '!node_modules/better-sqlite3/deps/**'
   - '!node_modules/better-sqlite3/src/**'
   - '!node_modules/better-sqlite3/binding.gyp'
-  # 纯前端库的「双份重复」瘦身：main/renderer 都被 vite 打包
-  #（build/electron/main + build/electron/renderer），这些库只在 renderer 用、已 tree-shake
-  # 进 build/electron/renderer；但因在 dependencies 里，
-  # electron-builder 又把整包原始未 tree-shake 版塞进 asar/node_modules，运行时永不加载。
-  # 判据：这些包不在 build/electron/main 的运行时 require/import 传递闭包内(已核对)。切勿排除
-  # pyright(子进程 spawn)等非静态加载的依赖。
-  - '!node_modules/mermaid/**'
-  - '!node_modules/@mermaid-js/**'
-  - '!node_modules/@phosphor-icons/**'
-  - '!node_modules/cytoscape/**'
-  - '!node_modules/cytoscape-fcose/**'
-  - '!node_modules/date-fns/**'
-  - '!node_modules/date-fns-jalali/**'
-  - '!node_modules/@shikijs/langs/**'
-  - '!node_modules/@shikijs/themes/**'
-  - '!node_modules/react-dom/**'
-  - '!node_modules/react-router/**'
-  - '!node_modules/react-day-picker/**'
-  - '!node_modules/katex/**'
-  # 命令台的终端画面（xterm 与插件）只在 renderer 里用。
-  - '!node_modules/@xterm/**'
 
 # 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
 # 关闭 smartUnpack，防止 electron-builder 因发现一个原生二进制就把整个依赖目录的

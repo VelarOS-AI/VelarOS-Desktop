@@ -5,6 +5,7 @@
 ## 基本约定
 
 - 包管理只用 Bun。Platform（`../VelarOS-Platform`）与 UI（`../VelarOS-UI`）是本机链接的兄弟仓：只经包入口导入；需要 Platform 或 UI 加 hook、改接口、修 bug 时先和维护者确认，Desktop 侧先绕开推进。
+- `package.json` 的 `dependencies` 只放主进程运行时从 node_modules 加载的包（安装包只带它的依赖闭包）；只在渲染进程用、或已打进 bundle 的放 `devDependencies`。
 - 测试只放 `tests/`，路径镜像被测代码；单个文件用 `bun test ./tests/src/<path>` 或 `node --test tests/scripts/<path>`，批量只用 `bun run test`。
 - 提交前跑 `bun run check`，逐项核对暂存集，只暂存本次改动；不要用 `git stash`。
 - 验证真实运行走 `bun run scripts:run dev:smoke`、CDP 或 velar-hooks（见 [docs/headless-driving.md](docs/headless-driving.md)），不要接管用户屏幕。

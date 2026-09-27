@@ -10,7 +10,6 @@ import {
   isLinkedPackageDistPath,
   listLinkedVelarosPackageRoots,
 } from './scripts/build/linkedWorkspacePackages.mjs'
-import mainBundledPlatformPackages from './scripts/build/mainBundledPlatformPackages.json'
 import mainExternalEsmPlatformPackages from './scripts/build/mainExternalEsmPlatformPackages.json'
 import { readSourceAliases, toViteAliases } from './scripts/build/sourceAliases.mjs'
 import { GeneratedDirectories } from './scripts/generatedPaths.mjs'
@@ -247,10 +246,6 @@ export default defineConfig(({ mode }) => {
       ],
       build: {
         outDir: resolve(electronBuildRoot, 'main'),
-        // 明确需要内联的依赖与产品 IPC 随主进程一起构建。
-        externalizeDeps: {
-          exclude: [...mainBundledPlatformPackages, '@velaros/ipc'],
-        },
         sourcemap: enableSourceMaps,
         // 生产主进程同样压缩；这不是不可逆“加密”，但能减少体积并提高直接阅读成本。
         minify: isProduction,
@@ -266,7 +261,8 @@ export default defineConfig(({ mode }) => {
             chunkFileNames: 'chunks/[name]-[hash].mjs',
           },
           treeshake: mode === 'development' ? false : undefined,
-          // Electron must stay a runtime builtin; native/CLI-only packages also stay external.
+          // 主进程只把这些留给运行时从 node_modules 加载：Electron 内建、原生模块、TypeScript 标准库与外部 ESM
+          // 平台包。其余依赖（内联名单里的 @velaros-ai/core、IPC 契约等）全部打进 bundle。
           external: (id: string) =>
             id === 'electron' ||
             id === 'electron-updater' ||
@@ -287,9 +283,6 @@ export default defineConfig(({ mode }) => {
     preload: {
       build: {
         outDir: resolve(electronBuildRoot, 'preload'),
-        externalizeDeps: {
-          exclude: ['@velaros-ai/core', '@velaros/ipc'],
-        },
         sourcemap: enableSourceMaps,
         minify: isProduction,
         reportCompressedSize: !isProduction,
