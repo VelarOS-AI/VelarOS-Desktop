@@ -42,6 +42,31 @@ test('development startup rejects stale installed Platform package versions', as
   }
 })
 
+test('development startup leaves git-pinned packages to bun install', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-git-pinned-package-'))
+  const desktopRoot = resolve(root, 'desktop')
+  const packageRoot = resolve(desktopRoot, 'node_modules/@velaros-ai/arch-guard')
+  try {
+    await mkdir(packageRoot, { recursive: true })
+    await writeFile(
+      resolve(desktopRoot, 'package.json'),
+      JSON.stringify({
+        devDependencies: {
+          '@velaros-ai/arch-guard': 'github:VelarOS-AI/VelarOS-Arch-Guard#ce2b221d99c1b93736568f281a180ad3593f086f',
+        },
+      })
+    )
+    await writeFile(
+      resolve(packageRoot, 'package.json'),
+      JSON.stringify({ name: '@velaros-ai/arch-guard', version: '0.3.2' })
+    )
+
+    assert.doesNotThrow(() => assertInstalledVelarosPackageVersions(desktopRoot))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('development startup rejects stale Platform packages nested in a workspace', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-stale-workspace-package-'))
   const desktopRoot = resolve(root, 'desktop')

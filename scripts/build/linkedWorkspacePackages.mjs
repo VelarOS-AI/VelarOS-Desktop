@@ -57,10 +57,13 @@ function listDesktopManifestRoots(desktopRoot) {
   return roots
 }
 
-/** Desktop 只用 exact / caret / tilde 声明内部包；开发启动只校验这三个可判定范围。 */
+/**
+ * 开发启动只校验按版本号能判定的声明（exact / caret / tilde）。本机链接（link / workspace / file）与公开仓库的
+ * git 引用（github: / git+，由 bun.lock 锁到提交号）比不出新旧，交给 bun install。
+ */
 function installedVersionSatisfiesSpec(version, spec) {
   const normalizedSpec = spec.trim()
-  if (/^(workspace:|file:|link:)/.test(normalizedSpec)) return true
+  if (/^(workspace:|file:|link:|github:|git\+)/.test(normalizedSpec)) return true
 
   const operator = normalizedSpec.startsWith('^') || normalizedSpec.startsWith('~')
     ? normalizedSpec[0]
