@@ -5,11 +5,12 @@ import type { LogTransport } from '@velaros-ai/core/logger'
 import { createFileLogTransport, resolveDatedLogFilePath } from '@velaros-ai/core/logger/node'
 import type { ProviderScriptRegistryApi } from '@velaros-ai/model'
 
-import { app, BrowserWindow, session, shell } from 'electron'
+import { app, session, shell } from 'electron'
 
 import { IpcChannel } from '@velaros/ipc'
 
 import { IpcEndpoint, typedIpc } from '../../adapters/ipc'
+import { listAppWindows } from '../../adapters/windows/WindowIdentity'
 import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 import { configureMacWebAuthn } from '../../infrastructure/native/PermissionsWebAuthn'
 import { installSessionPermissions } from '../assembly/RendererIntegration'
@@ -132,8 +133,8 @@ class ApplicationEnvironment extends IpcEndpoint {
         const title = message.length > 180 ? `${message.slice(0, 177).trimEnd()}...` : message
         const level =
           record.level === 'warn' ? 'warn' : record.level === 'fatal' ? 'fatal' : 'error'
-        for (const window of BrowserWindow.getAllWindows()) {
-          if (window.isDestroyed() || window.webContents.isDestroyed()) continue
+        for (const window of listAppWindows()) {
+          if (window.webContents.isDestroyed()) continue
           try {
             typedIpc.renderer.send(window.webContents, IpcChannel.App_BackendLogNotification, {
               id: `${record.timestamp.getTime()}-${record.scope}-${record.level}`,

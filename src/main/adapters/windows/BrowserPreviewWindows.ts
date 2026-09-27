@@ -10,7 +10,7 @@ import {
   IpcChannel,
 } from '@velaros/ipc'
 import { typedIpc } from '../ipc'
-import { tagVelarWindow } from './WindowIdentity'
+import { listAppWindows, tagVelarWindow } from './WindowIdentity'
 import {
   BrowserPreviewWindowChromeHeight,
   BrowserPreviewWindowMinimumSize,
@@ -98,8 +98,8 @@ export class BrowserPreviewWindows {
 
   private notifyBrowserPreviewWindowsChanged(): void {
     const identities = this.getBrowserPreviewWindowIdentities()
-    for (const window of BrowserWindow.getAllWindows()) {
-      if (window.isDestroyed() || window.webContents.isDestroyed()) continue
+    for (const window of listAppWindows()) {
+      if (window.webContents.isDestroyed()) continue
       try {
         typedIpc.renderer.send(
           window.webContents,

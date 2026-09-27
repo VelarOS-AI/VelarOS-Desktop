@@ -24,6 +24,7 @@ import {
   type BrowserViewportResult,
 } from '@velaros-ai/velaros/browser/contracts'
 import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
+import type { WebContents } from 'electron'
 import {
   resolveBrowserRuntimeSessionId,
   type BrowserWorkspaceArtifactsOverview,
@@ -50,9 +51,23 @@ import { BrowserUserScriptService } from './BrowserUserScriptService'
 export type BrowserRuntimeCallbacks = Required<
   Pick<
     ElectronBrowserRuntimeOptions,
-    'onSessionSiteChange' | 'onSessionPageReady' | 'onSessionViewportChange' | 'onSessionClosed'
+    | 'onSessionSiteChange'
+    | 'onSessionPageReady'
+    | 'onSessionViewportChange'
+    | 'onSessionClosed'
+    | 'provideBackgroundPage'
   >
 >
+
+/** 后台页面：界面没挂着会话的网页、这一轮运行又要用网页时，主进程开的不显示的页面。 */
+export interface BrowserBackgroundPagesApi {
+  /** 给会话开一个空白页面；已经有了就给那一个。 */
+  open(sessionId: string): WebContents
+  /** 关掉会话的后台页面；没有就什么都不做。 */
+  close(sessionId: string): void
+  /** 全部关掉。 */
+  closeAll(): void
+}
 
 interface BrowserServiceOptions {
   /** 建进程唯一的浏览器运行时，并接上服务的回调。 */
@@ -63,6 +78,8 @@ interface BrowserServiceOptions {
   userScriptsPath: string
   /** 地址栏里不像网址的输入交给哪个搜索引擎。 */
   searchEngine(): BrowserSearchEngineId
+  /** 后台页面由主进程开，只开给正在运行、界面又没挂着网页的会话。 */
+  backgroundPages: BrowserBackgroundPagesApi
 }
 
 type SiteChangedListener = (
@@ -83,9 +100,9 @@ export interface BrowserServiceApi {
   getSite(sessionId: string): Nullable<BrowserSiteContext>
   /** 进一个站点：记下站点上下文并通知界面把页面挂出来；页面由界面挂上之后按上下文加载。 */
   enterSite(sessionId: string, url: string): BrowserSiteContext
-  /** 离开站点（会话删除时也走这里）：关掉页面会话，清掉站点上下文。 */
+  /** 离开站点（会话删除时也走这里）：关掉页面会话和后台页面，清掉站点上下文。 */
   leaveSite(sessionId: string): Promise<void>
-  /** 界面把 webview 交给运行时接管。 */
+  /** 界面把 webview 交给运行时接管；接管后后台页面就关掉。 */
   attachPage(request: DesktopBrowserPagePresentationRequest): Promise<BrowserPageWindowState>
   /** 外部浏览器模式：启动本机 Chrome 并接到这个会话上。 */
   launchExternalPage(request: DesktopBrowserPageLaunchRequest): Promise<BrowserPageWindowState>
@@ -107,8 +124,13 @@ export interface BrowserServiceApi {
     sessionId: string,
     request: BrowserUserScriptManageRequest
   ): Promise<BrowserUserScriptMutationResult>
-  /** 这个会话这一轮交给模型的浏览器。 */
+  /**
+   * 这个会话这一轮交给模型的浏览器。这一轮运行拿着浏览器期间，界面没挂着网页时运行时会要后台页面，
+   * 这一轮结束要调 settleRun。
+   */
   conversation(sessionId: string): ConversationBrowser
+  /** 会话的一轮运行结束：不再给它开后台页面，开着的关掉。 */
+  settleRun(sessionId: string): void
   /** 画中画观察窗的取帧源：外部浏览器模式下由运行时经 CDP 持续取帧。 */
   readonly previewFrames: Pick<
     ElectronBrowserRuntimeApi,
@@ -118,7 +140,7 @@ export interface BrowserServiceApi {
   onSiteChanged(listener: SiteChangedListener): () => void
   /** 订阅受控页面的视口变化（模型或主进程改的）；返回退订函数。 */
   onViewportChanged(listener: ViewportChangedListener): () => void
-  /** 应用退出：释放运行时。 */
+  /** 应用退出：释放运行时，关掉全部后台页面。 */
   close(): void
 }
 
@@ -129,6 +151,8 @@ export class BrowserService implements BrowserServiceApi {
   private readonly sites = new Map<string, BrowserSiteContext>()
   private readonly siteListeners = new Set<SiteChangedListener>()
   private readonly viewportListeners = new Set<ViewportChangedListener>()
+  /** 这一轮运行正拿着浏览器的会话：只给它们开后台页面。 */
+  private readonly runningSessions = new Set<string>()
   public readonly previewFrames: BrowserServiceApi['previewFrames'] = {
     startPreviewFrameStream: (...args) => this.runtime.startPreviewFrameStream(...args),
     stopPreviewFrameStream: (sessionId) => this.runtime.stopPreviewFrameStream(sessionId),
@@ -145,7 +169,19 @@ export class BrowserService implements BrowserServiceApi {
       },
       onSessionViewportChange: (sessionId, viewport) =>
         this.notify(this.viewportListeners, (listener) => listener(sessionId, viewport)),
-      onSessionClosed: (sessionId) => this.clearSite(sessionId),
+      onSessionClosed: (sessionId) => {
+        options.backgroundPages.close(sessionId)
+        this.clearSite(sessionId)
+      },
+      // 界面没挂着这个会话的网页、这一轮运行又要用：开一个不显示的页面，运行时接管后加载站点。
+      provideBackgroundPage: (sessionId) => {
+        const site = this.sites.get(sessionId)
+        if (!site || !this.runningSessions.has(sessionId)) return Promise.resolve(null)
+        return Promise.resolve({
+          webContents: options.backgroundPages.open(sessionId),
+          url: site.url,
+        })
+      },
     })
     this.userScripts = new BrowserUserScriptService(this.runtime, options.userScriptsPath)
   }
@@ -165,18 +201,23 @@ export class BrowserService implements BrowserServiceApi {
 
   public async leaveSite(sessionId: string): Promise<void> {
     await this.runtime.closeSession(sessionId)
+    this.options.backgroundPages.close(sessionId)
     this.clearSite(sessionId)
   }
 
-  public attachPage(
+  public async attachPage(
     request: DesktopBrowserPagePresentationRequest
   ): Promise<BrowserPageWindowState> {
-    return this.runtime.presentPage(
-      resolveBrowserRuntimeSessionId(request),
+    const sessionId = resolveBrowserRuntimeSessionId(request)
+    const state = await this.runtime.presentPage(
+      sessionId,
       this.requireSite(request.sessionId),
       request.webContentsId,
       request.navigationHistory
     )
+    // 界面的 webview 换下了后台页面，后台页面没用了。
+    this.options.backgroundPages.close(sessionId)
+    return state
   }
 
   public launchExternalPage(
@@ -275,6 +316,7 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   public conversation(sessionId: string): ConversationBrowser {
+    this.runningSessions.add(sessionId)
     return {
       port: (signal) => this.port(sessionId, signal),
       environment: () => ({
@@ -284,6 +326,11 @@ export class BrowserService implements BrowserServiceApi {
         ),
       }),
     }
+  }
+
+  public settleRun(sessionId: string): void {
+    this.runningSessions.delete(sessionId)
+    this.options.backgroundPages.close(sessionId)
   }
 
   public onSiteChanged(listener: SiteChangedListener): () => void {
@@ -300,7 +347,9 @@ export class BrowserService implements BrowserServiceApi {
     this.siteListeners.clear()
     this.viewportListeners.clear()
     this.sites.clear()
+    this.runningSessions.clear()
     this.runtime.dispose()
+    this.options.backgroundPages.closeAll()
   }
 
   /**

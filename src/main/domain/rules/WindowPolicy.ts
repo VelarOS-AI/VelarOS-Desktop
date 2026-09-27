@@ -48,7 +48,8 @@ export function resolveManagedWindowFrameOptions(
   return platform === 'darwin' ? { titleBarStyle: 'hiddenInset' } : { autoHideMenuBar: true }
 }
 
-type VelarWindowKind = 'main' | 'browser-preview'
+/** `browser-background` 是浏览器会话的后台页面：装的是网页，不收应用消息，也不算用户开着的窗口。 */
+type VelarWindowKind = 'main' | 'browser-preview' | 'browser-background'
 
 interface VelarWindowIdentity {
   kind: VelarWindowKind

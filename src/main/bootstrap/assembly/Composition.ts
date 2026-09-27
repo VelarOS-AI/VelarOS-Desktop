@@ -114,6 +114,8 @@ class MainComposition {
       memory: memoryService,
       browser: browserService,
     })
+    // 一轮运行结束就不再给它开后台页面，开着的关掉。
+    conversationRuntime.subscribeRunSettled((sessionId) => browserService.settleRun(sessionId))
 
     // 聊天门面（ChatService 与会话检视）。
     const { chatService, assistanceService, sessionInspection, runtimeInspection, historyService } =

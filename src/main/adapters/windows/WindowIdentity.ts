@@ -25,13 +25,29 @@ function getVelarWindowIdentity(window: BrowserWindow): Nullable<VelarWindowIden
 }
 
 /**
+ * 应用自己的窗口：去掉已销毁的和浏览器后台页面。广播应用消息、Dock 激活时判断还有没有窗口都按它算。
+ */
+function listAppWindows(): BrowserWindow[] {
+  return BrowserWindow.getAllWindows().filter(
+    (window) => !window.isDestroyed() && windowIdentities.get(window)?.kind !== 'browser-background'
+  )
+}
+
+/** 浏览器会话的后台页面窗口。 */
+function listBrowserBackgroundWindows(): BrowserWindow[] {
+  return BrowserWindow.getAllWindows().filter(
+    (window) => !window.isDestroyed() && windowIdentities.get(window)?.kind === 'browser-background'
+  )
+}
+
+/**
  * hook 目标窗口窄查询：Desktop 会话统一取承载主聊天桥的主窗口。
  */
 function getVelarHookTargetWindow(): Nullable<BrowserWindow> {
   return selectHookTargetWindow({
-    windows: BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed()),
+    windows: listAppWindows(),
     identityOf: getVelarWindowIdentity,
   })
 }
 
-export { getVelarHookTargetWindow, tagVelarWindow }
+export { getVelarHookTargetWindow, listAppWindows, listBrowserBackgroundWindows, tagVelarWindow }

@@ -23,7 +23,7 @@ import { IpcEndpoint } from '../ipc'
 import { resolveApplicationIconVariant } from '../../utils/application'
 import { BrowserPreviewWindows } from './BrowserPreviewWindows'
 import { CommandConsoleWindows } from './CommandConsoleWindows'
-import { tagVelarWindow } from './WindowIdentity'
+import { listAppWindows, listBrowserBackgroundWindows, tagVelarWindow } from './WindowIdentity'
 import { captureSenderWindow, pickDirectory } from './native'
 import {
   resolveAllowedExternalUrl,
@@ -167,6 +167,10 @@ class WindowManager extends IpcEndpoint {
             this.mainWindow = null
             this.commandConsoleWindows.releaseOwner(ownerContentsId)
             this.browserPreview.closeAll()
+            // 非 macOS 上关了主窗口应用就该退出；后台页面也算窗口，留着会拦住退出。
+            currentPlatform.handleAllWindowsClosed(() => {
+              for (const page of listBrowserBackgroundWindows()) page.destroy()
+            })
             this.options.onMainWindowClosed?.()
           }
         },
@@ -570,10 +574,10 @@ class WindowManager extends IpcEndpoint {
     }
   }
 
-  /** macOS Dock 激活但没有窗口时需要重新拉起主窗口。 */
+  /** macOS Dock 激活但没有窗口时需要重新拉起主窗口；浏览器后台页面不算。 */
   private readonly handleAppActivate = (): void => {
     if (this.options.isShuttingDown()) return
-    if (isEmpty(BrowserWindow.getAllWindows())) {
+    if (isEmpty(listAppWindows())) {
       void this.createMainWindow().catch((error) => {
         this.windowLog.caught('main window recreate failed', error)
       })

@@ -15,6 +15,7 @@ import type {
   BrowserTurnContextSnapshot,
   BrowserUserScriptLastRun,
 } from '@velaros-ai/velaros/browser/contracts'
+import type { WebContents } from 'electron'
 
 type RuntimeMethod = keyof ElectronBrowserRuntimeApi
 
@@ -42,6 +43,13 @@ async function fixture(t: TestContext) {
     },
   })
   let callbacks!: BrowserRuntimeCallbacks
+  // 假的后台页面：记下开关；开出来的页面按会话给同一个对象。
+  const pages = {
+    contents: new Map<string, WebContents>(),
+    opened: [] as string[],
+    closed: [] as string[],
+    closedAll: 0,
+  }
   const service = new BrowserService({
     createRuntime: (given) => {
       callbacks = given
@@ -50,6 +58,18 @@ async function fixture(t: TestContext) {
     siteWorkspacePath: (url) => join(root, 'sites', new URL(url).hostname),
     userScriptsPath: join(root, 'user-scripts'),
     searchEngine: () => 'bing',
+    backgroundPages: {
+      open: (sessionId) => {
+        pages.opened.push(sessionId)
+        const contents = pages.contents.get(sessionId) ?? ({} as WebContents)
+        pages.contents.set(sessionId, contents)
+        return contents
+      },
+      close: (sessionId) => pages.closed.push(sessionId),
+      closeAll: () => {
+        pages.closedAll += 1
+      },
+    },
   })
   const siteChanges: Array<{ sessionId: string; history?: BrowserNavigationHistoryRestore }> = []
   service.onSiteChanged((sessionId, history) => siteChanges.push({ sessionId, history }))
@@ -58,7 +78,7 @@ async function fixture(t: TestContext) {
     await rm(root, { recursive: true, force: true })
   })
   const called = (method: RuntimeMethod) => calls.filter((call) => call.method === method)
-  return { root, service, callbacks: () => callbacks, calls, called, answers, siteChanges }
+  return { root, service, callbacks: () => callbacks, calls, called, answers, siteChanges, pages }
 }
 
 async function waitFor(check: () => boolean | Promise<boolean>): Promise<void> {
@@ -235,4 +255,38 @@ test('scripts the model writes start disabled; the interface keeps its switch an
     const { overview } = await f.service.manageUserScripts('s1', { action: 'list' })
     return overview.scripts.some((script) => script.lastRun?.documentId === 'document-1')
   })
+})
+
+test('a running session with no page on screen gets a background page at its site; it goes when the interface takes over, the run ends or the site is left', async (t) => {
+  const f = await fixture(t)
+  f.service.enterSite('s1', 'https://example.com/books')
+  // 没有运行拿着浏览器（比如界面自己的操作）：不开，照旧等界面挂载
+  assert.equal(await f.callbacks().provideBackgroundPage('s1'), null)
+
+  f.service.conversation('s1')
+  assert.deepEqual(await f.callbacks().provideBackgroundPage('s1'), {
+    webContents: f.pages.contents.get('s1'),
+    url: 'https://example.com/books',
+  })
+  // 运行着但还没进站点：没有地址可开
+  f.service.conversation('s2')
+  assert.equal(await f.callbacks().provideBackgroundPage('s2'), null)
+  assert.deepEqual(f.pages.opened, ['s1'])
+
+  // 界面的 webview 接管之后关掉
+  await f.service.attachPage({ sessionId: 's1', webContentsId: 7 })
+  assert.equal(f.called('presentPage').length, 1)
+  assert.deepEqual(f.pages.closed, ['s1'])
+
+  // 这一轮结束：关掉，之后不再开
+  f.service.settleRun('s1')
+  assert.deepEqual(f.pages.closed, ['s1', 's1'])
+  assert.equal(await f.callbacks().provideBackgroundPage('s1'), null)
+
+  // 离开站点、运行时关掉会话、应用退出也都关
+  await f.service.leaveSite('s1')
+  f.callbacks().onSessionClosed('s2')
+  assert.deepEqual(f.pages.closed, ['s1', 's1', 's1', 's2'])
+  f.service.close()
+  assert.equal(f.pages.closedAll, 1)
 })

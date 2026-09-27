@@ -1,6 +1,6 @@
 import { logRuntime } from '@velaros-ai/core/logger'
-import { BrowserWindow, ipcMain } from 'electron'
-import type { IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
+import { ipcMain } from 'electron'
+import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
 import type {
   IpcEventChannel,
   IpcEventPayload,
@@ -8,6 +8,8 @@ import type {
   IpcRequestChannel,
   IpcResponse,
 } from '@velaros/ipc'
+
+import { listAppWindows } from '../windows/WindowIdentity'
 
 /** Electron 通道注册返回当前所有者的释放回执，广播隔离单个窗口的销毁竞态。 */
 export interface IpcTransportApi {
@@ -64,7 +66,8 @@ class IpcTransport implements IpcTransportApi {
   public readonly renderer: IpcTransportApi['renderer'] = {
     send: (sender, channel, payload) => sender.send(channel, payload),
     broadcast: (channel, payload) => {
-      for (const window of BrowserWindow.getAllWindows()) {
+      // 浏览器后台页面装的是网页，不收应用消息。
+      for (const window of listAppWindows()) {
         if (!this.isBroadcastTargetLive(window)) continue
         try {
           window.webContents.send(channel, payload)
