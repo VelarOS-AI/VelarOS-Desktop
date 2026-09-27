@@ -270,15 +270,13 @@ export default defineConfig(({ mode }) => {
           external: (id: string) =>
             id === 'electron' ||
             id === 'electron-updater' ||
-            id === 'rrule' ||
             id === 'typescript' ||
             id.startsWith('typescript/') ||
             mainExternalEsmPlatformPackages.some(
               (name) => id === name || id.startsWith(`${name}/`)
             ) ||
             id === 'better-sqlite3' ||
-            id === '@napi-rs/canvas' ||
-            id.startsWith('@modelcontextprotocol/sdk'),
+            id === '@napi-rs/canvas',
         },
       },
       resolve: {

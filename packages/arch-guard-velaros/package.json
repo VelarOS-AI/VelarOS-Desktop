@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@velaros-ai/arch-guard": "^0.3.2"
+    "@velaros-ai/arch-guard": "github:VelarOS-AI/VelarOS-Arch-Guard#ce2b221d99c1b93736568f281a180ad3593f086f"
   },
   "devDependencies": {
     "@types/node": "^26.4.0",

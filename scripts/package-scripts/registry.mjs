@@ -28,11 +28,6 @@ const PACKAGE_ROLE_HINTS = {
 }
 
 const ROOT_SCRIPT_METADATA = {
-  postinstall: {
-    category: CATEGORY_LABELS.install,
-    audience: AUDIENCE_LABELS.internal,
-    summary: '安装依赖后重建 Electron native 依赖。',
-  },
   prepare: {
     category: CATEGORY_LABELS.install,
     audience: AUDIENCE_LABELS.internal,
@@ -289,11 +284,6 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.typecheck,
     audience: AUDIENCE_LABELS.ai,
     summary: '顺序检查全部四个类型分区（主进程、渲染进程与各自的测试），每区保留资源上限。',
-  },
-  'rebuild:native': {
-    category: CATEGORY_LABELS.install,
-    audience: AUDIENCE_LABELS.rare,
-    summary: '为 Electron 强制重建 better-sqlite3。',
   },
   'cleanup:i18n': {
     category: CATEGORY_LABELS.maintenance,

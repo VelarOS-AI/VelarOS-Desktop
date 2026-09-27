@@ -1,7 +1,6 @@
 // 用途：集中登记低频 root package scripts 的完整执行命令。
 const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:main-runtime-boundary', 'node scripts/checks/mainRuntimeBoundary.mjs'],
-  ['postinstall', 'electron-rebuild -f -w better-sqlite3'],
   ['prepare', 'husky'],
   ['dev', 'node scripts/dev/devFast.mjs'],
   ['dev:auto', 'node scripts/dev/devFast.mjs --auto-restart-main'],
@@ -84,7 +83,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['typecheck:node', 'node scripts/typecheck/runTypecheckPartitions.mjs --group node'],
   ['typecheck:web', 'node scripts/typecheck/runTypecheckPartitions.mjs --group web'],
   ['typecheck', 'node scripts/typecheck/runTypecheckPartitions.mjs'],
-  ['rebuild:native', 'electron-rebuild -f -w better-sqlite3'],
   ['cleanup:i18n', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs'],
   ['cleanup:i18n:write', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs --write'],
   ['format', 'prettier --write .'],
@@ -96,7 +94,6 @@ const ROOT_PACKAGE_DIRECT_SCRIPT_NAMES = new Set([
   'scripts:help',
   'scripts:run',
   'test',
-  'postinstall',
   'prepare',
   'dev',
   'build',

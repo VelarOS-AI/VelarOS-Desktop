@@ -23,16 +23,12 @@ import {
 } from './architecturePaths.mjs'
 
 const VersionedRangeSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-// arch-guard 是**公开**包，住组织仓 VelarOS-AI/VelarOS-Arch-Guard，发在 npmjs；
-// 而 `.npmrc` 把整个 `@velaros-ai` scope 路由到 GitHub Packages（Platform 的私有包在那儿）。
-// npm/bun 的 registry 只能按 scope 配、**不能按单个包配**，所以这个 scope 事实上劈在两个
-// registry 上，`^0.2.0` 这种 range 永远会被送去 GH Packages 然后 404。
-// 版本 tag 的 github 引用绕开 registry：公开仓免鉴权、tag 可读、按 commit 锁定可复现。
-// 允许它不是放松纪律——原来那条「必须是 npm range」的前提（npm 解析可用）在这个 scope 上不成立。
-const PublicTaggedGitHubSpecifierPattern = /^github:[\w.-]+\/[\w.-]+#v\d+\.\d+\.\d+$/
+// arch-guard 是公开包，住组织仓 VelarOS-AI/VelarOS-Arch-Guard。`@velaros-ai` 这个 scope 的 npm range
+// 会被送去要令牌的 GitHub Packages，所以三个仓都直接从公开仓库装：钉到版本 tag 或完整提交号，
+// 免鉴权、可复现（bun.lock 记的也是提交号）。
+const PublicGitHubRefSpecifierPattern = /^github:[\w.-]+\/[\w.-]+#(?:v\d+\.\d+\.\d+|[0-9a-f]{40})$/
 const isAcceptableArchGuardSpecifier = (specifier) =>
-  VersionedRangeSpecifierPattern.test(specifier) ||
-  PublicTaggedGitHubSpecifierPattern.test(specifier)
+  VersionedRangeSpecifierPattern.test(specifier) || PublicGitHubRefSpecifierPattern.test(specifier)
 // 已按职责并入当前 Platform 包或删除的旧能力包；Desktop 直接链接当前 Platform，不再单独安装。
 const RETIRED_PLATFORM_PACKAGES = [
   '@velaros-ai/browser',
@@ -501,7 +497,7 @@ function checkRootDependencyPolicy(report) {
   const archGuardSpecifier = packageJson.devDependencies?.['@velaros-ai/arch-guard']
   if (!isAcceptableArchGuardSpecifier(archGuardSpecifier ?? '')) {
     dependencySection.add(
-      '@velaros-ai/arch-guard: root devDependency must be a versioned npm range (^0.2.0) or a version-tagged public GitHub ref (github:owner/repo#v0.2.0).'
+      '@velaros-ai/arch-guard: root devDependency must be a versioned npm range (^0.2.0) or a public GitHub ref pinned to a version tag or full commit (github:owner/repo#v0.2.0).'
     )
   }
 

@@ -13,9 +13,6 @@
   },
   "devDependencies": {
     "@velaros-ai/velaros": "link:@velaros-ai/velaros",
-    "@velaros-ai/agent": "link:@velaros-ai/agent",
-    "@velaros-ai/model": "link:@velaros-ai/model",
-    "@types/node": "^26.4.0",
-    "typescript": "^5.7.0"
+    "@velaros-ai/model": "link:@velaros-ai/model"
   }
 }
