@@ -1,0 +1,8 @@
+# Prettier also reads .gitignore (node_modules, build, artifacts, scratchpad, ...).
+
+# Test fixtures are run or read as-is by their tests.
+**/fixtures/
+
+# Documentation keeps its authored layout.
+docs/
+*.md
