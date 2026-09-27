@@ -442,7 +442,9 @@ function BrowserHeaderControlsInner({
               className={styles.browserActionsOverflowPalette}
               role="menu"
               aria-label={t('browser.moreActions')}
-              onClickCapture={(event) => {
+              // 冒泡阶段才关：菜单项自己的点击先跑完。在捕获阶段关的话，真实点击在捕获与冒泡两轮监听之间会跑一轮微任务，
+              // React 趁机把菜单卸掉，冒泡时按钮已不在，文件夹、脚本、截屏的点击就全没了（程序里 .click() 不走微任务，看不出来）
+              onClick={(event) => {
                 const button = (event.target as HTMLElement).closest('button')
                 if (button && !button.getAttribute('aria-haspopup')) setOverflowMenuOpen(false)
               }}
