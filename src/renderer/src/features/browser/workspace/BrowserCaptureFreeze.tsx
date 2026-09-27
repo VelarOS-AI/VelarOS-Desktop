@@ -1,10 +1,15 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
+
 import { useTimerScope } from '@/hooks/generic'
 
 import type { BrowserPageCaptureFreeze } from '../hooks/browserPageStage.shared'
 
 import styles from './BrowserWorkspaceStage.module.css'
+
+const log = Log.tag('BrowserCaptureFreeze')
 
 interface BrowserCaptureFreezeViewProps {
   freeze: BrowserPageCaptureFreeze
@@ -33,7 +38,12 @@ export function BrowserCaptureFreezeView({
     }
     void image
       .decode()
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        log.warn('定格图没解码出来，照常回执', {
+          freezeId: freeze.freezeId,
+          error: AppError.getMessage(error),
+        })
+      })
       .then(() => {
         if (unmounted) return
         timers.nextFrame(
