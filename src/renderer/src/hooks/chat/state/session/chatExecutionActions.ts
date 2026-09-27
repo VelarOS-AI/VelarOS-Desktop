@@ -86,8 +86,8 @@ function applyOptimisticUserMessageToSession(
 }
 
 function applyGuidanceAcceptedToSession(session: ChatSession, message: ChatMessage): ChatSession {
-  const applied = session.runtime.unmatchedAppliedInputIds?.includes(message.id) ?? false
-  const paused = session.runtime.unmatchedPausedInputIds?.includes(message.id) ?? false
+  const applied = !!session.runtime.unmatchedAppliedInputIds?.includes(message.id)
+  const paused = !!session.runtime.unmatchedPausedInputIds?.includes(message.id)
   const runtime = {
     ...session.runtime,
     unmatchedAppliedInputIds: session.runtime.unmatchedAppliedInputIds?.filter(

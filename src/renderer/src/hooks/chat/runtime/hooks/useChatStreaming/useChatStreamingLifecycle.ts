@@ -1,3 +1,5 @@
+import { AppError } from '@velaros-ai/core/error'
+
 import { useMemoizedFn } from '@/hooks/ahooks'
 import { abortChatStream } from '@/hooks/chat/runtime/ipc/chatStreamingIpcEffects'
 import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
@@ -87,7 +89,7 @@ export function useChatStreamingLifecycle({
             runtime: {
               ...latest.runtime,
               status: latest.runtime.lastRunFinishedAt ? 'failed' : 'running',
-              lastError: error instanceof Error ? error.message : String(error),
+              lastError: AppError.getMessage(error),
             },
           }
         })
