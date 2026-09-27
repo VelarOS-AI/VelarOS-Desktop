@@ -183,7 +183,8 @@ const valid = codeProgramChecker.check({
   granted: [],
 })
 assert.equal(valid.ok, true, JSON.stringify(valid))
-const invalid = codeProgramChecker.check({ source: 'export default [1].map(value => value.toUpperCase());', granted: [] })
+// 模型交的程序只查语法（ADR 0019）；打包后的 TypeScript 标准库照样要能用，拿给代码模版的完整类型检查来验
+const invalid = codeProgramChecker.typecheck({ source: 'export default [1].map(value => value.toUpperCase());', granted: [] })
 assert.equal(invalid.ok, false)
 assert.ok(invalid.diagnostics.some(diagnostic => diagnostic.code === 2339), JSON.stringify(invalid))
 process.stdout.write('SCRIPT_PACKAGED_LIBS_VERIFIED\\n')
