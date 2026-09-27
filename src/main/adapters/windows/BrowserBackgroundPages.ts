@@ -1,7 +1,12 @@
 import { SharedBrowserWebviewPartition } from '@shared/browser/browserWebviewPartition'
+import { Log } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { BrowserWindow, type WebContents } from 'electron'
 
-import type { BrowserBackgroundPagesApi } from '../../application/services/BrowserService'
+import type {
+  BackgroundPageListener,
+  BrowserBackgroundPagesApi,
+} from '../../application/services/BrowserService'
 import { tagVelarWindow } from './WindowIdentity'
 
 /** 后台页面的窗口尺寸：按常见桌面宽度排版，模型看到的布局与界面里的一致。 */
@@ -15,7 +20,9 @@ const BackgroundPageSize = { width: 1280, height: 800 } as const
  * 页面的 beforeunload 拦不住。
  */
 export class BrowserBackgroundPages implements BrowserBackgroundPagesApi {
+  private readonly log = Log.tag('BrowserBackgroundPages')
   private readonly windows = new Map<string, BrowserWindow>()
+  private readonly listeners = new Set<BackgroundPageListener>()
 
   public open(sessionId: string): WebContents {
     const existing = this.windows.get(sessionId)
@@ -38,7 +45,10 @@ export class BrowserBackgroundPages implements BrowserBackgroundPagesApi {
     this.windows.set(sessionId, window)
     window.on('closed', () => {
       if (this.windows.get(sessionId) === window) this.windows.delete(sessionId)
+      // 这个会话已经换上了新开的页面就不算关
+      if (!this.windows.has(sessionId)) this.notify(sessionId, false)
     })
+    this.notify(sessionId, true)
     return window.webContents
   }
 
@@ -50,5 +60,25 @@ export class BrowserBackgroundPages implements BrowserBackgroundPagesApi {
 
   public closeAll(): void {
     for (const sessionId of [...this.windows.keys()]) this.close(sessionId)
+  }
+
+  public onChanged(listener: BackgroundPageListener): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  /** 逐个通知；一个监听者出错不影响别的，也不影响页面本身。 */
+  private notify(sessionId: string, open: boolean): void {
+    for (const listener of this.listeners) {
+      try {
+        listener(sessionId, open)
+      } catch (error) {
+        this.log.warn('后台页面开关通知失败', {
+          sessionId,
+          open,
+          error: AppError.getMessage(error),
+        })
+      }
+    }
   }
 }

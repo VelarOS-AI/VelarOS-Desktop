@@ -60,6 +60,8 @@ export function assembleApplication(): ApplicationApi {
         new MainComposition(modelRuntime, configuration.deployment, sessionPermissions, {
           focusMainWindowAtPagePath: windows.focusMainWindowAtPagePath,
           showBrowserPreviewWindow: windows.showBrowserPreviewWindow,
+          showBackgroundBrowserPreview: windows.showBackgroundBrowserPreview,
+          closeBrowserPreviewWindow: windows.closeBrowserPreviewWindow,
         }).createServiceBundle()
       ),
     prepareWindows: () => {

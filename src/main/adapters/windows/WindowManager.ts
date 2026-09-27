@@ -98,6 +98,25 @@ class WindowManager extends IpcEndpoint {
   }): ReturnType<BrowserPreviewWindows['showBrowserPreviewWindow']> =>
     this.browserPreview.showBrowserPreviewWindow(input)
 
+  /** 浏览器工作区的会话在后台跑：给它开观察窗，不抢焦点；语言跟系统。 */
+  public readonly showBackgroundBrowserPreview = async (
+    sessionId: string,
+    title: string
+  ): Promise<void> => {
+    await this.browserPreview.showBrowserPreviewWindow({
+      target: {
+        sessionId,
+        title,
+        locale: app.getLocale().toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US',
+      },
+      activate: false,
+    })
+  }
+
+  /** 关掉某个浏览器会话的观察窗。 */
+  public readonly closeBrowserPreviewWindow = (sessionId: string): void =>
+    this.browserPreview.closeFor(sessionId)
+
   /** 注册窗口相关 IPC handler。 */
   protected registerHandlers(): void {
     this.handleResult(IpcChannel.System_CaptureWindow, (event) => captureSenderWindow(event))

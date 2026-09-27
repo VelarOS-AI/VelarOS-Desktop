@@ -69,7 +69,12 @@ export interface BrowserBackgroundPagesApi {
   close(sessionId: string): void
   /** 全部关掉。 */
   closeAll(): void
+  /** 订阅后台页面开关（open 为真是刚开，假是关掉了）；返回退订函数。 */
+  onChanged(listener: BackgroundPageListener): () => void
 }
+
+/** 后台页面开关的通知：open 为真是刚开，假是关掉了。 */
+export type BackgroundPageListener = (sessionId: string, open: boolean) => void
 
 interface BrowserServiceOptions {
   /** 建进程唯一的浏览器运行时，并接上服务的回调。 */
@@ -145,6 +150,11 @@ export interface BrowserServiceApi {
   onSiteChanged(listener: SiteChangedListener): () => void
   /** 订阅受控页面的视口变化（模型或主进程改的）；返回退订函数。 */
   onViewportChanged(listener: ViewportChangedListener): () => void
+  /**
+   * 订阅后台页面开关：浏览器工作区的会话在跑、界面切走了，运行要用网页时开；界面挂回 webview、这一轮结束、
+   * 离开站点或应用退出时关。返回退订函数。
+   */
+  onBackgroundPageChanged(listener: BackgroundPageListener): () => void
   /** 应用退出：释放运行时，关掉全部后台页面。 */
   close(): void
 }
@@ -347,6 +357,10 @@ export class BrowserService implements BrowserServiceApi {
   public onViewportChanged(listener: ViewportChangedListener): () => void {
     this.viewportListeners.add(listener)
     return () => this.viewportListeners.delete(listener)
+  }
+
+  public onBackgroundPageChanged(listener: BackgroundPageListener): () => void {
+    return this.options.backgroundPages.onChanged(listener)
   }
 
   public close(): void {

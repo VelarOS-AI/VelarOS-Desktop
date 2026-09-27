@@ -148,3 +148,15 @@ export function resolveFromIndex(
   }
   return best ? { sessionId: best.id, found: true } : null
 }
+
+/** 会话在目录里的标题：成员自己的标题优先，没有就用所在对话的标题；都没有是 null。 */
+export function findSessionTitle(
+  catalog: VelarHookListSessionsData,
+  sessionId: string
+): Nullable<string> {
+  for (const folder of catalog.folders) {
+    const member = folder.members.find((candidate) => candidate.sessionId === sessionId)
+    if (member) return member.title?.trim() || folder.title?.trim() || null
+  }
+  return null
+}

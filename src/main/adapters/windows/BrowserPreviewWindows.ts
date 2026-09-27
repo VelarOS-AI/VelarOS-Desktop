@@ -28,6 +28,7 @@ interface BrowserPreviewWindowRecord {
 
 interface PreviewManagedWindowOptions extends Electron.BrowserWindowConstructorOptions {
   rendererRoute: string
+  showWhenReady?: boolean
   onCreated(window: BrowserWindow): void
   onClosed(window: BrowserWindow): void
 }
@@ -119,11 +120,12 @@ export class BrowserPreviewWindows {
    * 以系统画中画的方式展示独立观察窗：不设置 parent，避免被主窗口裁剪或跟随最小化；
    * macOS 用 showInactive 保持当前工作焦点，用户仍可直接拖动、缩放和切层。
    */
-  private presentBrowserPreviewWindow(record: BrowserPreviewWindowRecord): void {
+  /** 显示观察窗；activate 为假时不抢焦点（自动开的，用户正在别处干活）。 */
+  private presentBrowserPreviewWindow(record: BrowserPreviewWindowRecord, activate: boolean): void {
     if (record.window.isDestroyed()) return
     if (record.window.isMinimized()) record.window.restore()
     if (!record.window.isVisible()) {
-      if (currentPlatform.isMacOS()) record.window.showInactive()
+      if (!activate || currentPlatform.isMacOS()) record.window.showInactive()
       else record.window.show()
     }
     this.promoteBrowserPreviewWindow(record.window)
@@ -142,7 +144,8 @@ export class BrowserPreviewWindows {
 
   private async createBrowserPreviewWindow(
     target: AppBrowserPreviewWindowRequest,
-    ownerWindow: Nullable<BrowserWindow>
+    ownerWindow: Nullable<BrowserWindow>,
+    activate: boolean
   ): Promise<BrowserWindow> {
     const key = this.getBrowserPreviewWindowKey(target)
     const display = ownerWindow
@@ -167,6 +170,8 @@ export class BrowserPreviewWindows {
       focusable: true,
       skipTaskbar: true,
       roundedCorners: true,
+      // 不抢焦点时等加载完由 presentBrowserPreviewWindow 用 showInactive 显示
+      showWhenReady: activate,
       rendererRoute: this.getBrowserPreviewWindowRoute(target),
       onCreated: (window) => {
         tagVelarWindow(window, 'browser-preview')
@@ -204,6 +209,8 @@ export class BrowserPreviewWindows {
   public readonly showBrowserPreviewWindow = async (input: {
     target: AppBrowserPreviewWindowRequest
     ownerWindow?: LooseOptional<BrowserWindow>
+    /** 缺省抢焦点；自动开的传 false。 */
+    activate?: boolean
   }): Promise<{
     windowId: number
     visible: boolean
@@ -222,7 +229,8 @@ export class BrowserPreviewWindows {
     if (!record || record.window.isDestroyed()) {
       const window = await this.createBrowserPreviewWindow(
         target,
-        this.options.resolveOwnerWindow(input.ownerWindow)
+        this.options.resolveOwnerWindow(input.ownerWindow),
+        input.activate ?? true
       )
       record = this.records.get(key)
       if (!record || record.window !== window) {
@@ -230,7 +238,7 @@ export class BrowserPreviewWindows {
       }
     }
 
-    this.presentBrowserPreviewWindow(record)
+    this.presentBrowserPreviewWindow(record, input.activate ?? true)
     this.notifyBrowserPreviewWindowsChanged()
     this.log.info('browser picture-in-picture window shown', {
       sessionId: target.sessionId,
@@ -252,6 +260,12 @@ export class BrowserPreviewWindows {
     for (const record of [...this.records.values()]) {
       if (!record.window.isDestroyed()) record.window.close()
     }
+  }
+
+  /** 关掉某个浏览器会话的观察窗；没开着就什么都不做。 */
+  public closeFor(sessionId: string): void {
+    const record = this.records.get(this.getBrowserPreviewWindowKey({ sessionId }))
+    if (record && !record.window.isDestroyed()) record.window.close()
   }
 
   private findBrowserPreviewWindowByWebContents(
@@ -279,7 +293,7 @@ export class BrowserPreviewWindows {
         return false
       }
 
-      this.presentBrowserPreviewWindow(existing)
+      this.presentBrowserPreviewWindow(existing, true)
       this.notifyBrowserPreviewWindowsChanged()
       return true
     }

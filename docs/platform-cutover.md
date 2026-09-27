@@ -31,7 +31,7 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 - 模型的空间端口按会话绑好，站点每次调用现读；登录墙门控一轮一份，命中时弹必须用户亲自裁决的确认卡；截图经 `attachImage` 交给模型。浏览器会话每帧的 `runtime.environment.browser` 是当前页面的地址、标题与待处理的弹窗、下载、权限请求。
 - 站点工作区按站点分格（`browser-sites/<站点>`，跨会话共用），截图、PDF、录屏、trace 都落在 Platform 定的 `artifacts/<类别>/` 下，制品面板按这几类列。用户脚本住在 `browser-sites/_user-scripts`，跨站点共用；模型建的一律先停用，页面就绪后注入命中的已启用脚本。
 - 外部浏览器：模型 `open` 时由 Platform 优先接用户开着、并在 `chrome://inspect/#remote-debugging` 允许了远程调试的 Chrome，没有就拉起 VelarOS 自己的 Chrome（用户数据目录 `external-browser-profile`，登录状态留着）；每个会话一个标签页。站点只给模型用，不通知界面、不算会话的工作区；用户把 Chrome 关了，下一次操作在原来的站点上重开。
-- 画中画观察窗（`BrowserPreviewService`）从运行时持续取帧；退出登录时停掉全部取帧流。velar-hooks 的 `preview` 回执里的 `frameSource` 说明此刻能不能出帧。
+- 画中画观察窗（`BrowserPreviewService`）从运行时对会话的页面持续取帧，内置浏览器的后台页面也出帧。后台页面一开就自动给那个会话开画中画（不抢焦点，标题用会话标题），后台页面关了画中画跟着关（`linkPreviewsToBackgroundPages`）；外部浏览器用户自己看得见，不开。退出登录时停掉全部取帧流。velar-hooks 的 `preview` 回执里的 `frameSource` 说明此刻能不能出帧。
 
 ## 已下线
 

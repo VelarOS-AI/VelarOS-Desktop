@@ -96,6 +96,10 @@ interface DesktopActions {
   focusMainWindowAtPagePath?: (pagePath: string) => Promise<void>
   /** hook 的 preview：给一个浏览器会话开画中画观察窗。 */
   showBrowserPreviewWindow?: WindowManager['showBrowserPreviewWindow']
+  /** 浏览器工作区的会话在后台跑（界面切走了）：给它开画中画，不抢焦点。 */
+  showBackgroundBrowserPreview?: WindowManager['showBackgroundBrowserPreview']
+  /** 关掉某个浏览器会话的画中画。 */
+  closeBrowserPreviewWindow?: WindowManager['closeBrowserPreviewWindow']
 }
 
 export type { DesktopActions, ServiceBundle }

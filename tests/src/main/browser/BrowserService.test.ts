@@ -49,6 +49,7 @@ async function fixture(t: TestContext) {
     opened: [] as string[],
     closed: [] as string[],
     closedAll: 0,
+    listeners: new Set<(sessionId: string, open: boolean) => void>(),
   }
   const service = new BrowserService({
     createRuntime: (given) => {
@@ -69,6 +70,10 @@ async function fixture(t: TestContext) {
       close: (sessionId) => pages.closed.push(sessionId),
       closeAll: () => {
         pages.closedAll += 1
+      },
+      onChanged: (listener) => {
+        pages.listeners.add(listener)
+        return () => pages.listeners.delete(listener)
       },
     },
   })
@@ -290,6 +295,16 @@ test('a running session with no page on screen gets a background page at its sit
   assert.deepEqual(f.pages.closed, ['s1', 's1', 's1', 's2'])
   f.service.close()
   assert.equal(f.pages.closedAll, 1)
+
+  // 后台页面的开关原样转给订阅方（画中画跟着它开关）
+  const changes: Array<[string, boolean]> = []
+  const unsubscribe = f.service.onBackgroundPageChanged((sessionId, open) =>
+    changes.push([sessionId, open])
+  )
+  for (const listener of f.pages.listeners) listener('s1', true)
+  unsubscribe()
+  for (const listener of f.pages.listeners) listener('s1', false)
+  assert.deepEqual(changes, [['s1', true]])
 })
 
 test('outside the browser workspace the model gets the external browser: its own tab, reopened when closed, its site kept from the interface', async (t) => {

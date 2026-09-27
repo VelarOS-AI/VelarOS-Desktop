@@ -4,6 +4,7 @@ import { assembleConversation } from './ConversationAssembly'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import { createWorkspaceRootService } from './workspaces'
 import { assembleBrowser, assembleBrowserPreview } from './browser'
+import { linkPreviewsToBackgroundPages } from '../../application/services/BrowserBackgroundPreviews'
 import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -19,6 +20,7 @@ import { MemoryService } from '../../application/services/MemoryService'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { assembleFeedback } from './Services'
 import { assembleHookState } from './HooksAssembly'
+import { findSessionTitle } from '../../domain/rules/InspectionCatalog'
 import { ModelService } from '../../application/services/ModelService'
 
 import { assembleAccount } from './account'
@@ -127,6 +129,15 @@ class MainComposition {
         chatPayloadStore,
         chatStateStore,
         chatFolderRegistryStore,
+      })
+    // 浏览器工作区的会话在后台跑、界面切走了：画中画看着它的后台页面。
+    const { showBackgroundBrowserPreview, closeBrowserPreviewWindow } = this.desktopActions
+    if (showBackgroundBrowserPreview && closeBrowserPreviewWindow)
+      linkPreviewsToBackgroundPages({
+        browser: browserService,
+        sessionTitle: async (sessionId) =>
+          findSessionTitle(await sessionInspection.handleListHookSessions(), sessionId),
+        windows: { show: showBackgroundBrowserPreview, close: closeBrowserPreviewWindow },
       })
     // Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
     const { velarHookCommandGateway, velarHookHttpServer } = assembleHooks({

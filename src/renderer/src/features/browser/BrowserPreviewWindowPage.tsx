@@ -18,10 +18,10 @@ import styles from '@/styles/pages/BrowserPreviewWindowPage.module.css'
 /**
  * 等待态重试节奏：开窗那几秒按 900ms 快投（页面往往正在起来，要跟手），之后降到 3s。
  *
- * 这里**没有重试上限**，因为等待态不是失败：一次模型回合加上外部浏览器拉起，随便就超过
+ * 这里**没有重试上限**，因为等待态不是失败：一次模型回合加上页面打开，随便就超过
  * 任何「合理预算」，而按预算判死之后观察窗再也回不来（复用窗口不重挂 renderer，只能手动
- * 关掉重开）。真正「永不就绪」的情况由主进程按事实给终态码（宿主没端口 / 不是外部浏览器
- * 模式），不靠这边等超时反推——反推出来的结论上一版就是错的。
+ * 关掉重开）。真正「永不就绪」的情况由主进程按事实给终态码（宿主没装取帧端口），
+ * 不靠这边等超时反推——反推出来的结论上一版就是错的。
  */
 const StreamRetryFastMs = 900
 const StreamRetrySlowMs = 3_000
@@ -29,7 +29,7 @@ const StreamRetryFastAttempts = 10
 /**
  * 帧断供多久算「这条流可能已经不接在活页面上了」。
  *
- * 外部页面每次重挂（切会话回来、切 page target、用户关掉外部浏览器）都会换一个 driver 并
+ * 页面每次重挂（后台页面关掉、切标签页、用户关掉外部浏览器）都会换一个 driver 并
  * 把旧的 dispose 掉，而取帧流是在 start 那一刻焊死在旧 driver 上的：从此一帧不来，画面却
  * 还停在那张**已经不存在的页面**上。屏显没有任何线索，所以只能按帧断供来发现。
  */
@@ -323,7 +323,7 @@ function BrowserPreviewWindowPage(): ReactElement {
           return
         }
 
-        // 到这里就是等待态：复检发现终态原因已经消失（比如设置改回外部浏览器、页面还没打开）
+        // 到这里就是等待态：复检发现终态原因已经消失（比如页面还没打开）
         // 时必须交还给等待态节奏，否则终态复检与等待重投会同时在跑。
         terminatedAt = null
         setStreamStatus((current) => (current.kind === 'waiting' ? current : { kind: 'waiting' }))
