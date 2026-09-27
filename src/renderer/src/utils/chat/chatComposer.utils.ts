@@ -5,7 +5,16 @@ import type {
   SerializedMessage,
 } from '@velaros/ipc/protocol'
 
-import { isBlank, isEmpty, isPresent, optionalWhen, truncate } from '@velaros-ai/core'
+import {
+  isBlank,
+  isEmpty,
+  isPresent,
+  Log,
+  optionalWhen,
+  toNullable,
+  truncate,
+} from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'
 
@@ -16,6 +25,8 @@ import {
   type ChatVirtualPasteReference,
   formatVirtualPasteReferencesForMessage,
 } from './chatVirtualPasteReferences'
+
+const log = Log.tag('chat-composer-utils')
 
 /** 与 ChatInput 的文件选择/粘贴入口保持同一套标准化、顺序与去重语义。 */
 export function mergeChatComposerFiles(
@@ -45,7 +56,11 @@ function getLocalFilePath(file: File, resolveFilePath?: (file: File) => string):
 
   try {
     return readStringScalar(resolveFilePath(file))
-  } catch {
+  } catch (error) {
+    log.warn('读取附件本地路径失败，按没有本地路径处理', {
+      fileName: file.name,
+      error: AppError.getMessage(error),
+    })
     return null
   }
 }
@@ -170,7 +185,7 @@ export async function buildComposerMessage(
     locale,
   }).trim()
   const attachments = buildAttachmentMetas(files, options.resolveFilePath)
-  const attachmentPathByIndex = attachments.map((attachment) => attachment.path ?? null)
+  const attachmentPathByIndex = attachments.map((attachment) => toNullable(attachment.path))
   const imageAttachments = await buildSerializedImageAttachments(files, attachments)
 
   let messageText = normalizedInput
@@ -178,7 +193,7 @@ export async function buildComposerMessage(
   if (!isEmpty(files)) {
     const segments = [translateMessage(locale, 'composer.attachmentsLabel')]
     for (const [index, file] of files.entries()) {
-      segments.push(buildAttachmentSection(file, locale, attachmentPathByIndex[index] ?? null))
+      segments.push(buildAttachmentSection(file, locale, toNullable(attachmentPathByIndex[index])))
     }
 
     if (!isBlank(normalizedInput)) {

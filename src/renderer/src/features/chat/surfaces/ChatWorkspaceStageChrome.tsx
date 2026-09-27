@@ -385,6 +385,7 @@ export function ChatWorkspaceStageChrome({
    * 而舞台可见性又取决于有没有面板」就成了循环。这里的 `stageVisible` 只算项目区 / 系统文件区 /
    * 已登记的辅助页签。
    */
+  // @arch-guard:suspend code-style/prefer-meaningful-use-memo 理由：该对象是 workspaceStageSidePanelContributions 的 useMemo 依赖，引用必须稳定，否则可见面板与页签 id 每次渲染都会重算。
   const sidePanelConditionContext = useMemo<ShellContributionConditionContext>(
     () => ({
       space: activeWorkspaceSpace,

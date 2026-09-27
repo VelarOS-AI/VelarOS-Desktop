@@ -643,7 +643,12 @@ function resolveScriptStatus(options: {
   if (options.hasError || options.injectionStatus === 'error') return 'Error'
   if (!options.globalEnabled || !options.enabled) return 'Off'
   if (!options.matched) return 'NotMatched'
-  if (options.injectionStatus === 'injected') return 'Injected'
-  if (options.injectionStatus === 'skipped') return 'Skipped'
-  return 'Ready'
+  switch (options.injectionStatus) {
+    case 'injected':
+      return 'Injected'
+    case 'skipped':
+      return 'Skipped'
+    default:
+      return 'Ready'
+  }
 }

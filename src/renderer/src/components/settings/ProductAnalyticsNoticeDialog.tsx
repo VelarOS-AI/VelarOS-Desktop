@@ -15,7 +15,7 @@ import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
 import styles from '@/styles/components/settings/ProductAnalyticsNoticeDialog.module.css'
 
-export function ProductAnalyticsNoticeDialog(): ReactElement | null {
+export function ProductAnalyticsNoticeDialog(): Nullable<ReactElement> {
   const { t } = useStableGlobalMessageTranslate()
   const { open, pending, resolve } = useProductAnalyticsNotice()
 

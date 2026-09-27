@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactElement, useEffect, useState } from 'react'
 import { CornersOutIcon } from '@phosphor-icons/react'
 
+import { isPresent } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
@@ -42,7 +43,7 @@ export function BrowserViewportResolutionButton({
   const resolutionModeActive = !!viewport
 
   useEffect(() => {
-    if (!open || viewportHeight === undefined || viewportWidth === undefined) return
+    if (!open || !isPresent(viewportHeight) || !isPresent(viewportWidth)) return
     setWidthDraft(String(viewportWidth))
     setHeightDraft(String(viewportHeight))
   }, [open, viewportHeight, viewportWidth])

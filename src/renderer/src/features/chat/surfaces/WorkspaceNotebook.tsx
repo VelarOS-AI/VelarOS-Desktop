@@ -2,7 +2,7 @@ import { type ReactElement, useCallback, useEffect, useRef, useState } from 'rea
 import { BookOpenTextIcon } from '@phosphor-icons/react'
 import type { RuntimeNoteContent, WorkspaceEntry } from '@velaros/ipc'
 
-import { isNotNull } from '@velaros-ai/core'
+import { isEmpty, isNotNull } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
@@ -17,12 +17,12 @@ export function WorkspaceNotebook({ sessionId }: { sessionId: string }): ReactEl
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [notes, setNotes] = useState<readonly WorkspaceEntry[]>([])
-  const [after, setAfter] = useState<string | null>(null)
+  const [after, setAfter] = useState<Nullable<string>>(null)
   const [archived, setArchived] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [pending, setPending] = useState<string | null>(null)
-  const [detail, setDetail] = useState<RuntimeNoteContent | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState<Nullable<string>>(null)
+  const [detail, setDetail] = useState<Nullable<RuntimeNoteContent>>(null)
+  const [error, setError] = useState<Nullable<string>>(null)
   const scope = useRef(0)
   const generation = useRef(0)
   const selection = useRef(0)
@@ -167,7 +167,7 @@ export function WorkspaceNotebook({ sessionId }: { sessionId: string }): ReactEl
               </Button>
             </div>
             {loading && <p role="status">{t('chat.workspaceNotebookLoading')}</p>}
-            {!loading && !visible.length && <p>{t('chat.workspaceNotebookEmpty')}</p>}
+            {!loading && isEmpty(visible) && <p>{t('chat.workspaceNotebookEmpty')}</p>}
             {visible.map((note) => (
               <article key={note.key} className={styles.item}>
                 <div className={styles.itemHeader}>

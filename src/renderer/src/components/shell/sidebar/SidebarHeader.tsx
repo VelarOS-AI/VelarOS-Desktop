@@ -26,7 +26,7 @@ interface SidebarHeaderProps {
   control: SidebarHeaderControl
 }
 
-function SidebarBrandTitle({ edition }: { edition: SidebarEditionLabel | null }): ReactElement {
+function SidebarBrandTitle({ edition }: { edition: Nullable<SidebarEditionLabel> }): ReactElement {
   return (
     <span className={styles.brandLockup}>
       <span className={styles.brandTitle}>VelarOS Desktop</span>

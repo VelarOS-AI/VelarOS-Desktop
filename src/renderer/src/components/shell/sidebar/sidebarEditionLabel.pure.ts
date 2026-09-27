@@ -8,7 +8,7 @@ export type SidebarEditionLabel = 'DEV' | 'PREVIEW'
 export function resolveSidebarEditionLabel(
   isDevelopment: boolean,
   channel: DesktopUpdateChannel
-): SidebarEditionLabel | null {
+): Nullable<SidebarEditionLabel> {
   if (isDevelopment) return 'DEV'
   if (channel === 'canary') return 'PREVIEW'
   return null

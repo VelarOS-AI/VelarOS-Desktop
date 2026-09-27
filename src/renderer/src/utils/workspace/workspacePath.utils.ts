@@ -1,6 +1,6 @@
 import { type ProjectRootEntry, ProjectRootSource } from '@velaros/ipc'
 
-import { isBlank, isEmpty } from '@velaros-ai/core'
+import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 
 function normalizePathForMatch(path: string): string {
@@ -149,10 +149,10 @@ export function findWorkspaceRootForPath(
   )
     return null
 
-  return (
+  return toNullable(
     getSortedProjectRoots(projectRoots, source).find(
       (root) => root.exists && isPathInsideRoot(normalizedPath, root.path)
-    ) ?? null
+    )
   )
 }
 

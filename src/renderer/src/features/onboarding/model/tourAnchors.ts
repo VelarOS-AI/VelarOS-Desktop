@@ -1,3 +1,5 @@
+import { toNullable } from '@velaros-ai/core'
+
 /**
  * 新手引导锚点注册表：引导步骤 → 界面元素的唯一对照表。
  *
@@ -113,12 +115,12 @@ function selectCurrentAssistantResultLink(outputs: readonly HTMLElement[]): Null
     .at(-1)
   if (!currentAssistantMessage) return null
 
-  return (
+  return toNullable(
     Array.from(
       currentAssistantMessage.querySelectorAll<HTMLElement>(TourAnchorSelectors['chat-result-link'])
     )
       .filter(hasRenderedBox)
-      .at(-1) ?? null
+      .at(-1)
   )
 }
 
@@ -132,5 +134,5 @@ export function findTourAnchorElement(id: TourAnchorId): Nullable<HTMLElement> {
   if (id === 'chat-result-link') return findLatestAssistantResultLink()
 
   const elements = Array.from(document.querySelectorAll<HTMLElement>(TourAnchorSelectors[id]))
-  return elements.find(hasRenderedBox) ?? elements[0] ?? null
+  return toNullable(elements.find(hasRenderedBox) ?? elements[0])
 }

@@ -1,6 +1,6 @@
 import { type ReactElement, useMemo, useState } from 'react'
 
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty, toNullable } from '@velaros-ai/core'
 
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useI18n } from '@/i18n'
@@ -105,7 +105,7 @@ export function ChatLaunchUsageSummary(): ReactElement {
   const calendarRows = useMemo(() => buildCalendarRows(overview.buckets), [overview.buckets])
   const weekdayLabels = useMemo(() => createWeekdayLabels(locale), [locale])
   const activeDays = overview.buckets.filter((bucket) => bucket.totalTokens > 0).length
-  const favoriteModel = overview.models[0] ?? null
+  const favoriteModel = toNullable(overview.models[0])
   const loadingValue = hydrated ? null : '…'
   const totalTokens = loadingValue ?? formatCompactNumber(locale, overview.totalTokens)
   const cost =

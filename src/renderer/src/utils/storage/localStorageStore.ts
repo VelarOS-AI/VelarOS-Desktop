@@ -36,11 +36,7 @@ function cloneFallbackValue<T>(value: T): T {
     return structuredClone(value)
   } catch (error) {
     log.warn('structuredClone failed for localStorage fallback, using shallow copy', { error })
-    return isArray(value)
-      ? ([...value] as T)
-      : ({
-          ...(value as Record<string, unknown>),
-        } as T)
+    return isArray(value) ? ([...value] as T) : ({ ...value } as T)
   }
 }
 
@@ -48,17 +44,17 @@ function resolveFallback<T>(fallback: T | (() => T)): T {
   return isFunction(fallback) ? fallback() : cloneFallbackValue(fallback)
 }
 
-function resolveStorage(storage?: StorageLike): StorageLike | null {
+function resolveStorage(storage?: StorageLike): Nullable<StorageLike> {
   if (storage) return storage
   return window.localStorage
 }
 
 function logStorageError(
-  log: StorageLogger | undefined,
   level: 'debug' | 'warn',
-  message: string | undefined,
   key: string,
-  error: unknown
+  error: unknown,
+  log?: StorageLogger,
+  message?: string
 ): void {
   if (!message) return
 
@@ -92,7 +88,7 @@ export function createLocalStorageJsonStore<T>({
       return normalize ? normalize(parsed) : (parsed as T)
     } catch (error) {
       log.warn(readErrorMessage ?? 'localStorage JSON read failed, using fallback', { key, error })
-      logStorageError(storeLog, readErrorLevel, readErrorMessage, key, error)
+      logStorageError(readErrorLevel, key, error, storeLog, readErrorMessage)
       return resolveFallback(fallback)
     }
   }
@@ -104,7 +100,7 @@ export function createLocalStorageJsonStore<T>({
       resolvedStorage.setItem(key, JSON.stringify(value))
     } catch (error) {
       log.warn(writeErrorMessage ?? 'localStorage write failed', { key, error })
-      logStorageError(storeLog, writeErrorLevel, writeErrorMessage, key, error)
+      logStorageError(writeErrorLevel, key, error, storeLog, writeErrorMessage)
     }
   }
 
@@ -121,7 +117,7 @@ export function createLocalStorageJsonStore<T>({
       resolvedStorage.removeItem(key)
     } catch (error) {
       log.warn(removeErrorMessage ?? 'localStorage remove failed', { key, error })
-      logStorageError(storeLog, removeErrorLevel, removeErrorMessage, key, error)
+      logStorageError(removeErrorLevel, key, error, storeLog, removeErrorMessage)
     }
   }
 

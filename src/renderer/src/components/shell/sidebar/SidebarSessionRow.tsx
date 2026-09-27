@@ -7,7 +7,7 @@ import {
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
 
-import { optionalWhen } from '@velaros-ai/core'
+import { optionalWhen, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { MarqueeText, StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
@@ -108,8 +108,8 @@ export function SidebarSessionRow({ control }: SidebarSessionRowProps): ReactEle
   })
   const isCurrentSessionVisible =
     control.activeSessionVisible && session.memberSessionId === control.activeMemberSessionId
-  const runIndicatorKey = runIndicator?.key ?? null
-  const runIndicatorTone = runIndicator?.tone ?? null
+  const runIndicatorKey = toNullable(runIndicator?.key)
+  const runIndicatorTone = toNullable(runIndicator?.tone)
   const showRunIndicator = shouldShowSidebarSessionRunIndicator(
     runIndicator,
     viewedRunIndicatorKey,

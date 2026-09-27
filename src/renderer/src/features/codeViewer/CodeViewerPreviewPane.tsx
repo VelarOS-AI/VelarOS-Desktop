@@ -7,6 +7,7 @@
  */
 import { type ReactElement, type ReactNode, Suspense } from 'react'
 
+import { isPresent } from '@velaros-ai/core'
 import { RenderErrorBoundary } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
@@ -69,7 +70,7 @@ export function CodeViewerPreviewPane({
 
   if (!tab.file) return fallbackCard(tab.loadError || t('codeViewer.previewRenderFailed'))
   if (!renderer) return fallbackCard(t('codeViewer.previewRenderFailed'))
-  if (renderer.maxBytes !== undefined && tab.file.size > renderer.maxBytes)
+  if (isPresent(renderer.maxBytes) && tab.file.size > renderer.maxBytes)
     return fallbackCard(t('codeViewer.previewTooLarge'))
 
   const RendererComponent = renderer.component

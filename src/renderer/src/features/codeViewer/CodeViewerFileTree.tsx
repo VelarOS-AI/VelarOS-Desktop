@@ -19,7 +19,7 @@ import { Result } from '@velaros-ai/core/result'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import { useMemoizedFn } from '@/hooks/generic'
+import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
@@ -77,6 +77,7 @@ export function CodeViewerFileTree({
   onOpenFile,
 }: CodeViewerFileTreeProps): ReactElement {
   const { t } = useI18n()
+  const timers = useTimerScope('CodeViewerFileTree')
   const [rootEntries, setRootEntries] = useState<Nullable<WorkspaceProjectDirectoryEntry[]>>(null)
   const [childrenByPath, setChildrenByPath] = useState<
     ReadonlyMap<string, WorkspaceProjectDirectoryEntry[]>
@@ -154,7 +155,7 @@ export function CodeViewerFileTree({
     }
 
     setIsSearchPending(true)
-    const timer = window.setTimeout(() => {
+    const timer = timers.after(250, () => {
       void (async () => {
         try {
           const [entriesResult, contentResult] = await Promise.all([
@@ -181,10 +182,12 @@ export function CodeViewerFileTree({
           setIsSearchPending(false)
         }
       })()
-    }, 250)
+    })
 
-    return () => window.clearTimeout(timer)
-  }, [searchQuery, sessionId, workspaceRootPath])
+    return () => {
+      timer.cancel()
+    }
+  }, [searchQuery, sessionId, timers, workspaceRootPath])
 
   const toggleDirectory = useMemoizedFn(
     async (entry: WorkspaceProjectDirectoryEntry): Promise<void> => {
@@ -223,7 +226,7 @@ export function CodeViewerFileTree({
             className={styles.treeRow}
             data-selected={!isDirectory && selectedPath === entry.path}
             data-git={gitStatus}
-            data-ignored={entry.gitIgnored === true}
+            data-ignored={!!entry.gitIgnored}
             style={{ '--code-viewer-tree-depth': depth } as CSSProperties}
             title={entry.path}
             onClick={() => {

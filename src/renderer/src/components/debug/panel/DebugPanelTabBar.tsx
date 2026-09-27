@@ -44,7 +44,7 @@ export function DebugPanelTabBar({
   const { t } = useI18n()
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const [isDragScrolling, setIsDragScrolling] = useState(false)
-  const activeDragEndRef = useRef<(() => void) | null>(null)
+  const activeDragEndRef = useRef<Nullable<() => void>>(null)
 
   useEffect(() => {
     const container = scrollContainerRef.current

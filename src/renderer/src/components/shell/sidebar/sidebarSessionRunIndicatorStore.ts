@@ -1,4 +1,4 @@
-import { isFiniteNumber } from '@velaros-ai/core'
+import { isFiniteNumber, toNullable } from '@velaros-ai/core'
 
 const FeatureActivatedAtStorageKey = 'velaros:sidebar-run-indicators:activated-at:v1'
 const ViewedIndicatorStorageKeyPrefix = 'velaros:sidebar-run-indicators:viewed:v1:'
@@ -21,7 +21,7 @@ export function readSidebarRunIndicatorFeatureActivatedAt(now = Date.now()): num
   const storage = getLocalStorage()
   let storedValue: Nullable<string> = null
   try {
-    storedValue = storage?.getItem(FeatureActivatedAtStorageKey) ?? null
+    storedValue = toNullable(storage?.getItem(FeatureActivatedAtStorageKey))
   } catch {
     // arch-guard:silent-catch-ok localStorage 不可读时使用当前时间作为启用基线。
   }
@@ -45,8 +45,8 @@ export function readSidebarRunIndicatorViewedKey(memberSessionId: string): Nulla
   if (fallbackValue) return fallbackValue
 
   try {
-    return (
-      getLocalStorage()?.getItem(`${ViewedIndicatorStorageKeyPrefix}${memberSessionId}`) ?? null
+    return toNullable(
+      getLocalStorage()?.getItem(`${ViewedIndicatorStorageKeyPrefix}${memberSessionId}`)
     )
   } catch {
     // arch-guard:silent-catch-ok localStorage 读失败按未读过处理，进程内 Map 兜底

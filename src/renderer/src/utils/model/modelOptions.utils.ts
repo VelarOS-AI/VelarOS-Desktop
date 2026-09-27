@@ -134,12 +134,12 @@ function buildManagedModelCapabilityLabels(
     parameters.has('structured_outputs') || parameters.has('response_format')
       ? t('chat.modelCapabilityStructuredOutput')
       : '',
-  ].filter(Boolean)
+  ].filter((value) => !!value)
 }
 
 function buildManagedModelHelp(
   model: CloudVelarManagedModelConfig['routePolicy']['models'][number],
-  pricingDescription: string | undefined,
+  pricingDescription: Nullable<string>,
   t: Translate
 ): string | undefined {
   const capabilities = buildManagedModelCapabilityLabels(model, t)
@@ -148,12 +148,13 @@ function buildManagedModelHelp(
         tokens: new Intl.NumberFormat('en-US').format(model.contextLength),
       })
     : undefined
-  const strengths =
-    capabilities.length > 0
-      ? t('chat.modelOpenRouterStrengths', { capabilities: capabilities.join(' · ') })
-      : undefined
-  const details = [model.description, strengths, context, pricingDescription].filter(Boolean)
-  return details.length > 0 ? details.join('\n') : undefined
+  const strengths = !isEmpty(capabilities)
+    ? t('chat.modelOpenRouterStrengths', { capabilities: capabilities.join(' · ') })
+    : undefined
+  const details = [model.description, strengths, context, pricingDescription].filter(
+    (value) => !!value
+  )
+  return !isEmpty(details) ? details.join('\n') : undefined
 }
 
 export function buildVelarManagedModelOptions(
@@ -174,7 +175,7 @@ export function buildVelarManagedModelOptions(
       const pricingDescription =
         inputPrice && outputPrice
           ? t('chat.modelOpenRouterPrice', { input: inputPrice, output: outputPrice })
-          : undefined
+          : null
       return {
         value: toVelarManagedModelOptionValue(model.id),
         label: model.label,

@@ -198,7 +198,7 @@ export function ChatSystemWorkspaceStage({
       <section className={styles.viewerMainPane}>
         <CodeViewerTabBar
           contentTabs={fileContentTab ? [fileContentTab] : []}
-          activeContentTabId={activeAuxiliaryTab ? null : (fileContentTab?.id ?? null)}
+          activeContentTabId={activeAuxiliaryTab ? null : toNullable(fileContentTab?.id)}
           auxiliaryTabs={auxiliaryTabs}
           onSelectContentTab={() => onStageAuxiliaryTabsInactive?.()}
           onCloseContentTab={() => setOpenFile(null)}

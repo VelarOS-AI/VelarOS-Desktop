@@ -1,3 +1,4 @@
+import { isPresent } from '@velaros-ai/core'
 import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
 import {
@@ -23,7 +24,7 @@ export function resolveBrowserViewportMode(
 ): BrowserViewMode {
   if (!viewport) return 'desktop'
   const mobile = readBrowserViewportMobile(viewport)
-  if (mobile !== undefined) return mobile ? 'mobile' : 'desktop'
+  if (isPresent(mobile)) return mobile ? 'mobile' : 'desktop'
 
   return viewport.width >= DesktopDefaultMinimumWidth ? 'desktop' : 'mobile'
 }
@@ -41,7 +42,7 @@ export function resolveBrowserViewModeForViewport(
   const mode = resolveBrowserViewportMode(viewport)
   const expectedViewport = resolveBrowserViewModeViewport(mode)
   const mobile = readBrowserViewportMobile(viewport)
-  const matchesDeviceMode = mobile === undefined || mobile === expectedViewport.mobile
+  const matchesDeviceMode = !isPresent(mobile) || mobile === expectedViewport.mobile
   return viewport.width === expectedViewport.width &&
     viewport.height === expectedViewport.height &&
     matchesDeviceMode

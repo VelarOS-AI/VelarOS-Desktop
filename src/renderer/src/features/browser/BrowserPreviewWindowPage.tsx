@@ -75,7 +75,7 @@ function BrowserPreviewWindowPage(): ReactElement {
   const lastAspectRatioRef = useRef<Nullable<number>>(null)
   const dragStateRef = useRef<Nullable<BrowserPreviewWindowDragState>>(null)
   const pendingWindowPositionRef = useRef<Nullable<{ x: number; y: number }>>(null)
-  const dragFrameRef = useRef<Nullable<number>>(null)
+  const dragFrameRef = useRef<Nullable<ReturnType<typeof timers.nextFrame>>>(null)
   const [frame, setFrame] = useState<Nullable<BrowserPagePreviewFrame>>(null)
   const [pointer, setPointer] = useState<Nullable<BrowserPagePreviewPointerEvent>>(null)
   const [pointerIdle, setPointerIdle] = useState(false)
@@ -94,7 +94,7 @@ function BrowserPreviewWindowPage(): ReactElement {
 
   useEffect(
     () => () => {
-      if (dragFrameRef.current !== null) window.cancelAnimationFrame(dragFrameRef.current)
+      dragFrameRef.current?.cancel()
     },
     []
   )
@@ -120,8 +120,10 @@ function BrowserPreviewWindowPage(): ReactElement {
 
   const scheduleWindowPosition = (position: { x: number; y: number }): void => {
     pendingWindowPositionRef.current = position
-    if (dragFrameRef.current !== null) return
-    dragFrameRef.current = window.requestAnimationFrame(flushWindowPosition)
+    if (isNotNull(dragFrameRef.current)) return
+    dragFrameRef.current = timers.nextFrame(flushWindowPosition, {
+      label: 'browserPreview.windowDrag',
+    })
   }
 
   const stopWindowDrag = (event: React.PointerEvent<HTMLElement>): void => {
@@ -131,8 +133,8 @@ function BrowserPreviewWindowPage(): ReactElement {
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
-    if (dragFrameRef.current !== null) {
-      window.cancelAnimationFrame(dragFrameRef.current)
+    if (isNotNull(dragFrameRef.current)) {
+      dragFrameRef.current.cancel()
       flushWindowPosition()
     }
   }
@@ -172,15 +174,15 @@ function BrowserPreviewWindowPage(): ReactElement {
     let lastFrameAt = 0
     let drawing = false
     let pendingFrame: Nullable<BrowserPagePreviewFrame> = null
-    let drawRequest: Nullable<number> = null
+    let drawRequest: Nullable<ReturnType<typeof timers.nextFrame>> = null
     let retryTimer: Nullable<ReturnType<typeof timers.after>> = null
     let attempts = 0
     /** 上一次转终态的时刻；终态只是「按当下事实取不到帧」，世界变了要能自己回来。 */
     let terminatedAt: Nullable<number> = null
 
     const scheduleDraw = (): void => {
-      if (cancelled || drawing || drawRequest !== null || !pendingFrame) return
-      drawRequest = window.requestAnimationFrame(drawNextFrame)
+      if (cancelled || drawing || isNotNull(drawRequest) || !pendingFrame) return
+      drawRequest = timers.nextFrame(drawNextFrame, { label: 'browserPreview.drawFrame' })
     }
 
     const drawNextFrame = (): void => {
@@ -378,7 +380,7 @@ function BrowserPreviewWindowPage(): ReactElement {
       livenessTimer.cancel()
       unsubscribePreview()
       pendingFrame = null
-      if (drawRequest !== null) window.cancelAnimationFrame(drawRequest)
+      drawRequest?.cancel()
       if (streamLive) void rendererIpc.chat.stopBrowserPreviewStream()
     }
   }, [target, timers])

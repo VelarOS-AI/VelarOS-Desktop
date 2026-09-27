@@ -1,5 +1,7 @@
 import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 
+import { isEmpty } from '@velaros-ai/core'
+
 /**
  * 清空建议时保留已经为空的引用。
  *
@@ -7,5 +9,5 @@ import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
  * 空态也当成新状态，继而再次触发外部 store 同步与 effect。这里把“清空”做成真正的幂等操作。
  */
 export function clearChatSuggestionItems(current: ChatSuggestionItem[]): ChatSuggestionItem[] {
-  return current.length === 0 ? current : []
+  return isEmpty(current) ? current : []
 }

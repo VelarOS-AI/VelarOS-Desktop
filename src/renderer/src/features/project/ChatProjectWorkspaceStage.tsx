@@ -34,7 +34,7 @@ import {
 } from 'react'
 import { FileCodeIcon } from '@phosphor-icons/react'
 
-import { isEmpty, toNullable } from '@velaros-ai/core'
+import { isEmpty, isFalse, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import { Result } from '@velaros-ai/core/result'
@@ -162,7 +162,7 @@ export function ChatProjectWorkspaceStage({
 
   const upsertContentTab = useMemoizedFn(
     (tab: CodeViewerContentTab, options: { focus?: boolean } = {}): void => {
-      const focus = options.focus !== false
+      const focus = !isFalse(options.focus)
       setContentTabs((current) => {
         const existingIndex = current.findIndex((item) => item.id === tab.id)
         if (existingIndex < 0) return [...current, tab]

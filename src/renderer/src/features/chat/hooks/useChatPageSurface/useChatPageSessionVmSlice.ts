@@ -93,7 +93,7 @@ export function useChatPageSessionVmSlice({
     messages: chat.chatRuntime.messages,
     queuedComposerDrafts: composer.queuedDrafts,
     queuedMessages: conversationQueuedMessages,
-    preflightUserActionCardId: composer.preflightUserActionCard?.id ?? null,
+    preflightUserActionCardId: toNullable(composer.preflightUserActionCard?.id),
     runningLabel: chat.i18n.t('chat.running'),
     runtime: chat.chatRuntime.runtime,
     trace: chat.chatRuntime.trace,

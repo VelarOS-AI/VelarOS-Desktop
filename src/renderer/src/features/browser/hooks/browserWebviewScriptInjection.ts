@@ -1,9 +1,11 @@
+import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import type { BrowserWebviewElement } from './browserPageStage.shared'
 
 const BrowserWebviewReadyTimeoutMs = 15_000
+const log = Log.tag('browser-webview-script-injection')
 
 interface BrowserWebviewInjectionState {
   tail: Promise<void>
@@ -26,8 +28,11 @@ function resolveInjectionState(webview: BrowserWebviewElement): BrowserWebviewIn
 
 function isWebviewLoading(webview: BrowserWebviewElement): boolean {
   try {
-    return webview.isLoading?.() === true
-  } catch {
+    return !!webview.isLoading?.()
+  } catch (error) {
+    log.debug('读取浏览器 webview loading 状态失败，按仍在加载处理', {
+      error: AppError.getMessage(error),
+    })
     return true
   }
 }

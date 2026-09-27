@@ -9,7 +9,7 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { Log } from '@velaros-ai/core'
+import { isPlainObject, Log } from '@velaros-ai/core'
 
 import { useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
 import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
@@ -179,13 +179,8 @@ export function TourHost(): Nullable<ReactElement> {
       const expected = advance.detailMatches
       if (expected) {
         const detail = (event as CustomEvent<unknown>).detail
-        if (!detail || typeof detail !== 'object') return
-        if (
-          !Object.entries(expected).every(
-            ([key, value]) => (detail as Record<string, unknown>)[key] === value
-          )
-        )
-          return
+        if (!isPlainObject(detail)) return
+        if (!Object.entries(expected).every(([key, value]) => detail[key] === value)) return
       }
 
       advanceTour()

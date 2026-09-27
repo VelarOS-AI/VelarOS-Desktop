@@ -62,7 +62,13 @@ export function MemorySettingsSection(): ReactElement {
 
   const scopeTitle = ({ scope }: MemoryScopeView): string => {
     if (scope.startsWith(ProjectScopePrefix))
-      return scope.slice(ProjectScopePrefix.length).split(/[\\/]/).filter(Boolean).at(-1) ?? scope
+      return (
+        scope
+          .slice(ProjectScopePrefix.length)
+          .split(/[\\/]/)
+          .filter((value) => !!value)
+          .at(-1) ?? scope
+      )
     if (scope.startsWith(SiteScopePrefix)) return scope.slice(SiteScopePrefix.length)
     return scope === 'system' ? t('settings.memoryScopeSystem') : scope
   }
