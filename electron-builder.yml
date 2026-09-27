@@ -33,9 +33,7 @@ electronFuses:
   # 当前 renderer 仍由 loadFile(file://) 加载；迁移到自定义 app:// 协议后才能安全关闭。
   grantFileProtocolExtraPrivileges: true
 
-# 只把编译产物与 package.json 打进 asar；node_modules 的生产依赖由
-# electron-builder 依赖图自动纳入。重型原生库与外部运行时只由插件产物携带，不能为了满足
-# workspace 包的传递引用再提为 Desktop 生产依赖。
+# 只把编译产物与 package.json 打进 asar；node_modules 的生产依赖由 electron-builder 依赖图自动纳入。
 files:
   - package.json
   # TypeScript 检查器按编译器自身位置读取完整标准库，保留它的原生包路径。
@@ -60,12 +58,6 @@ files:
   # 原生 ESM 平台包、其依赖及包内资源由生产依赖图交付；afterPack 校验实际 import 与资源闭包。
   # Desktop IPC 已内联，仅排除本仓 workspace 原包。
   - '!node_modules/@velaros/**'
-  - '!node_modules/@huggingface/transformers/**'
-  - '!node_modules/onnxruntime-*/**'
-  # pdfjs 内嵌的 @napi-rs/canvas(0.1.100,~25M skia)不打包：本项目只用 pdfjs 提取文本、
-  # 不做 Node 端页面渲染，这份 canvas 运行时永不加载；即便将来触发渲染，node 解析也会
-  # 冒泡到顶层已打包的 @napi-rs/canvas(1.0.0)。只保留顶层一份，避免重复维护。
-  - '!node_modules/pdfjs-dist/node_modules/@napi-rs/**'
   # PPT 渲染器已经把这份字体作为带 hash 的 renderer asset 输出；依赖包里的原始副本不再复制。
   - '!node_modules/@file-viewer/ppt/ppt-font-cjk.otf'
   # 当前发布目标只保留各自平台的 better-sqlite3 预编译文件；打包包装器在依赖扫描期间隔离其它平台。
@@ -94,8 +86,6 @@ files:
   # 命令台的终端画面（xterm 与插件）只在 renderer 里用。
   - '!node_modules/@xterm/**'
 
-# 外置插件与 Desktop 主体分离；资源由独立插件构建上传，默认安装包不复制这些目录。
-
 # 原生模块（含 .node）不能从 asar 内 dlopen/exec，必须解包到 app.asar.unpacked。
 # 关闭 smartUnpack，防止 electron-builder 因发现一个原生二进制就把整个依赖目录的
 # JS、构建脚本和源码一起解包；实际范围只由下面的 *.node 规则决定。
@@ -117,8 +107,7 @@ mac:
     - target: zip
       arch:
         - arm64
-  # Developer ID 直分发：本机钥匙串已安装该身份；CI 则通过 CSC_LINK/CSC_KEY_PASSWORD
-  # 导入同一证书。forceCodeSigning 防止凭据失效时静默产出未签名安装包。
+  # Developer ID 直分发：本机钥匙串已安装该身份。forceCodeSigning 防止凭据失效时静默产出未签名安装包。
   # electron-builder 26 会自动限定 Developer ID Application 类型，identity 只写证书名称；
   # afterSign 仍会核验最终 Authority、Team ID 与 hardened runtime。
   identity: 'zhenglian zhang (BQLV66VD9C)'
@@ -149,6 +138,8 @@ dmg:
       path: /Applications
 
 win:
+  # Platform 在 Windows 上按这个位置找原生进程宿主（见 Platform shell/README.md）；本仓还没有产出它的步骤，
+  # 源文件不在时 electron-builder 跳过，Platform 退回按进程树清理子进程。
   extraResources:
     - from: build/electron/windows-execution
       to: windows-execution

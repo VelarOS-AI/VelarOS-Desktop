@@ -30,35 +30,17 @@ export default defineConfig({
     // 只在输出里列出、不硬拦（避免误伤边界注解与真回落）。
   },
   files: {
-    // 架构检查只覆盖项目源码：应用 src + monorepo packages。
+    // 架构检查只覆盖项目源码：应用 src 与本仓 packages。
     // scripts/docs 等入口由各自测试或文档检查负责，不进入项目架构规则。
     roots: ['src', 'packages'],
     // JS/MJS 多为工具脚本、构建产物或发布入口，避免被 TS 项目架构规则误扫。
     extensions: ['.ts', '.tsx'],
+    // 默认已跳过 node_modules、dist、build、coverage 等目录；测试都在根目录 tests/，不在扫描面里。
     excludePatterns: [
-      '**/node_modules/**',
-      '**/dist/**',
-      '**/build/**',
-      '**/artifacts/**',
-      '**/coverage/**',
+      // 声明文件只描述类型，不套用源码规则。
       '**/*.d.ts',
-      '**/*.generated.*',
-      '**/generated/**',
-      '**/fixtures/**',
-      '**/fixture/**',
-      '**/mocks/**',
-      '**/mock/**',
-      '**/__tests__/**',
-      '**/test/**',
-      '**/tests/**',
-      '**/*.test.ts',
-      '**/*.test.tsx',
-      '**/*.spec.ts',
-      '**/*.spec.tsx',
       // VelarOS 私有规则包有独立约束，不套用 Desktop 项目架构规则。
       'packages/arch-guard-velaros/**',
-      // IPC 契约和第三方声明/全局声明属于生成或环境适配层。
-      'packages/ipc/src/contracts.ts',
     ],
   },
   plugins: [velaros()],

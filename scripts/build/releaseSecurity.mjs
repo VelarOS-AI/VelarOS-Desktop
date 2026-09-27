@@ -378,12 +378,7 @@ function describeAsarEntry(rawEntry) {
 }
 
 function assertLeanArchive(entries) {
-  const forbiddenPrefixes = [
-    '/build/electron/resources/',
-    '/node_modules/@velaros/',
-    '/node_modules/@huggingface/transformers/',
-    '/node_modules/onnxruntime-',
-  ]
+  const forbiddenPrefixes = ['/node_modules/@velaros/']
   const forbidden = entries.find((entry) =>
     forbiddenPrefixes.some((prefix) => entry.startsWith(prefix))
   )

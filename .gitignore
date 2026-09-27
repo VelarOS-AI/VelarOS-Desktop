@@ -2,12 +2,11 @@ node_modules/
 /build/
 /packages/*/dist/
 
-# 包的编译产物只进 dist/；src 下的 .js / .d.ts 一律是误 emit。手写的 ambient 声明用 ! 豁免。
+# 包的编译产物只进 dist/；src 下的 .js / .d.ts 一律是误 emit。
 packages/*/src/**/*.js
 packages/*/src/**/*.js.map
 packages/*/src/**/*.d.ts.map
 packages/*/src/**/*.d.ts
-!packages/*/src/**/velaros-globals.d.ts
 
 package-lock.json
 
@@ -21,15 +20,12 @@ package-lock.json
 .DS_Store
 Thumbs.db
 
-.vite/
 .idea
-.cursor
 .claude
 .arch-guard/*
 
 # 开发版数据根与冒烟启动写在仓库里的账号数据（含凭据密钥）。
 /.velaros/
-/shared-data/
 
 # 从 velaros-icon.svg 生成的打包图标；Developer ID provisioning profile 只在发布机本地保存。
 resources/packaging/icon.png

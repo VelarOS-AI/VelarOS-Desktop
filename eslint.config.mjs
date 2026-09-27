@@ -29,7 +29,6 @@ const TypecheckProjects = [
 export default createDomainConfig({
   rootDir: RepoRoot,
   ignores: [
-    '.github/**',
     '.husky/**',
     '.idea/**',
     // agent-lab 跑分档案（含被测 agent 生成的临时工作区源码）、打包资源与产物
