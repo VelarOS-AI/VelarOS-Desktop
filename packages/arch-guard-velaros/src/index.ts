@@ -1,4 +1,4 @@
-import { type Check, definePlugin, type SeverityLevel } from '@velaros-ai/arch-guard'
+import { definePlugin } from '@velaros-ai/arch-guard'
 import { createCodeStyleDefaults } from '@velaros-ai/arch-guard/checks/code-style'
 import { crossFileDuplication } from '@velaros-ai/arch-guard/checks/duplication'
 
@@ -26,31 +26,10 @@ import {
 } from './policies'
 import { velarosProjectChecks } from './project-checks'
 
-const CodeStyleSeverityDowngrade: Record<SeverityLevel, SeverityLevel> = {
-  error: 'warning',
-  warning: 'info',
-  info: 'info',
-  off: 'off',
-}
-
-function isCodeStyleCheck(check: Check): boolean {
-  return check.tags?.includes('code-style') === true || check.id.includes('/code-style/')
-}
-
-function downgradeCodeStyleSeverity(check: Check): SeverityLevel {
-  return CodeStyleSeverityDowngrade[check.defaultSeverity ?? 'error']
-}
-
-function buildCodeStyleSeverities(checks: readonly Check[]): Record<string, SeverityLevel> {
-  return Object.fromEntries(
-    checks.filter(isCodeStyleCheck).map((check) => [check.id, downgradeCodeStyleSeverity(check)])
-  )
-}
-
 /**
  * VelarOS arch-guard plugin：注册本仓的全部检查（架构与项目检查、code-style、进程分层与导入、
  * 文档、i18n、依赖版本、跨文件重复），并把项目坐标与 `policies.ts` 的策略数据注入各检查的 defaults。
- * code-style 规则统一降一级，要拦的在根目录 `arch-guard.config.mjs` 里钉回 error。
+ * code-style 规则按公开包的默认级别执行（全仓已清零）；要放宽的在根目录 `arch-guard.config.mjs` 里改。
  */
 function velarosPlugin() {
   const checks = [
@@ -70,7 +49,6 @@ function velarosPlugin() {
   return definePlugin({
     name: '@velaros/arch-guard-velaros',
     checks,
-    severities: buildCodeStyleSeverities(checks),
     defaults: {
       // 公开包的 code-style 规则集只认 options 注入的仓库坐标；这里一次声明、扇出到全部规则。
       ...createCodeStyleDefaults({

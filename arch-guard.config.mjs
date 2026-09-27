@@ -13,21 +13,11 @@ import { defineConfig } from '@velaros-ai/arch-guard'
  * 规则清单见 packages/arch-guard-velaros/README.md。
  */
 export default defineConfig({
-  // 代码风格类规则在 VelarOS plugin 内统一降一级，保留提示但不阻断架构检查。
+  // code-style 规则按公开包的默认级别执行（2026-09-28 全仓清零，新代码照写干净；规则确实不适用的地方
+  // 用 `@arch-guard:suspend <规则> 理由：…` 写明）。这两条只列出不硬拦：边界注解与真回落里常有合理写法。
   rules: {
-    'code-style/prefer-boolean-data-attributes': { severity: 'error' },
-    'code-style/prefer-conditional-jsx-and': { severity: 'error' },
-    // 这些门要拦净新违规，须为 error（plugin 会把 code-style 默认降一级，此处显式钉回）。
-    'code-style/forbid-double-cast-bridge': { severity: 'error' },
-    'code-style/forbid-undefined-coalescing': { severity: 'error' },
-    // 单属性条件对象展开（`...(c ? { k: v } : {})` 一族）已全仓清零、零豁免：直接写字段，
-    // 键缺席有语义时先构造对象再用 if 赋值。扫描面放宽到全部产品源码根，
-    // 见 policies.ts 的 VelarosSinglePropertyConditionalSpreadRoots。
-    'code-style/forbid-single-property-conditional-spread': { severity: 'error' },
-    // 一行转发门从 info 提牙到 warn（覆盖面已扩到 local const 箭头转发）。
-    'code-style/forbid-trivial-function-wrapper': { severity: 'warning' },
-    // forbid-explicit-undefined-union / forbid-swallowed-errors 走 plugin 默认降级（error→warning），
-    // 只在输出里列出、不硬拦（避免误伤边界注解与真回落）。
+    'code-style/forbid-explicit-undefined-union': { severity: 'warning' },
+    'code-style/forbid-swallowed-errors': { severity: 'warning' },
   },
   files: {
     // 架构检查只覆盖项目源码：应用 src 与本仓 packages。

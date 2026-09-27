@@ -54,7 +54,7 @@ node --test tests/scripts/path/to/example.test.mjs
 `bun run check` 依次跑：主进程分层（`check:main-runtime-boundary`）、arch-guard（`check:architecture`）、脚本规范与根命令合同、类型分区门、流恢复、迁移登记、兄弟仓源码引用、渲染层 Agent/Model 边界、对话运行时用例、死导出、未用文案键、归一化键覆盖、IPC 风险分级、静默吞错棘轮、主进程用户文案棘轮、lint、格式，最后是全部类型检查。各脚本的判据见 `scripts/checks/README.md`，arch-guard 规则见 `packages/arch-guard-velaros/README.md`。
 
 - 棘轮基线只准缩小：修掉存量后用对应的 `:update` 命令收紧，别用它把新违规抬进基线。
-- arch-guard 的 code-style 警告会随代码搬进扫描面而显形，那是存量，不算新增；新写的代码按规则写干净。
+- arch-guard 的 code-style 规则按默认级别拦截，全仓已清零。规则确实不适用的地方写 `// @arch-guard:suspend <规则> 理由：…`；它管其后三十来行内的同一规则，所以紧贴着放。
 - 格式化用 Prettier：提交前跑 `bun run format`，`check:format` 在 `check` 里守着（`.prettierignore` 排除测试夹具、docs 与 Markdown）。`git config blame.ignoreRevsFile .git-blame-ignore-revs` 让 blame 跳过整仓格式化那次提交。
 
 ## 验证改动

@@ -2,7 +2,7 @@
 
 适用于 `src/`、`packages/`、`scripts/`、`tests/`；目录见 [architecture.md](./architecture.md)，命令见 [development.md](./development.md)。
 
-`门：x` 表示违反即 `bun run check` 失败；`提示：x` 是 arch-guard 的 warning/info 规则，只在输出里列出（code-style 规则默认降一级，`arch-guard.config.mjs` 钉回 error 的才拦）；无标注的靠评审。
+`门：x` 表示违反即 `bun run check` 失败；`提示：x` 是 arch-guard 的 warning/info 规则，只在输出里列出（code-style 规则按公开包的默认级别执行，放宽的写在 `arch-guard.config.mjs`）；无标注的靠评审。
 
 ## 1. 总纲
 
@@ -21,7 +21,7 @@
 - `any` 只在动态边界小范围使用并当场收窄；禁 `as unknown as X`（门：`code-style/forbid-double-cast-bridge`），单个 `as` 只用于解析后的桥接、无泛型驱动的返回和配 `satisfies` 的字面量。
 - 可枚举的值写字面量联合，铺成表用 `satisfies` 让漏项报错；空间差异查 `getSpaceDescriptor`，不对 `WorkspaceSpaceKind` 写分支或枚举键表（门：`velaros/no-enum-dispatch-regression`）。
 - 外部输入（IPC、磁盘、env、模型输出）在边界用 zod 或共享守卫解析一次，之后信任类型。
-- 运行时判断用 `@velaros-ai/core` 的守卫（`isString`、`isPresent`、`isEmpty`…），不散写 `typeof`、`.length === 0`、`=== true`（提示：`code-style/forbid-raw-runtime-type-guards` 等）；自定义守卫写成 `x is Foo`，放在 `Foo` 旁边。
+- 运行时判断用 `@velaros-ai/core` 的守卫（`isString`、`isPresent`、`isEmpty`…），不散写 `typeof`、`.length === 0`、`=== true`（门：`code-style/forbid-raw-runtime-type-guards` 等）；自定义守卫写成 `x is Foo`，放在 `Foo` 旁边。
 - 链路内已保证存在的值用 `!`，跨函数、跨异步的不变量用 `assertPresent` / `assertInvariant`；不写 `if (!x) return` 把断链藏成空转。
 
 ### 缺席值
@@ -36,7 +36,7 @@
 
 - `AppError`（`@velaros-ai/core/error`）是唯一错误类，未知值用 `AppError.from(error, code)` 包装，渲染层用全局 `RendererError`；`src/` 不写 `new Error(`（门：`velaros/source-layer-boundaries`）。code 用 `ErrorCode` 里语义对的，不另造同义码；取消息用 `AppError.getMessage`。
 - 主进程要给用户看的错误用 `userFacingError(code, 日志文案, { key, params })`（`@shared/errors/UserFacingError`，key 为 i18n 键），渲染层用 `translateAppErrorMessage` 显示，`message` 只进日志（门：`check:main-user-copy`）。
-- `catch` 必须处理：向上抛、返回错误结果、提示用户，或至少 `log.caught` 记下回落原因（提示：`code-style/require-error-logging`）。尽力而为的静默写 `// arch-guard:silent-catch-ok <原因>`，它与空 `catch`、`.catch(() => null)` 同计入逐文件棘轮，只减不增（门：`check:silent-catch`）。
+- `catch` 必须处理：向上抛、返回错误结果、提示用户，或至少 `log.caught` 记下回落原因（门：`code-style/require-error-logging`）。尽力而为的静默写 `// arch-guard:silent-catch-ok <原因>`，它与空 `catch`、`.catch(() => null)` 同计入逐文件棘轮，只减不增（门：`check:silent-catch`）。
 - 安全相关入参（来源信任、授权结果）必填，不给默认值。
 - 坏输入局部降级（占位或跳过并记日志），不让整块界面消失，无声的 `if (!handler) return` 是反例；给用户的失败要说明下一步。启动路径的可选组件失败只降级，运行期不变量破损立即抛。
 - 可能失败的动作（校验、解析、落盘、跨进程调用）排在写状态、广播之前，做不到就给幂等回滚；释放挂在真正持有资源的作用域。
@@ -47,13 +47,13 @@
 - 一个文件一个主题，不建杂物箱式的 `types.ts` / `utils.ts`；顺序为 imports → 类型 → 常量 → 主导出 → 私有辅助；过了约 800 行就数主题，多于一个就拆。
 - 无语义的一行转发直接内联（提示：`code-style/forbid-trivial-function-wrapper`）；非 `index.ts` 文件不做纯转导出（门：`velaros/source-layer-boundaries`）。
 - `if` 嵌套不超过 4 层，用早返（提示：`code-style/prefer-early-return`）；单语句 guard 写 `if (!item) return null`。
-- 两种表示之间只有一个转换器；同名字段搬运用 spread（提示：`code-style/forbid-field-remap`）。
+- 两种表示之间只有一个转换器；同名字段搬运用 spread（门：`code-style/forbid-field-remap`）。
 - 判定写成纯函数，IO（fs、网络、Electron、时钟）从外面注入，便于测试。
 - 只 export 有跨文件消费者的名字，预留的写 `// check:dead-export-ok <原因>`（门：`check:dead-exports`）；`index.ts` 出口只为跨目录消费者建。
 - 命名：类型、类、组件、模块级常量用 `PascalCase`，函数、变量、实例用 `camelCase`；布尔加 `is` / `has` / `can`，回调加 `on`；不用 `Manager2`、`TempXxx` 这类弱名，一词一义。文件名随主导出的大小写，`docs/` 文件名小写（门：`docs/markdown-path-lowercase`）。
 - 阈值、上限、存储键写成具名常量，不散写字面量。
-- 显式转换：渲染层用 `!!v`、`+v`，其余用 `Boolean(v)`、`Number(v)`（提示：`velaros/code-style/canonical-coercion`）。定时器用 `useTimerScope`（React）或 `TimerScope`（提示：`code-style/forbid-raw-timers`）。
-- 日志用 `Log.tag('Scope')`，catch 里用 `log.caught`，不写 `console.*`（提示：`code-style/forbid-console`）；去向由 transport 决定，业务代码不手写落盘或上报。
+- 显式转换：渲染层用 `!!v`、`+v`，其余用 `Boolean(v)`、`Number(v)`（门：`velaros/code-style/canonical-coercion`）。定时器用 `useTimerScope`（React）或 `TimerScope`（门：`code-style/forbid-raw-timers`）。
+- 日志用 `Log.tag('Scope')`，catch 里用 `log.caught`，不写 `console.*`（门：`code-style/forbid-console`）；去向由 transport 决定，业务代码不手写落盘或上报。
 - Platform 与 UI 只经包入口导入（门：`check:sibling-sources`）；本仓包的 README 含 `## Responsibility`、`## Public Imports`、`## Boundary`（门：`velaros/publishable-package-boundaries`）。
 - `scripts/**` 只写 `.mjs` / `.js`，首行写 `// 用途：…`（门：`check:scripts`）；根命令登记在 `full-root-scripts.mjs`，`package.json` 只放日常入口（门：`check:script-contract`）。
 
@@ -90,7 +90,7 @@
 - 条件渲染写 `cond && <X />`，`data-*` 直接传布尔（门：`code-style/prefer-conditional-jsx-and`、`code-style/prefer-boolean-data-attributes`）。
 - 可独立失败的单元（页面、设置分区、单条消息、预览）各包 `RenderErrorBoundary`，传 `selfHeal={renderErrorSelfHealPort}`（见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)）。
 - 样式写 CSS Module，TSX 不写样式类字符串；类名用 `StyleUtils.bindCx(styles)` 组合，`--ui-*` 必须已声明，`styles/` 下主文件名不重复（门：`velaros/renderer-styles`）。颜色、间距、圆角、字号用 token，布局先用 `@velaros-ai/ui` 原语，重构不改变视觉。
-- 用户可见文案进 `i18n/messages/` 的 `zh-CN.ts` 与 `en-US.ts`，两边的键与 `{param}` 一致（门：`i18n/locale-key-parity`）；组件里用 `t(key)`，不写 `isZh ? … : …`（提示：`velaros/code-style/forbid-iszh-locale-copy-ternary`）。
+- 用户可见文案进 `i18n/messages/` 的 `zh-CN.ts` 与 `en-US.ts`，两边的键与 `{param}` 一致（门：`i18n/locale-key-parity`）；组件里用 `t(key)`，不写 `isZh ? … : …`（门：`velaros/code-style/forbid-iszh-locale-copy-ternary`）。
 
 ## 7. 注释与文档
 

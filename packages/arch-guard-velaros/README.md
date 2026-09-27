@@ -39,7 +39,7 @@ VelarOS Desktop 的项目级 arch-guard 插件。
 | `docs/markdown-link-integrity`、`docs/markdown-path-lowercase` | `docs/` 里的链接都能解析、文件名小写                                                                                       |
 | `i18n/locale-key-parity`                                       | 中英文文案键与参数一致                                                                                                     |
 | `packages/dependency-version-consistency`                      | 根与本仓包对同一外部依赖声明一致的版本                                                                                     |
-| `velaros/code-style/*` 与公开包的 `code-style/*`               | 写法规则；默认降一级，根配置钉回 error 的才拦                                                                              |
+| `velaros/code-style/*` 与公开包的 `code-style/*`               | 写法规则；按公开包的默认级别执行，根配置里放宽的两条只提示                                                                 |
 | `duplication/cross-file`                                       | 跨文件重复代码                                                                                                             |
 
 ## Usage
