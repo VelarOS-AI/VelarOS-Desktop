@@ -200,6 +200,12 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '零容忍：只在本文件内用却 export 的类型、常量、函数一律报错（扫描 renderer、main、scripts 与 arch-guard 插件；逃生门 `// check:dead-export-ok <原因>`）。',
   },
+  'check:i18n-unused': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '渲染层文案表里没有静态引用的 key 一律报错（动态前缀按脚本里的保留表放行）；cleanup:i18n:write 删掉它们。',
+  },
   'check:dead-exports:fix': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.rare,
