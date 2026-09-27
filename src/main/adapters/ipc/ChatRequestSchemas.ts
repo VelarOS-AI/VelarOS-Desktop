@@ -13,12 +13,12 @@ import {
 } from './schemaPrimitives'
 import type { IpcRequestArgsSchema } from './types'
 
-export const HookTaskSubmissionSchema = z.object({
+const HookTaskSubmissionSchema = z.object({
   commandId: RequiredStringSchema,
   deliveryId: RequiredStringSchema,
 })
 
-export const ChatSendRequestSchema = z
+const ChatSendRequestSchema = z
   .looseObject({
     sessionId: RequiredStringSchema,
     hookSubmission: HookTaskSubmissionSchema.optional(),
@@ -42,11 +42,11 @@ export const ChatSendRequestSchema = z
       })
   })
 
-export const ExecutionProvideInputRequestSchema = withSession({
+const ExecutionProvideInputRequestSchema = withSession({
   answer: z.string(),
 })
 
-export const ExecutionProvideGuidanceRequestSchema = withSession({
+const ExecutionProvideGuidanceRequestSchema = withSession({
   message: LooseRecordSchema,
 })
 
@@ -70,7 +70,7 @@ const ExecutionAnswerInteractionRequestSchema = withSession({
   }),
 })
 
-export const ChatUpdateGoalLifecycleRequestSchema = withSession({
+const ChatUpdateGoalLifecycleRequestSchema = withSession({
   baseRevision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   action: z.enum(['resume', 'pause', 'block', 'complete', 'cancel', 'remove']),
 })

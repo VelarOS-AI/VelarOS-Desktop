@@ -4,14 +4,14 @@ import { z } from 'zod'
 import { EmptyArgsSchema, single } from './schemaPrimitives'
 import type { IpcRequestArgsSchema } from './types'
 
-export const CloudAccountSignInRequestSchema = z.looseObject({
+const CloudAccountSignInRequestSchema = z.looseObject({
   email: z.string().trim().email().max(320),
   password: z.string().min(1).max(1_024),
 })
 
-export const CloudAccountGoogleSignInRequestSchema = z.looseObject({})
+const CloudAccountGoogleSignInRequestSchema = z.looseObject({})
 
-export const CloudFeedbackSubmissionSchema = z.looseObject({
+const CloudFeedbackSubmissionSchema = z.looseObject({
   message: z.string().trim().min(1).max(10_000),
   appVersion: z.string().trim().min(1).max(100),
   platform: z.string().trim().min(1).max(200),

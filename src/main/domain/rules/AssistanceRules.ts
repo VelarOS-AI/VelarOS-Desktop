@@ -90,7 +90,7 @@ export function buildChatSuggestionsSystemPrompt(
   ].join('\n')
 }
 
-export const ChatGenerateSuggestionsRequestSchema = withSession({
+const ChatGenerateSuggestionsRequestSchema = withSession({
   phase: z.enum(['new-session', 'next-turn']),
   locale: z.enum(['zh-CN', 'en-US']),
   space: z.enum(WorkspaceSpaceKindValues).optional(),

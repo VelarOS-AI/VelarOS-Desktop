@@ -78,7 +78,7 @@ export function normalizeSnapshot(
 }
 
 /** 过滤非法 SerializedMessage 条目，强制 role 与目录一致。 */
-export function normalizeSerializedMessages(
+function normalizeSerializedMessages(
   messages: LooseOptional<Record<string, SerializedMessage>>,
   expectedRole: SerializedMessage['role']
 ): Record<string, SerializedMessage> {
@@ -131,7 +131,7 @@ export function parseToolPayloadBlob(
 }
 
 /** 批量 normalize toolResults Record。 */
-export function normalizeToolResults(
+function normalizeToolResults(
   toolResults: LooseOptional<Record<string, unknown>>,
   compactToolResult: (value: unknown) => unknown
 ): Record<string, ChatSessionToolResultPayload> {
@@ -148,7 +148,7 @@ export function normalizeToolResults(
 }
 
 /** 单条 tool payload 校验：serializedResult + displayResult 必填，可选 hash/payloadRef。 */
-export function normalizeToolResultPayload(
+function normalizeToolResultPayload(
   payload: unknown,
   compactToolResult: (value: unknown) => unknown
 ): Nullable<ChatSessionToolResultPayload> {
@@ -180,7 +180,7 @@ export function normalizeToolResultPayload(
 }
 
 /** 非空 trim 字符串，否则 undefined。 */
-export function optionalTrimmedString(value: unknown): string | undefined {
+function optionalTrimmedString(value: unknown): string | undefined {
   return isString(value) && !isBlank(value) ? value.trim() : undefined
 }
 

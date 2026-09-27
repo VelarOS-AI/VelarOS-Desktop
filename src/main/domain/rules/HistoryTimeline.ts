@@ -56,7 +56,7 @@ export function parseSessionSaveInput(
 }
 
 /** 只保留当前产品主线对应的消息时间线。 */
-export function filterLinearTimelineInputs(
+function filterLinearTimelineInputs(
   session: Record<string, any>,
   timelines: TimelineSaveInput[]
 ): TimelineSaveInput[] {
@@ -66,7 +66,7 @@ export function filterLinearTimelineInputs(
 }
 
 /** 强制 session.id 与 IPC 传入的 sessionId 对齐。 */
-export function withSessionId(
+function withSessionId(
   session: Record<string, any>,
   sessionId: string
 ): Record<string, any> {
@@ -77,7 +77,7 @@ export function withSessionId(
 }
 
 /** 将 renderer 单条 timeline snapshot 转为内部 TimelineSaveInput（含 partial 标记）。 */
-export function normalizeTimelineSaveInput(
+function normalizeTimelineSaveInput(
   value: ChatSessionStateTimelineSnapshot
 ): TimelineSaveInput[] {
   if (!value || !isString(value.key) || isBlank(value.key)) return []
@@ -94,7 +94,7 @@ export function normalizeTimelineSaveInput(
 }
 
 /** 按 MessageChunkSize 切分 timeline，为每段计算 chunk id 与内容 hash。 */
-export function createChunkRefs(
+function createChunkRefs(
   sessionId: string,
   timelineKey: string,
   messages: ChatPersistedMessageEnvelope[]
@@ -193,7 +193,7 @@ export function shouldIgnoreDestructiveEmptySave(
  * 写入 manifest 前 strip 内联 messages/messagePaging，这些字段只存在于 chunk 文件与 rehydrate 后的
  * renderer 视图；旧版本落过的执行图与子线程也一并去掉。
  */
-export function stripMessagesFromSession(session: Record<string, any>): Record<string, any> {
+function stripMessagesFromSession(session: Record<string, any>): Record<string, any> {
   const {
     messages: _messages,
     messagePaging: _messagePaging,
@@ -211,7 +211,7 @@ export function stripMessagesFromSession(session: Record<string, any>): Record<s
 }
 
 /** 校验并归一化 virtual scroll 的 messagePaging；非法则视为全量 timeline。 */
-export function normalizeMessagePaging(
+function normalizeMessagePaging(
   value: unknown
 ): Nullable<{ loadedFromIndex: number; totalCount: number }> {
   const paging = asRecord(value)
@@ -309,7 +309,7 @@ export function findExistingChunkRef(
 }
 
 /** 单条 timeline ref 字段校验。 */
-export function normalizeTimelineRef(value: unknown): MessageTimelineRef[] {
+function normalizeTimelineRef(value: unknown): MessageTimelineRef[] {
   const record = asRecord(value)
   if (!record || !isString(record.key) || !isNumber(record.messageCount) || !isArray(record.chunks))
     return []
@@ -323,7 +323,7 @@ export function normalizeTimelineRef(value: unknown): MessageTimelineRef[] {
 }
 
 /** 单条 chunk ref 字段校验。 */
-export function normalizeChunkRef(value: unknown): MessageChunkRef[] {
+function normalizeChunkRef(value: unknown): MessageChunkRef[] {
   const record = asRecord(value)
   if (
     !record ||
@@ -357,7 +357,7 @@ export function manifestContentFingerprint(manifest: Nullable<SessionManifest>):
 }
 
 /** 从 session.activeBranchId 推断线性主线 id，缺席回落 {@link DEFAULT_ACTIVE_BRANCH_ID}（timeline key 单源，P3-11）。 */
-export function resolveActiveBranchId(session: Record<string, any>): string {
+function resolveActiveBranchId(session: Record<string, any>): string {
   const activeBranchId = readStringScalar(session.activeBranchId)
   if (activeBranchId) return activeBranchId
   return DEFAULT_ACTIVE_BRANCH_ID
@@ -380,7 +380,7 @@ export function resolveTimelineRef(
 }
 
 /** 按 timeline key 查找 manifest.timelines 条目。 */
-export function resolveTimelineRefByKey(
+function resolveTimelineRefByKey(
   manifest: SessionManifest,
   key: string
 ): Nullable<MessageTimelineRef> {

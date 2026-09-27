@@ -5,7 +5,7 @@
 //
 // 判定：某个 export 名字在**除自身文件外的任何仓内源码**里都不出现（标识符级全文索引），
 // 即视为死导出。方向是保守的——只要别处出现过同名标识符就算活的，宁可漏判不可误伤。
-// 覆盖 renderer + main 两个扫描面；使用面索引覆盖全仓（含 packages / scripts 探针 / tools）。
+// 覆盖 renderer + main 两个扫描面；使用面索引覆盖 git 管着的全仓文件（含 packages / scripts / tests）。
 //
 // 使用面索引刻意不剥注释，方向保持保守：注释里提到同名标识符只会漏报，不会误删公开面。
 //
@@ -14,9 +14,10 @@
 //
 // 覆盖点：
 //  ① 导出名采集：function / class / const|let|var / type|interface / enum / `export { a as b }`；
-//  ② 使用面索引：全仓 .ts/.tsx/.mjs/.js/.cjs 标识符表，自身文件不计；
+//  ② 使用面索引：git 管着的全部 .ts/.tsx/.mjs/.js/.cjs 的标识符表（被忽略的本地文件不算），自身文件不计；
 //  ③ 零基线硬门：发现任意条目即红；`--fix` 可去掉探针已证明多余的命名 export。
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { extname, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -46,29 +47,27 @@ function toPosix(filePath) {
   return relative(ROOT_DIR, filePath).split(sep).join('/')
 }
 
-function collectFiles(directory, extensions, results = []) {
-  let entries
-  try {
-    entries = readdirSync(directory, { withFileTypes: true })
-  } catch {
-    // arch-guard:silent-catch-ok 可选目录（dist-* / release 等）不存在时按空目录处理。
-    return results
-  }
-
-  for (const entry of entries) {
-    if (entry.name.startsWith('.')) continue
-    const fullPath = resolve(directory, entry.name)
-
-    if (entry.isDirectory()) {
-      if (SkipDirectoryNames.has(entry.name)) continue
-      collectFiles(fullPath, extensions, results)
-      continue
-    }
-
-    if (extensions.has(extname(entry.name))) results.push(fullPath)
-  }
-
-  return results
+/**
+ * 仓库里的文件：git 已跟踪的，加上还没提交、也没被忽略的新文件。本地被忽略的草稿、旧构建产物与
+ * `.claude` 下的 worktree 都不算——否则同一份代码在干净 clone 里和本机上判出两种结果。
+ */
+function listRepositoryFiles(extensions, prefixes = ['']) {
+  const output = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+    cwd: ROOT_DIR,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  return output
+    .split('\0')
+    .filter(
+      (path) =>
+        path &&
+        extensions.has(extname(path)) &&
+        prefixes.some((prefix) => path.startsWith(prefix)) &&
+        !path.split('/').some((segment) => segment.startsWith('.') || SkipDirectoryNames.has(segment))
+    )
+    .map((path) => resolve(ROOT_DIR, path))
+    .filter((path) => existsSync(path))
 }
 
 const DeclarationExportPatterns = [
@@ -222,7 +221,7 @@ function collectIdentifiers(source) {
   return identifiers
 }
 
-const usageFiles = collectFiles(ROOT_DIR, UsageExtensions)
+const usageFiles = listRepositoryFiles(UsageExtensions)
 const sourceByFile = new Map()
 // 标识符 → 出现过它的文件（只留前两个：判「除自身外还有没有人用」不需要更多）。
 const ownersByIdentifier = new Map()
@@ -244,7 +243,7 @@ for (const file of usageFiles) {
 const found = {}
 
 for (const scanRoot of ScanRoots) {
-  for (const file of collectFiles(resolve(ROOT_DIR, scanRoot), ScanExtensions)) {
+  for (const file of listRepositoryFiles(ScanExtensions, [`${scanRoot}/`])) {
     if (file.endsWith('.d.ts')) continue
     const source = sourceByFile.get(file) ?? readFileSync(file, 'utf8')
     const { names, lines } = collectExportedNames(source)

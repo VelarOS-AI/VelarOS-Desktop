@@ -1,8 +1,8 @@
 import type { RendererIpcAdmissionInput, RendererIpcAdmissionOptions } from './types'
 
-export const TrustedRendererProtocols = new Set(['file:', 'app:'])
+const TrustedRendererProtocols = new Set(['file:', 'app:'])
 
-export const RendererIpcPermissionAllowList = new Set([
+const RendererIpcPermissionAllowList = new Set([
   'clipboard-read',
   'clipboard-write',
   'clipboard-sanitized-write',

@@ -27,10 +27,10 @@ export function unreferencedJsonFiles(
 export const ChatSessionStateFileName = 'manifest.json'
 
 /** 子 Agent 执行线程独立文件名（位于成员 archive/ 存档区根）。 */
-export const ChatWorkerThreadsFileName = 'worker-threads-v1.json'
+const ChatWorkerThreadsFileName = 'worker-threads-v1.json'
 
 /** 子 Agent 执行线程详情目录名（每个线程一个文件，按需加载）。 */
-export const WorkerThreadDetailDirectoryName = 'worker-thread-details'
+const WorkerThreadDetailDirectoryName = 'worker-thread-details'
 
 /** manifest schema 版本；与 renderer 保存的 ChatSessionStateSaveSnapshot.version 对齐。 */
 export const SessionStateSchemaVersion = ChatSessionStorageVersion
@@ -39,7 +39,7 @@ export const SessionStateSchemaVersion = ChatSessionStorageVersion
 export const MessageChunkSize = 64
 
 /** message chunk 文件目录名（相对隐藏系统工作区）。 */
-export const MessageChunkDirectoryName = 'messages'
+const MessageChunkDirectoryName = 'messages'
 
 /** 单个 message chunk 文件 schema 版本。 */
 export const MessageChunkSchemaVersion = 1
@@ -48,7 +48,7 @@ export const MessageChunkSchemaVersion = 1
  * 旁分区文件名后缀全集（按长后缀优先排列——`.prompts.jsonl` 必须先于 `.jsonl` 匹配，
  * 否则 prompt 审计文件会被剥成 `<id>.prompts` 这个不存在的会话，孤儿判定当场失准）。
  */
-export const SidePartitionFileSuffixes = ['.prompts.jsonl', '.jsonl'] as const
+const SidePartitionFileSuffixes = ['.prompts.jsonl', '.jsonl'] as const
 
 /** 旁分区文件名 → 会话目录名段；后缀不认识就回 null（别人的文件不碰）。 */
 export function toSidePartitionSessionSegment(fileName: string): Nullable<string> {

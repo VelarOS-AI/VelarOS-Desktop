@@ -10,7 +10,7 @@ import EmbeddedDesktopUpdateChannel from '../../domain/rules/UpdatesEmbeddedUpda
 import { resolveDesktopUpdateChannel } from '../../domain/rules/UpdatesRules'
 
 /** 构建写入安装包的固定通道；开发构建为 stable。 */
-export const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(
+const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(
   EmbeddedDesktopUpdateChannel
 )
 

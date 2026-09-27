@@ -150,7 +150,7 @@ export const PersistedConfigStoreSchema = z.looseObject({
   browser: PersistedBrowserConfigSchema.optional(),
 })
 
-export const ConfigKeySchema = z.enum([
+const ConfigKeySchema = z.enum([
   ConfigKey.CHAT,
   ConfigKey.SYSTEM,
   ConfigKey.PROJECT,

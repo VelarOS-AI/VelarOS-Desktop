@@ -89,7 +89,7 @@ const SystemLocalAttachmentFileRequestSchema = withSession({
   expectedLastModified: OptionalNumberSchema,
 })
 
-export const SystemLocalAttachmentFileWriteRequestSchema = withSession({
+const SystemLocalAttachmentFileWriteRequestSchema = withSession({
   path: RequiredStringSchema,
   content: z.string(),
   expectedSize: OptionalNumberSchema,

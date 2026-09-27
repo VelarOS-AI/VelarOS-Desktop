@@ -50,12 +50,12 @@ const IpcRequestArgSchemas = {
   ...AttachmentsIpcRequestArgSchemas,
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 
-export const IpcRequestArgSchemaRegistry = IpcRequestArgSchemas as Partial<
+const IpcRequestArgSchemaRegistry = IpcRequestArgSchemas as Partial<
   Record<IpcRequestChannel, IpcRequestArgsSchema>
 >
 
 /** 提取第一条参数校验失败位置。 */
-export function formatValidationIssue(error: z.ZodError): string {
+function formatValidationIssue(error: z.ZodError): string {
   const issue = error.issues[0]
   if (!issue) return 'unknown schema error'
   const path = isEmpty(issue.path) ? '<args>' : issue.path.join('.')

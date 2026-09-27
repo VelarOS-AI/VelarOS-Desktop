@@ -14,23 +14,23 @@ import {
 } from './schemaPrimitives'
 import type { IpcRequestArgsSchema } from './types'
 
-export const ChatSessionPayloadSnapshotSchema = z.looseObject({
+const ChatSessionPayloadSnapshotSchema = z.looseObject({
   sessionId: RequiredStringSchema,
   userMessages: UnknownRecordSchema,
   assistantMessages: UnknownRecordSchema,
   toolResults: UnknownRecordSchema,
 })
 
-export const ChatPersistSessionPayloadsRequestSchema = z.looseObject({
+const ChatPersistSessionPayloadsRequestSchema = z.looseObject({
   sessions: z.array(ChatSessionPayloadSnapshotSchema),
 })
 
-export const ChatSaveSessionStateRequestSchema = z.looseObject({
+const ChatSaveSessionStateRequestSchema = z.looseObject({
   sessionId: RequiredStringSchema,
   snapshot: LooseRecordSchema.nullish(),
 })
 
-export const ChatSaveFolderRegistryRequestSchema = z.looseObject({
+const ChatSaveFolderRegistryRequestSchema = z.looseObject({
   snapshot: z.looseObject({
     version: z.number(),
     activeFolderId: z.string(),

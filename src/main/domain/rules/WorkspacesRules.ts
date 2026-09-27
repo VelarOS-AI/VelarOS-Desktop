@@ -25,7 +25,7 @@ export function mergeRoots(roots: string[], nextRootPath: string): string[] {
   )
 }
 
-export const DesktopProjectRootMutationRequestSchema = withSession({
+const DesktopProjectRootMutationRequestSchema = withSession({
   path: RequiredStringSchema,
   scope: z.literal('project').optional(),
   activate: z.boolean().optional(),
