@@ -21,7 +21,6 @@ const AUDIENCE_LABELS = {
   rare: 'rare',
 }
 
-// `@velaros-ai/*` 平台包由 VelarOS-Platform 统一维护，Desktop 只消费云端正式版本。
 const PACKAGE_ROLE_HINTS = {
   'velaros-desktop': 'Electron 桌面应用根包。日常开发、构建和通用检查优先走这里的根命令。',
   '@velaros/arch-guard-velaros': 'VelarOS 项目专属 arch-guard 插件。',
@@ -78,18 +77,19 @@ const ROOT_SCRIPT_METADATA = {
   release: {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
-    summary: '一键发布 Desktop 三平台和独立插件通道，并部署完整候选清单。',
+    summary:
+      '在 Apple Silicon Mac 本机构建、公证、上传 darwin-arm64 staged 资产并签署 catalog（--channel stable|canary）。',
   },
   'build:icon': {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.rare,
     summary: '从源素材重新生成应用图标资源。',
   },
-  'check:project-prompts': {
+  'check:conversation-runtime': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
     summary:
-      '验证 Desktop 实际注入提示词、随包技能、只读角色与 provider 工具 schema 使用当前 Project 协议。',
+      '提交前跑一遍对话运行时的集成用例：模式说明、上下文按需注入、归档恢复、准入与取消等。',
   },
   'check:bundle-budget': {
     category: CATEGORY_LABELS.quality,
@@ -116,25 +116,10 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '只生成 electron-builder 目录产物，不创建平台安装包。',
   },
-  'package:bundle': {
-    category: CATEGORY_LABELS.packaging,
-    audience: AUDIENCE_LABELS.release,
-    summary: '把打包输出整理成发布分发 bundle。',
-  },
-  'release:mac': {
-    category: CATEGORY_LABELS.packaging,
-    audience: AUDIENCE_LABELS.release,
-    summary: '打包 macOS 应用并生成发布分发 bundle。',
-  },
   'release:candidates': {
     category: CATEGORY_LABELS.packaging,
     audience: AUDIENCE_LABELS.release,
     summary: '合并本机 staged 与远端产物，幂等上传完整私有 prerelease 候选和 Cloud 清单。',
-  },
-  'release:local-mac': {
-    category: CATEGORY_LABELS.packaging,
-    audience: AUDIENCE_LABELS.release,
-    summary: '在 Apple Silicon Mac 本机构建、公证、上传 darwin-arm64 staged 资产并签署 catalog。',
   },
   'scripts:help': {
     category: CATEGORY_LABELS.docs,
@@ -159,12 +144,18 @@ const ROOT_SCRIPT_METADATA = {
   check: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '运行 Desktop 独立仓库门禁：架构、脚本、migration、包边界和 typecheck。',
+    summary: '提交前的完整门禁：主进程分层、arch-guard、各检查脚本、lint 与全部类型分区。',
   },
   'check:release': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '打包前的门禁：项目提示词、全部类型分区、完整架构检查与 diff 空白检查。',
+    summary: '打包前的门禁：对话运行时用例、全部类型分区、完整架构检查与 diff 空白检查。',
+  },
+  'check:main-runtime-boundary': {
+    category: CATEGORY_LABELS.architecture,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '主进程分层：每个文件归入 bootstrap / adapters / application / domain / infrastructure，IPC 只在单一入口注册，层间依赖按约定方向。',
   },
   'check:scripts': {
     category: CATEGORY_LABELS.quality,
@@ -174,7 +165,8 @@ const ROOT_SCRIPT_METADATA = {
   'check:script-contract': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
-    summary: '验证 package.json 的日常入口与完整根命令表一致，防止脚本契约复制后漂移。',
+    summary:
+      '验证 package.json 的日常入口与完整根命令表一致，每条根命令与 package 脚本都登记了说明。',
   },
   'check:architecture': {
     category: CATEGORY_LABELS.architecture,
@@ -189,7 +181,7 @@ const ROOT_SCRIPT_METADATA = {
   'check:migrations': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
-    summary: '验证数据库与 settings.json migration 的编号和命名。',
+    summary: '验证数据库迁移全部按顺序登记、版本递增且不复用。',
   },
   'check:sibling-sources': {
     category: CATEGORY_LABELS.quality,
@@ -200,7 +192,7 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary:
-      '真实打包 Agent 浏览器入口，阻止 renderer 引入根运行时、run-context 或 Node 内建模块。',
+      '渲染侧不导入 @velaros-ai/agent，产品聊天协议只走 @velaros/ipc/protocol，并真实打包该入口确认不带 Node 运行时。',
   },
   'check:renderer-model': {
     category: CATEGORY_LABELS.quality,
@@ -211,12 +203,12 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary:
-      '棘轮：只在本文件内用却 export 的死导出清单比对基线，只准缩小（renderer + main 扫描面）。',
+      '零容忍：只在本文件内用却 export 的类型、常量、函数一律报错（扫描 renderer 与 main；逃生门 `// check:dead-export-ok <原因>`）。',
   },
-  'check:dead-exports:update': {
+  'check:dead-exports:fix': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.rare,
-    summary: '清理完死导出后收紧 dead-exports 基线。',
+    summary: '自动去掉死导出门禁证明多余的命名 export。',
   },
   'check:normalize-keys': {
     category: CATEGORY_LABELS.quality,
@@ -250,6 +242,27 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.rare,
     summary: '清理完静默吞错后收紧逃生口基线。',
+  },
+  'check:main-user-copy': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '棘轮：主进程 AppError 里的中文硬编码文案逐文件冻结，只准降不准升；新的用户可见错误走 userFacingError 与 i18n 键。',
+  },
+  'check:main-user-copy:update': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.rare,
+    summary: '把中文文案改成 i18n 键之后收紧主进程文案基线。',
+  },
+  lint: {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.daily,
+    summary: 'ESLint 检查全仓（规则集与 Platform、UI 同一份），只报 error。',
+  },
+  'lint:fix': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.daily,
+    summary: '同 lint，并自动修复能修的问题（如导入排序）。',
   },
   'check:typecheck-partitions': {
     category: CATEGORY_LABELS.quality,
@@ -322,8 +335,6 @@ const COMMON_PACKAGE_SCRIPT_METADATA = {
   },
 }
 
-// 注：`@velaros-ai/project`、`@velaros-ai/ui` 已随拆仓迁出至 sibling 仓（同上），本仓不再枚举其
-// package.json，原有的 override 条目已是死代码，随迁出一并删除。
 const PACKAGE_SCRIPT_OVERRIDES = {
   '@velaros/arch-guard-velaros': {
     build: {
@@ -370,4 +381,9 @@ function getScriptMetadata(packageName, scriptName) {
   }
 }
 
-export { AUDIENCE_LABELS, CATEGORY_LABELS, getPackageRole, getScriptMetadata }
+/** 登记过说明的全部根命令名：门禁拿它反查「说明还在、命令已删」。 */
+function listDescribedRootScriptNames() {
+  return Object.keys(ROOT_SCRIPT_METADATA)
+}
+
+export { getPackageRole, getScriptMetadata, listDescribedRootScriptNames }

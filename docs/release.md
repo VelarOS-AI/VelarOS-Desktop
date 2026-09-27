@@ -29,7 +29,7 @@ bun run scripts:run package:linux
 | `build/`     | `electron/`                                    | 可重建的应用编译中间产物     |
 | `artifacts/` | `desktop/`、`release-metadata/`、`candidates/` | 安装包与发布清单             |
 
-- `package:*` 会先跑 `check:release` 门禁（项目提示词、全部类型分区、完整架构检查和 diff 空白检查），再执行 production build 与打包；日常改动仍用 `bun run check`。
+- `package:*` 会先跑 `check:release` 门禁（对话运行时用例、全部类型分区、完整架构检查和 diff 空白检查），再执行 production build 与打包；日常改动仍用 `bun run check`。
 - 正式包必须在目标系统原生构建：macOS arm64、Windows x64、Linux x64。命令会先校验宿主，禁止从 macOS 交叉生成 Windows/Linux 包，避免把宿主机原生模块和资源误装进目标包。
 - Windows 产物不是免安装 executable；安装向导允许选择“仅为我 / 所有用户”和安装目录，并创建开始菜单与桌面快捷方式。
 - 只想快速验证打包装配、跳过重新构建：`bun run scripts:run package:dir`（用现有 `build/electron/` 直接装配一个未压缩目录产物）。
@@ -82,7 +82,7 @@ xcrun notarytool store-credentials "velaros-notary" \
   --apple-id "你的 Apple 账户邮箱" \
   --team-id BQLV66VD9C
 
-APPLE_KEYCHAIN_PROFILE=velaros-notary bun run scripts:run release:mac
+APPLE_KEYCHAIN_PROFILE=velaros-notary bun run scripts:run package:mac
 ```
 
 完整候选发布使用同一个本机钥匙串 profile：

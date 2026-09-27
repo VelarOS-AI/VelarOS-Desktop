@@ -17,10 +17,7 @@ test('the repository carries no GitHub Actions workflows', () => {
 
 test('the public release entry stages and finalizes macOS entirely on the local host', async () => {
   const packageJson = JSON.parse(await readFile(resolve(repoRoot, 'package.json'), 'utf8'))
-  assert.equal(
-    packageJson.scripts.release,
-    'node scripts/package-scripts/run.mjs release:local-mac'
-  )
+  assert.equal(packageJson.scripts.release, 'node scripts/publishing/releaseLocalMacCandidates.mjs')
 
   const localRelease = await readFile(
     resolve(repoRoot, 'scripts/publishing/releaseLocalMacCandidates.mjs'),

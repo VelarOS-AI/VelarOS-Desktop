@@ -41,8 +41,8 @@ function parseArguments(argv) {
   const options = {
     repository: process.env.VELAROS_RELEASE_REPOSITORY ?? '',
     token: process.env.VELAROS_RELEASE_REPO_TOKEN ?? '',
-    sourceCommit: process.env.GITHUB_SHA ?? '',
-    sourceRepository: process.env.GITHUB_REPOSITORY ?? '',
+    sourceCommit: '',
+    sourceRepository: '',
     installersDirectory: DEFAULT_INSTALLERS_DIRECTORY,
     catalogPath: DEFAULT_CATALOG_PATH,
     attestationsPath: '',
@@ -156,8 +156,8 @@ VelarOS 私有 Release 候选上传器
   --finalize-staged        不读取本地产物；未指定必需平台时合并已就绪的平台
   --require-staged-platform PLATFORM-ARCH
                            合并并校验已由目标平台上传的 staged 资产；可重复指定
-  --source-commit SHA      源提交（CI 默认 GITHUB_SHA）
-  --source-repository REPO 源代码仓库（CI 默认 GITHUB_REPOSITORY）
+  --source-commit SHA      源提交
+  --source-repository REPO 源代码仓库
 `)
 }
 
@@ -1384,15 +1384,6 @@ async function resolveGitCommit(sourceCommit) {
 async function run(options) {
   const packageJson = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8'))
   const desktopVersion = validateVersion(packageJson.version, 'Desktop')
-  if (
-    process.env.GITHUB_REF_TYPE === 'tag' &&
-    process.env.GITHUB_REF_NAME &&
-    process.env.GITHUB_REF_NAME !== `v${desktopVersion}`
-  ) {
-    throw new Error(
-      `触发标签 ${process.env.GITHUB_REF_NAME} 与 package.json 版本 v${desktopVersion} 不一致`
-    )
-  }
   const plan = options.finalizeStaged
     ? buildStagedOnlyPlan({ desktopVersion, channel: options.channel })
     : await buildSoftwarePlan({
@@ -1436,7 +1427,7 @@ async function run(options) {
   await client.assertPublicRepository()
   const manifestDirectory = join(dirname(options.catalogPath), 'release-manifests')
   if (options.stagePlatform) {
-    if (!sourceCommit) throw new Error('--stage-platform 必须提供 --source-commit 或 GITHUB_SHA')
+    if (!sourceCommit) throw new Error('--stage-platform 必须提供 --source-commit')
     const stagedResults = []
     for (const plan of plans) {
       stagedResults.push(

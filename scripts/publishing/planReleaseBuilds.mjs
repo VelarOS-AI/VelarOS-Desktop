@@ -1,15 +1,13 @@
 #!/usr/bin/env node
 // 用途：在原生构建前检查公开 GitHub Release；完整同版本直接复用，避免重复构建/上传。
 import { createHash, createPrivateKey, createPublicKey, verify } from 'node:crypto'
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { resolveGeneratedPath } from '../generatedPaths.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const API_VERSION = '2022-11-28'
-const repositoryPattern = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
 const NATIVE_SOFTWARE_PLATFORMS = ['darwin-arm64', 'win32-x64', 'linux-x64']
 
 function canonicalize(value) {
@@ -88,45 +86,6 @@ function parseCatalogVerificationConfig({
     currentKeyId: normalizedPrivateKey ? normalizedKeyId : null,
     trustedKeys: keys,
   }
-}
-
-function parseArguments(argv) {
-  const options = {
-    channel: 'stable',
-    repository: process.env.VELAROS_RELEASE_REPOSITORY ?? '',
-    token: process.env.VELAROS_RELEASE_REPO_TOKEN ?? '',
-    dryRun: false,
-    replaceExisting: false,
-    githubOutput: process.env.GITHUB_OUTPUT ?? '',
-    planPath: resolveGeneratedPath(repoRoot, 'releaseMetadata', 'release-build-plan.json'),
-  }
-  for (let index = 0; index < argv.length; index += 1) {
-    const argument = argv[index]
-    if (argument === '--dry-run') {
-      options.dryRun = true
-      continue
-    }
-    if (argument === '--replace-existing') {
-      options.replaceExisting = true
-      continue
-    }
-    const value = argv[index + 1]
-    if (!value || value.startsWith('--')) throw new Error(`${argument} 缺少参数值`)
-    index += 1
-    if (argument === '--channel') options.channel = value
-    else if (argument === '--repository') options.repository = value
-    else if (argument === '--github-output') options.githubOutput = resolve(value)
-    else if (argument === '--plan') options.planPath = resolve(value)
-    else throw new Error(`未知参数：${argument}`)
-  }
-  if (!options.dryRun && !repositoryPattern.test(options.repository)) {
-    throw new Error('目标仓库必须使用 owner/repository 格式')
-  }
-  if (!new Set(['stable', 'canary']).has(options.channel)) {
-    throw new Error('--channel 只支持 stable / canary')
-  }
-  if (!options.dryRun && !options.token) throw new Error('缺少 VELAROS_RELEASE_REPO_TOKEN')
-  return options
 }
 
 class GitHubReleaseProbe {
@@ -382,54 +341,4 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
 }
 
-function githubOutputs(plan) {
-  return {
-    software_needed: String(plan.software.needed),
-    all_existing: String(!plan.software.needed),
-  }
-}
-
-async function run(options) {
-  const probe = options.dryRun
-    ? null
-    : new GitHubReleaseProbe({ repository: options.repository, token: options.token })
-  const plan = await createBuildPlan({
-    channel: options.channel,
-    dryRun: options.dryRun,
-    probe,
-    replaceExisting: options.replaceExisting,
-  })
-  await mkdir(dirname(options.planPath), { recursive: true })
-  await writeFile(options.planPath, `${JSON.stringify(plan, null, 2)}\n`)
-
-  const outputs = githubOutputs(plan)
-  if (options.githubOutput) {
-    await appendFile(
-      options.githubOutput,
-      `${Object.entries(outputs)
-        .map(([key, value]) => `${key}=${value}`)
-        .join('\n')}\n`
-    )
-  }
-  console.log(`release build plan: software=${outputs.software_needed}`)
-  if (outputs.all_existing === 'true') {
-    console.log('Desktop already has a complete GitHub candidate; no native build or upload needed')
-  }
-  return plan
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  run(parseArguments(process.argv.slice(2))).catch((error) => {
-    console.error(`✗ ${error instanceof Error ? error.message : String(error)}`)
-    process.exitCode = 1
-  })
-}
-
-export {
-  GitHubReleaseProbe,
-  createBuildPlan,
-  githubOutputs,
-  parseArguments,
-  parseCatalogVerificationConfig,
-  run,
-}
+export { GitHubReleaseProbe, createBuildPlan, parseCatalogVerificationConfig }

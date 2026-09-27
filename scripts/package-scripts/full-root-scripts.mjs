@@ -14,7 +14,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   ['build:incremental', 'node scripts/build/buildIncremental.mjs'],
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
-  ['check:project-prompts', 'node scripts/checks/projectPrompts.mjs'],
+  ['check:conversation-runtime', 'node scripts/checks/conversationRuntime.mjs'],
   ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],
   [
     'package:mac',
@@ -32,11 +32,8 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'package:dir',
     'node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && node scripts/build/runElectronBuilder.mjs --dir --publish never',
   ],
-  ['package:bundle', 'node scripts/build/packageDistributionBundle.mjs'],
-  ['release:mac', 'bun run scripts:run package:mac && bun run scripts:run package:bundle'],
-  ['release', 'node scripts/package-scripts/run.mjs release:local-mac'],
+  ['release', 'node scripts/publishing/releaseLocalMacCandidates.mjs'],
   ['release:candidates', 'node scripts/publishing/publishReleaseCandidates.mjs'],
-  ['release:local-mac', 'node scripts/publishing/releaseLocalMacCandidates.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
   ['test', 'node scripts/checks/runTests.mjs'],
@@ -44,11 +41,11 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs lint && node scripts/package-scripts/run.mjs typecheck',
+    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:conversation-runtime && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs lint && node scripts/package-scripts/run.mjs typecheck',
   ],
   [
     'check:release',
-    'node scripts/package-scripts/run.mjs check:project-prompts && node scripts/package-scripts/run.mjs typecheck && node scripts/package-scripts/run.mjs check:architecture && git diff --check',
+    'node scripts/package-scripts/run.mjs check:conversation-runtime && node scripts/package-scripts/run.mjs typecheck && node scripts/package-scripts/run.mjs check:architecture && git diff --check',
   ],
   // arch-guard 不用基线：error 级规则对存量同样生效。
   [
@@ -67,9 +64,9 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:sibling-sources', 'node scripts/checks/noSiblingSourceDependencies.mjs'],
   ['check:renderer-agent', 'node scripts/checks/rendererAgentBoundary.mjs'],
   ['check:renderer-model', 'node scripts/checks/rendererModelBoundary.mjs'],
-  // 棘轮探针：只在本文件内用却 export 的死导出清单只准缩小。
+  // 零容忍：只在本文件内用却 export 的名字一律报错；:fix 自动去掉多余的 export。
   ['check:dead-exports', 'bun scripts/checks/deadExports.mjs'],
-  ['check:dead-exports:update', 'bun scripts/checks/deadExports.mjs --update'],
+  ['check:dead-exports:fix', 'bun scripts/checks/deadExports.mjs --fix'],
   // 棘轮探针：归一化器返回键集必须穷举其声明返回类型（白名单归一 + 可选字段 = 静默丢数据）。
   ['check:normalize-keys', 'node scripts/checks/normalizeKeyCoverage.mjs'],
   ['check:normalize-keys:update', 'node scripts/checks/normalizeKeyCoverage.mjs --update'],

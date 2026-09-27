@@ -42,11 +42,6 @@ const scopePrefixArgumentIndex = process.argv.indexOf('--scope-prefix')
 const fixScopePrefix =
   scopePrefixArgumentIndex >= 0 ? process.argv[scopePrefixArgumentIndex + 1] : undefined
 
-if (process.argv.includes('--update')) {
-  console.error('deadExports 已清零并删除基线；--update 不再可用。请直接修复新死导出。')
-  process.exit(1)
-}
-
 function toPosix(filePath) {
   return relative(ROOT_DIR, filePath).split(sep).join('/')
 }
@@ -279,7 +274,7 @@ if (shouldFix) {
 if (total > 0) {
   console.error(
     'deadExports 探针失败：存在只在本文件内使用却 export 的名字。' +
-      `请运行 \`bun scripts/checks/deadExports.mjs --fix\` 或让它真的被别处消费；` +
+      `请运行 \`bun run scripts:run check:dead-exports:fix\` 或让它真的被别处消费；` +
       `确有理由对外暴露就写 \`// ${ExemptionMarker} <原因>\`。`
   )
   for (const [file, names] of Object.entries(found).sort(([a], [b]) => a.localeCompare(b))) {

@@ -7,7 +7,7 @@
 bun run test
 
 # 单个 TypeScript / Bun 测试
-bun test ./tests/src/path/to/example.test.ts --preload ./tests/setup.ts
+bun test ./tests/src/path/to/example.test.ts
 
 # 单个纯 Node 脚本测试
 node --test tests/scripts/path/to/example.test.mjs

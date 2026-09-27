@@ -5,9 +5,7 @@ import { test } from 'node:test'
 
 import {
   createBuildPlan,
-  githubOutputs,
   GitHubReleaseProbe,
-  parseArguments,
   parseCatalogVerificationConfig,
 } from '../../../scripts/publishing/planReleaseBuilds.mjs'
 
@@ -328,17 +326,6 @@ test('partial release without final manifest must be rebuilt and resumed', async
   )
 })
 
-test('workflow outputs report whether Desktop needs a build', () => {
-  assert.deepEqual(githubOutputs({ software: { needed: true } }), {
-    software_needed: 'true',
-    all_existing: 'false',
-  })
-  assert.deepEqual(githubOutputs({ software: { needed: false } }), {
-    software_needed: 'false',
-    all_existing: 'true',
-  })
-})
-
 test('explicit replacement forces only Desktop to rebuild under the same version', async () => {
   const probe = {
     assertPublicRepository: async () => {},
@@ -347,5 +334,4 @@ test('explicit replacement forces only Desktop to rebuild under the same version
   const plan = await createBuildPlan({ dryRun: false, probe, replaceExisting: true })
   assert.equal(plan.software.needed, true)
   assert.equal(plan.software.replaceExisting, true)
-  assert.equal(parseArguments(['--dry-run', '--replace-existing']).replaceExisting, true)
 })

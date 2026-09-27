@@ -50,7 +50,6 @@ function startDevProcess(remoteDebuggingPort) {
         ...process.env,
         ELECTRON_ENABLE_LOGGING: '1',
         ELECTRON_ENABLE_STACK_DUMPING: '1',
-        VELAROS_DEV_SMOKE: '1',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     }

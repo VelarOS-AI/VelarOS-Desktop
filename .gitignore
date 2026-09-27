@@ -35,7 +35,7 @@ Thumbs.db
 resources/packaging/icon.png
 resources/packaging/VelarOS_Developer_ID.provisionprofile
 
-# 本机发版候选与发版记录（release:local-mac 的输出根）。
+# 本机发版候选与发版记录（bun run release 的输出根）。
 /artifacts/
 
 # electron-vite 加载配置时的临时编译产物（崩溃残留）。

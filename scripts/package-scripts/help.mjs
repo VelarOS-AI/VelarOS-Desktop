@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用途：生成 root 和 package scripts 的帮助、JSON、Markdown 和登记检查输出。
+// 用途：生成 root 和 package scripts 的帮助、JSON 与 Markdown 输出。
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
@@ -14,7 +14,6 @@ function parseArgs(argv) {
   const options = {
     audience: null,
     category: null,
-    check: false,
     format: 'table',
     full: false,
     packageFilter: null,
@@ -30,8 +29,6 @@ function parseArgs(argv) {
       options.format = 'json'
     } else if (arg === '--markdown') {
       options.format = 'markdown'
-    } else if (arg === '--check') {
-      options.check = true
     } else if (arg === '--full') {
       options.full = true
     } else if (arg === '--package' || arg === '-p') {
@@ -197,20 +194,19 @@ function printHelp() {
 
 用法：
   bun run scripts:help
-  bun run scripts:help -- --package @velaros-ai/ui
-  bun run scripts:help -- --package packages/ui
+  bun run scripts:help -- --package @velaros/arch-guard-velaros
+  bun run scripts:help -- --package packages/arch-guard-velaros
   bun run scripts:help -- --category quality
   bun run scripts:help -- --audience ai
   bun run scripts:help -- --json
   bun run scripts:help -- --markdown
   bun run scripts:help -- --full
-  bun run scripts:help -- --check
   bun run scripts:run check:architecture:fix
 
 说明：
   - package.json 只保留常用命令。
   - 完整 root 命令写在 scripts/package-scripts/full-root-scripts.mjs。
-  - 命令用途写在 scripts/package-scripts/registry.mjs。`)
+  - 命令用途写在 scripts/package-scripts/registry.mjs（check:script-contract 要求每条命令都有）。`)
 }
 
 function truncate(value, width) {
@@ -302,21 +298,6 @@ function printMarkdown(rows) {
   }
 }
 
-function runCheck(rows) {
-  const missingRows = rows.filter((row) => row.source === 'missing')
-
-  if (missingRows.length > 0) {
-    console.error('以下脚本缺少说明元数据：')
-    for (const row of missingRows) {
-      console.error(`- ${row.packageName} ${row.scriptName}`)
-    }
-    process.exitCode = 1
-    return
-  }
-
-  console.log(`OK: ${rows.length} 个脚本都已登记说明元数据。`)
-}
-
 function main() {
   try {
     const options = parseArgs(process.argv.slice(2))
@@ -324,11 +305,6 @@ function main() {
 
     if (options.format === 'help') {
       printHelp()
-      return
-    }
-
-    if (options.check) {
-      runCheck(rows)
       return
     }
 

@@ -474,7 +474,7 @@ async function main() {
 
   if (command === 'screenshot') {
     // --session 可省：省略 = 拍当前界面（不聚焦、不选会话）。带会话截图会走窗口先行，
-    // 而窗口先行必然把主窗口拉回聊天页——所以 navigate 到设置/插件市场/任务/归档之后
+    // 而窗口先行必然把主窗口拉回聊天页——所以 navigate 到设置/任务/归档之后
     // 想自证界面，必须省略 --session。
     printCommandResult(
       await postHookCommand({
