@@ -60,11 +60,12 @@ export function assembleConversation(deps: {
         workspace,
         site: deps.browser.getSite(request.sessionId)?.url,
       }),
-    // 只有浏览器空间的会话挂浏览器能力：受控页面只在浏览器空间的界面里显示。
+    // 每个会话都挂浏览器：浏览器工作区用界面上的内置浏览器，别的工作区用外部浏览器（优先接用户开着的 Chrome）。
     browser: (request) =>
-      spaceRegistry.resolve(request.space)?.toolScope === 'browser'
-        ? deps.browser.conversation(request.sessionId)
-        : undefined,
+      deps.browser.conversation(
+        request.sessionId,
+        spaceRegistry.resolve(request.space)?.toolScope === 'browser' ? 'embedded' : 'external'
+      ),
     // 项目会话的本轮改动卡：git 走应用共用的 CLI 执行期，影子 index 放在会话存档区，随会话删除。
     runChanges: createConversationRunChanges(
       new ProjectRunCheckpoints({

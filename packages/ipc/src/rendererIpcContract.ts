@@ -110,7 +110,6 @@ import type {
   CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
   DesktopBrowserConfig,
-  DesktopBrowserPageLaunchRequest,
   DesktopBrowserSiteChangedEvent,
   DesktopBrowserViewportChangedEvent,
   DesktopBrowserWorkspaceFileRequest,
@@ -323,11 +322,6 @@ export interface RendererIpcMethodTable {
     webContentsId: number,
     navigationHistory?: BrowserNavigationHistoryRestore
   ) => Promise<Result<BrowserPageWindowState>>
-  launchExternalBrowserPage: (
-    sessionId: string,
-    browserScopeId: LooseOptional<string>,
-    options?: Omit<DesktopBrowserPageLaunchRequest, 'sessionId' | 'browserScopeId'>
-  ) => Promise<Result<BrowserPageWindowState>>
   detachBrowserPage: (
     sessionId: string,
     browserScopeId?: LooseOptional<string>
@@ -524,7 +518,6 @@ export interface RendererIpcApi {
   >
   browser: RendererIpcMethodPick<
     | 'attachBrowserPage'
-    | 'launchExternalBrowserPage'
     | 'detachBrowserPage'
     | 'navigateBrowserPage'
     | 'setBrowserViewport'

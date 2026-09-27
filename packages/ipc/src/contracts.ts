@@ -113,7 +113,6 @@ import type {
   CloudFeedbackSubmission,
   CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
-  DesktopBrowserPageLaunchRequest,
   DesktopBrowserPageNavigationRequest,
   DesktopBrowserPagePresentationRequest,
   DesktopBrowserPageRuntimeRequest,
@@ -437,10 +436,6 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Browser_AttachPage]: IpcRequestContract<
     DesktopBrowserPagePresentationRequest,
-    Result<BrowserPageWindowState>
-  >
-  [IpcChannel.Browser_LaunchExternalPage]: IpcRequestContract<
-    DesktopBrowserPageLaunchRequest,
     Result<BrowserPageWindowState>
   >
   [IpcChannel.Browser_DetachPage]: IpcRequestContract<

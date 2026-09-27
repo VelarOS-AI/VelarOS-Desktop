@@ -138,7 +138,6 @@ export enum IpcChannel {
   Browser_ManageUserScripts = 'browser:manage-user-scripts',
   Browser_ReadWorkspaceFile = 'browser:read-workspace-file',
   Browser_AttachPage = 'browser:attach-page',
-  Browser_LaunchExternalPage = 'browser:launch-external-page',
   Browser_DetachPage = 'browser:detach-page',
   Browser_NavigatePage = 'browser:navigate-page',
   Browser_SetViewport = 'browser:set-viewport',

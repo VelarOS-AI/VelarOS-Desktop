@@ -1,7 +1,4 @@
-import {
-  DefaultBrowserAutomationMode,
-  DefaultBrowserSearchEngine,
-} from '@velaros-ai/velaros/browser/contracts'
+import { DefaultBrowserSearchEngine } from '@velaros-ai/velaros/browser/contracts'
 
 import type {
   ChatConfig,
@@ -68,7 +65,6 @@ export const DefaultProjectConfig: DesktopProjectConfig = {
 /** 出厂值单源在浏览器包（`BrowserConfigDefaults`）；这里只做形状装配，不再写第二份字面量。 */
 export const DefaultBrowserConfig: DesktopBrowserConfig = {
   searchEngine: DefaultBrowserSearchEngine,
-  automationMode: DefaultBrowserAutomationMode,
 }
 
 export const DefaultRendererPreferences: RendererPreferences = {

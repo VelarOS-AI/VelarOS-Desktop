@@ -2,7 +2,7 @@ import { IpcChannel, ConfigKey, type IpcRequestChannel } from '@velaros/ipc'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 import { LooseRecordSchema, tuple } from '../../adapters/ipc/schemaPrimitives'
 
-import { BrowserAutomationModes, BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
+import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
 import { z } from 'zod'
 
 const PersistedProviderScriptManifestSchema = z.object({
@@ -82,7 +82,6 @@ const PersistedMemoryConfigSchema = z
 const PersistedBrowserConfigSchema = z
   .object({
     searchEngine: z.enum(BrowserSearchEngineIds).optional(),
-    automationMode: z.enum(BrowserAutomationModes).optional(),
   })
   .partial()
 

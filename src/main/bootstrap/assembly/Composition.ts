@@ -72,7 +72,7 @@ class MainComposition {
       configService,
       sessionPermissions: this.sessionPermissions,
     })
-    const browserPreviewService = assembleBrowserPreview({ browser: browserService, configService })
+    const browserPreviewService = assembleBrowserPreview({ browser: browserService })
     const workspaceRootService = createWorkspaceRootService({
       browserSite: (sessionId) => browserService.getSite(sessionId),
       onSessionDeleted: (sessionId) => {

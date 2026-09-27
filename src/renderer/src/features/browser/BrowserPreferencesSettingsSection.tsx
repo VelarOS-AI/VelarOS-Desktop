@@ -1,4 +1,4 @@
-import type { BrowserAutomationMode, BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { ReactElement } from 'react'
@@ -7,29 +7,11 @@ import { useMemo } from 'react'
 import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useStableGlobalMessageTranslate } from '@hooks/useStableMessaging'
 
-interface BrowserSelectControl<T extends string> {
-  value: T
-  options: Array<SelectOption<T>>
-  onChange: (value: T) => void
-}
-
+/** 浏览器设置。用内置还是外部浏览器不在这里选：浏览器工作区用内置的，别的工作区用外部的。 */
 export function BrowserPreferencesSettingsSection(): ReactElement {
   const { t } = useStableGlobalMessageTranslate()
   const { config, setConfig } = useAppConfig().browser
 
-  const automationModeOptions = useMemo<Array<SelectOption<BrowserAutomationMode>>>(
-    () => [
-      {
-        value: 'webview',
-        label: t('settings.browserAutomationModeWebviewLabel'),
-      },
-      {
-        value: 'external',
-        label: t('settings.browserAutomationModeExternalLabel'),
-      },
-    ],
-    [t]
-  )
   const searchEngineOptions = useMemo<Array<SelectOption<BrowserSearchEngineId>>>(
     () => [
       { value: 'google', label: t('settings.browserSearchEngineGoogleLabel') },
@@ -38,49 +20,22 @@ export function BrowserPreferencesSettingsSection(): ReactElement {
     [t]
   )
 
-  const automationMode: BrowserSelectControl<BrowserAutomationMode> = {
-    value: config.automationMode,
-    options: automationModeOptions,
-    onChange: (value) => {
-      void setConfig({ automationMode: value })
-    },
-  }
-  const searchEngine: BrowserSelectControl<BrowserSearchEngineId> = {
-    value: config.searchEngine,
-    options: searchEngineOptions,
-    onChange: (value) => {
-      void setConfig({ searchEngine: value })
-    },
-  }
-
   return (
     <SettingsSection title={t('settings.browserPreferencesTitle')}>
       <SettingsCard>
         <SettingsRow
-          title={t('settings.browserAutomationModeLabel')}
-          description={t('settings.browserAutomationModeHint')}
+          title={t('settings.browserSearchEngineLabel')}
+          description={t('settings.browserSearchEngineHint')}
         >
           <Select
             size="sm"
-            value={automationMode.value}
-            options={automationMode.options}
-            onChange={automationMode.onChange}
+            value={config.searchEngine}
+            options={searchEngineOptions}
+            onChange={(value) => {
+              void setConfig({ searchEngine: value })
+            }}
           />
         </SettingsRow>
-
-        {automationMode.value === 'webview' && (
-          <SettingsRow
-            title={t('settings.browserSearchEngineLabel')}
-            description={t('settings.browserSearchEngineHint')}
-          >
-            <Select
-              size="sm"
-              value={searchEngine.value}
-              options={searchEngine.options}
-              onChange={searchEngine.onChange}
-            />
-          </SettingsRow>
-        )}
       </SettingsCard>
     </SettingsSection>
   )

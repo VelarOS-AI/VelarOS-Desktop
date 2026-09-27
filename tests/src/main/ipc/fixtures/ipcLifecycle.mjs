@@ -60,7 +60,6 @@ if (process.argv[2] === 'browser-preview') {
   let starts = 0, stops = 0, emit
   const service = new BrowserPreviewService({
     createLease: () => ({ assertCurrent: () => {} }),
-    automationMode: () => 'external',
     context: () => ({ url: 'https://example.com' }),
     source: {
       startPreviewFrameStream: async (_id, _context, _options, onEvent) => { starts++; emit = onEvent },

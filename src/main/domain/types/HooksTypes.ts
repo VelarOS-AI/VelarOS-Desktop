@@ -88,6 +88,6 @@ export interface HookBrowserPreviewState {
 /** 观察窗的帧能力描述。 */
 export interface HookBrowserFrameSource {
   available: boolean
-  reason: 'ok' | 'no-frame-port' | 'not-external-mode'
+  reason: 'ok' | 'no-frame-port'
   message: string
 }

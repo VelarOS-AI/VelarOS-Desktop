@@ -58,6 +58,7 @@ async function fixture(t: TestContext) {
     siteWorkspacePath: (url) => join(root, 'sites', new URL(url).hostname),
     userScriptsPath: join(root, 'user-scripts'),
     searchEngine: () => 'bing',
+    externalBrowserProfilePath: join(root, 'external-browser-profile'),
     backgroundPages: {
       open: (sessionId) => {
         pages.opened.push(sessionId)
@@ -134,7 +135,7 @@ test('the page leads: navigation moves the site, closing the page clears it once
 test("the model's port opens sites through the page and reads the current site on every call", async (t) => {
   const f = await fixture(t)
   const signal = new AbortController().signal
-  const port = f.service.conversation('s1').port(signal)
+  const port = f.service.conversation('s1', 'embedded').port(signal)
   assert.equal(port.isActive(), false)
   await assert.rejects(
     port.showPage(),
@@ -163,7 +164,7 @@ test("the model's port opens sites through the page and reads the current site o
 
 test('every frame tells the model which page the session is on', async (t) => {
   const f = await fixture(t)
-  const browser = f.service.conversation('s1')
+  const browser = f.service.conversation('s1', 'embedded')
   assert.deepEqual(browser.environment(), { browser: '还没进站点' })
 
   f.service.enterSite('s1', 'https://example.com')
@@ -226,7 +227,7 @@ test('scripts the model writes start disabled; the interface keeps its switch an
   const draft = { name: '标记', code: 'console.info(1)', match: ['https://example.com/*'] }
 
   const fromModel = await f.service
-    .conversation('s1')
+    .conversation('s1', 'embedded')
     .port(new AbortController().signal)
     .manageUserScripts({ action: 'create', script: { ...draft, enabled: true } })
   assert.equal(fromModel.script?.enabled, false)
@@ -263,13 +264,13 @@ test('a running session with no page on screen gets a background page at its sit
   // 没有运行拿着浏览器（比如界面自己的操作）：不开，照旧等界面挂载
   assert.equal(await f.callbacks().provideBackgroundPage('s1'), null)
 
-  f.service.conversation('s1')
+  f.service.conversation('s1', 'embedded')
   assert.deepEqual(await f.callbacks().provideBackgroundPage('s1'), {
     webContents: f.pages.contents.get('s1'),
     url: 'https://example.com/books',
   })
   // 运行着但还没进站点：没有地址可开
-  f.service.conversation('s2')
+  f.service.conversation('s2', 'embedded')
   assert.equal(await f.callbacks().provideBackgroundPage('s2'), null)
   assert.deepEqual(f.pages.opened, ['s1'])
 
@@ -289,4 +290,48 @@ test('a running session with no page on screen gets a background page at its sit
   assert.deepEqual(f.pages.closed, ['s1', 's1', 's1', 's2'])
   f.service.close()
   assert.equal(f.pages.closedAll, 1)
+})
+
+test('outside the browser workspace the model gets the external browser: its own tab, reopened when closed, its site kept from the interface', async (t) => {
+  const f = await fixture(t)
+  const signal = new AbortController().signal
+  const browser = f.service.conversation('p1', 'external')
+  assert.equal(browser.mode, 'external')
+  // 没进站点时每帧不提浏览器
+  assert.deepEqual(browser.environment(), {})
+
+  const port = browser.port(signal)
+  const site = await port.enterSite('https://example.com')
+  const profile = join(f.root, 'external-browser-profile')
+  assert.deepEqual(
+    f.called('launchExternalBrowserPage').map((call) => call.args),
+    [['p1', site, { url: site.url, userDataDir: profile }, signal]]
+  )
+  assert.equal(f.called('openPage').length, 0)
+  // 站点只给模型用：不通知界面，不算会话的工作区，也不开后台页面
+  assert.deepEqual(f.siteChanges, [])
+  assert.equal(f.service.getSite('p1'), null)
+  assert.deepEqual(port.getContext(), site)
+  assert.equal(await f.callbacks().provideBackgroundPage('p1'), null)
+  assert.match(browser.environment().browser ?? '', /^外部浏览器 /)
+
+  // 标签页还开着：操作直接做，换站点在原标签页里跳
+  f.answers.hasExternalPage = () => true
+  await port.inspectPage({ maxTextChars: 100 })
+  await port.enterSite('https://docs.example.org')
+  assert.equal(f.called('launchExternalBrowserPage').length, 1)
+  assert.equal(f.called('openPage').length, 1)
+
+  // 用户把 Chrome 关了：下一次操作先在原来的站点上重开
+  f.answers.hasExternalPage = () => false
+  await port.inspectPage({ maxTextChars: 100 })
+  assert.equal(f.called('launchExternalBrowserPage').length, 2)
+  assert.equal(f.called('inspectPage').length, 2)
+  // 管脚本不碰页面，不为它重开
+  await port.manageUserScripts({ action: 'list' })
+  assert.equal(f.called('launchExternalBrowserPage').length, 2)
+
+  await port.leaveSite()
+  assert.deepEqual(f.called('closeSession').at(-1)?.args, ['p1'])
+  assert.deepEqual(f.siteChanges, [])
 })

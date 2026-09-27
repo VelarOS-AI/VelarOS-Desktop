@@ -13,7 +13,7 @@
 //  - **舞台可以不存在**：browser 空间未绑站点时舞台为空是**正常态**，不是错误态；这里的每
 //    条路径都要能在「没有 webContents」时安静返回（曾有过「未绑站点即报错刷屏」的回归）。
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { BrowserAutomationMode, BrowserElementSelection, BrowserNavigationHistoryRestore, BrowserPageNavigationAction, BrowserPageZoomOptions, BrowserScreenshotArtifact, BrowserSiteContext, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserElementSelection, BrowserNavigationHistoryRestore, BrowserPageNavigationAction, BrowserPageZoomOptions, BrowserScreenshotArtifact, BrowserSiteContext, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 import { Log, toNullable } from '@velaros-ai/core'
 
 import { useLatest, useMemoizedFn } from '@hooks/generic'
@@ -47,7 +47,6 @@ interface BrowserPageStageOptions {
   sessionId: string
   scopeId: string
   browserContext: Nullable<BrowserSiteContext>
-  browserAutomationMode: BrowserAutomationMode
   navigationHistory?: BrowserNavigationHistoryRestore
   onExit?: () => Promise<void> | void
   onScreenshotCaptured?: (
@@ -92,7 +91,6 @@ export function useBrowserPageStage({
   sessionId,
   scopeId,
   browserContext,
-  browserAutomationMode,
   navigationHistory,
   onExit,
   onScreenshotCaptured,
@@ -119,7 +117,6 @@ export function useBrowserPageStage({
   } = useBrowserPageStageLoadingDelays()
 
   const hasBrowserContext = !!browserContext
-  const isExternalBrowserAutomation = browserAutomationMode === 'external'
   const browserUrl = toNullable(browserContext?.url)
   const pageAddressUrl = resolveBrowserAddressUrl(pageState.url, browserUrl)
   const browserAddressUrl = resolveBrowserAddressUrl(browserUrl, pageState.url)
@@ -154,7 +151,6 @@ export function useBrowserPageStage({
     sessionId,
     scopeId,
     hasBrowserContext,
-    browserAutomationMode,
     browserUrl,
     webviewRef,
     viewportIntentRef: browserViewportIntentRef,
@@ -279,14 +275,6 @@ export function useBrowserPageStage({
     }
 
     setVisibleReadyNavigationUrl(null)
-    if (isExternalBrowserAutomation) {
-      requestAttachBrowserPageLatest.current({ showLoading: shouldShowBrowserLoadingMask() })
-      return () => {
-        clearAttachRetry()
-        void rendererIpc.browser.detachBrowserPage(sessionId, scopeId)
-      }
-    }
-
     requestAttachBrowserPageLatest.current({ showLoading: shouldShowBrowserLoadingMask() })
     const webview = webviewRef.current
     const handleWebviewAttach = (): void => {
@@ -335,7 +323,6 @@ export function useBrowserPageStage({
     clearAttachRetry,
     endWebviewLoadingLatest,
     hasBrowserContext,
-    isExternalBrowserAutomation,
     lastAttachKeyRef,
     markBrowserPagePresentationReady,
     pendingAttachKeyRef,

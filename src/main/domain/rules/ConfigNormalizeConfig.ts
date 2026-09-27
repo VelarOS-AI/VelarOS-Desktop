@@ -1,4 +1,4 @@
-import { BrowserAutomationModes, BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
+import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
 import {
   isArray,
   isBlank,
@@ -162,12 +162,8 @@ export function normalizeOpenRouterConfig(
  */
 export function normalizeBrowserConfig(input: PersistedBrowserConfigInput): DesktopBrowserConfig {
   const searchEngine = input?.searchEngine
-  const automationMode = input?.automationMode
   return {
     searchEngine: BrowserSearchEngineIds.find((id) => id === searchEngine) ?? DefaultBrowserConfig.searchEngine,
-    automationMode:
-      BrowserAutomationModes.find((mode) => mode === automationMode) ??
-      DefaultBrowserConfig.automationMode,
   }
 }
 

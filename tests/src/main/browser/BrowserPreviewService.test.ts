@@ -20,7 +20,6 @@ function fixture(t: TestContext) {
         if (!authenticated) throw new Error('revoked')
       },
     }),
-    automationMode: () => 'external',
     context: () => context,
     source: {
       async startPreviewFrameStream(sessionId, _context, _options, onEvent, abortSignal) {
@@ -248,13 +247,9 @@ test('interrupt waits for every subscriber when one cleanup fails', async (t) =>
   assert.deepEqual(f.calls.slice(2), ['stop:session', 'stop:other'])
 })
 
-test('availability distinguishes configuration failure from a page still opening', async (t) => {
+test('availability distinguishes a missing frame port from a page still opening', async (t) => {
   const f = fixture(t),
     client = f.client()
-  f.options.automationMode = () => 'embedded'
-  assert.equal(f.service.describe().reason, 'not-external-mode')
-  await assert.rejects(f.service.start(client.owner, request), { code: 'UNAVAILABLE' })
-  f.options.automationMode = () => 'external'
   f.options.context = () => null
   await assert.rejects(f.service.start(client.owner, request), { code: 'NOT_FOUND' })
   f.options.source = {}

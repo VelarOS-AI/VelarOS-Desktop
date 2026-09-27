@@ -1,7 +1,7 @@
 /** Desktop 持久化配置与设置 IPC 契约。 */
 
 import type { AppLocale } from './protocol'
-import type { BrowserAutomationMode, BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -50,13 +50,10 @@ export interface DesktopProjectConfig {
  * 永远不报错，加一个搜索引擎必然漏改其中一处。渲染层与主进程本来就已各自直接引浏览器包那份，
  * 唯一的重复源是本文件。
  */
-export type {
-  BrowserAutomationMode,
-  BrowserSearchEngineId,
-} from '@velaros-ai/velaros/browser/contracts'
+export type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
+/** 浏览器设置。用内置还是外部浏览器不是设置：浏览器工作区用内置的，别的工作区用外部的。 */
 export interface DesktopBrowserConfig {
   searchEngine: BrowserSearchEngineId
-  automationMode: BrowserAutomationMode
 }
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'

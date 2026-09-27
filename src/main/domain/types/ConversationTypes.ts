@@ -46,8 +46,14 @@ export interface ConversationControlOptions {
   dataDir: string
   workspace?: string
 }
-/** 浏览器会话这一轮交给模型的浏览器。 */
+/**
+ * 这一轮交给模型的浏览器用哪个：浏览器工作区用界面上的内置浏览器（`embedded`），
+ * 别的工作区用外部浏览器（`external`，优先接用户开着的 Chrome）。
+ */
+export type ConversationBrowserMode = 'embedded' | 'external'
+/** 这一轮交给模型的浏览器；每个会话都有，模式按工作区定。 */
 export interface ConversationBrowser {
+  mode: ConversationBrowserMode
   /** 绑好会话的空间端口，取消信号是这一次调用的；登录墙门控由执行会话自己包。 */
   port(signal: AbortSignal): BrowserSpacePort
   /** 每帧交给模型的当前页面条目，和宿主环境条目放在一起。 */

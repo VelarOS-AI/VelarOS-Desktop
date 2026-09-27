@@ -13,7 +13,6 @@ import type {
 
 export interface BrowserPreviewServiceOptions {
   createLease(): SessionLease
-  automationMode(): string
   context(sessionId: string): Nullable<BrowserSiteContext>
   source: Partial<
     Pick<ElectronBrowserRuntimeApi, 'startPreviewFrameStream' | 'stopPreviewFrameStream'>
@@ -46,13 +45,7 @@ export class BrowserPreviewService implements BrowserPreviewServiceApi {
         reason: 'no-frame-port',
         message: '当前宿主未装配浏览器取帧端口，画中画观察窗不可用。',
       }
-    if (this.options.automationMode() !== 'external')
-      return {
-        available: false,
-        reason: 'not-external-mode',
-        message: '观察窗需要外部浏览器模式，请在设置中切换浏览器自动化方式。',
-      }
-    return { available: true, reason: 'ok', message: '取帧可用（外部浏览器模式）。' }
+    return { available: true, reason: 'ok', message: '取帧可用。' }
   }
 
   public async start(
@@ -88,10 +81,7 @@ export class BrowserPreviewService implements BrowserPreviewServiceApi {
       const availability = this.describe()
       if (!availability.available)
         throw userFacingError('UNAVAILABLE', availability.message, {
-          key:
-            availability.reason === 'no-frame-port'
-              ? 'errors.browserPreview.noFramePort'
-              : 'errors.browserPreview.externalModeRequired',
+          key: 'errors.browserPreview.noFramePort',
         })
       const context = this.options.context(stream.sessionId)
       if (!context)

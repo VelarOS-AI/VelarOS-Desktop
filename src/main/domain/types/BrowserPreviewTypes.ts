@@ -2,7 +2,7 @@ import type { BrowserPagePreviewStreamEvent } from '@velaros-ai/velaros/browser'
 
 export interface BrowserPreviewAvailability {
   available: boolean
-  reason: 'ok' | 'no-frame-port' | 'not-external-mode'
+  reason: 'ok' | 'no-frame-port'
   message: string
 }
 

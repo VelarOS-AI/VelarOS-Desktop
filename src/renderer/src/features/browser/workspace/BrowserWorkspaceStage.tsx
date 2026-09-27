@@ -78,7 +78,6 @@ interface BrowserWorkspaceStageProps {
   onPageZoom?: (options: BrowserPageZoomOptions) => Promise<void> | void
   onViewportResize?: (viewport: BrowserViewportOptions) => Promise<unknown> | unknown
   presentationError?: LooseOptional<string>
-  renderWebview?: boolean
   toolbarSlot?: ReactNode
 }
 
@@ -103,7 +102,6 @@ export function BrowserWorkspaceStage({
   onPageZoom,
   onViewportResize,
   presentationError,
-  renderWebview = true,
   toolbarSlot,
 }: BrowserWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
@@ -315,12 +313,6 @@ export function BrowserWorkspaceStage({
   }, [timers])
 
   useEffect(() => {
-    if (!renderWebview) {
-      webviewRef.current = null
-    }
-  }, [renderWebview, webviewRef])
-
-  useEffect(() => {
     const viewport = viewportRef.current
     if (!viewport) return
 
@@ -366,7 +358,7 @@ export function BrowserWorkspaceStage({
 
   useEffect(() => {
     const webview = webviewRef.current
-    if (browserViewMode !== 'mobile' || !renderWebview || !webview?.insertCSS) return
+    if (browserViewMode !== 'mobile' || !webview?.insertCSS) return
 
     let disposed = false
     const insertedCssKeys = new Set<string>()
@@ -435,7 +427,7 @@ export function BrowserWorkspaceStage({
       }
       insertedCssKeys.clear()
     }
-  }, [browserViewMode, displayScale, hasPresentedPage, renderWebview, webviewPartition, webviewRef])
+  }, [browserViewMode, displayScale, hasPresentedPage, webviewPartition, webviewRef])
 
   useEffect(() => {
     if (!onPageZoom) return
@@ -484,20 +476,18 @@ export function BrowserWorkspaceStage({
           data-fit-viewport={fitViewportWidth}
           data-emulated-viewport={emulated}
         >
-          {renderWebview && (
-            <div className={styles.webviewFrame}>
-              <webview
-                key={webviewPartition}
-                ref={attachWebviewRef}
-                allowpopups
-                partition={webviewPartition}
-                src="about:blank"
-                className={styles.webview}
-                data-loading={showInitialLoading}
-                aria-busy={isPagePending}
-              />
-            </div>
-          )}
+          <div className={styles.webviewFrame}>
+            <webview
+              key={webviewPartition}
+              ref={attachWebviewRef}
+              allowpopups
+              partition={webviewPartition}
+              src="about:blank"
+              className={styles.webview}
+              data-loading={showInitialLoading}
+              aria-busy={isPagePending}
+            />
+          </div>
           {showInitialLoading && (
             <div
               className={styles.loadingOverlay}
@@ -589,7 +579,6 @@ export function BrowserWorkspaceStage({
           )}
           <div className={styles.fallback} aria-hidden="true" />
           {!!(
-            renderWebview &&
             hasPresentedPage &&
             !presentationError &&
             presentedViewport &&

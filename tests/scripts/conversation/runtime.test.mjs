@@ -927,10 +927,15 @@ test('a browser session drives its page through velaros:browser and sees the pag
       yield { type: 'finish', reason: 'stop' }
     },
     {
+      // 每个会话都有浏览器：浏览器工作区用内置的，别的用外部的（没进站点时每帧不提）
       browser: (request) =>
         request.space === 'browser'
-          ? { port: () => port, environment: () => ({ browser: 'https://example.com/「Example」' }) }
-          : undefined,
+          ? {
+              mode: 'embedded',
+              port: () => port,
+              environment: () => ({ browser: 'https://example.com/「Example」' }),
+            }
+          : { mode: 'external', port: () => port, environment: () => ({}) },
     }
   )
   const run = f.runtime
@@ -956,7 +961,7 @@ test('a browser session drives its page through velaros:browser and sees the pag
     JSON.stringify(calls)
   )
 
-  // 不是浏览器会话就不挂浏览器能力
+  // 不是浏览器会话用外部浏览器，没进站点时每帧不提浏览器
   const plain = f.runtime
     .resolve('plain')
     .submit({}, { ...request(undefined, '随便聊聊'), sessionId: 'plain' })

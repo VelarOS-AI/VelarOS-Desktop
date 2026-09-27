@@ -42,17 +42,16 @@ export function assembleBrowser(deps: {
     userScriptsPath: storagePathService.getBrowserUserScriptsPath(),
     searchEngine: () => deps.configService.browserConfig.searchEngine,
     backgroundPages: new BrowserBackgroundPages(),
+    externalBrowserProfilePath: storagePathService.getExternalBrowserProfilePath(),
   })
 }
 
-/** 画中画观察窗：只在外部浏览器模式下有画面；账号掉线时取帧租约失效，流随之停下。 */
+/** 画中画观察窗：账号掉线时取帧租约失效，流随之停下。 */
 export function assembleBrowserPreview(deps: {
   browser: Pick<BrowserServiceApi, 'getSite' | 'previewFrames'>
-  configService: Pick<ConfigServiceApi, 'browserConfig'>
 }): BrowserPreviewService {
   return new BrowserPreviewService({
     createLease: () => sessionAccess.createLease(),
-    automationMode: () => deps.configService.browserConfig.automationMode,
     context: (sessionId) => deps.browser.getSite(sessionId),
     source: deps.browser.previewFrames,
   })

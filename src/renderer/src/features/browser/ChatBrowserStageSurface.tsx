@@ -456,7 +456,6 @@ function ChatBrowserMainPane({
         viewport={stage.pageState.viewport}
         browserViewMode={stage.browserViewMode}
         presentationError={stage.presentationError}
-        renderWebview={browserSurface.browserAutomationMode === 'webview'}
         toolbarSlot={stageToolbarSlot}
         webviewPartition={browserSurface.webviewPartition}
         onNavigateAddress={browserSurface.openBrowserLink}

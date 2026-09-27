@@ -789,11 +789,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'Used for keyword input in the address bar. Failed Google searches fall back to Bing.',
     browserSearchEngineGoogleLabel: 'Google',
     browserSearchEngineBingLabel: 'Bing',
-    browserAutomationModeLabel: 'Browser host mode',
-    browserAutomationModeHint:
-      "Embedded webview is lighter. External browser uses a separate Chrome/Chromium window through CDP and shows Chrome's native automation notice.",
-    browserAutomationModeWebviewLabel: 'Embedded webview',
-    browserAutomationModeExternalLabel: 'External browser (CDP)',
     primaryColorLabel: 'Primary color',
     primaryColorHint: 'Choose any system UI accent color. The editor keeps its own color system.',
     productAnalyticsLabel: 'Help us improve VelarOS',
@@ -1037,8 +1032,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     },
     browserPreview: {
       noFramePort: 'Browser preview is unavailable in this host.',
-      externalModeRequired:
-        'Browser observation requires external browser automation. Change the browser mode in Settings.',
       sitePending: 'This browser session has not opened a site yet. Waiting for the page.',
     },
     assistance: {

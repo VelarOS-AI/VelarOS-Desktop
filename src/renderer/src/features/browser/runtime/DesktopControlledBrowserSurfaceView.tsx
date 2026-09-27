@@ -55,7 +55,6 @@ export function DesktopControlledBrowserSurfaceView({
       viewport={stage.pageState.viewport}
       browserViewMode={stage.browserViewMode}
       presentationError={stage.presentationError}
-      renderWebview={browserSurface.browserAutomationMode === 'webview'}
       toolbarSlot={toolbar}
       webviewPartition={browserSurface.webviewPartition}
       onNavigateAddress={browserSurface.openBrowserLink}

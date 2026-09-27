@@ -25,11 +25,13 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 ## 浏览器
 
 - 运行时一个进程一份（`bootstrap/assembly/browser.ts`），页面发起的权限请求经 `SessionPermissionService` 交给运行时，由模型或用户处理；一个网站有多个 Passkey 账号时弹对话框让用户选。
-- 站点上下文只在主进程内存里（`BrowserService`）：界面进站、模型 `open`、页面自己导航都改这里，改完经 `Browser_SiteChanged` 通知界面。应用重启后界面按持久化的最后地址重新进站，并把存下的前进后退历史随挂接交给运行时恢复；Electron 只在没加载过页面的 webContents 上恢复历史，所以占位 webview 挂上时不加载 `about:blank`（`WindowManager` 的 `will-attach-webview`）。外部浏览器模式每次用新的临时配置目录，不恢复历史。
+- 每个会话都挂浏览器，用哪种按工作区定，不是设置：浏览器工作区用界面上的内置浏览器（webview），别的工作区用外部浏览器。浏览器工作区常驻 `velaros:browser`，别的工作区不常驻、要用时 import。
+- 站点上下文只在主进程内存里（`BrowserService`）：界面进站、模型 `open`、页面自己导航都改这里，改完经 `Browser_SiteChanged` 通知界面。应用重启后界面按持久化的最后地址重新进站，并把存下的前进后退历史随挂接交给运行时恢复；Electron 只在没加载过页面的 webContents 上恢复历史，所以占位 webview 挂上时不加载 `about:blank`（`WindowManager` 的 `will-attach-webview`）。
+- 浏览器工作区的会话在跑、用户切到了别处：舞台卸载、webview 没了，运行时要页面时主进程开一个不显示的后台页面（`BrowserBackgroundPages`，同一个分区与沙箱）顶上，加载完站点再交给操作；界面挂回 webview、这一轮结束、离开站点或应用退出时关掉。用户切回来时页面在界面里重新加载。后台页面不算应用窗口（`listAppWindows`）。
 - 模型的空间端口按会话绑好，站点每次调用现读；登录墙门控一轮一份，命中时弹必须用户亲自裁决的确认卡；截图经 `attachImage` 交给模型。浏览器会话每帧的 `runtime.environment.browser` 是当前页面的地址、标题与待处理的弹窗、下载、权限请求。
 - 站点工作区按站点分格（`browser-sites/<站点>`，跨会话共用），截图、PDF、录屏、trace 都落在 Platform 定的 `artifacts/<类别>/` 下，制品面板按这几类列。用户脚本住在 `browser-sites/_user-scripts`，跨站点共用；模型建的一律先停用，页面就绪后注入命中的已启用脚本。
-- 外部浏览器模式由 Platform 自己找本机 Chrome 启动；界面只给起始地址，不给可执行文件与启动参数。
-- 画中画观察窗（`BrowserPreviewService`）从运行时经 CDP 持续取帧，只在外部浏览器模式下有画面；退出登录时停掉全部取帧流。velar-hooks 的 `preview` 回执里的 `frameSource` 说明此刻能不能出帧。
+- 外部浏览器：模型 `open` 时由 Platform 优先接用户开着、并在 `chrome://inspect/#remote-debugging` 允许了远程调试的 Chrome，没有就拉起 VelarOS 自己的 Chrome（用户数据目录 `external-browser-profile`，登录状态留着）；每个会话一个标签页。站点只给模型用，不通知界面、不算会话的工作区；用户把 Chrome 关了，下一次操作在原来的站点上重开。
+- 画中画观察窗（`BrowserPreviewService`）从运行时持续取帧；退出登录时停掉全部取帧流。velar-hooks 的 `preview` 回执里的 `frameSource` 说明此刻能不能出帧。
 
 ## 已下线
 

@@ -23,9 +23,6 @@ class BrowserIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Browser_AttachPage, (event, request) =>
       browser.attachPage(withResolvedDesktopSession(event, request))
     )
-    this.handleResult(IpcChannel.Browser_LaunchExternalPage, (event, request) =>
-      browser.launchExternalPage(withResolvedDesktopSession(event, request))
-    )
     this.handleResult(IpcChannel.Browser_DetachPage, (event, request) =>
       browser.detachPage(withResolvedDesktopSession(event, request))
     )

@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { DefaultBrowserAutomationMode, DefaultBrowserSearchEngine } from '@velaros-ai/velaros/browser/contracts'
+import { DefaultBrowserSearchEngine } from '@velaros-ai/velaros/browser/contracts'
 
 import { AuxiliaryModelTaskIds } from '../../../../packages/ipc/src/desktopConfigContracts'
 
@@ -95,28 +95,25 @@ void describe('浏览器配置单源', () => {
   void test('缺省落浏览器包导出的出厂值', () => {
     const normalized = normalize({})
 
-    assert.deepEqual(normalized.browser, {
-      searchEngine: DefaultBrowserSearchEngine,
-      automationMode: DefaultBrowserAutomationMode,
-    })
+    assert.deepEqual(normalized.browser, { searchEngine: DefaultBrowserSearchEngine })
   })
 
-  void test('合法值原样保留（不被归一化打回默认）', () => {
-    const normalized = normalize({ browser: { searchEngine: 'bing', automationMode: 'external' } })
+  void test('合法值原样保留（不被归一化打回默认）；旧配置里的浏览器承载模式丢掉', () => {
+    const normalized = normalize({
+      // 用内置还是外部浏览器已经不是设置（按工作区定），旧配置文件里还留着这一项。
+      browser: { searchEngine: 'bing', automationMode: 'external' } as never,
+    })
 
-    assert.deepEqual(normalized.browser, { searchEngine: 'bing', automationMode: 'external' })
+    assert.deepEqual(normalized.browser, { searchEngine: 'bing' })
   })
 
   void test('认不出的值回落默认，不拒绝整份配置', () => {
     const normalized = normalize({
       // 持久层 schema 会先把非法枚举吃掉，这里模拟绕过 schema 的直接输入。
-      browser: { searchEngine: 'duckduckgo', automationMode: 'cdp' } as never,
+      browser: { searchEngine: 'duckduckgo' } as never,
     })
 
-    assert.deepEqual(normalized.browser, {
-      searchEngine: DefaultBrowserSearchEngine,
-      automationMode: DefaultBrowserAutomationMode,
-    })
+    assert.deepEqual(normalized.browser, { searchEngine: DefaultBrowserSearchEngine })
   })
 })
 

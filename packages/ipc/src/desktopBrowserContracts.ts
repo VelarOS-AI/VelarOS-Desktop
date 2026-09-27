@@ -70,11 +70,6 @@ export interface DesktopBrowserPagePresentationRequest extends DesktopBrowserPag
   navigationHistory?: BrowserNavigationHistoryRestore
 }
 
-/** 外部浏览器由 Platform 自己找本机 Chrome 启动；界面只给起始地址，不给可执行文件与启动参数。 */
-export interface DesktopBrowserPageLaunchRequest extends DesktopBrowserPageRuntimeRequest {
-  url?: string
-}
-
 export interface DesktopBrowserPageNavigationRequest
   extends DesktopBrowserPageRuntimeRequest, BrowserPageNavigationOptions {}
 

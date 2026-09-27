@@ -17,7 +17,7 @@
 // **attach 只做附着，不做导航**：URL 由用户/工具驱动，附着方向单向。让 attach 去"顺便纠正
 // URL"正是当初振荡的起点。
 import { type MutableRefObject, type RefObject, useCallback, useRef } from 'react'
-import type { BrowserAutomationMode, BrowserNavigationHistoryRestore, BrowserPageWindowState, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import type { BrowserNavigationHistoryRestore, BrowserPageWindowState, BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 import { isPositiveNumber, isPresent, Log, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
@@ -43,7 +43,6 @@ interface UseBrowserPageStageAttachmentOptions {
   sessionId: string
   scopeId: string
   hasBrowserContext: boolean
-  browserAutomationMode: BrowserAutomationMode
   browserUrl: Nullable<string>
   webviewRef: RefObject<Nullable<BrowserWebviewElement>>
   viewportIntentRef: MutableRefObject<Nullable<BrowserViewportOptions>>
@@ -67,7 +66,6 @@ export function useBrowserPageStageAttachment({
   sessionId,
   scopeId,
   hasBrowserContext,
-  browserAutomationMode,
   browserUrl,
   webviewRef,
   viewportIntentRef,
@@ -125,36 +123,6 @@ export function useBrowserPageStageAttachment({
     const requestedBrowserUrl = browserUrlLatest.current
 
     if (!hasBrowserContext) return true
-
-    if (browserAutomationMode === 'external') {
-      const launchUrl = browserUrlLatest.current?.trim() || undefined
-      const attachedState = Result.unwrap(
-        await rendererIpc.browser.launchExternalBrowserPage(targetSessionId, targetScopeId, {
-          url: launchUrl,
-        })
-      )
-
-      if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
-        return true
-      if (!isCurrentBrowserPresentationTarget(requestedBrowserUrl, browserUrlLatest.current))
-        return true
-
-      const state = await restoreViewportIntent(attachedState)
-      if (sessionIdRef.current !== targetSessionId || scopeIdRef.current !== targetScopeId)
-        return true
-      if (!isCurrentBrowserPresentationTarget(requestedBrowserUrl, browserUrlLatest.current))
-        return true
-
-      setPageState({
-        canGoBack: state.canGoBack,
-        canGoForward: state.canGoForward,
-        url: state.url,
-        title: state.title,
-        viewport: state.viewport,
-      })
-      setPresentationError(null)
-      return true
-    }
 
     let webContentsId: number | undefined
     try {
@@ -219,7 +187,6 @@ export function useBrowserPageStageAttachment({
 
     return true
   }, [
-    browserAutomationMode,
     browserUrlLatest,
     hasBrowserContext,
     navigationHistoryLatest,

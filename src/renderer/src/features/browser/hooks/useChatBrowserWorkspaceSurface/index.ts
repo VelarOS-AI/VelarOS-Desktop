@@ -9,7 +9,6 @@
 
 import { useMemo } from 'react'
 
-import { useAppConfig } from '@hooks/app/provider/AppConfigProvider'
 import { useMemoizedFn } from '@hooks/generic'
 
 import { createChatSessionWebviewPartition } from '../../browserSessionPartition.utils'
@@ -36,9 +35,6 @@ export function useChatBrowserWorkspaceSurface({
   sessionId,
   onScreenshotCaptured,
 }: UseChatBrowserWorkspaceSurfaceOptions): ChatBrowserWorkspaceSurfaceModel {
-  const {
-    browser: { config: browserConfig },
-  } = useAppConfig()
   // member=session：会话即工作区，浏览器表面的 scope key 就是 sessionId（不再有第二级分区）。
   const browserSurfaceScopeId = sessionId
   const browserSiteUrls = useMemo(
@@ -57,7 +53,6 @@ export function useChatBrowserWorkspaceSurface({
     sessionId,
     scopeId: browserSurfaceScopeId,
     browserContext,
-    browserAutomationMode: browserConfig.automationMode,
     navigationHistory: browserNavigationHistory,
     onExit: leaveBrowserSite,
     onScreenshotCaptured,
@@ -76,7 +71,6 @@ export function useChatBrowserWorkspaceSurface({
 
   return {
     browserContext,
-    browserAutomationMode: browserConfig.automationMode,
     browserSiteUrls,
     isBrowserLayoutActive: !!browserContext,
     openBrowserHome,

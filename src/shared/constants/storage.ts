@@ -29,6 +29,11 @@ export const StoragePaths = {
    */
   BROWSER_USER_SCRIPTS_DIR: '_user-scripts',
   /**
+   * 外部浏览器的用户数据目录：用户没开着允许远程调试的 Chrome 时，VelarOS 自己拉起的那个 Chrome 用它，
+   * 登录状态跨会话、跨重启都留着；几个会话同时用时共用这一个 Chrome，各开各的标签页。
+   */
+  EXTERNAL_BROWSER_PROFILE_DIR: 'external-browser-profile',
+  /**
    * 长期记忆库：一个作用域一个子目录，一条记忆一个 Markdown 文件，人可读、可手改。
    * 旧版记忆住在 `memory/`（`MEMORY.md` 加 `entries/`），留在原处、不迁移，所以新库另起一个目录。
    */
