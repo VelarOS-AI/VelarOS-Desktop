@@ -24,11 +24,16 @@ const LoadBackstopMs = 45_000
 const RedirectSettleMs = 8_000
 /** Chromium 的「导航被取消」：客户端跳转常见，页面其实在往下走。 */
 const ErrAborted = -3
+/** 主框架拒跑脚本时 Electron 交回的拒绝原因（就是这个字符串）：页面禁了脚本——响应头的 CSP 带 sandbox，又没给 allow-scripts。 */
+const ScriptNotRun = 'Script not run'
+/** 接调试器用的 DevTools 协议版本。 */
+const DevToolsProtocolVersion = '1.3'
 
 /**
  * `velaros:web` 的无头页面：不显示的窗口，独立分区——不带用户在内置浏览器里的登录，也不往里留浏览痕迹；
  * 权限请求一律拒绝，弹窗一律不开，静音。同时最多开 MaxOpenPages 个，多的排队；关页面就是释放。
  * 不算应用窗口（打 `browser-background` 标，见 `listAppWindows`）。搜索引擎的跳转链接在同一个分区里问一跳拿真实地址。
+ * 页面禁了脚本时，读页面的那段脚本改经 DevTools 协议跑（见 `evaluateInPage`）。
  */
 export class WebSearchPages implements Pick<WebSpacePort, 'openPage' | 'resolveRedirect'> {
   private open = 0
@@ -109,9 +114,7 @@ export class WebSearchPages implements Pick<WebSpacePort, 'openPage' | 'resolveR
     window.on('closed', close)
     return {
       load: (url, signal) => loadPage(contents, url, signal),
-      // 主框架上当场跑：webContents.executeJavaScript 要等整页加载完才执行，结果一出现就读就做不到了
-      evaluate: <T>(expression: string) =>
-        contents.mainFrame.executeJavaScript(expression, true) as Promise<T>,
+      evaluate: <T>(expression: string) => evaluateInPage<T>(contents, expression),
       url: () => (contents.isDestroyed() ? '' : contents.getURL()),
       // 页面加载完又自己跳走也算还在加载：读到的得是最后落下的那一页
       loading: () => !contents.isDestroyed() && contents.isLoadingMainFrame(),
@@ -202,6 +205,44 @@ async function loadPage(contents: WebContents, url: string, signal: AbortSignal)
     stop()
     timers.dispose()
   }
+}
+
+/**
+ * 在页面里当场跑一段表达式。先在主框架上跑：webContents.executeJavaScript 要等整页加载完才执行，结果一出现就读就做不到了。
+ * 页面禁了脚本（响应头 CSP 带 sandbox，比如 raw.githubusercontent.com 上的文件）时主框架拒跑，改经 DevTools 协议在同一页里求值：
+ * 页面自己的脚本照样不跑，跑的只是 `velaros:web` 读页面的这一段。
+ */
+async function evaluateInPage<T>(contents: WebContents, expression: string): Promise<T> {
+  try {
+    return (await contents.mainFrame.executeJavaScript(expression, true)) as T
+  } catch (error) {
+    if (error !== ScriptNotRun) throw error
+    return evaluateThroughDevTools<T>(contents, expression)
+  }
+}
+
+/** DevTools 协议 `Runtime.evaluate` 的回包里用得上的部分：按值交回的结果，或者脚本抛了没接住的异常。 */
+interface DevToolsEvaluation {
+  result?: { value?: unknown }
+  exceptionDetails?: { text: string; exception?: { description?: string } }
+}
+
+/**
+ * 经 DevTools 协议在主框架的页面环境里求值：和主框架上跑的一样按值交回、等 promise 落定、算用户手势；
+ * 脚本抛了没接住的异常就抛 EXECUTION_FAILED，带上异常的原话。调试器头一回用时接上，关页面时随窗口一起断开。
+ */
+async function evaluateThroughDevTools<T>(contents: WebContents, expression: string): Promise<T> {
+  if (!contents.debugger.isAttached()) contents.debugger.attach(DevToolsProtocolVersion)
+  const evaluation = (await contents.debugger.sendCommand('Runtime.evaluate', {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+    userGesture: true,
+  })) as DevToolsEvaluation
+  const failure = evaluation.exceptionDetails
+  if (failure)
+    throw new AppError('EXECUTION_FAILED', failure.exception?.description ?? failure.text)
+  return evaluation.result?.value as T
 }
 
 /** loadURL 的失败带 Chromium 的错误码（负数）；读不出来是 null。 */
