@@ -28,6 +28,13 @@ for (const baseConfigPath of ['tsconfig.node.json', 'tsconfig.web.json']) {
   assert.equal(config.include, undefined, `${baseConfigPath} 不得重建整仓 include`)
 }
 
+// 编辑器按根 tsconfig 的 references 找文件归属：必须正好是这些分区，否则 IDE 用默认选项检查，满屏假报错。
+assert.deepEqual(
+  (readJson('tsconfig.json').references ?? []).map((reference) => reference.path),
+  TypecheckPartitions.map((partition) => `./${partition.config}`),
+  '根 tsconfig.json 的 references 必须与类型检查分区一一对应'
+)
+
 const names = new Set()
 const buildInfoPaths = new Set()
 for (const partition of TypecheckPartitions) {

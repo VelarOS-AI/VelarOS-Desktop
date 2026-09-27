@@ -24,5 +24,13 @@
     }
   },
   "files": [],
-  "references": [{ "path": "./tsconfig.node.json" }, { "path": "./tsconfig.web.json" }]
+  // 编辑器（tsserver）靠这里的 references 找一个文件归哪份配置：直接引用类型检查的分区
+  // （scripts/typecheck/partitions.mjs），编辑器与 bun run typecheck 用同一套选项与文件归属。
+  // tsconfig.node.json / tsconfig.web.json 只是分区的选项基底，不含文件，引用它们编辑器就只能按默认选项猜。
+  "references": [
+    { "path": "./tsconfig/typecheck/node.json" },
+    { "path": "./tsconfig/typecheck/node-tests.json" },
+    { "path": "./tsconfig/typecheck/web.json" },
+    { "path": "./tsconfig/typecheck/web-tests.json" }
+  ]
 }
