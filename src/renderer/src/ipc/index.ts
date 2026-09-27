@@ -151,6 +151,9 @@ export const rendererIpc = {
         request,
       }),
     onBrowserViewportChanged: (listener) => onIpc(IpcChannel.Browser_ViewportChanged, listener),
+    onBrowserPageCaptureFreeze: (listener) => onIpc(IpcChannel.Browser_PageCaptureFreeze, listener),
+    confirmBrowserPageCaptureFrozen: (freezeId) =>
+      invokeIpc(IpcChannel.Browser_PageCaptureFrozen, { freezeId }),
     enterBrowserSite: (sessionId, url) =>
       invokeIpc(IpcChannel.Browser_EnterSite, { sessionId, url }),
     leaveBrowserSite: (sessionId) => invokeIpc(IpcChannel.Browser_LeaveSite, { sessionId }),

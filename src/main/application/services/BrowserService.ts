@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { basename, relative, sep } from 'node:path'
 
 import {
   type BrowserWorkspaceArtifactsOverview,
+  type DesktopBrowserPageCaptureFreezeEvent,
   type DesktopBrowserPageNavigationRequest,
   type DesktopBrowserPagePresentationRequest,
   type DesktopBrowserPageRuntimeRequest,
@@ -25,6 +27,7 @@ import {
   BrowserFileLimits,
   type BrowserNavigationHistoryRestore,
   type BrowserPageNavigationResult,
+  type BrowserPagePreviewFrame,
   type BrowserPageWindowState,
   type BrowserScreenshotArtifact,
   type BrowserSearchEngineId,
@@ -63,6 +66,7 @@ export type BrowserRuntimeCallbacks = Required<
     | 'onSessionViewportChange'
     | 'onSessionClosed'
     | 'provideBackgroundPage'
+    | 'onPageCaptureFreeze'
   >
 >
 
@@ -99,6 +103,7 @@ type SiteChangedListener = (
   navigationHistory?: BrowserNavigationHistoryRestore
 ) => void
 type ViewportChangedListener = (sessionId: string, viewport: BrowserViewportOptions) => void
+type PageCaptureFreezeListener = (event: DesktopBrowserPageCaptureFreezeEvent) => void
 
 /**
  * 浏览器：每个会话进的站点、界面上的受控页面，以及交给模型的浏览器能力。
@@ -155,6 +160,13 @@ export interface BrowserServiceApi {
   /** 订阅受控页面的视口变化（模型或主进程改的）；返回退订函数。 */
   onViewportChanged(listener: ViewportChangedListener): () => void
   /**
+   * 订阅截图定格：截图要临时改动页面画面（画元素编号、按一屏切块重画）时，请界面盖上此刻这一屏（frame），
+   * 截完拿掉（frame 为 null）。界面盖好要回执 confirmPageCaptureFrozen，截图才开始。返回退订函数。
+   */
+  onPageCaptureFreeze(listener: PageCaptureFreezeListener): () => void
+  /** 界面盖好了这一次的定格图：在等它的截图开始截。 */
+  confirmPageCaptureFrozen(freezeId: string): void
+  /**
    * 订阅后台页面开关：浏览器工作区的会话在跑、界面切走了，运行要用网页时开；界面挂回 webview、这一轮结束、
    * 离开站点或应用退出时关。返回退订函数。
    */
@@ -170,6 +182,12 @@ export class BrowserService implements BrowserServiceApi {
   private readonly sites = new Map<string, BrowserSiteContext>()
   private readonly siteListeners = new Set<SiteChangedListener>()
   private readonly viewportListeners = new Set<ViewportChangedListener>()
+  private readonly captureFreezeListeners = new Set<PageCaptureFreezeListener>()
+  /** 在等界面盖好定格图的截图：freezeId → 会话与放行函数。 */
+  private readonly pendingCaptureFreezes = new Map<
+    string,
+    { sessionId: string; proceed: () => void }
+  >()
   /** 这一轮运行正拿着浏览器的会话：只给它们开后台页面。 */
   private readonly runningSessions = new Set<string>()
   /** 用外部浏览器的会话（非浏览器工作区）：站点不通知界面，也不开后台页面。 */
@@ -190,6 +208,8 @@ export class BrowserService implements BrowserServiceApi {
       },
       onSessionViewportChange: (sessionId, viewport) =>
         this.notify(this.viewportListeners, (listener) => listener(sessionId, viewport)),
+      // 截图要临时改动页面画面：界面盖上定格图、回执了才截，截完请它拿掉。
+      onPageCaptureFreeze: (sessionId, frame) => this.freezePageForCapture(sessionId, frame),
       onSessionClosed: (sessionId) => {
         options.backgroundPages.close(sessionId)
         this.clearSite(sessionId)
@@ -384,6 +404,18 @@ export class BrowserService implements BrowserServiceApi {
     return () => this.viewportListeners.delete(listener)
   }
 
+  public onPageCaptureFreeze(listener: PageCaptureFreezeListener): () => void {
+    this.captureFreezeListeners.add(listener)
+    return () => this.captureFreezeListeners.delete(listener)
+  }
+
+  public confirmPageCaptureFrozen(freezeId: string): void {
+    const pending = this.pendingCaptureFreezes.get(freezeId)
+    if (!pending) return
+    this.pendingCaptureFreezes.delete(freezeId)
+    pending.proceed()
+  }
+
   public onBackgroundPageChanged(listener: BackgroundPageListener): () => void {
     return this.options.backgroundPages.onChanged(listener)
   }
@@ -391,6 +423,8 @@ export class BrowserService implements BrowserServiceApi {
   public close(): void {
     this.siteListeners.clear()
     this.viewportListeners.clear()
+    this.captureFreezeListeners.clear()
+    this.settleCaptureFreezes(() => true)
     this.sites.clear()
     this.runningSessions.clear()
     this.runtime.dispose()
@@ -572,6 +606,37 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   /** 逐个通知；一个监听者出错不影响别的，也不影响浏览器本身。 */
+  /**
+   * 请界面盖上（frame）或拿掉（null）会话页面的定格图。盖上时等界面回执才结算；没有界面在听就不等。
+   * 拿掉时，这个会话还在等回执的定格一并放行：界面没来得及盖上，截图也不再等它。
+   */
+  private freezePageForCapture(
+    sessionId: string,
+    frame: Nullable<BrowserPagePreviewFrame>
+  ): Promise<void> {
+    if (!frame) this.settleCaptureFreezes((pending) => pending.sessionId === sessionId)
+    const event = { sessionId, freezeId: randomUUID(), frame }
+    if (!frame || this.captureFreezeListeners.size === 0) {
+      this.notify(this.captureFreezeListeners, (listener) => listener(event))
+      return Promise.resolve()
+    }
+    return new Promise((proceed) => {
+      this.pendingCaptureFreezes.set(event.freezeId, { sessionId, proceed })
+      this.notify(this.captureFreezeListeners, (listener) => listener(event))
+    })
+  }
+
+  /** 放行在等界面回执的定格（按条件挑）。 */
+  private settleCaptureFreezes(
+    matches: (pending: { sessionId: string; proceed: () => void }) => boolean
+  ): void {
+    for (const [freezeId, pending] of this.pendingCaptureFreezes) {
+      if (!matches(pending)) continue
+      this.pendingCaptureFreezes.delete(freezeId)
+      pending.proceed()
+    }
+  }
+
   private notify<T>(listeners: ReadonlySet<T>, deliver: (listener: T) => void): void {
     for (const listener of listeners) {
       try {

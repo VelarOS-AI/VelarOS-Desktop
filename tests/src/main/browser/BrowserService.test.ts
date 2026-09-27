@@ -8,12 +8,14 @@ import {
   type BrowserRuntimeCallbacks,
   BrowserService,
 } from '@main/application/services/BrowserService'
+import type { DesktopBrowserPageCaptureFreezeEvent } from '@velaros/ipc'
 import type { WebContents } from 'electron'
 
 import { AppError } from '@velaros-ai/core/error'
 import type { ElectronBrowserRuntimeApi } from '@velaros-ai/velaros/browser'
 import type {
   BrowserNavigationHistoryRestore,
+  BrowserPagePreviewFrame,
   BrowserTurnContextSnapshot,
   BrowserUserScriptLastRun,
 } from '@velaros-ai/velaros/browser/contracts'
@@ -87,6 +89,58 @@ async function fixture(t: TestContext) {
   const called = (method: RuntimeMethod) => calls.filter((call) => call.method === method)
   return { root, service, callbacks: () => callbacks, calls, called, answers, siteChanges, pages }
 }
+
+const FrozenFrame: BrowserPagePreviewFrame = {
+  dataUrl: 'data:image/jpeg;base64,AAAA',
+  width: 2880,
+  height: 1800,
+  url: 'https://example.com/',
+  title: null,
+  capturedAt: 1,
+}
+
+void test('a capture that moves the page on screen starts once the interface has covered it, and the release takes the cover off', async (t) => {
+  const f = await fixture(t)
+  const events: DesktopBrowserPageCaptureFreezeEvent[] = []
+  f.service.onPageCaptureFreeze((event) => events.push(event))
+  const freeze = (frame: Nullable<BrowserPagePreviewFrame>) =>
+    Promise.resolve(f.callbacks().onPageCaptureFreeze('s1', frame))
+
+  let covered = false
+  const freezing = freeze(FrozenFrame).then(() => {
+    covered = true
+  })
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(covered, false, '界面还没回执，截图不开始')
+  assert.equal(events.length, 1)
+  assert.equal(events[0]?.sessionId, 's1')
+  assert.equal(events[0]?.frame, FrozenFrame)
+
+  f.service.confirmPageCaptureFrozen('another-freeze')
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(covered, false, '别的定格的回执不算')
+  f.service.confirmPageCaptureFrozen(events[0]!.freezeId)
+  await freezing
+  assert.equal(covered, true)
+
+  await freeze(null)
+  assert.equal(events.length, 2)
+  assert.equal(events[1]?.frame, null)
+})
+
+void test('a freeze the interface never confirms is let through by its release; with nobody listening there is no wait', async (t) => {
+  const f = await fixture(t)
+  const freeze = (frame: Nullable<BrowserPagePreviewFrame>) =>
+    Promise.resolve(f.callbacks().onPageCaptureFreeze('s1', frame))
+
+  await freeze(FrozenFrame)
+
+  const unsubscribe = f.service.onPageCaptureFreeze(() => undefined)
+  const stuck = freeze(FrozenFrame)
+  await freeze(null)
+  await stuck
+  unsubscribe()
+})
 
 async function waitFor(check: () => boolean | Promise<boolean>): Promise<void> {
   const deadline = Date.now() + 2_000

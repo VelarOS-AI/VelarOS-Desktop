@@ -67,6 +67,8 @@ import type {
   CloudFeedbackSubmission,
   CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
+  DesktopBrowserPageCaptureFreezeEvent,
+  DesktopBrowserPageCaptureFrozenRequest,
   DesktopBrowserPageNavigationRequest,
   DesktopBrowserPagePresentationRequest,
   DesktopBrowserPageRuntimeRequest,
@@ -457,6 +459,10 @@ export type IpcRequestContracts = {
     DesktopBrowserScreenshotRequest,
     Result<BrowserScreenshotArtifact>
   >
+  [IpcChannel.Browser_PageCaptureFrozen]: IpcRequestContract<
+    DesktopBrowserPageCaptureFrozenRequest,
+    Result<void>
+  >
   [IpcChannel.Browser_LeaveSite]: IpcRequestContract<
     DesktopSessionRequest,
     Result<DesktopSpaceOverview>
@@ -562,6 +568,7 @@ export type IpcEventContracts = {
   [IpcChannel.Chat_WorkingNotesChanged]: IpcEventContract<{ sessionId: string }>
   [IpcChannel.Browser_SiteChanged]: IpcEventContract<DesktopBrowserSiteChangedEvent>
   [IpcChannel.Browser_ViewportChanged]: IpcEventContract<DesktopBrowserViewportChangedEvent>
+  [IpcChannel.Browser_PageCaptureFreeze]: IpcEventContract<DesktopBrowserPageCaptureFreezeEvent>
   [IpcChannel.Project_RootsChanged]: IpcEventContract<DesktopProjectRootsChangedEvent>
   [IpcChannel.Project_FilesChanged]: IpcEventContract<DesktopProjectFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>

@@ -4,6 +4,7 @@ import type {
   BrowserCaptureScreenshotOptions,
   BrowserNavigationHistoryRestore,
   BrowserPageNavigationOptions,
+  BrowserPagePreviewFrame,
   BrowserSiteContext,
   BrowserUserScriptManageRequest,
   BrowserViewportOptions,
@@ -48,6 +49,22 @@ export interface DesktopBrowserViewportChangedEvent {
   sessionId: string
   viewport: BrowserViewportOptions
   changedAt: number
+}
+
+/**
+ * 截图要临时改动页面画面（画元素编号、区域与整页按一屏切块重画）时，主进程请可见浏览器工作区用定格图盖住页面：
+ * frame 是截之前的这一屏，界面盖好后带着 freezeId 回执；frame 为 null 是截完了、拿掉定格图。
+ */
+export interface DesktopBrowserPageCaptureFreezeEvent {
+  sessionId: string
+  /** 这一次定格；界面盖好后带着它回执 `Browser_PageCaptureFrozen`。 */
+  freezeId: string
+  frame: Nullable<BrowserPagePreviewFrame>
+}
+
+/** 界面已经把定格图盖在页面上了。 */
+export interface DesktopBrowserPageCaptureFrozenRequest {
+  freezeId: string
 }
 
 export interface DesktopBrowserPageRuntimeRequest extends DesktopSessionRequest {

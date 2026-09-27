@@ -33,6 +33,16 @@ export interface BrowserScreenshotShutter {
 }
 
 /**
+ * 截图期间盖在页面上的定格图：截整页、截区域、画元素编号时页面会一块块重画、闪编号，主进程先给截之前那一屏，
+ * 界面盖好后回执 freezeId，截完主进程再叫拿掉。
+ */
+export interface BrowserPageCaptureFreeze {
+  freezeId: string
+  /** 截之前那一屏（JPEG data URL）。 */
+  dataUrl: string
+}
+
+/**
  * `<webview>` 元素上我们真正调用的那几格。全部可选是因为占位/未就绪的元素上这些方法还不存在，
  * 不是因为「可能没有」——Electron 的 webview 标签本身都有。
  */

@@ -37,6 +37,9 @@ class BrowserIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Browser_CapturePageScreenshot, (event, request) =>
       browser.captureScreenshot(normalizeDesktopBrowserScreenshotRequest(event, request))
     )
+    this.handleResult(IpcChannel.Browser_PageCaptureFrozen, (_event, request) =>
+      browser.confirmPageCaptureFrozen(request.freezeId)
+    )
     this.handleResult(IpcChannel.Browser_EnterSite, (event, request) => {
       const { sessionId, url } = withResolvedDesktopSession(event, request)
       browser.enterSite(sessionId, url)
@@ -67,6 +70,12 @@ class BrowserIpc extends IpcEndpoint implements IpcAdapter {
           overview: roots.getOverview(sessionId),
           navigationHistory,
         })
+      )
+    )
+    // 截图要临时改动页面画面：请显示这个会话页面的界面盖上（或拿掉）定格图。
+    this.onRelease(
+      browser.onPageCaptureFreeze((event) =>
+        typedIpc.renderer.broadcast(IpcChannel.Browser_PageCaptureFreeze, event)
       )
     )
     this.onRelease(

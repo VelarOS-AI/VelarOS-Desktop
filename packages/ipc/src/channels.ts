@@ -144,6 +144,8 @@ export enum IpcChannel {
   Browser_EnterSite = 'browser:enter-site',
   Browser_SiteChanged = 'browser:site-changed',
   Browser_ViewportChanged = 'browser:viewport-changed',
+  Browser_PageCaptureFreeze = 'browser:page-capture-freeze',
+  Browser_PageCaptureFrozen = 'browser:page-capture-frozen',
   Project_RootsChanged = 'project:roots-changed',
   Project_FilesChanged = 'project:files-changed',
   Browser_CapturePageScreenshot = 'browser:capture-page-screenshot',

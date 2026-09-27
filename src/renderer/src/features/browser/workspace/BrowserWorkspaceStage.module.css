@@ -571,6 +571,12 @@
   pointer-events: none;
 }
 
+/* 截图期间盖在页面上的定格图：和 webview 一样大、压在它上面，不接鼠标。 */
+.captureFreeze {
+  @apply pointer-events-none absolute inset-0 h-full w-full select-none;
+  z-index: 2;
+}
+
 .navigationProgress {
   position: absolute;
   top: 0;

@@ -58,6 +58,8 @@ export function DesktopControlledBrowserSurfaceView({
       presentationError={stage.presentationError}
       screenshotShutter={stage.screenshotShutter}
       onScreenshotShutterDone={stage.dismissScreenshotShutter}
+      captureFreeze={stage.captureFreeze}
+      onCaptureFreezeShown={stage.confirmCaptureFreeze}
       toolbarSlot={toolbar}
       webviewPartition={browserSurface.webviewPartition}
       onNavigateAddress={browserSurface.openBrowserLink}

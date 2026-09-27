@@ -30,6 +30,7 @@ import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import {
+  type BrowserPageCaptureFreeze,
   type BrowserPageDisplayState,
   type BrowserScreenshotShutter,
   type BrowserViewMode,
@@ -76,6 +77,10 @@ export interface BrowserPageStageController {
   pageState: BrowserPageDisplayState
   browserViewMode: Nullable<BrowserViewMode>
   screenshotShutter: Nullable<BrowserScreenshotShutter>
+  /** 截图期间盖在页面上的定格图；没在截是 null。 */
+  captureFreeze: Nullable<BrowserPageCaptureFreeze>
+  /** 定格图画出来了：告诉主进程可以开始截。 */
+  confirmCaptureFreeze: (freezeId: string) => void
   navigate: (action: BrowserPageNavigationAction, url?: string) => Promise<void>
   captureScreenshot: () => Promise<void>
   dismissScreenshotShutter: (id: number) => void
@@ -108,6 +113,7 @@ export function useBrowserPageStage({
   const browserViewModeViewportRef = useRef<Nullable<BrowserViewportOptions>>(null)
   const browserViewportIntentRef = useRef<Nullable<BrowserViewportOptions>>(null)
   const [visibleReadyNavigationUrl, setVisibleReadyNavigationUrl] = useState<Nullable<string>>(null)
+  const [captureFreeze, setCaptureFreeze] = useState<Nullable<BrowserPageCaptureFreeze>>(null)
 
   const {
     isPagePresenting,
@@ -368,10 +374,27 @@ export function useBrowserPageStage({
     [scopeId]
   )
 
+  // 主进程截会改动页面画面的图（整页、区域、画编号）时，先把截之前那一屏交过来盖住页面，截完再叫拿掉。
+  useEffect(
+    () =>
+      rendererIpc.browser.onBrowserPageCaptureFreeze((event) => {
+        if (event.sessionId !== scopeId) return
+        setCaptureFreeze(
+          event.frame ? { freezeId: event.freezeId, dataUrl: event.frame.dataUrl } : null
+        )
+      }),
+    [scopeId]
+  )
+
+  const confirmCaptureFreeze = useMemoizedFn((freezeId: string): void => {
+    void rendererIpc.browser.confirmBrowserPageCaptureFrozen(freezeId)
+  })
+
   useLayoutEffect(() => {
     browserViewportIntentRef.current = null
     browserViewModeViewportRef.current = null
     setBrowserViewModeState(null)
+    setCaptureFreeze(null)
   }, [scopeId])
 
   return {
@@ -394,6 +417,8 @@ export function useBrowserPageStage({
     pageState,
     browserViewMode,
     screenshotShutter: pageActions.screenshotShutter,
+    captureFreeze,
+    confirmCaptureFreeze,
     navigate: pageActions.navigate,
     captureScreenshot: pageActions.captureScreenshot,
     dismissScreenshotShutter: pageActions.dismissScreenshotShutter,

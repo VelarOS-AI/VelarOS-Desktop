@@ -76,6 +76,7 @@ import type {
   CloudVelarManagedModelConfig,
   CloudWebsitePageTarget,
   DesktopBrowserConfig,
+  DesktopBrowserPageCaptureFreezeEvent,
   DesktopBrowserSiteChangedEvent,
   DesktopBrowserViewportChangedEvent,
   DesktopBrowserWorkspaceFileRequest,
@@ -276,6 +277,12 @@ export interface RendererIpcMethodTable {
   getChatStreamSnapshots: (request?: ChatStreamSnapshotRequest) => Promise<ChatStreamSnapshot[]>
   onBrowserSiteChanged: (cb: (event: DesktopBrowserSiteChangedEvent) => void) => () => void
   onBrowserViewportChanged: (cb: (event: DesktopBrowserViewportChangedEvent) => void) => () => void
+  /** 截图要临时改动页面画面时主进程请界面盖上（frame）或拿掉（null）页面的定格图。 */
+  onBrowserPageCaptureFreeze: (
+    cb: (event: DesktopBrowserPageCaptureFreezeEvent) => void
+  ) => () => void
+  /** 界面已经把这一次的定格图盖在页面上了，主进程可以开始截。 */
+  confirmBrowserPageCaptureFrozen: (freezeId: string) => Promise<Result<void>>
 
   // Config
   getConfig: <K extends ConfigKeyValue>(key: K) => Promise<Result<AppConfigMap[K]>>
@@ -526,6 +533,8 @@ export interface RendererIpcApi {
     | 'manageBrowserUserScripts'
     | 'readBrowserWorkspaceFile'
     | 'onBrowserViewportChanged'
+    | 'onBrowserPageCaptureFreeze'
+    | 'confirmBrowserPageCaptureFrozen'
     | 'enterBrowserSite'
     | 'leaveBrowserSite'
     | 'onBrowserSiteChanged'

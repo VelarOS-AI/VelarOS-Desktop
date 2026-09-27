@@ -40,9 +40,13 @@ import {
 } from '@utils/workspace/browserAddress.utils'
 import { useI18n } from '@/i18n'
 
-import type { BrowserScreenshotShutter } from '../hooks/browserPageStage.shared'
+import type {
+  BrowserPageCaptureFreeze,
+  BrowserScreenshotShutter,
+} from '../hooks/browserPageStage.shared'
 import type { BrowserViewMode, BrowserWebviewElement } from '../hooks/useBrowserPageStage'
 
+import { BrowserCaptureFreezeView } from './BrowserCaptureFreeze'
 import { BrowserScreenshotShutterView } from './BrowserScreenshotShutter'
 import {
   computeBrowserViewportPresentation,
@@ -84,6 +88,9 @@ interface BrowserWorkspaceStageProps {
   /** 这一次截屏的快门：闪一下，截好了缩成角落里的缩略图。 */
   screenshotShutter?: LooseOptional<BrowserScreenshotShutter>
   onScreenshotShutterDone?: (id: number) => void
+  /** 截图期间盖在页面上的定格图（截整页、截区域、画编号时页面会跳，用截之前那一屏盖住）。 */
+  captureFreeze?: LooseOptional<BrowserPageCaptureFreeze>
+  onCaptureFreezeShown?: (freezeId: string) => void
   toolbarSlot?: ReactNode
 }
 
@@ -110,6 +117,8 @@ export function BrowserWorkspaceStage({
   presentationError,
   screenshotShutter,
   onScreenshotShutterDone,
+  captureFreeze,
+  onCaptureFreezeShown,
   toolbarSlot,
 }: BrowserWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
@@ -495,6 +504,13 @@ export function BrowserWorkspaceStage({
               data-loading={showInitialLoading}
               aria-busy={isPagePending}
             />
+            {!!captureFreeze && !!onCaptureFreezeShown && (
+              <BrowserCaptureFreezeView
+                key={captureFreeze.freezeId}
+                freeze={captureFreeze}
+                onShown={onCaptureFreezeShown}
+              />
+            )}
           </div>
           {showInitialLoading && (
             <div
