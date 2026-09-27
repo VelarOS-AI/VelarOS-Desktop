@@ -198,7 +198,7 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary:
-      '零容忍：只在本文件内用却 export 的类型、常量、函数一律报错（扫描 renderer 与 main；逃生门 `// check:dead-export-ok <原因>`）。',
+      '零容忍：只在本文件内用却 export 的类型、常量、函数一律报错（扫描 renderer、main、scripts 与 arch-guard 插件；逃生门 `// check:dead-export-ok <原因>`）。',
   },
   'check:dead-exports:fix': {
     category: CATEGORY_LABELS.quality,

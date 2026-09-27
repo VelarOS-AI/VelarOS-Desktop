@@ -82,4 +82,4 @@ function validateHookChoiceFlag(flags, name, allowedValues) {
   throw new Error(`--${name} must be one of: ${allowedValues.join(', ')}. Received: ${value}`)
 }
 
-export { HookBooleanFlagNames, parseHookFlags, validateHookChoiceFlag }
+export { parseHookFlags, validateHookChoiceFlag }

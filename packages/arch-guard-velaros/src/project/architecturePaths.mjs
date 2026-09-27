@@ -23,7 +23,6 @@ const PRELOAD_API_FILE = resolve(ROOT_DIR, 'src/preload/index.ts')
 const PRELOAD_BRIDGE_FILE = resolve(ROOT_DIR, 'src/preload/IpcBridge.ts')
 const PRELOAD_TYPES_FILE = resolve(ROOT_DIR, 'src/preload/index.d.ts')
 
-const SHARED_ALIAS_DIR = resolve(ROOT_DIR, 'src/shared')
 const RENDERER_ALIAS_DIR = resolve(ROOT_DIR, 'src/renderer/src')
 const RENDERER_IPC_DIR = resolve(RENDERER_ALIAS_DIR, 'ipc')
 const RENDERER_IPC_FILE = resolve(RENDERER_IPC_DIR, 'index.ts')
@@ -111,6 +110,5 @@ export {
   RENDERER_SIDEBAR_FILE,
   RENDERER_SIDEBAR_NAVIGATION_FILE,
   ROOT_DIR,
-  SHARED_ALIAS_DIR,
   SOURCE_EXTENSIONS,
 }

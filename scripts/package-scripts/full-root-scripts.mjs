@@ -115,9 +115,4 @@ function getFullRootScriptCommand(scriptName) {
   return FULL_ROOT_SCRIPT_COMMANDS.get(scriptName) ?? null
 }
 
-export {
-  FULL_ROOT_SCRIPT_COMMANDS,
-  ROOT_PACKAGE_DIRECT_SCRIPT_NAMES,
-  getFullRootScriptCommand,
-  getFullRootScriptEntries,
-}
+export { ROOT_PACKAGE_DIRECT_SCRIPT_NAMES, getFullRootScriptCommand, getFullRootScriptEntries }

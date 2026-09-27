@@ -1,5 +1,3 @@
-import { extname } from 'node:path'
-
 import type { CheckRunContext } from '@velaros-ai/arch-guard/plugin'
 import { toRelativePosix } from '@velaros-ai/arch-guard/plugin'
 
@@ -23,11 +21,6 @@ function collectSourceFilesForCheck(
   const collected = context.files.collect(roots, extensions)
   if (!options.include && !options.exclude) return collected
   return context.files.filter(collected, options.include, options.exclude)
-}
-
-/** 读取文件名扩展名（小写、含点）。 */
-function fileExt(filePath: string): string {
-  return extname(filePath).toLowerCase()
 }
 
 /** 把绝对路径转换为以 rootDir 为基准的相对路径，常用于消息输出。 */
@@ -59,4 +52,4 @@ function isStringRecord(value: unknown): value is Readonly<Record<string, string
   )
 }
 
-export { collectSourceFilesForCheck, fileExt, isStringArray, isStringRecord, readOption, rel }
+export { collectSourceFilesForCheck, isStringArray, isStringRecord, readOption, rel }

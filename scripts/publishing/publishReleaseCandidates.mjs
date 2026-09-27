@@ -1513,12 +1513,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
 }
 
 export {
-  allowedCandidateManifestFileNames,
   applyAttestations,
-  buildCandidateReleaseManifest,
   buildCloudImportCatalog,
   buildSoftwarePlan,
-  buildStagedReleaseManifest,
   buildStagedOnlyPlan,
   canonicalJson,
   GitHubReleaseClient,
@@ -1532,8 +1529,6 @@ export {
   publishCompletionManifest,
   publishPlan,
   run,
-  stagedManifestFileName,
   stagePlan,
   validateSourceCommit,
-  versionedFileName,
 }

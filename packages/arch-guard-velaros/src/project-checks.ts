@@ -202,11 +202,4 @@ const VELAROS_PROJECT_CHECK_SPECS: readonly ProjectCheckSpec[] = [
 
 const velarosProjectChecks: readonly Check[] = VELAROS_PROJECT_CHECK_SPECS.map(adaptProjectCheck)
 
-export { adaptProjectCheck, VELAROS_PROJECT_CHECK_SPECS, velarosProjectChecks }
-export type {
-  ProjectArchitectureContext,
-  ProjectArchitectureReport,
-  ProjectCheckFn,
-  ProjectCheckSpec,
-  ProjectReportSection,
-}
+export { velarosProjectChecks }

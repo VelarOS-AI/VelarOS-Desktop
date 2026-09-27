@@ -5,7 +5,7 @@
 //
 // 判定：某个 export 名字在**除自身文件外的任何仓内源码**里都不出现（标识符级全文索引），
 // 即视为死导出。方向是保守的——只要别处出现过同名标识符就算活的，宁可漏判不可误伤。
-// 覆盖 renderer + main 两个扫描面；使用面索引覆盖 git 管着的全仓文件（含 packages / scripts / tests）。
+// 扫描面：renderer、main、scripts 与 arch-guard 插件；使用面索引覆盖 git 管着的全仓文件（含 packages / scripts / tests）。
 //
 // 使用面索引刻意不剥注释，方向保持保守：注释里提到同名标识符只会漏报，不会误删公开面。
 //
@@ -24,8 +24,8 @@ import { fileURLToPath } from 'node:url'
 const SCRIPT_DIR = resolve(fileURLToPath(import.meta.url), '..')
 const ROOT_DIR = resolve(SCRIPT_DIR, '../..')
 
-const ScanRoots = ['src/renderer/src', 'src/main']
-const ScanExtensions = new Set(['.ts', '.tsx'])
+const ScanRoots = ['src/renderer/src', 'src/main', 'scripts', 'packages/arch-guard-velaros/src']
+const ScanExtensions = new Set(['.ts', '.tsx', '.mjs'])
 const UsageExtensions = new Set(['.ts', '.tsx', '.mjs', '.js', '.cjs'])
 const SkipDirectoryNames = new Set([
   'artifacts',
@@ -297,4 +297,4 @@ if (total > 0) {
   process.exit(1)
 }
 
-console.log('OK: deadExports 零基线硬门通过——main / renderer 死导出 0 条。')
+console.log('OK: deadExports 零基线硬门通过——扫描面内死导出 0 条。')

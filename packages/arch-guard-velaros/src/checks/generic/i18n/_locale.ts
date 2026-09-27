@@ -282,4 +282,4 @@ export {
   readSharedConversationCatalogs,
   resolveLocaleMessageLeaves,
 }
-export type { LocaleMessageDefinition, SharedConversationCatalogExport }
+export type { SharedConversationCatalogExport }

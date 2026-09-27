@@ -145,7 +145,7 @@ function velarosPlugin() {
 }
 
 export default velarosPlugin
-export { VelarosPaths, velarosPlugin }
+export { VelarosPaths }
 export {
   architectureChecks,
   mainBundlePlatformPackages,

@@ -326,11 +326,4 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   }
 }
 
-export {
-  configureNotaryProfile,
-  finalizeLocalCatalog,
-  loadLocalCatalogSigning,
-  parseArguments,
-  preflight,
-  run,
-}
+export { loadLocalCatalogSigning, parseArguments, preflight, run }

@@ -231,7 +231,6 @@ export {
   applyMacReleaseAttestations,
   attachSoftwareReleaseNote,
   assertMacPackagingHost,
-  collectMacInstallers,
   isMacInstallerAsset,
   isMacInstallerAssetForVersion,
   preflightMacCandidateLayout,
