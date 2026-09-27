@@ -1047,6 +1047,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     },
     webSearch: {
       loadTimeout: 'The page did not finish loading within {seconds} s: {url}',
+      fileDownload:
+        "This address is a file to download, {filename} ({mimeType}), not a web page, so read cannot read it. Download it first (for example: curl -L -o '{filename}' '{url}'), then read the downloaded file.",
     },
     browserPreview: {
       noFramePort: 'Browser preview is unavailable in this host.',

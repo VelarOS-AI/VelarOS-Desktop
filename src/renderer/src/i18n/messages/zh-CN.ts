@@ -1007,6 +1007,8 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     },
     webSearch: {
       loadTimeout: '网页 {seconds} 秒还没加载完：{url}',
+      fileDownload:
+        "这个地址是要下载的文件 {filename}（{mimeType}），不是网页，read 读不了；要读就先下载下来（比如用命令 curl -L -o '{filename}' '{url}'），再读下载下来的文件",
     },
     browserPreview: {
       noFramePort: '当前宿主未装配浏览器取帧端口。',

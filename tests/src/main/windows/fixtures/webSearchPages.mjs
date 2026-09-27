@@ -10,12 +10,51 @@ let runOnMainFrame = async () => undefined
 let answerDevTools = async () => ({ result: {} })
 /** 当前这一页的调试器：接上过几次、用哪个协议版本接的、发过哪些命令。 */
 let devtools
+/** 当前这一页的 loadURL 怎么回：按用例换；参数是网址与这一页的 webContents。 */
+let answerLoad = async () => undefined
+
+/** 无头页面的分区：记着 will-download 的监听，按注册顺序叫（和 Electron 一样）。 */
+const webSession = {
+  downloadListeners: new Set(),
+  on(event, listener) {
+    if (event === 'will-download') this.downloadListeners.add(listener)
+    return this
+  },
+  removeListener(event, listener) {
+    if (event === 'will-download') this.downloadListeners.delete(listener)
+    return this
+  },
+  setPermissionRequestHandler: () => undefined,
+  setPermissionCheckHandler: () => undefined,
+  getUserAgent: () => 'Mozilla/5.0 Chrome/140.0.0.0 Electron/44.0.0 Safari/537.36',
+  setUserAgent: () => undefined,
+}
+
+/** 会话报来一个下载：交回事件，看它被取消了没有。 */
+function emitDownload(contents, mimeType, filename) {
+  const event = {
+    defaultPrevented: false,
+    preventDefault() {
+      this.defaultPrevented = true
+    },
+  }
+  const item = { getMimeType: () => mimeType, getFilename: () => filename }
+  for (const listener of [...webSession.downloadListeners]) listener(event, item, contents)
+  return event
+}
+
+/** loadURL 的失败：和 Electron 一样带 Chromium 的错误码与错误名。 */
+function loadFailure(errno, code, url) {
+  return Object.assign(new Error(`${code} (${errno}) loading '${url}'`), { errno, code, url })
+}
 
 class FakeBrowserWindow {
   constructor() {
     devtools = { attached: false, versions: [], commands: [] }
     const tools = devtools
     this.webContents = {
+      session: webSession,
+      loadURL: (url) => answerLoad(url, this.webContents),
       setAudioMuted: () => undefined,
       setWindowOpenHandler: () => undefined,
       isDestroyed: () => false,
@@ -46,12 +85,7 @@ mock.module('electron', () => ({
   BrowserWindow: FakeBrowserWindow,
   net: {},
   session: {
-    fromPartition: () => ({
-      setPermissionRequestHandler: () => undefined,
-      setPermissionCheckHandler: () => undefined,
-      getUserAgent: () => 'Mozilla/5.0 Chrome/140.0.0.0 Electron/44.0.0 Safari/537.36',
-      setUserAgent: () => undefined,
-    }),
+    fromPartition: () => webSession,
   },
 }))
 
@@ -128,6 +162,83 @@ const openPage = () => pages.openPage(new AbortController().signal)
     (error) =>
       error.code === 'EXECUTION_FAILED' && error.message === 'TypeError: document.body is null'
   )
+  page.close()
+}
+
+const load = (page, url) => page.load(url, new AbortController().signal)
+
+// 分区里的下载一律取消：不管哪一页、在不在加载，都不开始下载，也就不会弹保存对话框
+{
+  const page = await openPage()
+  const event = emitDownload(null, 'application/zip', 'archive.zip')
+  assert.equal(event.defaultPrevented, true)
+  page.close()
+}
+
+// 地址是个要下载的文件：loadURL 以 ERR_FAILED 失败，会话随后才报来这一页的下载——等到它，说清楚是什么文件、怎么读
+{
+  const page = await openPage()
+  const url = 'https://example.com/export?month=9'
+  let cancelled = null
+  answerLoad = async (target, contents) => {
+    setTimeout(() => {
+      cancelled = emitDownload(contents, 'text/csv', 'sales.csv').defaultPrevented
+    }, 1)
+    throw loadFailure(-2, 'ERR_FAILED', target)
+  }
+  await assert.rejects(load(page, url), (error) => {
+    assert.equal(error.code, 'VALIDATION')
+    assert.equal(
+      error.message,
+      "这个地址是要下载的文件 sales.csv（text/csv），不是网页，read 读不了；要读就先下载下来（比如用命令 curl -L -o 'sales.csv' 'https://example.com/export?month=9'），再读下载下来的文件"
+    )
+    assert.deepEqual(error.context.userMessage, {
+      key: 'errors.webSearch.fileDownload',
+      params: { filename: 'sales.csv', mimeType: 'text/csv', url },
+    })
+    return true
+  })
+  assert.equal(cancelled, true)
+  // 加载有了结局就不再盯：分区上只剩取消下载的那一个监听
+  assert.equal(webSession.downloadListeners.size, 1)
+  page.close()
+}
+
+// 下载赶在 loadURL 失败之前报上来也认得
+{
+  const page = await openPage()
+  answerLoad = async (target, contents) => {
+    emitDownload(contents, 'application/x-yaml', 'config.yaml')
+    throw loadFailure(-2, 'ERR_FAILED', target)
+  }
+  await assert.rejects(
+    load(page, 'https://example.com/config.yaml'),
+    (error) =>
+      error.code === 'VALIDATION' && error.message.includes('config.yaml（application/x-yaml）')
+  )
+  page.close()
+}
+
+// 别的页面的下载不算：ERR_FAILED 等不来这一页的下载，照原样失败；网络错误不等下载，照原样失败
+{
+  const page = await openPage()
+  const otherContents = {}
+  answerLoad = async (target) => {
+    setTimeout(() => emitDownload(otherContents, 'text/csv', 'other.csv'), 1)
+    throw loadFailure(-2, 'ERR_FAILED', target)
+  }
+  await assert.rejects(
+    load(page, 'https://example.com/broken'),
+    (error) => error.errno === -2 && error.code === 'ERR_FAILED'
+  )
+  answerLoad = async (target) => {
+    throw loadFailure(-105, 'ERR_NAME_NOT_RESOLVED', target)
+  }
+  await assert.rejects(
+    load(page, 'https://no-such-host.example/'),
+    (error) => error.errno === -105 && error.code === 'ERR_NAME_NOT_RESOLVED'
+  )
+  assert.equal(webSession.downloadListeners.size, 1)
   page.close()
 }
 

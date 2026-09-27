@@ -24,6 +24,10 @@ const LoadBackstopMs = 45_000
 const RedirectSettleMs = 8_000
 /** Chromium 的「导航被取消」：客户端跳转常见，页面其实在往下走。 */
 const ErrAborted = -3
+/** Chromium 的通用失败：地址是个要下载的文件时，导航不落文档，loadURL 就以它失败。 */
+const ErrFailed = -2
+/** 加载以 ERR_FAILED 失败之后，最多再等多久让会话报来这一页被拦下的下载：它比 loadURL 的失败晚到一点（实测一毫秒上下）。 */
+const DownloadNoticeMs = 1_000
 /** 主框架拒跑脚本时 Electron 交回的拒绝原因（就是这个字符串）：页面禁了脚本——响应头的 CSP 带 sandbox，又没给 allow-scripts。 */
 const ScriptNotRun = 'Script not run'
 /** 接调试器用的 DevTools 协议版本。 */
@@ -31,7 +35,7 @@ const DevToolsProtocolVersion = '1.3'
 
 /**
  * `velaros:web` 的无头页面：不显示的窗口，独立分区——不带用户在内置浏览器里的登录，也不往里留浏览痕迹；
- * 权限请求一律拒绝，弹窗一律不开，静音。同时最多开 MaxOpenPages 个，多的排队；关页面就是释放。
+ * 权限请求一律拒绝，弹窗一律不开，下载一律取消，静音。同时最多开 MaxOpenPages 个，多的排队；关页面就是释放。
  * 不算应用窗口（打 `browser-background` 标，见 `listAppWindows`）。搜索引擎的跳转链接在同一个分区里问一跳拿真实地址。
  * 页面禁了脚本时，读页面的那段脚本改经 DevTools 协议跑（见 `evaluateInPage`）。
  */
@@ -122,12 +126,16 @@ export class WebSearchPages implements Pick<WebSpacePort, 'openPage' | 'resolveR
     }
   }
 
-  /** 分区第一次用时装上：权限一律拒绝，用户代理去掉 Electron 与应用名，搜索引擎给的是普通桌面版页面。 */
+  /**
+   * 分区第一次用时装上：权限一律拒绝；下载一律取消——不然 Electron 按默认的做法弹保存对话框，从一个看不见的窗口弹出来；
+   * 用户代理去掉 Electron 与应用名，搜索引擎给的是普通桌面版页面。
+   */
   private prepareSession(): Session {
     if (this.preparedSession) return this.preparedSession
     const session = electronSession.fromPartition(WebSearchPartition)
     session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
     session.setPermissionCheckHandler(() => false)
+    session.on('will-download', (event) => event.preventDefault())
     session.setUserAgent(
       session
         .getUserAgent()
@@ -168,11 +176,13 @@ export class WebSearchPages implements Pick<WebSpacePort, 'openPage' | 'resolveR
 
 /**
  * 打开地址，等到页面加载完。页面自己的客户端跳转会把这次导航打断（ERR_ABORTED），那不算失败：
- * 再等它停下来。signal 触发（`velaros:web` 的时限到了、调用取消了）就停止加载并失败；兜底上限到了也失败。
+ * 再等它停下来。地址是个要下载的文件（导航以 ERR_FAILED 失败，会话报来这一页被拦下的下载）就以这件事失败，说清楚是什么文件、怎么读。
+ * signal 触发（`velaros:web` 的时限到了、调用取消了）就停止加载并失败；兜底上限到了也失败。
  */
 async function loadPage(contents: WebContents, url: string, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted()
   const timers = new TimerScope({ name: 'WebSearchPages.load' })
+  const downloads = watchDownloads(contents, timers)
   let stop = (): void => undefined
   const stopped = new Promise<never>((_resolve, reject) => {
     const abort = (): void => {
@@ -196,12 +206,16 @@ async function loadPage(contents: WebContents, url: string, signal: AbortSignal)
   try {
     await Promise.race([
       contents.loadURL(url).catch(async (error: unknown) => {
-        if (readLoadErrorCode(error) !== ErrAborted) throw error
+        const code = readLoadErrorCode(error)
+        const download = code === ErrFailed ? await downloads.next() : null
+        if (download) throw downloadError(url, download)
+        if (code !== ErrAborted) throw error
         await waitForStop(contents, timers)
       }),
       stopped,
     ])
   } finally {
+    downloads.stop()
     stop()
     timers.dispose()
   }
@@ -262,4 +276,62 @@ function waitForStop(contents: WebContents, timers: TimerScope): Promise<void> {
     const settle = timers.after(RedirectSettleMs, done, { label: 'web-page-redirect-settle' })
     contents.once('did-stop-loading', done)
   })
+}
+
+/** 这一页被拦下的下载是什么：拦下之后 DownloadItem 就不能再用了，媒体类型与建议的文件名当场读出来。 */
+interface BlockedDownload {
+  mimeType: string
+  filename: string
+}
+
+/** 一次加载期间盯着这一页的下载：`next` 交回拦下的那个，`stop` 摘掉监听。 */
+interface DownloadWatch {
+  next(): Promise<Nullable<BlockedDownload>>
+  stop(): void
+}
+
+/**
+ * 在一次加载期间盯着这一页的下载：取消是会话统一做的（见 prepareSession），这里只记下拦下的是什么。
+ * `next` 交回这次加载里已经拦下的那个；还没有就最多等 DownloadNoticeMs，等不到交回 null。
+ */
+function watchDownloads(contents: WebContents, timers: TimerScope): DownloadWatch {
+  // 页面关掉之后 webContents 就不能再用，会话先拿住，摘监听时用
+  const session = contents.session
+  let blocked: Nullable<BlockedDownload> = null
+  let notify = (): void => undefined
+  const seen = (_event: Electron.Event, item: Electron.DownloadItem, source: WebContents): void => {
+    if (source !== contents) return
+    blocked = { mimeType: item.getMimeType(), filename: item.getFilename() }
+    notify()
+  }
+  session.on('will-download', seen)
+  return {
+    next: () => {
+      if (blocked) return Promise.resolve(blocked)
+      return new Promise((resolve) => {
+        const answer = (): void => {
+          wait.cancel()
+          resolve(blocked)
+        }
+        const wait = timers.after(DownloadNoticeMs, answer, { label: 'web-page-download-notice' })
+        notify = answer
+      })
+    },
+    stop: () => {
+      session.removeListener('will-download', seen)
+    },
+  }
+}
+
+/**
+ * 地址是个要下载的文件，不是网页（CSV、YAML、压缩包，或者响应头要求当附件下载）：说清楚是什么文件、怎么换条路读。
+ * 模型看到的是 `velaros:web` 包过的「打不开 <url>：<这句>」。
+ */
+function downloadError(url: string, { filename, mimeType }: BlockedDownload): AppError {
+  return userFacingError(
+    'VALIDATION',
+    `这个地址是要下载的文件 ${filename}（${mimeType}），不是网页，read 读不了；` +
+      `要读就先下载下来（比如用命令 curl -L -o '${filename}' '${url}'），再读下载下来的文件`,
+    { key: 'errors.webSearch.fileDownload', params: { filename, mimeType, url } }
+  )
 }
