@@ -19,7 +19,7 @@ function buildGoalContinueGuidanceMessage(text: string): SerializedMessage {
 
 function projectGoalArtifact(
   goal: Nullable<ActiveContextArtifact>
-): NonNullable<Awaited<ReturnType<ConversationActionPort['getGoalLifecycle']>>['goal']> | null {
+): Nullable<NonNullable<Awaited<ReturnType<ConversationActionPort['getGoalLifecycle']>>['goal']>> {
   if (!goal) return null
 
   return {

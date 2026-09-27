@@ -52,9 +52,14 @@ export function resolveVelarOSWebsiteOrigin(input: {
 }
 
 export function accountMarketToWebsiteMarket(
-  market: VelarOSAccountMarket | undefined
+  market?: VelarOSAccountMarket
 ): VelarOSWebsiteMarket | undefined {
-  if (market === 'cn') return 'cn'
-  if (market === 'en') return 'global'
-  return undefined
+  switch (market) {
+    case 'cn':
+      return 'cn'
+    case 'en':
+      return 'global'
+    default:
+      return undefined
+  }
 }

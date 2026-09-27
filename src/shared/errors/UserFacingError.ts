@@ -1,4 +1,4 @@
-import { isNonBlankString, isNumber, isPlainObject, isString } from '@velaros-ai/core'
+import { isEmpty, isNonBlankString, isNumber, isPlainObject, isString } from '@velaros-ai/core'
 import type { ErrorCode, ErrorContext, SerializedError } from '@velaros-ai/core/error'
 import { AppError } from '@velaros-ai/core/error'
 
@@ -106,7 +106,7 @@ function sanitizeParams(params: object): Record<string, string | number> | undef
     if (isString(value) || isNumber(value)) sanitized[name] = value
   }
 
-  return Object.keys(sanitized).length > 0 ? sanitized : undefined
+  return !isEmpty(Object.keys(sanitized)) ? sanitized : undefined
 }
 
 function normalizeUserFacingMessage(message: UserFacingErrorMessage): UserFacingErrorMessage {

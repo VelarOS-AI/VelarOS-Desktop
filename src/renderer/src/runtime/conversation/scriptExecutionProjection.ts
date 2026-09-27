@@ -1,6 +1,6 @@
 import type { ScriptExecutionBlock } from '@velaros/ipc/protocol'
 
-import { isBlank, isNonBlankString, toOptional } from '@velaros-ai/core'
+import { isBlank, isNonBlankString, toNullable, toOptional } from '@velaros-ai/core'
 import type { ScriptExecutionBlock as ConversationScriptExecutionBlock } from '@velaros-ai/ui/conversation/contracts'
 
 /**
@@ -21,7 +21,7 @@ export function projectScriptExecutionBlockForUi(
     sourceTruncated: block.sourceTruncated,
     calls: block.calls,
     error: toOptional(block.error),
-    durationMs: block.durationMs ?? null,
+    durationMs: toNullable(block.durationMs),
   }
 }
 

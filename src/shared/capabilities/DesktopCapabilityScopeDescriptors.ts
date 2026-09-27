@@ -1,3 +1,4 @@
+import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
@@ -86,7 +87,7 @@ class DesktopCapabilityScopeRegistry {
 
   public resolve(id: LooseOptional<string>): Nullable<SpaceDescriptor> {
     const normalized = id?.trim()
-    return normalized ? (this.byId.get(normalized as WorkspaceSpaceKind) ?? null) : null
+    return normalized ? toNullable(this.byId.get(normalized as WorkspaceSpaceKind)) : null
   }
 }
 

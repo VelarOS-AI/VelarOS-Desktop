@@ -68,7 +68,7 @@ export interface ScriptExecutionBlock {
   /** 脚本本身失败（导入、检查或运行错误）的原因。 */
   error: Nullable<string>
   /** 这次执行用了多少毫秒；还没有结果、或升级前存下的块没有时为空。 */
-  durationMs?: Nullable<number>
+  durationMs?: LooseOptional<number>
 }
 
 /**

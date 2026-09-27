@@ -107,7 +107,7 @@ export interface ChatListWorkingNotesRequest {
 /** 当前目录页，已归档笔记仍保留在目录中。 */
 export interface ChatWorkingNotesPage {
   items: readonly WorkspaceEntry[]
-  nextAfter: string | null
+  nextAfter: Nullable<string>
 }
 /** 确定版本的笔记正文页请求。 */
 export interface ChatReadWorkingNoteRequest extends RuntimeNoteRead {

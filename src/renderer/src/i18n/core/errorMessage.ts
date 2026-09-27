@@ -1,5 +1,7 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 
+import { isString } from '@velaros-ai/core'
+
 import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
 
 import type { MessageKey } from '../messages'
@@ -31,7 +33,7 @@ export function translateAppErrorMessage(
 
 function readFallbackMessage(error: unknown): string {
   if (error instanceof Error) return error.message
-  const message = (error as { message?: unknown } | null)?.message
+  const message = (error as Nullable<{ message?: unknown }>)?.message
 
-  return typeof message === 'string' ? message : ''
+  return isString(message) ? message : ''
 }

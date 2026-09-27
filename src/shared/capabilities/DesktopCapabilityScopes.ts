@@ -1,3 +1,5 @@
+import { isPresent, isString } from '@velaros-ai/core'
+
 /**
  * Desktop 自持的能力作用域。
  *
@@ -15,9 +17,7 @@ export type WorkspaceSpaceKind = (typeof WorkspaceSpaceKind)[keyof typeof Worksp
 export const WorkspaceSpaceKindValues = Object.values(WorkspaceSpaceKind)
 
 export function isWorkspaceSpaceKind(value: unknown): value is WorkspaceSpaceKind {
-  return (
-    typeof value === 'string' && (WorkspaceSpaceKindValues as readonly string[]).includes(value)
-  )
+  return isString(value) && (WorkspaceSpaceKindValues as readonly string[]).includes(value)
 }
 
 /**
@@ -31,7 +31,7 @@ const RetiredWorkspaceSpaceKinds: ReadonlyMap<string, WorkspaceSpaceKind> = new 
 /** 读盘用：已下线空间的旧值先换成现存空间，再按全集校验。 */
 export function resolveStoredWorkspaceSpaceKind(value: unknown): WorkspaceSpaceKind {
   return resolveWorkspaceSpaceKind(
-    typeof value === 'string' ? (RetiredWorkspaceSpaceKinds.get(value) ?? value) : value
+    isString(value) ? (RetiredWorkspaceSpaceKinds.get(value) ?? value) : value
   )
 }
 
@@ -47,7 +47,7 @@ export function parseOptionalWorkspaceSpaceKind(
   value: unknown,
   label = 'capability scope'
 ): WorkspaceSpaceKind | undefined {
-  if (value === undefined || value === null) return undefined
+  if (!isPresent(value)) return undefined
   return assertWorkspaceSpaceKind(value, label)
 }
 

@@ -1,6 +1,6 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { isEmpty, isObject, isString } from '@velaros-ai/core'
+import { isEmpty, isPlainObject, isString } from '@velaros-ai/core'
 
 import { type MessageKey, messages } from '../messages'
 
@@ -30,9 +30,9 @@ export function readMessage(locale: AppLocale, key: MessageKey): string {
   if (showTranslationKeys) return key
 
   const value = key.split('.').reduce<unknown>((current, segment) => {
-    if (!current || !isObject(current)) return null
+    if (!current || !isPlainObject(current)) return null
 
-    return (current as Record<string, unknown>)[segment]
+    return current[segment]
   }, messages[locale])
 
   return isString(value) ? value : key
@@ -48,9 +48,9 @@ export function readMessageOrNull(locale: AppLocale, key: MessageKey): Nullable<
   if (showTranslationKeys) return key
 
   const value = key.split('.').reduce<unknown>((current, segment) => {
-    if (!current || !isObject(current)) return null
+    if (!current || !isPlainObject(current)) return null
 
-    return (current as Record<string, unknown>)[segment]
+    return current[segment]
   }, messages[locale])
 
   return isString(value) ? value : null

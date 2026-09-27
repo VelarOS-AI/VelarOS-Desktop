@@ -26,6 +26,7 @@ import {
   useDesktopUpdateState,
 } from '@/hooks/app/useDesktopUpdate'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
+import { useTimerScope } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
@@ -69,6 +70,7 @@ export default function ProfilePage(): ReactElement {
   const [inviteLinkCopied, setInviteLinkCopied] = useState(false)
   const [manualUpdateCheck, setManualUpdateCheck] = useState<'idle' | 'current' | 'error'>('idle')
   const desktopUpdate = useDesktopUpdateState()
+  const timers = useTimerScope('ProfilePage')
   const accountId = state.status === 'ready' ? state.snapshot.account.id : undefined
 
   useEffect(() => {
@@ -91,9 +93,9 @@ export default function ProfilePage(): ReactElement {
 
   useEffect(() => {
     if (!inviteLinkCopied) return
-    const timeoutId = window.setTimeout(() => setInviteLinkCopied(false), 1800)
-    return () => window.clearTimeout(timeoutId)
-  }, [inviteLinkCopied])
+    const lease = timers.after(1800, () => setInviteLinkCopied(false))
+    return () => lease.dispose()
+  }, [inviteLinkCopied, timers])
 
   const updateChannelLabel = import.meta.env.DEV
     ? t('account.profileUpdateChannelDevelopment')

@@ -15,6 +15,7 @@ import {
   isRecord,
   isString,
   isTrue,
+  optionalWhen,
 } from '@velaros-ai/core'
 
 import type { ProductConversationContentBlock } from './ProductConversation'
@@ -54,9 +55,14 @@ export function replaceRetiredConversationBlocks<Message extends { blocks: reado
 function replaceRetiredBlock(block: unknown): unknown[] {
   if (isProductConversationContentBlock(block)) return [block]
   if (!isRecord(block)) return []
-  if (block.type === 'html-artifact') return [htmlArtifactText(block)]
-  if (block.type === 'user-action-card') return actionCardInteraction(block)
-  return []
+  switch (block.type) {
+    case 'html-artifact':
+      return [htmlArtifactText(block)]
+    case 'user-action-card':
+      return actionCardInteraction(block)
+    default:
+      return []
+  }
 }
 
 /** 标题一行，下面是 HTML 源码的代码块；源码里有三个反引号时围栏多用一个。 */
@@ -79,7 +85,7 @@ function actionCardInteraction(block: Record<string, unknown>): InteractionBlock
   if (!isRecord(card) || !isString(card.id)) return []
   const fields =
     isRecord(card.form) && isArray(card.form.fields) ? card.form.fields.flatMap(formField) : []
-  const resolution = isRecord(block.resolution) ? block.resolution : undefined
+  const resolution = optionalWhen(isRecord, block.resolution)
   const interaction: InteractionBlock = {
     type: 'interaction',
     id: card.id,

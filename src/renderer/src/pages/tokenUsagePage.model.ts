@@ -250,12 +250,17 @@ function formatModelLabel(model: string, locale: AppLocale): string {
     .split('-')
     .filter((part) => !!part)
     .map((part) => {
-      const lower = part.toLowerCase()
-      if (lower === 'gpt') return 'GPT'
-      if (lower === 'ai') return 'AI'
-      if (lower === 'deepseek') return 'DeepSeek'
-      if (/^\d+(?:\.\d+)?$/u.test(part)) return part
-      return part.charAt(0).toUpperCase() + part.slice(1)
+      switch (part.toLowerCase()) {
+        case 'gpt':
+          return 'GPT'
+        case 'ai':
+          return 'AI'
+        case 'deepseek':
+          return 'DeepSeek'
+        default:
+          if (/^\d+(?:\.\d+)?$/u.test(part)) return part
+          return part.charAt(0).toUpperCase() + part.slice(1)
+      }
     })
     .join(' ')
 }

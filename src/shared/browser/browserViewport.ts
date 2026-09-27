@@ -11,14 +11,14 @@ export type BrowserViewportWithDeviceMode = BrowserViewportOptions & {
 }
 
 export function readBrowserViewportMobile(
-  viewport: BrowserViewportOptions | null | undefined
+  viewport: LooseOptional<BrowserViewportOptions>
 ): boolean | undefined {
-  return (viewport as BrowserViewportWithDeviceMode | null | undefined)?.mobile
+  return (viewport as LooseOptional<BrowserViewportWithDeviceMode>)?.mobile
 }
 
 export function areBrowserViewportsEqual(
-  left: BrowserViewportOptions | null | undefined,
-  right: BrowserViewportOptions | null | undefined
+  left: LooseOptional<BrowserViewportOptions>,
+  right: LooseOptional<BrowserViewportOptions>
 ): boolean {
   return (
     !!left &&
