@@ -109,9 +109,12 @@ export class WebSearchPages implements Pick<WebSpacePort, 'openPage' | 'resolveR
     window.on('closed', close)
     return {
       load: (url, signal) => loadPage(contents, url, signal),
+      // 主框架上当场跑：webContents.executeJavaScript 要等整页加载完才执行，结果一出现就读就做不到了
       evaluate: <T>(expression: string) =>
-        contents.executeJavaScript(expression, true) as Promise<T>,
+        contents.mainFrame.executeJavaScript(expression, true) as Promise<T>,
       url: () => (contents.isDestroyed() ? '' : contents.getURL()),
+      // 页面加载完又自己跳走也算还在加载：读到的得是最后落下的那一页
+      loading: () => !contents.isDestroyed() && contents.isLoadingMainFrame(),
       close,
     }
   }
