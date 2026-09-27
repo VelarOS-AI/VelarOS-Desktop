@@ -68,6 +68,24 @@ const ApplicationIconPath =
     : developmentAppIconPath
 const DevelopmentViewportRecoveryIntervalMs = 1_500
 const DevelopmentViewportSizeTolerance = 2
+/** portal 子窗的初始尺寸与下限；标题由 renderer 写进去之前先用这里的。 */
+const InternalPopoutWindowSizes: Record<
+  InternalPopoutWindowKind,
+  Pick<
+    Electron.BrowserWindowConstructorOptions,
+    'width' | 'height' | 'minWidth' | 'minHeight' | 'title'
+  >
+> = {
+  'command-console': { width: 720, height: 600, minWidth: 480, minHeight: 320, title: 'Console' },
+  'linked-chat': {
+    width: 480,
+    height: 720,
+    minWidth: 360,
+    minHeight: 420,
+    title: 'Current session chat',
+  },
+  'browser-panel': { width: 920, height: 640, minWidth: 560, minHeight: 400, title: 'VelarOS' },
+}
 
 class WindowManager extends IpcEndpoint {
   private readonly DEFAULT_VELAROS_WINDOW_SIZE = { width: 1280, height: 820 } as const
@@ -461,22 +479,7 @@ class WindowManager extends IpcEndpoint {
   private getInternalPopoutWindowOptions(
     kind: InternalPopoutWindowKind
   ): Electron.BrowserWindowConstructorOptions {
-    const windowOptions =
-      kind === 'command-console'
-        ? {
-            width: 720,
-            height: 600,
-            minWidth: 480,
-            minHeight: 320,
-            title: 'Console',
-          }
-        : {
-            width: 480,
-            height: 720,
-            minWidth: 360,
-            minHeight: 420,
-            title: 'Current session chat',
-          }
+    const windowOptions = InternalPopoutWindowSizes[kind]
 
     return {
       ...windowOptions,

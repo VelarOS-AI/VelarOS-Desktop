@@ -58,10 +58,9 @@ interface BrowserHeaderControlsProps {
   onSelectBrowserSite?: (url: string) => void
   onOpenBrowserHome?: () => Promise<void> | void
   onNavigateAddress: (url: string) => Promise<void> | void
-  artifactsPanelOpen?: boolean
-  onToggleArtifactsPanel?: () => void
-  userScriptsPanelOpen?: boolean
-  onToggleUserScriptsPanel?: () => void
+  /** 打开（已开着就提到前面）「已保存内容」「网页脚本」各自的窗口。 */
+  onOpenArtifactsWindow?: () => void
+  onOpenUserScriptsWindow?: () => void
   persistentAction?: ReactNode
   collapsibleActions?: ReactNode
 }
@@ -73,10 +72,8 @@ function BrowserHeaderControlsInner({
   onSelectBrowserSite,
   onOpenBrowserHome,
   onNavigateAddress,
-  artifactsPanelOpen = false,
-  onToggleArtifactsPanel,
-  userScriptsPanelOpen = false,
-  onToggleUserScriptsPanel,
+  onOpenArtifactsWindow,
+  onOpenUserScriptsWindow,
   persistentAction,
   collapsibleActions: additionalCollapsibleActions,
 }: BrowserHeaderControlsProps): ReactElement {
@@ -450,32 +447,30 @@ function BrowserHeaderControlsInner({
               }}
             >
               <BrowserViewportResolutionButton controller={controller} menuItem />
-              {!!onToggleArtifactsPanel && (
+              {!!onOpenArtifactsWindow && (
                 <IconButton
                   variant="ghost"
                   size="icon-sm"
                   label={t('browser.workspaceArtifacts')}
-                  className={cx('chromeActionButton', artifactsPanelOpen && 'pending')}
+                  className={cx('chromeActionButton')}
                   title={t('browser.workspaceArtifacts')}
-                  aria-pressed={artifactsPanelOpen}
                   disabled={!browserContext || isExiting}
                   role="menuitem"
-                  onClick={onToggleArtifactsPanel}
+                  onClick={onOpenArtifactsWindow}
                 >
                   <FolderOpenIcon className={styles.chromeIcon} />
                 </IconButton>
               )}
-              {!!onToggleUserScriptsPanel && (
+              {!!onOpenUserScriptsWindow && (
                 <IconButton
                   variant="ghost"
                   size="icon-sm"
                   label={t('browser.userScripts')}
-                  className={cx('chromeActionButton', userScriptsPanelOpen && 'pending')}
+                  className={cx('chromeActionButton')}
                   title={t('browser.userScripts')}
-                  aria-pressed={userScriptsPanelOpen}
                   disabled={!browserContext || isExiting}
                   role="menuitem"
-                  onClick={onToggleUserScriptsPanel}
+                  onClick={onOpenUserScriptsWindow}
                 >
                   <BracketsCurlyIcon className={styles.chromeIcon} />
                 </IconButton>

@@ -1,7 +1,9 @@
 import { toNullable } from '@velaros-ai/core'
 import type { RuntimePlatform } from '@velaros-ai/core/platform/contracts'
 import {
+  BrowserArtifactsWindowFrameName,
   BrowserChatPopoutWindowFrameName,
+  BrowserUserScriptsWindowFrameName,
   ChatCommandConsoleWindowFrameName,
   isLinkedChatPopoutWindowFrameName,
 } from '@shared/constants/windows'
@@ -67,12 +69,12 @@ function selectHookTargetWindow<W>(input: {
 export { selectHookTargetWindow }
 export type { VelarWindowIdentity, VelarWindowKind }
 
-type InternalPopoutWindowKind = 'linked-chat' | 'command-console'
+type InternalPopoutWindowKind = 'linked-chat' | 'command-console' | 'browser-panel'
 
 /**
  * `window.open` 的内部放行名单。
  *
- * 这里只认受限的 linked-chat 命名空间或固定命令台 frameName，并且初始地址必须是
+ * 这里只认受限的 linked-chat 命名空间、固定命令台与浏览器面板 frameName，并且初始地址必须是
  * about:blank；业务内容由现有 renderer 通过 portal 写入，任意 URL 即使冒用 frameName
  * 也必须继续交给外部导航策略。
  */
@@ -84,6 +86,11 @@ function resolveInternalPopoutWindowKind(input: {
   if (input.frameName === BrowserChatPopoutWindowFrameName) return 'linked-chat'
   if (isLinkedChatPopoutWindowFrameName(input.frameName)) return 'linked-chat'
   if (input.frameName === ChatCommandConsoleWindowFrameName) return 'command-console'
+  if (
+    input.frameName === BrowserArtifactsWindowFrameName ||
+    input.frameName === BrowserUserScriptsWindowFrameName
+  )
+    return 'browser-panel'
   return null
 }
 

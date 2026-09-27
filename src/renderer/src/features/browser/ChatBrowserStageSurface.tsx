@@ -34,14 +34,19 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { ChatCircleIcon, SidebarSimpleIcon } from '@phosphor-icons/react'
-import { optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import { isNotNull, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
+import {
+  BrowserArtifactsWindowFrameName,
+  BrowserUserScriptsWindowFrameName,
+} from '@shared/constants/windows'
 import { ChromeBrowserIcon } from '@components/brand'
 import { ChatWindow } from '@components/chat/ChatWindow'
 import { useMemoizedFn } from '@hooks/generic'
 import { OnboardingShowBrowserSideChatEventName } from '@utils/onboarding/onboardingInteractionEvents'
+import { ChatPopoutWindow } from '@/features/chat/surfaces/ChatPopoutWindow'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
 import { useStageSideChatWidth } from '@/features/chat/surfaces/useStageSideChatWidth'
@@ -133,8 +138,9 @@ export function ChatBrowserStageSurface({
 }: ChatBrowserStageSurfaceProps): ReactElement {
   const { t } = useI18n()
   const { isBrowserLayoutActive } = browserSurface
-  const [activeBrowserPanel, setActiveBrowserPanel] =
-    useState<Nullable<'artifacts' | 'user-scripts'>>(null)
+  // 「已保存内容」「网页脚本」各开一个独立窗口：值是聚焦请求（每点一次入口加一，开着就提到前面），null 是没开
+  const [artifactsWindow, setArtifactsWindow] = useState<Nullable<number>>(null)
+  const [userScriptsWindow, setUserScriptsWindow] = useState<Nullable<number>>(null)
   const [browserMainPaneOpen, setBrowserMainPaneOpen] = useState(true)
   const [browserSideChatOpen, setBrowserSideChatOpen] = useState(initialBrowserSideChatOpen)
   const [browserSidePaneOverrideOpen, setBrowserSidePaneOverrideOpen] = useState(true)
@@ -153,13 +159,11 @@ export function ChatBrowserStageSurface({
     isBrowserLayoutActive: isBrowserLayoutActive && browserMainPaneOpen,
   })
   const hasBrowserSidePaneOverride = !!sidePaneOverride
-  const artifactsPanelOpen = activeBrowserPanel === 'artifacts'
-  const userScriptsPanelOpen = activeBrowserPanel === 'user-scripts'
   const showBrowserSidePaneOverride =
     browserMainPaneOpen && hasBrowserSidePaneOverride && browserSidePaneOverrideOpen
   const showBrowserSidePane = layout.showBrowserSidePane && browserSideChatOpen
   const shouldFitBrowserViewportWidth =
-    !!activeBrowserPanel || (!debugPane && (showBrowserSidePaneOverride || showBrowserSidePane))
+    !debugPane && (showBrowserSidePaneOverride || showBrowserSidePane)
 
   useEffect(() => {
     onCurrentBrowserUrlChange?.(
@@ -199,7 +203,8 @@ export function ChatBrowserStageSurface({
     const showTourStage = (): void => {
       setBrowserMainPaneOpen(true)
       setBrowserSideChatOpen(true)
-      setActiveBrowserPanel(null)
+      setArtifactsWindow(null)
+      setUserScriptsWindow(null)
     }
     window.addEventListener(OnboardingShowBrowserSideChatEventName, showTourStage)
     return () => window.removeEventListener(OnboardingShowBrowserSideChatEventName, showTourStage)
@@ -207,7 +212,7 @@ export function ChatBrowserStageSurface({
 
   useEffect(() => {
     if (isBrowserLayoutActive && requestedBrowserWorkspacePath?.trim()) {
-      setActiveBrowserPanel('artifacts')
+      setArtifactsWindow((request) => (request ?? 0) + 1)
     }
   }, [isBrowserLayoutActive, requestedBrowserWorkspacePath])
 
@@ -271,16 +276,8 @@ export function ChatBrowserStageSurface({
           onSelectBrowserSite={browserSurface.selectBrowserSite}
           onOpenBrowserHome={handleOpenBrowserHome}
           onNavigateAddress={browserSurface.openBrowserLink}
-          artifactsPanelOpen={artifactsPanelOpen}
-          onToggleArtifactsPanel={() =>
-            setActiveBrowserPanel((previous) => (previous === 'artifacts' ? null : 'artifacts'))
-          }
-          userScriptsPanelOpen={userScriptsPanelOpen}
-          onToggleUserScriptsPanel={() =>
-            setActiveBrowserPanel((previous) =>
-              previous === 'user-scripts' ? null : 'user-scripts'
-            )
-          }
+          onOpenArtifactsWindow={() => setArtifactsWindow((request) => (request ?? 0) + 1)}
+          onOpenUserScriptsWindow={() => setUserScriptsWindow((request) => (request ?? 0) + 1)}
           persistentAction={browserHeaderPersistentAction}
         />
       </Suspense>
@@ -302,29 +299,6 @@ export function ChatBrowserStageSurface({
         fitViewportWidth={shouldFitBrowserViewportWidth}
         stageToolbarSlot={browserStageToolbarSlot}
       />
-      {isBrowserLayoutActive && (
-        <Suspense fallback={null}>
-          {artifactsPanelOpen && (
-            <LazyBrowserWorkspaceArtifactsPanel
-              sessionId={sessionId}
-              isOpen
-              onClose={() => setActiveBrowserPanel(null)}
-              requestedPath={requestedBrowserWorkspacePath}
-              onRequestedPathConsumed={onRequestedBrowserWorkspacePathConsumed}
-            />
-          )}
-          {userScriptsPanelOpen && (
-            <LazyBrowserUserScriptsPanel
-              sessionId={sessionId}
-              currentUrl={toNullable(
-                browserSurface.stage.addressUrl ?? browserSurface.browserContext?.url
-              )}
-              isOpen
-              onClose={() => setActiveBrowserPanel(null)}
-            />
-          )}
-        </Suspense>
-      )}
     </div>
   )
   const mainPane = browserMainPaneOpen ? browserMainPane : fullChatPane
@@ -413,6 +387,39 @@ export function ChatBrowserStageSurface({
         ? createPortal(topBarControls, topBarControlsHost)
         : null}
       {browserChatPopout}
+      {isBrowserLayoutActive && isNotNull(artifactsWindow) && (
+        <ChatPopoutWindow
+          title={t('browser.workspaceArtifacts')}
+          windowName={BrowserArtifactsWindowFrameName}
+          focusRequest={artifactsWindow}
+          onClose={() => setArtifactsWindow(null)}
+        >
+          <Suspense fallback={null}>
+            <LazyBrowserWorkspaceArtifactsPanel
+              sessionId={sessionId}
+              requestedPath={requestedBrowserWorkspacePath}
+              onRequestedPathConsumed={onRequestedBrowserWorkspacePathConsumed}
+            />
+          </Suspense>
+        </ChatPopoutWindow>
+      )}
+      {isBrowserLayoutActive && isNotNull(userScriptsWindow) && (
+        <ChatPopoutWindow
+          title={t('browser.userScripts')}
+          windowName={BrowserUserScriptsWindowFrameName}
+          focusRequest={userScriptsWindow}
+          onClose={() => setUserScriptsWindow(null)}
+        >
+          <Suspense fallback={null}>
+            <LazyBrowserUserScriptsPanel
+              sessionId={sessionId}
+              currentUrl={toNullable(
+                browserSurface.stage.addressUrl ?? browserSurface.browserContext?.url
+              )}
+            />
+          </Suspense>
+        </ChatPopoutWindow>
+      )}
     </>
   )
 }

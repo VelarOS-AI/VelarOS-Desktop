@@ -53,7 +53,8 @@ export interface BrowserUserScriptsPanelController {
   moveScript: (scriptId: string, direction: 'up' | 'down') => Promise<void> | void
   importFile: (file: File) => Promise<void> | void
   loadScriptDraft: (scriptId: string) => Promise<BrowserUserScriptEditorDraft>
-  saveScript: (draft: BrowserUserScriptEditorDraft) => Promise<void> | void
+  /** 保存（新建或更新），交回脚本的 id。 */
+  saveScript: (draft: BrowserUserScriptEditorDraft) => Promise<string>
   deleteScript: (scriptId: string) => Promise<void> | void
   runScriptNow: (scriptId: string) => Promise<void> | void
 }

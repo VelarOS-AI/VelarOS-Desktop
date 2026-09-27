@@ -160,9 +160,9 @@ export function useBrowserUserScriptsPanel(
   )
 
   const saveScript = useCallback(
-    async (draft: BrowserUserScriptEditorDraft): Promise<void> => {
+    async (draft: BrowserUserScriptEditorDraft): Promise<string> => {
       if (!draft.id) {
-        await manage({
+        const created = await manage({
           action: 'create',
           script: {
             name: draft.name.trim(),
@@ -177,7 +177,9 @@ export function useBrowserUserScriptsPanel(
             source: draft.origin === 'imported' ? 'user-import' : 'user',
           },
         })
-        return
+        if (!created.script)
+          throw new AppError('INVARIANT', 'Creating a user script returned no script record')
+        return created.script.id
       }
 
       const currentEnabled = rawOverview?.scripts.find((script) => script.id === draft.id)?.enabled
@@ -202,6 +204,7 @@ export function useBrowserUserScriptsPanel(
       if (isPresent(currentEnabled) && currentEnabled !== draft.enabled) {
         await manage({ action: 'set_enabled', id: draft.id, enabled: draft.enabled }, draft.id)
       }
+      return draft.id
     },
     [manage, rawOverview?.scripts]
   )

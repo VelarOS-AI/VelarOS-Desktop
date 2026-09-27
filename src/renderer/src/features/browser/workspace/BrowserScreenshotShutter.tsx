@@ -6,9 +6,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
+import { toNullable } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 
 import { useMemoizedFn, useTimerScope } from '@hooks/generic'
@@ -16,10 +14,9 @@ import { useI18n } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
 import type { BrowserScreenshotShutter } from '../hooks/browserPageStage.shared'
+import { useSessionLocalImage } from '../hooks/useSessionLocalImage'
 
 import styles from './BrowserWorkspaceStage.module.css'
-
-const log = Log.tag('BrowserScreenshotShutter')
 
 /** 缩略图停多久自己滑走；鼠标停在上面不走，移开后重新计时。 */
 const ThumbnailRestMs = 4_000
@@ -60,41 +57,21 @@ export function BrowserScreenshotShutterView({
   const thumbnailRef = useRef<HTMLButtonElement>(null)
   const restTimerRef = useRef<Nullable<TimerLease>>(null)
   const leavingRef = useRef(false)
-  const [imageUrl, setImageUrl] = useState<Nullable<string>>(null)
   const [size, setSize] = useState<Nullable<ThumbnailSize>>(null)
   const [landed, setLanded] = useState(false)
   const { id, sessionId, screenshot } = shutter
+  // 截好了才读图
+  const image = useSessionLocalImage({
+    sessionId,
+    path: toNullable(screenshot?.path),
+    bytes: screenshot?.bytes,
+  })
+  const imageUrl = image.url
 
-  // 截好了才读图：文件字节走会话校验过的附件读取，做成对象地址给缩略图
+  // 图读不出来就不摆缩略图了，只留那一下白闪
   useEffect(() => {
-    if (!screenshot) return undefined
-    let cancelled = false
-    let objectUrl: Nullable<string> = null
-    void (async () => {
-      try {
-        const file = Result.unwrap(
-          await rendererIpc.chat.readLocalAttachmentFile({
-            sessionId,
-            path: screenshot.path,
-            mediaType: 'image/png',
-            expectedSize: screenshot.bytes || undefined,
-          })
-        )
-        if (cancelled) return
-        const buffer = new ArrayBuffer(file.data.byteLength)
-        new Uint8Array(buffer).set(file.data)
-        objectUrl = URL.createObjectURL(new Blob([buffer], { type: file.mediaType || 'image/png' }))
-        setImageUrl(objectUrl)
-      } catch (error) {
-        log.warn('截图缩略图没读出来', { path: screenshot.path, error: AppError.getMessage(error) })
-        if (!cancelled) onDone(id)
-      }
-    })()
-    return () => {
-      cancelled = true
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [id, onDone, screenshot, sessionId])
+    if (image.failed) onDone(id)
+  }, [id, image.failed, onDone])
 
   // 图到了先定尺寸：缩略图与截图同比例（截的就是可视区域，也就是页面画出来的那一块），飞的时候才能严丝合缝
   useLayoutEffect(() => {

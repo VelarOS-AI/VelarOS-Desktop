@@ -7,7 +7,9 @@ import {
   type VelarWindowIdentity,
 } from '../../../../src/main/domain/rules/WindowPolicy'
 import {
+  BrowserArtifactsWindowFrameName,
   BrowserChatPopoutWindowFrameName,
+  BrowserUserScriptsWindowFrameName,
   ChatCommandConsoleWindowFrameName,
   createLinkedChatPopoutWindowFrameName,
 } from '../../../../src/shared/constants/windows'
@@ -35,6 +37,11 @@ void describe('internal popout window policy', () => {
       }),
       'command-console'
     )
+    for (const frameName of [BrowserArtifactsWindowFrameName, BrowserUserScriptsWindowFrameName])
+      assert.equal(
+        resolveInternalPopoutWindowKind({ frameName, url: 'about:blank' }),
+        'browser-panel'
+      )
   })
 
   void test('rejects unknown names and URL spoofing', () => {
