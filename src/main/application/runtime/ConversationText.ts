@@ -1,3 +1,5 @@
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+
 import type { ConversationTextProjection } from '../../../shared/conversation/ConversationText'
 
 /** 同一次运行里两次正文预览至少隔多久，毫秒；与思考同一个节奏。 */
@@ -14,7 +16,8 @@ export class ConversationTextBoard {
   private readonly owed = new Map<string, ConversationTextProjection>()
   /** 已经发过预览的正文：撤回只对它们有意义。 */
   private readonly previewed = new Set<string>()
-  private timer?: ReturnType<typeof setTimeout>
+  private readonly timers = new TimerScope({ name: 'ConversationText' })
+  private flushLease?: TimerLease
   private publishedAt = 0
 
   public constructor(private readonly emit: (projection: ConversationTextProjection) => void) {}
@@ -26,9 +29,9 @@ export class ConversationTextBoard {
       this.flush()
       return
     }
-    this.timer ??= setTimeout(
-      () => this.flush(),
-      Math.max(0, this.publishedAt + PreviewPublishIntervalMs - Date.now())
+    this.flushLease ??= this.timers.after(
+      Math.max(0, this.publishedAt + PreviewPublishIntervalMs - Date.now()),
+      () => this.flush()
     )
   }
 
@@ -43,8 +46,8 @@ export class ConversationTextBoard {
 
   /** 把还没发出的预览全部发出。 */
   public flush(): void {
-    clearTimeout(this.timer)
-    this.timer = undefined
+    this.flushLease?.cancel()
+    this.flushLease = undefined
     for (const projection of this.owed.values()) {
       this.previewed.add(projection.id)
       this.publishedAt = Date.now()

@@ -705,6 +705,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
               key: 'errors.conversation.inputRejected',
             })
       }
+      // @arch-guard:suspend code-style/require-error-logging 理由：失败记进 failure，收尾后作为终态发给界面，未接纳时再抛给调用方。
     } catch (error) {
       // 错误统一留到资源关闭后通过同一流发出终态。
       failure = AppError.from(error)
@@ -723,6 +724,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         }
         text.flush()
       } catch (error) {
+        Log.tag('ConversationRuntime').warn('收尾时投影追踪与卡片失败', {
+          error,
+          sessionId: request.sessionId,
+        })
         failure ??= AppError.from(error)
       }
       // 这次运行改过的目标，完成时带上它现在的状态；读不到不影响收尾
@@ -737,6 +742,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       try {
         await run.handle?.close()
       } catch (error) {
+        Log.tag('ConversationRuntime').warn('收尾时关闭会话失败', {
+          error,
+          sessionId: request.sessionId,
+        })
         failure ??= AppError.from(error)
       } finally {
         run.handle = undefined

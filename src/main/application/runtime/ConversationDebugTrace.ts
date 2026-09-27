@@ -16,6 +16,7 @@ import {
   isString,
   isTrue,
   Log,
+  stringifyPretty,
   toNullable,
   truncate,
 } from '@velaros-ai/core'
@@ -90,7 +91,7 @@ function turnEvents(trace: ActTurnTrace): JsonObject[] {
 function readableJson(text: string, truncated: boolean): string {
   if (truncated) return text
   try {
-    return JSON.stringify(JSON.parse(text), null, 2)
+    return stringifyPretty(JSON.parse(text))
   } catch (error) {
     log.debug('调用原文不是 JSON，原样显示', { error: AppError.getMessage(error) })
     return text

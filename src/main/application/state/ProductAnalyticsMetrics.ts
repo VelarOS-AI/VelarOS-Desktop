@@ -32,7 +32,7 @@ export interface ProductAnalyticsMetricsApi {
 class ProductAnalyticsMetrics implements ProductAnalyticsMetricsApi {
   readonly #existingSessions = new Set<string>()
   readonly #sessionSummaries = new Map<string, SessionSummary>()
-  #currentWorkspacePath: string | null = null
+  #currentWorkspacePath: Nullable<string> = null
   #pending = emptySnapshot()
 
   public markSessionLoaded(sessionId: string): void {

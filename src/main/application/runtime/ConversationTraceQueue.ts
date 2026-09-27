@@ -1,4 +1,5 @@
 import { isEmpty } from '@velaros-ai/core'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 /** 两次定时重读追踪至少隔多久，毫秒。 */
 const RefreshIntervalMs = 1_000
@@ -10,7 +11,8 @@ const RefreshIntervalMs = 1_000
  */
 export class ConversationTraceQueue {
   private tail: Promise<void> = Promise.resolve()
-  private timer?: ReturnType<typeof setInterval>
+  private readonly timers = new TimerScope({ name: 'ConversationTraceQueue' })
+  private refreshLease?: TimerLease
   private queued = false
 
   /** project 自己兜住读取失败，队不会因为一次失败断掉。 */
@@ -24,19 +26,19 @@ export class ConversationTraceQueue {
 
   /** 开始定时重读 due 给出的回合，直到 stop；已经在定时时什么也不做。 */
   public watch(due: () => readonly string[]): void {
-    this.timer ??= setInterval(() => {
+    this.refreshLease ??= this.timers.every(RefreshIntervalMs, () => {
       const turns = due()
       if (this.queued || isEmpty(turns)) return
       this.queued = true
       void Promise.all(turns.map((turnId) => this.read(turnId, false))).finally(() => {
         this.queued = false
       })
-    }, RefreshIntervalMs)
+    })
   }
 
   /** 运行收尾：不再定时重读；已经排进队的读取照常读完。 */
   public stop(): void {
-    clearInterval(this.timer)
-    this.timer = undefined
+    this.refreshLease?.cancel()
+    this.refreshLease = undefined
   }
 }

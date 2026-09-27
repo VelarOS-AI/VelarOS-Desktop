@@ -13,7 +13,7 @@ import {
   type CloudWebsitePageTarget,
 } from '@velaros/ipc'
 
-import { Log } from '@velaros-ai/core'
+import { isFalse, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
@@ -172,7 +172,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
       isEnabled: options.isProductAnalyticsEnabled ?? (() => true),
       isReady: options.isProductAnalyticsReady ?? (() => true),
       onNoticeRequired: options.onProductAnalyticsNoticeRequired ?? (() => undefined),
-      accessToken: () => this.#state.session?.accessToken ?? null,
+      accessToken: () => toNullable(this.#state.session?.accessToken),
       postConsent: async (headers, body, signal) => {
         await this.#requestJsonAcrossEndpoints('/v1/analytics/consent', {
           method: 'POST',
@@ -231,7 +231,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
     this.#onFeatureAccess(null)
     this.#onAccountSnapshot(null)
     const releaseSharedSession = await this.#state.mutateStored(() => this.#tokens.clear())
-    if (session && deviceId && releaseSharedSession !== false)
+    if (session && deviceId && !isFalse(releaseSharedSession))
       await this.#releaseOfflineSeat(session, deviceId)
   }
 

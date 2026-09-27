@@ -98,6 +98,7 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
             throw recoveryError(`无效聊天流恢复日志：${path}`, 'STORAGE_READ_FAILED')
           if (!this.closedSessions.has(header.sourceSessionId))
             this.getOrOpen(header.sourceSessionId)
+          // @arch-guard:suspend code-style/require-error-logging 理由：失败经注入的 reportError 上报，并收进 discoveryFailures，一个快照都没读到时抛出。
         } catch (error) {
           discoveryFailures.push(error)
           this.options.reportError(error, path)
@@ -419,6 +420,7 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
       const failures = rejectedReasons(results)
       try {
         await this.flush()
+        // @arch-guard:suspend code-style/require-error-logging 理由：flush 失败收进 failures，释放资源后与其余收尾失败一起以 AggregateError 抛出。
       } catch (error) {
         failures.push(error)
       } finally {
@@ -462,6 +464,7 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
       try {
         if ((await readdir(archive)).includes(StreamRecoveryFileName))
           paths.push(join(archive, StreamRecoveryFileName))
+        // @arch-guard:suspend code-style/require-error-logging 理由：ENOENT 是会话没有归档目录，其余失败经注入的 reportError 上报。
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
           this.options.reportError(error, archive)

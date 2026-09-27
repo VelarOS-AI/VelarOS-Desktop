@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import type { CloudPasswordSession } from '@velaros/ipc'
 
-import { Log, readErrnoCode } from '@velaros-ai/core'
+import { isNull, Log, readErrnoCode, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
@@ -68,18 +68,19 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
   public async load(): Promise<Nullable<CloudPasswordSession>> {
     return this.#mutate((registry) => {
       const binding = registry.productBindings[this.#productId]
-      if (binding === null) return { registry, value: null }
+      if (isNull(binding)) return { registry, value: null }
       if (binding && registry.sessions[binding])
         return { registry, value: registry.sessions[binding] }
 
-      const fallbackAccountId =
-        (registry.lastUsedAccountId && registry.sessions[registry.lastUsedAccountId]
+      const fallbackAccountId = toNullable(
+        registry.lastUsedAccountId && registry.sessions[registry.lastUsedAccountId]
           ? registry.lastUsedAccountId
-          : Object.keys(registry.sessions)[0]) ?? null
+          : Object.keys(registry.sessions)[0]
+      )
       if (!fallbackAccountId) return { registry, value: null }
       return {
         registry: this.#withBinding(registry, fallbackAccountId),
-        value: registry.sessions[fallbackAccountId] ?? null,
+        value: toNullable(registry.sessions[fallbackAccountId]),
       }
     })
   }
@@ -153,7 +154,7 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
           productBindings,
           lastUsedAccountId:
             registry.lastUsedAccountId === accountId && !sharedElsewhere
-              ? (Object.keys(sessions)[0] ?? null)
+              ? toNullable(Object.keys(sessions)[0])
               : registry.lastUsedAccountId,
           updatedAt: new Date().toISOString(),
         },
@@ -216,7 +217,7 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
       deviceId,
       sessions: legacySession ? { [legacySession.account.id]: legacySession } : {},
       productBindings: legacySession ? { [this.#productId]: legacySession.account.id } : {},
-      lastUsedAccountId: legacySession?.account.id ?? null,
+      lastUsedAccountId: toNullable(legacySession?.account.id),
       updatedAt: new Date().toISOString(),
     }
   }

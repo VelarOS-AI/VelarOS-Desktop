@@ -1,4 +1,4 @@
-import { isNull } from '@velaros-ai/core'
+import { isNull, toNullable } from '@velaros-ai/core'
 import type {
   ActExecutionFailure,
   ActExecutionSummary,
@@ -94,7 +94,7 @@ export class ConversationScriptBoard {
 
   /** 这段执行的卡片；还没从追踪里对上时为 null。 */
   public cardOf(executionId: string): Nullable<string> {
-    return this.executionCards.get(executionId) ?? null
+    return toNullable(this.executionCards.get(executionId))
   }
 
   /** 协议没通过的回合一段程序都没执行：撤掉它写的卡，修复后的回合会重新写。 */

@@ -1,5 +1,6 @@
 import type { CloudAccountSnapshot, CloudPasswordSession } from '@velaros/ipc'
 
+import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import type {
@@ -24,7 +25,7 @@ export class CloudSessionState {
   }
 
   public get pendingSnapshot(): Nullable<Promise<CloudAccountSnapshot>> {
-    return this.snapshot?.promise ?? null
+    return toNullable(this.snapshot?.promise)
   }
 
   public beginLogout(): void {

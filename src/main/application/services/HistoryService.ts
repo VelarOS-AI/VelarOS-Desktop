@@ -140,6 +140,7 @@ export class HistoryService implements HistoryServiceApi {
       try {
         this.operations.assertOpen(snapshot.sessionId)
         this.options.payloads.saveSessionPayloadsSync(snapshot, { preserveRuntimePayloads: true })
+        // @arch-guard:suspend code-style/require-error-logging 理由：单项失败不中断其余会话，全部写完后以 AggregateError 抛出。
       } catch (error) {
         failures.push(error)
       }
@@ -210,6 +211,7 @@ export class HistoryService implements HistoryServiceApi {
         ],
         'History operations failed'
       )
+      // @arch-guard:suspend code-style/require-error-logging 理由：写入端关闭失败先收下，观察者照常关闭，之后一并抛出。
     } catch (error) {
       failures.push(error)
     }
@@ -221,6 +223,7 @@ export class HistoryService implements HistoryServiceApi {
         ],
         'History operations failed'
       )
+      // @arch-guard:suspend code-style/require-error-logging 理由：与写入端的关闭失败一并以 AggregateError 抛出。
     } catch (error) {
       failures.push(error)
     }
@@ -239,6 +242,7 @@ export class HistoryService implements HistoryServiceApi {
     const failures: unknown[] = []
     try {
       await this.operations.drain()
+      // @arch-guard:suspend code-style/require-error-logging 理由：排空失败先收下，恢复日志与观察者照常收尾，之后一并抛出。
     } catch (error) {
       failures.push(error)
     }
@@ -250,6 +254,7 @@ export class HistoryService implements HistoryServiceApi {
         ],
         'History operations failed'
       )
+      // @arch-guard:suspend code-style/require-error-logging 理由：与排空失败一并以 AggregateError 抛出。
     } catch (error) {
       failures.push(error)
     }

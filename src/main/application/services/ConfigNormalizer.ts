@@ -1,7 +1,7 @@
 import type { SystemConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 
-import { isBlank, isBoolean, isString } from '@velaros-ai/core'
+import { isBlank, isBoolean, isString, toNullable } from '@velaros-ai/core'
 import {
   type AgentProviderRuntimeConfig,
   type ChatProviderId,
@@ -344,7 +344,7 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     return (
       modelProfiles.credential({
         configuredCredential: apiKey,
-        environmentName: envName ?? null,
+        environmentName: toNullable(envName),
         environment: this.environment,
       }) ||
       preset.defaultApiKey ||

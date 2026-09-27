@@ -1,3 +1,5 @@
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+
 import {
   ConversationThinkingMaxChars,
   type ConversationThinkingProjection,
@@ -20,7 +22,8 @@ interface ThinkingSegment {
  */
 export class ConversationThinkingBoard {
   private readonly segments = new Map<string, ThinkingSegment>()
-  private timer?: ReturnType<typeof setTimeout>
+  private readonly timers = new TimerScope({ name: 'ConversationThinking' })
+  private flushLease?: TimerLease
   private publishedAt = 0
 
   public constructor(private readonly emit: (projection: ConversationThinkingProjection) => void) {}
@@ -35,16 +38,16 @@ export class ConversationThinkingBoard {
       this.flush()
       return
     }
-    this.timer ??= setTimeout(
-      () => this.flush(),
-      Math.max(0, this.publishedAt + ThinkingPublishIntervalMs - Date.now())
+    this.flushLease ??= this.timers.after(
+      Math.max(0, this.publishedAt + ThinkingPublishIntervalMs - Date.now()),
+      () => this.flush()
     )
   }
 
   /** 把还没发出的思考全部发出。 */
   public flush(): void {
-    clearTimeout(this.timer)
-    this.timer = undefined
+    this.flushLease?.cancel()
+    this.flushLease = undefined
     for (const [turnId, segment] of this.segments) {
       if (segment.delivered === segment.text.length) continue
       segment.delivered = segment.text.length

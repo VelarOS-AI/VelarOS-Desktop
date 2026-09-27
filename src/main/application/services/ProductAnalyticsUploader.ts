@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { Log } from '@velaros-ai/core'
+import { isNotNull, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import {
@@ -172,10 +172,15 @@ export class ProductAnalyticsUploader {
 
   private async reserveUpload(now: number): Promise<boolean> {
     if (!this.rateLimitLoaded) {
-      this.lastAttemptAt = (await this.options.tokens.loadProductAnalyticsLastAttemptAt?.()) ?? null
+      this.lastAttemptAt = toNullable(
+        await this.options.tokens.loadProductAnalyticsLastAttemptAt?.()
+      )
       this.rateLimitLoaded = true
     }
-    if (this.lastAttemptAt !== null && now - this.lastAttemptAt < ProductAnalyticsUploadIntervalMs)
+    if (
+      isNotNull(this.lastAttemptAt) &&
+      now - this.lastAttemptAt < ProductAnalyticsUploadIntervalMs
+    )
       return false
     this.lastAttemptAt = now
     await this.options.tokens.saveProductAnalyticsLastAttemptAt?.(now)

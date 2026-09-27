@@ -4,7 +4,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 
-import { Log } from '@velaros-ai/core'
+import { isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { expectedUpdateFiles, releaseContentType } from '../../domain/rules/UpdatesRules'
@@ -29,9 +29,9 @@ export class ReleaseFeedServer implements ReleaseFeedServerApi {
   readonly #token = randomBytes(32).toString('hex')
   readonly #artifactsByName: ReadonlyMap<string, CurrentSoftwareReleaseArtifact>
   readonly #requests = new Map<AbortController, Promise<void>>()
-  #server: Server | undefined
-  #listening: Promise<string> | undefined
-  #closing: Promise<void> | undefined
+  #server?: Server
+  #listening?: Promise<string>
+  #closing?: Promise<void>
   #closed = false
 
   constructor(
@@ -71,7 +71,7 @@ export class ReleaseFeedServer implements ReleaseFeedServerApi {
       server.listen(0, LoopbackHost, () => {
         server.removeListener('error', reject)
         const address = server.address()
-        if (this.#closed || !address || typeof address === 'string') {
+        if (this.#closed || !address || isString(address)) {
           reject(new AppError('INVARIANT', 'Update feed closed during startup.'))
           return
         }

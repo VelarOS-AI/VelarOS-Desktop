@@ -8,7 +8,14 @@ import type {
   StreamAwaitingInputPayload,
 } from '@velaros/ipc/protocol'
 
-import { isArray, isNonBlankString, isPlainObject, isString } from '@velaros-ai/core'
+import {
+  isArray,
+  isFalse,
+  isNonBlankString,
+  isPlainObject,
+  isString,
+  isTrue,
+} from '@velaros-ai/core'
 import {
   type InteractionField,
   type InteractionOption,
@@ -111,7 +118,7 @@ export function platformAnswer(request: Interaction, answer: InteractionAnswer):
   const reason = clipText(answer.reason)
   if (request.kind === 'confirmation') {
     const value: Record<string, unknown> = {
-      approved: answer.approved === true && !answer.declined,
+      approved: isTrue(answer.approved) && !answer.declined,
     }
     if (reason) value.reason = reason
     return value
@@ -132,7 +139,7 @@ export function platformAnswer(request: Interaction, answer: InteractionAnswer):
 
 /** 回答算已回答还是跳过、拒绝：确认看批准与否，提问看是不是跳过。 */
 function answeredStatus(answer: InteractionAnswer): 'answered' | 'declined' {
-  return answer.declined || answer.approved === false ? 'declined' : 'answered'
+  return answer.declined || isFalse(answer.approved) ? 'declined' : 'answered'
 }
 
 /**

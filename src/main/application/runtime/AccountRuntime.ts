@@ -87,6 +87,7 @@ class AccountRuntime implements AccountRuntimeApi {
         )
         try {
           await this.options.ingress.stop()
+          // @arch-guard:suspend code-style/require-error-logging 理由：入口停止失败收进 failures，与其余收尾失败一起以 AggregateError 拒绝关闭回执。
         } catch (error) {
           failures.push(error)
         }
@@ -164,6 +165,7 @@ class AccountRuntime implements AccountRuntimeApi {
     if (this.stopped) return
     try {
       this.options.onAccountReady()
+      // @arch-guard:suspend code-style/require-error-logging 理由：report 是本运行期统一的上报口，先 log.caught 再转给 onError 观察者。
     } catch (error) {
       this.report(error)
     }
