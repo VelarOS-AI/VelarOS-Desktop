@@ -1,6 +1,6 @@
 # Checks
 
-仓库级的轻量检查脚本。架构、代码风格与包边界规则在 arch-guard（`packages/arch-guard-velaros` + 根目录 `arch-guard.config.mjs`），新的架构规则写进那里；这里唯一的分层检查是主进程内部各抽象层的方向（`mainRuntimeBoundary.mjs`），arch-guard 的进程分层不再细分主进程内部。`bun run check` 按顺序跑下面这些门与 arch-guard、lint、类型检查。
+仓库级的轻量检查脚本。架构、代码风格与包边界规则在 arch-guard（`packages/arch-guard-velaros` + 根目录 `arch-guard.config.mjs`），新的架构规则写进那里；这里唯一的分层检查是主进程内部各抽象层的方向（`mainRuntimeBoundary.mjs`），arch-guard 的进程分层不再细分主进程内部。`bun run check` 按顺序跑下面这些门与 arch-guard、lint、格式（`check:format`）、类型检查。
 
 | 脚本                              | 检查什么                                                                                            |
 | --------------------------------- | --------------------------------------------------------------------------------------------------- |

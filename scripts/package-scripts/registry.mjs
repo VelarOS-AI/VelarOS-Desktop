@@ -138,7 +138,7 @@ const ROOT_SCRIPT_METADATA = {
   check: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '提交前的完整门禁：主进程分层、arch-guard、各检查脚本、lint 与全部类型分区。',
+    summary: '提交前的完整门禁：主进程分层、arch-guard、各检查脚本、lint、格式与全部类型分区。',
   },
   'check:release': {
     category: CATEGORY_LABELS.quality,
@@ -258,6 +258,11 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.daily,
     summary: '同 lint，并自动修复能修的问题（如导入排序）。',
+  },
+  'check:format': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary: '验证全仓已按 Prettier 排版（排除项见 .prettierignore）；不齐就跑 bun run format。',
   },
   'check:typecheck-partitions': {
     category: CATEGORY_LABELS.quality,
