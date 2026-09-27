@@ -151,7 +151,11 @@ export class BrowserPreviewWindows {
     const display = ownerWindow
       ? screen.getDisplayMatching(ownerWindow.getBounds())
       : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-    const bounds = computeBrowserPreviewWindowBounds(display.workArea, this.records.size)
+    // 避开已经开着的画中画：按它们现在的位置（用户拖过的也算）；刚建好还没显示出来的也算，几个同时开时才不叠在一起
+    const occupied = [...this.records.values()]
+      .filter((record) => !record.window.isDestroyed())
+      .map((record) => record.window.getBounds())
+    const bounds = computeBrowserPreviewWindowBounds(display.workArea, occupied)
 
     return this.options.createWindow({
       ...bounds,

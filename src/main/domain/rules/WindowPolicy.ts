@@ -111,6 +111,8 @@ const BrowserPreviewViewportAspectRatioRange = {
 
 const BrowserPreviewWindowMargin = 24
 const BrowserPreviewWindowCascadeStep = 24
+/** 并排的画中画之间留的缝：窗口按网页比例微调高度时不碰到邻居。 */
+const BrowserPreviewWindowGap = 20
 const BrowserPreviewWindowMaxCascadeIndex = 5
 const BrowserPreviewWindowMinimumPageShortEdge = 135
 
@@ -170,32 +172,50 @@ export function computeBrowserPreviewWindowMinimumSize({
   }
 }
 
-/** 新画中画窗口从屏幕右下角向左上角逐级错位，天然形成可点击的叠放边缘。 */
+/**
+ * 新画中画窗口的位置：从屏幕右下角起往上排，一列排满再往左开一列，挨个避开已经开着的画中画（用户拖过的按它现在的位置算）。
+ * 窗口拿到首帧后会按网页比例微调高度（以中心为准），所以相邻窗口之间留一道缝；整块屏幕都排满了，才退回在右下角按个数错开叠放。
+ */
 export function computeBrowserPreviewWindowBounds(
   workArea: BrowserPreviewWorkArea,
-  openWindowCount: number
+  occupied: readonly BrowserPreviewWindowBounds[]
 ): BrowserPreviewWindowBounds {
   const availableWidth = Math.max(1, workArea.width - BrowserPreviewWindowMargin * 2)
   const availableHeight = Math.max(1, workArea.height - BrowserPreviewWindowMargin * 2)
   const width = Math.min(BrowserPreviewWindowDefaultSize.width, availableWidth)
   const height = Math.min(BrowserPreviewWindowDefaultSize.height, availableHeight)
-  const cascadeIndex = Math.max(0, openWindowCount) % (BrowserPreviewWindowMaxCascadeIndex + 1)
-  const requestedOffset = cascadeIndex * BrowserPreviewWindowCascadeStep
-  const maximumOffset = Math.max(
-    0,
-    Math.min(
-      workArea.width - width - BrowserPreviewWindowMargin,
-      workArea.height - height - BrowserPreviewWindowMargin
-    )
+  const right = workArea.x + workArea.width - BrowserPreviewWindowMargin
+  const bottom = workArea.y + workArea.height - BrowserPreviewWindowMargin
+  const columns = Math.max(
+    1,
+    Math.floor((availableWidth + BrowserPreviewWindowGap) / (width + BrowserPreviewWindowGap))
   )
-  const offset = Math.min(requestedOffset, maximumOffset)
-
-  return {
-    x: workArea.x + workArea.width - width - BrowserPreviewWindowMargin - offset,
-    y: workArea.y + workArea.height - height - BrowserPreviewWindowMargin - offset,
-    width,
-    height,
+  const rows = Math.max(
+    1,
+    Math.floor((availableHeight + BrowserPreviewWindowGap) / (height + BrowserPreviewWindowGap))
+  )
+  for (let column = 0; column < columns; column += 1) {
+    for (let row = 0; row < rows; row += 1) {
+      const slot = {
+        x: right - width - column * (width + BrowserPreviewWindowGap),
+        y: bottom - height - row * (height + BrowserPreviewWindowGap),
+        width,
+        height,
+      }
+      if (!occupied.some((bounds) => overlaps(bounds, slot))) return slot
+    }
   }
+  const cascadeIndex = occupied.length % (BrowserPreviewWindowMaxCascadeIndex + 1)
+  const offset = Math.min(
+    cascadeIndex * BrowserPreviewWindowCascadeStep,
+    Math.max(0, Math.min(availableWidth - width, availableHeight - height))
+  )
+  return { x: right - width - offset, y: bottom - height - offset, width, height }
+}
+
+/** 两个窗口有没有重叠（贴边不算）。 */
+function overlaps(a: BrowserPreviewWindowBounds, b: BrowserPreviewWindowBounds): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }
 
 /** 保持窗口中心点附近不跳屏，并把自动比例变化后的窗口完整约束在当前屏幕内。 */
