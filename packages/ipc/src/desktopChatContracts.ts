@@ -91,6 +91,11 @@ export interface ChatHookSendTaskEvent extends Omit<
    * 消费者是记忆证据桥（按 role 判信任级别，不看这个字段就会把机器写的协调消息当用户原话入库）。
    */
   peerOrigin?: LooseOptional<{ sessionId: string; title: Nullable<string>; folderId: string }>
+  /**
+   * false：目标在后台收下这条消息，界面停在用户正在看的会话上——新成员照样加进对话，但不切过去。
+   * 缺省是切过去（外部驱动派任务要看得见）。别的会话交活用 false。
+   */
+  activate?: LooseOptional<boolean>
 }
 
 /** 当前 Platform 笔记目录请求。 */

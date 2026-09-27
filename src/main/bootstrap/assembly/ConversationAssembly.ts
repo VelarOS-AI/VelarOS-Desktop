@@ -1,3 +1,5 @@
+import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
+import type { WebSpacePort } from '@velaros-ai/velaros/web'
 import { streamRecoveryStore } from './SharedResources'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
 import { toOptional } from '@velaros-ai/core'
@@ -39,6 +41,10 @@ export function assembleConversation(deps: {
   shellHosts: ShellHostRegistryApi
   memory: MemoryServiceApi
   browser: Pick<BrowserServiceApi, 'conversation' | 'getSite'>
+  /** 网上查资料的无头页面。 */
+  web: WebSpacePort
+  /** 按会话绑好的会话间通信端口。 */
+  sessions(sessionId: string): SessionsSpacePort
 }) {
   const configuration = createConversationConfiguration({
     read: () => ({ chat: deps.configService.chatConfig, system: deps.configService.systemConfig }),
@@ -61,6 +67,9 @@ export function assembleConversation(deps: {
         site: deps.browser.getSite(request.sessionId)?.url,
       }),
     // 每个会话都挂浏览器：浏览器工作区用界面上的内置浏览器，别的工作区用外部浏览器（优先接用户开着的 Chrome）。
+    // 网上查资料、同一个对话里的会话互相交活：每个会话都挂，不常驻，要用时 import。
+    web: deps.web,
+    sessions: (request) => deps.sessions(request.sessionId),
     browser: (request) =>
       deps.browser.conversation(
         request.sessionId,

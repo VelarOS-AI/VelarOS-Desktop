@@ -4,9 +4,16 @@ import { assembleConversation } from './ConversationAssembly'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import { createWorkspaceRootService } from './workspaces'
 import { assembleBrowser, assembleBrowserPreview } from './browser'
+import { WebSearchPages } from '../../adapters/windows/WebSearchPages'
+import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
+import { SessionPeersService } from '../../application/services/SessionPeersService'
+import { sessionAccess } from '../../application/runtime/SessionAccess'
+import { createPeerTaskDelivery } from '../../adapters/hooks/PeerTaskDelivery'
+import { typedIpc } from '../../adapters/ipc'
+import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
 import { linkPreviewsToBackgroundPages } from '../../application/services/BrowserBackgroundPreviews'
 import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
-import { Log } from '@velaros-ai/core'
+import { Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 
@@ -106,6 +113,8 @@ class MainComposition {
       root: storagePathService.getMemoryDir(),
       enabled: () => configService.systemConfig.memory.enabled,
     })
+    // 网上查资料（velaros:web）：搜索与读网页跑在不显示的页面里，独立分区，搜索引擎跟设置走。
+    const webPages = new WebSearchPages()
     const conversationRuntime = assembleConversation({
       configService,
       modelResolver: this.modelRuntime.agentModelResolver,
@@ -115,6 +124,15 @@ class MainComposition {
       shellHosts,
       memory: memoryService,
       browser: browserService,
+      web: {
+        openPage: (signal) => webPages.openPage(signal),
+        resolveRedirect: (url, signal) => webPages.resolveRedirect(url, signal),
+        searchEngine: () => configService.browserConfig.searchEngine,
+        // Google 搜不通之后的退避跨重启记着
+        engineBackoff: new WebEngineBackoffStore(storagePathService.getWebEngineBackoffPath()),
+      },
+      // 会话间通信的服务要读会话目录，得等聊天门面建好才建（见下面）；运行开始时才用到它
+      sessions: (sessionId) => sessionPeers.forSession(sessionId),
     })
     // 一轮运行结束就不再给它开后台页面，开着的关掉。
     conversationRuntime.subscribeRunSettled((sessionId) => browserService.settleRun(sessionId))
@@ -130,6 +148,19 @@ class MainComposition {
         chatStateStore,
         chatFolderRegistryStore,
       })
+    // 同一个对话里的会话互相交活、传话：消息经界面投（界面持有会话与对话的落盘），这一轮的结局从运行时回来。
+    const sessionPeers = new SessionPeersService({
+      catalog: () => sessionInspection.handleListHookSessions(),
+      runtime: conversationRuntime,
+      deliver: createPeerTaskDelivery({
+        resolveWindow: getVelarHookTargetWindow,
+        bridge: hookBridge,
+        delivery: hookTaskDelivery,
+        renderer: typedIpc.renderer,
+        createLease: () => sessionAccess.createLease(),
+      }),
+      browserSite: (sessionId) => toNullable(browserService.getSite(sessionId)?.url),
+    })
     // 浏览器工作区的会话在后台跑、界面切走了：画中画看着它的后台页面。
     const { showBackgroundBrowserPreview, closeBrowserPreviewWindow } = this.desktopActions
     if (showBackgroundBrowserPreview && closeBrowserPreviewWindow)

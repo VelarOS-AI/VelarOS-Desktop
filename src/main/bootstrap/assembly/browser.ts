@@ -42,7 +42,6 @@ export function assembleBrowser(deps: {
     userScriptsPath: storagePathService.getBrowserUserScriptsPath(),
     searchEngine: () => deps.configService.browserConfig.searchEngine,
     backgroundPages: new BrowserBackgroundPages(),
-    externalBrowserProfilePath: storagePathService.getExternalBrowserProfilePath(),
   })
 }
 

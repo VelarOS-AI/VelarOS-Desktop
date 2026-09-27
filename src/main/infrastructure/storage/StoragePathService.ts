@@ -39,7 +39,7 @@ export interface StoragePathServiceApi {
   getSessionScratchPath(sessionId: string): string
   getBrowserSiteWorkspacePath(url: string): string
   getBrowserUserScriptsPath(): string
-  getExternalBrowserProfilePath(): string
+  getWebEngineBackoffPath(): string
 }
 
 const EXECUTION_SPANS_LEDGER_DIR = 'execution-spans'
@@ -232,9 +232,9 @@ class StoragePathService implements StoragePathServiceApi {
     )
   }
 
-  /** VelarOS 自己拉起外部 Chrome 时用的用户数据目录（全局一份）。 */
-  public getExternalBrowserProfilePath(): string {
-    return join(this.getRootDir(), StoragePaths.EXTERNAL_BROWSER_PROFILE_DIR)
+  /** 网页搜索的搜索引擎退避记忆文件（全局一份）。 */
+  public getWebEngineBackoffPath(): string {
+    return join(this.getRootDir(), StoragePaths.WEB_ENGINE_BACKOFF_FILE)
   }
 }
 

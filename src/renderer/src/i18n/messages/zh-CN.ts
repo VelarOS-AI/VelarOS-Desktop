@@ -962,6 +962,9 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       selfTarget: '不能给自己发同组消息，请选择对话组里的另一条会话。',
       outsideFolder: '会话 {sessionId} 不在当前对话组里。同组通信只能发给同一个对话里的会话。',
       noWindow: '主窗口不可用，同组消息暂时无法送达。',
+      deadlock: '会话 {sessionId} 正在等这个会话的回答，不能再把活交给它。',
+      askTarget: '交活要么指定同组的会话，要么指定新开哪种工作区。',
+      projectRoot: '新开项目会话需要项目目录。',
     },
     chatFolder: {
       snapshotInvalid: '文件夹数据无效，已拒绝写入 folders.json。',
@@ -990,7 +993,12 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       urlInvalid: '无效的浏览器网址：{url}',
       pathRequired: '浏览器工作区的文件路径不能为空。',
       siteNotEntered: '当前会话还没有进入浏览器网站。',
+      externalBrowserUnavailable:
+        '外部浏览器用不了：在 Chrome 里打开 chrome://inspect/#remote-debugging 允许远程调试后再试。',
       userScriptUrlMismatch: '当前页面地址不符合这个脚本的匹配规则：{url}',
+    },
+    webSearch: {
+      loadTimeout: '网页 {seconds} 秒还没加载完：{url}',
     },
     browserPreview: {
       noFramePort: '当前宿主未装配浏览器取帧端口。',

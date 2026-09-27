@@ -1,0 +1,51 @@
+import { userFacingError } from '@shared/errors/UserFacingError'
+import { AppError } from '@velaros-ai/core/error'
+import { IpcChannel } from '@velaros/ipc'
+import type { BrowserWindow } from 'electron'
+
+import type { PeerTask } from '../../application/services/SessionPeersService'
+import type { SessionLease } from '../../domain/types/AccountTypes'
+import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
+import type { IpcTransportApi } from '../ipc'
+import type { HookBridgeApi } from './HookBridge'
+import { HookWindowEffects } from './HookWindowEffects'
+import type { HookTaskDeliveryApi } from './VelarHookTaskDeliveryRegistry'
+
+/**
+ * 把同伴消息交给界面去投：界面持有会话与对话的落盘，新成员得由它建进对话、用户消息得由它写下。
+ * 等主窗口的桥就绪，发 `Chat_HookSendTask`（带投递票据，不切界面、不抢焦点），主进程接下这一轮才回；
+ * 界面没交上（目标正忙、窗口没了、超时）就以错误回。
+ */
+export function createPeerTaskDelivery(deps: {
+  resolveWindow(): Nullable<BrowserWindow>
+  bridge: HookBridgeApi
+  delivery: HookTaskDeliveryApi
+  renderer: Pick<IpcTransportApi['renderer'], 'send'>
+  createLease(): SessionLease
+}): (task: PeerTask) => Promise<void> {
+  const effects = new HookWindowEffects(deps.bridge, deps.renderer)
+  return async (task) => {
+    const authorization = deps.createLease()
+    const window = deps.resolveWindow()
+    if (!window)
+      throw userFacingError('UNAVAILABLE', '主窗口不可用，同组消息暂时无法送达。', {
+        key: 'errors.peer.noWindow',
+      })
+    const ready = await deps.bridge.waitFor(window.webContents, HookRendererBridgeReadyTimeoutMs)
+    effects.assert(window, authorization)
+    if (!ready) throw new AppError('TIMEOUT', 'Window renderer did not become hook-ready in time.')
+    await deps.delivery.deliver({
+      commandId: task.messageId,
+      sessionId: task.sessionId,
+      fingerprint: task.messageId,
+      sender: window.webContents,
+      authorization,
+      dispatch: (hookSubmission) =>
+        effects.send(window, authorization, IpcChannel.Chat_HookSendTask, {
+          ...task,
+          timestamp: Date.now(),
+          hookSubmission,
+        }),
+    })
+  }
+}

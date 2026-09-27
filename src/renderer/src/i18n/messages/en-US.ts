@@ -999,6 +999,11 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       outsideFolder:
         'Session {sessionId} is not in this conversation. Peer messages stay within one conversation.',
       noWindow: 'The main window is unavailable, so the peer message could not be delivered.',
+      deadlock:
+        'Session {sessionId} is waiting for this session to answer, so it cannot take more work from it.',
+      askTarget:
+        'Handing off work needs either a session in this conversation or the kind of workspace to open.',
+      projectRoot: 'Opening a project session needs its project folder.',
     },
     chatFolder: {
       snapshotInvalid: 'The folder data is invalid, so writing folders.json was refused.',
@@ -1028,7 +1033,12 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       urlInvalid: 'Invalid browser address: {url}',
       pathRequired: 'The browser workspace file path is required.',
       siteNotEntered: 'This session has not opened a website yet.',
+      externalBrowserUnavailable:
+        'The external browser is unavailable. Allow remote debugging in Chrome at chrome://inspect/#remote-debugging, then try again.',
       userScriptUrlMismatch: "The current page doesn't match this script's rules: {url}",
+    },
+    webSearch: {
+      loadTimeout: 'The page did not finish loading within {seconds} s: {url}',
     },
     browserPreview: {
       noFramePort: 'Browser preview is unavailable in this host.',

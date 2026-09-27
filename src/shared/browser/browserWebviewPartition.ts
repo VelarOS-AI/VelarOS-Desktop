@@ -14,5 +14,11 @@
  */
 export const SharedBrowserWebviewPartition = 'persist:velaros-browser'
 
+/**
+ * 网上查资料（velaros:web）的无头页面用的分区：持久（搜索引擎的同意页、地区设置留着），跟内置浏览器的登录态分开。
+ * 它不是 webview 分区，不装浏览器那套交给模型或用户处理的权限流程——权限一律拒绝，由 WebSearchPages 自己装。
+ */
+export const WebSearchPartition = 'persist:velaros-web'
+
 /** 浏览器空间会挂载的全部会话分区；主进程按此清单逐个安装权限基线。 */
 export const BrowserWebviewPartitions: readonly string[] = [SharedBrowserWebviewPartition]

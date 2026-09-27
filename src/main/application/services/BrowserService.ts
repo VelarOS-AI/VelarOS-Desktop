@@ -12,6 +12,7 @@ import {
 } from '@velaros-ai/velaros/browser'
 import {
   BrowserFileLimits,
+  ExternalBrowserUnavailableReason,
   type BrowserNavigationHistoryRestore,
   type BrowserPageNavigationResult,
   type BrowserPageWindowState,
@@ -41,6 +42,7 @@ import {
   BrowserWorkspaceLimits,
   clampBrowserWorkspaceLimit,
   describeBrowserPage,
+  ExternalBrowserUnavailableGuidance,
   isListedBrowserArtifact,
 } from '../../domain/rules/BrowserRules'
 import type {
@@ -87,8 +89,6 @@ interface BrowserServiceOptions {
   searchEngine(): BrowserSearchEngineId
   /** 后台页面由主进程开，只开给正在运行、界面又没挂着网页的会话。 */
   backgroundPages: BrowserBackgroundPagesApi
-  /** 用户没开着能接的 Chrome 时，VelarOS 自己拉起的外部 Chrome 用的用户数据目录。 */
-  externalBrowserProfilePath: string
 }
 
 type SiteChangedListener = (
@@ -103,8 +103,9 @@ type ViewportChangedListener = (sessionId: string, viewport: BrowserViewportOpti
  * 浏览器运行时一个进程一份，按会话管页面（会话 id 就是聊天会话 id）。每个会话都有浏览器，按工作区分两种：
  * - 浏览器工作区用内置浏览器：界面的 webview 与模型的操作落在同一个运行时会话上。站点就是会话的工作区，
  *   页面自己导航、模型进出站点、界面进出站点都经这里改站点上下文，改完通知界面；界面打开会话时按持久化的地址重新进站。
- * - 别的工作区用外部浏览器：模型进站时接上用户开着的 Chrome（或拉起 VelarOS 自己的那个）另开一个标签页。
- *   站点只给模型用，不通知界面、不算会话的工作区；用户把 Chrome 关了，下一次操作在原来的站点上重开。
+ * - 别的工作区用外部浏览器：模型进站时接上用户开着、允许了远程调试的 Chrome，另开一个标签页；不另外拉起 Chrome，
+ *   接不上就请模型把要网页的活交给同一个对话里的浏览器工作区会话。站点只给模型用，不通知界面、不算会话的工作区；
+ *   用户把 Chrome 关了，下一次操作在原来的站点上重开。
  * 站点上下文只在内存里。
  */
 export interface BrowserServiceApi {
@@ -336,7 +337,7 @@ export class BrowserService implements BrowserServiceApi {
         // 外部浏览器没进站点时不提：非浏览器工作区大多用不上浏览器，每帧一句「还没进站点」是噪音。
         if (mode === 'external' && !site) return {}
         const page = describeBrowserPage(
-          site?.url ?? null,
+          toNullable(site?.url),
           this.runtime.getTurnContextSnapshot(sessionId)
         )
         return { browser: mode === 'external' ? `外部浏览器 ${page}` : page }
@@ -391,8 +392,13 @@ export class BrowserService implements BrowserServiceApi {
       getContext: () => toNullable(this.sites.get(sessionId)),
       enterSite: async (url) => {
         const context = this.enterSite(sessionId, url)
-        if (this.externalSessions.has(sessionId))
-          await this.openExternalPage(sessionId, context, signal)
+        if (this.externalSessions.has(sessionId)) {
+          // 接不上外部浏览器就不算进了站点：state() 如实报没进站点
+          await this.openExternalPage(sessionId, context, signal).catch((error: unknown) => {
+            this.clearSite(sessionId)
+            throw error
+          })
+        }
         // 界面收到通知才把页面挂出来：这里等它挂上并加载到这个地址。
         else await runtime.openPage(sessionId, context, signal)
         return this.sites.get(sessionId) ?? context
@@ -479,8 +485,8 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   /**
-   * 外部浏览器进站：标签页还开着就在里面跳过去；没开过或被用户关掉了，就接上用户开着的 Chrome
-   * （或拉起 VelarOS 自己的那个）另开一个标签页。
+   * 外部浏览器进站：标签页还开着就在里面跳过去；没开过或被用户关掉了，就接上用户开着的 Chrome 另开一个标签页。
+   * 不另外拉起 Chrome：接不上就告诉模型把要网页的活交给同一个对话里的浏览器工作区会话。
    */
   private async openExternalPage(
     sessionId: string,
@@ -491,12 +497,22 @@ export class BrowserService implements BrowserServiceApi {
       await this.runtime.openPage(sessionId, site, signal)
       return
     }
-    await this.runtime.launchExternalBrowserPage(
-      sessionId,
-      site,
-      { url: site.url, userDataDir: this.options.externalBrowserProfilePath },
-      signal
-    )
+    try {
+      await this.runtime.launchExternalBrowserPage(
+        sessionId,
+        site,
+        { url: site.url, spawnIfNoneRunning: false },
+        signal
+      )
+    } catch (error) {
+      if (AppError.from(error).context?.reason !== ExternalBrowserUnavailableReason) throw error
+      throw userFacingError(
+        'UNAVAILABLE',
+        ExternalBrowserUnavailableGuidance,
+        { key: 'errors.browserWorkspace.externalBrowserUnavailable' },
+        { cause: error, context: { reason: ExternalBrowserUnavailableReason } }
+      )
+    }
   }
 
   /**

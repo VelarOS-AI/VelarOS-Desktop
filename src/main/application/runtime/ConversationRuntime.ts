@@ -53,6 +53,8 @@ import {
 import type { SessionExecutionPort } from '../../domain/types/ConversationTypes'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { CodeRunnerApi } from '@velaros-ai/script'
+import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
+import type { WebSpacePort } from '@velaros-ai/velaros/web'
 import type {
   ConversationBrowser,
   ConversationControlOptions,
@@ -61,6 +63,7 @@ import type {
   ConversationInput,
   ConversationMemory,
   ConversationRunConfiguration,
+  ConversationRunOutcome,
   ConversationSessionEvent,
   ConversationWorkspaceHandle,
 } from '../../domain/types/ConversationTypes'
@@ -116,6 +119,10 @@ interface ConversationRuntimeOptions {
   memory?(request: ChatSendRequest, workspace?: string): Promise<ConversationMemory | undefined>
   /** 这一轮交给模型的浏览器（模式按工作区定）；不给就不挂浏览器。 */
   browser?(request: ChatSendRequest): ConversationBrowser | undefined
+  /** 网上查资料（velaros:web）的无头页面，所有会话共用；不给就不挂。 */
+  web?: WebSpacePort
+  /** 这个会话这一轮的会话间通信端口（velaros:sessions）；不给就不挂。 */
+  sessions?(request: ChatSendRequest): SessionsSpacePort | undefined
   /** 注入空闲状态控制会话的资源所有者。 */
   control?(options: ConversationControlOptions): Promise<ConversationWorkspaceHandle>
   /** 注入执行会话的资源所有者。 */
@@ -136,6 +143,10 @@ export interface ConversationRuntimeApi {
   subscribeNotesChanged(listener: (sessionId: string) => void): () => void
   /** 订阅一轮运行结束（成功、失败、中断都算）并返回退订函数。 */
   subscribeRunSettled(listener: (sessionId: string) => void): () => void
+  /** 订阅每轮运行的结局（做完、失败、停下、等人回答），带着这一轮说的话；返回退订函数。 */
+  subscribeRunOutcome(listener: (outcome: ConversationRunOutcome) => void): () => void
+  /** 会话眼下有没有在跑。 */
+  isRunning(sessionId: string): boolean
   /** 分页读取工作笔记目录。 */
   listNotes(
     sessionId: string,
@@ -175,6 +186,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private readonly controlOperations = new Map<string, Promise<unknown>>()
   private readonly notebookListeners = new Set<(sessionId: string) => void>()
   private readonly settledListeners = new Set<(sessionId: string) => void>()
+  private readonly outcomeListeners = new Set<(outcome: ConversationRunOutcome) => void>()
   private readonly deleting = new Set<string>()
   private closing?: Promise<void>
   private cancelling?: Promise<void>
@@ -260,6 +272,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   public subscribeRunSettled(listener: (sessionId: string) => void): () => void {
     this.settledListeners.add(listener)
     return () => this.settledListeners.delete(listener)
+  }
+
+  public subscribeRunOutcome(listener: (outcome: ConversationRunOutcome) => void): () => void {
+    this.outcomeListeners.add(listener)
+    return () => this.outcomeListeners.delete(listener)
+  }
+
+  public isRunning(sessionId: string): boolean {
+    return this.active.has(sessionId)
   }
 
   public listNotes(sessionId: string, input: { after?: string; limit?: number } = {}) {
@@ -495,6 +516,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
       )
       .catch((error) => {
+        run.outcome ??= runOutcome(request, run, 'failed', AppError.getMessage(error))
         reject(error)
         throw error
       })
@@ -502,6 +524,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         this.active.delete(request.sessionId)
         this.notifyNotesChanged(request.sessionId)
         this.notify(this.settledListeners, request.sessionId, '运行结束通知失败')
+        const outcome = run.outcome ?? runOutcome(request, run, 'failed', null)
+        for (const listener of this.outcomeListeners) {
+          try {
+            listener(outcome)
+          } catch (error) {
+            Log.tag('ConversationSession').warn('运行结局通知失败', error)
+          }
+        }
       })
     // 同时观察两张回执，避免 IPC 尚在等待 accepted 时 completed 的拒绝无人接收。
     // 返回原始 promise，调用者仍能分别收到准入和执行失败。
@@ -599,6 +629,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         environment: this.options.environment,
         memory: memory?.scope,
         browser: this.options.browser?.(request),
+        web: this.options.web,
+        sessions: this.options.sessions?.(request),
         // 小部件在脚本执行时交来：先把欠着的正文发掉，再按所在运行放进运行消息
         showWidget: (widget) => {
           const runId = lastTurn && turns.get(lastTurn)
@@ -738,28 +770,34 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           ? { kind: 'aborted', message: '运行已停止。', executionId: request.sessionId }
           : { kind: 'error', message }
       )
+      run.outcome = runOutcome(
+        request,
+        run,
+        signal.aborted ? 'cancelled' : 'failed',
+        signal.aborted ? '运行已停止。' : message
+      )
       await sink.flush()
       if (!admitted) throw failure ?? new AppError('VALIDATION', message)
       return
     }
-    if (signal.aborted || run.presentation?.status === 'cancelled')
+    if (signal.aborted || run.presentation?.status === 'cancelled') {
       sink.handleExecutionState({
         kind: 'aborted',
         message: '运行已停止。',
         executionId: request.sessionId,
       })
-    else if (run.presentation?.status === 'completed')
+      run.outcome = runOutcome(request, run, 'cancelled', '运行已停止。')
+    } else if (run.presentation?.status === 'completed') {
       sink.handleExecutionState(conversationDone({ goal, startedAt }))
-    else {
+      run.outcome = runOutcome(request, run, 'completed', null)
+    } else {
       const notice = run.presentation?.notice
-      sink.handleExecutionState({
-        kind: 'aborted',
-        message:
-          notice?.kind === 'stalled'
-            ? stalledMessage(notice.repeatedSteps, run.locale)
-            : '任务等待新的输入。',
-        executionId: request.sessionId,
-      })
+      const message =
+        notice?.kind === 'stalled'
+          ? stalledMessage(notice.repeatedSteps, run.locale)
+          : '任务等待新的输入。'
+      sink.handleExecutionState({ kind: 'aborted', message, executionId: request.sessionId })
+      run.outcome = runOutcome(request, run, 'waiting', message)
     }
     await sink.flush()
   }
@@ -983,4 +1021,24 @@ export function createConversationRuntime(
   options: ConversationRuntimeOptions
 ): ConversationRuntimeApi {
   return new ConversationRuntime(options)
+}
+
+/** 这一轮的结局：这一轮模型说出来的话按回合先后拼起来。 */
+function runOutcome(
+  request: ChatSendRequest,
+  run: ActiveConversationRun,
+  status: ConversationRunOutcome['status'],
+  reason: Nullable<string>
+): ConversationRunOutcome {
+  const answer = (run.presentation?.messages ?? [])
+    .map((message) => message.text.trim())
+    .filter(Boolean)
+    .join('\n\n')
+  return {
+    sessionId: request.sessionId,
+    messageId: toNullable(request.message.messageId),
+    status,
+    answer,
+    reason,
+  }
 }

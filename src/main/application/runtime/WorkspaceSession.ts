@@ -28,6 +28,10 @@ import { officeOperations, type OfficeSpacePort } from '@velaros-ai/velaros/offi
 import { VelarOfficeModule } from '@velaros-ai/velaros/office/contracts'
 import { projectCapabilityPorts } from '@velaros-ai/velaros/project'
 import type { ShellSpacePort } from '@velaros-ai/velaros/shell'
+import { sessionsOperations } from '@velaros-ai/velaros/sessions'
+import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
+import { webOperations } from '@velaros-ai/velaros/web'
+import { VelarWebModule } from '@velaros-ai/velaros/web/contracts'
 import { isBoolean, isNonBlankString, isPlainObject, isTrue } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { currentPlatform } from '@velaros-ai/core/platform'
@@ -211,6 +215,28 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           )
         }
       }
+      // 网上查资料：搜索、把网页读成文字，跑在不显示的页面里；每个会话都挂，要用时 import。
+      const web = options.web
+      if (web)
+        modules.push(
+          createCapabilityModule({
+            surface: VelarWebModule,
+            implementation: webOperations,
+            instanceId: 'web',
+            context: (call) => ({ abortSignal: call.signal, web }),
+          })
+        )
+      // 同一个对话里的会话互相交活、传话：每个会话都挂，要用时 import。
+      const sessions = options.sessions
+      if (sessions)
+        modules.push(
+          createCapabilityModule({
+            surface: VelarSessionsModule,
+            implementation: sessionsOperations,
+            instanceId: 'sessions',
+            context: (call) => ({ abortSignal: call.signal, sessions }),
+          })
+        )
       const browser = options.browser
       if (browser) {
         // 登录墙门控一轮一份：同一个站点这一轮最多问一次，问过之后批准还是拒绝都不再拦。

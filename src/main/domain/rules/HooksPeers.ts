@@ -87,11 +87,15 @@ export function throwNotInFolder(rawSessionId: string): never {
   })
 }
 
-/** 正文署名与 peerOrigin 一起标识同伴来源。 */
+/**
+ * 正文署名与 peerOrigin 一起标识同伴来源。expectsAnswer：对方在等这一轮的回答（ask），
+ * 这一轮说的话会原样交回去；否则是传话（tell），要回话自己用 velaros:sessions 的 tell。
+ */
 export function formatPeerMessage(
   fromSessionId: string,
   fromTitle: Nullable<string>,
-  body: string
+  body: string,
+  expectsAnswer = false
 ): string {
   const title = toNullable(fromTitle)?.trim()
   const who = title ? `${title}（${fromSessionId}）` : fromSessionId
@@ -100,6 +104,8 @@ export function formatPeerMessage(
     '',
     body.trim(),
     '',
-    '（这条消息来自同一个对话组里的另一条会话，不是用户本人。需要回应时用 peer:send 回给对方。）',
+    expectsAnswer
+      ? '（这是同一个对话里的另一个会话交来的活，不是用户本人说的。它在等你这一轮的回答：你这一轮说的话会原样交回给它，做完把结果说清楚。）'
+      : '（这条消息来自同一个对话里的另一个会话，不是用户本人。要回话用 velaros:sessions 的 tell 回给它。）',
   ].join('\n')
 }

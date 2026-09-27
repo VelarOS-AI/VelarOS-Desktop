@@ -1,3 +1,5 @@
+import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
+import type { WebSpacePort } from '@velaros-ai/velaros/web'
 import type { BrowserWindow } from 'electron'
 import type {
   AppLocale,
@@ -70,6 +72,10 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   memory?: MemoryScopePort
   /** 浏览器会话的浏览器；不给就不挂浏览器能力。 */
   browser?: ConversationBrowser
+  /** 网上查资料（velaros:web）的无头页面；不给就不挂。 */
+  web?: WebSpacePort
+  /** 同一个对话里的会话互相交活、传话（velaros:sessions），已绑好这个会话；不给就不挂。 */
+  sessions?: SessionsSpacePort
   /** 把模型用 `velaros:widget` 交来的小部件显示到对话里。 */
   showWidget(widget: WidgetView): void
   /** 把 `velaros:shell` 前台命令跑着时吐出的输出画到它所在的脚本卡上。 */
@@ -91,6 +97,18 @@ export type ConversationRunConfiguration = Pick<
   ConversationWorkspaceOptions,
   'model' | 'sandbox' | 'confirmationMode'
 > & { provider: string }
+/** 一轮运行怎么收场，给等它回答的一方（别的会话交来的活）。 */
+export interface ConversationRunOutcome {
+  sessionId: string
+  /** 这一轮处理的那条用户消息；请求没带消息 id 时是 null。 */
+  messageId: Nullable<string>
+  /** 做完了、失败了、被停下，还是停下来等人回答。 */
+  status: 'completed' | 'failed' | 'cancelled' | 'waiting'
+  /** 这一轮模型说出来的话，按回合先后拼起来。 */
+  answer: string
+  /** 失败、停下或等输入时的说明；做完了是 null。 */
+  reason: Nullable<string>
+}
 /** 单次运行的资源及当前展示快照。 */
 export interface ActiveConversationRun {
   controller: AbortController
@@ -105,6 +123,8 @@ export interface ActiveConversationRun {
   modelLimits?: ConversationModelLimits
   /** 这一轮的界面语言；提问卡上的按钮与提示按它给。 */
   locale?: AppLocale
+  /** 收场时记下的结局；运行结束后通知订阅方。 */
+  outcome?: ConversationRunOutcome
 }
 
 /** Desktop 对运行时的观察合同；执行事实由各自运行时提供。 */

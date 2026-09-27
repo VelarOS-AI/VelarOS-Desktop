@@ -586,6 +586,50 @@ test('every run end notifies settled listeners, whether it succeeded or failed',
   assert.deepEqual(settled, ['session', 'failed:session'])
 })
 
+test('every run end reports its outcome with what the run said, keyed by the message it handled', async (t) => {
+  const outcomes = []
+  const succeeding = await fixture(t, async function* (input) {
+    yield { type: 'text', text: done(input, '订单 42 已发货') }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  succeeding.runtime.subscribeRunOutcome((outcome) => outcomes.push(outcome))
+  assert.equal(succeeding.runtime.isRunning('session'), false)
+  const withId = request(succeeding.workspace, '查订单')
+  withId.message.messageId = 'peer-1'
+  const run = succeeding.runtime.resolve('session').submit({}, withId)
+  assert.equal(succeeding.runtime.isRunning('session'), true)
+  await run.accepted
+  await run.completed
+  assert.equal(succeeding.runtime.isRunning('session'), false)
+  assert.equal(outcomes.length, 1)
+  assert.equal(outcomes[0].sessionId, 'session')
+  assert.equal(outcomes[0].messageId, 'peer-1')
+  assert.equal(outcomes[0].status, 'completed')
+  assert.match(outcomes[0].answer, /订单 42 已发货/)
+  assert.equal(outcomes[0].reason, null)
+
+  const failing = await fixture(t, async function* () {}, {
+    open: async () => ({
+      session: {
+        trace: async () => ({ executions: [], invocations: [], records: [] }),
+        context: { inspect: async () => ({ cursor: 1, protected: [{}] }) },
+        async *submit() {
+          yield { type: 'error', runId: 'failed', message: 'context unavailable' }
+          yield { type: 'state', runId: 'failed', status: 'failed' }
+        },
+      },
+      close: async () => {},
+    }),
+  })
+  failing.runtime.subscribeRunOutcome((outcome) => outcomes.push(outcome))
+  const failed = failing.runtime.resolve('session').submit({}, request(failing.workspace))
+  await assert.rejects(failed.completed, /context unavailable/)
+  await assert.rejects(failed.accepted, /context unavailable/)
+  assert.equal(outcomes[1].status, 'failed')
+  assert.equal(outcomes[1].messageId, null)
+  assert.match(outcomes[1].reason, /context unavailable/)
+})
+
 test('Desktop admits on the input receipt and cancellation uses retained identities, never the next turn', async (t) => {
   let release
   const guidance = new Promise((resolve) => {
@@ -968,6 +1012,68 @@ test('a browser session drives its page through velaros:browser and sees the pag
   await plain.accepted
   await plain.completed
   assert.equal(JSON.parse(f.frames.at(-1).materials[0].text).partitions.runtime.environment.browser, undefined)
+})
+
+test('every session can import velaros:web and velaros:sessions, and their calls reach the host ports', async (t) => {
+  const hostCalls = []
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                "import {list} from 'velaros:sessions';import {search} from 'velaros:web';import {output} from 'velaros';" +
+                  "const peers = await list();let searched = 'ok';try { await search({ query: '上海天气' }) } catch (error) { searched = String(error.message) }" +
+                  'output({ peers: peers.length, searched });'
+              )
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      web: {
+        searchEngine: () => 'bing',
+        openPage: async () => {
+          hostCalls.push('web.openPage')
+          throw new Error('这个测试不开页面')
+        },
+      },
+      sessions: (sendRequest) => ({
+        list: async () => {
+          hostCalls.push(`sessions.list:${sendRequest.sessionId}`)
+          return [
+            { id: 'b1', workspace: 'browser', title: '网页办公', root: null, site: null, running: false, self: false },
+          ]
+        },
+        ask: async () => {
+          throw new Error('unused')
+        },
+        tell: async () => {
+          throw new Error('unused')
+        },
+      }),
+    }
+  )
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace, '看看同组会话，再搜一下天气'))
+  await run.accepted
+  await run.completed
+  assert.deepEqual(hostCalls, ['sessions.list:session', 'web.openPage'])
+  const calls = f.events
+    .filter((event) => event.kind === 'conversation-script')
+    .flatMap((event) => event.payload.calls)
+  assert(
+    calls.some(
+      (call) => call.moduleId === 'velaros:sessions' && call.operation === 'list' && call.status === 'succeeded'
+    ),
+    JSON.stringify(calls)
+  )
+  assert(
+    calls.some((call) => call.moduleId === 'velaros:web' && call.operation === 'search'),
+    JSON.stringify(calls)
+  )
 })
 
 test('Desktop reads queued and retained input state from Platform archival identities', async (t) => {

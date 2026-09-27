@@ -43,6 +43,15 @@ export function isListedBrowserArtifact(relativePath: string): boolean {
 }
 
 /**
+ * 接不上外部浏览器时交给模型的话：不另开 Chrome，要网页上动手的活交给同一个对话里的浏览器工作区会话，
+ * 只是查资料就用网页搜索。
+ */
+export const ExternalBrowserUnavailableGuidance =
+  '外部浏览器用不了：用户没开着允许远程调试的 Chrome（chrome://inspect/#remote-debugging），也不会另开一个。' +
+  "要在网页上动手的活（登录、填表、下单、点来点去），交给同一个对话里的浏览器工作区会话：velaros:sessions 的 ask({ workspace: 'browser', site: 网址, task: 要它做什么、做完交回什么 })，" +
+  '它用内置浏览器做完把回答交回来；只是查资料就用 velaros:web 的 search 和 read。别用命令行抓网页顶替网页上的操作。'
+
+/**
  * 每帧交给模型的当前页面：地址、标题，加载失败与待处理的弹窗、下载、权限请求。只读运行时的缓存态，
  * 不碰页面。页面还没挂出来（界面没打开这个会话）时照实说。
  */

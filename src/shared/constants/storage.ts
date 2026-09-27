@@ -28,11 +28,8 @@ export const StoragePaths = {
    * 容器目录里（`browser-sites/_user-scripts`），跨站点、跨会话共用一份索引。
    */
   BROWSER_USER_SCRIPTS_DIR: '_user-scripts',
-  /**
-   * 外部浏览器的用户数据目录：用户没开着允许远程调试的 Chrome 时，VelarOS 自己拉起的那个 Chrome 用它，
-   * 登录状态跨会话、跨重启都留着；几个会话同时用时共用这一个 Chrome，各开各的标签页。
-   */
-  EXTERNAL_BROWSER_PROFILE_DIR: 'external-browser-profile',
+  /** 网页搜索的搜索引擎退避记忆（Google 搜不通之后多久内直接走 Bing），跨重启记着。 */
+  WEB_ENGINE_BACKOFF_FILE: 'web-engine-backoff.json',
   /**
    * 长期记忆库：一个作用域一个子目录，一条记忆一个 Markdown 文件，人可读、可手改。
    * 旧版记忆住在 `memory/`（`MEMORY.md` 加 `entries/`），留在原处、不迁移，所以新库另起一个目录。

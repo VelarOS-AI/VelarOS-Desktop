@@ -168,25 +168,25 @@ export function createHookSendTask(
           folderId: existingFolder.id,
           ...memberSpaceOptions,
         })
-        setChatState((prev) =>
-          activateHookTargetFolder(
-            {
-              ...prev,
-              folders: prev.folders.map((folder) =>
-                folder.id === existingFolder.id
-                  ? {
-                      ...folder,
-                      memberSessionIds: [...folder.memberSessionIds, session.id],
-                      activeMemberSessionId: session.id,
-                      updatedAt: Date.now(),
-                    }
-                  : folder
-              ),
-              sessions: sortSessions([session, ...prev.sessions]),
-            },
-            existingFolder
-          )
-        )
+        // 别的会话交来的活在后台做：新成员加进对话，界面不切过去
+        const activate = event.activate ?? true
+        setChatState((prev) => {
+          const next = {
+            ...prev,
+            folders: prev.folders.map((folder) =>
+              folder.id === existingFolder.id
+                ? {
+                    ...folder,
+                    memberSessionIds: [...folder.memberSessionIds, session.id],
+                    activeMemberSessionId: activate ? session.id : folder.activeMemberSessionId,
+                    updatedAt: Date.now(),
+                  }
+                : folder
+            ),
+            sessions: sortSessions([session, ...prev.sessions]),
+          }
+          return activate ? activateHookTargetFolder(next, existingFolder) : next
+        })
         // hook 寻址读磁盘：新成员与注册表指针立即落盘，避免紧随其后的
         // follow/send --project-root 解析到陈旧成员。
         saveSessionToDisk(session)
