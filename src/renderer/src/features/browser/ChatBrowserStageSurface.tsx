@@ -456,6 +456,8 @@ function ChatBrowserMainPane({
         viewport={stage.pageState.viewport}
         browserViewMode={stage.browserViewMode}
         presentationError={stage.presentationError}
+        screenshotShutter={stage.screenshotShutter}
+        onScreenshotShutterDone={stage.dismissScreenshotShutter}
         toolbarSlot={stageToolbarSlot}
         webviewPartition={browserSurface.webviewPartition}
         onNavigateAddress={browserSurface.openBrowserLink}

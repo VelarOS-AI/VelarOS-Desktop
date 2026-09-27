@@ -9,11 +9,12 @@ import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitive
 
 import { useI18n } from '@/i18n'
 
+import type { BrowserViewMode } from '../hooks/browserPageStage.shared'
 import type { BrowserPageStageController } from '../hooks/useBrowserPageStage'
 
 import { resolveBrowserViewportMode } from './browserViewportModes'
 import {
-  listBrowserViewportResolutionPresets,
+  groupBrowserViewportResolutionPresets,
   normalizeBrowserViewportResolution,
 } from './browserViewportResolutions'
 
@@ -36,7 +37,7 @@ export function BrowserViewportResolutionButton({
   const viewportHeight = viewport?.height
   const viewportWidth = viewport?.width
   const currentMode = controller.browserViewMode ?? resolveBrowserViewportMode(viewport)
-  const resolutionPresets = listBrowserViewportResolutionPresets(currentMode)
+  const resolutionGroups = groupBrowserViewportResolutionPresets()
   const resolutionModeActive = !!viewport
 
   useEffect(() => {
@@ -45,23 +46,21 @@ export function BrowserViewportResolutionButton({
     setHeightDraft(String(viewportHeight))
   }, [open, viewportHeight, viewportWidth])
 
-  const applyViewport = (nextViewport: BrowserViewportOptions): void => {
+  /** 预设带着自己的模式（平板、手机是移动模式）；自定义宽高沿用当前模式。 */
+  const applyViewport = (nextViewport: BrowserViewportOptions, mode: BrowserViewMode): void => {
     const normalized = normalizeBrowserViewportResolution({
       width: nextViewport.width,
       height: nextViewport.height,
-      mobile: currentMode === 'mobile',
+      mobile: mode === 'mobile',
     })
     setWidthDraft(String(normalized.width))
     setHeightDraft(String(normalized.height))
-    void controller.setBrowserViewMode(currentMode, normalized)
+    void controller.setBrowserViewMode(mode, normalized)
   }
 
   const handleCustomSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    applyViewport({
-      width: +widthDraft,
-      height: +heightDraft,
-    })
+    applyViewport({ width: +widthDraft, height: +heightDraft }, currentMode)
   }
 
   return (
@@ -97,31 +96,43 @@ export function BrowserViewportResolutionButton({
           <Text className={styles.viewportResolutionTitle}>{t('browser.viewportResolution')}</Text>
           <Text>{t('browser.viewportResolutionDescription')}</Text>
         </div>
-        <div className={styles.viewportResolutionPresets}>
-          {resolutionPresets.map((preset) => {
-            const selected =
-              resolutionModeActive &&
-              viewport?.width === preset.width &&
-              viewport.height === preset.height
-            return (
-              <Button
-                key={preset.id}
-                variant="ghost"
-                size="sm"
-                className={styles.viewportResolutionPreset}
-                title={`${t(preset.nameKey)} · ${preset.label}`}
-                data-selected={selected}
-                disabled={controller.isSettingViewport}
-                onClick={() => applyViewport(preset)}
-              >
-                <span className={styles.viewportResolutionPresetContent}>
-                  <Text className={styles.viewportResolutionPresetName}>{t(preset.nameKey)}</Text>
-                  <Text>{preset.label}</Text>
-                </span>
-              </Button>
-            )
-          })}
-        </div>
+        {resolutionGroups.map((group) => (
+          <section
+            key={group.device}
+            className={styles.viewportResolutionGroup}
+            aria-label={t(group.nameKey)}
+          >
+            <Text className={styles.viewportResolutionGroupTitle}>{t(group.nameKey)}</Text>
+            <div className={styles.viewportResolutionPresets}>
+              {group.presets.map((preset) => {
+                const selected =
+                  resolutionModeActive &&
+                  currentMode === preset.mode &&
+                  viewport?.width === preset.width &&
+                  viewport.height === preset.height
+                return (
+                  <Button
+                    key={preset.id}
+                    variant="ghost"
+                    size="sm"
+                    className={styles.viewportResolutionPreset}
+                    title={`${t(preset.nameKey)} · ${preset.label}`}
+                    data-selected={selected}
+                    disabled={controller.isSettingViewport}
+                    onClick={() => applyViewport(preset, preset.mode)}
+                  >
+                    <span className={styles.viewportResolutionPresetContent}>
+                      <Text className={styles.viewportResolutionPresetName}>
+                        {t(preset.nameKey)}
+                      </Text>
+                      <Text>{preset.label}</Text>
+                    </span>
+                  </Button>
+                )
+              })}
+            </div>
+          </section>
+        ))}
         <form className={styles.viewportResolutionCustom} onSubmit={handleCustomSubmit}>
           <label className={styles.viewportResolutionField}>
             <Text>{t('browser.viewportWidth')}</Text>

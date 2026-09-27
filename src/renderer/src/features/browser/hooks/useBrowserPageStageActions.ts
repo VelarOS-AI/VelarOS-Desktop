@@ -76,6 +76,7 @@ import {
 } from './browserPageStage.pure'
 import {
   type BrowserPageDisplayState,
+  type BrowserScreenshotShutter,
   type BrowserWebviewElement,
   EmptyBrowserPageState,
 } from './browserPageStage.shared'
@@ -878,8 +879,10 @@ interface BrowserPageStageActions {
   isZoomOverlayVisible: boolean
   navigationAction: Nullable<BrowserPageNavigationAction>
   pageZoomFactor: number
+  screenshotShutter: Nullable<BrowserScreenshotShutter>
   navigate: (action: BrowserPageNavigationAction, url?: string) => Promise<void>
   captureScreenshot: () => Promise<void>
+  dismissScreenshotShutter: (id: number) => void
   pickElement: (options?: BrowserElementPickOptions) => Promise<Nullable<BrowserElementSelection>>
   stopPickingElement: () => Promise<Nullable<BrowserElementSelection>>
   setViewport: (viewport: BrowserViewportOptions) => Promise<boolean>
@@ -910,6 +913,9 @@ export function useBrowserPageStageActions({
 
   const [isCapturing, setIsCapturing] = useState(false)
   const isCapturingRef = useLatest(isCapturing)
+  const [screenshotShutter, setScreenshotShutter] =
+    useState<Nullable<BrowserScreenshotShutter>>(null)
+  const screenshotShutterIdRef = useRef(0)
   const [isPickingElement, setIsPickingElement] = useState(false)
   const isPickingElementRef = useLatest(isPickingElement)
   const [isExiting, setIsExiting] = useState(false)
@@ -935,6 +941,7 @@ export function useBrowserPageStageActions({
     zoomOverlayTimerRef.current?.cancel()
     zoomOverlayTimerRef.current = null
     setIsCapturing(false)
+    setScreenshotShutter(null)
     setIsPickingElement(false)
     setIsExiting(false)
     setIsSettingViewport(false)
@@ -1016,9 +1023,23 @@ export function useBrowserPageStageActions({
     const rect = viewportRef.current?.getBoundingClientRect()
     const width = optionalWhenLazy(rect, () => Math.round(rect!.width))
     const height = optionalWhenLazy(rect, () => Math.round(rect!.height))
+    // 按下就闪，截的就是这一刻屏幕上的样子（可视区域、不等页面静下来），像手机截屏
+    screenshotShutterIdRef.current += 1
+    const shutterId = screenshotShutterIdRef.current
+    const developShutter = (
+      screenshot: BrowserScreenshotShutter['screenshot'],
+      addedToComposer: boolean
+    ): void =>
+      setScreenshotShutter({
+        id: shutterId,
+        sessionId: targetSessionId,
+        screenshot,
+        addedToComposer,
+      })
 
     try {
       setIsCapturing(true)
+      developShutter(null, false)
       const screenshot = Result.unwrap(
         await rendererIpc.browser.captureBrowserPageScreenshot(
           targetSessionId,
@@ -1026,6 +1047,9 @@ export function useBrowserPageStageActions({
           browserScreenshotPolicy.buildOptions({
             width,
             height,
+            fullPage: false,
+            waitForNetworkIdle: false,
+            waitForDomStable: false,
           })
         )
       )
@@ -1044,26 +1068,17 @@ export function useBrowserPageStageActions({
             description: AppError.from(error).message,
             showClose: true,
           })
-          return
         }
       }
 
       if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
 
-      messageLatest.current.success({
-        title: tLatest.current(
-          addedToComposer ? 'browser.screenshotAddedToComposer' : 'browser.screenshotSaved'
-        ),
-        description: screenshot.relativePath,
-        actionLabel: tLatest.current('browser.openScreenshot'),
-        showClose: true,
-        onAction: () => {
-          void rendererIpc.system.openPath(targetSessionId, screenshot.path)
-        },
-      })
+      // 截好了不弹提示：缩略图就是回执，点它打开
+      developShutter(screenshot, addedToComposer)
     } catch (err) {
       if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
 
+      setScreenshotShutter((current) => (current?.id === shutterId ? null : current))
       messageLatest.current.error({
         title: tLatest.current('browser.screenshotFailed'),
         description: AppError.from(err).message,
@@ -1473,6 +1488,11 @@ export function useBrowserPageStageActions({
     }
   })
 
+  /** 缩略图滑走了：只收这一次的，后来又按了一次就留着新的。 */
+  const dismissScreenshotShutter = useMemoizedFn((id: number): void => {
+    setScreenshotShutter((current) => (current?.id === id ? null : current))
+  })
+
   return {
     isCapturing,
     isExiting,
@@ -1483,8 +1503,10 @@ export function useBrowserPageStageActions({
     isZoomOverlayVisible,
     navigationAction,
     pageZoomFactor,
+    screenshotShutter,
     navigate,
     captureScreenshot,
+    dismissScreenshotShutter,
     pickElement,
     stopPickingElement,
     setViewport,

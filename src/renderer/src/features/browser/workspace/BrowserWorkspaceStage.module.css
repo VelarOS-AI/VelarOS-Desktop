@@ -96,6 +96,13 @@
   transform: translateX(0);
 }
 
+/* 正在编辑地址时不浮出来：它压在输入框右侧，会盖住正在输入的网址。 */
+.addressForm .addressInput:focus ~ .addressExternalButton:not(:disabled) {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(0.25rem);
+}
+
 .addressExternalButton:hover:not(:disabled) {
   color: var(--foreground);
   background: var(--control-gray-hover-bg);
@@ -256,6 +263,24 @@
 
 .viewportResolutionTitle {
   font-weight: 700;
+}
+
+/* 电脑、平板、手机三组，组名是一行小标题。 */
+.viewportResolutionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.viewportResolutionGroup + .viewportResolutionGroup {
+  margin-top: 0.65rem;
+}
+
+.viewportResolutionGroupTitle {
+  padding-inline: 0.15rem;
+  font-size: var(--ui-font-caption);
+  font-weight: 600;
+  color: var(--muted-foreground);
 }
 
 .viewportResolutionPresets {
@@ -881,10 +906,95 @@
   }
 }
 
+/* 截屏快门：按下去整块舞台白闪一下，像手机截屏。 */
+.screenshotFlash {
+  @apply pointer-events-none absolute inset-0;
+  z-index: 40;
+  background: #fff;
+  opacity: 0;
+  animation: browserScreenshotFlash 380ms ease-out;
+}
+
+@keyframes browserScreenshotFlash {
+  0% {
+    opacity: 0;
+  }
+
+  18% {
+    opacity: 0.85;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 截好的图从页面原位缩进左下角：白边、圆角、投影；下面一行小字说它去了哪。 */
+.screenshotDock {
+  @apply absolute flex flex-col items-start;
+  left: 1rem;
+  bottom: 1rem;
+  z-index: 41;
+  gap: 0.4rem;
+}
+
+.screenshotThumbnail {
+  @apply block w-full cursor-pointer overflow-hidden p-0;
+  border: 3px solid #fff;
+  border-radius: 0.75rem;
+  background: var(--card);
+  box-shadow:
+    0 12px 32px rgb(0 0 0 / 24%),
+    0 0 0 1px rgb(0 0 0 / 8%);
+  transform-origin: top left;
+  transition: box-shadow 160ms ease;
+}
+
+.screenshotThumbnail:hover {
+  box-shadow:
+    0 16px 40px rgb(0 0 0 / 30%),
+    0 0 0 1px rgb(0 0 0 / 12%);
+}
+
+.screenshotThumbnail:focus-visible {
+  outline: 2px solid var(--status-blue);
+  outline-offset: 2px;
+}
+
+.screenshotThumbnail img {
+  @apply pointer-events-none block h-full w-full;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.screenshotCaption {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: var(--ui-font-caption);
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background: rgb(0 0 0 / 62%);
+  opacity: 0;
+  transform: translateY(-0.25rem);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+
+.screenshotCaption[data-visible='true'] {
+  opacity: 1;
+  transform: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .navigationProgress > span {
     width: 100%;
     animation: none;
+  }
+
+  .screenshotFlash {
+    animation-duration: 1ms;
   }
 }
 

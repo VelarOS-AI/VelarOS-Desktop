@@ -31,6 +31,7 @@ import {
 
 import {
   type BrowserPageDisplayState,
+  type BrowserScreenshotShutter,
   type BrowserViewMode,
   type BrowserWebviewElement,
   EmptyBrowserPageState,
@@ -74,8 +75,10 @@ export interface BrowserPageStageController {
   pageZoomFactor: number
   pageState: BrowserPageDisplayState
   browserViewMode: Nullable<BrowserViewMode>
+  screenshotShutter: Nullable<BrowserScreenshotShutter>
   navigate: (action: BrowserPageNavigationAction, url?: string) => Promise<void>
   captureScreenshot: () => Promise<void>
+  dismissScreenshotShutter: (id: number) => void
   pickElement: (options?: {
     onSelection?: (selection: BrowserElementSelection) => void
   }) => Promise<Nullable<BrowserElementSelection>>
@@ -390,8 +393,10 @@ export function useBrowserPageStage({
     pageZoomFactor: pageActions.pageZoomFactor,
     pageState,
     browserViewMode,
+    screenshotShutter: pageActions.screenshotShutter,
     navigate: pageActions.navigate,
     captureScreenshot: pageActions.captureScreenshot,
+    dismissScreenshotShutter: pageActions.dismissScreenshotShutter,
     pickElement: pageActions.pickElement,
     stopPickingElement: pageActions.stopPickingElement,
     setViewport,

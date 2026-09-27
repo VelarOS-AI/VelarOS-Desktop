@@ -7,9 +7,13 @@ import {
   readBrowserViewportMobile,
 } from '@shared/browser/browserViewport'
 
+/** 预设按设备分组：电脑走桌面模式，平板与手机走移动模式。 */
+type BrowserViewportDevice = 'desktop' | 'tablet' | 'phone'
+
 interface BrowserViewportResolutionPreset extends BrowserViewportOptions {
   id: string
   label: string
+  device: BrowserViewportDevice
   mode: BrowserViewMode
   mobile: boolean
   nameKey:
@@ -28,6 +32,7 @@ interface BrowserViewportResolutionPreset extends BrowserViewportOptions {
 export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[] = [
   {
     id: 'desktop-fhd',
+    device: 'desktop',
     nameKey: 'browser.viewportPresetDesktopFhd',
     label: '1920 × 1080',
     width: 1920,
@@ -37,6 +42,7 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
   },
   {
     id: 'macbook-14',
+    device: 'desktop',
     nameKey: 'browser.viewportPresetMacBook14',
     label: '1512 × 982',
     width: 1512,
@@ -46,6 +52,7 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
   },
   {
     id: 'laptop-1440',
+    device: 'desktop',
     nameKey: 'browser.viewportPresetLaptop1440',
     label: '1440 × 900',
     width: 1440,
@@ -55,6 +62,7 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
   },
   {
     id: 'laptop-1366',
+    device: 'desktop',
     nameKey: 'browser.viewportPresetLaptop1366',
     label: '1366 × 768',
     width: 1366,
@@ -64,6 +72,7 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
   },
   {
     id: 'ipad-air',
+    device: 'tablet',
     nameKey: 'browser.viewportPresetIPadAir',
     label: '820 × 1180',
     width: 820,
@@ -73,6 +82,7 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
   },
   {
     id: 'ipad-pro-11',
+    device: 'tablet',
     nameKey: 'browser.viewportPresetIPadPro11',
     label: '834 × 1194',
     width: 834,
@@ -82,6 +92,7 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
   },
   {
     id: 'iphone-pro-max',
+    device: 'phone',
     nameKey: 'browser.viewportPresetIPhoneProMax',
     label: '430 × 932',
     width: 430,
@@ -91,6 +102,7 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
   },
   {
     id: 'iphone-standard',
+    device: 'phone',
     nameKey: 'browser.viewportPresetIPhoneStandard',
     label: '390 × 844',
     width: 390,
@@ -100,6 +112,7 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
   },
   {
     id: 'pixel-7',
+    device: 'phone',
     nameKey: 'browser.viewportPresetPixel7',
     label: '412 × 915',
     width: 412,
@@ -109,6 +122,7 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
   },
   {
     id: 'galaxy-s20',
+    device: 'phone',
     nameKey: 'browser.viewportPresetGalaxyS20',
     label: '360 × 800',
     width: 360,
@@ -118,10 +132,29 @@ export const BrowserViewportResolutionPresets: BrowserViewportResolutionPreset[]
   },
 ]
 
-export function listBrowserViewportResolutionPresets(
-  mode: BrowserViewMode
-): BrowserViewportResolutionPreset[] {
-  return BrowserViewportResolutionPresets.filter((preset) => preset.mode === mode)
+interface BrowserViewportResolutionPresetGroup {
+  device: BrowserViewportDevice
+  nameKey:
+    'browser.viewportGroupDesktop' | 'browser.viewportGroupTablet' | 'browser.viewportGroupPhone'
+  presets: BrowserViewportResolutionPreset[]
+}
+
+const BrowserViewportDeviceNameKeys: Record<
+  BrowserViewportDevice,
+  BrowserViewportResolutionPresetGroup['nameKey']
+> = {
+  desktop: 'browser.viewportGroupDesktop',
+  tablet: 'browser.viewportGroupTablet',
+  phone: 'browser.viewportGroupPhone',
+}
+
+/** 全部预设按电脑、平板、手机分组；不随当前模式筛掉，选哪个就切到它的模式。 */
+export function groupBrowserViewportResolutionPresets(): BrowserViewportResolutionPresetGroup[] {
+  return (['desktop', 'tablet', 'phone'] as const).map((device) => ({
+    device,
+    nameKey: BrowserViewportDeviceNameKeys[device],
+    presets: BrowserViewportResolutionPresets.filter((preset) => preset.device === device),
+  }))
 }
 
 export function normalizeBrowserViewportResolution(

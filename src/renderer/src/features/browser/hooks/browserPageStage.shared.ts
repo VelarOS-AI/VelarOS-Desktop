@@ -1,4 +1,7 @@
-import type { BrowserPageWindowState } from '@velaros-ai/velaros/browser/contracts'
+import type {
+  BrowserPageWindowState,
+  BrowserScreenshotArtifact,
+} from '@velaros-ai/velaros/browser/contracts'
 
 export type BrowserViewMode = 'desktop' | 'mobile'
 
@@ -13,6 +16,20 @@ export const EmptyBrowserPageState: BrowserPageDisplayState = {
   url: null,
   title: null,
   viewport: null,
+}
+
+/**
+ * 一次截屏的快门，像手机截屏：按下去页面白闪一下；截好了带上截图，舞台把它从整页缩进左下角的缩略图，
+ * 停几秒自己滑走，点它打开截图。
+ */
+export interface BrowserScreenshotShutter {
+  /** 每按一次换一个：动画按它从头来。 */
+  id: number
+  sessionId: string
+  /** 还在截是 null。 */
+  screenshot: Nullable<BrowserScreenshotArtifact>
+  /** 截图进了聊天输入框；否则只存了盘。 */
+  addedToComposer: boolean
 }
 
 /**

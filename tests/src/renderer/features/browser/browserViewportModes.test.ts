@@ -10,7 +10,7 @@ import {
 } from '@/features/browser/chrome/browserViewportModes'
 import {
   BrowserViewportResolutionPresets,
-  listBrowserViewportResolutionPresets,
+  groupBrowserViewportResolutionPresets,
   normalizeBrowserViewportResolution,
 } from '@/features/browser/chrome/browserViewportResolutions'
 import {
@@ -106,20 +106,24 @@ void describe('browser viewport modes', () => {
     assert.equal(resolveBrowserScrollbarLayoutThickness(0), 6)
   })
 
-  void test('separates desktop and mobile presets, treating iPad as mobile', () => {
-    const desktopPresets = listBrowserViewportResolutionPresets('desktop')
-    const mobilePresets = listBrowserViewportResolutionPresets('mobile')
+  void test('lists every preset grouped by device, treating tablets and phones as mobile', () => {
+    const groups = groupBrowserViewportResolutionPresets()
 
     assert.deepEqual(
-      desktopPresets.map(({ id }) => id),
-      ['desktop-fhd', 'macbook-14', 'laptop-1440', 'laptop-1366']
+      groups.map(({ device, presets }) => [device, presets.map(({ id }) => id)]),
+      [
+        ['desktop', ['desktop-fhd', 'macbook-14', 'laptop-1440', 'laptop-1366']],
+        ['tablet', ['ipad-air', 'ipad-pro-11']],
+        ['phone', ['iphone-pro-max', 'iphone-standard', 'pixel-7', 'galaxy-s20']],
+      ]
     )
-    assert.deepEqual(
-      mobilePresets.map(({ id }) => id),
-      ['ipad-air', 'ipad-pro-11', 'iphone-pro-max', 'iphone-standard', 'pixel-7', 'galaxy-s20']
+    const [desktop, ...handheld] = groups
+    assert.ok(desktop.presets.every((preset) => preset.mode === 'desktop' && !preset.mobile))
+    assert.ok(
+      handheld.every((group) =>
+        group.presets.every((preset) => preset.mode === 'mobile' && preset.mobile)
+      )
     )
-    assert.ok(desktopPresets.every((preset) => preset.mode === 'desktop' && !preset.mobile))
-    assert.ok(mobilePresets.every((preset) => preset.mode === 'mobile' && preset.mobile))
     assert.deepEqual(
       BrowserViewportResolutionPresets.map(({ width, height, mobile }) => [width, height, mobile]),
       [
@@ -236,11 +240,9 @@ void describe('browser viewport modes', () => {
     )
 
     assert.doesNotMatch(modeButtonSource, /ResizeObserver/u)
-    assert.match(resolutionButtonSource, /listBrowserViewportResolutionPresets\(currentMode\)/u)
-    assert.match(
-      resolutionButtonSource,
-      /controller\.setBrowserViewMode\(currentMode, normalized\)/u
-    )
+    assert.match(resolutionButtonSource, /groupBrowserViewportResolutionPresets\(\)/u)
+    assert.match(resolutionButtonSource, /applyViewport\(preset, preset\.mode\)/u)
+    assert.match(resolutionButtonSource, /controller\.setBrowserViewMode\(mode, normalized\)/u)
     assert.match(controlledSurfaceSource, /isSettingViewport=\{stage\.isSettingViewport\}/u)
     assert.match(controlledSurfaceSource, /browserViewMode=\{stage\.browserViewMode\}/u)
     assert.match(controlledSurfaceSource, /onViewportResize=\{stage\.setViewport\}/u)

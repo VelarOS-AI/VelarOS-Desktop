@@ -39,6 +39,7 @@ import {
   resolveBrowserSearchOrNavigationInput,
 } from '@utils/workspace/browserAddress.utils'
 
+import type { BrowserScreenshotShutter } from '../hooks/browserPageStage.shared'
 import type { BrowserViewMode, BrowserWebviewElement } from '../hooks/useBrowserPageStage'
 
 import {
@@ -52,6 +53,8 @@ import {
   resolveDraggedBrowserViewport,
   resolveKeyboardResizedBrowserViewport,
 } from './browserViewportResize'
+
+import { BrowserScreenshotShutterView } from './BrowserScreenshotShutter'
 
 import styles from './BrowserWorkspaceStage.module.css'
 
@@ -78,6 +81,9 @@ interface BrowserWorkspaceStageProps {
   onPageZoom?: (options: BrowserPageZoomOptions) => Promise<void> | void
   onViewportResize?: (viewport: BrowserViewportOptions) => Promise<unknown> | unknown
   presentationError?: LooseOptional<string>
+  /** 这一次截屏的快门：闪一下，截好了缩成角落里的缩略图。 */
+  screenshotShutter?: LooseOptional<BrowserScreenshotShutter>
+  onScreenshotShutterDone?: (id: number) => void
   toolbarSlot?: ReactNode
 }
 
@@ -102,6 +108,8 @@ export function BrowserWorkspaceStage({
   onPageZoom,
   onViewportResize,
   presentationError,
+  screenshotShutter,
+  onScreenshotShutterDone,
   toolbarSlot,
 }: BrowserWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
@@ -608,6 +616,14 @@ export function BrowserWorkspaceStage({
             </div>
           )}
         </div>
+        {!!screenshotShutter && !!onScreenshotShutterDone && (
+          <BrowserScreenshotShutterView
+            key={screenshotShutter.id}
+            shutter={screenshotShutter}
+            viewportRef={viewportRef}
+            onDone={onScreenshotShutterDone}
+          />
+        )}
         {presentedViewport && !browserViewMode && (
           <Text className={styles.viewportBadge} aria-label={t('browser.emulatedViewport')}>
             {presentedViewport.width} × {presentedViewport.height}
