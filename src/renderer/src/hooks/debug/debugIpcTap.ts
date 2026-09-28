@@ -59,9 +59,9 @@ export function installDebugIpcInvokeTap(
   return (channel: string, ...args: unknown[]): Promise<unknown> => {
     const startedAt = Date.now()
     const id = `ipc-${startedAt}-${Math.random().toString(36).slice(2, 8)}`
-    const argsPreview = serializeDebugPreviewArgs(args)
     const sessionId = extractDebugIpcSessionId(args)
     const shouldRecord = !!sessionId && shouldRecordDebugIpcEvent(channel, args)
+    const argsPreview = shouldRecord ? serializeDebugPreviewArgs(args) : null
 
     return invoke(channel, ...args)
       .then((result) => {
@@ -76,8 +76,8 @@ export function installDebugIpcInvokeTap(
           finishedAt: Date.now(),
           durationMs: Date.now() - startedAt,
           ok: true,
-          argsPreview: toOptional(argsPreview.text),
-          argsTruncated: argsPreview.truncated,
+          argsPreview: toOptional(argsPreview?.text),
+          argsTruncated: argsPreview?.truncated,
           resultPreview: toOptional(resultPreview.text),
           resultTruncated: resultPreview.truncated,
         })
@@ -95,8 +95,8 @@ export function installDebugIpcInvokeTap(
             durationMs: Date.now() - startedAt,
             ok: false,
             error: AppError.getMessage(error),
-            argsPreview: toOptional(argsPreview.text),
-            argsTruncated: argsPreview.truncated,
+            argsPreview: toOptional(argsPreview?.text),
+            argsTruncated: argsPreview?.truncated,
           })
           notifyListeners()
         }

@@ -3,6 +3,7 @@ import type { ReasoningLevel } from '@velaros/ipc/protocol'
 import { isBlank, isEmpty } from '@velaros-ai/core'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
+import type { EnqueueQueuedComposerDraftInput } from '@/hooks/chat/composer/QueuedComposerDraftStore'
 import type { QueuedComposerDraft } from '@/hooks/chat/composer/useQueuedComposerDrafts'
 import { useMemoizedFn } from '@/hooks/generic'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
@@ -22,15 +23,7 @@ interface QueuedComposerDraftsLike {
     id: string,
     send: (draft: QueuedComposerDraft) => Promise<boolean>
   ) => Promise<void>
-  enqueueDraft: (draft: {
-    value: string
-    files: readonly File[]
-    browserElementSelections: readonly BrowserElementSelection[]
-    thinkingDepth: ReasoningLevel
-    goalMode: boolean
-    planMode: boolean
-    virtualPasteReferences: readonly ChatVirtualPasteReference[]
-  }) => void
+  enqueueDraft: (draft: EnqueueQueuedComposerDraftInput, options?: { paused?: boolean }) => void
   takeDraftToInput: (id: string) => Nullable<QueuedComposerDraft>
 }
 
@@ -39,6 +32,7 @@ interface ComposerDraftMutableLike {
   draft: ComposerDraftSlice
   clearMessageDraft: () => void
   mergeQueuedDraftToInput: (item: QueuedComposerDraft) => void
+  restoreMessageDraftIfEmpty: (item: EnqueueQueuedComposerDraftInput) => boolean
 }
 
 interface SubmitComposerDraftFn {
@@ -87,7 +81,7 @@ export function createChatPageComposerDraftInteractions({
   returnQueuedComposerDraftToInput: (id: string) => void
 } {
   const handleSend = async (nextDraft?: ComposerSendDraft): Promise<void> => {
-    const submittedScopeId = composerDraftLatest.current.scopeId
+    const submittedComposerDraft = composerDraftLatest.current
     const input = nextDraft?.value ?? draft.input
     const files = nextDraft?.files ?? draft.files
     const virtualPasteReferences = nextDraft?.virtualPasteReferences ?? draft.virtualPasteReferences
@@ -118,9 +112,11 @@ export function createChatPageComposerDraftInteractions({
       return
     }
 
-    onPendingPreflightDecision?.(input)
+    // 点击即交走当前草稿；保留快照，真实准入失败时回到原会话。
+    submittedComposerDraft.clearMessageDraft()
     let sent = false
     try {
+      onPendingPreflightDecision?.(input)
       sent = await submitComposerDraft({
         input,
         files,
@@ -133,20 +129,20 @@ export function createChatPageComposerDraftInteractions({
       })
     } finally {
       onPendingPreflightDecisionSettled?.()
-    }
-
-    if (!sent) return
-
-    // 准入成功才清除提交的草稿；等待期间的新输入和附件属于下一次提交。
-    const current = composerDraftLatest.current.draft
-    if (
-      composerDraftLatest.current.scopeId === submittedScopeId &&
-      current.input === draft.input &&
-      current.files === draft.files &&
-      current.browserElementSelections === draft.browserElementSelections &&
-      current.virtualPasteReferences === draft.virtualPasteReferences
-    ) {
-      composerDraftLatest.current.clearMessageDraft()
+      if (!sent) {
+        const retainedDraft: EnqueueQueuedComposerDraftInput = {
+          value: input,
+          files,
+          browserElementSelections,
+          virtualPasteReferences,
+          thinkingDepth: draft.thinkingDepth,
+          goalMode: draft.goalMode,
+          planMode: draft.planMode,
+        }
+        // 后续输入归用户的新草稿；旧提交单独保留，等待用户明确重试。
+        if (!submittedComposerDraft.restoreMessageDraftIfEmpty(retainedDraft))
+          queuedComposerDrafts.enqueueDraft(retainedDraft, { paused: true })
+      }
     }
   }
 

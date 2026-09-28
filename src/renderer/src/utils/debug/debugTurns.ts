@@ -4,9 +4,6 @@ import { isEmpty, isNull } from '@velaros-ai/core'
 
 import type { ChatTraceTone } from '@/utils/chat/chatTrace.utils'
 
-/** 面板里最多留多少个回合（最近的）：长会话增量接上来时照这个数截掉最早的，只记个数。 */
-const DebugTurnLimit = 200
-
 /**
  * 增量刷新从哪个请求序号之后读：最后一个回合要重读（它的执行、子任务可能还在推进），之后的是新回合；
  * 不到两个回合时整页重读。
@@ -24,11 +21,10 @@ export function mergeDebugTracePage(
 ): ChatDebugTracePage {
   if (isNull(after) || !previous || previous.sessionId !== next.sessionId) return next
   const turns = [...previous.turns.filter((turn) => turn.sequence <= after), ...next.turns]
-  const dropped = Math.max(0, turns.length - DebugTurnLimit)
   return {
     ...next,
-    turns: turns.slice(dropped),
-    omitted: previous.omitted + next.omitted + dropped,
+    turns,
+    omitted: previous.omitted + next.omitted,
   }
 }
 

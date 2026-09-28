@@ -1,10 +1,11 @@
-import { useState } from 'react'
 import type { AppLocale } from '@velaros/ipc/protocol'
 import type { ReactElement, ReactNode } from 'react'
 
 import type { DebugIpcTapEvent } from '@/hooks/debug/debugIpcTap'
 import { useI18n } from '@/i18n'
 import { formatTraceTimestamp } from '@/utils/chat/chatTrace.utils'
+
+import { DebugJsonBlock } from './DebugJsonBlock'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
 
@@ -34,20 +35,14 @@ function statusTone(ok: boolean): string {
 
 export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
   const { t } = useI18n()
-  const [expanded, setExpanded] = useState(false)
 
   const statusLabel = entry.ok ? 'ok' : t('debug.sections.failed')
 
-  const hasExpandableDetail = !!entry.argsPreview || !!entry.resultPreview || !!entry.error
+  const hasDetail = !!entry.argsPreview || !!entry.resultPreview || !!entry.error
 
   return (
     <div className={styles.networkRow}>
-      <button
-        type="button"
-        className={styles.networkRowButton}
-        aria-expanded={expanded}
-        onClick={() => setExpanded((previous) => !previous)}
-      >
+      <div className={styles.networkRowHeader}>
         <span className={`${styles.networkStatus} ${statusTone(entry.ok)}`}>{statusLabel}</span>
         <span className={styles.networkMethod}>IPC</span>
         <span className={styles.networkUrl} title={entry.channel}>
@@ -56,64 +51,56 @@ export function DebugIpcRow({ entry, locale }: DebugIpcRowProps): ReactElement {
         <span className={styles.networkMeta}>
           {entry.durationMs}ms · {formatTraceTimestamp(entry.startedAt, locale)}
         </span>
-      </button>
+      </div>
 
-      {expanded && (
-        <div className={styles.networkDetail}>
-          <IpcDetailSection title={t('debug.ipc.general')}>
-            <dl className={styles.networkKvList}>
+      <div className={styles.networkDetail}>
+        <IpcDetailSection title={t('debug.ipc.general')}>
+          <dl className={styles.networkKvList}>
+            <div className={styles.networkKvRow}>
+              <dt className={styles.networkKvKey}>{t('debug.ipc.channel')}</dt>
+              <dd className={styles.networkKvValue}>{entry.channel}</dd>
+            </div>
+            <div className={styles.networkKvRow}>
+              <dt className={styles.networkKvKey}>{t('debug.ipc.direction')}</dt>
+              <dd className={styles.networkKvValue}>{t('debug.ipc.directionRendererToMain')}</dd>
+            </div>
+            <div className={styles.networkKvRow}>
+              <dt className={styles.networkKvKey}>{t('debug.ipc.duration')}</dt>
+              <dd className={styles.networkKvValue}>{`${entry.durationMs}ms`}</dd>
+            </div>
+            <div className={styles.networkKvRow}>
+              <dt className={styles.networkKvKey}>{t('debug.ipc.startedAt')}</dt>
+              <dd className={styles.networkKvValue}>
+                {formatTraceTimestamp(entry.startedAt, locale)}
+              </dd>
+            </div>
+            {!!entry.error && (
               <div className={styles.networkKvRow}>
-                <dt className={styles.networkKvKey}>{t('debug.ipc.channel')}</dt>
-                <dd className={styles.networkKvValue}>{entry.channel}</dd>
+                <dt className={styles.networkKvKey}>{t('debug.ipc.error')}</dt>
+                <dd className={styles.networkKvValue}>{entry.error}</dd>
               </div>
-              <div className={styles.networkKvRow}>
-                <dt className={styles.networkKvKey}>{t('debug.ipc.direction')}</dt>
-                <dd className={styles.networkKvValue}>{t('debug.ipc.directionRendererToMain')}</dd>
-              </div>
-              <div className={styles.networkKvRow}>
-                <dt className={styles.networkKvKey}>{t('debug.ipc.duration')}</dt>
-                <dd className={styles.networkKvValue}>{`${entry.durationMs}ms`}</dd>
-              </div>
-              <div className={styles.networkKvRow}>
-                <dt className={styles.networkKvKey}>{t('debug.ipc.startedAt')}</dt>
-                <dd className={styles.networkKvValue}>
-                  {formatTraceTimestamp(entry.startedAt, locale)}
-                </dd>
-              </div>
-              {!!entry.error && (
-                <div className={styles.networkKvRow}>
-                  <dt className={styles.networkKvKey}>{t('debug.ipc.error')}</dt>
-                  <dd className={styles.networkKvValue}>{entry.error}</dd>
-                </div>
-              )}
-            </dl>
+            )}
+          </dl>
+        </IpcDetailSection>
+
+        {!!entry.argsPreview && (
+          <IpcDetailSection title={t('debug.ipc.args')}>
+            <DebugJsonBlock value={entry.argsPreview} />
           </IpcDetailSection>
+        )}
 
-          {!!entry.argsPreview && (
-            <IpcDetailSection title={t('debug.ipc.args')}>
-              <pre className={styles.networkBodyPreview}>
-                {entry.argsPreview}
-                {entry.argsTruncated ? `\n${t('debug.ipc.truncated')}` : ''}
-              </pre>
-            </IpcDetailSection>
-          )}
-
-          {entry.resultPreview ? (
+        {entry.resultPreview ? (
+          <IpcDetailSection title={t('debug.ipc.result')}>
+            <DebugJsonBlock value={entry.resultPreview} />
+          </IpcDetailSection>
+        ) : (
+          !!(hasDetail && entry.ok && !entry.resultPreview) && (
             <IpcDetailSection title={t('debug.ipc.result')}>
-              <pre className={styles.networkBodyPreview}>
-                {entry.resultPreview}
-                {entry.resultTruncated ? `\n${t('debug.ipc.truncated')}` : ''}
-              </pre>
+              <div className={styles.networkDetailEmpty}>—</div>
             </IpcDetailSection>
-          ) : (
-            !!(hasExpandableDetail && entry.ok && !entry.resultPreview) && (
-              <IpcDetailSection title={t('debug.ipc.result')}>
-                <div className={styles.networkDetailEmpty}>—</div>
-              </IpcDetailSection>
-            )
-          )}
-        </div>
-      )}
+          )
+        )}
+      </div>
     </div>
   )
 }

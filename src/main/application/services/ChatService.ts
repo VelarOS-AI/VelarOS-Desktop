@@ -1,7 +1,6 @@
 import type { ChatUpdateGoalLifecycleRequest } from '@velaros/ipc'
 import type {
   ChatDebugTraceRequest,
-  ChatDebugTurnDetailRequest,
   ChatListWorkingNotesRequest,
   ChatReadWorkingNoteRequest,
   ChatSetWorkingNoteResidentRequest,
@@ -273,14 +272,6 @@ class ChatService {
     return this.conversationRuntime.debugTrace(payload.sessionId, {
       branch: payload.branch,
       after: payload.after,
-    })
-  }
-
-  /** 调试面板：一个回合的请求与回复原文。 */
-  public async handleGetDebugTurnDetail(payload: ChatDebugTurnDetailRequest) {
-    return this.conversationRuntime.debugTurnDetail(payload.sessionId, {
-      branch: payload.branch,
-      sequence: payload.sequence,
     })
   }
 

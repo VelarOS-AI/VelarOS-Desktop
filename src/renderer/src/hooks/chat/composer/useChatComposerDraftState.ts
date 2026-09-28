@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
 import { isBlank, isEmpty, isFunction, isTrue } from '@velaros-ai/core'
@@ -23,12 +23,12 @@ interface ComposerDraftState {
 }
 
 interface ComposerQueuedDraftLike {
-  files: File[]
-  browserElementSelections?: BrowserElementSelection[]
+  files: readonly File[]
+  browserElementSelections?: readonly BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
   goalMode: boolean
   planMode: boolean
-  virtualPasteReferences?: ChatVirtualPasteReference[]
+  virtualPasteReferences?: readonly ChatVirtualPasteReference[]
   value: string
 }
 
@@ -48,6 +48,7 @@ interface UseChatComposerDraftStateReturn {
   mergeQueuedDraftToInput: (item: ComposerQueuedDraftLike) => void
   removeBrowserElementSelection: (id: string) => void
   replaceWithPrompt: (prompt: string) => void
+  restoreMessageDraftIfEmpty: (item: ComposerQueuedDraftLike) => boolean
   setFiles: (files: File[]) => void
   setInput: (input: string) => void
   setThinkingDepth: (depth: ReasoningLevel) => void
@@ -59,7 +60,15 @@ interface UseChatComposerDraftStateReturn {
 }
 
 let composerDraftsByScopeCache: Record<string, ComposerDraftState> = {}
+const composerDraftListeners = new Set<() => void>()
 const BrowserElementSelectionLimit = 6
+
+function subscribeComposerDrafts(listener: () => void): () => void {
+  composerDraftListeners.add(listener)
+  return () => {
+    composerDraftListeners.delete(listener)
+  }
+}
 
 function browserElementSelectionKey(selection: BrowserElementSelection): string {
   return [
@@ -132,18 +141,19 @@ export function useChatComposerDraftState({
   isAwaitingInput,
   scopeId,
 }: UseChatComposerDraftStateOptions): UseChatComposerDraftStateReturn {
-  const [draftsByScope, setDraftsByScope] = useState<Record<string, ComposerDraftState>>(
-    () => composerDraftsByScopeCache
+  const storedDraft = useSyncExternalStore(
+    subscribeComposerDrafts,
+    () => composerDraftsByScopeCache[scopeId]
   )
   const draft = useMemo(() => {
     const baseDraft =
-      draftsByScope[scopeId] ??
+      storedDraft ??
       createEmptyComposerDraftState({
         goalMode: defaultGoalMode,
       })
 
     return normalizeComposerDraftState(baseDraft)
-  }, [defaultGoalMode, draftsByScope, scopeId])
+  }, [defaultGoalMode, storedDraft])
 
   const setDraft = useCallback(
     (
@@ -151,27 +161,24 @@ export function useChatComposerDraftState({
         | Partial<ComposerDraftState>
         | ((previous: ComposerDraftState) => Partial<ComposerDraftState>)
     ): void => {
-      setDraftsByScope(() => {
-        const previousDraftBase =
-          composerDraftsByScopeCache[scopeId] ??
-          createEmptyComposerDraftState({
-            goalMode: defaultGoalMode,
-          })
-        const previousDraft = normalizeComposerDraftState(previousDraftBase)
-        const nextPatch = isFunction(updater) ? updater(previousDraft) : updater
-
-        const nextDraft = normalizeComposerDraftState({
-          ...previousDraft,
-          ...nextPatch,
+      const previousDraftBase =
+        composerDraftsByScopeCache[scopeId] ??
+        createEmptyComposerDraftState({
+          goalMode: defaultGoalMode,
         })
-        const nextDraftsByScope = {
-          ...composerDraftsByScopeCache,
-          [scopeId]: nextDraft,
-        }
-
-        composerDraftsByScopeCache = nextDraftsByScope
-        return nextDraftsByScope
+      const previousDraft = normalizeComposerDraftState(previousDraftBase)
+      const nextPatch = isFunction(updater) ? updater(previousDraft) : updater
+      const nextDraft = normalizeComposerDraftState({
+        ...previousDraft,
+        ...nextPatch,
       })
+
+      // 草稿归会话持有；输入框重挂载或切换后，原提交的失败回执仍更新原会话。
+      composerDraftsByScopeCache = {
+        ...composerDraftsByScopeCache,
+        [scopeId]: nextDraft,
+      }
+      for (const listener of composerDraftListeners) listener()
     },
     [defaultGoalMode, scopeId]
   )
@@ -244,6 +251,32 @@ export function useChatComposerDraftState({
       selection: null,
     })
   }, [setDraft])
+  const restoreMessageDraftIfEmpty = useCallback(
+    (item: ComposerQueuedDraftLike): boolean => {
+      const current = composerDraftsByScopeCache[scopeId]
+      if (
+        current &&
+        (!isBlank(current.input) ||
+          !isEmpty(current.files) ||
+          !isEmpty(current.browserElementSelections) ||
+          !isEmpty(current.virtualPasteReferences))
+      )
+        return false
+
+      setDraft({
+        input: item.value,
+        files: [...item.files],
+        browserElementSelections: [...(item.browserElementSelections ?? [])],
+        virtualPasteReferences: [...(item.virtualPasteReferences ?? [])],
+        thinkingDepth: item.thinkingDepth,
+        goalMode: item.goalMode,
+        planMode: item.planMode,
+        selection: { start: item.value.length, end: item.value.length },
+      })
+      return true
+    },
+    [scopeId, setDraft]
+  )
   const mergeQueuedDraftToInput = useCallback(
     (item: ComposerQueuedDraftLike): void => {
       setDraft((previous) => {
@@ -339,6 +372,7 @@ export function useChatComposerDraftState({
     draft,
     mergeQueuedDraftToInput,
     replaceWithPrompt,
+    restoreMessageDraftIfEmpty,
     removeBrowserElementSelection,
     setFiles,
     setInput,

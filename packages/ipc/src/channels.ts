@@ -89,7 +89,6 @@ export enum IpcChannel {
   /** 调试面板读一个会话（或它的支线）的模型回合追踪。 */
   Chat_GetDebugTrace = 'chat:get-debug-trace',
   /** 调试面板取一个回合的请求与回复原文。 */
-  Chat_GetDebugTurnDetail = 'chat:get-debug-turn-detail',
 
   // Execution
   Execution_ProvideInput = 'execution:provide-input',

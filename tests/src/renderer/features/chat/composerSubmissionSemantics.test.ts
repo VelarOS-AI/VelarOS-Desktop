@@ -22,6 +22,7 @@ function fixture(active = true, supportsGuidance = true) {
   }
   const sent: Submission[] = []
   const queued: Array<Parameters<Options['queuedComposerDrafts']['enqueueDraft']>[0]> = []
+  const restored: Array<Parameters<Options['queuedComposerDrafts']['enqueueDraft']>[0]> = []
   let clears = 0
   const options: Options = {
     draft,
@@ -33,8 +34,19 @@ function fixture(active = true, supportsGuidance = true) {
         draft,
         clearMessageDraft: () => {
           clears += 1
+          options.composerDraftLatest.current.draft = {
+            ...options.composerDraftLatest.current.draft,
+            input: '',
+            files: [],
+            browserElementSelections: [],
+            virtualPasteReferences: [],
+          }
         },
         mergeQueuedDraftToInput: () => {},
+        restoreMessageDraftIfEmpty: (item) => {
+          restored.push(item)
+          return true
+        },
       },
     },
     queuedComposerDrafts: {
@@ -55,6 +67,7 @@ function fixture(active = true, supportsGuidance = true) {
     files,
     sent,
     queued,
+    restored,
     get clears() {
       return clears
     },
@@ -86,11 +99,13 @@ void test('不支持实时指导的执行体保持排队语义', async () => {
   assert.equal(f.queued.length, 1)
 })
 
-void test('准入拒绝和提交异常均保留正文附件', async () => {
+void test('准入拒绝和提交异常均恢复提交的正文附件', async () => {
   const f = fixture()
   f.options.submitComposerDraft = async () => false
   await createChatPageComposerDraftInteractions(f.options).handleSend()
-  assert.equal(f.clears, 0)
+  assert.equal(f.clears, 1)
+  assert.equal(f.restored[0].value, f.draft.input)
+  assert.strictEqual(f.restored[0].files, f.files)
   f.options.submitComposerDraft = async () => {
     throw new Error('admission failed')
   }
@@ -98,7 +113,9 @@ void test('准入拒绝和提交异常均保留正文附件', async () => {
     createChatPageComposerDraftInteractions(f.options).handleSend(),
     /admission failed/
   )
-  assert.equal(f.clears, 0)
+  assert.equal(f.clears, 2)
+  assert.equal(f.restored[1].value, f.draft.input)
+  assert.strictEqual(f.restored[1].files, f.files)
 })
 
 void test('迟到的成功回执不会清空等待期间的新草稿', async () => {
@@ -109,10 +126,15 @@ void test('迟到的成功回执不会清空等待期间的新草稿', async () 
       accepted = resolve
     })
   const sending = createChatPageComposerDraftInteractions(f.options).handleSend()
+  assert.equal(f.clears, 1)
+  assert.equal(f.options.composerDraftLatest.current.draft.input, '')
+  assert.deepEqual(f.options.composerDraftLatest.current.draft.files, [])
   f.options.composerDraftLatest.current.draft = { ...f.draft, input: '第二个要求' }
   accepted(true)
   await sending
-  assert.equal(f.clears, 0)
+  assert.equal(f.clears, 1)
+  assert.equal(f.options.composerDraftLatest.current.draft.input, '第二个要求')
+  assert.equal(f.restored.length, 0)
 })
 
 void test('领域正文不改变用户显式选择的计划模式', async () => {
@@ -133,10 +155,69 @@ void test('切换会话后迟到的成功回执不会清空相同内容的草稿
       accepted = resolve
     })
   const sending = createChatPageComposerDraftInteractions(f.options).handleSend()
-  f.options.composerDraftLatest.current.scopeId = 'session-b'
+  f.options.composerDraftLatest.current = {
+    ...f.options.composerDraftLatest.current,
+    scopeId: 'session-b',
+    draft: f.draft,
+  }
   accepted(true)
   await sending
-  assert.equal(f.clears, 0)
+  assert.equal(f.clears, 1)
+  assert.equal(f.options.composerDraftLatest.current.draft.input, f.draft.input)
+  assert.equal(f.restored.length, 0)
+})
+
+void test('等待准入时立即交走正文附件，迟到的拒绝只恢复原会话', async () => {
+  const f = fixture(false)
+  let rejectAdmission!: (value: boolean) => void
+  f.options.submitComposerDraft = () =>
+    new Promise((resolve) => {
+      rejectAdmission = resolve
+    })
+  const pending = createChatPageComposerDraftInteractions(f.options).handleSend({
+    value: '实际点击提交的内容',
+    files: f.files,
+  })
+  assert.equal(f.clears, 1)
+  assert.equal(f.options.composerDraftLatest.current.draft.input, '')
+  assert.deepEqual(f.options.composerDraftLatest.current.draft.files, [])
+  f.options.composerDraftLatest.current = {
+    scopeId: 'session-b',
+    draft: { ...f.draft, input: '另一会话的新草稿' },
+    clearMessageDraft: () => assert.fail('迟到回执不能清空另一会话'),
+    mergeQueuedDraftToInput: () => assert.fail('迟到回执不能恢复到另一会话'),
+    restoreMessageDraftIfEmpty: () => assert.fail('迟到回执不能恢复到另一会话'),
+  }
+  rejectAdmission(false)
+  await pending
+  assert.equal(f.restored.length, 1)
+  assert.equal(f.restored[0].value, '实际点击提交的内容')
+  assert.strictEqual(f.restored[0].files, f.files)
+  assert.equal(f.options.composerDraftLatest.current.draft.input, '另一会话的新草稿')
+})
+
+void test('准入失败时已有新草稿，旧提交保留在暂停队列且不自动重发', async () => {
+  const f = fixture(false)
+  let rejectAdmission!: (value: boolean) => void
+  let paused = false
+  f.options.submitComposerDraft = () =>
+    new Promise((resolve) => {
+      rejectAdmission = resolve
+    })
+  f.options.composerDraftLatest.current.restoreMessageDraftIfEmpty = () => false
+  f.options.queuedComposerDrafts.enqueueDraft = (item, options) => {
+    f.queued.push(item)
+    paused = options?.paused === true
+  }
+  const pending = createChatPageComposerDraftInteractions(f.options).handleSend()
+  f.options.composerDraftLatest.current.draft = { ...f.draft, input: '新的内容' }
+  rejectAdmission(false)
+  await pending
+  assert.equal(f.options.composerDraftLatest.current.draft.input, '新的内容')
+  assert.equal(f.queued.length, 1)
+  assert.equal(f.queued[0].value, f.draft.input)
+  assert.strictEqual(f.queued[0].files, f.files)
+  assert.equal(paused, true)
 })
 
 void test('排队输入指导失败保持原身份、位置和附件，成功才移除', async () => {

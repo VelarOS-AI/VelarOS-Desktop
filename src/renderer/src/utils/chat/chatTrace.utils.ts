@@ -1,20 +1,12 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { isPresent, isString, Log, stringifyPretty, truncate } from '@velaros-ai/core'
+import { isPresent, truncate } from '@velaros-ai/core'
 import { getToolActivitySummary } from '@velaros-ai/ui/conversation'
 
 import { type ChatTraceEvent } from '@/hooks/chat'
 import { translateMessage } from '@/i18n'
 
-const log = Log.tag('chat-trace-utils')
-
 export type ChatTraceTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
-
-interface ChatTraceMeta {
-  title: string
-  detail?: string
-  tone: ChatTraceTone
-}
 
 export function formatTraceTimestamp(value: number, locale: AppLocale): string {
   return new Intl.DateTimeFormat(locale, {
@@ -22,108 +14,6 @@ export function formatTraceTimestamp(value: number, locale: AppLocale): string {
     minute: '2-digit',
     second: '2-digit',
   }).format(value)
-}
-
-export function getTraceEventMeta(event: ChatTraceEvent, locale: AppLocale): ChatTraceMeta {
-  const unknownLabel = translateMessage(locale, 'common.unknown')
-
-  switch (event.kind) {
-    case 'run-start':
-      return {
-        title: translateMessage(locale, 'trace.runStartTitle'),
-        detail: event.summary,
-        tone: 'neutral',
-      }
-    case 'turn-context':
-      return {
-        title: translateMessage(locale, 'trace.turnContextTitle', { turn: event.turn ?? '?' }),
-        detail: event.summary ?? translateMessage(locale, 'trace.turnContextDetail'),
-        tone: 'neutral',
-      }
-    case 'turn-start':
-      return {
-        title: translateMessage(locale, 'trace.turnStartTitle', { turn: event.turn ?? '?' }),
-        detail: translateMessage(locale, 'trace.turnStartDetail'),
-        tone: 'running',
-      }
-    case 'turn-end':
-      return {
-        title: translateMessage(locale, 'trace.turnEndTitle', { turn: event.turn ?? '?' }),
-        detail: translateMessage(locale, 'trace.turnEndDetail'),
-        tone: 'neutral',
-      }
-    case 'reconnecting':
-      return {
-        title: translateMessage(locale, 'trace.reconnectingTitle'),
-        detail: event.summary,
-        tone: 'warning',
-      }
-    case 'tool-start':
-      return {
-        title: translateMessage(locale, 'trace.toolStartTitle', {
-          name: event.toolName ?? unknownLabel,
-        }),
-        detail: translateMessage(locale, 'trace.toolStartDetail'),
-        tone: 'running',
-      }
-    case 'tool-finish':
-      return {
-        title: translateMessage(
-          locale,
-          event.error ? 'trace.toolFailTitle' : 'trace.toolFinishTitle',
-          {
-            name: event.toolName ?? unknownLabel,
-          }
-        ),
-        detail: event.error ?? translateMessage(locale, 'trace.toolFinishDetail'),
-        tone: event.error ? 'error' : 'success',
-      }
-    case 'done':
-      return {
-        title: translateMessage(locale, 'trace.doneTitle'),
-        detail: event.summary,
-        tone: 'success',
-      }
-    case 'aborted':
-      return {
-        title: translateMessage(locale, 'trace.abortedTitle'),
-        detail: event.summary,
-        tone: 'warning',
-      }
-    case 'error':
-      return {
-        title: translateMessage(locale, 'trace.errorTitle'),
-        detail: event.error ?? event.summary,
-        tone: 'error',
-      }
-    case 'awaiting-input':
-      return {
-        title: translateMessage(locale, 'trace.awaitingInputTitle'),
-        detail: event.summary,
-        tone: 'warning',
-      }
-    case 'awaiting-confirmation':
-      return {
-        title: translateMessage(locale, 'trace.awaitingConfirmationTitle'),
-        detail: event.summary,
-        tone: 'warning',
-      }
-  }
-}
-
-export function formatDebugValue(value: any): string {
-  if (!isPresent(value)) return ''
-
-  if (isString(value)) return value
-
-  try {
-    return stringifyPretty(value)
-  } catch (error) {
-    log.debug('序列化 trace 调试值失败，使用字符串兜底', {
-      error: String(error),
-    })
-    return String(value)
-  }
 }
 
 /**

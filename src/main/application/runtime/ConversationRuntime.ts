@@ -1,4 +1,4 @@
-import type { ChatDebugTracePage, ChatDebugTurnDetail, ChatSendRequest } from '@velaros/ipc'
+import type { ChatDebugTracePage, ChatSendRequest } from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
@@ -51,7 +51,7 @@ import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
 import { ConversationAgentBoard } from './ConversationAgents'
 import { ConversationCommandOutputBoard } from './ConversationCommandOutput'
-import { readDebugTrace, readDebugTurnDetail } from './ConversationDebugTrace'
+import { readDebugTrace } from './ConversationDebugTrace'
 import {
   awaitingState,
   ConversationInteractionBoard,
@@ -165,11 +165,6 @@ export interface ConversationRuntimeApi {
     sessionId: string,
     input?: { branch?: string; after?: number }
   ): Promise<ChatDebugTracePage>
-  /** 调试面板：一个回合的请求与回复原文。 */
-  debugTurnDetail(
-    sessionId: string,
-    input: { branch?: string; sequence: number }
-  ): Promise<ChatDebugTurnDetail>
   /** 停止会话并删除其 Platform 数据。 */
   deleteSession(sessionId: string): Promise<void>
   /** 中断当前运行并等待释放，随后仍可接收新任务。 */
@@ -285,14 +280,21 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   public listNotes(sessionId: string, input: { after?: string; limit?: number } = {}) {
-    return this.withSessionControl(sessionId, (session) => session.listNotes(input), {
-      items: [],
-      nextAfter: null,
-    })
+    return this.withSessionControl(
+      sessionId,
+      (session) => session.listNotes(input),
+      {
+        items: [],
+        nextAfter: null,
+      },
+      { readActive: true }
+    )
   }
 
   public readNote(sessionId: string, input: RuntimeNoteRead) {
-    return this.withSessionControl(sessionId, (session) => session.readNote(input))
+    return this.withSessionControl(sessionId, (session) => session.readNote(input), undefined, {
+      readActive: true,
+    })
   }
 
   /** 调试面板读这个会话（或它的一条支线）的模型回合：运行中读活动运行时，空闲时临时打开控制会话。 */
@@ -301,16 +303,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       sessionId,
       (handle) => readDebugTrace((query) => handle.trace(query), sessionId, input),
       { sessionId: input.branch ?? sessionId, branches: [], turns: [], omitted: 0 },
-      { readActive: true }
-    )
-  }
-
-  /** 调试面板取一个回合的请求与回复原文。 */
-  public debugTurnDetail(sessionId: string, input: { branch?: string; sequence: number }) {
-    return this.withSessionHandle(
-      sessionId,
-      (handle) => readDebugTurnDetail((query) => handle.trace(query), input),
-      undefined,
       { readActive: true }
     )
   }
@@ -685,6 +677,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           turns.set(event.turnId, event.runId)
           lastTurn = event.turnId
           await traces.read(event.turnId, false)
+          this.notifyNotesChanged(request.sessionId)
         }
         if (event.type === 'state')
           executing = event.status === 'executing' || (executing && event.status === 'waiting')

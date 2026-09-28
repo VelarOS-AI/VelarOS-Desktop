@@ -1,53 +1,20 @@
-import { useState } from 'react'
 import type { ReactElement } from 'react'
+
+import { DebugJsonBlock } from './DebugJsonBlock'
 
 import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
 
-type DebugConsoleRowTone = 'neutral' | 'ok' | 'error' | 'warn'
-
 interface DebugConsoleRowProps {
   primary: string
-  meta?: string
-  detail?: string
-  tone?: DebugConsoleRowTone
-  repeatCount?: number
+  meta: string
+  tone: 'neutral' | 'error' | 'warn'
 }
 
-export function DebugConsoleRow({
-  primary,
-  meta,
-  detail,
-  tone = 'neutral',
-  repeatCount = 1,
-}: DebugConsoleRowProps): ReactElement {
-  const [expanded, setExpanded] = useState(false)
-  const hasDetail = !!detail
-  const toneClassName =
-    tone === 'ok'
-      ? styles.rowToneOk
-      : tone === 'error'
-        ? styles.rowToneError
-        : tone === 'warn'
-          ? styles.rowToneWarn
-          : styles.rowToneNeutral
-
+export function DebugConsoleRow({ primary, meta, tone }: DebugConsoleRowProps): ReactElement {
   return (
-    <div className={`${styles.consoleRow} ${toneClassName}`}>
-      <button
-        type="button"
-        className={styles.consoleRowButton}
-        disabled={!hasDetail}
-        aria-expanded={expanded}
-        onClick={() => {
-          if (!hasDetail) return
-          setExpanded((previous) => !previous)
-        }}
-      >
-        <span className={styles.consoleRowPrimary}>{primary}</span>
-        {repeatCount > 1 && <span className={styles.consoleRowRepeat}>×{repeatCount}</span>}
-        {!!meta && <span className={styles.consoleRowMeta}>{meta}</span>}
-      </button>
-      {hasDetail && expanded && <pre className={styles.consoleRowDetail}>{detail}</pre>}
+    <div className={styles.consoleRow} data-tone={tone}>
+      <div className={styles.consoleRowMeta}>{meta}</div>
+      <DebugJsonBlock value={primary} />
     </div>
   )
 }

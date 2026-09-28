@@ -13,7 +13,6 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Chat_GetGoalLifecycle,
   IpcChannel.Chat_UpdateGoalLifecycle,
   IpcChannel.Chat_GetDebugTrace,
-  IpcChannel.Chat_GetDebugTurnDetail,
   IpcChannel.App_CheckForUpdates,
   IpcChannel.App_DownloadUpdate,
   IpcChannel.App_RestartToUpdate,

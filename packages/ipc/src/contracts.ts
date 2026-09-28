@@ -48,8 +48,6 @@ import type { ChatUpdateGoalLifecycleRequest } from './desktopChatContracts'
 import type {
   ChatDebugTracePage,
   ChatDebugTraceRequest,
-  ChatDebugTurnDetail,
-  ChatDebugTurnDetailRequest,
   ChatListWorkingNotesRequest,
   ChatReadWorkingNoteRequest,
   ChatSetWorkingNoteResidentRequest,
@@ -364,10 +362,6 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_GetDebugTrace]: IpcRequestContract<
     ChatDebugTraceRequest,
     Result<ChatDebugTracePage>
-  >
-  [IpcChannel.Chat_GetDebugTurnDetail]: IpcRequestContract<
-    ChatDebugTurnDetailRequest,
-    Result<ChatDebugTurnDetail>
   >
   [IpcChannel.Execution_ProvideInput]: IpcRequestContract<ExecutionProvideInputRequest, void>
   [IpcChannel.Execution_ProvideGuidance]: IpcRequestContract<ExecutionProvideGuidanceRequest, void>

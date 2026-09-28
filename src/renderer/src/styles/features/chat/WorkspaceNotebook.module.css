@@ -1,7 +1,7 @@
 @reference "../../../index.css";
 
 .popover {
-  width: min(390px, calc(100vw - 32px));
+  width: min(440px, calc(100vw - 32px));
   padding: 0;
   overflow: hidden;
 }
@@ -9,14 +9,12 @@
 .panel {
   display: grid;
   max-height: min(520px, calc(100vh - 92px));
-  grid-template-rows: auto minmax(0, auto) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
 .header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  display: grid;
+  gap: 6px;
   padding: 15px 16px 13px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
 }
@@ -65,12 +63,6 @@
   overflow-wrap: anywhere;
 }
 
-.confirmationActions {
-  display: inline-flex;
-  flex-shrink: 0;
-  gap: 4px;
-}
-
 .error {
   margin: 0;
   padding: 8px 16px 10px;
@@ -79,4 +71,43 @@
   background: color-mix(in srgb, var(--destructive) 5%, transparent);
   font-size: 11px;
   line-height: 16px;
+}
+
+.trigger {
+  @apply flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] text-foreground;
+}
+
+.trigger:hover,
+.trigger[data-active='true'] {
+  background: var(--surface-settings-card);
+}
+
+.heading {
+  @apply flex min-w-0 items-center gap-2 text-[13px] text-foreground;
+}
+
+.description {
+  @apply m-0 text-xs leading-5 text-muted-foreground;
+}
+
+.count {
+  @apply ml-auto text-xs tabular-nums text-muted-foreground;
+}
+
+.state {
+  @apply m-0 px-4 py-3 text-xs text-muted-foreground;
+}
+
+.empty {
+  @apply flex flex-col items-center gap-3 px-4 py-8 text-xs text-muted-foreground;
+}
+
+.badge {
+  @apply shrink-0 rounded px-1.5 py-0.5 text-[10px] leading-4 text-muted-foreground;
+  background: var(--surface-settings-card);
+}
+
+.badge[data-resident='true'] {
+  color: var(--status-green);
+  background: color-mix(in srgb, var(--status-green) 10%, transparent);
 }

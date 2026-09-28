@@ -3,10 +3,7 @@ import { test } from 'node:test'
 
 import type { ActTracePage, ActTraceQuery, ActTurnTrace } from '@velaros-ai/velaros'
 
-import {
-  readDebugTrace,
-  readDebugTurnDetail,
-} from '@main/application/runtime/ConversationDebugTrace'
+import { readDebugTrace } from '@main/application/runtime/ConversationDebugTrace'
 
 const record = (sequence: number, title: string, body: unknown, truncated = false) => ({
   ref: { sessionId: 'root', id: `${title}-${sequence}` },
@@ -155,14 +152,14 @@ void test('each turn becomes one summary row: usage with cache reads, decision, 
   const [execution] = row!.executions
   assert.equal(execution!.status, 'failed')
   assert.equal(execution!.failure?.code, 'OUTPUT_SCHEMA')
-  // 摘要里的源码截过，原文另按回合取
-  assert.equal(execution!.sourceTruncated, true)
-  assert.ok(execution!.source.length < 5_000)
+  // 源码随回合完整返回
+  assert.equal(execution!.sourceTruncated, false)
+  assert.equal(execution!.source.length, 5_000)
   assert.deepEqual(
     execution!.calls.map((call) => `${call.module}.${call.operation}:${call.status}`),
     ['velaros:code.query:failed']
   )
-  // 完整的入参与返回按两格缩进排开；面板渲染时不再解析，也就不会在渲染里写日志
+  // 完整的入参与返回按两格缩进排开
   assert.equal(execution!.calls[0]!.input, '{\n  "intent": "definition"\n}')
 })
 
@@ -183,7 +180,7 @@ void test('a call payload cut short by the page budget is passed through as it i
   assert.equal(call!.truncated, true)
 })
 
-void test('pages are read until the end, projected as they arrive, and only the latest 200 turns are kept', async () => {
+void test('pages are read until the end, projected as they arrive, and all turns are kept', async () => {
   const turns = Array.from({ length: 205 }, (_, index) => turn(index + 1))
   const { read, queries } = pages(turns, [
     {
@@ -198,16 +195,16 @@ void test('pages are read until the end, projected as they arrive, and only the 
     },
   ])
   const page = await readDebugTrace(read, 'root', { after: 0 })
-  assert.equal(page.turns.length, 200)
-  assert.equal(page.omitted, 5)
-  assert.equal(page.turns[0]!.turnId, 'turn-6')
+  assert.equal(page.turns.length, 205)
+  assert.equal(page.omitted, 0)
+  assert.equal(page.turns[0]!.turnId, 'turn-1')
   assert.equal(page.turns.at(-1)!.turnId, 'turn-205')
   assert.deepEqual(page.branches, [
     { sessionId: 'agent:root:job-1', kind: 'agent', status: 'closed' },
   ])
-  // 一页八个回合、预算取上限，读到没有下一页为止
-  assert.ok(queries.every((query) => query.limit === 8 && query.maxChars === 8_000_000))
-  assert.equal(queries.length, Math.ceil(205 / 8))
+  // 每页完整读取一个回合，读到没有下一页为止
+  assert.ok(queries.every((query) => query.limit === 1 && query.fullContent === true))
+  assert.equal(queries.length, 205)
 })
 
 void test('a branch is read with its own session id, and an incremental read starts after the given request', async () => {
@@ -222,14 +219,22 @@ void test('a branch is read with its own session id, and an incremental read sta
   assert.equal(queries[0]!.after, 20)
 })
 
-void test('the raw text of one turn is read by its request sequence; a sequence that is gone is NOT_FOUND', async () => {
-  const { read, queries } = pages([turn(1), turn(2)])
-  const detail = await readDebugTurnDetail(read, { sequence: 20 })
-  assert.equal(detail.fingerprint, 'fp-2')
-  assert.equal(detail.system, 'SYSTEM PROMPT')
-  assert.equal(detail.response, 'raw reply')
-  // 协议判定是 JSON：排开之后面板的预览才折得起来
+void test('raw content is returned with each turn, including text beyond old detail limits', async () => {
+  const base = turn(1)
+  const system = `${'系统指令\n'.repeat(2000)}SYSTEM_END`
+  const messages = JSON.stringify([{ role: 'user', content: `${'x'.repeat(450_000)}MESSAGE_END` }])
+  const response = `${'r'.repeat(450_000)}RESPONSE_END`
+  const { read, queries } = pages([
+    turn(1, {
+      requestSummary: { ...base.requestSummary!, system, messages },
+      response: record(12, 'assistant', response),
+    }),
+  ])
+  const detail = (await readDebugTrace(read, 'root')).turns[0]!.detail
+  assert.equal(detail.system, system)
+  assert.equal(detail.messages, messages)
+  assert.equal(detail.response, response)
+  assert.equal(detail.responseTruncated, false)
   assert.match(detail.decision, /\n {2}"status": "accepted",\n/)
-  assert.deepEqual(queries[0], { sessionId: undefined, after: 19, limit: 1, maxChars: 8_000_000 })
-  await assert.rejects(readDebugTurnDetail(read, { sequence: 25 }), { code: 'NOT_FOUND' })
+  assert.equal(queries[0]!.fullContent, true)
 })

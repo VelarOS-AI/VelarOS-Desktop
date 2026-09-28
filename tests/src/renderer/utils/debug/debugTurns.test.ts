@@ -33,6 +33,18 @@ function turn(sequence: number, overrides: Partial<ChatDebugTurn> = {}): ChatDeb
     verifications: [],
     states: [],
     gaps: [],
+    detail: {
+      fingerprint: null,
+      system: '',
+      systemTruncated: false,
+      messages: '',
+      messagesTruncated: false,
+      mediaOmitted: false,
+      response: '',
+      responseTruncated: false,
+      decision: '',
+      decisionTruncated: false,
+    },
     ...overrides,
   }
 }
@@ -77,13 +89,13 @@ void describe('debug panel turns', () => {
     assert.equal(mergeDebugTracePage(previous, page([turn(50)], 'branch'), 20).turns.length, 1)
   })
 
-  void test('the panel keeps at most 200 turns and counts the ones it drops', () => {
+  void test('the panel retains every turn after incremental refresh', () => {
     const previous = page(Array.from({ length: 200 }, (_, index) => turn((index + 1) * 10)))
-    // 最后一个回合（2000）重读，新来一个（2010）：共 201 个，最早的那个截掉
+    // 重读最后一个回合并追加一个，保留全部 201 个回合
     const merged = mergeDebugTracePage(previous, page([turn(2_000), turn(2_010)]), 1_990)
-    assert.equal(merged.turns.length, 200)
-    assert.equal(merged.omitted, 1)
-    assert.equal(merged.turns[0]!.sequence, 20)
+    assert.equal(merged.turns.length, 201)
+    assert.equal(merged.omitted, 0)
+    assert.equal(merged.turns[0]!.sequence, 10)
     assert.equal(merged.turns.at(-1)!.sequence, 2_010)
   })
 

@@ -1,10 +1,9 @@
 import { isEmpty, isString, isUndefined, stringifyPretty } from '@velaros-ai/core'
-const MAX_PREVIEW_CHARS = 8 * 1024
 
-export function serializeDebugPreview(
-  value: unknown,
-  maxChars: number = MAX_PREVIEW_CHARS
-): { text: Nullable<string>; truncated: boolean } {
+export function serializeDebugPreview(value: unknown): {
+  text: Nullable<string>
+  truncated: boolean
+} {
   if (isUndefined(value)) return { text: null, truncated: false }
 
   let rawText: string
@@ -20,12 +19,7 @@ export function serializeDebugPreview(
     rawText = String(value)
   }
 
-  if (rawText.length <= maxChars) return { text: rawText, truncated: false }
-
-  return {
-    text: `${rawText.slice(0, maxChars)}\n… [truncated ${rawText.length - maxChars} chars]`,
-    truncated: true,
-  }
+  return { text: rawText, truncated: false }
 }
 
 export function serializeDebugPreviewArgs(args: unknown[]): {

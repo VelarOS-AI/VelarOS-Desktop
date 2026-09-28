@@ -1296,6 +1296,8 @@ test(
   'Platform plan mode reaches the real model request; notebook archives, restores and reopens without model calls',
   { timeout: 30000 },
   async (t) => {
+    const waiting = Promise.withResolvers()
+    t.after(() => waiting.resolve())
     const f = await fixture(t, async function* (input, _signal, call) {
       if (call === 1)
         yield {
@@ -1305,7 +1307,10 @@ test(
             "import {memory} from 'velaros:system';await memory.update({key:'plan',baseRevision:0,title:'计划',body:'DESKTOP-PLAN-UNIQUE\\n- [ ] 验证',resident:true});"
           ),
         }
-      else yield { type: 'text', text: done(input) }
+      else {
+        if (call === 2) await waiting.promise
+        yield { type: 'text', text: done(input) }
+      }
       yield { type: 'finish', reason: 'stop' }
     })
     let notifications = 0
@@ -1315,6 +1320,15 @@ test(
       .resolve('session')
       .submit({}, { ...request(f.workspace), executionModes: ['plan'] })
     await submission.accepted
+    await until(() => f.frames.length >= 2)
+    const liveNotes = await f.runtime.listNotes('session')
+    assert.equal(liveNotes.items[0].key, 'plan')
+    assert.match(
+      (await f.runtime.readNote('session', { key: 'plan', revision: 1 })).text,
+      /DESKTOP-PLAN-UNIQUE/
+    )
+    assert(notifications > 0, 'the next turn announces note changes while the run is active')
+    waiting.resolve()
     await submission.completed
     assert.match(f.frames[0].instructions, /当前启用计划模式/)
     assert.doesNotMatch(f.frames[0].instructions, /当前启用目标模式/)

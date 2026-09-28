@@ -18,27 +18,12 @@ import {
   Log,
   stringifyPretty,
   toNullable,
-  truncate,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ActTracePage, ActTraceQuery, ActTraceRecord, ActTurnTrace } from '@velaros-ai/velaros'
 
-import { userFacingError } from '../../../shared/errors/UserFacingError'
-
-/** 调试面板一次最多带回多少个回合（最近的那些）；更早的只报个数。 */
-const DebugTraceTurnLimit = 200
-
-/**
- * 读追踪时每页的回合数与正文预算。预算取 Platform 允许的上限：一个回合的正文先给请求的系统指令与消息，
- * 事件记录排在后面，预算紧了用量与收尾检查的事件就被截掉。
- */
-const DebugTracePageQuery = { limit: 8, maxChars: 8_000_000 } as const
-
-/** 摘要里每段正文（源码、入参、返回、回答）最多带多少字符；原文另按回合取。 */
-const SummaryChars = 4_000
-
-/** 原文每段最多带多少字符。 */
-const DetailChars = 400_000
+/** 每页读取一个完整回合，按游标读完会话。 */
+const DebugTracePageQuery = { limit: 1, fullContent: true } as const
 
 type JsonObject = Record<string, unknown>
 
@@ -72,13 +57,6 @@ function count(value: unknown): number {
   return isNumber(value) ? value : 0
 }
 
-/** 截到摘要长度；截过时带上省略号，调用方另记 truncated。 */
-function clip(value: string, max = SummaryChars): { text: string; truncated: boolean } {
-  return value.length > max
-    ? { text: truncate(value, max), truncated: true }
-    : { text: value, truncated: false }
-}
-
 /** 一个回合的运行事件：用量、收尾检查与状态先后都记在 act:event 记录里。 */
 function turnEvents(trace: ActTurnTrace): JsonObject[] {
   return trace.records
@@ -103,17 +81,16 @@ function callsOf(trace: ActTurnTrace, executionId: string): ChatDebugExecution['
   return trace.invocations
     .filter((invocation) => invocation.executionId === executionId)
     .map(({ summary }) => {
-      const input = clip(readableJson(summary.input, summary.inputTruncated))
-      const output = clip(readableJson(summary.output, summary.outputTruncated))
+      const input = readableJson(summary.input, summary.inputTruncated)
+      const output = readableJson(summary.output, summary.outputTruncated)
       return {
         module: summary.moduleId,
         operation: summary.operation,
         status: summary.status,
         effect: summary.effect,
-        input: input.text,
-        output: output.text,
-        truncated:
-          input.truncated || output.truncated || summary.inputTruncated || summary.outputTruncated,
+        input,
+        output,
+        truncated: summary.inputTruncated || summary.outputTruncated,
       }
     })
 }
@@ -123,28 +100,26 @@ function executionsOf(trace: ActTurnTrace): ChatDebugExecution[] {
   const run = trace.observation.run
   // 观察先于这一回合的请求运行，结果进了这一帧：排在最前面
   if (run) {
-    const source = clip(run.source)
     executions.push({
       executionId: run.executionId,
       kind: 'observe',
       status: run.status,
       failure: run.failure,
       durationMs: run.durationMs,
-      source: source.text,
-      sourceTruncated: source.truncated || run.sourceTruncated,
+      source: run.source,
+      sourceTruncated: run.sourceTruncated,
       calls: callsOf(trace, run.executionId),
     })
   }
   for (const execution of trace.executions) {
-    const source = clip(execution.source)
     executions.push({
       executionId: execution.executionId,
       kind: 'execute',
       status: execution.status,
       failure: execution.failure,
       durationMs: execution.durationMs,
-      source: source.text,
-      sourceTruncated: source.truncated || execution.sourceTruncated,
+      source: execution.source,
+      sourceTruncated: execution.sourceTruncated,
       calls: callsOf(trace, execution.executionId),
     })
   }
@@ -157,9 +132,9 @@ function agentsOf(trace: ActTurnTrace): ChatDebugAgent[] {
     sessionId: agent.sessionId,
     profile: agent.profile,
     status: agent.status,
-    task: clip(agent.task).text,
+    task: agent.task,
     error: agent.error,
-    answer: clip(agent.answer).text,
+    answer: agent.answer,
     durationMs: agent.durationMs,
   }))
 }
@@ -173,7 +148,7 @@ function verificationOf(event: JsonObject): ChatDebugVerification {
   }
 }
 
-/** 把 Platform 的一个回合追踪压成调试面板的一行摘要：请求与回复的原文不带，另按 sequence 取。 */
+/** 把 Platform 的完整回合追踪投影成调试面板的数据。 */
 function debugTurn(trace: ActTurnTrace): ChatDebugTurn {
   const decision = recordJson(trace.decision)
   const decoded = isPlainObject(decision?.decoded) ? decision.decoded : null
@@ -210,7 +185,7 @@ function debugTurn(trace: ActTurnTrace): ChatDebugTurn {
     response: nullableText(decision?.status),
     finish: nullableText(finish?.reason),
     error: nullableText(failure?.message),
-    message: clip(text(decoded?.message)).text,
+    message: text(decoded?.message),
     done: isTrue(decoded?.done),
     executions: executionsOf(trace),
     observe: registration
@@ -222,12 +197,13 @@ function debugTurn(trace: ActTurnTrace): ChatDebugTurn {
       .filter((event) => event.type === 'state' && isString(event.status))
       .map((event) => event.status as string),
     gaps: [...trace.gaps],
+    detail: debugTurnDetail(trace),
   }
 }
 
 /**
- * 读一个会话（或它的一条支线）的模型回合：after 之后的逐页读完，每页读到就压成摘要、原文随即丢掉，
- * 只留最近 DebugTraceTurnLimit 个回合，更早的报个数。branch 省略时读根会话。
+ * 读一个会话（或它的一条支线）的模型回合：after 之后的逐页读完，
+ * 保留全部回合。branch 省略时读根会话。
  */
 export async function readDebugTrace(
   trace: (query: ActTraceQuery) => Promise<ActTracePage>,
@@ -235,14 +211,11 @@ export async function readDebugTrace(
   input: { branch?: string; after?: number } = {}
 ): Promise<ChatDebugTracePage> {
   const turns: ChatDebugTurn[] = []
-  let omitted = 0
   let branches: ActTracePage['branches'] = []
   let after = input.after
   for (;;) {
     const page = await trace({ sessionId: input.branch, after, ...DebugTracePageQuery })
     turns.push(...page.turns.map(debugTurn))
-    if (turns.length > DebugTraceTurnLimit)
-      omitted += turns.splice(0, turns.length - DebugTraceTurnLimit).length
     branches = page.branches
     if (isNull(page.nextAfter)) break
     after = page.nextAfter
@@ -255,49 +228,23 @@ export async function readDebugTrace(
       status: branch.status,
     })),
     turns,
-    omitted,
+    omitted: 0,
   }
 }
 
-/** 取一个回合的原文：按请求记录的序号只读这一个回合；序号对不上时报找不到。 */
-export async function readDebugTurnDetail(
-  trace: (query: ActTraceQuery) => Promise<ActTracePage>,
-  input: { branch?: string; sequence: number }
-): Promise<ChatDebugTurnDetail> {
-  const page = await trace({
-    sessionId: input.branch,
-    after: input.sequence - 1,
-    limit: 1,
-    maxChars: DebugTracePageQuery.maxChars,
-  })
-  const turn = page.turns[0]
-  if (turn?.request.sequence !== input.sequence)
-    throw userFacingError('NOT_FOUND', `回合记录已经不在了：序号 ${input.sequence}`, {
-      key: 'errors.conversation.debugTurnGone',
-    })
-  return debugTurnDetail(turn)
-}
-
-/** 一个回合的原文：封存请求的系统指令与消息、模型回复原文与协议判定，各自截到上限。 */
+/** 一个回合的完整原文：封存请求、模型回复与协议判定。 */
 function debugTurnDetail(trace: ActTurnTrace): ChatDebugTurnDetail {
   const summary = trace.requestSummary
-  const system = clip(summary?.system ?? '', DetailChars)
-  const messages = clip(summary?.messages ?? '', DetailChars)
-  const response = clip(trace.response?.body ?? '', DetailChars)
-  const decision = clip(
-    readableJson(trace.decision?.body ?? '', Boolean(trace.decision?.truncated)),
-    DetailChars
-  )
   return {
     fingerprint: toNullable(summary?.fingerprint),
-    system: system.text,
-    systemTruncated: system.truncated || Boolean(summary?.systemTruncated),
-    messages: messages.text,
-    messagesTruncated: messages.truncated || Boolean(summary?.messagesTruncated),
+    system: summary?.system ?? '',
+    systemTruncated: Boolean(summary?.systemTruncated),
+    messages: summary?.messages ?? '',
+    messagesTruncated: Boolean(summary?.messagesTruncated),
     mediaOmitted: Boolean(summary?.mediaOmitted),
-    response: response.text,
-    responseTruncated: response.truncated || Boolean(trace.response?.truncated),
-    decision: decision.text,
-    decisionTruncated: decision.truncated || Boolean(trace.decision?.truncated),
+    response: trace.response?.body ?? '',
+    responseTruncated: Boolean(trace.response?.truncated),
+    decision: readableJson(trace.decision?.body ?? '', Boolean(trace.decision?.truncated)),
+    decisionTruncated: Boolean(trace.decision?.truncated),
   }
 }

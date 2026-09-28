@@ -126,7 +126,7 @@ export interface ChatDebugTraceRequest {
   after?: number
 }
 
-/** 回合里的一次能力调用：状态与外部效果，入参和返回（或错误）各截一段。 */
+/** 回合里的一次能力调用：状态与外部效果，完整入参与返回（或错误）。 */
 interface ChatDebugCall {
   module: string
   operation: string
@@ -169,14 +169,14 @@ export interface ChatDebugAgent {
   durationMs: Nullable<number>
 }
 
-/** 一次模型请求和它引出的执行；请求与回复的原文按 sequence 另取。 */
+/** 一次模型请求和它引出的执行，包含完整请求与回复原文。 */
 export interface ChatDebugTurn {
   turnId: string
   runId: string
   /** 从 1 起的回合号。 */
   turn: number
   repair: number
-  /** 请求记录的序号：取这一回合的原文、增量刷新时交回。 */
+  /** 请求记录的序号，用于增量刷新。 */
   sequence: number
   model: Nullable<string>
   /** 发送准入时的输入计量与输出预留。 */
@@ -204,7 +204,7 @@ export interface ChatDebugTurn {
   finish: Nullable<string>
   /** 回复被拒的原因。 */
   error: Nullable<string>
-  /** 模型写给用户的话（截一段）。 */
+  /** 模型写给用户的话。 */
   message: string
   done: boolean
   executions: ChatDebugExecution[]
@@ -215,6 +215,7 @@ export interface ChatDebugTurn {
   /** 这一回合运行状态的先后（thinking、executing……）。 */
   states: string[]
   gaps: string[]
+  detail: ChatDebugTurnDetail
 }
 
 /** 一个会话的模型回合（按先后）与根会话的支线。 */
@@ -232,14 +233,7 @@ export interface ChatDebugTracePage {
   omitted: number
 }
 
-/** 取一个回合的原文。 */
-export interface ChatDebugTurnDetailRequest {
-  sessionId: string
-  branch?: string
-  sequence: number
-}
-
-/** 一个回合的原文：封存请求的系统指令与消息、模型回复原文与协议判定，各自可能截断。 */
+/** 一个回合的原文：封存请求的系统指令与消息、模型回复原文与协议判定。 */
 export interface ChatDebugTurnDetail {
   fingerprint: Nullable<string>
   system: string

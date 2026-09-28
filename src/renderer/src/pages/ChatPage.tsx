@@ -324,11 +324,9 @@ function ChatPage({
         sessionId={session.id}
         onOpenChange={debug.onOpenChange}
         onWidthExpandedChange={setDebugPanelWidthExpanded}
-        turnContexts={session.turnContexts}
         trace={session.trace}
         runtime={session.runtime}
         isStreaming={session.isStreaming}
-        goalMode={session.goalMode}
       />
     </Suspense>
   ))

@@ -197,7 +197,6 @@ export const rendererIpc = {
     updateGoalLifecycle: (request) => invokeIpc(IpcChannel.Chat_UpdateGoalLifecycle, request),
     getGoalLifecycle: (request) => invokeIpc(IpcChannel.Chat_GetGoalLifecycle, request),
     getDebugTrace: (request) => invokeIpc(IpcChannel.Chat_GetDebugTrace, request),
-    getDebugTurnDetail: (request) => invokeIpc(IpcChannel.Chat_GetDebugTurnDetail, request),
     provideExecutionInput: (request) => invokeIpc(IpcChannel.Execution_ProvideInput, request),
     provideExecutionGuidance: (request) => invokeIpc(IpcChannel.Execution_ProvideGuidance, request),
     answerInteraction: (request) => invokeIpc(IpcChannel.Execution_AnswerInteraction, request),

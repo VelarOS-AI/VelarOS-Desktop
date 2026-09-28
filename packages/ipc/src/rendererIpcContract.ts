@@ -60,8 +60,6 @@ import type { ChatUpdateGoalLifecycleRequest } from './desktopChatContracts'
 import type {
   ChatDebugTracePage,
   ChatDebugTraceRequest,
-  ChatDebugTurnDetail,
-  ChatDebugTurnDetailRequest,
   ChatListWorkingNotesRequest,
   ChatReadWorkingNoteRequest,
   ChatSetWorkingNoteResidentRequest,
@@ -249,7 +247,6 @@ interface RendererIpcMethodTable {
     request: ChatGetGoalLifecycleRequest
   ) => Promise<Result<ChatGetGoalLifecycleResponse>>
   getDebugTrace: (request: ChatDebugTraceRequest) => Promise<Result<ChatDebugTracePage>>
-  getDebugTurnDetail: (request: ChatDebugTurnDetailRequest) => Promise<Result<ChatDebugTurnDetail>>
   provideExecutionInput: (request: ExecutionProvideInputRequest) => Promise<void>
   provideExecutionGuidance: (request: ExecutionProvideGuidanceRequest) => Promise<void>
   answerInteraction: (request: ExecutionAnswerInteractionRequest) => Promise<void>
@@ -487,7 +484,6 @@ export interface RendererIpcApi {
     | 'updateGoalLifecycle'
     | 'getGoalLifecycle'
     | 'getDebugTrace'
-    | 'getDebugTurnDetail'
     | 'provideExecutionInput'
     | 'provideExecutionGuidance'
     | 'answerInteraction'

@@ -1,5 +1,5 @@
-import { memo, useMemo, useState } from 'react'
-import { ArrowClockwiseIcon, CaretDownIcon } from '@phosphor-icons/react'
+import { memo, useMemo } from 'react'
+import { ArrowClockwiseIcon } from '@phosphor-icons/react'
 import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 import type { ReactElement } from 'react'
 
@@ -29,12 +29,7 @@ export interface ChatDebugTurnTrace {
 }
 
 interface ChatDebugTurnsProps {
-  sessionId: string
   trace: ChatDebugTurnTrace
-}
-
-function shortId(sessionId: string): string {
-  return sessionId.length > 12 ? sessionId.slice(-8) : sessionId
 }
 
 function TurnBadges({ turn }: { turn: ChatDebugTurn }): ReactElement {
@@ -73,26 +68,15 @@ function TurnBadges({ turn }: { turn: ChatDebugTurn }): ReactElement {
   )
 }
 
-/**
- * 一个回合一张卡。面板别的分区（控制台、日志）每来一条就整块重渲染，卡片只在自己的回合变了才重渲染，
- * 长列表不跟着控制台的节奏重算。
- */
+/** 一个回合一张完整卡片；其他分区更新时保持卡片引用。 */
 const TurnItem = memo(function TurnItem({
   turn,
-  defaultOpen,
-  sessionId,
-  branch,
   onOpenBranch,
 }: {
   turn: ChatDebugTurn
-  defaultOpen: boolean
-  sessionId: string
-  branch: Nullable<string>
   onOpenBranch: (sessionId: string) => void
 }): ReactElement {
   const { t, locale } = useI18n()
-  // 只在第一次出现时决定展不展开；之后由用户开合，新回合进来不把它收起来
-  const [expanded, setExpanded] = useState(defaultOpen)
   const tone = debugTurnTone(turn)
   const tokens = (value: number): string => formatExactNumber(locale, value)
   const title = [
@@ -114,39 +98,23 @@ const TurnItem = memo(function TurnItem({
   ].join(' · ')
 
   return (
-    <details
-      className={styles.turnCard}
-      data-tone={tone}
-      open={expanded}
-      onToggle={(event) => setExpanded(event.currentTarget.open)}
-    >
-      <summary className={styles.turnSummary}>
+    <article className={styles.turnCard} data-tone={tone}>
+      <header className={styles.turnSummary}>
         <div className={styles.turnSummaryCopy}>
           <div className={styles.turnTitle}>{title}</div>
           <div className={styles.turnDescription}>{description}</div>
           <TurnBadges turn={turn} />
         </div>
-        <CaretDownIcon size={14} className={styles.turnCaret} />
-      </summary>
-      {expanded && (
-        <div className={styles.turnBody}>
-          <ChatDebugTurnBody
-            turn={turn}
-            sessionId={sessionId}
-            branch={branch}
-            onOpenBranch={onOpenBranch}
-          />
-        </div>
-      )}
-    </details>
+      </header>
+      <div className={styles.turnBody}>
+        <ChatDebugTurnBody turn={turn} onOpenBranch={onOpenBranch} />
+      </div>
+    </article>
   )
 })
 
-/**
- * 「回合」分区：这个会话（或它的一条支线）每次模型请求一行，最新的在最上面、默认展开；
- * 行上是用量、耗时与出了什么事，展开看程序与调用、子任务、收尾检查和原文。
- */
-export function ChatDebugTurns({ sessionId, trace }: ChatDebugTurnsProps): ReactElement {
+/** 完整显示会话或支线的每次模型请求，最新回合在最上面。 */
+export function ChatDebugTurns({ trace }: ChatDebugTurnsProps): ReactElement {
   const { t, locale } = useI18n()
   const { page, loading, error, reload, branch, setBranch } = trace
   const turns = useMemo(() => [...(page?.turns ?? [])].reverse(), [page])
@@ -159,12 +127,12 @@ export function ChatDebugTurns({ sessionId, trace }: ChatDebugTurnsProps): React
       { value: RootBranch, label: t('debug.turns.branchRoot') },
       ...listed.map((item) => ({
         value: item.sessionId,
-        label: t(`debug.turns.branch.${item.kind}`, { id: shortId(item.sessionId) }),
+        label: t(`debug.turns.branch.${item.kind}`, { id: item.sessionId }),
       })),
     ]
     // 从子任务那一行跳过去的支线可能不在当前任务的支线表里，照样列出来
     if (branch && !listed.some((item) => item.sessionId === branch))
-      options.push({ value: branch, label: t('debug.turns.branch.agent', { id: shortId(branch) }) })
+      options.push({ value: branch, label: t('debug.turns.branch.agent', { id: branch }) })
     return options
   }, [branch, page, t])
 
@@ -209,16 +177,7 @@ export function ChatDebugTurns({ sessionId, trace }: ChatDebugTurnsProps): React
           {loading ? '…' : t('debug.turns.empty')}
         </Paragraph>
       ) : (
-        turns.map((turn, index) => (
-          <TurnItem
-            key={turn.turnId}
-            turn={turn}
-            defaultOpen={index === 0}
-            sessionId={sessionId}
-            branch={branch}
-            onOpenBranch={setBranch}
-          />
-        ))
+        turns.map((turn) => <TurnItem key={turn.turnId} turn={turn} onOpenBranch={setBranch} />)
       )}
       {!!page?.omitted && (
         <Paragraph spacing="none" className={styles.empty}>

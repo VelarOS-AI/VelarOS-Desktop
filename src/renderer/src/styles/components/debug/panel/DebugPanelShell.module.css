@@ -46,7 +46,7 @@
 }
 
 .title {
-  @apply truncate text-[13px] font-semibold text-foreground;
+  @apply break-words text-[13px] font-semibold text-foreground;
 }
 
 .headerActions {
@@ -115,7 +115,7 @@
 }
 
 .tabLabel {
-  @apply truncate text-[11px] font-semibold uppercase;
+  @apply break-words text-[11px] font-semibold uppercase;
 }
 
 .tabBadge {
@@ -161,59 +161,14 @@
   @apply border-b-0;
 }
 
-.consoleRowButton {
-  @apply flex w-full min-w-0 items-baseline gap-2 px-2 py-1 text-left;
-}
-
-.consoleRowButton:disabled {
-  @apply cursor-default;
-}
-
-.consoleRowButton:not(:disabled):hover {
-  background: color-mix(in srgb, var(--foreground) 4%, transparent);
-}
-
-.consoleRowPrimary {
-  @apply min-w-0 flex-1 truncate text-foreground;
-}
-
 .consoleRowMeta {
-  @apply shrink-0 truncate text-[10px] text-muted-foreground;
+  @apply break-words text-[10px] text-muted-foreground;
 }
 
-.consoleRowRepeat {
-  @apply shrink-0 text-[10px] tabular-nums text-muted-foreground;
-}
-
-.consoleRowDetail {
-  @apply max-h-48 overflow-auto whitespace-pre-wrap break-words border-t px-2 py-1.5 text-[10px] leading-4 text-foreground/85;
-  border-color: color-mix(in srgb, var(--border) 32%, transparent);
+.jsonContent {
+  overflow-wrap: anywhere;
+  @apply whitespace-pre-wrap break-words px-2 py-1.5 font-mono text-[10px] leading-4 text-foreground/90;
   background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
-}
-
-.rowToneOk .consoleRowPrimary {
-  color: color-mix(in srgb, var(--status-green) 82%, var(--foreground));
-}
-
-.rowToneError .consoleRowPrimary {
-  color: color-mix(in srgb, var(--status-red) 88%, var(--foreground));
-}
-
-.rowToneWarn .consoleRowPrimary {
-  color: color-mix(in srgb, var(--status-amber) 82%, var(--foreground));
-}
-
-.jsonBlock {
-  @apply min-w-0;
-}
-
-.jsonPreview {
-  @apply max-h-64 overflow-auto whitespace-pre-wrap break-words px-2 py-1.5 font-mono text-[10px] leading-4 text-foreground/90;
-  background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
-}
-
-.jsonToggle {
-  @apply h-auto px-2 py-0.5 text-[10px] text-muted-foreground;
 }
 
 .empty {
@@ -229,12 +184,8 @@
   @apply border-b-0;
 }
 
-.networkRowButton {
+.networkRowHeader {
   @apply grid w-full min-w-0 grid-cols-[2.5rem_3rem_minmax(0,1fr)_auto] items-center gap-2 px-2 py-1 text-left font-mono text-[10px];
-}
-
-.networkRowButton:hover {
-  background: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 
 .networkStatus {
@@ -250,15 +201,15 @@
 }
 
 .networkMethod {
-  @apply truncate font-semibold uppercase text-foreground;
+  @apply break-words font-semibold uppercase text-foreground;
 }
 
 .networkUrl {
-  @apply min-w-0 truncate text-foreground/90;
+  @apply min-w-0 break-words text-foreground/90;
 }
 
 .networkMeta {
-  @apply shrink-0 truncate text-[10px] text-muted-foreground;
+  @apply break-words text-[10px] text-muted-foreground;
 }
 
 .networkDetail {
@@ -293,13 +244,17 @@
 }
 
 .networkKvKey {
-  @apply truncate text-[10px] text-muted-foreground;
+  @apply break-words text-[10px] text-muted-foreground;
 }
 
 .networkKvValue {
   @apply min-w-0 break-all font-mono text-[10px] text-foreground/90;
 }
 
-.networkBodyPreview {
-  @apply mt-1 max-h-64 overflow-auto whitespace-pre-wrap break-words px-1 py-1 font-mono text-[10px] leading-4 text-foreground/90;
+.consoleRow[data-tone='error'] .jsonContent {
+  color: var(--status-red);
+}
+
+.consoleRow[data-tone='warn'] .jsonContent {
+  color: var(--status-amber);
 }
