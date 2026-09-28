@@ -116,7 +116,7 @@ interface ConversationRuntimeOptions {
   shellRoot?(sessionId: string): string | undefined
   /** 宿主环境条目（如操作系统）；Platform 每帧把它和当地时间一起交给模型。 */
   environment?(): Readonly<Record<string, string>>
-  /** 这一轮接的长期记忆：会话所在作用域与开场索引；不给或返回 undefined 就不接记忆。 */
+  /** 这一轮接的长期记忆：会话所在的作用域；不给或返回 undefined 就不接记忆。 */
   memory?(request: ChatSendRequest, workspace?: string): Promise<ConversationMemory | undefined>
   /** 这一轮交给模型的浏览器（模式按工作区定）；不给就不挂浏览器。 */
   browser?(request: ChatSendRequest): ConversationBrowser | undefined
@@ -641,7 +641,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         instructions: buildHostInstructions({
           locale: request.locale,
           executionModes: request.executionModes,
-          memoryIndex: memory?.index,
         }),
         dataDir,
         signal,

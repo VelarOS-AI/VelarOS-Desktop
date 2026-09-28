@@ -272,16 +272,17 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         )
       }
       const hostEnvironment = options.environment
-      // 这个会话里路径怎么写、能到哪儿：看图、办公文档、本机文件的说明都指着环境报告里的这一条。
-      const workspace = root
-        ? `项目 ${root}：velaros:project、看图、办公文档的路径相对项目根，出不了项目；命令在项目根里跑`
-        : shellRoot
-          ? `系统工作区 ${shellRoot}：相对路径按它算，~ 是家目录 ${homedir()}，本机任何位置都能读写`
-          : null
       const environment = (): Readonly<Record<string, string>> => {
         const entries: Record<string, string> = { ...hostEnvironment?.() }
         if (browser) Object.assign(entries, browser.environment())
-        if (workspace) entries.workspace = workspace
+        const cwd = root ?? shellRoot
+        if (cwd) {
+          entries.cwd = cwd
+          entries.workspace = root
+            ? 'project; paths confined to cwd'
+            : 'system; paths relative to cwd'
+          entries.home = homedir()
+        }
         return entries
       }
       runtime = await createRuntime({

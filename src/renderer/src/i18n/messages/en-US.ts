@@ -756,7 +756,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     advancedRuntimeLabel: 'Advanced runtime',
     memoryTitle: 'Memory',
     memoryDescription:
-      'The model saves what it should remember across conversations as memories: each project keeps its own, and system conversations share one. At the start of every turn the model sees the memory index for its scope.',
+      'The model saves what it should remember across conversations as memories: each project keeps its own, and system conversations share one. The model recalls relevant memories as needed for the current task.',
     memoryEnabledLabel: 'Long-term memory',
     memoryEnabledHint:
       'When off, conversations no longer read or write memories. Saved memories are kept.',

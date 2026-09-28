@@ -22,7 +22,7 @@ interface MemoryRunTarget {
 
 /**
  * 长期记忆（Platform ADR 0010）：一个作用域一个目录的 Markdown，模型在会话里用 memory.recall/save/remove 读写，
- * 每轮开始时看到这个作用域的索引。
+ * 按需召回这个作用域的内容。
  *
  * 作用域由 Desktop 按空间描述的 `memoryScope` 定：项目会话按项目根的真实路径各一份（`project:<路径>`），
  * 浏览器会话按这一轮开始时所在的站点各一份（`site:<站点>`，与站点工作区同一分格），系统会话共用一份（`system`）。
@@ -60,7 +60,7 @@ export class MemoryService implements MemoryServiceApi {
     const name = this.options.enabled() ? MemoryService.scopeOf(target) : null
     if (!name) return undefined
     const scope = this.store.scope(name)
-    return { scope, index: await scope.renderIndex() }
+    return { scope }
   }
 
   public listScopes(): Promise<MemoryScopeSummary[]> {

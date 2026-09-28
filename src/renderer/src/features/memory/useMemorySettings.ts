@@ -30,7 +30,7 @@ export function useMemorySettings() {
     [locale, messageLatest, tLatest]
   )
 
-  // 条目随作用域一起读：记忆的量本来就小（开场索引最多列 200 条），不值得再分页。
+  // 设置页按选定的作用域读取记忆条目。
   const refresh = useCallback(async (): Promise<void> => {
     setLoading(true)
     try {

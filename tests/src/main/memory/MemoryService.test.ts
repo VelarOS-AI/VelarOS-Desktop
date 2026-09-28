@@ -34,9 +34,9 @@ void describe('memory service', () => {
     await first.scope.save(note)
 
     const next = await service.forRun({ space: 'project', workspace: '/work/app' })
-    assert.match(next?.index ?? '', /汇报用中文/)
+    assert.match(JSON.stringify(await next?.scope.list()), /汇报用中文/)
     const other = await service.forRun({ space: 'project', workspace: '/work/other' })
-    assert.doesNotMatch(other?.index ?? '', /汇报用中文/)
+    assert.doesNotMatch(JSON.stringify(await other?.scope.list()), /汇报用中文/)
   })
 
   void test('system sessions share one scope', async () => {
@@ -44,7 +44,7 @@ void describe('memory service', () => {
     await one?.scope.save({ ...note, id: 'shared-note', title: '共用的记忆' })
 
     const two = await service.forRun({ space: 'system', workspace: '/data/sessions/b/workspace' })
-    assert.match(two?.index ?? '', /共用的记忆/)
+    assert.match(JSON.stringify(await two?.scope.list()), /共用的记忆/)
   })
 
   void test('browser sessions share one scope per site, the same split as the site workspace', async () => {
@@ -52,11 +52,11 @@ void describe('memory service', () => {
     await docs?.scope.save({ ...note, id: 'site-note', title: '这个站点要先登录' })
 
     const home = await service.forRun({ space: 'browser', site: 'https://www.example.com/' })
-    assert.match(home?.index ?? '', /这个站点要先登录/)
+    assert.match(JSON.stringify(await home?.scope.list()), /这个站点要先登录/)
     const other = await service.forRun({ space: 'browser', site: 'https://other.org/' })
-    assert.doesNotMatch(other?.index ?? '', /这个站点要先登录/)
+    assert.doesNotMatch(JSON.stringify(await other?.scope.list()), /这个站点要先登录/)
     const local = await service.forRun({ space: 'browser', site: 'http://localhost:5173/app' })
-    assert.doesNotMatch(local?.index ?? '', /这个站点要先登录/)
+    assert.doesNotMatch(JSON.stringify(await local?.scope.list()), /这个站点要先登录/)
     assert.deepEqual(
       (await service.listScopes())
         .map((scope) => scope.scope)

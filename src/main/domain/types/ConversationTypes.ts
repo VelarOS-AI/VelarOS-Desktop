@@ -23,15 +23,11 @@ import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
-/** 当前提交的回复语言与执行模式，以及这一轮开始时的记忆索引。 */
-export type ConversationHostInstructionOptions = Pick<
-  ChatSendRequest,
-  'locale' | 'executionModes'
-> & { memoryIndex?: string }
-/** 一轮运行接的长期记忆：会话所在的作用域，和这一轮开始时排好的索引。 */
+/** 当前提交的回复语言与执行模式。 */
+export type ConversationHostInstructionOptions = Pick<ChatSendRequest, 'locale' | 'executionModes'>
+/** 一轮运行可按需读取的长期记忆作用域。 */
 export interface ConversationMemory {
   scope: MemoryScopeApi
-  index: string
 }
 /** 当前模型驱动。 */
 type ConversationModel = NonNullable<VelarosRuntimeOptions['model']>

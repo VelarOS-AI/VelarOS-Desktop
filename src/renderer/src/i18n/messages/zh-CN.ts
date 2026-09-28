@@ -726,7 +726,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     advancedRuntimeLabel: '高级运行时',
     memoryTitle: '记忆',
     memoryDescription:
-      '模型把跨会话要记住的事存成记忆：项目会话按项目各存一份，系统会话共用一份。每轮对话开始时，模型先看到所在作用域的记忆索引。',
+      '模型把跨会话要记住的事存成记忆：项目会话按项目各存一份，系统会话共用一份。模型按当前任务需要读取相关记忆。',
     memoryEnabledLabel: '长期记忆',
     memoryEnabledHint: '关掉后对话里不再读写记忆，已存的记忆留着。',
     memoryEntriesTitle: '已存的记忆',

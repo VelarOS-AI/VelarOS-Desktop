@@ -791,7 +791,7 @@ test('a background command outlives its run and stops with its session', async (
   )
 })
 
-test('a memory the model saves in one run opens the next run of that project', async (t) => {
+test('saved project memory enters a new session only after explicit recall', async (t) => {
   const memory = new MemoryService({
     root: join(build, `memory-${Date.now()}`),
     enabled: () => true,
@@ -807,7 +807,12 @@ test('a memory the model saves in one run opens the next run of that project', a
                 input,
                 "import {memory} from 'velaros:system';import {output} from 'velaros';output(await memory.save({id:'reply-style',type:'user',title:'MEMORY-TITLE-UNIQUE',description:'写给用户的文字都用中文',content:'写给用户的文字一律用中文。'}));"
               )
-            : done(input),
+            : call === 3
+              ? execute(
+                  input,
+                  "import {memory} from 'velaros:system';import {output} from 'velaros';output(await memory.recall({id:'reply-style'}));"
+                )
+              : done(input),
       }
       yield { type: 'finish', reason: 'stop' }
     },
@@ -821,12 +826,22 @@ test('a memory the model saves in one run opens the next run of that project', a
   assert.equal(saved?.id, 'reply-style', JSON.stringify(f.frames.at(-1)))
   assert(!JSON.stringify(f.frames[0]).includes('MEMORY-TITLE-UNIQUE'))
 
-  const second = port.submit({}, { ...request(f.workspace), space: 'project' })
+  const second = f.runtime
+    .resolve('next-session')
+    .submit({}, { ...request(f.workspace), sessionId: 'next-session', space: 'project' })
   await second.accepted
   await second.completed
   assert(
+    !JSON.stringify(f.frames[2]).includes('MEMORY-TITLE-UNIQUE'),
+    'stored memory stays outside the initial request'
+  )
+  assert(
+    f.frames.every((frame) => !frame.instructions.includes('MEMORY-TITLE-UNIQUE')),
+    'memory is never promoted to system instructions'
+  )
+  assert(
     JSON.stringify(f.frames.at(-1)).includes('MEMORY-TITLE-UNIQUE'),
-    'the next run opens with the saved memory in its index'
+    'recall returns the stored content in its scoped result'
   )
 })
 
@@ -923,13 +938,18 @@ test('Desktop host environment reaches every Platform frame next to the local cl
       yield { type: 'text', text: done(input) }
       yield { type: 'finish', reason: 'stop' }
     },
-    { environment: () => ({ os: 'macOS 26.3.1 (arm64)' }) }
+    { environment: () => ({ os: 'macOS 26.3.1 (arm64)', shell: '/bin/zsh' }) }
   )
   const run = f.runtime.resolve('session').submit({}, request(f.workspace, '现在几点'))
   await run.accepted
   await run.completed
   const environment = JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment
   assert.equal(environment.os, 'macOS 26.3.1 (arm64)')
+  assert.equal(environment.shell, '/bin/zsh')
+  assert.equal(environment.cwd, f.workspace)
+  assert(environment.home.startsWith('/'))
+  assert.equal(environment.workspace, 'project; paths confined to cwd')
+  assert.match(f.frames[0].compiledPrompt, /macOS 26\.3\.1/)
   assert.match(environment.localTime, / [A-Z][a-z]+day$/)
 })
 

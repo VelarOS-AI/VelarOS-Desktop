@@ -1,3 +1,5 @@
+import { homedir } from 'node:os'
+
 import { toOptional } from '@velaros-ai/core'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
@@ -23,7 +25,7 @@ import { ProjectRunCheckpoints } from '../../infrastructure/storage/ProjectRunCh
 
 import { cliService } from './cli'
 import { streamRecoveryStore } from './SharedResources'
-import { storagePathService } from './SharedResources'
+import { shellEnvironment, storagePathService } from './SharedResources'
 const PlatformNames: Partial<Record<NodeJS.Platform, string>> = {
   darwin: 'macOS',
   win32: 'Windows',
@@ -62,7 +64,11 @@ export function assembleConversation(deps: {
     workspace: (sessionId) => toOptional(deps.workspaceRootService.getActiveRootPath(sessionId)),
     // 系统会话没有项目根，shell 在它的系统工作区里跑（与命令台同一个执行根）。
     shellRoot: (sessionId) => deps.workspaceRootService.getExecutionRootPath(sessionId),
-    environment: () => hostEnvironment,
+    environment: () => ({
+      ...hostEnvironment,
+      shell: shellEnvironment.getShellPath(),
+      home: homedir(),
+    }),
     memory: (request, workspace) =>
       deps.memory.forRun({
         space: request.space,
