@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
 import { isFalse, Log, optionalWhen } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai/ui/conversation'
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
@@ -109,7 +110,9 @@ export function useChatMessageActionViewModel({
         // 消息正文里的文件链接是工作区导航。宿主提供侧栏打开能力时，无论目标能否
         // 在当前工作区解析，都不能再降级给系统默认应用或浏览器。
         if (onOpenProjectPath) {
-          await onOpenProjectPath(resolvedPath)
+          const opened = await onOpenProjectPath(resolvedPath)
+          if (isFalse(opened))
+            throw new AppError('UNAVAILABLE', tLatest.current('chat.fileLinkUnavailable'))
           return
         }
 
@@ -119,7 +122,7 @@ export function useChatMessageActionViewModel({
         notifyOpenError(error)
       }
     },
-    [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId]
+    [notifyOpenError, onOpenProjectPath, resolveMessagePath, sessionId, tLatest]
   )
   const revealMessagePath = useCallback(
     async (path: string): Promise<void> => {

@@ -5,6 +5,23 @@ import { defineCheck } from '@velaros-ai/arch-guard/plugin'
 import { collectFiles } from '@velaros-ai/arch-guard/plugin'
 import { isAbsoluteLikePath, toRelativePosix } from '@velaros-ai/arch-guard/plugin'
 
+/** Fenced examples describe syntax; only prose links address repository files. */
+function withoutFencedExamples(source: string): string {
+  let fence: { character: string; length: number } | undefined
+  return source.split('\n').map((line) => {
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line)
+    if (fence) {
+      if (marker && marker[1]![0] === fence.character && marker[1]!.length >= fence.length && !marker[2]!.trim()) fence = undefined
+      return ''
+    }
+    if (marker) {
+      fence = { character: marker[1]![0]!, length: marker[1]!.length }
+      return ''
+    }
+    return line
+  }).join('\n')
+}
+
 /**
  * 通用规则：Markdown 内部链接必须可解析到真实文件。
  *
@@ -42,7 +59,7 @@ const markdownLinkIntegrity = defineCheck({
       for (const file of collectFiles(absoluteDir, extensions)) {
         const relFile = toRelativePosix(context.rootDir, file)
         if (excludedPathPrefixes.some((prefix) => relFile.startsWith(prefix))) continue
-        const source = readFileSync(file, 'utf-8')
+        const source = withoutFencedExamples(readFileSync(file, 'utf-8'))
         for (const match of source.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
           const rawTarget = match[1]!.trim()
           const targetPath = rawTarget.split('#')[0]!
