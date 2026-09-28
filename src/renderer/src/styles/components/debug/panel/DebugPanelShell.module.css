@@ -167,7 +167,7 @@
 
 .jsonContent {
   overflow-wrap: anywhere;
-  @apply whitespace-pre-wrap break-words px-2 py-1.5 font-mono text-[10px] leading-4 text-foreground/90;
+  @apply max-h-64 overflow-auto whitespace-pre-wrap break-words px-2 py-1.5 font-mono text-[10px] leading-4 text-foreground/90;
   background: color-mix(in srgb, var(--foreground) 2.5%, transparent);
 }
 

@@ -31,7 +31,7 @@
 }
 
 .code {
-  @apply whitespace-pre-wrap break-words px-2.5 py-2.5 font-mono text-[10.5px] leading-5 text-foreground;
+  @apply max-h-64 overflow-auto whitespace-pre-wrap break-words px-2.5 py-2.5 font-mono text-[10.5px] leading-5 text-foreground;
   border-radius: 6px;
   background: var(--surface-settings-card);
 }
@@ -84,7 +84,7 @@
   border-left-color: color-mix(in srgb, var(--status-red) 70%, transparent);
 }
 
-.turnCard[open] .turnBadges {
+.turnBadges {
   @apply mt-1 flex flex-wrap gap-1;
 }
 
