@@ -4,7 +4,7 @@
 
 ## 成因
 
-1. Vite dev 给 `node_modules/.vite/deps` 下的预构建产物发 `max-age=31536000,immutable`，URL 带 `?v=<browserHash>`；browserHash 由锁文件与配置的哈希加依赖清单派生，不含产物内容。
+1. Vite dev 给 `build/cache/renderer-vite/deps` 下的预构建产物发 `max-age=31536000,immutable`，URL 带 `?v=<browserHash>`；browserHash 由锁文件与配置的哈希加依赖清单派生，不含产物内容。
 2. 依赖集没在启动时定死，懒加载路径第一次碰到新依赖就会在会话中途重新预构建，产物整体换名而已打开窗口里的 `?v=` 不变；几个配置不同的 Vite 实例共写同一份缓存，每次启动都会整体重写。
 3. Electron 的 HTTP 磁盘缓存跨重启保留：缓存被毒化后，静态依赖图全命中旧缓存，只有没缓存过的懒加载 chunk 真正发请求，而磁盘上的文件已经换名，于是 404。
 4. 页内无法恢复：加载失败的模块被浏览器 module map 钉死，同一 URL 的 `import()` 立即拒绝，`React.lazy` 也缓存了 rejection；普通 `location.reload()` 命中 immutable 缓存，不重新验证。
@@ -15,9 +15,10 @@
 
 | 防线                  | 位置                                                                                                                                                | 作用                                                                                                                                                                                             |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 固化依赖集            | `electron.vite.config.ts` 的 renderer `optimizeDeps.entries: ['index.html', 'src/**/*.{ts,tsx}']`（相对 `src/renderer`）                            | 启动时扫全部 renderer 源码（含 `React.lazy` 的字面量 import），依赖集一次定死，不再中途重新预构建；依赖集相同时重复预构建逐字节一致，共写缓存也无害                                              |
-| Platform 包变了清缓存 | `scripts/dev/devFast.mjs` 的 `prepareRendererDependencyCache`                                                                                       | 启动前对已安装的 `@velaros-ai/*` 包取指纹（`installedVelarosPackageDistFingerprint`，记在 `node_modules/.cache/velaros-dev/renderer-platform-packages.sha256`），变了就删掉 `node_modules/.vite` |
-| 链接包整批刷新        | `devFast.mjs` 的链接包监听，配合 dev server 的 `watch.ignored`（`isLinkedPackageDistPath`）                                                         | 链接包的 dist 重建期间不做逐文件热更新；exports 完整、指纹稳定 1.5 秒后才统一 `invalidateAll` 并整页刷新，窗口读不到半成品                                                                       |
+| 固化依赖集            | `electron.vite.config.ts` 的 renderer `optimizeDeps.entries: ['index.html', 'src/**/*.{ts,tsx}']`（相对 `src/renderer`）                            | 启动时扫全部 renderer 源码（含 `React.lazy` 的字面量 import），依赖集一次定死，不再中途重新预构建；固定初始依赖集，减少运行中预构建                                              |
+| Platform 包变了清缓存 | `scripts/dev/devFast.mjs` 的 `prepareRendererDependencyCache`                                                                                       | 启动前对已安装的 `@velaros-ai/*` 包取指纹（`installedVelarosPackageDistFingerprint`，记在 `node_modules/.cache/velaros-dev/renderer-platform-packages.sha256`），变了就删掉 `build/cache/renderer-vite` |
+| renderer 固定包快照 | `scripts/dev/rendererPackageSnapshot.mjs` | 启动时复制完整的链接包，renderer 的 aliases 固定到这一版本；设置页等懒加载页面也从快照读取，开发窗口重启时更新 |
+| 独占开发缓存 | `electron.vite.config.ts` 的 renderer `cacheDir` | 固定使用 `build/cache/renderer-vite`，临时验证服务使用自己的缓存目录 |
 | 启动清 HTTP 缓存      | `ApplicationEnvironment.clearDevHttpCache()`（`src/main/bootstrap/runtime/ApplicationEnvironment.ts`，仅开发版）                                    | 每次启动清默认 session 的 HTTP 缓存，毒化条目活不过一次重启                                                                                                                                      |
 | 运行期自愈            | `src/renderer/src/utils/app/staleModuleRecovery.ts` + `renderErrorSelfHealPort` + `App_ReloadWindowIgnoringCache` + 入口的 `vite:preloadError` 监听 | 按错误签名识别，自动绕过 HTTP 缓存硬刷新整个窗口                                                                                                                                                 |
 
@@ -35,11 +36,11 @@
 
 - 资源加载失败要刷新时，只能走 `requestStaleModuleRecovery()` / `rendererIpc.app.reloadWindowIgnoringCache()`：普通 `location.reload()` 在 immutable 缓存下不重新验证，治不了。
 - 陈旧模块错误不加页内重试（module map 钉死，必败）；新的错误签名加进 `StaleModuleErrorPatterns`。
-- 新起任何 Vite server 实例都要配独立的 `cacheDir`（绝对路径，别放进源码树），或保证与 renderer 配置逐项一致。插件名列表参与配置哈希，配置不同就会反复重写共享的 `node_modules/.vite`。目前仓库只有 `devFast.mjs` 起的一个 renderer dev server（端口 5200），`dev:smoke` 也经它启动。
+- 新起任何 Vite server 实例都要配独立的 `cacheDir`（绝对路径，别放进源码树），或保证与 renderer 配置逐项一致。插件名列表参与配置哈希，配置不同就会反复重写共享的 `build/cache/renderer-vite`。目前仓库只有 `devFast.mjs` 起的一个 renderer dev server（端口 5200），`dev:smoke` 也经它启动。
 - 新增顶层懒加载入口不用改 `optimizeDeps.entries`（全源码 glob 已覆盖）；新增独立 html 入口要加进去。
 - `optimizeDeps.entries` 不参与配置哈希：改它不会作废现有缓存，改完后第一次启动增量补齐一次，之后稳定。
 
 ## 验证
 
-- 冷启动后看 `node_modules/.vite/deps/_metadata.json` 的 `optimized`：只在懒加载路径上用到的依赖也应在列。
+- 冷启动后看 `build/cache/renderer-vite/deps/_metadata.json` 的 `optimized`：只在懒加载路径上用到的依赖也应在列。
 - 模拟：开发版运行中把 `.vite/deps` 里某个懒加载 chunk 改名，再触发用到它的界面，应看到「界面资源已更新，正在自动恢复…」或消息级的恢复提示，随后窗口自动硬刷新、渲染恢复，主进程的运行不中断。

@@ -3,7 +3,7 @@
 
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, realpathSync, watch as watchFileSystem } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
@@ -16,11 +16,9 @@ import {
   assertInstalledVelarosPackageVersions,
   installedVelarosPackageDistFingerprint,
   isPathInside,
-  linkedPackageDistFingerprint,
-  linkedPackageExportsReady,
-  listLinkedVelarosPackageRoots,
 } from '../build/linkedWorkspacePackages.mjs'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
+import { createRendererPackageSnapshot } from './rendererPackageSnapshot.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -61,9 +59,6 @@ const RendererDependencyFingerprintFile = 'renderer-platform-packages.sha256'
 const DesktopIncrementalBuildLock = '.velaros/workspace/desktop-build-incremental.lock'
 // Platform 仓仍拥有自己的构建锁布局；Desktop 只观察，不替它迁移。
 const PlatformPackageBuildLock = '.velaros/workspace/package-build.lock'
-const LinkedPackageBuildPollMs = 250
-const LinkedPackageBuildStableMs = 1_500
-const LinkedPackageBuildReadyTimeoutMs = 30_000
 
 function parseArgs(argv) {
   const options = {
@@ -702,9 +697,12 @@ async function prepareRendererDependencyCache(root, logger) {
   const previous = await readFile(statePath, 'utf8').catch(() => '')
   if (previous.trim() === fingerprint) return
 
-  // node_modules/.vite 只有可再生的 renderer 预构建产物。Platform dist 被本地覆盖后，继续复用
+  // renderer 独占 build/cache 下的预构建缓存。Platform dist 被本地覆盖后，继续复用
   // 旧 optimized deps 会让源码、installed dist 与窗口里真正运行的代码互相矛盾。
-  await rm(join(root, 'node_modules/.vite'), { recursive: true, force: true })
+  await rm(resolveGeneratedPath(root, 'buildCache', 'renderer-vite'), {
+    recursive: true,
+    force: true,
+  })
   await mkdir(stateDirectory, { recursive: true })
   await writeFile(statePath, `${fingerprint}\n`)
   logger.info('renderer dependency cache refreshed after Platform package changes')
@@ -722,6 +720,13 @@ async function startRendererAndElectron(options) {
     throw new Error('electron.vite.config.ts must define renderer config for dev.')
   }
 
+  const snapshot = await createRendererPackageSnapshot(options.root)
+  rendererConfig.resolve ??= {}
+  const configuredAliases = rendererConfig.resolve.alias ?? []
+  const aliases = Array.isArray(configuredAliases)
+    ? configuredAliases
+    : Object.entries(configuredAliases).map(([find, replacement]) => ({ find, replacement }))
+  rendererConfig.resolve.alias = [...snapshot.aliases, ...aliases]
   const server = await createServer(rendererConfig)
   await server.listen()
   const serverConfig = server.config.server
@@ -737,7 +742,11 @@ async function startRendererAndElectron(options) {
   let isRestarting = false
   const onElectronClose = (code) => {
     if (isClosing || isRestarting) return
-    process.exit(code ?? 0)
+    isClosing = true
+    void server
+      .close()
+      .then(snapshot.dispose)
+      .finally(() => process.exit(code ?? 0))
   }
   let child = startElectron(options.root, options.electronArgs, onElectronClose)
   let pendingRestart = false
@@ -767,13 +776,12 @@ async function startRendererAndElectron(options) {
     watchElectronEntrypoints(options, server, electronRuntime)
     setupManualElectronRestart(options, server, electronRuntime)
   }
-  const disposeLinkedWorkspaceWatch = watchLinkedWorkspacePackages(options, server, electronRuntime)
 
   const close = async () => {
     isClosing = true
-    disposeLinkedWorkspaceWatch()
     await stopElectron(child)
     await server.close()
+    await snapshot.dispose()
   }
 
   process.once('SIGINT', () => {
@@ -782,136 +790,6 @@ async function startRendererAndElectron(options) {
   process.once('SIGTERM', () => {
     void close().finally(() => process.exit(0))
   })
-}
-
-function watchLinkedWorkspacePackages(options, server, electronRuntime) {
-  const entries = listLinkedVelarosPackageRoots(options.root)
-  if (entries.length === 0) return () => undefined
-
-  const buildLockPaths = createElectronBuildLockPaths(options.root)
-  const mainPackages = new Set([...MainBundledPlatformPackages, ...MainExternalEsmPlatformPackages])
-  const changedPackages = new Set()
-  const watchers = []
-  let timer
-  let readinessStartedAt = 0
-  let stableFingerprint = null
-  let stabilityStartedAt = 0
-  let refreshChain = Promise.resolve()
-  let disposed = false
-
-  const flush = () => {
-    clearTimeout(timer)
-    if (disposed || changedPackages.size === 0) return
-    if (buildLockPaths.some((lockPath) => existsSync(lockPath))) {
-      stableFingerprint = null
-      stabilityStartedAt = 0
-      timer = setTimeout(flush, LinkedPackageBuildPollMs)
-      return
-    }
-
-    const changedEntries = entries.filter((entry) => changedPackages.has(entry.name))
-    if (!changedEntries.every(linkedPackageExportsReady)) {
-      readinessStartedAt ||= Date.now()
-      stableFingerprint = null
-      stabilityStartedAt = 0
-      if (Date.now() - readinessStartedAt < LinkedPackageBuildReadyTimeoutMs) {
-        timer = setTimeout(flush, LinkedPackageBuildPollMs)
-        return
-      }
-      server.config.logger.error(
-        `linked package build did not restore complete exports: ${changedEntries
-          .filter((entry) => !linkedPackageExportsReady(entry))
-          .map((entry) => entry.name)
-          .join(', ')}`
-      )
-      changedPackages.clear()
-      readinessStartedAt = 0
-      stableFingerprint = null
-      stabilityStartedAt = 0
-      return
-    }
-
-    const packageFingerprints = changedEntries.map((entry) => ({
-      name: entry.name,
-      value: linkedPackageDistFingerprint(entry),
-    }))
-    if (packageFingerprints.some(({ value }) => !value)) {
-      timer = setTimeout(flush, LinkedPackageBuildPollMs)
-      return
-    }
-    const fingerprint = packageFingerprints.map(({ name, value }) => `${name}:${value}`).join('|')
-
-    const now = Date.now()
-    if (fingerprint !== stableFingerprint) {
-      stableFingerprint = fingerprint
-      stabilityStartedAt = now
-      timer = setTimeout(flush, LinkedPackageBuildPollMs)
-      return
-    }
-    if (now - stabilityStartedAt < LinkedPackageBuildStableMs) {
-      timer = setTimeout(flush, LinkedPackageBuildPollMs)
-      return
-    }
-
-    const batch = [...changedPackages]
-    changedPackages.clear()
-    readinessStartedAt = 0
-    stableFingerprint = null
-    stabilityStartedAt = 0
-    refreshChain = refreshChain
-      .catch(() => undefined)
-      .then(async () => {
-        if (batch.some((name) => mainPackages.has(name))) {
-          await rebuildElectronEntrypointsAfterChange(options, server, electronRuntime)
-        }
-        server.moduleGraph.invalidateAll()
-        server.ws.send({ type: 'full-reload', path: '*' })
-        server.config.logger.info(
-          `linked packages refreshed after complete build: ${batch.join(', ')}`
-        )
-      })
-      .catch((error) => {
-        server.config.logger.error(
-          `error refreshing linked packages:\n${error.stack ?? error.message}`
-        )
-      })
-  }
-
-  const schedule = (entry, filename) => {
-    const changedPath = filename ? resolve(entry.realRoot, filename.toString()) : entry.realRoot
-    if (filename && !isPathInside(changedPath, resolve(entry.realRoot, 'dist'))) return
-
-    changedPackages.add(entry.name)
-    readinessStartedAt = 0
-    stableFingerprint = null
-    stabilityStartedAt = 0
-    clearTimeout(timer)
-    timer = setTimeout(flush, LinkedPackageBuildPollMs)
-  }
-
-  for (const entry of entries) {
-    try {
-      const watcher = watchFileSystem(entry.realRoot, { recursive: true }, (_eventType, filename) =>
-        schedule(entry, filename)
-      )
-      watcher.on('error', (error) => {
-        server.config.logger.error(
-          `linked package watcher failed for ${entry.name}: ${error.message}`
-        )
-      })
-      watchers.push(watcher)
-    } catch (error) {
-      server.config.logger.error(
-        `unable to watch linked package ${entry.name}: ${error.stack ?? error.message}`
-      )
-    }
-  }
-
-  return () => {
-    disposed = true
-    clearTimeout(timer)
-    for (const watcher of watchers) watcher.close()
-  }
 }
 
 function watchElectronEntrypoints(options, server, electronRuntime) {

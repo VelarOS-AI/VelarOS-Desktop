@@ -305,6 +305,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     renderer: {
+      cacheDir: resolve(GeneratedDirectories.buildCache, 'renderer-vite'),
       // 显式固定根 src/renderer 与 index.html，别让 renderer 工作目录依赖工具隐式默认值。
       root: resolve('src/renderer'),
       build: {
@@ -336,7 +337,7 @@ export default defineConfig(({ mode }) => {
         },
         port: 5200,
         // 本地链接包的 build 会先清空 dist。逐文件 HMR 会在这段事务窗口读取半成品并制造
-        // “module not found”噪音；devFast 观察稳定 package root，等 exports 完整后统一刷新一次。
+        // “module not found”噪音；devFast 为 renderer 固定启动时的完整包快照，重启后加载新版。
         watch:
           linkedWorkspacePackages.length > 0
             ? {
