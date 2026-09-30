@@ -21,7 +21,6 @@ const { WindowManager } = await import(
   resolve(repository, 'src/main/adapters/windows/WindowManager.ts')
 )
 const manager = new WindowManager({
-  requestRelaunch: () => undefined,
   canOpenWindows: () => true,
   isShuttingDown: () => false,
 })

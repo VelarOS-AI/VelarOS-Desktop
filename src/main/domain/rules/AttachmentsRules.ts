@@ -1,5 +1,4 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
-import { z } from 'zod'
 
 import { AppError } from '@velaros-ai/core/error'
 import { TextFileErrorCodes } from '@velaros-ai/core/text-files/contracts'
@@ -15,7 +14,7 @@ import {
 } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'
 
-/** 附件预览、恢复与保存使用同一字节预算。 */
+/** 附件预览与恢复使用同一字节预算。 */
 export const AttachmentMaxBytes = 100 * 1024 * 1024
 /** 容忍来源文件记录按秒截断的修改时间。 */
 const ModificationTimeToleranceMs = 1000
@@ -67,7 +66,7 @@ export function describeAttachmentFailure(error: unknown): unknown {
   if (code === TextFileErrorCodes.notRegular)
     return userFacingError(
       'VALIDATION',
-      '附件路径必须指向可原子保存的普通文件。',
+      '附件路径必须指向普通文件。',
       { key: 'errors.attachments.regularFile' },
       { cause: error }
     )
@@ -89,14 +88,6 @@ const SystemLocalAttachmentFileRequestSchema = withSession({
   expectedLastModified: OptionalNumberSchema,
 })
 
-const SystemLocalAttachmentFileWriteRequestSchema = withSession({
-  path: RequiredStringSchema,
-  content: z.string(),
-  expectedSize: OptionalNumberSchema,
-  expectedLastModified: OptionalNumberSchema,
-})
-
 export const AttachmentsIpcRequestArgSchemas = {
   [IpcChannel.System_ReadLocalAttachmentFile]: single(SystemLocalAttachmentFileRequestSchema),
-  [IpcChannel.System_WriteLocalAttachmentFile]: single(SystemLocalAttachmentFileWriteRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

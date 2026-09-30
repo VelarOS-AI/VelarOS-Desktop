@@ -1,9 +1,8 @@
 {
   "note": "主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/errors/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。",
-  "total": 108,
+  "total": 106,
   "files": {
     "src/main/adapters/ipc/senderPolicy.ts": 2,
-    "src/main/adapters/windows/native.ts": 1,
     "src/main/application/runtime/SessionAccess.ts": 2,
     "src/main/application/runtime/WorkspaceSession.ts": 2,
     "src/main/application/services/CloudAccountService.ts": 24,
@@ -17,7 +16,6 @@
     "src/main/application/state/CloudAccountTokenStore.ts": 2,
     "src/main/application/state/CloudSessionState.ts": 2,
     "src/main/application/state/SharedCloudAccountStore.ts": 2,
-    "src/main/bootstrap/runtime/ApplicationRuntime.ts": 1,
     "src/main/domain/rules/AccountCredentials.ts": 2,
     "src/main/domain/rules/AccountOffline.ts": 10,
     "src/main/domain/rules/AccountRouting.ts": 4,

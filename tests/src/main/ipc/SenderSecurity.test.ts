@@ -42,7 +42,7 @@ function subFrameEvent(url: string): { senderFrame: SenderFrameStub } {
 const CriticalChannels = [
   IpcChannel.System_StartConsoleCommand,
   IpcChannel.Config_Set,
-  IpcChannel.System_WriteLocalAttachmentFile,
+  IpcChannel.System_TerminateSessionBackgroundTasks,
   IpcChannel.Execution_AnswerInteraction,
 ] as const
 

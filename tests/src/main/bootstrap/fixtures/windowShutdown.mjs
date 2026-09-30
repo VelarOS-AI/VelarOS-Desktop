@@ -35,7 +35,7 @@ const window = {
     focused++
   },
 }
-const manager = new WindowManager({ requestRelaunch: () => undefined, canOpenWindows: () => true, isShuttingDown: () => closing })
+const manager = new WindowManager({ canOpenWindows: () => true, isShuttingDown: () => closing })
 const showPreview = manager.showBrowserPreviewWindow
 await assert.rejects(
   showPreview({ target: { sessionId: '', title: 'Preview', locale: 'en-US' } }),
@@ -50,7 +50,7 @@ await manager.focusMainWindow()
 assert.equal(created, 0)
 assert.equal(focused, 0)
 await assert.rejects(
-  new WindowManager({ requestRelaunch: () => undefined,
+  new WindowManager({
     canOpenWindows: () => true,
     isShuttingDown: () => true,
   }).createMainWindow(),
@@ -58,7 +58,7 @@ await assert.rejects(
 )
 
 await assert.rejects(
-  new WindowManager({ requestRelaunch: () => undefined,
+  new WindowManager({
     canOpenWindows: () => false,
     isShuttingDown: () => false,
   }).createMainWindow(),

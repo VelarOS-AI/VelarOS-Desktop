@@ -71,17 +71,6 @@ export interface SystemBackgroundTasksChangedEvent {
   changedAt: number
 }
 
-export interface SystemWindowScreenshotResult {
-  dataUrl: string
-  width: number
-  height: number
-  capturedAt: number
-}
-
-export interface SystemRelaunchAppRequest {
-  reason?: LooseOptional<string>
-}
-
 export interface SystemPathActionRequest extends DesktopSessionRequest {
   path: string
 }
@@ -101,19 +90,6 @@ export interface SystemLocalAttachmentFileResult {
   size: number
   lastModified: number
   data: Uint8Array
-}
-
-export interface SystemLocalAttachmentFileWriteRequest extends DesktopSessionRequest {
-  path: string
-  content: string
-  expectedSize?: number
-  expectedLastModified?: number
-}
-
-export interface SystemLocalAttachmentFileWriteResult {
-  path: string
-  size: number
-  lastModified: number
 }
 
 export interface SystemSessionBackgroundTasksTerminateRequest {

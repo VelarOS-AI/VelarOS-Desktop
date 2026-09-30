@@ -27,11 +27,6 @@ class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
       this.roots.addRoot(normalized.sessionId, normalized.path, { activate: normalized.activate })
       return this.roots.getOverview(normalized.sessionId)
     })
-    this.handleResult(IpcChannel.Project_RemoveRoot, (event, request) => {
-      const normalized = withResolvedDesktopSession(event, request)
-      this.roots.removeRoot(normalized.sessionId, normalized.path)
-      return this.roots.getOverview(normalized.sessionId)
-    })
     // 选中一个根：还没登记的先登记。
     this.handleResult(IpcChannel.Project_SetActiveRoot, (event, request) => {
       const normalized = withResolvedDesktopSession(event, request)

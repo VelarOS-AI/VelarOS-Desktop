@@ -720,18 +720,6 @@ export interface ChatHookBridgePingEvent {
   nonce: string
 }
 
-type BackendLogNotificationLevel = 'warn' | 'error' | 'fatal'
-type BackendLogNotificationTone = 'warning' | 'error'
-
-export interface BackendLogNotificationEvent {
-  id: string
-  title: string
-  tone: BackendLogNotificationTone
-  level: BackendLogNotificationLevel
-  scope: string
-  timestamp: number
-}
-
 /**
  * 恢复日志里的一项。`retired` 是旧版本留下的：整段下发正文之前的正文增量，以及这一版不再产生的
  * 事件（思考、工具、子线程、调试、已退役的运行状态）。只有升级前中断的运行留下的日志里还有，

@@ -6,7 +6,6 @@ import { readApplicationEnvironment } from '@main/utils/application'
 
 void test('empty host environment selects production and the embedded Cloud routing fallback', () => {
   const config = readApplicationEnvironment({})
-  assert.equal(config.development, false)
   assert.deepEqual(config.deployment, {
     market: 'auto',
     websiteOrigin: 'https://velaros.cn',
@@ -29,7 +28,6 @@ void test('deployment keeps an explicit route override and does not reread mutab
   const config = readApplicationEnvironment(variables)
   variables.VELAROS_CLOUD_URL = 'https://changed.example.com/api'
   variables.VELAROS_MARKET = 'cn'
-  assert.equal(config.development, true)
   assert.deepEqual(config.deployment, {
     market: 'global',
     websiteOrigin: 'https://desktop.example.com',
@@ -63,7 +61,7 @@ void test('invalid host mode and market values throw through the normal startup 
   for (const market of ['', 'invalid', 'CN']) {
     assert.throws(() => readApplicationEnvironment({ VELAROS_MARKET: market }), /VELAROS_MARKET/)
   }
-  assert.equal(readApplicationEnvironment({ NODE_ENV: 'test' }).development, false)
+  assert.doesNotThrow(() => readApplicationEnvironment({ NODE_ENV: 'test' }))
 })
 
 void test('startup rejects Cloud addresses that the runtime cannot route', () => {

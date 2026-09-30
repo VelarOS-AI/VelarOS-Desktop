@@ -50,10 +50,8 @@ import type {
   ChatDebugTraceRequest,
   ChatListWorkingNotesRequest,
   ChatReadWorkingNoteRequest,
-  ChatSetWorkingNoteResidentRequest,
   ChatWorkingNotesPage,
   RuntimeNoteContent,
-  WorkspaceEntry,
 } from './desktopChatContracts'
 import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
@@ -98,19 +96,11 @@ import type {
   SystemBackgroundTasksChangedEvent,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
-  SystemLocalAttachmentFileWriteRequest,
-  SystemLocalAttachmentFileWriteResult,
   SystemNotificationPermissionStatus,
   SystemPathActionRequest,
-  SystemRelaunchAppRequest,
   SystemSessionBackgroundTasksTerminateRequest,
   SystemSessionBackgroundTasksTerminateResult,
-  SystemWindowScreenshotResult,
-  VelarHookCommand,
-  VelarHookCommandResult,
-  VelarHookEventQuery,
   VelarHookGuideBubbleResult,
-  VelarHookSnapshot,
 } from './desktopContracts'
 import type { MemoryEntryRequest, MemoryScopeRequest } from './desktopMemoryContracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
@@ -142,7 +132,6 @@ import type {
  */
 import type {
   AppLocale,
-  BackendLogNotificationEvent,
   ChatAbortRequest,
   ChatFolderRegistrySnapshot,
   ChatGetGoalLifecycleRequest,
@@ -210,26 +199,12 @@ export interface AppBrowserPreviewWindowMoveRequest {
 }
 
 export type IpcRequestContracts = {
-  [IpcChannel.App_GetVersion]: IpcRequestContract<void, string>
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_CheckForUpdates]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_DownloadUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_RestartToUpdate]: IpcRequestContract<void, Result<void>>
   [IpcChannel.App_ReloadWindowIgnoringCache]: IpcRequestContract<void, void>
-  [IpcChannel.App_OpenChatWindow]: IpcRequestContract<void, void>
   [IpcChannel.App_FocusCommandConsoleWindow]: IpcRequestContract<void, boolean>
-  [IpcChannel.App_OpenSettingsWindow]: IpcRequestContract<
-    AppOpenSettingsWindowRequest | undefined,
-    void
-  >
-  [IpcChannel.App_ToggleBrowserPreviewWindow]: IpcRequestContract<
-    AppBrowserPreviewWindowRequest,
-    boolean
-  >
-  [IpcChannel.App_GetBrowserPreviewWindows]: IpcRequestContract<
-    void,
-    AppBrowserPreviewWindowIdentity[]
-  >
   [IpcChannel.App_CloseBrowserPreviewWindow]: IpcRequestContract<void, void>
   [IpcChannel.App_SetBrowserPreviewAspectRatio]: IpcRequestContract<number, void>
   [IpcChannel.App_ActivateBrowserPreviewWindow]: IpcRequestContract<void, void>
@@ -347,10 +322,6 @@ export type IpcRequestContracts = {
     ChatReadWorkingNoteRequest,
     Result<RuntimeNoteContent>
   >
-  [IpcChannel.Chat_SetWorkingNoteResident]: IpcRequestContract<
-    ChatSetWorkingNoteResidentRequest,
-    Result<WorkspaceEntry>
-  >
   [IpcChannel.Chat_UpdateGoalLifecycle]: IpcRequestContract<
     ChatUpdateGoalLifecycleRequest,
     Result<ChatUpdateGoalLifecycleResponse>
@@ -374,14 +345,6 @@ export type IpcRequestContracts = {
     Result<ExecutionHasPendingInteractionResult>
   >
 
-  [IpcChannel.VelarHooks_ListEvents]: IpcRequestContract<
-    VelarHookEventQuery | undefined,
-    Result<VelarHookSnapshot>
-  >
-  [IpcChannel.VelarHooks_InvokeCommand]: IpcRequestContract<
-    VelarHookCommand,
-    Result<VelarHookCommandResult>
-  >
   [IpcChannel.Onboarding_GuideResult]: IpcRequestContract<VelarHookGuideBubbleResult, Result<void>>
   [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>
   [IpcChannel.Config_Set]: IpcRequestContract<
@@ -467,12 +430,6 @@ export type IpcRequestContracts = {
     DesktopSessionRequest,
     Result<DesktopSpaceOverview>
   >
-  [IpcChannel.Development_GetWorkspaceRoot]: IpcRequestContract<void, Result<Nullable<string>>>
-  [IpcChannel.System_CaptureWindow]: IpcRequestContract<void, Result<SystemWindowScreenshotResult>>
-  [IpcChannel.System_RelaunchApp]: IpcRequestContract<
-    SystemRelaunchAppRequest | undefined,
-    Result<void>
-  >
   [IpcChannel.System_RequestNotificationPermission]: IpcRequestContract<
     void,
     Result<SystemNotificationPermissionStatus>
@@ -480,10 +437,6 @@ export type IpcRequestContracts = {
   [IpcChannel.System_ReadLocalAttachmentFile]: IpcRequestContract<
     SystemLocalAttachmentFileRequest,
     Result<SystemLocalAttachmentFileResult>
-  >
-  [IpcChannel.System_WriteLocalAttachmentFile]: IpcRequestContract<
-    SystemLocalAttachmentFileWriteRequest,
-    Result<SystemLocalAttachmentFileWriteResult>
   >
   [IpcChannel.System_OpenPath]: IpcRequestContract<
     SystemPathActionRequest,
@@ -532,10 +485,6 @@ export type IpcRequestContracts = {
     DesktopProjectRootMutationRequest,
     Result<DesktopSpaceOverview>
   >
-  [IpcChannel.Project_RemoveRoot]: IpcRequestContract<
-    DesktopProjectRootMutationRequest,
-    Result<DesktopSpaceOverview>
-  >
   [IpcChannel.Project_SetActiveRoot]: IpcRequestContract<
     DesktopProjectRootMutationRequest,
     Result<DesktopSpaceOverview>
@@ -552,8 +501,6 @@ export type IpcRequestContracts = {
 
 export type IpcEventContracts = {
   [IpcChannel.App_UpdateStateChanged]: IpcEventContract<DesktopUpdateState>
-  [IpcChannel.App_BrowserPreviewWindowsChanged]: IpcEventContract<AppBrowserPreviewWindowIdentity[]>
-  [IpcChannel.App_BackendLogNotification]: IpcEventContract<BackendLogNotificationEvent>
   [IpcChannel.Account_SessionInvalidated]: IpcEventContract<{
     readonly reason: 'session-replaced' | 'device-revoked'
   }>

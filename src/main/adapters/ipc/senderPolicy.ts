@@ -9,7 +9,6 @@ import type { IpcSenderEventLike, IpcSenderSecurityOptions } from './types'
 export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new Set([
   IpcChannel.Chat_ListWorkingNotes,
   IpcChannel.Chat_ReadWorkingNote,
-  IpcChannel.Chat_SetWorkingNoteResident,
   IpcChannel.Chat_GetGoalLifecycle,
   IpcChannel.Chat_UpdateGoalLifecycle,
   IpcChannel.Chat_GetDebugTrace,
@@ -49,14 +48,11 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Project_AddRoot,
   IpcChannel.System_DeleteSession,
   IpcChannel.System_OpenPath,
-  IpcChannel.System_RelaunchApp,
-  IpcChannel.Project_RemoveRoot,
   IpcChannel.System_RevealPath,
   IpcChannel.Project_SetActiveRoot,
   IpcChannel.System_SetSystemWorkspaceActive,
   IpcChannel.System_TerminateBackgroundTask,
   IpcChannel.System_TerminateSessionBackgroundTasks,
-  IpcChannel.System_WriteLocalAttachmentFile,
   // 命令台跑用户敲的命令、读它的输出、往里写输入、改终端尺寸：都走可信 sender 门与参数 schema。
   IpcChannel.System_StartConsoleCommand,
   IpcChannel.System_ReadConsoleOutput,

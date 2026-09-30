@@ -29,7 +29,6 @@ export interface WorkspaceRootServiceApi {
   getExecutionRootPath(sessionId: string): string
   resolveWorkspaceRootPath(sessionId: string, path?: string): string
   addRoot(sessionId: string, path: string, options?: WorkspaceRootAddOptions): void
-  removeRoot(sessionId: string, path: string): void
   setSystemWorkspaceActive(sessionId: string): void
   deleteSession(sessionId: string): Promise<void>
   close(): Promise<void>
@@ -125,15 +124,6 @@ export class WorkspaceRootService implements WorkspaceRootServiceApi {
     this.assertRootPathIsSelectable(state, resolvedPath)
     state.roots = mergeRoots(state.roots, resolvedPath)
     if (options.activate ?? true) state.activeRoot = resolvedPath
-    this.notifyProjectRootsChanged(sessionId)
-  }
-
-  /** 移除项目 root；如果它正处于 active，则回退到下一个项目 root。 */
-  public removeRoot(sessionId: string, path: string): void {
-    const state = this.ensureSessionState(sessionId)
-    const resolvedPath = resolve(path)
-    state.roots = state.roots.filter((rootPath) => rootPath !== resolvedPath)
-    if (state.activeRoot === resolvedPath) state.activeRoot = toNullable(state.roots[0])
     this.notifyProjectRootsChanged(sessionId)
   }
 

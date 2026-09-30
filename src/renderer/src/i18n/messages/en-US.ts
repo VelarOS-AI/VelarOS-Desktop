@@ -979,8 +979,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       goalChanged: 'The goal has changed. Refresh and try again.',
       goalPreparing: 'The conversation is still starting. Try the goal action again shortly.',
       noNotes: 'This conversation has no working notes yet.',
-      notesBusyRunning:
-        'This conversation is running. View or organize working notes after this turn ends.',
     },
     browserWorkspace: {
       urlRequired: 'The browser workspace address cannot be empty.',

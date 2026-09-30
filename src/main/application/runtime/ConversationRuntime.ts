@@ -7,7 +7,7 @@ import { AppError } from '@velaros-ai/core/error'
 import type { CodeRunnerApi } from '@velaros-ai/script'
 import type { VelarosSession } from '@velaros-ai/velaros'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
-import type { RuntimeNoteRead, RuntimeNoteRetention } from '@velaros-ai/velaros/contracts'
+import type { RuntimeNoteRead } from '@velaros-ai/velaros/contracts'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
@@ -69,14 +69,12 @@ import { ConversationThinkingBoard } from './ConversationThinking'
 import { ConversationTraceQueue } from './ConversationTraceQueue'
 import { WorkspaceSession } from './WorkspaceSession'
 
-/** 回合追踪投到的几块账：正文（缺证据的提示）、脚本卡、子 Agent 线程与脚本卡上的运行中输出。 */
-/** 会话控制操作在运行中怎么办：readActive 读活动运行时，controlActive 改活动运行时，stopAfter 改完停下这一轮。 */
-interface SessionControlOptions {
-  readActive?: boolean
-  controlActive?: boolean
-  stopAfter?: boolean
-}
+/** 会话控制操作遇到运行中的会话怎么办：readActive 读活动运行时；controlActive 改活动运行时，stopAfter 改完停下这一轮。 */
+type SessionControlOptions =
+  | { readActive: true; controlActive?: undefined; stopAfter?: undefined }
+  | { controlActive: true; stopAfter: boolean; readActive?: undefined }
 
+/** 回合追踪投到的几块账：正文（缺证据的提示）、脚本卡、子 Agent 线程与脚本卡上的运行中输出。 */
 interface ConversationTraceBoards {
   readonly text: ConversationTextBoard
   readonly scripts: ConversationScriptBoard
@@ -155,11 +153,6 @@ export interface ConversationRuntimeApi {
   ): ReturnType<VelarosSession['listNotes']>
   /** 读取指定笔记正文。 */
   readNote(sessionId: string, input: RuntimeNoteRead): ReturnType<VelarosSession['readNote']>
-  /** 更新笔记驻留状态。 */
-  setNoteResident(
-    sessionId: string,
-    input: RuntimeNoteRetention
-  ): ReturnType<VelarosSession['setNoteResident']>
   /** 调试面板：这个会话（或它的一条支线）after 之后的模型回合摘要。 */
   debugTrace(
     sessionId: string,
@@ -307,14 +300,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     )
   }
 
-  public async setNoteResident(sessionId: string, input: RuntimeNoteRetention) {
-    const result = await this.withSessionControl(sessionId, (session) =>
-      session.setNoteResident(input)
-    )
-    this.notifyNotesChanged(sessionId)
-    return result
-  }
-
   private notifyNotesChanged(sessionId: string): void {
     this.notify(this.notebookListeners, sessionId, '笔记刷新通知失败')
   }
@@ -337,8 +322,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private withSessionControl<T>(
     sessionId: string,
     operation: (session: ConversationWorkspaceHandle['session']) => Promise<T>,
-    missing?: T,
-    options: SessionControlOptions = {}
+    missing: T | undefined,
+    options: SessionControlOptions
   ): Promise<T> {
     return this.withSessionHandle(
       sessionId,
@@ -355,16 +340,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private async withSessionHandle<T>(
     sessionId: string,
     operation: (handle: ConversationWorkspaceHandle) => Promise<T>,
-    missing?: T,
-    options: SessionControlOptions = {}
+    missing: T | undefined,
+    options: SessionControlOptions
   ): Promise<T> {
     if (!sessionId.trim() || this.closing || this.deleting.has(sessionId))
       throw userFacingError('UNAVAILABLE', '会话正在关闭或身份无效。', {
         key: 'errors.conversation.closingOrInvalid',
-      })
-    if (this.active.has(sessionId) && !options.readActive && !options.controlActive)
-      throw userFacingError('UNAVAILABLE', '当前会话正在运行，请在本轮结束后查看或整理工作笔记。', {
-        key: 'errors.conversation.notesBusyRunning',
       })
     const previous = this.controlOperations.get(sessionId)
     // 队列等待前一操作结算；各操作的成功或失败仍由各自调用者接收。
@@ -374,7 +355,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           key: 'errors.conversation.closing',
         })
       const active = this.active.get(sessionId)
-      if (options.controlActive && active) {
+      if (active && options.controlActive) {
         if (!active.handle)
           throw userFacingError('UNAVAILABLE', '会话正在准备，请稍后再操作目标。', {
             key: 'errors.conversation.goalPreparing',
@@ -383,8 +364,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         if (options.stopAfter) await this.cancel(sessionId)
         return result
       }
-      if (options.readActive && active)
-        return active.handle ? operation(active.handle) : (missing as T)
+      if (active) return active.handle ? operation(active.handle) : (missing as T)
       if (!(await this.storage.exists(sessionId))) {
         if (isNotUndefined(missing)) return missing
         throw userFacingError('NOT_FOUND', '当前会话尚无工作笔记。', {

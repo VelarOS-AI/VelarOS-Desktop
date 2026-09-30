@@ -55,7 +55,6 @@ void mock.module('@velaros-ai/core/platform', () => ({
 }))
 const { createApplication } = await import('../../../../../src/main/bootstrap/runtime/ApplicationRuntime')
 const application = createApplication({
-  development: true,
   prepareBeforeReady: () => undefined,
   prepareAfterReady: () => undefined,
   acquireStorage: () => true,

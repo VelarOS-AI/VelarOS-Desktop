@@ -17,6 +17,7 @@
 | `deadExports.mjs`                 | 只在本文件使用却 `export` 的命名导出（零容忍；`:fix` 自动去掉，逃生门 `// check:dead-export-ok`）。 |
 | `unreachableSources.mjs`          | 从各进程入口按模块解析走不到的源文件（死文件零容忍；测试不算入口）。                                |
 | `normalizeKeyCoverage.mjs`        | `normalize*` 返回的对象键穷举其声明返回类型（棘轮，丢字段须写 `// normalize-drop:`）。              |
+| `ipcSurface.mjs`                  | 每条 IPC 通道主进程与渲染侧都有人用，门面的每个方法都有调用方（死接口零容忍）。                     |
 | `ipcRiskClassification.mjs`       | 每条 renderer request 通道显式分级，高危通道有 zod 参数 schema（低危表是棘轮）。                    |
 | `silentCatchRatchet.mjs`          | 静默吞错逃生口按文件冻结，只准降不准升。                                                            |
 | `mainUserFacingCopyRatchet.mjs`   | 主进程会给用户看的中文 AppError 文案只准降（改用 `userFacingError` + i18n key）。                   |

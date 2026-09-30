@@ -1,13 +1,7 @@
 import { join } from 'node:path'
 
 import { is } from '@electron-toolkit/utils'
-import {
-  type AppBrowserPreviewWindowRequest,
-  type AppOpenSettingsWindowRequest,
-  buildMainSettingsWindowRoute,
-  IpcChannel,
-  type SystemRelaunchAppRequest,
-} from '@velaros/ipc'
+import { type AppBrowserPreviewWindowRequest, IpcChannel } from '@velaros/ipc'
 import { app, BrowserWindow, nativeImage, shell } from 'electron'
 
 import { isEmpty, isFunction, Log } from '@velaros-ai/core'
@@ -29,7 +23,7 @@ import { IpcEndpoint } from '../ipc'
 
 import { BrowserPreviewWindows } from './BrowserPreviewWindows'
 import { CommandConsoleWindows } from './CommandConsoleWindows'
-import { captureSenderWindow, pickDirectory } from './native'
+import { pickDirectory } from './native'
 import { listAppWindows, listBrowserBackgroundWindows, tagVelarWindow } from './WindowIdentity'
 
 type ManagedWindowOptions = Electron.BrowserWindowConstructorOptions & {
@@ -46,8 +40,6 @@ type WindowDefaultsOptions = {
 }
 
 interface WindowManagerOptions {
-  /** 重启请求由应用协调器合并并按统一生命周期退出。 */
-  requestRelaunch(reason?: LooseOptional<string>): void
   /** 应用服务与数据检查完成后才允许创建业务窗口。 */
   canOpenWindows: () => boolean
   /** 读取进程唯一退出状态，禁止退出期间新建或重新唤醒窗口。 */
@@ -137,22 +129,8 @@ class WindowManager extends IpcEndpoint {
 
   /** 注册窗口相关 IPC handler。 */
   protected registerHandlers(): void {
-    this.handleResult(IpcChannel.System_CaptureWindow, (event) => captureSenderWindow(event))
     this.handleResult(IpcChannel.System_PickDirectory, () => pickDirectory())
-    this.handleResult(IpcChannel.System_RelaunchApp, (_event, request?: SystemRelaunchAppRequest) =>
-      this.options.requestRelaunch(request?.reason)
-    )
-    this.handleRaw(IpcChannel.App_OpenChatWindow, this.handleOpenChatWindow)
     this.handleRaw(IpcChannel.App_FocusCommandConsoleWindow, this.handleFocusCommandConsoleWindow)
-    this.handleRaw(IpcChannel.App_OpenSettingsWindow, this.handleOpenSettingsWindow)
-    this.handleRaw(
-      IpcChannel.App_ToggleBrowserPreviewWindow,
-      this.browserPreview.handleToggleBrowserPreviewWindow
-    )
-    this.handleRaw(
-      IpcChannel.App_GetBrowserPreviewWindows,
-      this.browserPreview.handleGetBrowserPreviewWindows
-    )
     this.handleRaw(
       IpcChannel.App_CloseBrowserPreviewWindow,
       this.browserPreview.handleCloseBrowserPreviewWindow
@@ -605,25 +583,6 @@ class WindowManager extends IpcEndpoint {
         this.windowLog.caught('main window recreate failed', error)
       })
     }
-  }
-
-  /** renderer 请求打开聊天页时复用主窗口并切到 /chat。 */
-  private readonly handleOpenChatWindow = async (): Promise<void> => {
-    await this.focusMainWindowAtHash('/chat')
-  }
-
-  /** renderer 请求打开主窗口设置页，支持设置页内部 deep link。 */
-  private readonly handleOpenSettingsWindow = async (
-    _event: Electron.IpcMainInvokeEvent,
-    request?: AppOpenSettingsWindowRequest
-  ): Promise<void> => {
-    await this.focusMainWindowAtHash(
-      buildMainSettingsWindowRoute({
-        tab: request?.tab,
-        focus: request?.focus,
-        request: request?.request ?? Date.now(),
-      })
-    )
   }
 }
 

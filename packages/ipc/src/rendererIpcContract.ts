@@ -33,11 +33,7 @@ import type {
   ShellTaskTerminateReport,
 } from '@velaros-ai/velaros/shell/contracts'
 
-import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
-import type {
-  AppBrowserPreviewWindowIdentity,
-  ChatBrowserPreviewStreamRequest,
-} from './browserPreviewContracts'
+import type { ChatBrowserPreviewStreamRequest } from './browserPreviewContracts'
 import type { IpcChannel } from './channels'
 import type {
   ChatLoadOlderMessagesRequest,
@@ -50,8 +46,6 @@ import type {
 } from './chatPersistenceContracts'
 import type {
   AppBrowserPreviewWindowMoveRequest,
-  AppBrowserPreviewWindowRequest,
-  AppOpenSettingsWindowRequest,
   DesktopUpdateState,
   IpcResponse,
 } from './contracts'
@@ -62,10 +56,8 @@ import type {
   ChatDebugTraceRequest,
   ChatListWorkingNotesRequest,
   ChatReadWorkingNoteRequest,
-  ChatSetWorkingNoteResidentRequest,
   ChatWorkingNotesPage,
   RuntimeNoteContent,
-  WorkspaceEntry,
 } from './desktopChatContracts'
 import type {
   ChatGenerateSuggestionsRequest as DesktopChatGenerateSuggestionsRequest,
@@ -103,17 +95,9 @@ import type {
   SystemConfig,
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
-  SystemLocalAttachmentFileWriteRequest,
-  SystemLocalAttachmentFileWriteResult,
   SystemNotificationPermissionStatus,
-  SystemRelaunchAppRequest,
   SystemSessionBackgroundTasksTerminateResult,
-  SystemWindowScreenshotResult,
-  VelarHookCommand,
-  VelarHookCommandResult,
-  VelarHookEventQuery,
   VelarHookGuideBubbleResult,
-  VelarHookSnapshot,
 } from './desktopContracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
 import type {
@@ -136,7 +120,6 @@ import type {
   WorkspaceProjectSearchEntriesResult,
 } from './projectWorkspace'
 import type {
-  BackendLogNotificationEvent,
   ChatFolderRegistrySnapshot,
   ChatGetGoalLifecycleRequest,
   ChatGetGoalLifecycleResponse,
@@ -161,7 +144,6 @@ import type {
 } from './protocol'
 
 interface RendererIpcMethodTable {
-  getVersion: () => Promise<string>
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>
   downloadUpdate: () => Promise<Result<DesktopUpdateState>>
@@ -169,19 +151,11 @@ interface RendererIpcMethodTable {
   /** 硬刷新当前窗口（绕过 HTTP 缓存）：用于陈旧模块 chunk 自愈，普通 reload 命中 immutable 缓存无效。 */
   reloadWindowIgnoringCache: () => Promise<void>
   onUpdateStateChanged: (listener: (state: DesktopUpdateState) => void) => () => void
-  openChatWindow: () => Promise<void>
   focusCommandConsoleWindow: () => Promise<boolean>
-  openSettingsWindow: (request?: AppOpenSettingsWindowRequest) => Promise<void>
-  toggleBrowserPreviewWindow: (request: AppBrowserPreviewWindowRequest) => Promise<boolean>
-  getBrowserPreviewWindows: () => Promise<AppBrowserPreviewWindowIdentity[]>
   closeBrowserPreviewWindow: () => Promise<void>
   setBrowserPreviewAspectRatio: (aspectRatio: number) => Promise<void>
   activateBrowserPreviewWindow: () => void
   moveBrowserPreviewWindow: (position: AppBrowserPreviewWindowMoveRequest) => void
-  onBrowserPreviewWindowsChanged: (
-    listener: (windows: AppBrowserPreviewWindowIdentity[]) => void
-  ) => () => void
-  onBackendLogNotification: (listener: (event: BackendLogNotificationEvent) => void) => () => void
 
   signInCloudAccount: (request: CloudAccountSignInRequest) => Promise<Result<CloudAccountSnapshot>>
   signInCloudAccountWithGoogle: (
@@ -236,9 +210,6 @@ interface RendererIpcMethodTable {
   onBrowserPreviewEvent: (listener: (event: BrowserPagePreviewStreamEvent) => void) => () => void
   listWorkingNotes: (request: ChatListWorkingNotesRequest) => Promise<Result<ChatWorkingNotesPage>>
   readWorkingNote: (request: ChatReadWorkingNoteRequest) => Promise<Result<RuntimeNoteContent>>
-  setWorkingNoteResident: (
-    request: ChatSetWorkingNoteResidentRequest
-  ) => Promise<Result<WorkspaceEntry>>
   onWorkingNotesChanged: (listener: (event: { sessionId: string }) => void) => () => void
   updateGoalLifecycle: (
     request: ChatUpdateGoalLifecycleRequest
@@ -253,8 +224,6 @@ interface RendererIpcMethodTable {
   hasPendingExecutionInteraction: (
     request: ExecutionHasPendingInteractionRequest
   ) => Promise<Result<ExecutionHasPendingInteractionResult>>
-  listVelarHookEvents: (query?: VelarHookEventQuery) => Promise<Result<VelarHookSnapshot>>
-  invokeVelarHookCommand: (command: VelarHookCommand) => Promise<Result<VelarHookCommandResult>>
   onGuideCommand: (listener: (event: OnboardingGuideCommandEvent) => void) => () => void
   submitGuideResult: (result: VelarHookGuideBubbleResult) => Promise<Result<void>>
   listProjectDirectory: (
@@ -294,8 +263,6 @@ interface RendererIpcMethodTable {
   confirmBrowserPageCaptureFrozen: (freezeId: string) => Promise<Result<void>>
 
   // Config
-  getConfig: <K extends ConfigKeyValue>(key: K) => Promise<Result<AppConfigMap[K]>>
-  setConfig: <K extends ConfigKeyValue>(key: K, value: AppConfigMap[K]) => Promise<Result<void>>
   getChatConfig: () => Promise<Result<ChatConfig>>
   setChatConfig: (config: ChatConfig) => Promise<Result<void>>
   getSystemConfig: () => Promise<Result<SystemConfig>>
@@ -359,16 +326,10 @@ interface RendererIpcMethodTable {
     options?: BrowserCaptureScreenshotOptions
   ) => Promise<Result<BrowserScreenshotArtifact>>
   leaveBrowserSite: (sessionId: string) => Promise<Result<DesktopSpaceOverview>>
-  getDevelopmentWorkspaceRoot: () => Promise<Result<Nullable<string>>>
-  captureWindow: () => Promise<Result<SystemWindowScreenshotResult>>
-  relaunchApp: (request?: SystemRelaunchAppRequest) => Promise<Result<void>>
   requestSystemNotificationPermission: () => Promise<Result<SystemNotificationPermissionStatus>>
   readLocalAttachmentFile: (
     request: SystemLocalAttachmentFileRequest
   ) => Promise<Result<SystemLocalAttachmentFileResult>>
-  writeLocalAttachmentFile: (
-    request: SystemLocalAttachmentFileWriteRequest
-  ) => Promise<Result<SystemLocalAttachmentFileWriteResult>>
   deleteSession: (sessionId: string) => Promise<Result<void>>
   listBackgroundTasks: (
     sessionIdOrSessionIds: string | string[],
@@ -405,7 +366,6 @@ interface RendererIpcMethodTable {
     path: string,
     options?: DesktopProjectRootAddOptions
   ) => Promise<Result<DesktopSpaceOverview>>
-  removeProjectRoot: (sessionId: string, path: string) => Promise<Result<DesktopSpaceOverview>>
   setActiveProjectRoot: (
     sessionId: string,
     path: string,
@@ -421,24 +381,17 @@ type RendererIpcMethodPick<K extends keyof RendererIpcMethodTable> = Pick<Render
 
 export interface RendererIpcApi {
   app: RendererIpcMethodPick<
-    | 'getVersion'
     | 'getUpdateState'
     | 'checkForUpdates'
     | 'downloadUpdate'
     | 'restartToUpdate'
     | 'reloadWindowIgnoringCache'
     | 'onUpdateStateChanged'
-    | 'openChatWindow'
     | 'focusCommandConsoleWindow'
-    | 'openSettingsWindow'
-    | 'toggleBrowserPreviewWindow'
-    | 'getBrowserPreviewWindows'
     | 'closeBrowserPreviewWindow'
     | 'setBrowserPreviewAspectRatio'
     | 'activateBrowserPreviewWindow'
     | 'moveBrowserPreviewWindow'
-    | 'onBrowserPreviewWindowsChanged'
-    | 'onBackendLogNotification'
   > & {
     account: RendererIpcMethodPick<
       | 'signInCloudAccount'
@@ -479,7 +432,6 @@ export interface RendererIpcApi {
     | 'onBrowserPreviewEvent'
     | 'listWorkingNotes'
     | 'readWorkingNote'
-    | 'setWorkingNoteResident'
     | 'onWorkingNotesChanged'
     | 'updateGoalLifecycle'
     | 'getGoalLifecycle'
@@ -498,7 +450,6 @@ export interface RendererIpcApi {
     | 'onHookProvideGuidance'
     | 'getChatStreamSnapshots'
     | 'readLocalAttachmentFile'
-    | 'writeLocalAttachmentFile'
     | 'deleteSession'
     | 'listBackgroundTasks'
     | 'onBackgroundTasksChanged'
@@ -511,9 +462,7 @@ export interface RendererIpcApi {
     | 'resizeConsole'
     | 'onConsoleOutput'
   >
-  hooks: RendererIpcMethodPick<
-    'listVelarHookEvents' | 'invokeVelarHookCommand' | 'onGuideCommand' | 'submitGuideResult'
-  >
+  hooks: RendererIpcMethodPick<'onGuideCommand' | 'submitGuideResult'>
   desktop: RendererIpcMethodPick<'getDesktopSpaceOverview'>
   system: RendererIpcMethodPick<
     'pickDirectory' | 'openPath' | 'revealPath' | 'setSystemWorkspaceActive'
@@ -525,7 +474,6 @@ export interface RendererIpcApi {
     | 'searchProjectContent'
     | 'createProjectDirectory'
     | 'addProjectRoot'
-    | 'removeProjectRoot'
     | 'setActiveProjectRoot'
     | 'onProjectFilesChanged'
     | 'onProjectRootsChanged'

@@ -55,12 +55,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       createStorageIpc(projectDirectoryStore),
       createDesktopPermissionIpc(assemblePermissions(services.configService)),
       new ChatIpc(services.chatService, services.hookBridge, services.hookTaskDelivery),
-      createVelarHooksIpc(
-        services.velarHookRuntime,
-        services.velarHookCommandGateway,
-        services.velarHookGuideRelay,
-        sessionAccess
-      ),
+      createVelarHooksIpc(services.velarHookGuideRelay, sessionAccess),
       new ModelIpc(services.modelService),
     ],
   })

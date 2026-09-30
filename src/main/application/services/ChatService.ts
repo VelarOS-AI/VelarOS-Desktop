@@ -3,7 +3,6 @@ import type {
   ChatDebugTraceRequest,
   ChatListWorkingNotesRequest,
   ChatReadWorkingNoteRequest,
-  ChatSetWorkingNoteResidentRequest,
 } from '@velaros/ipc'
 import type { VelarHookEventInput } from '@velaros/ipc'
 import { type ChatSendRequest } from '@velaros/ipc'
@@ -261,10 +260,6 @@ class ChatService {
 
   public async handleReadWorkingNote(payload: ChatReadWorkingNoteRequest) {
     return this.conversationRuntime.readNote(payload.sessionId, payload)
-  }
-
-  public async handleSetWorkingNoteResident(payload: ChatSetWorkingNoteResidentRequest) {
-    return this.conversationRuntime.setNoteResident(payload.sessionId, payload)
   }
 
   /** 调试面板：这个会话（或它的一条支线）的模型回合摘要。 */

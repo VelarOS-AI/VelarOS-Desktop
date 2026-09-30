@@ -108,20 +108,19 @@ if (process.argv[2] === 'browser-preview') {
       getStatus: async () => { executed++; return {} },
     },
   })
-  const adapter = createVelarHooksIpc(runtime, gateway, { submitResult: () => { submitted++ } }, { assertAuthenticated })
+  // 命令网关不经渲染层 IPC（hook 服务直接调它）：未登录时只放行不读会话内容的命令。
+  await gateway.execute({ kind: 'list_peers', sessionId: 'member' })
+  await assert.rejects(() => gateway.execute({ kind: 'get_status', sessionId: 'member' }))
+  await assert.rejects(() => gateway.execute(null))
+  assert.equal(executed, 1)
+  const adapter = createVelarHooksIpc({ submitResult: () => { submitted++ } }, { assertAuthenticated })
   const release = adapter.register()
   assert.equal(adapter.register(), release)
-  assert.equal(handlers.size, 3)
+  assert.equal(handlers.size, 1)
   const invoke = (channel, value) => handlers.get(channel)(trusted, value)
-  assert.equal((await invoke(IpcChannel.VelarHooks_InvokeCommand, { kind: 'list_peers', sessionId: 'member' })).ok, true)
-  assert.equal((await invoke(IpcChannel.VelarHooks_InvokeCommand, { kind: 'get_status', sessionId: 'member' })).ok, false)
-  assert.equal((await invoke(IpcChannel.VelarHooks_InvokeCommand, null)).ok, false)
-  assert.equal((await invoke(IpcChannel.VelarHooks_ListEvents)).ok, false)
   assert.equal((await invoke(IpcChannel.Onboarding_GuideResult, { bubbleId: 'bubble', kind: 'next' })).ok, false)
-  assert.equal(executed, 1)
   assert.equal(submitted, 0)
   authenticated = true
-  assert.equal((await invoke(IpcChannel.VelarHooks_ListEvents)).ok, true)
   assert.equal((await invoke(IpcChannel.Onboarding_GuideResult, { bubbleId: 'bubble', kind: 'next' })).ok, true)
   assert.equal(submitted, 1)
   release()
@@ -235,14 +234,12 @@ if (process.argv[2] === 'desktop-domains') {
   const expected = [
     'Desktop_GetSpaceOverview',
     'Project_AddRoot',
-    'Project_RemoveRoot',
     'Project_SetActiveRoot',
     'System_DeleteSession',
     'System_OpenPath',
     'System_ReadLocalAttachmentFile',
     'System_RevealPath',
     'System_SetSystemWorkspaceActive',
-    'System_WriteLocalAttachmentFile',
   ]
   assert.deepEqual([...handlers.keys()].sort(), expected.map((name) => IpcChannel[name]).sort())
   const invoke = async (channel, request) => {
@@ -317,7 +314,7 @@ if (process.argv[2] === 'desktop-domains') {
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'rollback') {
   const conflict = () => 'foreign owner'
-  native.handle(IpcChannel.App_OpenChatWindow, conflict)
+  native.handle(IpcChannel.App_FocusCommandConsoleWindow, conflict)
   const listener = () => {}
   let subscriptionReleased = 0
   native.on(IpcChannel.App_ReloadWindowIgnoringCache, listener)
@@ -326,25 +323,25 @@ if (process.argv[2] === 'desktop-domains') {
       this.onRelease(() => {
         subscriptionReleased++
       })
-      this.handleRaw(IpcChannel.App_GetVersion, () => '1')
+      this.handleRaw(IpcChannel.App_GetUpdateState, () => '1')
       this.handleSync(IpcChannel.App_ReloadWindowIgnoringCache, () => undefined)
-      this.handleRaw(IpcChannel.App_OpenChatWindow, () => undefined)
+      this.handleRaw(IpcChannel.App_FocusCommandConsoleWindow, () => undefined)
     }
   }
   const endpoint = new Endpoint()
   assert.throws(() => endpoint.register(), /duplicate/)
   assert.equal(subscriptionReleased, 1)
-  assert.equal(handlers.get(IpcChannel.App_OpenChatWindow), conflict)
-  assert.equal(handlers.has(IpcChannel.App_GetVersion), false)
+  assert.equal(handlers.get(IpcChannel.App_FocusCommandConsoleWindow), conflict)
+  assert.equal(handlers.has(IpcChannel.App_GetUpdateState), false)
   assert.deepEqual(native.listeners(IpcChannel.App_ReloadWindowIgnoringCache), [listener])
-  native.removeHandler(IpcChannel.App_OpenChatWindow)
+  native.removeHandler(IpcChannel.App_FocusCommandConsoleWindow)
   const release = endpoint.register()
   assert.equal(endpoint.register(), release)
   release()
   release()
   const next = endpoint.register()
   release()
-  assert.equal(handlers.get(IpcChannel.App_GetVersion)(trusted), '1')
+  assert.equal(handlers.get(IpcChannel.App_GetUpdateState)(trusted), '1')
   next()
   assert.equal(handlers.size, 0)
   assert.deepEqual(native.listeners(IpcChannel.App_ReloadWindowIgnoringCache), [listener])
@@ -520,21 +517,28 @@ if (process.argv[2] === 'desktop-domains') {
   const { ApplicationEnvironment } = await import(
     resolve(root, 'src/main/bootstrap/runtime/ApplicationEnvironment.ts')
   )
-  for (const workspace of [null, '/development/desktop']) {
-    const environment = new ApplicationEnvironment({
-      appDisplayName: 'test',
-      developmentWorkspaceRoot: workspace,
-      providerScriptRegistry: {},
-      sessionPermissions: {},
-    })
-    const release = environment.register()
-    const invoke = handlers.get(IpcChannel.Development_GetWorkspaceRoot)
-    assert.deepEqual(await invoke(trusted), { ok: true, data: workspace })
-    assert.equal((await invoke(trusted, { unexpected: true })).ok, false)
-    assert.equal((await invoke(event('https://untrusted.example.com'))).ok, false)
-    release()
-    assert.equal(handlers.size, 0)
-  }
+  const environment = new ApplicationEnvironment({
+    appDisplayName: 'test',
+    providerScriptRegistry: {},
+    sessionPermissions: {},
+  })
+  const release = environment.register()
+  const invoke = handlers.get(IpcChannel.App_ReloadWindowIgnoringCache)
+  let reloads = 0
+  let destroyed = false
+  const sender = { isDestroyed: () => destroyed, reloadIgnoringCache: () => reloads++ }
+  const settle = () => new Promise((done) => setImmediate(done))
+  invoke({ ...trusted, sender })
+  assert.equal(reloads, 0, 'the reload waits until the IPC reply has left')
+  await settle()
+  assert.equal(reloads, 1)
+  assert.throws(() => invoke({ ...event('https://untrusted.example.com'), sender }), /IPC channel/u)
+  destroyed = true
+  invoke({ ...trusted, sender })
+  await settle()
+  assert.equal(reloads, 1, 'a window destroyed before the deferred reload is left alone')
+  release()
+  assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'session-permissions') {
   process.env.ELECTRON_RENDERER_URL = 'http://localhost:5173'
   const { assembleSessionPermissions, installSessionPermissions } = await import(
@@ -641,22 +645,7 @@ if (process.argv[2] === 'desktop-domains') {
 } else if (process.argv[2] === 'native-window') {
   const native = await import(resolve(root, 'src/main/adapters/windows/native.ts'))
   const sender = {}
-  let captures = 0
-  let closed = false
-  windows = [
-    {
-      id: 42,
-      webContents: sender,
-      isDestroyed: () => closed,
-      capturePage: async () => {
-        captures++
-        return {
-          getSize: () => ({ width: 300, height: 200 }),
-          toDataURL: () => 'data:image/png;base64,test',
-        }
-      },
-    },
-  ]
+  windows = [{ id: 42, webContents: sender }]
   const event = { sender }
   assert.deepEqual(
     native.withResolvedDesktopSession(event, { sessionId: '  explicit  ', field: 1 }),
@@ -667,18 +656,6 @@ if (process.argv[2] === 'desktop-domains') {
     native.normalizeDesktopBrowserScreenshotRequest(event, { width: NaN, height: 60 }),
     { sessionId: 'window:42', width: undefined, height: 60 }
   )
-  const image = await native.captureSenderWindow(event)
-  assert.equal(image.width, 300)
-  assert.equal(image.height, 200)
-  assert.equal(image.dataUrl, 'data:image/png;base64,test')
-  assert.equal(typeof image.capturedAt, 'number')
-  closed = true
-  await assert.rejects(native.captureSenderWindow(event), (error) => error.code === 'NOT_FOUND')
-  await assert.rejects(
-    native.captureSenderWindow({ sender: {} }),
-    (error) => error.code === 'NOT_FOUND'
-  )
-  assert.equal(captures, 1)
   assert.equal(await native.pickDirectory(), null)
   openDialog = async (options) => {
     assert.deepEqual(options.properties, ['openDirectory', 'createDirectory'])
@@ -721,7 +698,7 @@ if (process.argv[2] === 'desktop-domains') {
       this.handleResult(IpcChannel.Config_Set, () => {
         writes++
       })
-      this.handleRaw(IpcChannel.App_GetVersion, () => '1')
+      this.handleRaw(IpcChannel.App_GetUpdateState, () => '1')
       this.handleSync(IpcChannel.Config_Set, () => {
         writes++
         return { ok: true, value: undefined }
@@ -732,7 +709,7 @@ if (process.argv[2] === 'desktop-domains') {
   const result = await handlers.get(IpcChannel.Config_Set)(trusted, 'invalid', {})
   assert.equal(result.ok, false)
   assert.equal(writes, 0)
-  assert.throws(() => handlers.get(IpcChannel.App_GetVersion)(event('https://untrusted.example')))
+  assert.throws(() => handlers.get(IpcChannel.App_GetUpdateState)(event('https://untrusted.example')))
   const syncEvent = { ...trusted, returnValue: 'pending' }
   native.emit(IpcChannel.Config_Set, syncEvent, 'invalid', {})
   assert.equal(syncEvent.returnValue, undefined)

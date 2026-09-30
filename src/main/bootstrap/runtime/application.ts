@@ -25,17 +25,14 @@ export function assembleApplication(): ApplicationApi {
   const sessionPermissions = assembleSessionPermissions()
   const environment = new ApplicationEnvironment({
     sessionPermissions,
-    developmentWorkspaceRoot: configuration.development ? process.cwd() : null,
     appDisplayName: resolveAppDisplayName(app.isPackaged),
     providerScriptRegistry: modelRuntime.providerScriptRegistry,
   })
   const windows = new WindowManager({
-    requestRelaunch: (reason) => application.requestRelaunch(reason),
     isShuttingDown: () => application.isShuttingDown,
     canOpenWindows: () => application.canOpenWindows,
   })
   const application: ApplicationApi = createApplication({
-    development: configuration.development,
     prepareBeforeReady: () => environment.prepareBeforeReady(),
     prepareAfterReady: () =>
       environment.prepareAfterReady({ applyDockIcon: () => windows.applyDockIcon() }),

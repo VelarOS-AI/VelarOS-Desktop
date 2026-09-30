@@ -1,10 +1,9 @@
 import {
   type AppBrowserPreviewWindowIdentity,
   type AppBrowserPreviewWindowRequest,
-  IpcChannel,
   resolveBrowserRuntimeSessionId,
 } from '@velaros/ipc'
-import { BrowserWindow, screen } from 'electron'
+import { type BrowserWindow, screen } from 'electron'
 
 import { isNonBlankString, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -19,9 +18,8 @@ import {
   fitBrowserPreviewWindowToAspectRatio,
   normalizeBrowserPreviewAspectRatio,
 } from '../../domain/rules/WindowPolicy'
-import { typedIpc } from '../ipc'
 
-import { listAppWindows, tagVelarWindow } from './WindowIdentity'
+import { tagVelarWindow } from './WindowIdentity'
 
 interface BrowserPreviewWindowRecord {
   target: AppBrowserPreviewWindowRequest
@@ -85,38 +83,6 @@ export class BrowserPreviewWindows {
     })
     if (target.browserScopeId) searchParams.set('browserScopeId', target.browserScopeId)
     return `/browser-preview?${searchParams.toString()}`
-  }
-
-  private getBrowserPreviewWindowIdentities(): AppBrowserPreviewWindowIdentity[] {
-    return [...this.records.values()].flatMap(({ target, window }) =>
-      window.isVisible()
-        ? [
-            {
-              sessionId: target.sessionId,
-              browserScopeId: optionalWhen(isNonBlankString, target.browserScopeId),
-            },
-          ]
-        : []
-    )
-  }
-
-  private notifyBrowserPreviewWindowsChanged(): void {
-    const identities = this.getBrowserPreviewWindowIdentities()
-    for (const window of listAppWindows()) {
-      if (window.webContents.isDestroyed()) continue
-      try {
-        typedIpc.renderer.send(
-          window.webContents,
-          IpcChannel.App_BrowserPreviewWindowsChanged,
-          identities
-        )
-      } catch (error) {
-        this.log.debug('browser preview window state notification skipped', {
-          windowId: window.id,
-          error: String(error),
-        })
-      }
-    }
   }
 
   /**
@@ -198,13 +164,11 @@ export class BrowserPreviewWindows {
           if (window.isDestroyed()) return
           this.promoteBrowserPreviewWindow(window)
         })
-        this.notifyBrowserPreviewWindowsChanged()
       },
       onClosed: (window) => {
         const current = this.records.get(key)
         if (current?.window !== window) return
         this.records.delete(key)
-        this.notifyBrowserPreviewWindowsChanged()
       },
     })
   }
@@ -246,7 +210,6 @@ export class BrowserPreviewWindows {
     }
 
     this.presentBrowserPreviewWindow(record, input.activate ?? true)
-    this.notifyBrowserPreviewWindowsChanged()
     this.log.info('browser picture-in-picture window shown', {
       sessionId: target.sessionId,
       browserScopeId: target.browserScopeId,
@@ -282,43 +245,6 @@ export class BrowserPreviewWindows {
       [...this.records.values()].find((record) => record.window.webContents === webContents)
     )
   }
-
-  /** 侧边栏按钮按 lane 独立切换原生画中画窗口；多个 lane 可以同时存在。 */
-  public readonly handleToggleBrowserPreviewWindow = async (
-    event: Electron.IpcMainInvokeEvent,
-    request: AppBrowserPreviewWindowRequest
-  ): Promise<boolean> => {
-    const target = this.normalizeBrowserPreviewWindowTarget(request)
-    if (!target) return false
-
-    const key = this.getBrowserPreviewWindowKey(target)
-    const existing = this.records.get(key)
-    if (existing && !existing.window.isDestroyed()) {
-      if (existing.window.isVisible()) {
-        existing.window.hide()
-        this.notifyBrowserPreviewWindowsChanged()
-        return false
-      }
-
-      this.presentBrowserPreviewWindow(existing, true)
-      this.notifyBrowserPreviewWindowsChanged()
-      return true
-    }
-
-    const ownerWindow = BrowserWindow.fromWebContents(event.sender)
-    try {
-      await this.showBrowserPreviewWindow({ target, ownerWindow })
-      return true
-    } catch (error) {
-      const incomplete = this.records.get(key)
-      if (incomplete && !incomplete.window.isDestroyed()) incomplete.window.close()
-      this.log.caught('browser preview window creation failed', error)
-      throw error
-    }
-  }
-
-  public readonly handleGetBrowserPreviewWindows = (): AppBrowserPreviewWindowIdentity[] =>
-    this.getBrowserPreviewWindowIdentities()
 
   /** 关闭请求只接受来自已登记观察窗自身的 webContents，避免误关主窗口。 */
   public readonly handleCloseBrowserPreviewWindow = (event: Electron.IpcMainInvokeEvent): void => {

@@ -96,13 +96,6 @@ export const ChatIpcRequestArgSchemas = {
       limit: z.number().int().min(1).max(32000).optional(),
     })
   ),
-  [IpcChannel.Chat_SetWorkingNoteResident]: single(
-    withSession({
-      key: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$/),
-      baseRevision: z.number().int().min(1),
-      resident: z.boolean(),
-    })
-  ),
   [IpcChannel.Chat_GetDebugTrace]: single(
     withSession({
       branch: z.string().min(1).max(512).optional(),

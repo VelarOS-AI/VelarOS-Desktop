@@ -1,22 +1,15 @@
 export enum IpcChannel {
   // App
-  App_GetVersion = 'app:get-version',
   App_GetUpdateState = 'app:get-update-state',
   App_CheckForUpdates = 'app:check-for-updates',
   App_DownloadUpdate = 'app:download-update',
   App_RestartToUpdate = 'app:restart-to-update',
   App_ReloadWindowIgnoringCache = 'app:reload-window-ignoring-cache',
-  App_OpenChatWindow = 'app:open-chat-window',
   App_FocusCommandConsoleWindow = 'app:focus-command-console-window',
-  App_OpenSettingsWindow = 'app:open-settings-window',
-  App_ToggleBrowserPreviewWindow = 'app:toggle-browser-preview-window',
-  App_GetBrowserPreviewWindows = 'app:get-browser-preview-windows',
   App_CloseBrowserPreviewWindow = 'app:close-browser-preview-window',
   App_SetBrowserPreviewAspectRatio = 'app:set-browser-preview-aspect-ratio',
   App_ActivateBrowserPreviewWindow = 'app:activate-browser-preview-window',
   App_MoveBrowserPreviewWindow = 'app:move-browser-preview-window',
-  App_BrowserPreviewWindowsChanged = 'app:browser-preview-windows-changed',
-  App_BackendLogNotification = 'app:backend-log-notification',
   App_UpdateStateChanged = 'app:update-state-changed',
 
   // VelarOS 账户
@@ -80,7 +73,6 @@ export enum IpcChannel {
   /** 列出当前工作区中由模型维护的受保护长期指令。 */
   Chat_ListWorkingNotes = 'chat:list-working-notes',
   Chat_ReadWorkingNote = 'chat:read-working-note',
-  Chat_SetWorkingNoteResident = 'chat:set-working-note-resident',
   Chat_WorkingNotesChanged = 'chat:working-notes-changed',
   /** 用户侧更新目标生命周期状态。 */
   Chat_UpdateGoalLifecycle = 'chat:update-goal-lifecycle',
@@ -97,14 +89,10 @@ export enum IpcChannel {
   Execution_HasPendingInteraction = 'execution:has-pending-interaction',
 
   // Velar Hooks
-  VelarHooks_ListEvents = 'velar-hooks:list-events',
-  VelarHooks_InvokeCommand = 'velar-hooks:invoke-command',
 
   // Config
   Config_Get = 'config:get',
   Config_Set = 'config:set',
-  // mod 设置值分片（`mods.<modId>.*`）：整读一次、按 mod 分片写，
-  // 免得两个 mod 的写入互相覆盖（chat/system 那种整块替换在这里会丢别人的值）。
   /**
    * 主进程侧改了配置后的失效通知（renderer 收到即重读）。
    *
@@ -150,13 +138,9 @@ export enum IpcChannel {
   Browser_CapturePageScreenshot = 'browser:capture-page-screenshot',
   Browser_LeaveSite = 'browser:leave-site',
 
-  // Development
-  Development_GetWorkspaceRoot = 'development:get-workspace-root',
-  System_CaptureWindow = 'system:capture-window',
-  System_RelaunchApp = 'system:relaunch-app',
+  // System
   System_RequestNotificationPermission = 'system:request-notification-permission',
   System_ReadLocalAttachmentFile = 'system:read-local-attachment-file',
-  System_WriteLocalAttachmentFile = 'system:write-local-attachment-file',
   System_OpenPath = 'system:open-path',
   System_RevealPath = 'system:reveal-path',
   System_PickDirectory = 'system:pick-directory',
@@ -174,7 +158,6 @@ export enum IpcChannel {
   System_InterruptConsole = 'system:interrupt-console',
   System_ResizeConsole = 'system:resize-console',
   Project_AddRoot = 'project:add-root',
-  Project_RemoveRoot = 'project:remove-root',
   Project_SetActiveRoot = 'project:set-active-root',
   System_SetSystemWorkspaceActive = 'system:set-system-workspace-active',
   Project_GetGitStatus = 'project:get-git-status',

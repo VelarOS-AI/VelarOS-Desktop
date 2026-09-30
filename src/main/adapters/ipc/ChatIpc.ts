@@ -59,9 +59,6 @@ class ChatIpc extends IpcEndpoint {
     this.handleResult(IpcChannel.Chat_ReadWorkingNote, (_event, payload) =>
       this.chatService.handleReadWorkingNote(payload)
     )
-    this.handleResult(IpcChannel.Chat_SetWorkingNoteResident, (_event, payload) =>
-      this.chatService.handleSetWorkingNoteResident(payload)
-    )
     this.handleResult(IpcChannel.Chat_GetDebugTrace, (_event, payload) =>
       this.chatService.handleGetDebugTrace(payload)
     )

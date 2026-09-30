@@ -40,7 +40,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:conversation-runtime && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:unreachable-sources && node scripts/package-scripts/run.mjs check:i18n-unused && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs lint && node scripts/package-scripts/run.mjs check:format && node scripts/package-scripts/run.mjs typecheck',
+    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:conversation-runtime && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:unreachable-sources && node scripts/package-scripts/run.mjs check:i18n-unused && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-surface && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs lint && node scripts/package-scripts/run.mjs check:format && node scripts/package-scripts/run.mjs typecheck',
   ],
   [
     'check:release',
@@ -73,6 +73,8 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   // 棘轮探针：归一化器返回键集必须穷举其声明返回类型（白名单归一 + 可选字段 = 静默丢数据）。
   ['check:normalize-keys', 'node scripts/checks/normalizeKeyCoverage.mjs'],
   ['check:normalize-keys:update', 'node scripts/checks/normalizeKeyCoverage.mjs --update'],
+  // 死接口门：每条 IPC 通道两侧都要有人用，渲染端门面的每个方法都要有调用方。
+  ['check:ipc-surface', 'node scripts/checks/ipcSurface.mjs'],
   // 安全边界门：每条 renderer request 通道必须显式分级，高危通道必须有 zod 参数 schema。
   ['check:ipc-risk', 'node scripts/checks/ipcRiskClassification.mjs'],
   ['check:ipc-risk:update', 'node scripts/checks/ipcRiskClassification.mjs --update'],

@@ -56,7 +56,6 @@ void mock.module('@velaros-ai/core/platform', () => ({
 
 const { createApplication } = await import('../../../../../src/main/bootstrap/runtime/ApplicationRuntime')
 const application = createApplication({
-  development: true,
   prepareBeforeReady: () => {
     order.push('prepare')
     if (scenario === 'prepare-failed') throw new Error('preparation failed')

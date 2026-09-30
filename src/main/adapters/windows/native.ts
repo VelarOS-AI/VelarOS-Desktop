@@ -4,12 +4,10 @@ import type {
   DesktopBrowserScreenshotRequest,
   SystemOpenPathResult,
   SystemRevealPathResult,
-  SystemWindowScreenshotResult,
 } from '@velaros/ipc'
 import { BrowserWindow, dialog, type IpcMainInvokeEvent, shell } from 'electron'
 
 import { isFiniteNumber, Log, optionalWhen, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
 import { userFacingError } from '@shared/errors/UserFacingError'
@@ -39,22 +37,6 @@ export function normalizeDesktopBrowserScreenshotRequest(
     ...withResolvedDesktopSession(event, request),
     width: optionalWhen(isFiniteNumber, request?.width),
     height: optionalWhen(isFiniteNumber, request?.height),
-  }
-}
-
-/** 捕获发起请求的应用窗口，截图归属不会随前台焦点改变。 */
-export async function captureSenderWindow(
-  event: IpcMainInvokeEvent
-): Promise<SystemWindowScreenshotResult> {
-  const window = BrowserWindow.fromWebContents(event.sender)
-  if (!window || window.isDestroyed()) throw new AppError('NOT_FOUND', '当前窗口不可用，无法截图。')
-  const image = await window.capturePage()
-  const size = image.getSize()
-  return {
-    dataUrl: image.toDataURL(),
-    width: size.width,
-    height: size.height,
-    capturedAt: Date.now(),
   }
 }
 

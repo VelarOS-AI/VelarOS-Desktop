@@ -83,8 +83,6 @@ void test('the active project root drives execution and relative paths; removing
         { path: second, active: false, exists: false },
       ]
     )
-    service.removeRoot('member', first)
-    assert.equal(service.getActiveRootPath('member'), second)
     service.setSystemWorkspaceActive('member')
     assert.equal(service.getOverview('member').activeProjectRoot, null)
     assert.equal(service.getExecutionRootPath('member'), directories.scratchPath('member'))

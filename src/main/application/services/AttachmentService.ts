@@ -1,15 +1,12 @@
-import { realpath, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { basename } from 'node:path'
 
 import type {
   SystemLocalAttachmentFileRequest,
   SystemLocalAttachmentFileResult,
-  SystemLocalAttachmentFileWriteRequest,
-  SystemLocalAttachmentFileWriteResult,
 } from '@velaros/ipc'
 
 import { textFileIo } from '@velaros-ai/core/text-files'
-import { createKeyedSerialQueue } from '@velaros-ai/core/utils/KeyedSerialQueue'
 
 import { userFacingError } from '@shared/errors/UserFacingError'
 
@@ -20,17 +17,13 @@ import {
   normalizeAttachmentPath,
 } from '../../domain/rules/AttachmentsRules'
 
-/** 本机附件读写、同文件串行保存与应用退出回执。 */
+/** 本机附件读取与应用退出回执。 */
 export interface AttachmentServiceApi {
   read(request: SystemLocalAttachmentFileRequest): Promise<SystemLocalAttachmentFileResult>
-  write(
-    request: SystemLocalAttachmentFileWriteRequest
-  ): Promise<SystemLocalAttachmentFileWriteResult>
   close(): Promise<void>
 }
 
 export class AttachmentService implements AttachmentServiceApi {
-  private readonly writes = createKeyedSerialQueue()
   private readonly active = new Set<Promise<unknown>>()
   private closing?: Promise<void>
 
@@ -46,26 +39,6 @@ export class AttachmentService implements AttachmentServiceApi {
         lastModified: stats.mtimeMs,
         data: new Uint8Array(bytes),
       }
-    })
-  }
-
-  public write(
-    request: SystemLocalAttachmentFileWriteRequest
-  ): Promise<SystemLocalAttachmentFileWriteResult> {
-    return this.run(async () => {
-      const path = normalizeAttachmentPath(request.path)
-      const target = await realpath(path)
-      return this.writes.run(target, async () => {
-        if (Buffer.byteLength(request.content, 'utf8') > AttachmentMaxBytes)
-          throw userFacingError('VALIDATION', '附件文件超过自动处理上限。', {
-            key: 'errors.attachments.tooLarge',
-          })
-        const { bytes } = await this.readSnapshot(target, request)
-        const content = Buffer.from(request.content, 'utf8')
-        await textFileIo.writeBytes(target, content, { expected: { exists: true, bytes } })
-        const next = await stat(target)
-        return { path, size: next.size, lastModified: next.mtimeMs }
-      })
     })
   }
 

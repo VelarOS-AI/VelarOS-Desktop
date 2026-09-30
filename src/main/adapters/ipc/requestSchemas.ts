@@ -17,13 +17,7 @@ import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRule
 import { AccountIpcRequestArgSchemas } from './AccountRequestSchemas'
 import { ChatIpcRequestArgSchemas } from './ChatRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
-import {
-  EmptyArgsSchema,
-  optionalSingle,
-  OptionalStringSchema,
-  single,
-  withSession,
-} from './schemaPrimitives'
+import { EmptyArgsSchema, OptionalStringSchema, single, withSession } from './schemaPrimitives'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
 import type { IpcRequestArgsSchema } from './types'
 
@@ -43,12 +37,7 @@ const IpcRequestArgSchemas = {
   ...AssistanceIpcRequestArgSchemas,
   ...ConfigIpcRequestArgSchemas,
   ...StorageIpcRequestArgSchemas,
-  [IpcChannel.Development_GetWorkspaceRoot]: EmptyArgsSchema,
-  [IpcChannel.System_CaptureWindow]: EmptyArgsSchema,
   [IpcChannel.System_PickDirectory]: EmptyArgsSchema,
-  [IpcChannel.System_RelaunchApp]: optionalSingle(
-    z.looseObject({ reason: OptionalStringSchema }).optional()
-  ),
   ...WorkspaceIpcRequestArgSchemas,
   ...ProjectFilesIpcRequestArgSchemas,
   ...BackgroundTasksIpcRequestArgSchemas,

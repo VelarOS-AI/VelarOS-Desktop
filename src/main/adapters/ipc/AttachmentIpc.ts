@@ -12,9 +12,6 @@ class AttachmentIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.System_ReadLocalAttachmentFile, (_event, request) =>
       this.service.read(request)
     )
-    this.handleResult(IpcChannel.System_WriteLocalAttachmentFile, (_event, request) =>
-      this.service.write(request)
-    )
   }
 }
 

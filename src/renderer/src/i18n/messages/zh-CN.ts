@@ -941,7 +941,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       goalChanged: '目标已变化，请刷新后重试。',
       goalPreparing: '会话正在准备，请稍后再操作目标。',
       noNotes: '当前会话尚无工作笔记。',
-      notesBusyRunning: '当前会话正在运行，请在本轮结束后查看或整理工作笔记。',
     },
     browserWorkspace: {
       urlRequired: '浏览器工作区的网址不能为空。',

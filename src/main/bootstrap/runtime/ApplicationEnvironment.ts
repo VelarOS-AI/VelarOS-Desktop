@@ -3,13 +3,11 @@ import { IpcChannel } from '@velaros/ipc'
 import { app, session, shell } from 'electron'
 
 import { Log } from '@velaros-ai/core'
-import type { LogTransport } from '@velaros-ai/core/logger'
 import { createFileLogTransport, resolveDatedLogFilePath } from '@velaros-ai/core/logger/node'
 import { currentPlatform } from '@velaros-ai/core/platform'
 import type { ProviderScriptRegistryApi } from '@velaros-ai/model'
 
-import { IpcEndpoint, typedIpc } from '../../adapters/ipc'
-import { listAppWindows } from '../../adapters/windows/WindowIdentity'
+import { IpcEndpoint } from '../../adapters/ipc'
 import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 import { configureMacWebAuthn } from '../../infrastructure/native/PermissionsWebAuthn'
 import { installSessionPermissions } from '../assembly/RendererIntegration'
@@ -17,7 +15,6 @@ import { storagePathService } from '../assembly/SharedResources'
 
 interface ApplicationEnvironmentOptions {
   appDisplayName: string
-  developmentWorkspaceRoot: Nullable<string>
   sessionPermissions: SessionPermissionServiceApi
   providerScriptRegistry: Pick<ProviderScriptRegistryApi, 'configureHost'>
 }
@@ -109,46 +106,11 @@ class ApplicationEnvironment extends IpcEndpoint {
         accepts: (record) => record.kind === 'message',
       })
     )
-    if (is.dev) {
-      Log.tryAddTransport(this.createNotificationTransport())
-    }
     this.environmentLog.info('file logging enabled', {
       path: resolveDatedLogFilePath(mainLogPath),
       basePath: mainLogPath,
       level: logLevel,
     })
-  }
-
-  /** 开发态将主进程警告投递给窗口；具体通知策略由宿主维护。 */
-  private createNotificationTransport(): LogTransport {
-    return {
-      id: 'electron-backend-log-notification',
-      minLevel: 'warn',
-      accepts: (record) => record.kind === 'message',
-      write: (record) => {
-        if (record.kind !== 'message' || !['warn', 'error', 'fatal'].includes(record.level)) return
-        const message = record.message.trim().replace(/\s+/g, ' ')
-        if (!message) return
-        const title = message.length > 180 ? `${message.slice(0, 177).trimEnd()}...` : message
-        const level =
-          record.level === 'warn' ? 'warn' : record.level === 'fatal' ? 'fatal' : 'error'
-        for (const window of listAppWindows()) {
-          if (window.webContents.isDestroyed()) continue
-          try {
-            typedIpc.renderer.send(window.webContents, IpcChannel.App_BackendLogNotification, {
-              id: `${record.timestamp.getTime()}-${record.scope}-${record.level}`,
-              title,
-              tone: level === 'warn' ? 'warning' : 'error',
-              level,
-              scope: record.scope,
-              timestamp: record.timestamp.getTime(),
-            })
-          } catch {
-            // arch-guard:silent-catch-ok 日志通知失败不影响文件写入链路。
-          }
-        }
-      },
-    }
   }
 
   private configureApplicationMetadata(applyDockIcon?: () => void): void {
@@ -189,11 +151,6 @@ class ApplicationEnvironment extends IpcEndpoint {
   }
 
   protected registerHandlers(): void {
-    this.handleResult(
-      IpcChannel.Development_GetWorkspaceRoot,
-      () => this.options.developmentWorkspaceRoot
-    )
-    this.handleRaw(IpcChannel.App_GetVersion, () => app.getVersion())
     // 陈旧模块自愈通道：渲染层撞到失效的懒加载 chunk 时请求硬刷新。必须绕过 HTTP 缓存
     // （reloadIgnoringCache），location.reload() 会再次命中 immutable 缓存里的坏 importer。
     this.handleRaw(IpcChannel.App_ReloadWindowIgnoringCache, (event) => {

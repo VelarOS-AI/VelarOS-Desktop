@@ -2,7 +2,6 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import type {
   RuntimeNoteContent,
   RuntimeNoteRead,
-  RuntimeNoteRetention,
   WorkspaceEntry,
 } from '@velaros-ai/velaros/contracts'
 
@@ -111,10 +110,6 @@ export interface ChatWorkingNotesPage {
 }
 /** 确定版本的笔记正文页请求。 */
 export interface ChatReadWorkingNoteRequest extends RuntimeNoteRead {
-  sessionId: string
-}
-/** 归档或恢复同一笔记。 */
-export interface ChatSetWorkingNoteResidentRequest extends RuntimeNoteRetention {
   sessionId: string
 }
 export type { RuntimeNoteContent, WorkspaceEntry }

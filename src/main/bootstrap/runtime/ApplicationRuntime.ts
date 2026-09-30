@@ -1,9 +1,7 @@
 import { app } from 'electron'
 
 import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
 import { currentPlatform } from '@velaros-ai/core/platform'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 /** 应用持有的服务集合，清理必须等待当前初始化和执行收尾。 */
 export interface ApplicationServices {
@@ -14,8 +12,6 @@ export interface ApplicationServices {
 
 /** 组合根提供宿主设施；应用模块只协调启动与退出顺序。 */
 interface ApplicationOptions {
-  /** 开发环境允许通过 IPC 请求重启。 */
-  development: boolean
   /** 就绪前校验环境，固定应用名与数据路径。 */
   prepareBeforeReady(): void
   /** 就绪后配置日志、权限和运行环境。 */
@@ -45,16 +41,10 @@ export interface ApplicationApi {
   start(): Promise<ApplicationStartResult>
   /** 停止服务、刷新日志后退出；重复调用等待同一回执。 */
   shutdown(exitCode?: number): Promise<void>
-  /** 短暂延迟让 IPC 回执返回，再沿统一退出链重启。 */
-  requestRelaunch(reason?: LooseOptional<string>): void
 }
-
-const DevelopmentRelaunchDelayMs = 120
 
 class Application implements ApplicationApi {
   private readonly log = Log.tag('Application')
-  private readonly timers = new TimerScope({ name: 'Application' })
-  private relaunchScheduled = false
   private completion?: Promise<void>
   private readyToQuit = false
   private exitCode = 0
@@ -86,30 +76,7 @@ class Application implements ApplicationApi {
   public shutdown(exitCode = 0): Promise<void> {
     if (exitCode !== 0) this.exitCode = exitCode
     this.completion ??= Promise.resolve().then(() => this.finishShutdown())
-    this.timers.dispose()
     return this.completion
-  }
-
-  public requestRelaunch(reason?: LooseOptional<string>): void {
-    if (!this.options.development)
-      throw new AppError('VALIDATION', '应用自身重启只允许在开发模式使用。')
-    if (this.isShuttingDown) throw new AppError('UNAVAILABLE', 'Application is shutting down.')
-    if (this.relaunchScheduled) return
-    this.relaunchScheduled = true
-    this.log.info('development app relaunch requested', { reason })
-    this.timers.after(
-      DevelopmentRelaunchDelayMs,
-      () => {
-        try {
-          app.relaunch()
-          void this.shutdown()
-        } catch (error) {
-          this.relaunchScheduled = false
-          this.log.caught('application relaunch failed', error)
-        }
-      },
-      { label: 'development-relaunch' }
-    )
   }
 
   private async startOnce(): Promise<ApplicationStartResult> {

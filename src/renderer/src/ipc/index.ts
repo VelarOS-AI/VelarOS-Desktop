@@ -66,28 +66,19 @@ export function resolveDroppedFilePath(file: File): string {
 
 export const rendererIpc = {
   app: {
-    getVersion: () => invokeIpc(IpcChannel.App_GetVersion),
     getUpdateState: () => invokeIpc(IpcChannel.App_GetUpdateState),
     checkForUpdates: () => invokeIpc(IpcChannel.App_CheckForUpdates),
     downloadUpdate: () => invokeIpc(IpcChannel.App_DownloadUpdate),
     restartToUpdate: () => invokeIpc(IpcChannel.App_RestartToUpdate),
     reloadWindowIgnoringCache: () => invokeIpc(IpcChannel.App_ReloadWindowIgnoringCache),
     onUpdateStateChanged: (listener) => onIpc(IpcChannel.App_UpdateStateChanged, listener),
-    openChatWindow: () => invokeIpc(IpcChannel.App_OpenChatWindow),
     focusCommandConsoleWindow: () => invokeIpc(IpcChannel.App_FocusCommandConsoleWindow),
-    openSettingsWindow: (request?) => invokeIpc(IpcChannel.App_OpenSettingsWindow, request),
-    toggleBrowserPreviewWindow: (request) =>
-      invokeIpc(IpcChannel.App_ToggleBrowserPreviewWindow, request),
-    getBrowserPreviewWindows: () => invokeIpc(IpcChannel.App_GetBrowserPreviewWindows),
     closeBrowserPreviewWindow: () => invokeIpc(IpcChannel.App_CloseBrowserPreviewWindow),
     setBrowserPreviewAspectRatio: (aspectRatio) =>
       invokeIpc(IpcChannel.App_SetBrowserPreviewAspectRatio, aspectRatio),
     activateBrowserPreviewWindow: () => sendIpc(IpcChannel.App_ActivateBrowserPreviewWindow),
     moveBrowserPreviewWindow: (position) =>
       sendIpc(IpcChannel.App_MoveBrowserPreviewWindow, position),
-    onBrowserPreviewWindowsChanged: (listener) =>
-      onIpc(IpcChannel.App_BrowserPreviewWindowsChanged, listener),
-    onBackendLogNotification: (listener) => onIpc(IpcChannel.App_BackendLogNotification, listener),
     account: {
       signInCloudAccount: (request) => invokeIpc(IpcChannel.Account_SignIn, request),
       signInCloudAccountWithGoogle: (request?) =>
@@ -192,7 +183,6 @@ export const rendererIpc = {
     onBrowserPreviewEvent: (listener) => onIpc(IpcChannel.Chat_BrowserPreviewEvent, listener),
     listWorkingNotes: (request) => invokeIpc(IpcChannel.Chat_ListWorkingNotes, request),
     readWorkingNote: (request) => invokeIpc(IpcChannel.Chat_ReadWorkingNote, request),
-    setWorkingNoteResident: (request) => invokeIpc(IpcChannel.Chat_SetWorkingNoteResident, request),
     onWorkingNotesChanged: (listener) => onIpc(IpcChannel.Chat_WorkingNotesChanged, listener),
     updateGoalLifecycle: (request) => invokeIpc(IpcChannel.Chat_UpdateGoalLifecycle, request),
     getGoalLifecycle: (request) => invokeIpc(IpcChannel.Chat_GetGoalLifecycle, request),
@@ -213,8 +203,6 @@ export const rendererIpc = {
     getChatStreamSnapshots: (request?) => invokeIpc(IpcChannel.Chat_GetStreamSnapshots, request),
     readLocalAttachmentFile: (request) =>
       invokeIpc(IpcChannel.System_ReadLocalAttachmentFile, request),
-    writeLocalAttachmentFile: (request) =>
-      invokeIpc(IpcChannel.System_WriteLocalAttachmentFile, request),
     deleteSession: (sessionId) => invokeIpc(IpcChannel.System_DeleteSession, { sessionId }),
     listBackgroundTasks: (sessionIdOrSessionIds, options?) =>
       invokeIpc(
@@ -244,8 +232,6 @@ export const rendererIpc = {
     onConsoleOutput: (listener) => onIpc(IpcChannel.System_ConsoleOutput, listener),
   },
   hooks: {
-    listVelarHookEvents: (query?) => invokeIpc(IpcChannel.VelarHooks_ListEvents, query),
-    invokeVelarHookCommand: (command) => invokeIpc(IpcChannel.VelarHooks_InvokeCommand, command),
     onGuideCommand: (listener) => onIpc(IpcChannel.Onboarding_GuideCommand, listener),
     submitGuideResult: (result) => invokeIpc(IpcChannel.Onboarding_GuideResult, result),
   },
@@ -299,8 +285,6 @@ export const rendererIpc = {
         path,
         activate: toOptional(options?.activate),
       }),
-    removeProjectRoot: (sessionId, path) =>
-      invokeIpc(IpcChannel.Project_RemoveRoot, { sessionId, path }),
     setActiveProjectRoot: (sessionId, path, scope?) =>
       invokeIpc(IpcChannel.Project_SetActiveRoot, {
         sessionId,

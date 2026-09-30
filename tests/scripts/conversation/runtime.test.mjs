@@ -1336,7 +1336,7 @@ test('sealed request is visible during model streaming and stays distinct across
 })
 
 test(
-  'Platform plan mode reaches the real model request; notebook archives, restores and reopens without model calls',
+  'Platform plan mode reaches the real model request; the notebook reads and reopens without model calls',
   { timeout: 30000 },
   async (t) => {
     const waiting = Promise.withResolvers()
@@ -1381,16 +1381,13 @@ test(
     assert.equal(list.items[0].key, 'plan')
     const note = await f.runtime.readNote('session', { key: 'plan', revision: 1 })
     assert.match(note.text, /DESKTOP-PLAN-UNIQUE/)
-    await f.runtime.setNoteResident('session', { key: 'plan', baseRevision: 1, resident: false })
-    assert.equal((await f.runtime.listNotes('session')).items[0].resident, false)
-    await assert.rejects(
-      f.runtime.setNoteResident('session', { key: 'plan', baseRevision: 1, resident: true }),
-      /版本/
-    )
     const reloaded = createConversationRuntime(f.options)
     t.after(() => reloaded.close())
-    await reloaded.setNoteResident('session', { key: 'plan', baseRevision: 2, resident: true })
     assert.equal((await reloaded.listNotes('session')).items[0].resident, true)
+    assert.match(
+      (await reloaded.readNote('session', { key: 'plan', revision: 1 })).text,
+      /DESKTOP-PLAN-UNIQUE/
+    )
     assert.equal(f.configurations(), calls, 'notebook operations must never configure a model')
     const resumed = f.runtime.resolve('session').submit({}, request(f.workspace))
     await resumed.completed

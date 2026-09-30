@@ -9,7 +9,6 @@ const DevelopmentAppDisplayName = 'VelarOS Desktop Dev'
 type ApplicationIconVariant = 'production' | 'development'
 
 interface ApplicationEnvironmentConfiguration {
-  readonly development: boolean
   readonly deployment: CloudDeployment
 }
 
@@ -21,7 +20,7 @@ export function readApplicationEnvironment(
   if (!['development', 'production', 'test'].includes(mode)) {
     throw new AppError('VALIDATION', 'NODE_ENV must be development, production or test.')
   }
-  return { development: mode === 'development', deployment: readCloudDeployment(variables) }
+  return { deployment: readCloudDeployment(variables) }
 }
 
 /** 开发版使用独立显示名。 */

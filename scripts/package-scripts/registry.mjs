@@ -228,6 +228,12 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '补齐归一化器字段后收紧 normalize-keys 基线。',
   },
+  'check:ipc-surface': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '零容忍：每条 IPC 通道在主进程与渲染侧都要有人用（只出现在契约、schema、名单里不算），渲染端门面的每个方法都要有调用方。',
+  },
   'check:ipc-risk': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,

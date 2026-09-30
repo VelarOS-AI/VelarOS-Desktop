@@ -4,15 +4,10 @@
     "App_ActivateBrowserPreviewWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "App_CloseBrowserPreviewWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "App_FocusCommandConsoleWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "App_GetBrowserPreviewWindows": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "App_GetUpdateState": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "App_GetVersion": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "App_MoveBrowserPreviewWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "App_OpenChatWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "App_OpenSettingsWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "App_ReloadWindowIgnoringCache": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "App_SetBrowserPreviewAspectRatio": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "App_ToggleBrowserPreviewWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Browser_AttachPage": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Browser_CapturePageScreenshot": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Browser_DetachPage": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
@@ -38,7 +33,6 @@
     "Chat_Send": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Config_Get": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Desktop_GetSpaceOverview": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "Development_GetWorkspaceRoot": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Execution_HasPendingInteraction": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Model_ListProviderModels": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "Model_ValidateProviderRuntime": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
@@ -49,12 +43,9 @@
     "Project_ReadFile": "存量：已登记 zod 参数 schema，参数面已收窄；门禁引入时冻结为低危。",
     "Project_SearchContent": "存量：已登记 zod 参数 schema，参数面已收窄；门禁引入时冻结为低危。",
     "Project_SearchEntries": "存量：已登记 zod 参数 schema，参数面已收窄；门禁引入时冻结为低危。",
-    "System_CaptureWindow": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "System_ListBackgroundTasks": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "System_PickDirectory": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
     "System_ReadLocalAttachmentFile": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "System_RequestNotificationPermission": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "VelarHooks_InvokeCommand": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。",
-    "VelarHooks_ListEvents": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。"
+    "System_RequestNotificationPermission": "存量未逐条裁决：门禁引入时冻结为低危；新增通道必须写真实理由或进高危名单。"
   }
 }
