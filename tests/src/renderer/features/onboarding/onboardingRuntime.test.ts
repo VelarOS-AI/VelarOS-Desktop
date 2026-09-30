@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 
 import { getTourAnchorScrollBlock } from '../../../../../src/renderer/src/features/onboarding/model/tourAnchors'
 import {
@@ -12,7 +13,17 @@ import {
   startTour,
   tourStore,
 } from '../../../../../src/renderer/src/features/onboarding/model/tourController'
+import { createDesktopUpdateTour } from '../../../../../src/renderer/src/features/onboarding/tours/desktopUpdateTour'
 import { NewUserTour } from '../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
+
+const RendererRoot = fileURLToPath(new URL('../../../../../src/renderer/src/', import.meta.url))
+
+/** 渲染进程的源码与样式：引导在别的组件里留下的钩子（按步骤判断、事件收发）都在这里面找。 */
+function readRendererSources(): Array<{ path: string; text: string }> {
+  return readdirSync(RendererRoot, { recursive: true, encoding: 'utf8' })
+    .filter((path) => /\.(?:ts|tsx|css)$/u.test(path))
+    .map((path) => ({ path, text: readFileSync(`${RendererRoot}${path}`, 'utf8') }))
+}
 
 void describe('new user tour', () => {
   void test('keeps the stable first-run tour short and deterministic', () => {
@@ -133,6 +144,49 @@ void describe('new user tour', () => {
       /<div className=\{styles\.accountActions\} data-tour-id="profile-feedback">/u
     )
     assert.doesNotMatch(profileSource, /<section data-tour-id="profile-feedback">/u)
+  })
+
+  void test('code keyed on a tour step names a step that a tour still has', () => {
+    const stepIds = new Set(
+      [NewUserTour, createDesktopUpdateTour('0.0.0')].flatMap((tour) =>
+        tour.steps.map((step) => step.id)
+      )
+    )
+    // 步骤删掉之后，组件里 `dataset.tourStep === '…'` 的分支和样式里 `[data-tour-step='…']` 的规则
+    // 不会报错，只会永远不成立；这里把它们和现有步骤对一遍。
+    const stale = readRendererSources().flatMap(({ path, text }) =>
+      [...text.matchAll(/tourStep\s*===?\s*'([^']+)'|data-tour-step=['"]([^'"]+)['"]/gu)]
+        .map((match) => match[1] ?? match[2])
+        .filter((stepId) => !stepIds.has(stepId))
+        .map((stepId) => `${path}: ${stepId}`)
+    )
+    assert.deepEqual(stale, [])
+  })
+
+  void test('every onboarding event is both dispatched and listened to', () => {
+    const sources = readRendererSources()
+    const events = sources.find(({ path }) => path.endsWith('onboardingInteractionEvents.ts'))
+    assert.ok(events)
+    const eventNames = [...events.text.matchAll(/const (Onboarding\w+EventName)\b/gu)].map(
+      (match) => match[1]
+    )
+    assert.ok(eventNames.length > 0)
+    for (const eventName of eventNames) {
+      const dispatch = new RegExp(`CustomEvent[^(]*\\(\\s*${eventName}\\b`, 'u')
+      const listen = new RegExp(
+        `addEventListener\\(\\s*${eventName}\\b|eventName: ${eventName}\\b`,
+        'u'
+      )
+      // 监听方要么是引导步骤的 `advance.eventName`（TourHost 按它订阅），要么是组件自己订阅。
+      assert.ok(
+        sources.some(({ text }) => dispatch.test(text)),
+        `${eventName} 没有人派发`
+      )
+      assert.ok(
+        sources.some(({ path, text }) => path !== events.path && listen.test(text)),
+        `${eventName} 没有人在听`
+      )
+    }
   })
 
   void test('keeps the optional stage list snapshot stable while no tour is running', () => {

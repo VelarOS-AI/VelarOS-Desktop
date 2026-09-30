@@ -51,7 +51,6 @@ import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/compute
 import { useStageSideChatWidth } from '@/features/chat/surfaces/useStageSideChatWidth'
 import { useMemoizedFn } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
-import { OnboardingShowBrowserSideChatEventName } from '@/utils/onboarding/onboardingInteractionEvents'
 
 import type { ChatBrowserWorkspaceSurfaceModel } from './hooks/useChatBrowserWorkspaceSurface'
 import type { useChatPageChromeState } from './hooks/useChatPageChromeState'
@@ -196,17 +195,6 @@ export function ChatBrowserStageSurface({
   useEffect(() => {
     setBrowserMainPaneOpen(true)
   }, [sessionId])
-
-  useEffect(() => {
-    const showTourStage = (): void => {
-      setBrowserMainPaneOpen(true)
-      setBrowserSideChatOpen(true)
-      setArtifactsWindow(null)
-      setUserScriptsWindow(null)
-    }
-    window.addEventListener(OnboardingShowBrowserSideChatEventName, showTourStage)
-    return () => window.removeEventListener(OnboardingShowBrowserSideChatEventName, showTourStage)
-  }, [])
 
   useEffect(() => {
     if (isBrowserLayoutActive && requestedBrowserWorkspacePath?.trim()) {

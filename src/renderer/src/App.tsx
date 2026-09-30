@@ -67,10 +67,6 @@ import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValue
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
 import { SessionInvalidationNotice } from './runtime/account/SessionInvalidationNotice'
-import {
-  dispatchOnboardingProjectBound,
-  type OnboardingProjectSource,
-} from './utils/onboarding/onboardingInteractionEvents'
 import { rendererIpc } from './ipc'
 
 import styles from '@/styles/app/App.module.css'
@@ -233,13 +229,12 @@ function MainApp(): ReactElement {
     [addWorkspaceToFolder, startNewChat, startNewFolder]
   )
   const bindActiveProjectWorkspaceFolder = useCallback(
-    async (projectRef: string, source: OnboardingProjectSource): Promise<void> => {
+    async (projectRef: string): Promise<void> => {
       const folderId = chatShellSession.currentSessionFolderId
       const added = await addWorkspaceToFolder(folderId, WorkspaceSpaceKind.Project, {
         projectRef,
       })
       if (!added) throw new AppError('CONFLICT', '项目工作区已不可用。')
-      dispatchOnboardingProjectBound(projectRef, source)
     },
     [addWorkspaceToFolder, chatShellSession.currentSessionFolderId]
   )
@@ -247,12 +242,12 @@ function MainApp(): ReactElement {
     const projectRef = toNullable(
       toNullable(Result.unwrap(await rendererIpc.system.pickDirectory()))?.trim()
     )
-    if (projectRef) await bindActiveProjectWorkspaceFolder(projectRef, 'existing')
+    if (projectRef) await bindActiveProjectWorkspaceFolder(projectRef)
   }, [bindActiveProjectWorkspaceFolder])
   const createPendingProjectWorkspaceFolder = useCallback(
     async (name: string): Promise<void> => {
       const projectRef = Result.unwrap(await rendererIpc.project.createProjectDirectory(name))
-      await bindActiveProjectWorkspaceFolder(projectRef, 'new')
+      await bindActiveProjectWorkspaceFolder(projectRef)
     },
     [bindActiveProjectWorkspaceFolder]
   )

@@ -32,10 +32,6 @@ import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import type { ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/chatContext'
 import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import {
-  dispatchOnboardingSidebarDemoFolderRestored,
-  readOnboardingSidebarDemoFolderId,
-} from '@/utils/onboarding/onboardingInteractionEvents'
 
 import styles from './ArchivePage.module.css'
 
@@ -122,7 +118,6 @@ export default function ArchivePage(): ReactElement {
     deleteSession,
     deleteWorkspace,
     deletingSessionId,
-    selectSession,
     unarchiveSession,
     unarchiveWorkspace,
     unarchiveWorkspaceOnlyFromArchivedFolder,
@@ -249,14 +244,7 @@ export default function ArchivePage(): ReactElement {
 
   const restoreFolder = async (folder: ArchivedFolderView): Promise<void> => {
     try {
-      const restoreAsOnboardingDemo =
-        folder.group.folderId === readOnboardingSidebarDemoFolderId() &&
-        document.documentElement.dataset.tourStep === 'archive-demo-restore'
       await unarchiveSession(folder.group.folderId)
-      if (restoreAsOnboardingDemo) {
-        selectSession(folder.group.folderId, folder.members[0]?.member.memberSessionId)
-        dispatchOnboardingSidebarDemoFolderRestored(folder.group.folderId)
-      }
     } catch (error) {
       showActionError(error, 'archive.restoreErrorTitle', 'archive.restoreErrorFallback')
     }
@@ -325,14 +313,8 @@ export default function ArchivePage(): ReactElement {
   const renderFolderDrawer = (folder: ArchivedFolderView): ReactElement => {
     const expanded = expandedFolderIds.has(folder.group.folderId)
     const pending = deletingSessionId === folder.group.folderId
-    const isOnboardingDemoFolder = folder.group.folderId === readOnboardingSidebarDemoFolderId()
     return (
-      <article
-        key={folder.group.folderId}
-        className={styles.folderDrawer}
-        data-expanded={expanded}
-        data-tour-id={isOnboardingDemoFolder ? 'archive-demo-session' : undefined}
-      >
+      <article key={folder.group.folderId} className={styles.folderDrawer} data-expanded={expanded}>
         <div className={styles.folderDrawerHeader}>
           <button
             type="button"
@@ -365,7 +347,6 @@ export default function ArchivePage(): ReactElement {
                 variant="secondary"
                 size="sm"
                 className={styles.restoreButton}
-                data-tour-id={isOnboardingDemoFolder ? 'archive-demo-restore' : undefined}
                 disabled={isPresent(deletingSessionId)}
                 onClick={() => void restoreFolder(folder)}
               >

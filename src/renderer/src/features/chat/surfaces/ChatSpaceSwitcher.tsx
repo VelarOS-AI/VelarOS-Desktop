@@ -1,4 +1,4 @@
-import { type ReactElement, useEffect, useState } from 'react'
+import { type ReactElement, useState } from 'react'
 import { CaretDownIcon, CheckIcon, PlusIcon } from '@phosphor-icons/react'
 
 import { StyleUtils } from '@velaros-ai/ui'
@@ -28,7 +28,6 @@ import { resolveVisibleShellContributions } from '@/features/shell/contributions
 import { ShellDockContributionCell } from '@/features/shell/contributions/ShellContributionSurfaces'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import { useWorkspaceSessionControlViewModel } from '@/hooks/workspace/useWorkspaceSessionControlViewModel'
-import { OnboardingCloseWorkspaceDockMenusEventName } from '@/utils/onboarding/onboardingInteractionEvents'
 
 import {
   type ChatSpaceSwitcherItem,
@@ -80,15 +79,6 @@ export function ChatSpaceSwitcher({
   const [openDockMenuSpace, setOpenDockMenuSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
   const { debugFeaturesEnabled } = useRendererPreferences()
 
-  useEffect(() => {
-    const closeWorkspaceMenus = (): void => {
-      setMenuOpen(false)
-      setOpenDockMenuSpace(null)
-    }
-    window.addEventListener(OnboardingCloseWorkspaceDockMenusEventName, closeWorkspaceMenus)
-    return () =>
-      window.removeEventListener(OnboardingCloseWorkspaceDockMenusEventName, closeWorkspaceMenus)
-  }, [])
   const {
     t,
     flyoutWorkspace,

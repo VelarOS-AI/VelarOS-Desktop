@@ -21,18 +21,13 @@ export const TourAnchorSelectors = {
   'sidebar-session-new-folder': '[data-tour-id="sidebar-session-new-folder"]',
   'sidebar-workspace-list': '[data-tour-id="sidebar-workspace-list"]',
   'sidebar-folder-add': '[data-tour-id="sidebar-folder-add"]',
-  'sidebar-demo-folder-add': '[data-tour-id="sidebar-demo-folder-add"]',
   'sidebar-folder-add-menu': '[data-tour-id="sidebar-folder-add-menu"]',
-  'sidebar-folder-archive': '[data-tour-id="sidebar-folder-archive"]',
   'sidebar-folder-archive-confirm': '[data-tour-id="sidebar-folder-archive-confirm"]',
   /** 侧边栏底部账号入口（重开新手引导的入口）。 */
   'sidebar-account': '[data-tour-id="sidebar-account"]',
   'sidebar-account-archive': '[data-tour-id="sidebar-account-archive"]',
   'sidebar-account-tour': '[data-tour-id="sidebar-account-tour"]',
   'sidebar-desktop-update': '[data-tour-id="sidebar-desktop-update"]',
-  /** 归档页中本次引导演示的会话组及恢复动作。 */
-  'archive-demo-session': '[data-tour-id="archive-demo-session"]',
-  'archive-demo-restore': '[data-tour-id="archive-demo-restore"]',
   /** 设置页顶部 tab 触发器（value 与 SettingsTab 一致）。 */
   'settings-tab-model': '[data-tour-id="settings-tab-model"]',
   'settings-tab-memory': '[data-tour-id="settings-tab-memory"]',

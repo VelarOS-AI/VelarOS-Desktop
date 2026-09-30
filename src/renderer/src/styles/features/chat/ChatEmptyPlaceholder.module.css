@@ -367,17 +367,6 @@
   width: min(calc(100vw - 32px), 440px);
 }
 
-/* 项目引导允许从同一个高亮区选择「新建」或「打开」。
- * 新建项目弹窗必须位于引导遮罩上方，否则用户无法输入项目名。 */
-:global(html[data-tour-step='project-choose-folder']) :global(.velar-dialog-overlay) {
-  z-index: 9600;
-}
-
-:global(html[data-tour-step='project-choose-folder'])
-  :global(.velar-dialog-content).projectNameDialog {
-  z-index: 9601;
-}
-
 .projectNameForm {
   display: flex;
   flex-direction: column;

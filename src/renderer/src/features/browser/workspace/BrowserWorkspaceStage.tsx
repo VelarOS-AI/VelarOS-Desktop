@@ -19,7 +19,7 @@ import {
   MagnifyingGlassPlusIcon,
 } from '@phosphor-icons/react'
 
-import { isNull, Log, toNullable } from '@velaros-ai/core'
+import { Log, toNullable } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -33,11 +33,6 @@ import type {
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@/hooks/generic'
 import { useI18n } from '@/i18n'
-import {
-  consumeOnboardingBrowserStartPageDraft,
-  dispatchOnboardingBrowserStartPageSubmitted,
-  OnboardingBrowserPageChoiceSelectedEventName,
-} from '@/utils/onboarding/onboardingInteractionEvents'
 import {
   formatBrowserAddressLabel,
   resolveBrowserSearchOrNavigationInput,
@@ -305,32 +300,7 @@ export function BrowserWorkspaceStage({
     if (!nextUrl || !onNavigateAddress) return
 
     onNavigateAddress(nextUrl)
-    dispatchOnboardingBrowserStartPageSubmitted()
   }
-
-  useEffect(() => {
-    const applyPendingTourDraft = (): void => {
-      const address = consumeOnboardingBrowserStartPageDraft()
-      if (isNull(address)) return
-
-      setStartPageDraft(address)
-      timers.nextFrame(
-        () => {
-          startPageInputRef.current?.focus()
-          startPageInputRef.current?.select()
-        },
-        { label: 'browser.startPage.focusTourDraft' }
-      )
-    }
-
-    applyPendingTourDraft()
-    window.addEventListener(OnboardingBrowserPageChoiceSelectedEventName, applyPendingTourDraft)
-    return () =>
-      window.removeEventListener(
-        OnboardingBrowserPageChoiceSelectedEventName,
-        applyPendingTourDraft
-      )
-  }, [timers])
 
   useEffect(() => {
     const viewport = viewportRef.current
