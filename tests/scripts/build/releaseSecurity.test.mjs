@@ -345,7 +345,13 @@ test('runs the packaged launch smoke through full startup without user plugins',
     mainEntry,
     /result === 'ready' && process\.argv\.includes\(MacLaunchSmokeArgument\)/u
   )
-  assert.match(mainEntry, /process\.stdout\.write\(`\$\{MacLaunchSmokeSuccessMarker\}\\n`\)/u)
+  // 标记只在界面真的渲染出来之后才写；否则带着非零退出码收尾。
+  assert.match(mainEntry, /const rendered = await confirmMainWindowRendered\(\)/u)
+  assert.match(
+    mainEntry,
+    /if \(rendered\) process\.stdout\.write\(`\$\{MacLaunchSmokeSuccessMarker\}\\n`\)/u
+  )
+  assert.match(mainEntry, /await application\.shutdown\(rendered \? 0 : 1\)/u)
 })
 
 async function esmArchiveFixture() {

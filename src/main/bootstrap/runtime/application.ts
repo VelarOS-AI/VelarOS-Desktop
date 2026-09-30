@@ -17,8 +17,15 @@ import { ApplicationEnvironment } from './ApplicationEnvironment'
 import { type ApplicationApi, createApplication } from './ApplicationRuntime'
 import { MainServices, type MainServicesApi } from './MainServices'
 
+/** 启动入口拿到的东西：应用的生命周期合同，外加启动烟测用来确认界面真的渲染出来的探针。 */
+interface AssembledApplication {
+  readonly application: ApplicationApi
+  /** 主窗口渲染出了内容才是 true；页面加载完成而界面空白时是 false。 */
+  confirmMainWindowRendered(): Promise<boolean>
+}
+
 /** 组合根持有宿主设施，应用模块通过合同协调它们的启动与退出。 */
-export function assembleApplication(): ApplicationApi {
+export function assembleApplication(): AssembledApplication {
   const variables = Object.freeze({ ...process.env })
   const configuration = readApplicationEnvironment(variables)
   const modelRuntime = createModelRuntimeComposition({ environment: variables })
@@ -72,5 +79,5 @@ export function assembleApplication(): ApplicationApi {
     },
     focusMainWindow: windows.focusMainWindow,
   })
-  return application
+  return { application, confirmMainWindowRendered: () => windows.confirmMainWindowRendered() }
 }

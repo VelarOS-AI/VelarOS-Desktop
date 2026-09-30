@@ -59,6 +59,9 @@ const ApplicationIconPath =
     ? productionAppIconPath
     : developmentAppIconPath
 const DevelopmentViewportRecoveryIntervalMs = 1_500
+/** 渲染入口把界面挂在 `#root` 上；渲染抛错时 React 会把整棵树卸掉，这里就是空的。 */
+const MainWindowRenderedProbe = `(document.querySelector('#root')?.childElementCount ?? 0) > 0`
+const MainWindowRenderedPollMs = 100
 const DevelopmentViewportSizeTolerance = 2
 /** portal 子窗的初始尺寸与下限；标题由 renderer 写进去之前先用这里的。 */
 const InternalPopoutWindowSizes: Record<
@@ -403,6 +406,26 @@ class WindowManager extends IpcEndpoint {
     if (this.options.isShuttingDown()) return
     const window = await this.getOrCreateMainWindow()
     this.openWindow(window)
+  }
+
+  /**
+   * 主窗口是否真的渲染出了内容。页面加载完成不代表界面出来了：渲染一抛错窗口就是一片空白，
+   * 主进程这边什么都看不出来。启动烟测靠它把「窗口开了」和「界面出来了」分开。
+   */
+  public readonly confirmMainWindowRendered = async (timeoutMs = 10_000): Promise<boolean> => {
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+      const window = this.getAliveWindow(this.mainWindow)
+      if (!window) return false
+      try {
+        if (await window.webContents.executeJavaScript(MainWindowRenderedProbe, true)) return true
+      } catch (error) {
+        this.windowLog.caught('main window render probe failed', error)
+        return false
+      }
+      await TimerScope.sleep(MainWindowRenderedPollMs, { label: 'main-window-render-probe' })
+    }
+    return false
   }
 
   /** 把主窗口切到指定 hash 路由，并确保窗口可见、聚焦。 */

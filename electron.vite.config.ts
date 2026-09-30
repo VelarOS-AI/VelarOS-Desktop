@@ -316,6 +316,12 @@ export default defineConfig(({ mode }) => {
         reportCompressedSize: !isProduction,
         rollupOptions: {
           input: resolve('src/renderer/index.html'),
+          // STABILITY GUARD: 自动分块出来的块之间有环，rolldown 默认不保证「被导入的模块先执行」。
+          // UI 包里 `const Dialog = DialogPrimitive.Root` 这类模块顶层取值落进环里时，会在对方的块
+          // 还没执行完的时候读到 undefined——界面整棵树渲染不出来（React #130），窗口一片空白，
+          // 构建和类型检查都不报错。块怎么分跟着模块图变，哪个模块哪天掉进环里没有信号，所以让打包器
+          // 按源码顺序执行模块；代价是产物大约多 0.6%。
+          output: { strictExecutionOrder: true },
         },
       },
       // STABILITY GUARD: 扫描全部 renderer 源码（含 React.lazy 的字面量动态 import）,
