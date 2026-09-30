@@ -228,9 +228,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   public async getGoal(sessionId: string): Promise<Nullable<GoalState>> {
-    return this.withSessionControl(sessionId, (session) => session.getGoal(), null, {
-      readActive: true,
-    })
+    return this.withSessionControl(
+      sessionId,
+      (session) => session.getGoal(),
+      { readActive: true },
+      null
+    )
   }
 
   public async controlGoal(sessionId: string, input: GoalControl): Promise<GoalState> {
@@ -248,7 +251,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           })
         return session.controlGoal({ ...input, baseRevision: goal.revision })
       },
-      undefined,
       { controlActive: true, stopAfter: input.action !== 'resume' }
     )
   }
@@ -276,16 +278,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return this.withSessionControl(
       sessionId,
       (session) => session.listNotes(input),
-      {
-        items: [],
-        nextAfter: null,
-      },
-      { readActive: true }
+      { readActive: true },
+      { items: [], nextAfter: null }
     )
   }
 
   public readNote(sessionId: string, input: RuntimeNoteRead) {
-    return this.withSessionControl(sessionId, (session) => session.readNote(input), undefined, {
+    return this.withSessionControl(sessionId, (session) => session.readNote(input), {
       readActive: true,
     })
   }
@@ -295,8 +294,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return this.withSessionHandle(
       sessionId,
       (handle) => readDebugTrace((query) => handle.trace(query), sessionId, input),
-      { sessionId: input.branch ?? sessionId, branches: [], turns: [], omitted: 0 },
-      { readActive: true }
+      { readActive: true },
+      { sessionId: input.branch ?? sessionId, branches: [], turns: [], omitted: 0 }
     )
   }
 
@@ -322,14 +321,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private withSessionControl<T>(
     sessionId: string,
     operation: (session: ConversationWorkspaceHandle['session']) => Promise<T>,
-    missing: T | undefined,
-    options: SessionControlOptions
+    options: SessionControlOptions,
+    missing?: T
   ): Promise<T> {
     return this.withSessionHandle(
       sessionId,
       (handle) => operation(handle.session),
-      missing,
-      options
+      options,
+      missing
     )
   }
 
@@ -340,8 +339,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private async withSessionHandle<T>(
     sessionId: string,
     operation: (handle: ConversationWorkspaceHandle) => Promise<T>,
-    missing: T | undefined,
-    options: SessionControlOptions
+    options: SessionControlOptions,
+    missing?: T
   ): Promise<T> {
     if (!sessionId.trim() || this.closing || this.deleting.has(sessionId))
       throw userFacingError('UNAVAILABLE', '会话正在关闭或身份无效。', {
