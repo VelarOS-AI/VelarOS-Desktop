@@ -27,7 +27,6 @@ export interface StoragePathServiceApi {
   getCredentialStorageKeyPath(): string
   getCloudAccountSessionPath(): string
   getDesktopRoutingManifestPath(market: 'cn' | 'global'): string
-  getDatabasePath(): string
   getMemoryDir(): string
   getLogsDir(): string
   getMainLogPath(): string
@@ -113,16 +112,6 @@ class StoragePathService implements StoragePathServiceApi {
   /** 已验签 Desktop 路由清单的本机缓存。 */
   public getDesktopRoutingManifestPath(market: 'cn' | 'global'): string {
     return join(this.getRootDir(), `desktop-routing-${market}.json`)
-  }
-
-  /** SQLite 数据库目录。 */
-  private getDatabaseDir(): string {
-    return this.ensureDir(join(this.getRootDir(), StoragePaths.DATABASE_DIR))
-  }
-
-  /** SQLite 数据库文件路径。 */
-  public getDatabasePath(): string {
-    return join(this.getDatabaseDir(), StoragePaths.DATABASE_FILE)
   }
 
   /**

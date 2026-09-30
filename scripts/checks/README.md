@@ -9,7 +9,6 @@
 | `rootPackageScriptContract.mjs`   | `package.json` 的日常入口与完整根命令表一致，每条根命令与 package 脚本都登记了说明。                |
 | `typecheckPartitions.mjs`         | 类型分区的配置形状、根 tsconfig 的 references 与别名、生产源码都有编译归属、测试都是编译根。        |
 | `chatStreamRecovery.mjs`          | 流恢复快照与历史投影的恢复路径。                                                                    |
-| `migrations.mjs`                  | 数据库迁移全部登记、版本递增不复用。                                                                |
 | `noSiblingSourceDependencies.mjs` | 不从兄弟仓源码目录导入（Platform、UI 只经安装的包入口）。                                           |
 | `rendererAgentBoundary.mjs`       | 渲染层不导入 Agent 运行时，聊天协议经 `@velaros/ipc/protocol`，并实际打包验证。                     |
 | `rendererModelBoundary.mjs`       | 渲染层只用 Model 包的 browser-safe 入口。                                                           |

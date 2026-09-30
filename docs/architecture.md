@@ -64,7 +64,7 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 ## 数据根
 
-开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）与 `storage/`：`chat/`（`folders.json` 与各会话目录）、`db/vela.sqlite`、`long-term-memory/`（一个作用域一个目录的 Markdown 记忆）等。Platform 会话状态在 appData 的 `VelarOS/platform/<数据根哈希>` 下。
+开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）与 `storage/`：`chat/`（`folders.json` 与各会话目录）、`long-term-memory/`（一个作用域一个目录的 Markdown 记忆）等。Platform 会话状态在 appData 的 `VelarOS/platform/<数据根哈希>` 下。
 
 ## 构建
 

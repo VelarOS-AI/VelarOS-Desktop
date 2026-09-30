@@ -173,11 +173,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.ai,
     summary: 'AI 改完代码后优先运行：自动修复确定性的架构和代码样式问题。',
   },
-  'check:migrations': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.ai,
-    summary: '验证数据库迁移全部按顺序登记、版本递增且不复用。',
-  },
   'check:sibling-sources': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,

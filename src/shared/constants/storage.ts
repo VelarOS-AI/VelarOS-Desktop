@@ -5,8 +5,6 @@ export const StoragePaths = {
   ELECTRON_USER_DATA_DIR: 'electron',
   LOGS_DIR: 'logs',
   CONFIG_DIR: 'config',
-  DATABASE_DIR: 'db',
-  DATABASE_FILE: 'vela.sqlite',
   CHAT_DIR: 'chat',
   CHAT_SESSIONS_DIR: 'sessions',
   CHAT_FOLDERS_FILE: 'folders.json',
@@ -35,10 +33,4 @@ export const StoragePaths = {
    * 旧版记忆住在 `memory/`（`MEMORY.md` 加 `entries/`），留在原处、不迁移，所以新库另起一个目录。
    */
   LONG_TERM_MEMORY_DIR: 'long-term-memory',
-} as const
-
-/** 应用数据库（`db/vela.sqlite`）的连接参数。 */
-export const DatabaseConfig = {
-  /** 另一个连接持着锁时，最多等这么久再报忙。 */
-  SQLITE_BUSY_TIMEOUT_MS: 5000,
 } as const

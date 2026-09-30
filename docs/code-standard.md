@@ -70,7 +70,7 @@
 规则：
 
 - 依赖从构造参数注入，不写 `getXxxService()` 惰性单例；模型运行时只在 bootstrap 创建（门：`velaros/model-runtime-composition`）。
-- `node:fs` 只在 `infrastructure/storage/` 与登记的存储所有者里导入，原子写用 `@velaros-ai/core/utils/FilePersistence`（门：`velaros/source-layer-boundaries`）；迁移写成递增的 `MigrationNNN*.ts` 并登记（门：`check:migrations`）。
+- `node:fs` 只在 `infrastructure/storage/` 与登记的存储所有者里导入，原子写用 `@velaros-ai/core/utils/FilePersistence`（门：`velaros/source-layer-boundaries`）。
 - 主进程对 `@velaros-ai/*` 只用静态 `import`，新包在 `scripts/build/` 的内联或外部 ESM 名单里登记（门：`velaros/main-bundle-platform-packages`）。
 - `src/shared` 只放两端共用的产品私有契约，新文件要登记（门：`velaros/shared-core-single-source`）；它不依赖 main、renderer、preload，renderer 也不依赖 main、preload（门：`imports/layer-boundaries`）。
 - 新 IPC 通道同时改 `packages/ipc/src/channels.ts`、`contracts.ts`、`adapters/ipc/*Ipc.ts` 与 `src/renderer/src/ipc/index.ts`（门：`velaros/ipc-strong-bindings`）。处理者继承 `IpcEndpoint`，请求通道用 `handleResult`，`handleRaw` 只给流式通道。

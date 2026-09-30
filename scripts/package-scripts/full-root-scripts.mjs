@@ -40,7 +40,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
     'check',
-    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:migrations && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:conversation-runtime && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:unreachable-sources && node scripts/package-scripts/run.mjs check:i18n-unused && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-surface && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs lint && node scripts/package-scripts/run.mjs check:format && node scripts/package-scripts/run.mjs typecheck',
+    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:conversation-runtime && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:unreachable-sources && node scripts/package-scripts/run.mjs check:i18n-unused && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-surface && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs lint && node scripts/package-scripts/run.mjs check:format && node scripts/package-scripts/run.mjs typecheck',
   ],
   [
     'check:release',
@@ -59,7 +59,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:script-contract', 'node scripts/checks/rootPackageScriptContract.mjs'],
   ['check:typecheck-partitions', 'node scripts/checks/typecheckPartitions.mjs'],
   ['check:chat-stream-recovery', 'bun scripts/checks/chatStreamRecovery.mjs'],
-  ['check:migrations', 'node scripts/checks/migrations.mjs'],
   ['check:sibling-sources', 'node scripts/checks/noSiblingSourceDependencies.mjs'],
   ['check:renderer-agent', 'node scripts/checks/rendererAgentBoundary.mjs'],
   ['check:renderer-model', 'node scripts/checks/rendererModelBoundary.mjs'],

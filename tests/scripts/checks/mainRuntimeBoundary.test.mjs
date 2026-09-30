@@ -11,7 +11,7 @@ test('主进程只接受抽象层、utils 和必要的技术子目录', () => {
   assert.deepEqual(check(new Map([[file('domain/rules/HistoryTimeline.ts'), '']])), [])
   assert.deepEqual(check(new Map([[file('domain/types/HistoryTypes.ts'), '']])), [])
   assert.deepEqual(check(new Map([[file('adapters/ipc/ChatIpc.ts'), '']])), [])
-  assert.deepEqual(check(new Map([[file('infrastructure/storage/DatabaseManager.ts'), '']])), [])
+  assert.deepEqual(check(new Map([[file('infrastructure/storage/DataRootLock.ts'), '']])), [])
   assert.deepEqual(check(new Map([[file('utils/network.ts'), 'export function request() {}']])), [])
   assert.match(check(new Map([[file('account/Service.ts'), '']]))[0], /抽象层/u)
   assert.match(check(new Map([[file('application/impl/Service.ts'), '']]))[0], /实现文件/u)

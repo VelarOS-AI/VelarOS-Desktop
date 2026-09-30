@@ -7,18 +7,15 @@ import electron from 'electron'
 import { Log } from '@velaros-ai/core'
 import { createShellEnvironment } from '@velaros-ai/velaros/shell/local'
 
-import { DatabaseConfig, StoragePaths } from '@shared/constants/storage'
+import { StoragePaths } from '@shared/constants/storage'
 
 import { StreamRecoveryStore } from '../../application/state/StreamRecoveryStore'
 import { resolveDataRoot } from '../../domain/rules/StorageRules'
 import { StreamRecoveryFileName } from '../../domain/rules/StreamingRules'
 import { createHttpClient } from '../../infrastructure/network/HttpClient'
-import { createDatabaseManager } from '../../infrastructure/storage/DatabaseManager'
-import { createDatabaseMigrations } from '../../infrastructure/storage/DatabaseMigrations'
 import { createDataRootLock } from '../../infrastructure/storage/DataRootLock'
 import { createDataRootSchemaGuard } from '../../infrastructure/storage/DataRootSchemaGuard'
 import { createFileSecureStorage } from '../../infrastructure/storage/FileSecureStorage'
-import { StorageMigrations } from '../../infrastructure/storage/Migrations'
 import { createProjectDirectoryStore } from '../../infrastructure/storage/ProjectDirectoryStore'
 import { createStoragePathService } from '../../infrastructure/storage/StoragePathService'
 /** 产品默认项目容器；用户目录由宿主选择，创建与名称校验由存储持有。 */
@@ -55,29 +52,13 @@ export const dataRootSchemaGuard = createDataRootSchemaGuard({
   supportedGeneration: 1,
 })
 
-/** 数据库连接在首次业务访问时打开，产品表清单从启动组装注入。 */
-export const databaseManager = createDatabaseManager({
-  open: () =>
-    new BetterSqlite3(storagePathService.getDatabasePath(), {
-      timeout: DatabaseConfig.SQLITE_BUSY_TIMEOUT_MS,
-    }),
-  initialize: (database) => {
-    database.pragma('foreign_keys = ON')
-    database.pragma('journal_mode = WAL')
-    database.pragma('synchronous = NORMAL')
-    database.pragma('temp_store = MEMORY')
-    createDatabaseMigrations(database, StorageMigrations).migrate()
-  },
-})
-
 export const appLocalSecureStorage = createFileSecureStorage(() =>
   storagePathService.getCredentialStorageKeyPath()
 )
 
-/** 窗口关闭并完成同步落盘后，先关数据库再释放目录所有权；关闭失败留给退出事件重试。 */
+/** 窗口关闭并完成同步落盘后释放目录所有权；释放失败留给退出事件重试。 */
 export function closeStorage(): void {
   try {
-    databaseManager.close()
     dataRootLock.release()
   } catch (error) {
     Log.tag('StorageShutdown').warn('failed to close application storage', { error })
