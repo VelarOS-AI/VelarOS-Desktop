@@ -50,7 +50,7 @@ function redactPattern(value: string, pattern: RegExp, replacement: string): Red
  *
  * 规则刻意偏保守：反馈证据允许少一些定位信息，也不能把凭据、账号标识或用户主目录上传。
  */
-export function sanitizeFeedbackSensitiveText(input: string): RedactionResult {
+function sanitizeFeedbackSensitiveText(input: string): RedactionResult {
   const rules: ReadonlyArray<readonly [RegExp, string]> = [
     [
       /-----BEGIN(?: [A-Z0-9]+)? PRIVATE KEY-----[\s\S]*?-----END(?: [A-Z0-9]+)? PRIVATE KEY-----/giu,
@@ -186,12 +186,6 @@ async function generatePackage(
     bytes,
     report,
   }
-}
-
-export async function createFeedbackEvidencePackage(
-  entries: readonly FeedbackEvidenceTextEntry[]
-): Promise<SanitizedFeedbackEvidencePackage> {
-  return generatePackage(entries, 0)
 }
 
 /** 读取用户选择的 ZIP、丢弃不可安全脱敏的二进制内容，并重新打包为上传包。 */

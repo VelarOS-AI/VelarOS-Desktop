@@ -1,7 +1,7 @@
 {
   "note": "静默吞错逃生口的逐文件棘轮基线。任何一格只准降不准升；清理后跑 `bun run scripts:run check:silent-catch:update` 收紧。",
   "totals": {
-    "escapeComment": 30,
+    "escapeComment": 27,
     "catchToEmptyValue": 0,
     "emptyCatchBlock": 4
   },
@@ -11,9 +11,6 @@
     },
     "src/main/application/services/CloudAccountService.ts": {
       "escapeComment": 1
-    },
-    "src/main/application/services/FeedbackLogReader.ts": {
-      "escapeComment": 3
     },
     "src/main/domain/rules/AccountSession.ts": {
       "escapeComment": 1

@@ -1,16 +1,9 @@
-import os from 'node:os'
 import { join } from 'node:path'
 
-import { app } from 'electron'
-
-import { toNullable } from '@velaros-ai/core'
 import type { ModelProviderCollectionApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
 
-import type { CloudAccountServiceApi } from '../../application/services/CloudAccountService'
 import { createConfigNormalizer } from '../../application/services/ConfigNormalizer'
 import { createConfigService } from '../../application/services/ConfigService'
-import { FeedbackLogReader } from '../../application/services/FeedbackLogReader'
-import { FeedbackService } from '../../application/services/FeedbackService'
 import { createConfigStore } from '../../application/state/ConfigStore'
 
 import { dataRootSchemaGuard, storagePathService } from './SharedResources'
@@ -30,25 +23,4 @@ export function assembleConfiguration(
     isProviderScriptAvailable: (provider) => scripts.supportsProvider(provider),
   })
   return { configStore, configService }
-}
-
-/** 反馈业务只接收本机日志来源、环境快照与账号上传端口。 */
-export function assembleFeedback(account: CloudAccountServiceApi) {
-  const logs = new FeedbackLogReader(storagePathService.getLogsDir())
-  return new FeedbackService({
-    environment: {
-      appVersion: app.getVersion() || 'development',
-      platform: process.platform,
-      architecture: process.arch,
-      osType: os.type(),
-      osRelease: os.release(),
-      runtime: {
-        electron: toNullable(process.versions.electron),
-        chrome: toNullable(process.versions.chrome),
-        node: process.versions.node,
-      },
-    },
-    readLogs: () => logs.readRecent(),
-    upload: (submission) => account.submitFeedback(submission),
-  })
 }

@@ -32,7 +32,6 @@ import { assembleConversation } from './ConversationAssembly'
 import { assembleHooks } from './hooks'
 import { assembleHookState } from './HooksAssembly'
 import type { DesktopActions, ServiceBundle } from './RuntimeTypes'
-import { assembleFeedback } from './Services'
 import { assembleConfiguration } from './Services'
 import { shellEnvironment, storagePathService, streamRecoveryStore } from './SharedResources'
 import { assembleUpdates } from './Updates'
@@ -74,7 +73,6 @@ class MainComposition {
       deploymentConfiguration,
       velarCloudRuntime: this.modelRuntime.velarCloudRuntime,
     })
-    assembleFeedback(account.cloudAccountService)
 
     // 浏览器运行时一个进程一份；空间概览里的站点上下文从它读。
     const browserService = assembleBrowser({
