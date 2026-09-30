@@ -196,13 +196,6 @@
   @apply overflow-hidden text-ellipsis whitespace-nowrap font-medium;
 }
 
-.addressMenuItemCheck {
-  @apply shrink-0;
-  width: var(--ui-font-body-lg);
-  height: var(--ui-font-body-lg);
-  color: var(--status-blue);
-}
-
 .chromeActions {
   @apply flex shrink-0 items-center;
   justify-self: end;

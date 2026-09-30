@@ -413,7 +413,7 @@ export default function ProfilePage(): ReactElement {
         )}
 
         <div className={styles.contentGrid}>
-          <section className={styles.usageSection}>
+          <section>
             <div className={styles.sectionHeader}>
               <h3>{t('account.profileThisMonth')}</h3>
               <button type="button" onClick={() => navigate(getPagePath('token-usage'))}>

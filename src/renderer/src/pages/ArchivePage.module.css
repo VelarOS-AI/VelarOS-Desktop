@@ -169,26 +169,8 @@
   @apply shrink-0 text-[11px] text-muted-foreground;
 }
 
-.sessionRow {
-  @apply flex items-center gap-3 border-b border-border px-3.5 py-2.5;
-}
-
-.sessionRow:last-child {
-  @apply border-b-0;
-}
-
-.sessionRow:hover,
-.sessionRow:is(:focus-visible, :has(:focus-visible)) {
-  background: color-mix(in srgb, var(--muted) 45%, transparent);
-}
-
 .rowIcon {
   @apply flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground;
-}
-
-.rowIconAccent {
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
-  color: var(--primary);
 }
 
 .sessionMeta {
@@ -207,10 +189,6 @@
   @apply mt-0.5 flex flex-wrap items-center gap-1.5;
 }
 
-.chip {
-  @apply rounded-full bg-muted px-1.5 text-[11px] leading-[18px] text-muted-foreground;
-}
-
 .hostText {
   @apply truncate text-[11px] text-muted-foreground;
 }
@@ -223,8 +201,6 @@
   @apply pointer-events-none flex shrink-0 items-center gap-1.5 opacity-0 transition-opacity;
 }
 
-.sessionRow:hover .sessionActions,
-.sessionRow:is(:focus-visible, :has(:focus-visible)) .sessionActions,
 .folderDrawerHeader:hover .sessionActions,
 .folderDrawerHeader:is(:focus-visible, :has(:focus-visible)) .sessionActions {
   @apply pointer-events-auto opacity-100;

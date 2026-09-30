@@ -72,10 +72,6 @@
   background: color-mix(in srgb, var(--status-red) 7%, transparent) !important;
 }
 
-.multiControlRow {
-  align-items: start;
-}
-
 @media (max-width: 960px) {
   .apiKeyInput {
     width: 100%;

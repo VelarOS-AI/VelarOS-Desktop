@@ -100,7 +100,6 @@ export interface ChatBrowserStageSurfaceProps {
   fullChatPane: ReactNode
   chromeState: ChatPageChromeStateModel
   debugPane?: ReactNode
-  debugSidePaneExpanded?: boolean
   initialBrowserSideChatOpen?: boolean
   sideChatNavigatorAvailable?: boolean
   isWorkspaceMutating: boolean
@@ -122,7 +121,6 @@ export function ChatBrowserStageSurface({
   fullChatPane,
   chromeState,
   debugPane,
-  debugSidePaneExpanded = false,
   initialBrowserSideChatOpen = true,
   sideChatNavigatorAvailable = true,
   isWorkspaceMutating,
@@ -156,7 +154,6 @@ export function ChatBrowserStageSurface({
   const layout = computeChatBrowserWindowLayout({
     browserChatPopoutOpen: chromeState.browserChatPopoutOpen,
     hasDebugPane: !!debugPane,
-    debugSidePaneExpanded,
     isBrowserLayoutActive: isBrowserLayoutActive && browserMainPaneOpen,
   })
   const hasBrowserSidePaneOverride = !!sidePaneOverride

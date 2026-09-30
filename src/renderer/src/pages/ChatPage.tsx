@@ -317,13 +317,11 @@ function ChatPage({
       </LazyChatWorkspaceStageChrome>
     </Suspense>
   )
-  const [debugPanelWidthExpanded, setDebugPanelWidthExpanded] = useState(false)
   const debugPane = optionalWhenLazy(debug.open, () => (
     <Suspense fallback={null}>
       <LazyChatDebugPaneSurface
         sessionId={session.id}
         onOpenChange={debug.onOpenChange}
-        onWidthExpandedChange={setDebugPanelWidthExpanded}
         trace={session.trace}
         runtime={session.runtime}
         isStreaming={session.isStreaming}
@@ -351,7 +349,6 @@ function ChatPage({
             fullChatPane={fullChatPane}
             chromeState={chromeState}
             debugPane={debugPane}
-            debugSidePaneExpanded={debugPanelWidthExpanded}
             isWorkspaceMutating={execution.isWorkspaceMutating}
             initialBrowserSideChatOpen={shouldOpenBrowserSideChatInitially({
               browserSiteUrl: session.browserSiteUrl,
@@ -368,11 +365,7 @@ function ChatPage({
           />
         </Suspense>
       ) : debugPane ? (
-        <ChatDebugSplitSurface
-          mainPane={workspaceChromeChatPane}
-          debugPane={debugPane}
-          debugSidePaneExpanded={debugPanelWidthExpanded}
-        />
+        <ChatDebugSplitSurface mainPane={workspaceChromeChatPane} debugPane={debugPane} />
       ) : (
         <ChatWindow mainPane={workspaceChromeChatPane} />
       )}

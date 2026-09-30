@@ -19,17 +19,6 @@
   }
 }
 
-.previewRoot {
-  position: relative;
-  left: auto;
-  top: auto;
-  z-index: auto;
-  width: var(--shell-sidebar-expanded-width);
-  height: 460px;
-  border: 1px solid var(--shell-sidebar-border);
-  border-radius: var(--ui-radius-panel);
-}
-
 .dragRegion {
   @apply hidden shrink-0;
   -webkit-app-region: drag;
@@ -280,53 +269,6 @@ button.navItem.collapsed {
 
 .sessionList {
   @apply m-0 w-full min-w-0 list-none flex flex-col gap-0.5 pb-3;
-}
-
-.remoteSessionSection {
-  @apply mb-2 flex min-w-0 flex-col gap-1;
-}
-
-.remoteSessionHeader {
-  @apply px-3 text-xs font-medium;
-  color: var(--foreground-muted);
-}
-
-.remoteSessionList {
-  @apply m-0 flex list-none flex-col gap-0.5 p-0;
-}
-
-.remoteSessionRow {
-  @apply flex w-full min-w-0 items-center gap-2 border-0 px-3 text-left text-sm;
-  height: var(--shell-sidebar-item-height);
-  color: var(--foreground-secondary);
-  background: transparent;
-  border-radius: var(--shell-sidebar-item-radius);
-}
-
-.remoteSessionRow:hover,
-.remoteSessionRow[data-active='true'] {
-  color: var(--foreground);
-  background: var(--shell-sidebar-hover-bg);
-}
-
-.remoteSessionIcon,
-.remoteSessionSpinner {
-  @apply size-4 shrink-0;
-}
-
-.remoteSessionSpinner {
-  color: var(--status-blue);
-  animation: remote-session-spin 0.9s linear infinite;
-}
-
-.remoteSessionTitle {
-  @apply min-w-0 flex-1 truncate;
-}
-
-@keyframes remote-session-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .sessionListKeyboardActive .sessionItem:focus-within,
@@ -895,19 +837,6 @@ button.sessionAction:hover {
   animation: session-title-caret 720ms steps(1, end) infinite;
 }
 
-.sessionKindBadge {
-  @apply shrink-0 text-[9px] font-semibold uppercase leading-4 text-muted-foreground;
-}
-
-/* DEV label: keep muted even when row/title is foreground (Text default tone + hover) */
-.sessionItem .sessionKindBadge {
-  @apply text-muted-foreground;
-}
-
-.sessionItem .sessionKindBadgeRunning {
-  color: var(--status-green);
-}
-
 .sessionInput {
   @apply min-w-0 flex-1 border-transparent bg-transparent px-0 text-left shadow-none;
   height: auto;
@@ -919,27 +848,6 @@ button.sessionAction:hover {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
-}
-
-.sessionFolderSubmenu {
-  @apply absolute right-0 top-[calc(100%+6px)] z-40 flex w-44 flex-col gap-0.5 p-1;
-  border-radius: var(--ui-radius-panel);
-  border: 1px solid var(--input);
-  background: var(--card);
-  box-shadow: 0 24px 56px color-mix(in srgb, var(--foreground) 12%, transparent);
-}
-
-.sessionFolderSubmenuItem {
-  @apply flex h-7 w-full min-w-0 items-center justify-start gap-1.5 rounded-md border-transparent px-2 text-left text-[12px] shadow-none;
-}
-
-.sessionFolderSubmenuItem:hover {
-  background: var(--chrome-rail-hover-bg);
-  transform: none;
-}
-
-.sessionFolderSubmenuLabel {
-  @apply min-w-0 flex-1 truncate text-[12px] leading-4;
 }
 
 :global(.velar-dialog-content).sessionSearchDialog {
@@ -1051,11 +959,6 @@ button.sessionSearchResult {
   @apply block min-w-0 truncate text-left text-[13px] font-medium leading-5 text-foreground;
 }
 
-.sessionSearchKindBadge {
-  @apply shrink-0 rounded-[4px] px-1.5 text-[9px] font-semibold leading-4 text-muted-foreground;
-  background: var(--background-muted);
-}
-
 .sessionSearchTimeRow {
   @apply flex min-w-0 items-center gap-2 overflow-hidden;
 }
@@ -1067,10 +970,6 @@ button.sessionSearchResult {
 
 .sessionSearchEmpty {
   @apply flex min-h-28 items-center justify-center px-4 py-7 text-[12px] text-muted-foreground;
-}
-
-.sessionSearchStatus {
-  @apply px-3 pb-2 text-[11px] text-muted-foreground;
 }
 
 .sessionSearchMatches {
@@ -1109,19 +1008,6 @@ button.sessionSearchResult {
 .sessionSearchResult:hover,
 .sessionItem:hover {
   transform: none;
-}
-
-@keyframes session-dot-running {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-green) 16%, transparent);
-    opacity: 0.78;
-  }
-
-  50% {
-    box-shadow: 0 0 0 8px color-mix(in srgb, var(--status-green) 0%, transparent);
-    opacity: 1;
-  }
 }
 
 @keyframes session-title-caret {

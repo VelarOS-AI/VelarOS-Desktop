@@ -15,23 +15,12 @@ export function computeChatBrowserWindowLayout(input: {
   isBrowserLayoutActive: boolean
   browserChatPopoutOpen: boolean
   hasDebugPane: boolean
-  debugSidePaneExpanded?: boolean
 }): ChatBrowserWindowLayout {
-  const {
-    isBrowserLayoutActive,
-    browserChatPopoutOpen,
-    hasDebugPane,
-    debugSidePaneExpanded = false,
-  } = input
-  const debugSidePaneClassName = hasDebugPane
-    ? `${styles.debugSidePaneSlot} ${
-        debugSidePaneExpanded ? styles.debugSidePaneSlotExpanded : ''
-      }`.trim()
-    : undefined
+  const { isBrowserLayoutActive, browserChatPopoutOpen, hasDebugPane } = input
 
   return {
     browserPopoutOpen: isBrowserLayoutActive && browserChatPopoutOpen,
     showBrowserSidePane: isBrowserLayoutActive && !browserChatPopoutOpen && !hasDebugPane,
-    sidePaneClassName: debugSidePaneClassName,
+    sidePaneClassName: hasDebugPane ? styles.debugSidePaneSlot : undefined,
   }
 }

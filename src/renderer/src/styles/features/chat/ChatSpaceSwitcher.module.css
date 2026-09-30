@@ -200,12 +200,3 @@
 .menuGlyph svg {
   display: block;
 }
-
-.menuDetail {
-  max-width: 90px;
-  overflow: hidden;
-  color: var(--muted-foreground);
-  font-size: 10.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}

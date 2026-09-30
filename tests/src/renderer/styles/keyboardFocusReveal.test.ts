@@ -68,7 +68,7 @@ void describe('keyboard focus reveal', () => {
     )
     assert.match(
       archive,
-      /\.sessionRow:hover \.sessionActions,\n\.sessionRow:is\(:focus-visible, :has\(:focus-visible\)\) \.sessionActions,/u
+      /\.folderDrawerHeader:hover \.sessionActions,\n\.folderDrawerHeader:is\(:focus-visible, :has\(:focus-visible\)\) \.sessionActions \{/u
     )
   })
 })

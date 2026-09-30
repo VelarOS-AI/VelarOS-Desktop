@@ -6,7 +6,6 @@ import type { ChatRuntimeState, ChatTraceEvent } from '@/hooks/chat'
 interface ChatDebugPaneSurfaceProps {
   sessionId: string
   onOpenChange?: (open: boolean) => void
-  onWidthExpandedChange?: (expanded: boolean) => void
   trace: ChatTraceEvent[]
   runtime: ChatRuntimeState
   isStreaming: boolean

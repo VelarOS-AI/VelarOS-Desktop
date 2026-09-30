@@ -207,6 +207,12 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '渲染层文案表里没有静态引用的 key 一律报错（动态前缀按脚本里的保留表放行）；cleanup:i18n:write 删掉它们。',
   },
+  'check:css-modules': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '零容忍：CSS Module 里没有组件用到的类（死样式）与组件引用了却没有定义的类（拿到 undefined）一律报错。',
+  },
   'check:dead-exports:fix': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.rare,

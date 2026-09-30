@@ -5,7 +5,6 @@ import { stringifyPretty } from '@velaros-ai/core'
 
 import type { ChatRuntimeState, ChatTraceEvent } from '@/hooks/chat'
 import { useDebugConsoleEntries, useDebugIpcTrace, useDebugPanelStore } from '@/hooks/debug'
-import { isDebugPanelExpandedWidth } from '@/hooks/debug/debugPanelWidth'
 import { useDebugTurnTrace } from '@/hooks/debug/useDebugTurnTrace'
 import { useI18n } from '@/i18n'
 import { downloadTextFile } from '@/utils/dom/download.utils'
@@ -17,7 +16,6 @@ import { DebugPanelShell } from './DebugPanelShell'
 interface ChatDebugPanelProps {
   open?: boolean
   onOpenChange?: (open: boolean) => void
-  onWidthExpandedChange?: (expanded: boolean) => void
   showCloseButton?: boolean
   headerAction?: ReactNode
   sessionId: string
@@ -35,7 +33,6 @@ export const ChatDebugPanel = memo(
   ({
     open = false,
     onOpenChange,
-    onWidthExpandedChange,
     showCloseButton = true,
     headerAction,
     sessionId,
@@ -46,10 +43,6 @@ export const ChatDebugPanel = memo(
     const { locale } = useI18n()
     const { activeModule, setActiveModule, panelWidthPx, setPanelWidthPx, resetPanelWidthPx } =
       useDebugPanelStore({ sessionId })
-
-    useEffect(() => {
-      onWidthExpandedChange?.(isDebugPanelExpandedWidth(panelWidthPx))
-    }, [onWidthExpandedChange, panelWidthPx])
 
     // 「回合」分区读 Platform 的回合追踪：运行一推进（状态、回合数、流事件变了）就增量重读
     const [branch, setBranch] = useState<Nullable<string>>(null)
