@@ -1,8 +1,6 @@
 import { isEmpty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { settleTasks } from '../../utils/async'
-
 /** 一次退出按依赖顺序收束所有资源；单个失败保留证据并继续后续清理。 */
 export function createMainServiceShutdown(
   steps: ReadonlyArray<{ name: string; dispose: () => void | Promise<void> }>
@@ -60,11 +58,4 @@ export class MainServiceWarmup implements MainServiceWarmupApi {
     )
     return this.stopped
   }
-}
-
-/** 并行预热失败后也等待同组任务收尾，避免关闭存储时另一项还在初始化。 */
-export async function settleMainServiceWarmups(
-  tasks: ReadonlyArray<() => void | Promise<void>>
-): Promise<void> {
-  await settleTasks(tasks, 'Main service warmup failed.')
 }

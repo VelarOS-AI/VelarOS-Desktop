@@ -11,21 +11,13 @@ import {
   BrowserChatPopoutWindowFrameName,
   BrowserUserScriptsWindowFrameName,
   ChatCommandConsoleWindowFrameName,
-  createLinkedChatPopoutWindowFrameName,
 } from '../../../../src/shared/constants/windows'
 
 void describe('internal popout window policy', () => {
-  void test('allows bounded linked-chat names and the command console on about:blank', () => {
+  void test('allows the linked chat popout, the command console and browser panels on about:blank', () => {
     assert.equal(
       resolveInternalPopoutWindowKind({
         frameName: BrowserChatPopoutWindowFrameName,
-        url: 'about:blank',
-      }),
-      'linked-chat'
-    )
-    assert.equal(
-      resolveInternalPopoutWindowKind({
-        frameName: createLinkedChatPopoutWindowFrameName('labs.fiction'),
         url: 'about:blank',
       }),
       'linked-chat'
@@ -58,14 +50,14 @@ void describe('internal popout window policy', () => {
     )
     assert.equal(
       resolveInternalPopoutWindowKind({
-        frameName: 'velaros-linked-chat-popout:../../escape',
+        frameName: `${BrowserChatPopoutWindowFrameName}:labs.fiction`,
         url: 'about:blank',
       }),
       null
     )
     assert.equal(
       resolveInternalPopoutWindowKind({
-        frameName: createLinkedChatPopoutWindowFrameName('labs.fiction'),
+        frameName: BrowserChatPopoutWindowFrameName,
         url: 'https://example.com',
       }),
       null

@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createMainServiceShutdown } from '../../../../src/main/bootstrap/runtime/Lifecycle'
 import {
+  createMainServiceShutdown,
   MainServiceWarmup,
-  settleMainServiceWarmups,
 } from '../../../../src/main/bootstrap/runtime/Lifecycle'
 
 function deferred() {
@@ -88,34 +87,4 @@ void test('quit before ready prevents subsequent warmup admission', async () => 
     },
   ])
   assert.equal(started, false)
-})
-
-void test('one failed parallel warmup cannot release storage while its sibling is still initializing', async () => {
-  const startup = new MainServiceWarmup()
-  const sibling = deferred()
-  const entered = deferred()
-  let released = false
-  const warmup = startup.run([
-    () =>
-      settleMainServiceWarmups([
-        () => {
-          throw new Error('index failed')
-        },
-        async () => {
-          entered.resolve()
-          await sibling.promise
-        },
-      ]),
-  ])
-  const failed = assert.rejects(warmup, AggregateError)
-  await entered.promise
-  const closing = startup.stop().then(() => {
-    released = true
-  })
-  await Promise.resolve()
-  assert.equal(released, false)
-  sibling.resolve()
-  await failed
-  await closing
-  assert.equal(released, true)
 })
