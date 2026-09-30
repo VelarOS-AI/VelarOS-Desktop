@@ -171,6 +171,28 @@
   outline-offset: 0.25rem;
 }
 
+/* 动画名在 CSS Module 里会被打散，够不着全局样式里的同名 @keyframes，所以定义在本文件。 */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-breathing {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--status-blue-rgb), 0.12);
+    opacity: 0.76;
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(var(--status-blue-rgb), 0);
+    opacity: 1;
+  }
+}
+
 @keyframes tour-halo-breath {
   0%,
   100% {

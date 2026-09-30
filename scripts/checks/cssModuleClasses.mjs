@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用途：CSS Module 的类名两头要对得上——样式里定义的类要有组件用到，组件引用的类要在样式里有定义（零容忍）。
+// 用途：CSS Module 的名字要对得上——样式里定义的类要有组件用到，组件引用的类、样式引用的动画要有定义（零容忍）。
 //
 // CSS Module 的类名会被打散成哈希，组件不引用就不可能套到任何元素上：没人引用的规则是纯粹的死样式，
 // 而且不报任何错，界面改版之后一留就是几百行。反过来，组件引用了样式里没有的类，拿到的是 undefined，
@@ -10,9 +10,12 @@
 //     源码里都没有以整词出现（原名或 camelCase），也不被 `composes` 引用，也不以导入方里某个模板前缀
 //     （`tone${...}` 这类拼接）开头，即判死。按「提到过就算用」算，宁可漏判不误伤；
 //  ② 悬空引用：`styles.x`、`styles['x']`，以及 `const cx = StyleUtils.bindCx(styles)` 之后 `cx('x')` 的
-//     字符串实参，对应的样式文件里没有这个类，即报错。
+//     字符串实参，对应的样式文件里没有这个类，即报错；
+//  ③ 悬空动画：模块里 `animation` 用到的动画名也会被打散，够不着全局样式或别的文件里的同名 `@keyframes`，
+//     动画静悄悄地不播。所以模块里引用的动画名必须在本文件有 `@keyframes`（确实要用全局动画就写
+//     `:global(名字)`）。
 //
-// 红了：死类删掉规则（逗号列表里只删死的那一支），悬空引用删掉引用或补上样式。
+// 红了：死类删掉规则（逗号列表里只删死的那一支），悬空引用删掉引用或补上样式，悬空动画把 @keyframes 定义到本文件。
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -69,8 +72,46 @@ function readStylesheet(path) {
       match[1].trim().split(/\s+/u)
     )
   )
-  return { classes, composed }
+  const keyframes = new Set(
+    [...text.matchAll(/@(?:-\w+-)?keyframes\s+([\w-]+)/gu)].map((match) => match[1])
+  )
+  const animations = new Set()
+  for (const declaration of text.matchAll(/(?:^|[;{\s])animation(?:-name)?\s*:\s*([^;}]+)/gu)) {
+    const value = declaration[1]
+      .replace(/:global\([^()]*\)/gu, ' ')
+      .replace(/[\w-]+\((?:[^()]|\([^()]*\))*\)/gu, ' ')
+    for (const token of value.split(/[\s,]+/u)) {
+      if (/^[a-zA-Z_][\w-]*$/u.test(token) && !AnimationKeywords.has(token)) animations.add(token)
+    }
+  }
+  return { classes, composed, keyframes, animations }
 }
+
+/** `animation` 简写里不是动画名的关键字。 */
+const AnimationKeywords = new Set([
+  'none',
+  'infinite',
+  'normal',
+  'reverse',
+  'alternate',
+  'alternate-reverse',
+  'forwards',
+  'backwards',
+  'both',
+  'running',
+  'paused',
+  'linear',
+  'ease',
+  'ease-in',
+  'ease-out',
+  'ease-in-out',
+  'step-start',
+  'step-end',
+  'initial',
+  'inherit',
+  'unset',
+  'revert',
+])
 
 function toCamelCase(name) {
   return name.replace(/-([a-z0-9])/gu, (_, letter) => letter.toUpperCase())
@@ -199,6 +240,12 @@ for (const [target, { path, classes, composed }] of stylesheets) {
   if (dead.length > 0) failures.push(`${path}：没有组件用到的类 ${dead.join('、')}`)
 }
 
+for (const { path, keyframes, animations } of stylesheets.values()) {
+  const dangling = [...animations].filter((name) => !keyframes.has(name))
+  if (dangling.length > 0)
+    failures.push(`${path}：animation 引用了本文件没有定义的动画 ${dangling.join('、')}`)
+}
+
 for (const [target, name, path, line] of references) {
   const stylesheet = stylesheets.get(target)
   if (!stylesheet) continue
@@ -208,7 +255,7 @@ for (const [target, name, path, line] of references) {
 
 if (failures.length > 0) {
   console.error(
-    'cssModuleClasses 探针失败：CSS Module 的类名两头对不上。死类删掉规则，悬空引用删掉引用或补上样式。'
+    'cssModuleClasses 探针失败：CSS Module 的名字对不上。死类删掉规则，悬空引用删掉引用或补上样式，悬空动画把 @keyframes 定义到本文件。'
   )
   for (const failure of failures) console.error(`  - ${failure}`)
   process.exit(1)

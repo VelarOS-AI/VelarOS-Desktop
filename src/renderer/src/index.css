@@ -3,8 +3,6 @@
 @import 'katex/dist/katex.min.css';
 @import 'streamdown/styles.css';
 @import './styles/entry/base/elements.css';
-@import './styles/entry/base/startup-part-1.css';
-@import './styles/entry/base/startup-part-2.css';
+@import './styles/entry/base/startup.css';
 @import './styles/entry/base/forms-scrollbar.css';
-@import './styles/entry/utilities-global.css';
 @import './styles/entry/conversation-pins.css';

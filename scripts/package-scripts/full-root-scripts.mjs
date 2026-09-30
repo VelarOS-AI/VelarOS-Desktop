@@ -69,7 +69,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:unreachable-sources', 'node scripts/checks/unreachableSources.mjs'],
   // 渲染层文案表里没有静态引用的 key 一律报错；cleanup:i18n:write 删掉它们。
   ['check:i18n-unused', 'node scripts/maintenance/cleanupUnusedI18nKeys.mjs --check'],
-  // CSS Module 的类名两头对得上：样式里的类有组件用，组件引用的类有定义。
+  // CSS Module 的名字对得上：样式里的类有组件用，组件引用的类、样式引用的动画有定义。
   ['check:css-modules', 'node scripts/checks/cssModuleClasses.mjs'],
   // 棘轮探针：归一化器返回键集必须穷举其声明返回类型（白名单归一 + 可选字段 = 静默丢数据）。
   ['check:normalize-keys', 'node scripts/checks/normalizeKeyCoverage.mjs'],

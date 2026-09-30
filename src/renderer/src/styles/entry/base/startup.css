@@ -1,0 +1,225 @@
+@layer base {
+  .appStartupRoot {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  .appStartupIntro {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 22px;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    isolation: isolate;
+    background:
+      radial-gradient(circle at 50% 43%, rgba(15, 15, 15, 0.055), transparent 31%),
+      radial-gradient(circle at 51% 58%, rgba(15, 15, 15, 0.035), transparent 24%),
+      var(--background);
+  }
+
+  .appStartupIntroRevealing {
+    pointer-events: none;
+    animation: startup-intro-reveal 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .appStartupSailScene {
+    position: relative;
+    z-index: 2;
+    --velar-sail-duration: 2600ms;
+  }
+
+  .appStartupIntroWord {
+    position: relative;
+    z-index: 2;
+    color: #181818;
+    font-size: clamp(68px, 6.8vw, 104px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0;
+    text-shadow: 0 14px 36px rgba(24, 24, 24, 0.1);
+    animation:
+      startup-ready-word-pop 560ms cubic-bezier(0.16, 1, 0.3, 1) both,
+      startup-word-breathe 3200ms ease-in-out 560ms infinite;
+  }
+
+  .appStartupProgress {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    width: min(320px, 34vw);
+    min-width: 220px;
+  }
+
+  .appStartupProgressTrack {
+    width: 100%;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(15, 15, 15, 0.07);
+  }
+
+  .appStartupProgressBar {
+    width: 38%;
+    height: 100%;
+    border-radius: inherit;
+    background: #181818;
+    transform-origin: left center;
+    animation: startup-progress-wait 1.18s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+  }
+
+  .appStartupIntroReady .appStartupProgressBar {
+    width: 100%;
+    animation: startup-progress-complete 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .appStartupProgressText {
+    color: rgba(15, 15, 15, 0.52);
+    font-size: 12px;
+    font-weight: 520;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  .appStartupIntroRevealing .appStartupSailScene {
+    animation: startup-scene-dissolve 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .appStartupIntroRevealing .appStartupProgress {
+    animation: startup-progress-dissolve 520ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  }
+
+  .appStartupIntroRevealing .appStartupIntroWord {
+    animation: startup-word-dissolve 560ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  }
+
+  @keyframes startup-word-breathe {
+    0%,
+    100% {
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+    50% {
+      transform: translateY(-2px) scale(1.012);
+      filter: blur(0);
+    }
+  }
+
+  @keyframes startup-ready-word-pop {
+    0% {
+      opacity: 0;
+      transform: translateY(18px) scale(0.92);
+      filter: blur(10px);
+    }
+    64% {
+      opacity: 1;
+      transform: translateY(-2px) scale(1.018);
+      filter: blur(0);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+  }
+
+  @keyframes startup-progress-wait {
+    0% {
+      opacity: 0;
+      transform: translateX(-112%) scaleX(0.68);
+    }
+    18% {
+      opacity: 1;
+    }
+    72% {
+      opacity: 0.82;
+      transform: translateX(184%) scaleX(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(228%) scaleX(0.8);
+    }
+  }
+
+  @keyframes startup-progress-complete {
+    0% {
+      opacity: 0.75;
+      transform: translateX(0) scaleX(0.38);
+    }
+    100% {
+      opacity: 1;
+      transform: translateX(0) scaleX(1);
+    }
+  }
+
+  @keyframes startup-progress-dissolve {
+    0% {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(8px);
+      filter: blur(8px);
+    }
+  }
+
+  @keyframes startup-word-dissolve {
+    0% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+    48% {
+      opacity: 1;
+      transform: translateY(-4px) scale(1.025);
+      filter: blur(1px);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-24px) scale(1.075);
+      filter: blur(20px);
+    }
+  }
+
+  @keyframes startup-scene-dissolve {
+    0% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-18px) scale(1.04);
+      filter: blur(18px);
+    }
+  }
+
+  @keyframes startup-intro-reveal {
+    0% {
+      opacity: 1;
+      filter: blur(0);
+      transform: scale(1);
+    }
+    76% {
+      opacity: 1;
+      filter: blur(0);
+      transform: scale(1.01);
+    }
+    100% {
+      opacity: 0;
+      filter: blur(8px);
+      transform: scale(1.018);
+    }
+  }
+}

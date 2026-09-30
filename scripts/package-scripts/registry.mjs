@@ -211,7 +211,7 @@ const ROOT_SCRIPT_METADATA = {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
     summary:
-      '零容忍：CSS Module 里没有组件用到的类（死样式）与组件引用了却没有定义的类（拿到 undefined）一律报错。',
+      '零容忍：CSS Module 里没有组件用到的类（死样式）、组件引用了却没有定义的类（拿到 undefined）、样式引用了却没在本文件定义的动画（静悄悄不播）一律报错。',
   },
   'check:dead-exports:fix': {
     category: CATEGORY_LABELS.quality,
