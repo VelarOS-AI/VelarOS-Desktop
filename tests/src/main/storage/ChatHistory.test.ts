@@ -222,7 +222,6 @@ void test('deleting queued history seals writes and subsequent reads never creat
     assert.throws(() => f.state.saveSessionSync('session', snapshot(1)))
     assert.deepEqual(await f.state.loadSessionMessages('session'), [])
     assert.equal(await f.state.loadWorkerThreadDetail('session', 'worker'), null)
-    assert.equal(await f.state.loadSessionMessage('session', 0), null)
     assert.deepEqual((await f.state.loadOlderMessages('session', 5, 5)).messages, [])
     await assert.rejects(stat(join(f.members, 'session')), { code: 'ENOENT' })
   } finally {
@@ -253,11 +252,9 @@ void test('missing or unreadable group data loads as empty without touching the 
     assert.equal(await f.folders.load(), null)
     await mkdir(f.folderPath)
     assert.equal(await f.folders.load(), null)
-    assert.equal(f.folders.loadSync(), null)
     await rm(f.folderPath, { recursive: true })
     await writeFile(f.folderPath, '{broken groups')
     assert.equal(await f.folders.load(), null)
-    assert.equal(f.folders.loadSync(), null)
     assert.equal(await readFile(f.folderPath, 'utf8'), '{broken groups')
   } finally {
     await f.dispose()

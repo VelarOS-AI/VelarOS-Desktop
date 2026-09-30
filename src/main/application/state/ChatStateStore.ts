@@ -10,7 +10,7 @@ import {
   type ChatStartupSessionStateResponse,
 } from '@velaros/ipc'
 
-import { isBlank, isEmpty, isPresent, Log, toNullable } from '@velaros-ai/core'
+import { isBlank, isEmpty, isPresent, Log } from '@velaros-ai/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
@@ -85,10 +85,6 @@ export interface ChatStateStoreApi {
     threadId: string
   ): Promise<Nullable<Record<string, unknown>>>
   loadSessionMessages(sessionId: string): Promise<ChatPersistedMessageEnvelope[]>
-  loadSessionMessage(
-    sessionId: string,
-    index: number
-  ): Promise<Nullable<ChatPersistedMessageEnvelope>>
 }
 
 export class ChatStateStore implements ChatStateStoreApi {
@@ -482,21 +478,6 @@ export class ChatStateStore implements ChatStateStoreApi {
     return manifest && timeline
       ? this.chunks.loadMessageRange(manifest, timeline, 0, timeline.messageCount)
       : []
-  }
-
-  /** 按活跃 timeline 全局 message index 读取单条消息，避免 payload retrieve 全量加载长会话。 */
-  public async loadSessionMessage(
-    sessionId: string,
-    index: number
-  ): Promise<Nullable<ChatPersistedMessageEnvelope>> {
-    if (!Number.isSafeInteger(index) || index < 0) return null
-
-    const manifest = await this.loadManifest(sessionId)
-    const timeline = manifest ? resolveTimelineRef(manifest) : null
-    if (!manifest || !timeline || index >= timeline.messageCount) return null
-
-    const [message] = await this.chunks.loadMessageRange(manifest, timeline, index, index + 1)
-    return toNullable(message)
   }
 
   /**

@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
@@ -21,7 +20,6 @@ export interface ChatFolderRegistryStoreApi {
   save(snapshot: ChatFolderRegistrySnapshot): Promise<void>
   saveSync(snapshot: ChatFolderRegistrySnapshot): void
   load(): Promise<Nullable<ChatFolderRegistrySnapshot>>
-  loadSync(): Nullable<ChatFolderRegistrySnapshot>
   loadActiveMemberSessionId(): Promise<Nullable<string>>
 }
 
@@ -87,17 +85,6 @@ export class ChatFolderRegistryStore implements ChatFolderRegistryStoreApi {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
         this.log.warn('failed to read folder registry', { error })
-      return null
-    }
-  }
-
-  public loadSync(): Nullable<ChatFolderRegistrySnapshot> {
-    const path = this.resolveRegistryPath()
-    if (!existsSync(path)) return null
-    try {
-      return this.parseSnapshot(readFileSync(path, 'utf-8'))
-    } catch (error) {
-      this.log.warn('failed to read folder registry', { error })
       return null
     }
   }
