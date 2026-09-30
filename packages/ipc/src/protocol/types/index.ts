@@ -1,18 +1,11 @@
 import type { SerializedError } from '@velaros-ai/core/error'
 
 import type {
-  DebugModelMessage,
   StreamToolResultEffects,
   StreamToolResultModelImage,
   ToolResultModelContentPart,
 } from './agent'
 import type { StreamStatePayload } from './chatRuntime'
-import type {
-  ChatContextEvidenceRecord,
-  ChatContextUsageAccountingConfidence,
-  ChatContextUsageAccountingSource,
-} from './chatRuntime'
-import type { ContextUsageEstimate } from './contextUsage'
 import type { AppLocale } from './system'
 import type { CapabilityScopeId, ToolCategoryId } from './tool'
 
@@ -398,143 +391,6 @@ export interface ChatGenerateSuggestionsRequest {
 export interface ChatGenerateSuggestionsResponse {
   suggestions: ChatSuggestionItem[]
   sourceCount: number
-}
-
-// 手动压缩功能已移除(2026-07-18 用户裁决:压缩由内部看门自治);旧落盘数据里的 'manual'
-// 在恢复时归一为 'auto'。
-type ChatContextCompactionTrigger = 'auto'
-
-type ChatContextOSSourceKind = string
-
-interface ChatContextOSSourceSnapshot {
-  kind: ChatContextOSSourceKind
-  count: number
-  label: string
-  estimatedChars?: LooseOptional<number>
-  metadata?: Record<string, unknown>
-}
-
-interface ChatContextOSSourceGraphSnapshot {
-  sessionId: string
-  capturedAt: number
-  sources: ChatContextOSSourceSnapshot[]
-}
-
-type ChatContextPipelineProfileId = string
-type ChatContextPipelineStageId = string
-type ChatContextBudgetLaneId = string
-
-type ChatContextPipelineStageStatus = 'completed' | 'skipped' | 'pending'
-
-interface ChatContextPipelineStageRun {
-  id: ChatContextPipelineStageId
-  required: boolean
-  status: ChatContextPipelineStageStatus
-  reason?: LooseOptional<string>
-}
-
-interface ChatContextBudgetLaneDefinition {
-  id: ChatContextBudgetLaneId
-  priority: number
-  minPercent: number
-  maxPercent: number
-}
-
-interface ChatContextPipelineRun {
-  profile: ChatContextPipelineProfileId
-  stages: ChatContextPipelineStageRun[]
-  budgetLanes: ChatContextBudgetLaneDefinition[]
-  notes: string[]
-}
-
-interface ChatContextDebugTraceEntry {
-  stage: ChatContextPipelineStageId
-  action: 'inline' | 'summarize' | 'handle' | 'drop' | 'skip' | 'estimate' | 'retain'
-  target: string
-  reason: string
-  score?: LooseOptional<number>
-  metadata?: Record<string, unknown>
-}
-
-type ChatContextRetrievalHandleKind = string
-
-interface ChatContextRetrievalHandle {
-  id: string
-  kind: ChatContextRetrievalHandleKind
-  sessionId: string
-  sourceMessageIndex: Nullable<number>
-  role?: LooseOptional<SerializedMessage['role']>
-  toolCallId?: LooseOptional<string>
-  toolName?: LooseOptional<string>
-  label: string
-  summary: string
-  estimatedChars: number
-  priority: number
-  metadata?: Record<string, unknown>
-}
-
-type ChatContextRetentionAction =
-  'keep-full' | 'keep-pinned' | 'summarize' | 'reference-only' | 'drop'
-
-interface ChatContextDroppedRange {
-  startMessageIndex: number
-  endMessageIndex: number
-  action: ChatContextRetentionAction
-  reason: string
-  retrievalHandleIds: string[]
-}
-
-interface ChatContextViewTokenStats {
-  before: ContextUsageEstimate
-  after: ContextUsageEstimate
-  source: ChatContextUsageAccountingSource
-  confidence: ChatContextUsageAccountingConfidence
-}
-
-interface ChatContextViewRollbackMeta {
-  parentViewId: Nullable<string>
-  sourceMessageCount: number
-  sourceLastMessageId: Nullable<string>
-  sourceLastMessageTimestamp: Nullable<number>
-  canRollback: boolean
-  invalidationReasons: string[]
-}
-
-export interface ChatSessionContextView {
-  id: string
-  parentViewId: Nullable<string>
-  sessionId: string
-  trigger: ChatContextCompactionTrigger
-  createdAt: number
-  model: string
-  sourceGraph: ChatContextOSSourceGraphSnapshot
-  sourceMessageCount: number
-  sourceLastMessageId: Nullable<string>
-  sourceLastMessageTimestamp: Nullable<number>
-  coveredMessageCount: number
-  messages: DebugModelMessage[]
-  estimatedBefore: ContextUsageEstimate
-  estimatedAfter: ContextUsageEstimate
-  removedMessages: number
-  passes: number
-  keptRecentTurns: number
-  targetPercent: number
-  usageSource: ChatContextUsageAccountingSource
-  pipeline: ChatContextPipelineRun
-  protectedEvidenceIds: string[]
-  droppedRanges: ChatContextDroppedRange[]
-  tokenStats: ChatContextViewTokenStats
-  rollbackMeta: ChatContextViewRollbackMeta
-  evidenceLedger: ChatContextEvidenceRecord[]
-  retrievalHandles: ChatContextRetrievalHandle[]
-  debugTrace: ChatContextDebugTraceEntry[]
-  generatedTitle?: LooseOptional<string>
-}
-
-export interface ChatSessionContextViewStore {
-  activeViewId: Nullable<string>
-  views: ChatSessionContextView[]
-  maxViews: number
 }
 
 export interface ChatAbortRequest {

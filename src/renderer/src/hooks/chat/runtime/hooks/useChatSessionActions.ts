@@ -635,12 +635,6 @@ export function useChatSessionActions({
                   ...session,
                   selectedProvider: null,
                   selectedModel: nextSelectedModel,
-                  contextView: null,
-                  contextViewStore: {
-                    ...session.contextViewStore,
-                    activeViewId: null,
-                    views: [],
-                  },
                   updatedAt: Date.now(),
                 }
               : session
@@ -683,12 +677,6 @@ export function useChatSessionActions({
                   ...session,
                   selectedProvider: nextSelectedProvider,
                   selectedModel: nextSelectedModel,
-                  contextView: null,
-                  contextViewStore: {
-                    ...session.contextViewStore,
-                    activeViewId: null,
-                    views: [],
-                  },
                   updatedAt: Date.now(),
                 }
               : session

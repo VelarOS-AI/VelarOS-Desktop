@@ -49,7 +49,6 @@ export const ChatHookSessionRecordSchema = z.object({
   workerThreads: z.array(z.unknown()).catch([]),
   turnContexts: z.array(z.unknown()).catch([]),
   runtime: z.unknown().optional(),
-  contextViewStore: z.unknown().optional(),
   trace: z.unknown().optional(),
 })
 
@@ -196,19 +195,6 @@ function projectHookPlatformDebug(
   }
 }
 
-/** 上下文视图只投影这些摘要字段；消息正文、来源图等大字段不进 hook 输出。 */
-const ContextViewSummaryFields = [
-  'id',
-  'trigger',
-  'createdAt',
-  'coveredMessageCount',
-  'removedMessages',
-  'passes',
-  'estimatedBefore',
-  'estimatedAfter',
-  'tokenStats',
-] as const
-
 /**
  * 会话级上下文治理投影：治理状态（epoch 代数、占用、本轮 epoch 是否应用）
  * 和 usageTelemetry 供应方真值 token。全部是已落盘字段的
@@ -223,16 +209,8 @@ function projectHookSessionContextState(
   options: { usageTelemetryLimit?: number } = {}
 ): Record<string, unknown> {
   const runtime = isPlainObject(session.runtime) ? (session.runtime as Record<string, unknown>) : {}
-  const viewStore = isPlainObject(session.contextViewStore)
-    ? (session.contextViewStore as Record<string, unknown>)
-    : {}
-  const views = isArray(viewStore.views) ? viewStore.views : []
   const usageTelemetry = isArray(runtime.usageTelemetry) ? runtime.usageTelemetry : []
   return {
-    contextViews: views.map((view) => {
-      const record = isPlainObject(view) ? (view as Record<string, unknown>) : {}
-      return Object.fromEntries(ContextViewSummaryFields.map((field) => [field, record[field]]))
-    }),
     lastContextUsageEstimate: runtime.lastContextUsageEstimate,
     // 治理状态直投：main 治理器逐轮推给渲染层的只读投影，headless 断言的唯一治理真值。
     governance: isPlainObject(runtime.lastContextUsageEstimate)

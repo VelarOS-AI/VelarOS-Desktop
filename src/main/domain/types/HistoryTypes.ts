@@ -46,7 +46,7 @@ export interface SessionManifest {
   activeTimelineKey: string
   chunkSize: typeof MessageChunkSize
   timelines: MessageTimelineRef[]
-  /** StoredChatSession 元数据（title、contextView 等），messages 已 strip。 */
+  /** StoredChatSession 元数据（title、runtime 等），messages 已 strip。 */
   session: Record<string, any>
 }
 

@@ -1,8 +1,3 @@
-export interface DebugModelMessage {
-  role: string
-  content: unknown
-}
-
 /** 执行模式（封闭集）：这一轮按什么姿态跑。固定顺序与归一化见 `constants/executionModes`。 */
 export type ExecutionModeId = 'goal' | 'plan'
 

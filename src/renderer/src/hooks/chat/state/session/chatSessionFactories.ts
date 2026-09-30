@@ -138,20 +138,12 @@ type WorkspaceContextRuntimeFields = Omit<
   | 'updatedAt'
 >
 
-const createEmptyContextViewStore = (): ChatSession['contextViewStore'] => ({
-  activeViewId: null,
-  views: [],
-  maxViews: 8,
-})
-
 const createWorkspaceContextRuntimeFields = (createdAt: number): WorkspaceContextRuntimeFields => ({
   messages: [],
   messageRunMarkers: [],
   isStreaming: false,
   runtime: createRuntimeState(),
   nextStepSuggestionCache: null,
-  contextView: null,
-  contextViewStore: createEmptyContextViewStore(),
   trace: [],
   turnContexts: [],
   debugIpcTrace: [],

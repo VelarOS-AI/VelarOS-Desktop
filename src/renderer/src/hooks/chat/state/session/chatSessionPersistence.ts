@@ -492,64 +492,6 @@ function normalizeRestoredRuntime(
   }
 }
 
-function normalizeRestoredContextView(
-  contextView: StoredChatSession['contextView']
-): ChatSession['contextView'] {
-  if (!contextView) return null
-
-  const storedPipeline = contextView.pipeline
-  if (!storedPipeline || (storedPipeline.profile as string) === 'manual-aggressive') return null
-  if (!contextView.sourceGraph || !contextView.tokenStats || !contextView.rollbackMeta) return null
-  if ((contextView.trigger as string) !== 'auto') return null
-  return {
-    ...contextView,
-    trigger: 'auto',
-    parentViewId: toNullable(contextView.parentViewId),
-    sourceGraph: contextView.sourceGraph,
-    evidenceLedger: contextView.evidenceLedger ?? [],
-    retrievalHandles: contextView.retrievalHandles ?? [],
-    debugTrace: contextView.debugTrace ?? [],
-    generatedTitle:
-      isString(contextView.generatedTitle) && !isBlank(contextView.generatedTitle)
-        ? contextView.generatedTitle
-        : null,
-    pipeline: storedPipeline,
-    protectedEvidenceIds: contextView.protectedEvidenceIds ?? [],
-    droppedRanges: contextView.droppedRanges ?? [],
-    tokenStats: contextView.tokenStats,
-    rollbackMeta: contextView.rollbackMeta,
-  }
-}
-
-function createEmptyContextViewStore(): ChatSession['contextViewStore'] {
-  return {
-    activeViewId: null,
-    views: [],
-    maxViews: 8,
-  }
-}
-
-function normalizeRestoredContextViewStore(
-  stored: StoredChatSession,
-  activeView: ChatSession['contextView']
-): ChatSession['contextViewStore'] {
-  const store = stored.contextViewStore ?? createEmptyContextViewStore()
-  const normalizedViews = (isArray(store.views) ? store.views : [])
-    .map((view) => normalizeRestoredContextView(view))
-    .filter((view): view is NonNullable<ChatSession['contextView']> => !!view)
-  const views =
-    activeView && !normalizedViews.some((view) => view.id === activeView.id)
-      ? [...normalizedViews, activeView]
-      : normalizedViews
-  const maxViews = Number.isInteger(store.maxViews) && store.maxViews > 0 ? store.maxViews : 8
-
-  return {
-    activeViewId: activeView?.id || store.activeViewId || null,
-    views: views.slice(-maxViews),
-    maxViews,
-  }
-}
-
 const StoredWorkerThreadOutputMaxChars = 8000
 
 function normalizeStoredWorkerThreadOutput(value: unknown): Nullable<string> {
@@ -724,16 +666,22 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     messages = allMessages.slice(alignedStart)
     messagePaging = { loadedFromIndex: alignedStart, totalCount }
   }
-  const contextView = normalizeRestoredContextView(stored.contextView)
   const storedTitle = (stored.title ?? '').trim()
   const derivedTitle = deriveSessionTitle(messages)
-  // 旧版本还落过纯聊天模式与提示特性两个字段，读回时丢掉，下次保存就不再带。
+  // 旧版本还落过纯聊天模式、提示特性与上下文视图（旧压缩管线的产物）几个字段，读回时丢掉，下次保存就不再带。
   const {
     executionModes: _executionModes,
     pureChatMode: _retiredMode,
     promptFeatures: _retiredPromptFeatures,
+    contextView: _retiredContextView,
+    contextViewStore: _retiredContextViewStore,
     ...storedSessionFields
-  } = stored as StoredChatSession & { pureChatMode?: unknown; promptFeatures?: unknown }
+  } = stored as StoredChatSession & {
+    pureChatMode?: unknown
+    promptFeatures?: unknown
+    contextView?: unknown
+    contextViewStore?: unknown
+  }
   const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
   const resolvedSpace = resolveStoredWorkspaceSpaceKind(stored.space)
   const resolvedStoredSessionFields = {
@@ -764,8 +712,6 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
       : null,
     isStreaming: false,
     runtime: normalizeRestoredRuntime(stored),
-    contextView,
-    contextViewStore: normalizeRestoredContextViewStore(stored, contextView),
     messages,
     messagePaging,
     messageRunMarkers: stored.messageRunMarkers ?? [],

@@ -8,37 +8,10 @@ export interface StreamPhasePayload {
   teamPhase: TeamExecutionPhase
 }
 
-export type ChatContextUsageAccountingSource =
+type ChatContextUsageAccountingSource =
   'provider' | 'provider-count' | 'gateway-cost' | 'local-estimate'
 
-export type ChatContextUsageAccountingConfidence = 'high' | 'medium' | 'low'
-
-type ChatContextEvidenceKind =
-  'file-read' | 'file-change' | 'command-output' | 'verification' | 'artifact' | 'generic'
-
-type ChatContextEvidenceImportance = 'pinned' | 'high' | 'medium' | 'low'
-type ChatContextEvidenceFreshness = 'fresh' | 'stale' | 'unknown'
-type ChatContextEvidenceLifecycle =
-  'active' | 'pinned' | 'consumed' | 'verified' | 'demoted' | 'stale' | 'reread-required'
-
-export interface ChatContextEvidenceRecord {
-  id: string
-  toolCallId: string
-  toolName: string
-  kind: ChatContextEvidenceKind
-  importance: ChatContextEvidenceImportance
-  lifecycle: ChatContextEvidenceLifecycle
-  createdAt: number
-  summary: string
-  path?: LooseOptional<string>
-  revision?: LooseOptional<string>
-  contentHash?: LooseOptional<string>
-  excerpt?: LooseOptional<string>
-  fullPayloadRef?: LooseOptional<string>
-  freshness?: LooseOptional<ChatContextEvidenceFreshness>
-  score?: LooseOptional<number>
-  metadata?: Record<string, unknown>
-}
+type ChatContextUsageAccountingConfidence = 'high' | 'medium' | 'low'
 
 export interface StreamUsageTelemetryPayload {
   kind: 'usage-telemetry'

@@ -1,8 +1,6 @@
 import type {
   AgentRoleId,
   ChatAttachmentMeta,
-  ChatSessionContextView,
-  ChatSessionContextViewStore,
   ChatSuggestionItem,
   ExecutionModeId,
   ExecutionTaskStatus,
@@ -264,8 +262,6 @@ export interface ChatSession {
   runtime: ChatRuntimeState
   /** 最后一轮下一步建议；随 session manifest 落盘，重新打开会话时直接恢复。 */
   nextStepSuggestionCache: Nullable<ChatSessionNextStepSuggestionCache>
-  contextView: Nullable<ChatSessionContextView>
-  contextViewStore: ChatSessionContextViewStore
   trace: ChatTraceEvent[]
   turnContexts: ChatTurnContextSnapshot[]
   debugIpcTrace: DebugIpcTapEvent[]
