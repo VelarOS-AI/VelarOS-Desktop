@@ -1,7 +1,6 @@
 import type {
   ChatConfig,
   DesktopBrowserConfig,
-  DesktopProjectConfig,
   RendererPreferences,
   SystemConfig,
 } from '@velaros/ipc'
@@ -43,7 +42,6 @@ export const DefaultSystemConfig: SystemConfig = {
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
   memory: { enabled: true },
   advancedRuntime: {
-    maxConcurrentSubAgents: 4,
     productAnalyticsEnabled: true,
     productAnalyticsNoticeRequired: false,
     productAnalyticsNoticeResolved: false,
@@ -54,12 +52,6 @@ export const DefaultSystemConfig: SystemConfig = {
     systemNotificationsPermissionStatus: 'unknown',
     permissionConfirmationMode: 'standard-open',
   },
-  mcpServers: [],
-}
-
-export const DefaultProjectConfig: DesktopProjectConfig = {
-  discovery: { scanRoots: [], maxDepth: 5, excludeNames: [] },
-  git: { githubToken: '', privateKeyPath: '' },
 }
 
 /** 出厂值单源在浏览器包（`BrowserConfigDefaults`）；这里只做形状装配，不再写第二份字面量。 */

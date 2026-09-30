@@ -54,7 +54,6 @@ const PersistedAuxiliaryModelConfigSchema = z.object({
 /** 高级运行时控制。 */
 const PersistedAdvancedRuntimeConfigSchema = z
   .object({
-    maxConcurrentSubAgents: z.number().int().min(1).max(16).optional(),
     productAnalyticsEnabled: z.boolean().optional(),
     productAnalyticsNoticeRequired: z.boolean().optional(),
     productAnalyticsNoticeResolved: z.boolean().optional(),
@@ -86,43 +85,6 @@ const PersistedBrowserConfigSchema = z
   })
   .partial()
 
-const PersistedProjectDiscoveryConfigSchema = z
-  .object({
-    scanRoots: z.array(z.string().trim()).optional(),
-    maxDepth: z.number().int().min(0).max(12).optional(),
-    excludeNames: z.array(z.string().trim()).optional(),
-  })
-  .partial()
-
-const PersistedProjectGitConfigSchema = z
-  .object({
-    githubToken: z.string().optional(),
-    privateKeyPath: z.string().optional(),
-  })
-  .partial()
-
-const PersistedProjectConfigSchema = z
-  .object({
-    discovery: PersistedProjectDiscoveryConfigSchema.optional(),
-    git: PersistedProjectGitConfigSchema.optional(),
-  })
-  .partial()
-
-/**
- * 外部 MCP 工具服务器声明（stdio 接入；改文件即生效，客户端设置 UI 不暴露）。
- *
- * 宽容形状：name/command 缺失时保留空串由 Normalizer 丢弃该条，避免一个坏条目打碎整份配置。
- */
-const PersistedMcpServerConfigSchema = z.object({
-  name: z.string().trim().default(''),
-  command: z.string().trim().default(''),
-  args: z.array(z.string()).default([]),
-  env: z.record(z.string(), z.string()).default({}),
-  cwd: z.string().trim().nullable().default(null),
-  enabled: z.boolean().default(true),
-  autoApprove: z.union([z.boolean(), z.array(z.string().trim())]).default(false),
-})
-
 /** 聊天配置持久化 schema。 */
 const PersistedChatConfigSchema = z.object({
   provider: z.string().trim().optional(),
@@ -138,24 +100,16 @@ const PersistedSystemConfigSchema = z.looseObject({
   auxiliaryModels: z.record(z.string(), PersistedAuxiliaryModelConfigSchema).optional(),
   memory: PersistedMemoryConfigSchema.optional(),
   advancedRuntime: PersistedAdvancedRuntimeConfigSchema.optional(),
-  // 一个坏条目不打碎整份配置：数组整体解析失败时回落到未提供（由 Normalizer 落空）。
-  mcpServers: z.array(PersistedMcpServerConfigSchema).optional().catch(undefined),
 })
 
-/** 完整 settings 文件 schema。 */
+/** 完整 settings 文件 schema；已经没有的配置域（如旧版的 `project`）由归一化器丢掉。 */
 export const PersistedConfigStoreSchema = z.looseObject({
   chat: PersistedChatConfigSchema.optional(),
   system: PersistedSystemConfigSchema.optional(),
-  project: PersistedProjectConfigSchema.optional(),
   browser: PersistedBrowserConfigSchema.optional(),
 })
 
-const ConfigKeySchema = z.enum([
-  ConfigKey.CHAT,
-  ConfigKey.SYSTEM,
-  ConfigKey.PROJECT,
-  ConfigKey.BROWSER,
-])
+const ConfigKeySchema = z.enum([ConfigKey.CHAT, ConfigKey.SYSTEM, ConfigKey.BROWSER])
 
 export const ConfigIpcRequestArgSchemas = {
   [IpcChannel.Config_Set]: tuple([ConfigKeySchema, LooseRecordSchema]),

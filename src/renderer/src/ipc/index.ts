@@ -1,5 +1,5 @@
 import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
-import type { ChatConfig, DesktopBrowserConfig, DesktopProjectConfig } from '@velaros/ipc'
+import type { ChatConfig, DesktopBrowserConfig } from '@velaros/ipc'
 import { type DesktopProjectRootAddOptions, type SystemConfig } from '@velaros/ipc'
 import { ConfigKey } from '@velaros/ipc'
 import {
@@ -239,9 +239,6 @@ export const rendererIpc = {
     getSystemConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.SYSTEM) as Promise<Result<SystemConfig>>,
     setSystemConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.SYSTEM, config),
-    getProjectConfig: () =>
-      invokeIpc(IpcChannel.Config_Get, ConfigKey.PROJECT) as Promise<Result<DesktopProjectConfig>>,
-    setProjectConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.PROJECT, config),
     getBrowserConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.BROWSER) as Promise<Result<DesktopBrowserConfig>>,
     setBrowserConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.BROWSER, config),

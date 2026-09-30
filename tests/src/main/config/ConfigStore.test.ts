@@ -31,14 +31,14 @@ function fixture(t: TestContext) {
 void test('configuration uses real files, atomic snapshots and private file permissions', (t) => {
   const f = fixture(t)
   const first = f.store.store
-  first.project.git.githubToken = 'value'
+  first.system.auxiliaryModels.thinkingTranslation.model = 'value'
   f.store.writeStore(first)
-  first.project.git.githubToken = 'mutated elsewhere'
-  assert.equal(f.store.store.project.git.githubToken, 'value')
+  first.system.auxiliaryModels.thinkingTranslation.model = 'mutated elsewhere'
+  assert.equal(f.store.store.system.auxiliaryModels.thinkingTranslation.model, 'value')
   const disk = f.read()
-  disk.project.git.githubToken = 'manual-edit'
+  disk.system.auxiliaryModels.thinkingTranslation.model = 'manual-edit'
   writeFileSync(f.filePath, JSON.stringify(disk))
-  assert.equal(f.store.store.project.git.githubToken, 'manual-edit')
+  assert.equal(f.store.store.system.auxiliaryModels.thinkingTranslation.model, 'manual-edit')
   assert.equal(statSync(f.filePath).mode & 0o777, 0o600)
   assert.deepEqual(readdirSync(f.directory), ['settings.json'])
 })
@@ -139,4 +139,43 @@ void test('normalization drops retired context, embedding and memory settings', 
   ])
     assert.equal(Object.hasOwn(result.system, key), false)
   assert.deepEqual(result.system.memory, { enabled: false })
+})
+
+void test('settings written by an older version lose the retired items and keep the rest', (t) => {
+  const f = fixture(t)
+  f.store.writeStore(f.store.store)
+  const written = f.read()
+  writeFileSync(
+    f.filePath,
+    JSON.stringify({
+      ...written,
+      system: {
+        ...written.system,
+        memory: { enabled: false },
+        advancedRuntime: {
+          ...written.system.advancedRuntime,
+          maxConcurrentSubAgents: 6,
+          workspaceSandboxEnabled: true,
+        },
+        mcpServers: [{ name: 'demo', command: 'demo-server', args: [], env: {} }],
+      },
+      project: {
+        discovery: { scanRoots: ['/work'], maxDepth: 3, excludeNames: ['dist'] },
+        git: { githubToken: 'fixture-token', privateKeyPath: '/tmp/key.pem' },
+      },
+    })
+  )
+
+  const store = f.store.store
+  assert.deepEqual(Object.keys(store).sort(), ['browser', 'chat', 'system'])
+  assert.equal(store.system.memory.enabled, false)
+  assert.equal(store.system.advancedRuntime.workspaceSandboxEnabled, true)
+  assert.equal(Object.hasOwn(store.system, 'mcpServers'), false)
+  assert.equal(Object.hasOwn(store.system.advancedRuntime, 'maxConcurrentSubAgents'), false)
+
+  // 读到与归一化结果不同的文件会当场重写：退役的项目域、MCP 声明与并发上限不再留在盘上。
+  const rewritten = readFileSync(f.filePath, 'utf8')
+  for (const retired of ['project', 'mcpServers', 'maxConcurrentSubAgents', 'fixture-token'])
+    assert.equal(rewritten.includes(retired), false, retired)
+  assert.equal(f.read().system.advancedRuntime.workspaceSandboxEnabled, true)
 })

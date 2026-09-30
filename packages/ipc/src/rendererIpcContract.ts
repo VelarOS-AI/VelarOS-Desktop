@@ -82,7 +82,6 @@ import type {
   DesktopBrowserSiteChangedEvent,
   DesktopBrowserViewportChangedEvent,
   DesktopBrowserWorkspaceFileRequest,
-  DesktopProjectConfig,
   DesktopProjectFilesChangedEvent,
   DesktopProjectGitStatus,
   DesktopProjectGitStatusRequest,
@@ -267,8 +266,6 @@ interface RendererIpcMethodTable {
   setChatConfig: (config: ChatConfig) => Promise<Result<void>>
   getSystemConfig: () => Promise<Result<SystemConfig>>
   setSystemConfig: (config: SystemConfig) => Promise<Result<void>>
-  getProjectConfig: () => Promise<Result<DesktopProjectConfig>>
-  setProjectConfig: (config: DesktopProjectConfig) => Promise<Result<void>>
   getBrowserConfig: () => Promise<Result<DesktopBrowserConfig>>
   setBrowserConfig: (config: DesktopBrowserConfig) => Promise<Result<void>>
 
@@ -498,8 +495,6 @@ export interface RendererIpcApi {
   settings: RendererIpcMethodPick<
     | 'getSystemConfig'
     | 'setSystemConfig'
-    | 'getProjectConfig'
-    | 'setProjectConfig'
     | 'getBrowserConfig'
     | 'setBrowserConfig'
     | 'getChatConfig'

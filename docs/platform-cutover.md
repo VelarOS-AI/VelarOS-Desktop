@@ -49,7 +49,7 @@ Desktop 已断开旧的已发布 Platform 包，全部改连本机当前 Platfor
 
 存量数据的处理：
 
-- 配置里已删领域的字段读时丢弃（`mods`、`appResourcePlugins`、`memoryEmbedding` 等），不回写清理。
+- 配置里已删领域的字段读时丢弃（`mods`、`appResourcePlugins`、`memoryEmbedding`，以及没有功能再读的整个 `project` 域——项目发现与 Git 凭据——、`mcpServers`、`advancedRuntime.maxConcurrentSubAgents`）。`ConfigStore` 读到与归一化结果不同的设置文件会当场重写，所以这些字段在升级后第一次启动就不在盘上了。
 - 用户数据目录里已装的插件文件、`scheduled-task-runs/`、`scheduled-task-ledgers/`、旧版 `memory/`、外部 Agent 的恢复令牌都不动；用户仓库里旧版留下的检查点影子 ref（`refs/velaros/checkpoints/…`）也不清理。
 - 旧会话照常可读：`flagged-task`、`scheduled-task-proposal` 对话块渲染为空，检查点字段读时忽略，`space: 'engine'` 的会话读成项目会话。
 - Cloud 的官方插件清单里还有 `lancedb`，Cloud 下次发版时删。

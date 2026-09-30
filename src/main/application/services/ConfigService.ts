@@ -1,4 +1,4 @@
-import type { DesktopBrowserConfig, DesktopProjectConfig, SystemConfig } from '@velaros/ipc'
+import type { DesktopBrowserConfig, SystemConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/ipc'
 
@@ -26,7 +26,6 @@ export interface ConfigServiceApi {
   readonly modelProviders: ModelProviderCollectionApi
   chatConfig: ChatConfig
   systemConfig: SystemConfig
-  projectConfig: DesktopProjectConfig
   browserConfig: DesktopBrowserConfig
   onSystemConfigChanged(
     listener: (previous: SystemConfig, next: SystemConfig) => void | Promise<void>
@@ -53,12 +52,6 @@ class ConfigService implements ConfigServiceApi {
       get: () => this.systemConfig,
       set: (value) => {
         this.systemConfig = value as SystemConfig
-      },
-    },
-    [ConfigKey.PROJECT]: {
-      get: () => this.projectConfig,
-      set: (value) => {
-        this.projectConfig = value as DesktopProjectConfig
       },
     },
     [ConfigKey.BROWSER]: {
@@ -112,14 +105,6 @@ class ConfigService implements ConfigServiceApi {
         this.log.error('system config listener failed', { error })
       }
     }
-  }
-
-  get projectConfig(): DesktopProjectConfig {
-    return this.configStore.store.project
-  }
-
-  set projectConfig(config: DesktopProjectConfig) {
-    this.writeStore({ ...this.configStore.store, project: config })
   }
 
   get browserConfig(): DesktopBrowserConfig {

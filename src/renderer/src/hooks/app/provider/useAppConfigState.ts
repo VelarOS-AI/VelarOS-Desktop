@@ -1,22 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type {
-  ConfigKeyValue,
-  DesktopBrowserConfig,
-  DesktopProjectConfig,
-  SystemConfig,
-} from '@velaros/ipc'
+import type { ConfigKeyValue, DesktopBrowserConfig, SystemConfig } from '@velaros/ipc'
 
 import type { Result } from '@velaros-ai/core/result'
 import { Result as ResultFactory } from '@velaros-ai/core/result'
 
-import {
-  DefaultBrowserConfig,
-  DefaultProjectConfig,
-  DefaultSystemConfig,
-} from '@shared/constants/config'
+import { DefaultBrowserConfig, DefaultSystemConfig } from '@shared/constants/config'
 import type {
   BrowserConfigUpdater,
-  ProjectConfigUpdater,
   SystemConfigUpdater,
 } from '@/hooks/app/provider/appConfig.shared'
 import { useMonotonicAsyncRequest } from '@/hooks/generic'
@@ -36,13 +26,6 @@ const SystemConfigAdapter: ConfigDomainAdapter<SystemConfig> = {
   initial: DefaultSystemConfig,
   get: (api) => api.getSystemConfig(),
   set: (api, value) => api.setSystemConfig(value),
-}
-
-const ProjectConfigAdapter: ConfigDomainAdapter<DesktopProjectConfig> = {
-  key: 'project',
-  initial: DefaultProjectConfig,
-  get: (api) => api.getProjectConfig(),
-  set: (api, value) => api.setProjectConfig(value),
 }
 
 const BrowserConfigAdapter: ConfigDomainAdapter<DesktopBrowserConfig> = {
@@ -133,22 +116,17 @@ function useConfigDomainState<T>(adapter: ConfigDomainAdapter<T>): {
 
 export function useAppConfigState(): {
   runtimeConfig: SystemConfig
-  projectConfig: DesktopProjectConfig
   browserConfig: DesktopBrowserConfig
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>
-  persistProjectConfig: (updater: ProjectConfigUpdater) => Promise<Result<void>>
   persistBrowserConfig: (updater: BrowserConfigUpdater) => Promise<Result<void>>
 } {
   const system = useConfigDomainState(SystemConfigAdapter)
-  const project = useConfigDomainState(ProjectConfigAdapter)
   const browser = useConfigDomainState(BrowserConfigAdapter)
 
   return {
     runtimeConfig: system.config,
-    projectConfig: project.config,
     browserConfig: browser.config,
     persistConfig: system.persist,
-    persistProjectConfig: project.persist,
     persistBrowserConfig: browser.persist,
   }
 }

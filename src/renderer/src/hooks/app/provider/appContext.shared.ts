@@ -2,8 +2,6 @@ import type {
   AuxiliaryModelConfigs,
   AuxiliaryModelTaskId,
   DesktopBrowserConfig,
-  DesktopProjectDiscoveryConfig,
-  DesktopProjectGitConfig,
   SystemAdvancedRuntimeConfig,
   SystemMemoryConfig,
 } from '@velaros/ipc'
@@ -24,16 +22,6 @@ export interface RendererPreferencesContextValue {
   setDebugFeaturesEnabled: (enabled: boolean) => Promise<void>
   setShowTranslationKeys: (enabled: boolean) => Promise<void>
   setPrimaryColor: (color: string) => Promise<void>
-}
-
-interface AppConfigProjectDiscoveryContextValue {
-  config: DesktopProjectDiscoveryConfig
-  setConfig: (patch: Partial<DesktopProjectDiscoveryConfig>) => Promise<Result<void>>
-}
-
-interface AppConfigGitContextValue {
-  config: DesktopProjectGitConfig
-  setConfig: (patch: Partial<DesktopProjectGitConfig>) => Promise<Result<void>>
 }
 
 interface AppConfigModelProviderContextValue {
@@ -70,8 +58,6 @@ interface AppConfigBrowserContextValue {
 }
 
 export interface AppConfigContextValue {
-  projectDiscovery: AppConfigProjectDiscoveryContextValue
-  git: AppConfigGitContextValue
   modelProvider: AppConfigModelProviderContextValue
   browser: AppConfigBrowserContextValue
   memory: AppConfigMemoryContextValue

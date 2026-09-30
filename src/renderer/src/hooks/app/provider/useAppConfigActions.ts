@@ -2,14 +2,12 @@ import { useCallback } from 'react'
 import type {
   AuxiliaryModelTaskId,
   DesktopBrowserConfig,
-  DesktopProjectDiscoveryConfig,
-  DesktopProjectGitConfig,
   SystemAdvancedRuntimeConfig,
   SystemMemoryConfig,
   SystemNotificationPermissionStatus,
 } from '@velaros/ipc'
 
-import { isBoolean, isNumber, isPresent } from '@velaros-ai/core'
+import { isBoolean } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 import type {
   AgentProviderRuntimeConfig,
@@ -19,14 +17,12 @@ import type {
 import { getDesktopDefaultProviderRuntimeConfig } from '@shared/model/DesktopModelCatalog'
 import type {
   BrowserConfigUpdater,
-  ProjectConfigUpdater,
   SystemConfigUpdater,
 } from '@/hooks/app/provider/appConfig.shared'
 import type { SystemMemoryConfigPatch } from '@/hooks/app/provider/appContext.shared'
 
 interface UseAppConfigActionsOptions {
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>
-  persistProjectConfig: (updater: ProjectConfigUpdater) => Promise<Result<void>>
   persistBrowserConfig: (updater: BrowserConfigUpdater) => Promise<Result<void>>
 }
 
@@ -35,10 +31,6 @@ interface UseAppConfigActionsReturn {
     taskId: AuxiliaryModelTaskId,
     enabled: boolean
   ) => Promise<Result<void>>
-  setProjectDiscoveryConfig: (
-    patch: Partial<DesktopProjectDiscoveryConfig>
-  ) => Promise<Result<void>>
-  setGitConfig: (patch: Partial<DesktopProjectGitConfig>) => Promise<Result<void>>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
@@ -51,7 +43,6 @@ interface UseAppConfigActionsReturn {
 
 export function useAppConfigActions({
   persistConfig,
-  persistProjectConfig,
   persistBrowserConfig,
 }: UseAppConfigActionsOptions): UseAppConfigActionsReturn {
   /** 辅助任务开关的唯一写路径。 */
@@ -65,41 +56,6 @@ export function useAppConfigActions({
         },
       })),
     [persistConfig]
-  )
-
-  const setProjectDiscoveryConfig = useCallback(
-    async (patch: Partial<DesktopProjectDiscoveryConfig>): Promise<Result<void>> =>
-      persistProjectConfig((current) => ({
-        ...current,
-        discovery: {
-          ...current.discovery,
-          ...patch,
-          scanRoots: !isPresent(patch.scanRoots)
-            ? current.discovery.scanRoots
-            : normalizeStringList(patch.scanRoots),
-          maxDepth: isNumber(patch.maxDepth)
-            ? Math.max(0, Math.min(Math.round(patch.maxDepth), 12))
-            : current.discovery.maxDepth,
-          excludeNames: !isPresent(patch.excludeNames)
-            ? current.discovery.excludeNames
-            : normalizeStringList(patch.excludeNames),
-        },
-      })),
-    [persistProjectConfig]
-  )
-
-  const setGitConfig = useCallback(
-    async (patch: Partial<DesktopProjectGitConfig>): Promise<Result<void>> =>
-      persistProjectConfig((current) => ({
-        ...current,
-        git: {
-          ...current.git,
-          ...patch,
-          githubToken: patch.githubToken?.trim() ?? current.git.githubToken,
-          privateKeyPath: patch.privateKeyPath?.trim() ?? current.git.privateKeyPath,
-        },
-      })),
-    [persistProjectConfig]
   )
 
   const setOpenRouterConfig = useCallback(
@@ -199,18 +155,12 @@ export function useAppConfigActions({
 
   return {
     setAuxiliaryModelEnabled,
-    setGitConfig,
-    setProjectDiscoveryConfig,
     setOpenRouterConfig,
     setProviderRuntimeConfig,
     setBrowserConfig,
     setMemoryConfig,
     setAdvancedRuntimeConfig,
   }
-}
-
-function normalizeStringList(values: string[]): string[] {
-  return [...new Set(values.map((value) => value.trim()).filter((value) => !!value))]
 }
 
 function normalizeSystemNotificationPermissionStatus(

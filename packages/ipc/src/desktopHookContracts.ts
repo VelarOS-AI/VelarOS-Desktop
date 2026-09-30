@@ -338,7 +338,7 @@ interface VelarHookNavigatePageCommand {
  * 配置读写命令（AI 操控应用的基础动作之一）。get 返回去密后的整段配置（凭据只保留是否已配置）；
  * patch 做 read-merge-write，回执同样去密：
  * **嵌套对象递归合并、数组与标量整块替换**，所以改一个深层键（如
- * `{"advancedRuntime":{"maxConcurrentSubAgents":6}}`）不会把同块兄弟键打回默认值。
+ * `{"advancedRuntime":{"workspaceSandboxEnabled":true}}`）不会把同块兄弟键打回默认值。
  * 写入走 ConfigService 既有 normalizer 兜底。无需 sessionId。内测门控：official/administrator 账号。
  */
 interface VelarHookConfigOpCommand {

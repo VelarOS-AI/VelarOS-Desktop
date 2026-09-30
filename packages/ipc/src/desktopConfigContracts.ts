@@ -31,19 +31,6 @@ export interface AuxiliaryModelConfig {
 }
 export type AuxiliaryModelConfigs = Record<AuxiliaryModelTaskId, AuxiliaryModelConfig>
 
-export interface DesktopProjectDiscoveryConfig {
-  scanRoots: string[]
-  maxDepth: number
-  excludeNames: string[]
-}
-export interface DesktopProjectGitConfig {
-  githubToken: string
-  privateKeyPath: string
-}
-export interface DesktopProjectConfig {
-  discovery: DesktopProjectDiscoveryConfig
-  git: DesktopProjectGitConfig
-}
 /**
  * 浏览器两个枚举的权威在 `@velaros-ai/velaros/browser/contracts`（浏览器能力的主人）。
  *
@@ -59,7 +46,6 @@ export interface DesktopBrowserConfig {
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
 export interface SystemAdvancedRuntimeConfig {
-  maxConcurrentSubAgents: number
   productAnalyticsEnabled: boolean
   productAnalyticsNoticeRequired: boolean
   productAnalyticsNoticeResolved: boolean
@@ -76,22 +62,12 @@ export interface SystemMemoryConfig {
 }
 export type DesktopUpdateChannel = 'stable' | 'canary'
 export type DesktopUpdatePolicy = 'optional' | 'required'
-interface McpServerConfig {
-  name: string
-  command: string
-  args: string[]
-  env: Record<string, string>
-  cwd: Nullable<string>
-  enabled: boolean
-  autoApprove: boolean | string[]
-}
 export interface SystemConfig {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   auxiliaryModels: AuxiliaryModelConfigs
   memory: SystemMemoryConfig
   advancedRuntime: SystemAdvancedRuntimeConfig
-  mcpServers: McpServerConfig[]
 }
 export interface RendererPreferences {
   locale: AppLocale

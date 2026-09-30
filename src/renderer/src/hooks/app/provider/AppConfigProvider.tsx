@@ -18,14 +18,7 @@ import {
 
 function AppConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { rendererPreferences, updateRendererPreferences } = useRendererPreferencesState()
-  const {
-    runtimeConfig,
-    projectConfig,
-    browserConfig,
-    persistConfig,
-    persistProjectConfig,
-    persistBrowserConfig,
-  } = useAppConfigState()
+  const { runtimeConfig, browserConfig, persistConfig, persistBrowserConfig } = useAppConfigState()
   const debugFeaturesAvailable = import.meta.env.DEV
   usePrimaryColorTheme(rendererPreferences.primaryColor)
 
@@ -65,11 +58,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     },
     [updateRendererPreferences]
   )
-  const appConfigActions = useAppConfigActions({
-    persistConfig,
-    persistProjectConfig,
-    persistBrowserConfig,
-  })
+  const appConfigActions = useAppConfigActions({ persistConfig, persistBrowserConfig })
 
   const rendererPreferencesValue: RendererPreferencesContextValue = {
     locale: rendererPreferences.locale,
@@ -83,14 +72,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     setPrimaryColor,
   }
   const appConfigValue: AppConfigContextValue = {
-    projectDiscovery: {
-      config: projectConfig.discovery,
-      setConfig: appConfigActions.setProjectDiscoveryConfig,
-    },
-    git: {
-      config: projectConfig.git,
-      setConfig: appConfigActions.setGitConfig,
-    },
     modelProvider: {
       providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
       openRouter: runtimeConfig.openRouter,

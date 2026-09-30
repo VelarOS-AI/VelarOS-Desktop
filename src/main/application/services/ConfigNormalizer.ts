@@ -14,7 +14,6 @@ import { modelCatalog } from '@velaros-ai/model/catalog'
 import {
   DefaultBrowserConfig,
   DefaultChatConfig,
-  DefaultProjectConfig,
   DefaultSystemConfig,
 } from '@shared/constants/config'
 import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
@@ -23,10 +22,8 @@ import {
   collectPersistedDynamicProviderIds,
   normalizeAdvancedRuntimeConfig,
   normalizeBrowserConfig,
-  normalizeMcpServerConfigs,
   normalizeMemoryConfig,
   normalizeOpenRouterConfig,
-  normalizeProjectConfig,
   preservePersistedDynamicProviderRuntimeConfig,
 } from '../../domain/rules/ConfigNormalizeConfig'
 import type {
@@ -55,7 +52,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     return {
       chat: this.defaultChatConfig,
       system: this.defaultSystemConfig,
-      project: DefaultProjectConfig,
       browser: DefaultBrowserConfig,
     }
   }
@@ -65,10 +61,9 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     const persistedDynamicProviderIds = collectPersistedDynamicProviderIds(input.system)
     const chat = this.normalizeChatConfig(input.chat)
     const system = this.normalizeSystemConfig(input.system, chat, persistedDynamicProviderIds)
-    const project = normalizeProjectConfig(input.project)
     const browser = normalizeBrowserConfig(input.browser)
 
-    return { chat, system, project, browser }
+    return { chat, system, browser }
   }
 
   /** 构造默认聊天配置，并解析 provider 默认模型/baseURL/API Key。 */
@@ -155,7 +150,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       auxiliaryModels: this.normalizeAuxiliaryModelConfigs(input?.auxiliaryModels),
       memory: normalizeMemoryConfig(input?.memory),
       advancedRuntime: normalizeAdvancedRuntimeConfig(input?.advancedRuntime),
-      mcpServers: normalizeMcpServerConfigs(input?.mcpServers),
     }
   }
 

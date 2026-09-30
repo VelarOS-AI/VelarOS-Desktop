@@ -1,33 +1,16 @@
-import type { DesktopBrowserConfig, DesktopProjectConfig, SystemConfig } from '@velaros/ipc'
+import type { DesktopBrowserConfig, SystemConfig } from '@velaros/ipc'
 
-import {
-  isArray,
-  isBlank,
-  isBoolean,
-  isFiniteNumber,
-  isPlainObject,
-  isPresent,
-  isString,
-  toNullable,
-} from '@velaros-ai/core'
+import { isBlank, isBoolean, isPresent, toNullable } from '@velaros-ai/core'
 import { type AgentProviderRuntimeConfig, type ChatProviderId } from '@velaros-ai/model'
 import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
 
-import {
-  DefaultBrowserConfig,
-  DefaultProjectConfig,
-  DefaultSystemConfig,
-} from '@shared/constants/config'
+import { DefaultBrowserConfig, DefaultSystemConfig } from '@shared/constants/config'
 
 import type {
   PersistedAdvancedRuntimeConfigInput,
   PersistedBrowserConfigInput,
-  PersistedGitConfigInput,
-  PersistedMcpServersConfigInput,
   PersistedMemoryConfigInput,
   PersistedOpenRouterRoutingConfigInput,
-  PersistedProjectConfigInput,
-  PersistedProjectDiscoveryConfigInput,
   PersistedProviderRuntimeConfigInput,
   PersistedSystemConfigInput,
 } from '../types/ConfigTypes'
@@ -50,67 +33,6 @@ export function collectPersistedDynamicProviderIds(
   return ids
 }
 
-export function normalizeProjectConfig(input: PersistedProjectConfigInput): DesktopProjectConfig {
-  return {
-    discovery: normalizeProjectDiscoveryConfig(input?.discovery),
-    git: normalizeGitConfig(input?.git),
-  }
-}
-
-/**
- * 归一化外部 MCP 服务器声明。
- *
- * 逐条防御：名称或命令任一为空即丢弃（无法连接）；名称需唯一（工具名前缀与 provider id
- * 唯一）；持久化 schema 已补齐各字段默认值，此处只做过滤与去重。
- */
-export function normalizeMcpServerConfigs(
-  input?: PersistedMcpServersConfigInput
-): SystemConfig['mcpServers'] {
-  if (!isArray(input)) return []
-
-  const seen = new Set<string>()
-  const result: SystemConfig['mcpServers'] = []
-  for (const entry of input) {
-    const name = entry?.name?.trim() ?? ''
-    const command = entry?.command?.trim() ?? ''
-    if (isBlank(name) || isBlank(command) || seen.has(name)) continue
-    seen.add(name)
-    result.push({
-      name,
-      command,
-      args: (entry?.args ?? []).filter(isString),
-      env: normalizeStringRecord(entry?.env),
-      cwd: entry?.cwd?.trim() || null,
-      enabled: isBoolean(entry?.enabled) ? entry.enabled : true,
-      autoApprove: normalizeMcpAutoApprove(entry?.autoApprove),
-    })
-  }
-  return result
-}
-
-function normalizeMcpAutoApprove(input: unknown): boolean | string[] {
-  if (isBoolean(input)) return input
-  if (isArray(input))
-    return [
-      ...new Set(
-        input
-          .filter(isString)
-          .map((name) => name.trim())
-          .filter((name) => !isBlank(name))
-      ),
-    ]
-  return false
-}
-
-function normalizeStringRecord(input: unknown): Record<string, string> {
-  if (!isPlainObject(input)) return {}
-  const result: Record<string, string> = {}
-  for (const [key, value] of Object.entries(input)) {
-    if (isString(value)) result[key] = value
-  }
-  return result
-}
-
 /** 未注册动态 provider 的持久化运行配置：字段原样透传，仅补类型层缺省。 */
 export function preservePersistedDynamicProviderRuntimeConfig(
   input: PersistedProviderRuntimeConfigInput
@@ -125,25 +47,6 @@ export function preservePersistedDynamicProviderRuntimeConfig(
     providerScript: toNullable(
       input.providerScript as AgentProviderRuntimeConfig['providerScript']
     ),
-  }
-}
-
-/** 归一化项目发现配置。 */
-function normalizeProjectDiscoveryConfig(
-  input: PersistedProjectDiscoveryConfigInput
-): DesktopProjectConfig['discovery'] {
-  return {
-    scanRoots: normalizeStringList(input?.scanRoots),
-    maxDepth: normalizeProjectDiscoveryMaxDepth(input?.maxDepth),
-    excludeNames: normalizeStringList(input?.excludeNames),
-  }
-}
-
-/** 归一化 Git 全局配置。 */
-function normalizeGitConfig(input: PersistedGitConfigInput): DesktopProjectConfig['git'] {
-  return {
-    githubToken: input?.githubToken?.trim() || DefaultProjectConfig.git.githubToken,
-    privateKeyPath: input?.privateKeyPath?.trim() || DefaultProjectConfig.git.privateKeyPath,
   }
 }
 
@@ -189,7 +92,6 @@ export function normalizeAdvancedRuntimeConfig(
     : DefaultSystemConfig.advancedRuntime.systemNotificationsEnabled
 
   return {
-    maxConcurrentSubAgents: resolveMaxConcurrentSubAgents(input?.maxConcurrentSubAgents),
     productAnalyticsEnabled: isBoolean(input?.productAnalyticsEnabled)
       ? input.productAnalyticsEnabled
       : DefaultSystemConfig.advancedRuntime.productAnalyticsEnabled,
@@ -215,12 +117,6 @@ export function normalizeAdvancedRuntimeConfig(
     systemNotificationsPermissionStatus,
     permissionConfirmationMode: resolvePermissionConfirmationMode(input),
   }
-}
-
-/** 子智能体并发上限：整数并夹在 [1,16]，非法值回退默认。 */
-function resolveMaxConcurrentSubAgents(value: unknown): number {
-  if (!isFiniteNumber(value)) return DefaultSystemConfig.advancedRuntime.maxConcurrentSubAgents
-  return Math.min(Math.max(Math.floor(value), 1), 16)
 }
 
 function resolvePermissionConfirmationMode(
@@ -249,16 +145,4 @@ function resolveSystemNotificationPermissionStatus(
     default:
       return DefaultSystemConfig.advancedRuntime.systemNotificationsPermissionStatus
   }
-}
-
-/** 过滤空字符串并去重。 */
-export function normalizeStringList(values?: LooseOptional<string[]>): string[] {
-  return [...new Set((values ?? []).filter((value) => !isBlank(value)))]
-}
-
-/** 限制项目发现深度。 */
-function normalizeProjectDiscoveryMaxDepth(maxDepth?: number): number {
-  if (!isFiniteNumber(maxDepth)) return DefaultProjectConfig.discovery.maxDepth
-
-  return Math.max(0, Math.min(Math.round(maxDepth), 12))
 }
