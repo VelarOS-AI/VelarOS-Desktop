@@ -155,6 +155,27 @@ async function until(check) {
   }
 }
 
+/**
+ * 各用例的替身会话只写自己关心的部分。运行收尾还会读目标、读执行记录里的观察摘要；这里按合同补上空值，
+ * 用例才是在走正常收尾，而不是每次都落进「读不到」的告警分支。
+ */
+function completeFakeHandle(handle) {
+  const session = handle.session
+  session.getGoal ??= async () => null
+  if (Object.hasOwn(session, 'trace')) {
+    const trace = session.trace
+    session.trace = async (...args) => ({
+      executions: [],
+      observation: { registration: null, run: null },
+      agents: [],
+      invocations: [],
+      records: [],
+      ...(await trace.apply(session, args)),
+    })
+  }
+  return handle
+}
+
 async function fixture(t, generate, overrides = {}) {
   const directory = await mkdtemp(join(build, 'case-'))
   const workspace = join(directory, 'project')
@@ -188,6 +209,8 @@ async function fixture(t, generate, overrides = {}) {
     }),
     ...overrides,
   }
+  const open = overrides.open
+  if (open) options.open = async (...args) => completeFakeHandle(await open(...args))
   const runtime = createConversationRuntime(options)
   t.after(async () => {
     await runtime.close()
