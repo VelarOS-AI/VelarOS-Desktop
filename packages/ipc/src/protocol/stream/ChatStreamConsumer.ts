@@ -29,10 +29,6 @@ export class ChatStreamConsumer {
     this.protocol = options.protocol ?? chatStreamProtocol
   }
 
-  get lifecyclePhase(): ChatStreamLifecyclePhase {
-    return this.phase
-  }
-
   get isActive(): boolean {
     return this.phase === 'streaming'
   }
@@ -44,10 +40,6 @@ export class ChatStreamConsumer {
   /** 断线重连后是否还可能恢复本会话的流式界面。 */
   get mayRecoverFromDisconnect(): boolean {
     return !this.wasUserAborted && this.phase !== 'terminal'
-  }
-
-  get latestAppliedSequence(): number {
-    return this.appliedSequence
   }
 
   public activate(): void {

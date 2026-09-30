@@ -10,7 +10,6 @@ import { createConfigNormalizer } from '../../../../src/main/application/service
 import { createConfigService } from '../../../../src/main/application/services/ConfigService'
 import { createConfigStore } from '../../../../src/main/application/state/ConfigStore'
 import type { ConfigStoreShape } from '../../../../src/main/domain/types/ConfigTypes'
-import { DefaultChatConfig } from '../../../../src/shared/constants/config'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
 class MemoryConfigStore {
@@ -108,24 +107,6 @@ void describe('ConfigServiceApi provider-script availability', () => {
       )?.enabled,
       true
     )
-  })
-
-  void test('selects an installed provider script as the persisted chat default', () => {
-    const { store, modelProviders } = createInjectedProviderStore()
-    store.value.chat = structuredClone(DefaultChatConfig)
-    const service = createConfigService(store, modelProviders, {
-      isProviderScriptAvailable: (provider) => provider === InjectedProviderId,
-    })
-
-    service.selectChatProviderDefault(InjectedProviderId)
-
-    assert.deepEqual(store.value.chat, {
-      ...DefaultChatConfig,
-      provider: InjectedProviderId,
-      apiKey: InjectedProviderManifest.defaultApiKey ?? '',
-      baseURL: InjectedProviderManifest.defaultBaseURL,
-      model: InjectedProviderManifest.defaultModel,
-    })
   })
 })
 

@@ -6,7 +6,6 @@ import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId, ModelProviderCollectionApi } from '@velaros-ai/model'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
 import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
 
 import type { ConfigBinding, ConfigStoreShape } from '../../domain/types/ConfigTypes'
@@ -33,7 +32,6 @@ export interface ConfigServiceApi {
     listener: (previous: SystemConfig, next: SystemConfig) => void | Promise<void>
   ): () => void
   refreshProviderScriptAvailability(): void
-  selectChatProviderDefault(provider: ChatProviderId, model?: string): void
   getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue]
   setConfigByKeyPublic(key: string, value: unknown): void
 }
@@ -144,36 +142,6 @@ class ConfigService implements ConfigServiceApi {
     const current = this.configStore.store
     const synchronized = this.applyProviderScriptAvailability(current)
     if (synchronized !== current) this.configStore.writeStore(synchronized)
-  }
-
-  /**
-   * 把刚完成安装并成功注册的 provider-script 设为聊天默认服务商。
-   *
-   * 这属于插件激活事务的一部分，不能留给某一个 renderer 页面补写：否则关闭引导页、
-   * 从设置页安装，或安装完成时页面被切走，都会出现“脚本已安装但聊天仍沿用旧服务商”。
-   */
-  public selectChatProviderDefault(provider: ChatProviderId, model?: string): void {
-    const manifest = this.modelProviders.requireOperationalManifest(provider)
-    if (!isDesktopModelProviderPresetSupported(manifest)) {
-      throw userFacingError('VALIDATION', `不支持的模型 provider：${provider}`, {
-        key: 'errors.model.unsupportedProvider',
-        params: { provider },
-      })
-    }
-    if (manifest.adapterKind === 'provider-script' && !this.isProviderScriptAvailable(provider)) {
-      throw new AppError('UNAVAILABLE', `${manifest.label} provider script 尚未就绪。`)
-    }
-
-    this.chatConfig = {
-      ...this.chatConfig,
-      provider,
-      apiKey: manifest.defaultApiKey ?? '',
-      baseURL: manifest.defaultBaseURL,
-      model: this.modelProviders.resolveModel(
-        provider,
-        model?.trim() || this.modelProviders.requireCatalog(provider).defaultModel
-      ),
-    }
   }
 
   public getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue] {

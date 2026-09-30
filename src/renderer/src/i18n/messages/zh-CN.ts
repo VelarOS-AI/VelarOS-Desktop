@@ -970,7 +970,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     },
     model: {
       auxiliaryUnavailable: '辅助任务尚未配置模型或已关闭。',
-      unsupportedProvider: '当前版本不支持模型供应商 {provider}。',
     },
     storage: {
       payloadUnavailable: '无法读取会话内容，请检查存储位置后重试。',

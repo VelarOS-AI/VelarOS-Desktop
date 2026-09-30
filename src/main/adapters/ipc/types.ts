@@ -24,11 +24,6 @@ export type IpcSyncResultHandler<C extends IpcRequestChannel> = (
 export type IpcResultResponseValue<C extends IpcRequestChannel> =
   IpcResponse<C> extends ResultValue<infer Value> ? Value : never
 
-export interface IpcResultRoute<C extends IpcRequestChannel = IpcRequestChannel> {
-  channel: C
-  handler: IpcResultHandler<C>
-}
-
 export interface IpcSenderEventLike {
   senderFrame?: LooseOptional<IpcSenderFrameLike>
   sender?: LooseOptional<{

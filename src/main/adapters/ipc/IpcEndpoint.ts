@@ -12,7 +12,6 @@ import type {
   IpcRawHandler,
   IpcResultHandler,
   IpcResultResponseValue,
-  IpcResultRoute,
   IpcSyncHandler,
   IpcSyncResultHandler,
 } from './types'
@@ -93,15 +92,6 @@ abstract class IpcEndpoint implements IpcAdapter {
           }) as Promise<IpcResponse<C>>
       )
     )
-  }
-
-  /** 批量注册一组 Result 风格 handler。 */
-  protected handleResultRoutes<const Routes extends readonly IpcResultRoute[]>(
-    routes: Routes
-  ): void {
-    for (const route of routes) {
-      this.handleResult(route.channel, route.handler)
-    }
   }
 
   /**

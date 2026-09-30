@@ -26,7 +26,6 @@ interface RuntimeInspectionOptions {
 
 /** 只读运行状态与等待；隐藏窗口继续，退出登录中断，应用关闭后封闭准入。 */
 export interface RuntimeInspectionApi {
-  isSessionBusy(sessionId: string): Promise<boolean>
   status(request: { sessionId: string }): Promise<ChatHookRuntimeStatus>
   wait(
     request: RuntimeWaitRequest,
@@ -42,14 +41,6 @@ export class RuntimeInspectionService implements RuntimeInspectionApi {
   private closing?: Promise<void>
 
   constructor(private readonly options: RuntimeInspectionOptions) {}
-
-  public isSessionBusy(sessionId: string): Promise<boolean> {
-    return this.run(30_000, async () => {
-      const runtime = this.options.execution.resolve(sessionId)
-      const status = await runtime.status()
-      return isRuntimeStatusBusy(status)
-    })
-  }
 
   public status(request: { sessionId: string }): Promise<ChatHookRuntimeStatus> {
     return this.run(30_000, async (signal) => {

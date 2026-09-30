@@ -50,7 +50,7 @@ interface ChatServiceOptions {
  * ## 职责分组
  * | 分组 | 方法 | 委托 |
  * |------|------|------|
- * | 执行 | `handleSend`, `handleAbort`, `handleProvide*` | `SessionExecutionPort` |
+ * | 执行 | `handleSend`, `handleAbortAndReport`, `handleProvide*` | `SessionExecutionPort` |
  * | 流 | `handleGetStreamSnapshots` | `streamRecoveryStore` |
  */
 class ChatService {
@@ -145,17 +145,7 @@ class ChatService {
   }
 
   /**
-   * 中止指定 workspace context 的活跃执行；未指定 context 时按已知 scope 兜底。
-   * 若存在活跃执行，立即向发起 abort 的窗口推送 aborted/end 流事件，避免 renderer 仅依赖 agent 收尾。
-   */
-  public handleAbort(window: Nullable<BrowserWindow>, payload: ChatAbortRequest): void {
-    void this.handleAbortAndReport(window, payload).catch((error) => {
-      this.log.error('kernel session cancel failed', AppError.from(error))
-    })
-  }
-
-  /**
-   * 同一条中止链路的**等结果**版本：UI 侧不关心（用户已经看到界面停了），headless 驱动关心。
+   * 中止会话的活跃执行并回报有没有停住；界面与 headless 驱动走同一条链路。
    *
    * 判据：`aborted=false` 的含义是「当时根本没有活跃执行」——打错会话、任务早就结束、
    * 或者中止请求晚到了一步。少了这个布尔，hook 的 abort 只能恒回 `requested:true`，调用方

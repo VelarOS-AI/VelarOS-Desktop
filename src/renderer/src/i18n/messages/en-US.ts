@@ -1008,7 +1008,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     },
     model: {
       auxiliaryUnavailable: 'This auxiliary task has no model configured or is turned off.',
-      unsupportedProvider: 'Model provider {provider} is not supported by this version.',
     },
     storage: {
       payloadUnavailable:

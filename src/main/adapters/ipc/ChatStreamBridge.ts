@@ -28,8 +28,6 @@ interface ChatStreamBridgeOptions {
   window: BrowserWindow
   /** 逻辑会话 id，与 snapshot store 键一致。 */
   sourceSessionId: string
-  /** 同一 session 内的 workspace context scope；缺省时使用 session 级 stream。 */
-  sourceWorkspaceContextId?: LooseOptional<string>
 }
 
 /**
