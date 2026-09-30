@@ -29,8 +29,6 @@ interface UseSessionWorkspaceResult {
   isMutating: boolean
   error: Nullable<string>
   refresh: () => Promise<void>
-  addRoot: (path: string, options?: { activate?: boolean }) => Promise<void>
-  pickProjectDirectory: () => Promise<Nullable<string>>
   pickAndAddRoot: () => Promise<Nullable<string>>
   setActiveRoot: (path: string) => Promise<void>
   setSystemWorkspaceActive: () => Promise<void>
@@ -148,46 +146,6 @@ export function useSessionWorkspace(
 
     return addedRootPath
   }, [mutateWorkspaceOverview, sessionId, sessionIdRef])
-
-  const pickProjectDirectory = useCallback(async (): Promise<Nullable<string>> => {
-    const owningSessionId = sessionId
-    setIsMutating(true)
-    setError(null)
-
-    try {
-      const pickedPath = Result.unwrap(await rendererIpc.system.pickDirectory())
-      if (sessionIdRef.current !== owningSessionId) return null
-
-      const normalizedPath = pickedPath?.trim()
-      return normalizedPath ? normalizedPath : null
-    } catch (err) {
-      setError(formatWorkspaceError(err, tLatest.current('workspace.operationFailed')))
-      return null
-    } finally {
-      setIsMutating(false)
-    }
-  }, [sessionId, sessionIdRef, tLatest])
-
-  const addRoot = useCallback(
-    async (path: string, options?: { activate?: boolean }): Promise<void> => {
-      await mutateWorkspaceOverview(async (): Promise<void> => {
-        const owningSessionId = sessionId
-
-        const nextOverview = Result.unwrap(
-          await rendererIpc.project.addProjectRoot(owningSessionId, path, options)
-        )
-
-        if (sessionIdRef.current !== owningSessionId) return
-
-        setViewState({
-          sessionId: owningSessionId,
-          overview: nextOverview,
-          persistedWorkspace: persistSessionWorkspaceOverview(owningSessionId, nextOverview),
-        })
-      })
-    },
-    [mutateWorkspaceOverview, sessionId, sessionIdRef]
-  )
 
   const setActiveRoot = useCallback(
     async (path: string): Promise<void> => {
@@ -329,8 +287,6 @@ export function useSessionWorkspace(
     isMutating,
     error,
     refresh,
-    addRoot,
-    pickProjectDirectory,
     pickAndAddRoot,
     setActiveRoot,
     setSystemWorkspaceActive,

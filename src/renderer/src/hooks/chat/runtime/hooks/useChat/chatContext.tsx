@@ -84,18 +84,12 @@ export interface UseChatReturn {
       deferProjectBinding?: boolean
     }
   ) => Promise<boolean>
-  bindActiveSessionProject: (projectRef: string) => boolean
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
   moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
   setSidebarFolderPinned: (folderId: string, pinned: boolean) => void
   setSidebarFolderMemberPinned: (memberSessionId: string, pinned: boolean) => void
   setSessionGoalMode: (
     enabled: ChatSession['goalMode'],
-    options?: { sessionId?: LooseOptional<string> }
-  ) => void
-  setSessionModel: (
-    model: string,
-    defaultModel: string,
     options?: { sessionId?: LooseOptional<string> }
   ) => void
   setSessionModelSelection: (
@@ -161,13 +155,11 @@ type ChatContextSessionActionSlice = Pick<
   | 'selectOrCreateActiveSessionBrowserWorkspaceContext'
   | 'selectOrCreateActiveSessionSystemWorkspaceContext'
   | 'addWorkspaceToFolder'
-  | 'bindActiveSessionProject'
   | 'reorderSidebarFolders'
   | 'moveSidebarFolderMember'
   | 'setSidebarFolderPinned'
   | 'setSidebarFolderMemberPinned'
   | 'setSessionGoalMode'
-  | 'setSessionModel'
   | 'setSessionModelSelection'
   | 'renameSession'
   | 'archiveSession'

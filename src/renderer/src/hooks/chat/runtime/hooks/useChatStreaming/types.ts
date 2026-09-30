@@ -10,7 +10,6 @@ export interface UseChatStreamingOptions {
 // `sessionId`（裸 source session id），内核侧的 ChatStreamScope 恒等转发层已删。下面凡按
 // 流式 scope 寻址的方法一律用 streamScopeId，避免把两者混用——这正是历史上反复回归的根源。
 export interface UseChatStreamingReturn {
-  streamingRef: { current: boolean }
   prepareSessionStreamStart: (sessionId: string) => void
   interruptActiveStream: (
     summary: string,
@@ -34,5 +33,4 @@ export interface ChatStreamingSessionRegistry {
   markSessionRecoveredStreaming: (streamScopeId: string) => void
   acceptStreamSequence: (streamScopeId: string, sequence?: number) => boolean
   clearPendingStreamState: (streamScopeId: string) => void
-  streamingRef: { current: boolean }
 }

@@ -121,17 +121,6 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
     s.streamSessions.delete(streamScopeId)
   })
 
-  // ref 形状的读写口：`.current` 每次求值都重新解析「当前活跃会话」，因此持有它的调用方不会
-  // 读到切换会话前的陈旧作用域（旧实现持快照值，切会话后写错会话）。
-  const streamingRef: { current: boolean } = {
-    get current() {
-      return isSessionStreaming(getActiveSessionId())
-    },
-    set current(value: boolean) {
-      markSessionStreaming(getActiveSessionId(), value)
-    },
-  }
-
   return {
     getActiveSessionId,
     isSessionActive,
@@ -142,6 +131,5 @@ export function useChatStreamingSessionRegistry(): ChatStreamingSessionRegistry 
     markSessionRecoveredStreaming,
     acceptStreamSequence,
     clearPendingStreamState,
-    streamingRef,
   }
 }

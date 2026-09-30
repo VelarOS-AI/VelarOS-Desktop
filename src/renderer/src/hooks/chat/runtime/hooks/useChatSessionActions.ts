@@ -109,18 +109,12 @@ export interface UseChatSessionActionsReturn {
       deferProjectBinding?: boolean
     }
   ) => Promise<boolean>
-  bindActiveSessionProject: (projectRef: string) => boolean
   reorderSidebarFolders: (orderedFolderIds: readonly string[]) => void
   moveSidebarFolderMember: (request: SidebarFolderMemberMoveRequest) => void
   setSidebarFolderPinned: (folderId: string, pinned: boolean) => void
   setSidebarFolderMemberPinned: (memberSessionId: string, pinned: boolean) => void
   setSessionGoalMode: (
     enabled: ChatSessionGoalMode,
-    options?: { sessionId?: LooseOptional<string> }
-  ) => void
-  setSessionModel: (
-    model: string,
-    defaultModel: string,
     options?: { sessionId?: LooseOptional<string> }
   ) => void
   setSessionModelSelection: (
@@ -316,27 +310,6 @@ export function useChatSessionActions({
       if (folder.activeMemberSessionId) flushSessionCache(folder.activeMemberSessionId)
     },
     [bumpConversationVersion, flushSessionCache]
-  )
-
-  const bindActiveSessionProject = useCallback(
-    (projectRef: string): boolean => {
-      const normalizedProjectRef = projectRef.trim()
-      if (!normalizedProjectRef) return false
-      const folder = toNullable(getActiveFolder(getChatState()))
-      if (!folder) return false
-
-      persistProjectBindingWorkspace(folder.id, normalizedProjectRef)
-      setChatState((prev) =>
-        selectOrCreateFolderMemberSession(prev, folder.id, {
-          space: WorkspaceSpaceKind.Project,
-          projectRef: normalizedProjectRef,
-          title: resolveWorkspaceBaseTitle(WorkspaceSpaceKind.Project, normalizedProjectRef),
-        })
-      )
-      bumpConversationVersion()
-      return true
-    },
-    [bumpConversationVersion, persistProjectBindingWorkspace, resolveWorkspaceBaseTitle]
   )
 
   const reorderSidebarFolderGroups = useCallback((orderedFolderIds: readonly string[]): void => {
@@ -607,44 +580,6 @@ export function useChatSessionActions({
     []
   )
 
-  const setSessionModel = useCallback(
-    (
-      model: string,
-      defaultModel: string,
-      options?: { sessionId?: LooseOptional<string> }
-    ): void => {
-      const normalizedModel = model.trim()
-      const normalizedDefaultModel = defaultModel.trim()
-      const nextSelectedModel =
-        isBlank(normalizedModel) || normalizedModel === normalizedDefaultModel
-          ? ''
-          : normalizedModel
-
-      setChatState((prev) => {
-        const activeId =
-          toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
-        return {
-          ...prev,
-          sessions: prev.sessions.map((session) => {
-            const shouldUpdateSession =
-              session.id === activeId &&
-              (isPresent(session.selectedProvider) || session.selectedModel !== nextSelectedModel)
-
-            return shouldUpdateSession
-              ? {
-                  ...session,
-                  selectedProvider: null,
-                  selectedModel: nextSelectedModel,
-                  updatedAt: Date.now(),
-                }
-              : session
-          }),
-        }
-      })
-    },
-    []
-  )
-
   const setSessionModelSelection = useCallback(
     (
       provider: ChatProviderId,
@@ -893,13 +828,11 @@ export function useChatSessionActions({
     selectOrCreateActiveSessionBrowserWorkspaceContext,
     selectOrCreateActiveSessionSystemWorkspaceContext,
     addWorkspaceToFolder,
-    bindActiveSessionProject,
     reorderSidebarFolders: reorderSidebarFolderGroups,
     moveSidebarFolderMember: moveSidebarFolderMemberState,
     setSidebarFolderPinned: setSidebarFolderPinnedState,
     setSidebarFolderMemberPinned: setSidebarFolderMemberPinnedState,
     setSessionGoalMode,
-    setSessionModel,
     setSessionModelSelection,
     renameSession,
     deletingSessionId,

@@ -69,10 +69,9 @@ export function useChatStreaming({ locale }: UseChatStreamingOptions): UseChatSt
     replayPendingLog: applicators.flushSessionCache,
   })
 
-  const { markSessionStreaming, isSessionStreaming, streamingRef } = registry
+  const { markSessionStreaming, isSessionStreaming } = registry
 
   return {
-    streamingRef,
     prepareSessionStreamStart: lifecycle.prepareSessionStreamStart,
     interruptActiveStream: lifecycle.interruptActiveStream,
     discardSessionStreamState: lifecycle.discardSessionStreamState,
