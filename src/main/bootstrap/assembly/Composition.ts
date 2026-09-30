@@ -57,7 +57,7 @@ class MainComposition {
   public createServiceBundle(): ServiceBundle {
     const deploymentConfiguration = this.deploymentConfiguration
 
-    const { configService } = assembleConfiguration(
+    const configService = assembleConfiguration(
       this.modelRuntime.providerCollection,
       this.modelRuntime.providerScriptRegistry,
       this.modelRuntime.localModelEnvironment.variables

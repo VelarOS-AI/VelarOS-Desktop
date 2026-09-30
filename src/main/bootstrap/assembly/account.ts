@@ -1,6 +1,5 @@
 import { join } from 'node:path'
 
-import type { CloudAccountSnapshot } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 
@@ -81,7 +80,6 @@ export function assembleAccount(deps: {
     secureStorage: createFileSecureStorage(join(sharedAccountRoot, 'credential-storage.key')),
   })
   let officialMemberAccess = false
-  let currentCloudAccountSnapshot: Nullable<CloudAccountSnapshot> = null
   const productAnalyticsConsent = assembleProductAnalyticsConsent(configService, {
     recordConsent: (decision, signal) =>
       cloudAccountService.recordProductAnalyticsConsent(decision, signal),
@@ -100,7 +98,6 @@ export function assembleAccount(deps: {
       BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()) &&
       powerMonitor.getSystemIdleTime() < 5 * 60,
     onAccountSnapshot: (snapshot) => {
-      currentCloudAccountSnapshot = snapshot
       officialMemberAccess =
         snapshot?.account.membershipLevel === 'ultra' || !!snapshot?.account.administrator
       if (snapshot) typedIpc.renderer.broadcast(IpcChannel.Account_SnapshotChanged, snapshot)
@@ -136,6 +133,5 @@ export function assembleAccount(deps: {
     cloudAccountService,
     productAnalyticsConsent,
     hasOfficialMemberAccess: () => officialMemberAccess,
-    getCurrentCloudAccountSnapshot: () => currentCloudAccountSnapshot,
   }
 }

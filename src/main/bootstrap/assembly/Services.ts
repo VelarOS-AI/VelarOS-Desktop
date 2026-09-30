@@ -19,8 +19,7 @@ export function assembleConfiguration(
     normalizer: createConfigNormalizer(providers, variables),
     isWritable: () => dataRootSchemaGuard.isWritable(),
   })
-  const configService = createConfigService(configStore, providers, {
+  return createConfigService(configStore, providers, {
     isProviderScriptAvailable: (provider) => scripts.supportsProvider(provider),
   })
-  return { configStore, configService }
 }
