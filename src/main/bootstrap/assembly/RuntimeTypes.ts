@@ -1,11 +1,7 @@
-import type { AgentModelResolverApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
-
 import type { VelarHookGuideRelayApi } from '@main/adapters/hooks/VelarHookGuideRelay'
-import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import type { WorkspaceRootServiceApi } from '@main/application/services/WorkspaceRootService'
 
 import type { HookBridgeApi } from '../../adapters/hooks/HookBridge'
-import type { VelarHookCommandGatewayApi } from '../../adapters/hooks/VelarHookCommandGateway'
 import type { VelarHookHttpServerApi } from '../../adapters/hooks/VelarHookHttpServer'
 import type { HookTaskDeliveryApi } from '../../adapters/hooks/VelarHookTaskDeliveryRegistry'
 import type { WindowManager } from '../../adapters/windows/WindowManager'
@@ -25,7 +21,6 @@ import type { ModelService } from '../../application/services/ModelService'
 import type { ProjectFileBrowserApi } from '../../application/services/ProjectFileBrowser'
 import type { ProjectGitStatusReaderApi } from '../../application/services/ProjectGitStatusReader'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
-import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
 import type { SessionSearchServiceApi } from '../../application/services/SessionSearchService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFolderRegistryStore'
@@ -36,7 +31,6 @@ import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecov
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
-  sessionInspection: SessionInspectionApi
   runtimeInspection: RuntimeInspectionApi
   assistanceService: AssistanceServiceApi
   historyService: HistoryServiceApi
@@ -64,20 +58,13 @@ interface ServiceBundle {
   desktopUpdateService: DesktopUpdateServiceApi
   /** 配置读写与运行时配置快照。 */
   configService: ConfigServiceApi
-  /** 进程唯一 Provider Script 传输注册表。 */
-  providerScriptRegistry: ProviderScriptRegistryPort
   /** 聊天入口服务，负责把 renderer 请求交给执行协调器。 */
   chatService: ChatService
   /** 主聊天运行由应用生命周期独立管理。 */
   conversationRuntime: ConversationRuntimeApi
-  /** 产品共享模型解析服务。 */
-  modelResolver: AgentModelResolverApi
   /** Velar Hooks 事件总线，供内部 UI 与脚本观察执行链路。 */
   hookBridge: HookBridgeApi
   hookTaskDelivery: HookTaskDeliveryApi
-  velarHookRuntime: VelarHookRuntimeApi
-  /** Velar Hooks 命令网关，所有外部指令都回到正式 chat 入口。 */
-  velarHookCommandGateway: VelarHookCommandGatewayApi
   /** 本机 loopback 调试/联动入口。 */
   velarHookHttpServer: VelarHookHttpServerApi
   /** 动态引导气泡的应答中继（guide_op wait_result 的挂起点）。 */

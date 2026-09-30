@@ -171,7 +171,7 @@ class MainComposition {
         windows: { show: showBackgroundBrowserPreview, close: closeBrowserPreviewWindow },
       })
     // Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
-    const { velarHookCommandGateway, velarHookHttpServer } = assembleHooks({
+    const velarHookHttpServer = assembleHooks({
       execution: conversationRuntime,
       hookBridge,
       hookTaskDelivery,
@@ -189,7 +189,6 @@ class MainComposition {
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
       assistanceService,
-      sessionInspection,
       runtimeInspection,
       historyService,
       chatStateStore,
@@ -207,12 +206,9 @@ class MainComposition {
       productAnalyticsConsent: account.productAnalyticsConsent,
       desktopUpdateService: assembleUpdates(account.cloudAccountService),
       configService,
-      providerScriptRegistry: this.modelRuntime.providerScriptRegistry,
       chatService,
-      velarHookRuntime,
       hookBridge,
       hookTaskDelivery,
-      velarHookCommandGateway,
       velarHookHttpServer,
       velarHookGuideRelay,
       attachmentService: new AttachmentService(),
@@ -227,7 +223,6 @@ class MainComposition {
       }),
       // 应用独立持有主聊天运行与关闭回执。
       conversationRuntime,
-      modelResolver: this.modelRuntime.agentModelResolver,
     }
   }
 }

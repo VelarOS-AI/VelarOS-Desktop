@@ -67,10 +67,9 @@ export function assembleHooks(deps: {
     browserPreview: deps.browserPreview,
     resolveHookTargetWindow: getVelarHookTargetWindow,
   })
-  const velarHookHttpServer = assembleHookTransport({
+  return assembleHookTransport({
     runtime: deps.velarHookRuntime,
     executeCommand: (command) => velarHookCommandGateway.execute(command),
     resolveSessionId: (sessionId) => deps.sessionInspection.resolveHookMemberSessionId(sessionId),
   })
-  return { velarHookCommandGateway, velarHookHttpServer }
 }
