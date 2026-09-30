@@ -18,7 +18,6 @@ interface WorkspaceSessionAddButtonProps {
   iconOnly?: boolean
   label: string
   onClick: () => void
-  onMouseEnter?: () => void
 }
 
 export function WorkspaceSessionAddButton({
@@ -26,7 +25,6 @@ export function WorkspaceSessionAddButton({
   iconOnly = false,
   label,
   onClick,
-  onMouseEnter,
 }: WorkspaceSessionAddButtonProps): ReactElement {
   if (iconOnly)
     return (
@@ -35,7 +33,6 @@ export function WorkspaceSessionAddButton({
         size="icon-sm"
         className={getTopBarControlActionButtonClassName(cx('addButton'))}
         disabled={disabled}
-        onMouseEnter={onMouseEnter}
         onClick={onClick}
       >
         <PlusIcon size={12} weight="bold" />

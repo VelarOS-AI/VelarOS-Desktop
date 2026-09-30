@@ -28,7 +28,6 @@ interface WorkerThreadThreadBodyProps {
   onOpenBrowserLink?: (url: string) => void | Promise<void>
   onOpenFileChange?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
   onReviewFileChanges?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
-  fillHeight?: boolean
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 }
 
@@ -41,7 +40,6 @@ export function WorkerThreadThreadBody({
   onOpenBrowserLink,
   onOpenFileChange,
   onReviewFileChanges,
-  fillHeight = false,
   t,
 }: WorkerThreadThreadBodyProps): ReactElement {
   const threadMessages = useMemo(() => {
@@ -56,12 +54,10 @@ export function WorkerThreadThreadBody({
       <div
         className={cx(
           'workerThreadNestedChat',
-          shouldScrollThreadBody && 'workerThreadNestedChatScrollable',
-          fillHeight && 'workerThreadNestedChatFillHeight'
+          shouldScrollThreadBody && 'workerThreadNestedChatScrollable'
         )}
       >
         <ChatTranscript
-          className={cx(fillHeight && 'workerThreadNestedChatTranscriptFillHeight')}
           messages={threadMessages}
           sessionId={`${sessionId}:${thread.threadId}`}
           showToolDetails

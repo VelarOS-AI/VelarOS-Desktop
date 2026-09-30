@@ -1,5 +1,5 @@
 /**
- * 域：**浏览器空间的会话页外壳**（主区 = 浏览器舞台或全宽聊天，侧区 = 调试面板 / 覆盖面 / 联动聊天）。
+ * 域：**浏览器空间的会话页外壳**（主区 = 浏览器舞台或全宽聊天，侧区 = 调试面板 / 联动聊天）。
  *
  * 组合树：
  *   ChatBrowserStageSurface
@@ -10,8 +10,8 @@
  *   └─ 聊天窗口网格
  *
  * ## 侧区是一条**优先级链**，不是并列开关（改顺序会改产品行为）
- *   `debugPane`（调试档独占） > 覆盖面 + 联动聊天的组合 > 只有覆盖面 > 只有联动聊天 > 空。
- *   `sidePane` / `sidePaneClassName` / `resolvedSidePaneStyle` 三条链**必须同序**：三者错位的表现是
+ *   `debugPane`（调试档独占） > 联动聊天 > 空。
+ *   `sidePane` / `sidePaneClassName` / `sidePaneStyle` 三条链**必须同序**：三者错位的表现是
  *   「面板画对了但宽度/圆角是另一档的」。加新侧区时三处一起加，别只加渲染。
  *
  * ## 其他不变量
@@ -23,7 +23,6 @@
  */
 
 import {
-  type CSSProperties,
   lazy,
   type ReactElement,
   type ReactNode,
@@ -33,10 +32,9 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { ChatCircleIcon, SidebarSimpleIcon } from '@phosphor-icons/react'
+import { ChatCircleIcon } from '@phosphor-icons/react'
 
-import { isNotNull, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/core'
-import { StyleUtils } from '@velaros-ai/ui'
+import { isNotNull, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import {
@@ -57,8 +55,6 @@ import type { useChatPageChromeState } from './hooks/useChatPageChromeState'
 
 import chatWindowStyles from '@/styles/components/chat/ChatWindow.module.css'
 import workspaceStageStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
-
-const cx = StyleUtils.bindCx(chatWindowStyles)
 
 const LazyBrowserHeaderControls = lazy(async () =>
   import('./chrome/BrowserHeaderControls').then((module) => ({
@@ -102,16 +98,12 @@ export interface ChatBrowserStageSurfaceProps {
   initialBrowserSideChatOpen?: boolean
   sideChatNavigatorAvailable?: boolean
   isWorkspaceMutating: boolean
-  overlay?: ReactNode
   sessionId: string
   stageToolbarSlot?: ReactNode
   onCurrentBrowserUrlChange?: (url: Nullable<string>) => void
   onOpenBrowserHome?: () => void
   onRequestedBrowserWorkspacePathConsumed?: () => void
   requestedBrowserWorkspacePath?: LooseOptional<string>
-  sidePaneOverride?: ReactNode
-  sidePaneOverrideClassName?: string
-  sidePaneOverrideStyle?: CSSProperties
 }
 
 export function ChatBrowserStageSurface({
@@ -123,16 +115,12 @@ export function ChatBrowserStageSurface({
   initialBrowserSideChatOpen = true,
   sideChatNavigatorAvailable = true,
   isWorkspaceMutating,
-  overlay,
   sessionId,
   stageToolbarSlot,
   onCurrentBrowserUrlChange,
   onOpenBrowserHome,
   onRequestedBrowserWorkspacePathConsumed,
   requestedBrowserWorkspacePath = null,
-  sidePaneOverride,
-  sidePaneOverrideClassName,
-  sidePaneOverrideStyle,
 }: ChatBrowserStageSurfaceProps): ReactElement {
   const { t } = useI18n()
   const { isBrowserLayoutActive } = browserSurface
@@ -141,7 +129,6 @@ export function ChatBrowserStageSurface({
   const [userScriptsWindow, setUserScriptsWindow] = useState<Nullable<number>>(null)
   const [browserMainPaneOpen, setBrowserMainPaneOpen] = useState(true)
   const [browserSideChatOpen, setBrowserSideChatOpen] = useState(initialBrowserSideChatOpen)
-  const [browserSidePaneOverrideOpen, setBrowserSidePaneOverrideOpen] = useState(true)
   const [topBarControlsHost, setTopBarControlsHost] = useState<Nullable<HTMLElement>>(null)
   // 浏览器舞台复用通用侧边聊天宽度机制（钳制 / 拖拽 / CSS 变量）。
   const sideChat = useStageSideChatWidth(isBrowserLayoutActive)
@@ -155,12 +142,8 @@ export function ChatBrowserStageSurface({
     hasDebugPane: !!debugPane,
     isBrowserLayoutActive: isBrowserLayoutActive && browserMainPaneOpen,
   })
-  const hasBrowserSidePaneOverride = !!sidePaneOverride
-  const showBrowserSidePaneOverride =
-    browserMainPaneOpen && hasBrowserSidePaneOverride && browserSidePaneOverrideOpen
   const showBrowserSidePane = layout.showBrowserSidePane && browserSideChatOpen
-  const shouldFitBrowserViewportWidth =
-    !debugPane && (showBrowserSidePaneOverride || showBrowserSidePane)
+  const shouldFitBrowserViewportWidth = !debugPane && showBrowserSidePane
 
   useEffect(() => {
     onCurrentBrowserUrlChange?.(
@@ -176,21 +159,9 @@ export function ChatBrowserStageSurface({
     setBrowserSideChatOpen((current) => !current)
   }, [])
 
-  const toggleBrowserSidePaneOverride = useCallback((): void => {
-    if (!hasBrowserSidePaneOverride) return
-
-    setBrowserSidePaneOverrideOpen((current) => !current)
-  }, [hasBrowserSidePaneOverride])
-
   useEffect(() => {
     setTopBarControlsHost(document.getElementById(ChatWorkspaceStageTopBarControlsId))
   }, [])
-
-  useEffect(() => {
-    if (!hasBrowserSidePaneOverride) return
-
-    setBrowserSidePaneOverrideOpen(true)
-  }, [hasBrowserSidePaneOverride])
 
   useEffect(() => {
     setBrowserMainPaneOpen(true)
@@ -221,18 +192,6 @@ export function ChatBrowserStageSurface({
         onClick={() => setBrowserMainPaneOpen((open) => !open)}
       >
         <ChromeBrowserIcon size={18} />
-      </IconButton>
-      <IconButton
-        variant="ghost"
-        size="icon-sm"
-        className={workspaceStageStyles.workspaceStageControlButton}
-        title={showBrowserSidePaneOverride ? t('browser.hideSidePane') : t('browser.showSidePane')}
-        label={showBrowserSidePaneOverride ? t('browser.hideSidePane') : t('browser.showSidePane')}
-        disabled={!hasBrowserSidePaneOverride}
-        data-active={showBrowserSidePaneOverride}
-        onClick={toggleBrowserSidePaneOverride}
-      >
-        <SidebarSimpleIcon size={18} />
       </IconButton>
       <IconButton
         variant="ghost"
@@ -308,46 +267,13 @@ export function ChatBrowserStageSurface({
       />
     </Suspense>
   ))
-  const browserSidePaneOverride = optionalWhenLazy(showBrowserSidePaneOverride, () => (
-    <div
-      className={StyleUtils.cx(cx('browserSidePaneOverrideSlot'), sidePaneOverrideClassName)}
-      style={sidePaneOverrideStyle}
-    >
-      {sidePaneOverride}
-    </div>
-  ))
-  const browserCompositeSidePane = optionalWhenLazy(
-    showBrowserSidePaneOverride && browserSidePaneContent,
-    () => (
-      <>
-        {browserSidePaneOverride}
-        <div className={chatWindowStyles.stageResizableSidePane}>{browserSidePaneContent}</div>
-      </>
-    )
-  )
 
-  const sidePane =
-    debugPane ??
-    browserCompositeSidePane ??
-    (showBrowserSidePaneOverride ? sidePaneOverride : null) ??
-    browserSidePaneContent
-  const sidePaneClassName = debugPane
-    ? layout.sidePaneClassName
-    : browserCompositeSidePane
-      ? chatWindowStyles.browserCompositeSidePaneSlot
-      : showBrowserSidePaneOverride
-        ? sidePaneOverrideClassName
-        : browserSidePaneContent
-          ? chatWindowStyles.stageResizableSidePane
-          : layout.sidePaneClassName
-  const sidePaneStyle = optionalWhenLazy(!debugPane, () =>
-    optionalWhen(showBrowserSidePaneOverride, sidePaneOverrideStyle)
-  )
-  const resolvedSidePaneStyle =
-    !debugPane &&
-    (browserCompositeSidePane || (!showBrowserSidePaneOverride && browserSidePaneContent))
-      ? sideChat.style
-      : sidePaneStyle
+  const sidePane = debugPane ?? browserSidePaneContent
+  const sidePaneClassName =
+    !debugPane && browserSidePaneContent
+      ? chatWindowStyles.stageResizableSidePane
+      : layout.sidePaneClassName
+  const sidePaneStyle = !debugPane && browserSidePaneContent ? sideChat.style : undefined
 
   const browserChatPopout = optionalWhenLazy(layout.browserPopoutOpen, () => (
     <Suspense fallback={null}>
@@ -366,8 +292,7 @@ export function ChatBrowserStageSurface({
         mainPane={mainPane}
         sidePane={sidePane}
         sidePaneClassName={sidePaneClassName}
-        sidePaneStyle={resolvedSidePaneStyle}
-        overlay={overlay}
+        sidePaneStyle={sidePaneStyle}
       />
       {isBrowserLayoutActive && topBarControlsHost
         ? createPortal(topBarControls, topBarControlsHost)

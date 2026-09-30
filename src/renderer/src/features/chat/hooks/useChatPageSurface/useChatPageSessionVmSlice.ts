@@ -23,7 +23,6 @@ export interface UseChatPageSessionVmSliceParams {
   chat: UseChatPageChatContextSliceResult
   workspaceBrowser: UseChatPageWorkspaceSliceResult
   onBrowserLayoutActiveChange?: (active: boolean) => void
-  composerPlaceholder?: string
 }
 
 export interface UseChatPageSessionVmSliceResult {
@@ -36,7 +35,6 @@ export function useChatPageSessionVmSlice({
   chat,
   workspaceBrowser,
   onBrowserLayoutActiveChange,
-  composerPlaceholder,
 }: UseChatPageSessionVmSliceParams): UseChatPageSessionVmSliceResult {
   const { workspaceOverview } = workspaceBrowser
   const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(
@@ -55,7 +53,7 @@ export function useChatPageSessionVmSlice({
     isStreaming: chat.chatRuntime.isStreaming,
     locale: chat.i18n.locale,
     messages: chat.chatRuntime.messages,
-    placeholder: composerPlaceholder ?? chat.i18n.t('chat.placeholder'),
+    placeholder: chat.i18n.t('chat.placeholder'),
     providerRuntimeConfigs: chat.system.providerRuntimeConfigs,
     queuedMessages: chat.chatRuntime.queuedMessages,
     runtime: chat.chatRuntime.runtime,

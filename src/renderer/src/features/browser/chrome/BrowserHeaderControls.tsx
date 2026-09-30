@@ -63,7 +63,6 @@ interface BrowserHeaderControlsProps {
   onOpenArtifactsWindow?: () => void
   onOpenUserScriptsWindow?: () => void
   persistentAction?: ReactNode
-  collapsibleActions?: ReactNode
 }
 
 function BrowserHeaderControlsInner({
@@ -76,7 +75,6 @@ function BrowserHeaderControlsInner({
   onOpenArtifactsWindow,
   onOpenUserScriptsWindow,
   persistentAction,
-  collapsibleActions: additionalCollapsibleActions,
 }: BrowserHeaderControlsProps): ReactElement {
   const { t } = useI18n()
   const {
@@ -488,7 +486,6 @@ function BrowserHeaderControlsInner({
               >
                 <CameraIcon className={styles.chromeIcon} />
               </IconButton>
-              {additionalCollapsibleActions}
             </div>
           </PopoverContent>
         </Popover>

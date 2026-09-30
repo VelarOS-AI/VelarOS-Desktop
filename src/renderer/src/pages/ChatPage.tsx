@@ -50,7 +50,6 @@ const log = Log.tag('chat-page')
 interface ChatPageProps {
   conversationRefreshKey: number
   browserStartPageActive?: boolean
-  composerPlaceholder?: string
   onOpenSettingsLocation?: (tab: 'model', focus: 'provider') => void
   onBrowserLayoutActiveChange?: (active: boolean) => void
   onCloseBrowserStartPage?: () => void
@@ -62,7 +61,6 @@ interface ChatPageProps {
 function ChatPage({
   conversationRefreshKey,
   browserStartPageActive = false,
-  composerPlaceholder,
   onOpenSettingsLocation,
   onBrowserLayoutActiveChange,
   onCloseBrowserStartPage,
@@ -76,7 +74,6 @@ function ChatPage({
       onBrowserLayoutActiveChange,
       debugOpen,
       onDebugOpenChange,
-      composerPlaceholder,
     })
   const {
     context: browserContext,

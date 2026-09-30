@@ -69,7 +69,6 @@ interface UseChatPageSurfaceParams {
   onBrowserLayoutActiveChange?: (active: boolean) => void
   debugOpen?: boolean
   onDebugOpenChange?: (open: boolean) => void
-  composerPlaceholder?: string
 }
 
 export function useChatPageSurface({
@@ -77,7 +76,6 @@ export function useChatPageSurface({
   onBrowserLayoutActiveChange,
   debugOpen = false,
   onDebugOpenChange,
-  composerPlaceholder,
 }: UseChatPageSurfaceParams): UseChatPageSurfaceResult {
   const chatContext = useChatPageChatContextSlice({ onOpenSettingsLocation })
   // PERF GUARD: 默认 Chat 路由只能用轻量 workspace slice。不要换回
@@ -91,7 +89,6 @@ export function useChatPageSurface({
     chat: chatContext,
     workspaceBrowser,
     onBrowserLayoutActiveChange,
-    composerPlaceholder,
   })
 
   return {

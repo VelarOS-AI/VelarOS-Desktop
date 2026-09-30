@@ -10,7 +10,6 @@ interface ChatWindowProps {
   sidePane?: ReactNode
   sidePaneClassName?: string
   sidePaneStyle?: CSSProperties
-  overlay?: ReactNode
 }
 
 export function ChatWindow({
@@ -19,7 +18,6 @@ export function ChatWindow({
   sidePane,
   sidePaneClassName,
   sidePaneStyle,
-  overlay,
 }: ChatWindowProps): ReactElement {
   const { t } = useI18n()
   const sidePaneClass = sidePaneClassName
@@ -33,10 +31,7 @@ export function ChatWindow({
       aria-label={t('chat.workspaceAriaLabel')}
     >
       <div className={styles.layout}>
-        <div className={styles.mainPaneSlot}>
-          {mainPane}
-          {overlay}
-        </div>
+        <div className={styles.mainPaneSlot}>{mainPane}</div>
         {sidePane && (
           <aside className={sidePaneClass} style={sidePaneStyle}>
             {sidePane}

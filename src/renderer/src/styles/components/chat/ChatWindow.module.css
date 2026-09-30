@@ -25,20 +25,6 @@
   max-width: min(45rem, 56vw);
 }
 
-.browserCompositeSidePaneSlot {
-  @apply flex min-h-0 shrink-0 overflow-visible bg-card;
-  width: auto;
-  max-width: min(78rem, 76vw);
-}
-
-.browserCompositeSidePaneSlot .stageResizableSidePane {
-  @apply shrink-0;
-}
-
-.browserSidePaneOverrideSlot {
-  @apply flex min-h-0 min-w-0 shrink-0 overflow-hidden;
-}
-
 .stageSideChatResizeHandle {
   @apply absolute bottom-0 top-0 z-30 flex w-2 cursor-col-resize items-stretch justify-center;
   left: -0.25rem;
@@ -324,15 +310,6 @@
   @apply min-h-0 overflow-y-auto overflow-x-hidden pr-1;
   max-height: 17rem;
   overscroll-behavior: contain;
-}
-
-.workerThreadNestedChatFillHeight {
-  @apply flex-1;
-  max-height: none;
-}
-
-.workerThreadNestedChatTranscriptFillHeight {
-  @apply min-h-0 flex-1;
 }
 
 .workerThreadDetailBody .workerThreadNestedChatScrollable {
