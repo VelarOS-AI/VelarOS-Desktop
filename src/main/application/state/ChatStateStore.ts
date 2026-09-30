@@ -640,8 +640,6 @@ export class ChatStateStore implements ChatStateStoreApi {
     return {
       ...manifest.session,
       id: manifest.sessionId,
-      branches: [],
-      headSnapshot: null,
       messages: activeWindow.messages,
       messagePaging: activeWindow.messagePaging,
       workerThreads,

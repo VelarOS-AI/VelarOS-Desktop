@@ -130,6 +130,32 @@ void test('chunked history preserves opaque product fields and pages at injected
   }
 })
 
+void test('a saved manifest drops the branch model and execution graph older versions wrote', async () => {
+  const f = await fixture()
+  try {
+    const input = snapshot(3)
+    input.session = {
+      ...input.session,
+      branches: [],
+      headSnapshot: null,
+      executionGraph: { nodes: [] },
+    }
+    assert.deepEqual(await f.state.saveSession('session', input), { status: 'committed' })
+    const manifest = JSON.parse(
+      await readFile(join(f.pathOf('session'), ChatSessionStateFileName), 'utf8')
+    )
+    const [entry] = await f.state.loadAllSessions()
+    const restored = JSON.parse(entry.data)
+    for (const retired of ['branches', 'headSnapshot', 'executionGraph']) {
+      assert.equal(retired in manifest.session, false, retired)
+      assert.equal(retired in restored, false, retired)
+    }
+    assert.equal(restored.title, 'original')
+  } finally {
+    await f.dispose()
+  }
+})
+
 void test('partial saves preserve the unseen prefix and an empty snapshot never wipes saved history', async () => {
   const f = await fixture()
   try {
