@@ -77,7 +77,6 @@ export interface ShellSidePanelContribution extends ShellContributionBase {
   iconId: Nullable<string>
   /** 图标节点（如 worker 线程的运行中圆点）；缺席时按 iconId 取词表图标。 */
   icon: Nullable<ReactNode>
-  closable: boolean
   render: () => ReactNode
 }
 
@@ -115,7 +114,6 @@ interface ShellSidePanelContributionInput {
   iconId?: string
   icon?: ReactNode
   order?: number
-  closable?: boolean
   when?: ShellContributionWhen
 }
 
@@ -163,7 +161,6 @@ export function defineShellSidePanelContribution(
     label: input.label ?? input.title,
     iconId: toNullable(input.iconId),
     icon: toNullable(input.icon),
-    closable: input.closable ?? true,
     render: input.render,
   }
 }

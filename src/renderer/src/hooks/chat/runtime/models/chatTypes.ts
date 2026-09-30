@@ -173,7 +173,6 @@ interface ChatWorkerThreadWorkspaceTarget {
   kind: 'session' | 'project' | 'browser-site' | 'system'
   rootPath?: LooseOptional<string>
   browserUrl?: LooseOptional<string>
-  browserSessionId?: LooseOptional<string>
 }
 
 export interface ChatMessagePaging {

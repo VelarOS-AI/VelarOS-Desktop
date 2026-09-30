@@ -24,7 +24,6 @@ export interface UseChatConfigReturn {
     options?: { persist?: PersistStrategy }
   ) => Promise<void>
   replaceConfig: (nextConfig: ChatConfig, options?: { persist?: PersistStrategy }) => Promise<void>
-  updateModel: (model: string) => Promise<void>
   refresh: () => Promise<void>
 }
 

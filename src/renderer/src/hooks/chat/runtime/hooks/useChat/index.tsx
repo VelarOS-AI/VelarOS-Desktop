@@ -40,7 +40,6 @@ import { rendererIpc } from '@/ipc'
 
 import {
   getActiveFolder,
-  getActiveFolderOrNull,
   getActiveSessionOrNull,
   isFolderMemberArchived,
 } from '../../../state/session/chatSessionState'
@@ -465,20 +464,6 @@ function useChat(): UseChatReturn {
   const queuedSubmissionsBySession = useChatStore((state) => state.queuedSubmissionsBySession)
   const currentSession = useCurrentChatSession()
   const activeFolderId = chat.activeFolderId
-  // 当前 folder 的全部成员会话（=各工作区）。右侧切换器据此列出系统/项目/浏览器多工作区。
-  const activeFolderMembers = useMemo(() => {
-    const folder = getActiveFolderOrNull(chat)
-    if (!folder) return [currentSession]
-    const byId = new Map(chat.sessions.map((session) => [session.id, session]))
-    const members = folder.memberSessionIds
-      .map((memberId) => byId.get(memberId))
-      .filter(
-        (session): session is typeof currentSession =>
-          !!session && !isFolderMemberArchived(folder, session.id)
-      )
-    return isEmpty(members) ? [currentSession] : members
-  }, [chat, currentSession])
-
   const queuedMessages = useMemo(
     () =>
       selectQueuedSubmissionsForSession(queuedSubmissionsBySession, currentSession.id).map(
@@ -492,7 +477,6 @@ function useChat(): UseChatReturn {
     sessions: chat.sessions,
     activeSessionId: activeFolderId,
     currentSession,
-    activeFolderMembers,
     hasConversation: !!getActiveSessionOrNull(chat),
     messages: currentSession.messages,
     queuedMessages,

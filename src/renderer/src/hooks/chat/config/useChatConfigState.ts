@@ -163,15 +163,6 @@ export function useChatConfigState({
     })
   }, [refresh])
 
-  const updateModel = useCallback(
-    async (model: string): Promise<void> => {
-      if (configRef.current.model === model) return
-
-      await updateConfig({ model }, { persist: 'immediate' })
-    },
-    [updateConfig]
-  )
-
   return {
     config,
     isReady,
@@ -181,7 +172,6 @@ export function useChatConfigState({
     saveState,
     updateConfig,
     replaceConfig,
-    updateModel,
     refresh,
   }
 }

@@ -51,7 +51,6 @@ function mapBrowserUserScriptRecord(
         : script.lastRun?.status === 'error'
           ? 'error'
           : 'skipped',
-    lastInjectedAt: optionalWhen(lastRunOnCurrentPage, script.lastRun?.finishedAt),
     lastError: optionalWhen(
       script.lastRun?.status === 'error' || script.lastRun?.status === 'unsupported',
       toOptional(script.lastRun?.error)

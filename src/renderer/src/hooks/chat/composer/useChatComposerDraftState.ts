@@ -41,7 +41,6 @@ interface UseChatComposerDraftStateOptions {
 interface UseChatComposerDraftStateReturn {
   scopeId: string
   addBrowserElementSelection: (selection: BrowserElementSelection) => void
-  appendPrompt: (prompt: string) => void
   clearMessageDraft: () => void
   clearBrowserElementSelections: () => void
   draft: ComposerDraftState
@@ -183,25 +182,6 @@ export function useChatComposerDraftState({
     [defaultGoalMode, scopeId]
   )
 
-  const appendPrompt = useCallback(
-    (prompt: string): void => {
-      setDraft((previous) => {
-        const input = clampChatComposerInput(
-          isBlank(previous.input) ? prompt : `${previous.input.trimEnd()}\n\n${prompt}`
-        ).value
-
-        return {
-          input,
-          files: [],
-          selection: {
-            start: input.length,
-            end: input.length,
-          },
-        }
-      })
-    },
-    [setDraft]
-  )
   const addBrowserElementSelection = useCallback(
     (selection: BrowserElementSelection): void => {
       setDraft((previous) => ({
@@ -366,7 +346,6 @@ export function useChatComposerDraftState({
   return {
     scopeId,
     addBrowserElementSelection,
-    appendPrompt,
     clearMessageDraft,
     clearBrowserElementSelections,
     draft,

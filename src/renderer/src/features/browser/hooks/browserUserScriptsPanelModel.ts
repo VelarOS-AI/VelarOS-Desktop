@@ -20,7 +20,6 @@ interface BrowserUserScriptSummary {
   origin: BrowserUserScriptOrigin
   updatedAt?: number
   injectionStatus?: BrowserUserScriptInjectionStatus
-  lastInjectedAt?: number
   lastError?: string
   matchesCurrentUrl: boolean
 }

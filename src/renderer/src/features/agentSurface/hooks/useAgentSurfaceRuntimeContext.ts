@@ -1,4 +1,4 @@
-import { useAppConfig, useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { useChat } from '@/hooks/chat/runtime/hooks/useChat'
 import { useI18n } from '@/i18n'
@@ -45,7 +45,6 @@ export interface UseAgentSurfaceRuntimeContextResult {
       typeof useAppConfig
     >['modelProvider']['providerRuntimeConfigs']
   }
-  rendererPrefs: Pick<ReturnType<typeof useRendererPreferences>, 'debugFeaturesEnabled'>
   chatRuntime: ChatRuntimePick
   preflight: UseAgentSurfacePreflightResult
   chatConfig: Pick<ReturnType<typeof useChatConfig>, 'config' | 'isSaving'>
@@ -57,7 +56,6 @@ export function useAgentSurfaceRuntimeContext({
 }: UseAgentSurfaceRuntimeContextParams): UseAgentSurfaceRuntimeContextResult {
   const i18n = useI18n()
   const { modelProvider } = useAppConfig()
-  const { debugFeaturesEnabled } = useRendererPreferences()
   const chatRuntime = useChat()
 
   const preflight = useAgentSurfacePreflight({
@@ -76,7 +74,6 @@ export function useAgentSurfaceRuntimeContext({
     system: {
       providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
     },
-    rendererPrefs: { debugFeaturesEnabled },
     chatRuntime,
     preflight,
     chatConfig: { config, isSaving: isModelSaving },
