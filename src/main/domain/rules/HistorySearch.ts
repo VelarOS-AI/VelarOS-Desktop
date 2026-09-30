@@ -122,7 +122,6 @@ export function searchHistorySessions(
             role: message.role,
             timestamp: message.timestamp,
             score: score + titleBoost,
-            matchType: 'keyword' as const,
             snippet: createSearchSnippet(message.text || message.searchableText, query.terms, 180),
           },
         ]
@@ -136,7 +135,6 @@ export function searchHistorySessions(
         role: 'user',
         timestamp: session.updatedAt,
         score: titleBoost,
-        matchType: 'keyword',
         snippet: createSearchSnippet(session.title, query.terms, 180),
       })
     if (!isEmpty(matches)) groups.push({ ...metadata, topScore: matches[0].score, matches })

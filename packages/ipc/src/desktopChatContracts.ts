@@ -9,12 +9,10 @@ import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { VelarHookSendTaskConfig } from './desktopHookContracts'
 import type {
   AppLocale,
-  ChatGenerateSuggestionsRequest as KernelChatGenerateSuggestionsRequest,
-  ChatGenerateSuggestionsResponse as KernelChatGenerateSuggestionsResponse,
-  ChatHookSendTaskEvent as KernelChatHookSendTaskEvent,
-  ChatTranslateThinkingRequest as KernelChatTranslateThinkingRequest,
+  ChatSuggestionItem,
   ExecutionModeId,
   ReasoningLevel,
+  SerializedImageAttachment,
   SerializedMessage,
 } from './protocol'
 
@@ -48,40 +46,48 @@ export interface ChatHookTaskFailureRequest extends ChatHookTaskSubmission {
   error: string
 }
 
-export interface ChatTranslateThinkingRequest extends Omit<
-  KernelChatTranslateThinkingRequest,
-  'provider'
-> {
+export interface ChatTranslateThinkingRequest {
+  sessionId: string
+  messageId: string
+  blockIndex: number
+  text: string
+  locale: AppLocale
   provider?: ChatProviderId
+  model?: string
 }
 
-export interface ChatGenerateSuggestionsRequest extends Omit<
-  KernelChatGenerateSuggestionsRequest,
-  'provider' | 'resourceId' | 'scope' | 'scopeHint' | 'scopeMetadata'
-> {
+export interface ChatGenerateSuggestionsRequest {
+  sessionId: string
+  phase: 'new-session' | 'next-turn'
+  locale: AppLocale
+  /** next-turn only：renderer 已裁剪并序列化的最近对话。 */
+  transcript?: string
+  provider?: ChatProviderId
+  model?: string
   space?: DesktopCapabilityScope
   workspaceRoot?: string
   browserSiteUrl?: string
   workspaceHint?: string
-  provider?: ChatProviderId
 }
 
-export interface ChatGenerateSuggestionsResponse extends Omit<
-  KernelChatGenerateSuggestionsResponse,
-  'sourceCount'
-> {
+export interface ChatGenerateSuggestionsResponse {
+  suggestions: ChatSuggestionItem[]
   memoryCount: number
 }
 
-export interface ChatHookSendTaskEvent extends Omit<
-  KernelChatHookSendTaskEvent,
-  'capabilityContext' | 'config'
-> {
+export interface ChatHookSendTaskEvent {
+  sessionId: string
+  messageId: string
+  message: string
+  timestamp: number
+  /** hook 携带的图片输入（等价 composer 贴图/选图）；renderer 装配进 serialized.imageAttachments。 */
+  imageAttachments?: SerializedImageAttachment[]
   hookSubmission?: ChatHookTaskSubmission
   workspaceRoot?: LooseOptional<string>
   space?: DesktopCapabilityScope
   folderId?: LooseOptional<string>
   browserSiteUrl?: LooseOptional<string>
+  /** 外部 hook 指定的发送配置覆盖（模型/运行模式/思考力度等）；省略则用目标上下文默认。 */
   config?: VelarHookSendTaskConfig
   /**
    * 非空 = 这条 send 是同组另一条会话投来的同伴消息，不是外部驱动派的任务。

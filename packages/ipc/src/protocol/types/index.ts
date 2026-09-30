@@ -1,13 +1,9 @@
 import type { SerializedError } from '@velaros-ai/core/error'
 
-import type {
-  StreamToolResultEffects,
-  StreamToolResultModelImage,
-  ToolResultModelContentPart,
-} from './agent'
+import type { StreamToolResultEffects, StreamToolResultModelImage } from './agent'
 import type { StreamStatePayload } from './chatRuntime'
 import type { AppLocale } from './system'
-import type { CapabilityScopeId, ToolCategoryId } from './tool'
+import type { ToolCategoryId } from './tool'
 
 export * from './agent'
 export * from './chatRuntime'
@@ -177,8 +173,6 @@ export interface ToolCallBlock {
   effects?: StreamToolResultEffects
   /** 工具提供给模型读取的图片数据，仅用于聊天界面预览，持久化时会卸载。 */
   modelImage?: StreamToolResultModelImage
-  /** 工具提供给模型读取的有序内容块；二进制内容持久化时应卸载。 */
-  modelContent?: ToolResultModelContentPart[]
 }
 
 interface AssistantGeneratedFileBlock {
@@ -348,21 +342,9 @@ export interface ExecutionProvideGuidanceRequest {
   message: SerializedMessage
 }
 
-export interface ChatTranslateThinkingRequest {
-  sessionId: string
-  messageId: string
-  blockIndex: number
-  text: string
-  locale: AppLocale
-  provider?: string
-  model?: string
-}
-
 export interface ChatTranslateThinkingResponse {
   text: string
 }
-
-type ChatSuggestionPhase = 'new-session' | 'next-turn'
 
 export interface ChatSuggestionItem {
   id: string
@@ -370,26 +352,6 @@ export interface ChatSuggestionItem {
   prompt: string
   reason: string
   confidence: number
-}
-
-export interface ChatGenerateSuggestionsRequest {
-  sessionId: string
-  phase: ChatSuggestionPhase
-  locale: AppLocale
-  /** Opaque capability scope used by injected suggestion context providers. */
-  scope?: CapabilityScopeId
-  resourceId?: string
-  scopeMetadata?: Record<string, unknown>
-  scopeHint?: string
-  /** next-turn only：renderer 已裁剪并序列化的最近对话。 */
-  transcript?: string
-  provider?: string
-  model?: string
-}
-
-export interface ChatGenerateSuggestionsResponse {
-  suggestions: ChatSuggestionItem[]
-  sourceCount: number
 }
 
 export interface ChatAbortRequest {
@@ -539,18 +501,6 @@ export interface ChatStreamEventEnvelope {
   sourceSessionId: string
   event: ChatStreamEvent
   sequence?: number
-}
-
-export interface ChatHookSendTaskEvent {
-  sessionId: string
-  capabilityContext?: unknown
-  messageId: string
-  message: string
-  timestamp: number
-  /** 外部 hook 指定的发送配置覆盖（模型/运行模式/思考力度等）；省略则用目标上下文默认。 */
-  config?: unknown
-  /** hook 携带的图片输入（等价 composer 贴图/选图）；renderer 装配进 serialized.imageAttachments。 */
-  imageAttachments?: SerializedImageAttachment[]
 }
 
 /**

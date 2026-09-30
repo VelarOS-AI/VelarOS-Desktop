@@ -97,7 +97,6 @@ interface ChatSessionSearchMatch {
   role: string
   timestamp: number
   score: number
-  matchType: 'keyword'
   snippet: string
 }
 

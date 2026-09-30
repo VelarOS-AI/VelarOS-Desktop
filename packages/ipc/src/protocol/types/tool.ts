@@ -1,14 +1,6 @@
 /** Opaque category id registered by a capability package. */
 export type ToolCategoryId = string
 
-/**
- * Opaque runtime scope identifier.
- *
- * Core deliberately does not define product scopes. Capability packages register
- * their own scope ids and policies at the composition root.
- */
-export type CapabilityScopeId = string
-
 type UserActionCardTone = 'info' | 'warning' | 'success' | 'danger'
 export type UserActionCardIcon = string
 export type UserActionCardActionIcon = string

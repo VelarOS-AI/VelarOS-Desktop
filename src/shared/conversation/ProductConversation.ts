@@ -1,7 +1,4 @@
-import type {
-  ChatMessage as KernelChatMessage,
-  ContentBlock as KernelContentBlock,
-} from '@velaros/ipc/protocol'
+import type { ChatMessage, ContentBlock } from '@velaros/ipc/protocol'
 
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
@@ -11,7 +8,7 @@ import type { ConversationRunChanges } from './ConversationRunChanges'
  * Desktop 会话账本里的块就是 IPC 的通用块；UI 不能直接消费这组类型，必须经过 renderer composition
  * boundary 的单向投影。
  */
-export type ProductConversationContentBlock = KernelContentBlock
+export type ProductConversationContentBlock = ContentBlock
 
 /**
  * 这条消息是同组另一条会话投来的，不是用户敲的。
@@ -34,8 +31,7 @@ interface ProductConversationPeerOrigin {
   folderId: string
 }
 
-export interface ProductConversationMessage extends Omit<KernelChatMessage, 'blocks'> {
-  blocks: ProductConversationContentBlock[]
+export interface ProductConversationMessage extends ChatMessage {
   browserElementSelections?: BrowserElementSelection[]
   /** 非空 = 这条 user role 消息来自同组同伴，不是用户本人。 */
   peerOrigin?: ProductConversationPeerOrigin
