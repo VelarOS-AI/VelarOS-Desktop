@@ -36,7 +36,6 @@ export interface StreamRecoveryStoreApi {
   getSnapshots(cursors?: ChatStreamSnapshotCursor[]): Promise<ChatStreamSnapshot[]>
   acknowledge(sessionId: string, sequence: number, afterSequence?: number): Promise<void>
   closeSession(sessionId: string): Promise<void>
-  reopenSession(sessionId: string): void
   flush(): Promise<void>
   close(): Promise<void>
 }
@@ -175,7 +174,7 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
     await task
   }
 
-  /** 删除会话前排空并封口；后到的旧 producer 只能失败，不能重新创建 archive。 */
+  /** 删除会话前排空并封口；后到的旧 producer 只能失败，不能重新创建 archive。删过的 id 在本进程内不再打开。 */
   public closeSession(sessionId: string): Promise<void> {
     const existingClose = this.closingSessions.get(sessionId)
     if (existingClose) return existingClose
@@ -201,14 +200,6 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
       () => this.closingSessions.delete(sessionId)
     )
     return closing
-  }
-
-  /** 只有任务 owner 显式创建同 id 新任务时调用；普通 start/恢复请求不能重新打开已删会话。 */
-  public reopenSession(sessionId: string): void {
-    this.assertOpen()
-    if (this.closingSessions.has(sessionId))
-      throw recoveryError('聊天流恢复记录仍在关闭', 'STORAGE_RESOURCE_CLOSED')
-    this.closedSessions.delete(sessionId)
   }
 
   public async flush(): Promise<void> {

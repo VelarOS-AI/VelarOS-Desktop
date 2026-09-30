@@ -98,60 +98,6 @@ void test('增量保存保留超大 user 正文 blob，显式清空则连它一�
   }
 })
 
-void test('同步UI快照插入时，在途工具结果按最新盘面合并后提交', async () => {
-  const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-payload-rebase-'))
-  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
-  const store = assembleChatStores().chatPayloadStore
-  let resume!: () => void
-  let entered!: () => void
-  let attempts = 0
-  const gate = new Promise<void>((resolve) => {
-    resume = resolve
-  })
-  const ready = new Promise<void>((resolve) => {
-    entered = resolve
-  })
-  try {
-    const pending = store.mutateSessionPayloads(SessionId, async (snapshot) => {
-      attempts += 1
-      if (attempts === 1) {
-        entered()
-        await gate
-      }
-      return {
-        ...snapshot,
-        toolResults: {
-          ...snapshot.toolResults,
-          'tool-1': { serializedResult: 'tool result', displayResult: 'tool result' },
-        },
-      }
-    })
-    await ready
-    store.saveSessionPayloadsSync({
-      ...emptySnapshot(),
-      assistantMessages: {
-        latest: {
-          messageId: 'latest',
-          role: 'assistant',
-          timestamp: 2,
-          textBlocks: ['最新正文'],
-          toolCalls: [],
-        },
-      },
-    })
-    resume()
-    await pending
-    const saved = await store.loadSessionPayloads(SessionId)
-    assert.equal(attempts, 2)
-    assert.equal(saved.toolResults['tool-1']?.serializedResult, 'tool result')
-    assert.deepEqual(saved.assistantMessages.latest?.textBlocks, ['最新正文'])
-  } finally {
-    resume()
-    restoreDataRoot()
-    await rm(dataRoot, { recursive: true, force: true })
-  }
-})
-
 void test('较早会话的chunk和manifest暂存不会覆盖同步新转录，回执准确报告未提交', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-transcript-save-'))
   const restoreDataRoot = useTemporaryDataRoot(dataRoot)
@@ -294,12 +240,12 @@ void test('original tool input survives incremental save and reload while its ca
     await store.saveSessionPayloads(visible, { preserveRuntimePayloads: true })
     const reloaded = assembleChatStores().chatPayloadStore
     assert.equal(
-      (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
+      (await reloaded.loadSessionPayloads(SessionId)).toolResults[key]?.serializedResult,
       serializedResult
     )
     reloaded.saveSessionPayloadsSync(visible, { preserveRuntimePayloads: true })
     assert.equal(
-      (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
+      (await reloaded.loadSessionPayloads(SessionId)).toolResults[key]?.serializedResult,
       serializedResult
     )
     await reloaded.saveSessionPayloads(
@@ -311,7 +257,7 @@ void test('original tool input survives incremental save and reload while its ca
       },
       { preserveRuntimePayloads: true }
     )
-    assert.equal(await reloaded.loadToolPayload(SessionId, key), null)
+    assert.equal((await reloaded.loadSessionPayloads(SessionId)).toolResults[key], undefined)
   } finally {
     restoreDataRoot()
     await rm(dataRoot, { recursive: true, force: true })
@@ -370,14 +316,14 @@ void test('file version archives survive renderer updates and restart, then disa
     const reloaded = assembleChatStores().chatPayloadStore
     for (const { key, serializedResult } of archived) {
       assert.equal(
-        (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
+        (await reloaded.loadSessionPayloads(SessionId)).toolResults[key]?.serializedResult,
         serializedResult
       )
     }
     reloaded.saveSessionPayloadsSync(visible, { preserveRuntimePayloads: true })
     for (const { key, serializedResult } of archived) {
       assert.equal(
-        (await reloaded.loadToolPayload(SessionId, key))?.serializedResult,
+        (await reloaded.loadSessionPayloads(SessionId)).toolResults[key]?.serializedResult,
         serializedResult
       )
     }
@@ -385,7 +331,7 @@ void test('file version archives survive renderer updates and restart, then disa
       preserveRuntimePayloads: true,
     })
     for (const { key } of archived)
-      assert.equal(await reloaded.loadToolPayload(SessionId, key), null)
+      assert.equal((await reloaded.loadSessionPayloads(SessionId)).toolResults[key], undefined)
   } finally {
     restoreDataRoot()
     await rm(dataRoot, { recursive: true, force: true })

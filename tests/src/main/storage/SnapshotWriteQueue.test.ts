@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -50,38 +49,9 @@ void test('close drains staged work before deletion and rejects late writes', as
     )
     const closed = (error: unknown) =>
       error instanceof AppError && error.code === 'STORAGE_RESOURCE_CLOSED'
-    await assert.rejects(
-      queue.update('a', async () => {}),
-      closed
-    )
     assert.throws(() => queue.runSync('a', () => {}), closed)
   } finally {
     release()
-    await rm(directory, { recursive: true, force: true })
-  }
-})
-
-void test('read-modify-write rebases after synchronous changes and only publishes accepted callbacks', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'snapshot-rebase-'))
-  const target = join(directory, 'value.json')
-  const queue = createSnapshotWriteQueue()
-  let prepared = 0
-  let committed = 0
-  writeFileSync(target, '1')
-  try {
-    await queue.update('a', async (batch) => {
-      const value = Number(await readFile(target, 'utf8'))
-      await batch.stageJson(target, value + 1)
-      batch.afterCommit(() => {
-        committed += 1
-      })
-      if (++prepared === 1) queue.runSync('a', () => writeFileSync(target, '10'))
-    })
-    assert.equal(await readFile(target, 'utf8'), '11')
-    assert.equal(prepared, 2)
-    assert.equal(committed, 1)
-    assert.deepEqual(await readdir(directory), ['value.json'])
-  } finally {
     await rm(directory, { recursive: true, force: true })
   }
 })

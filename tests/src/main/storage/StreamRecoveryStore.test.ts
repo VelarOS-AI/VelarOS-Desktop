@@ -53,7 +53,6 @@ void test('close drains pending writes without waiting for the batch timer and s
     await assert.rejects(f.store.recordEvent('session', { type: 'end' }))
     await assert.rejects(f.store.getSnapshots())
     await assert.rejects(f.store.acknowledge('session', 1))
-    assert.throws(() => f.store.reopenSession('session'))
     assert.throws(() => f.store.closeSession('session'))
     await closing
     assert.equal(await started, 0)
@@ -169,7 +168,7 @@ void test('producer, receipt and snapshot mutations cannot change the stored eve
   }
 })
 
-void test('session deletion shares a receipt, rejects stale writers and requires explicit reopening', async () => {
+void test('session deletion shares a receipt, rejects stale writers and keeps the id closed', async () => {
   const f = await fixture()
   try {
     const rejected = Promise.allSettled([
@@ -178,23 +177,15 @@ void test('session deletion shares a receipt, rejects stale writers and requires
     ])
     const deleting = f.store.closeSession('session')
     assert.equal(f.store.closeSession('session'), deleting)
-    assert.throws(() => f.store.reopenSession('session'))
     await deleting
     assert.ok((await rejected).every((result) => result.status === 'rejected'))
     await assert.rejects(f.store.start('session'))
     await assert.rejects(f.store.recordEvent('session', text('late')))
     assert.deepEqual(await f.store.getSnapshots([{ sessionId: 'session' }]), [])
     await assert.rejects(readFile(f.pathOf('session')), { code: 'ENOENT' })
-    f.store.reopenSession('session')
-    const writes = Promise.all([
-      f.store.start('session'),
-      f.store.recordEvent('session', text('new')),
-    ])
-    await f.store.flush()
-    await writes
-    const secondDelete = f.store.closeSession('session')
-    await f.store.close()
-    await secondDelete
+    // 删过的 id 在这个进程里不再打开：再删一次也不会把它的日志建回来。
+    await f.store.closeSession('session')
+    await assert.rejects(f.store.start('session'))
     await assert.rejects(readFile(f.pathOf('session')), { code: 'ENOENT' })
   } finally {
     await f.dispose()

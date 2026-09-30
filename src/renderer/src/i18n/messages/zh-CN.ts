@@ -973,7 +973,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     },
     storage: {
       payloadUnavailable: '无法读取会话内容，请检查存储位置后重试。',
-      payloadSessionMismatch: '保存内容与目标会话不一致，请重新加载后重试。',
       historyUnavailable: '会话历史暂时无法读取，已停止保存。请检查磁盘和权限后重试。',
       sessionClosed: '会话已删除，无法继续保存。',
       streamRecoveryUnavailable: '聊天流保存或恢复失败，请查看错误详情，并检查磁盘空间和权限。',

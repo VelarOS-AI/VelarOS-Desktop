@@ -72,9 +72,12 @@ void test('all payload partitions round trip and accepted inputs are isolated fr
       compactToolResult: (value) => ({ restored: value }),
       preserveRuntimePayloads: (_existing, next) => next,
     })
-    assert.deepEqual((await restored.loadToolPayload('session', 'tool'))?.displayResult, {
-      restored: { text: 'preview' },
-    })
+    assert.deepEqual(
+      (await restored.loadSessionPayloads('session')).toolResults.tool?.displayResult,
+      {
+        restored: { text: 'preview' },
+      }
+    )
   } finally {
     await f.dispose()
   }
@@ -111,7 +114,7 @@ void test('read and both save paths report inaccessible blobs without replacing 
     await mkdir(path, { recursive: true })
     await writeFile(join(path, 'original'), 'keep')
     const storageError = { code: 'STORAGE_READ_FAILED' }
-    await assert.rejects(f.store.loadToolPayload('session', 'tool'), storageError)
+    await assert.rejects(f.store.loadSessionPayloads('session'), storageError)
     await assert.rejects(f.store.saveSessionPayloads(snapshot()), storageError)
     assert.throws(() => f.store.saveSessionPayloadsSync(snapshot()), storageError)
     assert.equal(await readFile(join(path, 'original'), 'utf8'), 'keep')
@@ -141,24 +144,6 @@ void test('an unreadable partition cannot masquerade as an empty snapshot during
   }
 })
 
-void test('a queued mutation cannot write into another session or create that session directory', async () => {
-  const f = await fixture()
-  try {
-    await f.store.saveSessionPayloads(snapshot())
-    await assert.rejects(
-      f.store.mutateSessionPayloads('session', () => snapshot('other')),
-      {
-        code: 'VALIDATION',
-        context: { userMessage: { key: 'errors.storage.payloadSessionMismatch' } },
-      }
-    )
-    assert.equal(existsSync(f.archive('other')), false)
-    assert.deepEqual(await f.store.loadSessionPayloads('session'), snapshot())
-  } finally {
-    await f.dispose()
-  }
-})
-
 void test('closing payload admission prevents late writes and reads never recreate deleted directories', async () => {
   const f = await fixture()
   try {
@@ -166,7 +151,6 @@ void test('closing payload admission prevents late writes and reads never recrea
     await f.store.closeSessionWrites('session')
     await rm(join(f.root, 'session'), { recursive: true, force: true })
     await f.store.saveSessionPayloads(snapshot())
-    await assert.rejects(f.store.mutateSessionPayloads('session', () => snapshot()))
     assert.throws(() => f.store.saveSessionPayloadsSync(snapshot()))
     assert.deepEqual(await f.store.loadSessionPayloads('session'), {
       sessionId: 'session',
@@ -174,7 +158,6 @@ void test('closing payload admission prevents late writes and reads never recrea
       assistantMessages: {},
       toolResults: {},
     })
-    assert.equal(await f.store.loadToolPayload('session', 'tool'), null)
     assert.equal(existsSync(join(f.root, 'session')), false)
   } finally {
     await f.dispose()

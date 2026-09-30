@@ -1012,8 +1012,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     storage: {
       payloadUnavailable:
         'Unable to read conversation content. Check the storage location and try again.',
-      payloadSessionMismatch:
-        'The content does not match the target conversation. Reload and try again.',
       historyUnavailable:
         'Conversation history could not be read, so saving was stopped. Check disk access and try again.',
       sessionClosed: 'This session was deleted and can no longer be saved.',

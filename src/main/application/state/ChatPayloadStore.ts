@@ -11,8 +11,6 @@ import type {
 import { Log } from '@velaros-ai/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
-
 import {
   AssistantMessagePayloadDirectoryName,
   emptySnapshot,
@@ -56,14 +54,7 @@ export interface ChatPayloadStoreApi {
     snapshot: ChatSessionPayloadSnapshot,
     options?: SaveSessionPayloadOptions
   ): void
-  mutateSessionPayloads(
-    sessionId: string,
-    mutate: (
-      snapshot: ChatSessionPayloadSnapshot
-    ) => Promise<Nullable<ChatSessionPayloadSnapshot>> | Nullable<ChatSessionPayloadSnapshot>
-  ): Promise<void>
   loadSessionPayloads(sessionId: string): Promise<ChatSessionPayloadSnapshot>
-  loadToolPayload(sessionId: string, key: string): Promise<Nullable<ChatSessionToolResultPayload>>
 }
 
 export class ChatPayloadStore implements ChatPayloadStoreApi {
@@ -174,38 +165,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
   }
 
   /**
-   * **队列内**的读改写：在同一个串行槽位里读最新快照、交给 `mutate` 合并、再整包落盘。
-   *
-   * 为什么必须有这个原语：`save` 在队列内，`load` 却不在。调用方按"读快照 → 合并 → 写回"
-   * 三步走时，读到的是别人落盘**之前**的快照，而写回时 GC 以「本次快照的键集」为准清目录——
-   * 于是并发落盘的工具 blob 被当成孤儿删掉（`context:recall` 从此 found=false，转录里工具卡
-   * 还在、正文没了）。把三步收进队列，读到的必然是最新盘面，GC 的键集也就必然是全集。
-   *
-   * `mutate` 返回 null = 无改动。同步保存插入时会重新读取盘面并调用 mutate；回调只做数据合并，
-   * 不可执行命令、模型请求或其他外部副作用。这样在途工具结果不会被新的 UI 快照丢弃。
-   */
-  public async mutateSessionPayloads(
-    sessionId: string,
-    mutate: (
-      snapshot: ChatSessionPayloadSnapshot
-    ) => Promise<Nullable<ChatSessionPayloadSnapshot>> | Nullable<ChatSessionPayloadSnapshot>
-  ): Promise<void> {
-    const normalizedSessionId = sessionId.trim()
-    return this.sessionWrites.update(normalizedSessionId, async (batch) => {
-      const current = await this.loadSessionPayloads(normalizedSessionId)
-      const next = await mutate(current)
-      if (!next) return
-      if (next.sessionId.trim() !== normalizedSessionId)
-        throw userFacingError('VALIDATION', '载荷快照与目标会话不一致。', {
-          key: 'errors.storage.payloadSessionMismatch',
-        })
-
-      // 已在队列内，直接走 *Now：再进一次 run 会自死锁（同 key 等自己）。
-      await this.saveSessionPayloadsNow(next, batch)
-    })
-  }
-
-  /**
    * 加载会话全部 payload blob，组装为 {@link ChatSessionPayloadSnapshot}。
    * 空 sessionId 返回空三表结构。
    */
@@ -225,27 +184,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
       ),
       toolResults: await this.loadToolBlobs(this.getToolPayloadDir(normalizedSessionId)),
     }
-  }
-
-  /** 读取单个工具 payload blob；用于 Context OS 按 handle 展开，避免为一个结果扫描整包 payload。 */
-  public async loadToolPayload(
-    sessionId: string,
-    key: string
-  ): Promise<Nullable<ChatSessionToolResultPayload>> {
-    const normalizedSessionId = sessionId.trim()
-    const normalizedKey = key.trim()
-    if (!normalizedSessionId || !normalizedKey) return null
-
-    const raw = await this.readBlob(
-      getBlobPath(this.getToolPayloadDir(normalizedSessionId), normalizedKey)
-    )
-    if (!raw) return null
-
-    const entry = this.normalizeToolBlob(raw)
-    if (!entry) return null
-
-    const [storedKey, payload] = entry
-    return storedKey === normalizedKey ? payload : null
   }
 
   /** 同步加载 payload snapshot，供 beforeunload 与 normalizeSnapshotForSaveSync 使用。 */

@@ -310,7 +310,7 @@ check('宿主重启保留完整行，截断尾行只报告并显式中断旧运�
   await fresh.closeSession(id)
 })
 
-check('删除等待 writer/load 收敛，迟到 start/read 不复活；显式新任务可重开', async () => {
+check('删除等待 writer/load 收敛，迟到 start/read 不复活', async () => {
   const id = 'deleted'
   const recovery = createRecovery()
   const pending = recovery.start(id)
@@ -320,12 +320,6 @@ check('删除等待 writer/load 收敛，迟到 start/read 不复活；显式新
   await assert.rejects(recovery.start(id))
   assert.deepEqual(await recovery.getSnapshots([{ sessionId: id }]), [])
   await assert.rejects(readFile(pathOf(id)), { code: 'ENOENT' })
-  recovery.reopenSession(id)
-  await persistOperations(recovery, [
-    recovery.start(id),
-    recovery.recordEvent(id, text('new task')),
-  ])
-  await recovery.closeSession(id)
 })
 
 check('损坏的单个目录不阻断健康日志；持久化失败诚实拒绝', async () => {

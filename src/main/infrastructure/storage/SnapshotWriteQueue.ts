@@ -6,7 +6,7 @@ import type { SnapshotWriteState } from '../../domain/types/StorageTypes'
 import type { SnapshotWriteBatchApi } from './SnapshotWriteBatch'
 import { SnapshotWriteBatch } from './SnapshotWriteBatch'
 
-/** 同资源异步写串行；同步写使先前全量快照失效，读改写则重新基于最新盘面合并。 */
+/** 同资源异步写串行；同步写使先前已准入的全量快照失效。 */
 interface SnapshotWriteQueueApi {
   /** 停止准入并等待在途准备和暂存清理完成；之后可安全删除目录。 */
   close(key: string): Promise<void>
@@ -15,8 +15,6 @@ interface SnapshotWriteQueueApi {
     key: string,
     prepare: (batch: SnapshotWriteBatchApi) => Promise<boolean | void>
   ): Promise<boolean>
-  /** 读改写在同步换代后重新准备；prepare 只能读取状态和构造写计划。 */
-  update(key: string, prepare: (batch: SnapshotWriteBatchApi) => Promise<void>): Promise<void>
   /** 同步写优先于已准入的异步快照；显式 false 表示完全没有写盘。 */
   runSync<T>(key: string, write: () => T): T
 }
@@ -35,20 +33,31 @@ class SnapshotWriteQueue implements SnapshotWriteQueueApi {
     await this.queue.run(key, async () => undefined)
   }
 
-  public run(
+  public async run(
     key: string,
     prepare: (batch: SnapshotWriteBatchApi) => Promise<boolean | void>
   ): Promise<boolean> {
-    return this.runPrepared(key, prepare, false)
-  }
-
-  /** prepare 只能读取状态和构造写计划；换代时会重跑，不得执行工具或外部副作用。 */
-  public async update(
-    key: string,
-    prepare: (batch: SnapshotWriteBatchApi) => Promise<void>
-  ): Promise<void> {
-    const committed = await this.runPrepared(key, prepare, true)
-    if (!committed) throw closedStorageResourceError(key)
+    if (this.closed.has(key)) return false
+    const state = this.acquire(key)
+    const admittedGeneration = state.generation
+    try {
+      return await this.queue.run(key, async () => {
+        if (this.closed.has(key) || state.generation !== admittedGeneration) return false
+        const batch = new SnapshotWriteBatch()
+        try {
+          const accepted = await prepare(batch)
+          if (this.closed.has(key) || state.generation !== admittedGeneration) return false
+          // @arch-guard:suspend code-style/forbid-redundant-strict-literal-comparison 理由：void 准备结果代表有效写计划，只排除显式 false。
+          if (accepted === false) return false
+          batch.commit()
+          return true
+        } finally {
+          batch.dispose()
+        }
+      })
+    } finally {
+      this.release(key, state)
+    }
   }
 
   public runSync<T>(key: string, write: () => T): T {
@@ -64,42 +73,6 @@ class SnapshotWriteQueue implements SnapshotWriteQueueApi {
       // 同步多文件写可能已经完成一部分，旧快照不得再发布覆盖这次失败现场。
       state.generation = {}
       throw error
-    } finally {
-      this.release(key, state)
-    }
-  }
-
-  private async runPrepared(
-    key: string,
-    prepare: (batch: SnapshotWriteBatchApi) => Promise<boolean | void>,
-    rebase: boolean
-  ): Promise<boolean> {
-    if (this.closed.has(key)) return false
-    const state = this.acquire(key)
-    const admittedGeneration = state.generation
-    try {
-      return await this.queue.run(key, async () => {
-        while (true) {
-          if (this.closed.has(key)) return false
-          if (!rebase && state.generation !== admittedGeneration) return false
-          const generation = state.generation
-          const batch = new SnapshotWriteBatch()
-          try {
-            const accepted = await prepare(batch)
-            if (this.closed.has(key)) return false
-            if (generation !== state.generation) {
-              if (rebase) continue
-              return false
-            }
-            // @arch-guard:suspend code-style/forbid-redundant-strict-literal-comparison 理由：void 准备结果代表有效写计划，只排除显式 false。
-            if (accepted === false) return false
-            batch.commit()
-            return true
-          } finally {
-            batch.dispose()
-          }
-        }
-      })
     } finally {
       this.release(key, state)
     }
