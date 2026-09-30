@@ -1,32 +1,50 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import type { StreamStatePayload } from '@velaros/ipc/protocol'
+
 import type { StoredChatSession } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import { createSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
   serializeSessionForDisk,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
-import {
-  buildChatContextUsageSnapshot,
-  resolveChatContextUsageTone,
-} from '../../../../../src/renderer/src/utils/chat/chatContextUsage.utils'
+import { applyStreamStateToSession } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
+import { resolveChatContextUsageTone } from '../../../../../src/renderer/src/utils/chat/chatContextUsage.utils'
 
-const providerUsageEstimate = {
+const providerUsage = {
   timestamp: 100,
   turn: 3,
   model: 'test-model',
   estimatedTokens: 8000,
-  estimatedChars: 0,
   contextWindow: 12000,
   usableContextWindow: 10000,
   reservedOutputTokens: 2000,
-  tokenPercent: 80,
-  payloadPercent: 0,
   percent: 80,
-  source: 'provider-usage' as const,
-  pressureKind: 'none' as const,
-  ledger: [],
+}
+
+/** 旧版本本地估算落下的记录：同样的计量之外还带账本、压力分类、来源与治理状态。 */
+const legacyLocalEstimate = {
+  ...providerUsage,
+  estimatedChars: 32_000,
+  tokenPercent: 80,
+  payloadPercent: 12,
+  source: 'provider-request-compiler',
+  pressureKind: 'tokens',
+  ledger: [
+    { id: 'l1', zone: 'history', chars: 10, estimatedTokens: 3, action: 'keep', reason: '' },
+  ],
+  governance: { epoch: 2, occupancyPercent: 40 },
+  mediaTokenCoverage: 'none',
+}
+
+function reopen(lastContextUsageEstimate: unknown) {
+  const session = createSession({ id: 'context-restore' })
+  const saved = JSON.parse(serializeSessionForDisk(session)) as StoredChatSession
+  return restoreSessionFromDisk({
+    ...saved,
+    runtime: { ...saved.runtime, lastContextUsageEstimate },
+  } as StoredChatSession).runtime.lastContextUsageEstimate
 }
 
 void test('context indicator reflects available capacity without an early compaction state', () => {
@@ -38,28 +56,46 @@ void test('context indicator reflects available capacity without an early compac
   assert.equal(resolveChatContextUsageTone(100.1), 'danger')
 })
 
-void test('the indicator reads the latest runtime estimate', () => {
-  const usage = buildChatContextUsageSnapshot(providerUsageEstimate)
-  assert.equal(usage?.estimatedTokens, 8000)
-  assert.equal(usage?.usableContextWindow, 10000)
-  assert.equal(usage?.reservedOutputTokens, 2000)
-  assert.equal(usage?.percent, 80)
-  assert.equal(usage?.model, 'test-model')
+void test('a new session has no usage until the first model request reports one', () => {
+  const session = createSession({ id: 'context-first-request' })
+  assert.equal(session.runtime.lastContextUsageEstimate, null)
+
+  const reported = applyStreamStateToSession(session, {
+    kind: 'context-usage-estimate',
+    ...providerUsage,
+  }).session
+  assert.deepEqual(reported.runtime.lastContextUsageEstimate, providerUsage)
 })
 
-void test('no runtime estimate hides the indicator', () => {
-  assert.equal(buildChatContextUsageSnapshot(null), null)
+void test('an event an older version journalled keeps only the current usage fields', () => {
+  const replayed = applyStreamStateToSession(createSession({ id: 'context-replay' }), {
+    kind: 'context-usage-estimate',
+    ...legacyLocalEstimate,
+  } as StreamStatePayload).session
+  assert.deepEqual(replayed.runtime.lastContextUsageEstimate, providerUsage)
 })
 
-void test('the latest provider-reported estimate survives saving and reopening the session', () => {
+void test('the latest provider-reported usage survives saving and reopening the session', () => {
   const session = createSession({ id: 'context-restore' })
   const saved = serializeSessionForDisk({
     ...session,
-    runtime: { ...session.runtime, lastContextUsageEstimate: providerUsageEstimate },
+    runtime: { ...session.runtime, lastContextUsageEstimate: providerUsage },
   })
   const restored = restoreSessionFromDisk(JSON.parse(saved) as StoredChatSession)
-  const estimate = restored.runtime.lastContextUsageEstimate
-  assert.equal(estimate?.source, 'provider-usage')
-  assert.equal(estimate?.estimatedTokens, 8000)
-  assert.equal(estimate?.tokenPercent, 80)
+  assert.deepEqual(restored.runtime.lastContextUsageEstimate, providerUsage)
+})
+
+void test('a local estimate saved by an older version reopens with the current usage fields only', () => {
+  assert.deepEqual(reopen(legacyLocalEstimate), providerUsage)
+})
+
+void test('an older estimate that could not count attachments is not shown as usage', () => {
+  assert.equal(reopen({ ...legacyLocalEstimate, mediaTokenCoverage: 'unknown' }), null)
+})
+
+void test('a saved usage record missing a number is discarded', () => {
+  const { percent: _percent, ...withoutPercent } = providerUsage
+  assert.equal(reopen(withoutPercent), null)
+  assert.equal(reopen({ ...providerUsage, usableContextWindow: 'large' }), null)
+  assert.equal(reopen('not a record'), null)
 })

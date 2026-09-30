@@ -11,7 +11,6 @@ import type { CapabilityScopeId, ToolCategoryId } from './tool'
 
 export * from './agent'
 export * from './chatRuntime'
-export * from './contextUsage'
 export * from './execution'
 export * from './system'
 export * from './team'

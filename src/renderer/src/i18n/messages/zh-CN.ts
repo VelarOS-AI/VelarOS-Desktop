@@ -161,8 +161,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     loadingWorkspace: '加载工作区',
   },
   topBar: {
-    contextUsageMediaUnknown: '附件用量未知',
-    contextUsageTextEstimate: '文本约 ',
     contextUsage: '上下文',
     contextUsageEstimate: '当前请求上下文占用（估算）',
     contextTokenEstimate: 'Token',

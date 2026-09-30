@@ -1,41 +1,9 @@
-import type { ContextUsageEstimate } from '@velaros/ipc/protocol'
-
-import type { ChatRuntimeContextUsageEstimate } from '@/hooks/chat/runtime/models/chatTypes'
-
 type ChatContextUsageTone = 'safe' | 'warning' | 'danger'
-
-interface ChatContextUsageSnapshot extends ContextUsageEstimate {
-  model: string
-}
 
 const MinimumVisibleContextUsageRingPercent = 3
 /** 色阶只表示余量：占可用窗口 90% 起提示，超过 100% 表示请求已超出可用窗口。 */
 const ContextUsageWarningPercent = 90
 const ContextUsageOverflowPercent = 100
-
-/**
- * 用量表只读主进程报告的最近一次真实模型请求：分子是供应方计量的输入 token，分母是模型的
- * 可用窗口。还没有发出过请求时不显示。
- */
-export function buildChatContextUsageSnapshot(
-  estimate: LooseOptional<ChatRuntimeContextUsageEstimate>
-): Nullable<ChatContextUsageSnapshot> {
-  if (!estimate) return null
-
-  return {
-    mediaTokenCoverage: estimate.mediaTokenCoverage,
-    mediaPartCount: estimate.mediaPartCount,
-    estimatedTokens: estimate.estimatedTokens,
-    estimatedChars: estimate.estimatedChars,
-    contextWindow: estimate.contextWindow,
-    usableContextWindow: estimate.usableContextWindow,
-    reservedOutputTokens: estimate.reservedOutputTokens,
-    tokenPercent: estimate.tokenPercent,
-    payloadPercent: estimate.payloadPercent,
-    percent: estimate.percent,
-    model: estimate.model,
-  }
-}
 
 /** 按完整输入占可用容量的比例显示；颜色只表示余量，压缩决策由运行时自动完成。 */
 export function resolveChatContextUsageTone(percent: number): ChatContextUsageTone {

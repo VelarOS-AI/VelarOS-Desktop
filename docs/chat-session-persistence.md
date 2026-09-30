@@ -47,7 +47,7 @@ storage/chat/
 
 `src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts` 订阅 zustand store（不写在 React effect 里），四个时机各自判定、不能合并：
 
-1. 结构变化即时写：`planImmediateChatSessionPersistence` 的指纹，覆盖时间线条数与末条消息、分页、运行与等待交互状态、标题 / 置顶 / 空间 / 根目录等工作区字段、上下文视图、下一步建议缓存与请求快照。这些变更无法重建，等到流结束才写，重载或重启就丢了。
+1. 结构变化即时写：`planImmediateChatSessionPersistence` 的指纹，覆盖时间线条数与末条消息、分页、运行与等待交互状态、标题 / 置顶 / 空间 / 根目录等工作区字段、下一步建议缓存与请求快照。这些变更无法重建，等到流结束才写，重载或重启就丢了。
 2. 流式下降沿（`isStreaming` 由真变假）：写会话，并刷新载荷。
 3. folder 注册表指纹（`activeFolderId` 与 folders 元数据）变化：整表重写。
 4. 卸载时异步写全部；`beforeunload` 必须同步写（`saveSessionToDiskSync` / `saveFolderRegistryToDiskSync` / `persistChatSessionWorkspacePayloadsSync`），渲染进程马上销毁，异步 IPC 送不到。
@@ -71,7 +71,7 @@ storage/chat/
 
 1. `useChatDiskHydrate.ts` 先读注册表，再 `loadStartupSessionState()` 按注册表给的活跃成员 id 直读那一份 manifest（PERF GUARD：不许为定位它去扫全部成员目录，数百份会话时首屏会卡数秒），然后 `loadAllSessions()` 在后台读全部（`Promise.allSettled`，单份坏只记错），最后翻起 `diskSessionHydrated`。
 2. 每个会话只带活跃时间线的尾窗：不超过 80 条全量，否则尾部 60 条加 `messagePaging`；向上翻页走 `loadOlderMessages`，对齐到用户消息边界，不把一轮对话从中间切开。
-3. `restoreSessionFromDisk()` 把在途状态对账成终态：清掉流式临时态、`isStreaming` 置假；未被协议接纳的正文预览（`conversation:…:preview`）丢弃；已经退役的块读入时换掉（`replaceRetiredConversationBlocks`：html-artifact 转成一段 HTML 代码的正文，旧动作卡转成回看用的交互卡，认不出来的去掉）；旧版本落过的 `pureChatMode`、`promptFeatures` 读回时丢掉。重启后没有续跑，启动时还会与主进程核对待处理交互（`reconcileSessionsPendingInteractionWithMain`）。
+3. `restoreSessionFromDisk()` 把在途状态对账成终态：清掉流式临时态、`isStreaming` 置假；未被协议接纳的正文预览（`conversation:…:preview`）丢弃；已经退役的块读入时换掉（`replaceRetiredConversationBlocks`：html-artifact 转成一段 HTML 代码的正文，旧动作卡转成回看用的交互卡，认不出来的去掉）；旧版本落过的 `pureChatMode`、`promptFeatures`、`contextView` / `contextViewStore`（旧压缩管线的上下文视图）读回时丢掉，落盘的上下文占用只读回当前这几项（`normalizeRuntimeContextUsageEstimate`）。重启后没有续跑，启动时还会与主进程核对待处理交互（`reconcileSessionsPendingInteractionWithMain`）。
 4. 载荷按需水合：`sessionNeedsWorkspacePayloadHydration()` 判定 → `Chat_LoadSessionWorkspacePayloads` → `applyWorkspacePayloadSnapshotToSession()` 回填；发送前 `ensureSessionWorkspacePayloadsHydrated` 再兜一次，保证历史轮次能序列化。
 5. 水合后 `useChatStreamSnapshotRecovery` 按各会话的投影游标向主进程取恢复日志（`Chat_GetStreamSnapshots`）回放，renderer 重载不丢在途输出。
 

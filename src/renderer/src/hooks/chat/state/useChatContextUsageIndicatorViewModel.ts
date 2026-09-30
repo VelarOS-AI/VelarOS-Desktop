@@ -1,9 +1,8 @@
-import { type CSSProperties, useMemo } from 'react'
+import type { CSSProperties } from 'react'
 
 import { useChat } from '@/hooks/chat/runtime/hooks/useChat'
 import { useI18n } from '@/i18n'
 import {
-  buildChatContextUsageSnapshot,
   formatChatContextUsagePercent,
   formatChatContextUsageRingProgress,
   resolveChatContextUsageTone,
@@ -32,35 +31,22 @@ export function useChatContextUsageIndicatorViewModel(
 ): ChatContextUsageIndicatorViewModel {
   const { t, locale } = useI18n()
   const { currentSession } = useChat()
-  const usage = useMemo(
-    () => buildChatContextUsageSnapshot(currentSession.runtime.lastContextUsageEstimate),
-    [currentSession.runtime.lastContextUsageEstimate]
-  )
-  const isIconOnly = variant === 'icon'
   /**
-   * 对外只有**一把尺子**：占模型可用窗口（`estimatedTokens / usableContextWindow`）。
+   * 用量表只读主进程报告的最近一次真实模型请求：分子是供应方计量的输入 token，分母是模型的
+   * 可用窗口；还没有发出过请求时不显示。
    *
-   * 判决（2026-08-06 用户裁决）。运行时治理器还有另一套占用率——账本正文投影 ÷ 治理窗口 G，
-   * 它是内部治理信号，不上仪表。两者分子分母都不同（1M 窗口下 G 被
-   * cap 锁在 200K），同一条会话「占 G 20%」与「占可用窗口 6%」可以同时为真；上一版把环挂在治理
-   * 占用、tooltip 挂在门估算，一个控件两把尺子，于是数常年对不上、还各按各的节奏跳。
-   *
-   * 所以下面四格（环 / 数字 / 色阶 / tooltip）全部从 `usage` 这一份取，不接第二个来源。
-   * 色阶的两条阈值也正是按这把尺子定义的，见 {@link resolveChatContextUsageTone}。
+   * 对外只有**一把尺子**（2026-08-06 用户裁决）：环、数字、色阶、tooltip 四格全部从这一份取，
+   * 不接第二个来源——一个控件两把尺子，数就对不上。色阶的两条阈值也按这把尺子定义，见
+   * {@link resolveChatContextUsageTone}。
    */
+  const usage = currentSession.runtime.lastContextUsageEstimate
+  const isIconOnly = variant === 'icon'
   const percent = usage?.percent ?? 0
-  const unknownMedia = usage?.mediaTokenCoverage === 'unknown'
-  const percentLabel = unknownMedia
-    ? t('topBar.contextUsageMediaUnknown')
-    : usage
-      ? formatChatContextUsagePercent(percent)
-      : ''
-  const usedTokenLabel = usage
-    ? `${unknownMedia ? t('topBar.contextUsageTextEstimate') : ''}${formatRoundedKNumber(locale, usage.estimatedTokens)}`
-    : ''
+  const percentLabel = usage ? formatChatContextUsagePercent(percent) : ''
+  const usedTokenLabel = usage ? formatRoundedKNumber(locale, usage.estimatedTokens) : ''
   const totalTokenLabel = usage ? formatRoundedKNumber(locale, usage.usableContextWindow) : ''
   const progressStyle = {
-    '--usage-progress': usage && !unknownMedia ? formatChatContextUsageRingProgress(percent) : '0%',
+    '--usage-progress': usage ? formatChatContextUsageRingProgress(percent) : '0%',
   } as CSSProperties
 
   return {

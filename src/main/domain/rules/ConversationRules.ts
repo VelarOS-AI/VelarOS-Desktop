@@ -34,7 +34,7 @@ export function toConversationInput(message: SerializedMessage): ConversationInp
 
 /**
  * 一次模型请求的上下文占用：分子是供应方报告的输入 token，分母是模型驱动的输入上限（已扣输出
- * 预留与安全余量）。这个来源没有字符计量，字符数记 0。
+ * 预留与安全余量）。
  */
 export function contextUsageFromProvider(input: {
   turn: number
@@ -44,22 +44,15 @@ export function contextUsageFromProvider(input: {
   timestamp: number
 }): Extract<StreamStatePayload, { kind: 'context-usage-estimate' }> {
   const usableContextWindow = Math.max(1, input.limits.inputTokens)
-  const percent = (input.inputTokens / usableContextWindow) * 100
   return {
     kind: 'context-usage-estimate',
     turn: input.turn,
     model: input.model,
-    source: 'provider-usage',
-    pressureKind: 'none',
-    ledger: [],
     estimatedTokens: input.inputTokens,
-    estimatedChars: 0,
     contextWindow: input.limits.contextTokens,
     usableContextWindow,
     reservedOutputTokens: input.limits.contextTokens - usableContextWindow,
-    tokenPercent: percent,
-    payloadPercent: 0,
-    percent,
+    percent: (input.inputTokens / usableContextWindow) * 100,
     timestamp: input.timestamp,
   }
 }

@@ -83,45 +83,28 @@ export function applyContextUsageEstimateState(
   session: ChatSession,
   payload: StreamContextUsageEstimatePayload
 ): ChatStreamSessionUpdateResult {
+  // 逐项取：恢复日志里旧版本写下的同类事件多带的字段不进会话状态。
   const {
     turn,
     model,
     estimatedTokens,
-    estimatedChars,
     contextWindow,
     usableContextWindow,
     reservedOutputTokens,
-    tokenPercent,
-    payloadPercent,
     percent,
-    source,
-    pressureKind,
-    ledger,
-    zoneDiagnostics,
-    governance,
     timestamp,
   } = payload
 
   return {
     session: createRuntimeUpdatedSession(session, {
       lastContextUsageEstimate: {
-        mediaTokenCoverage: payload.mediaTokenCoverage,
-        mediaPartCount: payload.mediaPartCount,
         turn,
         model,
         estimatedTokens,
-        estimatedChars,
         contextWindow,
         usableContextWindow,
         reservedOutputTokens,
-        tokenPercent,
-        payloadPercent,
         percent,
-        source,
-        pressureKind,
-        ledger,
-        zoneDiagnostics,
-        governance,
         timestamp,
       },
     }),

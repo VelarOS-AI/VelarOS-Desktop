@@ -37,7 +37,6 @@ import {
   isPresent,
   isString,
   isTrue,
-  optionalWhen,
   toNullable,
 } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
@@ -248,145 +247,45 @@ function restoreConversationBackend(stored: StoredChatSession): {
   }
 }
 
-type RestoredRuntimeContextUsageEstimate = NonNullable<
-  ChatSession['runtime']['lastContextUsageEstimate']
->
-type RestoredRuntimeContextUsageEstimateSource = RestoredRuntimeContextUsageEstimate['source']
-type RestoredRuntimeContextUsagePressureKind = RestoredRuntimeContextUsageEstimate['pressureKind']
-const RuntimeContextUsageEstimateSources = new Set<RestoredRuntimeContextUsageEstimateSource>([
-  'provider-usage',
-  'provider-request-compiler',
-])
-const RuntimeContextUsagePressureKinds = new Set<RestoredRuntimeContextUsagePressureKind>([
-  'none',
-  'tokens',
-  'payload',
-  'tool-schema',
-  'mixed',
-])
-function isRuntimeContextUsageEstimateSource(
-  value: unknown
-): value is RestoredRuntimeContextUsageEstimateSource {
-  return (
-    isString(value) &&
-    RuntimeContextUsageEstimateSources.has(value as RestoredRuntimeContextUsageEstimateSource)
-  )
-}
-
-function isRuntimeContextUsagePressureKind(
-  value: unknown
-): value is RestoredRuntimeContextUsagePressureKind {
-  return (
-    isString(value) &&
-    RuntimeContextUsagePressureKinds.has(value as RestoredRuntimeContextUsagePressureKind)
-  )
-}
-
-function normalizeRuntimeContextUsageLedgerEntry(
-  record: unknown
-): Nullable<RestoredRuntimeContextUsageEstimate['ledger'][number]> {
-  if (!isPlainObject(record)) return null
-
-  if (
-    !isString(record.id) ||
-    !isString(record.zone) ||
-    !isFiniteNumber(record.chars) ||
-    !isFiniteNumber(record.estimatedTokens) ||
-    !isString(record.action) ||
-    !isString(record.reason)
-  )
-    return null
-
-  return {
-    id: record.id,
-    zone: record.zone,
-    chars: record.chars,
-    estimatedTokens: record.estimatedTokens,
-    action: record.action,
-    reason: record.reason,
-    toolCallId: optionalWhen(isString, record.toolCallId),
-    toolName: optionalWhen(isString, record.toolName),
-    hash: optionalWhen(isString, record.hash),
-    ref: optionalWhen(isString, record.ref),
-    zoneReservedTokens: optionalWhen(isFiniteNumber, record.zoneReservedTokens),
-    zoneLimitTokens: optionalWhen(isFiniteNumber, record.zoneLimitTokens),
-    zoneEffectiveLimitTokens: optionalWhen(isFiniteNumber, record.zoneEffectiveLimitTokens),
-    zoneUsedTokens: optionalWhen(isFiniteNumber, record.zoneUsedTokens),
-    zoneOverBudgetTokens: optionalWhen(isFiniteNumber, record.zoneOverBudgetTokens),
-  }
-}
-
+/**
+ * 落盘的上下文占用读回，只取当前这几项：旧版本本地估算的记录多带的账本、压力分类、治理状态不读。
+ * 其中标了「附件计量未知」的那种不是可用的占用数，整条不要——下一次模型请求会带来供应方的计量。
+ */
 function normalizeRuntimeContextUsageEstimate(
   record: unknown
 ): ChatSession['runtime']['lastContextUsageEstimate'] {
-  if (!isPlainObject(record)) return null
-
-  if (
-    (!isNull(record.turn) && !isFiniteNumber(record.turn)) ||
-    !isString(record.model) ||
-    !isFiniteNumber(record.estimatedTokens) ||
-    !isFiniteNumber(record.estimatedChars) ||
-    !isFiniteNumber(record.contextWindow) ||
-    !isFiniteNumber(record.usableContextWindow) ||
-    !isFiniteNumber(record.reservedOutputTokens) ||
-    !isFiniteNumber(record.tokenPercent) ||
-    !isFiniteNumber(record.payloadPercent) ||
-    !isFiniteNumber(record.percent) ||
-    !isRuntimeContextUsageEstimateSource(record.source) ||
-    !isRuntimeContextUsagePressureKind(record.pressureKind) ||
-    !isArray(record.ledger) ||
-    !isFiniteNumber(record.timestamp)
-  )
-    return null
+  if (!isPlainObject(record) || record.mediaTokenCoverage === 'unknown') return null
 
   const {
     turn,
     model,
     estimatedTokens,
-    estimatedChars,
     contextWindow,
     usableContextWindow,
     reservedOutputTokens,
-    tokenPercent,
-    payloadPercent,
     percent,
-    source,
-    pressureKind,
-    ledger,
     timestamp,
-  } = record as {
-    turn: Nullable<number>
-    model: string
-    estimatedTokens: number
-    estimatedChars: number
-    contextWindow: number
-    usableContextWindow: number
-    reservedOutputTokens: number
-    tokenPercent: number
-    payloadPercent: number
-    percent: number
-    source: RestoredRuntimeContextUsageEstimateSource
-    pressureKind: RestoredRuntimeContextUsagePressureKind
-    ledger: unknown[]
-    timestamp: number
-  }
+  } = record
+  if (
+    (!isNull(turn) && !isFiniteNumber(turn)) ||
+    !isString(model) ||
+    !isFiniteNumber(estimatedTokens) ||
+    !isFiniteNumber(contextWindow) ||
+    !isFiniteNumber(usableContextWindow) ||
+    !isFiniteNumber(reservedOutputTokens) ||
+    !isFiniteNumber(percent) ||
+    !isFiniteNumber(timestamp)
+  )
+    return null
 
   return {
-    mediaTokenCoverage: record.mediaTokenCoverage === 'unknown' ? 'unknown' : 'none',
-    mediaPartCount: optionalWhen(isFiniteNumber, record.mediaPartCount),
     turn,
     model,
     estimatedTokens,
-    estimatedChars,
     contextWindow,
     usableContextWindow,
     reservedOutputTokens,
-    tokenPercent,
-    payloadPercent,
     percent,
-    source,
-    pressureKind,
-    ledger: ledger.map(normalizeRuntimeContextUsageLedgerEntry).filter(isPresent),
     timestamp,
   }
 }

@@ -7,11 +7,7 @@ import type {
   PlanTaskDagContract,
   ReasoningLevel,
   SerializedMessage,
-  StreamContextGovernanceState,
-  StreamContextUsageEstimateSource,
-  StreamContextUsageLedgerEntry,
-  StreamContextUsagePressureKind,
-  StreamContextUsageZoneDiagnostic,
+  StreamContextUsageEstimatePayload,
   StreamUsageTelemetryPayload,
   TeamExecutionPhase,
 } from '@velaros/ipc/protocol'
@@ -39,8 +35,6 @@ export type ChatRunStatus =
 
 export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'running' | 'stopping'>
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
-type ChatRuntimeContextUsageEstimateSource =
-  StreamContextUsageEstimateSource | 'context-view-compaction'
 
 export interface ChatMessageRunMarker {
   messageId: string
@@ -52,33 +46,6 @@ export interface ChatMessageRunMarker {
   durationMs?: number
   goalMode?: boolean
   goalStatus?: 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
-  timestamp: number
-}
-
-export interface ChatRuntimeContextUsageEstimate {
-  mediaTokenCoverage?: 'none' | 'unknown'
-  mediaPartCount?: number
-  turn: Nullable<number>
-  model: string
-  estimatedTokens: number
-  estimatedChars: number
-  contextWindow: number
-  usableContextWindow: number
-  reservedOutputTokens: number
-  tokenPercent: number
-  payloadPercent: number
-  percent: number
-  source: ChatRuntimeContextUsageEstimateSource
-  pressureKind: StreamContextUsagePressureKind
-  ledger: StreamContextUsageLedgerEntry[]
-  zoneDiagnostics?: StreamContextUsageZoneDiagnostic[]
-  requestFingerprint?: unknown
-  /**
-   * 治理状态投影(上下文治理 v2):main 进程的治理器是唯一权威,这里是它推给渲染层的**只读**投影。
-   *
-   * 运行时依据完整请求容量自动治理；渲染层只展示估算和治理回执。
-   */
-  governance?: LooseOptional<StreamContextGovernanceState>
   timestamp: number
 }
 
@@ -103,8 +70,8 @@ export interface ChatRuntimeState {
   teamPhase: Nullable<TeamExecutionPhase>
   activeTurn: Nullable<number>
   completedTurns: number
-  /** 上下文治理投影的唯一落点：占用率和压缩状态都读 `governance` 子对象。 */
-  lastContextUsageEstimate: Nullable<ChatRuntimeContextUsageEstimate>
+  /** 最近一次模型请求的上下文占用（流里那条状态去掉判别字段）；用量表只读它，还没发过请求时为空。 */
+  lastContextUsageEstimate: Nullable<Omit<StreamContextUsageEstimatePayload, 'kind'>>
   usageTelemetry: StreamUsageTelemetryPayload[]
   lastError: Nullable<string>
   connectionRetryAttempt: Nullable<number>

@@ -167,8 +167,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     loadingWorkspace: 'Loading workspace',
   },
   topBar: {
-    contextUsageMediaUnknown: 'Media usage unknown',
-    contextUsageTextEstimate: 'Text ≈ ',
     contextUsage: 'Context',
     contextUsageEstimate: 'Current request context usage (estimate)',
     contextTokenEstimate: 'Tokens',

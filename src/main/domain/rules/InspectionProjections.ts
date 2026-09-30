@@ -49,7 +49,6 @@ export const ChatHookSessionRecordSchema = z.object({
   workerThreads: z.array(z.unknown()).catch([]),
   turnContexts: z.array(z.unknown()).catch([]),
   runtime: z.unknown().optional(),
-  trace: z.unknown().optional(),
 })
 
 /** 内存中的会话对象（保存快照/已解析 JSON）走同一 schema：单源边界解析。 */
@@ -196,13 +195,8 @@ function projectHookPlatformDebug(
 }
 
 /**
- * 会话级上下文治理投影：治理状态（epoch 代数、占用、本轮 epoch 是否应用）
- * 和 usageTelemetry 供应方真值 token。全部是已落盘字段的
- * 只读摘要，供 headless 压测断言——不加这层投影，外部只能靠截图/间接 marker 猜「治理有没有动过」。
- *
- * v1 的 contextCompaction 状态机 / lastContextCompactionAt / context-compaction trace 三项已随
- * 压缩管线一并退役：治理跑在 main 的轮边界，产物是 epoch 报告与迁移事件流，不再经渲染层状态机。
- * 「治理有没有动过」现在看 `governance.epoch`（只在真应用了迁移时才推进代数）。
+ * 会话的用量投影：最近一次模型请求的上下文占用，加上供应方报告的逐次用量。都是已落盘字段的只读
+ * 摘要，供 headless 断言；关于上下文，Desktop 这一侧记下来的只有这两样。
  */
 function projectHookSessionContextState(
   session: ChatHookSessionRecord,
@@ -212,13 +206,8 @@ function projectHookSessionContextState(
   const usageTelemetry = isArray(runtime.usageTelemetry) ? runtime.usageTelemetry : []
   return {
     lastContextUsageEstimate: runtime.lastContextUsageEstimate,
-    // 治理状态直投：main 治理器逐轮推给渲染层的只读投影，headless 断言的唯一治理真值。
-    governance: isPlainObject(runtime.lastContextUsageEstimate)
-      ? (runtime.lastContextUsageEstimate as Record<string, unknown>).governance
-      : undefined,
-    conversationCards: deepTruncateHookValue(runtime.conversationCards, 400),
     // 供应方真值 token（含 `cacheReadInputTokens` / `cacheWriteInputTokens`——**全栈唯一**能观测
-    // 缓存命中的地方，见 §RQ2）。默认只给近 12 条控体积；`full` 请求给到整个保留窗口，因为
+    // 缓存命中的地方）。默认只给近 12 条控体积；`full` 请求给到整个保留窗口，因为
     // 一轮多工具的回合轻易超过 12 次模型请求，按 12 条采样会漏掉整轮的缓存账。
     usageTelemetry: usageTelemetry.slice(-Math.max(1, options.usageTelemetryLimit ?? 12)),
   }

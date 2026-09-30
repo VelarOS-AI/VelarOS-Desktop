@@ -521,7 +521,6 @@ export type {
   ChatMessageRunMarkerStatus,
   ChatMessageRunMarkerTurnKind,
   ChatRunStatus,
-  ChatRuntimeContextUsageEstimate,
   ChatRuntimeState,
   ChatSession,
   ChatState,
