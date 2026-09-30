@@ -58,7 +58,6 @@ interface BrowserPageStageOptions {
   scopeId: string
   browserContext: Nullable<BrowserSiteContext>
   navigationHistory?: BrowserNavigationHistoryRestore
-  onExit?: () => Promise<void> | void
   onScreenshotCaptured?: (
     sessionId: string,
     screenshot: BrowserScreenshotArtifact
@@ -74,7 +73,6 @@ export interface BrowserPageStageController {
   addressUrl?: string
   addressLabel: string
   isCapturing: boolean
-  isExiting: boolean
   isNavigating: boolean
   isPagePending: boolean
   isPickingElement: boolean
@@ -99,8 +97,6 @@ export interface BrowserPageStageController {
   setViewport: (viewport: BrowserViewportOptions) => Promise<boolean>
   setBrowserViewMode: (mode: BrowserViewMode, viewport: BrowserViewportOptions) => Promise<boolean>
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<void>
-  dismissZoomOverlay: () => void
-  exitBrowser: () => Promise<void>
 }
 
 export function useBrowserPageStage({
@@ -108,7 +104,6 @@ export function useBrowserPageStage({
   scopeId,
   browserContext,
   navigationHistory,
-  onExit,
   onScreenshotCaptured,
 }: BrowserPageStageOptions): BrowserPageStageController {
   const { t } = useI18n()
@@ -243,16 +238,11 @@ export function useBrowserPageStage({
     browserContext,
     viewportRef,
     webviewRef,
-    onExit,
     onScreenshotCaptured,
     setPageState,
     setPresentationError,
-    resetPageLoadingState,
     attachment: {
-      browserUrlRef,
-      pendingAttachKeyRef,
       lastAttachKeyRef,
-      clearAttachRetry,
       attachBrowserPage,
       requestAttachBrowserPage,
     },
@@ -414,7 +404,6 @@ export function useBrowserPageStage({
     addressUrl: addressUrl || undefined,
     addressLabel,
     isCapturing: pageActions.isCapturing,
-    isExiting: pageActions.isExiting,
     isNavigating: pageActions.isNavigating,
     isPagePending,
     isPickingElement: pageActions.isPickingElement,
@@ -435,7 +424,5 @@ export function useBrowserPageStage({
     setViewport,
     setBrowserViewMode,
     setPageZoom: pageActions.setPageZoom,
-    dismissZoomOverlay: pageActions.dismissZoomOverlay,
-    exitBrowser: pageActions.exitBrowser,
   }
 }

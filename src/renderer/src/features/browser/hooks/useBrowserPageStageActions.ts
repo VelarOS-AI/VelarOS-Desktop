@@ -1,4 +1,4 @@
-// 域：浏览器舞台的**动作面**（导航 / 截图 / 元素拾取 / 视口 / 缩放 / 退出）。装配根见 useBrowserPageStage。
+// 域：浏览器舞台的**动作面**（导航 / 截图 / 元素拾取 / 视口 / 缩放）。装配根见 useBrowserPageStage。
 //
 // ## 组织（读的顺序）
 //  1. **注入脚本模板**（本文件前 3/4 是两段发到页面里跑的 JS 字符串）：缩放输入桥 + 元素拾取器；
@@ -13,8 +13,8 @@
 //  - **视口设置是"附着 → 设置"两段**，且第一次 not-ready 会**清 `lastAttachKeyRef` 重来一轮**
 //    （`for attempt < 2`）：主进程 webContents 可能刚重建，附着缓存还指着旧的。两次都失败才请求
 //    带 loading 的重附着，不弹错——这是正常的重建窗口，不是故障。
-//  - **退出会把附着缓存整组清空**（`resetStageAfterExit`）：留着旧 attachKey 会让下一次进站直接命中
-//    去重、永远不附着。
+//  - **离开站点时附着缓存由装配根清空**（useBrowserPageStage 里 `hasBrowserContext` 为假的那支）：留着旧
+//    attachKey 会让下一次进站直接命中去重、永远不附着。
 //
 // ## 页面注入的信任边界（安全）
 //  两段脚本都在**目标页面**的上下文里跑，结果经 `console` 前缀消息回传。页面里的任何脚本都能伪造这些
@@ -86,7 +86,6 @@ import {
   type BrowserPageDisplayState,
   type BrowserScreenshotShutter,
   type BrowserWebviewElement,
-  EmptyBrowserPageState,
 } from './browserPageStage.shared'
 import { injectBrowserWebviewScript } from './browserWebviewScriptInjection'
 
@@ -852,10 +851,7 @@ function buildBrowserElementPickerScript(): string {
 }
 
 interface BrowserPageStageAttachmentControls {
-  browserUrlRef: MutableRefObject<Nullable<string>>
-  pendingAttachKeyRef: MutableRefObject<Nullable<string>>
   lastAttachKeyRef: MutableRefObject<Nullable<string>>
-  clearAttachRetry: () => void
   attachBrowserPage: () => Promise<boolean>
   requestAttachBrowserPage: (options?: { showLoading?: boolean }) => void
 }
@@ -866,20 +862,17 @@ interface UseBrowserPageStageActionsOptions {
   browserContext: Nullable<BrowserSiteContext>
   viewportRef: RefObject<Nullable<HTMLDivElement>>
   webviewRef: RefObject<Nullable<BrowserWebviewElement>>
-  onExit?: () => Promise<void> | void
   onScreenshotCaptured?: (
     sessionId: string,
     screenshot: BrowserScreenshotArtifact
   ) => boolean | Promise<boolean>
   setPageState: Dispatch<SetStateAction<BrowserPageDisplayState>>
   setPresentationError: Dispatch<SetStateAction<Nullable<string>>>
-  resetPageLoadingState: () => void
   attachment: BrowserPageStageAttachmentControls
 }
 
 interface BrowserPageStageActions {
   isCapturing: boolean
-  isExiting: boolean
   isNavigating: boolean
   isPickingElement: boolean
   isSettingViewport: boolean
@@ -895,8 +888,6 @@ interface BrowserPageStageActions {
   stopPickingElement: () => Promise<Nullable<BrowserElementSelection>>
   setViewport: (viewport: BrowserViewportOptions) => Promise<boolean>
   setPageZoom: (options: BrowserPageZoomOptions) => Promise<void>
-  dismissZoomOverlay: () => void
-  exitBrowser: () => Promise<void>
 }
 
 export function useBrowserPageStageActions({
@@ -905,18 +896,15 @@ export function useBrowserPageStageActions({
   browserContext,
   viewportRef,
   webviewRef,
-  onExit,
   onScreenshotCaptured,
   setPageState,
   setPresentationError,
-  resetPageLoadingState,
   attachment,
 }: UseBrowserPageStageActionsOptions): BrowserPageStageActions {
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const timers = useTimerScope('useBrowserPageStageActions')
   const sessionIdRef = useLatest(sessionId)
   const scopeIdRef = useLatest(scopeId)
-  const onExitLatest = useLatest(onExit)
   const onScreenshotCapturedLatest = useLatest(onScreenshotCaptured)
 
   const [isCapturing, setIsCapturing] = useState(false)
@@ -926,8 +914,6 @@ export function useBrowserPageStageActions({
   const screenshotShutterIdRef = useRef(0)
   const [isPickingElement, setIsPickingElement] = useState(false)
   const isPickingElementRef = useLatest(isPickingElement)
-  const [isExiting, setIsExiting] = useState(false)
-  const isExitingRef = useLatest(isExiting)
   const [isZooming, setIsZooming] = useState(false)
   const isZoomingRef = useLatest(isZooming)
   const [isSettingViewport, setIsSettingViewport] = useState(false)
@@ -951,27 +937,12 @@ export function useBrowserPageStageActions({
     setIsCapturing(false)
     setScreenshotShutter(null)
     setIsPickingElement(false)
-    setIsExiting(false)
     setIsSettingViewport(false)
     setIsZooming(false)
     setIsZoomOverlayVisible(false)
     setPageZoomFactor(BrowserPageZoomDefaultFactor)
     setNavigationAction(null)
   }, [scopeId])
-
-  const resetStageAfterExit = useMemoizedFn((): void => {
-    attachment.clearAttachRetry()
-    attachment.pendingAttachKeyRef.current = null
-    attachment.lastAttachKeyRef.current = null
-    attachment.browserUrlRef.current = null
-    zoomOverlayTimerRef.current?.cancel()
-    zoomOverlayTimerRef.current = null
-    setIsZoomOverlayVisible(false)
-    setPageZoomFactor(BrowserPageZoomDefaultFactor)
-    setPageState(EmptyBrowserPageState)
-    resetPageLoadingState()
-    setPresentationError(null)
-  })
 
   const navigate = useMemoizedFn(
     async (action: BrowserPageNavigationAction, url?: string): Promise<void> => {
@@ -1179,12 +1150,6 @@ export function useBrowserPageStageActions({
       log.debug('读取浏览器元素选择器最终状态失败', { error: String(error) })
       return null
     }
-  })
-
-  const dismissZoomOverlay = useMemoizedFn((): void => {
-    zoomOverlayTimerRef.current?.cancel()
-    zoomOverlayTimerRef.current = null
-    setIsZoomOverlayVisible(false)
   })
 
   const waitForBrowserPageAttachment = useMemoizedFn(async (): Promise<boolean> => {
@@ -1463,39 +1428,6 @@ export function useBrowserPageStageActions({
     }
   }, [browserContext, injectPageZoomInputBridge, requestPageZoomFromInput, timers, webviewRef])
 
-  const exitBrowser = useMemoizedFn(async (): Promise<void> => {
-    if (isExitingRef.current) return
-
-    const targetSessionId = sessionId
-    const targetScopeId = scopeId
-
-    try {
-      setIsExiting(true)
-      const exitBrowserCustom = onExitLatest.current
-      if (exitBrowserCustom) {
-        await exitBrowserCustom()
-      } else {
-        Result.unwrap(await rendererIpc.browser.leaveBrowserSite(targetSessionId))
-      }
-
-      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
-
-      resetStageAfterExit()
-    } catch (err) {
-      if (!isCurrentBrowserStageScope(targetSessionId, targetScopeId)) return
-
-      messageLatest.current.error({
-        title: tLatest.current('browser.exitFailed'),
-        description: AppError.from(err).message,
-        showClose: true,
-      })
-    } finally {
-      if (isCurrentBrowserStageScope(targetSessionId, targetScopeId)) {
-        setIsExiting(false)
-      }
-    }
-  })
-
   /** 缩略图滑走了：只收这一次的，后来又按了一次就留着新的。 */
   const dismissScreenshotShutter = useMemoizedFn((id: number): void => {
     setScreenshotShutter((current) => (current?.id === id ? null : current))
@@ -1503,7 +1435,6 @@ export function useBrowserPageStageActions({
 
   return {
     isCapturing,
-    isExiting,
     isNavigating: isPresent(navigationAction),
     isPickingElement,
     isSettingViewport,
@@ -1519,7 +1450,5 @@ export function useBrowserPageStageActions({
     stopPickingElement,
     setViewport,
     setPageZoom,
-    dismissZoomOverlay,
-    exitBrowser,
   }
 }

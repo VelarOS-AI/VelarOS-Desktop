@@ -86,7 +86,6 @@ function BrowserHeaderControlsInner({
     addressUrl,
     addressLabel,
     isCapturing,
-    isExiting,
     isNavigating,
     pageState,
     navigate,
@@ -99,7 +98,7 @@ function BrowserHeaderControlsInner({
   const [siteMenuOpen, setSiteMenuOpen] = useState(false)
   const [overflowMenuOpen, setOverflowMenuOpen] = useState(false)
   const [toolbarWidth, setToolbarWidth] = useState(0)
-  const browserControlsBusy = isCapturing || isExiting || isNavigating || isSwitchingBrowserSite
+  const browserControlsBusy = isCapturing || isNavigating || isSwitchingBrowserSite
   const { addressDisabled, pageActionsDisabled } = resolveBrowserHeaderControlAvailability(
     !!browserContext,
     browserControlsBusy
@@ -453,7 +452,7 @@ function BrowserHeaderControlsInner({
                   label={t('browser.workspaceArtifacts')}
                   className={cx('chromeActionButton')}
                   title={t('browser.workspaceArtifacts')}
-                  disabled={!browserContext || isExiting}
+                  disabled={!browserContext}
                   role="menuitem"
                   onClick={onOpenArtifactsWindow}
                 >
@@ -467,7 +466,7 @@ function BrowserHeaderControlsInner({
                   label={t('browser.userScripts')}
                   className={cx('chromeActionButton')}
                   title={t('browser.userScripts')}
-                  disabled={!browserContext || isExiting}
+                  disabled={!browserContext}
                   role="menuitem"
                   onClick={onOpenUserScriptsWindow}
                 >
@@ -480,7 +479,7 @@ function BrowserHeaderControlsInner({
                 label={t('browser.captureScreenshot')}
                 className={cx('chromeActionButton', isCapturing && 'pending')}
                 title={t('browser.captureScreenshot')}
-                disabled={!browserContext || isCapturing || isExiting || isNavigating}
+                disabled={!browserContext || isCapturing || isNavigating}
                 role="menuitem"
                 onClick={handleCaptureScreenshot}
               >

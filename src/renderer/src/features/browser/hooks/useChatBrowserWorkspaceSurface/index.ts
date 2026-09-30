@@ -54,7 +54,6 @@ export function useChatBrowserWorkspaceSurface({
     scopeId: browserSurfaceScopeId,
     browserContext,
     navigationHistory: browserNavigationHistory,
-    onExit: leaveBrowserSite,
     onScreenshotCaptured,
   })
   const openOrSelectBrowserSite = useMemoizedFn((url: string): void => {
