@@ -200,6 +200,12 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '零容忍：只在本文件内用却 export 的类型、常量、函数一律报错（扫描 renderer、main、shared、IPC 契约、arch-guard 插件与 scripts；逃生门 `// check:dead-export-ok <原因>`）。',
   },
+  'check:unreachable-sources': {
+    category: CATEGORY_LABELS.quality,
+    audience: AUDIENCE_LABELS.ai,
+    summary:
+      '零容忍：src 与 IPC 契约里从主进程、预加载、渲染进程入口都走不到的源文件一律报错（没人导入的桶文件、废弃组件与样式）。',
+  },
   'check:i18n-unused': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.ai,
