@@ -64,7 +64,7 @@ interface WorkspaceSessionApi {
  * 每轮都会用到的模块：合同直接附进运行说明，模型不必先 list / describe。模块在每个会话里都挂着、随时能 import，
  * 常驻的只是各工作区自己的主要模块；没挂载的由 Platform 忽略。
  * 交互模块处处常驻：向用户提问、给选项或表单是对话里的日常动作，现查用法会白跑几轮；小部件同理，
- * 不常驻模型就想不起能直接画图。项目会话常驻项目、文件与命令；系统会话常驻本机文件与命令——不常驻模型就拿命令改
+ * 不常驻模型就想不起能直接画图。项目会话常驻项目与命令；系统会话常驻本机文件与命令——不常驻模型就拿命令改
  * 配置文件，编码与换行守不住、改错了也撤不回；浏览器会话只常驻浏览器，开发者工具与 CDP 用得少，要用时再查。
  */
 function residentModules(
@@ -75,12 +75,7 @@ function residentModules(
     case 'browser':
       return [{ module: 'velaros:browser' }, ...everywhere]
     case 'project':
-      return [
-        { module: 'velaros:project' },
-        { module: 'velaros:files' },
-        { module: 'velaros:shell' },
-        ...everywhere,
-      ]
+      return [{ module: 'velaros:project' }, { module: 'velaros:shell' }, ...everywhere]
     case 'system':
       return [{ module: 'velaros:files' }, { module: 'velaros:shell' }, ...everywhere]
   }
@@ -103,6 +98,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
     options.signal.throwIfAborted()
     const root = options.workspace
+    const browser = options.browser
+    const space = browser?.mode === 'embedded' ? 'browser' : root ? 'project' : 'system'
     const shellRoot = root ?? options.shellRoot
     const memory = options.memory
     let session: VelarosSession | undefined
@@ -198,7 +195,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           })
         )
         // 系统会话读改本机文件走 velaros:files（保留编码与换行、整次能撤回），看图走 velaros:images（图跟在结果后面交给模型）。
-        // 项目会话的这两件由 Platform 在项目内核上挂（见下面的 project）。
+        // 项目文件操作由 velaros:project 提供，看图由 Platform 在同一个项目内核上挂 velaros:images。
         if (!root) {
           const files = createLocalFilePort({ resolvePath: resolveSystemPath })
           const images = createLocalImagePort({ resolvePath: resolveSystemPath })
@@ -244,7 +241,6 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             context: (call) => ({ abortSignal: call.signal, sessions }),
           })
         )
-      const browser = options.browser
       if (browser) {
         // 登录墙门控一轮一份：同一个站点这一轮最多问一次，问过之后批准还是拒绝都不再拦。
         const gate = createBrowserLoginGate({
@@ -286,7 +282,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         if (cwd) {
           entries.cwd = cwd
           entries.workspace = root
-            ? 'project; paths confined to cwd'
+            ? `${space}; paths confined to cwd`
             : 'system; paths relative to cwd'
           entries.home = homedir()
         }
@@ -295,12 +291,10 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       runtime = await createRuntime({
         runner: this.runner,
         workspace: root,
-        // 项目会话在同一个项目内核上另挂问代码（定义、引用、诊断）与看项目里的图；系统会话没有工作区，这一项不起作用。
-        project: { code: true, images: true },
+        // 项目能力只在项目空间启用；问代码与看图共用同一个项目内核。
+        project: space === 'project' ? { code: true, images: true } : false,
         instructions: options.instructions,
-        residentModules: residentModules(
-          browser?.mode === 'embedded' ? 'browser' : root ? 'project' : 'system'
-        ),
+        residentModules: residentModules(space),
         // 每帧带上浏览器当前页面（外部浏览器进了站点才有），模型不用先查就知道页面翻到了哪里。
         environment,
         dataDir: options.dataDir,

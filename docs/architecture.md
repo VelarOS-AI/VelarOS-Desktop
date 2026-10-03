@@ -43,6 +43,8 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 会话按 folder 组织：侧栏一行是一个对话（folder），folder 里每个成员会话对应一个工作区。
 
+常驻合同按空间装配：项目空间使用 `velaros:project` 的文件操作与 `velaros:shell`，系统空间使用 `velaros:files` 与 `velaros:shell`，浏览器空间使用 `velaros:browser`。项目内核只在项目空间启用；浏览器携带的工作目录用于产物与命令路径。
+
 ## 主进程
 
 分层与依赖方向由 `check:main-runtime-boundary` 检查：`bootstrap`（启动与对象图装配，`bootstrap/assembly/Composition.ts` 是组合根）、`application`（`runtime/` 执行协调、`state/` 状态与持久化所有者、`services/` 服务流程）、`domain`（`types/`、`rules/`，不依赖上层）、`adapters`（`ipc/`、`hooks/`、`windows/`）、`infrastructure`（`storage/`、`network/`、`process/`、`native/`）、`utils`（无状态纯函数）。

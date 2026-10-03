@@ -250,6 +250,8 @@ test(
     await run.accepted
     assert.equal((await port.status()).running, true)
     await run.completed
+    assert.match(f.frames[0].instructions, /常驻模块 velaros:project 的声明/u)
+    assert.doesNotMatch(f.frames[0].instructions, /velaros:files/u)
     assert.equal(
       await readFile(join(f.workspace, 'hello.txt'), 'utf8'),
       'after\n',
@@ -1032,10 +1034,19 @@ test('a browser session drives its page through velaros:browser and sees the pag
   )
   const run = f.runtime
     .resolve('session')
-    .submit({}, { ...request(undefined, '看看页面'), space: 'browser' })
+    .submit({}, { ...request(f.workspace, '看看页面'), space: 'browser' })
   await run.accepted
   await run.completed
   assert(portCalls.includes('getPageState'), JSON.stringify(portCalls))
+  assert.match(f.frames[0].instructions, /常驻模块 velaros:browser 的声明/u)
+  assert(
+    !/velaros:(?:project|code)/u.test(f.frames[0].instructions),
+    'browser exposes project APIs'
+  )
+  assert.equal(
+    JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.workspace,
+    'browser; paths confined to cwd'
+  )
   assert.equal(
     JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.browser,
     'https://example.com/「Example」'
@@ -1059,6 +1070,10 @@ test('a browser session drives its page through velaros:browser and sees the pag
     .submit({}, { ...request(undefined, '随便聊聊'), sessionId: 'plain' })
   await plain.accepted
   await plain.completed
+  assert(
+    !/velaros:(?:project|code)/u.test(f.frames.at(-1).instructions),
+    'system exposes project APIs'
+  )
   assert.equal(
     JSON.parse(f.frames.at(-1).materials[0].text).partitions.runtime.environment.browser,
     undefined
