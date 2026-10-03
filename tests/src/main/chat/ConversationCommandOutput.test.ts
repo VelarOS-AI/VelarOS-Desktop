@@ -38,6 +38,23 @@ function trace(invocations: Invocation[]): ActTurnTrace {
     turn: 0,
     repair: 0,
     timing: { observationMs: null, contextMs: null, modelMs: null, firstTextMs: null },
+    modelAccounting: {
+      status: 'unknown',
+      outcome: null,
+      finishReason: null,
+      error: null,
+      usage: {
+        coverage: 'unknown',
+        inputTokens: null,
+        outputTokens: null,
+        cacheReadTokens: null,
+        cacheWriteTokens: null,
+      },
+    },
+    verification: {
+      attempts: [],
+      cost: { coverage: 'unknown', charges: [], totals: [], conflictingChargeIds: [] },
+    },
     request: {
       ref: { sessionId: 's', id: 'r0' },
       sequence: 0,

@@ -25,6 +25,23 @@ function turn(index: number, overrides: Partial<ActTurnTrace> = {}): ActTurnTrac
     turn: index,
     repair: 0,
     timing: { observationMs: 5, contextMs: 12, modelMs: 8_000, firstTextMs: 3_000 },
+    modelAccounting: {
+      status: 'settled',
+      outcome: 'accepted',
+      finishReason: 'stop',
+      error: null,
+      usage: {
+        coverage: 'known',
+        inputTokens: 14_710,
+        outputTokens: 896,
+        cacheReadTokens: 12_000,
+        cacheWriteTokens: 0,
+      },
+    },
+    verification: {
+      attempts: [],
+      cost: { coverage: 'unknown', charges: [], totals: [], conflictingChargeIds: [] },
+    },
     request: record(sequence, 'model-request', 'sealed'),
     requestSummary: {
       model: 'gpt-5.5',
@@ -119,6 +136,28 @@ function pages(turns: ActTurnTrace[], branches: ActTracePage['branches'] = []) {
       sessionId: query.sessionId ?? 'root',
       branches,
       turns: page,
+      sessionActivity: {
+        scope: 'session',
+        sessionId: query.sessionId ?? 'root',
+        entries: [],
+        nextAfter: null,
+        snapshotVersion: 1,
+      },
+      accounting: {
+        modelRequests: {
+          known: page.filter((item) => item.modelAccounting.usage.coverage === 'known').length,
+          unknown: page.filter((item) => item.modelAccounting.usage.coverage === 'unknown').length,
+          inflight: page.filter((item) => item.modelAccounting.usage.coverage === 'inflight')
+            .length,
+        },
+        verificationScope: 'session',
+        verificationCost: {
+          coverage: 'unknown',
+          charges: [],
+          totals: [],
+          conflictingChargeIds: [],
+        },
+      },
       nextAfter: rest.length > page.length ? page.at(-1)!.request.sequence : null,
       snapshotVersion: 1,
     }

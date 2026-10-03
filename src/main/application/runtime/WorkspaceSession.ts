@@ -67,15 +67,22 @@ interface WorkspaceSessionApi {
  * 不常驻模型就想不起能直接画图。项目会话常驻项目、文件与命令；系统会话常驻本机文件与命令——不常驻模型就拿命令改
  * 配置文件，编码与换行守不住、改错了也撤不回；浏览器会话只常驻浏览器，开发者工具与 CDP 用得少，要用时再查。
  */
-function residentModules(workspace: 'project' | 'system' | 'browser'): string[] {
-  const everywhere = ['velaros:interaction', 'velaros:widget']
+function residentModules(
+  workspace: 'project' | 'system' | 'browser'
+): NonNullable<VelarosRuntimeOptions['residentModules']> {
+  const everywhere = [{ module: 'velaros:interaction' }, { module: 'velaros:widget' }]
   switch (workspace) {
     case 'browser':
-      return ['velaros:browser', ...everywhere]
+      return [{ module: 'velaros:browser' }, ...everywhere]
     case 'project':
-      return ['velaros:project', 'velaros:files', 'velaros:shell', ...everywhere]
+      return [
+        { module: 'velaros:project' },
+        { module: 'velaros:files' },
+        { module: 'velaros:shell' },
+        ...everywhere,
+      ]
     case 'system':
-      return ['velaros:files', 'velaros:shell', ...everywhere]
+      return [{ module: 'velaros:files' }, { module: 'velaros:shell' }, ...everywhere]
   }
 }
 
