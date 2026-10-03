@@ -22,7 +22,7 @@ import {
   subscribeProviderValidation,
 } from '@/utils/model/providerValidation.utils'
 
-import { useChatProviderModelCatalog } from './useChatProviderModelCatalog'
+import { useChatProviderModelCatalogs } from './useChatProviderModelCatalogs'
 
 interface UseChatComposerOptionsInput {
   config: ChatConfig
@@ -71,9 +71,8 @@ export function useChatComposerOptions({
       }),
     [config, providerRuntimeConfigs, selectedModel, selectedProvider]
   )
-  const providerCatalog = useChatProviderModelCatalog({
+  const { catalogs: providerCatalogs, pendingProviders } = useChatProviderModelCatalogs({
     config,
-    provider: effectiveSelection.provider,
     providerRuntimeConfigs,
   })
   const managedModel = managedModels.find(
@@ -87,7 +86,7 @@ export function useChatComposerOptions({
         selectedProvider,
         selectedModel,
         managedModels,
-        providerCatalogs: providerCatalog ? { [effectiveSelection.provider]: providerCatalog } : {},
+        providerCatalogs,
         workspaceSpace,
         t,
       }),
@@ -96,7 +95,7 @@ export function useChatComposerOptions({
       config,
       effectiveSelection.provider,
       managedModels,
-      providerCatalog,
+      providerCatalogs,
       providerValidationRevision,
       providerRuntimeConfigs,
       selectedModel,
@@ -136,20 +135,19 @@ export function useChatComposerOptions({
     [managedModels, onModelSelectionChange, setProviderRuntimeConfig, updateManagedModelSelection]
   )
   useEffect(() => {
-    if (managedModel || !providerCatalog) return
-    if (visibleModel.trim() && visibleModel.trim().toLowerCase() !== 'auto') return
-
+    if (pendingProviders.includes(effectiveSelection.provider)) return
     const providerOptions = providerModelOptions.find(
       (entry) => entry.value === effectiveSelection.provider
     )
-    const firstConcreteModel = providerOptions?.models.find((model) => !model.disabled)?.value
-    if (firstConcreteModel)
-      handleModelSelectionChange(effectiveSelection.provider, firstConcreteModel)
+    if (providerOptions?.models.some((model) => model.value === visibleModel && !model.disabled))
+      return
+    const fallback = providerOptions ?? providerModelOptions[0]
+    const firstConcreteModel = fallback?.models.find((model) => !model.disabled)?.value
+    if (firstConcreteModel) handleModelSelectionChange(fallback.value, firstConcreteModel)
   }, [
     effectiveSelection.provider,
     handleModelSelectionChange,
-    managedModel,
-    providerCatalog,
+    pendingProviders,
     providerModelOptions,
     visibleModel,
   ])

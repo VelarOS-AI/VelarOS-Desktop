@@ -117,20 +117,14 @@ export function useModelSettings(): UseModelSettingsReturn {
   const handleApiKeyChange = useCallback(
     (value: string): void => {
       providerSettings.apiKey.update(value)
-      if (providerSettings.provider.selected !== cfg.provider) return
-
-      void updateConfig({ apiKey: value }, { persist: 'debounced' })
     },
-    [cfg.provider, providerSettings.apiKey, providerSettings.provider.selected, updateConfig]
+    [providerSettings.apiKey]
   )
   const handleBaseURLChange = useCallback(
     (value: string): void => {
       providerSettings.baseURL.update(value)
-      if (providerSettings.provider.selected !== cfg.provider) return
-
-      void updateConfig({ baseURL: value }, { persist: 'debounced' })
     },
-    [cfg.provider, providerSettings.baseURL, providerSettings.provider.selected, updateConfig]
+    [providerSettings.baseURL]
   )
   const providerCardControl: ModelProviderConfigCardControl = {
     managedByCloud,

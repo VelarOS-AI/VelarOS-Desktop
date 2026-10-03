@@ -1,14 +1,34 @@
-import type { AuxiliaryModelConfig } from '@velaros/ipc'
+import type { AuxiliaryModelConfig, ChatConfig } from '@velaros/ipc'
 
-import { first, isBlank } from '@velaros-ai/core'
+import { first, isBlank, isFalse } from '@velaros-ai/core'
 import { modelCatalog } from '@velaros-ai/model/catalog'
 import { DefaultProviderModels, ModelProviderOperationalManifests } from '@velaros-ai/model/catalog'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   ModelProviderPreset,
+  ProviderModelCatalog,
+  ProviderModelCatalogEntry,
   ProviderScriptManifest,
 } from '@velaros-ai/model/contracts'
+
+const UnsupportedDesktopProviderIds = new Set(['ollama', 'lmstudio', 'airjelly'])
+
+/** 产品供应商边界同时约束内置目录、脚本注入与历史配置。 */
+export function isDesktopModelProviderIdSupported(provider: string): boolean {
+  return !UnsupportedDesktopProviderIds.has(provider)
+}
+
+/** 可选模型以远端目录为准，空编号、自动占位与明确不可用的模型不会进入菜单。 */
+export function getDesktopAvailableProviderModels(
+  catalog: ProviderModelCatalog
+): ProviderModelCatalogEntry[] {
+  if (catalog.source !== 'remote' || catalog.error) return []
+  return catalog.models.filter(
+    (model) =>
+      !isBlank(model.id) && model.id.trim().toLowerCase() !== 'auto' && !isFalse(model.available)
+  )
+}
 
 function createInjectedPreset(manifest: ProviderScriptManifest): ModelProviderPreset {
   return {
@@ -60,11 +80,11 @@ export const BuiltInDesktopModelProviderPresets: readonly ModelProviderPreset[] 
     }
   )
 
-/** Desktop 不提供任意 JS 模型适配器入口。 */
+/** Desktop 的供应商目录与后台模型入口共用此边界。 */
 export function isDesktopModelProviderPresetSupported(
-  preset: Pick<ModelProviderPreset, 'adapterKind'>
+  preset: Pick<ModelProviderPreset, 'id' | 'adapterKind'>
 ): boolean {
-  return preset.adapterKind !== 'custom-js'
+  return isDesktopModelProviderIdSupported(preset.id) && preset.adapterKind !== 'custom-js'
 }
 
 /**
@@ -74,9 +94,11 @@ export function isDesktopModelProviderPresetSupported(
 export function listDesktopModelProviderPresets(
   runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
 ): ModelProviderPreset[] {
-  const injected = runtimeConfigs.flatMap((config) =>
-    config.providerScript ? [createInjectedPreset(config.providerScript)] : []
-  )
+  const injected = runtimeConfigs
+    .flatMap((config) =>
+      config.providerScript ? [createInjectedPreset(config.providerScript)] : []
+    )
+    .filter(isDesktopModelProviderPresetSupported)
   const byProvider = new Map<ChatProviderId, ModelProviderPreset>()
   BuiltInDesktopModelProviderPresets.forEach((preset) => byProvider.set(preset.id, preset))
   injected.forEach((preset) => byProvider.set(preset.id, preset))
@@ -123,6 +145,26 @@ export function getDesktopDefaultProviderRuntimeConfig(
       providerScript: preset.providerScript,
     }
   )
+}
+
+/** 服务凭证以当前系统配置为准；只有历史配置缺少供应商行时才使用聊天配置。 */
+export function resolveDesktopProviderRuntimeConfig(
+  provider: ChatProviderId,
+  config: ChatConfig,
+  runtimeConfigs: readonly AgentProviderRuntimeConfig[]
+): AgentProviderRuntimeConfig {
+  const configured = runtimeConfigs.find((entry) => entry.provider === provider)
+  if (configured) return configured
+
+  const defaults = getDesktopDefaultProviderRuntimeConfig(provider, runtimeConfigs)
+  return provider === config.provider
+    ? {
+        ...defaults,
+        apiKey: config.apiKey,
+        baseURL: config.baseURL,
+        defaultModel: config.model,
+      }
+    : defaults
 }
 
 export function resolveDesktopProviderModel(

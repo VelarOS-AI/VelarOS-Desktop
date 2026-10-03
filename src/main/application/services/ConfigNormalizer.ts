@@ -6,17 +6,18 @@ import {
   type AgentProviderRuntimeConfig,
   type ChatProviderId,
   type ModelProviderCollectionApi,
-  OllamaProviderId,
 } from '@velaros-ai/model'
 import { modelProfiles } from '@velaros-ai/model'
-import { modelCatalog } from '@velaros-ai/model/catalog'
 
 import {
   DefaultBrowserConfig,
   DefaultChatConfig,
   DefaultSystemConfig,
 } from '@shared/constants/config'
-import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
+import {
+  isDesktopModelProviderIdSupported,
+  isDesktopModelProviderPresetSupported,
+} from '@shared/model/DesktopModelCatalog'
 
 import {
   collectPersistedDynamicProviderIds,
@@ -59,8 +60,18 @@ class ConfigNormalizer implements ConfigNormalizerApi {
   /** 归一化完整配置。 */
   public normalizeStore(input: PersistedConfigStoreInput): ConfigStoreShape {
     const persistedDynamicProviderIds = collectPersistedDynamicProviderIds(input.system)
-    const chat = this.normalizeChatConfig(input.chat)
-    const system = this.normalizeSystemConfig(input.system, chat, persistedDynamicProviderIds)
+    const normalizedChat = this.normalizeChatConfig(input.chat)
+    const system = this.normalizeSystemConfig(
+      input.system,
+      normalizedChat,
+      persistedDynamicProviderIds
+    )
+    const runtime = system.providerRuntimeConfigs.find(
+      (entry) => entry.provider === normalizedChat.provider
+    )
+    const chat = runtime
+      ? { ...normalizedChat, apiKey: runtime.apiKey, baseURL: runtime.baseURL }
+      : normalizedChat
     const browser = normalizeBrowserConfig(input.browser)
 
     return { chat, system, browser }
@@ -163,14 +174,14 @@ class ConfigNormalizer implements ConfigNormalizerApi {
           .find((candidate) => candidate.id === config.provider)
         return !!preset && isDesktopModelProviderPresetSupported(preset)
       })
-      .map((config) => this.applyApiKeyFallback(this.applyProviderEnvFallback(config)))
+      .map((config) => this.applyApiKeyFallback(config))
   }
 
   /**
    * 归一化所有模型供应商运行配置。
    *
    * 以默认供应商列表为基准，磁盘配置只覆盖已知供应商；
-   * 当前聊天供应商会继承聊天配置中的密钥、基础地址和默认模型，并迁移为启用状态。
+   * 缺少供应商行的历史聊天配置会迁移为运行配置；显式运行配置保持其凭证和启用状态。
    */
   private normalizeProviderRuntimeConfigs(
     providerRuntimeConfigs: PersistedProviderRuntimeConfigInput[],
@@ -193,7 +204,11 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     const preservedDynamicRows = providerRuntimeConfigs
       .filter((item) => {
         const id = item.provider.trim()
-        return !knownProviders.has(id) && persistedDynamicProviderIds.has(id)
+        return (
+          isDesktopModelProviderIdSupported(id) &&
+          !knownProviders.has(id) &&
+          persistedDynamicProviderIds.has(id)
+        )
       })
       .map((item) => preservePersistedDynamicProviderRuntimeConfig(item))
 
@@ -223,35 +238,30 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     chatConfig: Pick<ChatConfig, 'provider' | 'apiKey' | 'baseURL' | 'model'>
   ): AgentProviderRuntimeConfig {
     const baseConfig = this.applyApiKeyFallback({
-      ...this.applyProviderEnvFallback(fallback),
+      ...fallback,
       enabled: isBoolean(input?.enabled) ? input.enabled : fallback.enabled,
       apiKey: input?.apiKey ?? fallback.apiKey,
-      baseURL: this.normalizeRuntimeBaseURL(
-        fallback.provider,
-        input?.baseURL || this.applyProviderEnvFallback(fallback).baseURL
-      ),
+      baseURL: this.normalizeRuntimeBaseURL(fallback.provider, input?.baseURL || fallback.baseURL),
       defaultModel: this.providerCollection.resolveModel(
         fallback.provider,
-        input?.defaultModel || this.applyProviderEnvFallback(fallback).defaultModel
+        input?.defaultModel || fallback.defaultModel
       ),
       providerScript: fallback.providerScript,
     })
-    const envAwareBaseConfig = this.applyProviderEnvFallback(baseConfig)
-
-    if (envAwareBaseConfig.provider !== chatConfig.provider) return envAwareBaseConfig
+    if (input || baseConfig.provider !== chatConfig.provider) return baseConfig
 
     return this.applyApiKeyFallback({
-      ...envAwareBaseConfig,
+      ...baseConfig,
       enabled:
-        this.providerCollection.requireOperationalManifest(envAwareBaseConfig.provider)
-          .adapterKind === 'provider-script'
-          ? envAwareBaseConfig.enabled
+        this.providerCollection.requireOperationalManifest(baseConfig.provider).adapterKind ===
+        'provider-script'
+          ? baseConfig.enabled
           : true,
-      apiKey: envAwareBaseConfig.apiKey || chatConfig.apiKey,
-      baseURL: chatConfig.baseURL || envAwareBaseConfig.baseURL,
+      apiKey: baseConfig.apiKey || chatConfig.apiKey,
+      baseURL: chatConfig.baseURL || baseConfig.baseURL,
       defaultModel: this.providerCollection.resolveModel(
-        envAwareBaseConfig.provider,
-        chatConfig.model || envAwareBaseConfig.defaultModel
+        baseConfig.provider,
+        chatConfig.model || baseConfig.defaultModel
       ),
     })
   }
@@ -268,6 +278,8 @@ class ConfigNormalizer implements ConfigNormalizerApi {
   }
 
   private isKnownUnsupportedProviderId(providerId: string): boolean {
+    if (!isDesktopModelProviderIdSupported(providerId)) return true
+
     return this.providerCollection
       .listPresets()
       .some((preset) => preset.id === providerId && !isDesktopModelProviderPresetSupported(preset))
@@ -289,6 +301,8 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     const entries = Object.entries(defaults).map(([taskId, defaultConfig]) => {
       const rawInput = input?.[taskId]
       const rawProvider = rawInput?.provider?.trim()
+      if (rawProvider && this.isKnownUnsupportedProviderId(rawProvider))
+        return [taskId, defaultConfig] as const
       const model = rawInput?.model?.trim() ?? defaultConfig.model
       const enabled = isBoolean(rawInput?.enabled) ? rawInput.enabled : defaultConfig.enabled
       const provider = this.normalizeProviderId(rawProvider) ?? defaultConfig.provider
@@ -300,25 +314,7 @@ class ConfigNormalizer implements ConfigNormalizerApi {
 
   /** 获取 provider 默认运行配置。 */
   private getProviderRuntimeDefaults(provider: ChatProviderId): AgentProviderRuntimeConfig {
-    return this.applyProviderEnvFallback(this.providerCollection.getDefaultRuntimeConfig(provider))
-  }
-
-  /** 应用本地模型环境变量，避免用户必须进设置页手填 Ollama 细节。 */
-  private applyProviderEnvFallback<T extends AgentProviderRuntimeConfig>(config: T): T {
-    if (config.provider !== OllamaProviderId) return config
-
-    return {
-      ...config,
-      baseURL: modelCatalog.resolveOllamaBaseURL(config.baseURL, {
-        read: (name) => this.environment[name],
-      }),
-      defaultModel: this.providerCollection.resolveModel(
-        config.provider,
-        modelCatalog.resolveOllamaChatModel(config.defaultModel, {
-          read: (name) => process.env[name],
-        })
-      ),
-    }
+    return this.providerCollection.getDefaultRuntimeConfig(provider)
   }
 
   /** 给 provider config 应用 API Key 兜底。 */

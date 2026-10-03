@@ -97,3 +97,35 @@ void test('rejects a declared provider-script model that is marked unavailable',
     /\u6307\u5b9a\u6a21\u578b fixture-provider\/offline \u4e0d\u53ef\u7528\u3002/u
   )
 })
+
+void test('execution uses the same current service credentials as Settings and the model menu', () => {
+  const runtime = {
+    provider: 'openai' as const,
+    enabled: true,
+    apiKey: 'latest-key',
+    baseURL: 'https://latest.example/v1',
+    defaultModel: 'gpt-5',
+  }
+  for (const selection of [{}, { provider: 'openai' as const }]) {
+    const result = createResolver()(chatConfig, { providerRuntimeConfigs: [runtime] }, selection)
+    assert.equal(result.apiKey, runtime.apiKey)
+    assert.equal(result.baseURL, runtime.baseURL)
+  }
+  assert.throws(
+    () =>
+      createResolver()(
+        chatConfig,
+        { providerRuntimeConfigs: [{ ...runtime, enabled: false }] },
+        {}
+      ),
+    /disabled/
+  )
+})
+
+void test('historical selections cannot execute outside the current product provider boundary', () => {
+  for (const provider of ['ollama', 'lmstudio', 'airjelly'] as const)
+    assert.throws(
+      () => createResolver()(chatConfig, systemConfig, { provider: provider as ChatProviderId }),
+      /供应商/
+    )
+})

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ConfigKeyValue, DesktopBrowserConfig, SystemConfig } from '@velaros/ipc'
 
+import { AppError, Log } from '@velaros-ai/core'
 import type { Result } from '@velaros-ai/core/result'
 import { Result as ResultFactory } from '@velaros-ai/core/result'
 
@@ -37,9 +38,11 @@ const BrowserConfigAdapter: ConfigDomainAdapter<DesktopBrowserConfig> = {
 
 function useConfigDomainState<T>(adapter: ConfigDomainAdapter<T>): {
   config: T
+  isReady: boolean
   persist: (updater: (current: T) => T) => Promise<Result<void>>
 } {
   const [config, setConfig] = useState<T>(adapter.initial)
+  const [isReady, setIsReady] = useState(false)
   const configRef = useRef(config)
   const apiRef = useRef<Nullable<SettingsApi>>(null)
   const {
@@ -71,13 +74,17 @@ function useConfigDomainState<T>(adapter: ConfigDomainAdapter<T>): {
           if (!isHydrationActive(generation) || !result.ok) return
           configRef.current = result.data
           setConfig(result.data)
+          setIsReady(true)
         })
+        .catch((error) =>
+          Log.tag('app-config').warn('Failed to hydrate application settings', error)
+        )
         .finally(() => completeHydration(generation))
     }
 
     hydrate()
     const unsubscribeConfig = api.onConfigChangedExternally((event) => {
-      if (event.key === adapter.key) hydrate()
+      if (event.key === adapter.key || (adapter.key === 'system' && event.key === 'chat')) hydrate()
     })
 
     return () => {
@@ -88,10 +95,12 @@ function useConfigDomainState<T>(adapter: ConfigDomainAdapter<T>): {
 
   const persist = useCallback(
     async (updater: (current: T) => T): Promise<Result<void>> => {
+      abandonHydration()
       const previous = configRef.current
       const next = updater(previous)
       configRef.current = next
       setConfig(next)
+      setIsReady(true)
 
       const generation = startPersist()
       const api = apiRef.current
@@ -100,7 +109,9 @@ function useConfigDomainState<T>(adapter: ConfigDomainAdapter<T>): {
         return ResultFactory.ok(undefined)
       }
 
-      const result = await adapter.set(api, next)
+      const result = await adapter
+        .set(api, next)
+        .catch((error) => ResultFactory.fail<void>(AppError.from(error, 'IPC')))
       if (!result.ok && isPersistActive(generation)) {
         configRef.current = previous
         setConfig(previous)
@@ -108,14 +119,15 @@ function useConfigDomainState<T>(adapter: ConfigDomainAdapter<T>): {
       completePersist(generation)
       return result
     },
-    [adapter, completePersist, isPersistActive, startPersist]
+    [abandonHydration, adapter, completePersist, isPersistActive, startPersist]
   )
 
-  return { config, persist }
+  return { config, isReady, persist }
 }
 
 export function useAppConfigState(): {
   runtimeConfig: SystemConfig
+  runtimeConfigReady: boolean
   browserConfig: DesktopBrowserConfig
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>
   persistBrowserConfig: (updater: BrowserConfigUpdater) => Promise<Result<void>>
@@ -125,6 +137,7 @@ export function useAppConfigState(): {
 
   return {
     runtimeConfig: system.config,
+    runtimeConfigReady: system.isReady,
     browserConfig: browser.config,
     persistConfig: system.persist,
     persistBrowserConfig: browser.persist,

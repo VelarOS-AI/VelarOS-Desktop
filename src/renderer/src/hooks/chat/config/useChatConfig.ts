@@ -21,13 +21,11 @@ if (import.meta.hot) {
 function ChatConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { t } = useI18n()
   const { modelProvider } = useAppConfig()
-  const { openRouter, providerRuntimeConfigs, setOpenRouterConfig, setProviderRuntimeConfig } =
-    modelProvider
+  const { openRouter, providerRuntimeConfigs, setOpenRouterConfig } = modelProvider
   const value = useChatConfigState({
     openRouter,
     providerRuntimeConfigs,
     setOpenRouterConfig,
-    setProviderRuntimeConfig,
     t,
   })
 

@@ -15,7 +15,7 @@
 //
 // 红了就把这条接口从门面一路删到主进程的服务方法，或者把用它的地方接上。
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -45,7 +45,12 @@ function listSources(roots) {
     { cwd: ROOT_DIR, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
   )
     .split('\0')
-    .filter((path) => /\.(?:ts|tsx)$/u.test(path) && !path.endsWith('.d.ts'))
+    .filter(
+      (path) =>
+        /\.(?:ts|tsx)$/u.test(path) &&
+        !path.endsWith('.d.ts') &&
+        existsSync(resolve(ROOT_DIR, path))
+    )
 }
 
 function walk(node, visit) {

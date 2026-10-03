@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react'
+/** 设置和聊天菜单订阅同一份供应商校验状态，过期响应不能覆盖新配置。 */
+import { useCallback, useSyncExternalStore } from 'react'
 
 import { AppError, isBlank } from '@velaros-ai/core'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
@@ -10,9 +11,13 @@ import {
 import { useStableGlobalMessageWithProvidedT } from '@/hooks/useStableMessaging'
 import type { MessageKey } from '@/i18n'
 import {
+  beginProviderValidation,
   getCachedProviderValidation,
+  getProviderValidationRevision,
   getProviderValidationSignature,
+  getProviderValidationSignatureRevision,
   rememberProviderValidation,
+  subscribeProviderValidation,
   validateProviderRuntimeConfig,
 } from '@/utils/model/providerValidation.utils'
 
@@ -25,14 +30,11 @@ export interface ProviderValidationState {
 }
 
 interface UseProviderValidationReturn {
-  providerValidationStates: Partial<Record<ChatProviderId, ProviderValidationState>>
-  getProviderValidationState: (provider: ChatProviderId) => ProviderValidationState | undefined
-  applyProviderValidationState: (
+  getProviderValidationState: (
     provider: ChatProviderId,
     apiKey: string,
-    baseURL: string,
-    nextState: Pick<ProviderValidationState, 'status' | 'message'>
-  ) => void
+    baseURL: string
+  ) => ProviderValidationState
   hydrateProviderValidationState: (
     provider: ChatProviderId,
     apiKey: string,
@@ -47,32 +49,10 @@ export function useProviderValidation(
   providerRuntimeConfigs: AgentProviderRuntimeConfig[] = []
 ): UseProviderValidationReturn {
   const { messageLatest: globalMessageLatest, tLatest } = useStableGlobalMessageWithProvidedT(t)
-  const [providerValidationStates, setProviderValidationStates] = useState<
-    Partial<Record<ChatProviderId, ProviderValidationState>>
-  >({})
-
-  const getProviderValidationState = useCallback(
-    (provider: ChatProviderId): ProviderValidationState | undefined =>
-      providerValidationStates[provider],
-    [providerValidationStates]
-  )
-
-  const applyProviderValidationState = useCallback(
-    (
-      provider: ChatProviderId,
-      apiKey: string,
-      baseURL: string,
-      nextState: Pick<ProviderValidationState, 'status' | 'message'>
-    ): void => {
-      setProviderValidationStates((previous) => ({
-        ...previous,
-        [provider]: {
-          ...nextState,
-          signature: getProviderValidationSignature(provider, apiKey, baseURL),
-        },
-      }))
-    },
-    []
+  useSyncExternalStore(
+    subscribeProviderValidation,
+    getProviderValidationRevision,
+    getProviderValidationRevision
   )
 
   const runProviderValidation = useCallback(
@@ -82,81 +62,32 @@ export function useProviderValidation(
         runtimeConfig.apiKey,
         runtimeConfig.baseURL
       )
-
       if (
         isBlank(runtimeConfig.apiKey) &&
         !getDesktopModelProviderPreset(runtimeConfig.provider, [runtimeConfig]).apiKeyOptional
-      ) {
-        setProviderValidationStates((previous) => ({
-          ...previous,
-          [runtimeConfig.provider]: {
-            status: 'idle',
-            message: null,
-            signature,
-          },
-        }))
+      )
         return
-      }
-
-      setProviderValidationStates((previous) => ({
-        ...previous,
-        [runtimeConfig.provider]: {
-          status: 'checking',
-          message: tLatest.current('settings.providerValidationChecking'),
-          signature,
-        },
-      }))
-
+      const generation = beginProviderValidation(signature)
       try {
         const result = await validateProviderRuntimeConfig(runtimeConfig)
-        const nextStatus = result.ok ? 'valid' : 'invalid'
-        const nextMessage = result.ok
+        if (getProviderValidationSignatureRevision(signature) !== generation) return
+        const message = result.ok
           ? tLatest.current('settings.providerValidationValid')
           : result.message || tLatest.current('settings.providerValidationInvalid')
-
-        rememberProviderValidation(signature, nextStatus, nextMessage)
-        setProviderValidationStates((previous) => {
-          if (previous[runtimeConfig.provider]?.signature !== signature) return previous
-
-          return {
-            ...previous,
-            [runtimeConfig.provider]: {
-              status: nextStatus,
-              message: nextMessage,
-              signature,
-            },
-          }
-        })
-
-        if (!result.ok) {
+        rememberProviderValidation(signature, result.ok ? 'valid' : 'invalid', message)
+        if (!result.ok)
           globalMessageLatest.current.error({
             title: tLatest.current('settings.providerValidationInvalid'),
-            description: nextMessage,
+            description: message,
           })
-        }
-      } catch (validationError: any) {
-        const message = AppError.getMessage(validationError)
-        const nextMessage = isBlank(message)
-          ? tLatest.current('settings.providerValidationInvalid')
-          : message
-
-        rememberProviderValidation(signature, 'invalid', nextMessage)
-        setProviderValidationStates((previous) => {
-          if (previous[runtimeConfig.provider]?.signature !== signature) return previous
-
-          return {
-            ...previous,
-            [runtimeConfig.provider]: {
-              status: 'invalid',
-              message: nextMessage,
-              signature,
-            },
-          }
-        })
-
+      } catch (error) {
+        if (getProviderValidationSignatureRevision(signature) !== generation) return
+        const message =
+          AppError.getMessage(error) || tLatest.current('settings.providerValidationInvalid')
+        rememberProviderValidation(signature, 'invalid', message)
         globalMessageLatest.current.error({
           title: tLatest.current('settings.providerValidationInvalid'),
-          description: nextMessage,
+          description: message,
         })
       }
     },
@@ -170,38 +101,11 @@ export function useProviderValidation(
       baseURL: string,
       options?: { autoValidate?: boolean; useCache?: boolean }
     ): void => {
-      const signature = getProviderValidationSignature(provider, apiKey, baseURL)
-
       const preset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
-      if (isBlank(apiKey) && !preset.apiKeyOptional) {
-        applyProviderValidationState(provider, apiKey, baseURL, {
-          status: 'idle',
-          message: null,
-        })
-        return
-      }
-
-      if (options?.useCache ?? true) {
-        const cachedValidation = getCachedProviderValidation(signature)
-        if (cachedValidation) {
-          applyProviderValidationState(provider, apiKey, baseURL, {
-            status: cachedValidation.status,
-            message:
-              cachedValidation.message ??
-              (cachedValidation.status === 'valid'
-                ? t('settings.providerValidationValid')
-                : t('settings.providerValidationInvalid')),
-          })
-          return
-        }
-      }
-
-      applyProviderValidationState(provider, apiKey, baseURL, {
-        status: 'idle',
-        message: null,
-      })
-
-      if (options?.autoValidate) {
+      if (isBlank(apiKey) && !preset.apiKeyOptional) return
+      const signature = getProviderValidationSignature(provider, apiKey, baseURL)
+      if ((options?.useCache ?? true) && getCachedProviderValidation(signature)) return
+      if (options?.autoValidate)
         void runProviderValidation({
           provider,
           enabled: true,
@@ -210,16 +114,33 @@ export function useProviderValidation(
           defaultModel: resolveDesktopProviderModel(provider, undefined, providerRuntimeConfigs),
           providerScript: preset.providerScript,
         })
-      }
     },
-    [applyProviderValidationState, providerRuntimeConfigs, runProviderValidation, t]
+    [providerRuntimeConfigs, runProviderValidation]
   )
 
-  return {
-    providerValidationStates,
-    getProviderValidationState,
-    applyProviderValidationState,
-    hydrateProviderValidationState,
-    runProviderValidation,
+  const getProviderValidationState = (
+    provider: ChatProviderId,
+    apiKey: string,
+    baseURL: string
+  ): ProviderValidationState => {
+    const signature = getProviderValidationSignature(provider, apiKey, baseURL)
+    const preset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
+    const cached =
+      isBlank(apiKey) && !preset.apiKeyOptional ? null : getCachedProviderValidation(signature)
+    return {
+      signature,
+      status: cached?.status ?? 'idle',
+      message: cached
+        ? cached.message ||
+          t(
+            cached.status === 'checking'
+              ? 'settings.providerValidationChecking'
+              : cached.status === 'valid'
+                ? 'settings.providerValidationValid'
+                : 'settings.providerValidationInvalid'
+          )
+        : null,
+    }
   }
+  return { getProviderValidationState, hydrateProviderValidationState, runProviderValidation }
 }

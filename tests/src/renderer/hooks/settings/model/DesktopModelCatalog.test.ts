@@ -9,9 +9,11 @@ import type {
 
 import {
   BuiltInDesktopModelProviderPresets,
+  createDesktopDefaultProviderRuntimeConfigs,
   getDesktopModelProviderPreset,
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
+  resolveDesktopProviderRuntimeConfig,
 } from '../../../../../../src/shared/model/DesktopModelCatalog'
 
 void test('Desktop built-ins omit arbitrary JS adapters and use concise gateway copy', () => {
@@ -72,4 +74,48 @@ void test('provider-script projection is isolated to the supplied Desktop config
   )
   assert.equal(getDesktopModelProviderPreset(first.provider, [first]).defaultModel, 'first-model')
   assert.equal(resolveDesktopProviderModel(second.provider, undefined, [second]), 'second-model')
+})
+
+void test('product provider boundaries also apply to enabled injected manifests and defaults', () => {
+  const runtimeConfigs = ['ollama', 'lmstudio', 'airjelly'].map((id) =>
+    createInjectedRuntime(id, 'legacy-model')
+  )
+  const presets = listDesktopModelProviderPresets(runtimeConfigs)
+  const defaults = createDesktopDefaultProviderRuntimeConfigs(runtimeConfigs)
+  for (const runtime of runtimeConfigs) {
+    assert.equal(
+      presets.some((preset) => preset.id === runtime.provider),
+      false
+    )
+    assert.equal(
+      defaults.some((entry) => entry.provider === runtime.provider),
+      false
+    )
+  }
+  assert.equal(
+    presets.some((preset) => preset.id === 'openai-compatible-gateway'),
+    true
+  )
+  assert.equal(
+    presets.some((preset) => preset.id === 'openai'),
+    true
+  )
+})
+
+void test('explicit service configuration wins over obsolete chat credentials, including clearing and disabling', () => {
+  const config = {
+    provider: 'openai' as const,
+    apiKey: 'obsolete',
+    baseURL: 'https://old.example/v1',
+    model: 'old',
+  }
+  const runtime = {
+    provider: 'openai' as const,
+    enabled: false,
+    apiKey: '',
+    baseURL: 'https://new.example/v1',
+    defaultModel: 'new',
+  }
+  assert.deepEqual(resolveDesktopProviderRuntimeConfig('openai', config, [runtime]), runtime)
+  assert.equal(resolveDesktopProviderRuntimeConfig('openai', config, []).apiKey, 'obsolete')
 })

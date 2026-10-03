@@ -8,7 +8,6 @@ import { OpenRouterFreeModelId } from '@velaros-ai/model/catalog'
 
 import { DefaultChatConfig } from '@shared/constants/config'
 import { useChatConfigPersistence } from '@/hooks/chat/config/useChatConfigPersistence'
-import { useChatConfigProviderSync } from '@/hooks/chat/config/useChatConfigProviderSync'
 import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@/hooks/generic'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
@@ -27,14 +26,14 @@ export function useChatConfigState({
   openRouter,
   providerRuntimeConfigs,
   setOpenRouterConfig,
-  setProviderRuntimeConfig,
   t,
 }: UseChatConfigStateOptions): UseChatConfigReturn {
-  const [config, setConfig] = useState<ChatConfig>(DefaultChatConfig)
+  const [storedConfig, setConfig] = useState<ChatConfig>(DefaultChatConfig)
+  const config = normalizeChatConfig(storedConfig, providerRuntimeConfigs)
   const [isReady, setIsReady] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<Nullable<AppError>>(null)
-  const configRef = useRef(config)
+  const configRef = useLatest(config)
   const initialOpenRouterFreeDebugSyncAppliedRef = useRef(false)
 
   const setConfigState = useCallback((nextConfig: ChatConfig): void => {
@@ -48,10 +47,6 @@ export function useChatConfigState({
       providerRuntimeConfigs,
     })
   const { completeIfActive, isActive, start: startRefreshGeneration } = useMonotonicAsyncRequest()
-  const scheduleProviderRuntimeSync = useChatConfigProviderSync({
-    providerRuntimeConfigs,
-    setProviderRuntimeConfig,
-  })
   const providerRuntimeConfigsLatest = useLatest(providerRuntimeConfigs)
 
   const replaceConfig = useCallback(
@@ -64,10 +59,9 @@ export function useChatConfigState({
 
       setError(null)
       setConfigState(normalizedConfig)
-      scheduleProviderRuntimeSync(normalizedConfig)
       await persistByStrategy(normalizedConfig, options?.persist ?? 'debounced')
     },
-    [persistByStrategy, providerRuntimeConfigs, scheduleProviderRuntimeSync, setConfigState]
+    [persistByStrategy, providerRuntimeConfigs, setConfigState]
   )
 
   const updateConfig = useCallback(
@@ -130,9 +124,8 @@ export function useChatConfigState({
       setConfigState(normalizedConfig)
       rememberPersistedConfig(loadedConfig)
       setIsReady(true)
-      scheduleProviderRuntimeSync(normalizedConfig)
 
-      if (serializeChatConfig(normalizedConfig) !== serializeChatConfig(loadedConfig)) {
+      if (normalizedConfig.model !== loadedConfig.model) {
         void persistConfig(normalizedConfig, { silent: true })
       }
     } catch (loadError: any) {

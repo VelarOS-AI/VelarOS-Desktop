@@ -71,7 +71,11 @@ void test('settings discovery and chat resolution share the current Model catalo
     openRouter: { useFreeModelsForDebug: false },
   })
   assert.equal(model.contextWindow, 64000)
-  assert.deepEqual(requests, ['https://provider.example/v1/models'])
+  // 凭据验证与目录获取均经当前 Model 传输；后续聊天复用目录，不再发第三次查询。
+  assert.deepEqual(requests, [
+    'https://provider.example/v1/models',
+    'https://provider.example/v1/models',
+  ])
   const validation = await service.validateProviderRuntime({
     provider: 'openrouter',
     apiKey: 'invalid',

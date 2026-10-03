@@ -3,7 +3,10 @@ import type { ChatConfig } from '@velaros/ipc'
 import { type AppError } from '@velaros-ai/core/error'
 import type { AgentProviderRuntimeConfig } from '@velaros-ai/model/contracts'
 
-import { resolveDesktopProviderModel } from '@shared/model/DesktopModelCatalog'
+import {
+  resolveDesktopProviderModel,
+  resolveDesktopProviderRuntimeConfig,
+} from '@shared/model/DesktopModelCatalog'
 
 export type PersistStrategy = 'debounced' | 'immediate'
 
@@ -33,9 +36,15 @@ export function normalizeChatConfig(
   config: ChatConfig,
   providerRuntimeConfigs: AgentProviderRuntimeConfig[] = []
 ): ChatConfig {
+  const runtime = resolveDesktopProviderRuntimeConfig(
+    config.provider,
+    config,
+    providerRuntimeConfigs
+  )
   return {
     ...config,
-    baseURL: config.baseURL.trim(),
+    apiKey: runtime.apiKey,
+    baseURL: runtime.baseURL.trim(),
     model: resolveDesktopProviderModel(config.provider, config.model, providerRuntimeConfigs),
   }
 }

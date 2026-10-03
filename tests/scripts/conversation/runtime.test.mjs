@@ -135,7 +135,7 @@ test(
 )
 
 const marker = (request) => {
-  const tag = request.compiledPrompt.match(/当前帧标记：(@@s[\da-f]+)。普通/)
+  const tag = request.compiledPrompt.match(/当前帧标记：(@@s[0-9a-z]+)。普通/)
   assert(tag, 'The real Runtime must own the ScriptAct protocol')
   return tag[1]
 }

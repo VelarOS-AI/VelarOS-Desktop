@@ -10,12 +10,15 @@ type CachedProviderValidation = {
   message: Nullable<string>
   validatedAt: number
 }
+type PendingProviderValidation = Omit<CachedProviderValidation, 'status'> & { status: 'checking' }
 
 const ProviderValidationCacheStorageKey = 'velaros.provider-validation-cache.v1'
 const log = Log.tag('provider-validation-cache')
 // 同一 renderer 写 localStorage 不会产生 storage 事件；用 revision 显式唤醒已挂载的模型选择器。
 let providerValidationRevision = 0
 const providerValidationListeners = new Set<() => void>()
+const providerValidationSignatureRevisions = new Map<string, number>()
+const pendingProviderValidations = new Map<string, PendingProviderValidation>()
 const providerValidationCacheStore = createLocalStorageJsonStore<
   Record<string, CachedProviderValidation>
 >({
@@ -41,8 +44,8 @@ export async function validateProviderRuntimeConfig(
 
   const result = await rendererIpc.settings.validateProviderRuntime({
     provider: runtimeConfig.provider,
-    apiKey: runtimeConfig.apiKey,
-    baseURL: normalizeBaseURL(runtimeConfig.baseURL),
+    apiKey: runtimeConfig.apiKey.trim(),
+    baseURL: normalizeBaseURL(runtimeConfig.baseURL.trim()),
     defaultModel: runtimeConfig.defaultModel,
   })
 
@@ -84,13 +87,34 @@ export function subscribeProviderValidation(listener: () => void): () => void {
   return () => providerValidationListeners.delete(listener)
 }
 
-function publishProviderValidationChange(): void {
+function publishProviderValidationChange(signature: string): void {
   providerValidationRevision += 1
+  providerValidationSignatureRevisions.set(signature, providerValidationRevision)
   for (const listener of providerValidationListeners) listener()
 }
 
-export function getCachedProviderValidation(signature: string): Nullable<CachedProviderValidation> {
-  return toNullable(readProviderValidationCache()[signature])
+export function getProviderValidationSignatureRevision(signature: string): number {
+  return providerValidationSignatureRevisions.get(signature) ?? 0
+}
+
+/** 检查中的状态仅在内存广播；代次同时阻止旧请求覆盖新校验结果。 */
+export function beginProviderValidation(signature: string): number {
+  pendingProviderValidations.set(signature, {
+    status: 'checking',
+    message: null,
+    validatedAt: Date.now(),
+  })
+  publishProviderValidationChange(signature)
+  return getProviderValidationSignatureRevision(signature)
+}
+
+export function getCachedProviderValidation(
+  signature: string
+): Nullable<CachedProviderValidation | PendingProviderValidation> {
+  return (
+    pendingProviderValidations.get(signature) ??
+    toNullable(readProviderValidationCache()[signature])
+  )
 }
 
 export function rememberProviderValidation(
@@ -99,11 +123,12 @@ export function rememberProviderValidation(
   message: Nullable<string>
 ): void {
   const cache = readProviderValidationCache()
+  pendingProviderValidations.delete(signature)
   cache[signature] = {
     status,
     message,
     validatedAt: Date.now(),
   }
   writeProviderValidationCache(cache)
-  publishProviderValidationChange()
+  publishProviderValidationChange(signature)
 }

@@ -3,7 +3,7 @@ import type {
   CloudVelarDevManagedModelConfig,
   CloudVelarManagedModelConfig,
 } from '@velaros/ipc'
-import { describe, expect, test } from 'bun:test'
+import { afterEach, describe, expect, test } from 'bun:test'
 
 import { DefaultChatConfig } from '@shared/constants/config'
 import { resolveDesktopProviderModel } from '@shared/model/DesktopModelCatalog'
@@ -15,6 +15,17 @@ import {
   getCloudManagedModelSelectionValue,
   getVelarManagedModelSelectionValue,
 } from '../../../../../src/renderer/src/utils/model/modelOptions.utils'
+import {
+  getProviderValidationSignature,
+  rememberProviderValidation,
+} from '../../../../../src/renderer/src/utils/model/providerValidation.utils'
+
+const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window')
+afterEach(() => {
+  if (originalWindowDescriptor)
+    Object.defineProperty(globalThis, 'window', originalWindowDescriptor)
+  else Reflect.deleteProperty(globalThis, 'window')
+})
 
 const ManagedModel: CloudVelarManagedModelConfig = {
   enabled: true,
@@ -205,12 +216,29 @@ describe('Velar managed model defaults', () => {
   })
 
   test('uses the chat-fetched gateway catalog and removes the auto placeholder', () => {
+    const values = new Map<string, string>()
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        localStorage: {
+          getItem: (key: string): string | null => values.get(key) ?? null,
+          setItem: (key: string, value: string): void => {
+            values.set(key, value)
+          },
+        },
+      },
+    })
     const config: ChatConfig = {
       provider: 'openai-compatible-gateway',
       apiKey: 'test-key',
       baseURL: 'https://gateway.example/v1',
       model: 'auto',
     }
+    rememberProviderValidation(
+      getProviderValidationSignature(config.provider, config.apiKey, config.baseURL),
+      'valid',
+      null
+    )
     const providerRuntimeConfigs = [
       {
         provider: 'openai-compatible-gateway' as const,
@@ -266,10 +294,7 @@ describe('Velar managed model defaults', () => {
     expect(providers.find((provider) => provider.value === 'velar-dev')).toMatchObject({
       label: 'VelarOS-Dev',
       defaultModel: DevManagedModel.defaultModel,
-      models: [
-        { value: DevManagedModel.models[0].id, label: 'GPT-5.6 Sol', disabled: false },
-        { value: DevManagedModel.models[1].id, label: 'GPT Image 1', disabled: true },
-      ],
+      models: [{ value: DevManagedModel.models[0].id, label: 'GPT-5.6 Sol', disabled: false }],
     })
   })
 })

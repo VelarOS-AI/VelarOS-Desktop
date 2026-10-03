@@ -7,13 +7,7 @@ import type {
 } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 
-import { isBlank, isEmpty, isFalse } from '@velaros-ai/core'
-import { modelCatalog } from '@velaros-ai/model/catalog'
-import {
-  CustomModelProviderIds,
-  OllamaProviderId,
-  OpenRouterFreeModelId,
-} from '@velaros-ai/model/catalog'
+import { isBlank, isEmpty } from '@velaros-ai/core'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -23,11 +17,12 @@ import type {
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
-  getDesktopDefaultProviderRuntimeConfig,
+  getDesktopAvailableProviderModels,
   getDesktopModelProviderPreset,
-  getDesktopVisibleProviderModels,
+  isDesktopModelProviderIdSupported,
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
+  resolveDesktopProviderRuntimeConfig,
 } from '@shared/model/DesktopModelCatalog'
 import type { MessageKey } from '@/i18n'
 
@@ -53,13 +48,6 @@ interface ProviderModelSelectOption {
   description?: string
   defaultModel: string
   models: ModelSelectOption[]
-}
-
-interface BuildComposerModelOptionsArgs {
-  provider: ChatProviderId
-  defaultModel: string
-  selectedModel: string
-  options: ModelSelectOption[]
 }
 
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
@@ -245,142 +233,17 @@ function buildCloudManagedModelOptions(
     : buildVelarDevManagedModelOptions(managedModel, t)
 }
 
-function createModelSelectOption(
-  provider: ChatProviderId,
-  model: string,
-  t: Translate,
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[] = []
-): ModelSelectOption {
-  const injectedModel = getDesktopModelProviderPreset(
-    provider,
-    providerRuntimeConfigs
-  ).providerScript?.models.find((entry) => entry.id === model)
-  if (injectedModel)
-    return {
-      value: model,
-      label: injectedModel.label,
-      disabled: isFalse(injectedModel.available),
-    }
-
-  if (modelCatalog.isOpenRouterCompatible(provider) && model === OpenRouterFreeModelId)
-    return {
-      value: model,
-      label: t('settings.openRouterFreeDebugLabel'),
-      description: t('settings.openRouterFreeDebugHint'),
-    }
-
-  return {
-    value: model,
-    label: model,
-  }
-}
-
-function buildComposerModelOptions({
-  provider: _provider,
-  defaultModel: _defaultModel,
-  selectedModel: _selectedModel,
-  options,
-}: BuildComposerModelOptionsArgs): ModelSelectOption[] {
-  return options
-}
-
-function shouldIncludeRuntimeDefaultModel(provider: ChatProviderId, model: string): boolean {
-  return (
-    CustomModelProviderIds.includes(provider as (typeof CustomModelProviderIds)[number]) &&
-    !isBlank(model)
-  )
-}
-
-function isChatModelOptionVisible(model: string): boolean {
-  const normalized = model.trim().toLowerCase()
-  return !isBlank(normalized) && normalized !== 'auto'
-}
-
-function isProviderRuntimeSelectableInChat(
-  runtimeConfig: AgentProviderRuntimeConfig,
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-): boolean {
-  if (!runtimeConfig.enabled) return false
-
-  const manifest = getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs)
-  if (runtimeConfig.provider === OllamaProviderId && manifest.apiKeyOptional) {
-    const configuredModel =
-      modelCatalog.resolveOllamaChatModel() || runtimeConfig.defaultModel.trim()
-    return (
-      !isBlank(runtimeConfig.baseURL) &&
-      !isBlank(configuredModel) &&
-      configuredModel !== manifest.defaultModel
-    )
-  }
-
-  const effectiveApiKey = runtimeConfig.apiKey || manifest.defaultApiKey || ''
-  return manifest.apiKeyOptional || !isBlank(effectiveApiKey)
-}
-
-function mergeChatConfigRuntime(
-  runtimeConfig: AgentProviderRuntimeConfig,
-  config: ChatConfig,
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-): AgentProviderRuntimeConfig {
-  if (runtimeConfig.provider !== config.provider) return runtimeConfig
-
-  return {
-    ...runtimeConfig,
-    enabled:
-      getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs).adapterKind ===
-      'provider-script'
-        ? runtimeConfig.enabled
-        : true,
-    apiKey: config.apiKey || runtimeConfig.apiKey,
-    baseURL: config.baseURL || runtimeConfig.baseURL,
-    defaultModel: config.model || runtimeConfig.defaultModel,
-  }
-}
-
-/** provider-script 只有主进程确认脚本已注入并启用后，才允许出现在任何选择面。 */
+/** 脚本供应商由主进程的最新运行配置决定是否出现在设置目录中。 */
 export function isProviderAvailableForModelSelection(
   provider: ChatProviderId,
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 ): boolean {
+  if (!isDesktopModelProviderIdSupported(provider)) return false
   const manifest = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
+  if (manifest.id !== provider) return false
   if (manifest.adapterKind !== 'provider-script') return true
-
-  return (
-    providerRuntimeConfigs.find((runtimeConfig) => runtimeConfig.provider === provider) ??
-    getDesktopDefaultProviderRuntimeConfig(provider, providerRuntimeConfigs)
-  ).enabled
-}
-
-function resolveRuntimeConfig(
-  provider: ChatProviderId,
-  config: ChatConfig,
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-): AgentProviderRuntimeConfig {
-  const runtimeConfig =
-    providerRuntimeConfigs.find((item) => item.provider === provider) ??
-    getDesktopDefaultProviderRuntimeConfig(provider, providerRuntimeConfigs)
-
-  return mergeChatConfigRuntime(runtimeConfig, config, providerRuntimeConfigs)
-}
-
-function isProviderRuntimeVisibleInChat(
-  runtimeConfig: AgentProviderRuntimeConfig,
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[] = [runtimeConfig]
-): boolean {
-  if (!isProviderRuntimeSelectableInChat(runtimeConfig, providerRuntimeConfigs)) return false
-
-  const manifest = getDesktopModelProviderPreset(runtimeConfig.provider, providerRuntimeConfigs)
-  if (manifest.managedByCloud) return true
-  const effectiveApiKey = runtimeConfig.apiKey || manifest.defaultApiKey || ''
-  if (isBlank(effectiveApiKey)) return false
-
-  const signature = getProviderValidationSignature(
-    runtimeConfig.provider,
-    effectiveApiKey,
-    runtimeConfig.baseURL || manifest.defaultBaseURL
-  )
-
-  return getCachedProviderValidation(signature)?.status === 'valid'
+  return !!providerRuntimeConfigs.find((runtimeConfig) => runtimeConfig.provider === provider)
+    ?.enabled
 }
 
 export function resolveEffectiveProviderModelSelection({
@@ -395,7 +258,11 @@ export function resolveEffectiveProviderModelSelection({
   selectedModel: string
 }): { provider: ChatProviderId; model: string } {
   const provider = selectedProvider ?? config.provider
-  const runtimeConfig = resolveRuntimeConfig(provider, config, providerRuntimeConfigs)
+  const runtimeConfig = resolveDesktopProviderRuntimeConfig(
+    provider,
+    config,
+    providerRuntimeConfigs
+  )
   const defaultModel = provider === config.provider ? config.model : runtimeConfig.defaultModel
   const selectedModelValue = selectedModel.trim()
   const staleConfigModel =
@@ -442,93 +309,58 @@ export function buildAvailableProviderModelOptions({
 
   return listDesktopModelProviderPresets(providerRuntimeConfigs).flatMap(
     (preset): ProviderModelSelectOption[] => {
-      const cloudManagedModel = preset.managedByCloud
+      const managed = preset.managedByCloud
         ? resolvedManagedModels.find((entry) => entry.providerId === preset.id)
         : undefined
-      // Cloud 托管 provider 必须由当前账号快照显式下发并启用；不能从 Platform 的共享
-      // 静态目录回退，否则撤权后仍会暴露内部模型。
-      if (
-        preset.managedByCloud &&
-        (!cloudManagedModel ||
-          !cloudManagedModel.enabled ||
-          cloudManagedModel.unavailableReason === 'not-authorized')
-      )
-        return []
-      const resolvedRuntimeConfig = resolveRuntimeConfig(preset.id, config, providerRuntimeConfigs)
-      const runtimeConfig = cloudManagedModel
-        ? { ...resolvedRuntimeConfig, enabled: true }
-        : resolvedRuntimeConfig
-      const isEffectiveSelectionProvider = effectiveSelection.provider === preset.id
-      if (
-        !isProviderRuntimeVisibleInChat(runtimeConfig, providerRuntimeConfigs) &&
-        (!isEffectiveSelectionProvider ||
-          !isProviderRuntimeSelectableInChat(runtimeConfig, providerRuntimeConfigs))
-      )
-        return []
-
-      const defaultModel = resolveDesktopProviderModel(
-        preset.id,
-        runtimeConfig.defaultModel || preset.defaultModel || undefined,
-        providerRuntimeConfigs
-      )
-      const selectedProviderModel =
-        effectiveSelection.provider === preset.id ? effectiveSelection.model : ''
-      const providerCatalog = providerCatalogs[preset.id]
-      const modelValues =
-        preset.id === OllamaProviderId
-          ? modelCatalog.resolveOllamaVisibleChatModels(defaultModel, selectedProviderModel)
-          : [
-              shouldIncludeRuntimeDefaultModel(preset.id, defaultModel) ? defaultModel : '',
-              ...getDesktopVisibleProviderModels(
-                preset.id,
-                preset.modelSuggestions,
-                providerRuntimeConfigs
-              ),
-            ].filter(
-              (model, index, list) =>
-                isChatModelOptionVisible(model) && list.indexOf(model) === index
-            )
-      const baseOptions = cloudManagedModel
-        ? buildCloudManagedModelOptions(
-            cloudManagedModel,
-            t,
-            workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined
-          )
-        : providerCatalog?.provider === preset.id && !isEmpty(providerCatalog.models)
-          ? providerCatalog.models
-              .filter((entry) => isChatModelOptionVisible(entry.id))
-              .map((entry) => ({
-                value: entry.id,
-                label: entry.label || entry.id,
-                disabled: isFalse(entry.available),
-              }))
-          : modelValues.map((model) =>
-              createModelSelectOption(preset.id, model, t, providerRuntimeConfigs)
-            )
-      const models = buildComposerModelOptions({
-        provider: preset.id,
-        defaultModel,
-        selectedModel:
-          effectiveSelection.provider === preset.id ? effectiveSelection.model : defaultModel,
-        options: baseOptions,
-      })
-
+      const runtime = resolveDesktopProviderRuntimeConfig(preset.id, config, providerRuntimeConfigs)
+      let models: ModelSelectOption[]
+      if (preset.managedByCloud) {
+        if (!managed || !managed.enabled || managed.unavailableReason === 'not-authorized')
+          return []
+        models = buildCloudManagedModelOptions(
+          managed,
+          t,
+          workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined
+        ).filter((model) => !model.disabled)
+      } else {
+        if (
+          !runtime.enabled ||
+          (!preset.apiKeyOptional && isEmpty((runtime.apiKey || preset.defaultApiKey || '').trim()))
+        )
+          return []
+        const catalog = providerCatalogs[preset.id]
+        if (!catalog || catalog.provider !== preset.id) return []
+        const signature = getProviderValidationSignature(
+          preset.id,
+          runtime.apiKey || preset.defaultApiKey || '',
+          runtime.baseURL || preset.defaultBaseURL
+        )
+        if (getCachedProviderValidation(signature)?.status !== 'valid') return []
+        models = getDesktopAvailableProviderModels(catalog).map((entry) => ({
+          value: entry.id.trim(),
+          label: entry.label || entry.id.trim(),
+          disabled: false,
+        }))
+      }
       if (isEmpty(models)) return []
-
+      const preferred = managed
+        ? getCloudManagedModelSelectionValue(
+            managed,
+            workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined,
+            selectedModel
+          )
+        : effectiveSelection.provider === preset.id
+          ? effectiveSelection.model
+          : runtime.defaultModel
+      const defaultModel = models.some((model) => model.value === preferred)
+        ? preferred
+        : models[0].value
       return [
         {
           value: preset.id,
           label: preset.label,
           description: preset.description,
-          defaultModel: cloudManagedModel
-            ? getCloudManagedModelSelectionValue(
-                cloudManagedModel,
-                workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined,
-                selectedModel
-              )
-            : isChatModelOptionVisible(defaultModel)
-              ? defaultModel
-              : (models.find((model) => !model.disabled)?.value ?? ''),
+          defaultModel,
           models,
         },
       ]

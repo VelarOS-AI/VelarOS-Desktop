@@ -97,7 +97,7 @@ function ModelProviderConfigCardImpl({
                   type="password"
                   placeholder={copy.apiKeyLabel}
                   value={apiKey.value}
-                  disabled={apiKey.disabled || apiKey.validationState?.status === 'valid'}
+                  disabled={apiKey.disabled}
                   onChange={(event) => {
                     apiKey.onChange(event.target.value)
                   }}

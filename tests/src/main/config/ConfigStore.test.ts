@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
 import { createConfigNormalizer } from '../../../../src/main/application/services/ConfigNormalizer'
+import { createConfigService } from '../../../../src/main/application/services/ConfigService'
 import { createConfigStore } from '../../../../src/main/application/state/ConfigStore'
 import { createTestModelProviderCollection } from '../model/modelProviderFixture'
 
@@ -178,4 +179,106 @@ void test('settings written by an older version lose the retired items and keep 
   for (const retired of ['project', 'mcpServers', 'maxConcurrentSubAgents', 'fixture-token'])
     assert.equal(rewritten.includes(retired), false, retired)
   assert.equal(f.read().system.advancedRuntime.workspaceSandboxEnabled, true)
+})
+
+void test('legacy provider rows and injected manifests are migrated on disk without losing usable services', (t) => {
+  const f = fixture(t)
+  for (const provider of ['ollama', 'lmstudio', 'airjelly']) {
+    const previous = f.normalizer.defaultStore
+    previous.system.providerRuntimeConfigs.find(
+      (runtime) => runtime.provider === 'openai'
+    )!.apiKey = 'retained-key'
+    writeFileSync(
+      f.filePath,
+      JSON.stringify({
+        ...previous,
+        chat: {
+          provider,
+          apiKey: 'retired-key',
+          baseURL: 'http://localhost:3001/v1',
+          model: 'old-model',
+        },
+        system: {
+          ...previous.system,
+          providerRuntimeConfigs: [
+            ...previous.system.providerRuntimeConfigs,
+            {
+              provider,
+              enabled: true,
+              apiKey: 'retired-key',
+              baseURL: 'http://localhost:3001/v1',
+              defaultModel: 'old-model',
+              providerScript: {
+                id: provider,
+                label: provider,
+                description: 'legacy',
+                defaultBaseURL: 'http://localhost:3001/v1',
+                defaultApiKey: '',
+                apiKeyOptional: true,
+                baseURLConfigurable: true,
+                enabledByDefault: true,
+                defaultModel: 'old-model',
+                models: [{ id: 'old-model', label: 'Old' }],
+              },
+            },
+          ],
+          auxiliaryModels: {
+            ...previous.system.auxiliaryModels,
+            chatSuggestions: { provider, model: 'old-model', enabled: true },
+          },
+        },
+      })
+    )
+    const migrated = f.store.store
+    assert.equal(migrated.chat.provider, 'openrouter')
+    assert.equal(
+      migrated.system.providerRuntimeConfigs.some((runtime) => runtime.provider === provider),
+      false
+    )
+    assert.equal(
+      migrated.system.providerRuntimeConfigs.find((runtime) => runtime.provider === 'openai')!
+        .apiKey,
+      'retained-key'
+    )
+    assert.deepEqual(migrated.system.auxiliaryModels.chatSuggestions, {
+      provider: '',
+      model: '',
+      enabled: false,
+    })
+    const saved = readFileSync(f.filePath, 'utf8')
+    assert.equal(saved.includes('retired-key'), false)
+    assert.deepEqual(f.store.store, migrated)
+    assert.equal(readFileSync(f.filePath, 'utf8'), saved)
+  }
+})
+
+void test('service credentials and enabled state remain authoritative across chat and system writes', (t) => {
+  const f = fixture(t)
+  const providers = createTestModelProviderCollection()
+  const service = createConfigService(f.store, providers)
+  service.chatConfig = {
+    provider: 'openai',
+    apiKey: 'first-key',
+    baseURL: 'https://first.example/v1',
+    model: 'gpt-5',
+  }
+  assert.equal(
+    service.systemConfig.providerRuntimeConfigs.find((runtime) => runtime.provider === 'openai')!
+      .apiKey,
+    'first-key'
+  )
+  const system = service.systemConfig
+  system.providerRuntimeConfigs = system.providerRuntimeConfigs.map((runtime) =>
+    runtime.provider === 'openai'
+      ? { ...runtime, enabled: false, apiKey: '', baseURL: 'https://second.example/v1' }
+      : runtime
+  )
+  service.systemConfig = system
+  assert.equal(service.chatConfig.apiKey, '')
+  assert.equal(service.chatConfig.baseURL, 'https://second.example/v1')
+  assert.equal(
+    service.systemConfig.providerRuntimeConfigs.find((runtime) => runtime.provider === 'openai')!
+      .enabled,
+    false
+  )
 })

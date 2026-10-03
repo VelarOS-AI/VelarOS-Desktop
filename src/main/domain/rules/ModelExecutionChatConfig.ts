@@ -9,6 +9,9 @@ import type {
   ModelProviderCollectionApi,
 } from '@velaros-ai/model'
 
+import { userFacingError } from '@shared/errors/UserFacingError'
+import { isDesktopModelProviderIdSupported } from '@shared/model/DesktopModelCatalog'
+
 interface ExecutionModelSelection {
   provider?: ChatProviderId
   model?: LooseOptional<string>
@@ -16,7 +19,7 @@ interface ExecutionModelSelection {
 }
 
 export type ExecutionChatConfigResolver = (
-  chatConfig: ChatConfig,
+  inputChatConfig: ChatConfig,
   systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs'>,
   selection: ExecutionModelSelection
 ) => ChatConfig
@@ -31,12 +34,30 @@ export type ExecutionChatConfigResolver = (
 function resolveExecutionChatConfig(
   modelAdapterRegistry: Pick<ModelAdapterRegistryApi, 'supportsProvider'>,
   providerCollection: ModelProviderCollectionApi,
-  chatConfig: ChatConfig,
+  inputChatConfig: ChatConfig,
   systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs'>,
   selection: ExecutionModelSelection
 ): ChatConfig {
   const requestProvider = selection.provider
   const requestModel = selection.model?.trim() ?? ''
+  const currentRuntime = systemConfig.providerRuntimeConfigs?.find(
+    (runtime) => runtime.provider === inputChatConfig.provider
+  )
+  const chatConfig = currentRuntime
+    ? { ...inputChatConfig, apiKey: currentRuntime.apiKey, baseURL: currentRuntime.baseURL }
+    : inputChatConfig
+  if (
+    (!requestProvider || requestProvider === chatConfig.provider) &&
+    currentRuntime &&
+    !currentRuntime.enabled
+  )
+    throw userFacingError('VALIDATION', 'The selected model provider is disabled.', {
+      key: 'errors.model.providerDisabled',
+    })
+  if (!isDesktopModelProviderIdSupported(requestProvider ?? chatConfig.provider))
+    throw userFacingError('VALIDATION', '模型供应商不在当前产品目录中，请重新选择。', {
+      key: 'errors.model.providerUnsupported',
+    })
 
   if (!requestProvider) {
     if (selection.requireExactModel) {

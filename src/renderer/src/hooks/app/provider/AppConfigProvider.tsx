@@ -18,7 +18,8 @@ import {
 
 function AppConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { rendererPreferences, updateRendererPreferences } = useRendererPreferencesState()
-  const { runtimeConfig, browserConfig, persistConfig, persistBrowserConfig } = useAppConfigState()
+  const { runtimeConfig, runtimeConfigReady, browserConfig, persistConfig, persistBrowserConfig } =
+    useAppConfigState()
   const debugFeaturesAvailable = import.meta.env.DEV
   usePrimaryColorTheme(rendererPreferences.primaryColor)
 
@@ -73,7 +74,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
   }
   const appConfigValue: AppConfigContextValue = {
     modelProvider: {
-      providerRuntimeConfigs: runtimeConfig.providerRuntimeConfigs,
+      providerRuntimeConfigs: runtimeConfigReady ? runtimeConfig.providerRuntimeConfigs : [],
       openRouter: runtimeConfig.openRouter,
       auxiliaryModels: runtimeConfig.auxiliaryModels,
       setOpenRouterConfig: appConfigActions.setOpenRouterConfig,

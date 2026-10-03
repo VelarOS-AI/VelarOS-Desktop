@@ -17,7 +17,7 @@
 //
 // 红了：死类删掉规则（逗号列表里只删死的那一支），悬空引用删掉引用或补上样式，悬空动画把 @keyframes 定义到本文件。
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -27,13 +27,16 @@ const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const RendererRoot = 'src/renderer/src'
 
 function listFiles() {
-  return execFileSync(
-    'git',
-    ['ls-files', '-z', '--cached', '--others', '--exclude-standard', RendererRoot],
-    { cwd: ROOT_DIR, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+  return (
+    execFileSync(
+      'git',
+      ['ls-files', '-z', '--cached', '--others', '--exclude-standard', RendererRoot],
+      { cwd: ROOT_DIR, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+    )
+      .split('\0')
+      // 未暂存的删除仍在 Git 索引里；检查当前工作区，与其它源码门禁保持一致。
+      .filter((path) => path && existsSync(resolve(ROOT_DIR, path)))
   )
-    .split('\0')
-    .filter(Boolean)
 }
 
 function resolveStylesheet(specifier, importer) {

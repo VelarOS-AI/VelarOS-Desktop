@@ -80,13 +80,14 @@ async function main() {
     const outcome = await runner.run(
       request(
         `
-      const { input, blobs } = __velaros('velaros:program');
-      const { add } = __velaros('velaros:math');
+      import { input, blobs } from 'velaros:program';
+      import { add } from 'velaros:math';
+      import { output } from 'velaros';
       const value = await add({ left: input.left, right: 21 * 2 - 20 });
       console.log(blobs.label, value);
       const answer = { value, isolated: typeof process === 'undefined' && typeof require === 'undefined' };
-      __velaros('velaros').output(answer, { key: 'sum' });
-      return answer;
+      output(answer, { key: 'sum' });
+      export default answer;
     `,
         { input: { left: 20 }, blobs: { label: 'computed' }, operations: { math: ['add'] } }
       ),
@@ -144,7 +145,7 @@ async function main() {
       const controller = new AbortController()
       controller.abort()
       const outcome = await runner.run(
-        request('return 1'),
+        request('export default 1'),
         unexpectedDispatch,
         () => {},
         controller.signal

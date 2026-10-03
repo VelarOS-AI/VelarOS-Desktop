@@ -78,6 +78,14 @@ describe('provider validation workspace refresh', () => {
         providerRuntimeConfigs,
         selectedProvider: null,
         selectedModel: '',
+        providerCatalogs: {
+          anthropic: {
+            provider: 'anthropic',
+            source: 'remote',
+            fetchedAt: Date.now(),
+            models: [{ id: 'claude-sonnet-4-6', label: 'Claude Sonnet' }],
+          },
+        },
         t: (key) => key,
       })
 
@@ -121,6 +129,7 @@ describe('provider validation workspace refresh', () => {
       'invalid again'
     )
     expect(notifications).toBe(1)
+    expect(buildProviders().some((provider) => provider.value === 'anthropic')).toBeFalse()
   })
 
   test('the chat composer invalidates its model options memo from validation revisions', () => {
@@ -132,7 +141,7 @@ describe('provider validation workspace refresh', () => {
     expect(source).toContain('useSyncExternalStore(')
     expect(source).toContain('subscribeProviderValidation,')
     expect(source).toMatch(
-      /providerCatalog,\s+providerValidationRevision,\s+providerRuntimeConfigs,/
+      /providerCatalogs,\s+providerValidationRevision,\s+providerRuntimeConfigs,/
     )
   })
 })

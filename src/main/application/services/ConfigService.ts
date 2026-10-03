@@ -6,7 +6,10 @@ import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatProviderId, ModelProviderCollectionApi } from '@velaros-ai/model'
 
-import { isDesktopModelProviderPresetSupported } from '@shared/model/DesktopModelCatalog'
+import {
+  isDesktopModelProviderIdSupported,
+  isDesktopModelProviderPresetSupported,
+} from '@shared/model/DesktopModelCatalog'
 
 import type { ConfigBinding, ConfigStoreShape } from '../../domain/types/ConfigTypes'
 import type { ConfigStoreApi } from '../state/ConfigStore'
@@ -78,9 +81,23 @@ class ConfigService implements ConfigServiceApi {
   }
 
   set chatConfig(config: ChatConfig) {
+    const current = this.configStore.store
     this.writeStore({
-      ...this.configStore.store,
+      ...current,
       chat: config,
+      system: {
+        ...current.system,
+        providerRuntimeConfigs: current.system.providerRuntimeConfigs.map((runtime) =>
+          runtime.provider === config.provider
+            ? {
+                ...runtime,
+                apiKey: config.apiKey,
+                baseURL: config.baseURL,
+                defaultModel: config.model,
+              }
+            : runtime
+        ),
+      },
     })
   }
 
@@ -162,7 +179,10 @@ class ConfigService implements ConfigServiceApi {
     const registeredProviderIds = new Set(this.modelProviders.listPresets().map(({ id }) => id))
     // 插件注册晚于配置首读，暂时缺席的动态供应商仍保留其用户配置。
     const pendingProviders = store.system.providerRuntimeConfigs.filter(
-      ({ provider, providerScript }) => !registeredProviderIds.has(provider) && providerScript
+      ({ provider, providerScript }) =>
+        isDesktopModelProviderIdSupported(provider) &&
+        !registeredProviderIds.has(provider) &&
+        providerScript
     )
     const currentByProvider = new Map(
       store.system.providerRuntimeConfigs
