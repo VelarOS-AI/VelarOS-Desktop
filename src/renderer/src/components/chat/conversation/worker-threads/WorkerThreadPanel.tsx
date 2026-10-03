@@ -8,7 +8,6 @@ import {
 } from '@phosphor-icons/react'
 
 import { StyleUtils } from '@velaros-ai/ui'
-import { ToolActivityDisclosure } from '@velaros-ai/ui/conversation'
 import { useQueuedLiveStatusText } from '@velaros-ai/ui/conversation'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 
@@ -21,7 +20,6 @@ import {
   getWorkerThreadStatusLabel,
   getWorkerThreadSummaryText,
   isWorkerThreadActive,
-  isWorkerThreadGroupProcessed,
   resolveWorkerThreadLayoutKind,
   shouldExpandWorkerThreadInline,
   type WorkerThreadPanelVariant,
@@ -130,7 +128,6 @@ export function WorkerThreadPanel({
     count: threads.length,
     current: focusThreadLabel,
   })
-  const groupIsProcessed = isWorkerThreadGroupProcessed(threads)
   const layoutKind = resolveWorkerThreadLayoutKind(threads.length)
 
   const renderSummaryGrid = (displayThreads: ChatWorkerThread[]): ReactElement => {
@@ -214,34 +211,18 @@ export function WorkerThreadPanel({
   }
 
   return (
-    <>
-      {!groupIsProcessed && (
-        <section
-          className={cx(
-            'workerThreadPanel',
-            variant === 'side' && 'workerThreadPanelSide',
-            layoutKind === 'single' && 'workerThreadPanelSingle',
-            layoutKind === 'two' && 'workerThreadPanelTwo',
-            layoutKind === 'three' && 'workerThreadPanelThree',
-            layoutKind === 'grid' && 'workerThreadPanelGrid'
-          )}
-          aria-label={groupLabel}
-        >
-          <div className={styles.workerThreadPanelViewport}>{renderSummaryGrid(threads)}</div>
-        </section>
+    <section
+      className={cx(
+        'workerThreadPanel',
+        variant === 'side' && 'workerThreadPanelSide',
+        layoutKind === 'single' && 'workerThreadPanelSingle',
+        layoutKind === 'two' && 'workerThreadPanelTwo',
+        layoutKind === 'three' && 'workerThreadPanelThree',
+        layoutKind === 'grid' && 'workerThreadPanelGrid'
       )}
-
-      {groupIsProcessed && (
-        <ToolActivityDisclosure
-          autoCollapseAfterPaint
-          isRunning={false}
-          label={t('chat.workerThreadsProcessedGroupLabel', {
-            count: threads.length,
-          })}
-        >
-          {renderSummaryGrid(threads)}
-        </ToolActivityDisclosure>
-      )}
-    </>
+      aria-label={groupLabel}
+    >
+      <div className={styles.workerThreadPanelViewport}>{renderSummaryGrid(threads)}</div>
+    </section>
   )
 }

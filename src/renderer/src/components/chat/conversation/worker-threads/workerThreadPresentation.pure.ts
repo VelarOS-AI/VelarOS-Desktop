@@ -54,12 +54,6 @@ export function isWorkerThreadActive(thread: Pick<ChatWorkerThread, 'status'>): 
   return thread.status !== 'completed' && thread.status !== 'failed' && thread.status !== 'aborted'
 }
 
-export function isWorkerThreadGroupProcessed<T extends Pick<ChatWorkerThread, 'status'>>(
-  threads: readonly T[]
-): boolean {
-  return threads.length > 0 && threads.every((thread) => !isWorkerThreadActive(thread))
-}
-
 type WorkerThreadSummaryTone = 'running' | 'completed' | 'failed' | 'waiting'
 
 function normalizeSummaryText(value: LooseOptional<string>): Nullable<string> {
