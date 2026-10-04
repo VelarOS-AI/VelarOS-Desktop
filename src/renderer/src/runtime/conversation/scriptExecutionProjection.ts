@@ -19,7 +19,23 @@ export function projectScriptExecutionBlockForUi(
     status: block.status,
     source: block.source,
     sourceTruncated: block.sourceTruncated,
-    calls: block.calls,
+    // 进程回执仅适配到通用结果视图，持久层仍分别保留进程结果与 Kernel 调用。
+    calls: block.processOutput
+      ? [
+          {
+            module: 'node',
+            operation: 'execute',
+            status:
+              block.status === 'writing' || block.status === 'running' ? 'pending' : block.status,
+            effect: 'unknown',
+            input: '',
+            inputTruncated: false,
+            output: block.processOutput,
+            outputTruncated: !!block.processOutputTruncated,
+          },
+          ...block.calls,
+        ]
+      : block.calls,
     error: toOptional(block.error),
     durationMs: toNullable(block.durationMs),
   }

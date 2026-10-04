@@ -86,6 +86,8 @@ export class ConversationScriptBoard {
         calls,
         error: describeFailure(execution.failure),
         durationMs: execution.durationMs,
+        processOutput: execution.processOutput,
+        processOutputTruncated: execution.processOutputTruncated,
         ...clipSource(card.body || execution.source),
       })
     }

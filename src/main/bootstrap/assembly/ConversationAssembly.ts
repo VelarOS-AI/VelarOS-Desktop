@@ -21,6 +21,7 @@ import type { WorkspaceRootServiceApi } from '../../application/services/Workspa
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import workerPath from '../../infrastructure/process/script-worker.ts?modulePath'
 import { createDesktopScriptRunner } from '../../infrastructure/process/ScriptRunner'
+import { resolveStandardNodeExecutable } from '../../infrastructure/process/StandardNodeRuntime'
 import { ProjectRunCheckpoints } from '../../infrastructure/storage/ProjectRunCheckpoints'
 
 import { cliService } from './cli'
@@ -58,6 +59,7 @@ export function assembleConversation(deps: {
   })
   return createConversationRuntime({
     runner: createDesktopScriptRunner({ workerPath }),
+    nodeExecutable: resolveStandardNodeExecutable(),
     shells: deps.shellHosts,
     dataDir: storagePathService.getConversationRuntimeDir(),
     configure: (request, signal) => configuration.configure(request, signal),

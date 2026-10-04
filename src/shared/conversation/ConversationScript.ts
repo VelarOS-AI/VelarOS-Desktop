@@ -21,6 +21,9 @@ export interface ConversationScriptProjection {
   /** 脚本源码（有界）；编写中可能为空。 */
   source: string
   sourceTruncated: boolean
+  /** 已落定的标准进程结果，恢复会话后仍可查看。 */
+  processOutput?: string
+  processOutputTruncated?: boolean
   /** 这次执行落定的能力调用，按发出顺序；观察卡是最近一次观察运行的调用。 */
   calls: ActInvocationSummary[]
   /** 脚本本身失败（导入、检查或运行错误）的原因；观察卡还包括登记被拒与最近一次运行失败。 */

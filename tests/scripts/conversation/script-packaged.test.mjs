@@ -8,6 +8,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { test } from 'node:test'
 
 import {
+  assertPackagedNodeRuntime,
   assertPackagedTypeScriptStandardLibrary,
   assertSafeArchiveEntries,
   normalizeAsarEntry,
@@ -64,6 +65,7 @@ async function copyDependencies(stage) {
     for (const dependency of dependencies) await visit(dependency, record.root)
   }
   await visit('@velaros-ai/script', repository)
+  await visit(process.arch === 'arm64' ? 'node-bin-darwin-arm64' : 'node-darwin-x64', repository)
   return packages
 }
 
@@ -139,6 +141,7 @@ test(
       const { build } = require('esbuild')
       for (const [entry, output] of [
         ['src/main/infrastructure/process/ScriptRunner.ts', 'runner.mjs'],
+        ['src/main/infrastructure/process/StandardNodeRuntime.ts', 'standard-node.mjs'],
         ['src/main/infrastructure/process/script-worker.ts', 'script-worker.mjs'],
       ])
         await build({
@@ -172,6 +175,9 @@ test(
         `
 import assert from 'node:assert/strict'
 import { app } from 'electron'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { resolveStandardNodeExecutable } from './standard-node.mjs'
 
 process.stdout.write('SCRIPT_PACKAGED_BOOT\\n')
 void (async () => {
@@ -188,6 +194,20 @@ const invalid = codeProgramChecker.typecheck({ source: 'export default [1].map(v
 assert.equal(invalid.ok, false)
 assert.ok(invalid.diagnostics.some(diagnostic => diagnostic.code === 2339), JSON.stringify(invalid))
 process.stdout.write('SCRIPT_PACKAGED_LIBS_VERIFIED\\n')
+const { createNodeCodeRunner } = await import('@velaros-ai/script')
+const node = createNodeCodeRunner({
+  cwd:process.env.VELAROS_SCRIPT_TEST_DATA,
+  directory:process.env.VELAROS_SCRIPT_TEST_DATA+'/runs',
+  execute:async (request,onOutput,signal) => {
+    const result=await promisify(execFile)(resolveStandardNodeExecutable(),['--input-type=module','-e',request.source],{cwd:request.cwd,env:{...process.env,...request.environment},signal});
+    onOutput(result.stdout); onOutput(result.stderr);
+    return {exitCode:0,signal:null,...result};
+  }
+});
+const native=await node.run({source:'import {readFile} from "node:fs/promises"; console.log(JSON.parse(await readFile(process.env.VELAROS_HOST_DIR+"/index.json","utf8")).length);',timeoutMs:5000,operations:{},modules:{},blobs:{},input:undefined},async()=>({}),()=>{});
+assert.equal(native.ok,true,JSON.stringify(native));
+assert.equal(native.process.stdout.trim(),'0');
+process.stdout.write('SCRIPT_PACKAGED_NODE_VERIFIED\\n');
 await import('./script-process-main.mjs')
 })().catch(error => {
   process.stderr.write(String(error?.stack ?? error) + '\\n')
@@ -210,9 +230,10 @@ await import('./script-process-main.mjs')
       await rm(join(resources, 'default_app.asar'), { force: true })
       const archivePath = join(resources, 'app.asar')
       const asar = builderRequire('@electron/asar')
-      await asar.createPackage(stage, archivePath)
+      await asar.createPackageWithOptions(stage, archivePath, { unpack: '**/node-*/bin/node' })
       const entries = asar.listPackage(archivePath).map(normalizeAsarEntry)
       assertSafeArchiveEntries(entries)
+      await assertPackagedNodeRuntime(entries, `${archivePath}.unpacked`)
       await assertPackagedTypeScriptStandardLibrary(
         {
           entries,
@@ -238,6 +259,7 @@ await import('./script-process-main.mjs')
       assert.equal(result.timedOut, false, result.output)
       assert.equal(result.code, 0, `${result.signal ?? ''}\n${result.output}`)
       assert.match(result.output, /SCRIPT_PACKAGED_LIBS_VERIFIED/u)
+      assert.match(result.output, /SCRIPT_PACKAGED_NODE_VERIFIED/u)
       const line = result.output
         .split('\n')
         .find((value) => value.startsWith('SCRIPT_PROCESS_VERIFIED '))

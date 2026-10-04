@@ -43,6 +43,9 @@ interface ScriptExecutionCall {
 
 /** 一次 ScriptAct 脚本执行：模型一轮里的一个 execute 声明；标题与模块在展示时推出。 */
 export interface ScriptExecutionBlock {
+  /** 标准进程的持久输出详情。 */
+  processOutput?: string
+  processOutputTruncated?: boolean
   type: 'script-execution'
   /** 稳定身份，同一张卡的更新原位替换。 */
   id: string

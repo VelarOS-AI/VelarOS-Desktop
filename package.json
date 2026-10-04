@@ -108,5 +108,13 @@
   ],
   "patchedDependencies": {
     "@file-viewer/ppt@0.3.3": "patches/@file-viewer%2Fppt@0.3.3.patch"
+  },
+  "optionalDependencies": {
+    "node-bin-darwin-arm64": "24.15.0",
+    "node-darwin-x64": "24.15.0",
+    "node-linux-arm64": "24.15.0",
+    "node-linux-x64": "24.15.0",
+    "node-win-arm64": "24.15.0",
+    "node-win-x64": "24.15.0"
   }
 }

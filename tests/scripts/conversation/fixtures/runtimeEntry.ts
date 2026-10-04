@@ -3,4 +3,5 @@ export { createConversationRunChanges } from '../../../../src/main/application/r
 export { createConversationRuntime } from '../../../../src/main/application/runtime/ConversationRuntime'
 export { MemoryService } from '../../../../src/main/application/services/MemoryService'
 export { createShellHostRegistry } from '../../../../src/main/application/services/ShellHostRegistry'
+export { resolveStandardNodeExecutable } from '../../../../src/main/infrastructure/process/StandardNodeRuntime'
 export { ProjectRunCheckpoints } from '../../../../src/main/infrastructure/storage/ProjectRunCheckpoints'

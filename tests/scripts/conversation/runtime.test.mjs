@@ -36,6 +36,7 @@ const {
   createShellHostRegistry,
   MemoryService,
   ProjectRunCheckpoints,
+  resolveStandardNodeExecutable,
 } = await import(pathToFileURL(bundle).href)
 
 test(
@@ -135,7 +136,9 @@ test(
 )
 
 const marker = (request) => {
-  const tag = request.compiledPrompt.match(/当前帧标记：(@@s[0-9a-z]+)。普通/)
+  const tag =
+    request.compiledPrompt.match(/当前帧标记：(@@s[0-9a-z]+)。普通/) ??
+    request.compiledPrompt.match(/(@@s[0-9a-z]+) execute/)
   assert(tag, 'The real Runtime must own the ScriptAct protocol')
   return tag[1]
 }
@@ -974,7 +977,7 @@ test('Desktop host environment reaches every Platform frame next to the local cl
   assert.equal(environment.shell, '/bin/zsh')
   assert.equal(environment.cwd, f.workspace)
   assert(environment.home.startsWith('/'))
-  assert.equal(environment.workspace, 'project; paths confined to cwd')
+  assert.equal(environment.workspace, 'project; workspace-write sandbox')
   assert.match(f.frames[0].compiledPrompt, /macOS 26\.3\.1/)
   assert.match(environment.localTime, / [A-Z][a-z]+day$/)
 })
@@ -1045,7 +1048,7 @@ test('a browser session drives its page through velaros:browser and sees the pag
   )
   assert.equal(
     JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.workspace,
-    'browser; paths confined to cwd'
+    'browser; workspace-write sandbox'
   )
   assert.equal(
     JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.browser,
@@ -2197,5 +2200,69 @@ test(
     // 检查点比完就删；用户的暂存区、分支没被动过。
     assert.equal(git('for-each-ref', 'refs/velaros'), '')
     assert.equal(git('status', '--porcelain'), ' M hello.txt\n?? created.txt\n')
+  }
+)
+
+test(
+  'Desktop standard Node uses the packaged binary, sandbox, host catalog and visible process output',
+  { timeout: 30000 },
+  async (t) => {
+    const hostCalls = []
+    const f = await fixture(
+      t,
+      async function* (input, _signal, call) {
+        yield {
+          type: 'text',
+          text:
+            call === 1
+              ? execute(
+                  input,
+                  `
+      import {readFile,writeFile} from 'node:fs/promises';
+      import {join} from 'node:path'; import {pathToFileURL} from 'node:url';
+      import {execFileSync} from 'node:child_process';
+      await writeFile('native.txt', 'standard Node');
+      const dir=process.env.VELAROS_HOST_DIR;
+      const index=JSON.parse(await readFile(join(dir,'index.json'),'utf8'));
+      if(index.some(item=>['velaros:project','velaros:files'].includes(item.module))) throw Error('redundant generic file APIs');
+      if(!index.some(item=>item.module==='velaros:shell')) throw Error('managed tasks unavailable');
+      const entry=index.find(item=>item.module==='velaros:sessions');
+      const sessions=await import(pathToFileURL(join(dir,entry.client)));
+      console.log(JSON.stringify(await sessions.list()));
+      console.log(execFileSync(process.execPath,['-p','21*2'],{encoding:'utf8'}));
+    `
+                )
+              : done(input, '验证通过'),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        nodeExecutable: resolveStandardNodeExecutable(),
+        sessions: () => ({
+          list: async () => {
+            hostCalls.push('list')
+            return []
+          },
+        }),
+      }
+    )
+    const run = f.runtime
+      .resolve('session')
+      .submit({}, request(f.workspace, '运行并验证 Node 程序。'))
+    await run.accepted
+    await run.completed
+    assert.equal(f.frames.length, 2, JSON.stringify(f.events.slice(-5)))
+    assert.equal(await readFile(join(f.workspace, 'native.txt'), 'utf8'), 'standard Node')
+    assert.deepEqual(hostCalls, ['list'])
+    assert.match(JSON.stringify(f.frames[1]), /42/)
+    assert.ok(f.frames[0].instructions.length < 2500, f.frames[0].instructions)
+    assert.ok(
+      f.events.some(
+        (event) =>
+          event.kind === 'conversation-script' && event.payload.processOutput?.includes('42')
+      ),
+      'settled output must remain on the card'
+    )
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
   }
 )

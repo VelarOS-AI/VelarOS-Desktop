@@ -206,14 +206,26 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
       )
       return index < 0 ? blocks : blocks.filter((_, position) => position !== index)
     })
+  const {
+    id,
+    turnId,
+    status,
+    source,
+    sourceTruncated,
+    processOutput,
+    processOutputTruncated,
+    error,
+  } = payload
   const block: ScriptExecutionBlock = {
     type: 'script-execution',
-    id: payload.id,
+    id,
     kind: payload.kind ?? 'execute',
-    turnId: payload.turnId,
-    status: payload.status,
-    source: payload.source,
-    sourceTruncated: payload.sourceTruncated,
+    turnId,
+    status,
+    source,
+    sourceTruncated,
+    processOutput,
+    processOutputTruncated,
     calls: payload.calls.map((call) => ({
       module: call.moduleId,
       operation: call.operation,
@@ -224,7 +236,7 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
       inputTruncated: call.inputTruncated,
       outputTruncated: call.outputTruncated,
     })),
-    error: payload.error,
+    error,
     durationMs: toNullable(payload.durationMs),
   }
   return updateRunMessage(session, payload.runId, (blocks) => {
@@ -478,6 +490,11 @@ function isConversationScriptProjection(value: unknown): value is ReplayedScript
     !isString(value.source) ||
     value.source.length > ConversationScriptSourceMaxChars ||
     !isBoolean(value.sourceTruncated) ||
+    !(
+      isUndefined(value.processOutput) ||
+      (isString(value.processOutput) && value.processOutput.length <= 6000)
+    ) ||
+    !(isUndefined(value.processOutputTruncated) || isBoolean(value.processOutputTruncated)) ||
     !(isNull(value.error) || isString(value.error)) ||
     !isArray(value.calls)
   )

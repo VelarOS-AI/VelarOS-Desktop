@@ -103,3 +103,17 @@ void test('a worker thread keeps the script card it hangs under when it reaches 
   assert.equal(projected.anchorId, 'conversation:script:run-1:turn-1:0')
   assert.equal(projected.output, '根目录下有 3 个文件。')
 })
+
+void test('native process results remain visible after live output closes without inventing Kernel receipts', () => {
+  const block = script('node-result', 'console.log(42)', {
+    calls: [],
+    processOutput: '{"exitCode":0,"stdout":"42","logPath":"/logs/run.log"}',
+    processOutputTruncated: false,
+  })
+  const projected = projectScriptExecutionBlockForUi(block)
+  assert.equal(block.calls.length, 0)
+  assert.equal(projected.calls.length, 1)
+  assert.equal(projected.calls[0].module, 'node')
+  assert.match(projected.calls[0].output, /42/)
+  assert.equal(projected.calls[0].effect, 'unknown')
+})

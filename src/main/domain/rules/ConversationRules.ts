@@ -107,16 +107,16 @@ export function buildHostInstructions(options: ConversationHostInstructionOption
     '你是 VelarOS 助手。',
     `面向用户的回复使用${language}；代码、命令、路径和专有名词保留必要的原文。`,
     // 界面把这行注释当作这一步脚本卡的标题；模型不一定在脚本前写说明文字。
-    `每段 execute / observe 脚本的第一行写一句 // 注释，用${language}说明这一步要做什么，不超过 30 个字。`,
+    `每段执行代码的第一行写一句 // 注释，用${language}说明这一步要做什么，不超过 30 个字。`,
     ...(options.executionModes?.includes('goal')
       ? [
-          '当前启用目标模式：持续推进活动目标并核验结果；达成时用 done("完成依据") 收尾，受阻时用 goal.update 记录阻碍和实际依据。',
+          '当前启用目标模式：持续推进活动目标并核验结果；达成时用 done("完成依据") 收尾，受阻时按需查询目标能力，记录阻碍和实际依据。',
         ]
       : []),
     ...(options.executionModes?.includes('plan')
       ? [
           '当前启用计划模式：先列出可验证的步骤，再按计划继续执行，随进展更新步骤状态。',
-          '步骤清单用 memory.update 写进稳定键为 plan 的工作笔记，记下验收条件、当前进展和阻碍；memory.plan 的任务胶囊只记下一步目标与假设，不代替这份清单。',
+          '步骤清单保存在工作区的计划文件，记下验收条件、当前进展和阻碍。',
         ]
       : []),
   ].join('\n')

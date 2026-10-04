@@ -15,6 +15,7 @@ import {
   createCapabilityModule,
   createRuntime,
   createShellCapabilityModule,
+  createShellNodeEnvironment,
 } from '@velaros-ai/velaros'
 import {
   type BrowserOperationContext,
@@ -60,13 +61,7 @@ interface WorkspaceSessionApi {
   openControl(options: ConversationControlOptions): Promise<ConversationWorkspaceHandle>
 }
 
-/**
- * 每轮都会用到的模块：合同直接附进运行说明，模型不必先 list / describe。模块在每个会话里都挂着、随时能 import，
- * 常驻的只是各工作区自己的主要模块；没挂载的由 Platform 忽略。
- * 交互模块处处常驻：向用户提问、给选项或表单是对话里的日常动作，现查用法会白跑几轮；小部件同理，
- * 不常驻模型就想不起能直接画图。项目会话常驻项目与命令；系统会话常驻本机文件与命令——不常驻模型就拿命令改
- * 配置文件，编码与换行守不住、改错了也撤不回；浏览器会话只常驻浏览器，开发者工具与 CDP 用得少，要用时再查。
- */
+/** 受限宿主通过原有能力声明执行；产品使用标准 Node 环境。 */
 function residentModules(
   workspace: 'project' | 'system' | 'browser'
 ): NonNullable<VelarosRuntimeOptions['residentModules']> {
@@ -84,7 +79,8 @@ function residentModules(
 export class WorkspaceSession implements WorkspaceSessionApi {
   public constructor(
     private readonly runner: CodeRunnerApi,
-    private readonly shells: ShellHostRegistryApi
+    private readonly shells: ShellHostRegistryApi,
+    private readonly nodeExecutable?: string
   ) {}
 
   /**
@@ -132,12 +128,26 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         )
     }
     try {
+      let node: VelarosRuntimeOptions['node']
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
       if (shellRoot) {
         const shell = this.shells.host(
           shellRoot,
           options.sandbox ? 'workspace-write' : 'danger-full-access'
         )
+        if (this.nodeExecutable)
+          node = createShellNodeEnvironment({
+            cwd: shellRoot,
+            directory: resolve(options.dataDir, 'node'),
+            shell,
+            executable: this.nodeExecutable,
+            authorize: async (request, signal) => {
+              options.signal.throwIfAborted()
+              if (options.confirmationMode === 'ask-every-time')
+                await confirm(request.source, signal)
+            },
+            output: (output) => options.showCommandOutput(output),
+          })
         // 系统会话里模型写的路径：`~` 展开到家目录，相对路径相对系统工作区。
         const resolveSystemPath = (path: string) =>
           resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
@@ -281,20 +291,19 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         const cwd = root ?? shellRoot
         if (cwd) {
           entries.cwd = cwd
-          entries.workspace = root
-            ? `${space}; paths confined to cwd`
-            : 'system; paths relative to cwd'
+          entries.workspace = `${space}; ${options.sandbox ? 'workspace-write sandbox' : 'full local access'}`
           entries.home = homedir()
         }
         return entries
       }
       runtime = await createRuntime({
         runner: this.runner,
+        node,
+        residentModules: node ? [] : residentModules(space),
         workspace: root,
         // 项目能力只在项目空间启用；问代码与看图共用同一个项目内核。
         project: space === 'project' ? { code: true, images: true } : false,
         instructions: options.instructions,
-        residentModules: residentModules(space),
         // 每帧带上浏览器当前页面（外部浏览器进了站点才有），模型不用先查就知道页面翻到了哪里。
         environment,
         dataDir: options.dataDir,

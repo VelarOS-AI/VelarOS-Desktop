@@ -427,6 +427,21 @@ async function assertPackagedTerminalBackend(entries, unpackedRoot) {
     throw new Error(`终端后端的 spawn-helper 不可执行：${helper}`)
 }
 
+/** 发布包必须携带本机目标的固定 Node 二进制。 */
+export async function assertPackagedNodeRuntime(entries, unpackedRoot) {
+  const platform = process.platform === 'win32' ? 'win' : process.platform
+  const name =
+    platform === 'darwin' && process.arch === 'arm64'
+      ? 'node-bin-darwin-arm64'
+      : `node-${platform}-${process.arch}`
+  const executable = process.platform === 'win32' ? 'node.exe' : 'node'
+  const entry = `/node_modules/${name}/bin/${executable}`
+  if (!entries.includes(entry)) throw new Error(`发布包缺少标准 Node：${entry}`)
+  const binary = await stat(`${unpackedRoot}${entry}`).catch(() => null)
+  if (!binary?.isFile() || (process.platform !== 'win32' && (binary.mode & 0o111) === 0))
+    throw new Error(`标准 Node 没有正确解包或不能执行：${entry}`)
+}
+
 async function afterPack(context) {
   const resourcesDirectory = context.packager.getResourcesDir(context.appOutDir)
   const archivePath = join(resourcesDirectory, 'app.asar')
@@ -486,6 +501,7 @@ async function afterPack(context) {
     await assertSafeUnpackedTree(unpackedRoot)
   }
   await assertPackagedTerminalBackend(entries, unpackedRoot)
+  await assertPackagedNodeRuntime(entries, unpackedRoot)
 
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
     ignore: (path) =>

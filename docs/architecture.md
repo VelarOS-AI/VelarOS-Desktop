@@ -25,8 +25,8 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`（这次提交的一条用户消息与附件、空间与工作区、模型选择与推理力度、执行模式；更早的对话在 Platform 会话里，不随请求重发），经 `Chat_Send` 发给主进程。
 2. **主进程受理**：`ChatIpc` → `ChatService.handleSend`（账号授权、会话状态前置）→ `ConversationRuntime.resolve(sessionId).submit(...)`。
-3. **打开 Platform 会话**：`ConversationRuntime` 按请求解析模型与沙箱（`ConversationConfiguration`），由 `WorkspaceSession` 用 `@velaros-ai/velaros` 的 `createRuntime` 打开会话。项目空间与系统空间都挂 shell 能力模块（项目会话在项目根里跑，系统会话在它的系统工作区里跑），命令借用应用共用的本机宿主（`ShellHostRegistry`，后台任务活过一轮运行）；长期记忆（`MemoryService`）按作用域接入，模型用 `memory.recall` 按需读取；宿主指令由 `ConversationRules.buildHostInstructions` 生成。模型写的 ScriptAct 脚本在 utilityProcess 里执行（`ScriptRunner` + `script-worker`）。
-4. **事件回流**：Platform 的运行事件经 `createActEventProjector` 投影成产品消息（脚本卡、子 Agent 线程、回合正文、封存请求）与运行状态，`ChatStreamBridge` 先写流恢复日志（`StreamRecoveryStore`）再经 `Chat_StreamEvent` 推给窗口；Hook 事件记账包在它外面（`withHookStreamEvents`）。
+3. **打开 Platform 会话**：`ConversationRuntime` 按请求解析模型与沙箱（`ConversationConfiguration`），由 `WorkspaceSession` 用 `@velaros-ai/velaros` 的 `createRuntime` 打开会话。业务代码在随产品固定版本的真实 Node.js 进程里执行，标准库、项目依赖和子进程遵循普通 Node 语义。进程经 `ShellHostRegistry` 继承工作区权限、取消与回收；主会话和默认子任务都使用这一环境。应用专有能力、长期记忆与持久后台任务通过每次执行的宿主目录按需发现，每次调用仍经 Kernel 授权。上下文维护等受控宿主程序使用 utilityProcess 中的 `ScriptRunner`。宿主指令由 `ConversationRules.buildHostInstructions` 生成。
+4. **事件回流**：Platform 的运行事件经 `createActEventProjector` 投影成产品消息（脚本卡、子 Agent 线程、回合正文、封存请求）与运行状态，`ChatStreamBridge` 先写流恢复日志（`StreamRecoveryStore`）再经 `Chat_StreamEvent` 推给窗口；Hook 事件记账包在它外面（`withHookStreamEvents`）。Node 的 stdout/stderr 实时进入脚本卡，结束后的退出状态、输出摘要与完整日志路径随执行回执持久保存，恢复时可以继续查看。
 5. **渲染层落状态**：`useChatStreamingListen` → `ChatStreamEventApplicator` 写入聊天 store（zustand，唯一写路径），会话界面来自 `@velaros-ai/ui/conversation`；事件按帧由起搏器放出（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
 6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，界面经 `Execution_AnswerInteraction` / `Execution_ProvideInput` 回答；`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
 7. **持久化**：渲染层在一轮结束与退出前保存会话（`Chat_SaveSessionState`），主进程 `ChatStateStore` / `ChatPayloadStore` / `ChatFolderRegistryStore` 落盘（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）；Platform 会话自己的状态由 `ConversationSessionStore` 管。
@@ -43,7 +43,9 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 会话按 folder 组织：侧栏一行是一个对话（folder），folder 里每个成员会话对应一个工作区。
 
-常驻合同按空间装配：项目空间使用 `velaros:project` 的文件操作与 `velaros:shell`，系统空间使用 `velaros:files` 与 `velaros:shell`，浏览器空间使用 `velaros:browser`。项目内核只在项目空间启用；浏览器携带的工作目录用于产物与命令路径。
+模型常驻说明只包含 Node 环境、工作目录、执行协议与宿主能力目录入口。文件和前台命令直接使用标准库；浏览器、应用命令台、跨会话协作和界面交付等能力的客户端及类型说明按需从 `VELAROS_HOST_DIR` 读取。项目内核只在项目空间启用；浏览器携带的工作目录用于产物与命令路径。
+
+权限设置中的沙箱决定 Node 的实际操作系统范围；「每次询问」在启动整段程序前确认，等待期间执行时钟暂停。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
 
 ## 主进程
 
@@ -71,6 +73,8 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 ## 构建
 
 `electron.vite.config.ts` 一处定义三路构建：主进程原生 ESM（`build/electron/main/index.mjs`）、preload CommonJS（`build/electron/preload/index.js`）、渲染进程（React + Tailwind v4 + CSS Modules）。打包与发布见 [release.md](./release.md)。
+
+标准 Node 由平台对应的 npm 二进制包锁定为 24.15.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node 和宿主发现链路。
 
 ## 当前状态
 
