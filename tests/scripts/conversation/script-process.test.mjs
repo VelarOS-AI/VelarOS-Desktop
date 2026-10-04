@@ -57,15 +57,14 @@ function runElectron(entry, directory) {
 }
 
 test(
-  'real Electron script utility processes execute, fail, cancel and fully exit',
+  'Electron uses bundled Node for programs, host packages and process cleanup',
   { timeout: 60_000 },
   async () => {
     const directory = await mkdtemp(join(tmpdir(), 'velaros-script-electron-'))
     try {
       await symlink(join(repository, 'node_modules'), join(directory, 'node_modules'), 'dir')
       for (const [entry, output] of [
-        ['src/main/infrastructure/process/ScriptRunner.ts', 'runner.mjs'],
-        ['src/main/infrastructure/process/script-worker.ts', 'script-worker.mjs'],
+        ['src/main/infrastructure/process/StandardNodeRuntime.ts', 'standard-node.mjs'],
       ]) {
         const result = spawnSync(
           'bun',
@@ -100,7 +99,6 @@ test(
           'timeout',
           'abort-before-run',
           'abort-running',
-          'abort-before-spawn',
         ]
       )
       assert.ok(report.cases.every((entry) => entry.released))

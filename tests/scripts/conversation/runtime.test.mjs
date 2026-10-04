@@ -253,7 +253,7 @@ test(
     await run.accepted
     assert.equal((await port.status()).running, true)
     await run.completed
-    assert.match(f.frames[0].instructions, /常驻模块 velaros:project 的声明/u)
+    assert.match(f.frames[0].instructions, /index.json/u)
     assert.doesNotMatch(f.frames[0].instructions, /velaros:files/u)
     assert.equal(
       await readFile(join(f.workspace, 'hello.txt'), 'utf8'),
@@ -1041,7 +1041,8 @@ test('a browser session drives its page through velaros:browser and sees the pag
   await run.accepted
   await run.completed
   assert(portCalls.includes('getPageState'), JSON.stringify(portCalls))
-  assert.match(f.frames[0].instructions, /常驻模块 velaros:browser 的声明/u)
+  assert.match(f.frames[0].instructions, /Shell 和 Node/u)
+  assert.match(f.frames[0].instructions, /index.json/u)
   assert(
     !/velaros:(?:project|code)/u.test(f.frames[0].instructions),
     'browser exposes project APIs'
@@ -2224,10 +2225,10 @@ test(
       await writeFile('native.txt', 'standard Node');
       const dir=process.env.VELAROS_HOST_DIR;
       const index=JSON.parse(await readFile(join(dir,'index.json'),'utf8'));
-      if(index.some(item=>['velaros:project','velaros:files'].includes(item.module))) throw Error('redundant generic file APIs');
+      if(!index.some(item=>item.module==='velaros:project')) throw Error('project package unavailable');
       if(!index.some(item=>item.module==='velaros:shell')) throw Error('managed tasks unavailable');
       const entry=index.find(item=>item.module==='velaros:sessions');
-      const sessions=await import(pathToFileURL(join(dir,entry.client)));
+      const sessions=await import(entry.module);
       console.log(JSON.stringify(await sessions.list()));
       console.log(execFileSync(process.execPath,['-p','21*2'],{encoding:'utf8'}));
     `

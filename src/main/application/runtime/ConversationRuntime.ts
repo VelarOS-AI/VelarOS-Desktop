@@ -97,7 +97,7 @@ interface ConversationRuntimeOptions {
   /** 产品随包提供的标准 Node 可执行文件；Node 测试宿主可使用自身入口。 */
   nodeExecutable?: string
   /** 宿主明确提供执行进程，主聊天不自行选择进程实现。 */
-  runner: CodeRunnerApi
+  runner?: CodeRunnerApi
   /** 应用共用的本机 shell 宿主：每轮借用，会话删除时停掉它的后台任务。 */
   shells: ShellHostRegistryApi
   /** 产品会话数据根目录。 */

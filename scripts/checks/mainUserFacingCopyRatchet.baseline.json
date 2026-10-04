@@ -24,8 +24,6 @@
     "src/main/domain/rules/StorageRules.ts": 2,
     "src/main/domain/rules/UpdatesRules.ts": 5,
     "src/main/infrastructure/network/HttpClient.ts": 3,
-    "src/main/infrastructure/process/ScriptRunner.ts": 1,
-    "src/main/infrastructure/process/script-worker.ts": 1,
     "src/main/infrastructure/storage/ProjectDirectoryStore.ts": 2
   }
 }

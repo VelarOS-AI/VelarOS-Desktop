@@ -19,8 +19,6 @@ import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
-import workerPath from '../../infrastructure/process/script-worker.ts?modulePath'
-import { createDesktopScriptRunner } from '../../infrastructure/process/ScriptRunner'
 import { resolveStandardNodeExecutable } from '../../infrastructure/process/StandardNodeRuntime'
 import { ProjectRunCheckpoints } from '../../infrastructure/storage/ProjectRunCheckpoints'
 
@@ -58,7 +56,6 @@ export function assembleConversation(deps: {
     modelResolver: deps.modelResolver,
   })
   return createConversationRuntime({
-    runner: createDesktopScriptRunner({ workerPath }),
     nodeExecutable: resolveStandardNodeExecutable(),
     shells: deps.shellHosts,
     dataDir: storagePathService.getConversationRuntimeDir(),

@@ -220,6 +220,7 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
     type: 'script-execution',
     id,
     kind: payload.kind ?? 'execute',
+    language: payload.language,
     turnId,
     status,
     source,
@@ -479,6 +480,7 @@ function isConversationScriptProjection(value: unknown): value is ReplayedScript
     !isPlainObject(value) ||
     !isString(value.id) ||
     !value.id.startsWith('conversation:script:') ||
+    !(isUndefined(value.language) || value.language === 'node' || value.language === 'shell') ||
     !(isUndefined(value.kind) || ScriptKinds.includes(String(value.kind))) ||
     !(
       !isPresent(value.durationMs) ||

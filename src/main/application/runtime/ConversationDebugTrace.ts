@@ -120,6 +120,7 @@ function executionsOf(trace: ActTurnTrace): ChatDebugExecution[] {
       durationMs: execution.durationMs,
       source: execution.source,
       sourceTruncated: execution.sourceTruncated,
+      language: execution.language,
       calls: callsOf(trace, execution.executionId),
     })
   }

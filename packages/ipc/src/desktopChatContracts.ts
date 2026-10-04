@@ -142,6 +142,7 @@ interface ChatDebugCall {
 export interface ChatDebugExecution {
   executionId: string
   kind: 'execute' | 'observe'
+  language?: 'node' | 'shell'
   status: 'running' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'
   failure: Nullable<{ code: string; message: string; line: Nullable<number> }>
   durationMs: Nullable<number>

@@ -43,6 +43,8 @@ interface ScriptExecutionCall {
 
 /** 一次 ScriptAct 脚本执行：模型一轮里的一个 execute 声明；标题与模块在展示时推出。 */
 export interface ScriptExecutionBlock {
+  /** 原始执行语言，用于命令回执和恢复展示。 */
+  language?: 'node' | 'shell'
   /** 标准进程的持久输出详情。 */
   processOutput?: string
   processOutputTruncated?: boolean

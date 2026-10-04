@@ -49,12 +49,13 @@ export class ConversationScriptBoard {
 
   /** start 建卡（编写中）；delta 只累积不发；end 转为执行中并带上完整源码。 */
   public program(turnId: string, event: ProgramEvent): void {
-    if (event.kind !== 'execute' && event.kind !== 'observe') return
+    if (event.kind !== 'execute' && event.kind !== 'observe' && event.kind !== 'shell') return
     const id = `conversation:script:${event.runId}:${turnId}:${event.index}`
     if (event.phase === 'start') {
-      if (event.kind === 'execute') this.turns.set(turnId, [...(this.turns.get(turnId) ?? []), id])
+      if (event.kind !== 'observe') this.turns.set(turnId, [...(this.turns.get(turnId) ?? []), id])
       else this.observations.set(turnId, id)
-      this.open(id, event.kind, event.runId, turnId, 'writing')
+      this.open(id, event.kind === 'shell' ? 'execute' : event.kind, event.runId, turnId, 'writing')
+      if (event.kind === 'shell') this.cards.get(id)!.projection.language = 'shell'
       this.publish(id)
       return
     }
@@ -83,6 +84,7 @@ export class ConversationScriptBoard {
         .map((invocation) => invocation.summary)
       this.update(id, {
         status: settledStatus(execution, calls),
+        language: execution.language ?? card.projection.language,
         calls,
         error: describeFailure(execution.failure),
         durationMs: execution.durationMs,

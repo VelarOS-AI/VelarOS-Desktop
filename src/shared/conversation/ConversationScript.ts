@@ -12,6 +12,8 @@ type ConversationScriptStatus = 'writing' | 'running' | 'succeeded' | 'failed' |
 type ConversationScriptNoticeStatus = ConversationScriptStatus | 'discarded'
 
 export interface ConversationScriptProjection {
+  /** 原始执行语言，用于命令回执和恢复展示。 */
+  language?: 'node' | 'shell'
   /** 卡片身份：`conversation:script:${runId}:${turnId}:${index}`（程序事件没建出卡时末段是执行身份），同一张卡的更新原位替换。 */
   id: string
   kind: ConversationScriptKind

@@ -132,6 +132,18 @@ function writeProgram(
   target.program(turnId, { type: 'program', runId: 'run-1', index, kind, phase: 'end', text: '' })
 }
 
+void test('Shell previews retain their language and source through execution trace updates', () => {
+  const { emitted, board: target } = board()
+  const source = "# 查看目录\nprintf '%s' '$literal'"
+  writeProgram(target, 0, source, 'shell')
+  assert.equal(emitted.at(-1)?.language, 'shell')
+  assert.equal(emitted.at(-1)?.source, source)
+  target.trace(trace([execution(ExecutionA, 0, { source, language: 'shell' })]))
+  assert.equal(emitted.at(-1)?.language, 'shell')
+  assert.equal(emitted.at(-1)?.status, 'succeeded')
+  assert.equal(target.cardOf(ExecutionA), 'conversation:script:run-1:turn-1:0')
+})
+
 void test('program events open a writing card and hand over the full source when the declaration ends', () => {
   const { emitted, board: target } = board()
   writeProgram(target, 0, Source)

@@ -25,7 +25,7 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`（这次提交的一条用户消息与附件、空间与工作区、模型选择与推理力度、执行模式；更早的对话在 Platform 会话里，不随请求重发），经 `Chat_Send` 发给主进程。
 2. **主进程受理**：`ChatIpc` → `ChatService.handleSend`（账号授权、会话状态前置）→ `ConversationRuntime.resolve(sessionId).submit(...)`。
-3. **打开 Platform 会话**：`ConversationRuntime` 按请求解析模型与沙箱（`ConversationConfiguration`），由 `WorkspaceSession` 用 `@velaros-ai/velaros` 的 `createRuntime` 打开会话。业务代码在随产品固定版本的真实 Node.js 进程里执行，标准库、项目依赖和子进程遵循普通 Node 语义。进程经 `ShellHostRegistry` 继承工作区权限、取消与回收；主会话和默认子任务都使用这一环境。应用专有能力、长期记忆与持久后台任务通过每次执行的宿主目录按需发现，每次调用仍经 Kernel 授权。上下文维护等受控宿主程序使用 utilityProcess 中的 `ScriptRunner`。宿主指令由 `ConversationRules.buildHostInstructions` 生成。
+3. **打开 Platform 会话**：`ConversationRuntime` 按请求解析模型与沙箱（`ConversationConfiguration`），由 `WorkspaceSession` 用 `@velaros-ai/velaros` 的 `createRuntime` 打开会话。业务代码在随产品固定版本的真实 Node.js 进程里执行，标准库、项目依赖和子进程遵循普通 Node 语义。进程经 `ShellHostRegistry` 继承工作区权限、取消与回收；主会话和默认子任务都使用这一环境。应用专有能力、长期记忆与持久后台任务通过每次执行的宿主目录按需发现，每次调用仍经 Kernel 授权。上下文维护、观察与证据检索复用 Node，由宿主只读进程口控制文件和网络访问。宿主指令由 `ConversationRules.buildHostInstructions` 生成。
 4. **事件回流**：Platform 的运行事件经 `createActEventProjector` 投影成产品消息（脚本卡、子 Agent 线程、回合正文、封存请求）与运行状态，`ChatStreamBridge` 先写流恢复日志（`StreamRecoveryStore`）再经 `Chat_StreamEvent` 推给窗口；Hook 事件记账包在它外面（`withHookStreamEvents`）。Node 的 stdout/stderr 实时进入脚本卡，结束后的退出状态、输出摘要与完整日志路径随执行回执持久保存，恢复时可以继续查看。
 5. **渲染层落状态**：`useChatStreamingListen` → `ChatStreamEventApplicator` 写入聊天 store（zustand，唯一写路径），会话界面来自 `@velaros-ai/ui/conversation`；事件按帧由起搏器放出（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
 6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，界面经 `Execution_AnswerInteraction` / `Execution_ProvideInput` 回答；`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
@@ -43,13 +43,13 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 会话按 folder 组织：侧栏一行是一个对话（folder），folder 里每个成员会话对应一个工作区。
 
-模型常驻说明只包含 Node 环境、工作目录、执行协议与宿主能力目录入口。文件和前台命令直接使用标准库；浏览器、应用命令台、跨会话协作和界面交付等能力的客户端及类型说明按需从 `VELAROS_HOST_DIR` 读取。项目内核只在项目空间启用；浏览器携带的工作目录用于产物与命令路径。
+模型常驻说明只包含 Shell 与 Node 环境、工作目录、执行协议与宿主能力目录入口。命令直接运行 Shell，计算和文件处理使用 Node 标准库；浏览器、应用命令台、跨会话协作和界面交付等能力的类型说明按需从 `VELAROS_HOST_DIR` 读取，客户端使用目录中的包名直接 import。项目内核只在项目空间启用；浏览器携带的工作目录用于产物与命令路径。
 
 Node 的每轮输入显示当前任务、有效材料、失败和后台工作；空观察区、空笔记以及内部统计由宿主保存。宿主目录里的同名 `.d.ts` 与 `.mjs` 分别提供正式类型合同和普通 ES 模块客户端，文件名由模块身份确定。
 
-Desktop 的 QuickJS 在 utilityProcess 内承担上下文维护、受控观察和证据检索，进程在实际执行时启动；Platform 的嵌入宿主可继续使用受限 runner。文件与项目模块仍供这些受限程序及产品服务使用；Node 业务会话的通用文件与进程操作使用标准库。业务执行环境由会话装配时确定，Node 失败按该次真实结果处理。两类执行共用 Kernel 的宿主授权、记录和恢复能力，QuickJS 本身不获得 Node 标准库权限。
+Desktop 的 JavaScript 执行统一使用随产品提供的 Node。每个程序创建独立进程，Shell 和 Node 使用同一审批、工作区权限、取消和进程树回收链路。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
 
-权限设置中的沙箱决定 Node 的实际操作系统范围；「每次询问」在启动整段程序前确认，等待期间执行时钟暂停。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
+权限设置中的沙箱决定 Shell 和 Node 的实际操作系统范围；「每次询问」在启动整段程序前确认，等待期间执行时钟暂停。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
 
 ## 主进程
 

@@ -117,3 +117,17 @@ void test('native process results remain visible after live output closes withou
   assert.match(projected.calls[0].output, /42/)
   assert.equal(projected.calls[0].effect, 'unknown')
 })
+
+void test('Shell cards use their own comment and process label', () => {
+  const projected = projectScriptExecutionBlockForUi(
+    script('shell-result', '# 统计文件\nwc -l data.txt', {
+      language: 'shell',
+      calls: [],
+      processOutput: '{"exitCode":0,"stdout":"4"}',
+      processOutputTruncated: false,
+    })
+  )
+  assert.equal(projected.title, '统计文件')
+  assert.equal(projected.calls[0]?.module, 'shell')
+  assert.match(projected.calls[0]?.output ?? '', /4/)
+})

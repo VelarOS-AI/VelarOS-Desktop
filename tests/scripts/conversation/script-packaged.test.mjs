@@ -20,7 +20,9 @@ const electronBuilderRequire = createRequire(require.resolve('electron-builder/p
 const builderRequire = createRequire(electronBuilderRequire.resolve('app-builder-lib/package.json'))
 
 function installedPackage(name, parent) {
-  for (const directory of createRequire(join(parent, 'package.json')).resolve.paths(name) ?? []) {
+  for (const directory of createRequire(join(parent, 'package.json')).resolve.paths(
+    `${name}/package.json`
+  ) ?? []) {
     const manifestPath = join(directory, name, 'package.json')
     if (!existsSync(manifestPath)) continue
     const actualPath = realpathSync(manifestPath)
@@ -32,19 +34,16 @@ function installedPackage(name, parent) {
 // 复制实际安装的生产依赖，所有内容都在测试归档内；不借用工作区 node_modules 链接。
 async function copyDependencies(stage) {
   const packages = new Map()
-  const visit = async (name, parent) => {
+  const placed = new Set()
+  const visit = async (name, parent, stageParent = stage) => {
     const record = installedPackage(name, parent)
     const previous = packages.get(name)
-    if (previous) {
-      assert.equal(
-        previous.root,
-        record.root,
-        `fixture needs separate package placement for ${name}`
-      )
-      return
-    }
-    packages.set(name, record)
-    await cp(record.root, join(stage, 'node_modules', name), {
+    if (previous?.root === record.root) return
+    const destination = join(previous ? stageParent : stage, 'node_modules', name)
+    if (placed.has(destination)) return
+    placed.add(destination)
+    if (!previous) packages.set(name, record)
+    await cp(record.root, destination, {
       recursive: true,
       dereference: true,
       filter: (source) => {
@@ -62,9 +61,10 @@ async function copyDependencies(stage) {
         (dependency) => !record.manifest.peerDependenciesMeta?.[dependency]?.optional
       ),
     ])
-    for (const dependency of dependencies) await visit(dependency, record.root)
+    for (const dependency of dependencies) await visit(dependency, record.root, destination)
   }
   await visit('@velaros-ai/script', repository)
+  await visit('@velaros-ai/velaros', repository)
   await visit(process.arch === 'arm64' ? 'node-bin-darwin-arm64' : 'node-darwin-x64', repository)
   return packages
 }
@@ -140,9 +140,7 @@ test(
       const packages = await copyDependencies(stage)
       const { build } = require('esbuild')
       for (const [entry, output] of [
-        ['src/main/infrastructure/process/ScriptRunner.ts', 'runner.mjs'],
         ['src/main/infrastructure/process/StandardNodeRuntime.ts', 'standard-node.mjs'],
-        ['src/main/infrastructure/process/script-worker.ts', 'script-worker.mjs'],
       ])
         await build({
           absWorkingDir: repository,
@@ -155,8 +153,6 @@ test(
           packages: 'external',
           logLevel: 'warning',
         })
-      const worker = await readFile(join(stage, 'script-worker.mjs'), 'utf8')
-      assert.match(worker, /from ["']@velaros-ai\/script\/worker["']/u)
       await copyFile(
         join(import.meta.dirname, 'fixtures/script-process-main.mjs'),
         join(stage, 'script-process-main.mjs')
@@ -199,7 +195,7 @@ const node = createNodeCodeRunner({
   cwd:process.env.VELAROS_SCRIPT_TEST_DATA,
   directory:process.env.VELAROS_SCRIPT_TEST_DATA+'/runs',
   execute:async (request,onOutput,signal) => {
-    const result=await promisify(execFile)(resolveStandardNodeExecutable(),['--input-type=module','-e',request.source],{cwd:request.cwd,env:{...process.env,...request.environment},signal});
+    const result=await promisify(execFile)(resolveStandardNodeExecutable(),['--input-type=module','-e',request.bootstrap ?? request.source],{cwd:request.cwd,env:{...process.env,...request.environment},signal});
     onOutput(result.stdout); onOutput(result.stderr);
     return {exitCode:0,signal:null,...result};
   }
@@ -241,10 +237,6 @@ await import('./script-process-main.mjs')
         },
         join(packages.get('typescript').root, 'lib')
       )
-      assert.ok(
-        entries.some((path) => path.endsWith('.wasm')),
-        'QuickJS WASM must be inside the archive'
-      )
       await flipFuses(appPath, {
         version: FuseVersion.V1,
         [FuseV1Options.RunAsNode]: false,
@@ -273,7 +265,6 @@ await import('./script-process-main.mjs')
           'timeout',
           'abort-before-run',
           'abort-running',
-          'abort-before-spawn',
         ]
       )
       assert.ok(report.cases.every((entry) => entry.released))

@@ -78,7 +78,7 @@ function residentModules(
 
 export class WorkspaceSession implements WorkspaceSessionApi {
   public constructor(
-    private readonly runner: CodeRunnerApi,
+    private readonly runner: CodeRunnerApi | undefined,
     private readonly shells: ShellHostRegistryApi,
     private readonly nodeExecutable?: string
   ) {}
