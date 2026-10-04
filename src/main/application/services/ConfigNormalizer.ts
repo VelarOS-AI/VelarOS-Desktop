@@ -247,6 +247,8 @@ class ConfigNormalizer implements ConfigNormalizerApi {
         input?.defaultModel || fallback.defaultModel
       ),
       providerScript: fallback.providerScript,
+      openaiExplicitCacheBreakpoints:
+        input?.openaiExplicitCacheBreakpoints ?? fallback.openaiExplicitCacheBreakpoints,
     })
     if (input || baseConfig.provider !== chatConfig.provider) return baseConfig
 

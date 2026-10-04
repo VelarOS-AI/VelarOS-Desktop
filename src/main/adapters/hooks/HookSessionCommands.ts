@@ -4,7 +4,7 @@ import type { AppBrowserPreviewWindowRequest } from '@velaros/ipc'
 import { IpcChannel } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
-import { isEmpty, toOptional } from '@velaros-ai/core'
+import { isEmpty, isFalse, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
@@ -82,6 +82,7 @@ export class HookSessionCommands implements HookSessionCommandsApi {
     const sessionId = command.sessionId.trim()
     const { window, surface } = await this.options.windows.focus(sessionId, {
       waitBridgeReady: true,
+      activate: command.activate,
       authorization,
     })
     const space = await this.resolveSendTargetSpace({
@@ -100,6 +101,7 @@ export class HookSessionCommands implements HookSessionCommandsApi {
       workspaceRoot: toOptional(normalizeHookText(command.workspaceRoot)),
       space: toOptional(command.space),
       folderId: toOptional(normalizeHookText(command.folderId)),
+      activate: command.activate,
       browserSiteUrl: toOptional(normalizeHookText(command.browserSiteUrl)),
       messageId: commandId,
       message: command.message.trim(),
@@ -125,7 +127,7 @@ export class HookSessionCommands implements HookSessionCommandsApi {
       messageId: commandId,
       sessionId,
       surface,
-      windowFocused: true,
+      windowFocused: !isFalse(command.activate),
       space,
     }
   }

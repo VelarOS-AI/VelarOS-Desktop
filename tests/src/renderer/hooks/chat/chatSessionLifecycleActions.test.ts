@@ -40,6 +40,8 @@ function fixture(t: TestContext, count = 1) {
   const disk = new Map(sessions.map((session) => [session.id, session]))
   let registry = serializeFolderRegistry(getChatState())
   const calls: string[] = []
+  let conversationRefreshes = 0
+  const cacheFlushes: string[] = []
   const original = {
     deleteSessionState: rendererIpc.chat.deleteSessionState,
     deleteSession: rendererIpc.chat.deleteSession,
@@ -76,8 +78,10 @@ function fixture(t: TestContext, count = 1) {
   function Capture() {
     captured = useChatSessionActions({
       locale: 'en-US',
-      flushSessionCache: () => {},
-      bumpConversationVersion: () => {},
+      flushSessionCache: (id) => cacheFlushes.push(id),
+      bumpConversationVersion: () => {
+        conversationRefreshes += 1
+      },
     })
     return null
   }
@@ -89,9 +93,54 @@ function fixture(t: TestContext, count = 1) {
     folder,
     disk,
     calls,
+    cacheFlushes,
+    conversationRefreshes: () => conversationRefreshes,
     restoredFolders: () => restoreFoldersFromRegistry(registry, [...disk.values()]),
   }
 }
+
+void test('selecting the current project for file navigation preserves the transcript generation', (t) => {
+  const f = fixture(t)
+  setChatState((state) => ({
+    ...state,
+    activeFolderId: f.folder.id,
+    folders: state.folders.map((folder) => ({ ...folder, archivedAt: null })),
+    sessions: state.sessions.map((session) => ({
+      ...session,
+      space: 'project',
+      rootPath: '/tmp/project-a',
+    })),
+  }))
+  const before = getChatState()
+  assert.equal(
+    f.actions.selectOrCreateActiveSessionProjectWorkspaceContext(' /tmp/project-a '),
+    true
+  )
+  assert.equal(f.actions.selectActiveSessionWorkspaceContext(f.sessions[0].id), true)
+  assert.equal(getChatState(), before)
+  assert.equal(f.conversationRefreshes(), 0)
+  assert.deepEqual(f.cacheFlushes, [])
+})
+
+void test('selecting another project member still refreshes and flushes the target transcript', (t) => {
+  const f = fixture(t, 2)
+  setChatState((state) => ({
+    ...state,
+    activeFolderId: f.folder.id,
+    folders: state.folders.map((folder) => ({ ...folder, archivedAt: null })),
+    sessions: state.sessions.map((session, index) => ({
+      ...session,
+      space: 'project',
+      rootPath: `/tmp/project-${index}`,
+    })),
+  }))
+  assert.equal(f.actions.selectOrCreateActiveSessionProjectWorkspaceContext('/tmp/project-1'), true)
+  assert.equal(getChatState().folders[0].activeMemberSessionId, f.sessions[1].id)
+  assert.equal(f.conversationRefreshes(), 1)
+  assert.deepEqual(f.cacheFlushes, [f.sessions[1].id])
+  assert.equal(f.actions.selectOrCreateActiveSessionProjectWorkspaceContext('/tmp/project-1'), true)
+  assert.equal(f.conversationRefreshes(), 1)
+})
 
 void test('disk deletion failure retains the task and reports failure with a retryable owner', async (t) => {
   const f = fixture(t)

@@ -118,6 +118,8 @@ export interface VelarHookSendTaskCommand extends VelarHookBaseCommand {
    * 创建 folder。省略才生成独立随机 folder。调用方因此可以稳定维护一段多工作区对话。
    */
   folderId?: string
+  /** false 在后台派发，保留窗口与当前会话；省略时选中目标。 */
+  activate?: boolean
   /** 浏览器工作区成员的目标站点 URL；给了则把新成员建成 browser 工作区。 */
   browserSiteUrl?: string
   /** 本次发送的运行参数覆盖；等价 UI composer 的模型/运行模式/思考力度等选择。 */

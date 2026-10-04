@@ -19,10 +19,14 @@ function fileExtension(fileName: string): string {
   return dotIndex > 0 ? fileName.slice(dotIndex + 1).toLowerCase() : ''
 }
 
+export function isCodeViewerPythonPath(path: Nullable<string>): boolean {
+  return !!path && /\.(?:py|pyi|pyw)$/iu.test(path.split(/[?#]/u)[0] ?? path)
+}
+
 export function resolveCodeViewerLanguage(path: Nullable<string>): Extension[] {
   if (!path) return []
 
-  const fileName = path.split('/').pop() ?? path
+  const fileName = (path.split(/[?#]/u)[0] ?? path).split(/[\\/]/u).pop() ?? path
   if (JsonBaseNames.has(fileName.toLowerCase())) return [json()]
 
   switch (fileExtension(fileName)) {
@@ -57,6 +61,7 @@ export function resolveCodeViewerLanguage(path: Nullable<string>): Extension[] {
       return [markdown()]
     case 'py':
     case 'pyi':
+    case 'pyw':
       return [python()]
     default:
       return []

@@ -214,6 +214,30 @@ void test('send uses real admission receipt and deduplicates repeated command id
   assert.equal(f.calls.filter((call) => call.kind === IpcChannel.Chat_HookSendTask).length, 1)
 })
 
+void test('background send preserves activation through routing, delivery and idempotent receipt', async (t) => {
+  const f = fixture(t)
+  const activations: Array<boolean | undefined> = []
+  f.options.windows.focus = async (_id, control) => {
+    control.authorization.assertCurrent()
+    activations.push(control.activate)
+    return { window: f.window, surface: 'chat' }
+  }
+  const command: VelarHookSendTaskCommand = {
+    kind: 'send_task',
+    id: 'background-task',
+    sessionId: 'background-session',
+    message: 'hello',
+    activate: false,
+  }
+  assert.equal((await f.commands.sendTask(command, f.authorization)).windowFocused, false)
+  assert.equal((await f.commands.sendTask(command, f.authorization)).windowFocused, false)
+  const events = f.calls.filter((call) => call.kind === IpcChannel.Chat_HookSendTask)
+  assert.equal(events.length, 1)
+  assert.equal((events[0]?.value as { activate: boolean }).activate, false)
+  assert.deepEqual(activations, [false, false])
+  assert.equal(parseHookCommand({ ...command, activate: 'false' }).ok, false)
+})
+
 void test('input and guidance use the injected current execution router', async (t) => {
   const f = fixture(t)
   await f.commands.provideInput(

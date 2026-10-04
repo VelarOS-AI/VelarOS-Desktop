@@ -3,7 +3,8 @@ import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
 import { EditorView, lineNumbers } from '@codemirror/view'
 
-import { resolveCodeViewerLanguage } from './codeViewerLanguage'
+import { isCodeViewerPythonPath, resolveCodeViewerLanguage } from './codeViewerLanguage'
+import { resolveCodeViewerPythonHighlight } from './codeViewerPythonHighlight'
 
 import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
 
@@ -35,10 +36,10 @@ const codeViewerEditorTheme = EditorView.theme({
   },
   '.cm-content': { caretColor: 'var(--foreground)' },
   '.cm-gutters': {
-    backgroundColor: 'transparent',
+    // 行号栏在横向滚动中固定，必须用不透明底色遮住从它下面经过的代码。
+    backgroundColor: 'var(--background)',
     color: 'var(--muted-foreground)',
     border: 'none',
-    opacity: '0.75',
   },
   '.cm-lineNumbers .cm-gutterElement': { paddingLeft: '12px', paddingRight: '10px' },
 })
@@ -65,6 +66,7 @@ export function CodeViewerCodePane({
           EditorView.editable.of(editable),
           EditorState.readOnly.of(!editable),
           ...resolveCodeViewerLanguage(path),
+          ...resolveCodeViewerPythonHighlight(path),
           syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
           codeViewerEditorTheme,
         ],
@@ -84,5 +86,11 @@ export function CodeViewerCodePane({
     }
   }, [content, editable, focusLine, path])
 
-  return <div ref={hostRef} className={styles.codePane} />
+  return (
+    <div
+      ref={hostRef}
+      className={styles.codePane}
+      data-language={isCodeViewerPythonPath(path) ? 'python' : undefined}
+    />
+  )
 }

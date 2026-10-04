@@ -130,6 +130,7 @@ export function createHookSendTask(
   return async (event: ChatHookSendTaskEvent): Promise<void> => {
     const messageText = event.message.trim()
     if (isBlank(messageText)) throw new AppError('VALIDATION', 'Hook task message is empty.')
+    const activate = event.activate ?? true
     let targetSession = resolveHookTargetMemberSession(getChatState(), event)
     if (!targetSession) {
       // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
@@ -169,7 +170,6 @@ export function createHookSendTask(
           ...memberSpaceOptions,
         })
         // 别的会话交来的活在后台做：新成员加进对话，界面不切过去
-        const activate = event.activate ?? true
         setChatState((prev) => {
           const next = {
             ...prev,
@@ -205,16 +205,14 @@ export function createHookSendTask(
           activeMemberSessionId: session.id,
           updatedAt: Date.now(),
         }
-        setChatState((prev) =>
-          activateHookTargetFolder(
-            {
-              ...prev,
-              folders: [seededFolder, ...prev.folders],
-              sessions: sortSessions([session, ...prev.sessions]),
-            },
-            seededFolder
-          )
-        )
+        setChatState((prev) => {
+          const next = {
+            ...prev,
+            folders: [seededFolder, ...prev.folders],
+            sessions: sortSessions([session, ...prev.sessions]),
+          }
+          return activate ? activateHookTargetFolder(next, seededFolder) : next
+        })
         saveSessionToDisk(session)
         await saveFolderRegistryToDisk(getChatState())
         targetSession = session

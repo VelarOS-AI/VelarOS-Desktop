@@ -4,7 +4,7 @@ import type { IpcEventChannel, IpcEventPayload } from '@velaros/ipc'
 import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
-import { toOptional } from '@velaros-ai/core'
+import { isFalse, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
@@ -34,7 +34,7 @@ export interface HookWindowCommandsApi extends Pick<
 > {
   focus(
     sessionId: string,
-    options: { authorization: SessionLease; waitBridgeReady?: boolean }
+    options: { authorization: SessionLease; waitBridgeReady?: boolean; activate?: boolean }
   ): Promise<{ window: BrowserWindow; surface: 'chat' }>
   send<C extends IpcEventChannel>(
     window: BrowserWindow,
@@ -62,7 +62,7 @@ export class HookWindowCommands implements HookWindowCommandsApi {
 
   public async focus(
     sessionId: string,
-    options: { authorization: SessionLease; waitBridgeReady?: boolean }
+    options: { authorization: SessionLease; waitBridgeReady?: boolean; activate?: boolean }
   ): Promise<{ window: BrowserWindow; surface: 'chat' }> {
     const window = this.options.resolveWindow()
     if (!window)
@@ -72,10 +72,15 @@ export class HookWindowCommands implements HookWindowCommandsApi {
       : true
     this.effects.assert(window, options.authorization)
     if (!ready) throw new AppError('TIMEOUT', 'Window renderer did not become hook-ready in time.')
-    if (window.isMinimized()) window.restore()
-    if (!window.isVisible()) window.show()
-    window.focus()
-    this.options.renderer.send(window.webContents, IpcChannel.Chat_HookFocusSession, { sessionId })
+    // 后台投递仍核对桥与租约，窗口状态和当前会话由用户控制。
+    if (!isFalse(options.activate)) {
+      if (window.isMinimized()) window.restore()
+      if (!window.isVisible()) window.show()
+      window.focus()
+      this.options.renderer.send(window.webContents, IpcChannel.Chat_HookFocusSession, {
+        sessionId,
+      })
+    }
     return { window, surface: 'chat' }
   }
 

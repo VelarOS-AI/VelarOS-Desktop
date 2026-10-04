@@ -129,6 +129,35 @@ void test('cold focus waits for readiness before restoring, showing and selectin
   f.bridge.close()
 })
 
+void test('background delivery waits for readiness and preserves the window and selected session', async () => {
+  const f = fixture()
+  const pending = f.controller.focus('background', {
+    authorization: f.authorization,
+    waitBridgeReady: true,
+    activate: false,
+  })
+  assert.deepEqual(f.actions, [])
+  f.bridge.markReady(f.sender)
+  assert.deepEqual(await pending, { window: f.window, surface: 'chat' })
+  assert.deepEqual(f.actions, [])
+  assert.deepEqual(f.events, [])
+  f.bridge.close()
+})
+
+void test('revoked background delivery cannot reuse the old renderer', async () => {
+  const f = fixture()
+  const pending = f.controller.focus('background', {
+    authorization: f.authorization,
+    waitBridgeReady: true,
+    activate: false,
+  })
+  f.revoke()
+  await assert.rejects(pending, /lease revoked/)
+  assert.deepEqual(f.actions, [])
+  assert.deepEqual(f.events, [])
+  f.bridge.close()
+})
+
 void test('logout during readiness wait cannot focus or send to the old window', async () => {
   const f = fixture()
   const pending = f.controller.focusSession(

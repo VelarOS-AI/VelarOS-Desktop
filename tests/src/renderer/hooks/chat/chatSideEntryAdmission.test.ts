@@ -317,3 +317,37 @@ void test('Hook persists a new member of an existing folder before preparation',
   assert.deepEqual(getChatState().folders[0]!.memberSessionIds, [f.session.id, 'new-member'])
   assert.equal(f.calls.includes('admit'), true)
 })
+
+for (const existingFolder of [false, true]) {
+  void test(`background Hook admits a new ${existingFolder ? 'member' : 'folder'} without changing selection`, async (t) => {
+    const original = {
+      saveSessionState: rendererIpc.chat.saveSessionState,
+      saveFolderRegistry: rendererIpc.chat.saveFolderRegistry,
+    }
+    t.after(() => Object.assign(rendererIpc.chat, original))
+    rendererIpc.chat.saveSessionState = async () => Result.ok(undefined)
+    rendererIpc.chat.saveFolderRegistry = async () => Result.ok(undefined)
+    const f = hookFixture()
+    const before = getChatState()
+    const selectedFolder = before.folders[0]!
+    await f.send({
+      ...f.event,
+      sessionId: 'background-member',
+      folderId: existingFolder ? selectedFolder.id : 'background-folder',
+      space: 'project',
+      workspaceRoot: '/background-workspace',
+      activate: false,
+    })
+    const after = getChatState()
+    assert.equal(after.activeFolderId, before.activeFolderId)
+    assert.equal(
+      after.folders.find((folder) => folder.id === selectedFolder.id)?.activeMemberSessionId,
+      selectedFolder.activeMemberSessionId
+    )
+    assert.equal(
+      after.sessions.find((session) => session.id === 'background-member')?.rootPath,
+      '/background-workspace'
+    )
+    assert.equal(f.calls.includes('admit'), true)
+  })
+}

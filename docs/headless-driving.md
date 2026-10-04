@@ -38,7 +38,7 @@
 
 - 目标会话不存在时按参数新建成员：给 `--browser-site` 即 browser，给 `--workspace-root` 即 project，都没有即 system（两个都给时站点优先）。推断单源在 `inferWorkspaceSpaceFromBindings`，回执的 `space` 与 renderer 建会话读的是同一个函数，结论不会互相矛盾。
 - 显式 `--space` 只认 `system` / `project` / `browser`，且绑定要配齐，否则回 `INVALID_WORKSPACE_ROOT` / `INVALID_BROWSER_SITE`。`--folder ID` 把新成员追加进该 folder，folder 不存在就以这个 id 新建。已存在的会话按自己的空间跑，这些参数被忽略。
-- 每次 send 都会前置并聚焦主窗口、选中目标会话（`HookWindowCommands.focus` → `Chat_HookFocusSession`）；冷启动窗口先等 renderer 完成磁盘水合、上报 `Chat_HookBridgeReady`，最多 15 秒。
+- send 缺省前置主窗口并选中目标会话；`--background`（HTTP `activate:false`）保留窗口状态与当前会话，任务仍通过正式 renderer 与 ChatService 接纳并显示在侧栏。冷启动窗口先等 renderer 完成磁盘水合、上报 `Chat_HookBridgeReady`，最多 15 秒。
 - 回执在 Platform 会话接纳本轮输入之后才返回：主进程给 renderer 一张投递票据，renderer 组好请求经 `Chat_Send` 带回，`ChatService.handleSend` 等到接纳（`VelarHookTaskDeliveryRegistry`）。`accepted:true` 只表示已接纳，结果看 `runtime` / `wait` / `events`。
 - 重试：同 `--command-id`（HTTP 的 `id`）的在途提交合并，已接受的回执在本轮结束后再保留十分钟；同 id 换内容会被拒；最多 256 份，满了拒新。renderer 15 秒内没把请求提交回来（重载、窗口销毁都会这样）就判失败并作废票据，同 id 重试拿新票据，迟到的旧提交起不了跑。去重只在主进程存活期间有效。
 - 目标会话正在跑时 send 失败，改用 `guide` 或等本轮结束。

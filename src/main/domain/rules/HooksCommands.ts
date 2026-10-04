@@ -74,6 +74,7 @@ const CommandSchemas = {
     workspaceRoot: Text.optional(),
     space: z.enum(['system', 'project', 'browser']).optional(),
     folderId: Text.optional(),
+    activate: z.boolean().optional(),
     browserSiteUrl: Text.optional(),
     config: Config.optional(),
     imageAttachments: z.array(ImageAttachment).optional(),

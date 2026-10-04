@@ -39,6 +39,7 @@
         "@file-viewer/renderer-presentation": "3.0.0",
         "@file-viewer/renderer-spreadsheet": "3.0.0",
         "@file-viewer/renderer-word": "3.0.0",
+        "@lezer/highlight": "^1.2.3",
         "@lobehub/icons-static-svg": "1.94.0",
         "@phosphor-icons/react": "^2.1.10",
         "@tailwindcss/typography": "^0.5.20",

@@ -348,6 +348,7 @@ export function useChatSessionActions({
       if (!normalizedId) return false
       const target = getChatState().sessions.find((session) => session.id === normalizedId)
       if (!target) return false
+      if (getActiveSession(getChatState())?.id === normalizedId) return true
 
       setChatState((prev) => selectFolderMemberSession(prev, normalizedId))
       bumpConversationVersion()
@@ -372,6 +373,8 @@ export function useChatSessionActions({
           isRootBoundSpace(session.space) &&
           session.rootPath?.trim() === normalizedProjectRef
       )
+      // 文件导航也经过此入口；重复选择当前成员不能重挂消息树并清掉读者位置。
+      if (existing && getActiveSession(getChatState())?.id === existing.id) return true
       persistProjectBindingWorkspace(folder.id, normalizedProjectRef)
       setChatState((prev) =>
         selectOrCreateFolderMemberSession(prev, folder.id, {

@@ -44,6 +44,53 @@ void test('configuration uses real files, atomic snapshots and private file perm
   assert.deepEqual(readdirSync(f.directory), ['settings.json'])
 })
 
+void test('provider cache capability preserves false, true and absence across disk and service updates', (t) => {
+  const f = fixture(t)
+  const service = createConfigService(f.store, createTestModelProviderCollection())
+  for (const flag of [false, true, undefined]) {
+    const system = service.systemConfig
+    system.providerRuntimeConfigs = system.providerRuntimeConfigs.map((runtime) =>
+      runtime.provider === 'openai' ? { ...runtime, openaiExplicitCacheBreakpoints: flag } : runtime
+    )
+    service.systemConfig = system
+    assert.equal(
+      f.store.store.system.providerRuntimeConfigs.find((r) => r.provider === 'openai')!
+        .openaiExplicitCacheBreakpoints,
+      flag
+    )
+    const restarted = createConfigStore({
+      filePath: f.filePath,
+      normalizer: f.normalizer,
+      isWritable: () => true,
+    })
+    assert.equal(
+      restarted.store.system.providerRuntimeConfigs.find((r) => r.provider === 'openai')!
+        .openaiExplicitCacheBreakpoints,
+      flag
+    )
+    service.chatConfig = {
+      ...service.chatConfig,
+      provider: 'openai',
+      model: 'gpt-5',
+      apiKey: 'fixture-key',
+    }
+    assert.equal(
+      service.systemConfig.providerRuntimeConfigs.find((r) => r.provider === 'openai')!
+        .openaiExplicitCacheBreakpoints,
+      flag
+    )
+  }
+  assert.throws(() =>
+    f.store.writeStore({
+      ...f.store.store,
+      system: {
+        ...f.store.store.system,
+        providerRuntimeConfigs: [{ provider: 'openai', openaiExplicitCacheBreakpoints: 'false' }],
+      },
+    } as never)
+  )
+})
+
 void test('corrupt configuration is backed up exactly before defaults replace it', (t) => {
   const f = fixture(t)
   const damaged = '{ "chat": broken'

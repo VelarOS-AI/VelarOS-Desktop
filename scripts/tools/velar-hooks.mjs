@@ -48,7 +48,7 @@ Usage:
   node scripts/tools/velar-hooks.mjs list                                                   # 列出所有对话+成员(id/space/标题/活跃/archivedAt)
   node scripts/tools/velar-hooks.mjs ping [--timeout-ms N]                                   # renderer hook 桥活性探测(ping/pong 往返;零副作用,不建会话)
   node scripts/tools/velar-hooks.mjs events [--after N] [--session ID] [--kind KIND]           # 事件账;--session 同样支持 folder id
-  node scripts/tools/velar-hooks.mjs send --session ID [--command-id ID] [目标空间] [发送配置] <message> # 重试保留 command-id；每次聚焦窗口
+  node scripts/tools/velar-hooks.mjs send --session ID [--command-id ID] [目标空间] [发送配置] <message> # 重试保留 command-id；可用 --background 后台派发
   node scripts/tools/velar-hooks.mjs guide --session ID <message>                              # 运行中追加引导
   node scripts/tools/velar-hooks.mjs input --session ID <answer>                              # 应答会话的"等待输入"追问（等价前端输入框回答）
   node scripts/tools/velar-hooks.mjs focus --session ID                                       # 窗口前置+把目标会话切成界面当前选中（纯界面导航，不发消息；归档对话不切）
@@ -76,6 +76,7 @@ Usage:
   --workspace-root PATH   项目根（binding=root 的空间用它绑定目录）
   --browser-site URL      站点（binding=site 的空间用它绑定站点）
   --folder ID             把新成员追加进这个已存在的对话（一个对话多个工作区成员）
+  --background            后台派发，保留窗口与当前选择
   --image a.png,b.png     图片输入（等价 composer 贴图，最多 4 张）
   返回体带 space：这条 send 实际落到的空间（已存在的会话按它自己的空间）。
 
@@ -350,6 +351,7 @@ async function main() {
         // 单源，传错时网关的错误信息会把全表列出来（CLI 抄一份必然随新空间漂）。
         space: optionalFlag(flags, 'space'),
         folderId: optionalFlag(flags, 'folder'),
+        activate: flags.background === true ? false : undefined,
         browserSiteUrl: optionalFlag(flags, 'browser-site'),
         config: buildSendConfig(flags),
         imageAttachments: buildSendImageAttachments(flags),
