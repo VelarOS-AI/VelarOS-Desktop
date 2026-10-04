@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {mkdir, mkdtemp, rm} from 'node:fs/promises'
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
@@ -42,6 +42,16 @@ try {
   const shell = await runner.run({...request("printf '%s' 'shell verified'"),language:'shell'}, async()=>({}),()=>{})
   assert.equal(shell.ok,true,JSON.stringify(shell))
   assert.equal(shell.process.stdout,'shell verified')
+  const inheritedBefore = processes
+  await writeFile(join(cwd,'saved.mjs'), "import {read} from 'test:host'; console.log((await read())*2)")
+  const saved = await runner.run({...request('node saved.mjs'),language:'shell'},async()=>({value:21}),()=>{})
+  assert.equal(saved.ok,true,JSON.stringify(saved))
+  assert.equal(saved.process.stdout.trim(),'42')
+  await writeFile(join(cwd,'child.mjs'), "import {read} from 'test:host'; process.send((await read())*2)")
+  const child = await runner.run(request("import {fork} from 'node:child_process';const child=fork('child.mjs');await new Promise((resolve,reject)=>{child.on('message',value=>console.log(value));child.on('exit',code=>code?reject(new Error(String(code))):resolve());child.on('error',reject)})"),async()=>({value:21}),()=>{})
+  assert.equal(child.ok,true,JSON.stringify(child))
+  assert.equal(child.process.stdout.trim(),'42')
+  cases.push({name:'shell-file-and-fork-import',released:true,processes:processes-inheritedBefore})
   process.stdout.write(`SCRIPT_PROCESS_VERIFIED ${JSON.stringify({cases})}\n`)
 } catch(error) {
   process.stderr.write(`${String(error.stack??error)}\n`)

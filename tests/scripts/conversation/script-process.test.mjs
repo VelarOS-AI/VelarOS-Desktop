@@ -99,13 +99,16 @@ test(
           'timeout',
           'abort-before-run',
           'abort-running',
+          'shell-file-and-fork-import',
         ]
       )
       assert.ok(report.cases.every((entry) => entry.released))
       assert.ok(
         report.cases
           .filter((entry) => entry.name !== 'abort-before-run')
-          .every((entry) => entry.processes === 1)
+          .every(
+            (entry) => entry.processes === (entry.name === 'shell-file-and-fork-import' ? 2 : 1)
+          )
       )
       assert.equal(report.cases.find((entry) => entry.name === 'abort-before-run').processes, 0)
     } finally {

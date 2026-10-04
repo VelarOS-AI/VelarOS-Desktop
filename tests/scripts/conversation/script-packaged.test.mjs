@@ -195,7 +195,10 @@ const node = createNodeCodeRunner({
   cwd:process.env.VELAROS_SCRIPT_TEST_DATA,
   directory:process.env.VELAROS_SCRIPT_TEST_DATA+'/runs',
   execute:async (request,onOutput,signal) => {
-    const result=await promisify(execFile)(resolveStandardNodeExecutable(),['--input-type=module','-e',request.bootstrap ?? request.source],{cwd:request.cwd,env:{...process.env,...request.environment},signal});
+    const env={...process.env,...request.environment};
+    if(request.preload) env.NODE_OPTIONS=(env.NODE_OPTIONS ?? '')+' --import '+JSON.stringify(request.preload);
+    const args=request.entrypoint ? [request.entrypoint] : ['--input-type=module','-e',request.bootstrap ?? request.source];
+    const result=await promisify(execFile)(resolveStandardNodeExecutable(),args,{cwd:request.cwd,env,signal});
     onOutput(result.stdout); onOutput(result.stderr);
     return {exitCode:0,signal:null,...result};
   }
@@ -265,6 +268,7 @@ await import('./script-process-main.mjs')
           'timeout',
           'abort-before-run',
           'abort-running',
+          'shell-file-and-fork-import',
         ]
       )
       assert.ok(report.cases.every((entry) => entry.released))
