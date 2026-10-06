@@ -129,6 +129,7 @@ export async function assertNodeRuntimePackages(directory, executable) {
     import {parse} from 'yaml';import {createNode} from 'yaml/util';
     assert.equal(parse('answer: 42').answer,42);assert.equal(typeof createNode,'function');
     assert((await globby('package.json')).includes('package.json'));
+    await assert.rejects(globby('{'.repeat(4000)+'a,b'+'}'.repeat(4000)),/maximum depth/);
     assert(diffLines('a','b').some(part=>part.added));
     assert.match((await execa(rgPath,['--version'])).stdout,/ripgrep/);
     console.log('NODE_DEFAULT_PACKAGES_VERIFIED');
