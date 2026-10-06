@@ -1,3 +1,5 @@
+import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
+
 import type { VelarHookGuideRelayApi } from '@main/adapters/hooks/VelarHookGuideRelay'
 import type { WorkspaceRootServiceApi } from '@main/application/services/WorkspaceRootService'
 
@@ -31,6 +33,8 @@ import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecov
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
+  /** Skill 安装、授权与会话依赖环境的持久所有者。 */
+  skills: SkillRegistryApi
   runtimeInspection: RuntimeInspectionApi
   assistanceService: AssistanceServiceApi
   historyService: HistoryServiceApi

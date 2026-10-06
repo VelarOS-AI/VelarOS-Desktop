@@ -57,6 +57,22 @@ test('rejects source map and TypeScript files', async () => {
   await assert.rejects(assertSafeFileTree(root, 'fixture'), /源码或 source map/u)
 })
 
+test('standard npm declarations are readable only inside their verified resource root', async () => {
+  const root = await fixture({
+    'node-runtime/node_modules/example/index.d.mts': 'export function read(): string;',
+  })
+  const options = { declarationRoot: join(root, 'node-runtime/node_modules') }
+  await assert.doesNotReject(assertSafeFileTree(root, 'resources', options))
+  await writeFile(
+    join(root, 'node-runtime/node_modules/example/source.ts'),
+    'export const value = 1'
+  )
+  await assert.rejects(assertSafeFileTree(root, 'resources', options), /源码或 source map/u)
+  await rm(join(root, 'node-runtime/node_modules/example/source.ts'))
+  await writeFile(join(root, 'outside.d.ts'), 'export {}')
+  await assert.rejects(assertSafeFileTree(root, 'resources', options), /源码或 source map/u)
+})
+
 test('rejects hidden sourceMappingURL directives inside bundles', async () => {
   const root = await fixture({
     'main/index.mjs': '(()=>{})();\n//# sourceMappingURL=index.js.map\n',

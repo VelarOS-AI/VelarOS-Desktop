@@ -11,7 +11,13 @@ import type { AppOpenSettingsWindowRequest } from './contracts'
  * 渲染层只补它独有的文案轴（`settingsRouteContract.ts` 的 label 表按本清单 `satisfies`
  * 咬合，漏一个即编译红）。
  */
-export const SettingsTabRouteIds = ['preferences', 'permissions', 'model', 'memory'] as const
+export const SettingsTabRouteIds = [
+  'preferences',
+  'permissions',
+  'model',
+  'memory',
+  'skills',
+] as const
 
 export type SettingsTabRouteId = (typeof SettingsTabRouteIds)[number]
 

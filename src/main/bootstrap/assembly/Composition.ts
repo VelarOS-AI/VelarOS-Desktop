@@ -34,6 +34,7 @@ import { assembleHookState } from './HooksAssembly'
 import type { DesktopActions, ServiceBundle } from './RuntimeTypes'
 import { assembleConfiguration } from './Services'
 import { shellEnvironment, storagePathService, streamRecoveryStore } from './SharedResources'
+import { assembleSkills } from './SkillsAssembly'
 import { assembleUpdates } from './Updates'
 import { createWorkspaceRootService } from './workspaces'
 
@@ -113,7 +114,9 @@ class MainComposition {
     })
     // 网上查资料（velaros:web）：搜索与读网页跑在不显示的页面里，独立分区，搜索引擎跟设置走。
     const webPages = new WebSearchPages()
+    const skills = assembleSkills(shellHosts)
     const conversationRuntime = assembleConversation({
+      skills,
       configService,
       modelResolver: this.modelRuntime.agentModelResolver,
       selectModel,
@@ -186,6 +189,7 @@ class MainComposition {
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
+      skills,
       assistanceService,
       runtimeInspection,
       historyService,

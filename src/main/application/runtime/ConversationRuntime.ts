@@ -11,6 +11,7 @@ import type { RuntimeNoteRead } from '@velaros-ai/velaros/contracts'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
+import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
 import { ConversationAgentNotice } from '../../../shared/conversation/ConversationAgent'
@@ -94,6 +95,8 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions {
+  /** 当前应用安装的 Skill，每轮持有独立版本租约。 */
+  skills?: SkillRegistryApi
   /** 产品随包提供的标准 Node 可执行文件；Node 测试宿主可使用自身入口。 */
   nodeExecutable?: string
   /** 发行版独立 Node 的默认 npm 环境根目录。 */
@@ -190,7 +193,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       options.runner,
       options.shells,
       options.nodeExecutable,
-      options.nodePackagesDirectory
+      options.nodePackagesDirectory,
+      options.skills
     )
     this.storage = new ConversationSessionStore(options.dataDir)
   }

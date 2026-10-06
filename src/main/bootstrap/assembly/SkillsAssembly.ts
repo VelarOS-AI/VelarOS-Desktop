@@ -1,0 +1,41 @@
+import { join } from 'node:path'
+
+import BetterSqlite3 from 'better-sqlite3'
+import { app } from 'electron'
+
+import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
+import { nodeRuntimePackages } from '@velaros-ai/script'
+import {
+  createNpmSkillInstaller,
+  createSkillRegistry,
+  type SkillRegistryApi,
+} from '@velaros-ai/velaros/skills'
+
+import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
+import {
+  resolveStandardNodeExecutable,
+  resolveStandardNodeVersion,
+  resolveStandardNpmCli,
+} from '../../infrastructure/process/StandardNodeRuntime'
+
+import { storagePathService } from './SharedResources'
+
+/** Skill 安装与会话装配共享一个持久注册处，所有写入位于应用用户数据目录。 */
+export function assembleSkills(shells: ShellHostRegistryApi): SkillRegistryApi {
+  const directory = join(storagePathService.getDataRootDir(), 'skills')
+  const runtimeDirectory = app.isPackaged ? join(process.resourcesPath, 'node-runtime') : undefined
+  return createSkillRegistry({
+    directory,
+    nodeVersion: resolveStandardNodeVersion(),
+    packages: nodeRuntimePackages.defaults(runtimeDirectory),
+    lock: createExclusiveSqliteLock(
+      () => new BetterSqlite3(join(directory, 'lock.sqlite'), { timeout: 0 })
+    ),
+    installer: createNpmSkillInstaller({
+      executable: resolveStandardNodeExecutable(),
+      npmCli: resolveStandardNpmCli(runtimeDirectory),
+      cacheDirectory: join(directory, 'npm-cache'),
+      host: shells.host(directory, 'workspace-write'),
+    }),
+  })
+}

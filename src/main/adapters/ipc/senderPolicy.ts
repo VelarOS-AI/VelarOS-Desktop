@@ -42,6 +42,11 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Execution_ProvideInput,
   IpcChannel.Execution_AnswerInteraction,
   // 记忆是用户资产：读正文、删条目都走可信 sender 门与参数 schema。
+  IpcChannel.Skills_List,
+  IpcChannel.Skills_Install,
+  IpcChannel.Skills_Configure,
+  IpcChannel.Skills_Remove,
+  IpcChannel.Skills_CancelInstall,
   IpcChannel.Memory_ListScopes,
   IpcChannel.Memory_ListEntries,
   IpcChannel.Memory_RemoveEntry,

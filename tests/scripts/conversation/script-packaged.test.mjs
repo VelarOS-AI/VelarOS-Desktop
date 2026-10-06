@@ -158,6 +158,10 @@ test(
           logLevel: 'warning',
         })
       await copyFile(
+        join(import.meta.dirname, 'fixtures/skill-process-main.mjs'),
+        join(stage, 'skill-process-main.mjs')
+      )
+      await copyFile(
         join(import.meta.dirname, 'fixtures/script-process-main.mjs'),
         join(stage, 'script-process-main.mjs')
       )
@@ -195,7 +199,7 @@ assert.equal(invalid.ok, false)
 assert.ok(invalid.diagnostics.some(diagnostic => diagnostic.code === 2339), JSON.stringify(invalid))
 process.stdout.write('SCRIPT_PACKAGED_LIBS_VERIFIED\\n')
 const { createNodeCodeRunner } = await import('@velaros-ai/script')
-const node = createNodeCodeRunner({
+const nodeOptions = {
   cwd:process.env.VELAROS_SCRIPT_TEST_DATA,
   directory:process.env.VELAROS_SCRIPT_TEST_DATA+'/runs',
   packageDirectory:process.resourcesPath+'/node-runtime',
@@ -207,8 +211,11 @@ const node = createNodeCodeRunner({
     onOutput(result.stdout); onOutput(result.stderr);
     return {exitCode:0,signal:null,...result};
   }
-});
-const native=await node.run({source:'import {readFile} from "node:fs/promises"; console.log(JSON.parse(await readFile(process.env.VELAROS_HOST_DIR+"/index.json","utf8")).length);',timeoutMs:5000,operations:{},modules:{},blobs:{},input:undefined},async()=>({}),()=>{});
+};
+const node = createNodeCodeRunner(nodeOptions);
+const {verifyPackagedSkills}=await import('./skill-process-main.mjs');
+await verifyPackagedSkills(nodeOptions.execute);
+const native=await node.run({source:'import {readFile} from "node:fs/promises"; console.log(JSON.parse(await readFile(process.env.VELAROS_HOST_DIR+"/index.json","utf8")).capabilities.length);',timeoutMs:5000,operations:{},modules:{},blobs:{},input:undefined},async()=>({}),()=>{});
 assert.equal(native.ok,true,JSON.stringify(native));
 assert.equal(native.process.stdout.trim(),'0');
 process.stdout.write('SCRIPT_PACKAGED_NODE_VERIFIED\\n');
@@ -262,6 +269,7 @@ await import('./script-process-main.mjs')
       assert.equal(result.code, 0, `${result.signal ?? ''}\n${result.output}`)
       assert.match(result.output, /SCRIPT_PACKAGED_LIBS_VERIFIED/u)
       assert.match(result.output, /SCRIPT_PACKAGED_NODE_VERIFIED/u)
+      assert.match(result.output, /SCRIPT_PACKAGED_SKILLS_VERIFIED/u)
       const line = result.output
         .split('\n')
         .find((value) => value.startsWith('SCRIPT_PROCESS_VERIFIED '))

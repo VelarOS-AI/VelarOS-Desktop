@@ -6,6 +6,7 @@ import { app } from 'electron'
 import { toOptional } from '@velaros-ai/core'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
+import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
 import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
@@ -47,6 +48,7 @@ export function assembleConversation(deps: {
   velarHookRuntime: VelarHookRuntimeApi
   shellHosts: ShellHostRegistryApi
   memory: MemoryServiceApi
+  skills: SkillRegistryApi
   browser: Pick<BrowserServiceApi, 'conversation' | 'getSite'>
   /** 网上查资料的无头页面。 */
   web: WebSpacePort
@@ -59,6 +61,7 @@ export function assembleConversation(deps: {
     modelResolver: deps.modelResolver,
   })
   return createConversationRuntime({
+    skills: deps.skills,
     nodeExecutable: resolveStandardNodeExecutable(),
     nodePackagesDirectory: app.isPackaged ? join(process.resourcesPath, 'node-runtime') : undefined,
     shells: deps.shellHosts,

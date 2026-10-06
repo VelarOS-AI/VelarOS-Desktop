@@ -19,6 +19,7 @@ import { ChatIpcRequestArgSchemas } from './ChatRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
 import { EmptyArgsSchema, OptionalStringSchema, single, withSession } from './schemaPrimitives'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
+import { SkillIpcRequestArgSchemas } from './SkillRequestSchemas'
 import type { IpcRequestArgsSchema } from './types'
 
 const IpcRequestArgSchemas = {
@@ -42,6 +43,7 @@ const IpcRequestArgSchemas = {
   ...ProjectFilesIpcRequestArgSchemas,
   ...BackgroundTasksIpcRequestArgSchemas,
   ...MemoryIpcRequestArgSchemas,
+  ...SkillIpcRequestArgSchemas,
   ...AttachmentsIpcRequestArgSchemas,
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 

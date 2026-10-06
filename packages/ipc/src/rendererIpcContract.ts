@@ -32,6 +32,7 @@ import type {
   MemoryRemoved,
   MemoryScopeSummary,
 } from '@velaros-ai/velaros/memory/contracts'
+import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
 import type { ChatBrowserPreviewStreamRequest } from './browserPreviewContracts'
 import type { IpcChannel } from './channels'
@@ -99,6 +100,10 @@ import type {
   VelarHookGuideBubbleResult,
 } from './desktopContracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
+import type {
+  DesktopSkillConfigureRequest,
+  DesktopSkillInstallRequest,
+} from './desktopSkillContracts'
 import type {
   SystemBackgroundTaskRecord,
   SystemConsoleCommandRequest,
@@ -270,6 +275,12 @@ interface RendererIpcMethodTable {
   setBrowserConfig: (config: DesktopBrowserConfig) => Promise<Result<void>>
 
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
+  listSkills: () => Promise<Result<readonly SkillRecord[]>>
+  installSkill: (request: DesktopSkillInstallRequest) => Promise<Result<SkillRecord>>
+  configureSkill: (request: DesktopSkillConfigureRequest) => Promise<Result<SkillRecord>>
+  removeSkill: (name: string) => Promise<Result<void>>
+  cancelSkillInstall: (requestId: string) => Promise<Result<void>>
+  onSkillsChanged: (cb: () => void) => () => void
   listMemoryScopes: () => Promise<Result<MemoryScopeSummary[]>>
   listMemoryEntries: (scope: string) => Promise<Result<MemoryEntry[]>>
   removeMemoryEntry: (scope: string, id: string) => Promise<Result<MemoryRemoved>>
@@ -500,6 +511,12 @@ export interface RendererIpcApi {
     | 'getChatConfig'
     | 'setChatConfig'
     | 'onConfigChangedExternally'
+    | 'listSkills'
+    | 'installSkill'
+    | 'configureSkill'
+    | 'removeSkill'
+    | 'cancelSkillInstall'
+    | 'onSkillsChanged'
     | 'listMemoryScopes'
     | 'listMemoryEntries'
     | 'removeMemoryEntry'

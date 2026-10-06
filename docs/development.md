@@ -49,6 +49,8 @@ node --test tests/scripts/path/to/example.test.mjs
 
 整目录一次跑会跨文件串 mock，结论以逐文件运行（`bun run test`）为准。读源文件做正则断言的测试不进类型分区，改签名或删分支后要把相关测试逐个跑一遍。
 
+Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.md` 与 `examples/skills/`。桌面接缝验证包括：`SkillEnvironment.test.ts` 的真实 Node/npm 安装与回滚、`SkillEnvironmentOwner.test.ts` 的后台任务租约、`IpcLifecycle.test.ts` 的来源及参数检查与取消、`runtime.test.mjs` 的主聊天发现、导入、能力执行及同会话下一轮撤权，以及 `script-packaged.test.mjs` 的真实 ASAR 安装、环境重开和撤权。界面可在隔离数据根下打开 `#/settings?tab=skills` 验证，安装与授权变更应直接刷新当前页面。
+
 ## 门禁
 
 `bun run check` 依次跑：主进程分层（`check:main-runtime-boundary`）、arch-guard（`check:architecture`）、脚本规范与根命令合同、类型分区门、流恢复、兄弟仓源码引用、渲染层 Agent/Model 边界、对话运行时用例、死导出、走不到的源文件、未用文案键、样式类两头对齐、归一化键覆盖、IPC 两侧对齐、IPC 风险分级、静默吞错棘轮、主进程用户文案棘轮、lint、格式，最后是全部类型检查。各脚本的判据见 `scripts/checks/README.md`，arch-guard 规则见 `packages/arch-guard-velaros/README.md`。

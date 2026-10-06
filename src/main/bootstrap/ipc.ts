@@ -13,6 +13,7 @@ import { createHistoryIpc } from '../adapters/ipc/HistoryIpc'
 import { createMemoryIpc } from '../adapters/ipc/MemoryIpc'
 import { ModelIpc } from '../adapters/ipc/ModelIpc'
 import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
+import { createSkillIpc } from '../adapters/ipc/SkillIpc'
 import { createStorageIpc } from '../adapters/ipc/StorageIpc'
 import { createVelarHooksIpc } from '../adapters/ipc/VelarHooksIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
@@ -49,6 +50,7 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         roots: services.workspaceRootService,
       }),
       createMemoryIpc(services.memoryService),
+      createSkillIpc(services.skills),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
       createConfigIpc(services.configService),

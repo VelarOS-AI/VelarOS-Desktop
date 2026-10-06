@@ -1,13 +1,26 @@
 import assert from 'node:assert/strict'
 import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
+
+import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
+import { createSkillRegistry } from '@velaros-ai/velaros/skills'
 
 const root = resolve(import.meta.dirname, '../../..')
 await mkdir(join(root, '.velaros/workspace'), { recursive: true })
@@ -2195,7 +2208,7 @@ test(
       import {execFileSync} from 'node:child_process';
       await writeFile('native.txt', 'standard Node');
       const dir=process.env.VELAROS_HOST_DIR;
-      const index=JSON.parse(await readFile(join(dir,'index.json'),'utf8'));
+      const index=JSON.parse(await readFile(join(dir,'index.json'),'utf8')).capabilities;
       if(!index.some(item=>item.module==='velaros:project')) throw Error('project package unavailable');
       if(index.some(item=>['velaros:shell','velaros:files'].includes(item.module))) throw Error('unexpected capability');
       const {execa}=await import('execa'); const {diffLines}=await import('diff');
@@ -2241,5 +2254,128 @@ test(
       'settled output must remain on the card'
     )
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+  }
+)
+
+test(
+  'Desktop conversations discover installed Skills, call granted capabilities and apply revocation on the next run',
+  { timeout: 30000 },
+  async (t) => {
+    const directory = await realpath(await mkdtemp(join(tmpdir(), 'desktop-skill-conversation-')))
+    const source = join(directory, 'source')
+    const store = join(directory, 'store')
+    await mkdir(source)
+    const instructions = 'Inspect the installed contract before calling the proof capability.'
+    await writeFile(
+      join(source, 'package.json'),
+      JSON.stringify({
+        name: 'conversation-proof',
+        version: '1.0.0',
+        type: 'module',
+        exports: './index.mjs',
+        agentSkill: {
+          instructions: 'SKILL.md',
+          packages: ['conversation-proof'],
+          capabilities: [
+            {
+              module: 'skill:conversation-proof',
+              entry: 'provider.mjs',
+              contract: 'provider.d.ts',
+            },
+          ],
+        },
+      })
+    )
+    await writeFile(join(source, 'index.mjs'), 'export const value = 42;')
+    await writeFile(join(source, 'SKILL.md'), instructions)
+    await writeFile(
+      join(source, 'provider.mjs'),
+      'export function identity(){return {cwd:process.cwd(),pid:process.pid}}'
+    )
+    await writeFile(
+      join(source, 'provider.d.ts'),
+      '/** @OperationEffect none */ export function identity(): {cwd:string;pid:number};'
+    )
+    const skills = createSkillRegistry({
+      directory: store,
+      nodeVersion: process.versions.node,
+      lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
+      installer: {
+        install: async () =>
+          assert.fail('This self-contained Skill needs no dependency installation'),
+      },
+    })
+    await skills.install(
+      { directory: source, grants: ['skill:conversation-proof'] },
+      new AbortController().signal
+    )
+    const f = await fixture(
+      t,
+      async function* (input, _signal, call) {
+        const code = `
+      import {readFile,writeFile} from 'node:fs/promises'; import {join} from 'node:path';
+      import {value} from 'conversation-proof';
+      const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
+      const skill=catalog.skills.find(item=>item.name==='conversation-proof');
+      const document=await readFile(join(skill.directory,skill.instructions),'utf8');
+      const available=catalog.capabilities.some(item=>item.module==='skill:conversation-proof');
+      let identity=null, denied=false;
+      try {identity=await (await import('skill:conversation-proof')).identity()}
+      catch(error) {if(error.code!=='PERMISSION')throw error;denied=true}
+      await writeFile('skill-proof.json',JSON.stringify({value,document,available,identity,denied,grants:skill.capabilities}));
+    `
+        yield {
+          type: 'text',
+          text: call % 2 ? execute(input, code) : done(input, 'Skill verified'),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      { skills }
+    )
+    t.after(() => rm(directory, { recursive: true, force: true }))
+    const port = f.runtime.resolve('session')
+    const run = port.submit({}, request(f.workspace, '验证已安装的 Skill'))
+    await run.accepted
+    await run.completed
+    const first = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
+    assert.equal(first.value, 42)
+    assert.equal(first.document, instructions)
+    assert.equal(first.identity.cwd, f.workspace)
+    assert.notEqual(first.identity.pid, process.pid)
+    assert.equal(first.available, true)
+    assert.equal(first.denied, false)
+    assert.deepEqual(first.grants, ['skill:conversation-proof'])
+    assert(
+      !f.frames[0].instructions.includes(instructions),
+      'Skill body stays out of resident instructions'
+    )
+    const calls = f.events
+      .filter((event) => event.kind === 'conversation-script')
+      .flatMap((event) => event.payload.calls)
+    assert(
+      calls.some(
+        (call) =>
+          call.moduleId === 'skill:conversation-proof' &&
+          call.operation === 'identity' &&
+          call.status === 'succeeded'
+      )
+    )
+    await skills.configure('conversation-proof', { enabled: true, grants: [] })
+    const next = port.submit({}, request(f.workspace, '验证撤权后的同一会话'))
+    await next.accepted
+    await next.completed
+    const second = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
+    assert.deepEqual(second, {
+      value: 42,
+      document: instructions,
+      available: false,
+      identity: null,
+      denied: true,
+      grants: [],
+    })
+    assert.equal(f.frames.length, 4)
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+    await f.runtime.close()
+    assert.deepEqual(await readdir(join(store, 'leases')), [])
   }
 )

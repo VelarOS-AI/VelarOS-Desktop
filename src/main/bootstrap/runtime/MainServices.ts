@@ -71,10 +71,20 @@ export class MainServices implements MainServicesApi {
     }
   }
 
+  /** 启动时回收已退出进程的环境；安装损坏留给设置页显示，不阻断修复入口。 */
+  private async collectSkillEnvironments(): Promise<void> {
+    try {
+      await this.services.skills.collect()
+    } catch (error) {
+      this.log.warn('Skill 环境回收失败', error)
+    }
+  }
+
   /** 应用 ready 后的预热入口。 */
   public warmup(): Promise<void> {
     return this.startup.run([
       () => this.primeShellEnvironment(),
+      () => this.collectSkillEnvironments(),
       // 必须在创建主窗口前确认应用私有凭据目录可用，避免带着不可持久化的登录态运行。
       () => this.services.cloudAccountService.ensureCredentialStorageAccess(),
       () => this.services.productAnalyticsConsent.start(),

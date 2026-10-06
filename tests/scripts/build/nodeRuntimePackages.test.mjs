@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -16,7 +16,11 @@ test('standalone default npm resources run without workspace dependencies and re
   const directory = join(root, 'node-runtime')
   await prepareNodeRuntimePackages(resolve(import.meta.dirname, '../../..'), directory)
   assert((await assertNodeRuntimePackages(directory, process.execPath)) > 0)
-  await assertSafeFileTree(directory, 'default npm resources')
+  await assertSafeFileTree(directory, 'default npm resources', {
+    declarationRoot: join(directory, 'node_modules'),
+  })
+  assert.match(await readFile(join(directory, 'node_modules/execa/readme.md'), 'utf8'), /execa/iu)
+  assert.match(await readFile(join(directory, 'node_modules/execa/index.d.ts'), 'utf8'), /execa/u)
   await writeFile(join(directory, 'extra.js'), 'export default 1')
   await assert.rejects(
     assertNodeRuntimePackages(directory, process.execPath),

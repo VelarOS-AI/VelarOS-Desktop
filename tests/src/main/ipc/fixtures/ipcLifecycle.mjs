@@ -1053,4 +1053,49 @@ if (process.argv[2] === 'memory') {
   release()
   assert.equal(handlers.size, 0)
 }
+if (process.argv[2] === 'skills') {
+  const { createSkillIpc } = await import(resolve(root, 'src/main/adapters/ipc/SkillIpc.ts'))
+  const changes = []
+  const broadcast = typedIpc.renderer.broadcast
+  typedIpc.renderer.broadcast = (...args) => changes.push(args)
+  let installs = 0; let signal
+  const skill = { manifest: { name: 'example' }, enabled: true, grants: [] }
+  let complete
+  const registry = {
+    list: async () => [skill],
+    collect: async () => [],
+    install: async (_request, abortSignal) => {
+      installs++; signal = abortSignal
+      return new Promise((resolveInstall, rejectInstall) => {
+        complete = () => resolveInstall(skill)
+        abortSignal.addEventListener('abort', () => rejectInstall(new Error('cancelled')), { once: true })
+      })
+    },
+    configure: async (_name, options) => ({ ...skill, ...options }),
+    remove: async () => {},
+  }
+  const release = createSkillIpc(registry).register()
+  const install = handlers.get(IpcChannel.Skills_Install)
+  const request = { directory: '/tmp/example', requestId: crypto.randomUUID() }
+  assert.equal((await install(event('https://evil.example'), request)).ok, false)
+  assert.equal((await install(trusted, { ...request, directory: '../outside' })).ok, false)
+  assert.equal(installs, 0)
+  const cancelled = install(trusted, request)
+  await handlers.get(IpcChannel.Skills_CancelInstall)(trusted, { requestId: request.requestId })
+  assert.equal(signal.aborted, true)
+  assert.equal((await cancelled).ok, false)
+  assert.equal(changes.length, 0)
+  const success = install(trusted, request)
+  complete()
+  assert.equal((await success).ok, true)
+  assert.equal(changes.length, 1)
+  assert.equal((await handlers.get(IpcChannel.Skills_Configure)(trusted, { name: 'example', enabled: false, grants: [] })).ok, true)
+  assert.equal((await handlers.get(IpcChannel.Skills_Remove)(trusted, { name: 'example' })).ok, true)
+  assert.equal(changes.length, 3)
+  const shutdown = install(trusted, { ...request, requestId: crypto.randomUUID() })
+  release()
+  assert.equal((await shutdown).ok, false)
+  assert.equal(handlers.size, 0)
+  typedIpc.renderer.broadcast = broadcast
+}
 process.stdout.write('IPC lifecycle verified\n')

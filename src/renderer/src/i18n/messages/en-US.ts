@@ -727,6 +727,24 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     tabPreferences: 'System',
     tabPermissions: 'Permissions',
     tabModel: 'AI Model',
+    tabSkills: 'Skills',
+    skillsDescription:
+      'Install instructions, tools and standard dependencies for your agent. Installation, upgrades, enabling and new grants apply to the next run; disabling and revocation immediately block subsequent capability calls.',
+    skillsLoading: 'Loading skills…',
+    skillsEmpty: 'No skills installed',
+    skillInstall: 'Install from folder',
+    skillInstalling: 'Installing…',
+    skillRemove: 'Uninstall',
+    skillEnabled: 'Enable skill',
+    skillPackages: 'Standard modules provided',
+    skillGrantHint: 'Allow this skill to run this capability within workspace permissions.',
+    skillGrant: 'Authorize {name}',
+    skillScripts: 'Allow dependency install scripts',
+    skillScriptsHint:
+      'Some native dependencies need build scripts. Enable only for a trusted source.',
+    skillRemoveHint:
+      'Uninstall {name}? Running sessions retain their files; subsequent capability calls stop immediately.',
+    skillOperationFailed: 'Skill operation failed',
     tabMemory: 'Memory',
     contributionRenderFailed:
       'Settings section from "{source}" failed to render and was skipped: {reason}',
@@ -898,6 +916,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     bgStarted: 'Started',
   },
   errors: {
+    skills: { runtimeIncomplete: 'The agent runtime is incomplete. Reinstall the application.' },
     desktopUpdate: {
       closed: 'The update service is closed. Reopen the app and try again.',
     },

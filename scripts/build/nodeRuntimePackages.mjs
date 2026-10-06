@@ -10,11 +10,11 @@ import { NodeDefaultPackages } from '@velaros-ai/script'
 
 import { installedPackage } from './externalEsmArchive.mjs'
 
-const SourceOnly = /(?:\.map|\.tsx?|\.mts|\.cts|\.tsbuildinfo)$/iu
+const SourceOnly = /(?:\.map|\.tsx|(?<!\.d)\.ts|(?<!\.d)\.[cm]ts|\.tsbuildinfo)$/iu
 const TrailingSourceMap =
   /(?:^|\n)\s*\/\/[#@]\s*sourceMappingURL\s*=[^\r\n]*(?:\r?\n)?$|\/\*[#@]\s*sourceMappingURL\s*=.*?\*\/\s*$/u
 
-/** 分发只包含运行代码；同步去除已排除 map 文件的尾部引用，保留许可和其余源码。 */
+/** 分发保留运行代码、原包说明和类型声明；去除已排除 map 文件的尾部引用。 */
 async function normalizePackageFiles(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name)
@@ -54,6 +54,9 @@ export async function prepareNodeRuntimePackages(repository, destination) {
     const record = installedPackage(name, parent)
     if (ancestors.get(name) === record.root) return
     const target = join(targetParent, 'node_modules', name)
+    const bundled = Array.isArray(record.manifest.bundleDependencies)
+      ? record.manifest.bundleDependencies
+      : []
     await cp(record.root, target, {
       recursive: true,
       dereference: true,
@@ -62,8 +65,9 @@ export async function prepareNodeRuntimePackages(repository, destination) {
         return (
           !path
             .split(/[\\/]/u)
-            .some((part) => ['node_modules', '.git', '.DS_Store'].includes(part)) &&
-          !SourceOnly.test(path)
+            .some((part) =>
+              ['.git', '.DS_Store', ...(bundled.length ? [] : ['node_modules'])].includes(part)
+            ) && !SourceOnly.test(path)
         )
       },
     })
@@ -75,8 +79,10 @@ export async function prepareNodeRuntimePackages(repository, destination) {
         (name) => !record.manifest.peerDependenciesMeta?.[name]?.optional
       ),
     ])
-    for (const dependency of required) await copy(dependency, record.root, target, branch)
+    for (const dependency of required)
+      if (!bundled.includes(dependency)) await copy(dependency, record.root, target, branch)
     for (const dependency of optional) {
+      if (bundled.includes(dependency)) continue
       const candidate = installedPackage(dependency, record.root, true)
       if (!candidate) continue
       const matches = (values, actual) =>
@@ -93,18 +99,24 @@ export async function prepareNodeRuntimePackages(repository, destination) {
   }
   for (const name of NodeDefaultPackages)
     versions[name] = await copy(name, script.root, destination)
+  const installers = { npm: await copy('npm', repository, destination) }
   await normalizePackageFiles(destination)
   await writeFile(
     join(destination, 'package.json'),
     JSON.stringify(
-      { name: 'velaros-node-runtime', private: true, type: 'module', dependencies: versions },
+      {
+        name: 'velaros-node-runtime',
+        private: true,
+        type: 'module',
+        dependencies: { ...versions, ...installers },
+      },
       null,
       2
     )
   )
   await writeFile(
     join(destination, 'manifest.json'),
-    JSON.stringify({ packages: versions, files: await inventory(destination) }, null, 2)
+    JSON.stringify({ packages: versions, installers, files: await inventory(destination) }, null, 2)
   )
 }
 
@@ -143,5 +155,17 @@ export async function assertNodeRuntimePackages(directory, executable) {
     }
   )
   assert.match(stdout, /NODE_DEFAULT_PACKAGES_VERIFIED/u)
+  assert.deepEqual(Object.keys(manifest.installers), ['npm'])
+  const npm = await promisify(execFile)(
+    executable,
+    [join(directory, 'node_modules/npm/bin/npm-cli.js'), '--version'],
+    {
+      cwd: directory,
+      env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '', PATH: '' },
+      timeout: 10_000,
+      maxBuffer: 64_000,
+    }
+  )
+  assert.equal(npm.stdout.trim(), manifest.installers.npm)
   return Object.keys(manifest.files).length
 }

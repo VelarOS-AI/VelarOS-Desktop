@@ -27,6 +27,7 @@ import type {
   MemoryRemoved,
   MemoryScopeSummary,
 } from '@velaros-ai/velaros/memory/contracts'
+import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type {
@@ -104,6 +105,10 @@ import type {
 } from './desktopContracts'
 import type { MemoryEntryRequest, MemoryScopeRequest } from './desktopMemoryContracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
+import type {
+  DesktopSkillConfigureRequest,
+  DesktopSkillInstallRequest,
+} from './desktopSkillContracts'
 import type {
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateRequest,
@@ -352,6 +357,14 @@ export type IpcRequestContracts = {
     Result<void>
   >
 
+  [IpcChannel.Skills_List]: IpcRequestContract<void, Result<readonly SkillRecord[]>>
+  [IpcChannel.Skills_Install]: IpcRequestContract<DesktopSkillInstallRequest, Result<SkillRecord>>
+  [IpcChannel.Skills_Configure]: IpcRequestContract<
+    DesktopSkillConfigureRequest,
+    Result<SkillRecord>
+  >
+  [IpcChannel.Skills_Remove]: IpcRequestContract<{ name: string }, Result<void>>
+  [IpcChannel.Skills_CancelInstall]: IpcRequestContract<{ requestId: string }, Result<void>>
   [IpcChannel.Memory_ListScopes]: IpcRequestContract<void, Result<MemoryScopeSummary[]>>
   [IpcChannel.Memory_ListEntries]: IpcRequestContract<MemoryScopeRequest, Result<MemoryEntry[]>>
   [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<MemoryEntryRequest, Result<MemoryRemoved>>
@@ -520,6 +533,7 @@ export type IpcEventContracts = {
   [IpcChannel.Project_FilesChanged]: IpcEventContract<DesktopProjectFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.System_ConsoleOutput]: IpcEventContract<SystemConsoleOutputEvent>
+  [IpcChannel.Skills_Changed]: IpcEventContract<void>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
 }
 

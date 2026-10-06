@@ -1,7 +1,7 @@
 import { homedir } from 'node:os'
 import { parse, resolve } from 'node:path'
 
-import { isBoolean, isNonBlankString, isPlainObject, isTrue } from '@velaros-ai/core'
+import { isBoolean, isNonBlankString, isPlainObject, isTrue, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { currentPlatform } from '@velaros-ai/core/platform'
 import type {
@@ -35,6 +35,11 @@ import { officeOperations, type OfficeSpacePort } from '@velaros-ai/velaros/offi
 import { VelarOfficeModule } from '@velaros-ai/velaros/office/contracts'
 import { sessionsOperations } from '@velaros-ai/velaros/sessions'
 import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
+import {
+  skillCapabilityModules,
+  type SkillEnvironmentLease,
+  type SkillRegistryApi,
+} from '@velaros-ai/velaros/skills'
 import { webOperations } from '@velaros-ai/velaros/web'
 import { VelarWebModule } from '@velaros-ai/velaros/web/contracts'
 
@@ -46,6 +51,7 @@ import type {
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
 import { LoginConfirmation } from './ConversationInteractions'
+import { SkillEnvironmentOwner } from './SkillEnvironmentOwner'
 
 /** 工作区装配和空闲控制的资源所有权。 */
 interface WorkspaceSessionApi {
@@ -75,7 +81,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     private readonly runner: CodeRunnerApi | undefined,
     private readonly shells: ShellHostRegistryApi,
     private readonly nodeExecutable?: string,
-    private readonly nodePackagesDirectory?: string
+    private readonly nodePackagesDirectory?: string,
+    private readonly skills?: SkillRegistryApi
   ) {}
 
   /**
@@ -94,6 +101,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     const memory = options.memory
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
+    let skills: Nullable<SkillEnvironmentLease> = null
+    let skillOwner: Nullable<SkillEnvironmentOwner> = null
     // 审批选项（危险命令的操作身份与风险）或登录墙的标记随请求交给交互卡；回答是卡上给的 { approved, reason }
     const decide = async (
       message: string,
@@ -122,6 +131,9 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         )
     }
     try {
+      skills = toNullable(await this.skills?.acquire())
+      if (skills && this.skills)
+        skillOwner = new SkillEnvironmentOwner(skills, this.skills, this.shells, options.sessionId)
       let node: VelarosRuntimeOptions['node']
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
       if (shellRoot) {
@@ -136,6 +148,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             host: shell,
             executable: this.nodeExecutable,
             packageDirectory: this.nodePackagesDirectory,
+            runtime: skills?.environment,
             authorize: async (request, signal) => {
               options.signal.throwIfAborted()
               if (options.confirmationMode === 'ask-every-time')
@@ -143,6 +156,10 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             },
             output: (output) => options.showCommandOutput(output),
           })
+        if (node && skills && this.skills)
+          modules.push(
+            ...(await skillCapabilityModules.create({ registry: this.skills, lease: skills, node }))
+          )
         // 系统会话里的 Office 与图片端口：`~` 展开到家目录，相对路径相对系统工作区。
         const resolveSystemPath = (path: string) =>
           resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
@@ -299,10 +316,14 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       return {
         session,
         trace: (query) => owner.trace(options.sessionId, query),
-        close: () => owner.close(),
+        close: async () => {
+          await owner.close()
+          await skillOwner?.release()
+        },
       }
     } catch (error) {
       await runtime?.close()
+      await skillOwner?.release()
       throw error
     }
   }

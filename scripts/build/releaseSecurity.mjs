@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { readdir, readFile, stat } from 'node:fs/promises'
-import { basename, dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 
@@ -129,7 +129,13 @@ function hasSourceMapDirective(source) {
 async function assertSafeFileTree(root, label, options = {}) {
   const files = await collectFiles(root, options)
   for (const path of files) {
-    failIfForbiddenSource(relative(root, path), label)
+    const relativePath = relative(root, path)
+    if (!(
+      options.declarationRoot &&
+      path.startsWith(`${options.declarationRoot}${sep}`) &&
+      /\.d\.[cm]?ts$/iu.test(path)
+    ))
+      failIfForbiddenSource(relativePath, label)
     await assertNoSourceMapDirective(path, label)
   }
   return files
@@ -507,6 +513,7 @@ async function afterPack(context) {
   await assertNodeRuntimePackages(join(resourcesDirectory, 'node-runtime'), standardNode)
 
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
+    declarationRoot: join(resourcesDirectory, 'node-runtime', 'node_modules'),
     ignore: (path) =>
       path === archivePath || path === unpackedRoot || path.startsWith(`${unpackedRoot}/`),
   })
