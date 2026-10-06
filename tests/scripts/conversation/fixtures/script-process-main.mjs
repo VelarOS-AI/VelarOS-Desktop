@@ -6,8 +6,8 @@ import {join} from 'node:path'
 import {app} from 'electron'
 
 import {createNodeCodeRunner} from '@velaros-ai/script'
-import {createShellNodeEnvironment} from '@velaros-ai/velaros'
-import {createLocalShellHost} from '@velaros-ai/velaros/shell/local'
+import {createNodeExecutionEnvironment} from '@velaros-ai/velaros'
+import {createLocalShellHost} from '@velaros-ai/velaros/execution/local'
 
 import {resolveStandardNodeExecutable} from './standard-node.mjs'
 
@@ -19,9 +19,9 @@ const cwd = join(directory, 'workspace')
 await mkdir(cwd)
 const host = createLocalShellHost({cwd})
 try {
-  const environment = createShellNodeEnvironment({cwd, directory:join(directory,'runs'), shell:host, executable:resolveStandardNodeExecutable()})
+  const environment = createNodeExecutionEnvironment({cwd, directory:join(directory,'runs'), host, executable:resolveStandardNodeExecutable(), packageDirectory:app.isPackaged?join(process.resourcesPath,'node-runtime'):undefined})
   let processes = 0
-  const runner = createNodeCodeRunner({cwd, directory:environment.directory, execute:(...args)=>{processes++;return environment.execute(...args)}})
+  const runner = createNodeCodeRunner({cwd, directory:environment.directory, packageDirectory:environment.packageDirectory, execute:(...args)=>{processes++;return environment.execute(...args)}})
   const request = (source, timeoutMs = 5000) => ({source,timeoutMs,operations:{'test:host':['read']},modules:{},blobs:{},input:undefined})
   const cases = []
   async function run(name, source, expected, signal, timeoutMs) {
@@ -39,19 +39,19 @@ try {
   const controller = new AbortController()
   const timer = setTimeout(()=>controller.abort(),300)
   try {await run('abort-running', 'setInterval(()=>{},1000)', 'ABORTED', controller.signal)} finally {clearTimeout(timer)}
-  const shell = await runner.run({...request("printf '%s' 'shell verified'"),language:'shell'}, async()=>({}),()=>{})
-  assert.equal(shell.ok,true,JSON.stringify(shell))
-  assert.equal(shell.process.stdout,'shell verified')
+  const command = await runner.run(request(`import {execa} from 'execa';import {rgPath} from '@vscode/ripgrep';import {globby} from 'globby';import {diffLines} from 'diff';import {parse} from 'yaml';import {createNode} from 'yaml/util';if(parse('answer: 42').answer!==42||typeof createNode!=='function'||!diffLines('a','b').length||!Array.isArray(await globby('*')))throw Error('default packages unavailable');console.log((await execa(rgPath,['--version'])).stdout)`), async()=>({}),()=>{})
+  assert.equal(command.ok,true,JSON.stringify(command))
+  assert.match(command.process.stdout,/ripgrep/)
   const inheritedBefore = processes
   await writeFile(join(cwd,'saved.mjs'), "import {read} from 'test:host'; console.log((await read())*2)")
-  const saved = await runner.run({...request('node saved.mjs'),language:'shell'},async()=>({value:21}),()=>{})
+  const saved = await runner.run(request("import {execa} from 'execa';console.log((await execa(process.execPath,['saved.mjs'])).stdout)"),async()=>({value:21}),()=>{})
   assert.equal(saved.ok,true,JSON.stringify(saved))
   assert.equal(saved.process.stdout.trim(),'42')
   await writeFile(join(cwd,'child.mjs'), "import {read} from 'test:host'; process.send((await read())*2)")
   const child = await runner.run(request("import {fork} from 'node:child_process';const child=fork('child.mjs');await new Promise((resolve,reject)=>{child.on('message',value=>console.log(value));child.on('exit',code=>code?reject(new Error(String(code))):resolve());child.on('error',reject)})"),async()=>({value:21}),()=>{})
   assert.equal(child.ok,true,JSON.stringify(child))
   assert.equal(child.process.stdout.trim(),'42')
-  cases.push({name:'shell-file-and-fork-import',released:true,processes:processes-inheritedBefore})
+  cases.push({name:'execa-file-and-fork-import',released:true,processes:processes-inheritedBefore})
   process.stdout.write(`SCRIPT_PROCESS_VERIFIED ${JSON.stringify({cases})}\n`)
 } catch(error) {
   process.stderr.write(`${String(error.stack??error)}\n`)

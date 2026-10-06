@@ -1,4 +1,4 @@
-import { createLocalShellHost } from '@velaros-ai/velaros/shell/local'
+import { createLocalShellHost } from '@velaros-ai/velaros/execution/local'
 
 import { CliService } from '../../application/services/CliService'
 

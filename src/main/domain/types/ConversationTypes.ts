@@ -12,7 +12,7 @@ import type { BrowserWindow } from 'electron'
 import type {
   ActTracePage,
   ActTraceQuery,
-  ShellInvocationOutput,
+  NodeExecutionOutput,
   VelarosRuntimeOptions,
   VelarosSession,
 } from '@velaros-ai/velaros'
@@ -75,8 +75,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   sessions?: SessionsSpacePort
   /** 把模型用 `velaros:widget` 交来的小部件显示到对话里。 */
   showWidget(widget: WidgetView): void
-  /** 把 `velaros:shell` 前台命令跑着时吐出的输出画到它所在的脚本卡上。 */
-  showCommandOutput(output: ShellInvocationOutput): void
+  /** 把 Node 执行进程跑着时吐出的输出画到它所在的脚本卡上。 */
+  showCommandOutput(output: NodeExecutionOutput): void
   model: ConversationModel
   sandbox: boolean
   confirmationMode: 'standard-open' | 'never-ask' | 'ask-every-time'

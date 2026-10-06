@@ -15,7 +15,7 @@ import type {
   ShellEnvironmentApi,
   ShellHostPort,
   ShellTerminalFactory,
-} from '@velaros-ai/velaros/shell'
+} from '@velaros-ai/velaros/execution'
 import type {
   ShellBackgroundTaskQueryOptions,
   ShellBackgroundTaskRecord,
@@ -28,8 +28,8 @@ import type {
   ShellProcessConfinementMode,
   ShellTaskTerminateReport,
   ShellTaskTerminateRequest,
-} from '@velaros-ai/velaros/shell/contracts'
-import { createLocalShellHost } from '@velaros-ai/velaros/shell/local'
+} from '@velaros-ai/velaros/execution/contracts'
+import { createLocalShellHost } from '@velaros-ai/velaros/execution/local'
 
 // 会话运行时的集成测试把这条链打成独立包（外部包不打进去），路径别名在那里解析不了，所以相对引用。
 import { userFacingError } from '../../../shared/errors/UserFacingError'

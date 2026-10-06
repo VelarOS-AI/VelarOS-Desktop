@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFile, execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-
-import { nodeSubprocessCodeRunner } from '@velaros-ai/script'
 
 const root = resolve(import.meta.dirname, '../../..')
 await mkdir(join(root, '.velaros/workspace'), { recursive: true })
@@ -54,7 +53,9 @@ test(
           typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
         )
         .join('\n')
-      const text = done({ compiledPrompt: instructions }, 'HTTP provider answer')
+      const text = body.tools?.length
+        ? 'HTTP provider answer'
+        : done({ compiledPrompt: instructions }, 'HTTP provider answer')
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       const base = {
         id: 'test-stream',
@@ -111,8 +112,8 @@ test(
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
     assert(received.length > 0)
     assert(
-      received.every((body) => !body.tools?.length && !body.response_format),
-      'ScriptAct uses provider text mode'
+      received.every((body) => body.tools?.length === 1 && body.tools[0].function?.name === 'exec'),
+      'Desktop offers the single exec tool'
     )
     assert(
       f.events.some(
@@ -181,7 +182,7 @@ function completeFakeHandle(handle) {
 }
 
 async function fixture(t, generate, overrides = {}) {
-  const directory = await mkdtemp(join(build, 'case-'))
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'desktop-runtime-')))
   const workspace = join(directory, 'project')
   await mkdir(workspace)
   const events = []
@@ -198,7 +199,7 @@ async function fixture(t, generate, overrides = {}) {
   }
   const shells = createShellHostRegistry()
   const options = {
-    runner: nodeSubprocessCodeRunner,
+    nodeExecutable: resolveStandardNodeExecutable(),
     shells,
     dataDir: join(directory, 'state'),
     workspace: () => workspace,
@@ -219,6 +220,7 @@ async function fixture(t, generate, overrides = {}) {
   t.after(async () => {
     await runtime.close()
     await shells.dispose()
+    await rm(directory, { recursive: true, force: true })
   })
   return {
     runtime,
@@ -241,7 +243,7 @@ test(
           type: 'text',
           text: execute(
             input,
-            "import {read,edit} from 'velaros:project';import {run} from 'velaros:shell';import {output} from 'velaros';const [file]=(await read({files:[{path:'hello.txt'}]})).files;if(file.text!=='before\\n')throw new Error('unexpected text');await edit({steps:[{action:'replace',path:'hello.txt',oldText:'before',newText:'after'}]});output(await run({command:'printf verified > shell-proof.txt'}));"
+            "import {read,edit} from 'velaros:project';import {execaCommand} from 'execa';import {output} from 'velaros';const [file]=(await read({files:[{path:'hello.txt'}]})).files;if(file.text!=='before\\n')throw new Error('unexpected text');await edit({steps:[{action:'replace',path:'hello.txt',oldText:'before',newText:'after'}]});output((await execaCommand('printf verified > shell-proof.txt',{shell:true})).exitCode);"
           ),
         }
       } else yield { type: 'text', text: done(input, `回答 ${call}`) }
@@ -282,7 +284,6 @@ test(
           call.status === 'succeeded'
       )
     )
-    assert(calls.some((call) => call.moduleId === 'velaros:shell' && call.status === 'succeeded'))
     assert(scripts.some((event) => event.payload.status === 'succeeded' && event.payload.source))
     assert.equal(
       new Set(scripts.map((event) => JSON.stringify(event.payload))).size,
@@ -759,7 +760,7 @@ test('Desktop retains workspace binding and project access across submissions', 
   await assert.rejects(changed.completed, /工作区已经变化/)
 })
 
-test('Desktop shell delegates symlink and parent-directory boundaries to the Platform project port', async (t) => {
+test('Desktop project transactions reject symlink and parent-directory escapes', async (t) => {
   const f = await fixture(t, async function* (input, _signal, call) {
     yield {
       type: 'text',
@@ -767,9 +768,9 @@ test('Desktop shell delegates symlink and parent-directory boundaries to the Pla
         call <= 2
           ? execute(
               input,
-              `import {run} from 'velaros:shell';import {output} from 'velaros';output(await run({command:'printf escaped > boundary-proof.txt',cwd:${JSON.stringify(
-                call === 1 ? '../outside' : 'escape'
-              )}}));`
+              `import {edit} from 'velaros:project';console.log(JSON.stringify(await edit({steps:[{action:'write',path:${JSON.stringify(
+                call === 1 ? '../outside/boundary-proof.txt' : 'escape/boundary-proof.txt'
+              )},text:'escaped'}]})));`
             )
           : done(input),
     }
@@ -785,38 +786,8 @@ test('Desktop shell delegates symlink and parent-directory boundaries to the Pla
   await run.completed
   await assert.rejects(readFile(join(outside, 'boundary-proof.txt')), { code: 'ENOENT' })
   assert(
-    JSON.stringify(f.frames).includes('项目之内'),
+    /PATH_OUTSIDE|OUTSIDE_ROOT|项目根|项目之内/.test(JSON.stringify(f.frames)),
     'the project port reports the scope refusal'
-  )
-})
-
-test('a background command outlives its run and stops with its session', async (t) => {
-  const f = await fixture(t, async function* (input, _signal, call) {
-    yield {
-      type: 'text',
-      text:
-        call === 1
-          ? execute(
-              input,
-              "import {run} from 'velaros:shell';import {output} from 'velaros';output(await run({command:'sleep 30',background:true}));"
-            )
-          : done(input),
-    }
-    yield { type: 'finish', reason: 'stop' }
-  })
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
-  await run.accepted
-  await run.completed
-  const running = await f.shells.listBackgroundTasks({ sessionId: 'session', onlyRunning: true })
-  assert.deepEqual(
-    running.map((task) => task.command),
-    ['sleep 30'],
-    'closing the run must not stop what it started in the background'
-  )
-  await f.runtime.deleteSession('session')
-  assert.deepEqual(
-    await f.shells.listBackgroundTasks({ sessionId: 'session', onlyRunning: true }),
-    []
   )
 })
 
@@ -1041,7 +1012,7 @@ test('a browser session drives its page through velaros:browser and sees the pag
   await run.accepted
   await run.completed
   assert(portCalls.includes('getPageState'), JSON.stringify(portCalls))
-  assert.match(f.frames[0].instructions, /Shell 和 Node/u)
+  assert.match(f.frames[0].instructions, /Node.js/u)
   assert.match(f.frames[0].instructions, /index.json/u)
   assert(
     !/velaros:(?:project|code)/u.test(f.frames[0].instructions),
@@ -2148,7 +2119,7 @@ test(
             call === 1
               ? execute(
                   input,
-                  "import {edit} from 'velaros:project';import {run} from 'velaros:shell';await edit({steps:[{action:'replace',path:'hello.txt',oldText:'before',newText:'after'}]});await run({command:'printf created > created.txt'});"
+                  "import {edit} from 'velaros:project';import {execaCommand} from 'execa';await edit({steps:[{action:'replace',path:'hello.txt',oldText:'before',newText:'after'}]});await execaCommand('printf created > created.txt',{shell:true});"
                 )
               : done(input),
         }
@@ -2226,11 +2197,16 @@ test(
       const dir=process.env.VELAROS_HOST_DIR;
       const index=JSON.parse(await readFile(join(dir,'index.json'),'utf8'));
       if(!index.some(item=>item.module==='velaros:project')) throw Error('project package unavailable');
-      if(!index.some(item=>item.module==='velaros:shell')) throw Error('managed tasks unavailable');
+      if(index.some(item=>['velaros:shell','velaros:files'].includes(item.module))) throw Error('unexpected capability');
+      const {execa}=await import('execa'); const {diffLines}=await import('diff');
+      const {rgPath}=await import('@vscode/ripgrep');const {globby}=await import('globby');const {parse}=await import('yaml');
+      if(parse('answer: 42').answer!==42 || !(await globby('*.txt')).includes('native.txt')) throw Error('default packages failed');
+      console.log((await execa(rgPath,['standard','native.txt'])).stdout);
+      if(!diffLines('a','b').length) throw Error('diff unavailable');
       const entry=index.find(item=>item.module==='velaros:sessions');
       const sessions=await import(entry.module);
       console.log(JSON.stringify(await sessions.list()));
-      console.log(execFileSync(process.execPath,['-p','21*2'],{encoding:'utf8'}));
+      console.log((await execa(process.execPath,['-p','21*2'])).stdout);
     `
                 )
               : done(input, '验证通过'),

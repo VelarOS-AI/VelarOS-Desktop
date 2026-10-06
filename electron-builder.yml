@@ -10,6 +10,10 @@ directories:
 
 # normal 相比 maximum 几乎不增加安装包体积，但明显减少压缩耗时。
 compression: normal
+# 独立 Node 从普通文件系统加载默认 npm 环境；宿主代码仍位于 ASAR。
+extraResources:
+  - from: build/cache/node-runtime
+    to: node-runtime
 # 应用自带中英文文案；只保留实际使用的 Chromium locale，减少复制、签名与包体积。
 electronLanguages:
   - en-US

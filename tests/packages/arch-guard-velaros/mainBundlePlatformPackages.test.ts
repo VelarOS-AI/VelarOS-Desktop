@@ -53,7 +53,7 @@ async function check(
 void test('registered ESM packages permit static imports and exports including public subpaths', async () => {
   for (const source of [
     "import { createRuntime } from '@velaros-ai/velaros'",
-    "import * as shell from '@velaros-ai/velaros/shell/local'",
+    "import * as shell from '@velaros-ai/velaros/execution/local'",
     "import runtime from '@velaros-ai/velaros'",
     "import '@velaros-ai/velaros'",
     "export { createRuntime } from '@velaros-ai/velaros'",
@@ -69,7 +69,7 @@ void test('platform value references reject require and dynamic import regardles
     "module.require('@velaros-ai/velaros/project')",
     "import runtime = require('@velaros-ai/velaros')",
     "await import('@velaros-ai/velaros')",
-    'await import(`@velaros-ai/velaros/shell/local`)',
+    'await import(`@velaros-ai/velaros/execution/local`)',
     "require('@velaros-ai/core')",
     "await import('@velaros-ai/core')",
   ])

@@ -128,7 +128,9 @@ test('maps TypeScript standard libraries into their native ASAR package path', a
     const path = join(library.from, name)
     assert.equal(filter(path, await stat(path)), expected, name)
   }
-  assert.equal(config.extraResources, undefined)
+  assert.deepEqual(config.extraResources, [
+    { from: 'build/cache/node-runtime', to: 'node-runtime' },
+  ])
 })
 
 test('requires the complete original TypeScript standard library inside app.asar', async () => {

@@ -9,6 +9,7 @@ import { promisify } from 'node:util'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { assertExternalEsmArchive } from './externalEsmArchive.mjs'
+import { assertNodeRuntimePackages } from './nodeRuntimePackages.mjs'
 
 const execFileAsync = promisify(execFile)
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -440,6 +441,7 @@ export async function assertPackagedNodeRuntime(entries, unpackedRoot) {
   const binary = await stat(`${unpackedRoot}${entry}`).catch(() => null)
   if (!binary?.isFile() || (process.platform !== 'win32' && (binary.mode & 0o111) === 0))
     throw new Error(`标准 Node 没有正确解包或不能执行：${entry}`)
+  return `${unpackedRoot}${entry}`
 }
 
 async function afterPack(context) {
@@ -501,7 +503,8 @@ async function afterPack(context) {
     await assertSafeUnpackedTree(unpackedRoot)
   }
   await assertPackagedTerminalBackend(entries, unpackedRoot)
-  await assertPackagedNodeRuntime(entries, unpackedRoot)
+  const standardNode = await assertPackagedNodeRuntime(entries, unpackedRoot)
+  await assertNodeRuntimePackages(join(resourcesDirectory, 'node-runtime'), standardNode)
 
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
     ignore: (path) =>

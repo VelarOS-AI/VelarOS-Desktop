@@ -19,7 +19,7 @@ import { AppError } from '@velaros-ai/core/error'
 import { createIgnorePolicy } from '@velaros-ai/core/path-rules'
 import { textCodec, textFileIo } from '@velaros-ai/core/text-files'
 import { TextFileErrorCodes } from '@velaros-ai/core/text-files/contracts'
-import type { LocalFileSearchApi } from '@velaros-ai/velaros/files'
+import type { LocalFileSearchApi } from '@velaros-ai/velaros/project'
 
 import { userFacingError } from '@shared/errors/UserFacingError'
 

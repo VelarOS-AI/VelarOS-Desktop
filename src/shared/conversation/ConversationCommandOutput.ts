@@ -1,7 +1,7 @@
 import { isPlainObject, isString } from '@velaros-ai/core'
 
 /**
- * 脚本卡上的运行中输出：`velaros:shell` 的前台命令跑着时刚吐出的末尾一段，按脚本卡发；调用有了结果或运行收尾
+ * 脚本卡上的运行中输出：Node 执行进程跑着时刚吐出的末尾一段，按脚本卡发；调用有了结果或运行收尾
  * 时发空串清掉。它只是展示，不进会话记录。
  */
 export const ConversationCommandOutputNotice = 'conversation-command-output'

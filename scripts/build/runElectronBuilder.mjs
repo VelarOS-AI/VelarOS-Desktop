@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
+import { prepareNodeRuntimePackages } from './nodeRuntimePackages.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const requireFromBuildScript = createRequire(import.meta.url)
@@ -15,6 +16,7 @@ const prebuildRoot = join(repoRoot, 'node_modules', 'better-sqlite3', 'prebuilds
 const cacheRoot = resolveGeneratedPath(repoRoot, 'buildCache', 'better-sqlite3-prebuilds')
 const canvasScopeRoot = join(repoRoot, 'node_modules', '@napi-rs')
 const canvasCacheRoot = resolveGeneratedPath(repoRoot, 'buildCache', 'canvas-native-packages')
+const nodeRuntimeRoot = resolveGeneratedPath(repoRoot, 'buildCache', 'node-runtime')
 const supportedPlatforms = new Set(['darwin', 'linux', 'win32'])
 const supportedArchitectures = new Set(['arm64', 'x64'])
 
@@ -104,9 +106,13 @@ async function runBuilder(args) {
 }
 
 try {
+  await mkdir(dirname(nodeRuntimeRoot), { recursive: true })
+  await rm(nodeRuntimeRoot, { recursive: true, force: true })
+  await prepareNodeRuntimePackages(repoRoot, nodeRuntimeRoot)
   await isolateCurrentPrebuild()
   await isolateCurrentCanvasPackage()
   await runBuilder(process.argv.slice(2))
 } finally {
   await Promise.all([restoreCachedPrebuilds(), restoreCachedCanvasPackages()])
+  await rm(nodeRuntimeRoot, { recursive: true, force: true })
 }

@@ -13,9 +13,8 @@ import type { CodeRunnerApi } from '@velaros-ai/script'
 import type { VelarosRuntime, VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
 import {
   createCapabilityModule,
+  createNodeExecutionEnvironment,
   createRuntime,
-  createShellCapabilityModule,
-  createShellNodeEnvironment,
 } from '@velaros-ai/velaros'
 import {
   type BrowserOperationContext,
@@ -29,18 +28,13 @@ import {
   VelarCdpModule,
   VelarDevtoolsModule,
 } from '@velaros-ai/velaros/browser/contracts'
-import { fileOperations } from '@velaros-ai/velaros/files'
-import { VelarFilesModule } from '@velaros-ai/velaros/files/contracts'
-import { createLocalFilePort } from '@velaros-ai/velaros/files/local'
 import { imageOperations } from '@velaros-ai/velaros/images'
 import { VelarImagesModule } from '@velaros-ai/velaros/images/contracts'
 import { createLocalImagePort } from '@velaros-ai/velaros/images/local'
 import { officeOperations, type OfficeSpacePort } from '@velaros-ai/velaros/office'
 import { VelarOfficeModule } from '@velaros-ai/velaros/office/contracts'
-import { projectCapabilityPorts } from '@velaros-ai/velaros/project'
 import { sessionsOperations } from '@velaros-ai/velaros/sessions'
 import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
-import type { ShellSpacePort } from '@velaros-ai/velaros/shell'
 import { webOperations } from '@velaros-ai/velaros/web'
 import { VelarWebModule } from '@velaros-ai/velaros/web/contracts'
 
@@ -70,9 +64,9 @@ function residentModules(
     case 'browser':
       return [{ module: 'velaros:browser' }, ...everywhere]
     case 'project':
-      return [{ module: 'velaros:project' }, { module: 'velaros:shell' }, ...everywhere]
+      return [{ module: 'velaros:project' }, ...everywhere]
     case 'system':
-      return [{ module: 'velaros:files' }, { module: 'velaros:shell' }, ...everywhere]
+      return everywhere
   }
 }
 
@@ -80,14 +74,14 @@ export class WorkspaceSession implements WorkspaceSessionApi {
   public constructor(
     private readonly runner: CodeRunnerApi | undefined,
     private readonly shells: ShellHostRegistryApi,
-    private readonly nodeExecutable?: string
+    private readonly nodeExecutable?: string,
+    private readonly nodePackagesDirectory?: string
   ) {}
 
   /**
    * 只在公开 ESM 入口装配当前 Platform，保留隔离执行器与模板的包内路径。
    * 命令借用应用共用的宿主：这一轮起的后台任务在运行结束后接着跑，关闭时不释放宿主。
-   * 项目会话的 shell 在项目根里跑；系统会话没有项目根，shell 在它的系统工作区里跑，不挂项目模块，
-   * 改本机文件挂 velaros:files。
+   * 标准 Node 程序在会话工作目录运行；事务性项目能力仅在项目空间装配。
    * 每个会话都挂浏览器、开发者工具与 CDP 三件能力：浏览器会话操作的是界面上这个会话的受控页面，
    * 别的会话操作外部浏览器里它自己的标签页。
    */
@@ -136,11 +130,12 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           options.sandbox ? 'workspace-write' : 'danger-full-access'
         )
         if (this.nodeExecutable)
-          node = createShellNodeEnvironment({
+          node = createNodeExecutionEnvironment({
             cwd: shellRoot,
             directory: resolve(options.dataDir, 'node'),
-            shell,
+            host: shell,
             executable: this.nodeExecutable,
+            packageDirectory: this.nodePackagesDirectory,
             authorize: async (request, signal) => {
               options.signal.throwIfAborted()
               if (options.confirmationMode === 'ask-every-time')
@@ -148,21 +143,9 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             },
             output: (output) => options.showCommandOutput(output),
           })
-        // 系统会话里模型写的路径：`~` 展开到家目录，相对路径相对系统工作区。
+        // 系统会话里的 Office 与图片端口：`~` 展开到家目录，相对路径相对系统工作区。
         const resolveSystemPath = (path: string) =>
           resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
-        // 项目里命令的工作目录钳在项目内、按项目排队，确认文案说「当前项目」；系统会话的工作目录可以是本机任何目录，
-        // 确认文案说在哪个目录跑、按系统命令分类。
-        const port: ShellSpacePort = root
-          ? projectCapabilityPorts.shell({ ...shell, getRootPath: () => shellRoot }, options.signal)
-          : {
-              ...shell,
-              resolveCwd: async (cwd) => resolveSystemPath(cwd ?? '.'),
-              commandPolicy: (cwd) => ({
-                scopeLabel: cwd ? resolveSystemPath(cwd) : '系统工作区',
-                riskScope: 'system-command:dangerous',
-              }),
-            }
         // 办公文档（Word、PPT、Excel、PDF、转 Markdown）：LibreOffice、LaTeX、MarkItDown 经同一个宿主按原生 argv 跑。
         // 项目里路径相对项目根、出不了项目；系统会话里按上面的换算，整台机器都是它的根。
         const office: OfficeSpacePort = {
@@ -180,18 +163,6 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         }
         if (!root) office.resolvePath = resolveSystemPath
         modules.push(
-          createShellCapabilityModule({
-            instanceId: shellRoot,
-            shell: port,
-            // 前台命令跑着时的输出画到脚本卡上，跑完换成结果。
-            output: (output) => options.showCommandOutput(output),
-            approval: {
-              awaitConfirmation: (message, signal = options.signal, detail) =>
-                confirm(message, signal, detail),
-              awaitConfirmationDecision: (message, signal = options.signal, detail) =>
-                decide(message, signal, detail),
-            },
-          }),
           createCapabilityModule({
             surface: VelarOfficeModule,
             implementation: officeOperations,
@@ -204,18 +175,11 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             }),
           })
         )
-        // 系统会话读改本机文件走 velaros:files（保留编码与换行、整次能撤回），看图走 velaros:images（图跟在结果后面交给模型）。
+        // 看图通过按需能力交付真实图像；普通文件操作在 Node 环境执行。
         // 项目文件操作由 velaros:project 提供，看图由 Platform 在同一个项目内核上挂 velaros:images。
         if (!root) {
-          const files = createLocalFilePort({ resolvePath: resolveSystemPath })
           const images = createLocalImagePort({ resolvePath: resolveSystemPath })
           modules.push(
-            createCapabilityModule({
-              surface: VelarFilesModule,
-              implementation: fileOperations,
-              instanceId: shellRoot,
-              context: (call) => ({ abortSignal: call.signal, files }),
-            }),
             createCapabilityModule({
               surface: VelarImagesModule,
               implementation: imageOperations,
@@ -320,7 +284,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           if (
             descriptor.effects === 'write' &&
             options.confirmationMode === 'ask-every-time' &&
-            ['velaros:project', 'velaros:shell'].includes(invocation.binding.moduleId)
+            invocation.binding.moduleId === 'velaros:project'
           ) {
             await confirm(
               `${invocation.binding.moduleId}.${invocation.operation}\n${JSON.stringify(invocation.input)}`,

@@ -5,12 +5,12 @@ import type {
   ShellConsoleOutputChunk,
   ShellDescriptor,
   ShellTaskTerminateReport,
-} from '@velaros-ai/velaros/shell/contracts'
+} from '@velaros-ai/velaros/execution/contracts'
 
 import type { DesktopSessionRequest } from './desktopSpaceContracts'
 
 /**
- * 后台任务就是当前 Platform 本机宿主任务表里的记录（`@velaros-ai/velaros/shell/contracts`），
+ * 后台任务就是当前 Platform 本机宿主任务表里的记录（`@velaros-ai/velaros/execution/contracts`），
  * 列表里不带 `recentOutput`：那段输出最长五百万字，界面用不着，命令台看输出按游标读控制台。
  */
 export type SystemBackgroundTaskRecord = Omit<ShellBackgroundTaskRecord, 'recentOutput'>

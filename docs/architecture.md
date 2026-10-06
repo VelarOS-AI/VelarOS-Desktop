@@ -43,13 +43,13 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 会话按 folder 组织：侧栏一行是一个对话（folder），folder 里每个成员会话对应一个工作区。
 
-模型常驻说明只包含 Shell 与 Node 环境、工作目录、执行协议与宿主能力目录入口。命令直接运行 Shell，计算和文件处理使用 Node 标准库；浏览器、应用命令台、跨会话协作和界面交付等能力的类型说明按需从 `VELAROS_HOST_DIR` 读取，客户端使用目录中的包名直接 import。项目内核只在项目空间启用；浏览器携带的工作目录用于产物与命令路径。
+模型常驻说明包含 Node 环境、默认 npm 包、工作目录、执行协议与宿主能力目录入口。命令使用 Execa，计算和文件处理使用 Node 标准库；浏览器、应用命令台、跨会话协作和界面交付等能力的类型说明按需从 `VELAROS_HOST_DIR` 读取，客户端使用目录中的包名直接 import。项目内核只在项目空间启用；浏览器携带的工作目录用于产物与命令路径。
 
 Node 的每轮输入显示当前任务、有效材料、失败和后台工作；空观察区、空笔记以及内部统计由宿主保存。宿主目录里的同名 `.d.ts` 与 `.mjs` 分别提供正式类型合同和普通 ES 模块客户端，文件名由模块身份确定。
 
-Desktop 的 JavaScript 执行统一使用随产品提供的 Node。每个程序创建独立进程，Shell 和 Node 使用同一审批、工作区权限、取消和进程树回收链路。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
+Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 `exec({code})` 入口运行 ESM。默认预装 Execa、@vscode/ripgrep、globby、diff 与 yaml，直接使用标准 import。每个程序创建独立进程，execution 宿主统一管理审批、工作区权限、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
 
-权限设置中的沙箱决定 Shell 和 Node 的实际操作系统范围；「每次询问」在启动整段程序前确认，等待期间执行时钟暂停。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
+权限设置中的沙箱决定 Node 程序及其子进程的实际操作系统范围；「每次询问」在启动整段程序前确认，等待期间执行时钟暂停。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
 
 ## 主进程
 
@@ -78,7 +78,7 @@ Desktop 的 JavaScript 执行统一使用随产品提供的 Node。每个程序�
 
 `electron.vite.config.ts` 一处定义三路构建：主进程原生 ESM（`build/electron/main/index.mjs`）、preload CommonJS（`build/electron/preload/index.js`）、渲染进程（React + Tailwind v4 + CSS Modules）。打包与发布见 [release.md](./release.md)。
 
-标准 Node 由平台对应的 npm 二进制包锁定为 24.15.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node 和宿主发现链路。
+标准 Node 由平台对应的 npm 二进制包锁定为 24.15.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。默认 npm 环境按 Script 的实际安装版本和生产依赖闭包复制到 `resources/node-runtime`，由宿主通过 `packageDirectory` 注入，让独立 Node 从普通文件系统加载依赖。构建时保留许可证、去除类型源码和 source map，并生成文件哈希清单；发布门核对清单并实际运行五个包与 ripgrep 二进制。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node、默认 npm 环境和宿主发现链路。
 
 ## 当前状态
 

@@ -1,7 +1,7 @@
 import { Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
-import { createLocalFileSearch } from '@velaros-ai/velaros/files/local'
+import { createLocalFileSearch } from '@velaros-ai/velaros/project'
 
 import { createPeerTaskDelivery } from '../../adapters/hooks/PeerTaskDelivery'
 import { typedIpc } from '../../adapters/ipc'

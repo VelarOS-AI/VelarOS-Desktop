@@ -5,7 +5,7 @@ import BetterSqlite3 from 'better-sqlite3'
 import electron from 'electron'
 
 import { Log } from '@velaros-ai/core'
-import { createShellEnvironment } from '@velaros-ai/velaros/shell/local'
+import { createShellEnvironment } from '@velaros-ai/velaros/execution/local'
 
 import { StoragePaths } from '@shared/constants/storage'
 

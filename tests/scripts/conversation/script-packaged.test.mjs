@@ -8,6 +8,10 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { test } from 'node:test'
 
 import {
+  assertNodeRuntimePackages,
+  prepareNodeRuntimePackages,
+} from '../../../scripts/build/nodeRuntimePackages.mjs'
+import {
   assertPackagedNodeRuntime,
   assertPackagedTypeScriptStandardLibrary,
   assertSafeArchiveEntries,
@@ -194,6 +198,7 @@ const { createNodeCodeRunner } = await import('@velaros-ai/script')
 const node = createNodeCodeRunner({
   cwd:process.env.VELAROS_SCRIPT_TEST_DATA,
   directory:process.env.VELAROS_SCRIPT_TEST_DATA+'/runs',
+  packageDirectory:process.resourcesPath+'/node-runtime',
   execute:async (request,onOutput,signal) => {
     const env={...process.env,...request.environment};
     if(request.preload) env.NODE_OPTIONS=(env.NODE_OPTIONS ?? '')+' --import '+JSON.stringify(request.preload);
@@ -228,11 +233,13 @@ await import('./script-process-main.mjs')
       const resources = join(appPath, 'Contents/Resources')
       await rm(join(resources, 'default_app.asar'), { force: true })
       const archivePath = join(resources, 'app.asar')
+      await prepareNodeRuntimePackages(repository, join(resources, 'node-runtime'))
       const asar = builderRequire('@electron/asar')
       await asar.createPackageWithOptions(stage, archivePath, { unpack: '**/node-*/bin/node' })
       const entries = asar.listPackage(archivePath).map(normalizeAsarEntry)
       assertSafeArchiveEntries(entries)
-      await assertPackagedNodeRuntime(entries, `${archivePath}.unpacked`)
+      const executableNode = await assertPackagedNodeRuntime(entries, `${archivePath}.unpacked`)
+      await assertNodeRuntimePackages(join(resources, 'node-runtime'), executableNode)
       await assertPackagedTypeScriptStandardLibrary(
         {
           entries,
@@ -268,7 +275,7 @@ await import('./script-process-main.mjs')
           'timeout',
           'abort-before-run',
           'abort-running',
-          'shell-file-and-fork-import',
+          'execa-file-and-fork-import',
         ]
       )
       assert.ok(report.cases.every((entry) => entry.released))

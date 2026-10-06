@@ -96,6 +96,8 @@ interface ConversationStreamSink {
 interface ConversationRuntimeOptions {
   /** 产品随包提供的标准 Node 可执行文件；Node 测试宿主可使用自身入口。 */
   nodeExecutable?: string
+  /** 发行版独立 Node 的默认 npm 环境根目录。 */
+  nodePackagesDirectory?: string
   /** 宿主明确提供执行进程，主聊天不自行选择进程实现。 */
   runner?: CodeRunnerApi
   /** 应用共用的本机 shell 宿主：每轮借用，会话删除时停掉它的后台任务。 */
@@ -184,7 +186,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private readonly storage: ConversationSessionStore
 
   public constructor(private readonly options: ConversationRuntimeOptions) {
-    this.workspace = new WorkspaceSession(options.runner, options.shells, options.nodeExecutable)
+    this.workspace = new WorkspaceSession(
+      options.runner,
+      options.shells,
+      options.nodeExecutable,
+      options.nodePackagesDirectory
+    )
     this.storage = new ConversationSessionStore(options.dataDir)
   }
 

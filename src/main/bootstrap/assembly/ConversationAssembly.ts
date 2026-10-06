@@ -1,4 +1,7 @@
 import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+import { app } from 'electron'
 
 import { toOptional } from '@velaros-ai/core'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
@@ -57,6 +60,7 @@ export function assembleConversation(deps: {
   })
   return createConversationRuntime({
     nodeExecutable: resolveStandardNodeExecutable(),
+    nodePackagesDirectory: app.isPackaged ? join(process.resourcesPath, 'node-runtime') : undefined,
     shells: deps.shellHosts,
     dataDir: storagePathService.getConversationRuntimeDir(),
     configure: (request, signal) => configuration.configure(request, signal),

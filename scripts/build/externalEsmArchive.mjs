@@ -18,7 +18,7 @@ function isScriptRuntimeModule(specifier) {
 }
 
 /** 从包自己的查找路径解析依赖，保留 workspace 链接的实际版本身份。 */
-function installedPackage(name, parent) {
+export function installedPackage(name, parent, optional = false) {
   const lookup = createRequire(join(parent, 'package.json')).resolve.paths(name) ?? []
   for (const directory of lookup) {
     const path = join(directory, name, 'package.json')
@@ -26,7 +26,7 @@ function installedPackage(name, parent) {
     const root = dirname(realpathSync(path))
     return { name, root, manifest: JSON.parse(readFileSync(path, 'utf8')) }
   }
-  throw new Error(`外部 ESM 依赖未安装：${name}（${parent}）`)
+  if (!optional) throw new Error(`外部 ESM 依赖未安装：${name}（${parent}）`)
 }
 
 /** 读取外部平台包及必需平台依赖；第三方依赖由生产依赖图交付并按实际 import 核验。 */

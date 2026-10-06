@@ -1,4 +1,4 @@
-import type { ShellCommandResult } from '@velaros-ai/velaros/shell'
+import type { ShellCommandResult } from '@velaros-ai/velaros/execution'
 
 /** 宿主声明的原生 argv 调用；输入与环境都不经 Shell 字符串拼接。 */
 export interface CliCommandRequest {

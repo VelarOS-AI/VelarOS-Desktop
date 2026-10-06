@@ -5,7 +5,7 @@ import type {
   ShellBackgroundTaskStatus,
   ShellConsoleChannel,
   ShellDescriptor,
-} from '@velaros-ai/velaros/shell/contracts'
+} from '@velaros-ai/velaros/execution/contracts'
 
 const MaximumSessions = 16
 

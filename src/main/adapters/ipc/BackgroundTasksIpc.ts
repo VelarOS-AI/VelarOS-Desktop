@@ -6,7 +6,7 @@ import {
 
 import { isTrue } from '@velaros-ai/core'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { ShellBackgroundTaskRecord } from '@velaros-ai/velaros/shell/contracts'
+import type { ShellBackgroundTaskRecord } from '@velaros-ai/velaros/execution/contracts'
 
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'

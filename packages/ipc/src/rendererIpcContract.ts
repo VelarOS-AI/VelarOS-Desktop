@@ -19,11 +19,6 @@ import type {
   BrowserViewportResult,
 } from '@velaros-ai/velaros/browser/contracts'
 import type {
-  MemoryEntry,
-  MemoryRemoved,
-  MemoryScopeSummary,
-} from '@velaros-ai/velaros/memory/contracts'
-import type {
   ShellBackgroundTaskQueryOptions,
   ShellConsoleControlResult,
   ShellConsoleInputRequest,
@@ -31,7 +26,12 @@ import type {
   ShellConsoleOutputRequest,
   ShellConsoleResizeRequest,
   ShellTaskTerminateReport,
-} from '@velaros-ai/velaros/shell/contracts'
+} from '@velaros-ai/velaros/execution/contracts'
+import type {
+  MemoryEntry,
+  MemoryRemoved,
+  MemoryScopeSummary,
+} from '@velaros-ai/velaros/memory/contracts'
 
 import type { ChatBrowserPreviewStreamRequest } from './browserPreviewContracts'
 import type { IpcChannel } from './channels'
