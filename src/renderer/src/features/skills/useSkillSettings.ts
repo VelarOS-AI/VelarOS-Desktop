@@ -1,50 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { Result } from '@velaros-ai/core/result'
-import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
-import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage } from '@/i18n'
 import { rendererIpc } from '@/ipc'
 
-/** Skill 修改广播直接更新已打开设置页，安装失败保留当前列表和可见错误。 */
+import { useSkillCatalog } from './useSkillCatalog'
+
+/** 安装与删除修改本机库，会话选择独立保存。 */
 export function useSkillSettings() {
-  const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const [skills, setSkills] = useState<readonly SkillRecord[]>([])
-  const [loading, setLoading] = useState(true)
+  const { skills, loading, refresh, showError, mounted } = useSkillCatalog()
   const [busy, setBusy] = useState(false)
   const [installation, setInstallation] = useState<string>()
-  const revision = useRef(0)
-  const mounted = useRef(false)
-  const showError = useCallback(
-    (error: unknown): void => {
-      messageLatest.current.error({
-        title: tLatest.current('settings.skillOperationFailed'),
-        description: translateAppErrorMessage(locale, error),
-      })
-    },
-    [locale, messageLatest, tLatest]
-  )
-  const refresh = useCallback(async (): Promise<void> => {
-    const current = ++revision.current
-    try {
-      const records = Result.unwrap(await rendererIpc.settings.listSkills())
-      if (mounted.current && current === revision.current) setSkills(records)
-    } catch (error) {
-      if (mounted.current && current === revision.current) showError(error)
-    } finally {
-      if (mounted.current && current === revision.current) setLoading(false)
-    }
-  }, [showError])
-  useEffect(() => {
-    mounted.current = true
-    const release = rendererIpc.settings.onSkillsChanged(() => void refresh())
-    void refresh()
-    return () => {
-      mounted.current = false
-      release()
-    }
-  }, [refresh])
   const mutate = useCallback(
     async (operation: () => Promise<unknown>): Promise<boolean> => {
       setBusy(true)
@@ -89,15 +55,6 @@ export function useSkillSettings() {
       showError(error)
     }
   }, [installation, showError])
-  const configure = useCallback(
-    (skill: SkillRecord, enabled: boolean, grants: readonly string[]): Promise<boolean> =>
-      mutate(async () =>
-        Result.unwrap(
-          await rendererIpc.settings.configureSkill({ name: skill.manifest.name, enabled, grants })
-        )
-      ),
-    [mutate]
-  )
   const remove = useCallback(
     (name: string): Promise<boolean> =>
       mutate(async () => Result.unwrap(await rendererIpc.settings.removeSkill(name))),
@@ -111,5 +68,5 @@ export function useSkillSettings() {
       return null
     }
   }, [showError])
-  return { skills, loading, busy, installation, refresh, install, cancel, configure, remove, pick }
+  return { skills, loading, busy, installation, refresh, install, cancel, remove, pick }
 }

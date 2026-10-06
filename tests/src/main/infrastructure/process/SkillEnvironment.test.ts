@@ -66,7 +66,9 @@ test('bundled Node and npm install a locked Skill in the real confined host, wit
     )
     expect(await readFile(join(upgraded.directory, 'script-ran'), 'utf8')).toBe('yes')
     expect(await readFile(join(upgraded.directory, 'package-lock.json'), 'utf8')).toBe(lock)
-    const lease = await registry.acquire()
+    const lease = await registry.acquire([
+      { name: upgraded.manifest.name, generation: upgraded.generation, grants: [] },
+    ])
     expect(lease.environment.packages.map((item) => item.name)).toEqual(['local-proof'])
     await lease.release()
     await writeFile(

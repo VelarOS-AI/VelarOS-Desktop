@@ -607,6 +607,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       signal.throwIfAborted()
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
+        skills: request.skills,
         sessionId: request.sessionId,
         workspace,
         shellRoot,

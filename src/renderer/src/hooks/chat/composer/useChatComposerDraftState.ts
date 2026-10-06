@@ -4,11 +4,13 @@ import type { ReasoningLevel } from '@velaros/ipc/protocol'
 import { isBlank, isEmpty, isFunction, isTrue } from '@velaros-ai/core'
 import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 interface ComposerDraftState {
+  skills: readonly SkillSelection[]
   files: File[]
   browserElementSelections: BrowserElementSelection[]
   input: string
@@ -23,6 +25,7 @@ interface ComposerDraftState {
 }
 
 interface ComposerQueuedDraftLike {
+  skills?: readonly SkillSelection[]
   files: readonly File[]
   browserElementSelections?: readonly BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
@@ -48,6 +51,7 @@ interface UseChatComposerDraftStateReturn {
   removeBrowserElementSelection: (id: string) => void
   replaceWithPrompt: (prompt: string) => void
   restoreMessageDraftIfEmpty: (item: ComposerQueuedDraftLike) => boolean
+  setSkills: (skills: readonly SkillSelection[]) => void
   setFiles: (files: File[]) => void
   setInput: (input: string) => void
   setThinkingDepth: (depth: ReasoningLevel) => void
@@ -101,6 +105,7 @@ function createEmptyComposerDraftState(
 ): ComposerDraftState {
   return {
     input: '',
+    skills: [],
     files: [],
     browserElementSelections: [],
     thinkingDepth: 'medium',
@@ -245,6 +250,7 @@ export function useChatComposerDraftState({
 
       setDraft({
         input: item.value,
+        skills: item.skills ?? [],
         files: [...item.files],
         browserElementSelections: [...(item.browserElementSelections ?? [])],
         virtualPasteReferences: [...(item.virtualPasteReferences ?? [])],
@@ -268,6 +274,11 @@ export function useChatComposerDraftState({
 
         return {
           input,
+          skills: [
+            ...new Map(
+              [...previous.skills, ...(item.skills ?? [])].map((skill) => [skill.name, skill])
+            ).values(),
+          ],
           files: [...previous.files, ...item.files],
           browserElementSelections: normalizeBrowserElementSelections([
             ...previous.browserElementSelections,
@@ -292,6 +303,12 @@ export function useChatComposerDraftState({
   const setInput = useCallback(
     (input: string): void => {
       setDraft({ input: clampChatComposerInput(input).value })
+    },
+    [setDraft]
+  )
+  const setSkills = useCallback(
+    (skills: readonly SkillSelection[]): void => {
+      setDraft({ skills: skills.map((skill) => ({ ...skill, grants: [...skill.grants] })) })
     },
     [setDraft]
   )
@@ -353,6 +370,7 @@ export function useChatComposerDraftState({
     replaceWithPrompt,
     restoreMessageDraftIfEmpty,
     removeBrowserElementSelection,
+    setSkills,
     setFiles,
     setInput,
     setThinkingDepth,

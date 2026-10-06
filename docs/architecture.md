@@ -47,9 +47,11 @@ Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,mo
 
 Node 的每轮输入显示当前任务、有效材料、失败和后台工作；空观察区、空笔记以及内部统计由宿主保存。宿主目录里的同名 `.d.ts` 与 `.mjs` 分别提供正式类型合同和普通 ES 模块客户端，文件名由模块身份确定。
 
-Skill 是运行时扩展的安装单元：可以只提供 `SKILL.md`、公开标准 npm 包，或同时提供说明和外部能力。设置页负责从本地目录安装、升级、启停、授权与卸载；Platform 的 `skills` 服务负责验证、暂存安装、原子发布和固定环境。会话取得环境租约，执行目录的 `index.json` 分别列出 `packages`、`skills` 与当前授权的 `capabilities`；Skill 正文只在需要时读取，标准 npm 包直接 import。标准包也列出实际版本、原包目录、package.json 和 README 入口，随包类型声明与实现可供按需核对 API。
+Skill 是运行时扩展的安装单元：可以只提供 `SKILL.md`、公开标准 npm 包，或同时提供说明和外部能力。设置页负责从本地目录导入、查看、升级与删除；聊天框「+」选择当前会话加载的 Skill；Platform 的 `skills` 服务负责验证、暂存安装、原子发布和固定环境。会话按本次发送的显式选择取得环境租约，执行目录的 `index.json` 分别列出 `packages`、`skills` 与当前授权的 `capabilities`；Skill 正文只在需要时读取，标准 npm 包直接 import。标准包也列出实际版本、原包目录、package.json 和 README 入口，随包类型声明与实现可供按需核对 API。
 
-Skill 能力由自包含 TypeScript 声明生成合同，入口代码在受控 Node 子进程运行，每次调用经过 Kernel 并重新检查当前安装代次与授权。主聊天每轮取得固定环境，安装、升级、启用和新增授权在下一轮执行生效；撤权立即阻止后续能力调用。本轮执行及其后台任务结束后释放租约并回收旧版本；安装脚本默认关闭，可在安装时显式开启。
+Skill 能力由自包含 TypeScript 声明生成合同，入口代码在受控 Node 子进程运行，每次调用经过 Kernel 并重新检查当前安装代次与授权。主聊天每轮按名称、安装代次和能力授权取得固定环境，默认 Skill 集为空；升级后重新选择新版本，卸载或升级立即阻止旧代次后续能力调用。本轮执行及其后台任务结束后释放租约并回收旧版本；安装脚本默认关闭，可在安装时显式开启。
+
+模型通过 `velaros:skills` 按需查询开发规范和示例、校验包、管理安装库、加载本轮所选说明。Agent 写操作接入宿主确认，校验和安装来源遵循会话沙箱。
 
 Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 `exec({code})` 入口运行 ESM。默认预装 Execa、@vscode/ripgrep、globby、diff 与 yaml，直接使用标准 import。每个程序创建独立进程，execution 宿主统一管理审批、工作区权限、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
 
@@ -71,7 +73,7 @@ Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 
 
 - 入口 `main.tsx` → `RootRuntime`（路由、配置、账号、i18n）→ `StartupSequence` → `App`（侧栏、顶栏、页面路由）。页面是静态页表（`pages/registry`）：对话、后台任务、归档、个人、用量、设置。
 - 目录：`components/`（通用与业务组件）、`features/`（chat、system、project、browser、memory、codeViewer、onboarding、shell…）、`hooks/`（聊天运行时与 store、设置、工作区）、`runtime/`（账号、价格、会话投影、会话渲染槽）、`styles/`、`utils/`、`i18n/`、`ipc/`（renderer IPC facade，所有调用经 `rendererIpc`）。
-- 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆、Skill。Skill 变更广播会直接刷新已打开的设置页。
+- 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆、Skill。Skill 变更广播会直接刷新已打开的设置页与聊天候选列表。
 - 构建期 CSP 注入在 `electron.vite.config.ts`；Vite 陈旧 chunk 的自愈见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)，widget 的沙箱预览见 [html-artifacts.md](./html-artifacts.md)。
 
 ## 数据根
@@ -82,7 +84,7 @@ Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 
 
 `electron.vite.config.ts` 一处定义三路构建：主进程原生 ESM（`build/electron/main/index.mjs`）、preload CommonJS（`build/electron/preload/index.js`）、渲染进程（React + Tailwind v4 + CSS Modules）。打包与发布见 [release.md](./release.md)。
 
-标准 Node 由平台对应的 npm 二进制包锁定为 24.15.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。默认 npm 环境按 Script 的实际安装版本和生产依赖闭包复制到 `resources/node-runtime`，由宿主通过 `packageDirectory` 注入，让独立 Node 从普通文件系统加载依赖。相同资源目录携带固定版本 npm CLI，供 Skill 安装器使用；用户包与应用资源分别存储。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map，并生成文件哈希清单；发布门核对清单并实际运行五个包、ripgrep 二进制和 npm。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node、默认 npm 环境、Skill 安装与重开环境、能力撤权和宿主发现链路。
+标准 Node 由平台对应的 npm 二进制包锁定为 24.15.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。默认 npm 环境按 Script 的实际安装版本和生产依赖闭包复制到 `resources/node-runtime`，由宿主通过 `packageDirectory` 注入，让独立 Node 从普通文件系统加载依赖。相同资源目录携带固定版本 npm CLI，供 Skill 安装器使用；用户包与应用资源分别存储。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map，并生成文件哈希清单；发布门核对清单并实际运行五个包、ripgrep 二进制和 npm。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node、默认 npm 环境、Skill 安装与重开环境、卸载后拒绝旧调用和宿主发现链路。
 
 ## 当前状态
 

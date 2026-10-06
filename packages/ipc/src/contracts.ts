@@ -105,10 +105,7 @@ import type {
 } from './desktopContracts'
 import type { MemoryEntryRequest, MemoryScopeRequest } from './desktopMemoryContracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
-import type {
-  DesktopSkillConfigureRequest,
-  DesktopSkillInstallRequest,
-} from './desktopSkillContracts'
+import type { DesktopSkillInstallRequest } from './desktopSkillContracts'
 import type {
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateRequest,
@@ -359,10 +356,6 @@ export type IpcRequestContracts = {
 
   [IpcChannel.Skills_List]: IpcRequestContract<void, Result<readonly SkillRecord[]>>
   [IpcChannel.Skills_Install]: IpcRequestContract<DesktopSkillInstallRequest, Result<SkillRecord>>
-  [IpcChannel.Skills_Configure]: IpcRequestContract<
-    DesktopSkillConfigureRequest,
-    Result<SkillRecord>
-  >
   [IpcChannel.Skills_Remove]: IpcRequestContract<{ name: string }, Result<void>>
   [IpcChannel.Skills_CancelInstall]: IpcRequestContract<{ requestId: string }, Result<void>>
   [IpcChannel.Memory_ListScopes]: IpcRequestContract<void, Result<MemoryScopeSummary[]>>

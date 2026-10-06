@@ -1059,20 +1059,21 @@ if (process.argv[2] === 'skills') {
   const broadcast = typedIpc.renderer.broadcast
   typedIpc.renderer.broadcast = (...args) => changes.push(args)
   let installs = 0; let signal
-  const skill = { manifest: { name: 'example' }, enabled: true, grants: [] }
+  const skill = { manifest: { name: 'example' } }
+  let notifyChange
   let complete
   const registry = {
     list: async () => [skill],
     collect: async () => [],
+    subscribe: listener => {notifyChange = listener; return () => {notifyChange = undefined}},
     install: async (_request, abortSignal) => {
       installs++; signal = abortSignal
       return new Promise((resolveInstall, rejectInstall) => {
-        complete = () => resolveInstall(skill)
+        complete = () => {notifyChange();resolveInstall(skill)}
         abortSignal.addEventListener('abort', () => rejectInstall(new Error('cancelled')), { once: true })
       })
     },
-    configure: async (_name, options) => ({ ...skill, ...options }),
-    remove: async () => {},
+    remove: async () => {notifyChange()},
   }
   const release = createSkillIpc(registry).register()
   const install = handlers.get(IpcChannel.Skills_Install)
@@ -1089,8 +1090,8 @@ if (process.argv[2] === 'skills') {
   complete()
   assert.equal((await success).ok, true)
   assert.equal(changes.length, 1)
-  assert.equal((await handlers.get(IpcChannel.Skills_Configure)(trusted, { name: 'example', enabled: false, grants: [] })).ok, true)
   assert.equal((await handlers.get(IpcChannel.Skills_Remove)(trusted, { name: 'example' })).ok, true)
+  notifyChange() // Agent 发起的注册处修改同样刷新界面。
   assert.equal(changes.length, 3)
   const shutdown = install(trusted, { ...request, requestId: crypto.randomUUID() })
   release()

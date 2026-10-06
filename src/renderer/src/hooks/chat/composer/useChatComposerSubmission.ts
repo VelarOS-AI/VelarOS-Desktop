@@ -5,6 +5,7 @@ import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,
 } from '@velaros-ai/velaros/browser/contracts'
+import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import { useLatest, useMemoizedFn } from '@/hooks/generic'
@@ -20,6 +21,7 @@ import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteRef
 import type { ChatComposerSubmission } from '../runtime/models/chatTypes'
 
 interface SubmitComposerDraftInput {
+  skills?: readonly SkillSelection[]
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
   input: string
@@ -153,6 +155,7 @@ export function createChatComposerSubmission({
     browserElementSelections,
     isGuidance = false,
     thinkingDepth,
+    skills = [],
     goalMode,
     planMode,
     virtualPasteReferences,
@@ -193,6 +196,7 @@ export function createChatComposerSubmission({
         ],
       },
       thinkingDepth,
+      skills,
       goalMode,
       planMode,
       isGuidance,

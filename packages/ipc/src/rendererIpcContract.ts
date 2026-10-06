@@ -100,10 +100,7 @@ import type {
   VelarHookGuideBubbleResult,
 } from './desktopContracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
-import type {
-  DesktopSkillConfigureRequest,
-  DesktopSkillInstallRequest,
-} from './desktopSkillContracts'
+import type { DesktopSkillInstallRequest } from './desktopSkillContracts'
 import type {
   SystemBackgroundTaskRecord,
   SystemConsoleCommandRequest,
@@ -277,7 +274,6 @@ interface RendererIpcMethodTable {
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
   listSkills: () => Promise<Result<readonly SkillRecord[]>>
   installSkill: (request: DesktopSkillInstallRequest) => Promise<Result<SkillRecord>>
-  configureSkill: (request: DesktopSkillConfigureRequest) => Promise<Result<SkillRecord>>
   removeSkill: (name: string) => Promise<Result<void>>
   cancelSkillInstall: (requestId: string) => Promise<Result<void>>
   onSkillsChanged: (cb: () => void) => () => void
@@ -513,7 +509,6 @@ export interface RendererIpcApi {
     | 'onConfigChangedExternally'
     | 'listSkills'
     | 'installSkill'
-    | 'configureSkill'
     | 'removeSkill'
     | 'cancelSkillInstall'
     | 'onSkillsChanged'

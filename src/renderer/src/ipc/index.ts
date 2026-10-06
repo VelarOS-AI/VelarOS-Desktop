@@ -248,7 +248,6 @@ export const rendererIpc = {
     onConfigChangedExternally: (listener) => onIpc(IpcChannel.Config_ChangedExternally, listener),
     listSkills: () => invokeIpc(IpcChannel.Skills_List),
     installSkill: (request) => invokeIpc(IpcChannel.Skills_Install, request),
-    configureSkill: (request) => invokeIpc(IpcChannel.Skills_Configure, request),
     removeSkill: (name) => invokeIpc(IpcChannel.Skills_Remove, { name }),
     cancelSkillInstall: (requestId) => invokeIpc(IpcChannel.Skills_CancelInstall, { requestId }),
     onSkillsChanged: (listener) => onIpc(IpcChannel.Skills_Changed, listener),

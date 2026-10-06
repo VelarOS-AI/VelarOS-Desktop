@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { resolveSkillSelection } from '../../../../../src/renderer/src/features/skills/skillSelection.utils'
 import {
   type EnqueueQueuedComposerDraftInput,
   QueuedComposerDraftStore,
@@ -142,4 +143,50 @@ void test('真删除释放该任务附件，迟到失败不复活队列，其他
   assert.equal(store.snapshot('deleted').drafts.length, 0)
   assert.equal(store.snapshot('deleted').errorMessage, null)
   assert.equal(store.snapshot('retained').drafts[0].files[0], retained.files[0])
+})
+
+void test('Skill 选择属于会话，队列保留版本和授权快照', async () => {
+  const store = new QueuedComposerDraftStore()
+  const selected = { name: 'example', generation: 'first', grants: ['skill:example'] }
+  store.enqueue('a', { ...input('selected'), skills: [selected] })
+  store.enqueue('b', input('plain'))
+  selected.generation = 'upgraded'
+  selected.grants.push('skill:extra')
+  assert.deepEqual(store.snapshot('a').drafts[0].skills, [
+    { name: 'example', generation: 'first', grants: ['skill:example'] },
+  ])
+  assert.equal(store.snapshot('b').drafts[0].skills, undefined)
+  await store.submit('a', store.snapshot('a').drafts[0].id, async (draft) => {
+    assert.equal(draft.skills?.[0].generation, 'first')
+    return true
+  })
+  assert.equal(store.snapshot('b').drafts.length, 1)
+})
+
+void test('Skill 升级不扩大旧选择，显式选择新版替换同名旧代次', () => {
+  const previous = [{ name: 'review', generation: 'old', grants: ['skill:read'] }]
+  const installed = [
+    {
+      manifest: {
+        name: 'review',
+        version: '2.0.0',
+        description: 'review',
+        dependencies: {},
+        contribution: {
+          packages: [],
+          capabilities: [
+            { module: 'skill:write', entry: 'provider.mjs', contract: 'provider.d.ts' },
+          ],
+        },
+      },
+      generation: 'new',
+      directory: '/skills/review',
+      installedAt: new Date().toISOString(),
+    },
+  ]
+  assert.deepEqual(resolveSkillSelection(installed, previous, ['old']), previous)
+  assert.deepEqual(resolveSkillSelection(installed, previous, ['old', 'new']), [
+    { name: 'review', generation: 'new', grants: ['skill:write'] },
+  ])
+  assert.deepEqual(resolveSkillSelection(installed, previous, []), [])
 })

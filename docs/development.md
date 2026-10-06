@@ -49,7 +49,7 @@ node --test tests/scripts/path/to/example.test.mjs
 
 整目录一次跑会跨文件串 mock，结论以逐文件运行（`bun run test`）为准。读源文件做正则断言的测试不进类型分区，改签名或删分支后要把相关测试逐个跑一遍。
 
-Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.md` 与 `examples/skills/`。桌面接缝验证包括：`SkillEnvironment.test.ts` 的真实 Node/npm 安装与回滚、`SkillEnvironmentOwner.test.ts` 的后台任务租约、`IpcLifecycle.test.ts` 的来源及参数检查与取消、`runtime.test.mjs` 的主聊天发现、导入、能力执行及同会话下一轮撤权，以及 `script-packaged.test.mjs` 的真实 ASAR 安装、环境重开和撤权。界面可在隔离数据根下打开 `#/settings?tab=skills` 验证，安装与授权变更应直接刷新当前页面。
+Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.md` 与 `examples/skills/`。桌面接缝验证包括：`SkillEnvironment.test.ts` 的真实 Node/npm 安装与回滚、`SkillEnvironmentOwner.test.ts` 的后台任务租约、`IpcLifecycle.test.ts` 的来源及参数检查与取消、`runtime.test.mjs` 的主聊天发现、导入、能力执行及按会话选择与授权隔离，以及 `script-packaged.test.mjs` 的真实 ASAR 安装、环境重开和撤权。界面可在隔离数据根下打开 `#/settings?tab=skills` 验证，安装库变更应直接刷新当前页面；在聊天框「+」选择 Skill，发送和排队携带固定版本与授权快照。
 
 ## 门禁
 

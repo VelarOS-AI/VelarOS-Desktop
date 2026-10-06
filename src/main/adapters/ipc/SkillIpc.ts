@@ -15,6 +15,9 @@ class SkillIpc extends IpcEndpoint implements IpcAdapter {
   }
 
   protected registerHandlers(): void {
+    this.onRelease(
+      this.skills.subscribe(() => typedIpc.renderer.broadcast(IpcChannel.Skills_Changed, undefined))
+    )
     this.handleResult(IpcChannel.Skills_List, () => this.skills.list())
     this.handleResult(IpcChannel.Skills_Install, async (_event, request) => {
       if (this.pending.has(request.requestId))
@@ -24,7 +27,6 @@ class SkillIpc extends IpcEndpoint implements IpcAdapter {
       try {
         const result = await this.skills.install(request, controller.signal)
         await this.collect()
-        typedIpc.renderer.broadcast(IpcChannel.Skills_Changed, undefined)
         return result
       } finally {
         this.pending.delete(request.requestId)
@@ -33,15 +35,9 @@ class SkillIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Skills_CancelInstall, (_event, request) => {
       this.pending.get(request.requestId)?.abort()
     })
-    this.handleResult(IpcChannel.Skills_Configure, async (_event, request) => {
-      const result = await this.skills.configure(request.name, request)
-      typedIpc.renderer.broadcast(IpcChannel.Skills_Changed, undefined)
-      return result
-    })
     this.handleResult(IpcChannel.Skills_Remove, async (_event, request) => {
       await this.skills.remove(request.name)
       await this.collect()
-      typedIpc.renderer.broadcast(IpcChannel.Skills_Changed, undefined)
     })
     this.onRelease(() => {
       for (const controller of this.pending.values()) controller.abort()

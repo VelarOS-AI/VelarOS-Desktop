@@ -16,7 +16,7 @@ import { useI18n } from '@/i18n'
 
 import { useSkillSettings } from './useSkillSettings'
 
-/** 按包管理扩展，标准依赖自动可用，外部能力由用户逐项授权。 */
+/** 管理本机 Skill 库；实际加载由各会话的聊天框选择。 */
 export function SkillSettingsSection(): ReactElement {
   const { t } = useI18n()
   const model = useSkillSettings()
@@ -67,15 +67,7 @@ export function SkillSettingsSection(): ReactElement {
                 {t('settings.skillRemove')}
               </Button>
             }
-          >
-            <Switch
-              size="sm"
-              aria-label={t('settings.skillEnabled')}
-              checked={skill.enabled}
-              disabled={model.busy}
-              onCheckedChange={(enabled) => void model.configure(skill, enabled, skill.grants)}
-            />
-          </SettingsRow>
+          />
           {!isEmpty(skill.manifest.contribution.packages) && (
             <SettingsRow
               title={t('settings.skillPackages')}
@@ -83,27 +75,7 @@ export function SkillSettingsSection(): ReactElement {
             />
           )}
           {skill.manifest.contribution.capabilities.map((capability) => (
-            <SettingsRow
-              key={capability.module}
-              title={capability.module}
-              description={t('settings.skillGrantHint')}
-            >
-              <Switch
-                size="sm"
-                aria-label={t('settings.skillGrant', { name: capability.module })}
-                checked={skill.grants.includes(capability.module)}
-                disabled={model.busy}
-                onCheckedChange={(granted) =>
-                  void model.configure(
-                    skill,
-                    skill.enabled,
-                    granted
-                      ? [...skill.grants, capability.module]
-                      : skill.grants.filter((name) => name !== capability.module)
-                  )
-                }
-              />
-            </SettingsRow>
+            <SettingsRow key={capability.module} title={capability.module} />
           ))}
         </SettingsCard>
       ))}

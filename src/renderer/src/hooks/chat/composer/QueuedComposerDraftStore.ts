@@ -4,11 +4,13 @@ import { isEmpty, isNotNull } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
+  skills?: readonly SkillSelection[]
   browserElementSelections: BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
   goalMode: boolean
@@ -18,6 +20,7 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
 }
 
 export interface EnqueueQueuedComposerDraftInput {
+  skills?: readonly SkillSelection[]
   value: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
@@ -89,6 +92,7 @@ export class QueuedComposerDraftStore {
           id,
           createdAt: Date.now(),
           value: clampChatComposerInput(input.value).value,
+          skills: input.skills?.map((skill) => ({ ...skill, grants: [...skill.grants] })),
           files: [...input.files],
           browserElementSelections: [...input.browserElementSelections],
           virtualPasteReferences: [...input.virtualPasteReferences],

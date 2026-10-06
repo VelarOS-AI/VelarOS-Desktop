@@ -8,6 +8,7 @@ import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 import { optionalWhen } from '@velaros-ai/core'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 
+import { resolveSkillSelection } from '@/features/skills/skillSelection.utils'
 import type { ChatRuntimeState } from '@/hooks/chat/runtime/models/chatTypes'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
@@ -22,6 +23,7 @@ interface BuildChatPageComposerControlArgs {
   stopStreaming: () => void
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
+    | 'skillCatalog'
     | 'composerDraft'
     | 'composerOptions'
     | 'handleSend'
@@ -154,6 +156,31 @@ export function buildChatPageComposerControl({
         onChange: wiring.composerDraft.setShowThinkingProcess,
       },
       features: {
+        availableSkills: [
+          ...wiring.skillCatalog.skills.map((skill) => ({
+            id: skill.generation,
+            label: skill.manifest.name,
+            description: [
+              skill.manifest.description,
+              ...skill.manifest.contribution.capabilities.map((item) => item.module),
+            ]
+              .filter((value) => !!value)
+              .join(' · '),
+          })),
+          ...draft.skills
+            .filter(
+              (selected) =>
+                !wiring.skillCatalog.skills.some(
+                  (skill) => skill.generation === selected.generation
+                )
+            )
+            .map((selected) => ({ id: selected.generation, label: selected.name })),
+        ],
+        selectedSkillIds: draft.skills.map((skill) => skill.generation),
+        onSelectedSkillIdsChange: (ids) =>
+          wiring.composerDraft.setSkills(
+            resolveSkillSelection(wiring.skillCatalog.skills, draft.skills, ids)
+          ),
         browserElementSelections: draft.browserElementSelections,
         // 语音输入已下线：没有可用的转写，麦克风按钮不显示。
         voiceInput: false,

@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { isBlank } from '@velaros-ai/core'
 import { ReasoningLevels } from '@velaros-ai/model/contracts'
+import { SkillLimits } from '@velaros-ai/velaros/skills/contracts'
 
 import {
   LooseRecordSchema,
@@ -23,6 +24,20 @@ const ChatSendRequestSchema = z
     sessionId: RequiredStringSchema,
     hookSubmission: HookTaskSubmissionSchema.optional(),
     reasoningLevel: z.enum(ReasoningLevels).optional(),
+    skills: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1).max(214),
+            generation: z.string().uuid(),
+            grants: z
+              .array(z.string().regex(/^skill:[a-z][a-z0-9-]*$/u))
+              .max(SkillLimits.capabilities),
+          })
+          .strict()
+      )
+      .max(SkillLimits.selection)
+      .optional(),
     message: z.looseObject({
       messageId: z.string().optional(),
       role: z.literal('user'),

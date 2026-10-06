@@ -105,7 +105,6 @@ export enum IpcChannel {
   // 长期记忆：设置页列出有记忆的作用域、看里面的条目、删一条。
   Skills_List = 'skills:list',
   Skills_Install = 'skills:install',
-  Skills_Configure = 'skills:configure',
   Skills_Remove = 'skills:remove',
   Skills_CancelInstall = 'skills:cancel-install',
   Skills_Changed = 'skills:changed',

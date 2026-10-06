@@ -35,12 +35,12 @@ export async function verifyPackagedSkills(execute) {
   let lease; let kernel
   try {
     const skills = create()
-    const installed = await skills.install({ directory: source, grants: ['skill:packaged-proof'] }, new AbortController().signal)
+    const installed = await skills.install({ directory: source }, new AbortController().signal)
     assert.ok(JSON.parse(await readFile(join(installed.directory, 'package-lock.json'), 'utf8')).lockfileVersion)
     // 冷启动重读持久索引。
     const reopened = create()
     assert.equal((await reopened.list()).length, 1)
-    lease = await reopened.acquire()
+    lease = await reopened.acquire([{name:installed.manifest.name,generation:installed.generation,grants:['skill:packaged-proof']}])
     const node = { cwd: root, directory: join(root, 'skill-runs'), packageDirectory: runtimeRoot, runtime: lease.environment, execute }
     const modules = await skillCapabilityModules.create({ registry: reopened, lease, node })
     const records = new Map()
@@ -67,7 +67,7 @@ export async function verifyPackagedSkills(execute) {
     assert.equal(result.rawValue.value, 42)
     assert.notEqual(result.rawValue.identity.pid, process.pid)
     assert.equal(result.rawValue.identity.node, `v${resolveStandardNodeVersion()}`)
-    await reopened.configure('packaged-proof', { enabled: true, grants: [] })
+    await reopened.remove('packaged-proof')
     const denied = await run('revoked')
     assert.equal(denied.checked, true)
     assert.match(denied.result.failed.message, /授权已失效/u)

@@ -346,6 +346,7 @@ export function createChatExecutionSendMessage(
         space: sessionSpace,
         model: currentSession.selectedModel || undefined,
         reasoningLevel: submission.thinkingDepth,
+        skills: submission.skills ?? [],
       })
       updateChatSession(sessionId, (session) =>
         session.runtime.pendingSubmissionId === userMessage.id

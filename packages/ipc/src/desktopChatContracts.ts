@@ -4,6 +4,7 @@ import type {
   RuntimeNoteRead,
   WorkspaceEntry,
 } from '@velaros-ai/velaros/contracts'
+import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { VelarHookSendTaskConfig } from './desktopHookContracts'
@@ -21,6 +22,8 @@ import type {
  * 的会话里，不随请求重发。
  */
 export interface ChatSendRequest {
+  /** 聊天框为本次发送选择的 Skill，省略表示空环境。 */
+  skills?: readonly SkillSelection[]
   sessionId: string
   message: SerializedMessage
   locale?: AppLocale

@@ -1,7 +1,14 @@
 import { homedir } from 'node:os'
 import { parse, resolve } from 'node:path'
 
-import { isBoolean, isNonBlankString, isPlainObject, isTrue, toNullable } from '@velaros-ai/core'
+import {
+  isBoolean,
+  isNonBlankString,
+  isPlainObject,
+  isTrue,
+  stringifyPretty,
+  toNullable,
+} from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { currentPlatform } from '@velaros-ai/core/platform'
 import type {
@@ -39,7 +46,10 @@ import {
   skillCapabilityModules,
   type SkillEnvironmentLease,
   type SkillRegistryApi,
+  type SkillsOperationContext,
+  skillsOperations,
 } from '@velaros-ai/velaros/skills'
+import { VelarSkillsModule } from '@velaros-ai/velaros/skills/contracts'
 import { webOperations } from '@velaros-ai/velaros/web'
 import { VelarWebModule } from '@velaros-ai/velaros/web/contracts'
 
@@ -131,7 +141,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         )
     }
     try {
-      skills = toNullable(await this.skills?.acquire())
+      skills = toNullable(await this.skills?.acquire(options.skills ?? []))
       if (skills && this.skills)
         skillOwner = new SkillEnvironmentOwner(skills, this.skills, this.shells, options.sessionId)
       let node: VelarosRuntimeOptions['node']
@@ -159,6 +169,27 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         if (node && skills && this.skills)
           modules.push(
             ...(await skillCapabilityModules.create({ registry: this.skills, lease: skills, node }))
+          )
+        if (skills && this.skills)
+          modules.push(
+            createCapabilityModule({
+              surface: VelarSkillsModule,
+              implementation: skillsOperations,
+              instanceId: options.sessionId,
+              context: (call): SkillsOperationContext => ({
+                registry: this.skills!,
+                lease: skills!,
+                cwd: shellRoot,
+                sourceScope: options.sandbox ? 'workspace' : 'unrestricted',
+                abortSignal: call.signal,
+                recordEffect: call.recordEffect,
+                authorize: (mutation, signal) =>
+                  confirm(
+                    `Skill ${mutation.operation}\n${stringifyPretty(mutation.request)}`,
+                    signal
+                  ),
+              }),
+            })
           )
         // 系统会话里的 Office 与图片端口：`~` 展开到家目录，相对路径相对系统工作区。
         const resolveSystemPath = (path: string) =>

@@ -366,3 +366,15 @@ void test('同一会话开始新执行后，旧附件准备结果失效', async 
   finish()
   assert.equal(await sending, false)
 })
+
+void test('输入框选择的 Skill 随立即发送与排队提交传递', async () => {
+  const selected = [{ name: 'review', generation: 'review-v1', grants: [] }]
+  const immediate = fixture(false)
+  immediate.options.draft.skills = selected
+  await createChatPageComposerDraftInteractions(immediate.options).handleSend()
+  assert.deepEqual(immediate.sent[0].skills, selected)
+  const waiting = fixture(true, false)
+  waiting.options.draft.skills = selected
+  await createChatPageComposerDraftInteractions(waiting.options).handleSend()
+  assert.deepEqual(waiting.queued[0].skills, selected)
+})

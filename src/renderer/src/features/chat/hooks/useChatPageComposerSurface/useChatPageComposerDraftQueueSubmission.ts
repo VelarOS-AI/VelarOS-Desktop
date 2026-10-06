@@ -7,6 +7,7 @@ import type { UserActionCard, UserActionCardResult } from '@velaros/ipc/protocol
 
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
+import { useSkillCatalog } from '@/features/skills/useSkillCatalog'
 import { useWidgetPromptBridge } from '@/hooks/chat/bridges/useWidgetPromptBridge'
 import { submitWidgetPrompt } from '@/hooks/chat/bridges/widgetPromptSubmission.pure'
 import { useChatComposerDraftState } from '@/hooks/chat/composer/useChatComposerDraftState'
@@ -34,6 +35,7 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   composerDraft: ReturnType<typeof useChatComposerDraftState> & {
     scopeKey: string
   }
+  skillCatalog: ReturnType<typeof useSkillCatalog>
   composerOptions: ReturnType<typeof useChatComposerOptions>
   handleSend: ReturnType<typeof useChatPageComposerDraftInteractions>['handleSend']
   isAwaitingInput: boolean
@@ -72,6 +74,7 @@ export function useChatPageComposerDraftQueueSubmission({
   validateBeforeSend,
 }: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
   const { requestSignIn } = useCloudAccount()
+  const skillCatalog = useSkillCatalog()
   const composerDraftScopeKey = resolveChatComposerWorkspaceContextDraftScopeKey(currentSession)
 
   // 单一交互状态：run 推进（流式/运行中）与等待交互互斥，不再各自组合原始信号。
@@ -202,6 +205,7 @@ export function useChatPageComposerDraftQueueSubmission({
         browserElementSelections: [],
         virtualPasteReferences: [],
         thinkingDepth: draft.thinkingDepth,
+        skills: draft.skills,
         goalMode: true,
         planMode: draft.planMode,
       })
@@ -217,6 +221,7 @@ export function useChatPageComposerDraftQueueSubmission({
       browserElementSelections: item.browserElementSelections,
       isGuidance: false,
       thinkingDepth: item.thinkingDepth,
+      skills: item.skills,
       goalMode: item.goalMode,
       planMode: item.planMode,
       virtualPasteReferences: item.virtualPasteReferences,
@@ -239,6 +244,7 @@ export function useChatPageComposerDraftQueueSubmission({
         browserElementSelections: [],
         virtualPasteReferences: [],
         thinkingDepth: draft.thinkingDepth,
+        skills: draft.skills,
         goalMode: draft.goalMode,
         planMode: draft.planMode,
       },
@@ -266,6 +272,7 @@ export function useChatPageComposerDraftQueueSubmission({
     })
 
   return {
+    skillCatalog,
     composerDraft: {
       ...composerDraft,
       scopeKey: composerDraftScopeKey,

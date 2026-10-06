@@ -2,6 +2,7 @@ import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
 import { isBlank, isEmpty } from '@velaros-ai/core'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import type { EnqueueQueuedComposerDraftInput } from '@/hooks/chat/composer/QueuedComposerDraftStore'
 import type { QueuedComposerDraft } from '@/hooks/chat/composer/useQueuedComposerDrafts'
@@ -9,6 +10,7 @@ import { useMemoizedFn } from '@/hooks/generic'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 interface ComposerDraftSlice {
+  skills?: readonly SkillSelection[]
   input: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
@@ -41,6 +43,7 @@ interface SubmitComposerDraftFn {
     files: readonly File[]
     browserElementSelections: readonly BrowserElementSelection[]
     isGuidance?: boolean
+    skills?: readonly SkillSelection[]
     thinkingDepth: ReasoningLevel
     goalMode: boolean
     planMode: boolean
@@ -105,6 +108,7 @@ export function createChatPageComposerDraftInteractions({
         browserElementSelections,
         virtualPasteReferences,
         thinkingDepth: draft.thinkingDepth,
+        skills: draft.skills,
         goalMode: draft.goalMode,
         planMode: draft.planMode,
       })
@@ -124,6 +128,7 @@ export function createChatPageComposerDraftInteractions({
         isGuidance: canGuideCurrentTask,
         virtualPasteReferences,
         thinkingDepth: draft.thinkingDepth,
+        skills: draft.skills,
         goalMode: draft.goalMode,
         planMode: draft.planMode,
       })
@@ -136,6 +141,7 @@ export function createChatPageComposerDraftInteractions({
           browserElementSelections,
           virtualPasteReferences,
           thinkingDepth: draft.thinkingDepth,
+          skills: draft.skills,
           goalMode: draft.goalMode,
           planMode: draft.planMode,
         }
@@ -161,6 +167,7 @@ export function createChatPageComposerDraftInteractions({
         virtualPasteReferences: item.virtualPasteReferences,
         isGuidance: true,
         thinkingDepth: item.thinkingDepth,
+        skills: item.skills,
         goalMode: item.goalMode,
         planMode: item.planMode,
       })
