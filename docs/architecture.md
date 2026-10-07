@@ -53,7 +53,7 @@ Skill 能力由自包含 TypeScript 声明生成合同，入口代码在受控 N
 
 模型通过 `velaros:skills` 按需查询开发规范和示例、校验包、管理安装库、加载本轮所选说明。Agent 写操作接入宿主确认，校验和安装来源遵循会话沙箱。
 
-Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 `exec({code})` 入口运行 ESM。默认预装 Execa、@vscode/ripgrep、globby、diff 与 yaml，直接使用标准 import。每个程序创建独立进程，execution 宿主统一管理审批、工作区权限、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
+Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 `exec({code})` 入口运行 ESM。默认预装 Execa、@vscode/ripgrep、globby、diff、yaml、ts-morph 与 prettier，直接使用标准 import。每个程序创建独立进程，execution 宿主统一管理审批、工作区权限、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
 
 权限设置中的沙箱决定 Node 程序及其子进程的实际操作系统范围；「每次询问」在启动整段程序前确认，等待期间执行时钟暂停。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
 
@@ -84,7 +84,7 @@ Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 
 
 `electron.vite.config.ts` 一处定义三路构建：主进程原生 ESM（`build/electron/main/index.mjs`）、preload CommonJS（`build/electron/preload/index.js`）、渲染进程（React + Tailwind v4 + CSS Modules）。打包与发布见 [release.md](./release.md)。
 
-标准 Node 由平台对应的 npm 二进制包锁定为 24.15.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。默认 npm 环境按 Script 的实际安装版本和生产依赖闭包复制到 `resources/node-runtime`，由宿主通过 `packageDirectory` 注入，让独立 Node 从普通文件系统加载依赖。相同资源目录携带固定版本 npm CLI，供 Skill 安装器使用；用户包与应用资源分别存储。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map，并生成文件哈希清单；发布门核对清单并实际运行五个包、ripgrep 二进制和 npm。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node、默认 npm 环境、Skill 安装与重开环境、卸载后拒绝旧调用和宿主发现链路。
+标准 Node 由平台对应的 npm 二进制包锁定为 24.15.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。默认 npm 环境按 Script 的实际安装版本和生产依赖闭包复制到 `resources/node-runtime`，由宿主通过 `packageDirectory` 注入，让独立 Node 从普通文件系统加载依赖。相同资源目录携带固定版本 npm CLI，供 Skill 安装器使用；用户包与应用资源分别存储。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map，并生成文件哈希清单；发布门核对清单并实际运行全部默认包、ripgrep 二进制和 npm，包含跨文件符号重命名、TypeScript 标准库诊断与 TSX 格式化。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node、默认 npm 环境、Skill 安装与重开环境、卸载后拒绝旧调用和宿主发现链路。
 
 ## 当前状态
 

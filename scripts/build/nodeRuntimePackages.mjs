@@ -139,11 +139,22 @@ export async function assertNodeRuntimePackages(directory, executable) {
     import {execa} from 'execa';import {rgPath} from '@vscode/ripgrep';
     import {globby} from 'globby';import {diffLines} from 'diff';
     import {parse} from 'yaml';import {createNode} from 'yaml/util';
+    import {Project} from 'ts-morph';import {format} from 'prettier';
+    import * as typescript from 'prettier/plugins/typescript';
+    import * as estree from 'prettier/plugins/estree';
     assert.equal(parse('answer: 42').answer,42);assert.equal(typeof createNode,'function');
     assert((await globby('package.json')).includes('package.json'));
     await assert.rejects(globby('{'.repeat(4000)+'a,b'+'}'.repeat(4000)),/maximum depth/);
     assert(diffLines('a','b').some(part=>part.added));
     assert.match((await execa(rgPath,['--version'])).stdout,/ripgrep/);
+    const project=new Project({useInMemoryFileSystem:true});
+    const source=project.createSourceFile('/math.ts','export function double(value:number){return value*2}');
+    const consumer=project.createSourceFile('/use.ts',"import {double} from './math';export const answer=double(21);");
+    source.getFunctionOrThrow('double').rename('twice');
+    assert.match(consumer.getFullText(),/answer=twice\\(21\\)/);
+    assert.equal(project.getPreEmitDiagnostics().length,0);
+    assert.equal(await format('const total:number=42;', {parser:'typescript',plugins:[typescript,estree],semi:false}),'const total: number = 42\\n');
+    assert.match(await format('export const View=()=> <p>hello</p>',{filepath:'View.tsx'}),/<p>hello<\\/p>/);
     console.log('NODE_DEFAULT_PACKAGES_VERIFIED');
   `,
     ],
