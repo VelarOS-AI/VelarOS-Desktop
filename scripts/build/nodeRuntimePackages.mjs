@@ -7,6 +7,7 @@ import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
 
 import { NodeDefaultPackages } from '@velaros-ai/script'
+import { builtinSkillDirectories, BuiltinSkillNames } from '@velaros-ai/velaros/skills'
 
 import { installedPackage } from './externalEsmArchive.mjs'
 
@@ -99,6 +100,24 @@ export async function prepareNodeRuntimePackages(repository, destination) {
   }
   for (const name of NodeDefaultPackages)
     versions[name] = await copy(name, script.root, destination)
+  const skills = {}
+  for (const source of builtinSkillDirectories()) {
+    const manifest = JSON.parse(await readFile(join(source, 'package.json'), 'utf8'))
+    const id = manifest.name.replace('@velaros-ai/skill-', '')
+    const target = join(destination, 'skills', id)
+    await cp(source, target, {
+      recursive: true,
+      dereference: true,
+      filter: (path) =>
+        !relative(source, path)
+          .split(/[\\/]/u)
+          .some((part) => ['node_modules', '.git'].includes(part)),
+    })
+    const packages = {}
+    for (const name of manifest.agentSkill.packages ?? [])
+      packages[name] = await copy(name, source, target)
+    skills[id] = { name: manifest.name, version: manifest.version, packages }
+  }
   const installers = { npm: await copy('npm', repository, destination) }
   await normalizePackageFiles(destination)
   await writeFile(
@@ -116,7 +135,11 @@ export async function prepareNodeRuntimePackages(repository, destination) {
   )
   await writeFile(
     join(destination, 'manifest.json'),
-    JSON.stringify({ packages: versions, installers, files: await inventory(destination) }, null, 2)
+    JSON.stringify(
+      { packages: versions, skills, installers, files: await inventory(destination) },
+      null,
+      2
+    )
   )
 }
 
@@ -139,22 +162,11 @@ export async function assertNodeRuntimePackages(directory, executable) {
     import {execa} from 'execa';import {rgPath} from '@vscode/ripgrep';
     import {globby} from 'globby';import {diffLines} from 'diff';
     import {parse} from 'yaml';import {createNode} from 'yaml/util';
-    import {Project} from 'ts-morph';import {format} from 'prettier';
-    import * as typescript from 'prettier/plugins/typescript';
-    import * as estree from 'prettier/plugins/estree';
     assert.equal(parse('answer: 42').answer,42);assert.equal(typeof createNode,'function');
     assert((await globby('package.json')).includes('package.json'));
     await assert.rejects(globby('{'.repeat(4000)+'a,b'+'}'.repeat(4000)),/maximum depth/);
     assert(diffLines('a','b').some(part=>part.added));
     assert.match((await execa(rgPath,['--version'])).stdout,/ripgrep/);
-    const project=new Project({useInMemoryFileSystem:true});
-    const source=project.createSourceFile('/math.ts','export function double(value:number){return value*2}');
-    const consumer=project.createSourceFile('/use.ts',"import {double} from './math';export const answer=double(21);");
-    source.getFunctionOrThrow('double').rename('twice');
-    assert.match(consumer.getFullText(),/answer=twice\\(21\\)/);
-    assert.equal(project.getPreEmitDiagnostics().length,0);
-    assert.equal(await format('const total:number=42;', {parser:'typescript',plugins:[typescript,estree],semi:false}),'const total: number = 42\\n');
-    assert.match(await format('export const View=()=> <p>hello</p>',{filepath:'View.tsx'}),/<p>hello<\\/p>/);
     console.log('NODE_DEFAULT_PACKAGES_VERIFIED');
   `,
     ],
@@ -166,6 +178,45 @@ export async function assertNodeRuntimePackages(directory, executable) {
     }
   )
   assert.match(stdout, /NODE_DEFAULT_PACKAGES_VERIFIED/u)
+  for (const [id, name] of Object.entries(BuiltinSkillNames))
+    assert.equal(manifest.skills[id]?.name, name, `内置 Skill 身份不匹配：${id}`)
+  const skill = await promisify(execFile)(
+    executable,
+    [
+      '--input-type=module',
+      '-e',
+      `
+    import assert from 'node:assert/strict';
+    import {Project} from 'ts-morph';import {format} from 'prettier';
+    import * as typescript from 'prettier/plugins/typescript';
+    import * as estree from 'prettier/plugins/estree';
+    const project=new Project({useInMemoryFileSystem:true});
+    const source=project.createSourceFile('/math.ts','export function double(value:number){return value*2}');
+    const consumer=project.createSourceFile('/use.ts',"import {double} from './math';export const answer=double(21);");
+    source.getFunctionOrThrow('double').rename('twice');
+    assert.match(consumer.getFullText(),/answer=twice\\(21\\)/);
+    assert.equal(project.getPreEmitDiagnostics().length,0);
+    assert.equal(await format('const total:number=42;', {parser:'typescript',plugins:[typescript,estree],semi:false}),'const total: number = 42\\n');
+    assert.match(await format('export const View=()=> <p>hello</p>',{filepath:'View.tsx'}),/<p>hello<\\/p>/);
+
+    import {modify,applyEdits} from 'jsonc-parser';
+    import {parse as parseCode,Lang} from '@ast-grep/napi';
+    import {test} from '@playwright/test';
+    const config='{// keep\\n"value":1}';
+    assert.match(applyEdits(config,modify(config,['value'],2,{})),/keep/);
+    assert.equal(parseCode(Lang.TypeScript,'call(42)').root().findAll('call($A)').length,1);
+    assert.equal(typeof test,'function');
+    console.log('JSTS_SKILL_VERIFIED');
+  `,
+    ],
+    {
+      cwd: join(directory, 'skills', 'jsts'),
+      env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '', PATH: '' },
+      timeout: 15000,
+      maxBuffer: 64000,
+    }
+  )
+  assert.match(skill.stdout, /JSTS_SKILL_VERIFIED/u)
   assert.deepEqual(Object.keys(manifest.installers), ['npm'])
   const npm = await promisify(execFile)(
     executable,

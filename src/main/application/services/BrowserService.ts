@@ -36,7 +36,6 @@ import {
   type BrowserUserScriptMutationResult,
   type BrowserViewportOptions,
   type BrowserViewportResult,
-  ExternalBrowserUnavailableReason,
 } from '@velaros-ai/velaros/browser/contracts'
 import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
 
@@ -47,7 +46,6 @@ import {
   BrowserWorkspaceLimits,
   clampBrowserWorkspaceLimit,
   describeBrowserPage,
-  ExternalBrowserUnavailableGuidance,
   isListedBrowserArtifact,
 } from '../../domain/rules/BrowserRules'
 import type {
@@ -111,9 +109,9 @@ type PageCaptureFreezeListener = (event: DesktopBrowserPageCaptureFreezeEvent) =
  * 浏览器运行时一个进程一份，按会话管页面（会话 id 就是聊天会话 id）。每个会话都有浏览器，按工作区分两种：
  * - 浏览器工作区用内置浏览器：界面的 webview 与模型的操作落在同一个运行时会话上。站点就是会话的工作区，
  *   页面自己导航、模型进出站点、界面进出站点都经这里改站点上下文，改完通知界面；界面打开会话时按持久化的地址重新进站。
- * - 别的工作区用外部浏览器：模型进站时接上用户开着、允许了远程调试的 Chrome，另开一个标签页；不另外拉起 Chrome，
- *   接不上就请模型把要网页的活交给同一个对话里的浏览器工作区会话。站点只给模型用，不通知界面、不算会话的工作区；
- *   用户把 Chrome 关了，下一次操作在原来的站点上重开。
+ * - 日常和项目工作区用外部浏览器：模型进站时优先连接可用的 Chrome，需要时以独立配置启动，
+ *   每个会话使用自己的标签页。站点供当前会话使用，工作区仍保留原来的身份与绑定；
+ *   浏览器或标签页关闭后，下一次操作在原来的站点上重开。
  * 站点上下文只在内存里。
  */
 export interface BrowserServiceApi {
@@ -543,8 +541,8 @@ export class BrowserService implements BrowserServiceApi {
   }
 
   /**
-   * 外部浏览器进站：标签页还开着就在里面跳过去；没开过或被用户关掉了，就接上用户开着的 Chrome 另开一个标签页。
-   * 不另外拉起 Chrome：接不上就告诉模型把要网页的活交给同一个对话里的浏览器工作区会话。
+   * 外部浏览器进站：复用当前会话的标签页；首次使用或页面关闭后，由 Platform 优先连接现有浏览器，
+   * 需要时以独立配置启动浏览器，再为当前会话打开标签页。
    */
   private async openExternalPage(
     sessionId: string,
@@ -555,22 +553,12 @@ export class BrowserService implements BrowserServiceApi {
       await this.runtime.openPage(sessionId, site, signal)
       return
     }
-    try {
-      await this.runtime.launchExternalBrowserPage(
-        sessionId,
-        site,
-        { url: site.url, spawnIfNoneRunning: false },
-        signal
-      )
-    } catch (error) {
-      if (AppError.from(error).context?.reason !== ExternalBrowserUnavailableReason) throw error
-      throw userFacingError(
-        'UNAVAILABLE',
-        ExternalBrowserUnavailableGuidance,
-        { key: 'errors.browserWorkspace.externalBrowserUnavailable' },
-        { cause: error, context: { reason: ExternalBrowserUnavailableReason } }
-      )
-    }
+    await this.runtime.launchExternalBrowserPage(
+      sessionId,
+      site,
+      { url: site.url, spawnIfNoneRunning: true },
+      signal
+    )
   }
 
   /**

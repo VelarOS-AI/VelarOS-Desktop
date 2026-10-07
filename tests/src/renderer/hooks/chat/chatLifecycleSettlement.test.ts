@@ -20,7 +20,10 @@ import {
   beginChatStop,
   settleChatStop,
 } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStopSettlement.pure'
-import { applyStreamStateToSession } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
+import {
+  applyStreamEndToSession,
+  applyStreamStateToSession,
+} from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
 import { projectProductConversationMessageForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
 function message(id: string, role: 'assistant' | 'user' = 'user'): ChatMessage {
@@ -35,6 +38,50 @@ function running() {
     runtime: { ...session.runtime, status: 'running' as const, activeTurn: 1, lastRunStartedAt: 1 },
   }
 }
+
+void test('transport EOF without a terminal result fails visibly and never proves completion', () => {
+  const closed = applyStreamEndToSession(running(), 'The stream ended before a result arrived.')
+  assert.equal(closed.runtime.status, 'failed')
+  assert.equal(closed.isStreaming, false)
+  assert.equal(closed.runtime.lastError, 'The stream ended before a result arrived.')
+  assert.equal(closed.messageRunMarkers.at(-1)?.status, 'failed')
+})
+
+void test('transport EOF preserves explicit terminal results and pending interactions', () => {
+  for (const payload of [
+    { kind: 'done' },
+    { kind: 'error', message: 'provider failure' },
+    { kind: 'aborted', message: 'stopped' },
+  ] as const) {
+    const terminal = applyStreamStateToSession(running(), payload).session
+    const closed = applyStreamEndToSession(terminal, 'unexpected end')
+    assert.equal(closed.runtime.status, terminal.runtime.status)
+    assert.deepEqual(closed.messageRunMarkers, terminal.messageRunMarkers)
+    assert.equal(closed.runtime.lastError, terminal.runtime.lastError)
+  }
+  const active = running()
+  const waiting = {
+    ...active,
+    runtime: {
+      ...active.runtime,
+      status: 'awaiting-input' as const,
+      awaitingInputExecutionId: 'ask',
+      awaitingInputQuestion: 'Choose a target',
+    },
+  }
+  const closed = applyStreamEndToSession(waiting, 'unexpected end')
+  assert.equal(closed.runtime.status, 'awaiting-input')
+  assert.equal(closed.runtime.awaitingInputExecutionId, 'ask')
+  assert.equal(closed.runtime.awaitingInputQuestion, 'Choose a target')
+  assert.equal(closed.runtime.lastRunFinishedAt, waiting.runtime.lastRunFinishedAt)
+})
+
+void test('EOF while stopping retains the cancellation barrier and cannot create success', () => {
+  const closed = applyStreamEndToSession(beginChatStop(running()), 'unexpected end')
+  assert.equal(closed.runtime.status, 'stopping')
+  assert.equal(settleChatStop(closed, { aborted: false }, 'stopped').runtime.status, 'failed')
+  assert.equal(settleChatStop(closed, { aborted: true }, 'stopped').runtime.status, 'aborted')
+})
 
 void test('a terminal frame during stop cannot release busy state before the cancellation receipt', () => {
   const stopping = beginChatStop(running())

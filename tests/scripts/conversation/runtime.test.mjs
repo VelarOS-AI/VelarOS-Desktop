@@ -20,7 +20,13 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 
 import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
-import { createSkillRegistry } from '@velaros-ai/velaros/skills'
+import { nodeRuntimePackages } from '@velaros-ai/script'
+import {
+  builtinSkillDirectories,
+  BuiltinSkillNames,
+  createSkillRegistry,
+  skillComposition,
+} from '@velaros-ai/velaros/skills'
 
 const root = resolve(import.meta.dirname, '../../..')
 await mkdir(join(root, '.velaros/workspace'), { recursive: true })
@@ -211,11 +217,23 @@ async function fixture(t, generate, overrides = {}) {
     },
   }
   const shells = createShellHostRegistry()
+  const store = join(directory, 'skills')
+  await mkdir(store)
+  const skills = createSkillRegistry({
+    directory: store,
+    nodeVersion: process.versions.node,
+    builtins: builtinSkillDirectories(),
+    packages: nodeRuntimePackages.defaults(),
+    lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
+    installer: { install: async () => assert.fail('unexpected installation') },
+  })
   const options = {
+    skills,
     nodeExecutable: resolveStandardNodeExecutable(),
     shells,
     dataDir: join(directory, 'state'),
     workspace: () => workspace,
+    shellRoot: () => directory,
     configure: async () => {
       configurations++
       return { model, sandbox: true, confirmationMode: 'standard-open' }
@@ -1066,6 +1084,164 @@ test('a browser session drives its page through velaros:browser and sees the pag
     JSON.parse(f.frames.at(-1).materials[0].text).partitions.runtime.environment.browser,
     undefined
   )
+})
+
+test('browser Skill operates browser, devtools and CDP in every workspace', async (t) => {
+  for (const space of ['system', 'project', 'browser']) {
+    await t.test(space, async (t) => {
+      const url = `https://example.com/${space}`
+      const hostCalls = []
+      let site = null
+      const port = {
+        isActive: () => !!site,
+        getContext: () => site,
+        enterSite: async (url) => {
+          hostCalls.push(['open', url])
+          site = { url, workspaceRoot: `/sites/${space}` }
+          return site
+        },
+        getPageState: async () => ({
+          url: site?.url ?? '',
+          title: space,
+          loadState: 'loaded',
+          viewport: null,
+          lastNavigationError: null,
+        }),
+        listPageTargets: async () => ({ targets: [] }),
+        listPendingEvents: async () => ({ pending: [] }),
+        setPageZoom: async (options) => {
+          hostCalls.push(['zoom', options.zoomFactor])
+          return {
+            url: site.url,
+            zoomFactor: options.zoomFactor,
+            previousZoomFactor: 1,
+            capturedAt: 1,
+          }
+        },
+        sendProtocolCommand: async (command) => {
+          hostCalls.push(['cdp', command.method])
+          return { result: { type: 'string', value: space } }
+        },
+      }
+      const f = await fixture(
+        t,
+        async function* (input, _signal, call) {
+          yield {
+            type: 'text',
+            text:
+              call === 1
+                ? execute(
+                    input,
+                    `import assert from 'node:assert/strict';
+                    import {open,state} from 'velaros:browser';
+                    import {zoom} from 'velaros:devtools';
+                    import {send} from 'velaros:cdp';
+                    await open({url:${JSON.stringify(url)}});
+                    assert.equal((await state()).page.url,${JSON.stringify(url)});
+                    assert.equal((await zoom({action:'set',zoomFactor:1.25})).zoomFactor,1.25);
+                    const protocol=await send({method:'Runtime.evaluate',params:{expression:'document.title'}});
+                    assert.equal(protocol.result.value,${JSON.stringify(space)});
+                    console.log('BROWSER-SKILL-VERIFIED');`
+                  )
+                : done(input),
+          }
+          yield { type: 'finish', reason: 'stop' }
+        },
+        {
+          browser: () => ({
+            mode: space === 'browser' ? 'embedded' : 'external',
+            port: () => port,
+            environment: () => (site ? { browser: site.url } : {}),
+          }),
+        }
+      )
+      const selected =
+        space === 'browser'
+          ? []
+          : skillComposition.select(await f.options.skills.list(), [], [BuiltinSkillNames.browser])
+      const run = f.runtime.resolve('session').submit(
+        {},
+        {
+          ...request(space === 'system' ? undefined : f.workspace, '打开网页并调试'),
+          space,
+          skills: selected,
+        }
+      )
+      await run.accepted
+      await run.completed
+      assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+      assert.equal(f.frames.length, 2)
+      assert.deepEqual(hostCalls, [
+        ['open', url],
+        ['zoom', 1.25],
+        ['cdp', 'Runtime.evaluate'],
+      ])
+      const environment = JSON.parse(f.frames[1].materials[0].text).partitions.runtime.environment
+      assert.equal(environment.browser, url)
+      assert.equal(environment.workspace, `${space}; workspace-write sandbox`)
+      const calls = f.events
+        .filter((event) => event.kind === 'conversation-script')
+        .flatMap((event) => event.payload.calls)
+      for (const moduleId of ['velaros:browser', 'velaros:devtools', 'velaros:cdp'])
+        assert(
+          calls.some((call) => call.moduleId === moduleId && call.status === 'succeeded'),
+          moduleId
+        )
+      assert.match(JSON.stringify(f.frames[1]), /BROWSER-SKILL-VERIFIED/u)
+    })
+  }
+})
+
+test('Desktop provides image input in system, project and browser workspaces', async (t) => {
+  const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+9sAAAAASUVORK5CYII='
+  for (const { space, boundDirectory } of [
+    { space: 'system', boundDirectory: false },
+    { space: 'project', boundDirectory: true },
+    { space: 'browser', boundDirectory: false },
+    { space: 'browser', boundDirectory: true },
+  ]) {
+    await t.test(`${space}, bound directory: ${boundDirectory}`, async (t) => {
+      const f = await fixture(
+        t,
+        async function* (input, _signal, call) {
+          if (call === 1)
+            yield {
+              type: 'text',
+              text: execute(
+                input,
+                "import {view} from 'velaros:images';await view({files:[{path:'tiny.png'}]});"
+              ),
+            }
+          else {
+            assert.equal(input.images.length, 1)
+            assert.equal(input.images[0].data, png)
+            yield { type: 'text', text: done(input) }
+          }
+          yield { type: 'finish', reason: 'stop' }
+        },
+        {
+          browser: () =>
+            space === 'browser'
+              ? { mode: 'embedded', port: () => ({}), environment: () => ({}) }
+              : undefined,
+        }
+      )
+      const cwd = boundDirectory ? f.workspace : join(f.workspace, '..')
+      await writeFile(join(cwd, 'tiny.png'), Buffer.from(png, 'base64'))
+      const run = f.runtime.resolve('session').submit(
+        {},
+        {
+          ...request(boundDirectory ? f.workspace : undefined, '查看图片'),
+          space,
+        }
+      )
+      await run.accepted
+      await run.completed
+      assert.equal(f.frames.length, 2)
+      assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+    })
+  }
 })
 
 test('every session can import velaros:web and velaros:sessions, and their calls reach the host ports', async (t) => {
@@ -2299,6 +2475,8 @@ test(
     const skills = createSkillRegistry({
       directory: store,
       nodeVersion: process.versions.node,
+      builtins: builtinSkillDirectories(),
+      packages: nodeRuntimePackages.defaults(),
       lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
       installer: {
         install: async () =>
@@ -2314,10 +2492,10 @@ test(
 
       const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
       const management=await import('velaros:skills');
-      if(!catalog.skills.length) {
+      if(!catalog.skills.some(item=>item.name==='conversation-proof')) {
         let imported=false;try {await import('conversation-proof');imported=true}catch {}
         let loaded=false;try {await management.load({name:'conversation-proof'});loaded=true}catch(error){if(error.code!=='UNAVAILABLE')throw error}
-        await writeFile('skill-proof.json',JSON.stringify({imported,loaded,selected:catalog.skills}));
+        await writeFile('skill-proof.json',JSON.stringify({imported,loaded,selected:catalog.skills.filter(item=>item.name==='conversation-proof')}));
       } else {
       const {value}=await import('conversation-proof');
       const loaded=await management.load({name:'conversation-proof'});

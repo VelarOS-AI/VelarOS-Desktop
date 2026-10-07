@@ -7,7 +7,7 @@ import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqlit
 import { createOperationRuntime } from '@velaros-ai/kernel'
 import { createKernelScriptSession, createNodeCodeRunner, nodeRuntimePackages } from '@velaros-ai/script'
 import { createLocalShellHost } from '@velaros-ai/velaros/execution/local'
-import { createNpmSkillInstaller, createSkillRegistry, skillCapabilityModules } from '@velaros-ai/velaros/skills'
+import { builtinSkillDirectories, BuiltinSkillNames, createNpmSkillInstaller, createSkillRegistry, skillCapabilityModules,skillComposition } from '@velaros-ai/velaros/skills'
 
 import { resolveStandardNodeExecutable, resolveStandardNodeVersion, resolveStandardNpmCli } from './standard-node.mjs'
 
@@ -29,7 +29,7 @@ export async function verifyPackagedSkills(execute) {
   await writeFile(join(source, 'provider.mjs'), 'export async function identity() {return {pid:process.pid,node:process.version}}')
   await writeFile(join(source, 'provider.d.ts'), '/** @OperationEffect none */\nexport function identity(): Promise<{pid:number;node:string}>;')
   const host = createLocalShellHost({ cwd: root, processConfinement: { mode: 'workspace-write', workspaceRoot: root } })
-  const create = () => createSkillRegistry({ directory: store, nodeVersion: resolveStandardNodeVersion(), packages: nodeRuntimePackages.defaults(runtimeRoot),
+  const create = () => createSkillRegistry({ directory: store, nodeVersion: resolveStandardNodeVersion(), packages: nodeRuntimePackages.defaults(runtimeRoot), builtins: builtinSkillDirectories(join(runtimeRoot, 'skills')),
     lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'), { timeout: 0 })),
     installer: createNpmSkillInstaller({ executable: resolveStandardNodeExecutable(), npmCli: resolveStandardNpmCli(runtimeRoot), cacheDirectory: join(store, 'npm-cache'), host }) })
   let lease; let kernel
@@ -39,8 +39,8 @@ export async function verifyPackagedSkills(execute) {
     assert.ok(JSON.parse(await readFile(join(installed.directory, 'package-lock.json'), 'utf8')).lockfileVersion)
     // 冷启动重读持久索引。
     const reopened = create()
-    assert.equal((await reopened.list()).length, 1)
-    lease = await reopened.acquire([{name:installed.manifest.name,generation:installed.generation,grants:['skill:packaged-proof']}])
+    assert.equal((await reopened.list()).length, 4)
+    lease = await reopened.acquire(skillComposition.select(await reopened.list(), [{name:installed.manifest.name,generation:installed.generation,grants:['skill:packaged-proof']}], [BuiltinSkillNames.jsts]))
     const node = { cwd: root, directory: join(root, 'skill-runs'), packageDirectory: runtimeRoot, runtime: lease.environment, execute }
     const modules = await skillCapabilityModules.create({ registry: reopened, lease, node })
     const records = new Map()
@@ -52,6 +52,9 @@ export async function verifyPackagedSkills(execute) {
     } })
     const run = id => createKernelScriptSession({ runtime: kernel, runner: createNodeCodeRunner(node), sessionId: 'packaged', executionId: id,
       allowedModules: ['skill:packaged-proof'] }).run({source: `
+        import {Project} from 'ts-morph'; import {format} from 'prettier';
+        if(new Project({useInMemoryFileSystem:true}).getSourceFiles().length !== 0) throw Error('jsts runtime failed');
+        if(!(await format('let n=1',{parser:'typescript'})).includes('let n = 1')) throw Error('jsts formatting failed');
         import value from 'installed-proof'; import {identity} from 'skill:packaged-proof';
         import {readFile} from 'node:fs/promises'; import {join} from 'node:path';
         const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));

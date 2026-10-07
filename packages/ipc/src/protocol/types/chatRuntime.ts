@@ -14,6 +14,8 @@ type ChatContextUsageAccountingConfidence = 'high' | 'medium' | 'low'
 
 export interface StreamUsageTelemetryPayload {
   kind: 'usage-telemetry'
+  /** 单次模型请求身份；恢复或补齐用量沿用同一身份。旧日志可缺省。 */
+  requestId?: string
   turn: Nullable<number>
   provider?: LooseOptional<string>
   model: string

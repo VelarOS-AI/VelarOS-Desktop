@@ -32,7 +32,7 @@ export type { UseChatStreamingOptions, UseChatStreamingReturn } from './useChatS
 export function useChatStreaming({ locale }: UseChatStreamingOptions): UseChatStreamingReturn {
   const registry = useChatStreamingSessionRegistry()
 
-  const finalize = useChatStreamingFinalize({ registry })
+  const finalize = useChatStreamingFinalize({ registry, locale })
 
   const applicators = useChatStreamingEventApplicators({
     locale,

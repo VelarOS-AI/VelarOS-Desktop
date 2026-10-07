@@ -11,7 +11,10 @@ export function resolveSkillSelection(
     .map((skill) => ({
       name: skill.manifest.name,
       generation: skill.generation,
-      grants: skill.manifest.contribution.capabilities.map((item) => item.module),
+      grants: [
+        ...skill.manifest.contribution.capabilities.map((item) => item.module),
+        ...(skill.manifest.contribution.hostCapabilities ?? []),
+      ],
     }))
   return [
     ...chosen,

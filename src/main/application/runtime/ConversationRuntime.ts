@@ -904,6 +904,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         sink.handleExecutionState(
           usageTelemetryFromProvider(event, {
             turn: run.presentation?.turn ?? 0,
+            requestId: run.presentation?.turnId
+              ? `${event.runId}:${run.presentation.turnId}`
+              : undefined,
             provider: run.provider,
             model: run.modelId ?? '',
             timestamp: Date.now(),

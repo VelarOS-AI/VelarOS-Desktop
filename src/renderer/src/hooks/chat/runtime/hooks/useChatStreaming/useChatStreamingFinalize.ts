@@ -1,8 +1,11 @@
+import type { AppLocale } from '@velaros/ipc/protocol'
+
 import { useMemoizedFn } from '@/hooks/ahooks'
 import {
   chatStreamingStore,
   updateChatStreamScopeSession,
 } from '@/hooks/chat/runtime/models/chatStreamingStore'
+import { translateMessage } from '@/i18n'
 
 import {
   applyStreamEndToSession,
@@ -25,8 +28,10 @@ export interface ChatStreamingFinalizeApi {
  */
 export function useChatStreamingFinalize({
   registry,
+  locale,
 }: {
   registry: ChatStreamingSessionRegistry
+  locale: AppLocale
 }): ChatStreamingFinalizeApi {
   const { markSessionStreaming, clearPendingStreamState } = registry
 
@@ -57,7 +62,9 @@ export function useChatStreamingFinalize({
 
     if (pending.pendingStreamEnd) {
       pending.pendingStreamEnd = false
-      updateChatStreamScopeSession(streamScopeId, applyStreamEndToSession)
+      updateChatStreamScopeSession(streamScopeId, (session) =>
+        applyStreamEndToSession(session, translateMessage(locale, 'chat.streamEndedWithoutResult'))
+      )
       markSessionStreaming(streamScopeId, false)
       clearPendingStreamState(streamScopeId)
     }

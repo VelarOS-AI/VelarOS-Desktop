@@ -13,7 +13,10 @@ import { isPresent, toNullable } from '@velaros-ai/core'
 
 import type { ChatSession, ChatTraceEvent } from '@/hooks/chat'
 
-import { markRunningToolCallsFinishedOnInterrupt } from './chatStreamFailureState'
+import {
+  applyStreamErrorToSession,
+  markRunningToolCallsFinishedOnInterrupt,
+} from './chatStreamFailureState'
 import {
   appendSessionTrace,
   type ChatStreamSessionUpdateResult,
@@ -65,12 +68,20 @@ export function applyUsageTelemetryState(
   session: ChatSession,
   payload: StreamUsageTelemetryPayload
 ): ChatStreamSessionUpdateResult {
-  const nextTelemetry = [
-    ...session.runtime.usageTelemetry.filter(
-      (entry) => !(entry.turn === payload.turn && entry.timestamp === payload.timestamp)
-    ),
-    payload,
-  ].slice(-200)
+  const telemetry = session.runtime.usageTelemetry
+  const index = telemetry.findIndex((entry) =>
+    payload.requestId
+      ? entry.requestId === payload.requestId
+      : !entry.requestId &&
+        entry.turn === payload.turn &&
+        entry.timestamp === payload.timestamp &&
+        entry.model === payload.model &&
+        entry.provider === payload.provider
+  )
+  // 用量参与持久化统计，不能按 UI 预览条数截断；重放按请求身份替换而非重复收费。
+  const nextTelemetry = [...telemetry]
+  if (index < 0) nextTelemetry.push(payload)
+  else nextTelemetry[index] = { ...payload, timestamp: telemetry[index].timestamp }
 
   return {
     session: createRuntimeUpdatedSession(session, {
@@ -226,14 +237,14 @@ export function applyDoneState(
   }
 }
 
-export function applyStreamEndToSession(session: ChatSession): ChatSession {
-  const finishedAt = Date.now()
-  const stoppedSession = createStoppedSession(session, {
-    activeTurn: null,
-    status: getCompletedRuntimeStatus(session),
-    teamPhase: session.runtime.status === 'running' ? 'completed' : null,
-    lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? finishedAt,
-  })
+export function applyStreamEndToSession(
+  session: ChatSession,
+  interruptionMessage: string
+): ChatSession {
+  // 传输关闭本身不证明运行完成；取消回执仍由 stopping 屏障处理。
+  if (session.runtime.status === 'running' || session.runtime.status === 'stopping')
+    return applyStreamErrorToSession(session, interruptionMessage)
 
-  return stoppedSession
+  // 已有终态或等待交互是权威状态，关闭传输不能清掉仍可回答的卡片。
+  return { ...session, isStreaming: false }
 }

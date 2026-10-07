@@ -133,6 +133,8 @@ async function assertSafeFileTree(root, label, options = {}) {
     if (!(
       options.declarationRoot &&
       path.startsWith(`${options.declarationRoot}${sep}`) &&
+      (basename(options.declarationRoot) === 'node_modules' ||
+        relative(options.declarationRoot, path).split(sep).includes('node_modules')) &&
       /\.d\.[cm]?ts$/iu.test(path)
     ))
       failIfForbiddenSource(relativePath, label)
@@ -513,7 +515,7 @@ async function afterPack(context) {
   await assertNodeRuntimePackages(join(resourcesDirectory, 'node-runtime'), standardNode)
 
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
-    declarationRoot: join(resourcesDirectory, 'node-runtime', 'node_modules'),
+    declarationRoot: join(resourcesDirectory, 'node-runtime'),
     ignore: (path) =>
       path === archivePath || path === unpackedRoot || path.startsWith(`${unpackedRoot}/`),
   })

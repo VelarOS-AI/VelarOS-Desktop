@@ -17,12 +17,12 @@ test('standalone default npm resources run without workspace dependencies and re
   await prepareNodeRuntimePackages(resolve(import.meta.dirname, '../../..'), directory)
   assert((await assertNodeRuntimePackages(directory, process.execPath)) > 0)
   await assertSafeFileTree(directory, 'default npm resources', {
-    declarationRoot: join(directory, 'node_modules'),
+    declarationRoot: directory,
   })
   assert.match(await readFile(join(directory, 'node_modules/execa/readme.md'), 'utf8'), /execa/iu)
   assert.match(await readFile(join(directory, 'node_modules/execa/index.d.ts'), 'utf8'), /execa/u)
   for (const name of ['ts-morph', 'prettier']) {
-    const root = join(directory, 'node_modules', name)
+    const root = join(directory, 'skills', 'jsts', 'node_modules', name)
     const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
     const declaration = manifest.exports?.['.']?.types ?? manifest.types ?? manifest.typings
     assert((await readFile(join(root, declaration), 'utf8')).trim())

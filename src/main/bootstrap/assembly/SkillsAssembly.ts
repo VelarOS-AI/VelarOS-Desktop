@@ -6,6 +6,7 @@ import { app } from 'electron'
 import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
 import { nodeRuntimePackages } from '@velaros-ai/script'
 import {
+  builtinSkillDirectories,
   createNpmSkillInstaller,
   createSkillRegistry,
   type SkillRegistryApi,
@@ -27,6 +28,9 @@ export function assembleSkills(shells: ShellHostRegistryApi): SkillRegistryApi {
   return createSkillRegistry({
     directory,
     nodeVersion: resolveStandardNodeVersion(),
+    builtins: builtinSkillDirectories(
+      runtimeDirectory ? join(runtimeDirectory, 'skills') : undefined
+    ),
     packages: nodeRuntimePackages.defaults(runtimeDirectory),
     lock: createExclusiveSqliteLock(
       () => new BetterSqlite3(join(directory, 'lock.sqlite'), { timeout: 0 })

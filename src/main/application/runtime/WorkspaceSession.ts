@@ -7,13 +7,13 @@ import {
   isPlainObject,
   isTrue,
   stringifyPretty,
-  toNullable,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { currentPlatform } from '@velaros-ai/core/platform'
 import type {
   ApprovalDecision,
   OperationContext,
+  OperationModuleDefinition,
   ToolConfirmationDecisionOptions,
 } from '@velaros-ai/kernel'
 import type { CodeRunnerApi } from '@velaros-ai/script'
@@ -43,7 +43,7 @@ import { VelarOfficeModule } from '@velaros-ai/velaros/office/contracts'
 import { sessionsOperations } from '@velaros-ai/velaros/sessions'
 import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
 import {
-  skillCapabilityModules,
+  skillComposition,
   type SkillEnvironmentLease,
   type SkillRegistryApi,
   type SkillsOperationContext,
@@ -53,6 +53,7 @@ import { VelarSkillsModule } from '@velaros-ai/velaros/skills/contracts'
 import { webOperations } from '@velaros-ai/velaros/web'
 import { VelarWebModule } from '@velaros-ai/velaros/web/contracts'
 
+import { spaceRegistry } from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type {
   ConversationControlOptions,
   ConversationWorkspaceHandle,
@@ -99,7 +100,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
    * 只在公开 ESM 入口装配当前 Platform，保留隔离执行器与模板的包内路径。
    * 命令借用应用共用的宿主：这一轮起的后台任务在运行结束后接着跑，关闭时不释放宿主。
    * 标准 Node 程序在会话工作目录运行；事务性项目能力仅在项目空间装配。
-   * 每个会话都挂浏览器、开发者工具与 CDP 三件能力：浏览器会话操作的是界面上这个会话的受控页面，
+   * 选择 browser Skill 时挂浏览器、开发者工具与 CDP：浏览器会话操作的是界面上这个会话的受控页面，
    * 别的会话操作外部浏览器里它自己的标签页。
    */
   public async open(options: ConversationWorkspaceOptions): Promise<ConversationWorkspaceHandle> {
@@ -141,7 +142,19 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         )
     }
     try {
-      skills = toNullable(await this.skills?.acquire(options.skills ?? []))
+      const descriptor = spaceRegistry.resolve(space)
+      const defaults = descriptor?.defaultSkills ?? []
+      const projectEnabled = descriptor?.binding === 'root'
+      skills = this.skills
+        ? await this.skills.acquire(
+            skillComposition.select(await this.skills.list(), options.skills ?? [], defaults)
+          )
+        : null
+      const grants = skills?.skills.flatMap((skill) => skill.grants) ?? []
+      const browserEnabled = ['velaros:browser', 'velaros:devtools', 'velaros:cdp'].some((module) =>
+        grants.includes(module)
+      )
+      const hostModules: Record<string, OperationModuleDefinition> = {}
       if (skills && this.skills)
         skillOwner = new SkillEnvironmentOwner(skills, this.skills, this.shells, options.sessionId)
       let node: VelarosRuntimeOptions['node']
@@ -166,10 +179,6 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             },
             output: (output) => options.showCommandOutput(output),
           })
-        if (node && skills && this.skills)
-          modules.push(
-            ...(await skillCapabilityModules.create({ registry: this.skills, lease: skills, node }))
-          )
         if (skills && this.skills)
           modules.push(
             createCapabilityModule({
@@ -191,7 +200,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
               }),
             })
           )
-        // 系统会话里的 Office 与图片端口：`~` 展开到家目录，相对路径相对系统工作区。
+        // 本机路径里的 `~` 展开到家目录，相对路径相对当前会话工作目录。
         const resolveSystemPath = (path: string) =>
           resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
         // 办公文档（Word、PPT、Excel、PDF、转 Markdown）：LibreOffice、LaTeX、MarkItDown 经同一个宿主按原生 argv 跑。
@@ -225,7 +234,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         )
         // 看图通过按需能力交付真实图像；普通文件操作在 Node 环境执行。
         // 项目文件操作由 velaros:project 提供，看图由 Platform 在同一个项目内核上挂 velaros:images。
-        if (!root) {
+        if (!projectEnabled) {
           const images = createLocalImagePort({ resolvePath: resolveSystemPath })
           modules.push(
             createCapabilityModule({
@@ -263,7 +272,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             context: (call) => ({ abortSignal: call.signal, sessions }),
           })
         )
-      if (browser) {
+      if (browser && browserEnabled) {
         // 登录墙门控一轮一份：同一个站点这一轮最多问一次，问过之后批准还是拒绝都不再拦。
         const gate = createBrowserLoginGate({
           requestLoginCompletion: ({ message }) =>
@@ -275,7 +284,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           attachImage: (image) => call.attach({ type: 'image-data', ...image }),
         })
         const instanceId = options.sessionId
-        modules.push(
+        const browserModules = [
           createCapabilityModule({
             surface: VelarBrowserModule,
             implementation: browserOperations,
@@ -293,13 +302,14 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             implementation: cdpOperations,
             instanceId,
             context: mount,
-          })
-        )
+          }),
+        ]
+        for (const module of browserModules) hostModules[module.binding.moduleId] = module
       }
       const hostEnvironment = options.environment
       const environment = (): Readonly<Record<string, string>> => {
         const entries: Record<string, string> = { ...hostEnvironment?.() }
-        if (browser) Object.assign(entries, browser.environment())
+        if (browser && browserEnabled) Object.assign(entries, browser.environment())
         const cwd = root ?? shellRoot
         if (cwd) {
           entries.cwd = cwd
@@ -313,8 +323,10 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         node,
         residentModules: node ? [] : residentModules(space),
         workspace: root,
-        // 项目能力只在项目空间启用；问代码与看图共用同一个项目内核。
-        project: space === 'project' ? { code: true, images: true } : false,
+        // 宿主按项目根直接绑定事务、代码查询与看图；语言扩展由所选 Skill 提供。
+        project: projectEnabled ? { code: true, images: true } : false,
+        skills:
+          skills && this.skills ? { registry: this.skills, lease: skills, hostModules } : undefined,
         instructions: options.instructions,
         // 每帧带上浏览器当前页面（外部浏览器进了站点才有），模型不用先查就知道页面翻到了哪里。
         environment,

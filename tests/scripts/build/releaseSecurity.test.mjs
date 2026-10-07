@@ -73,6 +73,28 @@ test('standard npm declarations are readable only inside their verified resource
   await assert.rejects(assertSafeFileTree(root, 'resources', options), /源码或 source map/u)
 })
 
+test('Skill npm declarations stay readable within the verified runtime resource tree', async () => {
+  const root = await fixture({
+    'node-runtime/node_modules/base/index.d.ts': 'export {};',
+    'node-runtime/skills/jsts/node_modules/example/index.d.cts': 'export {};',
+    'node-runtime/skills/jsts/SKILL.md': '# JavaScript and TypeScript',
+  })
+  const options = { declarationRoot: join(root, 'node-runtime') }
+  await assert.doesNotReject(assertSafeFileTree(root, 'resources', options))
+  for (const path of [
+    'node-runtime/skills/jsts/local.d.ts',
+    'node-runtime/skills/jsts/node_modules/example/source.ts',
+    'node-runtime/skills/jsts/node_modules/example/index.js.map',
+    'other/node_modules/example/index.d.ts',
+  ]) {
+    const target = join(root, path)
+    await mkdir(join(target, '..'), { recursive: true })
+    await writeFile(target, 'export {}')
+    await assert.rejects(assertSafeFileTree(root, 'resources', options), /源码或 source map/u)
+    await rm(target)
+  }
+})
+
 test('rejects hidden sourceMappingURL directives inside bundles', async () => {
   const root = await fixture({
     'main/index.mjs': '(()=>{})();\n//# sourceMappingURL=index.js.map\n',

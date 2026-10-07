@@ -59,26 +59,24 @@ export function SkillSettingsSection(): ReactElement {
           <SettingsRow
             title={`${skill.manifest.name} · ${skill.manifest.version}`}
             description={skill.manifest.description}
+            action={
+              skill.builtin && (
+                <SettingsStatus tone="info">{t('settings.skillOfficial')}</SettingsStatus>
+              )
+            }
           >
-            <IconButton
-              size="icon-sm"
-              variant="destructiveGhost"
-              label={t('settings.skillRemove')}
-              disabled={model.busy}
-              onClick={() => setRemoval(skill)}
-            >
-              <TrashIcon size={16} />
-            </IconButton>
+            {!skill.builtin && (
+              <IconButton
+                size="icon-sm"
+                variant="destructiveGhost"
+                label={t('settings.skillRemove')}
+                disabled={model.busy}
+                onClick={() => setRemoval(skill)}
+              >
+                <TrashIcon size={16} />
+              </IconButton>
+            )}
           </SettingsRow>
-          {!isEmpty(skill.manifest.contribution.packages) && (
-            <SettingsRow
-              title={t('settings.skillPackages')}
-              description={skill.manifest.contribution.packages.join(', ')}
-            />
-          )}
-          {skill.manifest.contribution.capabilities.map((capability) => (
-            <SettingsRow key={capability.module} title={capability.module} />
-          ))}
         </SettingsCard>
       ))}
       <SettingsPanelDialog

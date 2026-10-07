@@ -66,7 +66,7 @@ export function usageTelemetryFromProvider(
     Extract<ConversationSessionEvent, { type: 'usage' }>,
     'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'
   >,
-  context: { turn: number; provider?: string; model: string; timestamp: number }
+  context: { turn: number; requestId?: string; provider?: string; model: string; timestamp: number }
 ): Extract<StreamStatePayload, { kind: 'usage-telemetry' }> {
   const telemetry: Extract<StreamStatePayload, { kind: 'usage-telemetry' }> = {
     kind: 'usage-telemetry',
@@ -81,6 +81,7 @@ export function usageTelemetryFromProvider(
     confidence: 'high',
   }
   if (context.provider) telemetry.provider = context.provider
+  if (context.requestId) telemetry.requestId = context.requestId
   if (isNotUndefined(usage.cacheReadTokens)) telemetry.cacheReadInputTokens = usage.cacheReadTokens
   if (isNotUndefined(usage.cacheWriteTokens))
     telemetry.cacheWriteInputTokens = usage.cacheWriteTokens

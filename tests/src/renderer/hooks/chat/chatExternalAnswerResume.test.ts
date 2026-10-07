@@ -152,7 +152,7 @@ function liveSession(sessionId: string) {
   let route: Nullable<ReturnType<typeof createChatStreamEventRouter>> = null
   function Capture() {
     const registry = useChatStreamingSessionRegistry()
-    const finalize = useChatStreamingFinalize({ registry })
+    const finalize = useChatStreamingFinalize({ registry, locale: 'zh-CN' })
     const { applicator, flushSessionCache } = useChatStreamingEventApplicators({
       locale: 'zh-CN',
       registry,
@@ -178,6 +178,22 @@ function liveSession(sessionId: string) {
 function blocks(session: ChatSession) {
   return session.messages.flatMap((message) => message.blocks)
 }
+
+void test('a live transport ending without a result shows a recoverable failure', () => {
+  const live = liveSession('missing-terminal')
+  live.receive(answerText, { type: 'end' })
+  assert.equal(live.session().runtime.status, 'failed')
+  assert.match(live.session().runtime.lastError ?? '', /尚未收到运行结果/)
+  assert.equal(live.streaming(), false)
+})
+
+void test('closing a transport while waiting retains the active question', () => {
+  const live = liveSession('waiting-eof')
+  live.receive(script('running'), card('pending'), awaitingInput, { type: 'end' })
+  assert.equal(live.session().runtime.status, 'awaiting-input')
+  assert(live.session().runtime.awaitingInputExecutionId)
+  assert(live.session().runtime.awaitingInputQuestion)
+})
 
 void test('an answer given outside the card resumes the live stream: the card, the script and the reply all land', () => {
   const live = liveSession('external-answer')

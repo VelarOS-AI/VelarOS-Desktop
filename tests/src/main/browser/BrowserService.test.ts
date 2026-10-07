@@ -15,7 +15,6 @@ import type {
   BrowserTurnContextSnapshot,
   BrowserUserScriptLastRun,
 } from '@velaros-ai/velaros/browser/contracts'
-import { ExternalBrowserUnavailableReason } from '@velaros-ai/velaros/browser/contracts'
 
 import {
   type BrowserRuntimeCallbacks,
@@ -377,7 +376,7 @@ void test('a running session with no page on screen gets a background page at it
   assert.deepEqual(changes, [['s1', true]])
 })
 
-void test("outside the browser workspace the model gets the user's Chrome: its own tab, reopened when closed, its site kept from the interface", async (t) => {
+void test('external browser sessions connect or launch on demand, reuse their own tab and reopen it when closed', async (t) => {
   const f = await fixture(t)
   const signal = new AbortController().signal
   const browser = f.service.conversation('p1', 'external')
@@ -387,10 +386,10 @@ void test("outside the browser workspace the model gets the user's Chrome: its o
 
   const port = browser.port(signal)
   const site = await port.enterSite('https://example.com')
-  // 只接用户开着的 Chrome，不另外拉起
+  // 宿主允许 Platform 连接现有浏览器或按需启动独立浏览器。
   assert.deepEqual(
     f.called('launchExternalBrowserPage').map((call) => call.args),
-    [['p1', site, { url: site.url, spawnIfNoneRunning: false }, signal]]
+    [['p1', site, { url: site.url, spawnIfNoneRunning: true }, signal]]
   )
   assert.equal(f.called('openPage').length, 0)
   // 站点只给模型用：不通知界面，不算会话的工作区，也不开后台页面
@@ -421,22 +420,15 @@ void test("outside the browser workspace the model gets the user's Chrome: its o
   assert.deepEqual(f.siteChanges, [])
 })
 
-void test('with no Chrome to connect to, opening a site fails with a hint to hand the page work to a browser-workspace session', async (t) => {
+void test('external browser startup failures preserve the host error and leave the session unbound', async (t) => {
   const f = await fixture(t)
   const signal = new AbortController().signal
-  f.answers.launchExternalBrowserPage = () =>
-    Promise.reject(
-      new AppError('UNAVAILABLE', '没有能接的外部浏览器', undefined, {
-        reason: ExternalBrowserUnavailableReason,
-      })
-    )
+  const failure = new AppError('UNAVAILABLE', '浏览器启动失败')
+  f.answers.launchExternalBrowserPage = () => Promise.reject(failure)
   const port = f.service.conversation('p1', 'external').port(signal)
 
   await assert.rejects(port.enterSite('https://example.com'), (error) => {
-    const appError = AppError.from(error)
-    assert.equal(appError.code, 'UNAVAILABLE')
-    assert.equal(appError.context?.reason, ExternalBrowserUnavailableReason)
-    assert.match(appError.message, /velaros:sessions/)
+    assert.equal(error, failure)
     return true
   })
   // 没接上就不算进了站点

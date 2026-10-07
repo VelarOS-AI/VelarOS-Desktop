@@ -1,5 +1,6 @@
 import { toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { BuiltinSkillNames } from '@velaros-ai/velaros/skills/contracts'
 
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'
 
@@ -21,11 +22,13 @@ export interface SpaceDescriptor {
   memoryScope: SpaceMemoryScopeKind
   /** Agent 每轮只需知道的当前空间契约。 */
   agentWorkspaceContract: string
+  defaultSkills: readonly string[]
 }
 
 const descriptors: readonly SpaceDescriptor[] = [
   {
     id: Scope.System,
+    defaultSkills: [],
     text: {
       labelKey: 'workspace.systemRoot',
       hintKey: 'workspace.systemRootHint',
@@ -40,6 +43,7 @@ const descriptors: readonly SpaceDescriptor[] = [
   },
   {
     id: Scope.Project,
+    defaultSkills: [],
     text: {
       labelKey: 'workspace.projectRoot',
       hintKey: 'workspace.projectRootHint',
@@ -54,6 +58,7 @@ const descriptors: readonly SpaceDescriptor[] = [
   },
   {
     id: Scope.Browser,
+    defaultSkills: [BuiltinSkillNames.browser],
     text: {
       labelKey: 'workspace.browserSite',
       hintKey: 'workspace.browserSiteHint',

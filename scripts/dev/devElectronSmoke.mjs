@@ -86,11 +86,8 @@ async function inspectElectronRenderer(remoteDebuggingPort, child) {
 
   try {
     capturePageFindings(client, findings)
-    await Promise.all([
-      client.send('Runtime.enable'),
-      client.send('Network.enable'),
-      client.send('Page.enable'),
-    ])
+    await waitForRendererDocument(client, StartupTimeoutMs)
+    await Promise.all([client.send('Runtime.enable'), client.send('Network.enable')])
     await waitForCdpExpression(
       client,
       `document.querySelector('#root') instanceof HTMLElement`,
@@ -122,6 +119,28 @@ async function inspectElectronRenderer(remoteDebuggingPort, child) {
       child.outputLines.suppressOutput = true
     }
     client.close()
+  }
+}
+
+/** 等 Electron 初始化完当前文档再进入 JS 世界，避免调试器抢先创建隔离上下文。 */
+export async function waitForRendererDocument(client, timeoutMs) {
+  await client.send('Page.enable')
+  const { frameTree } = await client.send('Page.getFrameTree')
+  let timer
+  const ready = new Promise((resolveReady, rejectReady) => {
+    timer = setTimeout(
+      () => rejectReady(new Error('Timed out waiting for renderer document initialization.')),
+      timeoutMs
+    )
+    client.on('Page.lifecycleEvent', ({ params: event }) => {
+      if (event.frameId === frameTree.frame.id && event.name === 'DOMContentLoaded') resolveReady()
+    })
+  })
+  try {
+    // Chromium 会重放当前文档已到达的生命周期，兼容连接时页面已经加载完的情况。
+    await Promise.all([ready, client.send('Page.setLifecycleEventsEnabled', { enabled: true })])
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -471,4 +490,4 @@ function delay(ms) {
   return new Promise((resolveDelay) => setTimeout(resolveDelay, ms))
 }
 
-await main()
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main()

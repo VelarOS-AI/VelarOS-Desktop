@@ -7,6 +7,7 @@ import type { UserActionCard, UserActionCardResult } from '@velaros/ipc/protocol
 
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { useSkillCatalog } from '@/features/skills/useSkillCatalog'
 import { useWidgetPromptBridge } from '@/hooks/chat/bridges/useWidgetPromptBridge'
 import { submitWidgetPrompt } from '@/hooks/chat/bridges/widgetPromptSubmission.pure'
@@ -36,6 +37,8 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
     scopeKey: string
   }
   skillCatalog: ReturnType<typeof useSkillCatalog>
+  skillDefaults: readonly string[]
+  skillDefaultLabel: string
   composerOptions: ReturnType<typeof useChatComposerOptions>
   handleSend: ReturnType<typeof useChatPageComposerDraftInteractions>['handleSend']
   isAwaitingInput: boolean
@@ -273,6 +276,9 @@ export function useChatPageComposerDraftQueueSubmission({
 
   return {
     skillCatalog,
+    skillDefaults:
+      spaceRegistry.resolve(composerWorkspaceSpace ?? currentSession.space)?.defaultSkills ?? [],
+    skillDefaultLabel: locale === 'en-US' ? 'Workspace default' : '工作区默认',
     composerDraft: {
       ...composerDraft,
       scopeKey: composerDraftScopeKey,

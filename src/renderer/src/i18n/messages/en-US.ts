@@ -545,6 +545,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     contextCapacityExceeded:
       'This request exceeds the model’s available context capacity. Reduce the input or large attachments, or continue in a new chat.',
     runTerminated: 'Run terminated',
+    streamEndedWithoutResult:
+      'The stream ended before the run result arrived. Saved output is available; send a message to continue.',
     stalePendingInteraction:
       'The previous run was interrupted after restart. Approval or reply is no longer available. Send a new task to continue.',
     userStoppedRun: 'The user stopped the current run',
@@ -735,7 +737,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     skillInstall: 'Install from folder',
     skillInstalling: 'Installing…',
     skillRemove: 'Uninstall',
-    skillPackages: 'Standard modules provided',
+    skillOfficial: 'Official',
     skillScripts: 'Allow dependency install scripts',
     skillScriptsHint:
       'Some native dependencies need build scripts. Enable only for a trusted source.',
@@ -993,8 +995,6 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       urlInvalid: 'Invalid browser address: {url}',
       pathRequired: 'The browser workspace file path is required.',
       siteNotEntered: 'This session has not opened a website yet.',
-      externalBrowserUnavailable:
-        'The external browser is unavailable. Allow remote debugging in Chrome at chrome://inspect/#remote-debugging, then try again.',
       userScriptUrlMismatch: "The current page doesn't match this script's rules: {url}",
     },
     webSearch: {
