@@ -1,7 +1,9 @@
 import { type ReactElement, useState } from 'react'
+import { TrashIcon } from '@phosphor-icons/react'
 
 import { isEmpty } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import {
@@ -57,17 +59,17 @@ export function SkillSettingsSection(): ReactElement {
           <SettingsRow
             title={`${skill.manifest.name} · ${skill.manifest.version}`}
             description={skill.manifest.description}
-            action={
-              <Button
-                size="sm"
-                variant="destructiveGhost"
-                disabled={model.busy}
-                onClick={() => setRemoval(skill)}
-              >
-                {t('settings.skillRemove')}
-              </Button>
-            }
-          />
+          >
+            <IconButton
+              size="icon-sm"
+              variant="destructiveGhost"
+              label={t('settings.skillRemove')}
+              disabled={model.busy}
+              onClick={() => setRemoval(skill)}
+            >
+              <TrashIcon size={16} />
+            </IconButton>
+          </SettingsRow>
           {!isEmpty(skill.manifest.contribution.packages) && (
             <SettingsRow
               title={t('settings.skillPackages')}
