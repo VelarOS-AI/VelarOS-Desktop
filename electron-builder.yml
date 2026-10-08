@@ -14,8 +14,11 @@ compression: normal
 extraResources:
   - from: resources/skills
     to: skills
-  - from: build/cache/node-runtime
-    to: node-runtime
+  # 从父目录映射，保留运行环境根目录下的 node_modules。
+  - from: build/cache
+    to: .
+    filter:
+      - node-runtime/**/*
 # 应用自带中英文文案；只保留实际使用的 Chromium locale，减少复制、签名与包体积。
 electronLanguages:
   - en-US
