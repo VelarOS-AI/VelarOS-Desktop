@@ -4,7 +4,8 @@ import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
 
-import { type IpcAdapter, IpcEndpoint, typedIpc } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
+import { typedIpc } from './IpcTransport'
 
 /** 安装与权限变更复用唯一注册处；关闭应用时取消尚未发布的安装。 */
 class SkillIpc extends IpcEndpoint implements IpcAdapter {

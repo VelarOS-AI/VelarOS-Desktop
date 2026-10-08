@@ -16,11 +16,12 @@ import {
 } from '@velaros-ai/ui/product/layout/Settings'
 import type { MemoryEntry, MemoryType } from '@velaros-ai/velaros/memory/contracts'
 
-import { type MessageKey, useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
+import { type MessageKey } from '@/i18n/messages/index'
 
 import { type MemoryScopeView, useMemorySettings } from './useMemorySettings'
 
-import styles from './MemorySettingsSection.module.css'
+import styles from '@/styles/features/MemorySettingsSection.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

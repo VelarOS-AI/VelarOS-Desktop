@@ -3,11 +3,11 @@ import { type ReactElement, useEffect, useRef } from 'react'
 import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { useTimerScope } from '@/hooks/generic'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 
 import type { BrowserPageCaptureFreeze } from '../hooks/browserPageStage.shared'
 
-import styles from './BrowserWorkspaceStage.module.css'
+import styles from '@/styles/features/browser/BrowserWorkspaceStage.module.css'
 
 const log = Log.tag('BrowserCaptureFreeze')
 

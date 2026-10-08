@@ -1,8 +1,8 @@
 import { resolve } from 'node:path'
 
-import { defineCheck } from '@velaros-ai/arch-guard/plugin'
-import { collectFiles } from '@velaros-ai/arch-guard/plugin'
-import { toRelativePosix } from '@velaros-ai/arch-guard/plugin'
+import { defineCheck } from '../../../engine/plugin'
+import { collectFiles } from '../../../engine/plugin'
+import { toRelativePosix } from '../../../engine/plugin'
 
 /**
  * 通用规则：Markdown 文件路径必须全小写。

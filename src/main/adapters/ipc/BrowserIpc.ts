@@ -7,7 +7,8 @@ import {
   withResolvedDesktopSession,
 } from '../windows/native'
 
-import { type IpcAdapter, IpcEndpoint, typedIpc } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
+import { typedIpc } from './IpcTransport'
 
 interface BrowserIpcOptions {
   browser: BrowserServiceApi

@@ -54,7 +54,8 @@ import {
   ConversationWidgetNotice,
   type ConversationWidgetProjection,
 } from '@shared/conversation/ConversationWidget'
-import type { ChatMessage, ChatSession, ChatWorkerThread } from '@/hooks/chat'
+import { type ChatSession } from '@/hooks/chat/runtime/hooks/useChat/index'
+import { type ChatMessage, type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 
 import { applyConversationRequestToSession } from './chatStreamConversationContext'
 import { appendAssistantMessage, createAssistantMessage } from './chatStreamMessage.shared'

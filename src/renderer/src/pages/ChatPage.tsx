@@ -5,6 +5,7 @@
  * 浏览器、组合器、会话区、会话、执行和调试。
  */
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
 import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
@@ -16,7 +17,7 @@ import {
   shouldOpenBrowserSideChatInitially,
 } from '@/features/browser/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
-import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface'
+import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface/index'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
 import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
 import { ChatSessionPaneSurface } from '@/features/chat/surfaces/ChatSessionPaneSurface'
@@ -25,7 +26,6 @@ import {
   EmptyChatWorkspaceStageFileActions,
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { readLocalAttachmentFile } from '@/hooks/chat/runtime/ipc/chatAttachmentIpcEffects'
-import { useLatest, useMemoizedFn } from '@/hooks/generic'
 import { rendererIpc } from '@/ipc'
 import { attachBrowserScreenshotToCurrentComposer } from '@/utils/chat/browserScreenshotComposerAttachment.utils'
 import { findWorkspaceRootForPath } from '@/utils/workspace/workspacePath.utils'
@@ -361,10 +361,8 @@ function ChatPage({
             onRequestedBrowserWorkspacePathConsumed={clearRequestedBrowserWorkspacePath}
           />
         </Suspense>
-      ) : debugPane ? (
-        <ChatDebugSplitSurface mainPane={workspaceChromeChatPane} debugPane={debugPane} />
       ) : (
-        <ChatWindow mainPane={workspaceChromeChatPane} />
+        <ChatDebugSplitSurface mainPane={workspaceChromeChatPane} debugPane={debugPane} />
       )}
     </>
   )

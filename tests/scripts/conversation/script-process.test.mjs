@@ -64,7 +64,7 @@ test(
     try {
       await symlink(join(repository, 'node_modules'), join(directory, 'node_modules'), 'dir')
       for (const [entry, output] of [
-        ['src/main/infrastructure/process/StandardNodeRuntime.ts', 'standard-node.mjs'],
+        ['src/main/infrastructure/StandardNodeRuntime.ts', 'standard-node.mjs'],
       ]) {
         const result = spawnSync(
           'bun',

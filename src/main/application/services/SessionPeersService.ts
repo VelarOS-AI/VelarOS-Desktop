@@ -14,7 +14,7 @@ import type {
   SessionWorkspace,
 } from '@velaros-ai/velaros/sessions/contracts'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import {
   findPeerContext,

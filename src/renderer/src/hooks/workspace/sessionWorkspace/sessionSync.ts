@@ -37,17 +37,6 @@ export function persistSessionWorkspaceOverview(
   return workspace
 }
 
-export function subscribeSessionWorkspaceChanged(
-  listener: (detail: SessionWorkspaceChangedEventDetail) => void
-): () => void {
-  const handler = (event: Event): void => {
-    listener((event as CustomEvent<SessionWorkspaceChangedEventDetail>).detail)
-  }
-
-  window.addEventListener(SESSION_WORKSPACE_CHANGED_EVENT, handler)
-  return () => window.removeEventListener(SESSION_WORKSPACE_CHANGED_EVENT, handler)
-}
-
 function notifySessionWorkspaceChanged(sessionId: string, overview: DesktopSpaceOverview): void {
   window.dispatchEvent(
     new CustomEvent<SessionWorkspaceChangedEventDetail>(SESSION_WORKSPACE_CHANGED_EVENT, {

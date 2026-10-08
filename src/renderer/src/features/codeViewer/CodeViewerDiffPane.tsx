@@ -1,10 +1,10 @@
 import { type ReactElement, useMemo } from 'react'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import { buildCodeViewerDiffModel } from './codeViewerDiff'
 
-import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
+import styles from '@/styles/features/CodeViewer.module.css'
 
 interface CodeViewerDiffPaneProps {
   beforeContent: string

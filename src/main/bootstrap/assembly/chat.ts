@@ -4,7 +4,7 @@ import type { AgentModelResolverApi } from '@velaros-ai/model'
 
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 
-import { typedIpc } from '../../adapters/ipc'
+import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import type { ConversationRuntimeApi } from '../../application/runtime/ConversationRuntime'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { AssistanceService } from '../../application/services/AssistanceService'
@@ -16,6 +16,7 @@ import { SessionInspectionService } from '../../application/services/SessionInsp
 import type { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
 import type { ChatPayloadStore } from '../../application/state/ChatPayloadStore'
 import type { ChatStateStore } from '../../application/state/ChatStateStore'
+import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 
 import { productAnalyticsMetrics } from './RendererIntegration'
 import { streamRecoveryStore } from './SharedResources'
@@ -25,6 +26,7 @@ export function assembleChat(deps: {
   conversationRuntime: ConversationRuntimeApi
   modelResolver: AgentModelResolverApi
   configService: ConfigServiceApi
+  selectModel: ExecutionChatConfigResolver
   velarHookRuntime: VelarHookRuntimeApi
   chatPayloadStore: ChatPayloadStore
   chatFolderRegistryStore: ChatFolderRegistryStore
@@ -46,6 +48,7 @@ export function assembleChat(deps: {
   })
   const assistanceService = new AssistanceService({
     config: configService,
+    selectModel: deps.selectModel,
     modelResolver: deps.modelResolver,
     assertAccess: () => sessionAccess.assertAuthenticated(),
   })

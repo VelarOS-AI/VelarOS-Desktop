@@ -23,7 +23,7 @@ import { ConversationScriptNotice } from '../../../shared/conversation/Conversat
 import { ConversationTextNotice } from '../../../shared/conversation/ConversationText'
 import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
 import { ConversationWidgetNotice } from '../../../shared/conversation/ConversationWidget'
-import { userFacingError } from '../../../shared/errors/UserFacingError'
+import { userFacingError } from '../../../shared/UserFacingError'
 import {
   buildHostInstructions,
   contextUsageFromProvider,
@@ -47,6 +47,7 @@ import type {
   ConversationWorkspaceHandle,
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
+import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 
@@ -68,6 +69,7 @@ import { ConversationScriptBoard } from './ConversationScripts'
 import { ConversationTextBoard } from './ConversationText'
 import { ConversationThinkingBoard } from './ConversationThinking'
 import { ConversationTraceQueue } from './ConversationTraceQueue'
+import { ConversationUsageAccounting } from './ConversationUsageAccounting'
 import { WorkspaceSession } from './WorkspaceSession'
 
 /** 会话控制操作遇到运行中的会话怎么办：readActive 读活动运行时；controlActive 改活动运行时，stopAfter 改完停下这一轮。 */
@@ -97,6 +99,7 @@ interface ConversationStreamSink {
 interface ConversationRuntimeOptions {
   /** 当前应用安装的 Skill，每轮持有独立版本租约。 */
   skills?: SkillRegistryApi
+  feedback?: AgentFeedbackApi
   /** 产品随包提供的标准 Node 可执行文件；Node 测试宿主可使用自身入口。 */
   nodeExecutable?: string
   /** 发行版独立 Node 的默认 npm 环境根目录。 */
@@ -179,6 +182,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private readonly active = new Map<string, ActiveConversationRun>()
   /** 每次运行的交互卡账；回答从 IPC 进来时按会话找到当前运行的这一本。 */
   private readonly interactions = new WeakMap<ActiveConversationRun, ConversationInteractionBoard>()
+  private readonly accounting = new WeakMap<ActiveConversationRun, ConversationUsageAccounting>()
   private readonly controlOperations = new Map<string, Promise<unknown>>()
   private readonly notebookListeners = new Set<(sessionId: string) => void>()
   private readonly settledListeners = new Set<(sessionId: string) => void>()
@@ -538,6 +542,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     // 回合 → 所属运行；回合边界与收尾按它读追踪。
     const turns = new Map<string, string>()
     const delivered = new Map<string, string>()
+    this.accounting.set(
+      run,
+      new ConversationUsageAccounting(
+        (payload) => sink.handleExecutionState(payload),
+        () => ({ provider: run.provider, model: run.modelId ?? '' })
+      )
+    )
     const scripts = new ConversationScriptBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationScriptNotice, payload })
     )
@@ -608,6 +619,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
         skills: request.skills,
+        feedback: this.options.feedback,
         sessionId: request.sessionId,
         workspace,
         shellRoot,
@@ -699,6 +711,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       traces.stop()
       try {
         for (const turnId of turns.keys()) await traces.read(turnId, true)
+        if (run.handle)
+          await this.projectAccounting(
+            text,
+            run,
+            true,
+            lastTurn ? { turnId: lastTurn, runId: turns.get(lastTurn)! } : undefined
+          )
         scripts.settle()
         agents.settle()
         interactions.settle()
@@ -810,6 +829,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     if (!session) return
     try {
       const trace = await session.trace(turnId)
+      this.accounting.get(run)?.record(trace)
       if (trace.requestSummary) {
         const id = `conversation:request:${session.id}:${turnId}`
         if (!delivered.has(id)) {
@@ -837,6 +857,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       scripts.trace(trace)
       agents.trace(trace, (executionId) => scripts.cardOf(executionId))
       commandOutput.settle(trace)
+      if (!final) await this.projectAccounting(text, run, false, { runId, turnId })
     } catch (error) {
       Log.tag('ConversationTrace').warn('执行记录读取失败', {
         turnId,
@@ -849,6 +870,28 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           turnId,
           phase: 'accepted',
           text: '部分执行记录暂时无法读取。',
+        })
+    }
+  }
+
+  /** 对账失败留下可见缺口，不把已成功的业务执行改写为失败。 */
+  private async projectAccounting(
+    text: ConversationTextBoard,
+    run: ActiveConversationRun,
+    final: boolean,
+    context?: { runId: string; turnId: string }
+  ): Promise<void> {
+    if (!run.handle) return
+    try {
+      await this.accounting.get(run)?.project(run.handle, final)
+    } catch (error) {
+      Log.tag('ConversationAccounting').warn('辅助请求用量尚未完整对账', { error })
+      if (final && context)
+        text.settle({
+          id: `conversation:usage-gap:${context.runId}`,
+          ...context,
+          phase: 'accepted',
+          text: '部分辅助请求用量暂时无法读取，当前费用统计可能不完整。',
         })
     }
   }
@@ -882,6 +925,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       case 'interaction':
         this.interactions.get(run)?.open(event.runId, event.request)
         sink.handleExecutionState(awaitingState(event.runId, event.request))
+        break
+      case 'verification':
+        sink.handleExecutionState({
+          kind: 'verification',
+          completed: event.completed,
+          verified: event.verified,
+          scope: event.report?.scope,
+          checkedAt: event.report?.checkedAt,
+          checks: structuredClone(event.report?.checks ?? []),
+        })
         break
       case 'answer':
         sink.handleExecutionState({ kind: 'phase', teamPhase: 'executing' })

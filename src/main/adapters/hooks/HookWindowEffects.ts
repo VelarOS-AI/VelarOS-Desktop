@@ -4,7 +4,7 @@ import type { BrowserWindow } from 'electron'
 import { AppError } from '@velaros-ai/core/error'
 
 import type { SessionLease } from '../../domain/types/AccountTypes'
-import type { IpcTransportApi } from '../ipc'
+import { type IpcTransportApi } from '../ipc/IpcTransport'
 
 import type { HookBridgeApi } from './HookBridge'
 

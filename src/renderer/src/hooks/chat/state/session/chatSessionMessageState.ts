@@ -12,7 +12,8 @@ import {
 import { isBlank, isNonBlankString, isPresent, last, truncate } from '@velaros-ai/core'
 import { type AppError } from '@velaros-ai/core/error'
 
-import { translateAppErrorMessage, translateMessage } from '@/i18n'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 import type { ChatMessage, ChatSession } from '../../runtime/models/chatTypes'
 

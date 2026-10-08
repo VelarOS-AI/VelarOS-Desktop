@@ -7,7 +7,6 @@ import {
   RENDERER_PAGE_DEFINITIONS_FILE,
   RENDERER_PAGE_REGISTRY_FILE,
   RENDERER_PAGE_TYPES_FILE,
-  RENDERER_PAGES_CONFIG_FILE,
   RENDERER_PAGES_DIR,
   RENDERER_SIDEBAR_FILE,
   RENDERER_SIDEBAR_NAVIGATION_FILE,
@@ -17,7 +16,6 @@ function checkRendererPageRegistry(report) {
   const pageSection = report.section('Renderer page registry')
   const pageRegistrySource = readFileSync(RENDERER_PAGE_REGISTRY_FILE, 'utf-8')
   const pageTypesSource = readFileSync(RENDERER_PAGE_TYPES_FILE, 'utf-8')
-  const pagesConfigSource = readFileSync(RENDERER_PAGES_CONFIG_FILE, 'utf-8')
   const appSource = readFileSync(RENDERER_APP_FILE, 'utf-8')
   const sidebarSource = readFileSync(RENDERER_SIDEBAR_FILE, 'utf-8')
   const sidebarNavigationSource = readFileSync(RENDERER_SIDEBAR_NAVIGATION_FILE, 'utf-8')
@@ -65,15 +63,6 @@ function checkRendererPageRegistry(report) {
   ) {
     pageSection.add(
       'pages/registry/pageTypes.ts 的页面定义类型必须包含路径、文案键、图标、调试门禁、会话类型和路由渲染器字段。'
-    )
-  }
-
-  if (
-    !pagesConfigSource.includes('@/pages/registry/pageRegistry') ||
-    /export\s+const\s+Pages\s*=\s*\[/.test(pagesConfigSource)
-  ) {
-    pageSection.add(
-      'config/pages.config/index.ts must re-export the page registry instead of declaring a separate Pages array.'
     )
   }
 

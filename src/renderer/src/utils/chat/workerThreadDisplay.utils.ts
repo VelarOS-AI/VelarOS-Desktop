@@ -1,6 +1,6 @@
 import { toNullable } from '@velaros-ai/core'
 
-import type { I18nContextValue } from '@/i18n'
+import { type I18nContextValue } from '@/i18n/core/i18n.shared'
 
 type WorkerThreadDisplaySource = {
   agentName?: LooseOptional<string>

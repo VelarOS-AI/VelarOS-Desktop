@@ -18,7 +18,7 @@
     }
   },
   "files": [
-    "../src/shared/types/globals.d.ts",
+    "../src/shared/globals.d.ts",
     "../src/renderer/src/env.d.ts",
     "../src/preload/index.d.ts",
     "../src/renderer/src/main.tsx"

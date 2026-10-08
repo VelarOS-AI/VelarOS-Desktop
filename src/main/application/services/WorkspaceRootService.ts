@@ -6,7 +6,7 @@ import type { DesktopSpaceOverview } from '@velaros/ipc'
 
 import { Log, toNullable } from '@velaros-ai/core'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import { isSameOrChild, mergeRoots } from '../../domain/rules/WorkspacesRules'
 import type {

@@ -29,7 +29,7 @@ import { ImagePreviewDialog } from '@velaros-ai/ui/primitives/overlays/ImagePrev
 import type { ProductConversationContentBlock as ContentBlock } from '@shared/conversation/ProductConversation'
 import { useDisclosurePresence } from '@/hooks/ui/useDisclosurePresence'
 import { useImagePreviewDialogMessages } from '@/hooks/ui/useImagePreviewDialogMessages'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import styles from '@velaros-ai/ui/conversation/blocks/MessageBubble.module.css'
 

@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { UserActionCard, UserActionCardResult } from '@velaros/ipc/protocol'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
@@ -25,7 +26,6 @@ import {
   resolveChatInteractionState,
 } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
-import { useLatest, useMemoizedFn } from '@/hooks/generic'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'

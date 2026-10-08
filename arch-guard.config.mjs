@@ -1,9 +1,7 @@
-import velaros from '@velaros/arch-guard-velaros'
-
-import { defineConfig } from '@velaros-ai/arch-guard'
+import velaros, { defineConfig } from '@velaros/arch-guard-velaros'
 
 /**
- * VelarOS Desktop 仓库的 arch-guard 配置入口。一行 plugin 接管全部检查：公开包的 code-style 通用族、
+ * VelarOS Desktop 仓库的 arch-guard 配置入口。本地包统一提供检查引擎、code-style 通用族、
  * 本仓专属的 velaros/code-style 与架构规则、IPC / 源码分层 / 渲染层注册表等项目检查，以及进程分层、
  * 导入、docs、i18n、依赖版本与跨文件重复检查。
  *
@@ -13,7 +11,7 @@ import { defineConfig } from '@velaros-ai/arch-guard'
  * 规则清单见 packages/arch-guard-velaros/README.md。
  */
 export default defineConfig({
-  // code-style 规则按公开包的默认级别执行（2026-09-28 全仓清零，新代码照写干净；规则确实不适用的地方
+  // code-style 规则按本地规则的默认级别执行（2026-09-28 全仓清零，新代码照写干净；规则确实不适用的地方
   // 用 `@arch-guard:suspend <规则> 理由：…` 写明）。这两条只列出不硬拦：边界注解与真回落里常有合理写法。
   rules: {
     'code-style/forbid-explicit-undefined-union': { severity: 'warning' },

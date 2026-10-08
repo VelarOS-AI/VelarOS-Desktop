@@ -7,12 +7,13 @@
  * 引导只在主窗口出现：/light、/file-history、独立工作台不挂 MainApp。
  */
 import { type ReactElement, useEffect, useRef } from 'react'
+import { useMemoizedFn } from 'ahooks'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { isPlainObject, Log } from '@velaros-ai/core'
 
 import { useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
-import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import { getPageIdFromPath, getPagePath } from '@/utils/app/layout.utils'
 

@@ -11,7 +11,7 @@ import { WorkspaceSessionAddButton } from './WorkspaceSessionAddButton'
 import type { WorkspaceSessionControlProps } from './workspaceSessionControl.shared'
 import { WorkspaceSessionFlyout } from './WorkspaceSessionFlyout'
 
-import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
+import styles from '@/styles/components/business/WorkspaceSessionControl.module.css'
 
 export function WorkspaceSessionControl({
   sessionId,

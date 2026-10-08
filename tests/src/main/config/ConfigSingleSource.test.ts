@@ -1,7 +1,7 @@
 /**
  * 「设置/配置单源」修缮批的归一化回归。
  *
- * 锁定辅助任务开关、浏览器配置与当前正式版配置形状。
+ * 锁定辅助模型覆盖、浏览器配置与当前正式版配置形状。
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
@@ -20,47 +20,40 @@ function normalize(input: Parameters<ConfigNormalizerApi['normalizeStore']>[0]) 
   return createConfigNormalizer(createTestModelProviderCollection()).normalizeStore(input)
 }
 
-void describe('辅助任务 enabled 轴', () => {
-  void test('显式开关值原样保留', () => {
-    const normalized = normalize({
-      system: {
-        auxiliaryModels: { thinkingTranslation: { model: '', enabled: false } },
-      },
-    })
-
-    assert.equal(normalized.system.auxiliaryModels.thinkingTranslation.enabled, false)
-  })
-
-  void test('两处都缺席时，可切换辅助功能均落出厂值（关闭）', () => {
+void describe('辅助模型覆盖', () => {
+  void test('缺省关闭，模型配置保留为当前聊天', () => {
     const normalized = normalize({})
-
-    assert.equal(normalized.system.auxiliaryModels.thinkingTranslation.enabled, false)
-    assert.equal(normalized.system.auxiliaryModels.chatSuggestions.enabled, false)
+    for (const task of AuxiliaryModelTaskIds)
+      assert.deepEqual(normalized.system.auxiliaryModels[task], {
+        provider: '',
+        model: '',
+        enabled: false,
+      })
   })
 
-  void test('下一步建议已显式开启时保留用户选择', () => {
+  void test('保留配置文件的供应商和模型覆盖', () => {
     const normalized = normalize({
       system: {
-        auxiliaryModels: { chatSuggestions: { model: '', enabled: true } },
+        auxiliaryModels: { thinkingTranslation: { provider: 'openai', model: 'gpt-5.5-mini' } },
       },
     })
-
-    assert.equal(normalized.system.auxiliaryModels.chatSuggestions.enabled, true)
-  })
-
-  void test('开关不影响该任务的 provider/model 选择', () => {
-    const normalized = normalize({
-      system: {
-        auxiliaryModels: {
-          thinkingTranslation: { provider: 'openai', model: 'gpt-5.5-mini', enabled: true },
-        },
-      },
-    })
-
     assert.deepEqual(normalized.system.auxiliaryModels.thinkingTranslation, {
       provider: 'openai',
       model: 'gpt-5.5-mini',
-      enabled: true,
+      enabled: false,
+    })
+  })
+
+  void test('关闭状态与缺省模型继承分别保存', () => {
+    const normalized = normalize({
+      system: {
+        auxiliaryModels: { thinkingTranslation: { provider: '', model: '', enabled: false } },
+      },
+    })
+    assert.deepEqual(normalized.system.auxiliaryModels.thinkingTranslation, {
+      provider: '',
+      model: '',
+      enabled: false,
     })
   })
 })
@@ -70,7 +63,7 @@ void describe('辅助任务表', () => {
     const normalized = normalize({
       system: {
         auxiliaryModels: {
-          gitCommitMessage: { provider: 'openai', model: 'gpt-5.5', enabled: true },
+          gitCommitMessage: { provider: 'openai', model: 'gpt-5.5' },
           webAgentDispatch: { provider: 'openai', model: 'gpt-5.5' },
         },
       },

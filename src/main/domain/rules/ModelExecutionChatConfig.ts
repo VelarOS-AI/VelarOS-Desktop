@@ -9,8 +9,8 @@ import type {
   ModelProviderCollectionApi,
 } from '@velaros-ai/model'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
-import { isDesktopModelProviderIdSupported } from '@shared/model/DesktopModelCatalog'
+import { isDesktopModelProviderIdSupported } from '@shared/DesktopModelCatalog'
+import { userFacingError } from '@shared/UserFacingError'
 
 interface ExecutionModelSelection {
   provider?: ChatProviderId

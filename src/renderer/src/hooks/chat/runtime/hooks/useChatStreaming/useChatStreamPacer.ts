@@ -21,7 +21,7 @@ import {
 } from '@/hooks/chat/runtime/models/ChatStreamRevealLedger'
 import { conversationNoticeText } from '@/hooks/chat/state/stream/chatStreamConversationState'
 
-import type { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
+import type { ChatStreamEventApplicator } from '../../ChatStreamEventApplicator'
 
 import type { ChatStreamingSessionRegistry } from './types'
 import type { ChatStreamingFinalizeApi } from './useChatStreamingFinalize'

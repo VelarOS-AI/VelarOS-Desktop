@@ -37,7 +37,8 @@ import type { ChatService } from '../../application/services/ChatService'
 import type { HookBridgeApi } from '../hooks/HookBridge'
 import type { HookTaskDeliveryApi } from '../hooks/VelarHookTaskDeliveryRegistry'
 
-import { IpcEndpoint, typedIpc } from './index'
+import { IpcEndpoint } from './IpcEndpoint'
+import { typedIpc } from './IpcTransport'
 
 class ChatIpc extends IpcEndpoint {
   constructor(

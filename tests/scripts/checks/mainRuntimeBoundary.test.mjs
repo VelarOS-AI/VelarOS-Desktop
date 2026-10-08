@@ -40,17 +40,11 @@ test('domain 和 infrastructure 不加载上层实现', () => {
 
 test('domain 可以声明下层设施类型端口，但不能加载设施实现', () => {
   const allowed = new Map([
-    [
-      file('domain/types/Ports.ts'),
-      "import type { Api } from '../../infrastructure/network/Client'",
-    ],
-    [file('infrastructure/network/Client.ts'), 'export interface Api {}'],
+    [file('domain/types/Ports.ts'), "import type { Api } from '../../infrastructure/Client'"],
+    [file('infrastructure/Client.ts'), 'export interface Api {}'],
   ])
   assert.deepEqual(check(allowed), [])
-  allowed.set(
-    file('domain/types/Ports.ts'),
-    "import { client } from '../../infrastructure/network/Client'"
-  )
+  allowed.set(file('domain/types/Ports.ts'), "import { client } from '../../infrastructure/Client'")
   assert.match(check(allowed)[0], /不能加载设施实现/u)
 })
 

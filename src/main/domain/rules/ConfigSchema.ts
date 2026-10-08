@@ -55,15 +55,18 @@ const PersistedAuxiliaryModelConfigSchema = z.object({
 /** 高级运行时控制。 */
 const PersistedAdvancedRuntimeConfigSchema = z
   .object({
+    toolProtocol: z.enum(['auto', 'tools', 'text']).optional(),
     productAnalyticsEnabled: z.boolean().optional(),
     productAnalyticsNoticeRequired: z.boolean().optional(),
     productAnalyticsNoticeResolved: z.boolean().optional(),
     productAnalyticsConsentDecision: z.enum(['unresolved', 'allowed', 'declined']).optional(),
     productAnalyticsConsentReceiptRecorded: z.boolean().optional(),
-    workspaceSandboxEnabled: z.boolean().optional(),
     systemNotificationsEnabled: z.boolean().optional(),
     systemNotificationsPermissionStatus: z.enum(['granted', 'denied', 'unknown']).optional(),
-    permissionConfirmationMode: z.enum(['standard-open', 'never-ask', 'ask-every-time']).optional(),
+    permissionConfirmationMode: z
+      .enum(['standard-open', 'never-ask'])
+      .catch('standard-open')
+      .optional(),
   })
   .partial()
 

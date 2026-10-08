@@ -3,13 +3,13 @@ import type { ReactElement } from 'react'
 
 import { optionalWhenLazy } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
+import { VelarSailMark } from '@velaros-ai/ui/conversation'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 
-import { VelarSailMark } from '@/components/brand'
 import { useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import { resolveSidebarEditionLabel, type SidebarEditionLabel } from './sidebarEditionLabel.pure'
 import {

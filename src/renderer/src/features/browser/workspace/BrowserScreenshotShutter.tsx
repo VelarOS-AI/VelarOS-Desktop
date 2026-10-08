@@ -6,18 +6,19 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useMemoizedFn } from 'ahooks'
 
 import { toNullable } from '@velaros-ai/core'
 import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
 
-import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
 import type { BrowserScreenshotShutter } from '../hooks/browserPageStage.shared'
 import { useSessionLocalImage } from '../hooks/useSessionLocalImage'
 
-import styles from './BrowserWorkspaceStage.module.css'
+import styles from '@/styles/features/browser/BrowserWorkspaceStage.module.css'
 
 /** 缩略图停多久自己滑走；鼠标停在上面不走，移开后重新计时。 */
 const ThumbnailRestMs = 4_000

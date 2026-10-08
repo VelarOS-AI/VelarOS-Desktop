@@ -11,8 +11,8 @@ import { StyleUtils } from '@velaros-ai/ui'
 import { useQueuedLiveStatusText } from '@velaros-ai/ui/conversation'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 
-import type { ChatWorkerThread } from '@/hooks/chat'
-import { useI18n } from '@/i18n'
+import { type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { formatWorkerThreadDisplayName } from '@/utils/chat/workerThreadDisplay.utils'
 
 import {

@@ -3,7 +3,7 @@ import type { CloudWebsitePageTarget } from '@velaros/ipc'
 
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { CloudSignInForm } from '@/runtime/account/CloudSignInForm'
 
 import styles from '@/styles/components/shell/CloudSignInDialog.module.css'

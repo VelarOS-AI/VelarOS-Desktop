@@ -8,7 +8,7 @@ import {
   type SpaceToolScope,
 } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import type { MessageKey } from '@/i18n'
+import { type MessageKey } from '@/i18n/messages/index'
 
 /**
  * 工作区分类的前端视图描述符——从 core `SpaceDescriptor` 注册表**派生**（宪章 §2 空间可组装

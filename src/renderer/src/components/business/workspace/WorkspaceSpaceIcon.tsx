@@ -5,7 +5,7 @@ import { WorkspaceSpaceIcon as UiWorkspaceSpaceIcon } from '@velaros-ai/ui'
 
 import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { ChromeBrowserIcon } from '@/components/brand'
+import { ChromeBrowserIcon } from '@/components/ChromeBrowserIcon'
 
 interface WorkspaceSpaceIconProps {
   space: WorkspaceSpaceKind

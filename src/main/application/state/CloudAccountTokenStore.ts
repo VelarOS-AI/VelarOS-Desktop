@@ -6,7 +6,7 @@ import { isObject } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import { deriveCloudDeviceId, readCloudAccountState } from '../../domain/rules/AccountCredentials'
 import type {

@@ -2,7 +2,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 
-import { type IpcAdapter, IpcEndpoint } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
 /** 长期记忆设置页：列出有记忆的作用域、看作用域里的条目、删一条。 */
 class MemoryIpc extends IpcEndpoint implements IpcAdapter {

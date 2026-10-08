@@ -15,7 +15,7 @@ import {
   type ModelRequestOptions,
 } from '@velaros-ai/model'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import type {
   ChatSuggestionDraftSet,
@@ -27,10 +27,8 @@ import {
   MinimumNewSessionSuggestionMemoryCount,
   normalizeChatSuggestionDrafts,
 } from '../../domain/rules/AssistanceRules'
-import {
-  isAuxiliaryModelTaskEnabled,
-  resolveAuxiliaryModelRuntime,
-} from '../runtime/AuxiliaryModelRuntime'
+import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
+import { resolveAuxiliaryModelRuntime } from '../runtime/AuxiliaryModelRuntime'
 
 import type { ConfigServiceApi } from './ConfigService'
 
@@ -47,7 +45,8 @@ const ChatSuggestionTranscriptMaxChars = 60_000
 /** 产品辅助任务依赖；Memory 自己决定如何读取和过滤记忆。 */
 export interface AssistanceServiceOptions {
   assertAccess(): void
-  config: Pick<ConfigServiceApi, 'systemConfig' | 'modelProviders'>
+  config: Pick<ConfigServiceApi, 'systemConfig' | 'chatConfig'>
+  selectModel: ExecutionChatConfigResolver
   modelResolver: AgentModelResolverApi
   requests?: ModelRequestClientApi
   thinkingTranslationTimeoutMs?: number
@@ -81,7 +80,7 @@ export class AssistanceService implements AssistanceServiceApi {
 
   /**
    * 将模型 thinking 原文翻译为界面语言（zh-CN → 简体中文，否则 English）。
-   * 使用显式配置的辅助模型，独立发起流式请求。
+   * 使用当前聊天模型或配置文件覆盖，独立发起流式请求。
    */
   public async translateThinking(payload: ChatTranslateThinkingRequest): Promise<{ text: string }> {
     const sourceText = payload.text.trim()
@@ -95,6 +94,7 @@ export class AssistanceService implements AssistanceServiceApi {
     const translatedText = await this.runAuxiliaryTask({
       taskId: 'thinkingTranslation',
       sessionId: payload.sessionId,
+      selection: payload,
       timeoutMs: this.thinkingTranslationTimeoutMs,
       label: 'chat.thinkingTranslation',
       timeoutMessage: '思考过程翻译请求超时。',
@@ -131,17 +131,14 @@ export class AssistanceService implements AssistanceServiceApi {
     payload: ChatGenerateSuggestionsRequest
   ): Promise<ChatGenerateSuggestionsResponse> {
     this.assertAvailable()
+    if (!this.options.config.systemConfig.auxiliaryModels.chatSuggestions.enabled)
+      return { suggestions: [], memoryCount: 0 }
     const transcript = payload.transcript?.trim() ?? ''
     if (payload.phase === 'next-turn' && isBlank(transcript)) {
       throw userFacingError('VALIDATION', '没有可用于生成下一步建议的对话内容。', {
         key: 'errors.assistance.suggestionsEmpty',
       })
     }
-
-    const systemConfig = this.options.config.systemConfig
-    // 建议卡关掉时静默返回空而不是让解析层抛：它挂在每轮结束的自动路径上，不是用户点的动作。
-    if (!isAuxiliaryModelTaskEnabled(systemConfig, 'chatSuggestions'))
-      return { suggestions: [], memoryCount: 0 }
 
     const memories = this.options.readSuggestionMemories?.(payload) ?? { count: 0, content: '' }
 
@@ -160,6 +157,7 @@ export class AssistanceService implements AssistanceServiceApi {
     const draftSet = await this.runAuxiliaryTask({
       taskId: 'chatSuggestions',
       sessionId: payload.sessionId,
+      selection: payload,
       timeoutMs: ChatSuggestionsTimeoutMs,
       label: `chat.suggestions.${payload.phase}`,
       timeoutMessage: '聊天建议生成请求超时。',
@@ -216,6 +214,7 @@ export class AssistanceService implements AssistanceServiceApi {
   /** 从模型解析开始计时，传递同一中止信号，并等待底层操作实际收尾。 */
   private async runAuxiliaryTask<T>(input: {
     taskId: AuxiliaryModelTaskId
+    selection: Pick<ChatTranslateThinkingRequest, 'provider' | 'model'>
     sessionId: string
     timeoutMs: number
     label: string
@@ -249,7 +248,9 @@ export class AssistanceService implements AssistanceServiceApi {
               taskId: input.taskId,
               systemConfig,
               modelResolver: this.options.modelResolver,
-              providerCollection: this.options.config.modelProviders,
+              chatConfig: this.options.config.chatConfig,
+              selection: input.selection,
+              selectModel: this.options.selectModel,
               signal: abortSignal,
             })
             abortSignal.throwIfAborted()

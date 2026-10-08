@@ -1,6 +1,9 @@
 import { last } from '@velaros-ai/core'
 
-import type { ChatTraceEvent, ChatTraceEventKind } from '@/hooks/chat'
+import {
+  type ChatTraceEvent,
+  type ChatTraceEventKind,
+} from '@/hooks/chat/runtime/hooks/useChat/index'
 
 import { genTraceId } from './chatSessionFactories'
 

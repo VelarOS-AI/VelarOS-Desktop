@@ -31,11 +31,12 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
     modelRequestOptions: { requestPolicy: { temperature: 0.2 } },
   }
   const config: any = {
+    chatConfig: { provider: 'openai', model: 'chat-model', apiKey: 'chat-key', baseURL: '' },
     systemConfig: {
       auxiliaryModels: Object.fromEntries(
         ['thinkingTranslation', 'chatSuggestions'].map((id) => [
           id,
-          { enabled: true, provider: 'openai', model: 'configured-model' },
+          { provider: 'openai', model: 'configured-model', enabled: true },
         ])
       ),
     },
@@ -43,6 +44,12 @@ function fixture(overrides: Partial<AssistanceServiceOptions> = {}) {
   }
   const service = new AssistanceService({
     config,
+    selectModel: (chat, _system, selection) => ({
+      ...chat,
+      provider: selection.provider ?? chat.provider,
+      model: selection.model ?? chat.model,
+      apiKey: selection.model === 'configured-model' ? 'configured-key' : chat.apiKey,
+    }),
     requests,
     assertAccess: () => {},
     modelResolver: {
@@ -83,15 +90,51 @@ void test('uses the configured auxiliary model at the low reasoning level with t
   await service.close()
 })
 
-void test('all explicit tasks reject missing configuration before calling the model', async () => {
-  const { service, config, requests } = fixture()
-  requests.collectTextStream = async () => assert.fail('unconfigured model must not run')
+void test('unconfigured translation uses the requested conversation model', async () => {
+  const { service, config, selections } = fixture()
   config.systemConfig.auxiliaryModels.thinkingTranslation = {
-    enabled: false,
     provider: '',
     model: '',
+    enabled: true,
   }
+  assert.deepEqual(await service.translateThinking({ ...request, model: 'session-model' }), {
+    text: 'translated',
+  })
+  assert.deepEqual(selections, [
+    {
+      provider: 'openai',
+      model: 'session-model',
+      apiKey: 'chat-key',
+      baseURL: '',
+      reasoningLevel: 'low',
+    },
+  ])
+  await service.close()
+})
+
+void test('disabled auxiliary features do not resolve models or read suggestion memories', async () => {
+  const { service, config, selections } = fixture({
+    readSuggestionMemories: () => assert.fail('disabled suggestions read memories'),
+  })
+  config.systemConfig.auxiliaryModels.thinkingTranslation.enabled = false
+  config.systemConfig.auxiliaryModels.chatSuggestions.enabled = false
   await assert.rejects(service.translateThinking(request), { code: 'VALIDATION' })
+  for (const phase of ['new-session', 'next-turn'] as const) {
+    assert.deepEqual(
+      await service.generateSuggestions({
+        sessionId: 'session',
+        locale: 'en-US',
+        phase,
+        transcript: 'conversation',
+      }),
+      { suggestions: [], memoryCount: 0 }
+    )
+  }
+  assert.deepEqual(selections, [])
+  config.systemConfig.auxiliaryModels.thinkingTranslation.enabled = true
+  assert.deepEqual(await service.translateThinking(request), { text: 'translated' })
+  assert.equal(selections.length, 1)
+  await service.close()
 })
 
 void test('timeout includes model resolution and stops a late resolver from starting a request', async (t) => {

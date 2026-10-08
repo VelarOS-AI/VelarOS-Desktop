@@ -29,7 +29,7 @@ export interface ChatSendRequest {
   locale?: AppLocale
   provider?: ChatProviderId
   model?: string
-  /** Hook/Agent Lab 专用：禁止对显式 provider/model 做默认回退。 */
+  /** Hook 专用：禁止对显式 provider/model 做默认回退。 */
   requireExactModel?: boolean
   /** Composer 思考力度 5 档（low/medium/high/xhigh/max）；模型不支持的档由 Platform 退到它支持的最高档。 */
   reasoningLevel?: ReasoningLevel
@@ -230,7 +230,7 @@ export interface ChatDebugTracePage {
   /** 根会话当前任务的支线：子任务、搜索与整理各自的会话。 */
   branches: Array<{
     sessionId: string
-    kind: 'search' | 'agent' | 'context'
+    kind: 'search' | 'agent' | 'context' | 'verification'
     status: 'active' | 'closed'
   }>
   turns: ChatDebugTurn[]

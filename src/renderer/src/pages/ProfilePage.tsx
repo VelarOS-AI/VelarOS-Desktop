@@ -8,6 +8,7 @@ import {
   CoinsIcon,
   CopyIcon,
   DownloadSimpleIcon,
+  RobotIcon,
   UserCircleIcon,
   UsersThreeIcon,
 } from '@phosphor-icons/react'
@@ -18,27 +19,28 @@ import { isEmpty, Log } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 
-import { getDesktopModelProviderPreset } from '@shared/model/DesktopModelCatalog'
-import { FeedbackDialog } from '@/components/account/FeedbackDialog'
+import { getDesktopModelProviderPreset } from '@shared/DesktopModelCatalog'
+import { FeedbackDialog } from '@/components/FeedbackDialog'
+import { useAgentFeedback } from '@/hooks/account/useAgentFeedback'
 import {
   checkDesktopUpdates,
   downloadDesktopUpdate,
   useDesktopUpdateState,
 } from '@/hooks/app/useDesktopUpdate'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
-import { useTimerScope } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
   formatAccountDate,
   getAuthorizedCloudManagedModels,
 } from '@/runtime/account/cloudAccountModel'
-import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
+import { useModelPricing } from '@/runtime/ModelPricingContext'
 import { getPagePath } from '@/utils/app/layout.utils'
 
 import { buildTokenUsageOverview, formatLocalDateInput } from './tokenUsagePage.model'
 
-import styles from './ProfilePage.module.css'
+import styles from '@/styles/pages/ProfilePage.module.css'
 
 function formatCompactNumber(locale: string, value: number): string {
   const unit = value >= 1_000_000 ? 'M' : value >= 1_000 ? 'K' : ''
@@ -59,6 +61,7 @@ function formatEstimatedUsd(value: number): string {
 
 export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
+  const agentFeedback = useAgentFeedback()
   const { locale, t } = useI18n()
   const { state, refresh, getRewards, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
@@ -489,6 +492,17 @@ export default function ProfilePage(): ReactElement {
               <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
                 <ChatCircleTextIcon size={15} />
                 {t('account.menuFeedback')}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={agentFeedback.disabled}
+                onClick={() => void agentFeedback.open()}
+              >
+                <RobotIcon size={15} />
+                {t(
+                  agentFeedback.opening ? 'account.feedbackAgentOpening' : 'account.feedbackAgent'
+                )}
               </Button>
             </div>
           </section>

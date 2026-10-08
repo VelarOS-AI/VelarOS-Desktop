@@ -3,11 +3,11 @@ import { Notification, session, shell } from 'electron'
 
 import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
 
+import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import {
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
-  typedIpc,
-} from '../../adapters/ipc'
+} from '../../adapters/ipc/rendererPolicy'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import {
   DesktopPermissionService,

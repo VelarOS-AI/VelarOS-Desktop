@@ -16,7 +16,7 @@ import { Log } from '@velaros-ai/core'
 import { restoreDesktopConversationMessages } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
-import { MESSAGE_LOAD_CHUNK } from '@/hooks/chat/state/session/chatSessionState'
+import { MESSAGE_LOAD_CHUNK } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { rendererIpc } from '@/ipc'
 
 interface UseChatMessagePagingOptions {

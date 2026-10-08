@@ -12,7 +12,7 @@ src/
   shared/     主进程与渲染进程共用：空间描述、提示能力目录、会话投影、错误约定、全局类型
 packages/
   ipc/                 @velaros/ipc：IPC 通道、请求/事件契约、renderer IPC 面、产品聊天协议（protocol/）
-  arch-guard-velaros/  本仓的 arch-guard 规则插件
+  arch-guard-velaros/  本仓维护的架构检查 CLI、引擎与规则
 tests/        回归测试，镜像被测代码路径（tests/src/…、tests/scripts/…）
 scripts/      构建、检查、开发、发布与 velar-hooks CLI
 tsconfig/     四个类型检查分区（node、node-tests、web、web-tests）
@@ -53,17 +53,23 @@ Skill 能力由自包含 TypeScript 声明生成合同，入口代码在受控 N
 
 browser Skill 可在日常、项目和浏览器工作区使用。日常和项目会话在聊天框「+」选择后，由宿主为该会话提供外部浏览器标签页：优先连接可用的 Chrome，需要时按独立配置启动浏览器。浏览器工作区默认选择 browser，操作界面内的当前页面。浏览器、开发者工具和 CDP 共用当前会话的页面绑定，工作区身份与项目根保持各自的用途。
 
-模型通过 `velaros:skills` 按需查询开发规范和示例、校验包、管理安装库、加载本轮所选说明。Agent 写操作接入宿主确认，校验和安装来源遵循会话沙箱。
+模型通过 `velaros:skills` 按需查询开发规范和示例、校验包、管理安装库、加载本轮所选说明。Agent 写操作接入宿主确认，校验和安装来源由用户确认。
 
-Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 `exec({code})` 入口运行 ESM。默认预装 Execa、@vscode/ripgrep、globby、diff 与 yaml，直接使用标准 import。每个程序创建独立进程，execution 宿主统一管理审批、工作区权限、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
+Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认预装 Execa、@vscode/ripgrep、globby、diff 与 yaml，直接使用标准 import。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
 
-权限设置中的沙箱决定 Node 程序及其子进程的实际操作系统范围；「每次询问」在启动整段程序前确认，等待期间执行时钟暂停。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
+Node 程序及其子进程使用本机访问权限。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
 
 ## 主进程
 
-分层与依赖方向由 `check:main-runtime-boundary` 检查：`bootstrap`（启动与对象图装配，`bootstrap/assembly/Composition.ts` 是组合根）、`application`（`runtime/` 执行协调、`state/` 状态与持久化所有者、`services/` 服务流程）、`domain`（`types/`、`rules/`，不依赖上层）、`adapters`（`ipc/`、`hooks/`、`windows/`）、`infrastructure`（`storage/`、`network/`、`process/`、`native/`）、`utils`（无状态纯函数）。
+分层与依赖方向由 `check:main-runtime-boundary` 检查：`bootstrap`（启动与对象图装配，`bootstrap/assembly/Composition.ts` 是组合根）、`application`（`runtime/` 执行协调、`state/` 状态与持久化所有者、`services/` 服务流程）、`domain`（`types/`、`rules/`，不依赖上层）、`adapters`（`ipc/`、`hooks/`、`windows/`）、`infrastructure`（`storage/`、`native/`、`HttpClient.ts`、`StandardNodeRuntime.ts`）、`utils`（无状态纯函数）。
 
 主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、本轮改动（`ConversationRunChanges`、`ProjectRunCheckpoints`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
+
+## 模型上下文容量
+
+`ConversationConfiguration` 优先使用模型解析器给出的容量。未知模型从 1,000,000 token 的试探预算开始，扣除输出预留和安全余量；主运行时的工作窗口跟随这份输入容量。`ConversationModelDriver` 复用 Platform 的编码、错误分类与有界恢复，仅在上下文超限时更新 `ConversationContextCapacity`：服务商明确给出最大容量时按它收紧，否则从被拒请求的估算附近下调 10%，由 Platform 重新整理并发送。
+
+容量反馈按会话与模型连接配置保存在有界内存缓存里，后续提交复用；模型、端点、凭据或元数据改变后重新解析，进程重启后重新学习。仪表盘显示最近一次服务商报告的输入用量，开始发送、执行及交互恢复期间保留，收到新用量后更新。容量未经确认时显示试探预算说明，标记随用量事件和会话快照保存。
 
 ## IPC
 
@@ -74,7 +80,7 @@ Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 
 ## 渲染层
 
 - 入口 `main.tsx` → `RootRuntime`（路由、配置、账号、i18n）→ `StartupSequence` → `App`（侧栏、顶栏、页面路由）。页面是静态页表（`pages/registry`）：对话、后台任务、归档、个人、用量、设置。
-- 目录：`components/`（通用与业务组件）、`features/`（chat、system、project、browser、memory、codeViewer、onboarding、shell…）、`hooks/`（聊天运行时与 store、设置、工作区）、`runtime/`（账号、价格、会话投影、会话渲染槽）、`styles/`、`utils/`、`i18n/`、`ipc/`（renderer IPC facade，所有调用经 `rendererIpc`）。
+- 目录：`components/`（通用与业务组件）、`features/`（chat、project、browser、memory、codeViewer、onboarding、shell…）、`hooks/`（聊天运行时与 store、设置、工作区）、`runtime/`（账号、价格、会话投影、会话渲染槽）、`styles/`、`utils/`、`i18n/`、`ipc.ts`（renderer IPC facade，所有调用经 `rendererIpc`）。
 - 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆、Skill。Skill 变更广播会直接刷新已打开的设置页与聊天候选列表。
 - 构建期 CSP 注入在 `electron.vite.config.ts`；Vite 陈旧 chunk 的自愈见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)，widget 的沙箱预览见 [html-artifacts.md](./html-artifacts.md)。
 
@@ -92,8 +98,6 @@ Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 
 
 - 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、本轮改动卡（只看不回推）、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览、浏览器。
 - 扩展入口为 Skill，支持说明、标准 npm 包与外部能力的组合。
-- 接回与下线的逐项记录、已知问题：[platform-cutover.md](./platform-cutover.md)。
-
 
 ## 工作区与 Skill 组合
 
@@ -102,3 +106,9 @@ Desktop 的 JavaScript 执行统一使用随产品提供的 Node，通过单一 
 统一 Skill 租约同时决定 npm 依赖与所声明的宿主能力，普通 Node 包保留原始 API。项目只读语言查询按语言 Skill 贡献装配。通用图片能力由宿主直接提供；项目空间使用项目路径约束，系统与浏览器空间使用会话本机端口。宿主按当前项目根或浏览器会话绑定能力，缺失资源时明确失败。每轮冻结版本与授权，后台进程结束前租约保护依赖。内置 Skill 由产品更新管理，用户安装包按原有导入、升级、删除流程管理。
 
 发行资源在 node-runtime 的基础 npm 目录与 skills/<id> 的专项依赖目录分别保存，保持 README 与类型声明；Node 原生依赖解析继续优先使用工作区包。
+
+## 本轮改动卡
+
+项目会话由 `ConversationRunChanges` 和 `ProjectRunCheckpoints` 在运行前记录工作树，收尾时比较真实改动。检查点使用会话自己的影子 index 与一次性 `refs/velaros/run-changes/` 引用；用户的 index、HEAD 和分支保持原样。
+
+检查范围限制在绑定的项目根并遵守 `.gitignore`。文件清单、补丁和执行时间有界；无法取得检查点时明确保留缺口。比较结束后释放引用，`conversation-run-changes` 在终态前交给渲染层，消息的 `runChanges` 驱动回答末尾的改动卡。

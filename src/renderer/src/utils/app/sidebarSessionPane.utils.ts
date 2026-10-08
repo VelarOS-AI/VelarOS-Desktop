@@ -1,10 +1,10 @@
+import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import {
   isPageVisible,
   type PageDefinition,
   type PageGateContext,
   type PageSessionKind,
-} from '@/config/pages.config'
-import type { ChatSessionListItem } from '@/hooks/chat'
+} from '@/pages/registry/pageRegistry'
 
 type SidebarPaneSession = Pick<ChatSessionListItem, 'kind'>
 

@@ -1,3 +1,4 @@
+import type { AppLocale, StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 import type {
   StreamToolResultEffects,
   ToolCallBlock,
@@ -5,7 +6,7 @@ import type {
   UserActionCardAction,
 } from '@velaros/ipc/protocol'
 
-import { isBlank, isString, toNullable } from '@velaros-ai/core'
+import { isArray, isBlank, isFalse, isString, toNullable } from '@velaros-ai/core'
 import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/model/contracts'
 import type {
   ConversationMessageRunMarker,
@@ -40,6 +41,8 @@ import type {
   ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@/hooks/chat/runtime/models/chatTypes'
+import { type ChatUsageRecords, usageLedgerPage } from '@/hooks/chat/state/session/chatUsageLedger'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 import { projectScriptExecutionBlockForUi } from './scriptExecutionProjection'
 
@@ -423,12 +426,35 @@ export function restoreConversationMessageForProduct(
 }
 
 export function projectConversationMessageRunMarkerForUi(
-  marker: ChatMessageRunMarker
+  marker: ChatMessageRunMarker,
+  locale: AppLocale = 'zh-CN'
 ): ConversationMessageRunMarker {
+  const verification = marker.verification
+  const gaps =
+    verification?.checks.filter((check) => check.status !== 'passed' || isFalse(check.complete)) ??
+    []
+  const summary = verification
+    ? translateMessage(
+        locale,
+        verification.completed && verification.verified
+          ? verification.scope === 'independent-model-review'
+            ? 'chat.deliveryModelReviewed'
+            : 'chat.deliveryVerified'
+          : verification.completed
+            ? 'chat.deliveryUnverified'
+            : gaps.length
+              ? 'chat.deliveryIncomplete'
+              : 'chat.deliveryPending',
+        {
+          count: verification.checks.length,
+          gaps: gaps.map((check) => check.label).join('、'),
+        }
+      )
+    : null
   return {
     messageId: marker.messageId,
     status: marker.status,
-    detail: marker.detail,
+    detail: [marker.detail, summary].filter((value) => !!value).join('\n') || null,
     turnCount: marker.turnCount,
     turnKind: marker.turnKind,
     startedAt: marker.startedAt,
@@ -507,6 +533,21 @@ export function restoreConversationWorkerThreadForProduct(
   }
 }
 
+const ProjectedUsageLedgers = new WeakMap<
+  ChatUsageRecords,
+  ConversationRuntimeView['usageTelemetry']
+>()
+
+/** 不可变账本不变时复用投影，正文流式增量不再反复扫描全部历史用量。 */
+function projectUsageLedger(records: ChatUsageRecords): ConversationRuntimeView['usageTelemetry'] {
+  const cached = ProjectedUsageLedgers.get(records)
+  if (cached) return cached
+  const projected = usageLedgerPage(records).map(projectUsageTelemetryForConversationUi)
+  // 旧数组允许原地写入；只缓存具有不可变更新契约的新账本。
+  if (!isArray(records)) ProjectedUsageLedgers.set(records, projected)
+  return projected
+}
+
 export function projectConversationRuntimeForUi(
   runtime: ChatRuntimeState
 ): ConversationRuntimeView {
@@ -530,14 +571,14 @@ export function projectConversationRuntimeForUi(
     awaitingConfirmationId: runtime.awaitingConfirmationId,
     awaitingConfirmationExecutionId: runtime.awaitingConfirmationExecutionId,
     lastRunFinishedAt: runtime.lastRunFinishedAt,
-    usageTelemetry: runtime.usageTelemetry.map(projectUsageTelemetryForConversationUi),
+    usageTelemetry: projectUsageLedger(runtime.usageTelemetry),
   }
 
   return runtimeView
 }
 
 export function projectUsageTelemetryForConversationUi(
-  telemetry: ChatRuntimeState['usageTelemetry'][number]
+  telemetry: StreamUsageTelemetryPayload
 ): ConversationRuntimeView['usageTelemetry'][number] {
   return {
     ...telemetry,

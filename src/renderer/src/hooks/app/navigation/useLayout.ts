@@ -1,4 +1,5 @@
-import { useBoolean } from '@/hooks/generic'
+import { useBoolean } from 'ahooks'
+
 import type { LayoutState } from '@/utils/app/layout.utils'
 
 export function useLayout(): LayoutState {

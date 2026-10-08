@@ -6,7 +6,7 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { Inline } from '@velaros-ai/ui/primitives/layout/Inline'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import {
   getSidebarSessionKeyboardItemId,

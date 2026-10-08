@@ -31,8 +31,8 @@ import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitive
 import type { BrowserPageNavigationAction } from '@velaros-ai/velaros/browser/contracts'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useTimerScope } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { useI18n } from '@/i18n/core/I18nContext'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
@@ -47,7 +47,7 @@ import { resolveBrowserHeaderControlAvailability } from './browserHeaderControls
 import { BrowserViewportModeButton } from './BrowserViewportModeButton'
 import { BrowserViewportResolutionButton } from './BrowserViewportResolutionButton'
 
-import styles from '../workspace/BrowserWorkspaceStage.module.css'
+import styles from '@/styles/features/browser/BrowserWorkspaceStage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const EmptyBrowserSiteUrls: string[] = []

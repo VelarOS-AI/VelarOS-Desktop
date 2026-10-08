@@ -6,7 +6,7 @@ import { Log } from '@velaros-ai/core'
 import { getChatState, useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { getChatStreamProjectionCheckpoint } from '@/hooks/chat/runtime/models/chatStreamingStore'
 import { saveSessionToDisk } from '@/hooks/chat/state/session/chatSessionDiskIO'
-import { useMonotonicAsyncRequest } from '@/hooks/generic'
+import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { rendererIpc } from '@/ipc'
 
 const log = Log.tag('chat-stream-snapshot-recovery')

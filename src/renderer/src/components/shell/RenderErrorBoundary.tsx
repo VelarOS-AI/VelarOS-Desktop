@@ -19,7 +19,7 @@ import { type RenderErrorSelfHealPort } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Result } from '@velaros-ai/ui/primitives/display/Result'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
   isStaleModuleLoadError,

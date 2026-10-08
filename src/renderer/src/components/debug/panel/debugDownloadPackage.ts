@@ -5,7 +5,7 @@ import { isArray, isObject, isString } from '@velaros-ai/core'
 
 import type { DebugModuleId } from '@/hooks/debug/debugPanelStore'
 import type { DebugIpcTapEvent } from '@/hooks/debug/debugTraceTypes'
-import type { RuntimeInspectionConsoleEntry } from '@/utils/debug'
+import { type RuntimeInspectionConsoleEntry } from '@/utils/debug/runtimeInspectionBuffer'
 
 const DebugDownloadPackageSchemaVersion = 5
 const RedactedSecret = '[REDACTED_SECRET]'

@@ -40,7 +40,7 @@ import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
-import { createLiveChatToolRenderCapabilities } from '@/hooks/chat/toolRender/createLiveChatToolRenderCapabilities'
+import { createLiveChatToolRenderCapabilities } from '@/hooks/chat/createLiveChatToolRenderCapabilities'
 import { useThinkingTranslationAvailable } from '@/runtime/conversation/desktopConversationBlockHooks'
 import { DesktopConversationComposerPortProvider } from '@/runtime/conversation/DesktopConversationComposerPortProvider'
 

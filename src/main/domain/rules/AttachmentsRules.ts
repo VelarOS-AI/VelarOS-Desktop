@@ -3,7 +3,7 @@ import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { AppError } from '@velaros-ai/core/error'
 import { TextFileErrorCodes } from '@velaros-ai/core/text-files/contracts'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import {
   OptionalNumberSchema,

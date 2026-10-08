@@ -37,6 +37,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
 import {
   isPlainObject,
@@ -58,7 +59,7 @@ import {
 } from '@velaros-ai/velaros/browser/contracts'
 import { browserScreenshotPolicy } from '@velaros-ai/velaros/browser/renderer'
 
-import { useLatest, useMemoizedFn, useTimerScope } from '@/hooks/generic'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 

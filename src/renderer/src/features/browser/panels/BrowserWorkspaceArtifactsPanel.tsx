@@ -12,6 +12,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import type { BrowserWorkspaceArtifactKind, BrowserWorkspaceArtifactListItem } from '@velaros/ipc'
+import { useMemoizedFn } from 'ahooks'
 
 import { isEmpty, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -22,8 +23,7 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { CopyButton } from '@velaros-ai/ui/product/buttons/CopyButton'
 
-import { useMemoizedFn } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
 import {
@@ -37,7 +37,7 @@ import {
 import { useBrowserWorkspaceArtifactsPanel } from '../hooks/useBrowserWorkspaceArtifactsPanel'
 import { useSessionLocalImage } from '../hooks/useSessionLocalImage'
 
-import styles from './BrowserWorkspaceArtifactsPanel.module.css'
+import styles from '@/styles/features/browser/panels/BrowserWorkspaceArtifactsPanel.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 const log = Log.tag('BrowserWorkspaceArtifactsPanel')

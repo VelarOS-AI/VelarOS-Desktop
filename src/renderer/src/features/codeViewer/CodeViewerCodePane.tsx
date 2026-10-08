@@ -6,7 +6,7 @@ import { EditorView, lineNumbers } from '@codemirror/view'
 import { isCodeViewerPythonPath, resolveCodeViewerLanguage } from './codeViewerLanguage'
 import { resolveCodeViewerPythonHighlight } from './codeViewerPythonHighlight'
 
-import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
+import styles from '@/styles/features/CodeViewer.module.css'
 
 interface CodeViewerCodePaneProps {
   content: string

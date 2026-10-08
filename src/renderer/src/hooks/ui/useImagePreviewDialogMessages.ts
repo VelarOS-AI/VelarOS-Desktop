@@ -2,8 +2,8 @@ import { useMemo } from 'react'
 
 import { type ImagePreviewDialogMessages } from '@velaros-ai/ui/primitives/overlays/ImagePreviewDialog'
 
-import { readMessage } from '@/i18n'
-import { useI18n } from '@/i18n'
+import { readMessage } from '@/i18n/core/i18n.shared'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 export function useImagePreviewDialogMessages(): ImagePreviewDialogMessages {
   const { t, locale } = useI18n()

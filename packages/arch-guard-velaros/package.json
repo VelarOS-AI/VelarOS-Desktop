@@ -1,13 +1,33 @@
 {
   "name": "@velaros/arch-guard-velaros",
   "version": "0.1.0",
-  "description": "VelarOS Desktop arch-guard plugin: project paths, layer rules, forbidden imports and project-specific checks.",
+  "description": "VelarOS Desktop architecture guard: CLI, analysis engine, code-style rules and project checks.",
   "private": true,
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/engine/plugin.d.ts",
+      "import": "./dist/engine/plugin.js"
+    },
+    "./reporters": {
+      "types": "./dist/engine/reporters/index.d.ts",
+      "import": "./dist/engine/reporters/index.js"
+    },
+    "./checks": {
+      "types": "./dist/engine/checks/index.d.ts",
+      "import": "./dist/engine/checks/index.js"
+    },
+    "./checks/code-style": {
+      "types": "./dist/engine/checks/code-style/index.d.ts",
+      "import": "./dist/engine/checks/code-style/index.js"
+    },
+    "./checks/duplication": {
+      "types": "./dist/engine/checks/duplication/index.d.ts",
+      "import": "./dist/engine/checks/duplication/index.js"
     }
   },
   "scripts": {
@@ -17,10 +37,14 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@velaros-ai/arch-guard": "github:VelarOS-AI/VelarOS-Arch-Guard#ce2b221d99c1b93736568f281a180ad3593f086f"
+    "picomatch": "^4.0.3",
+    "typescript": "^5.7.0"
   },
   "devDependencies": {
     "@types/node": "^26.4.0",
-    "typescript": "^5.7.0"
+    "@types/picomatch": "^3.0.1"
+  },
+  "bin": {
+    "arch-guard": "bin/arch-guard.mjs"
   }
 }

@@ -12,6 +12,7 @@ import type {
   ChatHookFocusSessionEvent,
   ChatHookProvideGuidanceEvent,
 } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
 import {
   AppError,
@@ -42,7 +43,6 @@ import type {
   ChatSession,
   ChatState,
 } from '@/hooks/chat/runtime/models/chatTypes'
-import { useMemoizedFn } from '@/hooks/generic'
 import {
   prepareWorkspaceForOutboundMessage,
   syncSelectedWorkspaceContextForSpace,
@@ -63,11 +63,15 @@ import {
   createSession,
   genRunId,
   makeTextBlock,
+} from '../../../state/session/chatSessionFactories'
+import {
   resolveLatestMessageRunScope,
-  selectFolderMemberSession,
   serializeUserMessage,
+} from '../../../state/session/chatSessionMessageState'
+import {
+  selectFolderMemberSession,
   sortSessions,
-} from '../../../state/session/chatSessionState'
+} from '../../../state/session/chatSessionPersistence'
 import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import { isChatSessionBusy } from '../../models/chatRuntimeLifecycle'
 

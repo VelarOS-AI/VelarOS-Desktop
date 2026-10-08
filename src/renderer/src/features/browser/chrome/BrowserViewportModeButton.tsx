@@ -1,10 +1,10 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
+import { useMemoizedFn } from 'ahooks'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
-import { useMemoizedFn } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import type { BrowserPageStageController } from '../hooks/useBrowserPageStage'
 
@@ -15,7 +15,7 @@ import {
   resolveDefaultBrowserViewportMode,
 } from './browserViewportModes'
 
-import styles from '../workspace/BrowserWorkspaceStage.module.css'
+import styles from '@/styles/features/browser/BrowserWorkspaceStage.module.css'
 
 interface BrowserViewportModeButtonProps {
   availableWidth: number

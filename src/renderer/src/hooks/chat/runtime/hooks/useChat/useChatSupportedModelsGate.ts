@@ -6,7 +6,7 @@ import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/mod
 import {
   getDesktopModelProviderPreset,
   getDesktopVisibleProviderModels,
-} from '@shared/model/DesktopModelCatalog'
+} from '@shared/DesktopModelCatalog'
 import { setChatState } from '@/hooks/chat/runtime/models/chatStore'
 import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {

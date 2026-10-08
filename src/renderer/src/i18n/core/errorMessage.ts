@@ -2,7 +2,7 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 
 import { isString } from '@velaros-ai/core'
 
-import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
+import { readUserFacingErrorMessage } from '@shared/UserFacingError'
 
 import type { MessageKey } from '../messages'
 

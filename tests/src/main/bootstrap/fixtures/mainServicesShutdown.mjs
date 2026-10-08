@@ -84,11 +84,12 @@ runtime.close = () => {
 const assistanceConfigured = deferred()
 let assistanceSignal
 const assistance = new AssistanceService({
+  selectModel: (chat, _system, selection) => ({ ...chat, ...selection }),
   assertAccess: () => sessionAccess.assertAuthenticated(),
   config: {
     systemConfig: {
       auxiliaryModels: {
-        thinkingTranslation: { enabled: true, provider: 'openai', model: 'test' },
+        thinkingTranslation: { provider: 'openai', model: 'test' },
       },
     },
     modelProviders: { findRuntimeConfig: () => ({ apiKey: '', baseURL: '' }) },
@@ -139,6 +140,7 @@ const hookDeliveryCancelled = assert.rejects(
 )
 const calls = []
 const historyReleased = deferred()
+const windowsReleased = deferred()
 const cliReleased = deferred()
 const workspaceReleased = deferred()
 const attachmentReleased = deferred()
@@ -150,79 +152,90 @@ const consentFailure = new Error('consent cleanup failed')
 const mark = (name) => () => {
   calls.push(name)
 }
-const services = new MainServices({
-  calls,
-  conversationRuntime: runtime,
-  assistanceService: assistance,
-  runtimeInspection: inspection,
-  hookBridge: hookState.hookBridge,
-  hookTaskDelivery: hookState.hookTaskDelivery,
-  velarHookGuideRelay: hookState.velarHookGuideRelay,
-  workspaceRootService: {
-    close: async () => {
-      calls.push('workspaces')
-      if (process.argv[2] === 'workspace-close') await workspaceReleased.promise
+const services = new MainServices(
+  {
+    calls,
+    conversationRuntime: runtime,
+    assistanceService: assistance,
+    runtimeInspection: inspection,
+    hookBridge: hookState.hookBridge,
+    hookTaskDelivery: hookState.hookTaskDelivery,
+    velarHookGuideRelay: hookState.velarHookGuideRelay,
+    workspaceRootService: {
+      close: async () => {
+        calls.push('workspaces')
+        if (process.argv[2] === 'workspace-close') await workspaceReleased.promise
+      },
     },
+    streamRecoveryStore: {
+      close: async () => {
+        calls.push('stream-recovery')
+        if (process.argv[2] === 'stream-close') await streamReleased.promise
+        if (process.argv[2] === 'stream-failed') throw streamFailure
+      },
+    },
+    cliService: {
+      interrupt: () => {
+        calls.push('cli-interrupt')
+        return Promise.resolve()
+      },
+      dispose: () => {
+        calls.push('cli')
+        if (process.argv[2] === 'cli-failed') return Promise.reject(cliFailure)
+        return process.argv[2] === 'cli-close' ? cliReleased.promise : Promise.resolve()
+      },
+    },
+    shellHosts: {
+      terminateAll: () => {
+        calls.push('shell-hosts-interrupt')
+        return Promise.resolve()
+      },
+      dispose: () => {
+        calls.push('shell-hosts')
+        return Promise.resolve()
+      },
+    },
+    browserService: { close: () => calls.push('browser') },
+    browserPreviewService: {
+      interrupt: async () => {},
+      close: async () => {
+        calls.push('browser-preview')
+      },
+    },
+    velarHookHttpServer: { revokeAuthenticatedConnections: noop, stop: async () => {} },
+    attachmentService: {
+      close: async () => {
+        calls.push('attachments')
+        if (process.argv[2] === 'attachment-close') await attachmentReleased.promise
+      },
+    },
+    historyService: {
+      close: async () => {
+        calls.push('chat-write')
+        if (process.argv[2] === 'blocked-disposal') await historyReleased.promise
+      },
+    },
+    desktopUpdateService: { dispose: mark('update') },
+    productAnalyticsConsent: {
+      start: noop,
+      dispose: () => {
+        calls.push('consent')
+        if (process.argv[2] === 'consent-failed') return Promise.reject(consentFailure)
+        return process.argv[2] === 'consent-close' ? consentReleased.promise : Promise.resolve()
+      },
+    },
+    cloudAccountService: { flushProductAnalytics: mark('analytics') },
   },
-  streamRecoveryStore: {
-    close: async () => {
-      calls.push('stream-recovery')
-      if (process.argv[2] === 'stream-close') await streamReleased.promise
-      if (process.argv[2] === 'stream-failed') throw streamFailure
-    },
-  },
-  cliService: {
-    interrupt: () => {
-      calls.push('cli-interrupt')
-      return Promise.resolve()
-    },
-    dispose: () => {
-      calls.push('cli')
-      if (process.argv[2] === 'cli-failed') return Promise.reject(cliFailure)
-      return process.argv[2] === 'cli-close' ? cliReleased.promise : Promise.resolve()
-    },
-  },
-  shellHosts: {
-    terminateAll: () => {
-      calls.push('shell-hosts-interrupt')
-      return Promise.resolve()
-    },
-    dispose: () => {
-      calls.push('shell-hosts')
-      return Promise.resolve()
-    },
-  },
-  browserService: { close: () => calls.push('browser') },
-  browserPreviewService: {
-    interrupt: async () => {},
-    close: async () => {
-      calls.push('browser-preview')
-    },
-  },
-  velarHookHttpServer: { revokeAuthenticatedConnections: noop, stop: async () => {} },
-  attachmentService: {
-    close: async () => {
-      calls.push('attachments')
-      if (process.argv[2] === 'attachment-close') await attachmentReleased.promise
-    },
-  },
-  historyService: {
-    close: async () => {
-      calls.push('chat-write')
-      if (process.argv[2] === 'blocked-disposal') await historyReleased.promise
-    },
-  },
-  desktopUpdateService: { dispose: mark('update') },
-  productAnalyticsConsent: {
-    start: noop,
-    dispose: () => {
-      calls.push('consent')
-      if (process.argv[2] === 'consent-failed') return Promise.reject(consentFailure)
-      return process.argv[2] === 'consent-close' ? consentReleased.promise : Promise.resolve()
-    },
-  },
-  cloudAccountService: { flushProductAnalytics: mark('analytics') },
-})
+  async () => {
+    calls.push('windows')
+    assert.equal(calls.includes('shell-hosts'), true)
+    assert.equal(calls.includes('browser'), true)
+    assert.equal(calls.includes('chat-write'), false)
+    assert.equal(calls.includes('stream-recovery'), false)
+    assert.equal(ipcReleases, 0)
+    if (process.argv[2] === 'windows-close') await windowsReleased.promise
+  }
+)
 services.registerHandlers()
 services.registerHandlers()
 assert.equal(ipcRegistrations, 1)
@@ -272,6 +285,12 @@ try {
   assert.equal(environmentCloses, 1)
   assert.deepEqual(unhandled, [])
   assert.throws(() => runtime.resolve('later').submit({}, request('later')))
+  if (process.argv[2] === 'windows-close') {
+    assert.equal(calls.includes('windows'), true)
+    assert.equal(calls.includes('chat-write'), false)
+    assert.equal(calls.includes('stream-recovery'), false)
+    windowsReleased.resolve()
+  }
   if (process.argv[2] === 'blocked-disposal') {
     assert.equal(calls.includes('chat-write'), true)
     historyReleased.resolve()
@@ -330,6 +349,7 @@ try {
     'shell-hosts-interrupt',
     'shell-hosts',
     'browser',
+    'windows',
     'chat-write',
     'stream-recovery',
     'workspaces',
@@ -348,6 +368,7 @@ try {
 } finally {
   process.off('unhandledRejection', onUnhandled)
   historyReleased.resolve()
+  windowsReleased.resolve()
   consentReleased.resolve()
   cliReleased.resolve()
   workspaceReleased.resolve()

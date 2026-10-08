@@ -60,8 +60,8 @@ import {
 import { ShellActionBar } from '@/features/shell/contributions/ShellContributionSurfaces'
 import { projectShellSidePanelsToAuxiliaryTabs } from '@/features/shell/contributions/shellSidePanelProjection'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
-import type { ChatMessage, ChatWorkerThread } from '@/hooks/chat'
-import { useI18n } from '@/i18n'
+import { type ChatMessage, type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
+import { useI18n } from '@/i18n/core/I18nContext'
 import {
   projectConversationWorkerThreadForUi,
   projectProductConversationMessagesForUi,
@@ -77,7 +77,7 @@ const LazyChatProjectWorkspaceStage = lazy(async () =>
   }))
 )
 const LazyChatSystemWorkspaceStage = lazy(async () =>
-  import('@/features/system/ChatSystemWorkspaceStage').then((module) => ({
+  import('@/features/ChatSystemWorkspaceStage').then((module) => ({
     default: module.ChatSystemWorkspaceStage,
   }))
 )

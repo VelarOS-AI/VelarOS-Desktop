@@ -44,6 +44,31 @@ void test('configuration uses real files, atomic snapshots and private file perm
   assert.deepEqual(readdirSync(f.directory), ['settings.json'])
 })
 
+void test('auxiliary switches survive disk reloads independently of model overrides and each other', (t) => {
+  const f = fixture(t)
+  const service = createConfigService(f.store, createTestModelProviderCollection())
+  for (const task of ['thinkingTranslation', 'chatSuggestions'] as const) {
+    for (const enabled of [false, true]) {
+      const system = service.systemConfig
+      const sibling = task === 'thinkingTranslation' ? 'chatSuggestions' : 'thinkingTranslation'
+      const previousSibling = structuredClone(system.auxiliaryModels[sibling])
+      system.auxiliaryModels[task] = { provider: '', model: '', enabled }
+      service.systemConfig = system
+      const restarted = createConfigStore({
+        filePath: f.filePath,
+        normalizer: f.normalizer,
+        isWritable: () => true,
+      })
+      assert.deepEqual(restarted.store.system.auxiliaryModels[task], {
+        provider: '',
+        model: '',
+        enabled,
+      })
+      assert.deepEqual(restarted.store.system.auxiliaryModels[sibling], previousSibling)
+    }
+  }
+})
+
 void test('provider cache capability preserves false, true and absence across disk and service updates', (t) => {
   const f = fixture(t)
   const service = createConfigService(f.store, createTestModelProviderCollection())
@@ -204,6 +229,8 @@ void test('settings written by an older version lose the retired items and keep 
           ...written.system.advancedRuntime,
           maxConcurrentSubAgents: 6,
           workspaceSandboxEnabled: true,
+          permissionConfirmationMode: 'ask-every-time',
+          toolProtocol: 'text',
         },
         mcpServers: [{ name: 'demo', command: 'demo-server', args: [], env: {} }],
       },
@@ -217,15 +244,23 @@ void test('settings written by an older version lose the retired items and keep 
   const store = f.store.store
   assert.deepEqual(Object.keys(store).sort(), ['browser', 'chat', 'system'])
   assert.equal(store.system.memory.enabled, false)
-  assert.equal(store.system.advancedRuntime.workspaceSandboxEnabled, true)
+  assert.equal(store.system.advancedRuntime.permissionConfirmationMode, 'standard-open')
+  assert.equal(store.system.advancedRuntime.toolProtocol, 'text')
   assert.equal(Object.hasOwn(store.system, 'mcpServers'), false)
   assert.equal(Object.hasOwn(store.system.advancedRuntime, 'maxConcurrentSubAgents'), false)
 
   // 读到与归一化结果不同的文件会当场重写：退役的项目域、MCP 声明与并发上限不再留在盘上。
   const rewritten = readFileSync(f.filePath, 'utf8')
-  for (const retired of ['project', 'mcpServers', 'maxConcurrentSubAgents', 'fixture-token'])
+  for (const retired of [
+    'project',
+    'mcpServers',
+    'maxConcurrentSubAgents',
+    'workspaceSandboxEnabled',
+    'ask-every-time',
+    'fixture-token',
+  ])
     assert.equal(rewritten.includes(retired), false, retired)
-  assert.equal(f.read().system.advancedRuntime.workspaceSandboxEnabled, true)
+  assert.equal(f.read().system.advancedRuntime.permissionConfirmationMode, 'standard-open')
 })
 
 void test('legacy provider rows and injected manifests are migrated on disk without losing usable services', (t) => {
@@ -290,7 +325,7 @@ void test('legacy provider rows and injected manifests are migrated on disk with
     assert.deepEqual(migrated.system.auxiliaryModels.chatSuggestions, {
       provider: '',
       model: '',
-      enabled: false,
+      enabled: true,
     })
     const saved = readFileSync(f.filePath, 'utf8')
     assert.equal(saved.includes('retired-key'), false)

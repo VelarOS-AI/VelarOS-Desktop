@@ -2,7 +2,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import type { AttachmentServiceApi } from '../../application/services/AttachmentService'
 
-import { type IpcAdapter, IpcEndpoint } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
 class AttachmentIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly service: AttachmentServiceApi) {

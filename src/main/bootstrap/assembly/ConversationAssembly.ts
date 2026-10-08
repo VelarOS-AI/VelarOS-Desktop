@@ -23,7 +23,8 @@ import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
-import { resolveStandardNodeExecutable } from '../../infrastructure/process/StandardNodeRuntime'
+import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
+import { resolveStandardNodeExecutable } from '../../infrastructure/StandardNodeRuntime'
 import { ProjectRunCheckpoints } from '../../infrastructure/storage/ProjectRunCheckpoints'
 
 import { cliService } from './cli'
@@ -49,6 +50,7 @@ export function assembleConversation(deps: {
   shellHosts: ShellHostRegistryApi
   memory: MemoryServiceApi
   skills: SkillRegistryApi
+  feedback: AgentFeedbackApi
   browser: Pick<BrowserServiceApi, 'conversation' | 'getSite'>
   /** 网上查资料的无头页面。 */
   web: WebSpacePort
@@ -62,6 +64,7 @@ export function assembleConversation(deps: {
   })
   return createConversationRuntime({
     skills: deps.skills,
+    feedback: deps.feedback,
     nodeExecutable: resolveStandardNodeExecutable(),
     nodePackagesDirectory: app.isPackaged ? join(process.resourcesPath, 'node-runtime') : undefined,
     shells: deps.shellHosts,

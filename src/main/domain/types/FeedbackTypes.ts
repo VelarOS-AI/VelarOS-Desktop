@@ -1,3 +1,5 @@
+import type { OperationContext } from '@velaros-ai/kernel'
+
 export interface FeedbackEvidenceTextEntry {
   readonly path: string
   readonly content: string
@@ -22,4 +24,17 @@ export interface SanitizedFeedbackEvidencePackage {
 export interface RedactionResult {
   readonly text: string
   readonly count: number
+}
+
+export interface AgentFeedbackContext {
+  signal: AbortSignal
+  confirm(message: string, signal: AbortSignal): Promise<void>
+  recordEffect: OperationContext['recordEffect']
+}
+
+export interface AgentFeedbackApi {
+  submit(
+    input: { message: string },
+    context: AgentFeedbackContext
+  ): Promise<{ submitted: true; id: string }>
 }

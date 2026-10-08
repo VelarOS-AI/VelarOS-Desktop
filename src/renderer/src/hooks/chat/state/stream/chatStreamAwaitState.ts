@@ -3,7 +3,7 @@ import type {
   StreamAwaitingInputPayload,
 } from '@velaros/ipc/protocol'
 
-import type { ChatSession } from '@/hooks/chat'
+import { type ChatSession } from '@/hooks/chat/runtime/hooks/useChat/index'
 
 import {
   appendSessionTrace,

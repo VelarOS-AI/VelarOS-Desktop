@@ -24,7 +24,7 @@ import { CloudSessionState } from '../../../../src/main/application/state/CloudS
 import type {
   HttpClientApi,
   JsonRequestOptions,
-} from '../../../../src/main/infrastructure/network/HttpClient'
+} from '../../../../src/main/infrastructure/HttpClient'
 
 const Session: CloudPasswordSession = {
   account: {

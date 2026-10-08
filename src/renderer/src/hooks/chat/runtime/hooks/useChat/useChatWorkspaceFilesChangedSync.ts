@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
+import { useMemoizedFn } from 'ahooks'
 
 import { isEmpty } from '@velaros-ai/core'
 
 import { setChatState } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
-import { useMemoizedFn } from '@/hooks/generic'
 import { rendererIpc } from '@/ipc'
 
 function bumpWorkspaceVersion(session: ChatSession): ChatSession {

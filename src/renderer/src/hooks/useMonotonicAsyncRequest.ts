@@ -1,6 +1,5 @@
 import { useRef } from 'react'
-
-import { useMemoizedFn } from '@/hooks/ahooks'
+import { useMemoizedFn } from 'ahooks'
 
 interface UseMonotonicAsyncRequestResult {
   /** 开始一次逻辑异步请求代际。 */

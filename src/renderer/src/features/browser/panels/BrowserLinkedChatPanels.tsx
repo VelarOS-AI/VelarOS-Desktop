@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 
 import { BrowserChatPopoutWindowFrameName } from '@shared/constants/windows'
 import { LinkedChatPanel, LinkedChatPopout } from '@/features/chat/surfaces/LinkedChatPanel'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 interface BrowserLinkedChatPaneProps {
   chatPane: ReactNode

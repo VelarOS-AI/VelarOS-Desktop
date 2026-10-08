@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
-
-import { useLatest, useUnmount } from '@/hooks/generic'
+import { useLatest, useUnmount } from 'ahooks'
 
 export function useBrowserLayoutActiveCallbackBridge(
   isBrowserLayoutActive: boolean,

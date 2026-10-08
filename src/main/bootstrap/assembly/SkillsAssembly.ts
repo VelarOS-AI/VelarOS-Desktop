@@ -17,7 +17,7 @@ import {
   resolveStandardNodeExecutable,
   resolveStandardNodeVersion,
   resolveStandardNpmCli,
-} from '../../infrastructure/process/StandardNodeRuntime'
+} from '../../infrastructure/StandardNodeRuntime'
 
 import { storagePathService } from './SharedResources'
 
@@ -28,9 +28,14 @@ export function assembleSkills(shells: ShellHostRegistryApi): SkillRegistryApi {
   return createSkillRegistry({
     directory,
     nodeVersion: resolveStandardNodeVersion(),
-    builtins: builtinSkillDirectories(
-      runtimeDirectory ? join(runtimeDirectory, 'skills') : undefined
-    ),
+    builtins: [
+      ...builtinSkillDirectories(runtimeDirectory ? join(runtimeDirectory, 'skills') : undefined),
+      join(
+        app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'),
+        'skills',
+        'problem-feedback'
+      ),
+    ],
     packages: nodeRuntimePackages.defaults(runtimeDirectory),
     lock: createExclusiveSqliteLock(
       () => new BetterSqlite3(join(directory, 'lock.sqlite'), { timeout: 0 })
@@ -39,7 +44,7 @@ export function assembleSkills(shells: ShellHostRegistryApi): SkillRegistryApi {
       executable: resolveStandardNodeExecutable(),
       npmCli: resolveStandardNpmCli(runtimeDirectory),
       cacheDirectory: join(directory, 'npm-cache'),
-      host: shells.host(directory, 'workspace-write'),
+      host: shells.host(directory),
     }),
   })
 }

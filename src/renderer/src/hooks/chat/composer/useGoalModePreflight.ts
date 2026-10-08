@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppLocale, UserActionCard, UserActionCardResult } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
-import { useMemoizedFn } from '@/hooks/generic'
-import { translateMessage } from '@/i18n'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 import { shouldRequestGoalModePreflight } from '@/utils/chat/goalModePromptIntent.utils'
 
 interface ResolveGoalModeInput {

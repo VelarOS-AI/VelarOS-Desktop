@@ -1,4 +1,4 @@
-@reference "../../../index.css";
+@reference "@/styles/index.css";
 
 .root {
   min-width: 0;

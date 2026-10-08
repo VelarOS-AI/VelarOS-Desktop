@@ -2,7 +2,7 @@ import {
   getRuntimeInspectionConsoleRevision,
   type RuntimeInspectionConsoleEntry,
   subscribeRuntimeInspectionConsoleEntries,
-} from '@/utils/debug'
+} from '@/utils/debug/runtimeInspectionBuffer'
 
 type ConsoleSnapshotCache = {
   storeRevision: number

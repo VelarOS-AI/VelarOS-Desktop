@@ -17,7 +17,7 @@ import {
 import {
   isDesktopModelProviderIdSupported,
   isDesktopModelProviderPresetSupported,
-} from '@shared/model/DesktopModelCatalog'
+} from '@shared/DesktopModelCatalog'
 
 import {
   collectPersistedDynamicProviderIds,
@@ -303,10 +303,10 @@ class ConfigNormalizer implements ConfigNormalizerApi {
     const entries = Object.entries(defaults).map(([taskId, defaultConfig]) => {
       const rawInput = input?.[taskId]
       const rawProvider = rawInput?.provider?.trim()
-      if (rawProvider && this.isKnownUnsupportedProviderId(rawProvider))
-        return [taskId, defaultConfig] as const
-      const model = rawInput?.model?.trim() ?? defaultConfig.model
       const enabled = isBoolean(rawInput?.enabled) ? rawInput.enabled : defaultConfig.enabled
+      if (rawProvider && this.isKnownUnsupportedProviderId(rawProvider))
+        return [taskId, { ...defaultConfig, enabled }] as const
+      const model = rawInput?.model?.trim() ?? defaultConfig.model
       const provider = this.normalizeProviderId(rawProvider) ?? defaultConfig.provider
       return [taskId, { provider, model, enabled }] as const
     })

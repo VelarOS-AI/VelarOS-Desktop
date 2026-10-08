@@ -1,4 +1,4 @@
-import type { Check } from '@velaros-ai/arch-guard'
+import type { Check } from '../../engine/index'
 
 import { mainBundlePlatformPackages } from './mainBundlePlatformPackages'
 import { modelRuntimeComposition } from './modelRuntimeComposition'

@@ -5,10 +5,10 @@ import type {
   ConversationStickyDockContent,
 } from '@velaros-ai/ui/conversation'
 
-import { GoalDockCard } from '@/components/business/session'
+import { GoalDockCard } from '@/components/business/GoalDockCard'
 import { ChatRunningRuntimeMark } from '@/components/chat/conversation/ChatRunningRuntimeMark'
-import { MessageFileChangeSummary } from '@/components/chat/conversation/files/MessageFileChangeSummary'
-import { UserActionCard } from '@/components/chat/conversation/tools/UserActionCard'
+import { MessageFileChangeSummary } from '@/components/chat/conversation/MessageFileChangeSummary'
+import { UserActionCard } from '@/components/chat/conversation/UserActionCard'
 import {
   ChatMessageRenderFailureAlert,
   RenderErrorBoundary,

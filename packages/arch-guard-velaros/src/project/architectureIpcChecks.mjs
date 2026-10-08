@@ -146,7 +146,7 @@ function checkIpcChannelCoverage(ipcMembers, report) {
     const memberReference = `IpcChannel.${name}`
 
     if (!MAIN_ONLY_IPC_CHANNELS.has(name) && !rendererIpcSource.includes(memberReference)) {
-      coverageSection.add(`${name}: missing from src/renderer/src/ipc/index.ts API wiring.`)
+      coverageSection.add(`${name}: missing from src/renderer/src/ipc.ts API wiring.`)
     }
 
     if (!ipcProducerSource.includes(memberReference)) {
@@ -262,19 +262,19 @@ function checkRendererIpcBindings(report) {
     !rendererIpcSource.includes('satisfies RendererIpcApi')
   ) {
     preloadSection.add(
-      'src/renderer/src/ipc/index.ts must route IPC calls through @electron-toolkit/typed-ipc renderer helpers and RendererIpcApi.'
+      'src/renderer/src/ipc.ts must route IPC calls through @electron-toolkit/typed-ipc renderer helpers and RendererIpcApi.'
     )
   }
 
   if (/export\s+const\s+rendererIpc\s*=\s*\{[\s\S]*\n\s{2}\.\.\./.test(rendererIpcSource)) {
     preloadSection.add(
-      'src/renderer/src/ipc/index.ts must not spread the flat IPC method table into rendererIpc; export grouped business domains only.'
+      'src/renderer/src/ipc.ts must not spread the flat IPC method table into rendererIpc; export grouped business domains only.'
     )
   }
 
   if (/\bconst\s+ipcMethods\s*=/.test(rendererIpcSource)) {
     preloadSection.add(
-      'src/renderer/src/ipc/index.ts must not maintain a separate flat ipcMethods table; bind channels directly inside rendererIpc.<domain>.'
+      'src/renderer/src/ipc.ts must not maintain a separate flat ipcMethods table; bind channels directly inside rendererIpc.<domain>.'
     )
   }
 
@@ -284,7 +284,7 @@ function checkRendererIpcBindings(report) {
       !rendererIpcSource.includes(`  ${groupName}: {`)
     ) {
       preloadSection.add(
-        `src/renderer/src/ipc/index.ts must expose rendererIpc.${groupName} as a typed business domain.`
+        `src/renderer/src/ipc.ts must expose rendererIpc.${groupName} as a typed business domain.`
       )
     }
   }

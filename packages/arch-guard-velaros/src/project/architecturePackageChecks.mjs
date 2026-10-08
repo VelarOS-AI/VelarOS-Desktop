@@ -22,13 +22,6 @@ import {
   SOURCE_EXTENSIONS,
 } from './architecturePaths.mjs'
 
-const VersionedRangeSpecifierPattern = /^\^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
-// arch-guard 是公开包，住组织仓 VelarOS-AI/VelarOS-Arch-Guard。`@velaros-ai` 这个 scope 的 npm range
-// 会被送去要令牌的 GitHub Packages，所以三个仓都直接从公开仓库装：钉到版本 tag 或完整提交号，
-// 免鉴权、可复现（bun.lock 记的也是提交号）。
-const PublicGitHubRefSpecifierPattern = /^github:[\w.-]+\/[\w.-]+#(?:v\d+\.\d+\.\d+|[0-9a-f]{40})$/
-const isAcceptableArchGuardSpecifier = (specifier) =>
-  VersionedRangeSpecifierPattern.test(specifier) || PublicGitHubRefSpecifierPattern.test(specifier)
 // 已按职责并入当前 Platform 包或删除的旧能力包；Desktop 直接链接当前 Platform，不再单独安装。
 const RETIRED_PLATFORM_PACKAGES = [
   '@velaros-ai/browser',
@@ -279,7 +272,7 @@ function checkPackageManifestShape(packageContext, report) {
     }
 
     // 要发布的包按 npm 包的形状：发 dist、从 dist 暴露入口、prepack 时构建。private 的 workspace 包
-    // （IPC 契约直接从 src 暴露、arch-guard 插件只在本仓构建）不受这组约束。
+    // （IPC 契约直接从 src 暴露、arch-guard 工具只在本仓构建）不受这组约束。
     if (packageManifest.private !== true) {
       if (!Array.isArray(packageManifest.files) || !packageManifest.files.includes('dist')) {
         manifestSection.add(
@@ -494,10 +487,10 @@ function checkRootDependencyPolicy(report) {
     packageJson.peerDependencies ?? {},
   ]
 
-  const archGuardSpecifier = packageJson.devDependencies?.['@velaros-ai/arch-guard']
-  if (!isAcceptableArchGuardSpecifier(archGuardSpecifier ?? '')) {
+  const archGuardSpecifier = packageJson.devDependencies?.['@velaros/arch-guard-velaros']
+  if (archGuardSpecifier !== 'workspace:*') {
     dependencySection.add(
-      '@velaros-ai/arch-guard: root devDependency must be a versioned npm range (^0.2.0) or a public GitHub ref pinned to a version tag or full commit (github:owner/repo#v0.2.0).'
+      '@velaros/arch-guard-velaros: root devDependency must use workspace:* so the architecture engine and rules are maintained in Desktop.'
     )
   }
 

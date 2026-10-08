@@ -6,7 +6,7 @@ import { after, before, describe, test } from 'node:test'
 
 import type { SystemBackgroundTasksChangedEvent } from '@velaros/ipc'
 
-import { readUserFacingErrorMessage } from '@shared/errors/UserFacingError'
+import { readUserFacingErrorMessage } from '@shared/UserFacingError'
 import {
   createShellHostRegistry,
   type ShellHostRegistryApi,
@@ -39,11 +39,10 @@ async function withRegistry(
 async function startInBackground(
   shells: ShellHostRegistryApi,
   sessionId: string,
-  command = 'sleep 30',
-  mode: 'workspace-write' | 'danger-full-access' = 'danger-full-access'
+  command = 'sleep 30'
 ): Promise<string> {
   const result = await shells
-    .host(root, mode)
+    .host(root)
     .runCommand(command, { cwd: root, background: true, sessionId })
   const taskId = result.backgroundProcess?.taskId
   assert.ok(taskId, 'background command should register a task')
@@ -95,18 +94,13 @@ void describe('shared shell hosts', () => {
     })
   })
 
-  void test('the same root under another confinement mode is a separate host but one task list', async () => {
+  void test('multiple commands share the same root host and task list', async () => {
     await withRegistry(async (shells) => {
       const open = await startInBackground(shells, 'session-a')
-      const confined = await startInBackground(
-        shells,
-        'session-a',
-        'sleep 30',
-        process.platform === 'darwin' ? 'workspace-write' : 'danger-full-access'
-      )
+      const second = await startInBackground(shells, 'session-a')
 
       const listed = await shells.listBackgroundTasks({ sessionIds: ['session-a'] })
-      assert.deepEqual(new Set(listed.map((task) => task.id)), new Set([open, confined]))
+      assert.deepEqual(new Set(listed.map((task) => task.id)), new Set([open, second]))
       assert.deepEqual(
         (await shells.listBackgroundTasks({ sessionIds: ['session-a'], limit: 1 })).length,
         1
@@ -199,7 +193,7 @@ void describe('shared shell hosts', () => {
           .sort(),
         ['session-a', 'session-b']
       )
-      const result = await shells.host(root, 'danger-full-access').runCommand('printf ok', {
+      const result = await shells.host(root).runCommand('printf ok', {
         cwd: root,
       })
       assert.equal(result.stdout, 'ok')
@@ -284,13 +278,13 @@ void describe('shared shell hosts', () => {
 
   void test('after dispose no host is lent and nothing keeps running', async () => {
     const shells = createShellHostRegistry()
-    const host = shells.host(root, 'danger-full-access')
+    const host = shells.host(root)
     await startInBackground(shells, 'session-a')
 
     await shells.dispose()
 
     assert.deepEqual(await shells.listBackgroundTasks({ onlyRunning: true }), [])
-    assert.throws(() => shells.host(root, 'danger-full-access'), /不再执行命令/)
+    assert.throws(() => shells.host(root), /不再执行命令/)
     await assert.rejects(host.runCommand('printf late', { cwd: root }), /不再执行命令/)
   })
 })

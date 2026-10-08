@@ -1,6 +1,5 @@
 import ts from 'typescript'
 
-import { type CheckReportSection, defineCheck } from '@velaros-ai/arch-guard'
 import {
   CodeStyleFixPhase,
   collectCodeStyleFiles,
@@ -8,8 +7,9 @@ import {
   lineOf,
   snippetOf,
   walk,
-} from '@velaros-ai/arch-guard/checks/code-style'
-import type { FixContext } from '@velaros-ai/arch-guard/plugin'
+} from '../../engine/checks/code-style/index'
+import { type CheckReportSection, defineCheck } from '../../engine/index'
+import type { FixContext } from '../../engine/plugin'
 
 const CoreUnknownJsonRecordSpecifier = '@velaros-ai/core/utils/unknownJsonRecord'
 const UnknownJsonRecordImportSpecifiers = new Set([CoreUnknownJsonRecordSpecifier])

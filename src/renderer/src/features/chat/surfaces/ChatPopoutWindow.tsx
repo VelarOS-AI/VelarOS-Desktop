@@ -1,9 +1,8 @@
 import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useEventListener, useLatest, useMemoizedFn } from 'ahooks'
 
 import { isPresent } from '@velaros-ai/core'
-
-import { useEventListener, useLatest, useMemoizedFn } from '@/hooks/generic'
 
 interface ChatPopoutWindowProps {
   title: string

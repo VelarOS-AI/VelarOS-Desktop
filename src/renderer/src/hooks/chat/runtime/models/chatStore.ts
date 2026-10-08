@@ -26,14 +26,14 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 
 import { isFunction, toNullable } from '@velaros-ai/core'
 
+import { isFolderMemberArchived } from '../../state/session/chatFolderArchiveState.pure'
+import { createFreshFolder } from '../../state/session/chatSessionFactories'
 import {
-  createFreshFolder,
   createInitialState,
   getActiveSession,
   getActiveSessionOrNull,
-  isFolderMemberArchived,
   sortSessions,
-} from '../../state/session/chatSessionState'
+} from '../../state/session/chatSessionPersistence'
 
 import type { ChatFolder, ChatSession, ChatState, QueuedChatSubmission } from './chatTypes'
 

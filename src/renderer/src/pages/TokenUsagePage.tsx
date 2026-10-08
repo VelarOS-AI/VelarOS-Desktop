@@ -26,14 +26,15 @@ import {
 } from '@velaros-ai/ui/primitives/forms/Calendar'
 import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
 
+import { ChatUsageHistory } from '@/features/chat/components/ChatUsageHistory'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
-import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
+import { useModelPricing } from '@/runtime/ModelPricingContext'
 
 import {
-  buildTokenUsageOverview,
   createTokenUsageCalendarSelection,
+  createTokenUsageOverviewBuilder,
   formatLocalDateInput,
   type TokenUsageBucket,
   type TokenUsageModelBreakdown,
@@ -41,7 +42,7 @@ import {
   type TokenUsageRangeSelection,
 } from './tokenUsagePage.model'
 
-import styles from './TokenUsagePage.module.css'
+import styles from '@/styles/pages/TokenUsagePage.module.css'
 
 const ChartWidth = 1000
 const ChartHeight = 270
@@ -332,18 +333,18 @@ export default function TokenUsagePage(): ReactElement {
   const minimumDate = Number.isFinite(registeredTimestamp)
     ? formatLocalDateInput(Math.min(registeredTimestamp, now))
     : undefined
-  const overview = useMemo(
+  const buildOverview = useMemo(
     () =>
-      buildTokenUsageOverview({
-        sessions,
+      createTokenUsageOverviewBuilder({
         selection: rangeSelection,
         locale,
         minimumDate,
         now,
         pricingCatalog,
       }),
-    [locale, minimumDate, now, pricingCatalog, rangeSelection, sessions]
+    [locale, minimumDate, now, pricingCatalog, rangeSelection]
   )
+  const overview = useMemo(() => buildOverview(sessions), [buildOverview, sessions])
   const rangeOptions: Array<{ value: TokenUsageRangeMode; label: string }> = [
     { value: 'day', label: t('account.tokenUsageDay') },
     { value: 'week', label: t('account.tokenUsageWeek') },
@@ -423,6 +424,9 @@ export default function TokenUsagePage(): ReactElement {
                 <dd>{formatCompactNumber(locale, overview.outputTokens)}</dd>
               </div>
             </dl>
+            {overview.unknownRequests > 0 && (
+              <p>{t('account.tokenUsageUnknownRequests', { count: overview.unknownRequests })}</p>
+            )}
           </article>
 
           <article className={styles.metricGroup}>
@@ -463,6 +467,8 @@ export default function TokenUsagePage(): ReactElement {
             </ul>
           )}
         </section>
+
+        <ChatUsageHistory sessions={sessions} />
 
         <footer className={styles.notice}>
           <p>{t('account.tokenUsageDisclaimer')}</p>

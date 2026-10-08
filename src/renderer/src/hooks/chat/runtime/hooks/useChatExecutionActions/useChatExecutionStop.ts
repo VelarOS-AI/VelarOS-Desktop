@@ -1,7 +1,7 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
-import { useMemoizedFn } from '@/hooks/ahooks'
-import { readMessage } from '@/i18n'
+import { readMessage } from '@/i18n/core/i18n.shared'
 
 interface UseChatExecutionStopParams {
   locale: AppLocale

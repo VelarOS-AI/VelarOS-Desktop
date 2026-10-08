@@ -9,7 +9,7 @@ interface ChatDebugSplitSurfaceProps {
   debugPane: ReactNode
 }
 
-/** 调试侧栏的布局样式由聊天展示表面持有，路由页只负责选择当前表面。 */
+/** 调试侧栏开关共用同一布局，保留主聊天区的组件实例与滚动位置。 */
 export function ChatDebugSplitSurface({
   mainPane,
   debugPane,

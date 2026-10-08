@@ -2,7 +2,7 @@
 
 适用于 `src/`、`packages/`、`scripts/`、`tests/`；目录见 [architecture.md](./architecture.md)，命令见 [development.md](./development.md)。
 
-`门：x` 表示违反即 `bun run check` 失败；`提示：x` 是 arch-guard 的 warning/info 规则，只在输出里列出（code-style 规则按公开包的默认级别执行，放宽的写在 `arch-guard.config.mjs`）；无标注的靠评审。
+`门：x` 表示违反即 `bun run check` 失败；`提示：x` 是 arch-guard 的 warning/info 规则，只在输出里列出（code-style 规则按本地包的默认级别执行，放宽的写在 `arch-guard.config.mjs`）；无标注的靠评审。
 
 ## 1. 总纲
 
@@ -26,7 +26,7 @@
 
 ### 缺席值
 
-- 可省略的参数、字段写 `field?: T`；值位的"没有"（返回值、状态、存储、IPC 载荷）写 `Nullable<T>`；入口可能省略也可能收到 `null` 时写 `LooseOptional<T>`。它们是全局类型（`src/shared/types/globals.d.ts`）；运行时原语从 `@velaros-ai/core` 具名导入。
+- 可省略的参数、字段写 `field?: T`；值位的"没有"（返回值、状态、存储、IPC 载荷）写 `Nullable<T>`；入口可能省略也可能收到 `null` 时写 `LooseOptional<T>`。它们是全局类型（`src/shared/globals.d.ts`）；运行时原语从 `@velaros-ai/core` 具名导入。
 - 声明位不手写 `T | undefined`、`T | null | undefined`（提示：`code-style/forbid-explicit-undefined-union`）。
 - `null` 与 `undefined` 只在边界用 `toNullable` / `toOptional` 归一一次，禁 `x ?? undefined`（门：`code-style/forbid-undefined-coalescing`）；需要来回转换就改两层的约定。`cond ? v : undefined` 写 `optionalWhen(cond, v)`，`x != null` 写 `isPresent(x)`。
 - 单个可选字段直接写 `k: toOptional(v)` 或 `k: optionalWhen(cond, v)`，不写 `...(cond ? { k: v } : {})`（门：`code-style/forbid-single-property-conditional-spread`）；多个字段整组出现才用条件展开；键缺席与键为 `undefined` 含义不同时（请求头、env），先建对象再用 `if` 赋值。
@@ -35,7 +35,7 @@
 ## 3. 错误与失败
 
 - `AppError`（`@velaros-ai/core/error`）是唯一错误类，未知值用 `AppError.from(error, code)` 包装，渲染层用全局 `RendererError`；`src/` 不写 `new Error(`（门：`velaros/source-layer-boundaries`）。code 用 `ErrorCode` 里语义对的，不另造同义码；取消息用 `AppError.getMessage`。
-- 主进程要给用户看的错误用 `userFacingError(code, 日志文案, { key, params })`（`@shared/errors/UserFacingError`，key 为 i18n 键），渲染层用 `translateAppErrorMessage` 显示，`message` 只进日志（门：`check:main-user-copy`）。
+- 主进程要给用户看的错误用 `userFacingError(code, 日志文案, { key, params })`（`@shared/UserFacingError`，key 为 i18n 键），渲染层用 `translateAppErrorMessage` 显示，`message` 只进日志（门：`check:main-user-copy`）。
 - `catch` 必须处理：向上抛、返回错误结果、提示用户，或至少 `log.caught` 记下回落原因（门：`code-style/require-error-logging`）。尽力而为的静默写 `// arch-guard:silent-catch-ok <原因>`，它与空 `catch`、`.catch(() => null)` 同计入逐文件棘轮，只减不增（门：`check:silent-catch`）。
 - 安全相关入参（来源信任、授权结果）必填，不给默认值。
 - 坏输入局部降级（占位或跳过并记日志），不让整块界面消失，无声的 `if (!handler) return` 是反例；给用户的失败要说明下一步。启动路径的可选组件失败只降级，运行期不变量破损立即抛。
@@ -45,7 +45,7 @@
 ## 4. 函数与模块
 
 - 一个文件一个主题，不建杂物箱式的 `types.ts` / `utils.ts`；顺序为 imports → 类型 → 常量 → 主导出 → 私有辅助；过了约 800 行就数主题，多于一个就拆。
-- 无语义的一行转发直接内联（提示：`code-style/forbid-trivial-function-wrapper`）；非 `index.ts` 文件不做纯转导出（门：`velaros/source-layer-boundaries`）。
+- 无语义的一行转发直接内联（提示：`code-style/forbid-trivial-function-wrapper`）；应用源码直接导入实现文件，文件不做纯转导出（门：`velaros/source-layer-boundaries`）。
 - `if` 嵌套不超过 4 层，用早返（提示：`code-style/prefer-early-return`）；单语句 guard 写 `if (!item) return null`。
 - 两种表示之间只有一个转换器；同名字段搬运用 spread（门：`code-style/forbid-field-remap`）。
 - 判定写成纯函数，IO（fs、网络、Electron、时钟）从外面注入，便于测试。
@@ -64,7 +64,7 @@
 - `bootstrap/`：`ipc.ts`（唯一 IPC 注册入口）、`assembly/`（组合根 `Composition.ts`）、`runtime/`。
 - `adapters/`（`ipc/`、`hooks/`、`windows/`）不依赖 `bootstrap`。
 - `application/`（`runtime/`、`state/`、`services/`）不依赖 `bootstrap`、`adapters`。
-- `infrastructure/`（`storage/`、`network/`、`process/`、`native/`）不依赖以上三层。
+- `infrastructure/`（`storage/`、`native/`、`HttpClient.ts`、`StandardNodeRuntime.ts`）不依赖以上三层。
 - `domain/`（`types/`、`rules/`）与平铺的 `utils/`（纯函数，无 class）不依赖 `bootstrap`、`application`、`adapters`（IPC schema 原语除外），对 `infrastructure` 只做类型导入。
 
 规则：
@@ -73,7 +73,7 @@
 - `node:fs` 只在 `infrastructure/storage/` 与登记的存储所有者里导入，原子写用 `@velaros-ai/core/utils/FilePersistence`（门：`velaros/source-layer-boundaries`）。
 - 主进程对 `@velaros-ai/*` 只用静态 `import`，新包在 `scripts/build/` 的内联或外部 ESM 名单里登记（门：`velaros/main-bundle-platform-packages`）。
 - `src/shared` 只放两端共用的产品私有契约，新文件要登记（门：`velaros/shared-core-single-source`）；它不依赖 main、renderer、preload，renderer 也不依赖 main、preload（门：`imports/layer-boundaries`）。
-- 新 IPC 通道同时改 `packages/ipc/src/channels.ts`、`contracts.ts`、`adapters/ipc/*Ipc.ts` 与 `src/renderer/src/ipc/index.ts`（门：`velaros/ipc-strong-bindings`）。处理者继承 `IpcEndpoint`，请求通道用 `handleResult`，`handleRaw` 只给流式通道。
+- 新 IPC 通道同时改 `packages/ipc/src/channels.ts`、`contracts.ts`、`adapters/ipc/*Ipc.ts` 与 `src/renderer/src/ipc.ts`（门：`velaros/ipc-strong-bindings`）。处理者继承 `IpcEndpoint`，请求通道用 `handleResult`，`handleRaw` 只给流式通道。
 - 每条 renderer request 通道必须分级：进 `senderPolicy.ts` 的 `HighRiskRendererIpcChannels` 并配 zod 参数 schema，或在 `scripts/checks/ipcRiskClassification.lowrisk.json` 写明理由（门：`check:ipc-risk`）。
 - 请求一律先过 `assertTrustedIpcSender`，豁免要附理由（门：`check:ipc-risk`）；放松安全的开关（跳过确认、扩大授权）由主进程按用户设置解析，不接受请求参数放宽。
 - preload 只经 `contextBridge` 暴露 `window.electron` 的窄 IPC 桥（门：`velaros/ipc-strong-bindings`）。
@@ -81,15 +81,15 @@
 ## 6. 渲染层
 
 - `pages/` 只做路由与组合，数据、IPC、状态迁移进 `features/` 或 hook；路由与侧栏导航由 `pages/registry` 的页表驱动（门：`velaros/renderer-registries`）。
-- 调主进程只经 `@/ipc` 的 `rendererIpc`，`window.electron` 只在 `src/renderer/src/ipc/` 出现，`components/settings/**` 只渲染（门：`velaros/source-layer-boundaries`）。组件只收 view model 与回调，IPC 放在 hook 或 feature surface。
+- 调主进程只经 `@/ipc` 的 `rendererIpc`，`window.electron` 只在 `src/renderer/src/ipc.ts` 出现，`components/settings/**` 只渲染（门：`velaros/source-layer-boundaries`）。组件只收 view model 与回调，IPC 放在 hook 或 feature surface。
 - 渲染侧不导入 `@velaros-ai/agent`，聊天协议走 `@velaros/ipc/protocol`（门：`check:renderer-agent`）；Model 包只用浏览器入口（门：`check:renderer-model`）。
-- 导入走别名，不从根桶（`@/components`、`@/hooks`…）或整片实现的桶（`@/components/shell`、`@/features/agentSurface`）导入，运行时 import 不成环（门：`velaros/source-layer-boundaries`）；i18n 只经 `@/i18n`、`@/i18n/provider` 导入（门：`imports/require-barrel-imports`）；弹层用 `@velaros-ai/ui` 的原语，不直接引 Radix Popover（门：`imports/forbidden-imports`）。
+- 导入走别名，不从根桶（`@/components`、`@/hooks`…）或整片实现的桶（`@/components/shell`、`@/features/agentSurface`）导入，运行时 import 不成环（门：`velaros/source-layer-boundaries`）；i18n 直接导入 `@/i18n/core` 与 `@/i18n/messages` 中对应的实现文件；弹层用 `@velaros-ai/ui` 的原语，不直接引 Radix Popover（门：`imports/forbidden-imports`）。
 - 一份状态一个 owner，能推导的用 selector，不复制副本；聊天状态只经 `chatStore.ts`（zustand）的 action 写；Provider value 按职责分组，不平铺（门：`velaros/object-assembly`）。
 - 流式正文的揭示只由起搏器驱动，组件层不加打字机（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
 - hook 依赖表列全外部值，刻意少列要写原因；参与身份、授权、路由、落盘 key 的依赖漏写就是 bug。
 - 条件渲染写 `cond && <X />`，`data-*` 直接传布尔（门：`code-style/prefer-conditional-jsx-and`、`code-style/prefer-boolean-data-attributes`）。
 - 可独立失败的单元（页面、设置分区、单条消息、预览）各包 `RenderErrorBoundary`，传 `selfHeal={renderErrorSelfHealPort}`（见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)）。
-- 样式写 CSS Module，TSX 不写样式类字符串；类名用 `StyleUtils.bindCx(styles)` 组合，`--ui-*` 必须已声明，`styles/` 下主文件名不重复（门：`velaros/renderer-styles`）。颜色、间距、圆角、字号用 token，布局先用 `@velaros-ai/ui` 原语，重构不改变视觉。
+- 样式统一放在 `src/renderer/src/styles/`，组件样式写 CSS Module，TSX 不写样式类字符串；类名用 `StyleUtils.bindCx(styles)` 组合，`--ui-*` 必须已声明，`styles/` 下主文件名不重复（门：`velaros/renderer-styles`）。颜色、间距、圆角、字号用 token，布局先用 `@velaros-ai/ui` 原语，重构不改变视觉。
 - 用户可见文案进 `i18n/messages/` 的 `zh-CN.ts` 与 `en-US.ts`，两边的键与 `{param}` 一致（门：`i18n/locale-key-parity`）；组件里用 `t(key)`，不写 `isZh ? … : …`（门：`velaros/code-style/forbid-iszh-locale-copy-ternary`）。
 
 ## 7. 注释与文档

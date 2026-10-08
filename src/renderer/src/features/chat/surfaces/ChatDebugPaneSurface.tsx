@@ -1,7 +1,10 @@
 import type { ReactElement } from 'react'
 
-import { ChatDebugPanel } from '@/components/debug'
-import type { ChatRuntimeState, ChatTraceEvent } from '@/hooks/chat'
+import { ChatDebugPanel } from '@/components/debug/panel/ChatDebugPanel'
+import {
+  type ChatRuntimeState,
+  type ChatTraceEvent,
+} from '@/hooks/chat/runtime/hooks/useChat/index'
 
 interface ChatDebugPaneSurfaceProps {
   sessionId: string

@@ -46,13 +46,13 @@ import {
   type PageSessionKind,
   renderPageRoute,
 } from '@/pages/registry/pageRegistry'
-import { getPageIdFromPath, getPagePath } from '@/utils/app/layout.utils'
 import {
   isSettingsFocusTarget,
   isSettingsTab,
   type SettingsFocusTarget,
   type SettingsTab,
-} from '@/utils/settings/settingsRouteGuards'
+} from '@/pages/registry/settingsRouteContract'
+import { getPageIdFromPath, getPagePath } from '@/utils/app/layout.utils'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
@@ -61,7 +61,8 @@ import {
   ChatWorkspaceStageTopBarControlsId,
   PageTopBarControlsHostId,
 } from './features/chat/surfaces/chatTopBarControlsHost'
-import { DynamicGuideHost, TourHost } from './features/onboarding'
+import { DynamicGuideHost } from './features/onboarding/components/DynamicGuideHost'
+import { TourHost } from './features/onboarding/components/TourHost'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
@@ -69,7 +70,7 @@ import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useCha
 import { SessionInvalidationNotice } from './runtime/account/SessionInvalidationNotice'
 import { rendererIpc } from './ipc'
 
-import styles from '@/styles/app/App.module.css'
+import styles from '@/styles/App.module.css'
 
 const settingsSearchParamKeys = ['tab', 'focus', 'request'] as const
 const LazyChatTopBarControls = lazy(async () =>

@@ -4,11 +4,11 @@ import type { MouseEvent, ReactElement } from 'react'
 import { isEmpty } from '@velaros-ai/core'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import type { CodeViewerAuxiliaryTab, CodeViewerContentTab } from './codeViewerTypes'
 
-import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
+import styles from '@/styles/features/CodeViewer.module.css'
 
 interface CodeViewerTabBarProps {
   contentTabs: CodeViewerContentTab[]

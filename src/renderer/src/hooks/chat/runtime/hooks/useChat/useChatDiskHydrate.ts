@@ -9,7 +9,7 @@ import {
   useChatStore,
 } from '@/hooks/chat/runtime/models/chatStore'
 import { hydrateDebugTraceStoreFromSessions } from '@/hooks/debug/debugTraceSessionStore'
-import { useMonotonicAsyncRequest } from '@/hooks/generic'
+import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 
 import {
   loadAllSessionsFromDisk,

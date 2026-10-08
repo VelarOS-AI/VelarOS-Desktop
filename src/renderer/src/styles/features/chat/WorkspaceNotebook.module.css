@@ -1,4 +1,4 @@
-@reference "../../../index.css";
+@reference "@/styles/index.css";
 
 .popover {
   width: min(440px, calc(100vw - 32px));

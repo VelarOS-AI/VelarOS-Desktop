@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { resolve } from 'node:path'
 
 import { mock } from 'bun:test'
 
 const repository = resolve(import.meta.dirname, '../../../../..')
+const windows = []
 mock.module('electron', () => ({
   app: { isPackaged: false },
-  BrowserWindow: { getAllWindows: () => [] },
+  BrowserWindow: { getAllWindows: () => windows },
   nativeImage: {},
   dialog: {},
   screen: {},
@@ -86,4 +88,41 @@ finish(window)
 await pending
 assert.equal(shown, 1)
 assert.equal(focused, 1)
+// close() 返回时 renderer 还可能在同步落盘；必须等所有窗口的 closed。
+const closed = []
+const requestedClose = []
+const makeWindow = (name) =>
+  Object.assign(new EventEmitter(), {
+    isDestroyed: () => closed.includes(name),
+    close: () => {
+      assert.equal(closed.includes(name), false)
+      requestedClose.push(name)
+    },
+    finish: () => {
+      closed.push(name)
+      winByName[name].emit('closed')
+    },
+  })
+const winByName = {
+  main: makeWindow('main'),
+  popout: makeWindow('popout'),
+  gone: makeWindow('gone'),
+}
+closed.push('gone')
+windows.push(...Object.values(winByName))
+let allClosed = false
+const closeAll = manager.closeAllWindows
+const completion = closeAll().then(() => {
+  allClosed = true
+})
+await Promise.resolve()
+assert.equal(allClosed, false)
+assert.deepEqual(requestedClose, ['main', 'popout'])
+winByName.main.finish()
+await Promise.resolve()
+assert.equal(allClosed, false)
+winByName.popout.finish()
+await completion
+assert.equal(allClosed, true)
+await closeAll()
 process.stdout.write('window shutdown regressions passed\n')

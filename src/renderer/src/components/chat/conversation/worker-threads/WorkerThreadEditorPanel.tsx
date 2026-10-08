@@ -5,8 +5,8 @@ import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-
 import { Result } from '@velaros-ai/core/result'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 
-import type { ChatWorkerThread } from '@/hooks/chat'
-import { useI18n } from '@/i18n'
+import { type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 import { formatWorkerThreadDisplayName } from '@/utils/chat/workerThreadDisplay.utils'
 

@@ -7,7 +7,7 @@ import {
   type ConversationScriptProjection,
 } from '@shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
-import type { ChatMessage } from '@/hooks/chat'
+import { type ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   applyNoticeToSession,

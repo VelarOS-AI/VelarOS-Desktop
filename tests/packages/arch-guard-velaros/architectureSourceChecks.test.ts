@@ -5,10 +5,13 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, test } from 'bun:test'
 
-import { type Check, definePlugin, runArchGuard } from '@velaros-ai/arch-guard'
-
 import { markdownLinkIntegrity } from '../../../packages/arch-guard-velaros/src/checks/generic/docs/markdownLinkIntegrity'
 import { layerBoundaries } from '../../../packages/arch-guard-velaros/src/checks/generic/imports/layerBoundaries'
+import {
+  type Check,
+  definePlugin,
+  runArchGuard,
+} from '../../../packages/arch-guard-velaros/src/engine'
 import {
   VelarosAliases,
   VelarosLayerRules,

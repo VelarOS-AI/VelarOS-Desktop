@@ -17,12 +17,13 @@ import {
 import { createPortal } from 'react-dom'
 import type { VelarHookGuideBubbleInput } from '@velaros/ipc'
 import { type VelarHookGuideResultKind } from '@velaros/ipc'
+import { useMemoizedFn } from 'ahooks'
 
 import { isEmpty } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 
-import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import {
   type BubbleSize,
@@ -36,7 +37,7 @@ import {
 import { acquireStageBackdrop } from '../model/stageBackdropLock'
 import { findTourAnchorElement, type TourAnchorId, TourAnchorSelectors } from '../model/tourAnchors'
 
-import styles from '@/styles/features/onboarding/TourOverlay.module.css'
+import styles from '@/styles/features/TourOverlay.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

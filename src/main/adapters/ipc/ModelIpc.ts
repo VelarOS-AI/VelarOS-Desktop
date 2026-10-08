@@ -11,7 +11,7 @@ import type {
 
 import type { ModelService } from '../../application/services/ModelService'
 
-import { IpcEndpoint } from './'
+import { IpcEndpoint } from './IpcEndpoint'
 
 class ModelIpc extends IpcEndpoint {
   constructor(private readonly modelService: ModelService) {

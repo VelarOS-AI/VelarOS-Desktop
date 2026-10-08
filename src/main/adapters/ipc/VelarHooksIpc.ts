@@ -4,7 +4,7 @@ import { IpcChannel } from '@velaros/ipc'
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import type { VelarHookGuideRelayApi } from '../hooks/VelarHookGuideRelay'
 
-import { type IpcAdapter, IpcEndpoint } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
 class VelarHooksIpc extends IpcEndpoint implements IpcAdapter {
   constructor(

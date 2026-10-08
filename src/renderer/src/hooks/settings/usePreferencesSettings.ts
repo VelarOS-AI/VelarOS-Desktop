@@ -5,11 +5,11 @@ import type {
   SystemNotificationPermissionStatus,
 } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
 import { useAppConfig, useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
-import { useMemoizedFn } from '@/hooks/generic'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { useCloudAccount, useCloudFeatureAccess } from '@/runtime/account/CloudAccountContext'
+import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import { readNotificationPermission } from './notificationPermission'
 
@@ -49,13 +49,6 @@ interface UsePreferencesSettingsReturn {
   }
   advancedRuntime: {
     title: string
-    workspaceSandboxEnabled: {
-      label: string
-      hint: string
-      value: boolean
-      disabled: boolean
-      onChange: (value: boolean) => void
-    }
     permissionConfirmationMode: PreferencesSelectControl<PermissionConfirmationMode> & {
       label: string
       hint: string
@@ -78,7 +71,6 @@ interface UsePreferencesSettingsReturn {
 }
 
 export function usePreferencesSettings(): UsePreferencesSettingsReturn {
-  const featureAccess = useCloudFeatureAccess()
   const { openWebsitePage } = useCloudAccount()
   const { locale, setLocale, t } = useStableGlobalMessageTranslate()
   const {
@@ -128,10 +120,6 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
       {
         value: 'standard-open',
         label: t('settings.permissionConfirmationModeStandardOpenLabel'),
-      },
-      {
-        value: 'ask-every-time',
-        label: t('settings.permissionConfirmationModeAskEveryTimeLabel'),
       },
       {
         value: 'never-ask',
@@ -200,15 +188,6 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
         options: permissionConfirmationModeOptions,
         onChange: (permissionConfirmationMode) => {
           updateAdvancedRuntimeConfig({ permissionConfirmationMode })
-        },
-      },
-      workspaceSandboxEnabled: {
-        label: t('settings.workspaceSandboxEnabledLabel'),
-        hint: t('settings.workspaceSandboxEnabledHint'),
-        value: advancedRuntime.workspaceSandboxEnabled,
-        disabled: !featureAccess.experimentalFeatures,
-        onChange: (workspaceSandboxEnabled) => {
-          updateAdvancedRuntimeConfig({ workspaceSandboxEnabled })
         },
       },
       systemNotificationsEnabled: {

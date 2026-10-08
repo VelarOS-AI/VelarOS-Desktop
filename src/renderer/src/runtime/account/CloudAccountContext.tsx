@@ -20,8 +20,7 @@ import { Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { CloudSignInDialog } from '@/components/shell/sidebar/CloudSignInDialog'
-import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useTimerScope } from '@/hooks/generic'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {
@@ -120,7 +119,6 @@ export function CloudAccountProvider({
   readonly children: ReactNode
 }): React.JSX.Element {
   const location = useLocation()
-  const { advancedRuntime } = useAppConfig()
   const heartbeatTimers = useTimerScope('CloudAccountProvider.sessionHeartbeat')
   const [state, setState] = useState<CloudAccountState>({ status: 'loading' })
   const [signInDialogOpen, setSignInDialogOpen] = useState(false)
@@ -345,8 +343,6 @@ export function CloudAccountProvider({
     [previewEnabled]
   )
 
-  const advancedRuntimeConfig = advancedRuntime.config
-  const setAdvancedRuntimeConfig = advancedRuntime.setConfig
   useEffect((): void => {
     void refresh()
   }, [refresh])
@@ -424,17 +420,6 @@ export function CloudAccountProvider({
       heartbeatTimer?.cancel()
     }
   }, [heartbeatTimers, previewEnabled, state.status])
-
-  useEffect((): void => {
-    if (
-      state.status !== 'ready' ||
-      state.snapshot.account.membershipLevel === 'ultra' ||
-      !!state.snapshot.account.administrator
-    )
-      return
-    if (!advancedRuntimeConfig.workspaceSandboxEnabled) return
-    void setAdvancedRuntimeConfig({ workspaceSandboxEnabled: false })
-  }, [advancedRuntimeConfig.workspaceSandboxEnabled, setAdvancedRuntimeConfig, state])
 
   const value: CloudAccountContextValue = {
     state,

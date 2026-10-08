@@ -3,7 +3,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import {
   getRuntimeInspectionConsoleEntries,
   type RuntimeInspectionConsoleEntry,
-} from '@/utils/debug'
+} from '@/utils/debug/runtimeInspectionBuffer'
 
 import {
   readStableConsoleSnapshot,

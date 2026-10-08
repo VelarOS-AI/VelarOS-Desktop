@@ -45,7 +45,6 @@ function memoryContext(count: number): SuggestionMemoryContext {
 function createSuggestionOwner(
   requestClient: ModelRequestClientApi,
   memories: SuggestionMemoryContext,
-  enabled = true,
   configured = true
 ): AssistanceService {
   // 夹具仅实现本场景的配置和模型解析入口；模型请求经真实产品 owner 拼装。
@@ -54,7 +53,7 @@ function createSuggestionOwner(
     systemConfig: {
       auxiliaryModels: {
         chatSuggestions: {
-          enabled,
+          enabled: true,
           provider: configured ? 'openai' : '',
           model: configured ? 'fixture-model' : '',
         },
@@ -71,6 +70,11 @@ function createSuggestionOwner(
   }
   return new AssistanceService({
     config,
+    selectModel: (chat, _system, selection) => ({
+      ...chat,
+      provider: selection.provider ?? chat.provider,
+      model: selection.model ?? chat.model,
+    }),
     assertAccess: () => {},
     modelResolver,
     requests: requestClient,
@@ -122,7 +126,7 @@ void describe('chat suggestion request ownership', () => {
     }
   }
 
-  void test('insufficient memory or a disabled task never reaches the generic client', async () => {
+  void test('insufficient memory skips starters while missing auxiliary configuration uses chat', async () => {
     const client = new SuggestionRequestRecorder()
     const payload = {
       sessionId: 'fixture-session',
@@ -134,10 +138,8 @@ void describe('chat suggestion request ownership', () => {
       await createSuggestionOwner(client.client, memoryContext(4)).generateSuggestions(payload),
       { suggestions: [], memoryCount: 4 }
     )
-    await createSuggestionOwner(client.client, memoryContext(5), false).generateSuggestions(payload)
-    await createSuggestionOwner(client.client, memoryContext(5), true, false).generateSuggestions(
-      payload
-    )
     assert.equal(client.requests.length, 0)
+    await createSuggestionOwner(client.client, memoryContext(5), false).generateSuggestions(payload)
+    assert.equal(client.requests.length, 1)
   })
 })

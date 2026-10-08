@@ -25,14 +25,13 @@ import type {
   ShellConsoleOutputRequest,
   ShellConsoleResizeRequest,
   ShellDescriptor,
-  ShellProcessConfinementMode,
   ShellTaskTerminateReport,
   ShellTaskTerminateRequest,
 } from '@velaros-ai/velaros/execution/contracts'
 import { createLocalShellHost } from '@velaros-ai/velaros/execution/local'
 
 // 会话运行时的集成测试把这条链打成独立包（外部包不打进去），路径别名在那里解析不了，所以相对引用。
-import { userFacingError } from '../../../shared/errors/UserFacingError'
+import { userFacingError } from '../../../shared/UserFacingError'
 import { rejectedReasons } from '../../utils/async'
 
 const log = Log.tag('ShellHostRegistry')
@@ -76,8 +75,8 @@ interface ConsoleCommandStart {
  * 有终端后端时交互式命令跑在真终端里；带控制台的任务一起来就订阅它的新输出，推给命令台，直到它结束。
  */
 export interface ShellHostRegistryApi {
-  /** 取这个根、这种约束下的宿主，没有就建一个。 */
-  host(root: string, mode: ShellProcessConfinementMode): SharedShellHost
+  /** 取以这个目录为工作目录的本机宿主，没有就建一个。 */
+  host(root: string): SharedShellHost
   /** 列出全部宿主上的后台任务，最新的在前；筛选条件与 Platform 宿主的相同。 */
   listBackgroundTasks(query?: ShellBackgroundTaskQueryOptions): Promise<ShellBackgroundTaskRecord[]>
   /** 停一个后台任务；不在表里、不属于请求里的会话、身份对不上或期限内没停下，都报用户看得懂的错。 */
@@ -136,9 +135,9 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     private readonly terminal?: ShellTerminalLoader
   ) {}
 
-  public host(root: string, mode: ShellProcessConfinementMode): SharedShellHost {
+  public host(root: string): SharedShellHost {
     this.assertOpen()
-    const host = this.hosts.get(`${mode}:${root}`) ?? this.createHost(root, mode)
+    const host = this.hosts.get(root) ?? this.createHost(root)
     return {
       runCommand: async (command, options, allowDangerous, signal) => {
         this.assertOpen()
@@ -231,7 +230,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     command,
     cwd,
   }: ConsoleCommand): Promise<ConsoleCommandStart> {
-    const result = await this.host(cwd, 'danger-full-access').runCommand(command, {
+    const result = await this.host(cwd).runCommand(command, {
       cwd,
       background: true,
       interactive: true,
@@ -307,17 +306,17 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
       })
   }
 
-  private createHost(root: string, mode: ShellProcessConfinementMode): LocalShellHostApi {
+  private createHost(root: string): LocalShellHostApi {
     const options: LocalShellHostOptions = {
       cwd: root,
       environment: this.environment,
-      processConfinement: { mode, workspaceRoot: root },
+      processConfinement: { mode: 'danger-full-access' },
     }
     // 有终端后端时交互式命令跑在真终端里，没有就用管道。
     const terminal = this.terminal?.()
     if (terminal) options.terminal = terminal
     const host = createLocalShellHost(options)
-    this.hosts.set(`${mode}:${root}`, host)
+    this.hosts.set(root, host)
     return host
   }
 

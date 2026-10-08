@@ -10,7 +10,7 @@ import { isPlainObject, isString } from '@velaros-ai/core'
 import type { AppError } from '@velaros-ai/core/error'
 import type { SerializedError } from '@velaros-ai/core/error'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import type { StreamStateCheckedPayload, StreamStateOpaqueKind } from '../types/StreamingTypes'
 
@@ -45,6 +45,16 @@ const SerializedErrorSchema: z.ZodType<SerializedError> = z.object({
   context: z.record(z.string(), z.unknown()).optional(),
 })
 
+const VerificationReferenceSchema = z.object({
+  sessionId: z.string().min(1),
+  id: z.string().min(1),
+})
+const VerificationArtifactSchema = z.object({
+  identity: z.string().min(1),
+  revision: z.string().optional(),
+  contentHash: z.string().min(1),
+})
+
 /** 逐字段校验状态分支；协议样本表验证覆盖完整，输入回执必须包含身份。 */
 const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.discriminatedUnion(
   'kind',
@@ -54,6 +64,41 @@ const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.
     z.object({ kind: z.literal('phase'), teamPhase: z.string() }),
     z.object({ kind: z.literal('turn-start'), turn: z.number() }),
     z.object({ kind: z.literal('turn-end'), turn: z.number() }),
+    z.object({
+      kind: z.literal('verification'),
+      completed: z.boolean(),
+      verified: z.boolean(),
+      scope: z.string().optional(),
+      checkedAt: z.string().optional(),
+      checks: z
+        .array(
+          z.object({
+            label: z.string(),
+            status: z.enum(['passed', 'failed', 'unknown']),
+            complete: z.boolean().optional(),
+            id: z.string().optional(),
+            scope: z.string().optional(),
+            checkedAt: z.string().optional(),
+            verifierId: z.string().optional(),
+            verifierVersion: z.string().optional(),
+            evidenceRefs: z.array(VerificationReferenceSchema).max(8).optional(),
+            proofRef: VerificationReferenceSchema.optional(),
+            reusedFrom: VerificationReferenceSchema.optional(),
+            applicability: z.enum(['current', 'historical', 'unknown']).optional(),
+            requirement: z
+              .object({
+                id: z.string().min(1),
+                label: z.string().min(1),
+                artifacts: z.array(z.string().min(1)).min(1).max(32),
+                sourceRefs: z.array(VerificationReferenceSchema).min(1).max(8),
+              })
+              .optional(),
+            artifact: VerificationArtifactSchema.partial({ contentHash: true }).optional(),
+            artifacts: z.array(VerificationArtifactSchema).min(1).max(32).optional(),
+          })
+        )
+        .max(256),
+    }),
     z.object({
       kind: z.literal('reconnecting'),
       attempt: z.number(),

@@ -1,9 +1,9 @@
 import { isBlank, isObject, Log, toNullable } from '@velaros-ai/core'
 import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
 
-import { getDesktopModelProviderPreset } from '@shared/model/DesktopModelCatalog'
+import { getDesktopModelProviderPreset } from '@shared/DesktopModelCatalog'
 import { rendererIpc } from '@/ipc'
-import { createLocalStorageJsonStore } from '@/utils/storage'
+import { createLocalStorageJsonStore } from '@/utils/localStorageStore'
 
 type CachedProviderValidation = {
   status: 'valid' | 'invalid'

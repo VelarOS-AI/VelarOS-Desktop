@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { type SystemNotificationPermissionStatus } from '@velaros/ipc'
+import { useMemoizedFn } from 'ahooks'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useMemoizedFn } from '@/hooks/generic'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
 import {

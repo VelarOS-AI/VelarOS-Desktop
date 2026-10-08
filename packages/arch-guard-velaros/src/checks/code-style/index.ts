@@ -1,5 +1,5 @@
-import type { Check } from '@velaros-ai/arch-guard'
-import { codeStyleChecks } from '@velaros-ai/arch-guard/checks/code-style'
+import { codeStyleChecks } from '../../engine/checks/code-style/index'
+import type { Check } from '../../engine/index'
 
 import { canonicalCoercion } from './canonicalCoercion'
 import { canonicalUnknownJsonRecord } from './canonicalUnknownJsonRecord'
@@ -8,8 +8,7 @@ import { preferAppErrorMessage } from './preferAppErrorMessage'
 
 /**
  * VelarOS 专属的 code-style 检查：判据认识本产品的概念（渲染层与主进程的转换写法、core 的 JSON 读取器、
- * i18n 字典、AppError），因此留在本仓插件里。语言级通用规则在公开包
- * `@velaros-ai/arch-guard/checks/code-style`，本仓不留副本。
+ * i18n 字典、AppError）。语言级通用规则在本包的 `src/engine/checks/code-style` 维护。
  * 扫描面坐标由 plugin defaults 注入（见 `src/index.ts` 的 `createCodeStyleDefaults`）。
  */
 const velarosProjectCodeStyleChecks: readonly Check[] = [
@@ -19,7 +18,7 @@ const velarosProjectCodeStyleChecks: readonly Check[] = [
   preferAppErrorMessage,
 ]
 
-/** 本仓实际启用的全部 code-style 检查 = 公开通用族 + VelarOS 专属族。 */
+/** 本仓实际启用的全部 code-style 检查 = 语言级通用族 + VelarOS 专属族。 */
 const velarosCodeStyleChecks: readonly Check[] = [
   ...codeStyleChecks,
   ...velarosProjectCodeStyleChecks,

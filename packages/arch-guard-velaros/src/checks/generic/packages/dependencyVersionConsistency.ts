@@ -1,8 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { defineCheck } from '@velaros-ai/arch-guard/plugin'
-
+import { defineCheck } from '../../../engine/plugin'
 import { isStringArray, readOption } from '../_helpers'
 
 type PackageManifest = Record<string, unknown>

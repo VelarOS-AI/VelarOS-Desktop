@@ -44,9 +44,9 @@ mock.module('electron', () => ({
   dialog: { showOpenDialog: (options) => openDialog(options) },
 }))
 const root = resolve(import.meta.dirname, '../../../../..')
-const { IpcEndpoint, createIpcRegistry, typedIpc } = await import(
-  resolve(root, 'src/main/adapters/ipc/index.ts')
-)
+const { IpcEndpoint } = await import(resolve(root, 'src/main/adapters/ipc/IpcEndpoint.ts'))
+const { createIpcRegistry } = await import(resolve(root, 'src/main/adapters/ipc/IpcRegistry.ts'))
+const { typedIpc } = await import(resolve(root, 'src/main/adapters/ipc/IpcTransport.ts'))
 const { IpcChannel } = await import(resolve(root, 'packages/ipc/src/channels.ts'))
 const event = (url) => {
   const frame = { url }

@@ -1,6 +1,6 @@
 import { isArray, isBlank, isFiniteNumber, isObject, isString } from '@velaros-ai/core'
 
-import { createLocalStorageJsonStore, type StorageLike } from '@/utils/storage'
+import { createLocalStorageJsonStore, type StorageLike } from '@/utils/localStorageStore'
 
 const STORAGE_KEY = 'velaros.sidebar.session-folder-collapse.v1'
 

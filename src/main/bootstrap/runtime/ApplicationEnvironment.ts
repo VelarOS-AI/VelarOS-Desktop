@@ -7,7 +7,7 @@ import { createFileLogTransport, resolveDatedLogFilePath } from '@velaros-ai/cor
 import { currentPlatform } from '@velaros-ai/core/platform'
 import type { ProviderScriptRegistryApi } from '@velaros-ai/model'
 
-import { IpcEndpoint } from '../../adapters/ipc'
+import { IpcEndpoint } from '../../adapters/ipc/IpcEndpoint'
 import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'
 import { configureMacWebAuthn } from '../../infrastructure/native/PermissionsWebAuthn'
 import { installSessionPermissions } from '../assembly/RendererIntegration'

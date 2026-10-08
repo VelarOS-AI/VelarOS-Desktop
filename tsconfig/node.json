@@ -15,7 +15,7 @@
     }
   },
   "include": [
-    "../src/shared/types/globals.d.ts",
+    "../src/shared/globals.d.ts",
     "../src/main/**/*.ts",
     "../src/preload/**/*.ts",
     "../src/shared/**/*.ts",

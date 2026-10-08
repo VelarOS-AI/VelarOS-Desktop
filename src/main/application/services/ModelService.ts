@@ -11,7 +11,7 @@ import type {
 import {
   getDesktopAvailableProviderModels,
   isDesktopModelProviderPresetSupported,
-} from '@shared/model/DesktopModelCatalog'
+} from '@shared/DesktopModelCatalog'
 
 interface ModelServiceOptions {
   websiteOrigin: string

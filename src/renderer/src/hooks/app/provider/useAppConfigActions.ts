@@ -14,7 +14,7 @@ import type {
   OpenRouterRoutingConfig,
 } from '@velaros-ai/model/contracts'
 
-import { getDesktopDefaultProviderRuntimeConfig } from '@shared/model/DesktopModelCatalog'
+import { getDesktopDefaultProviderRuntimeConfig } from '@shared/DesktopModelCatalog'
 import type {
   BrowserConfigUpdater,
   SystemConfigUpdater,
@@ -45,7 +45,6 @@ export function useAppConfigActions({
   persistConfig,
   persistBrowserConfig,
 }: UseAppConfigActionsOptions): UseAppConfigActionsReturn {
-  /** 辅助任务开关的唯一写路径。 */
   const setAuxiliaryModelEnabled = useCallback(
     async (taskId: AuxiliaryModelTaskId, enabled: boolean): Promise<Result<void>> =>
       persistConfig((current) => ({
@@ -137,9 +136,6 @@ export function useAppConfigActions({
           advancedRuntime: {
             ...current.advancedRuntime,
             ...patch,
-            workspaceSandboxEnabled: isBoolean(patch.workspaceSandboxEnabled)
-              ? patch.workspaceSandboxEnabled
-              : current.advancedRuntime.workspaceSandboxEnabled,
             systemNotificationsEnabled:
               requestedSystemNotificationsEnabled &&
               systemNotificationsPermissionStatus === 'granted',

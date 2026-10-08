@@ -1,4 +1,4 @@
-@reference "../../../index.css";
+@reference "@/styles/index.css";
 
 .body {
   @apply min-h-[250px];

@@ -10,13 +10,13 @@ import { relative, resolve } from 'node:path'
 
 import ts from 'typescript'
 
-import type { CheckReportSection, CheckRunContext } from '@velaros-ai/arch-guard/plugin'
+import type { CheckReportSection, CheckRunContext } from '../../engine/plugin'
 import {
   collectFiles,
   defineCheck,
   getPackageNameFromSpecifier,
   normalizePathSeparators,
-} from '@velaros-ai/arch-guard/plugin'
+} from '../../engine/plugin'
 
 const SourceExtensions = new Set(['.ts', '.tsx', '.mts'])
 const ManifestFilePath = 'scripts/build/mainBundledPlatformPackages.json'

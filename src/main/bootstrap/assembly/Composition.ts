@@ -1,13 +1,16 @@
+import { app } from 'electron'
+
 import { Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
 import { createLocalFileSearch } from '@velaros-ai/velaros/project'
 
 import { createPeerTaskDelivery } from '../../adapters/hooks/PeerTaskDelivery'
-import { typedIpc } from '../../adapters/ipc'
+import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { WebSearchPages } from '../../adapters/windows/WebSearchPages'
 import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
+import { AgentFeedbackService } from '../../application/services/AgentFeedbackService'
 import { AttachmentService } from '../../application/services/AttachmentService'
 import { linkPreviewsToBackgroundPages } from '../../application/services/BrowserBackgroundPreviews'
 import { MemoryService } from '../../application/services/MemoryService'
@@ -21,6 +24,7 @@ import { findSessionTitle } from '../../domain/rules/InspectionCatalog'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal'
+import { FeedbackLogReader } from '../../infrastructure/storage/FeedbackLogReader'
 import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
 
 import { assembleAccount } from './account'
@@ -116,6 +120,10 @@ class MainComposition {
     const webPages = new WebSearchPages()
     const skills = assembleSkills(shellHosts)
     const conversationRuntime = assembleConversation({
+      feedback: new AgentFeedbackService(account.cloudAccountService, {
+        appVersion: app.getVersion(),
+        logs: new FeedbackLogReader(storagePathService.getMainLogPath()),
+      }),
       skills,
       configService,
       modelResolver: this.modelRuntime.agentModelResolver,
@@ -141,6 +149,7 @@ class MainComposition {
     // 聊天门面（ChatService 与会话检视）。
     const { chatService, assistanceService, sessionInspection, runtimeInspection, historyService } =
       assembleChat({
+        selectModel,
         conversationRuntime,
         modelResolver: this.modelRuntime.agentModelResolver,
         configService,

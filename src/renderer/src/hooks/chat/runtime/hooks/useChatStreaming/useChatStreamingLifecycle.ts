@@ -1,6 +1,7 @@
+import { useMemoizedFn } from 'ahooks'
+
 import { AppError } from '@velaros-ai/core/error'
 
-import { useMemoizedFn } from '@/hooks/ahooks'
 import { abortChatStream } from '@/hooks/chat/runtime/ipc/chatStreamingIpcEffects'
 import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {

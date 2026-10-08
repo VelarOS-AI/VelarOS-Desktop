@@ -1,8 +1,8 @@
 import { type ReactElement } from 'react'
 
-import { VelarSailMark } from '@/components/brand'
+import { VelarSailMark } from '@velaros-ai/ui/conversation'
 
-import styles from './ChatRunningRuntimeMark.module.css'
+import styles from '@/styles/components/chat/conversation/ChatRunningRuntimeMark.module.css'
 
 /**
  * 运行中那一行（「思考中 · N 轮 · N 秒」）行首的执行体标记——组件库 `runningRuntimeMark`

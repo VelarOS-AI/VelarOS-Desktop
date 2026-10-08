@@ -18,12 +18,8 @@
 import { existsSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 
-import { defineCheck } from '@velaros-ai/arch-guard/plugin'
-import {
-  collectFiles,
-  normalizePathSeparators,
-  stripCodeComments,
-} from '@velaros-ai/arch-guard/plugin'
+import { defineCheck } from '../../engine/plugin'
+import { collectFiles, normalizePathSeparators, stripCodeComments } from '../../engine/plugin'
 
 const SourceExtensions = new Set(['.ts', '.tsx'])
 

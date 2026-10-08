@@ -53,12 +53,91 @@ const {
   createConversationRunChanges,
   createShellHostRegistry,
   MemoryService,
+  AgentFeedbackService,
   ProjectRunCheckpoints,
   resolveStandardNodeExecutable,
 } = await import(pathToFileURL(bundle).href)
 
+// HTTP 夹具遵循实际发送的协议；原生响应通过 done 回执收尾，文本响应携带当前帧控制标记。
+function reviewResponse(phase) {
+  const material = JSON.parse(phase.text)
+  return phase.origin === 'completion-requirements'
+    ? {
+        complete: true,
+        requirements: [
+          {
+            id: 'fixture-answer',
+            label: 'Fixture final response',
+            artifacts: ['response:final'],
+            anchors: [
+              {
+                sourceId: material.originalInputs[0].ref.id,
+                quote: material.originalInputs[0].text.slice(0, 1000),
+              },
+            ],
+          },
+        ],
+      }
+    : {
+        checks: material.required.map((item) => ({
+          id: item.id,
+          status: 'passed',
+          reason: 'Controlled fixture reply received',
+          evidence: [
+            {
+              identity: 'response:final',
+              quote: material.materials.find((entry) => entry.identity === 'response:final').text,
+            },
+          ],
+        })),
+      }
+}
+function httpReviewMaterial(body) {
+  for (const message of body.messages) {
+    const texts =
+      typeof message.content === 'string'
+        ? [message.content]
+        : (message.content ?? []).filter((part) => part.type === 'text').map((part) => part.text)
+    for (const text of texts) {
+      try {
+        const materials = JSON.parse(text.slice(text.indexOf('\n') + 1))
+        const phase =
+          Array.isArray(materials) &&
+          materials.find((material) => material.origin?.startsWith('completion-'))
+        if (phase) return phase
+      } catch {
+        /* 普通业务帧不是这个专项 JSON 格式。 */
+      }
+    }
+  }
+}
+function completionDelta(body, text) {
+  const review = httpReviewMaterial(body)
+  if (review) return { role: 'assistant', content: JSON.stringify(reviewResponse(review)) }
+  if (body.tools?.length) {
+    assert(body.tools.some((tool) => tool.function?.name === 'done'))
+    return {
+      role: 'assistant',
+      tool_calls: [
+        {
+          index: 0,
+          id: 'completion-receipt',
+          type: 'function',
+          function: { name: 'done', arguments: JSON.stringify({ message: text }) },
+        },
+      ],
+    }
+  }
+  const instructions = body.messages
+    .map((message) =>
+      typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
+    )
+    .join('\n')
+  return { role: 'assistant', content: done({ compiledPrompt: instructions }, text) }
+}
+
 test(
-  'Desktop provider models work with the current Platform driver over a real HTTP text stream',
+  'Desktop provider models complete through the current Platform protocol over a real HTTP stream',
   { timeout: 15000 },
   async (t) => {
     const received = []
@@ -67,14 +146,6 @@ test(
       for await (const part of req) parts.push(part)
       const body = JSON.parse(Buffer.concat(parts).toString())
       received.push(body)
-      const instructions = body.messages
-        .map((message) =>
-          typeof message.content === 'string' ? message.content : JSON.stringify(message.content)
-        )
-        .join('\n')
-      const text = body.tools?.length
-        ? 'HTTP provider answer'
-        : done({ compiledPrompt: instructions }, 'HTTP provider answer')
       res.writeHead(200, { 'content-type': 'text/event-stream' })
       const base = {
         id: 'test-stream',
@@ -83,10 +154,10 @@ test(
         model: 'deepseek-chat',
       }
       res.write(
-        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: { role: 'assistant', content: text }, finish_reason: null }] })}\n\n`
+        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: completionDelta(body, 'HTTP provider answer'), finish_reason: null }] })}\n\n`
       )
       res.write(
-        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 20, total_tokens: 1020, prompt_tokens_details: { cached_tokens: 600 } } })}\n\n`
+        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: body.tools?.length ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 20, total_tokens: 1020, prompt_tokens_details: { cached_tokens: 600 } } })}\n\n`
       )
       res.end('data: [DONE]\n\n')
     })
@@ -107,7 +178,6 @@ test(
         chat: { provider: 'deepseek', model: 'deepseek-chat' },
         system: {
           advancedRuntime: {
-            workspaceSandboxEnabled: true,
             permissionConfirmationMode: 'standard-open',
           },
         },
@@ -131,8 +201,18 @@ test(
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
     assert(received.length > 0)
     assert(
-      received.every((body) => body.tools?.length === 1 && body.tools[0].function?.name === 'exec'),
-      'Desktop offers the single exec tool'
+      received
+        .filter((body) => !httpReviewMaterial(body))
+        .every((body) =>
+          ['exec', 'done'].every((name) => body.tools?.some((tool) => tool.function?.name === name))
+        ),
+      'Desktop offers execution and explicit completion in the current native protocol'
+    )
+    assert.equal(received.filter((body) => httpReviewMaterial(body)).length, 2)
+    assert.equal(
+      received.length,
+      3,
+      'one business request and two independently accounted review requests'
     )
     assert(
       f.events.some(
@@ -140,7 +220,9 @@ test(
           event.payload?.phase === 'accepted' && event.payload.text.includes('HTTP provider answer')
       )
     )
-    const telemetry = f.events.find((event) => event.payload?.kind === 'usage-telemetry')?.payload
+    const telemetry = f.events.findLast(
+      (event) => event.payload?.kind === 'usage-telemetry'
+    )?.payload
     assert.equal(telemetry?.inputTokens, 1000)
     // 供应商报告的前缀缓存命中随用量带到界面，费用按缓存价算那一截
     assert.equal(telemetry?.cacheReadInputTokens, 600)
@@ -152,6 +234,159 @@ test(
     assert.equal(usage?.usableContextWindow, 128000 - 12000 - 4096)
     assert.equal(usage?.reservedOutputTokens, 12000 + 4096)
     assert.equal(usage?.percent, (1000 / (128000 - 12000 - 4096)) * 100)
+  }
+)
+
+test(
+  'unknown model capacity learns a real HTTP context rejection and recovers within the same run',
+  { timeout: 15000 },
+  async (t) => {
+    let requests = 0
+    const server = createServer(async (req, res) => {
+      const body = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString())
+      requests++
+      if (requests === 1) {
+        res.writeHead(400, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            error: {
+              code: 'context_length_exceeded',
+              message:
+                "This model's maximum context length is 160000 tokens. You requested 180000 tokens.",
+              type: 'invalid_request_error',
+            },
+          })
+        )
+        return
+      }
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      const chunk = {
+        id: 'recovered',
+        object: 'chat.completion.chunk',
+        created: 1,
+        model: 'private-alias',
+      }
+      res.write(
+        `data: ${JSON.stringify({ ...chunk, choices: [{ index: 0, delta: completionDelta(body, 'Recovered answer'), finish_reason: null }] })}\n\n`
+      )
+      res.write(
+        `data: ${JSON.stringify({ ...chunk, choices: [{ index: 0, delta: {}, finish_reason: body.tools?.length ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 20, total_tokens: 1020 } })}\n\n`
+      )
+      res.end('data: [DONE]\n\n')
+    })
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    t.after(() => new Promise((resolve) => server.close(resolve)))
+    const { createModelRuntimeComposition } = await import('@velaros-ai/model')
+    const composition = createModelRuntimeComposition({
+      environment: {},
+      providerScripts: { configPaths: [] },
+    })
+    const baseURL = `http://127.0.0.1:${server.address().port}/v1`
+    const provider = composition.modelAdapterRegistry.createLanguageModelFactory({
+      provider: 'deepseek',
+      apiKey: 'test-key',
+      baseURL,
+    })
+    let selectedBaseURL = baseURL
+    const configuration = createConversationConfiguration({
+      read: () => ({
+        chat: { provider: 'private', model: 'private-alias', baseURL: selectedBaseURL },
+        system: {
+          advancedRuntime: {
+            permissionConfirmationMode: 'standard-open',
+          },
+        },
+      }),
+      selectModel: (chat) => chat,
+      modelResolver: {
+        resolve: async () => ({ providerId: 'private', model: 'private-alias', provider }),
+      },
+    })
+    const signal = new AbortController().signal
+    const before = await configuration.configure({ sessionId: 'session' }, signal)
+    assert.equal(before.model.limits.contextTokens, 1_000_000)
+    assert.equal(before.model.limits.contextWindowEstimated, true)
+    const f = await fixture(t, async function* () {}, {
+      configure: (request, signal) => configuration.configure(request, signal),
+    })
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace, '检查恢复'))
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+    assert(
+      requests >= 4 && requests <= 5,
+      'one rejection, bounded maintenance, a rebuilt request and two independent review requests'
+    )
+    const usage = f.events.find(
+      (event) => event.payload?.kind === 'context-usage-estimate'
+    )?.payload
+    assert.equal(usage.contextWindow, 160_000)
+    assert.equal(usage.usableContextWindow, 160_000 - 12_000 - 4096)
+    assert.equal(usage.contextWindowEstimated, undefined)
+    const next = await configuration.configure({ sessionId: 'session' }, signal)
+    assert.equal(
+      next.model.limits.contextTokens,
+      160_000,
+      'next submission reuses the learned maximum'
+    )
+    const separate = await configuration.configure({ sessionId: 'another-session' }, signal)
+    assert.equal(separate.model.limits.contextTokens, 1_000_000)
+    selectedBaseURL = `${baseURL}/another-route`
+    const changed = await configuration.configure({ sessionId: 'session' }, signal)
+    assert.equal(
+      changed.model.limits.contextTokens,
+      1_000_000,
+      'changed connection does not inherit a different route maximum'
+    )
+  }
+)
+
+test(
+  'the Desktop working window admits a request above 200K when the model has room',
+  { timeout: 15000 },
+  async (t) => {
+    const frames = []
+    const model = {
+      id: 'large-capacity-model',
+      limits: { contextTokens: 1_000_000, inputTokens: 983_904, outputTokens: 12_000 },
+      estimate: async (input) => ({
+        tokens: input.materials.some((material) => material.origin.startsWith('completion-'))
+          ? 1000
+          : 260_000,
+        precision: 'exact',
+        basis: 'test',
+      }),
+      async *stream(input) {
+        const review = input.materials.find((material) => material.origin.startsWith('completion-'))
+        if (review) {
+          yield { type: 'text', text: JSON.stringify(reviewResponse(review)) }
+          yield { type: 'usage', inputTokens: 1000, outputTokens: 20 }
+          yield { type: 'finish', reason: 'stop' }
+          return
+        }
+        frames.push(input)
+        yield { type: 'text', text: done(input, 'large context accepted') }
+        yield { type: 'usage', inputTokens: 260_000, outputTokens: 20 }
+        yield { type: 'finish', reason: 'stop' }
+      },
+    }
+    const f = await fixture(t, async function* () {}, {
+      configure: async () => ({
+        model,
+        provider: 'test',
+        confirmationMode: 'standard-open',
+      }),
+    })
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+    assert.equal(frames.length, 1, 'full request fits without a maintenance detour')
+    assert.equal(
+      f.events.find((event) => event.payload?.kind === 'context-usage-estimate')?.payload
+        .estimatedTokens,
+      260_000
+    )
   }
 )
 
@@ -186,9 +421,24 @@ async function until(check) {
 function completeFakeHandle(handle) {
   const session = handle.session
   session.getGoal ??= async () => null
+  handle.trace ??= async () => ({ branches: [], turns: [], nextAfter: null })
   if (Object.hasOwn(session, 'trace')) {
     const trace = session.trace
     session.trace = async (...args) => ({
+      sessionId: session.id,
+      runId: 'run',
+      turnId: args[0],
+      turn: 0,
+      request: { sequence: 1 },
+      modelAccounting: {
+        usage: {
+          coverage: 'unknown',
+          inputTokens: null,
+          outputTokens: null,
+          cacheReadTokens: null,
+          cacheWriteTokens: null,
+        },
+      },
       executions: [],
       observation: { registration: null, run: null },
       agents: [],
@@ -206,12 +456,25 @@ async function fixture(t, generate, overrides = {}) {
   await mkdir(workspace)
   const events = []
   const frames = []
+  const reviewFrames = []
   let configurations = 0
   const model = {
     id: 'integration-model',
     limits: { contextTokens: 128000, inputTokens: 110000, outputTokens: 12000 },
     estimate: async () => ({ tokens: 1000, precision: 'exact', basis: 'test' }),
     async *stream(input, signal) {
+      const phase = input.materials.find((material) => material.origin.startsWith('completion-'))
+      if (phase) {
+        // 这些回归用例控制业务脚本；复核响应单独生成并计数，避免辅助调用改变业务故障点。
+        reviewFrames.push(input)
+        const value = overrides.fixtureReview
+          ? overrides.fixtureReview(phase)
+          : reviewResponse(phase)
+        yield { type: 'text', text: JSON.stringify(value) }
+        yield { type: 'usage', inputTokens: 15, outputTokens: 5 }
+        yield { type: 'finish', reason: 'stop' }
+        return
+      }
       frames.push(input)
       yield* generate(input, signal, frames.length)
     },
@@ -222,7 +485,7 @@ async function fixture(t, generate, overrides = {}) {
   const skills = createSkillRegistry({
     directory: store,
     nodeVersion: process.versions.node,
-    builtins: builtinSkillDirectories(),
+    builtins: [...builtinSkillDirectories(), join(root, 'resources/skills/problem-feedback')],
     packages: nodeRuntimePackages.defaults(),
     lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
     installer: { install: async () => assert.fail('unexpected installation') },
@@ -236,7 +499,7 @@ async function fixture(t, generate, overrides = {}) {
     shellRoot: () => directory,
     configure: async () => {
       configurations++
-      return { model, sandbox: true, confirmationMode: 'standard-open' }
+      return { model, confirmationMode: 'standard-open' }
     },
     stream: () => ({
       flush: async () => {},
@@ -260,9 +523,114 @@ async function fixture(t, generate, overrides = {}) {
     workspace,
     events,
     frames,
+    reviewFrames,
     configurations: () => configurations,
   }
 }
+
+test('ordinary Desktop project delivery repairs a missing artifact and accounts for every independent review request', async (t) => {
+  const expected = [
+    ['code', 'file:main.mjs', 'export const answer = 42'],
+    ['guide', 'file:README.md', 'Call answer to obtain 42'],
+    ['example', 'file:demo.mjs', 'console.log(answer)'],
+  ]
+  const f = await fixture(
+    t,
+    async function* (frame, _signal, call) {
+      if (call === 1)
+        yield {
+          type: 'text',
+          text: execute(
+            frame,
+            "import {writeFile} from 'node:fs/promises'; await Promise.all([writeFile('main.mjs','export const answer = 42'),writeFile('README.md','Call answer to obtain 42')]);"
+          ),
+        }
+      else if (call === 3) {
+        assert.match(frame.compiledPrompt, /demo\.mjs/)
+        yield {
+          type: 'text',
+          text: execute(
+            frame,
+            "import {writeFile} from 'node:fs/promises'; await writeFile('demo.mjs','console.log(answer)');"
+          ),
+        }
+      } else
+        yield {
+          type: 'text',
+          text: done(frame, 'The implementation, guide and example are ready.'),
+        }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      fixtureReview(phase) {
+        const material = JSON.parse(phase.text)
+        if (phase.origin === 'completion-requirements')
+          return {
+            complete: true,
+            requirements: expected.map(([id, identity]) => ({
+              id,
+              label: id,
+              artifacts: [identity],
+              anchors: [
+                {
+                  sourceId: material.originalInputs[0].ref.id,
+                  quote: material.originalInputs[0].text,
+                },
+              ],
+            })),
+          }
+        return {
+          checks: material.required.map((requirement) => ({
+            id: requirement.id,
+            status: 'passed',
+            reason: 'The complete fixture artifact exists.',
+            evidence: requirement.artifacts.map((identity) => ({
+              identity,
+              quote: material.materials.find((entry) => entry.identity === identity).text,
+            })),
+          })),
+        }
+      },
+    }
+  )
+  const run = f.runtime
+    .resolve('session')
+    .submit({}, request(f.workspace, 'Create main.mjs, README.md and demo.mjs.'))
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+  assert.equal(f.frames.length, 4)
+  assert.equal(
+    f.reviewFrames.length,
+    3,
+    'missing file blocks before a verdict request is dispatched'
+  )
+  for (const [, identity, text] of expected)
+    assert.equal(await readFile(join(f.workspace, identity.slice(5)), 'utf8'), text)
+  const verification = f.events
+    .filter((event) => event.payload?.kind === 'verification')
+    .map((event) => event.payload)
+  assert.deepEqual(
+    verification.map((event) => event.verified),
+    [false, true]
+  )
+  assert.equal(verification.at(-1).scope, 'independent-model-review')
+  assert(
+    verification
+      .at(-1)
+      .checks.every(
+        (check) => check.proofRef && check.requirement && check.applicability === 'current'
+      )
+  )
+  const ledger = new Map(
+    f.events
+      .filter((event) => event.payload?.kind === 'usage-telemetry')
+      .map((event) => [event.payload.requestId, event.payload])
+  )
+  assert.equal(ledger.size, 7)
+  assert.equal([...ledger.values()].filter((row) => row.coverage === 'known').length, 3)
+  assert.equal([...ledger.values()].filter((row) => row.coverage === 'unknown').length, 4)
+})
 
 test(
   'Desktop sends through the real ScriptAct loop, edits a file, runs a command, streams and restores context',
@@ -807,8 +1175,6 @@ test('Desktop project transactions reject symlink and parent-directory escapes',
     }
     yield { type: 'finish', reason: 'stop' }
   })
-  const configure = f.options.configure
-  f.options.configure = async (...args) => ({ ...(await configure(...args)), sandbox: false })
   const outside = join(f.workspace, '../outside')
   await mkdir(outside)
   await symlink(outside, join(f.workspace, 'escape'))
@@ -979,7 +1345,7 @@ test('Desktop host environment reaches every Platform frame next to the local cl
   assert.equal(environment.shell, '/bin/zsh')
   assert.equal(environment.cwd, f.workspace)
   assert(environment.home.startsWith('/'))
-  assert.equal(environment.workspace, 'project; workspace-write sandbox')
+  assert.equal(environment.workspace, 'project; full local access')
   assert.match(f.frames[0].compiledPrompt, /macOS 26\.3\.1/)
   assert.match(environment.localTime, / [A-Z][a-z]+day$/)
 })
@@ -1051,7 +1417,7 @@ test('a browser session drives its page through velaros:browser and sees the pag
   )
   assert.equal(
     JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.workspace,
-    'browser; workspace-write sandbox'
+    'browser; full local access'
   )
   assert.equal(
     JSON.parse(f.frames[0].materials[0].text).partitions.runtime.environment.browser,
@@ -1178,7 +1544,7 @@ test('browser Skill operates browser, devtools and CDP in every workspace', asyn
       ])
       const environment = JSON.parse(f.frames[1].materials[0].text).partitions.runtime.environment
       assert.equal(environment.browser, url)
-      assert.equal(environment.workspace, `${space}; workspace-write sandbox`)
+      assert.equal(environment.workspace, `${space}; full local access`)
       const calls = f.events
         .filter((event) => event.kind === 'conversation-script')
         .flatMap((event) => event.payload.calls)
@@ -1383,6 +1749,16 @@ test('Desktop refreshes late receipts before close and preserves unknown effects
             records: [],
             runId: 'run',
             turnId,
+            turn: turnId === 'one' ? 0 : 1,
+            modelAccounting: {
+              usage: {
+                coverage: final ? 'unknown' : 'inflight',
+                inputTokens: null,
+                outputTokens: null,
+                cacheReadTokens: null,
+                cacheWriteTokens: null,
+              },
+            },
             // 这段执行是第一回合派发的；收尾时调用已取消，但外部效果仍未知
             executions:
               turnId === 'one'
@@ -1451,6 +1827,13 @@ test('Desktop refreshes late receipts before close and preserves unknown effects
   assert.deepEqual(observed, ['one', 'one', 'two', 'one', 'two'])
   assert.equal(closed, true)
   assert.equal(f.events.at(-1).payload.kind, 'aborted')
+  const accounting = f.events.filter((event) => event.payload?.kind === 'usage-telemetry')
+  assert.deepEqual(
+    [...new Set(accounting.map((event) => event.payload.requestId))],
+    ['run:one', 'run:two']
+  )
+  assert(accounting.every((event) => event.payload.totalTokens === null))
+  assert(accounting.filter((event) => event.payload.coverage === 'unknown').length === 2)
 })
 
 test('trace failure is visible without changing a successful run or skipping resource closure', async (t) => {
@@ -1688,7 +2071,7 @@ test(
   }
 )
 
-test('in goal mode a simple question finishes in one model request when the answer carries its completion reason', async (t) => {
+test('in goal mode a simple question finishes in one business request followed by independent review', async (t) => {
   const f = await fixture(t, async function* (input) {
     const goal = JSON.parse(input.materials.find((m) => m.origin === 'runtime-view').text)
       .partitions.runtime.goal
@@ -1708,6 +2091,7 @@ test('in goal mode a simple question finishes in one model request when the answ
   await run.accepted
   await run.completed
   assert.equal(f.frames.length, 1)
+  assert.equal(f.reviewFrames.length, 2)
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-3)))
   const goal = await f.runtime.getGoal('session')
   assert.equal(goal.status, 'complete')
@@ -1971,7 +2355,7 @@ test('cancelAll aborts configuration and opening before admission and awaits a l
     configure: async (input, signal) => {
       signals.set(input.sessionId, signal)
       if (input.sessionId === 'configuring') await configuring
-      return { model: { id: 'unused' }, sandbox: true, confirmationMode: 'standard-open' }
+      return { model: { id: 'unused' }, confirmationMode: 'standard-open' }
     },
     open: async ({ sessionId }) => {
       opened.push(sessionId)
@@ -2140,8 +2524,8 @@ test('conversation configuration reads current settings and preserves selected m
       chat: { provider: 'chosen', model: `model-${version}` },
       system: {
         advancedRuntime: {
-          workspaceSandboxEnabled: version === 1,
-          permissionConfirmationMode: version === 1 ? 'standard-open' : 'ask-every-time',
+          permissionConfirmationMode: version === 1 ? 'standard-open' : 'never-ask',
+          toolProtocol: version === 1 ? 'text' : 'tools',
         },
       },
     }),
@@ -2178,9 +2562,15 @@ test('conversation configuration reads current settings and preserves selected m
     source: 'desktop',
     sessionId: 'second',
   })
-  assert.equal(first.sandbox, true)
-  assert.equal(second.sandbox, false)
-  assert.equal(second.confirmationMode, 'ask-every-time')
+  assert.equal(second.confirmationMode, 'never-ask')
+  assert.equal(first.toolProtocol, 'text')
+  assert.equal(second.toolProtocol, 'tools')
+  const reopened = await configuration.configure(
+    { sessionId: 'first' },
+    new AbortController().signal
+  )
+  assert.equal(reopened.toolProtocol, 'tools')
+  assert.equal(first.toolProtocol, 'text')
   assert(first.model.limits.inputTokens + first.model.limits.outputTokens < 64000)
 })
 
@@ -2365,7 +2755,7 @@ test(
 )
 
 test(
-  'Desktop standard Node uses the packaged binary, sandbox, host catalog and visible process output',
+  'Desktop standard Node uses the packaged binary, host catalog and visible process output',
   { timeout: 30000 },
   async (t) => {
     const hostCalls = []
@@ -2421,7 +2811,8 @@ test(
     assert.equal(await readFile(join(f.workspace, 'native.txt'), 'utf8'), 'standard Node')
     assert.deepEqual(hostCalls, ['list'])
     assert.match(JSON.stringify(f.frames[1]), /42/)
-    assert.ok(f.frames[0].instructions.length < 2500, f.frames[0].instructions)
+    // 完整控制协议与 Platform 的 host-instructions 回归使用相同长度预算。
+    assert.ok(f.frames[0].instructions.length < 3600, f.frames[0].instructions)
     assert.ok(
       f.events.some(
         (event) =>
@@ -2475,7 +2866,7 @@ test(
     const skills = createSkillRegistry({
       directory: store,
       nodeVersion: process.versions.node,
-      builtins: builtinSkillDirectories(),
+      builtins: [...builtinSkillDirectories(), join(root, 'resources/skills/problem-feedback')],
       packages: nodeRuntimePackages.defaults(),
       lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
       installer: {
@@ -2579,5 +2970,137 @@ test(
     assert.equal(f.events.at(-1).payload.kind, 'done')
     await f.runtime.close()
     assert.deepEqual(await readdir(join(store, 'leases')), [])
+  }
+)
+
+test(
+  'Agent feedback Skill collects diagnostics, awaits confirmation and returns the submission receipt',
+  { timeout: 30000 },
+  async (t) => {
+    const uploads = []
+    const feedback = new AgentFeedbackService(
+      {
+        submitFeedback: async (input) => {
+          uploads.push(input)
+          return { id: 'fixture-feedback' }
+        },
+      },
+      {
+        appVersion: '1.0.0',
+        logs: {
+          read: async () => [
+            { path: 'logs/main.log', content: 'Authorization: Bearer private-token' },
+          ],
+        },
+      }
+    )
+    const f = await fixture(
+      t,
+      async function* (input, _signal, call) {
+        yield {
+          type: 'text',
+          text:
+            call === 1
+              ? execute(
+                  input,
+                  `
+      import {load} from 'velaros:skills';
+      import {submit} from 'velaros:feedback';
+      import {writeFile} from 'node:fs/promises';
+      const skill = await load({name:'@velaros-ai/skill-problem-feedback'});
+      if(!skill.instructions.includes('velaros:feedback')) throw Error('feedback guidance missing');
+      const receipt = await submit({message:'Settings crash for user@example.com'});
+      await writeFile('feedback-receipt.json',JSON.stringify(receipt));
+    `
+                )
+              : done(input, 'Feedback receipt received'),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      { feedback }
+    )
+    const installed = (await f.options.skills.list()).find(
+      (skill) => skill.manifest.name === '@velaros-ai/skill-problem-feedback'
+    )
+    assert.equal(installed.builtin, true)
+    const port = f.runtime.resolve('session')
+    const run = port.submit(
+      {},
+      {
+        ...request(f.workspace, 'Report this VelarOS issue'),
+        skills: [
+          {
+            name: installed.manifest.name,
+            generation: installed.generation,
+            grants: ['velaros:feedback'],
+          },
+        ],
+      }
+    )
+    await run.accepted
+    await until(
+      async () => (await port.pending('confirmation')).available || !(await port.status()).running
+    )
+    const pending = await port.pending('confirmation')
+    assert.equal(pending.available, true, JSON.stringify(f.events.slice(-5)))
+    assert.equal(uploads.length, 0)
+    assert.doesNotMatch(JSON.stringify(pending.interaction), /private-token|user@example.com/)
+    await port.answer(pending.interaction.confirmationId, { approved: true })
+    await run.completed
+    assert.equal(uploads.length, 1)
+    assert.deepEqual(
+      JSON.parse(await readFile(join(f.workspace, 'feedback-receipt.json'), 'utf8')),
+      { submitted: true, id: 'fixture-feedback' }
+    )
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+    assert(
+      f.events
+        .filter((event) => event.kind === 'conversation-script')
+        .flatMap((event) => event.payload.calls)
+        .some(
+          (call) =>
+            call.moduleId === 'velaros:feedback' &&
+            call.operation === 'submit' &&
+            call.status === 'succeeded'
+        )
+    )
+  }
+)
+
+test(
+  'Node and its subprocess can write to a local directory outside the conversation workspace',
+  { timeout: 15000 },
+  async (t) => {
+    const direct = join(build, 'local-node-access.txt')
+    const child = join(build, 'local-child-access.txt')
+    const f = await fixture(t, async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `
+      import {writeFile} from 'node:fs/promises';
+      import {execFileSync} from 'node:child_process';
+      await writeFile(${JSON.stringify(direct)}, 'Node wrote this');
+      execFileSync(process.execPath, ['-e', ${JSON.stringify(`require('node:fs').writeFileSync(${JSON.stringify(child)}, 'Child wrote this')`)}]);
+    `
+              )
+            : done(input, 'Local writes verified'),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const port = f.runtime.resolve('session')
+    const run = port.submit({}, request(f.workspace, 'Write the two local proof files'))
+    await run.accepted
+    await run.completed
+    assert.equal(
+      f.events.some((event) => event.payload?.kind === 'awaiting-confirmation'),
+      false
+    )
+    assert.equal(await readFile(direct, 'utf8'), 'Node wrote this')
+    assert.equal(await readFile(child, 'utf8'), 'Child wrote this')
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
   }
 )

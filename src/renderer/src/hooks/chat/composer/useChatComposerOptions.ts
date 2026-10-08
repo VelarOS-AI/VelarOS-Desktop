@@ -8,7 +8,7 @@ import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/comp
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount, useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {
   buildAvailableProviderModelOptions,

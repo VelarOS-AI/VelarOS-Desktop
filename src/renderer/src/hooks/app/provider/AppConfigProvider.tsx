@@ -7,7 +7,7 @@ import type {
 } from '@/hooks/app/provider/appContext.shared'
 import { useAppConfigActions } from '@/hooks/app/provider/useAppConfigActions'
 import { useAppConfigState } from '@/hooks/app/provider/useAppConfigState'
-import { usePrimaryColorTheme } from '@/hooks/style/usePrimaryColorTheme'
+import { usePrimaryColorTheme } from '@/hooks/usePrimaryColorTheme'
 
 import {
   AppConfigContext,
@@ -77,8 +77,8 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
       providerRuntimeConfigs: runtimeConfigReady ? runtimeConfig.providerRuntimeConfigs : [],
       openRouter: runtimeConfig.openRouter,
       auxiliaryModels: runtimeConfig.auxiliaryModels,
-      setOpenRouterConfig: appConfigActions.setOpenRouterConfig,
       setAuxiliaryModelEnabled: appConfigActions.setAuxiliaryModelEnabled,
+      setOpenRouterConfig: appConfigActions.setOpenRouterConfig,
       setProviderRuntimeConfig: appConfigActions.setProviderRuntimeConfig,
     },
     browser: {

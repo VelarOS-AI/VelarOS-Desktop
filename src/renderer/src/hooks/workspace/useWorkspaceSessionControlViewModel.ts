@@ -14,7 +14,7 @@ import {
 import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { useSessionWorkspace } from '@/hooks/workspace/useSessionWorkspace'
 import { useWorkspaceSessionRootSwitcher } from '@/hooks/workspace/useWorkspaceSessionRootSwitcher'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 interface UseWorkspaceSessionControlViewModelOptions {
   sessionId: string

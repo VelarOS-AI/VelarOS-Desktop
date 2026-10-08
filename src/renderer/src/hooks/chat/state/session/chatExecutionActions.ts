@@ -1,14 +1,14 @@
-import type { ChatMessage, ChatSession } from '@/hooks/chat'
+import { type ChatSession } from '@/hooks/chat/runtime/hooks/useChat/index'
+import { type ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 
 import { getRunMarkerTurnMeta } from '../stream/chatStreamRuntime.shared'
 
+import { createRuntimeState } from './chatSessionFactories'
 import {
   appendAssistantFeedbackMessage,
-  appendTraceEvent,
   buildAssistantFailureMessage,
-  createRuntimeState,
-  createTraceEvent,
-} from './chatSessionState'
+} from './chatSessionMessageState'
+import { appendTraceEvent, createTraceEvent } from './chatSessionTraceState'
 
 function applySendStartToSession(
   session: ChatSession,
@@ -28,6 +28,7 @@ function applySendStartToSession(
       status: 'running',
       teamPhase: 'creating-task',
       usageTelemetry: session.runtime.usageTelemetry,
+      lastContextUsageEstimate: session.runtime.lastContextUsageEstimate,
       lastRunStartedAt: session.runtime.lastRunStartedAt ?? startedAt,
       pendingSubmissionId: session.runtime.pendingSubmissionId,
       pendingSubmissionStopRequested: session.runtime.pendingSubmissionStopRequested,
@@ -65,7 +66,7 @@ function applyOptimisticUserMessageToSession(
       status: 'running',
       teamPhase: 'creating-task',
       activeTurn: null,
-      lastContextUsageEstimate: null,
+      verification: undefined,
       lastError: null,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
@@ -143,7 +144,6 @@ function applyInteractionAnswerToSession(session: ChatSession): ChatSession {
       ...session.runtime,
       status: 'running',
       teamPhase: 'executing',
-      lastContextUsageEstimate: null,
       lastError: null,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,

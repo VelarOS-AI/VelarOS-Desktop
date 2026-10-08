@@ -10,7 +10,7 @@ import {
   ProductAnalyticsUploadIntervalMs,
 } from '../../domain/rules/AccountSession'
 import type { DesktopProductAnalyticsMetadata } from '../../domain/types/AccountTypes'
-import type { JsonRequestOptions } from '../../infrastructure/network/HttpClient'
+import type { JsonRequestOptions } from '../../infrastructure/HttpClient'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
 
 interface ProductAnalyticsUploaderOptions {

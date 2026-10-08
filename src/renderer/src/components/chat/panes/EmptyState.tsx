@@ -5,12 +5,13 @@ import { isEmpty } from '@velaros-ai/core'
 import { Stack } from '@velaros-ai/ui/primitives/layout/Stack'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@/components/business/workspace'
 import { WorkspaceSessionControl } from '@/components/business/workspace/WorkspaceSessionControl'
 import type { WorkspaceSessionControlProps } from '@/components/business/workspace/workspaceSessionControl.shared'
-import { useI18n } from '@/i18n'
+import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
+import { useI18n } from '@/i18n/core/I18nContext'
 
-import styles from '@/styles/components/chat/panes/EmptyState.module.css'
+import styles from '@/styles/components/chat/EmptyState.module.css'
 
 interface EmptyStateProps {
   sessionId: string

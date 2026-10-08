@@ -3,10 +3,15 @@ import type { ReactElement, ReactNode } from 'react'
 
 import { stringifyPretty } from '@velaros-ai/core'
 
-import type { ChatRuntimeState, ChatTraceEvent } from '@/hooks/chat'
-import { useDebugConsoleEntries, useDebugIpcTrace, useDebugPanelStore } from '@/hooks/debug'
+import {
+  type ChatRuntimeState,
+  type ChatTraceEvent,
+} from '@/hooks/chat/runtime/hooks/useChat/index'
+import { useDebugPanelStore } from '@/hooks/debug/debugPanelStore'
+import { useDebugConsoleEntries } from '@/hooks/debug/useDebugConsoleEntries'
+import { useDebugIpcTrace } from '@/hooks/debug/useDebugIpcTrace'
 import { useDebugTurnTrace } from '@/hooks/debug/useDebugTurnTrace'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { downloadTextFile } from '@/utils/dom/download.utils'
 
 import { buildStructuredDebugDownloadPackage } from './debugDownloadPackage'

@@ -3,11 +3,11 @@ import type { ChatSessionSearchResultGroup } from '@velaros/ipc'
 
 import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
 
-import { normalizeSearchText } from '@shared/chat/searchText'
+import { normalizeSearchText } from '@shared/searchText'
 import { getSidebarSessionDisplayTitle } from '@/components/shell/sidebar/sidebarSessionList.shared'
-import type { ChatSessionListItem } from '@/hooks/chat'
+import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { searchChatSessions } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
-import { useTimerScope } from '@/hooks/generic'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 
 const SearchDebounceMs = 250
 

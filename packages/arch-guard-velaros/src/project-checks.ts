@@ -1,4 +1,4 @@
-import { type Check, defineCheck } from '@velaros-ai/arch-guard'
+import { type Check, defineCheck } from './engine/index'
 
 /**
  * VelarOS 项目架构检查适配器。
@@ -129,7 +129,7 @@ const VELAROS_PROJECT_CHECK_SPECS: readonly ProjectCheckSpec[] = [
       'package.json name/description/files/main/types/build/prepack/exports 与 README 的职责、公开入口、边界段是否满足发布规范。',
       'main 与各包之间的 @velaros/* import 是否由目标包 exports 暴露，并在依赖表中声明。',
       '包源码与清单不得依赖 Desktop 的 renderer/shared 别名或 Electron。',
-      '根 devDependency @velaros-ai/arch-guard 是否为版本范围或打 tag 的公开 GitHub 引用。',
+      '根 devDependency @velaros/arch-guard-velaros 是否通过 workspace:* 使用 Desktop 内维护的检查引擎和规则。',
       '根依赖不得重新装回已退役的 Platform 包或项目禁用的外部包。',
       'Electron 生产构建是否永久关闭 source map，避免发布包泄露源码映射。',
     ],
@@ -143,12 +143,12 @@ const VELAROS_PROJECT_CHECK_SPECS: readonly ProjectCheckSpec[] = [
     description:
       '源码的导出形态、全局与文件访问约定、renderer IPC 门面和组件导入方向必须保持单向、清晰。',
     verifies: [
-      '非 index 源码文件是否退化成纯 re-export shim。',
+      '应用源码文件是否退化成纯 re-export shim。',
       '是否出现行内 import() 类型引用、title 类 JSX 属性的 `|| undefined`、冗余的可选字符串兜底块。',
       '源码是否绕过 AppError、显式探测全局 undefined，或在 renderer 用 globalThis / 可选链访问浏览器全局与 preload 桥。',
       '运行时代码是否绕过 @velaros-ai/core/utils/FilePersistence 手写 tmp + writeFile + rename 原子持久化。',
       'main 的直接 node:fs 访问是否只在存储设施和已登记的领域存储、宿主适配器里。',
-      'renderer 是否只在 src/renderer/src/ipc 内访问 window.electron。',
+      'renderer 是否只在 src/renderer/src/ipc.ts 内访问 window.electron。',
       'renderer 是否绕过根 barrel 与急加载 barrel，ChatPage 表面的私有钩子是否外泄。',
       'business/settings 组件与 settings 钩子的导入方向，ChatPage 与流式装配根的职责边界。',
       'renderer 运行时 import 是否成环。',

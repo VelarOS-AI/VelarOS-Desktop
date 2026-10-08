@@ -9,7 +9,7 @@ import type { DataRootLockHolder } from '../types/StorageTypes'
  * 数据根锁与数据格式代际门都在 `app.whenReady()` 之前判定——那时**主窗口还不存在**，
  * 也就没有 renderer 可以翻译。这两条路径又恰恰是「用户唯一能看到的启动失败解释」：
  * 判定失败即 `app.exit(1)`，界面永远起不来。所以文案必须在主进程本地完成本地化，
- * 这是 `@shared/errors/UserFacingError` 那条「结构化错误码 + 渲染层翻译」通道的**唯一例外**，
+ * 这是 `@shared/UserFacingError` 那条「结构化错误码 + 渲染层翻译」通道的**唯一例外**，
  * 例外范围也就限死在「主窗口存在之前」这几条 fail-closed 分支上。
  *
  * ## 语言判定

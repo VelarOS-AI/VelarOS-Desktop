@@ -13,7 +13,7 @@ import type {
   BrowserUserScriptMutationResult,
 } from '@velaros-ai/velaros/browser/contracts'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 /** 谁在改脚本：模型建的一律先停用，改了代码或执行范围也自动停用；界面按用户给的开关。 */
 type BrowserUserScriptActor = 'agent' | 'user'

@@ -4,10 +4,10 @@ import type {
   ChatStreamSnapshot,
   ChatStreamSnapshotItem,
 } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
 import { isNumber, Log } from '@velaros-ai/core'
 
-import { useMemoizedFn } from '@/hooks/ahooks'
 import { useStreamListener } from '@/hooks/chat/runtime/hooks/useStreamListener'
 import {
   isTerminalStreamEvent,

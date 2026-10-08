@@ -1,7 +1,7 @@
 import {
   OnboardingSidebarPageSelectedEventName,
   OnboardingWorkspaceDemoSelectedEventName,
-} from '@/utils/onboarding/onboardingInteractionEvents'
+} from '@/utils/onboardingInteractionEvents'
 
 import type { TourDefinition } from '../model/tourTypes'
 

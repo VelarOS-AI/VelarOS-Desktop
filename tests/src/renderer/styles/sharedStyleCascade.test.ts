@@ -19,17 +19,17 @@ function ruleBodies(styles: string, selector: string): string[] {
 }
 
 const BrowserStageStyles =
-  'src/renderer/src/features/browser/workspace/BrowserWorkspaceStage.module.css'
+  'src/renderer/src/styles/features/browser/BrowserWorkspaceStage.module.css'
 const SharedConversation = 'node_modules/@velaros-ai/ui/dist/conversation'
 
 void describe('shared stylesheet cascade decisions', () => {
   void test('pins the conversation rhythm Desktop has always shown', () => {
-    const index = readSource('src/renderer/src/index.css')
+    const index = readSource('src/renderer/src/styles/index.css')
     const pins = readSource('src/renderer/src/styles/entry/conversation-pins.css')
     const bubble = readSource(`${SharedConversation}/blocks/MessageBubble.module.css`)
     const pane = readSource(`${SharedConversation}/shell/ChatConversationPane.module.css`)
 
-    assert.match(index, /\n@import '\.\/styles\/entry\/conversation-pins\.css';/u)
+    assert.match(index, /\n@import '\.\/entry\/conversation-pins\.css';/u)
     assert.match(
       pins,
       /\n\.velar-paragraph\[class\*='_textContent'\] \{\n\s*line-height: var\(--ui-line-default\);\n\}/u
@@ -52,7 +52,9 @@ void describe('shared stylesheet cascade decisions', () => {
 
   void test('leaves the browser chrome button metrics to the button primitives', () => {
     const stage = readSource(BrowserStageStyles)
-    const picker = readSource('src/renderer/src/features/browser/browserComposerButton.module.css')
+    const picker = readSource(
+      'src/renderer/src/styles/features/browser/browserComposerButton.module.css'
+    )
 
     // 这些按钮一直显示的是共享原语的尺寸、圆角、边框、默认配色与过渡；类里不再写一套从未生效的。
     const primitiveOwned =

@@ -1,16 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
 import type { ChatConfig } from '@velaros/ipc'
+import { useDebounceFn, useLatest, useMemoizedFn, useUnmount } from 'ahooks'
 
 import { AppError } from '@velaros-ai/core/error'
 import type { AgentProviderRuntimeConfig } from '@velaros-ai/model/contracts'
 
-import {
-  useDebounceFn,
-  useLatest,
-  useMemoizedFn,
-  useMonotonicAsyncRequest,
-  useUnmount,
-} from '@/hooks/generic'
+import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { rendererIpc } from '@/ipc'
 
 import {

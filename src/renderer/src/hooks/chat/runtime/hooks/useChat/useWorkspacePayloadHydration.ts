@@ -6,7 +6,7 @@ import { getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStor
 import {
   applyWorkspacePayloadSnapshotToSession,
   sessionNeedsWorkspacePayloadHydration,
-} from '../../../state/session/chatSessionState'
+} from '../../../state/session/chatSessionPersistence'
 
 export function useEnsureSessionWorkspacePayloadsHydrated(): (sessionId: string) => Promise<void> {
   const workspacePayloadHydrationRef = useRef(new Map<string, Promise<void>>())

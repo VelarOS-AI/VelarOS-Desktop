@@ -1,4 +1,4 @@
-@reference "../../../../index.css";
+@reference "@/styles/index.css";
 
 .root {
   --model-provider-api-key-action-width: 96px;

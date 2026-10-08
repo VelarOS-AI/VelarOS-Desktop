@@ -1,4 +1,5 @@
 import type { AppLocale, ReasoningLevel } from '@velaros/ipc/protocol'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
 import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/core'
 import type {
@@ -8,8 +9,7 @@ import type {
 import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useLatest, useMemoizedFn } from '@/hooks/generic'
-import { translateMessage } from '@/i18n'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 import { resolveDroppedFilePath } from '@/ipc'
 import { buildComposerMessage } from '@/utils/chat/chatComposer.utils'
 import {

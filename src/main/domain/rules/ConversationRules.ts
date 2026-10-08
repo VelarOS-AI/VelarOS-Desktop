@@ -5,10 +5,10 @@ import type {
   StreamStatePayload,
 } from '@velaros/ipc/protocol'
 
-import { isNotUndefined } from '@velaros-ai/core'
-import type { GoalState } from '@velaros-ai/velaros/contracts'
+import { isNotUndefined, isPresent } from '@velaros-ai/core'
+import type { ActTurnTrace, GoalState } from '@velaros-ai/velaros/contracts'
 
-import { userFacingError } from '../../../shared/errors/UserFacingError'
+import { userFacingError } from '../../../shared/UserFacingError'
 import type {
   ConversationHostInstructionOptions,
   ConversationInput,
@@ -44,7 +44,7 @@ export function contextUsageFromProvider(input: {
   timestamp: number
 }): Extract<StreamStatePayload, { kind: 'context-usage-estimate' }> {
   const usableContextWindow = Math.max(1, input.limits.inputTokens)
-  return {
+  const usage: Extract<StreamStatePayload, { kind: 'context-usage-estimate' }> = {
     kind: 'context-usage-estimate',
     turn: input.turn,
     model: input.model,
@@ -55,6 +55,8 @@ export function contextUsageFromProvider(input: {
     percent: (input.inputTokens / usableContextWindow) * 100,
     timestamp: input.timestamp,
   }
+  if (input.limits.contextWindowEstimated) usage.contextWindowEstimated = true
+  return usage
 }
 
 /**
@@ -79,6 +81,7 @@ export function usageTelemetryFromProvider(
     reasoningTokens: null,
     source: 'provider',
     confidence: 'high',
+    coverage: 'known',
   }
   if (context.provider) telemetry.provider = context.provider
   if (context.requestId) telemetry.requestId = context.requestId
@@ -86,6 +89,32 @@ export function usageTelemetryFromProvider(
   if (isNotUndefined(usage.cacheWriteTokens))
     telemetry.cacheWriteInputTokens = usage.cacheWriteTokens
   return telemetry
+}
+
+/** 使用持久请求账补齐失败和缺计数的请求；重读仍沿同一身份修正。 */
+export function usageTelemetryFromTrace(
+  trace: Pick<ActTurnTrace, 'runId' | 'turnId' | 'turn' | 'modelAccounting'>,
+  context: { provider?: string; model: string; timestamp: number }
+): Extract<StreamStatePayload, { kind: 'usage-telemetry' }> {
+  const usage = trace.modelAccounting.usage
+  return {
+    kind: 'usage-telemetry',
+    requestId: `${trace.runId}:${trace.turnId}`,
+    turn: trace.turn + 1,
+    ...context,
+    inputTokens: usage.inputTokens,
+    outputTokens: usage.outputTokens,
+    totalTokens:
+      isPresent(usage.inputTokens) && isPresent(usage.outputTokens)
+        ? usage.inputTokens + usage.outputTokens
+        : null,
+    reasoningTokens: null,
+    cacheReadInputTokens: usage.cacheReadTokens,
+    cacheWriteInputTokens: usage.cacheWriteTokens,
+    source: 'provider',
+    confidence: usage.coverage === 'known' ? 'high' : 'low',
+    coverage: usage.coverage,
+  }
 }
 
 /**

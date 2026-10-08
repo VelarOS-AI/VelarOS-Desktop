@@ -14,7 +14,7 @@ const script = `
 const result = await Bun.build({entrypoints:['src/main/adapters/ipc/ChatStreamBridge.ts','src/main/adapters/hooks/HookStreamEvents.ts'],target:'node',format:'esm',packages:'external',outdir:${JSON.stringify(build)},naming:'[name].mjs',plugins:[{name:'host-ports',setup(build){
  build.onResolve({filter: new RegExp('^@velaros/ipc$')}, () => ({path:process.cwd()+'/packages/ipc/src/channels.ts',external:false}));
  build.onResolve({filter: new RegExp('^@velaros/ipc/protocol$')}, () => ({path:process.cwd()+'/packages/ipc/src/protocol/index.ts',external:false}));
- build.onResolve({filter: /UserFacingError$/}, () => ({path:process.cwd()+'/src/shared/errors/UserFacingError.ts',external:false}));
+ build.onResolve({filter: /UserFacingError$/}, () => ({path:process.cwd()+'/src/shared/UserFacingError.ts',external:false}));
  build.onResolve({filter: new RegExp('^@main/')}, args => ({path:process.cwd()+'/src/main/'+args.path.slice('@main/'.length)+'.ts',external:false}));
  build.onResolve({filter: new RegExp('IpcTransport$')}, args => ({path:args.path,namespace:'host-test'}));
  build.onLoad({filter:/.*/,namespace:'host-test'}, () => ({loader:'js',contents:"export const typedIpc={renderer:{send:(_target,channel,payload)=>globalThis.__deliveryHost.send(channel,payload)}}"}));

@@ -1,6 +1,6 @@
 import { lazy, type ReactElement, Suspense, useEffect, useState } from 'react'
 
-import { useTimerScope } from '@/hooks/generic'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 
 import { getAppRuntimeModulePromise } from './appRuntimeLazy'
 import {

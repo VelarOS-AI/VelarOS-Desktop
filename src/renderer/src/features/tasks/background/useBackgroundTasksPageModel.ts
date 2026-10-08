@@ -3,7 +3,7 @@ import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage } from '@/i18n'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
 import { getSidebarBackgroundTaskSessionIds } from './backgroundTaskPresentation'
 import { useBackgroundTasks } from './useBackgroundTasks'

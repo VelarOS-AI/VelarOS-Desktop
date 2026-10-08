@@ -12,7 +12,7 @@ import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { WebPage, WebSpacePort } from '@velaros-ai/velaros/web'
 
 import { WebSearchPartition } from '@shared/browser/browserWebviewPartition'
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import { tagVelarWindow } from './WindowIdentity'
 

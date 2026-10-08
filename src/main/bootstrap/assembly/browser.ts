@@ -5,7 +5,7 @@ import { createElectronBrowserRuntime } from '@velaros-ai/velaros/browser/electr
 import {
   resolveTrustedRendererIpcOrigins,
   shouldAdmitRendererIpcPermission,
-} from '../../adapters/ipc'
+} from '../../adapters/ipc/rendererPolicy'
 import { BrowserBackgroundPages } from '../../adapters/windows/BrowserBackgroundPages'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { BrowserPreviewService } from '../../application/services/BrowserPreviewService'

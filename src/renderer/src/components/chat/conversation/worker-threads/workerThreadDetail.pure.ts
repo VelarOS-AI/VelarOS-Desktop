@@ -1,6 +1,6 @@
 import { isEmpty } from '@velaros-ai/core'
 
-import type { ChatWorkerThread } from '@/hooks/chat'
+import { type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 
 function chooseWorkerThreadMessages(
   liveThread: ChatWorkerThread,

@@ -1,12 +1,12 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
 import { AppError } from '@velaros-ai/core/error'
 
-import { useMemoizedFn } from '@/hooks/ahooks'
 import { updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
 
 import { applyExecutionFailureToSession } from '../../../state/session/chatExecutionActions'
-import { formatChatErrorMessage } from '../../../state/session/chatSessionState'
+import { formatChatErrorMessage } from '../../../state/session/chatSessionMessageState'
 
 interface UseChatExecutionFailureHandlerParams {
   locale: AppLocale

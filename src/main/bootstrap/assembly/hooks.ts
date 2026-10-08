@@ -5,7 +5,7 @@ import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import type { HookTaskDeliveryApi } from '@main/adapters/hooks/VelarHookTaskDeliveryRegistry'
 
 import { PeerCoordinationService } from '../../adapters/hooks/PeerCoordinationService'
-import { typedIpc } from '../../adapters/ipc'
+import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import type { BrowserPreviewServiceApi } from '../../application/services/BrowserPreviewService'

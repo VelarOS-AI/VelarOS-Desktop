@@ -3,8 +3,8 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 import { isPresent, truncate } from '@velaros-ai/core'
 import { getToolActivitySummary } from '@velaros-ai/ui/conversation'
 
-import { type ChatTraceEvent } from '@/hooks/chat'
-import { translateMessage } from '@/i18n'
+import { type ChatTraceEvent } from '@/hooks/chat/runtime/hooks/useChat/index'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 export type ChatTraceTone = 'neutral' | 'running' | 'success' | 'warning' | 'error'
 

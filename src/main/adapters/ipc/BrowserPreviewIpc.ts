@@ -2,7 +2,8 @@ import { IpcChannel } from '@velaros/ipc'
 
 import type { BrowserPreviewServiceApi } from '../../application/services/BrowserPreviewService'
 
-import { type IpcAdapter, IpcEndpoint, typedIpc } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
+import { typedIpc } from './IpcTransport'
 
 class BrowserPreviewIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly service: BrowserPreviewServiceApi) {

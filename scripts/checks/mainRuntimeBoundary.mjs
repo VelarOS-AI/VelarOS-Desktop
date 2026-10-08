@@ -15,7 +15,7 @@ const LAYERS = new Set([
   'utils',
 ])
 const ADAPTERS = new Set(['ipc', 'hooks', 'windows'])
-const INFRASTRUCTURE = new Set(['native', 'network', 'process', 'storage'])
+const INFRASTRUCTURE = new Set(['native', 'storage'])
 const BOOTSTRAP = new Set(['assembly', 'runtime'])
 const APPLICATION = new Set(['runtime', 'state', 'services'])
 const DOMAIN = new Set(['types', 'rules'])
@@ -109,8 +109,12 @@ export function findMainRuntimeBoundaryViolations(sources) {
       errors.push(`${path}: bootstrap 只保留统一 IPC 入口及 assembly、runtime`)
     if (layer === 'adapters' && (parts.length !== 3 || !ADAPTERS.has(parts[1])))
       errors.push(`${path}: adapter 必须归入 ipc、hooks 或 windows`)
-    if (layer === 'infrastructure' && (parts.length !== 3 || !INFRASTRUCTURE.has(parts[1])))
-      errors.push(`${path}: infrastructure 必须归入已登记的设施目录`)
+    if (
+      layer === 'infrastructure' &&
+      parts.length !== 2 &&
+      !(parts.length === 3 && INFRASTRUCTURE.has(parts[1]))
+    )
+      errors.push(`${path}: infrastructure 文件直接放在层内，多文件设施归入 native 或 storage`)
     if (
       layer !== 'adapters' &&
       path !== `${MAIN}bootstrap/ipc.ts` &&

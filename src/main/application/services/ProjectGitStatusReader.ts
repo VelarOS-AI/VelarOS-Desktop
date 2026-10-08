@@ -1,6 +1,6 @@
 import type { DesktopProjectGitStatus, DesktopProjectGitStatusRequest } from '@velaros/ipc'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import {
   GitNotRepositoryExitCode,

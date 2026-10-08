@@ -8,7 +8,7 @@ import { type ConversationActionItem, extractChatActionItems } from '@velaros-ai
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
 
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage } from '@/i18n'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
 import {
   formatWorkspacePathForDisplay,

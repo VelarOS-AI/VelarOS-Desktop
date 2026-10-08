@@ -4,6 +4,11 @@ import { test } from 'node:test'
 import type { StreamStatePayload } from '@velaros/ipc/protocol'
 
 import type { StoredChatSession } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
+import {
+  applyInteractionAnswerToSession,
+  applyOptimisticUserMessageToSession,
+  applySendStartToSession,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatExecutionActions'
 import { createSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
@@ -98,4 +103,47 @@ void test('a saved usage record missing a number is discarded', () => {
   assert.equal(reopen(withoutPercent), null)
   assert.equal(reopen({ ...providerUsage, usableContextWindow: 'large' }), null)
   assert.equal(reopen('not a record'), null)
+})
+
+void test('starting, streaming and resuming a run keep the last usage until a newer request reports it', () => {
+  let session = applyStreamStateToSession(createSession({ id: 'context-running' }), {
+    kind: 'context-usage-estimate',
+    ...providerUsage,
+  }).session
+  const message = { id: 'next', role: 'user' as const, blocks: [], timestamp: 101 }
+  session = applyOptimisticUserMessageToSession(session, message)
+  assert.deepEqual(session.runtime.lastContextUsageEstimate, providerUsage)
+  session = applySendStartToSession(session, session.messages, 'next run')
+  assert.deepEqual(session.runtime.lastContextUsageEstimate, providerUsage)
+  session = applyStreamStateToSession(session, { kind: 'turn-start', turn: 1 }).session
+  session = applyStreamStateToSession(session, { kind: 'phase', teamPhase: 'executing' }).session
+  assert.deepEqual(session.runtime.lastContextUsageEstimate, providerUsage)
+  session = applyStreamStateToSession(session, {
+    kind: 'awaiting-input',
+    executionId: 'input',
+    question: 'continue?',
+  }).session
+  session = applyInteractionAnswerToSession(session)
+  assert.deepEqual(session.runtime.lastContextUsageEstimate, providerUsage)
+  const nextUsage = { ...providerUsage, timestamp: 200, estimatedTokens: 9000, percent: 90 }
+  session = applyStreamStateToSession(session, {
+    kind: 'context-usage-estimate',
+    ...nextUsage,
+  }).session
+  assert.deepEqual(session.runtime.lastContextUsageEstimate, nextUsage)
+})
+
+void test('provisional capacity survives live events and persistence, then clears when confirmed', () => {
+  const provisional = { ...providerUsage, contextWindowEstimated: true }
+  const session = applyStreamStateToSession(createSession(), {
+    kind: 'context-usage-estimate',
+    ...provisional,
+  }).session
+  assert.deepEqual(session.runtime.lastContextUsageEstimate, provisional)
+  assert.deepEqual(reopen(provisional), provisional)
+  const updated = applyStreamStateToSession(session, {
+    kind: 'context-usage-estimate',
+    ...providerUsage,
+  }).session
+  assert.deepEqual(updated.runtime.lastContextUsageEstimate, providerUsage)
 })

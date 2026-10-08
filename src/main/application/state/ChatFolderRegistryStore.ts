@@ -5,7 +5,7 @@ import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 import { Log } from '@velaros-ai/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import {
   normalizeFolderSnapshot,

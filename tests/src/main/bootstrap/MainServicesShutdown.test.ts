@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 
 for (const scenario of [
   'blocked-disposal',
+  'windows-close',
   'failed-close',
   'reentrant-close',
   'consent-close',

@@ -9,11 +9,11 @@ import {
   shouldOpenBrowserSideChatInitially,
 } from '../../../../../src/renderer/src/features/browser/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '../../../../../src/renderer/src/features/browser/browserWorkspacePresentation'
+import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
-  createFreshFolder,
   getActiveSession,
   selectOrCreateFolderMemberSession,
-} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionState'
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 void describe('browser link workspace routing', () => {
   void test('renders the start search and address controls as one visual input layer', () => {

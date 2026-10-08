@@ -8,7 +8,7 @@
   "scripts": {
     "scripts:help": "node scripts/package-scripts/help.mjs",
     "scripts:run": "node scripts/package-scripts/run.mjs",
-    "test": "node scripts/checks/runTests.mjs",
+    "test": "bun run --cwd packages/arch-guard-velaros build && node scripts/checks/runTests.mjs",
     "prepare": "husky",
     "dev": "node scripts/dev/devFast.mjs",
     "build": "bun run check && electron-vite build && node scripts/build/verifyElectronOutput.mjs && node scripts/build/checkBundleBudgets.mjs",
@@ -50,7 +50,6 @@
     "@typescript-eslint/eslint-plugin": "^8.67.0",
     "@typescript-eslint/parser": "^8.67.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@velaros-ai/arch-guard": "github:VelarOS-AI/VelarOS-Arch-Guard#ce2b221d99c1b93736568f281a180ad3593f086f",
     "@velaros-ai/ui": "link:@velaros-ai/ui",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@velaros/ipc": "workspace:*",

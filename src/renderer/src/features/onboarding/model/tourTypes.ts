@@ -1,6 +1,6 @@
-import type { PageId } from '@/config/pages.config'
-import type { MessageKey } from '@/i18n'
-import type { SettingsFocusTarget, SettingsTab } from '@/utils/settings/settingsRouteGuards'
+import { type MessageKey } from '@/i18n/messages/index'
+import type { PageId } from '@/pages/registry/pageRegistry'
+import { type SettingsFocusTarget, type SettingsTab } from '@/pages/registry/settingsRouteContract'
 
 import type { TourAnchorId } from './tourAnchors'
 

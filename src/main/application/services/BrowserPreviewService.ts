@@ -4,7 +4,7 @@ import { isEmpty, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { BrowserSiteContext, ElectronBrowserRuntimeApi } from '@velaros-ai/velaros/browser'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import type { SessionLease } from '../../domain/types/AccountTypes'
 import type {

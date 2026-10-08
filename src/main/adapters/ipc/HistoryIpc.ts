@@ -6,7 +6,7 @@ import type { ChatFolderRegistryStoreApi } from '../../application/state/ChatFol
 import type { ChatPayloadStoreApi } from '../../application/state/ChatPayloadStore'
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 
-import { type IpcAdapter, IpcEndpoint } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
 /** 历史查询与持久化服务的 IPC 注入。 */
 interface HistoryIpcOptions {

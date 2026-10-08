@@ -6,8 +6,8 @@ import { IpcChannel } from '@velaros/ipc'
 
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 
-import type { IpcAdapter } from './'
-import { IpcEndpoint } from './'
+import { type IpcAdapter } from './IpcEndpoint'
+import { IpcEndpoint } from './IpcEndpoint'
 
 class ConfigIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly configService: ConfigServiceApi) {

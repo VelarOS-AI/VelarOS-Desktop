@@ -1,33 +1,24 @@
 import { useMemo } from 'react'
 import { AuxiliaryModelTaskIds } from '@velaros/ipc'
 
-import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
-import type {
-  AuxiliaryModelFeatureToggleItem,
-  AuxiliaryModelSettingsCardProps,
-} from '@/components/business/model'
+import type { AuxiliaryModelSettingsCardProps } from '@/components/business/model/AuxiliaryModelSettingsCard'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
-/** 已配置辅助模型后才开放功能开关。 */
+/** 辅助任务的开关使用统一配置写路径，已打开的会话同步更新。 */
 export function useAuxiliaryModelSettings(): AuxiliaryModelSettingsCardProps {
   const { t } = useI18n()
   const { auxiliaryModels, setAuxiliaryModelEnabled } = useAppConfig().modelProvider
 
   return useMemo(
-    (): AuxiliaryModelSettingsCardProps => ({
-      items: AuxiliaryModelTaskIds.map((taskId): AuxiliaryModelFeatureToggleItem => ({
+    () => ({
+      items: AuxiliaryModelTaskIds.map((taskId) => ({
         taskId,
         title: t(`settings.auxiliaryModelTask.${taskId}.label`),
-        description: isDesktopAuxiliaryModelConfigured(auxiliaryModels[taskId])
-          ? t(`settings.auxiliaryModelTask.${taskId}.hint`)
-          : t('settings.auxiliaryModelNotConfigured'),
-        enabled:
-          isDesktopAuxiliaryModelConfigured(auxiliaryModels[taskId]) &&
-          auxiliaryModels[taskId].enabled,
-        disabled: !isDesktopAuxiliaryModelConfigured(auxiliaryModels[taskId]),
+        description: t(`settings.auxiliaryModelTask.${taskId}.hint`),
+        enabled: auxiliaryModels[taskId].enabled,
         enabledLabel: t(`settings.auxiliaryModelTask.${taskId}.enabledLabel`),
-        onEnabledChange: (enabled: boolean) => {
+        onEnabledChange: (enabled: boolean): void => {
           void setAuxiliaryModelEnabled(taskId, enabled)
         },
       })),

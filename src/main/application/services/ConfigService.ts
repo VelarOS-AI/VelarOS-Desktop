@@ -9,7 +9,7 @@ import type { ChatProviderId, ModelProviderCollectionApi } from '@velaros-ai/mod
 import {
   isDesktopModelProviderIdSupported,
   isDesktopModelProviderPresetSupported,
-} from '@shared/model/DesktopModelCatalog'
+} from '@shared/DesktopModelCatalog'
 
 import type { ConfigBinding, ConfigStoreShape } from '../../domain/types/ConfigTypes'
 import type { ConfigStoreApi } from '../state/ConfigStore'

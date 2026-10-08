@@ -12,7 +12,7 @@ import { tags } from '@lezer/highlight'
 
 import { isCodeViewerPythonPath } from './codeViewerLanguage'
 
-import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
+import styles from '@/styles/features/CodeViewer.module.css'
 
 const pythonHighlightStyle = HighlightStyle.define(
   [

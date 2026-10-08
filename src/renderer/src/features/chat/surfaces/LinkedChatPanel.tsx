@@ -10,7 +10,7 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { ChatPopoutWindow } from './ChatPopoutWindow'
 import { sideChatScrollNavigatorVisibilityStore } from './chatScrollNavigatorStore'
 
-import styles from './LinkedChatPanel.module.css'
+import styles from '@/styles/features/chat/LinkedChatPanel.module.css'
 
 interface LinkedChatPanelProps {
   title: string

@@ -16,6 +16,8 @@ export interface StreamUsageTelemetryPayload {
   kind: 'usage-telemetry'
   /** 单次模型请求身份；恢复或补齐用量沿用同一身份。旧日志可缺省。 */
   requestId?: string
+  /** 已报告、尚在请求中或供应方缺失；缺失不等于零。 */
+  coverage?: 'known' | 'unknown' | 'inflight'
   turn: Nullable<number>
   provider?: LooseOptional<string>
   model: string
@@ -47,6 +49,8 @@ export interface StreamContextUsageEstimatePayload {
   /** 供应方报告的这次请求的输入 token。 */
   estimatedTokens: number
   contextWindow: number
+  /** 容量尚未由模型目录或服务商确认，分母为当前试探预算。 */
+  contextWindowEstimated?: boolean
   /** 扣除输出预留与安全余量后的可用输入窗口；占用百分比以它为分母。 */
   usableContextWindow: number
   reservedOutputTokens: number
@@ -75,6 +79,52 @@ export interface StreamDonePayload {
   kind: 'done'
   message?: string
   goalStatus?: 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
+}
+
+export interface StreamVerificationPayload {
+  kind: 'verification'
+  completed: boolean
+  verified: boolean
+  scope?: string
+  checkedAt?: string
+  checks: readonly StreamVerificationCheck[]
+}
+
+/** 持久证据身份与当前产物版本随完成核查进入桌面恢复日志。 */
+interface StreamVerificationReference {
+  readonly sessionId: string
+  readonly id: string
+}
+
+interface StreamVerificationCheck {
+  readonly label: string
+  readonly status: 'passed' | 'failed' | 'unknown'
+  readonly complete?: boolean
+  readonly id?: string
+  readonly scope?: string
+  readonly checkedAt?: string
+  readonly verifierId?: string
+  readonly verifierVersion?: string
+  readonly evidenceRefs?: readonly StreamVerificationReference[]
+  readonly proofRef?: StreamVerificationReference
+  readonly reusedFrom?: StreamVerificationReference
+  readonly applicability?: 'current' | 'historical' | 'unknown'
+  readonly requirement?: {
+    readonly id: string
+    readonly label: string
+    readonly artifacts: readonly string[]
+    readonly sourceRefs: readonly StreamVerificationReference[]
+  }
+  readonly artifact?: {
+    readonly identity: string
+    readonly revision?: string
+    readonly contentHash?: string
+  }
+  readonly artifacts?: ReadonlyArray<{
+    readonly identity: string
+    readonly revision?: string
+    readonly contentHash: string
+  }>
 }
 
 /** 运行中输入已从接收队列进入本轮历史，身份沿用用户消息。 */
@@ -120,6 +170,7 @@ export type ChatRuntimeEvent =
   | StreamTurnEndPayload
   | StreamReconnectingPayload
   | StreamDonePayload
+  | StreamVerificationPayload
   | StreamAbortedPayload
   | StreamErrorPayload
   | StreamAwaitingConfirmationPayload
@@ -151,6 +202,7 @@ export const ALL_STREAM_RUNTIME_STATE_KINDS = [
   'turn-end',
   'reconnecting',
   'done',
+  'verification',
   'aborted',
   'error',
   'awaiting-confirmation',

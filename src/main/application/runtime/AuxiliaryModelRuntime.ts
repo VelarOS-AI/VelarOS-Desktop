@@ -1,64 +1,50 @@
-import type { AuxiliaryModelTaskId } from '@velaros/ipc'
-import type { SystemConfig } from '@velaros/ipc'
+import type {
+  AuxiliaryModelTaskId,
+  ChatConfig,
+  ChatTranslateThinkingRequest,
+  SystemConfig,
+} from '@velaros/ipc'
 
-import type { AgentModelResolverApi, ModelProviderCollectionApi } from '@velaros-ai/model'
+import type { AgentModelResolverApi } from '@velaros-ai/model'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
-import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
+import { isDesktopAuxiliaryModelConfigured } from '@shared/DesktopModelCatalog'
+import { userFacingError } from '@shared/UserFacingError'
+
+import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 
 type ResolvedAuxiliaryModelRuntime = Awaited<ReturnType<AgentModelResolverApi['resolve']>>
 
 interface ResolveAuxiliaryModelRuntimeInput {
   taskId: AuxiliaryModelTaskId
+  chatConfig: ChatConfig
+  selection: Pick<ChatTranslateThinkingRequest, 'provider' | 'model'>
   systemConfig: Pick<SystemConfig, 'providerRuntimeConfigs' | 'openRouter' | 'auxiliaryModels'>
   modelResolver: AgentModelResolverApi
-  providerCollection: ModelProviderCollectionApi
+  selectModel: ExecutionChatConfigResolver
   signal?: AbortSignal
 }
 
-/** 辅助任务同时满足明确模型配置与功能开关时才执行。 */
-function isAuxiliaryModelTaskEnabled(
-  systemConfig: ResolveAuxiliaryModelRuntimeInput['systemConfig'],
-  taskId: AuxiliaryModelTaskId
-): boolean {
-  const selection = systemConfig.auxiliaryModels?.[taskId]
-  return isDesktopAuxiliaryModelConfigured(selection) && selection.enabled
-}
-
-/** 解析明确配置的辅助模型；未配置或关闭时拒绝执行，配置失败由当前任务处理。 */
-function resolveAuxiliaryModelRuntime({
+/** 配置文件的完整覆盖优先，缺省沿用当前会话选择及聊天的凭据解析路径。 */
+export function resolveAuxiliaryModelRuntime({
   taskId,
+  chatConfig,
+  selection,
   systemConfig,
   modelResolver,
-  providerCollection,
+  selectModel,
   signal,
 }: ResolveAuxiliaryModelRuntimeInput): Promise<ResolvedAuxiliaryModelRuntime> {
-  const selection = systemConfig.auxiliaryModels[taskId]
-  if (
-    !isDesktopAuxiliaryModelConfigured(selection) ||
-    !isAuxiliaryModelTaskEnabled(systemConfig, taskId)
-  )
+  const override = systemConfig.auxiliaryModels[taskId]
+  if (!override.enabled)
     return Promise.reject(
-      userFacingError('VALIDATION', `辅助任务「${taskId}」尚未配置模型或已关闭。`, {
+      userFacingError('VALIDATION', `辅助任务「${taskId}」已关闭。`, {
         key: 'errors.model.auxiliaryUnavailable',
       })
     )
-
-  const providerRuntime =
-    providerCollection.findRuntimeConfig(systemConfig.providerRuntimeConfigs, selection.provider) ??
-    providerCollection.getDefaultRuntimeConfig(selection.provider)
-  return modelResolver.resolve(
-    {
-      provider: selection.provider,
-      model: selection.model,
-      apiKey: providerRuntime.apiKey,
-      baseURL: providerRuntime.baseURL,
-      // 辅助任务都是轻活（翻译思考、生成建议），按低档思考力度跑。
-      reasoningLevel: 'low',
-    },
+  const selected = selectModel(
+    chatConfig,
     systemConfig,
-    signal
+    isDesktopAuxiliaryModelConfigured(override) ? override : selection
   )
+  return modelResolver.resolve({ ...selected, reasoningLevel: 'low' }, systemConfig, signal)
 }
-
-export { isAuxiliaryModelTaskEnabled, resolveAuxiliaryModelRuntime }

@@ -1,3 +1,3 @@
-import { agentSurfaceWorkspaceRefreshKey } from '@/features/agentSurface/models/agentSurfaceWorkspaceRefreshKey'
+import { agentSurfaceWorkspaceRefreshKey } from '@/features/agentSurface/agentSurfaceWorkspaceRefreshKey'
 
 export const chatPageWorkspaceRefreshKey = agentSurfaceWorkspaceRefreshKey

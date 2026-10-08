@@ -9,7 +9,7 @@ import type {
 
 import type { ChatProviderId } from '@velaros-ai/model'
 
-import { listDesktopModelProviderPresets } from '@shared/model/DesktopModelCatalog'
+import { listDesktopModelProviderPresets } from '@shared/DesktopModelCatalog'
 
 import {
   buildProviderSettingsOptions,

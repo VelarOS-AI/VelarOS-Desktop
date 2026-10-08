@@ -19,7 +19,7 @@ import {
   resolveManagedWindowFrameOptions,
 } from '../../domain/rules/WindowPolicy'
 import { resolveApplicationIconVariant } from '../../utils/application'
-import { IpcEndpoint } from '../ipc'
+import { IpcEndpoint } from '../ipc/IpcEndpoint'
 
 import { BrowserPreviewWindows } from './BrowserPreviewWindows'
 import { CommandConsoleWindows } from './CommandConsoleWindows'
@@ -156,6 +156,23 @@ class WindowManager extends IpcEndpoint {
   public registerAppHandlers(): void {
     app.on('browser-window-created', this.handleBrowserWindowCreated)
     app.on('activate', this.handleAppActivate)
+  }
+
+  /** close() 只发起关窗；等待 closed 才能确认 renderer 的 beforeunload 同步落盘已结束。 */
+  public readonly closeAllWindows = async (): Promise<void> => {
+    await Promise.all(
+      BrowserWindow.getAllWindows().map(
+        (window) =>
+          new Promise<void>((resolve) => {
+            if (window.isDestroyed()) {
+              resolve()
+              return
+            }
+            window.once('closed', () => resolve())
+            window.close()
+          })
+      )
+    )
   }
 
   /** macOS Dock 图标与窗口共用同一套应用图标资源。 */

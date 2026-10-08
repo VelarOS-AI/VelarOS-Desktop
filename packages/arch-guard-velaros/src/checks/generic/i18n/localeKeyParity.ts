@@ -1,7 +1,7 @@
 import { basename, resolve } from 'node:path'
 
-import { defineCheck } from '@velaros-ai/arch-guard/plugin'
-import { formatShortList } from '@velaros-ai/arch-guard/plugin'
+import { defineCheck } from '../../../engine/plugin'
+import { formatShortList } from '../../../engine/plugin'
 
 import {
   collectInterpolationParams,

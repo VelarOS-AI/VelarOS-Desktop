@@ -140,6 +140,21 @@ function normalizeComposerDraftState(draft: ComposerDraftState): ComposerDraftSt
   }
 }
 
+/** 页面入口先按成员会话预载 Skill；聊天输入框挂载后直接读取同一份草稿。 */
+export function preloadChatComposerSkills(
+  scopeId: string,
+  skills: readonly SkillSelection[]
+): void {
+  composerDraftsByScopeCache = {
+    ...composerDraftsByScopeCache,
+    [scopeId]: {
+      ...(composerDraftsByScopeCache[scopeId] ?? createEmptyComposerDraftState()),
+      skills: skills.map((skill) => ({ ...skill, grants: [...skill.grants] })),
+    },
+  }
+  for (const listener of composerDraftListeners) listener()
+}
+
 export function useChatComposerDraftState({
   defaultGoalMode,
   isAwaitingInput,

@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
+import { useMemoizedFn } from 'ahooks'
 
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useMemoizedFn } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import { useCloudAccount } from './CloudAccountContext'
 

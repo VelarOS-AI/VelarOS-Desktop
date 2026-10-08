@@ -17,7 +17,7 @@ import {
   isTrue,
 } from '@velaros-ai/core'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import type { StoredMessagePayloadBlob, StoredToolPayloadBlob } from '../types/HistoryTypes'
 

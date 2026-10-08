@@ -1,18 +1,13 @@
 import type { ConversationBlockHooks } from '@velaros-ai/ui/conversation'
 
-import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatMessageActionViewModel } from '@/hooks/chat/messages/useChatMessageActionViewModel'
 
 import { useScriptLiveOutput } from './scriptLiveOutput'
 
-/**
- * 思考翻译这个辅助任务能不能用：设置里开着、并且数据目录的配置文件给了模型。它同时决定思考块给不给
- * 翻译按钮、要不要自动翻译；包内 ThinkingBlock 经端口读取自动翻译开关。
- */
+/** 思考翻译随设置开关响应，模型缺省跟随当前聊天。 */
 export function useThinkingTranslationAvailable(): boolean {
-  const config = useAppConfig().modelProvider.auxiliaryModels.thinkingTranslation
-  return config.enabled && isDesktopAuxiliaryModelConfigured(config)
+  return useAppConfig().modelProvider.auxiliaryModels.thinkingTranslation.enabled
 }
 
 /**

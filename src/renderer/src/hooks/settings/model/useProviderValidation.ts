@@ -7,9 +7,9 @@ import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/mod
 import {
   getDesktopModelProviderPreset,
   resolveDesktopProviderModel,
-} from '@shared/model/DesktopModelCatalog'
+} from '@shared/DesktopModelCatalog'
 import { useStableGlobalMessageWithProvidedT } from '@/hooks/useStableMessaging'
-import type { MessageKey } from '@/i18n'
+import { type MessageKey } from '@/i18n/messages/index'
 import {
   beginProviderValidation,
   getCachedProviderValidation,

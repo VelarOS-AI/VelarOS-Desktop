@@ -144,7 +144,7 @@ test(
       const packages = await copyDependencies(stage)
       const { build } = require('esbuild')
       for (const [entry, output] of [
-        ['src/main/infrastructure/process/StandardNodeRuntime.ts', 'standard-node.mjs'],
+        ['src/main/infrastructure/StandardNodeRuntime.ts', 'standard-node.mjs'],
       ])
         await build({
           absWorkingDir: repository,

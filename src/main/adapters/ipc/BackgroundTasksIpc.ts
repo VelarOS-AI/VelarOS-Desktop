@@ -12,7 +12,8 @@ import type { ShellHostRegistryApi } from '../../application/services/ShellHostR
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import { withResolvedDesktopSession } from '../windows/native'
 
-import { type IpcAdapter, IpcEndpoint, typedIpc } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
+import { typedIpc } from './IpcTransport'
 
 interface BackgroundTasksIpcOptions {
   shells: ShellHostRegistryApi

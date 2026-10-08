@@ -7,10 +7,10 @@
  */
 
 import { useEffect } from 'react'
+import { useLatest } from 'ahooks'
 
 import type { ChatNoticeMeta } from '@velaros-ai/ui/conversation'
 
-import { useLatest } from '@/hooks/generic'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
 interface UseChatPreflightNoticeToastOptions {

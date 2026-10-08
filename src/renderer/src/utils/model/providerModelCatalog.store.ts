@@ -7,7 +7,7 @@ import type {
   ProviderModelCatalog,
 } from '@velaros-ai/model/contracts'
 
-import { getDesktopAvailableProviderModels } from '@shared/model/DesktopModelCatalog'
+import { getDesktopAvailableProviderModels } from '@shared/DesktopModelCatalog'
 
 import { getProviderValidationSignature } from './providerValidation.utils'
 

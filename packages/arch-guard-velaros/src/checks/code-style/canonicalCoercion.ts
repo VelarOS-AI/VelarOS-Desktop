@@ -1,6 +1,5 @@
 import ts from 'typescript'
 
-import { defineCheck } from '@velaros-ai/arch-guard'
 import {
   collectCodeStyleFiles,
   getCachedSourceFile,
@@ -8,7 +7,8 @@ import {
   lineOf,
   snippetOf,
   walk,
-} from '@velaros-ai/arch-guard/checks/code-style'
+} from '../../engine/checks/code-style/index'
+import { defineCheck } from '../../engine/index'
 
 /**
  * 显式类型转换的"前后端一致风格"约定：

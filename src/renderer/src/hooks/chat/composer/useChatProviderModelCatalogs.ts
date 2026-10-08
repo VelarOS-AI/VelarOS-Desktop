@@ -13,8 +13,8 @@ import type {
 import {
   listDesktopModelProviderPresets,
   resolveDesktopProviderRuntimeConfig,
-} from '@shared/model/DesktopModelCatalog'
-import { useTimerScope } from '@/hooks/generic'
+} from '@shared/DesktopModelCatalog'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { rendererIpc } from '@/ipc'
 import { createProviderModelCatalogStore } from '@/utils/model/providerModelCatalog.store'
 import {

@@ -61,6 +61,7 @@ storage/chat/
 ### 主进程
 
 - `HistoryService` 统管写入、加载、删除与关闭；`HistoryIpc` 注册 14 条持久化通道，参数 schema 在 `src/main/adapters/ipc/HistoryRequestSchemas.ts`，请求与结果类型在 `packages/ipc/src/chatPersistenceContracts.ts`。
+- 应用退出先停止会话执行与后台生产者，再关闭全部窗口并等待 `closed`；这期间历史 IPC、存储与日志保持可用，让 `beforeunload` 同步保存完成。随后 `HistoryService.close()` 排空保存触发的异步观察与恢复确认，再关闭恢复日志、应用日志，最终释放数据目录锁。
 - 三个 store 各持一个 `SnapshotWriteQueue`（`src/main/infrastructure/storage/`，基于 Core 的 `createKeyedSerialQueue`）：同一会话串行、会话之间并行，注册表共用一个写入键。异步写先暂存再提交；同步写让此前已准入的异步快照作废，迟到的旧快照不会盖掉新内容。输入在准入时克隆，排队期间调用方改对象不影响已提交的请求。
 - 写之前必须读懂已有的 manifest：损坏或读不了就拒绝写（`historyWriteError`），只有文件不存在才当新会话。理由：分页合并要以盘上完整时间线为底，读不懂还写等于丢历史。
 - 每层先比指纹再落笔：manifest 内容指纹不变就不写；分片按内容哈希跳过未变的，删掉不再引用的时间线目录；子 Agent 摘要与详情分别比较；载荷逐个比内容。单个 JSON 文件原子写（`@velaros-ai/core/utils/FilePersistence`）；一次保存涉及的多个文件在同一个同步提交段里依次改名发布（`SnapshotWriteBatch`），只保证进程内顺序，不是断电事务。

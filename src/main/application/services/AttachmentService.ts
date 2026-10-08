@@ -8,7 +8,7 @@ import type {
 
 import { textFileIo } from '@velaros-ai/core/text-files'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import {
   assertAttachmentVersion,

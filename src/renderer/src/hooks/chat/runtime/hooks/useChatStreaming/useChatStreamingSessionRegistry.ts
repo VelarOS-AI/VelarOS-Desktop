@@ -1,8 +1,8 @@
 import type { StreamDonePayload } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
 import { isFiniteNumber, isTrue, toNullable } from '@velaros-ai/core'
 
-import { useMemoizedFn } from '@/hooks/ahooks'
 import { isAwaitingInteractionRunStatus } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import type { PendingStreamSessionState } from '@/hooks/chat/runtime/models/chatStreamingStore'
@@ -12,7 +12,7 @@ import {
   isChatStreamActive,
 } from '@/hooks/chat/runtime/models/chatStreamingStore'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
-import { getActiveSession } from '@/hooks/chat/state/session/chatSessionState'
+import { getActiveSession } from '@/hooks/chat/state/session/chatSessionPersistence'
 
 import type { ChatStreamingSessionRegistry } from './types'
 

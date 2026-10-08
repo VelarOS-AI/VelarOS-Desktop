@@ -4,9 +4,9 @@
   "compilerOptions": {
     "tsBuildInfoFile": "../.velaros/workspace/typecheck/web-tests.tsbuildinfo"
   },
-  "files": ["../node_modules/bun-types/test.d.ts", "../src/renderer/src/errors/index.ts"],
+  "files": ["../node_modules/bun-types/test.d.ts", "../src/renderer/src/errors.ts"],
   "include": [
-    "../src/shared/types/globals.d.ts",
+    "../src/shared/globals.d.ts",
     "../src/renderer/src/env.d.ts",
     "../src/preload/index.d.ts",
     "../tests/src/renderer/**/*.ts"

@@ -41,9 +41,9 @@ import { WorkspaceSpaces } from '@shared/capabilities/DesktopCapabilityScopeDesc
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
-import type { ChatSessionListItem } from '@/hooks/chat'
-import { useTimerScope } from '@/hooks/generic'
+import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { useSidebarSessionBackgroundTasks } from '@/hooks/shell/useSidebarSessionBackgroundTasks'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
 import { resolveSidebarFolderAddMenuPosition } from './sidebarFolderAddMenuPosition.pure'

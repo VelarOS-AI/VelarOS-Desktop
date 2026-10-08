@@ -2,7 +2,7 @@ import {
   useChatPageWorkspaceBrowserSlice,
   type UseChatPageWorkspaceBrowserSliceParams,
   type UseChatPageWorkspaceBrowserSliceResult,
-} from '@/features/chat/hooks/useChatPageSurface'
+} from '@/features/chat/hooks/useChatPageSurface/index'
 
 type UseAgentSurfaceWorkspaceBrowserParams = UseChatPageWorkspaceBrowserSliceParams
 type UseAgentSurfaceWorkspaceBrowserResult = UseChatPageWorkspaceBrowserSliceResult

@@ -28,12 +28,11 @@ interface AppConfigModelProviderContextValue {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   auxiliaryModels: AuxiliaryModelConfigs
-  setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
-  /** 辅助任务开关；模型本身在配置文件里指定。 */
   setAuxiliaryModelEnabled: (
     taskId: AuxiliaryModelTaskId,
     enabled: boolean
   ) => Promise<Result<void>>
+  setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
     patch: Partial<AgentProviderRuntimeConfig>

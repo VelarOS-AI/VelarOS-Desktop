@@ -6,7 +6,7 @@ import type { AgentProviderRuntimeConfig } from '@velaros-ai/model/contracts'
 import {
   resolveDesktopProviderModel,
   resolveDesktopProviderRuntimeConfig,
-} from '@shared/model/DesktopModelCatalog'
+} from '@shared/DesktopModelCatalog'
 
 export type PersistStrategy = 'debounced' | 'immediate'
 

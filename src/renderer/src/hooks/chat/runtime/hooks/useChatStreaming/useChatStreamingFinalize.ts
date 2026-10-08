@@ -1,16 +1,16 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
-import { useMemoizedFn } from '@/hooks/ahooks'
 import {
   chatStreamingStore,
   updateChatStreamScopeSession,
 } from '@/hooks/chat/runtime/models/chatStreamingStore'
-import { translateMessage } from '@/i18n'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 import {
   applyStreamEndToSession,
   applyStreamStateToSession,
-} from '../../../state/stream/chatStreamState'
+} from '../../../state/stream/chatStreamRuntimeState'
 
 import type { ChatStreamingSessionRegistry } from './types'
 

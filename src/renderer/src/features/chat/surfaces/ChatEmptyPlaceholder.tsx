@@ -5,10 +5,11 @@ import { Log } from '@velaros-ai/core'
 
 import { WorkspaceSpaces } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
-import { getWorkspaceSpaceDescriptor, WorkspaceSpaceIcon } from '@/components/business/workspace'
+import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
 import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
-import { useI18n } from '@/i18n'
-import { dispatchOnboardingWorkspaceDemoSelected } from '@/utils/onboarding/onboardingInteractionEvents'
+import { useI18n } from '@/i18n/core/I18nContext'
+import { dispatchOnboardingWorkspaceDemoSelected } from '@/utils/onboardingInteractionEvents'
 
 import styles from '@/styles/features/chat/ChatEmptyPlaceholder.module.css'
 

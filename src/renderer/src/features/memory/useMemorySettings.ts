@@ -5,7 +5,7 @@ import type { MemoryEntry, MemoryScopeSummary } from '@velaros-ai/velaros/memory
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage } from '@/i18n'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
 
 /** 一个有记忆的作用域和它里面的条目。 */

@@ -12,6 +12,7 @@ import type {
   WorkspaceProjectContentSearchMatch,
   WorkspaceProjectDirectoryEntry,
 } from '@velaros/ipc'
+import { useMemoizedFn } from 'ahooks'
 
 import { isEmpty, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -19,13 +20,13 @@ import { Result } from '@velaros-ai/core/result'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
 import type { CodeViewerGitDecorations } from './codeViewerTypes'
 
-import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
+import styles from '@/styles/features/CodeViewer.module.css'
 
 const DirectoryListLimit = 600
 const SearchEntriesLimit = 30

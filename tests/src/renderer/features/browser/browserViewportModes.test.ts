@@ -233,7 +233,7 @@ void describe('browser viewport modes', () => {
     )
     const workspaceStageStyles = readFileSync(
       new URL(
-        '../../../../../src/renderer/src/features/browser/workspace/BrowserWorkspaceStage.module.css',
+        '../../../../../src/renderer/src/styles/features/browser/BrowserWorkspaceStage.module.css',
         import.meta.url
       ),
       'utf8'

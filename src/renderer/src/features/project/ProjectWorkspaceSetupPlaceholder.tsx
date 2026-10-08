@@ -13,8 +13,8 @@ import {
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace'
-import { useI18n } from '@/i18n'
+import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import styles from '@/styles/features/chat/ChatEmptyPlaceholder.module.css'
 

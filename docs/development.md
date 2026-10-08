@@ -37,6 +37,9 @@ Desktop 只消费这些包的公开 dist：改了 Platform 或 UI 要先在对�
 | `bun run scripts:help`              | 列出全部根命令与用途                                                                                |
 
 开发版数据根是仓库的 `.velaros/data`，与正式安装版互不影响；再次 `bun run dev` 会先结束已有的开发版。
+停止或替换开发实例时先向 Electron 主进程发送退出信号，保留 renderer 完成同步保存；主进程退出后回收残余子进程，超过 5 秒才强制结束进程组。
+
+架构检查工具在 `packages/arch-guard-velaros` 内维护，包含 CLI、检查引擎与 Desktop 规则；根目录通过 `workspace:*` 使用它。`check:architecture` 与 `bun run test` 会先构建该包。
 
 ## 测试
 
@@ -70,3 +73,9 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 ## 提交
 
 提交前逐项核对暂存集（`git status`、`git diff --cached --stat`），只暂存本次改动；不要用 stash。提交信息首行是 `type(scope): 简述`，正文说清为什么。推送由用户决定。
+
+## 内部模型配置
+
+自动翻译和下一步建议默认关闭，可在「AI 模型 → 辅助模型功能」分别开启或关闭，开关通过各任务的 `enabled` 保存并同步到已打开的会话。开启后使用当前会话选择的聊天模型及其供应商凭据。需要单独覆盖时，在数据根的 `config/settings.json` 中设置 `system.auxiliaryModels.thinkingTranslation` 或 `system.auxiliaryModels.chatSuggestions` 的 `provider` 与 `model`；两个值均填写时采用该覆盖。空值沿用当前聊天。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。
+
+个人页的 Agent 反馈入口创建独立系统会话并预选内置问题反馈 Skill。`velaros:feedback` 由 Desktop 宿主提供，收集应用环境与最近主日志、本机脱敏后按当前会话确认策略上传，成功回执带反馈 id。

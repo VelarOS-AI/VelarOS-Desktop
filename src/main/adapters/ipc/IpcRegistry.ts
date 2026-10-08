@@ -3,7 +3,7 @@ import { isEmpty } from '@velaros-ai/core'
 import type { IpcAdapter } from './IpcEndpoint'
 
 /** 组装层注入具体协议适配器，注册器只持有生命周期。 */
-export interface IpcRegistryOptions {
+interface IpcRegistryOptions {
   adapters: readonly IpcAdapter[]
 }
 /** 一组 IPC 的原子注册和逆序释放。 */

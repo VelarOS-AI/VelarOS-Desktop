@@ -12,9 +12,9 @@ import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/Settings
 
 import { BackgroundTaskList } from '@/features/tasks/background/BackgroundTaskList'
 import { useBackgroundTasksPageModel } from '@/features/tasks/background/useBackgroundTasksPageModel'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
-import styles from './TasksPage.module.css'
+import styles from '@/styles/pages/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

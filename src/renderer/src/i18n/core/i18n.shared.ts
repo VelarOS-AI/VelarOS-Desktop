@@ -20,10 +20,6 @@ export function setTranslationKeyDebugMode(enabled: boolean): void {
   showTranslationKeys = enabled
 }
 
-export function isTranslationKeyDebugModeEnabled(): boolean {
-  return showTranslationKeys
-}
-
 export function readMessage(locale: AppLocale, key: MessageKey): string {
   if (!isString(key) || isEmpty(key)) return ''
 

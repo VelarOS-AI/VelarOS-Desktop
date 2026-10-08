@@ -75,18 +75,6 @@ export function PreferencesSettingsSection(): ReactElement {
           </SettingsRow>
 
           <SettingsRow
-            title={settings.advancedRuntime.workspaceSandboxEnabled.label}
-            description={settings.advancedRuntime.workspaceSandboxEnabled.hint}
-          >
-            <Switch
-              size="sm"
-              checked={settings.advancedRuntime.workspaceSandboxEnabled.value}
-              disabled={settings.advancedRuntime.workspaceSandboxEnabled.disabled}
-              onCheckedChange={settings.advancedRuntime.workspaceSandboxEnabled.onChange}
-            />
-          </SettingsRow>
-
-          <SettingsRow
             title={settings.advancedRuntime.systemNotificationsEnabled.label}
             description={settings.advancedRuntime.systemNotificationsEnabled.hint}
           >

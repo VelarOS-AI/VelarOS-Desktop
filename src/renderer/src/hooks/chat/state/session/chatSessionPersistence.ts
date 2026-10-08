@@ -78,6 +78,7 @@ import {
 import { createFolder, createRuntimeState, createSession } from './chatSessionFactories'
 import { deriveSessionTitle } from './chatSessionMessageState'
 import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
+import { createUsageLedger, usageLedgerPage } from './chatUsageLedger'
 
 // ─── 分页常量 ─────────────────────────────────────────────────────────────────
 
@@ -92,11 +93,6 @@ function getMessageInitialWindow(): number {
 function getMessageLoadChunk(): number {
   return 40
 }
-
-/** 消息数 <= 此阈值时全量加载，超出则分页 */
-export const MESSAGE_FULL_LOAD_THRESHOLD = getMessageFullLoadThreshold()
-/** 大会话初始装载的末尾消息数 */
-export const MESSAGE_INITIAL_WINDOW = getMessageInitialWindow()
 /** 每次向上翻页加载的消息数（实际对齐到轮次边界） */
 export const MESSAGE_LOAD_CHUNK = getMessageLoadChunk()
 
@@ -113,7 +109,7 @@ export function createInitialState(): ChatState {
 }
 
 /** 从成员会话（按 folderId 分组）派生/补全 folder 列表；磁盘恢复时把扁平成员重新归组。 */
-export function deriveFoldersFromSessions(
+function deriveFoldersFromSessions(
   existingFolders: readonly ChatFolder[],
   sessions: readonly ChatSession[]
 ): ChatFolder[] {
@@ -278,7 +274,7 @@ function normalizeRuntimeContextUsageEstimate(
   )
     return null
 
-  return {
+  const usage: NonNullable<ChatSession['runtime']['lastContextUsageEstimate']> = {
     turn,
     model,
     estimatedTokens,
@@ -288,6 +284,8 @@ function normalizeRuntimeContextUsageEstimate(
     percent,
     timestamp,
   }
+  if (isTrue(record.contextWindowEstimated)) usage.contextWindowEstimated = true
+  return usage
 }
 
 type RestoredPendingInteractionFields = Pick<
@@ -365,7 +363,9 @@ function normalizeRestoredRuntime(
     lastError: isRunningEphemeral
       ? 'The previous execution disconnected before its final state was confirmed.'
       : toNullable(rawRuntime.lastError),
-    usageTelemetry: isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : [],
+    usageTelemetry: createUsageLedger(
+      isArray(rawRuntime.usageTelemetry) ? rawRuntime.usageTelemetry : []
+    ),
     lastContextUsageEstimate: normalizeRuntimeContextUsageEstimate(
       rawRuntime.lastContextUsageEstimate
     ),
@@ -635,6 +635,7 @@ export function serializeSessionForDisk(session: ChatSession): string {
   } = session
   return JSON.stringify({
     ...stored,
+    runtime: { ...stored.runtime, usageTelemetry: usageLedgerPage(stored.runtime.usageTelemetry) },
     executionModes: toStoredExecutionModes(session),
   })
 }
@@ -722,7 +723,7 @@ export function setSidebarFolderMemberPinned(
   }
 }
 
-export type SidebarFolderMemberMovePlacement = 'before' | 'after' | 'inside'
+type SidebarFolderMemberMovePlacement = 'before' | 'after' | 'inside'
 
 export interface SidebarFolderMemberMoveRequest {
   memberSessionId: string
@@ -1105,7 +1106,7 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
 }
 
 /** 找到 folder 内应恢复的活跃成员会话。 */
-export function resolveFolderMemberSessionIdForKind(state: ChatState, folderId: string): string {
+function resolveFolderMemberSessionIdForKind(state: ChatState, folderId: string): string {
   const folder = state.folders.find((entry) => entry.id === folderId)
   if (!folder || isPresent(folder.archivedAt)) return ''
 
@@ -1207,7 +1208,7 @@ function bindUnboundProjectFolderMember(
 }
 
 /** 在某 folder 内新建一个工作区固定的成员会话并置活跃（允许同类型多个）。 */
-export function createFolderMemberSession(
+function createFolderMemberSession(
   state: ChatState,
   folderId: string,
   options: CreateFolderMemberSessionOptions
@@ -1371,7 +1372,7 @@ export function getActiveFolder(state: ChatState): ChatFolder {
  * `getActiveFolder` 的兜底是为了让主聊天页永远有东西渲染；判断「到底有没有选中对话」必须用这个，
  * 否则空选中态会被兜底伪装成有选中。
  */
-export function getActiveFolderOrNull(state: ChatState): Nullable<ChatFolder> {
+function getActiveFolderOrNull(state: ChatState): Nullable<ChatFolder> {
   if (!state.activeFolderId) return null
 
   return toNullable(state.folders.find((entry) => entry.id === state.activeFolderId))
@@ -1406,21 +1407,6 @@ export function getActiveSession(state: ChatState): ChatSession {
       const owner = state.folders.find((entry) => entry.id === session.folderId)
       return !!owner && !isPresent(owner.archivedAt) && !isFolderMemberArchived(owner, session.id)
     }))!
-}
-
-export function updateActiveSession(
-  state: ChatState,
-  updater: (session: ChatSession) => ChatSession
-): ChatState {
-  const active = toNullable(getActiveSession(state))
-  if (!active) return state
-  const next = updater(active)
-  return {
-    ...state,
-    sessions: sortSessions(
-      state.sessions.map((session) => (session.id === active.id ? next : session))
-    ),
-  }
 }
 
 export {

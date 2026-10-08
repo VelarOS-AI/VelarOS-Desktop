@@ -111,7 +111,7 @@ void describe('ConfigServiceApi provider-script availability', () => {
 })
 
 void describe('ConfigNormalizerApi auxiliary models', () => {
-  void test('leaves next-step suggestions off and unconfigured by default', () => {
+  void test('defaults next-step suggestions to disabled with the current chat model', () => {
     const normalizer = createConfigNormalizer(createTestModelProviderCollection())
     const normalized = normalizer.normalizeStore({})
 
@@ -206,4 +206,15 @@ void test('one broken settings subscriber does not prevent the next subscriber f
   assert.deepEqual(changes, ['true:false'])
   assert.equal(store.value.system.memory.enabled, false)
   assert.throws(() => service.getConfigByKeyPublic('__proto__'))
+})
+
+void test('tool protocol choices persist while old configuration follows the runtime default', () => {
+  const { store, modelProviders } = createInjectedProviderStore()
+  const normalizer = createConfigNormalizer(modelProviders)
+  assert.equal(normalizer.defaultStore.system.advancedRuntime.toolProtocol, 'auto')
+  for (const toolProtocol of ['text', 'tools', 'auto'] as const) {
+    store.value.system.advancedRuntime.toolProtocol = toolProtocol
+    createConfigService(store, modelProviders)
+    assert.equal(store.value.system.advancedRuntime.toolProtocol, toolProtocol)
+  }
 })

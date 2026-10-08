@@ -61,10 +61,10 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 
 import { isCommandToolName } from '@shared/constants/toolRendering'
-import type { ChatMessage } from '@/hooks/chat'
+import { type ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 import { useDebugBackgroundTasks } from '@/hooks/debug/useDebugBackgroundTasks'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage } from '@/i18n'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
 import { projectToolCallBlockForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 

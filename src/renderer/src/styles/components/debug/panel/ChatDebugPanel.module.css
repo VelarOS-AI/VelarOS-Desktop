@@ -1,4 +1,4 @@
-@reference "../../../../index.css";
+@reference "@/styles/index.css";
 
 .turnSummary {
   @apply flex items-start justify-between gap-2 py-1;

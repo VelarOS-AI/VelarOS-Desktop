@@ -12,7 +12,7 @@ import {
 // sonner v2 不再自动注入样式，需要模块端显式导入；放在 Provider 旁边而非全局入口，
 // 是为了让通知样式与 Provider 处于同一个依赖闭包，方便后续做懒加载或作用域加载。
 import 'sonner/dist/styles.css'
-import '@/styles/contexts/GlobalMessage.css'
+import '@/styles/GlobalMessage.css'
 
 type GlobalMessageTone = 'error' | 'warning' | 'success' | 'info'
 

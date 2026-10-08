@@ -6,7 +6,7 @@ import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { BubbleTooltip } from '@velaros-ai/ui/primitives/overlays/Tooltip'
 
 import { useChatContextUsageIndicatorViewModel } from '@/hooks/chat/state/useChatContextUsageIndicatorViewModel'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import styles from '@/styles/components/chat/ChatContextUsageIndicator.module.css'
 
@@ -53,6 +53,9 @@ export function ChatContextUsageIndicator({
             {t('topBar.contextTokenEstimate')}: {vm.tooltip.percentLabel} ·{' '}
             {vm.tooltip.usedTokenLabel} / {vm.tooltip.totalTokenLabel} {t('common.tokenUnit')}
           </Text>
+          {vm.tooltip.capacityNote && (
+            <Text className={styles.tooltipMeta}>{vm.tooltip.capacityNote}</Text>
+          )}
         </div>
       }
     >

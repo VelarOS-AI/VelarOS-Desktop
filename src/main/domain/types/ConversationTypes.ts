@@ -23,6 +23,8 @@ import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
+import type { AgentFeedbackApi } from './FeedbackTypes'
+
 /** 当前提交的回复语言与执行模式。 */
 export type ConversationHostInstructionOptions = Pick<ChatSendRequest, 'locale' | 'executionModes'>
 /** 一轮运行可按需读取的长期记忆作用域。 */
@@ -32,7 +34,10 @@ export interface ConversationMemory {
 /** 当前模型驱动。 */
 type ConversationModel = NonNullable<VelarosRuntimeOptions['model']>
 /** 模型驱动声明的窗口上限。 */
-export type ConversationModelLimits = Extract<ConversationModel, { limits: unknown }>['limits']
+export type ConversationModelLimits = Extract<ConversationModel, { limits: unknown }>['limits'] & {
+  /** 未经服务商确认的试探容量；只用于说明分母的可信度。 */
+  readonly contextWindowEstimated?: boolean
+}
 /** Platform 实时事件。 */
 export type ConversationSessionEvent = Awaited<
   ReturnType<VelarosSession['events']>
@@ -74,13 +79,15 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   web?: WebSpacePort
   /** 同一个对话里的会话互相交活、传话（velaros:sessions），已绑好这个会话；不给就不挂。 */
   sessions?: SessionsSpacePort
+  feedback?: AgentFeedbackApi
   /** 把模型用 `velaros:widget` 交来的小部件显示到对话里。 */
   showWidget(widget: WidgetView): void
   /** 把 Node 执行进程跑着时吐出的输出画到它所在的脚本卡上。 */
   showCommandOutput(output: NodeExecutionOutput): void
   model: ConversationModel
-  sandbox: boolean
-  confirmationMode: 'standard-open' | 'never-ask' | 'ask-every-time'
+  /** 当前发送使用的协议；省略跟随 Runtime 默认。 */
+  toolProtocol?: 'tools' | 'text'
+  confirmationMode: 'standard-open' | 'never-ask'
   signal: AbortSignal
 }
 /** 会话与其资源释放入口。 */
@@ -93,7 +100,7 @@ export interface ConversationWorkspaceHandle {
 /** 本轮的模型与权限配置，外加解析出的服务商（用量记录按它计价）。 */
 export type ConversationRunConfiguration = Pick<
   ConversationWorkspaceOptions,
-  'model' | 'sandbox' | 'confirmationMode'
+  'model' | 'confirmationMode' | 'toolProtocol'
 > & { provider: string }
 /** 一轮运行怎么收场，给等它回答的一方（别的会话交来的活）。 */
 export interface ConversationRunOutcome {

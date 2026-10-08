@@ -6,9 +6,10 @@ import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
 
 import type { DebugModuleId } from '@/hooks/debug/debugPanelStore'
 import type { DebugIpcTapEvent } from '@/hooks/debug/debugTraceTypes'
-import { type MessageKey, useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
+import { type MessageKey } from '@/i18n/messages/index'
 import { formatTraceTimestamp } from '@/utils/chat/chatTrace.utils'
-import type { RuntimeInspectionConsoleEntry } from '@/utils/debug'
+import { type RuntimeInspectionConsoleEntry } from '@/utils/debug/runtimeInspectionBuffer'
 
 import { ChatDebugTurns, type ChatDebugTurnTrace } from './ChatDebugTurns'
 import { DebugConsoleRow } from './DebugConsoleRow'

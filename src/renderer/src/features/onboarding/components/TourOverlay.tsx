@@ -19,11 +19,12 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { CheckIcon, XIcon } from '@phosphor-icons/react'
+import { useMemoizedFn } from 'ahooks'
 
 import { StyleUtils } from '@velaros-ai/ui'
 
-import { useMemoizedFn, useTimerScope } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import {
   type BubbleSize,
@@ -40,7 +41,7 @@ import { findTourAnchorElement, getTourAnchorScrollBlock } from '../model/tourAn
 import type { TourStageDefinition, TourStepDefinition } from '../model/tourTypes'
 import { resolveTourWelcomeTitle } from '../model/tourWelcome'
 
-import styles from '@/styles/features/onboarding/TourOverlay.module.css'
+import styles from '@/styles/features/TourOverlay.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

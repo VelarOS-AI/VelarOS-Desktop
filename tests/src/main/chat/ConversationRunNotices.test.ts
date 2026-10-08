@@ -9,6 +9,7 @@ import {
   terminalStatusMessage,
   throttledMessage,
   usageTelemetryFromProvider,
+  usageTelemetryFromTrace,
 } from '@main/domain/rules/ConversationRules'
 
 void test('ended runs without a failure explain the last failed completion check by its reason code', () => {
@@ -22,6 +23,51 @@ void test('ended runs without a failure explain the last failed completion check
   const unknown = terminalStatusMessage('failed', 'zh-CN', 'SOMETHING_NEW: 请重试')
   assert.equal(unknown, terminalStatusMessage('failed'))
   assert.doesNotMatch(unknown, /SOMETHING_NEW|请重试/)
+})
+
+void test('durable accounting keeps failed and unmeasured requests visible with a stable correction identity', () => {
+  const trace = {
+    runId: 'run',
+    turnId: 'request',
+    turn: 0,
+    modelAccounting: {
+      status: 'settled' as const,
+      outcome: 'rejected' as const,
+      finishReason: null,
+      error: { code: 'NETWORK', message: 'response interrupted' },
+      usage: {
+        coverage: 'unknown' as const,
+        inputTokens: null,
+        outputTokens: null,
+        cacheReadTokens: null,
+        cacheWriteTokens: null,
+      },
+    },
+  }
+  const context = { provider: 'openai', model: 'fixture', timestamp: 7 }
+  const unknown = usageTelemetryFromTrace(trace, context)
+  assert.equal(unknown.requestId, 'run:request')
+  assert.equal(unknown.coverage, 'unknown')
+  assert.equal(unknown.totalTokens, null)
+  const corrected = usageTelemetryFromTrace(
+    {
+      ...trace,
+      modelAccounting: {
+        ...trace.modelAccounting,
+        usage: {
+          coverage: 'known',
+          inputTokens: 70,
+          outputTokens: 10,
+          cacheReadTokens: 50,
+          cacheWriteTokens: null,
+        },
+      },
+    },
+    context
+  )
+  assert.equal(corrected.requestId, unknown.requestId)
+  assert.equal(corrected.totalTokens, 80)
+  assert.equal(corrected.cacheReadInputTokens, 50)
 })
 
 void test('rate waits round up to whole minutes and stalls say how to continue, in the run locale', () => {

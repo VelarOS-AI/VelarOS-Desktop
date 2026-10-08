@@ -33,6 +33,7 @@ import {
   useState,
 } from 'react'
 import { FileCodeIcon } from '@phosphor-icons/react'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
 import { isEmpty, isFalse, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -65,13 +66,12 @@ import {
   type CodeViewerPreviewTab,
   EMPTY_CODE_VIEWER_GIT_DECORATIONS,
 } from '@/features/codeViewer/codeViewerTypes'
-import { useLatest, useMemoizedFn } from '@/hooks/generic'
 import { useWorkspaceFilesChangedRefresh } from '@/hooks/workspace/useWorkspaceFilesChangedRefresh'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
 import chatStyles from '@/styles/features/chat/ChatWorkspaceStageChrome.module.css'
-import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
+import styles from '@/styles/features/CodeViewer.module.css'
 
 const FileReadMaxChars = 1_500_000
 

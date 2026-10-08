@@ -14,7 +14,7 @@ import {
 } from '@velaros-ai/ui/product/layout/Settings'
 import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import { useSkillSettings } from './useSkillSettings'
 

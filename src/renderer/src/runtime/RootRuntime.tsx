@@ -11,12 +11,12 @@ import {
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
 import { DesktopBrowserProductRuntimeProvider } from '@/features/browser/runtime/DesktopBrowserProductRuntimeProvider'
-import { I18nProvider, StaticI18nProvider } from '@/i18n/provider'
+import { I18nProvider, StaticI18nProvider } from '@/i18n/core/I18nProvider'
 
 import { AppConfigProvider } from '../hooks/app/provider/AppConfigProvider'
 
 import { CloudAccountProvider } from './account/CloudAccountContext'
-import { ModelPricingProvider } from './pricing/ModelPricingContext'
+import { ModelPricingProvider } from './ModelPricingContext'
 import { StartupSequence } from './StartupSequence'
 
 const LazyBrowserPreviewWindowPage = lazy(async () =>

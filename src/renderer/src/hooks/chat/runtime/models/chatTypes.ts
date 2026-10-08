@@ -8,7 +8,7 @@ import type {
   ReasoningLevel,
   SerializedMessage,
   StreamContextUsageEstimatePayload,
-  StreamUsageTelemetryPayload,
+  StreamVerificationPayload,
   TeamExecutionPhase,
 } from '@velaros/ipc/protocol'
 
@@ -20,6 +20,7 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
 import type { ChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
 import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import type { ProductConversationMessage } from '@shared/conversation/ProductConversation'
+import type { ChatUsageRecords } from '@/hooks/chat/state/session/chatUsageLedger'
 import type { DebugIpcTapEvent } from '@/hooks/debug/debugTraceTypes'
 
 export type ChatMessage = ProductConversationMessage
@@ -38,6 +39,7 @@ export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'runnin
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
 
 export interface ChatMessageRunMarker {
+  verification?: StreamVerificationPayload
   messageId: string
   status: ChatMessageRunMarkerStatus
   detail: Nullable<string>
@@ -61,6 +63,7 @@ export interface ChatSessionNextStepSuggestionCache {
 }
 
 export interface ChatRuntimeState {
+  verification?: StreamVerificationPayload
   status: ChatRunStatus
   /** 消费回执可能先于发送 IPC 返回；消息入表时按身份合并。 */
   unmatchedAppliedInputIds?: string[]
@@ -73,7 +76,7 @@ export interface ChatRuntimeState {
   completedTurns: number
   /** 最近一次模型请求的上下文占用（流里那条状态去掉判别字段）；用量表只读它，还没发过请求时为空。 */
   lastContextUsageEstimate: Nullable<Omit<StreamContextUsageEstimatePayload, 'kind'>>
-  usageTelemetry: StreamUsageTelemetryPayload[]
+  usageTelemetry: ChatUsageRecords
   lastError: Nullable<string>
   connectionRetryAttempt: Nullable<number>
   connectionRetryMaxAttempts: Nullable<number>

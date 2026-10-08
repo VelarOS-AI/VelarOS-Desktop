@@ -6,6 +6,7 @@
  * ChatRuntimeActionsContext 下发；挂接副作用（磁盘水合、持久化、压缩看门、网关桥接）。
  */
 import React, { useContext, useEffect, useMemo } from 'react'
+import { useLatest } from 'ahooks'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 
 import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
@@ -34,15 +35,14 @@ import {
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { registerDebugTracePersistenceSink } from '@/hooks/debug/debugTracePersistence'
 import { exportDebugTraceStoreForSession } from '@/hooks/debug/debugTraceSessionStore'
-import { useLatest } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
+import { isFolderMemberArchived } from '../../../state/session/chatFolderArchiveState.pure'
 import {
   getActiveFolder,
   getActiveSessionOrNull,
-  isFolderMemberArchived,
-} from '../../../state/session/chatSessionState'
+} from '../../../state/session/chatSessionPersistence'
 import { persistChatSessionToDiskNow } from '../useChatPersistence'
 
 import {

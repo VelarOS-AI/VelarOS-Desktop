@@ -13,13 +13,6 @@ const VelarosForbiddenImports: Readonly<Record<string, string>> = {
 
 const VelarosNoTailwindMarker = '@velaros-no-tailwind'
 
-const VelarosBarrelImports: Readonly<Record<string, string>> = {
-  '@/i18n/core/I18nContext': '@/i18n',
-  '@/i18n/core/I18nProvider': '@/i18n/provider',
-  '@/i18n/core/i18n.shared': '@/i18n',
-  '@/i18n/messages': '@/i18n',
-}
-
 const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   // 浏览器 webview 分区登记与视口设备语义：主进程装权限基线、渲染层挂 webview 共用同一份。
   'browser/browserViewport.ts',
@@ -27,7 +20,7 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'capabilities/DesktopCapabilityScopeDescriptors.ts',
   'capabilities/DesktopCapabilityScopes.ts',
   // 产品会话搜索的词项、高亮与摘要规则；复用 Core 的 Unicode 边界。
-  'chat/searchText.ts',
+  'searchText.ts',
   // Desktop 的会话快照与打字投影共同使用的保存游标，含半条文本偏移；不是 Platform 通用流协议。
   'conversation/ChatStreamRecoveryCheckpoint.ts',
   'conversation/DesktopChatPersistenceAdapter.ts',
@@ -61,9 +54,9 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   // 主进程错误的「用户可见文案」通道：约定 `AppError.context.userMessage` 承载 i18n key，
   // 主进程挂 key、渲染层翻译，两侧必须共用同一个约定与读取口，所以住 shared。
   // 语义是 Desktop 私有的（key 指向 app 自己的 i18n 目录），core 无对应物。
-  'errors/UserFacingError.ts',
-  'model/DesktopModelCatalog.ts',
-  'types/globals.d.ts',
+  'UserFacingError.ts',
+  'DesktopModelCatalog.ts',
+  'globals.d.ts',
 ] as const)
 
 const VelarosPackageReadmeRequiredSections: readonly string[] = [
@@ -98,7 +91,7 @@ const VelarosAliases: ReadonlyArray<{ prefix: string; target: string }> = toArch
 /**
  * code-style 规则集在本仓的扫描面坐标。
  *
- * 规则本体住在公开包 `@velaros-ai/arch-guard/checks/code-style`（判据与仓库无关），
+ * 规则本体在本包的 `src/engine/checks/code-style` 维护（判据与仓库无关），
  * 「扫哪些目录、豁免哪些文件」这类仓库坐标一律在这里声明，经 plugin defaults 注入。
  */
 const VelarosCodeStyleScanRoots: readonly string[] = ['src', 'packages']
@@ -123,7 +116,7 @@ const VelarosSinglePropertyConditionalSpreadRoots: readonly string[] = [
   'packages/ipc/src/',
 ]
 
-/** 单条规则的文件级豁免与扫描面（键为公开包的 check id）。 */
+/** 单条规则的文件级豁免与扫描面（键为本包的 check id）。 */
 const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<string, unknown>>>> =
   {
     'code-style/forbid-console': {
@@ -141,7 +134,6 @@ const VelarosCodeStylePerCheckOptions: Readonly<Record<string, Readonly<Record<s
 export {
   VelarosAliases,
   VelarosAppSharedImplementationAllowlist,
-  VelarosBarrelImports,
   VelarosCodeStyleFrontendRoots,
   VelarosCodeStylePerCheckOptions,
   VelarosCodeStylePortablePrefixes,

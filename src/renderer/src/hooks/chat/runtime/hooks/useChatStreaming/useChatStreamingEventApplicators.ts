@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { ChatStreamSnapshot } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
-import { useMemoizedFn } from '@/hooks/ahooks'
 import {
   shouldDropLateStreamInput,
   shouldRecoverStreamSnapshot,
@@ -15,7 +15,7 @@ import {
   wasChatStreamUserAborted,
 } from '@/hooks/chat/runtime/models/chatStreamingStore'
 
-import { ChatStreamEventApplicator } from '../../effects/ChatStreamEventApplicator'
+import { ChatStreamEventApplicator } from '../../ChatStreamEventApplicator'
 import type { ChatStreamProjectionCheckpoint } from '../../models/ChatStreamProjectionCheckpoint'
 
 import type { ChatStreamingSessionRegistry, UseChatStreamingOptions } from './types'

@@ -19,7 +19,7 @@ import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatComposerSubmission } from '@/hooks/chat/runtime/models/chatTypes'
-import { translateMessage } from '@/i18n'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 import {
   type ChatVirtualPasteReference,

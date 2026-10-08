@@ -9,7 +9,7 @@ import {
   getTopBarControlMainButtonClassName,
 } from '@velaros-ai/ui/product/layout/TopBarControlFrame'
 
-import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
+import styles from '@/styles/components/business/WorkspaceSessionControl.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

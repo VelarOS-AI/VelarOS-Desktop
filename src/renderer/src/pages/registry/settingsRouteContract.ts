@@ -2,7 +2,7 @@ import { isSettingsTabRouteId, type SettingsTabRouteId, SettingsTabRouteIds } fr
 
 import { isString } from '@velaros-ai/core'
 
-import type { MessageKey } from '@/i18n'
+import { type MessageKey } from '@/i18n/messages/index'
 
 export type SettingsTab = SettingsTabRouteId
 

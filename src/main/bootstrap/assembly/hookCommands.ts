@@ -16,7 +16,7 @@ import {
 import { type VelarHookGuideRelayApi } from '../../adapters/hooks/VelarHookGuideRelay'
 import { type VelarHookRuntimeApi } from '../../adapters/hooks/VelarHookRuntime'
 import { type HookTaskDeliveryApi } from '../../adapters/hooks/VelarHookTaskDeliveryRegistry'
-import { typedIpc } from '../../adapters/ipc'
+import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import type { BrowserPreviewServiceApi } from '../../application/services/BrowserPreviewService'
 import type { ChatService } from '../../application/services/ChatService'

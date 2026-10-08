@@ -6,7 +6,7 @@ import type {
 
 import { toNullable } from '@velaros-ai/core'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import type { PeerContext } from '../types/HooksTypes'
 

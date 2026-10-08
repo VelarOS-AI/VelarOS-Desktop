@@ -8,8 +8,7 @@
  */
 
 import { useMemo } from 'react'
-
-import { useMemoizedFn } from '@/hooks/generic'
+import { useMemoizedFn } from 'ahooks'
 
 import { createChatSessionWebviewPartition } from '../../browserSessionPartition.utils'
 import { deriveChatBrowserSiteUrls } from '../chatBrowserWorkspaceDerived'

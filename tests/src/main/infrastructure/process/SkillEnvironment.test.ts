@@ -15,13 +15,13 @@ import {
   resolveStandardNodeExecutable,
   resolveStandardNodeVersion,
   resolveStandardNpmCli,
-} from '../../../../../src/main/infrastructure/process/StandardNodeRuntime'
+} from '../../../../../src/main/infrastructure/StandardNodeRuntime'
 
-test('bundled Node and npm install a locked Skill in the real confined host, with lifecycle scripts opt-in', async () => {
+test('bundled Node and npm install a locked Skill in the real local host, with lifecycle scripts opt-in', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-skill-npm-'))
   const host = createLocalShellHost({
     cwd: root,
-    processConfinement: { mode: 'workspace-write', workspaceRoot: root },
+    processConfinement: { mode: 'danger-full-access' },
   })
   try {
     const source = join(root, 'source')

@@ -21,7 +21,7 @@ import { textCodec, textFileIo } from '@velaros-ai/core/text-files'
 import { TextFileErrorCodes } from '@velaros-ai/core/text-files/contracts'
 import type { LocalFileSearchApi } from '@velaros-ai/velaros/project'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import {
   clampProjectFileLimit,

@@ -25,7 +25,7 @@ import type {
   BrowserNavigationHistoryRestore,
 } from '@velaros-ai/velaros/browser/contracts'
 
-import { createLocalStorageJsonStore } from '@/utils/storage'
+import { createLocalStorageJsonStore } from '@/utils/localStorageStore'
 import {
   getBrowserSiteKey,
   normalizeBrowserDisplayUrl,
@@ -239,17 +239,6 @@ function persistWorkspaceMap(workspaceMap: Record<string, PersistedSessionWorksp
 
 export function loadPersistedSessionWorkspace(sessionId: string): PersistedSessionWorkspace {
   return loadPersistedWorkspaceMap()[sessionId] ?? EmptyPersistedSessionWorkspace
-}
-
-export function hasPersistedSessionWorkspace(sessionId: string): boolean {
-  const workspace = loadPersistedSessionWorkspace(sessionId)
-  return (
-    !isEmpty(workspace.roots) ||
-    isPresent(workspace.activeRoot) ||
-    isPresent(workspace.browserSiteUrl) ||
-    !isEmpty(workspace.browserSiteUrls) ||
-    !isEmpty(workspace.browserNavigationHistory)
-  )
 }
 
 export function clearPersistedSessionWorkspace(sessionId: string): void {

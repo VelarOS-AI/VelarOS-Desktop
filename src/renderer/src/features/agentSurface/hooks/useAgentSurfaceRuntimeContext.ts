@@ -1,9 +1,9 @@
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { useChat } from '@/hooks/chat/runtime/hooks/useChat'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
-import { agentSurfaceWorkspaceRefreshKey } from '../models/agentSurfaceWorkspaceRefreshKey'
+import { agentSurfaceWorkspaceRefreshKey } from '../agentSurfaceWorkspaceRefreshKey'
 
 import type { UseAgentSurfacePreflightResult } from './useAgentSurfacePreflight'
 import { useAgentSurfacePreflight } from './useAgentSurfacePreflight'

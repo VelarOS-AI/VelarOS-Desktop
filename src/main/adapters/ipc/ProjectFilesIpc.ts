@@ -6,7 +6,8 @@ import type { ProjectGitStatusReaderApi } from '../../application/services/Proje
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
 import { withResolvedDesktopSession } from '../windows/native'
 
-import { type IpcAdapter, IpcEndpoint, typedIpc } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
+import { typedIpc } from './IpcTransport'
 
 interface ProjectFilesIpcOptions {
   files: ProjectFileBrowserApi

@@ -11,7 +11,9 @@ import type {
 
 import { isPresent, toNullable } from '@velaros-ai/core'
 
-import type { ChatSession, ChatTraceEvent } from '@/hooks/chat'
+import { type ChatSession, type ChatTraceEvent } from '@/hooks/chat/runtime/hooks/useChat/index'
+
+import { updateUsageLedger } from '../session/chatUsageLedger'
 
 import {
   applyStreamErrorToSession,
@@ -68,24 +70,9 @@ export function applyUsageTelemetryState(
   session: ChatSession,
   payload: StreamUsageTelemetryPayload
 ): ChatStreamSessionUpdateResult {
-  const telemetry = session.runtime.usageTelemetry
-  const index = telemetry.findIndex((entry) =>
-    payload.requestId
-      ? entry.requestId === payload.requestId
-      : !entry.requestId &&
-        entry.turn === payload.turn &&
-        entry.timestamp === payload.timestamp &&
-        entry.model === payload.model &&
-        entry.provider === payload.provider
-  )
-  // 用量参与持久化统计，不能按 UI 预览条数截断；重放按请求身份替换而非重复收费。
-  const nextTelemetry = [...telemetry]
-  if (index < 0) nextTelemetry.push(payload)
-  else nextTelemetry[index] = { ...payload, timestamp: telemetry[index].timestamp }
-
   return {
     session: createRuntimeUpdatedSession(session, {
-      usageTelemetry: nextTelemetry,
+      usageTelemetry: updateUsageLedger(session.runtime.usageTelemetry, payload),
     }),
   }
 }
@@ -105,19 +92,21 @@ export function applyContextUsageEstimateState(
     percent,
     timestamp,
   } = payload
+  const usage: Omit<StreamContextUsageEstimatePayload, 'kind'> = {
+    turn,
+    model,
+    estimatedTokens,
+    contextWindow,
+    usableContextWindow,
+    reservedOutputTokens,
+    percent,
+    timestamp,
+  }
+  if (payload.contextWindowEstimated) usage.contextWindowEstimated = true
 
   return {
     session: createRuntimeUpdatedSession(session, {
-      lastContextUsageEstimate: {
-        turn,
-        model,
-        estimatedTokens,
-        contextWindow,
-        usableContextWindow,
-        reservedOutputTokens,
-        percent,
-        timestamp,
-      },
+      lastContextUsageEstimate: usage,
     }),
   }
 }

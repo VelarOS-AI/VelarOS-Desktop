@@ -13,7 +13,7 @@ import { isArray, isBoolean, isEmpty, isPlainObject, isPresent, isString } from 
 import { textFileIo } from '@velaros-ai/core/text-files'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import {
   isTerminalStreamEvent,

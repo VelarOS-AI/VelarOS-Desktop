@@ -35,7 +35,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['release:candidates', 'node scripts/publishing/publishReleaseCandidates.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
-  ['test', 'node scripts/checks/runTests.mjs'],
+  ['test', 'bun run --cwd packages/arch-guard-velaros build && node scripts/checks/runTests.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
   [
     // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。

@@ -10,7 +10,7 @@ import { normalizeHookText } from '../../domain/rules/HooksEvents'
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import type { SessionLease } from '../../domain/types/AccountTypes'
 import type { HookApprovalDecision, HookApprovalInput } from '../../domain/types/HooksTypes'
-import type { IpcTransportApi } from '../ipc'
+import { type IpcTransportApi } from '../ipc/IpcTransport'
 
 import type { HookBridgeApi } from './HookBridge'
 import { HookWindowEffects } from './HookWindowEffects'

@@ -144,7 +144,7 @@ class Application implements ApplicationApi {
       this.log.caught('application logs dispose failed', error)
     } finally {
       this.readyToQuit = true
-      // 正常退出允许 renderer 完成 beforeunload 和存储刷盘，随后才释放数据目录锁。
+      // 服务收尾已等待窗口关闭与最后一次保存；最终退出才释放数据目录锁。
       if (this.exitCode === 0) app.quit()
       else app.exit(this.exitCode)
     }

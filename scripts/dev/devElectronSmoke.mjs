@@ -124,21 +124,57 @@ async function inspectElectronRenderer(remoteDebuggingPort, child) {
 
 /** 等 Electron 初始化完当前文档再进入 JS 世界，避免调试器抢先创建隔离上下文。 */
 export async function waitForRendererDocument(client, timeoutMs) {
-  await client.send('Page.enable')
-  const { frameTree } = await client.send('Page.getFrameTree')
+  let currentFrame
+  let observedFrame
   let timer
-  const ready = new Promise((resolveReady, rejectReady) => {
+  let resolveReady
+  const initialized = new Set()
+  const navigating = new Map()
+  const ready = new Promise((resolve, reject) => {
+    resolveReady = resolve
     timer = setTimeout(
-      () => rejectReady(new Error('Timed out waiting for renderer document initialization.')),
+      () => reject(new Error('Timed out waiting for renderer document initialization.')),
       timeoutMs
     )
-    client.on('Page.lifecycleEvent', ({ params: event }) => {
-      if (event.frameId === frameTree.frame.id && event.name === 'DOMContentLoaded') resolveReady()
-    })
+  })
+  const check = () => {
+    if (!currentFrame) return
+    const document = navigating.get(currentFrame.id) ?? currentFrame
+    if (
+      isApplicationRendererUrl(document.url) &&
+      document.loaderId &&
+      initialized.has(`${currentFrame.id}:${document.loaderId}`)
+    )
+      resolveReady()
+  }
+  client.on('Page.frameStartedNavigating', ({ params: event }) => {
+    navigating.set(event.frameId, event)
+    check()
+  })
+  client.on('Page.frameNavigated', ({ params: { frame } }) => {
+    if (frame.parentId) return
+    observedFrame = currentFrame = frame
+    navigating.delete(frame.id)
+    check()
+  })
+  client.on('Page.lifecycleEvent', ({ params: event }) => {
+    if (event.name !== 'DOMContentLoaded' || !event.loaderId) return
+    initialized.add(`${event.frameId}:${event.loaderId}`)
+    check()
   })
   try {
-    // Chromium 会重放当前文档已到达的生命周期，兼容连接时页面已经加载完的情况。
-    await Promise.all([ready, client.send('Page.setLifecycleEventsEnabled', { enabled: true })])
+    await Promise.all([
+      ready,
+      (async () => {
+        await client.send('Page.enable')
+        const { frameTree } = await client.send('Page.getFrameTree')
+        // 导航通知可能先于快照返回；不能用旧快照盖掉已经提交的新文档。
+        currentFrame = observedFrame ?? frameTree.frame
+        check()
+        // Chromium 会重放空白页和旧导航事件，只接受应用主文档的对应 loader。
+        await client.send('Page.setLifecycleEventsEnabled', { enabled: true })
+      })(),
+    ])
   } finally {
     clearTimeout(timer)
   }

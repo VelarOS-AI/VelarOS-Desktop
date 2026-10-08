@@ -4,7 +4,7 @@ import type { ChatDebugTracePage, ChatDebugTraceRequest } from '@velaros/ipc'
 import { isNotNull } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import { useTimerScope } from '@/hooks/generic'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { rendererIpc } from '@/ipc'
 import { debugTraceRefreshCursor, mergeDebugTracePage } from '@/utils/debug/debugTurns'
 

@@ -8,6 +8,7 @@ import {
   debugTraceTotals,
   debugTurnTone,
   formatDebugDuration,
+  formatDebugModel,
   mergeDebugTracePage,
 } from '../../../../../src/renderer/src/utils/debug/debugTurns'
 
@@ -65,6 +66,13 @@ const execution = (status: ChatDebugTurn['executions'][number]['status']) => ({
 })
 
 void describe('debug panel turns', () => {
+  void test('model labels show the provider once while retaining a different publisher namespace', () => {
+    assert.equal(formatDebugModel('velar-dev/velar-dev/gpt-5.6-sol'), 'velar-dev/gpt-5.6-sol')
+    assert.equal(formatDebugModel('local/local/local/model'), 'local/model')
+    assert.equal(formatDebugModel('openrouter/openai/gpt-5.6'), 'openrouter/openai/gpt-5.6')
+    assert.equal(formatDebugModel('gpt-5.6'), 'gpt-5.6')
+    assert.equal(formatDebugModel(null), null)
+  })
   void test('an incremental read starts after the second-to-last turn, so the last one is read again', () => {
     assert.equal(debugTraceRefreshCursor(null), null)
     assert.equal(debugTraceRefreshCursor(page([turn(10)])), null)

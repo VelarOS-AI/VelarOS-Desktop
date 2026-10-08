@@ -15,13 +15,13 @@ import {
   getDesktopModelProviderPreset,
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
-} from '@shared/model/DesktopModelCatalog'
+} from '@shared/DesktopModelCatalog'
 import {
   type ProviderValidationState,
   useProviderValidation,
 } from '@/hooks/settings/model/useProviderValidation'
 import { useStableGlobalMessageWithProvidedT } from '@/hooks/useStableMessaging'
-import type { MessageKey } from '@/i18n'
+import { type MessageKey } from '@/i18n/messages/index'
 import { isManagedModelServiceAuthorized } from '@/runtime/account/cloudAccountModel'
 import { isProviderAvailableForModelSelection } from '@/utils/model/modelOptions.utils'
 import { getProviderValidationSignature } from '@/utils/model/providerValidation.utils'

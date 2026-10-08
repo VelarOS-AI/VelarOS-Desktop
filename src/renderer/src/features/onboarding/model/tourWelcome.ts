@@ -1,4 +1,5 @@
-import type { MessageKey, TranslateParams } from '@/i18n'
+import { type TranslateParams } from '@/i18n/core/i18n.shared'
+import { type MessageKey } from '@/i18n/messages/index'
 
 type TourTranslate = (key: MessageKey, params?: TranslateParams) => string
 

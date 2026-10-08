@@ -2,7 +2,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import type { AssistanceServiceApi } from '../../application/services/AssistanceService'
 
-import { type IpcAdapter, IpcEndpoint } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
 class AssistanceIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly service: AssistanceServiceApi) {

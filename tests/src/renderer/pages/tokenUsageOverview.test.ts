@@ -5,8 +5,12 @@ import type { StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 
 import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 
-import { BuiltInDesktopModelProviderPresets } from '@shared/model/DesktopModelCatalog'
-import { buildTokenUsageOverview } from '@/pages/tokenUsagePage.model'
+import { BuiltInDesktopModelProviderPresets } from '@shared/DesktopModelCatalog'
+import { createUsageLedger, updateUsageLedger } from '@/hooks/chat/state/session/chatUsageLedger'
+import {
+  buildTokenUsageOverview,
+  createTokenUsageOverviewBuilder,
+} from '@/pages/tokenUsagePage.model'
 
 const now = new Date(2026, 8, 26, 18, 0).getTime()
 const openAiLabel = BuiltInDesktopModelProviderPresets.find(
@@ -76,4 +80,112 @@ void test('older usage without a provider falls back to the prefix of its model 
   assert.equal(result.hasUnpricedUsage, false)
   assert.equal(result.costUsd, 2)
   assert.equal(result.models[0]?.provider, openAiLabel)
+})
+
+void test('missing provider usage keeps complete cost unknown while retaining known totals', () => {
+  const result = overview([
+    usage({ requestId: 'known', provider: 'openai' }),
+    usage({
+      requestId: 'lost',
+      provider: 'openai',
+      inputTokens: null,
+      outputTokens: null,
+      totalTokens: null,
+      coverage: 'unknown',
+    }),
+  ])
+  assert.equal(result.hasUnpricedUsage, true)
+  assert.equal(result.inputTokens, 1_000_000)
+  assert.equal(result.costUsd, 2)
+  assert.equal(result.unknownRequests, 1)
+})
+
+void test('a live overview corrects old usage, removes unknown totals and keeps its earlier result immutable', () => {
+  const session = {
+    selectedProvider: null,
+    selectedModel: '',
+    turnContexts: [],
+    runtime: {
+      usageTelemetry: createUsageLedger([
+        usage({ requestId: 'known', provider: 'openai' }),
+        usage({
+          requestId: 'late',
+          provider: 'openai',
+          coverage: 'unknown',
+          inputTokens: null,
+          outputTokens: null,
+          totalTokens: null,
+        }),
+      ]),
+    },
+  }
+  const build = createTokenUsageOverviewBuilder({
+    selection: { mode: 'month' },
+    locale: 'zh-CN',
+    now,
+    pricingCatalog,
+  })
+  const before = build([session])
+  session.runtime.usageTelemetry = updateUsageLedger(
+    session.runtime.usageTelemetry,
+    usage({
+      requestId: 'late',
+      provider: 'openai',
+      timestamp: now + 86400000,
+      coverage: 'known',
+      costUsd: 1.5,
+    })
+  )
+  const after = build([session])
+  assert.equal(after.inputTokens, 2_000_000)
+  assert.equal(after.costUsd, 3.5)
+  assert.equal(after.unknownRequests, 0)
+  assert.equal(after.hasUnpricedUsage, false)
+  assert.equal(after.models[0].totalTokens, 2_000_000)
+  assert.equal(
+    after.buckets.reduce((sum, bucket) => sum + bucket.totalTokens, 0),
+    2_000_000
+  )
+  assert.equal(before.inputTokens, 1_000_000)
+  assert.equal(before.unknownRequests, 1)
+  assert.equal(before.hasUnpricedUsage, true)
+  assert.deepEqual(after, build([session]))
+})
+
+void test('reported request model survives a later same-turn model selection and catalog changes rebuild estimates', () => {
+  const session = {
+    selectedProvider: null,
+    selectedModel: 'different-model',
+    turnContexts: [
+      {
+        id: 'later-model-context',
+        turn: 1,
+        timestamp: now - 60000,
+        roleRuntimeModel: {
+          provider: 'openai',
+          model: 'different-model',
+          providerModel: 'different-model',
+          contextWindow: 64000,
+          resolutionSource: 'chat-config' as const,
+          resolutionTrace: [],
+          fallbackReason: null,
+        },
+      },
+    ],
+    runtime: {
+      usageTelemetry: createUsageLedger([usage({ requestId: 'cost', provider: 'openai' })]),
+    },
+  }
+  const common = { selection: { mode: 'month' as const }, locale: 'en-US' as const, now }
+  const first = createTokenUsageOverviewBuilder({ ...common, pricingCatalog })([session])
+  const nextCatalog = {
+    ...pricingCatalog,
+    entries: pricingCatalog.entries.map((entry) => ({ ...entry, inputUsdPerMillion: 4 })),
+  }
+  const second = createTokenUsageOverviewBuilder({ ...common, pricingCatalog: nextCatalog })([
+    session,
+  ])
+  assert.equal(first.models[0].model, 'openai/gpt-5.5')
+  assert.equal(first.costUsd, 2)
+  assert.equal(second.costUsd, 4)
 })

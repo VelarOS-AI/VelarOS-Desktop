@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { DesktopSpaceOverview } from '@velaros/ipc'
+import { useEventListener, useLatest, useMemoizedFn } from 'ahooks'
 
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 
-import {
-  useEventListener,
-  useLatest,
-  useMemoizedFn,
-  useMonotonicAsyncRequest,
-} from '@/hooks/generic'
+import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { useStableTranslate } from '@/hooks/useStableMessaging'
 import { rendererIpc } from '@/ipc'
 
@@ -17,10 +13,12 @@ import { ensureSessionWorkspaceHydratedWithIpc } from './sessionWorkspace/hydrat
 import {
   loadPersistedSessionWorkspace,
   type PersistedSessionWorkspace,
+} from './sessionWorkspace/persistedWorkspace'
+import {
   persistSessionWorkspaceOverview,
   SESSION_WORKSPACE_CHANGED_EVENT,
   type SessionWorkspaceChangedEventDetail,
-} from './sessionWorkspacePersistence'
+} from './sessionWorkspace/sessionSync'
 
 interface UseSessionWorkspaceResult {
   overview: Nullable<DesktopSpaceOverview>

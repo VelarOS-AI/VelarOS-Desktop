@@ -1,5 +1,6 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 import { normalizeExecutionModes } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
 import { isBlank, isEmpty, isPresent, Log, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -7,7 +8,6 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
-import { useMemoizedFn } from '@/hooks/ahooks'
 import {
   provideChatExecutionGuidance,
   provideChatExecutionInput,
@@ -46,17 +46,15 @@ import {
   applyOptimisticUserMessageToSession,
   applySendStartToSession,
 } from '../../../state/session/chatExecutionActions'
+import { genId, genRunId, makeTextBlock } from '../../../state/session/chatSessionFactories'
 import {
   formatChatErrorMessage,
-  genId,
-  genRunId,
-  getActiveSession,
-  makeTextBlock,
   resolveLatestMessageRunScope,
   resolveNewUserMessageConversationKind,
   serializeUserMessage,
   shouldContinueInterruptedConversation,
-} from '../../../state/session/chatSessionState'
+} from '../../../state/session/chatSessionMessageState'
+import { getActiveSession } from '../../../state/session/chatSessionPersistence'
 import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import { resumeQueuedSubmissionsForSession } from '../useChat/pure'
 

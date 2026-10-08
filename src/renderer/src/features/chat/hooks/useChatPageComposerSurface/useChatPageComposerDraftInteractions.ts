@@ -1,4 +1,5 @@
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
 import { isBlank, isEmpty } from '@velaros-ai/core'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
@@ -6,7 +7,6 @@ import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import type { EnqueueQueuedComposerDraftInput } from '@/hooks/chat/composer/QueuedComposerDraftStore'
 import type { QueuedComposerDraft } from '@/hooks/chat/composer/useQueuedComposerDrafts'
-import { useMemoizedFn } from '@/hooks/generic'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
 interface ComposerDraftSlice {

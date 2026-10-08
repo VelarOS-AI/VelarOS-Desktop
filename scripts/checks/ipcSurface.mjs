@@ -10,7 +10,7 @@
 //     主进程注册处理器或向窗口发送，渲染侧发起请求或订阅。只出现在表里（契约、schema、风险名单）不算；
 //  ③ 渲染端契约方法表（RendererIpcMethodTable）的每个成员都被某个域挑中
 //     （门面与各域挑选是否一致由 `satisfies RendererIpcApi` 在类型检查时管）；
-//  ④ 门面（src/renderer/src/ipc/index.ts 的 rendererIpc）的每个叶子方法，名字要在渲染进程别的源文件里出现。
+//  ④ 门面（src/renderer/src/ipc.ts 的 rendererIpc）的每个叶子方法，名字要在渲染进程别的源文件里出现。
 //     按名字找：同名的别的标识符会让它漏报，不会误报。
 //
 // 红了就把这条接口从门面一路删到主进程的服务方法，或者把用它的地方接上。
@@ -25,7 +25,7 @@ const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const ChannelsPath = 'packages/ipc/src/channels.ts'
 const ContractsPath = 'packages/ipc/src/contracts.ts'
 const RendererContractPath = 'packages/ipc/src/rendererIpcContract.ts'
-const FacadePath = 'src/renderer/src/ipc/index.ts'
+const FacadePath = 'src/renderer/src/ipc.ts'
 const MainRoots = ['src/main']
 const RendererRoots = ['src/renderer', 'src/preload']
 

@@ -3,7 +3,7 @@
   "totals": {
     "escapeComment": 27,
     "catchToEmptyValue": 0,
-    "emptyCatchBlock": 4
+    "emptyCatchBlock": 0
   },
   "files": {
     "src/main/adapters/ipc/IpcTransport.ts": {
@@ -26,9 +26,6 @@
     },
     "src/renderer/src/components/shell/sidebar/sidebarSessionRunIndicatorStore.ts": {
       "escapeComment": 5
-    },
-    "src/renderer/src/features/browser/hooks/useBrowserPageStageActions.ts": {
-      "emptyCatchBlock": 4
     },
     "src/renderer/src/features/browser/hooks/useBrowserUserScriptsPanel.ts": {
       "escapeComment": 1

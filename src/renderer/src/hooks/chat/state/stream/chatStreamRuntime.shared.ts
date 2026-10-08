@@ -1,16 +1,16 @@
 import { isFiniteNumber, isTrue, toNullable } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
-import type {
-  ChatMessageRunMarkerStatus,
-  ChatMessageRunMarkerTurnKind,
-  ChatRuntimeState,
-  ChatSession,
-  ChatTraceEvent,
-  ChatTraceEventKind,
-} from '@/hooks/chat'
+import {
+  type ChatMessageRunMarkerStatus,
+  type ChatMessageRunMarkerTurnKind,
+  type ChatRuntimeState,
+  type ChatSession,
+  type ChatTraceEvent,
+  type ChatTraceEventKind,
+} from '@/hooks/chat/runtime/hooks/useChat/index'
 
-import { appendTraceEvent, createTraceEvent } from '../session/chatSessionState'
+import { appendTraceEvent, createTraceEvent } from '../session/chatSessionTraceState'
 
 export interface ChatStreamSessionUpdateResult {
   session: ChatSession
@@ -154,6 +154,7 @@ export function setLastAssistantMessageRunMarker(
       ? session.runtime.lastRunStartedAt
       : undefined
   const nextMarker = {
+    verification: session.runtime.verification,
     messageId: lastAssistantMessage.id,
     status,
     detail: normalizedDetail,
@@ -182,7 +183,8 @@ export function setLastAssistantMessageRunMarker(
       currentMarker.startedAt === nextMarker.startedAt &&
       currentMarker.durationMs === nextMarker.durationMs &&
       currentMarker.goalMode === nextMarker.goalMode &&
-      currentMarker.goalStatus === nextMarker.goalStatus
+      currentMarker.goalStatus === nextMarker.goalStatus &&
+      currentMarker.verification === nextMarker.verification
     )
       return session
 

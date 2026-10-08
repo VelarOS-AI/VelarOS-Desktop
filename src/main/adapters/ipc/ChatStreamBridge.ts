@@ -12,7 +12,7 @@ import { Log, toOptional } from '@velaros-ai/core'
 import type { SerializedError } from '@velaros-ai/core/error'
 import { createEventDelivery, type EventDeliveryApi } from '@velaros-ai/velaros'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecoveryStore'
 

@@ -1,20 +1,20 @@
 import { type ReactElement, useState } from 'react'
 import { StopIcon } from '@phosphor-icons/react'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
+import { useInterval } from 'ahooks'
 
 import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
-import { useInterval } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import {
   formatBackgroundTaskDuration,
   formatBackgroundTaskTimestamp,
 } from './backgroundTaskPresentation'
 
-import styles from '@/pages/TasksPage.module.css'
+import styles from '@/styles/pages/TasksPage.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

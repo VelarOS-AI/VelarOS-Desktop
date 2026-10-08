@@ -1,4 +1,4 @@
-import type { PageSessionKind } from '@/config/pages.config'
+import type { PageSessionKind } from '@/pages/registry/pageRegistry'
 
 interface SidebarNewSessionKindInput {
   requestedKind?: LooseOptional<PageSessionKind>

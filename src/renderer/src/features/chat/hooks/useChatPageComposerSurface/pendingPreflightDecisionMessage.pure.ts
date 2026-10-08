@@ -1,7 +1,7 @@
 import { isBlank } from '@velaros-ai/core'
 
 import type { ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
-import { makeTextBlock } from '@/hooks/chat/state/session/chatSessionState'
+import { makeTextBlock } from '@/hooks/chat/state/session/chatSessionFactories'
 
 interface CreatePreflightDecisionPendingMessageInput {
   id: string

@@ -7,7 +7,7 @@ import { Log } from '@velaros-ai/core'
 import { velarosSharedResources } from '@velaros-ai/core/platform/shared-resources'
 import { type VelarCloudModelRuntimeApi } from '@velaros-ai/model'
 
-import { typedIpc } from '../../adapters/ipc'
+import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { CloudAccountService } from '../../application/services/CloudAccountService'
 import { createCloudEndpointResolver } from '../../application/services/CloudEndpointResolver'

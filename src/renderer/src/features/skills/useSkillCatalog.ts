@@ -4,7 +4,7 @@ import { Result } from '@velaros-ai/core/result'
 import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage } from '@/i18n'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
 
 /** Skill 修改广播直接更新已打开设置页，安装失败保留当前列表和可见错误。 */

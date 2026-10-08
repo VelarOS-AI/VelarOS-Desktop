@@ -5,8 +5,14 @@ import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import { estimateSessionCost } from '@velaros-ai/ui/conversation'
 
-import { BuiltInDesktopModelProviderPresets } from '@shared/model/DesktopModelCatalog'
-import type { ChatTurnContextSnapshot } from '@/hooks/chat'
+import { BuiltInDesktopModelProviderPresets } from '@shared/DesktopModelCatalog'
+import { type ChatTurnContextSnapshot } from '@/hooks/chat/runtime/hooks/useChat/index'
+import {
+  type ChatUsageRecords,
+  createUsageLedgerAggregation,
+  hasRecordedUsageModel,
+  usageLedgerTotals,
+} from '@/hooks/chat/state/session/chatUsageLedger'
 import {
   projectConversationTurnContextForUi,
   projectModelChatProviderId,
@@ -27,7 +33,7 @@ interface TokenUsageSourceSession {
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
   runtime: {
-    usageTelemetry: StreamUsageTelemetryPayload[]
+    usageTelemetry: ChatUsageRecords
   }
   turnContexts: ChatTurnContextSnapshot[]
 }
@@ -66,6 +72,7 @@ interface TokenUsageOverview {
   costUsd: number
   hasEstimatedCost: boolean
   hasUnpricedUsage: boolean
+  unknownRequests: number
   buckets: TokenUsageBucket[]
   models: TokenUsageModelBreakdown[]
 }
@@ -81,6 +88,7 @@ interface ResolvedUsageRecord {
   costUsd: number
   costEstimated: boolean
   costKnown: boolean
+  usageKnown: boolean
 }
 
 const RuntimeModelMatchWindowMs = 10 * 60 * 1_000
@@ -274,6 +282,16 @@ function resolveRuntimeModel(
   model: string
   context: Nullable<ChatTurnContextSnapshot>
 } {
+  // 请求自身记下的模型优先；后续选模或迟到的 turn context 不能重写历史计费归属。
+  if (hasRecordedUsageModel(usage)) {
+    const provider = projectModelChatProviderId(usage.provider)
+    return {
+      provider,
+      providerLabel: formatProviderLabel(usage.provider!),
+      model: usage.model,
+      context: null,
+    }
+  }
   const sameTurnContexts = session.turnContexts.filter((context) => context.turn === usage.turn)
   const matchedByTurn = !isEmpty(sameTurnContexts)
   const candidateContexts = matchedByTurn ? sameTurnContexts : session.turnContexts
@@ -325,7 +343,12 @@ function resolveUsageRecord(
     usage.inputTokens ?? Math.max(0, (usage.totalTokens ?? outputTokens) - outputTokens)
   )
   const totalTokens = Math.max(0, usage.totalTokens ?? inputTokens + outputTokens)
-  if (totalTokens === 0 && !isFiniteNumber(usage.costUsd)) return null
+  const missingUsage =
+    usage.coverage === 'unknown' ||
+    usage.coverage === 'inflight' ||
+    !isPresent(usage.inputTokens) ||
+    !isPresent(usage.outputTokens)
+  if (totalTokens === 0 && !isFiniteNumber(usage.costUsd) && !missingUsage) return null
 
   const resolvedModel = resolveRuntimeModel(session, usage)
   const usageWithResolvedModel: StreamUsageTelemetryPayload = {
@@ -333,19 +356,20 @@ function resolveUsageRecord(
     provider: resolvedModel.provider ?? usage.provider,
     model: resolvedModel.model,
   }
-  const estimated = resolvedModel.provider
-    ? estimateSessionCost({
-        provider: resolvedModel.provider,
-        model: resolvedModel.model,
-        pricingCatalog,
-        messages: [],
-        turnContexts: resolvedModel.context
-          ? [projectConversationTurnContextForUi(resolvedModel.context)]
-          : [],
-        usageTelemetry: [projectUsageTelemetryForConversationUi(usageWithResolvedModel)],
-      })
-    : null
   const reportedCost = isFiniteNumber(usage.costUsd) ? Math.max(0, usage.costUsd) : null
+  const estimated =
+    !isPresent(reportedCost) && resolvedModel.provider
+      ? estimateSessionCost({
+          provider: resolvedModel.provider,
+          model: resolvedModel.model,
+          pricingCatalog,
+          messages: [],
+          turnContexts: resolvedModel.context
+            ? [projectConversationTurnContextForUi(resolvedModel.context)]
+            : [],
+          usageTelemetry: [projectUsageTelemetryForConversationUi(usageWithResolvedModel)],
+        })
+      : null
   const estimatedCost = estimated && !estimated.hasUnpricedUsage ? estimated.usd : null
 
   return {
@@ -358,7 +382,8 @@ function resolveUsageRecord(
     totalTokens,
     costUsd: reportedCost ?? estimatedCost ?? 0,
     costEstimated: !isPresent(reportedCost) && isPresent(estimatedCost),
-    costKnown: isPresent(reportedCost) || isPresent(estimatedCost),
+    costKnown: isPresent(reportedCost) || (!missingUsage && isPresent(estimatedCost)),
+    usageKnown: !missingUsage,
   }
 }
 
@@ -419,86 +444,193 @@ function createBuckets(
   return buckets
 }
 
-export function buildTokenUsageOverview(input: {
+interface TokenUsageOverviewInput {
   sessions: TokenUsageSourceSession[]
   selection: TokenUsageRangeSelection
   locale: AppLocale
   minimumDate?: string
   now?: number
   pricingCatalog?: LooseOptional<ModelPricingCatalog>
-}): TokenUsageOverview {
-  const now = input.now ?? Date.now()
-  const range = resolveRange(input.selection, now, input.minimumDate)
+}
+
+interface UsageOverviewAggregate {
+  inputTokens: number
+  outputTokens: number
+  totalTokens: number
+  costUsd: number
+  hasEstimatedCost: boolean
+  hasUnpricedUsage: boolean
+  unknownRequests: number
+  buckets: ReadonlyMap<
+    number,
+    Pick<TokenUsageBucket, 'inputTokens' | 'outputTokens' | 'totalTokens' | 'costUsd'>
+  >
+  models: ReadonlyMap<string, Omit<TokenUsageModelBreakdown, 'share'>>
+}
+
+/** 日期、价格或语言改变时重新构建；同一视图内只汇总新请求和迟到修正的索引路径。 */
+export function createTokenUsageOverviewBuilder(
+  input: Omit<TokenUsageOverviewInput, 'sessions'>
+): (sessions: TokenUsageSourceSession[]) => TokenUsageOverview {
+  const range = resolveRange(input.selection, input.now ?? Date.now(), input.minimumDate)
   const buckets = createBuckets(input.locale, range.start, range.end, range.hourly)
-  const modelMap = new Map<string, Omit<TokenUsageModelBreakdown, 'share'>>()
-  let inputTokens = 0
-  let outputTokens = 0
-  let totalTokens = 0
-  let costUsd = 0
-  let hasEstimatedCost = false
-  let hasUnpricedUsage = false
-
-  input.sessions.forEach((session) => {
-    session.runtime.usageTelemetry.forEach((usage) => {
-      if (usage.timestamp < range.start.getTime() || usage.timestamp > range.end.getTime()) return
-      const record = resolveUsageRecord(session, usage, input.locale, input.pricingCatalog)
-      if (!record) return
-
-      inputTokens += record.inputTokens
-      outputTokens += record.outputTokens
-      totalTokens += record.totalTokens
-      costUsd += record.costUsd
-      hasEstimatedCost ||= record.costEstimated
-      hasUnpricedUsage ||= !record.costKnown
-
-      const bucket = buckets.find(
-        (candidate) => record.timestamp >= candidate.startAt && record.timestamp <= candidate.endAt
-      )
-      if (bucket) {
-        bucket.inputTokens += record.inputTokens
-        bucket.outputTokens += record.outputTokens
-        bucket.totalTokens += record.totalTokens
-        bucket.costUsd += record.costUsd
-      }
-
-      const key = `${record.provider}\u0000${record.model}`
-      const current = modelMap.get(key) ?? {
-        key,
-        provider: record.provider,
-        model: record.model,
-        label: record.label,
-        inputTokens: 0,
-        outputTokens: 0,
-        totalTokens: 0,
-        costUsd: 0,
-        hasUnpricedUsage: false,
-      }
-      current.inputTokens += record.inputTokens
-      current.outputTokens += record.outputTokens
-      current.totalTokens += record.totalTokens
-      current.costUsd += record.costUsd
-      current.hasUnpricedUsage ||= !record.costKnown
-      modelMap.set(key, current)
-    })
-  })
-
-  const models = [...modelMap.values()]
-    .sort((left, right) => right.totalTokens - left.totalTokens)
-    .map((model) => ({
-      ...model,
-      share: totalTokens > 0 ? (model.totalTokens / totalTokens) * 100 : 0,
-    }))
-
-  return {
-    startAt: range.start.getTime(),
-    endAt: range.end.getTime(),
-    inputTokens,
-    outputTokens,
-    totalTokens,
-    costUsd,
-    hasEstimatedCost,
-    hasUnpricedUsage,
-    buckets,
-    models,
+  const startAt = range.start.getTime()
+  const endAt = range.end.getTime()
+  const empty: UsageOverviewAggregate = {
+    inputTokens: 0,
+    outputTokens: 0,
+    totalTokens: 0,
+    costUsd: 0,
+    hasEstimatedCost: false,
+    hasUnpricedUsage: false,
+    unknownRequests: 0,
+    buckets: new Map(),
+    models: new Map(),
   }
+  const merge = (
+    left: UsageOverviewAggregate,
+    right: UsageOverviewAggregate
+  ): UsageOverviewAggregate => {
+    if (left === empty) return right
+    if (right === empty) return left
+    const mergedBuckets = new Map(left.buckets)
+    for (const [key, value] of right.buckets) {
+      const prior = mergedBuckets.get(key)
+      mergedBuckets.set(
+        key,
+        prior
+          ? {
+              inputTokens: prior.inputTokens + value.inputTokens,
+              outputTokens: prior.outputTokens + value.outputTokens,
+              totalTokens: prior.totalTokens + value.totalTokens,
+              costUsd: prior.costUsd + value.costUsd,
+            }
+          : value
+      )
+    }
+    const models = new Map(left.models)
+    for (const [key, value] of right.models) {
+      const prior = models.get(key)
+      models.set(
+        key,
+        prior
+          ? {
+              ...value,
+              inputTokens: prior.inputTokens + value.inputTokens,
+              outputTokens: prior.outputTokens + value.outputTokens,
+              totalTokens: prior.totalTokens + value.totalTokens,
+              costUsd: prior.costUsd + value.costUsd,
+              hasUnpricedUsage: prior.hasUnpricedUsage || value.hasUnpricedUsage,
+            }
+          : value
+      )
+    }
+    return {
+      inputTokens: left.inputTokens + right.inputTokens,
+      outputTokens: left.outputTokens + right.outputTokens,
+      totalTokens: left.totalTokens + right.totalTokens,
+      costUsd: left.costUsd + right.costUsd,
+      hasEstimatedCost: left.hasEstimatedCost || right.hasEstimatedCost,
+      hasUnpricedUsage: left.hasUnpricedUsage || right.hasUnpricedUsage,
+      unknownRequests: left.unknownRequests + right.unknownRequests,
+      buckets: mergedBuckets,
+      models,
+    }
+  }
+  const aggregateRecord = (
+    session: TokenUsageSourceSession,
+    usage: StreamUsageTelemetryPayload
+  ): UsageOverviewAggregate => {
+    if (usage.timestamp < startAt || usage.timestamp > endAt) return empty
+    const record = resolveUsageRecord(session, usage, input.locale, input.pricingCatalog)
+    if (!record) return empty
+    const key = `${record.provider}\u0000${record.model}`
+    const amounts = {
+      inputTokens: record.inputTokens,
+      outputTokens: record.outputTokens,
+      totalTokens: record.totalTokens,
+      costUsd: record.costUsd,
+    }
+    const bucketIndex = buckets.findIndex(
+      (bucket) => record.timestamp >= bucket.startAt && record.timestamp <= bucket.endAt
+    )
+    return {
+      ...amounts,
+      hasEstimatedCost: record.costEstimated,
+      hasUnpricedUsage: !record.costKnown,
+      unknownRequests: record.usageKnown ? 0 : 1,
+      buckets: bucketIndex < 0 ? new Map() : new Map([[bucketIndex, amounts]]),
+      models: new Map([
+        [
+          key,
+          {
+            ...amounts,
+            key,
+            provider: record.provider,
+            model: record.model,
+            label: record.label,
+            hasUnpricedUsage: !record.costKnown,
+          },
+        ],
+      ]),
+    }
+  }
+  const explicitSession: TokenUsageSourceSession = {
+    selectedProvider: null,
+    selectedModel: '',
+    runtime: { usageTelemetry: [] },
+    turnContexts: [],
+  }
+  const explicit = createUsageLedgerAggregation({
+    empty,
+    merge,
+    record: (usage) =>
+      hasRecordedUsageModel(usage) ? aggregateRecord(explicitSession, usage) : empty,
+  })
+  // 旧记录需要会话的模型背景；只在确有旧记录时处理，并在背景改变后重新推导。
+  const legacy = new WeakMap<
+    ChatTurnContextSnapshot[],
+    Map<string, (records: ChatUsageRecords) => UsageOverviewAggregate>
+  >()
+  return (sessions) => {
+    let totals = empty
+    for (const session of sessions) {
+      const records = session.runtime.usageTelemetry
+      totals = merge(totals, explicit(records))
+      if (usageLedgerTotals(records).unresolvedModels === 0) continue
+      let contexts = legacy.get(session.turnContexts)
+      if (!contexts) {
+        contexts = new Map()
+        legacy.set(session.turnContexts, contexts)
+      }
+      const key = JSON.stringify([session.selectedProvider, session.selectedModel])
+      let aggregate = contexts.get(key)
+      if (!aggregate) {
+        aggregate = createUsageLedgerAggregation({
+          empty,
+          merge,
+          record: (usage) =>
+            hasRecordedUsageModel(usage) ? empty : aggregateRecord(session, usage),
+        })
+        contexts.set(key, aggregate)
+      }
+      totals = merge(totals, aggregate(records))
+    }
+    return {
+      ...totals,
+      startAt,
+      endAt,
+      buckets: buckets.map((bucket, index) => ({ ...bucket, ...totals.buckets.get(index) })),
+      models: [...totals.models.values()]
+        .sort((left, right) => right.totalTokens - left.totalTokens)
+        .map((model) => ({
+          ...model,
+          share: totals.totalTokens > 0 ? (model.totalTokens / totals.totalTokens) * 100 : 0,
+        })),
+    }
+  }
+}
+
+export function buildTokenUsageOverview(input: TokenUsageOverviewInput): TokenUsageOverview {
+  return createTokenUsageOverviewBuilder(input)(input.sessions)
 }

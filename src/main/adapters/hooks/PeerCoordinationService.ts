@@ -12,7 +12,7 @@ import { stableStringify, toNullable, toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
 import { isWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
 import {
@@ -29,7 +29,7 @@ import type {
   HookApprovalInput,
   PeerContext,
 } from '../../domain/types/HooksTypes'
-import type { IpcTransportApi } from '../ipc'
+import { type IpcTransportApi } from '../ipc/IpcTransport'
 
 import type { HookBridgeApi } from './HookBridge'
 import { HookWindowEffects } from './HookWindowEffects'

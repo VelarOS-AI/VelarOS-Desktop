@@ -12,8 +12,8 @@ import type {
 } from '@velaros-ai/velaros/browser/contracts'
 import { BrowserFallbackVirtualPointer } from '@velaros-ai/velaros/browser/contracts'
 
-import { useTimerScope } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
 
 import styles from '@/styles/pages/BrowserPreviewWindowPage.module.css'

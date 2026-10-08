@@ -17,13 +17,13 @@ import { wordRenderer } from '@file-viewer/renderer-word'
 
 import { AppError } from '@velaros-ai/core/error'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import type { CodeViewerPreviewRendererProps } from '../codeViewerPreviewRegistry'
 
 import { resolveOfficePreviewKind } from './officePreviewShared'
 
-import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
+import styles from '@/styles/features/CodeViewer.module.css'
 
 // 各渲染器公开的 target 是 HTMLDivElement,但 core 的聚合入口声明为 HTMLElement。
 // 运行时容器确实由 React 的 div 提供:在第三方泛型边界逐元素做一次 Target 放宽

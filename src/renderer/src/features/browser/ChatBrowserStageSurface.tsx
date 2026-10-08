@@ -33,6 +33,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { ChatCircleIcon } from '@phosphor-icons/react'
+import { useMemoizedFn } from 'ahooks'
 
 import { isNotNull, optionalWhenLazy, toNullable } from '@velaros-ai/core'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -41,14 +42,13 @@ import {
   BrowserArtifactsWindowFrameName,
   BrowserUserScriptsWindowFrameName,
 } from '@shared/constants/windows'
-import { ChromeBrowserIcon } from '@/components/brand'
 import { ChatWindow } from '@/components/chat/ChatWindow'
+import { ChromeBrowserIcon } from '@/components/ChromeBrowserIcon'
 import { ChatPopoutWindow } from '@/features/chat/surfaces/ChatPopoutWindow'
 import { ChatWorkspaceStageTopBarControlsId } from '@/features/chat/surfaces/chatTopBarControlsHost'
 import { computeChatBrowserWindowLayout } from '@/features/chat/surfaces/computeChatBrowserWindowLayout'
 import { useStageSideChatWidth } from '@/features/chat/surfaces/useStageSideChatWidth'
-import { useMemoizedFn } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import type { ChatBrowserWorkspaceSurfaceModel } from './hooks/useChatBrowserWorkspaceSurface'
 import type { useChatPageChromeState } from './hooks/useChatPageChromeState'

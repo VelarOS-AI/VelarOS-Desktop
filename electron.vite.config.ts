@@ -144,8 +144,9 @@ function createRendererBuildCspPlugin(): Plugin {
 /** 全局样式表单独成块时的块名；产物里对应 `assets/global-styles-[hash].css`。 */
 export const RendererGlobalStylesChunkName = 'global-styles'
 
-/** 渲染进程的全局样式入口模块（见 src/renderer/src/globalStyles.ts）。 */
-const RendererGlobalStylesModulePattern = /[\\/]src[\\/]renderer[\\/]src[\\/]globalStyles\.ts$/u
+/** 渲染进程的全局样式入口模块（见 src/renderer/src/styles/globalStyles.ts）。 */
+const RendererGlobalStylesModulePattern =
+  /[\\/]src[\\/]renderer[\\/]src[\\/]styles[\\/]globalStyles\.ts$/u
 
 const StylesheetLinkPattern = /<link\b[^>]*\brel="stylesheet"[^>]*>/gu
 

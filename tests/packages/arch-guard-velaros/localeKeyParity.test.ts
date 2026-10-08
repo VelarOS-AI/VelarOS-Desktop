@@ -4,10 +4,9 @@ import { dirname, join } from 'node:path'
 
 import { afterEach, describe, expect, test } from 'bun:test'
 
-import { definePlugin, runArchGuard } from '@velaros-ai/arch-guard'
-
 import { readLocaleMessageLeaves } from '../../../packages/arch-guard-velaros/src/checks/generic/i18n/_locale'
 import { localeKeyParity } from '../../../packages/arch-guard-velaros/src/checks/generic/i18n/localeKeyParity'
+import { definePlugin, runArchGuard } from '../../../packages/arch-guard-velaros/src/engine'
 
 const temporaryDirectories: string[] = []
 

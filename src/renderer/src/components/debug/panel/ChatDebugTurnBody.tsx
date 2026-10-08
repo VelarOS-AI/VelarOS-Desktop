@@ -5,9 +5,9 @@ import { isEmpty, isNotNull, isNull } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { formatDebugDuration } from '@/utils/debug/debugTurns'
-import { formatExactNumber } from '@/utils/format/numberFormat.utils'
+import { formatExactNumber } from '@/utils/numberFormat.utils'
 
 import { DebugJsonBlock } from './DebugJsonBlock'
 

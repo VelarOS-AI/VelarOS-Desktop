@@ -21,7 +21,7 @@ import {
   RENDERER_CHAT_PAGE_FILE,
   RENDERER_CHAT_PAGE_SURFACE_DIR,
   RENDERER_CHAT_STREAMING_FILE,
-  RENDERER_IPC_DIR,
+  RENDERER_IPC_FILE,
   RENDERER_SETTINGS_COMPONENTS_DIR,
   RENDERER_SETTINGS_HOOKS_DIR,
   ROOT_DIR,
@@ -58,14 +58,6 @@ const RENDERER_EAGER_IMPLEMENTATION_BARREL_IMPORTS = new Set([
   '@/features/agentSurface',
   '@/features/onboarding',
   '@/features/shell/contributions',
-])
-// 允许保留的非 index 纯重导出文件。
-const ALLOWED_NON_INDEX_REEXPORT_SHIMS = new Set([
-  'src/renderer/src/features/chat/hooks/useChatPageSurface.ts',
-  'src/renderer/src/hooks/ahooks.ts',
-  'src/renderer/src/hooks/chat/state/session/chatSessionState.ts',
-  'src/renderer/src/hooks/chat/state/stream/chatStreamState.ts',
-  'src/renderer/src/hooks/workspace/sessionWorkspacePersistence.ts',
 ])
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_PREFIXES = ['src/main/infrastructure/storage/']
 const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
@@ -215,10 +207,6 @@ function checkRendererRuntimeImportCycles(context, report) {
   }
 }
 
-function isIndexSourceFile(file) {
-  return /^index\.(?:js|mjs|ts|tsx)$/.test(basename(file))
-}
-
 function lineNumberForIndex(source, index) {
   return source.slice(0, index).split('\n').length
 }
@@ -238,18 +226,14 @@ function isPureReExportSource(source) {
   return sawReExport
 }
 
-function checkNonIndexReExportShims(file, source, report) {
-  if (isIndexSourceFile(file)) return
-
+function checkReExportShims(file, source, report) {
   const relativeFile = normalizePathSeparators(relative(ROOT_DIR, file))
-  if (ALLOWED_NON_INDEX_REEXPORT_SHIMS.has(relativeFile)) return
-
-  if (!isPureReExportSource(source)) return
+  if (!relativeFile.startsWith('src/') || !isPureReExportSource(source)) return
 
   report
-    .section('Non-index re-export shims')
+    .section('Re-export shims')
     .add(
-      `${relativeFile}: non-index source files must not be pure re-export shims. Move unified exports to index.ts or import the source module directly.`
+      `${relativeFile}: application source files must contain their own implementation; import the owning module directly.`
     )
 }
 
@@ -373,13 +357,13 @@ function checkMainDirectFileSystemBoundary(file, imports, report) {
 }
 
 function checkRendererIpcFacadeBoundary(file, source, report) {
-  if (isInsideDirectory(file, RENDERER_IPC_DIR)) return
+  if (file === RENDERER_IPC_FILE) return
   if (!RENDERER_DIRECT_ELECTRON_API_PATTERN.test(stripCodeComments(source))) return
 
   report
     .section('Renderer IPC facade')
     .add(
-      `${normalizePathSeparators(relative(ROOT_DIR, file))}: window.electron access must stay inside src/renderer/src/ipc; use grouped rendererIpc domains.`
+      `${normalizePathSeparators(relative(ROOT_DIR, file))}: window.electron access must stay inside src/renderer/src/ipc.ts; use grouped rendererIpc domains.`
     )
 }
 
@@ -401,8 +385,8 @@ function checkRendererCanonicalImports(file, source, imports, report) {
 
     if (
       file !== RENDERER_CHAT_PAGE_FILE &&
-      specifier === '@/features/chat/hooks/useChatPageSurface' &&
-      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
+      specifier === '@/features/chat/hooks/useChatPageSurface/index' &&
+      /import\s*{[^}]*\buseChatPageSurface\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface\/index['"]/.test(
         source
       )
     ) {
@@ -427,21 +411,14 @@ function checkRendererCanonicalImports(file, source, imports, report) {
     if (
       !isInsideDirectory(file, RENDERER_CHAT_PAGE_SURFACE_DIR) &&
       file !== RENDERER_AGENT_SURFACE_WORKSPACE_BROWSER_FILE &&
-      specifier === '@/features/chat/hooks/useChatPageSurface' &&
-      /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface['"]/.test(
+      specifier === '@/features/chat/hooks/useChatPageSurface/index' &&
+      /import\s*{[^}]*\buseChatPageWorkspaceBrowserSlice\b[^}]*}\s*from\s*['"]@\/features\/chat\/hooks\/useChatPageSurface\/index['"]/.test(
         source
       )
     ) {
       canonicalSection.add(
         `${file} -> ${specifier}: shared surfaces must import workspace-browser wiring from @/features/agentSurface, not the ChatPage surface implementation.`
       )
-    }
-
-    if (
-      specifier === './i18n' &&
-      resolveImport(file, specifier) === resolve(RENDERER_ALIAS_DIR, 'i18n')
-    ) {
-      canonicalSection.add(`${file} -> ${specifier}: import i18n public contracts from @/i18n.`)
     }
   }
 }
@@ -547,7 +524,7 @@ function checkRendererChatBoundaries(file, source, imports, report) {
 function checkSourceBoundaries(context, report) {
   for (const file of context.allTypeScriptFiles) {
     const source = readFileSync(file, 'utf-8')
-    checkNonIndexReExportShims(file, source, report)
+    checkReExportShims(file, source, report)
     checkFilePersistenceGuardrails(file, source, report)
     checkInlineImportTypeReferences(file, source, report)
     checkJsxTitleFalsyUndefinedFallback(file, source, report)

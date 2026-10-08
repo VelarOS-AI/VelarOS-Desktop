@@ -15,14 +15,14 @@ import {
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { extractSearchTerms } from '@shared/chat/searchText'
-import { WorkspaceSpaceStatusIcon } from '@/components/business/workspace'
-import type { ChatSessionListItem } from '@/hooks/chat'
+import { extractSearchTerms } from '@shared/searchText'
+import { WorkspaceSpaceStatusIcon } from '@/components/business/workspace/WorkspaceSpaceStatusIcon'
+import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import {
   type SidebarSessionSearchGroupView,
   useSidebarSessionSearch,
 } from '@/hooks/shell/useSidebarSessionSearch'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
 

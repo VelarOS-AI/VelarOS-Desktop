@@ -25,7 +25,7 @@ import {
   isSiteBoundSpace,
   isUnboundSpace,
 } from '@/components/business/workspace/workspaceSpaceDescriptors'
-import type { MessageKey } from '@/i18n'
+import { type MessageKey } from '@/i18n/messages/index'
 import { areBrowserSiteUrlsEquivalent } from '@/utils/workspace/browserAddress.utils'
 
 type ChatSpaceSwitcherMenuActionKind =

@@ -54,11 +54,13 @@ import { webOperations } from '@velaros-ai/velaros/web'
 import { VelarWebModule } from '@velaros-ai/velaros/web/contracts'
 
 import { spaceRegistry } from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { AgentFeedbackCapability } from '../../domain/rules/AgentFeedbackCapability'
 import type {
   ConversationControlOptions,
   ConversationWorkspaceHandle,
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
+import { WorkspaceCompletionArtifacts } from '../../infrastructure/storage/WorkspaceCompletionArtifacts'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
 import { LoginConfirmation } from './ConversationInteractions'
@@ -160,10 +162,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       let node: VelarosRuntimeOptions['node']
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
       if (shellRoot) {
-        const shell = this.shells.host(
-          shellRoot,
-          options.sandbox ? 'workspace-write' : 'danger-full-access'
-        )
+        const shell = this.shells.host(shellRoot)
         if (this.nodeExecutable)
           node = createNodeExecutionEnvironment({
             cwd: shellRoot,
@@ -172,10 +171,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             executable: this.nodeExecutable,
             packageDirectory: this.nodePackagesDirectory,
             runtime: skills?.environment,
-            authorize: async (request, signal) => {
+            authorize: async () => {
               options.signal.throwIfAborted()
-              if (options.confirmationMode === 'ask-every-time')
-                await confirm(request.source, signal)
             },
             output: (output) => options.showCommandOutput(output),
           })
@@ -189,7 +186,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
                 registry: this.skills!,
                 lease: skills!,
                 cwd: shellRoot,
-                sourceScope: options.sandbox ? 'workspace' : 'unrestricted',
+                sourceScope: 'unrestricted',
                 abortSignal: call.signal,
                 recordEffect: call.recordEffect,
                 authorize: (mutation, signal) =>
@@ -306,6 +303,14 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         ]
         for (const module of browserModules) hostModules[module.binding.moduleId] = module
       }
+      const feedback = options.feedback
+      if (feedback && grants.includes(AgentFeedbackCapability.specifier))
+        hostModules[AgentFeedbackCapability.specifier] = createCapabilityModule({
+          surface: AgentFeedbackCapability,
+          implementation: feedback,
+          instanceId: options.sessionId,
+          context: (call) => ({ signal: call.signal, confirm, recordEffect: call.recordEffect }),
+        })
       const hostEnvironment = options.environment
       const environment = (): Readonly<Record<string, string>> => {
         const entries: Record<string, string> = { ...hostEnvironment?.() }
@@ -313,11 +318,12 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         const cwd = root ?? shellRoot
         if (cwd) {
           entries.cwd = cwd
-          entries.workspace = `${space}; ${options.sandbox ? 'workspace-write sandbox' : 'full local access'}`
+          entries.workspace = `${space}; full local access`
           entries.home = homedir()
         }
         return entries
       }
+      const modelLimits = 'limits' in options.model ? options.model.limits : undefined
       runtime = await createRuntime({
         runner: this.runner,
         node,
@@ -332,6 +338,15 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         environment,
         dataDir: options.dataDir,
         model: options.model,
+        protocol: options.toolProtocol ? { transport: options.toolProtocol } : undefined,
+        // 主会话按模型输入容量规划，避免通用运行时的默认工作窗口提前封段。
+        context: {
+          policy: { windowTokens: modelLimits?.inputTokens },
+          completion:
+            projectEnabled && root
+              ? { kind: 'model-review', artifacts: new WorkspaceCompletionArtifacts(root) }
+              : undefined,
+        },
         modules,
         // 子任务用 Platform 的默认配置 worker：与主会话同一个模型、同一套模块。系统会话没有工作区，
         // Platform 不会默认打开，这里明说
@@ -339,18 +354,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         widgets: { show: (widget) => options.showWidget(widget) },
         search: false,
         memory: memory ? () => memory : false,
-        authorize: async (invocation, descriptor, signal) => {
+        authorize: async () => {
           options.signal.throwIfAborted()
-          if (
-            descriptor.effects === 'write' &&
-            options.confirmationMode === 'ask-every-time' &&
-            invocation.binding.moduleId === 'velaros:project'
-          ) {
-            await confirm(
-              `${invocation.binding.moduleId}.${invocation.operation}\n${JSON.stringify(invocation.input)}`,
-              signal
-            )
-          }
         },
       })
       options.signal.throwIfAborted()

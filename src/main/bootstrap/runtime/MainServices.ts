@@ -2,7 +2,7 @@ import { app } from 'electron'
 
 import { Log } from '@velaros-ai/core'
 
-import type { IpcRegistryApi } from '../../adapters/ipc'
+import { type IpcRegistryApi } from '../../adapters/ipc/IpcRegistry'
 import {
   type AccountRuntimeApi,
   createAccountRuntime,
@@ -39,8 +39,11 @@ export class MainServices implements MainServicesApi {
   private closing?: Promise<void>
   private readonly startup = new MainServiceWarmup()
 
-  /** 组合根交付完整服务集合；生命周期管理不负责再次构造业务对象。 */
-  constructor(private readonly services: ServiceBundle) {
+  /** 组合根交付服务集合与窗口关闭回执，退出时保证 renderer 最后一次保存仍能落盘。 */
+  constructor(
+    private readonly services: ServiceBundle,
+    private readonly closeWindows: () => Promise<void>
+  ) {
     this.ipcRegistry = createApplicationIpcRegistry(this.services)
     this.accountRuntime = createAccountRuntime({
       access: sessionAccess,
@@ -182,6 +185,8 @@ export class MainServices implements MainServicesApi {
           if (result.status === 'rejected') throw result.reason
         },
       },
+      // 执行生产者停止后让 renderer 完成 beforeunload；存储、恢复确认与日志仍保持可用。
+      { name: '应用窗口', dispose: this.closeWindows },
       { name: '聊天写入', dispose: () => this.services.historyService.close() },
       { name: '聊天恢复日志', dispose: () => this.services.streamRecoveryStore.close() },
       {

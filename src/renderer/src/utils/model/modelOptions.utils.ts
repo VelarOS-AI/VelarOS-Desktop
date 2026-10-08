@@ -23,8 +23,8 @@ import {
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
   resolveDesktopProviderRuntimeConfig,
-} from '@shared/model/DesktopModelCatalog'
-import type { MessageKey } from '@/i18n'
+} from '@shared/DesktopModelCatalog'
+import { type MessageKey } from '@/i18n/messages/index'
 
 import {
   getCachedProviderValidation,

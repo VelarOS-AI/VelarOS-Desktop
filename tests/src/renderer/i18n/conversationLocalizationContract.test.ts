@@ -9,7 +9,7 @@ import {
 } from '@velaros-ai/ui/conversation'
 import type { ToolCallBlock } from '@velaros-ai/ui/conversation/contracts'
 
-import { readMessage } from '@/i18n'
+import { readMessage } from '@/i18n/core/i18n.shared'
 
 function toolBlock(toolCallId: string, toolName: string, result?: unknown): ToolCallBlock {
   return {

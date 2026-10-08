@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 
 import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
 
-import { userFacingError } from '../../shared/errors/UserFacingError'
+import { userFacingError } from '../../shared/UserFacingError'
 
 /** 生成稳定的 SHA-256 文本指纹。 */
 export function sha256Hex(value: string): string {

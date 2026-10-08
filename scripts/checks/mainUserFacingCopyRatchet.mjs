@@ -7,7 +7,7 @@
 // 而写得越好的诊断（「请备份并修复 <path> 后重启」这种可操作指引）损失越大——只有中文用户能用。
 //
 // 这条门不要求把存量一次改完（那是一百多处），只保证**池子不再长大**：
-// 新增的用户可见主进程错误必须走 `userFacingError(...)`（`@shared/errors/UserFacingError`），
+// 新增的用户可见主进程错误必须走 `userFacingError(...)`（`@shared/UserFacingError`），
 // 把 i18n key 挂进 `AppError.context`，由渲染层 `translateAppErrorMessage(locale, error)` 翻译；
 // message 本身保持中文技术文本只进日志。`userFacingError(...)` **不计入本棘轮**，
 // 所以「把一处 `new AppError` 改成 `userFacingError`」会让计数下降，方向是对的。
@@ -142,7 +142,7 @@ if (shouldUpdateBaseline) {
     BASELINE_PATH,
     `${JSON.stringify(
       {
-        note: '主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/errors/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。',
+        note: '主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。',
         total: currentTotal,
         files: sortedCurrent,
       },
@@ -195,7 +195,7 @@ if (growths.length > 0) {
   for (const growth of growths) console.error(`  - ${growth}`)
   console.error(
     '新增的主进程错误若会经 IPC 回到渲染层给用户看，请改成：\n' +
-      "  import { userFacingError } from '@shared/errors/UserFacingError'\n" +
+      "  import { userFacingError } from '@shared/UserFacingError'\n" +
       "  throw userFacingError('CONFLICT', '中文技术文案（只进日志）', { key: 'errors.xxx', params: { … } })\n" +
       '并在 `src/renderer/src/i18n/messages/{zh-CN,en-US}.ts` 的 `errors` 段补上这条 key。\n' +
       '若确认只进日志、用户永远看不到，可跑 `bun run scripts:run check:main-user-copy:update` 显式抬基线（会留在 diff 里供 review）。'

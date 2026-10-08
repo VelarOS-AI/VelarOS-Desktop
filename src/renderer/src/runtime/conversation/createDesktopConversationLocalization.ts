@@ -3,7 +3,8 @@ import {
   type ConversationI18nContextValue,
 } from '@velaros-ai/ui/conversation'
 
-import { type I18nContextValue, type MessageKey, readMessageOrNull, translateMessage } from '@/i18n'
+import { type I18nContextValue, readMessageOrNull, translateMessage } from '@/i18n/core/i18n.shared'
+import { type MessageKey } from '@/i18n/messages/index'
 
 /**
  * 注入 conversation-ui 纯函数侧的 translator（与 React 侧 Provider 同源——都走 desktop 的

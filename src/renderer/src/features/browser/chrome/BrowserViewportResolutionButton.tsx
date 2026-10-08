@@ -9,7 +9,7 @@ import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import type { BrowserViewMode } from '../hooks/browserPageStage.shared'
 import type { BrowserPageStageController } from '../hooks/useBrowserPageStage'
@@ -20,7 +20,7 @@ import {
   normalizeBrowserViewportResolution,
 } from './browserViewportResolutions'
 
-import styles from '../workspace/BrowserWorkspaceStage.module.css'
+import styles from '@/styles/features/browser/BrowserWorkspaceStage.module.css'
 
 interface BrowserViewportResolutionButtonProps {
   controller: BrowserPageStageController

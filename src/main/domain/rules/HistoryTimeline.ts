@@ -20,7 +20,7 @@ import {
 } from '@velaros-ai/core'
 import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import {
   createChunkId,

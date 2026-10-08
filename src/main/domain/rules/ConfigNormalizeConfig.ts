@@ -110,13 +110,14 @@ export function normalizeAdvancedRuntimeConfig(
     productAnalyticsConsentReceiptRecorded: isBoolean(input?.productAnalyticsConsentReceiptRecorded)
       ? input.productAnalyticsConsentReceiptRecorded
       : DefaultSystemConfig.advancedRuntime.productAnalyticsConsentReceiptRecorded,
-    workspaceSandboxEnabled: isBoolean(input?.workspaceSandboxEnabled)
-      ? input.workspaceSandboxEnabled
-      : DefaultSystemConfig.advancedRuntime.workspaceSandboxEnabled,
     systemNotificationsEnabled:
       requestedSystemNotificationsEnabled && systemNotificationsPermissionStatus === 'granted',
     systemNotificationsPermissionStatus,
     permissionConfirmationMode: resolvePermissionConfirmationMode(input),
+    toolProtocol:
+      input?.toolProtocol === 'tools' || input?.toolProtocol === 'text'
+        ? input.toolProtocol
+        : DefaultSystemConfig.advancedRuntime.toolProtocol,
   }
 }
 
@@ -126,7 +127,6 @@ function resolvePermissionConfirmationMode(
   switch (input?.permissionConfirmationMode) {
     case 'standard-open':
     case 'never-ask':
-    case 'ask-every-time':
       return input.permissionConfirmationMode
     default:
       break

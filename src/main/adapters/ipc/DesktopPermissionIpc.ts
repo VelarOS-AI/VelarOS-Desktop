@@ -2,7 +2,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import type { DesktopPermissionServiceApi } from '../../application/services/DesktopPermissionService'
 
-import { type IpcAdapter, IpcEndpoint } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
 class DesktopPermissionIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly service: DesktopPermissionServiceApi) {

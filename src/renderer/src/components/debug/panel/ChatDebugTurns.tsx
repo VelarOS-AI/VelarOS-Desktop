@@ -8,9 +8,14 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 
-import { useI18n } from '@/i18n'
-import { debugTraceTotals, debugTurnTone, formatDebugDuration } from '@/utils/debug/debugTurns'
-import { formatExactNumber } from '@/utils/format/numberFormat.utils'
+import { useI18n } from '@/i18n/core/I18nContext'
+import {
+  debugTraceTotals,
+  debugTurnTone,
+  formatDebugDuration,
+  formatDebugModel,
+} from '@/utils/debug/debugTurns'
+import { formatExactNumber } from '@/utils/numberFormat.utils'
 
 import { ChatDebugTurnBody } from './ChatDebugTurnBody'
 
@@ -82,7 +87,7 @@ const TurnItem = memo(function TurnItem({
   const title = [
     t('debug.turns.title', { turn: turn.turn }),
     turn.repair > 0 && t('debug.turns.repair', { repair: turn.repair }),
-    turn.model,
+    formatDebugModel(turn.model),
   ]
     .filter((part) => !!part)
     .join(' · ')

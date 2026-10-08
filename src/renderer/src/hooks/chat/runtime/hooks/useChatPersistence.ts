@@ -19,6 +19,7 @@
  * 指纹基线，并记 `changedBeforeHydration`，等水合完成后补写一次。
  */
 import { useEffect } from 'react'
+import { useEventListener, useLatest, useMemoizedFn } from 'ahooks'
 
 import { isEmpty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -30,9 +31,9 @@ import {
 import { chatStore, type ChatStoreState } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { flushDebugTracePersistenceNow } from '@/hooks/debug/debugTracePersistence'
-import { useEventListener, useLatest, useMemoizedFn } from '@/hooks/generic'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage, useI18n } from '@/i18n'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import {
   saveFolderRegistryToDisk,
@@ -42,14 +43,14 @@ import {
   serializeFolderRegistry,
 } from '../../state/session/chatSessionDiskIO'
 import {
+  buildPersistableSessionWorkspacePayloads,
+  buildSessionWorkspacePayloadStateFingerprint,
+} from '../../state/session/chatSessionPersistence'
+import {
   getPersistableChatSessionsForDisk,
   planImmediateChatSessionPersistence,
   shouldPersistChatSessionToDisk,
 } from '../../state/session/chatSessionPersistencePolicy.pure'
-import {
-  buildPersistableSessionWorkspacePayloads,
-  buildSessionWorkspacePayloadStateFingerprint,
-} from '../../state/session/chatSessionState'
 
 /** 局部更新（调试 trace、思考翻译等）后的显式写盘；统一走持久化策略闸门。 */
 export function persistChatSessionToDiskNow(session: ChatSession): void {

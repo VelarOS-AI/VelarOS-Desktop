@@ -20,7 +20,7 @@ import {
   BusinessCascadingMenuSelectedIndicator,
 } from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { areBrowserSiteUrlsEquivalent } from '@/utils/workspace/browserAddress.utils'
 
 import {
@@ -32,7 +32,7 @@ import {
   type WorkspaceSessionFlyoutWorkspaceState,
 } from './workspaceSessionControl.shared'
 
-import styles from '@/styles/components/business/workspace/WorkspaceSessionControl.module.css'
+import styles from '@/styles/components/business/WorkspaceSessionControl.module.css'
 
 const cx = StyleUtils.bindCx(styles)
 

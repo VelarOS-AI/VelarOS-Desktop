@@ -36,7 +36,8 @@ import type {
   UserActionFormValue,
 } from '@velaros-ai/ui/conversation/contracts'
 
-import type { MessageKey, TranslateParams } from '@/i18n'
+import { type TranslateParams } from '@/i18n/core/i18n.shared'
+import { type MessageKey } from '@/i18n/messages/index'
 
 // 视图契约类型单源住投影层，本 hook-logic 模型消费并转出供宿主消费者复用。
 export type { FormDraftValue, FormDraftValues, FormErrors, UserActionEntry, UserActionResolution }

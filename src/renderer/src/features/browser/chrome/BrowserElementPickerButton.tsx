@@ -1,15 +1,15 @@
 import { type ReactElement, useRef } from 'react'
 import { CursorClickIcon } from '@phosphor-icons/react'
+import { useMemoizedFn } from 'ahooks'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
-import { useMemoizedFn } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import type { BrowserPageStageController } from '../hooks/useBrowserPageStage'
 
-import styles from '../browserComposerButton.module.css'
+import styles from '@/styles/features/browser/browserComposerButton.module.css'
 
 interface BrowserElementPickerButtonProps {
   stage: BrowserPageStageController

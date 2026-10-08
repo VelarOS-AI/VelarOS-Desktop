@@ -11,11 +11,7 @@ import {
 } from '@velaros-ai/core'
 import { stringifyPretty } from '@velaros-ai/core/utils/json'
 
-import {
-  createSearchSnippet,
-  extractSearchTerms,
-  normalizeSearchText,
-} from '@shared/chat/searchText'
+import { createSearchSnippet, extractSearchTerms, normalizeSearchText } from '@shared/searchText'
 
 import type {
   HistorySearchQuery,

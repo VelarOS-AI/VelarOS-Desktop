@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { readUserFacingErrorMessage, userFacingError } from '@shared/errors/UserFacingError'
+import { readUserFacingErrorMessage, userFacingError } from '@shared/UserFacingError'
 
 import { translateAppErrorMessage } from '../../../src/renderer/src/i18n/core/errorMessage'
 

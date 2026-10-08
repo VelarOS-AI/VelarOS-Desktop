@@ -11,12 +11,12 @@ import {
   createDesktopDefaultProviderRuntimeConfigs,
   getDesktopModelProviderPreset,
   resolveDesktopProviderModel,
-} from '../model/DesktopModelCatalog'
+} from '../DesktopModelCatalog'
 
 /**
  * 辅助任务表出厂值。
  *
- * 思考翻译和下一步建议均出厂关闭：前者会为每条思考追加一次模型调用，后者应由用户按需主动开启。
+ * 思考翻译和下一步建议默认关闭，开启后跟随当前聊天；配置文件可为各任务指定模型。
  */
 function createDefaultAuxiliaryModelConfigs(): SystemConfig['auxiliaryModels'] {
   return {
@@ -42,12 +42,12 @@ export const DefaultSystemConfig: SystemConfig = {
   auxiliaryModels: createDefaultAuxiliaryModelConfigs(),
   memory: { enabled: true },
   advancedRuntime: {
+    toolProtocol: 'auto',
     productAnalyticsEnabled: true,
     productAnalyticsNoticeRequired: false,
     productAnalyticsNoticeResolved: false,
     productAnalyticsConsentDecision: 'unresolved',
     productAnalyticsConsentReceiptRecorded: false,
-    workspaceSandboxEnabled: false,
     systemNotificationsEnabled: false,
     systemNotificationsPermissionStatus: 'unknown',
     permissionConfirmationMode: 'standard-open',

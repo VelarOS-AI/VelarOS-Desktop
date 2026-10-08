@@ -6,11 +6,9 @@ import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import {
   getDesktopModelProviderPreset,
   listDesktopModelProviderPresets,
-} from '@shared/model/DesktopModelCatalog'
-import type {
-  AuxiliaryModelSettingsCardProps,
-  ModelProviderConfigCardControl,
-} from '@/components/business/model'
+} from '@shared/DesktopModelCatalog'
+import type { AuxiliaryModelSettingsCardProps } from '@/components/business/model/AuxiliaryModelSettingsCard'
+import { type ModelProviderConfigCardControl } from '@/components/business/model/ModelProviderConfigCard'
 import { useAppConfig, useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { useAuxiliaryModelSettings } from '@/hooks/settings/model/useAuxiliaryModelSettings'
@@ -19,18 +17,18 @@ import {
   type ProviderValidationState,
   useProviderModelSettings,
 } from '@/hooks/settings/model/useProviderModelSettings'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import {
   useCloudFeatureAccess,
   useCloudManagedModelConfigs,
 } from '@/runtime/account/CloudAccountContext'
 
 interface UseModelSettingsReturn {
+  auxiliaryCard: AuxiliaryModelSettingsCardProps
   providerCard: {
     control: ModelProviderConfigCardControl
     compatibilityNote?: string
   }
-  auxiliaryCard: AuxiliaryModelSettingsCardProps
   footer: {
     saveState: ReturnType<typeof useChatConfig>['saveState']
     error: ReturnType<typeof useChatConfig>['error']
@@ -39,6 +37,7 @@ interface UseModelSettingsReturn {
 
 export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
+  const auxiliaryCard = useAuxiliaryModelSettings()
   const { debugFeaturesEnabled } = useRendererPreferences()
   const cloudFeatures = useCloudFeatureAccess()
   const managedModels = useCloudManagedModelConfigs()
@@ -74,7 +73,6 @@ export function useModelSettings(): UseModelSettingsReturn {
   const managedByCloud = !!providerManifest.managedByCloud
   const isProviderScriptAdapter = providerManifest.adapterKind === 'provider-script'
   const canConfigureBaseURL = !!providerManifest.baseURLConfigurable
-  const auxiliaryCard = useAuxiliaryModelSettings()
   const applyProviderPreset = providerSettings.provider.applyPreset
   const providerOptions = providerSettings.provider.options
   const handleProviderChange = useCallback(
@@ -151,11 +149,11 @@ export function useModelSettings(): UseModelSettingsReturn {
     },
   }
   return {
+    auxiliaryCard,
     providerCard: {
       control: providerCardControl,
       compatibilityNote: providerPreset.compatibilityNote,
     },
-    auxiliaryCard,
     footer: {
       saveState,
       error: chatConfigError,

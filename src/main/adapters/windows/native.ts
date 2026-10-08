@@ -10,7 +10,7 @@ import { BrowserWindow, dialog, type IpcMainInvokeEvent, shell } from 'electron'
 import { isFiniteNumber, Log, optionalWhen, toNullable } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 type SessionRequest = { sessionId?: string }
 type ResolvedSessionRequest<T extends SessionRequest> = Omit<T, 'sessionId'> & { sessionId: string }

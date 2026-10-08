@@ -7,6 +7,7 @@
  */
 
 import type { UserActionCardResult } from '@velaros/ipc/protocol'
+import { useMemoizedFn } from 'ahooks'
 
 import { toOptional } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -15,8 +16,7 @@ import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import type { QueuedComposerDraft } from '@/hooks/chat/composer/useQueuedComposerDrafts'
-import { useMemoizedFn } from '@/hooks/generic'
-import { translateMessage } from '@/i18n'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 import { rendererIpc } from '@/ipc'
 import { mergeChatComposerFiles } from '@/utils/chat/chatComposer.utils'
 import {

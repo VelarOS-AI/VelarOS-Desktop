@@ -1,6 +1,6 @@
 import { isEmpty, isPresent } from '@velaros-ai/core'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 /** 聊天存储的写入准入、会话删除与应用退出共用同一批在途回执。 */
 export class HistoryOperationScope {

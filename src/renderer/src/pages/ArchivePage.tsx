@@ -33,7 +33,7 @@ import type { ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/cha
 import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
-import styles from './ArchivePage.module.css'
+import styles from '@/styles/pages/ArchivePage.module.css'
 
 /**
  * 归档区的两个 section 对应**两条正交的轴**，不再合并渲染。

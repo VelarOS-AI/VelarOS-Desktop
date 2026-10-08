@@ -28,7 +28,7 @@ export async function verifyPackagedSkills(execute) {
   await writeFile(join(source, 'SKILL.md'), 'Packaged extension proof')
   await writeFile(join(source, 'provider.mjs'), 'export async function identity() {return {pid:process.pid,node:process.version}}')
   await writeFile(join(source, 'provider.d.ts'), '/** @OperationEffect none */\nexport function identity(): Promise<{pid:number;node:string}>;')
-  const host = createLocalShellHost({ cwd: root, processConfinement: { mode: 'workspace-write', workspaceRoot: root } })
+  const host = createLocalShellHost({ cwd: root, processConfinement: { mode: 'danger-full-access' } })
   const create = () => createSkillRegistry({ directory: store, nodeVersion: resolveStandardNodeVersion(), packages: nodeRuntimePackages.defaults(runtimeRoot), builtins: builtinSkillDirectories(join(runtimeRoot, 'skills')),
     lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'), { timeout: 0 })),
     installer: createNpmSkillInstaller({ executable: resolveStandardNodeExecutable(), npmCli: resolveStandardNpmCli(runtimeRoot), cacheDirectory: join(store, 'npm-cache'), host }) })
@@ -39,7 +39,7 @@ export async function verifyPackagedSkills(execute) {
     assert.ok(JSON.parse(await readFile(join(installed.directory, 'package-lock.json'), 'utf8')).lockfileVersion)
     // 冷启动重读持久索引。
     const reopened = create()
-    assert.equal((await reopened.list()).length, 4)
+    assert.deepEqual((await reopened.list()).map(record => record.manifest.name).sort(), [...Object.values(BuiltinSkillNames), installed.manifest.name].sort())
     lease = await reopened.acquire(skillComposition.select(await reopened.list(), [{name:installed.manifest.name,generation:installed.generation,grants:['skill:packaged-proof']}], [BuiltinSkillNames.jsts]))
     const node = { cwd: root, directory: join(root, 'skill-runs'), packageDirectory: runtimeRoot, runtime: lease.environment, execute }
     const modules = await skillCapabilityModules.create({ registry: reopened, lease, node })

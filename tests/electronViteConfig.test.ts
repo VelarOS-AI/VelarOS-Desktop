@@ -116,9 +116,9 @@ void describe('renderer global stylesheet plugin', () => {
 
     assert.equal(plugin.apply, 'build')
     assert.equal(group?.name, RendererGlobalStylesChunkName)
-    assert.ok(group?.test.test('/repo/src/renderer/src/globalStyles.ts'))
-    assert.ok(group?.test.test('C:\\repo\\src\\renderer\\src\\globalStyles.ts'))
+    assert.ok(group?.test.test('/repo/src/renderer/src/styles/globalStyles.ts'))
+    assert.ok(group?.test.test('C:\\repo\\src\\renderer\\src\\styles\\globalStyles.ts'))
     assert.ok(!group?.test.test('/repo/src/renderer/src/main.tsx'))
-    assert.ok(!group?.test.test('/repo/src/renderer/src/index.css'))
+    assert.ok(!group?.test.test('/repo/src/renderer/src/styles/index.css'))
   })
 })

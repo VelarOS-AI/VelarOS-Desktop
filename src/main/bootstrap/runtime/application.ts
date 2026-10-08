@@ -68,7 +68,8 @@ export function assembleApplication(): AssembledApplication {
           showBrowserPreviewWindow: windows.showBrowserPreviewWindow,
           showBackgroundBrowserPreview: windows.showBackgroundBrowserPreview,
           closeBrowserPreviewWindow: windows.closeBrowserPreviewWindow,
-        }).createServiceBundle()
+        }).createServiceBundle(),
+        windows.closeAllWindows
       ),
     prepareWindows: () => {
       windows.registerAppHandlers()

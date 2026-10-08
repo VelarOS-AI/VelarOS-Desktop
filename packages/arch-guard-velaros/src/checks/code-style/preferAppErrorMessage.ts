@@ -1,6 +1,5 @@
 import ts from 'typescript'
 
-import { defineCheck } from '@velaros-ai/arch-guard'
 import {
   CodeStyleFixPhase,
   collectCodeStyleFiles,
@@ -8,8 +7,9 @@ import {
   lineOf,
   snippetOf,
   walk,
-} from '@velaros-ai/arch-guard/checks/code-style'
-import type { FixContext } from '@velaros-ai/arch-guard/plugin'
+} from '../../engine/checks/code-style/index'
+import { defineCheck } from '../../engine/index'
+import type { FixContext } from '../../engine/plugin'
 
 interface ErrorMessageConditional {
   messageArgumentText: string

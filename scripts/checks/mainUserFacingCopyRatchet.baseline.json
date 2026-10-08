@@ -1,5 +1,5 @@
 {
-  "note": "主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/errors/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。",
+  "note": "主进程 AppError 中文硬编码文案的逐文件棘轮基线。只准降不准升；新增用户可见错误请走 userFacingError(@shared/UserFacingError)。清理后跑 `bun run scripts:run check:main-user-copy:update` 收紧。",
   "total": 103,
   "files": {
     "src/main/adapters/ipc/senderPolicy.ts": 2,
@@ -23,7 +23,7 @@
     "src/main/domain/rules/ModelExecutionChatConfig.ts": 6,
     "src/main/domain/rules/StorageRules.ts": 2,
     "src/main/domain/rules/UpdatesRules.ts": 5,
-    "src/main/infrastructure/network/HttpClient.ts": 3,
+    "src/main/infrastructure/HttpClient.ts": 3,
     "src/main/infrastructure/storage/ProjectDirectoryStore.ts": 2
   }
 }

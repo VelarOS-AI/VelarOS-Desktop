@@ -34,21 +34,21 @@ import {
   clearPersistedSessionWorkspace,
   loadPersistedSessionWorkspace,
   persistSessionWorkspace,
-} from '@/hooks/workspace/sessionWorkspacePersistence'
-import { readMessage } from '@/i18n'
+} from '@/hooks/workspace/sessionWorkspace/persistedWorkspace'
+import { readMessage } from '@/i18n/core/i18n.shared'
 import { rendererIpc } from '@/ipc'
 import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.utils'
 
-import type { SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionState'
+import { findArchivedFolderMember } from '../../state/session/chatFolderArchiveState.pure'
+import { createFreshFolder } from '../../state/session/chatSessionFactories'
+import { type SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionPersistence'
 import {
   archiveFolderInChatState,
   archiveFolderMemberInChatState,
   canSelectSessionWorkspaceContext,
   createEmptyFolderInChatState,
-  createFreshFolder,
   deleteFolderFromChatState,
   deleteFolderMemberFromChatState,
-  findArchivedFolderMember,
   getActiveFolder,
   getActiveSession,
   moveSidebarFolderMember,
@@ -62,7 +62,7 @@ import {
   sortSessions,
   unarchiveFolderInChatState,
   unarchiveFolderMemberInChatState,
-} from '../../state/session/chatSessionState'
+} from '../../state/session/chatSessionPersistence'
 
 import type { StartNewChatOptions } from './useChat/chatContext'
 

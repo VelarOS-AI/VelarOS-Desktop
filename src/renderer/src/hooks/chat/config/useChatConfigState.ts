@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatConfig } from '@velaros/ipc'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
@@ -8,7 +9,7 @@ import { OpenRouterFreeModelId } from '@velaros-ai/model/catalog'
 
 import { DefaultChatConfig } from '@shared/constants/config'
 import { useChatConfigPersistence } from '@/hooks/chat/config/useChatConfigPersistence'
-import { useLatest, useMemoizedFn, useMonotonicAsyncRequest } from '@/hooks/generic'
+import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {

@@ -11,7 +11,7 @@ import { isFunction } from '@velaros-ai/core'
 import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { ChatConversationPane } from '@velaros-ai/ui/conversation'
 
-import { useMonotonicAsyncRequest } from '@/hooks/generic'
+import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { resolveChatConversationPanePreloadTiming } from '@/utils/chat/chatConversationPaneLazyLoad.utils'
 
 type ChatConversationPaneComponent = typeof ChatConversationPane

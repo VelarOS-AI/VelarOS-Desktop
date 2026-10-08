@@ -1,7 +1,3 @@
-import { definePlugin } from '@velaros-ai/arch-guard'
-import { createCodeStyleDefaults } from '@velaros-ai/arch-guard/checks/code-style'
-import { crossFileDuplication } from '@velaros-ai/arch-guard/checks/duplication'
-
 import { architectureChecks } from './checks/architecture'
 import { velarosCodeStyleChecks, velarosProjectCodeStyleChecks } from './checks/code-style'
 import { markdownLinkIntegrity } from './checks/generic/docs/markdownLinkIntegrity'
@@ -9,12 +5,13 @@ import { markdownPathLowercase } from './checks/generic/docs/markdownPathLowerca
 import { localeKeyParity } from './checks/generic/i18n/localeKeyParity'
 import { forbiddenImports } from './checks/generic/imports/forbiddenImports'
 import { layerBoundaries } from './checks/generic/imports/layerBoundaries'
-import { requireBarrelImports } from './checks/generic/imports/requireBarrelImports'
 import { dependencyVersionConsistency } from './checks/generic/packages/dependencyVersionConsistency'
+import { createCodeStyleDefaults } from './engine/checks/code-style/index'
+import { crossFileDuplication } from './engine/checks/duplication/index'
+import { definePlugin } from './engine/index'
 import { VelarosPaths } from './paths'
 import {
   VelarosAliases,
-  VelarosBarrelImports,
   VelarosCodeStyleFrontendRoots,
   VelarosCodeStylePerCheckOptions,
   VelarosCodeStylePortablePrefixes,
@@ -29,7 +26,7 @@ import { velarosProjectChecks } from './project-checks'
 /**
  * VelarOS arch-guard plugin：注册本仓的全部检查（架构与项目检查、code-style、进程分层与导入、
  * 文档、i18n、依赖版本、跨文件重复），并把项目坐标与 `policies.ts` 的策略数据注入各检查的 defaults。
- * code-style 规则按公开包的默认级别执行（全仓已清零）；要放宽的在根目录 `arch-guard.config.mjs` 里改。
+ * code-style 规则按本地规则的默认级别执行（全仓已清零）；要放宽的在根目录 `arch-guard.config.mjs` 里改。
  */
 function velarosPlugin() {
   const checks = [
@@ -38,7 +35,6 @@ function velarosPlugin() {
     ...velarosCodeStyleChecks,
     forbiddenImports,
     layerBoundaries,
-    requireBarrelImports,
     markdownLinkIntegrity,
     markdownPathLowercase,
     localeKeyParity,
@@ -50,7 +46,7 @@ function velarosPlugin() {
     name: '@velaros/arch-guard-velaros',
     checks,
     defaults: {
-      // 公开包的 code-style 规则集只认 options 注入的仓库坐标；这里一次声明、扇出到全部规则。
+      // 本包的 code-style 规则集只认 options 注入的仓库坐标；这里一次声明、扇出到全部规则。
       ...createCodeStyleDefaults({
         scope: {
           scanRoots: VelarosCodeStyleScanRoots,
@@ -60,7 +56,7 @@ function velarosPlugin() {
         },
         perCheck: {
           ...VelarosCodeStylePerCheckOptions,
-          // 本仓专属那几条同样吃这套坐标（它们复用公开包的共享收集器）。
+          // 本仓专属那几条同样吃这套坐标（它们复用引擎的共享收集器）。
           ...Object.fromEntries(velarosProjectCodeStyleChecks.map((check) => [check.id, {}])),
         },
       }),
@@ -73,9 +69,6 @@ function velarosPlugin() {
             reason,
           ])
         ),
-      },
-      'imports/require-barrel-imports': {
-        entries: VelarosBarrelImports,
       },
       'imports/layer-boundaries': {
         aliases: VelarosAliases,
@@ -132,10 +125,10 @@ export {
   rendererStyles,
   sharedCoreSingleSource,
 } from './checks/architecture'
+export * from './engine/index'
 export {
   VelarosAliases,
   VelarosAppSharedImplementationAllowlist,
-  VelarosBarrelImports,
   VelarosForbiddenImports,
   VelarosLayerRules,
   VelarosLayers,

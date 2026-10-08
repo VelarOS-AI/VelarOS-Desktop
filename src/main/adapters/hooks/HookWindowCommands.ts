@@ -11,7 +11,7 @@ import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import { normalizeHookText } from '../../domain/rules/HooksEvents'
 import { HookPageRoutes, HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import type { SessionLease } from '../../domain/types/AccountTypes'
-import type { IpcTransportApi } from '../ipc'
+import { type IpcTransportApi } from '../ipc/IpcTransport'
 
 import type { HookBridgeApi } from './HookBridge'
 import type { HookCaptureStoreApi } from './HookCaptureStore'

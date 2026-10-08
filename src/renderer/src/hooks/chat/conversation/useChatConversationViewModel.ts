@@ -18,7 +18,7 @@ import {
   projectConversationWorkerThreadForUi,
   projectProductConversationMessagesForUi,
 } from '@/runtime/conversation/projectProductConversationForUi'
-import { useModelPricing } from '@/runtime/pricing/ModelPricingContext'
+import { useModelPricing } from '@/runtime/ModelPricingContext'
 import { getLiveTraceSummary } from '@/utils/chat/chatTrace.utils'
 import {
   formatWorkspacePathForDisplay,
@@ -200,8 +200,8 @@ export function useChatConversationViewModel({
   const conversationMessageState = {
     messages: projectProductConversationMessagesForUi(messages),
     queuedMessages: projectProductConversationMessagesForUi(queuedMessages),
-    messageRunMarkers: currentSession.messageRunMarkers.map(
-      projectConversationMessageRunMarkerForUi
+    messageRunMarkers: currentSession.messageRunMarkers.map((marker) =>
+      projectConversationMessageRunMarkerForUi(marker, locale)
     ),
     turnContexts: currentSession.turnContexts.map(projectConversationTurnContextForUi),
     workerThreads: currentSession.workerThreads.map(projectConversationWorkerThreadForUi),

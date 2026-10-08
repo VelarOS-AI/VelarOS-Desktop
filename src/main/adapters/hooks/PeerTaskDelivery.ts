@@ -3,12 +3,12 @@ import type { BrowserWindow } from 'electron'
 
 import { AppError } from '@velaros-ai/core/error'
 
-import { userFacingError } from '@shared/errors/UserFacingError'
+import { userFacingError } from '@shared/UserFacingError'
 
 import type { PeerTask } from '../../application/services/SessionPeersService'
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import type { SessionLease } from '../../domain/types/AccountTypes'
-import type { IpcTransportApi } from '../ipc'
+import { type IpcTransportApi } from '../ipc/IpcTransport'
 
 import type { HookBridgeApi } from './HookBridge'
 import { HookWindowEffects } from './HookWindowEffects'

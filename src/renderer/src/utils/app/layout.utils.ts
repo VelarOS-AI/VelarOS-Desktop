@@ -7,7 +7,7 @@ import {
   type PageId,
   PagePathById,
   Pages,
-} from '@/config/pages.config'
+} from '@/pages/registry/pageRegistry'
 
 function normalizePathname(pathname: string): string {
   if (!pathname) return '/'

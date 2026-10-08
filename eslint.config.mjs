@@ -22,7 +22,7 @@ const ImportSortGroups = sharedImportSort.groups.map((group) =>
 
 const TypecheckProjects = [
   ...TypecheckPartitions.map((partition) => `./${partition.config}`),
-  // arch-guard 插件包自带一份程序，不在类型检查分区里
+  // arch-guard 工具包自带一份程序，不在类型检查分区里
   './packages/arch-guard-velaros/tsconfig.json',
 ]
 
@@ -31,7 +31,7 @@ export default createDomainConfig({
   ignores: [
     '.husky/**',
     '.idea/**',
-    // agent-lab 跑分档案（含被测 agent 生成的临时工作区源码）、打包资源与产物
+    // 临时核验工作区、打包资源与产物
     'artifacts/**',
     'build/**',
     'resources/**',

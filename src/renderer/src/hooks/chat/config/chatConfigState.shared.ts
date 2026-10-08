@@ -6,7 +6,7 @@ import type {
   OpenRouterRoutingConfig,
 } from '@velaros-ai/model/contracts'
 
-import type { MessageKey } from '@/i18n'
+import { type MessageKey } from '@/i18n/messages/index'
 
 import type { PersistStrategy } from './chatConfig.shared'
 

@@ -1,7 +1,8 @@
+import { useLatest } from 'ahooks'
+
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import { useLatest } from '@/hooks/ahooks'
-import type { MessageKey } from '@/i18n'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
+import { type MessageKey } from '@/i18n/messages/index'
 
 /** 返回本地化上下文和最新翻译引用，供异步回调使用，避免重复调用本地化钩子。 */
 export function useStableTranslate() {

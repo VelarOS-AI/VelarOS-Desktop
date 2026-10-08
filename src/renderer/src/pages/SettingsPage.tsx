@@ -8,12 +8,10 @@ import type { ReactElement, RefObject } from 'react'
 
 import { TabsContent } from '@velaros-ai/ui/primitives/layout/Tabs'
 
-import {
-  ModelSettingsSection,
-  PermissionsSettingsSection,
-  PreferencesSettingsSection,
-  SettingsTabsFrame,
-} from '@/components/settings'
+import { ModelSettingsSection } from '@/components/settings/ModelSettingsSection'
+import { PermissionsSettingsSection } from '@/components/settings/sections/PermissionsSettingsSection'
+import { PreferencesSettingsSection } from '@/components/settings/sections/PreferencesSettingsSection'
+import { SettingsTabsFrame } from '@/components/settings/SettingsTabsFrame'
 import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
@@ -26,7 +24,7 @@ import {
   type SettingsTab,
   useSettingsPageModel,
 } from '@/hooks/settings/useSettingsPageModel'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 import { SettingsTabRouteDefinitions } from '@/pages/registry/settingsRouteContract'
 
 export type { SettingsFocusTarget, SettingsTab } from '@/hooks/settings/useSettingsPageModel'

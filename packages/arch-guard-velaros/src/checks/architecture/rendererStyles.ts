@@ -3,9 +3,8 @@ import { basename, dirname, resolve } from 'node:path'
 
 import ts from 'typescript'
 
-import { defineCheck } from '@velaros-ai/arch-guard/plugin'
-import { collectFiles, isInsideDirectory } from '@velaros-ai/arch-guard/plugin'
-
+import { defineCheck } from '../../engine/plugin'
+import { collectFiles, isInsideDirectory } from '../../engine/plugin'
 import { VelarosPaths } from '../../paths'
 import { VelarosNoTailwindMarker } from '../../policies'
 
@@ -17,6 +16,7 @@ const rendererStyles = defineCheck({
   title: 'Renderer Styles',
   description: 'renderer 样式文件、Tailwind 禁用标记和设计 token 使用范围必须可追踪。',
   verifies: [
+    'renderer 样式是否统一放在 styles 目录。',
     'renderer styles 中是否存在重复 basename 导致 CSS module 归属不清。',
     '标记 @velaros-no-tailwind 的文件是否仍使用 @reference 或 @apply。',
     '所有 var(--ui-*) token 是否在 renderer index.css 或 @velaros-ai/ui design-tokens.css 中声明。',
@@ -29,6 +29,7 @@ const rendererStyles = defineCheck({
     const noTailwindSection = report.section('No-tailwind style files')
     const undefinedTokenSection = report.section('Undefined UI tokens')
     const cssModuleBindingSection = report.section('CSS module class binding')
+    const locationSection = report.section('Renderer style locations')
 
     const rendererAliasDir = resolve(context.rootDir, VelarosPaths.rendererAliasDir)
     const rendererStylesDir = resolve(context.rootDir, VelarosPaths.rendererStylesDir)
@@ -66,6 +67,9 @@ const rendererStyles = defineCheck({
     const seenRendererVisualFiles = [...new Set([...rendererSourceFiles, ...rendererStyleFiles])]
 
     for (const file of rendererStyleFiles) {
+      if (!isInsideDirectory(file, rendererStylesDir)) {
+        locationSection.add(`${file}: renderer styles must live in src/renderer/src/styles.`)
+      }
       const source = context.cache.readSource(file)
 
       if (!source.includes(VelarosNoTailwindMarker)) {

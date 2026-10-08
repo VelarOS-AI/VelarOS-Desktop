@@ -20,8 +20,8 @@ import type {
   UserActionCard,
 } from '@velaros-ai/ui/conversation/contracts'
 
-import { useTimerScope } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import {
   buildActionEntries,

@@ -14,15 +14,15 @@ import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDe
 import { type useChatPageChromeState } from '@/features/browser/hooks/useChatPageChromeState'
 import { type useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 import { getActiveProjectWorkspaceRootPath } from '@/features/project/activeProjectRoot'
-import { type useChat } from '@/hooks/chat'
 import { type useChatConversationViewModel } from '@/hooks/chat/conversation/useChatConversationViewModel'
+import { type useChat } from '@/hooks/chat/runtime/hooks/useChat/index'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 
 import { useChatPageChatContextSlice } from './useChatPageChatContextSlice'
 import { useChatPageSessionVmSlice } from './useChatPageSessionVmSlice'
 import { useChatPageWorkspaceSlice } from './useChatPageWorkspaceSlice'
 
-export interface UseChatPageSurfaceResult {
+interface UseChatPageSurfaceResult {
   /** 工作区网页视图、地址和布局标记；与外壳字段配合用于头部和浮窗。 */
   browser: {
     context: Nullable<BrowserSiteContext>

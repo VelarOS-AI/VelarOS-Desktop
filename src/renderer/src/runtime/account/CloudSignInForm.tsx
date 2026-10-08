@@ -5,8 +5,8 @@ import { isPresent, Log } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 
-import { GoogleBrandIcon } from '@/components/brand'
-import { useI18n } from '@/i18n'
+import { GoogleBrandIcon } from '@/components/GoogleBrandIcon'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import styles from '@/styles/components/shell/CloudSignInDialog.module.css'
 

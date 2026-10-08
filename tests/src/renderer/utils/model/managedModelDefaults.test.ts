@@ -6,7 +6,7 @@ import type {
 import { afterEach, describe, expect, test } from 'bun:test'
 
 import { DefaultChatConfig } from '@shared/constants/config'
-import { resolveDesktopProviderModel } from '@shared/model/DesktopModelCatalog'
+import { resolveDesktopProviderModel } from '@shared/DesktopModelCatalog'
 
 import {
   buildAvailableProviderModelOptions,

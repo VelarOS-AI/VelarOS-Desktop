@@ -17,17 +17,17 @@ export interface ChatConfig {
 }
 
 type AuxiliaryModelProviderTarget = '' | ChatProviderId
-/** 辅助任务：模型在数据目录的配置文件里指定，开关在设置页。 */
+/** 辅助任务模型可在数据目录的配置文件覆盖，缺省跟随当前聊天。 */
 export const AuxiliaryModelTaskIds = ['thinkingTranslation', 'chatSuggestions'] as const
 export type AuxiliaryModelTaskId = (typeof AuxiliaryModelTaskIds)[number]
 
 export interface AuxiliaryModelConfig {
-  /** 明确配置供应商；空值表示该任务禁用。 */
-  provider: AuxiliaryModelProviderTarget
-  /** 任务使用的具体模型；空值表示该任务禁用。 */
-  model: string
-  /** 用户开关；模型配好且打开才执行。 */
+  /** 设置页控制辅助任务是否执行。 */
   enabled: boolean
+  /** 与 model 一起填写时覆盖当前聊天供应商。 */
+  provider: AuxiliaryModelProviderTarget
+  /** 与 provider 一起填写时覆盖当前聊天模型。 */
+  model: string
 }
 export type AuxiliaryModelConfigs = Record<AuxiliaryModelTaskId, AuxiliaryModelConfig>
 
@@ -43,15 +43,16 @@ export type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contract
 export interface DesktopBrowserConfig {
   searchEngine: BrowserSearchEngineId
 }
-export type PermissionConfirmationMode = 'standard-open' | 'never-ask' | 'ask-every-time'
+export type PermissionConfirmationMode = 'standard-open' | 'never-ask'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'
 export interface SystemAdvancedRuntimeConfig {
+  /** auto 跟随 Runtime 评测默认，显式值用于按模型覆盖。 */
+  toolProtocol: 'auto' | 'tools' | 'text'
   productAnalyticsEnabled: boolean
   productAnalyticsNoticeRequired: boolean
   productAnalyticsNoticeResolved: boolean
   productAnalyticsConsentDecision: 'unresolved' | 'allowed' | 'declined'
   productAnalyticsConsentReceiptRecorded: boolean
-  workspaceSandboxEnabled: boolean
   systemNotificationsEnabled: boolean
   systemNotificationsPermissionStatus: SystemNotificationPermissionStatus
   permissionConfirmationMode: PermissionConfirmationMode

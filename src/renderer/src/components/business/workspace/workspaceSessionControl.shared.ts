@@ -3,7 +3,7 @@ import type { ProjectRootEntry } from '@velaros/ipc'
 import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 
-import type { MessageKey } from '@/i18n'
+import { type MessageKey } from '@/i18n/messages/index'
 import { formatBrowserAddressLabel } from '@/utils/workspace/browserAddress.utils'
 
 export { normalizeBrowserWorkspaceUrls } from '@/utils/workspace/browserAddress.utils'

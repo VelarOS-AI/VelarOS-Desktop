@@ -1,4 +1,4 @@
-import type { ChatMessage, TextBlock, ThinkingBlock } from '@velaros/ipc/protocol'
+import type { ChatMessage, TextBlock } from '@velaros/ipc/protocol'
 
 import { toNullable, toOptional } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
@@ -11,7 +11,8 @@ import {
   getWorkspaceSpaceDescriptor,
   isSiteBoundSpace,
 } from '@/components/business/workspace/workspaceSpaceDescriptors'
-import type { ChatFolder, ChatRuntimeState, ChatSession } from '@/hooks/chat'
+import { type ChatRuntimeState, type ChatSession } from '@/hooks/chat/runtime/hooks/useChat/index'
+import { type ChatFolder } from '@/hooks/chat/runtime/models/chatTypes'
 import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.utils'
 
 let msgCounter = 0
@@ -48,7 +49,7 @@ type ChatRuntimeAwaitingFields = Pick<
 
 export const genId = (): string => `msg-${Date.now()}-${++msgCounter}`
 export const genTraceId = (): string => `trace-${Date.now()}-${++traceCounter}`
-export const genSessionId = (): string => `session-${Date.now()}-${++sessionCounter}`
+const genSessionId = (): string => `session-${Date.now()}-${++sessionCounter}`
 export const genRunId = (): string => `run-${Date.now()}-${++runCounter}`
 const genWorkspaceContextId = (): string =>
   `workspace-context-${Date.now()}-${++workspaceContextCounter}`
@@ -57,12 +58,6 @@ export const makeTextBlock = (text: string, tone: TextBlock['tone'] = 'default')
   type: 'text',
   text,
   tone,
-})
-
-export const makeThinkingBlock = (text: string, streamId?: string): ThinkingBlock => ({
-  type: 'thinking',
-  text,
-  streamId,
 })
 
 export const createAssistantTextMessage = (

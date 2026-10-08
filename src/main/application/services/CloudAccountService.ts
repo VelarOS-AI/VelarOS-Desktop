@@ -50,7 +50,7 @@ import type {
   CurrentSoftwareReleaseCatalog,
   ResolvedSoftwareReleaseCatalog,
 } from '../../domain/types/UpdatesTypes'
-import type { JsonRequestOptions } from '../../infrastructure/network/HttpClient'
+import type { JsonRequestOptions } from '../../infrastructure/HttpClient'
 import type { SessionAccessApi } from '../runtime/SessionAccess'
 import { CloudSessionState } from '../state/CloudSessionState'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'

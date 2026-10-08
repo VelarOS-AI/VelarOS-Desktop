@@ -65,6 +65,17 @@ export function debugTraceTotals(turns: readonly ChatDebugTurn[]): {
   )
 }
 
+/** 合并历史追踪中重复的供应商前缀，保留不同的模型命名空间。 */
+export function formatDebugModel(model: Nullable<string>): Nullable<string> {
+  if (!model) return model
+  const separator = model.indexOf('/')
+  if (separator <= 0) return model
+  const prefix = model.slice(0, separator + 1)
+  let label = model
+  while (label.startsWith(`${prefix}${prefix}`)) label = label.slice(prefix.length)
+  return label
+}
+
 /** 调试面板里的耗时：不到一秒写毫秒，否则写一位小数的秒。 */
 export function formatDebugDuration(ms: Nullable<number>): string {
   if (isNull(ms) || !Number.isFinite(ms)) return '—'

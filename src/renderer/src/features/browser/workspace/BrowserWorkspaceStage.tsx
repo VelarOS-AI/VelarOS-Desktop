@@ -31,8 +31,8 @@ import type {
 } from '@velaros-ai/velaros/browser/contracts'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
-import { useTimerScope } from '@/hooks/generic'
-import { useI18n } from '@/i18n'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { useI18n } from '@/i18n/core/I18nContext'
 import {
   formatBrowserAddressLabel,
   resolveBrowserSearchOrNavigationInput,
@@ -58,7 +58,7 @@ import {
   resolveKeyboardResizedBrowserViewport,
 } from './browserViewportResize'
 
-import styles from './BrowserWorkspaceStage.module.css'
+import styles from '@/styles/features/browser/BrowserWorkspaceStage.module.css'
 
 const log = Log.tag('browser-workspace-stage')
 

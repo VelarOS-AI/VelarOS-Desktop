@@ -4,7 +4,7 @@ import { AppError } from '@velaros-ai/core/error'
 
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import { mergeHookConfigPatch, redactControlPlaneConfig } from '../../domain/rules/HooksConfig'
-import type { IpcTransportApi } from '../ipc'
+import { type IpcTransportApi } from '../ipc/IpcTransport'
 
 import type { VelarHookCommandAdapters } from './VelarHookCommandGateway'
 

@@ -8,7 +8,7 @@ import {
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
-import type { HttpErrorDetail, JsonRequestOptions } from '../infrastructure/network/HttpClient'
+import type { HttpErrorDetail, JsonRequestOptions } from '../infrastructure/HttpClient'
 
 /** 校验官网 origin；调用者提供所属错误语义。 */
 export function normalizeWebsiteOrigin(

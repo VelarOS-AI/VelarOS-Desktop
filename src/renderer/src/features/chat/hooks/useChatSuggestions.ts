@@ -4,8 +4,8 @@ import type { AppLocale, ChatSuggestionItem } from '@velaros/ipc/protocol'
 import { Log, toOptional } from '@velaros-ai/core'
 import { Result } from '@velaros-ai/core/result'
 
-import { isDesktopAuxiliaryModelConfigured } from '@shared/model/DesktopModelCatalog'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { updateChatSession, useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatRuntimeState, ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import {
@@ -44,10 +44,15 @@ export function useChatSuggestions({
   isStreaming,
 }: UseChatSuggestionsOptions): ChatSuggestionsState {
   const chatSuggestionConfig = useAppConfig().modelProvider.auxiliaryModels.chatSuggestions
+  const enabled = chatSuggestionConfig.enabled
   const diskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
-  const enabled =
-    chatSuggestionConfig.enabled && isDesktopAuxiliaryModelConfigured(chatSuggestionConfig)
-  const modelConfigKey = `${chatSuggestionConfig.provider}:${chatSuggestionConfig.model}`
+  const { config: chatConfig } = useChatConfig()
+  const modelConfigKey = [
+    chatSuggestionConfig.provider,
+    chatSuggestionConfig.model,
+    currentSession.selectedProvider ?? chatConfig.provider,
+    currentSession.selectedModel || chatConfig.model,
+  ].join(':')
   const [landing, setLanding] = useState<ChatSuggestionItem[]>([])
   const [followUp, setFollowUp] = useState<ChatSuggestionItem[]>([])
   const [selectedFollowUpId, setSelectedFollowUpId] = useState<Nullable<string>>(null)

@@ -13,12 +13,12 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import { getCodeViewerPreviewRenderer } from './codeViewerPreviewRegistry'
 import type { CodeViewerPreviewTab } from './codeViewerTypes'
 
-import styles from '@/styles/features/codeViewer/CodeViewer.module.css'
+import styles from '@/styles/features/CodeViewer.module.css'
 
 interface CodeViewerPreviewPaneProps {
   tab: CodeViewerPreviewTab

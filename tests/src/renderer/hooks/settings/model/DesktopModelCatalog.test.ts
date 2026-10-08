@@ -14,7 +14,7 @@ import {
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
   resolveDesktopProviderRuntimeConfig,
-} from '../../../../../../src/shared/model/DesktopModelCatalog'
+} from '../../../../../../src/shared/DesktopModelCatalog'
 
 void test('Desktop built-ins omit arbitrary JS adapters and use concise gateway copy', () => {
   assert.equal(

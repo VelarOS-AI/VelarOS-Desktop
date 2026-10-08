@@ -5,7 +5,7 @@ import { isEmpty } from '@velaros-ai/core'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 
 import { useWorkspaceNotebook } from '@/features/chat/hooks/useWorkspaceNotebook'
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import styles from '@/styles/features/chat/WorkspaceNotebook.module.css'
 

@@ -7,6 +7,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { resolveConfig } from 'electron-vite'
 import { build as esbuild } from 'esbuild'
@@ -54,6 +55,7 @@ const DesktopSourceAliases = {
 
 const ElectronStopTimeoutMs = 5_000
 const ElectronKillTimeoutMs = 1_000
+const ElectronExitPollMs = 50
 const DevFastElectronPidFile = join(process.cwd(), 'node_modules/.cache/velaros-dev/electron.pid')
 const RendererDependencyFingerprintFile = 'renderer-platform-packages.sha256'
 const DesktopIncrementalBuildLock = '.velaros/workspace/desktop-build-incremental.lock'
@@ -548,25 +550,23 @@ async function cleanupStaleElectronProcessGroup() {
   const pid = Number.parseInt(rawPid.trim(), 10)
   if (!Number.isInteger(pid) || pid <= 1 || pid === process.pid) return
 
-  terminateStaleElectronProcessGroup(pid)
-  await delay(750)
+  terminateStaleElectronProcess(pid)
+  const deadline = Date.now() + ElectronStopTimeoutMs
+  while (Date.now() < deadline) {
+    try {
+      process.kill(pid, 0)
+    } catch (error) {
+      if (error?.code === 'ESRCH') break
+      throw error
+    }
+    await delay(ElectronExitPollMs)
+  }
   killStaleElectronProcessGroup(pid)
 }
 
-function terminateStaleElectronProcessGroup(pid) {
-  if (process.platform !== 'win32') {
-    try {
-      process.kill(-pid, 'SIGTERM')
-      return
-    } catch (error) {
-      if (error?.code !== 'ESRCH') {
-        console.warn(`failed to SIGTERM stale Electron process group ${pid}: ${error.message}`)
-      }
-      return
-    }
-  }
-
+export function terminateStaleElectronProcess(pid) {
   try {
+    // 主进程负责 beforeunload 和存储收尾；整组 SIGTERM 会提前杀掉 renderer。
     process.kill(pid, 'SIGTERM')
   } catch (error) {
     if (error?.code !== 'ESRCH') {
@@ -645,7 +645,7 @@ function startElectron(root, electronArgs, onClose) {
   return child
 }
 
-async function stopElectron(child) {
+export async function stopElectron(child) {
   if (!child) return
 
   const isRunning = child.exitCode === null && child.signalCode === null
@@ -653,16 +653,14 @@ async function stopElectron(child) {
     ? new Promise((resolveClose) => child.once('close', resolveClose))
     : undefined
 
-  signalElectronProcessGroup(child, 'SIGTERM')
-
   if (closePromise) {
+    child.kill('SIGTERM')
     await Promise.race([closePromise, delay(ElectronStopTimeoutMs)])
-  } else {
-    await delay(100)
   }
 
+  // 正常退出后回收残余子进程，超时则强制回收；renderer 在正常关窗阶段保持存活。
+  signalElectronProcessGroup(child, 'SIGKILL')
   if (child.exitCode === null && child.signalCode === null) {
-    signalElectronProcessGroup(child, 'SIGKILL')
     await Promise.race([closePromise ?? Promise.resolve(), delay(ElectronKillTimeoutMs)])
   }
 }
@@ -902,7 +900,9 @@ async function main() {
   await startRendererAndElectron(options)
 }
 
-main().catch((error) => {
-  createLogger().error(`error during fast dev startup:\n${error.stack ?? error.message}`)
-  process.exit(1)
-})
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    createLogger().error(`error during fast dev startup:\n${error.stack ?? error.message}`)
+    process.exit(1)
+  })
+}

@@ -1,0 +1,19 @@
+@reference "@/styles/index.css";
+
+.scopes {
+  @apply flex flex-col gap-4;
+}
+
+.entryActions {
+  @apply flex items-center gap-1;
+}
+
+/* 正文原样换行显示：记忆是 Markdown，手改过的文件也照样认，这里不做渲染。 */
+.entryContent {
+  @apply m-0 px-4 pb-3 text-xs leading-relaxed whitespace-pre-wrap break-words text-muted-foreground;
+  font-family: inherit;
+}
+
+.emptyState {
+  @apply px-4 py-6 text-center text-sm text-muted-foreground;
+}

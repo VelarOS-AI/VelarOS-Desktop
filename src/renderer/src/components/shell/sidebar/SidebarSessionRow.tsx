@@ -6,6 +6,7 @@ import {
   PushPinSimpleSlashIcon,
   SpinnerGapIcon,
 } from '@phosphor-icons/react'
+import { useLatest } from 'ahooks'
 
 import { optionalWhen, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -14,10 +15,10 @@ import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 
-import { WorkspaceSpaceStatusIcon } from '@/components/business/workspace'
-import { useLatest, useTimerScope } from '@/hooks/generic'
+import { WorkspaceSpaceStatusIcon } from '@/components/business/workspace/WorkspaceSpaceStatusIcon'
+import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage } from '@/i18n'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
 import {
   getSidebarSessionDisplayTitle,

@@ -1,4 +1,4 @@
-import type { MessageKey } from '@/i18n'
+import { type MessageKey } from '@/i18n/messages/index'
 
 const ChatComposerInputMaxChars = 60_000
 const ChatComposerRequestTextMaxChars = 140_000

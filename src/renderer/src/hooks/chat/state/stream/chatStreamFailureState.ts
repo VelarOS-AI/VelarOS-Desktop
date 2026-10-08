@@ -2,12 +2,12 @@ import type { StreamErrorPayload } from '@velaros/ipc/protocol'
 
 import { optionalWhen } from '@velaros-ai/core'
 
-import type { ChatSession } from '@/hooks/chat'
+import { type ChatSession } from '@/hooks/chat/runtime/hooks/useChat/index'
 
 import {
   appendAssistantFeedbackMessage,
   buildAssistantFailureMessage,
-} from '../session/chatSessionState'
+} from '../session/chatSessionMessageState'
 
 import {
   appendSessionTrace,

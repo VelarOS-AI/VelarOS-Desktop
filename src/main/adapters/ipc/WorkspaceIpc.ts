@@ -7,7 +7,7 @@ import {
   withResolvedDesktopSession,
 } from '../windows/native'
 
-import { type IpcAdapter, IpcEndpoint } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
 /** 会话工作区的根目录与空间切换，以及按会话解析路径后交给系统打开或定位。 */
 class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {

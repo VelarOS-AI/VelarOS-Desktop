@@ -1,10 +1,15 @@
+import { createHash } from 'node:crypto'
+
 import type { ChatConfig, ChatSendRequest, SystemConfig } from '@velaros/ipc'
 
 import type { AgentModelResolverApi } from '@velaros-ai/model'
 import { createAiSdkModelDriver } from '@velaros-ai/model'
 
+import { ConversationContextCapacity } from '../../domain/rules/ConversationContextCapacity'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { ConversationRunConfiguration } from '../../domain/types/ConversationTypes'
+
+import { ConversationModelDriver } from './ConversationModelDriver'
 
 /** 主聊天每次提交使用的产品配置与模型解析端口。 */
 interface ConversationConfigurationOptions {
@@ -22,6 +27,9 @@ interface ConversationConfigurationApi {
 }
 
 export class ConversationConfiguration implements ConversationConfigurationApi {
+  private readonly capacities = new Map<string, ConversationContextCapacity>()
+  private static readonly CapacityCacheEntries = 128
+
   public constructor(private readonly options: ConversationConfigurationOptions) {}
 
   public async configure(
@@ -37,10 +45,31 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
       signal
     )
     signal.throwIfAborted()
-    const contextTokens = resolved.contextWindow ?? 128_000
-    const outputTokens = Math.min(12_000, Math.floor(contextTokens / 4))
-    const model = createAiSdkModelDriver({
-      id: `${resolved.providerId}/${resolved.model}`,
+    // 只在同一会话、同一路由配置下复用超限反馈；切换端点、凭据或模型元数据后重新解析。
+    const key = createHash('sha256')
+      .update(
+        JSON.stringify([
+          request.sessionId,
+          selected,
+          system.providerRuntimeConfigs,
+          resolved.providerId,
+          resolved.model,
+          resolved.providerModel,
+          resolved.contextWindow,
+          resolved.modelRequestOptions,
+        ])
+      )
+      .digest('hex')
+    const capacity =
+      this.capacities.get(key) ?? new ConversationContextCapacity(resolved.contextWindow)
+    this.capacities.delete(key)
+    this.capacities.set(key, capacity)
+    if (this.capacities.size > ConversationConfiguration.CapacityCacheEntries)
+      this.capacities.delete(this.capacities.keys().next().value!)
+    const driver = createAiSdkModelDriver({
+      id: resolved.model.startsWith(`${resolved.providerId}/`)
+        ? resolved.model
+        : `${resolved.providerId}/${resolved.model}`,
       model: resolved.provider(resolved.model, {
         ...resolved.modelRequestOptions,
         runtimeContext: {
@@ -48,13 +77,21 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
           sessionId: request.sessionId,
         },
       }),
-      limits: { contextTokens, outputTokens, inputTokens: contextTokens - outputTokens - 4096 },
+      limits: {
+        contextTokens: capacity.contextTokens,
+        outputTokens: capacity.outputTokens,
+        inputTokens: capacity.inputTokens,
+      },
     })
     return {
-      model,
+      model: new ConversationModelDriver(driver, capacity),
       provider: resolved.providerId,
-      sandbox: system.advancedRuntime.workspaceSandboxEnabled,
       confirmationMode: system.advancedRuntime.permissionConfirmationMode,
+      toolProtocol:
+        system.advancedRuntime.toolProtocol === 'text' ||
+        system.advancedRuntime.toolProtocol === 'tools'
+          ? system.advancedRuntime.toolProtocol
+          : undefined,
     }
   }
 }

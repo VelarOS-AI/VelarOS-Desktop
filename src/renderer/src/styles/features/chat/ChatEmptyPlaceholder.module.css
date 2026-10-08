@@ -1,4 +1,4 @@
-@reference "../../../index.css";
+@reference "@/styles/index.css";
 
 .root {
   @apply flex h-full w-full items-center justify-center overflow-y-auto bg-background;
@@ -363,14 +363,16 @@
   border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
 }
 
-.projectNameDialog {
+.projectNameDialog:global(.velar-dialog-content) {
   width: min(calc(100vw - 32px), 440px);
+  padding-block: var(--ui-space-5);
 }
 
 .projectNameForm {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-top: var(--ui-space-4);
 }
 
 .projectNameHint {

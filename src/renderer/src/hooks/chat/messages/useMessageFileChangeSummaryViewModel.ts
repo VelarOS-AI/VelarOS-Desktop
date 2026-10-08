@@ -5,7 +5,7 @@ import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 
 import type { ConversationRunChanges } from '@shared/conversation/ConversationRunChanges'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
-import { translateAppErrorMessage } from '@/i18n'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
 import {
   buildMessageFileChangeSummaryModel,

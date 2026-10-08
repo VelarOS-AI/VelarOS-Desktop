@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import { IpcChannel } from '@velaros/ipc'
 
-import { createSearchSnippet } from '@shared/chat/searchText'
+import { createSearchSnippet } from '@shared/searchText'
 import { validateIpcRequestArgs } from '@main/adapters/ipc/requestSchemas'
 import { SessionSearchService } from '@main/application/services/SessionSearchService'
 import { prepareHistoryQuery, rankHistoryText } from '@main/domain/rules/HistorySearch'

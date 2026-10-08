@@ -22,7 +22,7 @@ import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedContr
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 
-import { useI18n } from '@/i18n'
+import { useI18n } from '@/i18n/core/I18nContext'
 
 import {
   type BrowserUserScriptEditorDraft,
@@ -34,7 +34,7 @@ import {
 } from '../hooks/browserUserScriptsPanelModel'
 import { useBrowserUserScriptsPanel } from '../hooks/useBrowserUserScriptsPanel'
 
-import styles from './BrowserUserScriptsPanel.module.css'
+import styles from '@/styles/features/browser/panels/BrowserUserScriptsPanel.module.css'
 
 const BrowserUserScriptFileAccept = '.js,text/javascript,application/javascript'
 

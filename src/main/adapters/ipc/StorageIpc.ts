@@ -2,7 +2,7 @@ import { IpcChannel } from '@velaros/ipc'
 
 import type { ProjectDirectoryStoreApi } from '../../infrastructure/storage/ProjectDirectoryStore'
 
-import { type IpcAdapter, IpcEndpoint } from './'
+import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 
 class StorageIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly projects: ProjectDirectoryStoreApi) {

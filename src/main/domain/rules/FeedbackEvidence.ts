@@ -50,7 +50,7 @@ function redactPattern(value: string, pattern: RegExp, replacement: string): Red
  *
  * 规则刻意偏保守：反馈证据允许少一些定位信息，也不能把凭据、账号标识或用户主目录上传。
  */
-function sanitizeFeedbackSensitiveText(input: string): RedactionResult {
+export function sanitizeFeedbackSensitiveText(input: string): RedactionResult {
   const rules: ReadonlyArray<readonly [RegExp, string]> = [
     [
       /-----BEGIN(?: [A-Z0-9]+)? PRIVATE KEY-----[\s\S]*?-----END(?: [A-Z0-9]+)? PRIVATE KEY-----/giu,
@@ -141,9 +141,9 @@ function encodeRedactionReport(report: FeedbackEvidencePackageReport): string {
   })}\n`
 }
 
-async function generatePackage(
+export async function createFeedbackEvidencePackage(
   entries: readonly FeedbackEvidenceTextEntry[],
-  excludedFileCount: number
+  excludedFileCount = 0
 ): Promise<SanitizedFeedbackEvidencePackage> {
   if (isEmpty(entries)) throw new AppError('VALIDATION', '证据包中没有可上传的文本文件。')
   if (entries.length > FeedbackEvidencePackageLimits.maximumEntries)
@@ -245,7 +245,7 @@ export async function sanitizeFeedbackEvidencePackage(input: {
       content,
     })
   }
-  return generatePackage(entries, excludedFileCount)
+  return createFeedbackEvidencePackage(entries, excludedFileCount)
 }
 
 /** 在上传前统一清洗用户描述与附件，生成 Cloud 接受的表单。 */
