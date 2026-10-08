@@ -1,8 +1,15 @@
 # 开发
 
-## 准备：链接 Platform 与 UI
+## 准备
 
-Desktop 通过 `bun link` 消费本机的 Platform 与 UI 仓（`package.json` 里是 `link:@velaros-ai/*`）。首次准备：
+Desktop 使用固定的 Platform 本机依赖快照与 UI 发布版本，锁文件记录完整依赖。先登录具备 Platform 仓库读取权限的 `gh`，并配置 `NODE_AUTH_TOKEN`，再准备快照和安装依赖：
+
+```sh
+node scripts/publishing/platformSnapshot.mjs
+bun install --frozen-lockfile
+```
+
+需要联调 `../VelarOS-Platform` 或 `../VelarOS-UI` 时，在对应仓构建并登记链接，再从 Desktop 连接：
 
 ```sh
 # VelarOS-UI 根目录（仓根就是 @velaros-ai/ui 包）
@@ -18,7 +25,7 @@ node scripts/build/buildPackageTopology.mjs --for @velaros-ai/velaros
 (cd packages/kernel && bun link)
 
 # Desktop 根目录
-bun install
+bun link @velaros-ai/velaros @velaros-ai/model @velaros-ai/script @velaros-ai/core @velaros-ai/agent @velaros-ai/kernel @velaros-ai/ui
 ```
 
 Desktop 只消费这些包的公开 dist：改了 Platform 或 UI 要先在对应仓重新构建。`bun run build:incremental` 按依赖顺序构建已链接的 Platform 包与 Desktop，输入没变的步骤跳过。

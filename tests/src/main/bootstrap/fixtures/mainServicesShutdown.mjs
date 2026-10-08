@@ -89,7 +89,7 @@ const assistance = new AssistanceService({
   config: {
     systemConfig: {
       auxiliaryModels: {
-        thinkingTranslation: { provider: 'openai', model: 'test' },
+        thinkingTranslation: { enabled: true, provider: 'openai', model: 'test' },
       },
     },
     modelProviders: { findRuntimeConfig: () => ({ apiKey: '', baseURL: '' }) },

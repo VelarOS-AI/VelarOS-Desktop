@@ -112,7 +112,8 @@ export function useBrowserPageStage({
 
   const [presentationError, setPresentationError] = useState<Nullable<string>>(null)
   const [pageState, setPageState] = useState<BrowserPageDisplayState>(EmptyBrowserPageState)
-  const [browserViewMode, setBrowserViewModeState] = useState<Nullable<BrowserViewMode>>(null)
+  const [browserViewMode, setBrowserViewModeState] =
+    useState<Nullable<BrowserViewMode>>('fullscreen')
   const browserViewModeViewportRef = useRef<Nullable<BrowserViewportOptions>>(null)
   const browserViewportIntentRef = useRef<Nullable<BrowserViewportOptions>>(null)
   const [visibleReadyNavigationUrl, setVisibleReadyNavigationUrl] = useState<Nullable<string>>(null)
@@ -270,6 +271,33 @@ export function useBrowserPageStage({
   const isPagePending =
     isPagePresenting || isWebviewLoading || pageActions.isNavigating || shouldMaskTargetPending
 
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (browserViewMode !== 'fullscreen' || !viewport || !pageState.url) return
+    const resize = (): void => {
+      if (pageActions.isSettingViewport) return
+      const bounds = viewport.getBoundingClientRect()
+      const nextViewport = {
+        width: Math.round(bounds.width),
+        height: Math.round(bounds.height),
+        mobile: false,
+      }
+      if (nextViewport.width <= 0 || nextViewport.height <= 0) return
+      if (areBrowserViewportsEqual(nextViewport, pageState.viewport)) return
+      void setBrowserViewMode('fullscreen', nextViewport)
+    }
+    resize()
+    const observer = new ResizeObserver(resize)
+    observer.observe(viewport)
+    return () => observer.disconnect()
+  }, [
+    browserViewMode,
+    pageActions.isSettingViewport,
+    pageState.url,
+    pageState.viewport,
+    setBrowserViewMode,
+  ])
+
   useLayoutEffect(() => {
     if (!hasBrowserContext) {
       clearAttachRetry()
@@ -391,7 +419,7 @@ export function useBrowserPageStage({
   useLayoutEffect(() => {
     browserViewportIntentRef.current = null
     browserViewModeViewportRef.current = null
-    setBrowserViewModeState(null)
+    setBrowserViewModeState('fullscreen')
     setCaptureFreeze(null)
   }, [scopeId])
 

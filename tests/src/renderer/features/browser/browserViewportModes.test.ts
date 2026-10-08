@@ -8,6 +8,7 @@ import {
   resolveBrowserViewModeViewport,
   resolveBrowserViewportMode,
   resolveDefaultBrowserViewportMode,
+  resolveNextBrowserViewportMode,
 } from '@/features/browser/chrome/browserViewportModes'
 import {
   BrowserViewportResolutionPresets,
@@ -25,9 +26,12 @@ import {
 } from '@/features/browser/workspace/browserViewportResize'
 
 void describe('browser viewport modes', () => {
-  void test('chooses a useful initial mode from the visible browser width', () => {
-    assert.equal(resolveDefaultBrowserViewportMode(767), 'mobile')
-    assert.equal(resolveDefaultBrowserViewportMode(768), 'desktop')
+  void test('defaults to fullscreen and cycles all three viewport modes', () => {
+    assert.equal(resolveDefaultBrowserViewportMode(), 'fullscreen')
+    assert.equal(resolveBrowserViewportMode(null), 'fullscreen')
+    assert.equal(resolveNextBrowserViewportMode('fullscreen'), 'desktop')
+    assert.equal(resolveNextBrowserViewportMode('desktop'), 'mobile')
+    assert.equal(resolveNextBrowserViewportMode('mobile'), 'fullscreen')
   })
 
   void test('maps PC and H5 modes to stable viewports with explicit device semantics', () => {

@@ -174,8 +174,7 @@ Desktop 的原生包只允许在对应平台的受控发布机上构建、签名
 5. catalog 签名使用同一个 Ed25519 身份。私钥只保存在各受控发布机的凭据存储中，
    不提交、不打印，也不通过命令行参数传递。
 6. 目标仓库必须保持 Public；发布器在任何写操作前都会再次验证。
-7. `package.json` 里的 Platform 与 UI 依赖必须换成已发布、可重现安装的版本，开发期的 `link:`
-   不能进发布；装好后确认应用包里带着 ScriptAct 隔离执行器的资源（`scripts/build/mainExternalEsmPlatformPackages.json`
+7. Platform 使用 `resources/runtime-snapshot.json` 固定的本机快照，先运行 `node scripts/publishing/platformSnapshot.mjs` 恢复归档，再冻结安装。发布门验证归档 SHA-256、SHA-512、包名、版本与锁文件；UI 使用固定发布版本。装好后确认应用包里带着 ScriptAct 隔离执行器的资源（`scripts/build/mainExternalEsmPlatformPackages.json`
    登记的包以原生 ESM 形式随包分发）。标准业务执行还需要当前平台的固定 Node 二进制依赖，解包到 `app.asar.unpacked`；发布门校验存在与执行权限，Electron 的 `RunAsNode` 保持关闭。
 
 同版本若已出现不同 SHA-256，默认立即失败。只有修复线上坏包且经过明确授权时才允许

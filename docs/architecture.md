@@ -19,7 +19,7 @@ tsconfig/     四个类型检查分区（node、node-tests、web、web-tests）
 resources/    打包资源
 ```
 
-Platform 与 UI 以本机链接的包消费：`@velaros-ai/{agent,core,kernel,model,script,velaros}` 来自 `../VelarOS-Platform`，`@velaros-ai/ui` 来自 `../VelarOS-UI`（仓根就是这个包）。代码只经包入口导入，不引兄弟仓源码（`check:sibling-sources`）。
+Platform 与 UI 默认消费固定本机依赖快照与 UI 发布版本：`@velaros-ai/{agent,core,kernel,model,script,velaros}` 由 `../VelarOS-Platform` 维护，`@velaros-ai/ui` 由 `../VelarOS-UI` 维护（仓根就是这个包）。联调可使用本机链接。代码只经包入口导入，不引兄弟仓源码（`check:sibling-sources`）。
 
 ## 主线：一次发送
 

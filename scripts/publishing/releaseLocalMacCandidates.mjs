@@ -6,8 +6,11 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
+import ts from 'typescript'
+
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { parseCatalogVerificationConfig } from './planReleaseBuilds.mjs'
+import { verifyPlatformSnapshot, verifyPlatformSnapshotLock } from './platformSnapshot.mjs'
 import { assertMacPackagingHost, stageMacReleaseCandidates } from './stageMacReleaseCandidates.mjs'
 
 const execFileAsync = promisify(execFile)
@@ -190,6 +193,13 @@ async function preflight({
     environment,
   })
   if (status) throw new Error('工作区不干净；请先明确提交当前版本')
+  const snapshot = await verifyPlatformSnapshot(repoRoot)
+  const lockfile = ts.parseConfigFileTextToJson(
+    'bun.lock',
+    await readFile(resolve(repoRoot, 'bun.lock'), 'utf8')
+  )
+  if (lockfile.error) throw new Error('bun.lock 无法解析')
+  verifyPlatformSnapshotLock(snapshot, lockfile.config)
 
   const branch = await execute('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], {
     environment,

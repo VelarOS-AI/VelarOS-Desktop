@@ -1,5 +1,5 @@
 import { type ReactElement, useEffect, useRef } from 'react'
-import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
+import { ArrowsOutIcon, DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
 import { useMemoizedFn } from 'ahooks'
 
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -9,10 +9,10 @@ import { useI18n } from '@/i18n/core/I18nContext'
 import type { BrowserPageStageController } from '../hooks/useBrowserPageStage'
 
 import {
-  resolveBrowserViewModeForViewport,
   resolveBrowserViewModeViewport,
   resolveBrowserViewportMode,
   resolveDefaultBrowserViewportMode,
+  resolveNextBrowserViewportMode,
 } from './browserViewportModes'
 
 import styles from '@/styles/features/browser/BrowserWorkspaceStage.module.css'
@@ -30,11 +30,13 @@ export function BrowserViewportModeButton({
   const didResolveDefaultRef = useRef(false)
   const currentMode =
     controller.browserViewMode ?? resolveBrowserViewportMode(controller.pageState.viewport)
-  const nextMode = currentMode === 'desktop' ? 'mobile' : 'desktop'
+  const nextMode = resolveNextBrowserViewportMode(currentMode)
   const title =
-    nextMode === 'desktop'
-      ? t('browser.switchToDesktopViewport')
-      : t('browser.switchToMobileViewport')
+    nextMode === 'fullscreen'
+      ? t('browser.switchToFullscreenViewport')
+      : nextMode === 'desktop'
+        ? t('browser.switchToDesktopViewport')
+        : t('browser.switchToMobileViewport')
 
   useEffect(() => {
     didResolveDefaultRef.current = false
@@ -42,7 +44,16 @@ export function BrowserViewportModeButton({
 
   const requestBrowserViewMode = useMemoizedFn(
     (mode: ReturnType<typeof resolveBrowserViewportMode>, targetController = controller): void => {
-      const viewport = resolveBrowserViewModeViewport(mode)
+      const bounds = targetController.viewportRef.current?.getBoundingClientRect()
+      const viewport =
+        mode === 'fullscreen'
+          ? {
+              width: Math.round(bounds?.width ?? 0),
+              height: Math.round(bounds?.height ?? 0),
+              mobile: false,
+            }
+          : resolveBrowserViewModeViewport(mode)
+      if (viewport.width <= 0 || viewport.height <= 0) return
       void targetController.setBrowserViewMode(mode, viewport)
     }
   )
@@ -52,12 +63,7 @@ export function BrowserViewportModeButton({
     if (!controller.browserContext || !controller.pageState.url || availableWidth <= 0) return
 
     didResolveDefaultRef.current = true
-    const currentViewport = controller.pageState.viewport
-    const restoredMode = currentViewport ? resolveBrowserViewModeForViewport(currentViewport) : null
-    if (currentViewport && !restoredMode) return
-
-    const mode = restoredMode ?? resolveDefaultBrowserViewportMode(availableWidth)
-    requestBrowserViewMode(mode)
+    requestBrowserViewMode(resolveDefaultBrowserViewportMode())
   }, [availableWidth, controller, requestBrowserViewMode])
 
   return (
@@ -73,7 +79,9 @@ export function BrowserViewportModeButton({
       aria-pressed={!!controller.browserViewMode}
       onClick={() => requestBrowserViewMode(nextMode)}
     >
-      {currentMode === 'desktop' ? (
+      {currentMode === 'fullscreen' ? (
+        <ArrowsOutIcon className={styles.chromeIcon} />
+      ) : currentMode === 'desktop' ? (
         <DesktopIcon className={styles.chromeIcon} />
       ) : (
         <DeviceMobileIcon className={styles.chromeIcon} />

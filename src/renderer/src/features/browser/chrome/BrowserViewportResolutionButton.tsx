@@ -62,7 +62,10 @@ export function BrowserViewportResolutionButton({
 
   const handleCustomSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
-    applyViewport({ width: +widthDraft, height: +heightDraft }, currentMode)
+    applyViewport(
+      { width: +widthDraft, height: +heightDraft },
+      currentMode === 'mobile' ? 'mobile' : 'desktop'
+    )
   }
 
   return (

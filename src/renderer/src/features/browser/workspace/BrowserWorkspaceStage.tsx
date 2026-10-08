@@ -148,8 +148,8 @@ export function BrowserWorkspaceStage({
   const presentedViewport = draftViewport ?? viewport
   const viewportPresentation = computeBrowserViewportPresentation(
     viewportSize,
-    presentedViewport,
-    fitViewportWidth
+    browserViewMode === 'fullscreen' ? null : presentedViewport,
+    browserViewMode === 'fullscreen' ? false : fitViewportWidth
   )
   const {
     displayScale,
