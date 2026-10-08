@@ -10,6 +10,7 @@ const HostModules = new Set([
   ...builtinModules.map((name) => `node:${name}`),
 ])
 const SourceOnly = /(?:\.map|\.d\.[cm]?ts|\.tsx?|\.mts|\.cts|\.tsbuildinfo|\.pyc|\.pyo)$/iu
+const DevelopmentOnly = /(?:^|\/)(?:test|tests|spec|fixtures)(?:\/|$)|\.(?:test|spec)\.[cm]?js$/iu
 const CodeFile = /\.[cm]?js$/iu
 
 /** ScriptAct 模版里的 `velaros` / `velaros:*` 由脚本运行时注入，不是 Node 依赖，不在 asar 里。 */
@@ -117,6 +118,7 @@ function packageFiles(record) {
       )
         continue
       const relative = posix.join(prefix, entry.name)
+      if (DevelopmentOnly.test(relative)) continue
       if (entry.isDirectory()) walk(join(directory, entry.name), relative)
       else if (entry.isFile() && !SourceOnly.test(relative)) result.add(relative)
     }
@@ -136,6 +138,7 @@ function packageFiles(record) {
     if (statSync(path).isDirectory()) walk(path, item)
     else if (
       !SourceOnly.test(item) &&
+      !DevelopmentOnly.test(item) &&
       !/^(?:README|CHANGELOG|LICENSE|NOTICE)(?:\.[^/]+)?$/iu.test(item)
     )
       result.add(item)

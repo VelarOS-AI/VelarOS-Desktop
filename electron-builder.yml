@@ -62,6 +62,8 @@ files:
   - '!**/*.mts'
   - '!**/*.cts'
   - '!**/*.tsbuildinfo'
+  - '!node_modules/@velaros-ai/**/{test,tests,spec,fixtures}/**/*'
+  - '!node_modules/@velaros-ai/**/*.{test,spec}.{js,mjs,cjs}'
   # 原生 ESM 平台包、其依赖及包内资源由生产依赖图交付；afterPack 校验实际 import 与资源闭包。
   # 当前发布目标只保留各自平台的 better-sqlite3 预编译文件；打包包装器在依赖扫描期间隔离其它平台。
   - '!node_modules/better-sqlite3/deps/**'
