@@ -3,6 +3,38 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.0",
+      "releasedAt": "2026-10-08",
+      "title": {
+        "zh": "统一 Agent 执行体验，完善会话与工作区",
+        "en": "A consistent Agent experience across conversations and workspaces"
+      },
+      "added": {
+        "zh": [
+          "通过 Skill 为当前会话组合标准开发工具与宿主能力，项目和浏览器任务使用统一的执行环境。",
+          "完成任务前核对当前需求、交付产物和验证结果，保留执行记录与用量依据。",
+          "问题反馈会话可以收集经过脱敏的应用诊断，并在确认后提交。"
+        ],
+        "en": [
+          "Compose development tools and host capabilities through Skills, with a consistent runtime for project and browser tasks.",
+          "Review current requirements, artifacts and validation before completing tasks, while preserving execution and usage records.",
+          "Feedback conversations can collect sanitized application diagnostics and submit them after confirmation."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "按模型实际容量计算上下文预算，未知容量随服务商反馈校准；执行过程中持续显示最近用量。",
+          "完善消息、执行卡片、文件变更预览和会话恢复，减少重复状态与无效提示。",
+          "整理应用结构与样式，改善启动配置校验和故障提示。"
+        ],
+        "en": [
+          "Use model-specific context capacity, calibrate unknown limits from provider feedback, and retain the latest usage while running.",
+          "Refine messages, execution cards, file change previews and conversation recovery to reduce duplicate state and misleading notices.",
+          "Consolidate application structure and styles, with clearer startup validation and failure reporting."
+        ]
+      }
+    },
+    {
       "version": "0.1.76",
       "releasedAt": "2026-09-14",
       "title": {
