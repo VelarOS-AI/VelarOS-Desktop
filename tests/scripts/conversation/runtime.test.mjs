@@ -18,6 +18,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
+import { Script } from 'node:vm'
 
 import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
 import { nodeRuntimePackages } from '@velaros-ai/script'
@@ -234,6 +235,125 @@ test(
     assert.equal(usage?.usableContextWindow, 128000 - 12000 - 4096)
     assert.equal(usage?.reservedOutputTokens, 12000 + 4096)
     assert.equal(usage?.percent, (1000 / (128000 - 12000 - 4096)) * 100)
+  }
+)
+
+test(
+  'native JSON, Node execution and widget projection preserve blobs while nested templates consume escapes',
+  { timeout: 20000 },
+  async (t) => {
+    const html = await readFile(join(import.meta.dirname, 'fixtures/nested-form.html'), 'utf8')
+    const innerScript = String.raw`<script>window.lines = ['a', 'b'].join('\n');</script>`
+    const doubledPattern = String.raw`<input pattern="[0-9\\-+]{6,24}">`
+    const save = "import {writeFile} from 'node:fs/promises';"
+    const programs = [
+      `${save}const html = \`${
+        innerScript
+      }\`;await writeFile("nested.html", html);export default {saved:true}`,
+      `${save}const html = String.raw\`${
+        doubledPattern
+      }\`;await writeFile("raw.html", html);export default {saved:true}`,
+      save +
+        String.raw`import {blobs} from 'velaros:program';import {show} from 'velaros:widget';import {Script} from 'node:vm';
+      const html = blobs.form;
+      for (const match of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) new Script(match[1]);
+      for (const match of html.matchAll(/pattern="([^"]+)"/g)) new RegExp(match[1], 'v');
+      await writeFile('form.html', html);await show({title:'Nested form regression',code:html});
+      export default {validated:true,characters:html.length};`,
+    ]
+    let businessCalls = 0
+    const receivedPrograms = []
+    const server = createServer(async (req, res) => {
+      const parts = []
+      for await (const part of req) parts.push(part)
+      const body = JSON.parse(Buffer.concat(parts).toString())
+      let delta = completionDelta(body, '已检查生成结果')
+      if (!httpReviewMaterial(body) && businessCalls < programs.length) {
+        const index = businessCalls++
+        assert(body.tools.some((tool) => tool.function.name === 'blobs'))
+        assert(body.tools.some((tool) => tool.function.name === 'exec'))
+        const call = (name, args) => ({
+          index: name === 'blobs' ? 0 : index === 2 ? 1 : 0,
+          id: `${name}-${index}`,
+          type: 'function',
+          function: { name, arguments: JSON.stringify(args) },
+        })
+        const exec = call('exec', { code: programs[index] })
+        receivedPrograms.push(JSON.parse(exec.function.arguments).code)
+        delta = {
+          role: 'assistant',
+          tool_calls: index === 2 ? [call('blobs', { name: 'form', text: html }), exec] : [exec],
+        }
+      }
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      const base = {
+        id: 'escaping-test',
+        object: 'chat.completion.chunk',
+        created: 1,
+        model: 'deepseek-chat',
+      }
+      res.write(
+        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`
+      )
+      res.write(
+        `data: ${JSON.stringify({ ...base, choices: [{ index: 0, delta: {}, finish_reason: delta.tool_calls ? 'tool_calls' : 'stop' }], usage: { prompt_tokens: 1000, completion_tokens: 100, total_tokens: 1100 } })}\n\n`
+      )
+      res.end('data: [DONE]\n\n')
+    })
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    t.after(() => new Promise((resolve) => server.close(resolve)))
+    const { createModelRuntimeComposition } = await import('@velaros-ai/model')
+    const composition = createModelRuntimeComposition({
+      environment: {},
+      providerScripts: { configPaths: [] },
+    })
+    const provider = composition.modelAdapterRegistry.createLanguageModelFactory({
+      provider: 'deepseek',
+      apiKey: 'test-key',
+      baseURL: `http://127.0.0.1:${server.address().port}/v1`,
+    })
+    const configuration = createConversationConfiguration({
+      read: () => ({
+        chat: { provider: 'deepseek', model: 'deepseek-chat' },
+        system: { advancedRuntime: { permissionConfirmationMode: 'standard-open' } },
+      }),
+      selectModel: (chat) => chat,
+      modelResolver: {
+        resolve: async () => ({
+          providerId: 'deepseek',
+          model: 'deepseek-chat',
+          contextWindow: 128000,
+          provider,
+        }),
+      },
+    })
+    const f = await fixture(t, async function* () {}, {
+      configure: (request, signal) => configuration.configure(request, signal),
+    })
+    const run = f.runtime
+      .resolve('session')
+      .submit({}, request(f.workspace, '验证嵌套脚本和原文绑定'))
+    await run.accepted
+    await run.completed
+    assert.deepEqual(
+      receivedPrograms,
+      programs,
+      'JSON transport preserves each supplied source exactly'
+    )
+    const nested = await readFile(join(f.workspace, 'nested.html'), 'utf8')
+    assert.equal(
+      nested,
+      innerScript.replaceAll(String.raw`\n`, '\n'),
+      'the outer JavaScript template consumes the inner newline escape'
+    )
+    assert.throws(() => new Script(nested.match(/<script>([\s\S]*?)<\/script>/)[1]), SyntaxError)
+    const raw = await readFile(join(f.workspace, 'raw.html'), 'utf8')
+    assert.equal(raw, doubledPattern, 'String.raw preserves excess escaping too')
+    assert.throws(() => new RegExp(raw.match(/pattern="([^"]+)"/)[1], 'v'), SyntaxError)
+    assert.equal(await readFile(join(f.workspace, 'form.html'), 'utf8'), html)
+    const widget = f.events.find((event) => event.kind === 'conversation-widget')
+    assert.equal(widget?.payload.code, html, JSON.stringify(f.events.slice(-8)))
+    assert.equal(f.events.at(-1).payload.kind, 'done')
   }
 )
 

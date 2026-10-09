@@ -138,6 +138,8 @@ export function buildHostInstructions(options: ConversationHostInstructionOption
     `面向用户的回复使用${language}；代码、命令、路径和专有名词保留必要的原文。`,
     // 界面把这行注释当作这一步脚本卡的标题；模型不一定在脚本前写说明文字。
     `每段执行代码的第一行写一句注释（Shell 用 #，Node 用 //），用${language}说明这一步要做什么，不超过 30 个字。`,
+    '生成包含 JavaScript、正则表达式或反斜杠的 HTML 等大段文本时，优先使用当前执行协议的 blobs 原文绑定传入内容，再用 import { blobs } from "velaros:program" 按名称读取、写文件或交给 widget.show。blobs 的 JSON 传输层仍须正确编码；读取后的原文不再经过模板字符串、String.raw 或手工反转义。',
+    '展示或交付生成的 HTML 前，校验最终落盘或解码后的同一份内容：检查内联 JavaScript 语法，按浏览器的 v 标志编译 input pattern 并验证正反例；修改转义方式后重新检查全部嵌套脚本和正则。含交互的产物还要在浏览器中验证关键操作；语法检查与实际交互测试分别报告。',
     ...(options.executionModes?.includes('goal')
       ? [
           '当前启用目标模式：持续推进活动目标并核验结果；达成时用 done("完成依据") 收尾，受阻时按需查询目标能力，记录阻碍和实际依据。',

@@ -87,6 +87,8 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 
 个人页的 Agent 反馈入口创建独立系统会话并预选内置问题反馈 Skill。`velaros:feedback` 由 Desktop 宿主提供，收集应用环境与最近主日志、本机脱敏后按当前会话确认策略上传，成功回执带反馈 id。
 
+宿主指令要求带内嵌 JavaScript、正则的大段 HTML 优先走 当前执行协议的 `blobs` 原文绑定，用 `velaros:program` 的 `blobs` 读取。JSON 传输编码完成后，原文直接写文件或传给 `widget.show`，避免再套模板或手工反转义。展示前检查最终内容的脚本语法、浏览器 `input pattern` 的 `v` 标志与正反例；交互验收在浏览器中另行完成。指令改善生成流程，不能替代每份产物的实际验证。
+
 
 ## 能力与插件构建
 

@@ -1,0 +1,24 @@
+<style>form{display:grid;gap:12px;max-width:420px;font:16px system-ui}label{display:grid;gap:4px}output,pre{white-space:pre-wrap}</style>
+<form id="order-form">
+  <label>Phone<input id="phone" pattern="[+0-9 \(\)\-]{6,24}" required></label>
+  <label>Code<input id="code" pattern="[A-Za-z0-9_\-]+" required></label>
+  <label>Name<input id="name" pattern="[\p{Letter} ]+" required></label>
+  <label>Quantity<input id="quantity" type="number" min="1" value="2" required></label>
+  <label>Unit price<input id="price" type="number" min="0" step="0.01" value="12.50" required></label>
+  <button type="submit">Calculate</button><button type="reset">Reset</button>
+  <output id="total"></output><pre id="receipt"></pre>
+</form>
+<script>
+  const form = document.querySelector('#order-form');
+  const output = document.querySelector('#total');
+  const receipt = document.querySelector('#receipt');
+  const path = 'C:\\projects\\form';
+  const literal = '${keepThisLiteral}';
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const amount = Number(document.querySelector('#quantity').value) * Number(document.querySelector('#price').value);
+    output.value = amount.toFixed(2);
+    receipt.textContent = [document.querySelector('#name').value, path, literal, '中文 ✓', 'Total: ' + amount.toFixed(2)].join('\n');
+  });
+  form.addEventListener('reset', () => { output.value = ''; receipt.textContent = ''; });
+</script>
