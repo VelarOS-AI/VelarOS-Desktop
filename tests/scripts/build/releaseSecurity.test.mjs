@@ -1,6 +1,6 @@
 // 用途：锁定正式构建门禁会拒绝源码、source map 文件和内嵌 sourceMappingURL。
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +10,7 @@ import { assertExternalEsmArchive } from '../../../scripts/build/externalEsmArch
 import {
   assertMacWebAuthnProvisioningProfile,
   assertNoPlatformRequire,
+  assertPackagedTerminalBackend,
   assertPackagedTypeScriptStandardLibrary,
   assertSafeArchiveEntries,
   assertSafeFileTree,
@@ -168,7 +169,7 @@ test('maps TypeScript standard libraries into their native ASAR package path', a
   }
   assert.deepEqual(config.extraResources, [
     { from: 'resources/skills', to: 'skills' },
-    { from: 'build/cache/node-runtime', to: 'node-runtime' },
+    { from: 'build/cache', to: '.', filter: ['node-runtime/**/*'] },
   ])
 })
 
@@ -462,7 +463,7 @@ test('packages native ESM imports, transitive platform dependencies, tokenizer a
   const f = await esmArchiveFixture()
   assert.equal(f.check(), 2)
   const config = await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
-  assert.doesNotMatch(config, /!node_modules\/@velaros-ai\/\*\*/u)
+  assert.doesNotMatch(config, /['"]!node_modules\/@velaros-ai\/\*\*['"]/u)
   assert.doesNotMatch(config, /!node_modules\/gpt-tokenizer\/\*\*/u)
 })
 
@@ -537,3 +538,52 @@ test('rejects two installed dependency versions collapsed into one archive packa
   )
   assert.throws(f.check, /身份不匹配/u)
 })
+
+for (const platform of ['linux', 'win32']) {
+  test(`requires the complete ${platform} terminal backend without a macOS helper`, async () => {
+    const prefix = `node_modules/@lydell/node-pty-${platform}-x64/prebuilds/${platform}-x64`
+    const files =
+      platform === 'win32'
+        ? ['conpty.node', 'conpty_console_list.node', 'conpty/conpty.dll', 'conpty/OpenConsole.exe']
+        : ['pty.node']
+    const root = await fixture(
+      Object.fromEntries(files.map((name) => [`${prefix}/${name}`, 'native']))
+    )
+    const entries = files
+      .filter((name) => name.endsWith('.node'))
+      .map((name) => `/${prefix}/${name}`)
+    const options = { platform, arch: 'x64' }
+    await assert.doesNotReject(assertPackagedTerminalBackend(entries, root, options))
+    await assert.rejects(
+      assertPackagedTerminalBackend(entries, root, { platform, arch: 'arm64' }),
+      /当前平台/u
+    )
+    for (const name of files) {
+      const file = join(root, prefix, name)
+      await rm(file)
+      await assert.rejects(assertPackagedTerminalBackend(entries, root, options), /没有解包/u)
+      await writeFile(file, 'native')
+    }
+  })
+}
+
+test(
+  'macOS terminal requires its executable spawn helper',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const prefix = 'node_modules/@lydell/node-pty-darwin-arm64/prebuilds/darwin-arm64'
+    const root = await fixture({ [`${prefix}/pty.node`]: 'native' })
+    const entries = [`/${prefix}/pty.node`]
+    const options = { platform: 'darwin', arch: 'arm64' }
+    await assert.rejects(
+      assertPackagedTerminalBackend(entries, root, options),
+      /缺少解包的 spawn-helper/u
+    )
+    const helper = join(root, prefix, 'spawn-helper')
+    await writeFile(helper, 'native')
+    await chmod(helper, 0o644)
+    await assert.rejects(assertPackagedTerminalBackend(entries, root, options), /不可执行/u)
+    await chmod(helper, 0o755)
+    await assert.doesNotReject(assertPackagedTerminalBackend(entries, root, options))
+  }
+)

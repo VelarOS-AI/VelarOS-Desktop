@@ -414,24 +414,43 @@ function assertLeanArchive(entries) {
 
 /**
  * 交互式命令的终端后端（@lydell/node-pty）：当前平台那一份 pty.node 必须在，而且以真文件解包（原生模块不能从
- * asar 里 dlopen）；macOS、Linux 上它还要 exec 同目录的 spawn-helper，也得解包出来并且可执行。
+ * asar 里 dlopen）。macOS 另外需要 spawn-helper，Windows 使用 ConPTY 原生模块和辅助进程。
  */
-async function assertPackagedTerminalBackend(entries, unpackedRoot) {
-  const target = `${process.platform}-${process.arch}`
+async function assertPackagedTerminalBackend(
+  entries,
+  unpackedRoot,
+  { platform = process.platform, arch = process.arch } = {}
+) {
+  const target = `${platform}-${arch}`
   const prebuild = `/node_modules/@lydell/node-pty-${target}/prebuilds/${target}`
-  const natives = entries.filter((entry) =>
-    /^\/node_modules\/@lydell\/node-pty-[^/]+\/prebuilds\/[^/]+\/pty\.node$/u.test(entry)
-  )
-  if (natives.length !== 1 || natives[0] !== `${prebuild}/pty.node`) {
+  const binaryNames =
+    platform === 'win32' ? ['conpty.node', 'conpty_console_list.node'] : ['pty.node']
+  const expectedNatives = binaryNames.map((name) => `${prebuild}/${name}`).sort()
+  const natives = entries
+    .filter((entry) =>
+      /^\/node_modules\/@lydell\/node-pty-[^/]+\/prebuilds\/[^/]+\/[^/]+\.node$/u.test(entry)
+    )
+    .sort()
+  if (
+    natives.length !== expectedNatives.length ||
+    natives.some((entry, index) => entry !== expectedNatives[index])
+  ) {
     throw new Error(`app.asar 必须只包含当前平台的终端后端：${natives.join(', ')}`)
   }
-  if (!(await pathExists(`${unpackedRoot}${prebuild}/pty.node`))) {
-    throw new Error(`终端后端没有解包：${prebuild}/pty.node`)
+  const requiredFiles =
+    platform === 'win32'
+      ? [...binaryNames, 'conpty/conpty.dll', 'conpty/OpenConsole.exe']
+      : binaryNames
+  for (const name of requiredFiles) {
+    const binary = `${unpackedRoot}${prebuild}/${name}`
+    if (!(await stat(binary).catch(() => null))?.isFile()) {
+      throw new Error(`终端后端没有解包：${prebuild}/${name}`)
+    }
   }
-  if (process.platform === 'win32') return
+  if (platform !== 'darwin') return
   const helper = `${unpackedRoot}${prebuild}/spawn-helper`
   const helperStats = await stat(helper).catch(() => null)
-  if (!helperStats) throw new Error(`终端后端缺少解包的 spawn-helper：${helper}`)
+  if (!helperStats?.isFile()) throw new Error(`终端后端缺少解包的 spawn-helper：${helper}`)
   if ((helperStats.mode & 0o111) === 0)
     throw new Error(`终端后端的 spawn-helper 不可执行：${helper}`)
 }
@@ -612,6 +631,7 @@ export {
   describeAsarEntry,
   assertMacWebAuthnProvisioningProfile,
   assertNoPlatformRequire,
+  assertPackagedTerminalBackend,
   assertPackagedTypeScriptStandardLibrary,
   assertSafeArchiveEntries,
   assertSafeFileTree,

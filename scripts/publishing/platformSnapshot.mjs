@@ -67,7 +67,10 @@ async function verifyArchive(file, entry) {
   )
     throw new Error(`Platform snapshot integrity mismatch: ${entry.name}`)
   const manifest = JSON.parse(
-    execFileSync('tar', ['-xOf', file, 'package/package.json'], { encoding: 'utf8' })
+    execFileSync('tar', ['-xOf', path.basename(file), 'package/package.json'], {
+      cwd: path.dirname(file),
+      encoding: 'utf8',
+    })
   )
   if (manifest.name !== entry.name || manifest.version !== entry.version) {
     throw new Error(`Platform snapshot package identity mismatch: ${entry.name}`)
