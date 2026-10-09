@@ -32,7 +32,7 @@ const SOFTWARE_INSTALLER_EXTENSIONS = new Map([
   ['.dmg', { platform: 'darwin', artifactRole: 'installer', format: 'dmg' }],
   ['.exe', { platform: 'win32', artifactRole: 'installer', format: 'exe' }],
   ['.AppImage', { platform: 'linux', artifactRole: 'installer', format: 'appimage' }],
-  ['.zip', { platform: 'darwin', artifactRole: 'update-package', format: 'zip' }],
+  ['.zip', { platform: null, artifactRole: 'update-package', format: 'zip' }],
   ['.yml', { platform: null, artifactRole: 'update-metadata', format: 'yml' }],
   ['.blockmap', { platform: null, artifactRole: 'update-metadata', format: 'blockmap' }],
 ])
@@ -219,7 +219,11 @@ function inferInstallerPlatform(filePath, installersDirectory) {
   let platform = rule.platform
   if (!platform) {
     const fileName = basename(filePath).toLowerCase()
-    if (fileName.endsWith('.dmg.blockmap') || fileName.includes('mac') || fileName.includes('.zip'))
+    if (
+      fileName.endsWith('.dmg.blockmap') ||
+      fileName.includes('mac') ||
+      (fileName.includes('.zip') && !fileName.includes('-win-'))
+    )
       platform = 'darwin'
     else if (fileName.includes('linux')) platform = 'linux'
     else platform = 'win32'

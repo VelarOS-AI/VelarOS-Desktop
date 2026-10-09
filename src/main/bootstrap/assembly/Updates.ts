@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 import { app } from 'electron'
 import electronUpdater from 'electron-updater'
 
@@ -8,6 +10,8 @@ import type {
 import { DesktopUpdateService } from '../../application/services/DesktopUpdateService'
 import EmbeddedDesktopUpdateChannel from '../../domain/rules/UpdatesEmbeddedUpdateChannel'
 import { resolveDesktopUpdateChannel } from '../../domain/rules/UpdatesRules'
+import { WindowsArchiveUpdater } from '../../infrastructure/native/WindowsArchiveUpdater'
+import { resolveStandardNodeExecutable } from '../../infrastructure/StandardNodeRuntime'
 
 /** 构建写入安装包的固定通道；开发构建为 stable。 */
 const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(EmbeddedDesktopUpdateChannel)
@@ -16,7 +20,16 @@ const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(EmbeddedDeskto
 export function assembleUpdates(releases: SoftwareReleaseSource): DesktopUpdateServiceApi {
   return new DesktopUpdateService({
     releases,
-    updater: electronUpdater.autoUpdater,
+    updater:
+      process.platform === 'win32'
+        ? new WindowsArchiveUpdater({
+            appId: 'com.velaros.desktop',
+            executable: process.execPath,
+            nodeExecutable: resolveStandardNodeExecutable(),
+            workerFile: join(process.resourcesPath, 'windows-update.cjs'),
+            userDataDirectory: app.getPath('userData'),
+          })
+        : electronUpdater.autoUpdater,
     channel: InstalledDesktopUpdateChannel,
     currentVersion: app.getVersion(),
     isPackaged: app.isPackaged,

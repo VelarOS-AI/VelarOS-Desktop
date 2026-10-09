@@ -20,6 +20,10 @@ import type {
 } from '../../../../src/main/domain/types/UpdatesTypes'
 
 class FakeUpdater extends EventEmitter {
+  public constructor(private readonly platform: 'darwin' | 'win32' = 'darwin') {
+    super()
+  }
+
   public autoDownload = true
   public autoInstallOnAppQuit = false
   public autoRunAppAfterInstall = false
@@ -36,7 +40,8 @@ class FakeUpdater extends EventEmitter {
   }
 
   public async checkForUpdates(): Promise<UpdateCheckResult> {
-    const response = await fetch(`${this.feedUrl}latest-mac.yml`)
+    const metadataName = this.platform === 'win32' ? 'latest.yml' : 'latest-mac.yml'
+    const response = await fetch(`${this.feedUrl}${metadataName}`)
     assert.equal(response.status, 200)
     this.metadata = await response.text()
     const updateInfo = this.updateInfo()
@@ -51,7 +56,7 @@ class FakeUpdater extends EventEmitter {
 
   public async downloadUpdate(): Promise<string[]> {
     this.downloadCalls += 1
-    const response = await fetch(`${this.feedUrl}VelarOS-0.1.9-arm64-mac.zip`)
+    const response = await fetch(`${this.feedUrl}${this.updateInfo().path}`)
     assert.equal(response.status, 200)
     const body = Buffer.from(await response.arrayBuffer())
     this.emit('download-progress', {
@@ -70,16 +75,18 @@ class FakeUpdater extends EventEmitter {
   }
 
   private updateInfo(): UpdateInfo {
+    const packageName =
+      this.platform === 'win32' ? 'VelarOS-0.1.9-win-x64.zip' : 'VelarOS-0.1.9-arm64-mac.zip'
     return {
       version: '0.1.9',
       files: [
         {
-          url: 'VelarOS-0.1.9-arm64-mac.zip',
+          url: packageName,
           sha512: 'test',
           size: 7,
         },
       ],
-      path: 'VelarOS-0.1.9-arm64-mac.zip',
+      path: packageName,
       sha512: 'test',
       releaseDate: '2026-07-15T00:00:00.000Z',
     }
@@ -97,7 +104,8 @@ function deferred<T>() {
 function artifact(
   input: Pick<CurrentSoftwareReleaseArtifact, 'artifactRole' | 'fileName' | 'format'>,
   body: Uint8Array,
-  channel = 'stable'
+  channel = 'stable',
+  platform: 'darwin' | 'win32' = 'darwin'
 ): CurrentSoftwareReleaseArtifact {
   return {
     id: input.fileName,
@@ -106,12 +114,13 @@ function artifact(
     format: input.format,
     version: '0.1.9',
     channel,
-    platform: 'darwin',
-    arch: 'arm64',
+    platform,
+    arch: platform === 'win32' ? 'x64' : 'arm64',
     fileName: input.fileName,
     sha256: createHash('sha256').update(body).digest('hex'),
     sizeBytes: body.byteLength,
-    signatureStatus: input.format === 'zip' ? 'notarized' : 'verified',
+    signatureStatus:
+      platform === 'win32' ? 'unsigned' : input.format === 'zip' ? 'notarized' : 'verified',
     attestationVerified: true,
     isCurrent: true,
     downloadPath: `/v1/releases/download/${encodeURIComponent(input.fileName)}`,
@@ -124,6 +133,7 @@ function createReleaseSource(
     unattested?: boolean
     channel?: 'stable' | 'canary'
     updatePolicy?: 'optional' | 'required'
+    platform?: 'darwin' | 'win32'
   } = {}
 ): {
   readonly source: SoftwareReleaseSource
@@ -131,32 +141,41 @@ function createReleaseSource(
   readonly requestedChannels: string[]
 } {
   const channel = options.channel ?? 'stable'
+  const platform = options.platform ?? 'darwin'
+  const packageName =
+    platform === 'win32' ? 'VelarOS-0.1.9-win-x64.zip' : 'VelarOS-0.1.9-arm64-mac.zip'
   const metadata = Buffer.from(
     [
       'version: 0.1.9',
       'files:',
-      '  - url: VelarOS-0.1.9-arm64-mac.zip',
+      `  - url: ${packageName}`,
       '    sha512: test',
       '    size: 7',
-      'path: VelarOS-0.1.9-arm64-mac.zip',
+      `path: ${packageName}`,
       'sha512: test',
       '',
     ].join('\n')
   )
   const updatePackage = Buffer.from('package')
   const metadataArtifact = artifact(
-    { artifactRole: 'update-metadata', fileName: 'latest-mac-0.1.9.yml', format: 'yml' },
+    {
+      artifactRole: 'update-metadata',
+      fileName: platform === 'win32' ? 'latest-0.1.9.yml' : 'latest-mac-0.1.9.yml',
+      format: 'yml',
+    },
     metadata,
-    channel
+    channel,
+    platform
   )
   const packageArtifact = artifact(
     {
       artifactRole: 'update-package',
-      fileName: 'VelarOS-0.1.9-arm64-mac.zip',
+      fileName: packageName,
       format: 'zip',
     },
     updatePackage,
-    channel
+    channel,
+    platform
   )
   const artifacts = [
     options.unsignedMetadata
@@ -193,6 +212,58 @@ function createReleaseSource(
 }
 
 void describe('DesktopUpdateService', () => {
+  for (const updatePolicy of ['optional', 'required'] as const) {
+    void test(`Windows checks and downloads an attested unsigned ZIP (${updatePolicy})`, async () => {
+      const { source } = createReleaseSource({ platform: 'win32', updatePolicy })
+      const updater = new FakeUpdater('win32')
+      const service = new DesktopUpdateService({
+        releases: source,
+        updater: updater as unknown as AppUpdater,
+        channel: 'stable',
+        currentVersion: '0.1.7',
+        isPackaged: true,
+        platform: 'win32',
+        arch: 'x64',
+      })
+      try {
+        await service.checkForUpdates()
+        if (updatePolicy === 'optional') await service.downloadUpdate()
+        else
+          await new Promise<void>((resolve) => {
+            if (service.getState().phase === 'downloaded') resolve()
+            else
+              service.subscribe((state) => {
+                if (state.phase === 'downloaded') resolve()
+              })
+          })
+        assert.equal(service.getState().phase, 'downloaded')
+        assert.equal(updater.downloadCalls, 1)
+      } finally {
+        await service.dispose()
+      }
+    })
+  }
+  void test('rejects unattested Windows archives before contacting the updater', async () => {
+    const { source } = createReleaseSource({ platform: 'win32', unattested: true })
+    const updater = new FakeUpdater('win32')
+    const service = new DesktopUpdateService({
+      releases: source,
+      updater: updater as unknown as AppUpdater,
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'win32',
+      arch: 'x64',
+    })
+    try {
+      await assert.rejects(service.checkForUpdates(), /完整性/u)
+      assert.equal(service.getState().phase, 'error')
+      assert.equal(updater.feedUrl, '')
+    } finally {
+      await service.dispose()
+    }
+  })
+
   void test('shares admitted checks and downloads when state listeners reenter', async () => {
     const { source, requestedChannels } = createReleaseSource()
     const updater = new FakeUpdater()

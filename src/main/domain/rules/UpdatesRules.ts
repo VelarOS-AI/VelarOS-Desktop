@@ -45,6 +45,15 @@ export function validateReleaseCatalog(
   const fileNames = new Set<string>()
   const versions = new Set<string>()
   for (const artifact of releases.catalog.artifacts) {
+    // Windows 当前通过 Cloud 的发布签名与文件摘要验证来源，EXE 没有 Authenticode 签名。
+    // 更新描述与 blockmap 同样由发布目录覆盖，不应要求它们具有操作系统代码签名。
+    const authorizedUnsignedWindowsArtifact =
+      target.platform === 'win32' &&
+      target.arch === 'x64' &&
+      ((artifact.artifactRole === 'installer' && artifact.format === 'exe') ||
+        (artifact.artifactRole === 'update-package' && artifact.format === 'zip') ||
+        (artifact.artifactRole === 'update-metadata' &&
+          (artifact.format === 'yml' || artifact.format === 'blockmap')))
     if (
       artifact.channel !== target.channel ||
       artifact.platform !== target.platform ||
@@ -52,7 +61,11 @@ export function validateReleaseCatalog(
       !artifact.isCurrent ||
       artifact.softwareProduct !== 'desktop' ||
       (target.channel === 'stable' &&
-        (!artifact.attestationVerified || artifact.signatureStatus === 'unsigned')) ||
+        (!artifact.attestationVerified ||
+          (artifact.signatureStatus !== 'signed' &&
+            artifact.signatureStatus !== 'notarized' &&
+            artifact.signatureStatus !== 'verified' &&
+            !(artifact.signatureStatus === 'unsigned' && authorizedUnsignedWindowsArtifact)))) ||
       !/^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/u.test(artifact.fileName) ||
       !/^[a-f0-9]{64}$/u.test(artifact.sha256) ||
       !Number.isSafeInteger(artifact.sizeBytes) ||
@@ -71,7 +84,11 @@ export function validateReleaseCatalog(
     (artifact) => artifact.artifactRole === 'update-metadata' && artifact.format === 'yml'
   )
   const hasPackage = releases.catalog.artifacts.some(
-    (artifact) => artifact.format.toLowerCase() === expected.packageFormat
+    (artifact) =>
+      artifact.format.toLowerCase() === expected.packageFormat ||
+      (target.platform === 'win32' &&
+        artifact.artifactRole === 'update-package' &&
+        artifact.format === 'zip')
   )
   if (metadata.length !== 1 || !hasPackage) {
     throw new AppError('SECURITY', 'Desktop 更新目录缺少当前平台的更新元数据或安装包。')

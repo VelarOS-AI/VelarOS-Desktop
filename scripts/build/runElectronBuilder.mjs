@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // 用途：打包期间只暴露当前平台的 better-sqlite3 预编译文件，并在结束后恢复开发依赖树。
 import { spawn } from 'node:child_process'
-import { mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
+import { finalizeWindowsUpdate } from './finalizeWindowsUpdate.mjs'
 import { prepareNodeRuntimePackages } from './nodeRuntimePackages.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -112,6 +113,13 @@ try {
   await isolateCurrentPrebuild()
   await isolateCurrentCanvasPackage()
   await runBuilder(process.argv.slice(2))
+  if (process.platform === 'win32' && !process.argv.includes('--dir')) {
+    const { version } = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8'))
+    await finalizeWindowsUpdate(
+      join(repoRoot, 'artifacts/desktop'),
+      `VelarOS-Desktop-${version}-win-${process.arch}.zip`
+    )
+  }
 } finally {
   await Promise.all([restoreCachedPrebuilds(), restoreCachedCanvasPackages()])
   await rm(nodeRuntimeRoot, { recursive: true, force: true })

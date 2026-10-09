@@ -29,7 +29,8 @@ import {
 } from '@/hooks/app/useDesktopUpdate'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
-import { useI18n } from '@/i18n/core/I18nContext'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
   formatAccountDate,
@@ -62,7 +63,7 @@ function formatEstimatedUsd(value: number): string {
 export default function ProfilePage(): ReactElement {
   const navigate = useNavigate()
   const agentFeedback = useAgentFeedback()
-  const { locale, t } = useI18n()
+  const { locale, t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const { state, refresh, getRewards, openAccountPage } = useCloudAccount()
   const { catalog: pricingCatalog } = useModelPricing()
   const sessions = useChatStore((store) => store.chat.sessions)
@@ -149,12 +150,20 @@ export default function ProfilePage(): ReactElement {
       .catch((error) => {
         Log.tag('ProfilePage').caught('manual Desktop update check failed', error)
         setManualUpdateCheck('error')
+        messageLatest.current.error({
+          title: tLatest.current('account.profileUpdateCheckFailed'),
+          description: translateAppErrorMessage(locale, error),
+        })
       })
   }
 
   const downloadUpdate = (): void => {
     void downloadDesktopUpdate().catch((error) => {
       Log.tag('ProfilePage').caught('manual Desktop update download failed', error)
+      messageLatest.current.error({
+        title: tLatest.current('account.profileUpdateCheckFailed'),
+        description: translateAppErrorMessage(locale, error),
+      })
     })
   }
 

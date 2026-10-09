@@ -12,6 +12,10 @@ directories:
 compression: normal
 # 独立 Node 从普通文件系统加载默认 npm 环境；宿主代码仍位于 ASAR。
 extraResources:
+  - from: resources/plugins
+    to: plugins
+  - from: build/electron/resources/computer-use
+    to: computer-use
   - from: resources/skills
     to: skills
   # 从父目录映射，保留运行环境根目录下的 node_modules。
@@ -25,7 +29,9 @@ electronLanguages:
   - zh-CN
 
 # 两道产物门禁：打包后检查源码/map/ASAR 布局；签名后检查 Fuses、Developer ID 与公证票据。
-afterPack: ./scripts/build/releaseSecurity.mjs
+afterPack:
+  - ./scripts/build/prepareWindowsUpdater.mjs
+  - ./scripts/build/releaseSecurity.mjs
 afterSign: ./scripts/build/releaseSecurity.mjs
 
 # Electron 二进制级加固。Fuses 在签名前写入，后续篡改会破坏操作系统代码签名。
@@ -131,6 +137,7 @@ dmg:
       path: /Applications
 
 win:
+  artifactName: VelarOS-Desktop-${version}-win-${arch}.${ext}
   # Platform 在 Windows 上按这个位置找原生进程宿主（见 Platform shell/README.md）；本仓还没有产出它的步骤，
   # 源文件不在时 electron-builder 跳过，Platform 退回按进程树清理子进程。
   extraResources:
@@ -139,6 +146,9 @@ win:
       filter:
         - velaros-process-host.exe
   target:
+    - target: zip
+      arch:
+        - x64
     - target: nsis
       arch:
         - x64

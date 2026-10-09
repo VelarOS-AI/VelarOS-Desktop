@@ -69,6 +69,8 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/application/state/SharedCloudAccountStore.ts',
   // 系统机器标识读取由宿主提供，账号存储只接收读取函数。
   'src/main/infrastructure/native/AccountDevice.ts',
+  // Windows 原生更新器在程序目录外准备替换进程并回收已完成更新的备份。
+  'src/main/infrastructure/native/WindowsArchiveUpdater.ts',
   // 原生宿主适配器：在文件管理器里定位路径前先确认它存在。
   'src/main/adapters/windows/native.ts',
   'src/main/application/services/FeedbackLogReader.ts',
