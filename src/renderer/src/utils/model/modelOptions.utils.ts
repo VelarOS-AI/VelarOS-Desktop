@@ -183,13 +183,15 @@ export function buildVelarDevManagedModelOptions(
   managedModel: CloudVelarDevManagedModelConfig,
   t: Translate
 ): ModelSelectOption[] {
-  return managedModel.models.map((model) => ({
-    value: model.id,
-    label: model.label,
-    disabled: model.status !== 'available',
-    description:
-      model.status === 'not-configured' ? t('chat.modelTierNotConfigured') : model.ownedBy,
-  }))
+  return managedModel.models
+    .toSorted((left, right) => (right.created ?? 0) - (left.created ?? 0))
+    .map((model) => ({
+      value: model.id,
+      label: model.label,
+      disabled: model.status !== 'available',
+      description:
+        model.status === 'not-configured' ? t('chat.modelTierNotConfigured') : model.ownedBy,
+    }))
 }
 
 export function getCloudManagedModelSelectionValue(
