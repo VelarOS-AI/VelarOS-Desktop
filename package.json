@@ -1,6 +1,6 @@
 {
   "name": "velaros-desktop",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "VelarOS Desktop - Desktop runtime for VelarOS",
   "author": "VelarOS",
   "packageManager": "bun@1.3.13",
@@ -94,7 +94,7 @@
     "@velaros-ai/core": "file:build/runtime-packages/velaros-ai-core-0.4.3.tgz",
     "@velaros-ai/kernel": "file:build/runtime-packages/velaros-ai-kernel-0.6.0.tgz",
     "@velaros-ai/model": "file:build/runtime-packages/velaros-ai-model-0.10.0.tgz",
-    "@velaros-ai/script": "file:build/runtime-packages/velaros-ai-script-0.2.0.tgz",
+    "@velaros-ai/script": "file:build/runtime-packages/velaros-ai-script-0.2.1.tgz",
     "@velaros-ai/velaros": "file:build/runtime-packages/velaros-ai-velaros-0.6.0.tgz",
     "better-sqlite3": "^13.0.3",
     "electron-updater": "^6.8.9",
@@ -124,7 +124,7 @@
     "@velaros-ai/model": "file:build/runtime-packages/velaros-ai-model-0.10.0.tgz",
     "@velaros-ai/agent": "file:build/runtime-packages/velaros-ai-agent-9.5.0.tgz",
     "@velaros-ai/skill-jsts": "file:build/runtime-packages/velaros-ai-skill-jsts-0.1.0.tgz",
-    "@velaros-ai/script": "file:build/runtime-packages/velaros-ai-script-0.2.0.tgz",
+    "@velaros-ai/script": "file:build/runtime-packages/velaros-ai-script-0.2.1.tgz",
     "@velaros-ai/velaros": "file:build/runtime-packages/velaros-ai-velaros-0.6.0.tgz"
   }
 }

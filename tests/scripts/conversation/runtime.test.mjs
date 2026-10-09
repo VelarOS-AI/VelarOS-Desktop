@@ -12,7 +12,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
@@ -1344,7 +1344,7 @@ test('Desktop host environment reaches every Platform frame next to the local cl
   assert.equal(environment.os, 'macOS 26.3.1 (arm64)')
   assert.equal(environment.shell, '/bin/zsh')
   assert.equal(environment.cwd, f.workspace)
-  assert(environment.home.startsWith('/'))
+  assert.equal(environment.home, homedir())
   assert.equal(environment.workspace, 'project; full local access')
   assert.match(f.frames[0].compiledPrompt, /macOS 26\.3\.1/)
   assert.match(environment.localTime, / [A-Z][a-z]+day$/)
