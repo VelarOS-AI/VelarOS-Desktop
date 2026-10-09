@@ -177,6 +177,8 @@ test('maps TypeScript standard libraries into their native ASAR package path', a
     assert.equal(filter(path, await stat(path)), expected, name)
   }
   assert.deepEqual(config.extraResources, [
+    { from: 'resources/plugins', to: 'plugins' },
+    { from: 'build/electron/resources/computer-use', to: 'computer-use' },
     { from: 'resources/skills', to: 'skills' },
     { from: 'build/cache', to: '.', filter: ['node-runtime/**/*'] },
   ])
