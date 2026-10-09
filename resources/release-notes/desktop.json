@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.4",
+      "releasedAt": "2026-10-09",
+      "title": {
+        "zh": "浏览器显示与网页产物改进",
+        "en": "Browser display and generated web page improvements"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "修复浏览器首次导航时画中画短暂闪现。",
+          "改进含脚本和正则表达式的网页生成规则，减少嵌套代码转义错误，并要求交付前检查最终代码与页面交互。"
+        ],
+        "en": [
+          "Prevent picture-in-picture from briefly flashing during the browser's first navigation.",
+          "Improve generation rules for web pages with scripts and regular expressions, reducing nested code escaping errors and requiring final code and interaction checks before delivery."
+        ]
+      }
+    },
+    {
       "version": "0.2.3",
       "releasedAt": "2026-10-09",
       "title": {
