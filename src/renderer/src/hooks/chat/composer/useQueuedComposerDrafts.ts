@@ -1,7 +1,7 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useMemoizedFn } from 'ahooks'
 
-import { isNotNull, toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/core'
 
 import type {
   EnqueueQueuedComposerDraftInput,
@@ -12,7 +12,7 @@ export type { QueuedComposerDraft } from './QueuedComposerDraftStore'
 
 interface UseQueuedComposerDraftsOptions {
   isRunBlocked: boolean
-  /** 停止/失败保留队列，显式继续仍可提交第一项。 */
+  /** 停止或失败保留队列，点击某条发送才提交。 */
   pauseAutomaticDrain?: boolean
   scopeId: string
   submitDraft: (draft: QueuedComposerDraft) => Promise<boolean>
@@ -29,12 +29,10 @@ interface QueuedComposerDraftsApi {
   enqueueDraft: (input: EnqueueQueuedComposerDraftInput, options?: { paused?: boolean }) => string
   drainingId: Nullable<string>
   isDraining: boolean
-  isPaused: boolean
-  resume: () => Promise<void>
   moveDraft: (id: string, direction: 'up' | 'down') => void
   removeDraft: (id: string) => void
   runDraftNow: (id: string) => Promise<void>
-  takeDraftToInput: (id: string) => Nullable<QueuedComposerDraft>
+  setEditingId: (id: Nullable<string>) => void
   updateDraft: (id: string, value: string) => void
 }
 
@@ -45,12 +43,20 @@ export function useQueuedComposerDrafts({
   scopeId,
   submitDraft,
 }: UseQueuedComposerDraftsOptions): QueuedComposerDraftsApi {
+  const [editingId, setEditingId] = useState<Nullable<string>>(null)
   const snapshot = useSyncExternalStore(store.subscribe, () => store.snapshot(scopeId))
   const send = useMemoizedFn(submitDraft)
 
   useEffect(() => {
-    void store.drain(scopeId, { busy: isRunBlocked, paused: pauseAutomaticDrain }, send)
-  }, [scopeId, snapshot, isRunBlocked, pauseAutomaticDrain, send])
+    void store.drain(
+      scopeId,
+      {
+        busy: isRunBlocked || snapshot.drafts.some((draft) => draft.id === editingId),
+        paused: pauseAutomaticDrain,
+      },
+      send
+    )
+  }, [scopeId, snapshot, isRunBlocked, pauseAutomaticDrain, send, editingId])
 
   const getDraft = (id: string): Nullable<QueuedComposerDraft> =>
     toNullable(store.snapshot(scopeId).drafts.find((draft) => draft.id === id))
@@ -64,21 +70,12 @@ export function useQueuedComposerDrafts({
     errorMessage: snapshot.errorMessage,
     drainingId: snapshot.drainingId,
     isDraining: !!snapshot.drainingId,
-    isPaused: pauseAutomaticDrain || isNotNull(snapshot.blockedId),
     submitDraftById: (id, deliver) => store.submit(scopeId, id, deliver),
     enqueueDraft: (input, options) => store.enqueue(scopeId, input, options),
     moveDraft: (id, direction) => store.move(scopeId, id, direction),
     updateDraft: (id, value) => store.edit(scopeId, id, value),
     removeDraft: (id) => store.remove(scopeId, id),
-    takeDraftToInput: (id) => {
-      const draft = getDraft(id)
-      if (draft) store.remove(scopeId, id)
-      return draft
-    },
+    setEditingId,
     runDraftNow,
-    resume: async () => {
-      const first = store.snapshot(scopeId).drafts[0]
-      if (first) await runDraftNow(first.id)
-    },
   }
 }

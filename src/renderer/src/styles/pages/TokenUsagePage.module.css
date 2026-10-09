@@ -2,7 +2,7 @@
 
 .root {
   @apply h-full overflow-y-auto bg-background;
-  padding: 32px 34px 28px;
+  padding: var(--ui-space-page) 34px 28px;
 }
 
 .inner {
@@ -319,7 +319,7 @@
 
 @media (max-width: 760px) {
   .root {
-    padding: 24px 20px;
+    padding: var(--ui-space-page) 20px 24px;
   }
 
   .header {

@@ -9,7 +9,7 @@ import { shouldRequestGoalModePreflight } from '../../../../../src/renderer/src/
 type Options = Parameters<typeof createChatPageComposerDraftInteractions>[0]
 type Submission = Parameters<Options['submitComposerDraft']>[0]
 
-function fixture(active = true, supportsGuidance = true) {
+function fixture(active = false, supportsGuidance = true) {
   const files = [new File(['source'], 'source.txt')]
   const draft: Options['draft'] = {
     input: '先只分析',
@@ -42,7 +42,6 @@ function fixture(active = true, supportsGuidance = true) {
             virtualPasteReferences: [],
           }
         },
-        mergeQueuedDraftToInput: () => {},
         restoreMessageDraftIfEmpty: (item) => {
           restored.push(item)
           return true
@@ -53,7 +52,6 @@ function fixture(active = true, supportsGuidance = true) {
       enqueueDraft: (item) => {
         queued.push(item)
       },
-      takeDraftToInput: () => null,
       submitDraftById: async () => {},
     },
     submitComposerDraft: async (input) => {
@@ -74,22 +72,28 @@ function fixture(active = true, supportsGuidance = true) {
   }
 }
 
-void test('运行中普通发送指导当前任务，携带原附件与显式模式', async () => {
-  const f = fixture()
+void test('运行中输入框发送默认排队，保留附件与模式且不提交引导', async () => {
+  const f = fixture(true)
   await createChatPageComposerDraftInteractions(f.options).handleSend()
-  assert.equal(f.sent.length, 1)
-  assert.equal(f.sent[0].isGuidance, true)
-  assert.equal(f.sent[0].files, f.files)
-  assert.equal(f.queued.length, 0)
+  assert.equal(f.sent.length, 0)
+  assert.equal(f.queued.length, 1)
+  assert.equal(f.queued[0].value, f.draft.input)
+  assert.equal(f.queued[0].files[0], f.files[0])
+  assert.equal(f.queued[0].thinkingDepth, f.draft.thinkingDepth)
+  assert.equal(f.queued[0].goalMode, f.draft.goalMode)
   assert.equal(f.clears, 1)
 })
 
-void test('稍后执行保留输入快照，当前运行不接收它', async () => {
-  const f = fixture()
-  await createChatPageComposerDraftInteractions(f.options).handleSend({ delivery: 'after-current' })
+void test('排队保存点击时的正文与附件快照', async () => {
+  const f = fixture(true)
+  const file = new File(['latest'], 'latest.txt')
+  await createChatPageComposerDraftInteractions(f.options).handleSend({
+    value: '最新输入',
+    files: [file],
+  })
   assert.equal(f.sent.length, 0)
-  assert.equal(f.queued[0].value, f.draft.input)
-  assert.equal(f.queued[0].files[0], f.files[0])
+  assert.equal(f.queued[0].value, '最新输入')
+  assert.equal(f.queued[0].files[0], file)
 })
 
 void test('不支持实时指导的执行体保持排队语义', async () => {
@@ -185,7 +189,6 @@ void test('等待准入时立即交走正文附件，迟到的拒绝只恢复原
     scopeId: 'session-b',
     draft: { ...f.draft, input: '另一会话的新草稿' },
     clearMessageDraft: () => assert.fail('迟到回执不能清空另一会话'),
-    mergeQueuedDraftToInput: () => assert.fail('迟到回执不能恢复到另一会话'),
     restoreMessageDraftIfEmpty: () => assert.fail('迟到回执不能恢复到另一会话'),
   }
   rejectAdmission(false)
@@ -221,7 +224,7 @@ void test('准入失败时已有新草稿，旧提交保留在暂停队列且不
 })
 
 void test('排队输入指导失败保持原身份、位置和附件，成功才移除', async () => {
-  const f = fixture()
+  const f = fixture(true)
   const item = {
     ...f.draft,
     id: 'draft-1',
@@ -242,7 +245,12 @@ void test('排队输入指导失败保持原身份、位置和附件，成功才
   await assert.rejects(actions.guideQueuedComposerDraft(item.id), /network/)
   assert.equal(removed, 0)
   assert.equal(f.queued.length, 0)
-  f.options.submitComposerDraft = async () => true
+  f.options.submitComposerDraft = async (input) => {
+    assert.equal(input.isGuidance, true)
+    assert.equal(input.input, item.value)
+    assert.equal(input.files, item.files)
+    return true
+  }
   await createChatPageComposerDraftInteractions(f.options).guideQueuedComposerDraft(item.id)
   assert.equal(removed, 1)
 })

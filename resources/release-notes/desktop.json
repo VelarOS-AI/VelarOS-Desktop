@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.2",
+      "releasedAt": "2026-10-09",
+      "title": {
+        "zh": "消息排队与编辑体验更新",
+        "en": "Message queue and editing improvements"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "运行中发送消息默认进入队列，点击队列项发送可立即引导当前任务。",
+          "排队消息可原地编辑，回车保存；出错或停止后保留队列，等待手动发送。",
+          "收紧队列间距，精简引导状态；复制按钮与时间悬浮显示，保持消息位置。",
+          "欢迎页和项目准备页按内容展示，各管理页面统一顶部间距。"
+        ],
+        "en": [
+          "Messages sent during a run enter the queue; send a queued item to guide the active task immediately.",
+          "Edit queued messages in place and press Enter to save. Failed or stopped runs retain queued messages for manual delivery.",
+          "Tighten queue spacing and guidance labels; show copy actions and timestamps as overlays without shifting messages.",
+          "Show the welcome and project setup pages without a session toolbar, and align top spacing across management pages."
+        ]
+      }
+    },
+    {
       "version": "0.2.1",
       "releasedAt": "2026-10-09",
       "title": {

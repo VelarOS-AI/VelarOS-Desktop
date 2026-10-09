@@ -26,14 +26,12 @@ interface QueuedComposerDraftsLike {
     send: (draft: QueuedComposerDraft) => Promise<boolean>
   ) => Promise<void>
   enqueueDraft: (draft: EnqueueQueuedComposerDraftInput, options?: { paused?: boolean }) => void
-  takeDraftToInput: (id: string) => Nullable<QueuedComposerDraft>
 }
 
 interface ComposerDraftMutableLike {
   scopeId: string
   draft: ComposerDraftSlice
   clearMessageDraft: () => void
-  mergeQueuedDraftToInput: (item: QueuedComposerDraft) => void
   restoreMessageDraftIfEmpty: (item: EnqueueQueuedComposerDraftInput) => boolean
 }
 
@@ -66,7 +64,6 @@ interface ComposerSendDraft {
   value?: string
   files?: File[]
   virtualPasteReferences?: ChatVirtualPasteReference[]
-  delivery?: 'current' | 'after-current'
 }
 
 export function createChatPageComposerDraftInteractions({
@@ -81,7 +78,6 @@ export function createChatPageComposerDraftInteractions({
 }: UseChatPageComposerDraftInteractionsParams): {
   guideQueuedComposerDraft: (id: string) => Promise<void>
   handleSend: (nextDraft?: ComposerSendDraft) => Promise<void>
-  returnQueuedComposerDraftToInput: (id: string) => void
 } {
   const handleSend = async (nextDraft?: ComposerSendDraft): Promise<void> => {
     const submittedComposerDraft = composerDraftLatest.current
@@ -98,10 +94,7 @@ export function createChatPageComposerDraftInteractions({
     )
       return
 
-    if (
-      canQueueComposerDraft &&
-      (!canGuideCurrentTask || nextDraft?.delivery === 'after-current')
-    ) {
+    if (canQueueComposerDraft) {
       queuedComposerDrafts.enqueueDraft({
         value: input,
         files: [...files],
@@ -125,7 +118,7 @@ export function createChatPageComposerDraftInteractions({
         input,
         files,
         browserElementSelections,
-        isGuidance: canGuideCurrentTask,
+        isGuidance: false,
         virtualPasteReferences,
         thinkingDepth: draft.thinkingDepth,
         skills: draft.skills,
@@ -152,11 +145,6 @@ export function createChatPageComposerDraftInteractions({
     }
   }
 
-  const returnQueuedComposerDraftToInput = (id: string): void => {
-    const item = queuedComposerDrafts.takeDraftToInput(id)
-    if (item) composerDraftLatest.current.mergeQueuedDraftToInput(item)
-  }
-
   const guideQueuedComposerDraft = async (id: string): Promise<void> => {
     if (!canGuideCurrentTask) return
     await queuedComposerDrafts.submitDraftById(id, (item) =>
@@ -174,7 +162,7 @@ export function createChatPageComposerDraftInteractions({
     )
   }
 
-  return { guideQueuedComposerDraft, handleSend, returnQueuedComposerDraftToInput }
+  return { guideQueuedComposerDraft, handleSend }
 }
 
 export function useChatPageComposerDraftInteractions(
@@ -184,6 +172,5 @@ export function useChatPageComposerDraftInteractions(
   return {
     handleSend: useMemoizedFn(actions.handleSend),
     guideQueuedComposerDraft: useMemoizedFn(actions.guideQueuedComposerDraft),
-    returnQueuedComposerDraftToInput: useMemoizedFn(actions.returnQueuedComposerDraftToInput),
   }
 }

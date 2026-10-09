@@ -409,12 +409,14 @@ function MainApp(): ReactElement {
       {chatTopBarActions}
     </>
   )
-  const appHeader = (
-    <div className={styles.appHeaderLayer}>
-      <TopBar rightSlot={topBarRightSlot} />
-      {chatSpaceDock}
-    </div>
-  )
+  const appHeader = isChatPage &&
+    chatShellSession.hasConversation &&
+    !isUnboundProjectWorkspaceActive && (
+      <div className={styles.appHeaderLayer}>
+        <TopBar rightSlot={topBarRightSlot} />
+        {chatSpaceDock}
+      </div>
+    )
   const routeRenderContext: PageRouteContext = {
     currentSessionKind: chatShellSession.currentSessionKind,
     chat: {

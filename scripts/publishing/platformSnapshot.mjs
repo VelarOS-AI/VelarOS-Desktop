@@ -50,6 +50,15 @@ async function readPlatformSnapshot(root) {
       names.has(entry.name)
     )
       throw new Error(`Invalid Platform snapshot package: ${entry.name}`)
+    if (
+      Object.hasOwn(entry, 'source') &&
+      (!entry.source ||
+        entry.name !== '@velaros-ai/ui' ||
+        entry.source.repository !== 'VelarOS-AI/VelarOS-UI' ||
+        entry.source.tag !== `v${entry.version}` ||
+        !/^[a-f0-9]{40}$/u.test(entry.source.sourceCommit ?? ''))
+    )
+      throw new Error(`Invalid dependency snapshot source: ${entry.name}`)
     names.add(entry.name)
   }
   return snapshot
@@ -93,9 +102,9 @@ export async function verifyPlatformSnapshot(root, { downloadMissing = false } =
           [
             'release',
             'download',
-            snapshot.tag,
+            entry.source?.tag ?? snapshot.tag,
             '--repo',
-            snapshot.repository,
+            entry.source?.repository ?? snapshot.repository,
             '--pattern',
             entry.fileName,
             '--dir',
@@ -122,7 +131,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const snapshot = await verifyPlatformSnapshot(root, {
     downloadMissing: !process.argv.includes('--verify-only'),
   })
-  console.info(
-    `Verified ${snapshot.packages.length} Platform snapshot packages from ${snapshot.sourceCommit}`
-  )
+  console.info(`Verified ${snapshot.packages.length} dependency snapshot packages`)
 }

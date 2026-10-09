@@ -36,7 +36,6 @@ interface BuildChatPageComposerControlArgs {
     | 'isStreaming'
     | 'queuedComposerDrafts'
     | 'guideQueuedComposerDraft'
-    | 'returnQueuedComposerDraftToInput'
   >
 }
 
@@ -126,11 +125,8 @@ export function buildChatPageComposerControl({
           runtime.status !== 'stopping' &&
           !wiring.isAwaitingInteraction &&
           !wiring.isPreflightPending,
-        canGuideCurrentTask: true,
         answering: wiring.isAwaitingInput && runtime.status !== 'stopping',
-        isPaused: wiring.queuedComposerDrafts.isPaused,
         errorMessage: wiring.queuedComposerDrafts.errorMessage,
-        onResume: wiring.queuedComposerDrafts.resume,
         queuedDrafts: wiring.queuedComposerDrafts.drafts,
         isQueueDraining: wiring.queuedComposerDrafts.isDraining,
         drainingId: wiring.queuedComposerDrafts.drainingId,
@@ -143,7 +139,7 @@ export function buildChatPageComposerControl({
             !wiring.isPreflightPending,
           wiring.guideQueuedComposerDraft
         ),
-        onQueuedDraftReturnToInput: wiring.returnQueuedComposerDraftToInput,
+        onQueuedDraftEditingChange: wiring.queuedComposerDrafts.setEditingId,
         onQueuedDraftRunNow: wiring.queuedComposerDrafts.runDraftNow,
       },
       execution: {

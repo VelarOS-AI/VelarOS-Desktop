@@ -47,7 +47,6 @@ interface UseChatComposerDraftStateReturn {
   clearMessageDraft: () => void
   clearBrowserElementSelections: () => void
   draft: ComposerDraftState
-  mergeQueuedDraftToInput: (item: ComposerQueuedDraftLike) => void
   removeBrowserElementSelection: (id: string) => void
   replaceWithPrompt: (prompt: string) => void
   restoreMessageDraftIfEmpty: (item: ComposerQueuedDraftLike) => boolean
@@ -278,43 +277,6 @@ export function useChatComposerDraftState({
     },
     [scopeId, setDraft]
   )
-  const mergeQueuedDraftToInput = useCallback(
-    (item: ComposerQueuedDraftLike): void => {
-      setDraft((previous) => {
-        const input = clampChatComposerInput(
-          isBlank(previous.input)
-            ? item.value
-            : [previous.input.trimEnd(), item.value.trim()].filter((value) => !!value).join('\n\n')
-        ).value
-
-        return {
-          input,
-          skills: [
-            ...new Map(
-              [...previous.skills, ...(item.skills ?? [])].map((skill) => [skill.name, skill])
-            ).values(),
-          ],
-          files: [...previous.files, ...item.files],
-          browserElementSelections: normalizeBrowserElementSelections([
-            ...previous.browserElementSelections,
-            ...(item.browserElementSelections ?? []),
-          ]),
-          virtualPasteReferences: [
-            ...previous.virtualPasteReferences,
-            ...(item.virtualPasteReferences ?? []),
-          ],
-          thinkingDepth: item.thinkingDepth,
-          goalMode: previous.goalMode || item.goalMode,
-          planMode: previous.planMode || item.planMode,
-          selection: {
-            start: input.length,
-            end: input.length,
-          },
-        }
-      })
-    },
-    [setDraft]
-  )
   const setInput = useCallback(
     (input: string): void => {
       setDraft({ input: clampChatComposerInput(input).value })
@@ -381,7 +343,6 @@ export function useChatComposerDraftState({
     clearMessageDraft,
     clearBrowserElementSelections,
     draft,
-    mergeQueuedDraftToInput,
     replaceWithPrompt,
     restoreMessageDraftIfEmpty,
     removeBrowserElementSelection,

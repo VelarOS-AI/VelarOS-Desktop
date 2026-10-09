@@ -52,7 +52,6 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   preflightDecisionMessages: ChatMessage[]
   continueGoal: (input: string) => Promise<boolean>
   resolvePreflightUserActionCard: (result: UserActionCardResult) => void
-  returnQueuedComposerDraftToInput: (id: string) => void
 }
 
 function resolveChatComposerWorkspaceContextDraftScopeKey(session: { id: string }): string {
@@ -262,17 +261,16 @@ export function useChatPageComposerDraftQueueSubmission({
     })
   })
 
-  const { guideQueuedComposerDraft, handleSend, returnQueuedComposerDraftToInput } =
-    useChatPageComposerDraftInteractions({
-      draft,
-      canQueueComposerDraft,
-      canGuideCurrentTask: canQueueComposerDraft,
-      composerDraftLatest,
-      queuedComposerDrafts,
-      submitComposerDraft: submitAuthenticatedComposerDraft,
-      onPendingPreflightDecision: showPendingPreflightDecision,
-      onPendingPreflightDecisionSettled: clearPendingPreflightDecision,
-    })
+  const { guideQueuedComposerDraft, handleSend } = useChatPageComposerDraftInteractions({
+    draft,
+    canQueueComposerDraft,
+    canGuideCurrentTask: canQueueComposerDraft,
+    composerDraftLatest,
+    queuedComposerDrafts,
+    submitComposerDraft: submitAuthenticatedComposerDraft,
+    onPendingPreflightDecision: showPendingPreflightDecision,
+    onPendingPreflightDecisionSettled: clearPendingPreflightDecision,
+  })
 
   return {
     skillCatalog,
@@ -299,6 +297,5 @@ export function useChatPageComposerDraftQueueSubmission({
     resolvePreflightUserActionCard: (result) => {
       goalModePreflight.resolveGoalModePreflightCard(result)
     },
-    returnQueuedComposerDraftToInput,
   }
 }
