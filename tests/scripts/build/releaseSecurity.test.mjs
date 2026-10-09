@@ -191,8 +191,10 @@ test('requires the complete original TypeScript standard library inside app.asar
   const archivePath = join(output, 'app.asar')
   const asar = builderRequire('@electron/asar')
   await asar.createPackage(input, archivePath)
-  const entries = asar.listPackage(archivePath).map(normalizeAsarEntry)
-  const read = (path) => asar.extractFile(archivePath, path.slice(1)).toString('utf8')
+  const archiveEntries = asar.listPackage(archivePath).map(describeAsarEntry)
+  const entries = archiveEntries.map((entry) => entry.path)
+  const lookups = new Map(archiveEntries.map((entry) => [entry.path, entry.lookupPath]))
+  const read = (path) => asar.extractFile(archivePath, lookups.get(path)).toString('utf8')
   assert.doesNotThrow(() => assertSafeArchiveEntries(entries))
   assert.equal(await assertPackagedTypeScriptStandardLibrary({ entries, read }, source), 2)
 
