@@ -71,6 +71,11 @@ export interface DesktopBrowserPageRuntimeRequest extends DesktopSessionRequest 
   browserScopeId?: LooseOptional<string>
 }
 
+/** 工作区是否正在界面中显示；首次网页挂载前也要同步。 */
+export interface DesktopBrowserWorkspaceVisibilityRequest extends DesktopSessionRequest {
+  visible: boolean
+}
+
 export interface DesktopBrowserWorkspaceArtifactsRequest extends DesktopSessionRequest {
   limit?: number
 }

@@ -108,6 +108,8 @@ export const rendererIpc = {
       }),
     detachBrowserPage: (sessionId, browserScopeId?) =>
       invokeIpc(IpcChannel.Browser_DetachPage, { sessionId, browserScopeId }),
+    setBrowserWorkspaceVisibility: (sessionId, visible) =>
+      invokeIpc(IpcChannel.Browser_SetWorkspaceVisibility, { sessionId, visible }),
     navigateBrowserPage: (sessionId, browserScopeId, options) =>
       invokeIpc(IpcChannel.Browser_NavigatePage, {
         sessionId,

@@ -327,6 +327,7 @@ interface RendererIpcMethodTable {
     sessionId: string,
     browserScopeId?: LooseOptional<string>
   ) => Promise<Result<BrowserPageWindowState>>
+  setBrowserWorkspaceVisibility: (sessionId: string, visible: boolean) => Promise<Result<void>>
   navigateBrowserPage: (
     sessionId: string,
     browserScopeId: LooseOptional<string>,
@@ -500,6 +501,7 @@ export interface RendererIpcApi {
   browser: RendererIpcMethodPick<
     | 'attachBrowserPage'
     | 'detachBrowserPage'
+    | 'setBrowserWorkspaceVisibility'
     | 'navigateBrowserPage'
     | 'setBrowserViewport'
     | 'captureBrowserPageScreenshot'

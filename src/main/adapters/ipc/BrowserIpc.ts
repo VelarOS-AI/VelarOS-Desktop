@@ -23,6 +23,37 @@ class BrowserIpc extends IpcEndpoint implements IpcAdapter {
 
   protected registerHandlers(): void {
     const { browser, roots } = this.options
+    const visibilityOwners = new Map<number, () => void>()
+    this.onRelease(() => {
+      for (const release of visibilityOwners.values()) release()
+    })
+    this.handleResult(IpcChannel.Browser_SetWorkspaceVisibility, (event, request) => {
+      const sender = event.sender
+      if (!visibilityOwners.has(sender.id)) {
+        const clear = (): void => browser.releaseWorkspaceVisibility(sender.id)
+        const release = (): void => {
+          clear()
+          sender.removeListener('destroyed', release)
+          sender.removeListener('render-process-gone', clear)
+          sender.removeListener('did-start-navigation', onNavigation)
+          visibilityOwners.delete(sender.id)
+        }
+        // renderer 重载和崩溃不会走 React 卸载，也要放行仍在运行的后台页面。
+        const onNavigation = (
+          _event: Electron.Event,
+          _url: string,
+          isInPlace: boolean,
+          isMainFrame: boolean
+        ): void => {
+          if (isMainFrame && !isInPlace) clear()
+        }
+        sender.once('destroyed', release)
+        sender.on('render-process-gone', clear)
+        sender.on('did-start-navigation', onNavigation)
+        visibilityOwners.set(sender.id, release)
+      }
+      browser.setWorkspaceVisible(request.sessionId, sender.id, request.visible)
+    })
     this.handleResult(IpcChannel.Browser_AttachPage, (event, request) =>
       browser.attachPage(withResolvedDesktopSession(event, request))
     )

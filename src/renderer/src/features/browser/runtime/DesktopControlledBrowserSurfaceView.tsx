@@ -5,6 +5,7 @@ import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contra
 
 import { BrowserElementPickerButton } from '../chrome/BrowserElementPickerButton'
 import { BrowserHeaderControls } from '../chrome/BrowserHeaderControls'
+import { useBrowserWorkspaceVisibility } from '../hooks/useBrowserWorkspaceVisibility'
 import type { ChatBrowserWorkspaceSurfaceModel } from '../hooks/useChatBrowserWorkspaceSurface'
 import { BrowserWorkspaceStage } from '../workspace/BrowserWorkspaceStage'
 
@@ -26,6 +27,7 @@ export function DesktopControlledBrowserSurfaceView({
   onRequestClose,
 }: DesktopControlledBrowserSurfaceViewProps): ReactElement {
   const stage = browserSurface.stage
+  useBrowserWorkspaceVisibility(stage.scopeId, true)
   const persistentAction = <BrowserElementPickerButton stage={stage} onPicked={onElementPicked} />
   // 表面关闭只隐藏并保留受控页面；真正的空间退出由 Agent 切换工具完成，
   // 避免用户点 X 后把正在执行的 Browser 身份变成“身份仍在、context 已清空”。

@@ -14,7 +14,7 @@ function fixture(options: { title?: Nullable<string>; site?: string } = {}) {
   const shown = Promise.withResolvers<void>()
   const unlink = linkPreviewsToBackgroundPages({
     browser: {
-      onBackgroundPageChanged: (listener) => {
+      onBackgroundPreviewChanged: (listener) => {
         changed = listener
         return () => undefined
       },

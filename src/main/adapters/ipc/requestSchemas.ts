@@ -36,6 +36,7 @@ const IpcRequestArgSchemas = {
     })
   ),
   [IpcChannel.Chat_StopBrowserPreviewStream]: EmptyArgsSchema,
+  [IpcChannel.Browser_SetWorkspaceVisibility]: single(withSession({ visible: z.boolean() })),
   ...AssistanceIpcRequestArgSchemas,
   ...ConfigIpcRequestArgSchemas,
   ...StorageIpcRequestArgSchemas,

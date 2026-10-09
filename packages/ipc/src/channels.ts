@@ -140,6 +140,7 @@ export enum IpcChannel {
   Browser_ReadWorkspaceFile = 'browser:read-workspace-file',
   Browser_AttachPage = 'browser:attach-page',
   Browser_DetachPage = 'browser:detach-page',
+  Browser_SetWorkspaceVisibility = 'browser:set-workspace-visibility',
   Browser_NavigatePage = 'browser:navigate-page',
   Browser_SetViewport = 'browser:set-viewport',
   Browser_EnterSite = 'browser:enter-site',

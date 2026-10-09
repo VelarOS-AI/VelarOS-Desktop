@@ -55,6 +55,46 @@ const event = (url) => {
 }
 const trusted = event('file:///desktop/index.html')
 
+if (process.argv[2] === 'browser-workspace-visibility') {
+  const { createBrowserIpc } = await import(resolve(root, 'src/main/adapters/ipc/BrowserIpc.ts'))
+  const calls = []
+  const browser = {
+    setWorkspaceVisible: (...args) => calls.push(['visible', ...args]),
+    releaseWorkspaceVisibility: (ownerId) => calls.push(['release', ownerId]),
+    onSiteChanged: () => () => {},
+    onPageCaptureFreeze: () => () => {},
+    onViewportChanged: () => () => {},
+  }
+  const release = createBrowserIpc({ browser, roots: {} }).register()
+  const sender = Object.assign(new EventEmitter(), { id: 7 })
+  const caller = { ...trusted, sender }
+  const update = handlers.get(IpcChannel.Browser_SetWorkspaceVisibility)
+  const request = { sessionId: 's1', visible: true }
+  assert.equal((await update(caller, { ...request, visible: 'yes' })).ok, false)
+  assert.equal((await update({ ...event('https://evil.example'), sender }, request)).ok, false)
+  assert.deepEqual(calls, [])
+  await update(caller, request)
+  await update(caller, request)
+  assert.equal(sender.listenerCount('destroyed'), 1)
+  assert.deepEqual(calls.at(-1), ['visible', 's1', 7, true])
+  sender.emit('did-start-navigation', {}, 'file:///desktop/index.html#chat', true, true)
+  sender.emit('did-start-navigation', {}, 'https://example.com', false, false)
+  assert.equal(calls.filter(([kind]) => kind === 'release').length, 0)
+  sender.emit('did-start-navigation', {}, 'file:///desktop/index.html', false, true)
+  assert.deepEqual(calls.at(-1), ['release', 7])
+  sender.emit('render-process-gone')
+  assert.deepEqual(calls.at(-1), ['release', 7])
+  sender.emit('destroyed')
+  assert.equal(sender.listenerCount('did-start-navigation'), 0)
+  assert.equal(sender.listenerCount('render-process-gone'), 0)
+  const second = Object.assign(new EventEmitter(), { id: 8 })
+  await update({ ...trusted, sender: second }, request)
+  release()
+  assert.deepEqual(calls.at(-1), ['release', 8])
+  assert.equal(second.listenerCount('destroyed'), 0)
+  assert.equal(handlers.size, 0)
+}
+
 if (process.argv[2] === 'browser-preview') {
   const { createBrowserPreviewIpc } = await import(resolve(root, 'src/main/adapters/ipc/BrowserPreviewIpc.ts'))
   const { BrowserPreviewService } = await import(resolve(root, 'src/main/application/services/BrowserPreviewService.ts'))

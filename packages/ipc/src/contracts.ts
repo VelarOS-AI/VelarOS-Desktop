@@ -84,6 +84,7 @@ import type {
   DesktopBrowserViewportRequest,
   DesktopBrowserWorkspaceArtifactsRequest,
   DesktopBrowserWorkspaceFileRequest,
+  DesktopBrowserWorkspaceVisibilityRequest,
   DesktopProjectFilesChangedEvent,
   DesktopProjectGitStatus,
   DesktopProjectGitStatusRequest,
@@ -433,6 +434,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Browser_DetachPage]: IpcRequestContract<
     DesktopBrowserPageRuntimeRequest,
     Result<BrowserPageWindowState>
+  >
+  [IpcChannel.Browser_SetWorkspaceVisibility]: IpcRequestContract<
+    DesktopBrowserWorkspaceVisibilityRequest,
+    Result<void>
   >
   [IpcChannel.Browser_NavigatePage]: IpcRequestContract<
     DesktopBrowserPageNavigationRequest,

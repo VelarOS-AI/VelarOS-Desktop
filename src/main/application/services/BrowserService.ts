@@ -164,11 +164,14 @@ export interface BrowserServiceApi {
   onPageCaptureFreeze(listener: PageCaptureFreezeListener): () => void
   /** 界面盖好了这一次的定格图：在等它的截图开始截。 */
   confirmPageCaptureFrozen(freezeId: string): void
+  /** 工作区从挂载起就登记可见性，网页尚未接管时也算；一个窗口只释放自己的登记。 */
+  setWorkspaceVisible(sessionId: string, ownerId: number, visible: boolean): void
+  /** 窗口关闭或重载时收回它的全部可见性登记。 */
+  releaseWorkspaceVisibility(ownerId: number): void
   /**
-   * 订阅后台页面开关：浏览器工作区的会话在跑、界面切走了，运行要用网页时开；界面挂回 webview、这一轮结束、
-   * 离开站点或应用退出时关。返回退订函数。
+   * 订阅画中画需求：后台页面存在且工作区没有在任何界面显示时打开；工作区回到前台或后台页面关闭时收起。
    */
-  onBackgroundPageChanged(listener: BackgroundPageListener): () => void
+  onBackgroundPreviewChanged(listener: BackgroundPageListener): () => void
   /** 应用退出：释放运行时，关掉全部后台页面。 */
   close(): void
 }
@@ -190,12 +193,21 @@ export class BrowserService implements BrowserServiceApi {
   private readonly runningSessions = new Set<string>()
   /** 用外部浏览器的会话（非浏览器工作区）：站点不通知界面，也不开后台页面。 */
   private readonly externalSessions = new Set<string>()
+  private readonly workspaceViewers = new Map<string, Set<number>>()
+  private readonly backgroundSessions = new Set<string>()
+  private readonly backgroundPreviewListeners = new Set<BackgroundPageListener>()
+  private readonly releaseBackgroundPages: () => void
   public readonly previewFrames: BrowserServiceApi['previewFrames'] = {
     startPreviewFrameStream: (...args) => this.runtime.startPreviewFrameStream(...args),
     stopPreviewFrameStream: (sessionId) => this.runtime.stopPreviewFrameStream(sessionId),
   }
 
   public constructor(private readonly options: BrowserServiceOptions) {
+    this.releaseBackgroundPages = options.backgroundPages.onChanged((sessionId, open) => {
+      if (open) this.backgroundSessions.add(sessionId)
+      else this.backgroundSessions.delete(sessionId)
+      this.notifyBackgroundPreview(sessionId)
+    })
     this.runtime = options.createRuntime({
       // 页面自己导航（点链接、重定向、前进后退）：站点上下文跟着页面走。
       onSessionSiteChange: (sessionId, url, navigationHistory) =>
@@ -414,8 +426,33 @@ export class BrowserService implements BrowserServiceApi {
     pending.proceed()
   }
 
-  public onBackgroundPageChanged(listener: BackgroundPageListener): () => void {
-    return this.options.backgroundPages.onChanged(listener)
+  public setWorkspaceVisible(sessionId: string, ownerId: number, visible: boolean): void {
+    const wasVisible = this.workspaceViewers.has(sessionId)
+    const viewers = this.workspaceViewers.get(sessionId) ?? new Set<number>()
+    if (visible) viewers.add(ownerId)
+    else viewers.delete(ownerId)
+    if (viewers.size > 0) this.workspaceViewers.set(sessionId, viewers)
+    else this.workspaceViewers.delete(sessionId)
+    if (
+      wasVisible !== this.workspaceViewers.has(sessionId) &&
+      this.backgroundSessions.has(sessionId)
+    )
+      this.notifyBackgroundPreview(sessionId)
+  }
+
+  public releaseWorkspaceVisibility(ownerId: number): void {
+    for (const sessionId of this.workspaceViewers.keys())
+      this.setWorkspaceVisible(sessionId, ownerId, false)
+  }
+
+  public onBackgroundPreviewChanged(listener: BackgroundPageListener): () => void {
+    this.backgroundPreviewListeners.add(listener)
+    return () => this.backgroundPreviewListeners.delete(listener)
+  }
+
+  private notifyBackgroundPreview(sessionId: string): void {
+    const open = this.backgroundSessions.has(sessionId) && !this.workspaceViewers.has(sessionId)
+    this.notify(this.backgroundPreviewListeners, (listener) => listener(sessionId, open))
   }
 
   public close(): void {
@@ -427,6 +464,10 @@ export class BrowserService implements BrowserServiceApi {
     this.runningSessions.clear()
     this.runtime.dispose()
     this.options.backgroundPages.closeAll()
+    this.releaseBackgroundPages()
+    this.backgroundSessions.clear()
+    this.workspaceViewers.clear()
+    this.backgroundPreviewListeners.clear()
   }
 
   /**

@@ -5,6 +5,7 @@ import { test } from 'node:test'
 
 for (const scenario of [
   'browser-preview',
+  'browser-workspace-visibility',
   'hooks',
   'assistance',
   'history',

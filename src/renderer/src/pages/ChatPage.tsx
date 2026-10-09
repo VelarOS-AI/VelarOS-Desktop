@@ -17,6 +17,7 @@ import {
   shouldOpenBrowserSideChatInitially,
 } from '@/features/browser/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
+import { useBrowserWorkspaceVisibility } from '@/features/browser/hooks/useBrowserWorkspaceVisibility'
 import { useChatPageSurface } from '@/features/chat/hooks/useChatPageSurface/index'
 import { ChatCommandConsoleEntryPoint } from '@/features/chat/surfaces/ChatCommandConsoleEntryPoint'
 import { ChatDebugSplitSurface } from '@/features/chat/surfaces/ChatDebugSplitSurface'
@@ -94,6 +95,7 @@ function ChatPage({
       })
   )
   const isBrowserLayoutActive = shouldPresentBrowserWorkspaceStage(session.space)
+  useBrowserWorkspaceVisibility(session.id, isBrowserLayoutActive)
   const browserLinkOpenInFlightRef = useRef<Nullable<string>>(null)
   const currentBrowserPageUrlRef = useRef<Nullable<string>>(
     toNullable(browserContext?.url ?? session.browserSiteUrl)

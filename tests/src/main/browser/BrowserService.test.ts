@@ -16,6 +16,7 @@ import type {
   BrowserUserScriptLastRun,
 } from '@velaros-ai/velaros/browser/contracts'
 
+import { linkPreviewsToBackgroundPages } from '@main/application/services/BrowserBackgroundPreviews'
 import {
   type BrowserRuntimeCallbacks,
   BrowserService,
@@ -67,12 +68,21 @@ async function fixture(t: TestContext) {
       open: (sessionId) => {
         pages.opened.push(sessionId)
         const contents = pages.contents.get(sessionId) ?? ({} as WebContents)
+        const wasOpen = pages.contents.has(sessionId)
         pages.contents.set(sessionId, contents)
+        if (!wasOpen) for (const listener of pages.listeners) listener(sessionId, true)
         return contents
       },
-      close: (sessionId) => pages.closed.push(sessionId),
+      close: (sessionId) => {
+        pages.closed.push(sessionId)
+        if (pages.contents.delete(sessionId))
+          for (const listener of pages.listeners) listener(sessionId, false)
+      },
       closeAll: () => {
         pages.closedAll += 1
+        for (const sessionId of pages.contents.keys())
+          for (const listener of pages.listeners) listener(sessionId, false)
+        pages.contents.clear()
       },
       onChanged: (listener) => {
         pages.listeners.add(listener)
@@ -82,12 +92,36 @@ async function fixture(t: TestContext) {
   })
   const siteChanges: Array<{ sessionId: string; history?: BrowserNavigationHistoryRestore }> = []
   service.onSiteChanged((sessionId, history) => siteChanges.push({ sessionId, history }))
+  const previewCalls: string[] = []
+  const unlinkPreviews = linkPreviewsToBackgroundPages({
+    browser: service,
+    sessionTitle: async () => '浏览器任务',
+    windows: {
+      show: async (sessionId) => {
+        previewCalls.push(`show:${sessionId}`)
+      },
+      close: (sessionId) => {
+        previewCalls.push(`close:${sessionId}`)
+      },
+    },
+  })
   t.after(async () => {
+    unlinkPreviews()
     service.close()
     await rm(root, { recursive: true, force: true })
   })
   const called = (method: RuntimeMethod) => calls.filter((call) => call.method === method)
-  return { root, service, callbacks: () => callbacks, calls, called, answers, siteChanges, pages }
+  return {
+    root,
+    service,
+    callbacks: () => callbacks,
+    calls,
+    called,
+    answers,
+    siteChanges,
+    pages,
+    previewCalls,
+  }
 }
 
 const FrozenFrame: BrowserPagePreviewFrame = {
@@ -364,16 +398,104 @@ void test('a running session with no page on screen gets a background page at it
   assert.deepEqual(f.pages.closed, ['s1', 's1', 's1', 's2'])
   f.service.close()
   assert.equal(f.pages.closedAll, 1)
+})
 
-  // 后台页面的开关原样转给订阅方（画中画跟着它开关）
+void test('background preview subscriptions stop delivering after release', async (t) => {
+  const f = await fixture(t)
   const changes: Array<[string, boolean]> = []
-  const unsubscribe = f.service.onBackgroundPageChanged((sessionId, open) =>
+  const unsubscribe = f.service.onBackgroundPreviewChanged((sessionId, open) =>
     changes.push([sessionId, open])
   )
   for (const listener of f.pages.listeners) listener('s1', true)
   unsubscribe()
   for (const listener of f.pages.listeners) listener('s1', false)
   assert.deepEqual(changes, [['s1', true]])
+})
+
+void test('first navigation in a visible workspace never shows a preview while the webview is loading', async (t) => {
+  const f = await fixture(t)
+  // 工作区先显示空白首页，随后模型才进站；后台页必须仍能供正在等待的模型使用。
+  f.service.setWorkspaceVisible('s1', 1, true)
+  f.service.conversation('s1', 'embedded')
+  f.service.enterSite('s1', 'https://example.com/books')
+  const page = await f.callbacks().provideBackgroundPage('s1')
+  assert.equal(page?.webContents, f.pages.contents.get('s1'))
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(
+    f.previewCalls.some((call) => call.startsWith('show:')),
+    false
+  )
+
+  // presentPage 尚未完成时也保持前台，不依赖网页加载速度或延迟计时器。
+  const attaching = Promise.withResolvers<unknown>()
+  f.answers.presentPage = () => attaching.promise
+  const attached = f.service.attachPage({ sessionId: 's1', webContentsId: 7 })
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(
+    f.previewCalls.some((call) => call.startsWith('show:')),
+    false
+  )
+  attaching.resolve(undefined)
+  await attached
+  assert.equal(
+    f.previewCalls.some((call) => call.startsWith('show:')),
+    false
+  )
+})
+
+void test('switching away opens the background preview and returning closes it before the webview attaches', async (t) => {
+  const f = await fixture(t)
+  f.service.setWorkspaceVisible('s1', 1, true)
+  f.service.conversation('s1', 'embedded')
+  f.service.enterSite('s1', 'https://example.com')
+  await f.callbacks().provideBackgroundPage('s1')
+  f.service.setWorkspaceVisible('s1', 1, false)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(
+    f.previewCalls.filter((call) => call.startsWith('show:')),
+    ['show:s1']
+  )
+  f.service.setWorkspaceVisible('s1', 1, true)
+  assert.equal(f.previewCalls.at(-1), 'close:s1')
+
+  // 已开始异步查标题时切回，也不能迟到地弹窗。
+  f.service.setWorkspaceVisible('s1', 1, false)
+  f.service.setWorkspaceVisible('s1', 1, true)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(
+    f.previewCalls.filter((call) => call.startsWith('show:')),
+    ['show:s1']
+  )
+})
+
+void test('visibility belongs to each window and session; closing the last viewer restores the preview', async (t) => {
+  const f = await fixture(t)
+  f.service.setWorkspaceVisible('s1', 1, true)
+  f.service.setWorkspaceVisible('s1', 2, true)
+  for (const sessionId of ['s1', 's2']) {
+    f.service.conversation(sessionId, 'embedded')
+    f.service.enterSite(sessionId, 'https://example.com')
+    await f.callbacks().provideBackgroundPage(sessionId)
+  }
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(
+    f.previewCalls.filter((call) => call.startsWith('show:')),
+    ['show:s2']
+  )
+  f.service.releaseWorkspaceVisibility(1)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(
+    f.previewCalls.filter((call) => call.startsWith('show:')),
+    ['show:s2']
+  )
+  f.service.releaseWorkspaceVisibility(2)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(
+    f.previewCalls.filter((call) => call.startsWith('show:')),
+    ['show:s2', 'show:s1']
+  )
+  f.service.settleRun('s1')
+  assert.equal(f.previewCalls.at(-1), 'close:s1')
 })
 
 void test('external browser sessions connect or launch on demand, reuse their own tab and reopen it when closed', async (t) => {
