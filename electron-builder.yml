@@ -25,9 +25,7 @@ electronLanguages:
   - zh-CN
 
 # 两道产物门禁：打包后检查源码/map/ASAR 布局；签名后检查 Fuses、Developer ID 与公证票据。
-afterPack:
-  - ./scripts/build/prepareWindowsUpdater.mjs
-  - ./scripts/build/releaseSecurity.mjs
+afterPack: ./scripts/build/releaseSecurity.mjs
 afterSign: ./scripts/build/releaseSecurity.mjs
 
 # Electron 二进制级加固。Fuses 在签名前写入，后续篡改会破坏操作系统代码签名。

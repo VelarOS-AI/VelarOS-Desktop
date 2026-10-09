@@ -137,6 +137,15 @@ test('rejects CommonJS loading of ESM platform packages from the main-process bu
   await assert.rejects(assertNoPlatformRequire(brokenRoot), /@velaros-ai\/html-artifacts/u)
 })
 
+test('resolves the packaged application hook as a callable handler', async () => {
+  const config = builderRequire('js-yaml').load(
+    await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')
+  )
+  const { resolveFunction } = builderRequire('./out/util/resolve.js')
+  const handler = await resolveFunction('module', config.afterPack, 'afterPack', repoRoot)
+  assert.equal(typeof handler, 'function')
+})
+
 test('maps TypeScript standard libraries into their native ASAR package path', async () => {
   const config = builderRequire('js-yaml').load(
     await readFile(join(repoRoot, 'electron-builder.yml'), 'utf8')

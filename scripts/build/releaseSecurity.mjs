@@ -10,6 +10,7 @@ import { promisify } from 'node:util'
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { assertExternalEsmArchive } from './externalEsmArchive.mjs'
 import { assertNodeRuntimePackages } from './nodeRuntimePackages.mjs'
+import prepareWindowsUpdater from './prepareWindowsUpdater.mjs'
 
 const execFileAsync = promisify(execFile)
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -472,6 +473,7 @@ export async function assertPackagedNodeRuntime(entries, unpackedRoot) {
 }
 
 async function afterPack(context) {
+  await prepareWindowsUpdater(context)
   const resourcesDirectory = context.packager.getResourcesDir(context.appOutDir)
   const archivePath = join(resourcesDirectory, 'app.asar')
   if (!(await pathExists(archivePath))) throw new Error(`缺少 app.asar：${archivePath}`)
