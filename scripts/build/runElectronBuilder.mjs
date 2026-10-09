@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { resolveGeneratedPath } from '../generatedPaths.mjs'
 import { finalizeWindowsUpdate } from './finalizeWindowsUpdate.mjs'
+import { packageComputerUseResources } from './packageComputerUseResources.mjs'
 import { prepareNodeRuntimePackages } from './nodeRuntimePackages.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -110,6 +111,7 @@ try {
   await mkdir(dirname(nodeRuntimeRoot), { recursive: true })
   await rm(nodeRuntimeRoot, { recursive: true, force: true })
   await prepareNodeRuntimePackages(repoRoot, nodeRuntimeRoot)
+  await packageComputerUseResources(repoRoot)
   await isolateCurrentPrebuild()
   await isolateCurrentCanvasPackage()
   await runBuilder(process.argv.slice(2))

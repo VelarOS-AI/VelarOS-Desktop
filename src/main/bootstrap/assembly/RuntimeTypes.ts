@@ -1,3 +1,4 @@
+import type { ComputerRuntimeApi } from '@velaros-ai/velaros/computer'
 import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
 
 import type { VelarHookGuideRelayApi } from '@main/adapters/hooks/VelarHookGuideRelay'
@@ -20,6 +21,7 @@ import type { DesktopUpdateServiceApi } from '../../application/services/Desktop
 import type { HistoryServiceApi } from '../../application/services/HistoryService'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import type { ModelService } from '../../application/services/ModelService'
+import type { PluginService } from '../../application/services/PluginService'
 import type { ProjectFileBrowserApi } from '../../application/services/ProjectFileBrowser'
 import type { ProjectGitStatusReaderApi } from '../../application/services/ProjectGitStatusReader'
 import type { RuntimeInspectionApi } from '../../application/services/RuntimeInspectionService'
@@ -30,10 +32,14 @@ import type { ChatPayloadStoreApi } from '../../application/state/ChatPayloadSto
 import type { ChatStateStoreApi } from '../../application/state/ChatStateStore'
 import type { ProductAnalyticsConsentApi } from '../../application/state/ProductAnalyticsConsent'
 import type { StreamRecoveryStoreApi } from '../../application/state/StreamRecoveryStore'
+import type { PluginStore } from '../../infrastructure/storage/PluginStore'
 
 /** IPC 层最终会使用的应用服务集合。 */
 interface ServiceBundle {
   /** Skill 安装、授权与会话依赖环境的持久所有者。 */
+  plugins: PluginService
+  pluginStore: PluginStore
+  computer: ComputerRuntimeApi
   skills: SkillRegistryApi
   runtimeInspection: RuntimeInspectionApi
   assistanceService: AssistanceServiceApi

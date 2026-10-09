@@ -5,6 +5,8 @@ import { app } from 'electron'
 
 import { toOptional } from '@velaros-ai/core'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
+import type { ComputerSpacePort } from '@velaros-ai/velaros/computer'
+import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
 import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
@@ -49,6 +51,8 @@ export function assembleConversation(deps: {
   velarHookRuntime: VelarHookRuntimeApi
   shellHosts: ShellHostRegistryApi
   memory: MemoryServiceApi
+  computer?: ComputerSpacePort
+  locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
   skills: SkillRegistryApi
   feedback: AgentFeedbackApi
   browser: Pick<BrowserServiceApi, 'conversation' | 'getSite'>
@@ -64,6 +68,8 @@ export function assembleConversation(deps: {
   })
   return createConversationRuntime({
     skills: deps.skills,
+    computer: deps.computer,
+    locateMarkItDown: deps.locateMarkItDown,
     feedback: deps.feedback,
     nodeExecutable: resolveStandardNodeExecutable(),
     nodePackagesDirectory: app.isPackaged ? join(process.resourcesPath, 'node-runtime') : undefined,

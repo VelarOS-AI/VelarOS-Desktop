@@ -485,7 +485,12 @@ async function fixture(t, generate, overrides = {}) {
   const skills = createSkillRegistry({
     directory: store,
     nodeVersion: process.versions.node,
-    builtins: [...builtinSkillDirectories(), join(root, 'resources/skills/problem-feedback')],
+    builtins: [
+      ...builtinSkillDirectories(),
+      ...['problem-feedback', 'office', 'computeruse'].map((id) =>
+        join(root, 'resources/skills', id)
+      ),
+    ],
     packages: nodeRuntimePackages.defaults(),
     lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
     installer: { install: async () => assert.fail('unexpected installation') },
@@ -2866,7 +2871,12 @@ test(
     const skills = createSkillRegistry({
       directory: store,
       nodeVersion: process.versions.node,
-      builtins: [...builtinSkillDirectories(), join(root, 'resources/skills/problem-feedback')],
+      builtins: [
+        ...builtinSkillDirectories(),
+        ...['problem-feedback', 'office', 'computeruse'].map((id) =>
+          join(root, 'resources/skills', id)
+        ),
+      ],
       packages: nodeRuntimePackages.defaults(),
       lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
       installer: {
@@ -3102,5 +3112,83 @@ test(
     assert.equal(await readFile(direct, 'utf8'), 'Node wrote this')
     assert.equal(await readFile(child, 'utf8'), 'Child wrote this')
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+  }
+)
+
+test(
+  'Desktop builtin Office and Computer Use follow chat selection and lazy skill lookup',
+  { timeout: 30000 },
+  async (t) => {
+    for (const selected of [false, true])
+      await t.test(`selected: ${selected}`, async (t) => {
+        const typed = []
+        const f = await fixture(
+          t,
+          async function* (input, _signal, call) {
+            yield {
+              type: 'text',
+              text:
+                call === 1
+                  ? execute(
+                      input,
+                      `
+        import {readFile,writeFile} from 'node:fs/promises';
+        import {join} from 'node:path';
+        const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
+        const available = catalog.capabilities.map((item)=>item.module);
+        if(available.includes('velaros:office-documents') !== ${selected} || available.includes('velaros:computer') !== ${selected}) throw Error('selection did not control host capabilities');
+        if(available.includes('velaros:markitdown')) throw Error('uninstalled plugin was exposed');
+        ${
+          selected
+            ? `
+          const {load}=await import('velaros:skills');
+          const guides=await Promise.all(['@velaros-ai/skill-office','@velaros-ai/skill-computeruse'].map(name=>load({name})));
+          if(!guides.every(item=>item.instructions)) throw Error('skill instructions unavailable');
+          const {createWord,preview}=await import('velaros:office-documents');
+          const written=await createWord({outputPath:'plugin-report.docx',content:'# Plugin proof'});
+          const checked=await preview({inputPath:written.path});
+          if(checked.kind!=='docx') throw Error('office preview failed');
+          const {typeText}=await import('velaros:computer');
+          await typeText({text:'selection-proof'});
+        `
+            : ''
+        }
+        console.log('BUILTIN-SKILL-PROOF');
+      `
+                    )
+                  : done(input),
+            }
+            yield { type: 'finish', reason: 'stop' }
+          },
+          {
+            computer: {
+              ensureAvailable: async () => ({ available: true, reason: 'available', detail: null }),
+              typeText: async (text) => {
+                typed.push(text)
+                return { typed: text.length }
+              },
+            },
+          }
+        )
+        const selection = selected
+          ? skillComposition.select(
+              await f.options.skills.list(),
+              [],
+              ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse']
+            )
+          : []
+        const run = f.runtime
+          .resolve('session')
+          .submit(
+            {},
+            { ...request(undefined, 'Verify selected skills'), space: 'system', skills: selection }
+          )
+        await run.accepted
+        await run.completed
+        assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
+        assert.deepEqual(typed, selected ? ['selection-proof'] : [])
+        assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
+        assert.doesNotMatch(f.frames[0].compiledPrompt, /先截图观察当前画面/u)
+      })
   }
 )

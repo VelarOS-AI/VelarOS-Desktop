@@ -111,6 +111,12 @@ import type {
   SystemRevealPathResult,
 } from './desktopSystemContracts'
 import type {
+  DesktopPlugin,
+  DesktopPluginInstallRequest,
+  PluginPermissionId,
+  PluginPermissionStatus,
+} from './plugins'
+import type {
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
   WorkspaceProjectReadFileRequest,
@@ -272,6 +278,14 @@ interface RendererIpcMethodTable {
   setBrowserConfig: (config: DesktopBrowserConfig) => Promise<Result<void>>
 
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
+  listPlugins: () => Promise<Result<readonly DesktopPlugin[]>>
+  installPlugin: (request: DesktopPluginInstallRequest) => Promise<Result<void>>
+  cancelPluginInstall: (requestId: string) => Promise<Result<void>>
+  setPluginEnabled: (id: string, enabled: boolean) => Promise<Result<void>>
+  removePlugin: (id: string) => Promise<Result<void>>
+  onPluginsChanged: (cb: () => void) => () => void
+  listCapabilityPermissions: () => Promise<Result<readonly PluginPermissionStatus[]>>
+  requestCapabilityPermission: (id: PluginPermissionId) => Promise<Result<PluginPermissionStatus>>
   listSkills: () => Promise<Result<readonly SkillRecord[]>>
   installSkill: (request: DesktopSkillInstallRequest) => Promise<Result<SkillRecord>>
   removeSkill: (name: string) => Promise<Result<void>>
@@ -507,6 +521,14 @@ export interface RendererIpcApi {
     | 'getChatConfig'
     | 'setChatConfig'
     | 'onConfigChangedExternally'
+    | 'listPlugins'
+    | 'installPlugin'
+    | 'cancelPluginInstall'
+    | 'setPluginEnabled'
+    | 'removePlugin'
+    | 'onPluginsChanged'
+    | 'listCapabilityPermissions'
+    | 'requestCapabilityPermission'
     | 'listSkills'
     | 'installSkill'
     | 'removeSkill'

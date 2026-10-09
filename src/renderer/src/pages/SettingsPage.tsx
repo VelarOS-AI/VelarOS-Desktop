@@ -18,6 +18,7 @@ import {
 } from '@/components/shell/RenderErrorBoundary'
 import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
 import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
+import { PluginSettingsSection } from '@/features/plugins/PluginSettingsSection'
 import { SkillSettingsSection } from '@/features/skills/SkillSettingsSection'
 import {
   type SettingsFocusTarget,
@@ -45,6 +46,8 @@ function renderSettingsTab(
       return <PermissionsSettingsSection />
     case 'model':
       return <ModelSettingsSection providerCardRef={providerCardRef} />
+    case 'plugins':
+      return <PluginSettingsSection />
     case 'skills':
       return <SkillSettingsSection />
     case 'memory':

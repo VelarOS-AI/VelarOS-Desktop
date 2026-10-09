@@ -1,0 +1,142 @@
+// 用途：下载并校验固定版本的自包含 CPython，复制到能力包，避免依赖用户机器上的 Python。
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+
+import { x as extract } from 'tar'
+
+const run = promisify(execFile)
+const Release = '20261003'
+const Version = '3.12.15'
+const Targets = {
+  'darwin-arm64': [
+    'aarch64-apple-darwin',
+    'ad8d0c637c0a36b967b310e2c07254f4d2ca8cabaa7699e55ed6290aceb481a2',
+  ],
+  'darwin-x64': [
+    'x86_64-apple-darwin',
+    '562c30864ece2cb1d3e0ad66a1acd498611a47e5a10ce81b99158bef1ccbd355',
+  ],
+  'linux-arm64': [
+    'aarch64-unknown-linux-gnu',
+    '6541297dd1798dec8b98c3ad7492808a5b9d1c126801ceb2011e7754cd20d1ce',
+  ],
+  'linux-x64': [
+    'x86_64-unknown-linux-gnu',
+    '731af898886c5f821890dc901eca3c651cca8e51fa7308c159d12a1194aeac91',
+  ],
+  'win32-arm64': [
+    'aarch64-pc-windows-msvc',
+    'b39c6c3aac8a88ae42fd4f2ca5a832d1e78b55506f33f0498de4dd6fc38b5162',
+  ],
+  'win32-x64': [
+    'x86_64-pc-windows-msvc',
+    '6fba7f2ae506facf41d457ea8293c7497910a675c69a4e954875169410a50402',
+  ],
+}
+
+export function pythonExecutable(root) {
+  return process.platform === 'win32'
+    ? join(root, 'python', 'python.exe')
+    : join(root, 'python', 'bin', 'python3')
+}
+
+export async function preparePython(root, cache) {
+  const target = Targets[`${process.platform}-${process.arch}`]
+  if (!target) throw new Error('Unsupported Python runtime platform')
+  const [triple, checksum] = target
+  await mkdir(cache, { recursive: true })
+  const name = `cpython-${Version}+${Release}-${triple}-install_only_stripped.tar.gz`
+  const archive = join(cache, name)
+  let content = await readFile(archive).catch((error) => {
+    if (error.code === 'ENOENT') return undefined
+    throw error
+  })
+  if (!content || createHash('sha256').update(content).digest('hex') !== checksum) {
+    const temporary = await mkdtemp(join(cache, 'download-'))
+    try {
+      const downloaded = join(temporary, name)
+      await run(
+        'curl',
+        [
+          '--fail',
+          '--location',
+          '--retry',
+          '2',
+          '--output',
+          downloaded,
+          `https://github.com/astral-sh/python-build-standalone/releases/download/${Release}/${encodeURIComponent(name)}`,
+        ],
+        { timeout: 300_000, maxBuffer: 1024 * 1024 }
+      )
+      content = await readFile(downloaded)
+      if (createHash('sha256').update(content).digest('hex') !== checksum)
+        throw new Error('CPython download checksum mismatch')
+      await rename(downloaded, archive)
+    } finally {
+      await rm(temporary, { recursive: true, force: true })
+    }
+  }
+  await mkdir(root, { recursive: true })
+  await extract({ file: archive, cwd: root, strict: true })
+  // 最终插件归档只含普通文件；避免符号链接泄露到插件安装边界。
+  const expanded = join(root, 'python-copy')
+  await cp(join(root, 'python'), expanded, { recursive: true, dereference: true })
+  await rm(join(root, 'python'), { recursive: true, force: true })
+  await rename(expanded, join(root, 'python'))
+  await writeFile(
+    join(root, 'python-source.json'),
+    JSON.stringify({ release: Release, version: Version, file: name, sha256: checksum }, null, 2) +
+      '\n'
+  )
+}
+
+export async function installPythonPackages(root, args, cache) {
+  const installation = run(
+    pythonExecutable(root),
+    [
+      '-I',
+      '-m',
+      'pip',
+      '--isolated',
+      'install',
+      '--index-url',
+      'https://pypi.org/simple',
+      '--disable-pip-version-check',
+      '--timeout',
+      '60',
+      '--no-compile',
+      '--cache-dir',
+      cache,
+      ...args,
+    ],
+    {
+      timeout: 900_000,
+      maxBuffer: 8 * 1024 * 1024,
+      // 源码依赖的构建子进程也使用同一缓存和下载超时。
+      env: {
+        ...process.env,
+        PIP_CACHE_DIR: cache,
+        PIP_TIMEOUT: '60',
+        PIP_DISABLE_PIP_VERSION_CHECK: '1',
+      },
+    }
+  )
+  installation.child.stdout?.pipe(process.stdout, { end: false })
+  installation.child.stderr?.pipe(process.stderr, { end: false })
+  await installation
+  await run(pythonExecutable(root), ['-I', '-m', 'pip', 'check'], { timeout: 30_000 })
+  const { stdout } = await run(pythonExecutable(root), ['-I', '-m', 'pip', 'freeze'], {
+    timeout: 30_000,
+  })
+  await writeFile(join(root, 'requirements.lock.txt'), stdout)
+}
+
+export async function checkPython(root, source, timeoutMs = 30_000) {
+  await run(pythonExecutable(root), ['-I', '-B', '-c', source], {
+    timeout: timeoutMs,
+    env: { ...process.env, PYTHONPATH: '', PYTHONHOME: '' },
+  })
+}

@@ -17,6 +17,7 @@ import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRule
 import { AccountIpcRequestArgSchemas } from './AccountRequestSchemas'
 import { ChatIpcRequestArgSchemas } from './ChatRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
+import { PluginIpcRequestArgSchemas } from './PluginRequestSchemas'
 import { EmptyArgsSchema, OptionalStringSchema, single, withSession } from './schemaPrimitives'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
 import { SkillIpcRequestArgSchemas } from './SkillRequestSchemas'
@@ -44,6 +45,7 @@ const IpcRequestArgSchemas = {
   ...BackgroundTasksIpcRequestArgSchemas,
   ...MemoryIpcRequestArgSchemas,
   ...SkillIpcRequestArgSchemas,
+  ...PluginIpcRequestArgSchemas,
   ...AttachmentsIpcRequestArgSchemas,
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 

@@ -1,0 +1,11 @@
+{
+  "name": "@velaros-ai/skill-computeruse",
+  "version": "1.0.0",
+  "description": "屏幕截图、鼠标操作与键盘输入。",
+  "agentSkill": {
+    "instructions": "SKILL.md",
+    "hostCapabilities": [
+      "velaros:computer"
+    ]
+  }
+}

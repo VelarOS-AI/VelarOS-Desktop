@@ -24,10 +24,12 @@ export function PermissionsSettingsSection(): ReactElement {
       <SettingsCard>
         {permissions.items.map((item) => (
           <SettingsRow key={item.id} title={item.title} description={item.description}>
-            {item.granted ? (
-              <SettingsStatus tone="success">{item.statusLabel}</SettingsStatus>
+            {item.granted || !item.canRequest ? (
+              <SettingsStatus tone={item.granted ? 'success' : 'info'}>
+                {item.granted ? item.statusLabel : item.actionLabel}
+              </SettingsStatus>
             ) : (
-              <Button size="sm" variant="default" onClick={item.onRequest}>
+              <Button size="sm" variant="default" disabled={item.busy} onClick={item.onRequest}>
                 {item.actionLabel}
               </Button>
             )}

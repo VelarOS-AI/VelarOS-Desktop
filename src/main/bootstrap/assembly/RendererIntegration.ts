@@ -1,5 +1,7 @@
 import { IpcChannel } from '@velaros/ipc'
-import { Notification, session, shell } from 'electron'
+import { desktopCapturer, Notification, session, shell, systemPreferences } from 'electron'
+
+import { Log } from '@velaros-ai/core'
 
 import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
 
@@ -13,6 +15,7 @@ import {
   DesktopPermissionService,
   type DesktopPermissionServiceApi,
 } from '../../application/services/DesktopPermissionService'
+import type { PluginService } from '../../application/services/PluginService'
 import {
   SessionPermissionService,
   type SessionPermissionServiceApi,
@@ -48,9 +51,45 @@ export function assembleProductAnalyticsConsent(
 }
 
 /** 系统权限服务只借用 Electron 原生设施和当前通知配置。 */
-export function assemblePermissions(config: ConfigServiceApi): DesktopPermissionServiceApi {
+export function assemblePermissions(
+  config: ConfigServiceApi,
+  plugins: Pick<PluginService, 'permissions'>
+): DesktopPermissionServiceApi {
   return new DesktopPermissionService({
     platform: process.platform,
+    capabilities: {
+      list: () => [
+        { id: 'screen-recording', plugin: 'Computer Use' },
+        { id: 'accessibility', plugin: 'Computer Use' },
+        ...plugins.permissions(),
+      ],
+      status: (id) => {
+        if (process.platform !== 'darwin') return 'unknown'
+        return id === 'screen-recording'
+          ? systemPreferences.getMediaAccessStatus('screen')
+          : systemPreferences.isTrustedAccessibilityClient(false)
+            ? 'granted'
+            : 'denied'
+      },
+      request: async (id) => {
+        if (process.platform !== 'darwin') return
+        if (id === 'accessibility') {
+          systemPreferences.isTrustedAccessibilityClient(true)
+          return
+        }
+        try {
+          // 仅在用户点击授权后触发系统请求，零尺寸缩略图不读取屏幕画面。
+          await desktopCapturer.getSources({
+            types: ['screen'],
+            thumbnailSize: { width: 0, height: 0 },
+            fetchWindowIcons: false,
+          })
+        } catch (error) {
+          // 系统拒绝后仍可打开对应设置页；状态由原生查询重新读取。
+          Log.tag('DesktopPermissions').warn('屏幕录制权限申请未完成', error)
+        }
+      },
+    },
     isNotificationSupported: () => Notification.isSupported(),
     getNotificationPermissionStatus: () =>
       config.systemConfig.advancedRuntime.systemNotificationsPermissionStatus,

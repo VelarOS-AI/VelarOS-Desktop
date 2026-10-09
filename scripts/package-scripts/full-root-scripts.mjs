@@ -12,6 +12,8 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
     'bun run check && electron-vite build && node scripts/build/verifyElectronOutput.mjs && node scripts/build/checkBundleBudgets.mjs',
   ],
   ['build:incremental', 'node scripts/build/buildIncremental.mjs'],
+  ['build:computer-use', 'node scripts/build/packageComputerUseResources.mjs'],
+  ['build:plugins', 'node scripts/build/packagePluginArtifacts.mjs'],
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
   ['check:conversation-runtime', 'node scripts/checks/conversationRuntime.mjs'],
   ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],

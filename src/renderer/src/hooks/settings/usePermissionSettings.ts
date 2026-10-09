@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react'
+import type { PluginPermissionId, PluginPermissionStatus } from '@velaros/ipc'
 import { type SystemNotificationPermissionStatus } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 
+import { Result } from '@velaros-ai/core/result'
+
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
+import { rendererIpc } from '@/ipc'
 
 import {
   readNotificationPermission,
@@ -11,10 +16,12 @@ import {
 } from './notificationPermission'
 
 interface SystemPermissionItem {
-  id: 'notification'
+  id: 'notification' | PluginPermissionId
   title: string
   description: string
   granted: boolean
+  canRequest: boolean
+  busy?: boolean
   statusLabel: string
   actionLabel: string
   onRequest: () => void
@@ -27,11 +34,13 @@ interface UsePermissionSettingsReturn {
 }
 
 /**
- * 权限设置页负责系统通知权限的申请与状态展示。
+ * 权限设置页负责通知、内置能力与启用插件的权限申请和状态展示。
  * 执行确认策略、系统通知开关和调试能力位于「偏好」中的高级运行时分类。
  */
 export function usePermissionSettings(): UsePermissionSettingsReturn {
-  const { t } = useStableGlobalMessageTranslate()
+  const { t, locale, messageLatest } = useStableGlobalMessageTranslate()
+  const [capabilities, setCapabilities] = useState<readonly PluginPermissionStatus[]>([])
+  const [busy, setBusy] = useState<PluginPermissionId>()
   const {
     advancedRuntime: { setConfig: setAdvancedRuntimeConfig },
   } = useAppConfig()
@@ -40,14 +49,45 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
     readNotificationPermission
   )
 
+  const refreshCapabilities = useMemoizedFn(async (): Promise<void> => {
+    try {
+      setCapabilities(Result.unwrap(await rendererIpc.settings.listCapabilityPermissions()))
+    } catch (error) {
+      messageLatest.current.error({
+        title: t('settings.permissionOperationFailed'),
+        description: translateAppErrorMessage(locale, error),
+      })
+    }
+  })
+  const requestCapability = useMemoizedFn(async (id: PluginPermissionId): Promise<void> => {
+    setBusy(id)
+    try {
+      Result.unwrap(await rendererIpc.settings.requestCapabilityPermission(id))
+      await refreshCapabilities()
+    } catch (error) {
+      messageLatest.current.error({
+        title: t('settings.permissionOperationFailed'),
+        description: translateAppErrorMessage(locale, error),
+      })
+    } finally {
+      setBusy(undefined)
+    }
+  })
+
   // 回到窗口（多半是刚从系统设置授权回来）时重读一次。
   useEffect(() => {
     const onFocus = (): void => {
       setNotificationStatus(readNotificationPermission())
+      void refreshCapabilities()
     }
+    void refreshCapabilities()
+    const unsubscribe = rendererIpc.settings.onPluginsChanged(() => void refreshCapabilities())
     window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
-  }, [])
+    return () => {
+      unsubscribe()
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [refreshCapabilities])
 
   const handleRequestNotification = useMemoizedFn(async (): Promise<void> => {
     const status = await requestSystemNotificationPermission()
@@ -60,8 +100,36 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
     title: t('settings.permissionSystemGroupTitle'),
     description: t('settings.permissionSystemGroupDescription'),
     items: [
+      ...capabilities.map((permission) => ({
+        id: permission.id,
+        title: t(
+          permission.id === 'screen-recording'
+            ? 'settings.permissionScreenRecording'
+            : 'settings.permissionAccessibility'
+        ),
+        description: t('settings.permissionCapabilityHint', {
+          names: permission.plugins.join(', '),
+        }),
+        granted: permission.status === 'granted',
+        canRequest: permission.canRequest,
+        busy: busy === permission.id,
+        statusLabel: t(
+          permission.status === 'granted'
+            ? 'settings.permissionSystemGranted'
+            : 'settings.permissionSystemNotGranted'
+        ),
+        actionLabel: t(
+          permission.canRequest
+            ? 'settings.permissionSystemRequestAction'
+            : 'settings.permissionManual'
+        ),
+        onRequest: () => {
+          void requestCapability(permission.id)
+        },
+      })),
       {
         id: 'notification',
+        canRequest: true,
         title: t('settings.systemNotificationsPermissionLabel'),
         description: t('settings.systemNotificationsPermissionHint'),
         granted: notificationStatus === 'granted',

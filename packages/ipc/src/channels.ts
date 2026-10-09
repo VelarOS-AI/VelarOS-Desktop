@@ -103,6 +103,14 @@ export enum IpcChannel {
   Config_ChangedExternally = 'config:changed-externally',
 
   // 长期记忆：设置页列出有记忆的作用域、看里面的条目、删一条。
+  Plugins_List = 'plugins:list',
+  Plugins_Install = 'plugins:install',
+  Plugins_CancelInstall = 'plugins:cancel-install',
+  Plugins_SetEnabled = 'plugins:set-enabled',
+  Plugins_Remove = 'plugins:remove',
+  Plugins_Changed = 'plugins:changed',
+  System_ListCapabilityPermissions = 'system:list-capability-permissions',
+  System_RequestCapabilityPermission = 'system:request-capability-permission',
   Skills_List = 'skills:list',
   Skills_Install = 'skills:install',
   Skills_Remove = 'skills:remove',

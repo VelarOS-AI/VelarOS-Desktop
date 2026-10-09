@@ -757,6 +757,22 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     maxLength: 'Up to {max} characters',
   },
   settings: {
+    tabPlugins: 'Plugins',
+    pluginsDescription:
+      'Installing a plugin registers its skills. Select them in chat so the model can look up instructions when needed.',
+    pluginInstall: 'Install plugin',
+    pluginInstalling: 'Installing…',
+    pluginRemove: 'Uninstall',
+    pluginEnabled: 'Enable plugin',
+    pluginOperationFailed: 'Plugin operation failed',
+    skillPlugin: 'Plugin: {name}',
+    permissionScreenRecording: 'Screen recording',
+    permissionAccessibility: 'Accessibility',
+    permissionCapabilityHint:
+      'Used by {names}. Return to this window after granting access to refresh the status.',
+    permissionManual: 'Manage in system settings',
+    permissionOperationFailed: 'Permission operation failed',
+
     title: 'Settings',
     tabPreferences: 'System',
     tabPermissions: 'Permissions',

@@ -60,12 +60,16 @@ export function SkillSettingsSection(): ReactElement {
             title={`${skill.manifest.name} · ${skill.manifest.version}`}
             description={skill.manifest.description}
             action={
-              skill.builtin && (
-                <SettingsStatus tone="info">{t('settings.skillOfficial')}</SettingsStatus>
+              (skill.builtin || skill.plugin) && (
+                <SettingsStatus tone="info">
+                  {skill.plugin
+                    ? t('settings.skillPlugin', { name: skill.plugin })
+                    : t('settings.skillOfficial')}
+                </SettingsStatus>
               )
             }
           >
-            {!skill.builtin && (
+            {!(skill.builtin || skill.plugin) && (
               <IconButton
                 size="icon-sm"
                 variant="destructiveGhost"

@@ -47,7 +47,7 @@ Platform 与 UI 默认消费固定本机依赖快照与 UI 发布版本：`@vela
 
 Node 的每轮输入显示当前任务、有效材料、失败和后台工作；空观察区、空笔记以及内部统计由宿主保存。宿主目录里的同名 `.d.ts` 与 `.mjs` 分别提供正式类型合同和普通 ES 模块客户端，文件名由模块身份确定。
 
-Skill 是运行时扩展的安装单元：可以只提供 `SKILL.md`、公开标准 npm 包，或同时提供说明和外部能力。设置页负责从本地目录导入、查看、升级与删除；聊天框「+」选择当前会话加载的 Skill；Platform 的 `skills` 服务负责验证、暂存安装、原子发布和固定环境。会话合并工作区默认 Skill 与本次发送的显式选择后取得环境租约，执行目录的 `index.json` 分别列出 `packages`、`skills` 与当前授权的 `capabilities`；Skill 正文只在需要时读取，标准 npm 包直接 import。标准包也列出实际版本、原包目录、package.json 和 README 入口，随包类型声明与实现可供按需核对 API。
+Skill 是有限模块能力与使用说明的选择单元：可提供 `SKILL.md`、标准 npm 包和声明的宿主模块。独立 Skill 在设置页从本地目录导入、查看、升级与删除；插件内部 Skill 随完整插件安装并自动注册。聊天框「+」选择当前会话授权的 Skill；Platform 的 `skills` 服务负责验证、原子发布和固定环境。会话合并工作区默认 Skill 与本次发送的显式选择后取得环境租约，执行目录的 `index.json` 分别列出 `packages`、`skills` 与当前授权的 `capabilities`；Skill 正文只在需要时读取，标准 npm 包直接 import。标准包也列出实际版本、原包目录、package.json 和 README 入口，随包类型声明与实现可供按需核对 API。
 
 Skill 能力由自包含 TypeScript 声明生成合同，入口代码在受控 Node 子进程运行，每次调用经过 Kernel 并重新检查当前安装代次与授权。主聊天每轮按名称、安装代次和能力授权取得固定环境，日常任务和项目工作区默认 Skill 集为空；项目事务与代码查询由宿主按项目根提供，浏览器工作区默认加载内置 browser；升级后重新选择新版本，卸载或升级立即阻止旧代次后续能力调用。本轮执行及其后台任务结束后释放租约并回收旧版本；安装脚本默认关闭，可在安装时显式开启。
 
@@ -81,12 +81,12 @@ Node 程序及其子进程使用本机访问权限。Node 内部的文件和子�
 
 - 入口 `main.tsx` → `RootRuntime`（路由、配置、账号、i18n）→ `StartupSequence` → `App`（侧栏、顶栏、页面路由）。页面是静态页表（`pages/registry`）：对话、后台任务、归档、个人、用量、设置。
 - 目录：`components/`（通用与业务组件）、`features/`（chat、project、browser、memory、codeViewer、onboarding、shell…）、`hooks/`（聊天运行时与 store、设置、工作区）、`runtime/`（账号、价格、会话投影、会话渲染槽）、`styles/`、`utils/`、`i18n/`、`ipc.ts`（renderer IPC facade，所有调用经 `rendererIpc`）。
-- 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆、Skill。Skill 变更广播会直接刷新已打开的设置页与聊天候选列表。
+- 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆、Skill 与插件。Skill 变更广播会直接刷新已打开的设置页与聊天候选列表。
 - 构建期 CSP 注入在 `electron.vite.config.ts`；Vite 陈旧 chunk 的自愈见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)，widget 的沙箱预览见 [html-artifacts.md](./html-artifacts.md)。
 
 ## 数据根
 
-开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）、`skills/`（安装索引、包版本、环境、租约与 npm 缓存）与 `storage/`：`chat/`（`folders.json` 与各会话目录）、`long-term-memory/`（一个作用域一个目录的 Markdown 记忆）等。Platform 会话状态在 appData 的 `VelarOS/platform/<数据根哈希>` 下。
+开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）、`skills/`（安装索引、包版本、环境、租约与 npm 缓存）、`plugins/`（完整插件索引与不可变安装代次）与 `storage/`：`chat/`（`folders.json` 与各会话目录）、`long-term-memory/`（一个作用域一个目录的 Markdown 记忆）等。Platform 会话状态在 appData 的 `VelarOS/platform/<数据根哈希>` 下。
 
 ## 构建
 
@@ -97,11 +97,11 @@ Node 程序及其子进程使用本机访问权限。Node 内部的文件和子�
 ## 当前状态
 
 - 已接回当前 Platform：主聊天（ScriptAct）、项目文件与 Git 状态、本轮改动卡（只看不回推）、命令台与后台任务、长期记忆、路径打开与定位、Office 文件预览、浏览器。
-- 扩展入口为 Skill，支持说明、标准 npm 包与外部能力的组合。
+- Skill 提供有限能力与按需使用说明；插件作为完整安装单元交付外部能力及其内部 Skill。插件市场当前提供 MarkItDown。
 
 ## 工作区与 Skill 组合
 
-工作区由宿主绑定资源。项目工作区直接获得项目事务和代码查询；browser 与 jsts 随产品提供，出现在 Skill 目录；设置页显示名称、版本与简介，并在标题右侧标记“官方”，聊天框「+」展示工作区默认项和会话附加项。JS/TS 项目在「+」选择 jsts，获得固定版本的 ts-morph、prettier、jsonc-parser、@ast-grep/napi 和 @playwright/test。
+工作区由宿主绑定资源。项目工作区直接获得项目事务和代码查询；browser、jsts、Office 与 Computer Use 随产品提供，出现在 Skill 目录；设置页显示名称、版本与简介，并在标题右侧标记“官方”，聊天框「+」展示工作区默认项和会话附加项。JS/TS 项目在「+」选择 jsts，获得固定版本的 ts-morph、prettier、jsonc-parser、@ast-grep/napi 和 @playwright/test。
 
 统一 Skill 租约同时决定 npm 依赖与所声明的宿主能力，普通 Node 包保留原始 API。项目只读语言查询按语言 Skill 贡献装配。通用图片能力由宿主直接提供；项目空间使用项目路径约束，系统与浏览器空间使用会话本机端口。宿主按当前项目根或浏览器会话绑定能力，缺失资源时明确失败。每轮冻结版本与授权，后台进程结束前租约保护依赖。内置 Skill 由产品更新管理，用户安装包按原有导入、升级、删除流程管理。
 
@@ -112,3 +112,14 @@ Node 程序及其子进程使用本机访问权限。Node 内部的文件和子�
 项目会话由 `ConversationRunChanges` 和 `ProjectRunCheckpoints` 在运行前记录工作树，收尾时比较真实改动。检查点使用会话自己的影子 index 与一次性 `refs/velaros/run-changes/` 引用；用户的 index、HEAD 和分支保持原样。
 
 检查范围限制在绑定的项目根并遵守 `.gitignore`。文件清单、补丁和执行时间有界；无法取得检查点时明确保留缺口。比较结束后释放引用，`conversation-run-changes` 在终态前交给渲染层，消息的 `runChanges` 驱动回答末尾的改动卡。
+
+
+## 插件与内置能力
+
+Computer Use 和 Office 随 Desktop 提供，在聊天的 Skill 选择器里按需选择。选中只授权相应模块并提供用途索引；完整说明由模型调用 `velaros:skills.load` 查询，多个相关 Skill 可在程序中用 `Promise.all` 一起读取。Office 使用 `velaros:office-documents`，提供 Word、PowerPoint、Excel 的创建与预览以及 PDF 读取和编辑。
+
+MarkItDown 插件以 `plugin.json`、`skills/`、`resources/` 为同一完整安装包。市场安装核对目标版本、平台、长度、SHA-256、归档路径与清单，完成内部 Skill 和资源验证后原子发布索引。安装完成即可在聊天里选择它的 Skill，授权 `velaros:markitdown`。停用或卸载立即移出 Skill 目录，旧会话在后续调用时重新核对授权。再次启用使用新的 activation，旧授权不会复活。
+
+插件文件按不可变 generation 保留，未被当前索引引用的代次在下次应用启动、会话创建前回收；本次进程的在途执行和后台任务可以完成对既有文件的读取。安装和卸载由插件市场统一持有。独立导入 Skill 使用原有管理流程。
+
+Desktop「设置 → 权限」统一显示 Computer Use 所需的屏幕录制和辅助功能权限，以及启用插件声明的权限。读取状态不会触发系统授权，用户点击按钮后打开对应系统设置，返回窗口时刷新状态。MarkItDown 的运行资源仅从当前启用插件的安装根解析。

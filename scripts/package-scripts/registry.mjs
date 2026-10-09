@@ -75,6 +75,16 @@ const ROOT_SCRIPT_METADATA = {
     summary:
       '在 Apple Silicon Mac 本机构建、公证、上传 darwin-arm64 staged 资产并签署 catalog（--channel stable|canary）。',
   },
+  'build:computer-use': {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.release,
+    summary: '打包 Desktop 自包含桌面控制运行时。',
+  },
+  'build:plugins': {
+    category: CATEGORY_LABELS.build,
+    audience: AUDIENCE_LABELS.release,
+    summary: '打包包含内部 Skill 的 MarkItDown 插件。',
+  },
   'build:icon': {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.rare,

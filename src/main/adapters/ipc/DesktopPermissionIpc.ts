@@ -10,6 +10,12 @@ class DesktopPermissionIpc extends IpcEndpoint implements IpcAdapter {
   }
 
   protected registerHandlers(): void {
+    this.handleResult(IpcChannel.System_ListCapabilityPermissions, () =>
+      this.service.listCapabilityPermissions()
+    )
+    this.handleResult(IpcChannel.System_RequestCapabilityPermission, (_event, request) =>
+      this.service.requestCapabilityPermission(request.id)
+    )
     this.handleResult(IpcChannel.System_RequestNotificationPermission, () =>
       this.service.requestNotificationPermission()
     )

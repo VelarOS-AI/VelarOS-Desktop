@@ -12,6 +12,10 @@ directories:
 compression: normal
 # 独立 Node 从普通文件系统加载默认 npm 环境；宿主代码仍位于 ASAR。
 extraResources:
+  - from: resources/plugins
+    to: plugins
+  - from: build/electron/resources/computer-use
+    to: computer-use
   - from: resources/skills
     to: skills
   # 从父目录映射，保留运行环境根目录下的 node_modules。

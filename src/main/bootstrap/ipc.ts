@@ -12,6 +12,7 @@ import { createHistoryIpc } from '../adapters/ipc/HistoryIpc'
 import { createIpcRegistry, type IpcRegistryApi } from '../adapters/ipc/IpcRegistry'
 import { createMemoryIpc } from '../adapters/ipc/MemoryIpc'
 import { ModelIpc } from '../adapters/ipc/ModelIpc'
+import { createPluginIpc } from '../adapters/ipc/PluginIpc'
 import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
 import { createSkillIpc } from '../adapters/ipc/SkillIpc'
 import { createStorageIpc } from '../adapters/ipc/StorageIpc'
@@ -51,11 +52,12 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
       }),
       createMemoryIpc(services.memoryService),
       createSkillIpc(services.skills),
+      createPluginIpc(services.plugins),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
       createConfigIpc(services.configService),
       createStorageIpc(projectDirectoryStore),
-      createDesktopPermissionIpc(assemblePermissions(services.configService)),
+      createDesktopPermissionIpc(assemblePermissions(services.configService, services.plugins)),
       new ChatIpc(services.chatService, services.hookBridge, services.hookTaskDelivery),
       createVelarHooksIpc(services.velarHookGuideRelay, sessionAccess),
       new ModelIpc(services.modelService),

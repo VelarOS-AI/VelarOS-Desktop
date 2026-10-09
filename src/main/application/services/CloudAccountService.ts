@@ -112,6 +112,11 @@ export interface CloudAccountServiceApi {
     readonly platform: NodeJS.Platform
     readonly arch: string
   }): Promise<ResolvedSoftwareReleaseCatalog>
+  getPluginManifest(): Promise<{ baseUrl: string; value: unknown }>
+  fetchPluginArtifact(
+    input: { baseUrl: string; file: string },
+    signal: AbortSignal
+  ): Promise<Response>
   fetchSoftwareReleaseArtifact(
     input: { readonly baseUrl: string; readonly downloadPath: string; readonly channel: string },
     init?: RequestInit
@@ -476,6 +481,36 @@ export class CloudAccountService implements CloudAccountServiceApi {
       throw new AppError('NETWORK', `更新产物下载失败：${response.status}`)
     }
     this.#endpoints.markHealthy(input.baseUrl)
+    return response
+  }
+
+  public getPluginManifest(): Promise<{ baseUrl: string; value: unknown }> {
+    return this.#authorizedJsonWithEndpoint('/v1/plugins/manifest.json')
+  }
+
+  public async fetchPluginArtifact(
+    input: { baseUrl: string; file: string },
+    signal: AbortSignal
+  ): Promise<Response> {
+    if (
+      !(await this.#endpoints.candidates()).includes(input.baseUrl) ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9._-]*\.tar\.gz$/u.test(input.file)
+    )
+      throw new AppError('SECURITY', 'Untrusted plugin download target')
+    const lease = await this.#requireSession()
+    let response = await this.#fetch(`${input.baseUrl}/v1/plugins/${input.file}`, {
+      signal,
+      redirect: 'manual',
+      headers: { Authorization: `Bearer ${lease.session.accessToken}` },
+    })
+    if (response.status === 401) await this.#throwAuthenticationError(response, lease, '插件下载')
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location') ?? ''
+      if (!isTrustedReleaseRedirect(location))
+        throw new AppError('SECURITY', 'Untrusted plugin artifact redirect')
+      // 产物源只接收公开请求，Cloud 凭据止于第一跳。
+      response = await this.#fetch(location, { signal, redirect: 'follow' })
+    }
     return response
   }
 

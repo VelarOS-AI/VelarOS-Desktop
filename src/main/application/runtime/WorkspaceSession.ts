@@ -7,6 +7,7 @@ import {
   isPlainObject,
   isTrue,
   stringifyPretty,
+  toNullable,
 } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { currentPlatform } from '@velaros-ai/core/platform'
@@ -35,11 +36,17 @@ import {
   VelarCdpModule,
   VelarDevtoolsModule,
 } from '@velaros-ai/velaros/browser/contracts'
+import { computerOperations, type ComputerSpacePort } from '@velaros-ai/velaros/computer'
+import { VelarComputerModule } from '@velaros-ai/velaros/computer/contracts'
 import { imageOperations } from '@velaros-ai/velaros/images'
 import { VelarImagesModule } from '@velaros-ai/velaros/images/contracts'
 import { createLocalImagePort } from '@velaros-ai/velaros/images/local'
+import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
 import { officeOperations, type OfficeSpacePort } from '@velaros-ai/velaros/office'
-import { VelarOfficeModule } from '@velaros-ai/velaros/office/contracts'
+import {
+  VelarMarkitdownModule,
+  VelarOfficeDocumentsModule,
+} from '@velaros-ai/velaros/office/contracts'
 import { sessionsOperations } from '@velaros-ai/velaros/sessions'
 import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
 import {
@@ -95,7 +102,9 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     private readonly shells: ShellHostRegistryApi,
     private readonly nodeExecutable?: string,
     private readonly nodePackagesDirectory?: string,
-    private readonly skills?: SkillRegistryApi
+    private readonly skills?: SkillRegistryApi,
+    private readonly computer?: ComputerSpacePort,
+    private readonly locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
   ) {}
 
   /**
@@ -200,10 +209,11 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         // 本机路径里的 `~` 展开到家目录，相对路径相对当前会话工作目录。
         const resolveSystemPath = (path: string) =>
           resolve(shellRoot, currentPlatform.normalizeUserPathInput(path, homedir()))
-        // 办公文档（Word、PPT、Excel、PDF、转 Markdown）：LibreOffice、LaTeX、MarkItDown 经同一个宿主按原生 argv 跑。
+        // 办公文档按 Skill 注入有限能力，外部转换资源由插件注册处定位。
         // 项目里路径相对项目根、出不了项目；系统会话里按上面的换算，整台机器都是它的根。
         const office: OfficeSpacePort = {
           getRootPath: () => root ?? parse(shellRoot).root,
+          locateMarkItDown: () => toNullable(this.locateMarkItDown?.()),
           inspectEnvironment: async (commands) => ({
             commands: (await shell.inspectEnvironment(commands)).commands,
           }),
@@ -216,19 +226,19 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             }),
         }
         if (!root) office.resolvePath = resolveSystemPath
-        modules.push(
-          createCapabilityModule({
-            surface: VelarOfficeModule,
+        for (const surface of [VelarOfficeDocumentsModule, VelarMarkitdownModule]) {
+          if (!grants.includes(surface.specifier)) continue
+          hostModules[surface.specifier] = createCapabilityModule({
+            surface,
             implementation: officeOperations,
             instanceId: shellRoot,
-            // 只读的预览与转 Markdown 经 recordEffect 记成没有效果，不算写入
             context: (call) => ({
               abortSignal: call.signal,
               office,
               recordEffect: call.recordEffect,
             }),
           })
-        )
+        }
         // 看图通过按需能力交付真实图像；普通文件操作在 Node 环境执行。
         // 项目文件操作由 velaros:project 提供，看图由 Platform 在同一个项目内核上挂 velaros:images。
         if (!projectEnabled) {
@@ -303,6 +313,17 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         ]
         for (const module of browserModules) hostModules[module.binding.moduleId] = module
       }
+      if (this.computer && grants.includes(VelarComputerModule.specifier))
+        hostModules[VelarComputerModule.specifier] = createCapabilityModule({
+          surface: VelarComputerModule,
+          implementation: computerOperations,
+          instanceId: 'desktop',
+          context: (call) => ({
+            abortSignal: call.signal,
+            computer: this.computer!,
+            attachImage: (image) => call.attach({ type: 'image-data', ...image }),
+          }),
+        })
       const feedback = options.feedback
       if (feedback && grants.includes(AgentFeedbackCapability.specifier))
         hostModules[AgentFeedbackCapability.specifier] = createCapabilityModule({

@@ -1,8 +1,12 @@
+import { join } from 'node:path'
+
 import { app } from 'electron'
 
 import { Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
+import { createComputerHelperLocator, createComputerRuntime } from '@velaros-ai/velaros/computer'
+import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
 import { createLocalFileSearch } from '@velaros-ai/velaros/project'
 
 import { createPeerTaskDelivery } from '../../adapters/hooks/PeerTaskDelivery'
@@ -15,6 +19,7 @@ import { AttachmentService } from '../../application/services/AttachmentService'
 import { linkPreviewsToBackgroundPages } from '../../application/services/BrowserBackgroundPreviews'
 import { MemoryService } from '../../application/services/MemoryService'
 import { ModelService } from '../../application/services/ModelService'
+import { PluginService } from '../../application/services/PluginService'
 import { ProjectFileBrowser } from '../../application/services/ProjectFileBrowser'
 import { ProjectGitStatusReader } from '../../application/services/ProjectGitStatusReader'
 import { SessionPeersService } from '../../application/services/SessionPeersService'
@@ -25,6 +30,7 @@ import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecu
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal'
 import { FeedbackLogReader } from '../../infrastructure/storage/FeedbackLogReader'
+import { PluginStore } from '../../infrastructure/storage/PluginStore'
 import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
 
 import { assembleAccount } from './account'
@@ -118,13 +124,35 @@ class MainComposition {
     })
     // 网上查资料（velaros:web）：搜索与读网页跑在不显示的页面里，独立分区，搜索引擎跟设置走。
     const webPages = new WebSearchPages()
-    const skills = assembleSkills(shellHosts)
+    const pluginStore = new PluginStore(
+      join(storagePathService.getDataRootDir(), 'plugins'),
+      join(app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'), 'plugins')
+    )
+    const plugins = new PluginService(pluginStore, account.cloudAccountService, {
+      validate: (directory, signal) => skills.validate(directory, signal),
+      list: () => skills.list(),
+    })
+    const skills = assembleSkills(shellHosts, {
+      list: async () => plugins.skillSources(),
+      subscribe: (listener) => plugins.subscribe(listener),
+    })
+    const computerLocator = createComputerHelperLocator({
+      resourceRoots: [
+        app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'build/electron/resources'),
+      ],
+    })
+    const computer = createComputerRuntime({ resolveHelper: () => computerLocator.resolve() })
     const conversationRuntime = assembleConversation({
       feedback: new AgentFeedbackService(account.cloudAccountService, {
         appVersion: app.getVersion(),
         logs: new FeedbackLogReader(storagePathService.getMainLogPath()),
       }),
       skills,
+      computer,
+      locateMarkItDown: () => {
+        const root = plugins.resourceRoot('markitdown')
+        return root ? createMarkItDownLocator({ resourceRoots: [root] }).resolve() : null
+      },
       configService,
       modelResolver: this.modelRuntime.agentModelResolver,
       selectModel,
@@ -198,6 +226,9 @@ class MainComposition {
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
+      plugins,
+      pluginStore,
+      computer,
       skills,
       assistanceService,
       runtimeInspection,

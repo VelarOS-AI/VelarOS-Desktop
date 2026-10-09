@@ -9,6 +9,7 @@ import {
   builtinSkillDirectories,
   createNpmSkillInstaller,
   createSkillRegistry,
+  type PluginSkillSource,
   type SkillRegistryApi,
 } from '@velaros-ai/velaros/skills'
 
@@ -22,14 +23,28 @@ import {
 import { storagePathService } from './SharedResources'
 
 /** Skill 安装与会话装配共享一个持久注册处，所有写入位于应用用户数据目录。 */
-export function assembleSkills(shells: ShellHostRegistryApi): SkillRegistryApi {
+export function assembleSkills(
+  shells: ShellHostRegistryApi,
+  plugins: {
+    list(): Promise<readonly PluginSkillSource[]>
+    subscribe(listener: () => void): () => void
+  }
+): SkillRegistryApi {
   const directory = join(storagePathService.getDataRootDir(), 'skills')
   const runtimeDirectory = app.isPackaged ? join(process.resourcesPath, 'node-runtime') : undefined
   return createSkillRegistry({
     directory,
     nodeVersion: resolveStandardNodeVersion(),
+    plugins,
     builtins: [
       ...builtinSkillDirectories(runtimeDirectory ? join(runtimeDirectory, 'skills') : undefined),
+      ...['office', 'computeruse'].map((name) =>
+        join(
+          app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'),
+          'skills',
+          name
+        )
+      ),
       join(
         app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'),
         'skills',

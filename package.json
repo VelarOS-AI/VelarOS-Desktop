@@ -103,6 +103,7 @@
     "electron-updater": "^6.8.9",
     "jszip": "^3.10.1",
     "react": "^19.2.8",
+    "tar": "7.5.22",
     "typescript": "^5.7.0",
     "zod": "4.4.3"
   },

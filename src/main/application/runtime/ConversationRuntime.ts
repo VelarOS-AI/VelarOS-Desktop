@@ -6,8 +6,10 @@ import { isNotUndefined, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { CodeRunnerApi } from '@velaros-ai/script'
 import type { VelarosSession } from '@velaros-ai/velaros'
+import type { ComputerSpacePort } from '@velaros-ai/velaros/computer'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead } from '@velaros-ai/velaros/contracts'
+import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
@@ -98,6 +100,8 @@ interface ConversationStreamSink {
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions {
   /** 当前应用安装的 Skill，每轮持有独立版本租约。 */
+  computer?: ComputerSpacePort
+  locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
   skills?: SkillRegistryApi
   feedback?: AgentFeedbackApi
   /** 产品随包提供的标准 Node 可执行文件；Node 测试宿主可使用自身入口。 */
@@ -198,7 +202,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       options.shells,
       options.nodeExecutable,
       options.nodePackagesDirectory,
-      options.skills
+      options.skills,
+      options.computer,
+      options.locateMarkItDown
     )
     this.storage = new ConversationSessionStore(options.dataDir)
   }

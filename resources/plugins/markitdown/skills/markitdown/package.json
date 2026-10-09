@@ -1,0 +1,11 @@
+{
+  "name": "@velaros-ai/skill-markitdown",
+  "version": "1.0.0",
+  "description": "将 PDF、Office、HTML 等文档转换为 Markdown。",
+  "agentSkill": {
+    "instructions": "SKILL.md",
+    "hostCapabilities": [
+      "velaros:markitdown"
+    ]
+  }
+}

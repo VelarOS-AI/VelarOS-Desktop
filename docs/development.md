@@ -86,3 +86,10 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 自动翻译和下一步建议默认关闭，可在「AI 模型 → 辅助模型功能」分别开启或关闭，开关通过各任务的 `enabled` 保存并同步到已打开的会话。开启后使用当前会话选择的聊天模型及其供应商凭据。需要单独覆盖时，在数据根的 `config/settings.json` 中设置 `system.auxiliaryModels.thinkingTranslation` 或 `system.auxiliaryModels.chatSuggestions` 的 `provider` 与 `model`；两个值均填写时采用该覆盖。空值沿用当前聊天。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。
 
 个人页的 Agent 反馈入口创建独立系统会话并预选内置问题反馈 Skill。`velaros:feedback` 由 Desktop 宿主提供，收集应用环境与最近主日志、本机脱敏后按当前会话确认策略上传，成功回执带反馈 id。
+
+
+## 能力与插件构建
+
+`bun run scripts:run build:computer-use` 构建当前原生平台的 Computer Use 自包含运行时；Desktop 打包入口自动执行它。构建使用固定版本与 SHA-256 的 CPython，并把第三方依赖装入构建目录。用户运行时使用应用资源中的解释器。
+
+`bun run scripts:run build:plugins` 构建 MarkItDown 完整插件，产物在 `artifacts/plugins/`，包含内部 Skill、独立 Python 运行时和插件清单。`manifest-<platform>-<arch>.json` 给出版本、大小与 SHA-256。发布系统应按插件自身版本发布完整归档；客户端仅接受本地目录声明的同版本包，安装失败保持当前安装状态。产物构建不切换 Cloud 发布状态。

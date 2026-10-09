@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "markitdown",
+  "version": "1.0.0",
+  "name": "MarkItDown",
+  "description": "将 PDF、Office、HTML 等文档转换为 Markdown。",
+  "runtime": "markitdown",
+  "skills": ["skills/markitdown"],
+  "permissions": []
+}
