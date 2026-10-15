@@ -813,6 +813,11 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       'When enabled, VelarOS collects errors and necessary runtime diagnostic data generated while it runs so we can diagnose problems and improve stability. We do not collect the contents of your conversations or files, or other private information, and you can turn this off at any time. Whatever you choose, we promise this is the last time we will interrupt you about this.',
     productAnalyticsNoticeDecline: 'Decline',
     productAnalyticsNoticeAllow: 'Allow',
+    completionPolicyLabel: 'Project task completion',
+    completionPolicyHint:
+      'Applies from the next submission, including open project chats. Standard delivery reports actual checks. Independent model review adds time and model usage; its opinion covers only the reviewed scope.',
+    completionPolicyStandard: 'Standard delivery',
+    completionPolicyModelReview: 'Independent model review',
     advancedRuntimeLabel: 'Advanced runtime',
     memoryTitle: 'Memory',
     memoryDescription:
@@ -957,6 +962,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     bgStarted: 'Started',
   },
   errors: {
+    account: { sessionChanged: 'Your sign-in session has changed. Please try again.' },
     skills: { runtimeIncomplete: 'The agent runtime is incomplete. Reinstall the application.' },
     desktopUpdate: {
       closed: 'The update service is closed. Reopen the app and try again.',

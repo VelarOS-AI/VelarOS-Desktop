@@ -21,6 +21,7 @@ import type { CodeRunnerApi } from '@velaros-ai/script'
 import type { VelarosRuntime, VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
 import {
   createCapabilityModule,
+  createNodeCompletionValidationHost,
   createNodeExecutionEnvironment,
   createRuntime,
 } from '@velaros-ai/velaros'
@@ -345,6 +346,10 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         return entries
       }
       const modelLimits = 'limits' in options.model ? options.model.limits : undefined
+      const completionArtifacts =
+        options.completionPolicy === 'model-review' && projectEnabled && root
+          ? new WorkspaceCompletionArtifacts(root)
+          : undefined
       runtime = await createRuntime({
         runner: this.runner,
         node,
@@ -364,8 +369,20 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         context: {
           policy: { windowTokens: modelLimits?.inputTokens },
           completion:
-            projectEnabled && root
-              ? { kind: 'model-review', artifacts: new WorkspaceCompletionArtifacts(root) }
+            completionArtifacts && root
+              ? {
+                  kind: 'model-review',
+                  artifacts: completionArtifacts,
+                  validation:
+                    this.nodeExecutable && process.platform === 'darwin'
+                      ? createNodeCompletionValidationHost({
+                          workspace: root,
+                          artifacts: completionArtifacts,
+                          executable: this.nodeExecutable,
+                          signal: options.signal,
+                        })
+                      : undefined,
+                }
               : undefined,
         },
         modules,

@@ -30,6 +30,8 @@ bun link @velaros-ai/velaros @velaros-ai/model @velaros-ai/script @velaros-ai/co
 
 Desktop 只消费这些包的公开 dist：改了 Platform 或 UI 要先在对应仓重新构建。`bun run build:incremental` 按依赖顺序构建已链接的 Platform 包与 Desktop，输入没变的步骤跳过。
 
+2026-10-15 的 main 运行时接缝需要与 Platform main 一起构建，并按上面的命令连接公开包。此次源码验证使用 Context 0.10.0、Agent 9.9.0、Script 0.3.0 和 Velaros 0.6.2。`resources/runtime-snapshot.json` 仍记录 v0.6.59 的发布资产；正式打包前须更新固定快照和锁文件，并在隔离安装中验证新接口。
+
 ## 日常命令
 
 | 命令                                | 说明                                                                                                |
@@ -43,7 +45,7 @@ Desktop 只消费这些包的公开 dist：改了 Platform 或 UI 要先在对�
 | `bun run check`                     | 提交前的完整门禁：arch-guard、各检查脚本与类型检查                                                  |
 | `bun run scripts:help`              | 列出全部根命令与用途                                                                                |
 
-开发版数据根是仓库的 `.velaros/data`，与正式安装版互不影响；再次 `bun run dev` 会先结束已有的开发版。
+开发版应用数据根是仓库的 `.velaros/data`；账号存储由 `VELAROS_SHARED_DATA_ROOT` 独立决定，默认与同机其他实例共享。隔离测试须同时设置 `VELAROS_DATA_ROOT`、`VELAROS_SHARED_DATA_ROOT` 和 `VELAR_HOOKS_PORT=0`，避免使用真实账号及占用中的 Hook 端口。再次 `bun run dev` 会先结束已有的开发版。
 停止或替换开发实例时先向 Electron 主进程发送退出信号，保留 renderer 完成同步保存；主进程退出后回收残余子进程，超过 5 秒才强制结束进程组。
 
 架构检查工具在 `packages/arch-guard-velaros` 内维护，包含 CLI、检查引擎与 Desktop 规则；根目录通过 `workspace:*` 使用它。`check:architecture` 与 `bun run test` 会先构建该包。
@@ -83,7 +85,7 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 
 ## 内部模型配置
 
-自动翻译和下一步建议默认关闭，可在「AI 模型 → 辅助模型功能」分别开启或关闭，开关通过各任务的 `enabled` 保存并同步到已打开的会话。开启后使用当前会话选择的聊天模型及其供应商凭据。需要单独覆盖时，在数据根的 `config/settings.json` 中设置 `system.auxiliaryModels.thinkingTranslation` 或 `system.auxiliaryModels.chatSuggestions` 的 `provider` 与 `model`；两个值均填写时采用该覆盖。空值沿用当前聊天。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。
+自动翻译和下一步建议默认关闭，可在「AI 模型 → 辅助模型功能」分别开启或关闭，开关通过各任务的 `enabled` 保存并同步到已打开的会话。开启后使用当前会话选择的聊天模型及其供应商凭据。需要单独覆盖时，在数据根的 `config/settings.json` 中设置 `system.auxiliaryModels.thinkingTranslation` 或 `system.auxiliaryModels.chatSuggestions` 的 `provider` 与 `model`；两个值均填写时采用该覆盖。空值沿用当前聊天。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。 项目任务默认使用标准交付；「系统 → 高级运行时 → 项目任务完成策略」可选择独立模型复核，保存为 `system.advancedRuntime.completionPolicy` 的 `standard` 或 `model-review`，在下一次任务运行生效。
 
 个人页的 Agent 反馈入口创建独立系统会话并预选内置问题反馈 Skill。`velaros:feedback` 由 Desktop 宿主提供，收集应用环境与最近主日志、本机脱敏后按当前会话确认策略上传，成功回执带反馈 id。
 

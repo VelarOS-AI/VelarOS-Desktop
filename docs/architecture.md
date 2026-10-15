@@ -31,6 +31,8 @@ Platform 与 UI 默认消费固定本机依赖快照与 UI 发布版本：`@vela
 6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，界面经 `Execution_AnswerInteraction` / `Execution_ProvideInput` 回答；`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
 7. **持久化**：渲染层在一轮结束与退出前保存会话（`Chat_SaveSessionState`），主进程 `ChatStateStore` / `ChatPayloadStore` / `ChatFolderRegistryStore` 落盘（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）；Platform 会话自己的状态由 `ConversationSessionStore` 管。
 
+账号失效处理在共享存储的跨进程写锁内核对凭据后再清除。同一账号和登录会话的凭据续期保留执行租约；共享存储换号或建立新的登录会话时，先推进本实例的账号代次、撤销旧执行租约、清空展示并等待能力回收，旧请求返回状态变更错误，新请求取得当前授权快照后再开放能力。共享会话已退出时同步关闭本实例并返回认证错误。旧代次的迟到响应及后来的共享登录不会自动复活旧执行租约。
+
 ## 空间
 
 空间描述的唯一来源是 `src/shared/capabilities/DesktopCapabilityScopeDescriptors.ts`：绑定形态、工具作用域、记忆作用域与每轮的空间契约。
@@ -58,6 +60,10 @@ browser Skill 可在日常、项目和浏览器工作区使用。日常和项目
 Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认预装 Execa、@vscode/ripgrep、globby、diff 与 yaml，直接使用标准 import。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
 
 Node 程序及其子进程使用本机访问权限。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
+
+项目任务通过 `system.advancedRuntime.completionPolicy` 选择完成策略，默认 `standard`：主执行交付并报告实际检查，缺少领域验收证明时保持 `verified: false`。设置页可选择 `model-review`，在交付前增加独立模型复核；每次任务运行读取当前设置，已打开和恢复的会话使用同一配置链。待结束执行、必需证据、失效视图及显式领域验收继续使用 Context 硬门禁。复核基础设施故障以失败终态保留原因和未知检查项，真实用户交互使用等待状态。
+
+独立完成复核由宿主读取工作区内稳定的普通文件，绑定全量内容哈希、授权与读取代次。内联正文保留完整 UTF-8（含 NUL 等控制字符）并通过 JSON 编码传输；超过内联预算的文件按块计算全部字节的 SHA-256，以明确标记的字节数和哈希元数据交给模型。分配正文空间前，先为后续每个文件保留正文或元数据所需的最小空间，避免一个文件耗尽全部预算。元数据证明存在与字节完整性，内容判断须结合完整验证源码、真实执行回执及匹配当前文件的输入哈希。正文解码失败、元数据也无法装入预算、路径越界或读取期间变化保留核查缺口。单个身份定位或父目录检查失败保留同批次其他可读材料，缺口按身份返回，整批指纹仍保持未知；路径与授权边界保持有效。复核使用模型实际输入窗口，同时受共享请求预算、原文、内联材料与输出上限约束。
 
 ## 主进程
 

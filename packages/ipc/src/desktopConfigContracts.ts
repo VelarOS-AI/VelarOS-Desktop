@@ -48,6 +48,8 @@ export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown
 export interface SystemAdvancedRuntimeConfig {
   /** auto 跟随 Runtime 评测默认，显式值用于按模型覆盖。 */
   toolProtocol: 'auto' | 'tools' | 'text'
+  /** 标准交付保持实际核查范围；独立复核在交付前增加模型审查。 */
+  completionPolicy: 'standard' | 'model-review'
   productAnalyticsEnabled: boolean
   productAnalyticsNoticeRequired: boolean
   productAnalyticsNoticeResolved: boolean

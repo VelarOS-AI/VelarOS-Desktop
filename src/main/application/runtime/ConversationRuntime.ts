@@ -2,7 +2,7 @@ import type { ChatDebugTracePage, ChatSendRequest } from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
-import { isNotUndefined, Log, toNullable } from '@velaros-ai/core'
+import { assertPresent, isNotUndefined, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { CodeRunnerApi } from '@velaros-ai/script'
 import type { VelarosSession } from '@velaros-ai/velaros'
@@ -187,6 +187,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   /** 每次运行的交互卡账；回答从 IPC 进来时按会话找到当前运行的这一本。 */
   private readonly interactions = new WeakMap<ActiveConversationRun, ConversationInteractionBoard>()
   private readonly accounting = new WeakMap<ActiveConversationRun, ConversationUsageAccounting>()
+  /** 外部读取与控制借用活动句柄；收尾先封闭借用入口，再等这些操作结算。 */
+  private readonly handleOperations = new WeakMap<ActiveConversationRun, Set<Promise<void>>>()
   private readonly controlOperations = new Map<string, Promise<unknown>>()
   private readonly notebookListeners = new Set<(sessionId: string) => void>()
   private readonly settledListeners = new Set<(sessionId: string) => void>()
@@ -215,37 +217,38 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       status: () => this.status(sessionId),
       pending: (kind) => this.pending(sessionId, kind),
       // 输入框里回答一句话的提问；卡片上照样写上这句回答
-      input: async (answer) => {
-        const session = this.requireSession(sessionId)
-        const request = (await session.inspect()).pending.find(
-          (item) => interactionKind(item) === 'input'
-        )
-        if (!request)
-          throw userFacingError('VALIDATION', '当前会话没有等待回答的问题。', {
-            key: 'errors.conversation.noPendingQuestion',
-          })
-        await session.answer({ id: request.id, runId: request.runId, value: answer })
-        this.interactionBoard(sessionId)?.answer(request.id, { text: answer })
-      },
+      input: (answer) =>
+        this.withRequiredSession(sessionId, async (session) => {
+          const request = (await session.inspect()).pending.find(
+            (item) => interactionKind(item) === 'input'
+          )
+          if (!request)
+            throw userFacingError('VALIDATION', '当前会话没有等待回答的问题。', {
+              key: 'errors.conversation.noPendingQuestion',
+            })
+          await session.answer({ id: request.id, runId: request.runId, value: answer })
+          this.interactionBoard(sessionId)?.answer(request.id, { text: answer })
+        }),
       // 交互卡上的回答：按请求身份找到还在等的那一个，转成它认的值交回；交成功了再把回答写上卡
-      answer: async (requestId, answer) => {
-        const session = this.requireSession(sessionId)
-        const request = (await session.inspect()).pending.find((item) => item.id === requestId)
-        if (!request)
-          throw userFacingError('VALIDATION', '这个请求已经过期。', {
-            key: 'errors.conversation.confirmationExpired',
+      answer: (requestId, answer) =>
+        this.withRequiredSession(sessionId, async (session) => {
+          const request = (await session.inspect()).pending.find((item) => item.id === requestId)
+          if (!request)
+            throw userFacingError('VALIDATION', '这个请求已经过期。', {
+              key: 'errors.conversation.confirmationExpired',
+            })
+          await session.answer({
+            id: request.id,
+            runId: request.runId,
+            value: platformAnswer(request, answer),
           })
-        await session.answer({
-          id: request.id,
-          runId: request.runId,
-          value: platformAnswer(request, answer),
-        })
-        this.interactionBoard(sessionId)?.answer(request.id, answer)
-      },
-      guidance: async (message, authorization) => {
-        authorization?.assertCurrent()
-        await this.requireSession(sessionId).steer(toConversationInput(message))
-      },
+          this.interactionBoard(sessionId)?.answer(request.id, answer)
+        }),
+      guidance: (message, authorization) =>
+        this.withRequiredSession(sessionId, async (session) => {
+          authorization?.assertCurrent()
+          await session.steer(toConversationInput(message))
+        }),
       cancel: () => this.cancel(sessionId),
     }
   }
@@ -382,11 +385,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           throw userFacingError('UNAVAILABLE', '会话正在准备，请稍后再操作目标。', {
             key: 'errors.conversation.goalPreparing',
           })
-        const result = await operation(active.handle)
+        const result = await this.withActiveHandle(active, operation)
         if (options.stopAfter) await this.cancel(sessionId)
         return result
       }
-      if (active) return active.handle ? operation(active.handle) : (missing as T)
+      if (active) return active.handle ? this.withActiveHandle(active, operation) : (missing as T)
       if (!(await this.storage.exists(sessionId))) {
         if (isNotUndefined(missing)) return missing
         throw userFacingError('NOT_FOUND', '当前会话尚无工作笔记。', {
@@ -466,13 +469,38 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     return run && this.interactions.get(run)
   }
 
-  private requireSession(sessionId: string): ConversationWorkspaceHandle['session'] {
-    const session = this.active.get(sessionId)?.handle?.session
-    if (!session)
+  private async withRequiredSession<T>(
+    sessionId: string,
+    operation: (session: ConversationWorkspaceHandle['session']) => Promise<T>
+  ): Promise<T> {
+    const run = this.active.get(sessionId)
+    if (!run?.handle)
       throw userFacingError('VALIDATION', '当前会话没有活动运行。', {
         key: 'errors.conversation.noActiveRun',
       })
-    return session
+    return this.withActiveHandle(run, (handle) => operation(handle.session))
+  }
+
+  /** 准入和借用登记同步完成，避免异步读取跨过句柄关闭；失败由原调用者接收。 */
+  private async withActiveHandle<T>(
+    run: ActiveConversationRun,
+    operation: (handle: ConversationWorkspaceHandle) => Promise<T>
+  ): Promise<T> {
+    const handle = run.handle
+    assertPresent(handle, 'Active session handle must be available before borrowing')
+    let operations = this.handleOperations.get(run)
+    if (!operations) {
+      operations = new Set()
+      this.handleOperations.set(run, operations)
+    }
+    const receipt = Promise.withResolvers<void>()
+    operations.add(receipt.promise)
+    try {
+      return await operation(handle)
+    } finally {
+      operations.delete(receipt.promise)
+      receipt.resolve()
+    }
   }
 
   private submit(
@@ -750,7 +778,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
       }
       try {
-        await run.handle?.close()
+        const handle = run.handle
+        run.handle = undefined
+        await Promise.allSettled(this.handleOperations.get(run) ?? [])
+        await handle?.close()
       } catch (error) {
         Log.tag('ConversationRuntime').warn('收尾时关闭会话失败', {
           error,
@@ -1033,7 +1064,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   private async status(sessionId: string): ReturnType<SessionExecutionPort['status']> {
     const run = this.active.get(sessionId)
-    const pending = (await run?.handle?.session.inspect())?.pending ?? []
+    const pending =
+      (run?.handle
+        ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
+        : undefined
+      )?.pending ?? []
     const hasPendingInput = pending.some((item) => interactionKind(item) === 'input')
     const hasPendingConfirmation = pending.some((item) => interactionKind(item) !== 'input')
     return {
@@ -1052,10 +1087,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     sessionId: string,
     kind: 'input' | 'confirmation'
   ): ReturnType<SessionExecutionPort['pending']> {
-    const session = this.active.get(sessionId)?.handle?.session
-    const request = (await session?.inspect())?.pending.find(
-      (item) => (interactionKind(item) === 'input') === (kind === 'input')
-    )
+    const run = this.active.get(sessionId)
+    const request = (
+      run?.handle
+        ? await this.withActiveHandle(run, (handle) => handle.session.inspect())
+        : undefined
+    )?.pending.find((item) => (interactionKind(item) === 'input') === (kind === 'input'))
     return request
       ? { available: true, interaction: pendingSnapshot(request) }
       : { available: false }

@@ -63,6 +63,18 @@ export function PreferencesSettingsSection(): ReactElement {
       <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>
         <SettingsCard aria-label={settings.advancedRuntime.title}>
           <SettingsRow
+            title={settings.advancedRuntime.completionPolicy.label}
+            description={settings.advancedRuntime.completionPolicy.hint}
+          >
+            <Select
+              size="sm"
+              value={settings.advancedRuntime.completionPolicy.value}
+              options={settings.advancedRuntime.completionPolicy.options}
+              onChange={settings.advancedRuntime.completionPolicy.onChange}
+            />
+          </SettingsRow>
+
+          <SettingsRow
             title={settings.advancedRuntime.permissionConfirmationMode.label}
             description={settings.advancedRuntime.permissionConfirmationMode.hint}
           >

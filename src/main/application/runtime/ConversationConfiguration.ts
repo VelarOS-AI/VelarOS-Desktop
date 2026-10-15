@@ -87,6 +87,7 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
       model: new ConversationModelDriver(driver, capacity),
       provider: resolved.providerId,
       confirmationMode: system.advancedRuntime.permissionConfirmationMode,
+      completionPolicy: system.advancedRuntime.completionPolicy,
       toolProtocol:
         system.advancedRuntime.toolProtocol === 'text' ||
         system.advancedRuntime.toolProtocol === 'tools'

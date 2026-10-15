@@ -33,6 +33,7 @@ function fixture(contextWindow?: number, tokens = 260_000) {
   const model = new ConversationModelDriver(driver, limits)
   return {
     model,
+    driver,
     limits,
     reply: async (deltas: readonly ModelTurnDelta[], signal = new AbortController().signal) => {
       response = deltas
@@ -148,4 +149,71 @@ void test('provider failures, accepted output and cancellation preserve capacity
   controller.abort()
   await assert.rejects(f.reply(response, controller.signal), { name: 'AbortError' })
   assert.equal(f.limits.contextTokens, 1_000_000)
+})
+
+void test('Desktop finishes local estimation before dispatch registration and forwards the host identity', async () => {
+  const f = fixture()
+  const entered = Promise.withResolvers<void>()
+  const ready = Promise.withResolvers<void>()
+  let registrations = 0
+  let calls = 0
+  f.driver.estimate = async () => {
+    entered.resolve()
+    await ready.promise
+    return { tokens: 10, precision: 'exact', basis: 'fixture' }
+  }
+  f.driver.stream = async function* (request) {
+    assert.equal(registrations, 1)
+    assert.equal(request.budgetRequestId, 'desktop-physical-request')
+    calls++
+    yield { type: 'finish', reason: 'stop' }
+  }
+  const request = { ...Request, budgetRequestId: 'desktop-physical-request' }
+  const pending = Array.fromAsync(
+    f.model.stream(request, new AbortController().signal, async () => {
+      registrations++
+    })
+  )
+  await entered.promise
+  assert.equal(registrations, 0)
+  ready.resolve()
+  await pending
+  assert.equal(calls, 1)
+  assert.equal(registrations, 1)
+})
+
+void test('Desktop dispatch registration failure sends no provider request', async () => {
+  const f = fixture()
+  const failure = new Error('fixture accounting failure')
+  let calls = 0
+  f.driver.stream = async function* () {
+    calls++
+    yield { type: 'finish', reason: 'stop' }
+  }
+  await assert.rejects(
+    Array.fromAsync(
+      f.model.stream(Request, new AbortController().signal, async () => {
+        throw failure
+      })
+    ),
+    (error) => error === failure
+  )
+  assert.equal(calls, 0)
+})
+
+void test('Desktop preserves received usage after cancellation while stopping subsequent output', async () => {
+  const f = fixture()
+  const cancel = new AbortController()
+  f.driver.stream = async function* () {
+    cancel.abort()
+    yield { type: 'usage', inputTokens: 19, outputTokens: 7 }
+    yield { type: 'text', text: 'late answer' }
+  }
+  const iterator = f.model.stream(Request, cancel.signal)[Symbol.asyncIterator]()
+  assert.deepEqual((await iterator.next()).value, {
+    type: 'usage',
+    inputTokens: 19,
+    outputTokens: 7,
+  })
+  await assert.rejects(iterator.next(), { name: 'AbortError' })
 })

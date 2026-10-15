@@ -195,6 +195,8 @@ const services = new MainServices(
         return Promise.resolve()
       },
     },
+    plugins: { dispose: mark('plugins') },
+    computer: { dispose: mark('computer') },
     browserService: { close: () => calls.push('browser') },
     browserPreviewService: {
       interrupt: async () => {},
@@ -347,6 +349,8 @@ try {
     'consent',
     'cli-interrupt',
     'shell-hosts-interrupt',
+    'plugins',
+    'computer',
     'shell-hosts',
     'browser',
     'windows',

@@ -56,6 +56,7 @@ const PersistedAuxiliaryModelConfigSchema = z.object({
 const PersistedAdvancedRuntimeConfigSchema = z
   .object({
     toolProtocol: z.enum(['auto', 'tools', 'text']).optional(),
+    completionPolicy: z.enum(['standard', 'model-review']).optional(),
     productAnalyticsEnabled: z.boolean().optional(),
     productAnalyticsNoticeRequired: z.boolean().optional(),
     productAnalyticsNoticeResolved: z.boolean().optional(),

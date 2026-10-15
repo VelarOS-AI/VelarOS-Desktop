@@ -1,4 +1,4 @@
-import type { ChatSendRequest } from '@velaros/ipc'
+import type { ChatSendRequest, SystemAdvancedRuntimeConfig } from '@velaros/ipc'
 import type {
   AppLocale,
   ExecutionHasPendingInteractionRequest,
@@ -87,6 +87,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   model: ConversationModel
   /** 当前发送使用的协议；省略跟随 Runtime 默认。 */
   toolProtocol?: 'tools' | 'text'
+  /** 每次提交读取当前策略；省略时使用标准交付。 */
+  completionPolicy?: SystemAdvancedRuntimeConfig['completionPolicy']
   confirmationMode: 'standard-open' | 'never-ask'
   signal: AbortSignal
 }
@@ -100,7 +102,7 @@ export interface ConversationWorkspaceHandle {
 /** 本轮的模型与权限配置，外加解析出的服务商（用量记录按它计价）。 */
 export type ConversationRunConfiguration = Pick<
   ConversationWorkspaceOptions,
-  'model' | 'confirmationMode' | 'toolProtocol'
+  'model' | 'confirmationMode' | 'toolProtocol' | 'completionPolicy'
 > & { provider: string }
 /** 一轮运行怎么收场，给等它回答的一方（别的会话交来的活）。 */
 export interface ConversationRunOutcome {

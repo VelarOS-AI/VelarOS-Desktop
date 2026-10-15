@@ -135,6 +135,7 @@ export function buildHostInstructions(options: ConversationHostInstructionOption
   const language = options.locale === 'en-US' ? 'English' : '简体中文'
   return [
     '你是 VelarOS 助手。',
+    '交付前按用户要求实测，答复报告检查结果与缺口。',
     `面向用户的回复使用${language}；代码、命令、路径和专有名词保留必要的原文。`,
     // 界面把这行注释当作这一步脚本卡的标题；模型不一定在脚本前写说明文字。
     `每段执行代码的第一行写一句注释（Shell 用 #，Node 用 //），用${language}说明这一步要做什么，不超过 30 个字。`,

@@ -76,9 +76,9 @@ const model = {
       const material = JSON.parse(phase.text)
       const value = phase.origin === 'completion-requirements' ? {
         complete: true,
-        requirements: [{ id: 'file', label: 'Actual effect file', artifacts: ['file:effect.txt'],
+        requirements: [{ id: 'file', label: 'Actual effect file', evidenceKind: 'artifact', artifacts: ['file:effect.txt'],
           anchors: [{ sourceId: material.originalInputs[0].ref.id, quote: material.originalInputs[0].text }] }],
-      } : { checks: [{ id: 'file', status: 'passed', reason: 'Fixture checks the supplied file bytes',
+      } : { requirementsComplete: true, checks: [{ id: 'file', status: 'passed', reason: 'Fixture checks the supplied file bytes',
         evidence: [{ identity: 'file:effect.txt', quote: material.materials[0].text }] }] }
       yield { type: 'text', text: JSON.stringify(value) }
       yield { type: 'usage', inputTokens: 11, outputTokens: 7 }
@@ -119,7 +119,7 @@ const runtime = createConversationRuntime({
   dataDir: join(root, 'context'),
   workspace: () => workspace,
   shellRoot: () => workspace,
-  configure: async () => ({ model, confirmationMode: 'never-ask', toolProtocol: 'text' }),
+  configure: async () => ({ model, confirmationMode: 'never-ask', toolProtocol: 'text', completionPolicy: 'model-review' }),
   stream: (win, sessionId, onFailure) => (bridge = new ChatStreamBridge({
     window: win, sourceSessionId: sessionId, recovery, onRecoveryFailure: onFailure,
   })),
@@ -167,5 +167,6 @@ try {
   app.exit(0)
 } catch (error) {
   await writeFile(join(output, 'failure.txt'), error.stack ?? String(error))
+  console.error(error)
   app.exit(1)
 }

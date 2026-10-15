@@ -69,6 +69,7 @@ function reviewResponse(phase) {
           {
             id: 'fixture-answer',
             label: 'Fixture final response',
+            evidenceKind: 'artifact',
             artifacts: ['response:final'],
             anchors: [
               {
@@ -80,6 +81,7 @@ function reviewResponse(phase) {
         ],
       }
     : {
+        requirementsComplete: true,
         checks: material.required.map((item) => ({
           id: item.id,
           status: 'passed',
@@ -209,12 +211,8 @@ test(
         ),
       'Desktop offers execution and explicit completion in the current native protocol'
     )
-    assert.equal(received.filter((body) => httpReviewMaterial(body)).length, 2)
-    assert.equal(
-      received.length,
-      3,
-      'one business request and two independently accounted review requests'
-    )
+    assert.equal(received.filter((body) => httpReviewMaterial(body)).length, 0)
+    assert.equal(received.length, 1, 'standard delivery uses one business request')
     assert(
       f.events.some(
         (event) =>
@@ -434,8 +432,8 @@ test(
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
     assert(
-      requests >= 4 && requests <= 5,
-      'one rejection, bounded maintenance, a rebuilt request and two independent review requests'
+      requests >= 2 && requests <= 3,
+      'one rejection, bounded maintenance and a rebuilt request'
     )
     const usage = f.events.find(
       (event) => event.payload?.kind === 'context-usage-estimate'
@@ -624,7 +622,11 @@ async function fixture(t, generate, overrides = {}) {
     shellRoot: () => directory,
     configure: async () => {
       configurations++
-      return { model, confirmationMode: 'standard-open' }
+      return {
+        model,
+        confirmationMode: 'standard-open',
+        completionPolicy: overrides.fixtureCompletionPolicy?.() ?? 'standard',
+      }
     },
     stream: () => ({
       flush: async () => {},
@@ -653,7 +655,38 @@ async function fixture(t, generate, overrides = {}) {
   }
 }
 
-test('ordinary Desktop project delivery repairs a missing artifact and accounts for every independent review request', async (t) => {
+test('Desktop completion policy changes on the next submission in the same workspace and survives reopening', async (t) => {
+  let policy = 'standard'
+  const f = await fixture(
+    t,
+    async function* (frame) {
+      yield { type: 'text', text: done(frame, 'Ready.') }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { fixtureCompletionPolicy: () => policy }
+  )
+  for (const [selected, expectedVerified, expectedReviews] of [
+    ['standard', false, 0],
+    ['model-review', true, 2],
+    ['standard', false, 2],
+  ]) {
+    policy = selected
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace, 'Reply with Ready.'))
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+    const verification = f.events.findLast(
+      (event) => event.payload?.kind === 'verification'
+    ).payload
+    assert.equal(verification.completed, true)
+    assert.equal(verification.verified, expectedVerified)
+    assert.equal(f.reviewFrames.length, expectedReviews)
+    if (expectedVerified) assert.equal(verification.scope, 'independent-model-review')
+  }
+  assert.equal(f.configurations(), 3)
+})
+
+test('explicit Desktop independent review repairs a missing artifact and accounts for every review request', async (t) => {
   const expected = [
     ['code', 'file:main.mjs', 'export const answer = 42'],
     ['guide', 'file:README.md', 'Call answer to obtain 42'],
@@ -687,6 +720,7 @@ test('ordinary Desktop project delivery repairs a missing artifact and accounts 
       yield { type: 'finish', reason: 'stop' }
     },
     {
+      fixtureCompletionPolicy: () => 'model-review',
       fixtureReview(phase) {
         const material = JSON.parse(phase.text)
         if (phase.origin === 'completion-requirements')
@@ -695,6 +729,7 @@ test('ordinary Desktop project delivery repairs a missing artifact and accounts 
             requirements: expected.map(([id, identity]) => ({
               id,
               label: id,
+              evidenceKind: 'artifact',
               artifacts: [identity],
               anchors: [
                 {
@@ -705,6 +740,7 @@ test('ordinary Desktop project delivery repairs a missing artifact and accounts 
             })),
           }
         return {
+          requirementsComplete: true,
           checks: material.required.map((requirement) => ({
             id: requirement.id,
             status: 'passed',
@@ -2152,7 +2188,7 @@ test(
   }
 )
 
-test('goal mode with a message longer than the objective limit still runs and clips the goal', async (t) => {
+test('goal mode preserves the full host request beyond the model-authored objective limit', async (t) => {
   const f = await fixture(t, async function* (input, _signal, call) {
     yield {
       type: 'text',
@@ -2166,7 +2202,7 @@ test('goal mode with a message longer than the objective limit still runs and cl
     }
     yield { type: 'finish', reason: 'stop' }
   })
-  const long = '把这份长需求做完。'.repeat(1000)
+  const long = `${'把这份长需求做完。'.repeat(1000)}最终验收必须保留原始证据。`
   const run = f.runtime
     .resolve('session')
     .submit({}, { ...request(f.workspace, long), executionModes: ['goal'] })
@@ -2174,8 +2210,7 @@ test('goal mode with a message longer than the objective limit still runs and cl
   await run.completed
   assert.equal(f.events.at(-1).payload.kind, 'done')
   const goal = await f.runtime.getGoal('session')
-  assert.equal(goal.objective.length, 8000)
-  assert(long.startsWith(goal.objective))
+  assert.equal(goal.objective, long)
 })
 
 test(
@@ -2196,7 +2231,7 @@ test(
   }
 )
 
-test('in goal mode a simple question finishes in one business request followed by independent review', async (t) => {
+test('in standard goal mode a simple question finishes in one business request with unverified delivery', async (t) => {
   const f = await fixture(t, async function* (input) {
     const goal = JSON.parse(input.materials.find((m) => m.origin === 'runtime-view').text)
       .partitions.runtime.goal
@@ -2216,7 +2251,7 @@ test('in goal mode a simple question finishes in one business request followed b
   await run.accepted
   await run.completed
   assert.equal(f.frames.length, 1)
-  assert.equal(f.reviewFrames.length, 2)
+  assert.equal(f.reviewFrames.length, 0)
   assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-3)))
   const goal = await f.runtime.getGoal('session')
   assert.equal(goal.status, 'complete')
@@ -2535,6 +2570,90 @@ test('cancelAll aborts configuration and opening before admission and awaits a l
   }
 })
 
+for (const operation of ['status', 'pending', 'notes', 'trace']) {
+  test(`conversation shutdown drains an admitted ${operation} read before closing its database`, async (t) => {
+    const finish = Promise.withResolvers()
+    const reading = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    const finalizing = Promise.withResolvers()
+    const database = new DatabaseSync(':memory:')
+    let closeCalls = 0
+    const inspect = async () => {
+      reading.resolve()
+      await release.promise
+      database.prepare('SELECT 1').get()
+    }
+    const f = await fixture(t, async function* () {}, {
+      open: async () => ({
+        session: {
+          inspect: async () => {
+            await inspect()
+            return { pending: [] }
+          },
+          listNotes: async () => {
+            await inspect()
+            return { items: [], nextAfter: null }
+          },
+          getGoal: async () => {
+            finalizing.resolve()
+            return null
+          },
+          async *submit() {
+            yield {
+              type: 'input',
+              runId: 'run',
+              source: 'submit',
+              ref: { sessionId: 'session', id: 'root' },
+            }
+            await finish.promise
+            yield { type: 'state', runId: 'run', status: 'completed' }
+          },
+        },
+        trace: async (query) => {
+          if (query?.fullContent) await inspect()
+          return { branches: [], turns: [], nextAfter: null }
+        },
+        close: async () => {
+          closeCalls++
+          database.close()
+        },
+      }),
+    })
+    const port = f.runtime.resolve('session')
+    const run = port.submit({}, request(f.workspace))
+    await run.accepted
+    const result = (
+      operation === 'status'
+        ? port.status()
+        : operation === 'pending'
+          ? port.pending('input')
+          : operation === 'notes'
+            ? f.runtime.listNotes('session')
+            : f.runtime.debugTrace('session')
+    ).then(
+      (value) => ({ value }),
+      (error) => ({ error })
+    )
+    try {
+      await reading.promise
+      finish.resolve()
+      await finalizing.promise
+      await new Promise((resolve) => setImmediate(resolve))
+      assert.equal(closeCalls, 0, 'the admitted read still owns the database')
+      assert.equal(f.runtime.isRunning('session'), true)
+      release.resolve()
+      assert.equal((await result).error, undefined)
+      await run.completed
+      assert.equal(closeCalls, 1)
+      assert.equal((await port.status()).running, false)
+    } finally {
+      finish.resolve()
+      release.resolve()
+      await Promise.allSettled([result, run.completed])
+    }
+  })
+}
+
 test('close permanently rejects admission and shares the same cleanup receipt', async (t) => {
   let releaseCleanup
   const cleanup = new Promise((resolve) => {
@@ -2651,6 +2770,7 @@ test('conversation configuration reads current settings and preserves selected m
         advancedRuntime: {
           permissionConfirmationMode: version === 1 ? 'standard-open' : 'never-ask',
           toolProtocol: version === 1 ? 'text' : 'tools',
+          completionPolicy: version === 1 ? 'standard' : 'model-review',
         },
       },
     }),
@@ -2695,6 +2815,9 @@ test('conversation configuration reads current settings and preserves selected m
     new AbortController().signal
   )
   assert.equal(reopened.toolProtocol, 'tools')
+  assert.equal(first.completionPolicy, 'standard')
+  assert.equal(second.completionPolicy, 'model-review')
+  assert.equal(reopened.completionPolicy, 'model-review')
   assert.equal(first.toolProtocol, 'text')
   assert(first.model.limits.inputTokens + first.model.limits.outputTokens < 64000)
 })

@@ -775,6 +775,11 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       '允许我们收集 VelarOS 运行过程中产生的错误与必要的运行诊断信息，帮助我们定位问题并改进稳定性。我们不会收集您的对话、文件内容等私人信息，您也可以随时关闭此功能。无论您如何选择，我们保证这是最后一次因此事打扰您。',
     productAnalyticsNoticeDecline: '拒绝',
     productAnalyticsNoticeAllow: '允许',
+    completionPolicyLabel: '项目任务完成策略',
+    completionPolicyHint:
+      '从下一次提交起生效，包括已打开的项目会话。标准交付报告实际检查结果；独立模型复核会增加耗时和模型用量，其意见仅覆盖已检查的范围。',
+    completionPolicyStandard: '标准交付',
+    completionPolicyModelReview: '独立模型复核',
     advancedRuntimeLabel: '高级运行时',
     memoryTitle: '记忆',
     memoryDescription:
@@ -918,6 +923,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
    * 只进日志的技术文案不进这张表。
    */
   errors: {
+    account: { sessionChanged: '登录状态已更新，请重试当前操作。' },
     skills: { runtimeIncomplete: 'Agent 运行环境不完整，请重新安装应用。' },
     desktopUpdate: {
       closed: '更新服务已关闭，请重新打开应用后重试。',

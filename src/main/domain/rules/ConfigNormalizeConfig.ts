@@ -114,6 +114,8 @@ export function normalizeAdvancedRuntimeConfig(
       requestedSystemNotificationsEnabled && systemNotificationsPermissionStatus === 'granted',
     systemNotificationsPermissionStatus,
     permissionConfirmationMode: resolvePermissionConfirmationMode(input),
+    completionPolicy:
+      input?.completionPolicy ?? DefaultSystemConfig.advancedRuntime.completionPolicy,
     toolProtocol:
       input?.toolProtocol === 'tools' || input?.toolProtocol === 'text'
         ? input.toolProtocol
