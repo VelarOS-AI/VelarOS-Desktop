@@ -1,0 +1,14 @@
+{
+  "startedAt": "2026-10-15T06:14:01.056506+00:00",
+  "repo": "repo:platform",
+  "command": [
+    "tool:python3.12",
+    "scripts/agent/harbor/evidence_index_test.py"
+  ],
+  "log": "archive:round-delivery-20261015/platform-python-tests-r2.log",
+  "status": "finished",
+  "pid": 47794,
+  "exitCode": 0,
+  "elapsedSeconds": 0.5630014999769628,
+  "finishedAt": "2026-10-15T06:14:01.619526+00:00"
+}

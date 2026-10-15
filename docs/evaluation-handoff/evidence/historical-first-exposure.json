@@ -1,0 +1,1447 @@
+{
+  "at": "2026-10-12T22:51:44.075Z",
+  "classification": "Retrospective normalization of every settled paired first-recorded-exposure task originally declared holdout in this campaign. Selection does not depend on success.",
+  "firstExposureMethod": "Order completed nonzero-model attempts by their first physical request timestamps, then take the first recorded taskId exposure. Participant request counts are checked against the physical ledger. Frozen split labels are preserved; repeated taskIds remain development evidence even if their old split says holdout. Unsettled runs and zero-model preparation are excluded.",
+  "normalizationCorrection": {
+    "initialReport": "archive:first-exposure-pairs-20261013.json",
+    "scope": "The initial functional-pass/unfinished-terminal count omitted INI because its corrected summary has no exitCode field. Use its explicit uniformly corrected automatic-check decision, which is already verified in the retained comparison. Actor grades, full-delivery results, costs and timings are unchanged. Ordering additionally uses actual request timestamps."
+  },
+  "generator": {
+    "path": "archive:audit-first-exposure-pairs.mjs",
+    "sha256": "0b9deb14b2ea72b0153326bda0afe1ec2ac7deb276a105490862c4ffcf943cd4"
+  },
+  "limitations": [
+    "Different candidate versions and task domains; these descriptive counts are not a current-candidate success rate or statistical superiority estimate.",
+    "A successful terminal plus automatic feature checks does not establish complete delivery; explicit retained-delivery adjudications are preserved.",
+    "No new model run, task regrading, product edit, or causal performance measurement occurs in this normalization.",
+    "Reference costs use the original frozen schedule, not invoices or current prices. Every missing-usage total stays unknown.",
+    "Same-task repair replays and historical Codex references are excluded from the first-exposure cohort."
+  ],
+  "cohortSize": 8,
+  "historicalCountsOnly": {
+    "scriptact": {
+      "verifiedFullDeliveries": 2,
+      "terminalComplete": 3,
+      "automaticChecksPassedButTerminalIncomplete": 4,
+      "unknownTotalCost": 5
+    },
+    "codex": {
+      "verifiedFullDeliveries": 6,
+      "terminalComplete": 8,
+      "automaticChecksPassedButTerminalIncomplete": 0,
+      "unknownTotalCost": 8
+    }
+  },
+  "rows": [
+    {
+      "attempt": "p-limit-fresh-validation-02",
+      "frozenAt": "2026-10-11T21:23:18.965Z",
+      "firstPhysicalRequestAt": "2026-10-11T21:25:24.932Z",
+      "taskId": "p-limit-per-call-queued-abort",
+      "candidateId": "candidate-v14-030a941545bd",
+      "originalSplit": "holdout",
+      "currentClassification": "Historical first-exposure result; already inspected during repairs and not validation of the latest candidate.",
+      "model": "gpt-5.6-sol",
+      "reasoningEffort": "high",
+      "inputWindowTokens": 114976,
+      "outputTokens": 12000,
+      "results": {
+        "scriptact": {
+          "terminalComplete": false,
+          "terminalStatus": "failed",
+          "fullDeliveryVerified": false,
+          "solveMs": 693733,
+          "physicalRequests": 33,
+          "knownReferenceUsd": 2.5506855999999996,
+          "missingUsageRequests": 0,
+          "totalReferenceUsd": 2.5506855999999996,
+          "originalFeature": {
+            "passed": 19,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 19,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": true,
+          "proof": {
+            "comparison": "archive:p-limit-fresh-validation-02/comparison.json",
+            "metrics": "archive:p-limit-fresh-validation-02/metrics.json",
+            "deliveryAudit": "archive:p-limit-fresh-validation-02/scriptact/delivery-audit.json"
+          }
+        },
+        "codex": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": true,
+          "solveMs": 318476,
+          "physicalRequests": 25,
+          "knownReferenceUsd": 0.669456,
+          "missingUsageRequests": 1,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 19,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 19,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:p-limit-fresh-validation-02/comparison.json",
+            "metrics": "archive:p-limit-fresh-validation-02/metrics.json",
+            "deliveryAudit": "archive:p-limit-fresh-validation-02/codex/delivery-audit.json"
+          }
+        }
+      },
+      "bothComplete": false,
+      "successfulDeliveryWallRatioRuntimeToCodex": null,
+      "totalCostWinner": null
+    },
+    {
+      "attempt": "ini-fresh-validation-05",
+      "frozenAt": "2026-10-12T00:49:51.488Z",
+      "firstPhysicalRequestAt": "2026-10-12T02:59:09.529Z",
+      "taskId": "ini-lossless-batch-edit",
+      "candidateId": "candidate-v18-e4c70d92815a",
+      "originalSplit": "holdout",
+      "currentClassification": "Historical first-exposure result; already inspected during repairs and not validation of the latest candidate.",
+      "model": "gpt-5.6-sol",
+      "reasoningEffort": "high",
+      "inputWindowTokens": 114976,
+      "outputTokens": 12000,
+      "results": {
+        "scriptact": {
+          "terminalComplete": false,
+          "terminalStatus": "waiting",
+          "fullDeliveryVerified": false,
+          "solveMs": 1037894,
+          "physicalRequests": 39,
+          "knownReferenceUsd": 2.9919263999999997,
+          "missingUsageRequests": 3,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 19,
+            "failed": 1,
+            "exitCode": 1
+          },
+          "finalUniformFeature": {
+            "passed": 20,
+            "failed": 0,
+            "exitCode": null
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": true,
+          "proof": {
+            "comparison": "archive:ini-fresh-validation-05/comparison.json",
+            "metrics": "archive:ini-fresh-validation-05/metrics.json",
+            "deliveryAudit": null
+          }
+        },
+        "codex": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": true,
+          "solveMs": 344332,
+          "physicalRequests": 20,
+          "knownReferenceUsd": 0.667028,
+          "missingUsageRequests": 1,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 19,
+            "failed": 1,
+            "exitCode": 1
+          },
+          "finalUniformFeature": {
+            "passed": 20,
+            "failed": 0,
+            "exitCode": null
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:ini-fresh-validation-05/comparison.json",
+            "metrics": "archive:ini-fresh-validation-05/metrics.json",
+            "deliveryAudit": null
+          }
+        }
+      },
+      "bothComplete": false,
+      "successfulDeliveryWallRatioRuntimeToCodex": null,
+      "totalCostWinner": null
+    },
+    {
+      "attempt": "tabulate-fresh-validation-06",
+      "frozenAt": "2026-10-12T03:47:21.487Z",
+      "firstPhysicalRequestAt": "2026-10-12T03:48:00.855Z",
+      "taskId": "tabulate-display-width-truncation",
+      "candidateId": "candidate-v19-d27c60616077",
+      "originalSplit": "holdout",
+      "currentClassification": "Historical first-exposure result; already inspected during repairs and not validation of the latest candidate.",
+      "model": "gpt-5.6-sol",
+      "reasoningEffort": "high",
+      "inputWindowTokens": 114976,
+      "outputTokens": 12000,
+      "results": {
+        "scriptact": {
+          "terminalComplete": false,
+          "terminalStatus": "waiting",
+          "fullDeliveryVerified": false,
+          "solveMs": 391202,
+          "physicalRequests": 23,
+          "knownReferenceUsd": 1.2589488,
+          "missingUsageRequests": 1,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 34,
+            "failed": 2,
+            "exitCode": 1
+          },
+          "finalUniformFeature": {
+            "passed": 34,
+            "failed": 2,
+            "exitCode": 1
+          },
+          "finalUniformAutomaticChecksPassed": false,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:tabulate-fresh-validation-06/comparison.json",
+            "metrics": "archive:tabulate-fresh-validation-06/metrics.json",
+            "deliveryAudit": null
+          }
+        },
+        "codex": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": false,
+          "solveMs": 488165,
+          "physicalRequests": 25,
+          "knownReferenceUsd": 0.861592,
+          "missingUsageRequests": 2,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 35,
+            "failed": 1,
+            "exitCode": 1
+          },
+          "finalUniformFeature": {
+            "passed": 35,
+            "failed": 1,
+            "exitCode": 1
+          },
+          "finalUniformAutomaticChecksPassed": false,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:tabulate-fresh-validation-06/comparison.json",
+            "metrics": "archive:tabulate-fresh-validation-06/metrics.json",
+            "deliveryAudit": null
+          }
+        }
+      },
+      "bothComplete": false,
+      "successfulDeliveryWallRatioRuntimeToCodex": null,
+      "totalCostWinner": null
+    },
+    {
+      "attempt": "cachetools-fresh-validation-05",
+      "frozenAt": "2026-10-12T04:11:00.100Z",
+      "firstPhysicalRequestAt": "2026-10-12T04:12:33.114Z",
+      "taskId": "cachetools-bounded-expiration",
+      "candidateId": "candidate-v20-89837a08a32e",
+      "originalSplit": "holdout",
+      "currentClassification": "Historical first-exposure result; already inspected during repairs and not validation of the latest candidate.",
+      "model": "gpt-5.6-sol",
+      "reasoningEffort": "high",
+      "inputWindowTokens": 114976,
+      "outputTokens": 12000,
+      "results": {
+        "scriptact": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": true,
+          "solveMs": 539804,
+          "physicalRequests": 21,
+          "knownReferenceUsd": 1.9173176000000003,
+          "missingUsageRequests": 1,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 59,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 59,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:cachetools-fresh-validation-05/comparison.json",
+            "metrics": "archive:cachetools-fresh-validation-05/metrics.json",
+            "deliveryAudit": null
+          }
+        },
+        "codex": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": true,
+          "solveMs": 374698,
+          "physicalRequests": 23,
+          "knownReferenceUsd": 0.8742015999999999,
+          "missingUsageRequests": 1,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 59,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 59,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:cachetools-fresh-validation-05/comparison.json",
+            "metrics": "archive:cachetools-fresh-validation-05/metrics.json",
+            "deliveryAudit": null
+          }
+        }
+      },
+      "bothComplete": true,
+      "successfulDeliveryWallRatioRuntimeToCodex": 1.4406375267548799,
+      "totalCostWinner": null
+    },
+    {
+      "attempt": "more-itertools-fresh-validation-06",
+      "frozenAt": "2026-10-12T11:01:07.564Z",
+      "firstPhysicalRequestAt": "2026-10-12T11:03:57.300Z",
+      "taskId": "more-itertools-nondestructive-lookahead",
+      "candidateId": "candidate-v26r1-371657743224",
+      "originalSplit": "holdout",
+      "currentClassification": "Historical first-exposure result; already inspected during repairs and not validation of the latest candidate.",
+      "model": "gpt-5.6-sol",
+      "reasoningEffort": "high",
+      "inputWindowTokens": 114976,
+      "outputTokens": 12000,
+      "results": {
+        "scriptact": {
+          "terminalComplete": false,
+          "terminalStatus": "waiting",
+          "fullDeliveryVerified": false,
+          "solveMs": 468755,
+          "physicalRequests": 16,
+          "knownReferenceUsd": 0.9761103999999999,
+          "missingUsageRequests": 0,
+          "totalReferenceUsd": 0.9761103999999999,
+          "originalFeature": {
+            "passed": 39,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 39,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": true,
+          "proof": {
+            "comparison": "archive:more-itertools-fresh-validation-06/comparison.json",
+            "metrics": "archive:more-itertools-fresh-validation-06/metrics.json",
+            "deliveryAudit": "archive:more-itertools-fresh-validation-06/delivery-audit.json"
+          }
+        },
+        "codex": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": true,
+          "solveMs": 461833,
+          "physicalRequests": 27,
+          "knownReferenceUsd": 0.9131904000000002,
+          "missingUsageRequests": 1,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 39,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 39,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:more-itertools-fresh-validation-06/comparison.json",
+            "metrics": "archive:more-itertools-fresh-validation-06/metrics.json",
+            "deliveryAudit": "archive:more-itertools-fresh-validation-06/delivery-audit.json"
+          }
+        }
+      },
+      "bothComplete": false,
+      "successfulDeliveryWallRatioRuntimeToCodex": null,
+      "totalCostWinner": null
+    },
+    {
+      "attempt": "dotenv-fresh-validation-06",
+      "frozenAt": "2026-10-12T15:30:16.881Z",
+      "firstPhysicalRequestAt": "2026-10-12T15:40:02.239Z",
+      "taskId": "dotenv-strict-duplicate-configuration",
+      "candidateId": "candidate-v30-a1e989d70a5e",
+      "originalSplit": "holdout",
+      "currentClassification": "Historical first-exposure result; already inspected during repairs and not validation of the latest candidate.",
+      "model": "gpt-5.6-sol",
+      "reasoningEffort": "high",
+      "inputWindowTokens": 114976,
+      "outputTokens": 12000,
+      "results": {
+        "scriptact": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": false,
+          "solveMs": 660344,
+          "physicalRequests": 21,
+          "knownReferenceUsd": 1.2255728000000001,
+          "missingUsageRequests": 2,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 44,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 44,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:dotenv-fresh-validation-06/comparison.json",
+            "metrics": "archive:dotenv-fresh-validation-06/metrics.json",
+            "deliveryAudit": "archive:dotenv-fresh-validation-06/delivery-audit.json"
+          }
+        },
+        "codex": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": false,
+          "solveMs": 249361,
+          "physicalRequests": 14,
+          "knownReferenceUsd": 0.37464,
+          "missingUsageRequests": 1,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 42,
+            "failed": 2,
+            "exitCode": 1
+          },
+          "finalUniformFeature": {
+            "passed": 42,
+            "failed": 2,
+            "exitCode": 1
+          },
+          "finalUniformAutomaticChecksPassed": false,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:dotenv-fresh-validation-06/comparison.json",
+            "metrics": "archive:dotenv-fresh-validation-06/metrics.json",
+            "deliveryAudit": "archive:dotenv-fresh-validation-06/delivery-audit.json"
+          }
+        }
+      },
+      "bothComplete": false,
+      "successfulDeliveryWallRatioRuntimeToCodex": null,
+      "totalCostWinner": null
+    },
+    {
+      "attempt": "p-queue-fresh-validation-08",
+      "frozenAt": "2026-10-12T17:12:28.007Z",
+      "firstPhysicalRequestAt": "2026-10-12T17:27:44.064Z",
+      "taskId": "p-queue-settled-shutdown",
+      "candidateId": "candidate-v34-a28b08199b64",
+      "originalSplit": "holdout",
+      "currentClassification": "Historical first-exposure result; already inspected during repairs and not validation of the latest candidate.",
+      "model": "gpt-5.6-sol",
+      "reasoningEffort": "high",
+      "inputWindowTokens": 114976,
+      "outputTokens": 12000,
+      "results": {
+        "scriptact": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": true,
+          "solveMs": 488339,
+          "physicalRequests": 27,
+          "knownReferenceUsd": 1.9985008000000002,
+          "missingUsageRequests": 0,
+          "totalReferenceUsd": 1.9985008000000002,
+          "originalFeature": {
+            "passed": 21,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 21,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:p-queue-fresh-validation-08/comparison.json",
+            "metrics": "archive:p-queue-fresh-validation-08/metrics.json",
+            "deliveryAudit": "archive:p-queue-fresh-validation-08/delivery-audit.json"
+          }
+        },
+        "codex": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": true,
+          "solveMs": 398682,
+          "physicalRequests": 22,
+          "knownReferenceUsd": 0.8016575999999996,
+          "missingUsageRequests": 1,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 21,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 21,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:p-queue-fresh-validation-08/comparison.json",
+            "metrics": "archive:p-queue-fresh-validation-08/metrics.json",
+            "deliveryAudit": "archive:p-queue-fresh-validation-08/delivery-audit.json"
+          }
+        }
+      },
+      "bothComplete": true,
+      "successfulDeliveryWallRatioRuntimeToCodex": 1.224883491103185,
+      "totalCostWinner": null
+    },
+    {
+      "attempt": "fast-json-stable-stringify-fresh-validation-04",
+      "frozenAt": "2026-10-12T17:12:46.137Z",
+      "firstPhysicalRequestAt": "2026-10-12T17:50:01.681Z",
+      "taskId": "fast-json-stable-stringify-replacer",
+      "candidateId": "candidate-v34-a28b08199b64",
+      "originalSplit": "holdout",
+      "currentClassification": "Historical first-exposure result; already inspected during repairs and not validation of the latest candidate.",
+      "model": "gpt-5.6-sol",
+      "reasoningEffort": "high",
+      "inputWindowTokens": 114976,
+      "outputTokens": 12000,
+      "results": {
+        "scriptact": {
+          "terminalComplete": false,
+          "terminalStatus": "waiting",
+          "fullDeliveryVerified": false,
+          "solveMs": 239779,
+          "physicalRequests": 12,
+          "knownReferenceUsd": 0.6111616,
+          "missingUsageRequests": 1,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 20,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 20,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": true,
+          "proof": {
+            "comparison": "archive:fast-json-stable-stringify-fresh-validation-04/comparison.json",
+            "metrics": "archive:fast-json-stable-stringify-fresh-validation-04/metrics.json",
+            "deliveryAudit": "archive:fast-json-stable-stringify-fresh-validation-04/delivery-audit.json"
+          }
+        },
+        "codex": {
+          "terminalComplete": true,
+          "terminalStatus": "completed",
+          "fullDeliveryVerified": true,
+          "solveMs": 452472,
+          "physicalRequests": 33,
+          "knownReferenceUsd": 0.9299375999999999,
+          "missingUsageRequests": 2,
+          "totalReferenceUsd": null,
+          "originalFeature": {
+            "passed": 20,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformFeature": {
+            "passed": 20,
+            "failed": 0,
+            "exitCode": 0
+          },
+          "finalUniformAutomaticChecksPassed": true,
+          "automaticChecksPassedButTerminalIncomplete": false,
+          "proof": {
+            "comparison": "archive:fast-json-stable-stringify-fresh-validation-04/comparison.json",
+            "metrics": "archive:fast-json-stable-stringify-fresh-validation-04/metrics.json",
+            "deliveryAudit": "archive:fast-json-stable-stringify-fresh-validation-04/delivery-audit.json"
+          }
+        }
+      },
+      "bothComplete": false,
+      "successfulDeliveryWallRatioRuntimeToCodex": null,
+      "totalCostWinner": null
+    }
+  ],
+  "exclusions": [
+    {
+      "attempt": "p-retry-dev-01",
+      "taskId": "p-retry-cooperative-attempt-timeout",
+      "originalSplit": "development",
+      "priorTaskExposure": null,
+      "paired": true,
+      "reason": "Original task split is not holdout"
+    },
+    {
+      "attempt": "p-retry-dev-02",
+      "taskId": "p-retry-cooperative-attempt-timeout",
+      "originalSplit": "development",
+      "priorTaskExposure": "p-retry-dev-01",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "fs-extra-dev-02",
+      "taskId": "fs-extra-durable-copy-planning",
+      "originalSplit": "development",
+      "priorTaskExposure": null,
+      "paired": true,
+      "reason": "Original task split is not holdout"
+    },
+    {
+      "attempt": "vault-validation-01",
+      "taskId": "workspace-vault-release",
+      "originalSplit": "validation",
+      "priorTaskExposure": null,
+      "paired": true,
+      "reason": "Original task split is not holdout"
+    },
+    {
+      "attempt": "d3-dsv-runtime-validation-01",
+      "taskId": "d3-dsv-streaming-import",
+      "originalSplit": "validation",
+      "priorTaskExposure": null,
+      "paired": true,
+      "reason": "Original task split is not holdout"
+    },
+    {
+      "attempt": "d3-dsv-runtime-review-dev-02",
+      "taskId": "d3-dsv-streaming-import",
+      "originalSplit": "development",
+      "priorTaskExposure": "d3-dsv-runtime-validation-01",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "d3-dsv-runtime-review-dev-03",
+      "taskId": "d3-dsv-streaming-import",
+      "originalSplit": "development",
+      "priorTaskExposure": "d3-dsv-runtime-validation-01",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "d3-dsv-runtime-review-dev-04",
+      "taskId": "d3-dsv-streaming-import",
+      "originalSplit": "development",
+      "priorTaskExposure": "d3-dsv-runtime-validation-01",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "roomsync-runtime-validation-01",
+      "taskId": "ws-roomsync-local-collaboration",
+      "originalSplit": "validation",
+      "priorTaskExposure": null,
+      "paired": true,
+      "reason": "Original task split is not holdout"
+    },
+    {
+      "attempt": "roomsync-runtime-review-dev-04",
+      "taskId": "ws-roomsync-local-collaboration",
+      "originalSplit": "development",
+      "priorTaskExposure": "roomsync-runtime-validation-01",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "roomsync-runtime-review-dev-05",
+      "taskId": "ws-roomsync-local-collaboration",
+      "originalSplit": "development",
+      "priorTaskExposure": "roomsync-runtime-validation-01",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "cachetools-repair-validation-06",
+      "taskId": "cachetools-bounded-expiration",
+      "originalSplit": "development",
+      "priorTaskExposure": "cachetools-fresh-validation-05",
+      "paired": true,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "cachetools-repair-validation-07",
+      "taskId": "cachetools-bounded-expiration",
+      "originalSplit": "development",
+      "priorTaskExposure": "cachetools-fresh-validation-05",
+      "paired": true,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "roomsync-reliability-validation-04",
+      "taskId": "roomsync-sustained-fault-reliability",
+      "originalSplit": "development",
+      "priorTaskExposure": null,
+      "paired": true,
+      "reason": "Original task split is not holdout"
+    },
+    {
+      "attempt": "more-itertools-repair-validation-07",
+      "taskId": "more-itertools-nondestructive-lookahead",
+      "originalSplit": "holdout",
+      "priorTaskExposure": "more-itertools-fresh-validation-06",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "more-itertools-repair-validation-08",
+      "taskId": "more-itertools-nondestructive-lookahead",
+      "originalSplit": "holdout",
+      "priorTaskExposure": "more-itertools-fresh-validation-06",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "more-itertools-repair-validation-09",
+      "taskId": "more-itertools-nondestructive-lookahead",
+      "originalSplit": "development",
+      "priorTaskExposure": "more-itertools-fresh-validation-06",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "dotenv-repair-validation-07",
+      "taskId": "dotenv-strict-duplicate-configuration",
+      "originalSplit": "development",
+      "priorTaskExposure": "dotenv-fresh-validation-06",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "dotenv-repair-validation-08",
+      "taskId": "dotenv-strict-duplicate-configuration",
+      "originalSplit": "development",
+      "priorTaskExposure": "dotenv-fresh-validation-06",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    },
+    {
+      "attempt": "fast-json-stable-stringify-repair-validation-05",
+      "taskId": "fast-json-stable-stringify-replacer",
+      "originalSplit": "development",
+      "priorTaskExposure": "fast-json-stable-stringify-fresh-validation-04",
+      "paired": false,
+      "reason": "Repeated task exposure"
+    }
+  ],
+  "latestCandidateValidatedByThisCohort": false,
+  "overallSuperiorityEstablished": false,
+  "evidence": [
+    {
+      "path": "archive:cachetools-fresh-validation-05/freeze.json",
+      "sha256": "6be56283aa68d6c1a0879d76d423378d27d694adc23aa1737530afa06d263982"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/metrics.json",
+      "sha256": "2cda8bb1923c82ef5f60e547e2314ecbae0431c89f39ea3ca0afe32186ca7825"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/gateway/budget.json",
+      "sha256": "252c9e5d1dded7d635aacfaae66eb41b4d8771d99446e22f6012487b8dc81188"
+    },
+    {
+      "path": "archive:cachetools-repair-validation-06/freeze.json",
+      "sha256": "2fece0752b8b89bd49461bb756250e54ec7116819ecadfaf89a3c4c1c9f480c9"
+    },
+    {
+      "path": "archive:cachetools-repair-validation-06/metrics.json",
+      "sha256": "cc263687b6c07f8ad79dade652a31bdc30854bfd80b54f4e9b0713484bb678b7"
+    },
+    {
+      "path": "archive:cachetools-repair-validation-06/gateway/budget.json",
+      "sha256": "da2000f76ec649582fbce97b2c52f2573082ee3a78105dce841cad17ac17520e"
+    },
+    {
+      "path": "archive:cachetools-repair-validation-07/freeze.json",
+      "sha256": "501c0a52f6407bc25f2103d83ae3aa1d7ff55c5afd109e649c3912d45b158974"
+    },
+    {
+      "path": "archive:cachetools-repair-validation-07/metrics.json",
+      "sha256": "830dc29349417cc1cd80a62feb5287de05a5a90b69e3ee03c107ef8628db968a"
+    },
+    {
+      "path": "archive:cachetools-repair-validation-07/gateway/budget.json",
+      "sha256": "621f8848f79c39943f905203fd713716b9b2f2ec361b74bc0b66d6408252481f"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-review-dev-02/freeze.json",
+      "sha256": "3e5e7d8d3983f8cbfff8e7e58f5d3261de61d35f851be75a785e4ec197b454ce"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-review-dev-02/metrics.json",
+      "sha256": "171e29c21a89cdbbe51019899d1d70a46f409af26d53abcff08967094503109a"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-review-dev-02/gateway/budget.json",
+      "sha256": "be97a226270902e44ab74c1d6ae18ade8dc83f2bbce568de30968d24aef7294d"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-review-dev-03/freeze.json",
+      "sha256": "6a7208f5a98937364bbc1c65047152a1e9d0c28781ea1d6b9ec0471794fa846f"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-review-dev-03/metrics.json",
+      "sha256": "a047a70f82d8deb617d76af121f7b9524d09cc04c859cafcdcdca66a66990824"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-review-dev-03/gateway/budget.json",
+      "sha256": "fdf51f20e50326f9ec69c134d0e417015a6ec596e491ec39fb5c31bb4b68f84e"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-review-dev-04/freeze.json",
+      "sha256": "39ce6008b6e074587935ef838b844f008cb294a778bc3a37bf4d2069cb338824"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-review-dev-04/metrics.json",
+      "sha256": "5542d01f20771fddcc83899f2f30b189db4ea6eda0332943dac519f0f561c939"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-review-dev-04/gateway/budget.json",
+      "sha256": "a88757217b6366f466f55cef8f0cb2727de04740aac06cb5a65ad745d4f24fd6"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-validation-01/freeze.json",
+      "sha256": "249610d6a59b4b32f4d5b0add47107bbff83d91053cf837563ff36080592ab49"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-validation-01/metrics.json",
+      "sha256": "8800bac1a174c6a035a0e0cfe65d7961f7ca3134951defa15df66de9de6a8913"
+    },
+    {
+      "path": "archive:d3-dsv-runtime-validation-01/gateway/budget.json",
+      "sha256": "06d84e3d674caf0642bd5562d66feee4d967ce6b13cdd9adfffc1abfe8bcf70b"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/freeze.json",
+      "sha256": "26af5d6c06cb2dc03eed15069b652fb211be9e345aceada2cfae9c0e9a7ac591"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/metrics.json",
+      "sha256": "2284c9bf952ddc8bf807e82a60a7dd2cc3279fd5d6665ba1677343f2e07a764a"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/gateway/budget.json",
+      "sha256": "6535af739ad2dc1abd43f298fe332ef56bc5a7bca7ca0dc843aea667c3a18c6b"
+    },
+    {
+      "path": "archive:dotenv-repair-validation-07/freeze.json",
+      "sha256": "aa9eb9c6d720f5b99302f17d9d633a323908a3c20c3b7247b85b98f23ddb6bda"
+    },
+    {
+      "path": "archive:dotenv-repair-validation-07/metrics.json",
+      "sha256": "2c9a820460d5524daf1bebb05f3f1d36d445dcbadce16349908918d44e139367"
+    },
+    {
+      "path": "archive:dotenv-repair-validation-07/gateway/budget.json",
+      "sha256": "bf2b0ff952931648c52fee79743c867ca2ba16e48063e8357cf34cbc4145ab6e"
+    },
+    {
+      "path": "archive:dotenv-repair-validation-08/freeze.json",
+      "sha256": "199f28a59e61fd7a3bf9f72a1b010915146925522f581723cacff0ab70731919"
+    },
+    {
+      "path": "archive:dotenv-repair-validation-08/metrics.json",
+      "sha256": "09e07961a4ab316239294ee664c0938c8ebac7616b18855952b7ca290d2d17ba"
+    },
+    {
+      "path": "archive:dotenv-repair-validation-08/gateway/budget.json",
+      "sha256": "4b7a5b40fab5ca6557caef2174581d20b573b5d0305cacb6a567e1d107086085"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/freeze.json",
+      "sha256": "4a3405cb0ab64bb2485244bd94cf95623386d1cd9137b24dcc0e05f74eae7adc"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/metrics.json",
+      "sha256": "554152b485faf2741ecd10c8cff24e8eb2c0687f77f786271bb49c8f1de444a2"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/gateway/budget.json",
+      "sha256": "e49688cdfc48ea359b02a970314925d9d6db7d39d2e8184af6fbee3cf4404528"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-repair-validation-05/freeze.json",
+      "sha256": "ad9d7b3815253be7545db75b6bac99ed0c2d6b687712aec0f9b433fc1e5df3e2"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-repair-validation-05/metrics.json",
+      "sha256": "bd95320094782e0cbd962c5920921e3dee0b2569c85e5f351941e9378b267b45"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-repair-validation-05/gateway/budget.json",
+      "sha256": "47f5533d9bc61c795328eec2f192990e576c099a0a98084fbaf6c19342c00dde"
+    },
+    {
+      "path": "archive:fs-extra-dev-02/freeze.json",
+      "sha256": "9450d9fb4ff51c260a60dea240681fd14f7f92341dc3532b45856b6cf1bdfb7e"
+    },
+    {
+      "path": "archive:fs-extra-dev-02/metrics.json",
+      "sha256": "f174f238933ec91130cb31ccbe2f0729afba34f4c2668b0894e091cd0d1bcc72"
+    },
+    {
+      "path": "archive:fs-extra-dev-02/gateway/budget.json",
+      "sha256": "6fb5ec303c6e32d98246ad1110bae9f1d98f1585a614a9b19f9c65ca2637c1fd"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/freeze.json",
+      "sha256": "1023af9860d3fb660818ba703669cafafcdf5bf9ead6a820a3978aa2b2991218"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/metrics.json",
+      "sha256": "7acce4bce9c42d455c51d6dbff0fc975d8a90469f401db7bbaaea16cabe6ca6c"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/gateway/budget.json",
+      "sha256": "1d592ac96a4a7f103e07c9eb5596b8499eef41eedd64e2d4d8931964c0870c5b"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/freeze.json",
+      "sha256": "7183d6f78749acef05f07cd7233c79f9874573c79fc46696ece6e277208c45ac"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/metrics.json",
+      "sha256": "786672b67c2b6fdfa356e56900a3b2dc7f2955bb357c444392b38be9881cc7b0"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/gateway/budget.json",
+      "sha256": "4f506f69f9a524637a378c1253c93194ba789cf03fe3b571e27ef8dfcbe2f65c"
+    },
+    {
+      "path": "archive:more-itertools-repair-validation-07/freeze.json",
+      "sha256": "42e6e9a9343328bedf8e783644cf2546b23b29032c28ce4b175cf1cc8682ce8c"
+    },
+    {
+      "path": "archive:more-itertools-repair-validation-07/metrics.json",
+      "sha256": "344ca3609f3ffb3b77419ae438c227864619288edf4598cf8c86631e0c8192b0"
+    },
+    {
+      "path": "archive:more-itertools-repair-validation-07/gateway/budget.json",
+      "sha256": "aa2962664836471f10e3201e707f6ede5f861ef3534d265604c5e0e132bfa06e"
+    },
+    {
+      "path": "archive:more-itertools-repair-validation-08/freeze.json",
+      "sha256": "842293acdb5e38183d6c7720950c04b3b35f274150383f091f4bfa6449e1e2a7"
+    },
+    {
+      "path": "archive:more-itertools-repair-validation-08/metrics.json",
+      "sha256": "a313db1a7fece78ad3f69eac3785b7bb717777f0a748c9d5cddbf9197ff103f3"
+    },
+    {
+      "path": "archive:more-itertools-repair-validation-08/gateway/budget.json",
+      "sha256": "638e8e3051d875c8fef8153f99550bfd5de837df5f6817832693a5bb1ba3c75d"
+    },
+    {
+      "path": "archive:more-itertools-repair-validation-09/freeze.json",
+      "sha256": "080600a03a72a0b9c4c90b4b28934ab58efd19e86c087197478435a6ebdf94c6"
+    },
+    {
+      "path": "archive:more-itertools-repair-validation-09/metrics.json",
+      "sha256": "8169409232e5a91eff39bd77ff22f29bcd1cc87141b58d42dac20f469aeed6fc"
+    },
+    {
+      "path": "archive:more-itertools-repair-validation-09/gateway/budget.json",
+      "sha256": "193260b172c4d00d8d945bcee7fab77b8677d6f6a09490f01f94331ac2075d8c"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/freeze.json",
+      "sha256": "765985d0f1eb5f638707892e4291a18cd34918408e6ceb682b0b01bab58265cd"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/metrics.json",
+      "sha256": "92b67fa448d0bd5ef4820eefbf9e07dd08987372bb7650614f6c35df707f8340"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/gateway/budget.json",
+      "sha256": "2e86201040ce5b33a6424a6140a7be771b97556b2481c27edf5286b60fa506da"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/freeze.json",
+      "sha256": "659a5b9985e77fd14c38310278718588b766654074e3b338ac39d08367750e2a"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/metrics.json",
+      "sha256": "ee6a35a872c6e66a3dcbbb2597a6c3964d9d242ba442cdca8ff4e130bdda709e"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/gateway/budget.json",
+      "sha256": "3fbc23f508fde1045a2f8d90642827c4f7bb9a63e0dd96ddb893214ebe96b52c"
+    },
+    {
+      "path": "archive:p-retry-dev-01/freeze.json",
+      "sha256": "5fb6eda6467a37820b9713f6e6a73cc48673db701557a6223572671ab0677fe0"
+    },
+    {
+      "path": "archive:p-retry-dev-01/metrics.json",
+      "sha256": "0611f497859345bbdcbf1d3354e6c9a567a8e6d6f547efa6053e130a2e4e4a59"
+    },
+    {
+      "path": "archive:p-retry-dev-01/gateway/budget.json",
+      "sha256": "e7a42bd269065810f3dcba9b84308dc2c66eea2a73a922f2bf7a6f4a7f8f663d"
+    },
+    {
+      "path": "archive:p-retry-dev-02/freeze.json",
+      "sha256": "5a516686f679e58f03c8e6e7418568ce806414faf61bd49f8557402701300425"
+    },
+    {
+      "path": "archive:p-retry-dev-02/metrics.json",
+      "sha256": "63b63bff224ed3422dc74965cb86c52173b7f40abd26ec8fe321bdc859067e62"
+    },
+    {
+      "path": "archive:p-retry-dev-02/gateway/budget.json",
+      "sha256": "946902127ddb8124c78f520f37dfe26bd831d0cda239375a5ddd65dcde77e997"
+    },
+    {
+      "path": "archive:roomsync-reliability-validation-04/freeze.json",
+      "sha256": "877968fbaf846723e8db671d72b6bd1d65bf4e705879bb4ba7283fac58feec8c"
+    },
+    {
+      "path": "archive:roomsync-reliability-validation-04/metrics.json",
+      "sha256": "258521b028f51696e9727aee61e345d9e1f0621a4b3dd87a100d54d419cc4527"
+    },
+    {
+      "path": "archive:roomsync-reliability-validation-04/gateway/budget.json",
+      "sha256": "166715b6b4ba5d95590a91383e1457bb958bdb0615edd71353a78889c230a106"
+    },
+    {
+      "path": "archive:roomsync-runtime-review-dev-04/freeze.json",
+      "sha256": "0448ab548909d133c562f45101281a0ba4bf2b7a4120ef1b79bff1e50b717419"
+    },
+    {
+      "path": "archive:roomsync-runtime-review-dev-04/metrics.json",
+      "sha256": "21c7d3d8118099c6ca71aee1119fd8f8488a7a90b01871a42b5a19ad8ed4748d"
+    },
+    {
+      "path": "archive:roomsync-runtime-review-dev-04/gateway/budget.json",
+      "sha256": "d3afa70a784c4bdbdc9be3d481c512a21e15e0b6e30d2bba4626d1c5c43d92ed"
+    },
+    {
+      "path": "archive:roomsync-runtime-review-dev-05/freeze.json",
+      "sha256": "68310b6646d2567d538b2c29db85eccf675f816aa2eb6369fdeff363e10fae0f"
+    },
+    {
+      "path": "archive:roomsync-runtime-review-dev-05/metrics.json",
+      "sha256": "cd11de6ec71e7a3fc85829c11e512d349bf80a3d28b97c596f90cc1e09457f7b"
+    },
+    {
+      "path": "archive:roomsync-runtime-review-dev-05/gateway/budget.json",
+      "sha256": "267aab29a756f3d910e1a6795f181d2ac1001edc82ef7619742d06324233e5aa"
+    },
+    {
+      "path": "archive:roomsync-runtime-validation-01/freeze.json",
+      "sha256": "75ec4b3eac7376d70414411aea314115b96a1396a73004db73f009d3568275b5"
+    },
+    {
+      "path": "archive:roomsync-runtime-validation-01/metrics.json",
+      "sha256": "a095df1b0832ac0f5e5eccd4d630fb620d10ac1e3cbe201bda27e98bf88e89e0"
+    },
+    {
+      "path": "archive:roomsync-runtime-validation-01/gateway/budget.json",
+      "sha256": "db5fb93c59f4b6a67c961803570e36d6bcfaf5768458beb760f493cdb048c28a"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/freeze.json",
+      "sha256": "512646d819c88c2d4329754547d94ac8076c77417455e3c2ddc2a4d44fddeaf7"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/metrics.json",
+      "sha256": "4dd388e3699de709799859d80eaff0f661d30eab8b24264404b6c57d6c2707b9"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/gateway/budget.json",
+      "sha256": "e6d15e3fafc0767d5ac0deec63f7d27f5d24077103ae68bc9a2498d23252fe3b"
+    },
+    {
+      "path": "archive:vault-validation-01/freeze.json",
+      "sha256": "8044b42492e8a3173bb1e928cdbc0f370130847db5250b6cb991efb7675a176a"
+    },
+    {
+      "path": "archive:vault-validation-01/metrics.json",
+      "sha256": "2d7b34bdba5f2c5998991c8fcd692253c17f60cf79b215734d84b56854f92445"
+    },
+    {
+      "path": "archive:vault-validation-01/gateway/budget.json",
+      "sha256": "d44e702850bf4be856ea2861a629c013a26ab529ed1dce6ef59ba19b0b2bfff7"
+    },
+    {
+      "path": "archive:paired-evidence-index-20261012.json",
+      "sha256": "943419863e73e685e0820ad0cfc40400de8c16463a863055d41b346025f5ccf8"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/comparison.json",
+      "sha256": "ca8ea47406c6bfdd41afae7e326764d36123ff70907701068dd73b11d03a18e0"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/scriptact/solve.json",
+      "sha256": "43b94dedfa3d35d3b9780cd8757ba5726398c1c0ef86f4317b14064717da722b"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/scriptact/acceptance.json",
+      "sha256": "27e3611eb41cab7f897b9f7214afea43bd82b94e47240b9965bad719e2792fd1"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/scriptact/regression.json",
+      "sha256": "cfe6abfdf21015833424ab6cac48b96db28acd316ddde6420bfa4ca7211078ef"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/scriptact/delivery-audit.json",
+      "sha256": "acb040565285adc04d6a6c6d59102388adfa3ecbbcdab29f267ec1bbdafa2de4"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/codex/solve.json",
+      "sha256": "0ebe253c7c03225e99b392226afc6a8e8f4c3956eee8db3ab8bfa3b1d832c2ef"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/codex/acceptance.json",
+      "sha256": "31e1414853e0d63a7a1f095e582699f4ddf78b53f2dca2ec193db22814e41229"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/codex/regression.json",
+      "sha256": "cfe6abfdf21015833424ab6cac48b96db28acd316ddde6420bfa4ca7211078ef"
+    },
+    {
+      "path": "archive:p-limit-fresh-validation-02/codex/delivery-audit.json",
+      "sha256": "2c53f98c0b6480fb2cacb65a1554e988ef5408823af913fc5c70b2d1cbe8d9c3"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/comparison.json",
+      "sha256": "1eb4186135ace5457ea2f5c104a6135ce68c4da38bc884235a30cdb0a0abff07"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/resources-archive.json",
+      "sha256": "ac1e5f5fc0573d679a34be00349a1bba81fb1137d9d4ea1221d6d6178e829070"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/resources-cleanup.json",
+      "sha256": "de7966747edc3423811168214a79fa8fda0c1c461ad7c62b52b5a5b8eb5a43cf"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/example-invocation-diagnosis/manifest.json",
+      "sha256": "51ff1ecaff554b6dfaf9c29a17862aed34acc96e7322f7107a08804bcf0c0e59"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/completion-citation-diagnosis/manifest.json",
+      "sha256": "b08b1d7166de87f77ad554eddfba0fffe60aa895fcde81496f1a3fe4336d66be"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/retained-validation/result.json",
+      "sha256": "5eb90087eba4e3e56ba033d9e2e8e11f4046bb9f78cb672f61da0738916ee96f"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/review-overhead-accounting.json",
+      "sha256": "274cfd05a20c0aa2b217119bbba9f38425e07cbd0931317f986e84da836dff25"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/codex/validation-receipts.json",
+      "sha256": "c9822d17d99c4360eff74e20a442e6fda4d47b9796bc5d9227825313791eb971"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/scriptact/solve.json",
+      "sha256": "0a9d9c62bfeac4d95658052006670dc2cb84410dcc6b67e420543b5d69edd5a4"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/scriptact/acceptance.json",
+      "sha256": "109a6c804a65703a7547949dd81c5faf4fcd7c3668bfe78e3e27d1f0d4b1d938"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/scriptact/regression.json",
+      "sha256": "ac9b904d09e72d992dca5c929051edf7917be0245ea4ae573955ce80fc2889fe"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/retained-validation/scriptact-result.json",
+      "sha256": "b61f022fdbe1c47902a7640031e5ec85d39c2a1ede7edc0cae3dc969acc7b32d"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/codex/solve.json",
+      "sha256": "d40e69b6834107d9f8a78d9371ba92dad010c2f9e65959ebe790b42f429fe93b"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/codex/acceptance.json",
+      "sha256": "93a7356b8f8963f515eca42733d6a9e1eea96386a9e66c4e576573ac893c9111"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/codex/regression.json",
+      "sha256": "ac9b904d09e72d992dca5c929051edf7917be0245ea4ae573955ce80fc2889fe"
+    },
+    {
+      "path": "archive:ini-fresh-validation-05/retained-validation/codex-result.json",
+      "sha256": "28720db88ad156c5297e022bf29aa85ec5117150d33aa201f93cb76b8cff9f18"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/comparison.json",
+      "sha256": "89d03301a1b70958a5384e4cfbd394158eb4366f25533f39a04d2a86b0e2895e"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/resources-archive.json",
+      "sha256": "c97b632e531d3f3fe64b9d92156741722a6cd2bc8bd34f9382c7ac734d4d38e6"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/resources-cleanup.json",
+      "sha256": "f61e0e3fe431fd20194a012fbec4e1dd4a0498ab30053ad503ad4a91b471269e"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/signature-adjudication/manifest.json",
+      "sha256": "eadb966d3fcb51bd3adeaa5bb3894f24734036f824a1b891707d199500940919"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/artifact-budget-diagnosis/manifest.json",
+      "sha256": "6bfad36a274a38df75b78b7c14a09d0b0b7f84a557214b1f4bb83a35da181e5e"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/scriptact/solve.json",
+      "sha256": "a565ffeb575fe617361494ade36985141c4dc7e38095c726bbb13d6ef95652e0"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/scriptact/acceptance.json",
+      "sha256": "ce11616730fc4dbdbe6412dbcca7b7420a86c6ce93b0a9a5525995dbcbbca3f6"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/scriptact/regression.json",
+      "sha256": "ad9e7bf6ef7cbe9fb2348f8ff30ae90b51470276839aca896094e29002b80e44"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/codex/solve.json",
+      "sha256": "74f408d6fe6300ee9fa5bbfd1ce65352aa76d13bb508df39b3acd588b2d75c22"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/codex/acceptance.json",
+      "sha256": "994612d5d96211dd2da3579e595abf21b90181d1c38e9d2f6a98852d5909134a"
+    },
+    {
+      "path": "archive:tabulate-fresh-validation-06/codex/regression.json",
+      "sha256": "5e94cc9cacf5a41650210be8dceb109344a2b4bed9a1d7da0c4227b086768da9"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/comparison.json",
+      "sha256": "14418104ac6be42cffc92af6cc23f524f2c7585f1c010394022829b5a99f9a90"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/documentation-adjudication.json",
+      "sha256": "08dba7749d3d93d89ed49ae325ca100f3354d2c94e614d0867760839f65bd139"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/scriptact/solve.json",
+      "sha256": "c75e7ebcfc6e21ec31eaecfa2069425a718fb0923ddc6e4ceb5e9e845d4c2dc0"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/scriptact/acceptance.json",
+      "sha256": "69ea67fc2bcfeafbc702683b29a28279cbbb1ac108dbe55078bf6619119636fd"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/scriptact/regression.json",
+      "sha256": "3099a603c43cf8c031c10905bb40818afe3ef45c4dbda95f5acda5c2fb32a2c2"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/scriptact/retained-validation/result.json",
+      "sha256": "c78979071502b38574a5fbfe68462cbaa8bc4fe80117c967385ba3f24a817d54"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/codex/solve.json",
+      "sha256": "48b8f293b471050d6a8a5c779b03c3095451fbaeedef63603d16bb759349061a"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/codex/acceptance.json",
+      "sha256": "69ea67fc2bcfeafbc702683b29a28279cbbb1ac108dbe55078bf6619119636fd"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/codex/regression.json",
+      "sha256": "c51f3427006ca28a318f2d5c3030de7c2e763fc173529c25e024e8c5d3732c70"
+    },
+    {
+      "path": "archive:cachetools-fresh-validation-05/codex/retained-validation/result.json",
+      "sha256": "fbb92e1e7915bac8adeb645e100747391d5752895d7ffe1f17e473cc0dc82b56"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/comparison.json",
+      "sha256": "61c18bf6e5e530c89d3d6b5ba5321cef9a7f54b97285751715387ae7186f53d8"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/delivery-audit.json",
+      "sha256": "e0fecc8b34f040a8cdb3dfbecfc2813f3000c2a924b40229e0d05b597fe7fe78"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/scriptact/solve.json",
+      "sha256": "ea70985b43aa5c926edc9c052ad17c922c47a9843df76fd06637ee719f46a9a7"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/scriptact/acceptance.json",
+      "sha256": "47135002787f4198cb2e9d1875e90fd1ee51f60abc6d521511374d7dc758df77"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/scriptact/regression.json",
+      "sha256": "d9169b7ae9f206324814f4d1c33c922fea775fff70829f8310aefcf775f0978d"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/codex/solve.json",
+      "sha256": "0d9345fa279075299ec3d115ab78a2e9432a51f2fce790eb5fe1f16287bacdb5"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/codex/acceptance.json",
+      "sha256": "8204cbb46238dbaa60c351a8f110d6289d252f48f2e46f9f6f1a98e4458295c3"
+    },
+    {
+      "path": "archive:more-itertools-fresh-validation-06/codex/regression.json",
+      "sha256": "a13ceeb566c881220accf23167fb92192b3785179446cc61ad9ae70da7888c46"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/comparison.json",
+      "sha256": "d2117343e76796b5c65b5d468832f6c3513e3e4eb9171f726a50210ca070423b"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/delivery-audit.json",
+      "sha256": "62e077e608fc50d67b78268b9ac9be502c2da375eb46813ad19f41bd56ede9c4"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/retained-validation/result.json",
+      "sha256": "1c9a75364947aa87ca1ca84978791cd189000ec39e9c30e90b9449108214aa0e"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/scriptact/solve.json",
+      "sha256": "eeacf6e5e9620159970ea3cbb650e1475dc857d6beda32730fb77aaceae3840f"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/scriptact/acceptance.json",
+      "sha256": "cd2d09c423efb486170f312304568a5d47c5acdc48a8a22011cbd178666efb1b"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/scriptact/regression.json",
+      "sha256": "469b03cf3c9a2593a25269b4d231f34b88a220c443447867c46ec4be9c834fc7"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/codex/solve.json",
+      "sha256": "ca3a34ad9c74dbe18720f638abfde5737dc906a38eb9f9eada83b90e486ef86e"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/codex/acceptance.json",
+      "sha256": "9b216bb5a62ad9de55ab63214f55f79009d85e16ccc3322e6752540577ccc27a"
+    },
+    {
+      "path": "archive:dotenv-fresh-validation-06/codex/regression.json",
+      "sha256": "7f494d20c7102f48f89de378d25a70ab8ff80d834be7654e28473ae6c305f155"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/comparison.json",
+      "sha256": "83e9d18144a3a546b7f606efbeee101ca56973ebd6fb4253b4b196823656c4a4"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/delivery-audit.json",
+      "sha256": "6f059f8da0d7237e5a5dc6e95bb015fe64624ada4423d34f942966f08ec723b5"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/retained-validation/result.json",
+      "sha256": "d2c692123de10ad38ced10ec538004cabb2bcda76930e9828152b5fd4fc3f324"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/scriptact/solve.json",
+      "sha256": "49f189d0cd614526817a8976ccc404a7c372d900fe4b97ac9f5ec4a11a8db298"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/scriptact/acceptance.json",
+      "sha256": "2682227074560f80db5a7436848ed3aa050fc85317c9b11d007a95db408ceb20"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/scriptact/regression.json",
+      "sha256": "3be0dd1a29ae57b6aaf1d53eef72ecf44343c3950cd87951203971de5180d190"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/codex/solve.json",
+      "sha256": "281a0750107247de6b0fb3d42869dee2bdf14bfc3746fae0175658d1fee11b92"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/codex/acceptance.json",
+      "sha256": "1d1b1377584ea65b996f7de21d82999ec574f156b90655dfbfd6febb7670566f"
+    },
+    {
+      "path": "archive:p-queue-fresh-validation-08/codex/regression.json",
+      "sha256": "0280825d9fa4739a0c4dae88a75e5a276cbd437fe899568042285d8a3060cfbf"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/comparison.json",
+      "sha256": "0b5380ece7c2867a5382b887f0c13ba33b7cb782978d97035bc376c807d01be8"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/delivery-audit.json",
+      "sha256": "12aefde10f661dad6e5b8e1df82a4f3323495d3f714900181664e9bcbaefc197"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/retained-validation/result.json",
+      "sha256": "d9eee43bbdec57d27529b8f51373529b60727a2d65b34d18ee834c68059e6390"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/retained-package-validation/result.json",
+      "sha256": "75938c73eff7604271577524adf3dea2baf847abad14525b96d40b0d9bcc0a00"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/scriptact/solve.json",
+      "sha256": "b3ad64a1062189c684caba13334ab64da47e8609b978f77fdc5a7478acbc9b70"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/scriptact/acceptance.json",
+      "sha256": "2674279d353ac711e2d2fb130b0642795ef9538735f75e97159d1dd1b5cdf2ad"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/scriptact/regression.json",
+      "sha256": "bbbce72d80f3eba3f2358fcfd2401883d5b63e86f9b2922cd7e1e6f11d801e2c"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/codex/solve.json",
+      "sha256": "6d9fdd5e96ad8783950a00d6749ada678f9dd287a3fcc9d1ef1f9206b9756dfd"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/codex/acceptance.json",
+      "sha256": "9848c603008be2e259c8fd311a4bead9d6a576a054c4110b4471852dca754695"
+    },
+    {
+      "path": "archive:fast-json-stable-stringify-fresh-validation-04/codex/regression.json",
+      "sha256": "bbbce72d80f3eba3f2358fcfd2401883d5b63e86f9b2922cd7e1e6f11d801e2c"
+    }
+  ]
+}

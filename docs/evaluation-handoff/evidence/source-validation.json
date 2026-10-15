@@ -1,0 +1,1875 @@
+{
+  "at": "2026-10-15T06:31:25.178317+00:00",
+  "status": "passed",
+  "checks": [
+    {
+      "name": "platform-r6-check",
+      "receipt": "archive:round-delivery-20261015/platform-r6-check.json",
+      "receiptSha256": "49979569a175c69095fbc609bd9ffc52dcae9598bf902cc66a55562e5855c3dd",
+      "logSha256": "f3225a526820d79348ff4a9f0b8d588d70a1cd365a63e942a3f5633569800b4c",
+      "exitCode": 0,
+      "elapsedSeconds": 323.06732487492263
+    },
+    {
+      "name": "platform-harness-tests-r3",
+      "receipt": "archive:round-delivery-20261015/platform-harness-tests-r3.json",
+      "receiptSha256": "514065b483ddf17d1071251b7b8994506591ad7173c688146220d3f2811c3a1c",
+      "logSha256": "f00e89f9559670e7f48684add5315cd29897a5dd5a8ea5d97f90bab4934c403e",
+      "exitCode": 0,
+      "elapsedSeconds": 32.664663708303124
+    },
+    {
+      "name": "platform-python-tests-r2",
+      "receipt": "archive:round-delivery-20261015/platform-python-tests-r2.json",
+      "receiptSha256": "bcb5b4d5e59c11e577fcec46cc151aaffc28110b51c5a2613cfa9bc3eccdd201",
+      "logSha256": "fcb4edce7857e3c9c78d5ace85c2fb20e94c74510709a09e997b71cfb30a43c4",
+      "exitCode": 0,
+      "elapsedSeconds": 0.5630014999769628
+    },
+    {
+      "name": "desktop-tests-r2",
+      "receipt": "archive:round-delivery-20261015/desktop-tests-r2.json",
+      "receiptSha256": "c6befc5945e15fffc849cd3fcee1805e4313ed3e4b749d4bffeb3ac47f60d475",
+      "logSha256": "129d06395ecee19cbbb1b0c1cee1d4ea9d1a6a11d042fd1e75c06848dcb3c17a",
+      "exitCode": 0,
+      "elapsedSeconds": 137.21022183261812
+    },
+    {
+      "name": "desktop-build-r2",
+      "receipt": "archive:round-delivery-20261015/desktop-build-r2.json",
+      "receiptSha256": "6f5a64c7fc0def4a3516400b992d5dd044ef6750bc9ee1b0ae44a6162601a844",
+      "logSha256": "1c0e9aa284c8fd8581125b75ef7c4ae1772c457df9cb35cc3fca546cdd5413b7",
+      "exitCode": 0,
+      "elapsedSeconds": 46.38094254210591
+    },
+    {
+      "name": "desktop-restart-green-r2",
+      "receipt": "archive:round-delivery-20261015/desktop-restart-green-r2.json",
+      "receiptSha256": "64d12018496c043c8691c6307b7c4bd40b1c80c8b2e2ed222a0c7fea9a8fedf9",
+      "logSha256": "de637e5fb7669801c4bf194e2b3a2af3a7b726b32cfd6cebc050cdfc579b8263",
+      "exitCode": 0,
+      "elapsedSeconds": 6.318830042146146
+    },
+    {
+      "name": "final-documentation-check",
+      "receipt": "archive:round-delivery-20261015/final-documentation-check.json",
+      "receiptSha256": "25ecce3005e038ffae7c8682948c55a0a657ebb418f33855c1725a07ca720fec",
+      "logSha256": "a08f21b8e24d7b0c228d4777bdaffd135fb332ab67acd8199a50e675a31e4e12",
+      "exitCode": 0,
+      "elapsedSeconds": null
+    }
+  ],
+  "sourceManifests": {
+    "VelarOS-Platform": [
+      {
+        "path": "baselines/agent/public-api.json",
+        "sha256": "549b533fdbda13d70a93158ae4360d13c1b6d60ec357656723ee60cf44a0fee4",
+        "bytes": 5121
+      },
+      {
+        "path": "baselines/script/agents.d.ts",
+        "sha256": "34aee7fd6d3a74ad08a52f7ce685e145889555daf5401b5a921c6c5089aa56c2",
+        "bytes": 7137
+      },
+      {
+        "path": "baselines/script/completion-evidence.d.ts",
+        "sha256": "55eb967478136e1f7d02d5df78f8a50628dd0628347a6f23b3c9b19d62c8c629",
+        "bytes": 2751
+      },
+      {
+        "path": "baselines/script/completion-validation.d.ts",
+        "sha256": "8e976a04fd30b450497076c0966228997c0609f02bfc76c573783d4917b45eaa",
+        "bytes": 2163
+      },
+      {
+        "path": "baselines/script/executions.d.ts",
+        "sha256": "528dabe78d854c4751c3b70d3dbfcfc25a091f0ab86b4aa8e697bd0781317650",
+        "bytes": 2706
+      },
+      {
+        "path": "baselines/script/system-goal.d.ts",
+        "sha256": "34a2055c7f7518e904fcddad0f55877bd87c33010d4091947a2cb199bed62aae",
+        "bytes": 2321
+      },
+      {
+        "path": "baselines/script/system-memory-local.d.ts",
+        "sha256": "4892fec062730ea110b0c12b9c3f1987e68621e3177d5a164b7255cb2c04fa61",
+        "bytes": 9204
+      },
+      {
+        "path": "baselines/script/system-memory-persistent-local.d.ts",
+        "sha256": "4b11bc7d1d9d4d0c16da394ccd6f54c1b2f090d39e35788f73e5827a13ab4776",
+        "bytes": 12998
+      },
+      {
+        "path": "baselines/script/system-memory-persistent.d.ts",
+        "sha256": "5daa2c88109806d255123da7651e95d92b7bf9abbf0cfabb1fc881bd566d5423",
+        "bytes": 13965
+      },
+      {
+        "path": "baselines/script/system-memory.d.ts",
+        "sha256": "6e3925b5d30a8aaaf90b18fd48e32657f5ccfa4410d3f780c898d596820dee1e",
+        "bytes": 10171
+      },
+      {
+        "path": "bun.lock",
+        "sha256": "03724d87dfa528f44c1fa7b1cda2508d8103d8afd94dbccdefe7f90b29ff6714",
+        "bytes": 118813
+      },
+      {
+        "path": "docs/engineering/scriptact-bounded-context-proposal-20261014.md",
+        "sha256": "20e7f887a35dcc239538e7ed27ea770e393aafaa3df02daaab658079a8b749b2",
+        "bytes": 6869
+      },
+      {
+        "path": "docs/engineering/scriptact-completion-policy-ablation-20261014.md",
+        "sha256": "30f60cd50428896a1f16899c274700644b0e89e85689ca571ba0e9334d1e3257",
+        "bytes": 10055
+      },
+      {
+        "path": "docs/engineering/scriptact-completion-policy-proposal-20261014.md",
+        "sha256": "d0e5b7025439c5866a8c676596db34d70ed911267fefc6764daa37458ee479ad",
+        "bytes": 7122
+      },
+      {
+        "path": "docs/engineering/scriptact-counterexample-investigation-20261014.md",
+        "sha256": "3e7116b882eab2165be5994f3c96c184b583d203379ee8a35677644e16e433d8",
+        "bytes": 9071
+      },
+      {
+        "path": "docs/engineering/scriptact-current-state-delivery-20261014.md",
+        "sha256": "2ca662bc51e7194edf425b91dc42fecbba763a0554969f0d1164ab945b4d3138",
+        "bytes": 27068
+      },
+      {
+        "path": "docs/engineering/scriptact-evidence-discovery-repair-20261013.md",
+        "sha256": "552f39e35842e03f30e478bb989ecd5c3704b0e6582d04943db100ebce8880a5",
+        "bytes": 5365
+      },
+      {
+        "path": "docs/engineering/scriptact-executable-completion-review-proposal-20261013.md",
+        "sha256": "a67593e6d37ad2694f7eb86a4cd6d561e40d805337680a055a3d96b468d7a4a6",
+        "bytes": 7070
+      },
+      {
+        "path": "docs/engineering/scriptact-execution-observability-proposal-20261013.md",
+        "sha256": "896dc457087e8f6d5cf17265f3856241b84f4ef2e3cd421dc5f885f7da1b9958",
+        "bytes": 5939
+      },
+      {
+        "path": "docs/engineering/scriptact-execution-wait-steering-repair-20261013.md",
+        "sha256": "06890b6538936e4071ddb74bfa0a1d012c26552356ef9a1d5e59a1cb0f6a6d23",
+        "bytes": 1994
+      },
+      {
+        "path": "docs/engineering/scriptact-foreground-event-wake-repair-20261013.md",
+        "sha256": "15465f0fcbcb65abd8e9d8a5cf17247a264c9a5e989544bfa20851be66c0aa95",
+        "bytes": 3327
+      },
+      {
+        "path": "docs/engineering/scriptact-location-catalog-repair-20261013.md",
+        "sha256": "f452e9b743d6927111b4488b36e3c5c041efaa5a036ab600362c64f5d8d45e83",
+        "bytes": 1768
+      },
+      {
+        "path": "docs/engineering/scriptact-long-execution-proposal-20261012.md",
+        "sha256": "0b47e0bf9335f0308b425824957f402790dd74124c0ecb131ff6af725c8e6eb0",
+        "bytes": 8295
+      },
+      {
+        "path": "docs/engineering/scriptact-model-budget-settlement-proposal-20261013.md",
+        "sha256": "bc0e32cfd6b7fa66cf73cc24844149c3b2682a9987c543c6d36d9b3568df8552",
+        "bytes": 6001
+      },
+      {
+        "path": "docs/engineering/scriptact-raw-history-delta-repair-20261013.md",
+        "sha256": "19e1598b4a69b024b13bdb18e677290848ff1f333e08675d7030638f48acf9c3",
+        "bytes": 2734
+      },
+      {
+        "path": "docs/engineering/scriptact-real-task-comparison-20261011.md",
+        "sha256": "6c814092c5448727986afe1285c5db9d26950f0e973e44186c8540c1c3ba455d",
+        "bytes": 93162
+      },
+      {
+        "path": "docs/engineering/scriptact-response-terminal-repair-20261013.md",
+        "sha256": "d6d3373a539866c57e78f4d3dc7271874ee343f3235001f6a21ecd58d5b937cd",
+        "bytes": 2112
+      },
+      {
+        "path": "docs/engineering/scriptact-review-evidence-proposal-20261012.md",
+        "sha256": "f782d85a7166fc4fad9333c539edec07f8c65d1b4d87d67f1bed66330993e9a0",
+        "bytes": 8084
+      },
+      {
+        "path": "docs/engineering/scriptact-review-overlap-and-deadline-20261013.md",
+        "sha256": "de53d010876c88f5d3e96598c24c966b81384dc294629fdbbdc02c85d3a0dc96",
+        "bytes": 11985
+      },
+      {
+        "path": "docs/engineering/scriptact-storage-resilience-20261015.md",
+        "sha256": "9787951c39855c16b5d69f1a112a57cd1c29e5ace219dd568859dd26957fead1",
+        "bytes": 22646
+      },
+      {
+        "path": "docs/engineering/scriptact-system-repair-20261012.md",
+        "sha256": "160ffeecd520b6e910b6105a775b2d8c000530b14efd3ffeaa4c6b1c1c284b96",
+        "bytes": 55007
+      },
+      {
+        "path": "docs/generated/package-catalog.json",
+        "sha256": "8dc8042eec8f1b9ba0785bf46cab25d1b6d7f35f64c31f762995d879f947371d",
+        "bytes": 5301
+      },
+      {
+        "path": "packages/agent/README.md",
+        "sha256": "6728d828e93eb08632425329ecff004ac72dd06c7600eedfbaf2c2fba2f85748",
+        "bytes": 9084
+      },
+      {
+        "path": "packages/agent/package.json",
+        "sha256": "b6b6386b534a367fd7c8ef065a3d4269439fe23794d7f4d817674632fb0ccaf4",
+        "bytes": 1983
+      },
+      {
+        "path": "packages/agent/spec/acceptance.test.ts",
+        "sha256": "4ee36049d9eda3c5cb9af3a301019f4620251e70a4a06fa683470388e4ff246e",
+        "bytes": 109999
+      },
+      {
+        "path": "packages/agent/spec/invariants.md",
+        "sha256": "2cba286f286a57cc3941e9a4f3a7d9ada413711be78a25c7b48afc5adbb6621c",
+        "bytes": 7449
+      },
+      {
+        "path": "packages/agent/src/contract/requires.ts",
+        "sha256": "7fa35dced20652dbdc65006b5b3d720746869d3bbe891a1f9940e4bab1b59654",
+        "bytes": 9332
+      },
+      {
+        "path": "packages/agent/src/impl/ActLoop.ts",
+        "sha256": "19fbe2dd07b223a5f53f46b44caf0099a1d55971743337e3cec5e6f98506a0d2",
+        "bytes": 54577
+      },
+      {
+        "path": "packages/agent/src/impl/AgentSupervisor.ts",
+        "sha256": "167d65dc82dff9cfb49da469ff945de64a7a4cf08eafe6b11964532ba5ce2fd5",
+        "bytes": 16890
+      },
+      {
+        "path": "packages/agent/src/types/act.ts",
+        "sha256": "3e2ec5bd11e33ace241a857a0f006e050ed798efef65b434fcb662675bf3d144",
+        "bytes": 9480
+      },
+      {
+        "path": "packages/agent/src/types/runtime.ts",
+        "sha256": "59ed1a252fc7cd6b859bcbcd4a4dd11e46b4298024bc9325f0fab60bd19ef19d",
+        "bytes": 1638
+      },
+      {
+        "path": "packages/agent/src/utils/delegation.ts",
+        "sha256": "61c70371b8d3c0cbc7c54f7fedd7d93b5f056b42e22698bdb08a080c0f819405",
+        "bytes": 963
+      },
+      {
+        "path": "packages/agent/src/utils/model-stream.ts",
+        "sha256": "120adf46ffb39a8175260f4e12cd5e109cf3ae97225aa2ebf2e819385f13a576",
+        "bytes": 6190
+      },
+      {
+        "path": "packages/agent/src/utils/tuning.ts",
+        "sha256": "1399b5a74cc336d55f9634557eff52304c4974515ba9420af35cbb8e1b8057c3",
+        "bytes": 2019
+      },
+      {
+        "path": "packages/agent/test/model-stream.test.ts",
+        "sha256": "9d0dc2cb254360930ae1afb946a7d96e2fee54c33fb0e3995fcfd03d3d318097",
+        "bytes": 3839
+      },
+      {
+        "path": "packages/context/README.md",
+        "sha256": "11843f4f3211528883a0c43dc4ecdb7d7ba8bdfc050f0c2736dffa19291953fc",
+        "bytes": 11375
+      },
+      {
+        "path": "packages/context/package.json",
+        "sha256": "22549e64274352c04911dd547cdaf924d6de8677eada09cb4ea8e34e9f6b8147",
+        "bytes": 1911
+      },
+      {
+        "path": "packages/context/spec/invariants.md",
+        "sha256": "df9ebf2d510dfc5e1262296433f306f0e8186f970f3b7fa4396394077a1cb27e",
+        "bytes": 5357
+      },
+      {
+        "path": "packages/context/src/contract/constants.ts",
+        "sha256": "1aca8631ae2161633569d964f285b7b41cdcf979b2dd68a77eab82c73cb5a1eb",
+        "bytes": 4263
+      },
+      {
+        "path": "packages/context/src/impl/ContextViewSession.ts",
+        "sha256": "c5b567bcca726dfb055b9b305be031acb7d9d54dfbde266799443d450b8b91c5",
+        "bytes": 36624
+      },
+      {
+        "path": "packages/context/src/index.ts",
+        "sha256": "28faef2e385e419635b24bb1c7b96e34c0a86c4ceee5ee8aec5cc99aade785e6",
+        "bytes": 3942
+      },
+      {
+        "path": "packages/context/src/types/context.ts",
+        "sha256": "8333166ac0eb80ead7413b0ffc762257d8fe5df5c98cc3766d7d02dee26aeb6f",
+        "bytes": 26420
+      },
+      {
+        "path": "packages/context/src/types/model-budget.ts",
+        "sha256": "e5f8f6edf382e69d4f395d5747bf054de77fb180b12b506e146ed03af0f6f7f7",
+        "bytes": 2226
+      },
+      {
+        "path": "packages/context/src/utils/model-budget.ts",
+        "sha256": "ecee8bb25480bff2d440a02af64051d5fc98242e90caa588761a92d232733144",
+        "bytes": 13079
+      },
+      {
+        "path": "packages/context/src/utils/view.ts",
+        "sha256": "489f92872f6c14304d42fc44a9763633bf0e657411976281ff7a353cf78ca064",
+        "bytes": 3650
+      },
+      {
+        "path": "packages/context/test/model-budget.test.mjs",
+        "sha256": "19ea3eaf72e13772c76a7a381e5c3e186b6114a253abbb9d092df661e38efed1",
+        "bytes": 11089
+      },
+      {
+        "path": "packages/context/test/views.test.mjs",
+        "sha256": "43f985866ad5416cab0b8520e559936ba3423715d1bf46c47909da7c23e586c4",
+        "bytes": 33793
+      },
+      {
+        "path": "packages/kernel/src/contract/requires.ts",
+        "sha256": "1200b949529254c2da27e5edef7c3ab1736c5853303086366779433203e0e79b",
+        "bytes": 23630
+      },
+      {
+        "path": "packages/kernel/src/types/model.ts",
+        "sha256": "658cc12b1aa24901a3f68c331afdce18f7b4477f18d178b72b9ab9f6d7cc408b",
+        "bytes": 8934
+      },
+      {
+        "path": "packages/model/README.md",
+        "sha256": "28c3a0e46d81c8894cfd477d55088f46231839f31a6adf945f6dda30a5d6d2f7",
+        "bytes": 11403
+      },
+      {
+        "path": "packages/model/spec/invariants.md",
+        "sha256": "cb283e81dc11e6f0014782197c5210a737369fdf0de2a22ec9ed04deedeb2bf0",
+        "bytes": 9288
+      },
+      {
+        "path": "packages/model/src/contract/provides.ts",
+        "sha256": "4bff9cdab2c930cd27df3cf560b8f97181a2ebaeb9669bec7195cb8efb741ed4",
+        "bytes": 2431
+      },
+      {
+        "path": "packages/model/src/impl/requests/AiSdkModelDriver.ts",
+        "sha256": "a93cd38b9e98f524310a78cfe91cd84b230d392745c1d8725848d517a7238323",
+        "bytes": 14165
+      },
+      {
+        "path": "packages/model/src/impl/requests/ModelRequestDispatcher.ts",
+        "sha256": "a29aaf63c95b19aeb8642068c773d7692aadbce6153e456ce5f430b6cdfef0bf",
+        "bytes": 2184
+      },
+      {
+        "path": "packages/model/src/index.ts",
+        "sha256": "549fc8e3a3c4d4b350a5a7b6535cb6c6a207b27be1bc803632670250221156c6",
+        "bytes": 4629
+      },
+      {
+        "path": "packages/model/src/utils/tuning.ts",
+        "sha256": "512578a4a906751f8bbdad903cb531778635caa1635617d88b73c6fa36c7cfbe",
+        "bytes": 5550
+      },
+      {
+        "path": "packages/model/src/utils/wire/responses-stream.ts",
+        "sha256": "b32edd80b30618ba109810e1e24037860766bd67a95f6a5a1a07443e5ed51230",
+        "bytes": 6773
+      },
+      {
+        "path": "packages/model/src/utils/wire/stream-terminal.ts",
+        "sha256": "ba992ad756e28df7a1febf93bead5ac615994dd18441e16a2ae4da1a0ea8c240",
+        "bytes": 3246
+      },
+      {
+        "path": "packages/model/test/dispatch.test.ts",
+        "sha256": "57f680b381578984417f394bd03dada3d7148861afeaa946e5c4b88cddfa692f",
+        "bytes": 4162
+      },
+      {
+        "path": "packages/model/test/responses-terminal.test.ts",
+        "sha256": "174fcdee79664214c984fc63e8ceb13cf5db0a93658f199a821b9c5864878dbd",
+        "bytes": 18408
+      },
+      {
+        "path": "packages/script/README.md",
+        "sha256": "0d8b7bbea0261585ea3336e1c11cfec666c7b60d05a98c89aeaa79b4def64de9",
+        "bytes": 7700
+      },
+      {
+        "path": "packages/script/package.json",
+        "sha256": "fc005c9ba7498261afb0ef7a5801ff4ca0570d25504e5913d39b8a47ac897dff",
+        "bytes": 2120
+      },
+      {
+        "path": "packages/script/spec/invariants.md",
+        "sha256": "1c887679f08eb3b48c9f3a7f30bc2c736525dc182a81c17cc3fedfc934e2b49e",
+        "bytes": 16219
+      },
+      {
+        "path": "packages/script/src/contract/constants.ts",
+        "sha256": "50e901211d276c614d8468bb415b986d42db5eff4e8eaf6cc922326d5331a97a",
+        "bytes": 7572
+      },
+      {
+        "path": "packages/script/src/contract/requires.ts",
+        "sha256": "70612d647614cd2e80b650dfc1a549933e831d294cae4c6d1036b68201fe952e",
+        "bytes": 7705
+      },
+      {
+        "path": "packages/script/src/impl/CodeSurfaceSession.ts",
+        "sha256": "1f0877567bb34279ca9360a619c2de84c8e9fd70f6906b7b54520ccfb7db80e2",
+        "bytes": 12529
+      },
+      {
+        "path": "packages/script/src/impl/KernelScriptSession.ts",
+        "sha256": "69cd341103b5574052e279aa6b3e0b6f3aa47c0a748d8f3c8866a7616c5bb3f1",
+        "bytes": 8121
+      },
+      {
+        "path": "packages/script/src/impl/NodeCodeRunner.ts",
+        "sha256": "597240ef10e62c41a580eb9e62bdac62c8d37c1eb1976ac5598f5c71916b100b",
+        "bytes": 20448
+      },
+      {
+        "path": "packages/script/src/impl/NodeRuntimePackages.ts",
+        "sha256": "7eb1cf4444ae1f687a5c830cd8019aa68f957233f21961d9a4226c085eaf5029",
+        "bytes": 3860
+      },
+      {
+        "path": "packages/script/src/index.ts",
+        "sha256": "e5bd9d5a886f2605f7b7ee20f75cd90d9be0e78235a1988de85bde5f24e81d09",
+        "bytes": 3732
+      },
+      {
+        "path": "packages/script/src/types/environment.ts",
+        "sha256": "556a5b46335561dd7f58d1f1ba36b71428b373d79ec7bd4a71515592034a8b68",
+        "bytes": 3055
+      },
+      {
+        "path": "packages/script/src/utils/node-program.ts",
+        "sha256": "ff8a0f7ec2c7c08832c3acfc70ca8d6dd5e0bbfc2b58d3e4cf6e18d8613392f6",
+        "bytes": 13396
+      },
+      {
+        "path": "packages/script/test/subprocess.test.ts",
+        "sha256": "613b21ee9f522a6ba4a4f10ce87db36610028b09e59532e2428d547be34624fc",
+        "bytes": 15691
+      },
+      {
+        "path": "packages/velaros/act/README.md",
+        "sha256": "5f3a27513b310112d9ce7ae9b5eca30a902375a78bcd20e26c15b9f02f914517",
+        "bytes": 17144
+      },
+      {
+        "path": "packages/velaros/act/agents/README.md",
+        "sha256": "4008b168bec69e6230668b3eb63478ac32dffc2ac225075a5188aafe9343e986",
+        "bytes": 7321
+      },
+      {
+        "path": "packages/velaros/act/agents/contract/constants.ts",
+        "sha256": "03754e2ff0a798018aef2d195c32068a12c99ab98d596afe9a99046d1cd916ea",
+        "bytes": 1580
+      },
+      {
+        "path": "packages/velaros/act/agents/contract/surface.ts",
+        "sha256": "d05bd27d6da3fa5b2abc2a1583c22eed3c34e3ccabd9f0688de3ace928affbc0",
+        "bytes": 40300
+      },
+      {
+        "path": "packages/velaros/act/agents/impl/AgentsOperations.ts",
+        "sha256": "e49b8e1f461e2818d43d6b238418d026c92e6b6065de05e899bc126b4c41e821",
+        "bytes": 6348
+      },
+      {
+        "path": "packages/velaros/act/agents/spec/acceptance.test.mjs",
+        "sha256": "a2c0aba77fa4ca563037764a8559ae3f4a135322ced920d1116a312d70f3b804",
+        "bytes": 9664
+      },
+      {
+        "path": "packages/velaros/act/agents/spec/invariants.md",
+        "sha256": "8aa1a9ff89ca12ff53a6bf1998f910e80e173526ce6ef8f3e0271ca890ecd4ec",
+        "bytes": 1216
+      },
+      {
+        "path": "packages/velaros/act/agents/spec/wait-any.test.mjs",
+        "sha256": "806c937dd95543b543db7eb0e9e892b1e22b7d061a52b47bfc521d96649ecd2c",
+        "bytes": 7057
+      },
+      {
+        "path": "packages/velaros/act/agents/template.js",
+        "sha256": "ba1fb50604b5a662c87f152ce51436c15e41fc5eec328c20f25d73a50045035c",
+        "bytes": 1711
+      },
+      {
+        "path": "packages/velaros/act/agents/types/agents.ts",
+        "sha256": "f759cdedaea07092d15cc22a51bed24eaebedc50da3b60f0e6cb546d68ad7e83",
+        "bytes": 1486
+      },
+      {
+        "path": "packages/velaros/act/agents/utils/requests.ts",
+        "sha256": "6be56781ba942526fa24e5ec6c3e7814298330aff038120df78b51c003a56095",
+        "bytes": 6435
+      },
+      {
+        "path": "packages/velaros/act/runtime/README.md",
+        "sha256": "fd858be6b204a1a198510818c442ac4f7af7bbb5d612c55627ae2c47c1500490",
+        "bytes": 45008
+      },
+      {
+        "path": "packages/velaros/act/runtime/completion-evidence-template.js",
+        "sha256": "6a7d8443e3c198059e19adee72e3c5729e0269d2d0bfabf5fd886d2d24185d55",
+        "bytes": 566
+      },
+      {
+        "path": "packages/velaros/act/runtime/completion-validation-template.js",
+        "sha256": "256ca1537cfbddbefff018894d7308f1304f2d717e700af2ccdd985d2e53137a",
+        "bytes": 407
+      },
+      {
+        "path": "packages/velaros/act/runtime/contract/constants.ts",
+        "sha256": "03a4701b73e161b397c8b1a908e61c540f379db00ba96a3a66ff5f3a9b34b659",
+        "bytes": 6867
+      },
+      {
+        "path": "packages/velaros/act/runtime/contract/provides.ts",
+        "sha256": "e6916690ab8c12141ed07844aa90838f00cde9edfba47028caa5b296524a0df7",
+        "bytes": 848
+      },
+      {
+        "path": "packages/velaros/act/runtime/contract/requires.ts",
+        "sha256": "f37256ebc78567826b65d966db24cfe79bf4e58b9718236ae884c56583f2117b",
+        "bytes": 28749
+      },
+      {
+        "path": "packages/velaros/act/runtime/contract/surface.ts",
+        "sha256": "a5b1f50ed00aefedd2b8c00ce78f1b6b6ad37c249c6bc5a9f345e7b8986d9274",
+        "bytes": 16362
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/BudgetedModelDriver.ts",
+        "sha256": "e4cbf7b29ecf5abeb1df1b1a5e6a83cc9d71cd14505bd32ebee3d07babaeb184",
+        "bytes": 3864
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/CompletionEvidence.ts",
+        "sha256": "5d14df929cb96dbf4249d56b07e678ef60579cda5bfca11dd2fefedbce72d9c8",
+        "bytes": 8580
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/CompletionEvidenceOperations.ts",
+        "sha256": "37696e602d639b73b0866ed20a2ebb5003c576f964e583d7b5e8ebfdc914732d",
+        "bytes": 1568
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/CompletionReview.ts",
+        "sha256": "d7a775c2e2beab1b98faee21a77dddd7aef8495b6eb766c735c26294845c4cf5",
+        "bytes": 85767
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/CompletionValidation.ts",
+        "sha256": "4015b21c11e33b96003b6c170fcbf9997366019f70d5f3f3478e3afcb33492df",
+        "bytes": 4378
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/CompletionValidationOperations.ts",
+        "sha256": "dafff43bcb82f73854445ce63705dad54bef2de3dcafdd26d537155d7ec6ced7",
+        "bytes": 1295
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/ComposedRuntime.ts",
+        "sha256": "389628ffa314b352a956a42f03e8418805c84946cfc4481f32cec7af95f3a8c0",
+        "bytes": 39612
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/ContextMaintenance.ts",
+        "sha256": "668369fba482b9f76f18c17eb9b598ec7a17c6c4e3ff671c602c2dcd48430c79",
+        "bytes": 36564
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/ContextMemory.ts",
+        "sha256": "2c3dff1231f93da1af084e8ad0a1dc53ef572b14ef545d62a57ed397e7e12463",
+        "bytes": 84237
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/ExecutionProgress.ts",
+        "sha256": "451a8b84d432565b5037789f902b33adb18018eb2d04af65e2233a715a728f52",
+        "bytes": 3496
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/ModelToolActivation.ts",
+        "sha256": "95306dc5ddbd23c720cc32ac0a847949902e45ecd127a39c74160695c6cfc70f",
+        "bytes": 9751
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/ModelToolRuntime.ts",
+        "sha256": "f404d6406ba40ccd65c650f6e67280446324f50f20be288ff0089dfcd4732461",
+        "bytes": 26405
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/NativeTurnDecoder.ts",
+        "sha256": "9af6016b1904078248726b2aab4dea2d5a210741aa29ce4a183c3a09c3ebabd1",
+        "bytes": 9412
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/NodeCompletionValidationHost.ts",
+        "sha256": "052a4fa7ae377da271818bcbf4f07ee05915ebc970a28131776f3d0a3045068a",
+        "bytes": 4555
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/NodeExecutionEnvironment.ts",
+        "sha256": "02a3cb8fc52091a6c88bddcecad6e4d566d1f0b2462f980f6c0651ae93e87265",
+        "bytes": 5535
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/ProgramContext.ts",
+        "sha256": "d52004901e28bb94251db3840e1476293d6907c32b0ceb24b20e1d0122dd1c95",
+        "bytes": 72171
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/RuntimeSession.ts",
+        "sha256": "15ac00db88a178af668fbbac41aeeb2adb1d32d5ea3a42aa69b4fa743836da78",
+        "bytes": 130388
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/ScriptTurnDecoder.ts",
+        "sha256": "6e7ef61722c4ec7a724b5cbe4d81e003a29bfce712dc49deb689fc34b45957bf",
+        "bytes": 10359
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/SessionGoal.ts",
+        "sha256": "f38da873fbf2c66bcfe285fee0b3faa95c780498554abed12a5d294aa854bd54",
+        "bytes": 6543
+      },
+      {
+        "path": "packages/velaros/act/runtime/impl/StandardModules.ts",
+        "sha256": "5ccd57d1b263a583d5f0d361cce32fb7e845a568e71e3ad3348bcff03425ebcc",
+        "bytes": 9340
+      },
+      {
+        "path": "packages/velaros/act/runtime/index.ts",
+        "sha256": "a7773308899989c34b36a4039b99ba7fe5d6502f5e9792ba393ccfd6ae738c91",
+        "bytes": 5713
+      },
+      {
+        "path": "packages/velaros/act/runtime/invariants.md",
+        "sha256": "c477021d1afe887db7282efb696ff3cc5794295d0c192bfa9bf0fe927d38f4f6",
+        "bytes": 57447
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/act-children.test.mjs",
+        "sha256": "b92b73e5b17b3e27d6a64e9cf20a8e9e581f7e46bb0fea399a22e7cc518b0448",
+        "bytes": 38598
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/act-run.test.mjs",
+        "sha256": "9af72e44e835c49db6713205b41f11d66c8301cd6ac0699e74714c7e87357d6f",
+        "bytes": 23294
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/advanced-search.test.mjs",
+        "sha256": "55beac55518eb70c1d27efe29746dc5b812f6dc78fa174cfbc31237c1024feb1",
+        "bytes": 60202
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/completion-evidence.test.mjs",
+        "sha256": "5796e17bd1eac3ac0a43e4babc5c337c8d8d297ea591c0f347c52763e369306f",
+        "bytes": 7060
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/completion-review.test.mjs",
+        "sha256": "27fba3e4defbee90057f3242e4fbbe9f06378070cafd9503a95dfc0e50c38893",
+        "bytes": 134804
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/completion-validation.test.mjs",
+        "sha256": "e37d7cd45dabf6237b1a60c8484f7eaaaf064b5f8cb380dca8dd9c801af72543",
+        "bytes": 8991
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/context-memory.test.mjs",
+        "sha256": "842d01c528fa956ae0375e3b6e83fb816279c0442061d199fe449f0571994946",
+        "bytes": 193924
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/execution-observability.test.mjs",
+        "sha256": "01a02ddbe67843a2d318b5021ecb247cea0809a92db9284db16b027a27bcaa58",
+        "bytes": 42719
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/goals.test.mjs",
+        "sha256": "1f04fd9e85afa8a63cddd745076caa8e7b672ec9409814476062b6f8a9342ac5",
+        "bytes": 29613
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/host-instructions.test.mjs",
+        "sha256": "7ee358b7c415c412bdb6d84a90f67f6e63038e4b44af55d7f954a59a78529b83",
+        "bytes": 36249
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/model-budget.test.mjs",
+        "sha256": "dfd1ef1e0dccd6cc24852b8ec2fd30acd8d30fc344107a1f637787546e19f2e5",
+        "bytes": 16400
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/model-tools.test.mjs",
+        "sha256": "79abda3bab92a2668c62a4482ed1579b8e58ec5292af9febfbcde2c4c008a71f",
+        "bytes": 18652
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/node-runtime.test.mjs",
+        "sha256": "93be61c2d53ff2fbe7edcd753b67aac46b93d8ef2e0d75be4cb30d229b20cae8",
+        "bytes": 100646
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/output-context.test.mjs",
+        "sha256": "4082352f267ada2af5dac235306e6774d67c5d1467f7ebcb5c71d824c3318fd8",
+        "bytes": 67666
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/output-history-identity.test.mjs",
+        "sha256": "51e82274d5f77e765836fd6a8c4f6e84e06b1dda4180bfbcb28e66a0febf6b1f",
+        "bytes": 23926
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/program-context.test.mjs",
+        "sha256": "989f7475205bfb38d503eb9995aa4eeb215096933994302ca4af31972385601d",
+        "bytes": 25444
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/protocol-parity.test.mjs",
+        "sha256": "7ba754ddfd8980a201cf1278377aea06bb7dd9dd85e44ef2f3e8b7d968da913d",
+        "bytes": 22152
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/runtime.test.mjs",
+        "sha256": "9d0e37409d2aae38ef9c9c75b8217531bb3e7a1cc07d1fdfcaeb3c3a0b1a4b2b",
+        "bytes": 21286
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/support/model-turn.mjs",
+        "sha256": "914b7569e489d03fc0b67379520e5a910aeb315d6fe54a391a498ee2c7491c8c",
+        "bytes": 4400
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/text-runtime.test.mjs",
+        "sha256": "718f7e3ad036f59193cb11bca004815f54b1adba9803ff2c217d07185188d4a7",
+        "bytes": 34552
+      },
+      {
+        "path": "packages/velaros/act/runtime/test/volume-narration.test.mjs",
+        "sha256": "2be084f85b83e0a1fe7e83c7608ec230479a3af6de11ea4e732ffe84a3658b65",
+        "bytes": 40283
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/completion-evidence.ts",
+        "sha256": "f0bfe86232c0557ce049a42f458ac8efd111320fd0be6bc5d73fc45860e947a9",
+        "bytes": 2695
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/completion-review.ts",
+        "sha256": "ff130bc6e91f7fd82985f7af94171daecf99286b58e57816917fddcbb3ae346b",
+        "bytes": 3040
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/completion-validation.ts",
+        "sha256": "ed87aa4c2d74e8c62ef5bcff2747c3a66114b8cc6e5271e83f0e989ae085b0de",
+        "bytes": 1555
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/execution-output.ts",
+        "sha256": "7eec11309774e61b4b02962505d1b282abeb8cf160c89ad2626fa0e6b9c70823",
+        "bytes": 287
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/goal.ts",
+        "sha256": "8edee126e5c094cfa1ecf073977036e2a9e16c16c9d9cc057182bd3bb6afe393",
+        "bytes": 698
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/inventory.ts",
+        "sha256": "64a6a0ec175c0b02d88a6386b4237b45250747292834d53fc691fadb091d4f3b",
+        "bytes": 2062
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/model-budget.ts",
+        "sha256": "9e581cc665280b86bcc14ec0f75c60e0c144e0c0784d02863048f4bb413d8f45",
+        "bytes": 1756
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/model-tools.ts",
+        "sha256": "f959ecf21499e4c1f397f157596fa266b4d6e789656f25a52706b3d8ec0b8ba6",
+        "bytes": 1989
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/native-tools.ts",
+        "sha256": "ed6e8b7ea0340e3dbf98ff1de2f514bf3b372f899a6be58d6479db7b8bb9c4d3",
+        "bytes": 2880
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/program.ts",
+        "sha256": "5f506d25ee1af27bb9fcd33ed6fdbfe3725167c006f6677446693121fcd9400d",
+        "bytes": 1494
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/runtime.ts",
+        "sha256": "79a19f13a0af6a38600541aa192a400a6bd22baf4788a5053da6a438d5449601",
+        "bytes": 12629
+      },
+      {
+        "path": "packages/velaros/act/runtime/types/session.ts",
+        "sha256": "84b152998b9a6ceb34976c0eab49284693029d1af876b60fe082757a9a67f145",
+        "bytes": 3000
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/completion-evidence.ts",
+        "sha256": "31cc7f97b75e3a164b20ab7d340963b858a8806af92c4f6b39955bc7add1f900",
+        "bytes": 8701
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/completion-review.ts",
+        "sha256": "80e63366668cda30df96c9b0d19cde7814a5b2240143c15d5a09217f8df9d8de",
+        "bytes": 25974
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/completion-validation.ts",
+        "sha256": "806cbb4f2500757ebe069d3831e678c8f5ac5e616ca18cd841d56fe1251a6533",
+        "bytes": 2135
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/execution-output.ts",
+        "sha256": "faf40c280df09da727e8c1ccb1f8394ff5980029720420259f87a02f3c79596c",
+        "bytes": 2349
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/goal.ts",
+        "sha256": "161e894ff20c53b8ccf2ec36c99700820228d59e5361a967792f2e0e57ab9638",
+        "bytes": 3957
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/materials.ts",
+        "sha256": "b40287c709e6fc57890fcc8bc355f7be5853774d73ddc961e3fea8af51866293",
+        "bytes": 12795
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/model-budget.ts",
+        "sha256": "f44c37428a8a60dbc6ecf9ed17e88967b50126679ee01d412e36ca572b19ef1c",
+        "bytes": 5471
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/native-protocol.ts",
+        "sha256": "1d033b9eed5dcea8876747ae7fd45515b48d4705315d1f12ac6986ef4ffb3fc4",
+        "bytes": 5571
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/node-instructions.ts",
+        "sha256": "bf8f321a3dd31372a4516a8bbecd7a28352fc6a3def96c97a5e69de25463b419",
+        "bytes": 4551
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/script-protocol.ts",
+        "sha256": "7a7b19a5d356cef483ee679fa5a04a222fec1eb5052fbe11fefd35ffe7ce06ff",
+        "bytes": 19501
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/script-records.ts",
+        "sha256": "ea48a92218afbc8652a9d773feee996405adc7d8fdc6fd73215a5576437815ab",
+        "bytes": 7651
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/script-submission.ts",
+        "sha256": "2484cc2b736ac8b4e0efafea36619eca8bd6ae64d1f0fe54d372ed08cf5cbb3b",
+        "bytes": 5930
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/tuning.ts",
+        "sha256": "2efb201b907e413c163a30fd9cf9acb4387ec13116fb802850ccd95f15da821a",
+        "bytes": 8327
+      },
+      {
+        "path": "packages/velaros/act/runtime/utils/volume-narration.ts",
+        "sha256": "b63f72ff6ff1802ecaa0a1c84a508b988fdc31258056b05d6013af924ee52247",
+        "bytes": 11235
+      },
+      {
+        "path": "packages/velaros/act/search/impl/AdvancedSearch.ts",
+        "sha256": "308035906f513134fd123ad374971ac1921ed93c59511d514bea3bd187086290",
+        "bytes": 25784
+      },
+      {
+        "path": "packages/velaros/act/search/impl/SearchActivation.ts",
+        "sha256": "9897214a6af5b275a1ccad0afa0e463ba9a4ca86580f63c7d23997342bf6ffa8",
+        "bytes": 20929
+      },
+      {
+        "path": "packages/velaros/act/system/README.md",
+        "sha256": "e1a9cdccc1207f8c61264a21bc485a6b9cd54de79a30edc868914718b8ee13ba",
+        "bytes": 10851
+      },
+      {
+        "path": "packages/velaros/act/system/contract/constants.ts",
+        "sha256": "ba39ff746ff39a5a76e6cdeedaee2d07c080e711574c4cc763946fa01c4dee42",
+        "bytes": 8151
+      },
+      {
+        "path": "packages/velaros/act/system/contract/provides.ts",
+        "sha256": "02bec4003cdac11fe76f5901cda5453e1f513d1a2de6fa3b78ac47422e4779be",
+        "bytes": 605
+      },
+      {
+        "path": "packages/velaros/act/system/contract/requires.ts",
+        "sha256": "235d937e5774bf115b06f97599238a71a93ca7786284f9e8b288f3df8e0d0297",
+        "bytes": 13602
+      },
+      {
+        "path": "packages/velaros/act/system/contract/surface.ts",
+        "sha256": "fb04da6c8011e099ef42d77e6a352a4e3d5bace7d394415bcc6b129f35c94ff5",
+        "bytes": 254687
+      },
+      {
+        "path": "packages/velaros/act/system/executions-template.js",
+        "sha256": "43fd47cf90a66d80000596b3b9854b43101208d9ac6e83eaeb9555fad5511603",
+        "bytes": 159
+      },
+      {
+        "path": "packages/velaros/act/system/impl/ContextMaintenanceState.ts",
+        "sha256": "98a4469ffd3b0444a17203901effadeb66def165107723fb84962fe529c9d06a",
+        "bytes": 37433
+      },
+      {
+        "path": "packages/velaros/act/system/impl/ExecutionsModule.ts",
+        "sha256": "71ecbef290388f8b764f7854a3ef15596afdc4a1a4037093087eb0c58dc26159",
+        "bytes": 1503
+      },
+      {
+        "path": "packages/velaros/act/system/impl/ExecutionsOperations.ts",
+        "sha256": "aa4fd6758b9691098098b209dee7f91f425bcfc549af3f4f55ae239935a8e11d",
+        "bytes": 2433
+      },
+      {
+        "path": "packages/velaros/act/system/impl/GoalOperations.ts",
+        "sha256": "37978c345d47ce9a0badb796c6be3beadb932c4ab8448ec8cc1a95fe9be9fceb",
+        "bytes": 2091
+      },
+      {
+        "path": "packages/velaros/act/system/impl/SystemModules.ts",
+        "sha256": "c2fb86d0547233d993f31a38091a156dbb114b7338b40b3819b14a63de5a259a",
+        "bytes": 2031
+      },
+      {
+        "path": "packages/velaros/act/system/index.ts",
+        "sha256": "2c456d65d2d5afe576152703091cb856ef5aad51b2bcc9b49eaacc72d0b4101c",
+        "bytes": 3284
+      },
+      {
+        "path": "packages/velaros/act/system/spec/acceptance.test.mjs",
+        "sha256": "23265c39c3d3d6f315a1d009922174c78fbac271cab609419e4ba7ea7f494458",
+        "bytes": 7779
+      },
+      {
+        "path": "packages/velaros/act/system/spec/environment.test.mjs",
+        "sha256": "3e407ec643bc3de6690ed4cdc93d97dfb78318fd5cbff0f59e0a60e4f485d193",
+        "bytes": 20379
+      },
+      {
+        "path": "packages/velaros/act/system/spec/invariants.md",
+        "sha256": "6145d7c2e5d24e0dd5472125ae37cf75a30d3da44df0de697ee05942129d6646",
+        "bytes": 3976
+      },
+      {
+        "path": "packages/velaros/act/system/spec/long-term-memory.test.mjs",
+        "sha256": "31f6195f6758766bf94caf8d93e7575ffd0f4b99907460492dad7e98c983ef6b",
+        "bytes": 23280
+      },
+      {
+        "path": "packages/velaros/act/system/spec/runtime.test.mjs",
+        "sha256": "d8731028632b672ccc06659ade2da48f03ca8204c5583169ee9e3e992c27dff6",
+        "bytes": 32565
+      },
+      {
+        "path": "packages/velaros/act/system/types/executions.ts",
+        "sha256": "417e81a7aa130f9f7f7b8b2d105acf139ae6af86f3747b8baf998f5c287efc48",
+        "bytes": 1779
+      },
+      {
+        "path": "packages/velaros/act/system/types/goal.ts",
+        "sha256": "091c5034eec09414c870592e81f68fd944725fcec00a9b4df3bd81f8f9c518db",
+        "bytes": 1830
+      },
+      {
+        "path": "packages/velaros/act/system/types/memory.ts",
+        "sha256": "424557eb0b9e7eb2d2a40396f459cdf52ce3faadbd04a9dac99afa8604e7fee5",
+        "bytes": 6283
+      },
+      {
+        "path": "packages/velaros/execution/README.md",
+        "sha256": "d669ff09ba61c32b79356776a7a80d4bdeb5ced3d3df084d8351328d0d2322e9",
+        "bytes": 3331
+      },
+      {
+        "path": "packages/velaros/execution/contract/provides.ts",
+        "sha256": "fb62a2f5b9b584f7621d1c89ea669e0e435bd5f2b266b05c5eba3384d6d7514d",
+        "bytes": 1205
+      },
+      {
+        "path": "packages/velaros/execution/contract/requires.ts",
+        "sha256": "b7ed03f843ab0fbdfd00ce8255789f8c2940948e12dd98ae32b3a91a6a59137e",
+        "bytes": 9367
+      },
+      {
+        "path": "packages/velaros/execution/impl/local/NodeValidationHost.ts",
+        "sha256": "6fb6872c82448e3ac2576e6371537d2aa69d2de25afd167d2506f80ce68bd769",
+        "bytes": 10496
+      },
+      {
+        "path": "packages/velaros/execution/impl/local/ShellCommandRunner.ts",
+        "sha256": "4cc7b2f2a3aba6d7f9c0f1830f9b54aecea894f2eaa5253e5f26d4387d777ee7",
+        "bytes": 36937
+      },
+      {
+        "path": "packages/velaros/execution/index.ts",
+        "sha256": "8cbef75cf87c54c9f7e779c27afabb23bfd6324610df45089952a6222e81c220",
+        "bytes": 2475
+      },
+      {
+        "path": "packages/velaros/execution/local.ts",
+        "sha256": "0b7636ac0425610b0e622e9d8dbf18591d185ea29770c579b9f96494a5364d3b",
+        "bytes": 974
+      },
+      {
+        "path": "packages/velaros/execution/test/local/process-host.test.ts",
+        "sha256": "7598092c5531a0a18da0759ecec3fc4955ddd054722b79d899a426f0abd8b5ba",
+        "bytes": 9177
+      },
+      {
+        "path": "packages/velaros/execution/types/node-validation.ts",
+        "sha256": "a5380edabdfb7e151c7e325ea9e2535016dfcdaf5be7944e43f4d738b00dcebf",
+        "bytes": 1045
+      },
+      {
+        "path": "packages/velaros/execution/types/shell-command.ts",
+        "sha256": "dab532960e73d57e1f6e6db42cf6fa2a886b1efe548eaf81b194e4474535b3e3",
+        "bytes": 20209
+      },
+      {
+        "path": "packages/velaros/execution/utils/node-validation.ts",
+        "sha256": "22b9d172c627703ed8ab1b4d78eadd5aa1146ca4533420541eca4180d3bb6d80",
+        "bytes": 3101
+      },
+      {
+        "path": "packages/velaros/execution/utils/process.ts",
+        "sha256": "0320f795cba68eddce033607ae1ed10cbbb8455fc267413a00249d3f4669c7f9",
+        "bytes": 9561
+      },
+      {
+        "path": "packages/velaros/execution/utils/tuning.ts",
+        "sha256": "9d034a9638ca255cc20e609e33221f04fc3ec7c2736eef355380e894c6b35c73",
+        "bytes": 6511
+      },
+      {
+        "path": "packages/velaros/package.json",
+        "sha256": "4ee8ee7ce2c67a97ee813e4915668da37d53135543faf8a8ad851cf6e45d3e41",
+        "bytes": 10848
+      },
+      {
+        "path": "packages/velaros/project/contract/constants.ts",
+        "sha256": "9fe17673bdd236175e8faf7ed76c1221e674da32fc8edbc60c8a8c9c7769cdae",
+        "bytes": 11154
+      },
+      {
+        "path": "scripts/agent/freeze-standard-runtime.mjs",
+        "sha256": "3c212f3270fd9673d1f46a533c04ddecd80abb07be492e59c900ee9866facba9",
+        "bytes": 3537
+      },
+      {
+        "path": "scripts/agent/harbor/TRACE-ARTIFACTS.md",
+        "sha256": "2fc4db4cc80b79b3b9479c35115bc8f80fdb3fc872ab6c5828c0509310001cb3",
+        "bytes": 5212
+      },
+      {
+        "path": "scripts/agent/harbor/budget-authentication.test.mjs",
+        "sha256": "6fc9f0989f00199d6b7c3c70b951e60574e62c143f6d9f64f408683f549985bc",
+        "bytes": 18566
+      },
+      {
+        "path": "scripts/agent/harbor/budget-concurrency.test.mjs",
+        "sha256": "7fb6f1c7e34b3d816a65edfb426e4b74602ae111cd09ef685d43d8638aaa2d7b",
+        "bytes": 12727
+      },
+      {
+        "path": "scripts/agent/harbor/budget-proxy.mjs",
+        "sha256": "dc8a1f955f80767e85d3ebf1bb3c0439133657ce7d9d887e37dad64fc33d6587",
+        "bytes": 43705
+      },
+      {
+        "path": "scripts/agent/harbor/budget-stream.test.mjs",
+        "sha256": "13904c3714f917ee0c5648d22ef38a699dab199e4bb7537d82e7e99076caa634",
+        "bytes": 20692
+      },
+      {
+        "path": "scripts/agent/harbor/evidence_index.py",
+        "sha256": "8afb0efba5635416d6633c0aa95ff19a0ab57e001ef8a54dd5b8c65bf886d8af",
+        "bytes": 31362
+      },
+      {
+        "path": "scripts/agent/harbor/evidence_index_test.py",
+        "sha256": "8992059dac22a3dba68bde32a9b1906fefaeefebe891b5e6fe28058ecc115602",
+        "bytes": 21994
+      },
+      {
+        "path": "scripts/agent/harbor/trace-artifact.mjs",
+        "sha256": "e21dc7d7ec490085d59e6d5b33d42e37f89e5f73e87d108aebba59d187c540a4",
+        "bytes": 10233
+      },
+      {
+        "path": "scripts/agent/harbor/trace-artifact.test.mjs",
+        "sha256": "83282a0f6f615f44952a314e762167320588e54092ca31e2e35a3239b10c65ce",
+        "bytes": 7589
+      },
+      {
+        "path": "scripts/agent/harbor/trace-export.mjs",
+        "sha256": "7ece4d76bab68af41a013f0fa7bb5256c570941f321dced0411de67c4c24c81f",
+        "bytes": 11007
+      },
+      {
+        "path": "scripts/agent/harbor/trace-export.test.mjs",
+        "sha256": "3d3e4e85159b80d1706cb96b9e1544ec34c3b53713b9886f391046a0a2105a65",
+        "bytes": 11658
+      },
+      {
+        "path": "scripts/agent/harbor/trace_artifact.py",
+        "sha256": "b9abdb80c46124f427be743d1b330e5353b20281d059359db0e9ffb960f449a0",
+        "bytes": 4078
+      },
+      {
+        "path": "scripts/agent/long-tasks/README.md",
+        "sha256": "501a6d6dbfececee76aa2f120b46cc3bd71a7e44ac98212736d615e25713a6ef",
+        "bytes": 29232
+      },
+      {
+        "path": "scripts/agent/long-tasks/analyze.mjs",
+        "sha256": "fc83f0bf4d17a62e1033402fbad3bb9dff0b803b8426850812487787064a3c1f",
+        "bytes": 18918
+      },
+      {
+        "path": "scripts/agent/long-tasks/analyze.test.mjs",
+        "sha256": "9d5fabb69b4a91a7e1e18d9506d373ca6298ef9be05f0be6f48cdc7dde733f79",
+        "bytes": 13377
+      },
+      {
+        "path": "scripts/agent/long-tasks/brittle-report.mjs",
+        "sha256": "07119fbf86ea46a25deff23020876db07913efa53e7e7e4993e47e0805d5a76f",
+        "bytes": 4100
+      },
+      {
+        "path": "scripts/agent/long-tasks/brittle-report.test.mjs",
+        "sha256": "621e1aa0ee2454055e37509471808cc7013685fd9785e8f16b964731308ac55f",
+        "bytes": 3205
+      },
+      {
+        "path": "scripts/agent/long-tasks/brittle-runner.mjs",
+        "sha256": "89a4529794753086d695decd06ce49bbce764a3a640de6f915f8c20cce9ba1fc",
+        "bytes": 441
+      },
+      {
+        "path": "scripts/agent/long-tasks/cachetools-bounded-expire-task.json",
+        "sha256": "8f0c36132dadd09db6e64b02fa8ea594eac50e76e2cf14c9838cf7b18da63e09",
+        "bytes": 3974
+      },
+      {
+        "path": "scripts/agent/long-tasks/capability-usage.mjs",
+        "sha256": "b1c1318696dbbd68025ceb00122243ae7c5bbede744b9410725d87bf829e5021",
+        "bytes": 3298
+      },
+      {
+        "path": "scripts/agent/long-tasks/capability-usage.test.mjs",
+        "sha256": "327b86b59d1405b22ca9d75d32d753c84fa2c698e16cb9ef0819c7e251997bc7",
+        "bytes": 5093
+      },
+      {
+        "path": "scripts/agent/long-tasks/d3-array-rolling-extent-task.json",
+        "sha256": "a442dad120d8f1cd9f4ea91b116a5cd9a346a895dbb53fd023f7346286d38fd1",
+        "bytes": 4562
+      },
+      {
+        "path": "scripts/agent/long-tasks/d3-dsv-streaming-grader.test.mjs",
+        "sha256": "81a12a9fd24ff382eab91ecfe49501222ef8bc904e7459e20f528ec716d9f29d",
+        "bytes": 3334
+      },
+      {
+        "path": "scripts/agent/long-tasks/d3-dsv-streaming-task.json",
+        "sha256": "2bb8cb1184a8b3029dc45b80c58f47322e3c7b705cdbf4ca53053eca012c6d5d",
+        "bytes": 6624
+      },
+      {
+        "path": "scripts/agent/long-tasks/desktop-host.mjs",
+        "sha256": "ff33f5a290f626f55348e8e7700af0ac6a95fef3c1c092340000f95d38ed9648",
+        "bytes": 4773
+      },
+      {
+        "path": "scripts/agent/long-tasks/dotenv-strict-duplicates-task.json",
+        "sha256": "4d8f992aadf8208a9e6d99ec5aca5499a282681d18c17777e37807a12280c55d",
+        "bytes": 3729
+      },
+      {
+        "path": "scripts/agent/long-tasks/eventemitter3-wait-for-task.json",
+        "sha256": "251779917fb1ec8ffc2b6d1d92c51056b106b96956bbc5e0f93fe6847b3f77e0",
+        "bytes": 4930
+      },
+      {
+        "path": "scripts/agent/long-tasks/execution-isolation.mjs",
+        "sha256": "76fe280898590e84a5ebce8d06bd2ebd1f9f087344619a1f81591b9e1e03a967",
+        "bytes": 4554
+      },
+      {
+        "path": "scripts/agent/long-tasks/execution-isolation.test.mjs",
+        "sha256": "90e1c3d36e832de3a74a1f6850702a6763a41e7185698c9710a906c6bacfe62c",
+        "bytes": 11548
+      },
+      {
+        "path": "scripts/agent/long-tasks/fast-json-stable-stringify-replacer-task.json",
+        "sha256": "616c21d21f3ec3f78eb13569f6c89fad9163a1e57638f047cd66d63743922fd7",
+        "bytes": 3771
+      },
+      {
+        "path": "scripts/agent/long-tasks/file-example.mjs",
+        "sha256": "30227e447d6d379ae1815c2225a7d1d57434ab72053c470f5d6dccb87000ce22",
+        "bytes": 1549
+      },
+      {
+        "path": "scripts/agent/long-tasks/file-example.test.mjs",
+        "sha256": "42f995c26df12221831a8a34fb7eb27d222598cd01bd17861bdd7e4a257c0689",
+        "bytes": 2553
+      },
+      {
+        "path": "scripts/agent/long-tasks/freeze-harness.mjs",
+        "sha256": "38cbb1026b5355325899b04487d3049d317de7373fa87f971b093bb548b56dc4",
+        "bytes": 1428
+      },
+      {
+        "path": "scripts/agent/long-tasks/freeze-harness.test.mjs",
+        "sha256": "67a46962e30f77ab4edf4f9b7feb7493ed130b1a9c86eccdae6dca4da3edef91",
+        "bytes": 3874
+      },
+      {
+        "path": "scripts/agent/long-tasks/fs-extra-resumable-copy-task.json",
+        "sha256": "6f47b8dfc50c03e59fe14a2a6f3f7730a29582bbc46692d80c0bc678396e9224",
+        "bytes": 6578
+      },
+      {
+        "path": "scripts/agent/long-tasks/host-health.mjs",
+        "sha256": "42343734112db86f39ed960d92da2f9fc65b5eb4bb5f06797464d4d0e9134a4c",
+        "bytes": 3531
+      },
+      {
+        "path": "scripts/agent/long-tasks/host-health.test.mjs",
+        "sha256": "477e37901ec6a57049fbfb9c14532c46507c447d088f47d13088ea9af08992fc",
+        "bytes": 8333
+      },
+      {
+        "path": "scripts/agent/long-tasks/ini-lossless-edit-task.json",
+        "sha256": "6dd1f22dafafadf702f9ae080b605c012024e30f2638008887e26ac5a9f3131f",
+        "bytes": 4151
+      },
+      {
+        "path": "scripts/agent/long-tasks/jsdiff-atomic-patch-set-task.json",
+        "sha256": "80ae4ef64f8297e05609372ebe705b3fcef810945a9ec9efe2a51b348f545619",
+        "bytes": 3173
+      },
+      {
+        "path": "scripts/agent/long-tasks/json5-reviver-source-context-task.json",
+        "sha256": "1d48fe87959616939a6782f5b3d4f0a2a74eef656b7a9b5d8ed3832e9b0ff5d5",
+        "bytes": 4666
+      },
+      {
+        "path": "scripts/agent/long-tasks/launch.mjs",
+        "sha256": "d23afefeaa6de385c5e8563cbe6ea5b18c4d1bdf4e2ac1ef78dfd9eac6d329f9",
+        "bytes": 4241
+      },
+      {
+        "path": "scripts/agent/long-tasks/more-itertools-peek-many-task.json",
+        "sha256": "8bdc27908cdf21caffc379885ae9ef145a284209436d9325b56a3d29eaecb281",
+        "bytes": 3650
+      },
+      {
+        "path": "scripts/agent/long-tasks/node-native-report.mjs",
+        "sha256": "6904ccf030f2432060ced164af6e87768cba21a1538c6c40a96df0029c3e5802",
+        "bytes": 3443
+      },
+      {
+        "path": "scripts/agent/long-tasks/node-native-report.test.mjs",
+        "sha256": "f27e0bd4c6c23056a5120d6e68424f3ffef38fa26d4b07d99e85558c69e12d68",
+        "bytes": 4523
+      },
+      {
+        "path": "scripts/agent/long-tasks/node-native-reporter.mjs",
+        "sha256": "cd71cee4b786cf9edf9c107aef4b897268ca4a526bf7fc57dd0039dac6ffa622",
+        "bytes": 1172
+      },
+      {
+        "path": "scripts/agent/long-tasks/node-native-runner.mjs",
+        "sha256": "c3aedb8ff85e9479ac46084967bb78a2f338235b81166442089252261c3513e5",
+        "bytes": 883
+      },
+      {
+        "path": "scripts/agent/long-tasks/node-task.mjs",
+        "sha256": "0dc867eedf211728b3bf301ea464171464bdbaf9c0a21ce37abdfa3d62352de7",
+        "bytes": 14499
+      },
+      {
+        "path": "scripts/agent/long-tasks/node-task.test.mjs",
+        "sha256": "b39abcaa802052cc1817cefc901a07c32c2e31a30819b6684c1d9837bfbb2aea",
+        "bytes": 30491
+      },
+      {
+        "path": "scripts/agent/long-tasks/p-filter-partition-task.json",
+        "sha256": "80cc5659bdcdd19423670a4499ce51846711174931672f7b9514985462a4f888",
+        "bytes": 3876
+      },
+      {
+        "path": "scripts/agent/long-tasks/p-limit-queued-abort-task.json",
+        "sha256": "116ba0e462d82787ffe74a88f8dd1b8e9523d372175ea41d22dbe6def43bffc0",
+        "bytes": 2963
+      },
+      {
+        "path": "scripts/agent/long-tasks/p-map-iterable-abort-task.json",
+        "sha256": "1e15eead0dbeaced57bda6b38c5ba023feb8e588e2ddbd2bb1d86d76a2094d35",
+        "bytes": 4844
+      },
+      {
+        "path": "scripts/agent/long-tasks/p-queue-clear-and-reject-task.json",
+        "sha256": "327743dd171beafa2e26325fb757abe284caee011e359067ad7c368e780ea96f",
+        "bytes": 3764
+      },
+      {
+        "path": "scripts/agent/long-tasks/p-retry-attempt-timeout-task.json",
+        "sha256": "2c03df420e8044a1b30dfafde6bb0f69de1deac20f94c5bef0018a67e32a9679",
+        "bytes": 2803
+      },
+      {
+        "path": "scripts/agent/long-tasks/prepare.mjs",
+        "sha256": "77a55fb9031e94b1522612b37d509fe07d66f2ce178b4360aa60a7bd479615cb",
+        "bytes": 22741
+      },
+      {
+        "path": "scripts/agent/long-tasks/quick-lru-prune-task.json",
+        "sha256": "4831d951b807217db607c9c2d05e801b58605a212c2c81dc7cdb3d05b6cb1483",
+        "bytes": 2966
+      },
+      {
+        "path": "scripts/agent/long-tasks/reliability-evidence.mjs",
+        "sha256": "ac66b65ff99ae03081c66ea2d91f5eff1202b36125fb4aaecbbd5b8db79809c9",
+        "bytes": 9917
+      },
+      {
+        "path": "scripts/agent/long-tasks/reliability-evidence.test.mjs",
+        "sha256": "84ddfdb1ad4711da48562183905c70c1882628584ced3b11d6cb1e33f1ec2710",
+        "bytes": 14165
+      },
+      {
+        "path": "scripts/agent/long-tasks/reliability-productivity.mjs",
+        "sha256": "6cb312815b9d8be9aeb47a6baa0013fe4d4efa2e253f39b15d23a52fae9cae0c",
+        "bytes": 2555
+      },
+      {
+        "path": "scripts/agent/long-tasks/reliability-productivity.test.mjs",
+        "sha256": "9fec4be8f63bfb6b94dc8ae8145efe0d6635761fb442bc4341cde354ac7633e2",
+        "bytes": 5378
+      },
+      {
+        "path": "scripts/agent/long-tasks/resource-lifecycle.mjs",
+        "sha256": "87df2a44c11b162670e1c42f41bc040dba2127c45b4b27595e2931daf50de3d1",
+        "bytes": 17478
+      },
+      {
+        "path": "scripts/agent/long-tasks/resource-lifecycle.test.mjs",
+        "sha256": "a125d9bd18268fa14188049b9b94538f82636b541afdce3dfa0714c793e71b71",
+        "bytes": 11096
+      },
+      {
+        "path": "scripts/agent/long-tasks/roomsync-grader.test.mjs",
+        "sha256": "ed6e294036ff5f4279da8809a00a5d00950e7edc1e76f632980607ca5bc3550a",
+        "bytes": 8234
+      },
+      {
+        "path": "scripts/agent/long-tasks/roomsync-reliability-oracle-task.json",
+        "sha256": "5b6e46588a873323572d02d3d2f29100d0173e3c8274d9be3e8982cd9a7f286f",
+        "bytes": 9065
+      },
+      {
+        "path": "scripts/agent/long-tasks/roomsync-reliability-task.json",
+        "sha256": "a465bf45fe5d8b3dd5d0df4bc54164478a6732a6e7cd012dcf2791e8bc3b1622",
+        "bytes": 6495
+      },
+      {
+        "path": "scripts/agent/long-tasks/roomsync-service-task.json",
+        "sha256": "ca0da28b81a72b6359b796e858973798740a02e1453b64534155a262c3ba23fc",
+        "bytes": 14843
+      },
+      {
+        "path": "scripts/agent/long-tasks/roomsync-store-mutation.cjs",
+        "sha256": "e3742f2bc63e5e3e1ff330284938e40c2f35fcc7db6a8c5f060db6f52f5b71e8",
+        "bytes": 2964
+      },
+      {
+        "path": "scripts/agent/long-tasks/roomsync-ui-check.mjs",
+        "sha256": "08cbfa4e04e27cc7570acac94f0972c53acc4c7905db21dec35ef694d293a088",
+        "bytes": 1110
+      },
+      {
+        "path": "scripts/agent/long-tasks/roomsync-ws-contract.json",
+        "sha256": "4e90208f9719c277a3da9d04eb64c7fd481158eb4b288698f7ec570b6619194c",
+        "bytes": 1632
+      },
+      {
+        "path": "scripts/agent/long-tasks/run.mjs",
+        "sha256": "3c73b08561beb31957007dda2a175e6a3d07f039fcbe5bcff53a36f4b1918165",
+        "bytes": 26736
+      },
+      {
+        "path": "scripts/agent/long-tasks/runtime-capabilities.mjs",
+        "sha256": "f47d11b1d2313bfd42c9d22ce1c9eead74bdf2110ffd390bb23477041370ed9b",
+        "bytes": 2716
+      },
+      {
+        "path": "scripts/agent/long-tasks/runtime-capabilities.test.mjs",
+        "sha256": "1db8c353417b350333f816ef040bda3d95c25f7ff78588269274d5f737bb1c07",
+        "bytes": 6535
+      },
+      {
+        "path": "scripts/agent/long-tasks/runtime-completion.mjs",
+        "sha256": "a902b9d92d33256eb6f6b56a04b1b9e052c51eabcdf2833a5d77ffa215561227",
+        "bytes": 4204
+      },
+      {
+        "path": "scripts/agent/long-tasks/runtime-completion.test.mjs",
+        "sha256": "2e584a42ca08fbf79182a0d97cf92390c872f85e5219db79f971ae9be19a92c4",
+        "bytes": 6378
+      },
+      {
+        "path": "scripts/agent/long-tasks/runtime-status.mjs",
+        "sha256": "f269df78995b471017b2dca8ce4c16ea310fadc7f0ded660c20e8715c1d62a8b",
+        "bytes": 608
+      },
+      {
+        "path": "scripts/agent/long-tasks/runtime-status.test.mjs",
+        "sha256": "b0a7413eeb92ad3e4b0c615196d7fe7160c50b515a52c2f6681cf6d6ef877c69",
+        "bytes": 1515
+      },
+      {
+        "path": "scripts/agent/long-tasks/tabulate-overflow-task.json",
+        "sha256": "2baa2a16c998b7e3658def41f4245617069f77f8ffacee854d95c515ece3798e",
+        "bytes": 3449
+      },
+      {
+        "path": "scripts/agent/long-tasks/tap-runner.mjs",
+        "sha256": "a231593d7bea99e25a634023a12150222d06f9283c1aad392ecce60ab1816726",
+        "bytes": 2580
+      },
+      {
+        "path": "scripts/agent/long-tasks/tar-stream-extraction-limits-task.json",
+        "sha256": "1403f0b2dc03180fb910e0c24e2c891dc7f7252c05931a7ae1b36f7282ed2468",
+        "bytes": 4265
+      },
+      {
+        "path": "scripts/agent/long-tasks/task-environment.mjs",
+        "sha256": "11907f5302febf7a8bced0ceb204c64879d90edc1273eb6c3a6d5e8bebfba323",
+        "bytes": 17477
+      },
+      {
+        "path": "scripts/agent/long-tasks/task-environment.test.mjs",
+        "sha256": "6afa081cc00abc8e1e86037a1d8ddb1d4a2e931527cdb801f90127e52d91ad0f",
+        "bytes": 18067
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_cachetools_bounded_expire.py",
+        "sha256": "e4075fb06e093e25d3b06e1d7e92b3c24bc7c6fbaa5dae172c1b0f36ae2bbf16",
+        "bytes": 13574
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_d3_array_rolling_extent.mjs",
+        "sha256": "6a023aabda8a0785e53974425740ed9aa63e60cdda39b8605e72ece1a35c7a74",
+        "bytes": 8164
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_d3_dsv_streaming.mjs",
+        "sha256": "db24c96ec73c820c15e7236014efa0eb842945ba3bbfacc48a73a68b80462c5b",
+        "bytes": 18967
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_dotenv_strict_duplicates.py",
+        "sha256": "f7ac155e97cfb4565557dafbfe1bb941d84d7a92b911fba34046c42b512b7581",
+        "bytes": 7575
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_eventemitter3_wait_for.mjs",
+        "sha256": "56b9cb6e6b26640750ce253683590543478c092c6186494df0ff933472d7ee4c",
+        "bytes": 12844
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_fast_json_stable_stringify_replacer.mjs",
+        "sha256": "dfb20eacc0a4f50340d00c4a45bcbd7b9e73fceca5118eec4154599a9ed9f3ad",
+        "bytes": 9493
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_fs_extra_resumable_copy.mjs",
+        "sha256": "e2f229588dee6d3ee2f0093e7ca0e89af6c9e506d68b13616015f9ca4fd5f86a",
+        "bytes": 16875
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_ini_lossless_edit.mjs",
+        "sha256": "0f091ec4c11e5cf961b86489dd348caea35b6f71f9d2cd7f2914974b84c6f70f",
+        "bytes": 7940
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_json5_reviver_source.mjs",
+        "sha256": "f6584781bb77a6c1b767f2ec832b531e0f37f3775e9ef931f590e50e0703d03b",
+        "bytes": 10381
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_more_itertools_peek_many.py",
+        "sha256": "6e5009cf962f8e09f1cb6676bba6517025069ed81310eadd4171c0ec6dce1eb2",
+        "bytes": 8441
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_p_filter_partition.mjs",
+        "sha256": "9572c405c30d1fafcedc6f99e6d829afc3dab536c501b7742b51b34ac0e8e05b",
+        "bytes": 10018
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_p_limit_queued_abort.mjs",
+        "sha256": "cbb38ed58be02a3384131feb4ab64e795017e5cefee7d49c4e2b5f038da2e5d6",
+        "bytes": 14059
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_p_map_iterable_abort.mjs",
+        "sha256": "00d1e8604b9250e8cf672146d6da9b07a43100d05c0ecef58e6ff1ae5e901f3d",
+        "bytes": 13729
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_p_queue_clear_and_reject.mjs",
+        "sha256": "ee5f58bf6ef3a5489ac930a7a8d55a2885488859f2608c537ba5062137720cd1",
+        "bytes": 12135
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_p_retry_attempt_timeout.mjs",
+        "sha256": "5424d84163046a4b37428e9ab1bc782bbf6e5bd8158b488ed312308c3c50d28b",
+        "bytes": 10217
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_quick_lru_prune.mjs",
+        "sha256": "a82c9b48b4b7d97c2867b47273a99e91efc0e12205be66dc3ca65ee14ca7f2fd",
+        "bytes": 5893
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_roomsync_reliability.mjs",
+        "sha256": "7ec11d846d8a152d9bf1438f5c49df1a15bee0bdcefda05e1539f569c4129304",
+        "bytes": 3738
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_roomsync_reliability_oracle.mjs",
+        "sha256": "766a1907cfd42024a94e1797fedcfc9053d47a754836163a31fc21c0b04664fe",
+        "bytes": 3867
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_roomsync_service.mjs",
+        "sha256": "eadcb1ff8914461718d76890978ba184202e9abd469f488e53e7fd88962ac1a7",
+        "bytes": 52129
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_tabulate_overflow.py",
+        "sha256": "a8ee0ea15c0eac589dc54f87b02e031e161971e11039285e6890c5473b9c9ac2",
+        "bytes": 11674
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_tar_stream_extraction_limits.mjs",
+        "sha256": "ddb0bae02710dda0d9dcce025b7832018b21cf9ce6427e6c71b9f58b4c7acf99",
+        "bytes": 12101
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_workspace_vault.mjs",
+        "sha256": "9eede0c897e017dc8ce269aebae5e8369cd21a856bd305cf6efb3a1fca691478",
+        "bytes": 29305
+      },
+      {
+        "path": "scripts/agent/long-tasks/test_yocto_queue_bounded_drain.mjs",
+        "sha256": "12869bb60a73dbb2dc7d3913ef6105eb0e1398bccef65dc6ee26b75c0551d45c",
+        "bytes": 5678
+      },
+      {
+        "path": "scripts/agent/long-tasks/type-consumer.mjs",
+        "sha256": "91e8cfbe7846d2f2f534a6c5992580e7858102f7379678380959a0b05c46788b",
+        "bytes": 976
+      },
+      {
+        "path": "scripts/agent/long-tasks/workspace-vault-task.json",
+        "sha256": "16d3d0e4c1127d056b1e700e653c9b4d4c5201be0732719a5292b0cdb4b79d79",
+        "bytes": 13165
+      },
+      {
+        "path": "scripts/agent/long-tasks/yocto-queue-bounded-drain-task.json",
+        "sha256": "873df18c1e7c43ceb46c9d82e7d3a6735b3ca18da4a4ed663b5ca258e33abfd9",
+        "bytes": 3309
+      },
+      {
+        "path": "scripts/agent/native-desktop/client.mjs",
+        "sha256": "06ea2274d59964e432f058bcc145b0aa71017507404cb97feec5441e48d2b518",
+        "bytes": 9780
+      },
+      {
+        "path": "scripts/agent/native-desktop/codex.mjs",
+        "sha256": "6ea94d2bf65630929afb55cebf4341d033c0bf96695a10aee370facdffd2b9b1",
+        "bytes": 6170
+      },
+      {
+        "path": "scripts/agent/native-desktop/codex.test.mjs",
+        "sha256": "b32f4ebd0d66b66df440da6ca1b29da8b40258c25fe6094b240cfcacea3204ee",
+        "bytes": 3047
+      },
+      {
+        "path": "scripts/agent/native-desktop/debugger.mjs",
+        "sha256": "f0fca7e563405065ff9f02598313a5ac6d35cbc4a78f30242fcd1b0eff0a4ada",
+        "bytes": 5905
+      },
+      {
+        "path": "scripts/agent/native-desktop/debugger.test.mjs",
+        "sha256": "3723ff60d26909cfe856f0709eb1f485c41c445289adc5e6c399e8baa057cc07",
+        "bytes": 7737
+      },
+      {
+        "path": "scripts/agent/native-desktop/owned-processes.mjs",
+        "sha256": "4b308a9c256f3919741a8258f29c8c97af53604af25ae7a17fde8e9fc8bb7d0d",
+        "bytes": 4917
+      },
+      {
+        "path": "scripts/agent/native-desktop/owned-processes.test.mjs",
+        "sha256": "343835f464139a06160c54846deb2e445e143f413e054099fd5b1268c0b4ddda",
+        "bytes": 4982
+      },
+      {
+        "path": "scripts/ownership/governed-modules.mjs",
+        "sha256": "cd20ec422ce7f65760f26df26766600e9283feee14e5b3004de758feb419cde0",
+        "bytes": 36183
+      },
+      {
+        "path": "scripts/script/act-catalog.mjs",
+        "sha256": "d81bb41f56c83f03399f8899b13d538fcff9b83cea12418ec9c4b5f5c07e09e6",
+        "bytes": 6707
+      },
+      {
+        "path": "scripts/script/generate-declarations.mjs",
+        "sha256": "71161269a7d2a462e31eb1666dd04c2f0f9e46e709f4af6d8c8a6832c335b89c",
+        "bytes": 42146
+      },
+      {
+        "path": "scripts/script/surfaces.mjs",
+        "sha256": "7e77e604999ae538963daf648edc5a3999d2a034be137439887352e22998be1c",
+        "bytes": 12412
+      }
+    ],
+    "VelarOS-Desktop": [
+      {
+        "path": "docs/architecture.md",
+        "sha256": "04402d792e8cb2596c8cffdf3a4c3802f5c617d4b35c5456e6b80fdb791364e1",
+        "bytes": 21100
+      },
+      {
+        "path": "docs/development.md",
+        "sha256": "6dc0a62a925cef8330b59b5b9d6e80231a48eb481da4d16f06b925bbd09c7f43",
+        "bytes": 10327
+      },
+      {
+        "path": "packages/ipc/src/desktopConfigContracts.ts",
+        "sha256": "7dd6a3163647eb8298281749e5d80c4fc54f3d6ae909f99ecde2d723e9e4de6e",
+        "bytes": 3386
+      },
+      {
+        "path": "src/main/application/runtime/ConversationConfiguration.ts",
+        "sha256": "e21f7368a43bafe459406639009a73a4629a2edd2d8ac354a1af272914607b1f",
+        "bytes": 4205
+      },
+      {
+        "path": "src/main/application/runtime/ConversationModelDriver.ts",
+        "sha256": "07f831ef2e97655d32b115a4dd0380a21d22dffdff67db47494684a8b14ba863",
+        "bytes": 1832
+      },
+      {
+        "path": "src/main/application/runtime/ConversationRuntime.ts",
+        "sha256": "78edbe0dfe383bbf7e3d65c9666f6258d8323a02e068696d10d1ceead96e4f6e",
+        "bytes": 46193
+      },
+      {
+        "path": "src/main/application/runtime/WorkspaceSession.ts",
+        "sha256": "5ad3ba0f6365205e3e994ab50217bfb0575e37e821b61b47a8c2258eb5745adc",
+        "bytes": 18763
+      },
+      {
+        "path": "src/main/application/services/CloudAccountService.ts",
+        "sha256": "4b0a1b053c40309b1a660c0fe24a8eadd173dc0ed55488b9813a959270953a63",
+        "bytes": 40900
+      },
+      {
+        "path": "src/main/application/state/SharedCloudAccountStore.ts",
+        "sha256": "5d5d95aeebe78c2c4631a906e2e1e7327061a618fa931c8a7d020b4df77db099",
+        "bytes": 11130
+      },
+      {
+        "path": "src/main/domain/rules/ConfigNormalizeConfig.ts",
+        "sha256": "91325bebf1af48158d4ccd45bcb8412df9602d31b2cc4692ed131c2dd55c9996",
+        "bytes": 6148
+      },
+      {
+        "path": "src/main/domain/rules/ConfigSchema.ts",
+        "sha256": "160c2f454538b09a261139ceb8142a1aff486a009eb0d57e046e1d495994d14a",
+        "bytes": 4614
+      },
+      {
+        "path": "src/main/domain/rules/ConversationRules.ts",
+        "sha256": "e95a1ac071a0bc59522feffd25588e38530db327e6bc191d8f13fc7dbf5da00f",
+        "bytes": 11746
+      },
+      {
+        "path": "src/main/domain/types/ConversationTypes.ts",
+        "sha256": "9bd0b81493a05dc0cbf42deab8caf94857386590b50bf24d939c4c1382c08dd5",
+        "bytes": 7973
+      },
+      {
+        "path": "src/main/infrastructure/storage/WorkspaceCompletionArtifacts.ts",
+        "sha256": "ceed7f3948f699ec268c0465df0c150da62384b1a366e9a7926ed9339030477d",
+        "bytes": 16098
+      },
+      {
+        "path": "src/renderer/src/components/settings/sections/PreferencesSettingsSection.tsx",
+        "sha256": "7670c395d8ac2c783605527372a6bca7ccb70fd6284ee0fb1267034e61c5acb4",
+        "bytes": 4618
+      },
+      {
+        "path": "src/renderer/src/hooks/settings/usePreferencesSettings.ts",
+        "sha256": "7b477ab5d2b256edffa62c70af9509ddcdc734990d61f907c26e961ba7ed5b71",
+        "bytes": 7176
+      },
+      {
+        "path": "src/renderer/src/i18n/messages/en-US.ts",
+        "sha256": "6e43c5295a3b9aec914ccf1916b552c74090bacc0a2ca817412f9182dcb5f446",
+        "bytes": 54587
+      },
+      {
+        "path": "src/renderer/src/i18n/messages/zh-CN.ts",
+        "sha256": "926bcc19e6f46989735fa6308faf93ce44b075856b615d67a6c031d769a60d7a",
+        "bytes": 52591
+      },
+      {
+        "path": "src/shared/constants/config.ts",
+        "sha256": "ae2ed5ccf4f1d39dcef4f268c36474a99c471b1917d295a107d40756a8e3ec64",
+        "bytes": 2348
+      },
+      {
+        "path": "tests/scripts/conversation/fixtures/restart-main.mjs",
+        "sha256": "90a7c3f691463cc19ed075e5637a26e7e0aad65a397b8e64ef90c7f39c14784f",
+        "bytes": 8280
+      },
+      {
+        "path": "tests/scripts/conversation/runtime.test.mjs",
+        "sha256": "2bb94268d1b64745499ce36a45c71fe8b14f813e6c024e2bcbca7b5857e6843f",
+        "bytes": 128367
+      },
+      {
+        "path": "tests/src/main/account/CloudAccountService.test.ts",
+        "sha256": "c93d65a3e7af82e63b0e195826e15e7bae04193e6489ec9ba47423c971f69c42",
+        "bytes": 49497
+      },
+      {
+        "path": "tests/src/main/application/runtime/ConversationModelDriver.test.ts",
+        "sha256": "f75f263623eaccfccd59d6433766eed0a3d0eb6017d3a4d03c3a969eb593fc2b",
+        "bytes": 8074
+      },
+      {
+        "path": "tests/src/main/bootstrap/fixtures/mainServicesShutdown.mjs",
+        "sha256": "3b704fbdb3c0cc02dc791c29c4f60f0ee660a727409734630d11a82b21ce2d58",
+        "bytes": 13612
+      },
+      {
+        "path": "tests/src/main/config/ConfigService.test.ts",
+        "sha256": "1327b92f4b7241ae591cadd669aa03e9fbd9810260e59e1b4b118232d8a562f2",
+        "bytes": 8776
+      },
+      {
+        "path": "tests/src/main/infrastructure/storage/WorkspaceCompletionArtifacts.test.ts",
+        "sha256": "a4ba6ab98e6da084036559fe970d19ee4224821a9a936524d9ff3b0ee3da48fc",
+        "bytes": 16153
+      },
+      {
+        "path": "tests/src/main/infrastructure/storage/WorkspaceCompletionValidation.test.ts",
+        "sha256": "edbe4c65231460049a706a88244be7fe24293ff37b5eef411e0e147878913e27",
+        "bytes": 3596
+      },
+      {
+        "path": "tests/src/main/storage/SharedCloudAccountStore.test.ts",
+        "sha256": "2e03bc34ee4788156ab69f381dc2b871117ad3a8b383c6d5063c6c7d2e0bb617",
+        "bytes": 7390
+      }
+    ]
+  },
+  "commitBases": {
+    "VelarOS-Platform": {
+      "head": "b876dcf7dab83d465197f516db51c1b6f5c5912f",
+      "originalHead": "95f5513a3da70a4a44e13a59380431793c30d96b",
+      "remoteTracking": "b876dcf7dab83d465197f516db51c1b6f5c5912f",
+      "concurrentCommittedFiles": [
+        "docs/engineering/handoff-state-20261015.md",
+        "docs/engineering/maintainer-handoff.md",
+        "docs/engineering/scriptact-evaluation-lessons.md",
+        "docs/readme.md"
+      ],
+      "scopeOverlap": [],
+      "at": "2026-10-15T06:27:15.468667+00:00"
+    },
+    "VelarOS-Desktop": {
+      "head": "2022ce74b21f7d7a002f5ee671fe5b02e355ac22",
+      "originalHead": "2022ce74b21f7d7a002f5ee671fe5b02e355ac22",
+      "remoteTracking": "2022ce74b21f7d7a002f5ee671fe5b02e355ac22",
+      "concurrentCommittedFiles": [],
+      "scopeOverlap": [],
+      "at": "2026-10-15T06:27:15.484894+00:00"
+    }
+  },
+  "environment": "archive:round-delivery-20261015/source-validation-environment.json",
+  "fixtureEnvironment": "archive:round-delivery-20261015/harness-fixture-environment.json",
+  "pythonCoverage": {
+    "testsRun": 21,
+    "skippedArchiveSubcases": 3,
+    "reason": "Historical finalized canary archives unavailable; existing skip conditions unchanged."
+  },
+  "postSuiteChanges": [
+    "The Desktop long-objective string was rewritten as an equivalent template literal to satisfy prefer-template; the full production build/check passed afterward.",
+    "The Platform delivery documentation was updated after source validation; final formatting and public-readiness checks passed.",
+    "Concurrent main advancement consists only of four non-overlapping documentation files; originals preserved."
+  ],
+  "limits": [
+    "Source validation uses coordinated Platform main public package builds. Desktop fixed runtime release snapshot remains v0.6.59.",
+    "Isolated Electron restart integration passed; a full product-window or packaged-release verification is not included.",
+    "Frozen v72 is unchanged. Current main includes pre-delivery repairs and has no new paid-model task results.",
+    "Four-condition p-filter full delivery failed; no superiority or qualified 75-minute productive long-task completion is established."
+  ],
+  "paidModelRequestsForDeliveryChecks": 0
+}

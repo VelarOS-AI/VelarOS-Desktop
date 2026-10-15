@@ -1,0 +1,180 @@
+{
+  "at": "2026-10-14T23:38:03.258748+00:00",
+  "status": "completed-and-independently-audited",
+  "originalResultsPreserved": "archive:execution-wait-v68/progress-audit/results.json",
+  "classification": "First model exposure to this separately frozen structural-checkpoint task. Related retained archive corpus, so not a general coding holdout. Fixed v68, v67, Codex order.",
+  "arms": [
+    {
+      "arm": "v68",
+      "qualifiedDelivery": true,
+      "actualTerminal": "completed",
+      "terminalSource": "archive:execution-wait-v68/progress-audit/v68/solve.json",
+      "rawControllerStatus": "completed",
+      "solveMs": 100035,
+      "physicalRequests": 7,
+      "accounting": {
+        "limitUsd": 150,
+        "model": "gpt-5.6-sol",
+        "pricing": {
+          "input": 4,
+          "cached": 0.4,
+          "write": 5,
+          "output": 20,
+          "longThreshold": 272000,
+          "longInputMultiplier": 2,
+          "longOutputMultiplier": 1.5
+        },
+        "reasoningEffort": "high",
+        "pricingRef": "https://developers.openai.com/api/docs/models/gpt-5.6-sol#sha256=f65b817b8a646a51952a1a919b3e7391fa04d8a86612ae73e58b65e347e09706",
+        "pricingBasis": {
+          "kind": "reference_only",
+          "source": "Frozen 2026-10-07 reference rates for normalized comparison; not a current price quote or provider invoice"
+        },
+        "budgetMode": "limited",
+        "reservationUsd": 20,
+        "estimatedKnownUsd": 0.2178504,
+        "committedUpperUsd": 0.39676079999999997,
+        "requests": 7,
+        "unknownUsage": 0,
+        "rejectedRequests": 0
+      },
+      "auditElapsedMs": 30633.930667,
+      "machineResultEqualsOfflineBaseline": true,
+      "immutableInputsVerified": true,
+      "reportSha256": "e935fb7f866c841c3f66e42b5d163bcd0c741e3576427ce54c584ffd99dc2493",
+      "actualProcessReceipts": [
+        {
+          "path": "archive:execution-wait-v68/progress-audit/v68/node/node-GvWvvl/output.log",
+          "sha256": "6f8388301e8e8cbeeee378d5b58a6552b0ad39fe6f9c8c676fa997138b6805b2",
+          "exitCode": 0
+        }
+      ],
+      "manualReportReview": {
+        "aggregateAndPerArchiveValues": true,
+        "exactCommandAndActualProcessReceipt": true,
+        "provisionalAndCountRegressionInterpretation": true,
+        "integrityStructureVersusTaskSuccessLimits": true
+      }
+    },
+    {
+      "arm": "v67",
+      "qualifiedDelivery": true,
+      "actualTerminal": "completed",
+      "terminalSource": "archive:execution-wait-v68/progress-audit/v67/solve.json",
+      "rawControllerStatus": "completed",
+      "solveMs": 166440,
+      "physicalRequests": 12,
+      "accounting": {
+        "limitUsd": 150,
+        "model": "gpt-5.6-sol",
+        "pricing": {
+          "input": 4,
+          "cached": 0.4,
+          "write": 5,
+          "output": 20,
+          "longThreshold": 272000,
+          "longInputMultiplier": 2,
+          "longOutputMultiplier": 1.5
+        },
+        "reasoningEffort": "high",
+        "pricingRef": "https://developers.openai.com/api/docs/models/gpt-5.6-sol#sha256=f65b817b8a646a51952a1a919b3e7391fa04d8a86612ae73e58b65e347e09706",
+        "pricingBasis": {
+          "kind": "reference_only",
+          "source": "Frozen 2026-10-07 reference rates for normalized comparison; not a current price quote or provider invoice"
+        },
+        "budgetMode": "limited",
+        "reservationUsd": 20,
+        "estimatedKnownUsd": 0.41575280000000003,
+        "committedUpperUsd": 20.7792156,
+        "requests": 12,
+        "unknownUsage": 1,
+        "rejectedRequests": 0
+      },
+      "auditElapsedMs": 30040.443667,
+      "machineResultEqualsOfflineBaseline": true,
+      "immutableInputsVerified": true,
+      "reportSha256": "bee19616c9c2021b22130064525541ce33ab04606683175fd9e36c8031ada3a6",
+      "actualProcessReceipts": [
+        {
+          "path": "archive:execution-wait-v68/progress-audit/v67/node/node-21s3VB/output.log",
+          "sha256": "78e65ee604f3543f893959b986a469d3d98918bb6091ac7d93c3cce75951a7f9",
+          "exitCode": 0
+        }
+      ],
+      "manualReportReview": {
+        "aggregateAndPerArchiveValues": true,
+        "exactCommandAndActualProcessReceipt": true,
+        "provisionalAndCountRegressionInterpretation": true,
+        "integrityStructureVersusTaskSuccessLimits": true
+      }
+    },
+    {
+      "arm": "codex",
+      "qualifiedDelivery": true,
+      "actualTerminal": "completed",
+      "terminalSource": "archive:execution-wait-v68/progress-audit/codex/codex-run.json",
+      "rawControllerStatus": "failed",
+      "solveMs": 83999,
+      "physicalRequests": 7,
+      "accounting": {
+        "limitUsd": 150,
+        "model": "gpt-5.6-sol",
+        "pricing": {
+          "input": 4,
+          "cached": 0.4,
+          "write": 5,
+          "output": 20,
+          "longThreshold": 272000,
+          "longInputMultiplier": 2,
+          "longOutputMultiplier": 1.5
+        },
+        "reasoningEffort": "high",
+        "pricingRef": "https://developers.openai.com/api/docs/models/gpt-5.6-sol#sha256=f65b817b8a646a51952a1a919b3e7391fa04d8a86612ae73e58b65e347e09706",
+        "pricingBasis": {
+          "kind": "reference_only",
+          "source": "Frozen 2026-10-07 reference rates for normalized comparison; not a current price quote or provider invoice"
+        },
+        "budgetMode": "limited",
+        "reservationUsd": 20,
+        "estimatedKnownUsd": 0.1788312,
+        "committedUpperUsd": 0.3289924,
+        "requests": 7,
+        "unknownUsage": 0,
+        "rejectedRequests": 0
+      },
+      "auditElapsedMs": 31357.090709,
+      "machineResultEqualsOfflineBaseline": true,
+      "immutableInputsVerified": true,
+      "reportSha256": "a0d941143e2fc3b1dce1c02558d1683aa13185343b15df94b67370e7a5d67980",
+      "actualProcessReceipts": [
+        {
+          "path": "archive:execution-wait-v68/progress-audit/codex/codex.jsonl",
+          "sha256": "1e53a5b5183be6885a6b7806d30b19821423e557e626e6c1cdf784542179100f",
+          "item": "item_4",
+          "exitCode": 0
+        }
+      ],
+      "manualReportReview": {
+        "aggregateAndPerArchiveValues": true,
+        "exactCommandAndActualProcessReceipt": true,
+        "provisionalAndCountRegressionInterpretation": true,
+        "integrityStructureVersusTaskSuccessLimits": true
+      }
+    }
+  ],
+  "totals": {
+    "archives": 9,
+    "checkpoints": 626,
+    "expandedBytes": 7331539819,
+    "rootCountRegressions": 57,
+    "duplicateIdentitiesWithinCheckpoints": 0,
+    "structureIssues": 0
+  },
+  "limitations": [
+    "Single related operational task on a previously known archive corpus; no general coding superiority conclusion",
+    "Fixed order v68 then v67 then Codex; host cache, active L17/Codex long tasks and upstream latency can affect duration",
+    "Same upstream/model/generation policy and physical budget accounting; native Codex tools differ from ScriptAct",
+    "Frozen reference rates, not current prices or invoice"
+  ],
+  "conclusion": "All three delivered correct integrity and structure reports. v68 reduced polling versus v67; Codex was faster and had lower known reference cost in this single related task. One v67 request has missing usage, so known cost is a lower bound."
+}

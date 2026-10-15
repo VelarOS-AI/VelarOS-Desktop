@@ -1,0 +1,119 @@
+{
+  "at": "2026-10-15T02:23:45.014445+00:00",
+  "attempt": "roomsync-isolated-paired-v69-02",
+  "actor": "scriptact",
+  "candidate": "candidate-v68",
+  "phaseBasis": "Physical request start timestamps relative to first/last complete segment in the final selected campaign; not a causal decomposition of time or cost. Earlier failed work is retained in the first phase.",
+  "selectedCampaignEndpoints": [
+    {
+      "segment": "20261015002820427-86716-9bb44fc7",
+      "start": "2026-10-15T00:28:20.427Z",
+      "end": "2026-10-15T00:33:23.009Z"
+    },
+    {
+      "segment": "20261015014409038-8862-11d51f60",
+      "start": "2026-10-15T01:44:09.044Z",
+      "end": "2026-10-15T01:49:48.655Z"
+    }
+  ],
+  "selectedCampaignWallMs": 4888228.0,
+  "reportProductiveMs": 4725646,
+  "modelSolveMs": 7685478,
+  "all": {
+    "requests": 176,
+    "missingUsage": 5,
+    "knownReferenceUsd": 26.6541624,
+    "conservativeReferenceReservationUsd": 152.6454848,
+    "inputTokens": 11314175,
+    "cachedInputTokens": 5535616,
+    "outputTokens": 66284,
+    "reasoningTokens": 13036,
+    "reportedCacheFraction": 0.48926377751802497
+  },
+  "phases": {
+    "before_selected_campaign": {
+      "requests": 129,
+      "missingUsage": 4,
+      "knownReferenceUsd": 12.8830728,
+      "conservativeReferenceReservationUsd": 105.2403556,
+      "inputTokens": 7464958,
+      "cachedInputTokens": 5007872,
+      "outputTokens": 52579,
+      "reasoningTokens": 9912,
+      "reportedCacheFraction": 0.6708506598429623
+    },
+    "during_selected_campaign": {
+      "requests": 35,
+      "missingUsage": 0,
+      "knownReferenceUsd": 10.729268,
+      "conservativeReferenceReservationUsd": 21.404076,
+      "inputTokens": 2939631,
+      "cachedInputTokens": 316160,
+      "outputTokens": 5446,
+      "reasoningTokens": 1155,
+      "reportedCacheFraction": 0.10755091370311444
+    },
+    "after_selected_campaign": {
+      "requests": 12,
+      "missingUsage": 1,
+      "knownReferenceUsd": 3.0418216,
+      "conservativeReferenceReservationUsd": 26.0010532,
+      "inputTokens": 909586,
+      "cachedInputTokens": 211584,
+      "outputTokens": 8259,
+      "reasoningTokens": 1969,
+      "reportedCacheFraction": 0.23261571748026025
+    }
+  },
+  "limitations": [
+    "Known token and cache totals exclude five requests without usage. Costs use frozen reference rates, not invoices.",
+    "Request groups are timestamp windows. A request can straddle a boundary; concurrent branch durations cannot be summed as wall time.",
+    "The selected campaign failed the frozen gap criterion. Same-host offline work overlapped part of the ScriptAct attempt.",
+    "This is not a measured v71 improvement or a completed paired comparison."
+  ],
+  "cacheKeyGroups": [
+    {
+      "cacheKeyHash": "6f69755113ee6b0922d39c7a8f12bd075587fa5778518c1ea7dac618e5432830",
+      "allRequests": 115,
+      "duringSelectedCampaign": 35,
+      "knownInputTokensDuring": 2939631,
+      "knownCachedTokensDuring": 316160
+    },
+    {
+      "cacheKeyHash": "ae8861af85406a1f1164d348cc6ca30d648ac766888332ac3f31401cce7fffec",
+      "allRequests": 19,
+      "duringSelectedCampaign": 0,
+      "knownInputTokensDuring": 0,
+      "knownCachedTokensDuring": 0
+    },
+    {
+      "cacheKeyHash": "f3975facdb1e68846485684cbec18857dc69444408974f71ef1e5a6e77de9bbc",
+      "allRequests": 18,
+      "duringSelectedCampaign": 0,
+      "knownInputTokensDuring": 0,
+      "knownCachedTokensDuring": 0
+    },
+    {
+      "cacheKeyHash": "4f6e10f252ccfaaeb3f34a3d8f19369d75f42fc380ba465815c3697f93fc4b3a",
+      "allRequests": 16,
+      "duringSelectedCampaign": 0,
+      "knownInputTokensDuring": 0,
+      "knownCachedTokensDuring": 0
+    },
+    {
+      "cacheKeyHash": "7155e3ec879a3e780b8fd9f4913952332a3482af25fcbcb55694fe8807cc1d68",
+      "allRequests": 7,
+      "duringSelectedCampaign": 0,
+      "knownInputTokensDuring": 0,
+      "knownCachedTokensDuring": 0
+    },
+    {
+      "cacheKeyHash": "1d559af0e3c6253d81913ae38fe6722a5f21579df1a148e731789391f503a093",
+      "allRequests": 1,
+      "duringSelectedCampaign": 0,
+      "knownInputTokensDuring": 0,
+      "knownCachedTokensDuring": 0
+    }
+  ],
+  "cacheKeyInterpretation": "Different cache keys reflect frozen model-session routing. Largest group has the main-request count; group names are not used to infer the purpose of other requests."
+}

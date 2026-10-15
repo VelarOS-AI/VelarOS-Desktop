@@ -1,0 +1,53 @@
+{
+  "status": "passed",
+  "runs": [
+    {
+      "fault": "partial-response",
+      "before": {
+        "pid": 52790,
+        "rendererPid": 52794,
+        "businessCalls": 1,
+        "originalRetained": true,
+        "uiStatus": "running",
+        "isStreaming": true
+      },
+      "complete": {
+        "pid": 52804,
+        "rendererPid": 52809,
+        "businessCalls": 2,
+        "originalRetained": true,
+        "uiStatus": "completed",
+        "isStreaming": false
+      },
+      "restoredStatus": "failed",
+      "finalStatus": "completed",
+      "verified": true,
+      "effectPreserved": true
+    },
+    {
+      "fault": "committed",
+      "before": {
+        "pid": 52818,
+        "rendererPid": 52822,
+        "businessCalls": 2,
+        "originalRetained": true,
+        "uiStatus": "running",
+        "isStreaming": true,
+        "effectInode": 259902954
+      },
+      "complete": {
+        "pid": 52831,
+        "rendererPid": 52835,
+        "businessCalls": 2,
+        "originalRetained": true,
+        "uiStatus": "completed",
+        "isStreaming": false
+      },
+      "restoredStatus": "failed",
+      "finalStatus": "completed",
+      "verified": true,
+      "effectPreserved": true
+    }
+  ],
+  "scope": "Real Electron main and renderer processes with production ConversationRuntime, WorkspaceSession, ChatStreamBridge, StreamRecoveryStore and renderer reducers; deterministic model and isolated fixture composition; no account bootstrap or full product window."
+}

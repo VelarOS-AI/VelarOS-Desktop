@@ -1,0 +1,24 @@
+{
+  "at": "2026-10-15T06:24:03.103152+00:00",
+  "receipt": "archive:round-delivery-20261015/desktop-restart-green-r2.json",
+  "result": "temporary:vlr-rs-delivery-bq7rv1t8/result.json",
+  "resultSha256": "24359082ca790d0b475fe02b11f01e96bedc1b8689b07133f77e8cc2ecef110d",
+  "status": "passed",
+  "scenarios": [
+    {
+      "fault": "partial-response",
+      "mainPidChanged": true,
+      "rendererPidChanged": true,
+      "verified": true,
+      "effectPreserved": true
+    },
+    {
+      "fault": "committed",
+      "mainPidChanged": true,
+      "rendererPidChanged": true,
+      "verified": true,
+      "effectPreserved": true
+    }
+  ],
+  "scope": "Real Electron main and renderer processes with production ConversationRuntime, WorkspaceSession, ChatStreamBridge, StreamRecoveryStore and renderer reducers; deterministic model and isolated fixture composition; no account bootstrap or full product window."
+}

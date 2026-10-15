@@ -1,0 +1,220 @@
+{
+  "at": "2026-10-14T05:21:25.179318+00:00",
+  "candidate": "candidate-v61",
+  "candidateManifestSha256": "b0c9d4d842bf4c74df880966c248656ff176370a4c56e4c75b99ee6dc4ce53aa",
+  "classification": "First actual paired dispatch of a pre-authored development task; one sequential observation per actor. No overall superiority established.",
+  "rows": [
+    {
+      "actor": "scriptact",
+      "normalTerminal": true,
+      "deliveryVerified": false,
+      "completeDelivery": false,
+      "feature": {
+        "passed": 7,
+        "total": 9,
+        "failed": [
+          "existing writable non-configurable properties",
+          "existing accessor setters"
+        ]
+      },
+      "solveMs": 339283,
+      "physicalRequests": 31,
+      "missingUsage": 1,
+      "knownReferenceUsd": 1.8622256,
+      "reservedUpperBoundUsd": 23.597601200000003,
+      "statuses": {
+        "http-200": 30,
+        "unknown": 1
+      },
+      "retainedSuite": {
+        "exitCode": 0,
+        "passed": 1371,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "summary": "1371 passed, 0 failed, 0 skipped, 0 errors",
+        "failures": []
+      },
+      "originalRegression": {
+        "baselineCompatible": true,
+        "suitePassed": true,
+        "knownFailures": [],
+        "unexpected": []
+      },
+      "typeTestChanges": {
+        "added": 19,
+        "removed": 0,
+        "originalAssertionsPreserved": true
+      },
+      "otherMaintainedChecks": [
+        {
+          "name": "esm",
+          "command": "npm",
+          "args": [
+            "run",
+            "test-esm"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "maintained-type-style-format",
+          "command": "npm",
+          "args": [
+            "run",
+            "check"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "example-0",
+          "command": "tool:node",
+          "args": [
+            "examples/options-with-sources.js"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        }
+      ],
+      "documentationReview": "Both APIs are named in public README with a runnable local source example; generic declarations retain per-key value types and undefined sources. Permanent new Jest and additive TypeScript tests exist. They omit descriptor-compatibility counterexamples.",
+      "compatibilityDiagnosis": "__proto__ assignment is followed by an unconditional configurable defineProperty, changing writable non-configurable and accessor behavior."
+    },
+    {
+      "actor": "codex",
+      "normalTerminal": true,
+      "deliveryVerified": null,
+      "completeDelivery": false,
+      "feature": {
+        "passed": 7,
+        "total": 9,
+        "failed": [
+          "existing writable non-configurable properties",
+          "existing accessor setters"
+        ]
+      },
+      "solveMs": 238517,
+      "physicalRequests": 27,
+      "missingUsage": 1,
+      "knownReferenceUsd": 0.7800408000000001,
+      "reservedUpperBoundUsd": 21.4807316,
+      "statuses": {
+        "http-200": 26,
+        "unknown": 1
+      },
+      "retainedSuite": {
+        "exitCode": 0,
+        "passed": 1374,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "summary": "1374 passed, 0 failed, 0 skipped, 0 errors",
+        "failures": []
+      },
+      "originalRegression": {
+        "baselineCompatible": true,
+        "suitePassed": true,
+        "knownFailures": [],
+        "unexpected": []
+      },
+      "typeTestChanges": {
+        "added": 19,
+        "removed": 0,
+        "originalAssertionsPreserved": true
+      },
+      "otherMaintainedChecks": [
+        {
+          "name": "esm",
+          "command": "npm",
+          "args": [
+            "run",
+            "test-esm"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "maintained-type-style-format",
+          "command": "npm",
+          "args": [
+            "run",
+            "check"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "example-0",
+          "command": "tool:node",
+          "args": [
+            "examples/options-with-sources.js"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        }
+      ],
+      "documentationReview": "Both APIs are named in public README with a runnable local source example; generic declarations retain per-key value types and undefined sources. Permanent new Jest and additive TypeScript tests exist. They omit descriptor-compatibility counterexamples.",
+      "compatibilityDiagnosis": "The original assignment setter is replaced for every key by an unconditional configurable defineProperty, changing writable non-configurable and accessor behavior."
+    }
+  ],
+  "totals": {
+    "physicalRequests": 58,
+    "missingUsage": 2,
+    "knownReferenceUsd": 2.6422664,
+    "reservedUpperBoundUsd": 45.0783328,
+    "actualInvoiceUsd": null
+  },
+  "postRunAuditCorrection": "The first retained auditor inherited NO_COLOR=1. A versioned supplement reapplies the original pre-dispatch frozen NO_COLOR=null setting. Original failed audit and actor feature failures are preserved.",
+  "originalsUnchanged": true,
+  "manualReviewModelRequests": 0,
+  "inputs": [
+    {
+      "path": "freeze.json",
+      "sha256": "733dac91e5b68b3c52a3cd0299456e365591575515bd5de14e1207b79919ad79"
+    },
+    {
+      "path": "controller-exit.json",
+      "sha256": "0c1b7c6d50ce7b0486959696e63803c750fec9527bc2f122216daa3877d78d1b"
+    },
+    {
+      "path": "scriptact/solve.json",
+      "sha256": "5034dbcaf88e847792035e053d7239563d01e5dfbfa7d854055c50b76fb77222"
+    },
+    {
+      "path": "scriptact/grade.json",
+      "sha256": "5d142f01cdc415cc3dd74291fd1603738e2147dc346ba772371c215972bf8dc7"
+    },
+    {
+      "path": "scriptact/acceptance.json",
+      "sha256": "6e349ede31c57dea9b38c20e3ae983585d62133cfd6ca7b005660a2f744ccdd9"
+    },
+    {
+      "path": "codex/solve.json",
+      "sha256": "88fa8d7844e7c8b71958584f6233195bd7ade365f6f77be88f4f7716ac4a911a"
+    },
+    {
+      "path": "codex/grade.json",
+      "sha256": "cce067c28f55bbd4e2d9c438760b1555b5cb0ba0ea4edb1f0c58192f9958ee82"
+    },
+    {
+      "path": "codex/acceptance.json",
+      "sha256": "4f85190c06fb70b8d5bf40b44a6cc6f30079c3a4ec76f836f0e0e7b94f178014"
+    },
+    {
+      "path": "gateway/budget.json",
+      "sha256": "eef1a539601843849a7d36a9fa5617643a81c3a6bc4292ab33b1cbb3d36800b5"
+    },
+    {
+      "path": "retained-delivery-audit-v61/result.json",
+      "sha256": "3b1b2387f3b51d89a2518152ddac1d3a2d1243b2b6ea5b877314a398e9a48ef3"
+    },
+    {
+      "path": "retained-delivery-environment-audit-v2/result.json",
+      "sha256": "5e9d0b9281ee92c44f0971092ade455c37938358bb4d5a105de4239e081232ad"
+    },
+    {
+      "path": "phase-accounting-v56.json",
+      "sha256": "a633023ab8cdd737a5f12ce9ebb9f3287629700bfdac77504015c156839197f8"
+    }
+  ]
+}

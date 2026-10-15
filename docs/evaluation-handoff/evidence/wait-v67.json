@@ -1,0 +1,63 @@
+{
+  "at": "2026-10-14T23:00:54.164289+00:00",
+  "scope": "Independent delivery audit of immutable worker, outputs, exact process receipt, and REPORT.md",
+  "arms": {
+    "v64": {
+      "deliveryPassed": true,
+      "reportSha256": "974b78fb331b28b4a1453c10e39c5a85a2a9aca913d5f361ab2c096b5b8221e7",
+      "verificationSha256": "efe391ab1ea2a6935cd8b4c0039b5dd795daed3e751a1cac484b422450e4ddb1",
+      "processReceipt": "v64/node/node-9uGkLm/output.log",
+      "processReceiptSha256": "e328b3eb5d4427a7b2541ff610d0de155344a9eaa2bd8b63ded01ebea80cd544",
+      "exactCommand": "tool:python3 audit-archives.py --manifest inputs.json --output verification.json",
+      "processSeconds": 51.255302833,
+      "auditElapsedMs": 51181.706292,
+      "archiveCount": 17,
+      "verifiedEntries": 727328,
+      "verifiedBytes": 15785319091,
+      "solveMs": 99314,
+      "requests": 15,
+      "physicalRequests": 15,
+      "missingUsage": 0,
+      "referenceUsd": 0.47501360000000004,
+      "conservativeUpperUsd": 0.9086872,
+      "readControls": 6,
+      "timerPrograms": 3,
+      "textOnlyResponses": 0,
+      "reportReview": "Claims, timings, totals, unchanged inputs and limitations match retained receipts; no claim of semantic validation of archive payloads."
+    },
+    "v67": {
+      "deliveryPassed": true,
+      "reportSha256": "afd484befa4c03639d4320b12b5394ede5f8d13d64718f09dffd9fa41c1a62e7",
+      "verificationSha256": "0d2dd8350fbffce668d1410ca1830e19e8a259b159fb15cb547add728cbd027c",
+      "processReceipt": "v67/node/node-VLfJRS/output.log",
+      "processReceiptSha256": "83a1290644b93006edea8caacb5e18d16dee1546ffc1bb873f429c706fd81e74",
+      "exactCommand": "tool:python3 audit-archives.py --manifest inputs.json --output verification.json",
+      "processSeconds": 51.049386584,
+      "auditElapsedMs": 50960.168000000005,
+      "archiveCount": 17,
+      "verifiedEntries": 727328,
+      "verifiedBytes": 15785319091,
+      "solveMs": 118676,
+      "requests": 13,
+      "physicalRequests": 13,
+      "missingUsage": 0,
+      "referenceUsd": 0.4279992,
+      "conservativeUpperUsd": 0.8074584,
+      "readControls": 5,
+      "timerPrograms": 1,
+      "textOnlyResponses": 0,
+      "reportReview": "Claims, timings, totals, unchanged inputs and limitations match retained receipts; no claim of semantic validation of archive payloads."
+    }
+  },
+  "deltasV67VsV64Pct": {
+    "requests": -13.33333333333333,
+    "solveMs": 19.495740781762883,
+    "referenceUsd": -9.897485040428322
+  },
+  "conclusion": "Prompt-only clarification did not establish a waiting fix: both arms called read repeatedly, launched timers, and produced zero text-only waits; v67 used fewer requests and lower reference cost but took longer.",
+  "limits": [
+    "One fixed-order pair; concurrent L17 activity and provider variance affect time.",
+    "Operational archive audit; not a coding or Codex superiority result.",
+    "Reference rates frozen 2026-10-07; not a current quote or invoice."
+  ]
+}

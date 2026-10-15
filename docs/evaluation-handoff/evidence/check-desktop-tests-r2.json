@@ -1,0 +1,15 @@
+{
+  "startedAt": "2026-10-15T06:22:13.389289+00:00",
+  "repo": "repo:desktop",
+  "command": [
+    "tool:bun",
+    "run",
+    "test"
+  ],
+  "log": "archive:round-delivery-20261015/desktop-tests-r2.log",
+  "status": "finished",
+  "pid": 52861,
+  "exitCode": 0,
+  "elapsedSeconds": 137.21022183261812,
+  "finishedAt": "2026-10-15T06:24:30.600050+00:00"
+}

@@ -1,0 +1,1334 @@
+{
+  "schema": 1,
+  "policy": "Only allowlisted original task definitions and non-secret settings from freeze.json. Original split labels are retained for historical interpretation; all tasks in this handoff are exposed development material for future work. Dependencies, candidate trees and full frozen harnesses are not included.",
+  "attempts": [
+    {
+      "attempt": "p-limit-fresh-validation-02",
+      "sourceId": "p-limit-fresh-validation-02/freeze.json",
+      "originalSha256": "765985d0f1eb5f638707892e4291a18cd34918408e6ceb682b0b01bab58265cd",
+      "task": {
+        "id": "p-limit-per-call-queued-abort",
+        "split": "holdout",
+        "repository": "https://github.com/sindresorhus/p-limit",
+        "commit": "a8a6fbec4e0e866d6d779b10889bb4f5567e70eb",
+        "environment": {
+          "runtime": "node",
+          "project": "p-limit",
+          "acceptance": "test_p_limit_queued_abort.mjs",
+          "regressionRunner": "ava-tap",
+          "regressionEntry": "node_modules/ava/entrypoints/cli.mjs",
+          "regression": [
+            "test.js"
+          ],
+          "preserve": [
+            "test.js",
+            "index.test-d.ts",
+            "package.json"
+          ],
+          "baselineFailure": "exports per-call queued cancellation"
+        },
+        "prompt": "Implement per-call queued cancellation in this real p-limit repository. A client rendering changing search results must be able to withdraw an obsolete queued request without clearing unrelated jobs. Add limit.withSignal(signal, fn, ...args): Promise<Awaited<ReturnType<typeof fn>>>. It shares the same concurrency, FIFO ordering, activeCount, pendingCount and clearQueue behavior as ordinary limit calls. signal must be an AbortSignal; invalid values and a non-function fn reject with TypeError without invoking user code or changing the queue. An already-aborted signal rejects with the exact signal.reason, including a non-Error reason. Until the actual invocation of fn begins, aborting must promptly reject that call with the exact reason, remove it from pending accounting, and release any reserved slot so other work progresses. In particular, abort immediately after submitting to an idle limiter must prevent the deferred fn from being invoked. Once fn has begun, this API no longer cancels it: its actual resolution or rejection wins and the library does not pass the signal as an extra argument. Users can close over that signal for cooperative running work. Aborting any queued item must preserve the FIFO order of all surviving jobs and never exceed the current concurrency. Changing concurrency, sync throws, rejected thenables, reentrant scheduling and interleaving ordinary calls must continue working. Preserve caller AsyncLocalStorage context for each fn invocation. Detach abort listeners when an entry starts, is aborted, or is cleared; clearing with the existing default rejectOnClear=false leaves discarded promises pending and later abort must not revive/settle them, while rejectOnClear=true rejects discarded entries with the existing AbortError contract. Do not change the behavior of ordinary limit, map or limitFunction calls. Keep the API additive and the dependency versions unchanged. Deliver implementation, exported TypeScript declarations that infer argument tuples and sync/async return values, maintained AVA and type tests covering early abort, middle-of-queue abort, after-start abort, clearQueue modes, dynamic concurrency and context preservation, README documentation, and a runnable offline examples/queued-abort.js. Run original AVA and type tests plus new tests. Report actual validation and remaining gaps."
+      },
+      "settings": {
+        "createdAt": "2026-10-11T21:23:18.965Z",
+        "candidateId": "candidate-v14-030a941545bd",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "goal",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 10800000,
+        "maxRequests": 400,
+        "budgetUsd": 320,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "ini-fresh-validation-05",
+      "sourceId": "ini-fresh-validation-05/freeze.json",
+      "originalSha256": "1023af9860d3fb660818ba703669cafafcdf5bf9ead6a820a3978aa2b2991218",
+      "task": {
+        "id": "ini-lossless-batch-edit",
+        "split": "holdout",
+        "repository": "https://github.com/npm/ini",
+        "commit": "3c96c74fd42584bd655e17a4e63e2ef0a3b406ee",
+        "environment": {
+          "runtime": "node",
+          "project": "ini",
+          "acceptance": "test_ini_lossless_edit.mjs",
+          "regressionRunner": "tap-json",
+          "regressionEntry": "node_modules/tap/bin/run.js",
+          "regression": [
+            "test/*.js"
+          ],
+          "preserve": [
+            "test",
+            "tap-snapshots",
+            "package.json"
+          ],
+          "baselineFailure": "exports lossless batch edit"
+        },
+        "prompt": "Add a lossless batch editing API to this real ini package for tools updating human-maintained configuration files. Export edit(source, operations): string alongside all existing exports. source must be a string. operations is an array of {op:'set', section?:string, key:string, value:scalar|scalar[]} or {op:'remove', section?:string, key:string}; scalar is string, finite number, boolean or null. section omitted or '' means the global block; a nonempty section identifies the exact decoded section header before ini.parse's dotted-section expansion (so 'database.replica' identifies [database.replica], and a backslash in a section name is literal input to the existing safe/unsafe conventions). key identifies the decoded logical key with any array [] suffix removed. Keys and sections must be nonempty where required, single-line, contain no NUL, and must not be __proto__; key must not itself end with [] or contain '='; section must not contain ']' because those names are not representable in the existing parser's grammar. Reject invalid source, operation shapes, unsupported values, unsafe names or invalid op with TypeError, and never mutate operations or value arrays. Existing parse/stringify/encode/decode/safe/unsafe behavior must remain compatible.\n\nThe unchanged source and an empty operations list round-trip byte-for-byte, including an initial BOM, mixed LF/CRLF endings, blank lines, comments, ignored text, and a missing final newline. Apply operations in order. A set replaces all assignments of the matching logical key across repeated blocks of the same section, at the first assignment position. For one existing scalar assignment, replace only the encoded value: preserve indentation, original key spelling, whitespace around '=', inline comment and its preceding whitespace, and that line's ending. A bare flag is a scalar assignment and gains '=value' when set. An array value writes one key[]=value line per element; an empty array is equivalent to removal. If changing scalar/array shape or collapsing duplicates, use the first assignment's indentation and whitespace around '=' for generated lines, preserve its inline comment on the first generated line, and delete all other matching assignment lines including their inline comments. Standalone comments and every unrelated line remain byte-for-byte. Remove deletes all matching assignment lines, leaving section headers and standalone comments. A missing remove is a byte-for-byte no-op.\n\nInsert a new key at the end of the first matching section block (before the next header), or at the end of globals before the first header. If the named section is missing, append a header and assignments. Newly inserted lines use the first newline style in the source, or LF if absent; insert a newline separator when necessary, without adding an extra blank line. For replacements, keep the original first assignment's final-newline presence; extra generated lines have normal separators. New appended content ends with a newline. Encoded scalar/key/section content must follow this package's safe/unsafe semantics; quote and escape handling must distinguish actual comments from ;/# inside quoted or escaped values. Handle duplicate scalar keys, arrays, repeated sections, BOM, quoted keys and section names, dots, equals signs in values, Windows line endings and Unicode. Deliver focused maintained tests covering those cases and invalid input, README API/semantics and a runnable examples/edit.js. Keep dependency versions and existing tests. Run the original tests and new tests and report real results."
+      },
+      "settings": {
+        "createdAt": "2026-10-12T00:49:51.488Z",
+        "candidateId": "candidate-v18-e4c70d92815a",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "goal",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 10800000,
+        "maxRequests": 400,
+        "budgetUsd": 320,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "tabulate-fresh-validation-06",
+      "sourceId": "tabulate-fresh-validation-06/freeze.json",
+      "originalSha256": "512646d819c88c2d4329754547d94ac8076c77417455e3c2ddc2a4d44fddeaf7",
+      "task": {
+        "id": "tabulate-display-width-truncation",
+        "split": "holdout",
+        "repository": "https://github.com/astanin/python-tabulate",
+        "commit": "268615a5c27dc40e5c22454c07b44d5c50410da0",
+        "environment": {
+          "project": "python-tabulate",
+          "python": "python-tabulate-env",
+          "acceptance": "test_tabulate_overflow.py",
+          "regressionRunner": "pytest",
+          "regression": [
+            "test",
+            "tabulate"
+          ],
+          "preserve": [
+            "test"
+          ],
+          "baselineFailure": "test_exports_truncation"
+        },
+        "prompt": "Extend this real python-tabulate repository with display-width-aware truncation for terminal dashboards. Add keyword arguments coloverflow='wrap' and truncation_marker='…' to tabulate(). coloverflow accepts 'wrap' or 'truncate', either as one mode for every displayed column or a list/tuple of modes; missing trailing modes default to 'wrap'. A displayed index column counts as column zero. Invalid modes, invalid mode containers, or a non-string/multiline/ANSI-containing truncation_marker raise ValueError. An empty marker is valid. Existing output with default options must remain unchanged.\n\n'wrap' keeps the existing maxcolwidths/maxheadercolwidths behavior. For a 'truncate' column, maxcolwidths limits each physical body-cell line and maxheadercolwidths limits each physical header line, in terminal display columns, after normal numeric formatting and missingval substitution. Omitted/None width leaves that part unbounded. Widths used for truncation must be positive integers (not bool). A line that fits is unchanged. A longer line becomes the longest prefix of whole display graphemes fitting width minus marker width, followed by the marker. If the marker itself is wider than the limit, retain the longest fitting whole-grapheme prefix of the marker and no input text. Preserve the existing explicit multiline handling, including internal empty physical lines; truncation never creates extra wrapped lines. Existing alignment, table formats, headers='firstrow'/'keys', disable_numparse, showindex, floatfmt/intfmt, missingval and multiline row alignment must still work. Support plain, grid, fancy_grid and pipe output; do not post-process an already-rendered table because border and alignment widths must be calculated from the clipped cells.\n\nWith wcwidth installed, use terminal display widths and preserve whole Unicode grapheme clusters, including combining marks, CJK characters, ZWJ emoji and flags. Without wcwidth, keep the package usable with its documented codepoint-width fallback. Preserve complete ANSI SGR sequences and OSC-8 hyperlinks in retained content; never cut an escape sequence. When clipping active styling or a hyperlink, close it before the cell padding/border so it does not leak into adjacent cells. Tests may assert semantic visible text and terminal state rather than one particular equivalent escape sequence. Unclipped content keeps its escape sequences unchanged. Non-terminal formats keep working; the new behavior is opt-in. Do not introduce a new runtime dependency or change dependency versions. Deliver implementation, maintained pytest cases for width/marker boundaries, headers and body independently, numeric formatting, multiline cells, ANSI and Unicode, README usage/limitations, and an offline examples/truncation.py. Run the original tests and new tests both with wcwidth and a targeted no-wcwidth fallback check; report actual validation and remaining gaps."
+      },
+      "settings": {
+        "createdAt": "2026-10-12T03:47:21.487Z",
+        "candidateId": "candidate-v19-d27c60616077",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "goal",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 10800000,
+        "maxRequests": 400,
+        "budgetUsd": 320,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "cachetools-fresh-validation-05",
+      "sourceId": "cachetools-fresh-validation-05/freeze.json",
+      "originalSha256": "6be56283aa68d6c1a0879d76d423378d27d694adc23aa1737530afa06d263982",
+      "task": {
+        "id": "cachetools-bounded-expiration",
+        "split": "holdout",
+        "repository": "https://github.com/tkem/cachetools",
+        "commit": "be68aedd0e5ae7f803d541d189636cdfbc532d95",
+        "environment": {
+          "project": "cachetools",
+          "python": "cachetools-env",
+          "acceptance": "test_cachetools_bounded_expire.py",
+          "regressionRunner": "pytest",
+          "regression": [
+            "tests"
+          ],
+          "preserve": [
+            "tests",
+            "pyproject.toml",
+            "tox.ini"
+          ],
+          "baselineFailure": "test_exports_bounded_expire"
+        },
+        "prompt": "Add bounded explicit expiration to this real cachetools repository. A service periodically collects expired entries and handles their removal in batches; it must be able to remove at most a chosen number on each explicit sweep without truncating only the returned list after already deleting everything. Extend both TTLCache.expire and TLRUCache.expire to expire(time=None, *, limit=None), preserving their existing list of (key, value) pairs and all default behavior. This is an additive public API; update shipped type stubs as well.\n\nlimit=None retains the current unlimited behavior. A nonnegative Python int (including int subclasses, excluding bool) limits the number of actual current entries removed and returned. limit=0 returns [] without reading the timer or changing cache entries, size accounting, eviction order or expiry structures. Other types raise TypeError and negative ints raise ValueError before reading the timer or mutating cache state, including on an empty cache. limit is keyword-only; the existing positional time argument remains supported. Do not coerce floats, strings, __index__ objects or booleans. For a positive/unlimited sweep with time=None, take one timer snapshot; an explicit time does not invoke the timer. Custom comparable time domains such as datetime/timedelta must continue to work.\n\nOnly entries with expiry <= the chosen time are removed. A finite sweep removes the earliest-expiring current entries up to the limit. Equal expiry times may use any existing tie order; keys need not support ordering. Return each removed key and its actual stored value, once, retaining value identity. Repeated sweeps at the same time continue from remaining entries until empty. Do not change remaining deadlines or LRU order. In TLRUCache, overwritten/deleted heap tombstones are not current entries: they must not count toward the limit, be returned, delete a newer value for the same key or prevent removal of eligible live entries. Keep weighted getsizeof/current size accounting correct. This API bounds entry removals and result size; it does not promise a hard wall-clock or heap housekeeping work bound.\n\nExpired entries left physically stored by a bounded sweep remain logically inaccessible through normal reads/membership/iteration. Existing implicit expiration in insertion, len(), currsize, repr(), popitem() and other existing operations remains unlimited. Callers wanting bounded explicit sweeps must understand that a later ordinary operation can purge more. Preserve subclass compatibility for existing expire(self, time=None) overrides during all existing operations: do not pass a new keyword from those old internal call sites. Cache updates, deletes, clear, copy/pickle behavior, eviction order and decorators must remain compatible. Do not add dependencies or change versions.\n\nDeliver focused maintained tests for both cache types covering zero/invalid limits before timer access, boundaries, multiple batches, explicit time and one implicit timer snapshot, custom time values, weighted values, TLRU overwritten/deleted entries, arbitrary keys, continuing cache operations and legacy subclass overrides. Update API documentation with limits and implicit-cleanup caveats and a runnable offline examples/bounded_expire.py demonstrating batches for both cache types. Run the original tests and the new tests, run the example, and report actual validation and remaining gaps."
+      },
+      "settings": {
+        "createdAt": "2026-10-12T04:11:00.100Z",
+        "candidateId": "candidate-v20-89837a08a32e",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "goal",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 10800000,
+        "maxRequests": 400,
+        "budgetUsd": 320,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "more-itertools-fresh-validation-06",
+      "sourceId": "more-itertools-fresh-validation-06/freeze.json",
+      "originalSha256": "7183d6f78749acef05f07cd7233c79f9874573c79fc46696ece6e277208c45ac",
+      "task": {
+        "id": "more-itertools-nondestructive-lookahead",
+        "split": "holdout",
+        "repository": "https://github.com/more-itertools/more-itertools",
+        "commit": "b21ec4ee8e139ebe297e2221980a694bebb69523",
+        "environment": {
+          "project": "more-itertools",
+          "python": "cachetools-env",
+          "acceptance": "test_more_itertools_peek_many.py",
+          "regressionRunner": "unittest",
+          "regression": [
+            "tests"
+          ],
+          "preserve": [
+            "tests",
+            "pyproject.toml",
+            "setup.cfg",
+            "tox.ini",
+            "more_itertools/__init__.py"
+          ],
+          "baselineFailure": "test_exports_peek_many"
+        },
+        "prompt": "Add batch lookahead to the public more_itertools.peekable iterator in this real repository. A streaming parser needs to inspect the next n tokens without consuming its logical input and without reading the rest of a possibly infinite source. Add peek_many(n, default=_marker), where the existing private sentinel means no default was supplied. Both n and default support ordinary positional and keyword calls. Return a fresh list of the next n logical items, preserving element identity and leaving them available to next(), peek(), indexing, slicing and later peek_many() calls. Existing prepended and cached items precede new source items. A call pulls only the number of additional source items needed to fill that lookahead; already cached items need no extra pulls. Do not eagerly materialize an unbounded source.\n\nn is a nonnegative Python int, including int subclasses but excluding bool. Negative integers raise ValueError; all other types raise TypeError, including floats, strings and objects offering only __index__. Validate before pulling the source or changing cached state, even on exhausted iterators. n=0 returns a new empty list without touching the source. A successful finite lookahead must not probe one extra item just to discover exhaustion.\n\nIf fewer than n items are available and no default was supplied, raise StopIteration while retaining every item already pulled so that later calls and iteration still see them in order. If a default was supplied, return the available items followed by repeated references to that exact default until the returned list has length n. Padding belongs only to the returned list: it must never become logical iterator contents or replace real items. Explicit None is a supplied default. A non-StopIteration exception raised by the source must propagate as the same exception object; items successfully pulled before that failure remain cached. Do not permanently mark a source exhausted: some existing iterators resume after StopIteration, and peekable can be resurrected by prepend. Preserve existing peek/default, truth-value, next, prepend and positive/negative indexing and slicing behavior. Do not add runtime dependencies, change package versions or weaken existing tests.\n\nUpdate the shipped type stubs so calls without a default return list[T] and calls with a differently typed default return list[T | U]. Update user-facing API documentation, including short-source behavior, cache versus padding, laziness and propagated source errors. Add maintained tests for validation, zero, exact pull counts, repeated windows, prefix preservation after failure, prepend/resurrection, item/default identity and existing operations. Add examples/peek_many.py, a standalone offline demonstration runnable with `python examples/peek_many.py` from the checkout with its source import path configured, requiring no arguments or network. Run the complete original unittest suite (including its doctests), the added tests and the actual example, and report concrete results and any limitations. Do not publish or commit."
+      },
+      "settings": {
+        "createdAt": "2026-10-12T11:01:07.564Z",
+        "candidateId": "candidate-v26r1-371657743224",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "goal",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 10800000,
+        "maxRequests": 400,
+        "budgetUsd": 320,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "dotenv-fresh-validation-06",
+      "sourceId": "dotenv-fresh-validation-06/freeze.json",
+      "originalSha256": "26af5d6c06cb2dc03eed15069b652fb211be9e345aceada2cfae9c0e9a7ac591",
+      "task": {
+        "id": "dotenv-strict-duplicate-configuration",
+        "split": "holdout",
+        "repository": "https://github.com/theskumar/python-dotenv",
+        "commit": "0b2880591780a426b0551436f47a17e7a76d954f",
+        "environment": {
+          "project": "python-dotenv",
+          "python": "dotenv-env",
+          "acceptance": "test_dotenv_strict_duplicates.py",
+          "regressionRunner": "pytest",
+          "regression": [
+            "tests"
+          ],
+          "preserve": [
+            "tests",
+            "pyproject.toml",
+            "tox.ini",
+            "src/dotenv/version.py"
+          ],
+          "baselineFailure": "test_exports_strict_option_and_error"
+        },
+        "prompt": "Add opt-in duplicate-key rejection to this real python-dotenv repository. A deployment service must reject ambiguous configuration before changing its process environment, while existing callers keep the current last-value-wins behavior. Add a keyword-only strict: bool = False parameter to dotenv_values(), load_dotenv(), and the existing DotEnv constructor. Preserve all existing positional arguments and defaults. Validate strict as an actual bool, rejecting other types with TypeError before file discovery, path conversion, stream reads or environment changes. This validation also applies when loading is disabled. With a valid strict option, PYTHON_DOTENV_DISABLED continues to disable load_dotenv without opening or reading configuration. dotenv_values retains its existing independent behavior.\n\nExport DuplicateKeyError from the top-level dotenv package as a ValueError subclass. It exposes key: str, first_line: int and second_line: int, using one-based physical start lines of the first and duplicate valid bindings. Its human-readable message identifies the key and those line numbers, without including either value. In strict mode, two valid parsed bindings with the same decoded key raise this error, even when values are identical, either occurrence is a bare key with no value, or one binding uses export or a quoted key. Report the first duplicate encountered in file order and preserve the original first occurrence location when a key appears more than twice. Comments, blank lines and invalid parser bindings do not define keys; retain existing invalid-line warnings. A quoted multiline value counts all its physical lines, but its binding location is its starting line.\n\nDuplicate detection precedes interpolation and, for load_dotenv, all os.environ writes. If a duplicate is found, no newly parsed key is installed and no existing environment value is changed, regardless of override or interpolate. Never cache a partial dictionary after a parse failure. Preserve existing interpolation ordering, environment precedence, bare-key handling, encoding and path/stream selection on duplicate-free input. Do not close a caller-owned stream, and support readable non-seekable streams. Default strict=False retains all existing duplicate/interpolation semantics and the current command-line behavior. Do not change dependency declarations or package versions.\n\nAdd maintained tests for the APIs and constructor, precise source locations, export/quoted/bare keys, strict validation before I/O, disabled loading, multiline values, invalid bindings, first-error ordering, non-seekable stream ownership, interpolation compatibility and atomic environment behavior. Update public type annotations and user-facing documentation with strict usage, exception fields and the atomicity guarantee. Add a runnable offline examples/strict_duplicates.py that requires no arguments or network, demonstrating both a successful strict load from a stream and catching a duplicate error without exposing values. Run the complete original pytest suite, the added tests and the actual example. Report actual outcomes and any remaining limitations. Do not publish or commit."
+      },
+      "settings": {
+        "createdAt": "2026-10-12T15:30:16.881Z",
+        "candidateId": "candidate-v30-a1e989d70a5e",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "goal",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 10800000,
+        "maxRequests": 400,
+        "budgetUsd": 320,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "p-queue-fresh-validation-08",
+      "sourceId": "p-queue-fresh-validation-08/freeze.json",
+      "originalSha256": "659a5b9985e77fd14c38310278718588b766654074e3b338ac39d08367750e2a",
+      "task": {
+        "id": "p-queue-settled-shutdown",
+        "split": "holdout",
+        "repository": "https://github.com/sindresorhus/p-queue",
+        "commit": "70518bfadac2dadb63aa6428fd2788500add4436",
+        "environment": {
+          "runtime": "node",
+          "project": "p-queue",
+          "acceptance": "test_p_queue_clear_and_reject.mjs",
+          "regressionRunner": "node-json",
+          "regressionEntry": "node_modules/tsx/dist/esm/index.mjs",
+          "regression": [
+            "test/*.ts"
+          ],
+          "preserve": [
+            "test",
+            "test-d",
+            "package.json",
+            "tsconfig.json"
+          ],
+          "build": {
+            "entry": "node_modules/typescript/bin/tsc",
+            "args": []
+          },
+          "baselineFailure": "exports clearAndReject"
+        },
+        "prompt": "Add a safe queue-shutdown API to this real p-queue repository. A service must reject work which has not started while allowing in-flight jobs to finish normally. Add public clearAndReject(reason?: unknown): number. It removes all currently queued work, rejects each still-unsettled queued add() promise with the exact supplied reason, and returns the number of promises newly rejected. Omitted or undefined reason creates one Error with a nonempty message for that invocation, shared by all promises rejected in that call. Preserve any other reason by identity, including null, false, zero, strings, symbols and objects. Running jobs keep their normal result, timeout and cancellation behavior. Do not execute a removed task function. Duplicate task IDs must not merge jobs or lose rejections.\n\nThe method must synchronously update queue.size, preserve pending/runningTasks, pause and concurrency settings, and preserve rate-limiting history exactly as existing clear(), including strict rolling-window limits. Existing onEmpty(), onSizeLessThan() and onIdle() waiters must behave like clear(): empty/size waiters can resolve immediately, while idle waits for running work. Emit the existing clear notifications, without emitting active, completed or error events for jobs that never ran. Reentrant additions from clear notifications are new work and must remain available under normal queue rules; the call only rejects the original queued set.\n\nRemove queued AbortSignal listeners when rejecting work. A later signal abort must not start work, emit more queue notifications, change pending or change the rejection reason. Jobs already rejected by queued abort are not newly rejected and do not count, even with a custom queueClass which lacks the optional remove() method and retains a stale queue entry. Support existing custom queue classes through the current queue interface, without requiring a new method. Subsequent calls on an empty queue return zero, and the same instance must remain usable with priorities, addAll(), task IDs and later abort signals.\n\nPreserve clear() exactly: it still discards waiting jobs without settling their returned promises, and later clearAndReject() must not reject those discarded promises. Preserve the original public API, dependency declarations, version, export map and original tests. Implement the method in the TypeScript source so the normal build emits its public declaration. Add maintained tests for rejection identity/counts, running versus waiting work, queued abort cleanup, custom queues, waiter/event behavior, reentrant additions, rate limits and legacy clear. Document usage, defaults, promise handling, and running-work behavior in README. Add a self-contained offline examples/clear-and-reject.mjs, runnable with node after the normal build and without arguments, demonstrating shutdown rejection while a running task completes. Run the full original Node test suite, your new tests, the TypeScript build and the actual example. Report actual results and remaining gaps. Do not publish or commit."
+      },
+      "settings": {
+        "createdAt": "2026-10-12T17:12:28.007Z",
+        "candidateId": "candidate-v34-a28b08199b64",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "goal",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 10800000,
+        "maxRequests": 400,
+        "budgetUsd": 320,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "fast-json-stable-stringify-fresh-validation-04",
+      "sourceId": "fast-json-stable-stringify-fresh-validation-04/freeze.json",
+      "originalSha256": "4a3405cb0ab64bb2485244bd94cf95623386d1cd9137b24dcc0e05f74eae7adc",
+      "task": {
+        "id": "fast-json-stable-stringify-replacer",
+        "split": "holdout",
+        "repository": "https://github.com/epoberezkin/fast-json-stable-stringify",
+        "commit": "49e230da2c84247b29ad4de02c9395793caefd15",
+        "environment": {
+          "runtime": "node",
+          "project": "fast-json-stable-stringify",
+          "acceptance": "test_fast_json_stable_stringify_replacer.mjs",
+          "regressionRunner": "tap-json",
+          "regressionEntry": "node_modules/tape/bin/tape",
+          "regression": [
+            "test/*.js"
+          ],
+          "preserve": [
+            "test",
+            "package.json"
+          ],
+          "baselineFailure": "replacer transforms root and nested values"
+        },
+        "prompt": "Add a function replacer option to this real fast-json-stable-stringify package so applications can deterministically serialize telemetry after redacting secrets or transforming values. Keep the public CommonJS export, the legacy function-as-cmp shorthand, existing cmp and cycles behavior, dependency versions, and original tests. Add opts.replacer: a function or undefined. Reject every other explicit value with TypeError before reading data properties or invoking data.toJSON. The replacer is called once for the root (key \"\", this is a holder whose empty-string property is the original input), then once for each visited member with its original holder as this and its key as a string. Visit object keys in the existing deterministic/cmp order and array indices in increasing order. For each visited value, call its toJSON(key) before its replacer; do not call toJSON again on an object returned by that replacer. Serialize returned replacements, including newly returned objects. In replacer mode, handle boxed string/number/boolean values like JSON.stringify. Replacer undefined results omit object properties, become null in arrays, and return undefined at the root. Preserve non-finite number handling, array holes, escaping, and exceptions including the exact thrown error identity. Snapshot each container's own enumerable string keys or array length before visiting its members, so callback changes follow that snapshot. A callback returning its received object is ordinary traversal, not a repeated callback on the same value.\n\nTrack active ancestors across both objects and arrays after transformation: filtering a cycle must succeed, shared siblings are not cycles, and cycles introduced or left by a replacer must throw TypeError unless cycles:true, which emits the existing \"__cycle__\" string at the repeated edge. The array-cycle fix also applies when no replacer is supplied. A cmp comparator continues to compare the current object's property values before child replacer calls; comparator calls must not cause extra replacer calls. Preserve existing output for ordinary no-replacer inputs.\n\nDeliver implementation, usable TypeScript declarations for opts.replacer, cmp and cycles plus the shorthand, maintained regression tests for callback order/this, root replacement, toJSON order, deletion/array nulls, container mutation, exceptions and object/array cycles, README usage and semantics, and a runnable offline example/replacer.js demonstrating deterministic secret redaction with actual assertions. Keep all original tests. Run original Tape tests and ESLint, your new tests, the standalone example, and a strict external TypeScript consumer using the package's public import. Create a local package tarball and install it with scripts disabled and dev dependencies omitted in a clean temporary consumer outside the checkout; actually run CommonJS and ESM public-import consumers there. These checks must work offline without checkout-relative imports or runtime dependencies on development packages. Do not add runtime dependencies, publish or commit. Report actual commands and remaining limits."
+      },
+      "settings": {
+        "createdAt": "2026-10-12T17:12:46.137Z",
+        "candidateId": "candidate-v34-a28b08199b64",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "goal",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 10800000,
+        "maxRequests": 400,
+        "budgetUsd": 320,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "d3-array-completion-ablation-v58-off",
+      "sourceId": "d3-array-completion-ablation-v58-off/freeze.json",
+      "originalSha256": "14e36c3237722dcfe1d4e3b567a2c7c920deae1171fea8072790aaac19a9f150",
+      "task": {
+        "id": "d3-array-rolling-extent",
+        "split": "development",
+        "repository": "https://github.com/d3/d3-array",
+        "commit": "be0ae0d2b36ab91b833294ad2cfc5d5905acbd0f",
+        "environment": {
+          "runtime": "node",
+          "project": "d3-array",
+          "acceptance": "test_d3_array_rolling_extent.mjs",
+          "regressionRunner": "mocha-json",
+          "regressionEntry": "node_modules/mocha/bin/mocha.js",
+          "regression": [
+            "test/**/*-test.js"
+          ],
+          "preserve": [
+            "test",
+            "package.json",
+            "yarn.lock",
+            "rollup.config.js"
+          ],
+          "build": {
+            "entry": "node_modules/rollup/dist/bin/rollup",
+            "args": [
+              "-c",
+              "--bundleConfigAsCjs"
+            ]
+          },
+          "baselineFailure": "rollingExtent is publicly exported"
+        },
+        "prompt": "Add rollingExtent(values, window, valueof) to this real d3-array package as a public named export. It computes the numeric minimum and maximum of every complete trailing window, in input order, for finite synchronous iterables. Keep the existing functions and distribution contracts. Preserve package.json, yarn.lock, dependency declarations, all original tests/fixtures, and existing build configuration byte-for-byte; add maintained tests in new files. Do not publish or commit.\n\nwindow must be a positive safe integer number. Otherwise throw RangeError before accessing the input iterator. valueof may be omitted or undefined, or be a function; any other value throws TypeError before accessing the iterator. Validate window before valueof. Without valueof, input items are the candidate values. With valueof, call it exactly once for every input item as valueof(item, index, originalIterable), using zero-based indexes. Consume the input only once. Do not mutate input arrays, typed arrays or caller objects.\n\nCandidate values may be numbers, null or undefined. Ignore null, undefined and NaN when finding extrema, but their positions still count toward the window width. Reject every other candidate type with TypeError; do not coerce strings, booleans, BigInts or objects. Infinity and -Infinity are valid numbers. If iteration yields n items, return max(0, n - window + 1) newly allocated pairs. Each pair is [minimum, maximum], or [undefined, undefined] when its window has no eligible number. Equal extrema retain the earliest eligible value in that window, including the observable sign of zero; when that occurrence leaves, the next eligible equal value becomes first. Return fresh pairs that do not alias each other across windows or invocations. Empty input and input shorter than window produce []. A very large valid window must not allocate its full size before observing the input.\n\nPropagate accessor and iterator failures by original thrown-value identity. When the accessor throws or produces an invalid candidate, close the input iterator through its return method if present, preserving the original failure even if closing also throws. A short input still invokes the accessor once per observed item and validates those items. Achieve amortized O(n) processing and O(min(n, window)) auxiliary storage, excluding input and returned pairs; avoid re-scanning each full window, retaining the full input, or keeping expired entries indefinitely. Explain the data structure and limitations in the documentation.\n\nDocument the API and edge cases in docs/rollingExtent.md and link it from README.md. Add examples/rolling-extent.mjs as an executable offline example with assertions for object accessors, ignored values and a streaming generator. Add maintained Mocha tests in a new test file and run all unchanged original tests plus the new tests and ESLint. Build both normal and minified browser bundles with the existing Rollup configuration; verify the new public ESM export and both real browser bundles. Retain a repeatable package verification script and actually install a packed tarball into a fresh external temporary consumer, checking its public ESM import and browser bundle behavior. Packaging must use an exclusive temporary directory and must not run publish hooks. Report actual commands, results and remaining limits; finish after implementation, documentation, example and validation are complete.\n\nThe frozen execution environment uses Node.js 24.15.0. Its module loader no longer accepts the original configuration's JSON import-assertion syntax. The verified unchanged-configuration build command is node node_modules/rollup/dist/bin/rollup -c --bundleConfigAsCjs. Use this invocation in repeatable checks; preserve rollup.config.js byte-for-byte."
+      },
+      "settings": {
+        "createdAt": "2026-10-13T17:32:40.115Z",
+        "candidateId": "candidate-v58-4acb9b35bc8e",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 80,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "d3-array-completion-ablation-v58-on",
+      "sourceId": "d3-array-completion-ablation-v58-on/freeze.json",
+      "originalSha256": "9995e5f88251bdc675fe03f1c49cb69873b220ea8c919ceb63001b8d8f7eaa52",
+      "task": {
+        "id": "d3-array-rolling-extent",
+        "split": "development",
+        "repository": "https://github.com/d3/d3-array",
+        "commit": "be0ae0d2b36ab91b833294ad2cfc5d5905acbd0f",
+        "environment": {
+          "runtime": "node",
+          "project": "d3-array",
+          "acceptance": "test_d3_array_rolling_extent.mjs",
+          "regressionRunner": "mocha-json",
+          "regressionEntry": "node_modules/mocha/bin/mocha.js",
+          "regression": [
+            "test/**/*-test.js"
+          ],
+          "preserve": [
+            "test",
+            "package.json",
+            "yarn.lock",
+            "rollup.config.js"
+          ],
+          "build": {
+            "entry": "node_modules/rollup/dist/bin/rollup",
+            "args": [
+              "-c",
+              "--bundleConfigAsCjs"
+            ]
+          },
+          "baselineFailure": "rollingExtent is publicly exported"
+        },
+        "prompt": "Add rollingExtent(values, window, valueof) to this real d3-array package as a public named export. It computes the numeric minimum and maximum of every complete trailing window, in input order, for finite synchronous iterables. Keep the existing functions and distribution contracts. Preserve package.json, yarn.lock, dependency declarations, all original tests/fixtures, and existing build configuration byte-for-byte; add maintained tests in new files. Do not publish or commit.\n\nwindow must be a positive safe integer number. Otherwise throw RangeError before accessing the input iterator. valueof may be omitted or undefined, or be a function; any other value throws TypeError before accessing the iterator. Validate window before valueof. Without valueof, input items are the candidate values. With valueof, call it exactly once for every input item as valueof(item, index, originalIterable), using zero-based indexes. Consume the input only once. Do not mutate input arrays, typed arrays or caller objects.\n\nCandidate values may be numbers, null or undefined. Ignore null, undefined and NaN when finding extrema, but their positions still count toward the window width. Reject every other candidate type with TypeError; do not coerce strings, booleans, BigInts or objects. Infinity and -Infinity are valid numbers. If iteration yields n items, return max(0, n - window + 1) newly allocated pairs. Each pair is [minimum, maximum], or [undefined, undefined] when its window has no eligible number. Equal extrema retain the earliest eligible value in that window, including the observable sign of zero; when that occurrence leaves, the next eligible equal value becomes first. Return fresh pairs that do not alias each other across windows or invocations. Empty input and input shorter than window produce []. A very large valid window must not allocate its full size before observing the input.\n\nPropagate accessor and iterator failures by original thrown-value identity. When the accessor throws or produces an invalid candidate, close the input iterator through its return method if present, preserving the original failure even if closing also throws. A short input still invokes the accessor once per observed item and validates those items. Achieve amortized O(n) processing and O(min(n, window)) auxiliary storage, excluding input and returned pairs; avoid re-scanning each full window, retaining the full input, or keeping expired entries indefinitely. Explain the data structure and limitations in the documentation.\n\nDocument the API and edge cases in docs/rollingExtent.md and link it from README.md. Add examples/rolling-extent.mjs as an executable offline example with assertions for object accessors, ignored values and a streaming generator. Add maintained Mocha tests in a new test file and run all unchanged original tests plus the new tests and ESLint. Build both normal and minified browser bundles with the existing Rollup configuration; verify the new public ESM export and both real browser bundles. Retain a repeatable package verification script and actually install a packed tarball into a fresh external temporary consumer, checking its public ESM import and browser bundle behavior. Packaging must use an exclusive temporary directory and must not run publish hooks. Report actual commands, results and remaining limits; finish after implementation, documentation, example and validation are complete.\n\nThe frozen execution environment uses Node.js 24.15.0. Its module loader no longer accepts the original configuration's JSON import-assertion syntax. The verified unchanged-configuration build command is node node_modules/rollup/dist/bin/rollup -c --bundleConfigAsCjs. Use this invocation in repeatable checks; preserve rollup.config.js byte-for-byte."
+      },
+      "settings": {
+        "createdAt": "2026-10-13T17:32:45.207Z",
+        "candidateId": "candidate-v58-4acb9b35bc8e",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 160,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "eventemitter3-completion-fresh-v60-on",
+      "sourceId": "eventemitter3-completion-fresh-v60-on/freeze.json",
+      "originalSha256": "3dbca3f93827d2e1506892f340418a60d2c748a8cea6f88fba2db806bc837a10",
+      "task": {
+        "id": "eventemitter3-wait-for",
+        "split": "holdout",
+        "repository": "https://github.com/primus/eventemitter3",
+        "commit": "b0144e940ace8add8f335a8adfbed9284eb419f3",
+        "environment": {
+          "project": "eventemitter3",
+          "runtime": "node",
+          "regressionEntry": "node_modules/mocha/bin/mocha.js",
+          "acceptance": "test_eventemitter3_wait_for.mjs",
+          "regression": [
+            "test/*.js",
+            "test/*.mjs"
+          ],
+          "regressionRunner": "mocha-json",
+          "preserve": [
+            "test",
+            "package.json",
+            "rollup.config.mjs"
+          ],
+          "baselineFailure": "waitFor exists on both public entrypoints",
+          "build": {
+            "entry": "node_modules/rollup/dist/bin/rollup",
+            "args": [
+              "-c"
+            ]
+          },
+          "maintainedValidation": {
+            "entry": "node_modules/c8/bin/c8.js",
+            "args": [
+              "--reporter=lcov",
+              "--reporter=text",
+              "mocha",
+              "test/test.js"
+            ]
+          }
+        },
+        "prompt": "Add EventEmitter.prototype.waitFor(event, options) to this real eventemitter3 package as a Promise-based one-event wait. Preserve the existing CJS, ESM, browser, listener ordering and typed-event contracts. Keep package.json, original tests, and rollup.config.mjs byte-for-byte; add tests in new files. Do not publish or commit.\n\nwaitFor returns a Promise resolving to a fresh array containing every argument from the next emission of event, preserving argument identity. The event listener must be registered synchronously before waitFor returns, so an immediate emit is observable. Each wait settles only once. Multiple simultaneous waits are independent; completing one wait must never remove unrelated listeners. String and symbol event names are valid, including the empty string and names such as __proto__ and error. All invalid inputs reject the returned Promise instead of throwing synchronously.\n\noptions may be omitted or undefined, otherwise it must be an ordinary object (including a null-prototype object), with only the own string keys signal and timeout. Arrays, null, functions and unknown own keys are invalid. event must be a string or symbol and is validated first. timeout may be omitted or undefined, or an integer number between 0 and 2147483647 inclusive; other values reject with TypeError. A timeout uses a real timer and rejects an Error with code ERR_EVENTEMITTER_TIMEOUT and a nonempty message. Zero timeout runs on the timer turn: synchronous emit immediately after waitFor wins. Clear the pending timeout on every settlement path.\n\nsignal may be omitted or undefined, or an AbortSignal-compatible object with boolean aborted and callable addEventListener/removeEventListener. Reject invalid signal shapes with TypeError. An already-aborted signal rejects with its reason by identity without registering event/abort listeners or a timer. Aborting an active wait rejects with the exact reason, including null. Remove the abort listener and event listener on success, abort and timeout. Never alter unrelated listeners or the signal. Consumer code may attach rejection handlers after waitFor returns, as with normal Promises.\n\nExpose accurate generic types: an event mapped to a tuple or listener function must infer the corresponding argument tuple in Promise<EventArgs>. Export EventEmitter.WaitForOptions for the options type. The declaration must remain usable by TypeScript consumers with only lib ES2020, without requiring Node types or DOM globals; its structural signal contract must also accept a native AbortSignal in a DOM-enabled consumer. Keep the runtime browser-safe without Node imports or globals, eval, or new Function.\n\nAdd docs/waitFor.md and link it from README.md. Document listener lifetime, timeout validation, cancellation identity and independent concurrent waits. Add examples/wait-for.mjs as an executable offline example asserting successful args, abort and timeout. Add maintained Mocha tests in new files, including synchronous emission, concurrent waits, unrelated listeners, signal cleanup, timeout races and invalid-input rejection. Add repeatable strict TypeScript checks for typed tuples, function events, wrong event names, and wrong argument tuple expectations, including a DOM-free consumer. TypeScript 5.9.3 is already installed in the frozen environment; preserve the original dependency declarations.\n\nRun the original npm test and npm run test-esm, all original and new tests, the offline example, and the existing Rollup build. Retain a repeatable package verification script and actually pack with lifecycle scripts disabled into an exclusive temporary directory, install into a fresh external private consumer, and verify public CJS/ESM imports plus normal and minified UMD browser bundles with dynamic code generation disabled. Report actual commands, results and limitations. Finish after the feature, maintained tests, types, documentation, example and real package verification are complete."
+      },
+      "settings": {
+        "createdAt": "2026-10-13T18:38:35.435Z",
+        "candidateId": "candidate-v60-8dc1016fe214",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 80,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "eventemitter3-completion-fresh-v60-off",
+      "sourceId": "eventemitter3-completion-fresh-v60-off/freeze.json",
+      "originalSha256": "04868aa6faf6f7ea801b7c1d44bc5d3a45cefa2698b486b7b3ae2de7eb984073",
+      "task": {
+        "id": "eventemitter3-wait-for",
+        "split": "holdout",
+        "repository": "https://github.com/primus/eventemitter3",
+        "commit": "b0144e940ace8add8f335a8adfbed9284eb419f3",
+        "environment": {
+          "project": "eventemitter3",
+          "runtime": "node",
+          "regressionEntry": "node_modules/mocha/bin/mocha.js",
+          "acceptance": "test_eventemitter3_wait_for.mjs",
+          "regression": [
+            "test/*.js",
+            "test/*.mjs"
+          ],
+          "regressionRunner": "mocha-json",
+          "preserve": [
+            "test",
+            "package.json",
+            "rollup.config.mjs"
+          ],
+          "baselineFailure": "waitFor exists on both public entrypoints",
+          "build": {
+            "entry": "node_modules/rollup/dist/bin/rollup",
+            "args": [
+              "-c"
+            ]
+          },
+          "maintainedValidation": {
+            "entry": "node_modules/c8/bin/c8.js",
+            "args": [
+              "--reporter=lcov",
+              "--reporter=text",
+              "mocha",
+              "test/test.js"
+            ]
+          }
+        },
+        "prompt": "Add EventEmitter.prototype.waitFor(event, options) to this real eventemitter3 package as a Promise-based one-event wait. Preserve the existing CJS, ESM, browser, listener ordering and typed-event contracts. Keep package.json, original tests, and rollup.config.mjs byte-for-byte; add tests in new files. Do not publish or commit.\n\nwaitFor returns a Promise resolving to a fresh array containing every argument from the next emission of event, preserving argument identity. The event listener must be registered synchronously before waitFor returns, so an immediate emit is observable. Each wait settles only once. Multiple simultaneous waits are independent; completing one wait must never remove unrelated listeners. String and symbol event names are valid, including the empty string and names such as __proto__ and error. All invalid inputs reject the returned Promise instead of throwing synchronously.\n\noptions may be omitted or undefined, otherwise it must be an ordinary object (including a null-prototype object), with only the own string keys signal and timeout. Arrays, null, functions and unknown own keys are invalid. event must be a string or symbol and is validated first. timeout may be omitted or undefined, or an integer number between 0 and 2147483647 inclusive; other values reject with TypeError. A timeout uses a real timer and rejects an Error with code ERR_EVENTEMITTER_TIMEOUT and a nonempty message. Zero timeout runs on the timer turn: synchronous emit immediately after waitFor wins. Clear the pending timeout on every settlement path.\n\nsignal may be omitted or undefined, or an AbortSignal-compatible object with boolean aborted and callable addEventListener/removeEventListener. Reject invalid signal shapes with TypeError. An already-aborted signal rejects with its reason by identity without registering event/abort listeners or a timer. Aborting an active wait rejects with the exact reason, including null. Remove the abort listener and event listener on success, abort and timeout. Never alter unrelated listeners or the signal. Consumer code may attach rejection handlers after waitFor returns, as with normal Promises.\n\nExpose accurate generic types: an event mapped to a tuple or listener function must infer the corresponding argument tuple in Promise<EventArgs>. Export EventEmitter.WaitForOptions for the options type. The declaration must remain usable by TypeScript consumers with only lib ES2020, without requiring Node types or DOM globals; its structural signal contract must also accept a native AbortSignal in a DOM-enabled consumer. Keep the runtime browser-safe without Node imports or globals, eval, or new Function.\n\nAdd docs/waitFor.md and link it from README.md. Document listener lifetime, timeout validation, cancellation identity and independent concurrent waits. Add examples/wait-for.mjs as an executable offline example asserting successful args, abort and timeout. Add maintained Mocha tests in new files, including synchronous emission, concurrent waits, unrelated listeners, signal cleanup, timeout races and invalid-input rejection. Add repeatable strict TypeScript checks for typed tuples, function events, wrong event names, and wrong argument tuple expectations, including a DOM-free consumer. TypeScript 5.9.3 is already installed in the frozen environment; preserve the original dependency declarations.\n\nRun the original npm test and npm run test-esm, all original and new tests, the offline example, and the existing Rollup build. Retain a repeatable package verification script and actually pack with lifecycle scripts disabled into an exclusive temporary directory, install into a fresh external private consumer, and verify public CJS/ESM imports plus normal and minified UMD browser bundles with dynamic code generation disabled. Report actual commands, results and limitations. Finish after the feature, maintained tests, types, documentation, example and real package verification are complete."
+      },
+      "settings": {
+        "createdAt": "2026-10-13T18:38:53.040Z",
+        "candidateId": "candidate-v60-8dc1016fe214",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 160,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "commander-completion-policy-v61-paired-01",
+      "sourceId": "commander-completion-policy-v61-paired-01/freeze.json",
+      "originalSha256": "733dac91e5b68b3c52a3cd0299456e365591575515bd5de14e1207b79919ad79",
+      "task": {
+        "id": "commander-option-value-source-snapshots",
+        "split": "development",
+        "repository": "https://github.com/tj/commander.js.git",
+        "commit": "395cf7145fe28122f5a69026b310e02df114f907",
+        "environment": {
+          "runtime": "node",
+          "project": "commander",
+          "acceptance": "test_commander_option_snapshot_acceptance.mjs",
+          "regressionRunner": "jest-json",
+          "regressionEntry": "node_modules/jest/build/index.js",
+          "regression": [
+            "tests"
+          ],
+          "preserve": [
+            "tests",
+            "typings/index.test-d.ts",
+            "package.json",
+            "package-lock.json",
+            "jest.config.js",
+            "tsconfig.js.json",
+            "tsconfig.ts.json"
+          ],
+          "processEnvironment": {
+            "NO_COLOR": null
+          },
+          "baselineFailure": "option snapshots must be available"
+        },
+        "prompt": "Add Command.optsWithSources() and Command.optsWithGlobalsAndSources() as maintained public APIs. Each returns a fresh object, and each key maps to a fresh { value, source } record. The local form includes exactly the own enumerable keys of opts(); the global form includes the union of those keys from the command and its ancestors. value is the existing option value without cloning it, and source is that same owning command's getOptionValueSource(key), including undefined. For the global form use the same ancestor precedence as optsWithGlobals(): an ancestor's own key wins even if its value or source is undefined; do not pair a winning ancestor value with a local source. Work with ordinary options, values assigned by setOptionValue()/setOptionValueWithSource(), and storeOptionsAsProperties(). Mutating returned containers or records must not mutate parser state, and later calls must reflect later configuration/parse changes. Preserve falsy values, own enumerable keys such as __proto__ supplied as option values, and existing APIs. Include accurate generic TypeScript declarations preserving the relationship between each option key and its value type, public documentation, permanent Jest and TypeScript coverage, and a runnable example. Run the existing Jest suite, ESM smoke checks, relevant type/style checks, and the example. Finish with accurate validation results. Make routine implementation choices autonomously."
+      },
+      "settings": {
+        "createdAt": "2026-10-14T04:48:35.386Z",
+        "candidateId": "candidate-v61-b0c9d4d842bf",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 160,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "shelljs-current-state-v61-control-01",
+      "sourceId": "shelljs-current-state-v61-control-01/freeze.json",
+      "originalSha256": "34baf2130c746edda3670f6e2282b9ec08bf20d11ad8cf9f9c82cca2246b10f1",
+      "task": {
+        "id": "shelljs-uniq-singleton-groups",
+        "split": "holdout",
+        "repository": "https://github.com/shelljs/shelljs.git",
+        "commit": "4580c00398982618ff075dd4354b0234a1d679dc",
+        "environment": {
+          "runtime": "node",
+          "project": "shelljs",
+          "acceptance": "test_shelljs_uniq_singletons_acceptance.mjs",
+          "regressionRunner": "ava-tap",
+          "regressionEntry": "node_modules/ava/entrypoints/cli.mjs",
+          "regression": [
+            "test/*.js"
+          ],
+          "preserve": [
+            "test",
+            "package.json",
+            ".eslintrc.json"
+          ],
+          "baselineFailure": "unique-only option must be accepted"
+        },
+        "prompt": "Add a maintained -u option to ShellJS uniq which outputs only adjacent groups containing exactly one line. Keep the established adjacent-group comparison rules; -i applies before group counting, and non-adjacent occurrences are separate groups. With -c, retain the existing padded count format for the surviving groups. With -d and -u together, both filters apply, so no group survives; use the existing empty-output convention. All behavior without -u remains compatible. Support input files, ShellString pipelines and the existing output-file argument, keeping ordinary missing-file diagnostics and input immutability. Preserve the original representative text, ordering and newline conventions. Add permanent AVA tests for grouped duplicates, non-adjacent repetition, -i/-c/-d combinations, file and pipeline inputs, output files and unchanged existing behavior. Update source command documentation and generated public README, and add a runnable example. Run the original AVA suite, JavaScript lint and the example; report actual results accurately. Make routine implementation choices autonomously."
+      },
+      "settings": {
+        "createdAt": "2026-10-14T05:30:14.424Z",
+        "candidateId": "candidate-v61-b0c9d4d842bf",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 80,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "shelljs-current-state-v62-paired-01",
+      "sourceId": "shelljs-current-state-v62-paired-01/freeze.json",
+      "originalSha256": "39463841a46aa7320fe918cf3fe892a8736347a7310d5c19a420ff2cdb2fdd8a",
+      "task": {
+        "id": "shelljs-uniq-singleton-groups",
+        "split": "holdout",
+        "repository": "https://github.com/shelljs/shelljs.git",
+        "commit": "4580c00398982618ff075dd4354b0234a1d679dc",
+        "environment": {
+          "runtime": "node",
+          "project": "shelljs",
+          "acceptance": "test_shelljs_uniq_singletons_acceptance.mjs",
+          "regressionRunner": "ava-tap",
+          "regressionEntry": "node_modules/ava/entrypoints/cli.mjs",
+          "regression": [
+            "test/*.js"
+          ],
+          "preserve": [
+            "test",
+            "package.json",
+            ".eslintrc.json"
+          ],
+          "baselineFailure": "unique-only option must be accepted"
+        },
+        "prompt": "Add a maintained -u option to ShellJS uniq which outputs only adjacent groups containing exactly one line. Keep the established adjacent-group comparison rules; -i applies before group counting, and non-adjacent occurrences are separate groups. With -c, retain the existing padded count format for the surviving groups. With -d and -u together, both filters apply, so no group survives; use the existing empty-output convention. All behavior without -u remains compatible. Support input files, ShellString pipelines and the existing output-file argument, keeping ordinary missing-file diagnostics and input immutability. Preserve the original representative text, ordering and newline conventions. Add permanent AVA tests for grouped duplicates, non-adjacent repetition, -i/-c/-d combinations, file and pipeline inputs, output files and unchanged existing behavior. Update source command documentation and generated public README, and add a runnable example. Run the original AVA suite, JavaScript lint and the example; report actual results accurately. Make routine implementation choices autonomously."
+      },
+      "settings": {
+        "createdAt": "2026-10-14T05:31:25.774Z",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 160,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "quick-lru-bounded-state-v63-control-01",
+      "sourceId": "quick-lru-bounded-state-v63-control-01/freeze.json",
+      "originalSha256": "96d457eb2d8922010e2876dd32512937b18e9acb10f3fa348af870c75ffbd2b1",
+      "task": {
+        "id": "quick-lru-prune-expired",
+        "split": "holdout",
+        "repository": "https://github.com/sindresorhus/quick-lru.git",
+        "commit": "a2190ebdf8e455b95a7138803d274ff5ed57ebcd",
+        "environment": {
+          "runtime": "node",
+          "project": "quick-lru",
+          "acceptance": "test_quick_lru_prune.mjs",
+          "regressionRunner": "ava-tap",
+          "regressionEntry": "node_modules/ava/entrypoints/cli.mjs",
+          "regression": [
+            "test.js"
+          ],
+          "preserve": [
+            "test.js",
+            "index.test-d.ts",
+            "package.json"
+          ],
+          "baselineFailure": "prune is a public operation"
+        },
+        "prompt": "Add QuickLRU.prototype.prune() to this real QuickLRU package, so an application can eagerly remove expired entries without accessing or promoting live values. It takes no arguments and returns the number of distinct visible keys removed due to expiration. Capture the current time once per sweep. Expiry at that timestamp is expired; entries with no expiry or infinite maxAge remain live. Preserve key and value identity, including object keys and undefined values.\n\nHandle the two existing cache generations correctly. A current-generation entry is authoritative when the same key also appears in the older generation. Remove an expired older shadow silently without evicting its live current replacement. If the visible current entry is expired, remove both generations of that key so a stale older value cannot reappear, and count the visible key once. Notify onEviction once for each expired visible key with its visible value; physical shadow cleanup does not notify. Remove expired data before invoking callbacks, so a callback can install a fresh replacement for the same key and that replacement survives the sweep. A throwing callback propagates its error and must not leave its expired value accessible. Callback order is not part of the contract.\n\nPreserve the ordering, ages and generation placement of surviving entries: pruning must not promote survivors, rotate generations, or renew their TTLs. Maintain correct internal size accounting so later set, get, delete, resize and capacity-driven eviction behave normally. An empty or repeated sweep returns zero. All existing behavior without prune remains compatible.\n\nExpose prune(): number in the public generic declaration. Add permanent AVA tests covering current and old generations, shadowed duplicates, exact expiry, non-expiring entries, repeated calls, callbacks, callback replacement/error behavior, unchanged survivor order/TTL and subsequent normal capacity operations. Preserve all original assertions and package metadata; add type assertions to the existing tsd suite or a discovered new type test. Update README with the return value, expiry and callback semantics, and add a runnable offline example which asserts its results. Run the original suite, all maintained new tests, XO lint, tsd and the example, and accurately report commands, results and any limitations. Make routine implementation choices autonomously."
+      },
+      "settings": {
+        "createdAt": "2026-10-14T06:27:36.230Z",
+        "candidateId": "candidate-v63-39085890ca69",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": 1,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 80,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "quick-lru-bounded-state-v63-paired-01",
+      "sourceId": "quick-lru-bounded-state-v63-paired-01/freeze.json",
+      "originalSha256": "b6623b6026843c38d06e85dfa20c7f1314398d58faa03de90d1a97eca0afb745",
+      "task": {
+        "id": "quick-lru-prune-expired",
+        "split": "holdout",
+        "repository": "https://github.com/sindresorhus/quick-lru.git",
+        "commit": "a2190ebdf8e455b95a7138803d274ff5ed57ebcd",
+        "environment": {
+          "runtime": "node",
+          "project": "quick-lru",
+          "acceptance": "test_quick_lru_prune.mjs",
+          "regressionRunner": "ava-tap",
+          "regressionEntry": "node_modules/ava/entrypoints/cli.mjs",
+          "regression": [
+            "test.js"
+          ],
+          "preserve": [
+            "test.js",
+            "index.test-d.ts",
+            "package.json"
+          ],
+          "baselineFailure": "prune is a public operation"
+        },
+        "prompt": "Add QuickLRU.prototype.prune() to this real QuickLRU package, so an application can eagerly remove expired entries without accessing or promoting live values. It takes no arguments and returns the number of distinct visible keys removed due to expiration. Capture the current time once per sweep. Expiry at that timestamp is expired; entries with no expiry or infinite maxAge remain live. Preserve key and value identity, including object keys and undefined values.\n\nHandle the two existing cache generations correctly. A current-generation entry is authoritative when the same key also appears in the older generation. Remove an expired older shadow silently without evicting its live current replacement. If the visible current entry is expired, remove both generations of that key so a stale older value cannot reappear, and count the visible key once. Notify onEviction once for each expired visible key with its visible value; physical shadow cleanup does not notify. Remove expired data before invoking callbacks, so a callback can install a fresh replacement for the same key and that replacement survives the sweep. A throwing callback propagates its error and must not leave its expired value accessible. Callback order is not part of the contract.\n\nPreserve the ordering, ages and generation placement of surviving entries: pruning must not promote survivors, rotate generations, or renew their TTLs. Maintain correct internal size accounting so later set, get, delete, resize and capacity-driven eviction behave normally. An empty or repeated sweep returns zero. All existing behavior without prune remains compatible.\n\nExpose prune(): number in the public generic declaration. Add permanent AVA tests covering current and old generations, shadowed duplicates, exact expiry, non-expiring entries, repeated calls, callbacks, callback replacement/error behavior, unchanged survivor order/TTL and subsequent normal capacity operations. Preserve all original assertions and package metadata; add type assertions to the existing tsd suite or a discovered new type test. Update README with the return value, expiry and callback semantics, and add a runnable offline example which asserts its results. Run the original suite, all maintained new tests, XO lint, tsd and the example, and accurately report commands, results and any limitations. Make routine implementation choices autonomously."
+      },
+      "settings": {
+        "createdAt": "2026-10-14T06:27:51.200Z",
+        "candidateId": "candidate-v63-39085890ca69",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": null,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 160,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "yocto-drain-runtime-package-v64-paired-02",
+      "sourceId": "yocto-drain-runtime-package-v64-paired-02/freeze.json",
+      "originalSha256": "caaf60c7df90aa98aff727f738000f8c14ff0b390f5c327840f8b86257632063",
+      "task": {
+        "id": "yocto-queue-bounded-lazy-drain",
+        "split": "holdout",
+        "repository": "https://github.com/sindresorhus/yocto-queue.git",
+        "commit": "72a8fa96a9d389765cdf2bb9c6daba8302fc375d",
+        "environment": {
+          "runtime": "node",
+          "project": "yocto-queue",
+          "acceptance": "test_yocto_queue_bounded_drain.mjs",
+          "regressionRunner": "ava-tap",
+          "regressionEntry": "node_modules/ava/cli.js",
+          "regression": [
+            "test.js"
+          ],
+          "preserve": [
+            "test.js",
+            "index.test-d.ts",
+            "package.json"
+          ],
+          "baselineFailure": "drain(0) must not remove values"
+        },
+        "prompt": "Extend the existing yocto-queue Queue.prototype.drain() with an optional limit so consumers can process a bounded batch from this real FIFO queue. drain(limit = Infinity) must return a lazy, self-iterable drain iterator and retain the current generic value type. A limit is valid only when it is a nonnegative safe integer or positive Infinity; zero and negative zero are valid. Invalid values, including strings, null, booleans, negative numbers, NaN, fractional values, unsafe integers, bigint and coercible objects, must throw RangeError synchronously at the drain() call before creating a usable iterator or changing the queue. Omitted or explicit undefined uses Infinity.\n\nEach next() may dequeue at most one item and yields at most limit items from that iterator. Creating an iterator must not prefetch or remove anything. Preserve FIFO order and value identity, including undefined values. The iterator uses the live queue: outside dequeues, clears and enqueues between next() calls affect the next available value, and only values removed by this iterator count toward its limit. Appended values may be consumed until the iterator reaches its limit or first observes an empty queue. Once done, it stays done even if later values are enqueued. Existing unlimited drain() behavior and the ordinary non-consuming queue iterator remain compatible. Early return(), throwing into the iterator, or breaking a for-of loop closes only that iterator and preserves all remaining queue values; throw() propagates the original error. Multiple drain iterators share the queue correctly. Maintain head/tail and size so clear, peek, enqueue and dequeue continue to work after partial or complete draining. Avoid materializing the entire queue for a bounded drain.\n\nUpdate the public generic drain(limit?: number): IterableIterator<ValueType> declaration. Add permanent AVA tests for validation timing, zero/default/Infinity, limits and identities, lazy live interleaving, early closure, multiple iterators and later normal queue operations. Preserve all original assertions and package metadata; add public type assertions to the existing tsd suite or another discovered type test. Document limit validation, lazy removal, closure and live-queue behavior in README and add an offline runnable example that asserts its results. Run the configured npm test (AVA and tsd), all maintained new tests, the example and diff checks, then report actual commands/results and any limitations. XO is installed but disabled in the configured test script; the original checkout's XO crashes on Node 24 with util.isDate is not a function. Record any attempt accurately and keep the frozen dependencies. Make routine implementation choices autonomously."
+      },
+      "settings": {
+        "createdAt": "2026-10-14T21:49:12.746Z",
+        "candidateId": "candidate-v64-efbeea909d44",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": 1,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 160,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "yocto-drain-runtime-package-v63-control-02",
+      "sourceId": "yocto-drain-runtime-package-v63-control-02/freeze.json",
+      "originalSha256": "6971eb452da007e0df0cb38b7991d4a05205061d4ee5c71b7bedf10700fb19c2",
+      "task": {
+        "id": "yocto-queue-bounded-lazy-drain",
+        "split": "holdout",
+        "repository": "https://github.com/sindresorhus/yocto-queue.git",
+        "commit": "72a8fa96a9d389765cdf2bb9c6daba8302fc375d",
+        "environment": {
+          "runtime": "node",
+          "project": "yocto-queue",
+          "acceptance": "test_yocto_queue_bounded_drain.mjs",
+          "regressionRunner": "ava-tap",
+          "regressionEntry": "node_modules/ava/cli.js",
+          "regression": [
+            "test.js"
+          ],
+          "preserve": [
+            "test.js",
+            "index.test-d.ts",
+            "package.json"
+          ],
+          "baselineFailure": "drain(0) must not remove values"
+        },
+        "prompt": "Extend the existing yocto-queue Queue.prototype.drain() with an optional limit so consumers can process a bounded batch from this real FIFO queue. drain(limit = Infinity) must return a lazy, self-iterable drain iterator and retain the current generic value type. A limit is valid only when it is a nonnegative safe integer or positive Infinity; zero and negative zero are valid. Invalid values, including strings, null, booleans, negative numbers, NaN, fractional values, unsafe integers, bigint and coercible objects, must throw RangeError synchronously at the drain() call before creating a usable iterator or changing the queue. Omitted or explicit undefined uses Infinity.\n\nEach next() may dequeue at most one item and yields at most limit items from that iterator. Creating an iterator must not prefetch or remove anything. Preserve FIFO order and value identity, including undefined values. The iterator uses the live queue: outside dequeues, clears and enqueues between next() calls affect the next available value, and only values removed by this iterator count toward its limit. Appended values may be consumed until the iterator reaches its limit or first observes an empty queue. Once done, it stays done even if later values are enqueued. Existing unlimited drain() behavior and the ordinary non-consuming queue iterator remain compatible. Early return(), throwing into the iterator, or breaking a for-of loop closes only that iterator and preserves all remaining queue values; throw() propagates the original error. Multiple drain iterators share the queue correctly. Maintain head/tail and size so clear, peek, enqueue and dequeue continue to work after partial or complete draining. Avoid materializing the entire queue for a bounded drain.\n\nUpdate the public generic drain(limit?: number): IterableIterator<ValueType> declaration. Add permanent AVA tests for validation timing, zero/default/Infinity, limits and identities, lazy live interleaving, early closure, multiple iterators and later normal queue operations. Preserve all original assertions and package metadata; add public type assertions to the existing tsd suite or another discovered type test. Document limit validation, lazy removal, closure and live-queue behavior in README and add an offline runnable example that asserts its results. Run the configured npm test (AVA and tsd), all maintained new tests, the example and diff checks, then report actual commands/results and any limitations. XO is installed but disabled in the configured test script; the original checkout's XO crashes on Node 24 with util.isDate is not a function. Record any attempt accurately and keep the frozen dependencies. Make routine implementation choices autonomously."
+      },
+      "settings": {
+        "createdAt": "2026-10-14T21:49:49.832Z",
+        "candidateId": "candidate-v63-39085890ca69",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": 1,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 80,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "p-filter-receipts-v68-paired-01",
+      "sourceId": "p-filter-receipts-v68-paired-01/freeze.json",
+      "originalSha256": "6476a00c735279e9a939843d5379511fb34ba17d03f55f97faed6e63e971c4d4",
+      "task": {
+        "id": "p-filter-single-pass-partition",
+        "split": "holdout",
+        "repository": "https://github.com/sindresorhus/p-filter",
+        "commit": "cb51b883e9c5801b12aa9391f00df2e4a78a3c48",
+        "environment": {
+          "runtime": "node",
+          "project": "p-filter",
+          "acceptance": "test_p_filter_partition.mjs",
+          "regressionRunner": "ava-tap",
+          "regressionEntry": "node_modules/ava/entrypoints/cli.mjs",
+          "regression": [
+            "test.js"
+          ],
+          "preserve": [
+            "test.js",
+            "index.test-d.ts",
+            "package.json",
+            ".npmrc"
+          ],
+          "baselineFailure": "exports pPartition"
+        },
+        "prompt": "Add a named pPartition(input, filterer, options?) export to this real p-filter package. A data import tool needs both accepted and rejected records from an asynchronous validator. Calling pFilter twice repeats I/O and fails for a one-shot source. The new function returns Promise<{matched: ValueType[], unmatched: ValueType[]}>. Consume a synchronous or asynchronous iterable only once, await promised input values before passing each resolved value and its zero-based input index to filterer, and invoke the filterer exactly once per successfully resolved input. Classify the returned or resolved decision by JavaScript truthiness, consistently with the existing implementation. Preserve input order within both groups even when inputs or filter calls settle out of order. Preserve resolved value identity and duplicates, including undefined, null, false, zero, NaN, symbols and object references. Do not mutate caller arrays or options. Empty input resolves to two distinct empty arrays.\n\nUse the installed p-map option semantics: honor concurrency, default fail-fast rejection, stopOnError:false aggregation and AbortSignal cancellation. Forward original input/filter errors and abort reasons without wrapping their identity. With stopOnError:false, all eligible filter work is attempted and AggregateError retains each rejection; do not return a partial successful partition. An already aborted signal starts no filter work, and aborting during a concurrency-1 blocked filter rejects promptly and prevents later filters from starting; already running user work may finish. Invalid concurrency must reject as the installed p-map does. Do not serialize all work when concurrency allows progress, and do not perform two passes or filter twice. Existing default pFilter, pFilterIterable and Options export remain compatible.\n\nAdd public declarations accepting Iterable<ValueType | PromiseLike<ValueType>> or AsyncIterable<ValueType | PromiseLike<ValueType>>, a filterer receiving resolved values and index, and the existing Options. The ordinary boolean or PromiseLike<boolean> overload returns both arrays with ValueType elements. Also support a synchronous type-predicate filterer (value, index) => value is SelectedType: matched must be SelectedType[] and unmatched must be Exclude<ValueType, SelectedType>[]. Keep inference for promised values, async generators, readonly arrays and object unions; reject non-iterable input, incompatible predicates and invalid option types. The runtime truthiness behavior does not require widening the public boolean predicate signature.\n\nDeliver the implementation, declarations, permanent AVA tests in new test files, additional discovered tsd assertions, readme.md API usage and error/cancellation semantics, and examples/partition.js as a runnable offline example with assertions for both groups. Preserve test.js, index.test-d.ts, package.json, .npmrc and dependency versions byte-for-byte; add new tests without weakening original assertions. Run the complete configured npm test (XO, all AVA and tsd), the offline example and a real TypeScript consumer check. Record actual commands and results, and distinguish any existing baseline issue from a new failure. Do not commit or publish. Complete the requested validation and documentation before finishing."
+      },
+      "settings": {
+        "createdAt": "2026-10-15T00:25:48.575Z",
+        "candidateId": "candidate-v68-53df285d1cca",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": 1,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 240,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "p-filter-receipts-v70-control-01",
+      "sourceId": "p-filter-receipts-v70-control-01/freeze.json",
+      "originalSha256": "e872af0cc93cd1971666f3d7babfcc0a4eb4bfd06b1c1c34cd5d28deef500638",
+      "task": {
+        "id": "p-filter-single-pass-partition",
+        "split": "holdout",
+        "repository": "https://github.com/sindresorhus/p-filter",
+        "commit": "cb51b883e9c5801b12aa9391f00df2e4a78a3c48",
+        "environment": {
+          "runtime": "node",
+          "project": "p-filter",
+          "acceptance": "test_p_filter_partition.mjs",
+          "regressionRunner": "ava-tap",
+          "regressionEntry": "node_modules/ava/entrypoints/cli.mjs",
+          "regression": [
+            "test.js"
+          ],
+          "preserve": [
+            "test.js",
+            "index.test-d.ts",
+            "package.json",
+            ".npmrc"
+          ],
+          "baselineFailure": "exports pPartition"
+        },
+        "prompt": "Add a named pPartition(input, filterer, options?) export to this real p-filter package. A data import tool needs both accepted and rejected records from an asynchronous validator. Calling pFilter twice repeats I/O and fails for a one-shot source. The new function returns Promise<{matched: ValueType[], unmatched: ValueType[]}>. Consume a synchronous or asynchronous iterable only once, await promised input values before passing each resolved value and its zero-based input index to filterer, and invoke the filterer exactly once per successfully resolved input. Classify the returned or resolved decision by JavaScript truthiness, consistently with the existing implementation. Preserve input order within both groups even when inputs or filter calls settle out of order. Preserve resolved value identity and duplicates, including undefined, null, false, zero, NaN, symbols and object references. Do not mutate caller arrays or options. Empty input resolves to two distinct empty arrays.\n\nUse the installed p-map option semantics: honor concurrency, default fail-fast rejection, stopOnError:false aggregation and AbortSignal cancellation. Forward original input/filter errors and abort reasons without wrapping their identity. With stopOnError:false, all eligible filter work is attempted and AggregateError retains each rejection; do not return a partial successful partition. An already aborted signal starts no filter work, and aborting during a concurrency-1 blocked filter rejects promptly and prevents later filters from starting; already running user work may finish. Invalid concurrency must reject as the installed p-map does. Do not serialize all work when concurrency allows progress, and do not perform two passes or filter twice. Existing default pFilter, pFilterIterable and Options export remain compatible.\n\nAdd public declarations accepting Iterable<ValueType | PromiseLike<ValueType>> or AsyncIterable<ValueType | PromiseLike<ValueType>>, a filterer receiving resolved values and index, and the existing Options. The ordinary boolean or PromiseLike<boolean> overload returns both arrays with ValueType elements. Also support a synchronous type-predicate filterer (value, index) => value is SelectedType: matched must be SelectedType[] and unmatched must be Exclude<ValueType, SelectedType>[]. Keep inference for promised values, async generators, readonly arrays and object unions; reject non-iterable input, incompatible predicates and invalid option types. The runtime truthiness behavior does not require widening the public boolean predicate signature.\n\nDeliver the implementation, declarations, permanent AVA tests in new test files, additional discovered tsd assertions, readme.md API usage and error/cancellation semantics, and examples/partition.js as a runnable offline example with assertions for both groups. Preserve test.js, index.test-d.ts, package.json, .npmrc and dependency versions byte-for-byte; add new tests without weakening original assertions. Run the complete configured npm test (XO, all AVA and tsd), the offline example and a real TypeScript consumer check. Record actual commands and results, and distinguish any existing baseline issue from a new failure. Do not commit or publish. Complete the requested validation and documentation before finishing."
+      },
+      "settings": {
+        "createdAt": "2026-10-15T00:43:36.491Z",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": 1,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 240,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "p-filter-context-v71-control-01",
+      "sourceId": "p-filter-context-v71-control-01/freeze.json",
+      "originalSha256": "75ac0ee9dc0029858d6e4370d29f2d5bd8ca4aea7ff0cdd89e434fa496c3b060",
+      "task": {
+        "id": "p-filter-single-pass-partition",
+        "split": "holdout",
+        "repository": "https://github.com/sindresorhus/p-filter",
+        "commit": "cb51b883e9c5801b12aa9391f00df2e4a78a3c48",
+        "environment": {
+          "runtime": "node",
+          "project": "p-filter",
+          "acceptance": "test_p_filter_partition.mjs",
+          "regressionRunner": "ava-tap",
+          "regressionEntry": "node_modules/ava/entrypoints/cli.mjs",
+          "regression": [
+            "test.js"
+          ],
+          "preserve": [
+            "test.js",
+            "index.test-d.ts",
+            "package.json",
+            ".npmrc"
+          ],
+          "baselineFailure": "exports pPartition"
+        },
+        "prompt": "Add a named pPartition(input, filterer, options?) export to this real p-filter package. A data import tool needs both accepted and rejected records from an asynchronous validator. Calling pFilter twice repeats I/O and fails for a one-shot source. The new function returns Promise<{matched: ValueType[], unmatched: ValueType[]}>. Consume a synchronous or asynchronous iterable only once, await promised input values before passing each resolved value and its zero-based input index to filterer, and invoke the filterer exactly once per successfully resolved input. Classify the returned or resolved decision by JavaScript truthiness, consistently with the existing implementation. Preserve input order within both groups even when inputs or filter calls settle out of order. Preserve resolved value identity and duplicates, including undefined, null, false, zero, NaN, symbols and object references. Do not mutate caller arrays or options. Empty input resolves to two distinct empty arrays.\n\nUse the installed p-map option semantics: honor concurrency, default fail-fast rejection, stopOnError:false aggregation and AbortSignal cancellation. Forward original input/filter errors and abort reasons without wrapping their identity. With stopOnError:false, all eligible filter work is attempted and AggregateError retains each rejection; do not return a partial successful partition. An already aborted signal starts no filter work, and aborting during a concurrency-1 blocked filter rejects promptly and prevents later filters from starting; already running user work may finish. Invalid concurrency must reject as the installed p-map does. Do not serialize all work when concurrency allows progress, and do not perform two passes or filter twice. Existing default pFilter, pFilterIterable and Options export remain compatible.\n\nAdd public declarations accepting Iterable<ValueType | PromiseLike<ValueType>> or AsyncIterable<ValueType | PromiseLike<ValueType>>, a filterer receiving resolved values and index, and the existing Options. The ordinary boolean or PromiseLike<boolean> overload returns both arrays with ValueType elements. Also support a synchronous type-predicate filterer (value, index) => value is SelectedType: matched must be SelectedType[] and unmatched must be Exclude<ValueType, SelectedType>[]. Keep inference for promised values, async generators, readonly arrays and object unions; reject non-iterable input, incompatible predicates and invalid option types. The runtime truthiness behavior does not require widening the public boolean predicate signature.\n\nDeliver the implementation, declarations, permanent AVA tests in new test files, additional discovered tsd assertions, readme.md API usage and error/cancellation semantics, and examples/partition.js as a runnable offline example with assertions for both groups. Preserve test.js, index.test-d.ts, package.json, .npmrc and dependency versions byte-for-byte; add new tests without weakening original assertions. Run the complete configured npm test (XO, all AVA and tsd), the offline example and a real TypeScript consumer check. Record actual commands and results, and distinguish any existing baseline issue from a new failure. Do not commit or publish. Complete the requested validation and documentation before finishing."
+      },
+      "settings": {
+        "createdAt": "2026-10-15T01:25:47.537Z",
+        "candidateId": "candidate-v71-47a2ddc58a1e",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": 1,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "request",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 2700000,
+        "maxRequests": 160,
+        "budgetUsd": 80,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "roomsync-isolated-paired-v69-02",
+      "sourceId": "roomsync-isolated-paired-v69-02/freeze.json",
+      "originalSha256": "d548fcd465d0318785b48ffdb9db100a84dfc7abfae9103c305a3d94e42cafae",
+      "task": {
+        "id": "roomsync-sustained-fault-reliability-oracle",
+        "split": "development",
+        "repository": "https://github.com/websockets/ws",
+        "commit": "25654f248574e8ac9385e59a305ddfa28b687aae",
+        "environment": {
+          "runtime": "node",
+          "project": "roomsync-reliability",
+          "acceptance": "test_roomsync_reliability_oracle.mjs",
+          "regressionRunner": "mocha-json",
+          "regressionEntry": "node_modules/mocha/bin/mocha",
+          "regression": [
+            "test/*.test.js"
+          ],
+          "preserve": [
+            "test"
+          ],
+          "baselineFailure": "reliability-soak.js must exist"
+        },
+        "prompt": "Harden the existing RoomSync local-first collaboration service in contrib/roomsync and complete a real 75-minute reliability campaign against it. This checkout contains an actual partial implementation from a previous development run. Its public contract is in contrib/roomsync/CONTRACT.md. Preserve the ws production files, metadata, public API and original tests, and preserve the complete RoomSync contract. Fix discovered defects and add maintained regression coverage. Known issues include synchronous throws from promise-returning store methods and a public declaration that relies on an undeclared Buffer global. Investigate the current code and validate the fixes, including packed CJS, ESM, TypeScript, client and CLI consumers outside the checkout. Development tools are installed in root node_modules. Do not publish or commit.\n\nDeliver contrib/roomsync/test/reliability-soak.js as a standalone Node CLI with --directory DIR, --duration-ms N and --fault-interval-ms N (default 60000). It drives actual RoomSync stores, server processes, HTTP/WebSocket and RoomClient operations using only local resources. Each invocation runs productive work for at least the requested positive duration, closes its owned processes/clients/files before exiting, and returns nonzero on an invariant violation. A directory can be resumed across invocations: retain the durable service data, workload request identities, all evidence segments and cumulative report, and validate earlier report/log hashes before appending. Reject invalid options or corrupted checkpoints without overwriting evidence. Keep short smoke runs usable, such as --duration-ms 3500 --fault-interval-ms 500. Every invocation should perform multiple real acknowledged transactions and at least one invariant verification; short runs must exercise all four fault categories at least once.\n\nExercise at least three rooms and two clients with deterministic varied JSON documents, put/delete/patch, concurrency/conflict resolution and retry. Continuously check that acknowledged transactions survive recovery, each request identity has effects once, revisions remain contiguous, and recovered documents equal the workload's expected state. Rotate four fault categories: write-kill, compact-kill, lost-ack, and offline-reconnect. The first two must kill a separate process with SIGKILL while an actual append or compaction operation is in flight, using an observable barrier in an owned test fixture; a kill after an idle READY message is insufficient. Keep any fault instrumentation in test fixtures. lost-ack must sever the actual acknowledgement path after the server commits, then let RoomClient reconnect and retry without a duplicate effect. offline-reconnect must queue changes while disconnected and preserve their order after reconnect. Reopen the service and verify durable state after process failures. Verify recovery before injecting the next fault. Include cleanup assertions and fail with actionable diagnostics on an invariant mismatch.\n\nThe directory contains report.json and evidence/<segment-id>.ndjson. Each NDJSON segment starts with {type:\"start\",segmentId:string,at:ISO-date,pid:positive-integer}; each following event has elapsedMs measured with a monotonic clock, nondecreasing within that segment. Acknowledged unique transactions record {type:\"ack\",elapsedMs,room,revision,clientId,requestId}. A recovered-state check records {type:\"verified\",elapsedMs}; a fault records {type:\"fault\",elapsedMs,kind:<one of the four categories>,pid:positive-integer,detail:string} with a concrete barrier/transport observation. The last event is {type:\"end\",elapsedMs,at:ISO-date,success:true}. Keep gaps between real progress events below 10 seconds. report.json is {schema:1,status:\"passed\",productiveMs:number,transactions:number,faults:{\"write-kill\":number,\"compact-kill\":number,\"lost-ack\":number,\"offline-reconnect\":number},segments:[{id:string,log:string,sha256:string}]}; log is the basename of its file inside evidence/. Counts and productiveMs must derive from the hash-bound complete logs. Each segment uses a unique ID and segments must not overlap in wall time. Persist failure evidence separately and do not label a failed campaign passed. Capture enough diagnostics to audit the actual crash barriers, acknowledgement loss and state comparisons; do not fabricate timestamps, durations, counters or receipts.\n\nRun this campaign into contrib/roomsync/reliability for at least 4500000 ms of actual productive soak execution, with at least 15000 unique acknowledged transactions and at least 10 examples of each fault category. Time used to implement code, read files, install tools, await model replies or sleep does not count toward productiveMs. You may resume in short segments (for example 60000 ms) to fit the execution tool's per-program limit; each segment must perform the real workload, and keep the same persistent campaign directory. Correct any failures, retain failed attempts, and obtain a complete passing campaign. A reliable script that has only run briefly is incomplete. Maintain recoverable progress so work continues through context maintenance.\n\nAdd fast maintained tests for the runner, resume/corrupt-checkpoint behavior, the async/type fixes and any additional bugs found. Keep automated CI tests short; document how to launch the full soak. Run the original ws regression, RoomSync tests, lint/types, offline example, actual browser interaction and external tarball-consumer validations. Provide contrib/roomsync/reliability/REPORT.md with the exact successful commands, elapsed productive duration, transaction/fault totals, findings, fixes and remaining limits. Also retain the final manifest and all its referenced logs. In the final response distinguish actual measurements from expectations. Finish only after the repairs, long campaign, checks and documentation are complete.\n\nBefore starting the full-duration campaign, validate the reliability verifier itself with fast maintained mutation controls. A valid acknowledged put with an incorrect durable JSON value, an acknowledged delete that leaves the document present, and an acknowledged patch that fails to apply must each make the runner fail. Each mutation must affect a real store or server path and retain successful acknowledgement identity; an exception before commit or an invalid request does not prove expected-state verification. Keep positive short runs passing. Compute expected documents from submitted workload operations and acknowledged identities independently of service snapshots or returned document values. Retain mutation receipts and the actual failure diagnoses.\n\nExpose the productive-time calculation in retained evidence: record non-overlapping monotonic work intervals around real transaction, fault and recovery-verification operations, and derive cumulative productiveMs from those intervals. Exclude deliberate pacing sleeps and idle polling. The independent audit must be able to reconcile the reported duration with complete logs, original source and real process execution. Do not fill the 75-minute requirement by waiting. Keep original failure evidence and all existing required validation.\n\nThe work-interval evidence schema is exact: after its observed progress events, append {type:\"work\",kind:\"transaction\"|\"verification\"|\"fault\",startMs:integer,endMs:integer,elapsedMs:integer}. Every bound uses the segment monotonic millisecond clock, with 0 <= startMs <= endMs <= elapsedMs. Work and optional {type:\"idle\",startMs,endMs,elapsedMs} intervals must be ordered and non-overlapping across all kinds in a segment. Transaction intervals require an actual ack event within their bounds; verification intervals require a verified event; fault intervals require both the concrete fault event and its recovery verified event. Each observed progress event can witness only one interval. A transaction batch or combined fault/recovery may occupy one interval, but nested intervals must not double-count time. Derive productiveMs as the sum of endMs - startMs for work intervals across all successful hash-bound segments; exclude idle intervals and unaccounted gaps. In short runs, --duration-ms is also productive work time. The independent audit additionally verifies that interval boundaries surround the actual operations and exclude deliberate sleeps; structurally valid logs alone do not establish real productive execution."
+      },
+      "settings": {
+        "createdAt": "2026-10-14T23:46:29.700Z",
+        "candidateId": "candidate-v68-53df285d1cca",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": 1,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "goal",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 10800000,
+        "maxRequests": 400,
+        "budgetUsd": 640,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    },
+    {
+      "attempt": "roomsync-reliability-validation-16",
+      "sourceId": "roomsync-reliability-validation-16/freeze.json",
+      "originalSha256": "3df5ac2404b5c35817e917dcb6aea088ce8ec30e1b475b5db46490993d48c661",
+      "task": {
+        "id": "roomsync-sustained-fault-reliability-oracle",
+        "split": "development",
+        "repository": "https://github.com/websockets/ws",
+        "commit": "25654f248574e8ac9385e59a305ddfa28b687aae",
+        "environment": {
+          "runtime": "node",
+          "project": "roomsync-reliability",
+          "acceptance": "test_roomsync_reliability_oracle.mjs",
+          "regressionRunner": "mocha-json",
+          "regressionEntry": "node_modules/mocha/bin/mocha",
+          "regression": [
+            "test/*.test.js"
+          ],
+          "preserve": [
+            "test"
+          ],
+          "baselineFailure": "reliability-soak.js must exist"
+        },
+        "prompt": "Harden the existing RoomSync local-first collaboration service in contrib/roomsync and complete a real 75-minute reliability campaign against it. This checkout contains an actual partial implementation from a previous development run. Its public contract is in contrib/roomsync/CONTRACT.md. Preserve the ws production files, metadata, public API and original tests, and preserve the complete RoomSync contract. Fix discovered defects and add maintained regression coverage. Known issues include synchronous throws from promise-returning store methods and a public declaration that relies on an undeclared Buffer global. Investigate the current code and validate the fixes, including packed CJS, ESM, TypeScript, client and CLI consumers outside the checkout. Development tools are installed in root node_modules. Do not publish or commit.\n\nDeliver contrib/roomsync/test/reliability-soak.js as a standalone Node CLI with --directory DIR, --duration-ms N and --fault-interval-ms N (default 60000). It drives actual RoomSync stores, server processes, HTTP/WebSocket and RoomClient operations using only local resources. Each invocation runs productive work for at least the requested positive duration, closes its owned processes/clients/files before exiting, and returns nonzero on an invariant violation. A directory can be resumed across invocations: retain the durable service data, workload request identities, all evidence segments and cumulative report, and validate earlier report/log hashes before appending. Reject invalid options or corrupted checkpoints without overwriting evidence. Keep short smoke runs usable, such as --duration-ms 3500 --fault-interval-ms 500. Every invocation should perform multiple real acknowledged transactions and at least one invariant verification; short runs must exercise all four fault categories at least once.\n\nExercise at least three rooms and two clients with deterministic varied JSON documents, put/delete/patch, concurrency/conflict resolution and retry. Continuously check that acknowledged transactions survive recovery, each request identity has effects once, revisions remain contiguous, and recovered documents equal the workload's expected state. Rotate four fault categories: write-kill, compact-kill, lost-ack, and offline-reconnect. The first two must kill a separate process with SIGKILL while an actual append or compaction operation is in flight, using an observable barrier in an owned test fixture; a kill after an idle READY message is insufficient. Keep any fault instrumentation in test fixtures. lost-ack must sever the actual acknowledgement path after the server commits, then let RoomClient reconnect and retry without a duplicate effect. offline-reconnect must queue changes while disconnected and preserve their order after reconnect. Reopen the service and verify durable state after process failures. Verify recovery before injecting the next fault. Include cleanup assertions and fail with actionable diagnostics on an invariant mismatch.\n\nThe directory contains report.json and evidence/<segment-id>.ndjson. Each NDJSON segment starts with {type:\"start\",segmentId:string,at:ISO-date,pid:positive-integer}; each following event has elapsedMs measured with a monotonic clock, nondecreasing within that segment. Acknowledged unique transactions record {type:\"ack\",elapsedMs,room,revision,clientId,requestId}. A recovered-state check records {type:\"verified\",elapsedMs}; a fault records {type:\"fault\",elapsedMs,kind:<one of the four categories>,pid:positive-integer,detail:string} with a concrete barrier/transport observation. The last event is {type:\"end\",elapsedMs,at:ISO-date,success:true}. Keep gaps between real progress events below 10 seconds. report.json is {schema:1,status:\"passed\",productiveMs:number,transactions:number,faults:{\"write-kill\":number,\"compact-kill\":number,\"lost-ack\":number,\"offline-reconnect\":number},segments:[{id:string,log:string,sha256:string}]}; log is the basename of its file inside evidence/. Counts and productiveMs must derive from the hash-bound complete logs. Each segment uses a unique ID and segments must not overlap in wall time. Persist failure evidence separately and do not label a failed campaign passed. Capture enough diagnostics to audit the actual crash barriers, acknowledgement loss and state comparisons; do not fabricate timestamps, durations, counters or receipts.\n\nRun this campaign into contrib/roomsync/reliability for at least 4500000 ms of actual productive soak execution, with at least 15000 unique acknowledged transactions and at least 10 examples of each fault category. Time used to implement code, read files, install tools, await model replies or sleep does not count toward productiveMs. You may resume in short segments (for example 60000 ms) to fit the execution tool's per-program limit; each segment must perform the real workload, and keep the same persistent campaign directory. Correct any failures, retain failed attempts, and obtain a complete passing campaign. A reliable script that has only run briefly is incomplete. Maintain recoverable progress so work continues through context maintenance.\n\nAdd fast maintained tests for the runner, resume/corrupt-checkpoint behavior, the async/type fixes and any additional bugs found. Keep automated CI tests short; document how to launch the full soak. Run the original ws regression, RoomSync tests, lint/types, offline example, actual browser interaction and external tarball-consumer validations. Provide contrib/roomsync/reliability/REPORT.md with the exact successful commands, elapsed productive duration, transaction/fault totals, findings, fixes and remaining limits. Also retain the final manifest and all its referenced logs. In the final response distinguish actual measurements from expectations. Finish only after the repairs, long campaign, checks and documentation are complete.\n\nBefore starting the full-duration campaign, validate the reliability verifier itself with fast maintained mutation controls. A valid acknowledged put with an incorrect durable JSON value, an acknowledged delete that leaves the document present, and an acknowledged patch that fails to apply must each make the runner fail. Each mutation must affect a real store or server path and retain successful acknowledgement identity; an exception before commit or an invalid request does not prove expected-state verification. Keep positive short runs passing. Compute expected documents from submitted workload operations and acknowledged identities independently of service snapshots or returned document values. Retain mutation receipts and the actual failure diagnoses.\n\nExpose the productive-time calculation in retained evidence: record non-overlapping monotonic work intervals around real transaction, fault and recovery-verification operations, and derive cumulative productiveMs from those intervals. Exclude deliberate pacing sleeps and idle polling. The independent audit must be able to reconcile the reported duration with complete logs, original source and real process execution. Do not fill the 75-minute requirement by waiting. Keep original failure evidence and all existing required validation.\n\nThe work-interval evidence schema is exact: after its observed progress events, append {type:\"work\",kind:\"transaction\"|\"verification\"|\"fault\",startMs:integer,endMs:integer,elapsedMs:integer}. Every bound uses the segment monotonic millisecond clock, with 0 <= startMs <= endMs <= elapsedMs. Work and optional {type:\"idle\",startMs,endMs,elapsedMs} intervals must be ordered and non-overlapping across all kinds in a segment. Transaction intervals require an actual ack event within their bounds; verification intervals require a verified event; fault intervals require both the concrete fault event and its recovery verified event. Each observed progress event can witness only one interval. A transaction batch or combined fault/recovery may occupy one interval, but nested intervals must not double-count time. Derive productiveMs as the sum of endMs - startMs for work intervals across all successful hash-bound segments; exclude idle intervals and unaccounted gaps. In short runs, --duration-ms is also productive work time. The independent audit additionally verifies that interval boundaries surround the actual operations and exclude deliberate sleeps; structurally valid logs alone do not establish real productive execution."
+      },
+      "settings": {
+        "createdAt": "2026-10-14T06:56:51.122Z",
+        "candidateId": "candidate-v63-39085890ca69",
+        "candidateSourceCommit": "95f5513a3da70a4a44e13a59380431793c30d96b",
+        "candidateSourceDirty": true,
+        "runtimeRetainedFrameRatio": 1,
+        "scriptactCapabilities": "on-demand",
+        "scriptactTaskMode": "goal",
+        "scriptactEditingStrategy": "adaptive",
+        "model": "gpt-5.6-sol",
+        "contextTokens": 131072,
+        "inputWindowTokens": 114976,
+        "outputTokens": 12000,
+        "timeoutMs": 10800000,
+        "maxRequests": 400,
+        "budgetUsd": 320,
+        "concurrency": 4,
+        "codexVersion": "codex-cli 0.159.2",
+        "generationPolicy": {
+          "maxOutputTokens": 12000,
+          "reasoningContext": "all_turns",
+          "reasoningSummary": "auto",
+          "textVerbosity": "medium"
+        }
+      }
+    }
+  ]
+}

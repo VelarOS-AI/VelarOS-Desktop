@@ -1,0 +1,97 @@
+{
+  "at": "2026-10-14T23:40:12.013Z",
+  "classification": "Stopped contaminated long comparison; not a valid paired quality or speed outcome",
+  "incident": "archive:execution-wait-v68/cross-attempt-interference/incident.json",
+  "attempts": [
+    {
+      "attempt": "roomsync-reliability-validation-17",
+      "actor": "scriptact",
+      "solve": {
+        "status": "failed",
+        "failure": "Campaign budget has insufficient unreserved funds",
+        "code": null,
+        "signal": null,
+        "cancelled": false,
+        "solveMs": 3702786,
+        "requestCountIncludingRejection": 251
+      },
+      "accounting": {
+        "requests": 250,
+        "rejectedBeforeDispatch": 1,
+        "rejectionCodes": {
+          "CAMPAIGN_BUDGET_EXHAUSTED": 1
+        },
+        "requestStatuses": {
+          "http-200": 238,
+          "http-200-interrupted": 7,
+          "unknown": 5
+        },
+        "measuredRequests": 238,
+        "missingUsageRequests": 12,
+        "tokenCoverage": "partial",
+        "knownInputTokens": 14897852,
+        "knownOutputTokens": 111055,
+        "knownCachedInputTokens": 7166464,
+        "knownCacheRatio": 0.48104008551031385,
+        "pricedRequests": 238,
+        "knownReferenceUsd": 36.013237600000025,
+        "totalReferenceUsd": null,
+        "unknownUsageReservationUsd": 240,
+        "providerDurations": {
+          "measuredRequests": 250,
+          "summedMs": 3592509.0518720015,
+          "p50Ms": 9730.117916999967,
+          "p95Ms": 60876.62716699997,
+          "meaning": "Physical upstream duration per request; overlapping requests are not task wall time"
+        },
+        "costBasis": "frozen-reference-pricing; not a provider invoice"
+      },
+      "committedUpperUsd": 310.91592520000023
+    },
+    {
+      "attempt": "roomsync-codex-long-paired-v68-01",
+      "actor": "codex",
+      "solve": {
+        "status": "cancelled",
+        "failure": null,
+        "code": null,
+        "signal": "SIGTERM",
+        "cancelled": true,
+        "solveMs": 1058191,
+        "requestCountIncludingRejection": null
+      },
+      "accounting": {
+        "requests": 163,
+        "rejectedBeforeDispatch": 0,
+        "rejectionCodes": {},
+        "requestStatuses": {
+          "http-200": 161,
+          "http-200-interrupted": 1,
+          "unknown": 1
+        },
+        "measuredRequests": 161,
+        "missingUsageRequests": 2,
+        "tokenCoverage": "partial",
+        "knownInputTokens": 7156449,
+        "knownOutputTokens": 46392,
+        "knownCachedInputTokens": 6976128,
+        "knownCacheRatio": 0.9748030063513343,
+        "pricedRequests": 161,
+        "knownReferenceUsd": 4.439575199999999,
+        "totalReferenceUsd": null,
+        "unknownUsageReservationUsd": 40,
+        "providerDurations": {
+          "measuredRequests": 163,
+          "summedMs": 1549936.402871001,
+          "p50Ms": 7185.379375000019,
+          "p95Ms": 19090.167333999998,
+          "meaning": "Physical upstream duration per request; overlapping requests are not task wall time"
+        },
+        "costBasis": "frozen-reference-pricing; not a provider invoice"
+      },
+      "committedUpperUsd": 48.4152304
+    }
+  ],
+  "qualifiedLongTask": false,
+  "firstThreeL17FailureSegmentsPrecedeCodexLaunch": true
+}

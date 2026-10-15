@@ -1,0 +1,329 @@
+{
+  "at": "2026-10-14T23:49:07.039676+00:00",
+  "source": "archive:execution-wait-v68/progress-audit/gateway/budget.json",
+  "scope": "Physical provider observations; reasoning token counts only, no hidden reasoning content",
+  "arms": [
+    {
+      "arm": "v68",
+      "requests": 7,
+      "providerMs": 68941.797666,
+      "input": 130263,
+      "cached": 105856,
+      "output": 3894,
+      "reasoningTokens": 377,
+      "knownReferenceUsd": 0.2178504,
+      "perRequest": [
+        {
+          "n": 1,
+          "status": "http-200",
+          "durationMs": 7442.864750000001,
+          "input": 8414,
+          "cached": 4992,
+          "output": 288,
+          "reasoningTokens": 0,
+          "knownReferenceUsd": 0.0214448,
+          "cacheKeyHash": "eb1a582de8c9eb045516193aa287fe17b4ce84fbc0a0146db0b7618057f118d9"
+        },
+        {
+          "n": 2,
+          "status": "http-200",
+          "durationMs": 7346.083334000001,
+          "input": 13303,
+          "cached": 8320,
+          "output": 410,
+          "reasoningTokens": 57,
+          "knownReferenceUsd": 0.03146,
+          "cacheKeyHash": "eb1a582de8c9eb045516193aa287fe17b4ce84fbc0a0146db0b7618057f118d9"
+        },
+        {
+          "n": 3,
+          "status": "http-200",
+          "durationMs": 2691.608082999999,
+          "input": 15038,
+          "cached": 13184,
+          "output": 57,
+          "reasoningTokens": 12,
+          "knownReferenceUsd": 0.013829600000000001,
+          "cacheKeyHash": "eb1a582de8c9eb045516193aa287fe17b4ce84fbc0a0146db0b7618057f118d9"
+        },
+        {
+          "n": 4,
+          "status": "http-200",
+          "durationMs": 8237.364415999997,
+          "input": 17332,
+          "cached": 14848,
+          "output": 420,
+          "reasoningTokens": 28,
+          "knownReferenceUsd": 0.0242752,
+          "cacheKeyHash": "eb1a582de8c9eb045516193aa287fe17b4ce84fbc0a0146db0b7618057f118d9"
+        },
+        {
+          "n": 5,
+          "status": "http-200",
+          "durationMs": 22587.196792000002,
+          "input": 22186,
+          "cached": 17152,
+          "output": 1512,
+          "reasoningTokens": 111,
+          "knownReferenceUsd": 0.057236800000000004,
+          "cacheKeyHash": "eb1a582de8c9eb045516193aa287fe17b4ce84fbc0a0146db0b7618057f118d9"
+        },
+        {
+          "n": 6,
+          "status": "http-200",
+          "durationMs": 12502.51174999999,
+          "input": 25476,
+          "cached": 22016,
+          "output": 887,
+          "reasoningTokens": 153,
+          "knownReferenceUsd": 0.0403864,
+          "cacheKeyHash": "eb1a582de8c9eb045516193aa287fe17b4ce84fbc0a0146db0b7618057f118d9"
+        },
+        {
+          "n": 7,
+          "status": "http-200",
+          "durationMs": 8134.168541000006,
+          "input": 28514,
+          "cached": 25344,
+          "output": 320,
+          "reasoningTokens": 16,
+          "knownReferenceUsd": 0.0292176,
+          "cacheKeyHash": "eb1a582de8c9eb045516193aa287fe17b4ce84fbc0a0146db0b7618057f118d9"
+        }
+      ]
+    },
+    {
+      "arm": "v67",
+      "requests": 12,
+      "providerMs": 150757.02033400012,
+      "input": 263726,
+      "cached": 206592,
+      "output": 5229,
+      "reasoningTokens": 487,
+      "knownReferenceUsd": 0.4157528,
+      "perRequest": [
+        {
+          "n": 1,
+          "status": "http-200",
+          "durationMs": 4618.6442090000055,
+          "input": 8270,
+          "cached": 0,
+          "output": 258,
+          "reasoningTokens": 0,
+          "knownReferenceUsd": 0.03824,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 2,
+          "status": "http-200",
+          "durationMs": 9118.291792000004,
+          "input": 13180,
+          "cached": 8064,
+          "output": 717,
+          "reasoningTokens": 85,
+          "knownReferenceUsd": 0.0380296,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 3,
+          "status": "http-200",
+          "durationMs": 5144.186875000014,
+          "input": 15227,
+          "cached": 13056,
+          "output": 126,
+          "reasoningTokens": 25,
+          "knownReferenceUsd": 0.0164264,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 4,
+          "status": "http-200",
+          "durationMs": 3276.5521250000165,
+          "input": 17181,
+          "cached": 0,
+          "output": 106,
+          "reasoningTokens": 9,
+          "knownReferenceUsd": 0.070844,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 5,
+          "status": "http-200",
+          "durationMs": 3711.195584000001,
+          "input": 19313,
+          "cached": 15104,
+          "output": 108,
+          "reasoningTokens": 15,
+          "knownReferenceUsd": 0.0250376,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 6,
+          "status": "http-200",
+          "durationMs": 3284.31266700002,
+          "input": 21571,
+          "cached": 17024,
+          "output": 118,
+          "reasoningTokens": 16,
+          "knownReferenceUsd": 0.0273576,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 7,
+          "status": "http-200",
+          "durationMs": 5082.354083000013,
+          "input": 23992,
+          "cached": 21376,
+          "output": 118,
+          "reasoningTokens": 13,
+          "knownReferenceUsd": 0.0213744,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 8,
+          "status": "http-200",
+          "durationMs": 8452.33454099999,
+          "input": 28259,
+          "cached": 23808,
+          "output": 547,
+          "reasoningTokens": 22,
+          "knownReferenceUsd": 0.038267199999999994,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 9,
+          "status": "unknown",
+          "durationMs": 60798.06270800001,
+          "input": null,
+          "cached": null,
+          "output": null,
+          "reasoningTokens": null,
+          "knownReferenceUsd": null,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 10,
+          "status": "http-200",
+          "durationMs": 26514.360541000002,
+          "input": 34760,
+          "cached": 34560,
+          "output": 1985,
+          "reasoningTokens": 190,
+          "knownReferenceUsd": 0.054324,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 11,
+          "status": "http-200",
+          "durationMs": 9365.835625000007,
+          "input": 39187,
+          "cached": 34560,
+          "output": 805,
+          "reasoningTokens": 102,
+          "knownReferenceUsd": 0.048432,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        },
+        {
+          "n": 12,
+          "status": "http-200",
+          "durationMs": 11390.889584000019,
+          "input": 42786,
+          "cached": 39040,
+          "output": 341,
+          "reasoningTokens": 10,
+          "knownReferenceUsd": 0.03742,
+          "cacheKeyHash": "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"
+        }
+      ]
+    },
+    {
+      "arm": "codex",
+      "requests": 7,
+      "providerMs": 54257.25120700011,
+      "input": 127832,
+      "cached": 108288,
+      "output": 2867,
+      "reasoningTokens": 428,
+      "knownReferenceUsd": 0.1788312,
+      "perRequest": [
+        {
+          "n": 1,
+          "status": "http-200",
+          "durationMs": 4091.0452909999876,
+          "input": 13393,
+          "cached": 4224,
+          "output": 188,
+          "reasoningTokens": 17,
+          "knownReferenceUsd": 0.0421256,
+          "cacheKeyHash": "1f9c86fdad5a52801a32c42131753a4327ddb0ced1960c51d29af0ad87242522"
+        },
+        {
+          "n": 2,
+          "status": "http-200",
+          "durationMs": 4969.8845830000355,
+          "input": 16194,
+          "cached": 13184,
+          "output": 176,
+          "reasoningTokens": 35,
+          "knownReferenceUsd": 0.020833599999999997,
+          "cacheKeyHash": "1f9c86fdad5a52801a32c42131753a4327ddb0ced1960c51d29af0ad87242522"
+        },
+        {
+          "n": 3,
+          "status": "http-200",
+          "durationMs": 2853.7393750000047,
+          "input": 16427,
+          "cached": 16000,
+          "output": 95,
+          "reasoningTokens": 9,
+          "knownReferenceUsd": 0.010008,
+          "cacheKeyHash": "1f9c86fdad5a52801a32c42131753a4327ddb0ced1960c51d29af0ad87242522"
+        },
+        {
+          "n": 4,
+          "status": "http-200",
+          "durationMs": 6672.90291600005,
+          "input": 16918,
+          "cached": 16256,
+          "output": 288,
+          "reasoningTokens": 70,
+          "knownReferenceUsd": 0.0149104,
+          "cacheKeyHash": "1f9c86fdad5a52801a32c42131753a4327ddb0ced1960c51d29af0ad87242522"
+        },
+        {
+          "n": 5,
+          "status": "http-200",
+          "durationMs": 20223.342500000028,
+          "input": 20358,
+          "cached": 16768,
+          "output": 1492,
+          "reasoningTokens": 230,
+          "knownReferenceUsd": 0.0509072,
+          "cacheKeyHash": "1f9c86fdad5a52801a32c42131753a4327ddb0ced1960c51d29af0ad87242522"
+        },
+        {
+          "n": 6,
+          "status": "http-200",
+          "durationMs": 10931.485916999984,
+          "input": 21874,
+          "cached": 20224,
+          "output": 429,
+          "reasoningTokens": 67,
+          "knownReferenceUsd": 0.023269599999999998,
+          "cacheKeyHash": "1f9c86fdad5a52801a32c42131753a4327ddb0ced1960c51d29af0ad87242522"
+        },
+        {
+          "n": 7,
+          "status": "http-200",
+          "durationMs": 4514.850625000021,
+          "input": 22668,
+          "cached": 21632,
+          "output": 199,
+          "reasoningTokens": 0,
+          "knownReferenceUsd": 0.0167768,
+          "cacheKeyHash": "1f9c86fdad5a52801a32c42131753a4327ddb0ced1960c51d29af0ad87242522"
+        }
+      ]
+    }
+  ]
+}

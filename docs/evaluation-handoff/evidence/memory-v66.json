@@ -1,0 +1,24 @@
+{
+  "at": "2026-10-14T22:29:54.925402+00:00",
+  "modelRequests": 0,
+  "trace": {
+    "source": "archive:roomsync-reliability-validation-16/scriptact/traces.json",
+    "sourceTurnFiles": 173,
+    "sourceTurnBytes": 475528615,
+    "resultSha256": "bb9ff1c542373050ffa0932eaeee16982c3a32074beb89736b962d26a5ff0cc4",
+    "allResultsEqual": true,
+    "sameOldSpaceLimitMiB": 1024,
+    "beforeMaxRssKiB": 478400,
+    "afterMaxRssKiB": 214704,
+    "rssReductionRatio": 0.5512040133779263,
+    "beforeElapsedMs": 1686.3297089999999,
+    "afterElapsedMs": 1722.202333,
+    "smallHeapTrial": {
+      "oldSpaceLimitMiB": 64,
+      "maxRssKiB": 206048,
+      "elapsedMs": 1724.8139999999999
+    },
+    "caveat": "Single offline samples on a concurrent macOS host; RSS differs from V8 old-space/heap, not end-to-end task latency."
+  },
+  "metricsParity": "archive:analysis-memory-v66/metrics-parity.json"
+}

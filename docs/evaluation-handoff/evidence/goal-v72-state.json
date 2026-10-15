@@ -1,0 +1,210 @@
+{
+  "at": "2026-10-15T04:33:09.049900+00:00",
+  "status": "validated-and-frozen",
+  "branch": "main",
+  "lastValidatedCandidate": "candidate-v72",
+  "paidV72Requests": 0,
+  "coreChange": "Preserve the full host-submitted objective, bound goal-frame presentation by immutable whole-field references, retain model-authored quotas. Current goal field recall follows the same cross-task scope as goal.get; historical versions keep task-material authorization.",
+  "acceptancePromiseChanges": [
+    {
+      "previous": "RuntimeSubmitOptions.goal and the seed regression intentionally clipped host objectives at 8000 UTF-16 characters.",
+      "current": "The normalized host objective is stored and read in full; presentation can replace a whole field with an explicit immutable reference.",
+      "reason": "Observed real 8430-character task persisted only its first 8000 characters."
+    },
+    {
+      "previous": "The raw runtime goal frame always contained the complete stored objective and reason.",
+      "current": "The goal frame can contain objectiveInRecord/reasonInRecord; canonical storage, getGoal, goal.get and completion retain full text.",
+      "reason": "Storage correctness must not force an unbounded mandatory prompt."
+    },
+    {
+      "previous": "memory.read pointer accepts execution results and decision-state archives within the current task.",
+      "current": "It also accepts goal archives; the latest goal is readable across task resets, matching existing goal.get. Old versions and other sessions preserve scope checks.",
+      "reason": "References shown in a later task must actually be readable."
+    }
+  ],
+  "validation": "archive:goal-fidelity-v72/validation.json",
+  "testsPrepared": [
+    "Host objective retains Unicode tail through first frame, automatic completion, explicit model get and restart.",
+    "Model objective/reason quotas still reject over-limit updates.",
+    "Bounded projections recall Unicode and escaped content by immutable pointer and pagination without required-output delivery credit.",
+    "Latest goal stays readable across task/reset boundaries; earlier versions, foreign sessions, cancelled reads and a goal updated during an older-task read preserve scope checks."
+  ],
+  "pendingChecks": [],
+  "changes": [
+    {
+      "path": "packages/velaros/act/runtime/impl/SessionGoal.ts",
+      "beforeSha256": "d0a618fac6eba238b02506135f66fd8284d058d41fb7ad15a972eeab3e46229b",
+      "afterSha256": "f38da873fbf2c66bcfe285fee0b3faa95c780498554abed12a5d294aa854bd54",
+      "bytes": 6543
+    },
+    {
+      "path": "packages/velaros/act/runtime/impl/RuntimeSession.ts",
+      "beforeSha256": "ba22c50f789c384152d8e2ce5655e226213877bddf7cc4d00cd2c27bb5ccf51c",
+      "afterSha256": "370c846950fb6944f431a83c1badf63cf96f70d2cdfbf5af85923d2c96c019aa",
+      "bytes": 130146
+    },
+    {
+      "path": "packages/velaros/act/runtime/utils/goal.ts",
+      "beforeSha256": "b2af596e3033c620dacd85b33e4d74711a2f6bc73c17fe012fc349c0440cca09",
+      "afterSha256": "161e894ff20c53b8ccf2ec36c99700820228d59e5361a967792f2e0e57ab9638",
+      "bytes": 3957
+    },
+    {
+      "path": "packages/velaros/act/runtime/types/runtime.ts",
+      "beforeSha256": "f385f1f9a6e07f4a4662d650e2c4f9f774f6a9b4b9f48d98b00884291bd8bb63",
+      "afterSha256": "79a19f13a0af6a38600541aa192a400a6bd22baf4788a5053da6a438d5449601",
+      "bytes": 12629
+    },
+    {
+      "path": "packages/velaros/act/runtime/test/goals.test.mjs",
+      "beforeSha256": "ce791867918d142aa9985a916ee656b14293fb75eeaabe32de9787c5140cc1c9",
+      "afterSha256": "1f04fd9e85afa8a63cddd745076caa8e7b672ec9409814476062b6f8a9342ac5",
+      "bytes": 29613
+    },
+    {
+      "path": "packages/velaros/act/system/impl/GoalOperations.ts",
+      "beforeSha256": "22f0d27932e8f83c953219cae99316a3a6267d726196852cc69357fd754f92e7",
+      "afterSha256": "37978c345d47ce9a0badb796c6be3beadb932c4ab8448ec8cc1a95fe9be9fceb",
+      "bytes": 2091
+    },
+    {
+      "path": "packages/velaros/act/runtime/README.md",
+      "beforeSha256": "3b42076ba12694cb02c86f5eb4066254ecf713bc71c0ff4d268c6f7544571171",
+      "afterSha256": "fd858be6b204a1a198510818c442ac4f7af7bbb5d612c55627ae2c47c1500490",
+      "bytes": 45008
+    },
+    {
+      "path": "packages/velaros/act/runtime/invariants.md",
+      "beforeSha256": "b31a614f6c8474590042fb1c9e25ceb1cbd1dd35754e442312de6fee2b335b7a",
+      "afterSha256": "c477021d1afe887db7282efb696ff3cc5794295d0c192bfa9bf0fe927d38f4f6",
+      "bytes": 57447
+    },
+    {
+      "path": "packages/velaros/act/system/README.md",
+      "beforeSha256": "e47ad761df298bfa3cb93f5adf8ebca3ecb866a8b521cc96ed1d45f1a44828fb",
+      "afterSha256": "e1a9cdccc1207f8c61264a21bc485a6b9cd54de79a30edc868914718b8ee13ba",
+      "bytes": 10851
+    },
+    {
+      "path": "packages/velaros/act/system/contract/constants.ts",
+      "beforeSha256": "7967993e182ac1340a3b9e6216b91c5ea273230f50a03a39ca0d480728c25e6e",
+      "afterSha256": "ba39ff746ff39a5a76e6cdeedaee2d07c080e711574c4cc763946fa01c4dee42",
+      "bytes": 8151
+    },
+    {
+      "path": "packages/velaros/act/runtime/impl/ContextMemory.ts",
+      "beforeSha256": "f47b34bb45b78547b8e31c737565266e5c55ba02a38247936c62993e894903e8",
+      "afterSha256": "2c3dff1231f93da1af084e8ad0a1dc53ef572b14ef545d62a57ed397e7e12463",
+      "bytes": 84237
+    },
+    {
+      "path": "packages/velaros/act/system/types/memory.ts",
+      "beforeSha256": "2f162bd670fe2ee1491ccb017da730def336a91652380c272e278cd21cca74f5",
+      "afterSha256": "424557eb0b9e7eb2d2a40396f459cdf52ce3faadbd04a9dac99afa8604e7fee5",
+      "bytes": 6283
+    },
+    {
+      "path": "packages/velaros/act/runtime/test/context-memory.test.mjs",
+      "beforeSha256": "e61ec582f44912719ba857c8652b77bf839ca0404e649d56ab03ec217636e79e",
+      "afterSha256": "842d01c528fa956ae0375e3b6e83fb816279c0442061d199fe449f0571994946",
+      "bytes": 193924
+    },
+    {
+      "path": "packages/velaros/act/system/types/goal.ts",
+      "beforeSha256": "a86522a1e663e76e9018091984583df30a7db79a0fb578750f878e358e4f7a3f",
+      "afterSha256": "091c5034eec09414c870592e81f68fd944725fcec00a9b4df3bd81f8f9c518db",
+      "bytes": 1830
+    },
+    {
+      "path": "docs/engineering/scriptact-current-state-delivery-20261014.md",
+      "beforeSha256": "faa3ac3fa4c353341e6030400008f5024077249b8fe712ba8c51e17c64d02e69",
+      "afterSha256": "bcba85dcc4197a89fbade7d9821570029b718518260f961e9451b221e57d1f0e",
+      "bytes": 26919
+    },
+    {
+      "path": "packages/velaros/act/runtime/types/goal.ts",
+      "beforeSha256": null,
+      "afterSha256": "8edee126e5c094cfa1ecf073977036e2a9e16c16c9d9cc057182bd3bb6afe393",
+      "bytes": 698
+    },
+    {
+      "path": "scripts/script/act-catalog.mjs",
+      "beforeSha256": "c7bfcb22775fdeeb46ef2bbd402d837341d88aae3f2e654701c5bb87e7a1b074",
+      "afterSha256": "d81bb41f56c83f03399f8899b13d538fcff9b83cea12418ec9c4b5f5c07e09e6",
+      "bytes": 6707
+    },
+    {
+      "path": "packages/velaros/act/runtime/test/text-runtime.test.mjs",
+      "beforeSha256": "69bb5d36db3ead542cee343d31af2ec718f4023838500661f2623b404ff84de1",
+      "afterSha256": "718f7e3ad036f59193cb11bca004815f54b1adba9803ff2c217d07185188d4a7",
+      "bytes": 34552
+    },
+    {
+      "path": "packages/velaros/act/system/spec/runtime.test.mjs",
+      "beforeSha256": "3fd6d9a225bdadb50af4f0d15c9606274dc4916d7b267fc53ff24d9bd11d5ad5",
+      "afterSha256": "d8731028632b672ccc06659ade2da48f03ca8204c5583169ee9e3e992c27dff6",
+      "bytes": 32565
+    },
+    {
+      "path": "packages/velaros/act/system/contract/surface.ts",
+      "beforeSha256": "dbc05b0a310d67e639abdd25eaffa5485d649835107b68d7eec4c225c4d184e2",
+      "afterSha256": "fb04da6c8011e099ef42d77e6a352a4e3d5bace7d394415bcc6b129f35c94ff5",
+      "bytes": 254687,
+      "generated": true
+    },
+    {
+      "path": "baselines/script/system-memory-local.d.ts",
+      "beforeSha256": "fd797f1d5aaa9210ccfbea05968b7b6605fc364cf77ba6bb2515183edb2c9062",
+      "afterSha256": "4892fec062730ea110b0c12b9c3f1987e68621e3177d5a164b7255cb2c04fa61",
+      "bytes": 9204,
+      "generated": true
+    },
+    {
+      "path": "baselines/script/system-goal.d.ts",
+      "beforeSha256": "47bcb8750808955ca12fa33a593a4998473520c17bc04b1c55e79aa1c158097f",
+      "afterSha256": "34a2055c7f7518e904fcddad0f55877bd87c33010d4091947a2cb199bed62aae",
+      "bytes": 2321,
+      "generated": true
+    },
+    {
+      "path": "baselines/script/system-memory.d.ts",
+      "beforeSha256": "8f075d62938fb394177f198779df770c76384f10a9f414225886088a3d1bfcc1",
+      "afterSha256": "6e3925b5d30a8aaaf90b18fd48e32657f5ccfa4410d3f780c898d596820dee1e",
+      "bytes": 10171,
+      "generated": true
+    },
+    {
+      "path": "baselines/script/system-memory-persistent-local.d.ts",
+      "beforeSha256": "59d874c505edc8ccbf823600256c796f5f6ea5bad6c4467aeffe1a9a6ca26ba1",
+      "afterSha256": "4b11bc7d1d9d4d0c16da394ccd6f54c1b2f090d39e35788f73e5827a13ab4776",
+      "bytes": 12998,
+      "generated": true
+    },
+    {
+      "path": "baselines/script/system-memory-persistent.d.ts",
+      "beforeSha256": "cecf872646dd38e63eb51dd0dda83b8019d8244a23dd543d5d9dad5221596aef",
+      "afterSha256": "5daa2c88109806d255123da7651e95d92b7bf9abbf0cfabb1fc881bd566d5423",
+      "bytes": 13965,
+      "generated": true
+    },
+    {
+      "path": "packages/velaros/act/README.md",
+      "beforeSha256": "02b7d4451e84742ec261fa6e986391a42089e4e066783bbf40cc1aefab7e88dd",
+      "afterSha256": "5f3a27513b310112d9ce7ae9b5eca30a902375a78bcd20e26c15b9f02f914517",
+      "bytes": 17144,
+      "generated": true
+    }
+  ],
+  "validationPlan": "archive:goal-fidelity-v72/validation-plan.json",
+  "lightweightWhitespaceCheckExitCode": 0,
+  "whitespaceCheckIsNotExecutableValidation": true,
+  "desktopSourceIntegration": "archive:goal-fidelity-v72/desktop-source-integration.json",
+  "additionalObservation": "archive:goal-fidelity-v72/ledger-growth-observation.json",
+  "catalogPrerequisiteRepair": "Existing completion-validation surface registration lacked its activation description in act-catalog.mjs; the first regeneration exposed this omission. Add the matching completion-review scope description.",
+  "candidateManifestSha256": "799fc9da4676198abb15f036115bfa5d94430f2538350f5df8ae9f48492ea2e9",
+  "uniqueRelevantTestsCovered": 450,
+  "auditInfrastructureRepair": "archive:goal-fidelity-v72/audit-owned-execution-repair.json",
+  "evidenceRefreshedAt": "2026-10-15T05:24:02.405998+00:00",
+  "laterMainDeliveryRepairs": "archive:round-delivery-20261015/pre-delivery-repairs.json",
+  "candidateState": "Frozen candidate-v72 unchanged; later current-main repairs and source hashes are tracked in round-delivery-20261015."
+}

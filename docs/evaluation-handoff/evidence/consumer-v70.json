@@ -1,0 +1,22 @@
+{
+  "at": "2026-10-15T00:24:12.798661+00:00",
+  "cause": [
+    {
+      "project": "p-filter",
+      "tsdVersion": "0.30.7",
+      "failure": "Absolute --files path is incorrectly joined under cwd and assertions can be skipped"
+    },
+    {
+      "project": "yocto-queue",
+      "tsdVersion": "0.17.0",
+      "failure": "CLI does not support --files and runs the project maintained type tests instead of the independent consumer"
+    }
+  ],
+  "repair": "Create an exclusive temporary consumer package with index.test-d.ts, call the installed tsd CLI with its supported positional directory, import actual delivery declarations and clean up in finally. No project maintained tests are used as the independent type oracle.",
+  "controls": {
+    "pFilter": "Two distinct correct implementations pass 11/11, nine defects and baseline rejected",
+    "yocto": "Original grader passes both mutated declarations with benign maintained tests; corrected grader rejects both while all three real retained deliveries pass 8/8"
+  },
+  "historicalOutcome": "All three yocto deliveries remain valid after genuinely independent type verification; original measurements unchanged",
+  "productEdit": "Generic Execa receipt guidance only; outcome pending new paid task"
+}

@@ -7,6 +7,7 @@
 | [code-standard.md](./code-standard.md)                                 | 代码规范与对应的机械门                                      |
 | [release.md](./release.md)                                             | 打包、签名、公证与发布候选                                  |
 | [headless-driving.md](./headless-driving.md)                           | 用 velar-hooks 从命令行驱动运行中的应用                     |
+| [evaluation-handoff/readme.md](./evaluation-handoff/readme.md)         | 实际任务评测分析、脱敏数据、修复证据和后续接手方案         |
 | [chat-session-persistence.md](./chat-session-persistence.md)           | 会话与 folder 的存储格式、保存与恢复                        |
 | [chat-stream-rendering.md](./chat-stream-rendering.md)                 | 流事件从 IPC 到屏幕、收尾与恢复                             |
 | [html-artifacts.md](./html-artifacts.md)                               | Widget 与 HTML 沙箱预览、宿主分工与存储读入                 |

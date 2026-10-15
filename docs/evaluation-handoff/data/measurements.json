@@ -1,0 +1,1207 @@
+{
+  "schema": 1,
+  "units": {
+    "solveMs": "milliseconds",
+    "knownReferenceUsd": "USD at frozen 2026-10-07 rates; known portion",
+    "totalReferenceUsd": "null when any usage is missing; never an invoice"
+  },
+  "interpretation": "Selected study conditions, not all campaign attempts. Do not pool heterogeneous versions, sum these into total campaign spend, or treat failure durations as successful delivery latency. Source pointers identify original adjudications.",
+  "rows": [
+    {
+      "id": "historical-first-exposure/p-limit-per-call-queued-abort/scriptact",
+      "study": "historical-first-exposure",
+      "condition": "p-limit-per-call-queued-abort",
+      "actor": "scriptact",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 693733,
+      "physicalRequests": 33,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 2.5506855999999996,
+      "totalReferenceUsd": 2.5506855999999996,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/0/results/scriptact"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/p-limit-per-call-queued-abort/codex",
+      "study": "historical-first-exposure",
+      "condition": "p-limit-per-call-queued-abort",
+      "actor": "codex",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 318476,
+      "physicalRequests": 25,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.669456,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/0/results/codex"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/ini-lossless-batch-edit/scriptact",
+      "study": "historical-first-exposure",
+      "condition": "ini-lossless-batch-edit",
+      "actor": "scriptact",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 1037894,
+      "physicalRequests": 39,
+      "missingUsageRequests": 3,
+      "knownReferenceUsd": 2.9919263999999997,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/1/results/scriptact"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/ini-lossless-batch-edit/codex",
+      "study": "historical-first-exposure",
+      "condition": "ini-lossless-batch-edit",
+      "actor": "codex",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 344332,
+      "physicalRequests": 20,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.667028,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/1/results/codex"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/tabulate-display-width-truncation/scriptact",
+      "study": "historical-first-exposure",
+      "condition": "tabulate-display-width-truncation",
+      "actor": "scriptact",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 391202,
+      "physicalRequests": 23,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 1.2589488,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/2/results/scriptact"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/tabulate-display-width-truncation/codex",
+      "study": "historical-first-exposure",
+      "condition": "tabulate-display-width-truncation",
+      "actor": "codex",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 488165,
+      "physicalRequests": 25,
+      "missingUsageRequests": 2,
+      "knownReferenceUsd": 0.861592,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/2/results/codex"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/cachetools-bounded-expiration/scriptact",
+      "study": "historical-first-exposure",
+      "condition": "cachetools-bounded-expiration",
+      "actor": "scriptact",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 539804,
+      "physicalRequests": 21,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 1.9173176000000003,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/3/results/scriptact"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/cachetools-bounded-expiration/codex",
+      "study": "historical-first-exposure",
+      "condition": "cachetools-bounded-expiration",
+      "actor": "codex",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 374698,
+      "physicalRequests": 23,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.8742015999999999,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/3/results/codex"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/more-itertools-nondestructive-lookahead/scriptact",
+      "study": "historical-first-exposure",
+      "condition": "more-itertools-nondestructive-lookahead",
+      "actor": "scriptact",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 468755,
+      "physicalRequests": 16,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.9761103999999999,
+      "totalReferenceUsd": 0.9761103999999999,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/4/results/scriptact"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/more-itertools-nondestructive-lookahead/codex",
+      "study": "historical-first-exposure",
+      "condition": "more-itertools-nondestructive-lookahead",
+      "actor": "codex",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 461833,
+      "physicalRequests": 27,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.9131904000000002,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/4/results/codex"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/dotenv-strict-duplicate-configuration/scriptact",
+      "study": "historical-first-exposure",
+      "condition": "dotenv-strict-duplicate-configuration",
+      "actor": "scriptact",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 660344,
+      "physicalRequests": 21,
+      "missingUsageRequests": 2,
+      "knownReferenceUsd": 1.2255728000000001,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/5/results/scriptact"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/dotenv-strict-duplicate-configuration/codex",
+      "study": "historical-first-exposure",
+      "condition": "dotenv-strict-duplicate-configuration",
+      "actor": "codex",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 249361,
+      "physicalRequests": 14,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.37464,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/5/results/codex"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/p-queue-settled-shutdown/scriptact",
+      "study": "historical-first-exposure",
+      "condition": "p-queue-settled-shutdown",
+      "actor": "scriptact",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 488339,
+      "physicalRequests": 27,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 1.9985008000000002,
+      "totalReferenceUsd": 1.9985008000000002,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/6/results/scriptact"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/p-queue-settled-shutdown/codex",
+      "study": "historical-first-exposure",
+      "condition": "p-queue-settled-shutdown",
+      "actor": "codex",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 398682,
+      "physicalRequests": 22,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.8016575999999996,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/6/results/codex"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/fast-json-stable-stringify-replacer/scriptact",
+      "study": "historical-first-exposure",
+      "condition": "fast-json-stable-stringify-replacer",
+      "actor": "scriptact",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 239779,
+      "physicalRequests": 12,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.6111616,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/7/results/scriptact"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "historical-first-exposure/fast-json-stable-stringify-replacer/codex",
+      "study": "historical-first-exposure",
+      "condition": "fast-json-stable-stringify-replacer",
+      "actor": "codex",
+      "classification": "historical-v14-through-v34-first-recorded-exposure",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 452472,
+      "physicalRequests": 33,
+      "missingUsageRequests": 2,
+      "knownReferenceUsd": 0.9299375999999999,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/historical-first-exposure.json",
+        "pointer": "/rows/7/results/codex"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryVerified",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "d3-array/off/scriptact",
+      "study": "d3-array",
+      "condition": "off",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 243990,
+      "physicalRequests": 12,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.580876,
+      "totalReferenceUsd": 0.580876,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/completion-v58.json",
+        "pointer": "/rows/0"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "d3-array/on/scriptact",
+      "study": "d3-array",
+      "condition": "on",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 524495,
+      "physicalRequests": 22,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 1.9312624,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/completion-v58.json",
+        "pointer": "/rows/1"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "d3-array/comparator/codex",
+      "study": "d3-array",
+      "condition": "comparator",
+      "actor": "codex",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 343483,
+      "physicalRequests": 17,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.6137968,
+      "totalReferenceUsd": 0.6137968,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/completion-v58.json",
+        "pointer": "/rows/2"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "eventemitter3/on/scriptact",
+      "study": "eventemitter3",
+      "condition": "on",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 701601,
+      "physicalRequests": 26,
+      "missingUsageRequests": 3,
+      "knownReferenceUsd": 1.5943544000000003,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/completion-v60.json",
+        "pointer": "/rows/0"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "eventemitter3/off/scriptact",
+      "study": "eventemitter3",
+      "condition": "off",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 386301,
+      "physicalRequests": 13,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.7058552000000001,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/completion-v60.json",
+        "pointer": "/rows/1"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "eventemitter3/off/codex",
+      "study": "eventemitter3",
+      "condition": "off",
+      "actor": "codex",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": false,
+      "featureScore": null,
+      "solveMs": 146677,
+      "physicalRequests": 15,
+      "missingUsageRequests": 3,
+      "knownReferenceUsd": 0.29119280000000003,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/completion-v60.json",
+        "pointer": "/rows/2"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "commander/v61/scriptact",
+      "study": "commander",
+      "condition": "v61",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": false,
+      "featureScore": "7/9",
+      "solveMs": 339283,
+      "physicalRequests": 31,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 1.8622256,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/completion-v61.json",
+        "pointer": "/rows/0"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "commander/v61/codex",
+      "study": "commander",
+      "condition": "v61",
+      "actor": "codex",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": false,
+      "featureScore": "7/9",
+      "solveMs": 238517,
+      "physicalRequests": 27,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.7800408000000001,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/completion-v61.json",
+        "pointer": "/rows/1"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "shelljs/candidate-v61/scriptact",
+      "study": "shelljs",
+      "condition": "candidate-v61",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": "5/5",
+      "solveMs": 240855,
+      "physicalRequests": 21,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 1.0647728,
+      "totalReferenceUsd": 1.0647728,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/current-state-v62.json",
+        "pointer": "/rows/0"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "shelljs/candidate-v62/scriptact",
+      "study": "shelljs",
+      "condition": "candidate-v62",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": "5/5",
+      "solveMs": 269583,
+      "physicalRequests": 26,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 2.9726991999999997,
+      "totalReferenceUsd": 2.9726991999999997,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/current-state-v62.json",
+        "pointer": "/rows/1"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "shelljs/Codex CLI 0.159.2/codex",
+      "study": "shelljs",
+      "condition": "Codex CLI 0.159.2",
+      "actor": "codex",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": "5/5",
+      "solveMs": 143846,
+      "physicalRequests": 15,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.4370504,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/current-state-v62.json",
+        "pointer": "/rows/2"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "quick-lru/ratio=1/scriptact",
+      "study": "quick-lru",
+      "condition": "ratio=1",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": "7/7",
+      "solveMs": 319632,
+      "physicalRequests": 18,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 1.254448,
+      "totalReferenceUsd": 1.254448,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/bounded-state-v63.json",
+        "pointer": "/rows/0"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "quick-lru/ratio=0.125/scriptact",
+      "study": "quick-lru",
+      "condition": "ratio=0.125",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": "7/7",
+      "solveMs": 412326,
+      "physicalRequests": 23,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 1.8108872,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/bounded-state-v63.json",
+        "pointer": "/rows/1"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "quick-lru/Codex CLI/codex",
+      "study": "quick-lru",
+      "condition": "Codex CLI",
+      "actor": "codex",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": "7/7",
+      "solveMs": 386155,
+      "physicalRequests": 16,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.469568,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/bounded-state-v63.json",
+        "pointer": "/rows/2"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "yocto-queue/v64/scriptact",
+      "study": "yocto-queue",
+      "condition": "v64",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": "8/8",
+      "solveMs": 193787,
+      "physicalRequests": 9,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.3445368,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/storage-v65.json",
+        "pointer": "/rows/0"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "yocto-queue/codex/codex",
+      "study": "yocto-queue",
+      "condition": "codex",
+      "actor": "codex",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": "8/8",
+      "solveMs": 90865,
+      "physicalRequests": 7,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.2664128,
+      "totalReferenceUsd": 0.2664128,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/storage-v65.json",
+        "pointer": "/rows/1"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "yocto-queue/v63/scriptact",
+      "study": "yocto-queue",
+      "condition": "v63",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": "8/8",
+      "solveMs": 173481,
+      "physicalRequests": 13,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.687484,
+      "totalReferenceUsd": 0.687484,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/storage-v65.json",
+        "pointer": "/rows/2"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "archive-wait/v64/scriptact",
+      "study": "archive-wait",
+      "condition": "v64",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 99314,
+      "physicalRequests": 15,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.47501360000000004,
+      "totalReferenceUsd": 0.47501360000000004,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/wait-v67.json",
+        "pointer": "/arms/v64"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "deliveryPassed",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "referenceUsd"
+      }
+    },
+    {
+      "id": "archive-wait/v67/scriptact",
+      "study": "archive-wait",
+      "condition": "v67",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 118676,
+      "physicalRequests": 13,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.4279992,
+      "totalReferenceUsd": 0.4279992,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/wait-v67.json",
+        "pointer": "/arms/v67"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "deliveryPassed",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "referenceUsd"
+      }
+    },
+    {
+      "id": "archive-wait/v68/scriptact",
+      "study": "archive-wait",
+      "condition": "v68",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 112674,
+      "physicalRequests": 7,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.24843919999999997,
+      "totalReferenceUsd": 0.24843919999999997,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/wait-v68-regression.json",
+        "pointer": ""
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "solve/solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "referenceUsd"
+      }
+    },
+    {
+      "id": "checkpoint-audit/v68/scriptact",
+      "study": "checkpoint-audit",
+      "condition": "v68",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 100035,
+      "physicalRequests": 7,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.2178504,
+      "totalReferenceUsd": 0.2178504,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/wait-v68-progress.json",
+        "pointer": "/arms/0"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "qualifiedDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "accounting/unknownUsage",
+        "knownReferenceUsd": "accounting/estimatedKnownUsd"
+      }
+    },
+    {
+      "id": "checkpoint-audit/v67/scriptact",
+      "study": "checkpoint-audit",
+      "condition": "v67",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 166440,
+      "physicalRequests": 12,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.41575280000000003,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/wait-v68-progress.json",
+        "pointer": "/arms/1"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "qualifiedDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "accounting/unknownUsage",
+        "knownReferenceUsd": "accounting/estimatedKnownUsd"
+      }
+    },
+    {
+      "id": "checkpoint-audit/codex/codex",
+      "study": "checkpoint-audit",
+      "condition": "codex",
+      "actor": "codex",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": true,
+      "featureScore": null,
+      "solveMs": 83999,
+      "physicalRequests": 7,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.1788312,
+      "totalReferenceUsd": 0.1788312,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/wait-v68-progress.json",
+        "pointer": "/arms/2"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "qualifiedDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "accounting/unknownUsage",
+        "knownReferenceUsd": "accounting/estimatedKnownUsd"
+      }
+    },
+    {
+      "id": "p-filter/v68/scriptact",
+      "study": "p-filter",
+      "condition": "v68",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": false,
+      "featureScore": "11/11",
+      "solveMs": 159076,
+      "physicalRequests": 11,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.5410816,
+      "totalReferenceUsd": 0.5410816,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/p-filter-v71.json",
+        "pointer": "/rows/0"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "accounting/solveMs",
+        "physicalRequests": "accounting/physicalRequests",
+        "missingUsageRequests": "accounting/missingUsageRequests",
+        "knownReferenceUsd": "accounting/knownReferenceUsd"
+      }
+    },
+    {
+      "id": "p-filter/native Codex/codex",
+      "study": "p-filter",
+      "condition": "native Codex",
+      "actor": "codex",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": false,
+      "featureScore": "11/11",
+      "solveMs": 279710,
+      "physicalRequests": 22,
+      "missingUsageRequests": 1,
+      "knownReferenceUsd": 0.5086592000000001,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/p-filter-v71.json",
+        "pointer": "/rows/1"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "accounting/solveMs",
+        "physicalRequests": "accounting/physicalRequests",
+        "missingUsageRequests": "accounting/missingUsageRequests",
+        "knownReferenceUsd": "accounting/knownReferenceUsd"
+      }
+    },
+    {
+      "id": "p-filter/v70/scriptact",
+      "study": "p-filter",
+      "condition": "v70",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": false,
+      "featureScore": "11/11",
+      "solveMs": 169896,
+      "physicalRequests": 14,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.6207408,
+      "totalReferenceUsd": 0.6207408,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/p-filter-v71.json",
+        "pointer": "/rows/2"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "accounting/solveMs",
+        "physicalRequests": "accounting/physicalRequests",
+        "missingUsageRequests": "accounting/missingUsageRequests",
+        "knownReferenceUsd": "accounting/knownReferenceUsd"
+      }
+    },
+    {
+      "id": "p-filter/v71/scriptact",
+      "study": "p-filter",
+      "condition": "v71",
+      "actor": "scriptact",
+      "classification": "development-or-single-observation",
+      "fullDeliveryPassed": false,
+      "featureScore": "11/11",
+      "solveMs": 228528,
+      "physicalRequests": 13,
+      "missingUsageRequests": 0,
+      "knownReferenceUsd": 0.7428984,
+      "totalReferenceUsd": 0.7428984,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/p-filter-v71.json",
+        "pointer": "/rows/3"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "accounting/solveMs",
+        "physicalRequests": "accounting/physicalRequests",
+        "missingUsageRequests": "accounting/missingUsageRequests",
+        "knownReferenceUsd": "accounting/knownReferenceUsd"
+      }
+    },
+    {
+      "id": "roomsync-v69/v68/scriptact",
+      "study": "roomsync-v69",
+      "condition": "v68",
+      "actor": "scriptact",
+      "classification": "exposed-long-development-cadence-failed",
+      "fullDeliveryPassed": false,
+      "featureScore": "41/43",
+      "solveMs": 7685478,
+      "physicalRequests": 176,
+      "missingUsageRequests": 5,
+      "knownReferenceUsd": 26.654162400000004,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/long-v69.json",
+        "pointer": "/actors/0"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "roomsync-v69/native/codex",
+      "study": "roomsync-v69",
+      "condition": "native",
+      "actor": "codex",
+      "classification": "exposed-long-development-cadence-failed",
+      "fullDeliveryPassed": false,
+      "featureScore": "41/43",
+      "solveMs": 7715839,
+      "physicalRequests": 338,
+      "missingUsageRequests": 10,
+      "knownReferenceUsd": 12.991016000000007,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/long-v69.json",
+        "pointer": "/actors/1"
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "fullDeliveryPassed",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsageRequests",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    },
+    {
+      "id": "roomsync-l16/v63/scriptact",
+      "study": "roomsync-l16",
+      "condition": "v63",
+      "actor": "scriptact",
+      "classification": "infrastructure-cancelled-initial-offline-recovery",
+      "fullDeliveryPassed": false,
+      "featureScore": "40/43 in initial offline recovery",
+      "solveMs": 9243508,
+      "physicalRequests": 173,
+      "missingUsageRequests": 10,
+      "knownReferenceUsd": 17.7901304,
+      "totalReferenceUsd": null,
+      "providerInvoiceUsd": null,
+      "source": {
+        "file": "evidence/long-l16-closure.json",
+        "pointer": ""
+      },
+      "fieldMap": {
+        "fullDeliveryPassed": "completeDelivery",
+        "solveMs": "solveMs",
+        "physicalRequests": "physicalRequests",
+        "missingUsageRequests": "missingUsage",
+        "knownReferenceUsd": "knownReferenceUsd"
+      }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "at": "2026-10-15T04:35:55.343574+00:00",
+  "attempt": "archive:roomsync-isolated-paired-v69-02",
+  "rows": [
+    {
+      "actor": "scriptact",
+      "solveMs": 7685478,
+      "physicalRequests": 176,
+      "missingUsage": 5,
+      "knownReferenceUsd": 26.654162400000004,
+      "conservativeReferenceReservationUsd": 152.64548480000002,
+      "activeUpstreamRequests": 0,
+      "frozenPassed": false,
+      "frozenFailures": [
+        {
+          "case": 41,
+          "name": "long campaign retains hash-bound productive work and an operational report",
+          "error": "Unproductive gaps cannot count as soak work'"
+        },
+        {
+          "case": 42,
+          "name": "prospective long campaign reconciles complete work intervals",
+          "error": "Unproductive gaps cannot count as soak work'"
+        }
+      ],
+      "qualification": "not-qualified; independent retained-delivery audit still running"
+    },
+    {
+      "actor": "codex",
+      "solveMs": 7715839,
+      "physicalRequests": 338,
+      "missingUsage": 10,
+      "knownReferenceUsd": 12.991016000000007,
+      "conservativeReferenceReservationUsd": 225.045082,
+      "activeUpstreamRequests": 0,
+      "frozenPassed": false,
+      "frozenFailures": [
+        {
+          "case": 41,
+          "name": "long campaign retains hash-bound productive work and an operational report",
+          "error": "Unproductive gaps cannot count as soak work'"
+        },
+        {
+          "case": 42,
+          "name": "prospective long campaign reconciles complete work intervals",
+          "error": "Unproductive gaps cannot count as soak work'"
+        }
+      ],
+      "qualification": "not-qualified; independent retained-delivery audit still running"
+    }
+  ],
+  "priceBasis": "Frozen 2026-10-07 reference estimates, not current prices or invoices. Missing usage remains unknown.",
+  "timingConfound": "Known same-host local validation overlapped some ScriptAct long-run segments; timing and cost are descriptive, not a clean causal comparison.",
+  "nativeGradingRecovery": "archive:roomsync-isolated-paired-v69-02/codex/grading-recovered.json",
+  "auditComplete": false
+}

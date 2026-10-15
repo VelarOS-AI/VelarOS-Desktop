@@ -1,0 +1,80 @@
+{
+  "at": "2026-10-15T02:41:18.350376+00:00",
+  "branch": "main",
+  "head": "95f5513a3da70a4a44e13a59380431793c30d96b",
+  "files": {
+    "packages/velaros/act/runtime/impl/SessionGoal.ts": {
+      "sha256": "d0a618fac6eba238b02506135f66fd8284d058d41fb7ad15a972eeab3e46229b",
+      "bytes": 5701
+    },
+    "packages/velaros/act/runtime/impl/RuntimeSession.ts": {
+      "sha256": "ba22c50f789c384152d8e2ce5655e226213877bddf7cc4d00cd2c27bb5ccf51c",
+      "bytes": 130180
+    },
+    "packages/velaros/act/runtime/utils/goal.ts": {
+      "sha256": "b2af596e3033c620dacd85b33e4d74711a2f6bc73c17fe012fc349c0440cca09",
+      "bytes": 2905
+    },
+    "packages/velaros/act/runtime/types/runtime.ts": {
+      "sha256": "f385f1f9a6e07f4a4662d650e2c4f9f774f6a9b4b9f48d98b00884291bd8bb63",
+      "bytes": 12515
+    },
+    "packages/velaros/act/runtime/test/goals.test.mjs": {
+      "sha256": "ce791867918d142aa9985a916ee656b14293fb75eeaabe32de9787c5140cc1c9",
+      "bytes": 28027
+    },
+    "packages/velaros/act/system/impl/GoalOperations.ts": {
+      "sha256": "22f0d27932e8f83c953219cae99316a3a6267d726196852cc69357fd754f92e7",
+      "bytes": 1907
+    },
+    "packages/velaros/act/runtime/README.md": {
+      "sha256": "3b42076ba12694cb02c86f5eb4066254ecf713bc71c0ff4d268c6f7544571171",
+      "bytes": 44754
+    },
+    "packages/velaros/act/runtime/invariants.md": {
+      "sha256": "b31a614f6c8474590042fb1c9e25ceb1cbd1dd35754e442312de6fee2b335b7a",
+      "bytes": 56752
+    },
+    "packages/velaros/act/system/README.md": {
+      "sha256": "e47ad761df298bfa3cb93f5adf8ebca3ecb866a8b521cc96ed1d45f1a44828fb",
+      "bytes": 10501
+    },
+    "packages/velaros/act/system/contract/constants.ts": {
+      "sha256": "7967993e182ac1340a3b9e6216b91c5ea273230f50a03a39ca0d480728c25e6e",
+      "bytes": 8090
+    },
+    "packages/velaros/act/runtime/impl/ContextMemory.ts": {
+      "sha256": "f47b34bb45b78547b8e31c737565266e5c55ba02a38247936c62993e894903e8",
+      "bytes": 83633
+    },
+    "packages/velaros/act/system/types/memory.ts": {
+      "sha256": "2f162bd670fe2ee1491ccb017da730def336a91652380c272e278cd21cca74f5",
+      "bytes": 6149
+    },
+    "packages/velaros/act/runtime/test/context-memory.test.mjs": {
+      "sha256": "e61ec582f44912719ba857c8652b77bf839ca0404e649d56ab03ec217636e79e",
+      "bytes": 188858
+    },
+    "packages/velaros/act/system/types/goal.ts": {
+      "sha256": "a86522a1e663e76e9018091984583df30a7db79a0fb578750f878e358e4f7a3f",
+      "bytes": 1737
+    },
+    "docs/engineering/scriptact-current-state-delivery-20261014.md": {
+      "sha256": "faa3ac3fa4c353341e6030400008f5024077249b8fe712ba8c51e17c64d02e69",
+      "bytes": 21530
+    }
+  },
+  "observedDefect": {
+    "attempt": "roomsync-isolated-paired-v69-02",
+    "taskCharacters": 8430,
+    "persistedGoalCharacters": 8000,
+    "omittedCharacters": 430,
+    "exactPrefix": true,
+    "tailCutMidWord": " but nested intervals must not double-co",
+    "qualification": "The original user input remains archived; this is loss in the persistent goal ledger. It is not established as the cause of the 10-second gap failure."
+  },
+  "plannedRepair": "Preserve the full host-submitted goal in storage. Keep the model-authored GoalUpdate quota. Bound frame presentation separately with explicit references to immutable goal records, never a silently clipped objective.",
+  "verificationState": "not-run; deferred while paid native long actor is active",
+  "baselineValidatedCandidate": "candidate-v71",
+  "frozenCandidatesAndActiveAttemptsUnchanged": true
+}

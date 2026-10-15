@@ -1,0 +1,298 @@
+{
+  "at": "2026-10-14T23:59:05.031008+00:00",
+  "classification": "Observed upstream transport resets; origin beyond the frozen local gateway not established",
+  "attempts": [
+    {
+      "attempt": "roomsync-reliability-validation-17",
+      "physicalRequestsAtSnapshot": 250,
+      "missingUsage": [
+        {
+          "requestId": "4a2b6bdf-7103-4fba-bc79-8c9753841c6f",
+          "startedAt": "2026-10-14T22:17:54.430Z",
+          "finishedAt": "2026-10-14T22:19:59.894Z",
+          "status": "http-200-interrupted",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": 200
+          },
+          "durationMs": 125462.500959,
+          "lastByteMs": 65099.17329199999,
+          "postLastByteMs": 60363.327667000005,
+          "clientDisconnectedAt": "2026-10-14T22:19:54.467Z"
+        },
+        {
+          "requestId": "ac73eb2e-873a-4466-a93e-c18090e6ba2e",
+          "startedAt": "2026-10-14T22:19:01.087Z",
+          "finishedAt": "2026-10-14T22:20:01.843Z",
+          "status": "unknown",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": null
+          },
+          "durationMs": 60755.14070799999,
+          "lastByteMs": null,
+          "postLastByteMs": null,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "44f4e486-1f78-4ff5-a3d3-a1057ec96e5b",
+          "startedAt": "2026-10-14T22:21:21.654Z",
+          "finishedAt": "2026-10-14T22:22:29.015Z",
+          "status": "http-200-interrupted",
+          "failure": {
+            "name": "Error",
+            "code": "UPSTREAM_STREAM_FAILED",
+            "causeName": null,
+            "causeCode": null,
+            "upstreamStatus": 200
+          },
+          "durationMs": 67358.48691700003,
+          "lastByteMs": 67354.885917,
+          "postLastByteMs": 3.6010000000242144,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "f303e438-2be7-49f4-af7b-00a787a38739",
+          "startedAt": "2026-10-14T22:23:22.924Z",
+          "finishedAt": "2026-10-14T22:25:17.823Z",
+          "status": "http-200-interrupted",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": 200
+          },
+          "durationMs": 114896.372125,
+          "lastByteMs": 54429.62741700001,
+          "postLastByteMs": 60466.744707999984,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "c03394a8-322f-462f-93e1-6fd3976c8695",
+          "startedAt": "2026-10-14T22:24:09.944Z",
+          "finishedAt": "2026-10-14T22:25:15.187Z",
+          "status": "http-200-interrupted",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": 200
+          },
+          "durationMs": 65240.11745800002,
+          "lastByteMs": 4901.331124999968,
+          "postLastByteMs": 60338.786333000055,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "28725527-c6c4-49c8-b142-7f1a9253387e",
+          "startedAt": "2026-10-14T22:24:15.086Z",
+          "finishedAt": "2026-10-14T22:25:18.637Z",
+          "status": "unknown",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": null
+          },
+          "durationMs": 63547.876292,
+          "lastByteMs": null,
+          "postLastByteMs": null,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "125fe622-30c6-4ec1-9fb0-ff6ad79fc65d",
+          "startedAt": "2026-10-14T22:29:29.957Z",
+          "finishedAt": "2026-10-14T22:30:36.210Z",
+          "status": "http-200-interrupted",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": 200
+          },
+          "durationMs": 66244.42429200001,
+          "lastByteMs": 5894.201541999937,
+          "postLastByteMs": 60350.22275000007,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "8a5a96c1-b30d-4017-a253-8d0dc6cf9df9",
+          "startedAt": "2026-10-14T22:34:43.002Z",
+          "finishedAt": "2026-10-14T22:35:52.990Z",
+          "status": "http-200-interrupted",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": 200
+          },
+          "durationMs": 69976.46033299994,
+          "lastByteMs": 9594.404957999941,
+          "postLastByteMs": 60382.055374999996,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "252d7094-aec8-4a0c-b3ad-67ca217504fb",
+          "startedAt": "2026-10-14T22:40:09.257Z",
+          "finishedAt": "2026-10-14T22:40:10.435Z",
+          "status": "unknown",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": null
+          },
+          "durationMs": 1171.053791000042,
+          "lastByteMs": null,
+          "postLastByteMs": null,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "1cf90e6a-2023-4045-9157-2689cb131ebc",
+          "startedAt": "2026-10-14T23:06:32.607Z",
+          "finishedAt": "2026-10-14T23:07:33.920Z",
+          "status": "unknown",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": null
+          },
+          "durationMs": 61304.03454199992,
+          "lastByteMs": null,
+          "postLastByteMs": null,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "c4643ba2-6d49-4a1d-9636-0d631885741a",
+          "startedAt": "2026-10-14T23:11:46.923Z",
+          "finishedAt": "2026-10-14T23:12:52.053Z",
+          "status": "http-200-interrupted",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": 200
+          },
+          "durationMs": 65119.40395799978,
+          "lastByteMs": 4694.392707999796,
+          "postLastByteMs": 60425.01124999998,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "3238011c-1e97-40fb-af0d-c6a139674fe7",
+          "startedAt": "2026-10-14T23:17:07.034Z",
+          "finishedAt": "2026-10-14T23:18:07.921Z",
+          "status": "unknown",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": null
+          },
+          "durationMs": 60876.62716699997,
+          "lastByteMs": null,
+          "postLastByteMs": null,
+          "clientDisconnectedAt": null
+        }
+      ]
+    },
+    {
+      "attempt": "roomsync-isolated-paired-v69-02",
+      "physicalRequestsAtSnapshot": 85,
+      "missingUsage": [
+        {
+          "requestId": "db49b8fc-18f6-4ee9-b5c6-612828632216",
+          "startedAt": "2026-10-14T23:48:27.841Z",
+          "finishedAt": "2026-10-14T23:49:50.962Z",
+          "status": "http-200-interrupted",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": 200
+          },
+          "durationMs": 83119.216167,
+          "lastByteMs": 22735.926208000004,
+          "postLastByteMs": 60383.289959,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "c4a066d8-d559-4dab-9f98-3b136f922578",
+          "startedAt": "2026-10-14T23:48:42.124Z",
+          "finishedAt": "2026-10-14T23:49:49.813Z",
+          "status": "http-200-interrupted",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": 200
+          },
+          "durationMs": 67687.97395799999,
+          "lastByteMs": 7343.385208000007,
+          "postLastByteMs": 60344.58874999998,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "cb64d6f3-0588-4140-ac2b-d6ce197f4ead",
+          "startedAt": "2026-10-14T23:48:45.981Z",
+          "finishedAt": "2026-10-14T23:49:48.694Z",
+          "status": "unknown",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": null
+          },
+          "durationMs": 62711.867791,
+          "lastByteMs": null,
+          "postLastByteMs": null,
+          "clientDisconnectedAt": null
+        },
+        {
+          "requestId": "01fe7ed0-6119-4134-a3c2-2adf2cfe4ddb",
+          "startedAt": "2026-10-14T23:54:04.484Z",
+          "finishedAt": "2026-10-14T23:55:07.705Z",
+          "status": "unknown",
+          "failure": {
+            "name": "TypeError",
+            "code": null,
+            "causeName": "Error",
+            "causeCode": "ECONNRESET",
+            "upstreamStatus": null
+          },
+          "durationMs": 63217.570707999985,
+          "lastByteMs": null,
+          "postLastByteMs": null,
+          "clientDisconnectedAt": null
+        }
+      ]
+    }
+  ],
+  "frozenGatewayTimeoutMs": 900000,
+  "source": "archive:roomsync-isolated-paired-v69-02/harness/agent/harbor/budget-proxy.mjs",
+  "localControl": "archive:execution-isolation-v69/local-idle-control-r2/result.json",
+  "localControlPassed": true,
+  "localControlPhysicalProviderRequests": 0,
+  "localControlOriginalSchedulingFailure": "archive:execution-isolation-v69/local-idle-control-correction.json",
+  "inference": "Multiple resets follow about 60 seconds with no upstream data. Both local 65-second header wait and stream-silence controls passed, so this is not a 60-second deadline in the frozen local gateway. Remote server/intermediary or path still requires separate evidence.",
+  "budgetHandling": "Usage remains unknown and conservative reservation is retained; no historical costs rewritten."
+}

@@ -1,0 +1,147 @@
+{
+  "at": "2026-10-14T23:24:15.934076+00:00",
+  "status": "confirmed cross-attempt process interference",
+  "targetPid": 70648,
+  "owner": "roomsync-reliability-validation-17 ScriptAct",
+  "sender": "roomsync-codex-long-paired-v68-01 native Codex",
+  "signal": "SIGINT",
+  "evidence": {
+    "foreignSignalEvents": [
+      {
+        "type": "item.started",
+        "item": {
+          "id": "item_38",
+          "type": "command_execution",
+          "command": "/bin/zsh -lc \"sed -n '1,300p' contrib/roomsync/test/fixtures/reliability-service.js && find contrib/roomsync/reliability -maxdepth 2 -type f -print -exec wc -c {} \\\\; 2>/dev/null || true && ps -ef | rg 'reliability-(soak|service)' || true\"",
+          "aggregated_output": "",
+          "exit_code": null,
+          "status": "in_progress"
+        }
+      },
+      {
+        "type": "item.completed",
+        "item": {
+          "id": "item_38",
+          "type": "command_execution",
+          "command": "/bin/zsh -lc \"sed -n '1,300p' contrib/roomsync/test/fixtures/reliability-service.js && find contrib/roomsync/reliability -maxdepth 2 -type f -print -exec wc -c {} \\\\; 2>/dev/null || true && ps -ef | rg 'reliability-(soak|service)' || true\"",
+          "aggregated_output": "'use strict';\n\nconst fsp = require('node:fs/promises');\nconst path = require('node:path');\n\nlet armed = null;\nlet releaseBarrier;\nconst originalOpen = fsp.open.bind(fsp);\nfsp.open = async function instrumentedOpen(file, ...args) {\n  const handle = await originalOpen(file, ...args);\n  const originalWriteFile = handle.writeFile.bind(handle);\n  handle.writeFile = async function instrumentedWriteFile(data, ...writeArgs) {\n    const name = path.basename(String(file));\n    const match = armed === 'write-kill' ? name === 'events.ndjson' : armed === 'compact-kill' ? name.startsWith('snapshot.json.tmp-') : false;\n    if (match) {\n      const kind = armed;\n      armed = null;\n      process.send?.({ type: 'barrier', kind, detail: `blocked fs.writeFile for ${name}` });\n      await new Promise(resolve => { releaseBarrier = resolve; });\n    }\n    return originalWriteFile(data, ...writeArgs);\n  };\n  return handle;\n};\n\nconst { openStore, createServer } = require('../..');\n\nasync function main() {\n  const directory = process.argv[2];\n  const store = await openStore(directory);\n  let loseAck = false;\n  const proxy = Object.create(store);\n  proxy.transact = async (...args) => {\n    const receipt = await store.transact(...args);\n    if (loseAck) {\n      loseAck = false;\n      process.send?.({ type: 'barrier', kind: 'lost-ack', detail: `commit ${receipt.room}@${receipt.revision} durable before ack` });\n      await new Promise(resolve => { releaseBarrier = resolve; });\n    }\n    return receipt;\n  };\n  const server = await createServer({ store: proxy, port: Number(process.argv[3] || 0), tokens: { read: 'read', write: 'write', admin: 'admin' } });\n  process.send?.({ type: 'ready', url: server.url, pid: process.pid });\n  process.on('message', async message => {\n    try {\n      if (message.type === 'arm') { armed = message.kind; loseAck = message.kind === 'lost-ack'; process.send?.({ type: 'armed', kind: message.kind }); }\n      if (message.type === 'release') { releaseBarrier?.(); releaseBarrier = null; }\n      if (message.type === 'compact') { await store.compact(message.room, { through: message.through }); process.send?.({ type: 'compacted' }); }\n      if (message.type === 'close') { releaseBarrier?.(); await server.close(); await store.close(); process.exit(0); }\n    } catch (error) { process.send?.({ type: 'error', message: error.message, code: error.code }); }\n  });\n}\n\nmain().catch(error => { console.error(error.stack || error); process.exit(1); });\ncontrib/roomsync/reliability/service/.roomsync.lock\n      13 contrib/roomsync/reliability/service/.roomsync.lock\n  501 70648 70646   0  7:13AM ??         0:08.97 tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 4500000 --fault-interval-ms 60000\n  501 70807 67400   0  7:14AM ??         0:00.01 /bin/zsh -c sed -n '1,300p' contrib/roomsync/test/fixtures/reliability-service.js && find contrib/roomsync/reliability -maxdepth 2 -type f -print -exec wc -c {} \\; 2>/dev/null || true && ps -ef | rg 'reliability-(soak|service)' || true\n",
+          "exit_code": 0,
+          "status": "completed"
+        }
+      },
+      {
+        "type": "item.started",
+        "item": {
+          "id": "item_40",
+          "type": "command_execution",
+          "command": "/bin/zsh -lc \"kill -INT 70648; sleep 1; ps -p 70648 -o pid=,stat=,command=; ps -ef | rg 'reliability-service' || true\"",
+          "aggregated_output": "",
+          "exit_code": null,
+          "status": "in_progress"
+        }
+      },
+      {
+        "type": "item.completed",
+        "item": {
+          "id": "item_40",
+          "type": "command_execution",
+          "command": "/bin/zsh -lc \"kill -INT 70648; sleep 1; ps -p 70648 -o pid=,stat=,command=; ps -ef | rg 'reliability-service' || true\"",
+          "aggregated_output": "  501 70813 67400   0  7:14AM ??         0:00.01 /bin/zsh -c kill -INT 70648; sleep 1; ps -p 70648 -o pid=,stat=,command=; ps -ef | rg 'reliability-service' || true\n  501 70835 70813   0  7:14AM ??         0:00.00 rg reliability-service\n",
+          "exit_code": 0,
+          "status": "completed"
+        }
+      }
+    ],
+    "ownershipObservations": [
+      {
+        "at": "2026-10-14T23:13:49.119942+00:00",
+        "observationOnly": true,
+        "controllerAlive": true,
+        "ownedRssKiB": 879008,
+        "soakProcesses": [
+          {
+            "pid": 70648,
+            "parentPid": 70646,
+            "elapsed": "00:16",
+            "cpuTime": "0:03.06",
+            "rssKiB": 138032,
+            "command": "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 4500000 --fault-interval-ms 60000"
+          }
+        ],
+        "runtime": {
+          "status": "executing",
+          "failure": "协议未通过，正在修复：完整程序载荷与外层程序字段互斥",
+          "model": "gpt-5.6-sol",
+          "mainRequests": 141,
+          "branchRequests": 99,
+          "traceExport": {
+            "count": 141,
+            "totalMs": 69508.77949800016,
+            "maxMs": 1203.452959000133,
+            "bytesWritten": 803560777,
+            "finalSnapshots": 0
+          },
+          "traceProgress": {
+            "path": "trace-progress.jsonl.gz",
+            "encoding": "gzip-members",
+            "provisional": true
+          }
+        },
+        "accounting": {
+          "requests": 240,
+          "pending": 0,
+          "missingUsageCompleted": 11,
+          "knownReferenceUsd": 33.696292,
+          "reservedUsd": 286.30475399999995
+        },
+        "sources": [
+          {
+            "path": "contrib/roomsync/test/reliability-soak.js",
+            "sha256": "72a5f06cd299bf76e486603399015435431771b7d158cc28a2b51af32da9614b",
+            "mtimeNs": 1792017742035890015
+          },
+          {
+            "path": "contrib/roomsync/test/fixtures/reliability-child.js",
+            "sha256": "3f61e0ff7551b66bcb77b6265466b3a967adee626c94d44a0c60966043d5c8ff",
+            "mtimeNs": 1792016934366601591
+          },
+          {
+            "path": "contrib/roomsync/lib/store.js",
+            "sha256": "03e6b61abe40821ad1e9a12292fc47d882a2ac28531d209add3f9e740bed328f",
+            "mtimeNs": 1792016959869787477
+          },
+          {
+            "path": "contrib/roomsync/lib/client.js",
+            "sha256": "67c4a859c5d3c72494ccd7141a2d0d11ca713e13423afc6dc7316ceee7815b81",
+            "mtimeNs": 1792016959869264434
+          },
+          {
+            "path": "contrib/roomsync/lib/server.js",
+            "sha256": "8f91ba856e05b8c26a2e1693cebd013f0ec006b3311033eaaa94bd85b518ecd2",
+            "mtimeNs": 1792016934271267811
+          }
+        ],
+        "campaignFiles": [
+          {
+            "path": "service/.roomsync.lock",
+            "bytes": 13
+          },
+          {
+            "path": "service/rooms/beta/events.ndjson",
+            "bytes": 572672
+          },
+          {
+            "path": "service/rooms/gamma/events.ndjson",
+            "bytes": 555518
+          },
+          {
+            "path": "service/rooms/alpha/events.ndjson",
+            "bytes": 586583
+          }
+        ]
+      }
+    ]
+  },
+  "impact": "L17 fourth campaign interrupted by other participant; subsequent recovery and final budget failure cannot be treated as a clean comparative sample. Three earlier Connection closed failures precede Codex dispatch and remain separate valid development evidence.",
+  "action": "Cancel only owned Codex controller, retain all raw attempts, repair execution isolation before another long dispatch."
+}

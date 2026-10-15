@@ -1,0 +1,235 @@
+{
+  "at": "2026-10-15T04:31:41.715804+00:00",
+  "status": "validated-and-frozen",
+  "branch": "main",
+  "candidate": "archive:candidate-v72",
+  "candidateManifestSha256": "799fc9da4676198abb15f036115bfa5d94430f2538350f5df8ae9f48492ea2e9",
+  "candidateFiles": 5644,
+  "paidV72Requests": 0,
+  "uniqueRelevantTestsCovered": 450,
+  "testCoverage": {
+    "runtimeInitial": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T041405117Z-focused-runtime.json",
+      "phase": "focused",
+      "name": "runtime",
+      "exitCode": 1,
+      "timedOut": false,
+      "summary": {
+        "tests": 419,
+        "pass": 417,
+        "fail": 2,
+        "skipped": 0,
+        "cancelled": 0
+      }
+    },
+    "textProtocolAfterAssertionRepair": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T041841850Z-text-text.json",
+      "phase": "text",
+      "name": "text",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {
+        "tests": 29,
+        "pass": 29,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      }
+    },
+    "systemAfterCatalogueAssertionRepair": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042347263Z-system-system.json",
+      "phase": "system",
+      "name": "system",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {
+        "tests": 31,
+        "pass": 31,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      }
+    },
+    "interpretation": "390 other runtime tests passed unchanged; all 29 text-protocol tests passed after repairing two stale wording assertions; all 31 system contract/runtime tests passed after registering the existing executions.wait operation in the expected catalogue. This is cumulative coverage across runs, not a single 450-test command."
+  },
+  "negativeControl": {
+    "log": "archive:goal-fidelity-v72/2026-10-15T042501610Z-negative-old-core.json",
+    "exitCode": 1,
+    "testCount": 1,
+    "expectedFailureObserved": true,
+    "assertion": "assert.equal(completed.objective, objective)",
+    "location": "old-core-goals.test.mjs:330",
+    "failureKind": "AssertionError on lost objective tail; no import, configuration or timeout error"
+  },
+  "baselineDiagnostics": {
+    "oldTextReplay": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T041806116Z-negative-text-old-text.json",
+      "phase": "negative-text",
+      "name": "old-text",
+      "exitCode": 1,
+      "timedOut": false,
+      "summary": {
+        "tests": 2,
+        "pass": 0,
+        "fail": 2,
+        "skipped": 0,
+        "cancelled": 0
+      }
+    },
+    "result": "Both old wording assertions fail identically on frozen v71."
+  },
+  "requiredChecks": {
+    "format": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042346645Z-format-format.json",
+      "phase": "format",
+      "name": "format",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "generate-script": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T041120084Z-generation-generate-script.json",
+      "phase": "generation",
+      "name": "generate-script",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "build-velaros": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T041120084Z-generation-build-velaros.json",
+      "phase": "generation",
+      "name": "build-velaros",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "generate-catalog": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T041404993Z-catalog-generate-catalog.json",
+      "phase": "catalog",
+      "name": "generate-catalog",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "text": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T041841850Z-text-text.json",
+      "phase": "text",
+      "name": "text",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {
+        "tests": 29,
+        "pass": 29,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      }
+    },
+    "system": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042347263Z-system-system.json",
+      "phase": "system",
+      "name": "system",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {
+        "tests": 31,
+        "pass": 31,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      }
+    },
+    "format-check": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042502393Z-quality-format-check.json",
+      "phase": "quality",
+      "name": "format-check",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "lint": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042502393Z-quality-lint.json",
+      "phase": "quality",
+      "name": "lint",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "script-contracts": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042502393Z-quality-script-contracts.json",
+      "phase": "quality",
+      "name": "script-contracts",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      }
+    },
+    "catalog": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042502393Z-quality-catalog.json",
+      "phase": "quality",
+      "name": "catalog",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "ownership": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042735889Z-boundaries-ownership.json",
+      "phase": "boundaries",
+      "name": "ownership",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "error-construction": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042735889Z-boundaries-error-construction.json",
+      "phase": "boundaries",
+      "name": "error-construction",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "whitespace": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042735889Z-boundaries-whitespace.json",
+      "phase": "boundaries",
+      "name": "whitespace",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "agent-public-api": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042735889Z-boundaries-agent-public-api.json",
+      "phase": "boundaries",
+      "name": "agent-public-api",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "agent-browser": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042735889Z-boundaries-agent-browser.json",
+      "phase": "boundaries",
+      "name": "agent-browser",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    },
+    "freeze": {
+      "log": "archive:goal-fidelity-v72/2026-10-15T042937759Z-freeze-freeze.json",
+      "phase": "freeze",
+      "name": "freeze",
+      "exitCode": 0,
+      "timedOut": false,
+      "summary": {}
+    }
+  },
+  "limitations": [
+    "No paid v72 task has run.",
+    "Full host objective preservation does not establish that it caused the prior long-task progress gaps.",
+    "Desktop source integration is checked; a running Desktop UI or packaged-app test has not been performed for v72.",
+    "Fresh v68/Codex/v70/v71 p-filter registrations retain their original frozen candidates."
+  ]
+}

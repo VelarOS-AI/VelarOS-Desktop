@@ -1,0 +1,20 @@
+{
+  "at": "2026-10-14T22:28:47.203518+00:00",
+  "modelRequests": 0,
+  "comparisons": [
+    {
+      "attempt": "yocto-drain-runtime-package-v64-paired-02",
+      "baseline": "metrics-v65-reanalysis.json",
+      "candidate": "metrics-v66.json",
+      "allFieldsExceptGenerationTimeEqual": true
+    },
+    {
+      "attempt": "yocto-drain-runtime-package-v63-control-02",
+      "baseline": "metrics.json",
+      "candidate": "metrics-v66.json",
+      "allFieldsExceptGenerationTimeEqual": true
+    }
+  ],
+  "originalCodexSourceAndArchivedSourceSha256Equal": true,
+  "originalMetricsDifference": "Generation timestamp and Codex source path now points to its identical archived rollout; frozen old analyzer reanalysis reproduces the same path change."
+}

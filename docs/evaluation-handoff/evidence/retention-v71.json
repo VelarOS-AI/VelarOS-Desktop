@@ -1,0 +1,134 @@
+{
+  "at": "2026-10-15T01:26:48.538758+00:00",
+  "candidate": {
+    "at": "2026-10-15T01:23:17.689315+00:00",
+    "candidate": "candidate-v71",
+    "manifestSha256": "47a2ddc58a1e476e2fe12c45802526982019ce0574b1b535c99f3b61521d1c23",
+    "files": 5639,
+    "changedFromV70": [
+      "packages/agent/dist/impl/ActLoop.d.ts.map",
+      "packages/agent/dist/impl/ActLoop.js",
+      "packages/agent/dist/impl/ActLoop.js.map",
+      "packages/agent/src/impl/ActLoop.ts"
+    ]
+  },
+  "providerRequests": 0,
+  "fixedOperationsAcrossComparedRuns": 400,
+  "independentWorkloadCases": 4,
+  "rows": [
+    {
+      "retention": "task",
+      "workload": "literal",
+      "before": {
+        "observedSegments": 47,
+        "maxCarried": 46,
+        "totalSerializedRequestChars": 3777039,
+        "totalUnchangedHistoryChars": 115479,
+        "operations": 50,
+        "uniqueOperations": 50,
+        "archivedPayloads": 50,
+        "terminal": "completed",
+        "sourceSha256": "9f190c1c1db7584343df64f58f2ecfc3e1fc3a29b180eb224cbbcc5afd72a184"
+      },
+      "after": {
+        "observedSegments": 6,
+        "maxCarried": 34,
+        "totalSerializedRequestChars": 3812522,
+        "totalUnchangedHistoryChars": 2756339,
+        "operations": 50,
+        "uniqueOperations": 50,
+        "archivedPayloads": 50,
+        "terminal": "completed",
+        "sourceSha256": "269487c78f8ef031aea7d64980c80989fb891902c6e26bb0c2ca817dd9bc5007"
+      },
+      "serializedCharacterChangePercent": 0.9394395980555137,
+      "unchangedHistoryCharacterRatio": 23.868746698533933
+    },
+    {
+      "retention": "default",
+      "workload": "literal",
+      "before": {
+        "observedSegments": 47,
+        "maxCarried": 0,
+        "totalSerializedRequestChars": 3702035,
+        "totalUnchangedHistoryChars": 115374,
+        "operations": 50,
+        "uniqueOperations": 50,
+        "archivedPayloads": 50,
+        "terminal": "completed",
+        "sourceSha256": "269487c78f8ef031aea7d64980c80989fb891902c6e26bb0c2ca817dd9bc5007"
+      },
+      "after": {
+        "observedSegments": 10,
+        "maxCarried": 0,
+        "totalSerializedRequestChars": 4060502,
+        "totalUnchangedHistoryChars": 2838915,
+        "operations": 50,
+        "uniqueOperations": 50,
+        "archivedPayloads": 50,
+        "terminal": "completed",
+        "sourceSha256": "269487c78f8ef031aea7d64980c80989fb891902c6e26bb0c2ca817dd9bc5007"
+      },
+      "serializedCharacterChangePercent": 9.682971662882721,
+      "unchangedHistoryCharacterRatio": 24.606193769826824
+    },
+    {
+      "retention": "task",
+      "workload": "file",
+      "before": {
+        "observedSegments": 33,
+        "maxCarried": 40,
+        "totalSerializedRequestChars": 3841951,
+        "totalUnchangedHistoryChars": 923369,
+        "operations": 50,
+        "uniqueOperations": 50,
+        "archivedPayloads": 50,
+        "terminal": "completed",
+        "sourceSha256": "269487c78f8ef031aea7d64980c80989fb891902c6e26bb0c2ca817dd9bc5007"
+      },
+      "after": {
+        "observedSegments": 12,
+        "maxCarried": 44,
+        "totalSerializedRequestChars": 3856134,
+        "totalUnchangedHistoryChars": 2404672,
+        "operations": 50,
+        "uniqueOperations": 50,
+        "archivedPayloads": 50,
+        "terminal": "completed",
+        "sourceSha256": "269487c78f8ef031aea7d64980c80989fb891902c6e26bb0c2ca817dd9bc5007"
+      },
+      "serializedCharacterChangePercent": 0.36916139742542153,
+      "unchangedHistoryCharacterRatio": 2.6042373092447333
+    },
+    {
+      "retention": "default",
+      "workload": "file",
+      "before": {
+        "observedSegments": 12,
+        "maxCarried": 0,
+        "totalSerializedRequestChars": 3469054,
+        "totalUnchangedHistoryChars": 2095957,
+        "operations": 50,
+        "uniqueOperations": 50,
+        "archivedPayloads": 50,
+        "terminal": "completed",
+        "sourceSha256": "269487c78f8ef031aea7d64980c80989fb891902c6e26bb0c2ca817dd9bc5007"
+      },
+      "after": {
+        "observedSegments": 12,
+        "maxCarried": 0,
+        "totalSerializedRequestChars": 3469479,
+        "totalUnchangedHistoryChars": 2096234,
+        "operations": 50,
+        "uniqueOperations": 50,
+        "archivedPayloads": 50,
+        "terminal": "completed",
+        "sourceSha256": "269487c78f8ef031aea7d64980c80989fb891902c6e26bb0c2ca817dd9bc5007"
+      },
+      "serializedCharacterChangePercent": 0.012251178563382759,
+      "unchangedHistoryCharacterRatio": 1.000132159199831
+    }
+  ],
+  "interpretation": "Bounded current projection before overflow folding reduces segment replacement in three synthetic cases, while the fourth keeps the same count. Original result archives and exact-once operation counts remain intact. Request characters may increase. Extra local projection work is a tradeoff; neither character-prefix reuse nor synthetic elapsed time establishes real cache, token, cost or latency gains. Fresh paired model evaluation remains pending.",
+  "taskRetentionCorrection": "The same repeated folding occurred with default segment retention. Explicit task retention enlarged the live main working set, but is not a sufficient explanation of the defect."
+}

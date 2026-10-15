@@ -1,0 +1,76 @@
+{
+  "at": "2026-10-15T06:33:34.388949+00:00",
+  "status": "delivered",
+  "commits": [
+    {
+      "repo": "VelarOS-Platform",
+      "sha": "235ac57f26d722043935bf9b4c70b1220b7492e3",
+      "subject": "feat(runtime): preserve long-task state and completion evidence",
+      "files": 191,
+      "at": "2026-10-15T06:31:25.665147+00:00"
+    },
+    {
+      "repo": "VelarOS-Platform",
+      "sha": "c52656f14819700333cbd800d092feeea19bead5",
+      "subject": "fix(evaluation): isolate real tasks and retain auditable execution evidence",
+      "files": 114,
+      "at": "2026-10-15T06:31:25.842368+00:00"
+    },
+    {
+      "repo": "VelarOS-Platform",
+      "sha": "106d52795031a8f5212d48e7c807af5fd61d3bd2",
+      "subject": "docs(evaluation): record real-task comparisons and remaining delivery gaps",
+      "files": 20,
+      "at": "2026-10-15T06:31:25.926941+00:00"
+    },
+    {
+      "repo": "VelarOS-Desktop",
+      "sha": "8126f04fc20ca84ae128b508ae0bc9db734091a0",
+      "subject": "fix(auth): preserve renewed shared sessions across stale failures",
+      "files": 4,
+      "at": "2026-10-15T06:31:26.099653+00:00"
+    },
+    {
+      "repo": "VelarOS-Desktop",
+      "sha": "db5969ebf43b8674defbb6d0809cddaae870e131",
+      "subject": "feat(runtime): integrate completion policy and accountable model dispatch",
+      "files": 24,
+      "at": "2026-10-15T06:31:26.289003+00:00"
+    }
+  ],
+  "repositories": [
+    {
+      "repo": "VelarOS-Platform",
+      "branch": "main",
+      "localSha": "106d52795031a8f5212d48e7c807af5fd61d3bd2",
+      "trackingSha": "106d52795031a8f5212d48e7c807af5fd61d3bd2",
+      "remoteSha": "106d52795031a8f5212d48e7c807af5fd61d3bd2",
+      "divergence": [
+        0,
+        0
+      ],
+      "clean": true,
+      "at": "2026-10-15T06:31:45.754223+00:00"
+    },
+    {
+      "repo": "VelarOS-Desktop",
+      "branch": "main",
+      "localSha": "db5969ebf43b8674defbb6d0809cddaae870e131",
+      "trackingSha": "db5969ebf43b8674defbb6d0809cddaae870e131",
+      "remoteSha": "db5969ebf43b8674defbb6d0809cddaae870e131",
+      "divergence": [
+        0,
+        0
+      ],
+      "clean": true,
+      "at": "2026-10-15T06:31:51.475633+00:00"
+    }
+  ],
+  "validation": "archive:round-delivery-20261015/validation.json",
+  "allCommittedBytesMatchValidatedManifest": true,
+  "report": "repo:platform/docs/engineering/scriptact-current-state-delivery-20261014.md",
+  "goalComplete": false,
+  "superiorityEstablished": false,
+  "qualifiedLongTaskComplete": false,
+  "packagedReleaseValidated": false
+}

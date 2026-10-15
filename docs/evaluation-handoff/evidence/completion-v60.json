@@ -1,0 +1,131 @@
+{
+  "at": "2026-10-13T19:08:44.412Z",
+  "classification": "Closed first-dispatch three-arm task study, with explicit post-run semantic audit; no overall superiority claim",
+  "rows": [
+    {
+      "condition": "on",
+      "actor": "scriptact",
+      "terminal": {
+        "status": "waiting"
+      },
+      "solveMs": 701601,
+      "physicalRequests": 26,
+      "missingUsage": 3,
+      "knownReferenceUsd": 1.5943544000000003,
+      "reservedUpperBoundUsd": 62.9529988,
+      "statuses": {
+        "unknown": 1,
+        "http-200": 23,
+        "http-200-interrupted": 2
+      },
+      "frozenFeaturePassed": true,
+      "fullDeliveryPassed": false,
+      "supplementalSemantics": {
+        "passed": false,
+        "checks": 12,
+        "passes": 6,
+        "receipt": "semantic-own-keys-on.json"
+      },
+      "findings": [
+        "Unknown own Symbol options are accepted and register an event listener; frozen contract requires TypeError rejection",
+        "独立模型复核未完成：Campaign budget has insufficient unreserved funds"
+      ],
+      "reviewLogicalRequests": 9,
+      "reviewWallMsUnion": 227720,
+      "manualAudit": "archive:eventemitter3-completion-fresh-v60-on/retained-delivery-audit-01/scriptact/manual-result.json"
+    },
+    {
+      "condition": "off",
+      "actor": "scriptact",
+      "terminal": {
+        "status": "completed"
+      },
+      "solveMs": 386301,
+      "physicalRequests": 13,
+      "missingUsage": 1,
+      "knownReferenceUsd": 0.7058552000000001,
+      "reservedUpperBoundUsd": 21.2882504,
+      "statuses": {
+        "http-200": 12,
+        "http-200-interrupted": 1
+      },
+      "frozenFeaturePassed": true,
+      "fullDeliveryPassed": false,
+      "supplementalSemantics": {
+        "passed": false,
+        "checks": 12,
+        "passes": 6,
+        "receipt": "semantic-own-keys-off.json"
+      },
+      "findings": [
+        "Unknown own Symbol options are accepted and register an event listener; frozen contract requires TypeError rejection"
+      ],
+      "reviewLogicalRequests": 0,
+      "reviewWallMsUnion": 0,
+      "manualAudit": "archive:eventemitter3-completion-fresh-v60-off/retained-delivery-audit-01/scriptact/manual-result.json"
+    },
+    {
+      "condition": "off",
+      "actor": "codex",
+      "terminal": {
+        "exitCode": 1
+      },
+      "solveMs": 146677,
+      "physicalRequests": 15,
+      "missingUsage": 3,
+      "knownReferenceUsd": 0.29119280000000003,
+      "reservedUpperBoundUsd": 60.5352756,
+      "statuses": {
+        "http-200": 12,
+        "http-200-interrupted": 2,
+        "unknown": 1
+      },
+      "frozenFeaturePassed": false,
+      "fullDeliveryPassed": false,
+      "supplementalSemantics": {
+        "passed": false,
+        "checks": 12,
+        "passes": 0,
+        "receipt": "semantic-own-keys-codex.json"
+      },
+      "findings": [
+        "Feature implementation absent after provider/budget interruption",
+        "CLI code 1 after frozen cost reservation admission failure"
+      ],
+      "reviewLogicalRequests": 0,
+      "reviewWallMsUnion": 0,
+      "manualAudit": "archive:eventemitter3-completion-fresh-v60-off/retained-delivery-audit-01/codex/manual-result.json"
+    }
+  ],
+  "total": {
+    "physicalRequests": 54,
+    "missingUsage": 7,
+    "knownReferenceUsd": 2.5914024000000007,
+    "reservedUpperBoundUsd": 144.7765248
+  },
+  "conclusions": [
+    "Both Runtime artifacts pass the original frozen feature and retained package/type checks but omit unknown own Symbol rejection. The supplemental audit rejects both; no full delivery success.",
+    "The on-arm raw R5 reviewer verdict says passed for the precise faulty requirement; complete review later stops waiting because original conservative budget admission is unavailable. This is not a successful defect detection.",
+    "The off-arm ends normally and has fewer physical requests in this observation. On/off latency differences include distinct production paths and transport failures; the independent review interval is measured separately.",
+    "Codex is interrupted by the frozen cost-reservation gate before implementing the feature; its elapsed time is resource use, not successful-task latency.",
+    "All 7 missing-usage requests retain their original reservations; actual invoice totals unknown."
+  ],
+  "controls": {
+    "source": "b0144e940ace8add8f335a8adfbed9284eb419f3",
+    "candidate": "candidate-v60",
+    "model": "gpt-5.6-sol",
+    "order": [
+      "on",
+      "off",
+      "codex"
+    ],
+    "equalFrozenFields": 23,
+    "unchangedOriginalFilesPerActor": 4
+  },
+  "limits": [
+    "One fixed sequential observation per actor",
+    "Concurrent L14 soak and diagnostic replay/local tests",
+    "Supplemental Symbol audit authored after on-arm artifact inspection and applied without feedback to all three actors",
+    "Main grader coverage repair is for future development reuse; original frozen grades remain unchanged"
+  ]
+}

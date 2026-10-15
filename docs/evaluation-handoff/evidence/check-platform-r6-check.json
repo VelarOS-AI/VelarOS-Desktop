@@ -1,0 +1,15 @@
+{
+  "startedAt": "2026-10-15T06:01:28.194650+00:00",
+  "repo": "repo:platform",
+  "command": [
+    "tool:bun",
+    "run",
+    "check"
+  ],
+  "log": "archive:round-delivery-20261015/platform-r6-check.log",
+  "status": "finished",
+  "pid": 23142,
+  "exitCode": 0,
+  "elapsedSeconds": 323.06732487492263,
+  "finishedAt": "2026-10-15T06:06:51.264170+00:00"
+}

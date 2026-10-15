@@ -1,0 +1,27 @@
+{
+  "at": "2026-10-15T04:47:58.504366+00:00",
+  "classification": "Post-outcome interval diagnostic; frozen qualification and grades remain failed. Only progress-gap assertion is replaced by collecting all violations; all other frozen validations remain unchanged.",
+  "source": "archive:roomsync-isolated-paired-v69-02/harness/agent/long-tasks/reliability-evidence.mjs",
+  "sourceSha256": "ac66b65ff99ae03081c66ea2d91f5eff1202b36125fb4aaecbbd5b8db79809c9",
+  "diagnostic": "archive:execution-isolation-v69/diagnostic-reliability-evidence.mjs",
+  "diagnosticSha256": "7ffad3834c754e16b6b77a4c8960950d30c5a68368e431339d3a0c9689af0282",
+  "changes": [
+    [
+      "from './reliability-productivity.mjs'",
+      "from \"archive:roomsync-isolated-paired-v69-02/harness/agent/long-tasks/reliability-productivity.mjs\""
+    ],
+    [
+      "  const ids = new Set()",
+      "  const observedGaps = []\n  const ids = new Set()"
+    ],
+    [
+      "        assert(elapsed - progress <= 10000, 'Unproductive gaps cannot count as soak work')",
+      "        if (elapsed - progress > 10000) observedGaps.push({ segmentId: segment.id, event: events, previousMs: progress, elapsedMs: elapsed, gapMs: elapsed - progress, eventType: event.type })"
+    ],
+    [
+      "  return {\n    report,",
+      "  return {\n    diagnosticOnly: true, qualifiedLongTask: false, progressGapRequirementPassed: observedGaps.length === 0, observedGaps,\n    report,"
+    ]
+  ],
+  "modelRequests": 0
+}

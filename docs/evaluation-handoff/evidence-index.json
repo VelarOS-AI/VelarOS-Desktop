@@ -1,0 +1,596 @@
+{
+  "schema": 1,
+  "title": "VelarOS evaluation handoff evidence, 2026-10-15",
+  "exportedAt": "2026-10-15",
+  "sourceValidationCutoffUtc": "2026-10-15T06:33:34.388949Z",
+  "sourceBaselines": {
+    "platform": "106d52795031a8f5212d48e7c807af5fd61d3bd2",
+    "desktop": "db5969ebf43b8674defbb6d0809cddaae870e131"
+  },
+  "policy": {
+    "reports": "Selected archived JSON reports are parsed, paths normalized, sensitive configuration and endpoint values redacted, then serialized as UTF-8 JSON. Original and exported SHA-256 differ when normalization changes bytes.",
+    "ledgers": "Strict allowlist: stable request/participant identity, timestamps, terminal status, timing, token counts, frozen pricing and accounting. Request/response bodies, usage item attribution, reasoning content, auth, endpoint configuration and credentials are excluded.",
+    "logs": "Only selected summary lines are retained with original line numbers and source SHA-256. These are excerpts, not complete execution logs.",
+    "references": "archive: denotes a historical archive-relative provenance identifier. sourceMap resolves included sources. Identifiers absent from sourceMap, bare original filenames, repo: and temporary: paths are provenance, not promised available files.",
+    "scope": "A portable analysis and selected evidence bundle. Complete raw model traces, source workspaces, full process/campaign interval streams, npm packages, authentication state and full historical archives are not backed up by this bundle.",
+    "qualification": "Hash checking proves the included file bytes and local arithmetic. It does not re-execute model tasks, independently certify all archived claims, or restore omitted raw artifacts."
+  },
+  "counts": {
+    "sourceAndDerivedFiles": 52,
+    "normalizedConditions": 46,
+    "physicalRequestsInIncludedLedgers": 636,
+    "frozenAttempts": 24,
+    "uniqueTaskDefinitions": 16
+  },
+  "ledgerFiles": [
+    "data/requests-p-filter-v68.json",
+    "data/requests-p-filter-v70.json",
+    "data/requests-p-filter-v71.json",
+    "data/requests-long-v69.json",
+    "data/requests-shelljs-v61.json",
+    "data/requests-shelljs-v62.json"
+  ],
+  "sourceMap": {
+    "first-exposure-pairs-20261013-r2.json": "evidence/historical-first-exposure.json",
+    "completion-ablation-v58/conclusion.json": "evidence/completion-v58.json",
+    "completion-policy-fresh-v60/conclusion.json": "evidence/completion-v60.json",
+    "commander-completion-policy-v61-paired-01/conclusion-v61.json": "evidence/completion-v61.json",
+    "current-state-v62/conclusion.json": "evidence/current-state-v62.json",
+    "bounded-state-v63/conclusion.json": "evidence/bounded-state-v63.json",
+    "storage-resilience-v65/conclusion.json": "evidence/storage-v65.json",
+    "analysis-memory-v66/real-evidence-parity.json": "evidence/memory-v66.json",
+    "analysis-memory-v66/metrics-parity.json": "evidence/memory-metrics-parity.json",
+    "waiting-contract-v67/delivery-review.json": "evidence/wait-v67.json",
+    "execution-wait-v68/regression-archive/delivery-review.json": "evidence/wait-v68-regression.json",
+    "execution-wait-v68/progress-audit/delivery-review.json": "evidence/wait-v68-progress.json",
+    "execution-wait-v68/progress-audit/provider-timing-analysis.json": "evidence/wait-v68-timing.json",
+    "execution-wait-v68/progress-audit/remaining-gap-diagnosis.json": "evidence/wait-v68-diagnosis.json",
+    "execution-wait-v68/cross-attempt-interference/incident.json": "evidence/isolation-incident.json",
+    "execution-isolation-v69/long-comparison-closure.json": "evidence/isolation-closure.json",
+    "roomsync-reliability-validation-16/closure-v64.json": "evidence/long-l16-closure.json",
+    "execution-isolation-v69/long-comparison-v69-02.json": "evidence/long-v69.json",
+    "execution-isolation-v69/paired-terminal-outcomes-v69-02.json": "evidence/long-v69-terminal.json",
+    "execution-isolation-v69/partial-audit/final-claim-review-v69-02.json": "evidence/long-v69-claims.json",
+    "roomsync-isolated-paired-v69-02/retained-delivery-audit-v69/result.json": "evidence/long-v69-delivery-audit.json",
+    "roomsync-isolated-paired-v69-02/interval-diagnostic-v69/result.json": "evidence/long-v69-intervals.json",
+    "execution-isolation-v69/partial-audit/interval-diagnostic-registration.json": "evidence/long-v69-interval-registration.json",
+    "execution-isolation-v69/scriptact-phase-accounting-v69-02.json": "evidence/long-v69-phase.json",
+    "execution-isolation-v69/upstream-reset-diagnosis.json": "evidence/upstream-v69.json",
+    "command-receipts-v70/type-consumer-repair.json": "evidence/consumer-v70.json",
+    "task-retention-v71/delivery-review.json": "evidence/p-filter-v71.json",
+    "task-retention-v71/mechanical-comparison.json": "evidence/retention-v71.json",
+    "goal-fidelity-v72/before.json": "evidence/goal-v72-before.json",
+    "goal-fidelity-v72/validation.json": "evidence/goal-v72-validation.json",
+    "goal-fidelity-v72/implementation-state.json": "evidence/goal-v72-state.json",
+    "round-delivery-20261015/delivery.json": "evidence/source-delivery.json",
+    "round-delivery-20261015/validation.json": "evidence/source-validation.json",
+    "round-delivery-20261015/push-proof.json": "evidence/source-push-proof.json",
+    "round-delivery-20261015/desktop-restart-evidence.json": "evidence/electron-restart.json",
+    "temporary:electron-restart/result.json": "evidence/electron-restart-result.json",
+    "round-delivery-20261015/platform-r6-check.json": "evidence/check-platform-r6-check.json",
+    "round-delivery-20261015/platform-harness-tests-r3.json": "evidence/check-platform-harness-tests-r3.json",
+    "round-delivery-20261015/platform-python-tests-r2.json": "evidence/check-platform-python-tests-r2.json",
+    "round-delivery-20261015/desktop-tests-r2.json": "evidence/check-desktop-tests-r2.json",
+    "round-delivery-20261015/desktop-build-r2.json": "evidence/check-desktop-build-r2.json",
+    "round-delivery-20261015/desktop-restart-green-r2.json": "evidence/check-desktop-restart-green-r2.json",
+    "round-delivery-20261015/final-documentation-check.json": "evidence/check-final-documentation-check.json",
+    "p-filter-receipts-v68-paired-01/gateway/budget.json": "data/requests-p-filter-v68.json",
+    "p-filter-receipts-v70-control-01/gateway/budget.json": "data/requests-p-filter-v70.json",
+    "p-filter-context-v71-control-01/gateway/budget.json": "data/requests-p-filter-v71.json",
+    "roomsync-isolated-paired-v69-02/gateway/budget.json": "data/requests-long-v69.json",
+    "shelljs-current-state-v61-control-01/gateway/budget.json": "data/requests-shelljs-v61.json",
+    "shelljs-current-state-v62-paired-01/gateway/budget.json": "data/requests-shelljs-v62.json"
+  },
+  "redactedFieldLocations": [],
+  "files": [
+    {
+      "file": "evidence/historical-first-exposure.json",
+      "bytes": 57680,
+      "sha256": "75e4d26f83a452ab3358d82e0d2f5e76d7e448aa00424eb037615d34e235d9ee",
+      "sourceId": "first-exposure-pairs-20261013-r2.json",
+      "originalBytes": 70762,
+      "originalSha256": "1d1693a4ee8b41fa444c73f7cae897c6cb64d59791149b29e04bd6fd07894371",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/completion-v58.json",
+      "bytes": 3019,
+      "sha256": "ea1e4e0e38c851870ec9b33d53998a5828d115e8854fa86f5511e5f345b00b1f",
+      "sourceId": "completion-ablation-v58/conclusion.json",
+      "originalBytes": 3205,
+      "originalSha256": "090037e95ac42134ccc892991797b82175cfa2552f18e2315addb8051deb4ae9",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/completion-v60.json",
+      "bytes": 4932,
+      "sha256": "2598a999f59b5f32577964fb38fd2094400ecc266628765e0adea9c0ff1ead91",
+      "sourceId": "completion-policy-fresh-v60/conclusion.json",
+      "originalBytes": 5118,
+      "originalSha256": "92a1b6933f797679db6bbf7d3c0dce6c0858010988ae568ead7ba70cd2580322",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/completion-v61.json",
+      "bytes": 6987,
+      "sha256": "0baa3a5ebd420b2b521c583c238f9eb38a79e745aaf9d558b156359f6e103a61",
+      "sourceId": "commander-completion-policy-v61-paired-01/conclusion-v61.json",
+      "originalBytes": 7007,
+      "originalSha256": "b893efbad480d5734485fb7ad0c63dd6d65617854302973f39911e6f71cb99ff",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/current-state-v62.json",
+      "bytes": 9457,
+      "sha256": "c3ec62c169e50863d9f19d445bd3cc2cdc7627a0ed4894b07e50af8fd813550c",
+      "sourceId": "current-state-v62/conclusion.json",
+      "originalBytes": 9457,
+      "originalSha256": "c3ec62c169e50863d9f19d445bd3cc2cdc7627a0ed4894b07e50af8fd813550c",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/bounded-state-v63.json",
+      "bytes": 4387,
+      "sha256": "22959f7b26aacc4e073e3eb5e37a8c61668dcefd18fbf976e0631ec88308cfdf",
+      "sourceId": "bounded-state-v63/conclusion.json",
+      "originalBytes": 4387,
+      "originalSha256": "22959f7b26aacc4e073e3eb5e37a8c61668dcefd18fbf976e0631ec88308cfdf",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/storage-v65.json",
+      "bytes": 5560,
+      "sha256": "f01a0e68d421e4cb708442992e290ba3fbaa3610b5b204dfa4b6e44156ea65f3",
+      "sourceId": "storage-resilience-v65/conclusion.json",
+      "originalBytes": 5870,
+      "originalSha256": "4d6729a1c9d028b6c7da98e7850af5ab7b731a59ad66bf19145a5a610d10cc27",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/memory-v66.json",
+      "bytes": 894,
+      "sha256": "87342aecae393f6e7d7be99993dae9ee268aee7623f04ac7723af12ea22a32f6",
+      "sourceId": "analysis-memory-v66/real-evidence-parity.json",
+      "originalBytes": 1018,
+      "originalSha256": "0781e1212e013bf3a140a416220622cd0e619206587d47e7d0012d632d7408e9",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/memory-metrics-parity.json",
+      "bytes": 748,
+      "sha256": "c45869048e6595ddd0a1ebcd4f6c8ec0158b5d5d62b0356bc74714a28e187fce",
+      "sourceId": "analysis-memory-v66/metrics-parity.json",
+      "originalBytes": 748,
+      "originalSha256": "c45869048e6595ddd0a1ebcd4f6c8ec0158b5d5d62b0356bc74714a28e187fce",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/wait-v67.json",
+      "bytes": 2986,
+      "sha256": "c58d4f77b414b98c2dfbf59497cae0b855bb5d3c8a989e616d9bc4559a70b640",
+      "sourceId": "waiting-contract-v67/delivery-review.json",
+      "originalBytes": 2994,
+      "originalSha256": "adf34c831e276c4d878da453a9dc9f084531b3dff86e69a5787eb9f62f9a8116",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/wait-v68-regression.json",
+      "bytes": 1567,
+      "sha256": "e6224b28bf24ace2550a64aa7551574526698104a82526cf8ab236322521f36e",
+      "sourceId": "execution-wait-v68/regression-archive/delivery-review.json",
+      "originalBytes": 1629,
+      "originalSha256": "925a20372019196066b610965aecea3650ecbbe719f828aff3d0c07282419cfe",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/wait-v68-progress.json",
+      "bytes": 7226,
+      "sha256": "a6df66f50bb6accccd0ad98d405b25178316edc13b4be8b1b23e91612dfb4732",
+      "sourceId": "execution-wait-v68/progress-audit/delivery-review.json",
+      "originalBytes": 7660,
+      "originalSha256": "63101c3908a0387e505ea1072caa87babab6181bf0b0251cb88925c37278e0c1",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/wait-v68-timing.json",
+      "bytes": 10416,
+      "sha256": "bbd68f264b5c20af568bbba52f0bb7b06f8bc07ed1cf4e4511783c7333bed61b",
+      "sourceId": "execution-wait-v68/progress-audit/provider-timing-analysis.json",
+      "originalBytes": 10478,
+      "originalSha256": "f2402a9cb2b11158cfc0b6da167f9a51ac9b3920ce709d1b158fa470857caf03",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/wait-v68-diagnosis.json",
+      "bytes": 1216,
+      "sha256": "8e3e09106b46843b431069f36dc199497586ca05e8c5b7bb29e37734f36d2ba6",
+      "sourceId": "execution-wait-v68/progress-audit/remaining-gap-diagnosis.json",
+      "originalBytes": 1216,
+      "originalSha256": "8e3e09106b46843b431069f36dc199497586ca05e8c5b7bb29e37734f36d2ba6",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/isolation-incident.json",
+      "bytes": 8899,
+      "sha256": "b0af02c3a932ec9dd132aae15859036955e43364f061a150c81148db7cdb5e8c",
+      "sourceId": "execution-wait-v68/cross-attempt-interference/incident.json",
+      "originalBytes": 8997,
+      "originalSha256": "5946d6c0f55da19c05fd6dac26de0d255715cf594e31c13c3cc7aa78d84c55c2",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/isolation-closure.json",
+      "bytes": 3267,
+      "sha256": "21935cb541128395db0d03b7c2413afbb701cf97b968660a5cb83fe78b11c656",
+      "sourceId": "execution-isolation-v69/long-comparison-closure.json",
+      "originalBytes": 3329,
+      "originalSha256": "f337a3f439bd240d36effa09b54dffaae3cb389ca9f2af1ba752c6df495cedc0",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/long-l16-closure.json",
+      "bytes": 3080,
+      "sha256": "9eb1288e792c7b21c8aa6da56e4a7629e0460c4d7ee71982bb6ff874edc32ec3",
+      "sourceId": "roomsync-reliability-validation-16/closure-v64.json",
+      "originalBytes": 3204,
+      "originalSha256": "be5025a7d21287fa8385c7fa6f292f757f934b01ba5f669b5538c2bfeaed90b2",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/long-v69.json",
+      "bytes": 11084,
+      "sha256": "b1f40805b0b7dd169844fa6f456ff9913372ce142605f851832adcd3a69b549f",
+      "sourceId": "execution-isolation-v69/long-comparison-v69-02.json",
+      "originalBytes": 11888,
+      "originalSha256": "c383a029aef23505f0422cb2fb5a42550c251eb00f655186627ecae7e05e6f13",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/long-v69-terminal.json",
+      "bytes": 2157,
+      "sha256": "aa1da2e7e4d157d739b4d1b7164fe9e55b7c1935d3bb6ea013447932f8db6acc",
+      "sourceId": "execution-isolation-v69/paired-terminal-outcomes-v69-02.json",
+      "originalBytes": 2281,
+      "originalSha256": "7d6ee729e4df21e292139c5e415ba59f679b0d922c80c3254b340b54db1d1bc8",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/long-v69-claims.json",
+      "bytes": 5046,
+      "sha256": "67313e9ee048ed7fd08a19ab7dbb771416866c39c024c406d238e4f9c26e21ab",
+      "sourceId": "execution-isolation-v69/partial-audit/final-claim-review-v69-02.json",
+      "originalBytes": 5046,
+      "originalSha256": "67313e9ee048ed7fd08a19ab7dbb771416866c39c024c406d238e4f9c26e21ab",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/long-v69-delivery-audit.json",
+      "bytes": 38228,
+      "sha256": "b2825af5bcab77602250f7c1476e16b16d7bb5c7435b3dafc225f2cf73ad7c2a",
+      "sourceId": "roomsync-isolated-paired-v69-02/retained-delivery-audit-v69/result.json",
+      "originalBytes": 38554,
+      "originalSha256": "6b6b7423bc27bc4116a87aa6ff92e065510a0b41869c623fe4a4522c06f2d729",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/long-v69-intervals.json",
+      "bytes": 47245,
+      "sha256": "800783fd26a602a16ccda8b98672a6cd9c38171c6b58d2b085a419e170864b6f",
+      "sourceId": "roomsync-isolated-paired-v69-02/interval-diagnostic-v69/result.json",
+      "originalBytes": 47405,
+      "originalSha256": "98e85f2949cc90a29ea672611365613cb8808404de56778fe786aab97452a3d8",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/long-v69-interval-registration.json",
+      "bytes": 1468,
+      "sha256": "10a3a3bf40b0c18d4f0131b599f2cfba360bb11d001bbca57d139c1941079c1b",
+      "sourceId": "execution-isolation-v69/partial-audit/interval-diagnostic-registration.json",
+      "originalBytes": 1654,
+      "originalSha256": "e750784e848cd4cc192ed91a7814265f758206547f07122781322a316fcca455",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/long-v69-phase.json",
+      "bytes": 4342,
+      "sha256": "07a53840c38305cc5a32c76a384872bef1f5751569c54e589ca85d34d3b75b46",
+      "sourceId": "execution-isolation-v69/scriptact-phase-accounting-v69-02.json",
+      "originalBytes": 4342,
+      "originalSha256": "07a53840c38305cc5a32c76a384872bef1f5751569c54e589ca85d34d3b75b46",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/upstream-v69.json",
+      "bytes": 10678,
+      "sha256": "ab7bac64c067f22b790a36719c1d4a14762cf7ebfccad0a8c0a00782116510dd",
+      "sourceId": "execution-isolation-v69/upstream-reset-diagnosis.json",
+      "originalBytes": 10864,
+      "originalSha256": "62f0b6bd0a5137017b0f977636b36a5c2bf600c67cdbe1a1050f58fc4d5076ce",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/consumer-v70.json",
+      "bytes": 1252,
+      "sha256": "3e483a686b15a680d7963dba2c5f55c75689202aa34e1b42da89ae7e0103444b",
+      "sourceId": "command-receipts-v70/type-consumer-repair.json",
+      "originalBytes": 1252,
+      "originalSha256": "3e483a686b15a680d7963dba2c5f55c75689202aa34e1b42da89ae7e0103444b",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/p-filter-v71.json",
+      "bytes": 15931,
+      "sha256": "7a49066b66491c58cca4832c6a9bea3dc88094befb3677aa115af2e8e07292e7",
+      "sourceId": "task-retention-v71/delivery-review.json",
+      "originalBytes": 16427,
+      "originalSha256": "76c3dff48054c4e9c1956bde43d05eba81368f1798aea504b1655ea59bb579e5",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/retention-v71.json",
+      "bytes": 5179,
+      "sha256": "1429af75aad632644eae2a44bf00278a8ec3ed50af10a776a9b79114869e2fd6",
+      "sourceId": "task-retention-v71/mechanical-comparison.json",
+      "originalBytes": 5179,
+      "originalSha256": "1429af75aad632644eae2a44bf00278a8ec3ed50af10a776a9b79114869e2fd6",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/goal-v72-before.json",
+      "bytes": 3527,
+      "sha256": "fef835697f4c175b70f5d0bb274368cb6ec68d40ec34b82eb9fd1622c4d05378",
+      "sourceId": "goal-fidelity-v72/before.json",
+      "originalBytes": 3527,
+      "originalSha256": "fef835697f4c175b70f5d0bb274368cb6ec68d40ec34b82eb9fd1622c4d05378",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/goal-v72-validation.json",
+      "bytes": 7188,
+      "sha256": "c95c8ec5be7da2e448ea52eb0f0cc1d896994483b4316a7b99b4c6933b58d474",
+      "sourceId": "goal-fidelity-v72/validation.json",
+      "originalBytes": 8552,
+      "originalSha256": "26a8829a87325d49fd3e4992e8ce327afd6abd9460b756be3ca38725d61e9f87",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/goal-v72-state.json",
+      "bytes": 10656,
+      "sha256": "b9a2dec8daa7a4af43aa1c9945587ae5222526544a923eb5c82b3c3295876447",
+      "sourceId": "goal-fidelity-v72/implementation-state.json",
+      "originalBytes": 11028,
+      "originalSha256": "2b91d583676a1b230f615ec1a285d5090d68a791fe005eca68668c29954bda4e",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/source-delivery.json",
+      "bytes": 2524,
+      "sha256": "e097ad112d37fd163de94b24274e1dcc8f152fd92f69a0c5202c821445c40120",
+      "sourceId": "round-delivery-20261015/delivery.json",
+      "originalBytes": 2625,
+      "originalSha256": "da9e824aec18e197dbb75132f3034049ac6a51528cf53dbb07c402d5741599d3",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/source-validation.json",
+      "bytes": 73474,
+      "sha256": "23d2750a04dc5fb7e063cca708eba9c2766de73fa43715ee78f406f068c6a604",
+      "sourceId": "round-delivery-20261015/validation.json",
+      "originalBytes": 74032,
+      "originalSha256": "d2bd3d44a544815fd808a32481ac1d07a4598ff41ec2c08e004cb46e85534793",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/source-push-proof.json",
+      "bytes": 712,
+      "sha256": "7ca8ce33932e79ae1e88936eb3161df921c32de5cedc2386eea62bbe4991b8e2",
+      "sourceId": "round-delivery-20261015/push-proof.json",
+      "originalBytes": 712,
+      "originalSha256": "7ca8ce33932e79ae1e88936eb3161df921c32de5cedc2386eea62bbe4991b8e2",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/electron-restart.json",
+      "bytes": 912,
+      "sha256": "cb73a3119021519d74e1b5e1eff0529cbb314c6f7bba1e29dc7426cc73192377",
+      "sourceId": "round-delivery-20261015/desktop-restart-evidence.json",
+      "originalBytes": 977,
+      "originalSha256": "8a906568421c244a13a13bb6c323ad53afe6aa0975ac1af79e39b00cc05381d0",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/electron-restart-result.json",
+      "bytes": 1489,
+      "sha256": "8725f77859dc03ce2fb8ca0cbcf744c696fbdae837d02018780b1cbaac92329a",
+      "sourceId": "temporary:electron-restart/result.json",
+      "originalBytes": 1488,
+      "originalSha256": "24359082ca790d0b475fe02b11f01e96bedc1b8689b07133f77e8cc2ecef110d",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/check-platform-r6-check.json",
+      "bytes": 355,
+      "sha256": "01641c4a0346c38ae66838dd76d030981b7c1bcd60ad7c0a71cf5c07f8b989ab",
+      "sourceId": "round-delivery-20261015/platform-r6-check.json",
+      "originalBytes": 471,
+      "originalSha256": "49979569a175c69095fbc609bd9ffc52dcae9598bf902cc66a55562e5855c3dd",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/check-platform-harness-tests-r3.json",
+      "bytes": 1810,
+      "sha256": "c34a4e63b926eef4d6dc6107bbcb9e483caff3449415aa6ab8cfa0cca0de23df",
+      "sourceId": "round-delivery-20261015/platform-harness-tests-r3.json",
+      "originalBytes": 1921,
+      "originalSha256": "514065b483ddf17d1071251b7b8994506591ad7173c688146220d3f2811c3a1c",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/check-platform-python-tests-r2.json",
+      "bytes": 396,
+      "sha256": "7ea9e1d3f844e0e14704c831afda4d041cb852d42929cf222b4d77c98127c6eb",
+      "sourceId": "round-delivery-20261015/platform-python-tests-r2.json",
+      "originalBytes": 510,
+      "originalSha256": "bcb5b4d5e59c11e577fcec46cc151aaffc28110b51c5a2613cfa9bc3eccdd201",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/check-desktop-tests-r2.json",
+      "bytes": 352,
+      "sha256": "3e6bcba0bb2eaf8e2e67b722a526110c9c21c15b234e5e68db01a47cdc87d692",
+      "sourceId": "round-delivery-20261015/desktop-tests-r2.json",
+      "originalBytes": 468,
+      "originalSha256": "c6befc5945e15fffc849cd3fcee1805e4313ed3e4b749d4bffeb3ac47f60d475",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/check-desktop-build-r2.json",
+      "bytes": 352,
+      "sha256": "c11ba3174d5caeb17052eee818addc6e8d214823ff1a0c72e502c3f5d10d9a5d",
+      "sourceId": "round-delivery-20261015/desktop-build-r2.json",
+      "originalBytes": 468,
+      "originalSha256": "6f5a64c7fc0def4a3516400b992d5dd044ef6750bc9ee1b0ae44a6162601a844",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/check-desktop-restart-green-r2.json",
+      "bytes": 457,
+      "sha256": "dc33cd2e0b696a10f1996871ad6942df4ca6b3f9d30dc5028bba8b2e3118da2f",
+      "sourceId": "round-delivery-20261015/desktop-restart-green-r2.json",
+      "originalBytes": 571,
+      "originalSha256": "64d12018496c043c8691c6307b7c4bd40b1c80c8b2e2ed222a0c7fea9a8fedf9",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/check-final-documentation-check.json",
+      "bytes": 1108,
+      "sha256": "ddd3623449172d41eb1597e7a9ea249bbeeaad2fb3376fd0a73cd75cf02d7592",
+      "sourceId": "round-delivery-20261015/final-documentation-check.json",
+      "originalBytes": 1219,
+      "originalSha256": "25ecce3005e038ffae7c8682948c55a0a657ebb418f33855c1725a07ca720fec",
+      "kind": "sanitized-report"
+    },
+    {
+      "file": "evidence/source-validation-log-excerpts.json",
+      "bytes": 11052,
+      "sha256": "6232df3aabe242a76b66c8c4039636121c0f9a0ae70635418f769d821ba96e75",
+      "kind": "selected-log-lines",
+      "sourceIds": [
+        "round-delivery-20261015/platform-r6-check.log",
+        "round-delivery-20261015/platform-harness-tests-r3.log",
+        "round-delivery-20261015/platform-python-tests-r2.log",
+        "round-delivery-20261015/desktop-tests-r2.log",
+        "round-delivery-20261015/desktop-build-r2.log",
+        "round-delivery-20261015/desktop-restart-green-r2.log",
+        "round-delivery-20261015/final-documentation-check.log"
+      ]
+    },
+    {
+      "file": "data/requests-p-filter-v68.json",
+      "bytes": 42154,
+      "sha256": "538f5bcdca95b3551b67b450f4ea195e5ed977e0c224cf25debd6125555a97b3",
+      "kind": "allowlisted-physical-request-ledger",
+      "sourceId": "p-filter-receipts-v68-paired-01/gateway/budget.json",
+      "originalBytes": 648208,
+      "originalSha256": "4ca138e8830a3418eb35b506471e38d85e9889a3049d32754923a12595f6866b"
+    },
+    {
+      "file": "data/requests-p-filter-v70.json",
+      "bytes": 18375,
+      "sha256": "0eeaa2e8a641f021959eb2a7712ec96478c34acedcbf5e5574f3d27ad950a3bb",
+      "kind": "allowlisted-physical-request-ledger",
+      "sourceId": "p-filter-receipts-v70-control-01/gateway/budget.json",
+      "originalBytes": 255046,
+      "originalSha256": "2bf19224a9cbf8852c37b66c4d9ece30937d2800a90eb7bc55d31fe07633b7b6"
+    },
+    {
+      "file": "data/requests-p-filter-v71.json",
+      "bytes": 17079,
+      "sha256": "8815243f9f9ccf87e28b07805511968bf96741f4991629b981a02a96356b4d6c",
+      "kind": "allowlisted-physical-request-ledger",
+      "sourceId": "p-filter-context-v71-control-01/gateway/budget.json",
+      "originalBytes": 260674,
+      "originalSha256": "e7d06da73629cbf78e2ae2b5dd82391d4532c6b3815db52e32ba0a366d5cc215"
+    },
+    {
+      "file": "data/requests-long-v69.json",
+      "bytes": 654023,
+      "sha256": "5a52360a52519bb7f2cc9e1dc3f72e88f4522d2e8a28dc78dc9ef0d91238da25",
+      "kind": "allowlisted-physical-request-ledger",
+      "sourceId": "roomsync-isolated-paired-v69-02/gateway/budget.json",
+      "originalBytes": 37460556,
+      "originalSha256": "058d69dc8fc3352ed4c602d82bf407ae0d914bfa5a9190a9d057bbdafbb7f081"
+    },
+    {
+      "file": "data/requests-shelljs-v61.json",
+      "bytes": 27364,
+      "sha256": "d512c91f88eff316b69c331d4447edce1be6cdf7a6f7109feec4d71d10eac28f",
+      "kind": "allowlisted-physical-request-ledger",
+      "sourceId": "shelljs-current-state-v61-control-01/gateway/budget.json",
+      "originalBytes": 516909,
+      "originalSha256": "42dcb5934cf24a87a079d4dcf93b1a07e2a77af8d51470c661b04bab31f5a2d5"
+    },
+    {
+      "file": "data/requests-shelljs-v62.json",
+      "bytes": 52439,
+      "sha256": "24af10cf9b1eed001b211ceae36122e502a84d25e61af456e2c6101dfff1aa83",
+      "kind": "allowlisted-physical-request-ledger",
+      "sourceId": "shelljs-current-state-v62-paired-01/gateway/budget.json",
+      "originalBytes": 808270,
+      "originalSha256": "00a83e69880d45e324185fdd84899f97d4d384630cc24cb175646975b6356c0b"
+    },
+    {
+      "file": "data/measurements.json",
+      "bytes": 40749,
+      "sha256": "2d2986457c8c6ac73a047c03d73b1a62ab6bb7e9ec3093a1eafb82d82f37efa7",
+      "kind": "normalized-measurements",
+      "sourceFiles": [
+        "evidence/bounded-state-v63.json",
+        "evidence/completion-v58.json",
+        "evidence/completion-v60.json",
+        "evidence/completion-v61.json",
+        "evidence/current-state-v62.json",
+        "evidence/historical-first-exposure.json",
+        "evidence/long-l16-closure.json",
+        "evidence/long-v69.json",
+        "evidence/p-filter-v71.json",
+        "evidence/storage-v65.json",
+        "evidence/wait-v67.json",
+        "evidence/wait-v68-progress.json",
+        "evidence/wait-v68-regression.json"
+      ]
+    },
+    {
+      "file": "data/frozen-task-catalog.json",
+      "bytes": 128112,
+      "sha256": "03f48ef4913f00133467c16e4e9e67b4c1bca6a8f3690318c6c6bfc33f9dcaad",
+      "kind": "allowlisted-frozen-task-definitions",
+      "sourceIds": [
+        "p-limit-fresh-validation-02/freeze.json",
+        "ini-fresh-validation-05/freeze.json",
+        "tabulate-fresh-validation-06/freeze.json",
+        "cachetools-fresh-validation-05/freeze.json",
+        "more-itertools-fresh-validation-06/freeze.json",
+        "dotenv-fresh-validation-06/freeze.json",
+        "p-queue-fresh-validation-08/freeze.json",
+        "fast-json-stable-stringify-fresh-validation-04/freeze.json",
+        "d3-array-completion-ablation-v58-off/freeze.json",
+        "d3-array-completion-ablation-v58-on/freeze.json",
+        "eventemitter3-completion-fresh-v60-on/freeze.json",
+        "eventemitter3-completion-fresh-v60-off/freeze.json",
+        "commander-completion-policy-v61-paired-01/freeze.json",
+        "shelljs-current-state-v61-control-01/freeze.json",
+        "shelljs-current-state-v62-paired-01/freeze.json",
+        "quick-lru-bounded-state-v63-control-01/freeze.json",
+        "quick-lru-bounded-state-v63-paired-01/freeze.json",
+        "yocto-drain-runtime-package-v64-paired-02/freeze.json",
+        "yocto-drain-runtime-package-v63-control-02/freeze.json",
+        "p-filter-receipts-v68-paired-01/freeze.json",
+        "p-filter-receipts-v70-control-01/freeze.json",
+        "p-filter-context-v71-control-01/freeze.json",
+        "roomsync-isolated-paired-v69-02/freeze.json",
+        "roomsync-reliability-validation-16/freeze.json"
+      ]
+    }
+  ]
+}

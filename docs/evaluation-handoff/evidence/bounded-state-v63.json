@@ -1,0 +1,98 @@
+{
+  "at": "2026-10-14T07:07:14.291465+00:00",
+  "status": "completed-audited",
+  "registrationSha256": "6f837eb214f74ce40ff6c960946f8fa40b453b56c6b1c55936de744dfb86e8c6",
+  "candidateManifestSha256": "39085890ca699a7378418f8eea1145f8643cec7ef34182683179566439fc4f56",
+  "rows": [
+    {
+      "attempt": "quick-lru-bounded-state-v63-control-01",
+      "actor": "scriptact",
+      "condition": "ratio=1",
+      "completeDelivery": true,
+      "features": "7/7",
+      "originalTests": 115,
+      "maintainedTests": 122,
+      "solveMs": 319632,
+      "physicalRequests": 18,
+      "missingUsage": 0,
+      "inputTokens": 893642,
+      "cachedInputTokens": 739200,
+      "outputTokens": 17050,
+      "knownReferenceUsd": 1.254448,
+      "conservativeReservedUpperUsd": 2.338396,
+      "invoiceKnown": false,
+      "budgetSha256": "bdcf5e11e74347190809feec632df294ad46cf99958895c4369aab550781fb8e",
+      "stateFrameAudit": {
+        "requests": 18,
+        "rebuildRequestAudits": 0,
+        "rebuiltForStateBudget": 0,
+        "estimatedHistoricalStateTokens": 341277,
+        "maxHistoricalStateTokens": 46412,
+        "contextPreparationMs": 1403.7390440001545
+      }
+    },
+    {
+      "attempt": "quick-lru-bounded-state-v63-paired-01",
+      "actor": "scriptact",
+      "condition": "ratio=0.125",
+      "completeDelivery": true,
+      "features": "7/7",
+      "originalTests": 115,
+      "maintainedTests": 121,
+      "solveMs": 412326,
+      "physicalRequests": 23,
+      "missingUsage": 1,
+      "inputTokens": 988704,
+      "cachedInputTokens": 692608,
+      "outputTokens": 17473,
+      "knownReferenceUsd": 1.8108872,
+      "conservativeReservedUpperUsd": 23.447044400000003,
+      "invoiceKnown": false,
+      "budgetSha256": "db13c214948c7dcea4dd033f0ca620891fc4bf9ab320acc9e0fa868b47ca47b6",
+      "stateFrameAudit": {
+        "requests": 23,
+        "rebuildRequestAudits": 6,
+        "rebuiltForStateBudget": 5,
+        "estimatedHistoricalStateTokens": 131776,
+        "maxHistoricalStateTokens": 14082,
+        "contextPreparationMs": 1843.2978749999638
+      }
+    },
+    {
+      "attempt": "quick-lru-bounded-state-v63-paired-01",
+      "actor": "codex",
+      "condition": "Codex CLI",
+      "completeDelivery": true,
+      "features": "7/7",
+      "originalTests": 115,
+      "maintainedTests": 123,
+      "solveMs": 386155,
+      "physicalRequests": 16,
+      "missingUsage": 1,
+      "inputTokens": 437563,
+      "cachedInputTokens": 400640,
+      "outputTokens": 8081,
+      "knownReferenceUsd": 0.469568,
+      "conservativeReservedUpperUsd": 20.858325999999998,
+      "invoiceKnown": false,
+      "budgetSha256": "db13c214948c7dcea4dd033f0ca620891fc4bf9ab320acc9e0fa868b47ca47b6"
+    }
+  ],
+  "boundedVersusControlRelativeChange": {
+    "solveMs": 0.29000225259047907,
+    "physicalRequests": 0.2777777777777777,
+    "inputTokens": 0.10637593130134881,
+    "knownReferenceUsd": 0.4435729500146679
+  },
+  "conclusion": "The configurable bounded-frame architecture works and preserves delivery on this task, but ratio 0.125 increases observed elapsed time, requests, actual input and known reference cost versus the same candidate ratio 1. Current-state and bounded text reductions are not sufficient efficiency objectives. Select ratio 1 for main and long-run qualification while preserving configurable frame limits and all failed experimental evidence.",
+  "generalFindings": [
+    "Workspace npm shadowing repeatedly breaks a host-package named import: give the host installation a distinct explicit namespace and test normal project resolution, subpaths and child inheritance.",
+    "Repeated absent apply_patch and guessed environment/module APIs consume steps: improve actual interface discoverability using general evidence, then independently evaluate new tasks."
+  ],
+  "limitations": [
+    "Single new task, fixed order and stochastic/provider variance; no general superiority established.",
+    "Known reference costs use frozen rates and exclude missing usage; conservative reservations remain occupied and invoices are unknown.",
+    "Long-run qualification is separate and active in roomsync-reliability-validation-16."
+  ],
+  "auditCorrection": "The original bounded-state metric counted six request audits. Those represent five unique rebuilt frames; one frame was sent twice after an unaccepted transient request. Originals remain unchanged."
+}

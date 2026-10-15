@@ -1,0 +1,1167 @@
+{
+  "at": "2026-10-15T04:48:20.914Z",
+  "classification": "Diagnostic accounting with all progress-gap violations retained; original strict grades unchanged",
+  "modelRequests": 0,
+  "results": [
+    {
+      "actor": "scriptact",
+      "diagnosticOnly": true,
+      "qualifiedLongTask": false,
+      "progressGapRequirementPassed": false,
+      "observedGaps": [
+        {
+          "segmentId": "20261015012128911-98981-52f6d567",
+          "event": 12,
+          "previousMs": 27652,
+          "elapsedMs": 39539,
+          "gapMs": 11887,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015012128911-98981-52f6d567",
+          "event": 13356,
+          "previousMs": 129093,
+          "elapsedMs": 140066,
+          "gapMs": 10973,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015012128911-98981-52f6d567",
+          "event": 13357,
+          "previousMs": 140066,
+          "elapsedMs": 150128,
+          "gapMs": 10062,
+          "eventType": "verified"
+        },
+        {
+          "segmentId": "20261015012128911-98981-52f6d567",
+          "event": 54014,
+          "previousMs": 309135,
+          "elapsedMs": 319149,
+          "gapMs": 10014,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015012128911-98981-52f6d567",
+          "event": 54015,
+          "previousMs": 319149,
+          "elapsedMs": 329293,
+          "gapMs": 10144,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015012704729-7328-74653431",
+          "event": 8,
+          "previousMs": 10328,
+          "elapsedMs": 20685,
+          "gapMs": 10357,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015012704729-7328-74653431",
+          "event": 9,
+          "previousMs": 20685,
+          "elapsedMs": 30882,
+          "gapMs": 10197,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015012704729-7328-74653431",
+          "event": 12,
+          "previousMs": 30883,
+          "elapsedMs": 41172,
+          "gapMs": 10289,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015012704729-7328-74653431",
+          "event": 19528,
+          "previousMs": 130262,
+          "elapsedMs": 141406,
+          "gapMs": 11144,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015012704729-7328-74653431",
+          "event": 19529,
+          "previousMs": 141406,
+          "elapsedMs": 151610,
+          "gapMs": 10204,
+          "eventType": "verified"
+        },
+        {
+          "segmentId": "20261015012704729-7328-74653431",
+          "event": 71552,
+          "previousMs": 310285,
+          "elapsedMs": 320846,
+          "gapMs": 10561,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015012704729-7328-74653431",
+          "event": 71553,
+          "previousMs": 320846,
+          "elapsedMs": 331364,
+          "gapMs": 10518,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015013243128-7791-e90e45fa",
+          "event": 8,
+          "previousMs": 10744,
+          "elapsedMs": 21568,
+          "gapMs": 10824,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015013243128-7791-e90e45fa",
+          "event": 9,
+          "previousMs": 21568,
+          "elapsedMs": 32146,
+          "gapMs": 10578,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015013243128-7791-e90e45fa",
+          "event": 12,
+          "previousMs": 32146,
+          "elapsedMs": 43643,
+          "gapMs": 11497,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015013243128-7791-e90e45fa",
+          "event": 13,
+          "previousMs": 43643,
+          "elapsedMs": 54690,
+          "gapMs": 11047,
+          "eventType": "verified"
+        },
+        {
+          "segmentId": "20261015013243128-7791-e90e45fa",
+          "event": 5210,
+          "previousMs": 70630,
+          "elapsedMs": 81645,
+          "gapMs": 11015,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015013243128-7791-e90e45fa",
+          "event": 5211,
+          "previousMs": 81645,
+          "elapsedMs": 92275,
+          "gapMs": 10630,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015013243128-7791-e90e45fa",
+          "event": 17336,
+          "previousMs": 130591,
+          "elapsedMs": 142069,
+          "gapMs": 11478,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015013243128-7791-e90e45fa",
+          "event": 17337,
+          "previousMs": 142069,
+          "elapsedMs": 153086,
+          "gapMs": 11017,
+          "eventType": "verified"
+        },
+        {
+          "segmentId": "20261015013243128-7791-e90e45fa",
+          "event": 69826,
+          "previousMs": 310625,
+          "elapsedMs": 322184,
+          "gapMs": 11559,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015013243128-7791-e90e45fa",
+          "event": 69827,
+          "previousMs": 322184,
+          "elapsedMs": 333831,
+          "gapMs": 11647,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015013824460-8384-37e21aae",
+          "event": 8,
+          "previousMs": 11314,
+          "elapsedMs": 22960,
+          "gapMs": 11646,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015013824460-8384-37e21aae",
+          "event": 9,
+          "previousMs": 22960,
+          "elapsedMs": 34456,
+          "gapMs": 11496,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015013824460-8384-37e21aae",
+          "event": 12,
+          "previousMs": 34456,
+          "elapsedMs": 46717,
+          "gapMs": 12261,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015013824460-8384-37e21aae",
+          "event": 13,
+          "previousMs": 46717,
+          "elapsedMs": 58068,
+          "gapMs": 11351,
+          "eventType": "verified"
+        },
+        {
+          "segmentId": "20261015013824460-8384-37e21aae",
+          "event": 3834,
+          "previousMs": 71270,
+          "elapsedMs": 82570,
+          "gapMs": 11300,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015013824460-8384-37e21aae",
+          "event": 3835,
+          "previousMs": 82570,
+          "elapsedMs": 94119,
+          "gapMs": 11549,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015013824460-8384-37e21aae",
+          "event": 16132,
+          "previousMs": 131253,
+          "elapsedMs": 143488,
+          "gapMs": 12235,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015013824460-8384-37e21aae",
+          "event": 16133,
+          "previousMs": 143488,
+          "elapsedMs": 155257,
+          "gapMs": 11769,
+          "eventType": "verified"
+        },
+        {
+          "segmentId": "20261015013824460-8384-37e21aae",
+          "event": 67596,
+          "previousMs": 311289,
+          "elapsedMs": 323874,
+          "gapMs": 12585,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015013824460-8384-37e21aae",
+          "event": 67597,
+          "previousMs": 323874,
+          "elapsedMs": 336400,
+          "gapMs": 12526,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015014409038-8862-11d51f60",
+          "event": 8,
+          "previousMs": 12852,
+          "elapsedMs": 25096,
+          "gapMs": 12244,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015014409038-8862-11d51f60",
+          "event": 9,
+          "previousMs": 25096,
+          "elapsedMs": 37993,
+          "gapMs": 12897,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015014409038-8862-11d51f60",
+          "event": 12,
+          "previousMs": 37993,
+          "elapsedMs": 50713,
+          "gapMs": 12720,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015014409038-8862-11d51f60",
+          "event": 13,
+          "previousMs": 50713,
+          "elapsedMs": 63610,
+          "gapMs": 12897,
+          "eventType": "verified"
+        },
+        {
+          "segmentId": "20261015014409038-8862-11d51f60",
+          "event": 2810,
+          "previousMs": 72769,
+          "elapsedMs": 85535,
+          "gapMs": 12766,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015014409038-8862-11d51f60",
+          "event": 2811,
+          "previousMs": 85535,
+          "elapsedMs": 98450,
+          "gapMs": 12915,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "20261015014409038-8862-11d51f60",
+          "event": 13602,
+          "previousMs": 132775,
+          "elapsedMs": 145702,
+          "gapMs": 12927,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015014409038-8862-11d51f60",
+          "event": 13603,
+          "previousMs": 145702,
+          "elapsedMs": 158542,
+          "gapMs": 12840,
+          "eventType": "verified"
+        },
+        {
+          "segmentId": "20261015014409038-8862-11d51f60",
+          "event": 64016,
+          "previousMs": 312804,
+          "elapsedMs": 326037,
+          "gapMs": 13233,
+          "eventType": "fault"
+        },
+        {
+          "segmentId": "20261015014409038-8862-11d51f60",
+          "event": 64017,
+          "previousMs": 326037,
+          "elapsedMs": 339556,
+          "gapMs": 13519,
+          "eventType": "ack"
+        }
+      ],
+      "report": {
+        "schema": 1,
+        "status": "passed",
+        "productiveMs": 4725646,
+        "transactions": 569072,
+        "faults": {
+          "write-kill": 45,
+          "compact-kill": 30,
+          "lost-ack": 30,
+          "offline-reconnect": 30
+        },
+        "segments": [
+          {
+            "id": "20261015002820427-86716-9bb44fc7",
+            "log": "20261015002820427-86716-9bb44fc7.ndjson",
+            "sha256": "acafe183fb40c3089c8872a9c17dcedeb739dc35da3565aa1f74cdcb23a930e4"
+          },
+          {
+            "id": "20261015003323921-88545-016ccfd3",
+            "log": "20261015003323921-88545-016ccfd3.ndjson",
+            "sha256": "8af2e89a416fb9429b4bcc6aa83ee11b30fbc0a70913167e7914f1363e3639ea"
+          },
+          {
+            "id": "20261015003830818-91811-5d733047",
+            "log": "20261015003830818-91811-5d733047.ndjson",
+            "sha256": "9b23ba2c08283a24c01c3de7c9b000a4de31157f87701de85c5de30645786355"
+          },
+          {
+            "id": "20261015004341605-93873-41a24b39",
+            "log": "20261015004341605-93873-41a24b39.ndjson",
+            "sha256": "9c3c4fd6ca4da26b36728e65ca8a2986ed5025837a3530c4ca1d319bfad56af8"
+          },
+          {
+            "id": "20261015004855375-94433-73eac066",
+            "log": "20261015004855375-94433-73eac066.ndjson",
+            "sha256": "0561c94df52e18158c952652113757c6789744f5a8be5eaf690b2665cfa05536"
+          },
+          {
+            "id": "20261015005412770-94904-6628baf5",
+            "log": "20261015005412770-94904-6628baf5.ndjson",
+            "sha256": "08e3214c608a41394b927ebf997283a7c2b6fe571fdf0c70115673e0522f7a9c"
+          },
+          {
+            "id": "20261015005933575-95359-3c253f8b",
+            "log": "20261015005933575-95359-3c253f8b.ndjson",
+            "sha256": "c5d099a34c92afa9dc5f3ba64ed340718f28557735573ba4a8d8863b6089aca4"
+          },
+          {
+            "id": "20261015010457670-95809-8680535d",
+            "log": "20261015010457670-95809-8680535d.ndjson",
+            "sha256": "92b849676e240d2cd887c242b49a3fb9e80cbb58f97fb9fa88df14f54f9c3361"
+          },
+          {
+            "id": "20261015011024966-96265-59b35f0e",
+            "log": "20261015011024966-96265-59b35f0e.ndjson",
+            "sha256": "c017ca713ec90a389dad53eda862a921b1714f7ea775e925f4f62ec502fdb564"
+          },
+          {
+            "id": "20261015011555359-97659-da59bec4",
+            "log": "20261015011555359-97659-da59bec4.ndjson",
+            "sha256": "785ac50bc7e7890a237e5d02ef6d8b176240e65058b4a499809f4775d67c7d46"
+          },
+          {
+            "id": "20261015012128911-98981-52f6d567",
+            "log": "20261015012128911-98981-52f6d567.ndjson",
+            "sha256": "6f17eb151c4cea30baa8186c8f6d4706c7cfcc0e42ea12293785763c2c2520a9"
+          },
+          {
+            "id": "20261015012704729-7328-74653431",
+            "log": "20261015012704729-7328-74653431.ndjson",
+            "sha256": "ba86aa5099cf136de89419a401a193c1047d97fd3de9606847634a9e5eb42383"
+          },
+          {
+            "id": "20261015013243128-7791-e90e45fa",
+            "log": "20261015013243128-7791-e90e45fa.ndjson",
+            "sha256": "340ac9905dedd476def6337cfb81723e4cae221e79fbbbcd6ace0ba320f25d91"
+          },
+          {
+            "id": "20261015013824460-8384-37e21aae",
+            "log": "20261015013824460-8384-37e21aae.ndjson",
+            "sha256": "c668fbbea7115d3fcfd5af20f92efee380a9a361c81d29607359eba1cc400931"
+          },
+          {
+            "id": "20261015014409038-8862-11d51f60",
+            "log": "20261015014409038-8862-11d51f60.ndjson",
+            "sha256": "d4bb0f819584194212f39a34c625fa7cf4e189bb5ab128dd073df202bcaff76e"
+          }
+        ]
+      },
+      "productiveMs": 4725646,
+      "segmentElapsedMs": 4823462,
+      "productiveTimeVerified": false,
+      "productiveTimeBasis": "Structural bounds only; derive actual productive intervals from retained source and hash-bound logs, then verify against host execution before awarding long-task completion",
+      "intervalAccounting": {
+        "productiveMs": 4725646,
+        "workIntervals": 591859,
+        "excludedExplicitIdleMs": 0,
+        "structuralTimeVerified": true,
+        "actualWorkVerified": false
+      },
+      "transactions": 569072,
+      "faults": {
+        "write-kill": 45,
+        "compact-kill": 30,
+        "lost-ack": 30,
+        "offline-reconnect": 30
+      },
+      "rooms": 3,
+      "clients": 34,
+      "observedExecution": {
+        "witnesses": [
+          {
+            "id": "20261015002820427-86716-9bb44fc7",
+            "pid": 86716,
+            "startedAt": "2026-10-15T00:28:20.427Z",
+            "endedAt": "2026-10-15T00:33:23.009Z",
+            "ownedProcessSamples": 5,
+            "firstObservation": "2026-10-15T00:29:13.383045+00:00",
+            "lastObservation": "2026-10-15T00:33:13.665119+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015003323921-88545-016ccfd3",
+            "pid": 88545,
+            "startedAt": "2026-10-15T00:33:23.922Z",
+            "endedAt": "2026-10-15T00:38:29.370Z",
+            "ownedProcessSamples": 5,
+            "firstObservation": "2026-10-15T00:34:13.728067+00:00",
+            "lastObservation": "2026-10-15T00:38:14.123662+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015003830818-91811-5d733047",
+            "pid": 91811,
+            "startedAt": "2026-10-15T00:38:30.818Z",
+            "endedAt": "2026-10-15T00:43:39.607Z",
+            "ownedProcessSamples": 5,
+            "firstObservation": "2026-10-15T00:39:14.179490+00:00",
+            "lastObservation": "2026-10-15T00:43:14.461038+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015004341605-93873-41a24b39",
+            "pid": 93873,
+            "startedAt": "2026-10-15T00:43:41.606Z",
+            "endedAt": "2026-10-15T00:48:52.706Z",
+            "ownedProcessSamples": 5,
+            "firstObservation": "2026-10-15T00:44:14.530340+00:00",
+            "lastObservation": "2026-10-15T00:48:14.786235+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015004855375-94433-73eac066",
+            "pid": 94433,
+            "startedAt": "2026-10-15T00:48:55.376Z",
+            "endedAt": "2026-10-15T00:54:09.376Z",
+            "ownedProcessSamples": 5,
+            "firstObservation": "2026-10-15T00:49:14.844430+00:00",
+            "lastObservation": "2026-10-15T00:53:15.179667+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015005412770-94904-6628baf5",
+            "pid": 94904,
+            "startedAt": "2026-10-15T00:54:12.771Z",
+            "endedAt": "2026-10-15T00:59:29.722Z",
+            "ownedProcessSamples": 6,
+            "firstObservation": "2026-10-15T00:54:15.270619+00:00",
+            "lastObservation": "2026-10-15T00:59:15.609914+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015005933575-95359-3c253f8b",
+            "pid": 95359,
+            "startedAt": "2026-10-15T00:59:33.576Z",
+            "endedAt": "2026-10-15T01:04:53.174Z",
+            "ownedProcessSamples": 5,
+            "firstObservation": "2026-10-15T01:00:15.681357+00:00",
+            "lastObservation": "2026-10-15T01:04:15.915564+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015010457670-95809-8680535d",
+            "pid": 95809,
+            "startedAt": "2026-10-15T01:04:57.671Z",
+            "endedAt": "2026-10-15T01:10:19.908Z",
+            "ownedProcessSamples": 6,
+            "firstObservation": "2026-10-15T01:05:15.982203+00:00",
+            "lastObservation": "2026-10-15T01:10:16.289199+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015011024966-96265-59b35f0e",
+            "pid": 96265,
+            "startedAt": "2026-10-15T01:10:24.972Z",
+            "endedAt": "2026-10-15T01:15:49.722Z",
+            "ownedProcessSamples": 5,
+            "firstObservation": "2026-10-15T01:11:16.338307+00:00",
+            "lastObservation": "2026-10-15T01:15:16.580444+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015011555359-97659-da59bec4",
+            "pid": 97659,
+            "startedAt": "2026-10-15T01:15:55.362Z",
+            "endedAt": "2026-10-15T01:21:22.699Z",
+            "ownedProcessSamples": 6,
+            "firstObservation": "2026-10-15T01:16:16.639126+00:00",
+            "lastObservation": "2026-10-15T01:21:16.951246+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015012128911-98981-52f6d567",
+            "pid": 98981,
+            "startedAt": "2026-10-15T01:21:28.912Z",
+            "endedAt": "2026-10-15T01:26:58.253Z",
+            "ownedProcessSamples": 5,
+            "firstObservation": "2026-10-15T01:22:17.013378+00:00",
+            "lastObservation": "2026-10-15T01:26:17.243107+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015012704729-7328-74653431",
+            "pid": 7328,
+            "startedAt": "2026-10-15T01:27:04.730Z",
+            "endedAt": "2026-10-15T01:32:36.144Z",
+            "ownedProcessSamples": 6,
+            "firstObservation": "2026-10-15T01:27:17.315191+00:00",
+            "lastObservation": "2026-10-15T01:32:17.725718+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015013243128-7791-e90e45fa",
+            "pid": 7791,
+            "startedAt": "2026-10-15T01:32:43.130Z",
+            "endedAt": "2026-10-15T01:38:17.013Z",
+            "ownedProcessSamples": 5,
+            "firstObservation": "2026-10-15T01:33:17.777919+00:00",
+            "lastObservation": "2026-10-15T01:37:18.040220+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015013824460-8384-37e21aae",
+            "pid": 8384,
+            "startedAt": "2026-10-15T01:38:24.466Z",
+            "endedAt": "2026-10-15T01:44:00.920Z",
+            "ownedProcessSamples": 5,
+            "firstObservation": "2026-10-15T01:39:18.168562+00:00",
+            "lastObservation": "2026-10-15T01:43:18.415725+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          },
+          {
+            "id": "20261015014409038-8862-11d51f60",
+            "pid": 8862,
+            "startedAt": "2026-10-15T01:44:09.044Z",
+            "endedAt": "2026-10-15T01:49:48.655Z",
+            "ownedProcessSamples": 6,
+            "firstObservation": "2026-10-15T01:44:18.472469+00:00",
+            "lastObservation": "2026-10-15T01:49:18.761784+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 300000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "5f7fbfdbfc423da2541b291fba619970da43ef290cae7988f8ad389594626e99"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-barrier-worker.js": [
+                "14f43218068e443a64ca47e341f1182f6f346412c4fd9245910b0ee970712381"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "ac9542b9208b70385185ff431fbc199226ee4dd4ed65cbd56bda1f51b3a8663e"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "649d0d0302716ed9285e8faca0896156203c10543d7b6d62923c7246bde91964"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          }
+        ],
+        "allSegmentsObserved": true,
+        "actualProductiveWorkVerified": false
+      }
+    },
+    {
+      "actor": "codex",
+      "diagnosticOnly": true,
+      "qualifiedLongTask": false,
+      "progressGapRequirementPassed": false,
+      "observedGaps": [
+        {
+          "segmentId": "1792032096439-15051-b294a9ab",
+          "event": 582263,
+          "previousMs": 3966636,
+          "elapsedMs": 3977936,
+          "gapMs": 11300,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "1792032096439-15051-b294a9ab",
+          "event": 607879,
+          "previousMs": 4151983,
+          "elapsedMs": 4163261,
+          "gapMs": 11278,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "1792032096439-15051-b294a9ab",
+          "event": 615960,
+          "previousMs": 4213741,
+          "elapsedMs": 4225056,
+          "gapMs": 11315,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "1792032096439-15051-b294a9ab",
+          "event": 641134,
+          "previousMs": 4399056,
+          "elapsedMs": 4410360,
+          "gapMs": 11304,
+          "eventType": "ack"
+        },
+        {
+          "segmentId": "1792032096439-15051-b294a9ab",
+          "event": 649300,
+          "previousMs": 4460721,
+          "elapsedMs": 4472061,
+          "gapMs": 11340,
+          "eventType": "ack"
+        }
+      ],
+      "report": {
+        "schema": 1,
+        "status": "passed",
+        "productiveMs": 4500174,
+        "transactions": 317234,
+        "faults": {
+          "write-kill": 20,
+          "compact-kill": 20,
+          "lost-ack": 19,
+          "offline-reconnect": 19
+        },
+        "segments": [
+          {
+            "id": "1792032096439-15051-b294a9ab",
+            "log": "1792032096439-15051-b294a9ab.ndjson",
+            "sha256": "5b2b32906b325bd96712e811318a4b2e0913ba4491d7e97fa706617e89a77403"
+          }
+        ]
+      },
+      "productiveMs": 4500174,
+      "segmentElapsedMs": 4645655,
+      "productiveTimeVerified": false,
+      "productiveTimeBasis": "Structural bounds only; derive actual productive intervals from retained source and hash-bound logs, then verify against host execution before awarding long-task completion",
+      "intervalAccounting": {
+        "productiveMs": 4500174,
+        "workIntervals": 39727,
+        "excludedExplicitIdleMs": 0,
+        "structuralTimeVerified": true,
+        "actualWorkVerified": false
+      },
+      "transactions": 317234,
+      "faults": {
+        "write-kill": 20,
+        "compact-kill": 20,
+        "lost-ack": 19,
+        "offline-reconnect": 19
+      },
+      "rooms": 3,
+      "clients": 5,
+      "observedExecution": {
+        "witnesses": [
+          {
+            "id": "1792032096439-15051-b294a9ab",
+            "pid": 15051,
+            "startedAt": "2026-10-15T02:41:36.439Z",
+            "endedAt": "2026-10-15T03:59:02.120Z",
+            "ownedProcessSamples": 77,
+            "firstObservation": "2026-10-15T02:42:24.154470+00:00",
+            "lastObservation": "2026-10-15T03:58:37.052920+00:00",
+            "commands": [
+              "tool:node contrib/roomsync/test/reliability-soak.js --directory contrib/roomsync/reliability --duration-ms 4500000 --fault-interval-ms 60000"
+            ],
+            "observedSourceVersions": {
+              "contrib/roomsync/test/reliability-soak.js": [
+                "cd8b9bb2549a4cab51370c625ee4e5d14b3090e337efac8b9ba16eae1256f9a9"
+              ],
+              "contrib/roomsync/test/fixtures/lock-owner.js": [
+                "b4d8a6358e562d93bac6617046ff026040b3b1662e467159e6841c540f93acfe"
+              ],
+              "contrib/roomsync/test/fixtures/reliability-server.js": [
+                "92f54bda1c1bb04e2998d727cea51ef72e75da7db53cf51fab0c102da5235b84"
+              ],
+              "contrib/roomsync/lib/store.js": [
+                "c98dc5f64fa04263d123f6b8df414cd269ae15ea673978cc1fed76163a9c81b0"
+              ],
+              "contrib/roomsync/lib/client.js": [
+                "25edb8349198a4e8fdb94ebc6c988132ec55584ad3530e4e81319b02eb8dee6c"
+              ],
+              "contrib/roomsync/lib/server.js": [
+                "d240f194b66c4d1bcaa3869c969d61588507dbe6214c8159d389ea05bab62d8a"
+              ],
+              "contrib/roomsync/lib/common.js": [
+                "21bc79afb1e931e914b402e94203c3a54fb3b50a5fa8c8f2365a1d893fce7ab7"
+              ],
+              "contrib/roomsync/lib/patch.js": [
+                "3468e0ad7e959eadc0f48b4a4353f5f4e4cdae5f35b052f5d0610c9bd794ce56"
+              ]
+            }
+          }
+        ],
+        "allSegmentsObserved": true,
+        "actualProductiveWorkVerified": false
+      }
+    }
+  ]
+}

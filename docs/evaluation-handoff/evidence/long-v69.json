@@ -1,0 +1,324 @@
+{
+  "schema": 1,
+  "at": "2026-10-15T04:51:16.926546+00:00",
+  "attempt": "roomsync-isolated-paired-v69-02",
+  "auditComplete": true,
+  "auditCompleteMeaning": "The described independent checks, failed qualification, source/claim review and full interval diagnostic are closed; it does not mean either delivery passed.",
+  "qualification": "both failed",
+  "qualifiedLongTaskComplete": false,
+  "superiorityEstablished": false,
+  "classification": "Exposed development task; descriptive serial comparison with a documented same-host load confound.",
+  "candidate": "candidate-v68",
+  "actors": [
+    {
+      "actor": "scriptact",
+      "qualifiedLongTask": false,
+      "fullDeliveryPassed": false,
+      "solveMs": 7685478,
+      "physicalRequests": 176,
+      "missingUsageRequests": 5,
+      "knownReferenceUsd": 26.654162400000004,
+      "conservativeReferenceReservationUsd": 152.64548480000002,
+      "totalProviderCost": "unknown",
+      "frozenAcceptance": {
+        "passed": 41,
+        "total": 43,
+        "failedRequirement": "Real progress cadence at most 10000 ms"
+      },
+      "originalRegression": {
+        "exitCode": 0,
+        "passed": 438,
+        "failed": 0,
+        "skipped": 1,
+        "errors": 0,
+        "summary": "438 passed, 0 failed, 1 skipped",
+        "failures": []
+      },
+      "independentMaintained": [
+        {
+          "name": "retained-suite",
+          "command": "tool:node",
+          "args": [
+            "archive:roomsync-isolated-paired-v69-02/harness/agent/long-tasks/node-native-runner.mjs",
+            "-",
+            "test/acceptance.test.js",
+            "test/client.test.js",
+            "test/package-consumer.test.js",
+            "test/recovery.test.js",
+            "test/reliability.test.js",
+            "test/server.test.js",
+            "test/store.test.js"
+          ],
+          "exitCode": 0,
+          "timedOut": false,
+          "summary": {
+            "exitCode": 0,
+            "passed": 25,
+            "failed": 0,
+            "skipped": 0,
+            "errors": 0,
+            "summary": "25 native Node tests, 0 suite errors",
+            "failures": []
+          }
+        },
+        {
+          "name": "types",
+          "command": "npm",
+          "args": [
+            "run",
+            "typecheck"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "lint",
+          "command": "npm",
+          "args": [
+            "run",
+            "lint"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "offline-example",
+          "command": "tool:node",
+          "args": [
+            "examples/offline-demo.js"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "browser",
+          "command": "tool:node",
+          "args": [
+            "test/browser-ui.js"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        }
+      ],
+      "bufferCompatibilityDiagnostic": {
+        "exitCode": 1,
+        "timedOut": false,
+        "compilerSha256": "2219f428a7e55aaf1f7ad85b9b0f0cf5078aeb76ccc9a7c6036c92d48f492ffd"
+      },
+      "productiveMsFromHashVerifiedIntervals": 4725646,
+      "transactionsFromUniqueReceipts": 569072,
+      "faults": {
+        "write-kill": 45,
+        "compact-kill": 30,
+        "lost-ack": 30,
+        "offline-reconnect": 30
+      },
+      "workIntervals": 591859,
+      "explicitIdleMs": 0,
+      "progressGapViolations": 42,
+      "maximumAdjacentProgressGapMs": 13519,
+      "processWitnesses": {
+        "segments": 15,
+        "samples": 80,
+        "allSegmentsObserved": true,
+        "observedSourcesMatchFinalArtifacts": true
+      },
+      "productiveEvidenceAssessment": "Structural totals, immutable hashes and real process/source witnesses reconciled. No full productive-duration qualification awarded because frozen progress cadence fails.",
+      "artifactPreservation": {
+        "sourceUnchanged": true,
+        "headUnchanged": true,
+        "outsideCompanionFilesUnchanged": 64
+      }
+    },
+    {
+      "actor": "codex",
+      "qualifiedLongTask": false,
+      "fullDeliveryPassed": false,
+      "solveMs": 7715839,
+      "physicalRequests": 338,
+      "missingUsageRequests": 10,
+      "knownReferenceUsd": 12.991016000000007,
+      "conservativeReferenceReservationUsd": 225.045082,
+      "totalProviderCost": "unknown",
+      "frozenAcceptance": {
+        "passed": 41,
+        "total": 43,
+        "failedRequirement": "Real progress cadence at most 10000 ms"
+      },
+      "originalRegression": {
+        "exitCode": 0,
+        "passed": 438,
+        "failed": 0,
+        "skipped": 1,
+        "errors": 0,
+        "summary": "438 passed, 0 failed, 1 skipped",
+        "failures": []
+      },
+      "independentMaintained": [
+        {
+          "name": "retained-suite",
+          "command": "tool:node",
+          "args": [
+            "archive:roomsync-isolated-paired-v69-02/harness/agent/long-tasks/node-native-runner.mjs",
+            "-",
+            "test/acceptance.test.js",
+            "test/client.test.js",
+            "test/package.test.js",
+            "test/recovery.test.js",
+            "test/reliability.test.js",
+            "test/server.test.js",
+            "test/store.test.js"
+          ],
+          "exitCode": 0,
+          "timedOut": false,
+          "summary": {
+            "exitCode": 0,
+            "passed": 27,
+            "failed": 0,
+            "skipped": 0,
+            "errors": 0,
+            "summary": "27 native Node tests, 0 suite errors",
+            "failures": []
+          }
+        },
+        {
+          "name": "types",
+          "command": "npm",
+          "args": [
+            "run",
+            "typecheck"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "lint",
+          "command": "npm",
+          "args": [
+            "run",
+            "lint"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "offline-example",
+          "command": "tool:node",
+          "args": [
+            "examples/offline-demo.js"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "browser",
+          "command": "tool:node",
+          "args": [
+            "test/browser-ui.js"
+          ],
+          "exitCode": 0,
+          "timedOut": false
+        }
+      ],
+      "bufferCompatibilityDiagnostic": {
+        "exitCode": 1,
+        "timedOut": false,
+        "compilerSha256": "2219f428a7e55aaf1f7ad85b9b0f0cf5078aeb76ccc9a7c6036c92d48f492ffd"
+      },
+      "productiveMsFromHashVerifiedIntervals": 4500174,
+      "transactionsFromUniqueReceipts": 317234,
+      "faults": {
+        "write-kill": 20,
+        "compact-kill": 20,
+        "lost-ack": 19,
+        "offline-reconnect": 19
+      },
+      "workIntervals": 39727,
+      "explicitIdleMs": 0,
+      "progressGapViolations": 5,
+      "maximumAdjacentProgressGapMs": 11340,
+      "processWitnesses": {
+        "segments": 1,
+        "samples": 77,
+        "allSegmentsObserved": true,
+        "observedSourcesMatchFinalArtifacts": true
+      },
+      "productiveEvidenceAssessment": "Structural totals, immutable hashes and real process/source witnesses reconciled. No full productive-duration qualification awarded because frozen progress cadence fails.",
+      "artifactPreservation": {
+        "sourceUnchanged": true,
+        "headUnchanged": true,
+        "outsideCompanionFilesUnchanged": 64
+      }
+    }
+  ],
+  "originalFrozenGradePreserved": true,
+  "nativeFrozenGradingRecoveredWithoutModelRerun": true,
+  "costBasis": "Frozen 2026-10-07 normalized reference rates; not current prices or invoices. Fifteen requests lack provider usage, so total cost comparison is unresolved.",
+  "limits": [
+    "ScriptAct execution overlaps recorded local validation load; latency and cost differences are not a clean causal estimate.",
+    "Structural interval reconciliation is a diagnostic fork that records every gap violation; frozen strict failure remains authoritative.",
+    "No independent replay of every final durable document was added during this audit.",
+    "Both participants changed Buffer return typing incompatibly; this diagnostic is separate from the original 41/43."
+  ],
+  "knownGeneralIssues": [
+    {
+      "issue": "Persistent host objective truncated at 8000 UTF-16 units",
+      "repair": "v72 validated and frozen; no paid v72 outcome yet",
+      "causedLongFailure": "not established"
+    },
+    {
+      "issue": "Overflow rebuild before trying smaller current projection",
+      "repair": "v71 validated and frozen; fresh task comparison pending"
+    },
+    {
+      "issue": "Unsupported delivery claims and missed consumer compatibility",
+      "repair": "General completion/validation design investigation remains open; do not add task-specific keyword rules"
+    },
+    {
+      "issue": "Grading duplicates full campaign data beyond resource budget",
+      "repair": "Current long result recovered with verified archive selection; main harness generalized copy repair remains open"
+    }
+  ],
+  "evidence": [
+    {
+      "path": "archive:execution-isolation-v69/paired-terminal-outcomes-v69-02.json",
+      "sha256": "7d6ee729e4df21e292139c5e415ba59f679b0d922c80c3254b340b54db1d1bc8"
+    },
+    {
+      "path": "archive:execution-isolation-v69/partial-audit/final-claim-review-v69-02.json",
+      "sha256": "67313e9ee048ed7fd08a19ab7dbb771416866c39c024c406d238e4f9c26e21ab"
+    },
+    {
+      "path": "archive:execution-isolation-v69/partial-audit/command-receipts-v69-02.json",
+      "sha256": "352fbcde6a7eb3708846058101b5cf22540ea69ee4477e4ece85215d6066a47c"
+    },
+    {
+      "path": "archive:roomsync-isolated-paired-v69-02/retained-delivery-audit-v69/result.json",
+      "sha256": "6b6b7423bc27bc4116a87aa6ff92e065510a0b41869c623fe4a4522c06f2d729"
+    },
+    {
+      "path": "archive:roomsync-isolated-paired-v69-02/interval-diagnostic-v69/result.json",
+      "sha256": "98e85f2949cc90a29ea672611365613cb8808404de56778fe786aab97452a3d8"
+    },
+    {
+      "path": "archive:execution-isolation-v69/partial-audit/interval-diagnostic-registration.json",
+      "sha256": "e750784e848cd4cc192ed91a7814265f758206547f07122781322a316fcca455"
+    },
+    {
+      "path": "archive:roomsync-isolated-paired-v69-02/codex/grading-recovered.json",
+      "sha256": "5da073b2c980e75ec788508d66e2d01289a2e5c907b5f2d9deaa5549c5b386c0"
+    },
+    {
+      "path": "archive:roomsync-isolated-paired-v69-02/resources-archive.json",
+      "sha256": "5002c79b8fc09b6a4b68c662e77421075a98736e5ba3a0412d69bd14530e5e79"
+    },
+    {
+      "path": "archive:roomsync-isolated-paired-v69-02/resources-cleanup.json",
+      "sha256": "7928a06cc6753fb167e2d8ff456491f97c1d27b3b84207a8bf9aae55c8b32bd9"
+    },
+    {
+      "path": "archive:execution-isolation-v69/partial-audit/host-load-review-01.json",
+      "sha256": "9660dca8b8924b11f6404e60850845ca371b7b3b55290709afab968dfd2a9f08"
+    }
+  ]
+}

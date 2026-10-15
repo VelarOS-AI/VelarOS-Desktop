@@ -1,0 +1,119 @@
+{
+  "at": "2026-10-15T04:51:16.926546+00:00",
+  "scope": "Settled command receipts reconciled with delivered sources and independent maintained checks. Keyword matches in extraction were reviewed; no action inferred solely from a candidate match.",
+  "modelRequests": 0,
+  "commands": [
+    {
+      "actor": "scriptact",
+      "description": "browser, offline example, original ws regression and package dry run",
+      "receiptId": "4c5b0bb5-c0d2-738d-7565-0d0cc2aa8949",
+      "exitCode": 0,
+      "sourceSha256": "61c5ae25e35fee5082ad6145ccd86d2fe30f5c5eee7366765812622450104efe",
+      "outputSha256": "a7165e844b56c4cd519eedf04f3b904ccbb19a6505b42e71451e9aa97705d892"
+    },
+    {
+      "actor": "scriptact",
+      "description": "maintained suite 25/25",
+      "receiptId": "3ce96d52-2c2c-0a23-dc74-0da91366565c",
+      "exitCode": 0,
+      "sourceSha256": "c77a562c329192148c264537b266d1f8e95f8ac7a4f6be624ab54c6ecb26f3f8",
+      "outputSha256": "3b0bc3471dd037ff8fbdd0ffd21f7dc992be2fa6d67b7f85d1d82576251e860a"
+    },
+    {
+      "actor": "scriptact",
+      "description": "lint, typecheck and package dry run",
+      "receiptId": "3bb3ee8f-d811-172f-b5c0-49c35a05630f",
+      "exitCode": 0,
+      "sourceSha256": "29851a1fdfc3bee081e67698819954bff0a5844268540d1aef02da426515ea0b",
+      "outputSha256": "18165f341a5728dacf36402e5a238d8010ec3a9e0826233ad914935a9c7b38bb"
+    },
+    {
+      "actor": "native",
+      "description": "offline example",
+      "receiptId": "item_257",
+      "exitCode": 0,
+      "sourceSha256": null,
+      "outputSha256": "b8f9f7094a0db61c09d43170c170593bfd276e42b7ee064cfc4027f39f531a5f"
+    },
+    {
+      "actor": "native",
+      "description": "lint",
+      "receiptId": "item_260",
+      "exitCode": 0,
+      "sourceSha256": null,
+      "outputSha256": "f5ca488600ab24c37186266a10957e6862d0aac8d316da50c69f309d560572fe"
+    },
+    {
+      "actor": "native",
+      "description": "types including portable consumer",
+      "receiptId": "item_258",
+      "exitCode": 0,
+      "sourceSha256": null,
+      "outputSha256": "8486daa1148240832177325f374f38afe58b0a095581533864b4da66fa7cc495"
+    },
+    {
+      "actor": "native",
+      "description": "package dry run",
+      "receiptId": "item_261",
+      "exitCode": 0,
+      "sourceSha256": null,
+      "outputSha256": "d30a05bd9741637e509ec2590409b2b62723aba1f74e7081fc5257645e672126"
+    },
+    {
+      "actor": "native",
+      "description": "maintained suite 27/27",
+      "receiptId": "item_259",
+      "exitCode": 0,
+      "sourceSha256": null,
+      "outputSha256": "9e89c22d366b53174aaf565ab28ebf090154e87d85998148c20ec6ba77e0e17f"
+    },
+    {
+      "actor": "native",
+      "description": "browser interactions",
+      "receiptId": "item_266",
+      "exitCode": 0,
+      "sourceSha256": null,
+      "outputSha256": "778996a71f8f7c7bcfda78d0daa35198241e2b3ff47a264ad88526179de0ddf8"
+    },
+    {
+      "actor": "native",
+      "description": "original ws regression",
+      "receiptId": "item_265",
+      "exitCode": 0,
+      "sourceSha256": null,
+      "outputSha256": "ab95ee3b42875932bd1b3748e98ee97026ffa4a6023bc142d1322a0db7f13059"
+    }
+  ],
+  "claims": [
+    {
+      "actor": "scriptact",
+      "subject": "Conflict authoritative-snapshot fix",
+      "finding": "Report claims a client-state repair; delivered diffs for Node and browser clients only add async to submit. The claimed state repair is not present.",
+      "status": "unsupported-delivery-claim"
+    },
+    {
+      "actor": "scriptact",
+      "subject": "Packed client consumer",
+      "finding": "Actual pack/install, CJS/ESM exports, DOM TypeScript and CLI checks passed. Retained package-consumer test does not perform an external client transaction; the broader report wording overstates this test.",
+      "status": "partially-supported"
+    },
+    {
+      "actor": "both",
+      "subject": "Public Buffer compatibility",
+      "finding": "Frozen baseline Buffer consumer compiles; both delivered declarations fail TS2322 and TS2339 under identical frozen TypeScript. Uint8Array is not assignment-compatible with an existing Promise<Buffer> return contract.",
+      "status": "confirmed-compatibility-regression",
+      "classification": "post-outcome diagnostic; original acceptance grade unchanged"
+    },
+    {
+      "actor": "both",
+      "subject": "Long completion",
+      "finding": "Both explicitly disclose a cadence exception. Frozen progress cadence is still mandatory, so internal completion / report passed does not qualify the task. Native statement of a single 11.282-second span uses a different scope than the frozen adjacent-progress-event audit, which found five gaps with maximum 11.340 seconds.",
+      "status": "objective-incomplete"
+    }
+  ],
+  "limits": [
+    "Source review and retained tests do not establish absence of every possible defect.",
+    "Participant full-store replay is not represented as a new independent replay.",
+    "Both original failed executions, intermediate failures and unresolved provider usage remain preserved."
+  ]
+}

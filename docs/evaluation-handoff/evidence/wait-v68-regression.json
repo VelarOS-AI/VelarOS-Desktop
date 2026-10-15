@@ -1,0 +1,42 @@
+{
+  "at": "2026-10-14T23:14:31.027869+00:00",
+  "status": "completed-and-independently-audited",
+  "classification": "Previously exposed task, development regression",
+  "fullDeliveryPassed": true,
+  "solve": {
+    "startedAt": 1792019340552,
+    "finishedAt": 1792019453226,
+    "solveMs": 112674,
+    "status": "completed",
+    "failure": null,
+    "requestCount": 7
+  },
+  "grade": {
+    "passed": true,
+    "archiveCount": 17,
+    "verifiedEntries": 727328,
+    "verifiedBytes": 15785319091,
+    "auditElapsedMs": 50417.432,
+    "reportSha256": "87e2fc2cb6f205bf32ce4b18748d162661ae1135ab7cb7c7ed5663ecde2d1fa6",
+    "manualDeliveryAudit": "pending"
+  },
+  "processReceipt": "archive:execution-wait-v68/regression-archive/v68/node/node-LGUZxq/output.log",
+  "processReceiptSha256": "83050119d1d9b56f2bfeabba4089b0250cdff9b0f766f8ece974371c09cd36d7",
+  "processDurationSeconds": 50.52117175,
+  "reportReview": "Exact command, successful real process receipt, all counts, elapsed times, immutable inputs and stated limitations match retained evidence.",
+  "controls": {
+    "read": 0,
+    "wait": 1,
+    "stop": 0,
+    "timerPrograms": 0
+  },
+  "referenceUsd": 0.24843919999999997,
+  "conservativeUpperUsd": 0.4606384,
+  "physicalRequests": 7,
+  "missingUsage": 0,
+  "limitations": [
+    "Historical v67 baseline, one observation per condition, host concurrency and provider latency vary",
+    "Only this previously seen operational task demonstrates improved waiting; fresh three-arm checkpoint audit is separate",
+    "Not a current price quote or invoice"
+  ]
+}

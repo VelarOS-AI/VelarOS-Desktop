@@ -1,0 +1,71 @@
+{
+  "at": "2026-10-13T18:08:44.049681+00:00",
+  "candidate": "v58",
+  "classification": "Previously exposed real task development ablation; not independent holdout evidence",
+  "rows": [
+    {
+      "condition": "off",
+      "actor": "scriptact",
+      "fullDeliveryPassed": true,
+      "solveMs": 243990,
+      "physicalRequests": 12,
+      "missingUsage": 0,
+      "knownReferenceUsd": 0.580876,
+      "reservedUpperReferenceUsd": 1.066382,
+      "actualBilledTotalKnown": false,
+      "manualAudit": "archive:d3-array-completion-ablation-v58-off/manual-delivery-audit.json",
+      "auditSha256": "6e27f1ae8e08e43c5ef52a960c47051e85cc724c9c57f215b2ce1fd516aad522"
+    },
+    {
+      "condition": "on",
+      "actor": "scriptact",
+      "fullDeliveryPassed": true,
+      "solveMs": 524495,
+      "physicalRequests": 22,
+      "missingUsage": 1,
+      "knownReferenceUsd": 1.9312624,
+      "reservedUpperReferenceUsd": 23.6346348,
+      "actualBilledTotalKnown": false,
+      "manualAudit": "archive:d3-array-completion-ablation-v58-on/manual-delivery-audit.json",
+      "auditSha256": "2a8e6172585fb0cf6fd91a8e68cef74b5ce621a07495a9a2c24bd539a370e99e"
+    },
+    {
+      "condition": "comparator",
+      "actor": "codex",
+      "fullDeliveryPassed": true,
+      "solveMs": 343483,
+      "physicalRequests": 17,
+      "missingUsage": 0,
+      "knownReferenceUsd": 0.6137968,
+      "reservedUpperReferenceUsd": 1.1348736,
+      "actualBilledTotalKnown": false,
+      "manualAudit": "archive:d3-array-completion-ablation-v58-on/manual-delivery-audit.json",
+      "auditSha256": "2a8e6172585fb0cf6fd91a8e68cef74b5ce621a07495a9a2c24bd539a370e99e"
+    }
+  ],
+  "reviewOnPhase": {
+    "productionRequests": 14,
+    "reviewRequests": 8,
+    "reviewRequestWallMsUnion": 229720,
+    "reviewWallShareOfSolve": 0.4379832028903993,
+    "producerCodeChangedAfterReview": false,
+    "maximumObservedReviewConcurrency": 2
+  },
+  "observations": [
+    "All three deliveries pass the same external complete-delivery audit.",
+    "The off arm used fewer requests and less wall time in this run; the on arm added eight review requests and no subsequent producer repair.",
+    "This identifies completion-review overhead on this task; it does not establish general policy safety or model superiority."
+  ],
+  "confounds": [
+    "Fixed actor order and single run per arm.",
+    "The on production phase had one transport failure with missing usage; do not assign all wall/cost differences to completion review.",
+    "L14 and local main build/tests were concurrently active.",
+    "Task was previously exposed; this is a development ablation."
+  ],
+  "nextDecision": "Evaluate selectable completion policies on preregistered unseen real tasks before changing the Desktop default. Keep deterministic acceptance and explicit unverified states in every policy.",
+  "totalPhysicalRequests": 51,
+  "totalMissingUsage": 1,
+  "totalKnownReferenceUsd": 3.1259352,
+  "totalReservedUpperReferenceUsd": 25.8358904,
+  "actualBilledTotalKnown": false
+}

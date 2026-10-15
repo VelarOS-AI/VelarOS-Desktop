@@ -1,0 +1,1696 @@
+{
+  "schema": 1,
+  "model": "gpt-5.6-sol",
+  "reasoningEffort": "high",
+  "pricing": {
+    "input": 4,
+    "cached": 0.4,
+    "write": 5,
+    "output": 20,
+    "longThreshold": 272000,
+    "longInputMultiplier": 2,
+    "longOutputMultiplier": 1.5
+  },
+  "pricingBasis": {
+    "kind": "reference_only",
+    "source": "Frozen 2026-10-07 reference rates for normalized comparison; not a current price quote or provider invoice"
+  },
+  "sourceId": "shelljs-current-state-v62-paired-01/gateway/budget.json",
+  "requestCount": 41,
+  "requests": [
+    {
+      "id": "ad4a1019-7a2b-46d1-9a6c-eeaf46846260",
+      "startedAt": "2026-10-14T05:40:42.005Z",
+      "finishedAt": "2026-10-14T05:40:48.858Z",
+      "status": "http-200",
+      "durationMs": 6852.3010829999985,
+      "queueWaitMs": 0.43562500000007276,
+      "estimatedUsd": 0.04022,
+      "budgetUsd": 0.07797,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 8820,
+        "output_tokens": 247,
+        "total_tokens": 9067,
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "31f37ae6-222d-49e8-8d56-d7f2ac4ac7a8",
+      "startedAt": "2026-10-14T05:40:49.016Z",
+      "finishedAt": "2026-10-14T05:40:55.263Z",
+      "status": "http-200",
+      "durationMs": 6247.104834000002,
+      "queueWaitMs": 0.2782919999990554,
+      "estimatedUsd": 0.0210048,
+      "budgetUsd": 0.0392696,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 10102,
+        "output_tokens": 274,
+        "total_tokens": 10376,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 20
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "645f8e44-21c1-4c7f-8551-0da08b42f1c2",
+      "startedAt": "2026-10-14T05:40:55.493Z",
+      "finishedAt": "2026-10-14T05:41:01.774Z",
+      "status": "http-200",
+      "durationMs": 6280.908833999998,
+      "queueWaitMs": 0.2632080000003043,
+      "estimatedUsd": 0.030472799999999998,
+      "budgetUsd": 0.0593956,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 13064,
+        "output_tokens": 155,
+        "total_tokens": 13219,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 8
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "6aac1640-737c-4348-9b48-2ac597bc0cdc",
+      "startedAt": "2026-10-14T05:41:01.948Z",
+      "finishedAt": "2026-10-14T05:41:10.288Z",
+      "status": "http-200",
+      "durationMs": 8339.946875000001,
+      "queueWaitMs": 0.25349999999889405,
+      "estimatedUsd": 0.0424688,
+      "budgetUsd": 0.0831476,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 15943,
+        "output_tokens": 179,
+        "total_tokens": 16122,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 12
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "b4e60fca-53d5-4b03-af5f-b732d75d2094",
+      "startedAt": "2026-10-14T05:41:10.494Z",
+      "finishedAt": "2026-10-14T05:41:18.796Z",
+      "status": "http-200",
+      "durationMs": 8300.986542000006,
+      "queueWaitMs": 0.2858330000017304,
+      "estimatedUsd": 0.0557768,
+      "budgetUsd": 0.1084836,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 18630,
+        "output_tokens": 307,
+        "total_tokens": 18937,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 133
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "44e1dc68-18e7-4912-a06c-3486e31cfd53",
+      "startedAt": "2026-10-14T05:41:18.983Z",
+      "finishedAt": "2026-10-14T05:41:35.874Z",
+      "status": "http-200",
+      "durationMs": 16890.029791999994,
+      "queueWaitMs": 0.31491700000333367,
+      "estimatedUsd": 0.116208,
+      "budgetUsd": 0.220266,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 22977,
+        "output_tokens": 1215,
+        "total_tokens": 24192,
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 106
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "d5689f28-10a6-4430-95d6-ab7a05f29623",
+      "startedAt": "2026-10-14T05:41:36.068Z",
+      "finishedAt": "2026-10-14T05:41:44.886Z",
+      "status": "http-200",
+      "durationMs": 8818.317166,
+      "queueWaitMs": 0.2907500000001164,
+      "estimatedUsd": 0.0780368,
+      "budgetUsd": 0.15375360000000002,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 24570,
+        "output_tokens": 232,
+        "total_tokens": 24802,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 28
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "0fbca6f5-ddc2-4f7f-850c-e226ea2ffb80",
+      "startedAt": "2026-10-14T05:41:45.472Z",
+      "finishedAt": "2026-10-14T05:41:53.040Z",
+      "status": "http-200",
+      "durationMs": 7567.840917000009,
+      "queueWaitMs": 0.4329589999979362,
+      "estimatedUsd": 0.0853848,
+      "budgetUsd": 0.1680896,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 26227,
+        "output_tokens": 268,
+        "total_tokens": 26495,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 37
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "6844a0b5-6fa2-4892-a4b9-5e4f5559aa19",
+      "startedAt": "2026-10-14T05:41:53.274Z",
+      "finishedAt": "2026-10-14T05:42:01.860Z",
+      "status": "http-200",
+      "durationMs": 8585.495791999987,
+      "queueWaitMs": 0.36062500000116415,
+      "estimatedUsd": 0.0861368,
+      "budgetUsd": 0.17026360000000001,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 26750,
+        "output_tokens": 201,
+        "total_tokens": 26951,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 146
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "116b0850-ec7e-4b87-9bdb-b34e56f9375d",
+      "startedAt": "2026-10-14T05:42:02.085Z",
+      "finishedAt": "2026-10-14T05:42:10.938Z",
+      "status": "http-200",
+      "durationMs": 8853.323958999987,
+      "queueWaitMs": 0.3693749999947613,
+      "estimatedUsd": 0.08661680000000001,
+      "budgetUsd": 0.17248360000000001,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 27500,
+        "output_tokens": 75,
+        "total_tokens": 27575,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 22
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "20283203-15f0-4b41-919b-1b33361cc919",
+      "startedAt": "2026-10-14T05:42:11.134Z",
+      "finishedAt": "2026-10-14T05:42:16.531Z",
+      "status": "http-200",
+      "durationMs": 5396.736124999996,
+      "queueWaitMs": 0.36754199999268167,
+      "estimatedUsd": 0.0956808,
+      "budgetUsd": 0.1906216,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 29771,
+        "output_tokens": 74,
+        "total_tokens": 29845,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 9
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "12583fa6-e147-4a23-883e-f78bc34dcc3e",
+      "startedAt": "2026-10-14T05:42:16.716Z",
+      "finishedAt": "2026-10-14T05:42:20.698Z",
+      "status": "http-200",
+      "durationMs": 3981.5949170000094,
+      "queueWaitMs": 0.39245800000207964,
+      "estimatedUsd": 0.09974480000000001,
+      "budgetUsd": 0.1987796,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 30802,
+        "output_tokens": 71,
+        "total_tokens": 30873,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 10
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "bc74dcd4-8184-462d-a033-8cf08bd55664",
+      "startedAt": "2026-10-14T05:42:20.894Z",
+      "finishedAt": "2026-10-14T05:42:25.499Z",
+      "status": "http-200",
+      "durationMs": 4604.668458,
+      "queueWaitMs": 0.42020799999590963,
+      "estimatedUsd": 0.10612880000000001,
+      "budgetUsd": 0.21133760000000001,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 32293,
+        "output_tokens": 92,
+        "total_tokens": 32385,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 18
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "52e375bf-f1fa-4ed7-b974-501fae8a84f6",
+      "startedAt": "2026-10-14T05:42:25.724Z",
+      "finishedAt": "2026-10-14T05:42:31.719Z",
+      "status": "http-200",
+      "durationMs": 5994.154874999993,
+      "queueWaitMs": 0.4424999999901047,
+      "estimatedUsd": 0.1165928,
+      "budgetUsd": 0.2316056,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 34579,
+        "output_tokens": 158,
+        "total_tokens": 34737,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 71
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "6a4b2466-ba88-4fd2-941d-577fbb03143a",
+      "startedAt": "2026-10-14T05:42:31.953Z",
+      "finishedAt": "2026-10-14T05:42:36.268Z",
+      "status": "http-200",
+      "durationMs": 4314.500499999995,
+      "queueWaitMs": 0.47404100000858307,
+      "estimatedUsd": 0.1183608,
+      "budgetUsd": 0.2353816,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 35141,
+        "output_tokens": 134,
+        "total_tokens": 35275,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 34
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "6c332cc2-eb09-4561-a9af-6c8beab85757",
+      "startedAt": "2026-10-14T05:42:36.496Z",
+      "finishedAt": "2026-10-14T05:42:59.528Z",
+      "status": "http-200",
+      "durationMs": 23030.625875000012,
+      "queueWaitMs": 0.4632500000006985,
+      "estimatedUsd": 0.14130079999999998,
+      "budgetUsd": 0.2709316,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 35711,
+        "output_tokens": 1167,
+        "total_tokens": 36878,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 61
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "14b0bd35-6761-41e1-a791-e004e6bbf9a1",
+      "startedAt": "2026-10-14T05:42:59.504Z",
+      "finishedAt": "2026-10-14T05:43:08.460Z",
+      "status": "http-200",
+      "durationMs": 8955.444583000004,
+      "queueWaitMs": 0.4945410000218544,
+      "estimatedUsd": 0.1281408,
+      "budgetUsd": 0.2543316,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 37281,
+        "output_tokens": 195,
+        "total_tokens": 37476,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 8
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "b627b8e1-6af4-4527-9720-59dca93e0a0f",
+      "startedAt": "2026-10-14T05:43:09.155Z",
+      "finishedAt": "2026-10-14T05:43:22.223Z",
+      "status": "http-200",
+      "durationMs": 13066.655667000014,
+      "queueWaitMs": 0.5367499999993015,
+      "estimatedUsd": 0.13663679999999997,
+      "budgetUsd": 0.2700836,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 38785,
+        "output_tokens": 319,
+        "total_tokens": 39104,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 93
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "8acab743-19f9-4b11-9fbf-516907a711ca",
+      "startedAt": "2026-10-14T05:43:22.321Z",
+      "finishedAt": "2026-10-14T05:43:36.234Z",
+      "status": "http-200",
+      "durationMs": 13912.006499999989,
+      "queueWaitMs": 0.5365419999870937,
+      "estimatedUsd": 0.13935679999999998,
+      "budgetUsd": 0.27528359999999996,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 39345,
+        "output_tokens": 343,
+        "total_tokens": 39688,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 73
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "d6e4ba87-76e3-4597-b052-a819409823a5",
+      "startedAt": "2026-10-14T05:43:46.085Z",
+      "finishedAt": "2026-10-14T05:43:57.729Z",
+      "status": "http-200",
+      "durationMs": 11642.937250000017,
+      "queueWaitMs": 0.5662500000034925,
+      "estimatedUsd": 0.15395679999999998,
+      "budgetUsd": 0.3056636,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 43585,
+        "output_tokens": 225,
+        "total_tokens": 43810,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 82
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "3d84b9d8-4ac3-4ccf-aad9-69f2059081c1",
+      "startedAt": "2026-10-14T05:43:57.494Z",
+      "finishedAt": "2026-10-14T05:44:16.858Z",
+      "status": "http-200",
+      "durationMs": 19362.877542000002,
+      "queueWaitMs": 0.6829169999982696,
+      "estimatedUsd": 0.1574928,
+      "budgetUsd": 0.31264559999999997,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 44424,
+        "output_tokens": 234,
+        "total_tokens": 44658,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 111
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "a0ed482b-4325-4208-82ef-d00937d47929",
+      "startedAt": "2026-10-14T05:44:27.016Z",
+      "finishedAt": "2026-10-14T05:44:36.505Z",
+      "status": "http-200",
+      "durationMs": 9488.301042000006,
+      "queueWaitMs": 0.6786250000004657,
+      "estimatedUsd": 0.15740079999999998,
+      "budgetUsd": 0.3134016,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 44871,
+        "output_tokens": 140,
+        "total_tokens": 45011,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 7
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "ef2eef7c-f761-43e0-8008-94a7f1b3a9a3",
+      "startedAt": "2026-10-14T05:44:36.772Z",
+      "finishedAt": "2026-10-14T05:44:46.769Z",
+      "status": "http-200",
+      "durationMs": 9996.736750000011,
+      "queueWaitMs": 0.6690839999937452,
+      "estimatedUsd": 0.1853688,
+      "budgetUsd": 0.36758759999999996,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 50988,
+        "output_tokens": 315,
+        "total_tokens": 51303,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 42
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "b6e9e4a7-bad9-476d-9640-7d783a400950",
+      "startedAt": "2026-10-14T05:44:47.003Z",
+      "finishedAt": "2026-10-14T05:44:52.640Z",
+      "status": "http-200",
+      "durationMs": 5635.795249999996,
+      "queueWaitMs": 0.7321249999804422,
+      "estimatedUsd": 0.19017279999999998,
+      "budgetUsd": 0.3791656,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 53174,
+        "output_tokens": 118,
+        "total_tokens": 53292,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 42
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "90b48755-0667-4306-82bd-d679ffc35fdb",
+      "startedAt": "2026-10-14T05:44:52.915Z",
+      "finishedAt": "2026-10-14T05:44:58.226Z",
+      "status": "http-200",
+      "durationMs": 5310.642041999992,
+      "queueWaitMs": 0.8677500000048894,
+      "estimatedUsd": 0.1963848,
+      "budgetUsd": 0.39140959999999997,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 54637,
+        "output_tokens": 136,
+        "total_tokens": 54773,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 63
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "0b5011ca-c6c8-46f6-b564-f8b6c236d13b",
+      "startedAt": "2026-10-14T05:44:58.452Z",
+      "finishedAt": "2026-10-14T05:45:11.140Z",
+      "status": "http-200",
+      "durationMs": 12687.459457999968,
+      "queueWaitMs": 1.1732919999631122,
+      "estimatedUsd": 0.2076528,
+      "budgetUsd": 0.4108156,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "scriptact",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-scriptact",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 55889,
+        "output_tokens": 449,
+        "total_tokens": 56338,
+        "cached_tokens": 6912,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 32
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "dc6436fe-fe9c-46c8-9f5a-187d8832c4a9",
+      "startedAt": "2026-10-14T05:45:36.940Z",
+      "finishedAt": "2026-10-14T05:45:45.852Z",
+      "status": "http-200",
+      "durationMs": 8910.794083000044,
+      "queueWaitMs": 0.9043329999549314,
+      "estimatedUsd": 0.0423816,
+      "budgetUsd": 0.08309319999999999,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 13562,
+        "output_tokens": 167,
+        "total_tokens": 13729,
+        "cached_tokens": 4224,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 12
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "ebff0cce-1417-406d-9b11-c1985586610a",
+      "startedAt": "2026-10-14T05:45:45.836Z",
+      "finishedAt": "2026-10-14T05:45:47.450Z",
+      "status": "unknown",
+      "durationMs": 1613.375665999949,
+      "queueWaitMs": 1.100124999997206,
+      "estimatedUsd": null,
+      "budgetUsd": 20,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": null,
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "bc6e5099-fbcf-4f57-b6af-4add177aaa50",
+      "startedAt": "2026-10-14T05:45:47.642Z",
+      "finishedAt": "2026-10-14T05:45:52.585Z",
+      "status": "http-200",
+      "durationMs": 4939.042584000039,
+      "queueWaitMs": 4.286625000007916,
+      "estimatedUsd": 0.011348,
+      "budgetUsd": 0.020366,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 13768,
+        "output_tokens": 233,
+        "total_tokens": 14001,
+        "cached_tokens": 13440,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 24
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "65495539-b008-4710-a3f9-be9b875221a2",
+      "startedAt": "2026-10-14T05:45:52.715Z",
+      "finishedAt": "2026-10-14T05:46:00.496Z",
+      "status": "http-200",
+      "durationMs": 7780.129999999946,
+      "queueWaitMs": 1.0111659999820404,
+      "estimatedUsd": 0.0188032,
+      "budgetUsd": 0.0340264,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 15122,
+        "output_tokens": 358,
+        "total_tokens": 15480,
+        "cached_tokens": 13568,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 11
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "48464563-9b59-4364-98f8-195719d11b0d",
+      "startedAt": "2026-10-14T05:46:00.576Z",
+      "finishedAt": "2026-10-14T05:46:06.715Z",
+      "status": "http-200",
+      "durationMs": 6138.1912909999955,
+      "queueWaitMs": 1.3031659999978729,
+      "estimatedUsd": 0.0286584,
+      "budgetUsd": 0.0545968,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 19283,
+        "output_tokens": 272,
+        "total_tokens": 19555,
+        "cached_tokens": 14976,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 35
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "cdde7370-cb7a-4dfc-8f13-a2b427ca392d",
+      "startedAt": "2026-10-14T05:46:06.725Z",
+      "finishedAt": "2026-10-14T05:46:15.585Z",
+      "status": "http-200",
+      "durationMs": 8857.965208000038,
+      "queueWaitMs": 2.3395410000230186,
+      "estimatedUsd": 0.0207408,
+      "budgetUsd": 0.0373716,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 20295,
+        "output_tokens": 411,
+        "total_tokens": 20706,
+        "cached_tokens": 19072,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 87
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "4b2dccd5-814a-40b3-81e4-4d68d6bf0a30",
+      "startedAt": "2026-10-14T05:46:15.595Z",
+      "finishedAt": "2026-10-14T05:46:36.566Z",
+      "status": "http-200",
+      "durationMs": 20968.130833000003,
+      "queueWaitMs": 2.595082999963779,
+      "estimatedUsd": 0.0587544,
+      "budgetUsd": 0.1015188,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 24780,
+        "output_tokens": 1599,
+        "total_tokens": 26379,
+        "cached_tokens": 20096,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 94
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "8e4dd503-3387-43a1-93ab-da77e1ecbda2",
+      "startedAt": "2026-10-14T05:46:36.577Z",
+      "finishedAt": "2026-10-14T05:46:41.295Z",
+      "status": "http-200",
+      "durationMs": 4716.473333000031,
+      "queueWaitMs": 2.0085829999879934,
+      "estimatedUsd": 0.019658400000000003,
+      "budgetUsd": 0.0380568,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 26403,
+        "output_tokens": 126,
+        "total_tokens": 26529,
+        "cached_tokens": 24576,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 13
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "240988ea-b593-4d66-9bab-1a748c48b60c",
+      "startedAt": "2026-10-14T05:46:41.303Z",
+      "finishedAt": "2026-10-14T05:46:50.196Z",
+      "status": "http-200",
+      "durationMs": 8891.263582999993,
+      "queueWaitMs": 1.9431660000118427,
+      "estimatedUsd": 0.026904,
+      "budgetUsd": 0.049508,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 28192,
+        "output_tokens": 430,
+        "total_tokens": 28622,
+        "cached_tokens": 26240,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 138
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "686dd283-a56e-4c3f-88f1-848df8b85ab5",
+      "startedAt": "2026-10-14T05:46:50.208Z",
+      "finishedAt": "2026-10-14T05:46:54.571Z",
+      "status": "http-200",
+      "durationMs": 4360.464957999997,
+      "queueWaitMs": 2.5970000000088476,
+      "estimatedUsd": 0.016924800000000004,
+      "budgetUsd": 0.032299600000000005,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 28685,
+        "output_tokens": 155,
+        "total_tokens": 28840,
+        "cached_tokens": 28032,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 52
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "2387f8a4-7205-40a9-9036-8e3dc4176ffe",
+      "startedAt": "2026-10-14T05:46:54.583Z",
+      "finishedAt": "2026-10-14T05:46:58.602Z",
+      "status": "http-200",
+      "durationMs": 4016.683791999996,
+      "queueWaitMs": 2.654833000036888,
+      "estimatedUsd": 0.0226576,
+      "budgetUsd": 0.0436552,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 30524,
+        "output_tokens": 166,
+        "total_tokens": 30690,
+        "cached_tokens": 28544,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 15
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "233a634d-0077-448a-a0d3-9fd0ce21b8e3",
+      "startedAt": "2026-10-14T05:47:07.897Z",
+      "finishedAt": "2026-10-14T05:47:17.532Z",
+      "status": "http-200",
+      "durationMs": 9633.947708000022,
+      "queueWaitMs": 1.0961250000400469,
+      "estimatedUsd": 0.0533224,
+      "budgetUsd": 0.1033848,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 39003,
+        "output_tokens": 326,
+        "total_tokens": 39329,
+        "cached_tokens": 30336,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 111
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "e32fe890-4806-431b-aac2-72aa84e4438e",
+      "startedAt": "2026-10-14T05:47:28.416Z",
+      "finishedAt": "2026-10-14T05:47:35.181Z",
+      "status": "http-200",
+      "durationMs": 6763.3892090000445,
+      "queueWaitMs": 1.464957999996841,
+      "estimatedUsd": 0.0475656,
+      "budgetUsd": 0.0941412,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 46302,
+        "output_tokens": 99,
+        "total_tokens": 46401,
+        "cached_tokens": 38784,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 8
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "ac52b6a2-3dc0-421a-817b-37719e393cbe",
+      "startedAt": "2026-10-14T05:47:35.223Z",
+      "finishedAt": "2026-10-14T05:47:48.400Z",
+      "status": "http-200",
+      "durationMs": 13175.705084000016,
+      "queueWaitMs": 1.1223329999484122,
+      "estimatedUsd": 0.033348,
+      "budgetUsd": 0.059926,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 46424,
+        "output_tokens": 677,
+        "total_tokens": 47101,
+        "cached_tokens": 46080,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 398
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "e41c167b-c337-484a-b7d0-b40c02247a3c",
+      "startedAt": "2026-10-14T05:47:48.512Z",
+      "finishedAt": "2026-10-14T05:47:58.348Z",
+      "status": "http-200",
+      "durationMs": 9834.526624999999,
+      "queueWaitMs": 1.4689590000198223,
+      "estimatedUsd": 0.0359832,
+      "budgetUsd": 0.06754639999999999,
+      "identity": {
+        "campaignId": "current-state-v62-shelljs",
+        "candidateId": "candidate-v62-3c89626b41b2",
+        "participantId": "codex",
+        "taskId": "shelljs-uniq-singleton-groups",
+        "attemptId": "shelljs-current-state-v62-paired-01-codex",
+        "jobId": "shelljs-current-state-v62-paired-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 48373,
+        "output_tokens": 442,
+        "total_tokens": 48815,
+        "cached_tokens": 46208,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 74
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    }
+  ]
+}

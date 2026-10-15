@@ -1,0 +1,20 @@
+{
+  "at": "2026-10-14T23:51:24.198834+00:00",
+  "classification": "Observational diagnosis on one already completed related operational task; not a causal benchmark",
+  "equalPhysicalRequests": 7,
+  "wallDeltaMs": 16036,
+  "providerSumDeltaMs": 14684.546458999888,
+  "inputDeltaPercent": 1.901714750610184,
+  "outputDeltaPercent": 35.8214161144053,
+  "visibleOutputTokensExcludingReasoning": {
+    "v68": 3517,
+    "codex": 2439
+  },
+  "publicToolTraceFinding": "v68 generated explicit command timing/receipt projection and longer JSON/crypto/IO validation programs; both reports were correct. Request 5 report output was similar (1512 vs 1492 tokens); requests 2 and 6 differed (410 vs 176, 887 vs 429).",
+  "limits": [
+    "Provider latency and native execution overlap vary; summed provider duration is not an exclusive wall-time decomposition",
+    "No hidden reasoning content inspected; counts are reported provider usage",
+    "No output-minimization rule or command API change accepted on this single task alone"
+  ],
+  "next": "Check actual available Execa receipt fields and general command-output ergonomics offline, then validate on independently frozen tasks after the active serial long comparison."
+}

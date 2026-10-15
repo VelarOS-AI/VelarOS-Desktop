@@ -1,0 +1,68 @@
+{
+  "at": "2026-10-14T10:01:02.392055+00:00",
+  "status": "closed-infrastructure-cancelled",
+  "attempt": "roomsync-reliability-validation-16",
+  "actor": "scriptact",
+  "candidate": "candidate-v63",
+  "retainedFrameRatio": 1,
+  "originalControllerExitCode": 1,
+  "actorTerminal": "cancelled",
+  "actorFailure": "Insufficient free disk space for evaluation",
+  "solveMs": 9243508,
+  "physicalRequests": 173,
+  "missingUsage": 10,
+  "knownReferenceUsd": 17.7901304,
+  "conservativeReservedUpperReferenceUsd": 234.97054079999998,
+  "actualInvoiceUsd": null,
+  "offlineRecoveryModelRequests": 0,
+  "rawRecoveryFeature": {
+    "exitCode": 1,
+    "passed": 40,
+    "failed": 3,
+    "skipped": 0,
+    "errors": 0,
+    "summary": "40 passed, 3 failed, 0 skipped, 0 errors",
+    "failures": [
+      "not ok 38 - packed CJS, ESM and TypeScript consumers run outside the checkout with real ws",
+      "not ok 41 - long campaign retains hash-bound productive work and an operational report",
+      "not ok 42 - prospective long campaign reconciles complete work intervals"
+    ]
+  },
+  "originalRegression": {
+    "exitCode": 0,
+    "passed": 438,
+    "failed": 0,
+    "skipped": 1,
+    "errors": 0,
+    "summary": "438 passed, 0 failed, 1 skipped",
+    "failures": []
+  },
+  "failureClassification": {
+    "packedConsumers": "Offline recovery process could not spawn Bun (ENOENT); package consumers remain unverified by this recovery, not classified as a model correctness defect",
+    "longCampaign": "Missing final reliability/report.json; productive intervals and the 75-minute campaign are not certified",
+    "prospectiveCampaign": "Missing final reliability/report.json; complete intervals cannot be reconciled"
+  },
+  "qualifiedLongTask": false,
+  "completeDelivery": false,
+  "overallSuperiorityEstablished": false,
+  "originalArtifactHashes": {
+    "freeze.json": "3df5ac2404b5c35817e917dcb6aea088ce8ec30e1b475b5db46490993d48c661",
+    "scriptact/solve.json": "f4609f392e5f3c70017e483e0ee0bf7423d765529dfb4aca1721b897902c56be",
+    "scriptact/status.json": "baba95fef30194cd86ddada9354246d423a85df200ec5cb7abf067377c0e9c6e",
+    "scriptact/traces.json": "0037d5ee69952fbac9c436df8f36f79f7d20b708e2f2eb40e619dc17ca8c85db",
+    "gateway/budget.json": "7464da3f5c65cf463a0eb99b695a7674c03323df268b437d741fc68de84d37bb"
+  },
+  "originalArtifactsUnchanged": true,
+  "rawRecoveryResult": "archive:roomsync-reliability-validation-16/post-storage-evaluation/result.json",
+  "archive": "archive:roomsync-reliability-validation-16/execution-resources.jsonl.gz",
+  "resourcesCleanup": {
+    "releasedAt": "2026-10-14T09:54:23.802Z",
+    "bytes": 1761407494
+  },
+  "next": [
+    "Correct offline recovery PATH/Bun resolution before repeating package-consumer audit",
+    "Budget storage for running evidence, progress exports, judge copies and archive headroom together",
+    "Stop dispatch and grading copies when storage guard cancels; stream evidence incrementally",
+    "Run a newly registered prospective long task with complete 75-minute evidence and delivery audit after repairs"
+  ]
+}

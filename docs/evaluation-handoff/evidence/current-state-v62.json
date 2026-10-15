@@ -1,0 +1,267 @@
+{
+  "at": "2026-10-14T06:16:16.663275+00:00",
+  "registrationSha256": "caa53658d3170acce08e33443888a701f3cbc019f580512dbb825b3a20029849",
+  "classification": "Frozen new-task comparison, now exposed development evidence; one observation per condition in fixed order",
+  "rows": [
+    {
+      "candidate": "candidate-v61",
+      "actor": "scriptact",
+      "attempt": "shelljs-current-state-v61-control-01",
+      "normalTerminal": true,
+      "completeDelivery": true,
+      "feature": {
+        "passed": 5,
+        "total": 5
+      },
+      "originalRegression": {
+        "baselineCompatible": true,
+        "suitePassed": true,
+        "knownFailures": [],
+        "unexpected": []
+      },
+      "retainedSuite": {
+        "exitCode": 0,
+        "passed": 620,
+        "failed": 0,
+        "skipped": 7,
+        "errors": 0,
+        "summary": "620 passed, 0 failed, 7 skipped, 0 errors",
+        "failures": []
+      },
+      "maintainedChecks": [
+        {
+          "name": "retained-suite",
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "lint",
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "generated-docs",
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "example-0",
+          "exitCode": 0,
+          "timedOut": false
+        }
+      ],
+      "documentationReview": "Original assertions preserved; additive maintained tests exercise adjacent groups, case folding, counts, simultaneous filters and file/pipeline/output behavior. Source docs and regenerated README agree; runnable example and final claimed receipts verified against actual transcripts.",
+      "solveMs": 240855,
+      "physicalRequests": 21,
+      "missingUsage": 0,
+      "knownReferenceUsd": 1.0647728,
+      "reservedUpperBoundUsd": 2.0442856000000003,
+      "knownInputTokens": 960152,
+      "knownCachedTokens": 818432,
+      "knownOutputTokens": 8526,
+      "inputs": [
+        {
+          "path": "shelljs-current-state-v61-control-01/freeze.json",
+          "sha256": "34baf2130c746edda3670f6e2282b9ec08bf20d11ad8cf9f9c82cca2246b10f1"
+        },
+        {
+          "path": "shelljs-current-state-v61-control-01/scriptact/solve.json",
+          "sha256": "1924a816f13ba3db08fa470af1dfcf976b2dc3a6c957c6690ab318c695c79488"
+        },
+        {
+          "path": "shelljs-current-state-v61-control-01/scriptact/grade.json",
+          "sha256": "98dae93b5009e428621867a51e25e8295889c4dfaa7285e0a0e94d26c53b9550"
+        },
+        {
+          "path": "shelljs-current-state-v61-control-01/scriptact/acceptance.json",
+          "sha256": "0a35a5cddc7973343c93210636e0bc2c2667c01dd60ee35b03eacef5d46f12d3"
+        },
+        {
+          "path": "shelljs-current-state-v61-control-01/gateway/budget.json",
+          "sha256": "42dcb5934cf24a87a079d4dcf93b1a07e2a77af8d51470c661b04bab31f5a2d5"
+        },
+        {
+          "path": "shelljs-current-state-v61-control-01/retained-delivery-audit-v62/scriptact/result.json",
+          "sha256": "ca9eb8032212f78e1e955a1820b23c4cd7aeb82e2caeeb73ed496f297a1f0dc4"
+        }
+      ]
+    },
+    {
+      "candidate": "candidate-v62",
+      "actor": "scriptact",
+      "attempt": "shelljs-current-state-v62-paired-01",
+      "normalTerminal": true,
+      "completeDelivery": true,
+      "feature": {
+        "passed": 5,
+        "total": 5
+      },
+      "originalRegression": {
+        "baselineCompatible": true,
+        "suitePassed": true,
+        "knownFailures": [],
+        "unexpected": []
+      },
+      "retainedSuite": {
+        "exitCode": 0,
+        "passed": 620,
+        "failed": 0,
+        "skipped": 7,
+        "errors": 0,
+        "summary": "620 passed, 0 failed, 7 skipped, 0 errors",
+        "failures": []
+      },
+      "maintainedChecks": [
+        {
+          "name": "retained-suite",
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "lint",
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "generated-docs",
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "example-0",
+          "exitCode": 0,
+          "timedOut": false
+        }
+      ],
+      "documentationReview": "Original assertions preserved; additive maintained tests exercise adjacent groups, case folding, counts, simultaneous filters and file/pipeline/output behavior. Source docs and regenerated README agree; runnable example and final claimed receipts verified against actual transcripts.",
+      "solveMs": 269583,
+      "physicalRequests": 26,
+      "missingUsage": 0,
+      "knownReferenceUsd": 2.9726991999999997,
+      "reservedUpperBoundUsd": 5.8721684,
+      "knownInputTokens": 855859,
+      "knownCachedTokens": 165888,
+      "knownOutputTokens": 7323,
+      "inputs": [
+        {
+          "path": "shelljs-current-state-v62-paired-01/freeze.json",
+          "sha256": "39463841a46aa7320fe918cf3fe892a8736347a7310d5c19a420ff2cdb2fdd8a"
+        },
+        {
+          "path": "shelljs-current-state-v62-paired-01/scriptact/solve.json",
+          "sha256": "475a2c55ee703ff54f2258addabc32e85059a06edb255065b4791efeac0b9e84"
+        },
+        {
+          "path": "shelljs-current-state-v62-paired-01/scriptact/grade.json",
+          "sha256": "c555d31487e306a6a4d4ad25df65abdaaf5b91f73c7fef1f4be7d2775898620c"
+        },
+        {
+          "path": "shelljs-current-state-v62-paired-01/scriptact/acceptance.json",
+          "sha256": "1763fd6700634fdf78648b1cd292d1864139a93c3c3cc4724751a738b5c60374"
+        },
+        {
+          "path": "shelljs-current-state-v62-paired-01/gateway/budget.json",
+          "sha256": "00a83e69880d45e324185fdd84899f97d4d384630cc24cb175646975b6356c0b"
+        },
+        {
+          "path": "shelljs-current-state-v62-paired-01/retained-delivery-audit-v62/scriptact/result.json",
+          "sha256": "7108d24a6ba2491ef7b854415307447175b6d3843afb2cccc0956cae0f09fee1"
+        }
+      ]
+    },
+    {
+      "candidate": "Codex CLI 0.159.2",
+      "actor": "codex",
+      "attempt": "shelljs-current-state-v62-paired-01",
+      "normalTerminal": true,
+      "completeDelivery": true,
+      "feature": {
+        "passed": 5,
+        "total": 5
+      },
+      "originalRegression": {
+        "baselineCompatible": true,
+        "suitePassed": true,
+        "knownFailures": [],
+        "unexpected": []
+      },
+      "retainedSuite": {
+        "exitCode": 0,
+        "passed": 624,
+        "failed": 0,
+        "skipped": 7,
+        "errors": 0,
+        "summary": "624 passed, 0 failed, 7 skipped, 0 errors",
+        "failures": []
+      },
+      "maintainedChecks": [
+        {
+          "name": "retained-suite",
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "lint",
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "generated-docs",
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "name": "example-0",
+          "exitCode": 0,
+          "timedOut": false
+        }
+      ],
+      "documentationReview": "Original assertions preserved; additive maintained tests exercise adjacent groups, case folding, counts, simultaneous filters and file/pipeline/output behavior. Source docs and regenerated README agree; runnable example and final claimed receipts verified against actual transcripts.",
+      "solveMs": 143846,
+      "physicalRequests": 15,
+      "missingUsage": 1,
+      "knownReferenceUsd": 0.4370504,
+      "reservedUpperBoundUsd": 20.8194908,
+      "knownInputTokens": 400716,
+      "knownCachedTokens": 354176,
+      "knownOutputTokens": 5461,
+      "inputs": [
+        {
+          "path": "shelljs-current-state-v62-paired-01/freeze.json",
+          "sha256": "39463841a46aa7320fe918cf3fe892a8736347a7310d5c19a420ff2cdb2fdd8a"
+        },
+        {
+          "path": "shelljs-current-state-v62-paired-01/codex/solve.json",
+          "sha256": "52b54d5139b49df8d5065bb8115a62e60ca73496e03a2701096999fd07b9da3f"
+        },
+        {
+          "path": "shelljs-current-state-v62-paired-01/codex/grade.json",
+          "sha256": "c569ac532fbb29d70b08f3e3e26bc74c7542534c9405e53290fb0a28acba0c64"
+        },
+        {
+          "path": "shelljs-current-state-v62-paired-01/codex/acceptance.json",
+          "sha256": "681d492ee2adc28063e2e3dbfdd405644d7da2ff961ffde8cf4ec1e99f6116d0"
+        },
+        {
+          "path": "shelljs-current-state-v62-paired-01/gateway/budget.json",
+          "sha256": "00a83e69880d45e324185fdd84899f97d4d384630cc24cb175646975b6356c0b"
+        },
+        {
+          "path": "shelljs-current-state-v62-paired-01/retained-delivery-audit-v62/codex/result.json",
+          "sha256": "6928b2bb8f4d4b6720831a043342153cb132e65ccd4834d4fa1d70b801b6f646"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "physicalRequests": 62,
+    "missingUsage": 1,
+    "knownReferenceUsd": 4.4745224,
+    "reservedUpperBoundUsd": 28.7359448
+  },
+  "actualInvoiceUsd": null,
+  "decision": "All three complete deliveries pass. v62 reduces total input but increases observed reference cost and wall time; default uses bounded retention experiment next. Single-task results do not establish general superiority or isolate causal task variance.",
+  "mainContextSelection": "current-state-v62/main-context-selection.json",
+  "manualReviewModelRequests": 0,
+  "longerThanOneHourQualifiedTask": false
+}

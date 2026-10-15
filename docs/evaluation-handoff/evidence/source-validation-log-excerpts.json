@@ -1,0 +1,474 @@
+[
+  {
+    "check": "platform-r6-check",
+    "sourceId": "round-delivery-20261015/platform-r6-check.log",
+    "originalSha256": "f3225a526820d79348ff4a9f0b8d588d70a1cd365a63e942a3f5633569800b4c",
+    "originalLineCount": 6066,
+    "selectedLines": [
+      {
+        "line": 70,
+        "text": "OK: Agent browser surface bundled without Node builtins (contracts)."
+      },
+      {
+        "line": 189,
+        "text": "Ran 107 tests across 3 files. [956.00ms]"
+      },
+      {
+        "line": 277,
+        "text": "Ran 54 tests across 13 files. [66.00ms]"
+      },
+      {
+        "line": 410,
+        "text": "ℹ tests 112"
+      },
+      {
+        "line": 412,
+        "text": "ℹ pass 108"
+      },
+      {
+        "line": 413,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 414,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 415,
+        "text": "ℹ skipped 4"
+      },
+      {
+        "line": 417,
+        "text": "ℹ duration_ms 1023.474917"
+      },
+      {
+        "line": 460,
+        "text": "Ran 33 tests across 2 files. [50.00ms]"
+      },
+      {
+        "line": 684,
+        "text": "Ran 172 tests across 22 files. [884.00ms]"
+      },
+      {
+        "line": 1203,
+        "text": "Ran 189 tests across 31 files. [740.00ms]"
+      },
+      {
+        "line": 1618,
+        "text": "Ran 236 tests across 28 files. [3.59s]"
+      },
+      {
+        "line": 1814,
+        "text": "Ran 171 tests across 7 files. [16.48s]"
+      },
+      {
+        "line": 3774,
+        "text": "Ran 1278 tests across 149 files. [69.42s]"
+      },
+      {
+        "line": 5527,
+        "text": "ℹ tests 1204"
+      },
+      {
+        "line": 5529,
+        "text": "ℹ pass 1204"
+      },
+      {
+        "line": 5530,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 5531,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 5532,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 5534,
+        "text": "ℹ duration_ms 84929.252875"
+      },
+      {
+        "line": 5586,
+        "text": "Ran 40 tests across 3 files. [919.00ms]"
+      },
+      {
+        "line": 5591,
+        "text": "ℹ tests 4"
+      },
+      {
+        "line": 5593,
+        "text": "ℹ pass 4"
+      },
+      {
+        "line": 5594,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 5595,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 5596,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 5598,
+        "text": "ℹ duration_ms 83.1955"
+      },
+      {
+        "line": 5640,
+        "text": "ℹ tests 38"
+      },
+      {
+        "line": 5642,
+        "text": "ℹ pass 38"
+      },
+      {
+        "line": 5643,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 5644,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 5645,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 5647,
+        "text": "ℹ duration_ms 8151.752958"
+      },
+      {
+        "line": 5706,
+        "text": "Ran 5 tests across 2 files. [1266.00ms]"
+      },
+      {
+        "line": 5784,
+        "text": "ℹ tests 42"
+      },
+      {
+        "line": 5786,
+        "text": "ℹ pass 42"
+      },
+      {
+        "line": 5787,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 5788,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 5789,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 5791,
+        "text": "ℹ duration_ms 45.093958"
+      },
+      {
+        "line": 5808,
+        "text": "ℹ tests 13"
+      },
+      {
+        "line": 5810,
+        "text": "ℹ pass 13"
+      },
+      {
+        "line": 5811,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 5812,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 5813,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 5815,
+        "text": "ℹ duration_ms 8406.309791"
+      },
+      {
+        "line": 5830,
+        "text": "OK: Agent browser surface bundled without Node builtins (contracts)."
+      },
+      {
+        "line": 5967,
+        "text": "Ran 54 tests across 13 files. [69.00ms]"
+      },
+      {
+        "line": 5985,
+        "text": "ℹ tests 4"
+      },
+      {
+        "line": 5987,
+        "text": "ℹ pass 4"
+      },
+      {
+        "line": 5988,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 5989,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 5990,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 5992,
+        "text": "ℹ duration_ms 332.113666"
+      },
+      {
+        "line": 6002,
+        "text": "ℹ tests 3"
+      },
+      {
+        "line": 6004,
+        "text": "ℹ pass 3"
+      },
+      {
+        "line": 6005,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 6006,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 6007,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 6009,
+        "text": "ℹ duration_ms 31.751291"
+      },
+      {
+        "line": 6018,
+        "text": "ℹ tests 4"
+      },
+      {
+        "line": 6020,
+        "text": "ℹ pass 4"
+      },
+      {
+        "line": 6021,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 6022,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 6023,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 6025,
+        "text": "ℹ duration_ms 1317.819208"
+      }
+    ]
+  },
+  {
+    "check": "platform-harness-tests-r3",
+    "sourceId": "round-delivery-20261015/platform-harness-tests-r3.log",
+    "originalSha256": "f00e89f9559670e7f48684add5315cd29897a5dd5a8ea5d97f90bab4934c403e",
+    "originalLineCount": 231,
+    "selectedLines": [
+      {
+        "line": 224,
+        "text": "ℹ tests 221"
+      },
+      {
+        "line": 226,
+        "text": "ℹ pass 221"
+      },
+      {
+        "line": 227,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 228,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 229,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 231,
+        "text": "ℹ duration_ms 32611.540917"
+      }
+    ]
+  },
+  {
+    "check": "platform-python-tests-r2",
+    "sourceId": "round-delivery-20261015/platform-python-tests-r2.log",
+    "originalSha256": "fcb4edce7857e3c9c78d5ace85c2fb20e94c74510709a09e997b71cfb30a43c4",
+    "originalLineCount": 5,
+    "selectedLines": [
+      {
+        "line": 3,
+        "text": "Ran 21 tests in 0.449s"
+      },
+      {
+        "line": 5,
+        "text": "OK (skipped=3)"
+      }
+    ]
+  },
+  {
+    "check": "desktop-tests-r2",
+    "sourceId": "round-delivery-20261015/desktop-tests-r2.log",
+    "originalSha256": "129d06395ecee19cbbb1b0c1cee1d4ea9d1a6a11d042fd1e75c06848dcb3c17a",
+    "originalLineCount": 17,
+    "selectedLines": [
+      {
+        "line": 17,
+        "text": "[tests] complete files=229, passed=229, failed=0"
+      }
+    ]
+  },
+  {
+    "check": "desktop-build-r2",
+    "sourceId": "round-delivery-20261015/desktop-build-r2.log",
+    "originalSha256": "1c0e9aa284c8fd8581125b75ef7c4ae1772c457df9cb35cc3fca546cdd5413b7",
+    "originalLineCount": 991,
+    "selectedLines": [
+      {
+        "line": 15,
+        "text": "OK: scripts 下所有 JS/MJS 脚本都符合文件类型、用途说明、语法解析和运行时依赖边界。"
+      },
+      {
+        "line": 16,
+        "text": "OK: package.json 的 12 个日常入口与完整根命令表一致，58 条根命令都有说明。"
+      },
+      {
+        "line": 29,
+        "text": "OK: 948 runtime files use published package boundaries; 3 UI style exports verified."
+      },
+      {
+        "line": 30,
+        "text": "OK: 498 renderer-facing files import no Agent runtime; the chat protocol bundles 32 inputs without Node builtins."
+      },
+      {
+        "line": 31,
+        "text": "OK: 498 renderer-facing files use explicit browser-safe Model entries; 33 bundle inputs contain no Node builtins."
+      },
+      {
+        "line": 236,
+        "text": "ℹ tests 70"
+      },
+      {
+        "line": 238,
+        "text": "ℹ pass 70"
+      },
+      {
+        "line": 239,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 240,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 241,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 243,
+        "text": "ℹ duration_ms 15147.34975"
+      },
+      {
+        "line": 244,
+        "text": "OK: deadExports 零基线硬门通过——扫描面内死导出 0 条。"
+      },
+      {
+        "line": 245,
+        "text": "OK: unreachableSources 通过——768 个源文件都能从入口走到。"
+      },
+      {
+        "line": 254,
+        "text": "OK: cssModuleClasses 通过——41 份 CSS Module 的 880 个类都有组件用到，1142 处引用都有定义。"
+      },
+      {
+        "line": 255,
+        "text": "OK: normalizeKeyCoverage 无新增漏字段（扫描 839 个源文件，存量基线 0 条）。"
+      },
+      {
+        "line": 256,
+        "text": "OK: ipcSurface 通过——108 条请求通道、21 条事件通道两侧都有人用，门面 133 个方法都有调用方。"
+      },
+      {
+        "line": 257,
+        "text": "OK: ipcRiskClassification 通过——108 条 request 通道全部已分级（高危 62 条、低危登记 46 条），高危通道 zod schema 齐备，来源信任豁免 0 条。"
+      },
+      {
+        "line": 258,
+        "text": "OK: silentCatchRatchet 无新增静默吞错（当前/基线：arch-guard:silent-catch-ok 逃生注释 27/27、.catch(() => 空值) 就地回落 0/0、空 catch 块 0/0）。"
+      },
+      {
+        "line": 259,
+        "text": "OK: mainUserFacingCopyRatchet 无新增主进程中文错误文案（当前/基线：101/101）。"
+      }
+    ]
+  },
+  {
+    "check": "desktop-restart-green-r2",
+    "sourceId": "round-delivery-20261015/desktop-restart-green-r2.log",
+    "originalSha256": "de637e5fb7669801c4bf194e2b3a2af3a7b726b32cfd6cebc050cdfc579b8263",
+    "originalLineCount": 9,
+    "selectedLines": [
+      {
+        "line": 2,
+        "text": "ℹ tests 1"
+      },
+      {
+        "line": 4,
+        "text": "ℹ pass 1"
+      },
+      {
+        "line": 5,
+        "text": "ℹ fail 0"
+      },
+      {
+        "line": 6,
+        "text": "ℹ cancelled 0"
+      },
+      {
+        "line": 7,
+        "text": "ℹ skipped 0"
+      },
+      {
+        "line": 9,
+        "text": "ℹ duration_ms 6243.905125"
+      }
+    ]
+  },
+  {
+    "check": "final-documentation-check",
+    "sourceId": "round-delivery-20261015/final-documentation-check.log",
+    "originalSha256": "a08f21b8e24d7b0c228d4777bdaffd135fb332ab67acd8199a50e675a31e4e12",
+    "originalLineCount": 3,
+    "selectedLines": [
+      {
+        "line": 1,
+        "text": "Checking formatting..."
+      },
+      {
+        "line": 2,
+        "text": "All matched files use Prettier code style!"
+      },
+      {
+        "line": 3,
+        "text": "Public-readiness check passed."
+      }
+    ]
+  }
+]

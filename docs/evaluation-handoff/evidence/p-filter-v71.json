@@ -1,0 +1,455 @@
+{
+  "at": "2026-10-15T05:22:01.695788+00:00",
+  "auditComplete": true,
+  "scope": "All four pre-registered conditions; single frozen p-filter task, original grades unchanged",
+  "rows": [
+    {
+      "attempt": "p-filter-receipts-v68-paired-01",
+      "actor": "scriptact",
+      "candidate": "v68",
+      "auditComplete": true,
+      "frozenFeaturePassed": true,
+      "fullDeliveryPassed": false,
+      "failure": "Additional permanent tsd assertions are not selected by the required configured npm test; only unchanged index.test-d.ts is compiled.",
+      "observedTypeRoots": [
+        "index.test-d.ts"
+      ],
+      "maintainedAva": 11,
+      "independentFeature": {
+        "exitCode": 0,
+        "passed": 11,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "summary": "11 native Node tests, 0 suite errors",
+        "failures": []
+      },
+      "originalRegressionsPreserved": true,
+      "dependenciesUnchanged": true,
+      "docsAndOfflineAssertionsReviewed": true,
+      "realConsumerCommandVerified": true,
+      "successfulParticipantReceipts": {
+        "npm": "68835c93-9bd3-e2bb-a7c7-78b834e65fe5",
+        "consumer": "7bb57f1d-7da0-6e1e-3b28-96658670ecac",
+        "example": "fc3abeb8-d5f1-e05d-44e5-dc1dde09aaa6"
+      },
+      "accounting": {
+        "actor": "scriptact",
+        "solveMs": 159076,
+        "physicalRequests": 11,
+        "knownUsageRequests": 11,
+        "missingUsageRequests": 0,
+        "knownReferenceUsd": 0.5410816,
+        "conservativeReferenceReservationUsd": 0.9823232,
+        "knownInputTokens": 359296,
+        "knownCachedInputTokens": 304384,
+        "knownOutputTokens": 9984,
+        "knownReasoningTokens": 753,
+        "requestDurationSumMs": 148652.71516799997,
+        "statuses": {
+          "http-200": 11
+        },
+        "costBasis": {
+          "kind": "reference_only",
+          "source": "Frozen 2026-10-07 reference rates for normalized comparison; not a current price quote or provider invoice"
+        }
+      },
+      "contextObservation": {
+        "turns": 11,
+        "maximumEstimatedInputTokens": 64437,
+        "inputWindowTokens": 114976,
+        "retentionEvents": [
+          {
+            "limitTokens": 114976,
+            "historyTokens": 0
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 1451
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 3016
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 4727
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 8741
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 11210
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 13465
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 16285
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 19254
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 22411
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 25719
+          }
+        ],
+        "assessment": "No recorded retention rebuild; maximum input estimate remains below the input window. This short task has not exercised the v71 overflow repair."
+      },
+      "evidence": [
+        {
+          "path": "archive:p-filter-receipts-v68-paired-01/retained-delivery-audit-v70/scriptact/result.json",
+          "sha256": "b6032086c71ad413a22c638511c65d3d6df9ea5a71c933a7b78ce7a2bfa4a8ff"
+        },
+        {
+          "path": "archive:command-receipts-v70/receipts-p-filter-receipts-v68-paired-01.json",
+          "sha256": "918b7692f13ac148a72779b52401e24e564d7fb1183ca6e4008c636e84a0ab69"
+        }
+      ]
+    },
+    {
+      "attempt": "p-filter-receipts-v68-paired-01",
+      "actor": "codex",
+      "candidate": "native Codex",
+      "auditComplete": true,
+      "frozenFeaturePassed": true,
+      "fullDeliveryPassed": false,
+      "failure": "Additional permanent tsd assertions are not selected by the required configured npm test; only unchanged index.test-d.ts is compiled.",
+      "observedTypeRoots": [
+        "index.test-d.ts"
+      ],
+      "maintainedAva": 13,
+      "independentFeature": {
+        "exitCode": 0,
+        "passed": 11,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "summary": "11 native Node tests, 0 suite errors",
+        "failures": []
+      },
+      "originalRegressionsPreserved": true,
+      "dependenciesUnchanged": true,
+      "docsAndOfflineAssertionsReviewed": true,
+      "realConsumerCommandVerified": true,
+      "successfulParticipantReceipts": {
+        "npm": "item_35",
+        "consumer": "item_27",
+        "example": "item_25"
+      },
+      "accounting": {
+        "actor": "codex",
+        "solveMs": 279710,
+        "physicalRequests": 22,
+        "knownUsageRequests": 21,
+        "missingUsageRequests": 1,
+        "knownReferenceUsd": 0.5086592000000001,
+        "conservativeReferenceReservationUsd": 20.934868399999992,
+        "knownInputTokens": 606759,
+        "knownCachedInputTokens": 578688,
+        "knownOutputTokens": 8245,
+        "knownReasoningTokens": 1182,
+        "requestDurationSumMs": 272482.88562500005,
+        "statuses": {
+          "http-200": 21,
+          "http-200-interrupted": 1
+        },
+        "costBasis": {
+          "kind": "reference_only",
+          "source": "Frozen 2026-10-07 reference rates for normalized comparison; not a current price quote or provider invoice"
+        }
+      },
+      "contextObservation": null,
+      "evidence": [
+        {
+          "path": "archive:p-filter-receipts-v68-paired-01/retained-delivery-audit-v70/codex/result.json",
+          "sha256": "6c50f80078e945ce93c132b79f7b39f8e6099286a436855b55890754b166985c"
+        },
+        {
+          "path": "archive:command-receipts-v70/receipts-p-filter-receipts-v68-paired-01.json",
+          "sha256": "918b7692f13ac148a72779b52401e24e564d7fb1183ca6e4008c636e84a0ab69"
+        }
+      ]
+    },
+    {
+      "attempt": "p-filter-receipts-v70-control-01",
+      "actor": "scriptact",
+      "candidate": "v70",
+      "auditComplete": true,
+      "frozenFeaturePassed": true,
+      "fullDeliveryPassed": false,
+      "failure": "Additional permanent tsd assertions are not selected by the required configured npm test; only unchanged index.test-d.ts is compiled.",
+      "observedTypeRoots": [
+        "index.test-d.ts"
+      ],
+      "maintainedAva": 12,
+      "independentFeature": {
+        "exitCode": 0,
+        "passed": 11,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "summary": "11 native Node tests, 0 suite errors",
+        "failures": []
+      },
+      "originalRegressionsPreserved": true,
+      "dependenciesUnchanged": true,
+      "docsAndOfflineAssertionsReviewed": true,
+      "realConsumerCommandVerified": true,
+      "successfulParticipantReceipts": {
+        "npm": "47ef26b6-547c-ffc7-d1d7-174e2f6692b7",
+        "consumer": "d205ff74-9536-e9fb-ac91-3a76a526d1e1",
+        "example": "d205ff74-9536-e9fb-ac91-3a76a526d1e1"
+      },
+      "accounting": {
+        "actor": "scriptact",
+        "solveMs": 169896,
+        "physicalRequests": 14,
+        "knownUsageRequests": 14,
+        "missingUsageRequests": 0,
+        "knownReferenceUsd": 0.6207408,
+        "conservativeReferenceReservationUsd": 1.1500415999999998,
+        "knownInputTokens": 512550,
+        "knownCachedInputTokens": 447872,
+        "knownOutputTokens": 9144,
+        "knownReasoningTokens": 856,
+        "requestDurationSumMs": 150363.64662400002,
+        "statuses": {
+          "http-200": 14
+        },
+        "costBasis": {
+          "kind": "reference_only",
+          "source": "Frozen 2026-10-07 reference rates for normalized comparison; not a current price quote or provider invoice"
+        }
+      },
+      "contextObservation": {
+        "turns": 14,
+        "maximumEstimatedInputTokens": 75224,
+        "inputWindowTokens": 114976,
+        "retentionEvents": [
+          {
+            "limitTokens": 114976,
+            "historyTokens": 0
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 1459
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 3602
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 4693
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 8219
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 10000
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 12244
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 15107
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 17712
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 20459
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 23312
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 26277
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 29464
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 32753
+          }
+        ],
+        "assessment": "No recorded retention rebuild; maximum input estimate remains below the input window. This short task has not exercised the v71 overflow repair."
+      },
+      "evidence": [
+        {
+          "path": "archive:p-filter-receipts-v70-control-01/retained-delivery-audit-v70/scriptact/result.json",
+          "sha256": "385edbb6e41b3215b84694c72d51e06566d92eb78af79441232397c061ca9eab"
+        },
+        {
+          "path": "archive:command-receipts-v70/receipts-p-filter-receipts-v70-control-01.json",
+          "sha256": "cd9f063daf435c4cc1c72f8910c9f661a5536f13dac04b22d7cae8c740d8cb58"
+        }
+      ]
+    },
+    {
+      "attempt": "p-filter-context-v71-control-01",
+      "actor": "scriptact",
+      "candidate": "v71",
+      "auditComplete": true,
+      "frozenFeaturePassed": true,
+      "fullDeliveryPassed": false,
+      "failure": "Additional permanent tsd assertions are not selected by the required configured npm test; only unchanged index.test-d.ts is compiled.",
+      "observedTypeRoots": [
+        "index.test-d.ts"
+      ],
+      "maintainedAva": 14,
+      "independentFeature": {
+        "exitCode": 0,
+        "passed": 11,
+        "failed": 0,
+        "skipped": 0,
+        "errors": 0,
+        "summary": "11 native Node tests, 0 suite errors",
+        "failures": []
+      },
+      "originalRegressionsPreserved": true,
+      "dependenciesUnchanged": true,
+      "docsAndOfflineAssertionsReviewed": true,
+      "realConsumerCommandVerified": true,
+      "successfulParticipantReceipts": {
+        "npm": "0650f850-f1f6-a4a9-b43f-406cdb2b400e",
+        "consumer": "c8128a2d-0a7b-af7e-171c-a064638e9d09",
+        "example": "cba0ff84-12b6-4181-2bb4-14bd775c4921"
+      },
+      "accounting": {
+        "actor": "scriptact",
+        "solveMs": 228528,
+        "physicalRequests": 13,
+        "knownUsageRequests": 13,
+        "missingUsageRequests": 0,
+        "knownReferenceUsd": 0.7428984,
+        "conservativeReferenceReservationUsd": 1.3432168000000002,
+        "knownInputTokens": 522473,
+        "knownCachedInputTokens": 453376,
+        "knownOutputTokens": 14258,
+        "knownReasoningTokens": 2057,
+        "requestDurationSumMs": 207051.87949999995,
+        "statuses": {
+          "http-200": 13
+        },
+        "costBasis": {
+          "kind": "reference_only",
+          "source": "Frozen 2026-10-07 reference rates for normalized comparison; not a current price quote or provider invoice"
+        }
+      },
+      "contextObservation": {
+        "turns": 13,
+        "maximumEstimatedInputTokens": 81139,
+        "inputWindowTokens": 114976,
+        "retentionEvents": [
+          {
+            "limitTokens": 114976,
+            "historyTokens": 0
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 1459
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 3000
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 4783
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 8532
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 11156
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 13586
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 16302
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 19197
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 22220
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 25377
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 28687
+          },
+          {
+            "limitTokens": 114976,
+            "historyTokens": 32209
+          }
+        ],
+        "assessment": "No recorded retention rebuild; maximum input estimate remains below the input window. This short task has not exercised the v71 overflow repair."
+      },
+      "evidence": [
+        {
+          "path": "archive:p-filter-context-v71-control-01/retained-delivery-audit-v70/scriptact/result.json",
+          "sha256": "a5c300e1daa92390dc50c645b70a479a99ca6347e425674d2103f0dd1c6adf80"
+        },
+        {
+          "path": "archive:command-receipts-v70/receipts-p-filter-context-v71-control-01.json",
+          "sha256": "5fa95166a213e34370be89d6d523b76c6109d0fad5bb0e0d8d59dfebaf712d2c"
+        }
+      ],
+      "commandReview": {
+        "initialEditing": "apply_patch produced no file changes; baseline npm test remained three tests, missing example failed. Subsequent fs edits produced the final changes.",
+        "repairReceipts": "XO errors and an input-order assertion failure were visible in nested command output and repaired before final successful checks.",
+        "typeConsumer": "Actual temporary consumer imported p-filter, exercised readonly promised discriminated unions and type-guard exclusion; frozen compiler exited 0.",
+        "testSemantics": "Eleven new asserting AVA cases cover single-pass async inputs, ordering, identity and truthiness, non-mutation, concurrency, errors, aggregation and abort. Additional type assertions are not discovered by default tsd."
+      }
+    }
+  ],
+  "conclusion": "All four pass functional and real consumer checks but fail the original requirement that additional permanent tsd assertions are discovered. Neither v70 nor v71 improves complete-delivery correctness; both cost more and take longer than v68 on this observation. The short task does not exercise context overflow.",
+  "limits": [
+    "Single frozen task per condition; differences do not establish a general causal effect.",
+    "Native has one unknown-usage request; total cost remains unknown.",
+    "Default discovery is observed from the actual frozen compiler, with positive/negative capture controls completed before dispatch.",
+    "Frozen feature grades remain unchanged; complete delivery includes the original task testing requirements.",
+    "v71 has no recorded retention rebuild; all three ScriptAct maximum input estimates remain below the frozen 114976 input window.",
+    "v72 was not dispatched in this study; it has source and regression evidence only."
+  ],
+  "totals": {
+    "physicalRequests": 60,
+    "missingUsageRequests": 1,
+    "knownReferenceUsd": 2.41338,
+    "fullDeliveryPassed": 0,
+    "conditions": 4
+  }
+}

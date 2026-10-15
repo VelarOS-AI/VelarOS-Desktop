@@ -1,0 +1,16 @@
+{
+  "startedAt": "2026-10-15T06:21:52.987614+00:00",
+  "repo": "repo:desktop",
+  "command": [
+    "tool:node",
+    "--test",
+    "tests/scripts/conversation/restart.test.mjs"
+  ],
+  "log": "archive:round-delivery-20261015/desktop-restart-green-r2.log",
+  "status": "finished",
+  "fixtureRoot": "temporary:vlr-rs-delivery-bq7rv1t8",
+  "pid": 52785,
+  "exitCode": 0,
+  "elapsedSeconds": 6.318830042146146,
+  "finishedAt": "2026-10-15T06:21:59.306500+00:00"
+}

@@ -1,0 +1,46 @@
+{
+  "at": "2026-10-15T06:30:19.613341+00:00",
+  "repo": "repo:platform",
+  "checks": [
+    {
+      "command": [
+        "./node_modules/.bin/prettier",
+        "--write",
+        "docs/engineering/scriptact-current-state-delivery-20261014.md"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.14232633402571082
+    },
+    {
+      "command": [
+        "./node_modules/.bin/prettier",
+        "--check",
+        "docs/engineering/handoff-state-20261015.md",
+        "docs/engineering/maintainer-handoff.md",
+        "docs/engineering/scriptact-evaluation-lessons.md",
+        "docs/readme.md"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.039803541731089354
+    },
+    {
+      "command": [
+        "tool:node",
+        "scripts/quality/check-public-readiness.mjs"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.531086124945432
+    },
+    {
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 0.04531495925039053
+    }
+  ],
+  "exitCode": 0,
+  "log": "archive:round-delivery-20261015/final-documentation-check.log"
+}

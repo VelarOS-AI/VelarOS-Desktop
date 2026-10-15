@@ -1,0 +1,596 @@
+{
+  "schema": 1,
+  "model": "gpt-5.6-sol",
+  "reasoningEffort": "high",
+  "pricing": {
+    "input": 4,
+    "cached": 0.4,
+    "write": 5,
+    "output": 20,
+    "longThreshold": 272000,
+    "longInputMultiplier": 2,
+    "longOutputMultiplier": 1.5
+  },
+  "pricingBasis": {
+    "kind": "reference_only",
+    "source": "Frozen 2026-10-07 reference rates for normalized comparison; not a current price quote or provider invoice"
+  },
+  "sourceId": "p-filter-receipts-v70-control-01/gateway/budget.json",
+  "requestCount": 14,
+  "requests": [
+    {
+      "id": "82ef3611-0f62-4c36-8f22-7ea32d75b640",
+      "startedAt": "2026-10-15T05:01:00.818Z",
+      "finishedAt": "2026-10-15T05:01:08.785Z",
+      "status": "http-200",
+      "durationMs": 7967.3315,
+      "queueWaitMs": 0.41883400000006077,
+      "estimatedUsd": 0.045064,
+      "budgetUsd": 0.086478,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 9441,
+        "output_tokens": 365,
+        "total_tokens": 9806,
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 22
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "1e813514-734e-4d8f-9f18-8c2f89df706d",
+      "startedAt": "2026-10-15T05:01:09.074Z",
+      "finishedAt": "2026-10-15T05:01:16.431Z",
+      "status": "http-200",
+      "durationMs": 7356.4937919999975,
+      "queueWaitMs": 0.320040999999037,
+      "estimatedUsd": 0.0329416,
+      "budgetUsd": 0.062093199999999994,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 14750,
+        "output_tokens": 379,
+        "total_tokens": 15129,
+        "cached_tokens": 9344,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 43
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "c407d7f6-7c03-4e8a-806b-9a28a9cfcdd1",
+      "startedAt": "2026-10-15T05:01:21.103Z",
+      "finishedAt": "2026-10-15T05:01:27.713Z",
+      "status": "http-200",
+      "durationMs": 6608.830708000001,
+      "queueWaitMs": 0.3967499999998836,
+      "estimatedUsd": 0.021664799999999998,
+      "budgetUsd": 0.0406696,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 17219,
+        "output_tokens": 266,
+        "total_tokens": 17485,
+        "cached_tokens": 14592,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 10
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "04e53fdf-cef4-4a2a-b2f0-41a187e58ffe",
+      "startedAt": "2026-10-15T05:01:30.116Z",
+      "finishedAt": "2026-10-15T05:02:14.831Z",
+      "status": "http-200",
+      "durationMs": 44714.113708,
+      "queueWaitMs": 0.32224999999743886,
+      "estimatedUsd": 0.10532960000000001,
+      "budgetUsd": 0.17263920000000002,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 22644,
+        "output_tokens": 3802,
+        "total_tokens": 26446,
+        "cached_tokens": 17024,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 276
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "fc60c00d-b608-47ff-8a48-c66516c49f10",
+      "startedAt": "2026-10-15T05:02:15.058Z",
+      "finishedAt": "2026-10-15T05:02:21.092Z",
+      "status": "http-200",
+      "durationMs": 6033.98887500001,
+      "queueWaitMs": 0.3704999999899883,
+      "estimatedUsd": 0.039051199999999994,
+      "budgetUsd": 0.0748524,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 28413,
+        "output_tokens": 325,
+        "total_tokens": 28738,
+        "cached_tokens": 22528,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 16
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "1dcf048e-1565-4bf6-9501-46d3aeeb65b4",
+      "startedAt": "2026-10-15T05:02:22.690Z",
+      "finishedAt": "2026-10-15T05:02:32.986Z",
+      "status": "http-200",
+      "durationMs": 10295.345415999996,
+      "queueWaitMs": 0.328166000006604,
+      "estimatedUsd": 0.0373272,
+      "budgetUsd": 0.0683444,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 31636,
+        "output_tokens": 631,
+        "total_tokens": 32267,
+        "cached_tokens": 28288,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 79
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "96dfe9e7-702f-4620-8974-a11540b6d19d",
+      "startedAt": "2026-10-15T05:02:33.235Z",
+      "finishedAt": "2026-10-15T05:02:40.134Z",
+      "status": "http-200",
+      "durationMs": 6898.430500000002,
+      "queueWaitMs": 0.42925000000104774,
+      "estimatedUsd": 0.028943200000000002,
+      "budgetUsd": 0.0566264,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 34945,
+        "output_tokens": 126,
+        "total_tokens": 35071,
+        "cached_tokens": 31488,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 24
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "4baa3f0b-358a-41ce-bde8-a862e814b3fe",
+      "startedAt": "2026-10-15T05:02:40.421Z",
+      "finishedAt": "2026-10-15T05:02:48.984Z",
+      "status": "http-200",
+      "durationMs": 8561.512208,
+      "queueWaitMs": 1.9656659999891417,
+      "estimatedUsd": 0.0458184,
+      "budgetUsd": 0.0864168,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 40179,
+        "output_tokens": 522,
+        "total_tokens": 40701,
+        "cached_tokens": 34816,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 24
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "ac6d8a90-6e76-4232-a074-df387b58ebc2",
+      "startedAt": "2026-10-15T05:02:49.204Z",
+      "finishedAt": "2026-10-15T05:02:52.775Z",
+      "status": "http-200",
+      "durationMs": 3570.150708000001,
+      "queueWaitMs": 0.6847920000000158,
+      "estimatedUsd": 0.0312736,
+      "budgetUsd": 0.0613772,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 43291,
+        "output_tokens": 117,
+        "total_tokens": 43408,
+        "cached_tokens": 40064,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "d45411fa-65b9-4c3a-acd9-7d01e0227265",
+      "startedAt": "2026-10-15T05:02:54.694Z",
+      "finishedAt": "2026-10-15T05:03:03.130Z",
+      "status": "http-200",
+      "durationMs": 8435.331958999974,
+      "queueWaitMs": 0.5553749999962747,
+      "estimatedUsd": 0.040790400000000004,
+      "budgetUsd": 0.0765508,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 46505,
+        "output_tokens": 503,
+        "total_tokens": 47008,
+        "cached_tokens": 43136,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 30
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "0c1a9d2f-0bef-4618-92f6-e9df83fb129c",
+      "startedAt": "2026-10-15T05:03:03.357Z",
+      "finishedAt": "2026-10-15T05:03:07.936Z",
+      "status": "http-200",
+      "durationMs": 4578.50220800002,
+      "queueWaitMs": 0.5978330000070855,
+      "estimatedUsd": 0.034774400000000004,
+      "budgetUsd": 0.0683788,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 49811,
+        "output_tokens": 117,
+        "total_tokens": 49928,
+        "cached_tokens": 46336,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 0
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "b1b00144-9ee2-4715-8798-346671217de1",
+      "startedAt": "2026-10-15T05:03:10.919Z",
+      "finishedAt": "2026-10-15T05:03:26.816Z",
+      "status": "http-200",
+      "durationMs": 15896.37729200002,
+      "queueWaitMs": 0.44675000000279397,
+      "estimatedUsd": 0.05322160000000001,
+      "budgetUsd": 0.09665320000000001,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 53108,
+        "output_tokens": 979,
+        "total_tokens": 54087,
+        "cached_tokens": 49664,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 230
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "5616035a-886d-41fd-9d60-4f5dedd09b52",
+      "startedAt": "2026-10-15T05:03:29.702Z",
+      "finishedAt": "2026-10-15T05:03:37.577Z",
+      "status": "http-200",
+      "durationMs": 7874.065750000009,
+      "queueWaitMs": 0.9031250000116415,
+      "estimatedUsd": 0.0478248,
+      "budgetUsd": 0.0918796,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 57764,
+        "output_tokens": 377,
+        "total_tokens": 58141,
+        "cached_tokens": 52992,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 78
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    },
+    {
+      "id": "9a731388-8fab-4409-bbe2-45d1384ecd8f",
+      "startedAt": "2026-10-15T05:03:38.133Z",
+      "finishedAt": "2026-10-15T05:03:49.707Z",
+      "status": "http-200",
+      "durationMs": 11573.171999999991,
+      "queueWaitMs": 1.5576249999867287,
+      "estimatedUsd": 0.056716,
+      "budgetUsd": 0.107082,
+      "identity": {
+        "campaignId": "p-filter-command-receipts-v70",
+        "candidateId": "candidate-v70-6c06cbbae43e",
+        "participantId": "scriptact",
+        "taskId": "p-filter-single-pass-partition",
+        "attemptId": "p-filter-receipts-v70-control-01-scriptact",
+        "jobId": "p-filter-receipts-v70-control-01",
+        "phase": "source"
+      },
+      "usage": {
+        "input_tokens": 62844,
+        "output_tokens": 635,
+        "total_tokens": 63479,
+        "cached_tokens": 57600,
+        "cache_write_tokens": 0,
+        "reasoning_tokens": 24
+      },
+      "effectiveOptions": {
+        "reasoningEffort": "high",
+        "outputLimit": 12000,
+        "serviceTier": "default"
+      },
+      "pricing": {
+        "input": 4,
+        "cached": 0.4,
+        "write": 5,
+        "output": 20,
+        "longThreshold": 272000,
+        "longInputMultiplier": 2,
+        "longOutputMultiplier": 1.5
+      }
+    }
+  ]
+}
