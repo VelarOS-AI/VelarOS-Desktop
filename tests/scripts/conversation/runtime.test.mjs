@@ -3059,8 +3059,8 @@ test(
     assert.equal(await readFile(join(f.workspace, 'native.txt'), 'utf8'), 'standard Node')
     assert.deepEqual(hostCalls, ['list'])
     assert.match(JSON.stringify(f.frames[1]), /42/)
-    // 完整控制协议与 Platform 的 host-instructions 回归使用相同长度预算。
-    assert.ok(f.frames[0].instructions.length < 3600, f.frames[0].instructions)
+    // 预算包含 Platform 的验证指导与 Desktop 专有指令；固定夹具约 3730 字符。
+    assert.ok(f.frames[0].instructions.length < 3800, f.frames[0].instructions)
     assert.ok(
       f.events.some(
         (event) =>
