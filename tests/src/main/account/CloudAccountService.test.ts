@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
 import {
@@ -20,7 +23,9 @@ import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
 
 import { createSessionAccess } from '../../../../src/main/application/runtime/SessionAccess'
 import { CloudAccountService } from '../../../../src/main/application/services/CloudAccountService'
+import { CloudAccountTokenStore } from '../../../../src/main/application/state/CloudAccountTokenStore'
 import { CloudSessionState } from '../../../../src/main/application/state/CloudSessionState'
+import { SharedCloudAccountStore } from '../../../../src/main/application/state/SharedCloudAccountStore'
 import type {
   HttpClientApi,
   JsonRequestOptions,
@@ -148,6 +153,497 @@ function createService(
 async function nextTurn(): Promise<void> {
   await new Promise<void>((resolve) => setImmediate(resolve))
 }
+
+for (const scenario of ['read-account', 'read-family', 'rejected-refresh', 'lost-refresh-write']) {
+  void test(`shared identity change during ${scenario} invalidates old execution leases`, async () => {
+    let stored = Session
+    const replacement = {
+      ...Session,
+      account: {
+        ...Session.account,
+        id: scenario === 'read-family' ? Session.account.id : 'account-2',
+      },
+      sessionFamilyId: 'family-2',
+      accessToken: 'replacement-access',
+      refreshToken: 'replacement-refresh',
+    }
+    const access = createSessionAccess()
+    let closed = 0
+    let snapshotsCleared = 0
+    const service = createService(
+      async () => stored,
+      async (options) => {
+        if (options.url.endsWith('/v1/auth/session/refresh')) {
+          stored = replacement
+          if (scenario === 'rejected-refresh') throw new AppError('AUTH', 'replaced')
+          assert.equal(scenario, 'lost-refresh-write')
+          return {
+            ...Session,
+            accessToken: 'old-account-refresh',
+            refreshToken: 'old-account-next',
+          }
+        }
+        assert(options.url.endsWith('/v1/account/usage'))
+        return { ...Snapshot, account: { ...Snapshot.account, ...stored.account } }
+      },
+      fetch,
+      {
+        sessionAccess: access,
+        onAccountSnapshot: (snapshot) => {
+          if (!snapshot) snapshotsCleared++
+        },
+        tokens: { ...createTokenStore(async () => stored), saveIfCurrent: async () => false },
+      }
+    )
+    await service.getSnapshot()
+    const oldLease = access.createLease()
+    const unsubscribe = access.subscribe(async (authenticated) => {
+      if (!authenticated) {
+        await nextTurn()
+        closed++
+      }
+    })
+    try {
+      stored = scenario.startsWith('read-')
+        ? replacement
+        : { ...Session, accessExpiresAt: '2000-01-01T00:00:00.000Z' }
+      const outcome = await service.getSnapshot().then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error })
+      )
+      assert.equal(access.authenticated, false)
+      assert.throws(
+        () => oldLease.assertCurrent(),
+        (error) => error instanceof AppError
+      )
+      assert.equal(closed, 1)
+      assert.equal(snapshotsCleared, 1)
+      assert('error' in outcome && outcome.error instanceof AppError)
+      assert.equal(outcome.error.code, 'STALE_SESSION')
+      assert.equal((await service.getSnapshot()).account.id, replacement.account.id)
+      access.createLease().assertCurrent()
+      assert.throws(
+        () => oldLease.assertCurrent(),
+        (error) => error instanceof AppError
+      )
+    } finally {
+      unsubscribe()
+    }
+  })
+}
+
+void test('same-account same-family credential rotation preserves the active execution lease', async () => {
+  let stored = Session
+  const access = createSessionAccess()
+  const service = createService(
+    async () => stored,
+    async () => Snapshot,
+    fetch,
+    {
+      sessionAccess: access,
+    }
+  )
+  await service.getSnapshot()
+  const lease = access.createLease()
+  stored = { ...Session, accessToken: 'rotated-access', refreshToken: 'rotated-refresh' }
+  await service.getSnapshot()
+  lease.assertCurrent()
+})
+
+void test('logout during shared identity cleanup prevents the adopted account from reopening', async () => {
+  let stored: Nullable<CloudPasswordSession> = Session
+  const access = createSessionAccess()
+  const entered = deferred<void>()
+  const release = deferred<void>()
+  const service = createService(
+    async () => stored,
+    async () => Snapshot,
+    fetch,
+    {
+      sessionAccess: access,
+      tokens: {
+        ...createTokenStore(async () => stored),
+        clear: async () => {
+          stored = null
+        },
+      },
+    }
+  )
+  await service.getSnapshot()
+  const lease = access.createLease()
+  const unsubscribe = access.subscribe(async (authenticated) => {
+    if (!authenticated) {
+      entered.resolve()
+      await release.promise
+    }
+  })
+  try {
+    stored = { ...Session, account: { ...Session.account, id: 'account-2' } }
+    const failed = assert.rejects(
+      service.getSnapshot(),
+      (error) => error instanceof AppError && error.code === 'STALE_SESSION'
+    )
+    await entered.promise
+    const logout = service.signOut()
+    release.resolve()
+    await Promise.all([failed, logout])
+    assert.equal(stored, null)
+    assert.throws(
+      () => lease.assertCurrent(),
+      (error) => error instanceof AppError
+    )
+    await assert.rejects(
+      service.getSnapshot(),
+      (error) => error instanceof AppError && error.code === 'AUTH'
+    )
+  } finally {
+    release.resolve()
+    unsubscribe()
+  }
+})
+
+void test('a delayed old-account snapshot cannot reactivate access after a shared identity change', async () => {
+  let stored = Session
+  let delaySnapshot = false
+  const entered = deferred<void>()
+  const release = deferred<void>()
+  const access = createSessionAccess()
+  const displayed: Array<Nullable<string>> = []
+  const service = createService(
+    async () => stored,
+    async (options) => {
+      assert(options.url.endsWith('/v1/account/usage'))
+      const snapshot = { ...Snapshot, account: { ...Snapshot.account, ...stored.account } }
+      if (delaySnapshot && snapshot.account.id === Session.account.id) {
+        entered.resolve()
+        await release.promise
+      }
+      return snapshot
+    },
+    fetch,
+    {
+      sessionAccess: access,
+      onAccountSnapshot: (snapshot) => displayed.push(snapshot?.account.id ?? null),
+    }
+  )
+  await service.getSnapshot()
+  const lease = access.createLease()
+  delaySnapshot = true
+  const failed = assert.rejects(
+    service.getSnapshot(),
+    (error) => error instanceof AppError && error.code === 'STALE_SESSION'
+  )
+  try {
+    await entered.promise
+    stored = { ...Session, account: { ...Session.account, id: 'account-2' } }
+    await assert.rejects(
+      service.getRewards(),
+      (error) => error instanceof AppError && error.code === 'STALE_SESSION'
+    )
+    release.resolve()
+    await failed
+    assert.equal(access.authenticated, false)
+    await service.getSnapshot()
+    assert.deepEqual(displayed, [Session.account.id, null, 'account-2'])
+    access.assertAuthenticated()
+    assert.throws(
+      () => lease.assertCurrent(),
+      (error) => error instanceof AppError
+    )
+  } finally {
+    release.resolve()
+  }
+})
+
+void test('a rejected refresh cannot sign out the newer shared session saved by another instance', async () => {
+  const entered = deferred<void>()
+  const release = deferred<void>()
+  let stored: Nullable<CloudPasswordSession> = {
+    ...Session,
+    accessExpiresAt: '2000-01-01T00:00:00.000Z',
+  }
+  const refreshed = { ...Session, accessToken: 'rotated-access', refreshToken: 'rotated-refresh' }
+  let cleared = 0
+  let loggedOut = 0
+  const service = createService(
+    async () => stored,
+    async (options) => {
+      if (options.url.endsWith('/v1/auth/session/refresh')) {
+        entered.resolve()
+        await release.promise
+        throw new AppError('AUTH', 'The old refresh token was rotated')
+      }
+      if (options.url.endsWith('/v1/auth/session/logout')) {
+        loggedOut++
+        return {}
+      }
+      assert(options.url.endsWith('/v1/account/rewards'))
+      assert.equal(options.headers?.Authorization, 'Bearer rotated-access')
+      return Rewards
+    },
+    fetch,
+    {
+      tokens: {
+        ...createTokenStore(async () => stored),
+        clear: async () => {
+          cleared++
+          stored = null
+        },
+      },
+    }
+  )
+  const request = service.getRewards()
+  const observed = request.then(
+    (value) => ({ value }),
+    (error) => ({ error })
+  )
+  await entered.promise
+  stored = refreshed
+  release.resolve()
+  const outcome = await observed
+  assert.equal(cleared, 0)
+  assert.equal(loggedOut, 0)
+  assert.equal(stored, refreshed)
+  assert.deepEqual(outcome, { value: Rewards })
+})
+
+void test('a current rejected refresh still clears the invalid session', async () => {
+  let stored: Nullable<CloudPasswordSession> = {
+    ...Session,
+    accessExpiresAt: '2000-01-01T00:00:00.000Z',
+  }
+  let cleared = 0
+  const service = createService(
+    async () => stored,
+    async (options) => {
+      if (options.url.endsWith('/v1/auth/session/refresh')) throw new AppError('AUTH', 'expired')
+      assert(options.url.endsWith('/v1/auth/session/logout'))
+      return {}
+    },
+    fetch,
+    {
+      tokens: {
+        ...createTokenStore(async () => stored),
+        clear: async () => {
+          cleared++
+          stored = null
+        },
+      },
+    }
+  )
+  await assert.rejects(
+    service.getRewards(),
+    (error) => error instanceof AppError && error.code === 'AUTH'
+  )
+  assert.equal(cleared, 1)
+  assert.equal(stored, null)
+})
+
+void test('a renewal between the shared-session check and deletion keeps both instances signed in', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-account-clear-race-'))
+  const secureStorage = {
+    isEncryptionAvailable: () => true,
+    encryptString: (value: string) => Buffer.from(value),
+    decryptString: (value: Buffer) => value.toString(),
+  }
+  const createStore = (name: string): SharedCloudAccountStore =>
+    new SharedCloudAccountStore(
+      new CloudAccountTokenStore({
+        statePath: join(root, `${name}.bin`),
+        secureStorage,
+        readMachineIdentifier: async () => null,
+      }),
+      { productId: 'velaros.desktop', rootDir: join(root, 'shared'), secureStorage }
+    )
+  const store = createStore('first')
+  const other = createStore('second')
+  const entered = deferred<void>()
+  const release = deferred<void>()
+  const rotated = { ...Session, accessToken: 'rotated-access', refreshToken: 'rotated-refresh' }
+  let loggedOut = 0
+  const access = createSessionAccess()
+  access.setAuthenticated(true)
+  const service = createService(
+    () => store.load(),
+    async (options) => {
+      if (options.url.endsWith('/v1/auth/session/refresh')) throw new AppError('AUTH', 'rotated')
+      if (options.url.endsWith('/v1/auth/session/logout')) {
+        loggedOut++
+        return {}
+      }
+      assert(options.url.endsWith('/v1/account/rewards'))
+      assert.equal(options.headers?.Authorization, 'Bearer rotated-access')
+      return Rewards
+    },
+    fetch,
+    {
+      sessionAccess: access,
+      tokens: {
+        getDeviceId: () => store.getDeviceId(),
+        load: () => store.load(),
+        save: (value) => store.save(value),
+        clear: async (expectedSession?: CloudPasswordSession) => {
+          entered.resolve()
+          await release.promise
+          return store.clear(expectedSession)
+        },
+      },
+    }
+  )
+  try {
+    await store.save({ ...Session, accessExpiresAt: '2000-01-01T00:00:00.000Z' })
+    const request = service.getRewards().then(
+      (value) => ({ value }),
+      (error: unknown) => ({ error })
+    )
+    await entered.promise
+    await other.save(rotated)
+    release.resolve()
+    const result = await request
+    assert.deepEqual(await other.load(), rotated)
+    assert.deepEqual(result, { value: Rewards })
+    assert.equal(loggedOut, 0)
+    access.assertAuthenticated()
+  } finally {
+    release.resolve()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+for (const logoutAt of ['before-session-check', 'before-conditional-clear']) {
+  void test(`a shared logout ${logoutAt} closes the stale local execution lease`, async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-account-already-cleared-'))
+    const secureStorage = {
+      isEncryptionAvailable: () => true,
+      encryptString: (value: string) => Buffer.from(value),
+      decryptString: (value: Buffer) => value.toString(),
+    }
+    const createStore = (name: string): SharedCloudAccountStore =>
+      new SharedCloudAccountStore(
+        new CloudAccountTokenStore({
+          statePath: join(root, `${name}.bin`),
+          secureStorage,
+          readMachineIdentifier: async () => null,
+        }),
+        { productId: 'velaros.desktop', rootDir: join(root, 'shared'), secureStorage }
+      )
+    const store = createStore('first')
+    const other = createStore('second')
+    const entered = deferred<void>()
+    const release = deferred<void>()
+    const access = createSessionAccess()
+    access.setAuthenticated(true)
+    const lease = access.createLease()
+    let closed = 0
+    let snapshotsCleared = 0
+    let loggedOut = 0
+    const unsubscribe = access.subscribe(async (authenticated) => {
+      if (!authenticated) {
+        await nextTurn()
+        closed++
+      }
+    })
+    const service = createService(
+      () => store.load(),
+      async (options) => {
+        if (options.url.endsWith('/v1/auth/session/refresh')) {
+          if (logoutAt === 'before-session-check') {
+            entered.resolve()
+            await release.promise
+          }
+          throw new AppError('AUTH', 'The shared session was signed out')
+        }
+        assert(options.url.endsWith('/v1/auth/session/logout'))
+        loggedOut++
+        return {}
+      },
+      fetch,
+      {
+        sessionAccess: access,
+        onAccountSnapshot: (snapshot) => {
+          assert.equal(snapshot, null)
+          snapshotsCleared++
+        },
+        tokens: {
+          getDeviceId: () => store.getDeviceId(),
+          load: () => store.load(),
+          save: (value) => store.save(value),
+          clear: async (expectedSession?: CloudPasswordSession) => {
+            if (logoutAt === 'before-conditional-clear') {
+              entered.resolve()
+              await release.promise
+            }
+            return store.clear(expectedSession)
+          },
+        },
+      }
+    )
+    try {
+      await store.save({ ...Session, accessExpiresAt: '2000-01-01T00:00:00.000Z' })
+      const request = service.getRewards().then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error })
+      )
+      await entered.promise
+      await other.clear()
+      release.resolve()
+      const result = await request
+      assert.equal(access.authenticated, false)
+      assert.throws(
+        () => lease.assertCurrent(),
+        (error) => error instanceof AppError
+      )
+      assert.equal(closed, 1, 'wait for execution cleanup before returning')
+      assert.equal(snapshotsCleared, 1)
+      assert.equal(loggedOut, 0, 'another instance already removed the shared session')
+      assert.equal(await store.load(), null)
+      assert('error' in result && result.error instanceof AppError)
+      assert.equal(result.error.code, 'AUTH')
+      await other.save({ ...Session, accessToken: 'later-access', refreshToken: 'later-refresh' })
+      await assert.rejects(
+        service.getRewards(),
+        (error) => error instanceof AppError && error.code === 'AUTH'
+      )
+    } finally {
+      release.resolve()
+      unsubscribe()
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+}
+
+void test('logout during the shared-session check cannot revive a late rotated credential', async () => {
+  const entered = deferred<void>()
+  const release = deferred<void>()
+  const expired = { ...Session, accessExpiresAt: '2000-01-01T00:00:00.000Z' }
+  const rotated = { ...Session, accessToken: 'rotated-access', refreshToken: 'rotated-refresh' }
+  let reads = 0
+  const load = async (): Promise<Nullable<CloudPasswordSession>> => {
+    if (++reads === 1) return expired
+    entered.resolve()
+    await release.promise
+    return rotated
+  }
+  const service = createService(load, async (options) => {
+    if (options.url.endsWith('/v1/auth/session/refresh')) throw new AppError('AUTH', 'rotated')
+    assert(options.url.endsWith('/v1/auth/session/logout'))
+    return {}
+  })
+  const request = service.getRewards()
+  const failed = assert.rejects(
+    request,
+    (error) => error instanceof AppError && error.code === 'STALE_SESSION'
+  )
+  await entered.promise
+  await service.signOut()
+  release.resolve()
+  await failed
+  await assert.rejects(
+    service.getRewards(),
+    (error) => error instanceof AppError && error.code === 'AUTH'
+  )
+  assert.equal(reads, 2, 'logout keeps stored credential loading closed')
+})
 
 void describe('CloudAccountService startup request sharing', () => {
   void test('shares one snapshot request between concurrent main and renderer refreshes', async () => {

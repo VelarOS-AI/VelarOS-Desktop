@@ -35,7 +35,7 @@ interface SharedCloudAccountStoreApi {
   load(): Promise<Nullable<CloudPasswordSession>>
   save(session: CloudPasswordSession): Promise<void>
   saveIfCurrent(session: CloudPasswordSession, expectedRefreshToken: string): Promise<boolean>
-  clear(): Promise<boolean>
+  clear(expectedSession?: CloudPasswordSession): Promise<Nullable<boolean>>
   loadOfflineRuntime(): Promise<Nullable<CloudOfflineRuntimeCache>>
   saveOfflineRuntime(runtime: CloudOfflineRuntimeCache): Promise<void>
   consumeOfflineActiveSeconds(seconds: number): Promise<void>
@@ -131,10 +131,21 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
     })
   }
 
-  /** 返回 true 表示已无其他产品引用此会话，调用方可以同步注销服务端会话。 */
-  public async clear(): Promise<boolean> {
-    return this.#mutate((registry) => {
+  /** null 表示凭据已变更；true 表示清除后已无其他产品引用，可以注销服务端会话。 */
+  public async clear(expectedSession?: CloudPasswordSession): Promise<Nullable<boolean>> {
+    return this.#mutate<Nullable<boolean>>((registry) => {
       const accountId = registry.productBindings[this.#productId]
+      const current = accountId ? registry.sessions[accountId] : null
+      // 核对与删除必须共用跨进程写锁，避免旧请求清掉检查之后续期或换号的新会话。
+      if (
+        expectedSession &&
+        (!current ||
+          current.account.id !== expectedSession.account.id ||
+          current.sessionFamilyId !== expectedSession.sessionFamilyId ||
+          current.accessToken !== expectedSession.accessToken ||
+          current.refreshToken !== expectedSession.refreshToken)
+      )
+        return { registry, value: null }
       const productBindings = { ...registry.productBindings, [this.#productId]: null }
       if (!accountId)
         return {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
@@ -36,6 +36,49 @@ function session(accountId: string): CloudPasswordSession {
 }
 
 void describe('SharedCloudAccountStore product bindings', () => {
+  void test('conditional sign-out preserves replaced credentials and other product bindings', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-conditional-account-clear-'))
+    const create = (productId: string): SharedCloudAccountStore =>
+      new SharedCloudAccountStore(
+        new CloudAccountTokenStore({
+          statePath: join(root, `${productId}.bin`),
+          secureStorage: testSecureStorage,
+          readMachineIdentifier: async () => null,
+        }),
+        { productId, rootDir: root, secureStorage: testSecureStorage }
+      )
+    const desktop = create('velaros.desktop')
+    const replacement = create('velaros.desktop')
+    const workbench = create('velaros.workbench')
+    const original = session('first')
+    try {
+      await desktop.save(original)
+      for (const updated of [
+        { ...original, accessToken: 'renewed-access' },
+        { ...original, refreshToken: 'renewed-refresh' },
+        { ...original, sessionFamilyId: 'replacement-family' },
+        session('second'),
+      ]) {
+        await replacement.save(updated)
+        const before = await readFile(join(root, 'account-sessions.local-v1.bin'))
+        assert.equal(await desktop.clear(original), null)
+        assert.deepEqual(await desktop.load(), updated)
+        assert.deepEqual(await readFile(join(root, 'account-sessions.local-v1.bin')), before)
+      }
+      const current = session('second')
+      await replacement.save(current)
+      assert.deepEqual(await workbench.load(), current)
+      assert.equal(await desktop.clear(current), false)
+      assert.equal(await desktop.load(), null)
+      assert.deepEqual(await workbench.load(), current)
+      assert.equal(await desktop.clear(current), null)
+      assert.equal(await workbench.clear(current), true)
+      assert.equal(await workbench.load(), null)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   void test(
     'reports a lock cleanup failure without retrying it indefinitely',
     { timeout: 2_000 },

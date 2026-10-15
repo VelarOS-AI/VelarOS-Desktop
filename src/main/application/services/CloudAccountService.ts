@@ -13,11 +13,12 @@ import {
   type CloudWebsitePageTarget,
 } from '@velaros/ipc'
 
-import { isFalse, Log, toNullable } from '@velaros-ai/core'
+import { isFalse, isNull, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
 
+import { userFacingError } from '@shared/UserFacingError'
 import { accountMarketToWebsiteMarket } from '@shared/VelarOSOfficialWebsite'
 
 import {
@@ -63,8 +64,8 @@ interface CloudAccountSessionStore {
   load(): Promise<Nullable<CloudPasswordSession>>
   save(session: CloudPasswordSession): Promise<void>
   saveIfCurrent?(session: CloudPasswordSession, expectedRefreshToken: string): Promise<boolean>
-  /** false 表示该账号仍被同机其他 VelarOS 产品使用，不应注销服务端共享会话。 */
-  clear(): Promise<void | boolean>
+  /** 指定凭据时原子核对后清除；null 表示已变更，false 表示其他产品仍在使用。 */
+  clear(expectedSession?: CloudPasswordSession): Promise<void | Nullable<boolean>>
   loadOfflineRuntime?(): Promise<Nullable<CloudOfflineRuntimeCache>>
   saveOfflineRuntime?(runtime: CloudOfflineRuntimeCache): Promise<void>
   consumeOfflineActiveSeconds?(seconds: number): Promise<void>
@@ -711,9 +712,13 @@ export class CloudAccountService implements CloudAccountServiceApi {
       }
       throw new AppError('AUTH', '请先登录 VelarOS。')
     }
-    this.#state.session = session
+    await this.#adoptStoredSession(session, revision)
     if (Date.parse(session.refreshExpiresAt) <= Date.now()) {
-      await this.signOut()
+      if (!(await this.#signOutIfCurrent({ session, revision }))) {
+        throw userFacingError('STALE_SESSION', '清理过期凭据时登录状态已更新。', {
+          key: 'errors.account.sessionChanged',
+        })
+      }
       throw new AppError('AUTH', '登录状态已过期，请重新登录。')
     }
     const currentSession =
@@ -744,10 +749,21 @@ export class CloudAccountService implements CloudAccountServiceApi {
     } catch (error) {
       if (isSessionAuthenticationError(error)) {
         const currentSession = this.#state.session
+        const staleSessionError = new AppError(
+          'STALE_SESSION',
+          '会话续期请求使用的登录状态已被替换。',
+          error
+        )
         if (revision !== this.#state.revision || currentSession?.refreshToken !== refreshToken) {
-          throw new AppError('STALE_SESSION', '会话续期请求使用的登录状态已被替换。', error)
+          throw staleSessionError
         }
-        await this.signOut()
+        // 其他实例可能已续期并保存新凭据；旧请求失败不能注销它刚写入的共享会话。
+        if (!(await this.#signOutIfCurrent({ session: currentSession, revision }))) {
+          const updated = this.#state.session
+          this.#state.assertRevision(revision)
+          if (!updated || updated.refreshToken === refreshToken) throw staleSessionError
+          return updated
+        }
         this.#publishSessionInvalidationFromError(error)
       }
       throw error
@@ -792,9 +808,33 @@ export class CloudAccountService implements CloudAccountServiceApi {
       }
       this.#state.assertRevision(revision)
       this.#state.storedLoadAllowed = true
-      this.#state.session = resolvedSession
     })
+    await this.#adoptStoredSession(resolvedSession, revision)
     return resolvedSession
+  }
+
+  async #adoptStoredSession(session: CloudPasswordSession, revision: number): Promise<void> {
+    this.#state.assertRevision(revision)
+    const previous = this.#state.session
+    const isIdentityChanged = Boolean(
+      previous &&
+      (previous.account.id !== session.account.id ||
+        previous.sessionFamilyId !== session.sessionFamilyId)
+    )
+    const acceptedRevision = isIdentityChanged ? this.#state.beginLogin() : revision
+    this.#state.session = session
+    if (isIdentityChanged) {
+      // 共享存储换号或建立新登录代次时，旧任务不能继续持有新身份下的能力。
+      this.#sessionAccess.setAuthenticated(false)
+      this.#onFeatureAccess(null)
+      this.#onAccountSnapshot(null)
+    }
+    await this.#sessionAccess.waitForTransition()
+    this.#state.assertRevision(acceptedRevision)
+    if (isIdentityChanged)
+      throw userFacingError('STALE_SESSION', '共享登录身份已更新，旧账户请求已失效。', {
+        key: 'errors.account.sessionChanged',
+      })
   }
 
   #applySnapshot(snapshot: CloudAccountSnapshot, revision: number): void {
@@ -807,22 +847,54 @@ export class CloudAccountService implements CloudAccountServiceApi {
 
   async #signOutIfCurrent(lease: CloudAccountSessionLease): Promise<boolean> {
     const storedSession = await this.#tokens.load()
-    if (
-      storedSession &&
-      (storedSession.accessToken !== lease.session.accessToken ||
-        storedSession.refreshToken !== lease.session.refreshToken)
-    ) {
-      this.#state.session = storedSession
-      return false
-    }
+    // 等共享存储时本实例也可能已退出或换号，旧读取不能重新装回凭据。
     try {
       this.#state.assertLease(lease)
+      if (
+        storedSession &&
+        (storedSession.account.id !== lease.session.account.id ||
+          storedSession.sessionFamilyId !== lease.session.sessionFamilyId ||
+          storedSession.accessToken !== lease.session.accessToken ||
+          storedSession.refreshToken !== lease.session.refreshToken)
+      ) {
+        await this.#adoptStoredSession(storedSession, lease.revision)
+        return false
+      }
+      let releaseSharedSession = await this.#state.mutateStored(async () => {
+        this.#state.assertLease(lease)
+        return this.#tokens.clear(lease.session)
+      })
+      this.#state.assertLease(lease)
+      if (isNull(releaseSharedSession)) {
+        const current = await this.#tokens.load()
+        this.#state.assertLease(lease)
+        if (current) {
+          await this.#adoptStoredSession(current, lease.revision)
+          return false
+        }
+        // 其他实例已退出共享会话，本地旧能力也要关闭；无需再注销服务端会话。
+        releaseSharedSession = false
+      }
+      // 共享凭据确实被清除后才关闭本实例，竞争失败不能撤销已续期会话的能力。
+      this.#state.beginLogout()
+      this.#sessionAccess.setAuthenticated(false)
+      this.#onFeatureAccess(null)
+      this.#onAccountSnapshot(null)
+      await this.#sessionAccess.waitForTransition()
+      if (!isFalse(releaseSharedSession)) {
+        let deviceId: Nullable<string> = null
+        try {
+          deviceId = await this.#tokens.getDeviceId()
+        } catch (error) {
+          Log.tag('cloud-account').warn('读取设备身份失败，本机登录状态已清除', error)
+        }
+        if (deviceId) await this.#releaseOfflineSeat(lease.session, deviceId)
+      }
+      return true
     } catch (error) {
       if (error instanceof AppError && error.code === 'STALE_SESSION') return false
       throw error
     }
-    await this.signOut()
-    return true
   }
 
   async #throwAuthenticationError(
