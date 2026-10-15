@@ -3,6 +3,30 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.5",
+      "releasedAt": "2026-10-15",
+      "title": {
+        "zh": "任务执行与恢复更新",
+        "en": "Task execution and recovery improvements"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "改进长任务的上下文管理、完成检查和中断后的恢复。",
+          "任务执行期间保留完整目标和交付证据，改善模型请求与工具结果的记录。",
+          "修复旧请求失败时误清除已续期登录状态的问题。"
+        ],
+        "en": [
+          "Improve context management, completion checks, and recovery after interrupted long tasks.",
+          "Preserve complete task goals and delivery evidence, with more reliable model request and tool result records.",
+          "Keep renewed login sessions when an older request fails."
+        ]
+      }
+    },
+    {
       "version": "0.2.4",
       "releasedAt": "2026-10-09",
       "title": {
