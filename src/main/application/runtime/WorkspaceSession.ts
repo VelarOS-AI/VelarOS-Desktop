@@ -52,9 +52,10 @@ import { VelarCodeModule, VelarProjectModule } from '@velaros-ai/velaros/project
 import { sessionsOperations } from '@velaros-ai/velaros/sessions'
 import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
 import {
+  createSkillSession,
   skillComposition,
-  type SkillEnvironmentLease,
   type SkillRegistryApi,
+  type SkillSessionApi,
   type SkillsOperationContext,
   skillsOperations,
 } from '@velaros-ai/velaros/skills'
@@ -132,7 +133,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     const memory = options.memory
     let session: VelarosSession | undefined
     let runtime: VelarosRuntime | undefined
-    let skills: Nullable<SkillEnvironmentLease> = null
+    let skills: Nullable<SkillSessionApi> = null
     let skillOwner: Nullable<SkillEnvironmentOwner> = null
     // 审批选项（危险命令的操作身份与风险）或登录墙的标记随请求交给交互卡；回答是卡上给的 { approved, reason }
     const decide = async (
@@ -166,14 +167,16 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       const defaults = descriptor?.defaultSkills ?? []
       const projectEnabled = descriptor?.binding === 'root'
       skills = this.skills
-        ? await this.skills.acquire(
-            skillComposition.select(await this.skills.list(), options.skills ?? [], defaults)
-          )
+        ? await createSkillSession({
+            registry: this.skills,
+            selection: skillComposition.select(
+              await this.skills.list(),
+              options.skills ?? [],
+              defaults
+            ),
+          })
         : null
-      const grants = skills?.skills.flatMap((skill) => skill.grants) ?? []
-      const browserEnabled = ['velaros:browser', 'velaros:devtools', 'velaros:cdp'].some((module) =>
-        grants.includes(module)
-      )
+      const grants = skills?.catalog.flatMap((skill) => skill.grants) ?? []
       const hostModules: Record<string, OperationModuleDefinition> = {}
       if (skills && this.skills)
         skillOwner = new SkillEnvironmentOwner(skills, this.skills, this.shells, options.sessionId)
@@ -181,8 +184,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
       if (shellRoot) {
         const shell = this.shells.host(shellRoot)
-        if (this.nodeExecutable)
-          node = createNodeExecutionEnvironment({
+        if (this.nodeExecutable) {
+          const execution = createNodeExecutionEnvironment({
             cwd: shellRoot,
             directory: resolve(options.dataDir, 'node'),
             host: shell,
@@ -194,6 +197,12 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             },
             output: (output) => options.showCommandOutput(output),
           })
+          node = {
+            ...execution,
+            execute: (request, output, signal) => execution.execute(request, output, signal),
+            acquireRuntime: skills ? (signal) => skills!.acquireRuntime(signal) : undefined,
+          }
+        }
         if (skills && this.skills)
           modules.push(
             createCapabilityModule({
@@ -203,6 +212,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
               context: (call): SkillsOperationContext => ({
                 registry: this.skills!,
                 lease: skills!,
+                session: skills!,
                 cwd: shellRoot,
                 sourceScope: 'unrestricted',
                 abortSignal: call.signal,
@@ -288,7 +298,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             context: (call) => ({ abortSignal: call.signal, sessions }),
           })
         )
-      if (browser && browserEnabled) {
+      if (browser) {
         // 登录墙门控一轮一份：同一个站点这一轮最多问一次，问过之后批准还是拒绝都不再拦。
         const gate = createBrowserLoginGate({
           requestLoginCompletion: ({ message }) =>
@@ -344,7 +354,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       const hostEnvironment = options.environment
       const environment = (): Readonly<Record<string, string>> => {
         const entries: Record<string, string> = { ...hostEnvironment?.() }
-        if (browser && browserEnabled) Object.assign(entries, browser.environment())
+        if (browser && skills?.skills.some((skill) => skill.grants.includes('velaros:browser')))
+          Object.assign(entries, browser.environment())
         const cwd = root ?? shellRoot
         if (cwd) {
           entries.cwd = cwd
@@ -366,7 +377,9 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         // 宿主按项目根直接绑定事务、代码查询与看图；语言扩展由所选 Skill 提供。
         project: projectEnabled ? { code: true, images: true } : false,
         skills:
-          skills && this.skills ? { registry: this.skills, lease: skills, hostModules } : undefined,
+          skills && this.skills
+            ? { registry: this.skills, lease: skills, session: skills, hostModules }
+            : undefined,
         instructions: options.instructions,
         // 每帧带上浏览器当前页面（外部浏览器进了站点才有），模型不用先查就知道页面翻到了哪里。
         environment,
@@ -410,7 +423,12 @@ export class WorkspaceSession implements WorkspaceSessionApi {
               modules: [
                 ...new Set([
                   ...modules.map((module) => module.binding.moduleId),
-                  ...grants,
+                  ...Object.keys(hostModules),
+                  ...(skills?.catalog.flatMap((skill) =>
+                    skill.manifest.contribution.capabilities
+                      .filter((capability) => skill.grants.includes(capability.module))
+                      .map((capability) => capability.module)
+                  ) ?? []),
                   ...(projectEnabled
                     ? [
                         VelarProjectModule.specifier,

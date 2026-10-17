@@ -7,7 +7,6 @@ import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 
 import { optionalWhen } from '@velaros-ai/core'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
-import { skillComposition } from '@velaros-ai/velaros/skills/contracts'
 
 import { resolveSkillSelection } from '@/features/skills/skillSelection.utils'
 import type { ChatRuntimeState } from '@/hooks/chat/runtime/models/chatTypes'
@@ -25,8 +24,6 @@ interface BuildChatPageComposerControlArgs {
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
     | 'skillCatalog'
-    | 'skillDefaults'
-    | 'skillDefaultLabel'
     | 'composerDraft'
     | 'composerOptions'
     | 'handleSend'
@@ -74,14 +71,6 @@ export function buildChatPageComposerControl({
   wiring,
 }: BuildChatPageComposerControlArgs): ChatComposerControl {
   const { draft } = wiring.composerDraft
-  const defaults = wiring.skillDefaults ?? []
-  const activeSkills = skillComposition.select(
-    wiring.skillCatalog.skills,
-    draft.skills,
-    defaults.filter((name) =>
-      wiring.skillCatalog.skills.some((skill) => skill.manifest.name === name)
-    )
-  )
   const isRunActive = resolveChatPageComposerRunActive({
     isStreaming: wiring.isStreaming,
     runtime,
@@ -156,7 +145,6 @@ export function buildChatPageComposerControl({
             label: skill.manifest.name,
             builtIn: skill.builtin,
             description: [
-              defaults.includes(skill.manifest.name) ? wiring.skillDefaultLabel : '',
               skill.manifest.description,
               ...(skill.manifest.contribution.hostCapabilities ?? []),
               ...skill.manifest.contribution.capabilities.map((item) => item.module),
@@ -173,12 +161,10 @@ export function buildChatPageComposerControl({
             )
             .map((selected) => ({ id: selected.generation, label: selected.name })),
         ],
-        selectedSkillIds: activeSkills.map((skill) => skill.generation),
+        selectedSkillIds: draft.skills.map((skill) => skill.generation),
         onSelectedSkillIdsChange: (ids) =>
           wiring.composerDraft.setSkills(
-            resolveSkillSelection(wiring.skillCatalog.skills, draft.skills, ids).filter(
-              (item) => !defaults.includes(item.name)
-            )
+            resolveSkillSelection(wiring.skillCatalog.skills, draft.skills, ids)
           ),
         browserElementSelections: draft.browserElementSelections,
         // 语音输入已下线：没有可用的转写，麦克风按钮不显示。

@@ -726,7 +726,11 @@ test(
         await writeFile('worker-result.json', JSON.stringify(await wait({id:job.id})));
       `
         )
-      else if (call === 2) text = execute(frame, "console.log('child continues after high usage')")
+      else if (call === 2)
+        text = execute(
+          frame,
+          "import {load} from 'velaros:skills'; console.log((await load({name:'@velaros-ai/skill-office'})).skill.name); console.log('child continues after high usage')"
+        )
       else text = done(frame, call === 3 ? 'Child finished.' : 'Parent finished.')
       yield { type: 'text', text }
       yield { type: 'usage', inputTokens: call === 2 ? 5_000_000 : 10, outputTokens: 5 }
@@ -752,6 +756,8 @@ test(
       'velaros:browser',
       'velaros:devtools',
       'velaros:cdp',
+      'velaros:skills',
+      'velaros:office-documents',
     ])
       assert(worker.modules.includes(module), module)
     assert(!worker.modules.includes('velaros:computer'))
@@ -1896,6 +1902,59 @@ test('a browser session drives its page through velaros:browser and sees the pag
   )
 })
 
+test('browser workspace merges its internal Skill with an explicit selection once', async (t) => {
+  for (const explicitlySelected of [false, true]) {
+    await t.test(`explicit selection: ${explicitlySelected}`, async (t) => {
+      const f = await fixture(
+        t,
+        async function* (input, _signal, call) {
+          yield {
+            type: 'text',
+            text:
+              call === 1
+                ? execute(
+                    input,
+                    `import assert from 'node:assert/strict';
+                    import {readFile} from 'node:fs/promises';
+                    import {join} from 'node:path';
+                    import {load} from 'velaros:skills';
+                    const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
+                    const name=${JSON.stringify(BuiltinSkillNames.browser)};
+                    assert.equal(catalog.skills.filter(skill=>skill.name===name).length,1);
+                    assert.ok((await load({name})).instructions);
+                    console.log('BROWSER-DEFAULT-ONCE');`
+                  )
+                : done(input),
+          }
+          yield { type: 'finish', reason: 'stop' }
+        },
+        {
+          browser: () => ({
+            mode: 'embedded',
+            port: () => assert.fail('Loading a Skill must not launch a browser'),
+            environment: () => ({}),
+          }),
+        }
+      )
+      const skills = explicitlySelected
+        ? skillComposition.select(await f.options.skills.list(), [], [BuiltinSkillNames.browser])
+        : []
+      const run = f.runtime.resolve('session').submit(
+        {},
+        {
+          ...request(f.workspace, '核对浏览器工作区的 Skill'),
+          space: 'browser',
+          skills,
+        }
+      )
+      await run.accepted
+      await run.completed
+      assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+      assert.match(JSON.stringify(f.frames[1]), /BROWSER-DEFAULT-ONCE/u)
+    })
+  }
+})
+
 test('browser Skill operates browser, devtools and CDP in every workspace', async (t) => {
   for (const space of ['system', 'project', 'browser']) {
     await t.test(space, async (t) => {
@@ -1943,9 +2002,11 @@ test('browser Skill operates browser, devtools and CDP in every workspace', asyn
                 ? execute(
                     input,
                     `import assert from 'node:assert/strict';
+                    import {load} from 'velaros:skills';
                     import {open,state} from 'velaros:browser';
                     import {zoom} from 'velaros:devtools';
                     import {send} from 'velaros:cdp';
+                    await load({name:${JSON.stringify(BuiltinSkillNames.browser)}});
                     await open({url:${JSON.stringify(url)}});
                     assert.equal((await state()).page.url,${JSON.stringify(url)});
                     assert.equal((await zoom({action:'set',zoomFactor:1.25})).zoomFactor,1.25);
@@ -1965,16 +2026,12 @@ test('browser Skill operates browser, devtools and CDP in every workspace', asyn
           }),
         }
       )
-      const selected =
-        space === 'project'
-          ? skillComposition.select(await f.options.skills.list(), [], [BuiltinSkillNames.browser])
-          : []
       const run = f.runtime.resolve('session').submit(
         {},
         {
           ...request(space === 'system' ? undefined : f.workspace, '打开网页并调试'),
           space,
-          skills: selected,
+          skills: [],
         }
       )
       await run.accepted
@@ -3357,7 +3414,7 @@ test(
 )
 
 test(
-  'Desktop conversations load selected Skills through velaros:skills and isolate per-conversation grants',
+  'Desktop conversations load installed Skills on demand and retain explicit capability grants',
   { timeout: 30000 },
   async (t) => {
     const directory = await realpath(await mkdtemp(join(tmpdir(), 'desktop-skill-conversation-')))
@@ -3415,16 +3472,33 @@ test(
     const f = await fixture(
       t,
       async function* (input, _signal, call) {
+        if (call === 5) {
+          yield {
+            type: 'text',
+            text: execute(
+              input,
+              `
+              import assert from 'node:assert/strict';
+              import {list,load} from 'velaros:skills';
+              let imported=false;
+              try { await import('conversation-proof'); imported=true } catch {}
+              assert.equal(imported,false,'Unselected dependencies must stay unloaded');
+              assert.equal((await list()).find(skill=>skill.name==='conversation-proof').available,true);
+              const [first,second]=await Promise.all([load({name:'conversation-proof'}),load({name:'conversation-proof'})]);
+              assert.equal(first.instructions,${JSON.stringify(instructions)});
+              assert.deepEqual(first,second);
+              console.log('ON-DEMAND-SKILL-LOADED');
+            `
+            ),
+          }
+          yield { type: 'finish', reason: 'stop' }
+          return
+        }
         const code = `
       import {readFile,writeFile} from 'node:fs/promises'; import {join} from 'node:path';
 
       const catalog=JSON.parse(await readFile(join(process.env.VELAROS_HOST_DIR,'index.json'),'utf8'));
       const management=await import('velaros:skills');
-      if(!catalog.skills.some(item=>item.name==='conversation-proof')) {
-        let imported=false;try {await import('conversation-proof');imported=true}catch {}
-        let loaded=false;try {await management.load({name:'conversation-proof'});loaded=true}catch(error){if(error.code!=='UNAVAILABLE')throw error}
-        await writeFile('skill-proof.json',JSON.stringify({imported,loaded,selected:catalog.skills.filter(item=>item.name==='conversation-proof')}));
-      } else {
       const {value}=await import('conversation-proof');
       const loaded=await management.load({name:'conversation-proof'});
       const document=loaded.instructions;
@@ -3435,11 +3509,13 @@ test(
       try {identity=await (await import('skill:conversation-proof')).identity()}
       catch(error) {if(error.code!=='PERMISSION')throw error;denied=true}
       await writeFile('skill-proof.json',JSON.stringify({value,document,available,identity,denied,grants:skill.capabilities}));
-      }
     `
         yield {
           type: 'text',
-          text: call % 2 ? execute(input, code) : done(input, 'Skill verified'),
+          text:
+            call === 1 || call === 3 || call === 6
+              ? execute(input, code)
+              : done(input, 'Skill verified'),
         }
         yield { type: 'finish', reason: 'stop' }
       },
@@ -3499,11 +3575,13 @@ test(
       .submit({}, { ...request(f.workspace, '未选择 Skill 的会话'), sessionId: 'plain-session' })
     await plain.accepted
     await plain.completed
-    assert.deepEqual(JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8')), {
-      imported: false,
-      loaded: false,
-      selected: [],
-    })
+    const onDemand = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
+    assert.equal(onDemand.value, 42)
+    assert.equal(onDemand.document, instructions)
+    assert.equal(onDemand.available, true)
+    assert.equal(onDemand.denied, false)
+    assert.equal(onDemand.identity.cwd, f.workspace)
+    assert.equal(f.frames.length, 7)
     assert.equal(f.events.at(-1).payload.kind, 'done')
     await f.runtime.close()
     assert.deepEqual(await readdir(join(store, 'leases')), [])

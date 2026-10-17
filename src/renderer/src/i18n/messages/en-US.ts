@@ -788,7 +788,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     tabModel: 'AI Model',
     tabSkills: 'Skills',
     skillsDescription:
-      'Manage installed skills. Select skills for each conversation from the composer + menu.',
+      'Manage installed skills. The model loads them as needed; use the composer + menu to request specific skills.',
     skillsLoading: 'Loading skills…',
     skillsEmpty: 'No skills installed',
     skillInstall: 'Install from folder',

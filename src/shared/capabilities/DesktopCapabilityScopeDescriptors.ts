@@ -28,7 +28,7 @@ export interface SpaceDescriptor {
 const descriptors: readonly SpaceDescriptor[] = [
   {
     id: Scope.System,
-    defaultSkills: [BuiltinSkillNames.browser],
+    defaultSkills: [],
     text: {
       labelKey: 'workspace.systemRoot',
       hintKey: 'workspace.systemRootHint',

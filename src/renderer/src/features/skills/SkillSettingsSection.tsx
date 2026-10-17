@@ -18,7 +18,7 @@ import { useI18n } from '@/i18n/core/I18nContext'
 
 import { useSkillSettings } from './useSkillSettings'
 
-/** 管理本机 Skill 库；实际加载由各会话的聊天框选择。 */
+/** 管理本机 Skill 库；模型按需加载，聊天框可显式预选。 */
 export function SkillSettingsSection(): ReactElement {
   const { t } = useI18n()
   const model = useSkillSettings()

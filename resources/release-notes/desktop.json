@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.8",
+      "releasedAt": "2026-10-17",
+      "title": {
+        "zh": "Skill 加载行为修复",
+        "en": "Skill loading fixes"
+      },
+      "fixed": {
+        "zh": [
+          "模型可按任务需要加载已安装的 Skill，无须先在聊天框勾选。",
+          "日常任务不再默认加载浏览器 Skill。",
+          "浏览器工作区在内部加载浏览器 Skill，不再自动显示在聊天框的已选项中。",
+          "手动选择与工作区默认 Skill 合并去重，重复选择只加载一份。"
+        ],
+        "en": [
+          "Let the model load installed Skills as needed without requiring selection in the composer.",
+          "Stop loading the browser Skill by default in daily tasks.",
+          "Load the browser Skill internally in browser workspaces without adding it to the composer's selected items.",
+          "Deduplicate manually selected and workspace-default Skills so each is loaded once."
+        ]
+      }
+    },
+    {
       "version": "0.2.7",
       "releasedAt": "2026-10-17",
       "title": {

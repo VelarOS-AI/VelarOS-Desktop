@@ -49,13 +49,13 @@ Platform 与 UI 默认消费固定本机依赖快照与 UI 发布版本：`@vela
 
 Node 的每轮输入显示当前任务、有效材料、失败和后台工作；空观察区、空笔记以及内部统计由宿主保存。宿主目录里的同名 `.d.ts` 与 `.mjs` 分别提供正式类型合同和普通 ES 模块客户端，文件名由模块身份确定。
 
-Skill 是有限模块能力与使用说明的选择单元：可提供 `SKILL.md`、标准 npm 包和声明的宿主模块。独立 Skill 在设置页从本地目录导入、查看、升级与删除；插件内部 Skill 随完整插件安装并自动注册。聊天框「+」选择当前会话授权的 Skill；Platform 的 `skills` 服务负责验证、原子发布和固定环境。会话合并工作区默认 Skill 与本次发送的显式选择后取得环境租约，执行目录的 `index.json` 分别列出 `packages`、`skills` 与当前授权的 `capabilities`；Skill 正文只在需要时读取，标准 npm 包直接 import。标准包也列出实际版本、原包目录、package.json 和 README 入口，随包类型声明与实现可供按需核对 API。
+Skill 可提供 `SKILL.md`、标准 npm 包和声明的宿主模块。独立 Skill 在设置页管理；插件内部 Skill 随完整插件安装并自动注册。模型可按需发现、加载全部已安装 Skill，聊天框「+」只指定预加载项。Platform 的 `createSkillSession` 合并工作区默认项与显式选择，按需装配后续依赖；每次 Node 执行使用启动时的固定快照。执行目录的 `index.json` 列出当前 `packages`、可发现的 `skills` 与宿主 `capabilities`；说明正文只在需要时读取，新加载的标准 npm 包在下一次程序中直接 import。标准包也列出实际版本、原包目录、package.json 和 README 入口。
 
-Skill 能力由自包含 TypeScript 声明生成合同，入口代码在受控 Node 子进程运行，每次调用经过 Kernel 并重新检查当前安装代次与授权。主聊天每轮按名称、安装代次和能力授权取得固定环境，项目工作区默认 Skill 集为空；日常任务默认加载 browser，按需连接外部浏览器；项目事务与代码查询由宿主按项目根提供，浏览器工作区默认加载内置 browser；升级后重新选择新版本，卸载或升级立即阻止旧代次后续能力调用。本轮执行及其后台任务结束后释放租约并回收旧版本；安装脚本默认关闭，可在安装时显式开启。
+Skill 能力由自包含 TypeScript 声明生成合同，入口代码在受控 Node 子进程运行，每次调用经过 Kernel 并重新检查当前安装代次与授权。主聊天每轮按名称、安装代次和能力授权取得固定环境，项目与日常工作区默认 Skill 集为空；项目事务与代码查询由宿主按项目根提供，浏览器工作区在内部默认加载内置 browser，不写入聊天框的显式选择；默认与手动选择按名称合并，同一个 Skill 只保留一份。升级后重新选择新版本，卸载或升级立即阻止旧代次后续能力调用。本轮执行及其后台任务结束后释放租约并回收旧版本；安装脚本默认关闭，可在安装时显式开启。
 
-browser Skill 可在日常、项目和浏览器工作区使用。日常会话默认启用，项目会话在聊天框「+」选择后，由宿主为该会话提供外部浏览器标签页：优先连接可用的 Chrome，已有 Chrome 需要允许远程调试并接受连接；不可连接时按独立配置启动浏览器，不承诺复用用户登录态。浏览器工作区默认选择 browser，操作界面内的当前页面。浏览器、开发者工具和 CDP 共用当前会话的页面绑定，工作区身份与项目根保持各自的用途。
+browser Skill 可在日常、项目和浏览器工作区使用。日常与项目会话加载后，由宿主为该会话提供外部浏览器标签页：优先连接可用的 Chrome，已有 Chrome 需要允许远程调试并接受连接；不可连接时按独立配置启动浏览器，不承诺复用用户登录态。浏览器工作区内部默认加载 browser，操作界面内的当前页面。浏览器、开发者工具和 CDP 共用当前会话的页面绑定，工作区身份与项目根保持各自的用途。
 
-模型通过 `velaros:skills` 按需查询开发规范和示例、校验包、管理安装库、加载本轮所选说明。Agent 写操作接入宿主确认，校验和安装来源由用户确认。Desktop 为 npm 安装器启用 `install-links`，将 `file:` 依赖复制到安装环境，避免暂存目录发布为固定代次后链接失效。
+模型通过 `velaros:skills` 按需查询规范、校验包、管理安装库、加载已安装说明，无须用户先勾选。安装、卸载等写操作仍接入宿主确认；新安装或升级的代次在下一轮进入发现目录。Desktop 为 npm 安装器启用 `install-links`，将 `file:` 依赖复制到安装环境，避免暂存目录发布为固定代次后链接失效。
 
 Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认预装 Execa、@vscode/ripgrep、globby、diff 与 yaml，直接使用标准 import。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
 
@@ -109,7 +109,7 @@ Desktop 通过 Platform 的公开配置取消本地模型用量额度：主任�
 
 ## 工作区与 Skill 组合
 
-工作区由宿主绑定资源。项目工作区直接获得项目事务和代码查询；browser、jsts、Office 与 Computer Use 随产品提供，出现在 Skill 目录；设置页显示名称、版本与简介，并在标题右侧标记“官方”，聊天框「+」展示工作区默认项和会话附加项。JS/TS 项目在「+」选择 jsts，获得固定版本的 ts-morph、prettier、jsonc-parser、@ast-grep/napi 和 @playwright/test。
+工作区由宿主绑定资源。项目工作区直接获得项目事务和代码查询；browser、jsts、Office 与 Computer Use 随产品提供，出现在 Skill 目录；设置页显示名称、版本与简介，并在标题右侧标记“官方”。聊天框「+」只展示用户显式选择的预加载项，工作区默认项在内部装配。JS/TS 项目可由模型按需加载 jsts，也可在「+」预选，获得固定版本的 ts-morph、prettier、jsonc-parser、@ast-grep/napi 和 @playwright/test。
 
 统一 Skill 租约同时决定 npm 依赖与所声明的宿主能力，普通 Node 包保留原始 API。项目只读语言查询按语言 Skill 贡献装配。通用图片能力由宿主直接提供；项目空间使用项目路径约束，系统与浏览器空间使用会话本机端口。宿主按当前项目根或浏览器会话绑定能力，缺失资源时明确失败。每轮冻结版本与授权，后台进程结束前租约保护依赖。内置 Skill 由产品更新管理，用户安装包按原有导入、升级、删除流程管理。
 
@@ -124,7 +124,7 @@ Desktop 通过 Platform 的公开配置取消本地模型用量额度：主任�
 
 ## 插件与内置能力
 
-Computer Use 和 Office 随 Desktop 提供，在聊天的 Skill 选择器里按需选择。选中只授权相应模块并提供用途索引；完整说明由模型调用 `velaros:skills.load` 查询，多个相关 Skill 可在程序中用 `Promise.all` 一起读取。Office 使用 `velaros:office-documents`，提供 Word、PowerPoint、Excel 的创建与预览以及 PDF 读取和编辑。
+Computer Use 和 Office 随 Desktop 提供，模型按任务需要加载，也可在聊天的 Skill 选择器里指定使用。完整说明通过 `velaros:skills.load` 查询，多个相关 Skill 可在程序中用 `Promise.all` 一起读取，并发重复加载合并为一份。Office 使用 `velaros:office-documents`，提供 Word、PowerPoint、Excel 的创建与预览以及 PDF 读取和编辑。
 
 MarkItDown 插件以 `plugin.json`、`skills/`、`resources/` 为同一完整安装包。市场安装核对目标版本、平台、长度、SHA-256、归档路径与清单，完成内部 Skill 和资源验证后原子发布索引。安装完成即可在聊天里选择它的 Skill，授权 `velaros:markitdown`。停用或卸载立即移出 Skill 目录，旧会话在后续调用时重新核对授权。再次启用使用新的 activation，旧授权不会复活。
 
