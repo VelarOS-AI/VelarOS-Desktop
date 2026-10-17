@@ -9,6 +9,10 @@
         "zh": "Skill 加载行为修复",
         "en": "Skill loading fixes"
       },
+      "added": {
+        "zh": [],
+        "en": []
+      },
       "fixed": {
         "zh": [
           "模型可按任务需要加载已安装的 Skill，无须先在聊天框勾选。",
