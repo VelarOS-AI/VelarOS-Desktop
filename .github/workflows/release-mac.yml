@@ -1,0 +1,166 @@
+name: Release macOS Desktop
+run-name: macOS Desktop · ${{ inputs.channel }} · ${{ inputs.check_only && 'check' || inputs.dry_run && 'build only' || 'publish' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel
+        type: choice
+        options: [stable, canary]
+        default: stable
+      dry_run:
+        description: Build and notarize without publishing
+        type: boolean
+        default: false
+      check_only:
+        description: Check credentials and source without building or publishing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-mac-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-15
+    environment: release-candidates
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: 'true'
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read pinned tool versions
+        id: versions
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+          const bun = manifest.packageManager?.match(/^bun@(\d+\.\d+\.\d+)$/)?.[1];
+          const node = manifest.optionalDependencies?.['node-bin-darwin-arm64'];
+          if (!bun || !/^\d+\.\d+\.\d+$/.test(node)) throw new Error('Missing pinned Bun / Node version');
+          appendFileSync(process.env.GITHUB_OUTPUT, `bun=${bun}\nnode=${node}\n`);
+          NODE
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ steps.versions.outputs.bun }}
+      - name: Restore verified Platform snapshot
+        env:
+          GH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || { echo 'Missing ONCE_BUILD_TOKEN (Platform and UI read access)'; exit 1; }
+          node scripts/publishing/platformSnapshot.mjs
+      - name: Install frozen dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
+        run: bun install --frozen-lockfile
+      - name: Prepare and validate Apple signing
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          MAC_PROVISIONING_PROFILE_BASE64: ${{ secrets.MAC_PROVISIONING_PROFILE_BASE64 }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in CSC_LINK MAC_PROVISIONING_PROFILE_BASE64 APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            test -n "${!name}" || { echo "Missing release-candidates secret: $name"; exit 1; }
+          done
+          test "$(uname -m)" = arm64
+          test "$APPLE_TEAM_ID" = BQLV66VD9C
+          umask 077
+          certificate="$RUNNER_TEMP/velaros-signing.p12"
+          keychain="$RUNNER_TEMP/velaros-signing.keychain-db"
+          password="$(openssl rand -hex 32)"
+          echo "::add-mask::$password"
+          printf '%s' "$CSC_LINK" | base64 --decode > "$certificate"
+          printf '%s' "$MAC_PROVISIONING_PROFILE_BASE64" | base64 --decode > resources/packaging/VelarOS_Developer_ID.provisionprofile
+          node --input-type=module <<'NODE'
+          import { execFileSync } from 'node:child_process';
+          import { assertMacWebAuthnProvisioningProfile } from './scripts/build/releaseSecurity.mjs';
+          assertMacWebAuthnProvisioningProfile(execFileSync('security', ['cms', '-D', '-i', 'resources/packaging/VelarOS_Developer_ID.provisionprofile'], { encoding: 'utf8' }));
+          NODE
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$certificate" -P "$CSC_KEY_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          security find-identity -v -p codesigning "$keychain" | grep -F 'Developer ID Application: zhenglian zhang (BQLV66VD9C)'
+          xcrun notarytool store-credentials velaros-notary --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" --keychain "$keychain"
+          echo "CSC_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "APPLE_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo 'APPLE_KEYCHAIN_PROFILE=velaros-notary' >> "$GITHUB_ENV"
+          rm -f "$certificate"
+      - name: Build, notarize and publish candidates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+          VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+          VELAROS_RELEASE_ATTESTATION_KEY_ID: ${{ vars.VELAROS_RELEASE_ATTESTATION_KEY_ID }}
+          VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS: ${{ vars.VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS }}
+          VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: ${{ secrets.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+          RELEASE_DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE_CHECK_ONLY: ${{ inputs.check_only }}
+        run: |
+          for name in VELAROS_RELEASE_REPOSITORY VELAROS_RELEASE_REPO_TOKEN VELAROS_RELEASE_ATTESTATION_KEY_ID VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY; do
+            test -n "${!name}" || { echo "Missing release-candidates configuration: $name"; exit 1; }
+          done
+          args=(--channel "$RELEASE_CHANNEL")
+          if [ "$RELEASE_CHECK_ONLY" = true ]; then
+            args+=(--check-only)
+          elif [ "$RELEASE_DRY_RUN" = true ]; then
+            args+=(--dry-run)
+          fi
+          bun run release "${args[@]}"
+      - name: Retain installers and release receipts
+        if: ${{ always() && !inputs.check_only }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-desktop-${{ github.sha }}-${{ inputs.channel }}-${{ github.run_attempt }}
+          path: |
+            artifacts/desktop/*.dmg
+            artifacts/desktop/*.dmg.blockmap
+            artifacts/desktop/*.zip
+            artifacts/desktop/*.zip.blockmap
+            artifacts/desktop/latest-mac.yml
+            artifacts/release-metadata/*.json
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 14
+      - name: Remove signing material
+        if: ${{ always() }}
+        run: |
+          keychain="$RUNNER_TEMP/velaros-signing.keychain-db"
+          if [ -f "$keychain" ]; then security delete-keychain "$keychain"; fi
+          rm -f "$RUNNER_TEMP/velaros-signing.p12" resources/packaging/VelarOS_Developer_ID.provisionprofile
+      - name: Release summary
+        if: ${{ always() }}
+        env:
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+          RELEASE_STATUS: ${{ job.status }}
+          RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+        run: |
+          {
+            echo "Result: $RELEASE_STATUS"
+            echo "Source: $GITHUB_REPOSITORY@$GITHUB_SHA"
+            echo "Channel: $RELEASE_CHANNEL; platform: darwin-arm64"
+            echo "Candidates: https://github.com/$RELEASE_REPOSITORY/releases"
+            echo 'Cloud current is promoted separately.'
+          } >> "$GITHUB_STEP_SUMMARY"

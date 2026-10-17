@@ -1,4 +1,4 @@
-// 用途：验证 macOS 本地发布入口、Keychain attestation 装载和 GitHub Actions 禁用边界。
+// 用途：验证 macOS 发布入口、Keychain attestation 装载和 Actions 固定提交边界。
 import assert from 'node:assert/strict'
 import { generateKeyPairSync } from 'node:crypto'
 import { test } from 'node:test'
@@ -8,6 +8,7 @@ import {
   parseArguments,
   preflight,
   run,
+  verifyReleaseSource,
 } from '../../../scripts/publishing/releaseLocalMacCandidates.mjs'
 import {
   assertMacPackagingHost,
@@ -25,6 +26,49 @@ function testSigningMaterial() {
     publicKey: publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
   }
 }
+
+test('Actions accepts a detached checkout of the dispatched commit without fetching branch tips', async () => {
+  const calls = []
+  const environment = {
+    GITHUB_ACTIONS: 'true',
+    GITHUB_EVENT_NAME: 'workflow_dispatch',
+    GITHUB_REPOSITORY: 'VelarOS-AI/VelarOS-Desktop',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_SHA: 'b'.repeat(40),
+  }
+  const execute = async (command, args) => {
+    calls.push([command, ...args])
+    return environment.GITHUB_SHA
+  }
+  assert.deepEqual(await verifyReleaseSource({ execute, environment }), {
+    branch: 'refs/heads/main',
+    localHead: environment.GITHUB_SHA,
+  })
+  assert.deepEqual(calls, [['git', 'rev-parse', 'HEAD']])
+  for (const overrides of [
+    { GITHUB_EVENT_NAME: 'push' },
+    { GITHUB_EVENT_NAME: 'pull_request' },
+    { GITHUB_SHA: 'c'.repeat(40) },
+    { GITHUB_SHA: '' },
+    { GITHUB_REF: 'refs/pull/1/merge' },
+    { GITHUB_REPOSITORY: '' },
+  ]) {
+    await assert.rejects(
+      verifyReleaseSource({ execute, environment: { ...environment, ...overrides } }),
+      /固定 source commit/u
+    )
+  }
+})
+
+test('local releases still reject commits that have not reached upstream', async () => {
+  await assert.rejects(
+    verifyReleaseSource({
+      environment: {},
+      execute: async (_command, args) => (args.includes('HEAD') ? 'a'.repeat(40) : 'b'.repeat(40)),
+    }),
+    /先 push/u
+  )
+})
 
 test('parses local mac release options without changing versions', () => {
   assert.deepEqual(parseArguments(['--channel', 'canary', '--dry-run']), {
@@ -118,7 +162,7 @@ test('preflight uses only local credentials and the static Release API target', 
   )
 })
 
-test('stages only darwin-arm64 software and finalizes its catalog locally', async () => {
+test('stages darwin-arm64 software locally and rejects other hosts before staging', async () => {
   const calls = []
   const context = {
     localHead: 'b'.repeat(40),
@@ -142,7 +186,7 @@ test('stages only darwin-arm64 software and finalizes its catalog locally', asyn
     calls.push({ type: 'command', command, args, options })
   }
 
-  const result = await run(
+  const running = run(
     { channel: 'stable', dryRun: false, checkOnly: false, replaceExisting: false },
     {
       runPreflight: async () => context,
@@ -150,6 +194,13 @@ test('stages only darwin-arm64 software and finalizes its catalog locally', asyn
       runCommand,
     }
   )
+
+  if (process.platform !== 'darwin' || process.arch !== 'arm64') {
+    await assert.rejects(running, /darwin-arm64/u)
+    assert.deepEqual(calls, [])
+    return
+  }
+  const result = await running
 
   assert.equal(result.stage.softwareBuilt, true)
   assert.equal(calls[0].options.dryRun, false)

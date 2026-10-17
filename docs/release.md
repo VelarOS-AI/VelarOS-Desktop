@@ -1,6 +1,6 @@
 # 打包与发布
 
-安装包由 electron-builder 在目标系统原生构建；发布候选由受控发布机本机签名、上传并汇总到 VelarOS-AI/VelarOS-Releases，Cloud 再切换 current。
+安装包由 electron-builder 在目标系统原生构建；macOS 可从 Windows 手动触发 GitHub Actions，也可在受控 Mac 本机发布。候选签名、上传并汇总到 VelarOS-AI/VelarOS-Releases，Cloud 再切换 current。
 
 ## 打包
 
@@ -166,20 +166,52 @@ Desktop 的原生包只允许在对应平台的受控发布机上构建、签名
 - 每台发布机在上传自己的 immutable staged 回执后，使用同一 source commit 和同一 catalog
   attestation 身份在本地重新汇总当前已经就绪的平台。
 
-仓库里没有 GitHub Actions 工作流；构建、检查、上传和 catalog 汇总统一从受控本机执行。
+macOS 另提供手动工作流 [Release macOS Desktop](../.github/workflows/release-mac.yml)，在 GitHub 的 `macos-15` Apple Silicon runner 上调用同一个发布入口。push 和 PR 不自动触发发布；本机入口也不会代为触发 Actions。
 
-公开候选仍托管在 VelarOS-AI/VelarOS-Releases。GitHub 只承担静态 Release API 与下载，
-不承担任何构建任务。Cloud 的 production current 切换是候选上传后的独立串行步骤。
+公开候选托管在 VelarOS-AI/VelarOS-Releases。Cloud 的 production current 切换是候选上传后的独立串行步骤。
+
+### 从 Windows 触发 macOS 发布
+
+先把待发布版本的代码、锁文件和中英文更新说明提交并推送。打开 [Actions → Release macOS Desktop](https://github.com/VelarOS-AI/VelarOS-Desktop/actions/workflows/release-mac.yml)，点击 **Run workflow**，选择分支和 `stable` / `canary`，默认执行完整打包发布。也可以在 Windows PowerShell 中运行：
+
+```powershell
+gh workflow run release-mac.yml --repo VelarOS-AI/VelarOS-Desktop --ref main -f channel=stable
+gh run list --repo VelarOS-AI/VelarOS-Desktop --workflow release-mac.yml --limit 5
+# 把输出中的运行 ID 填到下面，等待结果
+gh run watch <运行ID> --repo VelarOS-AI/VelarOS-Desktop --exit-status
+```
+
+- `check_only=true`：检查固定提交、依赖快照、签名证书、provisioning profile、公证凭据及 catalog 配置，不构建或上传。
+- `dry_run=true`：完整构建、签名、公证和验证，保留 Actions 安装包 artifact，不上传 Release。两个开关同时选择时以 `check_only` 为准。
+- 两个开关都关闭：上传 DMG、ZIP、blockmap、更新元数据和 immutable staged 回执，汇总签名 catalog。不会修改 Cloud current。
+- 只发布触发事件固定的 source commit；运行过程中分支前进不改变构建来源。各次 Mac 发布串行，运行中的发布不会被新触发取消。
+- 重跑同一运行会复用同 commit 已上传的 staged 资产；签名产物及发布元数据另保留为 Actions artifact 14 天。若上传 staged 前失败，先下载保留的产物检查，再决定是否重新构建；不要反复公证相同字节。
+- Actions 读取 `package.json` 中固定的 Bun 和 Node 版本。依赖先恢复 Platform 校验快照，再 `bun install --frozen-lockfile`；`package:mac` 的发布门禁与本机一致。
+
+工作流使用 `release-candidates` environment，配置如下。凭据仅在所需步骤注入，签名钥匙串使用 runner 临时目录，结束或失败时清理。
+
+| 位置 | 名称 | 用途 |
+| --- | --- | --- |
+| Repository secret | `ONCE_BUILD_TOKEN` | 读取私有 Platform Release 和 UI GitHub Packages |
+| Environment secrets | `CSC_LINK`、`CSC_KEY_PASSWORD` | Developer ID Application P12 的 base64 和导出密码 |
+| Environment secret | `MAC_PROVISIONING_PROFILE_BASE64` | Apple Developer ID provisioning profile 的 base64 |
+| Environment secrets | `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID` | 公证，Team 必须为 `BQLV66VD9C` |
+| Environment secret | `VELAROS_RELEASE_REPO_TOKEN` | 写入公开候选仓库 |
+| Environment secret | `VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY` | 现有 Ed25519 catalog 签名私钥 |
+| Environment variables | `VELAROS_RELEASE_REPOSITORY` | `VelarOS-AI/VelarOS-Releases` |
+| Environment variables | `VELAROS_RELEASE_ATTESTATION_KEY_ID`、`VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS` | 与本机发布一致的签名身份及受信公钥 |
+
+证书/profile 到期时更新 environment secrets，再运行 `check_only=true`。profile 仍须满足 App ID、WebAuthn group 和至少 30 天有效期；缺少配置时直接报出对应变量名，不降级为未签名包。私有仓库的 runner 使用组织 Actions 额度，额度不足须在 GitHub 账单配置中处理，不能通过修改仓库可见性绕过。
 
 ### 共同前置条件
 
 1. 所有平台必须从同一个已提交、已 push 的 source commit 构建。发布入口会拒绝 dirty tree
-   或与 upstream 不一致的提交。
+   或与 upstream 不一致的提交；Actions 则校验 detached HEAD 等于手动触发事件的 SHA。
 2. 发布机已安装 Bun、Node 和 gh，并且 gh auth token 对
    VelarOS-AI/VelarOS-Releases 有 Release 写权限。
 3. 当前 Desktop 版本在 package.json 中唯一确定；脚本不会自动改版本或覆盖已有不同字节。
 4. resources/release-notes/desktop.json 必须为当前版本提供一份中英文更新说明。
-5. catalog 签名使用同一个 Ed25519 身份。私钥只保存在各受控发布机的凭据存储中，
+5. catalog 签名使用同一个 Ed25519 身份。私钥只保存在各受控发布机的凭据存储或 Actions environment secrets 中，
    不提交、不打印，也不通过命令行参数传递。
 6. 目标仓库必须保持 Public；发布器在任何写操作前都会再次验证。
 7. Platform 使用 `resources/runtime-snapshot.json` 固定的本机快照，先运行 `node scripts/publishing/platformSnapshot.mjs` 恢复归档，再冻结安装。发布门验证归档 SHA-256、SHA-512、包名、版本与锁文件；UI 使用固定发布版本。装好后确认应用包里带着 ScriptAct 隔离执行器的资源（`scripts/build/mainExternalEsmPlatformPackages.json`
@@ -199,8 +231,7 @@ Desktop 的原生包只允许在对应平台的受控发布机上构建、签名
   - com.velaros.release.attestation.private-key
   - com.velaros.release.attestation.public-key
 
-入口只从 Keychain 读取 catalog 密钥，并只把值注入本地 publisher 子进程。它不会读取
-GitHub Actions variable 或 secret。Release API token 默认来自 gh auth token。
+入口优先使用显式注入的 catalog 签名环境变量，否则从 Keychain 读取，并把值注入 publisher 子进程。它不会调用 Actions API 读取 variable 或 secret。Release API token 优先使用 `VELAROS_RELEASE_REPO_TOKEN`，否则来自 gh auth token。
 若发布机需要指定非默认 Keychain 搜索路径，可仅在本次命令设置
 VELAROS_RELEASE_KEYCHAIN_PATH；脚本不会固化用户目录。
 

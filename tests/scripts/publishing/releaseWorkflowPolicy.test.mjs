@@ -1,18 +1,48 @@
-// 用途：锁定 Desktop 本机原生发布、GitHub Actions 禁用和安装包配置边界。
+// 用途：锁定 Desktop 原生发布、手动 macOS Actions 和安装包配置边界。
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readdir,readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+
+import { parse } from 'yaml'
 
 import { getFullRootScriptCommand } from '../../../scripts/package-scripts/full-root-scripts.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
-test('the repository carries no GitHub Actions workflows', () => {
-  // 发布、检查都在本机跑；一个工作流文件都没有，推送就不会触发任何 Actions。
-  assert.equal(existsSync(resolve(repoRoot, '.github/workflows')), false)
+test('macOS Actions publishes only explicitly dispatched immutable native builds', async () => {
+  const workflowDirectory = resolve(repoRoot, '.github/workflows')
+  assert.deepEqual(await readdir(workflowDirectory), ['release-mac.yml'])
+  const workflow = parse(await readFile(resolve(workflowDirectory, 'release-mac.yml'), 'utf8'))
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch'])
+  assert.deepEqual(workflow.on.workflow_dispatch.inputs.channel.options, ['stable', 'canary'])
+  assert.equal(workflow.concurrency['cancel-in-progress'], false)
+  assert.deepEqual(workflow.permissions, { contents: 'read' })
+  const job = workflow.jobs.release
+  assert.equal(job['runs-on'], 'macos-15')
+  assert.equal(job.environment, 'release-candidates')
+  for (const step of job.steps.filter((step) => step.uses)) {
+    assert.match(step.uses, /@[a-f0-9]{40}$/u, 'actions must be pinned to reviewed commits')
+  }
+  const checkout = job.steps.find((step) => step.uses?.startsWith('actions/checkout@'))
+  assert.equal(checkout.with.ref, '${{ github.sha }}')
+  assert.equal(checkout.with['persist-credentials'], false)
+  const publishing = job.steps.find((step) => step.run?.includes('bun run release'))
+  assert.match(publishing.run, /--check-only/u)
+  assert.match(publishing.run, /--dry-run/u)
+  assert.doesNotMatch(publishing.run, /--replace-existing/u)
+  assert.equal(
+    publishing.env.VELAROS_RELEASE_REPO_TOKEN,
+    '${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}'
+  )
+  for (const step of job.steps.filter((step) => step.run)) {
+    assert.doesNotMatch(step.run, /\$\{\{/u, 'shell inputs must pass through environment variables')
+  }
+  const cleanup = job.steps.find((step) => step.name === 'Remove signing material')
+  assert.equal(cleanup.if, '${{ always() }}')
+  assert.match(cleanup.run, /security delete-keychain/u)
+  assert.match(cleanup.run, /VelarOS_Developer_ID.provisionprofile/u)
 })
 
 test('the public release entry stages and finalizes macOS entirely on the local host', async () => {
@@ -51,7 +81,10 @@ test('native package commands keep implicit publisher disabled', async () => {
 })
 
 test('Windows release builds an assisted Setup installer with install mode and directory pages', async () => {
-  const builderConfig = await readFile(resolve(repoRoot, 'electron-builder.yml'), 'utf8')
+  const builderConfig = (await readFile(resolve(repoRoot, 'electron-builder.yml'), 'utf8')).replace(
+    /\r\n/gu,
+    '\n'
+  )
 
   assert.match(builderConfig, /^productName: VelarOS Desktop$/mu)
   assert.match(builderConfig, /^win:\n(?: {2}.*\n)*? {4}- target: nsis$/mu)

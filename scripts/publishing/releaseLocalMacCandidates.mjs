@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 用途：在本机完成 macOS Desktop 的构建、公证、staged 上传和带签名 catalog 汇总，绝不触发 GitHub Actions。
+// 用途：在 Apple Silicon 本机或 Actions runner 完成 Desktop 构建、公证与候选发布。
 import { execFile, spawn } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
@@ -78,7 +78,7 @@ function printHelp() {
       '说明：',
       '  当前入口只在 Apple Silicon Mac 上构建并上传 darwin-arm64 资产，不触发 GitHub Actions。',
       '  catalog 签名密钥默认从 macOS Keychain 的 mac-local-release 条目读取。',
-      '  Release API 上传只使用当前 gh auth token；不会读取或触发 Actions。',
+      '  Release API 使用 VELAROS_RELEASE_REPO_TOKEN 或当前 gh auth token。',
       '  --dry-run          本机完整构建和验证 macOS，不上传',
       '  --check-only       只检查 Git、GitHub、Apple 公证 profile 和本机 catalog 签名配置',
       '  --replace-existing 仅用于修复同版本 Desktop 坏包',
@@ -201,17 +201,7 @@ async function preflight({
   if (lockfile.error) throw new Error('bun.lock 无法解析')
   verifyPlatformSnapshotLock(snapshot, lockfile.config)
 
-  const branch = await execute('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], {
-    environment,
-  })
-  await execute('git', ['fetch', '--quiet'], { environment })
-  const [localHead, upstreamHead] = await Promise.all([
-    execute('git', ['rev-parse', 'HEAD'], { environment }),
-    execute('git', ['rev-parse', '@{upstream}'], { environment }),
-  ])
-  if (localHead !== upstreamHead) {
-    throw new Error('当前提交与 upstream 不一致；请先 push，再生成公开候选')
-  }
+  const { branch, localHead } = await verifyReleaseSource({ execute, environment })
 
   await execute('gh', ['auth', 'status'], { environment })
   const sourceRepository = await execute(
@@ -220,6 +210,9 @@ async function preflight({
     { environment }
   )
   if (!repositoryPattern.test(sourceRepository)) throw new Error('无法确定 GitHub 源仓库')
+  if (environment.GITHUB_ACTIONS === 'true' && sourceRepository !== environment.GITHUB_REPOSITORY) {
+    throw new Error('Actions checkout 与触发发布的源仓库不一致')
+  }
 
   let targetRepository = ''
   let releaseToken = ''
@@ -229,16 +222,16 @@ async function preflight({
     if (!repositoryPattern.test(targetRepository)) {
       throw new Error('本机 VELAROS_RELEASE_REPOSITORY 未配置为 owner/repository')
     }
-    const visibility = await execute(
-      'gh',
-      ['repo', 'view', targetRepository, '--json', 'visibility', '--jq', '.visibility'],
-      { environment }
-    )
-    if (visibility !== 'PUBLIC') throw new Error('目标仓库 ' + targetRepository + ' 不是 PUBLIC')
     releaseToken =
       environment.VELAROS_RELEASE_REPO_TOKEN?.trim() ||
       (await execute('gh', ['auth', 'token'], { environment })).trim()
-    if (!releaseToken) throw new Error('本机缺少可写 Release 仓库的凭据')
+    if (!releaseToken) throw new Error('缺少可写 Release 仓库的凭据')
+    const visibility = await execute(
+      'gh',
+      ['repo', 'view', targetRepository, '--json', 'visibility', '--jq', '.visibility'],
+      { environment: { ...environment, GH_TOKEN: releaseToken } }
+    )
+    if (visibility !== 'PUBLIC') throw new Error('目标仓库 ' + targetRepository + ' 不是 PUBLIC')
     catalogSigning = await loadLocalCatalogSigning({ environment, execute })
   }
 
@@ -251,6 +244,31 @@ async function preflight({
     catalogSigning,
     version: packageJson.version,
   }
+}
+
+async function verifyReleaseSource({ execute = command, environment = process.env } = {}) {
+  const localHead = await execute('git', ['rev-parse', 'HEAD'], { environment })
+  if (environment.GITHUB_ACTIONS === 'true') {
+    if (
+      environment.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
+      !repositoryPattern.test(environment.GITHUB_REPOSITORY ?? '') ||
+      !/^refs\/(?:heads|tags)\/.+/u.test(environment.GITHUB_REF ?? '') ||
+      !/^[a-f0-9]{40}$/u.test(environment.GITHUB_SHA ?? '') ||
+      localHead !== environment.GITHUB_SHA
+    ) {
+      throw new Error('Actions 发布必须来自手动触发事件，并 checkout 该事件的固定 source commit')
+    }
+    return { branch: environment.GITHUB_REF, localHead }
+  }
+  const branch = await execute('git', ['symbolic-ref', '--quiet', '--short', 'HEAD'], {
+    environment,
+  })
+  await execute('git', ['fetch', '--quiet'], { environment })
+  const upstreamHead = await execute('git', ['rev-parse', '@{upstream}'], { environment })
+  if (localHead !== upstreamHead) {
+    throw new Error('当前提交与 upstream 不一致；请先 push，再生成公开候选')
+  }
+  return { branch, localHead }
 }
 
 async function finalizeLocalCatalog({ context, channel, replaceExisting, runCommand }) {
@@ -336,4 +354,4 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   }
 }
 
-export { loadLocalCatalogSigning, parseArguments, preflight, run }
+export { loadLocalCatalogSigning, parseArguments, preflight, run, verifyReleaseSource }
