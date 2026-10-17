@@ -1,6 +1,6 @@
 // 用途：锁定 Desktop 原生发布、手动 macOS Actions 和安装包配置边界。
 import assert from 'node:assert/strict'
-import { readdir,readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
