@@ -22,7 +22,8 @@ void describe('file credential storage', () => {
       const second = createFileSecureStorage(keyPath)
       assert.equal(second.decryptString(encrypted), plaintext)
       assert.equal((await readFile(keyPath)).length, 32)
-      assert.equal((await stat(keyPath)).mode & 0o777, 0o600)
+      // Windows 用 ACL 控制访问，不支持 POSIX 的用户/组权限位。
+      if (process.platform !== 'win32') assert.equal((await stat(keyPath)).mode & 0o777, 0o600)
     } finally {
       await rm(root, { recursive: true, force: true })
     }

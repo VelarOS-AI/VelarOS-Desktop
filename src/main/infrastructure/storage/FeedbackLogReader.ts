@@ -1,5 +1,5 @@
 import { constants } from 'node:fs'
-import { open } from 'node:fs/promises'
+import { lstat, open } from 'node:fs/promises'
 
 import { Log } from '@velaros-ai/core'
 import { resolveDatedLogFilePath } from '@velaros-ai/core/logger/node'
@@ -14,13 +14,23 @@ export class FeedbackLogReader {
 
   public async read(): Promise<FeedbackEvidenceTextEntry[]> {
     try {
-      const handle = await open(
-        resolveDatedLogFilePath(this.path),
-        constants.O_RDONLY | constants.O_NOFOLLOW
-      )
+      const path = resolveDatedLogFilePath(this.path)
+      const before = await lstat(path)
+      if (!before.isFile()) return []
+      const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
       try {
         const metadata = await handle.stat()
-        if (!metadata.isFile()) return []
+        // Windows 没有 O_NOFOLLOW；打开前后都检查路径，并把句柄绑定到同一个普通文件。
+        const after = await lstat(path)
+        if (
+          !metadata.isFile() ||
+          !after.isFile() ||
+          before.dev !== metadata.dev ||
+          before.ino !== metadata.ino ||
+          after.dev !== metadata.dev ||
+          after.ino !== metadata.ino
+        )
+          return []
         const length = Math.min(metadata.size, MaximumLogTailBytes)
         const buffer = Buffer.alloc(length)
         const { bytesRead } = await handle.read(

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 
 function readSource(path: string): string {
-  return readFileSync(join(repositoryRoot, path), 'utf8')
+  return readFileSync(join(repositoryRoot, path), 'utf8').replace(/\r\n/gu, '\n')
 }
 
 /** 选择器恰好是 `selector` 的每条规则体（含媒体查询里的同名规则）。 */

@@ -328,7 +328,7 @@ export class WorkspaceCompletionArtifacts implements WorkspaceCompletionArtifact
         const before = []
         for (const path of chain) before.push(await metadata(path, true))
         const hint = {
-          directory: relative(root, directory) || '.',
+          directory: relative(root, directory).split(sep).join('/') || '.',
           files: [] as string[],
           directories: [] as string[],
           truncated: false,
@@ -347,7 +347,7 @@ export class WorkspaceCompletionArtifacts implements WorkspaceCompletionArtifact
             break
           }
           if (!entry.isFile() && !entry.isDirectory()) continue
-          const path = relative(root, resolve(directory, entry.name))
+          const path = relative(root, resolve(directory, entry.name)).split(sep).join('/')
           const identity = entry.isFile() ? `file:${path}` : path
           const added = Buffer.byteLength(JSON.stringify(identity)) + 1
           if (bytes + added > this.locationLimits.bytes) {

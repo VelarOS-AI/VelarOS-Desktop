@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 
 function readSource(path: string): string {
-  return readFileSync(join(repositoryRoot, path), 'utf8')
+  return readFileSync(join(repositoryRoot, path), 'utf8').replace(/\r\n/gu, '\n')
 }
 
 function listStylesheets(directory: string): string[] {
   return readdirSync(join(repositoryRoot, directory), { recursive: true, encoding: 'utf8' })
     .filter((entry) => entry.endsWith('.css'))
-    .map((entry) => join(directory, entry))
+    .map((entry) => join(directory, entry).split(sep).join('/'))
     .sort()
 }
 

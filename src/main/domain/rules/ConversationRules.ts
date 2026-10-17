@@ -245,8 +245,8 @@ export function terminalStatusMessage(
 export function throttledMessage(retryAfterMs: number, locale: AppLocale = 'zh-CN'): string {
   const minutes = Math.max(1, Math.ceil(retryAfterMs / 60_000))
   return locale === 'en-US'
-    ? `The hourly model usage limit is reached; this run continues automatically in about ${minutes} min.`
-    : `已到每小时的模型用量上限，约 ${minutes} 分钟后自动继续。`
+    ? `The task's hourly model usage allowance is exhausted. It will retry in about ${minutes} min.`
+    : `当前任务的每小时模型用量额度已用完，约 ${minutes} 分钟后重试。`
 }
 
 /** 连续几步没有进展、运行暂停等下一条消息时的提示；任务保留，回一句话就换个办法接着做。 */

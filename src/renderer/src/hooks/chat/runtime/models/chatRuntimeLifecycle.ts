@@ -54,10 +54,6 @@ export function isChatSessionBusy(session: Pick<ChatSession, 'isStreaming' | 'ru
   return isChatInteractionBusy(resolveChatSessionInteractionState(session))
 }
 
-export function isAwaitingInputRunStatus(status: ChatRunStatus): boolean {
-  return status === 'awaiting-input'
-}
-
 export function isAwaitingInteractionRunStatus(status: ChatRunStatus): boolean {
   return status === 'awaiting-confirmation' || status === 'awaiting-input'
 }
@@ -102,6 +98,7 @@ export function repairOrphanStreamingClaim(session: ChatSession): ChatSession {
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
       connectionRetryMessage: null,
+      modelWait: undefined,
       lastRunFinishedAt: session.runtime.lastRunFinishedAt ?? Date.now(),
     },
   }

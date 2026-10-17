@@ -9,11 +9,11 @@ import type {
 } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
+import type { ModelDriver } from '@velaros-ai/model'
 import type {
   ActTracePage,
   ActTraceQuery,
   NodeExecutionOutput,
-  VelarosRuntimeOptions,
   VelarosSession,
 } from '@velaros-ai/velaros'
 import type { WidgetView } from '@velaros-ai/velaros/act/agents'
@@ -32,9 +32,9 @@ export interface ConversationMemory {
   scope: MemoryScopeApi
 }
 /** 当前模型驱动。 */
-type ConversationModel = NonNullable<VelarosRuntimeOptions['model']>
+type ConversationModel = ModelDriver
 /** 模型驱动声明的窗口上限。 */
-export type ConversationModelLimits = Extract<ConversationModel, { limits: unknown }>['limits'] & {
+export type ConversationModelLimits = ConversationModel['limits'] & {
   /** 未经服务商确认的试探容量；只用于说明分母的可信度。 */
   readonly contextWindowEstimated?: boolean
 }

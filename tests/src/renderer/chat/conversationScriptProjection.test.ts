@@ -104,7 +104,7 @@ void test('script cards and failures survive a real save and restore round trip'
     source: 'import os from "os"',
     error: '脚本导入了没有授权的模块：os',
   })
-  session = script(session, { id: 'conversation:script:run-1:turn-1:1', status: 'running' })
+  session = script(session, { id: 'conversation:script:run-1:turn-1:1', status: 'succeeded' })
   const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
   assert.deepEqual(
     JSON.parse(JSON.stringify(restored.messages)),
@@ -130,6 +130,28 @@ void test('a rejected turn withdraws its card and an interrupted restore settles
     restored.messages[0]?.blocks.map((block) => block.type === 'script-execution' && block.status),
     ['cancelled', 'cancelled']
   )
+})
+
+void test('reopening terminal history stops orphan card timers while pending interactions remain resumable', () => {
+  const session = script(createSession(), { status: 'running', source: 'await shell.run()' })
+  for (const status of [
+    'idle',
+    'completed',
+    'failed',
+    'aborted',
+    'awaiting-input',
+    'awaiting-confirmation',
+  ] as const) {
+    const stored = JSON.parse(
+      serializeSessionForDisk({ ...session, runtime: { ...session.runtime, status } })
+    )
+    const restored = restoreSessionFromDisk(stored)
+    const block = restored.messages[0]?.blocks[0]
+    assert.equal(
+      block?.type === 'script-execution' && block.status,
+      status.startsWith('awaiting-') ? 'running' : 'cancelled'
+    )
+  }
 })
 
 void test('invalid script notices cannot mutate conversation history', () => {

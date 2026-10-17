@@ -54,6 +54,7 @@ import {
 } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.utils'
 
+import { isAwaitingInteractionRunStatus } from '../../runtime/models/chatRuntimeLifecycle'
 import type {
   ChatFolder,
   ChatMessagePaging,
@@ -383,6 +384,7 @@ function normalizeRestoredRuntime(
     connectionRetryAttempt: null,
     connectionRetryMaxAttempts: null,
     connectionRetryMessage: null,
+    modelWait: undefined,
     awaitingConfirmationId: restoredPendingInteraction.awaitingConfirmationId,
     awaitingConfirmationExecutionId: restoredPendingInteraction.awaitingConfirmationExecutionId,
     awaitingConfirmationMessage: restoredPendingInteraction.awaitingConfirmationMessage,
@@ -537,12 +539,15 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     stored.isStreaming ||
     stored.runtime?.status === 'running' ||
     stored.runtime?.status === 'stopping'
+  // 旧版本可能已结束整轮，却漏掉单张卡的终态；重开后这些卡也不能继续计时。
+  const settleScripts =
+    interrupted || !isAwaitingInteractionRunStatus(stored.runtime?.status ?? 'idle')
   const allMessages = withoutConversationPreviews(
     (stored.messages ?? []).map(replaceRetiredConversationBlocks)
   ).map((message) => {
-    if (!interrupted) return message
+    if (!settleScripts) return message
     const settled = withSettledScripts(message)
-    return settled.guidanceStatus === 'accepted'
+    return interrupted && settled.guidanceStatus === 'accepted'
       ? { ...settled, guidanceStatus: 'paused' as const }
       : settled
   })

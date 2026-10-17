@@ -48,7 +48,7 @@ test('工作区切换重新组合默认 Skill，专项选择携带宿主授权',
   expect(browser.map((item) => item.name)).toEqual([BuiltinSkillNames.browser])
   expect(
     skillComposition.select(installed, [], spaceRegistry.resolve('system')!.defaultSkills)
-  ).toEqual([])
+  ).toEqual(browser)
   expect(jsts.map((item) => item.name)).toEqual([BuiltinSkillNames.jsts])
 })
 

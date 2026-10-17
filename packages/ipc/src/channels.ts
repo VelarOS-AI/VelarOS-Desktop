@@ -83,7 +83,6 @@ export enum IpcChannel {
   /** 调试面板取一个回合的请求与回复原文。 */
 
   // Execution
-  Execution_ProvideInput = 'execution:provide-input',
   Execution_ProvideGuidance = 'execution:provide-guidance',
   Execution_AnswerInteraction = 'execution:answer-interaction',
   Execution_HasPendingInteraction = 'execution:has-pending-interaction',

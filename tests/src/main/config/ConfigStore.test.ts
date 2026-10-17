@@ -40,7 +40,8 @@ void test('configuration uses real files, atomic snapshots and private file perm
   disk.system.auxiliaryModels.thinkingTranslation.model = 'manual-edit'
   writeFileSync(f.filePath, JSON.stringify(disk))
   assert.equal(f.store.store.system.auxiliaryModels.thinkingTranslation.model, 'manual-edit')
-  assert.equal(statSync(f.filePath).mode & 0o777, 0o600)
+  // Windows 用 ACL 控制访问，不支持 POSIX 的用户/组权限位。
+  if (process.platform !== 'win32') assert.equal(statSync(f.filePath).mode & 0o777, 0o600)
   assert.deepEqual(readdirSync(f.directory), ['settings.json'])
 })
 

@@ -48,6 +48,7 @@ import {
   VelarMarkitdownModule,
   VelarOfficeDocumentsModule,
 } from '@velaros-ai/velaros/office/contracts'
+import { VelarCodeModule, VelarProjectModule } from '@velaros-ai/velaros/project/contracts'
 import { sessionsOperations } from '@velaros-ai/velaros/sessions'
 import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
 import {
@@ -81,6 +82,13 @@ interface WorkspaceSessionApi {
   /** 打开无模型的持久状态控制会话。 */
   openControl(options: ConversationControlOptions): Promise<ConversationWorkspaceHandle>
 }
+
+// Platform 的公开预算合同只接受有限正整数，以其主任务使用的最大安全整数表示不限用量。
+const ModelUsageBudget = Object.freeze({
+  modelCalls: Number.MAX_SAFE_INTEGER,
+  modelTokens: Number.MAX_SAFE_INTEGER,
+})
+const AgentConcurrency = 4
 
 /** 受限宿主通过原有能力声明执行；产品使用标准 Node 环境。 */
 function residentModules(
@@ -345,7 +353,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         }
         return entries
       }
-      const modelLimits = 'limits' in options.model ? options.model.limits : undefined
+      const modelLimits = options.model.limits
       const completionArtifacts =
         options.completionPolicy === 'model-review' && projectEnabled && root
           ? new WorkspaceCompletionArtifacts(root)
@@ -367,7 +375,9 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         protocol: options.toolProtocol ? { transport: options.toolProtocol } : undefined,
         // 主会话按模型输入容量规划，避免通用运行时的默认工作窗口提前封段。
         context: {
-          policy: { windowTokens: modelLimits?.inputTokens },
+          policy: { windowTokens: modelLimits.inputTokens },
+          limits: { ...ModelUsageBudget, modelTokensPerHour: Number.MAX_SAFE_INTEGER },
+          maintenance: { profile: ModelUsageBudget },
           completion:
             completionArtifacts && root
               ? {
@@ -386,9 +396,37 @@ export class WorkspaceSession implements WorkspaceSessionApi {
               : undefined,
         },
         modules,
-        // 子任务用 Platform 的默认配置 worker：与主会话同一个模型、同一套模块。系统会话没有工作区，
-        // Platform 不会默认打开，这里明说
-        agents: true,
+        limits: { turns: Number.MAX_SAFE_INTEGER },
+        modelTools: {
+          maxChildren: Number.MAX_SAFE_INTEGER,
+          maxSessions: Number.MAX_SAFE_INTEGER,
+        },
+        // 显式覆盖 worker 的独立用量预算；模块仍由当前工作区和本轮 Skill 授权决定。
+        agents: {
+          profiles: {
+            worker: {
+              model: options.model,
+              node: Boolean(node) || !this.runner,
+              modules: [
+                ...new Set([
+                  ...modules.map((module) => module.binding.moduleId),
+                  ...grants,
+                  ...(projectEnabled
+                    ? [
+                        VelarProjectModule.specifier,
+                        VelarCodeModule.specifier,
+                        VelarImagesModule.specifier,
+                      ]
+                    : []),
+                ]),
+              ],
+              budget: ModelUsageBudget,
+              limits: { turns: Number.MAX_SAFE_INTEGER },
+            },
+          },
+          concurrency: AgentConcurrency,
+          maxChildren: Number.MAX_SAFE_INTEGER,
+        },
         widgets: { show: (widget) => options.showWidget(widget) },
         search: false,
         memory: memory ? () => memory : false,

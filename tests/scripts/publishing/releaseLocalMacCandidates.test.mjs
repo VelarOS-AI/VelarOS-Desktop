@@ -75,21 +75,25 @@ test('parses local mac release options without changing versions', () => {
     channel: 'canary',
     dryRun: true,
     checkOnly: false,
+    stageOnly: false,
     replaceExisting: false,
   })
   assert.deepEqual(parseArguments(['--check-only']), {
     channel: 'stable',
     dryRun: false,
     checkOnly: true,
+    stageOnly: false,
     replaceExisting: false,
   })
   assert.deepEqual(parseArguments(['--channel', 'canary', '--replace-existing']), {
     channel: 'canary',
     dryRun: false,
     checkOnly: false,
+    stageOnly: false,
     replaceExisting: true,
   })
   assert.throws(() => parseArguments(['--channel', 'production']), /只支持/u)
+  assert.equal(parseArguments(['--stage-only']).stageOnly, true)
 })
 
 test('loads the local catalog signing identity from the dedicated Keychain entries', async () => {

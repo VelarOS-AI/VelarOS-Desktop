@@ -71,7 +71,7 @@ void test('durable accounting keeps failed and unmeasured requests visible with 
 })
 
 void test('rate waits round up to whole minutes and stalls say how to continue, in the run locale', () => {
-  assert.equal(throttledMessage(20), '已到每小时的模型用量上限，约 1 分钟后自动继续。')
+  assert.equal(throttledMessage(20), '当前任务的每小时模型用量额度已用完，约 1 分钟后重试。')
   assert.match(throttledMessage(125_000, 'en-US'), /about 3 min/)
   assert.match(stalledMessage(9), /连续 9 步没有进展/)
   assert.match(stalledMessage(9, 'en-US'), /Reply with anything/)

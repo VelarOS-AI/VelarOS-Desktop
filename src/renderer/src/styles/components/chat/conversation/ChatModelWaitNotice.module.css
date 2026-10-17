@@ -1,0 +1,9 @@
+@reference "@/styles/index.css";
+
+/* 用量等待保持可见，不随思考内容开关隐藏。 */
+.notice {
+  @apply flex flex-col gap-2 rounded-lg border p-4 text-sm;
+  color: var(--foreground);
+  background: var(--muted);
+  border-color: var(--border);
+}

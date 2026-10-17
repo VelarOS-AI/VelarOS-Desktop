@@ -7,6 +7,8 @@ import { test } from 'node:test'
 
 import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
+import { resolveStandardNodeExecutable } from '../../../../src/main/infrastructure/StandardNodeRuntime'
+
 const fixture = join(import.meta.dirname, 'fixtures/dataRootLockProcess.mjs')
 interface ProbeResult {
   pid: number
@@ -25,9 +27,10 @@ interface ProbeResult {
 function createProbe() {
   const root = mkdtempSync(join(tmpdir(), 'velaros-dataroot-lock-test-'))
   const children: ChildProcess[] = []
+  const exits: Array<Promise<void>> = []
   const start = (mode = 'hold', group?: string, driver: 'bun' | 'builtin' | 'native' = 'bun') => {
     const child = spawn(
-      driver === 'bun' ? process.execPath : 'node',
+      driver === 'bun' ? process.execPath : resolveStandardNodeExecutable(),
       [
         driver === 'bun'
           ? fixture
@@ -63,6 +66,7 @@ function createProbe() {
       return JSON.parse(readFileSync(path, 'utf8')) as ProbeResult
     }
     const settled = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+    exits.push(settled)
     return {
       child,
       result,
@@ -73,14 +77,8 @@ function createProbe() {
   const cleanup = async () => {
     for (const child of children)
       if (child.exitCode === null && !child.signalCode) child.kill('SIGKILL')
-    await Promise.all(
-      children.map((child) =>
-        child.exitCode !== null || child.signalCode
-          ? Promise.resolve()
-          : new Promise<void>((resolve) => child.once('exit', () => resolve()))
-      )
-    )
-    rmSync(root, { recursive: true, force: true })
+    await Promise.all(exits)
+    rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 })
   }
   return { root, start, cleanup }
 }
@@ -199,7 +197,9 @@ void test('lock errors fail closed and a failed metadata commit releases its OS 
   const probe = createProbe()
   try {
     const failure = probe.start('write-failure')
-    assert.match((await failure.result()).error?.message ?? '', /EISDIR|ENOTDIR|EEXIST/u)
+    const failed = await failure.result()
+    assert.equal(failed.acquired, undefined)
+    assert.match(failed.error?.message ?? '', /EISDIR|ENOTDIR|EEXIST|EPERM/u)
     await failure.settled
     const next = probe.start('once')
     assert.equal((await next.result()).acquired, true)

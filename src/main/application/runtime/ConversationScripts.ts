@@ -101,6 +101,17 @@ export class ConversationScriptBoard {
     return toNullable(this.executionCards.get(executionId))
   }
 
+  /** 异步脚本可能跨过模型回合；旧回合仍在执行的卡也要继续读追踪，直到收到实际结局。 */
+  public pendingTurns(): readonly string[] {
+    return [
+      ...new Set(
+        [...this.cards.values()]
+          .filter(({ projection }) => projection.status === 'running')
+          .map(({ projection }) => projection.turnId)
+      ),
+    ]
+  }
+
   /** 协议没通过的回合一段程序都没执行：撤掉它写的卡，修复后的回合会重新写。 */
   public reject(turnId: string): void {
     for (const id of this.turns.get(turnId) ?? []) this.update(id, { status: 'discarded' })

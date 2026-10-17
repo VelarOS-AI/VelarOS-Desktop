@@ -118,7 +118,7 @@ export function createChatPageComposerDraftInteractions({
         input,
         files,
         browserElementSelections,
-        isGuidance: false,
+        isGuidance: canGuideCurrentTask,
         virtualPasteReferences,
         thinkingDepth: draft.thinkingDepth,
         skills: draft.skills,

@@ -509,8 +509,9 @@ test(
 )
 
 const marker = (request) => {
+  // 整理支线带有父任务的历史协议；只有最后一段宿主协议属于当前帧。
   const tag =
-    request.compiledPrompt.match(/当前帧标记：(@@s[0-9a-z]+)。普通/) ??
+    [...request.compiledPrompt.matchAll(/当前帧标记：(@@s[0-9a-z]+)。/g)].at(-1) ??
     request.compiledPrompt.match(/(@@s[0-9a-z]+) execute/)
   assert(tag, 'The real Runtime must own the ScriptAct protocol')
   return tag[1]
@@ -620,6 +621,11 @@ async function fixture(t, generate, overrides = {}) {
     dataDir: join(directory, 'state'),
     workspace: () => workspace,
     shellRoot: () => directory,
+    browser: () => ({
+      mode: 'external',
+      port: () => ({ isActive: () => false, getContext: () => null }),
+      environment: () => ({}),
+    }),
     configure: async () => {
       configurations++
       return {
@@ -654,6 +660,183 @@ async function fixture(t, generate, overrides = {}) {
     configurations: () => configurations,
   }
 }
+
+test(
+  'Desktop continues past the former hourly token quota and reopens with usage history intact',
+  { timeout: 30000 },
+  async (t) => {
+    const f = await fixture(t, async function* (frame, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(frame, "console.log('continue after high usage')")
+            : done(frame, 'Continued.'),
+      }
+      yield { type: 'usage', inputTokens: call === 1 ? 31_000_000 : 10, outputTokens: 5 }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    await run.accepted
+    await run.completed
+    assert.equal(f.frames.length, 2)
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+    assert(!f.events.some((event) => event.payload?.kind === 'model-wait'))
+    await f.runtime.close()
+    const { createRuntime } = await import('@velaros-ai/velaros')
+    const historyRuntime = await createRuntime({
+      dataDir: join(f.options.dataDir, createHash('sha256').update('session').digest('hex')),
+      project: false,
+      agents: false,
+      search: false,
+      memory: false,
+    })
+    try {
+      const history = await historyRuntime.trace('session')
+      assert(history.turns.some((turn) => turn.modelAccounting.usage.inputTokens === 31_000_000))
+    } finally {
+      await historyRuntime.close()
+    }
+    const reopened = createConversationRuntime(f.options)
+    t.after(() => reopened.close())
+    const continuation = reopened
+      .resolve('session')
+      .submit({}, request(f.workspace, 'Continue the same work.'))
+    await continuation.accepted
+    await continuation.completed
+    assert.equal(f.frames.length, 3)
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+  }
+)
+
+test(
+  'Desktop workers inherit project and Skill capabilities and continue past their former token quota',
+  { timeout: 30000 },
+  async (t) => {
+    const f = await fixture(t, async function* (frame, _signal, call) {
+      let text
+      if (call === 1)
+        text = execute(
+          frame,
+          `
+        import {profiles,start,wait} from 'velaros:agents';
+        import {writeFile} from 'node:fs/promises';
+        await writeFile('worker-profiles.json', JSON.stringify(await profiles()));
+        const job = await start({task:'Run the controlled child work and return.'});
+        await writeFile('worker-result.json', JSON.stringify(await wait({id:job.id})));
+      `
+        )
+      else if (call === 2) text = execute(frame, "console.log('child continues after high usage')")
+      else text = done(frame, call === 3 ? 'Child finished.' : 'Parent finished.')
+      yield { type: 'text', text }
+      yield { type: 'usage', inputTokens: call === 2 ? 5_000_000 : 10, outputTokens: 5 }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const skills = skillComposition.select(
+      await f.options.skills.list(),
+      [],
+      [BuiltinSkillNames.browser]
+    )
+    const run = f.runtime.resolve('session').submit({}, { ...request(f.workspace), skills })
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+    assert.equal(f.frames.length, 4)
+    const [worker] = JSON.parse(await readFile(join(f.workspace, 'worker-profiles.json'), 'utf8'))
+    assert.equal(worker.name, 'worker')
+    for (const field of ['modelCalls', 'modelTokens', 'turns']) assert(worker[field] > 31_000_000)
+    for (const module of [
+      'velaros:project',
+      'velaros:code',
+      'velaros:images',
+      'velaros:browser',
+      'velaros:devtools',
+      'velaros:cdp',
+    ])
+      assert(worker.modules.includes(module), module)
+    assert(!worker.modules.includes('velaros:computer'))
+    const result = JSON.parse(await readFile(join(f.workspace, 'worker-result.json'), 'utf8'))
+    assert.equal(result.status, 'completed', JSON.stringify(result))
+  }
+)
+
+test(
+  'Desktop context maintenance continues past its former token and call quotas',
+  { timeout: 45000 },
+  async (t) => {
+    let maintenanceCalls = 0
+    const f = await fixture(
+      t,
+      async function* (frame, _signal, call) {
+        const view = JSON.parse(
+          frame.materials.find((material) => material.origin === 'runtime-view').text
+        )
+        const maintenance = view.partitions.runtime?.modelTool
+        let text
+        if (call === 1)
+          text = execute(
+            frame,
+            `import {memory} from 'velaros:system'; export default ${JSON.stringify({ namespace: 'velaros:system-memory', operation: 'organize', input: { focus: 'Preserve the test task and continue.' } })};`
+          )
+        else if (maintenance?.kind === 'context-maintenance') {
+          maintenanceCalls++
+          assert(maintenanceCalls <= 27, 'maintenance must complete after its accepted patch')
+          if (maintenanceCalls <= 25)
+            text = execute(
+              frame,
+              `export default ${JSON.stringify({ progress: maintenanceCalls })};`
+            )
+          else if (maintenanceCalls === 26)
+            text = execute(
+              frame,
+              `import {submit} from 'velaros:context-materials'; export default ${JSON.stringify({ namespace: 'velaros:context-materials', operation: 'submit', input: { baseRevision: maintenance.baseRevision, summary: 'The controlled task requested context maintenance.', unresolved: [] } })};`
+            )
+          else text = done(frame, 'Maintenance finished.')
+        } else text = done(frame, 'Continued after maintenance.')
+        yield { type: 'text', text }
+        yield {
+          type: 'usage',
+          inputTokens: maintenanceCalls === 1 ? 2_000_000 : 10,
+          outputTokens: 5,
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        nodeExecutable: undefined,
+        skills: undefined,
+        // 本例测真实模型预算和整理发布；固定 JSON 程序经真实 Kernel 派发，不依赖操作系统的只读进程支持。
+        runner: {
+          async run(program, dispatch, _onLog, signal) {
+            signal.throwIfAborted()
+            const statement = program.source.match(/export default (\{.*\});?\s*$/s)
+            assert(statement, program.source)
+            const input = JSON.parse(statement[1])
+            if (!input.namespace) return { ok: true, logs: [], value: input }
+            assert(program.operations[input.namespace]?.includes(input.operation))
+            const result = await dispatch({ callId: 1, ...input }, () => () => {})
+            return { ok: !result.error, logs: [], ...result }
+          },
+        },
+      }
+    )
+    const run = f.runtime
+      .resolve('session')
+      .submit({}, request(f.workspace, 'Organize the current task and continue.'))
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+    assert.equal(maintenanceCalls, 27)
+    assert.equal(f.frames.length, 29)
+    const finalView = JSON.parse(
+      f.frames.at(-1).materials.find((material) => material.origin === 'runtime-view').text
+    )
+    assert.equal(
+      finalView.memoryStatus.maintenance.lastAttempt.status,
+      'applied',
+      JSON.stringify(finalView.memoryStatus.maintenance.lastAttempt)
+    )
+  }
+)
 
 test('Desktop completion policy changes on the next submission in the same workspace and survives reopening', async (t) => {
   let policy = 'standard'
@@ -1075,6 +1258,106 @@ test('shutdown during asynchronous setup cancels admission and closes newly-crea
   await assert.rejects(run.accepted)
   await closing
   assert.equal(closed, true)
+})
+
+test(
+  'guidance skips a waiting question and resumes with the new direction',
+  { timeout: 30000 },
+  async (t) => {
+    const f = await fixture(t, async function* (input, _signal, call) {
+      if (call > 1) assert.match(JSON.stringify(input), /改查网络/)
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                "import {ask} from 'velaros:interaction';import {output} from 'velaros';output(await ask({message:'哪个环境？',options:[{id:'prod',label:'生产'},{id:'staging',label:'预发'}]}));"
+              )
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const port = f.runtime.resolve('session')
+    const run = port.submit({}, request(f.workspace))
+    await run.accepted
+    await until(async () => (await port.pending('confirmation')).available)
+    const pending = await port.pending('confirmation')
+    await port.guidance({ ...message('跳过选择，改查网络'), messageId: 'skip-guidance' })
+    await run.completed
+    const card = f.events
+      .filter(
+        (event) =>
+          event.kind === 'conversation-interaction' &&
+          event.payload.id === pending.interaction.confirmationId
+      )
+      .at(-1)
+    assert.equal(card.payload.status, 'declined')
+    assert.deepEqual(card.payload.answer, { declined: true })
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+  }
+)
+
+test(
+  'async script completion updates its old card while the next model turn is still running',
+  { timeout: 30000 },
+  async (t) => {
+    const f = await fixture(t, async function* (input, _signal, call) {
+      if (call === 1) {
+        yield {
+          type: 'text',
+          text: `${marker(input)} execute({"async":true})\nawait new Promise(resolve => setTimeout(resolve, 1500));\n${marker(input)}\n`,
+        }
+      } else {
+        await until(() =>
+          f.events.some(
+            (event) => event.kind === 'conversation-script' && event.payload.status === 'succeeded'
+          )
+        )
+        yield { type: 'text', text: done(input) }
+      }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+    assert.ok(f.frames.length >= 2)
+  }
+)
+
+test('model budget waiting is visible before stop and never reports a network reconnect', async (t) => {
+  const retryAfterMs = 16 * 60 * 60 * 1000
+  const f = await fixture(t, async function* () {}, {
+    open: async () => ({
+      session: {
+        async *submit() {
+          yield {
+            type: 'input',
+            source: 'submit',
+            runId: 'limited',
+            ref: { sessionId: 'session', id: 'input' },
+          }
+          yield { type: 'throttled', runId: 'limited', retryAfterMs }
+          yield { type: 'state', runId: 'limited', status: 'cancelled' }
+        },
+      },
+      close: async () => {},
+    }),
+  })
+  const started = Date.now()
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  await run.accepted
+  await run.completed
+  const waiting = f.events.find((event) => event.payload?.modelWait)
+  assert.equal(waiting.payload.kind, 'phase')
+  assert(waiting.payload.modelWait.retryAt >= started + retryAfterMs)
+  assert.match(waiting.payload.modelWait.message, /960/)
+  assert.equal(
+    f.events.some((event) => event.payload?.kind === 'reconnecting'),
+    false
+  )
+  assert.equal(f.events.at(-1).payload.kind, 'aborted')
 })
 
 test('a changed workspace fails admission instead of reopening context on a different resource', async (t) => {
@@ -1683,9 +1966,9 @@ test('browser Skill operates browser, devtools and CDP in every workspace', asyn
         }
       )
       const selected =
-        space === 'browser'
-          ? []
-          : skillComposition.select(await f.options.skills.list(), [], [BuiltinSkillNames.browser])
+        space === 'project'
+          ? skillComposition.select(await f.options.skills.list(), [], [BuiltinSkillNames.browser])
+          : []
       const run = f.runtime.resolve('session').submit(
         {},
         {
@@ -1748,10 +2031,11 @@ test('Desktop provides image input in system, project and browser workspaces', a
           yield { type: 'finish', reason: 'stop' }
         },
         {
-          browser: () =>
-            space === 'browser'
-              ? { mode: 'embedded', port: () => ({}), environment: () => ({}) }
-              : undefined,
+          browser: () => ({
+            mode: space === 'browser' ? 'embedded' : 'external',
+            port: () => ({}),
+            environment: () => ({}),
+          }),
         }
       )
       const cwd = boundDirectory ? f.workspace : join(f.workspace, '..')

@@ -28,7 +28,7 @@ Platform 与 UI 默认消费固定本机依赖快照与 UI 发布版本：`@vela
 3. **打开 Platform 会话**：`ConversationRuntime` 按请求解析模型与沙箱（`ConversationConfiguration`），由 `WorkspaceSession` 用 `@velaros-ai/velaros` 的 `createRuntime` 打开会话。业务代码在随产品固定版本的真实 Node.js 进程里执行，标准库、项目依赖和子进程遵循普通 Node 语义。进程经 `ShellHostRegistry` 继承工作区权限、取消与回收；主会话和默认子任务都使用这一环境。应用专有能力、长期记忆与持久后台任务通过每次执行的宿主目录按需发现，每次调用仍经 Kernel 授权。上下文维护、观察与证据检索复用 Node，由宿主只读进程口控制文件和网络访问。宿主指令由 `ConversationRules.buildHostInstructions` 生成。
 4. **事件回流**：Platform 的运行事件经 `createActEventProjector` 投影成产品消息（脚本卡、子 Agent 线程、回合正文、封存请求）与运行状态，`ChatStreamBridge` 先写流恢复日志（`StreamRecoveryStore`）再经 `Chat_StreamEvent` 推给窗口；Hook 事件记账包在它外面（`withHookStreamEvents`）。Node 的 stdout/stderr 实时进入脚本卡，结束后的退出状态、输出摘要与完整日志路径随执行回执持久保存，恢复时可以继续查看。
 5. **渲染层落状态**：`useChatStreamingListen` → `ChatStreamEventApplicator` 写入聊天 store（zustand，唯一写路径），会话界面来自 `@velaros-ai/ui/conversation`；事件按帧由起搏器放出（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
-6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，界面经 `Execution_AnswerInteraction` / `Execution_ProvideInput` 回答；`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
+6. **交互与中止**：需要确认或回答时 Platform 挂起一条待处理请求，卡片经 `Execution_AnswerInteraction` 回答，自动化输入经 Hook 的 `input` 命令回答；聊天框在等待交互时仍可发送引导，主进程先接纳引导，再跳过当时待处理的卡片。`Chat_Abort` 取消本轮，`Execution_ProvideGuidance` 在运行中追加指引。
 7. **持久化**：渲染层在一轮结束与退出前保存会话（`Chat_SaveSessionState`），主进程 `ChatStateStore` / `ChatPayloadStore` / `ChatFolderRegistryStore` 落盘（格式见 [chat-session-persistence.md](./chat-session-persistence.md)）；Platform 会话自己的状态由 `ConversationSessionStore` 管。
 
 账号失效处理在共享存储的跨进程写锁内核对凭据后再清除。同一账号和登录会话的凭据续期保留执行租约；共享存储换号或建立新的登录会话时，先推进本实例的账号代次、撤销旧执行租约、清空展示并等待能力回收，旧请求返回状态变更错误，新请求取得当前授权快照后再开放能力。共享会话已退出时同步关闭本实例并返回认证错误。旧代次的迟到响应及后来的共享登录不会自动复活旧执行租约。
@@ -51,11 +51,11 @@ Node 的每轮输入显示当前任务、有效材料、失败和后台工作；
 
 Skill 是有限模块能力与使用说明的选择单元：可提供 `SKILL.md`、标准 npm 包和声明的宿主模块。独立 Skill 在设置页从本地目录导入、查看、升级与删除；插件内部 Skill 随完整插件安装并自动注册。聊天框「+」选择当前会话授权的 Skill；Platform 的 `skills` 服务负责验证、原子发布和固定环境。会话合并工作区默认 Skill 与本次发送的显式选择后取得环境租约，执行目录的 `index.json` 分别列出 `packages`、`skills` 与当前授权的 `capabilities`；Skill 正文只在需要时读取，标准 npm 包直接 import。标准包也列出实际版本、原包目录、package.json 和 README 入口，随包类型声明与实现可供按需核对 API。
 
-Skill 能力由自包含 TypeScript 声明生成合同，入口代码在受控 Node 子进程运行，每次调用经过 Kernel 并重新检查当前安装代次与授权。主聊天每轮按名称、安装代次和能力授权取得固定环境，日常任务和项目工作区默认 Skill 集为空；项目事务与代码查询由宿主按项目根提供，浏览器工作区默认加载内置 browser；升级后重新选择新版本，卸载或升级立即阻止旧代次后续能力调用。本轮执行及其后台任务结束后释放租约并回收旧版本；安装脚本默认关闭，可在安装时显式开启。
+Skill 能力由自包含 TypeScript 声明生成合同，入口代码在受控 Node 子进程运行，每次调用经过 Kernel 并重新检查当前安装代次与授权。主聊天每轮按名称、安装代次和能力授权取得固定环境，项目工作区默认 Skill 集为空；日常任务默认加载 browser，按需连接外部浏览器；项目事务与代码查询由宿主按项目根提供，浏览器工作区默认加载内置 browser；升级后重新选择新版本，卸载或升级立即阻止旧代次后续能力调用。本轮执行及其后台任务结束后释放租约并回收旧版本；安装脚本默认关闭，可在安装时显式开启。
 
-browser Skill 可在日常、项目和浏览器工作区使用。日常和项目会话在聊天框「+」选择后，由宿主为该会话提供外部浏览器标签页：优先连接可用的 Chrome，需要时按独立配置启动浏览器。浏览器工作区默认选择 browser，操作界面内的当前页面。浏览器、开发者工具和 CDP 共用当前会话的页面绑定，工作区身份与项目根保持各自的用途。
+browser Skill 可在日常、项目和浏览器工作区使用。日常会话默认启用，项目会话在聊天框「+」选择后，由宿主为该会话提供外部浏览器标签页：优先连接可用的 Chrome，已有 Chrome 需要允许远程调试并接受连接；不可连接时按独立配置启动浏览器，不承诺复用用户登录态。浏览器工作区默认选择 browser，操作界面内的当前页面。浏览器、开发者工具和 CDP 共用当前会话的页面绑定，工作区身份与项目根保持各自的用途。
 
-模型通过 `velaros:skills` 按需查询开发规范和示例、校验包、管理安装库、加载本轮所选说明。Agent 写操作接入宿主确认，校验和安装来源由用户确认。
+模型通过 `velaros:skills` 按需查询开发规范和示例、校验包、管理安装库、加载本轮所选说明。Agent 写操作接入宿主确认，校验和安装来源由用户确认。Desktop 为 npm 安装器启用 `install-links`，将 `file:` 依赖复制到安装环境，避免暂存目录发布为固定代次后链接失效。
 
 Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认预装 Execa、@vscode/ripgrep、globby、diff 与 yaml，直接使用标准 import。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察和维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。
 
@@ -72,6 +72,8 @@ Node 程序及其子进程使用本机访问权限。Node 内部的文件和子�
 主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、本轮改动（`ConversationRunChanges`、`ProjectRunCheckpoints`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
 
 ## 模型上下文容量
+
+Desktop 通过 Platform 的公开配置取消本地模型用量额度：主任务、worker 子任务和上下文整理不设累计 token、调用次数或回合数额度，主任务与支线共享的每小时 token 额度及累计子任务数量额度同样取消。公开合同要求有限正整数，统一使用 `Number.MAX_SAFE_INTEGER` 表示不限；已有会话再次打开时使用当前配置，无须清空历史用量。用量统计照常保留，模型实际输入输出容量、并发调度、操作权限、取消和执行超时仍按各自合同执行。
 
 `ConversationConfiguration` 优先使用模型解析器给出的容量。未知模型从 1,000,000 token 的试探预算开始，扣除输出预留和安全余量；主运行时的工作窗口跟随这份输入容量。`ConversationModelDriver` 复用 Platform 的编码、错误分类与有界恢复，仅在上下文超限时更新 `ConversationContextCapacity`：服务商明确给出最大容量时按它收紧，否则从被拒请求的估算附近下调 10%，由 Platform 重新整理并发送。
 
@@ -98,7 +100,7 @@ Node 程序及其子进程使用本机访问权限。Node 内部的文件和子�
 
 `electron.vite.config.ts` 一处定义三路构建：主进程原生 ESM（`build/electron/main/index.mjs`）、preload CommonJS（`build/electron/preload/index.js`）、渲染进程（React + Tailwind v4 + CSS Modules）。打包与发布见 [release.md](./release.md)。
 
-标准 Node 由平台对应的 npm 二进制包锁定为 24.15.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。默认 npm 环境按 Script 的实际安装版本和生产依赖闭包复制到 `resources/node-runtime`，由宿主通过 `packageDirectory` 注入，让独立 Node 从普通文件系统加载依赖。相同资源目录携带固定版本 npm CLI，供 Skill 安装器使用；用户包与应用资源分别存储。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map，并生成文件哈希清单；发布门核对清单并实际运行全部默认包、ripgrep 二进制和 npm，包含跨文件符号重命名、TypeScript 标准库诊断与 TSX 格式化。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node、默认 npm 环境、Skill 安装与重开环境、卸载后拒绝旧调用和宿主发现链路。
+标准 Node 由平台对应的 npm 二进制包锁定为 24.22.0，并解包到 `app.asar.unpacked`。`StandardNodeRuntime` 从包入口解析可执行文件；发布门核对文件存在及执行权限。默认 npm 环境按 Script 的实际安装版本和生产依赖闭包复制到 `resources/node-runtime`，由宿主通过 `packageDirectory` 注入，让独立 Node 从普通文件系统加载依赖。相同资源目录携带固定版本 npm CLI，供 Skill 安装器使用；用户包与应用资源分别存储。构建时保留许可证、README 和类型声明，去除开发实现源码与 source map，并生成文件哈希清单；发布门核对清单并实际运行全部默认包、ripgrep 二进制和 npm，包含跨文件符号重命名、TypeScript 标准库诊断与 TSX 格式化。Electron 保持 `RunAsNode` 关闭；真实 ASAR 回归在空 PATH 下验证应用自带 Node、默认 npm 环境、Skill 安装与重开环境、卸载后拒绝旧调用和宿主发现链路。
 
 ## 当前状态
 
@@ -129,3 +131,9 @@ MarkItDown 插件以 `plugin.json`、`skills/`、`resources/` 为同一完整安
 插件文件按不可变 generation 保留，未被当前索引引用的代次在下次应用启动、会话创建前回收；本次进程的在途执行和后台任务可以完成对既有文件的读取。安装和卸载由插件市场统一持有。独立导入 Skill 使用原有管理流程。
 
 Desktop「设置 → 权限」统一显示 Computer Use 所需的屏幕录制和辅助功能权限，以及启用插件声明的权限。读取状态不会触发系统授权，用户点击按钮后打开对应系统设置，返回窗口时刷新状态。MarkItDown 的运行资源仅从当前启用插件的安装根解析。
+
+## 聊天执行进度
+
+界面阶段来自执行事件：准备上下文、请求模型、思考、执行、等待回答、检查结果、生成回复，以及完成、停止、失败终态。历史思考标题不能覆盖新的执行阶段。任务每小时模型预算等待通过 phase 的 modelWait 携带原因和预计重试时间，单独显示，不当成网络重连；后续阶段或停止会清除等待信息。
+
+脚本卡以真实执行回执收尾。异步脚本跨入下一模型回合后，仍定时刷新原回合的追踪；结束或取消后停止计时。等待交互卡支持主聊天框继续引导，卡片本身按回答、跳过或失效显示。表单与选择题输入框的回车复用当前卡片的下一题或发送动作，输入法选字、组合键与重复按键不触发提交。

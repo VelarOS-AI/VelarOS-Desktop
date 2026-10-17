@@ -25,7 +25,6 @@ import type {
   ExecutionAnswerInteractionRequest,
   ExecutionHasPendingInteractionRequest,
   ExecutionProvideGuidanceRequest,
-  ExecutionProvideInputRequest,
 } from '@velaros/ipc/protocol'
 import { BrowserWindow } from 'electron'
 
@@ -80,13 +79,6 @@ class ChatIpc extends IpcEndpoint {
       }
       await this.chatService.handleSend(win, payload, authorization)
     })
-
-    this.handleRaw(
-      IpcChannel.Execution_ProvideInput,
-      async (_event, payload: ExecutionProvideInputRequest): Promise<void> => {
-        await this.chatService.handleProvideInput(payload)
-      }
-    )
 
     this.handleRaw(
       IpcChannel.Execution_ProvideGuidance,

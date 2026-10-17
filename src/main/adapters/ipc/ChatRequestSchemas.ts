@@ -63,10 +63,6 @@ const ChatSendRequestSchema = z
       })
   })
 
-const ExecutionProvideInputRequestSchema = withSession({
-  answer: z.string(),
-})
-
 const ExecutionProvideGuidanceRequestSchema = withSession({
   message: LooseRecordSchema,
 })
@@ -126,6 +122,5 @@ export const ChatIpcRequestArgSchemas = {
   [IpcChannel.Chat_UpdateGoalLifecycle]: single(ChatUpdateGoalLifecycleRequestSchema),
   [IpcChannel.Chat_GetGoalLifecycle]: single(SessionRequestSchema),
   [IpcChannel.Execution_ProvideGuidance]: single(ExecutionProvideGuidanceRequestSchema),
-  [IpcChannel.Execution_ProvideInput]: single(ExecutionProvideInputRequestSchema),
   [IpcChannel.Execution_AnswerInteraction]: single(ExecutionAnswerInteractionRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

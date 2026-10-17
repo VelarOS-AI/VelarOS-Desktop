@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
 import { createServer } from 'vite'
@@ -47,13 +47,13 @@ test('lazy renderer modules keep loading a complete snapshot while a linked pack
     })
     await server.listen(0, '127.0.0.1')
     const resolved = await server.pluginContainer.resolveId('@velaros-ai/fixture/lazy')
-    assert.ok(resolved.id.startsWith(snapshot.directory))
+    assert.ok(resolve(resolved.id).startsWith(snapshot.directory))
     assert.equal(
       (await server.pluginContainer.resolveId('@velaros-ai/fixture/utils/lazy')).id,
       resolved.id
     )
     await rm(join(shared, 'dist'), { recursive: true })
-    const lazy = await server.transformRequest(`/@fs${resolved.id}`)
+    const lazy = await server.transformRequest(`/@fs/${resolved.id}`)
     assert.match(lazy.code, /settings = "complete"/)
     await mkdir(join(shared, 'dist'))
     await writeFile(join(shared, 'dist/lazy.js'), 'export const settings = "rebuilding"')

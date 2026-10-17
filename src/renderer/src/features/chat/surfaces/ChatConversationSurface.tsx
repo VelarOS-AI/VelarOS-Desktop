@@ -26,12 +26,14 @@ import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { ChatModelWaitNotice } from '@/components/chat/conversation/ChatModelWaitNotice'
 import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
 import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 import {
   scheduleChatConversationPanePreload,
   useChatConversationPaneLazyLoad,
 } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
+import { bindInteractionKeyboard } from '@/runtime/conversation/interactionKeyboard'
 import { projectUserActionCardForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 import {
   shouldMountChatConversationPaneLoader,
@@ -122,6 +124,19 @@ export function ChatConversationSurface({
   const ChatConversationPaneComponent = useChatConversationPaneLazyLoad(mountConversationPaneLoader)
 
   useEffect(() => {
+    const root = scrollRef.current
+    if (root && onAnswerInteraction) return bindInteractionKeyboard(root)
+    return undefined
+  }, [
+    ChatConversationPaneComponent,
+    scrollRef,
+    onAnswerInteraction,
+    isLanding,
+    conversationRefreshKey,
+    sessionId,
+  ])
+
+  useEffect(() => {
     if (!scheduleConversationPanePreload) return
 
     return scheduleChatConversationPanePreload()
@@ -157,7 +172,12 @@ export function ChatConversationSurface({
       }
       scrollRef={scrollRef}
       scrollNavigatorHidden={scrollNavigatorHidden}
-      streamSlot={streamSlot}
+      streamSlot={
+        <>
+          <ChatModelWaitNotice sessionId={sessionId} />
+          {streamSlot}
+        </>
+      }
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}
       onOpenFileChange={onOpenFileChange}

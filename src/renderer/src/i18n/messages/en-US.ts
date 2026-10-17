@@ -1,6 +1,12 @@
 import { conversationEnUSMessages, mergeConversationMessages } from '@velaros-ai/ui/conversation'
 
 export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, {
+  status: {
+    phaseExecuting: 'Executing',
+    phaseResearching: 'Thinking',
+    phaseVerifying: 'Checking results',
+    phaseSynthesizing: 'Writing response',
+  },
   common: {
     save: 'Save',
     breadcrumb: 'Breadcrumb',
@@ -480,6 +486,9 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     restoreErrorFallback: 'Something went wrong while restoring the session. Please try again.',
   },
   chat: {
+    answerQuestion: 'Send guidance and skip pending questions',
+    modelWaitTitle: 'Waiting for task usage allowance',
+    modelWaitRetryAt: 'Retry expected at {time}. You can stop and continue later.',
     deliveryVerified: 'Delivered; verification passed ({count} checks)',
     deliveryModelReviewed: 'Delivered; independent model review passed ({count} checks)',
     deliveryUnverified: 'Delivered; independent verification pending',

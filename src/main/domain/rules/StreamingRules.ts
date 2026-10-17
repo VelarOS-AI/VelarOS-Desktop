@@ -61,7 +61,13 @@ const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.
   [
     z.object({ kind: z.literal('input-applied'), inputId: z.string() }),
     // teamPhase 是能力包登记的开放标量，不发明闭集。
-    z.object({ kind: z.literal('phase'), teamPhase: z.string() }),
+    z.object({
+      kind: z.literal('phase'),
+      teamPhase: z.string(),
+      modelWait: z
+        .object({ retryAt: z.number().finite().nonnegative(), message: z.string() })
+        .optional(),
+    }),
     z.object({ kind: z.literal('turn-start'), turn: z.number() }),
     z.object({ kind: z.literal('turn-end'), turn: z.number() }),
     z.object({

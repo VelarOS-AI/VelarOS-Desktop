@@ -88,7 +88,8 @@ function resolveSpecifier(specifier, from) {
     ? WebOptions
     : NodeOptions
   const resolved = ts.resolveModuleName(clean, from, options, ts.sys).resolvedModule
-  return resolved && !resolved.isExternalLibraryImport ? resolved.resolvedFileName : null
+  // TypeScript 在 Windows 也返回正斜杠；遍历键与入口、renderer 边界统一为宿主绝对路径。
+  return resolved && !resolved.isExternalLibraryImport ? resolve(resolved.resolvedFileName) : null
 }
 
 const reached = new Set()

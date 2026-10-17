@@ -386,3 +386,11 @@ void test('输入框选择的 Skill 随立即发送与排队提交传递', async
   await createChatPageComposerDraftInteractions(waiting.options).handleSend()
   assert.deepEqual(waiting.queued[0].skills, selected)
 })
+
+void test('等待交互时主输入框直接发送引导，不排队或当作表单答案', async () => {
+  const waiting = fixture(false, true)
+  waiting.options.canGuideCurrentTask = true
+  await createChatPageComposerDraftInteractions(waiting.options).handleSend()
+  assert.equal(waiting.sent[0]?.isGuidance, true)
+  assert.equal(waiting.queued.length, 0)
+})

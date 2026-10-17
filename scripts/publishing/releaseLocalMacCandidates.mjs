@@ -35,6 +35,7 @@ function parseArguments(argv) {
     channel: 'stable',
     dryRun: false,
     checkOnly: false,
+    stageOnly: false,
     replaceExisting: false,
   }
   for (let index = 0; index < argv.length; index += 1) {
@@ -45,6 +46,10 @@ function parseArguments(argv) {
     }
     if (argument === '--check-only') {
       options.checkOnly = true
+      continue
+    }
+    if (argument === '--stage-only') {
+      options.stageOnly = true
       continue
     }
     if (argument === '--replace-existing') {
@@ -81,6 +86,7 @@ function printHelp() {
       '  Release API 使用 VELAROS_RELEASE_REPO_TOKEN 或当前 gh auth token。',
       '  --dry-run          本机完整构建和验证 macOS，不上传',
       '  --check-only       只检查 Git、GitHub、Apple 公证 profile 和本机 catalog 签名配置',
+      '  --stage-only       上传 macOS staged 资产，等待三平台协调器汇总 catalog',
       '  --replace-existing 仅用于修复同版本 Desktop 坏包',
     ].join('\n')
   )
@@ -325,7 +331,7 @@ async function run(
     catalogVerification: context.catalogSigning?.verification,
     runCommand,
   })
-  if (options.dryRun) return { ...context, stage }
+  if (options.dryRun || options.stageOnly) return { ...context, stage }
 
   await finalizeLocalCatalog({
     context,

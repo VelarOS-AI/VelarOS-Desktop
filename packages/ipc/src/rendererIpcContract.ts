@@ -147,7 +147,6 @@ import type {
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
-  ExecutionProvideInputRequest,
 } from './protocol'
 
 interface RendererIpcMethodTable {
@@ -225,7 +224,6 @@ interface RendererIpcMethodTable {
     request: ChatGetGoalLifecycleRequest
   ) => Promise<Result<ChatGetGoalLifecycleResponse>>
   getDebugTrace: (request: ChatDebugTraceRequest) => Promise<Result<ChatDebugTracePage>>
-  provideExecutionInput: (request: ExecutionProvideInputRequest) => Promise<void>
   provideExecutionGuidance: (request: ExecutionProvideGuidanceRequest) => Promise<void>
   answerInteraction: (request: ExecutionAnswerInteractionRequest) => Promise<void>
   hasPendingExecutionInteraction: (
@@ -455,7 +453,6 @@ export interface RendererIpcApi {
     | 'updateGoalLifecycle'
     | 'getGoalLifecycle'
     | 'getDebugTrace'
-    | 'provideExecutionInput'
     | 'provideExecutionGuidance'
     | 'answerInteraction'
     | 'hasPendingExecutionInteraction'

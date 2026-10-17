@@ -1,6 +1,12 @@
 import { conversationZhCNMessages, mergeConversationMessages } from '@velaros-ai/ui/conversation'
 
 export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, {
+  status: {
+    phaseExecuting: '执行中',
+    phaseResearching: '思考中',
+    phaseVerifying: '检查结果中',
+    phaseSynthesizing: '生成回复中',
+  },
   common: {
     save: '保存',
     breadcrumb: '面包屑导航',
@@ -461,6 +467,9 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     restoreErrorFallback: '恢复会话时发生错误，请稍后重试。',
   },
   chat: {
+    answerQuestion: '发送引导并跳过待处理问题',
+    modelWaitTitle: '等待任务用量额度恢复',
+    modelWaitRetryAt: '预计 {time} 重试；可以停止任务后稍后继续。',
     deliveryVerified: '已交付，验收通过（{count} 项）',
     deliveryModelReviewed: '已交付，独立模型复核通过（{count} 项）',
     deliveryUnverified: '已交付，尚未独立验收',

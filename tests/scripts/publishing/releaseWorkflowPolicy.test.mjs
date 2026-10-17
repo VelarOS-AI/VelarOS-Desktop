@@ -13,9 +13,12 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 test('macOS Actions publishes only explicitly dispatched immutable native builds', async () => {
   const workflowDirectory = resolve(repoRoot, '.github/workflows')
-  assert.deepEqual(await readdir(workflowDirectory), ['release-mac.yml'])
+  assert.deepEqual((await readdir(workflowDirectory)).sort(), [
+    'release-desktop.yml',
+    'release-mac.yml',
+  ])
   const workflow = parse(await readFile(resolve(workflowDirectory, 'release-mac.yml'), 'utf8'))
-  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch'])
+  assert.deepEqual(Object.keys(workflow.on).sort(), ['workflow_call', 'workflow_dispatch'])
   assert.deepEqual(workflow.on.workflow_dispatch.inputs.channel.options, ['stable', 'canary'])
   assert.equal(workflow.concurrency['cancel-in-progress'], false)
   assert.deepEqual(workflow.permissions, { contents: 'read' })
@@ -31,6 +34,7 @@ test('macOS Actions publishes only explicitly dispatched immutable native builds
   const publishing = job.steps.find((step) => step.run?.includes('bun run release'))
   assert.match(publishing.run, /--check-only/u)
   assert.match(publishing.run, /--dry-run/u)
+  assert.match(publishing.run, /--stage-only/u)
   assert.doesNotMatch(publishing.run, /--replace-existing/u)
   assert.equal(
     publishing.env.VELAROS_RELEASE_REPO_TOKEN,
@@ -43,6 +47,43 @@ test('macOS Actions publishes only explicitly dispatched immutable native builds
   assert.equal(cleanup.if, '${{ always() }}')
   assert.match(cleanup.run, /security delete-keychain/u)
   assert.match(cleanup.run, /VelarOS_Developer_ID.provisionprofile/u)
+})
+
+test('three-platform release finalizes only after all native checks and restores requested privacy on failure', async () => {
+  const workflow = parse(
+    await readFile(resolve(repoRoot, '.github/workflows/release-desktop.yml'), 'utf8')
+  )
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch'])
+  assert.equal(workflow.concurrency['cancel-in-progress'], false)
+  assert.equal(workflow.on.workflow_dispatch.inputs.restore_private.default, false)
+  assert.equal(workflow.jobs.mac.uses, './.github/workflows/release-mac.yml')
+  assert.equal(workflow.jobs.mac.with.stage_only, true)
+  const native = workflow.jobs.native
+  assert.equal(native.strategy['fail-fast'], false)
+  assert.deepEqual(native.strategy.matrix.include, [
+    { runner: 'windows-2022', target: 'win', platform: 'win32-x64' },
+    { runner: 'ubuntu-22.04', target: 'linux', platform: 'linux-x64' },
+  ])
+  const verifyIndex = native.steps.findIndex((step) => step.run?.includes('verifyNativeLaunch.mjs'))
+  const uploadIndex = native.steps.findIndex((step) => step.run?.includes('--stage-platform'))
+  assert.ok(verifyIndex >= 0 && uploadIndex > verifyIndex)
+  const finalize = workflow.jobs.finalize
+  assert.deepEqual(finalize.needs, ['mac', 'native'])
+  assert.equal(finalize.if, '${{ !inputs.dry_run }}')
+  const publisher = finalize.steps.find((step) => step.run?.includes('--finalize-staged'))
+  for (const platform of ['darwin-arm64', 'win32-x64', 'linux-x64']) {
+    assert.ok(publisher.run.includes(`--require-staged-platform ${platform}`))
+  }
+  const cleanup = workflow.jobs['restore-privacy']
+  assert.equal(cleanup.if, '${{ always() && inputs.restore_private }}')
+  assert.deepEqual(cleanup.needs, ['mac', 'native', 'finalize'])
+  assert.match(cleanup.steps[0].run, /private=true/u)
+  for (const job of [native, finalize, cleanup]) {
+    for (const step of job.steps) {
+      if (step.run) assert.doesNotMatch(step.run, /\$\{\{/u)
+      if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/u)
+    }
+  }
 })
 
 test('the public release entry stages and finalizes macOS entirely on the local host', async () => {

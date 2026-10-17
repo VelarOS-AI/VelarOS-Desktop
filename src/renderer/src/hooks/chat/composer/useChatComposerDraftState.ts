@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
 import { isBlank, isEmpty, isFunction, isTrue } from '@velaros-ai/core'
@@ -37,7 +37,6 @@ interface ComposerQueuedDraftLike {
 
 interface UseChatComposerDraftStateOptions {
   defaultGoalMode: boolean
-  isAwaitingInput: boolean
   scopeId: string
 }
 
@@ -156,7 +155,6 @@ export function preloadChatComposerSkills(
 
 export function useChatComposerDraftState({
   defaultGoalMode,
-  isAwaitingInput,
   scopeId,
 }: UseChatComposerDraftStateOptions): UseChatComposerDraftStateReturn {
   const storedDraft = useSyncExternalStore(
@@ -331,11 +329,6 @@ export function useChatComposerDraftState({
     },
     [setDraft]
   )
-  useEffect(() => {
-    if (!isAwaitingInput || isEmpty(draft.files)) return
-
-    setDraft({ files: [] })
-  }, [draft.files, isAwaitingInput, setDraft])
 
   return {
     scopeId,

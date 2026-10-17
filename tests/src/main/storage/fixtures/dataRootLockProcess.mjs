@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { Database } from 'bun:sqlite'
@@ -50,6 +50,10 @@ const { buildDataRootLockedDialog } = await import(
 const metadataPath = join(root, 'run/velaros.lock')
 const databasePath = join(root, 'run/velaros-lock.sqlite')
 const resultPath = join(root, `result-${process.pid}.json`)
+function writeResult(result) {
+  writeFileSync(`${resultPath}.tmp`, JSON.stringify(result))
+  renameSync(`${resultPath}.tmp`, resultPath)
+}
 const pause = new Int32Array(new SharedArrayBuffer(4))
 const waitFor = (predicate) => {
   const deadline = Date.now() + 1e4
@@ -80,20 +84,17 @@ try {
   }
   const result = { pid: process.pid, sqliteOperations, ...acquisition, ...extra }
   if (!acquisition.acquired) result.dialog = buildDataRootLockedDialog(acquisition.heldBy)
-  writeFileSync(resultPath, JSON.stringify(result))
+  writeResult(result)
   if (mode === 'hold') waitFor(() => existsSync(join(root, `release-${process.pid}`)))
   dataRootLock.release()
   if (mode === 'write-failure') rmSync(metadataPath, { recursive: true, force: true })
 } catch (error) {
-  writeFileSync(
-    resultPath,
-    JSON.stringify({
+  writeResult({
       error: {
         code: error.code,
         message: String(error),
       },
     })
-  )
   dataRootLock.release()
   if (mode === 'write-failure') rmSync(metadataPath, { recursive: true, force: true })
 }

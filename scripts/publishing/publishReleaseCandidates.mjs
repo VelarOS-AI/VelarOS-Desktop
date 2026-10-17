@@ -712,8 +712,9 @@ class GitHubReleaseClient {
     })
     if (!acceptedStatuses.includes(response.status)) {
       const detail = (await response.text()).slice(0, 500)
-      throw new Error(
-        `GitHub API ${init.method ?? 'GET'} ${path} 返回 ${response.status}: ${detail}`
+      throw Object.assign(
+        new Error(`GitHub API ${init.method ?? 'GET'} ${path} 返回 ${response.status}: ${detail}`),
+        { status: response.status }
       )
     }
     if (response.status === 204 || response.status === 404) return null
@@ -756,7 +757,13 @@ class GitHubReleaseClient {
         }),
       },
       [201]
-    )
+    ).catch(async (error) => {
+      if (error.status !== 422) throw error
+      // 多个平台同时首次上传时可能抢先创建同一个候选；只复用已发布的 prerelease。
+      const existing = await this.getReleaseByTag(tag)
+      if (!existing || existing.draft || !existing.prerelease) throw error
+      return existing
+    })
   }
 
   async listReleaseAssets(releaseId) {

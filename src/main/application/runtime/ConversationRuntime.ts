@@ -247,7 +247,20 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       guidance: (message, authorization) =>
         this.withRequiredSession(sessionId, async (session) => {
           authorization?.assertCurrent()
+          const pending = (await session.inspect()).pending
           await session.steer(toConversationInput(message))
+          // 先接纳引导再解除等待，避免恢复后的模型在看到新指示之前继续旧方向。
+          for (const request of pending) {
+            if (!(await session.inspect()).pending.some((item) => item.id === request.id)) continue
+            authorization?.assertCurrent()
+            const answer = { declined: true }
+            await session.answer({
+              id: request.id,
+              runId: request.runId,
+              value: platformAnswer(request, answer),
+            })
+            this.interactionBoard(sessionId)?.answer(request.id, answer)
+          }
         }),
       cancel: () => this.cancel(sessionId),
     }
@@ -623,6 +636,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     let goal: Nullable<GoalState> = null
     let changes: Nullable<ConversationRunChangesTrack> = null
     try {
+      sink.handleExecutionState({ kind: 'phase', teamPhase: 'collecting-context' })
       // 读目标、翻笔记会临时打开同一份会话（界面选中会话就会读目标）：等它们收尾再起跑，发送不因此
       // 被拒。运行已登记为活动，之后进来的控制操作不会再打开会话。
       await Promise.allSettled([this.controlOperations.get(request.sessionId)])
@@ -631,11 +645,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       run.locale = request.locale
       const { provider, ...configuration } = await this.options.configure(request, signal)
       run.provider = provider
-      if ('model' in configuration.model) run.modelId = configuration.model.model
-      else {
-        run.modelId = configuration.model.id
-        run.modelLimits = configuration.model.limits
-      }
+      run.modelId = configuration.model.id
+      run.modelLimits = configuration.model.limits
       signal.throwIfAborted()
       const dataDir = this.storage.path(request.sessionId)
       const workspaceRoot = request.workspaceRoot?.trim() || undefined
@@ -691,7 +702,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const session = run.handle.session
       // 运行期间定时重读：执行中的当前回合（父脚本等子任务时也看得到子任务在跑），以及还有子任务在跑的回合
       traces.watch(() => [
-        ...new Set([...(executing && lastTurn ? [lastTurn] : []), ...agents.pendingTurns()]),
+        ...new Set([
+          ...(executing && lastTurn ? [lastTurn] : []),
+          ...scripts.pendingTurns(),
+          ...agents.pendingTurns(),
+        ]),
       ])
       // 目标模式把这条消息交给 Platform 作目标：首帧读取目标之前写入，已有进行中的目标时保持原样。
       const submitOptions: { goal?: string } = {}
@@ -752,10 +767,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             true,
             lastTurn ? { turnId: lastTurn, runId: turns.get(lastTurn)! } : undefined
           )
-        scripts.settle()
-        agents.settle()
-        interactions.settle()
-        commandOutput.close()
         if (run.projector) {
           const previous = run.projector.snapshot()
           this.projectText(text, previous, run.projector.finish())
@@ -767,6 +778,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           sessionId: request.sessionId,
         })
         failure ??= AppError.from(error)
+      } finally {
+        scripts.settle()
+        agents.settle()
+        interactions.settle()
+        commandOutput.close()
       }
       // 这次运行改过的目标，完成时带上它现在的状态；读不到不影响收尾
       try {
@@ -959,11 +975,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         if (run.presentation?.messages.length === prior?.messages.length) break
         sink.handleExecutionState({ kind: 'turn-end', turn: run.presentation?.turn ?? 0 })
         break
+      case 'text':
+        if (!prior?.preview) sink.handleExecutionState({ kind: 'phase', teamPhase: 'synthesizing' })
+        break
       case 'interaction':
         this.interactions.get(run)?.open(event.runId, event.request)
         sink.handleExecutionState(awaitingState(event.runId, event.request))
         break
       case 'verification':
+        sink.handleExecutionState({ kind: 'phase', teamPhase: 'verifying' })
         sink.handleExecutionState({
           kind: 'verification',
           completed: event.completed,
@@ -978,9 +998,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         break
       case 'throttled':
         sink.handleExecutionState({
-          kind: 'reconnecting',
-          attempt: 1,
-          message: throttledMessage(event.retryAfterMs, run.locale),
+          kind: 'phase',
+          teamPhase: 'requesting-model',
+          modelWait: {
+            retryAt: Date.now() + event.retryAfterMs,
+            message: throttledMessage(event.retryAfterMs, run.locale),
+          },
         })
         break
       case 'state':
@@ -989,6 +1012,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             kind: 'phase',
             teamPhase: event.status === 'thinking' ? 'researching' : 'executing',
           })
+        else if (event.status === 'completed')
+          sink.handleExecutionState({ kind: 'phase', teamPhase: 'synthesizing' })
         break
       case 'usage':
         sink.handleExecutionState(

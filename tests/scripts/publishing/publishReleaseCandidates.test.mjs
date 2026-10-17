@@ -12,6 +12,7 @@ import {
   buildSoftwarePlan,
   buildStagedOnlyPlan,
   canonicalJson,
+  GitHubReleaseClient,
   hydratePlanFromAvailableStagedPlatforms,
   hydratePlanFromStagedPlatforms,
   isTrustedGitHubAssetHost,
@@ -25,6 +26,55 @@ import {
 } from '../../../scripts/publishing/publishReleaseCandidates.mjs'
 
 const cleanupRoots = []
+
+test('concurrent native uploads reuse the candidate created by another platform', async () => {
+  const candidate = { id: 7, draft: false, prerelease: true }
+  const calls = []
+  const client = new GitHubReleaseClient({
+    repository: 'test/releases',
+    token: 'test-token',
+    request: async (url, options) => {
+      calls.push({ url, method: options.method ?? 'GET' })
+      if (options.method === 'POST') return new Response('already exists', { status: 422 })
+      return Response.json(candidate)
+    },
+  })
+  assert.deepEqual(
+    await client.createCandidateRelease({ tag: 'desktop-v0.2.7', title: 'Desktop' }),
+    candidate
+  )
+  assert.deepEqual(
+    calls.map(({ method }) => method),
+    ['POST', 'GET']
+  )
+  assert.ok(calls[1].url.endsWith('/releases/tags/desktop-v0.2.7'))
+})
+
+test('release creation does not hide errors or adopt a draft or formal release', async () => {
+  for (const existing of [
+    null,
+    { id: 7, draft: true, prerelease: true },
+    { id: 7, draft: false, prerelease: false },
+  ]) {
+    const client = new GitHubReleaseClient({
+      repository: 'test/releases',
+      token: 'test-token',
+      request: async (_url, options) =>
+        options.method === 'POST'
+          ? new Response('creation rejected', { status: 422 })
+          : existing
+            ? Response.json(existing)
+            : new Response('', { status: 404 }),
+    })
+    await assert.rejects(client.createCandidateRelease({ tag: 'desktop-v0.2.7' }), /422/u)
+  }
+  const client = new GitHubReleaseClient({
+    repository: 'test/releases',
+    token: 'test-token',
+    request: async () => new Response('denied', { status: 403 }),
+  })
+  await assert.rejects(client.createCandidateRelease({ tag: 'desktop-v0.2.7' }), /403/u)
+})
 
 afterEach(async () => {
   await Promise.all(

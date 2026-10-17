@@ -40,6 +40,23 @@ void describe('conversation localization host contract', () => {
     assert.equal(readMessage('zh-CN', 'status.completed'), '本次执行已结束')
   })
 
+  void test('keeps distinct execution phases and guidance copy in the shared UI', () => {
+    for (const [key, zh, en] of [
+      ['status.phaseExecuting', '执行中', 'Executing'],
+      ['status.phaseResearching', '思考中', 'Thinking'],
+      ['status.phaseVerifying', '检查结果中', 'Checking results'],
+      ['status.phaseSynthesizing', '生成回复中', 'Writing response'],
+      [
+        'chat.answerQuestion',
+        '发送引导并跳过待处理问题',
+        'Send guidance and skip pending questions',
+      ],
+    ] as const) {
+      assert.equal(readMessage('zh-CN', key), zh)
+      assert.equal(readMessage('en-US', key), en)
+    }
+  })
+
   void test('renders the redesigned activity summary without leaking translation keys', () => {
     const blocks = [
       toolBlock('search', 'project:search'),

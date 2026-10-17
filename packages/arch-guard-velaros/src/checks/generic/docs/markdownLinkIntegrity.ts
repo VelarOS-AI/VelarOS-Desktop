@@ -8,7 +8,7 @@ import { isAbsoluteLikePath, toRelativePosix } from '../../../engine/plugin'
 /** Fenced examples describe syntax; only prose links address repository files. */
 function withoutFencedExamples(source: string): string {
   let fence: { character: string; length: number } | undefined
-  return source.split('\n').map((line) => {
+  return source.split(/\r?\n/u).map((line) => {
     const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line)
     if (fence) {
       if (marker && marker[1]![0] === fence.character && marker[1]!.length >= fence.length && !marker[2]!.trim()) fence = undefined

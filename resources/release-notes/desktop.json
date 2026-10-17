@@ -3,6 +3,38 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.7",
+      "releasedAt": "2026-10-17",
+      "title": {
+        "zh": "交互与执行状态修复",
+        "en": "Interaction and execution status fixes"
+      },
+      "added": {
+        "zh": ["日常任务默认启用浏览器能力，按需连接外部浏览器。"],
+        "en": [
+          "Enable browser capabilities by default in daily tasks, connecting an external browser on demand."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "交互表单支持回车继续或发送；等待交互时可从聊天框发送引导，并跳过待处理卡片。",
+          "区分准备、请求模型、思考、执行、检查与生成回复阶段，及时收敛异步脚本和交互卡片状态。",
+          "模型用量等待独立展示原因与预计重试时间，避免误显示为首次网络重连。",
+          "取消本地每小时及累计模型用量额度，并同步解除子任务、上下文整理的用量和调用次数限制。",
+          "修复 Windows 控制台中断、Skill 本地依赖安装和反馈日志符号链接检查，并统一文件定位提示的路径格式。",
+          "将内置 Node 升级到 24.22.0 LTS，开发工具链固定为 Bun 1.4.3。"
+        ],
+        "en": [
+          "Support Enter to continue or submit interaction forms; sending guidance while waiting skips pending cards.",
+          "Distinguish preparation, model requests, thinking, execution, verification and response generation; refresh asynchronous script and interaction outcomes.",
+          "Show model usage waits and retry times separately from network reconnection.",
+          "Remove local hourly and cumulative model usage quotas, including usage and call quotas for child tasks and context maintenance.",
+          "Fix Windows console interruption, local Skill dependency installation and feedback log symlink checks; normalize artifact location paths.",
+          "Upgrade bundled Node to 24.22.0 LTS and pin the development toolchain to Bun 1.4.3."
+        ]
+      }
+    },
+    {
       "version": "0.2.6",
       "releasedAt": "2026-10-15",
       "title": {

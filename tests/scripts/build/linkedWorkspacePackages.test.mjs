@@ -95,7 +95,7 @@ test('development startup rejects stale Platform packages nested in a workspace'
 
     assert.throws(
       () => assertInstalledVelarosPackageVersions(desktopRoot),
-      /packages\/ipc \/ @velaros-ai\/model：声明 \^0\.4\.12，当前 0\.4\.11/
+      /packages[\\/]ipc \/ @velaros-ai\/model：声明 \^0\.4\.12，当前 0\.4\.11/
     )
   } finally {
     await rm(root, { recursive: true, force: true })

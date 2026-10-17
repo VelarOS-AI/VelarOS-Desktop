@@ -6,6 +6,7 @@ import { isBlank, isEmpty, last, optionalWhen } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import {
   type ConversationView,
+  getChatStatusMeta,
   getThinkingStageLabel,
   useScrollToBottom,
 } from '@velaros-ai/ui/conversation'
@@ -142,6 +143,7 @@ export function useChatConversationViewModel({
     runtime.status,
     runtime.awaitingInputQuestion ?? '',
     runtime.awaitingConfirmationMessage ?? '',
+    runtime.modelWait?.retryAt ?? '',
     currentSession.workerThreads.length,
     last(currentSession.workerThreads)?.updatedAt ?? '',
   ].join(':')
@@ -185,13 +187,19 @@ export function useChatConversationViewModel({
     isStreaming && last(messages)?.role === 'assistant',
     last(messages)
   )
-  const hasStreamingThinkingBlock = hasActiveStreamingThinkingBlock(streamingAssistantMessage)
-  // 思考块流式时，取其首句/小标题当阶段名，盖过默认的「思考中」；否则回退到 trace 摘要。
+  const hasStreamingThinkingBlock =
+    runtime.teamPhase === 'researching' &&
+    hasActiveStreamingThinkingBlock(streamingAssistantMessage)
+  // 只有思考阶段才把思考首句/小标题附在阶段名称后，执行阶段不复用旧思考。
   const thinkingStageLabel =
     hasStreamingThinkingBlock && lastBlock?.type === 'thinking'
       ? getThinkingStageLabel(lastBlock.text)
       : null
-  const effectiveLiveTraceSummary = thinkingStageLabel || liveTraceSummary
+  // 运行阶段优先，旧回合的思考标题和 trace 不能盖住当前执行、等待或收尾状态。
+  const phaseLabel = getChatStatusMeta(projectConversationRuntimeForUi(runtime), locale).detail
+  const effectiveLiveTraceSummary =
+    runtime.modelWait?.message ||
+    (thinkingStageLabel ? `${phaseLabel} · ${thinkingStageLabel}` : phaseLabel || liveTraceSummary)
   const conversationIdentityState = {
     sessionId: currentSession.id,
     activeMemberSessionId: currentSession.id,

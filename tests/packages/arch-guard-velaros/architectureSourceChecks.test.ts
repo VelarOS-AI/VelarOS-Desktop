@@ -81,28 +81,31 @@ describe('architecture source checks', () => {
     )
   })
 
-  test('checks prose links while preserving fenced protocol examples', async () => {
-    await withFixture(
-      {
-        'docs/links.md': [
-          '````md',
-          '[sample](file:///tmp/missing)',
-          '```',
-          '[nested](./example.md)',
-          '````',
-          '~~~md',
-          '[sample](file:///C:/report.pdf)',
-          '~~~',
-          '[broken](./missing.md)',
-        ].join('\n'),
-      },
-      async (repositoryRoot) => {
-        expect(await runChecks(repositoryRoot, [markdownLinkIntegrity], {})).toEqual([
-          'docs/links.md -> ./missing.md: target does not exist.',
-        ])
-      }
-    )
-  })
+  test.each(['\n', '\r\n'])(
+    'checks prose links while preserving fenced protocol examples (%j)',
+    async (newline) => {
+      await withFixture(
+        {
+          'docs/links.md': [
+            '````md',
+            '[sample](file:///tmp/missing)',
+            '```',
+            '[nested](./example.md)',
+            '````',
+            '~~~md',
+            '[sample](file:///C:/report.pdf)',
+            '~~~',
+            '[broken](./missing.md)',
+          ].join(newline),
+        },
+        async (repositoryRoot) => {
+          expect(await runChecks(repositoryRoot, [markdownLinkIntegrity], {})).toEqual([
+            'docs/links.md -> ./missing.md: target does not exist.',
+          ])
+        }
+      )
+    }
+  )
 
   test('excludes archived documents without weakening active document checks', async () => {
     await withFixture(

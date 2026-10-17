@@ -41,7 +41,6 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   skillDefaultLabel: string
   composerOptions: ReturnType<typeof useChatComposerOptions>
   handleSend: ReturnType<typeof useChatPageComposerDraftInteractions>['handleSend']
-  isAwaitingInput: boolean
   isAwaitingInteraction: boolean
   isStreaming: boolean
   queuedComposerDrafts: ReturnType<typeof useQueuedComposerDrafts>
@@ -81,7 +80,6 @@ export function useChatPageComposerDraftQueueSubmission({
 
   // 单一交互状态：run 推进（流式/运行中）与等待交互互斥，不再各自组合原始信号。
   const interactionState = resolveChatInteractionState(isStreaming, runtime.status)
-  const isAwaitingInput = interactionState === 'awaiting-input'
   const isAwaitingInteraction = isChatInteractionAwaiting(interactionState)
   const hasActiveRun = isChatInteractionRunActive(interactionState)
   const hasDeferredQueuedMessages = queuedMessages.length > 0
@@ -113,7 +111,6 @@ export function useChatPageComposerDraftQueueSubmission({
 
   const composerDraft = useChatComposerDraftState({
     defaultGoalMode: currentSession.goalMode,
-    isAwaitingInput,
     scopeId: composerDraftScopeKey,
   })
   const composerDraftLatest = useLatest(composerDraft)
@@ -264,7 +261,7 @@ export function useChatPageComposerDraftQueueSubmission({
   const { guideQueuedComposerDraft, handleSend } = useChatPageComposerDraftInteractions({
     draft,
     canQueueComposerDraft,
-    canGuideCurrentTask: canQueueComposerDraft,
+    canGuideCurrentTask: canQueueComposerDraft || isAwaitingInteraction,
     composerDraftLatest,
     queuedComposerDrafts,
     submitComposerDraft: submitAuthenticatedComposerDraft,
@@ -284,7 +281,6 @@ export function useChatPageComposerDraftQueueSubmission({
     },
     composerOptions,
     handleSend,
-    isAwaitingInput,
     isAwaitingInteraction,
     isStreaming,
     queuedComposerDrafts,

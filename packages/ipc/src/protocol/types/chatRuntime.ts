@@ -5,6 +5,8 @@ import type { TeamExecutionPhase } from './team'
 export interface StreamPhasePayload {
   kind: 'phase'
   teamPhase: TeamExecutionPhase
+  /** 任务预算等待独立于网络重试；普通 phase 到达即清除。 */
+  modelWait?: { retryAt: number; message: string }
 }
 
 type ChatContextUsageAccountingSource =

@@ -1,19 +1,23 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 
 function readSource(path: string): string {
-  return readFileSync(join(repositoryRoot, path), 'utf8')
+  return readFileSync(join(repositoryRoot, path), 'utf8').replace(/\r\n/gu, '\n')
 }
 
 function listSources(directory: string, pattern: RegExp): string[] {
   return readdirSync(join(repositoryRoot, directory), { recursive: true, encoding: 'utf8' })
     .filter((entry) => pattern.test(entry))
-    .map((entry) => relative(repositoryRoot, join(repositoryRoot, directory, entry)))
+    .map((entry) =>
+      relative(repositoryRoot, join(repositoryRoot, directory, entry))
+        .split(sep)
+        .join('/')
+    )
 }
 
 function importsOf(source: string, pattern: RegExp): string[] {

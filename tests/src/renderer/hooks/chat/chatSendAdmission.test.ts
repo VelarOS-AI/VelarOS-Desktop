@@ -65,9 +65,6 @@ function fixture(
         provideGuidance: async () => {
           calls.push('guidance')
         },
-        provideInput: async () => {
-          calls.push('input')
-        },
         ...ports,
       },
     }
@@ -178,7 +175,7 @@ void test('guidance requires the original run to be active and reports its actua
   }
 })
 
-void test('awaiting input returns the actual receive result and empty drafts return false', async () => {
+void test('waiting interactions accept guidance with a stopped stream and empty drafts return false', async () => {
   const empty = fixture()
   assert.equal(
     await empty.send(
@@ -190,14 +187,14 @@ void test('awaiting input returns the actual receive result and empty drafts ret
   assert.deepEqual(empty.calls, [])
   for (const accepted of [true, false]) {
     const f = fixture({
-      provideInput: async () => {
+      provideGuidance: async () => {
         if (!accepted) throw new Error('answer rejected')
       },
     })
-    getChatStreamConsumer(f.session.id).prepareForStreamStart()
+    getChatStreamConsumer(f.session.id).resetToIdle()
     updateChatSession(f.session.id, (session) => ({
       ...session,
-      isStreaming: true,
+      isStreaming: false,
       runtime: {
         ...session.runtime,
         status: 'awaiting-input',

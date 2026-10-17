@@ -10,14 +10,13 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import {
   provideChatExecutionGuidance,
-  provideChatExecutionInput,
   sendChatExecutionRequest,
 } from '@/hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import {
   clearInactiveStreamingFlag,
   hasStaleStreamClaim,
   hasStaleUserAbortForFreshSend,
-  isAwaitingInputRunStatus,
+  isAwaitingInteractionRunStatus,
   repairOrphanStreamingClaim,
 } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import {
@@ -42,7 +41,6 @@ import { rendererIpc } from '@/ipc'
 
 import {
   applyGuidanceAcceptedToSession,
-  applyInteractionAnswerToSession,
   applyOptimisticUserMessageToSession,
   applySendStartToSession,
 } from '../../../state/session/chatExecutionActions'
@@ -115,7 +113,6 @@ interface ChatExecutionSendPorts {
   prepareWorkspace: typeof prepareWorkspaceForOutboundMessage
   sendRequest: typeof sendChatExecutionRequest
   provideGuidance: typeof provideChatExecutionGuidance
-  provideInput: typeof provideChatExecutionInput
 }
 
 type ChatExecutionSendMessage = (
@@ -140,7 +137,6 @@ export function createChatExecutionSendMessage(
     prepareWorkspace: prepareWorkspaceForOutboundMessage,
     sendRequest: sendChatExecutionRequest,
     provideGuidance: provideChatExecutionGuidance,
-    provideInput: provideChatExecutionInput,
     ...options.ports,
   }
   const send: ChatExecutionSendMessage = async (submission, target) => {
@@ -170,7 +166,9 @@ export function createChatExecutionSendMessage(
     const shouldAppendUserMessage = !isBlank(normalizedText) || hasAttachments || hasSerializedText
 
     // 会话仍声称在跑（未过期的 stream claim）但底层流与缓冲都已不存在 → 孤儿声明，修复后放行发送。
+    const awaitingInteraction = isAwaitingInteractionRunStatus(currentSession.runtime.status)
     const orphanStreamClaim =
+      !awaitingInteraction &&
       !hasStaleStreamClaim(currentSession) &&
       !isChatStreamActive(sessionId) &&
       !chatStreamingStore.streamSessions.has(sessionId)
@@ -200,18 +198,22 @@ export function createChatExecutionSendMessage(
     }
 
     const hasActiveStream = activeWorkspaceContextStreamActive && !streamClaimIsStale
-    if (submission.isGuidance && !hasActiveStream) return false
-    if (hasActiveStream && !isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
+    if (submission.isGuidance && !hasActiveStream && !awaitingInteraction) return false
+    if (hasActiveStream || awaitingInteraction) {
       if (!shouldAppendUserMessage) return false
 
-      if (activeWorkspaceContextStreamActive && submission.isGuidance) {
+      if (submission.isGuidance || awaitingInteraction) {
         const message = createUserMessage(
-          submission,
+          { ...submission, isGuidance: true },
           normalizedText,
           'sent',
           resolveLatestMessageRunScope(sessionForStreamingChecks.messages)
         )
         try {
+          if (awaitingInteraction) {
+            prepareSessionStreamStart(sessionId)
+            markSessionStreaming(sessionId, true)
+          }
           await ports.provideGuidance({ sessionId, message: serializeUserMessage(message) })
           updateChatSession(sessionId, (session) =>
             applyGuidanceAcceptedToSession(session, message)
@@ -221,6 +223,13 @@ export function createChatExecutionSendMessage(
           Log.tag('ChatSubmission').warn('运行中补充的话未被接收', {
             error: AppError.getMessage(error),
           })
+          const latest = getChatState().sessions.find((entry) => entry.id === sessionId)
+          if (
+            awaitingInteraction &&
+            latest?.runtime.lastRunStartedAt === currentSession.runtime.lastRunStartedAt &&
+            isAwaitingInteractionRunStatus(latest.runtime.status)
+          )
+            markSessionStreaming(sessionId, false)
           updateChatSession(sessionId, (session) =>
             session.runtime.lastRunStartedAt === currentSession.runtime.lastRunStartedAt
               ? {
@@ -249,26 +258,6 @@ export function createChatExecutionSendMessage(
         submission,
       })
       return true
-    }
-
-    // 等一句话回答时，输入框里写的就是回答：交给那张提问卡，回答写在卡上，不另起一条消息。
-    if (isAwaitingInputRunStatus(sessionForStreamingChecks.runtime.status)) {
-      if (isBlank(normalizedText)) return false
-
-      updateChatSession(sessionId, applyInteractionAnswerToSession)
-      prepareSessionStreamStart(sessionId)
-      markSessionStreaming(sessionId, true)
-
-      try {
-        await ports.provideInput({
-          sessionId,
-          answer: normalizedText,
-        })
-        return true
-      } catch (error) {
-        handleExecutionFailureForSession(sessionId, error)
-        return false
-      }
     }
 
     if (!shouldAppendUserMessage) return false

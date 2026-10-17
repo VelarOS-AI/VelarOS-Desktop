@@ -9,21 +9,21 @@ import { createStoragePathService } from '../../../../src/main/infrastructure/st
 
 void test('data root precedence and relative paths use the injected working directory', () => {
   const input = {
-    cwd: '/workspace',
+    cwd: join(tmpdir(), 'workspace'),
     platformDefault: 'default',
     env: { VELAROS_DATA_ROOT: 'env' },
     argv: ['app', '--data-root=flag'],
   }
-  assert.equal(resolveDataRoot(input), '/workspace/flag')
+  assert.equal(resolveDataRoot(input), join(input.cwd, 'flag'))
   assert.equal(
     resolveDataRoot({ ...input, argv: ['app', '--data-root', 'other'] }),
-    '/workspace/other'
+    join(input.cwd, 'other')
   )
   assert.equal(
     resolveDataRoot({ ...input, argv: ['app', '--data-root', '--other'] }),
-    '/workspace/env'
+    join(input.cwd, 'env')
   )
-  assert.equal(resolveDataRoot({ ...input, argv: [], env: {} }), '/workspace/default')
+  assert.equal(resolveDataRoot({ ...input, argv: [], env: {} }), join(input.cwd, 'default'))
 })
 
 void test('paths cache their own root and keep Electron and conversation state in host locations', () => {
@@ -38,10 +38,13 @@ void test('paths cache their own root and keep Electron and conversation state i
     assert.equal(paths.getDataRootDir(), configured)
     configured = join(root, 'second')
     assert.equal(paths.getDataRootDir(), join(root, 'first'))
-    assert.match(paths.getElectronUserDataDir(), /first\/electron$/)
-    assert.match(paths.getConversationRuntimeDir(), /appData\/VelarOS\/platform\/[a-f0-9]{64}$/)
+    assert.equal(paths.getElectronUserDataDir(), join(root, 'first', 'electron'))
+    assert.match(
+      paths.getConversationRuntimeDir().replaceAll('\\', '/'),
+      /appData\/VelarOS\/platform\/[a-f0-9]{64}$/
+    )
     const archive = paths.getSessionArchivePath('../session')
-    assert.match(archive, /sessions\/session\/archive$/)
+    assert.match(archive.replaceAll('\\', '/'), /sessions\/session\/archive$/)
     assert.equal(existsSync(archive), false)
     assert.equal(paths.getSessionArchiveDir('../session'), archive)
     assert.equal(existsSync(archive), true)

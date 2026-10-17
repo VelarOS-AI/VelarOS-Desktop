@@ -155,6 +155,20 @@ void test('program events open a writing card and hand over the full source when
   assert.equal(emitted[1]?.id, 'conversation:script:run-1:turn-1:0')
 })
 
+void test('async scripts stay scheduled for trace refresh after a later turn starts', () => {
+  const { emitted, board: target } = board()
+  writeProgram(target, 0, Source)
+  target.trace(trace([execution(ExecutionA, 0, { status: 'running', durationMs: null })]))
+  writeProgram(target, 0, 'later()', 'execute', 'turn-2')
+  assert.deepEqual(target.pendingTurns(), ['turn-1', 'turn-2'])
+  target.trace(trace([execution(ExecutionA, 0)]))
+  assert.deepEqual(target.pendingTurns(), ['turn-2'])
+  assert.equal(emitted.at(-1)?.status, 'succeeded')
+  assert.equal(emitted.at(-1)?.durationMs, 40)
+  target.settle()
+  assert.deepEqual(target.pendingTurns(), [])
+})
+
 void test('execution summaries land on the card at the same position of their turn', () => {
   const { emitted, board: target } = board()
   // 一段 observe 夹在两段 execute 中间：position 只数 execute

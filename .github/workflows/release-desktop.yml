@@ -1,0 +1,200 @@
+name: Release Desktop (all platforms)
+run-name: Desktop · ${{ inputs.channel }} · ${{ inputs.dry_run && 'build only' || 'publish' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel
+        type: choice
+        options: [stable, canary]
+        default: stable
+      dry_run:
+        description: Build and verify without publishing
+        type: boolean
+        default: false
+      restore_private:
+        description: Restore private visibility after an explicitly authorized temporary public build
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-all-platforms-release
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    uses: ./.github/workflows/release-mac.yml
+    with:
+      channel: ${{ inputs.channel }}
+      dry_run: ${{ inputs.dry_run }}
+      stage_only: true
+    secrets: inherit
+
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            target: win
+            platform: win32-x64
+          - runner: ubuntu-22.04
+            target: linux
+            platform: linux-x64
+    runs-on: ${{ matrix.runner }}
+    environment: release-candidates
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      HUSKY: '0'
+      CI: 'true'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      VELAROS_DESKTOP_UPDATE_CHANNEL: ${{ inputs.channel }}
+      PACKAGE_TARGET: ${{ matrix.target }}
+      PACKAGE_PLATFORM: ${{ matrix.platform }}
+    steps:
+      - name: Preserve source line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read pinned tool versions
+        id: versions
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+          const bun = manifest.packageManager?.match(/^bun@(\d+\.\d+\.\d+)$/)?.[1];
+          const node = manifest.optionalDependencies?.['node-bin-darwin-arm64'];
+          if (!bun || !/^\d+\.\d+\.\d+$/.test(node)) throw new Error('Missing pinned Bun / Node version');
+          appendFileSync(process.env.GITHUB_OUTPUT, `bun=${bun}\nnode=${node}\n`);
+          NODE
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.versions.outputs.node }}
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ steps.versions.outputs.bun }}
+      - name: Use Windows native archive tools
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archiveTools = Join-Path $env:RUNNER_TEMP 'native-archive-tools'
+          New-Item -ItemType Directory -Path $archiveTools -Force | Out-Null
+          Copy-Item -LiteralPath "$env:WINDIR\System32\tar.exe" -Destination (Join-Path $archiveTools 'tar.exe')
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $archiveTools
+      - name: Install Linux runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-0 libnss3 libasound2 libgbm1 libfuse2 xvfb
+      - name: Restore verified Platform snapshot
+        env:
+          GH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
+        run: node scripts/publishing/platformSnapshot.mjs
+      - name: Install frozen dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
+        run: bun install --frozen-lockfile
+      - name: Verify source identity
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+      - name: Build native package and run release gates
+        run: bun run scripts:run "package:$PACKAGE_TARGET"
+      - name: Verify packaged application and Windows updates
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a node scripts/build/verifyNativeLaunch.mjs
+          else
+            node scripts/build/verifyNativeLaunch.mjs
+            version="$(node -p 'require("./package.json").version')"
+            node scripts/build/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Desktop-$version-win-x64.zip" src/main/infrastructure/native/WindowsArchiveUpdater.ts
+            node scripts/build/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Desktop-$version-win-x64.zip" src/main/infrastructure/native/WindowsArchiveUpdater.ts on-quit
+          fi
+      - name: Upload immutable native stage
+        if: ${{ !inputs.dry_run }}
+        env:
+          VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+          VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+        run: |
+          git restore --source="$GITHUB_SHA" -- src/renderer/public/velaros-icon-dev.png
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          node scripts/publishing/publishReleaseCandidates.mjs \
+            --installers-dir artifacts/desktop --channel "$VELAROS_DESKTOP_UPDATE_CHANNEL" \
+            --stage-platform "$PACKAGE_PLATFORM" --source-commit "$GITHUB_SHA" \
+            --source-repository "$GITHUB_REPOSITORY"
+      - name: Retain native installers
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-${{ matrix.platform }}-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            artifacts/desktop/*.exe
+            artifacts/desktop/*.zip
+            artifacts/desktop/*.AppImage
+            artifacts/desktop/*.blockmap
+            artifacts/desktop/*.yml
+            artifacts/release-metadata/*.json
+          if-no-files-found: ignore
+          compression-level: 0
+          retention-days: 14
+
+  finalize:
+    needs: [mac, native]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-22.04
+    environment: release-candidates
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read pinned Node version
+        id: node
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          const version = JSON.parse(readFileSync('package.json', 'utf8')).optionalDependencies['node-bin-darwin-arm64'];
+          if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Missing pinned Node version');
+          appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
+          NODE
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          package-manager-cache: false
+      - name: Sign the complete three-platform catalog
+        env:
+          VELAROS_RELEASE_REPOSITORY: ${{ vars.VELAROS_RELEASE_REPOSITORY }}
+          VELAROS_RELEASE_REPO_TOKEN: ${{ secrets.VELAROS_RELEASE_REPO_TOKEN }}
+          VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY: ${{ secrets.VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY }}
+          VELAROS_RELEASE_ATTESTATION_KEY_ID: ${{ vars.VELAROS_RELEASE_ATTESTATION_KEY_ID }}
+          RELEASE_CHANNEL: ${{ inputs.channel }}
+        run: |
+          node scripts/publishing/publishReleaseCandidates.mjs --finalize-staged \
+            --channel "$RELEASE_CHANNEL" --source-commit "$GITHUB_SHA" \
+            --source-repository "$GITHUB_REPOSITORY" \
+            --require-staged-platform darwin-arm64 \
+            --require-staged-platform win32-x64 \
+            --require-staged-platform linux-x64
+
+  restore-privacy:
+    needs: [mac, native, finalize]
+    if: ${{ always() && inputs.restore_private }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Restore the explicitly requested private visibility
+        env:
+          GH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
+        run: gh api --method PATCH "repos/$GITHUB_REPOSITORY" -F private=true --silent

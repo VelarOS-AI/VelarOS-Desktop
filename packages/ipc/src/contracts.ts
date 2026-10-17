@@ -163,7 +163,6 @@ import type {
   ExecutionHasPendingInteractionRequest,
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
-  ExecutionProvideInputRequest,
 } from './protocol'
 
 interface IpcRequestContract<Req, Res> {
@@ -343,7 +342,6 @@ export type IpcRequestContracts = {
     ChatDebugTraceRequest,
     Result<ChatDebugTracePage>
   >
-  [IpcChannel.Execution_ProvideInput]: IpcRequestContract<ExecutionProvideInputRequest, void>
   [IpcChannel.Execution_ProvideGuidance]: IpcRequestContract<ExecutionProvideGuidanceRequest, void>
   [IpcChannel.Execution_AnswerInteraction]: IpcRequestContract<
     ExecutionAnswerInteractionRequest,

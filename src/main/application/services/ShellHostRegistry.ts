@@ -269,8 +269,24 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
   public async interruptConsole(
     request: ShellConsoleInterruptRequest
   ): Promise<ShellConsoleControlResult> {
-    const { host } = await this.requireTask(request.taskId, request.sessionId)
-    return host.interruptConsole(request)
+    const { host, task } = await this.requireTask(request.taskId, request.sessionId)
+    const result = await host.interruptConsole(request)
+    if (
+      process.platform !== 'win32' ||
+      task.console?.channel !== 'pipe' ||
+      result.accepted ||
+      result.status !== 'running'
+    )
+      return result
+    // Platform 0.6.61 的管道中断使用非强制 taskkill，Windows 控制台进程会拒绝。
+    // 走已有受管任务终止接口，仍核对进程身份并等待退出；PTY 保留真正的 Ctrl+C。
+    const report = await this.terminateBackgroundTask({ ...request, force: true })
+    return {
+      taskId: report.taskId,
+      accepted: report.terminated,
+      status: report.statusAfter,
+      message: report.message,
+    }
   }
 
   public async resizeConsole(

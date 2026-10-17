@@ -16,7 +16,6 @@ export type { DebugIpcTapEvent } from './debugTraceTypes'
 const ChatExecutionDebugIpcChannels = new Set<string>([
   IpcChannel.Chat_Send,
   IpcChannel.Chat_Abort,
-  IpcChannel.Execution_ProvideInput,
   IpcChannel.Execution_ProvideGuidance,
   IpcChannel.Execution_AnswerInteraction,
 ])

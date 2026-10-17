@@ -201,7 +201,20 @@ gh run watch <运行ID> --repo VelarOS-AI/VelarOS-Desktop --exit-status
 | Environment variables | `VELAROS_RELEASE_REPOSITORY` | `VelarOS-AI/VelarOS-Releases` |
 | Environment variables | `VELAROS_RELEASE_ATTESTATION_KEY_ID`、`VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS` | 与本机发布一致的签名身份及受信公钥 |
 
-证书/profile 到期时更新 environment secrets，再运行 `check_only=true`。profile 仍须满足 App ID、WebAuthn group 和至少 30 天有效期；缺少配置时直接报出对应变量名，不降级为未签名包。私有仓库的 runner 使用组织 Actions 额度，额度不足须在 GitHub 账单配置中处理，不能通过修改仓库可见性绕过。
+证书/profile 到期时更新 environment secrets，再运行 `check_only=true`。profile 仍须满足 App ID、WebAuthn group 和至少 30 天有效期；缺少配置时直接报出对应变量名，不降级为未签名包。
+
+### 三平台 Actions 正式打包
+
+[Release Desktop (all platforms)](../.github/workflows/release-desktop.yml) 通过手动触发并行构建 macOS arm64、Windows x64 和 Linux x64。Mac 复用上述签名、公证工作流并仅上传 staged 资产；Windows/Linux 在目标系统打包后真实启动应用，Windows 另验证立即更新及退出后更新。三个平台全部成功后，独立 finalizer 强制要求三个 staged 平台，统一签署完整 catalog 和完成回执。
+
+```powershell
+gh workflow run release-desktop.yml --repo VelarOS-AI/VelarOS-Desktop --ref main -f channel=stable
+gh run list --repo VelarOS-AI/VelarOS-Desktop --workflow release-desktop.yml --limit 5
+```
+
+`dry_run=true` 只构建和验证，产物保留在 Actions artifacts。正常发布使用源码清单中的版本，不自动加版本、不覆盖不同字节。Windows 沿用当前未配置 Authenticode 证书的发布策略；Mac 仍强制 Developer ID 签名及公证。
+
+默认保持源仓库私有。如果 GitHub 明确因额度阻止运行，且维护者已明确授权临时公开，才调整可见性并重新触发，额外传 `-f restore_private=true`。工作流会在成功、失败或取消后的清理 job 中恢复私有；触发者还须核对最终可见性，清理 job 未运行时手动恢复。该选项只负责恢复私有，不会主动公开仓库。
 
 ### 共同前置条件
 

@@ -2,6 +2,20 @@ name: Release macOS Desktop
 run-name: macOS Desktop · ${{ inputs.channel }} · ${{ inputs.check_only && 'check' || inputs.dry_run && 'build only' || 'publish' }}
 
 on:
+  workflow_call:
+    inputs:
+      channel:
+        type: string
+        required: true
+      dry_run:
+        type: boolean
+        default: false
+      check_only:
+        type: boolean
+        default: false
+      stage_only:
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       channel:
@@ -118,6 +132,7 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel }}
           RELEASE_DRY_RUN: ${{ inputs.dry_run }}
           RELEASE_CHECK_ONLY: ${{ inputs.check_only }}
+          RELEASE_STAGE_ONLY: ${{ inputs.stage_only }}
         run: |
           for name in VELAROS_RELEASE_REPOSITORY VELAROS_RELEASE_REPO_TOKEN VELAROS_RELEASE_ATTESTATION_KEY_ID VELAROS_RELEASE_ATTESTATION_PUBLIC_KEYS VELAROS_RELEASE_ATTESTATION_PRIVATE_KEY; do
             test -n "${!name}" || { echo "Missing release-candidates configuration: $name"; exit 1; }
@@ -128,6 +143,7 @@ jobs:
           elif [ "$RELEASE_DRY_RUN" = true ]; then
             args+=(--dry-run)
           fi
+          if [ "$RELEASE_STAGE_ONLY" = true ]; then args+=(--stage-only); fi
           bun run release "${args[@]}"
       - name: Retain installers and release receipts
         if: ${{ always() && !inputs.check_only }}

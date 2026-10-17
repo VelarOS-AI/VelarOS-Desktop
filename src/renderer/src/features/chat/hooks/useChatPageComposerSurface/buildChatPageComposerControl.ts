@@ -30,7 +30,6 @@ interface BuildChatPageComposerControlArgs {
     | 'composerDraft'
     | 'composerOptions'
     | 'handleSend'
-    | 'isAwaitingInput'
     | 'isAwaitingInteraction'
     | 'isPreflightPending'
     | 'isStreaming'
@@ -100,11 +99,8 @@ export function buildChatPageComposerControl({
           selectedId: selectedFollowUpSuggestionId,
           onSelect: onSelectFollowUpSuggestion,
         },
-        // 等卡片上的回答时输入框停用；等一句话的回答时输入框写的就是回答。
-        disabled:
-          runtime.status === 'stopping' ||
-          (wiring.isAwaitingInteraction && !wiring.isAwaitingInput) ||
-          wiring.isPreflightPending,
+        // 卡片上的回答与主输入框的引导各有入口；等待交互时仍可补充或改变方向。
+        disabled: runtime.status === 'stopping' || wiring.isPreflightPending,
         onValueChange: wiring.composerDraft.setInput,
         onSelectionChange: wiring.composerDraft.setSelection,
         virtualPasteReferences: draft.virtualPasteReferences,
@@ -114,18 +110,11 @@ export function buildChatPageComposerControl({
       attachments: {
         files: draft.files,
         onOpenFile,
-        onFilesChange: optionalWhen(
-          !(wiring.isAwaitingInput || wiring.isPreflightPending),
-          wiring.composerDraft.setFiles
-        ),
+        onFilesChange: optionalWhen(!wiring.isPreflightPending, wiring.composerDraft.setFiles),
       },
       queue: {
-        canEnqueue:
-          isRunActive &&
-          runtime.status !== 'stopping' &&
-          !wiring.isAwaitingInteraction &&
-          !wiring.isPreflightPending,
-        answering: wiring.isAwaitingInput && runtime.status !== 'stopping',
+        canEnqueue: isRunActive && runtime.status !== 'stopping' && !wiring.isPreflightPending,
+        answering: wiring.isAwaitingInteraction && runtime.status !== 'stopping',
         errorMessage: wiring.queuedComposerDrafts.errorMessage,
         queuedDrafts: wiring.queuedComposerDrafts.drafts,
         isQueueDraining: wiring.queuedComposerDrafts.isDraining,
@@ -134,9 +123,7 @@ export function buildChatPageComposerControl({
         onQueuedDraftRemove: wiring.queuedComposerDrafts.removeDraft,
         onQueuedDraftUpdate: wiring.queuedComposerDrafts.updateDraft,
         onQueuedDraftGuide: optionalWhen(
-          runtime.status !== 'stopping' &&
-            !wiring.isAwaitingInteraction &&
-            !wiring.isPreflightPending,
+          runtime.status !== 'stopping' && !wiring.isPreflightPending,
           wiring.guideQueuedComposerDraft
         ),
         onQueuedDraftEditingChange: wiring.queuedComposerDrafts.setEditingId,

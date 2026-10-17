@@ -109,7 +109,7 @@ void describe('project file browser — listing', () => {
     assert.equal(hasChildren.dotted, false)
   })
 
-  void test('skips a dangling symlink and treats an unreadable directory as empty', async () => {
+  void test('skips a dangling symlink', async () => {
     const listing = await browser.listDirectory({
       sessionId: SessionId,
       projectRoot: root,
@@ -117,10 +117,26 @@ void describe('project file browser — listing', () => {
     })
 
     assert.deepEqual(
-      listing.entries.map((entry) => [entry.name, entry.hasChildren]),
-      [['locked', false]]
+      listing.entries.map((entry) => entry.name),
+      ['locked']
     )
   })
+
+  // chmod 不会在 Windows 上撤销目录的 ACL；root 也能读取 POSIX 的 000 目录。
+  void test(
+    'treats an unreadable directory as empty',
+    {
+      skip: process.platform === 'win32' || process.getuid?.() === 0,
+    },
+    async () => {
+      const listing = await browser.listDirectory({
+        sessionId: SessionId,
+        projectRoot: root,
+        path: 'odd',
+      })
+      assert.equal(listing.entries.find((entry) => entry.name === 'locked')?.hasChildren, false)
+    }
+  )
 
   void test('includes hidden entries only on request and never the repository internals', async () => {
     const listing = await browser.listDirectory({

@@ -70,7 +70,8 @@ void test('the active project root drives execution and relative paths; removing
     service.addRoot('member', second, { activate: false })
     assert.equal(service.getExecutionRootPath('member'), first)
     assert.equal(service.resolveWorkspaceRootPath('member', 'src/a.ts'), join(first, 'src/a.ts'))
-    assert.equal(service.resolveWorkspaceRootPath('member', '/abs/file'), '/abs/file')
+    const absolute = join(root, 'absolute', 'file')
+    assert.equal(service.resolveWorkspaceRootPath('member', absolute), absolute)
     assert.equal(service.resolveWorkspaceRootPath('member', '  '), first)
     assert.deepEqual(
       service.getOverview('member').projectRoots.map(({ path, active, exists }) => ({
