@@ -13,6 +13,13 @@ on:
         description: Build and verify without publishing
         type: boolean
         default: false
+      finalize_only:
+        description: Finalize three previously verified and uploaded platforms without rebuilding
+        type: boolean
+        default: false
+      source_commit:
+        description: Full original source commit (required for finalize_only)
+        type: string
       restore_private:
         description: Restore private visibility after an explicitly authorized temporary public build
         type: boolean
@@ -27,6 +34,7 @@ concurrency:
 
 jobs:
   mac:
+    if: ${{ !inputs.finalize_only }}
     uses: ./.github/workflows/release-mac.yml
     with:
       channel: ${{ inputs.channel }}
@@ -35,6 +43,7 @@ jobs:
     secrets: inherit
 
   native:
+    if: ${{ !inputs.finalize_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -135,6 +144,7 @@ jobs:
             --source-repository "$GITHUB_REPOSITORY"
       - name: Retain native installers
         if: ${{ always() }}
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.platform }}-${{ github.sha }}-${{ github.run_attempt }}
@@ -151,14 +161,24 @@ jobs:
 
   finalize:
     needs: [mac, native]
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !cancelled() && !inputs.dry_run && (inputs.finalize_only || (needs.mac.result == 'success' && needs.native.result == 'success')) }}
     runs-on: ubuntu-22.04
     environment: release-candidates
     timeout-minutes: 20
+    env:
+      RELEASE_SOURCE_COMMIT: ${{ inputs.finalize_only && inputs.source_commit || github.sha }}
     steps:
+      - name: Require the original immutable source for recovery
+        env:
+          FINALIZE_ONLY: ${{ inputs.finalize_only }}
+          REQUESTED_SOURCE_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          if [ "$FINALIZE_ONLY" = true ]; then
+            [[ "$REQUESTED_SOURCE_COMMIT" =~ ^[a-f0-9]{40}$ ]] || { echo 'Recovery requires a full original source commit'; exit 1; }
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.RELEASE_SOURCE_COMMIT }}
           persist-credentials: false
       - name: Read pinned Node version
         id: node
@@ -182,7 +202,7 @@ jobs:
           RELEASE_CHANNEL: ${{ inputs.channel }}
         run: |
           node scripts/publishing/publishReleaseCandidates.mjs --finalize-staged \
-            --channel "$RELEASE_CHANNEL" --source-commit "$GITHUB_SHA" \
+            --channel "$RELEASE_CHANNEL" --source-commit "$RELEASE_SOURCE_COMMIT" \
             --source-repository "$GITHUB_REPOSITORY" \
             --require-staged-platform darwin-arm64 \
             --require-staged-platform win32-x64 \

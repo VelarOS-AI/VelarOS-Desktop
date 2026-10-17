@@ -58,7 +58,9 @@ test('three-platform release finalizes only after all native checks and restores
   assert.equal(workflow.on.workflow_dispatch.inputs.restore_private.default, false)
   assert.equal(workflow.jobs.mac.uses, './.github/workflows/release-mac.yml')
   assert.equal(workflow.jobs.mac.with.stage_only, true)
+  assert.equal(workflow.jobs.mac.if, '${{ !inputs.finalize_only }}')
   const native = workflow.jobs.native
+  assert.equal(native.if, '${{ !inputs.finalize_only }}')
   assert.equal(native.strategy['fail-fast'], false)
   assert.deepEqual(native.strategy.matrix.include, [
     { runner: 'windows-2022', target: 'win', platform: 'win32-x64' },
@@ -69,8 +71,16 @@ test('three-platform release finalizes only after all native checks and restores
   assert.ok(verifyIndex >= 0 && uploadIndex > verifyIndex)
   const finalize = workflow.jobs.finalize
   assert.deepEqual(finalize.needs, ['mac', 'native'])
-  assert.equal(finalize.if, '${{ !inputs.dry_run }}')
+  assert.equal(
+    finalize.if,
+    "${{ !cancelled() && !inputs.dry_run && (inputs.finalize_only || (needs.mac.result == 'success' && needs.native.result == 'success')) }}"
+  )
+  assert.equal(workflow.on.workflow_dispatch.inputs.finalize_only.default, false)
+  assert.match(finalize.steps[0].run, /\^\[a-f0-9\]\{40\}\$/u)
+  const checkout = finalize.steps.find((step) => step.uses?.startsWith('actions/checkout@'))
+  assert.equal(checkout.with.ref, '${{ env.RELEASE_SOURCE_COMMIT }}')
   const publisher = finalize.steps.find((step) => step.run?.includes('--finalize-staged'))
+  assert.match(publisher.run, /--source-commit "\$RELEASE_SOURCE_COMMIT"/u)
   for (const platform of ['darwin-arm64', 'win32-x64', 'linux-x64']) {
     assert.ok(publisher.run.includes(`--require-staged-platform ${platform}`))
   }
@@ -82,6 +92,21 @@ test('three-platform release finalizes only after all native checks and restores
     for (const step of job.steps) {
       if (step.run) assert.doesNotMatch(step.run, /\$\{\{/u)
       if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/u)
+    }
+  }
+})
+
+test('optional Actions backups cannot fail an already uploaded release', async () => {
+  for (const [file, jobName] of [
+    ['release-desktop.yml', 'native'],
+    ['release-mac.yml', 'release'],
+  ]) {
+    const workflow = parse(await readFile(resolve(repoRoot, '.github/workflows', file), 'utf8'))
+    const steps = workflow.jobs[jobName].steps
+    const backup = steps.find((step) => step.uses?.startsWith('actions/upload-artifact@'))
+    assert.equal(backup['continue-on-error'], true)
+    for (const step of steps.filter((candidate) => candidate !== backup)) {
+      assert.notEqual(step['continue-on-error'], true, `${step.name} must remain blocking`)
     }
   }
 })

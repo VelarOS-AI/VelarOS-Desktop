@@ -216,6 +216,14 @@ gh run list --repo VelarOS-AI/VelarOS-Desktop --workflow release-desktop.yml --l
 
 默认保持源仓库私有。如果 GitHub 明确因额度阻止运行，且维护者已明确授权临时公开，才调整可见性并重新触发，额外传 `-f restore_private=true`。工作流会在成功、失败或取消后的清理 job 中恢复私有；触发者还须核对最终可见性，清理 job 未运行时手动恢复。该选项只负责恢复私有，不会主动公开仓库。
 
+安装包以公开发行仓库中的不可变资产为准；Actions artifact 只是额外备份，存储额度耗尽不会阻断已验证产物的发布。若历史运行在备份或汇总阶段失败，先核对三个平台的构建、启动验证和 staged 上传全部通过，再用原始 40 位提交恢复汇总；不要重建或覆盖同版本安装包：
+
+```bash
+gh workflow run release-desktop.yml --repo VelarOS-AI/VelarOS-Desktop --ref main -f channel=stable -f finalize_only=true -f source_commit=<original-40-character-commit>
+```
+
+恢复流程仍要求三个平台齐全，并逐项校验源提交、文件大小及 SHA-256；缺少任一平台或来源不一致都会失败。
+
 ### 共同前置条件
 
 1. 所有平台必须从同一个已提交、已 push 的 source commit 构建。发布入口会拒绝 dirty tree
