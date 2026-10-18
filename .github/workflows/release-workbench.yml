@@ -273,6 +273,66 @@ jobs:
           echo "APPLE_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
           echo 'APPLE_KEYCHAIN_PROFILE=velaros-notary' >> "$GITHUB_ENV"
           rm -f "$certificate"
+      - name: Recover transient Apple ticket connections
+        if: runner.os == 'macOS' && steps.reuse.outputs.complete != 'true'
+        run: |
+          test -x /usr/bin/xcrun
+          directory="$RUNNER_TEMP/workbench-apple-tools"
+          mkdir -p "$directory"
+          cat > "$directory/xcrun.mjs" <<'NODE'
+          // BEGIN WORKBENCH APPLE RECOVERY
+          import { execFile } from 'node:child_process';
+          import { promisify } from 'node:util';
+          import { setTimeout as delay } from 'node:timers/promises';
+          const executeFile = promisify(execFile);
+          export function isAppleTicketCommand(command, args) {
+            return command === 'xcrun' && args[0] === 'stapler' && ['staple', 'validate'].includes(args[1]);
+          }
+          export function isAppleConnectionLost(message) {
+            return typeof message === 'string'
+              && /NSURLErrorDomain Code=-1005\b/.test(message)
+              && message.includes('https://api.apple-cloudkit.com/database/1/com.apple.gk.ticket-delivery/production/public/records/lookup');
+          }
+          export async function executeAppleValidation(command, args, { execute = executeFile, wait = delay } = {}) {
+            const ticketCommand = isAppleTicketCommand(command, args);
+            for (let attempt = 0; attempt < 3; attempt++) {
+              try {
+                const { stdout, stderr } = await execute(command, args, { timeout: 120000, maxBuffer: 1024 * 1024 });
+                if (stdout) process.stdout.write(stdout);
+                if (stderr) process.stderr.write(stderr);
+                return;
+              } catch (error) {
+                if (!ticketCommand || error?.code !== 68 || !isAppleConnectionLost(`${error?.stdout ?? ''}\n${error?.stderr ?? ''}`) || attempt === 2) throw error;
+                console.warn(`Apple ticket connection interrupted; retrying ${args[1]} (${attempt + 1}/2)`);
+                await wait((attempt + 1) * 15000);
+              }
+            }
+          }
+          // END WORKBENCH APPLE RECOVERY
+          import { spawn } from 'node:child_process';
+          const args = process.argv.slice(2);
+          if (isAppleTicketCommand('xcrun', args)) {
+            try {
+              await executeAppleValidation('xcrun', args, { execute: (_command, values, options) => executeFile('/usr/bin/xcrun', values, options) });
+            } catch (error) {
+              if (error.stdout) process.stdout.write(error.stdout);
+              if (error.stderr) process.stderr.write(error.stderr);
+              if (!error.stdout && !error.stderr) console.error(error.message);
+              process.exitCode = typeof error.code === 'number' ? error.code : 1;
+            }
+          } else {
+            // Preserve all other Apple commands, including notarytool and its stdio.
+            const child = spawn('/usr/bin/xcrun', args, { stdio: 'inherit' });
+            child.once('error', error => { console.error(error.message); process.exitCode = 1; });
+            child.once('exit', code => { process.exitCode = code ?? 1; });
+          }
+          NODE
+          cat > "$directory/xcrun" <<'SH'
+          #!/bin/bash
+          exec node "$(dirname "$0")/xcrun.mjs" "$@"
+          SH
+          chmod +x "$directory/xcrun"
+          echo "$directory" >> "$GITHUB_PATH"
       - name: Build native package
         if: steps.reuse.outputs.available != 'true'
         run: |
