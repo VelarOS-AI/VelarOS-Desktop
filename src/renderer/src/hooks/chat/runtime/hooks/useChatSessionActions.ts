@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { isBlank, isPresent, Log, toNullable } from '@velaros-ai/core'
+import { isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import { Result } from '@velaros-ai/core/result'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
@@ -120,7 +120,6 @@ export interface UseChatSessionActionsReturn {
   setSessionModelSelection: (
     provider: ChatProviderId,
     model: string,
-    defaultSelection: { provider: ChatProviderId; model: string },
     options?: { sessionId?: LooseOptional<string> }
   ) => void
   renameSession: (sessionId: string, title: string) => boolean
@@ -587,20 +586,11 @@ export function useChatSessionActions({
     (
       provider: ChatProviderId,
       model: string,
-      defaultSelection: { provider: ChatProviderId; model: string },
       options?: { sessionId?: LooseOptional<string> }
     ): void => {
-      const normalizedModel = model.trim()
-      const normalizedDefaultModel = defaultSelection.model.trim()
-      const nextSelectedProvider =
-        provider === defaultSelection.provider && normalizedModel === normalizedDefaultModel
-          ? null
-          : provider
-      const nextSelectedModel =
-        isBlank(normalizedModel) ||
-        (!nextSelectedProvider && normalizedModel === normalizedDefaultModel)
-          ? ''
-          : normalizedModel
+      // 显式选择固定到会话，即使等于当前默认值也不能折叠成「跟随默认」。
+      const nextSelectedProvider = provider
+      const nextSelectedModel = model.trim()
 
       setChatState((prev) => {
         const activeId =

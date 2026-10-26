@@ -424,9 +424,6 @@ export default function TokenUsagePage(): ReactElement {
                 <dd>{formatCompactNumber(locale, overview.outputTokens)}</dd>
               </div>
             </dl>
-            {overview.unknownRequests > 0 && (
-              <p>{t('account.tokenUsageUnknownRequests', { count: overview.unknownRequests })}</p>
-            )}
           </article>
 
           <article className={styles.metricGroup}>
@@ -469,10 +466,6 @@ export default function TokenUsagePage(): ReactElement {
         </section>
 
         <ChatUsageHistory sessions={sessions} />
-
-        <footer className={styles.notice}>
-          <p>{t('account.tokenUsageDisclaimer')}</p>
-        </footer>
       </div>
     </main>
   )

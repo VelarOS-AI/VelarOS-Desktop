@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { IpcChannel } from '@velaros/ipc'
 import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 
-import { Log } from '@velaros-ai/core'
+import { Log, toNullable } from '@velaros-ai/core'
 import { velarosSharedResources } from '@velaros-ai/core/platform/shared-resources'
 import { type VelarCloudModelRuntimeApi } from '@velaros-ai/model'
 
@@ -98,6 +98,7 @@ export function assembleAccount(deps: {
       BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()) &&
       powerMonitor.getSystemIdleTime() < 5 * 60,
     onAccountSnapshot: (snapshot) => {
+      productAnalyticsMetrics.setRuntimeIdentity(toNullable(snapshot?.account.id))
       officialMemberAccess =
         snapshot?.account.membershipLevel === 'ultra' || !!snapshot?.account.administrator
       if (snapshot) typedIpc.renderer.broadcast(IpcChannel.Account_SnapshotChanged, snapshot)

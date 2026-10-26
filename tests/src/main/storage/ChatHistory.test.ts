@@ -130,6 +130,33 @@ void test('chunked history preserves opaque product fields and pages at injected
   }
 })
 
+void test('saving summary-only workers preserves their stored execution history in both save paths', async () => {
+  const f = await fixture()
+  try {
+    const input = snapshot(1)
+    await f.state.saveSession('session', input)
+    const summary = {
+      ...input,
+      workerThreads: [{ threadId: 'worker', title: 'updated title', messages: [] }],
+    }
+    await f.state.saveSession('session', summary)
+    const detail = await f.state.loadWorkerThreadDetail('session', 'worker')
+    assert.equal(detail?.title, 'updated title')
+    assert.deepEqual(detail?.messages, [{ text: 'worker history' }])
+    f.state.saveSessionSync('session', {
+      ...summary,
+      session: { ...summary.session, title: 'closed' },
+    })
+    assert.deepEqual((await f.state.loadWorkerThreadDetail('session', 'worker'))?.messages, [
+      { text: 'worker history' },
+    ])
+    await f.state.saveSession('session', { ...input, workerThreads: [] })
+    assert.equal(await f.state.loadWorkerThreadDetail('session', 'worker'), null)
+  } finally {
+    await f.dispose()
+  }
+})
+
 void test('a saved manifest drops the branch model and execution graph older versions wrote', async () => {
   const f = await fixture()
   try {

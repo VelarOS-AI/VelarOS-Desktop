@@ -345,15 +345,31 @@ function resolveRestoredPendingInteraction(
 }
 
 function normalizeRestoredRuntime(
-  session: Pick<StoredChatSession, 'isStreaming' | 'runtime'>
+  session: Pick<StoredChatSession, 'isStreaming' | 'runtime' | 'messageRunMarkers'>
 ): ChatSession['runtime'] {
-  const rawRuntime = (session.runtime ?? createRuntimeState()) as Partial<ChatSession['runtime']>
+  const rawRuntime: Partial<ChatSession['runtime']> = {
+    ...(session.runtime ?? createRuntimeState()),
+  }
+  const settled = session.messageRunMarkers?.findLast(
+    (marker) =>
+      marker.startedAt === rawRuntime.lastRunStartedAt &&
+      marker.timestamp === rawRuntime.lastRunFinishedAt &&
+      ['completed', 'failed', 'aborted'].includes(marker.status)
+  )
+  // 恢复旧版本乱序回放留下的矛盾状态；只认同一次运行已持久化的终态回执。
+  if (settled && (rawRuntime.status === 'running' || rawRuntime.status === 'stopping')) {
+    rawRuntime.status = settled.status
+    rawRuntime.teamPhase = settled.status === 'completed' ? 'completed' : null
+    rawRuntime.lastError = settled.detail
+  }
   const defaultRuntime = createRuntimeState()
   const restoredPendingInteraction = resolveRestoredPendingInteraction(
     rawRuntime.status === 'stopping' ? {} : rawRuntime
   )
   const isRunningEphemeral =
-    rawRuntime.status === 'running' || rawRuntime.status === 'stopping' || session.isStreaming
+    rawRuntime.status === 'running' ||
+    rawRuntime.status === 'stopping' ||
+    (session.isStreaming && !settled)
 
   return {
     ...defaultRuntime,

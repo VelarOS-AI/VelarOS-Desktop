@@ -13,7 +13,7 @@ export const PublicModelCostCatalogCacheMs = 15 * 60_000
 
 export const DesktopDeviceIdHeader = 'X-VelarOS-Device-Id'
 
-export const ProductAnalyticsUploadIntervalMs = 24 * 60 * 60_000
+export const ProductAnalyticsUploadIntervalMs = 15 * 60_000
 
 export const MaximumProductAnalyticsSampleSeconds = 1_800
 

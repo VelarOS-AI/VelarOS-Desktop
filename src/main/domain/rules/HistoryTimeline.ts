@@ -254,6 +254,19 @@ export function createWorkerThreadSummaries(
   })
 }
 
+/** 摘要水合后的空 messages 表示详情尚未加载，保存元数据时不能抹掉磁盘上的执行过程。 */
+export function preserveWorkerThreadMessages(
+  incoming: Array<Record<string, unknown>>,
+  existing: Array<Record<string, unknown>>
+): Array<Record<string, unknown>> {
+  const byId = new Map(existing.map((thread) => [thread.threadId, thread]))
+  return incoming.map((thread) => {
+    if (isArray(thread.messages) && !isEmpty(thread.messages)) return thread
+    const previous = byId.get(thread.threadId)
+    return previous ? { ...thread, messages: previous.messages } : thread
+  })
+}
+
 /** 用独立详情补齐线程摘要，保留尚未落盘的摘要。 */
 export function mergeWorkerThreadSummariesWithDetails(
   summaries: Array<Record<string, unknown>>,

@@ -746,6 +746,8 @@ test(
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done')
     assert.equal(f.frames.length, 4)
+    assert.match(f.frames[1].instructions, /每段执行代码的第一行写一句注释/)
+    assert.match(f.frames[1].instructions, /面向用户的回复使用简体中文/)
     const [worker] = JSON.parse(await readFile(join(f.workspace, 'worker-profiles.json'), 'utf8'))
     assert.equal(worker.name, 'worker')
     for (const field of ['modelCalls', 'modelTokens', 'turns']) assert(worker[field] > 31_000_000)
@@ -763,6 +765,21 @@ test(
     assert(!worker.modules.includes('velaros:computer'))
     const result = JSON.parse(await readFile(join(f.workspace, 'worker-result.json'), 'utf8'))
     assert.equal(result.status, 'completed', JSON.stringify(result))
+    const agentNotices = f.events.filter((event) => event.kind === 'conversation-agent')
+    const activity = agentNotices.at(-1)?.payload.activity ?? []
+    assert(
+      activity.some(
+        (item) => item.kind === 'conversation-script' && item.payload.status === 'succeeded'
+      ),
+      JSON.stringify(agentNotices)
+    )
+    assert(
+      activity.some(
+        (item) =>
+          item.kind === 'conversation-text' && item.payload.text.trim() === 'Child finished.'
+      ),
+      JSON.stringify(activity)
+    )
   }
 )
 

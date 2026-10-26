@@ -32,7 +32,7 @@ bun link @velaros-ai/velaros @velaros-ai/model @velaros-ai/script @velaros-ai/co
 
 Desktop 只消费这些包的公开 dist：改了 Platform 或 UI 要先在对应仓重新构建。`bun run build:incremental` 按依赖顺序构建已链接的 Platform 包与 Desktop，输入没变的步骤跳过。
 
-当前固定快照为 Platform v0.6.62，包含 Context 0.10.0、Agent 9.9.0、Script 0.3.0 和 Velaros 0.6.4；来源提交、归档哈希与完整包清单见 `resources/runtime-snapshot.json`。正式打包使用这份清单及锁文件，在隔离安装中验证接口与启动行为。
+当前固定快照为 Platform v0.6.66，包含 Context 0.10.0、Agent 9.9.0、Script 0.3.2 和 Velaros 0.6.8；来源提交、归档哈希与完整包清单见 `resources/runtime-snapshot.json`。正式打包使用这份清单及锁文件，在隔离安装中验证接口与启动行为。
 
 ## 日常命令
 

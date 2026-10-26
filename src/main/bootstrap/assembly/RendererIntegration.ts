@@ -26,6 +26,7 @@ import {
   type ProductAnalyticsConsentOptions,
 } from '../../application/state/ProductAnalyticsConsent'
 import { createProductAnalyticsMetrics } from '../../application/state/ProductAnalyticsMetrics'
+import { isProductAnalyticsReady } from '../../domain/rules/AnalyticsRules'
 
 /** 聊天采样和账号上报共用一份进程内统计。 */
 export const productAnalyticsMetrics = createProductAnalyticsMetrics()
@@ -35,6 +36,7 @@ export function assembleProductAnalyticsConsent(
   config: ConfigServiceApi,
   cloud: Pick<ProductAnalyticsConsentOptions, 'recordConsent' | 'flushAnalytics'>
 ): ProductAnalyticsConsentApi {
+  productAnalyticsMetrics.setEnabled(isProductAnalyticsReady(config.systemConfig.advancedRuntime))
   return new ProductAnalyticsConsent({
     ...cloud,
     readState: () => config.systemConfig.advancedRuntime,
@@ -46,7 +48,13 @@ export function assembleProductAnalyticsConsent(
       }
       typedIpc.renderer.broadcast(IpcChannel.Config_ChangedExternally, { key: 'system' })
     },
-    subscribe: (listener) => config.onSystemConfigChanged(() => listener()),
+    subscribe: (listener) =>
+      config.onSystemConfigChanged(() => {
+        productAnalyticsMetrics.setEnabled(
+          isProductAnalyticsReady(config.systemConfig.advancedRuntime)
+        )
+        listener()
+      }),
   })
 }
 

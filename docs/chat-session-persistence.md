@@ -47,7 +47,7 @@ storage/chat/
 
 `src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts` 订阅 zustand store（不写在 React effect 里），四个时机各自判定、不能合并：
 
-1. 结构变化即时写：`planImmediateChatSessionPersistence` 的指纹，覆盖时间线条数与末条消息、分页、运行与等待交互状态、标题 / 置顶 / 空间 / 根目录等工作区字段、下一步建议缓存与请求快照。这些变更无法重建，等到流结束才写，重载或重启就丢了。
+1. 结构变化即时写：`planImmediateChatSessionPersistence` 的指纹，覆盖时间线条数与末条消息、分页、运行与等待交互状态、标题 / 置顶 / 空间 / 根目录等工作区字段、会话选择的供应商与模型、下一步建议缓存与请求快照。这些变更无法重建，等到流结束才写，重载或重启就丢了。显式选择的供应商与模型按成员会话保存，即使等于当前全局默认值也保留具体选择；仅未选择的会话沿用默认值。
 2. 流式下降沿（`isStreaming` 由真变假）：写会话，并刷新载荷。
 3. folder 注册表指纹（`activeFolderId` 与 folders 元数据）变化：整表重写。
 4. 卸载时异步写全部；`beforeunload` 必须同步写（`saveSessionToDiskSync` / `saveFolderRegistryToDiskSync` / `persistChatSessionWorkspacePayloadsSync`），渲染进程马上销毁，异步 IPC 送不到。

@@ -1,3 +1,7 @@
+import type { ConversationScriptProjection } from './ConversationScript'
+import type { ConversationTextProjection } from './ConversationText'
+import type { ConversationThinkingProjection } from './ConversationThinking'
+
 /**
  * 子 Agent 展示沿用可靠 notice 通道：父任务脚本里每次派发或续跑一个子任务，就是会话里的一个子 Agent
  * 线程（`workerThreads`），画成原来的子 Agent 卡，挂在派发它的那张脚本卡后面。
@@ -17,11 +21,20 @@ export interface ConversationAgentProjection {
   task: string
   /** 选用的子任务配置名。 */
   profile: string
+  /** 本次执行绑定的模型标识；旧记录缺席时不推测。 */
+  model?: string
+  phase?: 'researching' | 'executing' | 'synthesizing' | 'verifying' | 'requesting-model'
   status: ConversationAgentStatus
   /** 这一段最后的回答，有界；还没收束时为空。 */
   answer: string
   /** 没有完成时的原因。 */
   error: Nullable<string>
+  /** 子会话持久追踪投影，复用主聊天的正文与脚本卡合同；旧恢复日志可以缺席。 */
+  activity?: Array<
+    | { kind: 'conversation-script'; payload: ConversationScriptProjection }
+    | { kind: 'conversation-text'; payload: ConversationTextProjection }
+    | { kind: 'conversation-thinking'; payload: ConversationThinkingProjection }
+  >
   /** 主进程第一次看到它的时刻（毫秒）。 */
   startedAt: number
   /** 最近一次变化的时刻（毫秒）。 */

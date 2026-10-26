@@ -33,7 +33,7 @@ import type { HistoryObserver } from './HistoryService'
 
 /** 查询来源和观察端口由应用组装，不在检视域加载存储或执行包。 */
 export interface SessionInspectionOptions {
-  analytics: Pick<ProductAnalyticsMetricsApi, 'recordSessionSnapshot' | 'markSessionLoaded'>
+  analytics: Pick<ProductAnalyticsMetricsApi, 'recordSessionSaved' | 'markSessionLoaded'>
   recordHistoryEvent(event: SessionHistoryEvent): void
   loadAllSessions(): Promise<ChatSessionStateDiskEntry[]>
   loadFolderRegistry(): Promise<Nullable<ChatFolderRegistrySnapshot>>
@@ -71,7 +71,7 @@ export class SessionInspectionService implements SessionInspectionApi {
     this.noteSessionSaved(sessionId, snapshot.session)
     const known = this.knownSessions.has(sessionId)
     this.knownSessions.add(sessionId)
-    this.deps.analytics.recordSessionSnapshot(sessionId, snapshot, !known)
+    this.deps.analytics.recordSessionSaved(sessionId, !known)
     this.deps.recordHistoryEvent({
       kind: known ? 'session.saved' : 'session.created',
       source: 'velar',

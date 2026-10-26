@@ -31,7 +31,7 @@ function entry(id: string, folderId: string, updatedAt: number): ChatSessionStat
 
 function fixture() {
   const options: SessionInspectionOptions = {
-    analytics: { recordSessionSnapshot: () => {}, markSessionLoaded: () => {} },
+    analytics: { recordSessionSaved: () => {}, markSessionLoaded: () => {} },
     recordHistoryEvent: () => {},
     loadAllSessions: async () => [entry('old', 'folder', 1), entry('new', 'folder', 2)],
     loadFolderRegistry: async () => null,

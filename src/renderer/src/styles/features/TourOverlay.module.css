@@ -362,13 +362,15 @@
 }
 
 .stageList {
-  @apply grid w-full grid-cols-2;
+  @apply flex w-full flex-wrap justify-center;
   gap: var(--ui-space-3);
   margin-top: var(--ui-space-2);
 }
 
 .stageCard {
   @apply flex cursor-pointer items-center border text-left;
+  /* 每行两张等宽卡片；单张及奇数尾行自动居中，不随剩余空间拉伸。 */
+  flex: 0 0 calc((100% - var(--ui-space-3)) / 2);
   min-width: 0;
   gap: var(--ui-space-3);
   padding: 0.9rem 1rem;
@@ -423,8 +425,8 @@
 }
 
 @media (max-width: 680px) {
-  .stageList {
-    @apply grid-cols-1;
+  .stageCard {
+    flex-basis: 100%;
   }
 }
 

@@ -76,6 +76,13 @@ export function createChatStreamEventRouter({
       return
     }
 
+    // 切回会话的 React effect 可能晚于下一条 IPC。先应用后台积压，避免新事件推进检查点后
+    // 旧卡片被当成已投影而跳过。
+    if (consumer.hasPending) {
+      pacer.flushImmediate(sourceSessionId)
+      replayPendingLog(sourceSessionId)
+    }
+
     if (shouldDropLateStreamInput(consumer)) {
       consumer.acceptAppliedSequence(sequence)
       return

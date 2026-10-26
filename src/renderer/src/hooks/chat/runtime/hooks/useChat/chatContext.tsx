@@ -95,10 +95,6 @@ export interface UseChatReturn {
   setSessionModelSelection: (
     provider: ChatProviderId,
     model: string,
-    defaultSelection: {
-      provider: ChatProviderId
-      model: string
-    },
     options?: { sessionId?: LooseOptional<string> }
   ) => void
   renameSession: (sessionId: string, title: string) => boolean

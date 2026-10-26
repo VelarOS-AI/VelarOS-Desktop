@@ -10,12 +10,15 @@ import {
   type ConversationScriptProjection,
 } from '@shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
+import { workerThreadConversation } from '@/components/chat/conversation/worker-threads/workerThreadConversation.pure'
+import { getWorkerThreadSummaryText } from '@/components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import {
   restoreSessionFromDisk,
   serializeSessionForDisk,
 } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
+import { translateMessage } from '@/i18n/core/i18n.shared'
 
 type Session = ReturnType<typeof createSession>
 
@@ -206,6 +209,130 @@ const agentThread = (session: Session, changes: Partial<ConversationAgentProject
     payload: { ...agentBase, ...changes },
   })
 
+void test('worker data drives the same conversation runtime status as the main pane', () => {
+  const t = translateMessage.bind(null, 'zh-CN')
+  const session = agentThread(createSession(), { phase: 'executing' })
+  const worker = session.workerThreads[0]!
+  const active = workerThreadConversation(session.id, worker, t)
+  assert.equal(active.runtime.teamPhase, 'executing')
+  assert.equal(active.runtime.status, 'running')
+  assert.equal(active.isStreaming, true)
+  assert.equal(getWorkerThreadSummaryText(worker, t), t('status.phaseExecuting'))
+  assert.equal(active.messages.filter((message) => message.role === 'assistant').length, 0)
+  const completed = workerThreadConversation(
+    session.id,
+    { ...worker, status: 'completed', output: '检查通过' },
+    t
+  )
+  assert.equal(completed.runtime.status, 'completed')
+  assert.equal(completed.isStreaming, false)
+  assert.equal(completed.messageRunMarkers.at(-1)?.status, 'completed')
+  assert.equal(
+    getWorkerThreadSummaryText({ ...worker, status: 'completed' }, t),
+    t('chat.workerThreadCompleted')
+  )
+  assert.equal(
+    getWorkerThreadSummaryText({ ...worker, status: 'failed' }, t),
+    t('chat.workerThreadFailed')
+  )
+  assert.equal(
+    getWorkerThreadSummaryText({ ...worker, status: 'aborted' }, t),
+    t('chat.workerThreadAborted')
+  )
+  assert.equal(
+    getWorkerThreadSummaryText(
+      {
+        ...worker,
+        status: 'completed',
+        messages: [
+          {
+            id: 'reply',
+            role: 'assistant',
+            timestamp: 1,
+            blocks: [{ type: 'text', text: '检查通过。' }],
+          },
+        ],
+      },
+      t
+    ),
+    '检查通过。'
+  )
+})
+
+void test('a persisted terminal receipt repairs legacy stale running state without changing a newer run', () => {
+  const session = createSession()
+  session.runtime = {
+    ...session.runtime,
+    status: 'running',
+    teamPhase: 'synthesizing',
+    lastRunStartedAt: 100,
+    lastRunFinishedAt: 200,
+  }
+  session.messageRunMarkers = [
+    {
+      messageId: 'run',
+      status: 'completed',
+      detail: null,
+      turnCount: 3,
+      turnKind: 'totalTurns',
+      startedAt: 100,
+      timestamp: 200,
+    },
+  ]
+  const stored = JSON.parse(serializeSessionForDisk(session))
+  assert.equal(restoreSessionFromDisk(stored).runtime.status, 'completed')
+  stored.runtime.lastRunStartedAt = 300
+  assert.equal(restoreSessionFromDisk(stored).runtime.status, 'failed')
+})
+
+void test('child activity uses the main transcript projection and survives persistence without changing the parent', () => {
+  const activity: NonNullable<ConversationAgentProjection['activity']> = [
+    {
+      kind: 'conversation-text',
+      payload: {
+        id: 'conversation:child:turn-1',
+        runId: 'child',
+        turnId: 'turn-1',
+        phase: 'accepted',
+        text: '读取并计算输入',
+      },
+    },
+    {
+      kind: 'conversation-script',
+      payload: {
+        ...base,
+        id: 'conversation:script:child:turn-1:0',
+        runId: 'child',
+        status: 'succeeded',
+        source: '// 计算总和\nconsole.log(36)',
+        processOutput: '{"stdout":"36"}',
+      },
+    },
+  ]
+  const session = agentThread(createSession(), {
+    activity,
+    status: 'completed',
+    answer: '完成',
+    model: 'provider/actual-model',
+  })
+  assert.equal(session.messages.length, 0)
+  const messages = session.workerThreads[0]!.messages
+  assert.deepEqual(
+    messages.flatMap((message) => message.blocks.map((block) => block.type)),
+    ['text', 'script-execution']
+  )
+  assert.deepEqual(
+    agentThread(session, { activity }).workerThreads[0]!.messages.map((message) => message.blocks),
+    messages.map((message) => message.blocks)
+  )
+  const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  assert.equal(restored.workerThreads[0]!.model, 'provider/actual-model')
+  assert.deepEqual(
+    restored.workerThreads[0]!.messages.map((message) => message.blocks),
+    JSON.parse(JSON.stringify(messages.map((message) => message.blocks)))
+  )
+})
+
 void test('a sub-agent notice becomes a worker thread anchored to its script card and updates in place', () => {
   let session = script(createSession(), { status: 'running', source: 'await agents.start()' })
   session = agentThread(session)
@@ -241,6 +368,30 @@ void test('worker threads survive a save and restore; an interrupted restore abo
     restored.workerThreads.map((thread) => thread.status),
     ['aborted', 'failed']
   )
+})
+
+void test('interrupted worker history discards previews and settles its execution cards', () => {
+  const session = agentThread(createSession(), {
+    activity: [
+      {
+        kind: 'conversation-text',
+        payload: {
+          id: 'conversation:child:turn-1',
+          runId: 'child',
+          turnId: 'turn-1',
+          phase: 'preview',
+          text: 'unfinished',
+        },
+      },
+      { kind: 'conversation-script', payload: { ...base, runId: 'child', status: 'running' } },
+    ],
+  })
+  const restored = restoreSessionFromDisk(
+    JSON.parse(serializeSessionForDisk({ ...session, isStreaming: true }))
+  )
+  const blocks = restored.workerThreads[0]!.messages.flatMap((message) => message.blocks)
+  assert(!blocks.some((block) => block.type === 'text' && block.preview))
+  assert(blocks.some((block) => block.type === 'script-execution' && block.status === 'cancelled'))
 })
 
 void test('invalid sub-agent notices cannot mutate the session', () => {

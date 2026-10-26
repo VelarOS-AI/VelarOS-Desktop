@@ -2,22 +2,22 @@ import { type ReactElement, useMemo } from 'react'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
 import { StyleUtils } from '@velaros-ai/ui'
-import type {
-  ConversationTurnContextView,
-  FileChangeSummaryListEntry,
+import {
+  ChatConversationPane,
+  ConversationActionPortProvider,
+  emptyConversationActionPort,
+  type FileChangeSummaryListEntry,
+  useScrollToBottom,
 } from '@velaros-ai/ui/conversation'
-import { ChatTranscript } from '@velaros-ai/ui/conversation'
 
-import { type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
-import { type MessageKey } from '@/i18n/messages/index'
-import { projectProductConversationMessagesForUi } from '@/runtime/conversation/projectProductConversationForUi'
+import type { ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
+import type { MessageKey } from '@/i18n/messages/index'
 
-import { createWorkerThreadTranscriptMessages } from './workerThreadPresentation.pure'
+import { workerThreadConversation } from './workerThreadConversation.pure'
 
 import styles from '@/styles/components/chat/ChatWindow.module.css'
 
 const cx = StyleUtils.bindCx(styles)
-const EmptyRuntimeCostContexts: ConversationTurnContextView[] = []
 
 interface WorkerThreadThreadBodyProps {
   sessionId: string
@@ -42,35 +42,37 @@ export function WorkerThreadThreadBody({
   onReviewFileChanges,
   t,
 }: WorkerThreadThreadBodyProps): ReactElement {
-  const threadMessages = useMemo(() => {
-    const baseMessages = projectProductConversationMessagesForUi(
-      createWorkerThreadTranscriptMessages(thread, t)
-    )
-    return baseMessages
-  }, [t, thread])
-
+  const conversation = useMemo(
+    () => ({
+      ...workerThreadConversation(sessionId, thread, t),
+      activeProjectRoot,
+      projectRoots,
+    }),
+    [sessionId, thread, t, activeProjectRoot, projectRoots]
+  )
+  const { scrollRef, followLocked, setFollowLocked } = useScrollToBottom<HTMLDivElement>(
+    thread.updatedAt,
+    conversation.sessionId
+  )
   return (
-    <>
-      <div
-        className={cx(
-          'workerThreadNestedChat',
-          shouldScrollThreadBody && 'workerThreadNestedChatScrollable'
-        )}
-      >
-        <ChatTranscript
-          messages={threadMessages}
-          sessionId={`${sessionId}:${thread.threadId}`}
-          showToolDetails
-          activeProjectRoot={activeProjectRoot}
-          projectRoots={projectRoots}
-          billingModel={null}
-          getRuntimeCostContexts={() => EmptyRuntimeCostContexts}
+    <div
+      className={cx(
+        'workerThreadNestedChat',
+        shouldScrollThreadBody && 'workerThreadNestedChatScrollable'
+      )}
+    >
+      <ConversationActionPortProvider value={emptyConversationActionPort}>
+        <ChatConversationPane
+          conversation={conversation}
+          composer={null}
+          scrollRef={scrollRef}
+          followLocked={followLocked}
+          onFollowLockedChange={setFollowLocked}
           onOpenBrowserLink={onOpenBrowserLink}
           onOpenFileChange={onOpenFileChange}
           onReviewFileChanges={onReviewFileChanges}
-          canRewindToMessage={false}
         />
-      </div>
-    </>
+      </ConversationActionPortProvider>
+    </div>
   )
 }

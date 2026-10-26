@@ -1,9 +1,8 @@
-import { toNullable } from '@velaros-ai/core'
-
 import { type I18nContextValue } from '@/i18n/core/i18n.shared'
 
 type WorkerThreadDisplaySource = {
   agentName?: LooseOptional<string>
+  model?: LooseOptional<string>
   phase?: LooseOptional<string>
   roleId?: LooseOptional<string>
   subagentType?: LooseOptional<string>
@@ -11,15 +10,6 @@ type WorkerThreadDisplaySource = {
 }
 
 type TranslateFn = I18nContextValue['t']
-
-const WorkerThreadRoleLabels: Record<string, string> = {
-  chat: 'Chat',
-  operator: 'Operator',
-  architect: 'Architect',
-  coder: 'Coder',
-  browser: 'Browser',
-  'primary-agent': 'Primary Agent',
-}
 
 const WorkerThreadFallbackCodenames = [
   'Atlas',
@@ -38,22 +28,14 @@ const WorkerThreadFallbackCodenames = [
   'Warden',
 ]
 
-/** 线程的角色：旧线程有 roleId；ScriptAct 子任务没有角色，用它的配置名（subagentType）；都没有时为空。 */
-function getWorkerThreadRoleLabel(thread: WorkerThreadDisplaySource): Nullable<string> {
-  const roleId = thread.roleId?.trim()
-  if (roleId) return WorkerThreadRoleLabels[roleId] ?? roleId
-
-  return toNullable(thread.subagentType?.trim() || null)
-}
-
 export function formatWorkerThreadDisplayName(
   thread: WorkerThreadDisplaySource,
   index: number,
   t: TranslateFn
 ): string {
   const name = getWorkerThreadAgentName(thread, index)
-  const role = getWorkerThreadRoleLabel(thread)
-  return role ? t('chat.workerThreadDisplayName', { name, role }) : name
+  const model = thread.model?.trim().split('/').at(-1)
+  return model ? t('chat.workerThreadDisplayName', { name, model }) : name
 }
 
 function getWorkerThreadAgentName(thread: WorkerThreadDisplaySource, index: number): string {

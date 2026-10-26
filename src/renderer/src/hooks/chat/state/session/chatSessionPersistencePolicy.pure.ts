@@ -109,6 +109,8 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     workspaceContext: buildProjectContextFingerprint(session),
     projectRef: session.rootPath,
     workspaceSourceRoot: session.workspaceSourceRoot,
+    selectedProvider: session.selectedProvider,
+    selectedModel: session.selectedModel,
     // 建议在 run 结束后异步返回；单独纳入即时指纹，确保无需等待下一次消息或卸载就落盘。
     nextStepSuggestionCache: session.nextStepSuggestionCache,
     requestSnapshots: session.turnContexts

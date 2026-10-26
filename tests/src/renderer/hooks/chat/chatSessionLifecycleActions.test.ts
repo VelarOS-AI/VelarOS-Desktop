@@ -6,6 +6,8 @@ import { renderToString } from 'react-dom/server'
 
 import { Result } from '@velaros-ai/core/result'
 
+import { DefaultChatConfig } from '@shared/constants/config'
+
 import { queuedComposerDraftStore } from '../../../../../src/renderer/src/hooks/chat/composer/QueuedComposerDraftStore'
 import {
   useChatSessionActions,
@@ -17,13 +19,20 @@ import {
   setChatDiskSessionHydrated,
   setChatState,
 } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
+import type { StoredChatSession } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import { serializeFolderRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
 import {
   createFolder,
   createSession,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { restoreFoldersFromRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import {
+  restoreFoldersFromRegistry,
+  restoreSessionFromDisk,
+  serializeSessionForDiskSnapshot,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { planImmediateChatSessionPersistence } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistencePolicy.pure'
 import { rendererIpc } from '../../../../../src/renderer/src/ipc'
+import { resolveEffectiveProviderModelSelection } from '../../../../../src/renderer/src/utils/model/modelOptions.utils'
 
 function fixture(t: TestContext, count = 1) {
   const sessions = Array.from({ length: count }, (_, index) =>
@@ -98,6 +107,95 @@ function fixture(t: TestContext, count = 1) {
     restoredFolders: () => restoreFoldersFromRegistry(registry, [...disk.values()]),
   }
 }
+
+void test('explicit model selections persist independently for empty member sessions and restore on restart', (t) => {
+  const f = fixture(t, 2)
+  const baseline = planImmediateChatSessionPersistence(f.sessions, {}, { baselineOnly: true })
+  f.actions.setSessionModelSelection('velaros', ' model-a ', { sessionId: f.sessions[0].id })
+  f.actions.setSessionModelSelection('openai', 'model-b', { sessionId: f.sessions[1].id })
+
+  const plan = planImmediateChatSessionPersistence(getChatState().sessions, baseline.fingerprints)
+  assert.equal(plan.sessions.length, 2)
+  const restored = plan.sessions.map((session) => {
+    const snapshot = serializeSessionForDiskSnapshot(session)
+    const stored = JSON.parse(
+      JSON.stringify({
+        ...snapshot.session,
+        messages: snapshot.timelines[0].messages,
+      })
+    ) as StoredChatSession
+    return restoreSessionFromDisk(stored)
+  })
+  assert.deepEqual(
+    restored.map(({ selectedProvider, selectedModel }) => ({ selectedProvider, selectedModel })),
+    [
+      { selectedProvider: 'velaros', selectedModel: 'model-a' },
+      { selectedProvider: 'openai', selectedModel: 'model-b' },
+    ]
+  )
+  assert.deepEqual(
+    planImmediateChatSessionPersistence(getChatState().sessions, plan.fingerprints).sessions,
+    []
+  )
+
+  const before = getChatState().sessions[0]
+  f.actions.setSessionModelSelection('velaros', 'model-a', { sessionId: before.id })
+  assert.equal(getChatState().sessions[0], before)
+})
+
+void test('explicitly selecting the current default keeps that model when the global default changes', (t) => {
+  const f = fixture(t)
+  setChatState((state) => ({
+    ...state,
+    activeFolderId: f.folder.id,
+    folders: state.folders.map((folder) => ({ ...folder, archivedAt: null })),
+  }))
+  f.actions.setSessionModelSelection(DefaultChatConfig.provider, DefaultChatConfig.model)
+  const session = getChatState().sessions[0]
+  assert.equal(session.selectedProvider, DefaultChatConfig.provider)
+  assert.equal(session.selectedModel, DefaultChatConfig.model)
+  assert.deepEqual(
+    resolveEffectiveProviderModelSelection({
+      config: { ...DefaultChatConfig, model: 'another-model' },
+      providerRuntimeConfigs: [],
+      selectedProvider: session.selectedProvider,
+      selectedModel: session.selectedModel,
+    }),
+    { provider: DefaultChatConfig.provider, model: DefaultChatConfig.model }
+  )
+})
+
+void test('changing only the model or provider schedules only that member for immediate persistence', (t) => {
+  const f = fixture(t, 2)
+  f.actions.setSessionModelSelection('velaros', 'model-a', { sessionId: f.sessions[0].id })
+  const baseline = planImmediateChatSessionPersistence(
+    getChatState().sessions,
+    {},
+    { baselineOnly: true }
+  )
+  assert.deepEqual(baseline.sessions, [])
+
+  f.actions.setSessionModelSelection('velaros', 'model-b', { sessionId: f.sessions[0].id })
+  const modelPlan = planImmediateChatSessionPersistence(
+    getChatState().sessions,
+    baseline.fingerprints
+  )
+  assert.deepEqual(
+    modelPlan.sessions.map((session) => session.id),
+    [f.sessions[0].id]
+  )
+
+  f.actions.setSessionModelSelection('openai', 'model-b', { sessionId: f.sessions[0].id })
+  const providerPlan = planImmediateChatSessionPersistence(
+    getChatState().sessions,
+    modelPlan.fingerprints
+  )
+  assert.deepEqual(
+    providerPlan.sessions.map((session) => session.id),
+    [f.sessions[0].id]
+  )
+  assert.equal(getChatState().sessions[1], f.sessions[1])
+})
 
 void test('selecting the current project for file navigation preserves the transcript generation', (t) => {
   const f = fixture(t)

@@ -87,10 +87,7 @@ export function useChatPageComposerDraftQueueSubmission({
 
   const handleComposerModelSelectionChange = useMemoizedFn(
     (provider: ChatProviderId, model: string): void => {
-      setSessionModelSelection(provider, model, {
-        provider: config.provider,
-        model: config.model,
-      })
+      setSessionModelSelection(provider, model)
     }
   )
 

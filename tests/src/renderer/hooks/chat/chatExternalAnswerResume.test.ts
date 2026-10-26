@@ -12,13 +12,17 @@ import type {
 import { ConversationInteractionNotice } from '@shared/conversation/ConversationInteraction'
 import { ConversationScriptNotice } from '@shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '@shared/conversation/ConversationText'
-import { useChatStreamingEventApplicators } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingEventApplicators'
+import {
+  replayChatStreamProjectionItem,
+  useChatStreamingEventApplicators,
+} from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingEventApplicators'
 import { useChatStreamingFinalize } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingFinalize'
 import { createChatStreamEventRouter } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingListen'
 import { useChatStreamingSessionRegistry } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingSessionRegistry'
 import { createDesktopChatStreamPacer } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
 import { getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStore'
 import { getChatStreamConsumer } from '@/hooks/chat/runtime/models/chatStreamingStore'
+import { ChatStreamProjectionCheckpoint } from '@/hooks/chat/runtime/models/ChatStreamProjectionCheckpoint'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { applyStreamStateToSession } from '@/hooks/chat/state/stream/chatStreamRuntimeState'
@@ -165,6 +169,24 @@ function liveSession(sessionId: string) {
   renderToString(createElement(Capture))
   let sequence = 0
   return {
+    setVisible(visible: boolean): void {
+      const state = getChatState()
+      const otherSession = createSession({
+        id: `${sessionId}-other`,
+        folderId: `${sessionId}-other`,
+      })
+      const other = {
+        ...createFolder({ id: `${sessionId}-other` }),
+        memberSessionIds: [otherSession.id],
+        activeMemberSessionId: otherSession.id,
+      }
+      setChatState({
+        ...state,
+        sessions: [state.sessions.find((item) => item.id === sessionId)!, otherSession],
+        folders: visible ? [folder] : [folder, other],
+        activeFolderId: visible ? folder.id : other.id,
+      })
+    },
     receive(...events: ChatStreamEvent[]): void {
       for (const event of events)
         route!({ sourceSessionId: sessionId, event, sequence: ++sequence })
@@ -178,6 +200,44 @@ function liveSession(sessionId: string) {
 function blocks(session: ChatSession) {
   return session.messages.flatMap((message) => message.blocks)
 }
+
+void test('recovering an older gap restores content without rewinding an already saved terminal phase', () => {
+  const checkpoint = new ChatStreamProjectionCheckpoint({
+    version: 1,
+    sequence: 0,
+    appliedSequences: [3],
+    partialText: [],
+  })
+  const applied: ChatStreamEvent[] = []
+  const events: ChatStreamEvent[] = [
+    { type: 'state', payload: { kind: 'phase', teamPhase: 'synthesizing' } },
+    answerText,
+  ]
+  events.forEach((event, index) =>
+    replayChatStreamProjectionItem({
+      sessionId: 'finished-recovery',
+      original: { kind: 'event', sequence: index + 1, event },
+      checkpoint,
+      apply: (_id, item) => {
+        if (item.kind === 'event') applied.push(item.event)
+      },
+      publish: () => {},
+    })
+  )
+  assert.deepEqual(applied, [answerText])
+  assert.equal(checkpoint.snapshot().sequence, 3)
+})
+
+void test('switching from background to live preserves pending cards before newer events', () => {
+  const live = liveSession('background-to-live')
+  live.setVisible(false)
+  live.receive(script('succeeded'))
+  assert.equal(blocks(live.session()).length, 0)
+  live.setVisible(true)
+  live.receive(answerText)
+  assert.ok(blocks(live.session()).some((block) => block.type === 'script-execution'))
+  assert.ok(blocks(live.session()).some((block) => block.type === 'text'))
+})
 
 void test('a live transport ending without a result shows a recoverable failure', () => {
   const live = liveSession('missing-terminal')

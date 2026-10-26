@@ -864,23 +864,13 @@ void describe('CloudAccountService startup request sharing', () => {
         appVersion: '1.2.3',
         platform: 'darwin',
         arch: 'arm64',
-        conversationCount: 0,
-        toolCallCount: 0,
-        toolSuccessCount: 0,
-        toolFailureCount: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        peakContextWindowPercent: 0,
-        workspaces: [],
-        models: [],
-        counters: [],
       })
     } finally {
       Date.now = originalNow
     }
   })
 
-  void test('limits product analytics uploads to one attempt per rolling 24 hours across restarts', async () => {
+  void test('limits product analytics uploads to one successful batch per rolling fifteen minutes across restarts', async () => {
     const originalNow = Date.now
     let now = originalNow()
     let lastAttemptAt: Nullable<number> = null
@@ -922,12 +912,14 @@ void describe('CloudAccountService startup request sharing', () => {
       assert.equal(lastAttemptAt, now)
 
       const restarted = createAnalyticsService()
-      now += 23 * 60 * 60_000
+      now += 60_000
       await restarted.flushProductAnalytics()
       assert.equal(requests.length, 1)
 
-      now += 60 * 60_000
-      await restarted.flushProductAnalytics()
+      for (let index = 0; index < 14; index++) {
+        now += 60_000
+        await restarted.flushProductAnalytics()
+      }
       assert.equal(requests.length, 2)
     } finally {
       Date.now = originalNow

@@ -210,7 +210,7 @@ export class MainServices implements MainServicesApi {
       },
       {
         name: '产品分析',
-        dispose: () => this.services.cloudAccountService.flushProductAnalytics(),
+        dispose: () => this.services.cloudAccountService.flushProductAnalytics(true),
       },
     ])
     await shutdown()

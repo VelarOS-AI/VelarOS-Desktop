@@ -2,7 +2,7 @@ import type { ChatDebugTracePage, ChatSendRequest } from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
-import { assertPresent, isNotUndefined, Log, toNullable } from '@velaros-ai/core'
+import { assertPresent, isNotUndefined, isPresent, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { CodeRunnerApi } from '@velaros-ai/script'
 import type { VelarosSession } from '@velaros-ai/velaros'
@@ -52,8 +52,10 @@ import type {
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
+import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
 
 import { ConversationAgentBoard } from './ConversationAgents'
+import { ConversationAnalytics } from './ConversationAnalytics'
 import { ConversationCommandOutputBoard } from './ConversationCommandOutput'
 import { readDebugTrace } from './ConversationDebugTrace'
 import {
@@ -99,6 +101,8 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions {
+  analytics?: ProductAnalyticsMetricsApi
+
   /** 当前应用安装的 Skill，每轮持有独立版本租约。 */
   computer?: ComputerSpacePort
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
@@ -516,6 +520,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     }
   }
 
+  private readonly analytics = new WeakMap<ActiveConversationRun, ConversationAnalytics>()
+
   private submit(
     window: BrowserWindow,
     request: ChatSendRequest,
@@ -542,6 +548,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       controller: new AbortController(),
       completed: Promise.resolve(),
     }
+    const analyticsGeneration = this.options.analytics?.generation()
+    if (isPresent(analyticsGeneration)) this.analytics.set(run, new ConversationAnalytics())
+    const analyticsStartedAt = performance.now()
     this.active.set(request.sessionId, run)
     run.completed = Promise.resolve()
       .then(() =>
@@ -560,6 +569,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         this.notifyNotesChanged(request.sessionId)
         this.notify(this.settledListeners, request.sessionId, '运行结束通知失败')
         const outcome = run.outcome ?? runOutcome(request, run, 'failed', null)
+        const analytics = this.analytics.get(run)
+        if (analytics && this.options.analytics?.generation() === analyticsGeneration)
+          this.options.analytics?.recordRuntime(
+            analytics.finish(outcome.status, performance.now() - analyticsStartedAt)
+          )
+        this.analytics.delete(run)
         for (const listener of this.outcomeListeners) {
           try {
             listener(outcome)
@@ -599,8 +614,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     const scripts = new ConversationScriptBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationScriptNotice, payload })
     )
-    const agents = new ConversationAgentBoard((payload) =>
-      sink.handleEvent({ type: 'notice', kind: ConversationAgentNotice, payload })
+    const agents = new ConversationAgentBoard(
+      (payload) => sink.handleEvent({ type: 'notice', kind: ConversationAgentNotice, payload }),
+      () => run.modelId
     )
     const interactions = new ConversationInteractionBoard((payload) =>
       sink.handleEvent({ type: 'notice', kind: ConversationInteractionNotice, payload })
@@ -688,10 +704,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           })
         },
         showCommandOutput: (output) => commandOutput.write(output),
+        showAgentEvent: (job, event) => agents.live(job, event),
         instructions: buildHostInstructions({
           locale: request.locale,
           executionModes: request.executionModes,
         }),
+        agentInstructions: buildHostInstructions({ locale: request.locale }),
         dataDir,
         signal,
       })
@@ -883,6 +901,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     try {
       const trace = await session.trace(turnId)
       this.accounting.get(run)?.record(trace)
+      this.analytics.get(run)?.record(trace)
       if (trace.requestSummary) {
         const id = `conversation:request:${session.id}:${turnId}`
         if (!delivered.has(id)) {
@@ -909,6 +928,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
       scripts.trace(trace)
       agents.trace(trace, (executionId) => scripts.cardOf(executionId))
+      if (run.handle) await agents.refresh((query) => run.handle!.trace(query))
       commandOutput.settle(trace)
       if (!final) await this.projectAccounting(text, run, false, { runId, turnId })
     } catch (error) {

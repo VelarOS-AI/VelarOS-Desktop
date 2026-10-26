@@ -33,10 +33,7 @@ export function ChatUsageHistory({
   return (
     <section className={styles.root} aria-label={t('account.tokenUsageHistory')}>
       <div className={styles.header}>
-        <div>
-          <h2>{t('account.tokenUsageHistory')}</h2>
-          <p>{t('account.tokenUsageHistoryScope')}</p>
-        </div>
+        <h2>{t('account.tokenUsageHistory')}</h2>
         {!isEmpty(choices) && (
           <Select
             aria-label={t('account.tokenUsageHistorySession')}
@@ -89,22 +86,6 @@ function UsageHistoryTable({ records }: { records: ChatUsageRecords }): ReactEle
     )
   return (
     <>
-      <p className={styles.totals}>
-        {t('account.tokenUsageHistoryTotals', {
-          count: totals.requests,
-          input: number(totals.inputTokens),
-          output: number(totals.outputTokens),
-        })}
-      </p>
-      {totals.unknownRequests > 0 && (
-        <p>{t('account.tokenUsageUnknownRequests', { count: totals.unknownRequests })}</p>
-      )}
-      <p>
-        {t('account.tokenUsageReportedTotal', {
-          cost: cost(totals.costUsd),
-          count: totals.unknownCostRequests,
-        })}
-      </p>
       <div className={styles.tableScroll}>
         <table className={styles.table}>
           <thead>

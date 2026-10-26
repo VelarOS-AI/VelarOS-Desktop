@@ -79,6 +79,22 @@ function board() {
 
 const anchorOf = (executionId: string) => `card-for-${executionId}`
 
+void test('a child retains the model bound to its execution', () => {
+  const emitted: ConversationAgentProjection[] = []
+  let model = 'provider/actual-model'
+  const target = new ConversationAgentBoard(
+    (payload) => emitted.push(payload),
+    () => model
+  )
+  target.trace(trace([agent()]), anchorOf)
+  model = 'provider/later-selection'
+  target.trace(trace([agent({ status: 'completed' })]), anchorOf)
+  assert.deepEqual(
+    emitted.map((item) => item.model),
+    ['provider/actual-model', 'provider/actual-model']
+  )
+})
+
 void test('each start or resume is one thread that walks from running to its outcome; unchanged reads emit nothing', () => {
   const { emitted, board: target } = board()
   target.trace(trace([agent()]), anchorOf)
@@ -152,6 +168,17 @@ void test('turns owning running threads stay due for re-reading until their sub-
   assert.deepEqual(target.pendingTurns(), ['turn-2'])
 })
 
+void test('a bounded trace cannot erase already delivered child input and answer', () => {
+  const { emitted, board: target } = board()
+  target.trace(
+    trace([agent({ task: '读取输入并核算', answer: '核算通过', status: 'completed' })]),
+    anchorOf
+  )
+  target.trace(trace([agent({ task: '', answer: '', status: 'completed' })]), anchorOf)
+  assert.equal(emitted.at(-1)?.task, '读取输入并核算')
+  assert.equal(emitted.at(-1)?.answer, '核算通过')
+})
+
 void test('threads still running when the run ends are settled as aborted', () => {
   const { emitted, board: target } = board()
   target.trace(trace([agent(), agent({ id: 'job-2', status: 'completed' })]), anchorOf)
@@ -161,4 +188,49 @@ void test('threads still running when the run ends are settled as aborted', () =
     [[`conversation:agent:${Execution}:job-1:0`, 'aborted']]
   )
   assert.equal(target.pendingTurns().length, 0)
+})
+
+void test('child live events precede completion and retract cancelled previews', () => {
+  const { emitted, board: target } = board()
+  const job = {
+    id: 'job-1',
+    sessionId: 'agent:s:job-1',
+    parentSessionId: 's',
+    profile: 'worker',
+    status: 'running' as const,
+  }
+  target.trace(trace([agent()]), anchorOf)
+  target.live(job, { type: 'turn', runId: 'child-run', turnId: 'child-turn' })
+  target.live(job, { type: 'reasoning', runId: 'child-run', text: 'Reading the input.' })
+  target.live(job, { type: 'text', runId: 'child-run', text: 'Partial result' })
+  assert.equal(emitted.at(-1)?.phase, 'synthesizing')
+  target.live(job, { type: 'state', runId: 'child-run', status: 'executing' })
+  assert.equal(emitted.at(-1)?.phase, 'executing')
+  target.live(job, {
+    type: 'program',
+    runId: 'child-run',
+    index: 0,
+    kind: 'execute',
+    phase: 'start',
+    text: '',
+  })
+  assert.equal(emitted.at(-1)?.status, 'running')
+  assert.deepEqual(
+    emitted.at(-1)?.activity?.map((item) => item.kind),
+    ['conversation-thinking', 'conversation-text', 'conversation-script']
+  )
+  target.settle()
+  const activity = emitted.at(-1)!.activity!
+  assert.equal(emitted.at(-1)?.status, 'aborted')
+  assert(
+    activity.some(
+      (item) => item.kind === 'conversation-script' && item.payload.status === 'cancelled'
+    )
+  )
+  assert(
+    activity.some((item) => item.kind === 'conversation-text' && item.payload.phase === 'rejected')
+  )
+  assert(
+    !activity.some((item) => item.kind === 'conversation-text' && item.payload.phase === 'preview')
+  )
 })

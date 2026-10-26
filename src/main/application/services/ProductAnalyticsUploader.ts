@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto'
-
 import { isNotNull, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 
@@ -44,11 +42,14 @@ export class ProductAnalyticsUploader {
   private operationTail: Promise<void> = Promise.resolve()
   private pendingActiveSeconds = 0
   private lastWarningAt = 0
+  private retryBatch?: Omit<JsonRequestOptions, 'url'>
+  private retryAt = 0
+  private consentGeneration = 0
 
   constructor(private readonly options: ProductAnalyticsUploaderOptions) {}
 
-  public flush(): Promise<void> {
-    const operation = this.operationTail.then(() => this.recordActiveUse())
+  public flush(force = false): Promise<void> {
+    const operation = this.operationTail.then(() => this.recordActiveUse(force))
     this.operationTail = operation.catch((error: unknown) => {
       Log.tag('product-analytics').warn('产品改进数据队列执行失败', error)
     })
@@ -76,24 +77,32 @@ export class ProductAnalyticsUploader {
     )
   }
 
-  private async recordActiveUse(): Promise<void> {
+  private async recordActiveUse(force: boolean): Promise<void> {
     const now = Date.now()
+    const generation = this.options.metrics.revision()
+    if (generation !== this.consentGeneration) {
+      this.retryBatch = undefined
+      this.pendingActiveSeconds = 0
+      this.consentGeneration = generation
+    }
     const elapsedSeconds = Math.floor(
-      Math.min(90, Math.max(0, (now - this.lastActiveSampleAt) / 1_000))
+      now - this.lastActiveSampleAt <= 90_000
+        ? Math.max(0, (now - this.lastActiveSampleAt) / 1_000)
+        : 0
     )
     this.lastActiveSampleAt = now
     if (this.options.isActivelyUsed() && elapsedSeconds >= 1) {
       await this.options.tokens.consumeOfflineActiveSeconds?.(elapsedSeconds)
       if (this.options.isEnabled()) {
         this.pendingActiveSeconds = Math.min(
-          MaximumProductAnalyticsSampleSeconds,
+          7 * 24 * 60 * 60,
           this.pendingActiveSeconds + elapsedSeconds
         )
-        this.options.metrics.recordActiveSeconds(elapsedSeconds)
       }
     }
     if (!this.options.isEnabled()) {
       this.pendingActiveSeconds = 0
+      this.retryBatch = undefined
       this.options.metrics.discardPending()
       return
     }
@@ -102,59 +111,73 @@ export class ProductAnalyticsUploader {
         this.options.onNoticeRequired()
       return
     }
-    if (this.pendingActiveSeconds < 1) return
+    if (this.pendingActiveSeconds < 1 && !this.retryBatch && !this.options.metrics.hasPending())
+      return
     try {
-      if (!(await this.reserveUpload(now))) return
-      const activeSeconds = this.pendingActiveSeconds
-      const metrics = this.options.metrics.capture()
+      if (now < this.retryAt) return
+      if (!this.retryBatch && !force && !(await this.reserveUpload(now))) return
       const installationId = await this.options.tokens.getDeviceId()
-      if (!this.options.isEnabled() || !this.options.isReady()) return
-      const workspaceRows = [...metrics.workspaces.entries()]
-        .slice(0, 32)
-        .map(([workspacePath, workspace]) => ({
-          workspaceId: createHash('sha256')
-            .update(`${installationId}\0${workspacePath}`)
-            .digest('hex'),
-          ...workspace,
-        }))
-      let remainingWorkspaceSeconds = activeSeconds
-      const workspaces = workspaceRows.map((workspace) => {
-        const workspaceSeconds = Math.min(workspace.activeSeconds, remainingWorkspaceSeconds)
-        remainingWorkspaceSeconds -= workspaceSeconds
-        return { ...workspace, activeSeconds: workspaceSeconds }
-      })
-      const request: Omit<JsonRequestOptions, 'url'> = {
-        method: 'POST',
-        headers: this.headers(installationId),
-        body: {
-          eventId: crypto.randomUUID(),
-          sessionId: this.sessionId,
-          installationId,
-          product: 'desktop',
-          occurredAt: new Date(now).toISOString(),
-          activeSeconds,
-          appVersion: this.options.metadata.appVersion,
-          platform: this.options.metadata.platform,
-          arch: this.options.metadata.arch,
-          conversationCount: metrics.conversationCount,
-          toolCallCount: metrics.toolCallCount,
-          toolSuccessCount: metrics.toolSuccessCount,
-          toolFailureCount: metrics.toolFailureCount,
-          inputTokens: metrics.inputTokens,
-          outputTokens: metrics.outputTokens,
-          peakContextWindowPercent: metrics.peakContextWindowPercent,
-          workspaces,
-          models: [...metrics.models.values()].slice(0, 32),
-          counters: [...metrics.counters].slice(0, 32).map(([name, count]) => ({ name, count })),
-        },
+      if (
+        !this.options.isEnabled() ||
+        !this.options.isReady() ||
+        this.options.metrics.revision() !== generation
+      )
+        return
+      if (!this.retryBatch) {
+        const activeSeconds = Math.min(
+          this.pendingActiveSeconds,
+          MaximumProductAnalyticsSampleSeconds
+        )
+        const metrics = this.options.metrics.capture()
+        const request: Omit<JsonRequestOptions, 'url'> = {
+          method: 'POST',
+          headers: this.headers(installationId),
+          body: {
+            eventId: crypto.randomUUID(),
+            sessionId: this.sessionId,
+            installationId,
+            product: 'desktop',
+            occurredAt: new Date(now).toISOString(),
+            activeSeconds,
+            appVersion: this.options.metadata.appVersion,
+            platform: this.options.metadata.platform,
+            arch: this.options.metadata.arch,
+            ...(this.options.accessToken()
+              ? {
+                  conversationCount: metrics.conversationCount,
+                  toolCallCount: metrics.toolCallCount,
+                  toolSuccessCount: metrics.toolSuccessCount,
+                  toolFailureCount: metrics.toolFailureCount,
+                  inputTokens: metrics.inputTokens,
+                  outputTokens: metrics.outputTokens,
+                  models: [...metrics.models.values()].slice(0, 32),
+                  counters: [...metrics.counters].map(([name, count]) => ({ name, count })),
+                  measurements: [...metrics.measurements].map(([name, metric]) => ({
+                    name,
+                    ...metric,
+                  })),
+                }
+              : {}),
+          },
+        }
+        this.pendingActiveSeconds -= activeSeconds
+        this.retryBatch = request
       }
-      await this.options.postActivity(request, () => {
-        if (!this.options.isEnabled() || !this.options.isReady())
+      const batch = this.retryBatch
+      // 重试保留完整事件与发生时间；刷新认证头不改变幂等身份。
+      await this.options.postActivity({ ...batch, headers: this.headers(installationId) }, () => {
+        if (
+          !this.options.isEnabled() ||
+          !this.options.isReady() ||
+          this.options.metrics.revision() !== generation
+        )
           throw new DOMException('Product analytics consent changed.', 'AbortError')
       })
-      this.pendingActiveSeconds = Math.max(0, this.pendingActiveSeconds - activeSeconds)
-      this.options.metrics.commit(metrics)
+      this.retryBatch = undefined
+      this.lastAttemptAt = now
+      await this.options.tokens.saveProductAnalyticsLastAttemptAt?.(now)
     } catch (error) {
+      this.retryAt = now + 60_000
       if (!this.options.isEnabled() || !this.options.isReady()) return
       if (now - this.lastWarningAt >= 15 * 60 * 1_000) {
         this.lastWarningAt = now
@@ -177,13 +200,8 @@ export class ProductAnalyticsUploader {
       )
       this.rateLimitLoaded = true
     }
-    if (
-      isNotNull(this.lastAttemptAt) &&
-      now - this.lastAttemptAt < ProductAnalyticsUploadIntervalMs
+    return !(
+      isNotNull(this.lastAttemptAt) && now - this.lastAttemptAt < ProductAnalyticsUploadIntervalMs
     )
-      return false
-    this.lastAttemptAt = now
-    await this.options.tokens.saveProductAnalyticsLastAttemptAt?.(now)
-    return true
   }
 }

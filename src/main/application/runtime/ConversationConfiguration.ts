@@ -10,6 +10,7 @@ import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecut
 import type { ConversationRunConfiguration } from '../../domain/types/ConversationTypes'
 
 import { ConversationModelDriver } from './ConversationModelDriver'
+import { ConversationModelQueue } from './ConversationModelQueue'
 
 /** 主聊天每次提交使用的产品配置与模型解析端口。 */
 interface ConversationConfigurationOptions {
@@ -28,6 +29,8 @@ interface ConversationConfigurationApi {
 
 export class ConversationConfiguration implements ConversationConfigurationApi {
   private readonly capacities = new Map<string, ConversationContextCapacity>()
+  // Velar Dev 现网默认同账号两个模型流；所有会话与 worker 共用，避免互相挤掉主任务。
+  private readonly devRequests = new ConversationModelQueue(2)
   private static readonly CapacityCacheEntries = 128
 
   public constructor(private readonly options: ConversationConfigurationOptions) {}
@@ -84,7 +87,11 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
       },
     })
     return {
-      model: new ConversationModelDriver(driver, capacity),
+      model: new ConversationModelDriver(
+        driver,
+        capacity,
+        resolved.providerId === 'velar-dev' ? this.devRequests : undefined
+      ),
       provider: resolved.providerId,
       confirmationMode: system.advancedRuntime.permissionConfirmationMode,
       completionPolicy: system.advancedRuntime.completionPolicy,

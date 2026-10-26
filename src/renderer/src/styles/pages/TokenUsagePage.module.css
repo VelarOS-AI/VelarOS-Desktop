@@ -291,18 +291,6 @@
   @apply flex min-h-24 items-center justify-center border-b border-border text-sm text-muted-foreground;
 }
 
-.notice {
-  @apply pt-6 text-xs text-muted-foreground;
-}
-
-.notice p {
-  @apply m-0;
-}
-
-.notice p + p {
-  @apply mt-1.5;
-}
-
 @media (max-width: 1050px) {
   .root {
     padding-inline: 26px;

@@ -113,16 +113,7 @@
 }
 
 .workerThreadStageBody {
-  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-3;
-}
-
-.workerThreadStageBody :global(.workerThreadNestedChat) {
-  min-height: 0;
-  flex: 1 1 auto;
-}
-
-.workerThreadStageBody :global(.workerThreadNestedChatScrollable) {
-  max-height: none;
+  @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
 }
 
 @keyframes chat-workspace-stage-loading {

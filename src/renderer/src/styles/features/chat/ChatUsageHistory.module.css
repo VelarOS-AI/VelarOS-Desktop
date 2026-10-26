@@ -19,14 +19,9 @@
   font-size: inherit;
 }
 
-.header p,
 .table small,
 .table code {
   color: var(--foreground-secondary);
-}
-
-.totals {
-  font-variant-numeric: tabular-nums;
 }
 
 .tableScroll {

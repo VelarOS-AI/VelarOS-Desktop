@@ -255,6 +255,10 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
  */
 function applyConversationAgentToSession(session: ChatSession, payload: unknown): ChatSession {
   if (!isConversationAgentProjection(payload)) return session
+  const previous = session.workerThreads.find((item) => item.threadId === payload.id)
+  let transcript = { ...session, messages: [], workerThreads: [] } as ChatSession
+  for (const event of payload.activity ?? [])
+    transcript = applyNoticeToSession(transcript, { type: 'notice', ...event })
   const thread: ChatWorkerThread = {
     threadId: payload.id,
     activationId: payload.id,
@@ -267,20 +271,24 @@ function applyConversationAgentToSession(session: ChatSession, payload: unknown)
         ?.trim() ?? '',
     agentName: null,
     roleId: null,
-    phase: null,
+    phase: toNullable(payload.phase),
     status: payload.status,
     workspaceTarget: null,
     dag: null,
     subagentType: payload.profile,
     mode: null,
-    model: null,
+    model: toNullable(payload.model ?? previous?.model),
     startedAt: payload.startedAt,
     updatedAt: payload.updatedAt,
     input: payload.task,
     output: payload.answer || null,
     summary: null,
     error: payload.error,
-    messages: [],
+    messages: transcript.messages.map((message) => ({
+      ...message,
+      timestamp:
+        previous?.messages.find((item) => item.id === message.id)?.timestamp ?? payload.startedAt,
+    })),
   }
   if (payload.anchorId) thread.anchorId = payload.anchorId
   const index = session.workerThreads.findIndex((item) => item.threadId === payload.id)
@@ -373,11 +381,12 @@ function isUnsettledScript(block: Block): block is ScriptExecutionBlock {
 
 /** 同样的恢复：还在跑或等回答的子 Agent 线程不会再有消息，按中断收掉。 */
 export function withSettledWorkerThreads(threads: ChatWorkerThread[]): ChatWorkerThread[] {
-  return threads.map((thread) =>
-    thread.status === 'running' || thread.status === 'awaiting_input'
-      ? { ...thread, status: 'aborted' }
-      : thread
-  )
+  return threads.map((thread) => ({
+    ...thread,
+    status:
+      thread.status === 'running' || thread.status === 'awaiting_input' ? 'aborted' : thread.status,
+    messages: withoutConversationPreviews(thread.messages).map(withSettledScripts),
+  }))
 }
 
 function isPreviewBlock(block: Block): boolean {
@@ -528,12 +537,29 @@ function isConversationAgentProjection(value: unknown): value is ConversationAge
     isString(value.task) &&
     value.task.length <= ConversationAgentTextMaxChars &&
     isString(value.profile) &&
+    (isUndefined(value.model) || isString(value.model)) &&
+    (isUndefined(value.phase) ||
+      ['researching', 'executing', 'synthesizing', 'verifying', 'requesting-model'].includes(
+        String(value.phase)
+      )) &&
     AgentStatuses.includes(String(value.status)) &&
     isString(value.answer) &&
     value.answer.length <= ConversationAgentTextMaxChars &&
     (isNull(value.error) || isString(value.error)) &&
     isFiniteNumber(value.startedAt) &&
-    isFiniteNumber(value.updatedAt)
+    isFiniteNumber(value.updatedAt) &&
+    (isUndefined(value.activity) ||
+      (isArray(value.activity) &&
+        value.activity.every(
+          (event) =>
+            isPlainObject(event) &&
+            ((event.kind === ConversationScriptNotice &&
+              isConversationScriptProjection(event.payload)) ||
+              (event.kind === ConversationTextNotice &&
+                isConversationTextProjection(event.payload)) ||
+              (event.kind === ConversationThinkingNotice &&
+                isConversationThinkingProjection(event.payload)))
+        )))
   )
 }
 

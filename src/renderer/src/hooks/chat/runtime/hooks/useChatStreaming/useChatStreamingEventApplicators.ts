@@ -52,7 +52,14 @@ export function replayChatStreamProjectionItem({
 }): void {
   const item = checkpoint.remainingItem(original)
   if (!item) return
-  apply(sessionId, item)
+  const latest = checkpoint.snapshot()
+  const supersededPhase =
+    item.kind === 'event' &&
+    item.event.type === 'state' &&
+    ['phase', 'turn-start', 'turn-end', 'reconnecting'].includes(item.event.payload.kind) &&
+    latest.appliedSequences.some((sequence) => sequence > item.sequence)
+  // 旧版本可能先存下终态、再补回前面的缺口。正文仍补齐，旧阶段不能把已结束的运行改回执行中。
+  if (!supersededPhase) apply(sessionId, item)
   checkpoint.complete(item.sequence)
   publish()
 }

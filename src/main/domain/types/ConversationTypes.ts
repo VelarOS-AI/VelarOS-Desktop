@@ -14,6 +14,7 @@ import type {
   ActTracePage,
   ActTraceQuery,
   NodeExecutionOutput,
+  VelarosAgentsOptions,
   VelarosSession,
 } from '@velaros-ai/velaros'
 import type { WidgetView } from '@velaros-ai/velaros/act/agents'
@@ -69,6 +70,7 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   shellRoot?: string
   skills?: ChatSendRequest['skills']
   instructions?: string
+  agentInstructions?: string
   /** 每帧随当地时间交给模型的宿主环境条目。 */
   environment?: () => Readonly<Record<string, string>>
   /** 这一轮的长期记忆作用域；不给就不接记忆。 */
@@ -84,6 +86,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   showWidget(widget: WidgetView): void
   /** 把 Node 执行进程跑着时吐出的输出画到它所在的脚本卡上。 */
   showCommandOutput(output: NodeExecutionOutput): void
+  /** 子任务沿同一产品投影显示实时正文、思考和脚本。 */
+  showAgentEvent?: VelarosAgentsOptions['onEvent']
   model: ConversationModel
   /** 当前发送使用的协议；省略跟随 Runtime 默认。 */
   toolProtocol?: 'tools' | 'text'

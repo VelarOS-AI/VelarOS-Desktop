@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import type { ModelDriver, ModelTurnDelta, ModelTurnRequest } from '@velaros-ai/model'
 
 import { ConversationModelDriver } from '../../../../../src/main/application/runtime/ConversationModelDriver'
+import { ConversationModelQueue } from '../../../../../src/main/application/runtime/ConversationModelQueue'
 import { ConversationContextCapacity } from '../../../../../src/main/domain/rules/ConversationContextCapacity'
 import { contextUsageFromProvider } from '../../../../../src/main/domain/rules/ConversationRules'
 
@@ -15,6 +16,36 @@ const Request: ModelTurnRequest = {
   mode: 'work',
   outputTokens: 12_000,
 }
+
+void test('shared model admission holds slots until stream completion and cancels queued work before dispatch', async () => {
+  const queue = new ConversationModelQueue(1)
+  const { driver, limits } = fixture()
+  const model = new ConversationModelDriver(driver, limits, queue)
+  const first = model.stream(Request, new AbortController().signal)[Symbol.asyncIterator]()
+  await first.next()
+  let dispatched = 0
+  const abort = new AbortController()
+  const cancelled = Array.fromAsync(
+    model.stream(Request, abort.signal, async () => {
+      dispatched += 1
+    })
+  )
+  const failure = assert.rejects(cancelled, /cancel queued/)
+  abort.abort(new Error('cancel queued'))
+  await failure
+  assert.equal(dispatched, 0)
+  let nextStarted = false
+  const next = Array.fromAsync(
+    model.stream(Request, new AbortController().signal, async () => {
+      nextStarted = true
+    })
+  )
+  await Promise.resolve()
+  assert.equal(nextStarted, false)
+  await first.return?.()
+  await next
+  assert.equal(nextStarted, true)
+})
 
 function fixture(contextWindow?: number, tokens = 260_000) {
   const limits = new ConversationContextCapacity(contextWindow)

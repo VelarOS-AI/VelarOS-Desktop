@@ -35,14 +35,7 @@ export interface UseChatPageComposerSurfaceParams {
     options?: { sessionId?: LooseOptional<string> }
   ) => Promise<boolean>
   startNewChat?: (options?: StartNewChatOptions) => string
-  setSessionModelSelection: (
-    provider: ChatProviderId,
-    model: string,
-    defaultSelection: {
-      provider: ChatProviderId
-      model: string
-    }
-  ) => void
+  setSessionModelSelection: (provider: ChatProviderId, model: string) => void
   setSessionGoalMode: (enabled: ChatSession['goalMode']) => void
   stopStreaming: () => void
   validateBeforeSend: () => Promise<boolean>

@@ -30,6 +30,7 @@ import { resolveStandardNodeExecutable } from '../../infrastructure/StandardNode
 import { ProjectRunCheckpoints } from '../../infrastructure/storage/ProjectRunCheckpoints'
 
 import { cliService } from './cli'
+import { productAnalyticsMetrics } from './RendererIntegration'
 import { streamRecoveryStore } from './SharedResources'
 import { shellEnvironment, storagePathService } from './SharedResources'
 const PlatformNames: Partial<Record<NodeJS.Platform, string>> = {
@@ -67,6 +68,7 @@ export function assembleConversation(deps: {
     modelResolver: deps.modelResolver,
   })
   return createConversationRuntime({
+    analytics: productAnalyticsMetrics,
     skills: deps.skills,
     computer: deps.computer,
     locateMarkItDown: deps.locateMarkItDown,

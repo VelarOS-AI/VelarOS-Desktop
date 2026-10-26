@@ -1,40 +1,46 @@
 import type { SystemConfig } from '@velaros/ipc'
 
 export type CounterName =
-  | 'files.read'
-  | 'files.created'
-  | 'files.updated'
-  | 'files.deleted'
+  | 'runs.started'
+  | 'runs.completed'
+  | 'runs.failed'
+  | 'runs.aborted'
+  | 'runs.waiting'
+  | 'agent.turns'
+  | 'agent.retries'
+  | 'agent.subagents'
+  | 'script.node'
+  | 'script.shell'
+  | 'script.observe'
+  | 'script.succeeded'
+  | 'script.failed'
+  | 'script.cancelled'
+  | 'script.unknown'
   | 'features.browser'
   | 'features.terminal'
-  | 'features.mcp'
+  | 'features.web'
+  | 'features.skills'
+  | 'features.memory'
+  | 'features.widget'
+  | 'features.computer'
+  | 'features.project'
   | 'errors'
 
-export interface ModelMetrics {
+export type MeasurementName = 'run.ms' | 'script.ms' | 'model.latency.ms' | 'model.firstText.ms'
+
+interface MeasurementMetrics {
+  count: number
+  total: number
+  maximum: number
+}
+
+interface ModelMetrics {
   provider: string
   model: string
   calls: number
   failures: number
   inputTokens: number
   outputTokens: number
-}
-
-interface WorkspaceMetrics {
-  activeSeconds: number
-  conversationCount: number
-  toolCallCount: number
-}
-
-export interface SessionSummary {
-  workspacePath: Nullable<string>
-  toolCalls: number
-  toolSuccesses: number
-  toolFailures: number
-  inputTokens: number
-  outputTokens: number
-  peakContextWindowPercent: number
-  models: Map<string, ModelMetrics>
-  counters: Map<CounterName, number>
 }
 
 export interface DesktopProductAnalyticsMetricsSnapshot {
@@ -44,10 +50,9 @@ export interface DesktopProductAnalyticsMetricsSnapshot {
   toolFailureCount: number
   inputTokens: number
   outputTokens: number
-  peakContextWindowPercent: number
-  workspaces: Map<string, WorkspaceMetrics>
   models: Map<string, ModelMetrics>
   counters: Map<CounterName, number>
+  measurements: Map<MeasurementName, MeasurementMetrics>
 }
 
 /** 产品改进选择与其回执；其余系统配置由配置模块持有。 */

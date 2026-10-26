@@ -22,6 +22,7 @@ import {
   mergeLoadedMessages,
   parseSessionManifest,
   parseSessionSaveInput,
+  preserveWorkerThreadMessages,
   resolveTimelineRef,
   shouldIgnoreDestructiveEmptySave,
 } from '../../domain/rules/HistoryTimeline'
@@ -162,11 +163,12 @@ export class ChatStateStore implements ChatStateStoreApi {
       })
       return false
     }
+    const existingWorkerThreads = await this.workerThreads.loadWorkerThreadDetailsFromDir(dir)
     const next = await this.buildNextSavePlan({
       existing: manifest,
       session: parsed.session,
       timelineInputs,
-      workerThreads: parsed.workerThreads,
+      workerThreads: preserveWorkerThreadMessages(parsed.workerThreads, existingWorkerThreads),
     })
 
     const workerThreadsPath = getWorkerThreadsPathInDir(dir)
@@ -174,8 +176,7 @@ export class ChatStateStore implements ChatStateStoreApi {
       hashJson(await this.workerThreads.loadWorkerThreadSummariesFromPath(workerThreadsPath)) !==
       hashJson(next.workerThreadSummaries)
     const workerThreadDetailsChanged =
-      hashJson(await this.workerThreads.loadWorkerThreadDetailsFromDir(dir)) !==
-      hashJson(next.workerThreads)
+      hashJson(existingWorkerThreads) !== hashJson(next.workerThreads)
     const manifestChanged =
       manifestContentFingerprint(manifest) !== manifestContentFingerprint(next.manifest)
     if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged)
@@ -237,11 +238,12 @@ export class ChatStateStore implements ChatStateStoreApi {
       })
       return false
     }
+    const existingWorkerThreads = this.workerThreads.loadWorkerThreadDetailsFromDirSync(dir)
     const next = this.buildNextSavePlanSync({
       existing: manifest,
       session: parsed.session,
       timelineInputs,
-      workerThreads: parsed.workerThreads,
+      workerThreads: preserveWorkerThreadMessages(parsed.workerThreads, existingWorkerThreads),
     })
 
     const workerThreadsPath = getWorkerThreadsPathInDir(dir)
@@ -249,8 +251,7 @@ export class ChatStateStore implements ChatStateStoreApi {
       hashJson(this.workerThreads.loadWorkerThreadSummariesFromPathSync(workerThreadsPath)) !==
       hashJson(next.workerThreadSummaries)
     const workerThreadDetailsChanged =
-      hashJson(this.workerThreads.loadWorkerThreadDetailsFromDirSync(dir)) !==
-      hashJson(next.workerThreads)
+      hashJson(existingWorkerThreads) !== hashJson(next.workerThreads)
     const manifestChanged =
       manifestContentFingerprint(manifest) !== manifestContentFingerprint(next.manifest)
     if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged)

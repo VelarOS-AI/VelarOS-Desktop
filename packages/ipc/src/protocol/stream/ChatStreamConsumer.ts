@@ -33,6 +33,10 @@ export class ChatStreamConsumer {
     return this.phase === 'streaming'
   }
 
+  get hasPending(): boolean {
+    return this.pendingEntries.length > 0
+  }
+
   get wasUserAborted(): boolean {
     return this.terminationReason === 'user_abort'
   }

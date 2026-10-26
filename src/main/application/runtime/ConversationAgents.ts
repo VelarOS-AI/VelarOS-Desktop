@@ -1,3 +1,6 @@
+import type { ActRunEvent, AgentJob } from '@velaros-ai/agent'
+import { isNull } from '@velaros-ai/core'
+import { AppError } from '@velaros-ai/core/error'
 import type { ActAgentSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
 import {
@@ -5,6 +8,9 @@ import {
   type ConversationAgentStatus,
   ConversationAgentTextMaxChars,
 } from '../../../shared/conversation/ConversationAgent'
+import type { ConversationWorkspaceHandle } from '../../domain/types/ConversationTypes'
+
+import { ConversationAgentTranscript } from './ConversationAgentTranscript'
 
 const StatusBySummary = {
   running: 'running',
@@ -24,6 +30,10 @@ interface AgentThread {
   startedAt: number
   /** 所在回合：还在跑的线程靠它定时重读。 */
   turnId: string
+  sessionId: string
+  transcript: ConversationAgentTranscript
+  settled: boolean
+  after: number
 }
 
 /**
@@ -33,8 +43,33 @@ interface AgentThread {
  */
 export class ConversationAgentBoard {
   private readonly threads = new Map<string, AgentThread>()
+  private readonly transcripts = new Map<string, ConversationAgentTranscript>()
 
-  public constructor(private readonly emit: (projection: ConversationAgentProjection) => void) {}
+  public constructor(
+    private readonly emit: (projection: ConversationAgentProjection) => void,
+    private readonly model: () => string | undefined = () => undefined
+  ) {}
+
+  public live(job: Readonly<AgentJob>, event: ActRunEvent): void {
+    this.transcript(job.sessionId).live(event)
+  }
+
+  private transcript(sessionId: string): ConversationAgentTranscript {
+    let transcript = this.transcripts.get(sessionId)
+    if (!transcript) {
+      transcript = new ConversationAgentTranscript(() => {
+        for (const thread of this.threads.values())
+          if (thread.sessionId === sessionId && !thread.settled)
+            this.publish(
+              thread.turnId,
+              { ...thread.content, activity: transcript!.snapshot() },
+              sessionId
+            )
+      })
+      this.transcripts.set(sessionId, transcript)
+    }
+    return transcript
+  }
 
   /** anchorOf 给出这段执行对应的脚本卡。 */
   public trace(trace: ActTurnTrace, anchorOf: (executionId: string) => Nullable<string>): void {
@@ -43,15 +78,57 @@ export class ConversationAgentBoard {
       const key = `${agent.executionId}:${agent.id}`
       const count = seen.get(key) ?? 0
       seen.set(key, count + 1)
-      this.publish(trace.turnId, {
-        id: `conversation:agent:${key}:${count}`,
-        anchorId: anchorOf(agent.executionId),
-        task: agent.task.slice(0, ConversationAgentTextMaxChars),
-        profile: agent.profile,
-        status: StatusBySummary[agent.status],
-        answer: agent.answer.slice(0, ConversationAgentTextMaxChars),
-        error: agent.error,
-      })
+      this.publish(
+        trace.turnId,
+        {
+          id: `conversation:agent:${key}:${count}`,
+          anchorId: anchorOf(agent.executionId),
+          task: agent.task.slice(0, ConversationAgentTextMaxChars),
+          profile: agent.profile,
+          status: StatusBySummary[agent.status],
+          answer: agent.answer.slice(0, ConversationAgentTextMaxChars),
+          error: agent.error,
+        },
+        agent.sessionId
+      )
+    }
+  }
+
+  /** 只读已登记的子会话；关闭后仍读最后一次持久结果，不丢执行卡和正文。 */
+  public async refresh(read: ConversationWorkspaceHandle['trace']): Promise<void> {
+    for (const thread of this.threads.values()) {
+      if (thread.settled) continue
+      let after = thread.after
+      let latest = after
+      let pending = Number.MAX_SAFE_INTEGER
+      for (;;) {
+        const page = await read({
+          sessionId: thread.sessionId,
+          after,
+          limit: 32,
+          fullContent: true,
+          activityLimit: 1,
+        })
+        for (const trace of page.turns) {
+          thread.transcript.trace(trace)
+          latest = Math.max(latest, trace.request.sequence - 1)
+          if (trace.executions.some((execution) => execution.status === 'running'))
+            pending = Math.min(pending, trace.request.sequence - 1)
+        }
+        if (isNull(page.nextAfter)) break
+        if (page.nextAfter <= after)
+          throw new AppError('PROTOCOL', 'Child transcript pagination did not advance')
+        after = page.nextAfter
+      }
+      if (!isActive(thread.content.status)) thread.transcript.settle()
+      thread.settled = !isActive(thread.content.status)
+      // 最新回合及尚未结束的脚本继续重读，已收束的历史不每秒全量扫描。
+      thread.after = Math.min(latest, pending)
+      this.publish(
+        thread.turnId,
+        { ...thread.content, activity: thread.transcript.snapshot() },
+        thread.sessionId
+      )
     }
   }
 
@@ -68,16 +145,37 @@ export class ConversationAgentBoard {
 
   /** 运行结束：还没收束的子任务随运行一起收掉，不会再有结果。 */
   public settle(): void {
+    for (const transcript of this.transcripts.values()) transcript.settle()
     for (const { content, turnId } of this.threads.values())
       if (isActive(content.status)) this.publish(turnId, { ...content, status: 'aborted' })
   }
 
-  private publish(turnId: string, content: AgentContent): void {
+  private publish(turnId: string, content: AgentContent, sessionId?: string): void {
     const current = this.threads.get(content.id)
-    if (current && JSON.stringify(current.content) === JSON.stringify(content)) return
+    const childSessionId = sessionId ?? current!.sessionId
+    const transcript = this.transcript(childSessionId)
+    const nextContent = {
+      ...content,
+      task: content.task || current?.content.task || '',
+      answer: content.answer || current?.content.answer || '',
+      model: current?.content.model ?? content.model ?? this.model(),
+      phase: transcript.phase,
+      activity: content.activity ?? transcript.snapshot(),
+    }
+    if (current && JSON.stringify(current.content) === JSON.stringify(nextContent)) return
     const startedAt = current?.startedAt ?? Date.now()
-    this.threads.set(content.id, { content, startedAt, turnId })
-    this.emit({ ...content, startedAt, updatedAt: Date.now() })
+    if (current) Object.assign(current, { content: nextContent, turnId })
+    else
+      this.threads.set(content.id, {
+        content: nextContent,
+        startedAt,
+        turnId,
+        sessionId: childSessionId,
+        transcript,
+        settled: false,
+        after: 0,
+      })
+    this.emit({ ...nextContent, startedAt, updatedAt: Date.now() })
   }
 }
 

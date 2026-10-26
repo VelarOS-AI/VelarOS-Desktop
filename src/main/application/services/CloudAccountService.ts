@@ -128,7 +128,7 @@ export interface CloudAccountServiceApi {
     input: string | URL | Request,
     init?: RequestInit
   ): Promise<Response>
-  flushProductAnalytics(): Promise<void>
+  flushProductAnalytics(force?: boolean): Promise<void>
   recordProductAnalyticsConsent(
     decision: 'allowed' | 'declined',
     signal?: AbortSignal
@@ -1020,8 +1020,8 @@ export class CloudAccountService implements CloudAccountServiceApi {
     }
   }
 
-  public flushProductAnalytics(): Promise<void> {
-    return this.#analytics.flush()
+  public flushProductAnalytics(force?: boolean): Promise<void> {
+    return this.#analytics.flush(force)
   }
 
   public recordProductAnalyticsConsent(

@@ -416,8 +416,10 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         },
         // 显式覆盖 worker 的独立用量预算；模块仍由当前工作区和本轮 Skill 授权决定。
         agents: {
+          onEvent: options.showAgentEvent,
           profiles: {
             worker: {
+              instructions: options.agentInstructions,
               model: options.model,
               node: Boolean(node) || !this.runner,
               modules: [
