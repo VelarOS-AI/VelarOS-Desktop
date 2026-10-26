@@ -3,7 +3,7 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
-      "version": "0.2.9",
+      "version": "0.2.10",
       "releasedAt": "2026-10-26",
       "title": {
         "zh": "多 Agent 协作与执行状态修复",

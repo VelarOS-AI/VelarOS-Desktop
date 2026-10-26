@@ -83,6 +83,12 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
         run: bun install --frozen-lockfile
+      - name: Use TCP for Apple notarization requests
+        # GitHub-hosted macOS runners drop CloudKit HTTP/3 connections.
+        # https://github.com/actions/runner-images/issues/14924
+        run: |
+          echo "block return out quick proto udp from any to any port 443" | sudo pfctl -f -
+          sudo pfctl -E
       - name: Prepare and validate Apple signing
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
