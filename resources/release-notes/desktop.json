@@ -3,6 +3,34 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.9",
+      "releasedAt": "2026-10-26",
+      "title": {
+        "zh": "多 Agent 协作与执行状态修复",
+        "en": "Multi-agent collaboration and execution status fixes"
+      },
+      "added": {
+        "zh": ["完善子任务通信、共享存储和事件的使用说明，支持协同处理复杂任务。"],
+        "en": [
+          "Improve guidance for child-task messaging, shared storage and events when coordinating complex tasks."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "修复子任务启动时的能力发现与调用错误，改善并发请求排队。",
+          "子 Agent 侧栏复用主会话界面，完整显示任务消息、执行说明、工具调用及运行阶段。",
+          "子任务卡片显示实际模型，修复标题截断、间距及完成后仍显示等待的问题。",
+          "修复内部输出元数据混入正文，以及执行结束后仍停留在生成回复状态的问题。"
+        ],
+        "en": [
+          "Fix capability discovery and invocation errors when starting child tasks, and improve concurrent request queuing.",
+          "Reuse the main conversation view in child-agent panels, including task messages, execution descriptions, tool calls and runtime stages.",
+          "Show the actual model on child-task cards and fix title truncation, spacing and stale waiting states.",
+          "Prevent internal output metadata from appearing in replies and clear response-generation status after execution finishes."
+        ]
+      }
+    },
+    {
       "version": "0.2.8",
       "releasedAt": "2026-10-17",
       "title": {

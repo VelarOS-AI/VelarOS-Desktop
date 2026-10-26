@@ -56,7 +56,7 @@ macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码
 - `app.asar.unpacked` 只允许原生二进制和数据；JS loader 留在受完整性保护的 ASAR 内。签名后还会校验 Developer ID、hardened runtime、公证票据与 Fuse 状态。
 - Chromium locale 只保留中英文，压缩等级使用 `normal`，避免 `maximum` 带来的高耗时低收益。
 
-这些措施会显著提高篡改和直接阅读成本，但客户端代码无法做到绝对不可逆；真正的密钥和发布权限不能放进 Desktop。
+这些措施用于产物完整性、调试入口收敛和包体控制，不以隐藏源码为安全边界；真正的密钥和发布权限不能放进 Desktop。
 
 #### macOS
 
@@ -144,15 +144,15 @@ bun run release --channel canary --replace-existing
 
 ### 打进包的原生模块（排错参考）
 
-主进程被 vite bundle 进 `build/electron/main`，应用本体只从 `node_modules` external require
-`better-sqlite3` 与 `@napi-rs/canvas`。`asarUnpack` 只解包需要 `dlopen` 的 `.node` 文件；
-SQLite 每个平台只保留当前目标的预编译文件，tokenizer 直接收进 main bundle。
+主进程由 Vite 构建到 `build/electron/main`；原生模块和需要原生 ESM 加载的 Platform 包通过运行时依赖闭包交付。Platform 外部包名单见 `scripts/build/mainExternalEsmPlatformPackages.json`，不能只按 SQLite 和 Canvas 两个包判断完整闭包。
 
-#### 前端库「双份重复」瘦身
+`asarUnpack` 按 `electron-builder.yml` 解包 `.node`、标准 Node 二进制及终端 helper/DLL 等必须从磁盘执行或加载的文件。SQLite 每个平台只保留当前目标的预编译文件；默认 npm 环境与原生能力的独立资源目录另由构建脚本验证。
 
-`main` 与 `renderer` 都由 vite 打包（`build/electron/main` + `build/electron/renderer`），纯前端库（mermaid/@phosphor-icons/cytoscape/date-fns/shiki/react-dom/katex/d3…）已 tree-shake 进 `build/electron/renderer`；但因它们在 `dependencies` 里，electron-builder 又把**整包原始版**塞进 asar 的 `node_modules`，运行时永不加载 = 死重量。已在 `electron-builder.yml` 的 `files` 里用 `!node_modules/<pkg>/**` 排除（约 −109M）。
+#### 依赖与包体
 
-判据：这些包不在 `build/electron/main` 的运行时 `require()/import()` 传递闭包内。**新增排除前务必核对闭包**，且**切勿排除动态加载的依赖**——运行时拼平台包名 require 的包、以子进程 spawn 的可执行包，静态扫描看不到它们但必须保留。
+只在渲染进程使用或已经打进 bundle 的依赖放在 `devDependencies`；`dependencies` 只放主进程运行时从 `node_modules` 加载的依赖。electron-builder 按运行时依赖闭包装包，原生 ESM 包与子进程二进制须保留。具体排除项以 `electron-builder.yml` 为准，不按旧的包名列表直接删文件。
+
+应用资源与随包 Node/npm 环境需要保留所分发第三方组件的许可证和必要归属信息；源码采用 Apache-2.0 不改变各依赖的许可证。
 
 ## 发布候选
 
@@ -192,7 +192,7 @@ gh run watch <运行ID> --repo VelarOS-AI/VelarOS-Desktop --exit-status
 
 | 位置 | 名称 | 用途 |
 | --- | --- | --- |
-| Repository secret | `ONCE_BUILD_TOKEN` | 读取私有 Platform Release 和 UI GitHub Packages |
+| Repository secret | `ONCE_BUILD_TOKEN` | 读取尚需权限的依赖 Release；公开依赖后重新收敛权限 |
 | Environment secrets | `CSC_LINK`、`CSC_KEY_PASSWORD` | Developer ID Application P12 的 base64 和导出密码 |
 | Environment secret | `MAC_PROVISIONING_PROFILE_BASE64` | Apple Developer ID provisioning profile 的 base64 |
 | Environment secrets | `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID` | 公证，Team 必须为 `BQLV66VD9C` |
@@ -214,7 +214,7 @@ gh run list --repo VelarOS-AI/VelarOS-Desktop --workflow release-desktop.yml --l
 
 `dry_run=true` 只构建和验证，产物保留在 Actions artifacts。正常发布使用源码清单中的版本，不自动加版本、不覆盖不同字节。Windows 沿用当前未配置 Authenticode 证书的发布策略；Mac 仍强制 Developer ID 签名及公证。
 
-默认保持源仓库私有。如果 GitHub 明确因额度阻止运行，且维护者已明确授权临时公开，才调整可见性并重新触发，额外传 `-f restore_private=true`。工作流会在成功、失败或取消后的清理 job 中恢复私有；触发者还须核对最终可见性，清理 job 未运行时手动恢复。该选项只负责恢复私有，不会主动公开仓库。
+发布工作流不修改仓库可见性。源码公开前完成 [开源检查](./open-source.md)，公开之后也不因构建额度或发布失败自动恢复私有；维护者明确要求临时公开时，由发布操作者在发布验证后手动恢复并核对可见性。发布 environment 应限制可发布的分支和审批人；来自 fork 的贡献检查不能取得发布 secrets。
 
 安装包以公开发行仓库中的不可变资产为准；Actions artifact 只是额外备份，存储额度耗尽不会阻断已验证产物的发布。若历史运行在备份或汇总阶段失败，先核对三个平台的构建、启动验证和 staged 上传全部通过，再用原始 40 位提交恢复汇总；不要重建或覆盖同版本安装包：
 

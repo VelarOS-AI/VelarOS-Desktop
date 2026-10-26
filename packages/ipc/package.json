@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Desktop app IPC channels, typed contracts, and renderer IPC surface for VelarOS Desktop.",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

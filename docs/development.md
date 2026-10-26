@@ -4,12 +4,16 @@
 
 开发工具链使用 Node 24.22.0 LTS 和 Bun 1.4.3；安装包携带同版本 Node，包管理版本由根清单的 `packageManager` 固定。
 
-Desktop 使用固定的 Platform 本机依赖快照与 UI 发布版本，锁文件记录完整依赖。先登录具备 Platform 仓库读取权限的 `gh`，并配置 `NODE_AUTH_TOKEN`，再准备快照和安装依赖：
+Desktop 使用固定的 Platform 与 UI 发布归档，锁文件记录完整依赖。归档来源、版本、提交和校验值统一记录在 `resources/runtime-snapshot.json`。先安装 GitHub CLI（`gh`），再准备快照和安装依赖：
 
 ```sh
 node scripts/publishing/platformSnapshot.mjs
 bun install --frozen-lockfile
 ```
+
+UI 仓库计划同步开源，但在固定版本 Release 公开前，`gh` 仍需登录有该仓库读取权限的账号。公开后也应在没有维护者凭据的干净环境验证安装。当前清单中的 UI 也由快照脚本下载，不是直接从 GitHub Packages 安装；仅在联调其他私有 registry 包时才需要通过环境注入 `NODE_AUTH_TOKEN`。`.npmrc` 只保留变量引用，不能填入真实令牌。
+
+下载失败时先核对清单中的仓库、tag 和资产名，以及当前账号的读取权限；不要删除锁文件或改成不固定的最新版绕过。恢复已有归档后，可用 `node scripts/publishing/platformSnapshot.mjs --verify-only` 离线核对。
 
 需要联调 `../VelarOS-Platform` 或 `../VelarOS-UI` 时，在对应仓构建并登记链接，再从 Desktop 连接：
 
@@ -32,7 +36,7 @@ bun link @velaros-ai/velaros @velaros-ai/model @velaros-ai/script @velaros-ai/co
 
 Desktop 只消费这些包的公开 dist：改了 Platform 或 UI 要先在对应仓重新构建。`bun run build:incremental` 按依赖顺序构建已链接的 Platform 包与 Desktop，输入没变的步骤跳过。
 
-当前固定快照为 Platform v0.6.66，包含 Context 0.10.0、Agent 9.9.0、Script 0.3.2 和 Velaros 0.6.8；来源提交、归档哈希与完整包清单见 `resources/runtime-snapshot.json`。正式打包使用这份清单及锁文件，在隔离安装中验证接口与启动行为。
+固定快照的具体版本以清单为准，不在本文重复维护版本表。正式打包使用这份清单及锁文件，在隔离安装中验证接口与启动行为。
 
 ## 日常命令
 
@@ -85,7 +89,7 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 
 提交前逐项核对暂存集（`git status`、`git diff --cached --stat`），只暂存本次改动；不要用 stash。提交信息首行是 `type(scope): 简述`，正文说清为什么。推送由用户决定。
 
-## 内部模型配置
+## 模型与辅助功能配置
 
 自动翻译和下一步建议默认关闭，可在「AI 模型 → 辅助模型功能」分别开启或关闭，开关通过各任务的 `enabled` 保存并同步到已打开的会话。开启后使用当前会话选择的聊天模型及其供应商凭据。需要单独覆盖时，在数据根的 `config/settings.json` 中设置 `system.auxiliaryModels.thinkingTranslation` 或 `system.auxiliaryModels.chatSuggestions` 的 `provider` 与 `model`；两个值均填写时采用该覆盖。空值沿用当前聊天。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。 项目任务默认使用标准交付；「系统 → 高级运行时 → 项目任务完成策略」可选择独立模型复核，保存为 `system.advancedRuntime.completionPolicy` 的 `standard` 或 `model-review`，在下一次任务运行生效。
 

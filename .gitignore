@@ -14,6 +14,17 @@ package-lock.json
 .env.*
 !.env.example
 
+# 本机认证材料；公钥和测试夹具按需单独审查，不通过此规则放行私钥。
+*.p12
+*.pfx
+*.key
+*.pem
+id_rsa
+id_ed25519
+*.provisionprofile
+*.mobileprovision
+.npmrc.local
+
 *.log
 *.tsbuildinfo
 

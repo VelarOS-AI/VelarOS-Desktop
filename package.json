@@ -1,8 +1,18 @@
 {
   "name": "velaros-desktop",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "VelarOS Desktop - Desktop runtime for VelarOS",
   "author": "VelarOS",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/VelarOS-AI/VelarOS-Desktop.git"
+  },
+  "homepage": "https://github.com/VelarOS-AI/VelarOS-Desktop#readme",
+  "bugs": {
+    "url": "https://github.com/VelarOS-AI/VelarOS-Desktop/issues"
+  },
   "packageManager": "bun@1.4.3",
   "main": "./build/electron/main/index.mjs",
   "scripts": {

@@ -1,19 +1,35 @@
 # VelarOS Desktop
 
-VelarOS 的桌面应用：用户在系统、项目、浏览器三种空间里和 Agent 对话，Agent 的执行由 VelarOS Platform（`@velaros-ai/*`）负责，Desktop 负责界面、会话与本地存储、账号与模型配置，并把 Platform 会话接到本机能力。
+VelarOS Desktop 是一个 Electron 桌面 Agent 应用。你可以在系统、项目、浏览器三种空间里与 Agent 协作，处理本地文件、运行项目命令、操作浏览器，并保存和恢复会话。
+
+Desktop 负责界面、会话与本地存储、账号和模型配置；Agent 执行由 [VelarOS Platform](https://github.com/VelarOS-AI/VelarOS-Platform) 提供，界面组件由 [VelarOS UI](https://github.com/VelarOS-AI/VelarOS-UI) 提供。
+
+## 使用与边界
+
+- 官方安装包见 [VelarOS Releases](https://github.com/VelarOS-AI/VelarOS-Releases/releases)。当前发布目标为 Windows x64、macOS Apple Silicon 和 Linux x64。
+- 支持模型供应商配置、项目文件与 Git 状态、长期记忆、浏览器、Skill 和插件。模型服务可能产生供应商费用。
+- 源码不包含 VelarOS Cloud 服务端、官方发布凭据或模型 API Key。官方账号、更新和插件服务具有各自的服务端配置，源码构建不代表可离线使用全部功能。
+- Agent 的 Node 程序及其子进程使用本机权限。运行不可信任务、Skill 或项目之前，请确认工作目录与授权范围；开发验证使用独立数据目录。
+- 会话和设置保存在本机；发送给模型的内容会交由所配置的供应商处理。产品改进数据的同意机制与字段范围见 [产品使用指标](./docs/product-analytics.md)。
 
 技术栈：Electron + electron-vite、React 19 + TypeScript、Tailwind CSS 4 + CSS Modules、zustand、zod、better-sqlite3。包管理只用 Bun。
 
-## 快速开始
+## 从源码运行
+
+准备 Git、Node 24.22.0、Bun 1.4.3 和 GitHub CLI（`gh`）。依赖版本以 [package.json](./package.json)、[锁文件](./bun.lock) 与 [依赖快照清单](./resources/runtime-snapshot.json) 为准。
+
+**开放状态：UI 仓库计划同步开源；在 UI 的固定版本 Release 公开前，恢复依赖仍需该仓库的读取权限。** 仅克隆 Desktop 还不能保证匿名安装成功。不要把访问令牌写入 `.npmrc`、源码或提交记录。
 
 ```bash
-bun install          # 先按 docs/development.md 链接本机的 Platform 与 UI 包
-bun run dev          # 启动开发版（数据根在仓库 .velaros/data）
-bun run typecheck    # 四个类型分区
-bun run test         # 全部回归测试
-bun run check        # 提交前的完整门禁
-bun run scripts:help # 全部根命令
+git clone https://github.com/VelarOS-AI/VelarOS-Desktop.git
+cd VelarOS-Desktop
+# 依赖仓库尚未公开时，先通过 gh auth login 登录有读取权限的账号。
+node scripts/publishing/platformSnapshot.mjs
+bun install --frozen-lockfile
+bun run dev
 ```
+
+模型可以在应用设置中配置；环境变量名称见 [.env.example](./.env.example)，实际值只保存在本机。开发版数据在 `.velaros/data`，账号存储默认可能与同机其他实例共享；隔离启动、联调、测试与常见安装问题见 [开发指南](./docs/development.md)。
 
 ## 目录
 
@@ -35,3 +51,11 @@ docs/          文档
 - [docs/code-standard.md](./docs/code-standard.md)：代码规范
 - [docs/release.md](./docs/release.md)：打包与发布
 - 其余专题见 [docs/readme.md](./docs/readme.md)
+
+## 贡献与安全
+
+提交问题或 PR 前请阅读 [贡献指南](./CONTRIBUTING.md)。普通问题通过 [Issues](https://github.com/VelarOS-AI/VelarOS-Desktop/issues) 反馈；漏洞和凭据泄露按 [安全政策](./SECURITY.md) 私下报告，不要在公开 Issue 中粘贴日志、密钥或账号数据。
+
+## 许可证
+
+本仓库按 [Apache License 2.0](./LICENSE) 分发；另有声明的目录保留原许可证，例如 [arch-guard-velaros 的 MIT 许可证](./packages/arch-guard-velaros/LICENSE)。依赖、第三方资源及独立仓库以各自许可证为准；官方服务与签名身份不随源码授予。

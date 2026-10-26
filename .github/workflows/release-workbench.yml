@@ -17,10 +17,6 @@ on:
         description: Check, build and notarize without publishing
         type: boolean
         default: true
-      restore_private:
-        description: Restore Desktop private visibility after an explicitly authorized temporary public build
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -602,14 +598,3 @@ jobs:
           }
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Verified Workbench ${version} (${channel}) on macOS ARM64, Windows x64 and Linux x64.\n\nSource: ${identity.sourceCommit}\n\n[Signed candidate](${release.html_url})\n\nCloud stable promotion is a separate operation.\n`);
           NODE
-
-  restore-privacy:
-    needs: [source, native, verify]
-    if: ${{ always() && inputs.restore_private && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 5
-    steps:
-      - name: Restore explicitly requested Desktop private visibility
-        env:
-          GH_TOKEN: ${{ secrets.ONCE_BUILD_TOKEN }}
-        run: gh api --method PATCH "repos/$GITHUB_REPOSITORY" -F private=true --silent

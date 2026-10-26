@@ -1,0 +1,41 @@
+title = "VelarOS Desktop credential scanning"
+
+[extend]
+useDefault = true
+
+# 仅放行已核对的评测哈希字段和值，不放行整个文件或任意 64 位字符串。
+
+[[allowlists]]
+description = "Reviewed evaluation digests, not credentials"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+paths = [
+  '''(^|/)docs/evaluation-handoff/evidence/wait\-v68\-timing\.json$''',
+  '''(^|/)docs/evaluation-handoff/evidence/long\-v69\-phase\.json$''',
+]
+regexes = [
+  '''^cacheKeyHash":\ "1d559af0e3c6253d81913ae38fe6722a5f21579df1a148e731789391f503a093"$''',
+  '''^cacheKeyHash":\ "1f9c86fdad5a52801a32c42131753a4327ddb0ced1960c51d29af0ad87242522"$''',
+  '''^cacheKeyHash":\ "4f6e10f252ccfaaeb3f34a3d8f19369d75f42fc380ba465815c3697f93fc4b3a"$''',
+  '''^cacheKeyHash":\ "6f69755113ee6b0922d39c7a8f12bd075587fa5778518c1ea7dac618e5432830"$''',
+  '''^cacheKeyHash":\ "7155e3ec879a3e780b8fd9f4913952332a3482af25fcbcb55694fe8807cc1d68"$''',
+  '''^cacheKeyHash":\ "ab09b44dce688748c4810370907be0fb5dc1e4ffdd28680eae77fe9f7b93c877"$''',
+  '''^cacheKeyHash":\ "ae8861af85406a1f1164d348cc6ca30d648ac766888332ac3f31401cce7fffec"$''',
+  '''^cacheKeyHash":\ "eb1a582de8c9eb045516193aa287fe17b4ce84fbc0a0146db0b7618057f118d9"$''',
+  '''^cacheKeyHash":\ "f3975facdb1e68846485684cbec18857dc69444408974f71ef1e5a6e77de9bbc"$''',
+]
+
+[[allowlists]]
+description = "Reviewed evaluation digests, not credentials"
+condition = "AND"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+paths = [
+  '''(^|/)docs/evaluation-handoff/evidence/long\-v69\-delivery\-audit\.json$''',
+]
+regexes = [
+  '''^ca\-key\.pem":\ "8a703183e20cbf19e5009b08d2ea515ca39e7b88724d9249c2903b52b173e3ed"$''',
+  '''^client\-key\.pem":\ "94e947c05bb601d9b9bbd7db89ec837d1c6bf78b0973f6c6e07db5e413d1f669"$''',
+  '''^key\.pem":\ "f5c3a9624ec958192ba9c978bc9d5da77adc62d513d12dc95fa91e593a263c1a"$''',
+]

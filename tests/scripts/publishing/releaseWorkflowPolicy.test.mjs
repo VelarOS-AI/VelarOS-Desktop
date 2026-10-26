@@ -13,10 +13,6 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 
 test('macOS Actions publishes only explicitly dispatched immutable native builds', async () => {
   const workflowDirectory = resolve(repoRoot, '.github/workflows')
-  assert.deepEqual((await readdir(workflowDirectory)).sort(), [
-    'release-desktop.yml',
-    'release-mac.yml',
-  ])
   const workflow = parse(await readFile(resolve(workflowDirectory, 'release-mac.yml'), 'utf8'))
   assert.deepEqual(Object.keys(workflow.on).sort(), ['workflow_call', 'workflow_dispatch'])
   assert.deepEqual(workflow.on.workflow_dispatch.inputs.channel.options, ['stable', 'canary'])
@@ -49,13 +45,12 @@ test('macOS Actions publishes only explicitly dispatched immutable native builds
   assert.match(cleanup.run, /VelarOS_Developer_ID.provisionprofile/u)
 })
 
-test('three-platform release finalizes only after all native checks and restores requested privacy on failure', async () => {
+test('three-platform release finalizes only after all native checks', async () => {
   const workflow = parse(
     await readFile(resolve(repoRoot, '.github/workflows/release-desktop.yml'), 'utf8')
   )
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch'])
   assert.equal(workflow.concurrency['cancel-in-progress'], false)
-  assert.equal(workflow.on.workflow_dispatch.inputs.restore_private.default, false)
   assert.equal(workflow.jobs.mac.uses, './.github/workflows/release-mac.yml')
   assert.equal(workflow.jobs.mac.with.stage_only, true)
   assert.equal(workflow.jobs.mac.if, '${{ !inputs.finalize_only }}')
@@ -84,14 +79,25 @@ test('three-platform release finalizes only after all native checks and restores
   for (const platform of ['darwin-arm64', 'win32-x64', 'linux-x64']) {
     assert.ok(publisher.run.includes(`--require-staged-platform ${platform}`))
   }
-  const cleanup = workflow.jobs['restore-privacy']
-  assert.equal(cleanup.if, '${{ always() && inputs.restore_private }}')
-  assert.deepEqual(cleanup.needs, ['mac', 'native', 'finalize'])
-  assert.match(cleanup.steps[0].run, /private=true/u)
-  for (const job of [native, finalize, cleanup]) {
+  for (const job of [native, finalize]) {
     for (const step of job.steps) {
       if (step.run) assert.doesNotMatch(step.run, /\$\{\{/u)
       if (step.uses) assert.match(step.uses, /@[a-f0-9]{40}$/u)
+    }
+  }
+})
+
+test('workflows cannot change repository visibility or expose publishing secrets to PRs', async () => {
+  const workflowDirectory = resolve(repoRoot, '.github/workflows')
+  for (const name of await readdir(workflowDirectory)) {
+    if (!name.endsWith('.yml')) continue
+    const source = await readFile(resolve(workflowDirectory, name), 'utf8')
+    const workflow = parse(source)
+    assert.doesNotMatch(source, /restore_private|restore-privacy|private=true|--visibility/u)
+    assert.equal(workflow.on.pull_request_target, undefined)
+    if (Object.hasOwn(workflow.on, 'pull_request') || Object.hasOwn(workflow.on, 'push')) {
+      assert.doesNotMatch(source, /secrets\.|secrets:\s*inherit/u)
+      assert.deepEqual(workflow.permissions, { contents: 'read' })
     }
   }
 })

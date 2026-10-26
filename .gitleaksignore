@@ -1,0 +1,42 @@
+# 已逐项复核的历史误报；只绑定不可变提交、文件、规则与行号。
+# 不增加工作区指纹，不按目录或提交整体跳过。说明见 docs/open-source.md。
+
+# dev/airjelly-openai-gateway.mjs
+28f078bf79d36a736726fa12cf815946c9abc9ac:dev/airjelly-openai-gateway.mjs:generic-api-key:15
+
+# packages/browser-runtime/vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs
+5dc58eb64ae110d4c96055901acbe315799103d2:packages/browser-runtime/vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs:gcp-api-key:41
+5dc58eb64ae110d4c96055901acbe315799103d2:packages/browser-runtime/vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs:generic-api-key:10
+a8d5dab179c51696dc59520bf75e7390919ae6af:packages/browser-runtime/vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs:gcp-api-key:41
+a8d5dab179c51696dc59520bf75e7390919ae6af:packages/browser-runtime/vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs:generic-api-key:10
+e6971c563e1ca2d612edbcd32d315a53fd70c2b1:packages/browser-runtime/vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs:gcp-api-key:41
+e6971c563e1ca2d612edbcd32d315a53fd70c2b1:packages/browser-runtime/vendor/devtools-performance-engine/devtoolsPerformanceEngine.mjs:generic-api-key:10
+
+# packages/workspace/test/workspace.test.mjs
+6957582557a2f69c3f2d097f0abfef635a4c92b3:packages/workspace/test/workspace.test.mjs:generic-api-key:1290
+e6971c563e1ca2d612edbcd32d315a53fd70c2b1:packages/workspace/test/workspace.test.mjs:generic-api-key:1977
+
+# scripts/provider-scripts/airjelly-provider.js
+dc6d55b78848bf5441493072e9573784fb741816:scripts/provider-scripts/airjelly-provider.js:generic-api-key:13
+e6971c563e1ca2d612edbcd32d315a53fd70c2b1:scripts/provider-scripts/airjelly-provider.js:generic-api-key:13
+
+# src/main/model/AirJellyGatewayClient.ts
+5a75d60c287709daff9e4607e0b7c4fd4f4a55a0:src/main/model/AirJellyGatewayClient.ts:generic-api-key:39
+
+# src/test/renderer/components/ChatDebugModelContextBuilders.test.ts
+44a12755b43b4d670fb20dfc8be00893c0ea55b3:src/test/renderer/components/ChatDebugModelContextBuilders.test.ts:generic-api-key:254
+
+# src/test/renderer/components/debug/contextOsPresentationModel.test.ts
+36acc70f3e93a26be0c3f57b90179f8a6b7209d4:src/test/renderer/components/debug/contextOsPresentationModel.test.ts:generic-api-key:757
+89f6fe0ac51b5e50daf3ca468b41a4d58a2c185e:src/test/renderer/components/debug/contextOsPresentationModel.test.ts:generic-api-key:342
+89f6fe0ac51b5e50daf3ca468b41a4d58a2c185e:src/test/renderer/components/debug/contextOsPresentationModel.test.ts:generic-api-key:352
+
+# tests/maintained/src/main/external-agent/ExternalAgentBridgeService.test.ts
+a5e7374602656c5439ccf1c03c9b1fcedac8c29a:tests/maintained/src/main/external-agent/ExternalAgentBridgeService.test.ts:generic-api-key:178
+c13cbbe30853571fa2aa854e04ca0d1cb60907ac:tests/maintained/src/main/external-agent/ExternalAgentBridgeService.test.ts:generic-api-key:530
+
+# tests/maintained/src/sidecar-host/sidecarHostSmoke.test.ts
+3311e94cd57afc9977ed1171e5761c1952627b37:tests/maintained/src/sidecar-host/sidecarHostSmoke.test.ts:generic-api-key:38
+
+# tests/maintained/src/sidecar-host/sidecarProcessHarness.ts
+bdb96b779b62c5f9a8eb6f37dd5105301cde55cd:tests/maintained/src/sidecar-host/sidecarProcessHarness.ts:generic-api-key:31

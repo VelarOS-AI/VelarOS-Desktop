@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "VelarOS Desktop architecture guard: CLI, analysis engine, code-style rules and project checks.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": {
