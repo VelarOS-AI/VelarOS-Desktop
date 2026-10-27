@@ -3,6 +3,25 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.11",
+      "releasedAt": "2026-10-27",
+      "title": {
+        "zh": "消息复制与布局修复",
+        "en": "Message copy and layout fixes"
+      },
+      "added": { "zh": [], "en": [] },
+      "fixed": {
+        "zh": [
+          "修复鼠标移向用户消息复制按钮时按钮提前消失、无法点击的问题。",
+          "为用户消息下方的时间预留间距，避免与后续执行卡片重叠。"
+        ],
+        "en": [
+          "Keep the copy button accessible while moving the pointer from a user message to the button.",
+          "Reserve space below user messages for timestamps so they do not overlap subsequent execution cards."
+        ]
+      }
+    },
+    {
       "version": "0.2.10",
       "releasedAt": "2026-10-26",
       "title": {

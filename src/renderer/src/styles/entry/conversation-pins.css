@@ -14,3 +14,14 @@
 .velar-stack-gap-lg[class*='_messageListInner'] {
   gap: var(--ui-space-4);
 }
+
+/* 时间位于气泡下方的绝对定位区域；预留真实高度，让后续卡片与虚拟列表测量都包含这段留白。 */
+[data-message-role='user'] {
+  padding-block-end: var(--ui-space-6);
+}
+
+/* 共享包把操作区放在气泡外侧；用可命中的内边距连接两者，鼠标经过间隙时仍保持悬浮。 */
+[data-message-role='user'] div:has(> .velar-copy-button) {
+  right: 100%;
+  padding-inline-end: var(--ui-space-2);
+}
