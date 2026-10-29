@@ -3466,8 +3466,12 @@ test(
     assert.equal(await readFile(join(f.workspace, 'native.txt'), 'utf8'), 'standard Node')
     assert.deepEqual(hostCalls, ['list'])
     assert.match(JSON.stringify(f.frames[1]), /42/)
-    // 预算包含 Platform 的验证指导与 Desktop 专有指令；固定夹具约 3730 字符。
-    assert.ok(f.frames[0].instructions.length < 3800, f.frames[0].instructions)
+    // 工作目录随系统临时路径变化；先验证真实绑定，再只度量固定指令，保持原预算。
+    const instructions = f.frames[0].instructions
+    const workspacePath = JSON.stringify(f.workspace)
+    assert.ok(instructions.includes(`cwd:${workspacePath}`), instructions)
+    const stableInstructions = instructions.replaceAll(workspacePath, '"<workspace>"')
+    assert.ok(stableInstructions.length < 3800, stableInstructions)
     assert.ok(
       f.events.some(
         (event) =>

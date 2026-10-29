@@ -3,7 +3,7 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
-      "version": "0.2.12",
+      "version": "0.2.13",
       "releasedAt": "2026-10-29",
       "title": {
         "zh": "长任务稳定性与工作区交互修复",
