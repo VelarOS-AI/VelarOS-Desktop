@@ -1140,22 +1140,44 @@ test(
   }
 )
 
-test('rejected protocol previews are withdrawn before a repaired answer is committed', async (t) => {
+test('ordinary text and links complete without control calls or protocol repair', async (t) => {
+  let calls = 0
+  const reply = '普通回复。\n[示例链接](https://example.com)'
+  const f = await fixture(t, async function* () {
+    calls++
+    yield { type: 'text', text: reply }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  await run.accepted
+  await run.completed
+  assert.equal(calls, 1)
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+  const texts = f.events.filter((event) => event.kind === 'conversation-text')
+  assert.equal(texts.at(-1).payload.phase, 'accepted')
+  assert.equal(texts.at(-1).payload.text, reply)
+  assert(!texts.some((event) => event.payload.phase === 'rejected'))
+  assert(!f.events.some((event) => event.kind === 'conversation-script'))
+})
+
+test('invalid control calls retain text and links before a repaired answer is committed', async (t) => {
+  const reply = '保留正文。\n[示例链接](https://example.com)'
   const f = await fixture(t, async function* (input, _signal, call) {
+    if (call === 1) yield { type: 'text', text: `${reply}\n` }
     yield {
       type: 'text',
-      text: call === 1 ? 'invalid response with no decision' : done(input, 'accepted answer'),
+      text: call === 1 ? `${marker(input)} execute({broken})\n` : done(input, 'accepted answer'),
     }
     yield { type: 'finish', reason: 'stop' }
   })
   const run = f.runtime.resolve('session').submit({}, request(f.workspace))
   await run.accepted
   await run.completed
-  assert(
-    f.events.some(
-      (event) => event.kind === 'conversation-text' && event.payload.phase === 'rejected'
-    )
+  const rejected = f.events.find(
+    (event) => event.kind === 'conversation-text' && event.payload.phase === 'rejected'
   )
+  assert(rejected)
+  assert.equal(rejected.payload.text.trim(), reply)
   const accepted = f.events.filter(
     (event) => event.kind === 'conversation-text' && event.payload.phase === 'accepted'
   )
@@ -1175,7 +1197,7 @@ test('reasoning becomes one thinking segment per turn ahead of its text; a rejec
     }
     yield {
       type: 'text',
-      text: call === 1 ? 'invalid response with no decision' : done(input, '回答'),
+      text: call === 1 ? `保留正文。\n${marker(input)} execute({broken})\n` : done(input, '回答'),
     }
     yield { type: 'finish', reason: 'stop' }
   })

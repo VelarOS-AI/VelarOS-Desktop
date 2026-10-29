@@ -3,6 +3,27 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.14",
+      "releasedAt": "2026-10-30",
+      "title": {
+        "zh": "普通回复与文件链接显示修复",
+        "en": "Reliable text replies and file links"
+      },
+      "added": { "zh": [], "en": [] },
+      "fixed": {
+        "zh": [
+          "普通文字和文件链接无需附带控制调用即可正常回复，后台任务与目标完成仍按实际状态判定。",
+          "修复调用校验失败时已显示的文字和链接突然消失的问题，保留完整正文及最后一段流式内容。",
+          "自动化连接失败时保留实际连接原因，不再误报为登录失效。"
+        ],
+        "en": [
+          "Accept ordinary text and file links without requiring a control call, while preserving background-task and goal-completion checks.",
+          "Keep displayed text and links when call validation fails, including the final streamed text.",
+          "Report the actual automation connection error instead of incorrectly reporting an authentication failure."
+        ]
+      }
+    },
+    {
       "version": "0.2.13",
       "releasedAt": "2026-10-29",
       "title": {
