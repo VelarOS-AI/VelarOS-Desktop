@@ -8,14 +8,15 @@ const PreviewPublishIntervalMs = 150
 /**
  * 一次运行里每个模型回合的正文。Platform 每来一段文字就给一次到目前为止的整段预览，每段都整段落盘、
  * 下发太重：这里只记每个回合最新的预览，节流后整段发出，渲染层按前后两次快照的差量逐字揭示。一个回合
- * 的第一段预览立即发出，之后最多每 150 毫秒发一次；接纳与撤回立即发出，这一回合还欠着的预览不再发。
+ * 的第一段预览立即发出，之后最多每 150 毫秒发一次；回合落定立即发出全文，控制校验失败也不撤掉正文。
  * 别的事件发出前先调 flush 把欠的发掉，正文因此排在同一回合随后的脚本卡前面。
  */
 export class ConversationTextBoard {
   /** 还没发出的最新预览，按正文身份。 */
   private readonly owed = new Map<string, ConversationTextProjection>()
-  /** 已经发过预览的正文：撤回只对它们有意义。 */
+  /** 已经发过预览的正文：控制校验失败时仍需保留它们。 */
   private readonly previewed = new Set<string>()
+  private readonly latestPreview = new Map<string, string>()
   private readonly timers = new TimerScope({ name: 'ConversationText' })
   private flushLease?: TimerLease
   private publishedAt = 0
@@ -24,6 +25,7 @@ export class ConversationTextBoard {
 
   /** 这一回合的正文预览又长了。 */
   public preview(projection: ConversationTextProjection): void {
+    this.latestPreview.set(projection.id, projection.text)
     this.owed.set(projection.id, projection)
     if (!this.previewed.has(projection.id)) {
       this.flush()
@@ -35,13 +37,15 @@ export class ConversationTextBoard {
     )
   }
 
-  /** 正文被接纳或撤回：先发完别的回合欠着的预览，再立即发出；没发过预览的正文撤回时什么也不发。 */
+  /** 回合落定时保留最新全文；没发过正文的失败回合不新建空消息。 */
   public settle(projection: ConversationTextProjection): void {
+    const previewText = this.latestPreview.get(projection.id) ?? ''
+    this.latestPreview.delete(projection.id)
     this.owed.delete(projection.id)
     this.flush()
     const previewed = this.previewed.delete(projection.id)
     if (projection.phase === 'rejected' && !previewed) return
-    this.emit(projection)
+    this.emit(projection.phase === 'rejected' ? { ...projection, text: previewText } : projection)
   }
 
   /** 把还没发出的预览全部发出。 */

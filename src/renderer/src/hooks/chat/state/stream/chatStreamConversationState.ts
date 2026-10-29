@@ -161,7 +161,7 @@ function isStaleSnapshot(current: string, incoming: string): boolean {
   return incoming.length < current.length && current.startsWith(incoming)
 }
 
-/** 回合正文：preview 原位更新，accepted 转为正式正文，rejected 撤回还没接纳的预览。 */
+/** 回合正文独立于工具接纳：preview 原位更新，结束或工具拒绝时均保留已生成正文。 */
 function applyConversationTextToSession(session: ChatSession, payload: unknown): ChatSession {
   if (!isConversationTextProjection(payload)) return session
   return updateRunMessage(session, payload.runId, (blocks) => {
@@ -172,7 +172,19 @@ function applyConversationTextToSession(session: ChatSession, payload: unknown):
     if (payload.phase === 'preview' && current && !current.preview) return blocks
     if (payload.phase === 'preview' && current && isStaleSnapshot(current.text, payload.text))
       return blocks
-    if (payload.phase === 'rejected' || !payload.text)
+    if (payload.phase === 'rejected') {
+      if (current && !current.preview) return blocks
+      const rejectedText = payload.text || current?.text
+      if (!rejectedText) return blocks
+      const rejected: TextBlock = {
+        type: 'text',
+        text: rejectedText,
+        segmentId: payload.id,
+        turnId: payload.turnId,
+      }
+      return current ? replaceAt(blocks, index, rejected) : [...blocks, rejected]
+    }
+    if (!payload.text)
       return current?.preview ? blocks.filter((_, position) => position !== index) : blocks
     const next: TextBlock = {
       type: 'text',

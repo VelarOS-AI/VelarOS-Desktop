@@ -44,11 +44,29 @@ void test('every turn of one run lands in the same assistant message, in order',
   assert.deepEqual(texts(session), ['first', 'second!'])
 })
 
-void test('protocol rejection removes only the preview and retains earlier accepted text', () => {
-  const session = project(createSession(), 'preview', 'invalid candidate')
-  assert.equal(project(session, 'rejected').messages.length, 0)
+void test('tool protocol rejection retains ordinary text and links without changing earlier text', () => {
+  const session = project(createSession(), 'preview', '[report](file:///tmp/report.xlsx)')
+  const rejected = project(session, 'rejected')
+  assert.deepEqual(texts(rejected), ['[report](file:///tmp/report.xlsx)'])
+  assert.equal(
+    rejected.messages[0]?.blocks[0]?.type === 'text' && rejected.messages[0].blocks[0].preview,
+    undefined
+  )
+  assert.deepEqual(project(rejected, 'rejected').messages, rejected.messages)
+  assert.deepEqual(project(rejected, 'preview', 'stale text').messages, rejected.messages)
+  const restored = restoreSessionFromDisk({ ...rejected, executionModes: [], isStreaming: false })
+  assert.deepEqual(restored.messages, rejected.messages)
   const committed = project(session, 'accepted', 'valid answer')
   assert.deepEqual(project(committed, 'rejected').messages, committed.messages)
+})
+
+void test('recovery can restore a rejected full preview without its earlier streaming events', () => {
+  const session = project(createSession(), 'rejected', 'unaccepted reply')
+  assert.deepEqual(texts(session), ['unaccepted reply'])
+  assert.equal(
+    session.messages[0]?.blocks[0]?.type === 'text' && session.messages[0].blocks[0].preview,
+    undefined
+  )
 })
 
 void test('interruption and startup remove unaccepted previews but keep accepted turns', () => {

@@ -67,5 +67,17 @@ void test('withdrawing a preview nobody saw says nothing', () => {
   assert.deepEqual(emitted, [])
   text.preview(projection('preview', '草稿'))
   text.settle(projection('rejected', ''))
-  assert.deepEqual(emitted, ['turn-1:preview:草稿', 'turn-1:rejected:'])
+  assert.deepEqual(emitted, ['turn-1:preview:草稿', 'turn-1:rejected:草稿'])
+})
+
+void test('rejection retains the latest complete preview even before its throttled flush', () => {
+  const { emitted, board: text } = board()
+  text.preview(projection('preview', '[report]('))
+  text.preview(projection('preview', '[report](file:///tmp/report.xlsx)'))
+  text.settle(projection('rejected', ''))
+  text.flush()
+  assert.deepEqual(emitted, [
+    'turn-1:preview:[report](',
+    'turn-1:rejected:[report](file:///tmp/report.xlsx)',
+  ])
 })

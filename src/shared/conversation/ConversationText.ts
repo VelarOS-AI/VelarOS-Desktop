@@ -9,9 +9,9 @@ export interface ConversationTextProjection {
   /** 所属运行与模型回合；渲染层按运行把回合正文和脚本卡归进同一条助手消息。 */
   runId: string
   turnId: string
-  /** preview 是 Platform 已拼接的完整预览；accepted 替换正文；rejected 撤回预览。 */
+  /** preview 是完整预览；accepted 正常结束；rejected 表示控制校验失败，正文仍保留。 */
   phase: 'preview' | 'accepted' | 'rejected'
-  /** 完整预览或已经被协议接受的完整正文。 */
+  /** 完整正文；rejected 也携带已有正文，文本展示不代表工具执行或任务完成。 */
   text: string
 }
 
