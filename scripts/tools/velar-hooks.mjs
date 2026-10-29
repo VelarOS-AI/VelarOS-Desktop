@@ -34,7 +34,8 @@ function resolveDefaultEndpointFile() {
 }
 
 const DefaultEndpointFile = resolveDefaultEndpointFiles()[0]
-const HooksLoginRequiredMessage = 'VelarOS Hooks 暂不可用，请先打开客户端并登录。'
+const HooksLoginRequiredMessage = '请先登录 VelarOS 后再使用 Hooks。'
+const HooksUnavailableMessage = 'VelarOS Hooks 暂不可用，请确认客户端已启动。'
 
 function printUsage() {
   console.log(`Velar Hooks CLI
@@ -112,14 +113,14 @@ async function resolveEndpoint() {
   const raw = await readFile(endpointFile, 'utf8').catch((error) => {
     throw createHookClientError(
       'HOOKS_UNAVAILABLE',
-      `${HooksLoginRequiredMessage} 无法读取 endpoint 文件 ${endpointFile}：${error.message}`
+      `${HooksUnavailableMessage} 无法读取 endpoint 文件 ${endpointFile}：${error.message}`
     )
   })
   const endpoint = JSON.parse(raw)
   if (!endpoint?.url || !endpoint?.token) {
     throw createHookClientError(
       'HOOKS_UNAVAILABLE',
-      `${HooksLoginRequiredMessage} Endpoint 文件无效：${endpointFile}`
+      `${HooksUnavailableMessage} Endpoint 文件无效：${endpointFile}`
     )
   }
   return endpoint
@@ -130,6 +131,17 @@ function createHookClientError(code, message, status) {
   error.code = code
   if (status !== undefined) error.status = status
   return error
+}
+
+function createHookTransportError(error) {
+  // 连接失败不证明登录失效；只保留底层错误码，避免输出端点凭据或请求内容。
+  const candidate = error?.cause?.code ?? error?.code
+  const reason =
+    typeof candidate === 'string' && /^[A-Z0-9_]+$/.test(candidate) ? candidate : 'FETCH_FAILED'
+  return createHookClientError(
+    'HOOKS_UNAVAILABLE',
+    `VelarOS Hooks 连接失败（${reason}）。请检查客户端是否运行及本机网络连接。`
+  )
 }
 
 function createHookResponseError(response, body) {
@@ -172,10 +184,7 @@ async function request(path, options = {}) {
       ...(options.headers ?? {}),
     },
   }).catch((error) => {
-    throw createHookClientError(
-      'HOOKS_UNAVAILABLE',
-      `${HooksLoginRequiredMessage} ${error.message}`
-    )
+    throw createHookTransportError(error)
   })
   const body = await response.json().catch(() => null)
   if (!response.ok) {
@@ -566,10 +575,7 @@ async function main() {
         signal: controller.signal,
       }
     ).catch((error) => {
-      throw createHookClientError(
-        'HOOKS_UNAVAILABLE',
-        `${HooksLoginRequiredMessage} ${error.message}`
-      )
+      throw createHookTransportError(error)
     })
     if (!res.ok) {
       const body = await res.json().catch(() => null)
