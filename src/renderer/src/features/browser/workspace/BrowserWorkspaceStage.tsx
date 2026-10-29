@@ -1,4 +1,5 @@
 import {
+  createElement,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -467,16 +468,17 @@ export function BrowserWorkspaceStage({
           data-emulated-viewport={emulated}
         >
           <div className={styles.webviewFrame}>
-            <webview
-              key={webviewPartition}
-              ref={attachWebviewRef}
-              allowpopups
-              partition={webviewPartition}
-              src="about:blank"
-              className={styles.webview}
-              data-loading={showInitialLoading}
-              aria-busy={isPagePending}
-            />
+            {/* React 会丢弃未知布尔属性；用字符串确保 guest 首次挂载前已有 allowpopups。 */}
+            {createElement('webview', {
+              key: webviewPartition,
+              ref: attachWebviewRef,
+              allowpopups: '',
+              partition: webviewPartition,
+              src: 'about:blank',
+              className: styles.webview,
+              'data-loading': showInitialLoading,
+              'aria-busy': isPagePending,
+            })}
             {!!captureFreeze && !!onCaptureFreezeShown && (
               <BrowserCaptureFreezeView
                 key={captureFreeze.freezeId}

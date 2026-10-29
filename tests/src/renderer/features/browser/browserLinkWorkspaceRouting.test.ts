@@ -1,6 +1,12 @@
+/// <reference types="bun-types/html-rewriter" />
+
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
+
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { mock, spyOn } from 'bun:test'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 
@@ -38,7 +44,47 @@ void describe('browser link workspace routing', () => {
     assert.match(stageSource, /<input\s+ref=\{startPageInputRef\}/u)
   })
 
-  void test('enables popup events when the Electron webview guest is first created', () => {
+  void test('renders the popup attribute in the initial Electron webview markup', async () => {
+    await mock.module(
+      '../../../../../src/renderer/src/hooks/app/provider/AppConfigProvider',
+      () => ({
+        useAppConfig: () => ({ browser: { config: {} } }),
+      })
+    )
+    await mock.module('../../../../../src/renderer/src/i18n/core/I18nContext', () => ({
+      useI18n: () => ({ t: (key: string) => key }),
+    }))
+    const { BrowserWorkspaceStage } =
+      await import('../../../../../src/renderer/src/features/browser/workspace/BrowserWorkspaceStage')
+    const warnings = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const markup = renderToStaticMarkup(
+        createElement(BrowserWorkspaceStage, {
+          viewportRef: { current: null },
+          webviewRef: { current: null },
+          webviewPartition: 'persist:popup-regression',
+          currentUrl: 'https://example.com',
+        })
+      )
+      let webviewCount = 0
+      await new HTMLRewriter()
+        .on('webview', {
+          element(element) {
+            webviewCount += 1
+            assert.equal(element.getAttribute('allowpopups'), '')
+            assert.equal(element.getAttribute('partition'), 'persist:popup-regression')
+            assert.equal(element.getAttribute('src'), 'about:blank')
+          },
+        })
+        .transform(new Response(markup))
+        .text()
+      assert.equal(webviewCount, 1)
+      assert.deepEqual(warnings.mock.calls, [])
+    } finally {
+      warnings.mockRestore()
+    }
+
+    // 服务端初始渲染不会执行 ref 或 effect，属性不能靠 guest 创建后的补写。
     const stageSource = readFileSync(
       new URL(
         '../../../../../src/renderer/src/features/browser/workspace/BrowserWorkspaceStage.tsx',
@@ -47,7 +93,6 @@ void describe('browser link workspace routing', () => {
       'utf8'
     )
 
-    assert.match(stageSource, /<webview[\s\S]*?\sallowpopups\s+[\s\S]*?\/>/u)
     assert.doesNotMatch(stageSource, /setAttribute\(['"]allowpopups['"]/u)
   })
 

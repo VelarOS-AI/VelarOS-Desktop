@@ -669,6 +669,7 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       },
       status: {
         pending: 'pending',
+        queued: 'queued',
         running: 'running',
         succeeded: 'succeeded',
         failed: 'failed',

@@ -6,7 +6,8 @@ export const ConversationScriptNotice = 'conversation-script'
 /** 程序声明的种类：execute 这一轮执行一次；observe 登记持续观察，从下一回合起每帧运行。 */
 export type ConversationScriptKind = 'execute' | 'observe'
 
-type ConversationScriptStatus = 'writing' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+type ConversationScriptStatus =
+  'writing' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 
 /** discarded：所在回合没通过协议校验、一段都没执行，渲染层移除这张卡。 */
 type ConversationScriptNoticeStatus = ConversationScriptStatus | 'discarded'

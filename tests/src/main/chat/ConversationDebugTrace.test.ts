@@ -165,6 +165,20 @@ function pages(turns: ActTurnTrace[], branches: ActTracePage['branches'] = []) {
   return { read, queries }
 }
 
+void test('queued executions retain their status and absent runtime duration in debug traces', async () => {
+  const trace = turn(1)
+  const { read } = pages([
+    {
+      ...trace,
+      executions: [{ ...trace.executions[0]!, status: 'queued', durationMs: null, failure: null }],
+    },
+  ])
+  const execution = (await readDebugTrace(read, 'root')).turns[0]!.executions[0]!
+  assert.equal(execution.status, 'queued')
+  assert.equal(execution.durationMs, null)
+  assert.equal(execution.failure, null)
+})
+
 void test('each turn becomes one summary row: usage with cache reads, decision, programs with their calls, wrap-up checks and states', async () => {
   const { read } = pages([turn(1)])
   const page = await readDebugTrace(read, 'root')

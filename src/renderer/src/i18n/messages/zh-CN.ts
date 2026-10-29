@@ -639,6 +639,7 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
       },
       status: {
         pending: '等待中',
+        queued: '排队中',
         running: '进行中',
         succeeded: '成功',
         failed: '失败',

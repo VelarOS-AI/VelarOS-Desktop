@@ -112,6 +112,7 @@ void describe('debug panel turns', () => {
     assert.equal(debugTurnTone(turn(10, { response: 'rejected' })), 'error')
     assert.equal(debugTurnTone(turn(10, { executions: [execution('failed')] })), 'error')
     assert.equal(debugTurnTone(turn(10, { response: null })), 'running')
+    assert.equal(debugTurnTone(turn(10, { executions: [execution('queued')] })), 'running')
     assert.equal(debugTurnTone(turn(10, { executions: [execution('running')] })), 'running')
     const blocked = {
       completed: false,

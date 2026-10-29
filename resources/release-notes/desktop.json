@@ -3,13 +3,46 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.12",
+      "releasedAt": "2026-10-29",
+      "title": {
+        "zh": "长任务稳定性与工作区交互修复",
+        "en": "Long-running task stability and workspace fixes"
+      },
+      "added": {
+        "zh": [],
+        "en": []
+      },
+      "fixed": {
+        "zh": [
+          "修复执行结果在模型请求期间返回后，任务可能一直等待而不继续的问题。",
+          "区分排队与实际运行状态，改善长任务取消和后台服务的收尾说明。",
+          "修复上下文整理的发现与回读合同，改善 Windows 上的整理和续跑。",
+          "修复浏览器日期输入、指定尺寸截图以及原文链接打开行为。",
+          "项目文件栏重新打开时刷新新文件；主任务和子任务使用一致的工作区能力说明。",
+          "修复多批图片复核的容量处理，减少长会话运行记录的无效读取。"
+        ],
+        "en": [
+          "Resume tasks when an execution result arrives during an in-flight model request.",
+          "Distinguish queued work from running scripts and improve cancellation and service-cleanup guidance.",
+          "Correct context-maintenance discovery and read contracts, including maintenance on Windows.",
+          "Fix browser date inputs, requested screenshot dimensions and source-link opening.",
+          "Refresh project files when reopening the file panel and provide consistent workspace guidance to parent and child tasks.",
+          "Handle image review across multiple batches correctly and avoid unnecessary reads in long-session traces."
+        ]
+      }
+    },
+    {
       "version": "0.2.11",
       "releasedAt": "2026-10-27",
       "title": {
         "zh": "消息复制与布局修复",
         "en": "Message copy and layout fixes"
       },
-      "added": { "zh": [], "en": [] },
+      "added": {
+        "zh": [],
+        "en": []
+      },
       "fixed": {
         "zh": [
           "修复鼠标移向用户消息复制按钮时按钮提前消失、无法点击的问题。",

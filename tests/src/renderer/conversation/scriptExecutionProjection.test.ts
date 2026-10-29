@@ -131,3 +131,17 @@ void test('Shell cards use their own comment and process label', () => {
   assert.equal(projected.calls[0]?.module, 'shell')
   assert.match(projected.calls[0]?.output ?? '', /4/)
 })
+
+void test('queued state reaches the shared UI and keeps process receipts pending', () => {
+  const projected = projectScriptExecutionBlockForUi(
+    script('queued', '// 等待执行', {
+      status: 'queued',
+      processOutput: '{"stdout":""}',
+      calls: [],
+      durationMs: null,
+    })
+  )
+  assert.equal(projected.status, 'queued')
+  assert.equal(projected.durationMs, null)
+  assert.equal(projected.calls[0]?.status, 'pending')
+})

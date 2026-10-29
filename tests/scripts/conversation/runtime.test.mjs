@@ -95,7 +95,7 @@ function reviewResponse(phase) {
         })),
       }
 }
-function httpReviewMaterial(body) {
+function httpMaterial(body, origin = 'completion-') {
   for (const message of body.messages) {
     const texts =
       typeof message.content === 'string'
@@ -106,7 +106,7 @@ function httpReviewMaterial(body) {
         const materials = JSON.parse(text.slice(text.indexOf('\n') + 1))
         const phase =
           Array.isArray(materials) &&
-          materials.find((material) => material.origin?.startsWith('completion-'))
+          materials.find((material) => material.origin?.startsWith(origin))
         if (phase) return phase
       } catch {
         /* 普通业务帧不是这个专项 JSON 格式。 */
@@ -115,8 +115,35 @@ function httpReviewMaterial(body) {
   }
 }
 function completionDelta(body, text) {
-  const review = httpReviewMaterial(body)
+  const review = httpMaterial(body)
   if (review) return { role: 'assistant', content: JSON.stringify(reviewResponse(review)) }
+  const maintenance = httpMaterial(body, 'context-maintenance')
+  if (maintenance) {
+    assert.deepEqual(
+      body.tools.map((tool) => tool.function.name),
+      ['list', 'read', 'submit']
+    )
+    const { snapshot } = JSON.parse(maintenance.text)
+    return {
+      role: 'assistant',
+      tool_calls: [
+        {
+          index: 0,
+          id: 'maintenance-receipt',
+          type: 'function',
+          function: {
+            name: 'submit',
+            arguments: JSON.stringify({
+              baseRevision: snapshot.baseRevision,
+              summary:
+                'The provider reported its context limit; rebuild the pending business request.',
+              unresolved: ['The original task still needs its answer.'],
+            }),
+          },
+        },
+      ],
+    }
+  }
   if (body.tools?.length) {
     assert(body.tools.some((tool) => tool.function?.name === 'done'))
     return {
@@ -205,13 +232,13 @@ test(
     assert(received.length > 0)
     assert(
       received
-        .filter((body) => !httpReviewMaterial(body))
+        .filter((body) => !httpMaterial(body))
         .every((body) =>
           ['exec', 'done'].every((name) => body.tools?.some((tool) => tool.function?.name === name))
         ),
       'Desktop offers execution and explicit completion in the current native protocol'
     )
-    assert.equal(received.filter((body) => httpReviewMaterial(body)).length, 0)
+    assert.equal(received.filter((body) => httpMaterial(body)).length, 0)
     assert.equal(received.length, 1, 'standard delivery uses one business request')
     assert(
       f.events.some(
@@ -266,7 +293,7 @@ test(
       for await (const part of req) parts.push(part)
       const body = JSON.parse(Buffer.concat(parts).toString())
       let delta = completionDelta(body, '已检查生成结果')
-      if (!httpReviewMaterial(body) && businessCalls < programs.length) {
+      if (!httpMaterial(body) && businessCalls < programs.length) {
         const index = businessCalls++
         assert(body.tools.some((tool) => tool.function.name === 'blobs'))
         assert(body.tools.some((tool) => tool.function.name === 'exec'))
@@ -359,11 +386,11 @@ test(
   'unknown model capacity learns a real HTTP context rejection and recovers within the same run',
   { timeout: 15000 },
   async (t) => {
-    let requests = 0
+    const received = []
     const server = createServer(async (req, res) => {
       const body = JSON.parse(Buffer.concat(await Array.fromAsync(req)).toString())
-      requests++
-      if (requests === 1) {
+      received.push(body)
+      if (received.length === 1) {
         res.writeHead(400, { 'content-type': 'application/json' })
         res.end(
           JSON.stringify({
@@ -393,7 +420,13 @@ test(
       res.end('data: [DONE]\n\n')
     })
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-    t.after(() => new Promise((resolve) => server.close(resolve)))
+    t.after(
+      () =>
+        new Promise((resolve) => {
+          server.close(resolve)
+          server.closeAllConnections()
+        })
+    )
     const { createModelRuntimeComposition } = await import('@velaros-ai/model')
     const composition = createModelRuntimeComposition({
       environment: {},
@@ -431,9 +464,18 @@ test(
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+    assert.equal(received.length, 3, 'one rejection, one maintenance and a rebuilt request')
+    assert.deepEqual(
+      received[1].tools.map((tool) => tool.function.name),
+      ['list', 'read', 'submit']
+    )
+    assert(httpMaterial(received[1], 'context-maintenance'))
+    assert(received[2].tools.some((tool) => tool.function.name === 'done'))
     assert(
-      requests >= 2 && requests <= 3,
-      'one rejection, bounded maintenance and a rebuilt request'
+      f.events.some(
+        (event) =>
+          event.payload?.phase === 'accepted' && event.payload.text.includes('Recovered answer')
+      )
     )
     const usage = f.events.find(
       (event) => event.payload?.kind === 'context-usage-estimate'
@@ -748,6 +790,7 @@ test(
     assert.equal(f.frames.length, 4)
     assert.match(f.frames[1].instructions, /每段执行代码的第一行写一句注释/)
     assert.match(f.frames[1].instructions, /面向用户的回复使用简体中文/)
+    assert.match(f.frames[1].instructions, /当前是项目工作区/)
     const [worker] = JSON.parse(await readFile(join(f.workspace, 'worker-profiles.json'), 'utf8'))
     assert.equal(worker.name, 'worker')
     for (const field of ['modelCalls', 'modelTokens', 'turns']) assert(worker[field] > 31_000_000)
@@ -1785,6 +1828,7 @@ test('Desktop locale reaches Platform instructions and updates on the next submi
   await first.accepted
   await first.completed
   assert.match(f.frames[0].instructions, /面向用户的回复使用English/)
+  assert.match(f.frames[0].instructions, /当前是项目工作区/)
   assert.match(f.frames[0].compiledPrompt, /当前帧标记/)
   assert.doesNotMatch(f.frames[0].instructions, /user-body-one/)
   assert.doesNotMatch(f.frames[0].instructions, /当前启用目标模式/)
@@ -1876,6 +1920,8 @@ test('a browser session drives its page through velaros:browser and sees the pag
   await run.accepted
   await run.completed
   assert(portCalls.includes('getPageState'), JSON.stringify(portCalls))
+  assert.match(f.frames[0].instructions, /当前是浏览器工作区/)
+  assert.doesNotMatch(f.frames[0].instructions, /当前是项目工作区/)
   assert.match(f.frames[0].instructions, /Node.js/u)
   assert.match(f.frames[0].instructions, /index.json/u)
   assert(
@@ -1909,6 +1955,8 @@ test('a browser session drives its page through velaros:browser and sees the pag
     .submit({}, { ...request(undefined, '随便聊聊'), sessionId: 'plain' })
   await plain.accepted
   await plain.completed
+  assert.match(f.frames.at(-1).instructions, /当前是系统工作区/)
+  assert.doesNotMatch(f.frames.at(-1).instructions, /当前是浏览器工作区/)
   assert(
     !/velaros:(?:project|code)/u.test(f.frames.at(-1).instructions),
     'system exposes project APIs'
@@ -2675,6 +2723,7 @@ test(
     await run.accepted
     await until(() => f.frames.length === 1)
     assert.match(f.frames[0].instructions, /当前启用目标模式/)
+    assert.doesNotMatch(f.frames[0].instructions.split('宿主应用指令：')[1], /done\("完成依据"\)/)
     const first = await f.runtime.getGoal('session')
     assert.equal(first.status, 'active')
     await assert.rejects(

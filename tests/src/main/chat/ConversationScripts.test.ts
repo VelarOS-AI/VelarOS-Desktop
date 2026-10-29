@@ -149,7 +149,7 @@ void test('program events open a writing card and hand over the full source when
   writeProgram(target, 0, Source)
   assert.deepEqual(
     emitted.map((item) => item.status),
-    ['writing', 'running']
+    ['writing', 'queued']
   )
   assert.equal(emitted[1]?.source, Source)
   assert.equal(emitted[1]?.id, 'conversation:script:run-1:turn-1:0')
@@ -267,7 +267,7 @@ void test('a summary without a program card gets its own card; other turns are l
   assert.equal(adopted?.source, 'await project.read()')
   assert.equal(
     emitted.findLast((item) => item.id === 'conversation:script:run-1:turn-1:0')?.status,
-    'running'
+    'queued'
   )
 })
 
@@ -427,4 +427,21 @@ void test('runs of an observation registered before this run touch no card; a re
   writeProgram(target, 0, Watch, 'observe', 'turn-2')
   target.reject('turn-2')
   assert.equal(emitted.at(-1)?.status, 'discarded')
+})
+
+void test('queued scripts remain tracked across turns until running and terminal, or cancel on settle', () => {
+  const { emitted, board: target } = board()
+  writeProgram(target, 0, Source)
+  target.trace(trace([execution(ExecutionA, 0, { status: 'queued', durationMs: null })]))
+  assert.equal(emitted.at(-1)?.status, 'queued')
+  assert.deepEqual(target.pendingTurns(), ['turn-1'])
+  target.trace(trace([execution(ExecutionA, 0, { status: 'running', durationMs: null })]))
+  assert.equal(emitted.at(-1)?.status, 'running')
+  target.trace(trace([execution(ExecutionA, 0)]))
+  assert.equal(emitted.at(-1)?.status, 'succeeded')
+  assert.deepEqual(target.pendingTurns(), [])
+  writeProgram(target, 0, Source, 'execute', 'turn-2')
+  target.settle()
+  assert.equal(emitted.at(-1)?.status, 'cancelled')
+  assert.deepEqual(target.pendingTurns(), [])
 })

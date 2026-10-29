@@ -69,6 +69,14 @@ void test('a script card moves from writing to its result in place and replay is
   // 每条 notice 都是整张卡的快照，不是增量补丁。
   const running = { status: 'running' as const, source: '// 查系统版本\nawait shell.run()' }
   let session = script(createSession())
+  session = script(session, { ...running, status: 'queued' })
+  assert.equal(
+    session.messages[0]?.blocks[0]?.type === 'script-execution' &&
+      session.messages[0].blocks[0].status,
+    'queued'
+  )
+  const queuedReplay = script(session, { ...running, status: 'queued' })
+  assert.deepEqual(queuedReplay.messages, session.messages)
   session = script(session, running)
   session = script(session, { ...running, status: 'succeeded', calls: [call] })
   assert.equal(session.messages.length, 1)
@@ -118,7 +126,7 @@ void test('script cards and failures survive a real save and restore round trip'
 
 void test('a rejected turn withdraws its card and an interrupted restore settles unfinished ones', () => {
   let session = script(createSession(), { status: 'running', source: 'await shell.run()' })
-  session = script(session, { id: 'conversation:script:run-1:turn-1:1', status: 'writing' })
+  session = script(session, { id: 'conversation:script:run-1:turn-1:1', status: 'queued' })
   const withdrawn = script(session, {
     id: 'conversation:script:run-1:turn-1:1',
     status: 'discarded',

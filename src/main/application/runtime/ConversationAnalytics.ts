@@ -97,7 +97,10 @@ export class ConversationAnalytics {
     this.count(OutcomeCounters[status])
     this.measure('run.ms', durationMs)
     for (const execution of this.executions.values()) {
-      const outcome = execution.status === 'running' ? 'unknown' : execution.status
+      const outcome =
+        execution.status === 'queued' || execution.status === 'running'
+          ? 'unknown'
+          : execution.status
       this.count(`script.${outcome}`)
       this.measure('script.ms', execution.durationMs)
     }

@@ -47,7 +47,7 @@ export class ConversationScriptBoard {
 
   public constructor(private readonly emit: (projection: ConversationScriptProjection) => void) {}
 
-  /** start 建卡（编写中）；delta 只累积不发；end 转为执行中并带上完整源码。 */
+  /** start 建卡（编写中）；delta 只累积不发；end 转为待调度并带上完整源码。 */
   public program(turnId: string, event: ProgramEvent): void {
     if (event.kind !== 'execute' && event.kind !== 'observe' && event.kind !== 'shell') return
     const id = `conversation:script:${event.runId}:${turnId}:${event.index}`
@@ -65,7 +65,10 @@ export class ConversationScriptBoard {
       card.body += event.text
       return
     }
-    this.update(id, { status: 'running', ...clipSource(card.body) })
+    this.update(id, {
+      status: event.kind === 'observe' ? 'running' : 'queued',
+      ...clipSource(card.body),
+    })
   }
 
   /** 回合的执行摘要按顺序对上这一回合的卡；程序事件没建出卡的，按摘要补一张，之后的追踪沿用它。 */
@@ -106,7 +109,9 @@ export class ConversationScriptBoard {
     return [
       ...new Set(
         [...this.cards.values()]
-          .filter(({ projection }) => projection.status === 'running')
+          .filter(
+            ({ projection }) => projection.status === 'queued' || projection.status === 'running'
+          )
           .map(({ projection }) => projection.turnId)
       ),
     ]
@@ -124,7 +129,7 @@ export class ConversationScriptBoard {
   /** 运行结束：还在编写或执行中的卡不会再有结果，按取消收尾。 */
   public settle(): void {
     for (const [id, card] of this.cards)
-      if (card.projection.status === 'writing' || card.projection.status === 'running')
+      if (['writing', 'queued', 'running'].includes(card.projection.status))
         this.update(id, { status: 'cancelled' })
   }
 

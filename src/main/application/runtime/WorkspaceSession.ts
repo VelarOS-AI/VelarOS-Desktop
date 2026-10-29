@@ -163,9 +163,9 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         )
     }
     try {
-      const descriptor = spaceRegistry.resolve(space)
-      const defaults = descriptor?.defaultSkills ?? []
-      const projectEnabled = descriptor?.binding === 'root'
+      const descriptor = spaceRegistry.get(space)
+      const defaults = descriptor.defaultSkills
+      const projectEnabled = descriptor.binding === 'root'
       skills = this.skills
         ? await createSkillSession({
             registry: this.skills,
@@ -380,7 +380,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           skills && this.skills
             ? { registry: this.skills, lease: skills, session: skills, hostModules }
             : undefined,
-        instructions: options.instructions,
+        instructions: [descriptor.agentWorkspaceContract, options.instructions ?? ''].join('\n'),
         // 每帧带上浏览器当前页面（外部浏览器进了站点才有），模型不用先查就知道页面翻到了哪里。
         environment,
         dataDir: options.dataDir,
@@ -419,7 +419,10 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           onEvent: options.showAgentEvent,
           profiles: {
             worker: {
-              instructions: options.agentInstructions,
+              instructions: [
+                descriptor.agentWorkspaceContract,
+                options.agentInstructions ?? '',
+              ].join('\n'),
               model: options.model,
               node: Boolean(node) || !this.runner,
               modules: [

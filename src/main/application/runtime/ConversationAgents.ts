@@ -112,7 +112,11 @@ export class ConversationAgentBoard {
         for (const trace of page.turns) {
           thread.transcript.trace(trace)
           latest = Math.max(latest, trace.request.sequence - 1)
-          if (trace.executions.some((execution) => execution.status === 'running'))
+          if (
+            trace.executions.some(
+              (execution) => execution.status === 'queued' || execution.status === 'running'
+            )
+          )
             pending = Math.min(pending, trace.request.sequence - 1)
         }
         if (isNull(page.nextAfter)) break

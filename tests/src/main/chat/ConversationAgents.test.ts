@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { ActAgentSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
+import type { ActAgentSummary, ActTracePage, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
 import type { ConversationAgentProjection } from '@shared/conversation/ConversationAgent'
 import { ConversationAgentBoard } from '@main/application/runtime/ConversationAgents'
@@ -233,4 +233,65 @@ void test('child live events precede completion and retract cancelled previews',
   assert(
     !activity.some((item) => item.kind === 'conversation-text' && item.payload.phase === 'preview')
   )
+})
+
+void test('child queued scripts keep their earlier turn in the refresh cursor until terminal', async () => {
+  const { emitted, board: target } = board()
+  target.trace(trace([agent()]), anchorOf)
+  const first = trace([], 'child-turn-1')
+  const later = trace([], 'child-turn-2')
+  const queued: ActTurnTrace = {
+    ...first,
+    request: { ...first.request, sequence: 10 },
+    executions: [
+      {
+        executionId: 'queued-execution',
+        position: 0,
+        status: 'queued',
+        failure: null,
+        durationMs: null,
+        source: '// 等待槽',
+        sourceTruncated: false,
+      },
+    ],
+  }
+  const page: ActTracePage = {
+    rootSessionId: 's',
+    sessionId: 'agent:s:job-1',
+    branches: [],
+    turns: [queued, { ...later, request: { ...later.request, sequence: 20 } }],
+    sessionActivity: {
+      scope: 'session',
+      sessionId: 'agent:s:job-1',
+      entries: [],
+      nextAfter: null,
+      snapshotVersion: 1,
+    },
+    accounting: {
+      modelRequests: { known: 0, unknown: 2, inflight: 0 },
+      verificationScope: 'session',
+      verificationCost: { coverage: 'unknown', charges: [], totals: [], conflictingChargeIds: [] },
+    },
+    nextAfter: null,
+    snapshotVersion: 1,
+  }
+  await target.refresh(async () => page)
+  await target.refresh(async (query) => {
+    assert.equal(query?.after, 9)
+    return {
+      ...page,
+      turns: [
+        {
+          ...queued,
+          executions: [{ ...queued.executions[0]!, status: 'succeeded', durationMs: 2 }],
+        },
+        page.turns[1]!,
+      ],
+    }
+  })
+  await target.refresh(async (query) => {
+    assert.equal(query?.after, 19)
+    return { ...page, turns: [] }
+  })
+  assert.match(JSON.stringify(emitted.at(-1)?.activity), /succeeded/u)
 })

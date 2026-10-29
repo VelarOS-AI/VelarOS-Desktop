@@ -85,6 +85,7 @@ test('ScriptAct polling deduplicates executions and late capability receipts wit
       outputTruncated: false,
     },
   }
+  collector.record(trace([{ ...execution, status: 'queued' }], [call]))
   collector.record(trace([execution], [call]))
   let settled = trace(
     [{ ...execution, status: 'succeeded', durationMs: 123 }],
@@ -135,7 +136,7 @@ test('unsettled execution remains unknown and reused observations are not new ex
         {
           executionId: 'pending',
           position: 0,
-          status: 'running',
+          status: 'queued',
           durationMs: null,
           failure: null,
           source: '',

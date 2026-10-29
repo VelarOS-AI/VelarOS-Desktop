@@ -36,7 +36,8 @@ export function debugTurnTone(turn: ChatDebugTurn): ChatTraceTone {
   const statuses = turn.executions.map((execution) => execution.status)
   if (turn.response === 'rejected' || statuses.includes('failed') || statuses.includes('cancelled'))
     return 'error'
-  if (isNull(turn.response) || statuses.includes('running')) return 'running'
+  if (isNull(turn.response) || statuses.includes('queued') || statuses.includes('running'))
+    return 'running'
   if (
     turn.verifications.some((verification) => !verification.completed) ||
     statuses.includes('unknown') ||

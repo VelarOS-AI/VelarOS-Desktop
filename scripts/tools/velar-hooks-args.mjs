@@ -2,6 +2,7 @@
 
 const HookBooleanFlagNames = new Set([
   'auto-approve',
+  'background',
   'disabled',
   'full',
   'goal-mode',

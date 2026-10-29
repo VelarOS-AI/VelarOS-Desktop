@@ -420,6 +420,11 @@ export function ChatProjectWorkspaceStage({
     },
   })
 
+  // 长任务尚未收尾时也可能产生新文件；重新打开文件栏时读取当前磁盘状态。
+  useEffect(() => {
+    if (embeddedChrome.isFilePanelOpen) setFilesChangedCount((count) => count + 1)
+  }, [embeddedChrome.isFilePanelOpen])
+
   // git 装饰读项目根的 git status；文件变了（每轮结束）就重读一次。
   useEffect(() => {
     if (!sessionId || !workspaceRootPath) return

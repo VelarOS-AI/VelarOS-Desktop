@@ -31,6 +31,13 @@ test('boolean command flags do not consume the positional message', () => {
   })
 })
 
+test('background send keeps the following task body positional', () => {
+  assert.deepEqual(parseHookFlags(['--session', 's1', '--background', '研究公开资料']), {
+    flags: { session: 's1', background: true },
+    rest: ['研究公开资料'],
+  })
+})
+
 test('explicit boolean values and inline values remain supported', () => {
   assert.deepEqual(
     parseHookFlags(['--goal-mode=false', '--full', 'true', '--timeout-ms=5000', 'task']),

@@ -26,7 +26,9 @@ export function projectScriptExecutionBlockForUi(
             module: block.language === 'shell' ? 'shell' : 'node',
             operation: 'execute',
             status:
-              block.status === 'writing' || block.status === 'running' ? 'pending' : block.status,
+              block.status === 'writing' || block.status === 'queued' || block.status === 'running'
+                ? 'pending'
+                : block.status,
             effect: 'unknown',
             input: '',
             inputTruncated: false,

@@ -95,7 +95,10 @@ function getLatestActiveWorkerThreadBlock(
       if (!block) continue
       if (block.type === 'thinking' && normalizeSummaryText(block.text)) return block
       if (block.type === 'tool-call' && block.isRunning) return block
-      if (block.type === 'script-execution' && ['writing', 'running'].includes(block.status))
+      if (
+        block.type === 'script-execution' &&
+        ['writing', 'queued', 'running'].includes(block.status)
+      )
         return block
       if (block.type === 'text' && normalizeSummaryText(block.text)) return block
     }

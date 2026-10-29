@@ -66,7 +66,15 @@ type Block = ChatMessage['blocks'][number]
 type ReplayedScriptProjection = Omit<ConversationScriptProjection, 'kind' | 'durationMs'> &
   Partial<Pick<ConversationScriptProjection, 'kind' | 'durationMs'>>
 
-const ScriptStatuses = ['writing', 'running', 'succeeded', 'failed', 'cancelled', 'discarded']
+const ScriptStatuses = [
+  'writing',
+  'queued',
+  'running',
+  'succeeded',
+  'failed',
+  'cancelled',
+  'discarded',
+]
 const ScriptKinds = ['execute', 'observe']
 const CallStatuses = ['pending', 'succeeded', 'failed', 'cancelled']
 const CallEffects = ['none', 'committed', 'partial', 'unknown']
@@ -376,7 +384,9 @@ export function withSettledScripts(message: ChatMessage): ChatMessage {
 }
 
 function isUnsettledScript(block: Block): block is ScriptExecutionBlock {
-  return block.type === 'script-execution' && ['writing', 'running'].includes(block.status)
+  return (
+    block.type === 'script-execution' && ['writing', 'queued', 'running'].includes(block.status)
+  )
 }
 
 /** 同样的恢复：还在跑或等回答的子 Agent 线程不会再有消息，按中断收掉。 */

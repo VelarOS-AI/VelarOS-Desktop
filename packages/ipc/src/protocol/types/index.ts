@@ -54,7 +54,7 @@ export interface ScriptExecutionBlock {
   /** 哪种程序声明：execute 这一轮执行一次，observe 登记持续观察；升级前存下的块没有，按 execute 读。 */
   kind?: 'execute' | 'observe'
   turnId: string
-  status: 'writing' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+  status: 'writing' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
   source: string
   sourceTruncated: boolean
   calls: ScriptExecutionCall[]
