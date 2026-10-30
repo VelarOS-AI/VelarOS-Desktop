@@ -373,7 +373,11 @@ interface RendererIpcMethodTable {
   ) => Promise<Result<ShellConsoleControlResult>>
   resizeConsole: (request: ShellConsoleResizeRequest) => Promise<Result<ShellConsoleControlResult>>
   onConsoleOutput: (cb: (event: SystemConsoleOutputEvent) => void) => () => void
-  openPath: (sessionId: string, path: string) => Promise<Result<SystemOpenPathResult>>
+  openPath: (
+    sessionId: string,
+    path: string,
+    directoryOnly?: boolean
+  ) => Promise<Result<SystemOpenPathResult>>
   revealPath: (sessionId: string, path: string) => Promise<Result<SystemRevealPathResult>>
   pickDirectory: () => Promise<Result<Nullable<string>>>
   createProjectDirectory: (name: string) => Promise<Result<string>>

@@ -23,6 +23,8 @@ storage/chat/
 
 每个会话只有一条线性时间线，键是 `branch:<activeBranchId>`（`branchTimelineKey`，缺省分支 `main`）；主进程只收这一条，别的时间线输入丢弃。
 
+子 Agent 摘要同时保存执行卡的 `threadId`、稳定身份 `agentId` 和展示名称 `agentName`。同一 Agent 续跑会新增执行卡，但沿用名称；不同 Agent 在成员会话内分配不重复的名称，恢复和重放不重新抽取。旧记录从执行卡身份中的 jobId 恢复稳定身份，并修正重名；任务标题和模型显示独立于身份名称。
+
 ## folder 注册表
 
 - `folders.json`（schema v1）是 folder 的唯一真值：`title`、`titleManuallyEdited`、`isPinned`、`sidebarOrder`、`archivedAt`、`archivedMembers`、`createdAt`、`updatedAt`、`memberSessionIds`、`activeMemberSessionId`，外加顶层 `activeFolderId`。成员的 manifest 不复制这些字段，folder 的改动只重写注册表。

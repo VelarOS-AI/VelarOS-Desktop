@@ -217,7 +217,20 @@ function ChatPage({
       normalizedPath,
       toNullable(projectRoot?.path)
     )
-    if (!canOpenPath) return false
+    if (!canOpenPath) {
+      if (projectRoot) {
+        const directory = await rendererIpc.project.listProjectDirectory({
+          sessionId: session.id,
+          projectRoot: projectRoot.path,
+          path: normalizedPath,
+          limit: 1,
+        })
+        if (!directory.ok) return false
+      } else if (!workspace.isSystemWorkspaceActive) return false
+
+      const opened = await rendererIpc.system.openPath(session.id, normalizedPath, true)
+      return opened.ok && opened.data.opened
+    }
 
     if (!projectRoot) {
       if (workspace.isSystemWorkspaceActive) {

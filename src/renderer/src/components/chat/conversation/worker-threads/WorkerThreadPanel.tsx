@@ -1,6 +1,6 @@
 import { type ReactElement, useCallback, useState } from 'react'
 import {
-  ArrowRightIcon,
+  CaretRightIcon,
   CheckCircleIcon,
   ClockIcon,
   SpinnerGapIcon,
@@ -14,7 +14,10 @@ import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosure
 
 import { type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import { useI18n } from '@/i18n/core/I18nContext'
-import { formatWorkerThreadDisplayName } from '@/utils/chat/workerThreadDisplay.utils'
+import {
+  formatWorkerThreadAgentLabel,
+  formatWorkerThreadDisplayName,
+} from '@/utils/chat/workerThreadDisplay.utils'
 
 import {
   formatWorkerThreadTarget,
@@ -150,6 +153,7 @@ export function WorkerThreadPanel({
           const targetLabel = formatWorkerThreadTarget(thread)
           const targetText = targetLabel
           const displayName = formatWorkerThreadDisplayName(thread, index, t)
+          const agentLabel = formatWorkerThreadAgentLabel(thread, index, t)
           const statusLabel = getWorkerThreadStatusLabel(thread, t)
           const threadIsOpen = showInlineDetails && expandedThreadIds.has(displayThreadId)
           const activityLabel = targetText
@@ -175,6 +179,11 @@ export function WorkerThreadPanel({
               statusIcon={renderWorkerThreadStatusIcon(thread, statusLabel)}
               title={
                 <div className={styles.workerThreadTitleGroup} title={activityLabel}>
+                  {agentLabel !== displayName && (
+                    <span className={styles.workerThreadIdentity} title={agentLabel}>
+                      {agentLabel}
+                    </span>
+                  )}
                   <div className={styles.workerThreadTitle}>{displayName}</div>
                   {!!targetText && <span className={styles.workerThreadTarget}>{targetText}</span>}
                 </div>
@@ -182,14 +191,15 @@ export function WorkerThreadPanel({
               subtitle={<WorkerThreadSummarySubtitle thread={thread} />}
               meta={
                 (showInlineDetails || !!onOpenThread) && (
-                  <ArrowRightIcon
+                  <span
                     className={cx(
                       'workerThreadOpenArrow',
                       threadIsOpen && 'workerThreadOpenArrowExpanded'
                     )}
-                    size={16}
                     aria-hidden
-                  />
+                  >
+                    <CaretRightIcon size={12} weight="bold" />
+                  </span>
                 )
               }
               open={threadIsOpen}

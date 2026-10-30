@@ -274,10 +274,11 @@ export const rendererIpc = {
   },
   system: {
     pickDirectory: () => invokeIpc(IpcChannel.System_PickDirectory),
-    openPath: (sessionId, path) =>
+    openPath: (sessionId, path, directoryOnly = false) =>
       invokeIpc(IpcChannel.System_OpenPath, {
         sessionId,
         path,
+        directoryOnly,
       }),
     revealPath: (sessionId, path) => invokeIpc(IpcChannel.System_RevealPath, { sessionId, path }),
     setSystemWorkspaceActive: (sessionId) =>

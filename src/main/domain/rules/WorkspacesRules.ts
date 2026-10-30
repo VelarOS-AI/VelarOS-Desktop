@@ -40,6 +40,8 @@ export const WorkspaceIpcRequestArgSchemas = {
   [IpcChannel.System_DeleteSession]: optionalSingle(OptionalSessionRequestSchema),
   [IpcChannel.Project_SetActiveRoot]: single(DesktopProjectRootMutationRequestSchema),
   [IpcChannel.System_SetSystemWorkspaceActive]: optionalSingle(OptionalSessionRequestSchema),
-  [IpcChannel.System_OpenPath]: single(SystemPathActionRequestSchema),
+  [IpcChannel.System_OpenPath]: single(
+    withSession({ path: RequiredStringSchema, directoryOnly: z.boolean().optional() })
+  ),
   [IpcChannel.System_RevealPath]: single(SystemPathActionRequestSchema),
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

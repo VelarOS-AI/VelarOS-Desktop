@@ -114,6 +114,7 @@ import type {
   SystemConsoleCommandStart,
   SystemConsoleOutput,
   SystemConsoleOutputEvent,
+  SystemOpenPathRequest,
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from './desktopSystemContracts'
@@ -469,7 +470,7 @@ export type IpcRequestContracts = {
     Result<SystemLocalAttachmentFileResult>
   >
   [IpcChannel.System_OpenPath]: IpcRequestContract<
-    SystemPathActionRequest,
+    SystemOpenPathRequest,
     Result<SystemOpenPathResult>
   >
   [IpcChannel.System_RevealPath]: IpcRequestContract<

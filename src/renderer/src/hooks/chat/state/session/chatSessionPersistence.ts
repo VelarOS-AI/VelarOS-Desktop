@@ -37,6 +37,7 @@ import {
   isPresent,
   isString,
   isTrue,
+  optionalWhen,
   toNullable,
 } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
@@ -52,6 +53,7 @@ import {
   isRootBoundSpace,
   isSiteBoundSpace,
 } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { assignWorkerThreadNames } from '@/utils/chat/workerThreadIdentity.utils'
 import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.utils'
 
 import { isAwaitingInteractionRunStatus } from '../../runtime/models/chatRuntimeLifecycle'
@@ -495,7 +497,7 @@ function normalizeStoredTurnContexts(value: unknown): ChatTurnContextSnapshot[] 
 function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
   if (!isArray(value)) return []
 
-  return value
+  const threads = value
     .filter((thread): thread is Partial<ChatWorkerThread> & { threadId: string; title: string } => {
       if (!thread || !isObject(thread)) return false
       const candidate = thread as Partial<ChatWorkerThread>
@@ -509,6 +511,7 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
         nodeId: isString(thread.nodeId) ? thread.nodeId : null,
         title: thread.title,
         agentName: isString(thread.agentName) ? thread.agentName : null,
+        agentId: optionalWhen(isNonBlankString, thread.agentId),
         roleId: toNullable(thread.roleId),
         phase: thread.phase || null,
         status: thread.status || null,
@@ -528,6 +531,7 @@ function normalizeStoredWorkerThreads(value: unknown): ChatWorkerThread[] {
       if (isNonBlankString(thread.anchorId)) normalized.anchorId = thread.anchorId
       return normalized
     })
+  return assignWorkerThreadNames(threads)
 }
 
 function normalizeBrowserWorkspaceContextUrl(value: unknown): Nullable<string> {

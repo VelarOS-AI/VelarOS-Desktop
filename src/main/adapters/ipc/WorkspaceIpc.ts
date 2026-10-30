@@ -42,7 +42,8 @@ class WorkspaceIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.System_OpenPath, (event, request) => {
       const normalized = withResolvedDesktopSession(event, request)
       return openPathWithSystemDefault(
-        this.roots.resolveWorkspaceRootPath(normalized.sessionId, normalized.path)
+        this.roots.resolveWorkspaceRootPath(normalized.sessionId, normalized.path),
+        normalized.directoryOnly
       )
     })
     this.handleResult(IpcChannel.System_RevealPath, (event, request) => {

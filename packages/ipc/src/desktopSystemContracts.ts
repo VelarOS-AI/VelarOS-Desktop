@@ -75,6 +75,11 @@ export interface SystemPathActionRequest extends DesktopSessionRequest {
   path: string
 }
 
+export interface SystemOpenPathRequest extends SystemPathActionRequest {
+  /** 仅打开真实目录；普通文件返回 opened=false，避免预览失败后启动默认应用。 */
+  directoryOnly?: boolean
+}
+
 export interface SystemLocalAttachmentFileRequest extends DesktopSessionRequest {
   path: string
   name?: string

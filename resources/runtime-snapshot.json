@@ -70,15 +70,15 @@
     },
     {
       "name": "@velaros-ai/ui",
-      "version": "0.2.57",
-      "fileName": "velaros-ai-ui-0.2.57.tgz",
-      "sizeBytes": 931232,
-      "sha256": "1d8f0111c5911f3282631d7004886435333b25ddccb0feb76e76f3cbf688bbf1",
-      "integrity": "sha512-oIq+72LuxwCUulGJ0l7hCI4pc5SZPPcWcc14I9kSF7SmblSPNncpV+TSl5Ln0Mhx9pLSAsbBYwqHeMBumlQb2Q==",
+      "version": "0.2.60",
+      "fileName": "velaros-ai-ui-0.2.60.tgz",
+      "sizeBytes": 932895,
+      "sha256": "1ef7ca30b8a9de659925983feebe1d4661a9f9b31f2e6d7e52b25e869bb36b96",
+      "integrity": "sha512-eFtg5NDd7Ohz3UB5FnBJjG4n9ODnx0gytRrOw81a/vQggBxpwzBdldL/QW6cN5dPg6D5QQ83VhWSmty7z6+cSA==",
       "source": {
         "repository": "VelarOS-AI/VelarOS-UI",
-        "tag": "v0.2.57",
-        "sourceCommit": "affa9d567b7e7d04f3ba9ac8032e109e02e9ccbc"
+        "tag": "v0.2.60",
+        "sourceCommit": "14e4422e1c0bb779b084cfda4ed9afb7f58ae73a"
       }
     }
   ]

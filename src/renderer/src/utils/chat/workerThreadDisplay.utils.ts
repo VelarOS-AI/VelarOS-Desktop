@@ -1,5 +1,7 @@
 import { type I18nContextValue } from '@/i18n/core/i18n.shared'
 
+import { getWorkerThreadFallbackName } from './workerThreadIdentity.utils'
+
 type WorkerThreadDisplaySource = {
   title?: LooseOptional<string>
   agentName?: LooseOptional<string>
@@ -12,23 +14,6 @@ type WorkerThreadDisplaySource = {
 
 type TranslateFn = I18nContextValue['t']
 
-const WorkerThreadFallbackCodenames = [
-  'Atlas',
-  'Beacon',
-  'Cipher',
-  'Forge',
-  'Harbor',
-  'Lumen',
-  'Nova',
-  'Orion',
-  'Pioneer',
-  'Quest',
-  'Relay',
-  'Scout',
-  'Vector',
-  'Warden',
-]
-
 export function formatWorkerThreadDisplayName(
   thread: WorkerThreadDisplaySource,
   index: number,
@@ -36,7 +21,15 @@ export function formatWorkerThreadDisplayName(
 ): string {
   const title = formatWorkerTaskTitle(thread.title ?? '')
   if (title) return title
-  const name = getWorkerThreadAgentName(thread, index)
+  return formatWorkerThreadAgentLabel(thread, index, t)
+}
+
+export function formatWorkerThreadAgentLabel(
+  thread: WorkerThreadDisplaySource,
+  index: number,
+  t: TranslateFn
+): string {
+  const name = thread.agentName?.trim() || getWorkerThreadFallbackName(index)
   const model = thread.model?.trim().split('/').at(-1)
   return model ? t('chat.workerThreadDisplayName', { name, model }) : name
 }
@@ -52,21 +45,4 @@ export function formatWorkerTaskTitle(task: string): string {
   const title = firstLine.split(/[。！？]/)[0]!.trim()
   if (/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(title)) return ''
   return title.length > 40 ? `${title.slice(0, 40)}…` : title
-}
-
-function getWorkerThreadAgentName(thread: WorkerThreadDisplaySource, index: number): string {
-  const normalizedAgentName = thread.agentName?.trim()
-  if (normalizedAgentName && /^[A-Za-z][A-Za-z -]*$/.test(normalizedAgentName))
-    return normalizedAgentName
-
-  const source = thread.threadId?.trim()
-  if (source) {
-    let hash = 0
-    for (const char of source) {
-      hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-    }
-    return WorkerThreadFallbackCodenames[hash % WorkerThreadFallbackCodenames.length] ?? 'Atlas'
-  }
-
-  return WorkerThreadFallbackCodenames[index % WorkerThreadFallbackCodenames.length] ?? 'Atlas'
 }

@@ -210,11 +210,25 @@
 }
 
 .workerThreadOpenArrow {
-  color: var(--foreground-secondary);
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 20px;
+  color: var(--foreground-tertiary);
 }
 
-.workerThreadOpenArrowExpanded {
+.workerThreadOpenArrow svg {
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.workerThreadOpenArrowExpanded svg {
   transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workerThreadOpenArrow svg {
+    transition: none;
+  }
 }
 
 .workerThreadSummaryCard :global(.velar-tool-disclosure-card-subtitle) {
@@ -222,11 +236,6 @@
   width: 100%;
   max-width: 100%;
   overflow: hidden;
-}
-
-.workerThreadSummaryCard :global(.velar-disclosure-caret-wrap) {
-  background: transparent;
-  box-shadow: none;
 }
 
 .workerThreadSummaryCard :global(.velar-disclosure-content-inner) {
@@ -277,9 +286,14 @@
 }
 
 .workerThreadTitle {
-  @apply min-w-0 shrink-0 truncate text-[13px] font-medium;
-  max-width: 40%;
+  @apply min-w-0 truncate text-[13px] font-medium;
   color: var(--foreground);
+}
+
+.workerThreadIdentity {
+  @apply min-w-0 shrink-0 truncate text-[12px] leading-5;
+  max-width: 50%;
+  color: var(--foreground-secondary);
 }
 
 .workerThreadTarget {

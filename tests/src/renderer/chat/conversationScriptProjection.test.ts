@@ -217,6 +217,60 @@ const agentThread = (session: Session, changes: Partial<ConversationAgentProject
     payload: { ...agentBase, ...changes },
   })
 
+void test('agent names are unique per session and survive resume, replay and restart', () => {
+  let session = createSession()
+  for (let index = 0; index < 32; index++)
+    session = agentThread(session, {
+      id: `conversation:agent:execution-${index}:job-${index}:0`,
+      agentId: `job-${index}`,
+    })
+  const names = session.workerThreads.map((thread) => thread.agentName)
+  assert.equal(new Set(names).size, 32)
+  assert.ok(names.every((name) => name && !name.includes('job-')))
+  session = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  session = agentThread(session, {
+    id: 'conversation:agent:later-execution:job-0:0',
+    agentId: 'job-0',
+    task: '复用审阅者进行第二轮核查',
+    model: 'provider/other-model',
+  })
+  assert.equal(session.workerThreads.at(-1)?.agentName, names[0])
+  assert.equal(session.workerThreads.at(-1)?.title, '复用审阅者进行第二轮核查')
+  session = agentThread(session, {
+    id: 'conversation:agent:execution-1:job-1:0',
+    agentId: 'job-1',
+    status: 'completed',
+  })
+  assert.deepEqual(
+    session.workerThreads.slice(0, 32).map((thread) => thread.agentName),
+    names
+  )
+  assert.equal(
+    agentThread(createSession(), { agentId: 'other-session-agent' }).workerThreads[0]?.agentName,
+    names[0]
+  )
+})
+
+void test('legacy duplicate names are repaired and resumed cards share one identity', () => {
+  let session = agentThread(createSession())
+  session = agentThread(session, { id: 'conversation:agent:execution-1:job-2:0' })
+  session = agentThread(session, { id: 'conversation:agent:execution-2:job-2:0' })
+  const stored = JSON.parse(serializeSessionForDisk(session))
+  for (const thread of stored.workerThreads) {
+    delete thread.agentId
+    thread.agentName = 'Forge'
+  }
+  const restored = restoreSessionFromDisk(stored)
+  assert.equal(restored.workerThreads[0]?.agentName, 'Forge')
+  assert.notEqual(restored.workerThreads[1]?.agentName, 'Forge')
+  assert.equal(restored.workerThreads[1]?.agentName, restored.workerThreads[2]?.agentName)
+  assert.equal(restored.workerThreads[1]?.agentId, 'job-2')
+  assert.deepEqual(
+    restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(restored))).workerThreads,
+    restored.workerThreads
+  )
+})
+
 void test('worker data drives the same conversation runtime status as the main pane', () => {
   const t = translateMessage.bind(null, 'zh-CN')
   const session = agentThread(createSession(), { phase: 'executing' })

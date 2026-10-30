@@ -82,6 +82,7 @@ export class ConversationAgentBoard {
         trace.turnId,
         {
           id: `conversation:agent:${key}:${count}`,
+          agentId: agent.id,
           anchorId: anchorOf(agent.executionId),
           task: agent.task.slice(0, ConversationAgentTextMaxChars),
           profile: agent.profile,

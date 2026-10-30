@@ -57,6 +57,7 @@ import {
 } from '@shared/conversation/ConversationWidget'
 import { type ChatSession } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { type ChatMessage, type ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
+import { assignWorkerThreadNames } from '@/utils/chat/workerThreadIdentity.utils'
 
 import { applyConversationRequestToSession } from './chatStreamConversationContext'
 import { appendAssistantMessage, createAssistantMessage } from './chatStreamMessage.shared'
@@ -290,7 +291,8 @@ function applyConversationAgentToSession(session: ChatSession, payload: unknown)
         .split('\n')
         .find((line) => line.trim())
         ?.trim() ?? '',
-    agentName: null,
+    agentId: payload.agentId ?? previous?.agentId,
+    agentName: toNullable(previous?.agentName),
     roleId: null,
     phase: toNullable(payload.phase),
     status: payload.status,
@@ -315,10 +317,11 @@ function applyConversationAgentToSession(session: ChatSession, payload: unknown)
   const index = session.workerThreads.findIndex((item) => item.threadId === payload.id)
   return {
     ...session,
-    workerThreads:
+    workerThreads: assignWorkerThreadNames(
       index >= 0
         ? session.workerThreads.map((item, position) => (position === index ? thread : item))
-        : [...session.workerThreads, thread],
+        : [...session.workerThreads, thread]
+    ),
     updatedAt: Date.now(),
   }
 }
@@ -557,6 +560,7 @@ function isConversationAgentProjection(value: unknown): value is ConversationAge
     isPlainObject(value) &&
     isString(value.id) &&
     value.id.startsWith('conversation:agent:') &&
+    (isUndefined(value.agentId) || isString(value.agentId)) &&
     (isNull(value.anchorId) || isString(value.anchorId)) &&
     isString(value.task) &&
     value.task.length <= ConversationAgentTextMaxChars &&

@@ -1,4 +1,4 @@
-import { access } from 'node:fs/promises'
+import { access, stat } from 'node:fs/promises'
 
 import type {
   DesktopBrowserScreenshotRequest,
@@ -55,7 +55,11 @@ export async function pickDirectory(): Promise<Nullable<string>> {
 }
 
 /** 交给系统默认应用打开；Electron 用非空文本报告打不开的原因。 */
-export async function openPathWithSystemDefault(path: string): Promise<SystemOpenPathResult> {
+export async function openPathWithSystemDefault(
+  path: string,
+  directoryOnly = false
+): Promise<SystemOpenPathResult> {
+  if (directoryOnly && !(await stat(path)).isDirectory()) return { path, opened: false }
   const failure = await shell.openPath(path)
   if (failure)
     throw userFacingError('PLATFORM', `打开路径失败：${failure}`, {

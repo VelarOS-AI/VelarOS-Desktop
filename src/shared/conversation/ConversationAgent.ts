@@ -15,6 +15,8 @@ export type ConversationAgentStatus =
 export interface ConversationAgentProjection {
   /** 线程身份：`conversation:agent:${executionId}:${jobId}:${n}`，同一个线程的更新原位替换。 */
   id: string
+  /** 子 Agent 的稳定身份，续跑时沿用；旧恢复日志可缺席。 */
+  agentId?: string
   /** 派发或续跑它的那张脚本卡；对不上时为 null，界面按时间落位。 */
   anchorId: Nullable<string>
   /** 交代的任务（续跑时是这一段的说明），有界。 */

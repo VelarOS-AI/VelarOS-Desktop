@@ -81,7 +81,7 @@
 
 .tab[data-active='true'] {
   @apply bg-background text-foreground;
-  box-shadow: inset 0 -2px 0 var(--accent-foreground, currentColor);
+  box-shadow: inset 0 -2px 0 var(--primary);
 }
 
 .tabIcon {
