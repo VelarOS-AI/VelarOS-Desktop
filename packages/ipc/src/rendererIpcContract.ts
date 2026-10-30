@@ -125,6 +125,8 @@ import type {
   WorkspaceProjectSearchContentResult,
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
+  WorkspaceProjectWatchRequest,
+  WorkspaceProjectWriteFileRequest,
 } from './projectWorkspace'
 import type {
   ChatFolderRegistrySnapshot,
@@ -236,6 +238,10 @@ interface RendererIpcMethodTable {
   readProjectFile: (
     request: WorkspaceProjectReadFileRequest
   ) => Promise<Result<WorkspaceProjectReadFileResult>>
+  writeProjectFile: (
+    request: WorkspaceProjectWriteFileRequest
+  ) => Promise<Result<WorkspaceProjectReadFileResult>>
+  setProjectFileWatch: (request: WorkspaceProjectWatchRequest) => Promise<Result<void>>
   searchProjectEntries: (
     request: WorkspaceProjectSearchEntriesRequest
   ) => Promise<Result<WorkspaceProjectSearchEntriesResult>>
@@ -488,6 +494,8 @@ export interface RendererIpcApi {
   project: RendererIpcMethodPick<
     | 'listProjectDirectory'
     | 'readProjectFile'
+    | 'writeProjectFile'
+    | 'setProjectFileWatch'
     | 'searchProjectEntries'
     | 'searchProjectContent'
     | 'createProjectDirectory'

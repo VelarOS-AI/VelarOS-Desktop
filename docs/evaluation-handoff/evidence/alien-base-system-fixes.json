@@ -1,0 +1,116 @@
+{
+  "baseline": {
+    "session": "eval-alien-base-20261030-r1",
+    "project": "D:/Projects/AlienBase-r1",
+    "rawRecordingSeconds": 3255.83,
+    "actualTaskMinutes": 48.98,
+    "providerModel": "velar-dev/gpt-6-astra",
+    "reasoning": "high",
+    "parentCachedInputFraction": 0.243447,
+    "realContextCompactionObserved": false
+  },
+  "evidenceRoot": "artifacts/evaluation/2026-10-30/alien-base",
+  "changes": [
+    {
+      "id": "A01",
+      "change": "Hook 选择模型与思考力度同步到输入框",
+      "verification": "Hook admission 15 tests passed"
+    },
+    {
+      "id": "A02",
+      "change": "子 Agent 档案描述包含实际继承的模型 ID",
+      "verification": "Desktop worker inheritance integration passed"
+    },
+    {
+      "id": "A03",
+      "change": "强调语法中的网址不再带星号",
+      "verification": "UI tests; real renderer href http://localhost:3000/ verified"
+    },
+    {
+      "id": "A04",
+      "change": "项目文本可编辑保存，支持快捷键与磁盘版本校验；改善 Markdown/代码配色",
+      "verification": "File browser 14 passed, 1 platform skip; real editor save/Ctrl+S verified"
+    },
+    {
+      "id": "A05",
+      "change": "标签栏支持鼠标滚轮，隐藏底部滚动条，溢出显示方向按钮",
+      "verification": "Real tab strip scrollLeft 0 -> 260; scrollbar none; right arrow present"
+    },
+    {
+      "id": "A06",
+      "change": "子 Agent 选项卡增加机器人图标",
+      "verification": "Type and render source checks; full rerun pending"
+    },
+    {
+      "id": "A07",
+      "change": "文件树实时监听外部新增、修改、删除，保留展开状态",
+      "verification": "Native nested filesystem watcher regression and real new.ts creation verified"
+    },
+    {
+      "id": "A08",
+      "change": "已打开文件自动刷新；未保存草稿遇到外部修改时保留并提示冲突",
+      "verification": "Real clean reload and dirty conflict verified; pure merge regression passed"
+    },
+    {
+      "id": "A09",
+      "change": "复用编辑器实例并保留滚动与选择位置",
+      "verification": "10,000 line file, 120 frames: p50 16.6ms, p95 30.6ms, max 45.6ms, no >50ms long tasks; no comparable pre-fix sample"
+    },
+    {
+      "id": "A10",
+      "change": "外部浏览器实际内容区跟随请求视口尺寸",
+      "verification": "5 viewport tests; real Chrome native 1280x720 and 1440x900 verified after clearing emulation"
+    },
+    {
+      "id": "A11",
+      "change": "通过持久命令台保留交付后的开发服务，后台任务页可停止",
+      "verification": "Real ScriptAct start/list/read/stop and cross-session denial passed; registry 12 tests passed"
+    },
+    {
+      "id": "A12",
+      "change": "日志分页优先保留执行输出和调用结果摘要",
+      "verification": "Trace 9 tests passed; large archived-request budget regression"
+    },
+    {
+      "id": "A13",
+      "change": "完成后的脚本展示格式化，等待/停止卡使用可读标题",
+      "verification": "UI 406 full tests plus targeted formatter/card regressions; source evidence unchanged"
+    },
+    {
+      "id": "A14",
+      "change": "非 Git 项目也记录本轮代码变更",
+      "verification": "8 checkpoint tests and real runtime integration; private session repo, no project .git"
+    },
+    {
+      "id": "A15",
+      "change": "截图帧继续复用已接受的纯文本前缀，不积累旧截图",
+      "verification": "INV-48 9 tests passed; live provider cache ratio not remeasured"
+    },
+    {
+      "id": "A16",
+      "change": "停止后台任务时等待通知释放 Skill 环境租约",
+      "verification": "Managed console integration and 12 registry tests passed"
+    },
+    {
+      "id": "A17",
+      "change": "外部浏览器启动不再额外打开 about:blank",
+      "verification": "14 launcher tests; real Chrome page counts 1 -> 2 -> 1; no extra blank"
+    },
+    {
+      "id": "A18",
+      "change": "混合换行文件正常分行高亮，窗口内切换会话保留未保存草稿",
+      "verification": "Real Markdown render, editing, save, external refresh and session switch tested; drafts are not restart recovery"
+    }
+  ],
+  "modelOnlyObservation": "One rejected wait control contained a code comment where the contract requires an empty string. Contract already explicit; no workaround added.",
+  "checks": {
+    "ui": "0.2.61 published, full check passed",
+    "platform": "92c08f95 pushed; Linux CI pending; Windows full Node suite cannot execute read-only confinement cases, not marked passed",
+    "desktop": "bun run format and full bun run check passed; targeted regressions passed; published Platform consumption pending"
+  },
+  "remaining": [
+    "Consume published Platform snapshot after full CI passes",
+    "Repeat complete real game task with same model and record; compare cache/context and playable outcome",
+    "Desktop release after remaining verification"
+  ]
+}

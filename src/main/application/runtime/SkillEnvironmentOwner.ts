@@ -24,7 +24,7 @@ export class SkillEnvironmentOwner {
   public async release(): Promise<void> {
     if (this.released) return
     this.unsubscribe ??= this.shells.addBackgroundTasksListener((change) => {
-      if (change.sessionId === this.sessionId) void this.check()
+      if (change.sessionId === this.sessionId) return this.check()
     })
     await this.check()
   }

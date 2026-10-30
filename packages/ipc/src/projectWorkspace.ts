@@ -44,6 +44,19 @@ export interface WorkspaceProjectReadFileResult {
   modifiedAt: number
   totalLines: number
   truncated: boolean
+  /** 完整原始字节的指纹；保存时用于检测外部修改。 */
+  revision: string
+}
+
+export interface WorkspaceProjectWriteFileRequest extends WorkspaceProjectRequest {
+  path: string
+  content: string
+  expectedRevision: string
+}
+
+export interface WorkspaceProjectWatchRequest extends WorkspaceProjectRequest {
+  subscriptionId: string
+  enabled: boolean
 }
 
 export interface WorkspaceProjectSearchEntriesRequest extends WorkspaceProjectRequest {

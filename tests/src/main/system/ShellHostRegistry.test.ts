@@ -28,7 +28,9 @@ async function withRegistry(
 ): Promise<void> {
   const shells = createShellHostRegistry()
   const events: SystemBackgroundTasksChangedEvent[] = []
-  shells.addBackgroundTasksListener((event) => events.push(event))
+  shells.addBackgroundTasksListener((event) => {
+    events.push(event)
+  })
   try {
     await run(shells, events)
   } finally {

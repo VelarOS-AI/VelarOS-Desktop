@@ -2,6 +2,70 @@
 
 /* 轻量代码查看器（desktop 项目区终形）——自足样式,不依赖 --workbench-* token 族。 */
 
+.codePane {
+  --code-keyword: #0033b3;
+  --code-string: #067d17;
+  --code-number: #1750eb;
+  --code-type: #007f73;
+  --code-function: #a04b00;
+  --code-property: #a31574;
+  --code-comment: #707070;
+  --code-link: #2456b3;
+  contain: layout style;
+}
+
+:global([data-theme='dark']) .codePane {
+  --code-keyword: #569cd6;
+  --code-string: #6aab73;
+  --code-number: #2aacb8;
+  --code-type: #4ec9b0;
+  --code-function: #ffd580;
+  --code-property: #e394dc;
+  --code-comment: #7a808b;
+  --code-link: #6aa8ff;
+}
+
+.syntaxKeyword {
+  color: var(--code-keyword);
+}
+.syntaxString {
+  color: var(--code-string);
+}
+.syntaxNumber {
+  color: var(--code-number);
+}
+.syntaxType {
+  color: var(--code-type);
+}
+.syntaxFunction,
+.syntaxCode {
+  color: var(--code-function);
+}
+.syntaxProperty {
+  color: var(--code-property);
+}
+.syntaxComment {
+  color: var(--code-comment);
+  font-style: italic;
+}
+.syntaxHeading {
+  color: var(--code-keyword);
+  font-weight: 650;
+}
+.syntaxLink {
+  color: var(--code-link);
+  text-decoration: underline;
+}
+.syntaxEmphasis {
+  font-style: italic;
+}
+.syntaxStrong {
+  font-weight: 650;
+}
+.syntaxStrike {
+  text-decoration: line-through;
+}
+
 .codePane[data-language='python'] :global(.cm-editor),
 .pythonForeground {
   color: var(--syntax-python-foreground);
@@ -69,9 +133,21 @@
   @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
 }
 
+.tabBarShell {
+  @apply flex min-w-0 flex-none items-stretch border-b border-border;
+}
+
+.tabScrollButton {
+  @apply flex w-7 flex-none cursor-pointer items-center justify-center bg-card text-muted-foreground hover:bg-muted hover:text-foreground;
+}
+
 .tabBar {
-  @apply flex flex-none items-stretch overflow-x-auto border-b border-border;
-  scrollbar-width: thin;
+  @apply flex min-w-0 flex-1 items-stretch overflow-x-auto;
+  scrollbar-width: none;
+}
+
+.tabBar::-webkit-scrollbar {
+  display: none;
 }
 
 .tab {
@@ -103,6 +179,20 @@
 
 .tabClose:hover {
   @apply bg-muted opacity-100;
+}
+
+.dirtyDot {
+  @apply h-1.5 w-1.5 flex-none rounded-full bg-primary;
+}
+.fileToolbar {
+  @apply flex flex-none items-center justify-between border-b border-border px-3 py-1 text-xs text-muted-foreground;
+}
+.fileNotice {
+  @apply flex flex-none flex-wrap items-center gap-2 border-b border-border bg-muted px-3 py-2 text-xs text-foreground;
+}
+.fileToolbar button,
+.fileNotice button {
+  @apply cursor-pointer rounded px-2 py-1 text-primary hover:bg-muted disabled:cursor-default disabled:opacity-40;
 }
 
 .viewerContent {

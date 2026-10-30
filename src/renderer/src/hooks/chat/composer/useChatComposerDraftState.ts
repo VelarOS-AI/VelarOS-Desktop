@@ -153,6 +153,18 @@ export function preloadChatComposerSkills(
   for (const listener of composerDraftListeners) listener()
 }
 
+/** 外部任务与输入框共享思考力度，后续手动继续不会悄悄回到默认档位。 */
+export function preloadChatComposerReasoning(scopeId: string, thinkingDepth: ReasoningLevel): void {
+  composerDraftsByScopeCache = {
+    ...composerDraftsByScopeCache,
+    [scopeId]: {
+      ...(composerDraftsByScopeCache[scopeId] ?? createEmptyComposerDraftState()),
+      thinkingDepth,
+    },
+  }
+  for (const listener of composerDraftListeners) listener()
+}
+
 export function useChatComposerDraftState({
   defaultGoalMode,
   scopeId,

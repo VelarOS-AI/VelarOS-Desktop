@@ -611,6 +611,61 @@ function completeFakeHandle(handle) {
   return handle
 }
 
+test(
+  'Desktop console keeps a managed server alive after completion and rejects other-session control',
+  { timeout: 20000 },
+  async (t) => {
+    const command = `${JSON.stringify(process.execPath)} -e "setInterval(()=>console.log('console-alive'),200)"`
+    const f = await fixture(t, async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `
+      import * as c from 'velaros:console';
+      console.log(await c.list());
+      console.log(await c.start({command:${JSON.stringify(command)}}));
+    `
+              )
+            : done(input, 'Server remains available in Background Tasks'),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const run = f.runtime
+      .resolve('session')
+      .submit({}, request(f.workspace, 'Start a persistent server'))
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
+    const tasks = await f.shells.listBackgroundTasks({ sessionId: 'session', onlyRunning: true })
+    assert.equal(tasks.length, 1, f.frames[1]?.compiledPrompt)
+    const taskId = tasks[0].id
+    let output = ''
+    for (let attempt = 0; attempt < 30 && !output.includes('console-alive'); attempt++) {
+      output = (await f.shells.readConsoleOutput({ sessionId: 'session', taskId })).text
+      if (!output.includes('console-alive'))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    assert.match(output, /console-alive/)
+    await assert.rejects(
+      f.shells.terminateBackgroundTask({ sessionId: 'foreign', taskId, force: true }),
+      /不属于/
+    )
+    const stopped = await f.shells.terminateBackgroundTask({
+      sessionId: 'session',
+      taskId,
+      force: true,
+    })
+    assert.equal(stopped.terminated, true)
+    assert.equal(
+      (await f.shells.listBackgroundTasks({ sessionId: 'session', onlyRunning: true })).length,
+      0
+    )
+  }
+)
+
 async function fixture(t, generate, overrides = {}) {
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'desktop-runtime-')))
   const workspace = join(directory, 'project')
@@ -689,7 +744,8 @@ async function fixture(t, generate, overrides = {}) {
   t.after(async () => {
     await runtime.close()
     await shells.dispose()
-    await rm(directory, { recursive: true, force: true })
+    // 后台任务结束通知会异步释放 Skill 租约；Windows 不允许删除尚在收尾的锁库。
+    await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
   return {
     runtime,

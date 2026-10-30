@@ -830,6 +830,8 @@ if (process.argv[2] === 'project-files') {
       'Project_GetGitStatus',
       'Project_ListDirectory',
       'Project_ReadFile',
+      'Project_WriteFile',
+      'Project_SetFileWatch',
       'Project_SearchContent',
       'Project_SearchEntries',
     ]

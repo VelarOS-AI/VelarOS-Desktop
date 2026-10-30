@@ -30,6 +30,7 @@ import {
   getWorkspaceSpaceBinding,
   resolveWorkspaceSpaceKind,
 } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { preloadChatComposerReasoning } from '@/hooks/chat/composer/useChatComposerDraftState'
 import {
   bumpChatConversationVersion,
   getChatState,
@@ -299,6 +300,7 @@ export function createHookSendTask(
       executionModes: config.executionModes,
       session: sessionForSend,
     })
+    if (config.reasoningLevel) preloadChatComposerReasoning(memberId, config.reasoningLevel)
 
     prepareSessionStreamStart(memberId)
     markSessionStreaming(streamScopeId, true)
@@ -306,6 +308,8 @@ export function createHookSendTask(
       applyOptimisticUserMessageToSession(
         {
           ...session,
+          selectedProvider: config.provider || session.selectedProvider,
+          selectedModel: config.model?.trim() || session.selectedModel,
           messages: session.messages.map((message) =>
             message.id === userMessage.id ? userMessage : message
           ),

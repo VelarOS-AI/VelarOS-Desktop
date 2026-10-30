@@ -287,6 +287,8 @@ export const rendererIpc = {
   project: {
     listProjectDirectory: (request) => invokeIpc(IpcChannel.Project_ListDirectory, request),
     readProjectFile: (request) => invokeIpc(IpcChannel.Project_ReadFile, request),
+    writeProjectFile: (request) => invokeIpc(IpcChannel.Project_WriteFile, request),
+    setProjectFileWatch: (request) => invokeIpc(IpcChannel.Project_SetFileWatch, request),
     searchProjectEntries: (request) => invokeIpc(IpcChannel.Project_SearchEntries, request),
     searchProjectContent: (request) => invokeIpc(IpcChannel.Project_SearchContent, request),
     createProjectDirectory: (name) => invokeIpc(IpcChannel.Project_CreateDirectory, { name }),

@@ -62,6 +62,23 @@ function hookFixture(ports: Parameters<typeof createHookSendTask>[1] = {}) {
   return { session, event, calls, send }
 }
 
+void test('Hook model selection is visible in the session and matches the submitted request', async () => {
+  const sent: Array<{ model?: string; provider?: string }> = []
+  const f = hookFixture({
+    sendChat: async (request) => {
+      sent.push(request)
+    },
+  })
+  await f.send({
+    ...f.event,
+    config: { provider: 'velar-dev', model: 'velar-dev/gpt-6-astra', reasoningLevel: 'high' },
+  })
+  const session = getChatState().sessions[0]!
+  assert.equal(session.selectedModel, 'velar-dev/gpt-6-astra')
+  assert.equal(session.selectedProvider, 'velar-dev')
+  assert.equal(sent[0]?.model, session.selectedModel)
+})
+
 for (const stage of ['prepareWorkspace'] as const) {
   for (const action of ['stop', 'delete', 'supersede'] as const) {
     void test(`Hook ${stage}: ${action} before admission never launches the old input`, async () => {

@@ -2,9 +2,9 @@
  * 轻量代码查看器的公共类型。
  *
  * 这是 desktop 项目区终形（kernel-contract「Desktop 项目区收窄为纯粹面」）的查看层：
- * 纯读文件树 + 只读代码视图 + 轻量 diff + 预览渲染器拓展面（注册表声明式注入,
+ * 文件树 + 文本编辑视图 + 轻量 diff + 预览渲染器拓展面（注册表声明式注入,
  * 见 codeViewerPreviewRegistry）。禁止引入 @velaros-ai/workbench——查看器内核只允许
- * 依赖 @velaros-ai/ui 零件与 CodeMirror 只读基础包,具体预览格式(office 等)由注册的
+ * 依赖 @velaros-ai/ui 零件与 CodeMirror 基础包,具体预览格式(office 等)由注册的
  * 拓展渲染器承载,内核只认注册表不认格式。
  */
 import type { ReactNode } from 'react'
@@ -27,8 +27,8 @@ export interface CodeViewerAuxiliaryTab {
   content: ReactNode
 }
 
-/** 只读文件选项卡。virtual=true 表示内容来自改动预览快照而非磁盘。 */
-interface CodeViewerFileTab {
+/** 文本文件选项卡。virtual=true 表示只读改动快照；真实文件保留磁盘版本与草稿。 */
+export interface CodeViewerFileTab {
   kind: 'file'
   id: string
   /** 展示与语法识别用的路径（工作区相对或绝对）。 */
@@ -39,6 +39,11 @@ interface CodeViewerFileTab {
   virtual?: boolean
   /** 打开后希望滚动到的 1-based 行号（来自内容搜索命中）。 */
   focusLine?: number
+  projectRoot?: string
+  revision?: string
+  diskContent?: string
+  externalContent?: string
+  externalRevision?: string
 }
 
 /** 只读 diff 选项卡（before/after 全文来自聊天改动预览快照）。 */

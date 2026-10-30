@@ -27,12 +27,63 @@ class ProjectFilesIpc extends IpcEndpoint implements IpcAdapter {
 
   protected registerHandlers(): void {
     const { files, git, roots, conversations } = this.options
+    const watches = new Map<string, () => void>()
+    this.onRelease(() => {
+      for (const stop of watches.values()) stop()
+      watches.clear()
+    })
     this.handleResult(IpcChannel.Project_ListDirectory, (event, request) =>
       files.listDirectory(withResolvedDesktopSession(event, request))
     )
     this.handleResult(IpcChannel.Project_ReadFile, (event, request) =>
       files.readFile(withResolvedDesktopSession(event, request))
     )
+    this.handleResult(IpcChannel.Project_WriteFile, async (event, request) => {
+      const scoped = withResolvedDesktopSession(event, request)
+      const result = await files.writeFile(scoped)
+      typedIpc.renderer.broadcast(IpcChannel.Project_FilesChanged, {
+        kind: 'velaros.projectFilesChanged',
+        source: 'file-change-transaction',
+        rootPath: request.projectRoot,
+        paths: [result.path],
+        sessionIds: [scoped.sessionId],
+        changedAt: Date.now(),
+      })
+      return result
+    })
+    this.handleResult(IpcChannel.Project_SetFileWatch, async (event, request) => {
+      const key = `${event.sender.id}:${request.subscriptionId}`
+      watches.get(key)?.()
+      if (!request.enabled) return
+      const scoped = withResolvedDesktopSession(event, request)
+      let stopped = false
+      let close: Nullable<() => void> = null
+      const stop = (): void => {
+        stopped = true
+        close?.()
+        event.sender.removeListener('destroyed', stop)
+        if (watches.get(key) === stop) watches.delete(key)
+      }
+      watches.set(key, stop)
+      event.sender.once('destroyed', stop)
+      try {
+        close = await files.watchFiles(scoped, (paths) => {
+          if (stopped) return
+          typedIpc.renderer.broadcast(IpcChannel.Project_FilesChanged, {
+            kind: 'velaros.projectFilesChanged',
+            source: 'filesystem-watch',
+            rootPath: request.projectRoot,
+            paths,
+            sessionIds: [scoped.sessionId],
+            changedAt: Date.now(),
+          })
+        })
+        if (stopped || event.sender.isDestroyed()) stop()
+      } catch (error) {
+        stop()
+        throw error
+      }
+    })
     this.handleResult(IpcChannel.Project_SearchEntries, (event, request) =>
       files.searchEntries(withResolvedDesktopSession(event, request))
     )

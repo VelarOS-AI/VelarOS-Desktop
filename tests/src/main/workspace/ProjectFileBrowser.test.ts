@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, describe, test } from 'node:test'
@@ -54,6 +54,71 @@ before(async () => {
 after(async () => {
   await chmod(join(root, 'odd', 'locked'), 0o755)
   await rm(workspace, { recursive: true, force: true })
+})
+
+void test('saving preserves encoding and rejects an external edit without overwriting it', async () => {
+  const path = 'editable.md'
+  const original = Buffer.concat([
+    Buffer.from([0xff, 0xfe]),
+    Buffer.from('# Before\r\n', 'utf16le'),
+  ])
+  await writeFile(join(root, path), original)
+  const request = { sessionId: SessionId, projectRoot: root, path }
+  const opened = await browser.readFile(request)
+  const saved = await browser.writeFile({
+    ...request,
+    content: '# After\r\n',
+    expectedRevision: opened.revision,
+  })
+  assert.equal(saved.content, '# After\r\n')
+  assert.deepEqual(
+    await readFile(join(root, path)),
+    Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('# After\r\n', 'utf16le')])
+  )
+  await writeFile(join(root, path), 'external change')
+  await assertRejectsWithKey(
+    browser.writeFile({ ...request, content: 'my draft', expectedRevision: saved.revision }),
+    'errors.projectFiles.externalChange'
+  )
+  assert.equal(await readFile(join(root, path), 'utf8'), 'external change')
+  await rm(join(root, path))
+})
+
+void test('saving refuses paths and symlinks outside the registered project', async () => {
+  const request = {
+    sessionId: SessionId,
+    projectRoot: root,
+    content: 'overwrite',
+    expectedRevision: '0'.repeat(64),
+  }
+  for (const path of ['../outside.txt', 'outside-link'])
+    await assertRejectsWithKey(
+      browser.writeFile({ ...request, path }),
+      'errors.projectFiles.outsideRoot'
+    )
+  assert.equal(await readFile(join(workspace, 'outside.txt'), 'utf8'), 'outside\n')
+})
+
+void test('watching reports nested file changes and stops delivering after release', async () => {
+  const batches: string[][] = []
+  const stop = await browser.watchFiles({ sessionId: SessionId, projectRoot: root }, (paths) =>
+    batches.push(paths)
+  )
+  const path = 'src/nested/watched.ts'
+  try {
+    await writeFile(join(root, path), 'export const watched = true\n')
+    for (let attempt = 0; attempt < 30 && !batches.flat().includes(path); attempt++)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    assert(batches.flat().includes(path), JSON.stringify(batches))
+    stop()
+    const count = batches.length
+    await writeFile(join(root, path), 'export const watched = false\n')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    assert.equal(batches.length, count)
+  } finally {
+    stop()
+    await rm(join(root, path), { force: true })
+  }
 })
 
 void describe('project file browser — boundaries', () => {

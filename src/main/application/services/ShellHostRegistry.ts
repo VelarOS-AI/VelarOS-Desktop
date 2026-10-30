@@ -40,7 +40,7 @@ const log = Log.tag('ShellHostRegistry')
 /** 共用的宿主：Platform 的宿主端口全套，外加查本机有没有某几个命令（办公文档找 LibreOffice、LaTeX 用）。 */
 type SharedShellHost = Required<ShellHostPort> & Pick<LocalShellHostApi, 'inspectEnvironment'>
 
-type BackgroundTasksListener = (event: SystemBackgroundTasksChangedEvent) => void
+type BackgroundTasksListener = (event: SystemBackgroundTasksChangedEvent) => void | Promise<void>
 
 type ConsoleOutputListener = (event: SystemConsoleOutputEvent) => void
 
@@ -121,6 +121,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
 
   private readonly hosts = new Map<string, LocalShellHostApi>()
   private readonly listeners = new Set<BackgroundTasksListener>()
+  private readonly notifications = new Set<Promise<void>>()
   private readonly consoleListeners = new Set<ConsoleOutputListener>()
   /** 正在订阅新输出的控制台任务 → 退订函数；任务结束或被停下时退订。 */
   private readonly consoleWatches = new Map<string, () => void>()
@@ -181,6 +182,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     this.running.delete(report.taskId)
     this.unwatchConsole(report.taskId)
     this.notify('terminated', report.sessionId, [report.taskId])
+    await this.settleNotifications()
     return report
   }
 
@@ -223,6 +225,7 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
       'terminated',
       tasks.map((task) => [task.id, task.sessionId])
     )
+    await this.settleNotifications()
   }
 
   public async startConsoleCommand({
@@ -431,11 +434,24 @@ export class ShellHostRegistry implements ShellHostRegistryApi {
     }
     for (const listener of this.listeners) {
       try {
-        listener(event)
+        const pending = Promise.resolve(listener(event))
+          .catch((error: unknown) => {
+            log.warn('后台任务异步通知失败', { error })
+          })
+          .finally(() => {
+            this.notifications.delete(pending)
+          })
+        this.notifications.add(pending)
       } catch (error) {
         log.warn('后台任务变更通知失败', { error })
       }
     }
+  }
+
+  /** 停止回执前等待任务通知释放环境租约，避免退出与清理资源互相抢跑。 */
+  private async settleNotifications(): Promise<void> {
+    // Skill 依赖租约跟随后台任务退出释放；返回关闭回执前必须等收尾完成。
+    while (this.notifications.size) await Promise.all(this.notifications)
   }
 
   /** 宿主停任务失败的错误换成用户看得懂的：任务已被清出表、身份核对不上、期限内没确认停下。 */

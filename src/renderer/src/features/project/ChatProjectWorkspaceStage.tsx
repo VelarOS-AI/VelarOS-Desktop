@@ -1,11 +1,11 @@
 /**
  * 项目工作区舞台：轻量代码查看侧边栏（desktop 项目区终形）。
  *
- * 只有文件树 + 只读代码查看 + 轻量 diff + 预览拓展面,纯读项目 IPC 四通道
- * （列目录 / 读文件 / 文件名搜索 / 内容搜索）+ workspace git 摘要;
+ * 文件树、可保存的文本编辑、轻量 diff 与预览拓展面共用工作区授权；
+ * 保存带磁盘版本校验，外部变化不能覆盖未保存草稿。
  * 预览拓展面（office 等二进制内嵌预览）走 System_ReadLocalAttachmentFile 拿字节,
  * 降级链兜底 System_OpenPath 系统默认应用打开。
- * 禁止 import @velaros-ai/workbench——IDE 能力（编辑/补全/格式化/运行/问题面）全部归独立产品。
+ * 不依赖完整 Workbench，语言服务与运行调试仍由独立产品承载。
  *
  * ## 选项卡模型（两类，来源不同、生命周期不同）
  *  - **内容页签**（本组件自有）：file / diff / preview 三种 kind，id 里带 projectRoot 以免跨根同名文件互相覆盖；
@@ -18,7 +18,7 @@
  *  否则读项目文件 → 失败时若来自改动清单，退回改动快照的 after 内容并标 `virtual`（快照卡不可重读磁盘）。
  *
  * ## 时序（改这些会破什么）
- *  - **外部改动重读只重读"当前激活的真实磁盘文件"**：`filesChangedCount` 自增后静默 `focus:false` 重读，
+ *  - **外部改动重读全部已打开的真实磁盘文件**：`filesChangedCount` 自增后静默重读，
  *    `virtual`（快照）卡与预览卡明确跳过——它们没有对应的磁盘真值，重读只会把内容换成不相干的东西。
  *  - **自动打开按 `${root}:${path}` 去重**（`lastAutoOpenedPathRef`）：同一路径被请求两次不重复打开，
  *    但仍要调 `onRequestedWorkspacePathConsumed`，否则上游的"待打开路径"永远消费不掉、effect 反复触发。
@@ -48,6 +48,10 @@ import {
 } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { CodeViewerCodePane } from '@/features/codeViewer/CodeViewerCodePane'
 import { CodeViewerDiffPane } from '@/features/codeViewer/CodeViewerDiffPane'
+import {
+  isCodeViewerFileDirty,
+  mergeCodeViewerFile,
+} from '@/features/codeViewer/codeViewerFileState'
 import { CodeViewerFileTree } from '@/features/codeViewer/CodeViewerFileTree'
 import {
   fileNameOfPath,
@@ -66,6 +70,7 @@ import {
   type CodeViewerPreviewTab,
   EMPTY_CODE_VIEWER_GIT_DECORATIONS,
 } from '@/features/codeViewer/codeViewerTypes'
+import { useCodeViewerDrafts } from '@/features/codeViewer/useCodeViewerDrafts'
 import { useWorkspaceFilesChangedRefresh } from '@/hooks/workspace/useWorkspaceFilesChangedRefresh'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { rendererIpc } from '@/ipc'
@@ -144,14 +149,19 @@ export function ChatProjectWorkspaceStage({
   workspaceRootPath,
 }: ChatProjectWorkspaceStageProps): ReactElement {
   const { t } = useI18n()
-  const [contentTabs, setContentTabs] = useState<CodeViewerContentTab[]>([])
-  const [activeContentTabId, setActiveContentTabId] = useState<Nullable<string>>(null)
+  const [contentTabs, setContentTabs] = useCodeViewerDrafts(`${sessionId}:${workspaceRootPath}`)
+  const [activeContentTabId, setActiveContentTabId] = useState<Nullable<string>>(() =>
+    toNullable(contentTabs[0]?.id)
+  )
   const [openError, setOpenError] = useState<Nullable<StageOpenError>>(null)
+  const [savingTabId, setSavingTabId] = useState<Nullable<string>>(null)
+  const [closingTabId, setClosingTabId] = useState<Nullable<string>>(null)
   const [gitDecorations, setGitDecorations] = useState<CodeViewerGitDecorations>(
     EMPTY_CODE_VIEWER_GIT_DECORATIONS
   )
   const [filesChangedCount, setFilesChangedCount] = useState(0)
   const lastAutoOpenedPathRef = useRef<Nullable<string>>(null)
+  const fileReadVersions = useRef(new Map<string, number>())
   const contentTabsLatest = useLatest(contentTabs)
   const activeContentTabIdLatest = useLatest(activeContentTabId)
 
@@ -161,14 +171,19 @@ export function ChatProjectWorkspaceStage({
     : toNullable(contentTabs.find((tab) => tab.id === activeContentTabId))
 
   const upsertContentTab = useMemoizedFn(
-    (tab: CodeViewerContentTab, options: { focus?: boolean } = {}): void => {
+    (
+      tab: CodeViewerContentTab,
+      options: { focus?: boolean; existingOnly?: boolean } = {}
+    ): void => {
       const focus = !isFalse(options.focus)
       setContentTabs((current) => {
         const existingIndex = current.findIndex((item) => item.id === tab.id)
-        if (existingIndex < 0) return [...current, tab]
+        if (existingIndex < 0) return options.existingOnly ? current : [...current, tab]
 
         const next = [...current]
-        next[existingIndex] = tab
+        const existing = current[existingIndex]!
+        next[existingIndex] =
+          existing.kind === 'file' && tab.kind === 'file' ? mergeCodeViewerFile(existing, tab) : tab
         return next
       })
       if (focus) {
@@ -178,8 +193,14 @@ export function ChatProjectWorkspaceStage({
     }
   )
 
-  const closeContentTab = useMemoizedFn((tabId: string): void => {
+  const closeContentTab = useMemoizedFn((tabId: string, discard = false): void => {
     const current = contentTabsLatest.current
+    const closing = current.find((tab) => tab.id === tabId)
+    if (!discard && closing?.kind === 'file' && isCodeViewerFileDirty(closing)) {
+      setClosingTabId(tabId)
+      return
+    }
+    setClosingTabId(null)
     const closedIndex = current.findIndex((tab) => tab.id === tabId)
     const remaining = current.filter((tab) => tab.id !== tabId)
     setContentTabs(remaining)
@@ -247,7 +268,12 @@ export function ChatProjectWorkspaceStage({
   const openWorkspaceFile = useMemoizedFn(
     async (
       path: string,
-      options: { focus?: boolean; focusLine?: number; projectRoot?: string } = {}
+      options: {
+        focus?: boolean
+        focusLine?: number
+        projectRoot?: string
+        existingOnly?: boolean
+      } = {}
     ): Promise<boolean> => {
       const projectRoot = options.projectRoot ?? workspaceRootPath
       const previewRenderer = resolveCodeViewerPreviewRenderer(path)
@@ -257,6 +283,9 @@ export function ChatProjectWorkspaceStage({
           projectRoot,
         })
 
+      const readKey = `${projectRoot}:${path}`
+      const readVersion = (fileReadVersions.current.get(readKey) ?? 0) + 1
+      fileReadVersions.current.set(readKey, readVersion)
       try {
         const file = Result.unwrap(
           await rendererIpc.project.readProjectFile({
@@ -266,7 +295,8 @@ export function ChatProjectWorkspaceStage({
             maxChars: FileReadMaxChars,
           })
         )
-        setOpenError(null)
+        if (fileReadVersions.current.get(readKey) !== readVersion) return false
+        if (!isFalse(options.focus)) setOpenError(null)
         upsertContentTab(
           {
             kind: 'file',
@@ -276,16 +306,91 @@ export function ChatProjectWorkspaceStage({
             content: file.content,
             truncated: file.truncated,
             focusLine: options.focusLine,
+            projectRoot,
+            diskContent: file.content,
+            revision: file.revision,
           },
-          { focus: options.focus }
+          { focus: options.focus, existingOnly: options.existingOnly }
         )
         return true
       } catch (error) {
+        if (fileReadVersions.current.get(readKey) !== readVersion) return false
         setOpenError({ path, message: AppError.from(error).message })
         return false
       }
     }
   )
+
+  const editContent = useMemoizedFn((tabId: string, content: string): void => {
+    setContentTabs((tabs) =>
+      tabs.map((tab) => (tab.id === tabId && tab.kind === 'file' ? { ...tab, content } : tab))
+    )
+  })
+
+  const saveContent = useMemoizedFn(async (tabId: string): Promise<void> => {
+    const tab = contentTabsLatest.current.find((item) => item.id === tabId)
+    if (
+      !tab ||
+      tab.kind !== 'file' ||
+      !tab.revision ||
+      tab.externalRevision ||
+      tab.virtual ||
+      tab.truncated ||
+      savingTabId
+    )
+      return
+    setSavingTabId(tab.id)
+    try {
+      const saved = Result.unwrap(
+        await rendererIpc.project.writeProjectFile({
+          sessionId,
+          projectRoot: tab.projectRoot ?? workspaceRootPath,
+          path: tab.path,
+          content: tab.content,
+          expectedRevision: tab.revision,
+        })
+      )
+      setContentTabs((tabs) =>
+        tabs.map((current) =>
+          current.id === tab.id && current.kind === 'file'
+            ? {
+                ...current,
+                diskContent: saved.content,
+                revision: saved.revision,
+                externalContent: undefined,
+                externalRevision: undefined,
+              }
+            : current
+        )
+      )
+      setOpenError(null)
+    } catch (error) {
+      await openWorkspaceFile(tab.path, {
+        projectRoot: tab.projectRoot,
+        focus: false,
+        existingOnly: true,
+      })
+      setOpenError({ path: tab.path, message: AppError.from(error).message })
+    } finally {
+      setSavingTabId(null)
+    }
+  })
+
+  const resolveExternalChange = useMemoizedFn((tabId: string, keepDraft: boolean): void => {
+    setContentTabs((tabs) =>
+      tabs.map((tab) => {
+        if (tab.id !== tabId || tab.kind !== 'file' || !tab.externalRevision) return tab
+        return {
+          ...tab,
+          content: keepDraft ? tab.content : tab.externalContent!,
+          diskContent: tab.externalContent!,
+          revision: tab.externalRevision,
+          externalContent: undefined,
+          externalRevision: undefined,
+        }
+      })
+    )
+  })
 
   const openProjectPath = useMemoizedFn(
     async (path: string, options: { quiet?: boolean } = {}): Promise<void> => {
@@ -463,12 +568,14 @@ export function ChatProjectWorkspaceStage({
   useEffect(() => {
     if (filesChangedCount <= 0) return
 
-    const activeTab = contentTabsLatest.current.find(
-      (tab) => tab.id === activeContentTabIdLatest.current
-    )
-    if (!activeTab || activeTab.kind !== 'file' || activeTab.virtual) return
-
-    void openWorkspaceFile(activeTab.path, { focus: false })
+    for (const tab of contentTabsLatest.current) {
+      if (tab.kind !== 'file' || tab.virtual) continue
+      void openWorkspaceFile(tab.path, {
+        projectRoot: tab.projectRoot,
+        focus: false,
+        existingOnly: true,
+      })
+    }
   }, [activeContentTabIdLatest, contentTabsLatest, filesChangedCount, openWorkspaceFile])
 
   const selectedTreePath =
@@ -524,11 +631,71 @@ export function ChatProjectWorkspaceStage({
           </div>
         )}
         <div className={styles.viewerContent}>
+          {closingTabId && (
+            <div
+              className={styles.fileNotice}
+              role="alertdialog"
+              aria-label={t('codeViewer.unsavedChanges')}
+            >
+              <span>{t('codeViewer.unsavedChanges')}</span>
+              <button type="button" onClick={() => closeContentTab(closingTabId, true)}>
+                {t('codeViewer.discardChanges')}
+              </button>
+              <button type="button" onClick={() => setClosingTabId(null)}>
+                {t('codeViewer.keepEditing')}
+              </button>
+            </div>
+          )}
           {activeAuxiliaryTab ? (
             activeAuxiliaryTab.content
           ) : activeContentTab ? (
             activeContentTab.kind === 'file' ? (
               <div className={styles.codePaneHost}>
+                {!activeContentTab.virtual && !activeContentTab.truncated && (
+                  <div className={styles.fileToolbar}>
+                    <span>
+                      {t(
+                        isCodeViewerFileDirty(activeContentTab)
+                          ? 'codeViewer.unsaved'
+                          : 'codeViewer.saved'
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={
+                        !isCodeViewerFileDirty(activeContentTab) ||
+                        !!savingTabId ||
+                        !!activeContentTab.externalRevision
+                      }
+                      onClick={() => {
+                        void saveContent(activeContentTab.id)
+                      }}
+                    >
+                      {t(
+                        savingTabId === activeContentTab.id
+                          ? 'codeViewer.saving'
+                          : 'codeViewer.save'
+                      )}
+                    </button>
+                  </div>
+                )}
+                {!!activeContentTab.externalRevision && (
+                  <div className={styles.fileNotice} role="status">
+                    <span>{t('codeViewer.externalChange')}</span>
+                    <button
+                      type="button"
+                      onClick={() => resolveExternalChange(activeContentTab.id, false)}
+                    >
+                      {t('codeViewer.reloadDisk')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resolveExternalChange(activeContentTab.id, true)}
+                    >
+                      {t('codeViewer.keepDraft')}
+                    </button>
+                  </div>
+                )}
                 {activeContentTab.truncated && (
                   <div className={styles.truncatedNotice}>{t('codeViewer.truncatedNotice')}</div>
                 )}
@@ -538,9 +705,15 @@ export function ChatProjectWorkspaceStage({
                   </div>
                 )}
                 <CodeViewerCodePane
+                  key={activeContentTab.id}
                   content={activeContentTab.content}
                   path={activeContentTab.path}
                   focusLine={activeContentTab.focusLine}
+                  editable={!activeContentTab.virtual && !activeContentTab.truncated}
+                  onChange={(content) => editContent(activeContentTab.id, content)}
+                  onSave={() => {
+                    void saveContent(activeContentTab.id)
+                  }}
                 />
               </div>
             ) : activeContentTab.kind === 'preview' ? (

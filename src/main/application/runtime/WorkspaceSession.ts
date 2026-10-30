@@ -71,6 +71,7 @@ import type {
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
 import { WorkspaceCompletionArtifacts } from '../../infrastructure/storage/WorkspaceCompletionArtifacts'
+import { createAgentConsoleModule } from '../services/AgentConsoleService'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
 import { LoginConfirmation } from './ConversationInteractions'
@@ -183,6 +184,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       let node: VelarosRuntimeOptions['node']
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
       if (shellRoot) {
+        modules.push(createAgentConsoleModule(this.shells, options.sessionId, shellRoot))
         const shell = this.shells.host(shellRoot)
         if (this.nodeExecutable) {
           const execution = createNodeExecutionEnvironment({
@@ -419,6 +421,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           onEvent: options.showAgentEvent,
           profiles: {
             worker: {
+              description: `在当前工作区内完成子任务；模型为 ${options.model.id}，继承本次主任务的模型连接与推理设置。`,
               instructions: [
                 descriptor.agentWorkspaceContract,
                 options.agentInstructions ?? '',

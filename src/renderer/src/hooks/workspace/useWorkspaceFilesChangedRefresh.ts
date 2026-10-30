@@ -2,6 +2,9 @@ import { type MutableRefObject, useEffect } from 'react'
 import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 
+import { Log } from '@velaros-ai/core'
+import { Result } from '@velaros-ai/core/result'
+
 import { rendererIpc } from '@/ipc'
 
 interface UseWorkspaceFilesChangedRefreshOptions {
@@ -37,4 +40,28 @@ export function useWorkspaceFilesChangedRefresh({
   })
 
   useEffect(() => rendererIpc.project.onProjectFilesChanged(handleChanged), [handleChanged])
+
+  useEffect(() => {
+    if (!enabled || !sessionId || !rootPath) return
+    const request = { sessionId, projectRoot: rootPath, subscriptionId: crypto.randomUUID() }
+    const started = rendererIpc.project
+      .setProjectFileWatch({ ...request, enabled: true })
+      .then((result) => {
+        Result.unwrap(result)
+      })
+      .catch((error: unknown) => {
+        Log.tag('WorkspaceFileWatch').caught('无法监听工作区文件变化', error)
+      })
+    return () => {
+      void started
+        .then(async () => {
+          Result.unwrap(
+            await rendererIpc.project.setProjectFileWatch({ ...request, enabled: false })
+          )
+        })
+        .catch((error: unknown) => {
+          Log.tag('WorkspaceFileWatch').caught('无法释放工作区文件监听', error)
+        })
+    }
+  }, [enabled, rootPath, sessionId])
 }

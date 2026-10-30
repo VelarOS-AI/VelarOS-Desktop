@@ -99,6 +99,21 @@ const ProjectSearchShape = {
 }
 
 export const ProjectFilesIpcRequestArgSchemas = {
+  [IpcChannel.Project_WriteFile]: single(
+    withSession({
+      projectRoot: RequiredStringSchema,
+      path: RequiredStringSchema,
+      content: z.string().max(ProjectFileLimits.previewChars.max),
+      expectedRevision: z.string().regex(/^[a-f0-9]{64}$/u),
+    })
+  ),
+  [IpcChannel.Project_SetFileWatch]: single(
+    withSession({
+      projectRoot: RequiredStringSchema,
+      subscriptionId: z.string().uuid(),
+      enabled: z.boolean(),
+    })
+  ),
   [IpcChannel.Project_ListDirectory]: single(
     withSession({
       projectRoot: RequiredStringSchema,

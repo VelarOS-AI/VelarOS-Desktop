@@ -1,8 +1,10 @@
 import { type ReactElement, useEffect, useRef } from 'react'
-import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { EditorState } from '@codemirror/state'
-import { EditorView, lineNumbers } from '@codemirror/view'
+import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { Annotation, EditorSelection, EditorState, Text, Transaction } from '@codemirror/state'
+import { EditorView, keymap, lineNumbers } from '@codemirror/view'
+import { useLatest, useMemoizedFn } from 'ahooks'
 
+import { codeViewerHighlight } from './codeViewerHighlight'
 import { isCodeViewerPythonPath, resolveCodeViewerLanguage } from './codeViewerLanguage'
 import { resolveCodeViewerPythonHighlight } from './codeViewerPythonHighlight'
 
@@ -11,14 +13,15 @@ import styles from '@/styles/features/CodeViewer.module.css'
 interface CodeViewerCodePaneProps {
   content: string
   path: Nullable<string>
-  /**
-   * 编辑能力的架构留门（kernel-contract 项目区终形）：当前恒为只读,
-   * 不接线保存 / 变更链;未来若开放编辑,由宿主翻此开关并自行接内容回流。
-   */
+  /** 快照、截断和差异视图保持只读；真实文本由宿主管理保存与外部变更。 */
   editable?: boolean
+  onChange?: (content: string) => void
+  onSave?: () => void
   /** 创建后滚动定位到的 1-based 行号（内容搜索命中跳转）。 */
   focusLine?: LooseOptional<number>
 }
+
+const ExternalContent = Annotation.define<boolean>()
 
 const codeViewerEditorTheme = EditorView.theme({
   '&': {
@@ -44,14 +47,24 @@ const codeViewerEditorTheme = EditorView.theme({
   '.cm-lineNumbers .cm-gutterElement': { paddingLeft: '12px', paddingRight: '10px' },
 })
 
-/** 只读代码视图：CodeMirror 基础包 + 静态语言映射,无语言服务 / 无编辑链。 */
+/** CodeMirror 文本编辑器；稳定实例保留选择与滚动位置，保存和版本冲突由宿主管理。 */
 export function CodeViewerCodePane({
   content,
   path,
   editable = false,
   focusLine = null,
+  onChange,
+  onSave,
 }: CodeViewerCodePaneProps): ReactElement {
   const hostRef = useRef<Nullable<HTMLDivElement>>(null)
+  const viewRef = useRef<Nullable<EditorView>>(null)
+  const contentRef = useLatest(content)
+  const change = useMemoizedFn((value: string): void => {
+    onChange?.(value)
+  })
+  const save = useMemoizedFn((): void => {
+    onSave?.()
+  })
 
   useEffect(() => {
     const host = hostRef.current
@@ -60,31 +73,83 @@ export function CodeViewerCodePane({
     const view = new EditorView({
       parent: host,
       state: EditorState.create({
-        doc: content,
+        doc: Text.of(contentRef.current.split(/\r\n?|\n/)),
         extensions: [
           lineNumbers(),
+          EditorState.lineSeparator.of(contentRef.current.includes('\r\n') ? '\r\n' : '\n'),
+          ...(editable
+            ? [
+                history(),
+                keymap.of([
+                  {
+                    key: 'Mod-s',
+                    run: () => {
+                      save()
+                      return true
+                    },
+                  },
+                  ...defaultKeymap,
+                  ...historyKeymap,
+                  indentWithTab,
+                ]),
+              ]
+            : []),
           EditorView.editable.of(editable),
           EditorState.readOnly.of(!editable),
           ...resolveCodeViewerLanguage(path),
           ...resolveCodeViewerPythonHighlight(path),
-          syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+          codeViewerHighlight,
           codeViewerEditorTheme,
+          EditorView.updateListener.of((update) => {
+            if (
+              update.docChanged &&
+              update.transactions.some((transaction) => !transaction.annotation(ExternalContent))
+            )
+              change(update.state.sliceDoc())
+          }),
         ],
       }),
     })
 
-    if (focusLine && focusLine > 0 && focusLine <= view.state.doc.lines) {
+    viewRef.current = view
+    return () => {
+      viewRef.current = null
+      view.destroy()
+    }
+  }, [change, contentRef, editable, path, save])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view) return
+    const nextDocument = Text.of(content.split(/\r\n?|\n/))
+    if (view.state.doc.eq(nextDocument)) return
+    const nextLength = nextDocument.length
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: nextDocument },
+      selection: EditorSelection.create(
+        view.state.selection.ranges.map((range) =>
+          EditorSelection.range(
+            Math.min(range.anchor, nextLength),
+            Math.min(range.head, nextLength)
+          )
+        ),
+        view.state.selection.mainIndex
+      ),
+      effects: view.scrollSnapshot(),
+      annotations: [ExternalContent.of(true), Transaction.addToHistory.of(false)],
+    })
+  }, [content])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (view && focusLine && focusLine > 0 && focusLine <= view.state.doc.lines) {
       const line = view.state.doc.line(focusLine)
       view.dispatch({
         selection: { anchor: line.from },
         effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
       })
     }
-
-    return () => {
-      view.destroy()
-    }
-  }, [content, editable, focusLine, path])
+  }, [editable, focusLine, path])
 
   return (
     <div

@@ -133,6 +133,8 @@ import type {
   WorkspaceProjectSearchContentResult,
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
+  WorkspaceProjectWatchRequest,
+  WorkspaceProjectWriteFileRequest,
 } from './projectWorkspace'
 /**
  * IPC 通道契约的规范定义。
@@ -400,6 +402,11 @@ export type IpcRequestContracts = {
     WorkspaceProjectReadFileRequest,
     Result<WorkspaceProjectReadFileResult>
   >
+  [IpcChannel.Project_WriteFile]: IpcRequestContract<
+    WorkspaceProjectWriteFileRequest,
+    Result<WorkspaceProjectReadFileResult>
+  >
+  [IpcChannel.Project_SetFileWatch]: IpcRequestContract<WorkspaceProjectWatchRequest, Result<void>>
   [IpcChannel.Project_SearchEntries]: IpcRequestContract<
     WorkspaceProjectSearchEntriesRequest,
     Result<WorkspaceProjectSearchEntriesResult>

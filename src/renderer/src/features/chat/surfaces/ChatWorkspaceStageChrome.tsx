@@ -31,6 +31,7 @@ import {
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { RobotIcon } from '@phosphor-icons/react'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
 import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/core'
@@ -174,9 +175,14 @@ function buildChatWorkspaceStageSidePanelContributions({
           status: statusLabel,
         }),
         label: tabLabel,
-        icon: optionalWhen(
-          isRunning,
-          <span className={styles.workerThreadStageTabDot} aria-hidden="true" />
+        icon: (
+          <span
+            className={styles.workerThreadStageTabIcon}
+            data-running={isRunning}
+            aria-hidden="true"
+          >
+            <RobotIcon size={14} />
+          </span>
         ),
         render: () => (
           <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>

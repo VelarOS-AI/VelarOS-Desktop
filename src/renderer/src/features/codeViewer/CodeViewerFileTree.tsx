@@ -90,6 +90,7 @@ export function CodeViewerFileTree({
   const [isSearchPending, setIsSearchPending] = useState(false)
   const expandedPathsRef = useRef(expandedPaths)
   expandedPathsRef.current = expandedPaths
+  const loadGeneration = useRef(0)
 
   const loadDirectory = useMemoizedFn(
     async (path: Nullable<string>): Promise<Nullable<WorkspaceProjectDirectoryEntry[]>> => {
@@ -111,24 +112,32 @@ export function CodeViewerFileTree({
   )
 
   const reloadLoadedDirectories = useMemoizedFn(async (): Promise<void> => {
+    const generation = ++loadGeneration.current
     setTreeError(null)
     const nextRoot = await loadDirectory(null)
+    if (generation !== loadGeneration.current) return
     if (nextRoot) setRootEntries(nextRoot)
 
     const loadedPaths = [...expandedPathsRef.current]
     const loadedChildren = await Promise.all(
       loadedPaths.map(async (path) => [path, await loadDirectory(path)] as const)
     )
+    if (generation !== loadGeneration.current) return
     setChildrenByPath((current) => {
-      const next = new Map(current)
+      // 折叠目录的旧缓存失效，下次展开重新读取；展开状态与选中文件不变。
+      const next = new Map<string, WorkspaceProjectDirectoryEntry[]>()
       for (const [path, entries] of loadedChildren) {
         if (entries) next.set(path, entries)
+      }
+      for (const path of expandedPathsRef.current) {
+        if (!loadedPaths.includes(path) && current.has(path)) next.set(path, current.get(path)!)
       }
       return next
     })
   })
 
   useEffect(() => {
+    const generation = ++loadGeneration.current
     setRootEntries(null)
     setChildrenByPath(new Map())
     setExpandedPaths(new Set())
@@ -137,8 +146,11 @@ export function CodeViewerFileTree({
     setSearchResults(null)
 
     void loadDirectory(null).then((entries) => {
-      if (entries) setRootEntries(entries)
+      if (entries && generation === loadGeneration.current) setRootEntries(entries)
     })
+    return () => {
+      loadGeneration.current++
+    }
   }, [loadDirectory, workspaceRootPath])
 
   useEffect(() => {
@@ -200,10 +212,11 @@ export function CodeViewerFileTree({
         return next
       })
 
-      if (isExpanded || childrenByPath.has(entry.path)) return
+      if (isExpanded) return
 
+      const generation = loadGeneration.current
       const entries = await loadDirectory(entry.path)
-      if (!entries) return
+      if (!entries || generation !== loadGeneration.current) return
 
       setChildrenByPath((current) => {
         const next = new Map(current)

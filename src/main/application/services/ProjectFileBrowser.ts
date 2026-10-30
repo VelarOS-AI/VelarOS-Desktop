@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { Dirent } from 'node:fs'
 import { opendir, readdir, realpath, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
@@ -12,6 +13,7 @@ import type {
   WorkspaceProjectSearchContentResult,
   WorkspaceProjectSearchEntriesRequest,
   WorkspaceProjectSearchEntriesResult,
+  WorkspaceProjectWriteFileRequest,
 } from '@velaros/ipc'
 
 import { isPresent } from '@velaros-ai/core'
@@ -32,6 +34,7 @@ import {
   toProjectRelativePath,
 } from '../../domain/rules/ProjectFilesRules'
 import { isSameOrChild } from '../../domain/rules/WorkspacesRules'
+import { ProjectFileWatch } from '../../infrastructure/storage/ProjectFileWatch'
 
 import type { WorkspaceRootServiceApi } from './WorkspaceRootService'
 
@@ -63,6 +66,11 @@ export interface ProjectFileBrowserApi {
     request: WorkspaceProjectListDirectoryRequest
   ): Promise<WorkspaceProjectListDirectoryResult>
   readFile(request: WorkspaceProjectReadFileRequest): Promise<WorkspaceProjectReadFileResult>
+  writeFile(request: WorkspaceProjectWriteFileRequest): Promise<WorkspaceProjectReadFileResult>
+  watchFiles(
+    request: { sessionId: string; projectRoot: string },
+    changed: (paths: string[]) => void
+  ): Promise<() => void>
   searchEntries(
     request: WorkspaceProjectSearchEntriesRequest
   ): Promise<WorkspaceProjectSearchEntriesResult>
@@ -170,7 +178,42 @@ export class ProjectFileBrowser implements ProjectFileBrowserApi {
       modifiedAt: stats.mtimeMs,
       totalLines: decoded.content.split(/\r?\n/u).length,
       truncated: decoded.content.length > maxChars,
+      revision: createHash('sha256').update(bytes!).digest('hex'),
     }
+  }
+
+  public async writeFile(
+    request: WorkspaceProjectWriteFileRequest
+  ): Promise<WorkspaceProjectReadFileResult> {
+    const root = await this.resolveRoot(request)
+    const file = await this.resolveInside(root, request.path)
+    const bytes = await textFileIo.readBounded(file.real, ProjectFileLimits.previewBytes)
+    const decoded = bytes && textCodec.decode(bytes)
+    if (!decoded)
+      throw userFacingError('VALIDATION', 'Cannot edit a binary file.', {
+        key: 'errors.projectFiles.notText',
+      })
+    if (createHash('sha256').update(bytes!).digest('hex') !== request.expectedRevision)
+      throw userFacingError('CONFLICT', 'File changed since it was opened.', {
+        key: 'errors.projectFiles.externalChange',
+      })
+    const encoded = textCodec.encodePreserving(
+      bytes!,
+      decoded.content,
+      request.content,
+      decoded.encoding
+    )
+    await textFileIo.writeBytes(file.real, encoded, { expected: { exists: true, bytes: bytes! } })
+    return this.readFile({ ...request, maxChars: ProjectFileLimits.previewChars.max })
+  }
+
+  public async watchFiles(
+    request: { sessionId: string; projectRoot: string },
+    changed: (paths: string[]) => void
+  ): Promise<() => void> {
+    const root = await this.resolveRoot(request)
+    const watcher = new ProjectFileWatch(root, changed)
+    return () => watcher.close()
   }
 
   public async searchEntries(
