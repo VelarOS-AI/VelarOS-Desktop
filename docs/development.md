@@ -11,7 +11,7 @@ node scripts/publishing/platformSnapshot.mjs
 bun install --frozen-lockfile
 ```
 
-UI 仓库计划同步开源，但在固定版本 Release 公开前，`gh` 仍需登录有该仓库读取权限的账号。公开后也应在没有维护者凭据的干净环境验证安装。当前清单中的 UI 也由快照脚本下载，不是直接从 GitHub Packages 安装；仅在联调其他私有 registry 包时才需要通过环境注入 `NODE_AUTH_TOKEN`。`.npmrc` 只保留变量引用，不能填入真实令牌。
+Platform 与 UI 仓库及固定版本 Release 均已公开；归档可匿名读取，快照脚本使用 `gh` 下载并核对清单中的哈希。当前清单中的 UI 也由快照脚本下载，不是直接从 GitHub Packages 安装；仅在联调其他私有 registry 包时才需要通过环境注入 `NODE_AUTH_TOKEN`。`.npmrc` 只保留变量引用，不能填入真实令牌。
 
 下载失败时先核对清单中的仓库、tag 和资产名，以及当前账号的读取权限；不要删除锁文件或改成不固定的最新版绕过。恢复已有归档后，可用 `node scripts/publishing/platformSnapshot.mjs --verify-only` 离线核对。
 
