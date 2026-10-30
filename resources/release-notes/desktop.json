@@ -3,13 +3,50 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.15",
+      "releasedAt": "2026-10-30",
+      "title": {
+        "zh": "评测指标、浏览器浮窗与子任务体验",
+        "en": "Evaluation metrics, browser previews and child tasks"
+      },
+      "added": {
+        "zh": [
+          "调试面板新增评测指标与问题证据，支持分页查看运行记录。",
+          "设置页新增浏览器小窗口开关；初始窗口为16:9，可手动调整。"
+        ],
+        "en": [
+          "Add evaluation metrics and issue evidence with paged execution traces.",
+          "Add a browser preview toggle and a resizable preview with a 16:9 default."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "浏览器浮窗保持用户调整的大小和位置，改善边角裁切，修复地址来回切换和结束后跳顶。",
+          "子任务卡同一行显示 Agent 名称、模型和任务标题；统一展开箭头、主题下划线，修复侧栏留白及重启后详情缺失。",
+          "引导消息后及时移动状态行；表单未回答时保留等待状态；同批程序检查失败后正确结束未执行卡片。",
+          "文件链接自动识别文件与文件夹，改动区仅展示可审核文本。",
+          "改善 Excel 绘图工作簿预览；修复 PPT 图表缺失、月份标签和纵轴文字裁切。"
+        ],
+        "en": [
+          "Preserve user-adjusted preview size and position, improve rounded corners, and fix navigation oscillation and completion scroll jumps.",
+          "Show agent name, model and task title together; align disclosure arrows and theme indicators, and restore sidebar spacing and saved child details.",
+          "Move status below guidance, retain unanswered form state, and settle scripts cancelled by batch precheck failure.",
+          "Recognize local files and folders automatically and restrict change review to reviewable text.",
+          "Improve Excel workbooks with drawings and fix missing PPT charts, month labels and clipped axis text."
+        ]
+      }
+    },
+    {
       "version": "0.2.14",
       "releasedAt": "2026-10-30",
       "title": {
         "zh": "普通回复与文件链接显示修复",
         "en": "Reliable text replies and file links"
       },
-      "added": { "zh": [], "en": [] },
+      "added": {
+        "zh": [],
+        "en": []
+      },
       "fixed": {
         "zh": [
           "普通文字和文件链接无需附带控制调用即可正常回复，后台任务与目标完成仍按实际状态判定。",
