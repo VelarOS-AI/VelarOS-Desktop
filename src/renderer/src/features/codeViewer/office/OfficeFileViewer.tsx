@@ -2,6 +2,9 @@
  * Office 文档的内嵌预览视图（docx / xlsx / pptx）。只依赖三方包 @file-viewer/*。
  * 本文件是 lazy chunk 目标：@file-viewer 重依赖不进主包。
  */
+// 原生 PPTX 将图表运行时拆成可选能力；随 Office 懒加载入口注册，避免图表静默留白。
+import '@file-viewer/capability-pptx-charts'
+
 import { type ReactElement, useMemo } from 'react'
 // type-only 引聚合入口的契约类型(五个 @file-viewer 直接依赖的同版本传递包,构建期全擦除)。
 import type {

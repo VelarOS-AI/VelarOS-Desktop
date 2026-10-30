@@ -43,11 +43,12 @@
     "@electron-toolkit/typed-ipc": "^1.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@eslint/js": "^9.39.5",
-    "@file-viewer/pptx": "3.0.0",
-    "@file-viewer/react": "3.0.0",
-    "@file-viewer/renderer-presentation": "3.0.0",
-    "@file-viewer/renderer-spreadsheet": "3.0.0",
-    "@file-viewer/renderer-word": "3.0.0",
+    "@file-viewer/capability-pptx-charts": "3.3.1",
+    "@file-viewer/pptx": "3.3.1",
+    "@file-viewer/react": "3.3.1",
+    "@file-viewer/renderer-presentation": "3.3.1",
+    "@file-viewer/renderer-spreadsheet": "3.3.1",
+    "@file-viewer/renderer-word": "3.3.1",
     "@lezer/highlight": "^1.2.3",
     "@lobehub/icons-static-svg": "1.94.0",
     "@phosphor-icons/react": "^2.1.10",
@@ -121,7 +122,8 @@
     "packages/*"
   ],
   "patchedDependencies": {
-    "@file-viewer/ppt@0.3.3": "patches/@file-viewer%2Fppt@0.3.3.patch"
+    "@file-viewer/ppt@0.3.3": "patches/@file-viewer%2Fppt@0.3.3.patch",
+    "@file-viewer/pptx@3.3.1": "patches/@file-viewer%2Fpptx@3.3.1.patch"
   },
   "optionalDependencies": {
     "node-bin-darwin-arm64": "24.22.0",

@@ -1,0 +1,70 @@
+diff --git a/dist/chart-text.js b/dist/chart-text.js
+index 4afff0b4d608076c3ef63937f14dbfb001276340..d86eed2bef8dd6c02b4487a8b453b9429d0af924 100644
+--- a/dist/chart-text.js
++++ b/dist/chart-text.js
+@@ -49,8 +49,13 @@ export const stylePptxChartText = (surface, model, chart, legendFont) => {
+     };
+     rule('svg', model === null || model === void 0 ? void 0 : model.font);
+     rule('.bb-legend-item,.bb-legend-item text', mergePptxChartFonts(model === null || model === void 0 ? void 0 : model.font, legendFont));
+-    if (!model)
++    // CSSOM-only rules disappear when slideshow moves the chart subtree.
++    const persist = () => {
++        element.textContent = Array.from(sheet.cssRules, rule => rule.cssText).join('\n');
+         return element;
++    };
++    if (!model)
++        return persist();
+     const { category, primary, secondary } = resolvePptxChartAxes(model);
+     for (const [axis, font] of [['x', category === null || category === void 0 ? void 0 : category.font], ['y', primary === null || primary === void 0 ? void 0 : primary.font], ['y2', secondary === null || secondary === void 0 ? void 0 : secondary.font]]) {
+         rule(`.bb-axis-${axis},.bb-axis-${axis} text`, mergePptxChartFonts(model.font, font));
+@@ -58,7 +63,7 @@ export const stylePptxChartText = (surface, model, chart, legendFont) => {
+     let column = 0;
+     const escape = (_c = view.CSS) === null || _c === void 0 ? void 0 : _c.escape;
+     if (!escape)
+-        return element;
++        return persist();
+     for (const group of model.groups)
+         for (let index = 0; index < group.series.length; index++, column++) {
+             const id = String((_g = (_f = (_e = (_d = chart === null || chart === void 0 ? void 0 : chart.data) === null || _d === void 0 ? void 0 : _d.columns) === null || _e === void 0 ? void 0 : _e[column]) === null || _f === void 0 ? void 0 : _f[0]) !== null && _g !== void 0 ? _g : '');
+@@ -75,7 +80,7 @@ export const stylePptxChartText = (surface, model, chart, legendFont) => {
+                 rule(`${texts} .bb-text-${escape(position)}`, mergePptxChartFonts(font, point.font));
+             }
+         }
+-    return element;
++    return persist();
+ };
+ /**
+  * Billboard's plugin hooks are per-chart. Its screen-space text rectangles and
+diff --git a/dist/chart.js b/dist/chart.js
+index 82af1be44ffaee2840994e1c149bf5ad4ed5e6e3..37bae981028da6e9ab319ad03096db144310e1a6 100644
+--- a/dist/chart.js
++++ b/dist/chart.js
+@@ -469,6 +469,28 @@ const renderChart = async (message, root) => {
+         const legend = createPptxChartLegend(surface, chart, options === null || options === void 0 ? void 0 : options.legend, mergePptxChartFonts((_q = payload.chartModel) === null || _q === void 0 ? void 0 : _q.font, (_r = options === null || options === void 0 ? void 0 : options.legend) === null || _r === void 0 ? void 0 : _r.font));
+         const fontStyle = stylePptxChartText(surface, payload.chartModel, chart, (_t = (_s = payload.chartOptions) === null || _s === void 0 ? void 0 : _s.legend) === null || _t === void 0 ? void 0 : _t.font);
+         const textPlugin = createPptxChartTextPlugin(surface);
++        // Axis labels must be measured in slide coordinates, before presentation transforms.
++        const categories = chart.axis?.x?.categories || [];
++        const axis = chart.axis;
++        const context = surface.ownerDocument.createElement('canvas').getContext('2d');
++        const fontSizes = [payload.chartModel?.font, ...(payload.chartModel?.axes || []).map(value => value.font)]
++            .map(font => font?.sizePt * 96 / 72).filter(value => Number.isFinite(value) && value > 0);
++        chart.padding = {...chart.padding, top: Math.max(chart.padding?.top || 0, Math.ceil(Math.max(10, ...fontSizes)))};
++        chart.axis = {...chart.axis, evalTextSize: (node, axisId) => {
++            const old = node.textContent;
++            const format = axis?.[axisId]?.tick?.format || String;
++            const sample = axisId === 'x' && categories.length ? categories.join('') : '0123456789' + [0,-1.25,1000000].map(value => format(value)).join('');
++            const glyphs = [...new Set(Array.from(sample))];
++            const style = surface.ownerDocument.defaultView.getComputedStyle(node);
++            if (context) context.font = style.font || `${style.fontSize} ${style.fontFamily}`;
++            let w = 0, h = 0;
++            try { for(const glyph of glyphs) {node.textContent = glyph; const box = node.getBBox();
++                const metric = context?.measureText(glyph);
++                w = Math.max(w, box.width || metric?.width || 0);
++                h = Math.max(h, box.height || ((metric?.fontBoundingBoxAscent || 0) + (metric?.fontBoundingBoxDescent || 0)) || parseFloat(style.fontSize) * 1.2);
++            }} finally { node.textContent = old; }
++            return {w, h};
++        }};
+         if (textPlugin)
+             chart.plugins = [...(chart.plugins || []), textPlugin];
+         // DrawingML fixes the chart's size in slide coordinates. Billboard's
