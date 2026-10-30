@@ -8,6 +8,7 @@ import type {
 
 import {
   type ConversationScriptKind,
+  ConversationScriptPreviewLimits,
   type ConversationScriptProjection,
   ConversationScriptSourceMaxChars,
 } from '../../../shared/conversation/ConversationScript'
@@ -209,6 +210,26 @@ export class ConversationScriptBoard {
 
   private publish(id: string): void {
     const card = this.cards.get(id)!
+    // 子会话追踪可携带全文，不能依赖上游已裁剪，否则一个长结果会让整条子任务更新被界面拒收。
+    const { processOutput, processOutputTruncated, calls } = card.projection
+    card.projection = {
+      ...card.projection,
+      processOutput: processOutput?.slice(0, ConversationScriptPreviewLimits.output),
+      processOutputTruncated:
+        processOutputTruncated ||
+        (processOutput
+          ? processOutput.length > ConversationScriptPreviewLimits.output
+          : processOutputTruncated),
+      calls: calls.map((call) => ({
+        ...call,
+        input: call.input.slice(0, ConversationScriptPreviewLimits.input),
+        output: call.output.slice(0, ConversationScriptPreviewLimits.output),
+        inputTruncated:
+          call.inputTruncated || call.input.length > ConversationScriptPreviewLimits.input,
+        outputTruncated:
+          call.outputTruncated || call.output.length > ConversationScriptPreviewLimits.output,
+      })),
+    }
     const fingerprint = JSON.stringify(card.projection)
     if (fingerprint === card.delivered) return
     card.delivered = fingerprint

@@ -295,3 +295,75 @@ void test('child queued scripts keep their earlier turn in the refresh cursor un
   })
   assert.match(JSON.stringify(emitted.at(-1)?.activity), /succeeded/u)
 })
+
+void test('long web results remain bounded when the child transitions from running to completed', async () => {
+  const { emitted, board: target } = board()
+  target.trace(trace([agent()]), anchorOf)
+  const child: ActTurnTrace = {
+    ...trace([], 'child-turn'),
+    executions: [
+      {
+        executionId: Execution,
+        position: 0,
+        status: 'succeeded',
+        failure: null,
+        durationMs: 20,
+        source: '// 读取原始来源',
+        sourceTruncated: false,
+        processOutput: '正文'.repeat(7_000),
+        processOutputTruncated: false,
+      },
+    ],
+    invocations: [
+      {
+        id: 'web-read',
+        executionId: Execution,
+        chars: 0,
+        body: '',
+        truncated: false,
+        summary: {
+          moduleId: 'velaros:web',
+          operation: 'read',
+          status: 'succeeded',
+          effect: 'none',
+          input: '{}',
+          output: 'o'.repeat(18_549),
+          inputTruncated: false,
+          outputTruncated: false,
+        },
+      },
+    ],
+  }
+  const page: ActTracePage = {
+    rootSessionId: 's',
+    sessionId: 'agent:s:job-1',
+    branches: [],
+    turns: [child],
+    sessionActivity: {
+      scope: 'session',
+      sessionId: 'agent:s:job-1',
+      entries: [],
+      nextAfter: null,
+      snapshotVersion: 1,
+    },
+    accounting: {
+      modelRequests: { known: 0, unknown: 1, inflight: 0 },
+      verificationScope: 'session',
+      verificationCost: child.verification.cost,
+    },
+    nextAfter: null,
+    snapshotVersion: 1,
+  }
+  await target.refresh(async () => page)
+  target.trace(trace([agent({ status: 'completed', answer: '已核验来源' })]), anchorOf)
+  await target.refresh(async () => page)
+  const last = emitted.at(-1)!
+  assert.equal(last.status, 'completed')
+  assert.equal(last.answer, '已核验来源')
+  const script = last.activity!.find((item) => item.kind === 'conversation-script')!
+  assert.equal(script.payload.calls[0]!.output.length, 6_000)
+  assert.equal(script.payload.processOutput?.length, 6_000)
+  assert.equal(script.payload.calls[0]!.outputTruncated, true)
+  assert.equal(script.payload.processOutputTruncated, true)
+  assert.equal(child.invocations[0]!.summary.output.length, 18_549)
+})

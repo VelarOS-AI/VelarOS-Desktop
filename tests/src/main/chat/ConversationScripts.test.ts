@@ -445,3 +445,49 @@ void test('queued scripts remain tracked across turns until running and terminal
   assert.equal(emitted.at(-1)?.status, 'cancelled')
   assert.deepEqual(target.pendingTurns(), [])
 })
+
+void test('full child traces produce bounded cards without mutating their evidence or losing truncation flags', () => {
+  const { emitted, board: target } = board()
+  const original = invocation(ExecutionA)
+  original.summary.input = 'i'.repeat(2_001)
+  original.summary.output = 'o'.repeat(18_549)
+  const result = execution(ExecutionA, 0, {
+    processOutput: 'p'.repeat(12_000),
+    processOutputTruncated: false,
+  })
+  const full = trace([result], [original])
+  target.trace(full)
+  const card = emitted.at(-1)!
+  assert.equal(card.status, 'succeeded')
+  assert.equal(card.calls[0]!.input.length, 2_000)
+  assert.equal(card.calls[0]!.output.length, 6_000)
+  assert.equal(card.processOutput?.length, 6_000)
+  assert.equal(card.calls[0]!.inputTruncated, true)
+  assert.equal(card.calls[0]!.outputTruncated, true)
+  assert.equal(card.processOutputTruncated, true)
+  assert.equal(original.summary.output.length, 18_549)
+  assert.equal(result.processOutput?.length, 12_000)
+  const count = emitted.length
+  target.trace(full)
+  assert.equal(emitted.length, count)
+
+  target.trace(
+    trace(
+      [execution(ExecutionA, 0, { processOutput: '', processOutputTruncated: true })],
+      [
+        {
+          ...original,
+          summary: {
+            ...original.summary,
+            input: '',
+            output: '',
+            inputTruncated: true,
+            outputTruncated: true,
+          },
+        },
+      ]
+    )
+  )
+  assert.equal(emitted.at(-1)!.calls[0]!.outputTruncated, true)
+  assert.equal(emitted.at(-1)!.processOutputTruncated, true)
+})

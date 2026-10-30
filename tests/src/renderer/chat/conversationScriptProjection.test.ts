@@ -361,6 +361,42 @@ void test('a sub-agent notice becomes a worker thread anchored to its script car
   assert.equal(thread?.updatedAt, 2_000)
 })
 
+void test('bounded long source evidence does not block a child terminal status or its final answer', () => {
+  const running = agentThread(createSession())
+  const completed = agentThread(running, {
+    status: 'completed',
+    answer: '原始来源核验完成',
+    activity: [
+      {
+        kind: 'conversation-script',
+        payload: {
+          ...base,
+          runId: 'child',
+          status: 'succeeded',
+          processOutput: 'p'.repeat(6_000),
+          processOutputTruncated: true,
+          calls: [
+            {
+              ...call,
+              input: 'i'.repeat(2_000),
+              output: 'o'.repeat(6_000),
+              inputTruncated: true,
+              outputTruncated: true,
+            },
+          ],
+        },
+      },
+    ],
+  })
+  assert.equal(completed.workerThreads[0]!.status, 'completed')
+  assert.equal(completed.workerThreads[0]!.output, '原始来源核验完成')
+  const block = completed.workerThreads[0]!.messages[0]!.blocks[0]!
+  assert.equal(block.type, 'script-execution')
+  if (block.type !== 'script-execution') throw new Error('missing child evidence')
+  assert.equal(block.calls[0]!.outputTruncated, true)
+  assert.equal(block.processOutputTruncated, true)
+})
+
 void test('worker threads survive a save and restore; an interrupted restore aborts the running ones', () => {
   const session = agentThread(agentThread(createSession()), {
     id: 'conversation:agent:execution-1:job-2:0',

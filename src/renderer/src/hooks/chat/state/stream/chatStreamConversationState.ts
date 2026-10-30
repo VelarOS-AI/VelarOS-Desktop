@@ -38,6 +38,7 @@ import {
 } from '@shared/conversation/ConversationRunChanges'
 import {
   ConversationScriptNotice,
+  ConversationScriptPreviewLimits,
   type ConversationScriptProjection,
   ConversationScriptSourceMaxChars,
 } from '@shared/conversation/ConversationScript'
@@ -526,7 +527,8 @@ function isConversationScriptProjection(value: unknown): value is ReplayedScript
     !isBoolean(value.sourceTruncated) ||
     !(
       isUndefined(value.processOutput) ||
-      (isString(value.processOutput) && value.processOutput.length <= 6000)
+      (isString(value.processOutput) &&
+        value.processOutput.length <= ConversationScriptPreviewLimits.output)
     ) ||
     !(isUndefined(value.processOutputTruncated) || isBoolean(value.processOutputTruncated)) ||
     !(isNull(value.error) || isString(value.error)) ||
@@ -541,9 +543,9 @@ function isConversationScriptProjection(value: unknown): value is ReplayedScript
       CallStatuses.includes(String(call.status)) &&
       CallEffects.includes(String(call.effect)) &&
       isString(call.input) &&
-      call.input.length <= 2000 &&
+      call.input.length <= ConversationScriptPreviewLimits.input &&
       isString(call.output) &&
-      call.output.length <= 6000 &&
+      call.output.length <= ConversationScriptPreviewLimits.output &&
       isBoolean(call.inputTruncated) &&
       isBoolean(call.outputTruncated)
   )

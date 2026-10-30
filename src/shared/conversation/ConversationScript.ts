@@ -37,3 +37,6 @@ export interface ConversationScriptProjection {
 
 /** 源码展示上限：足够看清一次脚本，又不让单条 notice 过大。 */
 export const ConversationScriptSourceMaxChars = 20_000
+
+/** 卡片只承载有界摘要；完整调用与进程结果保留在追踪记录中。 */
+export const ConversationScriptPreviewLimits = { input: 2_000, output: 6_000 } as const
