@@ -14,7 +14,7 @@
     {
       "id": "A01",
       "change": "Hook 选择模型与思考力度同步到输入框",
-      "verification": "Hook admission 15 tests passed"
+      "verification": "Hook admission 15 tests passed; cancelled second attempt displayed GPT-6 Astra / high correctly"
     },
     {
       "id": "A02",
@@ -39,7 +39,7 @@
     {
       "id": "A06",
       "change": "子 Agent 选项卡增加机器人图标",
-      "verification": "Type and render source checks; full rerun pending"
+      "verification": "Type and render source checks passed; full game rerun cancelled by user"
     },
     {
       "id": "A07",
@@ -105,12 +105,24 @@
   "modelOnlyObservation": "One rejected wait control contained a code comment where the contract requires an empty string. Contract already explicit; no workaround added.",
   "checks": {
     "ui": "0.2.61 published, full check passed",
-    "platform": "92c08f95 pushed; Linux CI pending; Windows full Node suite cannot execute read-only confinement cases, not marked passed",
-    "desktop": "bun run format and full bun run check passed; targeted regressions passed; published Platform consumption pending"
+    "platform": "a0157abc: full Linux CI 41075461328 passed; v0.6.83 release 41078075867 succeeded; published archives, lock integrity and installed package paths verified",
+    "desktop": "bun run format and full bun run check passed again with the published Platform snapshot; targeted regressions passed; production build, bundle budgets and isolated renderer launch preflight passed"
   },
   "remaining": [
-    "Consume published Platform snapshot after full CI passes",
-    "Repeat complete real game task with same model and record; compare cache/context and playable outcome",
-    "Desktop release after remaining verification"
-  ]
+    "Desktop release after published dependency verification",
+    "After release, compare independent VelarOS and Codex runs of the same Alien Base task as newly requested"
+  ],
+  "rerun": {
+    "status": "cancelled-by-user",
+    "goalStatusAfterRestart": "removed",
+    "session": "eval-alien-base-20261030-r2",
+    "running": false,
+    "queuedInputs": 0,
+    "backgroundJobs": 0,
+    "recordingStopped": true,
+    "collectorsStopped": true,
+    "partialRecording": "recordings/eval-alien-base-r2-20261030-223216.mkv",
+    "cacheComparison": "not-measured",
+    "realContextCompaction": "not-observed"
+  }
 }

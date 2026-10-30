@@ -3,6 +3,38 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.16",
+      "releasedAt": "2026-10-30",
+      "title": {
+        "zh": "项目编辑器与开发任务稳定性",
+        "en": "Project editing and reliable development tasks"
+      },
+      "added": {
+        "zh": [
+          "项目文件支持直接编辑、保存与快捷键；外部更改自动刷新，未保存草稿遇到冲突时保留。",
+          "持久命令台支持任务完成后继续运行开发服务；非 Git 项目也能查看本轮代码变更。"
+        ],
+        "en": [
+          "Edit and save project files directly, with keyboard shortcuts, automatic external refresh and conflict-safe drafts.",
+          "Keep development services running after task completion and review run changes in projects without Git."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "改善 Markdown 与代码配色、长文件滚动、文件树刷新和标签栏滚轮；子 Agent 标签增加机器人标识。",
+          "修复网址尾部星号、执行结果摘要缺失和模型选择显示不同步；完成后的脚本格式化展示，等待与停止卡片标题更清晰。",
+          "外部浏览器不再多开空白页，实际内容区正确适配请求尺寸。",
+          "截图回合保留可复用的文本前缀；停止后台任务时完整释放关联资源。"
+        ],
+        "en": [
+          "Improve Markdown and code colors, large-file scrolling, file tree refresh and tab-wheel navigation; identify child-agent tabs with a robot icon.",
+          "Fix trailing URL asterisks, missing execution summaries and stale model selection; format completed scripts and clarify wait/stop cards.",
+          "Avoid extra browser blank tabs and resize native browser content to the requested viewport.",
+          "Retain reusable text prefixes across visual turns and finish resource cleanup when background tasks stop."
+        ]
+      }
+    },
+    {
       "version": "0.2.15",
       "releasedAt": "2026-10-30",
       "title": {
