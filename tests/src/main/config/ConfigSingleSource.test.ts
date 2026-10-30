@@ -87,7 +87,10 @@ void describe('浏览器配置单源', () => {
   void test('缺省落浏览器包导出的出厂值', () => {
     const normalized = normalize({})
 
-    assert.deepEqual(normalized.browser, { searchEngine: DefaultBrowserSearchEngine })
+    assert.deepEqual(normalized.browser, {
+      searchEngine: DefaultBrowserSearchEngine,
+      previewWindowEnabled: true,
+    })
   })
 
   void test('合法值原样保留（不被归一化打回默认）；旧配置里的浏览器承载模式丢掉', () => {
@@ -96,7 +99,7 @@ void describe('浏览器配置单源', () => {
       browser: { searchEngine: 'bing', automationMode: 'external' } as never,
     })
 
-    assert.deepEqual(normalized.browser, { searchEngine: 'bing' })
+    assert.deepEqual(normalized.browser, { searchEngine: 'bing', previewWindowEnabled: true })
   })
 
   void test('认不出的值回落默认，不拒绝整份配置', () => {
@@ -105,7 +108,10 @@ void describe('浏览器配置单源', () => {
       browser: { searchEngine: 'duckduckgo' } as never,
     })
 
-    assert.deepEqual(normalized.browser, { searchEngine: DefaultBrowserSearchEngine })
+    assert.deepEqual(normalized.browser, {
+      searchEngine: DefaultBrowserSearchEngine,
+      previewWindowEnabled: true,
+    })
   })
 })
 

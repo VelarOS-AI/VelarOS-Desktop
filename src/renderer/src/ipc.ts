@@ -74,8 +74,6 @@ export const rendererIpc = {
     onUpdateStateChanged: (listener) => onIpc(IpcChannel.App_UpdateStateChanged, listener),
     focusCommandConsoleWindow: () => invokeIpc(IpcChannel.App_FocusCommandConsoleWindow),
     closeBrowserPreviewWindow: () => invokeIpc(IpcChannel.App_CloseBrowserPreviewWindow),
-    setBrowserPreviewAspectRatio: (aspectRatio) =>
-      invokeIpc(IpcChannel.App_SetBrowserPreviewAspectRatio, aspectRatio),
     activateBrowserPreviewWindow: () => sendIpc(IpcChannel.App_ActivateBrowserPreviewWindow),
     moveBrowserPreviewWindow: (position) =>
       sendIpc(IpcChannel.App_MoveBrowserPreviewWindow, position),

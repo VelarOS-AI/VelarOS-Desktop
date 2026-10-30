@@ -16,6 +16,7 @@ import type { ConfigStoreApi } from '../state/ConfigStore'
 
 interface ConfigServiceOptions {
   isProviderScriptAvailable?: (provider: ChatProviderId) => boolean
+  onBrowserConfigChanged?: (config: DesktopBrowserConfig) => void
 }
 
 /**
@@ -68,12 +69,13 @@ class ConfigService implements ConfigServiceApi {
   constructor(
     private readonly configStore: ConfigStoreApi,
     public readonly modelProviders: ModelProviderCollectionApi,
-    options: ConfigServiceOptions = {}
+    private readonly options: ConfigServiceOptions = {}
   ) {
     this.isProviderScriptAvailable =
       options.isProviderScriptAvailable ??
       ((provider) => this.modelProviders.listPresets().some((preset) => preset.id === provider))
     this.refreshProviderScriptAvailability()
+    this.options.onBrowserConfigChanged?.(this.browserConfig)
   }
 
   get chatConfig(): ChatConfig {
@@ -130,6 +132,7 @@ class ConfigService implements ConfigServiceApi {
 
   set browserConfig(config: DesktopBrowserConfig) {
     this.writeStore({ ...this.configStore.store, browser: config })
+    this.options.onBrowserConfigChanged?.(this.browserConfig)
   }
 
   public onSystemConfigChanged(

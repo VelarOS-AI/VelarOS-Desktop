@@ -71,7 +71,8 @@ class MainComposition {
     const configService = assembleConfiguration(
       this.modelRuntime.providerCollection,
       this.modelRuntime.providerScriptRegistry,
-      this.modelRuntime.localModelEnvironment.variables
+      this.modelRuntime.localModelEnvironment.variables,
+      (config) => this.desktopActions.setBrowserPreviewEnabled?.(config.previewWindowEnabled)
     )
 
     const selectModel = createExecutionChatConfigResolver(

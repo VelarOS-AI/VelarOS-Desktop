@@ -31,6 +31,17 @@ export interface ConversationRunFileChange {
   patchOmitted: boolean
 }
 
+/** 资源产物留在文件区；即使 Git 将 SVG、PDF 等识别为文本，也不混进代码审核卡。 */
+const RunChangeAssetExtension =
+  /\.(?:avif|bmp|gif|heic|heif|ico|icns|jpe?g|png|svgz?|tiff?|webp|psd|ai|eps|pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf|mp3|wav|ogg|flac|aac|m4a|mp4|webm|mov|mkv|avi|woff2?|ttf|otf|eot|zip|gz|tgz|bz2|xz|7z|rar|tar|exe|dll|so|dylib|bin|wasm|sqlite3?|db)$/iu
+
+/** 新记录在限额前筛选；历史记录显示和审核也沿用同一规则。 */
+export function isReviewableRunFileChange(
+  file: Pick<ConversationRunFileChange, 'path' | 'binary'>
+): boolean {
+  return !file.binary && !RunChangeAssetExtension.test(file.path)
+}
+
 /** 一次运行的本轮改动。 */
 export interface ConversationRunChanges {
   /** 项目根，与会话登记的写法一致；`files` 里的路径相对它。 */

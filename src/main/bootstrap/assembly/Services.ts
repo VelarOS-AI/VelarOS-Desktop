@@ -1,5 +1,7 @@
 import { join } from 'node:path'
 
+import type { DesktopBrowserConfig } from '@velaros/ipc'
+
 import type { ModelProviderCollectionApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
 
 import { createConfigNormalizer } from '../../application/services/ConfigNormalizer'
@@ -12,7 +14,8 @@ import { dataRootSchemaGuard, storagePathService } from './SharedResources'
 export function assembleConfiguration(
   providers: ModelProviderCollectionApi,
   scripts: Pick<ProviderScriptRegistryPort, 'supportsProvider'>,
-  variables: Readonly<Record<string, string | undefined>>
+  variables: Readonly<Record<string, string | undefined>>,
+  onBrowserConfigChanged?: (config: DesktopBrowserConfig) => void
 ) {
   const configStore = createConfigStore({
     filePath: join(storagePathService.getConfigDir(), 'settings.json'),
@@ -21,5 +24,6 @@ export function assembleConfiguration(
   })
   return createConfigService(configStore, providers, {
     isProviderScriptAvailable: (provider) => scripts.supportsProvider(provider),
+    onBrowserConfigChanged,
   })
 }

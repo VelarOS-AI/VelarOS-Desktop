@@ -90,6 +90,8 @@ interface ServiceBundle {
 
 /** 应用层交给 Hook 控制面的桌面动作。 */
 interface DesktopActions {
+  /** 浏览器浮窗偏好；关闭时收起已有窗口。 */
+  setBrowserPreviewEnabled?: WindowManager['setBrowserPreviewEnabled']
   /** hook 控制面 navigate_page：把主窗口导航到指定 hash 路由并聚焦。 */
   focusMainWindowAtPagePath?: (pagePath: string) => Promise<void>
   /** hook 的 preview：给一个浏览器会话开画中画观察窗。 */

@@ -91,6 +91,7 @@ class WindowManager extends IpcEndpoint {
   private mainWindow: Nullable<BrowserWindow> = null
   /** Browser 子 Agent 的观察窗由独立 owner 持有。 */
   private readonly browserPreview: BrowserPreviewWindows
+  private browserPreviewEnabled = true
   /** `window.open` 创建的命令台子窗，按发起它的 renderer webContents 归属。 */
   private readonly commandConsoleWindows = new CommandConsoleWindows()
   /** 应用图标按进程缓存，避免每次创建窗口都重复解码图片。 */
@@ -99,6 +100,7 @@ class WindowManager extends IpcEndpoint {
   constructor(private readonly options: WindowManagerOptions) {
     super()
     this.browserPreview = new BrowserPreviewWindows({
+      isEnabled: () => this.browserPreviewEnabled,
       createWindow: (windowOptions) => this.createManagedWindow(windowOptions),
       resolveOwnerWindow: (candidate) =>
         this.getAliveWindow(candidate) ?? this.getAliveWindow(this.mainWindow),
@@ -111,11 +113,18 @@ class WindowManager extends IpcEndpoint {
   }): ReturnType<BrowserPreviewWindows['showBrowserPreviewWindow']> =>
     this.browserPreview.showBrowserPreviewWindow(input)
 
+  /** 持久化设置生效后立即关闭浮窗；后续异步创建也受同一开关约束。 */
+  public readonly setBrowserPreviewEnabled = (enabled: boolean): void => {
+    this.browserPreviewEnabled = enabled
+    if (!enabled) this.browserPreview.closeAll()
+  }
+
   /** 浏览器工作区的会话在后台跑：给它开观察窗，不抢焦点；语言跟系统。 */
   public readonly showBackgroundBrowserPreview = async (
     sessionId: string,
     title: string
   ): Promise<void> => {
+    if (!this.browserPreviewEnabled) return
     await this.browserPreview.showBrowserPreviewWindow({
       target: {
         sessionId,
@@ -137,10 +146,6 @@ class WindowManager extends IpcEndpoint {
     this.handleRaw(
       IpcChannel.App_CloseBrowserPreviewWindow,
       this.browserPreview.handleCloseBrowserPreviewWindow
-    )
-    this.handleRaw(
-      IpcChannel.App_SetBrowserPreviewAspectRatio,
-      this.browserPreview.handleSetBrowserPreviewAspectRatio
     )
     this.handleEvent(
       IpcChannel.App_ActivateBrowserPreviewWindow,

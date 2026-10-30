@@ -11,12 +11,8 @@ import { currentPlatform } from '@velaros-ai/core/platform'
 import { optionalWhen } from '@velaros-ai/core/utils/optionalWhen'
 
 import {
-  BrowserPreviewWindowChromeHeight,
   BrowserPreviewWindowMinimumSize,
   computeBrowserPreviewWindowBounds,
-  computeBrowserPreviewWindowMinimumSize,
-  fitBrowserPreviewWindowToAspectRatio,
-  normalizeBrowserPreviewAspectRatio,
 } from '../../domain/rules/WindowPolicy'
 
 import { tagVelarWindow } from './WindowIdentity'
@@ -24,17 +20,17 @@ import { tagVelarWindow } from './WindowIdentity'
 interface BrowserPreviewWindowRecord {
   target: AppBrowserPreviewWindowRequest
   window: BrowserWindow
-  aspectRatio: Nullable<number>
 }
 
 interface PreviewManagedWindowOptions extends Electron.BrowserWindowConstructorOptions {
   rendererRoute: string
-  showWhenReady?: boolean
+  showWhenReady?: boolean | (() => boolean)
   onCreated(window: BrowserWindow): void
   onClosed(window: BrowserWindow): void
 }
 
 interface BrowserPreviewWindowsOptions {
+  isEnabled(): boolean
   createWindow(options: PreviewManagedWindowOptions): Promise<BrowserWindow>
   resolveOwnerWindow(candidate?: LooseOptional<BrowserWindow>): Nullable<BrowserWindow>
 }
@@ -145,14 +141,13 @@ export class BrowserPreviewWindows {
       skipTaskbar: true,
       roundedCorners: true,
       // 不抢焦点时等加载完由 presentBrowserPreviewWindow 用 showInactive 显示
-      showWhenReady: activate,
+      showWhenReady: () => activate && this.options.isEnabled(),
       rendererRoute: this.getBrowserPreviewWindowRoute(target),
       onCreated: (window) => {
         tagVelarWindow(window, 'browser-preview')
         const record: BrowserPreviewWindowRecord = {
           target,
           window,
-          aspectRatio: null,
         }
         this.records.set(key, record)
         if (currentPlatform.isMacOS()) {
@@ -191,6 +186,8 @@ export class BrowserPreviewWindows {
     resizable: boolean
     bounds: Electron.Rectangle
   }> => {
+    if (!this.options.isEnabled())
+      throw new AppError('FORBIDDEN', 'Browser preview windows are disabled in Settings.')
     const target = this.normalizeBrowserPreviewWindowTarget(input.target)
     if (!target) {
       throw new AppError('VALIDATION', 'Invalid browser picture-in-picture target.')
@@ -204,6 +201,10 @@ export class BrowserPreviewWindows {
         this.options.resolveOwnerWindow(input.ownerWindow),
         input.activate ?? true
       )
+      if (!this.options.isEnabled()) {
+        if (!window.isDestroyed()) window.close()
+        throw new AppError('CANCELLED', 'Browser preview windows were disabled while opening.')
+      }
       record = this.records.get(key)
       if (!record || record.window !== window) {
         throw new AppError('INVARIANT', 'Browser picture-in-picture window was not registered.')
@@ -251,37 +252,6 @@ export class BrowserPreviewWindows {
   public readonly handleCloseBrowserPreviewWindow = (event: Electron.IpcMainInvokeEvent): void => {
     const record = this.findBrowserPreviewWindowByWebContents(event.sender)
     if (record && !record.window.isDestroyed()) record.window.close()
-  }
-
-  /** 首帧返回真实 viewport 后锁定原生 resize 比例，chrome 高度不计入网页比例。 */
-  public readonly handleSetBrowserPreviewAspectRatio = (
-    event: Electron.IpcMainInvokeEvent,
-    requestedAspectRatio: number
-  ): void => {
-    const record = this.findBrowserPreviewWindowByWebContents(event.sender)
-    if (!record || !Number.isFinite(requestedAspectRatio)) return
-
-    const aspectRatio = normalizeBrowserPreviewAspectRatio(requestedAspectRatio)
-    if (record.aspectRatio && Math.abs(record.aspectRatio - aspectRatio) < 0.005) return
-    record.aspectRatio = aspectRatio
-
-    const currentBounds = record.window.getBounds()
-    const display = screen.getDisplayMatching(currentBounds)
-    const minimumSize = computeBrowserPreviewWindowMinimumSize({
-      workArea: display.workArea,
-      aspectRatio,
-    })
-    const nextBounds = fitBrowserPreviewWindowToAspectRatio({
-      bounds: currentBounds,
-      workArea: display.workArea,
-      aspectRatio,
-    })
-    record.window.setMinimumSize(minimumSize.width, minimumSize.height)
-    record.window.setAspectRatio(aspectRatio, {
-      width: 0,
-      height: BrowserPreviewWindowChromeHeight,
-    })
-    record.window.setBounds(nextBounds, currentPlatform.isMacOS())
   }
 
   /** 整窗手动拖拽开始时显式激活，确保多个画中画按最后点击顺序叠放。 */

@@ -9,6 +9,7 @@
 }
 
 .viewport {
+  container-type: size;
   position: relative;
   display: flex;
   width: 100%;
@@ -36,6 +37,11 @@
 .viewport:hover::after,
 .viewport:is(:focus-visible, :has(:focus-visible))::after {
   visibility: visible;
+}
+
+.previewPage {
+  position: relative;
+  flex: none;
 }
 
 .previewCanvas {

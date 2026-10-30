@@ -233,3 +233,27 @@ void test('completion policy defaults for existing settings and persists explici
     assert.equal(reopened.systemConfig.advancedRuntime.completionPolicy, completionPolicy)
   }
 })
+
+void test('browser preview preference persists and applies on startup and successful writes only', () => {
+  const { store, modelProviders } = createInjectedProviderStore()
+  const applied: boolean[] = []
+  const service = createConfigService(store, modelProviders, {
+    onBrowserConfigChanged: (config) => applied.push(config.previewWindowEnabled),
+  })
+  assert.deepEqual(applied, [true])
+  service.browserConfig = { ...service.browserConfig, previewWindowEnabled: false }
+  assert.deepEqual(applied, [true, false])
+  const reopened = createConfigService(store, modelProviders, {
+    onBrowserConfigChanged: (config) => applied.push(config.previewWindowEnabled),
+  })
+  assert.equal(reopened.browserConfig.previewWindowEnabled, false)
+  assert.deepEqual(applied, [true, false, false])
+  store.writeStore = () => {
+    throw new Error('disk write failed')
+  }
+  assert.throws(() => {
+    service.browserConfig = { ...service.browserConfig, previewWindowEnabled: true }
+  }, /disk write failed/u)
+  assert.equal(service.browserConfig.previewWindowEnabled, false)
+  assert.deepEqual(applied, [true, false, false])
+})

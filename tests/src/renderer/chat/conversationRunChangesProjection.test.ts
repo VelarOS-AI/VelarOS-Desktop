@@ -18,7 +18,7 @@ import {
   buildRunChangePreview,
 } from '@/utils/chat/messageFileChangeSummary.utils'
 
-const Labels = { binary: 'Binary file changed', patchOmitted: 'Too large' }
+const Labels = { patchOmitted: 'Too large' }
 
 const edited: ConversationRunFileChange = {
   path: 'src/edited.ts',
@@ -133,13 +133,13 @@ void test('the change card reads the run changes through the projected message i
   assert.equal(conversationMessageRunChanges(broken), null)
 })
 
-void test('the card lists every file with its counts; binary and oversized files explain themselves', () => {
+void test('the card lists reviewable text files only and keeps oversized text counts', () => {
   const model = buildMessageFileChangeSummaryModel(changes, Labels)
-  assert.equal(model.fileCount, 5, 'files that were not listed still count')
+  assert.equal(model.fileCount, 4, 'hidden binary files do not count')
   assert.equal(model.omittedFiles, 2)
   assert.equal(model.totalAdded, 5001)
   assert.equal(model.totalRemoved, 11)
-  const [editedEntry, binaryEntry, oversizedEntry] = model.entries
+  const [editedEntry, oversizedEntry] = model.entries
   assert.equal(editedEntry?.path, 'src/edited.ts')
   assert.equal(editedEntry?.rootPath, undefined, 'the project stage opens it under its own root')
   assert.deepEqual(
@@ -151,10 +151,45 @@ void test('the card lists every file with its counts; binary and oversized files
       ['context', 'const c = 3'],
     ]
   )
-  assert.equal(binaryEntry?.diffSummaries[0]?.rows[0]?.text, Labels.binary)
   assert.equal(oversizedEntry?.diffSummaries[0]?.rows[0]?.text, Labels.patchOmitted)
   assert.equal(oversizedEntry?.added, 5000)
   assert.deepEqual(buildMessageFileChangeSummaryModel(null, Labels).entries, [])
+})
+
+void test('historical image and document changes are excluded even when Git marked them as text', () => {
+  const assets = [
+    'shot.PNG',
+    'diagram.svg',
+    'report.pdf',
+    'slides.pptx',
+    'data.xlsx',
+    'clip.mp4',
+  ].map((path) => ({ ...edited, path }))
+  const onlyAssets = { ...changes, files: assets, omittedFiles: 0 }
+  const hidden = buildMessageFileChangeSummaryModel(onlyAssets, Labels)
+  assert.deepEqual(hidden.entries, [])
+  assert.equal(hidden.fileCount, 0)
+  assert.equal(hidden.totalAdded, 0)
+  for (const asset of assets) assert.equal(buildRunChangePreview(asset, null), null)
+  const mixed = buildMessageFileChangeSummaryModel(
+    {
+      ...onlyAssets,
+      files: [
+        assets[0]!,
+        edited,
+        assets[1]!,
+        { ...edited, path: 'README.md' },
+        { ...edited, path: 'Dockerfile' },
+      ],
+    },
+    Labels
+  )
+  assert.deepEqual(
+    mixed.entries.map((entry) => entry.path),
+    ['src/edited.ts', 'README.md', 'Dockerfile']
+  )
+  assert.equal(mixed.fileCount, 3)
+  assert.equal(mixed.totalAdded, 3)
 })
 
 void test('review rebuilds both sides: new and deleted files from the patch, edits from the file as it is now', () => {

@@ -87,6 +87,7 @@ const PersistedMemoryConfigSchema = z
 const PersistedBrowserConfigSchema = z
   .object({
     searchEngine: z.enum(BrowserSearchEngineIds).optional(),
+    previewWindowEnabled: z.boolean().optional(),
   })
   .partial()
 

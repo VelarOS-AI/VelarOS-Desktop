@@ -6,9 +6,10 @@ import {
 } from '@velaros-ai/ui/conversation'
 import type { SystemFileChangePreviewResult } from '@velaros-ai/ui/conversation/contracts'
 
-import type {
-  ConversationRunChanges,
-  ConversationRunFileChange,
+import {
+  type ConversationRunChanges,
+  type ConversationRunFileChange,
+  isReviewableRunFileChange,
 } from '@shared/conversation/ConversationRunChanges'
 
 /** 回答末尾的改动卡：清单里一个文件一行；合计按列出的文件算，文件数带上没列出的。 */
@@ -20,9 +21,8 @@ export interface MessageFileChangeSummaryModel {
   totalRemoved: number
 }
 
-/** 二进制文件、补丁超出上限没带时那一行说明，宿主按界面语言给。 */
+/** 补丁超出上限没带时那一行说明，宿主按界面语言给。 */
 interface RunFileDiffLabels {
-  binary: string
   patchOmitted: string
 }
 
@@ -55,13 +55,15 @@ export function buildMessageFileChangeSummaryModel(
   changes: Nullable<ConversationRunChanges>,
   labels: RunFileDiffLabels
 ): MessageFileChangeSummaryModel {
-  const entries = (changes?.files ?? []).map((file): FileChangeSummaryListEntry => ({
-    key: file.path,
-    path: file.path,
-    added: file.additions,
-    removed: file.deletions,
-    diffSummaries: [buildRunFileDiffSummary(file, labels)],
-  }))
+  const entries = (changes?.files ?? [])
+    .filter(isReviewableRunFileChange)
+    .map((file): FileChangeSummaryListEntry => ({
+      key: file.path,
+      path: file.path,
+      added: file.additions,
+      removed: file.deletions,
+      diffSummaries: [buildRunFileDiffSummary(file, labels)],
+    }))
   const omittedFiles = changes?.omittedFiles ?? 0
   return {
     entries,
@@ -81,7 +83,7 @@ export function buildRunChangePreview(
   file: ConversationRunFileChange,
   current: Nullable<string>
 ): Nullable<SystemFileChangePreviewResult> {
-  if (file.binary || !file.patch) return null
+  if (!isReviewableRunFileChange(file) || !file.patch) return null
   const patch = parseUnifiedPatch(file.patch)
   if (!patch) return null
   switch (file.status) {
@@ -112,8 +114,7 @@ function buildRunFileDiffSummary(
   return buildFileDiffSummaryFromUnifiedPatch(file.patch, {
     additions: file.additions,
     deletions: file.deletions,
-    binary: file.binary,
-    binaryLabel: labels.binary,
+    binary: false,
   })
 }
 

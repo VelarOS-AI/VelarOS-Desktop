@@ -3,7 +3,10 @@ import { useCallback, useMemo, useState } from 'react'
 import { Log } from '@velaros-ai/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 
-import type { ConversationRunChanges } from '@shared/conversation/ConversationRunChanges'
+import {
+  type ConversationRunChanges,
+  isReviewableRunFileChange,
+} from '@shared/conversation/ConversationRunChanges'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
@@ -43,15 +46,13 @@ export function useMessageFileChangeSummaryViewModel({
   onReviewEntries,
 }: UseMessageFileChangeSummaryViewModelOptions): UseMessageFileChangeSummaryViewModelReturn {
   const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
-  const binaryLabel = t('chat.fileChangeSummaryBinary')
   const patchOmittedLabel = t('chat.fileChangeSummaryPatchOmitted')
   const model = useMemo(
     () =>
       buildMessageFileChangeSummaryModel(changes, {
-        binary: binaryLabel,
         patchOmitted: patchOmittedLabel,
       }),
-    [binaryLabel, changes, patchOmittedLabel]
+    [changes, patchOmittedLabel]
   )
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set())
   const [isReviewing, setIsReviewing] = useState(false)
@@ -70,8 +71,9 @@ export function useMessageFileChangeSummaryViewModel({
     setIsReviewing(true)
     try {
       const entries = [...model.entries]
-      for (let start = 0; start < changes.files.length; start += ReviewReadConcurrency) {
-        const batch = changes.files.slice(start, start + ReviewReadConcurrency)
+      const files = changes.files.filter(isReviewableRunFileChange)
+      for (let start = 0; start < files.length; start += ReviewReadConcurrency) {
+        const batch = files.slice(start, start + ReviewReadConcurrency)
         await Promise.all(
           batch.map(async (file, offset) => {
             const current =

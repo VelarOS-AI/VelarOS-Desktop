@@ -214,7 +214,6 @@ export type IpcRequestContracts = {
   [IpcChannel.App_ReloadWindowIgnoringCache]: IpcRequestContract<void, void>
   [IpcChannel.App_FocusCommandConsoleWindow]: IpcRequestContract<void, boolean>
   [IpcChannel.App_CloseBrowserPreviewWindow]: IpcRequestContract<void, void>
-  [IpcChannel.App_SetBrowserPreviewAspectRatio]: IpcRequestContract<number, void>
   [IpcChannel.App_ActivateBrowserPreviewWindow]: IpcRequestContract<void, void>
   [IpcChannel.App_MoveBrowserPreviewWindow]: IpcRequestContract<
     AppBrowserPreviewWindowMoveRequest,

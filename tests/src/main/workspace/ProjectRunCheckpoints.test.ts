@@ -132,6 +132,8 @@ void describe('project run checkpoints', () => {
     await rm(join(root, 'removed.md'))
     await writeFile(join(root, 'src', 'added.ts'), 'export const added = true\n')
     await writeFile(join(root, 'logo.bin'), Buffer.from([0, 1, 2, 3, 0, 255]))
+    await writeFile(join(root, 'diagram.svg'), '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n')
+    await writeFile(join(root, 'report.pdf'), '%PDF-1.4 text body\n')
     await mkdir(join(root, 'ignored'))
     await writeFile(join(root, 'ignored', 'cache.txt'), 'not tracked\n')
 
@@ -146,7 +148,6 @@ void describe('project run checkpoints', () => {
         file.binary,
       ]),
       [
-        ['logo.bin', 'added', 0, 0, true],
         ['removed.md', 'deleted', 0, 1, false],
         ['src/added.ts', 'added', 1, 0, false],
         ['src/edited.ts', 'modified', 1, 1, false],
@@ -156,9 +157,10 @@ void describe('project run checkpoints', () => {
     assert.match(edited.patch, /^-const b = 2$/mu)
     assert.match(edited.patch, /^\+const b = 20$/mu)
     assert.equal(edited.patchOmitted, false)
-    const binary = diff.files.find((file) => file.path === 'logo.bin')!
-    assert.equal(binary.patch, '')
-    assert.equal(binary.patchOmitted, false)
+    assert.ok(
+      !diff.files.some((file) => ['logo.bin', 'diagram.svg', 'report.pdf'].includes(file.path))
+    )
+    assert.equal(await readFile(join(root, 'report.pdf'), 'utf8'), '%PDF-1.4 text body\n')
 
     // 用户的 HEAD、暂存区与分支一概没动。
     assert.equal(await git(root, 'rev-parse', 'HEAD'), headBefore)
@@ -170,6 +172,29 @@ void describe('project run checkpoints', () => {
       (await git(root, 'for-each-ref', '--format=%(refname)', 'refs/velaros')).trim(),
       ''
     )
+  })
+
+  void test('asset outputs do not consume the review listing limit or hide later code changes', async () => {
+    const root = await repository('asset-heavy')
+    const engine = checkpoints()
+    const checkpoint = await engine.capture(SessionId, root)
+    assert.ok(checkpoint)
+    await mkdir(join(root, 'assets'))
+    for (let index = 0; index <= ConversationRunChangesLimits.files; index += 1)
+      await writeFile(join(root, 'assets', `${index}.svg`), '<svg/>\n')
+    await writeFile(join(root, 'src', 'edited.ts'), 'export const updated = true\n')
+    const diff = await engine.diff(checkpoint)
+    assert.deepEqual(
+      diff.files.map((file) => file.path),
+      ['src/edited.ts']
+    )
+    assert.equal(diff.omittedFiles, 0)
+    assert.match(diff.files[0]!.patch, /export const updated = true/u)
+    assert.equal(
+      (await readdir(join(root, 'assets'))).length,
+      ConversationRunChangesLimits.files + 1
+    )
+    await engine.release(checkpoint)
   })
 
   void test('a project inside a larger repository only sees its own files, relative to itself', async () => {

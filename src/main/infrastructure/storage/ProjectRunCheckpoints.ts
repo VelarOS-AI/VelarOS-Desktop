@@ -9,6 +9,7 @@ import { createKeyedSerialQueue } from '@velaros-ai/core/utils/KeyedSerialQueue'
 import {
   ConversationRunChangesLimits,
   type ConversationRunFileChange,
+  isReviewableRunFileChange,
 } from '../../../shared/conversation/ConversationRunChanges'
 import {
   attachRunChangePatches,
@@ -124,7 +125,9 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
     ])
     if (raw.truncated || numstat.truncated)
       throw new AppError('LIMIT', 'Too many changed files to list.')
-    const files = parseRunChangeListing(raw.stdout, numstat.stdout)
+    const files = parseRunChangeListing(raw.stdout, numstat.stdout).filter(
+      isReviewableRunFileChange
+    )
     const listed = files.slice(0, ConversationRunChangesLimits.files)
     const patches = await this.readPatches(root, range, listed, signal)
     return {

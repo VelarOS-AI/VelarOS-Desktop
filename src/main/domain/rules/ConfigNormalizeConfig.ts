@@ -72,6 +72,7 @@ export function normalizeBrowserConfig(input: PersistedBrowserConfigInput): Desk
   return {
     searchEngine:
       BrowserSearchEngineIds.find((id) => id === searchEngine) ?? DefaultBrowserConfig.searchEngine,
+    previewWindowEnabled: input?.previewWindowEnabled ?? DefaultBrowserConfig.previewWindowEnabled,
   }
 }
 

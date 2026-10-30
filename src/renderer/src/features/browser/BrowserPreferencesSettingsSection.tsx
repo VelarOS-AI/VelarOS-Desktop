@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { ReactElement } from 'react'
 
 import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 
@@ -24,6 +25,18 @@ export function BrowserPreferencesSettingsSection(): ReactElement {
   return (
     <SettingsSection title={t('settings.browserPreferencesTitle')}>
       <SettingsCard>
+        <SettingsRow
+          title={t('settings.browserPreviewWindowLabel')}
+          description={t('settings.browserPreviewWindowHint')}
+        >
+          <Switch
+            aria-label={t('settings.browserPreviewWindowLabel')}
+            checked={config.previewWindowEnabled}
+            onCheckedChange={(enabled) => {
+              void setConfig({ previewWindowEnabled: enabled })
+            }}
+          />
+        </SettingsRow>
         <SettingsRow
           title={t('settings.browserSearchEngineLabel')}
           description={t('settings.browserSearchEngineHint')}

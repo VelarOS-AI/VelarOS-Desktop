@@ -7,7 +7,6 @@ export enum IpcChannel {
   App_ReloadWindowIgnoringCache = 'app:reload-window-ignoring-cache',
   App_FocusCommandConsoleWindow = 'app:focus-command-console-window',
   App_CloseBrowserPreviewWindow = 'app:close-browser-preview-window',
-  App_SetBrowserPreviewAspectRatio = 'app:set-browser-preview-aspect-ratio',
   App_ActivateBrowserPreviewWindow = 'app:activate-browser-preview-window',
   App_MoveBrowserPreviewWindow = 'app:move-browser-preview-window',
   App_UpdateStateChanged = 'app:update-state-changed',

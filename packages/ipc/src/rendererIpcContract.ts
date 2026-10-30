@@ -159,7 +159,6 @@ interface RendererIpcMethodTable {
   onUpdateStateChanged: (listener: (state: DesktopUpdateState) => void) => () => void
   focusCommandConsoleWindow: () => Promise<boolean>
   closeBrowserPreviewWindow: () => Promise<void>
-  setBrowserPreviewAspectRatio: (aspectRatio: number) => Promise<void>
   activateBrowserPreviewWindow: () => void
   moveBrowserPreviewWindow: (position: AppBrowserPreviewWindowMoveRequest) => void
 
@@ -406,7 +405,6 @@ export interface RendererIpcApi {
     | 'onUpdateStateChanged'
     | 'focusCommandConsoleWindow'
     | 'closeBrowserPreviewWindow'
-    | 'setBrowserPreviewAspectRatio'
     | 'activateBrowserPreviewWindow'
     | 'moveBrowserPreviewWindow'
   > & {

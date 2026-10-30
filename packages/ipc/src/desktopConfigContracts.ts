@@ -42,6 +42,7 @@ export type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contract
 /** 浏览器设置。用内置还是外部浏览器不是设置：浏览器工作区用内置的，别的工作区用外部的。 */
 export interface DesktopBrowserConfig {
   searchEngine: BrowserSearchEngineId
+  previewWindowEnabled: boolean
 }
 export type PermissionConfirmationMode = 'standard-open' | 'never-ask'
 export type SystemNotificationPermissionStatus = 'granted' | 'denied' | 'unknown'

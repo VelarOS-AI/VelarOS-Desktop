@@ -72,7 +72,6 @@ function BrowserPreviewWindowPage(): ReactElement {
   const [searchParams] = useSearchParams()
   const timers = useTimerScope('BrowserPreviewWindowPage')
   const canvasRef = useRef<Nullable<HTMLCanvasElement>>(null)
-  const lastAspectRatioRef = useRef<Nullable<number>>(null)
   const dragStateRef = useRef<Nullable<BrowserPreviewWindowDragState>>(null)
   const pendingWindowPositionRef = useRef<Nullable<{ x: number; y: number }>>(null)
   const dragFrameRef = useRef<Nullable<ReturnType<typeof timers.nextFrame>>>(null)
@@ -232,17 +231,6 @@ function BrowserPreviewWindowPage(): ReactElement {
         // 每帧变一次，把观察窗按帧率重渲染（前身是布尔值，天然幂等，改成对象后不复用就退化）。
         setStreamStatus((current) => (current.kind === 'waiting' ? current : { kind: 'waiting' }))
 
-        const aspectRatio = width / height
-        if (
-          Number.isFinite(aspectRatio) &&
-          (!lastAspectRatioRef.current ||
-            Math.abs(lastAspectRatioRef.current - aspectRatio) >= 0.005)
-        ) {
-          lastAspectRatioRef.current = aspectRatio
-          void rendererIpc.app.setBrowserPreviewAspectRatio(aspectRatio).catch((error) => {
-            log.debug('浏览器画中画比例同步失败', { error: String(error) })
-          })
-        }
         finish()
       }
       image.onerror = finish
@@ -405,37 +393,45 @@ function BrowserPreviewWindowPage(): ReactElement {
         onPointerUp={stopWindowDrag}
         onPointerCancel={stopWindowDrag}
       >
-        <canvas ref={canvasRef} className={styles.previewCanvas} data-visible={!!frame} />
-        {pointer && (
-          <span
-            className={styles.agentPointer}
-            data-action={pointer.action}
-            data-phase={pointer.phase}
-            data-idle={pointerIdle}
-            style={{
-              left: `${pointer.xRatio * 100}%`,
-              top: `${pointer.yRatio * 100}%`,
-              width: `${BrowserFallbackVirtualPointer.width}px`,
-              height: `${BrowserFallbackVirtualPointer.height}px`,
-            }}
-            aria-hidden="true"
-          >
-            <svg
-              className={styles.agentPointerGlyph}
-              viewBox={BrowserFallbackVirtualPointer.viewBox}
-              focusable="false"
-              style={{ filter: BrowserFallbackVirtualPointer.filter }}
+        <div
+          className={styles.previewPage}
+          style={{
+            width: `min(100cqw, ${100 * (frame ? frame.width / frame.height : 16 / 9)}cqh)`,
+            height: `min(100cqh, ${100 * (frame ? frame.height / frame.width : 9 / 16)}cqw)`,
+          }}
+        >
+          <canvas ref={canvasRef} className={styles.previewCanvas} data-visible={!!frame} />
+          {pointer && (
+            <span
+              className={styles.agentPointer}
+              data-action={pointer.action}
+              data-phase={pointer.phase}
+              data-idle={pointerIdle}
+              style={{
+                left: `${pointer.xRatio * 100}%`,
+                top: `${pointer.yRatio * 100}%`,
+                width: `${BrowserFallbackVirtualPointer.width}px`,
+                height: `${BrowserFallbackVirtualPointer.height}px`,
+              }}
+              aria-hidden="true"
             >
-              <path
-                d={BrowserFallbackVirtualPointer.path}
-                fill={BrowserFallbackVirtualPointer.fill}
-                stroke={BrowserFallbackVirtualPointer.stroke}
-                strokeWidth={BrowserFallbackVirtualPointer.strokeWidth}
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-        )}
+              <svg
+                className={styles.agentPointerGlyph}
+                viewBox={BrowserFallbackVirtualPointer.viewBox}
+                focusable="false"
+                style={{ filter: BrowserFallbackVirtualPointer.filter }}
+              >
+                <path
+                  d={BrowserFallbackVirtualPointer.path}
+                  fill={BrowserFallbackVirtualPointer.fill}
+                  stroke={BrowserFallbackVirtualPointer.stroke}
+                  strokeWidth={BrowserFallbackVirtualPointer.strokeWidth}
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          )}
+        </div>
         {!frame && (
           <div
             className={styles.waiting}
