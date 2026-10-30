@@ -10,6 +10,7 @@ import {
   useScrollToBottom,
 } from '@velaros-ai/ui/conversation'
 
+import { useWorkerThreadDetail } from '@/features/agentSurface/hooks/useWorkerThreadDetail'
 import type { ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import type { MessageKey } from '@/i18n/messages/index'
 
@@ -23,6 +24,7 @@ interface WorkerThreadThreadBodyProps {
   sessionId: string
   thread: ChatWorkerThread
   shouldScrollThreadBody: boolean
+  variant: 'default' | 'side'
   activeProjectRoot?: LooseOptional<string>
   projectRoots?: ProjectRootEntry[]
   onOpenBrowserLink?: (url: string) => void | Promise<void>
@@ -35,6 +37,7 @@ export function WorkerThreadThreadBody({
   sessionId,
   thread,
   shouldScrollThreadBody,
+  variant,
   activeProjectRoot,
   projectRoots,
   onOpenBrowserLink,
@@ -42,27 +45,31 @@ export function WorkerThreadThreadBody({
   onReviewFileChanges,
   t,
 }: WorkerThreadThreadBodyProps): ReactElement {
+  const detail = useWorkerThreadDetail(sessionId, thread)
   const conversation = useMemo(
     () => ({
-      ...workerThreadConversation(sessionId, thread, t),
+      ...workerThreadConversation(sessionId, detail.thread, t),
       activeProjectRoot,
       projectRoots,
     }),
-    [sessionId, thread, t, activeProjectRoot, projectRoots]
+    [sessionId, detail.thread, t, activeProjectRoot, projectRoots]
   )
   const { scrollRef, followLocked, setFollowLocked } = useScrollToBottom<HTMLDivElement>(
-    thread.updatedAt,
+    detail.thread.updatedAt,
     conversation.sessionId
   )
   return (
     <div
+      aria-busy={detail.loading}
       className={cx(
         'workerThreadNestedChat',
         shouldScrollThreadBody && 'workerThreadNestedChatScrollable'
       )}
     >
+      {detail.failed && <p role="alert">{t('chat.workerThreadDetailLoadFailed')}</p>}
       <ConversationActionPortProvider value={emptyConversationActionPort}>
         <ChatConversationPane
+          variant={variant}
           conversation={conversation}
           composer={null}
           scrollRef={scrollRef}

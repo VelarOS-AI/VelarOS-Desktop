@@ -223,6 +223,7 @@ export function WorkerThreadPanel({
                   sessionId={sessionId}
                   thread={thread}
                   shouldScrollThreadBody={false}
+                  variant="side"
                   t={t}
                 />
               )}
