@@ -97,6 +97,23 @@ void describe('debug panel turns', () => {
     assert.equal(mergeDebugTracePage(previous, page([turn(50)], 'branch'), 20).turns.length, 1)
   })
 
+  void test('an earlier asynchronous execution stays in the refresh window until it settles', () => {
+    const snapshot = page([
+      turn(10),
+      turn(20, { executions: [execution('running')] }),
+      turn(30),
+      turn(40),
+    ])
+    assert.equal(debugTraceRefreshCursor(snapshot), 10)
+    const settled = mergeDebugTracePage(
+      snapshot,
+      page([turn(20, { executions: [execution('succeeded')] }), turn(30), turn(40)]),
+      10
+    )
+    assert.equal(settled.turns[1]?.executions[0]?.status, 'succeeded')
+    assert.equal(debugTraceRefreshCursor(settled), 30)
+  })
+
   void test('the panel retains every turn after incremental refresh', () => {
     const previous = page(Array.from({ length: 200 }, (_, index) => turn((index + 1) * 10)))
     // 重读最后一个回合并追加一个，保留全部 201 个回合

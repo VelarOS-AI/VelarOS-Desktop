@@ -4,9 +4,9 @@ import { isNumber, isString } from '@velaros-ai/core'
 
 import { clampDebugPanelWidth, DEBUG_PANEL_DEFAULT_WIDTH_PX } from './debugPanelWidth'
 
-export type DebugModuleId = 'turns' | 'ipc' | 'console'
+export type DebugModuleId = 'evaluation' | 'turns' | 'ipc' | 'console'
 
-const DEBUG_MODULE_IDS: DebugModuleId[] = ['turns', 'ipc', 'console']
+const DEBUG_MODULE_IDS: DebugModuleId[] = ['evaluation', 'turns', 'ipc', 'console']
 
 function isDebugModuleId(value: unknown): value is DebugModuleId {
   return isString(value) && DEBUG_MODULE_IDS.includes(value as DebugModuleId)

@@ -205,9 +205,9 @@ void test('each turn becomes one summary row: usage with cache reads, decision, 
   const [execution] = row!.executions
   assert.equal(execution!.status, 'failed')
   assert.equal(execution!.failure?.code, 'OUTPUT_SCHEMA')
-  // 源码随回合完整返回
-  assert.equal(execution!.sourceTruncated, false)
-  assert.equal(execution!.source.length, 5_000)
+  // 摘要只带有界源码预览，完整正文由单回合详情读取。
+  assert.equal(execution!.sourceTruncated, true)
+  assert.equal(execution!.source.length, 2_000)
   assert.deepEqual(
     execution!.calls.map((call) => `${call.module}.${call.operation}:${call.status}`),
     ['velaros:code.query:failed']
@@ -272,7 +272,7 @@ void test('a branch is read with its own session id, and an incremental read sta
   assert.equal(queries[0]!.after, 20)
 })
 
-void test('raw content is returned with each turn, including text beyond old detail limits', async () => {
+void test('summary excludes large bodies while a requested turn preserves complete raw content', async () => {
   const base = turn(1)
   const system = `${'系统指令\n'.repeat(2000)}SYSTEM_END`
   const messages = JSON.stringify([{ role: 'user', content: `${'x'.repeat(450_000)}MESSAGE_END` }])
@@ -283,11 +283,31 @@ void test('raw content is returned with each turn, including text beyond old det
       response: record(12, 'assistant', response),
     }),
   ])
-  const detail = (await readDebugTrace(read, 'root')).turns[0]!.detail
+  const summary = await readDebugTrace(read, 'root')
+  assert.equal(summary.fullContent, false)
+  assert.equal(summary.turns[0]!.detail.messages, '')
+  assert.equal(summary.turns[0]!.detail.messagesTruncated, true)
+  assert(JSON.stringify(summary).length < 10_000)
+  const full = await readDebugTrace(read, 'root', { detailSequence: 10 })
+  assert.equal(full.fullContent, true)
+  const detail = full.turns[0]!.detail
   assert.equal(detail.system, system)
   assert.equal(detail.messages, messages)
   assert.equal(detail.response, response)
   assert.equal(detail.responseTruncated, false)
   assert.match(detail.decision, /\n {2}"status": "accepted",\n/)
   assert.equal(queries[0]!.fullContent, true)
+})
+
+void test('detail lookup reads only the specified request and never substitutes another turn', async () => {
+  const { read, queries } = pages([turn(1), turn(2), turn(3)])
+  assert.deepEqual(
+    (await readDebugTrace(read, 'root', { detailSequence: 20 })).turns.map(
+      (entry) => entry.sequence
+    ),
+    [20]
+  )
+  assert.equal(queries.length, 1)
+  assert.equal(queries[0]!.after, 19)
+  assert.deepEqual((await readDebugTrace(read, 'root', { detailSequence: 21 })).turns, [])
 })

@@ -74,6 +74,9 @@ export function useDebugTurnTrace({ open, sessionId, branch, revision }: DebugTu
     setLoading(false)
     coveredRevision.current = latestRevision.current
     if (open) void load(false)
+    return () => {
+      ++generation.current
+    }
   }, [open, load])
 
   useEffect(() => {

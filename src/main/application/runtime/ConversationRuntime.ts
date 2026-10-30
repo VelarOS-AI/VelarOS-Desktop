@@ -174,7 +174,7 @@ export interface ConversationRuntimeApi {
   /** 调试面板：这个会话（或它的一条支线）after 之后的模型回合摘要。 */
   debugTrace(
     sessionId: string,
-    input?: { branch?: string; after?: number }
+    input?: { branch?: string; after?: number; detailSequence?: number }
   ): Promise<ChatDebugTracePage>
   /** 停止会话并删除其 Platform 数据。 */
   deleteSession(sessionId: string): Promise<void>
@@ -333,7 +333,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   }
 
   /** 调试面板读这个会话（或它的一条支线）的模型回合：运行中读活动运行时，空闲时临时打开控制会话。 */
-  public debugTrace(sessionId: string, input: { branch?: string; after?: number } = {}) {
+  public debugTrace(
+    sessionId: string,
+    input: { branch?: string; after?: number; detailSequence?: number } = {}
+  ) {
     return this.withSessionHandle(
       sessionId,
       (handle) => readDebugTrace((query) => handle.trace(query), sessionId, input),

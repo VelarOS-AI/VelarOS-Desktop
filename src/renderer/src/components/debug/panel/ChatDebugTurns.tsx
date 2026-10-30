@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react'
 import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 import type { ReactElement } from 'react'
@@ -8,6 +8,7 @@ import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 
+import { useDebugTurnDetail } from '@/hooks/debug/useDebugTurnDetail'
 import { useI18n } from '@/i18n/core/I18nContext'
 import {
   debugTraceTotals,
@@ -25,6 +26,7 @@ import styles from '@/styles/components/debug/panel/ChatDebugPanel.module.css'
 const RootBranch = '__root__'
 
 export interface ChatDebugTurnTrace {
+  rootSessionId: string
   page: Nullable<ChatDebugTracePage>
   loading: boolean
   error: Nullable<string>
@@ -77,10 +79,15 @@ function TurnBadges({ turn }: { turn: ChatDebugTurn }): ReactElement {
 const TurnItem = memo(function TurnItem({
   turn,
   onOpenBranch,
+  rootSessionId,
+  branch,
 }: {
   turn: ChatDebugTurn
   onOpenBranch: (sessionId: string) => void
+  rootSessionId: string
+  branch: Nullable<string>
 }): ReactElement {
+  const [open, setOpen] = useState(false)
   const { t, locale } = useI18n()
   const tone = debugTurnTone(turn)
   const tokens = (value: number): string => formatExactNumber(locale, value)
@@ -111,12 +118,44 @@ const TurnItem = memo(function TurnItem({
           <TurnBadges turn={turn} />
         </div>
       </header>
-      <div className={styles.turnBody}>
-        <ChatDebugTurnBody turn={turn} onOpenBranch={onOpenBranch} />
-      </div>
+      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+        <summary className={styles.turnDescription}>{t('debug.turns.loadDetails')}</summary>
+        {open && (
+          <LoadedTurnBody
+            rootSessionId={rootSessionId}
+            branch={branch}
+            sequence={turn.sequence}
+            onOpenBranch={onOpenBranch}
+          />
+        )}
+      </details>
     </article>
   )
 })
+
+function LoadedTurnBody({
+  rootSessionId,
+  branch,
+  sequence,
+  onOpenBranch,
+}: {
+  rootSessionId: string
+  branch: Nullable<string>
+  sequence: number
+  onOpenBranch: (sessionId: string) => void
+}): ReactElement {
+  const { t } = useI18n()
+  const { turn, error } = useDebugTurnDetail(rootSessionId, branch, sequence)
+  return (
+    <div className={styles.turnBody}>
+      {turn ? (
+        <ChatDebugTurnBody turn={turn} onOpenBranch={onOpenBranch} />
+      ) : (
+        <Paragraph spacing="none">{error ?? t('common.loading')}</Paragraph>
+      )}
+    </div>
+  )
+}
 
 /** 完整显示会话或支线的每次模型请求，最新回合在最上面。 */
 export function ChatDebugTurns({ trace }: ChatDebugTurnsProps): ReactElement {
@@ -182,7 +221,15 @@ export function ChatDebugTurns({ trace }: ChatDebugTurnsProps): ReactElement {
           {loading ? '…' : t('debug.turns.empty')}
         </Paragraph>
       ) : (
-        turns.map((turn) => <TurnItem key={turn.turnId} turn={turn} onOpenBranch={setBranch} />)
+        turns.map((turn) => (
+          <TurnItem
+            key={turn.turnId}
+            turn={turn}
+            rootSessionId={trace.rootSessionId}
+            branch={branch}
+            onOpenBranch={setBranch}
+          />
+        ))
       )}
       {!!page?.omitted && (
         <Paragraph spacing="none" className={styles.empty}>

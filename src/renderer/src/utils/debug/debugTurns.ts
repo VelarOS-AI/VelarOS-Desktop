@@ -10,7 +10,16 @@ import type { ChatTraceTone } from '@/utils/chat/chatTrace.utils'
  */
 export function debugTraceRefreshCursor(page: Nullable<ChatDebugTracePage>): Nullable<number> {
   const turns = page?.turns ?? []
-  return turns.length < 2 ? null : turns[turns.length - 2]!.sequence
+  const unsettled = turns.findIndex(
+    (turn) =>
+      isNull(turn.response) ||
+      turn.executions.some(
+        (execution) => execution.status === 'queued' || execution.status === 'running'
+      ) ||
+      turn.agents.some((agent) => agent.status === 'running' || agent.status === 'awaiting_input')
+  )
+  const index = unsettled >= 0 ? Math.min(unsettled, turns.length - 1) : turns.length - 1
+  return index < 1 ? null : turns[index - 1]!.sequence
 }
 
 /** 把读回来的一页接到面板上：after 为 null 是整页替换；给了就把 after 之后的旧回合换成新读的。 */

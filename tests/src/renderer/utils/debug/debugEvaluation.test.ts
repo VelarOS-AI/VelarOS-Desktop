@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
+
+import { buildDebugEvaluation } from '../../../../../src/renderer/src/utils/debug/debugEvaluation'
+
+function turn(sequence: number, overrides: Partial<ChatDebugTurn> = {}): ChatDebugTurn {
+  return {
+    turnId: `turn-${sequence}`,
+    runId: 'run',
+    turn: sequence,
+    repair: 0,
+    sequence,
+    model: 'provider/model',
+    admission: { inputTokens: null, precision: null, outputTokens: null },
+    usage: { inputTokens: 100, outputTokens: 10, cacheReadTokens: 50, cacheWriteTokens: 0 },
+    timing: {
+      modelMs: sequence * 100,
+      firstTextMs: sequence * 50,
+      observationMs: null,
+      contextMs: null,
+    },
+    response: 'accepted',
+    finish: 'stop',
+    error: null,
+    message: '',
+    done: false,
+    executions: [],
+    observe: null,
+    agents: [],
+    verifications: [],
+    states: [],
+    gaps: [],
+    detail: {
+      fingerprint: null,
+      system: '',
+      systemTruncated: true,
+      messages: '',
+      messagesTruncated: true,
+      mediaOmitted: false,
+      response: '',
+      responseTruncated: true,
+      decision: '',
+      decisionTruncated: true,
+    },
+    ...overrides,
+  }
+}
+function page(turns: ChatDebugTurn[]): ChatDebugTracePage {
+  return { sessionId: 'root', branches: [], omitted: 0, turns }
+}
+function execution(
+  executionId: string,
+  status: ChatDebugTurn['executions'][number]['status']
+): ChatDebugTurn['executions'][number] {
+  return {
+    executionId,
+    kind: 'execute',
+    status,
+    failure: null,
+    durationMs: null,
+    source: 'same program',
+    sourceTruncated: false,
+    calls: [],
+  }
+}
+
+void test('replayed requests and late execution receipts do not inflate totals or leave pending work', () => {
+  const first = turn(1, { executions: [execution('job', 'running')] })
+  const report = buildDebugEvaluation(
+    page([
+      first,
+      first,
+      turn(2, { executions: [execution('job', 'succeeded')] }),
+      turn(3, { runId: 'another-run' }),
+    ]),
+    'run'
+  )
+  assert.equal(report.metrics.requests, 2)
+  assert.equal(report.metrics.inputTokens, 200)
+  assert.equal(report.metrics.executions, 1)
+  assert.equal(report.metrics.pendingExecutions, 0)
+  assert.equal(report.metrics.repeatedPrograms, 0)
+  assert.equal(report.metrics.executionSuccessRate, 1)
+})
+
+void test('missing usage, cancelled execution and unverified completion never become successful evidence', () => {
+  const report = buildDebugEvaluation(
+    page([
+      turn(1, {
+        usage: null,
+        done: true,
+        executions: [execution('job', 'cancelled')],
+        verifications: [{ completed: true, verified: false, reason: null, recovery: null }],
+      }),
+    ]),
+    'run'
+  )
+  assert.equal(report.coverage.usageComplete, false)
+  assert.equal(report.coverage.cost, 'unknown')
+  assert.equal(report.metrics.usageReported, 0)
+  assert.equal(report.metrics.executionSuccessRate, null)
+  assert.equal(report.metrics.verificationPassed, 0)
+  assert.equal(report.metrics.cancelledExecutions, 1)
+})
+
+void test('percentiles and review signals retain their request and execution identities', () => {
+  const report = buildDebugEvaluation(
+    page([
+      turn(1, {
+        response: 'rejected',
+        error: 'contract mismatch',
+        repair: 1,
+        executions: [execution('first', 'failed')],
+      }),
+      turn(2, { executions: [execution('retry', 'succeeded')], gaps: ['missing receipt'] }),
+      turn(10),
+    ]),
+    'run'
+  )
+  assert.equal(report.metrics.modelP50Ms, 200)
+  assert.equal(report.metrics.modelP95Ms, 1000)
+  assert.equal(report.metrics.firstTextP95Ms, 500)
+  assert.equal(report.metrics.executionSuccessRate, 0.5)
+  assert.equal(report.metrics.repeatedPrograms, 1)
+  assert(
+    report.findings.some(
+      (entry) => entry.kind === 'repeat' && entry.reference === 'retry' && entry.message === 'first'
+    )
+  )
+  assert(report.findings.some((entry) => entry.kind === 'response' && entry.sequence === 1))
+})

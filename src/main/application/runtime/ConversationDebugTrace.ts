@@ -24,6 +24,7 @@ import type { ActTracePage, ActTraceQuery, ActTraceRecord, ActTurnTrace } from '
 
 /** 每页读取一个完整回合，按游标读完会话。 */
 const DebugTracePageQuery = { limit: 1, fullContent: true } as const
+const DebugSummaryChars = 2_000
 
 type JsonObject = Record<string, unknown>
 
@@ -150,7 +151,7 @@ function verificationOf(event: JsonObject): ChatDebugVerification {
 }
 
 /** 把 Platform 的完整回合追踪投影成调试面板的数据。 */
-function debugTurn(trace: ActTurnTrace): ChatDebugTurn {
+function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
   const decision = recordJson(trace.decision)
   const decoded = isPlainObject(decision?.decoded) ? decision.decoded : null
   const finish = isPlainObject(decision?.finish) ? decision.finish : null
@@ -188,7 +189,25 @@ function debugTurn(trace: ActTurnTrace): ChatDebugTurn {
     error: nullableText(failure?.message),
     message: text(decoded?.message),
     done: isTrue(decoded?.done),
-    executions: executionsOf(trace),
+    executions: executionsOf(trace).map((execution) =>
+      fullContent
+        ? execution
+        : {
+            ...execution,
+            source: execution.source.slice(0, DebugSummaryChars),
+            sourceTruncated:
+              execution.sourceTruncated || execution.source.length > DebugSummaryChars,
+            calls: execution.calls.map((call) => ({
+              ...call,
+              input: call.input.slice(0, DebugSummaryChars),
+              output: call.output.slice(0, DebugSummaryChars),
+              truncated:
+                call.truncated ||
+                call.input.length > DebugSummaryChars ||
+                call.output.length > DebugSummaryChars,
+            })),
+          }
+    ),
     observe: registration
       ? { status: registration.status, failure: toNullable(registration.failure?.message) }
       : null,
@@ -198,7 +217,20 @@ function debugTurn(trace: ActTurnTrace): ChatDebugTurn {
       .filter((event) => event.type === 'state' && isString(event.status))
       .map((event) => event.status as string),
     gaps: [...trace.gaps],
-    detail: debugTurnDetail(trace),
+    detail: fullContent
+      ? debugTurnDetail(trace)
+      : {
+          fingerprint: toNullable(summary?.fingerprint),
+          system: '',
+          systemTruncated: true,
+          messages: '',
+          messagesTruncated: true,
+          mediaOmitted: Boolean(summary?.mediaOmitted),
+          response: '',
+          responseTruncated: true,
+          decision: '',
+          decisionTruncated: true,
+        },
   }
 }
 
@@ -209,16 +241,21 @@ function debugTurn(trace: ActTurnTrace): ChatDebugTurn {
 export async function readDebugTrace(
   trace: (query: ActTraceQuery) => Promise<ActTracePage>,
   sessionId: string,
-  input: { branch?: string; after?: number } = {}
+  input: { branch?: string; after?: number; detailSequence?: number } = {}
 ): Promise<ChatDebugTracePage> {
   const turns: ChatDebugTurn[] = []
   let branches: ActTracePage['branches'] = []
-  let after = input.after
+  const fullContent = isNumber(input.detailSequence)
+  let after = fullContent ? input.detailSequence! - 1 : input.after
   for (;;) {
     const page = await trace({ sessionId: input.branch, after, ...DebugTracePageQuery })
-    turns.push(...page.turns.map(debugTurn))
+    turns.push(
+      ...page.turns
+        .filter((turn) => !fullContent || turn.request.sequence === input.detailSequence)
+        .map((turn) => debugTurn(turn, fullContent))
+    )
     branches = page.branches
-    if (isNull(page.nextAfter)) break
+    if (fullContent || isNull(page.nextAfter)) break
     after = page.nextAfter
   }
   return {
@@ -230,6 +267,7 @@ export async function readDebugTrace(
     })),
     turns,
     omitted: 0,
+    fullContent,
   }
 }
 

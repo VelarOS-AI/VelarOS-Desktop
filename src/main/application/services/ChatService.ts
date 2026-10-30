@@ -257,6 +257,7 @@ class ChatService {
     return this.conversationRuntime.debugTrace(payload.sessionId, {
       branch: payload.branch,
       after: payload.after,
+      detailSequence: payload.detailSequence,
     })
   }
 

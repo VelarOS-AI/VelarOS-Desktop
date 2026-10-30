@@ -13,6 +13,7 @@ import { type RuntimeInspectionConsoleEntry } from '@/utils/debug/runtimeInspect
 
 import { ChatDebugTurns, type ChatDebugTurnTrace } from './ChatDebugTurns'
 import { DebugConsoleRow } from './DebugConsoleRow'
+import { DebugEvaluationPanel } from './DebugEvaluationPanel'
 import { DebugIpcRow } from './DebugIpcRow'
 import { DebugPanelTabBar, type DebugPanelTabDefinition } from './DebugPanelTabBar'
 
@@ -20,6 +21,7 @@ import styles from '@/styles/components/debug/panel/DebugPanelShell.module.css'
 
 /** 分区按这张表的顺序排在标签栏上。 */
 const DebugModuleLabels: Record<DebugModuleId, MessageKey> = {
+  evaluation: 'debug.sections.evaluation',
   turns: 'debug.sections.turns',
   ipc: 'debug.sections.ipc',
   console: 'debug.sections.console',
@@ -59,6 +61,8 @@ function DebugModulePanel({
   const { t, locale } = useI18n()
 
   switch (moduleId) {
+    case 'evaluation':
+      return <DebugEvaluationPanel trace={turnTrace} />
     case 'turns':
       return <ChatDebugTurns trace={turnTrace} />
     case 'ipc':
@@ -107,6 +111,7 @@ export function DebugModuleSections({
   const { t } = useI18n()
 
   const badgeCounts: Record<DebugModuleId, number> = {
+    evaluation: new Set(turnTrace.page?.turns.map((turn) => turn.runId)).size,
     turns: turnTrace.page?.turns.length ?? 0,
     ipc: collected.ipcEvents.length,
     console: collected.consoleEntries.length,

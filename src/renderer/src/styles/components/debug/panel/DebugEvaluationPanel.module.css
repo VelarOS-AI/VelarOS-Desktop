@@ -1,0 +1,41 @@
+@reference "@/styles/index.css";
+.panel {
+  @apply flex min-w-0 flex-col gap-3 p-2 text-xs;
+}
+.note {
+  @apply break-words text-xs leading-5 text-muted-foreground;
+}
+.warning {
+  @apply break-words text-xs text-destructive;
+}
+.metrics {
+  @apply w-full border-collapse text-xs;
+}
+.metrics th {
+  @apply text-left font-medium;
+}
+.metrics th,
+.metrics td {
+  @apply border-b border-border px-2 py-2;
+}
+.metrics td {
+  @apply text-right tabular-nums;
+}
+.form {
+  @apply flex min-w-0 flex-col gap-3 border-t border-border pt-3;
+}
+.form h3 {
+  @apply text-sm font-semibold;
+}
+.form label {
+  @apply flex min-w-0 flex-col gap-1 text-xs;
+}
+.actions {
+  @apply flex flex-wrap items-center gap-2;
+}
+.finding {
+  @apply break-words rounded-md border border-border p-2 leading-5;
+}
+.finding code {
+  @apply break-all text-muted-foreground;
+}

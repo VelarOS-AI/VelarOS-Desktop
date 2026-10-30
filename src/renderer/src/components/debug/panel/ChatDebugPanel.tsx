@@ -54,7 +54,7 @@ export const ChatDebugPanel = memo(
     useEffect(() => setBranch(null), [sessionId])
     const revision = `${runtime.status}|${runtime.completedTurns}|${runtime.activeTurn ?? ''}|${trace.length}|${isStreaming}`
     const turnTraceData = useDebugTurnTrace({ open, sessionId, branch, revision })
-    const turnTrace = { ...turnTraceData, branch, setBranch }
+    const turnTrace = { ...turnTraceData, rootSessionId: sessionId, branch, setBranch }
     const ipcEvents = useDebugIpcTrace(open, sessionId)
     const consoleEntries = useDebugConsoleEntries(open)
 

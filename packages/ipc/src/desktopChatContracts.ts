@@ -128,6 +128,8 @@ export interface ChatDebugTraceRequest {
   sessionId: string
   branch?: string
   after?: number
+  /** 按请求序号读取单回合完整正文；省略时只返回有界摘要。 */
+  detailSequence?: number
 }
 
 /** 回合里的一次能力调用：状态与外部效果，完整入参与返回（或错误）。 */
@@ -225,6 +227,8 @@ export interface ChatDebugTurn {
 
 /** 一个会话的模型回合（按先后）与根会话的支线。 */
 export interface ChatDebugTracePage {
+  /** 完整正文仅在显式读取单回合时返回。 */
+  fullContent?: boolean
   /** 这次读的会话：根会话或它的一条支线。 */
   sessionId: string
   /** 根会话当前任务的支线：子任务、搜索与整理各自的会话。 */
