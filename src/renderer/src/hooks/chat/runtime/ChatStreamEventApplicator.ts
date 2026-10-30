@@ -108,7 +108,7 @@ export class ChatStreamEventApplicator {
       this.context.markSessionStreaming(sessionId, false)
       this.context.clearPendingStreamState(sessionId)
     }
-    // 等回答时停下的流在运行接着跑时重新开：回答不经卡片（hooks、别的入口）也一样
+    // 等回答期间也可接收补充说明；是否清除等待状态由明确的回答回执决定。
     if (shouldResume) this.context.markSessionStreaming(sessionId, true)
   }
 

@@ -80,7 +80,7 @@ const awaitingInput: ChatStreamEvent = { type: 'state', payload: awaitingInputSt
 /** 主进程把 Platform 的 answer 事件投成 phase：回答不论从哪交，流里都先到这一条。 */
 const answered: ChatStreamEvent = {
   type: 'state',
-  payload: { kind: 'phase', teamPhase: 'executing' },
+  payload: { kind: 'phase', teamPhase: 'executing', interactionResolved: true },
 }
 
 const Confirmation = '要删掉 build 目录吗？'
@@ -313,7 +313,7 @@ void test('an approval given outside the card resumes the live stream the same w
   assert.equal(live.streaming(), false)
 })
 
-void test('only a running state resumes a session that waits for an answer', () => {
+void test('only a confirmed answer clears a session waiting for input', () => {
   const session = createSession({ id: 'waiting' })
   const waiting = applyStreamStateToSession(
     { ...session, isStreaming: true, runtime: { ...session.runtime, status: 'running' } },
@@ -325,7 +325,11 @@ void test('only a running state resumes a session that waits for an answer', () 
   assert.equal(lateTurnEnd.shouldResumeStreaming, undefined, '等回答前那一回合迟到的收尾不算回答')
   assert.equal(lateTurnEnd.session.runtime.status, 'awaiting-input')
 
-  const resumed = applyStreamStateToSession(waiting, { kind: 'phase', teamPhase: 'executing' })
+  const resumed = applyStreamStateToSession(waiting, {
+    kind: 'phase',
+    teamPhase: 'executing',
+    interactionResolved: true,
+  })
   assert.equal(resumed.shouldResumeStreaming, true)
   assert.equal(resumed.session.runtime.status, 'running')
   assert.equal(resumed.session.isStreaming, true)
@@ -336,4 +340,24 @@ void test('only a running state resumes a session that waits for an answer', () 
     teamPhase: 'researching',
   })
   assert.equal(running.shouldResumeStreaming, undefined, '已经在跑的会话不再重新开流')
+})
+
+void test('model commentary during a pending form remains visible without answering it', () => {
+  const live = liveSession('pending-form-commentary')
+  live.receive(script('running'), approval('pending'), awaitingConfirmation)
+  for (const payload of [
+    { kind: 'turn-start', turn: 2 },
+    { kind: 'phase', teamPhase: 'synthesizing' },
+    { kind: 'reconnecting', attempt: 1 },
+  ] as const) {
+    live.receive({ type: 'state', payload })
+    assert.equal(live.session().runtime.status, 'awaiting-confirmation')
+    assert.equal(live.session().runtime.awaitingConfirmationId, 'confirm-1')
+  }
+  live.receive(answerText)
+  assert.ok(blocks(live.session()).some((block) => block.type === 'text' && block.text === Answer))
+  assert.equal(live.session().runtime.status, 'awaiting-confirmation')
+  live.receive(answered, approval('answered'))
+  assert.equal(live.session().runtime.status, 'running')
+  assert.equal(live.session().runtime.awaitingConfirmationId, null)
 })

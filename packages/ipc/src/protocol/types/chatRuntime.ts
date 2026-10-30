@@ -5,6 +5,8 @@ import type { TeamExecutionPhase } from './team'
 export interface StreamPhasePayload {
   kind: 'phase'
   teamPhase: TeamExecutionPhase
+  /** 仅已接受的真实交互回答置位；模型继续输出不代表用户已经回答。 */
+  interactionResolved?: true
   /** 任务预算等待独立于网络重试；普通 phase 到达即清除。 */
   modelWait?: { retryAt: number; message: string }
 }

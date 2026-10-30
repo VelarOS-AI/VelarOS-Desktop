@@ -64,6 +64,7 @@ const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.
     z.object({
       kind: z.literal('phase'),
       teamPhase: z.string(),
+      interactionResolved: z.literal(true).optional(),
       modelWait: z
         .object({ retryAt: z.number().finite().nonnegative(), message: z.string() })
         .optional(),

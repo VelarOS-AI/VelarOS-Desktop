@@ -1017,7 +1017,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
         break
       case 'answer':
-        sink.handleExecutionState({ kind: 'phase', teamPhase: 'executing' })
+        sink.handleExecutionState({
+          kind: 'phase',
+          teamPhase: 'executing',
+          interactionResolved: true,
+        })
         break
       case 'throttled':
         sink.handleExecutionState({

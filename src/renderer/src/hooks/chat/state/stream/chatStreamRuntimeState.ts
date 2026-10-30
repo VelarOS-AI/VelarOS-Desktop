@@ -21,7 +21,7 @@ import {
 } from './chatStreamProgressState'
 import { type ChatStreamSessionUpdateResult } from './chatStreamRuntime.shared'
 
-/** 说运行正在跑的状态：主进程把 Platform 的 answer 投成 phase，之后才有回合开始与重连。 */
+/** 这些帧允许继续收正文，但只有带真实回答回执的 phase 可以清除等待交互。 */
 const RunningStateKinds: ReadonlySet<StreamStatePayload['kind']> = new Set([
   'phase',
   'turn-start',
@@ -88,16 +88,27 @@ export function applyStreamStateToSession(
   session: ChatSession,
   payload: StreamStatePayload
 ): ChatStreamSessionUpdateResult {
-  // 停在等回答的会话收到运行在跑的状态：回答已经交上了，不管是卡片、输入框、hooks 还是别的入口交的。
-  // 按卡上回答的同一个转换切回运行，再由应用器重新开流；只改运行态、流还停着，后面的卡片、脚本卡和
-  // 正文都会被当成已停会话的迟到输入丢掉。
-  const resumed =
-    isAwaitingInteractionRunStatus(session.runtime.status) && RunningStateKinds.has(payload.kind)
+  // 异步提问期间模型仍可解释问题；阶段变化只能恢复收流，不能替用户回答。
+  const awaiting = isAwaitingInteractionRunStatus(session.runtime.status)
+  const resumed = awaiting && payload.kind === 'phase' && !!payload.interactionResolved
   const result = reduceStreamStateToSession(
     resumed ? applyInteractionAnswerToSession(session) : session,
     payload
   )
-  if (resumed) result.shouldResumeStreaming = true
+  if (awaiting && RunningStateKinds.has(payload.kind)) {
+    result.shouldResumeStreaming = true
+    if (!resumed) {
+      result.session = {
+        ...result.session,
+        isStreaming: true,
+        runtime: {
+          ...result.session.runtime,
+          status: session.runtime.status,
+          teamPhase: 'waiting-confirmation',
+        },
+      }
+    }
+  }
   if (payload.kind === 'done' || payload.kind === 'aborted' || payload.kind === 'error') {
     result.session = {
       ...result.session,
