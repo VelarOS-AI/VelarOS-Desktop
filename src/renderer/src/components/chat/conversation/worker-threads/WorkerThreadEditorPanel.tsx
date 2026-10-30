@@ -85,12 +85,13 @@ export function WorkerThreadEditorPanel({
     name: threadDisplayName,
     status: threadStatusLabel,
   })
+  const threadId = thread.threadId
+  const hasLiveMessages = !isEmpty(thread.messages)
 
   useEffect(() => {
-    if (!isEmpty(thread.messages) || threadDetailStatus) return
+    if (hasLiveMessages) return
 
     let cancelled = false
-    const threadId = thread.threadId
     setThreadDetailStatusById((current) => ({
       ...current,
       [threadId]: 'loading',
@@ -131,13 +132,18 @@ export function WorkerThreadEditorPanel({
     return () => {
       cancelled = true
     }
-  }, [sessionId, thread, threadDetailStatus])
+    // loading 是本 effect 的输出；它不能触发清理并丢弃自己仍在等待的详情。
+  }, [sessionId, threadId, hasLiveMessages])
 
   return (
     <section
       className={`${stageStyles.workerThreadStageBody} ${chatStyles.workerThreadDetailBody}`}
       aria-label={threadActivityLabel}
+      aria-busy={!hasLiveMessages && threadDetailStatus === 'loading'}
     >
+      {!hasLiveMessages && threadDetailStatus === 'failed' && (
+        <p role="alert">{t('chat.workerThreadDetailLoadFailed')}</p>
+      )}
       <WorkerThreadThreadBody
         sessionId={sessionId}
         thread={threadForDetail}

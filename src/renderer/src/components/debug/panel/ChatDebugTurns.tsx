@@ -11,6 +11,8 @@ import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Selec
 import { useDebugTurnDetail } from '@/hooks/debug/useDebugTurnDetail'
 import { useI18n } from '@/i18n/core/I18nContext'
 import {
+  type DebugTraceBranch,
+  debugTraceBranchOptions,
   debugTraceTotals,
   debugTurnTone,
   formatDebugDuration,
@@ -28,6 +30,7 @@ const RootBranch = '__root__'
 export interface ChatDebugTurnTrace {
   rootSessionId: string
   page: Nullable<ChatDebugTracePage>
+  branches: DebugTraceBranch[]
   loading: boolean
   error: Nullable<string>
   reload: () => void
@@ -166,19 +169,12 @@ export function ChatDebugTurns({ trace }: ChatDebugTurnsProps): ReactElement {
   const tokens = (value: number): string => formatExactNumber(locale, value)
 
   const branchOptions = useMemo((): SelectOption[] => {
-    const listed = page?.branches ?? []
     const options: SelectOption[] = [
       { value: RootBranch, label: t('debug.turns.branchRoot') },
-      ...listed.map((item) => ({
-        value: item.sessionId,
-        label: t(`debug.turns.branch.${item.kind}`, { id: item.sessionId }),
-      })),
+      ...debugTraceBranchOptions(trace.branches, branch, t),
     ]
-    // 从子任务那一行跳过去的支线可能不在当前任务的支线表里，照样列出来
-    if (branch && !listed.some((item) => item.sessionId === branch))
-      options.push({ value: branch, label: t('debug.turns.branch.agent', { id: branch }) })
     return options
-  }, [branch, page, t])
+  }, [branch, trace.branches, t])
 
   return (
     <section className={styles.turnsSection}>

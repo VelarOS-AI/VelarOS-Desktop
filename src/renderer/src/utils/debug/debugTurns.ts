@@ -2,7 +2,47 @@ import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
 import { isEmpty, isNull } from '@velaros-ai/core'
 
+import type { I18nContextValue } from '@/i18n/core/i18n.shared'
 import type { ChatTraceTone } from '@/utils/chat/chatTrace.utils'
+import { formatWorkerTaskTitle } from '@/utils/chat/workerThreadDisplay.utils'
+
+export type DebugTraceBranch = ChatDebugTracePage['branches'][number] & { title?: string }
+
+/** 支线目录跨页面保留：任务正文来自父回合，切到子会话后不能丢失名称。 */
+export function mergeDebugTraceBranches(
+  previous: readonly DebugTraceBranch[],
+  page: ChatDebugTracePage
+): DebugTraceBranch[] {
+  const branches = new Map(previous.map((branch) => [branch.sessionId, branch]))
+  for (const branch of page.branches)
+    branches.set(branch.sessionId, { ...branches.get(branch.sessionId), ...branch })
+  for (const agent of page.turns.flatMap((turn) => turn.agents)) {
+    const branch = branches.get(agent.sessionId)
+    const title = formatWorkerTaskTitle(agent.task)
+    if (branch && title) branches.set(agent.sessionId, { ...branch, title })
+  }
+  return [...branches.values()]
+}
+
+/** 选择器显示任务短标题；内部 ID 仅用于查找，不充当名称。 */
+export function debugTraceBranchOptions(
+  branches: readonly DebugTraceBranch[],
+  selected: Nullable<string>,
+  t: I18nContextValue['t']
+): Array<{ value: string; label: string }> {
+  const options = branches.map((branch, index) => ({
+    value: branch.sessionId,
+    label:
+      formatWorkerTaskTitle(branch.title ?? '') ||
+      t(`debug.turns.branch.${branch.kind}`, { number: index + 1 }),
+  }))
+  if (selected && !options.some((option) => option.value === selected))
+    options.push({
+      value: selected,
+      label: t('debug.turns.branch.agent', { number: options.length + 1 }),
+    })
+  return options
+}
 
 /**
  * 增量刷新从哪个请求序号之后读：最后一个回合要重读（它的执行、子任务可能还在推进），之后的是新回合；

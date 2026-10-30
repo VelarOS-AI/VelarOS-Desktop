@@ -1,17 +1,15 @@
-// 评测台以真实运行指标、人工验收、对照基线和可定位问题组成一条闭环。
+// 评测台展示真实运行指标和可定位的问题证据。
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import { isEmpty, isNumber, stringifyPretty } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
-import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
-import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 
-import { useDebugEvaluationReview } from '@/hooks/debug/useDebugEvaluationReview'
 import { useI18n } from '@/i18n/core/I18nContext'
 import type { MessageKey } from '@/i18n/messages/index'
 import { buildDebugEvaluation, type DebugEvaluationReport } from '@/utils/debug/debugEvaluation'
+import { debugTraceBranchOptions } from '@/utils/debug/debugTurns'
 import { downloadTextFile } from '@/utils/dom/download.utils'
 
 import type { ChatDebugTurnTrace } from './ChatDebugTurns'
@@ -44,20 +42,6 @@ const MetricLabels: Record<keyof DebugEvaluationReport['metrics'], MessageKey> =
   repeatedPrograms: 'debug.eval.repeatedPrograms',
 }
 
-const OutcomeLabels = {
-  pending: 'debug.eval.outcome_pending',
-  passed: 'debug.eval.outcome_passed',
-  failed: 'debug.eval.outcome_failed',
-  blocked: 'debug.eval.outcome_blocked',
-} satisfies Record<string, MessageKey>
-const CategoryLabels = {
-  unclassified: 'debug.eval.category_unclassified',
-  system: 'debug.eval.category_system',
-  decision: 'debug.eval.category_decision',
-  model: 'debug.eval.category_model',
-  environment: 'debug.eval.category_environment',
-  operator: 'debug.eval.category_operator',
-} satisfies Record<string, MessageKey>
 const FindingLabels = {
   response: 'debug.eval.finding_response',
   execution: 'debug.eval.finding_execution',
@@ -68,8 +52,6 @@ const FindingLabels = {
 
 function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElement {
   const { t, locale } = useI18n()
-  const { review, setReview, baseline, error, saved, save } = useDebugEvaluationReview(report)
-  const comparable = !!review.task.trim() && baseline?.task === review.task
   const format = (key: string, value: Nullable<number>): string => {
     if (!isNumber(value)) return '—'
     if (key.endsWith('Ms'))
@@ -83,17 +65,14 @@ function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElem
       stringifyPretty({
         ...report,
         exportedAt: new Date().toISOString(),
-        review,
-        baseline,
-        comparisonEligible: comparable,
       }),
       { mimeType: 'application/json;charset=utf-8' }
     )
   return (
     <>
       <p className={styles.note}>{t('debug.eval.scope')}</p>
-      <p className={styles.note}>
-        {report.models.join(' · ')} · {report.runId}
+      <p className={styles.note} title={report.runId}>
+        {report.models.join(' · ')}
       </p>
       {!report.coverage.usageComplete && (
         <p className={styles.warning}>{t('debug.eval.incompleteUsage')}</p>
@@ -103,21 +82,16 @@ function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElem
           <tr>
             <th>{t('debug.eval.metric')}</th>
             <th>{t('debug.eval.current')}</th>
-            <th>{t('debug.eval.delta')}</th>
           </tr>
         </thead>
         <tbody>
           {(Object.keys(MetricLabels) as Array<keyof DebugEvaluationReport['metrics']>).map(
             (key) => {
               const current = report.metrics[key]
-              const before = comparable ? baseline?.metrics[key] : null
               return (
                 <tr key={key}>
                   <th>{t(MetricLabels[key])}</th>
                   <td>{format(key, current)}</td>
-                  <td>
-                    {isNumber(before) && isNumber(current) ? format(key, current - before) : '—'}
-                  </td>
                 </tr>
               )
             }
@@ -125,123 +99,13 @@ function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElem
         </tbody>
       </table>
       <p className={styles.note}>{t('debug.eval.definitions')}</p>
-      {!!baseline && (
-        <p className={styles.note}>
-          {t('debug.eval.baselineInfo', {
-            task: baseline.task,
-            revision: baseline.revision,
-            date: baseline.savedAt,
-          })}
-        </p>
-      )}
-      <section className={styles.form}>
-        <h3>{t('debug.eval.review')}</h3>
-        <label>
-          {t('debug.eval.task')}
-          <Input
-            value={review.task}
-            maxLength={256}
-            onChange={(event) => setReview({ ...review, task: event.target.value })}
-          />
-        </label>
-        <label>
-          {t('debug.eval.revision')}
-          <Input
-            value={review.revision}
-            maxLength={256}
-            onChange={(event) => setReview({ ...review, revision: event.target.value })}
-          />
-        </label>
-        <label>
-          {t('debug.eval.criteria')}
-          <Textarea
-            value={review.criteria}
-            maxLength={8000}
-            onChange={(event) => setReview({ ...review, criteria: event.target.value })}
-          />
-        </label>
-        <label>
-          {t('debug.eval.evidence')}
-          <Textarea
-            value={review.evidence}
-            maxLength={8000}
-            onChange={(event) => setReview({ ...review, evidence: event.target.value })}
-          />
-        </label>
-        <label>
-          {t('debug.eval.outcome')}
-          <Select
-            value={review.outcome}
-            options={(['pending', 'passed', 'failed', 'blocked'] as const).map((value) => ({
-              value,
-              label: t(OutcomeLabels[value]),
-            }))}
-            onChange={(value) => setReview({ ...review, outcome: value as typeof review.outcome })}
-          />
-        </label>
-        <label>
-          {t('debug.eval.category')}
-          <Select
-            value={review.category}
-            options={(
-              ['unclassified', 'system', 'decision', 'model', 'environment', 'operator'] as const
-            ).map((value) => ({ value, label: t(CategoryLabels[value]) }))}
-            onChange={(value) =>
-              setReview({ ...review, category: value as typeof review.category })
-            }
-          />
-        </label>
-        <label>
-          {t('debug.eval.interventions')}
-          <Input
-            type="number"
-            min={0}
-            step={1}
-            value={review.interventions}
-            onChange={(event) =>
-              setReview({
-                ...review,
-                interventions: Math.max(0, Math.floor(+event.target.value || 0)),
-              })
-            }
-          />
-        </label>
-        <label>
-          {t('debug.eval.notes')}
-          <Textarea
-            value={review.notes}
-            maxLength={8000}
-            onChange={(event) => setReview({ ...review, notes: event.target.value })}
-          />
-        </label>
-        <div className={styles.actions}>
-          <Button size="sm" onClick={() => save()}>
-            {t('debug.eval.save')}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={
-              !review.task.trim() || !review.criteria.trim() || review.outcome === 'pending'
-            }
-            onClick={() => save(true)}
-          >
-            {t('debug.eval.saveBaseline')}
-          </Button>
-          <Button size="sm" variant="outline" onClick={download}>
-            {t('debug.eval.export')}
-          </Button>
-        </div>
-        {saved && <p role="status">{t('debug.eval.saved')}</p>}
-        {!!error && (
-          <p role="alert" className={styles.warning}>
-            {error}
-          </p>
-        )}
-      </section>
-      <section className={styles.form}>
+      <div className={styles.actions}>
+        <Button size="sm" variant="outline" onClick={download}>
+          {t('debug.eval.export')}
+        </Button>
+      </div>
+      <section className={styles.evidence}>
         <h3>{t('debug.eval.findings')}</h3>
-        <p className={styles.note}>{t('debug.eval.findingsHint')}</p>
         {report.findings.map((finding, index) => (
           <article className={styles.finding} key={index}>
             <strong>
@@ -276,17 +140,17 @@ export function DebugEvaluationPanel({ trace }: { trace: ChatDebugTurnTrace }): 
         value={trace.branch ?? '__root__'}
         options={[
           { value: '__root__', label: t('debug.turns.branchRoot') },
-          ...(trace.page?.branches ?? []).map((entry) => ({
-            value: entry.sessionId,
-            label: t(`debug.turns.branch.${entry.kind}`, { id: entry.sessionId }),
-          })),
+          ...debugTraceBranchOptions(trace.branches, trace.branch, t),
         ]}
         onChange={(value) => trace.setBranch(value === '__root__' ? null : value)}
       />
       <div className={styles.actions}>
         <Select
           value={runId}
-          options={runs.map((value) => ({ value, label: value }))}
+          options={runs.map((value, index) => ({
+            value,
+            label: t('debug.eval.run', { number: runs.length - index }),
+          }))}
           onChange={setSelected}
         />
         <Button size="sm" variant="outline" disabled={trace.loading} onClick={trace.reload}>

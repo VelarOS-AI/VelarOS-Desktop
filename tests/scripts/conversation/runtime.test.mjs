@@ -788,7 +788,8 @@ test(
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done')
     assert.equal(f.frames.length, 4)
-    assert.match(f.frames[1].instructions, /每段执行代码的第一行写一句注释/)
+    assert.match(f.frames[1].instructions, /执行代码首行用简体中文注释说明用途/)
+    assert.match(f.frames[1].instructions, /子任务说明首行写具体短标题/)
     assert.match(f.frames[1].instructions, /面向用户的回复使用简体中文/)
     assert.match(f.frames[1].instructions, /当前是项目工作区/)
     const [worker] = JSON.parse(await readFile(join(f.workspace, 'worker-profiles.json'), 'utf8'))

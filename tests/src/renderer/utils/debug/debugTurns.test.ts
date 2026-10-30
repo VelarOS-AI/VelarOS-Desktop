@@ -3,14 +3,64 @@ import { describe, test } from 'node:test'
 
 import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
+import { translateMessage } from '../../../../../src/renderer/src/i18n/core/i18n.shared'
 import {
+  debugTraceBranchOptions,
   debugTraceRefreshCursor,
   debugTraceTotals,
   debugTurnTone,
   formatDebugDuration,
   formatDebugModel,
+  mergeDebugTraceBranches,
   mergeDebugTracePage,
 } from '../../../../../src/renderer/src/utils/debug/debugTurns'
+
+void test('branch task titles survive branch selection and incremental pages without parent turns', () => {
+  const root = page([
+    turn(10, {
+      agents: [
+        {
+          id: 'worker',
+          sessionId: 'agent:opaque-hash',
+          profile: 'worker',
+          status: 'running',
+          task: '# 核验销售数据\n核对退货和订单口径。',
+          error: null,
+          answer: '',
+          durationMs: null,
+        },
+      ],
+    }),
+  ])
+  root.branches = [
+    { sessionId: 'agent:opaque-hash', kind: 'agent', status: 'active' },
+    { sessionId: 'context:opaque-hash', kind: 'context', status: 'closed' },
+  ]
+  const catalog = mergeDebugTraceBranches([], root)
+  const child = page([], 'agent:opaque-hash')
+  child.branches = [{ ...root.branches[0]!, status: 'closed' }]
+  const refreshed = mergeDebugTraceBranches(catalog, child)
+  const options = debugTraceBranchOptions(refreshed, 'unlisted-hash', (key, params) =>
+    translateMessage('zh-CN', key, params)
+  )
+  assert.equal(refreshed[0]!.status, 'closed')
+  assert.deepEqual(
+    options.map((option) => option.label),
+    ['核验销售数据', '上下文整理 2', '子任务 3']
+  )
+  assert.equal(options[0]!.value, 'agent:opaque-hash')
+  assert.deepEqual(mergeDebugTraceBranches([], page([])), [])
+})
+
+void test('long task titles are bounded without changing the branch identity', () => {
+  const options = debugTraceBranchOptions(
+    [{ sessionId: 'worker-id', kind: 'agent', status: 'active', title: '核验'.repeat(60) }],
+    null,
+    (key, params) => translateMessage('en-US', key, params)
+  )
+  assert.equal(options[0]!.label.length, 41)
+  assert.equal(options[0]!.value, 'worker-id')
+})
 
 function turn(sequence: number, overrides: Partial<ChatDebugTurn> = {}): ChatDebugTurn {
   return {

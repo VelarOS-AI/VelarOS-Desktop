@@ -6,7 +6,12 @@ import { AppError } from '@velaros-ai/core/error'
 
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { rendererIpc } from '@/ipc'
-import { debugTraceRefreshCursor, mergeDebugTracePage } from '@/utils/debug/debugTurns'
+import {
+  type DebugTraceBranch,
+  debugTraceRefreshCursor,
+  mergeDebugTraceBranches,
+  mergeDebugTracePage,
+} from '@/utils/debug/debugTurns'
 
 /** 运行推进时两次增量重读至少隔多久，毫秒：流事件一秒几十个，不能每个都读一遍追踪。 */
 const RefreshIntervalMs = 1_500
@@ -26,11 +31,16 @@ interface DebugTurnTraceInput {
  */
 export function useDebugTurnTrace({ open, sessionId, branch, revision }: DebugTurnTraceInput): {
   page: Nullable<ChatDebugTracePage>
+  branches: DebugTraceBranch[]
   loading: boolean
   error: Nullable<string>
   reload: () => void
 } {
   const [page, setPage] = useState<Nullable<ChatDebugTracePage>>(null)
+  const [catalog, setCatalog] = useState<{ sessionId: string; branches: DebugTraceBranch[] }>({
+    sessionId,
+    branches: [],
+  })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<Nullable<string>>(null)
   const pageRef = useRef(page)
@@ -57,6 +67,13 @@ export function useDebugTurnTrace({ open, sessionId, branch, revision }: DebugTu
         if (generation.current !== id) return
         if (!result.ok) throw new AppError('UNAVAILABLE', result.error.message)
         setPage((current) => mergeDebugTracePage(current, result.data, after))
+        setCatalog((current) => ({
+          sessionId,
+          branches: mergeDebugTraceBranches(
+            current.sessionId === sessionId ? current.branches : [],
+            result.data
+          ),
+        }))
         setError(null)
       } catch (failure) {
         if (generation.current === id) setError(AppError.getMessage(failure))
@@ -96,5 +113,11 @@ export function useDebugTurnTrace({ open, sessionId, branch, revision }: DebugTu
   }, [open, revision, load, timers])
 
   const reload = useCallback(() => void load(false), [load])
-  return { page, loading, error, reload }
+  return {
+    page,
+    branches: catalog.sessionId === sessionId ? catalog.branches : [],
+    loading,
+    error,
+    reload,
+  }
 }

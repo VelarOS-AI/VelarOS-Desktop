@@ -21,14 +21,11 @@
 .metrics td {
   @apply text-right tabular-nums;
 }
-.form {
+.evidence {
   @apply flex min-w-0 flex-col gap-3 border-t border-border pt-3;
 }
-.form h3 {
+.evidence h3 {
   @apply text-sm font-semibold;
-}
-.form label {
-  @apply flex min-w-0 flex-col gap-1 text-xs;
 }
 .actions {
   @apply flex flex-wrap items-center gap-2;

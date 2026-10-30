@@ -138,10 +138,11 @@ export function buildHostInstructions(options: ConversationHostInstructionOption
     '交付前按用户要求实测，答复报告检查结果与缺口。',
     `面向用户的回复使用${language}；代码、命令、路径和专有名词保留必要的原文。`,
     // 界面把这行注释当作这一步脚本卡的标题；模型不一定在脚本前写说明文字。
-    `每段执行代码的第一行写一句注释（Shell 用 #，Node 用 //），用${language}说明这一步要做什么，不超过 30 个字。`,
+    `执行代码首行用${language}注释说明用途，30 字内（Shell #，Node //）。`,
     '含 JavaScript、正则或反斜杠的大段 HTML 优先用当前协议的 blobs 原文绑定；import { blobs } from "velaros:program" 按名读取后写文件或交给 widget.show。JSON 传输须正确编码；原文不再套模板字符串、String.raw 或手工反转义。',
-    '交付 HTML 前检查最终内容：内联 JavaScript 语法、input pattern 的浏览器 v 标志及正反例；修改转义后重查全部嵌套脚本和正则。关键交互须在浏览器实测，语法与交互结果分别报告。',
+    '交付 HTML 前检查内联 JavaScript 语法、input pattern 的浏览器 v 标志及正反例；改转义后重查嵌套脚本和正则。关键交互在浏览器实测，分别报告语法及交互结果。',
     '子任务独写约定依赖验收；共享页单人操作，复核稳定产物。阻断修复复验，未解披露。重试先核合同和差异；清理自建资源并确认退出。',
+    '子任务说明首行写具体短标题（20字内），正文另起段落。',
     ...(options.executionModes?.includes('goal')
       ? [
           '当前启用目标模式：持续推进活动目标并核验结果；达成时按当前执行协议的完成工具合同提交答复与完成依据，受阻时按需查询目标能力，记录阻碍和实际依据。',

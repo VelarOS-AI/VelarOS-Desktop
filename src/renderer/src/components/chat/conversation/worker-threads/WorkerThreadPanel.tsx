@@ -148,7 +148,7 @@ export function WorkerThreadPanel({
           const index = Math.max(threads.indexOf(thread), 0)
           const displayThreadId = thread.activationId || thread.threadId
           const targetLabel = formatWorkerThreadTarget(thread)
-          const targetText = thread.title?.trim() || targetLabel
+          const targetText = targetLabel
           const displayName = formatWorkerThreadDisplayName(thread, index, t)
           const statusLabel = getWorkerThreadStatusLabel(thread, t)
           const threadIsOpen = showInlineDetails && expandedThreadIds.has(displayThreadId)

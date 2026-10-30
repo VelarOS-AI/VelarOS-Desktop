@@ -1,6 +1,7 @@
 import { type I18nContextValue } from '@/i18n/core/i18n.shared'
 
 type WorkerThreadDisplaySource = {
+  title?: LooseOptional<string>
   agentName?: LooseOptional<string>
   model?: LooseOptional<string>
   phase?: LooseOptional<string>
@@ -33,9 +34,24 @@ export function formatWorkerThreadDisplayName(
   index: number,
   t: TranslateFn
 ): string {
+  const title = formatWorkerTaskTitle(thread.title ?? '')
+  if (title) return title
   const name = getWorkerThreadAgentName(thread, index)
   const model = thread.model?.trim().split('/').at(-1)
   return model ? t('chat.workerThreadDisplayName', { name, model }) : name
+}
+
+/** 新任务首行就是标题；旧任务取首句，完整委派内容仍保留在详情。 */
+export function formatWorkerTaskTitle(task: string): string {
+  const firstLine =
+    task
+      .trim()
+      .split(/\r?\n/)[0]
+      ?.replace(/^#{1,6}\s+/, '')
+      .trim() ?? ''
+  const title = firstLine.split(/[。！？]/)[0]!.trim()
+  if (/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(title)) return ''
+  return title.length > 40 ? `${title.slice(0, 40)}…` : title
 }
 
 function getWorkerThreadAgentName(thread: WorkerThreadDisplaySource, index: number): string {
