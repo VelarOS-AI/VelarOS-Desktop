@@ -1,5 +1,6 @@
 import { type ReactElement, useCallback, useState } from 'react'
 import {
+  ArrowRightIcon,
   CheckCircleIcon,
   ClockIcon,
   SpinnerGapIcon,
@@ -179,8 +180,20 @@ export function WorkerThreadPanel({
                 </div>
               }
               subtitle={<WorkerThreadSummarySubtitle thread={thread} />}
+              meta={
+                (showInlineDetails || !!onOpenThread) && (
+                  <ArrowRightIcon
+                    className={cx(
+                      'workerThreadOpenArrow',
+                      threadIsOpen && 'workerThreadOpenArrowExpanded'
+                    )}
+                    size={16}
+                    aria-hidden
+                  />
+                )
+              }
               open={threadIsOpen}
-              showCaret={showInlineDetails}
+              showCaret={false}
               onOpenChange={
                 showInlineDetails
                   ? (open) => handleWorkerThreadOpenChange(displayThreadId, open)

@@ -60,7 +60,7 @@
     "@typescript-eslint/eslint-plugin": "^8.67.0",
     "@typescript-eslint/parser": "^8.67.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@velaros-ai/ui": "file:build/runtime-packages/velaros-ai-ui-0.2.56.tgz",
+    "@velaros-ai/ui": "file:build/runtime-packages/velaros-ai-ui-0.2.57.tgz",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@velaros/ipc": "workspace:*",
     "@vitejs/plugin-react": "^6.1.1",
@@ -140,7 +140,7 @@
     "@velaros-ai/skill-jsts": "file:build/runtime-packages/velaros-ai-skill-jsts-0.1.0.tgz",
     "@velaros-ai/script": "file:build/runtime-packages/velaros-ai-script-0.3.6.tgz",
     "@velaros-ai/velaros": "file:build/runtime-packages/velaros-ai-velaros-0.6.14.tgz",
-    "@velaros-ai/ui": "file:build/runtime-packages/velaros-ai-ui-0.2.56.tgz",
+    "@velaros-ai/ui": "file:build/runtime-packages/velaros-ai-ui-0.2.57.tgz",
     "qs": "6.16.1"
   }
 }

@@ -622,7 +622,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
     turnContexts: normalizeStoredTurnContexts(stored.turnContexts),
     debugIpcTrace: isArray(stored.debugIpcTrace) ? stored.debugIpcTrace : [],
     nextStepSuggestionCache: normalizeStoredNextStepSuggestionCache(stored.nextStepSuggestionCache),
-    workerThreads: interrupted
+    workerThreads: settleScripts
       ? withSettledWorkerThreads(normalizeStoredWorkerThreads(stored.workerThreads))
       : normalizeStoredWorkerThreads(stored.workerThreads),
     rootPath: normalizeProjectRef(stored.rootPath),

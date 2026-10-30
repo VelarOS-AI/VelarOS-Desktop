@@ -205,12 +205,16 @@
 }
 
 .workerThreadSummaryCard :global(.velar-tool-disclosure-card-meta) {
-  position: absolute;
-  right: 0.5rem;
-  top: 50%;
-  z-index: 1;
-  margin-left: 0;
-  transform: translateY(-50%);
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.workerThreadOpenArrow {
+  color: var(--foreground-secondary);
+}
+
+.workerThreadOpenArrowExpanded {
+  transform: rotate(90deg);
 }
 
 .workerThreadSummaryCard :global(.velar-tool-disclosure-card-subtitle) {

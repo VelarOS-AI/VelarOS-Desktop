@@ -402,6 +402,46 @@ void test('interrupted worker history discards previews and settles its executio
   assert(blocks.some((block) => block.type === 'script-execution' && block.status === 'cancelled'))
 })
 
+void test('restoring an ended parent settles stale workers without changing completed results', () => {
+  let session = agentThread(createSession(), {
+    activity: [
+      { kind: 'conversation-script', payload: { ...base, runId: 'child', status: 'running' } },
+    ],
+  })
+  session = agentThread(session, {
+    id: 'conversation:agent:execution-1:waiting-child:0',
+    status: 'awaiting_input',
+  })
+  session = agentThread(session, {
+    id: 'conversation:agent:execution-1:completed-child:0',
+    status: 'completed',
+    answer: 'Verified result',
+  })
+  for (const status of ['idle', 'completed', 'failed', 'aborted'] as const) {
+    const restored = restoreSessionFromDisk(
+      JSON.parse(serializeSessionForDisk({ ...session, runtime: { ...session.runtime, status } }))
+    )
+    assert.deepEqual(
+      restored.workerThreads.map((thread) => thread.status),
+      ['aborted', 'aborted', 'completed']
+    )
+    assert.equal(restored.workerThreads[2]?.output, 'Verified result')
+    const blocks = restored.workerThreads[0]!.messages.flatMap((message) => message.blocks)
+    assert(
+      blocks.some((block) => block.type === 'script-execution' && block.status === 'cancelled')
+    )
+  }
+  for (const status of ['awaiting-input', 'awaiting-confirmation'] as const) {
+    const restored = restoreSessionFromDisk(
+      JSON.parse(serializeSessionForDisk({ ...session, runtime: { ...session.runtime, status } }))
+    )
+    assert.deepEqual(
+      restored.workerThreads.map((thread) => thread.status),
+      ['running', 'awaiting_input', 'completed']
+    )
+  }
+})
+
 void test('invalid sub-agent notices cannot mutate the session', () => {
   const session = createSession()
   for (const payload of [
