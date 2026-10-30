@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "title": "异星基地：VelarOS 与 Codex 同题运行指标和问题证据",
+  "date": "2026-10-31",
+  "release": {
+    "desktop": "0.2.16",
+    "platform": "0.6.83",
+    "ui": "0.2.61",
+    "status": "published",
+    "desktopRepositoryVisibility": "private"
+  },
+  "task": {
+    "title": "原创自动化生产与虫潮防守游戏《异星基地》",
+    "sha256": "066617db98bf0ca041919777040d37b57cc10fc11270ce79f292fe56dbef4c42",
+    "freshIndependentProjects": true,
+    "samePrompt": true,
+    "sequential": true,
+    "manualGuidance": 0,
+    "observerCodeOrGameStateEdits": 0
+  },
+  "limits": [
+    "这是一次运行环境对照，不能推出一般能力排名。",
+    "Codex 使用官方 CLI 0.165.0-alpha.1.2，不是桌面应用交互界面；VelarOS 使用正式提交和固定正式依赖的生产构建，以未打包 Electron 启动供 CDP 观察。",
+    "两边模型均为 GPT-6 Astra / high；VelarOS 走 Velar Dev，Codex 走 ChatGPT 登录，服务来源不同。",
+    "VelarOS 运行时报告输入保留上限 983904；Codex 报告上下文窗口 258400，配置和字段口径没有完全统一。",
+    "Codex 在实际试玩前被电脑控制的地址核验限制终止；耗时和 token 不属于同等完成度比较。",
+    "截图、调用日志、视频均是本轮真实产物；没有给 Codex 提供 VelarOS 的代码。"
+  ],
+  "metrics": {
+    "velaros": {
+      "outcome": "实现并完成可见浏览器正常通关、自然失败；交付后服务未保留",
+      "elapsedSeconds": 3086.783,
+      "subagents": 3,
+      "modelRequests": 112,
+      "responsesWithUsage": 111,
+      "inputTokens": 10311434,
+      "cachedInputTokens": 7772288,
+      "outputTokens": 75603,
+      "cacheRatio": 0.753754327477633,
+      "testsPassed": 32,
+      "assertions": 343,
+      "httpChecks": 14,
+      "normalVisibleWinSeconds": 1130.2,
+      "naturalVisibleLossSeconds": 335,
+      "consoleErrorsAtFinal": 0,
+      "serviceAccessibleAfterCompletion": false,
+      "unexpectedScriptFailures": 1,
+      "intentionalServiceCancellations": 1,
+      "contextCompactionObserved": false
+    },
+    "codex": {
+      "outcome": "代码及机制测试完成；浏览器工具限制导致可见试玩未完成",
+      "elapsedSeconds": 569.897,
+      "subagents": 2,
+      "modelResponsesWithUsage": 44,
+      "inputTokens": 2028565,
+      "cachedInputTokens": 1966080,
+      "outputTokens": 67613,
+      "cacheRatio": 0.9691974375975135,
+      "testsPassed": 26,
+      "assertions": 217,
+      "typecheckPassed": true,
+      "normalVisibleWinSeconds": null,
+      "naturalVisibleLossSeconds": null,
+      "consoleErrorsAtFinal": null,
+      "serviceAccessibleAfterCompletion": false,
+      "contextCompactionObserved": false
+    }
+  },
+  "issues": [
+    {
+      "id": "V04",
+      "title": "宿主能力的一行说明被遗漏",
+      "evidence": [
+        "velaros/module-summary-repro.json",
+        "velaros/service-after-completion.json"
+      ],
+      "observed": "velaros:console 目录仅显示模块名，模型未进一步读取声明，误称无持久服务入口并停止服务。",
+      "change": "moduleLead 同时接受单行、多行和 CRLF 的合法模块 JSDoc，保留无说明回退。",
+      "verification": "宿主说明集成 29 项通过；纯工厂回归覆盖七种声明格式。",
+      "status": "fixed-and-pushed; targeted-tests-and-full-linux-ci-passed"
+    },
+    {
+      "id": "V05",
+      "title": "CSS 小数坐标被运行时错误拒绝",
+      "evidence": [
+        "velaros/metrics-live.json: script result sequence 906"
+      ],
+      "observed": "公开类型为 number，运行时要求整数；一条脚本失败，模型自行取整恢复。",
+      "change": "点击与移动允许范围内有限小数；非法值在宿主调用前拒绝。",
+      "verification": "浏览器能力端口 17 项通过、1 项平台跳过，195 条断言。",
+      "status": "fixed-and-pushed; targeted-tests-and-full-linux-ci-passed"
+    },
+    {
+      "id": "V01",
+      "title": "子任务为普通通知等待父任务确认",
+      "observed": "核心子任务通过交互请求通知文档完成，等待约 70 秒，父任务自行回复后继续。",
+      "status": "model-decision-observation; no-system-workaround"
+    },
+    {
+      "id": "V06",
+      "title": "未释放图像租约使末轮继续携带 15 张截图",
+      "evidence": [
+        "velaros/context-message-sizes.json",
+        "velaros/context-prefixes.json",
+        "velaros/lease-state-audit.json",
+        "velaros/last-provider-request.json"
+      ],
+      "observed": "最后一次请求附带 15 张仍保留图片，实际输入 207132 token。58 次 exec 中 43 次显式 options.retain=task，15 次省略 retain；最后一次模型响应后有 43 个 task 租约和 15 个 segment 租约，任务收尾后均清零。",
+      "status": "explicit-model-retention-observed; task-end-release-verified; no-system-leak-demonstrated",
+      "limit": "服务端缓存只观察到实际用量，不能根据本地字符串前缀断言服务端的命中原因。"
+    },
+    {
+      "id": "C01",
+      "title": "Codex 可见浏览器试玩被工具限制中止",
+      "evidence": [
+        "codex/tool-failures.json"
+      ],
+      "observed": "浏览器连接器不可用；电脑控制无法可靠确认 Chrome 地址，明确要求停止本轮。未绕过限制。",
+      "status": "environment-block; full-gameplay-comparison-unavailable"
+    },
+    {
+      "id": "C02",
+      "title": "Codex 最终服务状态描述与退出后状态不符",
+      "evidence": [
+        "codex/final.txt",
+        "codex/service-after-completion.json"
+      ],
+      "observed": "最终称本地服务保持运行，CLI 退出后实际连接被拒绝。",
+      "status": "observed-delivery-gap; lifecycle-cause-not-proven"
+    },
+    {
+      "id": "C03",
+      "title": "Codex 模型列表与子任务日志告警",
+      "evidence": [
+        "codex/stderr.log"
+      ],
+      "observed": "两次模型列表刷新超时没有终止代码开发；结束阶段有一次子任务日志 thread not found。完整性报告保留告警，不把它们计成浏览器阻断的原因。",
+      "status": "observed-warning"
+    }
+  ],
+  "recordings": {
+    "velaros": "recordings/compare-velaros-20261030-full.mkv",
+    "velarosDurationSeconds": 3303.333,
+    "codex": "recordings/compare-codex-20261031-005500.mkv",
+    "capture": "OBS 仅软件窗口；左右独立原片轨道保留主软件与相关游戏窗口，未采集桌面。Codex 未进入可见游戏阶段，游戏区域为空。",
+    "evidenceRoot": "artifacts/evaluation/2026-10-30/alien-base-comparison",
+    "integrity": "Both complete recordings decoded with ffmpeg exit 0; zero encoder skipped frames during both runs.",
+    "codexDurationSeconds": 596.2,
+    "files": {
+      "compare-codex-20261031-005500.mkv": {
+        "bytes": 64353648,
+        "sha256": "8b831155889eb04f557d7ed88bfe17ec73312c702fca0f973cdfd9ada5f6778a"
+      },
+      "compare-velaros-20261030-full.mkv": {
+        "bytes": 360832704,
+        "sha256": "6460bcc814caf6b29c0376d5aaad3994d0b994bef3bb8f228ff0121333e94335"
+      }
+    }
+  },
+  "notMeasured": [
+    "两边均未触发上下文压缩，不能给出压缩续跑稳定性结论。",
+    "Codex 游戏视觉、交互及真实浏览器通关没有完成，不做图像质量评分。",
+    "仅一次运行，不把调用数、token 或耗时差异外推为普遍优劣。"
+  ],
+  "fixCommit": {
+    "repository": "VelarOS-AI/VelarOS-Platform",
+    "sha": "8a12f4e7e4beb8dbe9d8549ee22e0fa7bcfb3fea",
+    "pushed": true,
+    "includedInDesktop0216": false,
+    "ci": "https://github.com/VelarOS-AI/VelarOS-Platform/actions/runs/41097774615",
+    "ciStatus": "success"
+  },
+  "verification": {
+    "hostInstructionTests": 29,
+    "browserTestsPassed": 17,
+    "browserTestsSkippedOnWindows": 1,
+    "browserAssertions": 195,
+    "moduleOwnership": "passed",
+    "localPlatformFullCheck": "1219 passed, 81 skipped, 1 unrelated scale test timed out at its existing 30s limit; not counted as a full pass",
+    "isolatedScaleRetest": "Pinned Bun 1.3.13: 4 passed, 39 assertions, slowest 22.797s; no timeout change",
+    "localHostConsumerGate": "Pinned Bun 1.3.13 package install timed out at its existing 120s limit; guarded runner stopped the child tree. Linux CI is the remaining full verification.",
+    "desktopFullCheck": "bun run format and bun run check passed; four sequential typecheck partitions completed in 4.4s",
+    "ownedCollectorsAndTestProcesses": "Stopped; OBS recording inactive",
+    "rawVelarosArchiveBytes": 308753045,
+    "platformFullLinuxCI": "41097774615: complete bun run check succeeded, including build, typecheck, lint, format, all tests and release/architecture gates."
+  },
+  "sourceArchives": {
+    "velaros": {
+      "path": "artifacts\\evaluation\\2026-10-30\\alien-base-comparison\\velaros\\game-source.zip",
+      "files": 53,
+      "bytes": 7918656,
+      "sha256": "7b4ba34cad9cc85fabb8a4bba2814757292a3e337035bc0842a7cdb06612f59b",
+      "verified": true
+    },
+    "codex": {
+      "path": "artifacts\\evaluation\\2026-10-30\\alien-base-comparison\\codex\\game-source.zip",
+      "files": 17,
+      "bytes": 53299,
+      "sha256": "9964e8ceb417d9c3c05f253855ce790847663f5a5be0f7323ed252a5dac32506",
+      "verified": true
+    }
+  }
+}

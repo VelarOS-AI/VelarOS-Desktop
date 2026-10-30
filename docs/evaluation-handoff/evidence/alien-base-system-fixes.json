@@ -83,8 +83,8 @@
     },
     {
       "id": "A15",
-      "change": "截图帧继续复用已接受的纯文本前缀，不积累旧截图",
-      "verification": "INV-48 9 tests passed; live provider cache ratio not remeasured"
+      "change": "截图帧继续复用已接受的纯文本前缀，不把视觉帧追加到历史",
+      "verification": "连续视觉帧文本前缀回归通过；本次真实任务已报告缓存比率 75.4%，当前图像租约仍保留 15 张；未观察到压缩。"
     },
     {
       "id": "A16",
@@ -108,10 +108,7 @@
     "platform": "a0157abc: full Linux CI 41075461328 passed; v0.6.83 release 41078075867 succeeded; published archives, lock integrity and installed package paths verified",
     "desktop": "bun run format and full bun run check passed again with the published Platform snapshot; targeted regressions passed; production build, bundle budgets and isolated renderer launch preflight passed"
   },
-  "remaining": [
-    "Desktop release after published dependency verification",
-    "After release, compare independent VelarOS and Codex runs of the same Alien Base task as newly requested"
-  ],
+  "remaining": [],
   "rerun": {
     "status": "cancelled-by-user",
     "goalStatusAfterRestart": "removed",
@@ -124,5 +121,17 @@
     "partialRecording": "recordings/eval-alien-base-r2-20261030-223216.mkv",
     "cacheComparison": "not-measured",
     "realContextCompaction": "not-observed"
+  },
+  "release": {
+    "version": "0.2.16",
+    "status": "published",
+    "platform": "0.6.83",
+    "ui": "0.2.61",
+    "threePlatformArtifacts": true,
+    "desktopRepositoryPrivate": true
+  },
+  "comparison": {
+    "report": "alien-base-comparison-20261031.json",
+    "status": "paired-runs-ended; codex-visible-playtest-blocked"
   }
 }
