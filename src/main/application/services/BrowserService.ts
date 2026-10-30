@@ -117,6 +117,8 @@ type PageCaptureFreezeListener = (event: DesktopBrowserPageCaptureFreezeEvent) =
 export interface BrowserServiceApi {
   /** 浏览器工作区里会话当前进的站点；没进、或者是外部浏览器的站点，都是 null。 */
   getSite(sessionId: string): Nullable<BrowserSiteContext>
+  /** 观察窗读取当前会话的真实页面站点，包含外部浏览器；不改变工作区绑定。 */
+  getPreviewSite(sessionId: string): Nullable<BrowserSiteContext>
   /** 进一个站点：记下站点上下文并通知界面把页面挂出来；页面由界面挂上之后按上下文加载。 */
   enterSite(sessionId: string, url: string): BrowserSiteContext
   /** 离开站点（会话删除时也走这里）：关掉页面会话和后台页面，清掉站点上下文。 */
@@ -240,6 +242,10 @@ export class BrowserService implements BrowserServiceApi {
 
   public getSite(sessionId: string): Nullable<BrowserSiteContext> {
     if (this.externalSessions.has(sessionId)) return null
+    return toNullable(this.sites.get(sessionId))
+  }
+
+  public getPreviewSite(sessionId: string): Nullable<BrowserSiteContext> {
     return toNullable(this.sites.get(sessionId))
   }
 

@@ -20,6 +20,7 @@
   overflow: hidden;
   user-select: none;
   background: #fff;
+  border-radius: inherit;
 }
 
 .viewport::after {

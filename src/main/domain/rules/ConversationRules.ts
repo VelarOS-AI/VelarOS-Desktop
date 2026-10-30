@@ -141,7 +141,7 @@ export function buildHostInstructions(options: ConversationHostInstructionOption
     `每段执行代码的第一行写一句注释（Shell 用 #，Node 用 //），用${language}说明这一步要做什么，不超过 30 个字。`,
     '含 JavaScript、正则或反斜杠的大段 HTML 优先用当前协议的 blobs 原文绑定；import { blobs } from "velaros:program" 按名读取后写文件或交给 widget.show。JSON 传输须正确编码；原文不再套模板字符串、String.raw 或手工反转义。',
     '交付 HTML 前检查最终内容：内联 JavaScript 语法、input pattern 的浏览器 v 标志及正反例；修改转义后重查全部嵌套脚本和正则。关键交互须在浏览器实测，语法与交互结果分别报告。',
-    '子任务独占写入、约定依赖和验收；共享页单人操作，审阅稳定副本。重复失败核合同与落盘差异再改；验收后清理自建资源并核对退出。',
+    '子任务独写约定依赖验收；共享页单人操作，复核稳定产物。阻断修复复验，未解披露。重试先核合同和差异；清理自建资源并确认退出。',
     ...(options.executionModes?.includes('goal')
       ? [
           '当前启用目标模式：持续推进活动目标并核验结果；达成时按当前执行协议的完成工具合同提交答复与完成依据，受阻时按需查询目标能力，记录阻碍和实际依据。',

@@ -17,6 +17,7 @@ import type {
 } from '@velaros-ai/velaros/browser/contracts'
 
 import { linkPreviewsToBackgroundPages } from '@main/application/services/BrowserBackgroundPreviews'
+import { BrowserPreviewService } from '@main/application/services/BrowserPreviewService'
 import {
   type BrowserRuntimeCallbacks,
   BrowserService,
@@ -540,6 +541,39 @@ void test('external browser sessions connect or launch on demand, reuse their ow
   await port.leaveSite()
   assert.deepEqual(f.called('closeSession').at(-1)?.args, ['p1'])
   assert.deepEqual(f.siteChanges, [])
+})
+
+void test('preview streams can observe external pages without binding a browser workspace', async (t) => {
+  const f = await fixture(t)
+  const port = f.service.conversation('project', 'external').port(new AbortController().signal)
+  assert.equal(f.service.getPreviewSite('project'), null)
+  const site = await port.enterSite('https://example.com/project')
+  const preview = new BrowserPreviewService({
+    createLease: () => ({ assertCurrent: () => undefined }),
+    context: (sessionId) => f.service.getPreviewSite(sessionId),
+    source: f.service.previewFrames,
+  })
+  try {
+    await preview.start(
+      {
+        id: 100,
+        isDestroyed: () => false,
+        onDestroyed: () => () => undefined,
+        send: () => undefined,
+      },
+      { sessionId: 'project' }
+    )
+    assert.equal(f.called('startPreviewFrameStream').length, 1)
+    assert.deepEqual(f.called('startPreviewFrameStream')[0]?.args.slice(0, 2), ['project', site])
+    assert.equal(f.service.getSite('project'), null)
+    assert.equal(f.service.getPreviewSite('unrelated'), null)
+    assert.deepEqual(f.siteChanges, [])
+    await port.leaveSite()
+    assert.equal(f.service.getPreviewSite('project'), null)
+  } finally {
+    await preview.close()
+  }
+  assert.deepEqual(f.called('stopPreviewFrameStream').at(-1)?.args, ['project'])
 })
 
 void test('external browser startup failures preserve the host error and leave the session unbound', async (t) => {
