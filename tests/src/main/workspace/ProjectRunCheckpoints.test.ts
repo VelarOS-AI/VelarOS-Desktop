@@ -219,10 +219,59 @@ void describe('project run checkpoints', () => {
     await engine.release(checkpoint)
   })
 
-  void test('a folder outside any git work tree has no checkpoint', async () => {
+  void test('a plain folder reports additions, edits and deletions without creating a user repository', async () => {
     const folder = join(workspace, 'plain')
     await mkdir(folder)
-    assert.equal(await checkpoints().capture(SessionId, folder), null)
+    await writeFile(join(folder, 'existing.ts'), 'export const value = 1\n')
+    await writeFile(join(folder, 'removed.ts'), 'export const removed = true\n')
+    await writeFile(join(folder, '.gitignore'), 'ignored/\n')
+    const engine = checkpoints()
+    const checkpoint = await engine.capture(SessionId, folder)
+    assert.ok(checkpoint)
+    assert.ok(checkpoint.gitDirectory?.startsWith(sessionDirectory))
+    await writeFile(join(folder, 'existing.ts'), 'export const value = 2\n')
+    await rm(join(folder, 'removed.ts'))
+    await writeFile(join(folder, 'new.ts'), 'export const added = true\n')
+    await writeFile(join(folder, 'image.png'), Buffer.from([0, 1, 2, 0]))
+    for (const name of ['ignored', 'node_modules']) {
+      await mkdir(join(folder, name))
+      await writeFile(join(folder, name, 'dependency.js'), 'module.exports = 1\n')
+    }
+    const changes = await engine.diff(checkpoint)
+    assert.deepEqual(
+      changes.files.map(({ path, status }) => [path, status]),
+      [
+        ['existing.ts', 'modified'],
+        ['new.ts', 'added'],
+        ['removed.ts', 'deleted'],
+      ]
+    )
+    assert.ok(changes.files.every((file) => file.patch && !file.patchOmitted))
+    assert.equal(existsSync(join(folder, '.git')), false)
+    await engine.release(checkpoint)
+    const next = await engine.capture(SessionId, folder)
+    assert.ok(next)
+    assert.deepEqual((await engine.diff(next)).files, [])
+    await engine.release(next)
+  })
+
+  void test('an empty new project records created code even if git is initialized during the run', async () => {
+    const folder = join(workspace, 'new-project')
+    await mkdir(folder)
+    const engine = checkpoints()
+    const checkpoint = await engine.capture(SessionId, folder)
+    assert.ok(checkpoint)
+    await writeFile(join(folder, 'game.js'), 'export const playable = true\n')
+    await git(folder, 'init', '--quiet')
+    await git(folder, 'add', 'game.js')
+    const indexBefore = await readFile(join(folder, '.git', 'index'))
+    const diff = await engine.diff(checkpoint)
+    assert.deepEqual(
+      diff.files.map((file) => [file.path, file.status]),
+      [['game.js', 'added']]
+    )
+    await engine.release(checkpoint)
+    assert.deepEqual(await readFile(join(folder, '.git', 'index')), indexBefore)
   })
 
   void test('a stale lock on the shadow index and refs left by an earlier process do not get in the way', async () => {

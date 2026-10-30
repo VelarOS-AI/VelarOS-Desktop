@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { Log, truncate } from '@velaros-ai/core'
@@ -25,7 +25,13 @@ import {
 import type { CliCommandResult, CliRunner } from '../../domain/types/CliTypes'
 
 /** 一次运行开跑前拍下的工作区检查点。 */
-export interface ProjectRunCheckpoint {
+interface CheckpointWorkspace {
+  root: string
+  /** 普通目录使用会话私有仓库，不在用户项目中创建 .git。 */
+  gitDirectory?: string
+}
+
+export interface ProjectRunCheckpoint extends CheckpointWorkspace {
   sessionId: string
   /** 项目根（真实路径）：git 在这里跑，改动的路径相对它。 */
   root: string
@@ -41,7 +47,7 @@ export interface ProjectRunDiff {
 }
 
 export interface ProjectRunCheckpointsApi {
-  /** 拍下项目根所在工作树的样子；项目根不在 git 工作树里时为 null，拍不成抛错。 */
+  /** 拍下项目根的样子；普通目录在会话存档区建立私有仓库，拍不成抛错。 */
   capture(sessionId: string, root: string): Promise<Nullable<ProjectRunCheckpoint>>
   /** 此刻的工作树相对检查点的逐文件改动，带有界的补丁；`signal` 中止时停下正在跑的 git。 */
   diff(checkpoint: ProjectRunCheckpoint, signal?: AbortSignal): Promise<ProjectRunDiff>
@@ -93,35 +99,38 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
   public constructor(private readonly options: ProjectRunCheckpointsOptions) {}
 
   public async capture(sessionId: string, root: string): Promise<Nullable<ProjectRunCheckpoint>> {
-    if (!(await this.isInsideWorkTree(root))) return null
-    const tree = await this.snapshotTree(sessionId, root)
+    const workspace = await this.resolveWorkspace(sessionId, root)
+    const tree = await this.snapshotTree(sessionId, workspace)
     // 用户开了 commit.gpgSign 也不签：签名要弹口令框，检查点提交也不该带用户的签名。
     const commitId = (
-      await this.git(root, ['commit-tree', '--no-gpg-sign', tree, '-m', 'velaros run checkpoint'], {
-        env: RunCheckpointCommitIdentity,
-      })
+      await this.git(
+        workspace,
+        ['commit-tree', '--no-gpg-sign', tree, '-m', 'velaros run checkpoint'],
+        {
+          env: RunCheckpointCommitIdentity,
+        }
+      )
     ).stdout.trim()
     if (!GitObjectIdPattern.test(commitId))
       throw new AppError('PLATFORM', 'git commit-tree returned no commit.')
     const ref = runCheckpointRef(sessionId, randomUUID())
     // 单独成 ref，这一轮收尾前对象一定可达；不挂到任何用户分支上。
-    await this.git(root, ['update-ref', ref, commitId])
+    await this.git(workspace, ['update-ref', ref, commitId])
     this.liveRefs.add(ref)
-    await this.removeStaleRefs(sessionId, root)
-    return { sessionId, root, ref, commitId }
+    await this.removeStaleRefs(sessionId, workspace)
+    return { sessionId, ...workspace, ref, commitId }
   }
 
   public async diff(
     checkpoint: ProjectRunCheckpoint,
     signal?: AbortSignal
   ): Promise<ProjectRunDiff> {
-    const { root } = checkpoint
-    const tree = await this.snapshotTree(checkpoint.sessionId, root, signal)
+    const tree = await this.snapshotTree(checkpoint.sessionId, checkpoint, signal)
     const range = [checkpoint.commitId, tree]
     const listing = { signal, maxOutputChars: ListingOutputChars }
     const [raw, numstat] = await Promise.all([
-      this.git(root, [...RunChangeDiffArgs, '-z', '--raw', '--no-abbrev', ...range], listing),
-      this.git(root, [...RunChangeDiffArgs, '-z', '--numstat', ...range], listing),
+      this.git(checkpoint, [...RunChangeDiffArgs, '-z', '--raw', '--no-abbrev', ...range], listing),
+      this.git(checkpoint, [...RunChangeDiffArgs, '-z', '--numstat', ...range], listing),
     ])
     if (raw.truncated || numstat.truncated)
       throw new AppError('LIMIT', 'Too many changed files to list.')
@@ -129,7 +138,7 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
       isReviewableRunFileChange
     )
     const listed = files.slice(0, ConversationRunChangesLimits.files)
-    const patches = await this.readPatches(root, range, listed, signal)
+    const patches = await this.readPatches(checkpoint, range, listed, signal)
     return {
       files: attachRunChangePatches(listed, patches),
       omittedFiles: files.length - listed.length,
@@ -138,7 +147,23 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
 
   public async release(checkpoint: ProjectRunCheckpoint): Promise<void> {
     this.liveRefs.delete(checkpoint.ref)
-    await this.deleteRef(checkpoint.root, checkpoint.ref)
+    await this.deleteRef(checkpoint, checkpoint.ref)
+  }
+
+  private async resolveWorkspace(sessionId: string, root: string): Promise<CheckpointWorkspace> {
+    if (await this.isInsideWorkTree(root)) return { root }
+    const digest = createHash('sha1').update(root).digest('hex').slice(0, 16)
+    const gitDirectory = join(
+      this.options.sessionDirectory(sessionId),
+      'run-change-repositories',
+      digest
+    )
+    const workspace = { root, gitDirectory }
+    await this.git({ root }, ['init', '--bare', '--quiet', '--template=', gitDirectory])
+    // 普通新项目常没有 .gitignore；依赖、缓存和 Git 元数据不参与代码变更快照。
+    await mkdir(join(gitDirectory, 'info'), { recursive: true })
+    await writeFile(join(gitDirectory, 'info', 'exclude'), '.git/\nnode_modules/\n.velaros/\n')
+    return workspace
   }
 
   private async isInsideWorkTree(root: string): Promise<boolean> {
@@ -153,30 +178,41 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
   }
 
   /** 用这个会话在这个项目根上的影子 index 把项目根之内的工作树写成 tree；index 读不动就换一份新的重来一次。 */
-  private snapshotTree(sessionId: string, root: string, signal?: AbortSignal): Promise<string> {
-    const indexFile = this.indexFile(sessionId, root)
+  private snapshotTree(
+    sessionId: string,
+    workspace: CheckpointWorkspace,
+    signal?: AbortSignal
+  ): Promise<string> {
+    const indexFile = this.indexFile(sessionId, workspace.root)
     return this.indexQueue.run(indexFile, async () => {
       await mkdir(dirname(indexFile), { recursive: true })
       try {
-        return await this.writeTree(root, indexFile, signal)
+        return await this.writeTree(workspace, indexFile, signal)
       } catch (error) {
         if (signal?.aborted || AppError.from(error).code !== 'PLATFORM') throw error
-        log.warn('影子 index 不可用，换一份新的重拍', { root, error: AppError.getMessage(error) })
+        log.warn('影子 index 不可用，换一份新的重拍', {
+          root: workspace.root,
+          error: AppError.getMessage(error),
+        })
         await Promise.all([
           rm(indexFile, { force: true }),
           rm(`${indexFile}.lock`, { force: true }),
         ])
-        return this.writeTree(root, indexFile, signal)
+        return this.writeTree(workspace, indexFile, signal)
       }
     })
   }
 
-  private async writeTree(root: string, indexFile: string, signal?: AbortSignal): Promise<string> {
+  private async writeTree(
+    workspace: CheckpointWorkspace,
+    indexFile: string,
+    signal?: AbortSignal
+  ): Promise<string> {
     const env = { GIT_INDEX_FILE: indexFile }
     // 只暂存项目根之内：比对本来就只看它（`--relative`），项目在更大的仓库里（整个家目录是一个仓库）时也不去算
     // 外面每个文件的哈希、往那个仓库里写对象。
-    await this.git(root, ['add', '-A', '--', '.'], { env, signal, timeoutMs: StageTimeoutMs })
-    const tree = (await this.git(root, ['write-tree'], { env, signal })).stdout.trim()
+    await this.git(workspace, ['add', '-A', '--', '.'], { env, signal, timeoutMs: StageTimeoutMs })
+    const tree = (await this.git(workspace, ['write-tree'], { env, signal })).stdout.trim()
     if (!GitObjectIdPattern.test(tree))
       throw new AppError('PLATFORM', 'git write-tree returned no tree.')
     return tree
@@ -184,7 +220,7 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
 
   /** 按清单顺序逐文件取补丁，攒够总预算就不再取；单个文件取不到只让它退成只有计数。 */
   private async readPatches(
-    root: string,
+    workspace: CheckpointWorkspace,
     range: readonly string[],
     files: readonly RunChangeListing[],
     signal?: AbortSignal
@@ -196,7 +232,7 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
       if (totalChars >= ConversationRunChangesLimits.patchCharsTotal) break
       const batch = paths.slice(start, start + PatchReadConcurrency)
       const results = await Promise.all(
-        batch.map((path) => this.readPatch(root, range, path, signal))
+        batch.map((path) => this.readPatch(workspace, range, path, signal))
       )
       batch.forEach((path, index) => {
         const patch = results[index]
@@ -209,14 +245,14 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
   }
 
   private async readPatch(
-    root: string,
+    workspace: CheckpointWorkspace,
     range: readonly string[],
     path: string,
     signal?: AbortSignal
   ): Promise<Nullable<string>> {
     try {
       const result = await this.git(
-        root,
+        workspace,
         [...RunChangeDiffArgs, ...range, '--', `:(literal)${path}`],
         { signal, maxOutputChars: ConversationRunChangesLimits.patchCharsPerFile + 1 }
       )
@@ -229,9 +265,9 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
   }
 
   /** 清掉这个会话以前留下、这个进程里已经没人用的检查点 ref。 */
-  private async removeStaleRefs(sessionId: string, root: string): Promise<void> {
+  private async removeStaleRefs(sessionId: string, workspace: CheckpointWorkspace): Promise<void> {
     try {
-      const listed = await this.git(root, [
+      const listed = await this.git(workspace, [
         'for-each-ref',
         '--format=%(refname)',
         runCheckpointRefPrefix(sessionId),
@@ -240,7 +276,7 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
         .split('\n')
         .map((ref) => ref.trim())
         .filter((ref) => ref && !this.liveRefs.has(ref))
-      for (const ref of stale) await this.deleteRef(root, ref)
+      for (const ref of stale) await this.deleteRef(workspace, ref)
     } catch (error) {
       log.warn('列不出这个会话留下的检查点 ref，下次再清', {
         sessionId,
@@ -249,9 +285,9 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
     }
   }
 
-  private async deleteRef(root: string, ref: string): Promise<void> {
+  private async deleteRef(workspace: CheckpointWorkspace, ref: string): Promise<void> {
     try {
-      await this.git(root, ['update-ref', '-d', ref])
+      await this.git(workspace, ['update-ref', '-d', ref])
     } catch (error) {
       log.warn('删不掉检查点 ref', { ref, error: AppError.getMessage(error) })
     }
@@ -265,7 +301,7 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
 
   /** 跑一条 git；超时、被中止或退出码不为零都抛错，带上 git 自己说的原因。 */
   private async git(
-    root: string,
+    workspace: CheckpointWorkspace,
     args: readonly string[],
     options: GitCommandOptions = {}
   ): Promise<CliCommandResult> {
@@ -273,9 +309,15 @@ export class ProjectRunCheckpoints implements ProjectRunCheckpointsApi {
       executable: 'git',
       // 用户仓库里的钩子（post-index-change、reference-transaction 等）不为影子 index 与私有 ref 跑。
       args: ['-c', 'core.hooksPath=/dev/null', ...args],
-      cwd: root,
+      cwd: workspace.root,
       // 不允许任何交互式凭据提示把进程挂住。
-      env: { GIT_TERMINAL_PROMPT: '0', ...options.env },
+      env: {
+        GIT_TERMINAL_PROMPT: '0',
+        ...(workspace.gitDirectory
+          ? { GIT_DIR: workspace.gitDirectory, GIT_WORK_TREE: workspace.root }
+          : {}),
+        ...options.env,
+      },
       timeoutMs: options.timeoutMs ?? CommandTimeoutMs,
       maxOutputChars: options.maxOutputChars,
       signal: options.signal,

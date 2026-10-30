@@ -17,6 +17,7 @@ storage/chat/
       payloads/                     大字段（ChatPayloadStore）
       stream-recovery-v1.jsonl      流恢复日志（StreamRecoveryStore）
       run-change-indexes/           本轮改动卡的影子 git index，每个项目根一份，只是 stat 缓存（ProjectRunCheckpoints）
+      run-change-repositories/      普通项目目录的私有 Git 对象库，不在项目中创建 .git
     workspace/                      system 会话的执行根（WorkspaceRootService）
   execution-spans/                  旧版执行账本，现在只剩删除与孤儿清理
 ```

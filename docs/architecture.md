@@ -119,6 +119,8 @@ Desktop 通过 Platform 的公开配置取消本地模型用量额度：主任�
 
 项目会话由 `ConversationRunChanges` 和 `ProjectRunCheckpoints` 在运行前记录工作树，收尾时比较真实改动。检查点使用会话自己的影子 index 与一次性 `refs/velaros/run-changes/` 引用；用户的 index、HEAD 和分支保持原样。
 
+普通项目目录同样记录改动：Git 对象库放在会话存档的 `run-change-repositories/` 下，通过独立工作树与影子 index 比较文件，不在项目中创建 `.git`。运行中用户初始化 Git 也不会切换这一轮的比较基线。私有仓库遵守项目 `.gitignore`，另排除 Git 元数据、`node_modules` 和 `.velaros`。
+
 检查范围限制在绑定的项目根并遵守 `.gitignore`。文件清单、补丁和执行时间有界；无法取得检查点时明确保留缺口。比较结束后释放引用，`conversation-run-changes` 在终态前交给渲染层，消息的 `runChanges` 驱动回答末尾的改动卡。
 
 改动卡仅列可审核文本；图片、媒体、Office/PDF 等资源在清单限额与补丁读取前排除，不影响文件区中的产物。历史消息使用相同规则过滤显示与审核条目，已排除的资源不计入显示数量与增删行数。

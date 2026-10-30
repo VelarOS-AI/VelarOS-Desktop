@@ -14,7 +14,7 @@ import type {
 /** 一次运行的本轮改动账。 */
 export interface ConversationRunChangesTrack {
   /**
-   * 开跑前等检查点拍好；等不到（太慢、拍不成、不是 git 仓库）这一轮就没有改动卡，照常开跑。运行被停下时立即返回。
+   * 开跑前等检查点拍好；等不到（太慢、拍不成）这一轮就没有改动卡，照常开跑。运行被停下时立即返回。
    */
   ready(signal: AbortSignal): Promise<void>
   /**
