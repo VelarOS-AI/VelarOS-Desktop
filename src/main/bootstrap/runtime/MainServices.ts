@@ -55,6 +55,7 @@ export class MainServices implements MainServicesApi {
         () => this.services.conversationRuntime.cancelAll(),
         () => this.services.browserPreviewService.interrupt(),
         () => this.services.assistanceService.interrupt(),
+        () => this.services.memoryService.capture.interrupt(),
         () => this.services.runtimeInspection.interrupt(),
         () => this.services.cliService.interrupt(),
         // 退出登录时 Agent 与命令台起的后台进程一并强杀。
@@ -94,6 +95,7 @@ export class MainServices implements MainServicesApi {
       () => this.services.productAnalyticsConsent.start(),
       // Hook localhost 入口常驻以返回清晰登录提示；调度和操作能力仍只在认证后恢复。
       () => this.accountRuntime.start(),
+      () => this.services.memoryService.capture.start(),
     ])
   }
 
@@ -124,6 +126,7 @@ export class MainServices implements MainServicesApi {
     const closedPreview = Promise.allSettled([this.services.browserPreviewService.close()])
     const closedInspection = Promise.allSettled([this.services.runtimeInspection.close()])
     const closedAssistance = Promise.allSettled([this.services.assistanceService.close()])
+    const closedMemory = Promise.allSettled([this.services.memoryService.capture.close()])
     const closedConversation = Promise.allSettled([this.services.conversationRuntime.close()])
     const closedCli = Promise.allSettled([this.services.cliService.dispose()])
     const closedAttachments = Promise.allSettled([this.services.attachmentService.close()])
@@ -132,6 +135,13 @@ export class MainServices implements MainServicesApi {
     this.accountRuntime.dispose()
     const shutdown = createMainServiceShutdown([
       { name: '初始化收尾', dispose: () => stoppedWarmup },
+      {
+        name: '自动记忆',
+        dispose: async () => {
+          const [result] = await closedMemory
+          if (result.status === 'rejected') throw result.reason
+        },
+      },
       {
         name: '命令环境',
         dispose: async () => {

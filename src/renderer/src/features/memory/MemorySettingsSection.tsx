@@ -44,7 +44,7 @@ interface MemoryRemoval {
 /**
  * 长期记忆：一个总开关，下面按作用域列出已存的记忆，能看正文、能删。
  *
- * 记忆由模型在对话里存和删；这里不提供新建与编辑，要改内容直接改作用域目录里的 Markdown 文件。
+ * 后台自动提取记忆，模型按需召回；这里控制总开关、查看来源和删除，删除同时留下防复活屏障。
  */
 export function MemorySettingsSection(): ReactElement {
   const { t, locale } = useI18n()

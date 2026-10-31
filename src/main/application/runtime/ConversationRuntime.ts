@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import type { ChatDebugTracePage, ChatSendRequest } from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
@@ -101,6 +103,7 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions {
+  deleteMemorySession?(sessionId: string): Promise<void>
   analytics?: ProductAnalyticsMetricsApi
 
   /** 当前应用安装的 Skill，每轮持有独立版本租约。 */
@@ -252,6 +255,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         this.withRequiredSession(sessionId, async (session) => {
           authorization?.assertCurrent()
           const pending = (await session.inspect()).pending
+          await this.active.get(sessionId)?.captureMemory?.({
+            id: message.messageId ?? randomUUID(),
+            role: 'user',
+            text: message.textBlocks.join('\n\n'),
+            outcome: 'guidance',
+          })
           await session.steer(toConversationInput(message))
           // 先接纳引导再解除等待，避免恢复后的模型在看到新指示之前继续旧方向。
           for (const request of pending) {
@@ -442,6 +451,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   public async deleteSession(sessionId: string): Promise<void> {
     this.deleting.add(sessionId)
     try {
+      await this.options.deleteMemorySession?.(sessionId)
       await this.cancel(sessionId)
       // 会话删掉后，它起的后台进程就没人看得到、停得了：一并强杀；没停下的记日志，不拦删除。
       await this.options.shells
@@ -567,11 +577,21 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         reject(error)
         throw error
       })
-      .finally(() => {
+      .finally(async () => {
+        const outcome = run.outcome ?? runOutcome(request, run, 'failed', null)
+        try {
+          await run.captureMemory?.({
+            id: outcome.messageId ?? randomUUID(),
+            role: 'assistant',
+            text: outcome.answer,
+            outcome: outcome.status,
+          })
+        } catch (error) {
+          Log.tag('ConversationRuntime').caught('自动记忆结局入队失败', error)
+        }
         this.active.delete(request.sessionId)
         this.notifyNotesChanged(request.sessionId)
         this.notify(this.settledListeners, request.sessionId, '运行结束通知失败')
-        const outcome = run.outcome ?? runOutcome(request, run, 'failed', null)
         const analytics = this.analytics.get(run)
         if (analytics && this.options.analytics?.generation() === analyticsGeneration)
           this.options.analytics?.recordRuntime(
@@ -678,7 +698,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const shellRoot = workspace
         ? undefined
         : await this.storage.resolveWorkspace(this.options.shellRoot?.(request.sessionId))
+      signal.throwIfAborted()
       const memory = await this.options.memory?.(request, workspace)
+      signal.throwIfAborted()
+      run.captureMemory = memory?.capture
+      await memory?.capture?.({
+        id: request.message.messageId ?? randomUUID(),
+        role: 'user',
+        text: input.text ?? '',
+        outcome: 'submitted',
+      })
       signal.throwIfAborted()
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
@@ -711,6 +740,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         instructions: buildHostInstructions({
           locale: request.locale,
           executionModes: request.executionModes,
+          memoryEnabled: Boolean(memory),
         }),
         agentInstructions: buildHostInstructions({ locale: request.locale }),
         dataDir,

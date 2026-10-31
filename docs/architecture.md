@@ -75,6 +75,10 @@ Node 程序及其子进程使用本机访问权限。Node 内部的文件和子�
 
 主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、本轮改动（`ConversationRunChanges`、`ProjectRunCheckpoints`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
 
+## 长期记忆
+
+长期记忆由 Desktop 后台提取，主模型按需召回。现有记忆开关同时控制增量收集与后台启动；持久待办、退避重试、会话摘要和删除屏障由宿主维护，详见 [自动记忆](./memory.md)。
+
 ## 模型上下文容量
 
 Desktop 通过 Platform 的公开配置取消本地模型用量额度：主任务、worker 子任务和上下文整理不设累计 token、调用次数或回合数额度，主任务与支线共享的每小时 token 额度及累计子任务数量额度同样取消。公开合同要求有限正整数，统一使用 `Number.MAX_SAFE_INTEGER` 表示不限；已有会话再次打开时使用当前配置，无须清空历史用量。用量统计照常保留，模型实际输入输出容量、并发调度、操作权限、取消和执行超时仍按各自合同执行。

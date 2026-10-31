@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 import type { ChatSendRequest } from '@velaros/ipc'
 
 import {
@@ -11,10 +13,14 @@ import {
 // 会话运行时的集成测试把这条链打成独立包，路径别名在那里解析不了，所以相对引用。
 import { spaceRegistry } from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { ConversationMemory } from '../../domain/types/ConversationTypes'
+import { MemoryCaptureStore } from '../../infrastructure/storage/MemoryCaptureStore'
 import { getBrowserSiteName } from '../../utils/storage'
+
+import { type MemoryCaptureOptions, MemoryCaptureService } from './MemoryCaptureService'
 
 /** 一轮运行是哪个会话的：空间、项目根的真实路径、浏览器会话此刻所在站点的地址。 */
 interface MemoryRunTarget {
+  sessionId?: string
   space: ChatSendRequest['space']
   workspace?: string
   site?: string
@@ -29,6 +35,7 @@ interface MemoryRunTarget {
  * 设置里关掉记忆时一轮都不接，已有的记忆留在盘上。
  */
 export interface MemoryServiceApi {
+  capture: MemoryCaptureService
   /** 这一轮运行接的记忆；关了记忆、或定不出作用域（项目会话没有项目根、浏览器会话没进站点）时为 undefined。 */
   forRun(target: MemoryRunTarget): Promise<ConversationMemory | undefined>
   /** 有记忆的作用域，最近更新的在前。 */
@@ -40,6 +47,7 @@ export interface MemoryServiceApi {
 }
 
 interface MemoryServiceOptions {
+  capture?: Pick<MemoryCaptureOptions, 'account' | 'assertAccess' | 'extract'>
   /** 记忆库根目录，绝对路径。 */
   root: string
   /** 设置里的记忆总开关，每轮开始时读。 */
@@ -47,6 +55,7 @@ interface MemoryServiceOptions {
 }
 
 export class MemoryService implements MemoryServiceApi {
+  public readonly capture: MemoryCaptureService
   /** 系统空间的会话共用这一个作用域。 */
   private static readonly SystemScope = 'system'
 
@@ -54,13 +63,24 @@ export class MemoryService implements MemoryServiceApi {
 
   constructor(private readonly options: MemoryServiceOptions) {
     this.store = createMemoryStore({ root: options.root })
+    this.capture = new MemoryCaptureService({
+      store: new MemoryCaptureStore(join(options.root, '.capture', 'state.json')),
+      memories: this.store,
+      enabled: options.enabled,
+      account: options.capture?.account ?? (() => null),
+      assertAccess: options.capture?.assertAccess ?? (() => () => undefined),
+      extract: options.capture?.extract ?? (async () => ({ summary: '', memories: [] })),
+    })
   }
 
   public async forRun(target: MemoryRunTarget): Promise<ConversationMemory | undefined> {
     const name = this.options.enabled() ? MemoryService.scopeOf(target) : null
     if (!name) return undefined
-    const scope = this.store.scope(name)
-    return { scope }
+    const scope = this.capture.scope(name, target.sessionId)
+    return {
+      scope,
+      capture: target.sessionId ? await this.capture.bind(name, target.sessionId) : undefined,
+    }
   }
 
   public listScopes(): Promise<MemoryScopeSummary[]> {
@@ -68,11 +88,11 @@ export class MemoryService implements MemoryServiceApi {
   }
 
   public listEntries(scope: string): Promise<MemoryEntry[]> {
-    return this.store.scope(scope).list()
+    return this.capture.scope(scope).list()
   }
 
   public removeEntry(scope: string, id: string): Promise<MemoryRemoved> {
-    return this.store.scope(scope).remove({ id })
+    return this.capture.remove(scope, { id })
   }
 
   /** 会话落在哪个作用域：按空间描述的分法，缺了分作用域要用的项目根或站点就不接记忆。 */

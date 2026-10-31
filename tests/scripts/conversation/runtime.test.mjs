@@ -1895,9 +1895,10 @@ test('Desktop project transactions reject symlink and parent-directory escapes',
 })
 
 test('saved project memory enters a new session only after explicit recall', async (t) => {
+  let memoryEnabled = true
   const memory = new MemoryService({
     root: join(build, `memory-${Date.now()}`),
-    enabled: () => true,
+    enabled: () => memoryEnabled,
   })
   const f = await fixture(
     t,
@@ -1925,6 +1926,7 @@ test('saved project memory enters a new session only after explicit recall', asy
   const first = port.submit({}, { ...request(f.workspace), space: 'project' })
   await first.accepted
   await first.completed
+  assert.match(f.frames[0].instructions, /宿主在后台自动提取记忆/)
   const [saved] = await memory.listEntries(`project:${f.workspace}`)
   assert.equal(saved?.id, 'reply-style', JSON.stringify(f.frames.at(-1)))
   assert(!JSON.stringify(f.frames[0]).includes('MEMORY-TITLE-UNIQUE'))
@@ -1946,6 +1948,88 @@ test('saved project memory enters a new session only after explicit recall', asy
     JSON.stringify(f.frames.at(-1)).includes('MEMORY-TITLE-UNIQUE'),
     'recall returns the stored content in its scoped result'
   )
+  memoryEnabled = false
+  const disabled = port.submit({}, { ...request(f.workspace), space: 'project' })
+  await disabled.accepted
+  await disabled.completed
+  assert.doesNotMatch(f.frames.at(-1).instructions, /宿主在后台自动提取记忆/)
+  assert.equal((await memory.listEntries(`project:${f.workspace}`))[0]?.id, 'reply-style')
+})
+
+test('Desktop captures durable memory without a main-model save and recalls it in another session', async (t) => {
+  const root = join(build, 'automatic-memory')
+  const memory = new MemoryService({
+    root,
+    enabled: () => true,
+    capture: {
+      account: () => 'fixture-account',
+      assertAccess: () => () => {},
+      extract: async ({ source }) => ({
+        summary: '用户希望结论先行。',
+        memories:
+          source.role === 'user'
+            ? [
+                {
+                  id: 'reply-style',
+                  type: 'feedback',
+                  title: 'AUTO-MEMORY-UNIQUE',
+                  description: '答复先给结论',
+                  content: '用户要求先给结论。',
+                  evidence: { quote: source.text },
+                },
+              ]
+            : [],
+      }),
+    },
+  })
+  t.after(() => memory.capture.close())
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call === 1) {
+        const state = JSON.parse(await readFile(join(root, '.capture', 'state.json'), 'utf8'))
+        assert.equal(state.jobs[0].text, '以后答复先给结论。')
+      }
+      yield {
+        type: 'text',
+        text:
+          call === 2
+            ? execute(
+                input,
+                "import {memory} from 'velaros:system';import {output} from 'velaros';output(await memory.recall({id:'reply-style'}));"
+              )
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      memory: (sendRequest, workspace) =>
+        memory.forRun({ sessionId: sendRequest.sessionId, space: sendRequest.space, workspace }),
+      deleteMemorySession: (sessionId) => memory.capture.deleteSession(sessionId),
+    }
+  )
+  const first = f.runtime
+    .resolve('session')
+    .submit({}, { ...request(f.workspace, '以后答复先给结论。'), space: 'project' })
+  await first.accepted
+  await first.completed
+  await memory.capture.processPending()
+  assert.equal((await memory.listEntries(`project:${f.workspace}`))[0]?.title, 'AUTO-MEMORY-UNIQUE')
+  const second = f.runtime.resolve('next-session').submit(
+    {},
+    {
+      ...request(f.workspace, '按之前的偏好回复。'),
+      sessionId: 'next-session',
+      space: 'project',
+    }
+  )
+  await second.accepted
+  await second.completed
+  assert(JSON.stringify(f.frames.at(-1)).includes('AUTO-MEMORY-UNIQUE'))
+  assert(f.frames.every((frame) => !frame.instructions.includes('AUTO-MEMORY-UNIQUE')))
+  await f.runtime.deleteSession('next-session')
+  await memory.capture.processPending()
+  assert.equal((await memory.listEntries(`project:${f.workspace}`)).length, 1)
 })
 
 test('Desktop completion waits for its durable stream delivery barrier', async (t) => {

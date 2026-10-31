@@ -68,6 +68,7 @@ export function assembleConversation(deps: {
     modelResolver: deps.modelResolver,
   })
   return createConversationRuntime({
+    deleteMemorySession: (sessionId) => deps.memory.capture.deleteSession(sessionId),
     analytics: productAnalyticsMetrics,
     skills: deps.skills,
     computer: deps.computer,
@@ -88,6 +89,7 @@ export function assembleConversation(deps: {
     }),
     memory: (request, workspace) =>
       deps.memory.forRun({
+        sessionId: request.sessionId,
         space: request.space,
         workspace,
         site: deps.browser.getSite(request.sessionId)?.url,

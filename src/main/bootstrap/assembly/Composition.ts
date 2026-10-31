@@ -4,7 +4,7 @@ import { app } from 'electron'
 
 import { Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import type { ModelRuntimeCompositionApi } from '@velaros-ai/model'
+import { createModelRequestClient, type ModelRuntimeCompositionApi } from '@velaros-ai/model'
 import { createComputerHelperLocator, createComputerRuntime } from '@velaros-ai/velaros/computer'
 import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
 import { createLocalFileSearch } from '@velaros-ai/velaros/project'
@@ -13,6 +13,7 @@ import { createPeerTaskDelivery } from '../../adapters/hooks/PeerTaskDelivery'
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { WebSearchPages } from '../../adapters/windows/WebSearchPages'
 import { getVelarHookTargetWindow } from '../../adapters/windows/WindowIdentity'
+import { createMemoryExtractor } from '../../application/runtime/MemoryExtraction'
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { AgentFeedbackService } from '../../application/services/AgentFeedbackService'
 import { AttachmentService } from '../../application/services/AttachmentService'
@@ -122,6 +123,16 @@ class MainComposition {
     const memoryService = new MemoryService({
       root: storagePathService.getMemoryDir(),
       enabled: () => configService.systemConfig.memory.enabled,
+      capture: {
+        account: account.currentAccountId,
+        assertAccess: () => sessionAccess.createLease().assertCurrent,
+        extract: createMemoryExtractor({
+          config: configService,
+          selectModel,
+          modelResolver: this.modelRuntime.agentModelResolver,
+          requests: createModelRequestClient(),
+        }),
+      },
     })
     // 网上查资料（velaros:web）：搜索与读网页跑在不显示的页面里，独立分区，搜索引擎跟设置走。
     const webPages = new WebSearchPages()

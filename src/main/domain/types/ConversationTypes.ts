@@ -24,13 +24,21 @@ import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
+import type { MemoryCaptureSource } from '../rules/MemoryCaptureRules'
+
 import type { AgentFeedbackApi } from './FeedbackTypes'
 
-/** 当前提交的回复语言与执行模式。 */
-export type ConversationHostInstructionOptions = Pick<ChatSendRequest, 'locale' | 'executionModes'>
+/** 当前提交的回复语言、执行模式与实际接入的长期记忆能力。 */
+export type ConversationHostInstructionOptions = Pick<
+  ChatSendRequest,
+  'locale' | 'executionModes'
+> & {
+  memoryEnabled?: boolean
+}
 /** 一轮运行可按需读取的长期记忆作用域。 */
 export interface ConversationMemory {
   scope: MemoryScopeApi
+  capture?(source: MemoryCaptureSource): Promise<void>
 }
 /** 当前模型驱动。 */
 type ConversationModel = ModelDriver
@@ -122,6 +130,7 @@ export interface ConversationRunOutcome {
 }
 /** 单次运行的资源及当前展示快照。 */
 export interface ActiveConversationRun {
+  captureMemory?: ConversationMemory['capture']
   controller: AbortController
   completed: Promise<void>
   handle?: ConversationWorkspaceHandle

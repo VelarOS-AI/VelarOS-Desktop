@@ -883,13 +883,13 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     advancedRuntimeLabel: 'Advanced runtime',
     memoryTitle: 'Memory',
     memoryDescription:
-      'The model saves what it should remember across conversations as memories: each project keeps its own, and system conversations share one. The model recalls relevant memories as needed for the current task.',
+      'Important preferences, context and decisions are extracted in the background and recalled when needed. Memories are stored separately by project, site and system space.',
     memoryEnabledLabel: 'Long-term memory',
     memoryEnabledHint:
-      'When off, conversations no longer read or write memories. Saved memories are kept.',
+      'When off, no new content is collected or extraction started. An extraction already running may finish. Saved memories are kept, but subsequent conversations do not connect to memory.',
     memoryEntriesTitle: 'Saved memories',
     memoryEntriesEmpty:
-      'No memories yet. Things the model decides are worth remembering will show up here.',
+      'No memories yet. Long-term information extracted from conversations will appear here.',
     memoryScopeSystem: 'System space',
     memoryScopeMeta: '{count} memories · updated {time}',
     memoryTypeUser: 'User',
