@@ -50,11 +50,18 @@ export class ConversationScriptBoard {
 
   /** start 建卡（编写中）；delta 只累积不发；end 转为待调度并带上完整源码。 */
   public program(turnId: string, event: ProgramEvent): void {
-    if (event.kind !== 'execute' && event.kind !== 'observe' && event.kind !== 'shell') return
+    if (
+      event.kind !== 'execute' &&
+      event.kind !== 'observe' &&
+      event.kind !== 'shell' &&
+      event.kind !== 'blobs'
+    )
+      return
     const id = `conversation:script:${event.runId}:${turnId}:${event.index}`
     if (event.phase === 'start') {
-      if (event.kind !== 'observe') this.turns.set(turnId, [...(this.turns.get(turnId) ?? []), id])
-      else this.observations.set(turnId, id)
+      if (event.kind === 'execute' || event.kind === 'shell')
+        this.turns.set(turnId, [...(this.turns.get(turnId) ?? []), id])
+      if (event.kind === 'observe') this.observations.set(turnId, id)
       this.open(id, event.kind === 'shell' ? 'execute' : event.kind, event.runId, turnId, 'writing')
       if (event.kind === 'shell') this.cards.get(id)!.projection.language = 'shell'
       this.publish(id)
@@ -70,6 +77,17 @@ export class ConversationScriptBoard {
       status: event.kind === 'observe' ? 'running' : 'queued',
       ...clipSource(card.body),
     })
+  }
+
+  /** 原文声明不执行程序，只有整份响应通过协议检查才表示绑定成功。 */
+  public accept(turnId: string): void {
+    for (const [id, { projection }] of this.cards)
+      if (
+        projection.turnId === turnId &&
+        projection.kind === 'blobs' &&
+        projection.status === 'queued'
+      )
+        this.update(id, { status: 'succeeded' })
   }
 
   /** 回合的执行摘要按顺序对上这一回合的卡；程序事件没建出卡的，按摘要补一张，之后的追踪沿用它。 */
@@ -120,9 +138,8 @@ export class ConversationScriptBoard {
 
   /** 协议没通过的回合一段程序都没执行：撤掉它写的卡，修复后的回合会重新写。 */
   public reject(turnId: string): void {
-    for (const id of this.turns.get(turnId) ?? []) this.update(id, { status: 'discarded' })
-    const observed = this.observations.get(turnId)
-    if (observed) this.update(observed, { status: 'discarded' })
+    for (const [id, { projection }] of this.cards)
+      if (projection.turnId === turnId) this.update(id, { status: 'discarded' })
     this.turns.delete(turnId)
     this.observations.delete(turnId)
   }

@@ -77,7 +77,7 @@ const ScriptStatuses = [
   'cancelled',
   'discarded',
 ]
-const ScriptKinds = ['execute', 'observe']
+const ScriptKinds = ['execute', 'observe', 'blobs']
 const CallStatuses = ['pending', 'succeeded', 'failed', 'cancelled']
 const CallEffects = ['none', 'committed', 'partial', 'unknown']
 const AgentStatuses = ['running', 'awaiting_input', 'completed', 'failed', 'aborted']

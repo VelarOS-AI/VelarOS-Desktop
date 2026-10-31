@@ -3,6 +3,32 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.17",
+      "releasedAt": "2026-10-31",
+      "title": {
+        "zh": "工具卡响应与上下文缓存优化",
+        "en": "Responsive tool cards and context cache improvements"
+      },
+      "added": {
+        "zh": ["新增原文绑定卡，主任务和子任务均可查看 blobs 内容及真实状态。"],
+        "en": ["Inspect blobs source text and its actual binding status in main and child tasks."]
+      },
+      "fixed": {
+        "zh": [
+          "长工具调用卡按需显示正文，减少展开和收起时的卡顿。",
+          "保留仍有效的图片请求前缀，精简重复运行状态，改善缓存复用条件；图片释放后及时移除。",
+          "修复上下文整理在追加状态说明后略超容量时无法继续的问题。",
+          "修复单行模块说明漏出能力成员、浏览器小数坐标被错误拒绝的问题。"
+        ],
+        "en": [
+          "Render tool details on demand to reduce delays when expanding and collapsing long calls.",
+          "Preserve prefixes for still-authorized images and compact repeated runtime state; remove images when their leases end.",
+          "Recover bounded context projections when final status overhead would otherwise block maintenance.",
+          "Fix missing capability members in single-line module descriptions and rejected fractional browser coordinates."
+        ]
+      }
+    },
+    {
       "version": "0.2.16",
       "releasedAt": "2026-10-30",
       "title": {

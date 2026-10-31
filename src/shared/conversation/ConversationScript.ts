@@ -1,10 +1,10 @@
 import type { ActInvocationSummary } from '@velaros-ai/velaros/contracts'
 
-/** 脚本执行展示沿用可靠 notice 通道：模型一轮里的一个 execute 或 observe 声明一张卡。 */
+/** 程序与原文展示沿用可靠 notice 通道：每个 execute、observe 或 blobs 声明一张卡。 */
 export const ConversationScriptNotice = 'conversation-script'
 
-/** 程序声明的种类：execute 这一轮执行一次；observe 登记持续观察，从下一回合起每帧运行。 */
-export type ConversationScriptKind = 'execute' | 'observe'
+/** execute 执行一次，observe 登记持续观察，blobs 绑定原文而不执行。 */
+export type ConversationScriptKind = 'execute' | 'observe' | 'blobs'
 
 type ConversationScriptStatus =
   'writing' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'

@@ -676,6 +676,7 @@ async function fixture(t, generate, overrides = {}) {
   let configurations = 0
   const model = {
     id: 'integration-model',
+    nativeTools: Boolean(overrides.fixtureNativeTools),
     limits: { contextTokens: 128000, inputTokens: 110000, outputTokens: 12000 },
     estimate: async () => ({ tokens: 1000, precision: 'exact', basis: 'test' }),
     async *stream(input, signal) {
@@ -1098,6 +1099,62 @@ test('explicit Desktop independent review repairs a missing artifact and account
   assert.equal([...ledger.values()].filter((row) => row.coverage === 'known').length, 3)
   assert.equal([...ledger.values()].filter((row) => row.coverage === 'unknown').length, 4)
 })
+
+test(
+  'native blobs reach Desktop cards and preserve the exact text used by a real program',
+  { timeout: 30000 },
+  async (t) => {
+    const original = '// original text\n`${literal}` **unchanged** <article>原文</article>'
+    const f = await fixture(
+      t,
+      async function* (_input, _signal, call) {
+        assert(call <= 2)
+        if (call === 1) {
+          yield {
+            type: 'tool-call',
+            value: { id: 'blob-source', name: 'blobs', input: { name: 'content', text: original } },
+          }
+          yield {
+            type: 'tool-call',
+            value: {
+              id: 'use-source',
+              name: 'exec',
+              input: {
+                code: "// 保存绑定原文\nimport {blobs} from 'velaros:program';import {writeFile} from 'node:fs/promises';await writeFile('bound.txt',blobs.content);console.log('saved');",
+              },
+            },
+          }
+        } else
+          yield {
+            type: 'tool-call',
+            value: { id: 'finish', name: 'done', input: { message: '原文已保存。' } },
+          }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      { fixtureNativeTools: true }
+    )
+    const run = f.runtime
+      .resolve('session')
+      .submit({}, request(f.workspace, 'Save the supplied source text exactly.'))
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
+    assert.equal(await readFile(join(f.workspace, 'bound.txt'), 'utf8'), original)
+    const cards = f.events
+      .filter((event) => event.kind === 'conversation-script')
+      .map((event) => event.payload)
+    const blobs = cards.filter((card) => card.kind === 'blobs')
+    assert.deepEqual(
+      blobs.map((card) => card.status),
+      ['writing', 'queued', 'succeeded']
+    )
+    assert.equal(blobs.at(-1).source, original)
+    const executed = cards.filter((card) => card.kind === 'execute').at(-1)
+    assert.equal(executed.status, 'succeeded')
+    assert.notEqual(blobs.at(-1).id, executed.id)
+    assert.match(executed.processOutput, /saved/u)
+  }
+)
 
 test(
   'Desktop sends through the real ScriptAct loop, edits a file, runs a command, streams and restores context',

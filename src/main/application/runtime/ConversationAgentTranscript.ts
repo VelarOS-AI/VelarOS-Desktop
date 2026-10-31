@@ -55,8 +55,10 @@ export class ConversationAgentTranscript {
       this.preview += event.text
       this.text.preview({ ...payload, phase: 'preview', text: this.preview })
     }
-    if (event.type === 'accepted')
+    if (event.type === 'accepted') {
+      this.board.accept(event.turnId)
       this.text.settle({ ...payload, phase: 'accepted', text: event.text })
+    }
     if (event.type === 'rejected') {
       this.thinking.reject(turnId)
       this.board.reject(turnId)

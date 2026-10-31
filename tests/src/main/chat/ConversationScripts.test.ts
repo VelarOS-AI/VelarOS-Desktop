@@ -132,6 +132,36 @@ function writeProgram(
   target.program(turnId, { type: 'program', runId: 'run-1', index, kind, phase: 'end', text: '' })
 }
 
+void test('blobs settle only after acceptance and never shift execution positions', () => {
+  const { emitted, board: target } = board()
+  const original = 'const html = `literal ${value} \\n`;'
+  writeProgram(target, 0, original, 'blobs')
+  assert.equal(emitted.at(-1)?.kind, 'blobs')
+  assert.equal(emitted.at(-1)?.status, 'queued')
+  assert.equal(emitted.at(-1)?.source, original)
+  writeProgram(target, 1, Source)
+  target.accept('another-turn')
+  assert.equal(emitted.filter((item) => item.kind === 'blobs').at(-1)?.status, 'queued')
+  target.accept('turn-1')
+  target.trace(trace([execution(ExecutionA, 0)]))
+  assert.equal(target.cardOf(ExecutionA), 'conversation:script:run-1:turn-1:1')
+  assert.equal(emitted.filter((item) => item.kind === 'blobs').at(-1)?.status, 'succeeded')
+  target.settle()
+  assert.equal(emitted.filter((item) => item.kind === 'blobs').at(-1)?.status, 'succeeded')
+})
+
+void test('rejected or interrupted blobs are not shown as successfully bound', () => {
+  const { emitted, board: target } = board()
+  writeProgram(target, 0, 'rejected text', 'blobs')
+  target.reject('turn-1')
+  target.accept('turn-1')
+  assert.equal(emitted.at(-1)?.status, 'discarded')
+  writeProgram(target, 0, 'partial response', 'blobs', 'turn-2')
+  target.settle()
+  assert.equal(emitted.at(-1)?.status, 'cancelled')
+  assert.deepEqual(target.pendingTurns(), [])
+})
+
 void test('Shell previews retain their language and source through execution trace updates', () => {
   const { emitted, board: target } = board()
   const source = "# 查看目录\nprintf '%s' '$literal'"

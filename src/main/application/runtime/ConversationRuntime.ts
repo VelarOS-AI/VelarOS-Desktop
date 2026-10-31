@@ -757,6 +757,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           executing = event.status === 'executing' || (executing && event.status === 'waiting')
         // program 事件不带回合身份：它总属于最近开始的那个回合。
         if (event.type === 'program' && lastTurn) scripts.program(lastTurn, event)
+        if (event.type === 'accepted') scripts.accept(event.turnId)
         if (event.type === 'rejected') {
           scripts.reject(event.turnId)
           thinking.reject(event.turnId)

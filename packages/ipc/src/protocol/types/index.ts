@@ -51,8 +51,8 @@ export interface ScriptExecutionBlock {
   type: 'script-execution'
   /** 稳定身份，同一张卡的更新原位替换。 */
   id: string
-  /** 哪种程序声明：execute 这一轮执行一次，observe 登记持续观察；升级前存下的块没有，按 execute 读。 */
-  kind?: 'execute' | 'observe'
+  /** execute 执行一次，observe 登记持续观察，blobs 绑定原文；省略时按 execute 读。 */
+  kind?: 'execute' | 'observe' | 'blobs'
   turnId: string
   status: 'writing' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
   source: string

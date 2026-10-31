@@ -36,6 +36,17 @@ const script = (
 })
 const text = (turnId: string, value: string): TextBlock => ({ type: 'text', text: value, turnId })
 
+void test('blobs survive saved-block projection without treating their contents as a task title', () => {
+  const original = '// this is original document text\n${literal} **not a task title**'
+  const projected = projectScriptExecutionBlockForUi(
+    script('turn-blob', original, { kind: 'blobs', calls: [] })
+  )
+  assert.equal(projected.kind, 'blobs')
+  assert.equal(projected.title, '')
+  assert.equal(projected.source, original)
+  assert.equal(projected.status, 'succeeded')
+})
+
 void test('every card, execute or observe, takes its title from the first comment of its own script', () => {
   const observe = script('turn-1', '// 每回合查看根目录文件\nawait shell.run()', {
     kind: 'observe',
