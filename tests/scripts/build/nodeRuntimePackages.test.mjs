@@ -29,6 +29,8 @@ test('standalone default npm resources run without workspace dependencies and re
   t.after(() => rm(root, { recursive: true, force: true }))
   const directory = join(root, 'node-runtime')
   await prepareNodeRuntimePackages(resolve(import.meta.dirname, '../../..'), directory)
+  const inventory = JSON.parse(await readFile(join(directory, 'manifest.json'), 'utf8'))
+  assert(!Object.keys(inventory.files).some((path) => path.split('/').includes('.gitkeep')))
   assert((await assertNodeRuntimePackages(directory, process.execPath)) > 0)
   await assertSafeFileTree(directory, 'default npm resources', {
     declarationRoot: directory,

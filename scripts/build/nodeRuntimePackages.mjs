@@ -67,7 +67,12 @@ export async function prepareNodeRuntimePackages(repository, destination) {
           !path
             .split(/[\\/]/u)
             .some((part) =>
-              ['.git', '.DS_Store', ...(bundled.length ? [] : ['node_modules'])].includes(part)
+              [
+                '.git',
+                '.gitkeep',
+                '.DS_Store',
+                ...(bundled.length ? [] : ['node_modules']),
+              ].includes(part)
             ) && !SourceOnly.test(path)
         )
       },

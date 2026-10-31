@@ -3,7 +3,7 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
-      "version": "0.2.19",
+      "version": "0.2.20",
       "releasedAt": "2026-10-31",
       "title": {
         "en": "Simpler project editing and evaluation for everyone",
