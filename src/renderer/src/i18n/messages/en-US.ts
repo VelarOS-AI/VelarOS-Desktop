@@ -1,6 +1,13 @@
 import { conversationEnUSMessages, mergeConversationMessages } from '@velaros-ai/ui/conversation'
 
 export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, {
+  taskUsage: {
+    requests: 'Requests',
+    title: 'Task usage',
+    input: 'Input',
+    output: 'Output',
+    cache: 'Cache hit',
+  },
   status: {
     phaseExecuting: 'Executing',
     phaseResearching: 'Thinking',

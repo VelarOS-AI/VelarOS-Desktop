@@ -38,6 +38,7 @@ import type { WorkspaceSessionControlProps } from '@/components/business/workspa
 import { ChatContextUsageIndicator } from '@/components/chat/ChatContextUsageIndicator'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
 import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
+import { ChatTaskUsageSummary } from '@/features/chat/components/ChatTaskUsageSummary'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
 import { createLiveChatToolRenderCapabilities } from '@/hooks/chat/createLiveChatToolRenderCapabilities'
@@ -147,7 +148,12 @@ export function ChatSessionPaneSurface({
     ...composerControl,
     slots: {
       ...composerControl.slots,
-      contextUsageIndicator: <ChatContextUsageIndicator variant="icon" />,
+      contextUsageIndicator: (
+        <>
+          <ChatContextUsageIndicator variant="icon" />
+          <ChatTaskUsageSummary sessionId={sessionId} />
+        </>
+      ),
     },
   }
   const composer = <ChatSurfaceComposer control={composerControlWithChrome} variant={variant} />

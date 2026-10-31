@@ -1,6 +1,13 @@
 import { conversationZhCNMessages, mergeConversationMessages } from '@velaros-ai/ui/conversation'
 
 export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, {
+  taskUsage: {
+    requests: '请求数',
+    title: '本次任务用量',
+    input: '输入',
+    output: '输出',
+    cache: '缓存命中',
+  },
   status: {
     phaseExecuting: '执行中',
     phaseResearching: '思考中',

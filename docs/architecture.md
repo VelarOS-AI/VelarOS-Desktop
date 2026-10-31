@@ -49,7 +49,7 @@ Platform 与 UI 默认消费 `resources/runtime-snapshot.json` 固定的发布�
 
 `velaros:console` 将现有命令台提供给模型：开发服务器可在任务完成后继续运行，在后台任务页查看或停止；删除会话和退出应用仍回收进程。能力绑定宿主会话，不能用模型输入伪造其他会话身份。进程停止的回执等待异步依赖清理完成。
 
-模型常驻说明包含 Node 环境、默认 npm 包、工作目录、执行协议与宿主能力目录入口。命令使用 Execa，计算和文件处理使用 Node 标准库；浏览器、应用命令台、跨会话协作和界面交付等能力的类型说明按需从 `VELAROS_HOST_DIR` 读取，客户端使用目录中的包名直接 import。项目内核只在项目空间启用；浏览器携带的工作目录用于产物与命令路径。需要项目事务、冲突保护或撤回时，一次 `edit` 直接接收路径和改动。联调中的 Platform 候选进一步支持 `write.expectedText` 复用 Node 已读原文，`null` 只允许新建，无需额外 `read/select`；固定发布快照尚未包含该字段。片段替换使用 `replace.oldText`；结构定位仍可按需使用 `select/patch`。
+模型常驻说明包含 Node 环境、默认 npm 包、工作目录、执行协议与宿主能力目录入口。命令使用 Execa，计算和文件处理使用 Node 标准库；浏览器、应用命令台、跨会话协作和界面交付等能力的类型说明按需从 `VELAROS_HOST_DIR` 读取，客户端使用目录中的包名直接 import。项目内核只在项目空间启用；浏览器携带的工作目录用于产物与命令路径。需要项目事务、冲突保护或撤回时，一次 `edit` 直接接收路径和改动。Platform 支持 `write.expectedText` 复用 Node 已读原文，`null` 只允许新建，无需额外 `read/select`。片段替换使用 `replace.oldText`；结构定位仍可按需使用 `select/patch`。
 
 Node 的每轮输入显示当前任务、有效材料、失败和后台工作；空观察区、空笔记以及内部统计由宿主保存。宿主目录里的同名 `.d.ts` 与 `.mjs` 分别提供正式类型合同和普通 ES 模块客户端，文件名由模块身份确定。
 
@@ -61,7 +61,7 @@ browser Skill 可在日常、项目和浏览器工作区使用。日常与项目
 
 模型通过 `velaros:skills` 按需查询规范、校验包、管理安装库、加载已安装说明，无须用户先勾选。安装、卸载等写操作仍接入宿主确认；新安装或升级的代次在下一轮进入发现目录。Desktop 为 npm 安装器启用 `install-links`，将 `file:` 依赖复制到安装环境，避免暂存目录发布为固定代次后链接失效。
 
-Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认预装 Execa、@vscode/ripgrep、globby、diff 与 yaml，直接使用标准 import。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察及脚本维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。原生工具模型默认使用 list/read/submit 材料协议整理上下文，仍校验读取授权、材料送达、资源预算和原子发布；Windows 不可用的只读进程隔离不会因此放宽。
+Desktop 的 JavaScript 执行统一使用随产品提供的 Node 运行 ESM。内部工具调用协议配置持久化为 `system.advancedRuntime.toolProtocol`：`auto` 跟随 Platform 评测默认，`tools` 选择原生 JSON，`text` 选择自定义文本协议；每次发送读取最新配置并传入 `createRuntime({ protocol: { transport } })`。两种入口共用执行、观察、原文绑定、异步调度与显式完成逻辑。默认预装 Execa、@vscode/ripgrep、globby、diff、yaml、fs-extra、ts-morph、TypeScript、Prettier、Cheerio、csv-parse、csv-stringify、lodash-es、date-fns、p-limit、JSZip 与 Zod，直接使用标准 import；版本与文档按需从运行目录发现。每个程序创建独立进程，execution 宿主统一管理审批、取消和进程树回收。自定义包按当前会话授权生成，按需导入；普通 Node 的标准库、npm 依赖和文件模块由原生解析器处理。观察及脚本维护通过只读进程口执行，额外访问范围仅包括本次输出文件与会话桥。原生工具模型默认使用 list/read/submit 材料协议整理上下文，仍校验读取授权、材料送达、资源预算和原子发布；Windows 不可用的只读进程隔离不会因此放宽。
 
 Node 程序及其子进程使用本机访问权限。Node 内部的文件和子进程操作不形成逐条 Kernel 调用；宿主能力桥仍逐次授权。进程成功退出只证明程序正常结束，任务正确性须由实际产物与验证结果确认。
 

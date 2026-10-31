@@ -3,6 +3,42 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.18",
+      "releasedAt": "2026-10-31",
+      "title": {
+        "en": "Simpler project editing and evaluation for everyone",
+        "zh": "简化项目编辑与开放评测调试"
+      },
+      "added": {
+        "en": [
+          "Enable Debug mode from settings in both production and development builds.",
+          "Compare runs within a branch, filter models and issues, and export metrics as CSV.",
+          "Use preinstalled fs-extra, ts-morph, Prettier, Cheerio, CSV, date and archive libraries.",
+          "Add a compact task usage card aggregating parent and child agent input, output, and cache hits with a theme-colored progress bar."
+        ],
+        "zh": [
+          "所有用户均可在设置中开启 Debug 模式，正式版和开发版行为一致。",
+          "评测台支持同一支线多次运行比较、模型与问题筛选及 CSV 导出。",
+          "预装 fs-extra、ts-morph、Prettier、Cheerio、CSV、日期、压缩等常用库。",
+          "新增紧凑任务用量浮卡，汇总主、子 Agent 的输入、输出及缓存命中，使用主题色进度条。"
+        ]
+      },
+      "fixed": {
+        "en": [
+          "Use Node for ordinary file operations and submit protected project transactions with already-read text, retaining conflict detection and undo.",
+          "Clarify newline normalization and exact-match conflict checks, and guide focused validation before full checks.",
+          "Include npm dependencies that share names with Node built-ins in packaged runtimes.",
+          "Collapse thinking and consecutive tool activity by default, show current phases and failure summaries, and retain user expansion choices."
+        ],
+        "zh": [
+          "普通文件操作直接使用 Node；项目事务支持复用已读原文，一次提交并保留冲突保护和撤回。",
+          "明确规范化读取与逐字冲突校验的换行差异，减少重复读取及无效全量检查。",
+          "修复与 Node 内置模块同名的 npm 依赖在打包时遗漏的问题。",
+          "思考和连续工具活动默认折叠，显示当前阶段及失败摘要，并保留用户展开选择。"
+        ]
+      }
+    },
+    {
       "version": "0.2.17",
       "releasedAt": "2026-10-31",
       "title": {

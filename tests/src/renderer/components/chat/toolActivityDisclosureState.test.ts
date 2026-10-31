@@ -4,14 +4,14 @@ import { describe, test } from 'node:test'
 import { shouldInitiallyExpandToolActivityDisclosure } from '@velaros-ai/ui/conversation'
 
 void describe('tool activity disclosure state', () => {
-  void test('starts running activity expanded without making runtime state a permanent lock', () => {
+  void test('starts running activity collapsed so tools only expand on request', () => {
     assert.equal(
       shouldInitiallyExpandToolActivityDisclosure({
         autoCollapseAfterPaint: false,
         defaultExpanded: false,
         hasRunningTool: true,
       }),
-      true
+      false
     )
   })
 

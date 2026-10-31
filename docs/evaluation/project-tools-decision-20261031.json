@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "benchmark": "project-tools-ab-20261031.json",
+  "decision": {
+    "ordinaryFiles": "默认使用 Node 文件 API 和预装成熟库，不强制使用 project。",
+    "project": "保留事务、原文冲突保护、原子提交与撤回；需要时一次 edit 复用 Node 已读原文。结构选择与 patch 按需使用。",
+    "libraries": "预装常用成熟库，版本和类型文档按需发现，不重复安装或把全文常驻上下文。",
+    "promptBudget": "长度是可调整的评审预算，说明写在字段旁；必要合同与示例优先保留，不作运行时截断。Desktop 标准 Node 集成场景为 4200 字符。"
+  },
+  "observations": {
+    "forcedMeanWallMs": 1109238,
+    "optionalMeanWallMs": 827401.5,
+    "optionalWallReductionPercent": 25.408,
+    "forcedWeightedCacheReadPercent": 91.3251,
+    "optionalWeightedCacheReadPercent": 93.0379,
+    "quality": "按需第二轮通过全部独立功能和交互检查并保留旧测试，因此采用这一实现。按需第一轮有 CSV 字段换行保真缺陷；强制第一轮删除了一个旧测试。不能只按速度或退出码选优。"
+  },
+  "changes": [
+    "采用按需第二轮的多运行评测表、交集筛选与 CSV 导出，补齐使用文档并铺满表格宽度。",
+    "增加 CSV 字段内部 LF、CRLF、CR 原样保留的回归，保留原有全部指标测试。",
+    "说明 project.read.text 会规范化换行，write.expectedText 应使用 Node 原文；不放宽冲突判断。",
+    "提示先检查旧实现、合同、调用方及旧测试；先做相关验证再跑全量门禁，不删减旧测试过门禁。",
+    "Node 到 project 的真实宿主集成覆盖 CRLF 原文提交、撤回及陈旧内容导致整批拒绝。",
+    "修复打包遗漏与 Node 内置模块同名的 npm 依赖，验证独立 Node 资源闭包。",
+    "Debug 设置、偏好状态与页面入口均移除开发环境限制，正式版默认关闭且可持久开启。"
+  ],
+  "focusedValidation": {
+    "evaluationUnitTests": { "passed": 7, "failed": 0 },
+    "pageRegistryTests": { "passed": 5, "failed": 0 },
+    "independentFunctionalChecks": { "passed": 11, "failed": 0 },
+    "browserInteractions": { "passed": 8, "failed": 0, "pageErrors": [] },
+    "narrowPanel": { "viewport": 420, "bodyWidth": 420, "tableScrollsInsidePanel": true },
+    "hostInstructionTests": { "passed": 29, "failed": 0 },
+    "productionDebug": {
+      "actualComponents": ["PreferencesSettingsSection", "AppConfigProvider", "isPageVisible"],
+      "checks": ["正式构建开关可见", "默认关闭", "开启入口生效", "刷新后保留", "关闭后入口隐藏"],
+      "fixtureScope": "其余设置数据使用固定夹具；不调用模型和账号接口。",
+      "pageErrors": []
+    },
+    "projectEditTests": { "passed": 33, "failed": 0, "assertions": 1609 }
+  },
+  "limits": [
+    "每种策略仅两轮、同一项真实项目修改任务，不能推广为所有任务的速度或质量排名。",
+    "缓存为服务商实际报告的读取用量占输入用量；没有旧版本在线对照，不能据此声称缓存较旧版本提升。",
+    "本轮修正后做集成与回归验证，没有重跑模型 A/B，不声称已证明提示修正改变了模型决策。",
+    "Windows 本机不支持的严格进程隔离仍拒绝执行，完整隔离测试由 Linux CI 承担。",
+    "原始四轮试验及其失败证据保持不变；采用后的检查单独保存。"
+  ]
+}
