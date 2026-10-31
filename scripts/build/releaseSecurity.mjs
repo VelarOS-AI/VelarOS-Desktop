@@ -322,18 +322,7 @@ async function verifyProductionBuild(root = repoRoot) {
   if (!windowManager.includes('devTools: is.dev')) {
     throw new Error('生产 BrowserWindow 必须通过 devTools: is.dev 关闭调试能力')
   }
-  const preferencesProvider = await readFile(
-    join(root, 'src/renderer/src/hooks/app/provider/AppConfigProvider.tsx'),
-    'utf8'
-  )
-  if (
-    !preferencesProvider.includes('debugFeaturesAvailable = import.meta.env.DEV') ||
-    !preferencesProvider.includes(
-      'debugFeaturesEnabled: debugFeaturesAvailable && rendererPreferences.debugFeaturesEnabled'
-    )
-  ) {
-    throw new Error('生产 renderer 必须把调试能力强制归一为关闭')
-  }
+  // 应用内 Debug 是持久化用户偏好，正式版也可开启；它不控制上面的原生 DevTools 安全边界。
   console.log(
     `release build security ok: ${fileCount} files, ${(byteCount / 1024 / 1024).toFixed(1)} MiB, no source maps`
   )

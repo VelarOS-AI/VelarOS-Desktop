@@ -18,6 +18,7 @@ import {
   assertWindowsSetupConfiguration,
   describeAsarEntry,
   normalizeAsarEntry,
+  verifyProductionBuild,
 } from '../../../scripts/build/releaseSecurity.mjs'
 import { assertSuccessfulMacLaunchSmoke } from '../../../scripts/build/verifyMacLaunch.mjs'
 
@@ -52,6 +53,36 @@ test('accepts minified bundles without source map metadata', async () => {
   const files = await assertSafeFileTree(root, 'fixture')
   assert.equal(files.length, 2)
 })
+
+test(
+  'production permits user debug preferences while still denying native DevTools',
+  {
+    skip: process.platform === 'darwin' && 'Native signing is verified by the macOS release runner',
+  },
+  async () => {
+    const files = {
+      'build/electron/main/index.mjs': 'export const ready=true;',
+      'build/electron/preload/index.mjs': 'export const ready=true;',
+      'build/electron/renderer/index.js': 'globalThis.ready=true;',
+      'src/main/adapters/windows/WindowManager.ts': 'const options = { devTools: is.dev }',
+      'src/renderer/src/hooks/app/provider/AppConfigProvider.tsx':
+        'const preferences = { debugFeaturesEnabled: true }',
+    }
+    for (const path of [
+      'electron.vite.config.ts',
+      'electron-builder.yml',
+      'resources/packaging/entitlements.mac.plist',
+    ])
+      files[path] = await readFile(join(repoRoot, path), 'utf8')
+    const root = await fixture(files)
+    assert.equal((await verifyProductionBuild(root)).fileCount, 3)
+    await writeFile(
+      join(root, 'src/main/adapters/windows/WindowManager.ts'),
+      'const options = { devTools: true }'
+    )
+    await assert.rejects(verifyProductionBuild(root), /devTools: is\.dev/u)
+  }
+)
 
 test('rejects source map and TypeScript files', async () => {
   const root = await fixture({ 'main/index.mjs.map': '{}', 'preload/index.ts': 'export {}' })

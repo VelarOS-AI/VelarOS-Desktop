@@ -3,7 +3,7 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
-      "version": "0.2.18",
+      "version": "0.2.19",
       "releasedAt": "2026-10-31",
       "title": {
         "en": "Simpler project editing and evaluation for everyone",
@@ -28,13 +28,15 @@
           "Use Node for ordinary file operations and submit protected project transactions with already-read text, retaining conflict detection and undo.",
           "Clarify newline normalization and exact-match conflict checks, and guide focused validation before full checks.",
           "Include npm dependencies that share names with Node built-ins in packaged runtimes.",
-          "Collapse thinking and consecutive tool activity by default, show current phases and failure summaries, and retain user expansion choices."
+          "Collapse thinking and consecutive tool activity by default, show current phases and failure summaries, and retain user expansion choices.",
+          "Allow production builds to honor the Debug setting during release verification."
         ],
         "zh": [
           "普通文件操作直接使用 Node；项目事务支持复用已读原文，一次提交并保留冲突保护和撤回。",
           "明确规范化读取与逐字冲突校验的换行差异，减少重复读取及无效全量检查。",
           "修复与 Node 内置模块同名的 npm 依赖在打包时遗漏的问题。",
-          "思考和连续工具活动默认折叠，显示当前阶段及失败摘要，并保留用户展开选择。"
+          "思考和连续工具活动默认折叠，显示当前阶段及失败摘要，并保留用户展开选择。",
+          "发布检查允许正式版使用设置中的 Debug 开关。"
         ]
       }
     },
