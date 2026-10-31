@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const platformSnapshotDirectory = 'build/runtime-packages'
 
 function platformSnapshotSpecification(entry) {
-  return `file:${platformSnapshotDirectory}/${entry.fileName}`
+  return `file:${platformSnapshotDirectory}/${entry.sha256}/${entry.fileName}`
 }
 
 export function verifyPlatformSnapshotLock(snapshot, lockfile) {
@@ -88,7 +88,7 @@ async function verifyArchive(file, entry) {
 export async function verifyPlatformSnapshot(root, { downloadMissing = false } = {}) {
   const snapshot = await readPlatformSnapshot(root)
   for (const entry of snapshot.packages) {
-    const archive = path.join(root, platformSnapshotDirectory, entry.fileName)
+    const archive = path.join(root, platformSnapshotDirectory, entry.sha256, entry.fileName)
     try {
       await lstat(archive)
     } catch (error) {
