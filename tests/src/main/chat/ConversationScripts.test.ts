@@ -10,6 +10,74 @@ const ExecutionA = '11111111-1111-4111-8111-111111111111'
 const ExecutionB = '22222222-2222-4222-8222-222222222222'
 const Source = '// 查系统版本\nconst r = await shell.run({ command: "sw_vers" })'
 
+void test('running timestamps belong to the execution and survive trace replay, not view mounts', () => {
+  let now = 1_000
+  const emitted: ConversationScriptProjection[] = []
+  const target = new ConversationScriptBoard(
+    (item) => emitted.push(item),
+    () => now
+  )
+  writeProgram(target, 0, Source)
+  assert.equal(emitted.at(-1)?.startedAt, undefined)
+  target.trace(trace([execution(ExecutionA, 0, { status: 'queued', durationMs: null })]))
+  assert.equal(emitted.at(-1)?.startedAt, undefined)
+  now = 10_000
+  target.trace(trace([execution(ExecutionA, 0, { status: 'running', durationMs: null })]))
+  assert.equal(emitted.at(-1)?.startedAt, 10_000)
+  now = 70_000
+  const count = emitted.length
+  target.trace(trace([execution(ExecutionA, 0, { status: 'running', durationMs: null })]))
+  assert.equal(emitted.length, count)
+  assert.equal(emitted.at(-1)?.startedAt, 10_000)
+  target.trace(trace([execution(ExecutionA, 0, { durationMs: 60_000 })]))
+  assert.equal(emitted.at(-1)?.startedAt, 10_000)
+  assert.equal(emitted.at(-1)?.durationMs, 60_000)
+})
+
+void test('adopted traces start clocks only when running was actually observed', () => {
+  const emitted: ConversationScriptProjection[] = []
+  const target = new ConversationScriptBoard(
+    (item) => emitted.push(item),
+    () => 50_000
+  )
+  target.trace(trace([execution(ExecutionA, 0)]))
+  assert.equal(emitted.at(-1)?.startedAt, undefined)
+  target.trace(
+    trace([execution(ExecutionB, 0, { status: 'running', durationMs: null })], [], 'turn-2')
+  )
+  assert.equal(emitted.at(-1)?.startedAt, 50_000)
+})
+
+void test('late program events adopt early execution cards without duplicates or terminal regression', () => {
+  const emitted: ConversationScriptProjection[] = []
+  const target = new ConversationScriptBoard((item) => emitted.push(item))
+  target.trace(
+    trace([
+      execution(ExecutionA, 0, { status: 'running', durationMs: null }),
+      execution(ExecutionB, 1, { processOutput: 'already done' }),
+    ])
+  )
+  const firstId = target.cardOf(ExecutionA)
+  const secondId = target.cardOf(ExecutionB)
+  assert(firstId)
+  assert(secondId)
+  writeProgram(target, 0, 'bound source', 'blobs')
+  writeProgram(target, 1, Source)
+  writeProgram(target, 2, Source)
+  target.accept('turn-1')
+  const latest = new Map(emitted.map((item) => [item.id, item]))
+  assert.equal(latest.get(firstId)?.status, 'running')
+  assert.equal(latest.get(secondId)?.status, 'succeeded')
+  assert.equal(latest.get(secondId)?.processOutput, 'already done')
+  assert.equal([...latest.values()].filter((item) => item.kind === 'execute').length, 2)
+  target.trace(trace([execution(ExecutionA, 0), execution(ExecutionB, 1)]))
+  target.settle()
+  assert.deepEqual(target.pendingTurns(), [])
+  assert(!emitted.some((item) => item.status === 'cancelled'))
+  assert.equal(target.cardOf(ExecutionA), firstId)
+  assert.equal(target.cardOf(ExecutionB), secondId)
+})
+
 function execution(
   executionId: string,
   position: number,

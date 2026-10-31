@@ -60,7 +60,7 @@ HTTP 调用方还可以给 `config.requireExactModel: true`：指定的 provider
 - 不经界面的回答（`input`、`approve`、`reject`）界面照样跟上：主进程交上回答后流里先到一条 `phase`，停在等回答的会话收到它就走卡上回答的同一个转换（`applyInteractionAnswerToSession`）切回运行并重新开流（`applyStreamStateToSession`），后面的卡片、脚本卡与回答实时显示。
 - `navigate --page` 取 `chat` / `tasks` / `archive` / `profile` / `token-usage` / `settings`；设置页 `--tab` 取 `preferences` / `permissions` / `model` / `memory` / `skills` / `plugins`，别的回 `INVALID_TAB`。
 - `focus` 对已归档的 folder 与界面同策略不切换选中，命令照样回 `focused:true`；要分辨就看 `list` 里该 folder 的 `archivedAt`。
-- `transcript` 读磁盘转录：正文截到 4000 字、思考 1200 字、工具结果 4000 字（参数原样），其它块（含 html-artifact）逐字段截到 600 字透传。`debug` 读 renderer 存下的会话快照：最近 24 条请求摘要、执行记录与上下文用量；`--full` 放宽摘要截断并给出全部用量遥测。
+- `transcript` 读磁盘转录：正文截到 4000 字、思考 1200 字、工具结果 4000 字（参数原样），其它块（含 html-artifact）逐字段截到 600 字透传。`debug` 读 renderer 存下的会话快照：最近 24 条请求摘要、执行记录与上下文用量；`--full` 放宽摘要截断并给出全部用量遥测。两者均按目标会话直接读取最新归档，不扫描或还原其他历史会话。
 
 ## 截图、配置与坑
 

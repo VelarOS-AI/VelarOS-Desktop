@@ -6,6 +6,7 @@ import type { ScriptExecutionBlock, TextBlock } from '@velaros/ipc/protocol'
 import {
   projectConversationWorkerThreadForUi,
   projectProductConversationMessageForUi,
+  restoreConversationBlockForProduct,
 } from '@/runtime/conversation/projectProductConversationForUi'
 import { projectScriptExecutionBlockForUi } from '@/runtime/conversation/scriptExecutionProjection'
 
@@ -35,6 +36,16 @@ const script = (
   ...changes,
 })
 const text = (turnId: string, value: string): TextBlock => ({ type: 'text', text: value, turnId })
+
+void test('persisted execution timestamps survive UI projection and restoration', () => {
+  const original = script('running', '// 正在读取', { status: 'running', startedAt: 10_000 })
+  const projected = projectScriptExecutionBlockForUi(JSON.parse(JSON.stringify(original)))
+  assert.equal(projected.startedAt, 10_000)
+  const restored = restoreConversationBlockForProduct(projected)
+  assert.equal(restored.type, 'script-execution')
+  if (restored.type === 'script-execution') assert.equal(restored.startedAt, 10_000)
+  assert.equal(projectScriptExecutionBlockForUi(script('missing')).startedAt, undefined)
+})
 
 void test('blobs survive saved-block projection without treating their contents as a task title', () => {
   const original = '// this is original document text\n${literal} **not a task title**'

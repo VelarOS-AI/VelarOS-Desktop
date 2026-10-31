@@ -659,16 +659,19 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     let lastTurn: string | undefined
     // 这一回合的响应派发了执行、还没进下一回合：执行开始到下一回合思考之间，等执行收尾的 waiting 也算
     let executing = false
-    const traces = new ConversationTraceQueue((turnId, final) =>
-      this.projectTrace(
-        sink,
-        { text, scripts, agents, commandOutput },
-        run,
-        turns.get(turnId)!,
-        turnId,
-        delivered,
-        final
-      )
+    const traces = new ConversationTraceQueue(
+      (turnId, final) =>
+        this.projectTrace(
+          sink,
+          { text, scripts, agents, commandOutput },
+          run,
+          turns.get(turnId)!,
+          turnId,
+          delivered,
+          final
+        ),
+      (turnId, final) =>
+        this.refreshTraceProjection(text, agents, run, turns.get(turnId)!, turnId, final)
     )
     let admitted = false
     let failure: unknown
@@ -777,10 +780,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           admitted = true
         }
         if (event.type === 'turn' && !turns.has(event.turnId)) {
-          if (lastTurn) await traces.read(lastTurn, false)
           turns.set(event.turnId, event.runId)
+          const previousTurn = lastTurn
           lastTurn = event.turnId
-          await traces.read(event.turnId, false)
+          await traces.read(previousTurn ? [previousTurn, event.turnId] : [event.turnId], false)
           this.notifyNotesChanged(request.sessionId)
         }
         if (event.type === 'state')
@@ -811,7 +814,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       thinking.flush()
       traces.stop()
       try {
-        for (const turnId of turns.keys()) await traces.read(turnId, true)
+        await traces.read([...turns.keys()], true)
         if (run.handle)
           await this.projectAccounting(
             text,
@@ -962,9 +965,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
       scripts.trace(trace)
       agents.trace(trace, (executionId) => scripts.cardOf(executionId))
-      if (run.handle) await agents.refresh((query) => run.handle!.trace(query))
       commandOutput.settle(trace)
-      if (!final) await this.projectAccounting(text, run, false, { runId, turnId })
     } catch (error) {
       Log.tag('ConversationTrace').warn('执行记录读取失败', {
         turnId,
@@ -979,6 +980,36 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           text: '部分执行记录暂时无法读取。',
         })
     }
+  }
+
+  /** 运行级投影每批只做一次；主回合的脚本与正文仍逐回合保序处理。 */
+  private async refreshTraceProjection(
+    text: ConversationTextBoard,
+    agents: ConversationAgentBoard,
+    run: ActiveConversationRun,
+    runId: string,
+    turnId: string,
+    final: boolean
+  ): Promise<void> {
+    const handle = run.handle
+    if (!handle) return
+    try {
+      await agents.refresh((query) => handle.trace(query))
+    } catch (error) {
+      Log.tag('ConversationTrace').warn('子任务执行记录读取失败', {
+        turnId,
+        error: AppError.getMessage(error),
+      })
+      if (final)
+        text.settle({
+          id: `conversation:trace-error:${turnId}`,
+          runId,
+          turnId,
+          phase: 'accepted',
+          text: '部分执行记录暂时无法读取。',
+        })
+    }
+    if (!final) await this.projectAccounting(text, run, false, { runId, turnId })
   }
 
   /** 对账失败留下可见缺口，不把已成功的业务执行改写为失败。 */

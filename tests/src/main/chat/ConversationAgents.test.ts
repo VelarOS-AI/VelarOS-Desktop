@@ -79,6 +79,89 @@ function board() {
 
 const anchorOf = (executionId: string) => `card-for-${executionId}`
 
+function childTurn(index: number): ActTurnTrace {
+  const turn = trace([], `child-turn-${index}`)
+  const body = JSON.stringify({ type: 'accepted', text: `第 ${index} 段已保存正文` })
+  return {
+    ...turn,
+    request: { ...turn.request, sequence: index + 1 },
+    records: [
+      {
+        ref: { sessionId: 'agent:s:job-1', id: `record-${index}` },
+        sequence: index + 1,
+        title: 'act:event',
+        chars: body.length,
+        body,
+        truncated: false,
+        sources: [],
+      },
+    ],
+  }
+}
+
+function childPage(turns: ActTurnTrace[], nextAfter: Nullable<number> = null): ActTracePage {
+  return {
+    rootSessionId: 's',
+    sessionId: 'agent:s:job-1',
+    branches: [],
+    turns,
+    sessionActivity: {
+      scope: 'session',
+      sessionId: 'agent:s:job-1',
+      entries: [],
+      nextAfter: null,
+      snapshotVersion: 1,
+    },
+    accounting: {
+      modelRequests: { known: 0, unknown: turns.length, inflight: 0 },
+      verificationScope: 'session',
+      verificationCost: { coverage: 'unknown', charges: [], totals: [], conflictingChargeIds: [] },
+    },
+    nextAfter,
+    snapshotVersion: 1,
+  }
+}
+
+void test('phase origin and historical turn times survive a cold board and late live registration', async () => {
+  const { emitted, board: target } = board()
+  const startedAt = Date.now() - 1000
+  const job = {
+    id: 'job-1',
+    sessionId: 'agent:s:job-1',
+    parentSessionId: 's',
+    profile: 'worker',
+    status: 'running' as const,
+  }
+  target.live(job, { type: 'turn', runId: 'new-run', turnId: 'new-turn' })
+  target.live(job, {
+    type: 'accepted',
+    runId: 'new-run',
+    turnId: 'new-turn',
+    text: 'current',
+    ref: { sessionId: job.sessionId, id: 'current' },
+  })
+  target.trace(trace([agent({ startedAt })]), anchorOf)
+  assert.equal(emitted.at(-1)!.startedAt, startedAt)
+  assert(
+    emitted.at(-1)!.activity!.find((item) => item.payload.runId === 'new-run')!.timestamp! >=
+      startedAt
+  )
+  const original = childTurn(1)
+  const old = {
+    ...original,
+    request: { ...original.request, createdAt: new Date(1000).toISOString() },
+  }
+  await target.refresh(async () => childPage([old]))
+  const restored = emitted.at(-1)!
+  assert.equal(
+    restored.activity!.find((item) => item.payload.turnId === old.turnId)!.timestamp,
+    1000
+  )
+  assert.equal(restored.startedAt, startedAt)
+  target.trace(trace([agent({ startedAt })]), anchorOf)
+  assert.equal(emitted.at(-1)!.startedAt, startedAt)
+})
+
 void test('resuming a child preserves agent identity across execution cards', () => {
   const { emitted, board: target } = board()
   target.trace(trace([agent()]), anchorOf)
@@ -375,4 +458,192 @@ void test('long web results remain bounded when the child transitions from runni
   assert.equal(script.payload.calls[0]!.outputTruncated, true)
   assert.equal(script.payload.processOutputTruncated, true)
   assert.equal(child.invocations[0]!.summary.output.length, 18_549)
+})
+
+void test('restoring multiple history pages publishes one complete snapshot instead of every prefix', async () => {
+  const { emitted, board: target } = board()
+  target.trace(trace([agent()]), anchorOf)
+  emitted.length = 0
+  await target.refresh(async (query) =>
+    query?.after === 0
+      ? childPage([childTurn(1), childTurn(2)], 3)
+      : childPage([childTurn(4), childTurn(5)])
+  )
+  assert.equal(emitted.length, 1)
+  assert.equal(emitted[0]!.activity!.length, 4)
+  assert.match(JSON.stringify(emitted[0]!.activity), /第 5 段已保存正文/)
+  await target.refresh(async () => childPage([childTurn(5)]))
+  assert.equal(emitted.length, 1)
+})
+
+void test('live child events publish immediately while the next history page is pending', async () => {
+  const { emitted, board: target } = board()
+  target.trace(trace([agent()]), anchorOf)
+  emitted.length = 0
+  let release!: (page: ActTracePage) => void
+  let entered!: () => void
+  const waiting = new Promise<void>((resolve) => {
+    entered = resolve
+  })
+  const refresh = target.refresh(async (query) => {
+    if (query?.after === 0) return childPage([childTurn(1)], 2)
+    entered()
+    return new Promise<ActTracePage>((resolve) => {
+      release = resolve
+    })
+  })
+  await waiting
+  assert.equal(emitted.length, 0)
+  const job = {
+    id: 'job-1',
+    sessionId: 'agent:s:job-1',
+    parentSessionId: 's',
+    profile: 'worker',
+    status: 'running' as const,
+  }
+  target.live(job, { type: 'turn', runId: 'live-run', turnId: 'live-turn' })
+  target.live(job, {
+    type: 'accepted',
+    runId: 'live-run',
+    turnId: 'live-turn',
+    text: '实时进展',
+    ref: { sessionId: job.sessionId, id: 'live-result' },
+  })
+  assert.equal(emitted.length, 1)
+  assert.match(JSON.stringify(emitted[0]!.activity), /实时进展/)
+  assert.match(JSON.stringify(emitted[0]!.activity), /第 1 段已保存正文/)
+  release(childPage([childTurn(3)]))
+  await refresh
+  assert.equal(emitted.length, 2)
+  assert.equal(emitted.at(-1)!.activity!.length, 3)
+})
+
+for (const reason of ['read-failed', 'cancelled']) {
+  void test(`a ${reason} history read publishes its already restored contents before rejecting`, async () => {
+    const { emitted, board: target } = board()
+    target.trace(trace([agent()]), anchorOf)
+    emitted.length = 0
+    const error = new Error(reason)
+    await assert.rejects(
+      target.refresh(async (query) => {
+        if (query?.after === 0) return childPage([childTurn(1), childTurn(2)], 3)
+        if (reason === 'cancelled') {
+          const controller = new AbortController()
+          controller.abort(error)
+          controller.signal.throwIfAborted()
+        }
+        throw error
+      }),
+      (caught) => caught === error
+    )
+    assert.equal(emitted.length, 1)
+    assert.equal(emitted[0]!.activity!.length, 2)
+    await target.refresh(async () => childPage([childTurn(1), childTurn(2), childTurn(3)]))
+    assert.equal(emitted.length, 2)
+    assert.equal(emitted.at(-1)!.activity!.length, 3)
+  })
+}
+
+void test('a terminal history refresh publishes the final answer and settled cards together', async () => {
+  const { emitted, board: target } = board()
+  target.trace(trace([agent({ status: 'completed', answer: '最后结果' })]), anchorOf)
+  emitted.length = 0
+  const child: ActTurnTrace = {
+    ...childTurn(1),
+    executions: [1, 2].map((position) => ({
+      executionId: `queued-${position}`,
+      position,
+      status: 'queued',
+      failure: null,
+      durationMs: null,
+      source: '// 未结束卡片',
+      sourceTruncated: false,
+    })),
+  }
+  await target.refresh(async () => childPage([child]))
+  assert.equal(emitted.length, 1)
+  const final = emitted[0]!
+  assert.equal(final.status, 'completed')
+  assert.equal(final.answer, '最后结果')
+  assert.equal(final.activity!.length, 3)
+  assert.deepEqual(
+    final.activity!.flatMap((item) =>
+      item.kind === 'conversation-script' ? [item.payload.status] : []
+    ),
+    ['cancelled', 'cancelled']
+  )
+  await target.refresh(async () => {
+    throw new Error('settled threads must not be read again')
+  })
+  assert.equal(emitted.length, 1)
+})
+
+void test('a failed final snapshot publication remains readable and retries without losing history', async () => {
+  const delivered: ConversationAgentProjection[] = []
+  let fail = true
+  const error = new Error('sink failed once')
+  const target = new ConversationAgentBoard((payload) => {
+    if (payload.activity?.length && fail) {
+      fail = false
+      throw error
+    }
+    delivered.push(payload)
+  })
+  target.trace(trace([agent({ status: 'completed', answer: '最终成果' })]), anchorOf)
+  const page = childPage([childTurn(1), childTurn(2)])
+  await assert.rejects(
+    target.refresh(async () => page),
+    (caught) => caught === error
+  )
+  assert.equal(delivered.length, 1)
+  let reads = 0
+  await target.refresh(async (query) => {
+    reads += 1
+    assert.equal(query?.after, 0)
+    return page
+  })
+  assert.equal(reads, 1)
+  assert.equal(delivered.length, 2)
+  assert.equal(delivered.at(-1)!.activity!.length, 2)
+  assert.equal(delivered.at(-1)!.answer, '最终成果')
+  await target.refresh(async () => {
+    throw new Error('delivered terminal history is already settled')
+  })
+})
+
+void test('a failed live publication does not mark the same content as already delivered', () => {
+  const delivered: ConversationAgentProjection[] = []
+  let fail = true
+  const error = new Error('live sink failed once')
+  const target = new ConversationAgentBoard((payload) => {
+    if (payload.activity?.length && fail) {
+      fail = false
+      throw error
+    }
+    delivered.push(payload)
+  })
+  target.trace(trace([agent()]), anchorOf)
+  const job = {
+    id: 'job-1',
+    sessionId: 'agent:s:job-1',
+    parentSessionId: 's',
+    profile: 'worker',
+    status: 'running' as const,
+  }
+  target.live(job, { type: 'turn', runId: 'child-run', turnId: 'child-turn' })
+  const accepted = {
+    type: 'accepted' as const,
+    runId: 'child-run',
+    turnId: 'child-turn',
+    text: '可重发的结果',
+    ref: { sessionId: job.sessionId, id: 'child-result' },
+  }
+  assert.throws(
+    () => target.live(job, accepted),
+    (caught) => caught === error
+  )
+  assert.equal(delivered.length, 1)
+  target.live(job, accepted)
+  assert.equal(delivered.length, 2)
+  assert.match(JSON.stringify(delivered.at(-1)!.activity), /可重发的结果/)
 })

@@ -68,6 +68,7 @@ export interface ChatStateStoreApi {
   iterateSearchSessions(): AsyncIterable<HistorySearchSource>
   saveSession(sessionId: string, input: ChatSessionStateSaveSnapshot): Promise<StorageCommitReceipt>
   saveSessionSync(sessionId: string, input: ChatSessionStateSaveSnapshot): StorageCommitReceipt
+  loadSession(sessionId: string): Promise<Nullable<ChatSessionStateDiskEntry>>
   loadAllSessions(): Promise<ChatSessionStateDiskEntry[]>
   loadStartupSessionState(
     activeSessionId: Nullable<string>
@@ -273,6 +274,19 @@ export class ChatStateStore implements ChatStateStoreApi {
       this.workerThreads.writeWorkerThreadDetailFilesSync(dir, sessionId, next.workerThreads)
     }
     return true
+  }
+
+  /** 单会话检视只还原目标归档，避免轮询一个任务时扫描所有历史。 */
+  public async loadSession(sessionId: string): Promise<Nullable<ChatSessionStateDiskEntry>> {
+    const manifest = await this.loadManifest(sessionId)
+    if (!manifest) return null
+    try {
+      const session = await this.rehydrateSessionForRenderer(manifest)
+      return { sessionId: manifest.sessionId, data: JSON.stringify(session) }
+    } catch (error) {
+      Log.tag('ChatStateStore').error('failed to load session manifest', { error, sessionId })
+      return null
+    }
   }
 
   /**

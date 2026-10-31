@@ -33,6 +33,10 @@ function fixture() {
   const options: SessionInspectionOptions = {
     analytics: { recordSessionSaved: () => {}, markSessionLoaded: () => {} },
     recordHistoryEvent: () => {},
+    loadSession: async (sessionId) =>
+      [entry('old', 'folder', 1), entry('new', 'folder', 2)].find(
+        (item) => item.sessionId === sessionId
+      ) ?? null,
     loadAllSessions: async () => [entry('old', 'folder', 1), entry('new', 'folder', 2)],
     loadFolderRegistry: async () => null,
   }
@@ -132,11 +136,11 @@ void test('debug read finishing after deletion does not expose the deleted sessi
   const f = fixture()
   const entered = Promise.withResolvers<void>()
   const gate = Promise.withResolvers<void>()
-  const load = f.options.loadAllSessions
-  f.options.loadAllSessions = async () => {
+  const load = f.options.loadSession
+  f.options.loadSession = async (sessionId) => {
     entered.resolve()
     await gate.promise
-    return load()
+    return load(sessionId)
   }
   const reading = f.service.handleLoadSessionDebug({ sessionId: 'new' })
   await entered.promise
@@ -145,12 +149,39 @@ void test('debug read finishing after deletion does not expose the deleted sessi
   assert.deepEqual(await reading, { found: false, sessionId: 'new' })
 })
 
+void test('debug and transcript read only the requested session and see subsequent saves', async () => {
+  const f = fixture()
+  const reads: string[] = []
+  let title = 'before'
+  f.options.loadAllSessions = async () => {
+    throw new Error('single-session inspection must not scan the archive catalog')
+  }
+  f.options.loadSession = async (sessionId) => {
+    reads.push(sessionId)
+    if (sessionId !== 'new') return null
+    return { sessionId, data: JSON.stringify({ title, space: 'project', messages: [] }) }
+  }
+  assert.equal(
+    (await f.service.handleLoadSessionDebug({ sessionId: ' new ', full: true })).found,
+    true
+  )
+  assert.equal((await f.service.handleLoadSessionTranscript({ sessionId: 'new' })).title, 'before')
+  title = 'after'
+  assert.equal((await f.service.handleLoadSessionTranscript({ sessionId: 'new' })).title, 'after')
+  assert.deepEqual(await f.service.handleLoadSessionDebug({ sessionId: 'missing' }), {
+    found: false,
+    sessionId: 'missing',
+  })
+  assert.deepEqual(reads, ['new', 'new', 'new', 'missing'])
+})
+
 void test('malformed JSON is skipped in catalog and returned as a transcript parse error', async () => {
   const f = fixture()
   f.options.loadAllSessions = async () => [
     { sessionId: 'bad', data: '{' },
     entry('good', 'folder', 1),
   ]
+  f.options.loadSession = async () => ({ sessionId: 'bad', data: '{' })
   assert.deepEqual(
     (await f.service.handleListHookSessions()).folders[0]?.members.map(
       (member) => member.sessionId

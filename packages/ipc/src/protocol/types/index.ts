@@ -55,6 +55,8 @@ export interface ScriptExecutionBlock {
   kind?: 'execute' | 'observe' | 'blobs'
   turnId: string
   status: 'writing' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
+  /** 宿主记录的执行起点，折叠与重新挂载不改变它。 */
+  startedAt?: number
   source: string
   sourceTruncated: boolean
   calls: ScriptExecutionCall[]

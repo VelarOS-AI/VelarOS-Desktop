@@ -7,6 +7,8 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     input: 'Input',
     output: 'Output',
     cache: 'Cache hit',
+    cacheKnown: 'Cache · known',
+    coverage: 'Coverage',
   },
   status: {
     phaseExecuting: 'Executing',

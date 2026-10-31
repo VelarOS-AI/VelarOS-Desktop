@@ -33,9 +33,9 @@ export interface ConversationAgentProjection {
   error: Nullable<string>
   /** 子会话持久追踪投影，复用主聊天的正文与脚本卡合同；旧恢复日志可以缺席。 */
   activity?: Array<
-    | { kind: 'conversation-script'; payload: ConversationScriptProjection }
-    | { kind: 'conversation-text'; payload: ConversationTextProjection }
-    | { kind: 'conversation-thinking'; payload: ConversationThinkingProjection }
+    | { kind: 'conversation-script'; payload: ConversationScriptProjection; timestamp?: number }
+    | { kind: 'conversation-text'; payload: ConversationTextProjection; timestamp?: number }
+    | { kind: 'conversation-thinking'; payload: ConversationThinkingProjection; timestamp?: number }
   >
   /** 主进程第一次看到它的时刻（毫秒）。 */
   startedAt: number

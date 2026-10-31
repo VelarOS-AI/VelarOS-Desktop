@@ -27,12 +27,13 @@ async function fixture() {
   const pathOf = (sessionId: string) => join(members, sessionId, 'archive')
   const sidePaths = (sessionId: string) =>
     partitions.map((path) => join(path, `${sessionId}.jsonl`))
+  const paths = {
+    getSessionArchivePath: pathOf,
+    getMemberSessionPath: (id: string) => join(members, id),
+    getChatSessionsPath: () => members,
+  }
   const state = new ChatStateStore({
-    paths: {
-      getSessionArchivePath: pathOf,
-      getMemberSessionPath: (id) => join(members, id),
-      getChatSessionsPath: () => members,
-    },
+    paths,
     sidePartitionPaths: sidePaths,
     sidePartitionDirectories: () => partitions,
     isTurnInput: (message) =>
@@ -43,6 +44,7 @@ async function fixture() {
   const folderPath = join(root, 'folders.json')
   return {
     root,
+    paths,
     state,
     members,
     pathOf,
@@ -125,6 +127,29 @@ void test('chunked history preserves opaque product fields and pages at injected
     assert.equal(older.loadedFromIndex, 90)
     assert.equal(older.hasMore, true)
     assert.deepEqual(older.messages, input.timelines[0].messages.slice(90, 120))
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('single-session inspection reads fresh history without enumerating other sessions', async () => {
+  const f = await fixture()
+  try {
+    const input = snapshot(180)
+    await f.state.saveSession('target', input)
+    await f.state.saveSession('unrelated', snapshot(1))
+    const expected = (await f.state.loadAllSessions()).find((item) => item.sessionId === 'target')
+    f.paths.getChatSessionsPath = () => {
+      throw new Error('single-session reads must not enumerate the archive catalog')
+    }
+    assert.deepEqual(await f.state.loadSession('target'), expected)
+    assert.equal(await f.state.loadSession('missing'), null)
+    await f.state.saveSession('target', {
+      ...input,
+      session: { ...input.session, title: 'updated' },
+    })
+    const updated = await f.state.loadSession('target')
+    assert.equal(JSON.parse(updated!.data).title, 'updated')
   } finally {
     await f.dispose()
   }

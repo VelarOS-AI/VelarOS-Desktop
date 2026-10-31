@@ -244,6 +244,7 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
     id,
     kind: payload.kind ?? 'execute',
     language: payload.language,
+    startedAt: payload.startedAt,
     turnId,
     status,
     source,
@@ -278,20 +279,77 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
 function applyConversationAgentToSession(session: ChatSession, payload: unknown): ChatSession {
   if (!isConversationAgentProjection(payload)) return session
   const previous = session.workerThreads.find((item) => item.threadId === payload.id)
-  let transcript = { ...session, messages: [], workerThreads: [] } as ChatSession
-  for (const event of payload.activity ?? [])
-    transcript = applyNoticeToSession(transcript, { type: 'notice', ...event })
+  const agentId = payload.agentId ?? previous?.agentId
+  const history = session.workerThreads.filter((item) =>
+    agentId ? item.agentId === agentId : item === previous
+  )
+  // 续跑会重放同一子会话的旧 run；消息时间属于 run，不属于新建的执行卡。
+  const timestamps = new Map<string, number>()
+  let prior: Nullable<ChatWorkerThread> = null
+  for (const item of history) {
+    for (const message of item.messages)
+      timestamps.set(
+        message.id,
+        Math.min(timestamps.get(message.id) ?? Infinity, message.timestamp)
+      )
+    if (
+      item.threadId !== payload.id &&
+      item.startedAt < payload.startedAt &&
+      (!prior || item.startedAt > prior.startedAt)
+    )
+      prior = item
+  }
+  // 按本次激活切开活动，而非只看 run：同一 run 回答追问后仍可产生本次的新回合。
+  // 时间来自持久请求；冷水合没有旧 messages 时也不能把旧全文盖成本次派发时间。
+  const groups: Array<NonNullable<ConversationAgentProjection['activity']>> = [[], []]
+  for (const event of payload.activity ?? []) {
+    const timestamp =
+      event.timestamp ??
+      timestamps.get(conversationRunMessageId(event.payload.runId)) ??
+      payload.startedAt
+    groups[timestamp < payload.startedAt ? 0 : 1]!.push({ ...event, timestamp })
+  }
+  const messages: ChatMessage[] = []
+  const historicalIds = new Set<string>()
+  for (const [index, events] of groups.entries()) {
+    let segment = { ...session, messages: [], workerThreads: [] } as ChatSession
+    const times = new Map<string, number>()
+    for (const event of events) {
+      const id = conversationRunMessageId(event.payload.runId)
+      times.set(id, Math.min(times.get(id) ?? Infinity, event.timestamp!))
+      segment = applyNoticeToSession(segment, { type: 'notice', ...event })
+    }
+    for (const message of segment.messages) {
+      if (index === 0) historicalIds.add(message.id)
+      messages.push({
+        ...message,
+        id:
+          index === 1 && historicalIds.has(message.id)
+            ? `${message.id}:activation:${payload.id}`
+            : message.id,
+        timestamp: times.get(message.id) ?? 0,
+      })
+    }
+  }
+  // 只在中断执行的历史确实被续上时沿用标题；已完成后复用 Agent 做新目标仍取新任务标题。
+  const resumesInterrupted =
+    prior &&
+    (prior.status === 'aborted' || prior.status === 'failed') &&
+    prior.messages.some((message) => messages.some((item) => item.id === message.id))
   const thread: ChatWorkerThread = {
     threadId: payload.id,
     activationId: payload.id,
     taskId: null,
     nodeId: null,
     title:
+      (resumesInterrupted && prior?.title) ||
+      previous?.title ||
       payload.task
         .split('\n')
         .find((line) => line.trim())
-        ?.trim() ?? '',
-    agentId: payload.agentId ?? previous?.agentId,
+        ?.trim() ||
+      '',
+    agentId,
     agentName: toNullable(previous?.agentName),
     roleId: null,
     phase: toNullable(payload.phase),
@@ -307,11 +365,7 @@ function applyConversationAgentToSession(session: ChatSession, payload: unknown)
     output: payload.answer || null,
     summary: null,
     error: payload.error,
-    messages: transcript.messages.map((message) => ({
-      ...message,
-      timestamp:
-        previous?.messages.find((item) => item.id === message.id)?.timestamp ?? payload.startedAt,
-    })),
+    messages,
   }
   if (payload.anchorId) thread.anchorId = payload.anchorId
   const index = session.workerThreads.findIndex((item) => item.threadId === payload.id)
@@ -518,6 +572,7 @@ function isConversationScriptProjection(value: unknown): value is ReplayedScript
     !value.id.startsWith('conversation:script:') ||
     !(isUndefined(value.language) || value.language === 'node' || value.language === 'shell') ||
     !(isUndefined(value.kind) || ScriptKinds.includes(String(value.kind))) ||
+    !(isUndefined(value.startedAt) || (isFiniteNumber(value.startedAt) && value.startedAt >= 0)) ||
     !(
       !isPresent(value.durationMs) ||
       (isFiniteNumber(value.durationMs) && value.durationMs >= 0)
@@ -581,6 +636,8 @@ function isConversationAgentProjection(value: unknown): value is ConversationAge
         value.activity.every(
           (event) =>
             isPlainObject(event) &&
+            (isUndefined(event.timestamp) ||
+              (isFiniteNumber(event.timestamp) && event.timestamp >= 0)) &&
             ((event.kind === ConversationScriptNotice &&
               isConversationScriptProjection(event.payload)) ||
               (event.kind === ConversationTextNotice &&

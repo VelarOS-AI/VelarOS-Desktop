@@ -65,6 +65,16 @@ const text = (session: Session, turnId: string, value: string) =>
 const blockTypes = (session: Session) =>
   session.messages.flatMap((message) => message.blocks.map((block) => block.type))
 
+void test('execution clock survives notices, saved sessions and invalid timestamp rejection', () => {
+  const running = script(createSession(), { status: 'running', startedAt: 12_000 })
+  const saved = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(running)))
+  const block = saved.messages[0]?.blocks[0]
+  assert.equal(block?.type, 'script-execution')
+  if (block?.type === 'script-execution') assert.equal(block.startedAt, 12_000)
+  for (const startedAt of [-1, NaN, Infinity])
+    assert.equal(script(running, { status: 'running', startedAt }), running)
+})
+
 void test('a script card moves from writing to its result in place and replay is idempotent', () => {
   // 每条 notice 都是整张卡的快照，不是增量补丁。
   const running = { status: 'running' as const, source: '// 查系统版本\nawait shell.run()' }
@@ -173,7 +183,7 @@ void test('invalid script notices cannot mutate conversation history', () => {
     { ...base, id: 'other' },
     { ...base, status: 'done' },
     { ...base, error: undefined },
-    { ...base, kind: 'blobs' },
+    { ...base, kind: 'unknown-kind' },
     { ...base, calls: [{ ...call, output: 'x'.repeat(6001) }] },
   ]) {
     assert.equal(

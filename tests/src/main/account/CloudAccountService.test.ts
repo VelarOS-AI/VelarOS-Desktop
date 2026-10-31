@@ -439,6 +439,249 @@ void test('a current rejected refresh still clears the invalid session', async (
   assert.equal(stored, null)
 })
 
+for (const storageFailures of [1, 2]) {
+  void test(`a rotated credential survives ${storageFailures} failed disk commits without reusing its old refresh token`, async () => {
+    let stored: Nullable<CloudPasswordSession> = {
+      ...Session,
+      accessExpiresAt: '2000-01-01T00:00:00.000Z',
+    }
+    const rotated = { ...Session, accessToken: 'rotated-access', refreshToken: 'rotated-refresh' }
+    const access = createSessionAccess()
+    access.setAuthenticated(true)
+    const lease = access.createLease()
+    let networkRefreshes = 0
+    let writes = 0
+    let cleared = 0
+    const diskError = Object.assign(new Error('temporary rename failure'), { code: 'EPERM' })
+    const service = createService(
+      async () => stored,
+      async (options) => {
+        if (options.url.endsWith('/v1/auth/session/refresh')) {
+          if (++networkRefreshes > 1) throw new AppError('AUTH', 'old refresh was already rotated')
+          return rotated
+        }
+        assert(options.url.endsWith('/v1/account/rewards'))
+        assert.equal(options.headers?.Authorization, 'Bearer rotated-access')
+        return Rewards
+      },
+      fetch,
+      {
+        sessionAccess: access,
+        tokens: {
+          ...createTokenStore(async () => stored),
+          saveIfCurrent: async (session, expected) => {
+            assert.equal(expected, Session.refreshToken)
+            if (++writes <= storageFailures) throw diskError
+            if (stored?.refreshToken !== expected) return false
+            stored = session
+            return true
+          },
+          clear: async () => {
+            cleared++
+            stored = null
+          },
+        },
+      }
+    )
+    for (let i = 0; i < storageFailures; i++) {
+      await assert.rejects(service.getRewards(), (error) => error === diskError)
+      lease.assertCurrent()
+    }
+    assert.deepEqual(await service.getRewards(), Rewards)
+    assert.equal(networkRefreshes, 1)
+    assert.equal(writes, storageFailures + 1)
+    assert.equal(cleared, 0)
+    assert.equal(stored, rotated)
+    lease.assertCurrent()
+  })
+}
+
+for (const change of ['rotation', 'account', 'family', 'logout']) {
+  void test(`a failed renewal commit cannot overwrite a shared ${change}`, async () => {
+    let stored: Nullable<CloudPasswordSession> = {
+      ...Session,
+      accessExpiresAt: '2000-01-01T00:00:00.000Z',
+    }
+    const pending = { ...Session, accessToken: 'pending-access', refreshToken: 'pending-refresh' }
+    const replacement: Nullable<CloudPasswordSession> =
+      change === 'logout'
+        ? null
+        : {
+            ...Session,
+            account: {
+              ...Session.account,
+              id: change === 'account' ? 'other-account' : Session.account.id,
+            },
+            sessionFamilyId: change === 'family' ? 'other-family' : Session.sessionFamilyId,
+            accessToken: 'replacement-access',
+            refreshToken: 'replacement-refresh',
+          }
+    let writes = 0
+    let refreshes = 0
+    let cleared = 0
+    const access = createSessionAccess()
+    access.setAuthenticated(true)
+    const lease = access.createLease()
+    const diskError = Object.assign(new Error('temporary rename failure'), { code: 'EPERM' })
+    const service = createService(
+      async () => stored,
+      async (options) => {
+        if (options.url.endsWith('/v1/auth/session/refresh')) {
+          refreshes++
+          return pending
+        }
+        assert.equal(options.headers?.Authorization, 'Bearer replacement-access')
+        return Rewards
+      },
+      fetch,
+      {
+        sessionAccess: access,
+        tokens: {
+          ...createTokenStore(async () => stored),
+          saveIfCurrent: async (session, expected) => {
+            if (++writes === 1) throw diskError
+            if (stored?.refreshToken !== expected) return false
+            stored = session
+            return true
+          },
+          clear: async () => {
+            cleared++
+            stored = null
+          },
+        },
+      }
+    )
+    await assert.rejects(service.getRewards(), (error) => error === diskError)
+    stored = replacement
+    if (change === 'rotation') {
+      assert.deepEqual(await service.getRewards(), Rewards)
+      lease.assertCurrent()
+    } else {
+      await assert.rejects(
+        service.getRewards(),
+        (error) => error instanceof AppError && error.code === 'STALE_SESSION'
+      )
+      if (change !== 'logout') assert.throws(() => lease.assertCurrent())
+    }
+    assert.equal(stored, replacement)
+    assert.equal(refreshes, 1)
+    assert.equal(cleared, 0)
+    assert.equal(writes, change === 'logout' ? 2 : 1)
+  })
+}
+
+void test('logout during a pending credential commit cannot revive the old session', async () => {
+  let stored: Nullable<CloudPasswordSession> = {
+    ...Session,
+    accessExpiresAt: '2000-01-01T00:00:00.000Z',
+  }
+  const rotated = { ...Session, accessToken: 'pending-access', refreshToken: 'pending-refresh' }
+  const entered = deferred<void>()
+  const release = deferred<void>()
+  let writes = 0
+  const access = createSessionAccess()
+  access.setAuthenticated(true)
+  const lease = access.createLease()
+  const diskError = Object.assign(new Error('temporary rename failure'), { code: 'EPERM' })
+  const service = createService(
+    async () => stored,
+    async (options) => {
+      if (options.url.endsWith('/v1/auth/session/refresh')) return rotated
+      assert(options.url.endsWith('/v1/auth/session/logout'))
+      return {}
+    },
+    fetch,
+    {
+      sessionAccess: access,
+      tokens: {
+        ...createTokenStore(async () => stored),
+        saveIfCurrent: async (session, expected) => {
+          if (++writes === 1) throw diskError
+          entered.resolve()
+          await release.promise
+          if (stored?.refreshToken !== expected) return false
+          stored = session
+          return true
+        },
+        clear: async () => {
+          stored = null
+        },
+      },
+    }
+  )
+  await assert.rejects(service.getRewards(), (error) => error === diskError)
+  const retry = assert.rejects(
+    service.getRewards(),
+    (error) => error instanceof AppError && error.code === 'STALE_SESSION'
+  )
+  await entered.promise
+  const logout = service.signOut()
+  release.resolve()
+  await Promise.all([retry, logout])
+  assert.equal(stored, null)
+  assert.throws(() => lease.assertCurrent())
+  await assert.rejects(
+    service.getRewards(),
+    (error) => error instanceof AppError && error.code === 'AUTH'
+  )
+  assert.equal(writes, 2)
+})
+
+void test('an older request AUTH failure commits pending rotated credentials before deciding whether to clear', async () => {
+  let stored: Nullable<CloudPasswordSession> = Session
+  const entered = deferred<void>()
+  const release = deferred<void>()
+  const rotated = { ...Session, accessToken: 'pending-access', refreshToken: 'pending-refresh' }
+  const access = createSessionAccess()
+  access.setAuthenticated(true)
+  const lease = access.createLease()
+  let cleared = 0
+  let writes = 0
+  const diskError = Object.assign(new Error('temporary rename failure'), { code: 'EPERM' })
+  const service = createService(
+    async () => stored,
+    async (options) => {
+      if (options.url.endsWith('/v1/auth/session/refresh')) return rotated
+      if (options.url.endsWith('/v1/account/rewards')) {
+        entered.resolve()
+        await release.promise
+        throw new AppError('AUTH', 'the request used credentials rotated in another request')
+      }
+      throw new Error('unexpected account request')
+    },
+    fetch,
+    {
+      sessionAccess: access,
+      tokens: {
+        ...createTokenStore(async () => stored),
+        saveIfCurrent: async (session, expected) => {
+          if (++writes === 1) throw diskError
+          if (stored?.refreshToken !== expected) return false
+          stored = session
+          return true
+        },
+        clear: async () => {
+          cleared++
+          stored = null
+        },
+      },
+    }
+  )
+  const older = assert.rejects(
+    service.getRewards(),
+    (error) => error instanceof AppError && error.code === 'STALE_SESSION'
+  )
+  await entered.promise
+  stored = { ...Session, accessExpiresAt: '2000-01-01T00:00:00.000Z' }
+  await assert.rejects(service.getSnapshot(), (error) => error === diskError)
+  release.resolve()
+  await older
+  assert.equal(stored, rotated)
+  assert.equal(cleared, 0)
+  assert.equal(writes, 2)
+  lease.assertCurrent()
+})
+
 void test('a renewal between the shared-session check and deletion keeps both instances signed in', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-account-clear-race-'))
   const secureStorage = {

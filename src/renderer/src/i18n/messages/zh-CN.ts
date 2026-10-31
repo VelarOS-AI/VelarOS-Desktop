@@ -7,6 +7,8 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     input: '输入',
     output: '输出',
     cache: '缓存命中',
+    cacheKnown: '缓存·已知',
+    coverage: '数据覆盖',
   },
   status: {
     phaseExecuting: '执行中',

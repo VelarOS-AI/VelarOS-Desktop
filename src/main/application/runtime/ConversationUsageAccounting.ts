@@ -53,7 +53,14 @@ export class ConversationUsageAccounting implements ConversationUsageAccountingA
   }
 
   public async project(handle: ConversationWorkspaceHandle, final = false): Promise<void> {
-    const root = await handle.trace({ limit: 1, maxChars: 1, activityLimit: 1 })
+    // 只需要根会话的支线目录；游标越过所有合法序号，不再为目录查询重建首回合的请求正文。
+    const root = await handle.trace({
+      after: Number.MAX_SAFE_INTEGER,
+      activityAfter: Number.MAX_SAFE_INTEGER,
+      limit: 1,
+      maxChars: 1,
+      activityLimit: 1,
+    })
     const previousPending = [...this.pending]
     for (const branch of root.branches) {
       const prior = this.cursors.get(branch.sessionId)

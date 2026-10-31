@@ -387,6 +387,7 @@ export function restoreConversationBlockForProduct(
         kind: block.kind,
         turnId: '',
         status: block.status,
+        startedAt: block.startedAt,
         source: block.source,
         sourceTruncated: block.sourceTruncated,
         calls: block.calls,

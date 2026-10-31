@@ -1150,7 +1150,11 @@ test(
     )
     assert.equal(blobs.at(-1).source, original)
     const executed = cards.filter((card) => card.kind === 'execute').at(-1)
-    assert.equal(executed.status, 'succeeded')
+    assert.equal(executed.status, 'succeeded', JSON.stringify(cards))
+    assert.equal(
+      new Set(cards.filter((card) => card.kind === 'execute').map((card) => card.id)).size,
+      1
+    )
     assert.notEqual(blobs.at(-1).id, executed.id)
     assert.match(executed.processOutput, /saved/u)
   }

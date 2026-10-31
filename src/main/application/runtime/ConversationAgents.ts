@@ -44,6 +44,8 @@ interface AgentThread {
 export class ConversationAgentBoard {
   private readonly threads = new Map<string, AgentThread>()
   private readonly transcripts = new Map<string, ConversationAgentTranscript>()
+  /** 只覆盖同步历史回放；等待下一页时，真实 live 事件仍立即发布。 */
+  private replaying = false
 
   public constructor(
     private readonly emit: (projection: ConversationAgentProjection) => void,
@@ -58,6 +60,7 @@ export class ConversationAgentBoard {
     let transcript = this.transcripts.get(sessionId)
     if (!transcript) {
       transcript = new ConversationAgentTranscript(() => {
+        if (this.replaying) return
         for (const thread of this.threads.values())
           if (thread.sessionId === sessionId && !thread.settled)
             this.publish(
@@ -90,7 +93,8 @@ export class ConversationAgentBoard {
           answer: agent.answer.slice(0, ConversationAgentTextMaxChars),
           error: agent.error,
         },
-        agent.sessionId
+        agent.sessionId,
+        agent.startedAt
       )
     }
   }
@@ -102,38 +106,48 @@ export class ConversationAgentBoard {
       let after = thread.after
       let latest = after
       let pending = Number.MAX_SAFE_INTEGER
-      for (;;) {
-        const page = await read({
-          sessionId: thread.sessionId,
-          after,
-          limit: 32,
-          fullContent: true,
-          activityLimit: 1,
-        })
-        for (const trace of page.turns) {
-          thread.transcript.trace(trace)
-          latest = Math.max(latest, trace.request.sequence - 1)
-          if (
-            trace.executions.some(
-              (execution) => execution.status === 'queued' || execution.status === 'running'
-            )
-          )
-            pending = Math.min(pending, trace.request.sequence - 1)
+      try {
+        for (;;) {
+          const page = await read({
+            sessionId: thread.sessionId,
+            after,
+            limit: 32,
+            fullContent: true,
+            activityLimit: 1,
+          })
+          this.replaying = true
+          try {
+            for (const trace of page.turns) {
+              thread.transcript.trace(trace)
+              latest = Math.max(latest, trace.request.sequence - 1)
+              if (
+                trace.executions.some(
+                  (execution) => execution.status === 'queued' || execution.status === 'running'
+                )
+              )
+                pending = Math.min(pending, trace.request.sequence - 1)
+            }
+            if (isNull(page.nextAfter) && !isActive(thread.content.status))
+              thread.transcript.settle()
+          } finally {
+            this.replaying = false
+          }
+          if (isNull(page.nextAfter)) break
+          if (page.nextAfter <= after)
+            throw new AppError('PROTOCOL', 'Child transcript pagination did not advance')
+          after = page.nextAfter
         }
-        if (isNull(page.nextAfter)) break
-        if (page.nextAfter <= after)
-          throw new AppError('PROTOCOL', 'Child transcript pagination did not advance')
-        after = page.nextAfter
+      } finally {
+        // 一次恢复只发最终快照；后续页读取失败或被取消，已经读到的内容也不能丢失。
+        this.publish(
+          thread.turnId,
+          { ...thread.content, activity: thread.transcript.snapshot() },
+          thread.sessionId
+        )
       }
-      if (!isActive(thread.content.status)) thread.transcript.settle()
+      // 读取与发布都成功后才推进；下发失败仍可重读，不能把未交付的终态当作已收束。
       thread.settled = !isActive(thread.content.status)
-      // 最新回合及尚未结束的脚本继续重读，已收束的历史不每秒全量扫描。
       thread.after = Math.min(latest, pending)
-      this.publish(
-        thread.turnId,
-        { ...thread.content, activity: thread.transcript.snapshot() },
-        thread.sessionId
-      )
     }
   }
 
@@ -155,7 +169,12 @@ export class ConversationAgentBoard {
       if (isActive(content.status)) this.publish(turnId, { ...content, status: 'aborted' })
   }
 
-  private publish(turnId: string, content: AgentContent, sessionId?: string): void {
+  private publish(
+    turnId: string,
+    content: AgentContent,
+    sessionId?: string,
+    phaseStartedAt?: number
+  ): void {
     const current = this.threads.get(content.id)
     const childSessionId = sessionId ?? current!.sessionId
     const transcript = this.transcript(childSessionId)
@@ -167,9 +186,16 @@ export class ConversationAgentBoard {
       phase: transcript.phase,
       activity: content.activity ?? transcript.snapshot(),
     }
-    if (current && JSON.stringify(current.content) === JSON.stringify(nextContent)) return
-    const startedAt = current?.startedAt ?? Date.now()
-    if (current) Object.assign(current, { content: nextContent, turnId })
+    const startedAt = phaseStartedAt ?? current?.startedAt ?? Date.now()
+    if (
+      current &&
+      current.startedAt === startedAt &&
+      JSON.stringify(current.content) === JSON.stringify(nextContent)
+    )
+      return
+    // 下发成功才登记已交付内容；否则相同快照必须允许重试。
+    this.emit({ ...nextContent, startedAt, updatedAt: Date.now() })
+    if (current) Object.assign(current, { content: nextContent, turnId, startedAt })
     else
       this.threads.set(content.id, {
         content: nextContent,
@@ -180,7 +206,6 @@ export class ConversationAgentBoard {
         settled: false,
         after: 0,
       })
-    this.emit({ ...nextContent, startedAt, updatedAt: Date.now() })
   }
 }
 

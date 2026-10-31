@@ -17,6 +17,7 @@ export function projectScriptExecutionBlockForUi(
     kind: block.kind ?? 'execute',
     title: block.kind === 'blobs' ? '' : (readLeadingComment(block.source) ?? ''),
     status: block.status,
+    startedAt: block.startedAt,
     source: block.source,
     sourceTruncated: block.sourceTruncated,
     // 进程回执仅适配到通用结果视图，持久层仍分别保留进程结果与 Kernel 调用。

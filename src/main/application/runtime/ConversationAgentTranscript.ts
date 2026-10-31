@@ -14,6 +14,8 @@ type Activity = NonNullable<ConversationAgentProjection['activity']>
 export class ConversationAgentTranscript {
   public phase: ConversationAgentProjection['phase'] = 'requesting-model'
   private readonly items = new Map<string, Activity[number]>()
+  /** 回合的原始时间；0 表示历史未提供时间，不能冒充本次活动。 */
+  private readonly turnTimes = new Map<string, number>()
   private turnId?: string
   private preview = ''
   private readonly board = new ConversationScriptBoard((payload) => {
@@ -44,6 +46,7 @@ export class ConversationAgentTranscript {
     if (event.type !== 'text') this.text.flush()
     if (event.type === 'turn') {
       this.turnId = event.turnId
+      if (!this.turnTimes.has(event.turnId)) this.turnTimes.set(event.turnId, Date.now())
       this.preview = ''
     }
     const turnId = this.turnId
@@ -68,6 +71,11 @@ export class ConversationAgentTranscript {
   }
 
   public trace(trace: ActTurnTrace): void {
+    const timestamp = Date.parse(trace.request.createdAt ?? '')
+    this.turnTimes.set(
+      trace.turnId,
+      Number.isFinite(timestamp) ? timestamp : (this.turnTimes.get(trace.turnId) ?? 0)
+    )
     const text = acceptedText(trace)
     if (text)
       this.update({
@@ -84,7 +92,10 @@ export class ConversationAgentTranscript {
   }
 
   public snapshot(): Activity {
-    return [...this.items.values()]
+    return [...this.items.values()].map((item) => ({
+      ...item,
+      timestamp: this.turnTimes.get(item.payload.turnId) ?? 0,
+    }))
   }
 
   public settle(): void {

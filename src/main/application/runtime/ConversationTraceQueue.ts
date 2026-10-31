@@ -16,11 +16,20 @@ export class ConversationTraceQueue {
   private queued = false
 
   /** project 自己兜住读取失败，队不会因为一次失败断掉。 */
-  public constructor(private readonly project: (turnId: string, final: boolean) => Promise<void>) {}
+  public constructor(
+    private readonly project: (turnId: string, final: boolean) => Promise<void>,
+    private readonly refresh?: (turnId: string, final: boolean) => Promise<void>
+  ) {}
 
-  /** 排队读一次这一回合，读完时兑现。 */
-  public read(turnId: string, final: boolean): Promise<void> {
-    this.tail = this.tail.then(() => this.project(turnId, final))
+  /** 一批回合保序读取，运行级追补完成后兑现。 */
+  public read(turnIds: readonly string[], final: boolean): Promise<void> {
+    const batch = [...turnIds]
+    this.tail = this.tail.then(async () => {
+      for (const turnId of batch) await this.project(turnId, final)
+      const lastTurnId = batch.at(-1)
+      // 子任务和辅助用量属于整次运行；一批回合投影完只追补一次，避免按历史回合数放大全会话读取。
+      if (lastTurnId) await this.refresh?.(lastTurnId, final)
+    })
     return this.tail
   }
 
@@ -30,7 +39,7 @@ export class ConversationTraceQueue {
       const turns = due()
       if (this.queued || isEmpty(turns)) return
       this.queued = true
-      void Promise.all(turns.map((turnId) => this.read(turnId, false))).finally(() => {
+      void this.read(turns, false).finally(() => {
         this.queued = false
       })
     })

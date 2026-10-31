@@ -89,6 +89,9 @@ function getLatestActiveWorkerThreadBlock(
   for (let messageIndex = thread.messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
     const message = thread.messages[messageIndex]
     if (!message || message.role !== 'assistant') continue
+    // 复用同一 Agent 时详情保留历史，但活动摘要只能描述这次激活。
+    // 投影已保留旧消息的原始时间；新任务尚无内容时不能取上次的完成正文。
+    if (isWorkerThreadActive(thread) && message.timestamp < thread.startedAt) continue
 
     for (let blockIndex = message.blocks.length - 1; blockIndex >= 0; blockIndex -= 1) {
       const block = message.blocks[blockIndex]
@@ -154,11 +157,7 @@ export function getWorkerThreadSummaryText(
   }
 
   if (isWorkerThreadActive(thread))
-    return (
-      getActiveWorkerThreadSummaryText(thread, t) ??
-      getFirstSummaryCandidate([thread.dag?.latestSummary, thread.summary, thread.output]) ??
-      getWorkerThreadStatusLabel(thread, t)
-    )
+    return getActiveWorkerThreadSummaryText(thread, t) ?? getWorkerThreadStatusLabel(thread, t)
 
   const finalBlock = getLatestActiveWorkerThreadBlock(thread)
   const finalText = getFirstSummaryCandidate([

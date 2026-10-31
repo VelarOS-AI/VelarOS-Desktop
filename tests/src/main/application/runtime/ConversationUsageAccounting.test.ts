@@ -33,10 +33,13 @@ function fixture(initial: ActTurnTrace[]) {
   const handle = {
     trace: async (query: ActTraceQuery = {}): Promise<ActTracePage> => {
       data.reads++
-      if (!query.sessionId)
+      if (!query.sessionId) {
+        assert.equal(query.after, Number.MAX_SAFE_INTEGER)
+        assert.equal(query.activityAfter, Number.MAX_SAFE_INTEGER)
         return {
           branches: [{ sessionId: 'review', status: 'closed', activationId: data.activationId }],
         } as unknown as ActTracePage
+      }
       const rows = data.rows.filter((row) => row.request.sequence > (query.after ?? 0))
       const turns = rows.slice(0, query.limit)
       return {

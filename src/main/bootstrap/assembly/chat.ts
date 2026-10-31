@@ -35,6 +35,7 @@ export function assembleChat(deps: {
   const { configService, velarHookRuntime, chatPayloadStore, chatStateStore } = deps
 
   const sessionInspection = new SessionInspectionService({
+    loadSession: (sessionId) => chatStateStore.loadSession(sessionId),
     loadAllSessions: () => chatStateStore.loadAllSessions(),
     loadFolderRegistry: () => deps.chatFolderRegistryStore.load(),
     analytics: productAnalyticsMetrics,

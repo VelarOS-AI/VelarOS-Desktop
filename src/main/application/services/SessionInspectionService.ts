@@ -35,6 +35,7 @@ import type { HistoryObserver } from './HistoryService'
 export interface SessionInspectionOptions {
   analytics: Pick<ProductAnalyticsMetricsApi, 'recordSessionSaved' | 'markSessionLoaded'>
   recordHistoryEvent(event: SessionHistoryEvent): void
+  loadSession(sessionId: string): Promise<Nullable<ChatSessionStateDiskEntry>>
   loadAllSessions(): Promise<ChatSessionStateDiskEntry[]>
   loadFolderRegistry(): Promise<Nullable<ChatFolderRegistrySnapshot>>
 }
@@ -208,8 +209,7 @@ export class SessionInspectionService implements SessionInspectionApi {
     full?: boolean
   }): Promise<ChatHookDebugData> {
     const sessionId = payload.sessionId.trim()
-    const entries = await this.deps.loadAllSessions()
-    const entry = entries.find((candidate) => candidate.sessionId === sessionId)
+    const entry = await this.deps.loadSession(sessionId)
     if (!entry || this.deletedSessions.has(sessionId)) return { found: false, sessionId }
 
     const session = parseChatHookSessionRecord(entry.data)
@@ -241,8 +241,7 @@ export class SessionInspectionService implements SessionInspectionApi {
     limit?: number
   }): Promise<ChatHookTranscriptData> {
     const sessionId = payload.sessionId.trim()
-    const entries = await this.deps.loadAllSessions()
-    const entry = entries.find((candidate) => candidate.sessionId === sessionId)
+    const entry = await this.deps.loadSession(sessionId)
     if (!entry || this.deletedSessions.has(sessionId)) return { found: false, sessionId }
 
     const session = parseChatHookSessionRecord(entry.data)

@@ -135,6 +135,13 @@ export interface CloudAccountServiceApi {
   ): Promise<void>
 }
 
+/** 服务端已轮换、但本机安全存储尚未提交的凭据；只留在当前登录代次的内存中。 */
+interface PendingSessionRefresh {
+  readonly session: CloudPasswordSession
+  readonly revision: number
+  readonly expectedRefreshToken: string
+}
+
 export class CloudAccountService implements CloudAccountServiceApi {
   readonly #endpoints: CloudEndpointResolverApi
   readonly #websiteOrigin: string
@@ -147,6 +154,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
   readonly #onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void
   readonly #analytics: ProductAnalyticsUploader
   readonly #state = new CloudSessionState()
+  #pendingRefresh: Nullable<PendingSessionRefresh> = null
   #forbiddenSnapshotRefresh: Nullable<Promise<void>> = null
   #googleSignIn: Nullable<Promise<CloudAccountSnapshot>> = null
   #publicModelCostCatalogCache: Nullable<{
@@ -222,6 +230,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
   }
 
   public async signOut(): Promise<void> {
+    this.#pendingRefresh = null
     const session = this.#state.session
     let deviceId: Nullable<string> = null
     if (session) {
@@ -737,6 +746,9 @@ export class CloudAccountService implements CloudAccountServiceApi {
   }
 
   async #performRefresh(refreshToken: string, revision: number): Promise<CloudPasswordSession> {
+    const pending = this.#pendingRefresh
+    if (pending?.revision === revision && pending.expectedRefreshToken === refreshToken)
+      return this.#commitRefresh(pending)
     let session: CloudPasswordSession
     try {
       session = await this.#postJsonAcrossEndpoints<CloudPasswordSession>(
@@ -768,10 +780,35 @@ export class CloudAccountService implements CloudAccountServiceApi {
       }
       throw error
     }
-    return this.#storeSession(session, revision, refreshToken)
+    this.#state.assertRevision(revision)
+    const next = { session, revision, expectedRefreshToken: refreshToken }
+    this.#pendingRefresh = next
+    return this.#commitRefresh(next)
+  }
+
+  async #commitRefresh(pending: PendingSessionRefresh): Promise<CloudPasswordSession> {
+    try {
+      const session = await this.#storeSession(
+        pending.session,
+        pending.revision,
+        pending.expectedRefreshToken
+      )
+      if (this.#pendingRefresh === pending) this.#pendingRefresh = null
+      return session
+    } catch (error) {
+      // 文件占用等存储失败保留已轮换结果；退出/换号或CAS目标消失后绝不补写旧凭据。
+      if (
+        this.#pendingRefresh === pending &&
+        (this.#state.revision !== pending.revision ||
+          (error instanceof AppError && ['STALE_SESSION', 'AUTH'].includes(error.code)))
+      )
+        this.#pendingRefresh = null
+      throw error
+    }
   }
 
   async #storeNewSession(session: CloudPasswordSession): Promise<void> {
+    this.#pendingRefresh = null
     // 新登录可能替换当前账号；先锁住旧能力，使旧 Hook/agent lease 永远不能被新会话复活。
     this.#sessionAccess.setAuthenticated(false)
     this.#onAccountSnapshot(null)
@@ -815,6 +852,15 @@ export class CloudAccountService implements CloudAccountServiceApi {
 
   async #adoptStoredSession(session: CloudPasswordSession, revision: number): Promise<void> {
     this.#state.assertRevision(revision)
+    const pending = this.#pendingRefresh
+    if (
+      pending &&
+      (pending.revision !== revision ||
+        pending.expectedRefreshToken !== session.refreshToken ||
+        pending.session.account.id !== session.account.id ||
+        pending.session.sessionFamilyId !== session.sessionFamilyId)
+    )
+      this.#pendingRefresh = null
     const previous = this.#state.session
     const isIdentityChanged = Boolean(
       previous &&
@@ -846,6 +892,12 @@ export class CloudAccountService implements CloudAccountServiceApi {
   }
 
   async #signOutIfCurrent(lease: CloudAccountSessionLease): Promise<boolean> {
+    const pending = this.#pendingRefresh
+    if (
+      pending?.revision === lease.revision &&
+      pending.expectedRefreshToken === lease.session.refreshToken
+    )
+      await this.#commitRefresh(pending)
     const storedSession = await this.#tokens.load()
     // 等共享存储时本实例也可能已退出或换号，旧读取不能重新装回凭据。
     try {

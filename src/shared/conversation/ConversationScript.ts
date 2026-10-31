@@ -21,6 +21,8 @@ export interface ConversationScriptProjection {
   runId: string
   turnId: string
   status: ConversationScriptNoticeStatus
+  /** 宿主首次观察到本次执行进入 running 的时刻；排队和仅有终态的恢复不补造时间。 */
+  startedAt?: number
   /** 脚本源码（有界）；编写中可能为空。 */
   source: string
   sourceTruncated: boolean
