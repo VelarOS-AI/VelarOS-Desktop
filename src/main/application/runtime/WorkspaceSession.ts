@@ -261,7 +261,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
           })
         }
         // 看图通过按需能力交付真实图像；普通文件操作在 Node 环境执行。
-        // 项目文件操作由 velaros:project 提供，看图由 Platform 在同一个项目内核上挂 velaros:images。
+        // 普通文件操作走 Node；项目事务按需用 velaros:project，看图共用项目内核。
         if (!projectEnabled) {
           const images = createLocalImagePort({ resolvePath: resolveSystemPath })
           modules.push(

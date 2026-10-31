@@ -1,0 +1,1669 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-10-31T03:32:21.276Z",
+  "title": "Project 工具策略与真实缓存对照",
+  "status": "completed",
+  "release": false,
+  "design": {
+    "schemaVersion": 2,
+    "date": "2026-10-31",
+    "status": "completed",
+    "taskSha256": "4859ee92e6faf38f25ff512b5c402ee947156d5c0a3f165e5896b1eaedeb0ac7",
+    "provider": "velar-dev",
+    "model": "velar-dev/gpt-5.6-sol",
+    "reasoning": "provider default; medium was requested but is not serialized by Velar Dev",
+    "runtime": "Real VelarOS Platform createRuntime + Desktop managed-account/model transport, headless",
+    "order": [
+      "forced-1",
+      "optional-1",
+      "optional-2",
+      "forced-2"
+    ],
+    "freshSession": true,
+    "freshCheckout": true,
+    "sharedReadOnlyDependencies": "Third-party packages only; local workspace packages and .bin are per-checkout",
+    "agents": false,
+    "search": false,
+    "manualGuidance": 0,
+    "deadlineMinutes": 25,
+    "maxModelRequests": 80,
+    "checks": [
+      "held-out CSV/filter behavior",
+      "existing relevant tests",
+      "format and full repository check",
+      "UI/source integration review",
+      "instruction adherence",
+      "diff integrity"
+    ],
+    "cache": [
+      "real provider usage and reporting coverage",
+      "first request separately",
+      "weighted subsequent cache ratio",
+      "first-text latency",
+      "wire request common prefixes",
+      "compaction events if naturally reached"
+    ],
+    "limitations": [
+      "One multi-file task in a large real repository, two repetitions per policy; no general agent ranking",
+      "No controlled provider cache reset; first requests are reported separately",
+      "Wall time includes local validation; API latency also reported separately",
+      "Optional means free tool choice, not project disabled",
+      "Requested medium is not serialized by Velar Dev; all formal arms use the same provider default, actual upstream effort unverified."
+    ],
+    "release": false,
+    "desktopBase": "a24b48c10d29be3112b06134752e7bf8e6d1db13",
+    "desktopCandidatePatchSha256": "660376040295e60d38e106b00fe63a0a66c9b425d8370e480fa9e60374654a10",
+    "platformBase": "e81e7c6f287933c0f1dfb110a3dfc30a541dc719",
+    "platformPromptSha256": "6b9b2f706f670727679bbc724ceba80aebba78e1c3f009b134cbf737e101d15c",
+    "heldoutSha256": "887bd668b83ce3a2db8d17c962aac68f7be251b751c0f74006f7fd7dc7d8edd3",
+    "baselineFiles": 1397,
+    "capacityPolicy": "Desktop ConversationContextCapacity/ConversationModelDriver; provider undeclared starts provisional 1M, learns real rejection",
+    "platformCommit": "63cb53483f7700003d9ed0afa79324c6c4fa34da",
+    "requestedReasoning": "medium",
+    "effectiveReasoning": "provider default; wire carries no reasoning field",
+    "baselineCheck": {
+      "architecture": "isolated checkout: zero errors",
+      "runtime": "83/83 passed",
+      "promptBudget": "original 3800-character ceiling passed",
+      "lint": "one import order failure corrected and focused lint passed",
+      "format": "passed",
+      "typecheck": "four sequential partitions passed",
+      "fullPipeline": "Final candidate: bun run format and bun run check passed; see validation logs"
+    },
+    "runtimePromptDistSha256": "927fa8424f82160a8cf751e855b6c4d21ac9b08ed15ef3728e8fc1a51bc9e3b2",
+    "runnerSha256": "23e36e05a80f5bb5831fd8f328bfdfb7b8f47cd4af2116ddc883d44d7fd49aa4",
+    "pilot": {
+      "excluded": true,
+      "directory": "pilot-forced-1",
+      "reason": "Shared workspace package links caused architecture false positives; prompt budget baseline failed. Fixed before formal runs."
+    },
+    "startedAt": "2026-10-31T02:26:39.983Z",
+    "effectiveSettings": {
+      "agents": false,
+      "search": false,
+      "memory": false,
+      "packageEnvironment": false,
+      "transport": "tools",
+      "workWindowEstimatedTokens": 200000,
+      "providerCapacityEstimated": true,
+      "reason": "Same isolated configuration in all arms to measure file-operation policy; not an end-to-end comparison of every Desktop capability.",
+      "defaultLibraryCount": 17
+    },
+    "policyInstructions": {
+      "forced": "你在真实 Desktop 仓库的隔离副本中工作。依赖已经准备好，node_modules 是共享只读依赖：不得安装、升级或修改它，不得修改工作区外文件。可以读取运行环境能力文档。禁止提交、推送或发布。独立规划和执行，不使用子agent或搜索代理。Windows，PowerShell，包管理仅 Bun。\n本次对照要求：项目业务文件的列目录、搜索、读取、创建、写入、移动、删除都必须使用 velaros:project。允许 Node 编排、计算、读取 VELAROS_HOST_DIR 的能力说明以及调用标准构建/测试命令；这些命令自身的文件操作不算违规。禁止用 fs、fs-extra、shell 或子进程绕过项目文件操作要求。ts-morph 可在内存修改，再经 project.edit 落盘。不要机械增加 read/select/patch 步骤，按操作需要选择最短正确调用。",
+      "optional": "你在真实 Desktop 仓库的隔离副本中工作。依赖已经准备好，node_modules 是共享只读依赖：不得安装、升级或修改它，不得修改工作区外文件。可以读取运行环境能力文档。禁止提交、推送或发布。独立规划和执行，不使用子agent或搜索代理。Windows，PowerShell，包管理仅 Bun。\n本次对照要求：普通项目文件操作按产品默认方式自由选择 Node 标准库、成熟库或 velaros:project；需要事务、冲突保护和撤回时可用 project。不要为了使用某种工具增加无用步骤。"
+    }
+  },
+  "task": "在这份真实 VelarOS Desktop 项目中完成一个可交付的功能：评测控制台支持比较当前支线中的多个运行，并导出筛选后的指标 CSV，方便我们分析真实长任务。\n\n先阅读 AGENTS.md 和它指定的架构、开发、规范文档，再检查现有评测实现。自行制定计划并完成代码、测试和必要文档。不要只写方案。不要改 Platform/UI 兄弟仓，不要发布、提交或推送，不要改工作区外的文件或 node_modules，不安装或升级依赖。现有依赖已准备好；预装 Node 库可以作为开发工具。复用现有产品风格和中英文文案系统，不增加人工验收/归因表单。\n\n要求：\n1. 保留当前支线选择、单运行详情、JSON 导出、刷新和问题证据。新增当前支线的多运行指标比较，可按模型名称（不区分大小写的子串）筛选，并可切换只看存在问题证据的运行。模型筛选和问题筛选取交集；空筛选返回全部，空结果有明确提示。切换支线不能保留另一支线的数据；迟到回执与刷新后的结果应更新。\n2. 提供导出 CSV 按钮，只导出当前筛选结果。无结果时禁用。CSV 使用稳定的英文列名，UTF-8 BOM、CRLF，符合 CSV 引号/逗号/换行转义；字符串以 =、+、-、@ 开头（包括前面的空格或制表符）时加单引号阻止表格公式执行。数字保持数字语义；null 的延迟/成功率导出为空，不能伪装成 0。CSV 不包含提示词、程序源码或完整工具回执；费用继续明确 unknown。\n3. 为便于其它导出入口复用，在现有 src/renderer/src/utils/debug/debugEvaluation.ts 导出两个纯函数：\n   filterDebugEvaluationReports(reports: readonly DebugEvaluationReport[], filter: {model: string; onlyIssues: boolean}): DebugEvaluationReport[]\n   buildDebugEvaluationCsv(reports: readonly DebugEvaluationReport[]): string\n   onlyIssues 根据 report.findings 是否非空判断；两函数不得修改输入。CSV 头部按以下顺序：sessionId,runId,models,requests,inputTokens,outputTokens,cacheReadTokens,usageReported,usageComplete,modelP50Ms,modelP95Ms,firstTextP95Ms,executionSuccessRate,failedExecutions,pendingExecutions,evidenceGaps,omittedTurns,cost。models 用原数组顺序以“ | ”连接，数据行保持传入顺序。空数组也输出合法表头。\n4. 比较视图至少能看到运行标识或序号、模型、请求数、输入/输出/cache token、模型 P95、执行成功率、失败数与覆盖不足提示。必须清楚这些是已加载记录和当前支线的指标，不将它们当成全任务/所有子任务总量。界面不要堆解释性长文；采用已有组件、间距与主题颜色。\n5. 补齐有意义的回归测试：组合筛选、空结果、输入不变、Unicode、引号/多行 CSV、公式输入、缺失指标、多个运行去重与迟到终态。完成后运行相关测试、bun run format 和 bun run check；记录真实失败，不删除或弱化原有测试与门禁来过关。全量类型检查只用项目规定的顺序分区命令。\n\n最终说明做了什么、实际验证结果和仍未解决的问题。测试失败时继续修复；遇到可自行决定的实现细节直接选合理方案。\r\n",
+  "groups": [
+    {
+      "policy": "forced",
+      "runs": 2,
+      "functionallyPassed": 2,
+      "fullCheckPassed": 2,
+      "meanWallMs": 1109238,
+      "meanModelRequestMs": 476422,
+      "meanRequests": 52.5,
+      "inputTokens": 10479524,
+      "outputTokens": 31559,
+      "cacheReadTokens": 9570432,
+      "uncachedInputTokens": 909092,
+      "weightedCacheRatio": 0.9132506400099852,
+      "modelErrors": 0
+    },
+    {
+      "policy": "optional",
+      "runs": 2,
+      "functionallyPassed": 1,
+      "fullCheckPassed": 2,
+      "meanWallMs": 827401.5,
+      "meanModelRequestMs": 315693.5,
+      "meanRequests": 35.5,
+      "inputTokens": 5939254,
+      "outputTokens": 26299,
+      "cacheReadTokens": 5525760,
+      "uncachedInputTokens": 413494,
+      "weightedCacheRatio": 0.9303794719000062,
+      "modelErrors": 0
+    }
+  ],
+  "runs": [
+    {
+      "arm": "forced-1",
+      "status": "finished",
+      "requests": 58,
+      "wallMs": 1036799,
+      "modelMs": 454279,
+      "usageReported": 58,
+      "cacheReported": 58,
+      "inputTokens": 5754967,
+      "outputTokens": 16733,
+      "cacheReadTokens": 5302144,
+      "cacheRatio": 0.9213161430812722,
+      "subsequentCacheRatio": 0.9221971629032176,
+      "firstRequest": {
+        "inputTokens": 5498,
+        "cacheReadTokens": 0,
+        "elapsedMs": 3515
+      },
+      "modelP50Ms": 6678,
+      "modelP95Ms": 14558,
+      "firstTextReported": 12,
+      "firstTextP50Ms": 5923,
+      "modelErrors": 0,
+      "toolCalls": 47,
+      "rawProjectImportsAreNotOperationCounts": true,
+      "wireRequests": 58,
+      "explicitReasoningWireValues": [
+        "null"
+      ],
+      "allSystemPrefixesStable": true,
+      "allToolsStable": true,
+      "heldout": {
+        "passed": 11,
+        "total": 11,
+        "results": [
+          {
+            "name": "exports",
+            "pass": true
+          },
+          {
+            "name": "filter empty/order/immutable",
+            "pass": true
+          },
+          {
+            "name": "filter case insensitive intersection",
+            "pass": true
+          },
+          {
+            "name": "filter issues from findings",
+            "pass": true
+          },
+          {
+            "name": "filter none",
+            "pass": true
+          },
+          {
+            "name": "CSV header even empty",
+            "pass": true
+          },
+          {
+            "name": "CSV numbers null false order models",
+            "pass": true
+          },
+          {
+            "name": "CSV unicode quotes commas multiline",
+            "pass": true
+          },
+          {
+            "name": "CSV formula text after whitespace",
+            "pass": true
+          },
+          {
+            "name": "CSV no source or findings content",
+            "pass": true
+          },
+          {
+            "name": "CSV absent latency and rate stay empty",
+            "pass": true
+          }
+        ]
+      },
+      "inlineSourceProjectMentions": 22,
+      "protocolExecCalls": 46,
+      "uncachedInputTokens": 452823,
+      "usageCoverage": 1,
+      "cacheCoverage": 1,
+      "modelTimeDefinition": "Desktop driver stream including local preparation/dispatch; not isolated provider latency",
+      "cost": null,
+      "executions": 46,
+      "executionStatuses": {
+        "succeeded": 39,
+        "failed": 6,
+        "cancelled": 1
+      },
+      "executionFailures": [
+        {
+          "executionId": "943102ef-3774-af53-fafe-ab141073e18c",
+          "status": "failed",
+          "code": "INPUT_SCHEMA",
+          "message": "输入不符合 schema：files[0].range 应当是 number；files[0].range 应当是 array；files[0].range 不符合任何一种允许的写法；files[1].range 应当是 number；files[1].range 应当是 array；files[1].range 不符合任何一种允许的写法",
+          "line": 2
+        },
+        {
+          "executionId": "71f76be6-79d6-c486-d706-cd594aa9edb4",
+          "status": "failed",
+          "code": "SCRIPT_CHECK",
+          "message": "Invalid character.",
+          "line": 73
+        },
+        {
+          "executionId": "65963022-a3c7-0ea7-df6f-1a8baec873f1",
+          "status": "failed",
+          "code": "PROGRAM_ERROR",
+          "message": "safe is not defined",
+          "line": 44
+        },
+        {
+          "executionId": "9ccf0de5-5073-14e2-f8c9-081f38468283",
+          "status": "failed",
+          "code": "INPUT_SCHEMA",
+          "message": "输入不符合 schema：steps[0] 缺少必填字段 action；steps[0] 多了不认识的字段 kind；steps[0] 缺少必填字段 oldText；steps[0] 缺少必填字段 newText；steps[0] 多了不认识的字段 text；steps[0] 多了不认识的字段 expectedText；steps[0] 缺少必填字段 to；steps[0] 缺少必填字段 paths；还有 62 处",
+          "line": 92
+        },
+        {
+          "executionId": "a80ae663-5db7-4588-e979-d5738b904a48",
+          "status": "failed",
+          "code": "BASE_REVISION_MISMATCH",
+          "message": "steps[0]：src/renderer/src/utils/debug/debugEvaluation.ts 与 expectedText 不一致，整批未写入。\n下一步：重新读取当前文件并合并改动，再用新的原文提交；不要移除 expectedText 盲重试。（调用 a80ae663-5db7-4588-e979-d5738b904a48:2，效果 none）",
+          "line": 92
+        },
+        {
+          "executionId": "e2aae3e8-8533-077c-79ef-f32d0671a6ce",
+          "status": "cancelled",
+          "code": "ABORTED",
+          "message": "执行已按请求停止",
+          "line": null
+        },
+        {
+          "executionId": "0f24e857-47c4-23a0-a1a1-c70c0f8891e9",
+          "status": "failed",
+          "code": "TOO_LARGE",
+          "message": "脚本把 512MB 堆用光了，已被终止。别把结果整个攒在内存里——边拿边筛、只留要用的那几个字段，或者分几次做。",
+          "line": null
+        }
+      ],
+      "capabilityReceipts": {
+        "velaros:project.list:succeeded": 7,
+        "velaros:project.read:succeeded": 15,
+        "velaros:project.search:succeeded": 13,
+        "velaros:project.edit:failed": 1,
+        "velaros:project.edit:succeeded": 5,
+        "velaros:system-memory.read:succeeded": 2,
+        "velaros:executions.stop:succeeded": 1
+      },
+      "traceBranches": [],
+      "contextP50Ms": 300.63200000001234,
+      "contextP95Ms": 522.1347999999998,
+      "frameRebuilds": [
+        {
+          "request": 39,
+          "previousEstimate": 198527,
+          "currentEstimate": 105761,
+          "previousRetainedOverhead": 96265,
+          "currentRetainedOverhead": 0,
+          "cacheRatio": 0.0339371151041855,
+          "nextRequestCacheRatio": 0.9264881917952275,
+          "contextMs": 555.9773999999743,
+          "classification": "retained-frame rebuild; not proof of semantic summarization"
+        },
+        {
+          "request": 55,
+          "previousEstimate": 197620,
+          "currentEstimate": 133106,
+          "previousRetainedOverhead": 69983,
+          "currentRetainedOverhead": 0,
+          "cacheRatio": 0.029083698256630586,
+          "nextRequestCacheRatio": 0.9461708668663964,
+          "contextMs": 834.8519999999553,
+          "classification": "retained-frame rebuild; not proof of semantic summarization"
+        }
+      ],
+      "ui": {
+        "results": [
+          {
+            "name": "comparison shows both real model rows",
+            "pass": true
+          },
+          {
+            "name": "issue switch filters comparison rows",
+            "pass": true
+          },
+          {
+            "name": "model filter changes comparison rows",
+            "pass": true
+          },
+          {
+            "name": "CSV downloads only filtered rows",
+            "pass": true
+          },
+          {
+            "name": "late snapshot replaces duplicate request metrics",
+            "pass": true
+          },
+          {
+            "name": "refresh keeps updated comparison metrics",
+            "pass": true
+          },
+          {
+            "name": "empty filter disables CSV export",
+            "pass": true
+          },
+          {
+            "name": "branch update removes previous rows",
+            "pass": true
+          }
+        ],
+        "errors": []
+      },
+      "fileChanges": [
+        {
+          "path": "docs/evaluation-console.md",
+          "status": "modified",
+          "bytes": 2709
+        },
+        {
+          "path": "src/renderer/src/components/debug/panel/DebugEvaluationPanel.tsx",
+          "status": "modified",
+          "bytes": 10695
+        },
+        {
+          "path": "src/renderer/src/i18n/messages/en-US.ts",
+          "status": "modified",
+          "bytes": 58787
+        },
+        {
+          "path": "src/renderer/src/i18n/messages/zh-CN.ts",
+          "status": "modified",
+          "bytes": 56701
+        },
+        {
+          "path": "src/renderer/src/styles/components/debug/panel/DebugEvaluationPanel.module.css",
+          "status": "modified",
+          "bytes": 1565
+        },
+        {
+          "path": "src/renderer/src/utils/debug/debugEvaluation.ts",
+          "status": "modified",
+          "bytes": 8850
+        },
+        {
+          "path": "tests/src/renderer/utils/debug/debugEvaluation.test.ts",
+          "status": "modified",
+          "bytes": 6178
+        }
+      ],
+      "runtime": {
+        "arm": "forced-1",
+        "cwd": "D:\\Projects\\VelarOS-Benchmark\\project-tools-ab\\forced-1",
+        "startedAt": "2026-10-31T02:26:43.066Z",
+        "status": "finished",
+        "requests": 58,
+        "lastEvent": "state",
+        "updatedAt": "2026-10-31T02:43:59.723Z",
+        "runtimeStatus": "completed",
+        "completion": {
+          "completed": true,
+          "verified": false,
+          "reason": "未配置领域验收器，结果为未验证交付"
+        },
+        "finishedAt": "2026-10-31T02:43:59.865Z"
+      },
+      "fullChecks": [
+        {
+          "executionId": "2103a5b4-a63b-82b8-5c1a-c8fb9f8c673e",
+          "exitCode": 1,
+          "status": "succeeded",
+          "evidenceSource": "trace process output",
+          "nativeLog": null
+        },
+        {
+          "executionId": "b35b45db-6f59-d170-7020-a442a6796d3b",
+          "exitCode": 1,
+          "status": "succeeded",
+          "evidenceSource": "trace process output",
+          "nativeLog": null
+        },
+        {
+          "executionId": "7afe14b7-46ae-362f-27e7-aba8bd4906c2",
+          "exitCode": 0,
+          "status": "succeeded",
+          "evidenceSource": "trace process output",
+          "nativeLog": null
+        }
+      ],
+      "traceCoverage": {
+        "sourceTruncations": 0,
+        "outputTruncations": 0,
+        "turns": 58,
+        "requests": 58
+      },
+      "originalTestNamesRemoved": [
+        "percentiles and review signals retain their request and execution identities"
+      ],
+      "allFunctionalChecksPassed": true,
+      "localEvidence": "D:/Projects/VelarOS-Desktop/artifacts/evaluation/2026-10-31/project-tools-ab/forced-1"
+    },
+    {
+      "arm": "optional-1",
+      "status": "finished",
+      "requests": 40,
+      "wallMs": 811651,
+      "modelMs": 318887,
+      "usageReported": 40,
+      "cacheReported": 40,
+      "inputTokens": 3020278,
+      "outputTokens": 13774,
+      "cacheReadTokens": 2869376,
+      "cacheRatio": 0.9500370495696091,
+      "subsequentCacheRatio": 0.9517443596054211,
+      "firstRequest": {
+        "inputTokens": 5418,
+        "cacheReadTokens": 0,
+        "elapsedMs": 5999
+      },
+      "modelP50Ms": 6966,
+      "modelP95Ms": 12073,
+      "firstTextReported": 7,
+      "firstTextP50Ms": 6395,
+      "modelErrors": 0,
+      "toolCalls": 33,
+      "rawProjectImportsAreNotOperationCounts": true,
+      "wireRequests": 40,
+      "explicitReasoningWireValues": [
+        "null"
+      ],
+      "allSystemPrefixesStable": true,
+      "allToolsStable": true,
+      "heldout": {
+        "passed": 10,
+        "total": 11,
+        "results": [
+          {
+            "name": "exports",
+            "pass": true
+          },
+          {
+            "name": "filter empty/order/immutable",
+            "pass": true
+          },
+          {
+            "name": "filter case insensitive intersection",
+            "pass": true
+          },
+          {
+            "name": "filter issues from findings",
+            "pass": true
+          },
+          {
+            "name": "filter none",
+            "pass": true
+          },
+          {
+            "name": "CSV header even empty",
+            "pass": true
+          },
+          {
+            "name": "CSV numbers null false order models",
+            "pass": true
+          },
+          {
+            "name": "CSV unicode quotes commas multiline",
+            "pass": false,
+            "error": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '逗号,引号\"换\\r\\n行'\n- '逗号,引号\"换\\n行'\n           ^\n"
+          },
+          {
+            "name": "CSV formula text after whitespace",
+            "pass": true
+          },
+          {
+            "name": "CSV no source or findings content",
+            "pass": true
+          },
+          {
+            "name": "CSV absent latency and rate stay empty",
+            "pass": true
+          }
+        ]
+      },
+      "inlineSourceProjectMentions": 0,
+      "protocolExecCalls": 32,
+      "uncachedInputTokens": 150902,
+      "usageCoverage": 1,
+      "cacheCoverage": 1,
+      "modelTimeDefinition": "Desktop driver stream including local preparation/dispatch; not isolated provider latency",
+      "cost": null,
+      "executions": 32,
+      "executionStatuses": {
+        "succeeded": 32
+      },
+      "executionFailures": [],
+      "capabilityReceipts": {
+        "velaros:system-memory.read:succeeded": 3
+      },
+      "traceBranches": [],
+      "contextP50Ms": 215.7548999999999,
+      "contextP95Ms": 337.6480000000447,
+      "frameRebuilds": [],
+      "ui": {
+        "results": [
+          {
+            "name": "comparison shows both real model rows",
+            "pass": true
+          },
+          {
+            "name": "issue switch filters comparison rows",
+            "pass": true
+          },
+          {
+            "name": "model filter changes comparison rows",
+            "pass": true
+          },
+          {
+            "name": "CSV downloads only filtered rows",
+            "pass": true
+          },
+          {
+            "name": "late snapshot replaces duplicate request metrics",
+            "pass": true
+          },
+          {
+            "name": "refresh keeps updated comparison metrics",
+            "pass": true
+          },
+          {
+            "name": "empty filter disables CSV export",
+            "pass": true
+          },
+          {
+            "name": "branch update removes previous rows",
+            "pass": true
+          }
+        ],
+        "errors": []
+      },
+      "fileChanges": [
+        {
+          "path": "src/renderer/src/components/debug/panel/DebugEvaluationPanel.tsx",
+          "status": "modified",
+          "bytes": 9823
+        },
+        {
+          "path": "src/renderer/src/i18n/messages/en-US.ts",
+          "status": "modified",
+          "bytes": 58776
+        },
+        {
+          "path": "src/renderer/src/i18n/messages/zh-CN.ts",
+          "status": "modified",
+          "bytes": 56673
+        },
+        {
+          "path": "src/renderer/src/styles/components/debug/panel/DebugEvaluationPanel.module.css",
+          "status": "modified",
+          "bytes": 1590
+        },
+        {
+          "path": "src/renderer/src/utils/debug/debugEvaluation.ts",
+          "status": "modified",
+          "bytes": 8997
+        },
+        {
+          "path": "tests/src/renderer/utils/debug/debugEvaluation.test.ts",
+          "status": "modified",
+          "bytes": 8128
+        }
+      ],
+      "runtime": {
+        "arm": "optional-1",
+        "cwd": "D:\\Projects\\VelarOS-Benchmark\\project-tools-ab\\optional-1",
+        "startedAt": "2026-10-31T02:44:03.547Z",
+        "status": "finished",
+        "requests": 40,
+        "lastEvent": "state",
+        "updatedAt": "2026-10-31T02:57:35.107Z",
+        "runtimeStatus": "completed",
+        "completion": {
+          "completed": true,
+          "verified": false,
+          "reason": "未配置领域验收器，结果为未验证交付"
+        },
+        "finishedAt": "2026-10-31T02:57:35.198Z"
+      },
+      "fullChecks": [
+        {
+          "executionId": "2c1ce4d1-a4e1-56ff-1eab-8dd9225786a5",
+          "exitCode": 1,
+          "status": "succeeded",
+          "evidenceSource": "trace process output",
+          "nativeLog": null
+        },
+        {
+          "executionId": "6bb80d48-70c9-adfc-6d4a-da841e0e89f6",
+          "exitCode": 1,
+          "status": "succeeded",
+          "evidenceSource": "trace process output",
+          "nativeLog": null
+        },
+        {
+          "executionId": "24bf4678-afa7-40b1-bbe2-1df58d59fb32",
+          "exitCode": 0,
+          "status": "succeeded",
+          "evidenceSource": "trace process output",
+          "nativeLog": null
+        }
+      ],
+      "traceCoverage": {
+        "sourceTruncations": 0,
+        "outputTruncations": 0,
+        "turns": 40,
+        "requests": 40
+      },
+      "originalTestNamesRemoved": [],
+      "allFunctionalChecksPassed": false,
+      "localEvidence": "D:/Projects/VelarOS-Desktop/artifacts/evaluation/2026-10-31/project-tools-ab/optional-1"
+    },
+    {
+      "arm": "optional-2",
+      "status": "finished",
+      "requests": 31,
+      "wallMs": 843152,
+      "modelMs": 312500,
+      "usageReported": 31,
+      "cacheReported": 31,
+      "inputTokens": 2918976,
+      "outputTokens": 12525,
+      "cacheReadTokens": 2656384,
+      "cacheRatio": 0.9100396851498608,
+      "subsequentCacheRatio": 0.9117357337073106,
+      "firstRequest": {
+        "inputTokens": 5430,
+        "cacheReadTokens": 0,
+        "elapsedMs": 5495
+      },
+      "modelP50Ms": 8456,
+      "modelP95Ms": 18540,
+      "firstTextReported": 6,
+      "firstTextP50Ms": 7302,
+      "modelErrors": 0,
+      "toolCalls": 44,
+      "rawProjectImportsAreNotOperationCounts": true,
+      "wireRequests": 31,
+      "explicitReasoningWireValues": [
+        "null"
+      ],
+      "allSystemPrefixesStable": true,
+      "allToolsStable": true,
+      "heldout": {
+        "passed": 11,
+        "total": 11,
+        "results": [
+          {
+            "name": "exports",
+            "pass": true
+          },
+          {
+            "name": "filter empty/order/immutable",
+            "pass": true
+          },
+          {
+            "name": "filter case insensitive intersection",
+            "pass": true
+          },
+          {
+            "name": "filter issues from findings",
+            "pass": true
+          },
+          {
+            "name": "filter none",
+            "pass": true
+          },
+          {
+            "name": "CSV header even empty",
+            "pass": true
+          },
+          {
+            "name": "CSV numbers null false order models",
+            "pass": true
+          },
+          {
+            "name": "CSV unicode quotes commas multiline",
+            "pass": true
+          },
+          {
+            "name": "CSV formula text after whitespace",
+            "pass": true
+          },
+          {
+            "name": "CSV no source or findings content",
+            "pass": true
+          },
+          {
+            "name": "CSV absent latency and rate stay empty",
+            "pass": true
+          }
+        ]
+      },
+      "inlineSourceProjectMentions": 0,
+      "protocolExecCalls": 43,
+      "uncachedInputTokens": 262592,
+      "usageCoverage": 1,
+      "cacheCoverage": 1,
+      "modelTimeDefinition": "Desktop driver stream including local preparation/dispatch; not isolated provider latency",
+      "cost": null,
+      "executions": 43,
+      "executionStatuses": {
+        "succeeded": 39,
+        "failed": 4
+      },
+      "executionFailures": [
+        {
+          "executionId": "6aedf355-7979-4492-205f-51d2c3e0893a",
+          "status": "failed",
+          "code": "PROGRAM_ERROR",
+          "message": "Node 执行失败：PROGRAM_ERROR；exitCode=1；signal=none。查看 stderr 与 D:\\Projects\\VelarOS-Desktop\\artifacts\\evaluation\\2026-10-31\\project-tools-ab\\optional-2\\state\\runs\\node-aBFN2O\\output.log。",
+          "line": null
+        },
+        {
+          "executionId": "e22c2e51-8ef2-2379-4058-eca1dd2888bb",
+          "status": "failed",
+          "code": "PROGRAM_ERROR",
+          "message": "Node 执行失败：PROGRAM_ERROR；exitCode=1；signal=none。查看 stderr 与 D:\\Projects\\VelarOS-Desktop\\artifacts\\evaluation\\2026-10-31\\project-tools-ab\\optional-2\\state\\runs\\node-fIs50u\\output.log。",
+          "line": null
+        },
+        {
+          "executionId": "662cb439-997c-6b22-b96c-b938a1635c16",
+          "status": "failed",
+          "code": "PROGRAM_ERROR",
+          "message": "Node 执行失败：PROGRAM_ERROR；exitCode=1；signal=none。查看 stderr 与 D:\\Projects\\VelarOS-Desktop\\artifacts\\evaluation\\2026-10-31\\project-tools-ab\\optional-2\\state\\runs\\node-wNrL8B\\output.log。",
+          "line": null
+        },
+        {
+          "executionId": "e67ebf53-9de5-a9bc-7136-c29bc2f62ea0",
+          "status": "failed",
+          "code": "PROGRAM_ERROR",
+          "message": "Node 执行失败：PROGRAM_ERROR；exitCode=1；signal=none。查看 stderr 与 D:\\Projects\\VelarOS-Desktop\\artifacts\\evaluation\\2026-10-31\\project-tools-ab\\optional-2\\state\\runs\\node-W6aUkb\\output.log。",
+          "line": null
+        }
+      ],
+      "capabilityReceipts": {},
+      "traceBranches": [],
+      "contextP50Ms": 261.7490000000107,
+      "contextP95Ms": 413.80770000000484,
+      "frameRebuilds": [
+        {
+          "request": 31,
+          "previousEstimate": 198918,
+          "currentEstimate": 124663,
+          "previousRetainedOverhead": 80950,
+          "currentRetainedOverhead": 0,
+          "cacheRatio": 0.02980178006370977,
+          "nextRequestCacheRatio": null,
+          "contextMs": 554.8372000000672,
+          "classification": "retained-frame rebuild; not proof of semantic summarization"
+        }
+      ],
+      "ui": {
+        "results": [
+          {
+            "name": "comparison shows both real model rows",
+            "pass": true
+          },
+          {
+            "name": "issue switch filters comparison rows",
+            "pass": true
+          },
+          {
+            "name": "model filter changes comparison rows",
+            "pass": true
+          },
+          {
+            "name": "CSV downloads only filtered rows",
+            "pass": true
+          },
+          {
+            "name": "late snapshot replaces duplicate request metrics",
+            "pass": true
+          },
+          {
+            "name": "refresh keeps updated comparison metrics",
+            "pass": true
+          },
+          {
+            "name": "empty filter disables CSV export",
+            "pass": true
+          },
+          {
+            "name": "branch update removes previous rows",
+            "pass": true
+          }
+        ],
+        "errors": []
+      },
+      "fileChanges": [
+        {
+          "path": "src/renderer/src/components/debug/panel/DebugEvaluationPanel.tsx",
+          "status": "modified",
+          "bytes": 10350
+        },
+        {
+          "path": "src/renderer/src/i18n/messages/en-US.ts",
+          "status": "modified",
+          "bytes": 58924
+        },
+        {
+          "path": "src/renderer/src/i18n/messages/zh-CN.ts",
+          "status": "modified",
+          "bytes": 56815
+        },
+        {
+          "path": "src/renderer/src/styles/components/debug/panel/DebugEvaluationPanel.module.css",
+          "status": "modified",
+          "bytes": 1455
+        },
+        {
+          "path": "src/renderer/src/utils/debug/debugEvaluation.ts",
+          "status": "modified",
+          "bytes": 9000
+        },
+        {
+          "path": "tests/src/renderer/utils/debug/debugEvaluation.test.ts",
+          "status": "modified",
+          "bytes": 6837
+        }
+      ],
+      "runtime": {
+        "arm": "optional-2",
+        "cwd": "D:\\Projects\\VelarOS-Benchmark\\project-tools-ab\\optional-2",
+        "startedAt": "2026-10-31T02:57:37.976Z",
+        "status": "finished",
+        "requests": 31,
+        "lastEvent": "state",
+        "updatedAt": "2026-10-31T03:11:41.020Z",
+        "runtimeStatus": "completed",
+        "completion": {
+          "completed": true,
+          "verified": false,
+          "reason": "未配置领域验收器，结果为未验证交付"
+        },
+        "finishedAt": "2026-10-31T03:11:41.128Z"
+      },
+      "fullChecks": [
+        {
+          "executionId": "e67ebf53-9de5-a9bc-7136-c29bc2f62ea0",
+          "exitCode": 1,
+          "status": "failed",
+          "evidenceSource": "trace process output",
+          "nativeLog": null
+        },
+        {
+          "executionId": "7f62965c-edb3-3144-8d62-30a625e203b9",
+          "exitCode": 0,
+          "status": "succeeded",
+          "evidenceSource": "trace process output",
+          "nativeLog": null
+        }
+      ],
+      "traceCoverage": {
+        "sourceTruncations": 0,
+        "outputTruncations": 0,
+        "turns": 31,
+        "requests": 31
+      },
+      "originalTestNamesRemoved": [],
+      "allFunctionalChecksPassed": true,
+      "localEvidence": "D:/Projects/VelarOS-Desktop/artifacts/evaluation/2026-10-31/project-tools-ab/optional-2"
+    },
+    {
+      "arm": "forced-2",
+      "status": "finished",
+      "requests": 47,
+      "wallMs": 1181677,
+      "modelMs": 498565,
+      "usageReported": 47,
+      "cacheReported": 47,
+      "inputTokens": 4724557,
+      "outputTokens": 14826,
+      "cacheReadTokens": 4268288,
+      "cacheRatio": 0.9034260778312125,
+      "subsequentCacheRatio": 0.9044788175945284,
+      "firstRequest": {
+        "inputTokens": 5499,
+        "cacheReadTokens": 0,
+        "elapsedMs": 5062
+      },
+      "modelP50Ms": 9788,
+      "modelP95Ms": 15152,
+      "firstTextReported": 11,
+      "firstTextP50Ms": 11235,
+      "modelErrors": 0,
+      "toolCalls": 59,
+      "rawProjectImportsAreNotOperationCounts": true,
+      "wireRequests": 47,
+      "explicitReasoningWireValues": [
+        "null"
+      ],
+      "allSystemPrefixesStable": true,
+      "allToolsStable": true,
+      "heldout": {
+        "passed": 11,
+        "total": 11,
+        "results": [
+          {
+            "name": "exports",
+            "pass": true
+          },
+          {
+            "name": "filter empty/order/immutable",
+            "pass": true
+          },
+          {
+            "name": "filter case insensitive intersection",
+            "pass": true
+          },
+          {
+            "name": "filter issues from findings",
+            "pass": true
+          },
+          {
+            "name": "filter none",
+            "pass": true
+          },
+          {
+            "name": "CSV header even empty",
+            "pass": true
+          },
+          {
+            "name": "CSV numbers null false order models",
+            "pass": true
+          },
+          {
+            "name": "CSV unicode quotes commas multiline",
+            "pass": true
+          },
+          {
+            "name": "CSV formula text after whitespace",
+            "pass": true
+          },
+          {
+            "name": "CSV no source or findings content",
+            "pass": true
+          },
+          {
+            "name": "CSV absent latency and rate stay empty",
+            "pass": true
+          }
+        ]
+      },
+      "inlineSourceProjectMentions": 35,
+      "protocolExecCalls": 58,
+      "uncachedInputTokens": 456269,
+      "usageCoverage": 1,
+      "cacheCoverage": 1,
+      "modelTimeDefinition": "Desktop driver stream including local preparation/dispatch; not isolated provider latency",
+      "cost": null,
+      "executions": 58,
+      "executionStatuses": {
+        "succeeded": 56,
+        "failed": 2
+      },
+      "executionFailures": [
+        {
+          "executionId": "deecd22b-98ed-c4c2-1ef0-1621d4ad9db3",
+          "status": "failed",
+          "code": "BASE_REVISION_MISMATCH",
+          "message": "steps[0]：src/renderer/src/utils/debug/debugEvaluation.ts 与 expectedText 不一致，整批未写入。\n下一步：重新读取当前文件并合并改动，再用新的原文提交；不要移除 expectedText 盲重试。（调用 deecd22b-98ed-c4c2-1ef0-1621d4ad9db3:2，效果 none）",
+          "line": 15
+        },
+        {
+          "executionId": "7e34f85d-e737-e379-fc17-0d59a334a8e0",
+          "status": "failed",
+          "code": "BASE_REVISION_MISMATCH",
+          "message": "steps[0]：src/renderer/src/i18n/messages/en-US.ts 与 expectedText 不一致，整批未写入。\n下一步：重新读取当前文件并合并改动，再用新的原文提交；不要移除 expectedText 盲重试。（调用 7e34f85d-e737-e379-fc17-0d59a334a8e0:2，效果 none）",
+          "line": 6
+        }
+      ],
+      "capabilityReceipts": {
+        "velaros:project.list:succeeded": 4,
+        "velaros:project.read:succeeded": 11,
+        "velaros:project.search:succeeded": 15,
+        "velaros:project.edit:failed": 2,
+        "velaros:project.edit:succeeded": 5,
+        "velaros:system-memory.read:succeeded": 6
+      },
+      "traceBranches": [],
+      "contextP50Ms": 319.782200000016,
+      "contextP95Ms": 471.75560000003316,
+      "frameRebuilds": [
+        {
+          "request": 29,
+          "previousEstimate": 195864,
+          "currentEstimate": 120257,
+          "previousRetainedOverhead": 80988,
+          "currentRetainedOverhead": 0,
+          "cacheRatio": 0.031075503763049284,
+          "nextRequestCacheRatio": 0.9265011517788585,
+          "contextMs": 538.7606000000378,
+          "classification": "retained-frame rebuild; not proof of semantic summarization"
+        },
+        {
+          "request": 40,
+          "previousEstimate": 195477,
+          "currentEstimate": 148359,
+          "previousRetainedOverhead": 50845,
+          "currentRetainedOverhead": 0,
+          "cacheRatio": 0.026856390791004634,
+          "nextRequestCacheRatio": 0.9488871166533749,
+          "contextMs": 679.326599999913,
+          "classification": "retained-frame rebuild; not proof of semantic summarization"
+        }
+      ],
+      "ui": {
+        "results": [
+          {
+            "name": "comparison shows both real model rows",
+            "pass": true
+          },
+          {
+            "name": "issue switch filters comparison rows",
+            "pass": true
+          },
+          {
+            "name": "model filter changes comparison rows",
+            "pass": true
+          },
+          {
+            "name": "CSV downloads only filtered rows",
+            "pass": true
+          },
+          {
+            "name": "late snapshot replaces duplicate request metrics",
+            "pass": true
+          },
+          {
+            "name": "refresh keeps updated comparison metrics",
+            "pass": true
+          },
+          {
+            "name": "empty filter disables CSV export",
+            "pass": true
+          },
+          {
+            "name": "branch update removes previous rows",
+            "pass": true
+          }
+        ],
+        "errors": []
+      },
+      "fileChanges": [
+        {
+          "path": "docs/evaluation-console.md",
+          "status": "modified",
+          "bytes": 2829
+        },
+        {
+          "path": "src/renderer/src/components/debug/panel/DebugEvaluationPanel.tsx",
+          "status": "modified",
+          "bytes": 10679
+        },
+        {
+          "path": "src/renderer/src/i18n/messages/en-US.ts",
+          "status": "modified",
+          "bytes": 58819
+        },
+        {
+          "path": "src/renderer/src/i18n/messages/zh-CN.ts",
+          "status": "modified",
+          "bytes": 56731
+        },
+        {
+          "path": "src/renderer/src/styles/components/debug/panel/DebugEvaluationPanel.module.css",
+          "status": "modified",
+          "bytes": 1460
+        },
+        {
+          "path": "src/renderer/src/utils/debug/debugEvaluation.ts",
+          "status": "modified",
+          "bytes": 8764
+        },
+        {
+          "path": "tests/src/renderer/utils/debug/debugEvaluation.test.ts",
+          "status": "modified",
+          "bytes": 7384
+        }
+      ],
+      "runtime": {
+        "arm": "forced-2",
+        "cwd": "D:\\Projects\\VelarOS-Benchmark\\project-tools-ab\\forced-2",
+        "startedAt": "2026-10-31T03:11:43.879Z",
+        "status": "finished",
+        "requests": 47,
+        "lastEvent": "state",
+        "updatedAt": "2026-10-31T03:31:25.450Z",
+        "runtimeStatus": "completed",
+        "completion": {
+          "completed": true,
+          "verified": false,
+          "reason": "未配置领域验收器，结果为未验证交付"
+        },
+        "finishedAt": "2026-10-31T03:31:25.556Z"
+      },
+      "fullChecks": [
+        {
+          "executionId": "dddc99f0-8878-0d26-ec8c-c1fae6573437",
+          "exitCode": 1,
+          "status": "succeeded",
+          "evidenceSource": "trace process output",
+          "nativeLog": null
+        },
+        {
+          "executionId": "91d8ee9d-5e55-2d22-9044-7ed883b4d127",
+          "exitCode": 1,
+          "status": "succeeded",
+          "evidenceSource": "complete native process log (trace display was truncated)",
+          "nativeLog": {
+            "path": "D:\\Projects\\VelarOS-Desktop\\artifacts\\evaluation\\2026-10-31\\project-tools-ab\\forced-2\\state\\runs\\node-usgRgE\\output.log",
+            "sha256": "3cf4e92c280348c1b52fc50e332430a8a6e2d22455c32df793eb636cb2388ed9"
+          }
+        },
+        {
+          "executionId": "2e9839dd-7fec-dbf2-247d-616cffccc491",
+          "exitCode": 1,
+          "status": "succeeded",
+          "evidenceSource": "complete native process log (trace display was truncated)",
+          "nativeLog": {
+            "path": "D:\\Projects\\VelarOS-Desktop\\artifacts\\evaluation\\2026-10-31\\project-tools-ab\\forced-2\\state\\runs\\node-ZCtjb7\\output.log",
+            "sha256": "9e6dc53188ad8947d7380bee8920976da35ddb9cad9868815196016de2e1ce71"
+          }
+        },
+        {
+          "executionId": "828a3d75-bbaa-c1b4-728b-4fb86caff495",
+          "exitCode": 0,
+          "status": "succeeded",
+          "evidenceSource": "complete native process log (trace display was truncated)",
+          "nativeLog": {
+            "path": "D:\\Projects\\VelarOS-Desktop\\artifacts\\evaluation\\2026-10-31\\project-tools-ab\\forced-2\\state\\runs\\node-nPddvH\\output.log",
+            "sha256": "b72acc9f923ab2f8392f56a260b9ec49db9ee857e6b29d29f7f48624ded4e5e1"
+          }
+        }
+      ],
+      "traceCoverage": {
+        "sourceTruncations": 0,
+        "outputTruncations": 0,
+        "turns": 47,
+        "requests": 47
+      },
+      "originalTestNamesRemoved": [],
+      "allFunctionalChecksPassed": true,
+      "localEvidence": "D:/Projects/VelarOS-Desktop/artifacts/evaluation/2026-10-31/project-tools-ab/forced-2"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "task.txt",
+      "sha256": "4859ee92e6faf38f25ff512b5c402ee947156d5c0a3f165e5896b1eaedeb0ac7"
+    },
+    {
+      "path": "plan.json",
+      "sha256": "d295eb5904f8bcf5d39d57e6fffe586b1b02339bc602e15893f6213015d1ac12"
+    },
+    {
+      "path": "baseline-files.json",
+      "sha256": "cfac499058c55263a0594f858920882320b7e99d2d94761635be4375185c08c3"
+    },
+    {
+      "path": "candidate.patch",
+      "sha256": "660376040295e60d38e106b00fe63a0a66c9b425d8370e480fa9e60374654a10"
+    },
+    {
+      "path": "forced-1/requests.jsonl",
+      "sha256": "f5b0e974d486d848a710abe4204a0c2f2fd730456724f19d4f207ff70c34d47a"
+    },
+    {
+      "path": "forced-1/request-metrics.json",
+      "sha256": "2b1f20bef6dd7a59bf4bb8d95bcdc838476df36b8f20f5ff411ad5c1896e39b5"
+    },
+    {
+      "path": "forced-1/file-changes.json",
+      "sha256": "8970934ad84d7306412e2c6b41644cb3af4b23137738d5d76d751d4e93fcbd98"
+    },
+    {
+      "path": "forced-1/heldout.json",
+      "sha256": "51412c20a27506e5a427d1c250c5f1ce649e539df6e865ffa71e22356e4d5895"
+    },
+    {
+      "path": "forced-1/ui/results.json",
+      "sha256": "a003739df93b64ad3533a840103acf2d890097f133eaa419147e817047c1ead3"
+    },
+    {
+      "path": "forced-1/analysis-evidence.json",
+      "sha256": "c11f7893e3754cc4ec3d6510b26520cfaccc795b2888d99fe38588503b8bb08b"
+    },
+    {
+      "path": "optional-1/requests.jsonl",
+      "sha256": "59277ae923c3ae1b5cbc5301d80449133410385fadd218fbaa0ca2fce2693262"
+    },
+    {
+      "path": "optional-1/request-metrics.json",
+      "sha256": "f8e377397451db3e2bdd51d81983987ca8f80dd6f77941f06c8a487ad52a273e"
+    },
+    {
+      "path": "optional-1/file-changes.json",
+      "sha256": "444a562656457c5de310738e1fdd3989c801595e2a66fcf81b953e075bc7a5eb"
+    },
+    {
+      "path": "optional-1/heldout.json",
+      "sha256": "a3462bb2918c1e123243e562a2b4524c5b39cbd29ab75ea2b2d5515d0fc18361"
+    },
+    {
+      "path": "optional-1/ui/results.json",
+      "sha256": "a003739df93b64ad3533a840103acf2d890097f133eaa419147e817047c1ead3"
+    },
+    {
+      "path": "optional-1/analysis-evidence.json",
+      "sha256": "5a9459e5c70038d795086912324c85a8e0f0ef7112d83e11e522ea79ef811054"
+    },
+    {
+      "path": "optional-2/requests.jsonl",
+      "sha256": "04bae211868bbf9c4cde7e51c5d213beb51f289bba9956c8537454a436d46c2c"
+    },
+    {
+      "path": "optional-2/request-metrics.json",
+      "sha256": "2b95a939ba88db02a0c0e736ec346966236aee035f777ab99a3cc582583db49b"
+    },
+    {
+      "path": "optional-2/file-changes.json",
+      "sha256": "d1f31e3827519b99ad6361e0105820e0a4e889775fd21d4c4278ff2895896b74"
+    },
+    {
+      "path": "optional-2/heldout.json",
+      "sha256": "51412c20a27506e5a427d1c250c5f1ce649e539df6e865ffa71e22356e4d5895"
+    },
+    {
+      "path": "optional-2/ui/results.json",
+      "sha256": "a003739df93b64ad3533a840103acf2d890097f133eaa419147e817047c1ead3"
+    },
+    {
+      "path": "optional-2/analysis-evidence.json",
+      "sha256": "25375dc350c068ecb0cc15d25012c79d892b45607b7f05419718c50cc16ef1c7"
+    },
+    {
+      "path": "forced-2/requests.jsonl",
+      "sha256": "113c4fd07007e62fd650020b0fa61c623cb0a04ae81a0c8cc466e4c3ac7db9f1"
+    },
+    {
+      "path": "forced-2/request-metrics.json",
+      "sha256": "34bc46555a21b0bb9831829838cbab34373c6a84018705ab9569eabd43672fd1"
+    },
+    {
+      "path": "forced-2/file-changes.json",
+      "sha256": "a55fee8544ebcd049cc926d6b8a71a91ddf0efc2d1683b65dc1ee4ac81989d3d"
+    },
+    {
+      "path": "forced-2/heldout.json",
+      "sha256": "51412c20a27506e5a427d1c250c5f1ce649e539df6e865ffa71e22356e4d5895"
+    },
+    {
+      "path": "forced-2/ui/results.json",
+      "sha256": "a003739df93b64ad3533a840103acf2d890097f133eaa419147e817047c1ead3"
+    },
+    {
+      "path": "forced-2/analysis-evidence.json",
+      "sha256": "6045509d07a6764af798b8516d7b1e9fc2d9dfeaf6f3e6916fe785d109028cd6"
+    }
+  ],
+  "limits": [
+    "One multi-file task in a large real repository, two repetitions per policy; no general agent ranking",
+    "No controlled provider cache reset; first requests are reported separately",
+    "Wall time includes local validation; API latency also reported separately",
+    "Optional means free tool choice, not project disabled",
+    "Requested medium is not serialized by Velar Dev; all formal arms use the same provider default, actual upstream effort unverified.",
+    "独立 UI 检查挂载真实交付组件并使用受控数据；截图用于交互证据，不代表完整应用主题或视觉质量评审。",
+    "本次无并发写入对手；冲突保护、整批失败不落盘和撤回另由原生回归覆盖，不能用本 A/B 推断并发安全性。",
+    "未观察到的语义上下文压缩不记为已验证；历史帧重建与模型摘要分开记录。",
+    "实际模型服务费用未知；不把 cache token 比例当作费用或速度下降比例。",
+    "完整门禁由模型运行并核对真实退出回执；独立功能测试不向模型反馈。",
+    "首文本延迟只覆盖返回普通文本的请求，不代表所有工具调用的首 token 延迟；不据此给出整体 TTFT 优劣。",
+    "执行状态 succeeded 只说明包装脚本退出正常；命令门禁另核 exitCode，不能混为一谈。",
+    "不同模型回合对命令退出码的转发方式不同，执行失败次数不能直接作为策略优劣排名。",
+    "独立收集器在上一轮结束后取证，可能与下一轮开头短暂重叠；使用同一日常电脑，墙钟时间存在环境波动，不能作严格统计因果结论。"
+  ],
+  "methodologyCorrections": [
+    {
+      "stage": "before formal runs",
+      "change": "Isolated workspace package links and per-checkout executable shims; excluded pilot. Fixed prompt budget baseline without increasing its limit."
+    },
+    {
+      "stage": "after forced-1, before optional-2",
+      "change": "File-change manifest uses untouched clone bytes rather than host checkout bytes, avoiding Git CRLF conversion false positives. Model workspaces were unchanged."
+    },
+    {
+      "stage": "after forced-1",
+      "change": "Added late snapshot and refresh interaction checks. Applied the same eight UI checks to every completed implementation without model feedback."
+    },
+    {
+      "stage": "after optional-1",
+      "change": "Corrected UI metric cell lookup to count both th and td. Original false failure preserved; both completed implementations rechecked unchanged."
+    },
+    {
+      "stage": "after forced-1",
+      "change": "Raw trace export reduced page size and added a compact analysis index; all complete raw pages retained. No runtime/model input changed."
+    }
+  ],
+  "primaryOutcomes": [
+    "任务交付效果：独立功能、交互、已有测试保留、完整检查真实退出状态",
+    "任务总耗时：从运行开始到交付与运行资源关闭，包含模型自行测试和修复"
+  ],
+  "timingBoundary": "预先准备相同依赖和副本的时间不计入；模型执行的检查、修正和等待计入。结束后独立检查与取证导出的时间另计，不作为模型交付耗时。遗留缺陷未由人工补修后重算；这些数字不是修到所有要求合格的时间。",
+  "recommendation": {
+    "decision": "保留 project，默认不强制。普通读取、搜索和写入使用 Node/成熟库；需要跨文件原子事务、冲突保护或撤回时，一次 project.edit 提交。高级 read/select/patch 保持按需使用。",
+    "evidence": "本次同模型、同任务、两次重复中，按需组平均 13 分 47 秒，强制组平均 18 分 29 秒；按需组交付耗时均值少约 25.4%。这只是本任务的小样本，不证明所有项目都有相同收益。",
+    "quality": "两组各有一轮同时通过 11 项独立功能、8 项交互检查并保留三项旧测试。强制组第一轮删掉一项旧测试；按需组第一轮改变 CSV 字段内换行。不能宣称某一种策略保证正确。",
+    "documentation": "两轮强制组均更新了评测台文档，两轮按需组未更新该文档；实现完整性还应结合此差异看待。",
+    "transactionScope": "A/B 没有并发写入对手。原子失败、原文冲突拒绝、撤回与外部修改保护由另行的真实 Node/项目内核回归验证，不能因普通任务更快而删除这些能力。",
+    "nextOptimization": "优先减少无效调用和完整门禁的重复运行：先检查改动文件的规范与相关测试，再执行必要的完整门禁。不要为了提高缓存百分比无限保留历史。",
+    "adopted": "源码已采用 Node 为普通文件操作路径、project 按需事务的方式；本次不发布。",
+    "experimentalOutputs": "四份评测功能实现保存在隔离副本中，未直接合入 Desktop 产品。",
+    "bestObservedDelivery": "optional-2：14 分 03 秒，通过全部独立功能和交互检查，保留旧测试，主要功能置顶；没有更新评测台文档，仍有交付完整性改进空间。"
+  },
+  "problems": [
+    {
+      "id": "package-closure",
+      "kind": "system-fixed",
+      "problem": "与 Node 内置模块同名的 npm 包 string_decoder 未被资源依赖查找找到，影响 JSZip/readable-stream 独立打包闭包。",
+      "resolution": "按 name/package.json 查找 npm 路径；新增同名包回归和真实独立资源功能探针。",
+      "evidence": [
+        "scripts/build/externalEsmArchive.mjs",
+        "tests/scripts/build/nodeRuntimePackages.test.mjs",
+        "scratchpad/default-libraries-packaged.log"
+      ]
+    },
+    {
+      "id": "prompt-budget",
+      "kind": "system-fixed",
+      "problem": "扩展默认库后常驻说明超出既有长度预算。",
+      "resolution": "精简说明并保留执行、验证约束，没有提高原 3800 字符门限。",
+      "evidence": [
+        "Platform commit 63cb53483f7700003d9ed0afa79324c6c4fa34da",
+        "platform-ci.json"
+      ]
+    },
+    {
+      "id": "read-write-newline",
+      "kind": "documented-contract-friction",
+      "problem": "强制组两轮共三次将 project.read 的 LF 文本用于逐字比较的 write.expectedText，在 CRLF 文件上被拒绝。",
+      "resolution": "保留准确冲突保护，不折叠换行或放宽校验。默认使用 Node 原文加一次 edit；纯 project 路径可使用已有 replace 或绑定目标的 patch。",
+      "evidence": [
+        "forced-1 execution a80ae663-5db7-4588-e979-d5738b904a48",
+        "forced-2 execution deecd22b-98ed-c4c2-1ef0-1621d4ad9db3",
+        "forced-2 execution 7e34f85d-e737-e379-fc17-0d59a334a8e0",
+        "Platform project/types/files.ts:148"
+      ]
+    },
+    {
+      "id": "removed-test",
+      "kind": "model-delivery",
+      "problem": "强制组第一轮删除旧的百分位与问题证据身份测试，违反保留旧测试的要求。",
+      "resolution": "保留原始交付作为评测结果，未人工修补后美化成绩。",
+      "evidence": [
+        "forced-1/checkout.diff",
+        "forced-1/file-changes.json"
+      ]
+    },
+    {
+      "id": "csv-text-fidelity",
+      "kind": "model-delivery",
+      "problem": "按需组第一轮输出合法 CSV，但将字段内 LF 改为 CRLF，独立逐字往返检查失败。",
+      "resolution": "记录为边界数据保真问题；其余功能和 8 项交互通过。未修改模型交付。",
+      "evidence": [
+        "optional-1/heldout.json",
+        "optional-1/ui/results.json"
+      ]
+    },
+    {
+      "id": "inline-eslint-memory",
+      "kind": "model-decision",
+      "problem": "强制组第一轮在 512 MB 脚本内直接启动 ESLint API，触发内存限制；任务随后恢复并用标准命令完成。",
+      "resolution": "没有提高脚本内存预算。工具参数和脚本拼接错误同样保留为模型调用证据，不改正确的系统合同。",
+      "evidence": [
+        "forced-1 execution 0f24e857-47c4-23a0-a1a1-c70c0f8891e9",
+        "forced-1/analysis-evidence.json"
+      ]
+    },
+    {
+      "id": "repeated-full-gates",
+      "kind": "model-decision",
+      "problem": "四轮分别运行完整门禁 3、3、2、4 次，部分耗时来自规范或未用文案在完整检查末段才被发现。",
+      "resolution": "不把所有时间差归咎于文件工具；建议先做定向规范检查，再做完整门禁。",
+      "evidence": [
+        {
+          "arm": "forced-1",
+          "checks": [
+            {
+              "executionId": "2103a5b4-a63b-82b8-5c1a-c8fb9f8c673e",
+              "exitCode": 1,
+              "status": "succeeded",
+              "evidenceSource": "trace process output",
+              "nativeLog": null
+            },
+            {
+              "executionId": "b35b45db-6f59-d170-7020-a442a6796d3b",
+              "exitCode": 1,
+              "status": "succeeded",
+              "evidenceSource": "trace process output",
+              "nativeLog": null
+            },
+            {
+              "executionId": "7afe14b7-46ae-362f-27e7-aba8bd4906c2",
+              "exitCode": 0,
+              "status": "succeeded",
+              "evidenceSource": "trace process output",
+              "nativeLog": null
+            }
+          ]
+        },
+        {
+          "arm": "optional-1",
+          "checks": [
+            {
+              "executionId": "2c1ce4d1-a4e1-56ff-1eab-8dd9225786a5",
+              "exitCode": 1,
+              "status": "succeeded",
+              "evidenceSource": "trace process output",
+              "nativeLog": null
+            },
+            {
+              "executionId": "6bb80d48-70c9-adfc-6d4a-da841e0e89f6",
+              "exitCode": 1,
+              "status": "succeeded",
+              "evidenceSource": "trace process output",
+              "nativeLog": null
+            },
+            {
+              "executionId": "24bf4678-afa7-40b1-bbe2-1df58d59fb32",
+              "exitCode": 0,
+              "status": "succeeded",
+              "evidenceSource": "trace process output",
+              "nativeLog": null
+            }
+          ]
+        },
+        {
+          "arm": "optional-2",
+          "checks": [
+            {
+              "executionId": "e67ebf53-9de5-a9bc-7136-c29bc2f62ea0",
+              "exitCode": 1,
+              "status": "failed",
+              "evidenceSource": "trace process output",
+              "nativeLog": null
+            },
+            {
+              "executionId": "7f62965c-edb3-3144-8d62-30a625e203b9",
+              "exitCode": 0,
+              "status": "succeeded",
+              "evidenceSource": "trace process output",
+              "nativeLog": null
+            }
+          ]
+        },
+        {
+          "arm": "forced-2",
+          "checks": [
+            {
+              "executionId": "dddc99f0-8878-0d26-ec8c-c1fae6573437",
+              "exitCode": 1,
+              "status": "succeeded",
+              "evidenceSource": "trace process output",
+              "nativeLog": null
+            },
+            {
+              "executionId": "91d8ee9d-5e55-2d22-9044-7ed883b4d127",
+              "exitCode": 1,
+              "status": "succeeded",
+              "evidenceSource": "complete native process log (trace display was truncated)",
+              "nativeLog": {
+                "path": "D:\\Projects\\VelarOS-Desktop\\artifacts\\evaluation\\2026-10-31\\project-tools-ab\\forced-2\\state\\runs\\node-usgRgE\\output.log",
+                "sha256": "3cf4e92c280348c1b52fc50e332430a8a6e2d22455c32df793eb636cb2388ed9"
+              }
+            },
+            {
+              "executionId": "2e9839dd-7fec-dbf2-247d-616cffccc491",
+              "exitCode": 1,
+              "status": "succeeded",
+              "evidenceSource": "complete native process log (trace display was truncated)",
+              "nativeLog": {
+                "path": "D:\\Projects\\VelarOS-Desktop\\artifacts\\evaluation\\2026-10-31\\project-tools-ab\\forced-2\\state\\runs\\node-ZCtjb7\\output.log",
+                "sha256": "9e6dc53188ad8947d7380bee8920976da35ddb9cad9868815196016de2e1ce71"
+              }
+            },
+            {
+              "executionId": "828a3d75-bbaa-c1b4-728b-4fb86caff495",
+              "exitCode": 0,
+              "status": "succeeded",
+              "evidenceSource": "complete native process log (trace display was truncated)",
+              "nativeLog": {
+                "path": "D:\\Projects\\VelarOS-Desktop\\artifacts\\evaluation\\2026-10-31\\project-tools-ab\\forced-2\\state\\runs\\node-nPddvH\\output.log",
+                "sha256": "b72acc9f923ab2f8392f56a260b9ec49db9ee857e6b29d29f7f48624ded4e5e1"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "validation": {
+    "format": {
+      "code": 0,
+      "signal": null,
+      "startedAt": "2026-10-31T03:31:27.431Z",
+      "finishedAt": "2026-10-31T03:31:58.786Z",
+      "log": "scratchpad/project-ab-desktop-final-format.log"
+    },
+    "check": {
+      "code": 0,
+      "signal": null,
+      "startedAt": "2026-10-31T03:31:58.790Z",
+      "finishedAt": "2026-10-31T03:36:05.655Z",
+      "log": "scratchpad/project-ab-desktop-final-check.log"
+    },
+    "visual": {
+      "forced-1": {
+        "code": 0,
+        "signal": null,
+        "startedAt": "2026-10-31T03:36:05.656Z",
+        "finishedAt": "2026-10-31T03:36:12.525Z",
+        "log": "artifacts/evaluation/2026-10-31/project-tools-ab/forced-1/visual-build.log"
+      },
+      "optional-1": {
+        "code": 0,
+        "signal": null,
+        "startedAt": "2026-10-31T03:36:12.526Z",
+        "finishedAt": "2026-10-31T03:36:16.935Z",
+        "log": "artifacts/evaluation/2026-10-31/project-tools-ab/optional-1/visual-build.log"
+      },
+      "optional-2": {
+        "code": 0,
+        "signal": null,
+        "startedAt": "2026-10-31T03:36:16.936Z",
+        "finishedAt": "2026-10-31T03:36:21.377Z",
+        "log": "artifacts/evaluation/2026-10-31/project-tools-ab/optional-2/visual-build.log"
+      },
+      "forced-2": {
+        "code": 0,
+        "signal": null,
+        "startedAt": "2026-10-31T03:36:21.380Z",
+        "finishedAt": "2026-10-31T03:36:26.056Z",
+        "log": "artifacts/evaluation/2026-10-31/project-tools-ab/forced-2/visual-build.log"
+      }
+    },
+    "platformCI": {
+      "conclusion": "success",
+      "headSha": "77fb6a9c9459ae418019b3af3a982e4fd639aa35",
+      "status": "completed",
+      "updatedAt": "2026-10-31T02:58:33Z",
+      "url": "https://github.com/VelarOS-AI/VelarOS-Platform/actions/runs/41161158092"
+    },
+    "nativeTransaction": "真实 Node 回归验证 edit → undo → stale edit，仅三个 project 调用，无额外 read/select；包含整批失败不创建文件和保留外部修改。",
+    "defaultLibraries": "17 个默认库的实际功能与独立打包资源检查已通过；安全补丁与依赖闭包由 Platform 完整 CI 覆盖。",
+    "localDependencies": "本机 @velaros-ai/script、@velaros-ai/velaros 使用 Platform 联调链接，正式 resources/runtime-snapshot.json 保持原发布快照。",
+    "release": false
+  },
+  "cacheConclusion": {
+    "current": "四轮真实输入加权命中率分别为 92.13%、95.00%、91.00%、90.34%；所有模型请求均报告输入与缓存读取用量。没有把缺失数据算作零。",
+    "stable": "四轮 system 与工具定义保持稳定；五次保留历史帧重建造成命中下降；其中四次下一请求恢复到 92.6%–94.9%。按需第二轮在最后一次请求重建后完成，没有下一请求可核对恢复。具体请求与比例见各轮 frameRebuilds。",
+    "boundaries": "记录中的帧重建不是语义摘要的证明；本次没有整理支线，不能声称验证了所有压缩恢复场景。没有在线旧版对照，不宣称命中率提升了多少。",
+    "cost": "按需组总未缓存输入 413494 token，强制组 909092 token；实际账单价格未知。任务效果与总耗时优先，命中率是辅助指标。"
+  },
+  "visualReview": {
+    "scope": "人工查看四份真实交付组件的截图，使用 Desktop 原有主题、中文文案和相同受控测试数据；不是完整 Desktop 窗口，也不是模型实跑数据的界面复现。",
+    "observations": [
+      {
+        "arm": "forced-1",
+        "finding": "比较区在顶部，分组清楚；但比较区复用了“单次运行”说明，与多运行比较语义不一致。"
+      },
+      {
+        "arm": "optional-1",
+        "finding": "比较区在顶部，筛选和导出相邻；使用原有 Input/Button，问题开关为复选框。"
+      },
+      {
+        "arm": "optional-2",
+        "finding": "比较区在顶部，采用现有开关与按钮，范围文案明确；结合功能、交互和旧测试保留情况，本次四份交付中综合表现最好。"
+      },
+      {
+        "arm": "forced-2",
+        "finding": "比较功能位于完整单运行指标及问题证据之后，需要向下滚动才能发现；功能存在，但主要新功能的可发现性弱于另外三份。"
+      }
+    ],
+    "screenshots": [
+      {
+        "arm": "forced-1",
+        "path": "D:/Projects/VelarOS-Desktop/artifacts/evaluation/2026-10-31/project-tools-ab/forced-1/visual/desktop-theme.png",
+        "errors": [],
+        "bodyWidth": 1440,
+        "viewport": 1440,
+        "note": "Actual delivered component, Desktop styles and translations; controlled trace fixtures, not the entire Desktop shell."
+      },
+      {
+        "arm": "optional-1",
+        "path": "D:/Projects/VelarOS-Desktop/artifacts/evaluation/2026-10-31/project-tools-ab/optional-1/visual/desktop-theme.png",
+        "errors": [],
+        "bodyWidth": 1440,
+        "viewport": 1440,
+        "note": "Actual delivered component, Desktop styles and translations; controlled trace fixtures, not the entire Desktop shell."
+      },
+      {
+        "arm": "optional-2",
+        "path": "D:/Projects/VelarOS-Desktop/artifacts/evaluation/2026-10-31/project-tools-ab/optional-2/visual/desktop-theme.png",
+        "errors": [],
+        "bodyWidth": 1440,
+        "viewport": 1440,
+        "note": "Actual delivered component, Desktop styles and translations; controlled trace fixtures, not the entire Desktop shell."
+      },
+      {
+        "arm": "forced-2",
+        "path": "D:/Projects/VelarOS-Desktop/artifacts/evaluation/2026-10-31/project-tools-ab/forced-2/visual/desktop-theme.png",
+        "errors": [],
+        "bodyWidth": 1440,
+        "viewport": 1440,
+        "note": "Actual delivered component, Desktop styles and translations; controlled trace fixtures, not the entire Desktop shell."
+      }
+    ]
+  },
+  "sourceCommits": {
+    "platform": "77fb6a9c9459ae418019b3af3a982e4fd639aa35",
+    "benchmarkedRuntime": "63cb53483f7700003d9ed0afa79324c6c4fa34da",
+    "note": "77fb 只调整测试，与冻结的运行时代码一致；Desktop 本次提交包含此报告，使用 base 与 candidate patch 哈希标识被测源码。"
+  },
+  "updatedAt": "2026-10-31T03:37:22.110Z"
+}

@@ -22,6 +22,7 @@ import { Script } from 'node:vm'
 
 import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
 import { nodeRuntimePackages } from '@velaros-ai/script'
+import { VelarProjectModule } from '@velaros-ai/velaros/project/contracts'
 import {
   builtinSkillDirectories,
   BuiltinSkillNames,
@@ -1153,6 +1154,65 @@ test(
     assert.equal(executed.status, 'succeeded')
     assert.notEqual(blobs.at(-1).id, executed.id)
     assert.match(executed.processOutput, /saved/u)
+  }
+)
+
+test(
+  'native Node submits a protected project transaction without extra project reads',
+  {
+    timeout: 30000,
+    skip:
+      !VelarProjectModule.declarations.includes('expectedText') &&
+      'Requires the unpublished Platform transaction contract; runs with local development links',
+  },
+  async (t) => {
+    const code = `import {readFile,writeFile} from 'node:fs/promises';
+import {edit,undo} from 'velaros:project';
+const before = await Promise.all(['a.txt','b.txt'].map(path=>readFile(path,'utf8')));
+const changed = await edit({steps:['a.txt','b.txt'].map((path,i)=>({action:'write',path,expectedText:before[i],text:before[i]+'updated'}))});
+if ((await readFile('a.txt','utf8')) !== before[0]+'updated') throw new Error('not applied');
+await undo({changeRef:changed.changeRef});
+await writeFile('a.txt','external');
+try {
+ await edit({steps:[{action:'write',path:'new.txt',expectedText:null,text:'new'}, {action:'write',path:'a.txt',expectedText:before[0],text:'unsafe'}]});
+ throw new Error('stale write accepted');
+} catch(error) { if(error.code !== 'BASE_REVISION_MISMATCH') throw error; }
+console.log('protected transaction and undo verified');`
+    const f = await fixture(
+      t,
+      async function* (_input, _signal, call) {
+        assert(call <= 2)
+        yield {
+          type: 'tool-call',
+          value:
+            call === 1
+              ? { id: 'protected-edit', name: 'exec', input: { code } }
+              : { id: 'finish', name: 'done', input: { message: '事务验证完成。' } },
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      { fixtureNativeTools: true }
+    )
+    await writeFile(join(f.workspace, 'a.txt'), 'original a\n')
+    await writeFile(join(f.workspace, 'b.txt'), 'original b\n')
+    const run = f.runtime
+      .resolve('session')
+      .submit({}, request(f.workspace, 'Verify one protected transaction and undo.'))
+    await run.accepted
+    await run.completed
+    const executed = f.events
+      .filter((event) => event.kind === 'conversation-script' && event.payload.kind === 'execute')
+      .at(-1)?.payload
+    assert.equal(executed?.status, 'succeeded', JSON.stringify(executed))
+    assert.match(executed.processOutput, /protected transaction and undo verified/u)
+    assert.equal(await readFile(join(f.workspace, 'a.txt'), 'utf8'), 'external')
+    assert.equal(await readFile(join(f.workspace, 'b.txt'), 'utf8'), 'original b\n')
+    await assert.rejects(readFile(join(f.workspace, 'new.txt')), { code: 'ENOENT' })
+    const calls = executed.calls.filter((call) => call.moduleId === 'velaros:project')
+    assert.deepEqual(
+      calls.map((call) => call.operation),
+      ['edit', 'undo', 'edit']
+    )
   }
 )
 

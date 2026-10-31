@@ -20,7 +20,9 @@ function isScriptRuntimeModule(specifier) {
 
 /** 从包自己的查找路径解析依赖，保留 workspace 链接的实际版本身份。 */
 export function installedPackage(name, parent, optional = false) {
-  const lookup = createRequire(join(parent, 'package.json')).resolve.paths(name) ?? []
+  // 按包清单查找，string_decoder 等同名 Node 内置模块仍可能有真实 npm 依赖。
+  const lookup =
+    createRequire(join(parent, 'package.json')).resolve.paths(`${name}/package.json`) ?? []
   for (const directory of lookup) {
     const path = join(directory, name, 'package.json')
     if (!existsSync(path)) continue
