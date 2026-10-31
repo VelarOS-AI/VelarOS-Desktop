@@ -94,7 +94,6 @@ export function useChatPageSessionVmSlice({
     preflightUserActionCardId: toNullable(composer.preflightUserActionCard?.id),
     runningLabel: chat.i18n.t('chat.running'),
     runtime: chat.chatRuntime.runtime,
-    trace: chat.chatRuntime.trace,
     projectRoots: workspaceOverview?.projectRoots ?? [],
     hasOlderMessages: chat.chatRuntime.hasOlderMessages,
     isLoadingOlderMessages: chat.chatRuntime.isLoadingOlderMessages,

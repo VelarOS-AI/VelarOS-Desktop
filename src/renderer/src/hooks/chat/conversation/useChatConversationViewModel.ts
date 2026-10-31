@@ -1,13 +1,13 @@
-import { type RefObject, useCallback, useMemo } from 'react'
+import { type RefObject, useCallback } from 'react'
 import type { ProjectRootEntry } from '@velaros/ipc'
 import { type AppLocale, isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 
-import { isBlank, isEmpty, last, optionalWhen } from '@velaros-ai/core'
+import { isEmpty, last, optionalWhen } from '@velaros-ai/core'
 import type { ChatProviderId } from '@velaros-ai/model/contracts'
 import {
   type ConversationView,
-  getChatStatusMeta,
-  getThinkingStageLabel,
+  readConversationLiveActivity,
+  useConversationTranslatorRuntime,
   useScrollToBottom,
 } from '@velaros-ai/ui/conversation'
 
@@ -17,21 +17,16 @@ import {
   projectConversationRuntimeForUi,
   projectConversationTurnContextForUi,
   projectConversationWorkerThreadForUi,
+  projectProductConversationMessageForUi,
   projectProductConversationMessagesForUi,
 } from '@/runtime/conversation/projectProductConversationForUi'
 import { useModelPricing } from '@/runtime/ModelPricingContext'
-import { getLiveTraceSummary } from '@/utils/chat/chatTrace.utils'
 import {
   formatWorkspacePathForDisplay,
   resolveWorkspacePath,
 } from '@/utils/workspace/workspacePath.utils'
 
-import type {
-  ChatMessage,
-  ChatRuntimeState,
-  ChatSession,
-  ChatTraceEvent,
-} from '../runtime/models/chatTypes'
+import type { ChatMessage, ChatRuntimeState, ChatSession } from '../runtime/models/chatTypes'
 
 import {
   readChatConversationScrollPosition,
@@ -59,7 +54,6 @@ interface UseChatConversationViewModelOptions {
   preflightUserActionCardId?: LooseOptional<string>
   runningLabel: string
   runtime: ChatRuntimeState
-  trace: ChatTraceEvent[]
   projectRoots: ProjectRootEntry[]
   hasOlderMessages?: boolean
   isLoadingOlderMessages?: boolean
@@ -72,11 +66,6 @@ interface UseChatConversationViewModelReturn {
   isLanding: boolean
   scrollRef: RefObject<Nullable<HTMLDivElement>>
   setFollowLocked: (locked: boolean) => void
-}
-
-function hasActiveStreamingThinkingBlock(message?: LooseOptional<ChatMessage>): boolean {
-  const lastBlock = last(message?.blocks ?? [])
-  return message?.role === 'assistant' && lastBlock?.type === 'thinking' && !isBlank(lastBlock.text)
 }
 
 function findLastUserMessage(messages: readonly ChatMessage[]): Nullable<ChatMessage> {
@@ -113,13 +102,13 @@ export function useChatConversationViewModel({
   preflightUserActionCardId = null,
   runningLabel,
   runtime,
-  trace,
   projectRoots,
   hasOlderMessages,
   isLoadingOlderMessages,
   onLoadOlderMessages,
 }: UseChatConversationViewModelOptions): UseChatConversationViewModelReturn {
   const { catalog: pricingCatalog } = useModelPricing()
+  const conversationTranslator = useConversationTranslatorRuntime()
   // 空数组归一到模块级常量：空工作区在每次渲染都造新数组会让下游按引用比较的 memo 全部失效。
   const stableProjectRoots = isEmpty(projectRoots) ? EmptyProjectRoots : projectRoots
   const lastMessage = last(messages)
@@ -169,37 +158,26 @@ export function useChatConversationViewModel({
       writeScrollTop: savePersistedScrollTop,
     }
   )
-  const liveTraceSummary = useMemo(
-    () =>
-      getLiveTraceSummary(
-        trace,
-        locale,
-        (path) =>
-          formatWorkspacePathForDisplay(
-            resolveWorkspacePath(path, activeProjectRoot),
-            stableProjectRoots
-          ),
-        runtime.connectionRetryAttempt
-      ),
-    [activeProjectRoot, locale, runtime.connectionRetryAttempt, stableProjectRoots, trace]
-  )
   const streamingAssistantMessage = optionalWhen(
     isStreaming && last(messages)?.role === 'assistant',
     last(messages)
   )
-  const hasStreamingThinkingBlock =
-    runtime.teamPhase === 'researching' &&
-    hasActiveStreamingThinkingBlock(streamingAssistantMessage)
-  // 只有思考阶段才把思考首句/小标题附在阶段名称后，执行阶段不复用旧思考。
-  const thinkingStageLabel =
-    hasStreamingThinkingBlock && lastBlock?.type === 'thinking'
-      ? getThinkingStageLabel(lastBlock.text)
-      : null
-  // 运行阶段优先，旧回合的思考标题和 trace 不能盖住当前执行、等待或收尾状态。
-  const phaseLabel = getChatStatusMeta(projectConversationRuntimeForUi(runtime), locale).detail
-  const effectiveLiveTraceSummary =
-    runtime.modelWait?.message ||
-    (thinkingStageLabel ? `${phaseLabel} · ${thinkingStageLabel}` : phaseLabel || liveTraceSummary)
+  const { liveTraceSummary, hasStreamingThinkingBlock } = readConversationLiveActivity(
+    {
+      runtime: projectConversationRuntimeForUi(runtime),
+      message: streamingAssistantMessage
+        ? projectProductConversationMessageForUi(streamingAssistantMessage)
+        : undefined,
+      waitMessage: runtime.modelWait?.message,
+      locale,
+      pathFormatter: (path) =>
+        formatWorkspacePathForDisplay(
+          resolveWorkspacePath(path, activeProjectRoot),
+          stableProjectRoots
+        ),
+    },
+    conversationTranslator
+  )
   const conversationIdentityState = {
     sessionId: currentSession.id,
     activeMemberSessionId: currentSession.id,
@@ -219,7 +197,7 @@ export function useChatConversationViewModel({
     isStreaming,
     streamingAssistantMessageId: streamingAssistantMessage?.id,
     hasStreamingThinkingBlock,
-    liveTraceSummary: effectiveLiveTraceSummary || undefined,
+    liveTraceSummary,
     runningLabel,
   }
   const conversationWorkspaceState = {
