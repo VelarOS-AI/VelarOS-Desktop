@@ -3,6 +3,36 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.21",
+      "releasedAt": "2026-11-01",
+      "title": {
+        "zh": "长任务稳定性与真实执行修复",
+        "en": "More reliable long-running tasks"
+      },
+      "added": {
+        "zh": ["任务用量显示缓存数据覆盖范围，区分未知数据与明确零命中。"],
+        "en": ["Show cache reporting coverage separately from confirmed zero cache hits."]
+      },
+      "fixed": {
+        "zh": [
+          "减少执行记录重复读取与子任务历史重绘，保留恢复后的任务标题、状态和起始时间。",
+          "修复账号续期成功但本地保存暂时失败时可能误清登录状态的问题。",
+          "修复 Windows 终端对含空格、中文和引号的命令参数处理。",
+          "修复浏览器空白页导航和地址刷新，缩短暂时搜索失败后的恢复等待。",
+          "截图临时尺寸在完成或失败后恢复，避免影响后续浏览器画面，并改善像素尺寸准确性。",
+          "固定运行依赖的内容哈希，避免同版本更新后仍安装旧归档。"
+        ],
+        "en": [
+          "Reduce repeated trace reads and child history updates while preserving restored titles, status and start times.",
+          "Retain renewed account credentials when their local save temporarily fails.",
+          "Preserve Windows terminal arguments containing spaces, Unicode and quotes.",
+          "Correct blank-page navigation and address refresh, and recover sooner after transient search failures.",
+          "Restore temporary screenshot dimensions after success or failure and improve captured pixel accuracy.",
+          "Pin runtime archives by content hash so same-version updates cannot reuse stale package content."
+        ]
+      }
+    },
+    {
       "version": "0.2.20",
       "releasedAt": "2026-10-31",
       "title": {
