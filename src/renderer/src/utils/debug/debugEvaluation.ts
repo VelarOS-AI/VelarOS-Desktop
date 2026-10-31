@@ -1,7 +1,7 @@
 // 从真实回合计算可追溯指标；运行完成、独立验收和证据缺失保持分离。
 import type { ChatDebugExecution, ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
-import { isEmpty, isNotNull } from '@velaros-ai/core'
+import { isEmpty, isNotNull, isNull, isString } from '@velaros-ai/core'
 
 interface DebugEvaluationFinding {
   kind: 'response' | 'execution' | 'verification' | 'gap' | 'repeat'
@@ -172,4 +172,73 @@ export function buildDebugEvaluation(
       ).values(),
     ],
   }
+}
+
+const CsvColumns = [
+  'sessionId',
+  'runId',
+  'models',
+  'requests',
+  'inputTokens',
+  'outputTokens',
+  'cacheReadTokens',
+  'usageReported',
+  'usageComplete',
+  'modelP50Ms',
+  'modelP95Ms',
+  'firstTextP95Ms',
+  'executionSuccessRate',
+  'failedExecutions',
+  'pendingExecutions',
+  'evidenceGaps',
+  'omittedTurns',
+  'cost',
+] as const
+
+/** 以模型名称和问题证据筛选已生成的运行报告；返回新数组且不修改报告。 */
+export function filterDebugEvaluationReports(
+  reports: readonly DebugEvaluationReport[],
+  filter: { model: string; onlyIssues: boolean }
+): DebugEvaluationReport[] {
+  const model = filter.model.trim().toLocaleLowerCase()
+  return reports.filter(
+    (report) =>
+      (!model || report.models.some((name) => name.toLocaleLowerCase().includes(model))) &&
+      (!filter.onlyIssues || !isEmpty(report.findings))
+  )
+}
+
+function protectCsvFormula(value: string): string {
+  return /^[\t ]*[=+\-@]/.test(value) ? `'${value}` : value
+}
+
+function csvCell(value: Nullable<string | number | boolean>): string {
+  if (isNull(value)) return ''
+  const text = isString(value) ? protectCsvFormula(value) : String(value)
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+/** 构建供表格软件安全打开的指标 CSV；不包含提示词、源码或完整工具回执。 */
+export function buildDebugEvaluationCsv(reports: readonly DebugEvaluationReport[]): string {
+  const rows: Array<Array<Nullable<string | number | boolean>>> = reports.map((report) => [
+    report.sessionId,
+    report.runId,
+    report.models.join(' | '),
+    report.metrics.requests,
+    report.metrics.inputTokens,
+    report.metrics.outputTokens,
+    report.metrics.cacheReadTokens,
+    report.metrics.usageReported,
+    report.coverage.usageComplete,
+    report.metrics.modelP50Ms,
+    report.metrics.modelP95Ms,
+    report.metrics.firstTextP95Ms,
+    report.metrics.executionSuccessRate,
+    report.metrics.failedExecutions,
+    report.metrics.pendingExecutions,
+    report.metrics.evidenceGaps,
+    report.coverage.omittedTurns,
+    report.coverage.cost,
+  ])
+  return `\uFEFF${[CsvColumns, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}\r\n`
 }

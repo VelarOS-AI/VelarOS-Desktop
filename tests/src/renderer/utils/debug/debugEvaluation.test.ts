@@ -3,7 +3,11 @@ import { test } from 'node:test'
 
 import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
-import { buildDebugEvaluation } from '../../../../../src/renderer/src/utils/debug/debugEvaluation'
+import {
+  buildDebugEvaluation,
+  buildDebugEvaluationCsv,
+  filterDebugEvaluationReports,
+} from '../../../../../src/renderer/src/utils/debug/debugEvaluation'
 
 function turn(sequence: number, overrides: Partial<ChatDebugTurn> = {}): ChatDebugTurn {
   return {
@@ -130,4 +134,80 @@ void test('percentiles and review signals retain their request and execution ide
     )
   )
   assert(report.findings.some((entry) => entry.kind === 'response' && entry.sequence === 1))
+})
+
+void test('combined model and issue filters intersect, preserve order, and leave input unchanged', () => {
+  const first = buildDebugEvaluation(
+    page([turn(1, { model: 'OpenAI/GPT-5', gaps: ['gap'] })]),
+    'run'
+  )
+  const second = buildDebugEvaluation(
+    page([turn(2, { runId: 'two', model: 'openai/gpt-4' })]),
+    'two'
+  )
+  const third = buildDebugEvaluation(
+    page([turn(3, { runId: 'three', model: 'Anthropic/Claude', gaps: ['gap'] })]),
+    'three'
+  )
+  const reports = [first, second, third]
+  const before = structuredClone(reports)
+  assert.deepEqual(
+    filterDebugEvaluationReports(reports, { model: 'GPT', onlyIssues: true }).map(
+      (report) => report.runId
+    ),
+    ['run']
+  )
+  assert.deepEqual(filterDebugEvaluationReports(reports, { model: '', onlyIssues: false }), reports)
+  assert.deepEqual(
+    filterDebugEvaluationReports(reports, { model: 'missing', onlyIssues: false }),
+    []
+  )
+  assert.deepEqual(reports, before)
+})
+
+void test('CSV is BOM-prefixed CRLF data with stable columns, Unicode, quoting and formula protection', () => {
+  const report = buildDebugEvaluation(
+    {
+      ...page([turn(1, { runId: '+run', model: '\t+模型,\n"一"' })]),
+      sessionId: ' =SUM(A1:A2)',
+    },
+    '+run'
+  )
+  const csv = buildDebugEvaluationCsv([report])
+  const lines = csv.split('\r\n')
+  assert.equal(csv.charCodeAt(0), 0xfeff)
+  assert.equal(
+    lines[0],
+    '\uFEFFsessionId,runId,models,requests,inputTokens,outputTokens,cacheReadTokens,usageReported,usageComplete,modelP50Ms,modelP95Ms,firstTextP95Ms,executionSuccessRate,failedExecutions,pendingExecutions,evidenceGaps,omittedTurns,cost'
+  )
+  assert.match(csv, /' =SUM\(A1:A2\)/)
+  assert.match(csv, /'\+run/)
+  assert.match(csv, /"'\t\+模型,\n""一"""/)
+  assert.equal(csv.endsWith('\r\n'), true)
+  assert.equal(csv.replaceAll('\r\n', '').includes('\r'), false)
+})
+
+void test('CSV keeps numbers numeric and missing latency and success rate empty', () => {
+  const report = buildDebugEvaluation(
+    page([
+      turn(1, {
+        usage: null,
+        timing: { modelMs: null, firstTextMs: null, observationMs: null, contextMs: null },
+      }),
+    ]),
+    'run'
+  )
+  const csv = buildDebugEvaluationCsv([report])
+  const row = csv.trimEnd().split('\r\n')[1]!.split(',')
+  assert.equal(row[9], '')
+  assert.equal(row[10], '')
+  assert.equal(row[11], '')
+  assert.equal(row[12], '')
+  assert.equal(row[17], 'unknown')
+  assert.equal(buildDebugEvaluationCsv([]).split('\r\n').length, 2)
+})
+
+void test('CSV preserves mixed newlines inside quoted fields exactly', () => {
+  const report = buildDebugEvaluation(page([turn(1, { model: 'a\nb\r\nc\rd' })]), 'run')
+  assert.ok(buildDebugEvaluationCsv([report]).includes(',"a\nb\r\nc\rd",'))
 })

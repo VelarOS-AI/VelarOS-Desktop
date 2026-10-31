@@ -8,6 +8,10 @@ import {
 import { isPageVisible } from '../../../../src/renderer/src/pages/registry/pageTypes'
 
 describe('页面可见性', () => {
+  test('调试能力开启时可见，不依赖开发环境', () => {
+    expect(isPageVisible({ devGate: 'debugFeatures' }, { debugFeaturesEnabled: true })).toBe(true)
+  })
+
   test('没有开发门的页面始终可见', () => {
     expect(isPageVisible({}, { debugFeaturesEnabled: false })).toBe(true)
   })

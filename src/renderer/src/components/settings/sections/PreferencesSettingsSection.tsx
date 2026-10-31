@@ -98,18 +98,16 @@ export function PreferencesSettingsSection(): ReactElement {
             />
           </SettingsRow>
 
-          {import.meta.env.DEV && (
-            <SettingsRow
-              title={settings.advancedRuntime.debugFeaturesEnabled.label}
-              description={settings.advancedRuntime.debugFeaturesEnabled.hint}
-            >
-              <Switch
-                size="sm"
-                checked={settings.advancedRuntime.debugFeaturesEnabled.value}
-                onCheckedChange={settings.advancedRuntime.debugFeaturesEnabled.onChange}
-              />
-            </SettingsRow>
-          )}
+          <SettingsRow
+            title={settings.advancedRuntime.debugFeaturesEnabled.label}
+            description={settings.advancedRuntime.debugFeaturesEnabled.hint}
+          >
+            <Switch
+              size="sm"
+              checked={settings.advancedRuntime.debugFeaturesEnabled.value}
+              onCheckedChange={settings.advancedRuntime.debugFeaturesEnabled.onChange}
+            />
+          </SettingsRow>
         </SettingsCard>
       </SettingsSection>
     </SettingsSection>

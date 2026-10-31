@@ -36,3 +36,28 @@
 .finding code {
   @apply break-all text-muted-foreground;
 }
+.filters {
+  @apply flex flex-wrap items-center gap-2;
+}
+.filters > :first-child {
+  @apply min-w-40 flex-1;
+}
+.issueFilter {
+  @apply flex items-center gap-2 text-muted-foreground;
+}
+.comparisonScroll {
+  @apply min-w-0 overflow-x-auto rounded-md border border-border;
+}
+.comparison {
+  @apply w-full min-w-max border-collapse text-xs;
+}
+.comparison th,
+.comparison td {
+  @apply whitespace-nowrap border-b border-border px-2 py-2 text-left;
+}
+.comparison td:not(:nth-child(2)) {
+  @apply text-right tabular-nums;
+}
+.empty {
+  @apply rounded-md border border-dashed border-border p-3 text-center text-muted-foreground;
+}

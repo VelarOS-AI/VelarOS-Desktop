@@ -20,7 +20,6 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
   const { rendererPreferences, updateRendererPreferences } = useRendererPreferencesState()
   const { runtimeConfig, runtimeConfigReady, browserConfig, persistConfig, persistBrowserConfig } =
     useAppConfigState()
-  const debugFeaturesAvailable = import.meta.env.DEV
   usePrimaryColorTheme(rendererPreferences.primaryColor)
 
   const setLocale = useCallback(
@@ -36,10 +35,10 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
     async (enabled: boolean): Promise<void> => {
       await updateRendererPreferences((current) => ({
         ...current,
-        debugFeaturesEnabled: debugFeaturesAvailable && enabled,
+        debugFeaturesEnabled: enabled,
       }))
     },
-    [debugFeaturesAvailable, updateRendererPreferences]
+    [updateRendererPreferences]
   )
   const setShowTranslationKeys = useCallback(
     async (enabled: boolean): Promise<void> => {
@@ -63,8 +62,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
 
   const rendererPreferencesValue: RendererPreferencesContextValue = {
     locale: rendererPreferences.locale,
-    // 生产构建同步强制 false，不暴露调试入口。
-    debugFeaturesEnabled: debugFeaturesAvailable && rendererPreferences.debugFeaturesEnabled,
+    debugFeaturesEnabled: rendererPreferences.debugFeaturesEnabled,
     showTranslationKeys: rendererPreferences.showTranslationKeys,
     primaryColor: rendererPreferences.primaryColor,
     setLocale,

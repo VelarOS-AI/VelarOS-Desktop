@@ -54,16 +54,11 @@ export function definePage<const TDefinition extends PageDefinition>(
   return definition
 }
 
-function isDevRuntime(): boolean {
-  const env = (import.meta as ImportMeta & { env?: { DEV?: boolean } }).env
-  return !!env?.DEV
-}
-
 export function isPageVisible(
   definition: Pick<PageDefinition, 'devGate'>,
   context: PageGateContext
 ): boolean {
   if (!definition.devGate) return true
 
-  return isDevRuntime() && context.debugFeaturesEnabled
+  return context.debugFeaturesEnabled
 }

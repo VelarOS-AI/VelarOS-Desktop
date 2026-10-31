@@ -1,14 +1,21 @@
-// 评测台展示真实运行指标和可定位的问题证据。
+// 评测台展示当前支线的运行比较、单次指标和可定位的问题证据。
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
 
-import { isEmpty, isNumber, stringifyPretty } from '@velaros-ai/core'
+import { isEmpty, isNumber, stringifyPretty, toNullable } from '@velaros-ai/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
+import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
+import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 
 import { useI18n } from '@/i18n/core/I18nContext'
 import type { MessageKey } from '@/i18n/messages/index'
-import { buildDebugEvaluation, type DebugEvaluationReport } from '@/utils/debug/debugEvaluation'
+import {
+  buildDebugEvaluation,
+  buildDebugEvaluationCsv,
+  type DebugEvaluationReport,
+  filterDebugEvaluationReports,
+} from '@/utils/debug/debugEvaluation'
 import { debugTraceBranchOptions } from '@/utils/debug/debugTurns'
 import { downloadTextFile } from '@/utils/dom/download.utils'
 
@@ -50,22 +57,20 @@ const FindingLabels = {
   repeat: 'debug.eval.finding_repeat',
 } satisfies Record<string, MessageKey>
 
+function formatMetric(key: string, value: Nullable<number>, locale: string): string {
+  if (!isNumber(value)) return '—'
+  if (key.endsWith('Ms'))
+    return `${(value / 1000).toLocaleString(locale, { maximumFractionDigits: 2 })} s`
+  if (key === 'executionSuccessRate') return `${(value * 100).toFixed(1)}%`
+  return value.toLocaleString(locale)
+}
+
 function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElement {
   const { t, locale } = useI18n()
-  const format = (key: string, value: Nullable<number>): string => {
-    if (!isNumber(value)) return '—'
-    if (key.endsWith('Ms'))
-      return `${(value / 1000).toLocaleString(locale, { maximumFractionDigits: 2 })} s`
-    if (key === 'executionSuccessRate') return `${(value * 100).toFixed(1)}%`
-    return value.toLocaleString(locale)
-  }
   const download = (): void =>
     downloadTextFile(
       `velaros-evaluation-${report.runId}.json`,
-      stringifyPretty({
-        ...report,
-        exportedAt: new Date().toISOString(),
-      }),
+      stringifyPretty({ ...report, exportedAt: new Date().toISOString() }),
       { mimeType: 'application/json;charset=utf-8' }
     )
   return (
@@ -86,15 +91,12 @@ function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElem
         </thead>
         <tbody>
           {(Object.keys(MetricLabels) as Array<keyof DebugEvaluationReport['metrics']>).map(
-            (key) => {
-              const current = report.metrics[key]
-              return (
-                <tr key={key}>
-                  <th>{t(MetricLabels[key])}</th>
-                  <td>{format(key, current)}</td>
-                </tr>
-              )
-            }
+            (key) => (
+              <tr key={key}>
+                <th>{t(MetricLabels[key])}</th>
+                <td>{formatMetric(key, report.metrics[key], locale)}</td>
+              </tr>
+            )
           )}
         </tbody>
       </table>
@@ -121,18 +123,93 @@ function EvaluationRun({ report }: { report: DebugEvaluationReport }): ReactElem
   )
 }
 
+function EvaluationComparison({
+  reports,
+  runNumbers,
+}: {
+  reports: readonly DebugEvaluationReport[]
+  runNumbers: ReadonlyMap<string, number>
+}): ReactElement {
+  const { t, locale } = useI18n()
+  return (
+    <div className={styles.comparisonScroll}>
+      <table className={styles.comparison}>
+        <thead>
+          <tr>
+            <th>{t('debug.eval.compareRun')}</th>
+            <th>{t('debug.eval.compareModels')}</th>
+            <th>{t('debug.eval.requests')}</th>
+            <th>{t('debug.eval.inputTokens')}</th>
+            <th>{t('debug.eval.outputTokens')}</th>
+            <th>{t('debug.eval.cacheReadTokens')}</th>
+            <th>{t('debug.eval.modelP95Ms')}</th>
+            <th>{t('debug.eval.executionSuccessRate')}</th>
+            <th>{t('debug.eval.failedExecutions')}</th>
+            <th>{t('debug.eval.compareCoverage')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {reports.map((report) => (
+            <tr key={`${report.sessionId}:${report.runId}`}>
+              <th title={report.runId}>
+                {t('debug.eval.run', { number: runNumbers.get(report.runId) ?? 0 })}
+              </th>
+              <td>{report.models.join(' · ') || '—'}</td>
+              <td>{report.metrics.requests.toLocaleString(locale)}</td>
+              <td>{report.metrics.inputTokens.toLocaleString(locale)}</td>
+              <td>{report.metrics.outputTokens.toLocaleString(locale)}</td>
+              <td>{report.metrics.cacheReadTokens.toLocaleString(locale)}</td>
+              <td>{formatMetric('modelP95Ms', report.metrics.modelP95Ms, locale)}</td>
+              <td>
+                {formatMetric('executionSuccessRate', report.metrics.executionSuccessRate, locale)}
+              </td>
+              <td>{report.metrics.failedExecutions.toLocaleString(locale)}</td>
+              <td>
+                {report.coverage.usageComplete && report.coverage.omittedTurns === 0
+                  ? t('debug.eval.compareComplete')
+                  : t('debug.eval.compareIncomplete')}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 export function DebugEvaluationPanel({ trace }: { trace: ChatDebugTurnTrace }): ReactElement {
   const { t } = useI18n()
   const [selected, setSelected] = useState('')
+  const [model, setModel] = useState('')
+  const [onlyIssues, setOnlyIssues] = useState(false)
   const runs = useMemo(
     () => [...new Set(trace.page?.turns.map((turn) => turn.runId) ?? [])].reverse(),
     [trace.page]
   )
   const runId = runs.includes(selected) ? selected : (runs[0] ?? '')
-  const report = useMemo(
-    () => (trace.page && runId ? buildDebugEvaluation(trace.page, runId) : null),
-    [trace.page, runId]
+  const reports = useMemo(
+    () => (trace.page ? runs.map((id) => buildDebugEvaluation(trace.page!, id)) : []),
+    [trace.page, runs]
   )
+  const filtered = useMemo(
+    () => filterDebugEvaluationReports(reports, { model, onlyIssues }),
+    [reports, model, onlyIssues]
+  )
+  const runNumbers = useMemo(
+    () => new Map(runs.map((id, index) => [id, runs.length - index])),
+    [runs]
+  )
+  const report = toNullable(reports.find((item) => item.runId === runId))
+  const exportCsv = (): void =>
+    downloadTextFile('velaros-evaluation-comparison.csv', buildDebugEvaluationCsv(filtered), {
+      mimeType: 'text/csv;charset=utf-8',
+    })
+  const changeBranch = (value: string): void => {
+    setSelected('')
+    setModel('')
+    setOnlyIssues(false)
+    trace.setBranch(value === '__root__' ? null : value)
+  }
   return (
     <section className={styles.panel}>
       <Select
@@ -142,7 +219,7 @@ export function DebugEvaluationPanel({ trace }: { trace: ChatDebugTurnTrace }): 
           { value: '__root__', label: t('debug.turns.branchRoot') },
           ...debugTraceBranchOptions(trace.branches, trace.branch, t),
         ]}
-        onChange={(value) => trace.setBranch(value === '__root__' ? null : value)}
+        onChange={changeBranch}
       />
       <div className={styles.actions}>
         <Select
@@ -158,6 +235,32 @@ export function DebugEvaluationPanel({ trace }: { trace: ChatDebugTurnTrace }): 
         </Button>
       </div>
       {!!trace.error && <p role="alert">{trace.error}</p>}
+      {!isEmpty(reports) && (
+        <>
+          <p className={styles.note}>{t('debug.eval.compareScope')}</p>
+          <div className={styles.filters}>
+            <Input
+              size="sm"
+              value={model}
+              placeholder={t('debug.eval.modelFilter')}
+              aria-label={t('debug.eval.modelFilter')}
+              onChange={(event) => setModel(event.target.value)}
+            />
+            <label className={styles.issueFilter}>
+              <Switch size="sm" checked={onlyIssues} onCheckedChange={setOnlyIssues} />
+              {t('debug.eval.onlyIssues')}
+            </label>
+            <Button size="sm" variant="outline" disabled={isEmpty(filtered)} onClick={exportCsv}>
+              {t('debug.eval.exportCsv')}
+            </Button>
+          </div>
+          {isEmpty(filtered) ? (
+            <p className={styles.empty}>{t('debug.eval.noMatchingRuns')}</p>
+          ) : (
+            <EvaluationComparison reports={filtered} runNumbers={runNumbers} />
+          )}
+        </>
+      )}
       {report ? (
         <EvaluationRun key={`${report.sessionId}:${report.runId}`} report={report} />
       ) : (
