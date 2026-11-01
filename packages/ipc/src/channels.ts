@@ -3,6 +3,7 @@ export enum IpcChannel {
   App_GetUpdateState = 'app:get-update-state',
   App_CheckForUpdates = 'app:check-for-updates',
   App_DownloadUpdate = 'app:download-update',
+  App_PauseUpdate = 'app:pause-update',
   App_RestartToUpdate = 'app:restart-to-update',
   App_ReloadWindowIgnoringCache = 'app:reload-window-ignoring-cache',
   App_FocusCommandConsoleWindow = 'app:focus-command-console-window',

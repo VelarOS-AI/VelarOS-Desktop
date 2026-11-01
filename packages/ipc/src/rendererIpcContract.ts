@@ -155,6 +155,7 @@ interface RendererIpcMethodTable {
   getUpdateState: () => Promise<Result<DesktopUpdateState>>
   checkForUpdates: () => Promise<Result<DesktopUpdateState>>
   downloadUpdate: () => Promise<Result<DesktopUpdateState>>
+  pauseUpdate: () => Promise<Result<DesktopUpdateState>>
   restartToUpdate: () => Promise<Result<void>>
   /** 硬刷新当前窗口（绕过 HTTP 缓存）：用于陈旧模块 chunk 自愈，普通 reload 命中 immutable 缓存无效。 */
   reloadWindowIgnoringCache: () => Promise<void>
@@ -410,6 +411,7 @@ export interface RendererIpcApi {
     | 'getUpdateState'
     | 'checkForUpdates'
     | 'downloadUpdate'
+    | 'pauseUpdate'
     | 'restartToUpdate'
     | 'reloadWindowIgnoringCache'
     | 'onUpdateStateChanged'

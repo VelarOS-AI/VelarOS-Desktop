@@ -52,6 +52,7 @@ export async function downloadDesktopUpdate(): Promise<DesktopUpdateState> {
 export function useDesktopUpdate(): {
   readonly state: DesktopUpdateState
   readonly download: () => void
+  readonly pause: () => void
 } {
   const state = useDesktopUpdateState()
   const notifiedVersion = useRef<Nullable<string>>(null)
@@ -95,5 +96,15 @@ export function useDesktopUpdate(): {
     })
   }, [messageLatest, tLatest])
 
-  return { state, download }
+  const pause = useCallback(() => {
+    void rendererIpc.app
+      .pauseUpdate()
+      .then(Result.unwrap)
+      .catch((error) => {
+        Log.tag('DesktopUpdate').caught('pause update failed', error)
+        messageLatest.current.error({ title: tLatest.current('sidebar.updateDownloadFailedTitle') })
+      })
+  }, [messageLatest, tLatest])
+
+  return { state, download, pause }
 }

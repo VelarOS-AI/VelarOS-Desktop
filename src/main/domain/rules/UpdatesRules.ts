@@ -116,5 +116,6 @@ export function releaseContentType(artifact: CurrentSoftwareReleaseArtifact): st
 export const UpdatesIpcRequestArgSchemas = {
   [IpcChannel.App_CheckForUpdates]: EmptyArgsSchema,
   [IpcChannel.App_DownloadUpdate]: EmptyArgsSchema,
+  [IpcChannel.App_PauseUpdate]: EmptyArgsSchema,
   [IpcChannel.App_RestartToUpdate]: EmptyArgsSchema,
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>

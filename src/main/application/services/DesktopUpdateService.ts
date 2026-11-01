@@ -2,6 +2,7 @@ import type { DesktopUpdateChannel } from '@velaros/ipc'
 import type { DesktopUpdateState } from '@velaros/ipc'
 import { type DesktopUpdatePolicy } from '@velaros/ipc'
 import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
+import { CancellationToken } from 'electron-updater'
 
 import { isEmpty, Log, optionalWhen } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
@@ -10,10 +11,12 @@ import { userFacingError } from '@shared/UserFacingError'
 
 import { expectedUpdateFiles, validateReleaseCatalog } from '../../domain/rules/UpdatesRules'
 import type {
+  CurrentSoftwareReleaseArtifact,
   DesktopUpdateListener,
   DesktopUpdateTarget,
   ResolvedSoftwareReleaseCatalog,
 } from '../../domain/types/UpdatesTypes'
+import type { UpdateDownloadCache } from '../../infrastructure/storage/UpdateDownloadCache'
 
 import { ReleaseFeedServer } from './ReleaseFeedServer'
 
@@ -38,6 +41,7 @@ interface DesktopUpdateServiceOptions extends DesktopUpdateTarget {
   readonly isPackaged: boolean
   readonly releases: SoftwareReleaseSource
   readonly updater: AppUpdater
+  readonly downloadCache?: UpdateDownloadCache
 }
 
 /** 主进程唯一的更新状态机，借用组合根提供的 Electron 更新器。 */
@@ -47,6 +51,7 @@ export interface DesktopUpdateServiceApi {
   start(): void
   checkForUpdates(): Promise<DesktopUpdateState>
   downloadUpdate(): Promise<DesktopUpdateState>
+  pauseUpdate(): Promise<DesktopUpdateState>
   restartToUpdate(): void
   dispose(): Promise<void>
 }
@@ -59,6 +64,12 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   readonly #isPackaged: boolean
   readonly #platform: NodeJS.Platform
   readonly #arch: string
+  #selectedArtifact?: CurrentSoftwareReleaseArtifact
+  #installingCached = false
+  #controller?: AbortController
+  #cancellation?: CancellationToken
+  #releases?: ResolvedSoftwareReleaseCatalog
+  readonly #cached = new Map<string, string>()
   #state: DesktopUpdateState
   #feed: Nullable<ReleaseFeedServer> = null
   #checkPromise: Nullable<Promise<DesktopUpdateState>> = null
@@ -148,12 +159,18 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
     if (this.#downloadPromise) return this.#downloadPromise
     if (
       this.#state.phase !== 'available' &&
+      this.#state.phase !== 'paused' &&
       !(this.#state.phase === 'error' && this.#state.targetVersion)
     ) {
       throw new AppError('CONFLICT', '当前没有可下载的 Desktop 更新。')
     }
 
     const targetVersion = this.#state.targetVersion
+    this.#installingCached = false
+    const controller = new AbortController()
+    this.#controller = controller
+    const cancellation = new CancellationToken()
+    this.#cancellation = cancellation
     // 在状态通知前登记任务，订阅者重入时共享同一次下载。
     const operation = Promise.resolve()
       .then(async () => {
@@ -163,14 +180,26 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
           currentVersion: this.#currentVersion,
           targetVersion,
           updatePolicy: this.#state.updatePolicy,
-          percent: 0,
-          transferredBytes: 0,
+          percent: this.#state.percent ?? 0,
+          transferredBytes: this.#state.transferredBytes ?? 0,
         })
         if (this.#disposed) return this.getState()
-        await this.options.updater.downloadUpdate()
+        if (this.options.downloadCache && this.#releases) {
+          if (!this.#selectedArtifact)
+            throw new AppError('SECURITY', 'Update metadata does not select an admitted package.')
+          await this.#cacheArtifact(this.#selectedArtifact, controller.signal)
+          this.#installingCached = true
+        }
+        controller.signal.throwIfAborted()
+        await this.options.updater.downloadUpdate(cancellation)
         return this.getState()
       })
       .catch((error) => {
+        if (controller.signal.aborted) {
+          if (this.#state.phase !== 'downloaded')
+            this.#setState({ ...this.#state, phase: 'paused', bytesPerSecond: 0 })
+          return this.getState()
+        }
         this.#setError(error, targetVersion)
         throw error
       })
@@ -179,6 +208,50 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
       })
     this.#downloadPromise = operation
     return operation
+  }
+
+  public async pauseUpdate(): Promise<DesktopUpdateState> {
+    this.#assertOpen()
+    if (!this.#downloadPromise) return this.getState()
+    this.#controller?.abort()
+    this.#cancellation?.cancel()
+    await this.#downloadPromise
+    return this.getState()
+  }
+
+  async #cacheArtifact(
+    artifact: CurrentSoftwareReleaseArtifact,
+    signal: AbortSignal
+  ): Promise<void> {
+    const releases = this.#releases!
+    const started = Date.now()
+    let initialBytes: Nullable<number> = null
+    const path = await this.options.downloadCache!.download(
+      artifact,
+      (init) =>
+        this.options.releases.fetchSoftwareReleaseArtifact(
+          {
+            baseUrl: releases.baseUrl,
+            downloadPath: artifact.downloadPath,
+            channel: releases.catalog.channel,
+          },
+          init
+        ),
+      signal,
+      (transferred) => {
+        initialBytes ??= transferred
+        this.#handleDownloadProgress({
+          total: artifact.sizeBytes,
+          transferred,
+          percent: (transferred / artifact.sizeBytes) * 100,
+          delta: 0,
+          bytesPerSecond: Math.round(
+            ((transferred - initialBytes) * 1000) / Math.max(1, Date.now() - started)
+          ),
+        })
+      }
+    )
+    this.#cached.set(artifact.fileName, path)
   }
 
   public restartToUpdate(): void {
@@ -192,11 +265,14 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   public dispose(): Promise<void> {
     if (this.#disposePromise) return this.#disposePromise
     this.#disposed = true
+    this.#controller?.abort()
+    this.#cancellation?.cancel()
     // 关闭回执只等待本地 feed 收束；远端目录请求迟到时由关闭态拒绝继续初始化。
     this.#disposePromise = Promise.resolve().then(async () => {
       const closing = this.#replaceFeed(null)
       await Promise.allSettled(this.#feedStartup ? [this.#feedStartup] : [])
       await closing
+      await Promise.allSettled(this.#downloadPromise ? [this.#downloadPromise] : [])
       await this.#replaceFeed(null)
     })
     this.options.updater.removeListener('update-available', this.#handleUpdateAvailable)
@@ -242,6 +318,9 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
         platform: this.#platform,
         arch: this.#arch,
       })
+      this.#cached.clear()
+      this.#selectedArtifact = undefined
+      this.#releases = releases
       this.#availableUpdatePolicy = releases.catalog.updatePolicy
 
       const feedUrl = await this.#startFeed(releases)
@@ -268,7 +347,10 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   async #startFeed(releases: ResolvedSoftwareReleaseCatalog): Promise<Nullable<string>> {
-    const feed = new ReleaseFeedServer(this.options.releases, releases)
+    const feed = new ReleaseFeedServer(this.options.releases, releases, (artifact, range) => {
+      const path = this.#cached.get(artifact.fileName)
+      return path ? this.options.downloadCache!.stream(path, range) : null
+    })
     // 先登记启动回执，再进入 listen；发布前与发布后均核对当前生命周期。
     const startup = Promise.resolve().then(async () => {
       if (this.#disposed) return null
@@ -309,6 +391,16 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   readonly #handleUpdateAvailable = (info: UpdateInfo): void => {
+    const format =
+      this.#platform === 'win32' ? 'zip' : expectedUpdateFiles(this.#platform)?.packageFormat
+    const names = new Set(
+      info.files.map((file) =>
+        decodeURIComponent(new URL(file.url, 'https://update.invalid/').pathname.split('/').at(-1)!)
+      )
+    )
+    this.#selectedArtifact = this.#releases?.catalog.artifacts.find(
+      (artifact) => names.has(artifact.fileName) && artifact.format.toLowerCase() === format
+    )
     this.#setState({
       phase: 'available',
       currentVersion: this.#currentVersion,
@@ -328,6 +420,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   readonly #handleDownloadProgress = (progress: ProgressInfo): void => {
+    if (this.#installingCached || this.#controller?.signal.aborted) return
     this.#setState({
       phase: 'downloading',
       currentVersion: this.#currentVersion,
@@ -351,12 +444,14 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   readonly #handleUpdaterError = (error: Error): void => {
-    if (this.#disposed || this.#state.phase === 'downloaded') return
+    if (this.#disposed || this.#controller?.signal.aborted || this.#state.phase === 'downloaded')
+      return
     this.#setError(error, this.#state.targetVersion)
   }
 
   #setError(error: unknown, targetVersion?: string): void {
     this.#setState({
+      ...this.#state,
       phase: 'error',
       currentVersion: this.#currentVersion,
       targetVersion,

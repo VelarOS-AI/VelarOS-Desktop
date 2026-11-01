@@ -15,6 +15,7 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.Chat_GetDebugTrace,
   IpcChannel.App_CheckForUpdates,
   IpcChannel.App_DownloadUpdate,
+  IpcChannel.App_PauseUpdate,
   IpcChannel.App_RestartToUpdate,
   IpcChannel.Account_SignIn,
   IpcChannel.Account_SignInGoogle,

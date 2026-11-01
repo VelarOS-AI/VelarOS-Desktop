@@ -183,7 +183,8 @@ export interface AppOpenSettingsWindowRequest {
   request?: number
 }
 
-type DesktopUpdatePhase = 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
+type DesktopUpdatePhase =
+  'idle' | 'checking' | 'available' | 'downloading' | 'paused' | 'downloaded' | 'error'
 
 export interface DesktopUpdateState {
   revision: number
@@ -213,6 +214,7 @@ export type IpcRequestContracts = {
   [IpcChannel.App_GetUpdateState]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_CheckForUpdates]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_DownloadUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>
+  [IpcChannel.App_PauseUpdate]: IpcRequestContract<void, Result<DesktopUpdateState>>
   [IpcChannel.App_RestartToUpdate]: IpcRequestContract<void, Result<void>>
   [IpcChannel.App_ReloadWindowIgnoringCache]: IpcRequestContract<void, void>
   [IpcChannel.App_FocusCommandConsoleWindow]: IpcRequestContract<void, boolean>

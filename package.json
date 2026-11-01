@@ -124,7 +124,9 @@
   ],
   "patchedDependencies": {
     "@file-viewer/ppt@0.3.3": "patches/@file-viewer%2Fppt@0.3.3.patch",
-    "@file-viewer/pptx@3.3.1": "patches/@file-viewer%2Fpptx@3.3.1.patch"
+    "@file-viewer/pptx@3.3.1": "patches/@file-viewer%2Fpptx@3.3.1.patch",
+    "@velaros-ai/agent@build/runtime-packages/65821b88265bda52ef60200478caaf245f391fc9da2750abe95905a743f9461f/velaros-ai-agent-9.9.4.tgz": "patches/@velaros-ai%2Fagent@build%2Fruntime-packages%2F65821b88265bda52ef60200478caaf245f391fc9da2750abe95905a743f9461f%2Fvelaros-ai-agent-9.9.4.tgz.patch",
+    "@velaros-ai/model@build/runtime-packages/b0925154233b6518ec8c1f7d32feb7659792f043e21200d700798e8099bb83d9/velaros-ai-model-0.10.3.tgz": "patches/@velaros-ai%2Fmodel@0.10.3.patch"
   },
   "optionalDependencies": {
     "node-bin-darwin-arm64": "24.22.0",

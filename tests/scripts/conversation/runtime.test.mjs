@@ -1638,30 +1638,112 @@ test('a changed workspace fails admission instead of reopening context on a diff
 })
 
 test(
-  'live guidance interrupts the current model frame and is applied once to the next turn',
-  { timeout: 15000 },
+  'live guidance queues until the current model finishes and applies FIFO once without dispatching stale tools',
+  { timeout: 30000 },
   async (t) => {
+    let release
+    let firstSignal
+    let finished = false
+    const gate = new Promise((resolve) => {
+      release = resolve
+    })
     const f = await fixture(t, async function* (input, signal, call) {
       if (call === 1) {
-        await new Promise((resolve) =>
-          signal.aborted ? resolve() : signal.addEventListener('abort', resolve, { once: true })
-        )
+        firstSignal = signal
+        await gate
         signal.throwIfAborted()
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            "import {writeFileSync} from 'node:fs';writeFileSync('stale-guidance-tool.txt', 'executed')"
+          ),
+        }
+        finished = true
+      } else {
+        yield { type: 'text', text: done(input) }
       }
-      yield { type: 'text', text: done(input) }
       yield { type: 'finish', reason: 'stop' }
     })
     const port = f.runtime.resolve('session')
     const run = port.submit({}, request(f.workspace))
-    await run.accepted
-    await until(() => f.frames.length === 1)
-    await port.guidance({ ...message('请先核对蓝鲸颜色'), messageId: 'guidance-1' })
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-    assert(JSON.stringify(f.frames.at(-1)).includes('蓝鲸颜色'))
-    const applied = f.events.filter((event) => event.payload?.kind === 'input-applied')
-    assert.equal(applied.length, 1)
-    assert.equal(applied[0].payload.inputId, 'guidance-1')
+    try {
+      await run.accepted
+      await until(() => firstSignal !== undefined)
+      await Promise.all([
+        port.guidance({ ...message('请先核对蓝鲸颜色'), messageId: 'guidance-1' }),
+        port.guidance({ ...message('然后核对海豚颜色'), messageId: 'guidance-2' }),
+      ])
+      assert.equal(firstSignal.aborted, false)
+      assert.equal(finished, false)
+      assert.equal(f.frames.length, 1)
+      assert.equal(f.events.filter((event) => event.payload?.kind === 'input-applied').length, 0)
+      release()
+      await run.completed
+      assert.equal(finished, true)
+      assert.equal(f.events.at(-1).payload.kind, 'done')
+      const nextFrame = JSON.stringify(f.frames.at(-1))
+      assert(nextFrame.includes('蓝鲸颜色'))
+      assert(nextFrame.includes('海豚颜色'))
+      const applied = f.events.filter((event) => event.payload?.kind === 'input-applied')
+      assert.deepEqual(
+        applied.map((event) => event.payload.inputId),
+        ['guidance-1', 'guidance-2']
+      )
+      // 流式脚本预览允许出现，但不能进入真实执行或产生文件副作用。
+      const cards = f.events.filter((event) => event.kind === 'conversation-script')
+      assert.equal(
+        cards.some((event) => ['running', 'succeeded', 'failed'].includes(event.payload.status)),
+        false,
+        JSON.stringify(cards)
+      )
+      await assert.rejects(readFile(join(f.workspace, 'stale-guidance-tool.txt')), {
+        code: 'ENOENT',
+      })
+    } finally {
+      release()
+      await port.cancel()
+      await run.completed
+    }
+  }
+)
+
+test(
+  'stop still cancels the current model with queued guidance and retains unapplied input',
+  { timeout: 15000 },
+  async (t) => {
+    let firstSignal
+    // eslint-disable-next-line require-yield -- 模型保持请求在途，直到用户明确停止。
+    const f = await fixture(t, async function* (_input, signal) {
+      firstSignal = signal
+      await new Promise((resolve) => {
+        if (signal.aborted) resolve()
+        else signal.addEventListener('abort', resolve, { once: true })
+      })
+      signal.throwIfAborted()
+    })
+    const port = f.runtime.resolve('session')
+    const run = port.submit({}, request(f.workspace))
+    try {
+      await run.accepted
+      await until(() => firstSignal !== undefined)
+      await port.guidance({ ...message('停止后保留方向'), messageId: 'queued-before-stop' })
+      assert.equal(firstSignal.aborted, false)
+      const receipt = await port.cancel()
+      assert.equal(receipt.aborted, true)
+      assert(receipt.retainedInputIds.includes('queued-before-stop'))
+      await run.completed
+      assert.equal(firstSignal.aborted, true)
+      assert.equal(f.frames.length, 1)
+      assert.equal(f.events.at(-1).payload.kind, 'aborted')
+      assert.equal(
+        f.events.some((event) => event.payload?.kind === 'input-applied'),
+        false
+      )
+    } finally {
+      await port.cancel()
+      await run.completed
+    }
   }
 )
 

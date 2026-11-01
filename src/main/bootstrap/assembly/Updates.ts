@@ -12,6 +12,7 @@ import EmbeddedDesktopUpdateChannel from '../../domain/rules/UpdatesEmbeddedUpda
 import { resolveDesktopUpdateChannel } from '../../domain/rules/UpdatesRules'
 import { WindowsArchiveUpdater } from '../../infrastructure/native/WindowsArchiveUpdater'
 import { resolveStandardNodeExecutable } from '../../infrastructure/StandardNodeRuntime'
+import { UpdateDownloadCache } from '../../infrastructure/storage/UpdateDownloadCache'
 
 /** 构建写入安装包的固定通道；开发构建为 stable。 */
 const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(EmbeddedDesktopUpdateChannel)
@@ -20,6 +21,7 @@ const InstalledDesktopUpdateChannel = resolveDesktopUpdateChannel(EmbeddedDeskto
 export function assembleUpdates(releases: SoftwareReleaseSource): DesktopUpdateServiceApi {
   return new DesktopUpdateService({
     releases,
+    downloadCache: new UpdateDownloadCache(join(app.getPath('userData'), 'update-downloads')),
     updater:
       process.platform === 'win32'
         ? new WindowsArchiveUpdater({

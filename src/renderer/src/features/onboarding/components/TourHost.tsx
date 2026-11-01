@@ -1,6 +1,6 @@
 /**
  * 引导宿主：挂在 MainApp 里，持有路由与云端功能上下文，负责——
- * 1. 当前版本首次启动自动开播（等启动过场退场，每个版本只自动展示一次）；
+ * 1. 首次启动自动开播（等启动过场退场，已展示的引导不因升级重播）；
  * 2. 「重新观看」请求消费（设置页按钮 → requestTourStart）；
  * 3. 步骤位置强制（step.location 不满足时替用户导航过去）；
  *
@@ -32,7 +32,7 @@ import {
 } from '../model/tourController'
 import { hasTourBeenShown, markTourShown } from '../model/tourProgressStore'
 import type { TourDefinition } from '../model/tourTypes'
-import { createDesktopUpdateTour } from '../tours/desktopUpdateTour'
+import { DesktopUpdateTour } from '../tours/desktopUpdateTour'
 import { NewUserTour } from '../tours/newUserTour'
 
 import { TourOverlay } from './TourOverlay'
@@ -112,7 +112,7 @@ export function TourHost(): Nullable<ReactElement> {
     void navigate(getPagePath(target.page))
   })
 
-  // 首启自动开播：等待启动过场退场，并且每个版本只自动展示一次。
+  // 首启自动开播：等待启动过场退场，内容更新不重新触发。
   useEffect(() => {
     if (!shouldAutoStartTour(NewUserTour)) return
 
@@ -130,11 +130,11 @@ export function TourHost(): Nullable<ReactElement> {
   }, [timers, launchTour])
 
   // 更新引导与新手引导共用唯一运行槽：先记住发现的目标版本，空闲后再启动。
-  // 新手引导未展示时始终优先；更新引导以目标版本为 id，每个版本只出现一次。
+  // 新手引导未展示时始终优先；更新入口教学只自动出现一次。
   useEffect(() => {
     const targetVersion = desktopUpdate.targetVersion?.trim()
     if (desktopUpdate.phase === 'available' && targetVersion) {
-      const definition = createDesktopUpdateTour(targetVersion)
+      const definition = DesktopUpdateTour
       if (!hasTourBeenShown(definition)) pendingUpdateVersionRef.current = targetVersion
     }
 
@@ -147,7 +147,7 @@ export function TourHost(): Nullable<ReactElement> {
     )
       return
 
-    const definition = createDesktopUpdateTour(pendingVersion)
+    const definition = DesktopUpdateTour
     if (hasTourBeenShown(definition)) {
       pendingUpdateVersionRef.current = null
       return

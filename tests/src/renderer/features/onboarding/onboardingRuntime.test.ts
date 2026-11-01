@@ -13,7 +13,7 @@ import {
   startTour,
   tourStore,
 } from '../../../../../src/renderer/src/features/onboarding/model/tourController'
-import { createDesktopUpdateTour } from '../../../../../src/renderer/src/features/onboarding/tours/desktopUpdateTour'
+import { DesktopUpdateTour } from '../../../../../src/renderer/src/features/onboarding/tours/desktopUpdateTour'
 import { NewUserTour } from '../../../../../src/renderer/src/features/onboarding/tours/newUserTour'
 
 const RendererRoot = fileURLToPath(new URL('../../../../../src/renderer/src/', import.meta.url))
@@ -148,9 +148,7 @@ void describe('new user tour', () => {
 
   void test('code keyed on a tour step names a step that a tour still has', () => {
     const stepIds = new Set(
-      [NewUserTour, createDesktopUpdateTour('0.0.0')].flatMap((tour) =>
-        tour.steps.map((step) => step.id)
-      )
+      [NewUserTour, DesktopUpdateTour].flatMap((tour) => tour.steps.map((step) => step.id))
     )
     // 步骤删掉之后，组件里 `dataset.tourStep === '…'` 的分支和样式里 `[data-tour-step='…']` 的规则
     // 不会报错，只会永远不成立；这里把它们和现有步骤对一遍。

@@ -199,7 +199,7 @@ export function skipTour(): void {
   finishTour('skipped')
 }
 
-/** 是否应该自动开播（当前版本从未自动展示过）。 */
+/** 是否应该自动开播（该引导从未展示过）。 */
 export function shouldAutoStartTour(tour: TourDefinition): boolean {
   return tourStore.getState().status === 'idle' && !hasTourBeenShown(tour)
 }

@@ -45,26 +45,23 @@ export function SidebarAccountMenu({
   const displayName = snapshot?.account.displayName ?? t('account.signedOutLabel')
   const updatePercent = Math.round(desktopUpdate.state.percent ?? 0)
   const updateVisible =
+    desktopUpdate.state.phase === 'paused' ||
     desktopUpdate.state.phase === 'available' ||
     desktopUpdate.state.phase === 'downloading' ||
     (desktopUpdate.state.phase === 'error' && !!desktopUpdate.state.targetVersion)
   const updateLabel =
     desktopUpdate.state.phase === 'downloading'
-      ? t(
-          desktopUpdate.state.updatePolicy === 'required'
-            ? 'sidebar.updateRequiredDownloadingLabel'
-            : 'sidebar.updateDownloadingLabel'
-        )
-      : desktopUpdate.state.phase === 'error'
-        ? t('sidebar.updateRetryLabel', { version: desktopUpdate.state.targetVersion ?? '' })
-        : t(
-            desktopUpdate.state.updatePolicy === 'required'
-              ? 'sidebar.updateRequiredAvailableLabel'
-              : 'sidebar.updateAvailableLabel',
-            { version: desktopUpdate.state.targetVersion ?? '' }
-          )
-  const updateCanDownload =
-    desktopUpdate.state.phase === 'available' || desktopUpdate.state.phase === 'error'
+      ? t('sidebar.updatePauseLabel', { percent: updatePercent })
+      : desktopUpdate.state.phase === 'paused'
+        ? t('sidebar.updateResumeLabel', { percent: updatePercent })
+        : desktopUpdate.state.phase === 'error'
+          ? t('sidebar.updateRetryLabel', { version: desktopUpdate.state.targetVersion ?? '' })
+          : t(
+              desktopUpdate.state.updatePolicy === 'required'
+                ? 'sidebar.updateRequiredAvailableLabel'
+                : 'sidebar.updateAvailableLabel',
+              { version: desktopUpdate.state.targetVersion ?? '' }
+            )
 
   const navigate = (page: PageId): void => {
     setOpen(false)
@@ -183,13 +180,17 @@ export function SidebarAccountMenu({
             data-phase={desktopUpdate.state.phase}
             data-tour-id="sidebar-desktop-update"
             aria-label={updateLabel}
-            aria-disabled={!updateCanDownload}
+            aria-disabled={false}
             style={
               {
                 '--desktop-update-progress': `${updatePercent}%`,
               } as CSSProperties
             }
-            onClick={updateCanDownload ? desktopUpdate.download : undefined}
+            onClick={
+              desktopUpdate.state.phase === 'downloading'
+                ? desktopUpdate.pause
+                : desktopUpdate.download
+            }
           >
             {desktopUpdate.state.phase === 'downloading' ? (
               <span className={styles.updateProgress} aria-hidden="true">

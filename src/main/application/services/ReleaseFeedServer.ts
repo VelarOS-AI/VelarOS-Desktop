@@ -36,7 +36,11 @@ export class ReleaseFeedServer implements ReleaseFeedServerApi {
 
   constructor(
     private readonly source: SoftwareReleaseSource,
-    private readonly releases: ResolvedSoftwareReleaseCatalog
+    private readonly releases: ResolvedSoftwareReleaseCatalog,
+    private readonly cachedArtifact?: (
+      artifact: CurrentSoftwareReleaseArtifact,
+      range?: { start: number; end: number }
+    ) => Nullable<Readable>
   ) {
     const artifacts = new Map(
       releases.catalog.artifacts.map((artifact) => [artifact.fileName, artifact])
@@ -120,10 +124,6 @@ export class ReleaseFeedServer implements ReleaseFeedServerApi {
         this.#finish(response, 405)
         return
       }
-      if (request.headers.range) {
-        this.#finish(response, 416)
-        return
-      }
       const requestUrl = new URL(request.url ?? '/', `http://${LoopbackHost}`)
       const prefix = `/${this.#token}/`
       const encodedName = requestUrl.pathname.startsWith(prefix)
@@ -138,12 +138,42 @@ export class ReleaseFeedServer implements ReleaseFeedServerApi {
         this.#finish(response, 404)
         return
       }
+      let range: { start: number; end: number } | undefined
+      if (request.headers.range) {
+        const match = /^bytes=(\d+)-(\d*)$/u.exec(request.headers.range)
+        const start = Number(match?.[1])
+        const end = match?.[2] ? Number(match[2]) : artifact.sizeBytes - 1
+        if (
+          artifact.format === 'yml' ||
+          !match ||
+          !Number.isSafeInteger(start) ||
+          !Number.isSafeInteger(end) ||
+          start > end ||
+          end >= artifact.sizeBytes
+        ) {
+          response.setHeader('Content-Range', `bytes */${artifact.sizeBytes}`)
+          this.#finish(response, 416)
+          return
+        }
+        range = { start, end }
+        response.statusCode = 206
+        response.setHeader('Content-Range', `bytes ${start}-${end}/${artifact.sizeBytes}`)
+      }
+      response.setHeader('Accept-Ranges', 'bytes')
       response.setHeader('Cache-Control', 'private, no-store')
       response.setHeader('Content-Type', releaseContentType(artifact))
-      response.setHeader('Content-Length', String(artifact.sizeBytes))
+      response.setHeader(
+        'Content-Length',
+        String(range ? range.end - range.start + 1 : artifact.sizeBytes)
+      )
       response.setHeader('X-Content-Type-Options', 'nosniff')
       if (request.method === 'HEAD') {
         response.end()
+        return
+      }
+      const cached = this.cachedArtifact?.(artifact, range)
+      if (cached) {
+        await pipeline(cached, response, { signal })
         return
       }
       const upstream = await this.source.fetchSoftwareReleaseArtifact(
@@ -152,11 +182,35 @@ export class ReleaseFeedServer implements ReleaseFeedServerApi {
           downloadPath: artifact.downloadPath,
           channel: this.releases.catalog.channel,
         },
-        { signal }
+        {
+          signal,
+          headers: request.headers.range
+            ? {
+                Range: request.headers.range,
+                'If-Range': String(request.headers['if-range'] ?? ''),
+              }
+            : {},
+        }
       )
       if (signal.aborted) {
         await upstream.body?.cancel(signal.reason)
         signal.throwIfAborted()
+      }
+      if (range && upstream.status === 200) {
+        response.statusCode = 200
+        response.removeHeader('Content-Range')
+        response.setHeader('Content-Length', String(artifact.sizeBytes))
+      } else if (range && upstream.status === 206) {
+        if (
+          upstream.headers.get('content-range') !==
+          `bytes ${range.start}-${range.end}/${artifact.sizeBytes}`
+        ) {
+          await upstream.body?.cancel()
+          throw new AppError('SECURITY', 'Invalid upstream update range.')
+        }
+      } else if (upstream.status !== 200) {
+        await upstream.body?.cancel()
+        throw new AppError('NETWORK', 'Unexpected update response status.')
       }
       if (!upstream.body) throw new AppError('NETWORK', '更新产物响应为空。')
       const stream = Readable.fromWeb(upstream.body as NodeReadableStream<Uint8Array>, { signal })

@@ -47,6 +47,15 @@ function normalizeTourProgressState(value: unknown): TourProgressState {
     }
   }
 
+  // 旧版按安装包版本分配更新引导 id；读时识别，保留旧记录供降级版本使用。
+  // 不另开存储键，避免已有用户升级后丢失展示/完成/跳过状态。
+  if (!records['desktop-update']) {
+    const legacyRecord = Object.entries(records).find(([id]) =>
+      id.startsWith('desktop-update:')
+    )?.[1]
+    if (legacyRecord) records['desktop-update'] = legacyRecord
+  }
+
   return { records }
 }
 
@@ -56,10 +65,10 @@ const tourProgressStore = createLocalStorageJsonStore<TourProgressState>({
   normalize: normalizeTourProgressState,
 })
 
-/** 首次展示记录版本 >= 当前内容版本就算已展示；每个版本只自动出现一次。 */
+/** 同一引导只自动展示一次；内容版本仅作记录，不重置用户的选择。 */
 export function hasTourBeenShown(tour: Pick<TourDefinition, 'id' | 'version'>): boolean {
   const record = tourProgressStore.read().records[tour.id]
-  return !!record && record.version >= tour.version
+  return !!record
 }
 
 export function markTourShown(tour: Pick<TourDefinition, 'id' | 'version'>): void {

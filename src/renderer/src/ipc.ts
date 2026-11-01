@@ -69,6 +69,7 @@ export const rendererIpc = {
     getUpdateState: () => invokeIpc(IpcChannel.App_GetUpdateState),
     checkForUpdates: () => invokeIpc(IpcChannel.App_CheckForUpdates),
     downloadUpdate: () => invokeIpc(IpcChannel.App_DownloadUpdate),
+    pauseUpdate: () => invokeIpc(IpcChannel.App_PauseUpdate),
     restartToUpdate: () => invokeIpc(IpcChannel.App_RestartToUpdate),
     reloadWindowIgnoringCache: () => invokeIpc(IpcChannel.App_ReloadWindowIgnoringCache),
     onUpdateStateChanged: (listener) => onIpc(IpcChannel.App_UpdateStateChanged, listener),

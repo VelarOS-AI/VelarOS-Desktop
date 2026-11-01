@@ -3,13 +3,14 @@ import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, test } from 'node:test'
 import { promisify } from 'node:util'
 
 import type { DesktopUpdateState } from '@velaros/ipc'
-import type { AppUpdater, UpdateCheckResult, UpdateInfo } from 'electron-updater'
+import type { AppUpdater, CancellationToken, UpdateCheckResult, UpdateInfo } from 'electron-updater'
 
 import type { SoftwareReleaseSource } from '../../../../src/main/application/services/DesktopUpdateService'
 import { DesktopUpdateService } from '../../../../src/main/application/services/DesktopUpdateService'
@@ -18,6 +19,7 @@ import type {
   CurrentSoftwareReleaseArtifact,
   ResolvedSoftwareReleaseCatalog,
 } from '../../../../src/main/domain/types/UpdatesTypes'
+import { UpdateDownloadCache } from '../../../../src/main/infrastructure/storage/UpdateDownloadCache'
 
 class FakeUpdater extends EventEmitter {
   public constructor(private readonly platform: 'darwin' | 'win32' = 'darwin') {
@@ -759,4 +761,141 @@ void test('late updater errors are consumed without state changes while its admi
   assert.deepEqual(service.getState(), disposedState)
   await new Promise<void>((resolve) => setImmediate(resolve))
   assert.equal(updater.listenerCount('error'), 0)
+})
+
+void test('pause drains cancellation before allowing resume and ignores cancellation errors', async () => {
+  const { source } = createReleaseSource()
+  const updater = new FakeUpdater()
+  const service = new DesktopUpdateService({
+    releases: source,
+    updater: updater as unknown as AppUpdater,
+    channel: 'stable',
+    currentVersion: '0.1.7',
+    isPackaged: true,
+    platform: 'darwin',
+    arch: 'arm64',
+  })
+  const entered = deferred<void>()
+  const drained = deferred<void>()
+  updater.downloadUpdate = async function (token?: CancellationToken) {
+    entered.resolve()
+    await new Promise<void>((resolve) => token!.once('cancel', resolve))
+    await drained.promise
+    this.emit('error', new Error('cancelled'))
+    throw new Error('cancelled')
+  }
+  try {
+    await service.checkForUpdates()
+    const download = service.downloadUpdate()
+    await entered.promise
+    const pause = service.pauseUpdate()
+    assert.equal(service.downloadUpdate(), download)
+    drained.resolve()
+    assert.equal((await pause).phase, 'paused')
+    assert.equal((await download).phase, 'paused')
+    updater.downloadUpdate = FakeUpdater.prototype.downloadUpdate
+    assert.equal((await service.downloadUpdate()).phase, 'downloaded')
+  } finally {
+    await service.dispose()
+  }
+})
+
+void test('feed forwards and validates byte ranges without changing the upstream status', async () => {
+  const { source, catalog } = createReleaseSource()
+  const packageArtifact = catalog.catalog.artifacts[1]!
+  const feed = new ReleaseFeedServer(
+    {
+      ...source,
+      fetchSoftwareReleaseArtifact: async (_input, init) => {
+        assert.equal(new Headers(init?.headers).get('range'), 'bytes=2-6')
+        return new Response('ckage', { status: 206, headers: { 'Content-Range': 'bytes 2-6/7' } })
+      },
+    },
+    catalog
+  )
+  try {
+    const url = await feed.listen()
+    const response = await fetch(`${url}${packageArtifact.fileName}`, {
+      headers: { Range: 'bytes=2-6' },
+    })
+    assert.equal(response.status, 206)
+    assert.equal(response.headers.get('content-range'), 'bytes 2-6/7')
+    assert.equal(response.headers.get('content-length'), '5')
+    assert.equal(await response.text(), 'ckage')
+  } finally {
+    await feed.close()
+  }
+})
+
+void test('service resumes real HTTP cache after pause and restart, then feeds only verified local bytes', async () => {
+  const { source, catalog } = createReleaseSource({ platform: 'win32' })
+  const directory = await mkdtemp(join(tmpdir(), 'update-service-resume-'))
+  const body = Buffer.alloc(131072, 42)
+  const packageArtifact = {
+    ...catalog.catalog.artifacts[1]!,
+    sizeBytes: body.length,
+    sha256: createHash('sha256').update(body).digest('hex'),
+  }
+  const releases = {
+    ...catalog,
+    catalog: { ...catalog.catalog, artifacts: [catalog.catalog.artifacts[0]!, packageArtifact] },
+  }
+  const ranges: Array<string | undefined> = []
+  const server = createServer((request, response) => {
+    ranges.push(request.headers.range)
+    if (!request.headers.range) {
+      response.writeHead(200, { 'Content-Length': body.length })
+      response.write(body.subarray(0, 32768))
+    } else {
+      response.writeHead(206, { 'Content-Range': `bytes 32768-${body.length - 1}/${body.length}` })
+      response.end(body.subarray(32768))
+    }
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  const makeService = () =>
+    new DesktopUpdateService({
+      releases: {
+        getCurrentSoftwareReleases: async () => releases,
+        fetchSoftwareReleaseArtifact: (input, init) =>
+          input.downloadPath === packageArtifact.downloadPath
+            ? fetch(`http://127.0.0.1:${address.port}/package`, init)
+            : source.fetchSoftwareReleaseArtifact(input, init),
+      },
+      updater: new FakeUpdater('win32') as unknown as AppUpdater,
+      downloadCache: new UpdateDownloadCache(directory),
+      channel: 'stable',
+      currentVersion: '0.1.7',
+      isPackaged: true,
+      platform: 'win32',
+      arch: 'x64',
+    })
+  const first = makeService()
+  let second: DesktopUpdateService | undefined
+  try {
+    await first.checkForUpdates()
+    let paused: Promise<DesktopUpdateState> | undefined
+    first.subscribe((state) => {
+      if (state.transferredBytes === 32768 && !paused) paused = first.pauseUpdate()
+    })
+    assert.equal((await first.downloadUpdate()).phase, 'paused')
+    await paused
+    await first.dispose()
+    second = makeService()
+    await second.checkForUpdates()
+    const percentages: number[] = []
+    second.subscribe((state) => {
+      if (state.percent !== undefined) percentages.push(state.percent)
+    })
+    assert.equal((await second.downloadUpdate()).phase, 'downloaded')
+    assert.deepEqual(ranges, [undefined, 'bytes=32768-'])
+    assert.ok(percentages.every((value, index) => index === 0 || value >= percentages[index - 1]!))
+  } finally {
+    await first.dispose()
+    await second?.dispose()
+    server.closeAllConnections()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await rm(directory, { recursive: true, force: true })
+  }
 })
