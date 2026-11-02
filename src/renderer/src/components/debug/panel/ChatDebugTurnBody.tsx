@@ -91,6 +91,16 @@ function TurnRaw({ detail }: { detail: ChatDebugTurnDetail }): ReactElement {
       </Paragraph>
       <DebugJsonBlock value={detail.system} />
       <Paragraph spacing="none" className={styles.blockTitle}>
+        {t('debug.turns.instructionSources')}
+      </Paragraph>
+      {detail.instructionManifest ? (
+        <DebugJsonBlock value={detail.instructionManifest} />
+      ) : (
+        <Paragraph spacing="none" className={styles.empty}>
+          {t('debug.turns.instructionSourcesMissing')}
+        </Paragraph>
+      )}
+      <Paragraph spacing="none" className={styles.blockTitle}>
         {t('debug.turns.rawMessages')}
       </Paragraph>
       {detail.mediaOmitted && (

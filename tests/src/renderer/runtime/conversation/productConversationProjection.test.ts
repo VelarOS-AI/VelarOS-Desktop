@@ -36,3 +36,43 @@ void describe('Desktop product conversation projection', () => {
     assert.deepEqual(secondAnswer?.blocks, [{ type: 'text', text: 'hello' }])
   })
 })
+
+void test('streaming text reuses settled execution cards but updates changed cards', () => {
+  type Message = Parameters<typeof projectProductConversationMessagesForUi>[0][number]
+  const card: Extract<Message['blocks'][number], { type: 'script-execution' }> = {
+    type: 'script-execution',
+    id: 'exec',
+    turnId: 'turn',
+    kind: 'execute',
+    status: 'running',
+    source: '// work\noutput(1)',
+    sourceTruncated: false,
+    calls: [],
+    startedAt: 1,
+    error: null,
+    durationMs: null,
+  }
+  const message: Message = {
+    id: 'answer',
+    role: 'assistant',
+    timestamp: 1,
+    blocks: [card, { type: 'text', text: 'a' }],
+  }
+  const first = projectProductConversationMessagesForUi([message])[0]
+  const second = projectProductConversationMessagesForUi([
+    { ...message, blocks: [card, { type: 'text', text: 'ab' }] },
+  ])[0]
+  assert.equal(first.blocks[0], second.blocks[0])
+  assert.notEqual(first.blocks[1], second.blocks[1])
+  const third = projectProductConversationMessagesForUi([
+    {
+      ...message,
+      blocks: [
+        { ...card, status: 'succeeded', durationMs: 100 },
+        { type: 'text', text: 'ab' },
+      ],
+    },
+  ])[0]
+  assert.notEqual(third.blocks[0], first.blocks[0])
+  assert.equal(third.blocks[0].type === 'script-execution' && third.blocks[0].status, 'succeeded')
+})

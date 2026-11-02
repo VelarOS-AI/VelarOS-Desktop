@@ -8,6 +8,7 @@ import {
 import { getWorkerThreadSummaryText } from '@/components/chat/conversation/worker-threads/workerThreadPresentation.pure'
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
+import { projectProductConversationMessageForUi } from '@/runtime/conversation/projectProductConversationForUi'
 
 type Session = ReturnType<typeof createSession>
 
@@ -226,4 +227,76 @@ void test('a new objective after an intervening completed activation does not in
     next.workerThreads[2]!.messages.map((message) => message.timestamp),
     [1_000, 3_000, 6_000]
   )
+})
+
+void test('父子问答独立成消息且重放不重复', () => {
+  const events = ['conversation:communication:q1', 'conversation:communication:reply:q1'].map(
+    (id, index) => ({
+      kind: 'conversation-text' as const,
+      timestamp: 1200 + index,
+      payload: {
+        id,
+        runId: 'run-1',
+        turnId: 'turn-1',
+        phase: 'accepted' as const,
+        text: index ? '父回复' : '子提问',
+      },
+    })
+  )
+  const first = agent(createSession(), { activity: [...activity('run-1'), ...events] })
+  const messages = first.workerThreads[0]!.messages
+  assert.equal(messages.length, 3)
+  assert.deepEqual(
+    messages.slice(1).map((m) => m.role),
+    ['user', 'user']
+  )
+  assert.deepEqual(
+    messages.slice(1).map((m) => m.blocks),
+    [[{ type: 'text', text: '子提问' }], [{ type: 'text', text: '父回复' }]]
+  )
+  assert.ok(messages[1]!.peerOrigin)
+  assert.equal(messages[2]!.peerOrigin!.sessionId, first.id)
+  assert.deepEqual(
+    agent(first, { activity: [...activity('run-1'), ...events] }).workerThreads[0]!.messages,
+    messages
+  )
+})
+
+void test('同伴显示去掉附注但不改变模型原文及普通用户消息', () => {
+  for (const ask of [true, false]) {
+    const text = `[同组会话消息 · 来自 同伴（peer）]\n\n回复正文\n\n${
+      ask
+        ? '（这是同一个对话里的另一个会话交来的活，不是用户本人说的。它在等你这一轮的回答：你这一轮说的话会原样交回给它，做完把结果说清楚。）'
+        : '（这条消息来自同一个对话里的另一个会话，不是用户本人。要回话用 velaros:sessions 的 tell 回给它。）'
+    }`
+    const message = {
+      id: `peer-${ask}`,
+      role: 'user' as const,
+      timestamp: 1,
+      blocks: [{ type: 'text' as const, text }],
+      peerOrigin: { sessionId: 'peer', title: '同伴', folderId: 'folder' },
+    }
+    const shown = projectProductConversationMessageForUi(message)
+    assert.deepEqual(shown.blocks, [
+      { type: 'text', text: text.split('\n\n').slice(0, -1).join('\n\n') },
+    ])
+    assert.equal(message.blocks[0]!.text, text)
+    assert.deepEqual(
+      projectProductConversationMessageForUi({ ...message, peerOrigin: undefined }).blocks,
+      message.blocks
+    )
+  }
+})
+
+void test('新会话工厂保留显式模型及执行模式', () => {
+  const session = createSession({
+    space: 'project',
+    selectedModel: 'inherited-model',
+    goalMode: true,
+    planMode: true,
+  })
+  assert.equal(session.selectedModel, 'inherited-model')
+  assert.equal(session.goalMode, true)
+  assert.equal(session.planMode, true)
+  assert.equal(createSession({ space: 'system', goalMode: true }).goalMode, false)
 })

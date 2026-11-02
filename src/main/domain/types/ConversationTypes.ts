@@ -31,7 +31,7 @@ import type { AgentFeedbackApi } from './FeedbackTypes'
 /** 当前提交的回复语言、执行模式与实际接入的长期记忆能力。 */
 export type ConversationHostInstructionOptions = Pick<
   ChatSendRequest,
-  'locale' | 'executionModes'
+  'locale' | 'executionModes' | 'reasoningLevel'
 > & {
   memoryEnabled?: boolean
 }

@@ -7,8 +7,15 @@ import { NewUserTour } from '../../../../../../src/renderer/src/features/onboard
 
 createRoot(document.getElementById('root')).render(
   <HashRouter>
-    <button id="replay" onClick={() => requestTourStart(NewUserTour.id)}>手动重看</button>
-    <button data-tour-id="sidebar-desktop-update" style={{ position: 'fixed', left: 100, top: 200 }}>更新入口</button>
+    <button id="replay" onClick={() => requestTourStart(NewUserTour.id)}>
+      手动重看
+    </button>
+    <button
+      data-tour-id="sidebar-desktop-update"
+      style={{ position: 'fixed', left: 100, top: 200 }}
+    >
+      更新入口
+    </button>
     <TourHost />
   </HashRouter>
 )

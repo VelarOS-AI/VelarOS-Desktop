@@ -28,7 +28,7 @@ before(async () => {
     await readFile(path.join(root, 'resources/runtime-snapshot.json'), 'utf8')
   )
   const entry = snapshot.packages.find((item) => item.name === '@velaros-ai/model')
-  assert.equal(entry.version, '0.10.3', 'review the patch when upgrading model')
+  assert.equal(entry.version, '0.10.4', 'review upstream diagnostics when upgrading model')
   execFileSync(
     'tar',
     [
@@ -40,16 +40,6 @@ before(async () => {
     { timeout: 10000, stdio: 'pipe' }
   )
   const packageRoot = path.join(temporary, 'package')
-  execFileSync(
-    'git',
-    ['apply', '--check', path.join(root, 'patches/@velaros-ai%2Fmodel@0.10.3.patch')],
-    { cwd: packageRoot, timeout: 10000, stdio: 'pipe' }
-  )
-  execFileSync('git', ['apply', path.join(root, 'patches/@velaros-ai%2Fmodel@0.10.3.patch')], {
-    cwd: packageRoot,
-    timeout: 10000,
-    stdio: 'pipe',
-  })
   await symlink(
     path.join(root, 'node_modules'),
     path.join(temporary, 'node_modules'),

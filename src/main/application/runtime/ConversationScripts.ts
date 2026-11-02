@@ -1,4 +1,4 @@
-import { isNull, toNullable } from '@velaros-ai/core'
+import { isEmpty, isNull, toNullable } from '@velaros-ai/core'
 import type {
   ActExecutionFailure,
   ActExecutionSummary,
@@ -145,6 +145,18 @@ export class ConversationScriptBoard {
       })
     }
     this.observe(trace)
+    // 已进入后续回合且追踪完整：没有实际执行身份的预览不会再被派发。
+    if (trace.nextTurnId && isEmpty(trace.gaps)) {
+      const dispatched = new Set(this.executionCards.values())
+      for (const [id, { projection }] of this.cards)
+        if (
+          projection.turnId === trace.turnId &&
+          projection.kind === 'execute' &&
+          !dispatched.has(id) &&
+          ['writing', 'queued'].includes(projection.status)
+        )
+          this.update(id, { status: 'cancelled' })
+    }
   }
 
   /** 这段执行的卡片；还没从追踪里对上时为 null。 */

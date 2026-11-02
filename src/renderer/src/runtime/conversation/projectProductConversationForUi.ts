@@ -247,7 +247,23 @@ export function projectToolCallBlockForConversationUi(
   }
 }
 
+// 会话块不可变更新：正文逐字变化时复用历史执行卡，避免重复解析源码和调用结果。
+const ProjectedConversationBlocks = new WeakMap<
+  ProductConversationContentBlock,
+  ConversationContentBlock
+>()
+
 function projectProductConversationBlockForUi(
+  block: ProductConversationContentBlock
+): ConversationContentBlock {
+  const cached = ProjectedConversationBlocks.get(block)
+  if (cached) return cached
+  const projected = buildProductConversationBlockForUi(block)
+  ProjectedConversationBlocks.set(block, projected)
+  return projected
+}
+
+function buildProductConversationBlockForUi(
   block: ProductConversationContentBlock
 ): ConversationContentBlock {
   switch (block.type) {
@@ -310,6 +326,17 @@ export function conversationMessageRunChanges(
   return toNullable(RunChangesByConversationMessage.get(message))
 }
 
+const PeerMessageFooters = [
+  '（这是同一个对话里的另一个会话交来的活，不是用户本人说的。它在等你这一轮的回答：你这一轮说的话会原样交回给它，做完把结果说清楚。）',
+  '（这条消息来自同一个对话里的另一个会话，不是用户本人。要回话用 velaros:sessions 的 tell 回给它。）',
+]
+function peerMessageDisplayText(text: string): string {
+  for (const footer of PeerMessageFooters) {
+    if (text.endsWith(footer)) return text.slice(0, -footer.length).trimEnd()
+  }
+  return text
+}
+
 function buildConversationMessageForUi(
   message: ProductConversationMessage
 ): ConversationChatMessage {
@@ -319,7 +346,13 @@ function buildConversationMessageForUi(
     conversationKind: projectConversationMessageKind(message.conversationKind),
     runId: message.runId,
     turnId: message.turnId,
-    blocks: message.blocks.map(projectProductConversationBlockForUi),
+    blocks: message.blocks.map((block) =>
+      projectProductConversationBlockForUi(
+        message.peerOrigin && block.type === 'text'
+          ? { ...block, text: peerMessageDisplayText(block.text) }
+          : block
+      )
+    ),
     attachments: message.attachments,
     browserElementSelections: message.browserElementSelections,
     serialized: message.serialized,

@@ -5,6 +5,12 @@ import { Result } from '@velaros-ai/core/result'
 
 import { rendererIpc } from '@/ipc'
 
+import { waitForComposerFiles } from '../../composer/composerPersistence'
+import { queuedComposerDraftStore } from '../../composer/QueuedComposerDraftStore'
+import {
+  restoreComposerDraft,
+  snapshotComposerDraft,
+} from '../../composer/useChatComposerDraftState'
 import { reconcileSessionsPendingInteractionWithMain } from '../../runtime/ipc/chatSessionPendingInteractionEffects'
 import { getChatState } from '../../runtime/models/chatStore'
 import { captureChatStreamRecoveryPendingState } from '../../runtime/models/chatStreamingStore'
@@ -36,9 +42,14 @@ export function saveSessionToDisk(session: ChatSession): void {
   // 事件应用可能同步触发多次 store 订阅；等当前投影步骤提交游标后再取同一份会话。
   void Promise.resolve()
     .then(async () => {
+      await waitForComposerFiles()
       const latest = getChatState().sessions.find((entry) => entry.id === session.id)
       if (!latest) return
       const snapshot = serializeSessionForDiskSnapshot(latest)
+      snapshot.session.composer = {
+        draft: snapshotComposerDraft(latest.id),
+        queue: queuedComposerDraftStore.serialize(latest.id),
+      }
       snapshot.session.streamRecoveryPendingState = captureChatStreamRecoveryPendingState(latest.id)
       Result.unwrap(
         await rendererIpc.chat.saveSessionState({
@@ -57,6 +68,10 @@ export function saveSessionToDisk(session: ChatSession): void {
 
 export function saveSessionToDiskSync(session: ChatSession): void {
   const snapshot = serializeSessionForDiskSnapshot(session)
+  snapshot.session.composer = {
+    draft: snapshotComposerDraft(session.id),
+    queue: queuedComposerDraftStore.serialize(session.id),
+  }
   snapshot.session.streamRecoveryPendingState = captureChatStreamRecoveryPendingState(session.id)
   rendererIpc.chat.saveSessionStateSync({
     sessionId: session.id,
@@ -127,7 +142,20 @@ function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {
     const parsed = JSON.parse(data) as unknown
     if (!isFlatWorkspaceSessionRecord(parsed)) return null
 
-    return restoreSessionFromDisk(parsed as StoredChatSession)
+    const session = restoreSessionFromDisk(parsed as StoredChatSession)
+    const composer = (
+      parsed as {
+        composer?: {
+          draft: ReturnType<typeof snapshotComposerDraft>
+          queue: ReturnType<typeof queuedComposerDraftStore.serialize>
+        }
+      }
+    ).composer
+    if (composer) {
+      restoreComposerDraft(session.id, composer.draft)
+      queuedComposerDraftStore.restore(session.id, composer.queue)
+    }
+    return session
   } catch (error) {
     Log.tag('chat-persistence').error('failed to parse session from disk', { error })
     return null

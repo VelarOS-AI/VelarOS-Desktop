@@ -264,6 +264,7 @@ interface CreateSessionOptions {
   selectedModel?: string
   selectedProvider?: LooseOptional<ChatProviderId>
   goalMode?: boolean
+  planMode?: boolean
   /** 工作区创建即固定。无 projectRef 即 System。 */
   space?: WorkspaceSpaceKindValue
   projectRef?: LooseOptional<string>
@@ -282,6 +283,7 @@ export function createSession(options: CreateSessionOptions = {}): ChatSession {
     rootPath: options.projectRef,
     browserSiteUrl: options.browserSiteUrl,
     goalMode: !!options.goalMode,
+    planMode: !!options.planMode,
     selectedProvider: toNullable(options.selectedProvider),
     selectedModel: options.selectedModel ?? '',
     createdAt: options.createdAt ?? Date.now(),

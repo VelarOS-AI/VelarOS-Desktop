@@ -9,6 +9,13 @@ import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
+import {
+  notifyComposerPersistence,
+  prepareComposerFiles,
+  restoreComposerFiles,
+  serializeComposerFiles,
+} from './composerPersistence'
+
 interface ComposerDraftState {
   skills: readonly SkillSelection[]
   files: File[]
@@ -60,7 +67,16 @@ interface UseChatComposerDraftStateReturn {
   setVirtualPasteReferences: (references: ChatVirtualPasteReference[]) => void
 }
 
-let composerDraftsByScopeCache: Record<string, ComposerDraftState> = {}
+const composerHotData = import.meta.hot?.data as
+  { composerDraftsByScope?: Record<string, ComposerDraftState> } | undefined
+let composerDraftsByScopeCache: Record<string, ComposerDraftState> =
+  composerHotData?.composerDraftsByScope ?? {}
+// 与会话 store 一样保留热更新状态，避免默认中档覆盖已选偏好并再次落盘。
+if (import.meta.hot) {
+  import.meta.hot.dispose((data) => {
+    data.composerDraftsByScope = composerDraftsByScopeCache
+  })
+}
 const composerDraftListeners = new Set<() => void>()
 const BrowserElementSelectionLimit = 6
 
@@ -150,6 +166,8 @@ export function preloadChatComposerSkills(
       skills: skills.map((skill) => ({ ...skill, grants: [...skill.grants] })),
     },
   }
+  prepareComposerFiles(scopeId, composerDraftsByScopeCache[scopeId]?.files ?? [])
+  notifyComposerPersistence(scopeId)
   for (const listener of composerDraftListeners) listener()
 }
 
@@ -162,6 +180,8 @@ export function preloadChatComposerReasoning(scopeId: string, thinkingDepth: Rea
       thinkingDepth,
     },
   }
+  prepareComposerFiles(scopeId, composerDraftsByScopeCache[scopeId]?.files ?? [])
+  notifyComposerPersistence(scopeId)
   for (const listener of composerDraftListeners) listener()
 }
 
@@ -206,6 +226,8 @@ export function useChatComposerDraftState({
         ...composerDraftsByScopeCache,
         [scopeId]: nextDraft,
       }
+      prepareComposerFiles(scopeId, composerDraftsByScopeCache[scopeId]?.files ?? [])
+      notifyComposerPersistence(scopeId)
       for (const listener of composerDraftListeners) listener()
     },
     [defaultGoalMode, scopeId]
@@ -361,4 +383,40 @@ export function useChatComposerDraftState({
     setSelection,
     setVirtualPasteReferences,
   }
+}
+
+export function snapshotComposerDraft(scopeId: string) {
+  const draft = composerDraftsByScopeCache[scopeId]
+  return draft ? { ...draft, files: serializeComposerFiles(draft.files) } : null
+}
+
+export function restoreComposerDraft(
+  scopeId: string,
+  stored: ReturnType<typeof snapshotComposerDraft>
+): void {
+  if (!stored || composerDraftsByScopeCache[scopeId]) return
+  composerDraftsByScopeCache[scopeId] = normalizeComposerDraftState({
+    ...createEmptyComposerDraftState(),
+    ...stored,
+    files: restoreComposerFiles(stored.files),
+  })
+  for (const listener of composerDraftListeners) listener()
+}
+
+export function discardComposerDraft(scopeId: string): void {
+  delete composerDraftsByScopeCache[scopeId]
+  for (const listener of composerDraftListeners) listener()
+}
+
+export function inheritChatComposerConfiguration(from: string, to: string): ReasoningLevel {
+  const source = composerDraftsByScopeCache[from] ?? createEmptyComposerDraftState()
+  composerDraftsByScopeCache[to] = {
+    ...createEmptyComposerDraftState(),
+    thinkingDepth: source.thinkingDepth,
+    showThinkingProcess: source.showThinkingProcess,
+    goalMode: source.goalMode,
+    planMode: source.planMode,
+  }
+  notifyComposerPersistence(to)
+  return source.thinkingDepth
 }

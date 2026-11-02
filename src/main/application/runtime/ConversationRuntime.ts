@@ -83,9 +83,8 @@ type SessionControlOptions =
   | { readActive: true; controlActive?: undefined; stopAfter?: undefined }
   | { controlActive: true; stopAfter: boolean; readActive?: undefined }
 
-/** 回合追踪投到的几块账：正文（缺证据的提示）、脚本卡、子 Agent 线程与脚本卡上的运行中输出。 */
+/** 回合追踪投到的几块账：脚本卡、子 Agent 线程与脚本卡上的运行中输出。 */
 interface ConversationTraceBoards {
-  readonly text: ConversationTextBoard
   readonly scripts: ConversationScriptBoard
   readonly agents: ConversationAgentBoard
   readonly commandOutput: ConversationCommandOutputBoard
@@ -255,12 +254,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         this.withRequiredSession(sessionId, async (session) => {
           authorization?.assertCurrent()
           const pending = (await session.inspect()).pending
-          await this.active.get(sessionId)?.captureMemory?.({
-            id: message.messageId ?? randomUUID(),
-            role: 'user',
-            text: message.textBlocks.join('\n\n'),
-            outcome: 'guidance',
-          })
+          if (!message.peerOrigin)
+            await this.active.get(sessionId)?.captureMemory?.({
+              id: message.messageId ?? randomUUID(),
+              role: 'user',
+              text: message.textBlocks.join('\n\n'),
+              outcome: 'guidance',
+            })
           await session.steer(toConversationInput(message))
           // 先接纳引导再解除等待，避免恢复后的模型在看到新指示之前继续旧方向。
           for (const request of pending) {
@@ -660,18 +660,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     // 这一回合的响应派发了执行、还没进下一回合：执行开始到下一回合思考之间，等执行收尾的 waiting 也算
     let executing = false
     const traces = new ConversationTraceQueue(
-      (turnId, final) =>
-        this.projectTrace(
-          sink,
-          { text, scripts, agents, commandOutput },
-          run,
-          turns.get(turnId)!,
-          turnId,
-          delivered,
-          final
-        ),
-      (turnId, final) =>
-        this.refreshTraceProjection(text, agents, run, turns.get(turnId)!, turnId, final)
+      (turnId) =>
+        this.projectTrace(sink, { scripts, agents, commandOutput }, run, turnId, delivered),
+      (turnId, final) => this.refreshTraceProjection(agents, run, turnId, final)
     )
     let admitted = false
     let failure: unknown
@@ -743,9 +734,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         instructions: buildHostInstructions({
           locale: request.locale,
           executionModes: request.executionModes,
+          reasoningLevel: request.reasoningLevel,
           memoryEnabled: Boolean(memory),
         }),
-        agentInstructions: buildHostInstructions({ locale: request.locale }),
+        agentInstructions: buildHostInstructions(
+          { locale: request.locale, reasoningLevel: request.reasoningLevel },
+          'worker'
+        ),
         dataDir,
         signal,
       })
@@ -815,13 +810,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       traces.stop()
       try {
         await traces.read([...turns.keys()], true)
-        if (run.handle)
-          await this.projectAccounting(
-            text,
-            run,
-            true,
-            lastTurn ? { turnId: lastTurn, runId: turns.get(lastTurn)! } : undefined
-          )
+        if (run.handle) await this.projectAccounting(run, true)
         if (run.projector) {
           const previous = run.projector.snapshot()
           this.projectText(text, previous, run.projector.finish())
@@ -926,12 +915,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   /** 在请求封存、回合边界和关闭前读取追踪；观察失败不改变已发生的执行结果。 */
   private async projectTrace(
     sink: ConversationStreamSink,
-    { text, scripts, agents, commandOutput }: ConversationTraceBoards,
+    { scripts, agents, commandOutput }: ConversationTraceBoards,
     run: ActiveConversationRun,
-    runId: string,
     turnId: string,
-    delivered: Map<string, string>,
-    final: boolean
+    delivered: Map<string, string>
   ): Promise<void> {
     const session = run.handle?.session
     if (!session) return
@@ -955,14 +942,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           delivered.set(id, trace.requestSummary.fingerprint)
         }
       }
-      if (final && trace.gaps?.length)
-        text.settle({
-          id: `conversation:trace-gaps:${turnId}`,
-          runId,
-          turnId,
-          phase: 'accepted',
-          text: '部分执行证据缺失，当前记录可能不完整。',
-        })
       scripts.trace(trace)
       agents.trace(trace, (executionId) => scripts.cardOf(executionId))
       commandOutput.settle(trace)
@@ -971,23 +950,13 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         turnId,
         error: AppError.getMessage(error),
       })
-      if (final)
-        text.settle({
-          id: `conversation:trace-error:${turnId}`,
-          runId,
-          turnId,
-          phase: 'accepted',
-          text: '部分执行记录暂时无法读取。',
-        })
     }
   }
 
   /** 运行级投影每批只做一次；主回合的脚本与正文仍逐回合保序处理。 */
   private async refreshTraceProjection(
-    text: ConversationTextBoard,
     agents: ConversationAgentBoard,
     run: ActiveConversationRun,
-    runId: string,
     turnId: string,
     final: boolean
   ): Promise<void> {
@@ -1000,37 +969,17 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         turnId,
         error: AppError.getMessage(error),
       })
-      if (final)
-        text.settle({
-          id: `conversation:trace-error:${turnId}`,
-          runId,
-          turnId,
-          phase: 'accepted',
-          text: '部分执行记录暂时无法读取。',
-        })
     }
-    if (!final) await this.projectAccounting(text, run, false, { runId, turnId })
+    if (!final) await this.projectAccounting(run, false)
   }
 
-  /** 对账失败留下可见缺口，不把已成功的业务执行改写为失败。 */
-  private async projectAccounting(
-    text: ConversationTextBoard,
-    run: ActiveConversationRun,
-    final: boolean,
-    context?: { runId: string; turnId: string }
-  ): Promise<void> {
+  /** 对账失败仅记录日志，不影响正文与业务执行结果。 */
+  private async projectAccounting(run: ActiveConversationRun, final: boolean): Promise<void> {
     if (!run.handle) return
     try {
       await this.accounting.get(run)?.project(run.handle, final)
     } catch (error) {
       Log.tag('ConversationAccounting').warn('辅助请求用量尚未完整对账', { error })
-      if (final && context)
-        text.settle({
-          id: `conversation:usage-gap:${context.runId}`,
-          ...context,
-          phase: 'accepted',
-          text: '部分辅助请求用量暂时无法读取，当前费用统计可能不完整。',
-        })
     }
   }
 

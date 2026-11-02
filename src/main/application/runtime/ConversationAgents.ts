@@ -1,5 +1,5 @@
 import type { ActRunEvent, AgentJob } from '@velaros-ai/agent'
-import { isNull } from '@velaros-ai/core'
+import { isNull, isPlainObject, isString, Log } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ActAgentSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
@@ -45,6 +45,7 @@ export class ConversationAgentBoard {
   private readonly threads = new Map<string, AgentThread>()
   private readonly transcripts = new Map<string, ConversationAgentTranscript>()
   /** 只覆盖同步历史回放；等待下一页时，真实 live 事件仍立即发布。 */
+  private readonly replies = new Map<string, Map<string, string>>()
   private replaying = false
 
   public constructor(
@@ -76,6 +77,29 @@ export class ConversationAgentBoard {
 
   /** anchorOf 给出这段执行对应的脚本卡。 */
   public trace(trace: ActTurnTrace, anchorOf: (executionId: string) => Nullable<string>): void {
+    for (const invocation of trace.invocations) {
+      const call = invocation.summary
+      if (
+        call.moduleId !== 'velaros:agents' ||
+        call.operation !== 'reply' ||
+        call.status !== 'succeeded' ||
+        call.inputTruncated
+      )
+        continue
+      try {
+        const input: unknown = JSON.parse(call.input)
+        if (!isPlainObject(input) || !isString(input.id) || !isString(input.requestId)) continue
+        const value = isString(input.value) ? input.value : JSON.stringify(input.value)
+        if (!value) continue
+        const replies = this.replies.get(input.id) ?? new Map<string, string>()
+        replies.set(input.requestId, value)
+        this.replies.set(input.id, replies)
+        for (const thread of this.threads.values())
+          if (thread.content.agentId === input.id) thread.transcript.reply(input.requestId, value)
+      } catch (error) {
+        Log.tag('ConversationAgents').debug('无法恢复父任务回复', { error })
+      }
+    }
     const seen = new Map<string, number>()
     for (const agent of trace.agents) {
       const key = `${agent.executionId}:${agent.id}`
@@ -119,6 +143,8 @@ export class ConversationAgentBoard {
           try {
             for (const trace of page.turns) {
               thread.transcript.trace(trace)
+              for (const [id, reply] of this.replies.get(thread.content.agentId ?? '') ?? [])
+                thread.transcript.reply(id, reply)
               latest = Math.max(latest, trace.request.sequence - 1)
               if (
                 trace.executions.some(

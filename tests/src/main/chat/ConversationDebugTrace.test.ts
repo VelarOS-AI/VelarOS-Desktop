@@ -311,3 +311,44 @@ void test('detail lookup reads only the specified request and never substitutes 
   assert.equal(queries[0]!.after, 19)
   assert.deepEqual((await readDebugTrace(read, 'root', { detailSequence: 21 })).turns, [])
 })
+
+void test('instruction manifests follow request references rather than latest records', async () => {
+  const old = record(8, 'runtime:instruction-manifest', {
+    blocks: [{ id: 'host', revision: 'old' }],
+  })
+  const latest = record(9, 'runtime:instruction-manifest', {
+    blocks: [{ id: 'host', revision: 'new' }],
+  })
+  const trace = turn(1)
+  const { read } = pages([
+    { ...trace, request: { ...trace.request, sources: [old.ref] }, records: [old, latest] },
+  ])
+  const detail = (await readDebugTrace(read, 'root', { detailSequence: 10 })).turns[0]!.detail
+  assert.match(detail.instructionManifest!, /old/)
+  assert.doesNotMatch(detail.instructionManifest!, /new/)
+})
+
+void test('missing, truncated and unlinked manifests never reconstruct history', async () => {
+  const manifest = record(8, 'runtime:instruction-manifest', { blocks: [] })
+  for (const variant of ['missing', 'truncated', 'unlinked', 'wrong-session'] as const) {
+    const trace = turn(1)
+    const sources =
+      variant === 'unlinked'
+        ? []
+        : [
+            {
+              ...manifest.ref,
+              sessionId: variant === 'wrong-session' ? 'other' : manifest.ref.sessionId,
+            },
+          ]
+    const records =
+      variant === 'missing' ? [] : [{ ...manifest, truncated: variant === 'truncated' }]
+    const { read } = pages([{ ...trace, request: { ...trace.request, sources }, records }])
+    assert.equal(
+      (await readDebugTrace(read, 'root', { detailSequence: 10 })).turns[0]!.detail
+        .instructionManifest,
+      '',
+      variant
+    )
+  }
+})

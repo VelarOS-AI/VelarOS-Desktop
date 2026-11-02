@@ -17,6 +17,7 @@ export class ConversationAgentTranscript {
   /** 回合的原始时间；0 表示历史未提供时间，不能冒充本次活动。 */
   private readonly turnTimes = new Map<string, number>()
   private turnId?: string
+  private readonly replies = new Map<string, string>()
   private preview = ''
   private readonly board = new ConversationScriptBoard((payload) => {
     this.update({ kind: 'conversation-script', payload })
@@ -31,6 +32,20 @@ export class ConversationAgentTranscript {
   public constructor(private readonly onChange: () => void = () => {}) {}
 
   public live(event: ActRunEvent): void {
+    if (event.type === 'interaction') {
+      const turnId = this.turnId ?? `conversation:communication:${event.runId}`
+      if (!this.turnTimes.has(turnId)) this.turnTimes.set(turnId, Date.now())
+      this.update({
+        kind: 'conversation-text',
+        payload: {
+          id: `conversation:communication:${event.request.id}`,
+          runId: event.runId,
+          turnId,
+          phase: 'accepted',
+          text: event.request.message,
+        },
+      })
+    }
     const previousPhase = this.phase
     if (event.type === 'state') {
       if (event.status === 'thinking') this.phase = 'researching'
@@ -76,6 +91,32 @@ export class ConversationAgentTranscript {
       trace.turnId,
       Number.isFinite(timestamp) ? timestamp : (this.turnTimes.get(trace.turnId) ?? 0)
     )
+    for (const record of trace.records) {
+      if (record.title !== 'act:event' || record.truncated || !record.body) continue
+      try {
+        const value: unknown = JSON.parse(record.body)
+        if (
+          isPlainObject(value) &&
+          value.type === 'interaction' &&
+          isString(value.runId) &&
+          isPlainObject(value.request) &&
+          isString(value.request.id) &&
+          isString(value.request.message)
+        )
+          this.update({
+            kind: 'conversation-text',
+            payload: {
+              id: `conversation:communication:${value.request.id}`,
+              runId: value.runId,
+              turnId: trace.turnId,
+              phase: 'accepted',
+              text: value.request.message,
+            },
+          })
+      } catch (error) {
+        Log.tag('ConversationAgentTranscript').debug('通信记录无法解析', { error })
+      }
+    }
     const text = acceptedText(trace)
     if (text)
       this.update({
@@ -89,6 +130,18 @@ export class ConversationAgentTranscript {
         },
       })
     this.board.trace(trace)
+    for (const [id, reply] of this.replies) this.reply(id, reply)
+  }
+
+  /** 父任务回复单独成块，不覆盖子任务正式输出。 */
+  public reply(id: string, text: string): void {
+    this.replies.set(id, text)
+    const question = this.items.get(`conversation:communication:${id}`)
+    if (!question || question.kind !== 'conversation-text') return
+    this.update({
+      kind: 'conversation-text',
+      payload: { ...question.payload, id: `conversation:communication:reply:${id}`, text },
+    })
   }
 
   public snapshot(): Activity {

@@ -209,6 +209,15 @@ class MainComposition {
         renderer: typedIpc.renderer,
         createLease: () => sessionAccess.createLease(),
       }),
+      guide: createPeerTaskDelivery({
+        resolveWindow: getVelarHookTargetWindow,
+        bridge: hookBridge,
+        delivery: hookTaskDelivery,
+        renderer: typedIpc.renderer,
+        createLease: () => sessionAccess.createLease(),
+        execution: conversationRuntime,
+        guide: true,
+      }),
       browserSite: (sessionId) => toNullable(browserService.getSite(sessionId)?.url),
     })
     // 浏览器工作区的会话在后台跑、界面切走了：画中画看着它的后台页面。

@@ -146,8 +146,16 @@ void test('the change card goes on the last segment, and a segment whose blocks 
   session = applied(session, 'guide-1')
   session = text(session, 'turn-2', '草稿', 'preview')
   assert.equal(session.messages.length, 3)
-  // 没被接纳的预览撤回：这一段只有它，整段去掉
-  session = text(session, 'turn-2', '草稿', 'rejected')
+  // 控制校验失败不撤回正文；与 ConversationTextProjection 的既有合同一致。
+  const rejected = text(session, 'turn-2', '草稿', 'rejected')
+  assert.deepEqual(layout(rejected), ['card-a:running', 'guide-1', 'text:草稿'])
+  assert.deepEqual(text(rejected, 'turn-2', '旧预览', 'preview').messages, rejected.messages)
+  // 真正撤回的脚本卡仍应移除空段，保留原有分段清理覆盖。
+  session = script(
+    applied(guide(script(createSession(), 'card-a'), 'guide-1', '只改 README'), 'guide-1'),
+    'card-b'
+  )
+  session = script(session, 'card-b', { status: 'discarded' })
   assert.deepEqual(layout(session), ['card-a:running', 'guide-1'])
 
   session = text(session, 'turn-2', '改好了')

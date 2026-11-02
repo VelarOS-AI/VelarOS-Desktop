@@ -368,3 +368,19 @@ for (const existingFolder of [false, true]) {
     assert.equal(f.calls.includes('admit'), true)
   })
 }
+
+void test('queued peer messages are visible immediately without admission and are replaced on delivery', async () => {
+  const f = hookFixture()
+  const event = { ...f.event, peerOrigin: { sessionId: 'peer', title: 'Peer', folderId: 'folder' } }
+  await f.send({ ...event, queued: true })
+  await f.send({ ...event, queued: true })
+  assert.equal(getChatState().sessions[0]!.messages.length, 1)
+  assert.equal(f.calls.includes('admit'), false)
+  assert.equal(getChatState().sessions[0]!.messages[0]!.conversationKind, 'system-notice')
+  await f.send(event)
+  assert.equal(
+    getChatState().sessions[0]!.messages.filter((item) => item.id === event.messageId).length,
+    1
+  )
+  assert.equal(f.calls.includes('admit'), true)
+})

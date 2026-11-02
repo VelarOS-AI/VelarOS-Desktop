@@ -589,3 +589,17 @@ void test('full child traces produce bounded cards without mutating their eviden
   assert.equal(emitted.at(-1)!.calls[0]!.outputTruncated, true)
   assert.equal(emitted.at(-1)!.processOutputTruncated, true)
 })
+
+void test('superseded previews settle without cancelling dispatched asynchronous executions', () => {
+  const emitted: ConversationScriptProjection[] = []
+  const target = new ConversationScriptBoard((item) => emitted.push(item))
+  writeProgram(target, 0, Source)
+  target.trace(trace([]))
+  assert.equal(emitted.at(-1)?.status, 'queued')
+  target.trace({ ...trace([]), nextTurnId: 'turn-2' })
+  assert.equal(emitted.at(-1)?.status, 'cancelled')
+  const active = new ConversationScriptBoard((item) => emitted.push(item))
+  writeProgram(active, 0, Source)
+  active.trace({ ...trace([execution(ExecutionA, 0, { status: 'queued' })]), nextTurnId: 'turn-2' })
+  assert.equal(emitted.at(-1)?.status, 'queued')
+})

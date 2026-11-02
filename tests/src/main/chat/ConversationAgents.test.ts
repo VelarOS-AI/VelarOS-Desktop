@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import type { ActAgentSummary, ActTracePage, ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
 import type { ConversationAgentProjection } from '@shared/conversation/ConversationAgent'
+import { isConversationTextProjection } from '@shared/conversation/ConversationText'
 import { ConversationAgentBoard } from '@main/application/runtime/ConversationAgents'
 
 const Execution = '11111111-1111-4111-8111-111111111111'
@@ -646,4 +647,53 @@ void test('a failed live publication does not mark the same content as already d
   target.live(job, accepted)
   assert.equal(delivered.length, 2)
   assert.match(JSON.stringify(delivered.at(-1)!.activity), /可重发的结果/)
+})
+
+void test('child questions and parent replies appear as distinct communication blocks', () => {
+  const { emitted, board: target } = board()
+  target.trace(trace([agent()]), anchorOf)
+  target.live(
+    {
+      id: 'job-1',
+      sessionId: 'agent:s:job-1',
+      parentSessionId: 's',
+      profile: 'worker',
+      status: 'running',
+    },
+    {
+      type: 'interaction',
+      runId: 'child-run',
+      request: { id: 'q1', runId: 'child-run', kind: 'input', message: 'Which file?' },
+    }
+  )
+  const parent: ActTurnTrace = {
+    ...trace([]),
+    invocations: [
+      {
+        id: 'reply-1',
+        executionId: Execution,
+        chars: 0,
+        body: '',
+        truncated: false,
+        summary: {
+          moduleId: 'velaros:agents',
+          operation: 'reply',
+          status: 'succeeded',
+          effect: 'committed',
+          input: JSON.stringify({ id: 'job-1', requestId: 'q1', value: 'index.ts' }),
+          output: '',
+          inputTruncated: false,
+          outputTruncated: false,
+        },
+      },
+    ],
+  }
+  target.trace(parent, anchorOf)
+  target.trace(parent, anchorOf)
+  const messages = emitted.at(-1)!.activity!.filter((item) => item.kind === 'conversation-text')
+  assert.ok(messages.every((item) => isConversationTextProjection(item.payload)))
+  assert.deepEqual(
+    messages.map((item) => item.payload.text),
+    ['Which file?', 'index.ts']
+  )
 })

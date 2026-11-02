@@ -156,6 +156,9 @@ const services = new MainServices(
   {
     calls,
     conversationRuntime: runtime,
+    memoryService: {
+      capture: { close: async () => {}, interrupt: async () => {} },
+    },
     assistanceService: assistance,
     runtimeInspection: inspection,
     hookBridge: hookState.hookBridge,

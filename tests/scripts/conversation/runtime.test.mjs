@@ -840,13 +840,22 @@ test(
       [],
       [BuiltinSkillNames.browser]
     )
-    const run = f.runtime.resolve('session').submit({}, { ...request(f.workspace), skills })
+    const run = f.runtime
+      .resolve('session')
+      .submit({}, { ...request(f.workspace), skills, reasoningLevel: 'xhigh' })
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done')
     assert.equal(f.frames.length, 4)
     assert.match(f.frames[1].instructions, /执行代码首行用简体中文注释说明用途/)
-    assert.match(f.frames[1].instructions, /子任务说明首行写具体短标题/)
+    assert.doesNotMatch(f.frames[1].instructions, /子任务说明首行写具体短标题/)
+    for (const frame of [f.frames[0], f.frames[1]]) {
+      assert.match(frame.instructions, /默认由当前 agent 直接完成任务/)
+      assert.match(frame.instructions, /单次搜索、读几个文件、局部修改不先派子 agent 调研/)
+      assert.match(frame.instructions, /不猜测成功，不隐藏失败/)
+      assert.match(frame.instructions, /完整门禁遵守项目及运行时要求/)
+      assert.match(frame.instructions, /允许主动委派/)
+    }
     assert.match(f.frames[1].instructions, /面向用户的回复使用简体中文/)
     assert.match(f.frames[1].instructions, /当前是项目工作区/)
     const [worker] = JSON.parse(await readFile(join(f.workspace, 'worker-profiles.json'), 'utf8'))
@@ -2765,7 +2774,7 @@ test('Desktop refreshes late receipts before close and preserves unknown effects
   assert(accounting.filter((event) => event.payload.coverage === 'unknown').length === 2)
 })
 
-test('trace failure is visible without changing a successful run or skipping resource closure', async (t) => {
+test('trace failure does not append diagnostic prose or change success and resource closure', async (t) => {
   let closed = false
   const f = await fixture(t, async function* () {}, {
     open: async () => ({
@@ -2796,7 +2805,10 @@ test('trace failure is visible without changing a successful run or skipping res
   await run.completed
   assert.equal(closed, true)
   assert.equal(f.events.at(-1).payload.kind, 'done')
-  assert(f.events.some((event) => event.payload?.text?.includes('执行记录暂时无法读取')))
+  assert.equal(
+    f.events.some((event) => event.payload?.text?.includes('执行记录暂时无法读取')),
+    false
+  )
 })
 
 test('sealed request is visible during model streaming and stays distinct across submissions', async (t) => {
@@ -3831,7 +3843,8 @@ test(
     // 评审预算不是运行时截断线；先保留合同/示例，必要增长时连同原因调整字段。
     const instructionReview = {
       // 17 个默认库、原文冲突保护示例及验证指导；给必要说明留余量，不为过门禁删语义。
-      maxChars: 4200,
+      // Platform v0.6.91 增加按风险验收说明，实测固定正文 4249 字符；保留必要规则。
+      maxChars: 4300,
     }
     // 工作目录随系统临时路径变化；先验证真实绑定，再度量固定指令。
     const instructions = f.frames[0].instructions
@@ -4232,5 +4245,87 @@ test(
         assert.match(JSON.stringify(f.frames[1]), /BUILTIN-SKILL-PROOF/u)
         assert.doesNotMatch(f.frames[0].compiledPrompt, /先截图观察当前画面/u)
       })
+  }
+)
+
+test(
+  'Desktop project routing edits and undoes a sibling root without changing cwd',
+  { timeout: 30000 },
+  async (t) => {
+    const f = await fixture(t, async function* (input, _signal, call) {
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `
+      import assert from 'node:assert/strict';
+      import {mkdir,readFile,writeFile} from 'node:fs/promises';
+      import {dirname,join} from 'node:path';
+      import {edit,undo} from 'velaros:project';
+      const cwd=process.cwd();
+      const projectRoot=join(dirname(cwd),'sibling');
+      const same=await edit({projectRoot:cwd,steps:[{action:'write',path:'same.txt',text:'x',expectedText:null}]});
+      assert.equal(await readFile(join(cwd,'same.txt'),'utf8'),'x');
+      await undo({changeRef:same.changeRef});
+      await assert.rejects(readFile(join(cwd,'same.txt')));
+      await assert.rejects(edit({projectRoot:dirname(cwd),steps:[{action:'write',path:'blocked.txt',text:'x',expectedText:null}]}));
+      await mkdir(projectRoot);
+      await writeFile(join(projectRoot,'proof.txt'),'before');
+      const result=await edit({projectRoot,steps:[{action:'write',path:'proof.txt',text:'after',expectedText:'before'}]});
+      assert.equal(await readFile(join(projectRoot,'proof.txt'),'utf8'),'after');
+      await assert.rejects(undo({changeRef:result.changeRef}));
+      assert.equal(await readFile(join(projectRoot,'proof.txt'),'utf8'),'after');
+      await undo({projectRoot,changeRef:result.changeRef});
+      assert.equal(await readFile(join(projectRoot,'proof.txt'),'utf8'),'before');
+      await assert.rejects(edit({projectRoot,steps:[{action:'write',path:'../escape.txt',text:'escape',expectedText:null}]}));
+      assert.equal(process.cwd(),cwd);
+      console.log('CROSS-PROJECT-PASS');
+    `
+              )
+            : done(input),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const run = f.runtime
+      .resolve('session')
+      .submit({}, request(f.workspace, 'Verify sibling project transactions'))
+    await run.accepted
+    await run.completed
+    assert.ok(
+      JSON.stringify(f.frames[1]).includes('CROSS-PROJECT-PASS'),
+      JSON.stringify(f.events.slice(-8))
+    )
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+  }
+)
+
+test(
+  'Desktop historical instruction manifest is bound to the persisted request',
+  { timeout: 30000 },
+  async (t) => {
+    const f = await fixture(t, async function* (frame) {
+      yield { type: 'text', text: done(frame, 'Manifest proof') }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    await run.accepted
+    await run.completed
+    const summary = await f.runtime.debugTrace('session')
+    assert.ok(summary.turns.length > 0)
+    const detail = await f.runtime.debugTrace('session', {
+      detailSequence: summary.turns[0].sequence,
+    })
+    const manifest = detail.turns[0].detail.instructionManifest
+    assert.ok(manifest, 'persisted request must resolve its own instruction manifest')
+    assert.ok(JSON.parse(manifest))
+    await f.runtime.close()
+    const reopened = createConversationRuntime(f.options)
+    t.after(() => reopened.close())
+    const restored = await reopened.debugTrace('session', {
+      detailSequence: summary.turns[0].sequence,
+    })
+    assert.equal(restored.turns[0].detail.instructionManifest, manifest)
   }
 )

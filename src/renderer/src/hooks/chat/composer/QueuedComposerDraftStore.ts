@@ -1,6 +1,6 @@
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
-import { isEmpty, isNotNull } from '@velaros-ai/core'
+import { isEmpty, isNotNull, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
@@ -8,6 +8,13 @@ import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
+
+import {
+  notifyComposerPersistence,
+  prepareComposerFiles,
+  restoreComposerFiles,
+  serializeComposerFiles,
+} from './composerPersistence'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
   skills?: readonly SkillSelection[]
@@ -57,6 +64,32 @@ export class QueuedComposerDraftStore {
     }
   }
 
+  public serialize(scopeId: string) {
+    const current = this.snapshot(scopeId)
+    return {
+      ...current,
+      drafts: current.drafts.map((draft) => ({
+        ...draft,
+        files: serializeComposerFiles(draft.files),
+      })),
+    }
+  }
+
+  public restore(scopeId: string, stored: ReturnType<QueuedComposerDraftStore['serialize']>): void {
+    if (this.queues.has(scopeId)) return
+    const drafts = stored.drafts.map((draft) => ({
+      ...draft,
+      files: restoreComposerFiles(draft.files),
+    }))
+    this.queues.set(scopeId, {
+      ...stored,
+      drafts,
+      drainingId: null,
+      blockedId: toNullable(stored.blockedId ?? stored.drainingId ?? drafts[0]?.id),
+    })
+    for (const listener of this.listeners) listener()
+  }
+
   public snapshot(scopeId: string): QueueSnapshot {
     return this.queues.get(scopeId) ?? EmptyQueue
   }
@@ -65,6 +98,11 @@ export class QueuedComposerDraftStore {
     const next = { ...this.snapshot(scopeId), ...patch }
     if (isEmpty(next.drafts) && !next.drainingId && !next.errorMessage) this.queues.delete(scopeId)
     else this.queues.set(scopeId, next)
+    prepareComposerFiles(
+      scopeId,
+      next.drafts.flatMap((draft) => draft.files)
+    )
+    notifyComposerPersistence(scopeId)
     for (const listener of this.listeners) listener()
   }
 

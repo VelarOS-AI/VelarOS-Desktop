@@ -26,11 +26,15 @@ import {
 } from '@velaros-ai/core'
 
 import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { createCommunicationMessage } from '@shared/conversation/ConversationCommunication'
 import {
   getWorkspaceSpaceBinding,
   resolveWorkspaceSpaceKind,
 } from '@/components/business/workspace/workspaceSpaceDescriptors'
-import { preloadChatComposerReasoning } from '@/hooks/chat/composer/useChatComposerDraftState'
+import {
+  inheritChatComposerConfiguration,
+  preloadChatComposerReasoning,
+} from '@/hooks/chat/composer/useChatComposerDraftState'
 import {
   bumpChatConversationVersion,
   getChatState,
@@ -137,6 +141,7 @@ export function createHookSendTask(
     if (isBlank(messageText)) throw new AppError('VALIDATION', 'Hook task message is empty.')
     const activate = event.activate ?? true
     let targetSession = resolveHookTargetMemberSession(getChatState(), event)
+    let inheritedReasoning: NonNullable<ChatHookSendTaskEvent['config']>['reasoningLevel']
     if (!targetSession) {
       // hook 发往不存在的目标：把调用方给的 id 作为成员(工作区/chat 单元)会话 id。执行层按成员 id
       // keyed，因此 send/follow/runtime 都能用同一个 id 寻址。工作区按参数决定：
@@ -154,7 +159,16 @@ export function createHookSendTask(
           browserSiteUrl: hookBrowserSite,
         })
       const selectedBinding = getWorkspaceSpaceBinding(selectedSpace)
+      const sourceSession = event.peerOrigin
+        ? getChatState().sessions.find((session) => session.id === event.peerOrigin?.sessionId)
+        : undefined
+      if (sourceSession)
+        inheritedReasoning = inheritChatComposerConfiguration(sourceSession.id, event.sessionId)
       const memberSpaceOptions = {
+        selectedProvider: sourceSession?.selectedProvider,
+        selectedModel: sourceSession?.selectedModel,
+        goalMode: sourceSession?.goalMode,
+        planMode: sourceSession?.planMode,
         space: selectedSpace,
         projectRef: optionalWhen(selectedBinding === 'root' && hookProjectRoot, hookProjectRoot),
         browserSiteUrl: optionalWhen(
@@ -228,6 +242,25 @@ export function createHookSendTask(
     const latestTarget = getChatState().sessions.find((session) => session.id === targetId)
     if (!latestTarget)
       throw new AppError('EXECUTION_ABORTED', 'Hook task target was deleted during preparation.')
+    if (event.queued && event.peerOrigin) {
+      if (latestTarget.messages.some((message) => message.id === event.messageId)) return
+      const queuedMessage: ChatMessage = {
+        id: event.messageId,
+        role: 'user',
+        conversationKind: 'system-notice',
+        peerOrigin: event.peerOrigin,
+        blocks: [makeTextBlock(messageText)],
+        timestamp: event.timestamp || Date.now(),
+      }
+      updateChatSession(targetId, (session) => ({
+        ...session,
+        messages: [...session.messages, queuedMessage],
+        updatedAt: Date.now(),
+      }))
+      bumpChatConversationVersion()
+      saveSessionToDisk(getChatState().sessions.find((session) => session.id === targetId)!)
+      return
+    }
     if (isChatSessionBusy(latestTarget))
       throw new AppError(
         'VALIDATION',
@@ -292,7 +325,7 @@ export function createHookSendTask(
     const streamScopeId = memberId
 
     // 外部 hook 可像 UI composer 一样覆盖本次发送的运行参数；省略字段回落上下文默认。
-    const config = event.config ?? {}
+    const config = { reasoningLevel: inheritedReasoning, ...event.config }
     const isSystemSpace = targetSession.space === 'system'
     const sessionForSend = targetSession
     // 执行模式轴单独回落：显式声明覆盖会话粘性，省略则沿用会话当前值。
@@ -437,15 +470,13 @@ export function useChatGatewayBridges({
     }
     if (targetSession.messages.some((message) => message.id === event.messageId)) return
 
-    const guidanceMessage: ChatMessage = {
+    const guidanceMessage = createCommunicationMessage({
       id: event.messageId,
-      role: 'user',
-      conversationKind: 'run-guidance',
+      text: messageText,
       ...resolveLatestMessageRunScope(targetSession.messages),
-      blocks: [makeTextBlock(messageText)],
-      guidanceStatus: 'sent',
+      peerOrigin: event.peerOrigin,
       timestamp: event.timestamp || Date.now(),
-    }
+    })
     updateChatSession(targetSession.id, (session) => ({
       ...session,
       messages: [...session.messages, guidanceMessage],

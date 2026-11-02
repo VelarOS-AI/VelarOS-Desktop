@@ -23,6 +23,7 @@ import { useEventListener, useLatest, useMemoizedFn } from 'ahooks'
 
 import { isEmpty } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
+import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
 
 import {
   persistChatSessionWorkspacePayloads,
@@ -35,6 +36,10 @@ import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
+import {
+  hasPendingComposerFiles,
+  subscribeComposerPersistence,
+} from '../../composer/composerPersistence'
 import {
   saveFolderRegistryToDisk,
   saveFolderRegistryToDiskSync,
@@ -240,10 +245,29 @@ function createChatPersistenceSubscription(
   // 订阅时先跑一遍记录基线（等价于旧实现的挂载首轮 effect）。
   evaluate(chatStore.getState())
   const unsubscribe = chatStore.subscribe(evaluate)
+  const composerTimers = new TimerScope({ name: 'composerPersistence' })
+  let composerFlush: ReturnType<typeof composerTimers.after> | undefined
+  const changedComposerScopes = new Set<string>()
+  const unsubscribeComposer = subscribeComposerPersistence((scopeId) => {
+    changedComposerScopes.add(scopeId)
+    composerFlush ??= composerTimers.after(500, () => {
+      composerFlush = undefined
+      const state = chatStore.getState()
+      if (!state.diskSessionHydrated) return
+      const scopes = [...changedComposerScopes]
+      changedComposerScopes.clear()
+      for (const id of scopes) {
+        const session = state.chat.sessions.find((item) => item.id === id)
+        if (session && shouldPersistChatSessionToDisk(session)) saveSessionToDisk(session)
+      }
+    })
+  })
 
   // ── Provider unmount 兜底：异步写全部 ───────────────────────────────────────
   const dispose = (): void => {
     unsubscribe()
+    unsubscribeComposer()
+    composerFlush?.cancel()
     flushDebugTracePersistenceNow()
     const state = chatStore.getState()
     const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)
@@ -303,7 +327,12 @@ export function useChatPersistence(flushPendingStreamText?: () => void): void {
     }
   }, [reportFolderRegistryWriteError])
 
-  const handleBeforeUnload = useMemoizedFn((): void => {
+  const handleBeforeUnload = useMemoizedFn((event: BeforeUnloadEvent): void => {
+    if (hasPendingComposerFiles()) {
+      event.preventDefault()
+      event.returnValue = ''
+      return
+    }
     flushPendingStreamTextLatest.current?.()
     persistAllChatSessionsSync(reportFolderRegistryWriteError)
   })

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 import type { DesktopCapabilityScope, VelarHookListSessionsData } from '@velaros/ipc'
 
-import { isEmpty, Log, toNullable } from '@velaros-ai/core'
+import { isEmpty, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
 import type {
@@ -36,6 +36,7 @@ export interface PeerTask {
   messageId: string
   message: string
   peerOrigin: { sessionId: string; title: Nullable<string>; folderId: string }
+  queued?: boolean
   activate: false
 }
 
@@ -45,6 +46,7 @@ interface SessionPeersOptions {
   runtime: Pick<ConversationRuntimeApi, 'isRunning' | 'subscribeRunOutcome' | 'subscribeRunSettled'>
   /** 把一条消息交给界面去投，主进程接下这一轮才回。 */
   deliver(task: PeerTask): Promise<void>
+  guide(task: PeerTask): Promise<void>
   /** 浏览器会话眼下所在的站点。 */
   browserSite(sessionId: string): Nullable<string>
 }
@@ -73,7 +75,6 @@ const AnswerMaxChars = 8_000
 const DeliveryAttempts = 3
 
 export class SessionPeersService implements SessionPeersApi {
-  private readonly log = Log.tag('SessionPeers')
   /** 正在等别的会话回答的会话 → 它在等谁。 */
   private readonly waiting = new Map<string, Set<string>>()
 
@@ -108,6 +109,23 @@ export class SessionPeersService implements SessionPeersApi {
     waitingFor.add(task.sessionId)
     try {
       const outcome = await this.deliverAndWait(fromSessionId, task, signal)
+      // 仅回显，不再启动来源会话的一轮，避免 ask 相互等待或重复执行。
+      if (outcome.answer.trim()) {
+        const peer = context.folder.members.find((member) => member.sessionId === task.sessionId)
+        await this.options.deliver({
+          sessionId: fromSessionId,
+          folderId: context.folderId,
+          messageId: `${task.messageId}:answer`,
+          message: outcome.answer,
+          peerOrigin: {
+            sessionId: task.sessionId,
+            title: toNullable(peer?.title),
+            folderId: context.folderId,
+          },
+          queued: true,
+          activate: false,
+        })
+      }
       return {
         session: task.sessionId,
         status: outcome.status,
@@ -131,16 +149,10 @@ export class SessionPeersService implements SessionPeersApi {
     const context = await this.context(fromSessionId)
     const sessionId = resolvePeerTarget({ context, targetSessionId: request.to.trim() })
     const task = this.peerTask(context, { sessionId }, request.message, false)
-    if (!this.options.runtime.isRunning(sessionId)) {
-      await this.deliver(fromSessionId, task, signal)
-      return { session: sessionId, status: 'delivered' }
-    }
-    // 对方在跑：等它这一轮完了再交，不拦着传话的一方
-    void this.untilIdle(sessionId, new AbortController().signal)
-      .then(() => this.deliver(fromSessionId, task, new AbortController().signal))
-      .catch((error: unknown) =>
-        this.log.warn('排着的同伴消息没交上', { sessionId, error: AppError.getMessage(error) })
-      )
+    signal.throwIfAborted()
+    // 与父对子 send、用户引导一样，交给活动运行的 steer 队列。
+    // 不注册运行结束后的 submit 回调，避免普通来信另开一轮。
+    await this.options.guide(task)
     return { session: sessionId, status: 'queued' }
   }
 
@@ -186,6 +198,8 @@ export class SessionPeersService implements SessionPeersApi {
     task: PeerTask,
     signal: AbortSignal
   ): Promise<ConversationRunOutcome> {
+    if (this.options.runtime.isRunning(task.sessionId))
+      await this.options.deliver({ ...task, queued: true })
     const outcome = this.outcomeOf(task, signal)
     try {
       await this.deliver(fromSessionId, task, signal)
@@ -309,4 +323,22 @@ function newMember(
   }
   if (workspace === 'browser' && site) member.browserSiteUrl = site
   return member
+}
+
+/** 新会话创建前复用宿主确认；已有会话通信不重复申请工作区权限。 */
+export function confirmSessionCreation(
+  sessions: SessionsSpacePort,
+  confirm: (input: SessionAskInput, signal: AbortSignal) => Promise<void>
+): SessionsSpacePort {
+  return {
+    list: () => sessions.list(),
+    tell: (input, signal) => sessions.tell(input, signal),
+    ask: async (input, signal) => {
+      if (!input.to?.trim()) {
+        await confirm(input, signal)
+        signal.throwIfAborted()
+      }
+      return sessions.ask(input, signal)
+    },
+  }
 }

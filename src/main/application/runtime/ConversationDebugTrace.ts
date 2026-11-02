@@ -271,11 +271,27 @@ export async function readDebugTrace(
   }
 }
 
+/** 只接受本次封存请求直接引用的清单；不按时间猜测最近一份。 */
+function instructionManifestOf(trace: ActTurnTrace): string {
+  const linked = trace.records.filter(
+    (record) =>
+      record.title === 'runtime:instruction-manifest' &&
+      trace.request.sources.some(
+        (source) => source.sessionId === record.ref.sessionId && source.id === record.ref.id
+      )
+  )
+  if (linked.length !== 1) return ''
+  const record = linked[0]!
+  const value = recordJson(record)
+  return value ? stringifyPretty(value) : ''
+}
+
 /** 一个回合的完整原文：封存请求、模型回复与协议判定。 */
 function debugTurnDetail(trace: ActTurnTrace): ChatDebugTurnDetail {
   const summary = trace.requestSummary
   return {
     fingerprint: toNullable(summary?.fingerprint),
+    instructionManifest: instructionManifestOf(trace),
     system: summary?.system ?? '',
     systemTruncated: Boolean(summary?.systemTruncated),
     messages: summary?.messages ?? '',

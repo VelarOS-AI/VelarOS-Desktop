@@ -5,7 +5,11 @@ import type { VelarHookListSessionsData } from '@velaros/ipc'
 
 import { AppError } from '@velaros-ai/core/error'
 
-import { type PeerTask, SessionPeersService } from '@main/application/services/SessionPeersService'
+import {
+  confirmSessionCreation,
+  type PeerTask,
+  SessionPeersService,
+} from '@main/application/services/SessionPeersService'
 import type { ConversationRunOutcome } from '@main/domain/types/ConversationTypes'
 
 /** 一个对话 f1：项目会话 p1（问话的）、浏览器会话 b1、系统会话 s1；另一个对话 f2 里有 x1。 */
@@ -45,6 +49,7 @@ function fixture() {
   const settled = new Set<(sessionId: string) => void>()
   const outcomes = new Set<(outcome: ConversationRunOutcome) => void>()
   const delivered: PeerTask[] = []
+  const queued: PeerTask[] = []
   let onDeliver: (task: PeerTask) => void = () => undefined
   const service = new SessionPeersService({
     catalog: async () => catalog,
@@ -59,7 +64,16 @@ function fixture() {
         return () => outcomes.delete(listener)
       },
     },
+    guide: async (task) => {
+      if (!running.has(task.sessionId))
+        throw new AppError('UNAVAILABLE', '没有可接收引导的活动运行')
+      queued.push(task)
+    },
     deliver: async (task) => {
+      if (task.queued) {
+        queued.push(task)
+        return
+      }
       onDeliver(task)
       delivered.push(task)
     },
@@ -69,6 +83,7 @@ function fixture() {
     service,
     running,
     delivered,
+    queued,
     onDeliver: (hook: (task: PeerTask) => void) => {
       onDeliver = hook
     },
@@ -148,6 +163,12 @@ void test('ask hands the task to a peer in the background and returns what its r
     answer: '订单 42 已发货',
     reason: null,
   })
+  assert.equal(f.queued.length, 1)
+  assert.equal(f.queued[0]!.sessionId, 'p1')
+  assert.equal(f.queued[0]!.message, '订单 42 已发货')
+  assert.equal(f.queued[0]!.peerOrigin.sessionId, 'b1')
+  assert.equal(f.queued[0]!.messageId, `${task!.messageId}:answer`)
+  assert.equal(f.delivered.length, 1)
   assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
 })
 
@@ -157,6 +178,7 @@ void test('ask waits for a busy peer to finish its run before handing the task o
   const asked = f.service.ask('p1', { to: 's1', task: '整理下载目录' }, signal())
   await flush()
   assert.equal(f.delivered.length, 0)
+  assert.equal(f.queued.length, 1)
   f.settle('s1')
   await flush()
   assert.equal(f.delivered.length, 1)
@@ -249,24 +271,25 @@ void test('a delivery lost to a peer that just got busy is retried once it is id
   })
 })
 
-void test('tell delivers to an idle peer at once and queues for a busy one without making the caller wait', async () => {
+void test('tell uses the guidance queue and never submits again after settlement', async () => {
   const f = fixture()
-  assert.deepEqual(await f.service.tell('p1', { to: 's1', message: '我先走了' }, signal()), {
-    session: 's1',
-    status: 'delivered',
+  await assert.rejects(f.service.tell('p1', { to: 's1', message: '我先走了' }, signal()), {
+    code: 'UNAVAILABLE',
   })
-  assert.match(f.delivered[0]!.message, /velaros:sessions 的 tell/)
-
   f.running.add('b1')
   assert.deepEqual(await f.service.tell('p1', { to: 'b1', message: '顺便看看库存' }, signal()), {
     session: 'b1',
     status: 'queued',
   })
-  assert.equal(f.delivered.length, 1)
+  assert.equal(f.queued.length, 1)
+  assert.equal(f.queued[0]!.peerOrigin.sessionId, 'p1')
+  assert.match(f.queued[0]!.message, /顺便看看库存/)
+  assert.equal(f.delivered.length, 0)
+  assert.deepEqual(f.listeners(), { settled: 0, outcomes: 0 })
   f.settle('b1')
   await flush()
-  assert.equal(f.delivered.length, 2)
-  assert.equal(f.delivered[1]!.sessionId, 'b1')
+  assert.equal(f.delivered.length, 0)
+  assert.equal(f.queued.length, 1)
 })
 
 void test('a long answer comes back with its end, where the conclusion is', async () => {
@@ -278,4 +301,39 @@ void test('a long answer comes back with its end, where the conclusion is', asyn
   assert.ok(answer.startsWith('…'))
   assert.ok(answer.endsWith('结论：可以'))
   assert.equal(answer.length, 8_001)
+})
+
+void test('new peer creation waits for approval; refusal and cancellation never create a session', async () => {
+  let creates = 0
+  let confirmations = 0
+  let approve = false
+  const port = confirmSessionCreation(
+    {
+      list: async () => [],
+      tell: async () => ({ session: 'existing', status: 'delivered' }),
+      ask: async () => {
+        creates += 1
+        return { session: 'new', status: 'completed', answer: '', reason: null }
+      },
+    },
+    async () => {
+      confirmations += 1
+      if (!approve) throw new AppError('PERMISSION', 'declined')
+    }
+  )
+  await assert.rejects(port.ask({ workspace: 'project', root: '/other', task: 'fix' }, signal()), {
+    code: 'PERMISSION',
+  })
+  assert.equal(creates, 0)
+  approve = true
+  await port.ask({ workspace: 'project', root: '/other', task: 'fix' }, signal())
+  assert.equal(creates, 1)
+  await port.ask({ to: 'existing', task: 'hello' }, signal())
+  assert.equal(confirmations, 2)
+  const cancelled = new AbortController()
+  cancelled.abort(new AppError('CANCELLED', 'stopped'))
+  await assert.rejects(port.ask({ workspace: 'system', task: 'fix' }, cancelled.signal), {
+    code: 'CANCELLED',
+  })
+  assert.equal(creates, 2)
 })

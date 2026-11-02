@@ -39,6 +39,7 @@ import { readMessage } from '@/i18n/core/i18n.shared'
 import { rendererIpc } from '@/ipc'
 import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.utils'
 
+import { discardComposerDraft } from '../../composer/useChatComposerDraftState'
 import { findArchivedFolderMember } from '../../state/session/chatFolderArchiveState.pure'
 import { createFreshFolder } from '../../state/session/chatSessionFactories'
 import { type SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionPersistence'
@@ -745,6 +746,7 @@ export function useChatSessionActions({
       commitLifecycleChange((state) => deleteFolderMemberFromChatState(state, member.id))
       clearPersistedSessionWorkspace(member.id)
       queuedComposerDraftStore.discardScope(member.id)
+      discardComposerDraft(member.id)
       if (wasActive) bumpConversationVersion()
     },
     [bumpConversationVersion, commitLifecycleChange]

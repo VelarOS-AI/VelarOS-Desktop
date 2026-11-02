@@ -190,3 +190,64 @@ void test('Skill 升级不扩大旧选择，显式选择新版替换同名旧代
   ])
   assert.deepEqual(resolveSkillSelection(installed, previous, []), [])
 })
+
+void test('队列经 JSON 冷恢复保留内容、附件、思考深度和会话隔离', async () => {
+  const { waitForComposerFiles } =
+    await import('../../../../../src/renderer/src/hooks/chat/composer/composerPersistence')
+  const original = new QueuedComposerDraftStore()
+  const first = original.enqueue('a', { ...input('引导一'), thinkingDepth: 'high' })
+  original.enqueue('a', input('引导二'))
+  original.enqueue('b', input('另一个会话'))
+  await waitForComposerFiles()
+  const restored = new QueuedComposerDraftStore()
+  restored.restore('a', JSON.parse(JSON.stringify(original.serialize('a'))))
+  restored.restore('b', JSON.parse(JSON.stringify(original.serialize('b'))))
+  assert.equal(restored.snapshot('a').drafts[0].id, first)
+  assert.deepEqual(
+    restored.snapshot('a').drafts.map((item) => item.value),
+    ['引导一', '引导二']
+  )
+  assert.equal(restored.snapshot('a').drafts[0].thinkingDepth, 'high')
+  assert.equal(await restored.snapshot('a').drafts[0].files[0].text(), 'document')
+  assert.equal(restored.snapshot('b').drafts[0].value, '另一个会话')
+  let calls = 0
+  await restored.drain('a', { busy: false, paused: false }, async () => {
+    calls++
+    return true
+  })
+  assert.equal(calls, 0)
+  await restored.submit('a', first, async () => true)
+  assert.equal(restored.snapshot('a').drafts.length, 1)
+})
+
+void test('输入草稿及设置经冷恢复按会话独立保留，迟到水合不覆盖编辑', async () => {
+  const {
+    restoreComposerDraft,
+    snapshotComposerDraft,
+    discardComposerDraft,
+    preloadChatComposerReasoning,
+  } = await import('../../../../../src/renderer/src/hooks/chat/composer/useChatComposerDraftState')
+  const scope = 'draft-roundtrip'
+  const draft = {
+    input: '未发送消息',
+    files: [],
+    skills: [],
+    browserElementSelections: [],
+    thinkingDepth: 'high' as const,
+    showThinkingProcess: false,
+    goalMode: true,
+    planMode: false,
+    selection: { start: 2, end: 3 },
+    virtualPasteReferences: [],
+  }
+  restoreComposerDraft(scope, draft)
+  const disk = JSON.stringify(snapshotComposerDraft(scope))
+  discardComposerDraft(scope)
+  restoreComposerDraft(scope, JSON.parse(disk))
+  assert.deepEqual(snapshotComposerDraft(scope), draft)
+  preloadChatComposerReasoning(scope, 'low')
+  restoreComposerDraft(scope, JSON.parse(disk))
+  assert.equal(snapshotComposerDraft(scope)?.thinkingDepth, 'low')
+  assert.equal(snapshotComposerDraft('another-unused-scope'), null)
+  discardComposerDraft(scope)
+})

@@ -8,6 +8,7 @@ import { userFacingError } from '@shared/UserFacingError'
 import type { PeerTask } from '../../application/services/SessionPeersService'
 import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'
 import type { SessionLease } from '../../domain/types/AccountTypes'
+import type { SessionExecutionResolver } from '../../domain/types/ConversationTypes'
 import { type IpcTransportApi } from '../ipc/IpcTransport'
 
 import type { HookBridgeApi } from './HookBridge'
@@ -24,6 +25,8 @@ export function createPeerTaskDelivery(deps: {
   bridge: HookBridgeApi
   delivery: HookTaskDeliveryApi
   renderer: Pick<IpcTransportApi['renderer'], 'send'>
+  guide?: boolean
+  execution?: SessionExecutionResolver
   createLease(): SessionLease
 }): (task: PeerTask) => Promise<void> {
   const effects = new HookWindowEffects(deps.bridge, deps.renderer)
@@ -37,6 +40,37 @@ export function createPeerTaskDelivery(deps: {
     const ready = await deps.bridge.waitFor(window.webContents, HookRendererBridgeReadyTimeoutMs)
     effects.assert(window, authorization)
     if (!ready) throw new AppError('TIMEOUT', 'Window renderer did not become hook-ready in time.')
+    if (deps.guide) {
+      const timestamp = Date.now()
+      if (!deps.execution) throw new AppError('INVARIANT', 'Guidance execution port is missing.')
+      await deps.execution.resolve(task.sessionId).guidance(
+        {
+          messageId: task.messageId,
+          timestamp,
+          role: 'user',
+          conversationKind: 'run-guidance',
+          peerOrigin: task.peerOrigin,
+          textBlocks: [task.message],
+          toolCalls: [],
+        },
+        authorization
+      )
+      effects.send(window, authorization, IpcChannel.Chat_HookProvideGuidance, {
+        sessionId: task.sessionId,
+        messageId: task.messageId,
+        message: task.message,
+        timestamp,
+        peerOrigin: task.peerOrigin,
+      })
+      return
+    }
+    if (task.queued) {
+      effects.send(window, authorization, IpcChannel.Chat_HookSendTask, {
+        ...task,
+        timestamp: Date.now(),
+      })
+      return
+    }
     await deps.delivery.deliver({
       commandId: task.messageId,
       sessionId: task.sessionId,

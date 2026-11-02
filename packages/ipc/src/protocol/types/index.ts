@@ -312,6 +312,7 @@ export function isRunGuidanceMessage(message: ChatMessageConversationSemanticInp
  * 将 ChatMessage 的 blocks 扁平化，方便主进程直接转为 ai SDK CoreMessage
  */
 export interface SerializedMessage {
+  peerOrigin?: { sessionId: string; title: Nullable<string>; folderId: string }
   /** 来源 ChatMessage id，用于跨进程校验压缩边界。 */
   messageId?: string
   /**
@@ -521,6 +522,7 @@ export interface ChatHookFocusSessionEvent {
 
 /** hook provide_guidance：向运行中的会话追加用户引导（renderer 负责入会话+持久化）。 */
 export interface ChatHookProvideGuidanceEvent {
+  peerOrigin?: { sessionId: string; title: Nullable<string>; folderId: string }
   sessionId: string
   messageId: string
   message: string

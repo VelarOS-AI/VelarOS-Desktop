@@ -101,11 +101,19 @@ export const MemoryExtractionInstructions = [
   'memories 只从本次 user 原文提取有长期价值的明确偏好、纠正、背景、约束、决定或资源位置，每条 evidence.quote 必须逐字引用 source.text。assistant 来源只更新摘要，memories 返回空数组。',
   '不保存猜测、一次性进度、代码日志、凭据或用户要求不记的内容；用户说不记或忘掉时不把对应事实写进摘要或候选。没有新知识返回空数组。',
   '不要从 previousSummary 或 existing 再次产生候选，避免重放已删除信息。',
+  '不得将助手建议、previousSummary 或 existing 中的推断升级为用户约束或授权条件。用户说“分析并修改”不等于“必须先征求确认”；没有用户明确原文依据，不添加必须确认、禁止执行等限制。引用存在不证明整条推断成立；不确定内容不得写成已确认决定。',
   '同主题沿用 existing 的 id，并合并仍有效的信息；纠正覆盖旧结论。新 id 用稳定的小写英文主题名；不要使用 session-context。',
   '正文写事实、适用范围、决定原因；不得把项目约定提升为全局偏好。日期使用 source.timestamp 对应的绝对日期。',
 ].join('\n')
 
-/** 原文引用核验是提交门；语义是否值得记由隔离的提取模型判断。 */
+/** 保留模型归纳与合并的结果；原文证据另存，不用引用覆盖有用的摘要。 */
+export function memoryCandidateFromEvidence(
+  entry: MemoryExtraction['memories'][number]
+): MemoryExtraction['memories'][number] {
+  return { ...entry, evidence: { quote: entry.evidence.quote.trim() } }
+}
+
+/** 原文引用、身份和持久正文都由宿主校验；提取模型只负责提出候选。 */
 export function validateMemoryExtraction(job: MemoryCaptureJob, value: unknown): MemoryExtraction {
   const plan = MemoryExtractionSchema.parse(value)
   if (job.role !== 'user' && !isEmpty(plan.memories))
@@ -122,9 +130,11 @@ export function validateMemoryExtraction(job: MemoryCaptureJob, value: unknown):
   }
   return {
     summary: redactMemorySecrets(plan.summary),
-    memories: plan.memories.filter((entry) => {
-      const text = JSON.stringify(entry)
-      return !text.includes(RedactedSecret) && redactMemorySecrets(text) === text
-    }),
+    memories: plan.memories
+      .filter((entry) => {
+        const text = JSON.stringify(entry)
+        return !text.includes(RedactedSecret) && redactMemorySecrets(text) === text
+      })
+      .map((entry) => memoryCandidateFromEvidence(entry)),
   }
 }

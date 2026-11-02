@@ -26,6 +26,7 @@ import {
   type ConversationAgentProjection,
   ConversationAgentTextMaxChars,
 } from '@shared/conversation/ConversationAgent'
+import { createCommunicationMessage } from '@shared/conversation/ConversationCommunication'
 import {
   ConversationInteractionLimits,
   ConversationInteractionNotice,
@@ -317,7 +318,27 @@ function applyConversationAgentToSession(session: ChatSession, payload: unknown)
     for (const event of events) {
       const id = conversationRunMessageId(event.payload.runId)
       times.set(id, Math.min(times.get(id) ?? Infinity, event.timestamp!))
-      segment = applyNoticeToSession(segment, { type: 'notice', ...event })
+      if (
+        event.kind === ConversationTextNotice &&
+        event.payload.id.startsWith('conversation:communication:')
+      ) {
+        const fromParent = event.payload.id.startsWith('conversation:communication:reply:')
+        const communication = createCommunicationMessage({
+          id: event.payload.id,
+
+          peerOrigin: {
+            sessionId: fromParent ? session.id : (agentId ?? payload.id),
+            title: fromParent ? session.title : payload.task.split('\n')[0] || payload.profile,
+            folderId: session.folderId,
+          },
+          text: event.payload.text,
+          timestamp: event.timestamp!,
+        })
+        times.set(communication.id, communication.timestamp)
+        segment = { ...segment, messages: [...segment.messages, communication] }
+      } else {
+        segment = applyNoticeToSession(segment, { type: 'notice', ...event })
+      }
     }
     for (const message of segment.messages) {
       if (index === 0) historicalIds.add(message.id)

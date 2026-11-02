@@ -79,6 +79,8 @@ export interface ChatGenerateSuggestionsResponse {
 }
 
 export interface ChatHookSendTaskEvent {
+  /** 仅展示等待中的同伴消息，不启动模型运行。 */
+  queued?: boolean
   sessionId: string
   messageId: string
   message: string
@@ -244,6 +246,9 @@ export interface ChatDebugTracePage {
 
 /** 一个回合的原文：封存请求的系统指令与消息、模型回复原文与协议判定。 */
 export interface ChatDebugTurnDetail {
+  /** 请求直接引用的来源清单；旧记录或缺失时为空，不用当前配置补造。 */
+  instructionManifest?: string
+
   fingerprint: Nullable<string>
   system: string
   systemTruncated: boolean

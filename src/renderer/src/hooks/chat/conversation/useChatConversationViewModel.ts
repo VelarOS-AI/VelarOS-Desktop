@@ -1,4 +1,4 @@
-import { type RefObject, useCallback } from 'react'
+import { type RefObject, useEffect, useMemo } from 'react'
 import type { ProjectRootEntry } from '@velaros/ipc'
 import { type AppLocale, isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 
@@ -28,10 +28,7 @@ import {
 
 import type { ChatMessage, ChatRuntimeState, ChatSession } from '../runtime/models/chatTypes'
 
-import {
-  readChatConversationScrollPosition,
-  saveChatConversationScrollPosition,
-} from './chatConversationScrollPositionStore'
+import { repairEmptyConversationViewport } from './conversationViewportRepair'
 
 const EmptyProjectRoots: ProjectRootEntry[] = []
 
@@ -141,23 +138,24 @@ export function useChatConversationViewModel({
     lastOutboundMessage?.id ?? '',
     lastOutboundMessage?.timestamp ?? '',
   ].join(':')
-  const readPersistedScrollTop = useCallback(
-    () => readChatConversationScrollPosition(scrollScopeKey),
-    [scrollScopeKey]
-  )
-  const savePersistedScrollTop = useCallback(
-    (scrollTop: number) => saveChatConversationScrollPosition(scrollScopeKey, scrollTop),
-    [scrollScopeKey]
-  )
   const { followLocked, scrollRef, setFollowLocked } = useScrollToBottom<HTMLDivElement>(
     scrollKey,
     autoScrollResetKey,
     {
       restoreKey: scrollScopeKey,
-      readScrollTop: readPersistedScrollTop,
-      writeScrollTop: savePersistedScrollTop,
+      rememberView: true,
     }
   )
+  // 末尾引导会在终态重新归组；仅修复消息全部离开视口后的底部空白。
+  useEffect(() => {
+    const element = scrollRef.current
+    if (isStreaming || !element) return
+    const repair = () => repairEmptyConversationViewport(element)
+    repair()
+    const observer = new ResizeObserver(repair)
+    if (element.firstElementChild) observer.observe(element.firstElementChild)
+    return () => observer.disconnect()
+  }, [isStreaming, currentSession.id, runtime.status, scrollRef])
   const streamingAssistantMessage = optionalWhen(
     isStreaming && last(messages)?.role === 'assistant',
     last(messages)
@@ -183,15 +181,37 @@ export function useChatConversationViewModel({
     activeMemberSessionId: currentSession.id,
     supportsProjectFiles: getWorkspaceSpaceDescriptor(currentSession.space).supportsProjectFiles,
   }
+  const projectedMessages = useMemo(
+    () => projectProductConversationMessagesForUi(messages),
+    [messages]
+  )
+  const projectedQueuedMessages = useMemo(
+    () => projectProductConversationMessagesForUi(queuedMessages),
+    [queuedMessages]
+  )
+  const messageRunMarkers = useMemo(
+    () =>
+      currentSession.messageRunMarkers.map((marker) =>
+        projectConversationMessageRunMarkerForUi(marker, locale)
+      ),
+    [currentSession.messageRunMarkers, locale]
+  )
+  const turnContexts = useMemo(
+    () => currentSession.turnContexts.map(projectConversationTurnContextForUi),
+    [currentSession.turnContexts]
+  )
+  const workerThreads = useMemo(
+    () => currentSession.workerThreads.map(projectConversationWorkerThreadForUi),
+    [currentSession.workerThreads]
+  )
   const conversationMessageState = {
-    messages: projectProductConversationMessagesForUi(messages),
-    queuedMessages: projectProductConversationMessagesForUi(queuedMessages),
-    messageRunMarkers: currentSession.messageRunMarkers.map((marker) =>
-      projectConversationMessageRunMarkerForUi(marker, locale)
-    ),
-    turnContexts: currentSession.turnContexts.map(projectConversationTurnContextForUi),
-    workerThreads: currentSession.workerThreads.map(projectConversationWorkerThreadForUi),
+    messages: projectedMessages,
+    queuedMessages: projectedQueuedMessages,
+    messageRunMarkers,
+    turnContexts,
+    workerThreads,
   }
+
   const conversationRuntimeState = {
     runtime: projectConversationRuntimeForUi(runtime),
     isStreaming,

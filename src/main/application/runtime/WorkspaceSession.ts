@@ -71,7 +71,9 @@ import type {
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
 import { WorkspaceCompletionArtifacts } from '../../infrastructure/storage/WorkspaceCompletionArtifacts'
+import { createWorkspaceProjectResolver } from '../../infrastructure/storage/WorkspaceProjectResolver'
 import { createAgentConsoleModule } from '../services/AgentConsoleService'
+import { confirmSessionCreation } from '../services/SessionPeersService'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
 import { LoginConfirmation } from './ConversationInteractions'
@@ -297,7 +299,15 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             surface: VelarSessionsModule,
             implementation: sessionsOperations,
             instanceId: 'sessions',
-            context: (call) => ({ abortSignal: call.signal, sessions }),
+            context: (call) => ({
+              abortSignal: call.signal,
+              sessions: confirmSessionCreation(sessions, (input, signal) =>
+                confirm(
+                  `创建同组会话并授予工作区访问权限\n${stringifyPretty({ workspace: input.workspace, root: input.root, site: input.site, task: input.task })}`,
+                  signal
+                )
+              ),
+            }),
           })
         )
       if (browser) {
@@ -366,6 +376,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         }
         return entries
       }
+      const resolveProject = await createWorkspaceProjectResolver(toNullable(root), options)
       const modelLimits = options.model.limits
       const completionArtifacts =
         options.completionPolicy === 'model-review' && projectEnabled && root
@@ -377,7 +388,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         residentModules: node ? [] : residentModules(space),
         workspace: root,
         // 宿主按项目根直接绑定事务、代码查询与看图；语言扩展由所选 Skill 提供。
-        project: projectEnabled ? { code: true, images: true } : false,
+        project: projectEnabled ? { code: true, images: true, resolveProject } : false,
         skills:
           skills && this.skills
             ? { registry: this.skills, lease: skills, session: skills, hostModules }

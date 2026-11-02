@@ -9,6 +9,13 @@ void describe('installed Platform model input modalities', () => {
   void test('lets an OpenAI-compatible gateway attempt images when model metadata is unknown', async () => {
     const composition = createModelRuntimeComposition({
       providerScripts: { configPaths: [] },
+      // 空目录明确模拟未知元数据，不访问保留测试域名或依赖网络超时。
+      providerCatalog: {
+        fetch: async (input) => {
+          assert.equal(String(input), 'https://gateway.example.test/v1/models')
+          return Response.json({ data: [] })
+        },
+      },
     })
     const runtime = await composition.agentModelResolver.resolve(
       {
