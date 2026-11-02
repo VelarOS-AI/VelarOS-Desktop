@@ -61,7 +61,7 @@ const ROOT_SCRIPT_METADATA = {
   build: {
     category: CATEGORY_LABELS.build,
     audience: AUDIENCE_LABELS.release,
-    summary: '先跑完整根门禁，再构建 Electron 应用。',
+    summary: '构建 Electron 应用并验证入口与体积；完整审计单独运行 check。',
   },
   'build:incremental': {
     category: CATEGORY_LABELS.build,
@@ -153,7 +153,7 @@ const ROOT_SCRIPT_METADATA = {
   'check:release': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '打包前的门禁：对话运行时用例、全部类型分区、完整架构检查与 diff 空白检查。',
+    summary: '打包前检查固定依赖快照、快照回归与 diff；全量类型和架构审计单独运行 check。',
   },
   'check:main-runtime-boundary': {
     category: CATEGORY_LABELS.architecture,

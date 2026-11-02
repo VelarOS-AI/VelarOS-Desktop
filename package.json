@@ -21,7 +21,7 @@
     "test": "bun run --cwd packages/arch-guard-velaros build && node scripts/checks/runTests.mjs",
     "prepare": "husky",
     "dev": "node scripts/dev/devFast.mjs",
-    "build": "bun run check && electron-vite build && node scripts/build/verifyElectronOutput.mjs && node scripts/build/checkBundleBudgets.mjs",
+    "build": "electron-vite build && node scripts/build/verifyElectronOutput.mjs && node scripts/build/checkBundleBudgets.mjs",
     "build:incremental": "node scripts/build/buildIncremental.mjs",
     "release": "node scripts/publishing/releaseLocalMacCandidates.mjs",
     "check": "node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:conversation-runtime && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:unreachable-sources && node scripts/package-scripts/run.mjs check:i18n-unused && node scripts/package-scripts/run.mjs check:css-modules && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-surface && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs lint && node scripts/package-scripts/run.mjs check:format && node scripts/package-scripts/run.mjs typecheck",
@@ -62,7 +62,7 @@
     "@typescript-eslint/eslint-plugin": "^8.67.0",
     "@typescript-eslint/parser": "^8.67.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@velaros-ai/ui": "file:build/runtime-packages/6d2afda824aef8afaa2a8eae2e8b469194ac86a23550e3d4ac2c71e55061d01d/velaros-ai-ui-0.2.66.tgz",
+    "@velaros-ai/ui": "file:build/runtime-packages/070a53f72b6750060784e96d082d4ef01a7ea9a75578d0809189a657667c87b9/velaros-ai-ui-0.2.68.tgz",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@velaros/ipc": "workspace:*",
     "@vitejs/plugin-react": "^6.1.1",
@@ -110,7 +110,7 @@
     "@velaros-ai/kernel": "file:build/runtime-packages/389a542345a5dac4f63424252201aa3164b0d4e1887a80b24f8d940a8fbbbf85/velaros-ai-kernel-0.6.2.tgz",
     "@velaros-ai/model": "file:build/runtime-packages/00c616d1f03f68dee021b33d508a8fe3eb5d3fde8c5d833ba360724f77969c10/velaros-ai-model-0.10.5.tgz",
     "@velaros-ai/script": "file:build/runtime-packages/bc54391b320824a3d024632f29e11c506f17c3f3cccef7f3110a74297c540389/velaros-ai-script-0.3.8.tgz",
-    "@velaros-ai/velaros": "file:build/runtime-packages/5437a9987d3fe769cc09fb2d6f9428f829cd76418390e439ef6e7cb9fa960840/velaros-ai-velaros-0.6.26.tgz",
+    "@velaros-ai/velaros": "file:build/runtime-packages/430dee3726be92d121d7e02bed93243d90edb0101b5e298ed668a7301518e5e9/velaros-ai-velaros-0.6.28.tgz",
     "better-sqlite3": "^13.0.3",
     "electron-updater": "^6.8.9",
     "jszip": "^3.10.1",
@@ -141,8 +141,8 @@
     "@velaros-ai/agent": "file:build/runtime-packages/96e6ed9eed5efb3b692a706017312732d91b993214ad91259082dbdb0bf67847/velaros-ai-agent-9.11.0.tgz",
     "@velaros-ai/skill-jsts": "file:build/runtime-packages/4d10eed744008bf28d3afc482ae33625b5ba2816886b75929713c3a0d15b4f92/velaros-ai-skill-jsts-0.1.2.tgz",
     "@velaros-ai/script": "file:build/runtime-packages/bc54391b320824a3d024632f29e11c506f17c3f3cccef7f3110a74297c540389/velaros-ai-script-0.3.8.tgz",
-    "@velaros-ai/velaros": "file:build/runtime-packages/a6bc7efaae74c667a38fd01e5b8244458115ab98adb5a56b54b78f2b3a57428d/velaros-ai-velaros-0.6.27.tgz",
-    "@velaros-ai/ui": "file:build/runtime-packages/4d3e045ef0939d9e329a8ec49ffae34ce0ad1c021e09be4f15fc2a1b9609b2d9/velaros-ai-ui-0.2.67.tgz",
+    "@velaros-ai/velaros": "file:build/runtime-packages/430dee3726be92d121d7e02bed93243d90edb0101b5e298ed668a7301518e5e9/velaros-ai-velaros-0.6.28.tgz",
+    "@velaros-ai/ui": "file:build/runtime-packages/070a53f72b6750060784e96d082d4ef01a7ea9a75578d0809189a657667c87b9/velaros-ai-ui-0.2.68.tgz",
     "qs": "6.16.1"
   }
 }

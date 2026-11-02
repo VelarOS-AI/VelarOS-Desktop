@@ -47,7 +47,29 @@ function runTestFile(filePath) {
   }
 }
 
-const testFiles = collectTestFiles(testRoot)
+const selectors = process.argv.slice(2).map((value) => resolve(repositoryRoot, value))
+const allTestFiles = collectTestFiles(testRoot)
+const testFiles =
+  selectors.length === 0
+    ? allTestFiles
+    : allTestFiles.filter((file) =>
+        selectors.some(
+          (selected) =>
+            file === selected || file.startsWith(selected + '/') || file.startsWith(selected + '\\')
+        )
+      )
+if (
+  testFiles.length === 0 ||
+  selectors.some(
+    (selected) =>
+      !testFiles.some(
+        (file) =>
+          file === selected || file.startsWith(selected + '/') || file.startsWith(selected + '\\')
+      )
+  )
+) {
+  throw new Error('测试路径没有匹配 tests 内的测试文件')
+}
 const failures = []
 
 for (const [index, filePath] of testFiles.entries()) {

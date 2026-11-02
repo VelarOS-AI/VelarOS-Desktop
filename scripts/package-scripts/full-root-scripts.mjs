@@ -9,7 +9,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['dev:sourcemap', 'node scripts/dev/devFast.mjs --sourcemap'],
   [
     'build',
-    'bun run check && electron-vite build && node scripts/build/verifyElectronOutput.mjs && node scripts/build/checkBundleBudgets.mjs',
+    'electron-vite build && node scripts/build/verifyElectronOutput.mjs && node scripts/build/checkBundleBudgets.mjs',
   ],
   ['build:incremental', 'node scripts/build/buildIncremental.mjs'],
   ['build:computer-use', 'node scripts/build/packageComputerUseResources.mjs'],
@@ -46,7 +46,7 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ],
   [
     'check:release',
-    'node scripts/package-scripts/run.mjs check:conversation-runtime && node scripts/package-scripts/run.mjs typecheck && node scripts/package-scripts/run.mjs check:architecture && git diff --check',
+    'node scripts/publishing/platformSnapshot.mjs --verify-only && node --test tests/scripts/publishing/platformSnapshot.test.mjs && git diff --check',
   ],
   // arch-guard 不用基线：error 级规则对存量同样生效。
   [

@@ -22,7 +22,7 @@ test('local release snapshots verify archive bytes, package identity and the com
       path.join(root, 'package/package.json'),
       JSON.stringify({ name: '@velaros-ai/core', version: '0.4.3' })
     )
-    execFileSync('tar', ['-czf', stagingArchive, '-C', root, 'package'])
+    execFileSync('tar', ['-czf', fileName, 'package'], { cwd: root })
     const bytes = await readFile(stagingArchive)
     const sha256 = createHash('sha256').update(bytes).digest('hex')
     const specification = `file:build/runtime-packages/${sha256}/${fileName}`
@@ -99,7 +99,7 @@ test('local release snapshots verify archive bytes, package identity and the com
       path.join(root, 'package/package.json'),
       JSON.stringify({ name: '@velaros-ai/core', version: '0.4.3', description: 'rebuilt' })
     )
-    execFileSync('tar', ['-czf', stagingArchive, '-C', root, 'package'])
+    execFileSync('tar', ['-czf', fileName, 'package'], { cwd: root })
     const rebuiltBytes = await readFile(stagingArchive)
     const rebuiltHash = createHash('sha256').update(rebuiltBytes).digest('hex')
     const rebuiltIntegrity = `sha512-${createHash('sha512').update(rebuiltBytes).digest('base64')}`
