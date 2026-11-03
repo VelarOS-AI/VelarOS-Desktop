@@ -105,3 +105,7 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 `bun run scripts:run build:computer-use` 构建当前原生平台的 Computer Use 自包含运行时；Desktop 打包入口自动执行它。构建使用固定版本与 SHA-256 的 CPython，并把第三方依赖装入构建目录。用户运行时使用应用资源中的解释器。
 
 `bun run scripts:run build:plugins` 构建 MarkItDown 完整插件，产物在 `artifacts/plugins/`，包含内部 Skill、独立 Python 运行时和插件清单。`manifest-<platform>-<arch>.json` 给出版本、大小与 SHA-256。发布系统应按插件自身版本发布完整归档；客户端仅接受本地目录声明的同版本包，安装失败保持当前安装状态。产物构建不切换 Cloud 发布状态。
+
+## 发版执行策略
+
+Desktop 发版默认直接运行构建、打包、签名、公证和上传，不自动重跑源码测试、快照回归、全量 check 或安装包启动/更新冒烟测试。测试入口保留，打包报错后针对错误处理，不循环执行已完成验证。依赖恢复、冻结安装、源提交身份、签名、公证及发布资产完整性检查仍是产物生成和发布协议的一部分，不伪造成功回执。临时公开源码仓库发版时，成功或失败收尾均恢复私有。

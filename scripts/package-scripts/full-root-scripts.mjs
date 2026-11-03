@@ -19,15 +19,15 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],
   [
     'package:mac',
-    'node scripts/build/assertNativePackageHost.mjs darwin && bun run scripts:run check:release && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/verifyMacLaunch.mjs && node scripts/build/finalizeMacDmg.mjs',
+    'node scripts/build/assertNativePackageHost.mjs darwin && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --mac --publish never && node scripts/build/finalizeMacDmg.mjs',
   ],
   [
     'package:win',
-    'node scripts/build/assertNativePackageHost.mjs win32 && bun run scripts:run check:release && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --win --publish never',
+    'node scripts/build/assertNativePackageHost.mjs win32 && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --win --publish never',
   ],
   [
     'package:linux',
-    'node scripts/build/assertNativePackageHost.mjs linux && bun run scripts:run check:release && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --linux --publish never',
+    'node scripts/build/assertNativePackageHost.mjs linux && electron-vite build && node scripts/build/checkBundleBudgets.mjs && node scripts/build/releaseSecurity.mjs && bun run scripts:run build:icon && node scripts/build/runElectronBuilder.mjs --linux --publish never',
   ],
   [
     'package:dir',

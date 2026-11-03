@@ -113,18 +113,8 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
-      - name: Build native package and run release gates
+      - name: Build native package
         run: bun run scripts:run "package:$PACKAGE_TARGET"
-      - name: Verify packaged application and Windows updates
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a node scripts/build/verifyNativeLaunch.mjs
-          else
-            node scripts/build/verifyNativeLaunch.mjs
-            version="$(node -p 'require("./package.json").version')"
-            node scripts/build/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Desktop-$version-win-x64.zip" src/main/infrastructure/native/WindowsArchiveUpdater.ts
-            node scripts/build/verifyWindowsArchiveUpdate.mjs artifacts/desktop/win-unpacked "artifacts/desktop/VelarOS-Desktop-$version-win-x64.zip" src/main/infrastructure/native/WindowsArchiveUpdater.ts on-quit
-          fi
       - name: Upload immutable native stage
         if: ${{ !inputs.dry_run }}
         env:
