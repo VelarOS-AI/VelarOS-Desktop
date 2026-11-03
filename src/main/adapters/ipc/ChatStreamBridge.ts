@@ -8,9 +8,9 @@ import type {
 import { chatStreamProtocol } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
+import { createEventDelivery, type EventDeliveryApi } from '@velaros-ai/velaros'
 import { Log, toOptional } from '@velaros-ai/velaros/core'
 import type { SerializedError } from '@velaros-ai/velaros/core/error'
-import { createEventDelivery, type EventDeliveryApi } from '@velaros-ai/velaros'
 
 import { userFacingError } from '@shared/UserFacingError'
 

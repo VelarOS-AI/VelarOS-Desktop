@@ -19,14 +19,13 @@ import qwenIconUrl from '@lobehub/icons-static-svg/icons/qwen-color.svg'
 import zhipuIconUrl from '@lobehub/icons-static-svg/icons/zhipu-color.svg'
 import { ChartLineUpIcon, SparkleIcon } from '@phosphor-icons/react'
 
-import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 import {
   CalendarDateRangePicker,
   type CalendarDateRangeValue,
 } from '@velaros-ai/ui/primitives/forms/Calendar'
 import { SegmentedControl } from '@velaros-ai/ui/primitives/forms/SegmentedControl'
+import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 
-import { ChatUsageHistory } from '@/features/chat/components/ChatUsageHistory'
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
@@ -300,9 +299,7 @@ function ModelRow({
         </span>
       </span>
       <span className={styles.modelTokens}>{formatCompactNumber(locale, model.totalTokens)}</span>
-      <span className={styles.modelCost}>
-        {model.hasUnpricedUsage ? '—' : formatUsd(model.costUsd)}
-      </span>
+      <span className={styles.modelCost}>{formatUsd(model.costUsd)}</span>
       <span className={styles.modelShare}>
         <span className={styles.shareTrack}>
           <span
@@ -433,7 +430,7 @@ export default function TokenUsagePage(): ReactElement {
                 {t('account.tokenUsageEstimatedCost')}
                 <em>{t('account.tokenUsageEstimateBadge')}</em>
               </span>
-              <strong>{overview.hasUnpricedUsage ? '—' : formatUsd(overview.costUsd)}</strong>
+              <strong>{formatUsd(overview.costUsd)}</strong>
             </div>
           </article>
         </section>
@@ -464,8 +461,6 @@ export default function TokenUsagePage(): ReactElement {
             </ul>
           )}
         </section>
-
-        <ChatUsageHistory sessions={sessions} />
       </div>
     </main>
   )

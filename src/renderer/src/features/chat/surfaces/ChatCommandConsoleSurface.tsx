@@ -40,6 +40,14 @@ import type { ProjectBackgroundProcessInfo, ProjectCommandResult } from '@velaro
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 import type { AppLocale, ToolCallBlock } from '@velaros/ipc/protocol'
 
+import { truncateLocalizedCommandOutput } from '@velaros-ai/ui/conversation'
+import {
+  getStatusTone,
+  normalizeArgs,
+} from '@velaros-ai/ui/conversation/tool-render/command/commandToolRender.shared'
+import { CommandToolRenderDetails } from '@velaros-ai/ui/conversation/tool-render/command/CommandToolRenderDetails'
+import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 import {
   isBoolean,
   isEmpty,
@@ -51,14 +59,6 @@ import {
   toNullable,
 } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
-import { truncateLocalizedCommandOutput } from '@velaros-ai/ui/conversation'
-import {
-  getStatusTone,
-  normalizeArgs,
-} from '@velaros-ai/ui/conversation/tool-render/command/commandToolRender.shared'
-import { CommandToolRenderDetails } from '@velaros-ai/ui/conversation/tool-render/command/CommandToolRenderDetails'
-import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
-import { ToolDisclosureCard } from '@velaros-ai/ui/product/layout/ToolDisclosureCard'
 
 import { isCommandToolName } from '@shared/constants/toolRendering'
 import { type ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'

@@ -15,9 +15,9 @@ import {
 import type { CloudAccountRewardsSnapshot } from '@velaros/ipc'
 import { useNavigate } from 'react-router-dom'
 
-import { isEmpty, Log } from '@velaros-ai/velaros/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
+import { isEmpty, Log } from '@velaros-ai/velaros/core'
 
 import { getDesktopModelProviderPreset } from '@shared/DesktopModelCatalog'
 import { FeedbackDialog } from '@/components/FeedbackDialog'
@@ -475,9 +475,7 @@ export default function ProfilePage(): ReactElement {
                 </span>
                 <span>
                   {t('account.profileEstimatedCost')}
-                  <strong>
-                    {overview.hasUnpricedUsage ? '—' : formatEstimatedUsd(overview.costUsd)}
-                  </strong>
+                  <strong>{formatEstimatedUsd(overview.costUsd)}</strong>
                 </span>
               </div>
               {!hydrated && <p className={styles.loadingHint}>{t('account.loading')}</p>}

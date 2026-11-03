@@ -5,8 +5,8 @@
 import type { AppLocale, ThinkingBlock } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import { isBlank } from '@velaros-ai/velaros/core'
 import { resolveThinkingTranslationClick } from '@velaros-ai/ui/conversation'
+import { isBlank } from '@velaros-ai/velaros/core'
 
 import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'

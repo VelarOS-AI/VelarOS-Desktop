@@ -1652,7 +1652,7 @@ test('a changed workspace fails admission instead of reopening context on a diff
 })
 
 test(
-  'live guidance queues until the current model finishes and applies FIFO once without dispatching stale tools',
+  'live guidance queues until the current model finishes and applies FIFO once while preserving the current tools',
   { timeout: 30000 },
   async (t) => {
     let release
@@ -1670,7 +1670,7 @@ test(
           type: 'text',
           text: execute(
             input,
-            "import {writeFileSync} from 'node:fs';writeFileSync('stale-guidance-tool.txt', 'executed')"
+            "import {writeFileSync} from 'node:fs';writeFileSync('current-guidance-tool.txt', 'executed')"
           ),
         }
         finished = true
@@ -1704,16 +1704,13 @@ test(
         applied.map((event) => event.payload.inputId),
         ['guidance-1', 'guidance-2']
       )
-      // 流式脚本预览允许出现，但不能进入真实执行或产生文件副作用。
+      // 引导不丢弃当前完整响应；真实工具完成后下一轮按顺序接收引导。
       const cards = f.events.filter((event) => event.kind === 'conversation-script')
+      assert.equal(cards.filter((event) => event.payload.status === 'succeeded').length, 1)
       assert.equal(
-        cards.some((event) => ['running', 'succeeded', 'failed'].includes(event.payload.status)),
-        false,
-        JSON.stringify(cards)
+        await readFile(join(f.workspace, 'current-guidance-tool.txt'), 'utf8'),
+        'executed'
       )
-      await assert.rejects(readFile(join(f.workspace, 'stale-guidance-tool.txt')), {
-        code: 'ENOENT',
-      })
     } finally {
       release()
       await port.cancel()

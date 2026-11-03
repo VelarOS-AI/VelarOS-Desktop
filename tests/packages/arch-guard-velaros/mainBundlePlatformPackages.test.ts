@@ -60,7 +60,10 @@ void test('registered ESM packages permit static imports and exports including p
     "export * from '@velaros-ai/velaros/project'",
   ])
     assert.deepEqual(await check(source), [])
-  assert.deepEqual(await check("import { Log } from '@velaros-ai/velaros/core'", ['@velaros-ai/fixture']), [])
+  assert.deepEqual(
+    await check("import { Log } from '@velaros-ai/velaros/core'", ['@velaros-ai/fixture']),
+    []
+  )
 })
 
 void test('platform value references reject require and dynamic import regardless of registration', async () => {
@@ -108,7 +111,10 @@ void test('undeclared packages, intersecting lists and invalid manifests fail', 
 
 void test('bundled dependency closure accepts declared external ESM and rejects missing ownership', async () => {
   const dependencies = { '@velaros-ai/fixture': ['@velaros-ai/velaros', 'node-only-package'] }
-  assert.deepEqual(await check('', ['@velaros-ai/fixture'], ['@velaros-ai/velaros'], dependencies), [])
+  assert.deepEqual(
+    await check('', ['@velaros-ai/fixture'], ['@velaros-ai/velaros'], dependencies),
+    []
+  )
   assert(
     (await check('', ['@velaros-ai/fixture'], [], dependencies)).some((issue) =>
       issue.includes('传递依赖尚未登记')

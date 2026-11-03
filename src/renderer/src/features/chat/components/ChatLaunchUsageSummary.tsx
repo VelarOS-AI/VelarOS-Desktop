@@ -108,8 +108,7 @@ export function ChatLaunchUsageSummary(): ReactElement {
   const favoriteModel = toNullable(overview.models[0])
   const loadingValue = hydrated ? null : '…'
   const totalTokens = loadingValue ?? formatCompactNumber(locale, overview.totalTokens)
-  const cost =
-    loadingValue ?? (overview.hasUnpricedUsage ? '—' : formatEstimatedUsd(overview.costUsd))
+  const cost = loadingValue ?? formatEstimatedUsd(overview.costUsd)
 
   return (
     <section

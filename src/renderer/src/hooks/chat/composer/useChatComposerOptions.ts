@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { ChatConfig } from '@velaros/ipc'
 
+import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'
+import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/composer'
 import { isEmpty, Log } from '@velaros-ai/velaros/core'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
 } from '@velaros-ai/velaros/model/contracts'
-import type { ChatComposerModelSelectorControl } from '@velaros-ai/ui/conversation/composer'
-import type { ChatInputExecutionControl } from '@velaros-ai/ui/conversation/composer'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'

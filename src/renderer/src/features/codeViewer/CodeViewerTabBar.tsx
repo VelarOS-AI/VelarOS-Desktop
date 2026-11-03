@@ -1,8 +1,8 @@
 import { CaretLeftIcon, CaretRightIcon, GitDiffIcon, XIcon } from '@phosphor-icons/react'
 import type { MouseEvent, ReactElement } from 'react'
 
-import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 
 import { useI18n } from '@/i18n/core/I18nContext'
 

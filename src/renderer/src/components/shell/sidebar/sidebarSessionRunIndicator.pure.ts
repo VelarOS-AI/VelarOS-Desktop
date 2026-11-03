@@ -65,7 +65,7 @@ export function shouldShowSidebarSessionRunIndicator(
   if (!indicator || indicator.key === viewedIndicatorKey) return false
 
   const terminal = indicator.tone === 'completed' || indicator.tone === 'failed'
-  if (terminal && currentSessionVisible) return false
+  if (currentSessionVisible && (terminal || indicator.tone === 'running')) return false
 
   return !terminal || indicator.occurredAt >= featureActivatedAt
 }

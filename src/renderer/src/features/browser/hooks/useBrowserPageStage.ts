@@ -15,7 +15,6 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
-import { Log, toNullable } from '@velaros-ai/velaros/core'
 import type {
   BrowserElementSelection,
   BrowserNavigationHistoryRestore,
@@ -25,6 +24,7 @@ import type {
   BrowserSiteContext,
   BrowserViewportOptions,
 } from '@velaros-ai/velaros/browser/contracts'
+import { Log, toNullable } from '@velaros-ai/velaros/core'
 
 import { areBrowserViewportsEqual } from '@shared/browser/browserViewport'
 import { useI18n } from '@/i18n/core/I18nContext'

@@ -15,8 +15,6 @@ import {
 } from '@velaros/ipc'
 import type { WebContents } from 'electron'
 
-import { isEmpty, Log, toNullable, toOptional } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
 import {
   type BrowserSpacePort,
   createBrowserSiteWorkspaceFileAccess,
@@ -38,6 +36,8 @@ import {
   type BrowserViewportResult,
 } from '@velaros-ai/velaros/browser/contracts'
 import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
+import { isEmpty, Log, toNullable, toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { userFacingError } from '@shared/UserFacingError'
 

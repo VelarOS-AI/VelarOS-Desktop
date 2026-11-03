@@ -1,11 +1,11 @@
 import { memo, type ReactElement } from 'react'
 import { MagnifyingGlassIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
-import { isEmpty, isPresent, optionalWhen } from '@velaros-ai/velaros/core'
 import { FileChangeSummaryList, type FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { isEmpty, isPresent, optionalWhen } from '@velaros-ai/velaros/core'
 
 import { useMessageFileChangeSummaryViewModel } from '@/hooks/chat/messages/useMessageFileChangeSummaryViewModel'
 import { useI18n } from '@/i18n/core/I18nContext'

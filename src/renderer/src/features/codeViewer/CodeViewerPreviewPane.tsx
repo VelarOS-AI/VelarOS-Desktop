@@ -7,11 +7,11 @@
  */
 import { type ReactElement, type ReactNode, Suspense } from 'react'
 
-import { isPresent } from '@velaros-ai/velaros/core'
 import { RenderErrorBoundary } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
+import { isPresent } from '@velaros-ai/velaros/core'
 
 import { useI18n } from '@/i18n/core/I18nContext'
 

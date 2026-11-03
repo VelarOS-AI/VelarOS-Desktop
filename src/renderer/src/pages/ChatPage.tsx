@@ -7,8 +7,8 @@
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
-import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
+import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatWindow } from '@/components/chat/ChatWindow'

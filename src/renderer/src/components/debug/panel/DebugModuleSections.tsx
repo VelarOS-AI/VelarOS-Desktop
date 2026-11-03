@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react'
 
-import { isEmpty } from '@velaros-ai/velaros/core'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { ScrollArea } from '@velaros-ai/ui/primitives/layout/ScrollArea'
+import { isEmpty } from '@velaros-ai/velaros/core'
 
 import type { DebugModuleId } from '@/hooks/debug/debugPanelStore'
 import type { DebugIpcTapEvent } from '@/hooks/debug/debugTraceTypes'

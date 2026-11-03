@@ -85,6 +85,24 @@ void describe('sidebar session run indicator', () => {
     assert.equal(shouldShowSidebarSessionRunIndicator(completed, null, 400), false)
   })
 
+  void test('hides running dots only while the current session is visible', () => {
+    for (const interactionState of ['running', 'streaming'] as const) {
+      const running = resolveSidebarSessionRunIndicator({
+        ...BaseInput,
+        interactionState,
+        runtimeStatus: 'running',
+      })
+      assert.equal(shouldShowSidebarSessionRunIndicator(running, null, 200, true), false)
+      assert.equal(shouldShowSidebarSessionRunIndicator(running, null, 200, false), true)
+    }
+    const blocked = resolveSidebarSessionRunIndicator({
+      ...BaseInput,
+      interactionState: 'awaiting-input',
+      runtimeStatus: 'running',
+    })
+    assert.equal(shouldShowSidebarSessionRunIndicator(blocked, null, 200, true), true)
+  })
+
   void test('initializes the feature baseline without requiring browser storage', () => {
     assert.equal(readSidebarRunIndicatorFeatureActivatedAt(500), 500)
   })

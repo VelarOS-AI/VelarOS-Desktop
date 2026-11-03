@@ -1,9 +1,9 @@
 import type { AppLocale, StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 
+import { estimateSessionCost } from '@velaros-ai/ui/conversation'
 import { isEmpty, isFiniteNumber, isPresent } from '@velaros-ai/velaros/core'
 import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
-import { estimateSessionCost } from '@velaros-ai/ui/conversation'
 
 import { BuiltInDesktopModelProviderPresets } from '@shared/DesktopModelCatalog'
 import { type ChatTurnContextSnapshot } from '@/hooks/chat/runtime/hooks/useChat/index'
@@ -549,7 +549,7 @@ export function createTokenUsageOverviewBuilder(
       inputTokens: record.inputTokens,
       outputTokens: record.outputTokens,
       totalTokens: record.totalTokens,
-      costUsd: record.costUsd,
+      costUsd: record.costKnown ? record.costUsd : 0,
     }
     const bucketIndex = buckets.findIndex(
       (bucket) => record.timestamp >= bucket.startAt && record.timestamp <= bucket.endAt

@@ -8,8 +8,6 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 
-import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
@@ -21,6 +19,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
+import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {

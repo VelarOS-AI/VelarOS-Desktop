@@ -40,6 +40,15 @@ import {
 import { useLatest, useMemoizedFn } from 'ahooks'
 
 import {
+  type BrowserElementSelection,
+  type BrowserPageNavigationAction,
+  type BrowserPageZoomOptions,
+  type BrowserScreenshotArtifact,
+  type BrowserSiteContext,
+  type BrowserViewportOptions,
+} from '@velaros-ai/velaros/browser/contracts'
+import { browserScreenshotPolicy } from '@velaros-ai/velaros/browser/renderer'
+import {
   isPlainObject,
   isPresent,
   isTrue,
@@ -49,15 +58,6 @@ import {
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
-import {
-  type BrowserElementSelection,
-  type BrowserPageNavigationAction,
-  type BrowserPageZoomOptions,
-  type BrowserScreenshotArtifact,
-  type BrowserSiteContext,
-  type BrowserViewportOptions,
-} from '@velaros-ai/velaros/browser/contracts'
-import { browserScreenshotPolicy } from '@velaros-ai/velaros/browser/renderer'
 
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'

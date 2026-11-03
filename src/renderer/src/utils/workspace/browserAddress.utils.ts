@@ -1,6 +1,6 @@
-import { Log } from '@velaros-ai/velaros/core'
 import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
+import { Log } from '@velaros-ai/velaros/core'
 
 const BrowserPlaceholderUrls = new Set(['about:blank', 'about:srcdoc'])
 const BrowserInvalidUrlLiterals = new Set(['null', 'undefined'])

@@ -14,10 +14,10 @@ import {
 } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
+import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
 import { isFunction, optionalWhen, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
-import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
@@ -459,6 +459,7 @@ function MainApp(): ReactElement {
             <ProjectWorkspaceSetupPlaceholder
               onCreateFolder={createPendingProjectWorkspaceFolder}
               onOpenFolder={openPendingProjectWorkspaceFolder}
+              onOpenRecentProject={bindActiveProjectWorkspaceFolder}
             />
           ) : !chatShellSession.hasConversation && isChatPage ? (
             <ChatEmptyPlaceholder onLaunchWorkspace={launchWorkspace} />

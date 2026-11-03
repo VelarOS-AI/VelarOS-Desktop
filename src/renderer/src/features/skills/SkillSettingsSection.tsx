@@ -1,7 +1,6 @@
 import { type ReactElement, useState } from 'react'
 import { TrashIcon } from '@phosphor-icons/react'
 
-import { isEmpty } from '@velaros-ai/velaros/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
@@ -12,6 +11,7 @@ import {
   SettingsSection,
   SettingsStatus,
 } from '@velaros-ai/ui/product/layout/Settings'
+import { isEmpty } from '@velaros-ai/velaros/core'
 import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
 import { useI18n } from '@/i18n/core/I18nContext'

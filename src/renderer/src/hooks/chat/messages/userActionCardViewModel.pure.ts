@@ -1,21 +1,3 @@
-import {
-  isArray,
-  isBlank,
-  isBoolean,
-  isEmpty,
-  isNonBlankString,
-  isNull,
-  isNumber,
-  isPresent,
-  isRecord,
-  isString,
-  numberOrNull,
-  optionalWhen,
-  optionalWhenLazy,
-  toNullable,
-  toOptional,
-  trimmedStringOrEmpty,
-} from '@velaros-ai/velaros/core'
 import type {
   FormDraftValue,
   FormDraftValues,
@@ -35,6 +17,24 @@ import type {
   UserActionFormFieldType,
   UserActionFormValue,
 } from '@velaros-ai/ui/conversation/contracts'
+import {
+  isArray,
+  isBlank,
+  isBoolean,
+  isEmpty,
+  isNonBlankString,
+  isNull,
+  isNumber,
+  isPresent,
+  isRecord,
+  isString,
+  numberOrNull,
+  optionalWhen,
+  optionalWhenLazy,
+  toNullable,
+  toOptional,
+  trimmedStringOrEmpty,
+} from '@velaros-ai/velaros/core'
 
 import { type TranslateParams } from '@/i18n/core/i18n.shared'
 import { type MessageKey } from '@/i18n/messages/index'

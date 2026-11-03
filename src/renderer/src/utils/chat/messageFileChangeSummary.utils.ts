@@ -1,10 +1,10 @@
-import { isEmpty, isNull, isUndefined, sum } from '@velaros-ai/velaros/core'
 import {
   buildFileDiffSummaryFromUnifiedPatch,
   type FileChangeSummaryListEntry,
   type FileDiffSummary,
 } from '@velaros-ai/ui/conversation'
 import type { SystemFileChangePreviewResult } from '@velaros-ai/ui/conversation/contracts'
+import { isEmpty, isNull, isUndefined, sum } from '@velaros-ai/velaros/core'
 
 import {
   type ConversationRunChanges,

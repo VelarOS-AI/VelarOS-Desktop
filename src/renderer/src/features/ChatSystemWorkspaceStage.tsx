@@ -10,11 +10,11 @@ import { FileIcon } from '@phosphor-icons/react'
 import type { SystemLocalAttachmentFileResult } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 
+import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
-import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
-import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
 import type { ChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'
 import { EmptyChatWorkspaceStageFileActions } from '@/features/chat/surfaces/chatWorkspaceStageFileActions'

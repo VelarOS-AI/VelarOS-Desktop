@@ -1,9 +1,9 @@
 import type { ChatDebugExecution, ChatDebugTurn, ChatDebugTurnDetail } from '@velaros/ipc'
 import type { ReactElement, ReactNode } from 'react'
 
-import { isEmpty, isNotNull, isNull } from '@velaros-ai/velaros/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
+import { isEmpty, isNotNull, isNull } from '@velaros-ai/velaros/core'
 
 import { useI18n } from '@/i18n/core/I18nContext'
 import { formatDebugDuration } from '@/utils/debug/debugTurns'

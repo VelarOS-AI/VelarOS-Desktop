@@ -9,7 +9,6 @@ import type {
 } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
-import type { ModelDriver } from '@velaros-ai/velaros/model'
 import type {
   ActTracePage,
   ActTraceQuery,
@@ -20,6 +19,7 @@ import type {
 import type { WidgetView } from '@velaros-ai/velaros/act/agents'
 import type { BrowserSpacePort } from '@velaros-ai/velaros/browser'
 import type { MemoryScopeApi, MemoryScopePort } from '@velaros-ai/velaros/memory'
+import type { ModelDriver } from '@velaros-ai/velaros/model'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'

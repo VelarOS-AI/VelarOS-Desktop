@@ -1,10 +1,3 @@
-import type { Result } from '@velaros-ai/velaros/core/result'
-import type {
-  ListProviderModelsRequest,
-  ModelPricingCatalog,
-  ProviderModelCatalog,
-  ValidateProviderRuntimeRequest,
-} from '@velaros-ai/velaros/model/contracts'
 import type {
   BrowserPageNavigationResult,
   BrowserPagePreviewStreamEvent,
@@ -13,6 +6,7 @@ import type {
   BrowserUserScriptMutationResult,
   BrowserViewportResult,
 } from '@velaros-ai/velaros/browser/contracts'
+import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   ShellBackgroundTaskQueryOptions,
   ShellConsoleControlResult,
@@ -27,6 +21,12 @@ import type {
   MemoryRemoved,
   MemoryScopeSummary,
 } from '@velaros-ai/velaros/memory/contracts'
+import type {
+  ListProviderModelsRequest,
+  ModelPricingCatalog,
+  ProviderModelCatalog,
+  ValidateProviderRuntimeRequest,
+} from '@velaros-ai/velaros/model/contracts'
 import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'

@@ -1,8 +1,6 @@
-import { type ReactElement, useState } from 'react'
+import { type ReactElement, useMemo, useState } from 'react'
 import { FolderOpenIcon, PlusIcon, SpinnerGapIcon } from '@phosphor-icons/react'
 
-import { isBlank, Log } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import {
@@ -11,10 +9,15 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
+import { isBlank, Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
+import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { useI18n } from '@/i18n/core/I18nContext'
+
+import { buildRecentProjectOptions } from './recentProjectOptions'
 
 import styles from '@/styles/features/chat/ChatEmptyPlaceholder.module.css'
 
@@ -24,20 +27,33 @@ const log = Log.tag('project-workspace-setup-placeholder')
 interface ProjectWorkspaceSetupPlaceholderProps {
   onCreateFolder: (name: string) => Promise<void>
   onOpenFolder: () => Promise<void>
+  onOpenRecentProject: (path: string) => Promise<void>
 }
 
 export function ProjectWorkspaceSetupPlaceholder({
   onCreateFolder,
   onOpenFolder,
+  onOpenRecentProject,
 }: ProjectWorkspaceSetupPlaceholderProps): ReactElement {
   const { t } = useI18n()
-  const [openingAction, setOpeningAction] = useState<Nullable<'create' | 'open'>>(null)
+  const { folderGroups, archivedFolderGroups } = useChatSessionList()
+  const recentProjects = useMemo(
+    () =>
+      buildRecentProjectOptions(
+        [...folderGroups, ...archivedFolderGroups].flatMap((group) => [
+          ...group.members,
+          ...group.archivedMembers.map(({ member }) => member),
+        ])
+      ),
+    [folderGroups, archivedFolderGroups]
+  )
+  const [openingAction, setOpeningAction] = useState<Nullable<'create' | 'open' | 'recent'>>(null)
   const [actionError, setActionError] = useState<Nullable<string>>(null)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [projectName, setProjectName] = useState('')
 
   const runFolderAction = async (
-    action: 'create' | 'open',
+    action: 'create' | 'open' | 'recent',
     runner: () => Promise<void>
   ): Promise<boolean> => {
     if (openingAction) return false
@@ -115,6 +131,31 @@ export function ProjectWorkspaceSetupPlaceholder({
                 <span className={styles.workspaceTitle}>{t('workspace.createProject')}</span>
               </span>
             </button>
+            {recentProjects.length > 0 && (
+              <section className={styles.recentProjects} aria-label={t('workspace.recentProjects')}>
+                <h2 className={styles.recentProjectsTitle}>{t('workspace.recentProjects')}</h2>
+                {recentProjects.map((project) => (
+                  <button
+                    key={project.path}
+                    type="button"
+                    className={styles.workspaceButton}
+                    disabled={!!openingAction}
+                    title={project.path}
+                    onClick={() =>
+                      void runFolderAction('recent', () => onOpenRecentProject(project.path))
+                    }
+                  >
+                    <span className={styles.workspaceIcon} aria-hidden="true">
+                      <FolderOpenIcon size={17} />
+                    </span>
+                    <span className={styles.workspaceCopy}>
+                      <span className={styles.workspaceTitle}>{project.name}</span>
+                      <span className={styles.recentProjectPath}>{project.path}</span>
+                    </span>
+                  </button>
+                ))}
+              </section>
+            )}
           </div>
 
           {!!actionError && !createDialogOpen && (

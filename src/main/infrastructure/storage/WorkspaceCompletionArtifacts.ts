@@ -3,9 +3,9 @@ import { constants } from 'node:fs'
 import { lstat, open, opendir, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 
+import type { CompletionArtifactSnapshot, CompletionArtifactSource } from '@velaros-ai/velaros'
 import { isEmpty, Log, optionalWhen } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-import type { CompletionArtifactSnapshot, CompletionArtifactSource } from '@velaros-ai/velaros'
 
 /** 独立核查读取工作区内稳定的普通文件；大文件只传递完整字节哈希及元数据。 */
 interface WorkspaceCompletionArtifactsApi extends CompletionArtifactSource {}

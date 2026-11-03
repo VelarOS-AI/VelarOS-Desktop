@@ -1,8 +1,8 @@
 import type { BrowserWorkspaceArtifactKind } from '@velaros/ipc'
 
-import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros-ai/velaros/browser'
 import type { BrowserTurnContextSnapshot } from '@velaros-ai/velaros/browser/contracts'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 
 /** 站点工作区的上限：制品面板列多少条、文件预览读多少字符。 */
 export const BrowserWorkspaceLimits = {

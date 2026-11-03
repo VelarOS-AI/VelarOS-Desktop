@@ -10,10 +10,20 @@
 
 /* 正文原样换行显示：记忆是 Markdown，手改过的文件也照样认，这里不做渲染。 */
 .entryContent {
-  @apply m-0 px-4 pb-3 text-xs leading-relaxed whitespace-pre-wrap break-words text-muted-foreground;
+  @apply m-0 min-w-0 text-xs leading-relaxed whitespace-pre-wrap break-words text-muted-foreground;
   font-family: inherit;
 }
 
 .emptyState {
   @apply px-4 py-6 text-center text-sm text-muted-foreground;
+}
+
+.pagination {
+  @apply flex flex-wrap items-center justify-end gap-2 px-4 py-3 text-xs text-muted-foreground;
+}
+
+/* 外层折叠统一提供底色，内层列表不叠加第二层半透明背景。 */
+.scopeEntries.scopeEntries {
+  background: transparent;
+  border-radius: 0;
 }

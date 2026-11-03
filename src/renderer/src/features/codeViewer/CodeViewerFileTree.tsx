@@ -14,11 +14,11 @@ import type {
 } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 
+import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
+import { Text } from '@velaros-ai/ui/primitives/display/Text'
 import { isEmpty, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
-import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
-import { Text } from '@velaros-ai/ui/primitives/display/Text'
 
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useI18n } from '@/i18n/core/I18nContext'

@@ -2,6 +2,12 @@ import { memo, type ReactElement, useEffect, useMemo, useRef, useState } from 'r
 import { CaretRightIcon } from '@phosphor-icons/react'
 import type { ToolCallBlock as ToolCallBlockType } from '@velaros/ipc/protocol'
 
+import { StyleUtils } from '@velaros-ai/ui'
+import {
+  AutoScrollSuspendEventName,
+  useChatToolRenderCapabilities,
+} from '@velaros-ai/ui/conversation'
+import { ImagePreviewDialog } from '@velaros-ai/ui/primitives/overlays/ImagePreviewDialog'
 import {
   isArray,
   isEmpty,
@@ -19,12 +25,6 @@ import {
   readNumberScalar as readNumber,
   readStringScalar as readString,
 } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
-import { StyleUtils } from '@velaros-ai/ui'
-import {
-  AutoScrollSuspendEventName,
-  useChatToolRenderCapabilities,
-} from '@velaros-ai/ui/conversation'
-import { ImagePreviewDialog } from '@velaros-ai/ui/primitives/overlays/ImagePreviewDialog'
 
 import type { ProductConversationContentBlock as ContentBlock } from '@shared/conversation/ProductConversation'
 import { useDisclosurePresence } from '@/hooks/ui/useDisclosurePresence'

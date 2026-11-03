@@ -7,8 +7,8 @@
 
 import { type ProjectRootEntry, ProjectRootSource } from '@velaros/ipc'
 
-import { toNullable } from '@velaros-ai/velaros/core'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
+import { toNullable } from '@velaros-ai/velaros/core'
 
 import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { type useChatPageChromeState } from '@/features/browser/hooks/useChatPageChromeState'

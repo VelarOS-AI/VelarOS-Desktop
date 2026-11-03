@@ -1,7 +1,6 @@
 import { type ReactElement, type ReactNode, useCallback, useRef } from 'react'
 import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 
-import { isBlank, isEmpty } from '@velaros-ai/velaros/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
@@ -13,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
+import { isBlank, isEmpty } from '@velaros-ai/velaros/core'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { extractSearchTerms } from '@shared/searchText'

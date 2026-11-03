@@ -1,12 +1,12 @@
-import { Fragment, type ReactElement, useState } from 'react'
-import { ArrowClockwiseIcon, EyeIcon, EyeSlashIcon, TrashIcon } from '@phosphor-icons/react'
+import { type ReactElement, useState } from 'react'
+import { ArrowClockwiseIcon, EyeIcon, TrashIcon } from '@phosphor-icons/react'
 
-import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Spin } from '@velaros-ai/ui/primitives/display/Spin'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
+import { CollapsibleBlockFrame } from '@velaros-ai/ui/primitives/layout/CollapsibleBlockFrame'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'
 import {
   SettingsCard,
@@ -14,6 +14,7 @@ import {
   SettingsSection,
   SettingsStatus,
 } from '@velaros-ai/ui/product/layout/Settings'
+import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 import type { MemoryEntry, MemoryType } from '@velaros-ai/velaros/memory/contracts'
 
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -35,6 +36,7 @@ const MemoryTypeLabels: Record<MemoryType, MessageKey> = {
 /** 项目会话的作用域是 `project:<项目根>`，浏览器会话是 `site:<站点>`，系统会话共用 `system`。 */
 const ProjectScopePrefix = 'project:'
 const SiteScopePrefix = 'site:'
+const MemoryPageSize = 5
 
 interface MemoryRemoval {
   scope: string
@@ -49,7 +51,9 @@ interface MemoryRemoval {
 export function MemorySettingsSection(): ReactElement {
   const { t, locale } = useI18n()
   const memory = useMemorySettings()
-  const [openEntries, setOpenEntries] = useState<ReadonlySet<string>>(() => new Set())
+  const [openScopes, setOpenScopes] = useState<ReadonlySet<string>>(() => new Set())
+  const [pages, setPages] = useState<Record<string, number>>({})
+  const [detail, setDetail] = useState<Nullable<MemoryEntry>>(null)
   const [removal, setRemoval] = useState<Nullable<MemoryRemoval>>(null)
   const [removing, setRemoving] = useState(false)
 
@@ -74,8 +78,8 @@ export function MemorySettingsSection(): ReactElement {
     return scope === 'system' ? t('settings.memoryScopeSystem') : scope
   }
 
-  const toggleEntry = (key: string): void =>
-    setOpenEntries((current) => {
+  const toggleScope = (key: string): void =>
+    setOpenScopes((current) => {
       const next = new Set(current)
       if (!next.delete(key)) next.add(key)
       return next
@@ -125,21 +129,30 @@ export function MemorySettingsSection(): ReactElement {
           </SettingsCard>
         ) : (
           <div className={cx('scopes')}>
-            {memory.scopes.map((scope) => (
-              <SettingsCard key={scope.scope}>
-                <SettingsRow
+            {memory.scopes.map((scope) => {
+              const pageCount = Math.max(1, Math.ceil(scope.entries.length / MemoryPageSize))
+              const page = Math.min(pages[scope.scope] ?? 1, pageCount)
+              const entries = scope.entries.slice(
+                (page - 1) * MemoryPageSize,
+                page * MemoryPageSize
+              )
+              return (
+                <CollapsibleBlockFrame
+                  key={scope.scope}
+                  open={openScopes.has(scope.scope)}
+                  onOpenChange={() => toggleScope(scope.scope)}
                   title={scopeTitle(scope)}
-                  description={t('settings.memoryScopeMeta', {
+                  meta={t('settings.memoryScopeMeta', {
                     count: scope.count,
                     time: formatTime(scope.updatedAt),
                   })}
-                />
-                {scope.entries.map((entry) => {
-                  const key = `${scope.scope}\n${entry.id}`
-                  const open = openEntries.has(key)
-                  return (
-                    <Fragment key={entry.id}>
+                  expandLabel={t('settings.memoryExpandScope')}
+                  collapseLabel={t('settings.memoryCollapseScope')}
+                >
+                  <SettingsCard className={cx('scopeEntries')}>
+                    {entries.map((entry) => (
                       <SettingsRow
+                        key={entry.id}
                         title={entry.title}
                         description={entry.description}
                         action={<SettingsStatus>{t(MemoryTypeLabels[entry.type])}</SettingsStatus>}
@@ -148,12 +161,10 @@ export function MemorySettingsSection(): ReactElement {
                           <IconButton
                             size="icon-sm"
                             variant="ghost"
-                            label={t(
-                              open ? 'settings.memoryHideContent' : 'settings.memoryShowContent'
-                            )}
-                            onClick={() => toggleEntry(key)}
+                            label={t('settings.memoryShowContent')}
+                            onClick={() => setDetail(entry)}
                           >
-                            {open ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />}
+                            <EyeIcon size={16} />
                           </IconButton>
                           <IconButton
                             size="icon-sm"
@@ -165,15 +176,54 @@ export function MemorySettingsSection(): ReactElement {
                           </IconButton>
                         </div>
                       </SettingsRow>
-                      {open && <pre className={cx('entryContent')}>{entry.content}</pre>}
-                    </Fragment>
-                  )
-                })}
-              </SettingsCard>
-            ))}
+                    ))}
+                    {pageCount > 1 && (
+                      <div className={cx('pagination')}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={page === 1}
+                          onClick={() =>
+                            setPages((current) => ({ ...current, [scope.scope]: page - 1 }))
+                          }
+                        >
+                          {t('settings.memoryPreviousPage')}
+                        </Button>
+                        <span aria-live="polite">
+                          {t('settings.memoryPageMeta', { page, total: pageCount })}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={page === pageCount}
+                          onClick={() =>
+                            setPages((current) => ({ ...current, [scope.scope]: page + 1 }))
+                          }
+                        >
+                          {t('settings.memoryNextPage')}
+                        </Button>
+                      </div>
+                    )}
+                  </SettingsCard>
+                </CollapsibleBlockFrame>
+              )
+            })}
           </div>
         )}
       </SettingsSection>
+
+      <SettingsPanelDialog
+        open={isPresent(detail)}
+        onOpenChange={(open) => {
+          if (!open) setDetail(null)
+        }}
+        title={detail?.title ?? ''}
+        description={detail?.description ?? ''}
+        chroming="soft"
+        size="lg"
+      >
+        <pre className={cx('entryContent')}>{detail?.content}</pre>
+      </SettingsPanelDialog>
 
       <SettingsPanelDialog
         open={isPresent(removal)}

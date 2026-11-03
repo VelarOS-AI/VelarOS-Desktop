@@ -5,6 +5,7 @@ import type {
   SerializedMessage,
 } from '@velaros/ipc/protocol'
 
+import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'
 import {
   isBlank,
   isEmpty,
@@ -16,7 +17,6 @@ import {
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
-import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatComposerSubmission } from '@/hooks/chat/runtime/models/chatTypes'
 import { translateMessage } from '@/i18n/core/i18n.shared'

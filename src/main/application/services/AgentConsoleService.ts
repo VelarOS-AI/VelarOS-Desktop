@@ -1,6 +1,6 @@
-import type { OperationContext, OperationModuleDefinition } from '@velaros-ai/velaros/kernel'
 import { createCapabilityModule } from '@velaros-ai/velaros'
 import type { ShellBackgroundTaskRecord } from '@velaros-ai/velaros/execution/contracts'
+import type { OperationContext, OperationModuleDefinition } from '@velaros-ai/velaros/kernel'
 
 import { AgentConsoleCapability } from '../../domain/rules/AgentConsoleCapability'
 

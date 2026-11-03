@@ -20,9 +20,6 @@ import {
   PushPinSimpleSlashIcon,
 } from '@phosphor-icons/react'
 
-import { isEmpty, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
-import { AppError } from '@velaros-ai/velaros/core/error'
-import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 import { MarqueeText } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
@@ -36,6 +33,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
+import { isEmpty, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { WorkspaceSpaces } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'

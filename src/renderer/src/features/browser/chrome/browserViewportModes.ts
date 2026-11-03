@@ -1,5 +1,5 @@
-import { isPresent } from '@velaros-ai/velaros/core'
 import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
+import { isPresent } from '@velaros-ai/velaros/core'
 
 import {
   type BrowserViewportWithDeviceMode,

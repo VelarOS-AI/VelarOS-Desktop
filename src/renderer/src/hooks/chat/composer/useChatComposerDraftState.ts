@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
-import { isBlank, isEmpty, isFunction, isTrue } from '@velaros-ai/velaros/core'
 import type { ChatInputSelectionRange } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+import { isBlank, isEmpty, isFunction, isTrue } from '@velaros-ai/velaros/core'
 import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'

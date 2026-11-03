@@ -1,9 +1,9 @@
-import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import type {
   RuntimeNoteContent,
   RuntimeNoteRead,
   WorkspaceEntry,
 } from '@velaros-ai/velaros/contracts'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'

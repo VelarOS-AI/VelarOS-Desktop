@@ -535,8 +535,9 @@ function resolveRunTail(
   let tail: { segment: number } | { after: ChatMessage; position: number } = { segment: last }
   for (let position = last + 1; position < messages.length; position += 1) {
     const message = messages[position]
-    if (!message || !isRunGuidanceMessage(message)) break
-    if (message.guidanceStatus === 'applied') tail = { after: message, position }
+    if (!message || (!isRunGuidanceMessage(message) && !message.peerOrigin)) break
+    if (message.peerOrigin || message.guidanceStatus === 'applied')
+      tail = { after: message, position }
   }
   return tail
 }

@@ -3,9 +3,9 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
+import type { ComputerSpacePort } from '@velaros-ai/velaros/computer'
 import { toOptional } from '@velaros-ai/velaros/core'
 import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
-import type { ComputerSpacePort } from '@velaros-ai/velaros/computer'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
 import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'

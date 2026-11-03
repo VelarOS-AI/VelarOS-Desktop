@@ -3,9 +3,9 @@ import { StopIcon } from '@phosphor-icons/react'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 import { useInterval } from 'ahooks'
 
-import { isEmpty, optionalWhenLazy } from '@velaros-ai/velaros/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
+import { isEmpty, optionalWhenLazy } from '@velaros-ai/velaros/core'
 
 import { useI18n } from '@/i18n/core/I18nContext'
 

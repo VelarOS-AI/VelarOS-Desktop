@@ -5,8 +5,8 @@
  */
 import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 
-import { optionalWhen } from '@velaros-ai/velaros/core'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
+import { optionalWhen } from '@velaros-ai/velaros/core'
 
 import { resolveSkillSelection } from '@/features/skills/skillSelection.utils'
 import type { ChatRuntimeState } from '@/hooks/chat/runtime/models/chatTypes'

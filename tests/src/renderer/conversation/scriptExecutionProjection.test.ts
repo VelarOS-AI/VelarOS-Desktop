@@ -7,6 +7,7 @@ import {
   projectConversationWorkerThreadForUi,
   projectProductConversationMessageForUi,
   restoreConversationBlockForProduct,
+  restoreConversationWorkerThreadForProduct,
 } from '@/runtime/conversation/projectProductConversationForUi'
 import { projectScriptExecutionBlockForUi } from '@/runtime/conversation/scriptExecutionProjection'
 
@@ -122,6 +123,26 @@ void test('a worker thread keeps the script card it hangs under when it reaches 
     error: null,
     messages: [],
   })
+  const origin = {
+    relation: 'parent' as const,
+    sessionId: 'parent',
+    title: 'Parent',
+    folderId: 'folder',
+  }
+  projected.messages = [
+    {
+      id: 'parent-input',
+      role: 'user',
+      conversationKind: 'run-guidance',
+      guidanceStatus: 'applied',
+      peerOrigin: origin,
+      blocks: [{ type: 'text', text: 'Continue' }],
+      timestamp: 1500,
+    },
+  ]
+  const restored = restoreConversationWorkerThreadForProduct(projected)
+  assert.deepEqual(restored.messages[0].peerOrigin, origin)
+  assert.deepEqual(projectConversationWorkerThreadForUi(restored).messages[0].peerOrigin, origin)
   assert.equal(projected.anchorId, 'conversation:script:run-1:turn-1:0')
   assert.equal(projected.output, '根目录下有 3 个文件。')
 })

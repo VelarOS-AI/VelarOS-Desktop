@@ -1,13 +1,13 @@
 import { memo, type ReactElement, type RefObject } from 'react'
 import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 
-import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 import { type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 import { SettingsCard, SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import styles from '@/styles/components/business/model/ModelProviderConfigCard.module.css'
 

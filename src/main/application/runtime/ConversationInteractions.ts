@@ -9,6 +9,11 @@ import type {
 } from '@velaros/ipc/protocol'
 
 import {
+  type InteractionField,
+  type InteractionOption,
+  interactionQuestions,
+} from '@velaros-ai/velaros/act/agents'
+import {
   isArray,
   isFalse,
   isNonBlankString,
@@ -16,11 +21,6 @@ import {
   isString,
   isTrue,
 } from '@velaros-ai/velaros/core'
-import {
-  type InteractionField,
-  type InteractionOption,
-  interactionQuestions,
-} from '@velaros-ai/velaros/act/agents'
 
 import {
   ConversationInteractionLimits,

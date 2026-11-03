@@ -7,7 +7,6 @@ import { test, type TestContext } from 'node:test'
 import type { DesktopBrowserPageCaptureFreezeEvent } from '@velaros/ipc'
 import type { WebContents } from 'electron'
 
-import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ElectronBrowserRuntimeApi } from '@velaros-ai/velaros/browser'
 import type {
   BrowserNavigationHistoryRestore,
@@ -15,6 +14,7 @@ import type {
   BrowserTurnContextSnapshot,
   BrowserUserScriptLastRun,
 } from '@velaros-ai/velaros/browser/contracts'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { linkPreviewsToBackgroundPages } from '@main/application/services/BrowserBackgroundPreviews'
 import { BrowserPreviewService } from '@main/application/services/BrowserPreviewService'

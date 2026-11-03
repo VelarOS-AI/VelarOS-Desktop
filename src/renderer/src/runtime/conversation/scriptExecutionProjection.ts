@@ -1,7 +1,7 @@
 import type { ScriptExecutionBlock } from '@velaros/ipc/protocol'
 
-import { isBlank, isNonBlankString, toNullable, toOptional } from '@velaros-ai/velaros/core'
 import type { ScriptExecutionBlock as ConversationScriptExecutionBlock } from '@velaros-ai/ui/conversation/contracts'
+import { isBlank, isNonBlankString, toNullable, toOptional } from '@velaros-ai/velaros/core'
 
 /**
  * 脚本卡给界面的样子。卡片的描述只取脚本第一行的注释（模型在每段脚本开头写的那句「// 查系统版本」），

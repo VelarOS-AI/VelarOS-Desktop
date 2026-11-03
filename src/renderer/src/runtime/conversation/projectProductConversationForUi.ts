@@ -6,8 +6,6 @@ import type {
   UserActionCardAction,
 } from '@velaros/ipc/protocol'
 
-import { isArray, isBlank, isFalse, isString, toNullable } from '@velaros-ai/velaros/core'
-import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import type {
   ConversationMessageRunMarker,
   ConversationRuntimeView,
@@ -26,6 +24,8 @@ import type {
   UserActionCardActionIcon as ConversationUserActionCardActionIcon,
   UserActionCardIcon as ConversationUserActionCardIcon,
 } from '@velaros-ai/ui/conversation/contracts'
+import { isArray, isBlank, isFalse, isString, toNullable } from '@velaros-ai/velaros/core'
+import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import {
   type ConversationRunChanges,
@@ -455,6 +455,7 @@ export function restoreConversationMessageForProduct(
     serialized: message.serialized,
     serializedStoredExternally: message.serializedStoredInWorkspace,
     guidanceStatus: message.guidanceStatus,
+    peerOrigin: message.peerOrigin,
     timestamp: message.timestamp,
   }
 }

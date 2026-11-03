@@ -356,7 +356,10 @@ test('⑤ (e) a type-only import occupies the name in value space — aliased or
     const before =
       `${line}\n\n` +
       'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n'
-    const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/velaros/core' })
+    const rootDir = makeFixture(
+      { 'src/a.ts': before },
+      { helperModule: '@velaros-ai/velaros/core' }
+    )
     const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
     assert.equal(read(rootDir, 'src/a.ts'), before, `${label}: the file must be byte-identical`)
     assert.match(fixed.stdout + fixed.stderr, /declined 1 autofix/, label)

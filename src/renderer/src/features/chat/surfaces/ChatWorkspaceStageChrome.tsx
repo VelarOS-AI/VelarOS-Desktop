@@ -34,7 +34,6 @@ import { createPortal } from 'react-dom'
 import { RobotIcon } from '@phosphor-icons/react'
 import type { ProjectRootEntry } from '@velaros/ipc'
 
-import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import {
   findWorkerThreadReplacementForDispatchPlaceholder,
@@ -42,6 +41,7 @@ import {
   listWorkerThreadsFromTranscriptPlacement,
 } from '@velaros-ai/ui/conversation'
 import { usePointerResize } from '@velaros-ai/ui/hooks/usePointerResize'
+import { isEmpty, isFunction, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
 
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import {

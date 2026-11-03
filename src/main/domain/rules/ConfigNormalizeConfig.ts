@@ -1,8 +1,8 @@
 import type { DesktopBrowserConfig, SystemConfig } from '@velaros/ipc'
 
+import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
 import { isBlank, isBoolean, isPresent, toNullable } from '@velaros-ai/velaros/core'
 import { type AgentProviderRuntimeConfig, type ChatProviderId } from '@velaros-ai/velaros/model'
-import { BrowserSearchEngineIds } from '@velaros-ai/velaros/browser/contracts'
 
 import { DefaultBrowserConfig, DefaultSystemConfig } from '@shared/constants/config'
 

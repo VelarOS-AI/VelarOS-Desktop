@@ -7,6 +7,7 @@ import type {
   ChatDebugVerification,
 } from '@velaros/ipc'
 
+import type { ActTracePage, ActTraceQuery, ActTraceRecord, ActTurnTrace } from '@velaros-ai/velaros'
 import {
   isEmpty,
   isNotNull,
@@ -20,7 +21,6 @@ import {
   toNullable,
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-import type { ActTracePage, ActTraceQuery, ActTraceRecord, ActTurnTrace } from '@velaros-ai/velaros'
 
 /** 每页读取一个完整回合，按游标读完会话。 */
 const DebugTracePageQuery = { limit: 1, fullContent: true } as const

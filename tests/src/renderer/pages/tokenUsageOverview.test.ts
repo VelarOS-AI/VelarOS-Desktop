@@ -189,3 +189,36 @@ void test('reported request model survives a later same-turn model selection and
   assert.equal(first.costUsd, 2)
   assert.equal(second.costUsd, 4)
 })
+
+void test('known costs survive missing pricing and unknown usage in model and daily totals', () => {
+  const result = overview([
+    usage({ requestId: 'priced', provider: 'openai' }),
+    usage({ requestId: 'unpriced', provider: 'openai', model: 'unknown-model' }),
+    usage({ requestId: 'reported', provider: 'openai', costUsd: 0.5 }),
+    usage({
+      requestId: 'missing',
+      provider: 'openai',
+      coverage: 'unknown',
+      inputTokens: null,
+      outputTokens: null,
+      totalTokens: null,
+    }),
+  ])
+  assert.equal(result.costUsd, 2.5)
+  assert.equal(
+    result.models.reduce((sum, model) => sum + model.costUsd, 0),
+    2.5
+  )
+  assert.equal(
+    result.buckets.reduce((sum, bucket) => sum + bucket.costUsd, 0),
+    2.5
+  )
+  assert.equal(result.totalTokens, 3_000_000)
+  assert.equal(result.hasUnpricedUsage, true)
+})
+
+void test('missing costs contribute zero without inventing charges', () => {
+  assert.equal(overview([]).costUsd, 0)
+  assert.equal(overview([usage({ provider: 'openai', model: 'unknown-model' })]).costUsd, 0)
+  assert.equal(overview([usage({ provider: 'openai', costUsd: 0 })]).costUsd, 0)
+})

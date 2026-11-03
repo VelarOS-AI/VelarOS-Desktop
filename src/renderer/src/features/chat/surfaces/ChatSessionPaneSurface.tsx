@@ -23,7 +23,6 @@ import type {
   UserActionCardResult,
 } from '@velaros/ipc/protocol'
 
-import { optionalWhen } from '@velaros-ai/velaros/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import {
@@ -32,6 +31,7 @@ import {
   useChatScrollNavigatorHidden,
 } from '@velaros-ai/ui/conversation'
 import { type ChatComposerControl, ChatSurfaceComposer } from '@velaros-ai/ui/conversation/composer'
+import { optionalWhen } from '@velaros-ai/velaros/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { WorkspaceSessionControlProps } from '@/components/business/workspace/workspaceSessionControl.shared'

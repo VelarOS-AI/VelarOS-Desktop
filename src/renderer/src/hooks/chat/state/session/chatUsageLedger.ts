@@ -20,7 +20,7 @@ interface ChatUsageLedger {
 
 export type ChatUsageRecords = ChatUsageLedger | StreamUsageTelemetryPayload[]
 
-export function usageRequestIdentity(value: StreamUsageTelemetryPayload): string {
+function usageRequestIdentity(value: StreamUsageTelemetryPayload): string {
   return JSON.stringify(
     value.requestId
       ? ['request', value.requestId]

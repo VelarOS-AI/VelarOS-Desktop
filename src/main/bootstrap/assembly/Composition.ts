@@ -2,13 +2,13 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
+import { createComputerHelperLocator, createComputerRuntime } from '@velaros-ai/velaros/computer'
 import { Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import {
   createModelRequestClient,
   type ModelRuntimeCompositionApi,
 } from '@velaros-ai/velaros/model'
-import { createComputerHelperLocator, createComputerRuntime } from '@velaros-ai/velaros/computer'
 import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
 import { createLocalFileSearch } from '@velaros-ai/velaros/project'
 

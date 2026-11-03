@@ -174,3 +174,24 @@ void test('the change card goes on the last segment, and a segment whose blocks 
   assert.equal(session.messages[0]?.runChanges, undefined)
   assert.equal(session.messages[2]?.runChanges?.capturedAt, 5)
 })
+
+void test('peer notices preserve their chronological boundary while old tools update in place', () => {
+  let session = script(createSession(), 'before')
+  session = {
+    ...session,
+    messages: [
+      ...session.messages,
+      {
+        id: 'peer-message',
+        role: 'user',
+        conversationKind: 'system-notice',
+        peerOrigin: { sessionId: 'peer', title: 'Peer', folderId: 'folder' },
+        blocks: [{ type: 'text', text: 'peer reply' }],
+        timestamp: 2,
+      },
+    ],
+  }
+  session = text(session, 'turn-2', 'after peer')
+  session = script(session, 'before', { status: 'succeeded' })
+  assert.deepEqual(layout(session), ['before:succeeded', 'peer-message', 'text:after peer'])
+})

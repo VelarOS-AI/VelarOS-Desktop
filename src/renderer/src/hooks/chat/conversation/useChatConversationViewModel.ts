@@ -2,14 +2,14 @@ import { type RefObject, useEffect, useMemo } from 'react'
 import type { ProjectRootEntry } from '@velaros/ipc'
 import { type AppLocale, isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 
-import { isEmpty, last, optionalWhen } from '@velaros-ai/velaros/core'
-import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import {
   type ConversationView,
   readConversationLiveActivity,
   useConversationTranslatorRuntime,
   useScrollToBottom,
 } from '@velaros-ai/ui/conversation'
+import { isEmpty, last, optionalWhen } from '@velaros-ai/velaros/core'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import {

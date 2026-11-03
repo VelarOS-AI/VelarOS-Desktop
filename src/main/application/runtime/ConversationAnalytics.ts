@@ -1,6 +1,6 @@
 // 从当前 ScriptAct 的权威追踪提取数字；正文、参数、路径和错误文本不进入统计状态。
-import { isFiniteNumber } from '@velaros-ai/velaros/core'
 import type { ActExecutionSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
+import { isFiniteNumber } from '@velaros-ai/velaros/core'
 
 import { emptySnapshot } from '../../domain/rules/AnalyticsRules'
 import type {

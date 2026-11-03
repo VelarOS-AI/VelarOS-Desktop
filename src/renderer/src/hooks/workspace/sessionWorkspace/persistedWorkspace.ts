@@ -7,6 +7,10 @@
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 import { isProjectRootSource } from '@velaros/ipc'
 
+import type {
+  BrowserNavigationHistoryEntry,
+  BrowserNavigationHistoryRestore,
+} from '@velaros-ai/velaros/browser/contracts'
 import {
   isArray,
   isBlank,
@@ -20,10 +24,6 @@ import {
   toNullable,
 } from '@velaros-ai/velaros/core'
 import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
-import type {
-  BrowserNavigationHistoryEntry,
-  BrowserNavigationHistoryRestore,
-} from '@velaros-ai/velaros/browser/contracts'
 
 import { createLocalStorageJsonStore } from '@/utils/localStorageStore'
 import {

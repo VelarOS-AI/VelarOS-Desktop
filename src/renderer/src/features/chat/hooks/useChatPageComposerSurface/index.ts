@@ -9,11 +9,11 @@
 import type { UserActionCardResult } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
+import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
+import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
-import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
-import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import type { QueuedComposerDraft } from '@/hooks/chat/composer/useQueuedComposerDrafts'
 import { translateMessage } from '@/i18n/core/i18n.shared'
