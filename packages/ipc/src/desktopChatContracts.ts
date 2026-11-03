@@ -155,6 +155,7 @@ export interface ChatDebugExecution {
   durationMs: Nullable<number>
   source: string
   sourceTruncated: boolean
+  blobName?: string
   calls: ChatDebugCall[]
 }
 

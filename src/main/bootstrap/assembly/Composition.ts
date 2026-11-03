@@ -189,6 +189,7 @@ class MainComposition {
     // 聊天门面（ChatService 与会话检视）。
     const { chatService, assistanceService, sessionInspection, runtimeInspection, historyService } =
       assembleChat({
+        memory: memoryService,
         selectModel,
         conversationRuntime,
         modelResolver: this.modelRuntime.agentModelResolver,

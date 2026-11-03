@@ -394,6 +394,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             ? { registry: this.skills, lease: skills, session: skills, hostModules }
             : undefined,
         instructions: [descriptor.agentWorkspaceContract, options.instructions ?? ''].join('\n'),
+        executionDepth: options.executionDepth,
         // 每帧带上浏览器当前页面（外部浏览器进了站点才有），模型不用先查就知道页面翻到了哪里。
         environment,
         dataDir: options.dataDir,

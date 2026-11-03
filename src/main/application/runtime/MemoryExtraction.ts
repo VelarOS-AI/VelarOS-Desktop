@@ -1,5 +1,11 @@
-// 只做结构化提取的模型调用，没有工具或执行权限；凭据每次从当前配置解析。
-import type { AgentModelResolverApi, ModelRequestClientApi } from '@velaros-ai/model'
+// 完成任务使用平台多轮整理，旧文本待办保留兼容提取。
+import { AppError } from '@velaros-ai/core/error'
+import {
+  type AgentModelResolverApi,
+  createAiSdkModelDriver,
+  type ModelRequestClientApi,
+} from '@velaros-ai/model'
+import { createMemoryConsolidation, createRuntime } from '@velaros-ai/velaros'
 
 import {
   MemoryExtractionInstructions,
@@ -31,6 +37,49 @@ export function createMemoryExtractor(options: {
         sessionId: input.source.sessionId,
       },
     })
+    if (input.source.task) {
+      const task = input.source.task
+      const archive = await createRuntime({
+        dataDir: task.dataDir,
+        workspace: task.workspace,
+        project: false,
+        agents: false,
+        search: false,
+        memory: false,
+        context: { maintenance: false },
+      })
+      try {
+        const source = await archive.openSession(task.sessionId)
+        const result = await createMemoryConsolidation().run({
+          task,
+          source,
+          signal,
+          model: createAiSdkModelDriver({
+            id: runtime.model,
+            model,
+            limits: { contextTokens: 128000, inputTokens: 110000, outputTokens: 8192 },
+          }),
+          memory: {
+            list: async () => input.existing,
+            save: async () => {
+              throw new AppError('VALIDATION', 'Memory writes are committed by the capture queue')
+            },
+            remove: async () => {
+              throw new AppError('VALIDATION', 'Memory removal is not part of consolidation')
+            },
+          },
+        })
+        return {
+          summary: result.summary,
+          memories: result.memories.map((entry) => ({
+            ...entry,
+            evidence: { quote: `任务 ${task.taskId} 的归档材料` },
+          })),
+        }
+      } finally {
+        await archive.close()
+      }
+    }
     return options.requests.generateObject({
       endpoint: 'memory.extraction',
       system: MemoryExtractionInstructions,

@@ -201,6 +201,7 @@ class WindowManager extends IpcEndpoint {
           tagVelarWindow(window, 'main')
           this.mainWindow = window
           ownerContentsId = window.webContents.id
+          this.installMainWindowDiagnostics(window)
         },
         onClosed: (window) => {
           if (this.mainWindow === window) {
@@ -217,6 +218,31 @@ class WindowManager extends IpcEndpoint {
       },
       { useSystemSidebarMaterial: true }
     )
+  }
+
+  /** 只记录进程计量，不抓正文或堆快照，也不在卡顿时自动重载丢失现场。 */
+  private installMainWindowDiagnostics(window: BrowserWindow): void {
+    const sample = (event: string): void => {
+      this.windowLog.info('窗口进程资源采样', {
+        event,
+        mainMemoryBytes: process.memoryUsage(),
+        processes: app.getAppMetrics().map(({ pid, type, memory, cpu }) => ({
+          pid,
+          type,
+          memoryKB: memory,
+          cpuPercent: cpu.percentCPUUsage,
+        })),
+      })
+    }
+    window.on('unresponsive', () => sample('unresponsive'))
+    window.on('responsive', () => sample('responsive'))
+    window.webContents.on('render-process-gone', (_event, details) => {
+      this.windowLog.error('主窗口渲染进程已退出', {
+        reason: details.reason,
+        exitCode: details.exitCode,
+      })
+      sample('render-process-gone')
+    })
   }
 
   /** 创建带统一 Desktop 默认项的独立业务窗口。 */

@@ -52,3 +52,24 @@ test('组合器热更新保留最新偏好、草稿和会话隔离', async () =>
   assert.equal(third.get().a.input, '更新后的草稿')
   assert.deepEqual(load(undefined).get(), {})
 })
+
+test('新草稿默认隐藏思考过程且不降低思考深度', async () => {
+  const source = await readFile(
+    'src/renderer/src/hooks/chat/composer/useChatComposerDraftState.ts',
+    'utf8'
+  )
+  const start = source.indexOf('function createEmptyComposerDraftState(')
+  const end = source.indexOf('function normalizeComposerDraftSelection(', start)
+  assert.ok(start >= 0 && end > start)
+  const code = ts.transpile(source.slice(start, end), { target: ts.ScriptTarget.ES2022 })
+  const create = new Function('isTrue', `${code}; return createEmptyComposerDraftState`)(
+    (value) => value === true
+  )
+  assert.equal(create().showThinkingProcess, false)
+  assert.equal(create().thinkingDepth, 'medium')
+  const surface = await readFile(
+    'src/renderer/src/features/chat/surfaces/ChatSessionPaneSurface.tsx',
+    'utf8'
+  )
+  assert.ok(surface.includes('thinkingVisibility?.value ?? false'))
+})

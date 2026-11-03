@@ -102,6 +102,7 @@ interface ConversationStreamSink {
 
 /** Desktop 为当前 Platform 主聊天提供的依赖。 */
 interface ConversationRuntimeOptions {
+  memoryBusy?(sessionId: string, busy: boolean): void
   deleteMemorySession?(sessionId: string): Promise<void>
   analytics?: ProductAnalyticsMetricsApi
 
@@ -565,6 +566,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     if (isPresent(analyticsGeneration)) this.analytics.set(run, new ConversationAnalytics())
     const analyticsStartedAt = performance.now()
     this.active.set(request.sessionId, run)
+    this.options.memoryBusy?.(request.sessionId, true)
     run.completed = Promise.resolve()
       .then(() =>
         this.consume(window, request, input, run, () => {
@@ -579,17 +581,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       })
       .finally(async () => {
         const outcome = run.outcome ?? runOutcome(request, run, 'failed', null)
-        try {
-          await run.captureMemory?.({
-            id: outcome.messageId ?? randomUUID(),
-            role: 'assistant',
-            text: outcome.answer,
-            outcome: outcome.status,
-          })
-        } catch (error) {
-          Log.tag('ConversationRuntime').caught('自动记忆结局入队失败', error)
-        }
         this.active.delete(request.sessionId)
+        this.options.memoryBusy?.(request.sessionId, false)
         this.notifyNotesChanged(request.sessionId)
         this.notify(this.settledListeners, request.sessionId, '运行结束通知失败')
         const analytics = this.analytics.get(run)
@@ -734,13 +727,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         instructions: buildHostInstructions({
           locale: request.locale,
           executionModes: request.executionModes,
-          reasoningLevel: request.reasoningLevel,
           memoryEnabled: Boolean(memory),
         }),
-        agentInstructions: buildHostInstructions(
-          { locale: request.locale, reasoningLevel: request.reasoningLevel },
-          'worker'
-        ),
+        agentInstructions: buildHostInstructions({ locale: request.locale }, 'worker'),
+        executionDepth: request.reasoningLevel,
         dataDir,
         signal,
       })
@@ -839,6 +829,34 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       }
       try {
         const handle = run.handle
+        if (
+          !failure &&
+          !signal.aborted &&
+          run.presentation?.status === 'completed' &&
+          handle &&
+          lastTurn
+        ) {
+          try {
+            const task = await handle.session.completedTask()
+            if (task) {
+              await run.captureMemory?.({
+                id: `${task.taskId}:${task.through}`,
+                role: 'assistant',
+                text: '完成任务的归档材料',
+                outcome: 'completed',
+                task: {
+                  ...task,
+                  inputs: [...task.inputs],
+                  dataDir: this.storage.path(request.sessionId),
+                  workspace: request.workspaceRoot?.trim() || undefined,
+                  messageId: `conversation:${turns.get(lastTurn)}:${lastTurn}`,
+                },
+              })
+            }
+          } catch (error) {
+            Log.tag('ConversationRuntime').caught('自动记忆任务入队失败', error)
+          }
+        }
         run.handle = undefined
         await Promise.allSettled(this.handleOperations.get(run) ?? [])
         await handle?.close()

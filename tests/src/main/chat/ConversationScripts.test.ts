@@ -603,3 +603,20 @@ void test('superseded previews settle without cancelling dispatched asynchronous
   active.trace({ ...trace([execution(ExecutionA, 0, { status: 'queued' })]), nextTurnId: 'turn-2' })
   assert.equal(emitted.at(-1)?.status, 'queued')
 })
+
+void test('large streamed source retains only bounded preview across trace replay', () => {
+  const { emitted, board: target } = board()
+  const event = { type: 'program' as const, runId: 'run-1', index: 0, kind: 'execute' }
+  target.program('turn-1', { ...event, phase: 'start', text: '' })
+  for (let i = 0; i < 100; i++)
+    target.program('turn-1', { ...event, phase: 'delta', text: 'x'.repeat(100_000) })
+  target.program('turn-1', { ...event, phase: 'end', text: '' })
+  assert.equal(emitted.at(-1)?.source.length, 20_000)
+  assert.equal(emitted.at(-1)?.sourceTruncated, true)
+  // 核对展示账本没有暗中保留完整的千万字符副本。
+  const cards = Reflect.get(target, 'cards') as Map<string, { body: string }>
+  assert.equal([...cards.values()][0].body.length, 20_001)
+  target.trace(trace([execution(ExecutionA, 0)]))
+  assert.equal(emitted.at(-1)?.source, 'x'.repeat(20_000))
+  assert.equal(emitted.at(-1)?.sourceTruncated, true)
+})

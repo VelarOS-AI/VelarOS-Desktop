@@ -18,11 +18,9 @@ import type {
   ExecutionProvideInputRequest,
 } from '@velaros/ipc/protocol'
 import type { ChatStreamEventEnvelope, ChatStreamSnapshotRequest } from '@velaros/ipc/protocol'
-import { chatStreamProtocol } from '@velaros/ipc/protocol'
 import { type BrowserWindow } from 'electron'
 
 import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
-import type { SerializedError } from '@velaros-ai/core/error'
 import { AppError } from '@velaros-ai/core/error'
 
 import { goalArtifact } from '../../domain/rules/ConversationRules'
@@ -171,9 +169,6 @@ class ChatService {
     authorization?.assertCurrent()
     const result = await runtime.cancel()
 
-    if (result.aborted && window && !window.isDestroyed()) {
-      this.emitSourceSessionStreamAborted(window, payload.sessionId, '用户停止了运行。')
-    }
     if (window && isPresent(window.id)) {
       this.log.info('stream abort requested', {
         winId: window.id,
@@ -181,32 +176,6 @@ class ChatService {
       })
     }
     return result
-  }
-
-  private emitSourceSessionStreamAborted(
-    window: BrowserWindow,
-    sourceSessionId: string,
-    message: string
-  ): void {
-    const serializeError = (payload: { message: string; code?: string }): SerializedError => ({
-      code: payload.code ?? 'UNKNOWN',
-      message: payload.message,
-    })
-    const streamEvents = chatStreamProtocol.materializeRuntimeEvents(
-      { kind: 'aborted', message, code: 'EXECUTION_ABORTED' },
-      serializeError
-    )
-
-    for (const event of streamEvents) {
-      void this.options.streamRecovery
-        .recordEvent(sourceSessionId, event)
-        .then((envelope) => {
-          if (!window.isDestroyed()) this.options.sendStreamEvent(window, envelope)
-        })
-        .catch((error) =>
-          this.log.error('聊天中止事件未能持久化或推送', { error, sourceSessionId })
-        )
-    }
   }
 
   private recordHookEvent(

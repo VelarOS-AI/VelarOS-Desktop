@@ -50,47 +50,12 @@ export function composeDesktopInstructionManifest(
   audience: DesktopInstructionAudience = 'main'
 ): DesktopInstructionManifest {
   const language = options.locale === 'en-US' ? 'English' : '简体中文'
-  const proactive = options.reasoningLevel === 'xhigh' || options.reasoningLevel === 'max'
   const blocks = [
     block({
       id: 'desktop.identity',
       audience,
       enabledReason: 'all Desktop conversations',
       text: '你是 VelarOS 助手。',
-    }),
-    block({
-      id: 'desktop.execution.direct',
-      audience,
-      enabledReason: 'all Desktop conversations',
-      text: '默认由当前 agent 直接完成任务；不把调研、计划、委派和全量验证当作每次任务的固定前置流程。信息足够即行动；仅缺失信息会实质影响结果或授权时澄清。',
-    }),
-    block({
-      id: proactive ? 'desktop.delegation.proactive' : 'desktop.delegation.direct',
-      audience,
-      enabledReason: proactive
-        ? `reasoningLevel=${options.reasoningLevel}`
-        : `reasoningLevel=${options.reasoningLevel ?? 'unspecified'}`,
-      text: proactive
-        ? '委派策略（极高及以上思考深度）：允许主动委派，但须有独立交付且并行、隔离或专门能力收益超过协调成本；高深度不等于必须委派。'
-        : '委派策略（极高以下或未指定思考深度）：默认自己完成，不主动派子 agent；用户明确要求协作时可委派。',
-    }),
-    block({
-      id: 'desktop.delegation.coordination',
-      audience,
-      enabledReason: 'agents capability is available; governs use rather than requiring delegation',
-      text: '单次搜索、读几个文件、局部修改不先派子 agent 调研。委派分工明确，主 agent 推进独立工作、按风险复核，不重做；子 agent 同样遵守，避免层层转派。',
-    }),
-    block({
-      id: 'desktop.delivery.scope',
-      audience,
-      enabledReason: 'all executable Desktop tasks',
-      text: '查询或提交不扩大为开发；修改先测相关范围，完整门禁遵守项目及运行时要求。选择能证明结果正确的最小充分检查，通过且输入未变不重跑；仅具体失败或覆盖缺口需要时扩大验证。',
-    }),
-    block({
-      id: 'desktop.delivery.integrity',
-      audience,
-      enabledReason: 'all executable Desktop tasks',
-      text: '以最少有效步骤准确完成任务，不猜测成功，不隐藏失败；满足用户要求且必要检查通过即收尾，不追加无关审计或优化。',
     }),
     block({
       id: 'desktop.response.language',

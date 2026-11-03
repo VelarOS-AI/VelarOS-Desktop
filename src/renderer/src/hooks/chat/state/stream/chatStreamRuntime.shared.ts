@@ -1,3 +1,5 @@
+import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
+
 import { isFiniteNumber, isTrue, toNullable } from '@velaros-ai/core'
 import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
 
@@ -127,6 +129,8 @@ function findLastAssistantMessage(
 ): ChatSession['messages'][number] | undefined {
   for (let index = session.messages.length - 1; index >= 0; index -= 1) {
     const message = session.messages[index]
+    // 本轮尚未输出时不能退回上一轮的助手消息；引导消息不构成新轮边界。
+    if (message && isConversationTurnInputMessage(message)) return undefined
     if (message?.role === 'assistant') return message
   }
 

@@ -31,7 +31,7 @@ import type { AgentFeedbackApi } from './FeedbackTypes'
 /** 当前提交的回复语言、执行模式与实际接入的长期记忆能力。 */
 export type ConversationHostInstructionOptions = Pick<
   ChatSendRequest,
-  'locale' | 'executionModes' | 'reasoningLevel'
+  'locale' | 'executionModes'
 > & {
   memoryEnabled?: boolean
 }
@@ -79,6 +79,8 @@ export interface ConversationWorkspaceOptions extends ConversationControlOptions
   skills?: ChatSendRequest['skills']
   instructions?: string
   agentInstructions?: string
+  /** 原始用户选择交给 Platform 解释，不从供应商驱动推断执行策略。 */
+  executionDepth?: ChatSendRequest['reasoningLevel']
   /** 每帧随当地时间交给模型的宿主环境条目。 */
   environment?: () => Readonly<Record<string, string>>
   /** 这一轮的长期记忆作用域；不给就不接记忆。 */

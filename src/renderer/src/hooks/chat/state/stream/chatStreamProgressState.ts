@@ -172,6 +172,8 @@ export function applyAbortedState(
   session: ChatSession,
   payload: StreamAbortedPayload
 ): ChatStreamSessionUpdateResult {
+  // 完成回执已提交后，迟到的重复停止通知不能改写这一轮的结局。
+  if (session.runtime.status === 'completed') return { session, shouldStopStreaming: true }
   const summary = payload.message
   const turnMeta = getRunMarkerTurnMeta(session, 'aborted')
 

@@ -245,6 +245,7 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
     id,
     kind: payload.kind ?? 'execute',
     language: payload.language,
+    blobName: payload.blobName,
     startedAt: payload.startedAt,
     turnId,
     status,

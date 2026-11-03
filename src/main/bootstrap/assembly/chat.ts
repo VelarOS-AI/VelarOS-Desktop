@@ -1,5 +1,6 @@
 import { IpcChannel } from '@velaros/ipc'
 
+import { isArray, isRecord, isString } from '@velaros-ai/core'
 import type { AgentModelResolverApi } from '@velaros-ai/model'
 
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
@@ -11,6 +12,7 @@ import { AssistanceService } from '../../application/services/AssistanceService'
 import { ChatService } from '../../application/services/ChatService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import { HistoryService } from '../../application/services/HistoryService'
+import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import { RuntimeInspectionService } from '../../application/services/RuntimeInspectionService'
 import { SessionInspectionService } from '../../application/services/SessionInspectionService'
 import type { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
@@ -23,6 +25,7 @@ import { streamRecoveryStore } from './SharedResources'
 
 /** 聊天门面装配：会话检视、辅助任务、历史与 ChatService。 */
 export function assembleChat(deps: {
+  memory: MemoryServiceApi
   conversationRuntime: ConversationRuntimeApi
   modelResolver: AgentModelResolverApi
   configService: ConfigServiceApi
@@ -67,7 +70,21 @@ export function assembleChat(deps: {
     folders: deps.chatFolderRegistryStore,
     recovery: streamRecoveryStore,
     stopSession: (sessionId) => deps.conversationRuntime.deleteSession(sessionId),
-    observers: [sessionInspection],
+    observers: [
+      sessionInspection,
+      {
+        name: 'memory-task-settlement',
+        saved: (sessionId, snapshot) => {
+          const markers = snapshot.session.messageRunMarkers
+          const ids = (isArray(markers) ? markers : []).flatMap((marker) =>
+            isRecord(marker) && marker.status === 'completed' && isString(marker.messageId)
+              ? [marker.messageId]
+              : []
+          )
+          return deps.memory.capture.acknowledgeTask(sessionId, ids)
+        },
+      },
+    ],
   })
   return {
     sessionInspection,

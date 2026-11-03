@@ -167,3 +167,10 @@ void test('queued state reaches the shared UI and keeps process receipts pending
   assert.equal(projected.durationMs, null)
   assert.equal(projected.calls[0]?.status, 'pending')
 })
+
+void test('blob field names survive saved block projection', () => {
+  const block = script('blob', 'literal', { kind: 'blobs', blobName: 'patch', calls: [] })
+  const projected = projectScriptExecutionBlockForUi(JSON.parse(JSON.stringify(block)))
+  assert.equal(projected.title, 'patch')
+  assert.equal(projected.source, 'literal')
+})

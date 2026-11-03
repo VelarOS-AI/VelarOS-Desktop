@@ -271,19 +271,47 @@ test('a changed account lease cannot commit and another account cannot process i
   assert.equal(JSON.parse(await readFile(f.path, 'utf8')).jobs.length, 1)
 })
 
-test('invalid evidence and assistant-authored claims never become long-term facts', async () => {
-  const f = await fixture(async () => candidate('invented evidence'))
-  await enqueue(f)
+test('completed tasks require more than fifteen turns and frontend settlement', async () => {
+  let calls = 0
+  const f = await fixture(async () => {
+    calls++
+    return candidate('任务归纳而非逐字引用')
+  })
+  const capture = await f.service.bind('project:a', 'session-a')
+  const task = {
+    sessionId: 'session-a',
+    taskId: 'task-a',
+    after: 0,
+    through: 20,
+    completedTurns: 15,
+    inputs: [],
+    dataDir: '/archive',
+    messageId: 'answer',
+  }
+  await capture({ id: 'short', role: 'assistant', text: '短任务', outcome: 'completed', task })
   await f.service.processPending()
-  assert.deepEqual(await f.memories.scope('project:a').list(), [])
-  await f.service.capture('project:b', 'session-b', {
-    id: 'assistant-1',
+  assert.equal(calls, 0)
+  await capture({
+    id: 'long',
     role: 'assistant',
-    text: 'invented evidence',
-    outcome: 'failed',
+    text: '长任务',
+    outcome: 'completed',
+    task: { ...task, completedTurns: 16 },
   })
   await f.service.processPending()
-  assert.deepEqual(await f.memories.scope('project:b').list(), [])
+  assert.equal(calls, 0)
+  await f.service.acknowledgeTask('session-a', ['other'])
+  await f.service.processPending()
+  assert.equal(calls, 0)
+  await f.service.acknowledgeTask('session-a', ['answer'])
+  f.state.now += 3000
+  await f.service.processPending()
+  assert.equal(calls, 1)
+  assert.equal((await f.memories.scope('project:a').list()).length, 1)
+  await f.service.acknowledgeTask('session-a', ['answer'])
+  f.state.now += 3000
+  await f.service.processPending()
+  assert.equal(calls, 1)
 })
 
 test('a bound run cannot enqueue late answers under another account or a new login generation', async () => {
@@ -293,6 +321,16 @@ test('a bound run cannot enqueue late answers under another account or a new log
     id: 'answer',
     role: 'assistant' as const,
     text: '旧账号的回答',
+    task: {
+      sessionId: 'session-a',
+      taskId: 'task-a',
+      after: 0,
+      through: 20,
+      completedTurns: 16,
+      inputs: [],
+      dataDir: '/archive',
+      messageId: 'answer',
+    },
     outcome: 'completed',
   }
   f.state.account = 'account-b'
@@ -304,6 +342,8 @@ test('a bound run cannot enqueue late answers under another account or a new log
   await assert.rejects(capture(answer), /Session changed/)
   const next = await f.service.bind('project:a', 'session-a')
   await next({ ...answer, id: 'new-answer', text: '当前登录的回答' })
+  await f.service.acknowledgeTask('session-a', ['answer'])
+  f.state.now += 3000
   await f.service.processPending()
   assert.equal(
     (await f.service.scope('project:a', 'session-a').list())[0]?.content,
@@ -473,7 +513,24 @@ test('an old run cannot enqueue its answer after deletion and repopulate the ses
   await f.service.processPending()
   assert.deepEqual(await f.service.scope('project:a', 'session-a').list(), [])
   const next = await f.service.bind('project:a', 'session-a')
-  await next({ id: 'new-answer', role: 'assistant', text: '新的交接', outcome: 'completed' })
+  await next({
+    id: 'new-answer',
+    role: 'assistant',
+    text: '新的交接',
+    outcome: 'completed',
+    task: {
+      sessionId: 'session-a',
+      taskId: 'new-task',
+      after: 0,
+      through: 20,
+      completedTurns: 16,
+      inputs: [],
+      dataDir: '/archive',
+      messageId: 'new-answer',
+    },
+  })
+  await f.service.acknowledgeTask('session-a', ['new-answer'])
+  f.state.now += 3000
   await f.service.processPending()
   assert.equal((await f.service.scope('project:a', 'session-a').list())[0]!.content, '新的交接')
 })

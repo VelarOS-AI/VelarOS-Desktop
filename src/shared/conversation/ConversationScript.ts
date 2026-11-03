@@ -26,6 +26,7 @@ export interface ConversationScriptProjection {
   /** 脚本源码（有界）；编写中可能为空。 */
   source: string
   sourceTruncated: boolean
+  blobName?: string
   /** 已落定的标准进程结果，恢复会话后仍可查看。 */
   processOutput?: string
   processOutputTruncated?: boolean

@@ -1,7 +1,7 @@
 // 宿主持久化每份增量，后台串行提取；模型失败重试，删除与提交共享同一事务边界。
 import { isNotUndefined, Log, toNullable } from '@velaros-ai/core'
 import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
 import type {
   MemoryEntry,
   MemoryIdInput,
@@ -14,6 +14,7 @@ import {
   type MemoryCaptureJob,
   type MemoryCaptureSource,
   type MemoryExtraction,
+  MemoryTaskMinimumTurns,
   redactMemorySecrets,
   validateMemoryExtraction,
 } from '../../domain/rules/MemoryCaptureRules'
@@ -36,8 +37,7 @@ export interface MemoryCaptureOptions {
 }
 const RetryBaseMs = 30_000
 const RetryMaxMs = 30 * 60_000
-const PollIntervalMs = 15_000
-const ExtractionTimeoutMs = 60_000
+const ExtractionTimeoutMs = 90_000
 const ExistingMemoryLimit = 32
 
 export class MemoryCaptureService {
@@ -48,6 +48,16 @@ export class MemoryCaptureService {
   private controller: Nullable<AbortController> = null
   private closed = false
   private started = false
+  private wakeTimer?: TimerLease
+  private readonly busySessions = new Set<string>()
+
+  public setBusy(sessionId: string, busy: boolean): void {
+    if (busy) this.busySessions.add(sessionId)
+    else {
+      this.busySessions.delete(sessionId)
+      if (this.started && !this.closed) this.wake()
+    }
+  }
 
   public constructor(private readonly options: MemoryCaptureOptions) {
     this.now = options.now ?? Date.now
@@ -56,7 +66,6 @@ export class MemoryCaptureService {
   public start(): void {
     if (this.started || this.closed) return
     this.started = true
-    this.timers.every(PollIntervalMs, () => this.wake(), { unref: true })
     this.wake()
   }
 
@@ -72,6 +81,12 @@ export class MemoryCaptureService {
       // 固定运行开始时的账号及登录代次，旧回合收尾不能以新登录身份重新入队。
       if (this.options.account() !== account) return
       assertAccess()
+      if (
+        !source.task ||
+        source.outcome !== 'completed' ||
+        source.task.completedTurns <= MemoryTaskMinimumTurns
+      )
+        return
       await this.capture(scope, sessionId, source, barrier)
     }
   }
@@ -103,6 +118,8 @@ export class MemoryCaptureService {
         state.sequence += 1
         state.jobs.push({
           id,
+          task: source.task,
+          acknowledged: source.task ? false : undefined,
           sequence: state.sequence,
           account,
           scope,
@@ -122,15 +139,31 @@ export class MemoryCaptureService {
     if (this.started) this.wake()
   }
 
+  /** 由已落盘的前端终态确认触发，不以事件已发送代替前端处理。 */
+  public async acknowledgeTask(sessionId: string, messageIds: readonly string[]): Promise<void> {
+    await this.options.store.transact((state) => {
+      for (const job of state.jobs) {
+        if (job.sessionId === sessionId && job.task && messageIds.includes(job.task.messageId)) {
+          if (!job.acknowledged) job.retryAt = this.now() + 3000
+          job.acknowledged = true
+        }
+      }
+    })
+    if (this.started && !this.closed) this.wake()
+  }
+
   /** 一次可等待的后台扫描；没有网络、退出或失败时保留待办。 */
   public processPending(): Promise<void> {
     if (this.running) return this.running
-    if (this.closed || !this.options.enabled() || !this.options.account()) return Promise.resolve()
+    if (this.closed || this.busySessions.size || !this.options.enabled() || !this.options.account())
+      return Promise.resolve()
     const controller = new AbortController()
     this.controller = controller
     const pending = this.process(controller.signal).finally(() => {
       this.running = null
       this.controller = null
+      if (this.started && !this.closed)
+        void this.schedulePending().catch((error) => this.log.caught('自动记忆调度失败', error))
     })
     this.running = pending
     return pending
@@ -221,6 +254,32 @@ export class MemoryCaptureService {
     }
   }
 
+  private async schedulePending(): Promise<void> {
+    this.wakeTimer?.cancel()
+    this.wakeTimer = undefined
+    if (this.closed || this.busySessions.size || !this.options.enabled()) return
+    const account = this.options.account()
+    const due = await this.options.store.transact((state) =>
+      state.jobs
+        .filter(
+          (job) =>
+            job.account === account &&
+            (!job.task || job.acknowledged) &&
+            !state.jobs.some(
+              (earlier) =>
+                earlier.account === account &&
+                earlier.sessionId === job.sessionId &&
+                earlier.sequence < job.sequence
+            )
+        )
+        .reduce((time, job) => Math.min(time, job.retryAt), Infinity)
+    )
+    if (Number.isFinite(due) && !this.closed)
+      this.wakeTimer = this.timers.after(Math.max(0, due - this.now()), () => this.wake(), {
+        unref: true,
+      })
+  }
+
   private wake(): void {
     void this.processPending().catch((error: unknown) =>
       this.log.caught('自动记忆扫描失败，稍后重试', error)
@@ -234,6 +293,7 @@ export class MemoryCaptureService {
       state.jobs.filter(
         (job) =>
           job.account === account &&
+          (!job.task || Boolean(job.acknowledged)) &&
           job.retryAt <= this.now() &&
           !state.jobs.some(
             (earlier) =>
@@ -245,7 +305,7 @@ export class MemoryCaptureService {
       )
     )
     for (const job of jobs) {
-      if (signal.aborted || !this.options.enabled()) return
+      if (signal.aborted || this.busySessions.size || !this.options.enabled()) return
       try {
         assertAccess()
         const prepared = await this.options.store.transact((state) => {
@@ -305,6 +365,14 @@ export class MemoryCaptureService {
           const current = state.jobs.find((item) => item.id === job.id)
           if (!current) return
           current.attempts += 1
+          if (
+            current.task &&
+            (current.attempts >= 2 || ['LIMIT', 'TIMEOUT'].includes(AppError.from(error).code))
+          ) {
+            state.jobs = state.jobs.filter((item) => item.id !== current.id)
+            state.receipts.push(current.id)
+            return
+          }
           current.retryAt =
             this.now() + Math.min(RetryMaxMs, RetryBaseMs * 2 ** Math.min(current.attempts - 1, 10))
           if (AppError.from(error).code === 'CONFLICT') {
@@ -341,7 +409,7 @@ export class MemoryCaptureService {
         for (const candidate of plan.memories) {
           if (state.tombstones[job.scope]?.includes(candidate.id)) continue
           const { evidence, ...entry } = candidate
-          const content = `${entry.content}\n\n来源：${job.sessionId}/${job.sourceId}（${job.timestamp}）\n原文：${evidence.quote}\n记忆提交：${job.id}`
+          const content = `${entry.content}\n\n来源：${job.sessionId}/${job.sourceId}（${job.timestamp}）\n${job.task ? '材料说明' : '原文'}：${evidence.quote}\n记忆提交：${job.id}`
           const previous = entries.find((item) => item.id === entry.id)
           if (previous?.content === content) continue
           signal.throwIfAborted()

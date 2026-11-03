@@ -89,7 +89,8 @@ const expectedRunner = 'node scripts/typecheck/runTypecheckPartitions.mjs'
 assert.equal(getFullRootScriptCommand('typecheck'), expectedRunner)
 assert.equal(getFullRootScriptCommand('typecheck:node'), `${expectedRunner} --group node`)
 assert.equal(getFullRootScriptCommand('typecheck:web'), `${expectedRunner} --group web`)
-assert.match(getFullRootScriptCommand('check:release'), /run\.mjs typecheck(?:\s|$)/u)
+// 发布只做快照预检；全量类型检查由下方独立 check 入口保证。
+assert.doesNotMatch(getFullRootScriptCommand('check:release'), /run\.mjs typecheck(?:\s|$)/u)
 
 const packageScripts = readJson('package.json').scripts ?? {}
 assert.match(packageScripts.check ?? '', /run\.mjs typecheck$/u, '常规 check 必须检查全部分区')

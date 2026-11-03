@@ -157,7 +157,7 @@ export function ChatSessionPaneSurface({
     },
   }
   const composer = <ChatSurfaceComposer control={composerControlWithChrome} variant={variant} />
-  const showThinkingProcess = composerControl.input.thinkingVisibility?.value ?? true
+  const showThinkingProcess = !!composerControl.input.thinkingVisibility?.value
 
   return (
     <DesktopConversationComposerPortProvider>

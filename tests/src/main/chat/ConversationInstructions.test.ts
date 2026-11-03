@@ -11,22 +11,17 @@ import {
   validateMemoryExtraction,
 } from '@main/domain/rules/MemoryCaptureRules'
 
-void test('direct execution and conditional delegation apply to both locales', () => {
+void test('Desktop 只保留产品规则，不重复注入 Platform 默认执行策略', () => {
   for (const locale of ['zh-CN', 'en-US'] as const) {
-    const instructions = buildHostInstructions({ locale })
-    assert.match(instructions, /默认由当前 agent 直接完成任务/)
-    assert.match(instructions, /不把调研、计划、委派和全量验证当作每次任务的固定前置流程/)
-    assert.match(instructions, /单次搜索、读几个文件、局部修改不先派子 agent 调研/)
-    assert.match(instructions, /用户明确要求协作时可委派/)
-    assert.match(instructions, /子 agent 同样遵守，避免层层转派/)
-    assert.match(instructions, /完整门禁遵守项目及运行时要求/)
-    assert.match(instructions, /准确完成任务/)
-    assert.match(instructions, /不猜测成功，不隐藏失败/)
-    assert.doesNotMatch(instructions, /当前启用计划模式|memory.recall/)
+    const manifest = buildHostInstructionManifest({ locale })
+    assert.match(manifest.text, /你是 VelarOS 助手/)
+    assert.doesNotMatch(manifest.text, /执行策略|委派策略|默认由当前 agent|全量验证/)
+    assert(manifest.blocks.every((item) => !item.id.startsWith('desktop.delegation.')))
+    assert.doesNotMatch(manifest.text, /当前启用计划模式|memory.recall/)
   }
 })
 
-void test('efficiency policy preserves explicit modes, memory and reply language', () => {
+void test('Platform 策略迁移不改变显式模式、记忆和回复语言', () => {
   const instructions = buildHostInstructions({
     locale: 'en-US',
     executionModes: ['goal', 'plan'],
@@ -36,23 +31,6 @@ void test('efficiency policy preserves explicit modes, memory and reply language
   assert.match(instructions, /当前启用目标模式/)
   assert.match(instructions, /当前启用计划模式：先列出可验证的步骤/)
   assert.match(instructions, /memory.recall/)
-  assert.match(instructions, /默认由当前 agent 直接完成任务/)
-})
-
-void test('only explicitly xhigh or max reasoning permits proactive delegation', () => {
-  for (const reasoningLevel of ['low', 'medium', 'high', undefined] as const) {
-    const instructions = buildHostInstructions({ reasoningLevel })
-    assert.match(instructions, /默认自己完成，不主动派子 agent/)
-    assert.match(instructions, /用户明确要求协作时可委派/)
-    assert.doesNotMatch(instructions, /允许主动委派/)
-  }
-  for (const reasoningLevel of ['xhigh', 'max'] as const) {
-    const instructions = buildHostInstructions({ reasoningLevel })
-    assert.match(instructions, /允许主动委派/)
-    assert.match(instructions, /高深度不等于必须委派/)
-    assert.match(instructions, /单次搜索、读几个文件、局部修改不先派子 agent 调研/)
-    assert.doesNotMatch(instructions, /默认自己完成，不主动派子 agent/)
-  }
 })
 
 void test('memory recall is driven by missing information rather than trigger words', () => {
@@ -162,8 +140,8 @@ void test('model text contains only enabled rule bodies, not audit metadata', ()
         .join('\n')
     )
     assert.doesNotMatch(manifest.text, /<!--|enabledReason=|revision=|source=|### desktop\./)
-    assert.match(manifest.text, /最小充分检查/)
-    assert.match(manifest.text, /必要检查通过即收尾/)
+    assert.doesNotMatch(manifest.text, /最小充分检查|必要检查通过即收尾/)
+    assert.match(manifest.text, /执行代码首行/)
   }
 })
 

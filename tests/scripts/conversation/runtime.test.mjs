@@ -855,7 +855,10 @@ test(
       assert.match(frame.instructions, /不猜测成功，不隐藏失败/)
       assert.match(frame.instructions, /完整门禁遵守项目及运行时要求/)
       assert.match(frame.instructions, /允许主动委派/)
+      assert.match(frame.instructions, /执行策略（xhigh）/)
+      assert.equal(frame.instructions.split('执行策略（').length - 1, 1)
     }
+    assert.match(f.frames[1].instructions, /子任务只在本次分配范围内理解全貌/)
     assert.match(f.frames[1].instructions, /面向用户的回复使用简体中文/)
     assert.match(f.frames[1].instructions, /当前是项目工作区/)
     const [worker] = JSON.parse(await readFile(join(f.workspace, 'worker-profiles.json'), 'utf8'))
@@ -2057,19 +2060,18 @@ test('Desktop captures durable memory without a main-model save and recalls it i
       assertAccess: () => () => {},
       extract: async ({ source }) => ({
         summary: '用户希望结论先行。',
-        memories:
-          source.role === 'user'
-            ? [
-                {
-                  id: 'reply-style',
-                  type: 'feedback',
-                  title: 'AUTO-MEMORY-UNIQUE',
-                  description: '答复先给结论',
-                  content: '用户要求先给结论。',
-                  evidence: { quote: source.text },
-                },
-              ]
-            : [],
+        memories: source.task
+          ? [
+              {
+                id: 'reply-style',
+                type: 'feedback',
+                title: 'AUTO-MEMORY-UNIQUE',
+                description: '答复先给结论',
+                content: '用户要求先给结论。',
+                evidence: { quote: source.text },
+              },
+            ]
+          : [],
       }),
     },
   })
@@ -2077,19 +2079,17 @@ test('Desktop captures durable memory without a main-model save and recalls it i
   const f = await fixture(
     t,
     async function* (input, _signal, call) {
-      if (call === 1) {
-        const state = JSON.parse(await readFile(join(root, '.capture', 'state.json'), 'utf8'))
-        assert.equal(state.jobs[0].text, '以后答复先给结论。')
-      }
       yield {
         type: 'text',
         text:
-          call === 2
-            ? execute(
-                input,
-                "import {memory} from 'velaros:system';import {output} from 'velaros';output(await memory.recall({id:'reply-style'}));"
-              )
-            : done(input),
+          call <= 15
+            ? execute(input, `export default ${call};`)
+            : call === 17
+              ? execute(
+                  input,
+                  "import {memory} from 'velaros:system';import {output} from 'velaros';output(await memory.recall({id:'reply-style'}));"
+                )
+              : done(input),
       }
       yield { type: 'finish', reason: 'stop' }
     },
@@ -2104,6 +2104,12 @@ test('Desktop captures durable memory without a main-model save and recalls it i
     .submit({}, { ...request(f.workspace, '以后答复先给结论。'), space: 'project' })
   await first.accepted
   await first.completed
+  await memory.capture.processPending()
+  assert.equal((await memory.listEntries(`project:${f.workspace}`)).length, 0)
+  const pending = JSON.parse(await readFile(join(root, '.capture', 'state.json'), 'utf8'))
+  assert.equal(pending.jobs[0].task.completedTurns, 16)
+  await memory.capture.acknowledgeTask('session', [pending.jobs[0].task.messageId])
+  await new Promise((resolve) => setTimeout(resolve, 3100))
   await memory.capture.processPending()
   assert.equal((await memory.listEntries(`project:${f.workspace}`))[0]?.title, 'AUTO-MEMORY-UNIQUE')
   const second = f.runtime.resolve('next-session').submit(

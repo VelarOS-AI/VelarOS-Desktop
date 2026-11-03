@@ -15,9 +15,10 @@ import { Log } from '@velaros-ai/core'
 
 import { restoreDesktopConversationMessages } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
-import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { MESSAGE_LOAD_CHUNK } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { rendererIpc } from '@/ipc'
+
+import { applyOlderMessagesToSession } from './chatMessagePaging.pure'
 
 interface UseChatMessagePagingOptions {
   sessionId: string
@@ -45,28 +46,6 @@ function shouldStartMessagePagingRequest(
   sessionId: string
 ): boolean {
   return !inFlightScopeIds.has(createMessagePagingScopeKey(sessionId))
-}
-
-function applyOlderMessagesToSession(
-  session: ChatSession,
-  input: {
-    olderMessages: ChatSession['messages']
-    loadedFromIndex: number
-    hasMore: boolean
-  }
-): ChatSession {
-  const nextMessages = [...input.olderMessages, ...session.messages]
-  return {
-    ...session,
-    messages: nextMessages,
-    messagePaging:
-      input.loadedFromIndex === 0 && !input.hasMore
-        ? null
-        : {
-            loadedFromIndex: input.loadedFromIndex,
-            totalCount: session.messagePaging?.totalCount ?? nextMessages.length,
-          },
-  }
 }
 
 export function useChatMessagePaging({
@@ -123,12 +102,16 @@ export function useChatMessagePaging({
       startTransition(() => {
         updateChatSession(sessionId, (prev) =>
           applyOlderMessagesToSession(prev, {
+            branchId: session.activeBranchId,
+            beforeIndex: loadedFromIndex,
             olderMessages,
             loadedFromIndex: newFrom,
             hasMore,
           })
         )
       })
+    } catch (error) {
+      Log.tag('chat-paging').error('loadOlderMessages rejected', { error, sessionId })
     } finally {
       // 仅当本次加载仍是该 session 的最新代时才清理；过期代留给新代自行收尾。
       if (sessionGenerationRef.current === generation) {

@@ -68,6 +68,7 @@ export function assembleConversation(deps: {
     modelResolver: deps.modelResolver,
   })
   return createConversationRuntime({
+    memoryBusy: (sessionId, busy) => deps.memory.capture.setBusy(sessionId, busy),
     deleteMemorySession: (sessionId) => deps.memory.capture.deleteSession(sessionId),
     analytics: productAnalyticsMetrics,
     skills: deps.skills,

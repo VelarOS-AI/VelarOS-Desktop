@@ -282,3 +282,30 @@ void test('an unconfirmed stop request still prevents its prepared draft from st
   const retryable = { ...stopped, runtime: { ...stopped.runtime, status: 'running' as const } }
   assert.equal(isCurrentPreparedSubmission(retryable, 'prepared'), false)
 })
+
+void test('late abort after completion preserves the result through disk restart', () => {
+  const done = applyStreamStateToSession(running(), { kind: 'done' }).session
+  const late = applyStreamStateToSession(done, {
+    kind: 'aborted',
+    message: '用户停止了运行。',
+  }).session
+  assert.deepEqual(late.messageRunMarkers, done.messageRunMarkers)
+  assert.equal(late.runtime.status, 'completed')
+  const reopened = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(late)))
+  assert.equal(reopened.runtime.status, 'completed')
+  assert.equal(reopened.messageRunMarkers.at(-1)?.status, 'completed')
+})
+
+void test('stopping before the next assistant output never rewrites the previous run marker', () => {
+  const done = applyStreamStateToSession(running(), { kind: 'done' }).session
+  const next = applyOptimisticUserMessageToSession(done, {
+    ...message('next-request'),
+    conversationKind: 'turn-input',
+  })
+  for (const aborted of [false, true]) {
+    const stopped = settleChatStop(beginChatStop(next), { aborted }, 'stopped')
+    assert.deepEqual(stopped.messageRunMarkers, done.messageRunMarkers)
+    const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(stopped)))
+    assert.deepEqual(restored.messageRunMarkers, JSON.parse(JSON.stringify(done.messageRunMarkers)))
+  }
+})

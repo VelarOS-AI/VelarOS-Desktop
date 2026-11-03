@@ -1,4 +1,4 @@
-import { isEmpty, isNull, toNullable } from '@velaros-ai/core'
+import { isEmpty, isNull, isString, toNullable } from '@velaros-ai/core'
 import type {
   ActExecutionFailure,
   ActExecutionSummary,
@@ -18,7 +18,7 @@ type ProgramEvent = Extract<ConversationSessionEvent, { type: 'program' }>
 
 interface ScriptCard {
   projection: ConversationScriptProjection
-  /** program 事件逐字累积的源码。 */
+  /** program 事件的有界源码预览；多留一个字符用于判断截断。 */
   body: string
   /** 上次发出的内容指纹，内容不变不重复发。 */
   delivered: string
@@ -85,13 +85,17 @@ export class ConversationScriptBoard {
           'writing'
         )
       if (event.kind === 'shell') this.cards.get(id)!.projection.language = 'shell'
+      if (event.kind === 'blobs' && 'blobName' in event && isString(event.blobName))
+        this.cards.get(id)!.projection.blobName = event.blobName
       this.publish(id)
       return
     }
     const card = this.cards.get(id)
     if (!card) return
     if (event.phase === 'delta') {
-      card.body += event.text
+      // 完整原文由运行时追踪持有，展示账本不再保留无限增长的副本。
+      const remaining = ConversationScriptSourceMaxChars + 1 - card.body.length
+      if (remaining > 0) card.body += event.text.slice(0, remaining)
       return
     }
     this.update(id, {

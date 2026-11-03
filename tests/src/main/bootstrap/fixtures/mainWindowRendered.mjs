@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { resolve } from 'node:path'
 
 import { mock } from 'bun:test'
 
 const repository = resolve(import.meta.dirname, '../../../../..')
 mock.module('electron', () => ({
-  app: { isPackaged: false },
+  app: { isPackaged: false, getAppMetrics: () => [{ pid: 42, type: 'Tab', memory: { workingSetSize: 123 }, cpu: { percentCPUUsage: 1 } }] },
   BrowserWindow: { getAllWindows: () => [] },
   nativeImage: {},
   dialog: {},
@@ -53,5 +54,28 @@ assert.equal(await manager.confirmMainWindowRendered(2_000), false)
 webContents.executeJavaScript = async () => true
 destroyed = true
 assert.equal(await manager.confirmMainWindowRendered(2_000), false)
+
+// 卡死与退出只记录数字诊断，不查询已卡住的页面，也不重载任务。
+const diagnosticWindow = new EventEmitter()
+diagnosticWindow.webContents = new EventEmitter()
+const records = []
+manager.windowLog = {
+  info: (message, data) => records.push({ message, data }),
+  error: (message, data) => records.push({ message, data }),
+}
+manager.installMainWindowDiagnostics(diagnosticWindow)
+try {
+  diagnosticWindow.emit('unresponsive')
+  diagnosticWindow.emit('responsive')
+  diagnosticWindow.webContents.emit('render-process-gone', {}, { reason: 'oom', exitCode: -1 })
+  assert.deepEqual(records.filter((r) => r.data.event).map((r) => r.data.event), [
+    'unresponsive', 'responsive', 'render-process-gone',
+  ])
+  assert.equal(records[0].data.processes[0].memoryKB.workingSetSize, 123)
+  assert.equal(records[2].data.reason, 'oom')
+  assert.equal(records[2].data.exitCode, -1)
+} finally {
+  diagnosticWindow.emit('closed')
+}
 
 process.stdout.write('main window render probe passed\n')

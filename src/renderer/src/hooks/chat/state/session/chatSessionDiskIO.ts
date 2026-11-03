@@ -22,6 +22,14 @@ import {
   serializeSessionForDiskSnapshot,
   sortSessions,
 } from './chatSessionPersistence'
+import { ChatSessionSaveQueue } from './ChatSessionSaveQueue'
+
+const sessionSaveQueue = new ChatSessionSaveQueue(writeLatestSessionToDisk, (error, sessionId) => {
+  Log.tag('chat-persistence').error('会话快照写入失败，恢复日志尚未确认回收', {
+    error,
+    sessionId,
+  })
+})
 
 interface RestoredChatDiskState {
   sessions: ChatSession[]
@@ -39,31 +47,25 @@ function markChatStartup(name: string): void {
 }
 
 export function saveSessionToDisk(session: ChatSession): void {
-  // 事件应用可能同步触发多次 store 订阅；等当前投影步骤提交游标后再取同一份会话。
-  void Promise.resolve()
-    .then(async () => {
-      await waitForComposerFiles()
-      const latest = getChatState().sessions.find((entry) => entry.id === session.id)
-      if (!latest) return
-      const snapshot = serializeSessionForDiskSnapshot(latest)
-      snapshot.session.composer = {
-        draft: snapshotComposerDraft(latest.id),
-        queue: queuedComposerDraftStore.serialize(latest.id),
-      }
-      snapshot.session.streamRecoveryPendingState = captureChatStreamRecoveryPendingState(latest.id)
-      Result.unwrap(
-        await rendererIpc.chat.saveSessionState({
-          sessionId: latest.id,
-          snapshot,
-        })
-      )
+  sessionSaveQueue.request(session.id)
+}
+
+async function writeLatestSessionToDisk(sessionId: string): Promise<void> {
+  await waitForComposerFiles()
+  const latest = getChatState().sessions.find((entry) => entry.id === sessionId)
+  if (!latest) return
+  const snapshot = serializeSessionForDiskSnapshot(latest)
+  snapshot.session.composer = {
+    draft: snapshotComposerDraft(latest.id),
+    queue: queuedComposerDraftStore.serialize(latest.id),
+  }
+  snapshot.session.streamRecoveryPendingState = captureChatStreamRecoveryPendingState(latest.id)
+  Result.unwrap(
+    await rendererIpc.chat.saveSessionState({
+      sessionId: latest.id,
+      snapshot,
     })
-    .catch((error) =>
-      Log.tag('chat-persistence').error('会话快照写入失败，恢复日志尚未确认回收', {
-        error,
-        sessionId: session.id,
-      })
-    )
+  )
 }
 
 export function saveSessionToDiskSync(session: ChatSession): void {

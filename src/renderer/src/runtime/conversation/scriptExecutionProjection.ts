@@ -15,7 +15,8 @@ export function projectScriptExecutionBlockForUi(
     type: 'script-execution',
     id: block.id,
     kind: block.kind ?? 'execute',
-    title: block.kind === 'blobs' ? '' : (readLeadingComment(block.source) ?? ''),
+    title:
+      block.kind === 'blobs' ? (block.blobName ?? '') : (readLeadingComment(block.source) ?? ''),
     status: block.status,
     startedAt: block.startedAt,
     source: block.source,

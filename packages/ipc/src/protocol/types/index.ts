@@ -59,6 +59,7 @@ export interface ScriptExecutionBlock {
   startedAt?: number
   source: string
   sourceTruncated: boolean
+  blobName?: string
   calls: ScriptExecutionCall[]
   /** 脚本本身失败（导入、检查或运行错误）的原因。 */
   error: Nullable<string>
