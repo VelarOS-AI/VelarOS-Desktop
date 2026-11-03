@@ -1,5 +1,5 @@
-import { toNullable } from '@velaros-ai/core'
-import type { RuntimePlatform } from '@velaros-ai/core/platform/contracts'
+import { toNullable } from '@velaros-ai/velaros/core'
+import type { RuntimePlatform } from '@velaros-ai/velaros/core/platform/contracts'
 
 import {
   BrowserArtifactsWindowFrameName,

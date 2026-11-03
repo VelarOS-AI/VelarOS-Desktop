@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useMemoizedFn } from 'ahooks'
 
-import { toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 
 import type {
   EnqueueQueuedComposerDraftInput,

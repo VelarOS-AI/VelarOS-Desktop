@@ -1,7 +1,7 @@
 import { IpcChannel } from '@velaros/ipc'
 
-import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'

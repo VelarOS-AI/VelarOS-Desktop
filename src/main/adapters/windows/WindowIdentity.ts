@@ -1,6 +1,6 @@
 import { BrowserWindow } from 'electron'
 
-import { toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 
 import {
   selectHookTargetWindow,

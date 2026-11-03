@@ -2,8 +2,8 @@ import { type MutableRefObject, useEffect } from 'react'
 import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 
-import { Log } from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
+import { Log } from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { rendererIpc } from '@/ipc'
 

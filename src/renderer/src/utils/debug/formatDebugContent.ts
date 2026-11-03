@@ -1,5 +1,5 @@
-import { isPresent, isString, stringifyPretty } from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
+import { isPresent, isString, stringifyPretty } from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 /** JSON 按结构缩进，字符串里的换行按实际行展示；导出仍使用原始数据。 */
 export function formatDebugContent(value: unknown): string {

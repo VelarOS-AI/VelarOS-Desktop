@@ -49,8 +49,8 @@ import {
   isString,
   optionalWhen,
   toNullable,
-} from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
+} from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 import { truncateLocalizedCommandOutput } from '@velaros-ai/ui/conversation'
 import {
   getStatusTone,

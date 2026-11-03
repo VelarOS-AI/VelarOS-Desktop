@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { logRuntime } from '@velaros-ai/core/logger'
+import { logRuntime } from '@velaros-ai/velaros/core/logger'
 
 import { StoragePaths } from '@shared/constants/storage'
 

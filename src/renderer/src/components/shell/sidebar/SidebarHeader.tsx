@@ -1,7 +1,7 @@
 import { SidebarSimpleIcon } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { optionalWhenLazy } from '@velaros-ai/core'
+import { optionalWhenLazy } from '@velaros-ai/velaros/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { VelarSailMark } from '@velaros-ai/ui/conversation'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'

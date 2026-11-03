@@ -136,7 +136,7 @@ if (process.argv[2] === 'browser-preview') {
   const { createVelarHooksIpc } = await import(resolve(root, 'src/main/adapters/ipc/VelarHooksIpc.ts'))
   const { VelarHookCommandGateway } = await import(resolve(root, 'src/main/adapters/hooks/VelarHookCommandGateway.ts'))
   const { VelarHookRuntime } = await import(resolve(root, 'src/main/adapters/hooks/VelarHookRuntime.ts'))
-  const { AppError } = await import('@velaros-ai/core/error')
+  const { AppError } = await import('@velaros-ai/velaros/core/error')
   const runtime = new VelarHookRuntime()
   let authenticated = false; let executed = 0; let submitted = 0
   const assertAuthenticated = () => { if (!authenticated) throw new AppError('AUTH', 'logged out') }

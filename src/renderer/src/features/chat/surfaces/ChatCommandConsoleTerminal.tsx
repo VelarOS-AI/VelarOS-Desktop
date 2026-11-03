@@ -1,6 +1,6 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 
-import { isNotNull } from '@velaros-ai/core'
+import { isNotNull } from '@velaros-ai/velaros/core'
 
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 

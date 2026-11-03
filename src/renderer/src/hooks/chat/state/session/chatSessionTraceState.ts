@@ -1,4 +1,4 @@
-import { last } from '@velaros-ai/core'
+import { last } from '@velaros-ai/velaros/core'
 
 import {
   type ChatTraceEvent,

@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-import { Log } from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
+import { Log } from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { resolveSkillSelection } from '@/features/skills/skillSelection.utils'

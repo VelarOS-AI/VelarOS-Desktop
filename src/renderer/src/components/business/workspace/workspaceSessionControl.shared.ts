@@ -1,6 +1,6 @@
 import type { ProjectRootEntry } from '@velaros/ipc'
 
-import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
+import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 
 import { type MessageKey } from '@/i18n/messages/index'

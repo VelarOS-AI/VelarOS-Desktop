@@ -25,8 +25,8 @@ test('local release snapshots verify archive bytes, package identity and the com
     execFileSync('tar', ['-czf', fileName, 'package'], { cwd: root })
     const bytes = await readFile(stagingArchive)
     const sha256 = createHash('sha256').update(bytes).digest('hex')
-    const specification = `file:build/runtime-packages/${sha256}/${fileName}`
-    const archive = path.join(root, specification.slice(5))
+    const specification = `https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.57/${fileName}`
+    const archive = path.join(root, `build/runtime-packages/${sha256}/${fileName}`)
     await mkdir(path.dirname(archive), { recursive: true })
     await rename(stagingArchive, archive)
     const integrity = `sha512-${createHash('sha512').update(bytes).digest('base64')}`
@@ -60,9 +60,9 @@ test('local release snapshots verify archive bytes, package identity and the com
     await writeFile(snapshotFile, JSON.stringify(snapshot))
 
     const lock = {
-      overrides: { '@velaros-ai/core': specification },
+      workspaces: { '': { dependencies: { '@velaros-ai/core': specification } } },
       packages: {
-        '@velaros-ai/core': [`@velaros-ai/core@${specification.slice(5)}`, {}, integrity],
+        '@velaros-ai/core': [`@velaros-ai/core@${specification}`, {}, integrity],
       },
     }
     assert.doesNotThrow(() => verifyPlatformSnapshotLock(snapshot, lock))
@@ -70,7 +70,7 @@ test('local release snapshots verify archive bytes, package identity and the com
     assert.throws(
       () =>
         verifyPlatformSnapshotLock(snapshot, {
-          overrides: { '@velaros-ai/core': legacySpecification },
+          workspaces: { '': { dependencies: { '@velaros-ai/core': legacySpecification } } },
           packages: {
             '@velaros-ai/core': [`@velaros-ai/core@${legacySpecification.slice(5)}`, {}, integrity],
           },
@@ -78,7 +78,7 @@ test('local release snapshots verify archive bytes, package identity and the com
       /lock identity mismatch/u
     )
     assert.throws(
-      () => verifyPlatformSnapshotLock(snapshot, { ...lock, overrides: {} }),
+      () => verifyPlatformSnapshotLock(snapshot, { ...lock, workspaces: {} }),
       /lock identity mismatch/u
     )
     assert.throws(
@@ -104,10 +104,11 @@ test('local release snapshots verify archive bytes, package identity and the com
     const rebuiltHash = createHash('sha256').update(rebuiltBytes).digest('hex')
     const rebuiltIntegrity = `sha512-${createHash('sha512').update(rebuiltBytes).digest('base64')}`
     assert.notEqual(rebuiltHash, sha256)
-    const rebuiltSpecification = `file:build/runtime-packages/${rebuiltHash}/${fileName}`
-    const rebuiltArchive = path.join(root, rebuiltSpecification.slice(5))
+    const rebuiltSpecification = specification.replace('v0.6.57', 'v0.6.58')
+    const rebuiltArchive = path.join(root, `build/runtime-packages/${rebuiltHash}/${fileName}`)
     await mkdir(path.dirname(rebuiltArchive), { recursive: true })
     await rename(stagingArchive, rebuiltArchive)
+    snapshot.tag = 'v0.6.58'
     Object.assign(snapshot.packages[0], {
       sizeBytes: rebuiltBytes.length,
       sha256: rebuiltHash,
@@ -119,13 +120,9 @@ test('local release snapshots verify archive bytes, package identity and the com
     assert.throws(() => verifyPlatformSnapshotLock(snapshot, lock), /lock identity mismatch/u)
     assert.doesNotThrow(() =>
       verifyPlatformSnapshotLock(snapshot, {
-        overrides: { '@velaros-ai/core': rebuiltSpecification },
+        workspaces: { '': { dependencies: { '@velaros-ai/core': rebuiltSpecification } } },
         packages: {
-          '@velaros-ai/core': [
-            `@velaros-ai/core@${rebuiltSpecification.slice(5)}`,
-            {},
-            rebuiltIntegrity,
-          ],
+          '@velaros-ai/core': [`@velaros-ai/core@${rebuiltSpecification}`, {}, rebuiltIntegrity],
         },
       })
     )
@@ -137,4 +134,42 @@ test('local release snapshots verify archive bytes, package identity and the com
     assert.ok(path.basename(root).startsWith('velaros-snapshot-test-'))
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test('repository release snapshot accepts the actual Bun overrides lock', async () => {
+  const { default: ts } = await import('typescript')
+  const root = new URL('../../../', import.meta.url)
+  const snapshot = JSON.parse(
+    await readFile(new URL('resources/runtime-snapshot.json', root), 'utf8')
+  )
+  const parsed = ts.parseConfigFileTextToJson(
+    'bun.lock',
+    await readFile(new URL('bun.lock', root), 'utf8')
+  )
+  assert.equal(parsed.error, undefined)
+  assert.doesNotThrow(() => verifyPlatformSnapshotLock(snapshot, parsed.config))
+})
+
+test('snapshot overrides cover transitive packages and reject conflicting sources', () => {
+  const entry = { name: '@velaros-ai/context', fileName: 'context.tgz', integrity: 'sha512-test' }
+  const snapshot = { repository: 'VelarOS-AI/VelarOS-Platform', tag: 'v0.6.102', packages: [entry] }
+  const specification = `https://github.com/${snapshot.repository}/releases/download/${snapshot.tag}/${entry.fileName}`
+  const lock = {
+    overrides: { [entry.name]: specification },
+    packages: { [entry.name]: [`${entry.name}@${specification}`, {}, entry.integrity] },
+  }
+  assert.doesNotThrow(() => verifyPlatformSnapshotLock(snapshot, lock))
+  assert.throws(
+    () => verifyPlatformSnapshotLock(snapshot, { ...lock, overrides: {} }),
+    /lock identity mismatch/u
+  )
+  assert.throws(
+    () =>
+      verifyPlatformSnapshotLock(snapshot, {
+        ...lock,
+        overrides: { [entry.name]: 'https://unexpected.invalid/context.tgz' },
+        workspaces: { '': { dependencies: { [entry.name]: specification } } },
+      }),
+    /lock identity mismatch/u
+  )
 })

@@ -1,4 +1,4 @@
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 import { browserAddress } from '@velaros-ai/velaros/browser/renderer'
 

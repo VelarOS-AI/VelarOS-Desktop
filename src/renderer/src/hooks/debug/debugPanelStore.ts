@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
-import { isNumber, isString } from '@velaros-ai/core'
+import { isNumber, isString } from '@velaros-ai/velaros/core'
 
 import { clampDebugPanelWidth, DEBUG_PANEL_DEFAULT_WIDTH_PX } from './debugPanelWidth'
 

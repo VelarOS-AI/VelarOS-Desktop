@@ -1,7 +1,7 @@
 import type { StreamDonePayload } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import { isFiniteNumber, isTrue, toNullable } from '@velaros-ai/core'
+import { isFiniteNumber, isTrue, toNullable } from '@velaros-ai/velaros/core'
 
 import { isAwaitingInteractionRunStatus } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'

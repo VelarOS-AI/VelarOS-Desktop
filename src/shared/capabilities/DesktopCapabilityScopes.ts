@@ -1,4 +1,4 @@
-import { isPresent, isString } from '@velaros-ai/core'
+import { isPresent, isString } from '@velaros-ai/velaros/core'
 
 /**
  * Desktop 自持的能力作用域。

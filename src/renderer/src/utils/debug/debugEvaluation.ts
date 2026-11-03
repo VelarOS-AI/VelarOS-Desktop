@@ -1,7 +1,7 @@
 // 从真实回合计算可追溯指标；运行完成、独立验收和证据缺失保持分离。
 import type { ChatDebugExecution, ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
-import { isEmpty, isNotNull, isNull, isString } from '@velaros-ai/core'
+import { isEmpty, isNotNull, isNull, isString } from '@velaros-ai/velaros/core'
 
 interface DebugEvaluationFinding {
   kind: 'response' | 'execution' | 'verification' | 'gap' | 'repeat'

@@ -2,9 +2,9 @@ import { readFile } from 'node:fs/promises'
 
 import type { CloudPasswordSession } from '@velaros/ipc'
 
-import { isObject } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+import { isObject } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { writeFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { userFacingError } from '@shared/UserFacingError'
 

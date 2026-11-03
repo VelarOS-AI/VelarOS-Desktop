@@ -1,7 +1,7 @@
 import { IpcChannel } from '@velaros/ipc'
 
-import { isNonBlankString, isObject, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isNonBlankString, isObject, toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { serializeDebugPreview, serializeDebugPreviewArgs } from './debugPreview.utils'
 import {

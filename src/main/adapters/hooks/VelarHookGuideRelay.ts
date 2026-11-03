@@ -9,8 +9,8 @@
  */
 import type { VelarHookGuideBubbleResult } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 const DefaultWaitTimeoutMs = 110_000
 const MaxWaitTimeoutMs = 300_000

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 
 import { rendererIpc } from '@/ipc'
 

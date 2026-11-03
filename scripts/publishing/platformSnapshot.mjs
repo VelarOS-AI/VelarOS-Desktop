@@ -7,18 +7,21 @@ import { fileURLToPath } from 'node:url'
 
 const platformSnapshotDirectory = 'build/runtime-packages'
 
-function platformSnapshotSpecification(entry) {
-  return `file:${platformSnapshotDirectory}/${entry.sha256}/${entry.fileName}`
+function platformSnapshotSpecification(snapshot, entry) {
+  const source = entry.source ?? snapshot
+  return `https://github.com/${source.repository}/releases/download/${source.tag}/${entry.fileName}`
 }
 
 export function verifyPlatformSnapshotLock(snapshot, lockfile) {
   for (const entry of snapshot.packages) {
-    const specification = platformSnapshotSpecification(entry)
+    const specification = platformSnapshotSpecification(snapshot, entry)
     const locked = lockfile.packages?.[entry.name]
     if (
-      locked?.[0] !== `${entry.name}@${specification.slice('file:'.length)}` ||
+      locked?.[0] !== `${entry.name}@${specification}` ||
       locked.at(-1) !== entry.integrity ||
-      lockfile.overrides?.[entry.name] !== specification
+      (lockfile.overrides?.[entry.name] ??
+        lockfile.workspaces?.['']?.dependencies?.[entry.name] ??
+        lockfile.workspaces?.['']?.devDependencies?.[entry.name]) !== specification
     )
       throw new Error(`Platform snapshot lock identity mismatch: ${entry.name}`)
   }

@@ -4,8 +4,8 @@ import { join } from 'node:path'
 
 import type { ChatPersistedMessageEnvelope } from '@velaros/ipc'
 
-import { isString, Log } from '@velaros-ai/core'
-import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
+import { isString, Log } from '@velaros-ai/velaros/core'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { findExistingChunkRef, normalizeMessages } from '../../domain/rules/HistoryTimeline'
 import type {

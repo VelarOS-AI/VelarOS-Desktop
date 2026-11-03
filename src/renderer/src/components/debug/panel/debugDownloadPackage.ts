@@ -1,7 +1,7 @@
 import type { ChatDebugTracePage } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { isArray, isObject, isString } from '@velaros-ai/core'
+import { isArray, isObject, isString } from '@velaros-ai/velaros/core'
 
 import type { DebugModuleId } from '@/hooks/debug/debugPanelStore'
 import type { DebugIpcTapEvent } from '@/hooks/debug/debugTraceTypes'

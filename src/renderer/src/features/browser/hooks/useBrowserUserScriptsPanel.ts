@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { isPresent, optionalWhen, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isPresent, optionalWhen, toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type {
   BrowserUserScriptManageRequest,
   BrowserUserScriptMutationResult,

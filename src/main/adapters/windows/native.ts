@@ -7,8 +7,8 @@ import type {
 } from '@velaros/ipc'
 import { BrowserWindow, dialog, type IpcMainInvokeEvent, shell } from 'electron'
 
-import { isFiniteNumber, Log, optionalWhen, toNullable } from '@velaros-ai/core'
-import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+import { isFiniteNumber, Log, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
+import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import { userFacingError } from '@shared/UserFacingError'
 

@@ -44,7 +44,7 @@ const modelRuntimeComposition = defineCheck({
         const bindings = match.groups?.bindings ?? ''
         for (const binding of ForbiddenGlobalBindings) {
           if (new RegExp(`\\b${binding}\\b`, 'u').test(bindings)) {
-            section.add(`${relativePath}: 不得从 @velaros-ai/model 导入 global ${binding}。`)
+            section.add(`${relativePath}: 不得从 @velaros-ai/velaros/model 导入 global ${binding}。`)
           }
         }
       }

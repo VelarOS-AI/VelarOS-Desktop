@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import type { ChatConfig } from '@velaros/ipc'
 import { afterEach, describe, expect, test } from 'bun:test'
 
-import type { AgentProviderRuntimeConfig } from '@velaros-ai/model/contracts'
+import type { AgentProviderRuntimeConfig } from '@velaros-ai/velaros/model/contracts'
 
 import { buildAvailableProviderModelOptions } from '../../../../../src/renderer/src/utils/model/modelOptions.utils'
 import {

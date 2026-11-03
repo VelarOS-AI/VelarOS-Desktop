@@ -1,4 +1,4 @@
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ShellCommandResult } from '@velaros-ai/velaros/execution'
 
 import type { CliCommandRequest, CliCommandResult, CliRunner } from '../../domain/types/CliTypes'

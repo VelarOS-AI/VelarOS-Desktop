@@ -3,7 +3,7 @@ import { ArrowClockwiseIcon } from '@phosphor-icons/react'
 import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 import type { ReactElement } from 'react'
 
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'
 import { Select, type SelectOption } from '@velaros-ai/ui/primitives/forms/Select'

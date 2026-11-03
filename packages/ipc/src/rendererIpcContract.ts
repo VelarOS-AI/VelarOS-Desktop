@@ -1,10 +1,10 @@
-import type { Result } from '@velaros-ai/core/result'
+import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   ListProviderModelsRequest,
   ModelPricingCatalog,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
-} from '@velaros-ai/model/contracts'
+} from '@velaros-ai/velaros/model/contracts'
 import type {
   BrowserCaptureScreenshotOptions,
   BrowserNavigationHistoryRestore,

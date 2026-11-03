@@ -6,7 +6,7 @@ import type {
 } from '@velaros/ipc'
 import type { ChatFolderRegistrySnapshot, ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 
-import { isEmpty, Log } from '@velaros-ai/core'
+import { isEmpty, Log } from '@velaros-ai/velaros/core'
 
 import { readChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
 

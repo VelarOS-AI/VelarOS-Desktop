@@ -23,7 +23,7 @@ import type {
   UserActionCardResult,
 } from '@velaros/ipc/protocol'
 
-import { optionalWhen } from '@velaros-ai/core'
+import { optionalWhen } from '@velaros-ai/velaros/core'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import {

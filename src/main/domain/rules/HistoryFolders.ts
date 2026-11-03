@@ -10,8 +10,8 @@ import {
   numberOrNull,
   toNullable,
   trimmedStringOrEmpty,
-} from '@velaros-ai/core'
-import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
+} from '@velaros-ai/velaros/core'
+import { asRecord } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 /** 当前文件夹注册表格式。 */
 const FolderRegistrySchemaVersion = 1

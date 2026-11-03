@@ -4,8 +4,8 @@
  */
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 
-import { isPresent, Log } from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
+import { isPresent, Log } from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import type { SpaceBinding } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'

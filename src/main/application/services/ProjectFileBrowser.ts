@@ -16,11 +16,11 @@ import type {
   WorkspaceProjectWriteFileRequest,
 } from '@velaros/ipc'
 
-import { isPresent } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { createIgnorePolicy } from '@velaros-ai/core/path-rules'
-import { textCodec, textFileIo } from '@velaros-ai/core/text-files'
-import { TextFileErrorCodes } from '@velaros-ai/core/text-files/contracts'
+import { isPresent } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { createIgnorePolicy } from '@velaros-ai/velaros/core/path-rules'
+import { textCodec, textFileIo } from '@velaros-ai/velaros/core/text-files'
+import { TextFileErrorCodes } from '@velaros-ai/velaros/core/text-files/contracts'
 import type { LocalFileSearchApi } from '@velaros-ai/velaros/project'
 
 import { userFacingError } from '@shared/UserFacingError'

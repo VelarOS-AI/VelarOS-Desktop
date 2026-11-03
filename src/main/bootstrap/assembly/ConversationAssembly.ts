@@ -3,8 +3,8 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
-import { toOptional } from '@velaros-ai/core'
-import type { AgentModelResolverApi } from '@velaros-ai/model'
+import { toOptional } from '@velaros-ai/velaros/core'
+import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
 import type { ComputerSpacePort } from '@velaros-ai/velaros/computer'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'

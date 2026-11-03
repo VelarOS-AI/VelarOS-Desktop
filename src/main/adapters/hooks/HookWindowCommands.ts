@@ -4,9 +4,9 @@ import type { IpcEventChannel, IpcEventPayload } from '@velaros/ipc'
 import { buildMainSettingsWindowRoute, IpcChannel } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
-import { isFalse, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isFalse, toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { normalizeHookText } from '../../domain/rules/HooksEvents'
 import { HookPageRoutes, HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindows'

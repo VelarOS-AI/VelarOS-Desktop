@@ -1,4 +1,4 @@
-import { isBoolean, isNull, isNumber, isPlainObject, isString } from '@velaros-ai/core'
+import { isBoolean, isNull, isNumber, isPlainObject, isString } from '@velaros-ai/velaros/core'
 
 import type { ConversationRequestProjection } from '@shared/conversation/ConversationRequest'
 import {

@@ -27,7 +27,7 @@ before(async () => {
   const snapshot = JSON.parse(
     await readFile(path.join(root, 'resources/runtime-snapshot.json'), 'utf8')
   )
-  const entry = snapshot.packages.find((item) => item.name === '@velaros-ai/model')
+  const entry = snapshot.packages.find((item) => item.name === '@velaros-ai/velaros/model')
   assert.equal(entry.version, '0.10.4', 'review upstream diagnostics when upgrading model')
   execFileSync(
     'tar',

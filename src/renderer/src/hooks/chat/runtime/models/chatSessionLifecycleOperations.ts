@@ -1,4 +1,4 @@
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 /** 归档与删除属于任务状态；互斥不随 React 重绘或视图重挂载失效。 */
 class ChatSessionLifecycleOperations {

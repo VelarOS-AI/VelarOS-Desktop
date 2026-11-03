@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 import { useEventListener, useLatest, useMemoizedFn } from 'ahooks'
 
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { useStableTranslate } from '@/hooks/useStableMessaging'

@@ -22,7 +22,7 @@ import {
   isString,
   Log,
   optionalWhen,
-} from '@velaros-ai/core'
+} from '@velaros-ai/velaros/core'
 import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,

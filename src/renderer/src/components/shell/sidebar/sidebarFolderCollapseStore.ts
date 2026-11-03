@@ -1,4 +1,4 @@
-import { isArray, isBlank, isFiniteNumber, isObject, isString } from '@velaros-ai/core'
+import { isArray, isBlank, isFiniteNumber, isObject, isString } from '@velaros-ai/velaros/core'
 
 import { createLocalStorageJsonStore, type StorageLike } from '@/utils/localStorageStore'
 

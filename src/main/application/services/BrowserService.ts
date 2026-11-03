@@ -15,8 +15,8 @@ import {
 } from '@velaros/ipc'
 import type { WebContents } from 'electron'
 
-import { isEmpty, Log, toNullable, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isEmpty, Log, toNullable, toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import {
   type BrowserSpacePort,
   createBrowserSiteWorkspaceFileAccess,

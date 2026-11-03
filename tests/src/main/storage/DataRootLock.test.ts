@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { resolveStandardNodeExecutable } from '../../../../src/main/infrastructure/StandardNodeRuntime'
 

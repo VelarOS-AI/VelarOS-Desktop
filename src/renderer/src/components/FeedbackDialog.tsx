@@ -1,7 +1,7 @@
 import { type ChangeEvent, type ReactElement, useRef, useState } from 'react'
 import { FileZipIcon, SpinnerGapIcon, XIcon } from '@phosphor-icons/react'
 
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Textarea } from '@velaros-ai/ui/primitives/forms/Textarea'
 import { SettingsPanelDialog } from '@velaros-ai/ui/primitives/overlays/SettingsPanelDialog'

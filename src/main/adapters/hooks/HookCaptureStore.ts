@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+import { writeFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import type { HookCaptureInput } from '../../domain/types/HooksTypes'
 

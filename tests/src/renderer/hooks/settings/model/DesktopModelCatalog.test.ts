@@ -5,7 +5,7 @@ import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   ProviderScriptManifest,
-} from '@velaros-ai/model'
+} from '@velaros-ai/velaros/model'
 
 import {
   BuiltInDesktopModelProviderPresets,

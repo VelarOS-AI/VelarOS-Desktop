@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
-import type { Result as ResultValue } from '@velaros-ai/core/result'
-import { Result } from '@velaros-ai/core/result'
-import type { ListProviderModelsRequest, ProviderModelCatalog } from '@velaros-ai/model/contracts'
+import type { Result as ResultValue } from '@velaros-ai/velaros/core/result'
+import { Result } from '@velaros-ai/velaros/core/result'
+import type {
+  ListProviderModelsRequest,
+  ProviderModelCatalog,
+} from '@velaros-ai/velaros/model/contracts'
 
 import { createProviderModelCatalogStore } from '../../../../../src/renderer/src/utils/model/providerModelCatalog.store'
 import { getProviderValidationSignature } from '../../../../../src/renderer/src/utils/model/providerValidation.utils'

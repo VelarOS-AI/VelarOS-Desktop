@@ -1,4 +1,4 @@
-import { isString, toNullable } from '@velaros-ai/core'
+import { isString, toNullable } from '@velaros-ai/velaros/core'
 
 import {
   buildProjectSpaceRecord,

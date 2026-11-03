@@ -1,4 +1,4 @@
-import { toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 
 /**
  * 新手引导锚点注册表：引导步骤 → 界面元素的唯一对照表。

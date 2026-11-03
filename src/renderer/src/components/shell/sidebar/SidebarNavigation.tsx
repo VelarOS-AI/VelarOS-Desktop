@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { optionalWhen } from '@velaros-ai/core'
+import { optionalWhen } from '@velaros-ai/velaros/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { List } from '@velaros-ai/ui/primitives/layout/List'

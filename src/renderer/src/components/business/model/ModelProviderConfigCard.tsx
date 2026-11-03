@@ -1,7 +1,7 @@
 import { memo, type ReactElement, type RefObject } from 'react'
 import { CheckCircleIcon, XCircleIcon } from '@phosphor-icons/react'
 
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'

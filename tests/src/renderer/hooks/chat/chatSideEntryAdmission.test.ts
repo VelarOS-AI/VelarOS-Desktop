@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { Result } from '@velaros-ai/core/result'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { submitWidgetPrompt } from '../../../../../src/renderer/src/hooks/chat/bridges/widgetPromptSubmission.pure'
 import {
@@ -15,6 +15,10 @@ import {
   updateChatSession,
 } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatStore'
 import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import {
+  restoreSessionFromDisk,
+  serializeSessionForDisk,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import {
   beginChatStop,
   settleChatStop,
@@ -383,4 +387,60 @@ void test('queued peer messages are visible immediately without admission and ar
     1
   )
   assert.equal(f.calls.includes('admit'), true)
+})
+
+void test('peer incoming bridge routes both directions and remains idempotent after cold hydration', async (t) => {
+  const originalSave = rendererIpc.chat.saveSessionState
+  rendererIpc.chat.saveSessionState = async () => Result.ok(undefined)
+  t.after(() => {
+    rendererIpc.chat.saveSessionState = originalSave
+  })
+  const f = hookFixture()
+  const other = createFreshFolder().session
+  setChatState((state) => ({
+    ...state,
+    sessions: [...state.sessions, { ...other, folderId: f.session.folderId }],
+  }))
+  const toOther = {
+    ...f.event,
+    sessionId: other.id,
+    messageId: 'peer-a-to-b',
+    message: 'A to B',
+    queued: true,
+    peerOrigin: { sessionId: f.session.id, title: 'A', folderId: f.session.folderId },
+  }
+  const toFirst = {
+    ...f.event,
+    messageId: 'peer-b-to-a',
+    message: 'B to A',
+    queued: true,
+    peerOrigin: { sessionId: other.id, title: 'B', folderId: f.session.folderId },
+  }
+  await f.send(toOther)
+  await f.send(toFirst)
+  const state = getChatState()
+  const snapshots = state.sessions.map((session) => serializeSessionForDisk(session))
+  setChatState({
+    ...state,
+    sessions: snapshots.map((snapshot) => restoreSessionFromDisk(JSON.parse(snapshot))),
+  })
+  await f.send(toOther)
+  await f.send(toFirst)
+  const first = getChatState().sessions.find((session) => session.id === f.session.id)!
+  const second = getChatState().sessions.find((session) => session.id === other.id)!
+  assert.deepEqual(
+    first.messages.map((message) => [message.id, message.peerOrigin?.sessionId]),
+    [['peer-b-to-a', other.id]]
+  )
+  assert.deepEqual(
+    second.messages.map((message) => [message.id, message.peerOrigin?.sessionId]),
+    [['peer-a-to-b', f.session.id]]
+  )
+  assert.deepEqual(first.messages[0]!.blocks, [{ type: 'text', text: 'B to A', tone: 'default' }])
+  assert.deepEqual(second.messages[0]!.blocks, [{ type: 'text', text: 'A to B', tone: 'default' }])
+  assert.equal(
+    f.calls.includes('admit'),
+    false,
+    'incoming replies must not create another model run'
+  )
 })

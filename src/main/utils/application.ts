@@ -1,4 +1,4 @@
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { readCloudDeployment } from '../domain/rules/AccountRouting'
 import type { CloudDeployment } from '../domain/types/AccountTypes'

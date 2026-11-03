@@ -63,6 +63,12 @@ function listDesktopManifestRoots(desktopRoot) {
  */
 function installedVersionSatisfiesSpec(version, spec) {
   const normalizedSpec = spec.trim()
+  // 固定 GitHub Release 归档使用文件名中的包版本；发布标签是仓库版本。
+  const releaseArchive =
+    /^https:\/\/github\.com\/VelarOS-AI\/VelarOS-(?:Platform|UI)\/releases\/download\/v\d+\.\d+\.\d+\/velaros-ai-[a-z-]+-(\d+\.\d+\.\d+)\.tgz$/.exec(
+      normalizedSpec
+    )
+  if (releaseArchive) return version === releaseArchive[1]
   if (/^(workspace:|file:|link:|github:|git\+)/.test(normalizedSpec)) return true
 
   const operator =

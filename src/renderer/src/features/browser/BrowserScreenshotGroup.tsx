@@ -12,13 +12,13 @@ import {
   isTrue,
   Log,
   optionalWhenLazy,
-} from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
+} from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 import {
   readBooleanScalar as readBoolean,
   readNumberScalar as readNumber,
   readStringScalar as readString,
-} from '@velaros-ai/core/utils/unknownJsonRecord'
+} from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 import { StyleUtils } from '@velaros-ai/ui'
 import {
   AutoScrollSuspendEventName,

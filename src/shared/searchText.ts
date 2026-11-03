@@ -1,5 +1,5 @@
-import { isEmpty } from '@velaros-ai/core'
-import { clampToCodePointBoundary } from '@velaros-ai/core/utils/string'
+import { isEmpty } from '@velaros-ai/velaros/core'
+import { clampToCodePointBoundary } from '@velaros-ai/velaros/core/utils/string'
 
 /** 统一产品搜索与本地列表过滤的空白、大小写。 */
 export function normalizeSearchText(value: string): string {

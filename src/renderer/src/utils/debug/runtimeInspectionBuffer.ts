@@ -1,4 +1,4 @@
-import { isFunction, isString } from '@velaros-ai/core'
+import { isFunction, isString } from '@velaros-ai/velaros/core'
 export interface RuntimeInspectionConsoleEntry {
   id: string
   level: 'debug' | 'info' | 'log' | 'warn' | 'error' | 'exception'

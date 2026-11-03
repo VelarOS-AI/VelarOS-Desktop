@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { resolveDatedLogFilePath } from '@velaros-ai/core/logger/node'
+import { resolveDatedLogFilePath } from '@velaros-ai/velaros/core/logger/node'
 
 import { FeedbackLogReader } from '../../../../../src/main/infrastructure/storage/FeedbackLogReader'
 

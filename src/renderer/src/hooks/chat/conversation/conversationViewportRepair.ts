@@ -1,4 +1,4 @@
-import { isEmpty, isNull } from '@velaros-ai/core'
+import { isEmpty, isNull } from '@velaros-ai/velaros/core'
 
 /** 只修复内容已全部落到视口上方的空白，不改变仍在阅读消息的视口。 */
 export function resolveEmptyConversationScroll(input: {

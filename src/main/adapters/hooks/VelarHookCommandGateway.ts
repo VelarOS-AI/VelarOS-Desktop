@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto'
 import type { VelarHookCommand, VelarHookCommandResult, VelarHookEventKind } from '@velaros/ipc'
 import { isVelarHookLocalCommandKind } from '@velaros/ipc'
 
-import { isNonBlankString } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isNonBlankString } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import {

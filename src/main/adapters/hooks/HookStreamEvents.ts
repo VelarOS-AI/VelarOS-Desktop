@@ -1,4 +1,4 @@
-import { AppError, Log } from '@velaros-ai/core'
+import { AppError, Log } from '@velaros-ai/velaros/core'
 
 import { summarizeHookNotice, summarizeHookStatePayload } from '../../domain/rules/HooksEvents'
 import type { ChatStreamBridge } from '../ipc/ChatStreamBridge'

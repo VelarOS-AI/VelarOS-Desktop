@@ -1,8 +1,8 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
 
-import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
 
 import { readCloudAccountBridge } from '@/runtime/account/CloudAccountContext'
 

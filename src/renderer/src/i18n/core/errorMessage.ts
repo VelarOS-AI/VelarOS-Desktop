@@ -1,6 +1,6 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { isString } from '@velaros-ai/core'
+import { isString } from '@velaros-ai/velaros/core'
 
 import { readUserFacingErrorMessage } from '@shared/UserFacingError'
 

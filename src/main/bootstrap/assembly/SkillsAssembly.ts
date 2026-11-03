@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import BetterSqlite3 from 'better-sqlite3'
 import { app } from 'electron'
 
-import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
-import { nodeRuntimePackages } from '@velaros-ai/script'
+import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
+import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 import {
   builtinSkillDirectories,
   createSkillRegistry,

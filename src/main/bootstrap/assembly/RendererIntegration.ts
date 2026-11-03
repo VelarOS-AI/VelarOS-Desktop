@@ -1,7 +1,7 @@
 import { IpcChannel } from '@velaros/ipc'
 import { desktopCapturer, Notification, session, shell, systemPreferences } from 'electron'
 
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 
 import { BrowserWebviewPartitions } from '@shared/browser/browserWebviewPartition'
 

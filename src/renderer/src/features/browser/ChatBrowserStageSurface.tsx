@@ -35,7 +35,7 @@ import { createPortal } from 'react-dom'
 import { ChatCircleIcon } from '@phosphor-icons/react'
 import { useMemoizedFn } from 'ahooks'
 
-import { isNotNull, optionalWhenLazy, toNullable } from '@velaros-ai/core'
+import { isNotNull, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 
 import {

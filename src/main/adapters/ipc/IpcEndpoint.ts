@@ -1,8 +1,8 @@
 import type { IpcRequestArgs, IpcRequestChannel, IpcResponse } from '@velaros/ipc'
 
-import { isEmpty } from '@velaros-ai/core'
-import { logRuntime } from '@velaros-ai/core/logger'
-import { Result } from '@velaros-ai/core/result'
+import { isEmpty } from '@velaros-ai/velaros/core'
+import { logRuntime } from '@velaros-ai/velaros/core/logger'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { typedIpc } from './IpcTransport'
 import { resolveTrustedRendererIpcOrigins } from './rendererPolicy'

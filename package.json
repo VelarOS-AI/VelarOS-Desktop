@@ -62,7 +62,7 @@
     "@typescript-eslint/eslint-plugin": "^8.67.0",
     "@typescript-eslint/parser": "^8.67.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@velaros-ai/ui": "file:build/runtime-packages/53f921314b1f290fb656945b9e1fd31e2d7f3492bc5077b54ae4299d58b4e6bd/velaros-ai-ui-0.2.69.tgz",
+    "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v0.2.71/velaros-ai-ui-0.2.71.tgz",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@velaros/ipc": "workspace:*",
     "@vitejs/plugin-react": "^6.1.1",
@@ -105,19 +105,14 @@
   "dependencies": {
     "@lydell/node-pty": "1.2.0-beta.15",
     "@napi-rs/canvas": "^1.0.8",
-    "@velaros-ai/agent": "file:build/runtime-packages/e9e3693786465e05c3f4a3d2b5c5f597c9a0daa7323365f2f8a2275faeeb3e9f/velaros-ai-agent-9.11.1.tgz",
-    "@velaros-ai/core": "file:build/runtime-packages/dbf90efc45b0cc4d4e3c95653ad3dc7d52adfb11e6777da7d6e8456d64108773/velaros-ai-core-0.4.4.tgz",
-    "@velaros-ai/kernel": "file:build/runtime-packages/389a542345a5dac4f63424252201aa3164b0d4e1887a80b24f8d940a8fbbbf85/velaros-ai-kernel-0.6.2.tgz",
-    "@velaros-ai/model": "file:build/runtime-packages/00c616d1f03f68dee021b33d508a8fe3eb5d3fde8c5d833ba360724f77969c10/velaros-ai-model-0.10.5.tgz",
-    "@velaros-ai/script": "file:build/runtime-packages/bc54391b320824a3d024632f29e11c506f17c3f3cccef7f3110a74297c540389/velaros-ai-script-0.3.8.tgz",
-    "@velaros-ai/velaros": "file:build/runtime-packages/ee4e51c659e2bc8b57904985fccf8c4817bedef52d0963a65fa19b6fff8ac220/velaros-ai-velaros-0.6.29.tgz",
     "better-sqlite3": "^13.0.3",
     "electron-updater": "^6.8.9",
     "jszip": "^3.10.1",
     "react": "^19.2.8",
     "tar": "7.5.22",
     "typescript": "^5.7.0",
-    "zod": "4.4.3"
+    "zod": "4.4.3",
+    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.103/velaros-ai-velaros-0.6.30.tgz"
   },
   "workspaces": [
     "packages/*"
@@ -134,15 +129,6 @@
     "node-win-x64": "24.22.0"
   },
   "overrides": {
-    "@velaros-ai/core": "file:build/runtime-packages/dbf90efc45b0cc4d4e3c95653ad3dc7d52adfb11e6777da7d6e8456d64108773/velaros-ai-core-0.4.4.tgz",
-    "@velaros-ai/kernel": "file:build/runtime-packages/389a542345a5dac4f63424252201aa3164b0d4e1887a80b24f8d940a8fbbbf85/velaros-ai-kernel-0.6.2.tgz",
-    "@velaros-ai/context": "file:build/runtime-packages/5d035a7fad671d71d00507ff22fe0b86ff050a2488d24d9093a1dde72894cf66/velaros-ai-context-0.10.1.tgz",
-    "@velaros-ai/model": "file:build/runtime-packages/00c616d1f03f68dee021b33d508a8fe3eb5d3fde8c5d833ba360724f77969c10/velaros-ai-model-0.10.5.tgz",
-    "@velaros-ai/agent": "file:build/runtime-packages/e9e3693786465e05c3f4a3d2b5c5f597c9a0daa7323365f2f8a2275faeeb3e9f/velaros-ai-agent-9.11.1.tgz",
-    "@velaros-ai/skill-jsts": "file:build/runtime-packages/4d10eed744008bf28d3afc482ae33625b5ba2816886b75929713c3a0d15b4f92/velaros-ai-skill-jsts-0.1.2.tgz",
-    "@velaros-ai/script": "file:build/runtime-packages/bc54391b320824a3d024632f29e11c506f17c3f3cccef7f3110a74297c540389/velaros-ai-script-0.3.8.tgz",
-    "@velaros-ai/velaros": "file:build/runtime-packages/ee4e51c659e2bc8b57904985fccf8c4817bedef52d0963a65fa19b6fff8ac220/velaros-ai-velaros-0.6.29.tgz",
-    "@velaros-ai/ui": "file:build/runtime-packages/53f921314b1f290fb656945b9e1fd31e2d7f3492bc5077b54ae4299d58b4e6bd/velaros-ai-ui-0.2.69.tgz",
     "qs": "6.16.1"
   }
 }

@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from 'react'
 import type { ChatStreamEvent } from '@velaros/ipc/protocol'
 
-import { isEmpty, isPresent } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import {
   ChatStreamPacer,
   type ChatStreamPacerEventClass,

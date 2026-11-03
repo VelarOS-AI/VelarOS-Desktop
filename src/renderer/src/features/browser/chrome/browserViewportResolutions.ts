@@ -1,4 +1,4 @@
-import { isUndefined } from '@velaros-ai/core'
+import { isUndefined } from '@velaros-ai/velaros/core'
 import type { BrowserViewportOptions } from '@velaros-ai/velaros/browser/contracts'
 
 import {

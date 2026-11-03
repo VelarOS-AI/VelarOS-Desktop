@@ -6,7 +6,7 @@ import type {
   SystemLocalAttachmentFileResult,
 } from '@velaros/ipc'
 
-import { textFileIo } from '@velaros-ai/core/text-files'
+import { textFileIo } from '@velaros-ai/velaros/core/text-files'
 
 import { userFacingError } from '@shared/UserFacingError'
 

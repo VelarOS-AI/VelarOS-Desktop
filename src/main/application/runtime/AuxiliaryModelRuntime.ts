@@ -5,7 +5,7 @@ import type {
   SystemConfig,
 } from '@velaros/ipc'
 
-import type { AgentModelResolverApi } from '@velaros-ai/model'
+import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
 
 import { isDesktopAuxiliaryModelConfigured } from '@shared/DesktopModelCatalog'
 import { userFacingError } from '@shared/UserFacingError'

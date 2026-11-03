@@ -6,7 +6,7 @@ import type {
 } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import { isNumber, Log } from '@velaros-ai/core'
+import { isNumber, Log } from '@velaros-ai/velaros/core'
 
 import { useStreamListener } from '@/hooks/chat/runtime/hooks/useStreamListener'
 import {

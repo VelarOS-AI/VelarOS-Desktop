@@ -1,6 +1,6 @@
 import type { StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 
-import { isArray, isFiniteNumber, isPresent, toNullable } from '@velaros-ai/core'
+import { isArray, isFiniteNumber, isPresent, toNullable } from '@velaros-ai/velaros/core'
 
 /** 用量以请求身份建立不可变平衡索引；磁盘仍存普通记录数组。 */
 interface UsageNode {

@@ -5,7 +5,7 @@ import './errors'
 
 import ReactDOM from 'react-dom/client'
 
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 
 import { installStaleModuleRecoveryListener } from '@/utils/app/staleModuleRecovery'
 import { installRuntimeInspectionBuffer } from '@/utils/debug/runtimeInspectionBuffer'

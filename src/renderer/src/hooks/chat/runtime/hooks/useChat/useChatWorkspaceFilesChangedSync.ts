@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import type { DesktopProjectFilesChangedEvent } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 
 import { setChatState } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'

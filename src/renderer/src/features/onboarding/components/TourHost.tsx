@@ -10,7 +10,7 @@ import { type ReactElement, useEffect, useRef } from 'react'
 import { useMemoizedFn } from 'ahooks'
 import { useLocation, useNavigate } from 'react-router-dom'
 
-import { isPlainObject, Log } from '@velaros-ai/core'
+import { isPlainObject, Log } from '@velaros-ai/velaros/core'
 
 import { useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'

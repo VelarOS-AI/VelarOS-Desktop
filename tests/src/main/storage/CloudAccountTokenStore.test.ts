@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { CloudAccountTokenStore } from '../../../../src/main/application/state/CloudAccountTokenStore'
 import { type SecureStorageApi } from '../../../../src/main/infrastructure/storage/FileSecureStorage'

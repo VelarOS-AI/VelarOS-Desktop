@@ -5,7 +5,7 @@ import type {
   ChatProviderId,
   ProviderModelCatalog,
   ProviderScriptManifest,
-} from '@velaros-ai/model'
+} from '@velaros-ai/velaros/model'
 
 import { ModelService } from '../../../../../src/main/application/services/ModelService'
 import { createTestModelProviderCollection } from '../../model/modelProviderFixture'

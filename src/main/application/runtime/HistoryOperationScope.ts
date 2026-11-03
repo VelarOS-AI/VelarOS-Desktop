@@ -1,4 +1,4 @@
-import { isEmpty, isPresent } from '@velaros-ai/core'
+import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 
 import { userFacingError } from '@shared/UserFacingError'
 

@@ -2,7 +2,7 @@ import { type ReactElement, useState } from 'react'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react'
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
-import { isEmpty, isPresent } from '@velaros-ai/core'
+import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

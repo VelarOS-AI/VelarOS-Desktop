@@ -2,7 +2,7 @@
 import type { ExecutionModeId } from '@velaros/ipc/protocol'
 import { normalizeExecutionModes } from '@velaros/ipc/protocol'
 
-import { isPresent } from '@velaros-ai/core'
+import { isPresent } from '@velaros-ai/velaros/core'
 
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 

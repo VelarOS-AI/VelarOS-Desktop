@@ -1,6 +1,6 @@
 import { useLatest, useMemoizedFn } from 'ahooks'
 
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'

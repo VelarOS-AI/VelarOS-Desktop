@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react'
 import type { ChatDebugTurn } from '@velaros/ipc'
 
-import { toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { rendererIpc } from '@/ipc'
 

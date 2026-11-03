@@ -1,4 +1,4 @@
-import { isString, Log } from '@velaros-ai/core'
+import { isString, Log } from '@velaros-ai/velaros/core'
 
 const log = Log.tag('tool-result-serialization')
 

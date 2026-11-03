@@ -20,7 +20,7 @@ const ArrayReturningNamePattern =
   /(?:Artifacts|Branches|Candidates|Categories|Changes|Commands|Entries|Features|Files|Hints|Ids|IDs|Items|Keys|Labels|Lines|List|Lists|Manifests|Messages|Models|Nodes|Notes|Outputs|Paths|Ports|Results|Roles|Roots|Rows|Sessions|Snippets|Steps|Symbols|Tasks|Tools|Values|Windows)$/
 
 /**
- * 业务代码用具名导出 `isEmpty(x)` / `isBlank(x)`（`@velaros-ai/core`）表达空检查，避免 `.length === 0`
+ * 业务代码用具名导出 `isEmpty(x)` / `isBlank(x)`（`@velaros-ai/velaros/core`）表达空检查，避免 `.length === 0`
  * / `=== ''` / `.trim().length === 0` 之类样板。
  *
  * 这是原型扩展 `.isEmpty` / `.isBlank` 去全局化后的接替检查：能力从 `String`/`Array` 原型迁到具名函数，
@@ -39,7 +39,7 @@ const preferEmptinessHelpers = defineCheck({
     '识别 `xs.length === 0` / `> 0` / `!xs.length` 等；空 → **`isEmpty(xs)`**，非空 → **`!isEmpty(xs)`**。',
     '无 **可选链** 的此类比较可 **`arch-guard run --fix`**；可选链场景保持手写，避免为提示引入更啰嗦的 undefined 语义表达。',
     '识别 `s === ""` / `s.trim() === ""` 等检查并提示用 **`isEmpty(s)`** / **`isBlank(s)`**。',
-    '**`isEmpty`** / **`isBlank`** 为 `@velaros-ai/core` 具名导出；调用点需显式 import。',
+    '**`isEmpty`** / **`isBlank`** 为 `@velaros-ai/velaros/core` 具名导出；调用点需显式 import。',
   ],
   tags: ['code-style', 'emptiness'],
   defaultSeverity: 'error',
@@ -118,7 +118,7 @@ function detectViolation(
 
   return {
     ruleId: 'length-empty-check',
-    text: `checks emptiness through .length. Prefer **\`${example}\`** (${helper} is a @velaros-ai/core named export; replace base with the real receiver).`,
+    text: `checks emptiness through .length. Prefer **\`${example}\`** (${helper} is a @velaros-ai/velaros/core named export; replace base with the real receiver).`,
     fix: { replaceNode: pattern.replaceNode, replacement },
   }
 }

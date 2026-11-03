@@ -7,7 +7,7 @@ import type {
   ListProviderModelsRequest,
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
-} from '@velaros-ai/model'
+} from '@velaros-ai/velaros/model'
 
 import type { ModelService } from '../../application/services/ModelService'
 

@@ -648,7 +648,7 @@ test('⑥ --fix runs several passes; the first pass must not spend the waiver qu
         'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
       'manifest.txt': 'legacy-entry\n',
     },
-    { manifestCheck: true, helperModule: '@velaros-ai/core' }
+    { manifestCheck: true, helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'baseline', 'update').status, 0)
   assert.equal(runCli(rootDir, 'verify').status, 0)
@@ -684,7 +684,7 @@ test('⑥ the quota itself still bites: a real extra occurrence fails even under
         'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
       'manifest.txt': 'legacy-entry\n',
     },
-    { manifestCheck: true, helperModule: '@velaros-ai/core' }
+    { manifestCheck: true, helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'baseline', 'update').status, 0)
   writeFileSync(join(rootDir, 'manifest.txt'), 'legacy-entry\nlegacy-entry\n', 'utf8')

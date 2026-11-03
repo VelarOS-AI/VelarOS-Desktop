@@ -9,7 +9,7 @@ import type {
 } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
 
-import type { ModelDriver } from '@velaros-ai/model'
+import type { ModelDriver } from '@velaros-ai/velaros/model'
 import type {
   ActTracePage,
   ActTraceQuery,

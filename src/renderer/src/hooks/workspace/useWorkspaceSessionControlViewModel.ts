@@ -1,6 +1,6 @@
 import { isProjectRootSource } from '@velaros/ipc'
 
-import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
+import { isEmpty, isPresent, toNullable } from '@velaros-ai/velaros/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {

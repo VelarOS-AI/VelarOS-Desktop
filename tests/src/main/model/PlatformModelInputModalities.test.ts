@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { createModelRuntimeComposition } from '@velaros-ai/model'
+import { createModelRuntimeComposition } from '@velaros-ai/velaros/model'
 
 import { ModelService } from '../../../../src/main/application/services/ModelService'
 

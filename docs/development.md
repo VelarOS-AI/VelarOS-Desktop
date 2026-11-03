@@ -4,7 +4,7 @@
 
 开发工具链使用 Node 24.22.0 LTS 和 Bun 1.4.3；安装包携带同版本 Node，包管理版本由根清单的 `packageManager` 固定。
 
-Desktop 使用固定的 Platform 与 UI 发布归档，锁文件记录完整依赖。归档来源、版本、提交和校验值统一记录在 `resources/runtime-snapshot.json`。先安装 GitHub CLI（`gh`），再准备快照和安装依赖：
+Desktop 的 Platform 与 UI dependencies/devDependencies 只声明固定版本号；固定 tag 的 GitHub Release HTTPS 归档地址统一放在根 overrides，每包只维护一处链接，不使用 file: 缓存路径或 link: 源码链接；锁文件记录完整依赖及 integrity。仓内私有包仍使用 workspace:。本地 build/runtime-packages 只用于发布前归档校验，不参与依赖解析。归档来源、版本、提交和校验值统一记录在 `resources/runtime-snapshot.json`。先安装 GitHub CLI（`gh`），再准备快照和安装依赖：
 
 ```sh
 node scripts/publishing/platformSnapshot.mjs

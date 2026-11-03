@@ -21,9 +21,9 @@
 import { useEffect } from 'react'
 import { useEventListener, useLatest, useMemoizedFn } from 'ahooks'
 
-import { isEmpty } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isEmpty } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import {
   persistChatSessionWorkspacePayloads,

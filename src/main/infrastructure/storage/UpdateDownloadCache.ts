@@ -4,7 +4,7 @@ import { constants, createReadStream, type ReadStream } from 'node:fs'
 import { mkdir, open, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { CurrentSoftwareReleaseArtifact } from '../../domain/types/UpdatesTypes'
 

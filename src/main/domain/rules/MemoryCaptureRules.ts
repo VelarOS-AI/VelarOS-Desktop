@@ -1,7 +1,7 @@
 // 自动记忆的持久合同、提取边界与来源验证；模型只提交候选，宿主决定提交。
 import { z } from 'zod'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 export const MemoryCaptureChunkChars = 12_000
 const SecretPatterns = [

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import { createModelRuntimeComposition } from '@velaros-ai/model'
+import { createModelRuntimeComposition } from '@velaros-ai/velaros/model'
 
 void describe('ProviderScriptRegistryApi manifest injection', () => {
   void test('loads provider identity, defaults, models, and capabilities from the script', () => {

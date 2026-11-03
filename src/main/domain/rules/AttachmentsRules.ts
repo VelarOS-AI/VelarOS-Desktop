@@ -1,7 +1,7 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
-import { TextFileErrorCodes } from '@velaros-ai/core/text-files/contracts'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { TextFileErrorCodes } from '@velaros-ai/velaros/core/text-files/contracts'
 
 import { userFacingError } from '@shared/UserFacingError'
 

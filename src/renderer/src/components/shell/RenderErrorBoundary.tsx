@@ -14,7 +14,7 @@
 import React, { useState } from 'react'
 import JSZip from 'jszip'
 
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 import { type RenderErrorSelfHealPort } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Result } from '@velaros-ai/ui/primitives/display/Result'

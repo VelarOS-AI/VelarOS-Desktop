@@ -9,7 +9,7 @@ import React, { useContext, useEffect, useMemo } from 'react'
 import { useLatest } from 'ahooks'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 
-import { isEmpty, isPresent, toNullable } from '@velaros-ai/core'
+import { isEmpty, isPresent, toNullable } from '@velaros-ai/velaros/core'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'

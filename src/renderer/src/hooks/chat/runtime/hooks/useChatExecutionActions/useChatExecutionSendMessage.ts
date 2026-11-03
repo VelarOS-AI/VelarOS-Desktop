@@ -2,9 +2,16 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 import { normalizeExecutionModes } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import { isBlank, isEmpty, isPresent, Log, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import {
+  isBlank,
+  isEmpty,
+  isPresent,
+  Log,
+  optionalWhen,
+  optionalWhenLazy,
+} from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'

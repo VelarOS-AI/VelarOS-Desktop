@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CloudManagedModelConfig } from '@velaros/ipc'
 
-import { isBlank, isPresent } from '@velaros-ai/core'
-import type { Result } from '@velaros-ai/core/result'
+import { isBlank, isPresent } from '@velaros-ai/velaros/core'
+import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   ModelProviderPreset,
-} from '@velaros-ai/model/contracts'
+} from '@velaros-ai/velaros/model/contracts'
 import type { SelectOption } from '@velaros-ai/ui/primitives/forms/Select'
 
 import {

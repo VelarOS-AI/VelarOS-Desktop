@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 
-import { AppError } from '@velaros-ai/core/error'
-import { logRuntime } from '@velaros-ai/core/logger'
-import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { logRuntime } from '@velaros-ai/velaros/core/logger'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { assessSchemaGeneration, parseSchemaGeneration } from '../../domain/rules/StorageRules'
 import type {

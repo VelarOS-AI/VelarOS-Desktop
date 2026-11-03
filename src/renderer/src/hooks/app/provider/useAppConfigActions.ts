@@ -7,12 +7,12 @@ import type {
   SystemNotificationPermissionStatus,
 } from '@velaros/ipc'
 
-import { isBoolean } from '@velaros-ai/core'
-import type { Result } from '@velaros-ai/core/result'
+import { isBoolean } from '@velaros-ai/velaros/core'
+import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
   OpenRouterRoutingConfig,
-} from '@velaros-ai/model/contracts'
+} from '@velaros-ai/velaros/model/contracts'
 
 import { getDesktopDefaultProviderRuntimeConfig } from '@shared/DesktopModelCatalog'
 import type {

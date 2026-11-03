@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path'
 
 import type { DesktopSpaceOverview } from '@velaros/ipc'
 
-import { Log, toNullable } from '@velaros-ai/core'
+import { Log, toNullable } from '@velaros-ai/velaros/core'
 
 import { userFacingError } from '@shared/UserFacingError'
 

@@ -9,7 +9,7 @@ import type {
   StreamUsageTelemetryPayload,
 } from '@velaros/ipc/protocol'
 
-import { isPresent, toNullable } from '@velaros-ai/core'
+import { isPresent, toNullable } from '@velaros-ai/velaros/core'
 
 import { type ChatSession, type ChatTraceEvent } from '@/hooks/chat/runtime/hooks/useChat/index'
 

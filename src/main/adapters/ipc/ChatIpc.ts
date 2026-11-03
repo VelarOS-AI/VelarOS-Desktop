@@ -28,8 +28,8 @@ import type {
 } from '@velaros/ipc/protocol'
 import { BrowserWindow } from 'electron'
 
-import { toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { sessionAccess } from '../../application/runtime/SessionAccess'
 import type { ChatService } from '../../application/services/ChatService'

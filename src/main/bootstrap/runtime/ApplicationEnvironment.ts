@@ -2,10 +2,13 @@ import { electronApp, is } from '@electron-toolkit/utils'
 import { IpcChannel } from '@velaros/ipc'
 import { app, session, shell } from 'electron'
 
-import { Log } from '@velaros-ai/core'
-import { createFileLogTransport, resolveDatedLogFilePath } from '@velaros-ai/core/logger/node'
-import { currentPlatform } from '@velaros-ai/core/platform'
-import type { ProviderScriptRegistryApi } from '@velaros-ai/model'
+import { Log } from '@velaros-ai/velaros/core'
+import {
+  createFileLogTransport,
+  resolveDatedLogFilePath,
+} from '@velaros-ai/velaros/core/logger/node'
+import { currentPlatform } from '@velaros-ai/velaros/core/platform'
+import type { ProviderScriptRegistryApi } from '@velaros-ai/velaros/model'
 
 import { IpcEndpoint } from '../../adapters/ipc/IpcEndpoint'
 import type { SessionPermissionServiceApi } from '../../application/services/SessionPermissionService'

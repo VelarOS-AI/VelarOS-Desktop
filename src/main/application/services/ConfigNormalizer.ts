@@ -1,13 +1,13 @@
 import type { SystemConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 
-import { isBlank, isBoolean, isString, toNullable } from '@velaros-ai/core'
+import { isBlank, isBoolean, isString, toNullable } from '@velaros-ai/velaros/core'
 import {
   type AgentProviderRuntimeConfig,
   type ChatProviderId,
   type ModelProviderCollectionApi,
-} from '@velaros-ai/model'
-import { modelProfiles } from '@velaros-ai/model'
+} from '@velaros-ai/velaros/model'
+import { modelProfiles } from '@velaros-ai/velaros/model'
 
 import {
   DefaultBrowserConfig,

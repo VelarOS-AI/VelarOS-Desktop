@@ -1,5 +1,5 @@
-import { isNotNull, Log, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isNotNull, Log, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import {
   DesktopDeviceIdHeader,

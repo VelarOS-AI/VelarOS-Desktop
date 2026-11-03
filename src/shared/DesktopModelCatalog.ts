@@ -1,8 +1,11 @@
 import type { AuxiliaryModelConfig, ChatConfig } from '@velaros/ipc'
 
-import { first, isBlank, isFalse } from '@velaros-ai/core'
-import { modelCatalog } from '@velaros-ai/model/catalog'
-import { DefaultProviderModels, ModelProviderOperationalManifests } from '@velaros-ai/model/catalog'
+import { first, isBlank, isFalse } from '@velaros-ai/velaros/core'
+import { modelCatalog } from '@velaros-ai/velaros/model/catalog'
+import {
+  DefaultProviderModels,
+  ModelProviderOperationalManifests,
+} from '@velaros-ai/velaros/model/catalog'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -10,7 +13,7 @@ import type {
   ProviderModelCatalog,
   ProviderModelCatalogEntry,
   ProviderScriptManifest,
-} from '@velaros-ai/model/contracts'
+} from '@velaros-ai/velaros/model/contracts'
 
 const UnsupportedDesktopProviderIds = new Set(['ollama', 'lmstudio', 'airjelly'])
 

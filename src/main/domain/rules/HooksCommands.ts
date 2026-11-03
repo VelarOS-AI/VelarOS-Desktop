@@ -4,9 +4,14 @@ import type { VelarHookCommand, VelarHookCommandKind, VelarHookSendTaskCommand }
 import { isSettingsTabRouteId, SettingsTabRouteIds } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { isNonBlankString, isPlainObject, isPresent, stableStringify } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { type ChatProviderId, ReasoningLevels } from '@velaros-ai/model/contracts'
+import {
+  isNonBlankString,
+  isPlainObject,
+  isPresent,
+  stableStringify,
+} from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { type ChatProviderId, ReasoningLevels } from '@velaros-ai/velaros/model/contracts'
 
 import type { HookCommandError, HookCommandIdentity, HookCommandPolicy } from '../types/HooksTypes'
 

@@ -6,9 +6,9 @@ import {
   type WebContents,
 } from 'electron'
 
-import { numberOrNull } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { numberOrNull } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import type { WebPage, WebSpacePort } from '@velaros-ai/velaros/web'
 
 import { WebSearchPartition } from '@shared/browser/browserWebviewPartition'

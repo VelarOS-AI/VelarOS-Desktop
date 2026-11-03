@@ -112,7 +112,7 @@ interface CodeStyleScopeOptions {
  * 而不是默默写出不编译的代码。宿主真把原语注入成全局时用 `assumeGlobals: true` 明说。
  */
 interface CodeStyleHelperOptions {
-  /** 默认来源模块，如 `'@velaros-ai/core'`。 */
+  /** 默认来源模块，如 `'@velaros-ai/velaros/core'`。 */
   module?: string
   /** 个别原语的来源覆盖，如 `{ stringifyPretty: '@my/json' }`。 */
   bySymbol?: Readonly<Record<string, string>>

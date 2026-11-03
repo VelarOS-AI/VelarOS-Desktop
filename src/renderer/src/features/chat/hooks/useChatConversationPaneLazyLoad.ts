@@ -7,8 +7,8 @@
  */
 import { useEffect, useState } from 'react'
 
-import { isFunction } from '@velaros-ai/core'
-import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isFunction } from '@velaros-ai/velaros/core'
+import { type TimerLease, TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import type { ChatConversationPane } from '@velaros-ai/ui/conversation'
 
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'

@@ -3,8 +3,8 @@ import { createHash, createPublicKey, verify } from 'node:crypto'
 import type { CloudAccountRuntimeResponse } from '@velaros/ipc'
 import type { CloudAccountSnapshot, CloudSignedOfflineAccountLease } from '@velaros/ipc'
 
-import { stableStringify } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { stableStringify } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { CloudOfflineRuntimeCache } from '../types/AccountTypes'
 

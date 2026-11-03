@@ -11,8 +11,8 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 
-import { isEmpty, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Label } from '@velaros-ai/ui/primitives/display/Label'

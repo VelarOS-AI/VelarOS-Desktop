@@ -16,8 +16,8 @@ import type {
 import type { CloudWebsitePageTarget } from '@velaros/ipc'
 import { useLocation } from 'react-router-dom'
 
-import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { CloudSignInDialog } from '@/components/shell/sidebar/CloudSignInDialog'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'

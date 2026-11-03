@@ -33,7 +33,7 @@ describe('RendererAgentBoundaryCheck', () => {
     assert.ok(result.bundledInputs >= 1)
   })
 
-  for (const specifier of ['@velaros-ai/agent', '@velaros-ai/agent/contracts']) {
+  for (const specifier of ['@velaros-ai/velaros/agent', '@velaros-ai/velaros/agent/contracts']) {
     it(`rejects the Agent runtime entry ${specifier}`, async () => {
       const repositoryRoot = await createFixture({
         rendererSource: `import { runtimeValue } from '${specifier}'\nvoid runtimeValue\n`,

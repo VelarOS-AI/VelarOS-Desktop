@@ -1,6 +1,6 @@
 import { type ReactElement, useMemo, useState } from 'react'
 
-import { isEmpty, toNullable } from '@velaros-ai/core'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 
 import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useI18n } from '@/i18n/core/I18nContext'

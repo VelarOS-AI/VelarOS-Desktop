@@ -2,13 +2,13 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { ChatConfig } from '@velaros/ipc'
 
-import { isBlank } from '@velaros-ai/core'
+import { isBlank } from '@velaros-ai/velaros/core'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
   ListProviderModelsRequest,
   ProviderModelCatalog,
-} from '@velaros-ai/model/contracts'
+} from '@velaros-ai/velaros/model/contracts'
 
 import {
   listDesktopModelProviderPresets,

@@ -75,7 +75,7 @@ test('⑤ --fix adds the named import for every primitive it introduces', () => 
       'src/a.ts':
         'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr)
@@ -118,10 +118,10 @@ test('⑤ an existing import from the same module is extended, not duplicated', 
   const rootDir = makeFixture(
     {
       'src/a.ts':
-        "import { isNumber } from '@velaros-ai/core'\n\n" +
+        "import { isNumber } from '@velaros-ai/velaros/core'\n\n" +
         'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string" && isNumber(1)\n}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
@@ -133,12 +133,12 @@ test('⑤ a multi-line sorted import block keeps its shape and sort order', () =
   const rootDir = makeFixture(
     {
       'src/a.ts':
-        "import {\n  isArray,\n  isNumber,\n  isTrue,\n} from '@velaros-ai/core'\n\n" +
+        "import {\n  isArray,\n  isNumber,\n  isTrue,\n} from '@velaros-ai/velaros/core'\n\n" +
         'export function probe(alpha: unknown): boolean {\n' +
         '  return typeof alpha === "string" && isArray([]) && isNumber(1) && isTrue(true)\n' +
         '}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
@@ -154,10 +154,10 @@ test('⑤ a type-only import of the same module is left alone; a value import is
   const rootDir = makeFixture(
     {
       'src/a.ts':
-        "import type { Nullable } from '@velaros-ai/core'\n\n" +
+        "import type { Nullable } from '@velaros-ai/velaros/core'\n\n" +
         'export function probe(alpha: unknown): Nullable<boolean> {\n  return typeof alpha === "string"\n}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
@@ -171,7 +171,7 @@ test('⑤ a top-level declaration of the same name DECLINES the repair — the f
   const before =
     'const isString = (value: unknown): value is string => true\n\n' +
     'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string" && isString(alpha)\n}\n'
-  const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/core' })
+  const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/velaros/core' })
   const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
   assert.equal(read(rootDir, 'src/a.ts'), before)
   assert.match(fixed.stdout + fixed.stderr, /already bound at that position by a local declaration/)
@@ -189,7 +189,7 @@ test('⑤ (a) an unrelated LOCAL binding deep in another function does not suppr
         '}\n\n' +
         'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
@@ -207,7 +207,7 @@ test('⑤ (b) a same-named symbol imported from ANOTHER module declines the repa
     '}\n'
   const rootDir = makeFixture(
     { 'src/a.ts': before, 'src/local-guards.ts': 'export const isString = (v: unknown) => true\n' },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
   assert.equal(read(rootDir, 'src/a.ts'), before)
@@ -222,7 +222,7 @@ test('⑤ (c) a parameter that would shadow the new import declines the repair',
     'export function probe(alpha: unknown, isString: number): boolean {\n' +
     '  return typeof alpha === "string" && isString > 0\n' +
     '}\n'
-  const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/core' })
+  const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/velaros/core' })
   const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
   assert.equal(read(rootDir, 'src/a.ts'), before)
   assert.match(fixed.stdout + fixed.stderr, /a parameter of the enclosing function/)
@@ -239,7 +239,7 @@ test('⑤ several fixes in one file keep their offsets while the import is added
         '  return first && second && third\n' +
         '}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
@@ -256,7 +256,7 @@ test('⑤ re-running --fix is idempotent: no duplicate import, no further rewrit
       'src/a.ts':
         'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const once = read(rootDir, 'src/a.ts')
@@ -270,7 +270,7 @@ test('⑤ the import lands after the file header comment, not inside it', () => 
       'src/a.ts':
         '/**\n * 文件头说明。\n */\n\nexport function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
@@ -288,7 +288,7 @@ test('⑤ a JSDoc attached to the first statement is not split from the statemen
         '/** 判断入参是不是字符串。 */\n' +
         'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
@@ -305,7 +305,7 @@ test('⑤ a shebang keeps the first line', () => {
       'src/a.ts':
         '#!/usr/bin/env node\nexport function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
@@ -316,13 +316,13 @@ test('⑤ a shebang keeps the first line', () => {
 // ——— 绑定身份：模块对了不等于符号对了 ————————————————————————————
 
 test('⑤ (d) an ALIASED import from the target module is NOT the primitive — the repair is declined', () => {
-  // 旧口径只比模块说明符：`import { toOptional as isString } from '@velaros-ai/core'` 被判成
+  // 旧口径只比模块说明符：`import { toOptional as isString } from '@velaros-ai/velaros/core'` 被判成
   // 「已经满足」，于是不补 import，而改写出的 `isString(alpha)` 调的是 `toOptional`。
   // 编译得过、语义全错——比 TS2304 更难发现的一档。
   const before =
-    "import { toOptional as isString } from '@velaros-ai/core'\n\n" +
+    "import { toOptional as isString } from '@velaros-ai/velaros/core'\n\n" +
     'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n'
-  const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/core' })
+  const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/velaros/core' })
   const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
   assert.equal(read(rootDir, 'src/a.ts'), before, 'the file must be byte-identical')
   assert.match(fixed.stdout + fixed.stderr, /aliased import \(`toOptional as isString`\)/)
@@ -333,10 +333,10 @@ test('⑤ (d2) a redundant self-alias IS the primitive and stays satisfied', () 
   const rootDir = makeFixture(
     {
       'src/a.ts':
-        "import { isString as isString } from '@velaros-ai/core'\n\n" +
+        "import { isString as isString } from '@velaros-ai/velaros/core'\n\n" +
         'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
     },
-    { helperModule: '@velaros-ai/core' }
+    { helperModule: '@velaros-ai/velaros/core' }
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
@@ -349,14 +349,14 @@ test('⑤ (e) a type-only import occupies the name in value space — aliased or
   // 再补一条同名值 import 是 TS2300，直接当值用是 TS1361。旧实现把整条 type-only import
   // 丢掉，于是照补不误。
   for (const [label, line] of [
-    ['aliased', "import type { Nullable as isString } from '@velaros-ai/core'"],
-    ['plain', "import type { isString } from '@velaros-ai/core'"],
-    ['inline', "import { type isString } from '@velaros-ai/core'"],
+    ['aliased', "import type { Nullable as isString } from '@velaros-ai/velaros/core'"],
+    ['plain', "import type { isString } from '@velaros-ai/velaros/core'"],
+    ['inline', "import { type isString } from '@velaros-ai/velaros/core'"],
   ]) {
     const before =
       `${line}\n\n` +
       'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n'
-    const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/core' })
+    const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/velaros/core' })
     const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
     assert.equal(read(rootDir, 'src/a.ts'), before, `${label}: the file must be byte-identical`)
     assert.match(fixed.stdout + fixed.stderr, /declined 1 autofix/, label)
@@ -374,7 +374,7 @@ test('⑤ (f) a top-level binding is seen even when the fix offset predates the 
     "function fail(): never { throw new Error('missing') }\n" +
     'const isFunction = (value: unknown): boolean => Boolean(value)\n' +
     'export const keep = isFunction\n'
-  const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/core' })
+  const rootDir = makeFixture({ 'src/a.ts': before }, { helperModule: '@velaros-ai/velaros/core' })
   const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
   assert.equal(read(rootDir, 'src/a.ts'), before, 'the file must be byte-identical')
   assert.match(fixed.stdout + fixed.stderr, /`isFunction` is already bound at that position/)

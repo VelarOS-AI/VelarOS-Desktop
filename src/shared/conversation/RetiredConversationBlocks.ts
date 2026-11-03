@@ -16,7 +16,7 @@ import {
   isString,
   isTrue,
   optionalWhen,
-} from '@velaros-ai/core'
+} from '@velaros-ai/velaros/core'
 
 import type { ProductConversationContentBlock } from './ProductConversation'
 

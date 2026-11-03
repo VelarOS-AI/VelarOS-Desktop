@@ -3,8 +3,8 @@ import { basename, extname } from 'node:path'
 import type { CloudFeedbackSubmission } from '@velaros/ipc'
 import JSZip, { type JSZipObject } from 'jszip'
 
-import { isEmpty, isNumber, isObject, isString, stringifyPretty } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isEmpty, isNumber, isObject, isString, stringifyPretty } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type {
   FeedbackEvidencePackageReport,

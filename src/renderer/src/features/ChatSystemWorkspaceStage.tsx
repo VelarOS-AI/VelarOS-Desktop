@@ -10,9 +10,9 @@ import { FileIcon } from '@phosphor-icons/react'
 import type { SystemLocalAttachmentFileResult } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 
-import { isEmpty, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
 import { FileTypeIcon } from '@velaros-ai/ui/primitives/display/FileTypeIcon'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 

@@ -20,8 +20,8 @@ import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { Script } from 'node:vm'
 
-import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
-import { nodeRuntimePackages } from '@velaros-ai/script'
+import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
+import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 import {
   builtinSkillDirectories,
   BuiltinSkillNames,
@@ -50,6 +50,8 @@ const result = spawnSync(
 assert.equal(result.status, 0, result.stderr)
 const {
   createConversationRuntime,
+  WorkspaceSession,
+  ConversationAgentBoard,
   createConversationConfiguration,
   createConversationRunChanges,
   createShellHostRegistry,
@@ -193,7 +195,7 @@ test(
     })
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
     t.after(() => new Promise((resolve) => server.close(resolve)))
-    const { createModelRuntimeComposition } = await import('@velaros-ai/model')
+    const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
     const composition = createModelRuntimeComposition({
       environment: {},
       providerScripts: { configPaths: [] },
@@ -327,7 +329,7 @@ test(
     })
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
     t.after(() => new Promise((resolve) => server.close(resolve)))
-    const { createModelRuntimeComposition } = await import('@velaros-ai/model')
+    const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
     const composition = createModelRuntimeComposition({
       environment: {},
       providerScripts: { configPaths: [] },
@@ -427,7 +429,7 @@ test(
           server.closeAllConnections()
         })
     )
-    const { createModelRuntimeComposition } = await import('@velaros-ai/model')
+    const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
     const composition = createModelRuntimeComposition({
       environment: {},
       providerScripts: { configPaths: [] },
@@ -3643,7 +3645,7 @@ test(
   'cancelling configuration aborts the shared model catalog transport',
   { timeout: 5000 },
   async () => {
-    const { createModelRuntimeComposition } = await import('@velaros-ai/model')
+    const { createModelRuntimeComposition } = await import('@velaros-ai/velaros/model')
     const controller = new AbortController()
     const started = Promise.withResolvers()
     let transportSignal
@@ -4333,5 +4335,146 @@ test(
       detailSequence: summary.turns[0].sequence,
     })
     assert.equal(restored.turns[0].detail.instructionManifest, manifest)
+  }
+)
+
+test(
+  'Desktop parent reply reaches the next child request once and projects incoming text',
+  { timeout: 30000 },
+  async (t) => {
+    const marker = 'parent-reply-unique-7391'
+    let childRequests = 0
+    const f = await fixture(t, async function* (frame, _signal, call) {
+      let text
+      if (call === 1)
+        text = execute(
+          frame,
+          `
+      import {start,wait,reply} from 'velaros:agents';
+      const job = await start({task:'Controlled communication child'});
+      const waiting = await wait({id:job.id});
+      if (waiting.status !== 'waiting') throw new Error(JSON.stringify(waiting));
+      await reply({id:job.id, requestId:waiting.pending[0].id, value:{text:'${marker}'}});
+      console.log(await wait({id:job.id}));
+    `
+        )
+      else if (call === 2)
+        text = execute(
+          frame,
+          "import {ask} from 'velaros:interaction'; console.log(await ask({message:'child-question-unique-7391'}));"
+        )
+      else if (
+        JSON.stringify(frame).includes(marker) &&
+        frame.instructions.includes('子任务只在本次分配范围内理解全貌')
+      ) {
+        childRequests++
+        text = done(frame, 'Child received parent reply.')
+      } else text = done(frame, 'Parent finished.')
+      yield { type: 'text', text }
+      yield { type: 'finish', reason: 'stop' }
+    })
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace, 'Verify parent reply'))
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+    assert.equal(childRequests, 1)
+    const activity =
+      f.events.filter((event) => event.kind === 'conversation-agent').at(-1)?.payload.activity ?? []
+    const replies = activity.filter((item) =>
+      item.payload.id.startsWith('conversation:communication:reply:')
+    )
+    assert.equal(replies.length, 1, JSON.stringify(activity))
+    assert.equal(replies[0].payload.text, marker)
+    assert(!activity.some((item) => item.payload.text === 'child-question-unique-7391'))
+  }
+)
+
+test(
+  'Desktop parent send survives real execution and cold trace replay exactly once',
+  { timeout: 45000 },
+  async (t) => {
+    const marker = 'parent-send-formal-6103'
+    let childReceived = 0
+    let controlOptions
+    const f = await fixture(
+      t,
+      async function* (frame, _signal, call) {
+        let text
+        if (call === 1)
+          text = execute(
+            frame,
+            `
+      import {start,wait,send,reply} from 'velaros:agents';
+      const job = await start({task:'Controlled send child'});
+      const waiting = await wait({id:job.id});
+      if (waiting.status !== 'waiting') throw new Error(JSON.stringify(waiting));
+      await send({id:job.id,input:'${marker}'});
+      await reply({id:job.id,requestId:waiting.pending[0].id,value:{text:'continue'}});
+      console.log(await wait({id:job.id}));
+    `
+          )
+        else if (call === 2)
+          text = execute(
+            frame,
+            "import {ask} from 'velaros:interaction'; console.log(await ask({message:'ready for parent send'}));"
+          )
+        else if (frame.instructions.includes('子任务只在本次分配范围内理解全貌')) {
+          assert(
+            JSON.stringify(frame).includes(marker),
+            'next child model request must contain send'
+          )
+          childReceived++
+          text = done(frame, 'Child consumed send.')
+        } else text = done(frame, 'Parent complete.')
+        yield { type: 'text', text }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        control: async (options) => {
+          controlOptions = options
+          return new WorkspaceSession(undefined, f.shells).openControl(options)
+        },
+      }
+    )
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace, 'Verify formal send'))
+    await run.accepted
+    await run.completed
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+    assert.equal(childReceived, 1)
+    const live = f.events.filter((e) => e.kind === 'conversation-agent').at(-1).payload
+    const sends = (activity) =>
+      activity.filter((item) => item.payload.id.startsWith('conversation:communication:send:'))
+    assert.equal(sends(live.activity).length, 1)
+    assert.equal(sends(live.activity)[0].payload.text, marker)
+    assert(sends(live.activity)[0].payload.parentInput.appliedTurnId)
+    await f.runtime.close()
+    const reopened = createConversationRuntime(f.options)
+    t.after(() => reopened.close())
+    await reopened.debugTrace('session')
+    await reopened.close()
+    assert(controlOptions)
+    // 独立冷打开持久目录；必须在 fixture 删除目录前释放 SQLite 句柄。
+    const coldHandle = await new WorkspaceSession(undefined, f.shells).openControl(controlOptions)
+    try {
+      const restored = []
+      const board = new ConversationAgentBoard((value) => restored.push(value))
+      let after = 0
+      do {
+        const page = await coldHandle.trace({ after, limit: 32, fullContent: true })
+        for (const turn of page.turns) board.trace(turn, () => null)
+        if (page.nextAfter === null) break
+        assert(page.nextAfter > after)
+        after = page.nextAfter
+      } while (after > 0)
+      await board.refresh((query) => coldHandle.trace(query))
+      const cold = restored.at(-1)
+      assert(cold, 'cold parent trace restores the child board')
+      assert.deepEqual(sends(cold.activity), sends(live.activity))
+      const snapshot = JSON.stringify(cold.activity)
+      await board.refresh((query) => coldHandle.trace(query))
+      assert.equal(JSON.stringify(restored.at(-1).activity), snapshot)
+    } finally {
+      await coldHandle.close()
+    }
   }
 )

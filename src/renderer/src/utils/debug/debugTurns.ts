@@ -1,6 +1,6 @@
 import type { ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
-import { isEmpty, isNull } from '@velaros-ai/core'
+import { isEmpty, isNull } from '@velaros-ai/velaros/core'
 
 import type { I18nContextValue } from '@/i18n/core/i18n.shared'
 import type { ChatTraceTone } from '@/utils/chat/chatTrace.utils'

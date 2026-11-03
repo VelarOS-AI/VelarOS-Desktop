@@ -6,8 +6,8 @@ import type {
   UserActionCardAction,
 } from '@velaros/ipc/protocol'
 
-import { isArray, isBlank, isFalse, isString, toNullable } from '@velaros-ai/core'
-import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/model/contracts'
+import { isArray, isBlank, isFalse, isString, toNullable } from '@velaros-ai/velaros/core'
+import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import type {
   ConversationMessageRunMarker,
   ConversationRuntimeView,

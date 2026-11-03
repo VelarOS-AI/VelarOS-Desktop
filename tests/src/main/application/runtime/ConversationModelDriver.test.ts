@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import type { ModelDriver, ModelTurnDelta, ModelTurnRequest } from '@velaros-ai/model'
+import type { ModelDriver, ModelTurnDelta, ModelTurnRequest } from '@velaros-ai/velaros/model'
 
 import { ConversationModelDriver } from '../../../../../src/main/application/runtime/ConversationModelDriver'
 import { ConversationModelQueue } from '../../../../../src/main/application/runtime/ConversationModelQueue'

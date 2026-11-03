@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 
 const BrowserModelRuntimeSpecifiers = new Set([
-  '@velaros-ai/model/catalog',
-  '@velaros-ai/model/contracts',
+  '@velaros-ai/velaros/model/catalog',
+  '@velaros-ai/velaros/model/contracts',
 ])
 const RendererFacingSourceDirectories = Object.freeze([
   'src/renderer',
@@ -18,7 +18,7 @@ const RendererFacingSourceDirectories = Object.freeze([
 const SourceExtensions = new Set(['.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx'])
 const IgnoredDirectories = new Set(['artifacts', 'build', 'dist', 'node_modules'])
 const ModelRuntimeSpecifierPattern =
-  /\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)['"](@velaros-ai\/model(?:\/[^'"]+)?)['"]/gu
+  /\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)['"](@velaros-ai\/(?:velaros\/)?model(?:\/[^'"]+)?)['"]/gu
 
 export class RendererModelBoundaryCheck {
   constructor({ repositoryRoot, sourceDirectories = RendererFacingSourceDirectories }) {
@@ -49,7 +49,7 @@ export class RendererModelBoundaryCheck {
         if (BrowserModelRuntimeSpecifiers.has(specifier)) return []
         const line = source.slice(0, match.index).split(/\r?\n/u).length
         return [
-          `${this.normalizePath(filePath)}:${line} imports ${specifier}; renderer-facing code must use @velaros-ai/model/contracts or @velaros-ai/model/catalog.`,
+          `${this.normalizePath(filePath)}:${line} imports ${specifier}; renderer-facing code must use @velaros-ai/velaros/model/contracts or @velaros-ai/velaros/model/catalog.`,
         ]
       })
     })
@@ -66,8 +66,8 @@ export class RendererModelBoundaryCheck {
         platform: 'browser',
         stdin: {
           contents:
-            "import * as ModelCatalog from '@velaros-ai/model/catalog';\n" +
-            "import * as ModelContracts from '@velaros-ai/model/contracts';\n" +
+            "import * as ModelCatalog from '@velaros-ai/velaros/model/catalog';\n" +
+            "import * as ModelContracts from '@velaros-ai/velaros/model/contracts';\n" +
             'console.log(Object.keys(ModelCatalog), Object.keys(ModelContracts));\n',
           loader: 'js',
           resolveDir: this.repositoryRoot,

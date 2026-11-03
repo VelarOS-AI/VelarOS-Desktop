@@ -1,7 +1,7 @@
 import type { ChatMessage, TextBlock } from '@velaros/ipc/protocol'
 
-import { toNullable, toOptional } from '@velaros-ai/core'
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import { toNullable, toOptional } from '@velaros-ai/velaros/core'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import {
   WorkspaceSpaceKind,

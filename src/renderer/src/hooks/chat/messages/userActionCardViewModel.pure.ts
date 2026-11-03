@@ -15,7 +15,7 @@ import {
   toNullable,
   toOptional,
   trimmedStringOrEmpty,
-} from '@velaros-ai/core'
+} from '@velaros-ai/velaros/core'
 import type {
   FormDraftValue,
   FormDraftValues,

@@ -1,7 +1,7 @@
 import type { StreamStatePayload } from '@velaros/ipc/protocol'
 
-import { isNull } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isNull } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ActTurnTrace } from '@velaros-ai/velaros/contracts'
 
 import { usageTelemetryFromTrace } from '../../domain/rules/ConversationRules'

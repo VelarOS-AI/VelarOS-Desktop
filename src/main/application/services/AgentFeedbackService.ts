@@ -1,7 +1,7 @@
 import { release } from 'node:os'
 
-import { stringifyPretty } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { stringifyPretty } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import {
   createFeedbackEvidencePackage,

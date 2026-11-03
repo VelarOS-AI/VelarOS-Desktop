@@ -1,4 +1,4 @@
-import { isNonBlankString } from '@velaros-ai/core'
+import { isNonBlankString } from '@velaros-ai/velaros/core'
 
 import { type ChatSession } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { type ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'

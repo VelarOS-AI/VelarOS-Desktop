@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 
-import { Result } from '@velaros-ai/core/result'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { DefaultChatConfig } from '@shared/constants/config'
 

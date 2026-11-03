@@ -13,10 +13,10 @@ import {
   type CloudWebsitePageTarget,
 } from '@velaros/ipc'
 
-import { isFalse, isNull, Log, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
-import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
+import { isFalse, isNull, Log, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
+import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
 
 import { userFacingError } from '@shared/UserFacingError'
 import { accountMarketToWebsiteMarket } from '@shared/VelarOSOfficialWebsite'

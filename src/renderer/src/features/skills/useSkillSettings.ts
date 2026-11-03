@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 
-import { Result } from '@velaros-ai/core/result'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { rendererIpc } from '@/ipc'
 

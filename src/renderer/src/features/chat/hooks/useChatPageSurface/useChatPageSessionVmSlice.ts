@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo } from 'react'
 
-import { isEmpty, toNullable } from '@velaros-ai/core'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 
 import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
 import { useChatPageChromeState } from '@/features/browser/hooks/useChatPageChromeState'

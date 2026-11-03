@@ -1,5 +1,5 @@
-import { isEmpty } from '@velaros-ai/core'
-import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isEmpty } from '@velaros-ai/velaros/core'
+import { type TimerLease, TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 /** 两次定时重读追踪至少隔多久，毫秒。 */
 const RefreshIntervalMs = 1_000

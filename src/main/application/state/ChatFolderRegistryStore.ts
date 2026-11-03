@@ -2,8 +2,8 @@ import { readFile } from 'node:fs/promises'
 
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
-import { Log } from '@velaros-ai/core'
-import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
+import { Log } from '@velaros-ai/velaros/core'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { userFacingError } from '@shared/UserFacingError'
 

@@ -1,10 +1,10 @@
 // 完成任务使用平台多轮整理，旧文本待办保留兼容提取。
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import {
   type AgentModelResolverApi,
   createAiSdkModelDriver,
   type ModelRequestClientApi,
-} from '@velaros-ai/model'
+} from '@velaros-ai/velaros/model'
 import { createMemoryConsolidation, createRuntime } from '@velaros-ai/velaros'
 
 import {

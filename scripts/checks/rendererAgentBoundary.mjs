@@ -16,7 +16,7 @@ const ChatProtocolEntry = 'packages/ipc/src/protocol/index.ts'
 const SourceExtensions = new Set(['.js', '.jsx', '.mjs', '.mts', '.ts', '.tsx'])
 const IgnoredDirectories = new Set(['artifacts', 'build', 'dist', 'node_modules'])
 const AgentRuntimeSpecifierPattern =
-  /\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)['"](@velaros-ai\/agent(?:\/[^'"]+)?)['"]/gu
+  /\b(?:from\s*|import\s*(?:\(\s*)?|require\s*\(\s*)['"](@velaros-ai\/(?:velaros\/)?agent(?:\/[^'"]+)?)['"]/gu
 
 export class RendererAgentBoundaryCheck {
   constructor({

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import type { AuxiliaryModelConfig, ChatConfig } from '@velaros/ipc'
 
-import { createModelRuntimeComposition } from '@velaros-ai/model'
+import { createModelRuntimeComposition } from '@velaros-ai/velaros/model'
 
 import { resolveAuxiliaryModelRuntime } from '../../../../src/main/application/runtime/AuxiliaryModelRuntime'
 import { createExecutionChatConfigResolver } from '../../../../src/main/domain/rules/ModelExecutionChatConfig'

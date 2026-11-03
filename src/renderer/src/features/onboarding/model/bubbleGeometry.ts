@@ -1,4 +1,4 @@
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 
 /**
  * 引导气泡几何计算（静态 tour 与 AI 动态引导共用）：

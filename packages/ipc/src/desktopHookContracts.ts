@@ -1,6 +1,6 @@
 /** Desktop Hook 产品契约。 */
 
-import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/model/contracts'
+import type { ChatProviderId, ReasoningLevel } from '@velaros-ai/velaros/model/contracts'
 
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { ExecutionModeId, InteractionValue } from './protocol'

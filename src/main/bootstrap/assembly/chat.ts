@@ -1,7 +1,7 @@
 import { IpcChannel } from '@velaros/ipc'
 
-import { isArray, isRecord, isString } from '@velaros-ai/core'
-import type { AgentModelResolverApi } from '@velaros-ai/model'
+import { isArray, isRecord, isString } from '@velaros-ai/velaros/core'
+import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
 
 import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 

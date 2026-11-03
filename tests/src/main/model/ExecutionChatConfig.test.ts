@@ -7,7 +7,7 @@ import type {
   ChatProviderId,
   ModelAdapterRegistryApi,
   ProviderScriptManifest,
-} from '@velaros-ai/model'
+} from '@velaros-ai/velaros/model'
 
 import { createExecutionChatConfigResolver } from '../../../../src/main/domain/rules/ModelExecutionChatConfig'
 

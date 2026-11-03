@@ -15,7 +15,7 @@ import {
 import type { CloudAccountRewardsSnapshot } from '@velaros/ipc'
 import { useNavigate } from 'react-router-dom'
 
-import { isEmpty, Log } from '@velaros-ai/core'
+import { isEmpty, Log } from '@velaros-ai/velaros/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Badge } from '@velaros-ai/ui/primitives/display/Badge'
 

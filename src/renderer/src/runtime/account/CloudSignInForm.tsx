@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactElement, useState } from 'react'
 import type { CloudWebsitePageTarget } from '@velaros/ipc'
 
-import { isPresent, Log } from '@velaros-ai/core'
+import { isPresent, Log } from '@velaros-ai/velaros/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Input } from '@velaros-ai/ui/primitives/forms/Input'
 

@@ -1,4 +1,4 @@
-import type { SerializedError } from '@velaros-ai/core/error'
+import type { SerializedError } from '@velaros-ai/velaros/core/error'
 
 import type { ChatStreamEvent, StreamStatePayload } from '../index'
 import {

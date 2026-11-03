@@ -11,9 +11,9 @@ import {
 } from '@velaros/ipc'
 import JSZip from 'jszip'
 
-import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { createMemoryTransport } from '@velaros-ai/core/logger'
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { createMemoryTransport } from '@velaros-ai/velaros/core/logger'
 
 import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
 import type { CloudAccountServiceOptions } from '@main/application/services/CloudAccountService'

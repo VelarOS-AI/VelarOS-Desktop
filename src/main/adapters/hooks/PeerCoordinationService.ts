@@ -8,8 +8,8 @@ import type {
 import { IpcChannel } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
-import { stableStringify, toNullable, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { stableStringify, toNullable, toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { isWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { userFacingError } from '@shared/UserFacingError'

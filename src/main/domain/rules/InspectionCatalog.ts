@@ -5,8 +5,8 @@ import {
 } from '@velaros/ipc'
 import type { ChatFolderRegistryEntry, ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
-import { isArray, isNumber, toNullable } from '@velaros-ai/core'
-import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+import { isArray, isNumber, toNullable } from '@velaros-ai/velaros/core'
+import { asRecord, readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import {
   isWorkspaceSpaceKind,

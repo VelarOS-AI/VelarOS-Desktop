@@ -1,8 +1,8 @@
 // 子任务详情按需读取，侧栏和工作区舞台共用同一恢复路径。
 import { useEffect, useState } from 'react'
 
-import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
+import { isArray, isEmpty, isNumber, isObject, Log, toNullable } from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import type { ChatWorkerThread } from '@/hooks/chat/runtime/models/chatTypes'
 import { rendererIpc } from '@/ipc'

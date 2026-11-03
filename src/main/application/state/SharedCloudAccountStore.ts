@@ -3,10 +3,10 @@ import { join } from 'node:path'
 
 import type { CloudPasswordSession } from '@velaros/ipc'
 
-import { isNull, Log, readErrnoCode, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { writeFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isNull, Log, readErrnoCode, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { writeFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { parseSharedCloudAccountRegistry } from '../../domain/rules/AccountCredentials'
 import type {

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ConfigKeyValue, DesktopBrowserConfig, SystemConfig } from '@velaros/ipc'
 
-import { AppError, Log } from '@velaros-ai/core'
-import type { Result } from '@velaros-ai/core/result'
-import { Result as ResultFactory } from '@velaros-ai/core/result'
+import { AppError, Log } from '@velaros-ai/velaros/core'
+import type { Result } from '@velaros-ai/velaros/core/result'
+import { Result as ResultFactory } from '@velaros-ai/velaros/core/result'
 
 import { DefaultBrowserConfig, DefaultSystemConfig } from '@shared/constants/config'
 import type {

@@ -1,6 +1,6 @@
 import { app } from 'electron'
 
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 
 import { type IpcRegistryApi } from '../../adapters/ipc/IpcRegistry'
 import {

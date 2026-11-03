@@ -3,7 +3,7 @@ import type { PluginPermissionId, PluginPermissionStatus } from '@velaros/ipc'
 import { type SystemNotificationPermissionStatus } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 
-import { Result } from '@velaros-ai/core/result'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'

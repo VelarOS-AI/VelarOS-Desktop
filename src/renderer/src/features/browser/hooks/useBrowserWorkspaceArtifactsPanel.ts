@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { BrowserWorkspaceArtifactsOverview } from '@velaros/ipc'
 import type { ProjectReadFileResult } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { rendererIpc } from '@/ipc'
 

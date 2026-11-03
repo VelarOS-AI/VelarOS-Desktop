@@ -11,7 +11,7 @@ import {
 import { type CheckReportSection, defineCheck } from '../../engine/index'
 import type { FixContext } from '../../engine/plugin'
 
-const CoreUnknownJsonRecordSpecifier = '@velaros-ai/core/utils/unknownJsonRecord'
+const CoreUnknownJsonRecordSpecifier = '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 const UnknownJsonRecordImportSpecifiers = new Set([CoreUnknownJsonRecordSpecifier])
 
 /** 禁止在业务源码里手写与 canonical 模块同名的局部克隆。 */
@@ -24,17 +24,17 @@ const ForbiddenDuplicateHelperNames = new Set([
 ])
 
 /**
- * 强制直接使用 `@velaros-ai/core/utils/unknownJsonRecord` 解析 `unknown`/JSON，
+ * 强制直接使用 `@velaros-ai/velaros/core/utils/unknownJsonRecord` 解析 `unknown`/JSON，
  * 禁止散落 record/字段读取副本，也禁止经 renderer 根级总桶间接引用。
  */
 const canonicalUnknownJsonRecord = defineCheck({
   id: 'velaros/code-style/canonical-unknown-json-record',
   title: 'Canonical unknown JSON record helpers',
   description:
-    'JSON payload 收窄与字段读取必须直接使用 @velaros-ai/core/utils/unknownJsonRecord，避免 renderer 根级总桶扩大启动依赖图。',
+    'JSON payload 收窄与字段读取必须直接使用 @velaros-ai/velaros/core/utils/unknownJsonRecord，避免 renderer 根级总桶扩大启动依赖图。',
   verifies: [
     '禁止声明 canonical record/字段读取器的同名函数、方法与 const 箭头克隆。',
-    'renderer 直接从 @velaros-ai/core/utils/unknownJsonRecord 取用字段读取器，不经根级 @utils 总桶。',
+    'renderer 直接从 @velaros-ai/velaros/core/utils/unknownJsonRecord 取用字段读取器，不经根级 @utils 总桶。',
   ],
   tags: ['code-style', 'json', 'architecture'],
   defaultSeverity: 'error',
@@ -66,9 +66,9 @@ function reportForbiddenDuplicateDeclarations(
     ruleId: 'duplicate-unknown-json-helper',
     file: relativePath,
     line,
-    message: `${relativePath}:${line}: local "${name}" duplicates @velaros-ai/core/utils/unknownJsonRecord — import the canonical helper instead (${snippetOf(sourceFile, node)}).`,
+    message: `${relativePath}:${line}: local "${name}" duplicates @velaros-ai/velaros/core/utils/unknownJsonRecord — import the canonical helper instead (${snippetOf(sourceFile, node)}).`,
     fingerprintInput: `${relativePath}::${line}::${name}`,
-    suggestion: `Delete this helper and use \`${name}\` from \`@velaros-ai/core/utils/unknownJsonRecord\`.`,
+    suggestion: `Delete this helper and use \`${name}\` from \`@velaros-ai/velaros/core/utils/unknownJsonRecord\`.`,
   })
 }
 

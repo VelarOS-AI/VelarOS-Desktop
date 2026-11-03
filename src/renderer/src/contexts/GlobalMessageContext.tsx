@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useMemo } from 'react'
 import { toast, Toaster } from 'sonner'
 
-import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/core'
+import { isPresent, optionalWhen, optionalWhenLazy } from '@velaros-ai/velaros/core'
 
 import {
   type GlobalMessagePosition,

@@ -1,7 +1,7 @@
-import type { ActRunEvent, AgentJob } from '@velaros-ai/agent'
-import { isNull, isPlainObject, isString, Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import type { ActRunEvent, AgentJob } from '@velaros-ai/velaros/agent'
 import type { ActAgentSummary, ActTurnTrace } from '@velaros-ai/velaros/contracts'
+import { isNull, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import {
   type ConversationAgentProjection,
@@ -89,7 +89,13 @@ export class ConversationAgentBoard {
       try {
         const input: unknown = JSON.parse(call.input)
         if (!isPlainObject(input) || !isString(input.id) || !isString(input.requestId)) continue
-        const value = isString(input.value) ? input.value : JSON.stringify(input.value)
+        const value = isString(input.value)
+          ? input.value
+          : isPlainObject(input.value) &&
+              isString(input.value.text) &&
+              Object.keys(input.value).length === 1
+            ? input.value.text
+            : JSON.stringify(input.value)
         if (!value) continue
         const replies = this.replies.get(input.id) ?? new Map<string, string>()
         replies.set(input.requestId, value)

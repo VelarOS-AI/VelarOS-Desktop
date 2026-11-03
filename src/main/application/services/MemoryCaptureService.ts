@@ -1,7 +1,7 @@
 // 宿主持久化每份增量，后台串行提取；模型失败重试，删除与提交共享同一事务边界。
-import { isNotUndefined, Log, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isNotUndefined, Log, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { type TimerLease, TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import type {
   MemoryEntry,
   MemoryIdInput,

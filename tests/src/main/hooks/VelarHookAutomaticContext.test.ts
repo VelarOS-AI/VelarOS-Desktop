@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import type { VelarHookCommand, VelarHookEvent } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import {
   type VelarHookCommandAdapters,

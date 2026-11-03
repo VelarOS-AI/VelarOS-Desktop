@@ -1,4 +1,4 @@
-import { isString } from '@velaros-ai/core'
+import { isString } from '@velaros-ai/velaros/core'
 
 /** 没有有效持久化偏好时使用的出厂主题色。 */
 export const DEFAULT_PRIMARY_COLOR = '#2563eb'

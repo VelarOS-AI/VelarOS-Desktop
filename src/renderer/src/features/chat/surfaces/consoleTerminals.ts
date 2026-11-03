@@ -14,7 +14,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 import type { ShellConsoleChannel } from '@velaros-ai/velaros/execution/contracts'
 
 import { rendererIpc } from '@/ipc'

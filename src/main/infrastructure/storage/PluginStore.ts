@@ -6,9 +6,9 @@ import { join } from 'node:path'
 import type { DesktopPluginManifest } from '@velaros/ipc'
 import { t as inspect, x as extract } from 'tar'
 
-import { isObject } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+import { isObject } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import {
   PluginIndexSchema,

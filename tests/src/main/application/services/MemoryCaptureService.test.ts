@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { afterEach, test } from 'bun:test'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { createMemoryStore, type MemoryStoreApi } from '@velaros-ai/velaros/memory'
 
 import {

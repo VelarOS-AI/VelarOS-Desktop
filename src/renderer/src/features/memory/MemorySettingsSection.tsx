@@ -1,7 +1,7 @@
 import { Fragment, type ReactElement, useState } from 'react'
 import { ArrowClockwiseIcon, EyeIcon, EyeSlashIcon, TrashIcon } from '@phosphor-icons/react'
 
-import { isEmpty, isPresent } from '@velaros-ai/core'
+import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

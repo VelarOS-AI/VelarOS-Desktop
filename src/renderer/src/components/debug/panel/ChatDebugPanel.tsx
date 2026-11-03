@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { stringifyPretty } from '@velaros-ai/core'
+import { stringifyPretty } from '@velaros-ai/velaros/core'
 
 import {
   type ChatRuntimeState,

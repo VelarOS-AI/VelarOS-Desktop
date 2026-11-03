@@ -1,6 +1,6 @@
 import { app, dialog } from 'electron'
 
-import { createModelRuntimeComposition } from '@velaros-ai/model'
+import { createModelRuntimeComposition } from '@velaros-ai/velaros/model'
 
 import { WindowManager } from '../../adapters/windows/WindowManager'
 import {

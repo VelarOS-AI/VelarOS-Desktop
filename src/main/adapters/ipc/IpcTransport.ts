@@ -8,7 +8,7 @@ import type {
 import type { BrowserWindow, IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
 import { ipcMain } from 'electron'
 
-import { logRuntime } from '@velaros-ai/core/logger'
+import { logRuntime } from '@velaros-ai/velaros/core/logger'
 
 import { listAppWindows } from '../windows/WindowIdentity'
 

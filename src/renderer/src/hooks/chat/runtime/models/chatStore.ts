@@ -24,7 +24,7 @@ import type { Dispatch, SetStateAction } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
-import { isFunction, toNullable } from '@velaros-ai/core'
+import { isFunction, toNullable } from '@velaros-ai/velaros/core'
 
 import { isFolderMemberArchived } from '../../state/session/chatFolderArchiveState.pure'
 import { createFreshFolder } from '../../state/session/chatSessionFactories'

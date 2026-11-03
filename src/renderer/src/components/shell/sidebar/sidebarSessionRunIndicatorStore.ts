@@ -1,4 +1,4 @@
-import { isFiniteNumber, toNullable } from '@velaros-ai/core'
+import { isFiniteNumber, toNullable } from '@velaros-ai/velaros/core'
 
 const FeatureActivatedAtStorageKey = 'velaros:sidebar-run-indicators:activated-at:v1'
 const ViewedIndicatorStorageKeyPrefix = 'velaros:sidebar-run-indicators:viewed:v1:'

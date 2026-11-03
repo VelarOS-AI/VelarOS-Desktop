@@ -1,8 +1,11 @@
 /** 设置和聊天菜单订阅同一份供应商校验状态，过期响应不能覆盖新配置。 */
 import { useCallback, useSyncExternalStore } from 'react'
 
-import { AppError, isBlank } from '@velaros-ai/core'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
+import { AppError, isBlank } from '@velaros-ai/velaros/core'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+} from '@velaros-ai/velaros/model/contracts'
 
 import {
   getDesktopModelProviderPreset,

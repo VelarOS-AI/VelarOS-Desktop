@@ -1,6 +1,6 @@
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
-import { isEmpty, isNonBlankString, isNotNull, isPresent } from '@velaros-ai/core'
+import { isEmpty, isNonBlankString, isNotNull, isPresent } from '@velaros-ai/velaros/core'
 
 import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatFolder, ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'

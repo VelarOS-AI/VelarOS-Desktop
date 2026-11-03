@@ -5,7 +5,7 @@ import type {
   StreamStatePayload,
 } from '@velaros/ipc/protocol'
 
-import { isNotUndefined, isPresent } from '@velaros-ai/core'
+import { isNotUndefined, isPresent } from '@velaros-ai/velaros/core'
 import type { ActTurnTrace, GoalState } from '@velaros-ai/velaros/contracts'
 
 import { userFacingError } from '../../../shared/UserFacingError'

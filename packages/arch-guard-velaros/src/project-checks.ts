@@ -146,7 +146,7 @@ const VELAROS_PROJECT_CHECK_SPECS: readonly ProjectCheckSpec[] = [
       '应用源码文件是否退化成纯 re-export shim。',
       '是否出现行内 import() 类型引用、title 类 JSX 属性的 `|| undefined`、冗余的可选字符串兜底块。',
       '源码是否绕过 AppError、显式探测全局 undefined，或在 renderer 用 globalThis / 可选链访问浏览器全局与 preload 桥。',
-      '运行时代码是否绕过 @velaros-ai/core/utils/FilePersistence 手写 tmp + writeFile + rename 原子持久化。',
+      '运行时代码是否绕过 @velaros-ai/velaros/core/utils/FilePersistence 手写 tmp + writeFile + rename 原子持久化。',
       'main 的直接 node:fs 访问是否只在存储设施和已登记的领域存储、宿主适配器里。',
       'renderer 是否只在 src/renderer/src/ipc.ts 内访问 window.electron。',
       'renderer 是否绕过根 barrel 与急加载 barrel，ChatPage 表面的私有钩子是否外泄。',

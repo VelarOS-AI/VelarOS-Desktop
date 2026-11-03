@@ -2,8 +2,8 @@
 import { mkdir, readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-import { Log } from '@velaros-ai/core'
-import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+import { Log } from '@velaros-ai/velaros/core'
+import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import {
   type MemoryCaptureState,

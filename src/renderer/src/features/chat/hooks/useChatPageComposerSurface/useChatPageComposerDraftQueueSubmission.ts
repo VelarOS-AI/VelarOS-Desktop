@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { UserActionCard, UserActionCardResult } from '@velaros/ipc/protocol'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import { useSkillCatalog } from '@/features/skills/useSkillCatalog'
 import { useWidgetPromptBridge } from '@/hooks/chat/bridges/useWidgetPromptBridge'

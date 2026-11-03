@@ -9,9 +9,16 @@ import type {
   ChatStreamSnapshotItem,
 } from '@velaros/ipc/protocol'
 
-import { isArray, isBoolean, isEmpty, isPlainObject, isPresent, isString } from '@velaros-ai/core'
-import { textFileIo } from '@velaros-ai/core/text-files'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import {
+  isArray,
+  isBoolean,
+  isEmpty,
+  isPlainObject,
+  isPresent,
+  isString,
+} from '@velaros-ai/velaros/core'
+import { textFileIo } from '@velaros-ai/velaros/core/text-files'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { userFacingError } from '@shared/UserFacingError'
 

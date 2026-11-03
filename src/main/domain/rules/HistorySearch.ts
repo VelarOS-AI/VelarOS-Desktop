@@ -8,8 +8,8 @@ import {
   isRecord,
   isString,
   truncate,
-} from '@velaros-ai/core'
-import { stringifyPretty } from '@velaros-ai/core/utils/json'
+} from '@velaros-ai/velaros/core'
+import { stringifyPretty } from '@velaros-ai/velaros/core/utils/json'
 
 import { createSearchSnippet, extractSearchTerms, normalizeSearchText } from '@shared/searchText'
 

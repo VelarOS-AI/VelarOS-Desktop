@@ -1,4 +1,4 @@
-import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
+import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
 /** 查看器路径规整：绝对 / 相对聊天路径统一折算成工作区相对路径。 */
 
 /** 与旧 workbench chat 路径语义对齐：根外绝对路径返回 null,根本身返回 '.'。 */

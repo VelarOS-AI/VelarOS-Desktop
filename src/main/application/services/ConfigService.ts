@@ -2,9 +2,9 @@ import type { DesktopBrowserConfig, SystemConfig } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 import { type AppConfigMap, ConfigKey, type ConfigKeyValue } from '@velaros/ipc'
 
-import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import type { ChatProviderId, ModelProviderCollectionApi } from '@velaros-ai/model'
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import type { ChatProviderId, ModelProviderCollectionApi } from '@velaros-ai/velaros/model'
 
 import {
   isDesktopModelProviderIdSupported,

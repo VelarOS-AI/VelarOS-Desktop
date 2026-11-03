@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import type { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import type { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import {
   createTimerScopeLifecycleState,

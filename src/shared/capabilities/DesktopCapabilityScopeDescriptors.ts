@@ -1,5 +1,5 @@
-import { toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { BuiltinSkillNames } from '@velaros-ai/velaros/skills/contracts'
 
 import { WorkspaceSpaceKind as Scope, type WorkspaceSpaceKind } from './DesktopCapabilityScopes'

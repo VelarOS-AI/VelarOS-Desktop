@@ -1,13 +1,13 @@
 import type { ChatConfig } from '@velaros/ipc'
 import { type SystemConfig } from '@velaros/ipc'
 
-import { isFalse } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isFalse } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type {
   ChatProviderId,
   ModelAdapterRegistryApi,
   ModelProviderCollectionApi,
-} from '@velaros-ai/model'
+} from '@velaros-ai/velaros/model'
 
 import { isDesktopModelProviderIdSupported } from '@shared/DesktopModelCatalog'
 import { userFacingError } from '@shared/UserFacingError'

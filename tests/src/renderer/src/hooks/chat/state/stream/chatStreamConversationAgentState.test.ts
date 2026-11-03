@@ -245,17 +245,15 @@ void test('父子问答独立成消息且重放不重复', () => {
   )
   const first = agent(createSession(), { activity: [...activity('run-1'), ...events] })
   const messages = first.workerThreads[0]!.messages
-  assert.equal(messages.length, 3)
+  assert.equal(messages.length, 2)
+  assert.equal(messages[1]!.role, 'user')
+  assert.deepEqual(messages[1]!.blocks, [{ type: 'text', text: '父回复' }])
+  assert.equal(messages[1]!.peerOrigin!.sessionId, first.id)
+  assert.equal(messages[1]!.peerOrigin!.relation, 'parent')
   assert.deepEqual(
-    messages.slice(1).map((m) => m.role),
-    ['user', 'user']
+    projectProductConversationMessageForUi(messages[1]!).peerOrigin,
+    messages[1]!.peerOrigin
   )
-  assert.deepEqual(
-    messages.slice(1).map((m) => m.blocks),
-    [[{ type: 'text', text: '子提问' }], [{ type: 'text', text: '父回复' }]]
-  )
-  assert.ok(messages[1]!.peerOrigin)
-  assert.equal(messages[2]!.peerOrigin!.sessionId, first.id)
   assert.deepEqual(
     agent(first, { activity: [...activity('run-1'), ...events] }).workerThreads[0]!.messages,
     messages
@@ -299,4 +297,81 @@ void test('新会话工厂保留显式模型及执行模式', () => {
   assert.equal(session.goalMode, true)
   assert.equal(session.planMode, true)
   assert.equal(createSession({ space: 'system', goalMode: true }).goalMode, false)
+})
+
+void test('父消息切开后续回合且重复快照保持位置', () => {
+  const before = activity('run-1').map((event) => ({ ...event, timestamp: 1100 }))
+  const reply = {
+    kind: 'conversation-text' as const,
+    timestamp: 1200,
+    payload: {
+      id: 'conversation:communication:reply:q1',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      phase: 'accepted' as const,
+      text: '父回复',
+    },
+  }
+  const after = {
+    kind: 'conversation-text' as const,
+    timestamp: 1300,
+    payload: {
+      runId: 'run-1',
+      phase: 'accepted' as const,
+      id: 'conversation:run-1:turn-2',
+      turnId: 'turn-2',
+      text: '收到后继续',
+    },
+  }
+  const events = [...before, reply, after]
+  const first = agent(createSession(), { activity: events })
+  const messages = first.workerThreads[0]!.messages
+  assert.deepEqual(
+    messages.map((m) => (m.blocks[0]?.type === 'text' ? m.blocks[0].text : '')),
+    ['Result of run-1', '父回复', '收到后继续']
+  )
+  assert.equal(messages[1]!.guidanceStatus, 'applied')
+  assert.deepEqual(agent(first, { activity: events }).workerThreads[0]!.messages, messages)
+})
+
+void test('父send只按input-applied切开后续输出，不把未纳入冒充已处理', () => {
+  const before = activity('run-1')
+  const send = {
+    kind: 'conversation-text' as const,
+    timestamp: 1200,
+    payload: {
+      id: 'conversation:communication:send:child:ref-1',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      phase: 'accepted' as const,
+      text: '父发送',
+      parentInput: {},
+    },
+  }
+  const after = {
+    kind: 'conversation-text' as const,
+    timestamp: 1300,
+    payload: {
+      id: 'conversation:run-1:turn-2',
+      runId: 'run-1',
+      turnId: 'turn-2',
+      phase: 'accepted' as const,
+      text: '继续输出',
+    },
+  }
+  const pending = agent(createSession(), { activity: [...before, send, after] }).workerThreads[0]!
+    .messages
+  assert.equal(pending.at(-1)!.guidanceStatus, 'sent')
+  const applied = {
+    ...send,
+    payload: { ...send.payload, parentInput: { appliedTurnId: 'turn-2' } },
+  }
+  const received = agent(createSession(), { activity: [...before, applied, after] })
+    .workerThreads[0]!.messages
+  assert.deepEqual(
+    received.map((message) => message.role),
+    ['assistant', 'user', 'assistant']
+  )
+  assert.equal(received[1]!.guidanceStatus, 'applied')
+  assert.equal(received[1]!.peerOrigin?.relation, 'parent')
 })

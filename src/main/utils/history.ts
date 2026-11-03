@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { ChatSessionStorageVersion } from '@velaros/ipc'
 
-import { isBlank, isObject } from '@velaros-ai/core'
+import { isBlank, isObject } from '@velaros-ai/velaros/core'
 
 import { StoragePaths } from '@shared/constants/storage'
 

@@ -1,4 +1,4 @@
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 type TimerScopeDisposalScheduler = (disposal: () => void) => void
 

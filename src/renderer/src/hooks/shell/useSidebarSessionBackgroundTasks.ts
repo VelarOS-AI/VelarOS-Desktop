@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
-import { isBlank, isEmpty } from '@velaros-ai/core'
+import { isBlank, isEmpty } from '@velaros-ai/velaros/core'
 
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
 import { rendererIpc } from '@/ipc'

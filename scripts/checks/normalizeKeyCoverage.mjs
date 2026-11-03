@@ -10,7 +10,7 @@
 //  ① 只看名字以 normalize 开头、**且写了显式返回类型**的函数（含方法、箭头函数）；
 //  ② 返回类型剥掉 Nullable / LooseOptional / Promise / Readonly / `| null` / `| undefined`
 //     之后要解析到一个 interface 或对象字面量 type alias——本仓源码和依赖包的 `.d.ts` 都跟进去解
-//     （S1 那个字段就住在 `@velaros-ai/agent` 的 d.ts 里，只扫本仓等于扫不到病灶）；解析不到就
+//     （S1 那个字段就住在 `@velaros-ai/velaros/agent` 的 d.ts 里，只扫本仓等于扫不到病灶）；解析不到就
 //     跳过，宁可漏报不误报；
 //  ③ 函数体里**直接** return 的对象字面量，其顶层键集必须覆盖该类型的全部字段（含可选字段）；
 //     带 spread（`...rest`）或计算键的字面量视为无法静态判定，跳过；

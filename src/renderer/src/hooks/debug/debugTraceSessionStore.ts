@@ -1,4 +1,4 @@
-import { trimmedStringOrEmpty } from '@velaros-ai/core'
+import { trimmedStringOrEmpty } from '@velaros-ai/velaros/core'
 
 import { notifyDebugTracePersistence } from './debugTracePersistence'
 import type { DebugIpcTapEvent } from './debugTraceTypes'

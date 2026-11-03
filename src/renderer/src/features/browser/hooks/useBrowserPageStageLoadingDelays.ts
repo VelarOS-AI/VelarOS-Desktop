@@ -13,8 +13,8 @@
 import { useCallback, useRef, useState } from 'react'
 import { useUnmount } from 'ahooks'
 
-import { isPresent } from '@velaros-ai/core'
-import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import { isPresent } from '@velaros-ai/velaros/core'
+import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 

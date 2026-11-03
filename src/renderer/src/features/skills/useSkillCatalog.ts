@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { Result } from '@velaros-ai/core/result'
+import { Result } from '@velaros-ai/velaros/core/result'
 import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'

@@ -1,12 +1,12 @@
-import { isEmpty } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isEmpty } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type {
   ListProviderModelsRequest,
   ModelProviderCollectionApi,
   ProviderModelCatalog,
   ProviderModelCatalogApi,
   ValidateProviderRuntimeRequest,
-} from '@velaros-ai/model'
+} from '@velaros-ai/velaros/model'
 
 import {
   getDesktopAvailableProviderModels,

@@ -486,6 +486,9 @@ async function buildElectronEntrypoints(options) {
     }),
     esbuild({
       ...common,
+      // 沙箱 preload 不能 require npm 包；与生产入口一致，只外置 Electron。
+      packages: 'bundle',
+      external: ['electron'],
       entryPoints: ['src/preload/index.ts'],
       outfile: join(outDir, 'preload/index.js'),
       logOverride: {

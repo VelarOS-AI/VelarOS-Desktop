@@ -5,8 +5,8 @@ import {
   isString,
   mapDefined,
   optionalWhen,
-} from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+} from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { HttpErrorDetail, JsonRequestOptions } from '../infrastructure/HttpClient'
 

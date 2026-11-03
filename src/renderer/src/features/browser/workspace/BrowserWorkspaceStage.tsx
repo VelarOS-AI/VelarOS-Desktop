@@ -20,8 +20,8 @@ import {
   MagnifyingGlassPlusIcon,
 } from '@phosphor-icons/react'
 
-import { Log, toNullable } from '@velaros-ai/core'
-import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import { Log, toNullable } from '@velaros-ai/velaros/core'
+import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Paragraph } from '@velaros-ai/ui/primitives/display/Paragraph'

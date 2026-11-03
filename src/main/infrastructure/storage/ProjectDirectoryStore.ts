@@ -1,8 +1,8 @@
 import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import { isObject } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isObject } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { resolveProjectDirectory } from '../../domain/rules/StorageRules'
 

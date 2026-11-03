@@ -1,4 +1,4 @@
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 const DEFAULT_TEXT_MIME = 'text/plain;charset=utf-8'
 const downloadTimers = new TimerScope({ name: 'download.utils' })

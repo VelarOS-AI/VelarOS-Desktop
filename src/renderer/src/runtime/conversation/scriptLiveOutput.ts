@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
-import { toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 
 import type { ConversationCommandOutputProjection } from '@shared/conversation/ConversationCommandOutput'
 

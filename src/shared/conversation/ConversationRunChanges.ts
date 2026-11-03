@@ -6,7 +6,7 @@ import {
   isNull,
   isPlainObject,
   isString,
-} from '@velaros-ai/core'
+} from '@velaros-ai/velaros/core'
 
 /**
  * 本轮改动卡沿用可靠 notice 通道：项目会话的一次运行收尾时，主进程拿这一轮开跑前拍下的工作区检查点比收尾时的
@@ -39,7 +39,11 @@ const RunChangeAssetExtension =
 export function isReviewableRunFileChange(
   file: Pick<ConversationRunFileChange, 'path' | 'binary'>
 ): boolean {
-  return !file.binary && !RunChangeAssetExtension.test(file.path)
+  // 依赖锁文件仍由 Git 管理，但不占代码审核清单及增删统计。
+  const name = file.path.split(/[\\/]/u).pop() ?? ''
+  const lockfile =
+    /(?:\.lockb?$|^(?:package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml)$)/iu.test(name)
+  return !file.binary && !RunChangeAssetExtension.test(file.path) && !lockfile
 }
 
 /** 一次运行的本轮改动。 */

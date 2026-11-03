@@ -9,9 +9,9 @@
 import type { UserActionCardResult } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import { toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+import { toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 

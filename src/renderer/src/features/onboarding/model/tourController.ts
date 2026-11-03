@@ -7,7 +7,7 @@
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
-import { isEmpty, toNullable } from '@velaros-ai/core'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 
 import { hasTourBeenShown, markTourFinished, type TourFinishStatus } from './tourProgressStore'
 import type { TourDefinition, TourStepDefinition } from './tourTypes'

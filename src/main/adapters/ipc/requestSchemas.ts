@@ -1,8 +1,8 @@
 import { IpcChannel, type IpcRequestArgs, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { isEmpty } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isEmpty } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { AssistanceIpcRequestArgSchemas } from '../../domain/rules/AssistanceRules'
 import { AttachmentsIpcRequestArgSchemas } from '../../domain/rules/AttachmentsRules'

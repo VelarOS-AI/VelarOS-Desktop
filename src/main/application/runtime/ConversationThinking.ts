@@ -1,4 +1,4 @@
-import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { type TimerLease, TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import {
   ConversationThinkingMaxChars,

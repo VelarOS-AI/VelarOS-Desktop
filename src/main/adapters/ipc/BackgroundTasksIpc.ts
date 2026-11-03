@@ -4,8 +4,8 @@ import {
   type SystemConsoleOutputEvent,
 } from '@velaros/ipc'
 
-import { isTrue } from '@velaros-ai/core'
-import { type TimerLease, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isTrue } from '@velaros-ai/velaros/core'
+import { type TimerLease, TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import type { ShellBackgroundTaskRecord } from '@velaros-ai/velaros/execution/contracts'
 
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'

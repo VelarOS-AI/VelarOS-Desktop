@@ -3,9 +3,9 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
-import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
-import { createOperationRuntime } from '@velaros-ai/kernel'
-import { createKernelScriptSession, createNodeCodeRunner, nodeRuntimePackages } from '@velaros-ai/script'
+import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
+import { createOperationRuntime } from '@velaros-ai/velaros/kernel'
+import { createKernelScriptSession, createNodeCodeRunner, nodeRuntimePackages } from '@velaros-ai/velaros/script'
 import { createLocalShellHost } from '@velaros-ai/velaros/execution/local'
 import { builtinSkillDirectories, BuiltinSkillNames, createNpmSkillInstaller, createSkillRegistry, skillCapabilityModules,skillComposition } from '@velaros-ai/velaros/skills'
 

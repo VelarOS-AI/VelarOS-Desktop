@@ -1,5 +1,5 @@
-import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 /** 宿主窗口身份与销毁通知。 */
 export interface HookRenderer {

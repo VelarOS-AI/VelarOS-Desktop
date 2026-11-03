@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import type { VelarHookListSessionsData } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import {
   confirmSessionCreation,
@@ -336,4 +336,27 @@ void test('new peer creation waits for approval; refusal and cancellation never 
     code: 'CANCELLED',
   })
   assert.equal(creates, 2)
+})
+
+void test('bidirectional tell delivers only to each recipient with the opposite origin', async () => {
+  const f = fixture()
+  f.running.add('p1')
+  f.running.add('b1')
+  await f.service.tell('p1', { to: 'b1', message: 'A to B' }, signal())
+  await f.service.tell('b1', { to: 'p1', message: 'B to A' }, signal())
+  assert.deepEqual(
+    f.queued.map((task) => [task.sessionId, task.peerOrigin.sessionId]),
+    [
+      ['b1', 'p1'],
+      ['p1', 'b1'],
+    ]
+  )
+  assert.notEqual(f.queued[0]!.messageId, f.queued[1]!.messageId)
+  assert.equal(f.delivered.length, 0)
+  const recovered = JSON.parse(JSON.stringify(f.queued)) as PeerTask[]
+  assert.deepEqual(recovered, f.queued)
+  assert.deepEqual(
+    recovered.map((task) => task.peerOrigin.title),
+    ['项目开发', '网页办公']
+  )
 })

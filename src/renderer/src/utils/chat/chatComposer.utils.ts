@@ -13,9 +13,9 @@ import {
   optionalWhen,
   toNullable,
   truncate,
-} from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+} from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 import { mergeChatInputFiles, normalizeIncomingFile } from '@velaros-ai/ui/conversation/composer'
 
 import type { ChatComposerSubmission } from '@/hooks/chat/runtime/models/chatTypes'

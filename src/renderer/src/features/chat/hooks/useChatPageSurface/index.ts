@@ -7,7 +7,7 @@
 
 import { type ProjectRootEntry, ProjectRootSource } from '@velaros/ipc'
 
-import { toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 import type { BrowserSiteContext } from '@velaros-ai/velaros/browser/contracts'
 
 import { isUnboundSpace } from '@/components/business/workspace/workspaceSpaceDescriptors'

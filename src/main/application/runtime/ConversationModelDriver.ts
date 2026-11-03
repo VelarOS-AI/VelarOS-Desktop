@@ -3,8 +3,8 @@ import type {
   ModelInputEstimate,
   ModelTurnDelta,
   ModelTurnRequest,
-} from '@velaros-ai/model'
-import { modelRequestDispatcher } from '@velaros-ai/model'
+} from '@velaros-ai/velaros/model'
+import { modelRequestDispatcher } from '@velaros-ai/velaros/model'
 
 import type { ConversationContextCapacity } from '../../domain/rules/ConversationContextCapacity'
 

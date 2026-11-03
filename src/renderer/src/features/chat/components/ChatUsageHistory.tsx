@@ -1,7 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import type { StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 
-import { isEmpty, isFiniteNumber } from '@velaros-ai/core'
+import { isEmpty, isFiniteNumber } from '@velaros-ai/velaros/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { Select } from '@velaros-ai/ui/primitives/forms/Select'
 

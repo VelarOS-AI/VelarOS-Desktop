@@ -1,4 +1,4 @@
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 
 /** 从并行任务的结算结果中收集全部失败原因，供各所有者决定如何报告。 */
 export function rejectedReasons(results: ReadonlyArray<PromiseSettledResult<unknown>>): unknown[] {

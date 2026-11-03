@@ -15,7 +15,7 @@
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
-import { Log, toNullable } from '@velaros-ai/core'
+import { Log, toNullable } from '@velaros-ai/velaros/core'
 import type {
   BrowserElementSelection,
   BrowserNavigationHistoryRestore,

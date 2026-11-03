@@ -1,7 +1,7 @@
 import type { AppLocale, ReasoningLevel } from '@velaros/ipc/protocol'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
-import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/core'
+import { isBlank, isEmpty, optionalWhenLazy, truncate } from '@velaros-ai/velaros/core'
 import type {
   BrowserElementSelection,
   BrowserElementSelectionStep,

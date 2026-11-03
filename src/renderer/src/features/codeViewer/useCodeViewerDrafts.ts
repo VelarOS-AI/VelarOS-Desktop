@@ -1,6 +1,6 @@
 import { type Dispatch, type SetStateAction, useEffect, useState } from 'react'
 
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 
 import { isCodeViewerFileDirty } from './codeViewerFileState'
 import type { CodeViewerContentTab } from './codeViewerTypes'

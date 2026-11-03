@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { Result } from '@velaros-ai/core/result'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { syncBrowserWorkspaceForSelectedWorkspaceContext } from '../../../../../../src/renderer/src/hooks/workspace/sessionWorkspace/chatSessionWorkspaceBridge'
 import { persistSessionWorkspaceOverview } from '../../../../../../src/renderer/src/hooks/workspace/sessionWorkspace/sessionSync'

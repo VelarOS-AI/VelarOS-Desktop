@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import BetterSqlite3 from 'better-sqlite3'
 import electron from 'electron'
 
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 import { createShellEnvironment } from '@velaros-ai/velaros/execution/local'
 
 import { StoragePaths } from '@shared/constants/storage'

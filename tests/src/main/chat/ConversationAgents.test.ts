@@ -649,7 +649,7 @@ void test('a failed live publication does not mark the same content as already d
   assert.match(JSON.stringify(delivered.at(-1)!.activity), /可重发的结果/)
 })
 
-void test('child questions and parent replies appear as distinct communication blocks', () => {
+void test('child transcript shows only incoming parent replies and retains the question internally', () => {
   const { emitted, board: target } = board()
   target.trace(trace([agent()]), anchorOf)
   target.live(
@@ -694,6 +694,137 @@ void test('child questions and parent replies appear as distinct communication b
   assert.ok(messages.every((item) => isConversationTextProjection(item.payload)))
   assert.deepEqual(
     messages.map((item) => item.payload.text),
-    ['Which file?', 'index.ts']
+    ['index.ts']
   )
+})
+
+void test('cold child replies use answer time, remain ordered and preserve structured values', async () => {
+  for (const value of [
+    { text: 'plain answer' },
+    { choices: ['a'], text: 'extra' },
+    false,
+    0,
+    null,
+  ]) {
+    const { emitted, board: target } = board()
+    const parent = { ...trace([agent()]) }
+    parent.invocations = [
+      {
+        id: 'reply',
+        executionId: Execution,
+        chars: 0,
+        body: '',
+        truncated: false,
+        summary: {
+          moduleId: 'velaros:agents',
+          operation: 'reply',
+          status: 'succeeded',
+          effect: 'committed',
+          input: JSON.stringify({ id: 'job-1', requestId: 'q1', value }),
+          output: '',
+          inputTruncated: false,
+          outputTruncated: false,
+        },
+      },
+    ]
+    target.trace(parent, anchorOf)
+    const one = { ...childTurn(1) }
+    one.request = { ...one.request, createdAt: new Date(1000).toISOString() }
+    const record = (event: object, time: number, sequence: number) => ({
+      ...one.records[0]!,
+      body: JSON.stringify(event),
+      sequence,
+      createdAt: new Date(time).toISOString(),
+    })
+    one.records = [
+      record({ type: 'accepted', text: 'before' }, 1100, 2),
+      record(
+        {
+          type: 'interaction',
+          runId: one.runId,
+          request: { id: 'q1', message: 'hidden question' },
+        },
+        1200,
+        3
+      ),
+      record({ type: 'answer', runId: one.runId, id: 'q1' }, 1500, 4),
+    ]
+    const two = { ...childTurn(2) }
+    two.request = { ...two.request, createdAt: new Date(2000).toISOString() }
+    await target.refresh(async () => childPage([one, two]))
+    const activity = emitted.at(-1)!.activity!
+    assert.deepEqual(
+      activity.map((item) => item.timestamp),
+      [1000, 1500, 2000]
+    )
+    assert(!JSON.stringify(activity).includes('hidden question'))
+    const reply = activity[1]!
+    assert.equal(reply.kind, 'conversation-text')
+    if (reply.kind === 'conversation-text')
+      assert.equal(
+        reply.payload.text,
+        value && typeof value === 'object' && Object.keys(value).length === 1 && 'text' in value
+          ? value.text
+          : JSON.stringify(value)
+      )
+    const saved = JSON.stringify(activity)
+    await target.refresh(async () => childPage([two, one]))
+    assert.equal(JSON.stringify(emitted.at(-1)!.activity), saved)
+  }
+})
+
+void test('parent send restores by full ref and ignores unknown or peer origins', async () => {
+  const { emitted, board: target } = board()
+  target.trace(trace([agent()]), anchorOf)
+  const turn = childTurn(1)
+  const base = turn.records[0]!
+  const input = {
+    type: 'input',
+    source: 'steer',
+    runId: turn.runId,
+    ref: { sessionId: 'child', id: 'input-1' },
+    origin: { kind: 'parent', sessionId: 's' },
+    text: '父发送',
+  }
+  const event = (value: object, time: number) => ({
+    ...base,
+    body: JSON.stringify(value),
+    createdAt: new Date(time).toISOString(),
+  })
+  const first = {
+    ...turn,
+    request: { ...turn.request, createdAt: new Date(1000).toISOString() },
+    records: [
+      event(input, 1200),
+      event({ ...input, ref: { sessionId: 'child', id: 'legacy' }, origin: undefined }, 1300),
+      event(
+        {
+          ...input,
+          ref: { sessionId: 'child', id: 'peer' },
+          origin: { kind: 'peer', sessionId: 'other' },
+        },
+        1400
+      ),
+    ],
+  }
+  const second = {
+    ...childTurn(2),
+    records: [
+      event(
+        { type: 'input-applied', runId: turn.runId, ref: input.ref, turnId: 'child-turn-2' },
+        2000
+      ),
+    ],
+  }
+  await target.refresh(async () => childPage([second, first]))
+  const sends = emitted
+    .at(-1)!
+    .activity!.filter((item) => item.payload.id.startsWith('conversation:communication:send:'))
+  assert.equal(sends.length, 1)
+  assert.equal(sends[0]!.timestamp, 1200)
+  if (sends[0]!.kind === 'conversation-text')
+    assert.deepEqual(sends[0]!.payload.parentInput, { appliedTurnId: 'child-turn-2' })
+  const saved = JSON.stringify(emitted.at(-1)!.activity)
+  await target.refresh(async () => childPage([first, second]))
+  assert.equal(JSON.stringify(emitted.at(-1)!.activity), saved)
 })

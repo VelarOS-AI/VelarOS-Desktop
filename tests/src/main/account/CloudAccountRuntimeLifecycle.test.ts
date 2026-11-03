@@ -8,7 +8,7 @@ import type {
   CloudPasswordSession,
 } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { resolveVelarOSWebsiteOrigin } from '@shared/VelarOSOfficialWebsite'
 import { createSessionAccess } from '@main/application/runtime/SessionAccess'

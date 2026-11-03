@@ -3,9 +3,9 @@ import { XIcon } from '@phosphor-icons/react'
 import { isTerminalBrowserPreviewFailure } from '@velaros/ipc'
 import { useSearchParams } from 'react-router-dom'
 
-import { isNotNull, isNull, Log, toNullable, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
+import { isNotNull, isNull, Log, toNullable, toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
 import type {
   BrowserPagePreviewFrame,
   BrowserPagePreviewPointerEvent,

@@ -7,7 +7,7 @@ import type {
   CloudVelarManagedModelConfig,
 } from '@velaros/ipc'
 
-import type { ChatProviderId } from '@velaros-ai/model'
+import type { ChatProviderId } from '@velaros-ai/velaros/model'
 
 import { listDesktopModelProviderPresets } from '@shared/DesktopModelCatalog'
 

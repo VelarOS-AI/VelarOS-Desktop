@@ -7,7 +7,7 @@ import {
   type VelarHookSnapshot,
 } from '@velaros/ipc'
 
-import { Log, toOptional } from '@velaros-ai/core'
+import { Log, toOptional } from '@velaros-ai/velaros/core'
 
 import {
   cloneHookEvent,

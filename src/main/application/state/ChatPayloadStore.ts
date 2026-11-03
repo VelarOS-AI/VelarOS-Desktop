@@ -8,8 +8,8 @@ import type {
   SerializedMessage,
 } from '@velaros/ipc/protocol'
 
-import { Log } from '@velaros-ai/core'
-import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
+import { Log } from '@velaros-ai/velaros/core'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import {
   AssistantMessagePayloadDirectoryName,

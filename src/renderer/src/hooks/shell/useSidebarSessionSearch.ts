@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ChatSessionSearchResultGroup } from '@velaros/ipc'
 
-import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
+import { isBlank, isEmpty, toNullable } from '@velaros-ai/velaros/core'
 
 import { normalizeSearchText } from '@shared/searchText'
 import { getSidebarSessionDisplayTitle } from '@/components/shell/sidebar/sidebarSessionList.shared'

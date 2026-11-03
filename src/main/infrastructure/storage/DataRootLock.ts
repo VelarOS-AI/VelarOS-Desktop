@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { logRuntime } from '@velaros-ai/core/logger'
+import { logRuntime } from '@velaros-ai/velaros/core/logger'
 import {
   createExclusiveSqliteLock,
   type ExclusiveSqliteLockApi,
   type ExclusiveSqliteLockConnection,
-} from '@velaros-ai/core/utils/ExclusiveSqliteLock'
-import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
+} from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { parseLockRecord } from '../../domain/rules/StorageRules'
 import type { DataRootLockAcquisition, DataRootLockRecord } from '../../domain/types/StorageTypes'

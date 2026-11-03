@@ -1,7 +1,7 @@
 import type { RendererIpcApi, RuntimeNoteContent, WorkspaceEntry } from '@velaros/ipc'
 
-import { toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 type NotebookReader = Pick<RendererIpcApi['chat'], 'listWorkingNotes' | 'readWorkingNote'>
 

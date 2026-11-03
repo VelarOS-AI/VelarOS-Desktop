@@ -1,4 +1,4 @@
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import type {
   RuntimeNoteContent,
   RuntimeNoteRead,

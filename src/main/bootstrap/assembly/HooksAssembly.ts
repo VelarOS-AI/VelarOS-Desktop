@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { app } from 'electron'
 
-import { isNonBlankString } from '@velaros-ai/core'
+import { isNonBlankString } from '@velaros-ai/velaros/core'
 
 import { HookBridge } from '../../adapters/hooks/HookBridge'
 import { VelarHookEndpointStore } from '../../adapters/hooks/VelarHookEndpointStore'

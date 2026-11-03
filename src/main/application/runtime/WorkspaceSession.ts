@@ -1,23 +1,6 @@
 import { homedir } from 'node:os'
 import { parse, resolve } from 'node:path'
 
-import {
-  isBoolean,
-  isNonBlankString,
-  isPlainObject,
-  isTrue,
-  stringifyPretty,
-  toNullable,
-} from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { currentPlatform } from '@velaros-ai/core/platform'
-import type {
-  ApprovalDecision,
-  OperationContext,
-  OperationModuleDefinition,
-  ToolConfirmationDecisionOptions,
-} from '@velaros-ai/kernel'
-import type { CodeRunnerApi } from '@velaros-ai/script'
 import type { VelarosRuntime, VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
 import {
   createCapabilityModule,
@@ -39,9 +22,25 @@ import {
 } from '@velaros-ai/velaros/browser/contracts'
 import { computerOperations, type ComputerSpacePort } from '@velaros-ai/velaros/computer'
 import { VelarComputerModule } from '@velaros-ai/velaros/computer/contracts'
+import {
+  isBoolean,
+  isNonBlankString,
+  isPlainObject,
+  isTrue,
+  stringifyPretty,
+  toNullable,
+} from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { currentPlatform } from '@velaros-ai/velaros/core/platform'
 import { imageOperations } from '@velaros-ai/velaros/images'
 import { VelarImagesModule } from '@velaros-ai/velaros/images/contracts'
 import { createLocalImagePort } from '@velaros-ai/velaros/images/local'
+import type {
+  ApprovalDecision,
+  OperationContext,
+  OperationModuleDefinition,
+  ToolConfirmationDecisionOptions,
+} from '@velaros-ai/velaros/kernel'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
 import { officeOperations, type OfficeSpacePort } from '@velaros-ai/velaros/office'
 import {
@@ -49,6 +48,7 @@ import {
   VelarOfficeDocumentsModule,
 } from '@velaros-ai/velaros/office/contracts'
 import { VelarCodeModule, VelarProjectModule } from '@velaros-ai/velaros/project/contracts'
+import type { CodeRunnerApi } from '@velaros-ai/velaros/script'
 import { sessionsOperations } from '@velaros-ai/velaros/sessions'
 import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
 import {
@@ -92,6 +92,8 @@ const ModelUsageBudget = Object.freeze({
   modelCalls: Number.MAX_SAFE_INTEGER,
   modelTokens: Number.MAX_SAFE_INTEGER,
 })
+// 单次 worker 激活最多四小时；父期限、取消和祖先用量限制仍由 Platform 执行。
+const WorkerRunTimeoutMs = 4 * 60 * 60 * 1000
 const AgentConcurrency = 4
 
 /** 受限宿主通过原有能力声明执行；产品使用标准 Node 环境。 */
@@ -459,7 +461,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
                 ]),
               ],
               budget: ModelUsageBudget,
-              limits: { turns: Number.MAX_SAFE_INTEGER },
+              limits: { turns: Number.MAX_SAFE_INTEGER, timeoutMs: WorkerRunTimeoutMs },
             },
           },
           concurrency: AgentConcurrency,

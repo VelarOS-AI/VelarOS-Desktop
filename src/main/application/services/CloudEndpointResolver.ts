@@ -1,9 +1,9 @@
 import { createPublicKey, verify } from 'node:crypto'
 
-import { isEmpty, isPresent, readErrnoCode } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { logRuntime } from '@velaros-ai/core/logger'
-import { fetchWithTimeout } from '@velaros-ai/core/utils/fetchWithTimeout'
+import { isEmpty, isPresent, readErrnoCode } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { logRuntime } from '@velaros-ai/velaros/core/logger'
+import { fetchWithTimeout } from '@velaros-ai/velaros/core/utils/fetchWithTimeout'
 
 import {
   resolveVelarOSWebsiteOrigin,

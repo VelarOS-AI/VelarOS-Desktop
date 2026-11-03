@@ -1,7 +1,7 @@
 import { type ProjectRootEntry, ProjectRootSource } from '@velaros/ipc'
 
-import { isBlank, isEmpty, toNullable } from '@velaros-ai/core'
-import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
+import { isBlank, isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
 
 function normalizePathForMatch(path: string): string {
   return platformCompatibility.normalizePathTextForComparison(path)

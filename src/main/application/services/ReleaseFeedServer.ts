@@ -4,8 +4,8 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 
-import { isString, Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isString, Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { expectedUpdateFiles, releaseContentType } from '../../domain/rules/UpdatesRules'
 import type {

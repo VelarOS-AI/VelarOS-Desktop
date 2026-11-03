@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { createProjectKernel, type ProjectSpacePort } from '@velaros-ai/velaros/project'
 
 /** 按会话持有跨项目内核及私有事务状态，不扩大 Node 权限。 */

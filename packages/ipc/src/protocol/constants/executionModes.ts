@@ -1,4 +1,4 @@
-import { isString } from '@velaros-ai/core'
+import { isString } from '@velaros-ai/velaros/core'
 
 import type { ExecutionModeId } from '../types'
 

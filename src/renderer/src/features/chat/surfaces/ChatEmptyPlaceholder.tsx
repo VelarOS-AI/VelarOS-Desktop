@@ -1,7 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import { SpinnerGapIcon } from '@phosphor-icons/react'
 
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 
 import { WorkspaceSpaces } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'

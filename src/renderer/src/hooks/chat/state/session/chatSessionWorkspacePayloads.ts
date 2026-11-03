@@ -6,7 +6,7 @@ import type {
   ToolCallBlock,
 } from '@velaros/ipc/protocol'
 
-import { isBlank, isPresent } from '@velaros-ai/core'
+import { isBlank, isPresent } from '@velaros-ai/velaros/core'
 
 import type { ProductConversationContentBlock } from '@shared/conversation/ProductConversation'
 import { serializeToolResult } from '@/utils/chat/toolResultSerialization.utils'

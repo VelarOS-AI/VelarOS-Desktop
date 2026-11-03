@@ -8,7 +8,7 @@ import type {
   CloudWebsitePageTarget,
 } from '@velaros/ipc'
 
-import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
+import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
 
 import { VelarOSWebsiteOrigins } from '@shared/VelarOSOfficialWebsite'
 

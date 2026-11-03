@@ -39,8 +39,8 @@ import {
   isTrue,
   optionalWhen,
   toNullable,
-} from '@velaros-ai/core'
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+} from '@velaros-ai/velaros/core'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import {
   resolveStoredWorkspaceSpaceKind,

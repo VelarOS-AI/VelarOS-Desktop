@@ -11,7 +11,7 @@ const preferJsonStringifyPretty = defineCheck({
   id: 'code-style/prefer-json-stringify-pretty',
   title: 'Prefer stringifyPretty for formatted JSON',
   description:
-    '将 `JSON.stringify(value, null, 2)` 统一为 `stringifyPretty(value)`（`@velaros-ai/core` 具名导出）。',
+    '将 `JSON.stringify(value, null, 2)` 统一为 `stringifyPretty(value)`（`@velaros-ai/velaros/core` 具名导出）。',
   verifies: [
     '识别无 replacer 的两空格 JSON 格式化。',
     '自动替换为 `stringifyPretty(value)`。',

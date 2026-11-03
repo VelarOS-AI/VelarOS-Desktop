@@ -1,7 +1,7 @@
 import type { AppLocale, ChatSuggestionItem } from '@velaros/ipc/protocol'
 
-import { isArray, isFiniteNumber, isObject, isString } from '@velaros-ai/core'
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import { isArray, isFiniteNumber, isObject, isString } from '@velaros-ai/velaros/core'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import type { ChatSessionNextStepSuggestionCache } from '../../runtime/models/chatTypes'
 

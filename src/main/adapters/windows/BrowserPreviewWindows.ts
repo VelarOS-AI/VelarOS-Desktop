@@ -5,10 +5,10 @@ import {
 } from '@velaros/ipc'
 import { type BrowserWindow, screen } from 'electron'
 
-import { isNonBlankString, Log, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { currentPlatform } from '@velaros-ai/core/platform'
-import { optionalWhen } from '@velaros-ai/core/utils/optionalWhen'
+import { isNonBlankString, Log, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { currentPlatform } from '@velaros-ai/velaros/core/platform'
+import { optionalWhen } from '@velaros-ai/velaros/core/utils/optionalWhen'
 
 import {
   BrowserPreviewWindowMinimumSize,

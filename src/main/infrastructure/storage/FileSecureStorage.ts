@@ -1,6 +1,9 @@
-import { isString, Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { createFileSecretBox, type FileSecretBoxApi } from '@velaros-ai/core/utils/FileSecretBox'
+import { isString, Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import {
+  createFileSecretBox,
+  type FileSecretBoxApi,
+} from '@velaros-ai/velaros/core/utils/FileSecretBox'
 
 import { credentialStorageError } from '../../domain/rules/StorageRules'
 

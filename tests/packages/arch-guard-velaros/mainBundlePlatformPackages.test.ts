@@ -60,7 +60,7 @@ void test('registered ESM packages permit static imports and exports including p
     "export * from '@velaros-ai/velaros/project'",
   ])
     assert.deepEqual(await check(source), [])
-  assert.deepEqual(await check("import { Log } from '@velaros-ai/core'", ['@velaros-ai/core']), [])
+  assert.deepEqual(await check("import { Log } from '@velaros-ai/velaros/core'", ['@velaros-ai/fixture']), [])
 })
 
 void test('platform value references reject require and dynamic import regardless of registration', async () => {
@@ -70,10 +70,10 @@ void test('platform value references reject require and dynamic import regardles
     "import runtime = require('@velaros-ai/velaros')",
     "await import('@velaros-ai/velaros')",
     'await import(`@velaros-ai/velaros/execution/local`)',
-    "require('@velaros-ai/core')",
-    "await import('@velaros-ai/core')",
+    "require('@velaros-ai/velaros/core')",
+    "await import('@velaros-ai/velaros/core')",
   ])
-    assert((await check(source, ['@velaros-ai/core'])).some((issue) => issue.includes('禁止')))
+    assert((await check(source, ['@velaros-ai/fixture'])).some((issue) => issue.includes('禁止')))
 })
 
 void test('type references and text do not become runtime dependencies', async () => {
@@ -107,10 +107,10 @@ void test('undeclared packages, intersecting lists and invalid manifests fail', 
 })
 
 void test('bundled dependency closure accepts declared external ESM and rejects missing ownership', async () => {
-  const dependencies = { '@velaros-ai/core': ['@velaros-ai/velaros', 'node-only-package'] }
-  assert.deepEqual(await check('', ['@velaros-ai/core'], ['@velaros-ai/velaros'], dependencies), [])
+  const dependencies = { '@velaros-ai/fixture': ['@velaros-ai/velaros', 'node-only-package'] }
+  assert.deepEqual(await check('', ['@velaros-ai/fixture'], ['@velaros-ai/velaros'], dependencies), [])
   assert(
-    (await check('', ['@velaros-ai/core'], [], dependencies)).some((issue) =>
+    (await check('', ['@velaros-ai/fixture'], [], dependencies)).some((issue) =>
       issue.includes('传递依赖尚未登记')
     )
   )

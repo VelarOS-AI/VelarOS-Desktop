@@ -1,6 +1,12 @@
-import { isEmpty, isNonBlankString, isNumber, isPlainObject, isString } from '@velaros-ai/core'
-import type { ErrorCode, ErrorContext, SerializedError } from '@velaros-ai/core/error'
-import { AppError } from '@velaros-ai/core/error'
+import {
+  isEmpty,
+  isNonBlankString,
+  isNumber,
+  isPlainObject,
+  isString,
+} from '@velaros-ai/velaros/core'
+import type { ErrorCode, ErrorContext, SerializedError } from '@velaros-ai/velaros/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 /**
  * 域：**主进程错误的「用户可见文案」通道**。
@@ -14,7 +20,7 @@ import { AppError } from '@velaros-ai/core/error'
  * message 保持技术文本只进日志，用户看到的那句话由渲染层按 i18n key 现场翻译。
  *
  * ## 载体为什么是 `context` 而不是 AppError 的新字段
- * `AppError` 住在上游包 `@velaros-ai/core`，改它要跨仓发版；而 `context` 本来就随
+ * `AppError` 住在上游包 `@velaros-ai/velaros/core`，改它要跨仓发版；而 `context` 本来就随
  * `toJSON()` 原样过 IPC（`Result.fail` → `SerializedError.context` → `Result.match`），
  * 是现成的、零上游改动的结构化通道。约定一个保留键即可。
  *

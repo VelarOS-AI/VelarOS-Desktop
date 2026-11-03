@@ -17,8 +17,8 @@ import {
   isString,
   numberOrNull,
   toNullable,
-} from '@velaros-ai/core'
-import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+} from '@velaros-ai/velaros/core'
+import { asRecord, readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import { userFacingError } from '@shared/UserFacingError'
 

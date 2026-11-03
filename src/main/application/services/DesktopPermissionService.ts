@@ -1,7 +1,7 @@
 import type { PluginPermissionId, PluginPermissionStatus } from '@velaros/ipc'
 import type { SystemNotificationPermissionStatus } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { notificationSettingsUrl } from '../../domain/rules/PermissionsRules'
 

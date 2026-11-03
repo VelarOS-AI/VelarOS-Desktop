@@ -1,6 +1,6 @@
 import { rm } from 'node:fs/promises'
 
-import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import type { VelarHookEndpointRecord } from '../../domain/types/HooksTypes'
 

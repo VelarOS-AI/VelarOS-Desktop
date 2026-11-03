@@ -7,11 +7,11 @@ import type {
 } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import type { Result } from '@velaros-ai/core/result'
+import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
   OpenRouterRoutingConfig,
-} from '@velaros-ai/model/contracts'
+} from '@velaros-ai/velaros/model/contracts'
 
 export interface RendererPreferencesContextValue {
   locale: AppLocale

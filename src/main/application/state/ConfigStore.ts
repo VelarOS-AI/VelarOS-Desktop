@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, readFileSync } from 'node:fs'
 
-import { isPlainObject, Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
+import { isPlainObject, Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { PersistedConfigStoreSchema } from '../../domain/rules/ConfigSchema'
 import type { ConfigStoreShape } from '../../domain/types/ConfigTypes'

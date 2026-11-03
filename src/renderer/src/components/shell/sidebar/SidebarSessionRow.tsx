@@ -8,8 +8,8 @@ import {
 } from '@phosphor-icons/react'
 import { useLatest } from 'ahooks'
 
-import { optionalWhen, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { optionalWhen, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { MarqueeText, StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate as nextTick } from 'node:timers/promises'
 
-import { createModelRequestClient } from '@velaros-ai/model'
+import { createModelRequestClient } from '@velaros-ai/velaros/model'
 
 import {
   AssistanceService,

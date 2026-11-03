@@ -1,4 +1,4 @@
-import { isEmpty, isString, isUndefined, stringifyPretty } from '@velaros-ai/core'
+import { isEmpty, isString, isUndefined, stringifyPretty } from '@velaros-ai/velaros/core'
 
 export function serializeDebugPreview(value: unknown): {
   text: Nullable<string>

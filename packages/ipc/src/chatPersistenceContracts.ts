@@ -1,4 +1,4 @@
-import { isArray, isNumber, isRecord, isString } from '@velaros-ai/core'
+import { isArray, isNumber, isRecord, isString } from '@velaros-ai/velaros/core'
 
 /** Desktop 产品会话快照的当前格式。 */
 export const ChatSessionStorageVersion = 1

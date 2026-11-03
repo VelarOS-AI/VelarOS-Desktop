@@ -1,5 +1,11 @@
-import { isArray, isBoolean, isPlainObject, isString, stableStringify } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import {
+  isArray,
+  isBoolean,
+  isPlainObject,
+  isString,
+  stableStringify,
+} from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { VelarOSWebsiteOrigins } from '@shared/VelarOSOfficialWebsite'
 

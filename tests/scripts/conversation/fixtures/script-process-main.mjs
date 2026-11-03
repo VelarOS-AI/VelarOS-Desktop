@@ -5,7 +5,7 @@ import {join} from 'node:path'
 
 import {app} from 'electron'
 
-import {createNodeCodeRunner} from '@velaros-ai/script'
+import {createNodeCodeRunner} from '@velaros-ai/velaros/script'
 import {createNodeExecutionEnvironment} from '@velaros-ai/velaros'
 import {createLocalShellHost} from '@velaros-ai/velaros/execution/local'
 

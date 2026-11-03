@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { AppLocale, ChatSuggestionItem } from '@velaros/ipc/protocol'
 
-import { Log, toOptional } from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
+import { Log, toOptional } from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'

@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto'
 
 import type { ChatConfig, ChatSendRequest, SystemConfig } from '@velaros/ipc'
 
-import type { AgentModelResolverApi } from '@velaros-ai/model'
-import { createAiSdkModelDriver } from '@velaros-ai/model'
+import type { AgentModelResolverApi } from '@velaros-ai/velaros/model'
+import { createAiSdkModelDriver } from '@velaros-ai/velaros/model'
 
 import { ConversationContextCapacity } from '../../domain/rules/ConversationContextCapacity'
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'

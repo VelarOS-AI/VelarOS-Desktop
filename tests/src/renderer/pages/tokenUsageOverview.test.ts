@@ -3,7 +3,7 @@ import { test } from 'node:test'
 
 import type { StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 
-import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
+import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
 
 import { BuiltInDesktopModelProviderPresets } from '@shared/DesktopModelCatalog'
 import { createUsageLedger, updateUsageLedger } from '@/hooks/chat/state/session/chatUsageLedger'

@@ -1,7 +1,7 @@
-import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import type { FetchTransport } from '@velaros-ai/core/utils/fetchWithTimeout'
-import { fetchWithTimeout } from '@velaros-ai/core/utils/fetchWithTimeout'
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import type { FetchTransport } from '@velaros-ai/velaros/core/utils/fetchWithTimeout'
+import { fetchWithTimeout } from '@velaros-ai/velaros/core/utils/fetchWithTimeout'
 
 import { buildJsonRequest, httpErrorPrefix, parseHttpErrorDetail } from '../utils/network'
 

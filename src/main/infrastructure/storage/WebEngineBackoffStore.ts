@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 
-import { isNumber, isPlainObject, Log, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+import { isNumber, isPlainObject, Log, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 import type { WebEngineBackoff, WebSearchEngineId } from '@velaros-ai/velaros/web'
 
 /**

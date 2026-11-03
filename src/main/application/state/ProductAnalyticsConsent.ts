@@ -1,5 +1,5 @@
-import { isEmpty, Log } from '@velaros-ai/core'
-import { type TimerHost, TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isEmpty, Log } from '@velaros-ai/velaros/core'
+import { type TimerHost, TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import {
   isProductAnalyticsReady,

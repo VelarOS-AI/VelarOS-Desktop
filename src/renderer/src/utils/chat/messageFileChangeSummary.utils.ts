@@ -1,4 +1,4 @@
-import { isEmpty, isNull, isUndefined, sum } from '@velaros-ai/core'
+import { isEmpty, isNull, isUndefined, sum } from '@velaros-ai/velaros/core'
 import {
   buildFileDiffSummaryFromUnifiedPatch,
   type FileChangeSummaryListEntry,

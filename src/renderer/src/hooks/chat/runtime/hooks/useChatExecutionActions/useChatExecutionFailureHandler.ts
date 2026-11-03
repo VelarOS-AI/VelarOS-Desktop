@@ -1,7 +1,7 @@
 import type { AppLocale } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
 

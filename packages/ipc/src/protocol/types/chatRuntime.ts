@@ -1,4 +1,4 @@
-import type { ErrorCode, ErrorContext } from '@velaros-ai/core/error'
+import type { ErrorCode, ErrorContext } from '@velaros-ai/velaros/core/error'
 
 import type { TeamExecutionPhase } from './team'
 

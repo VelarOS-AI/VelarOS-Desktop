@@ -4,8 +4,8 @@ import { type DesktopUpdatePolicy } from '@velaros/ipc'
 import type { AppUpdater, ProgressInfo, UpdateDownloadedEvent, UpdateInfo } from 'electron-updater'
 import { CancellationToken } from 'electron-updater'
 
-import { isEmpty, Log, optionalWhen } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isEmpty, Log, optionalWhen } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { userFacingError } from '@shared/UserFacingError'
 

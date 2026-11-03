@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { Result } from '@velaros-ai/core/result'
+import { Result } from '@velaros-ai/velaros/core/result'
 import type { MemoryEntry, MemoryScopeSummary } from '@velaros-ai/velaros/memory/contracts'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'

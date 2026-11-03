@@ -3,9 +3,9 @@ import { join } from 'node:path'
 import { IpcChannel } from '@velaros/ipc'
 import { app, BrowserWindow, powerMonitor, shell } from 'electron'
 
-import { Log, toNullable } from '@velaros-ai/core'
-import { velarosSharedResources } from '@velaros-ai/core/platform/shared-resources'
-import { type VelarCloudModelRuntimeApi } from '@velaros-ai/model'
+import { Log, toNullable } from '@velaros-ai/velaros/core'
+import { velarosSharedResources } from '@velaros-ai/velaros/core/platform/shared-resources'
+import { type VelarCloudModelRuntimeApi } from '@velaros-ai/velaros/model'
 
 import { typedIpc } from '../../adapters/ipc/IpcTransport'
 import { sessionAccess } from '../../application/runtime/SessionAccess'

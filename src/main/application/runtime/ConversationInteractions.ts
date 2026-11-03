@@ -15,7 +15,7 @@ import {
   isPlainObject,
   isString,
   isTrue,
-} from '@velaros-ai/core'
+} from '@velaros-ai/velaros/core'
 import {
   type InteractionField,
   type InteractionOption,

@@ -4,7 +4,7 @@ import type {
   VelarHookSessionFolderSummary,
 } from '@velaros/ipc'
 
-import { toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 
 import { userFacingError } from '@shared/UserFacingError'
 

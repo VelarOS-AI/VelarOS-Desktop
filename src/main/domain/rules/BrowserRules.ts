@@ -1,6 +1,6 @@
 import type { BrowserWorkspaceArtifactKind } from '@velaros/ipc'
 
-import { isEmpty, toNullable } from '@velaros-ai/core'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
 import type { BrowserWebAuthnAccountSelectionRequest } from '@velaros-ai/velaros/browser'
 import type { BrowserTurnContextSnapshot } from '@velaros-ai/velaros/browser/contracts'
 

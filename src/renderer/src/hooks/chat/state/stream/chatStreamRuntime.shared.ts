@@ -1,7 +1,7 @@
 import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 
-import { isFiniteNumber, isTrue, toNullable } from '@velaros-ai/core'
-import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+import { isFiniteNumber, isTrue, toNullable } from '@velaros-ai/velaros/core'
+import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import {
   type ChatMessageRunMarkerStatus,

@@ -1,4 +1,4 @@
-import { isArray, isObject } from '@velaros-ai/core'
+import { isArray, isObject } from '@velaros-ai/velaros/core'
 
 /** 与同一份会话快照保存的实际投影位置；received/入队序号不能用作这个确认。 */
 export interface ChatStreamRecoveryCheckpoint {

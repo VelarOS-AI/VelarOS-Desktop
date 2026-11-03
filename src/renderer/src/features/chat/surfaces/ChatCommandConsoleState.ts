@@ -1,6 +1,6 @@
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 
-import { toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 import type {
   ShellBackgroundTaskStatus,
   ShellConsoleChannel,

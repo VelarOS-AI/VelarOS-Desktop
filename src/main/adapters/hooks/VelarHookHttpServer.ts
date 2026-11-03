@@ -7,9 +7,9 @@ import type {
   VelarHookHttpEndpoint,
 } from '@velaros/ipc'
 
-import { isBlank, isEmpty, isNull, isPresent, isString, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isBlank, isEmpty, isNull, isPresent, isString, toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import type { SessionAccessApi } from '../../application/runtime/SessionAccess'
 import {

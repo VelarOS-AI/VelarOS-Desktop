@@ -1,10 +1,10 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { isPresent, Log, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import { isPresent, Log, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceLabel } from '@/components/business/workspace/workspaceSessionControl.shared'

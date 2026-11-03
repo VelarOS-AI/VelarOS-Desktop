@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 /** 已验签路由的持久化端口，位置由宿主组合根提供。 */
 export interface CloudRoutingManifestStoreApi {

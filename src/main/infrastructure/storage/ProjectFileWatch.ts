@@ -1,7 +1,7 @@
 import { type FSWatcher, watch } from 'node:fs'
 
-import { Log } from '@velaros-ai/core'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { Log } from '@velaros-ai/velaros/core'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 const DebounceMs = 180
 const RestartMs = 2000

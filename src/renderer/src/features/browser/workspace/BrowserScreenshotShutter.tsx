@@ -8,8 +8,8 @@ import {
 } from 'react'
 import { useMemoizedFn } from 'ahooks'
 
-import { toNullable } from '@velaros-ai/core'
-import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import { toNullable } from '@velaros-ai/velaros/core'
+import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useI18n } from '@/i18n/core/I18nContext'

@@ -5,8 +5,8 @@ import type {
 } from '@velaros/ipc'
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
-import { Log, toNullable } from '@velaros-ai/core'
-import { asRecord } from '@velaros-ai/core/utils/unknownJsonRecord'
+import { Log, toNullable } from '@velaros-ai/velaros/core'
+import { asRecord } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 

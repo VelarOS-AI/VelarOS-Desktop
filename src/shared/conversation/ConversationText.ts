@@ -1,4 +1,4 @@
-import { isPlainObject, isString } from '@velaros-ai/core'
+import { isPlainObject, isString, isUndefined } from '@velaros-ai/velaros/core'
 
 /** Platform 的正文预览和协议接纳共用既有 notice 信封与恢复序号。 */
 export const ConversationTextNotice = 'conversation-text'
@@ -13,6 +13,8 @@ export interface ConversationTextProjection {
   phase: 'preview' | 'accepted' | 'rejected'
   /** 完整正文；rejected 也携带已有正文，文本展示不代表工具执行或任务完成。 */
   text: string
+  /** 父发送消息的实际请求归属；缺席时尚未纳入。 */
+  parentInput?: { appliedTurnId?: string }
 }
 
 /** 校验跨进程传来的正文投影，避免未知 notice 修改消息。 */
@@ -24,6 +26,10 @@ export function isConversationTextProjection(value: unknown): value is Conversat
     isString(value.runId) &&
     isString(value.turnId) &&
     isString(value.text) &&
+    (isUndefined(value.parentInput) ||
+      (isPlainObject(value.parentInput) &&
+        (isUndefined(value.parentInput.appliedTurnId) ||
+          isString(value.parentInput.appliedTurnId)))) &&
     ['preview', 'accepted', 'rejected'].includes(String(value.phase))
   )
 }

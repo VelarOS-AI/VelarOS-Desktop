@@ -15,7 +15,7 @@ import {
   isPresent,
   isString,
   isTrue,
-} from '@velaros-ai/core'
+} from '@velaros-ai/velaros/core'
 
 import { userFacingError } from '@shared/UserFacingError'
 

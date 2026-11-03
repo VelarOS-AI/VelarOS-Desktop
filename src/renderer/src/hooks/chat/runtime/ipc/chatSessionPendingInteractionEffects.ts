@@ -3,8 +3,8 @@ import type {
   ExecutionPendingInteractionSnapshot,
 } from '@velaros/ipc/protocol'
 
-import { Log, toNullable } from '@velaros-ai/core'
-import { Result } from '@velaros-ai/core/result'
+import { Log, toNullable } from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { rendererIpc } from '@/ipc'
 import {

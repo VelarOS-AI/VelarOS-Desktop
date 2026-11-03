@@ -6,7 +6,7 @@
  */
 import type { ComponentType } from 'react'
 
-import { toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 
 import { officePreviewRenderer } from './office/officePreviewRenderer'
 import type { CodeViewerPreviewFile } from './codeViewerTypes'

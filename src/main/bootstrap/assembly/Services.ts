@@ -2,7 +2,10 @@ import { join } from 'node:path'
 
 import type { DesktopBrowserConfig } from '@velaros/ipc'
 
-import type { ModelProviderCollectionApi, ProviderScriptRegistryPort } from '@velaros-ai/model'
+import type {
+  ModelProviderCollectionApi,
+  ProviderScriptRegistryPort,
+} from '@velaros-ai/velaros/model'
 
 import { createConfigNormalizer } from '../../application/services/ConfigNormalizer'
 import { createConfigService } from '../../application/services/ConfigService'

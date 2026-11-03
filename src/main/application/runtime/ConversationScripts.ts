@@ -1,4 +1,4 @@
-import { isEmpty, isNull, isString, toNullable } from '@velaros-ai/core'
+import { isEmpty, isNull, isString, toNullable } from '@velaros-ai/velaros/core'
 import type {
   ActExecutionFailure,
   ActExecutionSummary,

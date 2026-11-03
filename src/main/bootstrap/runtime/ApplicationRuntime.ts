@@ -1,7 +1,7 @@
 import { app } from 'electron'
 
-import { Log } from '@velaros-ai/core'
-import { currentPlatform } from '@velaros-ai/core/platform'
+import { Log } from '@velaros-ai/velaros/core'
+import { currentPlatform } from '@velaros-ai/velaros/core/platform'
 
 /** 应用持有的服务集合，清理必须等待当前初始化和执行收尾。 */
 export interface ApplicationServices {

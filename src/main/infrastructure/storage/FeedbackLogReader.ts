@@ -1,8 +1,8 @@
 import { constants } from 'node:fs'
 import { lstat, open } from 'node:fs/promises'
 
-import { Log } from '@velaros-ai/core'
-import { resolveDatedLogFilePath } from '@velaros-ai/core/logger/node'
+import { Log } from '@velaros-ai/velaros/core'
+import { resolveDatedLogFilePath } from '@velaros-ai/velaros/core/logger/node'
 
 import type { FeedbackEvidenceTextEntry } from '../../domain/types/FeedbackTypes'
 

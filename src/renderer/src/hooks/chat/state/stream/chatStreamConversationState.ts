@@ -19,7 +19,7 @@ import {
   isString,
   isUndefined,
   toNullable,
-} from '@velaros-ai/core'
+} from '@velaros-ai/velaros/core'
 
 import {
   ConversationAgentNotice,
@@ -323,21 +323,39 @@ function applyConversationAgentToSession(session: ChatSession, payload: unknown)
         event.kind === ConversationTextNotice &&
         event.payload.id.startsWith('conversation:communication:')
       ) {
-        const fromParent = event.payload.id.startsWith('conversation:communication:reply:')
+        const fromParent =
+          event.payload.id.startsWith('conversation:communication:reply:') ||
+          event.payload.id.startsWith('conversation:communication:send:')
+        if (!fromParent) continue
         const communication = createCommunicationMessage({
           id: event.payload.id,
-
+          runId: event.payload.runId,
+          turnId: event.payload.turnId,
           peerOrigin: {
-            sessionId: fromParent ? session.id : (agentId ?? payload.id),
+            relation: 'parent',
+            sessionId: session.id,
             title: fromParent ? session.title : payload.task.split('\n')[0] || payload.profile,
             folderId: session.folderId,
           },
           text: event.payload.text,
           timestamp: event.timestamp!,
         })
+        if (event.payload.parentInput?.appliedTurnId) communication.guidanceStatus = 'applied'
         times.set(communication.id, communication.timestamp)
         segment = { ...segment, messages: [...segment.messages, communication] }
       } else {
+        // 后续回合已产生内容：父消息位于该回合之前，不再并回旧助手段。
+        segment = {
+          ...segment,
+          messages: segment.messages.map((message) =>
+            message.conversationKind === 'run-guidance' &&
+            message.id.startsWith('conversation:communication:reply:') &&
+            message.runId === event.payload.runId &&
+            message.turnId !== event.payload.turnId
+              ? { ...message, guidanceStatus: 'applied' as const }
+              : message
+          ),
+        }
         segment = applyNoticeToSession(segment, { type: 'notice', ...event })
       }
     }

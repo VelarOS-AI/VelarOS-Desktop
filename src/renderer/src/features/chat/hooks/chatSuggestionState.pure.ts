@@ -1,6 +1,6 @@
 import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 
 /**
  * 清空建议时保留已经为空的引用。

@@ -18,8 +18,8 @@ import {
   Log,
   optionalWhen,
   toNullable,
-} from '@velaros-ai/core'
-import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+} from '@velaros-ai/velaros/core'
+import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 import type {
   BrowserNavigationHistoryEntry,
   BrowserNavigationHistoryRestore,

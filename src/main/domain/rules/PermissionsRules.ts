@@ -1,4 +1,4 @@
-import { isNonBlankString, isPlainObject } from '@velaros-ai/core'
+import { isNonBlankString, isPlainObject } from '@velaros-ai/velaros/core'
 
 /** 系统通知设置地址；未提供原生入口的平台由调用方决定产品提示。 */
 export function notificationSettingsUrl(platform: NodeJS.Platform): string | undefined {

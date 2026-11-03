@@ -1,4 +1,4 @@
-import { isArray, isPlainObject, isPresent, isString } from '@velaros-ai/core'
+import { isArray, isPlainObject, isPresent, isString } from '@velaros-ai/velaros/core'
 
 const ConfiguredSecretMarker = '[configured]'
 

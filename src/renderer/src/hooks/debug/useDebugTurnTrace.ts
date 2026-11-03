@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChatDebugTracePage, ChatDebugTraceRequest } from '@velaros/ipc'
 
-import { isNotNull } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isNotNull } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { rendererIpc } from '@/ipc'

@@ -1,6 +1,6 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { isTrustedRendererIpcSource } from './rendererPolicy'
 import type { IpcSenderEventLike, IpcSenderSecurityOptions } from './types'

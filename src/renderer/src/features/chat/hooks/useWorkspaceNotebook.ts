@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { RuntimeNoteContent } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { rendererIpc } from '@/ipc'
 import { readWorkspaceNotebook } from '@/utils/chat/workspaceNotebook'

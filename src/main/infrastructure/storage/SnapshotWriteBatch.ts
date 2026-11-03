@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, renameSync, rmSync } from 'node:fs'
 
-import { isEmpty, Log } from '@velaros-ai/core'
-import { writeJsonFileAtomically } from '@velaros-ai/core/utils/FilePersistence'
+import { isEmpty, Log } from '@velaros-ai/velaros/core'
+import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 /**
  * 快照写入先异步准备临时文件，再在同一个同步提交段发布和清理。

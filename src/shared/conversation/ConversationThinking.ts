@@ -1,4 +1,4 @@
-import { isPlainObject, isString } from '@velaros-ai/core'
+import { isPlainObject, isString } from '@velaros-ai/velaros/core'
 
 /** 模型的思考摘要沿用可靠 notice 通道：一个模型回合一段思考，同一段按 id 原位替换。 */
 export const ConversationThinkingNotice = 'conversation-thinking'

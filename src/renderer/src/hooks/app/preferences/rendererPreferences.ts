@@ -1,7 +1,7 @@
 import { type RendererPreferences } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { isBoolean, isObject, isString, Log } from '@velaros-ai/core'
+import { isBoolean, isObject, isString, Log } from '@velaros-ai/velaros/core'
 
 import { DefaultRendererPreferences } from '@shared/constants/config'
 import { createLocalStorageJsonStore, type StorageLike } from '@/utils/localStorageStore'

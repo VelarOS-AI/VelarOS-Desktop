@@ -10,9 +10,9 @@ import {
   type ChatStartupSessionStateResponse,
 } from '@velaros/ipc'
 
-import { isBlank, isEmpty, isPresent, Log } from '@velaros-ai/core'
-import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
-import { readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+import { isBlank, isEmpty, isPresent, Log } from '@velaros-ai/velaros/core'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
+import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import {
   buildSessionManifest,

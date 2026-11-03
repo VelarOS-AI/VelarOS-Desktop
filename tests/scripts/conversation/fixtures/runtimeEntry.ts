@@ -1,6 +1,8 @@
+export { ConversationAgentBoard } from '../../../../src/main/application/runtime/ConversationAgents'
 export { createConversationConfiguration } from '../../../../src/main/application/runtime/ConversationConfiguration'
 export { createConversationRunChanges } from '../../../../src/main/application/runtime/ConversationRunChanges'
 export { createConversationRuntime } from '../../../../src/main/application/runtime/ConversationRuntime'
+export { WorkspaceSession } from '../../../../src/main/application/runtime/WorkspaceSession'
 export { AgentFeedbackService } from '../../../../src/main/application/services/AgentFeedbackService'
 export { MemoryService } from '../../../../src/main/application/services/MemoryService'
 export { createShellHostRegistry } from '../../../../src/main/application/services/ShellHostRegistry'

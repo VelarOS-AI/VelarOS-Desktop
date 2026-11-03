@@ -35,10 +35,10 @@ import {
 import { FileCodeIcon } from '@phosphor-icons/react'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
-import { isEmpty, isFalse, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { currentPlatform as platformCompatibility } from '@velaros-ai/core/platform'
-import { Result } from '@velaros-ai/core/result'
+import { isEmpty, isFalse, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { currentPlatform as platformCompatibility } from '@velaros-ai/velaros/core/platform'
+import { Result } from '@velaros-ai/velaros/core/result'
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import { Text } from '@velaros-ai/ui/primitives/display/Text'
 

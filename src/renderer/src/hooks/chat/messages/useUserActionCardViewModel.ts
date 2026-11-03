@@ -7,7 +7,7 @@ import {
   isUndefined,
   optionalWhenLazy,
   toNullable,
-} from '@velaros-ai/core'
+} from '@velaros-ai/velaros/core'
 import {
   cardHasRejectAction as hasRejectActionEntry,
   shouldDisableAfterCompletion,

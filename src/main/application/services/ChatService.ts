@@ -20,8 +20,8 @@ import type {
 import type { ChatStreamEventEnvelope, ChatStreamSnapshotRequest } from '@velaros/ipc/protocol'
 import { type BrowserWindow } from 'electron'
 
-import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isPresent, Log, toNullable, toOptional } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { goalArtifact } from '../../domain/rules/ConversationRules'
 import type { ConversationRuntimeApi } from '../runtime/ConversationRuntime'

@@ -1,4 +1,4 @@
-import type { OperationSurface } from '@velaros-ai/kernel'
+import type { OperationSurface } from '@velaros-ai/velaros/kernel'
 
 /** Desktop 问题反馈的按需代码合同，提交由当前会话的宿主确认。 */
 export const AgentFeedbackCapability = {

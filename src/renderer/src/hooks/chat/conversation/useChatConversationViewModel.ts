@@ -2,8 +2,8 @@ import { type RefObject, useEffect, useMemo } from 'react'
 import type { ProjectRootEntry } from '@velaros/ipc'
 import { type AppLocale, isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 
-import { isEmpty, last, optionalWhen } from '@velaros-ai/core'
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import { isEmpty, last, optionalWhen } from '@velaros-ai/velaros/core'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import {
   type ConversationView,
   readConversationLiveActivity,

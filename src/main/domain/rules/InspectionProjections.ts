@@ -1,7 +1,7 @@
 import type { ExecutionPendingInteractionSnapshot } from '@velaros/ipc/protocol'
 import { z } from 'zod'
 
-import { isNull } from '@velaros-ai/core'
+import { isNull } from '@velaros-ai/velaros/core'
 import {
   isArray,
   isEmpty,
@@ -14,7 +14,7 @@ import {
   optionalWhen,
   toNullable,
   toOptional,
-} from '@velaros-ai/core'
+} from '@velaros-ai/velaros/core'
 
 import type {
   ChatHookWaitSettleReason,

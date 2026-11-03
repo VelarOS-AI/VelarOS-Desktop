@@ -1,5 +1,5 @@
-import { isEmpty } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isEmpty } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 /** 一次退出按依赖顺序收束所有资源；单个失败保留证据并继续后续清理。 */
 export function createMainServiceShutdown(

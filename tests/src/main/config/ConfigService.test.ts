@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/model'
+import type { ChatProviderId, ProviderScriptManifest } from '@velaros-ai/velaros/model'
 
 import { createConfigNormalizer } from '../../../../src/main/application/services/ConfigNormalizer'
 import { createConfigService } from '../../../../src/main/application/services/ConfigService'

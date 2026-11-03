@@ -1,4 +1,4 @@
-import { isBlank, isEmpty } from '@velaros-ai/core'
+import { isBlank, isEmpty } from '@velaros-ai/velaros/core'
 
 import type { QueuedChatSubmission } from '@/hooks/chat/runtime/models/chatTypes'
 

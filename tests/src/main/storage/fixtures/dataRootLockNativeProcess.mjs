@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 
 import BetterSqlite3 from 'better-sqlite3'
 
-import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
+import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 
 const root = process.env.VELAR_LOCK_PROBE_ROOT
 if (!root?.includes('velaros-dataroot-lock-')) throw new Error('isolated lock probe root required')

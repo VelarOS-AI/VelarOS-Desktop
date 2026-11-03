@@ -1,6 +1,6 @@
 import type { DragEvent } from 'react'
 
-import { isBlank } from '@velaros-ai/core'
+import { isBlank } from '@velaros-ai/velaros/core'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'

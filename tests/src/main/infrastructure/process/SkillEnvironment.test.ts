@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { Database } from 'bun:sqlite'
 import { expect, test } from 'bun:test'
 
-import { createExclusiveSqliteLock } from '@velaros-ai/core/utils/ExclusiveSqliteLock'
+import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { createLocalShellHost } from '@velaros-ai/velaros/execution/local'
 import { createSkillRegistry } from '@velaros-ai/velaros/skills'
 

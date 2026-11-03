@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 
-import { first } from '@velaros-ai/core'
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import { first } from '@velaros-ai/velaros/core'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import {
   getDesktopModelProviderPreset,

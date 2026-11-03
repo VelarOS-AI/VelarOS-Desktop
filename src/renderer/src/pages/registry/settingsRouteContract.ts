@@ -1,6 +1,6 @@
 import { isSettingsTabRouteId, type SettingsTabRouteId, SettingsTabRouteIds } from '@velaros/ipc'
 
-import { isString } from '@velaros-ai/core'
+import { isString } from '@velaros-ai/velaros/core'
 
 import { type MessageKey } from '@/i18n/messages/index'
 

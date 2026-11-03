@@ -1,7 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import { BookOpenTextIcon } from '@phosphor-icons/react'
 
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 import { Popover, PopoverAnchor, PopoverContent } from '@velaros-ai/ui/primitives/overlays/Popover'
 
 import { useWorkspaceNotebook } from '@/features/chat/hooks/useWorkspaceNotebook'

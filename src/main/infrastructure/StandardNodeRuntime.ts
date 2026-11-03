@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 
-import { isPlainObject, isString } from '@velaros-ai/core'
+import { isPlainObject, isString } from '@velaros-ai/velaros/core'
 
 import { userFacingError } from '../../shared/UserFacingError'
 

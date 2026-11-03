@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-import { toNullable } from '@velaros-ai/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import { BrowserElementPickerButton } from '../chrome/BrowserElementPickerButton'

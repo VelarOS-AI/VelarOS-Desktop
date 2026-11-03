@@ -2,7 +2,7 @@ import { type ComponentPropsWithoutRef, type ReactElement, type ReactNode, useSt
 import { CaretDownIcon, CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
 import { isProjectRootSource } from '@velaros/ipc'
 
-import { isEmpty, optionalWhenLazy } from '@velaros-ai/core'
+import { isEmpty, optionalWhenLazy } from '@velaros-ai/velaros/core'
 import { StyleUtils } from '@velaros-ai/ui'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { HoverRevealRow } from '@velaros-ai/ui/primitives/layout/HoverRevealRow'

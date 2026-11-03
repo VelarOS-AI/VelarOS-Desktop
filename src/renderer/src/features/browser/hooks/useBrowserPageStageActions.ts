@@ -46,9 +46,9 @@ import {
   Log,
   optionalWhen,
   optionalWhenLazy,
-} from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { Result } from '@velaros-ai/core/result'
+} from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
 import {
   type BrowserElementSelection,
   type BrowserPageNavigationAction,

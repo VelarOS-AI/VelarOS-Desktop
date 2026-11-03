@@ -1,7 +1,10 @@
 import { useEffect } from 'react'
 
-import { isBlank } from '@velaros-ai/core'
-import type { AgentProviderRuntimeConfig, ChatProviderId } from '@velaros-ai/model/contracts'
+import { isBlank } from '@velaros-ai/velaros/core'
+import type {
+  AgentProviderRuntimeConfig,
+  ChatProviderId,
+} from '@velaros-ai/velaros/model/contracts'
 
 import {
   getDesktopModelProviderPreset,

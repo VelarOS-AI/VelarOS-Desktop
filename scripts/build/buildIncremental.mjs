@@ -165,12 +165,12 @@ function run(command, args, cwd) {
 }
 
 function resolveLinkedPlatformRoot() {
-  const linkedAgentRoot = resolve(DesktopRoot, 'node_modules/@velaros-ai/agent')
-  if (!existsSync(linkedAgentRoot)) return null
+  const linkedPlatformRoot = resolve(DesktopRoot, 'node_modules/@velaros-ai/velaros')
+  if (!existsSync(linkedPlatformRoot)) return null
 
-  const sourceRoot = realpathSync(linkedAgentRoot)
+  const sourceRoot = realpathSync(linkedPlatformRoot)
   if (
-    sourceRoot === linkedAgentRoot ||
+    sourceRoot === linkedPlatformRoot ||
     sourceRoot.startsWith(resolve(DesktopRoot, 'node_modules'))
   ) {
     return null

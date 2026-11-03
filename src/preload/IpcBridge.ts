@@ -8,7 +8,7 @@ import type {
 import { isKnownIpcChannel } from '@velaros/ipc'
 import { type IpcRendererEvent, webUtils } from 'electron'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 type RendererIpcListener<C extends IpcEventChannel> = (
   event: IpcRendererEvent,

@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 
 import type { DesktopCapabilityScope, VelarHookListSessionsData } from '@velaros/ipc'
 
-import { isEmpty, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
 import type {
   SessionAnswer,

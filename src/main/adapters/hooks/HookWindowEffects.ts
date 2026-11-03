@@ -1,7 +1,7 @@
 import type { IpcEventChannel, IpcEventPayload } from '@velaros/ipc'
 import type { BrowserWindow } from 'electron'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { SessionLease } from '../../domain/types/AccountTypes'
 import { type IpcTransportApi } from '../ipc/IpcTransport'

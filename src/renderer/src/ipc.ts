@@ -14,8 +14,8 @@ import {
   type RendererIpcApi,
 } from '@velaros/ipc'
 
-import { isArray, isPresent, isString, toOptional } from '@velaros-ai/core'
-import type { Result } from '@velaros-ai/core/result'
+import { isArray, isPresent, isString, toOptional } from '@velaros-ai/velaros/core'
+import type { Result } from '@velaros-ai/velaros/core/result'
 
 import { installDebugIpcInvokeTap } from '@/hooks/debug/debugIpcTap'
 

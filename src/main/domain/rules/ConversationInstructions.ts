@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { ConversationHostInstructionOptions } from '../types/ConversationTypes'
 

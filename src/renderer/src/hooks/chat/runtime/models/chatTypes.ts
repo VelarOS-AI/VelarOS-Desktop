@@ -12,7 +12,7 @@ import type {
   TeamExecutionPhase,
 } from '@velaros/ipc/protocol'
 
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 

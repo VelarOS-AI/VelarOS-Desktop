@@ -9,8 +9,8 @@ import {
   resolveChatMessageConversationKind,
 } from '@velaros/ipc/protocol'
 
-import { isBlank, isNonBlankString, isPresent, last, truncate } from '@velaros-ai/core'
-import { type AppError } from '@velaros-ai/core/error'
+import { isBlank, isNonBlankString, isPresent, last, truncate } from '@velaros-ai/velaros/core'
+import { type AppError } from '@velaros-ai/velaros/core/error'
 
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { translateMessage } from '@/i18n/core/i18n.shared'

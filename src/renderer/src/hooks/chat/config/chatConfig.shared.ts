@@ -1,7 +1,7 @@
 import type { ChatConfig } from '@velaros/ipc'
 
-import { type AppError } from '@velaros-ai/core/error'
-import type { AgentProviderRuntimeConfig } from '@velaros-ai/model/contracts'
+import { type AppError } from '@velaros-ai/velaros/core/error'
+import type { AgentProviderRuntimeConfig } from '@velaros-ai/velaros/model/contracts'
 
 import {
   resolveDesktopProviderModel,

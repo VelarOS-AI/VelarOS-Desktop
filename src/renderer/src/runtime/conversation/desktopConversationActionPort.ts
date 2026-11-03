@@ -1,6 +1,6 @@
 import type { ActiveContextArtifact, SerializedMessage } from '@velaros/ipc/protocol'
 
-import { isNumber } from '@velaros-ai/core'
+import { isNumber } from '@velaros-ai/velaros/core'
 import type { ConversationActionPort } from '@velaros-ai/ui/conversation'
 
 import { rendererIpc } from '@/ipc'

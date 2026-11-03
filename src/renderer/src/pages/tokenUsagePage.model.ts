@@ -1,8 +1,8 @@
 import type { AppLocale, StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 
-import { isEmpty, isFiniteNumber, isPresent } from '@velaros-ai/core'
-import type { ModelPricingCatalog } from '@velaros-ai/model/contracts'
-import type { ChatProviderId } from '@velaros-ai/model/contracts'
+import { isEmpty, isFiniteNumber, isPresent } from '@velaros-ai/velaros/core'
+import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
+import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 import { estimateSessionCost } from '@velaros-ai/ui/conversation'
 
 import { BuiltInDesktopModelProviderPresets } from '@shared/DesktopModelCatalog'

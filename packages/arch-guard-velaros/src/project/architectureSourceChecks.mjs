@@ -300,7 +300,7 @@ function checkFilePersistenceGuardrails(file, source, report) {
     report
       .section('File persistence guardrails')
       .add(
-        `${file}: 手写 tmp + writeFile + rename 原子写入会分散错误处理；请使用 @velaros-ai/core/utils/FilePersistence 的 writeTextFileAtomically/writeJsonFileAtomically。`
+        `${file}: 手写 tmp + writeFile + rename 原子写入会分散错误处理；请使用 @velaros-ai/velaros/core/utils/FilePersistence 的 writeTextFileAtomically/writeJsonFileAtomically。`
       )
   }
 }

@@ -2,9 +2,9 @@ import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { isEmpty, Log, toNullable } from '@velaros-ai/core'
-import { writeJsonFileAtomicallySync } from '@velaros-ai/core/utils/FilePersistence'
-import { asRecord, readStringScalar } from '@velaros-ai/core/utils/unknownJsonRecord'
+import { isEmpty, Log, toNullable } from '@velaros-ai/velaros/core'
+import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
+import { asRecord, readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonRecord'
 
 import {
   mergeWorkerThreadSummariesWithDetails,

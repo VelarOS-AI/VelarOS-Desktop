@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto'
 
 import type { ChatHookTaskFailureRequest, ChatHookTaskSubmission } from '@velaros/ipc'
 
-import { isPresent } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isPresent } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import type { SessionLease } from '../../domain/types/AccountTypes'
 

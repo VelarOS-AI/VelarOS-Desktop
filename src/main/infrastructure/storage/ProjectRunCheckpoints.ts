@@ -2,9 +2,9 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import { Log, truncate } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { createKeyedSerialQueue } from '@velaros-ai/core/utils/KeyedSerialQueue'
+import { Log, truncate } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
 
 import {
   ConversationRunChangesLimits,

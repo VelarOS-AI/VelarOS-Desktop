@@ -23,6 +23,8 @@ export type ProductConversationContentBlock = ContentBlock
  * 会起一轮真实执行**，把它排除掉是另一个方向的错。所以信任轴单独用这个字段表达。
  */
 interface ProductConversationPeerOrigin {
+  /** 父子通信与同组来信共用署名，但明确父来源。 */
+  relation?: 'parent'
   /** 发信同伴的成员会话 id。 */
   sessionId: string
   /** 发信同伴的会话标题；manifest 尚未落盘时为 null。 */

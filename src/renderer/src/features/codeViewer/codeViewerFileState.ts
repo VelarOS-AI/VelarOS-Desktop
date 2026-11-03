@@ -1,4 +1,4 @@
-import { isPresent } from '@velaros-ai/core'
+import { isPresent } from '@velaros-ai/velaros/core'
 
 import type { CodeViewerFileTab } from './codeViewerTypes'
 

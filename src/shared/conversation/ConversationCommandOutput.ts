@@ -1,4 +1,4 @@
-import { isPlainObject, isString } from '@velaros-ai/core'
+import { isPlainObject, isString } from '@velaros-ai/velaros/core'
 
 /**
  * 脚本卡上的运行中输出：Node 执行进程跑着时刚吐出的末尾一段，按脚本卡发；调用有了结果或运行收尾

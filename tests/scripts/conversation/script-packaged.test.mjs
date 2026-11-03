@@ -67,7 +67,6 @@ async function copyDependencies(stage) {
     ])
     for (const dependency of dependencies) await visit(dependency, record.root, destination)
   }
-  await visit('@velaros-ai/script', repository)
   await visit('@velaros-ai/velaros', repository)
   await visit(process.arch === 'arm64' ? 'node-bin-darwin-arm64' : 'node-darwin-x64', repository)
   return packages
@@ -185,7 +184,7 @@ import { resolveStandardNodeExecutable } from './standard-node.mjs'
 
 process.stdout.write('SCRIPT_PACKAGED_BOOT\\n')
 void (async () => {
-const { codeProgramChecker } = await import('@velaros-ai/script')
+const { codeProgramChecker } = await import('@velaros-ai/velaros/script')
 assert.equal(app.isPackaged, true)
 assert.match(import.meta.url, /app\\.asar\\/main\\.mjs$/u)
 const valid = codeProgramChecker.check({
@@ -198,7 +197,7 @@ const invalid = codeProgramChecker.typecheck({ source: 'export default [1].map(v
 assert.equal(invalid.ok, false)
 assert.ok(invalid.diagnostics.some(diagnostic => diagnostic.code === 2339), JSON.stringify(invalid))
 process.stdout.write('SCRIPT_PACKAGED_LIBS_VERIFIED\\n')
-const { createNodeCodeRunner } = await import('@velaros-ai/script')
+const { createNodeCodeRunner } = await import('@velaros-ai/velaros/script')
 const nodeOptions = {
   cwd:process.env.VELAROS_SCRIPT_TEST_DATA,
   directory:process.env.VELAROS_SCRIPT_TEST_DATA+'/runs',

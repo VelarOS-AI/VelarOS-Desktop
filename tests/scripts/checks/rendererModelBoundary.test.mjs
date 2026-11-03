@@ -23,8 +23,8 @@ describe('RendererModelBoundaryCheck', () => {
       contractsSource: 'export const browserSafeContract = true\n',
       catalogSource: 'export const browserSafeCatalog = true\n',
       rendererSource:
-        "import { browserSafeContract } from '@velaros-ai/model/contracts'\n" +
-        "import { browserSafeCatalog } from '@velaros-ai/model/catalog'\n" +
+        "import { browserSafeContract } from '@velaros-ai/velaros/model/contracts'\n" +
+        "import { browserSafeCatalog } from '@velaros-ai/velaros/model/catalog'\n" +
         'void browserSafeContract\nvoid browserSafeCatalog\n',
     })
 
@@ -40,7 +40,7 @@ describe('RendererModelBoundaryCheck', () => {
   it('rejects renderer imports from the Node-only Model entry', async () => {
     const repositoryRoot = await createFixture({
       rendererSource:
-        "import { ProviderScriptRegistryApi } from '@velaros-ai/model'\nvoid ProviderScriptRegistryApi\n",
+        "import { ProviderScriptRegistryApi } from '@velaros-ai/velaros/model'\nvoid ProviderScriptRegistryApi\n",
     })
 
     await assert.rejects(
@@ -49,13 +49,13 @@ describe('RendererModelBoundaryCheck', () => {
           repositoryRoot,
           sourceDirectories: ['renderer'],
         }).run(),
-      /must use @velaros-ai\/model\/contracts or @velaros-ai\/model\/catalog/u
+      /must use @velaros-ai\/(?:velaros\/)?model\/contracts or @velaros-ai\/(?:velaros\/)?model\/catalog/u
     )
   })
 
   it('rejects side-effect imports from a Node-only Model subpath', async () => {
     const repositoryRoot = await createFixture({
-      rendererSource: "import '@velaros-ai/model'\n",
+      rendererSource: "import '@velaros-ai/velaros/model'\n",
     })
 
     await assert.rejects(
@@ -64,13 +64,14 @@ describe('RendererModelBoundaryCheck', () => {
           repositoryRoot,
           sourceDirectories: ['renderer'],
         }).run(),
-      /must use @velaros-ai\/model\/contracts or @velaros-ai\/model\/catalog/u
+      /must use @velaros-ai\/(?:velaros\/)?model\/contracts or @velaros-ai\/(?:velaros\/)?model\/catalog/u
     )
   })
 
   it('rejects the Model root entry in renderer-facing code', async () => {
     const repositoryRoot = await createFixture({
-      rendererSource: "import { legacyRootValue } from '@velaros-ai/model'\nvoid legacyRootValue\n",
+      rendererSource:
+        "import { legacyRootValue } from '@velaros-ai/velaros/model'\nvoid legacyRootValue\n",
     })
 
     await assert.rejects(
@@ -79,7 +80,7 @@ describe('RendererModelBoundaryCheck', () => {
           repositoryRoot,
           sourceDirectories: ['renderer'],
         }).run(),
-      /must use @velaros-ai\/model\/contracts or @velaros-ai\/model\/catalog/u
+      /must use @velaros-ai\/(?:velaros\/)?model\/contracts or @velaros-ai\/(?:velaros\/)?model\/catalog/u
     )
   })
 
@@ -88,7 +89,7 @@ describe('RendererModelBoundaryCheck', () => {
       contractsSource:
         "import { createRequire } from 'node:module'\nexport const requireFromHost = createRequire(import.meta.url)\n",
       rendererSource:
-        "import { requireFromHost } from '@velaros-ai/model/contracts'\nvoid requireFromHost\n",
+        "import { requireFromHost } from '@velaros-ai/velaros/model/contracts'\nvoid requireFromHost\n",
     })
 
     await assert.rejects(
@@ -110,7 +111,7 @@ async function createFixture({
   const repositoryRoot = await mkdtemp(join(tmpdir(), 'velaros-renderer-model-boundary-'))
   temporaryDirectories.push(repositoryRoot)
 
-  const packageRoot = join(repositoryRoot, 'node_modules/@velaros-ai/model')
+  const packageRoot = join(repositoryRoot, 'node_modules/@velaros-ai/velaros/model')
   await Promise.all([
     mkdir(packageRoot, { recursive: true }),
     mkdir(join(repositoryRoot, 'renderer'), { recursive: true }),
@@ -120,7 +121,7 @@ async function createFixture({
       join(packageRoot, 'package.json'),
       `${JSON.stringify(
         {
-          name: '@velaros-ai/model',
+          name: '@velaros-ai/velaros/model',
           type: 'module',
           exports: {
             '.': './index.js',

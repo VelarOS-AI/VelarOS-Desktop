@@ -4,7 +4,7 @@ import type {
   StreamStatePayload,
 } from '@velaros/ipc/protocol'
 
-import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 export interface RecoveryState {
   version: 1

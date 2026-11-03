@@ -1,4 +1,4 @@
-import type { OperationContext } from '@velaros-ai/kernel'
+import type { OperationContext } from '@velaros-ai/velaros/kernel'
 
 export interface FeedbackEvidenceTextEntry {
   readonly path: string

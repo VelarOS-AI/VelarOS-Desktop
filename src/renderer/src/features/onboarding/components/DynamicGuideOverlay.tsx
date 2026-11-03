@@ -19,7 +19,7 @@ import type { VelarHookGuideBubbleInput } from '@velaros/ipc'
 import { type VelarHookGuideResultKind } from '@velaros/ipc'
 import { useMemoizedFn } from 'ahooks'
 
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 import { StyleUtils } from '@velaros-ai/ui'
 
 import { useTimerScope } from '@/hooks/ui/useTimerScope'

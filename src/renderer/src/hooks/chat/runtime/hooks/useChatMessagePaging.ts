@@ -11,7 +11,7 @@
  */
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 
-import { Log } from '@velaros-ai/core'
+import { Log } from '@velaros-ai/velaros/core'
 
 import { restoreDesktopConversationMessages } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'

@@ -1,6 +1,6 @@
 import { IpcChannel } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import { mergeHookConfigPatch, redactControlPlaneConfig } from '../../domain/rules/HooksConfig'

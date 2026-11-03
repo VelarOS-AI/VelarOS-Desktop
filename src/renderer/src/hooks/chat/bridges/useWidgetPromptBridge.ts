@@ -1,6 +1,6 @@
 import { useEventListener, useMemoizedFn } from 'ahooks'
 
-import { isString } from '@velaros-ai/core'
+import { isString } from '@velaros-ai/velaros/core'
 import { HTML_PREVIEW_PROMPT_EVENT } from '@velaros-ai/ui/conversation/html-preview/htmlPreviewConstants'
 
 /** 组件事件只传递意图；提交、模式与失败保留统一由组合器负责。 */

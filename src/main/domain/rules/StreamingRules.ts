@@ -6,9 +6,9 @@ import {
 } from '@velaros/ipc/protocol'
 import { z } from 'zod'
 
-import { isPlainObject, isString } from '@velaros-ai/core'
-import type { AppError } from '@velaros-ai/core/error'
-import type { SerializedError } from '@velaros-ai/core/error'
+import { isPlainObject, isString } from '@velaros-ai/velaros/core'
+import type { AppError } from '@velaros-ai/velaros/core/error'
+import type { SerializedError } from '@velaros-ai/velaros/core/error'
 
 import { userFacingError } from '@shared/UserFacingError'
 

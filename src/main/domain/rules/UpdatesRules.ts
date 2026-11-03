@@ -1,7 +1,7 @@
 import type { DesktopUpdateChannel } from '@velaros/ipc'
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 
-import { AppError } from '@velaros-ai/core/error'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { EmptyArgsSchema } from '../../adapters/ipc/schemaPrimitives'
 import type { IpcRequestArgsSchema } from '../../adapters/ipc/types'

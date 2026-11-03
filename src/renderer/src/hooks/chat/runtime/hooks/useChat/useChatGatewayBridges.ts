@@ -23,7 +23,7 @@ import {
   optionalWhen,
   toNullable,
   toOptional,
-} from '@velaros-ai/core'
+} from '@velaros-ai/velaros/core'
 
 import { inferWorkspaceSpaceFromBindings } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { createCommunicationMessage } from '@shared/conversation/ConversationCommunication'
@@ -483,6 +483,7 @@ export function useChatGatewayBridges({
       updatedAt: Date.now(),
     }))
     bumpChatConversationVersion()
+    saveSessionToDisk(getChatState().sessions.find((session) => session.id === targetSession.id)!)
   })
 
   useEffect(() => {

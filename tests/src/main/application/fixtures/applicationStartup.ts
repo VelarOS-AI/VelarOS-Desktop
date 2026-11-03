@@ -41,7 +41,7 @@ const app = Object.assign(new EventEmitter(), {
 
 // 每个场景运行在独立子进程，Electron 替身不会影响其他真实包测试。
 void mock.module('electron', () => ({ app }))
-void mock.module('@velaros-ai/core', () => ({
+void mock.module('@velaros-ai/velaros/core', () => ({
   Log: {
     tag: () => ({ caught: (message: string) => errors.push(message) }),
     dispose: async () => {
@@ -50,7 +50,7 @@ void mock.module('@velaros-ai/core', () => ({
     },
   },
 }))
-void mock.module('@velaros-ai/core/platform', () => ({
+void mock.module('@velaros-ai/velaros/core/platform', () => ({
   currentPlatform: { handleAllWindowsClosed: () => undefined },
 }))
 

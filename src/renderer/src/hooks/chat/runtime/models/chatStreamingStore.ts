@@ -18,7 +18,7 @@
 import type { StreamDonePayload } from '@velaros/ipc/protocol'
 import { ChatStreamConsumer } from '@velaros/ipc/protocol'
 
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { getChatState, updateChatSession } from './chatStore'
 import { ChatStreamIngressOrder } from './ChatStreamIngressOrder'

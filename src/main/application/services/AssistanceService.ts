@@ -5,15 +5,15 @@ import type {
   ChatTranslateThinkingRequest,
 } from '@velaros/ipc'
 
-import { isBlank, truncate } from '@velaros-ai/core'
-import { TimerScope } from '@velaros-ai/core/utils/TimerScope'
+import { isBlank, truncate } from '@velaros-ai/velaros/core'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import {
   type AgentModelResolverApi,
   createModelRequestClient,
   type ModelRequestClientApi,
   type ModelRequestLanguageModel,
   type ModelRequestOptions,
-} from '@velaros-ai/model'
+} from '@velaros-ai/velaros/model'
 
 import { userFacingError } from '@shared/UserFacingError'
 

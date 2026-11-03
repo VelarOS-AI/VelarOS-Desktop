@@ -18,8 +18,8 @@ import {
   Log,
   stringifyPretty,
   toNullable,
-} from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+} from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ActTracePage, ActTraceQuery, ActTraceRecord, ActTurnTrace } from '@velaros-ai/velaros'
 
 /** 每页读取一个完整回合，按游标读完会话。 */

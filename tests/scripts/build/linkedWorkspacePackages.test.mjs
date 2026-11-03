@@ -178,3 +178,32 @@ test('copied Platform package changes invalidate the renderer dependency fingerp
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('development startup checks versions in fixed GitHub release archive URLs', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-release-url-'))
+  const packageRoot = resolve(root, 'node_modules/@velaros-ai/velaros')
+  try {
+    await mkdir(packageRoot, { recursive: true })
+    await writeFile(
+      resolve(root, 'package.json'),
+      JSON.stringify({
+        dependencies: {
+          '@velaros-ai/velaros':
+            'https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.103/velaros-ai-velaros-0.6.30.tgz',
+        },
+      })
+    )
+    await writeFile(
+      resolve(packageRoot, 'package.json'),
+      JSON.stringify({ name: '@velaros-ai/velaros', version: '0.6.30' })
+    )
+    assert.doesNotThrow(() => assertInstalledVelarosPackageVersions(root))
+    await writeFile(
+      resolve(packageRoot, 'package.json'),
+      JSON.stringify({ name: '@velaros-ai/velaros', version: '0.6.29' })
+    )
+    assert.throws(() => assertInstalledVelarosPackageVersions(root), /Platform 依赖没有同步/u)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})

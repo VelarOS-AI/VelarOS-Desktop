@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useUnmount } from 'ahooks'
 
-import type { TimerLease } from '@velaros-ai/core/utils/TimerScope'
+import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 

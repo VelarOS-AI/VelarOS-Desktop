@@ -1,4 +1,4 @@
-import { createKeyedSerialQueue } from '@velaros-ai/core/utils/KeyedSerialQueue'
+import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
 
 import { closedStorageResourceError } from '../../domain/rules/StorageRules'
 import type { SnapshotWriteState } from '../../domain/types/StorageTypes'

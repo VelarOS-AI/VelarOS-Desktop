@@ -1,8 +1,8 @@
 import { IpcChannel, type IpcRequestChannel } from '@velaros/ipc'
 import { z } from 'zod'
 
-import { isBlank } from '@velaros-ai/core'
-import { ReasoningLevels } from '@velaros-ai/model/contracts'
+import { isBlank } from '@velaros-ai/velaros/core'
+import { ReasoningLevels } from '@velaros-ai/velaros/model/contracts'
 import { SkillLimits } from '@velaros-ai/velaros/skills/contracts'
 
 import {

@@ -1,7 +1,7 @@
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
-import { isEmpty, isNotNull, toNullable } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isEmpty, isNotNull, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'

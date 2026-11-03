@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
-import { createModelRequestClient } from '@velaros-ai/model'
-import { type ModelRequestClientApi, type ModelRequestObjectInput } from '@velaros-ai/model'
+import { createModelRequestClient } from '@velaros-ai/velaros/model'
+import { type ModelRequestClientApi, type ModelRequestObjectInput } from '@velaros-ai/velaros/model'
 
 import { AssistanceService } from '../../../../src/main/application/services/AssistanceService'
 import type { SuggestionMemoryContext } from '../../../../src/main/domain/rules/AssistanceRules'

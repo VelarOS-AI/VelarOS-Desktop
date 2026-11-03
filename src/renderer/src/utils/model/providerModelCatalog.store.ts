@@ -1,11 +1,11 @@
 /** 供应商目录的共享状态：按凭证隔离请求，广播结果并丢弃失效配置的迟到响应。 */
-import { AppError, isEmpty } from '@velaros-ai/core'
-import type { Result } from '@velaros-ai/core/result'
+import { AppError, isEmpty } from '@velaros-ai/velaros/core'
+import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   ChatProviderId,
   ListProviderModelsRequest,
   ProviderModelCatalog,
-} from '@velaros-ai/model/contracts'
+} from '@velaros-ai/velaros/model/contracts'
 
 import { getDesktopAvailableProviderModels } from '@shared/DesktopModelCatalog'
 

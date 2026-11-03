@@ -2,9 +2,9 @@ import { join } from 'node:path'
 
 import type { DesktopPlugin, DesktopPluginManifest, PluginPermissionId } from '@velaros/ipc'
 
-import { Log } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
-import { createKeyedSerialQueue } from '@velaros-ai/core/utils/KeyedSerialQueue'
+import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
 import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
 import type { PluginSkillSource, SkillRegistryApi } from '@velaros-ai/velaros/skills'
 

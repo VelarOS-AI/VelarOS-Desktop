@@ -1,7 +1,7 @@
 import { type ReactElement, useState } from 'react'
 import { TrashIcon } from '@phosphor-icons/react'
 
-import { isEmpty } from '@velaros-ai/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 import { Button } from '@velaros-ai/ui/primitives/buttons/Button'
 import { IconButton } from '@velaros-ai/ui/primitives/buttons/IconButton'
 import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'

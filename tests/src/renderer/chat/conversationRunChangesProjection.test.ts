@@ -266,3 +266,43 @@ void test('reverse application keeps the lines between hunks and handles pure in
   }
   assert.equal(buildRunChangePreview(crlf, 'a\r\nb2\r\n')?.beforeContent, 'a\r\nb\r\n')
 })
+
+void test('lockfiles do not enter historical change counts or review previews', () => {
+  const locks = [
+    'bun.lock',
+    'bun.lockb',
+    'nested/yarn.lock',
+    'Cargo.lock',
+    'poetry.lock',
+    'package-lock.json',
+    'npm-shrinkwrap.json',
+    'nested/pnpm-lock.yaml',
+    'nested\\BUN.LOCK',
+  ].map((path) => ({ ...edited, path, additions: 3000, deletions: 16000 }))
+  const model = buildMessageFileChangeSummaryModel(
+    {
+      ...changes,
+      files: [
+        ...locks,
+        edited,
+        { ...edited, path: 'package.json' },
+        { ...edited, path: 'src/lock.ts' },
+      ],
+      omittedFiles: 0,
+    },
+    Labels
+  )
+  assert.deepEqual(
+    model.entries.map((entry) => entry.path),
+    ['src/edited.ts', 'package.json', 'src/lock.ts']
+  )
+  assert.equal(model.fileCount, 3)
+  assert.equal(model.totalAdded, 3)
+  assert.equal(model.totalRemoved, 3)
+  for (const file of locks) assert.equal(buildRunChangePreview(file, 'content'), null)
+  assert.equal(
+    buildMessageFileChangeSummaryModel({ ...changes, files: locks, omittedFiles: 0 }, Labels)
+      .fileCount,
+    0
+  )
+})

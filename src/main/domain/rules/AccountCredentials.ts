@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto'
 
 import type { CloudPasswordSession } from '@velaros/ipc'
 
-import { isNull, isPlainObject, isString } from '@velaros-ai/core'
-import { AppError } from '@velaros-ai/core/error'
+import { isNull, isPlainObject, isString } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import type {
   CloudAccountLocalState,
