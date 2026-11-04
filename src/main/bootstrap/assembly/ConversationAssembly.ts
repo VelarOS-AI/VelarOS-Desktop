@@ -17,7 +17,6 @@ import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
 import { ChatStreamBridge } from '../../adapters/ipc/ChatStreamBridge'
 import { createConversationConfiguration } from '../../application/runtime/ConversationConfiguration'
-import { createConversationRunChanges } from '../../application/runtime/ConversationRunChanges'
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
 import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
@@ -27,9 +26,7 @@ import type { WorkspaceRootServiceApi } from '../../application/services/Workspa
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import { resolveStandardNodeExecutable } from '../../infrastructure/StandardNodeRuntime'
-import { ProjectRunCheckpoints } from '../../infrastructure/storage/ProjectRunCheckpoints'
 
-import { cliService } from './cli'
 import { productAnalyticsMetrics } from './RendererIntegration'
 import { streamRecoveryStore } from './SharedResources'
 import { shellEnvironment, storagePathService } from './SharedResources'
@@ -104,13 +101,6 @@ export function assembleConversation(deps: {
         request.sessionId,
         spaceRegistry.resolve(request.space)?.toolScope === 'browser' ? 'embedded' : 'external'
       ),
-    // 项目会话的本轮改动卡：git 走应用共用的 CLI 执行期，影子 index 放在会话存档区，随会话删除。
-    runChanges: createConversationRunChanges(
-      new ProjectRunCheckpoints({
-        run: (request) => cliService.run(request),
-        sessionDirectory: (sessionId) => storagePathService.getSessionArchiveDir(sessionId),
-      })
-    ),
     stream: (window, sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(
         new ChatStreamBridge({

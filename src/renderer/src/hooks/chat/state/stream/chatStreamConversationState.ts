@@ -52,6 +52,11 @@ import {
   isConversationThinkingProjection,
 } from '@shared/conversation/ConversationThinking'
 import {
+  ConversationTransactionChangesNotice,
+  isConversationTransactionProjection,
+  transactionChangeKey,
+} from '@shared/conversation/ConversationTransactionChanges'
+import {
   ConversationWidgetLimits,
   ConversationWidgetNotice,
   type ConversationWidgetProjection,
@@ -117,6 +122,8 @@ export function applyNoticeToSession(
       return applyConversationThinkingToSession(session, event.payload)
     case ConversationRequestNotice:
       return applyConversationRequestToSession(session, event.payload)
+    case ConversationTransactionChangesNotice:
+      return applyConversationTransactionToSession(session, event.payload)
     case ConversationRunChangesNotice:
       return applyConversationRunChangesToSession(session, event.payload)
     default:
@@ -450,6 +457,40 @@ function applyConversationInteractionToSession(
   })
 }
 
+/** 独立提交事实：没有正文也建消息，按运行、根、事务及生命周期去重。 */
+function applyConversationTransactionToSession(
+  session: ChatSession,
+  payload: unknown
+): ChatSession {
+  if (!isConversationTransactionProjection(payload)) return session
+  const { runId, ...change } = payload
+  const indexes = runSegmentIndexes(session.messages, runId)
+  const last = indexes.at(-1)
+  if (isUndefined(last))
+    return appendAssistantMessage(session, {
+      ...createAssistantMessage([]),
+      id: conversationRunMessageId(runId),
+      transactionChanges: [change],
+    })
+  if (
+    indexes.some((index) =>
+      session.messages[index]?.transactionChanges?.some(
+        (item) => transactionChangeKey(item) === transactionChangeKey(change)
+      )
+    )
+  )
+    return session
+  return {
+    ...session,
+    messages: session.messages.map((item, index) =>
+      index === last
+        ? { ...item, transactionChanges: [...(item.transactionChanges ?? []), change] }
+        : item
+    ),
+    updatedAt: Date.now(),
+  }
+}
+
 /**
  * 本轮改动：记在这次运行的最后一段上，回答末尾画成改动卡；同一次采集的重放不再改写消息。运行消息不在（这一轮
  * 什么都没画出来）就不记。
@@ -475,10 +516,15 @@ function applyConversationRunChangesToSession(session: ChatSession, payload: unk
  */
 export function withoutConversationPreviews(messages: ChatMessage[]): ChatMessage[] {
   return messages.flatMap((message) => {
-    if (message.id.startsWith('conversation:') && message.id.endsWith(':preview')) return []
+    if (
+      message.id.startsWith('conversation:') &&
+      message.id.endsWith(':preview') &&
+      !message.transactionChanges?.length
+    )
+      return []
     if (!message.blocks.some(isPreviewBlock)) return [message]
     const blocks = message.blocks.filter((block) => !isPreviewBlock(block))
-    return isEmpty(blocks) ? [] : [{ ...message, blocks }]
+    return isEmpty(blocks) && !message.transactionChanges?.length ? [] : [{ ...message, blocks }]
   })
 }
 
@@ -589,7 +635,7 @@ function updateRunMessage(
     let next = kept && !sameBlocks(message.blocks, kept) ? { ...message, blocks: kept } : message
     if (tail && 'segment' in tail && tail.segment === index)
       next = { ...next, blocks: [...next.blocks, ...added] }
-    if (!kept || !isEmpty(next.blocks)) messages.push(next)
+    if (!kept || !isEmpty(next.blocks) || next.transactionChanges?.length) messages.push(next)
     if (tail && 'after' in tail && tail.position === index) {
       const scope = session.messages[last]
       messages.push({

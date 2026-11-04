@@ -3,6 +3,31 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.24",
+      "releasedAt": "2026-11-04",
+      "title": {
+        "zh": "项目事务更改展示与 Agent 执行优化",
+        "en": "Project transaction changes and agent execution improvements"
+      },
+      "added": {
+        "zh": [
+          "根据项目事务回执展示更改文件与差异，支持历史恢复。",
+          "接入项目搜索定位分页及按影响范围选择验证的执行指导。"
+        ],
+        "en": [
+          "Show changed files and diffs from project transaction receipts, including history replay.",
+          "Integrate paginated search locations and impact-based verification guidance."
+        ]
+      },
+      "fixed": {
+        "zh": ["改进会话更改摘要与流式状态同步。", "移除模型设置中的冗余提示文案。"],
+        "en": [
+          "Improve conversation change summaries and streaming state synchronization.",
+          "Remove redundant copy from model settings."
+        ]
+      }
+    },
+    {
       "version": "0.2.23",
       "releasedAt": "2026-11-04",
       "title": {

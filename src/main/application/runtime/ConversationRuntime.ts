@@ -8,7 +8,14 @@ import type { VelarosSession } from '@velaros-ai/velaros'
 import type { ComputerSpacePort } from '@velaros-ai/velaros/computer'
 import type { GoalControl, GoalState } from '@velaros-ai/velaros/contracts'
 import type { RuntimeNoteRead } from '@velaros-ai/velaros/contracts'
-import { assertPresent, isNotUndefined, isPresent, Log, toNullable } from '@velaros-ai/velaros/core'
+import {
+  assertPresent,
+  isNotUndefined,
+  isObject,
+  isPresent,
+  Log,
+  toNullable,
+} from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
@@ -26,6 +33,11 @@ import { ConversationRunChangesNotice } from '../../../shared/conversation/Conve
 import { ConversationScriptNotice } from '../../../shared/conversation/ConversationScript'
 import { ConversationTextNotice } from '../../../shared/conversation/ConversationText'
 import { ConversationThinkingNotice } from '../../../shared/conversation/ConversationThinking'
+import {
+  ConversationTransactionChangesNotice,
+  isConversationTransactionChange,
+  transactionChangeKey,
+} from '../../../shared/conversation/ConversationTransactionChanges'
 import { ConversationWidgetNotice } from '../../../shared/conversation/ConversationWidget'
 import { userFacingError } from '../../../shared/UserFacingError'
 import {
@@ -799,7 +811,16 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       thinking.flush()
       traces.stop()
       try {
-        await traces.read([...turns.keys()], true)
+        await traces.read(
+          [
+            ...new Set([
+              ...(lastTurn ? [lastTurn] : []),
+              ...scripts.pendingTurns(),
+              ...agents.pendingTurns(),
+            ]),
+          ],
+          true
+        )
         if (run.handle) await this.projectAccounting(run, true)
         if (run.projector) {
           const previous = run.projector.snapshot()
@@ -959,6 +980,20 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           })
           delivered.set(id, trace.requestSummary.fingerprint)
         }
+      }
+      for (const invocation of trace.invocations) {
+        const summary: unknown = invocation.summary
+        if (!isObject(summary) || !('projectChange' in summary)) continue
+        const change = summary.projectChange
+        if (!isConversationTransactionChange(change)) continue
+        const id = `transaction:${trace.runId}:${transactionChangeKey(change)}`
+        if (delivered.has(id)) continue
+        sink.handleEvent({
+          type: 'notice',
+          kind: ConversationTransactionChangesNotice,
+          payload: { ...change, runId: trace.runId },
+        })
+        delivered.set(id, id)
       }
       scripts.trace(trace)
       agents.trace(trace, (executionId) => scripts.cardOf(executionId))

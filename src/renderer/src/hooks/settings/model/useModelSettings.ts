@@ -152,7 +152,6 @@ export function useModelSettings(): UseModelSettingsReturn {
     auxiliaryCard,
     providerCard: {
       control: providerCardControl,
-      compatibilityNote: providerPreset.compatibilityNote,
     },
     footer: {
       saveState,

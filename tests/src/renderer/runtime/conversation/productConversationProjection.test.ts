@@ -76,3 +76,43 @@ void test('streaming text reuses settled execution cards but updates changed car
   assert.notEqual(third.blocks[0], first.blocks[0])
   assert.equal(third.blocks[0].type === 'script-execution' && third.blocks[0].status, 'succeeded')
 })
+
+void test('transaction cards survive message persistence and stay separate from workspace changes', async () => {
+  const { conversationMessageTransactionChanges } =
+    await import('../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi')
+  const { transactionChangeKey, isConversationTransactionChange } =
+    await import('../../../../../src/shared/conversation/ConversationTransactionChanges')
+  const fact = {
+    root: 'D:/one',
+    transactionId: 'tx',
+    lifecycle: 'applied' as const,
+    changedFiles: ['a.ts'],
+    omittedFiles: 0,
+    diff: '',
+    patchOmitted: true,
+  }
+  const message = {
+    id: 'answer',
+    role: 'assistant' as const,
+    runId: 'run',
+    timestamp: 1,
+    blocks: [],
+    transactionChanges: [fact],
+  }
+  const restored = JSON.parse(JSON.stringify(message))
+  const [projected] = projectProductConversationMessagesForUi([restored])
+  assert.deepEqual(conversationMessageTransactionChanges(projected), [fact])
+  assert.notEqual(transactionChangeKey(fact), transactionChangeKey({ ...fact, root: 'D:/two' }))
+  assert.notEqual(
+    transactionChangeKey(fact),
+    transactionChangeKey({ ...fact, lifecycle: 'rolled_back' })
+  )
+  assert.equal(isConversationTransactionChange({ ...fact, diff: 'x'.repeat(65537) }), false)
+  assert.equal(isConversationTransactionChange({ ...fact, omittedFiles: -1 }), false)
+  assert.deepEqual(
+    conversationMessageTransactionChanges(
+      projectProductConversationMessagesForUi([{ ...message, transactionChanges: undefined }])[0]
+    ),
+    []
+  )
+})

@@ -11,6 +11,8 @@ import { useMessageFileChangeSummaryViewModel } from '@/hooks/chat/messages/useM
 import { useI18n } from '@/i18n/core/I18nContext'
 import { conversationMessageRunChanges } from '@/runtime/conversation/projectProductConversationForUi'
 
+import { MessageTransactionChanges } from './MessageTransactionChanges'
+
 import styles from '@/styles/components/chat/conversation/MessageFileChangeSummary.module.css'
 
 interface MessageFileChangeSummaryProps {
@@ -26,6 +28,15 @@ interface MessageFileChangeSummaryProps {
  * 消息上（见 `ConversationRunChanges`）。按用户裁决不带回推：没有撤销 / 恢复，也没有回溯。
  */
 export const MessageFileChangeSummary = memo(
+  (props: MessageFileChangeSummaryProps): ReactElement => (
+    <>
+      {!isEmpty(props.message.blocks) && <MessageTransactionChanges message={props.message} />}
+      <WorkspaceFileChangeSummary {...props} />
+    </>
+  )
+)
+
+const WorkspaceFileChangeSummary = memo(
   ({
     message,
     sessionId,
@@ -51,6 +62,7 @@ export const MessageFileChangeSummary = memo(
       <div className={styles.root}>
         <div className={styles.header}>
           <div className={styles.headerSummary}>
+            <Text>{t('chat.workspaceChangeSource')}</Text>
             <Text>{t('chat.fileChangeSummaryFilesChanged', { count: summary.fileCount })}</Text>
             <Text className={styles.added}>+{summary.totalAdded}</Text>
             <Text className={styles.removed}>-{summary.totalRemoved}</Text>

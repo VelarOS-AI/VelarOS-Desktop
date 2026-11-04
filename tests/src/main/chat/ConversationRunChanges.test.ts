@@ -148,3 +148,23 @@ void test('stopping the run stops the wait; a capture that fails or finds no rep
     assert.deepEqual(released, [])
   }
 })
+
+void test('a timed-out baseline is discarded even if it lands before the run finishes', async () => {
+  let land!: (value: ProjectRunCheckpoint) => void
+  let compared = false
+  const { api, released } = fakeCheckpoints({
+    capture: () => new Promise((resolve) => (land = resolve)),
+    diff: async () => {
+      compared = true
+      return { files: [file], omittedFiles: 0 }
+    },
+  })
+  const track = createConversationRunChanges(api, Timing).begin('s', '/real', '/project')
+  await track.ready(new AbortController().signal)
+  land(checkpoint('late-before-finish'))
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(await track.finish('run-1', true), null)
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(compared, false, 'a late snapshot must not become the baseline after editing starts')
+  assert.deepEqual(released, ['late-before-finish'])
+})

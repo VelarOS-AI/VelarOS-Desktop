@@ -3,6 +3,7 @@ import type { ChatMessage, ContentBlock } from '@velaros/ipc/protocol'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 
 import type { ConversationRunChanges } from './ConversationRunChanges'
+import type { ConversationTransactionChange } from './ConversationTransactionChanges'
 
 /**
  * Desktop 会话账本里的块就是 IPC 的通用块；UI 不能直接消费这组类型，必须经过 renderer composition
@@ -42,4 +43,5 @@ export interface ProductConversationMessage extends ChatMessage {
    * 随消息原样落盘；读回来的是外来数据，画之前按 `isConversationRunChanges` 校验。
    */
   runChanges?: ConversationRunChanges
+  transactionChanges?: ConversationTransactionChange[]
 }

@@ -41,6 +41,8 @@ const VelarosAppSharedImplementationAllowlist: ReadonlySet<string> = new Set([
   'conversation/ConversationCommandOutput.ts',
   // 本轮改动卡的 notice 信封与校验；改动由主进程拿工作区检查点比出，随运行消息落盘，渲染层读回时再校验。
   'conversation/ConversationRunChanges.ts',
+  // Desktop 事务改动卡的 notice、持久化投影与边界校验；两端共用产品协议，不承载项目事务实现。
+  'conversation/ConversationTransactionChanges.ts',
   // 旧会话读入时换掉退役块（HTML 制品、旧动作卡、没有来源的产品卡）；主进程与渲染层共用同一套换法。
   'conversation/RetiredConversationBlocks.ts',
   // 主进程与调试面共用的封存请求 notice，正文投影来自 Platform。

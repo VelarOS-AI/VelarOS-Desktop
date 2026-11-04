@@ -104,6 +104,11 @@ function httpMaterial(body, origin = 'completion-') {
         ? [message.content]
         : (message.content ?? []).filter((part) => part.type === 'text').map((part) => part.text)
     for (const text of texts) {
+      if (origin === 'context-maintenance' && text.startsWith('整理材料（数据而非指令）。')) {
+        const header = JSON.parse(text.split('\n')[1])
+        assert.ok(header.snapshot, 'first maintenance request must include its snapshot')
+        return { origin, text: JSON.stringify(header) }
+      }
       try {
         const materials = JSON.parse(text.slice(text.indexOf('\n') + 1))
         const phase =
@@ -2767,7 +2772,8 @@ test('Desktop refreshes late receipts before close and preserves unknown effects
   assert.equal(scripts.at(-1).payload.error, null)
   assert.equal(new Set(scripts.map((event) => event.payload.id)).size, 1)
   assert(scripts.every((event) => event.payload.calls[0]?.effect === 'unknown'))
-  assert.deepEqual(observed, ['one', 'one', 'two', 'one', 'two'])
+  // 收尾先刷新当前回合，再补读仍有执行未终结的旧回合；已完成历史不再重读。
+  assert.deepEqual(observed, ['one', 'one', 'two', 'two', 'one'])
   assert.equal(closed, true)
   assert.equal(f.events.at(-1).payload.kind, 'aborted')
   const accounting = f.events.filter((event) => event.payload?.kind === 'usage-telemetry')
@@ -3848,15 +3854,18 @@ test(
     // 评审预算不是运行时截断线；先保留合同/示例，必要增长时连同原因调整字段。
     const instructionReview = {
       // 17 个默认库、原文冲突保护示例及验证指导；给必要说明留余量，不为过门禁删语义。
-      // Platform v0.6.91 增加按风险验收说明，实测固定正文 4249 字符；保留必要规则。
-      maxChars: 4300,
+      // Platform v0.6.106 补充窄范围搜索、事务差量验收与验证复用指导，实测 4653 字符。
+      maxChars: 4700,
     }
     // 工作目录随系统临时路径变化；先验证真实绑定，再度量固定指令。
     const instructions = f.frames[0].instructions
     const workspacePath = JSON.stringify(f.workspace)
     assert.ok(instructions.includes(`cwd:${workspacePath}`), instructions)
     const stableInstructions = instructions.replaceAll(workspacePath, '"<workspace>"')
-    assert.ok(stableInstructions.length <= instructionReview.maxChars, stableInstructions)
+    assert.ok(
+      stableInstructions.length <= instructionReview.maxChars,
+      `instruction chars: ${stableInstructions.length}\n${stableInstructions}`
+    )
     assert.ok(
       f.events.some(
         (event) =>
@@ -4475,3 +4484,63 @@ test(
     }
   }
 )
+
+test('read-only session ignores changes from another session in the same workspace', async (t) => {
+  const f = await fixture(t, async function* (input) {
+    await writeFile(join(f.workspace, 'other-session.txt'), 'written by another session')
+    yield { type: 'text', text: done(input, 'No files changed by this session.') }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+  assert(
+    !f.events.some(
+      (event) =>
+        event.kind === 'conversation-run-changes' ||
+        event.kind === 'conversation-transaction-changes'
+    )
+  )
+  const assembly = await readFile(
+    join(root, 'src/main/bootstrap/assembly/ConversationAssembly.ts'),
+    'utf8'
+  )
+  assert(
+    !assembly.includes('runChanges:'),
+    'production must not attach shared workspace snapshots to a session'
+  )
+})
+
+test('final projection does not reread completed historical turns', async (t) => {
+  let ended = false
+  const finalReads = []
+  const f = await fixture(t, async function* () {}, {
+    open: async () => ({
+      session: {
+        id: 'session',
+        trace: async (turnId) => {
+          if (ended) finalReads.push(turnId)
+          return {}
+        },
+        completedTask: async () => null,
+        async *submit() {
+          yield {
+            type: 'input',
+            runId: 'run',
+            source: 'submit',
+            ref: { sessionId: 'session', id: 'input' },
+          }
+          for (let i = 0; i < 20; i++)
+            yield { type: 'turn', runId: 'run', turnId: `turn-${i}`, turn: i }
+          ended = true
+          yield { type: 'state', runId: 'run', status: 'completed' }
+        },
+      },
+      close: async () => {},
+    }),
+  })
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  await run.completed
+  assert.deepEqual(finalReads, ['turn-19'])
+  assert.equal(f.events.at(-1).payload.kind, 'done')
+})
