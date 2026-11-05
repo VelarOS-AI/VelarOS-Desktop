@@ -80,7 +80,7 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 ## 验证改动
 
 - **类型与门禁**：`bun run typecheck`、`bun run scripts:run check:architecture`，以及改动相关的检查脚本。
-- **Lint 资源**：`bun run lint` 按类型分区逐个启动独立进程，每个进程最多 2GB、45 秒，结束即释放类型程序；lint 以最多 150 个源码文件或 75 个测试文件为一组，只加载该组及原分区的全局声明、导入图，顺序检查，JS 与声明文件最后统一检查，规则不缩减。`lint:fix` 使用同一调度。
+- **Lint 资源**：`bun run lint` 按类型分区逐个启动独立进程，每个进程最多 2GB、45 秒，结束即释放类型程序；lint 以最多 50 个源码文件或 35 个测试文件为一组，只加载该组及原分区的全局声明、导入图，顺序检查，JS 与声明文件最后统一检查，规则不缩减。`lint:fix` 使用同一调度。
 - **构建**：`node_modules/.bin/electron-vite build` 后 `node scripts/build/verifyElectronOutput.mjs`。
 - **真实运行**：`bun run scripts:run dev:smoke`，或以 `--remote-debugging-port` 启动已构建的应用，经 CDP 在渲染进程里执行检查脚本、截图；不要接管用户屏幕。
 - **构建产物能不能起来**：开发服务器不分块，只在打包产物里出的毛病（分块的执行顺序、懒加载）`dev:smoke` 看不到。构建后跑 `VELAROS_DATA_ROOT=<临时目录>/data VELAROS_SHARED_DATA_ROOT=<临时目录>/shared VELAR_HOOKS_PORT=0 node_modules/.bin/electron . --velaros-mac-launch-smoke-test`：界面渲染出内容才打印 `VELAROS_MAC_LAUNCH_SMOKE_OK` 并以 0 退出，界面空白以 1 退出。三个变量都要给：数据根隔离本机数据与单实例锁，共享根隔离各产品共用的登录态（不给就是拿真实账号启动），端口 0 避开正在运行的应用占着的 Hook 端口。开发版开着的时候到单独的 worktree 里构建，别和它抢 `build/electron`。

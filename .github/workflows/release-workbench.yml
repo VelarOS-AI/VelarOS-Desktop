@@ -229,6 +229,9 @@ jobs:
             }
           }
           NODE
+      - name: Prepare browser for native interaction tests
+        if: steps.reuse.outputs.available != 'true'
+        run: bunx --no-install playwright install --with-deps chromium
       - name: Run native checks and runtime probes
         if: steps.reuse.outputs.available != 'true'
         run: |
