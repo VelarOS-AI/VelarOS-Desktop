@@ -171,6 +171,9 @@ function linkedPackageDistFingerprint(entry) {
       hash.update('\0')
       hash.update(metadata.mtimeNs.toString())
       hash.update('\0')
+      // 同大小覆盖可能保留时间戳；依赖预构建缓存必须由实际字节变化失效。
+      hash.update(readFileSync(path))
+      hash.update('\0')
     }
   }
 
@@ -187,7 +190,7 @@ function linkedPackageDistFingerprint(entry) {
  *
  * 本地开发既可能用仓外 symlink，也可能把 Platform dist 复制覆盖进 node_modules。后者不是
  * linked package，旧逻辑完全看不到它，Vite 就会继续复用覆盖前的 optimized deps。这里对全部已
- * 安装 @velaros-ai 包取一个轻量 manifest + dist 元数据指纹，供启动链只在内容变化时清缓存。
+ * 安装 @velaros-ai 包取一个manifest + dist 元数据与内容指纹，供启动链只在内容变化时清缓存。
  */
 function installedVelarosPackageDistFingerprint(desktopRoot) {
   const entries = listInstalledVelarosPackageRoots(desktopRoot)

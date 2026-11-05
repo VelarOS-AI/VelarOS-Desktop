@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
@@ -168,9 +168,12 @@ test('copied Platform package changes invalidate the renderer dependency fingerp
       })
     )
     await writeFile(resolve(packageRoot, 'dist/index.js'), 'export const version = 1\n')
+    const unchangedTimestamp = new Date('2026-01-01T00:00:00.000Z')
+    await utimes(resolve(packageRoot, 'dist/index.js'), unchangedTimestamp, unchangedTimestamp)
 
     const before = installedVelarosPackageDistFingerprint(desktopRoot)
     await writeFile(resolve(packageRoot, 'dist/index.js'), 'export const version = 2\n')
+    await utimes(resolve(packageRoot, 'dist/index.js'), unchangedTimestamp, unchangedTimestamp)
     const after = installedVelarosPackageDistFingerprint(desktopRoot)
 
     assert.notEqual(after, before)
