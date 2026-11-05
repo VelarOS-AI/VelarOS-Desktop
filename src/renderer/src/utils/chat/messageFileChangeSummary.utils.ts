@@ -48,7 +48,7 @@ interface ParsedPatch {
 const PatchHunkHeader = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/u
 
 /**
- * 一次运行的本轮改动画成改动卡的模型。路径相对项目根，条目不带根：卡片点开时由项目舞台按当前项目根打开。
+ * 一次运行的本轮改动画成改动卡的模型。条目携带所属项目根，打开及审核不依赖当前活动项目。
  * 补丁超出上限没带的文件只给计数与一行说明。
  */
 export function buildMessageFileChangeSummaryModel(
@@ -58,11 +58,16 @@ export function buildMessageFileChangeSummaryModel(
   const entries = (changes?.files ?? [])
     .filter(isReviewableRunFileChange)
     .map((file): FileChangeSummaryListEntry => ({
-      key: file.path,
+      key: JSON.stringify([file.root ?? changes?.root, file.path]),
+      rootPath: file.root ?? changes?.root,
       path: file.path,
       added: file.additions,
       removed: file.deletions,
-      diffSummaries: [buildRunFileDiffSummary(file, labels)],
+      diffSummaries: file.patches
+        ? file.patches.map((patch) =>
+            buildRunFileDiffSummary({ ...file, patch, patchOmitted: false }, labels)
+          )
+        : [buildRunFileDiffSummary(file, labels)],
     }))
   const omittedFiles = changes?.omittedFiles ?? 0
   return {

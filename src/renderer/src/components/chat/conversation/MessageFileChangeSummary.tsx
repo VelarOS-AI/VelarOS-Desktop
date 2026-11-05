@@ -11,8 +11,6 @@ import { useMessageFileChangeSummaryViewModel } from '@/hooks/chat/messages/useM
 import { useI18n } from '@/i18n/core/I18nContext'
 import { conversationMessageRunChanges } from '@/runtime/conversation/projectProductConversationForUi'
 
-import { MessageTransactionChanges } from './MessageTransactionChanges'
-
 import styles from '@/styles/components/chat/conversation/MessageFileChangeSummary.module.css'
 
 interface MessageFileChangeSummaryProps {
@@ -23,20 +21,10 @@ interface MessageFileChangeSummaryProps {
 }
 
 /**
- * 回答末尾的「本轮改动」卡：项目会话里这一轮 AI 在磁盘上改了哪些文件、各增删多少行；展开看逐行差异，点开在项目
- * 舞台里打开文件，「审核」把改动逐个文件开成对比页签。数据是主进程在这一轮开跑前后比出来的工作区改动，记在运行
- * 消息上（见 `ConversationRunChanges`）。按用户裁决不带回推：没有撤销 / 恢复，也没有回溯。
+ * 回答末尾的本轮更改：新记录只展示本会话受控写入，审核展开已保存的逐次差异，不读当前磁盘倒推。
+ * 点开文件仍在项目舞台打开当前内容；旧快照记录保留原审核方式。没有事务流水卡片、撤销或恢复入口。
  */
 export const MessageFileChangeSummary = memo(
-  (props: MessageFileChangeSummaryProps): ReactElement => (
-    <>
-      {!isEmpty(props.message.blocks) && <MessageTransactionChanges message={props.message} />}
-      <WorkspaceFileChangeSummary {...props} />
-    </>
-  )
-)
-
-const WorkspaceFileChangeSummary = memo(
   ({
     message,
     sessionId,
@@ -49,7 +37,7 @@ const WorkspaceFileChangeSummary = memo(
 
     if (!changes) return null
 
-    if (changes.error)
+    if (changes.error && isEmpty(summary.entries))
       return (
         <div className={styles.root}>
           <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
@@ -60,14 +48,16 @@ const WorkspaceFileChangeSummary = memo(
 
     return (
       <div className={styles.root}>
+        {changes.error && (
+          <div className={styles.feedback}>{t('chat.fileChangeSummaryUnavailable')}</div>
+        )}
         <div className={styles.header}>
           <div className={styles.headerSummary}>
-            <Text>{t('chat.workspaceChangeSource')}</Text>
             <Text>{t('chat.fileChangeSummaryFilesChanged', { count: summary.fileCount })}</Text>
             <Text className={styles.added}>+{summary.totalAdded}</Text>
             <Text className={styles.removed}>-{summary.totalRemoved}</Text>
           </div>
-          {!!onReviewEntries && (
+          {(!!onReviewEntries || changes.source === 'controlled') && (
             <Button
               variant="ghost"
               size="sm"

@@ -141,7 +141,7 @@ void test('the card lists reviewable text files only and keeps oversized text co
   assert.equal(model.totalRemoved, 11)
   const [editedEntry, oversizedEntry] = model.entries
   assert.equal(editedEntry?.path, 'src/edited.ts')
-  assert.equal(editedEntry?.rootPath, undefined, 'the project stage opens it under its own root')
+  assert.equal(editedEntry?.rootPath, '/project', 'the project stage uses the recorded root')
   assert.deepEqual(
     editedEntry?.diffSummaries[0]?.rows.map((row) => [row.kind, row.text]),
     [
@@ -305,4 +305,74 @@ void test('lockfiles do not enter historical change counts or review previews', 
       .fileCount,
     0
   )
+})
+
+void test('multi-project changes survive notice projection and route identical paths to their own roots', () => {
+  const multi = {
+    ...changes,
+    files: [
+      { ...edited, root: '/a' },
+      { ...edited, root: '/b' },
+    ],
+  }
+  const started = applyNoticeToSession(createSession({ id: 's' }), scriptNotice)
+  const updated = applyNoticeToSession(started, changesNotice({ ...multi, runId: 'run-1' }))
+  const saved = updated.messages.find((item) => item.id === 'conversation:run:run-1')!
+  assert.deepEqual(saved.runChanges, multi)
+  const restored = JSON.parse(JSON.stringify(saved))
+  const projected = conversationMessageRunChanges(projectProductConversationMessageForUi(restored))
+  const model = buildMessageFileChangeSummaryModel(projected, Labels)
+  assert.deepEqual(
+    model.entries.map((entry) => entry.rootPath),
+    ['/a', '/b']
+  )
+  assert.equal(new Set(model.entries.map((entry) => entry.key)).size, 2)
+  assert.equal(buildMessageFileChangeSummaryModel(changes, Labels).entries[0]?.rootPath, '/project')
+})
+
+void test('controlled changes persist independent patches without inventing a cross-session net diff', () => {
+  const first = '@@ -1 +1 @@\n-own before\n+own after\n'
+  const second = '@@ -8 +8 @@\n-later before\n+later after\n'
+  const controlled: ConversationRunChanges = {
+    ...changes,
+    source: 'controlled',
+    omittedFiles: 0,
+    files: [{ ...edited, patch: '', patches: [first, second], additions: 2, deletions: 2 }],
+  }
+  const started = applyNoticeToSession(createSession({ id: 's' }), scriptNotice)
+  const updated = applyNoticeToSession(started, changesNotice({ ...controlled, runId: 'run-1' }))
+  const saved = updated.messages.find((item) => item.id === 'conversation:run:run-1')!
+  const restored = JSON.parse(JSON.stringify(saved))
+  const projected = conversationMessageRunChanges(projectProductConversationMessageForUi(restored))
+  assert.deepEqual(projected, controlled)
+  const model = buildMessageFileChangeSummaryModel(projected, Labels)
+  assert.equal(model.entries.length, 1)
+  assert.equal(model.entries[0]?.diffSummaries?.length, 2)
+  assert.equal(model.totalAdded, 2)
+  const rows = model.entries[0]!.diffSummaries!.map((summary) =>
+    summary.rows.map((row) => row.text)
+  )
+  assert.deepEqual(rows, [
+    ['own before', 'own after'],
+    ['later before', 'later after'],
+  ])
+})
+
+void test('malformed controlled patch arrays do not enter saved messages', () => {
+  const started = applyNoticeToSession(createSession({ id: 's' }), scriptNotice)
+  for (const patches of [[42], ['x'.repeat(256 * 1024 + 1)], Array(201).fill('x')]) {
+    const updated = applyNoticeToSession(
+      started,
+      changesNotice({
+        ...changes,
+        source: 'controlled',
+        runId: 'run-1',
+        files: [{ ...edited, patches }],
+      })
+    )
+    assert.equal(
+      updated.messages.find((item) => item.id === 'conversation:run:run-1')?.runChanges,
+      undefined
+    )
+  }
 })

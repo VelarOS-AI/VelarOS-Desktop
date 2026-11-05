@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.25",
+      "releasedAt": "2026-11-05",
+      "title": {
+        "zh": "会话保存与项目改动展示优化",
+        "en": "Conversation saving and project change improvements"
+      },
+      "fixed": {
+        "zh": [
+          "优化长对话和流式更新时的会话保存，减少重复处理。",
+          "项目改动摘要按当前会话的受控写入展示，避免混入同目录其他会话或外部写入。",
+          "修正子 Agent 活动流与历史恢复时的状态同步。",
+          "接入新版 Agent 运行时，改善任务编排与上下文处理。"
+        ],
+        "en": [
+          "Reduce repeated work when saving long conversations and streaming updates.",
+          "Show controlled changes made by the current conversation without mixing in other conversations or external writes.",
+          "Improve child-agent activity streams and state synchronization during history restoration.",
+          "Integrate the latest agent runtime for improved task orchestration and context handling."
+        ]
+      }
+    },
+    {
       "version": "0.2.24",
       "releasedAt": "2026-11-04",
       "title": {

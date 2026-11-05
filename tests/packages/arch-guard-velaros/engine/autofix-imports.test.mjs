@@ -81,7 +81,7 @@ test('⑤ --fix adds the named import for every primitive it introduces', () => 
   assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr)
   const source = read(rootDir, 'src/a.ts')
   assert.match(source, /isString\(alpha\)/)
-  assert.match(source, /^import \{ isString \} from '@velaros-ai\/core'$/m)
+  assert.match(source, /^import \{ isString \} from '@velaros-ai\/velaros\/core'$/m)
 })
 
 test('⑤ without a configured module the repair is DECLINED and said out loud — nothing is written', () => {
@@ -125,8 +125,12 @@ test('⑤ an existing import from the same module is extended, not duplicated', 
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
-  assert.equal((source.match(/@velaros-ai\/core/g) ?? []).length, 1, 'exactly one import statement')
-  assert.match(source, /import \{ isNumber, isString \} from '@velaros-ai\/core'/)
+  assert.equal(
+    (source.match(/@velaros-ai\/velaros\/core/g) ?? []).length,
+    1,
+    'exactly one import statement'
+  )
+  assert.match(source, /import \{ isNumber, isString \} from '@velaros-ai\/velaros\/core'/)
 })
 
 test('⑤ a multi-line sorted import block keeps its shape and sort order', () => {
@@ -142,10 +146,10 @@ test('⑤ a multi-line sorted import block keeps its shape and sort order', () =
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
-  assert.equal((source.match(/@velaros-ai\/core/g) ?? []).length, 1)
+  assert.equal((source.match(/@velaros-ai\/velaros\/core/g) ?? []).length, 1)
   assert.match(
     source,
-    /import \{\n {2}isArray,\n {2}isNumber,\n {2}isString,\n {2}isTrue,\n\} from '@velaros-ai\/core'/,
+    /import \{\n {2}isArray,\n {2}isNumber,\n {2}isString,\n {2}isTrue,\n\} from '@velaros-ai\/velaros\/core'/,
     `expected an in-place sorted insertion, got:\n${source}`
   )
 })
@@ -161,8 +165,8 @@ test('⑤ a type-only import of the same module is left alone; a value import is
   )
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
-  assert.match(source, /import type \{ Nullable \} from '@velaros-ai\/core'/)
-  assert.match(source, /^import \{ isString \} from '@velaros-ai\/core'$/m)
+  assert.match(source, /import type \{ Nullable \} from '@velaros-ai\/velaros\/core'/)
+  assert.match(source, /^import \{ isString \} from '@velaros-ai\/velaros\/core'$/m)
 })
 
 test('⑤ a top-level declaration of the same name DECLINES the repair — the file is left alone', () => {
@@ -194,7 +198,7 @@ test('⑤ (a) an unrelated LOCAL binding deep in another function does not suppr
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
   assert.match(source, /return isString\(alpha\)/)
-  assert.match(source, /^import \{ isString \} from '@velaros-ai\/core'$/m)
+  assert.match(source, /^import \{ isString \} from '@velaros-ai\/velaros\/core'$/m)
 })
 
 test('⑤ (b) a same-named symbol imported from ANOTHER module declines the repair', () => {
@@ -212,7 +216,7 @@ test('⑤ (b) a same-named symbol imported from ANOTHER module declines the repa
   const fixed = runCli(rootDir, 'run', '--fix', '--no-baseline')
   assert.equal(read(rootDir, 'src/a.ts'), before)
   assert.match(fixed.stdout + fixed.stderr, /an import from '\.\/local-guards'/)
-  assert.doesNotMatch(read(rootDir, 'src/a.ts'), /@velaros-ai\/core/)
+  assert.doesNotMatch(read(rootDir, 'src/a.ts'), /@velaros-ai\/velaros\/core/)
 })
 
 test('⑤ (c) a parameter that would shadow the new import declines the repair', () => {
@@ -246,8 +250,11 @@ test('⑤ several fixes in one file keep their offsets while the import is added
   assert.match(source, /const first = isString\(alpha\)/)
   assert.match(source, /const second = isNumber\(beta\)/)
   assert.match(source, /const third = isBoolean\(gamma\)/)
-  assert.equal((source.match(/@velaros-ai\/core/g) ?? []).length, 1)
-  assert.match(source, /import \{ isBoolean, isNumber, isString \} from '@velaros-ai\/core'/)
+  assert.equal((source.match(/@velaros-ai\/velaros\/core/g) ?? []).length, 1)
+  assert.match(
+    source,
+    /import \{ isBoolean, isNumber, isString \} from '@velaros-ai\/velaros\/core'/
+  )
 })
 
 test('⑤ re-running --fix is idempotent: no duplicate import, no further rewrites', () => {
@@ -310,7 +317,7 @@ test('⑤ a shebang keeps the first line', () => {
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
   assert.ok(source.startsWith('#!/usr/bin/env node\n'), `shebang moved:\n${source}`)
-  assert.match(source, /^import \{ isString \} from '@velaros-ai\/core'$/m)
+  assert.match(source, /^import \{ isString \} from '@velaros-ai\/velaros\/core'$/m)
 })
 
 // ——— 绑定身份：模块对了不等于符号对了 ————————————————————————————
@@ -341,7 +348,11 @@ test('⑤ (d2) a redundant self-alias IS the primitive and stays satisfied', () 
   assert.equal(runCli(rootDir, 'run', '--fix', '--no-baseline').status, 0)
   const source = read(rootDir, 'src/a.ts')
   assert.match(source, /return isString\(alpha\)/)
-  assert.equal((source.match(/@velaros-ai\/core/g) ?? []).length, 1, 'no second import statement')
+  assert.equal(
+    (source.match(/@velaros-ai\/velaros\/core/g) ?? []).length,
+    1,
+    'no second import statement'
+  )
 })
 
 test('⑤ (e) a type-only import occupies the name in value space — aliased or not', () => {

@@ -52,14 +52,9 @@ export class MainServices implements MainServicesApi {
         () => this.services.hookBridge.reset(),
         () => this.services.hookTaskDelivery.interrupt(),
         () => this.services.velarHookGuideRelay.clear(),
-        () => this.services.conversationRuntime.cancelAll(),
-        () => this.services.browserPreviewService.interrupt(),
-        () => this.services.assistanceService.interrupt(),
-        () => this.services.memoryService.capture.interrupt(),
+        // 账号退出只回收 Cloud/Hook 入口；本地聊天、工具与用户 API Key 继续可用。
         () => this.services.runtimeInspection.interrupt(),
         () => this.services.cliService.interrupt(),
-        // 退出登录时 Agent 与命令台起的后台进程一并强杀。
-        () => this.services.shellHosts.terminateAll(),
       ],
       refreshSession: () => this.services.cloudAccountService.getSnapshot(),
       onAccountReady: () => this.services.desktopUpdateService.start(),

@@ -1,4 +1,4 @@
-import { isBlank, isEmpty, isNonBlankString, toNullable } from '@velaros-ai/velaros/core'
+import { isBlank, isEmpty, isNonBlankString, isPresent, toNullable } from '@velaros-ai/velaros/core'
 
 import type { ChatMessagePaging, ChatSession } from '../../runtime/models/chatTypes'
 
@@ -11,6 +11,7 @@ interface ImmediateChatSessionPersistencePlan {
 
 interface ImmediateChatSessionPersistenceOptions {
   baselineOnly?: boolean
+  fingerprint?: (session: ChatSession) => string
 }
 
 function timelineHasPersistableMessages(
@@ -100,7 +101,10 @@ function buildProjectContextFingerprint(context: ChatSession): Record<string, un
   }
 }
 
-export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSession): string {
+export function buildImmediateChatSessionPersistenceFingerprint(
+  session: ChatSession,
+  requestSnapshots?: readonly string[]
+): string {
   if (!shouldPersistChatSessionToDisk(session)) return ''
 
   return JSON.stringify({
@@ -113,10 +117,30 @@ export function buildImmediateChatSessionPersistenceFingerprint(session: ChatSes
     selectedModel: session.selectedModel,
     // 建议在 run 结束后异步返回；单独纳入即时指纹，确保无需等待下一次消息或卸载就落盘。
     nextStepSuggestionCache: session.nextStepSuggestionCache,
-    requestSnapshots: session.turnContexts
-      .filter((item) => item.requestSnapshot)
-      .map((item) => item.id),
+    requestSnapshots:
+      requestSnapshots ??
+      session.turnContexts.filter((item) => item.requestSnapshot).map((item) => item.id),
   })
+}
+
+/** 订阅独占缓存；store 不可变更新保证同引用内容不变，弱引用不保留已删除会话。 */
+export function createImmediateChatSessionPersistenceFingerprint(): (
+  session: ChatSession
+) => string {
+  const sessions = new WeakMap<ChatSession, string>()
+  const snapshots = new WeakMap<ChatSession['turnContexts'], string[]>()
+  return (session) => {
+    const cached = sessions.get(session)
+    if (isPresent(cached)) return cached
+    let ids = snapshots.get(session.turnContexts)
+    if (!ids) {
+      ids = session.turnContexts.filter((item) => item.requestSnapshot).map((item) => item.id)
+      snapshots.set(session.turnContexts, ids)
+    }
+    const fingerprint = buildImmediateChatSessionPersistenceFingerprint(session, ids)
+    sessions.set(session, fingerprint)
+    return fingerprint
+  }
 }
 
 export function planImmediateChatSessionPersistence(
@@ -128,7 +152,9 @@ export function planImmediateChatSessionPersistence(
   const sessionsToPersist: ChatSession[] = []
 
   for (const session of sessions) {
-    const fingerprint = buildImmediateChatSessionPersistenceFingerprint(session)
+    const fingerprint = (options.fingerprint ?? buildImmediateChatSessionPersistenceFingerprint)(
+      session
+    )
     fingerprints[session.id] = fingerprint
 
     if (options.baselineOnly || isBlank(fingerprint)) {

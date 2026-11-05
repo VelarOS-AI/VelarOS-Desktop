@@ -1,9 +1,11 @@
 // 用途：锁定 Desktop 默认链只消费正式包，并把跨仓 Memory 回归保留为显式集成命令。
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, it } from 'node:test'
+
+import ts from 'typescript'
 
 import {
   NoSiblingSourceDependencyCheck,
@@ -66,8 +68,30 @@ describe('Desktop sibling-source boundary', () => {
     )
   })
 
-  it('runs in the default gate', () => {
-    assert.match(getFullRootScriptCommand('check'), /check:sibling-sources/u)
+  it('runs in the default gate', async () => {
+    assert.equal(getFullRootScriptCommand('check'), 'node scripts/checks/runQualityChecks.mjs')
+    const source = ts.createSourceFile(
+      'runQualityChecks.mjs',
+      await readFile(
+        new URL('../../../scripts/checks/runQualityChecks.mjs', import.meta.url),
+        'utf8'
+      ),
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.JS
+    )
+    const checks = source.statements
+      .filter(ts.isVariableStatement)
+      .flatMap((statement) => statement.declarationList.declarations)
+      .find(
+        (declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === 'checks'
+      )?.initializer
+    assert.ok(checks && ts.isArrayLiteralExpression(checks))
+    assert.ok(
+      checks.elements.some(
+        (element) => ts.isStringLiteral(element) && element.text === 'check:sibling-sources'
+      )
+    )
   })
 })
 

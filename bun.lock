@@ -7,7 +7,7 @@
       "dependencies": {
         "@lydell/node-pty": "1.2.0-beta.15",
         "@napi-rs/canvas": "^1.0.8",
-        "@velaros-ai/velaros": "0.6.32",
+        "@velaros-ai/velaros": "0.6.33",
         "better-sqlite3": "^13.0.3",
         "electron-updater": "^6.8.9",
         "jszip": "^3.10.1",
@@ -117,7 +117,7 @@
       "name": "@velaros/ipc",
       "version": "0.1.0",
       "dependencies": {
-        "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.103/velaros-ai-velaros-0.6.30.tgz",
+        "@velaros-ai/velaros": "0.6.33",
       },
     },
   },
@@ -126,7 +126,7 @@
   },
   "overrides": {
     "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v0.2.73/velaros-ai-ui-0.2.73.tgz",
-    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.106/velaros-ai-velaros-0.6.32.tgz",
+    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.107/velaros-ai-velaros-0.6.33.tgz",
     "qs": "6.16.1",
   },
   "packages": {
@@ -828,7 +828,7 @@
 
     "@velaros-ai/ui": ["@velaros-ai/ui@https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v0.2.73/velaros-ai-ui-0.2.73.tgz", { "dependencies": { "@lezer/highlight": "^1.2.3", "@lezer/javascript": "^1.5.4", "@lezer/json": "^1.0.3", "@phosphor-icons/react": "^2.1.10", "@radix-ui/react-dialog": "^1.1.15", "@radix-ui/react-label": "^2.1.8", "@radix-ui/react-select": "^2.2.6", "@radix-ui/react-separator": "^1.1.8", "@radix-ui/react-slot": "^1.2.4", "@radix-ui/react-switch": "^1.2.6", "@radix-ui/react-tabs": "^1.1.13", "@radix-ui/react-tooltip": "^1.2.8", "@streamdown/cjk": "^1.0.3", "@streamdown/code": "^1.1.1", "@streamdown/math": "^1.0.2", "@streamdown/mermaid": "^1.0.2", "ahooks": "^3.9.7", "class-variance-authority": "^0.7.1", "clsx": "^2.1.1", "prettier": "^3.9.10", "react-day-picker": "^9.14.0", "streamdown": "^2.5.0", "tailwind-merge": "^3.5.0", "type-fest": "^4.41.0" }, "peerDependencies": { "react": "^19.0.0", "react-dom": "^19.0.0" } }, "sha512-7mcHG+1WEiqswRl73uXXMNxkKUIHVOUv77goMlKDkGfMVpGlpN6BZevfKWP4Fjw13zuBJVcHHnpdVVX2LxIHUg=="],
 
-    "@velaros-ai/velaros": ["@velaros-ai/velaros@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.106/velaros-ai-velaros-0.6.32.tgz", { "dependencies": { "@ai-sdk/anthropic": "3.0.103", "@ai-sdk/google": "3.0.102", "@ai-sdk/openai": "3.0.89", "@ai-sdk/provider": "3.0.8", "@ast-grep/napi": "0.45.3", "@codemirror/lang-python": "^6.2.1", "@modelcontextprotocol/sdk": "^1.31.0", "@napi-rs/canvas": "1.0.8", "@playwright/test": "1.63.0", "@types/json-schema": "7.0.15", "@types/ws": "8.18.1", "@vscode/ripgrep": "1.18.0", "ai": "6.0.237", "ajv": "8.20.0", "cheerio": "1.2.0", "csv-parse": "7.0.3", "csv-stringify": "6.9.0", "date-fns": "4.4.0", "diff": "8.0.4", "docx": "^9.6.1", "exceljs": "^4.4.0", "execa": "9.6.1", "fs-extra": "11.4.1", "gifenc": "^1.0.3", "globby": "16.2.4", "gpt-tokenizer": "3.4.0", "iconv-lite": "0.7.3", "jsonc-parser": "3.3.1", "jszip": "3.10.2", "lodash-es": "4.18.1", "mammoth": "^1.12.0", "p-limit": "7.3.3", "parse5": "^7.3.0", "pdf-lib": "1.17.1", "pdfjs-dist": "6.2.108", "picomatch": "4.0.5", "prettier": "3.9.9", "semver": "7.8.5", "ts-morph": "28.0.0", "typescript": "5.9.3", "ws": "8.21.3", "yaml": "2.9.1", "zod": "4.6.6" }, "peerDependencies": { "@types/react": "^19.0.0", "electron": ">=41.0.0", "react": "^19.0.0" }, "optionalPeers": ["@types/react", "electron", "react"], "bin": { "velaros-kernel-daemon": "./modules/kernel/bin/velaros-kernel-daemon.mjs" } }, "sha512-nuBuYKPXJisqM6WjklLawMTKRfQT6R7/3qf9h6q5ZCjrQ9OR7wYtWU1lvkH3fCjBFIdZVkvfM9+oL2MjPE/2ew=="],
+    "@velaros-ai/velaros": ["@velaros-ai/velaros@https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.107/velaros-ai-velaros-0.6.33.tgz", { "dependencies": { "@ai-sdk/anthropic": "3.0.103", "@ai-sdk/google": "3.0.102", "@ai-sdk/openai": "3.0.89", "@ai-sdk/provider": "3.0.8", "@ast-grep/napi": "0.45.3", "@codemirror/lang-python": "^6.2.1", "@modelcontextprotocol/sdk": "^1.31.0", "@napi-rs/canvas": "1.0.8", "@playwright/test": "1.63.0", "@types/json-schema": "7.0.15", "@types/ws": "8.18.1", "@vscode/ripgrep": "1.18.0", "ai": "6.0.237", "ajv": "8.20.0", "cheerio": "1.2.0", "csv-parse": "7.0.3", "csv-stringify": "6.9.0", "date-fns": "4.4.0", "diff": "8.0.4", "docx": "^9.6.1", "exceljs": "^4.4.0", "execa": "9.6.1", "fs-extra": "11.4.1", "gifenc": "^1.0.3", "globby": "16.2.4", "gpt-tokenizer": "3.4.0", "iconv-lite": "0.7.3", "jsonc-parser": "3.3.1", "jszip": "3.10.2", "lodash-es": "4.18.1", "mammoth": "^1.12.0", "p-limit": "7.3.3", "parse5": "^7.3.0", "pdf-lib": "1.17.1", "pdfjs-dist": "6.2.108", "picomatch": "4.0.5", "prettier": "3.9.9", "semver": "7.8.5", "ts-morph": "28.0.0", "typescript": "5.9.3", "ws": "8.21.3", "yaml": "2.9.1", "zod": "4.6.6" }, "peerDependencies": { "@types/react": "^19.0.0", "electron": ">=41.0.0", "react": "^19.0.0" }, "optionalPeers": ["@types/react", "electron", "react"], "bin": { "velaros-kernel-daemon": "./modules/kernel/bin/velaros-kernel-daemon.mjs" } }, "sha512-z7Xxk57grkDXtenjV1Oydr9cVo9SWheY8TdmxmA8F5ZMpHRtAqaLDEKu1i++gjPy0dFFG2rgbVDbggR3I3kOrg=="],
 
     "@velaros/arch-guard-velaros": ["@velaros/arch-guard-velaros@workspace:packages/arch-guard-velaros"],
 

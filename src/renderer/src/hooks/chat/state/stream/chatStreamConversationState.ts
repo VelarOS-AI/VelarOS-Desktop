@@ -285,6 +285,39 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
  * 子 Agent 线程：父任务每次派发或续跑一个，按身份原位替换，恢复重放幂等。线程挂在派发它的脚本卡后面，
  * 卡上的标题是任务第一行，点开看任务与回答。
  */
+type AgentActivity = NonNullable<ConversationAgentProjection['activity']>
+interface AgentActivityEntry {
+  events: AgentActivity
+  messages: ChatMessage[]
+}
+// 缓存只随消息数组存活；不持有会话索引，也不把 IPC 对象身份当作内容版本。
+const agentActivityCache = new WeakMap<
+  ChatMessage[],
+  {
+    context: unknown[]
+    entries: Map<string, AgentActivityEntry>
+  }
+>()
+
+/** 活动是已验证的可移植数据；逐字段比较，不序列化整份历史。 */
+function sameActivityValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true
+  if (isArray(left) && isArray(right))
+    return (
+      left.length === right.length &&
+      left.every((value, index) => sameActivityValue(value, right[index]))
+    )
+  if (!isPlainObject(left) || !isPlainObject(right)) return false
+  const keys = Object.keys(left)
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every(
+      (key) =>
+        Object.prototype.hasOwnProperty.call(right, key) && sameActivityValue(left[key], right[key])
+    )
+  )
+}
+
 function applyConversationAgentToSession(session: ChatSession, payload: unknown): ChatSession {
   if (!isConversationAgentProjection(payload)) return session
   const previous = session.workerThreads.find((item) => item.threadId === payload.id)
@@ -318,66 +351,119 @@ function applyConversationAgentToSession(session: ChatSession, payload: unknown)
       payload.startedAt
     groups[timestamp < payload.startedAt ? 0 : 1]!.push({ ...event, timestamp })
   }
-  const messages: ChatMessage[] = []
+  let messages: ChatMessage[] = []
+  const cached = previous && agentActivityCache.get(previous.messages)
+  const context = [session.id, session.title, session.folderId, payload.startedAt, payload.id]
+  const reusable = cached && sameActivityValue(cached.context, context) ? cached : undefined
+  const entries = new Map<string, AgentActivityEntry>()
   const historicalIds = new Set<string>()
   for (const [index, events] of groups.entries()) {
-    let segment = { ...session, messages: [], workerThreads: [] } as ChatSession
-    const times = new Map<string, number>()
+    // 父通信和交错运行会改变段的位置，保持原顺序整体归约；连续独立 run 分片复用。
+    const buckets = new Map<string, AgentActivity>()
+    const seenRuns = new Set<string>()
+    let lastRun: string | undefined
+    const hasCommunication = events.some((event) => {
+      const run = event.payload.runId
+      const interleaved = run !== lastRun && seenRuns.has(run)
+      seenRuns.add(run)
+      lastRun = run
+      return interleaved || event.payload.id.startsWith('conversation:communication:')
+    })
     for (const event of events) {
-      const id = conversationRunMessageId(event.payload.runId)
-      times.set(id, Math.min(times.get(id) ?? Infinity, event.timestamp!))
-      if (
-        event.kind === ConversationTextNotice &&
-        event.payload.id.startsWith('conversation:communication:')
-      ) {
-        const fromParent =
-          event.payload.id.startsWith('conversation:communication:reply:') ||
-          event.payload.id.startsWith('conversation:communication:send:')
-        if (!fromParent) continue
-        const communication = createCommunicationMessage({
-          id: event.payload.id,
-          runId: event.payload.runId,
-          turnId: event.payload.turnId,
-          peerOrigin: {
-            relation: 'parent',
-            sessionId: session.id,
-            title: fromParent ? session.title : payload.task.split('\n')[0] || payload.profile,
-            folderId: session.folderId,
-          },
-          text: event.payload.text,
-          timestamp: event.timestamp!,
-        })
-        if (event.payload.parentInput?.appliedTurnId) communication.guidanceStatus = 'applied'
-        times.set(communication.id, communication.timestamp)
-        segment = { ...segment, messages: [...segment.messages, communication] }
-      } else {
-        // 后续回合已产生内容：父消息位于该回合之前，不再并回旧助手段。
-        segment = {
-          ...segment,
-          messages: segment.messages.map((message) =>
-            message.conversationKind === 'run-guidance' &&
-            message.id.startsWith('conversation:communication:reply:') &&
-            message.runId === event.payload.runId &&
-            message.turnId !== event.payload.turnId
-              ? { ...message, guidanceStatus: 'applied' as const }
-              : message
-          ),
-        }
-        segment = applyNoticeToSession(segment, { type: 'notice', ...event })
-      }
+      const key = hasCommunication ? 'ordered' : event.payload.runId
+      const batch = buckets.get(key)
+      if (batch) batch.push(event)
+      else buckets.set(key, [event])
     }
-    for (const message of segment.messages) {
-      if (index === 0) historicalIds.add(message.id)
-      messages.push({
-        ...message,
-        id:
-          index === 1 && historicalIds.has(message.id)
-            ? `${message.id}:activation:${payload.id}`
-            : message.id,
-        timestamp: times.get(message.id) ?? 0,
-      })
+    for (const [run, batch] of buckets) {
+      const historyKey =
+        index === 0
+          ? ''
+          : hasCommunication
+            ? JSON.stringify([...historicalIds])
+            : String(historicalIds.has(conversationRunMessageId(run)))
+      const key = JSON.stringify([index, hasCommunication, run, historyKey])
+      const entry = reusable?.entries.get(key)
+      if (entry && sameActivityValue(entry.events, batch)) {
+        entries.set(key, entry)
+        messages.push(...entry.messages)
+        if (index === 0) for (const message of entry.messages) historicalIds.add(message.id)
+        continue
+      }
+      let segment = { ...session, messages: [], workerThreads: [] } as ChatSession
+      const times = new Map<string, number>()
+      for (const event of batch) {
+        const id = conversationRunMessageId(event.payload.runId)
+        times.set(id, Math.min(times.get(id) ?? Infinity, event.timestamp!))
+        if (
+          event.kind === ConversationTextNotice &&
+          event.payload.id.startsWith('conversation:communication:')
+        ) {
+          const fromParent =
+            event.payload.id.startsWith('conversation:communication:reply:') ||
+            event.payload.id.startsWith('conversation:communication:send:')
+          if (!fromParent) continue
+          const communication = createCommunicationMessage({
+            id: event.payload.id,
+            runId: event.payload.runId,
+            turnId: event.payload.turnId,
+            peerOrigin: {
+              relation: 'parent',
+              sessionId: session.id,
+              title: fromParent ? session.title : payload.task.split('\n')[0] || payload.profile,
+              folderId: session.folderId,
+            },
+            text: event.payload.text,
+            timestamp: event.timestamp!,
+          })
+          if (event.payload.parentInput?.appliedTurnId) communication.guidanceStatus = 'applied'
+          times.set(communication.id, communication.timestamp)
+          segment = { ...segment, messages: [...segment.messages, communication] }
+        } else {
+          // 后续回合已产生内容：父消息位于该回合之前，不再并回旧助手段。
+          segment = {
+            ...segment,
+            messages: segment.messages.map((message) =>
+              message.conversationKind === 'run-guidance' &&
+              message.id.startsWith('conversation:communication:reply:') &&
+              message.runId === event.payload.runId &&
+              message.turnId !== event.payload.turnId
+                ? { ...message, guidanceStatus: 'applied' as const }
+                : message
+            ),
+          }
+          segment = applyNoticeToSession(segment, { type: 'notice', ...event })
+        }
+      }
+      const projected: ChatMessage[] = []
+      for (const message of segment.messages) {
+        if (index === 0) historicalIds.add(message.id)
+        projected.push({
+          ...message,
+          id:
+            index === 1 && historicalIds.has(message.id)
+              ? `${message.id}:activation:${payload.id}`
+              : message.id,
+          timestamp: times.get(message.id) ?? 0,
+        })
+      }
+      entries.set(key, { events: structuredClone(batch), messages: projected })
+      messages.push(...projected)
     }
   }
+  // 修正、删除和重排按新序列输出；未变化消息仍保持引用，冷恢复也可安全重建。
+  const previousMessages = new Map(previous?.messages.map((message) => [message.id, message]))
+  messages = messages.map((message) => {
+    const old = previousMessages.get(message.id)
+    return old && sameActivityValue(old, message) ? old : message
+  })
+  if (
+    previous &&
+    messages.length === previous.messages.length &&
+    messages.every((message, index) => message === previous.messages[index])
+  )
+    messages = previous.messages
+  agentActivityCache.set(messages, { context, entries })
   // 只在中断执行的历史确实被续上时沿用标题；已完成后复用 Agent 做新目标仍取新任务标题。
   const resumesInterrupted =
     prior &&
@@ -582,7 +668,10 @@ function resolveRunTail(
   for (let position = last + 1; position < messages.length; position += 1) {
     const message = messages[position]
     if (!message || (!isRunGuidanceMessage(message) && !message.peerOrigin)) break
-    if (message.peerOrigin || message.guidanceStatus === 'applied')
+    if (
+      (message.peerOrigin && message.peerOrigin.relation !== 'parent') ||
+      message.guidanceStatus === 'applied'
+    )
       tail = { after: message, position }
   }
   return tail

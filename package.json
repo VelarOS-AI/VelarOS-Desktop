@@ -1,6 +1,6 @@
 {
   "name": "velaros-desktop",
-  "version": "0.2.24",
+  "version": "0.2.25",
   "description": "VelarOS Desktop - Desktop runtime for VelarOS",
   "author": "VelarOS",
   "private": true,
@@ -18,14 +18,14 @@
   "scripts": {
     "scripts:help": "node scripts/package-scripts/help.mjs",
     "scripts:run": "node scripts/package-scripts/run.mjs",
-    "test": "bun run --cwd packages/arch-guard-velaros build && node scripts/checks/runTests.mjs",
+    "test": "node scripts/checks/runTests.mjs",
     "prepare": "husky",
     "dev": "node scripts/dev/devFast.mjs",
     "build": "electron-vite build && node scripts/build/verifyElectronOutput.mjs && node scripts/build/checkBundleBudgets.mjs",
     "build:incremental": "node scripts/build/buildIncremental.mjs",
     "release": "node scripts/publishing/releaseLocalMacCandidates.mjs",
-    "check": "node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:conversation-runtime && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:unreachable-sources && node scripts/package-scripts/run.mjs check:i18n-unused && node scripts/package-scripts/run.mjs check:css-modules && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-surface && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs lint && node scripts/package-scripts/run.mjs check:format && node scripts/package-scripts/run.mjs typecheck",
-    "lint": "eslint . --quiet",
+    "check": "node scripts/checks/runQualityChecks.mjs",
+    "lint": "node scripts/checks/runLint.mjs",
     "typecheck": "node scripts/typecheck/runTypecheckPartitions.mjs",
     "format": "prettier --write ."
   },
@@ -112,7 +112,7 @@
     "tar": "7.5.22",
     "typescript": "^5.7.0",
     "zod": "4.4.3",
-    "@velaros-ai/velaros": "0.6.32"
+    "@velaros-ai/velaros": "0.6.33"
   },
   "workspaces": [
     "packages/*"
@@ -130,7 +130,7 @@
   },
   "overrides": {
     "qs": "6.16.1",
-    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.106/velaros-ai-velaros-0.6.32.tgz",
+    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.107/velaros-ai-velaros-0.6.33.tgz",
     "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v0.2.73/velaros-ai-ui-0.2.73.tgz"
   }
 }

@@ -76,43 +76,41 @@ void test('streaming text reuses settled execution cards but updates changed car
   assert.notEqual(third.blocks[0], first.blocks[0])
   assert.equal(third.blocks[0].type === 'script-execution' && third.blocks[0].status, 'succeeded')
 })
-
-void test('transaction cards survive message persistence and stay separate from workspace changes', async () => {
-  const { conversationMessageTransactionChanges } =
+void test('unchanged worker threads reuse projections while changed threads invalidate them', async () => {
+  const { projectConversationWorkerThreadForUi } =
     await import('../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi')
-  const { transactionChangeKey, isConversationTransactionChange } =
-    await import('../../../../../src/shared/conversation/ConversationTransactionChanges')
-  const fact = {
-    root: 'D:/one',
-    transactionId: 'tx',
-    lifecycle: 'applied' as const,
-    changedFiles: ['a.ts'],
-    omittedFiles: 0,
-    diff: '',
-    patchOmitted: true,
-  }
-  const message = {
-    id: 'answer',
-    role: 'assistant' as const,
-    runId: 'run',
-    timestamp: 1,
-    blocks: [],
-    transactionChanges: [fact],
-  }
-  const restored = JSON.parse(JSON.stringify(message))
-  const [projected] = projectProductConversationMessagesForUi([restored])
-  assert.deepEqual(conversationMessageTransactionChanges(projected), [fact])
-  assert.notEqual(transactionChangeKey(fact), transactionChangeKey({ ...fact, root: 'D:/two' }))
-  assert.notEqual(
-    transactionChangeKey(fact),
-    transactionChangeKey({ ...fact, lifecycle: 'rolled_back' })
-  )
-  assert.equal(isConversationTransactionChange({ ...fact, diff: 'x'.repeat(65537) }), false)
-  assert.equal(isConversationTransactionChange({ ...fact, omittedFiles: -1 }), false)
-  assert.deepEqual(
-    conversationMessageTransactionChanges(
-      projectProductConversationMessagesForUi([{ ...message, transactionChanges: undefined }])[0]
-    ),
-    []
-  )
+  type Thread = Parameters<typeof projectConversationWorkerThreadForUi>[0]
+  let visits = 0
+  const messages: Thread['messages'] = [
+    { id: 'saved', role: 'assistant', timestamp: 1, blocks: [{ type: 'text', text: 'saved' }] },
+  ]
+  const thread = {
+    threadId: 'worker',
+    messages: new Proxy(messages, {
+      get(target, key, receiver) {
+        if (key === '0') visits += 1
+        return Reflect.get(target, key, receiver)
+      },
+    }),
+  } as Thread
+  const first = projectConversationWorkerThreadForUi(thread)
+  visits = 0
+  for (let index = 0; index < 100; index += 1)
+    assert.equal(projectConversationWorkerThreadForUi(thread), first)
+  assert.equal(visits, 0, 'unchanged threads must not traverse history again')
+  const changed = projectConversationWorkerThreadForUi({
+    ...thread,
+    status: 'completed',
+    output: 'done',
+  })
+  assert.notEqual(changed, first)
+  assert.equal(changed.status, 'completed')
+  assert.equal(changed.output, 'done')
+  assert.equal(changed.messages[0], first.messages[0])
+  const appended = projectConversationWorkerThreadForUi({
+    ...thread,
+    messages: [...messages, { ...messages[0], id: 'new' }],
+  })
+  assert.equal(appended.messages.length, 2)
+  assert.equal(first.messages.length, 1)
 })

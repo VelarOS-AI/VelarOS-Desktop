@@ -4,12 +4,10 @@ import type {
   ConversationRenderSlots,
   ConversationStickyDockContent,
 } from '@velaros-ai/ui/conversation'
-import { isEmpty } from '@velaros-ai/velaros/core'
 
 import { GoalDockCard } from '@/components/business/GoalDockCard'
 import { ChatRunningRuntimeMark } from '@/components/chat/conversation/ChatRunningRuntimeMark'
 import { MessageFileChangeSummary } from '@/components/chat/conversation/MessageFileChangeSummary'
-import { MessageTransactionChanges } from '@/components/chat/conversation/MessageTransactionChanges'
 import { UserActionCard } from '@/components/chat/conversation/UserActionCard'
 import {
   ChatMessageRenderFailureAlert,
@@ -100,9 +98,6 @@ const desktopConversationRenderSlotsImplementation: CompatibleConversationRender
       fallback={(error, reset) => <ChatMessageRenderFailureAlert error={error} onRetry={reset} />}
     >
       {children}
-      {message.role === 'assistant' && isEmpty(message.blocks) && (
-        <MessageTransactionChanges message={message} />
-      )}
     </RenderErrorBoundary>
   ),
   // 回答末尾的本轮改动卡（项目会话）：改了哪些文件、各增删多少行，展开看差异、点开进项目舞台；不带回推。

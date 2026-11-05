@@ -90,11 +90,6 @@ const ROOT_SCRIPT_METADATA = {
     audience: AUDIENCE_LABELS.rare,
     summary: '从源素材重新生成应用图标资源。',
   },
-  'check:conversation-runtime': {
-    category: CATEGORY_LABELS.quality,
-    audience: AUDIENCE_LABELS.release,
-    summary: '提交前跑一遍对话运行时的集成用例：模式说明、上下文按需注入、归档恢复、准入与取消等。',
-  },
   'check:bundle-budget': {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
@@ -138,7 +133,7 @@ const ROOT_SCRIPT_METADATA = {
   test: {
     category: CATEGORY_LABELS.test,
     audience: AUDIENCE_LABELS.daily,
-    summary: '逐文件运行全部回归测试，并按测试契约自动选择 Node 或 Bun。',
+    summary: '五分钟内逐文件隔离运行全部 Desktop 回归，最多四路；--native 单独验证原生安装包。',
   },
   hooks: {
     category: CATEGORY_LABELS.dev,
@@ -148,7 +143,7 @@ const ROOT_SCRIPT_METADATA = {
   check: {
     category: CATEGORY_LABELS.quality,
     audience: AUDIENCE_LABELS.release,
-    summary: '提交前的完整门禁：主进程分层、arch-guard、各检查脚本、lint、格式与全部类型分区。',
+    summary: '四分钟共享预算内完成架构、静态门、lint、格式、顺序类型检查和一次全部回归。',
   },
   'check:release': {
     category: CATEGORY_LABELS.quality,

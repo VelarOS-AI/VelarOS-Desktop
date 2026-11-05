@@ -31,10 +31,6 @@ import {
   type ConversationRunChanges,
   isConversationRunChanges,
 } from '@shared/conversation/ConversationRunChanges'
-import {
-  type ConversationTransactionChange,
-  isConversationTransactionChange,
-} from '@shared/conversation/ConversationTransactionChanges'
 import type {
   ProductConversationContentBlock,
   ProductConversationMessage,
@@ -306,17 +302,6 @@ const ProjectedConversationMessages = new WeakMap<
  * 界面消息投影自的那条产品消息上记的本轮改动。改动卡由会话 UI 的宿主槽位画，槽位只拿得到界面消息，而本轮改动
  * 不进界面契约：投影时按界面消息记下（随盘读回的外来数据先过校验），卡片按引用取，不用再回会话仓库里找。
  */
-const TransactionChangesByMessage = new WeakMap<
-  ConversationChatMessage,
-  ConversationTransactionChange[]
->()
-
-export function conversationMessageTransactionChanges(
-  message: ConversationChatMessage
-): ConversationTransactionChange[] {
-  return TransactionChangesByMessage.get(message) ?? []
-}
-
 const RunChangesByConversationMessage = new WeakMap<
   ConversationChatMessage,
   ConversationRunChanges
@@ -328,11 +313,6 @@ export function projectProductConversationMessageForUi(
   const cached = ProjectedConversationMessages.get(message)
   if (cached) return cached
   const projected = buildConversationMessageForUi(message)
-  if (isArray(message.transactionChanges))
-    TransactionChangesByMessage.set(
-      projected,
-      message.transactionChanges.filter(isConversationTransactionChange)
-    )
   ProjectedConversationMessages.set(message, projected)
   if (isConversationRunChanges(message.runChanges))
     RunChangesByConversationMessage.set(projected, message.runChanges)
@@ -543,10 +523,15 @@ export function projectConversationTurnContextForUi(
   }
 }
 
+/** 不变线程共享投影，单个子任务更新不重建其他线程的消息数组。 */
+const ProjectedWorkerThreads = new WeakMap<ChatWorkerThread, ConversationWorkerThread>()
+
 export function projectConversationWorkerThreadForUi(
   thread: ChatWorkerThread
 ): ConversationWorkerThread {
-  return {
+  const cached = ProjectedWorkerThreads.get(thread)
+  if (cached) return cached
+  const projected: ConversationWorkerThread = {
     threadId: thread.threadId,
     activationId: thread.activationId,
     anchorId: thread.anchorId,
@@ -571,6 +556,8 @@ export function projectConversationWorkerThreadForUi(
     error: thread.error,
     messages: projectProductConversationMessagesForUi(thread.messages),
   }
+  ProjectedWorkerThreads.set(thread, projected)
+  return projected
 }
 
 export function restoreConversationWorkerThreadForProduct(

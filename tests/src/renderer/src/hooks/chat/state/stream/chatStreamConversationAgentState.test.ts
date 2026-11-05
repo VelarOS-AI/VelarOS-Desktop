@@ -49,6 +49,140 @@ function agent(session: Session, changes: Partial<ConversationAgentProjection> =
   })
 }
 
+void test('IPC状态更新复用全部消息，追加修正删除重排只替换受影响run', () => {
+  const events = Array.from({ length: 1000 }, (_, i) => ({
+    kind: 'conversation-text' as const,
+    timestamp: 1000 + i,
+    payload: {
+      id: `conversation:r${i}:t${i}`,
+      runId: `r${i}`,
+      turnId: `t${i}`,
+      phase: 'accepted' as const,
+      text: 'x'.repeat(200),
+    },
+  }))
+  const changes = { id: 'conversation:agent:bench', activity: events }
+  let session = agent(createSession(), changes)
+  let messages = session.workerThreads[0]!.messages
+  assert.equal(messages.length, 1000)
+  session = agent(
+    session,
+    structuredClone({ ...changes, updatedAt: 5000, status: 'running' as const })
+  )
+  assert.equal(session.workerThreads[0]!.messages, messages)
+  const appended = [
+    ...events,
+    {
+      ...events[0]!,
+      payload: { ...events[0]!.payload, runId: 'extra', id: 'conversation:extra:t1' },
+    },
+  ]
+  session = agent(session, { ...changes, activity: structuredClone(appended) })
+  assert.equal(session.workerThreads[0]!.messages.length, 1001)
+  assert.ok(messages.every((message, i) => message === session.workerThreads[0]!.messages[i]))
+  const corrected = structuredClone(appended)
+  corrected[500]!.payload.text = 'corrected'
+  messages = session.workerThreads[0]!.messages
+  session = agent(session, { ...changes, activity: corrected })
+  assert.equal(
+    session.workerThreads[0]!.messages.filter((message, i) => message === messages[i]).length,
+    1000
+  )
+  const reordered = corrected.slice(1).reverse()
+  messages = session.workerThreads[0]!.messages
+  session = agent(session, { ...changes, activity: reordered })
+  assert.equal(session.workerThreads[0]!.messages.length, 1000)
+  assert.ok(session.workerThreads[0]!.messages.every((message) => messages.includes(message)))
+  const cold = agent({ ...session, workerThreads: [] }, { ...changes, activity: reordered })
+  assert.deepEqual(session.workerThreads[0]!.messages, cold.workerThreads[0]!.messages)
+})
+
+void test('父输入applied修正与同run多turn缓存结果等价冷恢复', () => {
+  const initial = activity('one')[0]!
+  assert.equal(initial.kind, 'conversation-text')
+  if (initial.kind !== 'conversation-text') throw new Error('文本测试夹具类型错误')
+  const before = { ...initial, timestamp: 1100 }
+  const send = {
+    kind: 'conversation-text' as const,
+    timestamp: 1200,
+    payload: {
+      id: 'conversation:communication:send:child:ref',
+      runId: 'one',
+      turnId: 'turn-1',
+      phase: 'accepted' as const,
+      text: 'guide',
+      parentInput: {},
+    },
+  }
+  const after = {
+    ...before,
+    timestamp: 1300,
+    payload: { ...before.payload, id: 'conversation:one:turn-2', turnId: 'turn-2', text: 'after' },
+  }
+  const first = agent(createSession(), { activity: [before, send, after] })
+  const events = [
+    before,
+    { ...send, payload: { ...send.payload, parentInput: { appliedTurnId: 'turn-2' } } },
+    after,
+  ]
+  const changed = agent(first, { activity: structuredClone(events) })
+  const cold = agent({ ...first, workerThreads: [] }, { activity: events })
+  assert.deepEqual(changed.workerThreads[0]!.messages, cold.workerThreads[0]!.messages)
+  assert.deepEqual(
+    changed.workerThreads[0]!.messages.map((message) => message.role),
+    ['assistant', 'user', 'assistant']
+  )
+  assert.equal(
+    agent(changed, { activity: structuredClone(events), updatedAt: 9000 }).workerThreads[0]!
+      .messages,
+    changed.workerThreads[0]!.messages
+  )
+})
+
+void test('同run追加回合和原对象修正不能复用陈旧缓存', () => {
+  const first = activity('one')[0]!
+  if (first.kind !== 'conversation-text') throw new Error('文本测试夹具类型错误')
+  const events = [{ ...first, timestamp: 1100 }]
+  let session = agent(createSession(), { activity: events })
+  events.push({
+    ...first,
+    timestamp: 1200,
+    payload: { ...first.payload, id: 'conversation:one:turn-2', turnId: 'turn-2', text: 'second' },
+  })
+  session = agent(session, { activity: events })
+  assert.deepEqual(
+    session.workerThreads[0]!.messages,
+    agent({ ...session, workerThreads: [] }, { activity: events }).workerThreads[0]!.messages
+  )
+  events[0]!.payload.text = 'changed in place'
+  session = agent(session, { activity: events })
+  assert.deepEqual(
+    session.workerThreads[0]!.messages,
+    agent({ ...session, workerThreads: [] }, { activity: events }).workerThreads[0]!.messages
+  )
+  assert.ok(JSON.stringify(session.workerThreads[0]!.messages).includes('changed in place'))
+})
+
+void test('交错run与历史删除后的激活分段不复用旧位置', () => {
+  const a = activity('a')[0]!
+  if (a.kind !== 'conversation-text') throw new Error('文本测试夹具类型错误')
+  const events = [
+    { ...a, timestamp: 900 },
+    { ...activity('b')[0]!, timestamp: 1100 },
+    {
+      ...a,
+      timestamp: 1200,
+      payload: { ...a.payload, id: 'conversation:a:turn-2', turnId: 'turn-2', text: 'new turn' },
+    },
+  ]
+  let session = agent(createSession(), { activity: events })
+  for (const next of [events.slice(1), [...events].reverse(), events]) {
+    session = agent(session, { activity: structuredClone(next) })
+    const cold = agent({ ...session, workerThreads: [] }, { activity: next })
+    assert.deepEqual(session.workerThreads[0]!.messages, cold.workerThreads[0]!.messages)
+  }
+})
+
 const resumed = {
   id: 'conversation:agent:dispatch-2:job-1:0',
   task: '环境已恢复。继续原调研，复用已存原文。',

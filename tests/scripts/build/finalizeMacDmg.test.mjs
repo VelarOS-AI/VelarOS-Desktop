@@ -289,6 +289,6 @@ test('wires signed DMGs and finalization into the local package command', async 
   assert.match(builderConfig, /^dmg:\r?\n {2}#.*\r?\n {2}sign: true\r?$/mu)
   assert.match(
     packageScripts,
-    /runElectronBuilder\.mjs --mac --publish never && node scripts\/build\/verifyMacLaunch\.mjs && node scripts\/build\/finalizeMacDmg\.mjs/u
+    /runElectronBuilder\.mjs --mac --publish never && node scripts\/build\/finalizeMacDmg\.mjs/u
   )
 })

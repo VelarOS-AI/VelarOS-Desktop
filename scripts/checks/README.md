@@ -1,6 +1,6 @@
 # Checks
 
-仓库级的轻量检查脚本。架构、代码风格与包边界规则在 arch-guard（`packages/arch-guard-velaros` + 根目录 `arch-guard.config.mjs`），新的架构规则写进那里；这里唯一的分层检查是主进程内部各抽象层的方向（`mainRuntimeBoundary.mjs`），arch-guard 的进程分层不再细分主进程内部。`bun run check` 按顺序跑下面这些门与 arch-guard、lint、格式（`check:format`）、类型检查。
+仓库级的轻量检查脚本。架构、代码风格与包边界规则在 arch-guard（`packages/arch-guard-velaros` + 根目录 `arch-guard.config.mjs`），新的架构规则写进那里；这里唯一的分层检查是主进程内部各抽象层的方向（`mainRuntimeBoundary.mjs`），arch-guard 的进程分层不再细分主进程内部。`bun run check` 经 `runQualityChecks.mjs` 在 240 秒共享预算内运行这些门、arch-guard、lint、格式、顺序类型检查和一次日常回归。独立源码门最多两路，逐文件测试最多四路；lint 与类型检查不重叠。
 
 | 脚本                              | 检查什么                                                                                            |
 | --------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -12,7 +12,6 @@
 | `noSiblingSourceDependencies.mjs` | 不从兄弟仓源码目录导入（Platform、UI 只经安装的包入口）。                                           |
 | `rendererAgentBoundary.mjs`       | 渲染层不导入 Agent 运行时，聊天协议经 `@velaros/ipc/protocol`，并实际打包验证。                     |
 | `rendererModelBoundary.mjs`       | 渲染层只用 Model 包的 browser-safe 入口。                                                           |
-| `conversationRuntime.mjs`         | 对话运行时集成用例：模式说明、上下文按需注入、归档恢复、准入与取消等。                              |
 | `deadExports.mjs`                 | 只在本文件使用却 `export` 的命名导出（零容忍；`:fix` 自动去掉，逃生门 `// check:dead-export-ok`）。 |
 | `unreachableSources.mjs`          | 从各进程入口按模块解析走不到的源文件（死文件零容忍；测试不算入口）。                                |
 | `cssModuleClasses.mjs`            | CSS Module 里的类都有组件用到，组件引用的类、样式引用的动画都有定义（死样式与悬空引用零容忍）。     |
@@ -22,4 +21,4 @@
 | `silentCatchRatchet.mjs`          | 静默吞错逃生口按文件冻结，只准降不准升。                                                            |
 | `mainUserFacingCopyRatchet.mjs`   | 主进程会给用户看的中文 AppError 文案只准降（改用 `userFacingError` + i18n key）。                   |
 
-带 `:update` 的变体（`check:ipc-risk:update` 等）只用于收紧基线。`runTests.mjs` 是 `bun run test` 的逐文件测试运行器。
+带 `:update` 的变体（`check:ipc-risk:update` 等）只用于收紧基线。`runTests.mjs` 是 `bun run test` 的限时逐文件测试运行器，`qualityProcess.mjs` 负责共享截止时间和进程树回收。原生安装包验收显式运行 `bun run test -- --native`；详情见 [测试说明](../../tests/README.md)。

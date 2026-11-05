@@ -52,6 +52,7 @@ import {
   buildSessionWorkspacePayloadStateFingerprint,
 } from '../../state/session/chatSessionPersistence'
 import {
+  createImmediateChatSessionPersistenceFingerprint,
   getPersistableChatSessionsForDisk,
   planImmediateChatSessionPersistence,
   shouldPersistChatSessionToDisk,
@@ -174,9 +175,11 @@ function createWorkspacePayloadWriter(): {
   }
 }
 
-function createChatPersistenceSubscription(
+export function createChatPersistenceSubscription(
   onFolderRegistryWriteError: (error: unknown) => void
 ): ChatPersistenceSubscription {
+  const fingerprint = createImmediateChatSessionPersistenceFingerprint()
+  let previousState: ChatStoreState | undefined
   let immediateFingerprints: Record<string, string> = {}
   let immediateInitialized = false
   let prevStreaming: Record<string, boolean> = {}
@@ -202,6 +205,7 @@ function createChatPersistenceSubscription(
     const baselineOnly = !ready || !immediateInitialized
     const plan = planImmediateChatSessionPersistence(state.chat.sessions, immediateFingerprints, {
       baselineOnly,
+      fingerprint,
     })
     immediateFingerprints = plan.fingerprints
 
@@ -225,6 +229,7 @@ function createChatPersistenceSubscription(
       return !session.isStreaming && prevStreaming[session.id]
     })
     prevStreaming = nextStreaming
+    if (!state.diskSessionHydrated) return
 
     const persistableFinished = justFinished.filter(shouldPersistChatSessionToDisk)
     if (isEmpty(persistableFinished)) return
@@ -237,9 +242,20 @@ function createChatPersistenceSubscription(
   }
 
   const evaluate = (state: ChatStoreState): void => {
-    evaluateImmediatePersistence(state)
-    evaluateStreamingFallingEdge(state)
-    evaluateFolderRegistryPersistence(state)
+    const previous = previousState
+    previousState = state
+    const hydrationChanged = previous?.diskSessionHydrated !== state.diskSessionHydrated
+    // 排队/占位/版本通知不改变持久化输入；水合切换即使引用不变也必须重新判定。
+    if (hydrationChanged || previous?.chat.sessions !== state.chat.sessions) {
+      evaluateImmediatePersistence(state)
+      evaluateStreamingFallingEdge(state)
+    }
+    if (
+      hydrationChanged ||
+      previous?.chat.folders !== state.chat.folders ||
+      previous?.chat.activeFolderId !== state.chat.activeFolderId
+    )
+      evaluateFolderRegistryPersistence(state)
   }
 
   // 订阅时先跑一遍记录基线（等价于旧实现的挂载首轮 effect）。
@@ -270,6 +286,7 @@ function createChatPersistenceSubscription(
     composerFlush?.cancel()
     flushDebugTracePersistenceNow()
     const state = chatStore.getState()
+    if (!state.diskSessionHydrated) return
     const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)
     for (const session of sessions) {
       saveSessionToDisk(session)
@@ -284,9 +301,12 @@ function createChatPersistenceSubscription(
 }
 
 /** beforeunload 同步写全部（渲染进程即将销毁，异步 IPC 来不及送达）。 */
-function persistAllChatSessionsSync(onFolderRegistryWriteError: (error: unknown) => void): void {
+export function persistAllChatSessionsSync(
+  onFolderRegistryWriteError: (error: unknown) => void
+): void {
   flushDebugTracePersistenceNow()
   const state = chatStore.getState()
+  if (!state.diskSessionHydrated) return
   const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)
   for (const session of sessions) {
     saveSessionToDiskSync(session)

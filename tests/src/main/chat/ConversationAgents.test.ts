@@ -828,3 +828,68 @@ void test('parent send restores by full ref and ignores unknown or peer origins'
   await target.refresh(async () => childPage([first, second]))
   assert.equal(JSON.stringify(emitted.at(-1)!.activity), saved)
 })
+
+void test('resumed submit messages share live and restored parent input projection without duplicates', async () => {
+  const job = {
+    id: 'job-1',
+    sessionId: 'agent:s:job-1',
+    parentSessionId: 's',
+    profile: 'worker',
+    status: 'running' as const,
+  }
+  const input = {
+    type: 'input' as const,
+    source: 'submit' as const,
+    runId: 'resumed-run',
+    ref: { sessionId: job.sessionId, id: 'resume-input' },
+    origin: { kind: 'parent' as const, sessionId: 's' },
+    text: '继续核对第二部分',
+  }
+  const applied = {
+    type: 'input-applied' as const,
+    runId: input.runId,
+    ref: input.ref,
+    turnId: 'resumed-turn',
+  }
+  const turn = childTurn(2)
+  const restored = {
+    ...turn,
+    runId: input.runId,
+    turnId: applied.turnId,
+    records: [input, applied].map((value, index) => ({
+      ...turn.records[0]!,
+      body: JSON.stringify(value),
+      createdAt: new Date(2000 + index).toISOString(),
+    })),
+  }
+  for (const live of [true, false]) {
+    const { emitted, board: target } = board()
+    target.trace(trace([agent()]), anchorOf)
+    if (live) {
+      target.live(job, input)
+      target.live(job, applied)
+      assert(
+        emitted
+          .at(-1)!
+          .activity!.some(
+            (item) => isConversationTextProjection(item.payload) && item.payload.text === input.text
+          )
+      )
+    }
+    await target.refresh(async () => childPage([restored]))
+    await target.refresh(async () => childPage([restored]))
+    const messages = emitted
+      .at(-1)!
+      .activity!.filter(
+        (item) =>
+          item.payload.id === `conversation:communication:send:${job.sessionId}:resume-input`
+      )
+    assert.equal(messages.length, 1)
+    assert.equal(messages[0]!.timestamp, 2000)
+    assert.equal(messages[0]!.kind, 'conversation-text')
+    if (messages[0]!.kind === 'conversation-text') {
+      assert.equal(messages[0]!.payload.text, input.text)
+      assert.deepEqual(messages[0]!.payload.parentInput, { appliedTurnId: applied.turnId })
+    }
+  }
+})

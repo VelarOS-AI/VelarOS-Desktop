@@ -7,4 +7,3 @@ export { AgentFeedbackService } from '../../../../src/main/application/services/
 export { MemoryService } from '../../../../src/main/application/services/MemoryService'
 export { createShellHostRegistry } from '../../../../src/main/application/services/ShellHostRegistry'
 export { resolveStandardNodeExecutable } from '../../../../src/main/infrastructure/StandardNodeRuntime'
-export { ProjectRunCheckpoints } from '../../../../src/main/infrastructure/storage/ProjectRunCheckpoints'

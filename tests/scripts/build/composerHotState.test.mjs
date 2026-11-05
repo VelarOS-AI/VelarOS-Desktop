@@ -71,5 +71,5 @@ test('新草稿默认隐藏思考过程且不降低思考深度', async () => {
     'src/renderer/src/features/chat/surfaces/ChatSessionPaneSurface.tsx',
     'utf8'
   )
-  assert.ok(surface.includes('thinkingVisibility?.value ?? false'))
+  assert.ok(surface.includes('!!composerControl.input.thinkingVisibility?.value'))
 })

@@ -7,7 +7,6 @@ import {
 } from '@main/domain/rules/ConversationRules'
 import {
   memoryCandidateFromEvidence,
-  MemoryExtractionInstructions,
   validateMemoryExtraction,
 } from '@main/domain/rules/MemoryCaptureRules'
 
@@ -40,16 +39,6 @@ void test('memory recall is driven by missing information rather than trigger wo
   assert.match(instructions, /不新增授权或确认要求/)
   assert.match(instructions, /memory.recall/)
   assert.doesNotMatch(buildHostInstructions({ memoryEnabled: false }), /memory.recall/)
-})
-
-void test('extraction instructions distinguish quotations from inferred authority', () => {
-  assert.match(
-    MemoryExtractionInstructions,
-    /不得将助手建议、previousSummary 或 existing 中的推断升级为用户约束或授权条件/
-  )
-  assert.match(MemoryExtractionInstructions, /用户说“分析并修改”不等于“必须先征求确认”/)
-  assert.match(MemoryExtractionInstructions, /引用存在不证明整条推断成立/)
-  assert.match(MemoryExtractionInstructions, /assistant 来源只更新摘要，memories 返回空数组/)
 })
 
 void test('structured manifest identifies every enabled block and excludes specialist rules', () => {

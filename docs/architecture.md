@@ -73,7 +73,7 @@ Node 程序及其子进程使用本机访问权限。Node 内部的文件和子�
 
 分层与依赖方向由 `check:main-runtime-boundary` 检查：`bootstrap`（启动与对象图装配，`bootstrap/assembly/Composition.ts` 是组合根）、`application`（`runtime/` 执行协调、`state/` 状态与持久化所有者、`services/` 服务流程）、`domain`（`types/`、`rules/`，不依赖上层）、`adapters`（`ipc/`、`hooks/`、`windows/`）、`infrastructure`（`storage/`、`native/`、`HttpClient.ts`、`StandardNodeRuntime.ts`）、`utils`（无状态纯函数）。
 
-主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、本轮改动（`ConversationRunChanges`、`ProjectRunCheckpoints`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
+主要服务：配置（`ConfigService`，`config/settings.json`）、账号与设备（`CloudAccountService`、`AccountRuntime`）、模型（`@velaros-ai/model` 运行时 + `ModelService`）、主聊天（`ConversationRuntime`、`ChatService`）、长期记忆（`MemoryService`）、后台任务与命令台（`ShellHostRegistry`）、项目文件与 Git 状态（`ProjectFileBrowser`、`ProjectGitStatusReader`、`WorkspaceRootService`）、本轮改动（`ConversationRunChanges`）、浏览器（`BrowserService`、`BrowserUserScriptService`）、附件、更新（`DesktopUpdateService`）、Hook（`VelarHookRuntime`、本机 HTTP 端点、命令网关）。
 
 ## 长期记忆
 
@@ -125,11 +125,9 @@ Desktop 通过 Platform 的公开配置取消本地模型用量额度：主任�
 
 ## 本轮改动卡
 
-项目会话由 `ConversationRunChanges` 和 `ProjectRunCheckpoints` 在运行前记录工作树，收尾时比较真实改动。检查点使用会话自己的影子 index 与一次性 `refs/velaros/run-changes/` 引用；用户的 index、HEAD 和分支保持原样。
+项目会话由 `ConversationRunChanges` 读取本轮授权会话与子会话的事务追踪，只汇总受控提交及撤回；不扫描工作树、不创建 Git 影子 index 或检查点，也不把同目录其它会话与直接文件写入归入本轮。每轮记录调用身份边界，收尾仅投影该边界后的回执。
 
-普通项目目录同样记录改动：Git 对象库放在会话存档的 `run-change-repositories/` 下，通过独立工作树与影子 index 比较文件，不在项目中创建 `.git`。运行中用户初始化 Git 也不会切换这一轮的比较基线。私有仓库遵守项目 `.gitignore`，另排除 Git 元数据、`node_modules` 和 `.velaros`。
-
-检查范围限制在绑定的项目根并遵守 `.gitignore`。文件清单、补丁和执行时间有界；无法取得检查点时明确保留缺口。比较结束后释放引用，`conversation-run-changes` 在终态前交给渲染层，消息的 `runChanges` 驱动回答末尾的改动卡。
+文件清单、补丁与总字符数有界；追踪不完整时明确记录缺口。`conversation-run-changes` 在终态前交给渲染层，消息的 `runChanges` 驱动回答末尾的改动卡。
 
 改动卡仅列可审核文本；图片、媒体、Office/PDF 等资源在清单限额与补丁读取前排除，不影响文件区中的产物。历史消息使用相同规则过滤显示与审核条目，已排除的资源不计入显示数量与增删行数。
 

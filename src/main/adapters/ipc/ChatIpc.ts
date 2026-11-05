@@ -39,6 +39,8 @@ import type { HookTaskDeliveryApi } from '../hooks/VelarHookTaskDeliveryRegistry
 import { IpcEndpoint } from './IpcEndpoint'
 import { typedIpc } from './IpcTransport'
 
+const LocalChatAuthorization = Object.freeze({ assertCurrent: (): void => undefined })
+
 class ChatIpc extends IpcEndpoint {
   constructor(
     private readonly chatService: ChatService,
@@ -64,7 +66,6 @@ class ChatIpc extends IpcEndpoint {
     )
 
     this.handleRaw(IpcChannel.Chat_Send, async (event, payload: ChatSendRequest) => {
-      const authorization = sessionAccess.createLease()
       const win = BrowserWindow.fromWebContents(event.sender)
       if (!win) throw new AppError('UNAVAILABLE', 'Chat sender window is unavailable.')
       if (payload.hookSubmission) {
@@ -77,7 +78,8 @@ class ChatIpc extends IpcEndpoint {
         )
         return
       }
-      await this.chatService.handleSend(win, payload, authorization)
+      // 普通聊天使用本机模型配置，不依赖 VelarOS Cloud 登录态。
+      await this.chatService.handleSend(win, payload, LocalChatAuthorization)
     })
 
     this.handleRaw(

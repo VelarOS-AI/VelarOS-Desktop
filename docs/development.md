@@ -47,14 +47,14 @@ Desktop 只消费这些包的公开 dist：改了 Platform 或 UI 要先在对�
 | `bun run scripts:run dev:sourcemap` | 带 main/preload sourcemap 启动                                                                      |
 | `bun run scripts:run dev:smoke`     | 启动开发版并确认页面能加载                                                                          |
 | `bun run typecheck`                 | 顺序检查四个类型分区（node、node-tests、web、web-tests），全量约 5 秒                               |
-| `bun run test`                      | 逐文件跑全部回归测试（按测试自身契约选 Node 或 Bun）                                                |
-| `bun run check`                     | 提交前的完整门禁：arch-guard、各检查脚本与类型检查                                                  |
+| `bun run test`                      | 五分钟内逐文件隔离跑全部日常回归，最多四路（--native 单独跑原生验收）                                                |
+| `bun run check`                     | 四分钟内完成全部源码门与一次回归；CI 使用相同入口                                                  |
 | `bun run scripts:help`              | 列出全部根命令与用途                                                                                |
 
 开发版应用数据根是仓库的 `.velaros/data`；账号存储由 `VELAROS_SHARED_DATA_ROOT` 独立决定，默认与同机其他实例共享。隔离测试须同时设置 `VELAROS_DATA_ROOT`、`VELAROS_SHARED_DATA_ROOT` 和 `VELAR_HOOKS_PORT=0`，避免使用真实账号及占用中的 Hook 端口。再次 `bun run dev` 会先结束已有的开发版。
 停止或替换开发实例时先向 Electron 主进程发送退出信号，保留 renderer 完成同步保存；主进程退出后回收残余子进程，超过 5 秒才强制结束进程组。
 
-架构检查工具在 `packages/arch-guard-velaros` 内维护，包含 CLI、检查引擎与 Desktop 规则；根目录通过 `workspace:*` 使用它。`check:architecture` 与 `bun run test` 会先构建该包。
+架构检查工具在 `packages/arch-guard-velaros` 内维护，包含 CLI、检查引擎与 Desktop 规则；根目录通过 `workspace:*` 使用它。独立运行 `check:architecture` 或 `bun run test` 会先构建该包；`check` 共用一次构建。
 
 ## 测试
 
@@ -65,13 +65,13 @@ bun test ./tests/src/path/to/example.test.ts
 node --test tests/scripts/path/to/example.test.mjs
 ```
 
-整目录一次跑会跨文件串 mock，结论以逐文件运行（`bun run test`）为准。读源文件做正则断言的测试不进类型分区，改签名或删分支后要把相关测试逐个跑一遍。
+同进程按整目录跑会跨文件串 mock；`bun run test` 保留逐文件独立进程，最多四路执行。读源文件做正则断言的测试不进类型分区，改签名或删分支后要把相关测试逐个跑一遍。
 
 Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.md` 与 `examples/skills/`。桌面接缝验证包括：`SkillEnvironment.test.ts` 的真实 Node/npm 安装与回滚、`SkillEnvironmentOwner.test.ts` 的后台任务租约、`IpcLifecycle.test.ts` 的来源及参数检查与取消、`runtime.test.mjs` 的主聊天发现、导入、能力执行及按会话选择与授权隔离，以及 `script-packaged.test.mjs` 的真实 ASAR 安装、环境重开和撤权。界面可在隔离数据根下打开 `#/settings?tab=skills` 验证，安装库变更应直接刷新当前页面；在聊天框「+」选择 Skill，发送和排队携带固定版本与授权快照。
 
 ## 门禁
 
-`bun run check` 依次跑：主进程分层（`check:main-runtime-boundary`）、arch-guard（`check:architecture`）、脚本规范与根命令合同、类型分区门、流恢复、兄弟仓源码引用、渲染层 Agent/Model 边界、对话运行时用例、死导出、走不到的源文件、未用文案键、样式类两头对齐、归一化键覆盖、IPC 两侧对齐、IPC 风险分级、静默吞错棘轮、主进程用户文案棘轮、lint、格式，最后是全部类型检查。各脚本的判据见 `scripts/checks/README.md`，arch-guard 规则见 `packages/arch-guard-velaros/README.md`。
+`bun run check` 通过 `runQualityChecks.mjs` 在 240 秒共享预算内运行全部源码门、一次日常回归、lint、格式和四个类型分区。架构包只构建一次；独立源码门最多两路、测试最多四个隔离进程，lint 与类型检查顺序执行。测试不再从源码门中重复启动。单独 `bun run test` 的预算为 280 秒；超时终止进程树、报告未完成项并失败。CI 的 Ubuntu job 限制五分钟，冻结安装后只执行同一个 `bun run check`。逐项耗时与诊断保存在 `.velaros/workspace/checks/{quality,tests}.json`。原生 Electron、ASAR、浏览器验收显式运行 `bun run test -- --native`。各门的判据见 `scripts/checks/README.md`，回归范围见 `tests/README.md`。
 
 - 棘轮基线只准缩小：修掉存量后用对应的 `:update` 命令收紧，别用它把新违规抬进基线。
 - arch-guard 的 code-style 规则按默认级别拦截，全仓已清零。规则确实不适用的地方写 `// @arch-guard:suspend <规则> 理由：…`；它管其后三十来行内的同一规则，所以紧贴着放。
@@ -80,6 +80,7 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 ## 验证改动
 
 - **类型与门禁**：`bun run typecheck`、`bun run scripts:run check:architecture`，以及改动相关的检查脚本。
+- **Lint 资源**：`bun run lint` 按类型分区逐个启动独立进程，每个进程最多 2GB、45 秒，结束即释放类型程序；JS 与声明文件最后统一检查，规则不缩减。`lint:fix` 使用同一调度。
 - **构建**：`node_modules/.bin/electron-vite build` 后 `node scripts/build/verifyElectronOutput.mjs`。
 - **真实运行**：`bun run scripts:run dev:smoke`，或以 `--remote-debugging-port` 启动已构建的应用，经 CDP 在渲染进程里执行检查脚本、截图；不要接管用户屏幕。
 - **构建产物能不能起来**：开发服务器不分块，只在打包产物里出的毛病（分块的执行顺序、懒加载）`dev:smoke` 看不到。构建后跑 `VELAROS_DATA_ROOT=<临时目录>/data VELAROS_SHARED_DATA_ROOT=<临时目录>/shared VELAR_HOOKS_PORT=0 node_modules/.bin/electron . --velaros-mac-launch-smoke-test`：界面渲染出内容才打印 `VELAROS_MAC_LAUNCH_SMOKE_OK` 并以 0 退出，界面空白以 1 退出。三个变量都要给：数据根隔离本机数据与单实例锁，共享根隔离各产品共用的登录态（不给就是拿真实账号启动），端口 0 避开正在运行的应用占着的 Hook 端口。开发版开着的时候到单独的 worktree 里构建，别和它抢 `build/electron`。
@@ -87,7 +88,7 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 
 ## 提交
 
-常驻提示词的字符数检查是评审预算，不是运行时截断上限。预算字段旁说明适用场景与容量理由；必要合同、示例和错误恢复说明优先保留，确有需要时同步提高预算并验证任务行为，不为通过检查删减系统能力。Desktop 的标准 Node 集成场景预算为 4,200 字符，计数前归一化工作目录；模型真实上下文窗口仍独立约束。
+常驻提示词的字符数检查是评审预算，不是运行时截断上限。预算字段旁说明适用场景与容量理由；必要合同、示例和错误恢复说明优先保留，确有需要时同步提高预算并验证任务行为，不为通过检查删减系统能力。Desktop 的标准 Node 集成场景预算为 4,800 字符，覆盖 Platform 的任务收尾与并行调用指导，计数前归一化工作目录；模型真实上下文窗口仍独立约束。
 
 提交前逐项核对暂存集（`git status`、`git diff --cached --stat`），只暂存本次改动；不要用 stash。提交信息首行是 `type(scope): 简述`，正文说清为什么。推送由用户决定。
 

@@ -15,7 +15,6 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['build:computer-use', 'node scripts/build/packageComputerUseResources.mjs'],
   ['build:plugins', 'node scripts/build/packagePluginArtifacts.mjs'],
   ['build:icon', 'node scripts/build/generateAppIcon.mjs'],
-  ['check:conversation-runtime', 'node scripts/checks/conversationRuntime.mjs'],
   ['check:bundle-budget', 'node scripts/build/checkBundleBudgets.mjs'],
   [
     'package:mac',
@@ -37,13 +36,9 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['release:candidates', 'node scripts/publishing/publishReleaseCandidates.mjs'],
   ['scripts:help', 'node scripts/package-scripts/help.mjs'],
   ['scripts:run', 'node scripts/package-scripts/run.mjs'],
-  ['test', 'bun run --cwd packages/arch-guard-velaros build && node scripts/checks/runTests.mjs'],
+  ['test', 'node scripts/checks/runTests.mjs'],
   ['hooks', 'node scripts/tools/velar-hooks.mjs'],
-  [
-    // 平台 schema、协议快照与 UI 契约门由 VelarOS-Platform 各 owner 包自持。
-    'check',
-    'node scripts/package-scripts/run.mjs check:main-runtime-boundary && node scripts/package-scripts/run.mjs check:architecture && node scripts/package-scripts/run.mjs check:scripts && node scripts/package-scripts/run.mjs check:script-contract && node scripts/package-scripts/run.mjs check:typecheck-partitions && node scripts/package-scripts/run.mjs check:chat-stream-recovery && node scripts/package-scripts/run.mjs check:sibling-sources && node scripts/package-scripts/run.mjs check:renderer-agent && node scripts/package-scripts/run.mjs check:renderer-model && node scripts/package-scripts/run.mjs check:conversation-runtime && node scripts/package-scripts/run.mjs check:dead-exports && node scripts/package-scripts/run.mjs check:unreachable-sources && node scripts/package-scripts/run.mjs check:i18n-unused && node scripts/package-scripts/run.mjs check:css-modules && node scripts/package-scripts/run.mjs check:normalize-keys && node scripts/package-scripts/run.mjs check:ipc-surface && node scripts/package-scripts/run.mjs check:ipc-risk && node scripts/package-scripts/run.mjs check:silent-catch && node scripts/package-scripts/run.mjs check:main-user-copy && node scripts/package-scripts/run.mjs lint && node scripts/package-scripts/run.mjs check:format && node scripts/package-scripts/run.mjs typecheck',
-  ],
+  ['check', 'node scripts/checks/runQualityChecks.mjs'],
   [
     'check:release',
     'node scripts/publishing/platformSnapshot.mjs --verify-only && node --test tests/scripts/publishing/platformSnapshot.test.mjs && git diff --check',
@@ -87,8 +82,8 @@ const FULL_ROOT_SCRIPT_COMMANDS = new Map([
   ['check:main-user-copy', 'node scripts/checks/mainUserFacingCopyRatchet.mjs'],
   ['check:main-user-copy:update', 'node scripts/checks/mainUserFacingCopyRatchet.mjs --update'],
   // 规则集与 Platform、UI 同一份（eslint/_shared.config.mjs）；--quiet 只收 error。
-  ['lint', 'eslint . --quiet'],
-  ['lint:fix', 'eslint . --quiet --fix'],
+  ['lint', 'node scripts/checks/runLint.mjs'],
+  ['lint:fix', 'node scripts/checks/runLint.mjs --fix'],
   // 全仓已按 Prettier 排版；排除项见 .prettierignore。
   ['check:format', 'prettier --check .'],
   ['typecheck:node', 'node scripts/typecheck/runTypecheckPartitions.mjs --group node'],

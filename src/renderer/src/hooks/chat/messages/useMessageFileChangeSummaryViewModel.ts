@@ -67,7 +67,13 @@ export function useMessageFileChangeSummaryViewModel({
   }, [])
 
   const reviewEntries = useCallback(async (): Promise<void> => {
-    if (!changes || !onReviewEntries) return
+    if (!changes) return
+    // 受控补丁是写入时的事实：直接展开保存的差异，不读当前磁盘倒推，也不拼成虚假的全文。
+    if (changes.source === 'controlled') {
+      setExpandedKeys(new Set(model.entries.map((entry) => entry.key)))
+      return
+    }
+    if (!onReviewEntries) return
     setIsReviewing(true)
     try {
       const entries = [...model.entries]
@@ -78,7 +84,7 @@ export function useMessageFileChangeSummaryViewModel({
           batch.map(async (file, offset) => {
             const current =
               file.status === 'modified' && file.patch
-                ? await readCurrentText(sessionId, changes.root, file.path)
+                ? await readCurrentText(sessionId, file.root ?? changes.root, file.path)
                 : null
             const preview = buildRunChangePreview(file, current)
             const index = start + offset

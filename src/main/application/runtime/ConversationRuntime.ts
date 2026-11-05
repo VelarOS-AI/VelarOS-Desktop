@@ -143,6 +143,8 @@ interface ConversationRuntimeOptions {
   ): ConversationStreamSink
   /** 读取产品会话当前绑定工作区。 */
   workspace?(sessionId: string): string | undefined
+  /** 本会话绑定的项目根；空数组表示不采集，不回退到请求中的工作区。 */
+  projectRoots?(sessionId: string): readonly string[]
   /** 没有项目根时 shell 的执行根（系统会话的系统工作区）；不给就不挂 shell。 */
   shellRoot?(sessionId: string): string | undefined
   /** 宿主环境条目（如操作系统）；Platform 每帧把它和当地时间一起交给模型。 */
@@ -690,10 +692,26 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const workspaceRoot = request.workspaceRoot?.trim() || undefined
       const workspace = await this.storage.resolveWorkspace(workspaceRoot)
       // 项目会话开跑前拍下工作区，收尾时比出这一轮改了哪些文件（回答末尾的改动卡）；与打开会话并行
-      if (workspace && workspaceRoot)
-        changes = toNullable(
-          this.options.runChanges?.begin(request.sessionId, workspace, workspaceRoot)
+      if (this.options.runChanges) {
+        const registered =
+          this.options.projectRoots?.(request.sessionId) ?? (workspaceRoot ? [workspaceRoot] : [])
+        const roots = await Promise.all(
+          [...new Set(registered)].map(async (rootPath) => ({
+            rootPath,
+            root: await this.storage.resolveWorkspace(rootPath).catch((error: unknown) => {
+              Log.tag('ConversationRunChanges').warn('绑定项目不可达，本轮不采集该项目', {
+                rootPath,
+                error,
+              })
+              return undefined
+            }),
+          }))
         )
+        changes = this.options.runChanges.beginMany(
+          request.sessionId,
+          roots.filter((entry): entry is { root: string; rootPath: string } => !!entry.root)
+        )
+      }
       const shellRoot = workspace
         ? undefined
         : await this.storage.resolveWorkspace(this.options.shellRoot?.(request.sessionId))
@@ -748,7 +766,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       })
       signal.throwIfAborted()
       // 检查点要在模型动手之前拍好；等不到这一轮就不出改动卡，照常开跑
-      await changes?.ready(signal)
+      await changes?.ready(signal, (query) => run.handle!.trace(query))
       signal.throwIfAborted()
       const session = run.handle.session
       // 运行期间定时重读：执行中的当前回合（父脚本等子任务时也看得到子任务在跑），以及还有子任务在跑的回合
@@ -878,6 +896,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             Log.tag('ConversationRuntime').caught('自动记忆任务入队失败', error)
           }
         }
+        await changes?.capture()
         run.handle = undefined
         await Promise.allSettled(this.handleOperations.get(run) ?? [])
         await handle?.close()

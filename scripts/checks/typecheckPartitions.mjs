@@ -93,7 +93,37 @@ assert.equal(getFullRootScriptCommand('typecheck:web'), `${expectedRunner} --gro
 assert.doesNotMatch(getFullRootScriptCommand('check:release'), /run\.mjs typecheck(?:\s|$)/u)
 
 const packageScripts = readJson('package.json').scripts ?? {}
-assert.match(packageScripts.check ?? '', /run\.mjs typecheck$/u, '常规 check 必须检查全部分区')
+assert.equal(packageScripts.check, 'node scripts/checks/runQualityChecks.mjs')
+const qualitySource = ts.createSourceFile(
+  'runQualityChecks.mjs',
+  readFileSync(resolve(DesktopRoot, 'scripts/checks/runQualityChecks.mjs'), 'utf8'),
+  ts.ScriptTarget.Latest,
+  true,
+  ts.ScriptKind.JS
+)
+let fullPartitionChecks = 0
+function visitQualityCalls(node) {
+  if (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'run' &&
+    node.arguments[0] &&
+    ts.isStringLiteral(node.arguments[0]) &&
+    node.arguments[0].text === 'typecheck'
+  ) {
+    const args = node.arguments[2]
+    assert.ok(args && ts.isArrayLiteralExpression(args), '类型检查必须使用明确的分区入口')
+    assert.deepEqual(
+      args.elements.map((element) => (ts.isStringLiteral(element) ? element.text : null)),
+      ['run', 'typecheck'],
+      '常规 check 必须检查全部分区，不得只选一侧'
+    )
+    fullPartitionChecks++
+  }
+  ts.forEachChild(node, visitQualityCalls)
+}
+visitQualityCalls(qualitySource)
+assert.equal(fullPartitionChecks, 1, '常规 check 必须恰好检查一次全部类型分区')
 
 const runnerSource = readFileSync(
   resolve(DesktopRoot, 'scripts/typecheck/runTypecheckPartitions.mjs'),

@@ -17,6 +17,7 @@ import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
 import { ChatStreamBridge } from '../../adapters/ipc/ChatStreamBridge'
 import { createConversationConfiguration } from '../../application/runtime/ConversationConfiguration'
+import { createConversationRunChanges } from '../../application/runtime/ConversationRunChanges'
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
 import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
@@ -78,6 +79,8 @@ export function assembleConversation(deps: {
     dataDir: storagePathService.getConversationRuntimeDir(),
     configure: (request, signal) => configuration.configure(request, signal),
     workspace: (sessionId) => toOptional(deps.workspaceRootService.getActiveRootPath(sessionId)),
+    projectRoots: (sessionId) =>
+      deps.workspaceRootService.getOverview(sessionId).projectRoots.map((root) => root.path),
     // 系统会话没有项目根，shell 在它的系统工作区里跑（与命令台同一个执行根）。
     shellRoot: (sessionId) => deps.workspaceRootService.getExecutionRootPath(sessionId),
     environment: () => ({
@@ -101,6 +104,8 @@ export function assembleConversation(deps: {
         request.sessionId,
         spaceRegistry.resolve(request.space)?.toolScope === 'browser' ? 'embedded' : 'external'
       ),
+    // 仅采集当前会话树的受控事务，不观察工作目录差量。
+    runChanges: createConversationRunChanges(),
     stream: (window, sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(
         new ChatStreamBridge({

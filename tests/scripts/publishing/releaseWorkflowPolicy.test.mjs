@@ -45,7 +45,7 @@ test('macOS Actions publishes only explicitly dispatched immutable native builds
   assert.match(cleanup.run, /VelarOS_Developer_ID.provisionprofile/u)
 })
 
-test('three-platform release finalizes only after all native checks', async () => {
+test('three-platform release finalizes only after immutable native builds', async () => {
   const workflow = parse(
     await readFile(resolve(repoRoot, '.github/workflows/release-desktop.yml'), 'utf8')
   )
@@ -61,9 +61,9 @@ test('three-platform release finalizes only after all native checks', async () =
     { runner: 'windows-2022', target: 'win', platform: 'win32-x64' },
     { runner: 'ubuntu-22.04', target: 'linux', platform: 'linux-x64' },
   ])
-  const verifyIndex = native.steps.findIndex((step) => step.run?.includes('verifyNativeLaunch.mjs'))
+  const buildIndex = native.steps.findIndex((step) => step.run?.includes('package:$PACKAGE_TARGET'))
   const uploadIndex = native.steps.findIndex((step) => step.run?.includes('--stage-platform'))
-  assert.ok(verifyIndex >= 0 && uploadIndex > verifyIndex)
+  assert.ok(buildIndex >= 0 && uploadIndex > buildIndex)
   const finalize = workflow.jobs.finalize
   assert.deepEqual(finalize.needs, ['mac', 'native'])
   assert.equal(
@@ -137,7 +137,7 @@ test('native package commands keep implicit publisher disabled', async () => {
     resolve(repoRoot, 'scripts/package-scripts/full-root-scripts.mjs'),
     'utf8'
   )
-  assert.match(packageScripts, /package:mac[\s\S]+check:release[\s\S]+electron-vite build/u)
+  assert.match(packageScripts, /package:mac[\s\S]+electron-vite build[\s\S]+releaseSecurity\.mjs/u)
   assert.doesNotMatch(packageScripts, /package:mac[\s\S]+bun run build/u)
   assert.match(
     getFullRootScriptCommand('package:mac') ?? '',

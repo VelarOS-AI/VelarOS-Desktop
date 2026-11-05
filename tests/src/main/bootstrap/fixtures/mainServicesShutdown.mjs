@@ -351,7 +351,6 @@ try {
     'attachments',
     'consent',
     'cli-interrupt',
-    'shell-hosts-interrupt',
     'plugins',
     'computer',
     'shell-hosts',

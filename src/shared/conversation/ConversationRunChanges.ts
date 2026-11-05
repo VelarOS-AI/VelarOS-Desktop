@@ -6,19 +6,23 @@ import {
   isNull,
   isPlainObject,
   isString,
+  isUndefined,
 } from '@velaros-ai/velaros/core'
 
 /**
- * 本轮改动卡沿用可靠 notice 通道：项目会话的一次运行收尾时，主进程拿这一轮开跑前拍下的工作区检查点比收尾时的
- * 工作区，把改了哪些文件、各增删多少行连同有界的逐行补丁发一次；渲染层把它记在这次运行的助手消息上，画成回答
- * 末尾的改动卡。改动不按人归属：运行期间 AI 之外的改动（用户自己、别的程序或会话）也在里面。
+ * 本轮更改沿用可靠 notice 通道，记录在对应运行的助手消息上。新记录只汇总本次运行的受控写入；
+ * 目录快照仅作为旧记录兼容格式，不用于补齐非受控写入。逐次补丁独立保留，不冒充跨会话净差异。
  */
 export const ConversationRunChangesNotice = 'conversation-run-changes'
 
 /** 文件在这一轮里是新建、删除还是修改；改名按删除加新建算。 */
-export type ConversationRunFileStatus = 'added' | 'deleted' | 'modified'
+type ConversationRunFileStatus = 'added' | 'deleted' | 'modified'
 
 export interface ConversationRunFileChange {
+  /** 多项目汇总的所属根；旧记录缺省时沿用汇总的 root。 */
+  root?: string
+  /** 逐次受控写入的独立补丁，不推算跨写入净差异。 */
+  patches?: string[]
   /** 相对项目根、`/` 分隔。 */
   path: string
   status: ConversationRunFileStatus
@@ -48,6 +52,8 @@ export function isReviewableRunFileChange(
 
 /** 一次运行的本轮改动。 */
 export interface ConversationRunChanges {
+  /** 新记录只含受控写入；缺省是旧版目录快照。 */
+  source?: 'controlled'
   /** 项目根，与会话登记的写法一致；`files` 里的路径相对它。 */
   root: string
   capturedAt: number
@@ -84,6 +90,7 @@ const FileStatuses: readonly string[] = ['added', 'deleted', 'modified']
 export function isConversationRunChanges(value: unknown): value is ConversationRunChanges {
   if (
     !isPlainObject(value) ||
+    (!isUndefined(value.source) && value.source !== 'controlled') ||
     !isNonBlankString(value.root) ||
     !isFiniteNumber(value.capturedAt) ||
     !isCount(value.omittedFiles) ||
@@ -98,7 +105,8 @@ export function isConversationRunChanges(value: unknown): value is ConversationR
   let patchChars = 0
   for (const file of value.files) {
     if (!isRunFileChange(file)) return false
-    patchChars += file.patch.length
+    patchChars +=
+      file.patch.length + (file.patches?.reduce((total, patch) => total + patch.length, 0) ?? 0)
   }
   return patchChars <= ConversationRunChangesLimits.patchCharsTotal
 }
@@ -112,6 +120,9 @@ export function isConversationRunChangesProjection(
 function isRunFileChange(value: unknown): value is ConversationRunFileChange {
   return (
     isPlainObject(value) &&
+    (isUndefined(value.root) ||
+      (isNonBlankString(value.root) &&
+        value.root.length <= ConversationRunChangesLimits.pathChars)) &&
     isNonBlankString(value.path) &&
     value.path.length <= ConversationRunChangesLimits.pathChars &&
     FileStatuses.includes(String(value.status)) &&
@@ -120,7 +131,14 @@ function isRunFileChange(value: unknown): value is ConversationRunFileChange {
     isBoolean(value.binary) &&
     isString(value.patch) &&
     value.patch.length <= ConversationRunChangesLimits.patchCharsPerFile &&
-    isBoolean(value.patchOmitted)
+    isBoolean(value.patchOmitted) &&
+    (isUndefined(value.patches) ||
+      (isArray(value.patches) &&
+        value.patches.length <= ConversationRunChangesLimits.patchFiles &&
+        value.patches.every(
+          (patch) =>
+            isString(patch) && patch.length <= ConversationRunChangesLimits.patchCharsPerFile
+        )))
   )
 }
 
