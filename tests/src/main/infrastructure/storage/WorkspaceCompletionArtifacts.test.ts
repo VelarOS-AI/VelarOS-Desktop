@@ -223,7 +223,11 @@ void test('large binary artifact metadata binds all bytes and changes after a mi
     second.fingerprint.artifacts[0]?.contentHash,
     createHash('sha256').update(bytes).digest('hex')
   )
-  assert.notEqual(first.fingerprint.token, second.fingerprint.token)
+  // 元数据 token 不保证在文件系统的同一个时钟刻度内改变；完整内容哈希仍必须拒绝旧授权。
+  await assert.rejects(
+    f.source.read('file:archive.bin', first.fingerprint, 512, signal),
+    /变化|changed/iu
+  )
 })
 
 void test('an early near-budget file preserves room for later artifact evidence', async (t) => {

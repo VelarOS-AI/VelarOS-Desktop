@@ -24,6 +24,8 @@ bun test ./tests/src/path/to/example.test.ts
 node --test tests/scripts/path/to/example.test.mjs
 ```
 
+`--native` 包括真实 Electron 的导航稳定性与 PPTX 字形/图表布局；Linux 需显示服务器与字体环境，日常无界面 CI 不启动这些原生验收。
+
 不要按扩展名批量选择运行器：少数 `.mjs` 使用 `bun:test` 或直接导入 TypeScript，必须由 Bun 执行；renderer 边界和大多数脚本测试则必须由 Node 执行。根级 `test` 命令是这条契约的唯一批量入口。
 
 `check` 的共享执行预算为 240 秒，给 CI 的安装和收尾留出余量；单独 `test` 为 280 秒。超时会终止进程树，并以失败报告未完成文件，不把预算耗尽当作通过。架构工具在每次入口只构建一次，`check` 不再另起一轮对话集成。四个类型分区仍按原来的 2GB、45 秒与低 CPU 优先级限制顺序执行。

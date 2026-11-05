@@ -10,6 +10,8 @@ const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url))
 const started = performance.now()
 const deadline = qualityDeadline(280_000)
 const NativeTests = new Set([
+  'tests/scripts/browser/navigation-stability.test.mjs',
+  'tests/scripts/browser/pptx-chart-layout.test.mjs',
   'tests/scripts/conversation/restart.test.mjs',
   'tests/scripts/conversation/script-packaged.test.mjs',
   'tests/scripts/conversation/script-process.test.mjs',

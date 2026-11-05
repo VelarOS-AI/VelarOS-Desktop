@@ -11,6 +11,7 @@ async function fixture(t) {
   t.after(() => rm(root, { recursive: true, force: true }))
   await mkdir(join(root, 'scripts/checks'), { recursive: true })
   await mkdir(join(root, 'tests/scripts/conversation'), { recursive: true })
+  await mkdir(join(root, 'tests/scripts/browser'), { recursive: true })
   for (const name of ['runTests.mjs', 'qualityProcess.mjs'])
     await copyFile(
       new URL(`../../../scripts/checks/${name}`, import.meta.url),
@@ -22,6 +23,8 @@ async function fixture(t) {
     'one.test.mjs',
     'two.test.mjs',
     'scripts/conversation/script-packaged.test.mjs',
+    'scripts/browser/navigation-stability.test.mjs',
+    'scripts/browser/pptx-chart-layout.test.mjs',
   ])
     await writeFile(join(root, 'tests', name), source)
   return root
@@ -47,7 +50,7 @@ test('default runner executes every ordinary file in its own process and native 
   assert.deepEqual(report.unfinished, [])
   const native = run(root, ['--native'])
   assert.equal(native.status, 0, native.stdout + native.stderr)
-  assert.match(native.stdout, /files=1, passed=1/u)
+  assert.match(native.stdout, /files=3, passed=3/u)
 })
 
 test('an unknown selector fails instead of silently running the whole suite', async (t) => {
