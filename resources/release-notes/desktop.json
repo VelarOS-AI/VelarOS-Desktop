@@ -22,6 +22,10 @@
           "Improve child-agent activity streams and state synchronization during history restoration.",
           "Integrate the latest agent runtime for improved task orchestration and context handling."
         ]
+      },
+      "added": {
+        "zh": [],
+        "en": []
       }
     },
     {
