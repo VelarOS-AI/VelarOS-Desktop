@@ -5,7 +5,7 @@ import { test } from 'node:test'
 
 import { parse } from 'yaml'
 
-test('CI has one read-only five-minute job using the local complete gate', async () => {
+test('CI partitions the complete local gate once within read-only five-minute jobs', async () => {
   const workflow = parse(
     await readFile(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   )
@@ -13,8 +13,14 @@ test('CI has one read-only five-minute job using the local complete gate', async
   assert.deepEqual(workflow.permissions, { contents: 'read' })
   assert.equal(workflow.concurrency['cancel-in-progress'], true)
   assert.equal(workflow.jobs.check['timeout-minutes'], 5)
+  assert.deepEqual(workflow.jobs.check.strategy.matrix.scope, ['source', 'tests'])
+  assert.equal(workflow.jobs.check.strategy['fail-fast'], false)
   const commands = workflow.jobs.check.steps.map((step) => step.run).filter(Boolean)
-  assert.equal(commands.filter((command) => command === 'bun run check').length, 1)
+  assert.deepEqual(
+    commands.filter((command) => command.startsWith('bun run check')),
+    ['bun run check -- --scope ${{ matrix.scope }}']
+  )
+  assert.ok(commands.includes('node scripts/publishing/platformSnapshot.mjs'))
   assert.ok(commands.includes('bun install --frozen-lockfile'))
   assert.ok(commands.every((command) => !command.includes('bun run test')))
   for (const step of workflow.jobs.check.steps.filter((step) => step.uses))

@@ -71,7 +71,7 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 
 ## 门禁
 
-`bun run check` 通过 `runQualityChecks.mjs` 在 240 秒共享预算内运行全部源码门、一次日常回归、lint、格式和四个类型分区。架构包只构建一次；独立源码门最多两路、测试最多四个隔离进程，lint 与类型检查顺序执行。测试不再从源码门中重复启动。单独 `bun run test` 的预算为 280 秒；超时终止进程树、报告未完成项并失败。CI 的 Ubuntu job 限制五分钟，冻结安装后只执行同一个 `bun run check`。逐项耗时与诊断保存在 `.velaros/workspace/checks/{quality,tests}.json`。原生 Electron、ASAR、浏览器验收显式运行 `bun run test -- --native`。各门的判据见 `scripts/checks/README.md`，回归范围见 `tests/README.md`。
+`bun run check` 通过 `runQualityChecks.mjs` 在 240 秒共享预算内运行全部源码门、一次日常回归、lint、格式和四个类型分区。架构包只构建一次；独立源码门最多两路、测试最多四个隔离进程，lint 与类型检查顺序执行。测试不再从源码门中重复启动。单独 `bun run test` 的预算为 280 秒；超时终止进程树、报告未完成项并失败。CI 将同一入口按 `--scope source` 与 `--scope tests` 分到两个并行 Ubuntu job；每个 job 限制五分钟，恢复校验过的快照并冻结安装后，各执行一次对应检查，避免双核机器同时争抢类型程序与测试资源。逐项耗时与诊断保存在 `.velaros/workspace/checks/{quality,tests}.json`。原生 Electron、ASAR、浏览器验收显式运行 `bun run test -- --native`。各门的判据见 `scripts/checks/README.md`，回归范围见 `tests/README.md`。
 
 - 棘轮基线只准缩小：修掉存量后用对应的 `:update` 命令收紧，别用它把新违规抬进基线。
 - arch-guard 的 code-style 规则按默认级别拦截，全仓已清零。规则确实不适用的地方写 `// @arch-guard:suspend <规则> 理由：…`；它管其后三十来行内的同一规则，所以紧贴着放。
@@ -80,7 +80,7 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 ## 验证改动
 
 - **类型与门禁**：`bun run typecheck`、`bun run scripts:run check:architecture`，以及改动相关的检查脚本。
-- **Lint 资源**：`bun run lint` 按类型分区逐个启动独立进程，每个进程最多 2GB、45 秒，结束即释放类型程序；JS 与声明文件最后统一检查，规则不缩减。`lint:fix` 使用同一调度。
+- **Lint 资源**：`bun run lint` 按类型分区逐个启动独立进程，每个进程最多 2GB、45 秒，结束即释放类型程序；lint 以最多 150 个源码文件或 75 个测试文件为一组，只加载该组及原分区的全局声明、导入图，顺序检查，JS 与声明文件最后统一检查，规则不缩减。`lint:fix` 使用同一调度。
 - **构建**：`node_modules/.bin/electron-vite build` 后 `node scripts/build/verifyElectronOutput.mjs`。
 - **真实运行**：`bun run scripts:run dev:smoke`，或以 `--remote-debugging-port` 启动已构建的应用，经 CDP 在渲染进程里执行检查脚本、截图；不要接管用户屏幕。
 - **构建产物能不能起来**：开发服务器不分块，只在打包产物里出的毛病（分块的执行顺序、懒加载）`dev:smoke` 看不到。构建后跑 `VELAROS_DATA_ROOT=<临时目录>/data VELAROS_SHARED_DATA_ROOT=<临时目录>/shared VELAR_HOOKS_PORT=0 node_modules/.bin/electron . --velaros-mac-launch-smoke-test`：界面渲染出内容才打印 `VELAROS_MAC_LAUNCH_SMOKE_OK` 并以 0 退出，界面空白以 1 退出。三个变量都要给：数据根隔离本机数据与单实例锁，共享根隔离各产品共用的登录态（不给就是拿真实账号启动），端口 0 避开正在运行的应用占着的 Hook 端口。开发版开着的时候到单独的 worktree 里构建，别和它抢 `build/electron`。

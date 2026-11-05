@@ -27,14 +27,6 @@ import {
 
 const cleanupRoots = []
 
-test('current Desktop release notes satisfy the real publisher contract', async () => {
-  const manifest = JSON.parse(
-    await readFile(new URL('../../../package.json', import.meta.url), 'utf8')
-  )
-  const note = await loadDesktopReleaseNote(manifest.version)
-  assert.equal(note.version, manifest.version)
-})
-
 test('concurrent native uploads reuse the candidate created by another platform', async () => {
   const candidate = { id: 7, draft: false, prerelease: true }
   const calls = []

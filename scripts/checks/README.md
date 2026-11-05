@@ -22,3 +22,5 @@
 | `mainUserFacingCopyRatchet.mjs`   | 主进程会给用户看的中文 AppError 文案只准降（改用 `userFacingError` + i18n key）。                   |
 
 带 `:update` 的变体（`check:ipc-risk:update` 等）只用于收紧基线。`runTests.mjs` 是 `bun run test` 的限时逐文件测试运行器，`qualityProcess.mjs` 负责共享截止时间和进程树回收。原生安装包验收显式运行 `bun run test -- --native`；详情见 [测试说明](../../tests/README.md)。
+
+CI 使用 `bun run check -- --scope source` 与 `bun run check -- --scope tests` 两个并行 job，分别运行完整源码门与完整日常回归，各沿用 240 秒预算及五分钟 job 上限。类型分区保持顺序执行，测试只执行一次。

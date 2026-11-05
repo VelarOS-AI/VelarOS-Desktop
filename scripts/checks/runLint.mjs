@@ -1,5 +1,5 @@
 // 用途：逐分区隔离运行全部 ESLint 规则，避免同一进程长期缓存多个类型程序。
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -32,7 +32,22 @@ for (const partition of partitions) {
     (file) => /\.tsx?$/u.test(file) && !/\.d\.ts$/u.test(file) && !visited.has(file)
   )
   files.forEach((file) => visited.add(file))
-  groups.push({ ...partition, files })
+  const declarations = parsed.fileNames.filter(
+    (file) => /\.d\.ts$/u.test(file) || /\bdeclare\b/u.test(readFileSync(file, 'utf8'))
+  )
+  // 每个子组只以自己的文件和原分区的声明文件为程序根，保留导入图与类型选项。
+  // 仅缩小 lintFiles 而仍加载整份 tsconfig，不会缩小类型程序的冷启动开销。
+  const groupSize = partition.name.endsWith('tests') ? 75 : 150
+  if (files.length > groupSize) {
+    for (let offset = 0; offset < files.length; offset += groupSize)
+      groups.push({
+        ...partition,
+        options: parsed.options,
+        declarations,
+        name: `${partition.name}-${Math.floor(offset / groupSize) + 1}`,
+        files: files.slice(offset, offset + groupSize),
+      })
+  } else groups.push({ ...partition, files, options: parsed.options, declarations })
 }
 groups.push({ name: 'scripts', files: ['**/*.{js,jsx,mjs,cjs}', '**/*.d.ts'] })
 const args = process.argv.slice(2)
@@ -43,6 +58,9 @@ if (partitionFlag >= 0) {
   const group = groups.find((candidate) => candidate.name === args[partitionFlag + 1])
   if (!group) throw new Error('Unknown lint partition')
   const { ESLint } = await import('eslint')
+  const program = group.options
+    ? ts.createProgram([...group.files, ...group.declarations], group.options)
+    : null
   const engine = new ESLint({
     cwd: root,
     fix,
@@ -53,7 +71,7 @@ if (partitionFlag >= 0) {
           {
             files: ['**/*.{ts,tsx}'],
             languageOptions: {
-              parserOptions: { project: [resolve(root, group.config)], tsconfigRootDir: root },
+              parserOptions: { project: false, programs: [program], tsconfigRootDir: root },
             },
           },
         ]

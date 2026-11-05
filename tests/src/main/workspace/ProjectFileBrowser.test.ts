@@ -43,7 +43,6 @@ before(async () => {
   await symlink(join(root, 'src'), join(root, 'src-link'))
   await mkdir(join(root, 'odd', 'locked'), { recursive: true })
   await writeFile(join(root, 'odd', 'locked', 'secret.txt'), 'locked\n')
-  await chmod(join(root, 'odd', 'locked'), 0o000)
   await symlink(join(root, 'missing-target'), join(root, 'odd', 'dangling-link'))
   browser = new ProjectFileBrowser(
     { hasKnownUserRoot: (sessionId, path) => sessionId === SessionId && path === root },
@@ -194,12 +193,17 @@ void describe('project file browser — listing', () => {
       skip: process.platform === 'win32' || process.getuid?.() === 0,
     },
     async () => {
-      const listing = await browser.listDirectory({
-        sessionId: SessionId,
-        projectRoot: root,
-        path: 'odd',
-      })
-      assert.equal(listing.entries.find((entry) => entry.name === 'locked')?.hasChildren, false)
+      await chmod(join(root, 'odd', 'locked'), 0o000)
+      try {
+        const listing = await browser.listDirectory({
+          sessionId: SessionId,
+          projectRoot: root,
+          path: 'odd',
+        })
+        assert.equal(listing.entries.find((entry) => entry.name === 'locked')?.hasChildren, false)
+      } finally {
+        await chmod(join(root, 'odd', 'locked'), 0o755)
+      }
     }
   )
 

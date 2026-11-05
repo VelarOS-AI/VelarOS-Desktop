@@ -61,7 +61,7 @@ export async function runQualityProcess(command, args, { cwd, deadline, signal, 
     child.stdout.on('data', append)
     child.stderr.on('data', append)
     child.once('error', (error) => append(error.message))
-    child.once('close', (exitCode) => {
+    child.once('close', (exitCode, exitSignal) => {
       clearTimeout(timer)
       clearTimeout(escalation)
       if (timedOut && process.platform !== 'win32' && child.pid) {
@@ -72,7 +72,14 @@ export async function runQualityProcess(command, args, { cwd, deadline, signal, 
         }
       }
       signal?.removeEventListener('abort', terminate)
-      resolve({ exitCode, timedOut, durationMs: Math.round(performance.now() - started), output })
+      if (exitSignal && !timedOut) append(`\nProcess exited with signal ${exitSignal}\n`)
+      resolve({
+        exitCode,
+        exitSignal,
+        timedOut,
+        durationMs: Math.round(performance.now() - started),
+        output,
+      })
     })
   })
 }

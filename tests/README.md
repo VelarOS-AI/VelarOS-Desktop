@@ -31,3 +31,5 @@ node --test tests/scripts/path/to/example.test.mjs
 `.velaros/workspace/checks/tests.json` 保存逐文件运行器、耗时、退出码和失败输出；`quality.json` 保存各门禁耗时与结果。优先依据这些回执优化慢用例，不靠提高超时或扩大跳过清单。
 
 测试先调度较长的集成文件，避免长文件留在队尾时其它工作槽已经空闲。typed lint 也逐分区隔离进程，保持全部规则；JS 与声明文件独立检查，逐分区耗时见同目录的 `lint.json`。
+
+CI 使用 `bun run check -- --scope source` 与 `bun run check -- --scope tests` 两个并行 job，分别运行完整源码门与完整日常回归，各沿用 240 秒预算及五分钟 job 上限。类型分区保持顺序执行，测试只执行一次。
