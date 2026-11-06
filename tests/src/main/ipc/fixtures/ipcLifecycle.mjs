@@ -1095,8 +1095,8 @@ if (process.argv[2] === 'memory') {
   release()
   assert.equal(handlers.size, 0)
 }
-if (process.argv[2] === 'skills') {
-  const { createSkillIpc } = await import(resolve(root, 'src/main/adapters/ipc/SkillIpc.ts'))
+if (process.argv[2] === 'features') {
+  const { createFeatureIpc } = await import(resolve(root, 'src/main/adapters/ipc/FeatureIpc.ts'))
   const changes = []
   const broadcast = typedIpc.renderer.broadcast
   typedIpc.renderer.broadcast = (...args) => changes.push(args)
@@ -1104,11 +1104,15 @@ if (process.argv[2] === 'skills') {
   const skill = { manifest: { name: 'example' } }
   let notifyChange
   let complete
+  const controllers = new Map()
   const registry = {
-    list: async () => [skill],
+    catalog: async () => [skill],
     collect: async () => [],
     subscribe: listener => {notifyChange = listener; return () => {notifyChange = undefined}},
-    install: async (_request, abortSignal) => {
+    install: async (_request) => {
+      const controller = new AbortController()
+      controllers.set(_request.requestId, controller)
+      const abortSignal = controller.signal
       installs++; signal = abortSignal
       return new Promise((resolveInstall, rejectInstall) => {
         complete = () => {notifyChange();resolveInstall(skill)}
@@ -1116,15 +1120,17 @@ if (process.argv[2] === 'skills') {
       })
     },
     remove: async () => {notifyChange()},
+    setEnabled: async () => {notifyChange()},
+    cancel: requestId => controllers.get(requestId)?.abort(),
   }
-  const release = createSkillIpc(registry).register()
-  const install = handlers.get(IpcChannel.Skills_Install)
-  const request = { directory: '/tmp/example', requestId: crypto.randomUUID() }
+  const release = createFeatureIpc(registry).register()
+  const install = handlers.get(IpcChannel.Features_Install)
+  const request = { path: '/tmp/example', requestId: crypto.randomUUID() }
   assert.equal((await install(event('https://evil.example'), request)).ok, false)
-  assert.equal((await install(trusted, { ...request, directory: '../outside' })).ok, false)
+  assert.equal((await install(trusted, { ...request, path: '../outside' })).ok, false)
   assert.equal(installs, 0)
   const cancelled = install(trusted, request)
-  await handlers.get(IpcChannel.Skills_CancelInstall)(trusted, { requestId: request.requestId })
+  await handlers.get(IpcChannel.Features_CancelInstall)(trusted, { requestId: request.requestId })
   assert.equal(signal.aborted, true)
   assert.equal((await cancelled).ok, false)
   assert.equal(changes.length, 0)
@@ -1132,7 +1138,7 @@ if (process.argv[2] === 'skills') {
   complete()
   assert.equal((await success).ok, true)
   assert.equal(changes.length, 1)
-  assert.equal((await handlers.get(IpcChannel.Skills_Remove)(trusted, { name: 'example' })).ok, true)
+  assert.equal((await handlers.get(IpcChannel.Features_Remove)(trusted, { id: 'example' })).ok, true)
   notifyChange() // Agent 发起的注册处修改同样刷新界面。
   assert.equal(changes.length, 3)
   const shutdown = install(trusted, { ...request, requestId: crypto.randomUUID() })

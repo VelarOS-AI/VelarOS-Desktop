@@ -109,7 +109,14 @@ export function useChatStreamingEventApplicators({
         sessionId,
         original,
         checkpoint: getChatStreamProjectionCheckpoint(sessionId),
-        apply: (id, item) => applicator.replayLogEntry(id, item),
+        apply: (id, item) => {
+          // 用户中止后，后台积压和恢复快照都只补写运行后的展示结果；序号仍照常确认。
+          if (
+            !shouldDropLateStreamInput(getChatStreamConsumer(id)) ||
+            (item.kind === 'event' && isPostRunStreamEvent(item.event))
+          )
+            applicator.replayLogEntry(id, item)
+        },
         publish: () => publishChatStreamProjectionCheckpoint(sessionId),
       })
     }
@@ -125,8 +132,8 @@ export function useChatStreamingEventApplicators({
     const streamScopeId = snapshot.sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
 
-    const dropLate = shouldDropLateStreamInput(consumer)
-
+    // 入口游标已接收的后台正文仍可能在队列里；先投影它，再应用快照里的后续终态。
+    if (consumer.hasPending) replayPendingLog(streamScopeId)
     if (shouldRecoverStreamSnapshot(snapshot, wasChatStreamUserAborted(streamScopeId))) {
       registry.markSessionRecoveredStreaming(streamScopeId)
     }
@@ -134,12 +141,6 @@ export function useChatStreamingEventApplicators({
     for (const incoming of snapshot.items) {
       for (const item of getChatStreamIngressOrder(streamScopeId).ingest(incoming)) {
         if (!registry.acceptStreamSequence(streamScopeId, item.sequence)) continue
-        if (dropLate && !(item.kind === 'event' && isPostRunStreamEvent(item.event))) {
-          // 用户已停止运行，只恢复独立的展示补写；旧运行事件不能重新开启状态。
-          getChatStreamProjectionCheckpoint(streamScopeId).complete(item.sequence)
-          publishChatStreamProjectionCheckpoint(streamScopeId)
-          continue
-        }
         replayProjectedItem(streamScopeId, item)
       }
     }

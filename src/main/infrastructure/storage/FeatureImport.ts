@@ -1,0 +1,355 @@
+import { createHash, randomUUID } from 'node:crypto'
+import { cp, lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
+
+import type { FeatureDefinition } from '@velaros/ipc'
+import { load } from 'js-yaml'
+import { z } from 'zod'
+
+import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
+
+import { CodexSkillMetadataSchema, FeatureDefinitionSchema } from '../../domain/rules/FeatureRules'
+import { PluginManifestSchema } from '../../domain/rules/PluginRules'
+
+import { FeatureArchive } from './FeatureArchive'
+
+const RuntimeSchema = z
+  .object({
+    packages: z.array(z.string()).default([]),
+    modules: z
+      .array(z.object({ module: z.string(), entry: z.string(), contract: z.string() }).strict())
+      .default([]),
+    hostCapabilities: z.array(z.string()).default([]),
+    sdkCapabilities: z.array(z.string()).default([]),
+  })
+  .strict()
+const LegacyContributionSchema = z.object({
+  instructions: z.string().optional(),
+  packages: z.array(z.string()).default([]),
+  capabilities: z
+    .array(z.object({ module: z.string(), entry: z.string(), contract: z.string() }))
+    .default([]),
+  hostCapabilities: z.array(z.string()).default([]),
+  sdkCapabilities: z.array(z.string()).default([]),
+})
+
+const HeaderSchema = z
+  .object({ name: z.string().optional(), description: z.string().optional() })
+  .passthrough()
+const PackageSchema = z
+  .object({
+    name: z.string(),
+    version: z.string(),
+    description: z.string().optional(),
+    agentSkill: z.object({ instructions: z.string().optional() }).passthrough().optional(),
+  })
+  .passthrough()
+
+async function optionalText(path: string): Promise<Nullable<string>> {
+  try {
+    const info = await lstat(path)
+    if (!info.isFile() || info.size > 1024 * 1024)
+      throw new AppError('LIMIT', 'Feature metadata must be a bounded regular file')
+    return await readFile(path, 'utf8')
+  } catch (error) {
+    if (z.object({ code: z.literal('ENOENT') }).safeParse(error).success) return null
+    throw error
+  }
+}
+
+/** 只读、静态转换；相对资源保持原布局，导入不执行脚本或改写来源正文。 */
+export class FeatureImport {
+  public constructor(private readonly stagingRoot: string) {}
+
+  public async readInstructions(
+    directory: string,
+    path: LooseOptional<string>
+  ): Promise<Nullable<string>> {
+    if (!path) return null
+    this.checkPath(path)
+    const target = await realpath(join(directory, path))
+    const inside = relative(await realpath(directory), target)
+    if (
+      inside === '..' ||
+      inside.startsWith('../') ||
+      inside.startsWith('..\\') ||
+      isAbsolute(inside)
+    )
+      throw new AppError('PERMISSION', 'Feature instructions escape their package')
+    const info = await lstat(target)
+    if (!info.isFile() || info.size > 1024 * 1024)
+      throw new AppError('LIMIT', 'Feature instructions must be a bounded regular file')
+    return readFile(target, 'utf8')
+  }
+
+  public async prepare(
+    path: string,
+    signal: AbortSignal
+  ): Promise<{
+    directory: string
+    definition: FeatureDefinition
+    release(): Promise<void>
+  }> {
+    signal.throwIfAborted()
+    const source = await realpath(resolve(path))
+    const stat = await lstat(source)
+    const archive = stat.isFile() && ['.zip', '.skill'].includes(extname(source).toLowerCase())
+    if (
+      stat.isDirectory() &&
+      !(await optionalText(join(source, 'feature.json'))) &&
+      !(await optionalText(join(source, 'plugin.json'))) &&
+      !(await optionalText(join(source, 'package.json'))) &&
+      !(await optionalText(join(source, 'SKILL.md')))
+    )
+      throw new AppError(
+        'VALIDATION',
+        'Feature directory requires feature.json, SKILL.md or a runtime package'
+      )
+    const directory = join(this.stagingRoot, randomUUID())
+    const inside = relative(source, directory)
+    if (isEmpty(inside) || (!inside.startsWith('..') && !isAbsolute(inside)))
+      throw new AppError('VALIDATION', 'Feature staging directory cannot be inside the source')
+    await mkdir(directory, { recursive: true })
+    const release = async (): Promise<void> => {
+      await rm(directory, { recursive: true, force: true })
+    }
+    try {
+      let content = directory
+      if (stat.isFile()) {
+        if (archive)
+          content = await new FeatureArchive(join(directory, 'unpacked')).unpack(source, signal)
+        else {
+          if (extname(source).toLowerCase() !== '.md')
+            throw new AppError(
+              'VALIDATION',
+              'Feature import requires Markdown, ZIP, .skill or a directory'
+            )
+          await cp(source, join(directory, basename(source)))
+        }
+      } else if (stat.isDirectory()) {
+        await cp(source, directory, {
+          recursive: true,
+          filter: async (entry) => {
+            signal.throwIfAborted()
+            if (['node_modules', '.git'].includes(basename(entry))) return false
+            const target = await realpath(entry)
+            const inside = relative(source, target)
+            if (inside.startsWith('..') || isAbsolute(inside))
+              throw new AppError('PERMISSION', 'Feature resource escapes its source directory')
+            return true
+          },
+          dereference: true,
+        })
+      } else throw new AppError('VALIDATION', 'Feature source must be a regular file or directory')
+      signal.throwIfAborted()
+      const definition = await this.convert(content, source, stat.isFile() && !archive)
+      await writeFile(join(content, 'feature.json'), JSON.stringify(definition))
+      await writeFile(
+        join(content, 'feature-import.json'),
+        JSON.stringify({ source, format: definition.source })
+      )
+      return { directory: content, definition, release }
+    } catch (error) {
+      await release()
+      throw error
+    }
+  }
+
+  private async convert(
+    directory: string,
+    source: string,
+    singleFile: boolean
+  ): Promise<FeatureDefinition> {
+    const native = await optionalText(join(directory, 'feature.json'))
+    const plugin = await optionalText(join(directory, 'plugin.json'))
+    if (!native && plugin) return this.convertPlugin(directory, plugin)
+    const packageText = await optionalText(join(directory, 'package.json'))
+    const pkg = isPresent(packageText) ? PackageSchema.parse(JSON.parse(packageText)) : null
+    if (native) {
+      const { runtime, ...definition } = FeatureDefinitionSchema.extend({
+        runtime: RuntimeSchema.optional(),
+      }).parse(JSON.parse(native))
+      this.checkPath(definition.instructions)
+      if (pkg && pkg.name !== definition.id)
+        throw new AppError('VALIDATION', 'Feature id must match its runtime package name')
+      const compiled = runtime
+        ? {
+            ...pkg,
+            name: definition.id,
+            version: definition.version,
+            agentSkill: {
+              ...pkg?.agentSkill,
+              packages: runtime.packages,
+              capabilities: runtime.modules,
+              hostCapabilities: runtime.hostCapabilities,
+              sdkCapabilities: runtime.sdkCapabilities,
+            },
+          }
+        : pkg
+      await this.writePackage(directory, definition, compiled)
+      return definition
+    }
+    const instructions =
+      pkg?.agentSkill?.instructions ?? (singleFile ? basename(source) : 'SKILL.md')
+    this.checkPath(instructions)
+    const markdown = await optionalText(join(directory, instructions))
+    if (!markdown && !pkg?.agentSkill)
+      throw new AppError(
+        'VALIDATION',
+        'Feature directory requires feature.json, SKILL.md or an agentSkill package'
+      )
+    const header = markdown?.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u)?.[1]
+    const fields = HeaderSchema.parse(header ? load(header) : {})
+    const codexText = await optionalText(join(directory, 'agents', 'openai.yaml'))
+    const codex = codexText ? CodexSkillMetadataSchema.parse(load(codexText)) : null
+    const name = fields.name ?? basename(source, singleFile ? extname(source) : undefined)
+    const fallbackId = `import-${createHash('sha256').update(source).digest('hex').slice(0, 24)}`
+    const candidate = pkg?.name ?? fields.name ?? fallbackId
+    const id = FeatureDefinitionSchema.shape.id.safeParse(candidate).success
+      ? candidate
+      : fallbackId
+    const definition = FeatureDefinitionSchema.parse({
+      schemaVersion: 1,
+      id,
+      name: codex?.interface?.display_name ?? name,
+      description:
+        codex?.interface?.short_description ??
+        fields.description ??
+        pkg?.description ??
+        markdown?.split(/\r?\n/u).find((line) => line.trim()) ??
+        name,
+      version: pkg?.version ?? '0.0.0',
+      prompt: codex?.interface?.default_prompt ?? '',
+      instructions: markdown ? instructions : undefined,
+      implicit: codex?.policy?.allow_implicit_invocation ?? true,
+      source: codex ? 'codex' : pkg ? 'legacy' : 'markdown',
+      toolDependencies: codex?.dependencies?.tools?.map((tool) => JSON.stringify(tool)) ?? [],
+      diagnostics: codex?.dependencies?.tools?.length
+        ? ['Codex tool dependencies require matching configured host tools.']
+        : [],
+    })
+    await this.writePackage(directory, definition, pkg)
+    return definition
+  }
+
+  private async convertPlugin(directory: string, source: string): Promise<FeatureDefinition> {
+    const plugin = PluginManifestSchema.parse(JSON.parse(source))
+    const dependencies: Record<string, string> = {}
+    const packages: string[] = []
+    const capabilities: Array<{ module: string; entry: string; contract: string }> = []
+    const hostCapabilities = new Set<string>()
+    const sdkCapabilities = new Set<string>()
+    const instructions: string[] = []
+    let id = plugin.id
+    for (const [index, path] of plugin.skills.entries()) {
+      this.checkPath(path)
+      const pkg = PackageSchema.parse(
+        JSON.parse(await readFile(join(directory, path, 'package.json'), 'utf8'))
+      )
+      if (index === 0) id = pkg.name
+      const contribution = LegacyContributionSchema.parse(pkg.agentSkill)
+      if (
+        contribution.hostCapabilities.some((name) => name !== 'velaros:markitdown') ||
+        !isEmpty(contribution.sdkCapabilities)
+      )
+        throw new AppError(
+          'VALIDATION',
+          'Legacy plugin host capability does not match its runtime contract'
+        )
+      const deps = z.record(z.string(), z.string()).parse(pkg.dependencies ?? {})
+      for (const [name, version] of Object.entries(deps)) {
+        const normalized = version.startsWith('file:')
+          ? `file:./${path}/${version.slice(5)}`
+          : version
+        if (dependencies[name] && dependencies[name] !== normalized)
+          throw new AppError('CONFLICT', 'Feature contains conflicting dependency versions')
+        dependencies[name] = normalized
+      }
+      if (contribution.packages.includes(pkg.name)) dependencies[pkg.name] = `file:./${path}`
+      packages.push(...contribution.packages)
+      capabilities.push(
+        ...contribution.capabilities.map((item) => ({
+          ...item,
+          entry: `${path}/${item.entry}`,
+          contract: `${path}/${item.contract}`,
+        }))
+      )
+      for (const name of contribution.hostCapabilities) hostCapabilities.add(name)
+      for (const name of contribution.sdkCapabilities) sdkCapabilities.add(name)
+      if (contribution.instructions) {
+        this.checkPath(contribution.instructions)
+        instructions.push(`${path}/${contribution.instructions}`)
+      }
+    }
+    const entry = instructions.length === 1 ? instructions[0] : 'FEATURE-SKILLS.md'
+    if (instructions.length !== 1)
+      await writeFile(
+        join(directory, entry!),
+        instructions.map((path) => `- [操作说明](${path})`).join('\n') || plugin.description
+      )
+    await writeFile(
+      join(directory, 'package.json'),
+      JSON.stringify({
+        name: id,
+        version: plugin.version,
+        description: plugin.description,
+        dependencies,
+        agentSkill: {
+          instructions: entry,
+          packages: [...new Set(packages)],
+          capabilities,
+          hostCapabilities: [...hostCapabilities],
+          sdkCapabilities: [...sdkCapabilities],
+        },
+      })
+    )
+    return FeatureDefinitionSchema.parse({
+      schemaVersion: 1,
+      id,
+      name: plugin.name,
+      description: plugin.description,
+      version: plugin.version,
+      instructions: entry,
+      source: 'legacy',
+      distributionId: plugin.id,
+      permissions: plugin.permissions,
+    })
+  }
+
+  private checkPath(path: LooseOptional<string>): void {
+    if (
+      path &&
+      (isAbsolute(path) ||
+        path.includes('\\') ||
+        path.split('/').some((part) => part === '..' || part === '.') ||
+        path.includes(':'))
+    )
+      throw new AppError('PERMISSION', 'Feature instruction path must stay inside the package')
+  }
+
+  private async writePackage(
+    directory: string,
+    definition: FeatureDefinition,
+    pkg: Nullable<z.infer<typeof PackageSchema>>
+  ): Promise<void> {
+    const fallback = !definition.instructions && (!pkg?.agentSkill || !!definition.prompt)
+    if (fallback) {
+      await writeFile(join(directory, 'FEATURE.md'), definition.prompt || definition.description)
+    }
+    const manifest = {
+      ...pkg,
+      name: definition.id,
+      version: definition.version,
+      description: definition.description,
+      agentSkill: {
+        ...pkg?.agentSkill,
+        instructions:
+          definition.instructions ??
+          pkg?.agentSkill?.instructions ??
+          (fallback ? 'FEATURE.md' : undefined),
+      },
+    }
+    await writeFile(join(directory, 'package.json'), JSON.stringify(manifest))
+  }
+}

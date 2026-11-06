@@ -16,8 +16,7 @@ export const SettingsTabRouteIds = [
   'permissions',
   'model',
   'memory',
-  'skills',
-  'plugins',
+  'features',
 ] as const
 
 export type SettingsTabRouteId = (typeof SettingsTabRouteIds)[number]

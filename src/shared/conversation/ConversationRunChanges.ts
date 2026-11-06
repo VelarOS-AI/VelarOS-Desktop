@@ -33,6 +33,8 @@ export interface ConversationRunFileChange {
   patch: string
   /** 有行改动却没带补丁（超出上限）：卡片只给计数。 */
   patchOmitted: boolean
+  /** 行统计缺失时显示未知，独立于补丁是否省略；旧记录由展示端判断。 */
+  statsOmitted?: boolean
 }
 
 /** 资源产物留在文件区；即使 Git 将 SVG、PDF 等识别为文本，也不混进代码审核卡。 */
@@ -132,6 +134,7 @@ function isRunFileChange(value: unknown): value is ConversationRunFileChange {
     isString(value.patch) &&
     value.patch.length <= ConversationRunChangesLimits.patchCharsPerFile &&
     isBoolean(value.patchOmitted) &&
+    (isUndefined(value.statsOmitted) || isBoolean(value.statsOmitted)) &&
     (isUndefined(value.patches) ||
       (isArray(value.patches) &&
         value.patches.length <= ConversationRunChangesLimits.patchFiles &&

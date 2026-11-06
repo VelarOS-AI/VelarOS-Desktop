@@ -162,9 +162,8 @@ export function createChatExecutionSendMessage(
       submission.workspaceRootOverride?.trim() || currentSession.rootPath
     const sessionSpace =
       submission.space ??
-      (effectiveWorkspaceRoot
-        ? WorkspaceSpaceKind.Project
-        : (currentSession.space ?? WorkspaceSpaceKind.Project))
+      currentSession.space ??
+      (effectiveWorkspaceRoot ? WorkspaceSpaceKind.Project : WorkspaceSpaceKind.System)
     const isSystemSpace = isUnboundSpace(sessionSpace)
     const hasAttachments =
       !isEmpty(submission.attachments) ||
@@ -340,7 +339,7 @@ export function createChatExecutionSendMessage(
         space: sessionSpace,
         model: currentSession.selectedModel || undefined,
         reasoningLevel: submission.thinkingDepth,
-        skills: submission.skills ?? [],
+        features: submission.features ?? [],
       })
       updateChatSession(sessionId, (session) =>
         session.runtime.pendingSubmissionId === userMessage.id

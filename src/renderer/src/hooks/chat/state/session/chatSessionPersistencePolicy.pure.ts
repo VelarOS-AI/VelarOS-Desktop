@@ -110,6 +110,8 @@ export function buildImmediateChatSessionPersistenceFingerprint(
   return JSON.stringify({
     active: buildTimelineStructureFingerprint(session.messages, session.messagePaging),
     runtimeInteraction: buildRuntimeInteractionFingerprint(session),
+    // 已结束会话仍会补回正文或改动卡。随实际投影游标一起保存，流式预览沿用收尾写盘。
+    settledSequence: session.isStreaming ? undefined : session.streamRecoveryCheckpoint?.sequence,
     workspaceContext: buildProjectContextFingerprint(session),
     projectRef: session.rootPath,
     workspaceSourceRoot: session.workspaceSourceRoot,

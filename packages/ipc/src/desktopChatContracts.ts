@@ -4,10 +4,10 @@ import type {
   WorkspaceEntry,
 } from '@velaros-ai/velaros/contracts'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
-import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import type { DesktopCapabilityScope } from './desktopCapabilityContracts'
 import type { VelarHookSendTaskConfig } from './desktopHookContracts'
+import type { FeatureSelection } from './features'
 import type {
   AppLocale,
   ChatSuggestionItem,
@@ -22,8 +22,8 @@ import type {
  * 的会话里，不随请求重发。
  */
 export interface ChatSendRequest {
-  /** 聊天框为本次发送选择的 Skill，省略表示空环境。 */
-  skills?: readonly SkillSelection[]
+  /** 聊天框为本次发送选择的 Feature，保存代次与授权快照。 */
+  features?: readonly FeatureSelection[]
   sessionId: string
   message: SerializedMessage
   locale?: AppLocale

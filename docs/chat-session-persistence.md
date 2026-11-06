@@ -40,6 +40,8 @@ storage/chat/
 
 ## 消息载荷
 
+输入草稿与排队项保存 `features: [{id, generation, grants}]`，版本和授权属于提交时快照。恢复旧 `skills: [{name, generation, grants}]` 时只迁移字段名称，后续保存删除旧字段；新格式的显式空选择优先于旧字段。目录刷新或升级不会替换已有队列的代次。
+
 - `ChatPayloadStore` 独占 `archive/payloads/`，文件名是 `sha256(键).json`：`messages/user/` 与 `messages/assistant/` 存消息的 `serialized`（键 messageId），`tools/` 存工具结果（键 toolCallId 或 `ctx-payload:` 内容寻址引用）。旧版本写下的 `artifacts/widgets/`（旧 `ui:show_widget` 的制品版本）不再读写，整包载荷清空时随 `payloads/` 一起删掉。
 - 卸载哪些字段由 renderer 的 `chatSessionWorkspacePayloads.ts` 决定：assistant 消息的 `serialized` 一律卸载；user 消息有附件、有图片、或 `serialized` 与明文不同时才卸载。消息上以 `serializedStoredExternally` / `resultStoredExternally` 标记。
 - 保存以本次快照的键集为准回收不再引用的 blob，全空就删掉整个 `payloads/`。所以：renderer 只为载荷已水合的会话写载荷（`buildPersistableSessionWorkspacePayloads` 跳过 `sessionNeedsWorkspacePayloadHydration` 的会话）；`HistoryService.savePayloads` 带 `preserveRuntimePayloads`，把盘上仍被引用的内容寻址工具结果合并回来（`mergeContentAddressedToolResults`）；现在没有读改写载荷的路径（主进程自己不往里写工具结果）；以后要加，必须在同一个串行槽位里读最新盘面再写——在队列外读快照再写回，会把并发落盘的 blob 当孤儿删掉。
@@ -51,7 +53,7 @@ storage/chat/
 `src/renderer/src/hooks/chat/runtime/hooks/useChatPersistence.ts` 订阅 zustand store（不写在 React effect 里），四个时机各自判定、不能合并：
 
 1. 结构变化即时写：`planImmediateChatSessionPersistence` 的指纹，覆盖时间线条数与末条消息、分页、运行与等待交互状态、标题 / 置顶 / 空间 / 根目录等工作区字段、会话选择的供应商与模型、下一步建议缓存与请求快照。这些变更无法重建，等到流结束才写，重载或重启就丢了。显式选择的供应商与模型按成员会话保存，即使等于当前全局默认值也保留具体选择；仅未选择的会话沿用默认值。
-2. 流式下降沿（`isStreaming` 由真变假）：写会话，并刷新载荷。
+2. 流式下降沿（`isStreaming` 由真变假）：写会话，并刷新载荷。已停止流式展示的会话若补回正文或改动卡，投影游标前进也会触发保存，把补回内容和新游标一起落盘。
 3. folder 注册表指纹（`activeFolderId` 与 folders 元数据）变化：整表重写。
 4. 卸载时异步写全部；`beforeunload` 必须同步写（`saveSessionToDiskSync` / `saveFolderRegistryToDiskSync` / `persistChatSessionWorkspacePayloadsSync`），渲染进程马上销毁，异步 IPC 送不到。
 

@@ -16,11 +16,11 @@ import { WorkspaceIpcRequestArgSchemas } from '../../domain/rules/WorkspacesRule
 
 import { AccountIpcRequestArgSchemas } from './AccountRequestSchemas'
 import { ChatIpcRequestArgSchemas } from './ChatRequestSchemas'
+import { FeatureIpcRequestArgSchemas } from './FeatureRequestSchemas'
 import { HistoryIpcRequestArgSchemas } from './HistoryRequestSchemas'
-import { PluginIpcRequestArgSchemas } from './PluginRequestSchemas'
+import { PermissionIpcRequestArgSchemas } from './PermissionRequestSchemas'
 import { EmptyArgsSchema, OptionalStringSchema, single, withSession } from './schemaPrimitives'
 import { HighRiskRendererIpcChannels } from './senderPolicy'
-import { SkillIpcRequestArgSchemas } from './SkillRequestSchemas'
 import type { IpcRequestArgsSchema } from './types'
 
 const IpcRequestArgSchemas = {
@@ -45,8 +45,8 @@ const IpcRequestArgSchemas = {
   ...ProjectFilesIpcRequestArgSchemas,
   ...BackgroundTasksIpcRequestArgSchemas,
   ...MemoryIpcRequestArgSchemas,
-  ...SkillIpcRequestArgSchemas,
-  ...PluginIpcRequestArgSchemas,
+  ...FeatureIpcRequestArgSchemas,
+  ...PermissionIpcRequestArgSchemas,
   ...AttachmentsIpcRequestArgSchemas,
 } satisfies Partial<Record<IpcRequestChannel, IpcRequestArgsSchema>>
 

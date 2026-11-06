@@ -1282,6 +1282,7 @@ export function selectOrCreateFolderMemberSession(
       ? state.sessions.find(
           (session) =>
             session.id === activeMemberSessionId &&
+            session.space === options.space &&
             session.folderId === folderId &&
             isRootBoundSpace(session.space) &&
             !session.rootPath?.trim()
@@ -1329,6 +1330,7 @@ export function selectOrCreateFolderMemberSession(
       const unboundProjectSession = state.sessions.find(
         (session) =>
           session.folderId === folderId &&
+          session.space === options.space &&
           isRootBoundSpace(session.space) &&
           !session.rootPath?.trim()
       )

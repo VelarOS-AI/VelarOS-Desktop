@@ -15,7 +15,7 @@ import {
   DesktopPermissionService,
   type DesktopPermissionServiceApi,
 } from '../../application/services/DesktopPermissionService'
-import type { PluginService } from '../../application/services/PluginService'
+import type { FeatureService } from '../../application/services/FeatureService'
 import {
   SessionPermissionService,
   type SessionPermissionServiceApi,
@@ -61,7 +61,7 @@ export function assembleProductAnalyticsConsent(
 /** 系统权限服务只借用 Electron 原生设施和当前通知配置。 */
 export function assemblePermissions(
   config: ConfigServiceApi,
-  plugins: Pick<PluginService, 'permissions'>
+  features: Pick<FeatureService, 'permissions'>
 ): DesktopPermissionServiceApi {
   return new DesktopPermissionService({
     platform: process.platform,
@@ -69,7 +69,7 @@ export function assemblePermissions(
       list: () => [
         { id: 'screen-recording', plugin: 'Computer Use' },
         { id: 'accessibility', plugin: 'Computer Use' },
-        ...plugins.permissions(),
+        ...features.permissions(),
       ],
       status: (id) => {
         if (process.platform !== 'darwin') return 'unknown'

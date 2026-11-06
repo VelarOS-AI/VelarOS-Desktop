@@ -1,7 +1,7 @@
 {
   "name": "@velaros-ai/skill-computeruse",
-  "version": "1.0.0",
-  "description": "屏幕截图、鼠标操作与键盘输入。",
+  "version": "1.1.0",
+  "description": "桌面与窗口截图、滚动拖拽、键鼠状态、控件语义操作与有界录像。",
   "agentSkill": {
     "instructions": "SKILL.md",
     "hostCapabilities": [

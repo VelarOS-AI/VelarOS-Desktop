@@ -64,6 +64,7 @@ import type {
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
+import type { FeatureService } from '../services/FeatureService'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 import { ConversationSessionStore } from '../state/ConversationSessionStore'
 import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetrics'
@@ -122,6 +123,7 @@ interface ConversationRuntimeOptions {
   computer?: ComputerSpacePort
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
   skills?: SkillRegistryApi
+  features?: FeatureService
   feedback?: AgentFeedbackApi
   /** 产品随包提供的标准 Node 可执行文件；Node 测试宿主可使用自身入口。 */
   nodeExecutable?: string
@@ -235,7 +237,8 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       options.nodePackagesDirectory,
       options.skills,
       options.computer,
-      options.locateMarkItDown
+      options.locateMarkItDown,
+      options.features
     )
     this.storage = new ConversationSessionStore(options.dataDir)
   }
@@ -745,9 +748,15 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       signal.throwIfAborted()
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
-        skills: request.skills,
+        skills: request.features?.map((item) => ({
+          name: item.id,
+          generation: item.generation,
+          grants: item.grants,
+        })),
+        features: request.features,
         feedback: this.options.feedback,
         sessionId: request.sessionId,
+        space: request.space,
         workspace,
         shellRoot,
         environment: this.options.environment,

@@ -21,6 +21,7 @@ import { createConversationRuntime } from '../../application/runtime/Conversatio
 import { createWorkerRunChanges } from '../../application/runtime/RunChangesWorker'
 import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
+import type { FeatureService } from '../../application/services/FeatureService'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
 import type { WorkspaceRootServiceApi } from '../../application/services/WorkspaceRootService'
@@ -54,6 +55,7 @@ export function assembleConversation(deps: {
   computer?: ComputerSpacePort
   locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
   skills: SkillRegistryApi
+  features: FeatureService
   feedback: AgentFeedbackApi
   browser: Pick<BrowserServiceApi, 'conversation' | 'getSite'>
   /** 网上查资料的无头页面。 */
@@ -71,6 +73,7 @@ export function assembleConversation(deps: {
     deleteMemorySession: (sessionId) => deps.memory.capture.deleteSession(sessionId),
     analytics: productAnalyticsMetrics,
     skills: deps.skills,
+    features: deps.features,
     computer: deps.computer,
     locateMarkItDown: deps.locateMarkItDown,
     feedback: deps.feedback,

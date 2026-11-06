@@ -12,9 +12,19 @@ export const WorkspaceSpaceKind = {
   System: 'system',
 } as const
 
-export type WorkspaceSpaceKind = (typeof WorkspaceSpaceKind)[keyof typeof WorkspaceSpaceKind]
+/** 内置身份保持具名常量；Feature 可以注册自己的不透明工作区身份。 */
+export type WorkspaceSpaceKind = string
 
-export const WorkspaceSpaceKindValues = Object.values(WorkspaceSpaceKind)
+const WorkspaceSpaceKindValues: string[] = Object.values(WorkspaceSpaceKind)
+
+/** 与工作区描述表同步身份；Feature 只通过描述表的注册入口调用。 */
+export function registerWorkspaceSpaceKind(id: WorkspaceSpaceKind): () => void {
+  WorkspaceSpaceKindValues.push(id)
+  return () => {
+    const index = WorkspaceSpaceKindValues.indexOf(id)
+    if (index >= 0) WorkspaceSpaceKindValues.splice(index, 1)
+  }
+}
 
 export function isWorkspaceSpaceKind(value: unknown): value is WorkspaceSpaceKind {
   return isString(value) && (WorkspaceSpaceKindValues as readonly string[]).includes(value)

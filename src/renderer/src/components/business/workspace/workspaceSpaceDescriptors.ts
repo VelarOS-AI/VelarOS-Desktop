@@ -1,7 +1,6 @@
 import { isString, toNullable } from '@velaros-ai/velaros/core'
 
 import {
-  buildProjectSpaceRecord,
   type SpaceBinding,
   type SpaceDescriptor,
   spaceRegistry,
@@ -60,16 +59,13 @@ function projectViewDescriptor(descriptor: SpaceDescriptor): WorkspaceSpaceDescr
   }
 }
 
-const WORKSPACE_SPACE_DESCRIPTORS: Readonly<Record<WorkspaceSpaceKind, WorkspaceSpaceDescriptor>> =
-  buildProjectSpaceRecord(projectViewDescriptor)
-
 export function getWorkspaceSpaceDescriptor(kind: WorkspaceSpaceKind): WorkspaceSpaceDescriptor {
-  return WORKSPACE_SPACE_DESCRIPTORS[kind]
+  return projectViewDescriptor(spaceRegistry.get(kind))
 }
 
 /** 空间绑定语义（root|site|none）——身份判定统一从这里查表。 */
 export function getWorkspaceSpaceBinding(kind: WorkspaceSpaceKind): SpaceBinding {
-  return WORKSPACE_SPACE_DESCRIPTORS[kind].binding
+  return spaceRegistry.get(kind).binding
 }
 
 /** 该空间是否绑定站点（浏览器工作区语义）。取代散写的浏览器枚举判等。 */

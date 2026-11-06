@@ -1,0 +1,19 @@
+{
+  "name": "visualization",
+  "version": "1.0.0",
+  "description": "在最终汇总时使用图表、流程图或交互式小部件清晰展示结果。",
+  "type": "module",
+  "agentSkill": {
+    "instructions": "SKILL.md",
+    "capabilities": [
+      {
+        "module": "feature:visualization",
+        "entry": "provider.mjs",
+        "contract": "provider.d.ts"
+      }
+    ],
+    "sdkCapabilities": [
+      "velaros:widget"
+    ]
+  }
+}

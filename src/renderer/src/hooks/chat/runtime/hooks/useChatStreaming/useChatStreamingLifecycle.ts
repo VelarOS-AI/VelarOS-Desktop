@@ -17,13 +17,12 @@ import {
 import { beginChatStop, settleChatStop } from '../../../state/stream/chatStopSettlement.pure'
 
 import type { ChatStreamingSessionRegistry } from './types'
-import type { ChatStreamingFinalizeApi } from './useChatStreamingFinalize'
 import type { ChatStreamPacerApi } from './useChatStreamPacer'
 
 interface UseChatStreamingLifecycleOptions {
   registry: ChatStreamingSessionRegistry
-  finalize: ChatStreamingFinalizeApi
   pacer: ChatStreamPacerApi
+  flushSessionCache: (sessionId: string) => void
 }
 
 interface ChatStreamingLifecycleApi {
@@ -50,8 +49,8 @@ interface ChatStreamingLifecycleApi {
  */
 export function useChatStreamingLifecycle({
   registry,
-  finalize,
   pacer,
+  flushSessionCache,
 }: UseChatStreamingLifecycleOptions): ChatStreamingLifecycleApi {
   const { getActiveSessionId, clearPendingStreamState, markSessionStreaming, isSessionStreaming } =
     registry
@@ -59,11 +58,15 @@ export function useChatStreamingLifecycle({
   const interruptActiveStream = useMemoizedFn(
     async (summary: string, options?: { sessionId?: LooseOptional<string> }): Promise<void> => {
       const streamScopeId = options?.sessionId?.trim() || getActiveSessionId()
+      // 积压里可能已有终态，排空以后再判断当前运行是否还需要中止。
+      if (chatStreamingStore.streamConsumers.has(streamScopeId)) {
+        pacer.flushImmediate(streamScopeId)
+        flushSessionCache(streamScopeId)
+      }
       const session = getChatState().sessions.find((entry) => entry.id === streamScopeId)
       if (!session || session.runtime.status === 'stopping') return
       if (!isSessionStreaming(streamScopeId) && !isChatSessionBusy(session)) return
       const startedAt = session.runtime.lastRunStartedAt
-      pacer.flushImmediate(streamScopeId)
       updateChatSession(streamScopeId, beginChatStop)
       setQueuedChatSubmissionsBySession((queue) => ({
         ...queue,
@@ -77,6 +80,7 @@ export function useChatStreamingLifecycle({
         const current = getChatState().sessions.find((entry) => entry.id === streamScopeId)
         if (!current || current.runtime.lastRunStartedAt !== startedAt) return
         pacer.flushImmediate(streamScopeId)
+        flushSessionCache(streamScopeId)
         updateChatSession(streamScopeId, (latest) => settleChatStop(latest, receipt, summary))
         if (receipt.aborted) getChatStreamConsumer(streamScopeId).markUserAborted()
         markSessionStreaming(streamScopeId, false)
@@ -114,7 +118,7 @@ export function useChatStreamingLifecycle({
   const prepareSessionStreamStart = useMemoizedFn((streamScopeId: string): void => {
     // 上一轮可能已经结束执行、屏显仍在追赶；先提交旧事件和 done/end 再开启新轮。
     pacer.flushImmediate(streamScopeId)
-    finalize.finalizePendingStop(streamScopeId)
+    flushSessionCache(streamScopeId)
     pacer.clearSession(streamScopeId)
     clearPendingStreamState(streamScopeId)
     getChatStreamConsumer(streamScopeId).prepareForStreamStart()
@@ -122,8 +126,10 @@ export function useChatStreamingLifecycle({
 
   /** 退出前把起搏器里还没应用的事件落进会话（唯一调用点：`beforeunload` 的同步落盘之前）。 */
   const flushAllPendingEvents = useMemoizedFn((): void => {
-    for (const streamScopeId of chatStreamingStore.streamConsumers.keys())
+    for (const streamScopeId of chatStreamingStore.streamConsumers.keys()) {
       pacer.flushImmediate(streamScopeId)
+      flushSessionCache(streamScopeId)
+    }
   })
 
   return {

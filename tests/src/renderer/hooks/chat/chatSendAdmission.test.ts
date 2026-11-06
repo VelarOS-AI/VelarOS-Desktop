@@ -13,6 +13,7 @@ import { getChatStreamConsumer } from '../../../../../src/renderer/src/hooks/cha
 import type { ChatComposerSubmission } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
 import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import { beginChatStop } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStopSettlement.pure'
+import { spaceRegistry } from '../../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'
 
 function gate() {
   let resolve!: () => void
@@ -71,6 +72,28 @@ function fixture(
   )
   return { session, calls, send }
 }
+
+void test('a root-bound Feature workspace keeps its registered identity on send', async () => {
+  const id = 'feature:project-review'
+  const release = spaceRegistry.register({
+    ...spaceRegistry.get('project'),
+    id,
+    defaultForBinding: false,
+  })
+  try {
+    let sentSpace: Nullable<string> = null
+    const f = fixture({
+      sendRequest: async (payload) => {
+        sentSpace = payload.space ?? null
+      },
+    })
+    updateChatSession(f.session.id, (session) => ({ ...session, space: id, rootPath: '/project' }))
+    assert.equal(await f.send(submission(), { sessionId: f.session.id }), true)
+    assert.equal(sentSpace, id)
+  } finally {
+    release()
+  }
+})
 
 void test('send returns true only when the real accepted IPC promise resolves', async () => {
   const accepted = gate()

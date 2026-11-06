@@ -40,10 +40,10 @@ export function normalizeDesktopBrowserScreenshotRequest(
   }
 }
 
-/** 用户选择工作区目录，取消或空结果统一返回 null。 */
+/** 用户选择本机目录，取消或空结果统一返回 null。 */
 export async function pickDirectory(): Promise<Nullable<string>> {
   const result = await dialog.showOpenDialog({
-    title: '选择工作区目录',
+    title: '选择文件夹',
     properties: ['openDirectory', 'createDirectory'],
   })
   const selectedPath = result.canceled ? null : toNullable(result.filePaths[0])

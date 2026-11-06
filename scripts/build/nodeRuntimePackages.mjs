@@ -166,32 +166,11 @@ export async function assertNodeRuntimePackages(directory, executable) {
     import assert from 'node:assert/strict';
     import {execa} from 'execa';import {rgPath} from '@vscode/ripgrep';
     import {globby} from 'globby';import {diffLines} from 'diff';
-    import {parse} from 'yaml';import {createNode} from 'yaml/util';
-    // Probe the declared snapshot; local Platform integration can expose additional defaults before publication.
-    if (${JSON.stringify(NodeDefaultPackages)}.includes('fs-extra')) {
-    const [{default:fs},{Project},{default:ts},{load},{parse:csvParse},{stringify:csvStringify},{groupBy},{addDays,formatISO},{default:pLimit},{default:JSZip},{z}]=await Promise.all(
-      ['fs-extra','ts-morph','typescript','cheerio','csv-parse/sync','csv-stringify/sync','lodash-es','date-fns','p-limit','jszip','zod'].map(name=>import(name)));
-    assert.equal((await fs.readJson('package.json')).type,'module');
-    const project=new Project({useInMemoryFileSystem:true});
-    const source=project.createSourceFile('source.ts','export const answer=1;');
-    source.getVariableDeclarationOrThrow('answer').setInitializer('42');
-    const formatted=source.getFullText();
-    assert.match(formatted,/answer = 42/);
-    assert.match(ts.transpileModule(formatted,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,/42/);
-    assert.equal(load('<h1>中文</h1>')('h1').text(),'中文');
-    const rows=[{name:'a,b',value:'quoted " text'},{name:'多行',value:'line\\nbreak'}];
-    assert.deepEqual(csvParse(csvStringify(rows,{header:true}),{columns:true}),rows);
-    assert.equal(groupBy(rows,'name')['a,b'].length,1);
-    assert.equal(formatISO(addDays(new Date(2026,0,1),2),{representation:'date'}),'2026-01-03');
-    const limit=pLimit(1);let active=0,peak=0;
-    await Promise.all([1,2,3].map(value=>limit(async()=>{active++;peak=Math.max(peak,active);await Promise.resolve(value);active--;})));
-    assert.equal(peak,1);
-    const zip=new JSZip();zip.file('data.txt','archive 中文');
-    const restored=await JSZip.loadAsync(await zip.generateAsync({type:'nodebuffer'}));
-    assert.equal(await restored.file('data.txt').async('string'),'archive 中文');
-    assert.equal(z.object({count:z.number().int()}).parse({count:42}).count,42);
+    import {readFile} from 'node:fs/promises';
+    assert.equal(JSON.parse(await readFile('package.json','utf8')).type,'module');
+    for (const name of ['yaml','fs-extra','cheerio','csv-parse','csv-stringify','lodash-es','date-fns','p-limit','jszip','zod','typescript','ts-morph']) {
+      await assert.rejects(import(name),{code:'ERR_MODULE_NOT_FOUND'});
     }
-    assert.equal(parse('answer: 42').answer,42);assert.equal(typeof createNode,'function');
     assert((await globby('package.json')).includes('package.json'));
     await assert.rejects(globby('{'.repeat(4000)+'a,b'+'}'.repeat(4000)),/maximum depth/);
     assert(diffLines('a','b').some(part=>part.added));
@@ -216,7 +195,7 @@ export async function assertNodeRuntimePackages(directory, executable) {
       '-e',
       `
     import assert from 'node:assert/strict';
-    import {Project} from 'ts-morph';import {format} from 'prettier';
+    import {Project} from 'ts-morph';import ts from 'typescript';import {format} from 'prettier';
     import * as typescript from 'prettier/plugins/typescript';
     import * as estree from 'prettier/plugins/estree';
     const project=new Project({useInMemoryFileSystem:true});
@@ -225,6 +204,7 @@ export async function assertNodeRuntimePackages(directory, executable) {
     source.getFunctionOrThrow('double').rename('twice');
     assert.match(consumer.getFullText(),/answer=twice\\(21\\)/);
     assert.equal(project.getPreEmitDiagnostics().length,0);
+    assert.match(ts.transpileModule('const answer:number=42;',{}).outputText,/42/);
     assert.equal(await format('const total:number=42;', {parser:'typescript',plugins:[typescript,estree],semi:false}),'const total: number = 42\\n');
     assert.match(await format('export const View=()=> <p>hello</p>',{filepath:'View.tsx'}),/<p>hello<\\/p>/);
 

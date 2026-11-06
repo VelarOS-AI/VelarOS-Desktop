@@ -22,6 +22,7 @@ import type { MemoryScopeApi, MemoryScopePort } from '@velaros-ai/velaros/memory
 import type { ModelDriver } from '@velaros-ai/velaros/model'
 import type { ActEventProjectorApi, ActPresentation } from '@velaros-ai/velaros/renderer'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
+import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
 
 import type { MemoryCaptureSource } from '../rules/MemoryCaptureRules'
@@ -74,9 +75,13 @@ export interface ConversationBrowser {
 }
 /** 执行会话的模型、权限及取消边界。 */
 export interface ConversationWorkspaceOptions extends ConversationControlOptions {
+  /** 注册的工作区身份；省略时由已有绑定推导内置默认工作区。 */
+  space?: ChatSendRequest['space']
   /** 没有项目根时 shell 的执行根：系统会话的系统工作区。 */
   shellRoot?: string
-  skills?: ChatSendRequest['skills']
+  /** 内部依赖环境快照；产品选择使用 features。 */
+  skills?: readonly SkillSelection[]
+  features?: ChatSendRequest['features']
   instructions?: string
   agentInstructions?: string
   /** 原始用户选择交给 Platform 解释，不从供应商驱动推断执行策略。 */

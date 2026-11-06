@@ -81,7 +81,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
       void refreshCapabilities()
     }
     void refreshCapabilities()
-    const unsubscribe = rendererIpc.settings.onPluginsChanged(() => void refreshCapabilities())
+    const unsubscribe = rendererIpc.settings.onFeaturesChanged(() => void refreshCapabilities())
     window.addEventListener('focus', onFocus)
     return () => {
       unsubscribe()

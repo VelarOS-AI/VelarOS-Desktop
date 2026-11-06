@@ -74,26 +74,46 @@ test('subscription skips unrelated updates but retains hydration, folders, struc
     assert.equal(folderSerializations, 1)
     assert.equal(writes.length, 0)
     chatStore.setState({ diskSessionHydrated: true })
-    assert.deepEqual(writes, ['folder'])
+    // 对当前快照断言，后续订阅回调继续写入同一份记录。
+    assert.deepEqual([...writes], ['folder'])
     writes.length = 0
     folderSerializations = 0
     chatStore.setState({
       chat: { ...chatStore.getState().chat, sessions: [{ ...session, title: 'renamed' }] },
     })
-    assert.deepEqual(writes, ['session:sub'])
+    assert.deepEqual([...writes], ['session:sub'])
     assert.equal(folderSerializations, 0)
     const running = { ...session, isStreaming: true }
     chatStore.setState({ chat: { ...chatStore.getState().chat, sessions: [running] } })
     writes.length = 0
+    const checkpoint = { version: 1 as const, sequence: 1, appliedSequences: [], partialText: [] }
     chatStore.setState({
-      chat: { ...chatStore.getState().chat, sessions: [{ ...running, isStreaming: false }] },
+      chat: {
+        ...chatStore.getState().chat,
+        sessions: [{ ...running, streamRecoveryCheckpoint: checkpoint }],
+      },
+    })
+    assert.equal(writes.length, 0)
+    chatStore.setState({
+      chat: {
+        ...chatStore.getState().chat,
+        sessions: [{ ...session, streamRecoveryCheckpoint: checkpoint }],
+      },
     })
     assert(writes.includes('session:sub'))
     assert(writes.includes('payload'))
+    writes.length = 0
+    chatStore.setState({
+      chat: {
+        ...chatStore.getState().chat,
+        sessions: [{ ...session, streamRecoveryCheckpoint: { ...checkpoint, sequence: 2 } }],
+      },
+    })
+    assert.deepEqual([...writes], ['session:sub'])
     chatStore.setState({ chat: { ...chatStore.getState().chat, sessions: [] } })
     writes.length = 0
     chatStore.setState({ chat: { ...chatStore.getState().chat, sessions: [session] } })
-    assert.deepEqual(writes, ['session:sub'])
+    assert.deepEqual([...writes], ['session:sub'])
   } finally {
     subscription.dispose()
     chatStore.setState(previous, true)
@@ -125,7 +145,7 @@ test('pre-hydration falling edges, disposal and beforeunload never write session
     persistAllChatSessionsSync((error) => {
       throw error
     })
-    assert.deepEqual(writes, ['sync:unhydrated', 'folder-sync', 'payload-sync'])
+    assert.deepEqual([...writes], ['sync:unhydrated', 'folder-sync', 'payload-sync'])
   } finally {
     subscription.dispose()
     chatStore.setState(previous, true)

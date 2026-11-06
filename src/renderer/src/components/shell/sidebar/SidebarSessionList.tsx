@@ -37,7 +37,6 @@ import { isEmpty, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
-import { WorkspaceSpaces } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
@@ -45,6 +44,7 @@ import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/ind
 import { useSidebarSessionBackgroundTasks } from '@/hooks/shell/useSidebarSessionBackgroundTasks'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { useWorkspaceSpaces } from '@/hooks/workspace/useWorkspaceSpaces'
 
 import { resolveSidebarFolderAddMenuPosition } from './sidebarFolderAddMenuPosition.pure'
 import {
@@ -99,6 +99,7 @@ function hasTransferType(event: DragEvent<HTMLElement>, type: string): boolean {
 }
 
 export function SidebarSessionList({ control }: SidebarSessionListProps): ReactElement {
+  const spaces = useWorkspaceSpaces()
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const timers = useTimerScope('SidebarSessionList')
   const {
@@ -937,7 +938,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
               onMouseLeave={scheduleAddMenuClose}
             >
               {/* 取值域 = 注册表的空间全集，不在这里另写一份空间清单。 */}
-              {WorkspaceSpaces.map((space) => {
+              {spaces.map(({ id: space }) => {
                 const descriptor = getWorkspaceSpaceDescriptor(space)
                 return (
                   <button

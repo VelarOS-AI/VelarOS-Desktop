@@ -1,5 +1,7 @@
 # 开发
 
+能力格式、Codex/Markdown 导入、宿主 SDK 与迁移规则见 [Feature 能力系统](features.md)。
+
 ## 准备
 
 开发工具链使用 Node 24.22.0 LTS 和 Bun 1.4.3；安装包携带同版本 Node，包管理版本由根清单的 `packageManager` 固定。
@@ -67,7 +69,7 @@ node --test tests/scripts/path/to/example.test.mjs
 
 同进程按整目录跑会跨文件串 mock；`bun run test` 保留逐文件独立进程，最多四路执行。读源文件做正则断言的测试不进类型分区，改签名或删分支后要把相关测试逐个跑一遍。
 
-Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.md` 与 `examples/skills/`。桌面接缝验证包括：`SkillEnvironment.test.ts` 的真实 Node/npm 安装与回滚、`SkillEnvironmentOwner.test.ts` 的后台任务租约、`IpcLifecycle.test.ts` 的来源及参数检查与取消、`runtime.test.mjs` 的主聊天发现、导入、能力执行及按会话选择与授权隔离，以及 `script-packaged.test.mjs` 的真实 ASAR 安装、环境重开和撤权。界面可在隔离数据根下打开 `#/settings?tab=skills` 验证，安装库变更应直接刷新当前页面；在聊天框「+」选择 Skill，发送和排队携带固定版本与授权快照。
+Feature 的产品合同在 Platform 的 features 单元，底层环境继续复用 `docs/architecture/skill-runtime.md` 与 `examples/skills/`。Desktop 接缝包括：`FeatureImport.test.ts` 的保真与路径边界、`FeatureService.test.ts` 的迁移/启停/撤权/取消、`SkillEnvironmentOwner.test.ts` 的后台租约、`IpcLifecycle.test.ts` 的来源与参数检查，以及 `runtime.test.mjs` 的真实 Node 可视化 SDK 交付。界面在隔离数据根下打开 `#/settings?tab=features`，变更应刷新设置页和聊天候选；聊天选择与队列保存确切代次及授权快照。
 
 ## 门禁
 
@@ -96,7 +98,7 @@ Skill 的平台合同和示例在 Platform 的 `docs/architecture/skill-runtime.
 
 自动翻译和下一步建议默认关闭，可在「AI 模型 → 辅助模型功能」分别开启或关闭，开关通过各任务的 `enabled` 保存并同步到已打开的会话。开启后使用当前会话选择的聊天模型及其供应商凭据。需要单独覆盖时，在数据根的 `config/settings.json` 中设置 `system.auxiliaryModels.thinkingTranslation` 或 `system.auxiliaryModels.chatSuggestions` 的 `provider` 与 `model`；两个值均填写时采用该覆盖。空值沿用当前聊天。工具调用协议可在同文件的 `system.advancedRuntime.toolProtocol` 配置为 `auto`、`tools` 或 `text`。 项目任务默认使用标准交付；「系统 → 高级运行时 → 项目任务完成策略」可选择独立模型复核，保存为 `system.advancedRuntime.completionPolicy` 的 `standard` 或 `model-review`，在下一次任务运行生效。
 
-个人页的 Agent 反馈入口创建独立系统会话并预选内置问题反馈 Skill。`velaros:feedback` 由 Desktop 宿主提供，收集应用环境与最近主日志、本机脱敏后按当前会话确认策略上传，成功回执带反馈 id。
+个人页的 Agent 反馈入口创建独立系统会话并预选内置问题反馈 Feature。`velaros:feedback` 由 Desktop 宿主提供，收集应用环境与最近主日志、本机脱敏后按当前会话确认策略上传，成功回执带反馈 id。
 
 宿主指令要求带内嵌 JavaScript、正则的大段 HTML 优先走 当前执行协议的 `blobs` 原文绑定，用 `velaros:program` 的 `blobs` 读取。JSON 传输编码完成后，原文直接写文件或传给 `widget.show`，避免再套模板或手工反转义。展示前检查最终内容的脚本语法、浏览器 `input pattern` 的 `v` 标志与正反例；交互验收在浏览器中另行完成。指令改善生成流程，不能替代每份产物的实际验证。
 

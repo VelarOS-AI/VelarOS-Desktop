@@ -14,7 +14,8 @@ import {
   type BusinessCascadingMenuRenderProps,
 } from '@velaros-ai/ui/product/menus/BusinessCascadingMenu'
 
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getWorkspaceSpaceBinding,
   getWorkspaceSpaceDescriptor,
@@ -28,6 +29,7 @@ import { resolveVisibleShellContributions } from '@/features/shell/contributions
 import { ShellDockContributionCell } from '@/features/shell/contributions/ShellContributionSurfaces'
 import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
 import { useWorkspaceSessionControlViewModel } from '@/hooks/workspace/useWorkspaceSessionControlViewModel'
+import { useWorkspaceSpaces } from '@/hooks/workspace/useWorkspaceSpaces'
 
 import {
   type ChatSpaceSwitcherItem,
@@ -77,6 +79,7 @@ export function ChatSpaceSwitcher({
 }: ChatSpaceSwitcherProps): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false)
   const [openDockMenuSpace, setOpenDockMenuSpace] = useState<Nullable<WorkspaceSpaceKind>>(null)
+  useWorkspaceSpaces()
   const { debugFeaturesEnabled } = useRendererPreferences()
 
   const {
@@ -126,6 +129,14 @@ export function ChatSpaceSwitcher({
 
   const switchSpace = (item: ChatSpaceSwitcherItem): void => {
     if (readOnly || item.disabled) return
+    if (item.targetContextId && onSelectWorkspaceContext) {
+      onSelectWorkspaceContext(item.targetContextId)
+      return
+    }
+    if (!spaceRegistry.get(item.space).defaultForBinding) {
+      onAddWorkspace?.(item.space)
+      return
+    }
 
     // 空间可组装（宪章 §2）：切换行为按空间绑定语义分派（none/root/site），不再按枚举硬分派。
     switch (getWorkspaceSpaceBinding(item.space)) {
@@ -161,6 +172,10 @@ export function ChatSpaceSwitcher({
         void setSystemWorkspaceActive()
         return
       case 'project-root':
+        if (action.targetContextId && onSelectWorkspaceContext) {
+          onSelectWorkspaceContext(action.targetContextId)
+          return
+        }
         if (!action.targetPath) return
         onCloseBrowserStartPage?.()
         openProjectTarget(action.targetPath)
@@ -179,16 +194,16 @@ export function ChatSpaceSwitcher({
         return
       case 'add-system':
         onCloseBrowserStartPage?.()
-        onAddWorkspace?.(WorkspaceSpaceKind.System)
+        onAddWorkspace?.(action.space)
         return
       case 'add-browser':
-        onAddWorkspace?.(WorkspaceSpaceKind.Browser)
+        onAddWorkspace?.(action.space)
         return
       case 'add-project':
         // 与 add-system/add-browser 一致：走 addWorkspaceToFolder，在「新建的项目成员」上挂载根并切换右侧页面。
         // （旧流程把根挂在切换前的活跃成员上，导致右侧页面不切换。）
         onCloseBrowserStartPage?.()
-        onAddWorkspace?.(WorkspaceSpaceKind.Project)
+        onAddWorkspace?.(action.space)
         return
     }
   }

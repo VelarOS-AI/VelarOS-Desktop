@@ -1,10 +1,12 @@
 import { join } from 'node:path'
 
+import BetterSqlite3 from 'better-sqlite3'
 import { app } from 'electron'
 
 import { createComputerHelperLocator, createComputerRuntime } from '@velaros-ai/velaros/computer'
 import { Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import {
   createModelRequestClient,
   type ModelRuntimeCompositionApi,
@@ -21,9 +23,9 @@ import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { AgentFeedbackService } from '../../application/services/AgentFeedbackService'
 import { AttachmentService } from '../../application/services/AttachmentService'
 import { linkPreviewsToBackgroundPages } from '../../application/services/BrowserBackgroundPreviews'
+import { FeatureService } from '../../application/services/FeatureService'
 import { MemoryService } from '../../application/services/MemoryService'
 import { ModelService } from '../../application/services/ModelService'
-import { PluginService } from '../../application/services/PluginService'
 import { ProjectFileBrowser } from '../../application/services/ProjectFileBrowser'
 import { ProjectGitStatusReader } from '../../application/services/ProjectGitStatusReader'
 import { SessionPeersService } from '../../application/services/SessionPeersService'
@@ -33,6 +35,8 @@ import { findSessionTitle } from '../../domain/rules/InspectionCatalog'
 import { createExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { CloudDeployment } from '../../domain/types/AccountTypes'
 import { loadNodePtyTerminal } from '../../infrastructure/native/NodePtyTerminal'
+import { FeatureImport } from '../../infrastructure/storage/FeatureImport'
+import { FeatureStore } from '../../infrastructure/storage/FeatureStore'
 import { FeedbackLogReader } from '../../infrastructure/storage/FeedbackLogReader'
 import { PluginStore } from '../../infrastructure/storage/PluginStore'
 import { WebEngineBackoffStore } from '../../infrastructure/storage/WebEngineBackoffStore'
@@ -143,14 +147,20 @@ class MainComposition {
       join(storagePathService.getDataRootDir(), 'plugins'),
       join(app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'resources'), 'plugins')
     )
-    const plugins = new PluginService(pluginStore, account.cloudAccountService, {
-      validate: (directory, signal) => skills.validate(directory, signal),
-      list: () => skills.list(),
-    })
-    const skills = assembleSkills(shellHosts, {
-      list: async () => plugins.skillSources(),
-      subscribe: (listener) => plugins.subscribe(listener),
-    })
+    const skills = assembleSkills(shellHosts)
+    const featureDirectory = join(storagePathService.getDataRootDir(), 'features')
+    const features = new FeatureService(
+      skills,
+      new FeatureStore(
+        featureDirectory,
+        createExclusiveSqliteLock(
+          () => new BetterSqlite3(join(featureDirectory, 'lock.sqlite'), { timeout: 0 })
+        )
+      ),
+      new FeatureImport(join(featureDirectory, 'staging')),
+      pluginStore,
+      account.cloudAccountService
+    )
     const computerLocator = createComputerHelperLocator({
       resourceRoots: [
         app.isPackaged ? process.resourcesPath : join(app.getAppPath(), 'build/electron/resources'),
@@ -162,10 +172,11 @@ class MainComposition {
         appVersion: app.getVersion(),
         logs: new FeedbackLogReader(storagePathService.getMainLogPath()),
       }),
-      skills,
+      skills: features.runtime(),
+      features,
       computer,
       locateMarkItDown: () => {
-        const root = plugins.resourceRoot('markitdown')
+        const root = features.resourceRoot('markitdown')
         return root ? createMarkItDownLocator({ resourceRoots: [root] }).resolve() : null
       },
       configService,
@@ -251,10 +262,8 @@ class MainComposition {
 
     // Service 层只拿自己需要的领域对象；IPC 适配器会在 MainServices 中注册。
     return {
-      plugins,
-      pluginStore,
+      features,
       computer,
-      skills,
       assistanceService,
       runtimeInspection,
       historyService,

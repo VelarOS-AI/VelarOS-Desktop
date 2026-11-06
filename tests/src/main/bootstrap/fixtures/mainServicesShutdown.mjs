@@ -198,7 +198,7 @@ const services = new MainServices(
         return Promise.resolve()
       },
     },
-    plugins: { dispose: mark('plugins') },
+    features: { dispose: mark('features') },
     computer: { dispose: mark('computer') },
     browserService: { close: () => calls.push('browser') },
     browserPreviewService: {
@@ -351,7 +351,7 @@ try {
     'attachments',
     'consent',
     'cli-interrupt',
-    'plugins',
+    'features',
     'computer',
     'shell-hosts',
     'browser',

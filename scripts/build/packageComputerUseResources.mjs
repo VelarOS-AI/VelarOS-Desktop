@@ -1,7 +1,7 @@
 // 用途：为 Desktop 打包自包含的 Computer Use 运行时，随应用交付。
 import { createHash } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { ComputerHelperVersion, createComputerHelperLocator } from '@velaros-ai/velaros/computer'
@@ -16,11 +16,7 @@ export async function packageComputerUseResources(repoRoot) {
       : process.platform === 'win32'
         ? 'requirements-win.txt'
         : 'requirements-linux.txt'
-  const hash = createHash('sha256')
-    .update(ComputerHelperVersion)
-    .update(await readFile(join(source, requirement)))
-    .update(await readFile(fileURLToPath(new URL('./pythonRuntime.mjs', import.meta.url))))
-    .digest('hex')
+  const hash = await computerRuntimeSourceHash(source, requirement)
   const name = `computeruse-${process.platform}-${process.arch}`
   const parent = join(repoRoot, 'build/electron/resources/computer-use')
   const output = join(parent, name)
@@ -28,32 +24,115 @@ export async function packageComputerUseResources(repoRoot) {
     if (error.code === 'ENOENT') return ''
     throw error
   })
-  if (receipt === hash) return output
+  if (receipt === hash) {
+    // 回执不能证明解释器和依赖还在；缓存被清理或损坏时重新构建。
+    try {
+      await checkComputerPython(output)
+      return output
+    } catch (error) {
+      console.warn(`Computer Use cached runtime failed validation: ${error.message}`)
+    }
+  }
   await mkdir(parent, { recursive: true })
   const staging = await mkdtemp(join(parent, '.prepare-'))
   try {
     await cp(source, staging, { recursive: true })
     await preparePython(staging, join(repoRoot, 'build/cache/python'))
+    const wheels = join(repoRoot, 'build/cache/computer-wheels')
+    await mkdir(wheels, { recursive: true })
     await installPythonPackages(
       staging,
-      ['-r', join(source, requirement)],
+      ['--find-links', wheels, '-r', join(source, requirement)],
       join(repoRoot, 'build/cache/pip')
     )
-    await checkPython(
-      staging,
-      process.platform === 'darwin' ? 'import Quartz, PIL, mss' : 'import PIL, mss'
-    )
+    await checkComputerPython(staging)
     await writeFile(
       join(staging, 'package.json'),
       JSON.stringify({ name, version: ComputerHelperVersion, private: true }) + '\n'
     )
     await writeFile(join(staging, 'build-hash'), hash)
-    await rm(output, { recursive: true, force: true })
-    await rename(staging, output)
+    await publishComputerRuntime(staging, output, parent)
     return output
   } finally {
     await rm(staging, { recursive: true, force: true })
   }
+}
+
+// 发布失败仍保留可用的旧资源；所有移动与清理目标必须直接位于指定构建根。
+export async function publishComputerRuntime(staging, output, parent) {
+  const boundary = resolve(parent)
+  if (
+    [staging, output].some((path) => dirname(resolve(path)) !== boundary) ||
+    !basename(staging).startsWith('.prepare-') ||
+    !basename(output).startsWith('computeruse-')
+  )
+    throw new Error('Computer Use build paths must remain inside the build resource directory')
+  const backup = await mkdtemp(join(boundary, '.previous-'))
+  const previous = join(backup, 'runtime')
+  let hasPrevious = false
+  let canClean = false
+  try {
+    try {
+      await rename(output, previous)
+      hasPrevious = true
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
+    try {
+      await rename(staging, output)
+      canClean = true
+    } catch (error) {
+      if (hasPrevious) await rename(previous, output)
+      canClean = true
+      throw error
+    }
+  } finally {
+    // 恢复失败时保留备份，让下一次修复仍能找回旧资源。
+    if (!hasPrevious || canClean) await rm(backup, { recursive: true, force: true })
+  }
+}
+
+// helper 源码与构建配方均参与缓存身份，避免只改脚本不升版本时复用旧资源。
+export async function computerRuntimeSourceHash(source, requirement) {
+  const hash = createHash('sha256')
+    .update(ComputerHelperVersion)
+    .update(process.platform)
+    .update(process.arch)
+  const files = (await readdir(source))
+    .filter(
+      (name) =>
+        name.endsWith('.py') ||
+        name === requirement ||
+        name === 'THIRD_PARTY_NOTICES.md' ||
+        name.startsWith('FFMPEG-COPYING.')
+    )
+    .sort()
+  for (const name of files)
+    hash
+      .update(name)
+      .update('\0')
+      .update(await readFile(join(source, name)))
+  for (const name of ['pythonRuntime.mjs', 'packageComputerUseResources.mjs'])
+    hash.update(await readFile(fileURLToPath(new URL(name, import.meta.url))))
+  return hash.digest('hex')
+}
+
+async function checkComputerPython(root) {
+  const hasExtensions = (await readdir(root)).includes('computer_desktop.py')
+  if (!hasExtensions) {
+    await checkPython(
+      root,
+      process.platform === 'darwin' ? 'import Quartz, PIL, mss' : 'import PIL, mss'
+    )
+    return
+  }
+  const platformImports =
+    process.platform === 'darwin'
+      ? 'import Quartz, ApplicationServices'
+      : process.platform === 'win32'
+        ? 'import pywinauto, win32api'
+        : 'import Xlib'
+  await checkPython(root, `import PIL, mss, av; ${platformImports}`)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

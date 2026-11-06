@@ -18,14 +18,19 @@ import {
   useChatStreamingEventApplicators,
 } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingEventApplicators'
 import { useChatStreamingFinalize } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingFinalize'
+import { useChatStreamingLifecycle } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingLifecycle'
 import { createChatStreamEventRouter } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingListen'
 import { useChatStreamingSessionRegistry } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamingSessionRegistry'
 import { createDesktopChatStreamPacer } from '@/hooks/chat/runtime/hooks/useChatStreaming/useChatStreamPacer'
 import { getChatState, setChatState } from '@/hooks/chat/runtime/models/chatStore'
-import { getChatStreamConsumer } from '@/hooks/chat/runtime/models/chatStreamingStore'
+import {
+  getChatStreamConsumer,
+  getChatStreamIngressOrder,
+} from '@/hooks/chat/runtime/models/chatStreamingStore'
 import { ChatStreamProjectionCheckpoint } from '@/hooks/chat/runtime/models/ChatStreamProjectionCheckpoint'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
 import { createFolder, createSession } from '@/hooks/chat/state/session/chatSessionFactories'
+import { serializeSessionForDiskSnapshot } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { applyStreamStateToSession } from '@/hooks/chat/state/stream/chatStreamRuntimeState'
 
 const RunId = 'run-1'
@@ -156,6 +161,7 @@ function liveSession(sessionId: string) {
   const clock = frames()
   let route: Nullable<ReturnType<typeof createChatStreamEventRouter>> = null
   let recover: Nullable<(snapshot: ChatStreamSnapshot) => void> = null
+  let lifecycle: ReturnType<typeof useChatStreamingLifecycle>
   function Capture() {
     const registry = useChatStreamingSessionRegistry()
     const finalize = useChatStreamingFinalize({ registry, locale: 'zh-CN' })
@@ -168,6 +174,7 @@ function liveSession(sessionId: string) {
     )
     recover = applyStreamSnapshot
     const pacer = createDesktopChatStreamPacer({ applicator, registry }, { timers: clock.timers })
+    lifecycle = useChatStreamingLifecycle({ registry, pacer, flushSessionCache })
     route = createChatStreamEventRouter({ registry, pacer, replayPendingLog: flushSessionCache })
     return null
   }
@@ -193,8 +200,16 @@ function liveSession(sessionId: string) {
       })
     },
     receive(...events: ChatStreamEvent[]): void {
-      for (const event of events)
-        route!({ sourceSessionId: sessionId, event, sequence: ++sequence })
+      for (const event of events) {
+        const ready = getChatStreamIngressOrder(sessionId).ingest({
+          kind: 'event',
+          event,
+          sequence: ++sequence,
+        })
+        for (const item of ready)
+          if (item.kind === 'event')
+            route!({ sourceSessionId: sessionId, event: item.event, sequence: item.sequence })
+      }
       clock.drain()
     },
     recover(events: ChatStreamEvent[]): void {
@@ -205,6 +220,8 @@ function liveSession(sessionId: string) {
       } as ChatStreamSnapshot)
     },
     session: (): ChatSession => getChatState().sessions.find((item) => item.id === sessionId)!,
+    startNext: (): void => lifecycle.prepareSessionStreamStart(sessionId),
+    flushBeforeExit: (): void => lifecycle.flushAllPendingEvents(),
     streaming: (): boolean => getChatStreamConsumer(sessionId).isActive,
   }
 }
@@ -249,6 +266,43 @@ void test('switching from background to live preserves pending cards before newe
   live.receive(answerText)
   assert.ok(blocks(live.session()).some((block) => block.type === 'script-execution'))
   assert.ok(blocks(live.session()).some((block) => block.type === 'text'))
+})
+
+void test('a recovered terminal suffix includes the accepted answer already queued in the background', () => {
+  const live = liveSession('background-terminal-snapshot')
+  live.setVisible(false)
+  live.receive(script('succeeded'), answerText)
+  assert.equal(blocks(live.session()).length, 0)
+  live.recover([{ type: 'state', payload: { kind: 'done' } }, { type: 'end' }])
+  const session = live.session()
+  assert.deepEqual(
+    blocks(session).map((block) => block.type),
+    ['script-execution', 'text']
+  )
+  assert.deepEqual(
+    blocks(session)
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text),
+    [Answer]
+  )
+  assert.equal(session.isStreaming, false)
+  assert.equal(session.streamRecoveryCheckpoint?.sequence, 4)
+  assert.deepEqual(
+    serializeSessionForDiskSnapshot(session).timelines[0]?.messages,
+    session.messages
+  )
+})
+
+void test('the next run and window shutdown flush background answers before resetting or saving', () => {
+  for (const boundary of ['startNext', 'flushBeforeExit'] as const) {
+    const live = liveSession(`background-answer-${boundary}`)
+    live.setVisible(false)
+    live.receive(answerText)
+    live[boundary]()
+    const session = live.session()
+    assert.equal(session.streamRecoveryCheckpoint?.sequence, 1)
+    assert.ok(blocks(session).some((block) => block.type === 'text' && block.text === Answer))
+  }
 })
 
 void test('a live transport ending without a result shows a recoverable failure', () => {
@@ -418,6 +472,8 @@ void test('stopped snapshot restores post-run changes without replaying running 
   live.receive(answerText, { type: 'state', payload: { kind: 'done' } }, { type: 'end' })
   getChatStreamConsumer('stopped-snapshot-changes').markUserAborted()
   const status = live.session().runtime.status
+  live.setVisible(false)
+  live.receive(script('running'))
   live.recover([
     { type: 'state', payload: { kind: 'phase', teamPhase: 'executing' } },
     {
@@ -447,6 +503,7 @@ void test('stopped snapshot restores post-run changes without replaying running 
   ])
   assert.equal(live.session().runtime.status, status)
   assert.equal(live.streaming(), false)
+  assert.ok(!blocks(live.session()).some((block) => block.type === 'script-execution'))
   assert.equal(
     live.session().messages.find((message) => message.runChanges)?.runChanges?.capturedAt,
     456

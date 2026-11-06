@@ -32,6 +32,11 @@ import {
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { currentPlatform } from '@velaros-ai/velaros/core/platform'
+import {
+  type FeaturesOperationContext,
+  featuresOperations,
+  VelarFeaturesModule,
+} from '@velaros-ai/velaros/features'
 import { imageOperations } from '@velaros-ai/velaros/images'
 import { VelarImagesModule } from '@velaros-ai/velaros/images/contracts'
 import { createLocalImagePort } from '@velaros-ai/velaros/images/local'
@@ -63,7 +68,10 @@ import { VelarSkillsModule } from '@velaros-ai/velaros/skills/contracts'
 import { webOperations } from '@velaros-ai/velaros/web'
 import { VelarWebModule } from '@velaros-ai/velaros/web/contracts'
 
-import { spaceRegistry } from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'
+import {
+  inferWorkspaceSpaceFromBindings,
+  spaceRegistry,
+} from '../../../shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { AgentFeedbackCapability } from '../../domain/rules/AgentFeedbackCapability'
 import type {
   ConversationControlOptions,
@@ -73,6 +81,7 @@ import type {
 import { WorkspaceCompletionArtifacts } from '../../infrastructure/storage/WorkspaceCompletionArtifacts'
 import { createWorkspaceProjectResolver } from '../../infrastructure/storage/WorkspaceProjectResolver'
 import { createAgentConsoleModule } from '../services/AgentConsoleService'
+import type { FeatureService } from '../services/FeatureService'
 import { confirmSessionCreation } from '../services/SessionPeersService'
 import type { ShellHostRegistryApi } from '../services/ShellHostRegistry'
 
@@ -98,17 +107,9 @@ const AgentConcurrency = 4
 
 /** 受限宿主通过原有能力声明执行；产品使用标准 Node 环境。 */
 function residentModules(
-  workspace: 'project' | 'system' | 'browser'
+  modules: readonly string[]
 ): NonNullable<VelarosRuntimeOptions['residentModules']> {
-  const everywhere = [{ module: 'velaros:interaction' }, { module: 'velaros:widget' }]
-  switch (workspace) {
-    case 'browser':
-      return [{ module: 'velaros:browser' }, ...everywhere]
-    case 'project':
-      return [{ module: 'velaros:project' }, ...everywhere]
-    case 'system':
-      return everywhere
-  }
+  return [...modules, 'velaros:interaction', 'velaros:widget'].map((module) => ({ module }))
 }
 
 export class WorkspaceSession implements WorkspaceSessionApi {
@@ -119,7 +120,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     private readonly nodePackagesDirectory?: string,
     private readonly skills?: SkillRegistryApi,
     private readonly computer?: ComputerSpacePort,
-    private readonly locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>
+    private readonly locateMarkItDown?: () => Nullable<MarkItDownLaunchSpec>,
+    private readonly features?: FeatureService
   ) {}
 
   /**
@@ -133,7 +135,12 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     options.signal.throwIfAborted()
     const root = options.workspace
     const browser = options.browser
-    const space = browser?.mode === 'embedded' ? 'browser' : root ? 'project' : 'system'
+    const space =
+      options.space ??
+      inferWorkspaceSpaceFromBindings({
+        workspaceRoot: root,
+        browserSiteUrl: browser?.mode === 'embedded' ? 'bound-page' : undefined,
+      })
     const shellRoot = root ?? options.shellRoot
     const memory = options.memory
     let session: VelarosSession | undefined
@@ -170,12 +177,16 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     try {
       const descriptor = spaceRegistry.get(space)
       const defaults = descriptor.defaultSkills
-      const projectEnabled = descriptor.binding === 'root'
-      skills = this.skills
+      const projectEnabled = descriptor.environment.modules.includes(VelarProjectModule.specifier)
+      const registry = this.features?.runtime(options.features ?? []) ?? this.skills
+      const featureInstructions = this.features
+        ? await this.features.instructions(options.features ?? [])
+        : ''
+      skills = registry
         ? await createSkillSession({
-            registry: this.skills,
+            registry,
             selection: skillComposition.select(
-              await this.skills.list(),
+              await registry.list(),
               options.skills ?? [],
               defaults
             ),
@@ -183,8 +194,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         : null
       const grants = skills?.catalog.flatMap((skill) => skill.grants) ?? []
       const hostModules: Record<string, OperationModuleDefinition> = {}
-      if (skills && this.skills)
-        skillOwner = new SkillEnvironmentOwner(skills, this.skills, this.shells, options.sessionId)
+      if (skills && registry)
+        skillOwner = new SkillEnvironmentOwner(skills, registry, this.shells, options.sessionId)
       let node: VelarosRuntimeOptions['node']
       const modules: Array<NonNullable<VelarosRuntimeOptions['modules']>[number]> = []
       if (shellRoot) {
@@ -209,14 +220,29 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             acquireRuntime: skills ? (signal) => skills!.acquireRuntime(signal) : undefined,
           }
         }
-        if (skills && this.skills)
+        if (skills && this.features)
+          modules.push(
+            createCapabilityModule({
+              surface: VelarFeaturesModule,
+              implementation: featuresOperations,
+              instanceId: options.sessionId,
+              context: (call): FeaturesOperationContext => ({
+                features: this.features!.host(shellRoot, skills!, options.features ?? []),
+                abortSignal: call.signal,
+                recordEffect: call.recordEffect,
+                authorize: (operation, input, signal) =>
+                  confirm(`Feature ${operation}\n${stringifyPretty(input)}`, signal),
+              }),
+            })
+          )
+        else if (skills && registry)
           modules.push(
             createCapabilityModule({
               surface: VelarSkillsModule,
               implementation: skillsOperations,
               instanceId: options.sessionId,
               context: (call): SkillsOperationContext => ({
-                registry: this.skills!,
+                registry,
                 lease: skills!,
                 session: skills!,
                 cwd: shellRoot,
@@ -387,15 +413,25 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       runtime = await createRuntime({
         runner: this.runner,
         node,
-        residentModules: node ? [] : residentModules(space),
+        residentModules: node ? [] : residentModules(descriptor.environment.modules),
         workspace: root,
         // 宿主按项目根直接绑定事务、代码查询与看图；语言扩展由所选 Skill 提供。
-        project: projectEnabled ? { code: true, images: true, resolveProject } : false,
+        project: projectEnabled
+          ? {
+              code: descriptor.environment.modules.includes(VelarCodeModule.specifier),
+              images: descriptor.environment.modules.includes(VelarImagesModule.specifier),
+              resolveProject,
+            }
+          : false,
         skills:
-          skills && this.skills
-            ? { registry: this.skills, lease: skills, session: skills, hostModules }
+          skills && registry
+            ? { registry, lease: skills, session: skills, hostModules }
             : undefined,
-        instructions: [descriptor.agentWorkspaceContract, options.instructions ?? ''].join('\n'),
+        instructions: [
+          descriptor.environment.instructions,
+          options.instructions ?? '',
+          featureInstructions,
+        ].join('\n'),
         executionDepth: options.executionDepth,
         // 每帧带上浏览器当前页面（外部浏览器进了站点才有），模型不用先查就知道页面翻到了哪里。
         environment,
@@ -437,7 +473,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
             worker: {
               description: `在当前工作区内完成子任务；模型为 ${options.model.id}，继承本次主任务的模型连接与推理设置。`,
               instructions: [
-                descriptor.agentWorkspaceContract,
+                descriptor.environment.instructions,
                 options.agentInstructions ?? '',
               ].join('\n'),
               model: options.model,

@@ -32,7 +32,6 @@ import type {
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/velaros/model/contracts'
-import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
 import type { ChatBrowserPreviewStreamRequest } from './browserPreviewContracts'
 import type { IpcChannel } from './channels'
@@ -100,7 +99,6 @@ import type {
   VelarHookGuideBubbleResult,
 } from './desktopContracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
-import type { DesktopSkillInstallRequest } from './desktopSkillContracts'
 import type {
   SystemBackgroundTaskRecord,
   SystemConsoleCommandRequest,
@@ -110,12 +108,8 @@ import type {
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from './desktopSystemContracts'
-import type {
-  DesktopPlugin,
-  DesktopPluginInstallRequest,
-  PluginPermissionId,
-  PluginPermissionStatus,
-} from './plugins'
+import type { DesktopFeature, FeatureInstallRequest } from './features'
+import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
@@ -282,19 +276,14 @@ interface RendererIpcMethodTable {
   setBrowserConfig: (config: DesktopBrowserConfig) => Promise<Result<void>>
 
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
-  listPlugins: () => Promise<Result<readonly DesktopPlugin[]>>
-  installPlugin: (request: DesktopPluginInstallRequest) => Promise<Result<void>>
-  cancelPluginInstall: (requestId: string) => Promise<Result<void>>
-  setPluginEnabled: (id: string, enabled: boolean) => Promise<Result<void>>
-  removePlugin: (id: string) => Promise<Result<void>>
-  onPluginsChanged: (cb: () => void) => () => void
+  listFeatures: () => Promise<Result<readonly DesktopFeature[]>>
+  installFeature: (request: FeatureInstallRequest) => Promise<Result<void>>
+  cancelFeatureInstall: (requestId: string) => Promise<Result<void>>
+  setFeatureEnabled: (id: string, enabled: boolean) => Promise<Result<void>>
+  removeFeature: (id: string) => Promise<Result<void>>
+  onFeaturesChanged: (cb: () => void) => () => void
   listCapabilityPermissions: () => Promise<Result<readonly PluginPermissionStatus[]>>
   requestCapabilityPermission: (id: PluginPermissionId) => Promise<Result<PluginPermissionStatus>>
-  listSkills: () => Promise<Result<readonly SkillRecord[]>>
-  installSkill: (request: DesktopSkillInstallRequest) => Promise<Result<SkillRecord>>
-  removeSkill: (name: string) => Promise<Result<void>>
-  cancelSkillInstall: (requestId: string) => Promise<Result<void>>
-  onSkillsChanged: (cb: () => void) => () => void
   listMemoryScopes: () => Promise<Result<MemoryScopeSummary[]>>
   listMemoryEntries: (scope: string) => Promise<Result<MemoryEntry[]>>
   removeMemoryEntry: (scope: string, id: string) => Promise<Result<MemoryRemoved>>
@@ -532,19 +521,14 @@ export interface RendererIpcApi {
     | 'getChatConfig'
     | 'setChatConfig'
     | 'onConfigChangedExternally'
-    | 'listPlugins'
-    | 'installPlugin'
-    | 'cancelPluginInstall'
-    | 'setPluginEnabled'
-    | 'removePlugin'
-    | 'onPluginsChanged'
+    | 'listFeatures'
+    | 'installFeature'
+    | 'cancelFeatureInstall'
+    | 'setFeatureEnabled'
+    | 'removeFeature'
+    | 'onFeaturesChanged'
     | 'listCapabilityPermissions'
     | 'requestCapabilityPermission'
-    | 'listSkills'
-    | 'installSkill'
-    | 'removeSkill'
-    | 'cancelSkillInstall'
-    | 'onSkillsChanged'
     | 'listMemoryScopes'
     | 'listMemoryEntries'
     | 'removeMemoryEntry'

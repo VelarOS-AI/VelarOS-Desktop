@@ -2,6 +2,6 @@
  * Desktop product surfaces. Kernel treats this value as opaque metadata while
  * capability packages interpret their own injected runtime context.
  *
- * 这是**空间全集**，与 `WorkspaceSpaceKind` 逐字同底。
+ * 注册身份在 Desktop 边界校验；Feature 可以贡献新的身份与现有绑定形态。
  */
-export type DesktopCapabilityScope = 'system' | 'project' | 'browser'
+export type DesktopCapabilityScope = string

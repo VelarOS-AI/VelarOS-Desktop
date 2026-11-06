@@ -24,18 +24,18 @@ const ChatSendRequestSchema = z
     sessionId: RequiredStringSchema,
     hookSubmission: HookTaskSubmissionSchema.optional(),
     reasoningLevel: z.enum(ReasoningLevels).optional(),
-    skills: z
+    features: z
       .array(
         z
           .object({
-            name: z.string().min(1).max(214),
+            id: z.string().min(1).max(214),
             generation: z.string().uuid(),
             grants: z
               .array(
                 z
                   .string()
                   .regex(
-                    /^(?:skill:[a-z][a-z0-9-]*|velaros:[a-z][a-z0-9-]*|project:language:[a-z][a-z0-9-]*)$/u
+                    /^(?:(?:skill|feature):[a-z][a-z0-9-]*|velaros:[a-z][a-z0-9-]*|project:language:[a-z][a-z0-9-]*)$/u
                   )
               )
               .max(SkillLimits.capabilities),

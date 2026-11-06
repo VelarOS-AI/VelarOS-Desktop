@@ -7,6 +7,56 @@ import { isConversationRunChangesProjection } from '@shared/conversation/Convers
 import { createConversationRunChanges } from '@main/application/runtime/ConversationRunChanges'
 
 const diff = '--- a/a.ts\n+++ b/a.ts\n@@ -1,1 +1,1 @@\n-before\n+after'
+
+void test('truncated multi-file patches retain complete per-file counts from the transaction fact', async () => {
+  let active = false
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async () =>
+    page(
+      's',
+      active
+        ? [
+            invocation('large', {
+              operation: 'commit',
+              changedFiles: ['a.ts', 'new.ts'],
+              diffTruncated: true,
+              fileStats: {
+                'a.ts': { additions: 8, deletions: 3 },
+                'new.ts': { additions: 60, deletions: 0 },
+              },
+            }),
+          ]
+        : []
+    )
+  )
+  active = true
+  await track.capture()
+  const result = await track.finish('run', true)
+  assert.deepEqual(
+    result?.files.map((file) => ({
+      path: file.path,
+      additions: file.additions,
+      deletions: file.deletions,
+      statsOmitted: file.statsOmitted,
+    })),
+    [
+      { path: 'a.ts', additions: 8, deletions: 3, statsOmitted: false },
+      { path: 'new.ts', additions: 60, deletions: 0, statsOmitted: false },
+    ]
+  )
+  assert.ok(result?.files.every((file) => file.patchOmitted))
+})
+
+void test('legacy truncated receipts mark unknown counts instead of presenting zero as measured', async () => {
+  let active = false
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async () =>
+    page('s', active ? [invocation('large', { diffTruncated: true })] : [])
+  )
+  active = true
+  await track.capture()
+  assert.equal((await track.finish('run', true))?.files[0]?.statsOmitted, true)
+})
 type Invocation = ActTracePage['turns'][number]['invocations'][number]
 function invocation(
   id: string,
@@ -19,6 +69,9 @@ function invocation(
     operation?: string
     moduleId?: string
     transactionId?: string
+    changedFiles?: string[]
+    fileStats?: Record<string, { additions: number; deletions: number }>
+    diffTruncated?: boolean
   } = {}
 ): Invocation {
   const prepared = {
@@ -37,12 +90,14 @@ function invocation(
         root: options.root ?? '/real',
         transactionId: options.transactionId ?? id,
         lifecycle: options.lifecycle ?? 'applied',
-        changedFiles: ['a.ts'],
+        changedFiles: options.changedFiles ?? ['a.ts'],
+        fileStats: options.fileStats,
         omittedFiles: 0,
       }),
     },
     value: {
       diff: options.diff ?? diff,
+      diffTruncated: options.diffTruncated,
       oldRevisions: { 'a.ts': 'old' },
       newRevisions: { 'a.ts': 'new' },
     },

@@ -5,6 +5,12 @@ import {
   resolveChatSpaceSwitcherItems,
   resolveChatSpaceSwitcherMenuActions,
 } from '../../../../../src/renderer/src/features/chat/surfaces/chatSpaceSwitcherModel'
+import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import {
+  getActiveSession,
+  selectOrCreateFolderMemberSession,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { spaceRegistry } from '../../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind } from '../../../../../src/shared/capabilities/DesktopCapabilityScopes'
 
 const BaseWorkspace = {
@@ -18,6 +24,80 @@ const BaseWorkspace = {
 }
 
 void describe('chat space switcher model', () => {
+  void test('同根的 Feature 工作区不会复用其他空间的未绑定项目成员', () => {
+    const id = 'feature:review'
+    const release = spaceRegistry.register({
+      ...spaceRegistry.get('project'),
+      id,
+      defaultForBinding: false,
+    })
+    try {
+      const { folder, session } = createFreshFolder({ space: 'project' })
+      const initial = { folders: [folder], sessions: [session], activeFolderId: folder.id }
+      const state = selectOrCreateFolderMemberSession(initial, folder.id, {
+        space: id,
+        projectRef: '/project',
+      })
+      assert.equal(getActiveSession(state)!.space, id)
+      assert.notEqual(getActiveSession(state)!.id, session.id)
+      assert.equal(state.sessions.find((item) => item.id === session.id)!.rootPath, null)
+    } finally {
+      release()
+    }
+  })
+  void test('Feature 注册的工作区拥有独立快捷入口，切换时保留成员身份', () => {
+    const id = 'feature:research'
+    const release = spaceRegistry.register({
+      ...spaceRegistry.get(WorkspaceSpaceKind.System),
+      id,
+      defaultForBinding: false,
+      text: { labelKey: '研究', hintKey: '收集和核实资料', startTitleKey: '研究任务' },
+      environment: { modules: [], instructions: '围绕研究任务工作。' },
+    })
+    try {
+      const input = {
+        t: (key: string) => key,
+        workspace: BaseWorkspace,
+        currentSession: {
+          id: 'research-session',
+          kind: 'chat' as const,
+          space: id,
+          projectRef: null,
+          workspaceContexts: [
+            {
+              id: 'research-session',
+              space: id,
+              title: '本次研究',
+              rootPath: null,
+              browserSiteUrl: null,
+            },
+          ],
+        },
+      }
+      const item = resolveChatSpaceSwitcherItems(input).find((entry) => entry.space === id)!
+      assert.equal(item.label, '研究')
+      assert.equal(item.active, true)
+      assert.equal(item.targetContextId, 'research-session')
+      assert.equal(
+        resolveChatSpaceSwitcherItems(input).find((entry) => entry.space === 'system')!.active,
+        false
+      )
+      assert.deepEqual(
+        resolveChatSpaceSwitcherMenuActions(input)
+          .filter((entry) => entry.space === id)
+          .map((entry) => entry.kind),
+        ['system', 'add-system']
+      )
+    } finally {
+      release()
+    }
+    assert.equal(
+      resolveChatSpaceSwitcherItems({ t: (key: string) => key, workspace: BaseWorkspace }).some(
+        (item) => item.space === id
+      ),
+      false
+    )
+  })
   void test('offers every space with one add action each', () => {
     const input = { t: (key: string) => key, workspace: BaseWorkspace }
     assert.deepEqual(

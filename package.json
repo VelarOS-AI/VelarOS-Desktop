@@ -1,6 +1,6 @@
 {
   "name": "velaros-desktop",
-  "version": "0.2.26",
+  "version": "0.3.0",
   "description": "VelarOS Desktop - Desktop runtime for VelarOS",
   "author": "VelarOS",
   "private": true,
@@ -56,13 +56,15 @@
     "@tailwindcss/typography": "^0.5.20",
     "@tailwindcss/vite": "^4.3.3",
     "@types/better-sqlite3": "^9.6.0",
+    "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.4.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.5",
+    "@types/yauzl": "3.4.0",
     "@typescript-eslint/eslint-plugin": "^8.67.0",
     "@typescript-eslint/parser": "^8.67.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@velaros-ai/ui": "0.2.74",
+    "@velaros-ai/ui": "1.0.0",
     "@velaros/arch-guard-velaros": "workspace:*",
     "@velaros/ipc": "workspace:*",
     "@vitejs/plugin-react": "^6.1.1",
@@ -100,6 +102,7 @@
     "tailwindcss": "^4.3.3",
     "use-sync-external-store": "^1.6.0",
     "vite": "^8.2.2",
+    "yauzl": "3.4.0",
     "zustand": "^5.0.15"
   },
   "dependencies": {
@@ -112,7 +115,7 @@
     "tar": "7.5.22",
     "typescript": "^5.7.0",
     "zod": "4.4.3",
-    "@velaros-ai/velaros": "0.6.35"
+    "@velaros-ai/velaros": "0.7.0"
   },
   "workspaces": [
     "packages/*"
@@ -130,7 +133,7 @@
   },
   "overrides": {
     "qs": "6.16.1",
-    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.109/velaros-ai-velaros-0.6.35.tgz",
-    "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v0.2.74/velaros-ai-ui-0.2.74.tgz"
+    "@velaros-ai/velaros": "https://github.com/VelarOS-AI/VelarOS-Platform/releases/download/v0.6.111/velaros-ai-velaros-0.7.0.tgz",
+    "@velaros-ai/ui": "https://github.com/VelarOS-AI/VelarOS-UI/releases/download/v1.0.0/velaros-ai-ui-1.0.0.tgz"
   }
 }

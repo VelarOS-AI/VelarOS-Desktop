@@ -27,7 +27,6 @@ import type {
   ProviderModelCatalog,
   ValidateProviderRuntimeRequest,
 } from '@velaros-ai/velaros/model/contracts'
-import type { SkillRecord } from '@velaros-ai/velaros/skills/contracts'
 
 import type { AppConfigMap, ConfigKeyValue } from './appConfigContracts'
 import type {
@@ -106,7 +105,6 @@ import type {
 } from './desktopContracts'
 import type { MemoryEntryRequest, MemoryScopeRequest } from './desktopMemoryContracts'
 import type { ProjectReadFileResult } from './desktopProjectContracts'
-import type { DesktopSkillInstallRequest } from './desktopSkillContracts'
 import type {
   SystemBackgroundTaskRecord,
   SystemBackgroundTaskTerminateRequest,
@@ -118,12 +116,8 @@ import type {
   SystemOpenPathResult,
   SystemRevealPathResult,
 } from './desktopSystemContracts'
-import type {
-  DesktopPlugin,
-  DesktopPluginInstallRequest,
-  PluginPermissionId,
-  PluginPermissionStatus,
-} from './plugins'
+import type { DesktopFeature, FeatureInstallRequest } from './features'
+import type { PluginPermissionId, PluginPermissionStatus } from './plugins'
 import type {
   WorkspaceProjectListDirectoryRequest,
   WorkspaceProjectListDirectoryResult,
@@ -363,14 +357,14 @@ export type IpcRequestContracts = {
     Result<void>
   >
 
-  [IpcChannel.Plugins_List]: IpcRequestContract<void, Result<readonly DesktopPlugin[]>>
-  [IpcChannel.Plugins_Install]: IpcRequestContract<DesktopPluginInstallRequest, Result<void>>
-  [IpcChannel.Plugins_CancelInstall]: IpcRequestContract<{ requestId: string }, Result<void>>
-  [IpcChannel.Plugins_SetEnabled]: IpcRequestContract<
+  [IpcChannel.Features_List]: IpcRequestContract<void, Result<readonly DesktopFeature[]>>
+  [IpcChannel.Features_Install]: IpcRequestContract<FeatureInstallRequest, Result<void>>
+  [IpcChannel.Features_CancelInstall]: IpcRequestContract<{ requestId: string }, Result<void>>
+  [IpcChannel.Features_SetEnabled]: IpcRequestContract<
     { id: string; enabled: boolean },
     Result<void>
   >
-  [IpcChannel.Plugins_Remove]: IpcRequestContract<{ id: string }, Result<void>>
+  [IpcChannel.Features_Remove]: IpcRequestContract<{ id: string }, Result<void>>
   [IpcChannel.System_ListCapabilityPermissions]: IpcRequestContract<
     void,
     Result<readonly PluginPermissionStatus[]>
@@ -379,10 +373,6 @@ export type IpcRequestContracts = {
     { id: PluginPermissionId },
     Result<PluginPermissionStatus>
   >
-  [IpcChannel.Skills_List]: IpcRequestContract<void, Result<readonly SkillRecord[]>>
-  [IpcChannel.Skills_Install]: IpcRequestContract<DesktopSkillInstallRequest, Result<SkillRecord>>
-  [IpcChannel.Skills_Remove]: IpcRequestContract<{ name: string }, Result<void>>
-  [IpcChannel.Skills_CancelInstall]: IpcRequestContract<{ requestId: string }, Result<void>>
   [IpcChannel.Memory_ListScopes]: IpcRequestContract<void, Result<MemoryScopeSummary[]>>
   [IpcChannel.Memory_ListEntries]: IpcRequestContract<MemoryScopeRequest, Result<MemoryEntry[]>>
   [IpcChannel.Memory_RemoveEntry]: IpcRequestContract<MemoryEntryRequest, Result<MemoryRemoved>>
@@ -560,8 +550,7 @@ export type IpcEventContracts = {
   [IpcChannel.Project_FilesChanged]: IpcEventContract<DesktopProjectFilesChangedEvent>
   [IpcChannel.System_BackgroundTasksChanged]: IpcEventContract<SystemBackgroundTasksChangedEvent>
   [IpcChannel.System_ConsoleOutput]: IpcEventContract<SystemConsoleOutputEvent>
-  [IpcChannel.Plugins_Changed]: IpcEventContract<void>
-  [IpcChannel.Skills_Changed]: IpcEventContract<void>
+  [IpcChannel.Features_Changed]: IpcEventContract<void>
   [IpcChannel.Config_ChangedExternally]: IpcEventContract<{ key: 'chat' | 'system' }>
 }
 

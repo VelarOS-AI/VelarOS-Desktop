@@ -24,7 +24,7 @@ for (const scenario of [
   'project-files',
   'background-tasks',
   'memory',
-  'skills',
+  'features',
 ]) {
   void test(`IPC ownership and delivery: ${scenario}`, () => {
     const output = execFileSync(

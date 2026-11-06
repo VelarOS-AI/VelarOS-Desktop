@@ -4,7 +4,7 @@ import {
   type FileDiffSummary,
 } from '@velaros-ai/ui/conversation'
 import type { SystemFileChangePreviewResult } from '@velaros-ai/ui/conversation/contracts'
-import { isEmpty, isNull, isUndefined, sum } from '@velaros-ai/velaros/core'
+import { isEmpty, isNull, isUndefined, optionalWhen, sum } from '@velaros-ai/velaros/core'
 
 import {
   type ConversationRunChanges,
@@ -19,6 +19,7 @@ export interface MessageFileChangeSummaryModel {
   omittedFiles: number
   totalAdded: number
   totalRemoved: number
+  statsOmitted: boolean
 }
 
 /** 补丁超出上限没带时那一行说明，宿主按界面语言给。 */
@@ -57,18 +58,24 @@ export function buildMessageFileChangeSummaryModel(
 ): MessageFileChangeSummaryModel {
   const entries = (changes?.files ?? [])
     .filter(isReviewableRunFileChange)
-    .map((file): FileChangeSummaryListEntry => ({
-      key: JSON.stringify([file.root ?? changes?.root, file.path]),
-      rootPath: file.root ?? changes?.root,
-      path: file.path,
-      added: file.additions,
-      removed: file.deletions,
-      diffSummaries: file.patches
-        ? file.patches.map((patch) =>
-            buildRunFileDiffSummary({ ...file, patch, patchOmitted: false }, labels)
-          )
-        : [buildRunFileDiffSummary(file, labels)],
-    }))
+    .map((file): FileChangeSummaryListEntry => {
+      const statsOmitted =
+        file.statsOmitted ?? (file.patchOmitted && file.additions === 0 && file.deletions === 0)
+      return {
+        key: JSON.stringify([file.root ?? changes?.root, file.path]),
+        rootPath: file.root ?? changes?.root,
+        path: file.path,
+        added: file.additions,
+        removed: file.deletions,
+        addedLabel: optionalWhen(statsOmitted, '+?'),
+        removedLabel: optionalWhen(statsOmitted, '-?'),
+        diffSummaries: file.patches?.length
+          ? file.patches.map((patch) =>
+              buildRunFileDiffSummary({ ...file, patch, patchOmitted: false }, labels)
+            )
+          : [buildRunFileDiffSummary(file, labels)],
+      }
+    })
   const omittedFiles = changes?.omittedFiles ?? 0
   return {
     entries,
@@ -76,6 +83,7 @@ export function buildMessageFileChangeSummaryModel(
     omittedFiles,
     totalAdded: sum(entries, (entry) => entry.added),
     totalRemoved: sum(entries, (entry) => entry.removed),
+    statsOmitted: entries.some((entry) => entry.addedLabel === '+?'),
   }
 }
 

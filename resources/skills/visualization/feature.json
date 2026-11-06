@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "visualization",
+  "name": "Widget",
+  "description": "将任务结果整理为流程图、对比图、数据图表或交互式小部件。",
+  "version": "1.0.0",
+  "prompt": "最终汇总前加载 visualization 的 Skill 操作说明，依据本次任务实际结果选择适合的可视化汇报方式，在界面展示图示后用简短文字说明结论。",
+  "instructions": "SKILL.md",
+  "implicit": true,
+  "source": "native",
+  "diagnostics": [],
+  "toolDependencies": []
+}

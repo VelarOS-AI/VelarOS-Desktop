@@ -6,6 +6,7 @@ import type { ActTracePage, ActTraceQuery } from '@velaros-ai/velaros'
 import {
   isArray,
   isFalse,
+  isFiniteNumber,
   isNull,
   isPlainObject,
   isPresent,
@@ -36,6 +37,7 @@ interface Commit {
   patchOmitted: boolean
   oldRevisions: Record<string, unknown>
   newRevisions: Record<string, unknown>
+  fileStats: Record<string, { additions: number; deletions: number }>
 }
 
 /** 一次 submit 的受控写入账；不接触工作区文件。 */
@@ -164,6 +166,7 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
             patch: '',
             patches: [],
             patchOmitted: false,
+            statsOmitted: false,
           }
           files.set(key, file)
         }
@@ -185,9 +188,17 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
                   : 'modified'
         } else file.status = 'modified'
         if (!original || original.patchOmitted) file.patchOmitted = true
+        const stats = commit.fileStats[path] ?? original?.fileStats[path]
+        if (stats) {
+          const reversed = commit.lifecycle === 'rolled_back' && !commit.fileStats[path]
+          file.additions += reversed ? stats.deletions : stats.additions
+          file.deletions += reversed ? stats.additions : stats.deletions
+        } else if (!patches.has(path)) file.statsOmitted = true
         for (const patch of patches.get(path) ?? []) {
-          file.additions += patch.additions
-          file.deletions += patch.deletions
+          if (!stats) {
+            file.additions += patch.additions
+            file.deletions += patch.deletions
+          }
           if (
             patch.text.length > Limits.patchCharsPerFile ||
             patchChars + patch.text.length > Limits.patchCharsTotal ||
@@ -338,6 +349,7 @@ function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit>
       patchOmitted: projectChange.patchOmitted,
       oldRevisions: {},
       newRevisions: {},
+      fileStats: readFileStats(projectChange.fileStats),
     }
   }
   try {
@@ -394,6 +406,7 @@ function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit>
       patchOmitted: isTrue(value.diffTruncated) || !value.diff,
       oldRevisions: isPlainObject(value.oldRevisions) ? value.oldRevisions : {},
       newRevisions: isPlainObject(value.newRevisions) ? value.newRevisions : {},
+      fileStats: readFileStats(fact.fileStats),
     }
   } catch (error) {
     log.caught('忽略无效的受控事务回执', error)
@@ -404,6 +417,26 @@ function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit>
 function rootKey(root: string): string {
   const value = normalize(root)
   return process.platform === 'win32' ? value.toLowerCase() : value
+}
+
+/** 行数独立于补丁正文保存；无完整统计的历史回执继续使用实际补丁。 */
+function readFileStats(value: unknown): Commit['fileStats'] {
+  if (!isPlainObject(value)) return {}
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([path, stats]) => {
+      if (
+        !isPlainObject(stats) ||
+        !isFiniteNumber(stats.additions) ||
+        !Number.isSafeInteger(stats.additions) ||
+        stats.additions < 0 ||
+        !isFiniteNumber(stats.deletions) ||
+        !Number.isSafeInteger(stats.deletions) ||
+        stats.deletions < 0
+      )
+        return []
+      return [[path, { additions: stats.additions, deletions: stats.deletions }]]
+    })
+  )
 }
 function safePath(path: string): boolean {
   return (

@@ -3,11 +3,11 @@ import { SpinnerGapIcon } from '@phosphor-icons/react'
 
 import { Log } from '@velaros-ai/velaros/core'
 
-import { WorkspaceSpaces } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { type WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/workspaceSpaceDescriptors'
 import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
 import { ChatLaunchUsageSummary } from '@/features/chat/components/ChatLaunchUsageSummary'
+import { useWorkspaceSpaces } from '@/hooks/workspace/useWorkspaceSpaces'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { dispatchOnboardingWorkspaceDemoSelected } from '@/utils/onboardingInteractionEvents'
 
@@ -27,6 +27,7 @@ export function ChatEmptyPlaceholder({
   onLaunchWorkspace,
 }: ChatEmptyPlaceholderProps): ReactElement {
   const { t } = useI18n()
+  const spaces = useWorkspaceSpaces()
   const [launchingSpace, setLaunchingSpace] = useState<Nullable<WorkspaceSpaceKindValue>>(null)
   const [launchFailed, setLaunchFailed] = useState(false)
 
@@ -62,7 +63,7 @@ export function ChatEmptyPlaceholder({
             aria-label={t('workspace.launchAriaLabel')}
             data-tour-id="workspace-launcher-options"
           >
-            {WorkspaceSpaces.map((space) => {
+            {spaces.map(({ id: space }) => {
               const descriptor = getWorkspaceSpaceDescriptor(space)
               const isLaunching = launchingSpace === space
               return (

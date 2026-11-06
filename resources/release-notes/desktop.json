@@ -3,6 +3,66 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.0",
+      "releasedAt": "2026-11-06",
+      "title": {
+        "zh": "统一 Feature 能力与按需运行环境",
+        "en": "Unified Features and on-demand runtime capabilities"
+      },
+      "added": {
+        "zh": [
+          "插件与 Skill 统一为 Feature，在设置页管理并在聊天框选择本次任务需要的能力。",
+          "支持导入 Markdown、Codex Skill ZIP 和 .skill 文件，保留说明与包内资源。",
+          "内置 Widget 可视化汇报，支持将 Mermaid 流程图显示为界面图形。",
+          "扩展 Computer Use 的窗口、控件、键鼠、拖拽与有界录像能力。"
+        ],
+        "en": [
+          "Manage plugins and skills as Features and select capabilities for each task in the chat composer.",
+          "Import Markdown, Codex Skill ZIP and .skill files while preserving instructions and bundled resources.",
+          "Use the built-in Widget capability for visual reports and rendered Mermaid diagrams.",
+          "Expand Computer Use with window and control queries, keyboard and mouse state, dragging and bounded recording."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "保留后台回答、排队消息和任务结束后的文件改动，并兼容旧 Skill 草稿与选择记录。",
+          "基础 npm 环境收敛为命令、搜索、路径查找和文本差异四类工具，JS/TS 依赖按需加载。"
+        ],
+        "en": [
+          "Preserve background replies, queued messages and late file changes, with migration for existing Skill drafts and selections.",
+          "Keep four core npm tools for commands, search, path discovery and text diffs, with JS/TS dependencies loaded on demand."
+        ]
+      }
+    },
+    {
+      "version": "0.2.27",
+      "releasedAt": "2026-11-06",
+      "title": {
+        "zh": "项目改动统计与后台会话保存",
+        "en": "Project change counts and background session saving"
+      },
+      "fixed": {
+        "zh": [
+          "修复多文件提交差量被截断后，改动卡增删行数全部显示为零的问题。",
+          "历史记录缺少行数统计时显示未知，并保留补丁省略说明。",
+          "修复后台回答、恢复快照和运行结束后的改动卡补写，确保开始下一轮及退出前保存已接收内容。",
+          "安全撤回返回反向差量，发生外部修改冲突时指出具体文件路径。"
+        ],
+        "en": [
+          "Preserve per-file addition and deletion counts when a multi-file commit diff is truncated.",
+          "Show unknown counts for incomplete historical records and retain the omitted-patch explanation.",
+          "Preserve background replies, recovered snapshots and late change cards before the next run or shutdown.",
+          "Return reverse diffs for safe undo and identify the file when a later edit causes a conflict."
+        ]
+      },
+      "added": {
+        "zh": ["直接提供常用项目事务的调用示例与回执说明，减少模型查询接口的往返。"],
+        "en": [
+          "Provide common project transaction examples and receipt details directly to reduce model discovery requests."
+        ]
+      }
+    },
+    {
       "version": "0.2.26",
       "releasedAt": "2026-11-06",
       "title": {

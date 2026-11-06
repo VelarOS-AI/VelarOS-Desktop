@@ -15,7 +15,7 @@ import {
 } from '@phosphor-icons/react'
 import type { ReactElement } from 'react'
 
-import { WorkspaceSpaceKindValues } from '@shared/capabilities/DesktopCapabilityScopes'
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceIcon } from '@/components/business/workspace/WorkspaceSpaceIcon'
 
 import { FallbackShellContributionIconId } from './shellContributionRegistry'
@@ -29,7 +29,7 @@ import { FallbackShellContributionIconId } from './shellContributionRegistry'
  * 词表是**封闭集合、由官方演进**：不认识的 id 不拒载贡献，回落通用扩展图标 + 保留 id 作 title
  * ——图标错了是外观问题，不是安全问题，为它拒载一个功能正常的 mod 不划算（形态宽容）。
  *
- * 空间图标由 `WorkspaceSpaceKind` 闭集派生（`space-<kind>`），不手抄——空间增删时词表自动跟随。
+ * 空间图标按注册身份即时查询（`space-<kind>`），Feature 增删时无需重建图标表。
  */
 
 type ShellContributionIconRenderer = (size: number) => ReactElement
@@ -52,21 +52,13 @@ const StaticShellContributionIcons: ReadonlyMap<string, ShellContributionIconRen
   ['note', (size) => <NoteIcon size={size} />],
 ])
 
-function buildSpaceIconId(space: string): string {
-  return `space-${space}`
-}
-
-const SpaceShellContributionIcons: ReadonlyMap<string, ShellContributionIconRenderer> = new Map(
-  WorkspaceSpaceKindValues.map((space) => [
-    buildSpaceIconId(space),
-    (size: number) => <WorkspaceSpaceIcon space={space} size={size} weight="bold" />,
-  ])
-)
-
 export function renderShellContributionIcon(iconId: string, size = 18): ReactElement {
+  const space = iconId.startsWith('space-')
+    ? spaceRegistry.resolve(iconId.slice('space-'.length))
+    : null
+  if (space) return <WorkspaceSpaceIcon space={space.id} size={size} weight="bold" />
   const renderer =
     StaticShellContributionIcons.get(iconId) ??
-    SpaceShellContributionIcons.get(iconId) ??
     StaticShellContributionIcons.get(FallbackShellContributionIconId)
 
   return renderer ? renderer(size) : <PuzzlePieceIcon size={size} />

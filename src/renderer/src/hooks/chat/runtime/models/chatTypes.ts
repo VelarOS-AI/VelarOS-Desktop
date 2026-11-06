@@ -1,3 +1,4 @@
+import type { FeatureSelection } from '@velaros/ipc'
 import type {
   AgentRoleId,
   ChatAttachmentMeta,
@@ -14,7 +15,6 @@ import type {
 
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
-import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { ChatStreamRecoveryCheckpoint } from '@shared/conversation/ChatStreamRecoveryCheckpoint'
@@ -282,7 +282,7 @@ export interface ChatState {
 }
 
 export interface ChatComposerSubmission {
-  skills?: readonly SkillSelection[]
+  features?: readonly FeatureSelection[]
   displayText: string
   summary: string
   attachments: ChatAttachmentMeta[]

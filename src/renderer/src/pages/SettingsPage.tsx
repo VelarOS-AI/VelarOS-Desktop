@@ -17,9 +17,8 @@ import {
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
 import { BrowserPreferencesSettingsSection } from '@/features/browser/BrowserPreferencesSettingsSection'
+import { FeatureSettingsSection } from '@/features/features/FeatureSettingsSection'
 import { MemorySettingsSection } from '@/features/memory/MemorySettingsSection'
-import { PluginSettingsSection } from '@/features/plugins/PluginSettingsSection'
-import { SkillSettingsSection } from '@/features/skills/SkillSettingsSection'
 import {
   type SettingsFocusTarget,
   type SettingsTab,
@@ -46,10 +45,8 @@ function renderSettingsTab(
       return <PermissionsSettingsSection />
     case 'model':
       return <ModelSettingsSection providerCardRef={providerCardRef} />
-    case 'plugins':
-      return <PluginSettingsSection />
-    case 'skills':
-      return <SkillSettingsSection />
+    case 'features':
+      return <FeatureSettingsSection />
     case 'memory':
       return <MemorySettingsSection />
   }

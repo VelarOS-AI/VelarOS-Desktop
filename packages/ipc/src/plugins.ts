@@ -1,4 +1,4 @@
-/** 插件是完整安装单元；内部 Skill 按聊天选择加载。 */
+/** 旧发行清单与原生权限适配合同；产品安装和聊天选择统一由 Feature 持有。 */
 export type PluginPermissionId = 'screen-recording' | 'accessibility'
 
 export interface DesktopPluginManifest {
@@ -10,16 +10,6 @@ export interface DesktopPluginManifest {
   readonly runtime: 'markitdown'
   readonly skills: readonly string[]
   readonly permissions: readonly PluginPermissionId[]
-}
-
-export interface DesktopPlugin extends DesktopPluginManifest {
-  readonly installedVersion?: string
-  readonly enabled: boolean
-}
-
-export interface DesktopPluginInstallRequest {
-  readonly id: string
-  readonly requestId: string
 }
 
 export interface PluginPermissionStatus {

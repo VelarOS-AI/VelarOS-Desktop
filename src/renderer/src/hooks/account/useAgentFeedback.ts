@@ -5,8 +5,8 @@ import { Log } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { resolveSkillSelection } from '@/features/skills/skillSelection.utils'
-import { preloadChatComposerSkills } from '@/hooks/chat/composer/useChatComposerDraftState'
+import { resolveFeatureSelection } from '@/features/features/featureSelection.utils'
+import { preloadChatComposerFeatures } from '@/hooks/chat/composer/useChatComposerDraftState'
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { getChatState } from '@/hooks/chat/runtime/models/chatStore'
 import { getActiveSessionOrNull } from '@/hooks/chat/state/session/chatSessionPersistence'
@@ -15,7 +15,7 @@ import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
 import { getPagePath } from '@/utils/app/layout.utils'
 
-const ProblemFeedbackSkillName = '@velaros-ai/skill-problem-feedback'
+const ProblemFeedbackFeatureName = '@velaros-ai/skill-problem-feedback'
 
 /** 创建独立反馈会话并预选当前安装代次，失败在账户页可见。 */
 export function useAgentFeedback(): {
@@ -34,11 +34,12 @@ export function useAgentFeedback(): {
     pending.current = true
     setOpening(true)
     try {
-      const skills = Result.unwrap(await rendererIpc.settings.listSkills())
-      const skill = skills.find(
-        (entry) => entry.builtin && entry.manifest.name === ProblemFeedbackSkillName
+      const features = Result.unwrap(await rendererIpc.settings.listFeatures())
+      const feature = features.find(
+        (entry) => entry.builtin && entry.enabled && entry.id === ProblemFeedbackFeatureName
       )
-      if (!skill) throw new RendererError(tLatest.current('account.feedbackAgentUnavailable'))
+      if (!feature?.generation)
+        throw new RendererError(tLatest.current('account.feedbackAgentUnavailable'))
       const folderId = sessions.startNewFolder({
         title: tLatest.current('account.feedbackAgentFolder'),
       })
@@ -48,7 +49,10 @@ export function useAgentFeedback(): {
       const session = getActiveSessionOrNull(getChatState())
       if (!created || !session || session.folderId !== folderId)
         throw new RendererError(tLatest.current('account.feedbackAgentFailed'))
-      preloadChatComposerSkills(session.id, resolveSkillSelection(skills, [], [skill.generation]))
+      preloadChatComposerFeatures(
+        session.id,
+        resolveFeatureSelection(features, [], [feature.generation])
+      )
       await navigate(getPagePath('chat'))
     } catch (error) {
       Log.tag('AgentFeedback').caught('Open Agent feedback conversation failed', error)

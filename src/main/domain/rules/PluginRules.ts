@@ -7,8 +7,8 @@ export const PluginLimits = {
   files: 100_000,
   timeoutMs: 300_000,
 } as const
-export const PluginIdSchema = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/u)
-export const PluginPermissionSchema = z.enum(['screen-recording', 'accessibility'])
+const PluginIdSchema = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/u)
+const PluginPermissionSchema = z.enum(['screen-recording', 'accessibility'])
 export const PluginManifestSchema = z
   .object({
     schemaVersion: z.literal(1),

@@ -8,7 +8,7 @@ import type { ChatSuggestionItem } from '@velaros/ipc/protocol'
 import type { ChatComposerControl } from '@velaros-ai/ui/conversation/composer'
 import { optionalWhen } from '@velaros-ai/velaros/core'
 
-import { resolveSkillSelection } from '@/features/skills/skillSelection.utils'
+import { resolveFeatureSelection } from '@/features/features/featureSelection.utils'
 import type { ChatRuntimeState } from '@/hooks/chat/runtime/models/chatTypes'
 
 import type { UseChatPageComposerDraftQueueSubmissionReturn } from './useChatPageComposerDraftQueueSubmission'
@@ -23,7 +23,7 @@ interface BuildChatPageComposerControlArgs {
   stopStreaming: () => void
   wiring: Pick<
     UseChatPageComposerDraftQueueSubmissionReturn,
-    | 'skillCatalog'
+    | 'featureCatalog'
     | 'composerDraft'
     | 'composerOptions'
     | 'handleSend'
@@ -139,32 +139,28 @@ export function buildChatPageComposerControl({
         onChange: wiring.composerDraft.setShowThinkingProcess,
       },
       features: {
-        availableSkills: [
-          ...wiring.skillCatalog.skills.map((skill) => ({
-            id: skill.generation,
-            label: skill.manifest.name,
-            builtIn: skill.builtin,
-            description: [
-              skill.manifest.description,
-              ...(skill.manifest.contribution.hostCapabilities ?? []),
-              ...skill.manifest.contribution.capabilities.map((item) => item.module),
-            ]
-              .filter((value) => !!value)
-              .join(' · '),
-          })),
-          ...draft.skills
+        availableFeatures: [
+          ...wiring.featureCatalog.features
+            .filter((feature) => feature.installed && feature.enabled && feature.generation)
+            .map((feature) => ({
+              id: feature.generation!,
+              label: feature.name,
+              builtIn: feature.builtin,
+              description: feature.description,
+            })),
+          ...draft.features
             .filter(
               (selected) =>
-                !wiring.skillCatalog.skills.some(
-                  (skill) => skill.generation === selected.generation
+                !wiring.featureCatalog.features.some(
+                  (feature) => feature.enabled && feature.generation === selected.generation
                 )
             )
-            .map((selected) => ({ id: selected.generation, label: selected.name })),
+            .map((selected) => ({ id: selected.generation, label: selected.id })),
         ],
-        selectedSkillIds: draft.skills.map((skill) => skill.generation),
-        onSelectedSkillIdsChange: (ids) =>
-          wiring.composerDraft.setSkills(
-            resolveSkillSelection(wiring.skillCatalog.skills, draft.skills, ids)
+        selectedFeatureIds: draft.features.map((feature) => feature.generation),
+        onSelectedFeatureIdsChange: (ids) =>
+          wiring.composerDraft.setFeatures(
+            resolveFeatureSelection(wiring.featureCatalog.features, draft.features, ids)
           ),
         browserElementSelections: draft.browserElementSelections,
         // 语音输入已下线：没有可用的转写，麦克风按钮不显示。

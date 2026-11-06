@@ -1,11 +1,12 @@
+import type { FeatureSelection } from '@velaros/ipc'
 import type { ReasoningLevel } from '@velaros/ipc/protocol'
 
 import type { ChatInputQueuedDraft } from '@velaros-ai/ui/conversation/composer'
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
 import { isEmpty, isNotNull, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-import type { SkillSelection } from '@velaros-ai/velaros/skills/contracts'
 
+import { restoreFeatureSelections } from '@/features/features/featureSelectionSnapshot.pure'
 import { clampChatComposerInput } from '@/utils/chat/chatComposerLimits'
 import type { ChatVirtualPasteReference } from '@/utils/chat/chatVirtualPasteReferences'
 
@@ -17,7 +18,7 @@ import {
 } from './composerPersistence'
 
 export interface QueuedComposerDraft extends ChatInputQueuedDraft {
-  skills?: readonly SkillSelection[]
+  features?: readonly FeatureSelection[]
   browserElementSelections: BrowserElementSelection[]
   thinkingDepth: ReasoningLevel
   goalMode: boolean
@@ -27,7 +28,7 @@ export interface QueuedComposerDraft extends ChatInputQueuedDraft {
 }
 
 export interface EnqueueQueuedComposerDraftInput {
-  skills?: readonly SkillSelection[]
+  features?: readonly FeatureSelection[]
   value: string
   files: readonly File[]
   browserElementSelections: readonly BrowserElementSelection[]
@@ -77,10 +78,15 @@ export class QueuedComposerDraftStore {
 
   public restore(scopeId: string, stored: ReturnType<QueuedComposerDraftStore['serialize']>): void {
     if (this.queues.has(scopeId)) return
-    const drafts = stored.drafts.map((draft) => ({
-      ...draft,
-      files: restoreComposerFiles(draft.files),
-    }))
+    const drafts = stored.drafts.map((draft) => {
+      const restored = {
+        ...draft,
+        features: restoreFeatureSelections(draft),
+        files: restoreComposerFiles(draft.files),
+      }
+      Reflect.deleteProperty(restored, 'skills')
+      return restored
+    })
     this.queues.set(scopeId, {
       ...stored,
       drafts,
@@ -130,7 +136,7 @@ export class QueuedComposerDraftStore {
           id,
           createdAt: Date.now(),
           value: clampChatComposerInput(input.value).value,
-          skills: input.skills?.map((skill) => ({ ...skill, grants: [...skill.grants] })),
+          features: input.features?.map((feature) => ({ ...feature, grants: [...feature.grants] })),
           files: [...input.files],
           browserElementSelections: [...input.browserElementSelections],
           virtualPasteReferences: [...input.virtualPasteReferences],

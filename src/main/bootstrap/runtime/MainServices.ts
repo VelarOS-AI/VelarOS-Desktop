@@ -73,8 +73,7 @@ export class MainServices implements MainServicesApi {
   /** 启动时回收已退出进程的环境；安装损坏留给设置页显示，不阻断修复入口。 */
   private async collectSkillEnvironments(): Promise<void> {
     try {
-      await this.services.pluginStore.collect()
-      await this.services.skills.collect()
+      await this.services.features.collect()
     } catch (error) {
       this.log.warn('Skill 环境回收失败', error)
     }
@@ -174,7 +173,7 @@ export class MainServices implements MainServicesApi {
         },
       },
       // 聊天会话关停后不再有新命令，这时停掉全部后台进程。
-      { name: '插件安装', dispose: () => this.services.plugins.dispose() },
+      { name: 'Feature 安装', dispose: () => this.services.features.dispose() },
       { name: '桌面控制', dispose: () => this.services.computer.dispose() },
       { name: '后台命令', dispose: () => this.services.shellHosts.dispose() },
       {

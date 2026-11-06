@@ -20,6 +20,55 @@ import {
 
 const Labels = { patchOmitted: 'Too large' }
 
+void test('missing historical line counts display unknown and retain an omitted-patch explanation', () => {
+  const model = buildMessageFileChangeSummaryModel(
+    {
+      ...changes,
+      omittedFiles: 0,
+      files: [
+        {
+          ...edited,
+          additions: 0,
+          deletions: 0,
+          patch: '',
+          patches: [],
+          patchOmitted: true,
+        },
+      ],
+    },
+    Labels
+  )
+  assert.equal(model.statsOmitted, true)
+  assert.equal(model.entries[0]?.addedLabel, '+?')
+  assert.equal(model.entries[0]?.removedLabel, '-?')
+  assert.equal(model.entries[0]?.diffSummaries[0]?.rows[0]?.text, Labels.patchOmitted)
+})
+
+void test('complete counts remain available when large patch text is omitted', () => {
+  const model = buildMessageFileChangeSummaryModel(
+    {
+      ...changes,
+      omittedFiles: 0,
+      files: [
+        {
+          ...edited,
+          additions: 61,
+          deletions: 7,
+          patch: '',
+          patches: [],
+          patchOmitted: true,
+          statsOmitted: false,
+        },
+      ],
+    },
+    Labels
+  )
+  assert.equal(model.statsOmitted, false)
+  assert.equal(model.totalAdded, 61)
+  assert.equal(model.totalRemoved, 7)
+  assert.equal(model.entries[0]?.addedLabel, undefined)
+})
+
 const edited: ConversationRunFileChange = {
   path: 'src/edited.ts',
   status: 'modified',

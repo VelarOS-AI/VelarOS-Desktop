@@ -13,6 +13,7 @@
 //  - **浏览器条目按成员 id 去重，不按 URL**：一个浏览器成员 = 一个工作区，URL 只是它当前停的页。
 import { toNullable, toOptional } from '@velaros-ai/velaros/core'
 
+import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import type { WorkspaceSessionFlyoutWorkspaceState } from '@/components/business/workspace/workspaceSessionControl.shared'
 import {
@@ -164,7 +165,7 @@ function pushBrowserSiteAction(
 
   actions.push({
     kind: 'browser-site',
-    space: WorkspaceSpaceKind.Browser,
+    space: input.context?.space ?? WorkspaceSpaceKind.Browser,
     // 与侧边栏共用 member.title；只有历史数据无标题时才从 URL / 起始页回落。
     label: input.context
       ? getWorkspaceContextLabel(
@@ -222,7 +223,7 @@ export function resolveChatSpaceSwitcherItems({
   // 具体工作区的名称在各自下拉里逐项展示。detail 为分类定位说明，用于悬浮提示。
   const projectLabel = t(spaceLabelKey(WorkspaceSpaceKind.Project))
   const browserLabel = t(spaceLabelKey(WorkspaceSpaceKind.Browser))
-  return [
+  const defaults: ChatSpaceSwitcherItem[] = [
     {
       space: WorkspaceSpaceKind.System,
       label: t(spaceLabelKey(WorkspaceSpaceKind.System)),
@@ -248,6 +249,43 @@ export function resolveChatSpaceSwitcherItems({
       targetContextId: toOptional(activeBrowserWorkspaceContext?.id),
     },
   ]
+  // 新工作区复用既有绑定流程；身份、标题和活跃状态始终来自自己的注册项。
+  return spaceRegistry
+    .list()
+    .filter((descriptor) => descriptor.showInLauncher)
+    .map((descriptor) => {
+      const baseline = defaults.find(
+        (item) => spaceRegistry.get(item.space).binding === descriptor.binding
+      )!
+      const context =
+        activeWorkspaceContext?.space === descriptor.id
+          ? activeWorkspaceContext
+          : currentSession?.workspaceContexts?.find((item) => item.space === descriptor.id)
+      const active = activeWorkspaceContext
+        ? activeWorkspaceContext.space === descriptor.id
+        : descriptor.defaultForBinding && baseline.active
+      return {
+        ...baseline,
+        space: descriptor.id,
+        label: t(spaceLabelKey(descriptor.id)),
+        detail: t(spaceHintKey(descriptor.id)),
+        active,
+        disabled:
+          active ||
+          (descriptor.binding === 'root' &&
+            !context?.rootPath &&
+            (!descriptor.defaultForBinding || !baseline.targetPath)),
+        targetPath: toOptional(
+          context?.rootPath ?? (descriptor.defaultForBinding ? baseline.targetPath : null)
+        ),
+        targetUrl: toOptional(
+          context?.browserSiteUrl ?? (descriptor.defaultForBinding ? baseline.targetUrl : null)
+        ),
+        targetContextId: toOptional(
+          context?.id ?? (descriptor.defaultForBinding ? baseline.targetContextId : null)
+        ),
+      }
+    })
 }
 
 export function resolveChatSpaceSwitcherMenuActions({
@@ -272,7 +310,7 @@ export function resolveChatSpaceSwitcherMenuActions({
     const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
     actions.push({
       kind: 'system',
-      space: WorkspaceSpaceKind.System,
+      space: context.space,
       label: getWorkspaceContextLabel(context, t(spaceLabelKey(WorkspaceSpaceKind.System))),
       detail: t(spaceHintKey(WorkspaceSpaceKind.System)),
       active,
@@ -293,7 +331,7 @@ export function resolveChatSpaceSwitcherMenuActions({
     const active = context.id === activeMemberSessionId && !isBrowserWorkspaceActive
     actions.push({
       kind: 'project-root',
-      space: WorkspaceSpaceKind.Project,
+      space: context.space,
       label: getWorkspaceContextLabel(
         context,
         context.rootPath
@@ -341,5 +379,17 @@ export function resolveChatSpaceSwitcherMenuActions({
       disabled: workspace.isMutating,
     }
   )
+  const addKinds = { none: 'add-system', root: 'add-project', site: 'add-browser' } as const
+  for (const descriptor of spaceRegistry.list()) {
+    if (descriptor.defaultForBinding || !descriptor.showInLauncher) continue
+    actions.push({
+      kind: addKinds[descriptor.binding],
+      space: descriptor.id,
+      label: t('workspace.add'),
+      detail: t(spaceHintKey(descriptor.id)),
+      active: false,
+      disabled: workspace.isMutating,
+    })
+  }
   return actions
 }

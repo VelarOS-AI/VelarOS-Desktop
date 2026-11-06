@@ -18,8 +18,7 @@ const SettingsTabLabelKeys = {
   permissions: 'settings.tabPermissions',
   model: 'settings.tabModel',
   memory: 'settings.tabMemory',
-  skills: 'settings.tabSkills',
-  plugins: 'settings.tabPlugins',
+  features: 'settings.tabFeatures',
 } as const satisfies Record<SettingsTab, MessageKey>
 
 export const SettingsTabRouteDefinitions: ReadonlyArray<{

@@ -54,8 +54,10 @@ export const MessageFileChangeSummary = memo(
         <div className={styles.header}>
           <div className={styles.headerSummary}>
             <Text>{t('chat.fileChangeSummaryFilesChanged', { count: summary.fileCount })}</Text>
-            <Text className={styles.added}>+{summary.totalAdded}</Text>
-            <Text className={styles.removed}>-{summary.totalRemoved}</Text>
+            <Text className={styles.added}>+{summary.statsOmitted ? '?' : summary.totalAdded}</Text>
+            <Text className={styles.removed}>
+              -{summary.statsOmitted ? '?' : summary.totalRemoved}
+            </Text>
           </div>
           {(!!onReviewEntries || changes.source === 'controlled') && (
             <Button

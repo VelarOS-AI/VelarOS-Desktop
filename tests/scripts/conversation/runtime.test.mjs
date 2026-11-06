@@ -21,6 +21,52 @@ import {
 } from '@velaros-ai/velaros/skills'
 
 const root = resolve(import.meta.dirname, '../../..')
+
+test('Feature 可视化选择通过真实 Node 与宿主 SDK 交付小部件', { timeout: 60000 }, async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call === 1) {
+        assert.match(input.instructions, /最终汇总前加载/u)
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `
+        import assert from 'node:assert/strict';
+        import {load} from 'velaros:features';
+        const loaded = await load({id:'visualization'});
+        assert.match(loaded.instructions,/根据内容选择表现方式/);
+        import {showMermaid} from 'feature:visualization';
+        await showMermaid({title:'Feature 验收流程',source:'flowchart LR\\n A[资料] --> B[分析] --> C[结论]'});
+        console.log('FEATURE-WIDGET-DELIVERED');
+      `
+          ),
+        }
+      } else yield { type: 'text', text: done(input, '已按所选能力交付可视化汇报。') }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { fixtureFeatures: true }
+  )
+  const feature = (await f.options.features.catalog()).find((item) => item.id === 'visualization')
+  assert(feature?.generation)
+  const run = f.runtime.resolve('session').submit(
+    {},
+    {
+      ...request(f.workspace, '分析流程并汇总'),
+      features: [{ id: feature.id, generation: feature.generation, grants: feature.grants }],
+    }
+  )
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+  const widget = f.events.find((event) => event.kind === 'conversation-widget')
+  assert(widget, JSON.stringify(f.events.slice(-12)))
+  assert.equal(widget.payload.title, 'Feature 验收流程')
+  assert.match(widget.payload.code, /mermaid@12\.3\.0/u)
+  assert.match(JSON.stringify(f.frames), /FEATURE-WIDGET-DELIVERED/u)
+  assert.equal(f.frames.length, 2)
+})
 await mkdir(join(root, '.velaros/workspace'), { recursive: true })
 const build = await mkdtemp(join(root, '.velaros/workspace/platform-test-'))
 after(() => rm(build, { recursive: true, force: true }))
@@ -48,6 +94,10 @@ const {
   createShellHostRegistry,
   MemoryService,
   AgentFeedbackService,
+  FeatureService,
+  FeatureStore,
+  FeatureImport,
+  PluginStore,
 
   resolveStandardNodeExecutable,
 } = await import(pathToFileURL(bundle).href)
@@ -681,16 +731,36 @@ async function fixture(t, generate, overrides = {}) {
     nodeVersion: process.versions.node,
     builtins: [
       ...builtinSkillDirectories(),
-      ...['problem-feedback', 'office', 'computeruse'].map((id) =>
-        join(root, 'resources/skills', id)
-      ),
+      ...[
+        'problem-feedback',
+        'office',
+        'computeruse',
+        ...(overrides.fixtureFeatures ? ['visualization'] : []),
+      ].map((id) => join(root, 'resources/skills', id)),
     ],
     packages: nodeRuntimePackages.defaults(),
     lock: createExclusiveSqliteLock(() => new DatabaseSync(join(store, 'lock.sqlite'))),
     installer: { install: async () => assert.fail('unexpected installation') },
   })
+  const featureDirectory = join(directory, 'features')
+  const features = overrides.fixtureFeatures
+    ? new FeatureService(
+        skills,
+        new FeatureStore(
+          featureDirectory,
+          createExclusiveSqliteLock(() => new DatabaseSync(join(featureDirectory, 'lock.sqlite')))
+        ),
+        new FeatureImport(join(featureDirectory, 'staging')),
+        new PluginStore(join(directory, 'plugins'), join(root, 'resources/plugins')),
+        {
+          getPluginManifest: async () => assert.fail('unexpected distribution lookup'),
+          fetchPluginArtifact: async () => assert.fail('unexpected download'),
+        }
+      )
+    : undefined
   const options = {
     skills,
+    features,
     nodeExecutable: resolveStandardNodeExecutable(),
     shells,
     dataDir: join(directory, 'state'),
@@ -1819,7 +1889,7 @@ test('a browser session drives its page through velaros:browser and sees the pag
     .submit({}, { ...request(undefined, '随便聊聊'), sessionId: 'plain' })
   await plain.accepted
   await plain.completed
-  assert.match(f.frames.at(-1).instructions, /当前是系统工作区/)
+  assert.match(f.frames.at(-1).instructions, /当前是日常工作区/)
   assert.doesNotMatch(f.frames.at(-1).instructions, /当前是浏览器工作区/)
   assert(
     !/velaros:(?:project|code)/u.test(f.frames.at(-1).instructions),
@@ -1873,7 +1943,11 @@ test('browser workspace merges its internal Skill with an explicit selection onc
         {
           ...request(f.workspace, '核对浏览器工作区的 Skill'),
           space: 'browser',
-          skills,
+          features: skills.map((item) => ({
+            id: item.name,
+            generation: item.generation,
+            grants: item.grants,
+          })),
         }
       )
       await run.accepted
@@ -2873,8 +2947,8 @@ test(
       if(!index.some(item=>item.module==='velaros:project')) throw Error('project package unavailable');
       if(index.some(item=>['velaros:shell','velaros:files'].includes(item.module))) throw Error('unexpected capability');
       const {execa}=await import('execa'); const {diffLines}=await import('diff');
-      const {rgPath}=await import('@vscode/ripgrep');const {globby}=await import('globby');const {parse}=await import('yaml');
-      if(parse('answer: 42').answer!==42 || !(await globby('*.txt')).includes('native.txt')) throw Error('default packages failed');
+      const {rgPath}=await import('@vscode/ripgrep');const {globby}=await import('globby');
+      if(!(await globby('*.txt')).includes('native.txt')) throw Error('default packages failed');
       console.log((await execa(rgPath,['standard','native.txt'])).stdout);
       if(!diffLines('a','b').length) throw Error('diff unavailable');
       const entry=index.find(item=>item.module==='velaros:sessions');
@@ -2908,9 +2982,11 @@ test(
     assert.match(JSON.stringify(f.frames[1]), /42/)
     // 评审预算不是运行时截断线；先保留合同/示例，必要增长时连同原因调整字段。
     const instructionReview = {
-      // 17 个默认库、原文冲突保护示例及验证指导；给必要说明留余量，不为过门禁删语义。
+      // 核心默认库、原文冲突保护示例及验证指导；给必要说明留余量，不为过门禁删语义。
       // 软性项目编辑指引保留 Node/命令例外及一次提交路径，归一化目录后实测 4938 字符。
       maxChars: 5100,
+      // 项目常用事务合同常驻，减少模型查询声明的往返；基础说明预算独立守住。
+      projectContractChars: 1100,
     }
     // 工作目录随系统临时路径变化；先验证真实绑定，再度量固定指令。
     const instructions = f.frames[0].instructions
@@ -2918,7 +2994,8 @@ test(
     assert.ok(instructions.includes(`cwd:${workspacePath}`), instructions)
     const stableInstructions = instructions.replaceAll(workspacePath, '"<workspace>"')
     assert.ok(
-      stableInstructions.length <= instructionReview.maxChars,
+      stableInstructions.length <=
+        instructionReview.maxChars + instructionReview.projectContractChars,
       `instruction chars: ${stableInstructions.length}\n${stableInstructions}`
     )
     assert.ok(
@@ -3047,7 +3124,13 @@ test(
       generation: installed.generation,
       grants: ['skill:conversation-proof'],
     }
-    const run = port.submit({}, { ...request(f.workspace, '验证已选择的 Skill'), skills: [chosen] })
+    const run = port.submit(
+      {},
+      {
+        ...request(f.workspace, '验证已选择的 Skill'),
+        features: [{ id: chosen.name, generation: chosen.generation, grants: chosen.grants }],
+      }
+    )
     await run.accepted
     await run.completed
     const first = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
@@ -3077,7 +3160,7 @@ test(
       {},
       {
         ...request(f.workspace, '验证本轮授权隔离'),
-        skills: [{ ...chosen, grants: [] }],
+        features: [{ id: chosen.name, generation: chosen.generation, grants: [] }],
       }
     )
     await next.accepted
@@ -3172,9 +3255,9 @@ test(
       {},
       {
         ...request(f.workspace, 'Report this VelarOS issue'),
-        skills: [
+        features: [
           {
-            name: installed.manifest.name,
+            id: installed.manifest.name,
             generation: installed.generation,
             grants: ['velaros:feedback'],
           },
@@ -3282,7 +3365,11 @@ test(
           {
             ...request(undefined, 'Verify selected skills'),
             space: 'system',
-            skills: selection,
+            features: selection.map((item) => ({
+              id: item.name,
+              generation: item.generation,
+              grants: item.grants,
+            })),
           }
         )
         await run.accepted
@@ -3590,11 +3677,11 @@ test('project transactions emit bottom change summaries for existing text files'
     t,
     async function* (input, _signal, call) {
       if (call === 1) {
-        assert.match(input.instructions, /优先使用 velaros:project/)
+        assert.match(input.instructions, /修改项目文件优先用 commit/)
         assert.match(input.instructions, /不强制所有写入走事务/)
         assert.match(input.instructions, /node:fs\/promises/)
         assert.match(input.instructions, /commit\(\{changes\}\)/)
-        assert.match(input.instructions, /可直接使用 Node 或命令/)
+        assert.match(input.instructions, /可直接用 Node 或命令/)
         assert.match(input.instructions, /不为补记录重复写入/)
       }
       yield {
@@ -3842,20 +3929,23 @@ test('project browser Skill routes browser, devtools and CDP through the Desktop
               call === 1
                 ? execute(
                     input,
-                    `import assert from 'node:assert/strict';
-                    import {load} from 'velaros:skills';
+                    `import {load} from 'velaros:skills';console.log(await load({name:${JSON.stringify(BuiltinSkillNames.browser)}}));`
+                  )
+                : call === 2
+                  ? execute(
+                      input,
+                      `import assert from 'node:assert/strict';
                     import {open,state} from 'velaros:browser';
                     import {zoom} from 'velaros:devtools';
                     import {send} from 'velaros:cdp';
-                    await load({name:${JSON.stringify(BuiltinSkillNames.browser)}});
                     await open({url:${JSON.stringify(url)}});
                     assert.equal((await state()).page.url,${JSON.stringify(url)});
                     assert.equal((await zoom({action:'set',zoomFactor:1.25})).zoomFactor,1.25);
                     const protocol=await send({method:'Runtime.evaluate',params:{expression:'document.title'}});
                     assert.equal(protocol.result.value,${JSON.stringify(space)});
                     console.log('BROWSER-SKILL-VERIFIED');`
-                  )
-                : done(input),
+                    )
+                  : done(input),
           }
           yield { type: 'finish', reason: 'stop' }
         },
@@ -3872,19 +3962,19 @@ test('project browser Skill routes browser, devtools and CDP through the Desktop
         {
           ...request(space === 'system' ? undefined : f.workspace, '打开网页并调试'),
           space,
-          skills: [],
+          features: [],
         }
       )
       await run.accepted
       await run.completed
       assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
-      assert.equal(f.frames.length, 2)
+      assert.equal(f.frames.length, 3)
       assert.deepEqual(hostCalls, [
         ['open', url],
         ['zoom', 1.25],
         ['cdp', 'Runtime.evaluate'],
       ])
-      const environment = JSON.parse(f.frames[1].materials[0].text).partitions.runtime.environment
+      const environment = JSON.parse(f.frames[2].materials[0].text).partitions.runtime.environment
       assert.equal(environment.browser, url)
       assert.equal(environment.workspace, `${space}; full local access`)
       const calls = f.events
@@ -3895,7 +3985,7 @@ test('project browser Skill routes browser, devtools and CDP through the Desktop
           calls.some((call) => call.moduleId === moduleId && call.status === 'succeeded'),
           moduleId
         )
-      assert.match(JSON.stringify(f.frames[1]), /BROWSER-SKILL-VERIFIED/u)
+      assert.match(JSON.stringify(f.frames[2]), /BROWSER-SKILL-VERIFIED/u)
     })
   }
 })

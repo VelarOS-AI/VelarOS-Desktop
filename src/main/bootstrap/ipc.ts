@@ -8,13 +8,12 @@ import { createCloudAccountIpc } from '../adapters/ipc/CloudAccountIpc'
 import { createConfigIpc } from '../adapters/ipc/ConfigIpc'
 import { createDesktopPermissionIpc } from '../adapters/ipc/DesktopPermissionIpc'
 import { createDesktopUpdateIpc } from '../adapters/ipc/DesktopUpdateIpc'
+import { createFeatureIpc } from '../adapters/ipc/FeatureIpc'
 import { createHistoryIpc } from '../adapters/ipc/HistoryIpc'
 import { createIpcRegistry, type IpcRegistryApi } from '../adapters/ipc/IpcRegistry'
 import { createMemoryIpc } from '../adapters/ipc/MemoryIpc'
 import { ModelIpc } from '../adapters/ipc/ModelIpc'
-import { createPluginIpc } from '../adapters/ipc/PluginIpc'
 import { createProjectFilesIpc } from '../adapters/ipc/ProjectFilesIpc'
-import { createSkillIpc } from '../adapters/ipc/SkillIpc'
 import { createStorageIpc } from '../adapters/ipc/StorageIpc'
 import { createVelarHooksIpc } from '../adapters/ipc/VelarHooksIpc'
 import { createWorkspaceIpc } from '../adapters/ipc/WorkspaceIpc'
@@ -51,13 +50,12 @@ export function createApplicationIpcRegistry(services: ServiceBundle): IpcRegist
         roots: services.workspaceRootService,
       }),
       createMemoryIpc(services.memoryService),
-      createSkillIpc(services.skills),
-      createPluginIpc(services.plugins),
+      createFeatureIpc(services.features),
       createDesktopUpdateIpc(services.desktopUpdateService),
       createCloudAccountIpc(services.cloudAccountService),
       createConfigIpc(services.configService),
       createStorageIpc(projectDirectoryStore),
-      createDesktopPermissionIpc(assemblePermissions(services.configService, services.plugins)),
+      createDesktopPermissionIpc(assemblePermissions(services.configService, services.features)),
       new ChatIpc(services.chatService, services.hookBridge, services.hookTaskDelivery),
       createVelarHooksIpc(services.velarHookGuideRelay, sessionAccess),
       new ModelIpc(services.modelService),

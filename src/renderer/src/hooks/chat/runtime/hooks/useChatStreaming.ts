@@ -48,8 +48,8 @@ export function useChatStreaming({ locale }: UseChatStreamingOptions): UseChatSt
 
   const lifecycle = useChatStreamingLifecycle({
     registry,
-    finalize,
     pacer,
+    flushSessionCache: applicators.flushSessionCache,
   })
 
   const applyRecoveredStreamSnapshot = useMemoizedFn((snapshot: ChatStreamSnapshot): void => {
