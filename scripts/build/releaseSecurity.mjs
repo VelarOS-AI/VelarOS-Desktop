@@ -131,6 +131,7 @@ async function assertSafeFileTree(root, label, options = {}) {
   const files = await collectFiles(root, options)
   for (const path of files) {
     const relativePath = relative(root, path)
+    if (options.contractFiles?.has(path)) continue
     if (!(
       options.declarationRoot &&
       path.startsWith(`${options.declarationRoot}${sep}`) &&
@@ -142,6 +143,36 @@ async function assertSafeFileTree(root, label, options = {}) {
     await assertNoSourceMapDirective(path, label)
   }
   return files
+}
+
+/** Feature 的模块合同是运行时资源；仅接受清单声明且与源文件字节一致的声明。 */
+async function assertPackagedFeatureContracts(resourcesDirectory, root = repoRoot) {
+  const contracts = new Set()
+  const sourceRoot = join(root, 'resources', 'skills')
+  for (const entry of await readdir(sourceRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const source = join(sourceRoot, entry.name)
+    const target = join(resourcesDirectory, 'skills', entry.name)
+    const manifestBytes = await readFile(join(source, 'package.json'))
+    if (!(await readFile(join(target, 'package.json'))).equals(manifestBytes))
+      throw new Error(`Feature 清单与发布源不一致：${entry.name}`)
+    const manifest = JSON.parse(manifestBytes.toString('utf8'))
+    for (const capability of manifest.agentSkill?.capabilities ?? []) {
+      const contract = capability.contract
+      if (
+        typeof contract !== 'string' ||
+        !/\.d\.[cm]?ts$/u.test(contract) ||
+        contract.split(/[\\/]/u).some((part) => part === '..') ||
+        !resolve(source, contract).startsWith(`${source}${sep}`)
+      )
+        throw new Error(`Feature 模块合同路径无效：${entry.name}`)
+      const packaged = join(target, contract)
+      if (!(await readFile(packaged)).equals(await readFile(join(source, contract))))
+        throw new Error(`Feature 模块合同与发布源不一致：${entry.name}/${contract}`)
+      contracts.add(packaged)
+    }
+  }
+  return contracts
 }
 
 async function assertSafeUnpackedTree(root) {
@@ -525,6 +556,10 @@ async function afterPack(context) {
   await assertNodeRuntimePackages(join(resourcesDirectory, 'node-runtime'), standardNode)
 
   await assertSafeFileTree(resourcesDirectory, '应用 resources', {
+    contractFiles: await assertPackagedFeatureContracts(
+      resourcesDirectory,
+      context.packager.info.projectDir
+    ),
     declarationRoot: join(resourcesDirectory, 'node-runtime'),
     ignore: (path) =>
       path === archivePath || path === unpackedRoot || path.startsWith(`${unpackedRoot}/`),
@@ -622,6 +657,7 @@ export {
   describeAsarEntry,
   assertMacWebAuthnProvisioningProfile,
   assertNoPlatformRequire,
+  assertPackagedFeatureContracts,
   assertPackagedTerminalBackend,
   assertPackagedTypeScriptStandardLibrary,
   assertSafeArchiveEntries,

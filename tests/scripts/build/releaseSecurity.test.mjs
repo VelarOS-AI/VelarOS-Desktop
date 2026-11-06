@@ -10,6 +10,7 @@ import { assertExternalEsmArchive } from '../../../scripts/build/externalEsmArch
 import {
   assertMacWebAuthnProvisioningProfile,
   assertNoPlatformRequire,
+  assertPackagedFeatureContracts,
   assertPackagedTerminalBackend,
   assertPackagedTypeScriptStandardLibrary,
   assertSafeArchiveEntries,
@@ -125,6 +126,27 @@ test('Skill npm declarations stay readable within the verified runtime resource 
     await assert.rejects(assertSafeFileTree(root, 'resources', options), /源码或 source map/u)
     await rm(target)
   }
+})
+
+test('Feature contracts must be declared and byte-identical to the release source', async () => {
+  const manifest = JSON.stringify({
+    agentSkill: { capabilities: [{ contract: 'provider.d.ts' }] },
+  })
+  const files = {
+    'skills/widget/package.json': manifest,
+    'skills/widget/provider.d.ts': 'export function show(): Promise<null>;',
+  }
+  const source = await fixture(
+    Object.fromEntries(Object.entries(files).map(([path, text]) => [`resources/${path}`, text]))
+  )
+  const resources = await fixture(files)
+  const contractFiles = await assertPackagedFeatureContracts(resources, source)
+  await assert.doesNotReject(assertSafeFileTree(resources, 'resources', { contractFiles }))
+  await writeFile(join(resources, 'skills/widget/undeclared.d.ts'), 'export {}')
+  await assert.rejects(assertSafeFileTree(resources, 'resources', { contractFiles }), /源码/u)
+  await rm(join(resources, 'skills/widget/undeclared.d.ts'))
+  await writeFile(join(resources, 'skills/widget/provider.d.ts'), 'export {}')
+  await assert.rejects(assertPackagedFeatureContracts(resources, source), /合同与发布源不一致/u)
 })
 
 test('rejects hidden sourceMappingURL directives inside bundles', async () => {
