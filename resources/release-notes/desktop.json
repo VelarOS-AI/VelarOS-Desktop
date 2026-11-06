@@ -3,7 +3,7 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
-      "version": "0.3.0",
+      "version": "0.3.1",
       "releasedAt": "2026-11-06",
       "title": {
         "zh": "统一 Feature 能力与按需运行环境",

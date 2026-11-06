@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -157,6 +158,23 @@ export async function assertNodeRuntimePackages(directory, executable) {
     manifest.files,
     '默认 Node 环境的文件缺失、增加或被改动'
   )
+  // 打包产物仍可能位于仓库内；使用同字节副本，避免原生解析借用上层开发依赖。
+  const parent = await realpath(tmpdir())
+  const temporary = await mkdtemp(join(parent, 'velaros-node-resource-probe-'))
+  try {
+    const isolated = join(temporary, 'runtime')
+    await cp(directory, isolated, { recursive: true })
+    assert.deepEqual(await inventory(isolated), manifest.files, '隔离探针的资源副本与产物不一致')
+    return await probeNodeRuntimePackages(isolated, executable, manifest)
+  } finally {
+    const target = await realpath(temporary)
+    assert.match(relative(parent, target), /^velaros-node-resource-probe-[^\\/]+$/u)
+    await rm(target, { recursive: true, force: true })
+  }
+}
+
+/** 在仓库之外执行实际资源，包目录与发行 Node 可执行文件保持各自身份。 */
+async function probeNodeRuntimePackages(directory, executable, manifest) {
   const { stdout } = await promisify(execFile)(
     executable,
     [
@@ -169,7 +187,7 @@ export async function assertNodeRuntimePackages(directory, executable) {
     import {readFile} from 'node:fs/promises';
     assert.equal(JSON.parse(await readFile('package.json','utf8')).type,'module');
     for (const name of ['yaml','fs-extra','cheerio','csv-parse','csv-stringify','lodash-es','date-fns','p-limit','jszip','zod','typescript','ts-morph']) {
-      await assert.rejects(import(name),{code:'ERR_MODULE_NOT_FOUND'});
+      await assert.rejects(import(name),{code:'ERR_MODULE_NOT_FOUND'},name);
     }
     assert((await globby('package.json')).includes('package.json'));
     await assert.rejects(globby('{'.repeat(4000)+'a,b'+'}'.repeat(4000)),/maximum depth/);
