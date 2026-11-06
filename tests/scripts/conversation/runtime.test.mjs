@@ -22,51 +22,6 @@ import {
 
 const root = resolve(import.meta.dirname, '../../..')
 
-test('Feature 可视化选择通过真实 Node 与宿主 SDK 交付小部件', { timeout: 60000 }, async (t) => {
-  const f = await fixture(
-    t,
-    async function* (input, _signal, call) {
-      if (call === 1) {
-        assert.match(input.instructions, /最终汇总前加载/u)
-        yield {
-          type: 'text',
-          text: execute(
-            input,
-            `
-        import assert from 'node:assert/strict';
-        import {load} from 'velaros:features';
-        const loaded = await load({id:'visualization'});
-        assert.match(loaded.instructions,/根据内容选择表现方式/);
-        import {showMermaid} from 'feature:visualization';
-        await showMermaid({title:'Feature 验收流程',source:'flowchart LR\\n A[资料] --> B[分析] --> C[结论]'});
-        console.log('FEATURE-WIDGET-DELIVERED');
-      `
-          ),
-        }
-      } else yield { type: 'text', text: done(input, '已按所选能力交付可视化汇报。') }
-      yield { type: 'finish', reason: 'stop' }
-    },
-    { fixtureFeatures: true }
-  )
-  const feature = (await f.options.features.catalog()).find((item) => item.id === 'visualization')
-  assert(feature?.generation)
-  const run = f.runtime.resolve('session').submit(
-    {},
-    {
-      ...request(f.workspace, '分析流程并汇总'),
-      features: [{ id: feature.id, generation: feature.generation, grants: feature.grants }],
-    }
-  )
-  await run.accepted
-  await run.completed
-  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
-  const widget = f.events.find((event) => event.kind === 'conversation-widget')
-  assert(widget, JSON.stringify(f.events.slice(-12)))
-  assert.equal(widget.payload.title, 'Feature 验收流程')
-  assert.match(widget.payload.code, /mermaid@12\.3\.0/u)
-  assert.match(JSON.stringify(f.frames), /FEATURE-WIDGET-DELIVERED/u)
-  assert.equal(f.frames.length, 2)
-})
 await mkdir(join(root, '.velaros/workspace'), { recursive: true })
 const build = await mkdtemp(join(root, '.velaros/workspace/platform-test-'))
 after(() => rm(build, { recursive: true, force: true }))
@@ -117,6 +72,52 @@ const workerBuild = spawnSync(
   { cwd: root, encoding: 'utf8' }
 )
 assert.equal(workerBuild.status, 0, workerBuild.stderr)
+
+test('Feature 可视化选择通过真实 Node 与宿主 SDK 交付小部件', { timeout: 60000 }, async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call === 1) {
+        assert.match(input.instructions, /最终汇总前加载/u)
+        yield {
+          type: 'text',
+          text: execute(
+            input,
+            `
+        import assert from 'node:assert/strict';
+        import {load} from 'velaros:features';
+        const loaded = await load({id:'visualization'});
+        assert.match(loaded.instructions,/根据内容选择表现方式/);
+        import {showMermaid} from 'feature:visualization';
+        await showMermaid({title:'Feature 验收流程',source:'flowchart LR\\n A[资料] --> B[分析] --> C[结论]'});
+        console.log('FEATURE-WIDGET-DELIVERED');
+      `
+          ),
+        }
+      } else yield { type: 'text', text: done(input, '已按所选能力交付可视化汇报。') }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    { fixtureFeatures: true }
+  )
+  const feature = (await f.options.features.catalog()).find((item) => item.id === 'visualization')
+  assert(feature?.generation)
+  const run = f.runtime.resolve('session').submit(
+    {},
+    {
+      ...request(f.workspace, '分析流程并汇总'),
+      features: [{ id: feature.id, generation: feature.generation, grants: feature.grants }],
+    }
+  )
+  await run.accepted
+  await run.completed
+  assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-8)))
+  const widget = f.events.find((event) => event.kind === 'conversation-widget')
+  assert(widget, JSON.stringify(f.events.slice(-12)))
+  assert.equal(widget.payload.title, 'Feature 验收流程')
+  assert.match(widget.payload.code, /mermaid@12\.3\.0/u)
+  assert.match(JSON.stringify(f.frames), /FEATURE-WIDGET-DELIVERED/u)
+  assert.equal(f.frames.length, 2)
+})
 
 // HTTP 夹具遵循实际发送的协议；原生响应通过 done 回执收尾，文本响应携带当前帧控制标记。
 function reviewResponse(phase) {
