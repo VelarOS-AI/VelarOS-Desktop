@@ -5,6 +5,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import type {
   ChatStreamEvent,
+  ChatStreamSnapshot,
   InteractionAnswer,
   StreamAwaitingInputPayload,
 } from '@velaros/ipc/protocol'
@@ -154,14 +155,18 @@ function liveSession(sessionId: string) {
   getChatStreamConsumer(sessionId).prepareForStreamStart()
   const clock = frames()
   let route: Nullable<ReturnType<typeof createChatStreamEventRouter>> = null
+  let recover: Nullable<(snapshot: ChatStreamSnapshot) => void> = null
   function Capture() {
     const registry = useChatStreamingSessionRegistry()
     const finalize = useChatStreamingFinalize({ registry, locale: 'zh-CN' })
-    const { applicator, flushSessionCache } = useChatStreamingEventApplicators({
-      locale: 'zh-CN',
-      registry,
-      finalize,
-    })
+    const { applicator, flushSessionCache, applyStreamSnapshot } = useChatStreamingEventApplicators(
+      {
+        locale: 'zh-CN',
+        registry,
+        finalize,
+      }
+    )
+    recover = applyStreamSnapshot
     const pacer = createDesktopChatStreamPacer({ applicator, registry }, { timers: clock.timers })
     route = createChatStreamEventRouter({ registry, pacer, replayPendingLog: flushSessionCache })
     return null
@@ -191,6 +196,13 @@ function liveSession(sessionId: string) {
       for (const event of events)
         route!({ sourceSessionId: sessionId, event, sequence: ++sequence })
       clock.drain()
+    },
+    recover(events: ChatStreamEvent[]): void {
+      recover!({
+        sourceSessionId: sessionId,
+        isStreaming: false,
+        items: events.map((event) => ({ kind: 'event', sequence: ++sequence, event })),
+      } as ChatStreamSnapshot)
     },
     session: (): ChatSession => getChatState().sessions.find((item) => item.id === sessionId)!,
     streaming: (): boolean => getChatStreamConsumer(sessionId).isActive,
@@ -360,4 +372,83 @@ void test('model commentary during a pending form remains visible without answer
   live.receive(answered, approval('answered'))
   assert.equal(live.session().runtime.status, 'running')
   assert.equal(live.session().runtime.awaitingConfirmationId, null)
+})
+
+for (const visible of [true, false]) {
+  void test(`late changes insert after completion without reopening streaming, visible=${visible}`, () => {
+    const live = liveSession(`late-changes-${visible}`)
+    live.receive(answerText, { type: 'state', payload: { kind: 'done' } }, { type: 'end' })
+    live.setVisible(visible)
+    const status = live.session().runtime.status
+    live.receive({
+      type: 'notice',
+      kind: 'conversation-run-changes',
+      payload: {
+        source: 'controlled',
+        runId: RunId,
+        capturedAt: 123,
+        root: '/project',
+        omittedFiles: 0,
+        error: null,
+        files: [
+          {
+            path: 'a.ts',
+            status: 'modified',
+            additions: 1,
+            deletions: 1,
+            binary: false,
+            patch: '',
+            patches: [],
+            patchOmitted: false,
+          },
+        ],
+      },
+    })
+    assert.equal(live.session().runtime.status, status)
+    assert.equal(live.streaming(), false)
+    assert.equal(
+      live.session().messages.find((message) => message.runChanges)?.runChanges?.capturedAt,
+      123
+    )
+  })
+}
+
+void test('stopped snapshot restores post-run changes without replaying running state', () => {
+  const live = liveSession('stopped-snapshot-changes')
+  live.receive(answerText, { type: 'state', payload: { kind: 'done' } }, { type: 'end' })
+  getChatStreamConsumer('stopped-snapshot-changes').markUserAborted()
+  const status = live.session().runtime.status
+  live.recover([
+    { type: 'state', payload: { kind: 'phase', teamPhase: 'executing' } },
+    {
+      type: 'notice',
+      kind: 'conversation-run-changes',
+      payload: {
+        source: 'controlled',
+        runId: RunId,
+        capturedAt: 456,
+        root: '/project',
+        omittedFiles: 0,
+        error: null,
+        files: [
+          {
+            path: 'a.ts',
+            status: 'modified',
+            additions: 1,
+            deletions: 1,
+            binary: false,
+            patch: '',
+            patches: [],
+            patchOmitted: false,
+          },
+        ],
+      },
+    },
+  ])
+  assert.equal(live.session().runtime.status, status)
+  assert.equal(live.streaming(), false)
+  assert.equal(
+    live.session().messages.find((message) => message.runChanges)?.runChanges?.capturedAt,
+    456
+  )
 })

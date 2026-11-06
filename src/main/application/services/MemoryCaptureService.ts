@@ -40,6 +40,13 @@ const RetryMaxMs = 30 * 60_000
 const ExtractionTimeoutMs = 90_000
 const ExistingMemoryLimit = 32
 
+/** 兼容旧账本的逐回合消息身份；当前前端按一次运行持久化一条助手消息。 */
+function matchesPersistedMemoryMessage(taskMessageId: string, persistedMessageId: string): boolean {
+  if (taskMessageId === persistedMessageId) return true
+  const legacy = /^conversation:([^:]+):[^:]+$/u.exec(taskMessageId)
+  return Boolean(legacy && persistedMessageId === `conversation:run:${legacy[1]}`)
+}
+
 export class MemoryCaptureService {
   private readonly timers = new TimerScope({ name: 'MemoryCapture' })
   private readonly log = Log.tag('MemoryCapture')
@@ -143,10 +150,14 @@ export class MemoryCaptureService {
   public async acknowledgeTask(sessionId: string, messageIds: readonly string[]): Promise<void> {
     await this.options.store.transact((state) => {
       for (const job of state.jobs) {
-        if (job.sessionId === sessionId && job.task && messageIds.includes(job.task.messageId)) {
-          if (!job.acknowledged) job.retryAt = this.now() + 3000
-          job.acknowledged = true
-        }
+        const task = job.task
+        if (job.sessionId !== sessionId || !task) continue
+        if (
+          !messageIds.some((messageId) => matchesPersistedMemoryMessage(task.messageId, messageId))
+        )
+          continue
+        if (!job.acknowledged) job.retryAt = this.now() + 3000
+        job.acknowledged = true
       }
     })
     if (this.started && !this.closed) this.wake()
@@ -415,7 +426,11 @@ export class MemoryCaptureService {
           signal.throwIfAborted()
           assertAccess()
           await scope.save(
-            { ...entry, content, expectedRevision: toNullable(revisions[entry.id]) },
+            {
+              ...entry,
+              content,
+              expectedRevision: toNullable(revisions[entry.id]),
+            },
             signal
           )
         }

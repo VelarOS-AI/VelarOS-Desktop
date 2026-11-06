@@ -296,19 +296,19 @@ test('completed tasks require more than fifteen turns and frontend settlement', 
     role: 'assistant',
     text: '长任务',
     outcome: 'completed',
-    task: { ...task, completedTurns: 16 },
+    task: { ...task, completedTurns: 16, messageId: 'conversation:legacy-run:legacy-turn' },
   })
   await f.service.processPending()
   assert.equal(calls, 0)
   await f.service.acknowledgeTask('session-a', ['other'])
   await f.service.processPending()
   assert.equal(calls, 0)
-  await f.service.acknowledgeTask('session-a', ['answer'])
+  await f.service.acknowledgeTask('session-a', ['conversation:run:legacy-run'])
   f.state.now += 3000
   await f.service.processPending()
   assert.equal(calls, 1)
   assert.equal((await f.memories.scope('project:a').list()).length, 1)
-  await f.service.acknowledgeTask('session-a', ['answer'])
+  await f.service.acknowledgeTask('session-a', ['conversation:run:legacy-run'])
   f.state.now += 3000
   await f.service.processPending()
   assert.equal(calls, 1)
@@ -487,7 +487,9 @@ test('shutdown aborts extraction, keeps its durable input, and prevents late com
   const f = await fixture(async (_input, signal) => {
     entered.resolve()
     await new Promise<void>((_resolve, reject) =>
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      signal.addEventListener('abort', () => reject(signal.reason), {
+        once: true,
+      })
     )
     return { summary: '', memories: [] }
   })
@@ -501,7 +503,10 @@ test('shutdown aborts extraction, keeps its durable input, and prevents late com
 })
 
 test('an old run cannot enqueue its answer after deletion and repopulate the session summary', async () => {
-  const f = await fixture(async (input) => ({ summary: input.source.text, memories: [] }))
+  const f = await fixture(async (input) => ({
+    summary: input.source.text,
+    memories: [],
+  }))
   const capture = await f.service.bind('project:a', 'session-a')
   await f.service.remove('project:a', { id: 'reply-style' })
   await capture({

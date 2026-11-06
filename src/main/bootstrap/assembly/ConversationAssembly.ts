@@ -17,8 +17,8 @@ import type { VelarHookRuntimeApi } from '@main/adapters/hooks/VelarHookRuntime'
 import { withHookStreamEvents } from '../../adapters/hooks/HookStreamEvents'
 import { ChatStreamBridge } from '../../adapters/ipc/ChatStreamBridge'
 import { createConversationConfiguration } from '../../application/runtime/ConversationConfiguration'
-import { createConversationRunChanges } from '../../application/runtime/ConversationRunChanges'
 import { createConversationRuntime } from '../../application/runtime/ConversationRuntime'
+import { createWorkerRunChanges } from '../../application/runtime/RunChangesWorker'
 import type { BrowserServiceApi } from '../../application/services/BrowserService'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
 import type { MemoryServiceApi } from '../../application/services/MemoryService'
@@ -27,6 +27,7 @@ import type { WorkspaceRootServiceApi } from '../../application/services/Workspa
 import type { ExecutionChatConfigResolver } from '../../domain/rules/ModelExecutionChatConfig'
 import type { AgentFeedbackApi } from '../../domain/types/FeedbackTypes'
 import { resolveStandardNodeExecutable } from '../../infrastructure/StandardNodeRuntime'
+import startRunChangesWorker from '../runtime/runChanges.worker?nodeWorker'
 
 import { productAnalyticsMetrics } from './RendererIntegration'
 import { streamRecoveryStore } from './SharedResources'
@@ -105,7 +106,7 @@ export function assembleConversation(deps: {
         spaceRegistry.resolve(request.space)?.toolScope === 'browser' ? 'embedded' : 'external'
       ),
     // 仅采集当前会话树的受控事务，不观察工作目录差量。
-    runChanges: createConversationRunChanges(),
+    runChanges: createWorkerRunChanges(startRunChangesWorker),
     stream: (window, sourceSessionId, onRecoveryFailure) =>
       withHookStreamEvents(
         new ChatStreamBridge({

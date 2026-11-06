@@ -16,6 +16,7 @@ function invocation(
     lifecycle?: string
     diff?: string
     effect?: string
+    operation?: string
     moduleId?: string
     transactionId?: string
   } = {}
@@ -25,7 +26,7 @@ function invocation(
     sessionId: options.sessionId ?? 's',
     executionId: `e-${id}`,
     binding: { moduleId: options.moduleId ?? 'velaros:project' },
-    operation: options.lifecycle === 'rolled_back' ? 'undo' : 'edit',
+    operation: options.operation ?? (options.lifecycle === 'rolled_back' ? 'undo' : 'edit'),
   }
   const receipt = {
     effect: options.effect ?? 'committed',
@@ -149,6 +150,76 @@ void test('keeps repeated writes and undo as independent patches without fabrica
   assert.equal(result?.files[0].deletions, 2)
 })
 
+void test('counts a commit once across retries, including a prior run, and preserves its undo', async () => {
+  let records = [invocation('previous', { operation: 'commit', transactionId: 'old' })]
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  records = [
+    ...records,
+    invocation('old-retry', { operation: 'commit', transactionId: 'old' }),
+    invocation('fresh', { operation: 'commit', transactionId: 'new' }),
+    invocation('retry', { operation: 'commit', transactionId: 'new' }),
+    invocation('undo', { lifecycle: 'rolled_back', transactionId: 'new' }),
+  ]
+  await track.capture()
+  const file = (await track.finish('run', true))?.files[0]
+  assert.equal(file?.patches?.length, 2)
+  assert.match(file!.patches![1], /\+before/u)
+})
+
+void test('truncated commit bodies retain only the separate host transaction fact', async () => {
+  let records: Invocation[] = []
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  const truncated = { ...invocation('large'), truncated: true, body: 'incomplete json' }
+  records = [
+    {
+      ...truncated,
+      summary: {
+        ...truncated.summary,
+        moduleId: 'velaros:project',
+        operation: 'commit',
+        effect: 'committed',
+        projectChange: {
+          root: '/real',
+          transactionId: 'tx',
+          lifecycle: 'applied',
+          changedFiles: ['large.ts'],
+          omittedFiles: 0,
+          diff: '',
+          patchOmitted: true,
+        },
+      },
+    },
+  ]
+  await track.capture()
+  const file = (await track.finish('run', true))?.files[0]
+  assert.equal(file?.path, 'large.ts')
+  assert.equal(file.patchOmitted, true)
+  assert.deepEqual(file.patches, [])
+})
+
+void test('a complete receipt restores paths omitted from the diagnostic without parsing partial hunks', async () => {
+  let records: Invocation[] = []
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async () => page('s', records))
+  const item = invocation('large', { operation: 'commit' })
+  const record = JSON.parse(item.body!)
+  const fact = JSON.parse(record.receipt.diagnostic.message)
+  record.receipt.diagnostic.message = JSON.stringify({ ...fact, omittedFiles: 1 })
+  Object.assign(record.receipt.value, { changedFiles: ['a.ts', 'b.ts'], diffTruncated: true })
+  records = [{ ...item, body: JSON.stringify(record) }]
+  await track.capture()
+  const result = await track.finish('run', true)
+  assert.deepEqual(
+    result?.files.map((file) => [file.path, file.patchOmitted, file.patches]),
+    [
+      ['a.ts', true, []],
+      ['b.ts', true, []],
+    ]
+  )
+})
+
 void test('includes owned child invocations and keeps same paths in bound roots distinct', async () => {
   let active = false
   const branches: ActTracePage['branches'] = [
@@ -232,4 +303,111 @@ void test('paginates activity independently and keeps only complete patches with
   assert.equal(result?.files[0].additions, 2)
   assert.equal(result?.files[0].patchOmitted, true)
   assert.equal(isConversationRunChangesProjection(result), true)
+})
+
+void test('final collection reads only the baseline tail and new records, retaining old undo originals', async () => {
+  let active = false
+  const queries: ActTraceQuery[] = []
+  const old = invocation('old', { transactionId: 'old-tx' })
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async (query) => {
+    queries.push(query)
+    const result = page(
+      's',
+      active
+        ? [invocation('undo', { transactionId: 'old-tx', lifecycle: 'rolled_back', diff: '' })]
+        : [old]
+    )
+    return {
+      ...result,
+      turns: active
+        ? []
+        : [
+            {
+              request: { sequence: 101 },
+              invocations: [old],
+            } as unknown as ActTracePage['turns'][number],
+          ],
+      sessionActivity: {
+        ...result.sessionActivity,
+        entries: result.sessionActivity.entries.map((entry) => ({
+          ...entry,
+          startedSequence: active ? 202 : 201,
+        })),
+      },
+    }
+  })
+  active = true
+  await track.capture()
+  assert.equal(queries[1]!.after, 100, '不从头重建历史请求正文')
+  assert.equal(queries[1]!.activityAfter, 200, '只重读基线尾活动，保留迟到回执')
+  const result = await track.finish('run', true)
+  assert.equal(result?.files[0]?.patches?.length, 1)
+  assert.match(result!.files[0]!.patches![0]!, /\+before/u)
+})
+
+void test('cancellation during final collection stops before reading further history pages', async () => {
+  const controller = new AbortController()
+  let active = false
+  let reads = 0
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(controller.signal, async () => {
+    const result = page('s', [])
+    if (!active) return result
+    reads++
+    controller.abort()
+    return { ...result, sessionActivity: { ...result.sessionActivity, nextAfter: 10 } }
+  })
+  active = true
+  await track.capture(controller.signal)
+  assert.equal(reads, 1)
+  assert.equal(await track.finish('run', false), null)
+})
+
+void test('independent activity pagination never reconstructs already exhausted model pages', async () => {
+  const queries: ActTraceQuery[] = []
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async (query) => {
+    queries.push(query)
+    const result = page('s', [])
+    return {
+      ...result,
+      sessionActivity: { ...result.sessionActivity, nextAfter: query.activityAfter ? null : 10 },
+    }
+  })
+  assert.equal(queries.length, 2)
+  assert.equal(queries[1]!.after, Number.MAX_SAFE_INTEGER)
+  assert.equal(queries[1]!.activityAfter, 10)
+})
+
+void test('late collection excludes a newer run and its activity even when they share the session', async () => {
+  let active = false
+  const track = createConversationRunChanges().begin('s', '/real', '/real')
+  await track.ready(new AbortController().signal, async () => {
+    if (!active) return page('s', [])
+    const result = page('s', [invocation('newer')])
+    return {
+      ...result,
+      turns: [
+        {
+          turnId: 'old',
+          request: { sequence: 1 },
+          invocations: [invocation('old')],
+          executions: [],
+          agents: [],
+        },
+        {
+          turnId: 'new',
+          request: { sequence: 2 },
+          invocations: [invocation('newer')],
+          executions: [],
+          agents: [],
+        },
+      ] as unknown as ActTracePage['turns'],
+    }
+  })
+  active = true
+  await track.capture(undefined, { turnIds: ['old'] })
+  const result = await track.finish('old-run', true)
+  assert.equal(result?.files[0]?.patches?.length, 1)
 })

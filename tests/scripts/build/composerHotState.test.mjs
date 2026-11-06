@@ -67,9 +67,6 @@ test('新草稿默认隐藏思考过程且不降低思考深度', async () => {
   )
   assert.equal(create().showThinkingProcess, false)
   assert.equal(create().thinkingDepth, 'medium')
-  const surface = await readFile(
-    'src/renderer/src/features/chat/surfaces/ChatSessionPaneSurface.tsx',
-    'utf8'
-  )
-  assert.ok(surface.includes('!!composerControl.input.thinkingVisibility?.value'))
+  const surface = await readFile('src/renderer/src/pages/ChatPage.tsx', 'utf8')
+  assert.ok(surface.includes('!!composer.control.input.thinkingVisibility?.value'))
 })

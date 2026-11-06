@@ -24,6 +24,16 @@ import { productAnalyticsMetrics } from './RendererIntegration'
 import { streamRecoveryStore } from './SharedResources'
 
 /** 聊天门面装配：会话检视、辅助任务、历史与 ChatService。 */
+function completedMemoryMessageIds(session: unknown): string[] {
+  if (!isRecord(session)) return []
+  const markers = session.messageRunMarkers
+  return (isArray(markers) ? markers : []).flatMap((marker) =>
+    isRecord(marker) && marker.status === 'completed' && isString(marker.messageId)
+      ? [marker.messageId]
+      : []
+  )
+}
+
 export function assembleChat(deps: {
   memory: MemoryServiceApi
   conversationRuntime: ConversationRuntimeApi
@@ -74,15 +84,17 @@ export function assembleChat(deps: {
       sessionInspection,
       {
         name: 'memory-task-settlement',
-        saved: (sessionId, snapshot) => {
-          const markers = snapshot.session.messageRunMarkers
-          const ids = (isArray(markers) ? markers : []).flatMap((marker) =>
-            isRecord(marker) && marker.status === 'completed' && isString(marker.messageId)
-              ? [marker.messageId]
-              : []
-          )
-          return deps.memory.capture.acknowledgeTask(sessionId, ids)
-        },
+        saved: (sessionId, snapshot) =>
+          deps.memory.capture.acknowledgeTask(
+            sessionId,
+            completedMemoryMessageIds(snapshot.session)
+          ),
+        // 启动恢复也重放已落盘终态，修复应用关闭前已入队但尚未收到确认的任务。
+        loaded: (entry) =>
+          deps.memory.capture.acknowledgeTask(
+            entry.sessionId,
+            completedMemoryMessageIds(JSON.parse(entry.data))
+          ),
       },
     ],
   })

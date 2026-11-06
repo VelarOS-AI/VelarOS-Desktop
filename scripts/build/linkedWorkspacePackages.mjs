@@ -121,7 +121,7 @@ function assertInstalledVelarosPackageVersions(desktopRoot) {
 
 function collectExportTargets(value, targets = []) {
   if (typeof value === 'string') {
-    if (value.startsWith('./dist/') && !value.includes('*')) targets.push(value)
+    if (/^\.\/(?:dist|modules)\//u.test(value) && !value.includes('*')) targets.push(value)
     return targets
   }
   if (Array.isArray(value)) {
@@ -146,10 +146,14 @@ function linkedPackageExportsReady(entry) {
   }
 }
 
+/** 统一发行包还将内嵌 Script、Core 等子路径发布在 modules 下；两处产物共同构成快照。 */
+function packageOutputDirectories(entry) {
+  return existsSync(resolve(entry.realRoot, 'modules')) ? ['dist', 'modules'] : ['dist']
+}
+
 function linkedPackageDistFingerprint(entry) {
   if (!linkedPackageExportsReady(entry)) return null
 
-  const distRoot = resolve(entry.realRoot, 'dist')
   const hash = createHash('sha256')
   hash.update(readFileSync(resolve(entry.realRoot, 'package.json')))
   hash.update('\0')
@@ -165,7 +169,7 @@ function linkedPackageDistFingerprint(entry) {
       if (!child.isFile()) continue
 
       const metadata = statSync(path, { bigint: true })
-      hash.update(relative(distRoot, path))
+      hash.update(relative(entry.realRoot, path))
       hash.update('\0')
       hash.update(metadata.size.toString())
       hash.update('\0')
@@ -178,7 +182,7 @@ function linkedPackageDistFingerprint(entry) {
   }
 
   try {
-    visit(distRoot)
+    for (const output of packageOutputDirectories(entry)) visit(resolve(entry.realRoot, output))
     return hash.digest('hex')
   } catch {
     return null
@@ -205,10 +209,12 @@ function installedVelarosPackageDistFingerprint(desktopRoot) {
 }
 
 function isLinkedPackageDistPath(path, entries) {
-  return entries.some(
-    (entry) =>
-      isPathInside(path, resolve(entry.logicalRoot, 'dist')) ||
-      isPathInside(path, resolve(entry.realRoot, 'dist'))
+  return entries.some((entry) =>
+    packageOutputDirectories(entry).some(
+      (output) =>
+        isPathInside(path, resolve(entry.logicalRoot, output)) ||
+        isPathInside(path, resolve(entry.realRoot, output))
+    )
   )
 }
 
@@ -221,4 +227,5 @@ export {
   linkedPackageExportsReady,
   listInstalledVelarosPackageRoots,
   listLinkedVelarosPackageRoots,
+  packageOutputDirectories,
 }

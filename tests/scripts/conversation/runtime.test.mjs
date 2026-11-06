@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { Script } from 'node:vm'
+import { Worker } from 'node:worker_threads'
 
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
@@ -43,13 +44,29 @@ const {
   WorkspaceSession,
   ConversationAgentBoard,
   createConversationConfiguration,
-  createConversationRunChanges,
+  createWorkerRunChanges,
   createShellHostRegistry,
   MemoryService,
   AgentFeedbackService,
 
   resolveStandardNodeExecutable,
 } = await import(pathToFileURL(bundle).href)
+
+const workerBundle = join(build, 'runChanges.worker.mjs')
+const workerBuild = spawnSync(
+  'bun',
+  [
+    'build',
+    'src/main/bootstrap/runtime/runChanges.worker.ts',
+    '--target=node',
+    '--format=esm',
+    '--packages=external',
+    '--outfile',
+    workerBundle,
+  ],
+  { cwd: root, encoding: 'utf8' }
+)
+assert.equal(workerBuild.status, 0, workerBuild.stderr)
 
 // HTTP 夹具遵循实际发送的协议；原生响应通过 done 回执收尾，文本响应携带当前帧控制标记。
 function reviewResponse(phase) {
@@ -587,7 +604,10 @@ test(
     await run.accepted
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
-    const tasks = await f.shells.listBackgroundTasks({ sessionId: 'session', onlyRunning: true })
+    const tasks = await f.shells.listBackgroundTasks({
+      sessionId: 'session',
+      onlyRunning: true,
+    })
     assert.equal(tasks.length, 1, f.frames[1]?.compiledPrompt)
     const taskId = tasks[0].id
     let output = ''
@@ -598,7 +618,11 @@ test(
     }
     assert.match(output, /console-alive/)
     await assert.rejects(
-      f.shells.terminateBackgroundTask({ sessionId: 'foreign', taskId, force: true }),
+      f.shells.terminateBackgroundTask({
+        sessionId: 'foreign',
+        taskId,
+        force: true,
+      }),
       /不属于/
     )
     const stopped = await f.shells.terminateBackgroundTask({
@@ -608,7 +632,12 @@ test(
     })
     assert.equal(stopped.terminated, true)
     assert.equal(
-      (await f.shells.listBackgroundTasks({ sessionId: 'session', onlyRunning: true })).length,
+      (
+        await f.shells.listBackgroundTasks({
+          sessionId: 'session',
+          onlyRunning: true,
+        })
+      ).length,
       0
     )
   }
@@ -694,7 +723,12 @@ async function fixture(t, generate, overrides = {}) {
     await runtime.close()
     await shells.dispose()
     // 后台任务结束通知会异步释放 Skill 租约；Windows 不允许删除尚在收尾的锁库。
-    await rm(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    })
   })
   return {
     runtime,
@@ -749,7 +783,7 @@ test(
           type: 'text',
           text: execute(
             input,
-            "import {read,edit} from 'velaros:project';import {execa} from 'execa';import {output} from 'velaros';const [file]=(await read({files:[{path:'hello.txt'}]})).files;if(file.text!=='before\\n')throw new Error('unexpected text');await edit({steps:[{action:'replace',path:'hello.txt',oldText:'before',newText:'after'}]});output((await execa(process.execPath,['-e',\"require('node:fs').writeFileSync('shell-proof.txt','verified')\"])).exitCode);"
+            `import {commit, undo} from 'velaros:project'; import {execa} from 'execa';import {output} from 'velaros';await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});output((await execa(process.execPath,['-e',"require('node:fs').writeFileSync('shell-proof.txt','verified')"])).exitCode);`
           ),
         }
       } else yield { type: 'text', text: done(input, `回答 ${call}`) }
@@ -786,7 +820,7 @@ test(
       calls.some(
         (call) =>
           call.moduleId === 'velaros:project' &&
-          call.operation === 'edit' &&
+          call.operation === 'commit' &&
           call.status === 'succeeded'
       )
     )
@@ -811,7 +845,7 @@ test(
           turn.invocations.some(
             (call) =>
               call.summary.moduleId === 'velaros:project' &&
-              call.summary.operation === 'edit' &&
+              call.summary.operation === 'commit' &&
               call.summary.status === 'succeeded'
           )
         ),
@@ -968,7 +1002,9 @@ test(
     assert.equal((await port.pending('input')).available, false)
     const awaiting = f.events.find((event) => event.payload?.kind === 'awaiting-confirmation')
     assert.equal(awaiting.payload.confirmationId, pending.interaction.confirmationId)
-    await port.answer(pending.interaction.confirmationId, { choices: ['staging'] })
+    await port.answer(pending.interaction.confirmationId, {
+      choices: ['staging'],
+    })
     await run.completed
     assert.equal(f.events.at(-1).payload.kind, 'done')
   }
@@ -1023,7 +1059,10 @@ test(
     await run.accepted
     await until(async () => (await port.pending('confirmation')).available)
     const pending = await port.pending('confirmation')
-    await port.guidance({ ...message('跳过选择，改查网络'), messageId: 'skip-guidance' })
+    await port.guidance({
+      ...message('跳过选择，改查网络'),
+      messageId: 'skip-guidance',
+    })
     await run.completed
     const card = f.events
       .filter(
@@ -1065,6 +1104,45 @@ test(
     assert.ok(f.frames.length >= 2)
   }
 )
+
+test('rejected provider responses show recovery attempts instead of new request rounds', async (t) => {
+  const f = await fixture(t, async function* (frame, _signal, call) {
+    if (call <= 2) {
+      yield {
+        type: 'error',
+        code: 'provider',
+        message: 'temporary disconnect',
+        retryAfterMs: 0,
+      }
+      return
+    }
+    yield { type: 'text', text: done(frame, 'Recovered.') }
+    yield { type: 'finish', reason: 'stop' }
+  })
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  await run.accepted
+  await run.completed
+  // 事件投影和模型收流并行；等产品运行收尾后核对已交付状态，而非在驱动内部抢读。
+  const states = f.events.filter((event) => event.type === 'state').map((event) => event.payload)
+  const reconnects = states.filter((state) => state.kind === 'reconnecting')
+  assert.deepEqual(
+    reconnects.map((state) => state.attempt),
+    [1, 2]
+  )
+  assert.equal(states.filter((state) => state.kind === 'turn-start').length, 1)
+  const recoveryStart = states.indexOf(reconnects[0])
+  const accepted = states.findIndex(
+    (state, index) => index > recoveryStart && state.kind === 'turn-end'
+  )
+  assert(accepted > recoveryStart)
+  assert(
+    states
+      .slice(recoveryStart, accepted)
+      .every((state) => state.kind !== 'phase' && state.kind !== 'turn-start')
+  )
+  assert.equal(f.frames.length, 3)
+  assert.equal(states.at(-1).kind, 'done', states.at(-1).message)
+})
 
 test('model budget waiting is visible before stop and never reports a network reconnect', async (t) => {
   const retryAfterMs = 16 * 60 * 60 * 1000
@@ -1149,8 +1227,14 @@ test(
       await run.accepted
       await until(() => firstSignal !== undefined)
       await Promise.all([
-        port.guidance({ ...message('请先核对蓝鲸颜色'), messageId: 'guidance-1' }),
-        port.guidance({ ...message('然后核对海豚颜色'), messageId: 'guidance-2' }),
+        port.guidance({
+          ...message('请先核对蓝鲸颜色'),
+          messageId: 'guidance-1',
+        }),
+        port.guidance({
+          ...message('然后核对海豚颜色'),
+          messageId: 'guidance-2',
+        }),
       ])
       assert.equal(firstSignal.aborted, false)
       assert.equal(finished, false)
@@ -1202,7 +1286,10 @@ test(
     try {
       await run.accepted
       await until(() => firstSignal !== undefined)
-      await port.guidance({ ...message('停止后保留方向'), messageId: 'queued-before-stop' })
+      await port.guidance({
+        ...message('停止后保留方向'),
+        messageId: 'queued-before-stop',
+      })
       assert.equal(firstSignal.aborted, false)
       const receipt = await port.cancel()
       assert.equal(receipt.aborted, true)
@@ -1231,7 +1318,11 @@ test('a failed state before the first model turn never confirms input admission'
         trace: async () => ({ executions: [], invocations: [], records: [] }),
         context: { inspect: async () => ({ cursor: 1, protected: [{}] }) },
         async *submit() {
-          yield { type: 'error', runId: 'failed', message: 'context unavailable' }
+          yield {
+            type: 'error',
+            runId: 'failed',
+            message: 'context unavailable',
+          }
           yield { type: 'state', runId: 'failed', status: 'failed' }
         },
       },
@@ -1268,7 +1359,11 @@ test('every run end notifies settled listeners, whether it succeeded or failed',
         trace: async () => ({ executions: [], invocations: [], records: [] }),
         context: { inspect: async () => ({ cursor: 1, protected: [{}] }) },
         async *submit() {
-          yield { type: 'error', runId: 'failed', message: 'context unavailable' }
+          yield {
+            type: 'error',
+            runId: 'failed',
+            message: 'context unavailable',
+          }
           yield { type: 'state', runId: 'failed', status: 'failed' }
         },
       },
@@ -1310,7 +1405,11 @@ test('every run end reports its outcome with what the run said, keyed by the mes
         trace: async () => ({ executions: [], invocations: [], records: [] }),
         context: { inspect: async () => ({ cursor: 1, protected: [{}] }) },
         async *submit() {
-          yield { type: 'error', runId: 'failed', message: 'context unavailable' }
+          yield {
+            type: 'error',
+            runId: 'failed',
+            message: 'context unavailable',
+          }
           yield { type: 'state', runId: 'failed', status: 'failed' }
         },
       },
@@ -1381,7 +1480,10 @@ test('Desktop admits on the input receipt and cancellation uses retained identit
     f.events.some((event) => event.payload?.kind === 'turn-start'),
     false
   )
-  await port.guidance({ ...message('new direction'), messageId: 'retained-guide' })
+  await port.guidance({
+    ...message('new direction'),
+    messageId: 'retained-guide',
+  })
   await until(async () => (await port.status()).queuedInputs === 1)
   assert.equal(
     f.events.some((event) => event.payload?.kind === 'input-applied'),
@@ -1389,7 +1491,10 @@ test('Desktop admits on the input receipt and cancellation uses retained identit
   )
   const receipt = await port.cancel()
   await run.completed
-  assert.deepEqual(receipt, { aborted: true, retainedInputIds: ['retained-guide'] })
+  assert.deepEqual(receipt, {
+    aborted: true,
+    retainedInputIds: ['retained-guide'],
+  })
 })
 
 test('Desktop retains workspace binding and project access across submissions', async (t) => {
@@ -1400,7 +1505,7 @@ test('Desktop retains workspace binding and project access across submissions', 
         call === 2
           ? execute(
               input,
-              "import {read} from 'velaros:project';import {output} from 'velaros';output(await read({files:[{path:'proof.txt'}]}));"
+              "import {readFile} from 'node:fs/promises';import {output} from 'velaros';output(await readFile('proof.txt','utf8'));"
             )
           : done(input),
     }
@@ -1467,7 +1572,11 @@ test('Desktop captures durable memory without a main-model save and recalls it i
     },
     {
       memory: (sendRequest, workspace) =>
-        memory.forRun({ sessionId: sendRequest.sessionId, space: sendRequest.space, workspace }),
+        memory.forRun({
+          sessionId: sendRequest.sessionId,
+          space: sendRequest.space,
+          workspace,
+        }),
       deleteMemorySession: (sessionId) => memory.capture.deleteSession(sessionId),
     }
   )
@@ -1480,6 +1589,7 @@ test('Desktop captures durable memory without a main-model save and recalls it i
   assert.equal((await memory.listEntries(`project:${f.workspace}`)).length, 0)
   const pending = JSON.parse(await readFile(join(root, '.capture', 'state.json'), 'utf8'))
   assert.equal(pending.jobs[0].task.completedTurns, 16)
+  assert.match(pending.jobs[0].task.messageId, /^conversation:run:[^:]+$/u)
   await memory.capture.acknowledgeTask('session', [pending.jobs[0].task.messageId])
   await new Promise((resolve) => setTimeout(resolve, 3100))
   await memory.capture.processPending()
@@ -1611,7 +1721,10 @@ test('Desktop host environment reaches every Platform frame next to the local cl
 })
 
 test('a browser session drives its page through velaros:browser and sees the page every frame', async (t) => {
-  const site = { url: 'https://example.com/', workspaceRoot: '/sites/example.com' }
+  const site = {
+    url: 'https://example.com/',
+    workspaceRoot: '/sites/example.com',
+  }
   const portCalls = []
   const answers = {
     isActive: () => true,
@@ -1658,7 +1771,9 @@ test('a browser session drives its page through velaros:browser and sees the pag
           ? {
               mode: 'embedded',
               port: () => port,
-              environment: () => ({ browser: 'https://example.com/「Example」' }),
+              environment: () => ({
+                browser: 'https://example.com/「Example」',
+              }),
             }
           : { mode: 'external', port: () => port, environment: () => ({}) },
     }
@@ -1854,9 +1969,20 @@ test('Desktop reads queued and retained input state from Platform archival ident
         inspect: async () => ({ pending: [] }),
         cancel() {},
         async *submit(_input, signal) {
-          yield { type: 'input', runId: 'r', source: 'submit', ref: ref('root') }
+          yield {
+            type: 'input',
+            runId: 'r',
+            source: 'submit',
+            ref: ref('root'),
+          }
           for (const id of ['first', 'second'])
-            yield { type: 'input', runId: 'r', source: 'steer', inputId: 'shared-id', ref: ref(id) }
+            yield {
+              type: 'input',
+              runId: 'r',
+              source: 'steer',
+              inputId: 'shared-id',
+              ref: ref(id),
+            }
           yield {
             type: 'input-applied',
             runId: 'r',
@@ -1869,7 +1995,12 @@ test('Desktop reads queued and retained input state from Platform archival ident
           await new Promise((resolve) =>
             signal.aborted ? resolve() : signal.addEventListener('abort', resolve, { once: true })
           )
-          yield { type: 'input-retained', runId: 'r', inputId: 'shared-id', ref: ref('second') }
+          yield {
+            type: 'input-retained',
+            runId: 'r',
+            inputId: 'shared-id',
+            ref: ref('second'),
+          }
           yield { type: 'state', runId: 'r', status: 'cancelled' }
         },
       },
@@ -1886,7 +2017,10 @@ test('Desktop reads queued and retained input state from Platform archival ident
       .filter((event) => event.payload?.kind === 'turn-start')
       .every((event) => event.payload.turn === 1)
   )
-  assert.deepEqual(await port.cancel(), { aborted: true, retainedInputIds: ['shared-id'] })
+  assert.deepEqual(await port.cancel(), {
+    aborted: true,
+    retainedInputIds: ['shared-id'],
+  })
   await run.completed
   assert.equal(f.events.filter((event) => event.payload?.kind === 'turn-start').length, 1)
 })
@@ -2078,7 +2212,9 @@ test(
           entered++
           await new Promise((resolve) => (release = resolve))
           return {
-            session: { listNotes: async () => ({ items: [], nextAfter: null }) },
+            session: {
+              listNotes: async () => ({ items: [], nextAfter: null }),
+            },
             close: async () => {},
           }
         },
@@ -2108,7 +2244,10 @@ test(
     release()
     await reading
     await deletion
-    assert.deepEqual(await f.runtime.listNotes('session'), { items: [], nextAfter: null })
+    assert.deepEqual(await f.runtime.listNotes('session'), {
+      items: [],
+      nextAfter: null,
+    })
     await f.runtime.close()
     await assert.rejects(f.runtime.listNotes('session'), /关闭/)
   }
@@ -2508,7 +2647,10 @@ test('conversation configuration reads current settings and preserves selected m
         },
       },
     }),
-    selectModel: (chat, _system, request) => ({ ...chat, model: request.model ?? chat.model }),
+    selectModel: (chat, _system, request) => ({
+      ...chat,
+      model: request.model ?? chat.model,
+    }),
     modelResolver: {
       resolve: async (selection) => {
         resolvedSelections.push(selection)
@@ -2519,7 +2661,11 @@ test('conversation configuration reads current settings and preserves selected m
           modelRequestOptions: { runtimeContext: { source: 'desktop' } },
           provider: (id, options) => {
             providerCalls.push({ id, options })
-            return { specificationVersion: 'v3', provider: 'test', modelId: id }
+            return {
+              specificationVersion: 'v3',
+              provider: 'test',
+              modelId: id,
+            }
           },
         }
       },
@@ -2636,7 +2782,7 @@ test(
 
 /** 真实跑 git 的执行器（本轮改动的检查点用）：参数不经 shell，环境只叠加请求给的几项。 */
 test(
-  'a project run in a git repository reports its file changes before it ends and leaves no checkpoint behind',
+  'a project run reports its changes asynchronously through a worker after it ends',
   { timeout: 30000 },
   async (t) => {
     const f = await fixture(
@@ -2648,14 +2794,16 @@ test(
             call === 1
               ? execute(
                   input,
-                  "import {edit} from 'velaros:project';import {execaCommand} from 'execa';await edit({steps:[{action:'replace',path:'hello.txt',oldText:'before',newText:'after'}]});await execaCommand('printf created > created.txt',{shell:true});"
+                  `import {commit, undo} from 'velaros:project'; import {execaCommand} from 'execa';await commit({changes:[{path:'hello.txt',oldText:'before',newText:'after'}]});await execaCommand('printf created > created.txt',{shell:true});`
                 )
               : done(input),
         }
         yield { type: 'finish', reason: 'stop' }
       },
       {
-        runChanges: createConversationRunChanges(),
+        runChanges: createWorkerRunChanges(
+          (options) => new Worker(pathToFileURL(workerBundle), options)
+        ),
       }
     )
     const git = (...args) => execFileSync('git', args, { cwd: f.workspace, encoding: 'utf8' })
@@ -2676,9 +2824,14 @@ test(
     const run = f.runtime.resolve('session').submit({}, request(f.workspace))
     await run.accepted
     await run.completed
+    assert.equal(
+      f.events.some((event) => event.kind === 'conversation-run-changes'),
+      false
+    )
+    await until(() => f.events.some((event) => event.kind === 'conversation-run-changes'))
     const changesAt = f.events.findIndex((event) => event.kind === 'conversation-run-changes')
     const doneAt = f.events.findIndex((event) => event.payload?.kind === 'done')
-    assert(changesAt >= 0 && changesAt < doneAt, JSON.stringify(f.events.slice(-4)))
+    assert(changesAt >= 0 && changesAt > doneAt, JSON.stringify(f.events.slice(-4)))
     const { payload } = f.events[changesAt]
     const script = f.events.find((event) => event.kind === 'conversation-script')
     assert.equal(payload.runId, script.payload.runId, 'the changes belong to the run message')
@@ -2756,8 +2909,8 @@ test(
     // 评审预算不是运行时截断线；先保留合同/示例，必要增长时连同原因调整字段。
     const instructionReview = {
       // 17 个默认库、原文冲突保护示例及验证指导；给必要说明留余量，不为过门禁删语义。
-      // Platform v0.6.107 增加任务收尾与并行调用指导，归一化工作目录后实测 4714 字符。
-      maxChars: 4800,
+      // 软性项目编辑指引保留 Node/命令例外及一次提交路径，归一化目录后实测 4938 字符。
+      maxChars: 5100,
     }
     // 工作目录随系统临时路径变化；先验证真实绑定，再度量固定指令。
     const instructions = f.frames[0].instructions
@@ -2922,7 +3075,10 @@ test(
     )
     const next = port.submit(
       {},
-      { ...request(f.workspace, '验证本轮授权隔离'), skills: [{ ...chosen, grants: [] }] }
+      {
+        ...request(f.workspace, '验证本轮授权隔离'),
+        skills: [{ ...chosen, grants: [] }],
+      }
     )
     await next.accepted
     await next.completed
@@ -2936,9 +3092,13 @@ test(
       grants: [],
     })
     assert.equal(f.frames.length, 4)
-    const plain = f.runtime
-      .resolve('plain-session')
-      .submit({}, { ...request(f.workspace, '未选择 Skill 的会话'), sessionId: 'plain-session' })
+    const plain = f.runtime.resolve('plain-session').submit(
+      {},
+      {
+        ...request(f.workspace, '未选择 Skill 的会话'),
+        sessionId: 'plain-session',
+      }
+    )
     await plain.accepted
     await plain.completed
     const onDemand = JSON.parse(await readFile(join(f.workspace, 'skill-proof.json'), 'utf8'))
@@ -2970,7 +3130,10 @@ test(
         appVersion: '1.0.0',
         logs: {
           read: async () => [
-            { path: 'logs/main.log', content: 'Authorization: Bearer private-token' },
+            {
+              path: 'logs/main.log',
+              content: 'Authorization: Bearer private-token',
+            },
           ],
         },
       }
@@ -3095,7 +3258,11 @@ test(
           },
           {
             computer: {
-              ensureAvailable: async () => ({ available: true, reason: 'available', detail: null }),
+              ensureAvailable: async () => ({
+                available: true,
+                reason: 'available',
+                detail: null,
+              }),
               typeText: async (text) => {
                 typed.push(text)
                 return { typed: text.length }
@@ -3110,12 +3277,14 @@ test(
               ['@velaros-ai/skill-office', '@velaros-ai/skill-computeruse']
             )
           : []
-        const run = f.runtime
-          .resolve('session')
-          .submit(
-            {},
-            { ...request(undefined, 'Verify selected skills'), space: 'system', skills: selection }
-          )
+        const run = f.runtime.resolve('session').submit(
+          {},
+          {
+            ...request(undefined, 'Verify selected skills'),
+            space: 'system',
+            skills: selection,
+          }
+        )
         await run.accepted
         await run.completed
         assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-6)))
@@ -3141,23 +3310,23 @@ test(
       import assert from 'node:assert/strict';
       import {mkdir,readFile,writeFile} from 'node:fs/promises';
       import {dirname,join} from 'node:path';
-      import {edit,undo} from 'velaros:project';
+      import {commit, undo} from 'velaros:project';
       const cwd=process.cwd();
       const projectRoot=join(dirname(cwd),'sibling');
-      const same=await edit({projectRoot:cwd,steps:[{action:'write',path:'same.txt',text:'x',expectedText:null}]});
+      const same=await commit({projectRoot:cwd,changes:[{path:'same.txt',after:'x',before:null}]});
       assert.equal(await readFile(join(cwd,'same.txt'),'utf8'),'x');
       await undo({changeRef:same.changeRef});
       await assert.rejects(readFile(join(cwd,'same.txt')));
-      await assert.rejects(edit({projectRoot:dirname(cwd),steps:[{action:'write',path:'blocked.txt',text:'x',expectedText:null}]}));
+      await assert.rejects(commit({projectRoot:dirname(cwd),changes:[{path:'blocked.txt',after:'x',before:null}]}));
       await mkdir(projectRoot);
       await writeFile(join(projectRoot,'proof.txt'),'before');
-      const result=await edit({projectRoot,steps:[{action:'write',path:'proof.txt',text:'after',expectedText:'before'}]});
+      const result=await commit({projectRoot,changes:[{path:'proof.txt',after:'after',before:'before'}]});
       assert.equal(await readFile(join(projectRoot,'proof.txt'),'utf8'),'after');
       await assert.rejects(undo({changeRef:result.changeRef}));
       assert.equal(await readFile(join(projectRoot,'proof.txt'),'utf8'),'after');
       await undo({projectRoot,changeRef:result.changeRef});
       assert.equal(await readFile(join(projectRoot,'proof.txt'),'utf8'),'before');
-      await assert.rejects(edit({projectRoot,steps:[{action:'write',path:'../escape.txt',text:'escape',expectedText:null}]}));
+      await assert.rejects(commit({projectRoot,changes:[{path:'../escape.txt',after:'escape',before:null}]}));
       assert.equal(process.cwd(),cwd);
       console.log('CROSS-PROJECT-PASS');
     `
@@ -3330,7 +3499,11 @@ test(
       const board = new ConversationAgentBoard((value) => restored.push(value))
       let after = 0
       do {
-        const page = await coldHandle.trace({ after, limit: 32, fullContent: true })
+        const page = await coldHandle.trace({
+          after,
+          limit: 32,
+          fullContent: true,
+        })
         for (const turn of page.turns) board.trace(turn, () => null)
         if (page.nextAfter === null) break
         assert(page.nextAfter > after)
@@ -3352,7 +3525,10 @@ test(
 test('read-only session ignores changes from another session in the same workspace', async (t) => {
   const f = await fixture(t, async function* (input) {
     await writeFile(join(f.workspace, 'other-session.txt'), 'written by another session')
-    yield { type: 'text', text: done(input, 'No files changed by this session.') }
+    yield {
+      type: 'text',
+      text: done(input, 'No files changed by this session.'),
+    }
     yield { type: 'finish', reason: 'stop' }
   })
   const run = f.runtime.resolve('session').submit({}, request(f.workspace))
@@ -3409,6 +3585,118 @@ test('final projection does not reread completed historical turns', async (t) =>
   assert.equal(f.events.at(-1).payload.kind, 'done')
 })
 
+test('project transactions emit bottom change summaries for existing text files', async (t) => {
+  const f = await fixture(
+    t,
+    async function* (input, _signal, call) {
+      if (call === 1) {
+        assert.match(input.instructions, /优先使用 velaros:project/)
+        assert.match(input.instructions, /不强制所有写入走事务/)
+        assert.match(input.instructions, /node:fs\/promises/)
+        assert.match(input.instructions, /commit\(\{changes\}\)/)
+        assert.match(input.instructions, /可直接使用 Node 或命令/)
+        assert.match(input.instructions, /不为补记录重复写入/)
+      }
+      yield {
+        type: 'text',
+        text:
+          call === 1
+            ? execute(
+                input,
+                `import {readFile} from 'node:fs/promises';
+        import {commit, undo} from 'velaros:project';
+        const before=await readFile('src/editable.txt');
+        console.log(await commit({changes:[{path:'src/editable.txt',before,after:before.toString('utf8').replace('before','after')}]}));`
+              )
+            : done(input, 'Updated the project file.'),
+      }
+      yield { type: 'finish', reason: 'stop' }
+    },
+    {
+      runChanges: createWorkerRunChanges(
+        (options) => new Worker(pathToFileURL(workerBundle), options)
+      ),
+    }
+  )
+  await mkdir(join(f.workspace, 'src'))
+  await writeFile(join(f.workspace, 'src/editable.txt'), 'before\n')
+  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+  await run.accepted
+  await run.completed
+  const terminal = f.events.at(-1).payload
+  assert.equal(terminal.kind, 'done', terminal.message)
+  await until(() => f.events.some((event) => event.kind === 'conversation-run-changes'))
+  const notice = f.events.find((event) => event.kind === 'conversation-run-changes')
+  assert(notice, 'missing bottom change summary')
+  assert.equal(notice.payload.source, 'controlled')
+  assert.deepEqual(
+    notice.payload.files.map((file) => file.path),
+    ['src/editable.txt']
+  )
+  assert.equal(notice.payload.files[0].additions, 1)
+  assert.equal(notice.payload.files[0].deletions, 1)
+  assert(f.events.indexOf(notice) > f.events.findIndex((event) => event.payload?.kind === 'done'))
+  assert.equal(await readFile(join(f.workspace, 'src/editable.txt'), 'utf8'), 'after\n')
+})
+
+test(
+  'committed files survive a failed Node program and a retry produces one review card',
+  {
+    timeout: 60000,
+  },
+  async (t) => {
+    const input = JSON.stringify({
+      requestId: 'paired-edit',
+      changes: [
+        { path: 'one.txt', before: 'before', after: 'after' },
+        { path: 'two.txt', before: null, after: 'created' },
+      ],
+    })
+    const f = await fixture(
+      t,
+      async function* (frame, _signal, call) {
+        let source
+        if (call === 1)
+          source = `import {commit} from 'velaros:project';await commit(${input});throw Error('lost reply');`
+        if (call === 2) {
+          await writeFile(join(f.workspace, 'two.txt'), 'user change')
+          source = `import {commit,inspect,undo} from 'velaros:project';import assert from 'node:assert/strict';
+          const original=await inspect({requestId:'paired-edit'});const retry=await commit(${input});
+          assert.equal(original.changeRef,retry.changeRef);
+          await assert.rejects(undo({changeRef:original.changeRef}));
+          console.log('RECOVERED-ONCE');`
+        }
+        yield {
+          type: 'text',
+          text: source ? execute(frame, source) : done(frame, 'Checked the recovered transaction.'),
+        }
+        yield { type: 'finish', reason: 'stop' }
+      },
+      {
+        runChanges: createWorkerRunChanges(
+          (options) => new Worker(pathToFileURL(workerBundle), options)
+        ),
+      }
+    )
+    await writeFile(join(f.workspace, 'one.txt'), 'before')
+    const run = f.runtime.resolve('session').submit({}, request(f.workspace))
+    await run.completed
+    assert.ok(JSON.stringify(f.frames.at(-1)).includes('RECOVERED-ONCE'))
+    assert.equal(await readFile(join(f.workspace, 'one.txt'), 'utf8'), 'after')
+    assert.equal(await readFile(join(f.workspace, 'two.txt'), 'utf8'), 'user change')
+    await until(() => f.events.some((e) => e.kind === 'conversation-run-changes'))
+    const cards = f.events.filter((e) => e.kind === 'conversation-run-changes')
+    assert.equal(cards.length, 1)
+    assert.deepEqual(
+      cards[0].payload.files.map((file) => [file.path, file.patches.length]),
+      [
+        ['one.txt', 1],
+        ['two.txt', 1],
+      ]
+    )
+  }
+)
+
 test(
   'bound projects exclude direct fs writes without taking workspace snapshots',
   { timeout: 60000 },
@@ -3421,7 +3709,11 @@ test(
         yield { type: 'text', text: done(input) }
         yield { type: 'finish', reason: 'stop' }
       },
-      { runChanges: createConversationRunChanges() }
+      {
+        runChanges: createWorkerRunChanges(
+          (options) => new Worker(pathToFileURL(workerBundle), options)
+        ),
+      }
     )
     const run = f.runtime.resolve('session').submit({}, request(f.workspace))
     await run.accepted
@@ -3456,17 +3748,21 @@ test(
             call === 1
               ? execute(
                   input,
-                  `import {edit} from 'velaros:project'; await edit({steps:[{action:'write',path:'${name}.txt',text:'${name}',expectedText:null}]});`
+                  `import {commit, undo} from 'velaros:project'; await commit({changes:[{path:'${name}.txt',before:null,after:'${name}'}]});`
                 )
               : done(input),
         }
         yield { type: 'finish', reason: 'stop' }
       }
     const a = await fixture(t, makeModel('session-a'), {
-      runChanges: createConversationRunChanges(),
+      runChanges: createWorkerRunChanges(
+        (options) => new Worker(pathToFileURL(workerBundle), options)
+      ),
     })
     const b = await fixture(t, makeModel('session-b'), {
-      runChanges: createConversationRunChanges(),
+      runChanges: createWorkerRunChanges(
+        (options) => new Worker(pathToFileURL(workerBundle), options)
+      ),
     })
     const runs = [
       a.runtime.resolve('session').submit({}, request(a.workspace)),
@@ -3482,6 +3778,9 @@ test(
       [a, 'session-a'],
       [b, 'session-b'],
     ]) {
+      await until(() =>
+        fixtureValue.events.some((event) => event.kind === 'conversation-run-changes')
+      )
       const notices = fixtureValue.events.filter(
         (event) => event.kind === 'conversation-run-changes'
       )
@@ -3647,4 +3946,179 @@ test('Desktop project image host delivers file bytes to the next model frame', a
       assert.equal(f.events.at(-1).payload.kind, 'done', JSON.stringify(f.events.slice(-5)))
     })
   }
+})
+
+test('cancel skips discarded change collection but still awaits handle release', async (t) => {
+  let captures = 0
+  let closed = false
+  const f = await fixture(t, async function* () {}, {
+    runChanges: {
+      beginMany: () => ({
+        ready: async () => {},
+        capture: async () => {
+          captures++
+        },
+        finish: async () => null,
+      }),
+    },
+    open: async () => ({
+      session: {
+        id: 'session',
+        cancel() {},
+        trace: async () => ({}),
+        async *submit(_input, signal) {
+          yield {
+            type: 'input',
+            runId: 'run',
+            source: 'submit',
+            ref: { sessionId: 'session', id: 'input' },
+          }
+          yield { type: 'turn', runId: 'run', turnId: 'turn' }
+          if (!signal.aborted)
+            await new Promise((resolve) =>
+              signal.addEventListener('abort', resolve, { once: true })
+            )
+          yield { type: 'state', runId: 'run', status: 'cancelled' }
+        },
+      },
+      close: async () => {
+        closed = true
+      },
+    }),
+  })
+  const port = f.runtime.resolve('session')
+  const run = port.submit({}, request(f.workspace))
+  await run.accepted
+  const receipt = await port.cancel()
+  await run.completed
+  assert.equal(receipt.aborted, true)
+  assert.equal(captures, 0, '停止后不展示改动卡，不应读取完整历史')
+  assert.equal(closed, true)
+})
+
+test('slow post-run changes do not block completion, cancellation or the next submission', async (t) => {
+  let release
+  const blocked = new Promise((resolve) => {
+    release = resolve
+  })
+  let started = false
+  let disposed = 0
+  let openCount = 0
+  const f = await fixture(t, async function* () {}, {
+    runChanges: {
+      beginMany: () => ({
+        ready: async () => {},
+        capture: async () => {
+          started = true
+          await blocked
+        },
+        finish: async (runId) => ({
+          runId,
+          source: 'controlled',
+          capturedAt: 1,
+          root: '/project',
+          files: [],
+          omittedFiles: 0,
+          error: null,
+        }),
+        dispose: async () => {
+          disposed++
+        },
+      }),
+    },
+    open: async () => {
+      const runId = `run-${++openCount}`
+      return {
+        session: {
+          id: 'session',
+          trace: async () => ({}),
+          completedTask: async () => null,
+          async *submit() {
+            yield {
+              type: 'input',
+              runId,
+              source: 'submit',
+              ref: { sessionId: 'session', id: 'input' },
+            }
+            yield { type: 'turn', runId, turnId: `turn-${runId}` }
+            yield { type: 'state', runId, status: 'completed' }
+          },
+        },
+        close: async () => {},
+      }
+    },
+  })
+  try {
+    const port = f.runtime.resolve('session')
+    const first = port.submit({}, request(f.workspace))
+    await first.completed
+    assert.equal(f.runtime.isRunning('session'), false)
+    assert.equal(f.events.at(-1).payload.kind, 'done')
+    await until(() => started)
+    assert.equal((await port.cancel()).aborted, false)
+    const next = port.submit({}, request(f.workspace))
+    await next.completed
+    assert.equal(openCount, 2)
+    release()
+    await until(() => disposed === 2)
+    assert.deepEqual(
+      f.events
+        .filter((event) => event.kind === 'conversation-run-changes')
+        .map((event) => event.payload.runId),
+      ['run-1', 'run-2']
+    )
+  } finally {
+    release()
+  }
+})
+
+test('deleting a session cancels asynchronous postprocessing before deleting its storage', async (t) => {
+  let started = false
+  let disposed = false
+  const f = await fixture(t, async function* () {}, {
+    runChanges: {
+      beginMany: () => ({
+        ready: async () => {},
+        capture: async (signal) => {
+          started = true
+          if (!signal.aborted)
+            await new Promise((resolve) =>
+              signal.addEventListener('abort', resolve, { once: true })
+            )
+        },
+        finish: async () => {
+          assert.fail('cancelled collection must not insert a card')
+        },
+        dispose: async () => {
+          disposed = true
+        },
+      }),
+    },
+    open: async () => ({
+      session: {
+        id: 'session',
+        trace: async () => ({}),
+        completedTask: async () => null,
+        async *submit() {
+          yield {
+            type: 'input',
+            runId: 'run',
+            source: 'submit',
+            ref: { sessionId: 'session', id: 'input' },
+          }
+          yield { type: 'turn', runId: 'run', turnId: 'turn' }
+          yield { type: 'state', runId: 'run', status: 'completed' }
+        },
+      },
+      close: async () => {},
+    }),
+  })
+  await f.runtime.resolve('session').submit({}, request(f.workspace)).completed
+  await until(() => started)
+  await f.runtime.deleteSession('session')
+  assert.equal(disposed, true)
+  assert.equal(
+    f.events.some((event) => event.kind === 'conversation-run-changes'),
+    false
+  )
 })

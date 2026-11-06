@@ -3,6 +3,36 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.2.26",
+      "releasedAt": "2026-11-06",
+      "title": {
+        "zh": "项目编辑与可撤回提交",
+        "en": "Project editing and recoverable commits"
+      },
+      "added": {
+        "zh": [
+          "Agent 可直接提交唯一文本片段，也可用 Node 计算新内容后一次提交多个文件。",
+          "提交回执包含改动路径和差量。中断后可查询原事务，撤回前会核对后续编辑。"
+        ],
+        "en": [
+          "Agents can submit a unique text replacement or compute changes in Node and commit several files together.",
+          "Commit receipts include paths and diffs. Interrupted work can look up its transaction, and undo checks for subsequent edits."
+        ]
+      },
+      "fixed": {
+        "zh": [
+          "重试同一事务时，本轮改动卡只展示一次。较大的回执仍可显示文件路径。",
+          "在后台整理改动卡数据，减少会话收尾时占用主线程的工作。",
+          "子任务结束后保留已展示的活动分组。"
+        ],
+        "en": [
+          "Retrying a transaction shows its changes once. Large receipts retain file paths in the change card.",
+          "Change cards are now prepared in the background to reduce work on the main thread at the end of a run.",
+          "Preserve displayed activity groups when a child task finishes."
+        ]
+      }
+    },
+    {
       "version": "0.2.25",
       "releasedAt": "2026-11-05",
       "title": {

@@ -26,7 +26,6 @@ import type {
 import type { FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui/conversation'
 import {
-  ChatThinkingVisibilityProvider,
   ChatToolRenderCapabilitiesProvider,
   useChatScrollNavigatorHidden,
 } from '@velaros-ai/ui/conversation'
@@ -157,61 +156,58 @@ export function ChatSessionPaneSurface({
     },
   }
   const composer = <ChatSurfaceComposer control={composerControlWithChrome} variant={variant} />
-  const showThinkingProcess = !!composerControl.input.thinkingVisibility?.value
 
   return (
     <DesktopConversationComposerPortProvider>
-      <ChatThinkingVisibilityProvider visible={showThinkingProcess}>
-        <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
-          <ChatConversationSurface
-            composer={composer}
-            browserScreenshotDisplayMode={browserScreenshotDisplayMode}
-            conversation={conversation}
-            conversationRefreshKey={conversationRefreshKey}
-            followLocked={followLocked}
-            isLanding={isLanding}
-            landingSideLayout={landingSideLayout}
-            workspaceControl={landingWorkspaceControl}
-            landingSuggestions={capabilities.composer.suggestions.landing}
-            preflightUserActionCard={capabilities.composer.preflightUserActionCard}
-            showLandingWorkspaceControl={showLandingWorkspaceControl}
-            scrollRef={scrollRef}
-            sessionId={sessionId}
-            streamSlot={streamSlot}
-            workspaceVersion={workspaceVersion}
-            workspaceSpace={workspaceSpace}
-            variant={variant}
-            // 侧边形态的宿主自带头部，导航栏显隐归那条头部；主聊天页没有独立头部，恒显示。
-            scrollNavigatorHidden={variant === 'side' && sideChatNavigatorHidden}
-            onOpenBrowserLink={onOpenBrowserLink}
-            onOpenFileChange={onOpenFileChange}
-            selectedWorkerThreadId={selectedWorkerThreadId}
-            onOpenWorkerThread={onOpenWorkerThread}
-            onOpenProjectPath={onOpenProjectPath}
-            onReviewFileChanges={onReviewFileChanges}
-            onAnswerInteraction={optionalWhen(
-              !conversationReadOnly,
-              (requestId: string, answer: InteractionAnswer) =>
-                capabilities.execution.answerInteraction(sessionId, requestId, answer)
-            )}
-            onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
-            // 思考翻译没开或没配模型时不给回调，思考块就不显示翻译按钮。
-            onTranslateThinkingBlock={optionalWhen(
-              !conversationReadOnly && thinkingTranslationAvailable,
-              capabilities.execution.translateThinkingBlock
-            )}
-            onFollowLockedChange={onFollowLockedChange}
-            onResolvePreflightUserActionCard={optionalWhen(
-              !conversationReadOnly,
-              capabilities.composer.resolvePreflightUserActionCard
-            )}
-            onSelectLandingSuggestion={optionalWhen(
-              !conversationReadOnly,
-              capabilities.composer.suggestions.applyLandingSuggestion
-            )}
-          />
-        </ChatToolRenderCapabilitiesProvider>
-      </ChatThinkingVisibilityProvider>
+      <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
+        <ChatConversationSurface
+          composer={composer}
+          browserScreenshotDisplayMode={browserScreenshotDisplayMode}
+          conversation={conversation}
+          conversationRefreshKey={conversationRefreshKey}
+          followLocked={followLocked}
+          isLanding={isLanding}
+          landingSideLayout={landingSideLayout}
+          workspaceControl={landingWorkspaceControl}
+          landingSuggestions={capabilities.composer.suggestions.landing}
+          preflightUserActionCard={capabilities.composer.preflightUserActionCard}
+          showLandingWorkspaceControl={showLandingWorkspaceControl}
+          scrollRef={scrollRef}
+          sessionId={sessionId}
+          streamSlot={streamSlot}
+          workspaceVersion={workspaceVersion}
+          workspaceSpace={workspaceSpace}
+          variant={variant}
+          // 侧边形态的宿主自带头部，导航栏显隐归那条头部；主聊天页没有独立头部，恒显示。
+          scrollNavigatorHidden={variant === 'side' && sideChatNavigatorHidden}
+          onOpenBrowserLink={onOpenBrowserLink}
+          onOpenFileChange={onOpenFileChange}
+          selectedWorkerThreadId={selectedWorkerThreadId}
+          onOpenWorkerThread={onOpenWorkerThread}
+          onOpenProjectPath={onOpenProjectPath}
+          onReviewFileChanges={onReviewFileChanges}
+          onAnswerInteraction={optionalWhen(
+            !conversationReadOnly,
+            (requestId: string, answer: InteractionAnswer) =>
+              capabilities.execution.answerInteraction(sessionId, requestId, answer)
+          )}
+          onContinueGoal={optionalWhen(!conversationReadOnly, capabilities.composer.continueGoal)}
+          // 思考翻译没开或没配模型时不给回调，思考块就不显示翻译按钮。
+          onTranslateThinkingBlock={optionalWhen(
+            !conversationReadOnly && thinkingTranslationAvailable,
+            capabilities.execution.translateThinkingBlock
+          )}
+          onFollowLockedChange={onFollowLockedChange}
+          onResolvePreflightUserActionCard={optionalWhen(
+            !conversationReadOnly,
+            capabilities.composer.resolvePreflightUserActionCard
+          )}
+          onSelectLandingSuggestion={optionalWhen(
+            !conversationReadOnly,
+            capabilities.composer.suggestions.applyLandingSuggestion
+          )}
+        />
+      </ChatToolRenderCapabilitiesProvider>
     </DesktopConversationComposerPortProvider>
   )
 }

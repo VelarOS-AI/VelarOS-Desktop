@@ -217,6 +217,14 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   private readonly deleting = new Set<string>()
   private closing?: Promise<void>
   private cancelling?: Promise<void>
+  private readonly pendingChanges = new WeakMap<
+    ActiveConversationRun,
+    ConversationRunChangesTrack
+  >()
+  private readonly postprocessing = new Map<
+    string,
+    Set<{ controller: AbortController; completed: Promise<void> }>
+  >()
   private readonly storage: ConversationSessionStore
 
   public constructor(private readonly options: ConversationRuntimeOptions) {
@@ -468,6 +476,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     try {
       await this.options.deleteMemorySession?.(sessionId)
       await this.cancel(sessionId)
+      await this.stopPostprocessing(sessionId)
       // 会话删掉后，它起的后台进程就没人看得到、停得了：一并强杀；没停下的记日志，不拦删除。
       await this.options.shells
         .terminateSessionBackgroundTasks(sessionId, true)
@@ -502,6 +511,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
   public close(): Promise<void> {
     this.closing ??= Promise.resolve().then(async () => {
       await Promise.allSettled([this.cancelAll(), ...this.controlOperations.values()])
+      await Promise.all([...this.postprocessing.keys()].map((id) => this.stopPostprocessing(id)))
       this.notebookListeners.clear()
       this.settledListeners.clear()
     })
@@ -594,6 +604,12 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         throw error
       })
       .finally(async () => {
+        const pendingChanges = this.pendingChanges.get(run)
+        this.pendingChanges.delete(run)
+        if (pendingChanges?.dispose)
+          await pendingChanges.dispose().catch((error: unknown) => {
+            Log.tag('ConversationRuntime').warn('未交付改动采集资源释放失败', { error })
+          })
         const outcome = run.outcome ?? runOutcome(request, run, 'failed', null)
         this.active.delete(request.sessionId)
         this.options.memoryBusy?.(request.sessionId, false)
@@ -712,6 +728,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           roots.filter((entry): entry is { root: string; rootPath: string } => !!entry.root)
         )
       }
+      if (changes) this.pendingChanges.set(run, changes)
       const shellRoot = workspace
         ? undefined
         : await this.storage.resolveWorkspace(this.options.shellRoot?.(request.sessionId))
@@ -766,7 +783,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       })
       signal.throwIfAborted()
       // 检查点要在模型动手之前拍好；等不到这一轮就不出改动卡，照常开跑
-      await changes?.ready(signal, (query) => run.handle!.trace(query))
+      await changes?.ready(signal, (query) => run.handle!.trace(query), { dataDir })
       signal.throwIfAborted()
       const session = run.handle.session
       // 运行期间定时重读：执行中的当前回合（父脚本等子任务时也看得到子任务在跑），以及还有子任务在跑的回合
@@ -888,7 +905,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
                   inputs: [...task.inputs],
                   dataDir: this.storage.path(request.sessionId),
                   workspace: request.workspaceRoot?.trim() || undefined,
-                  messageId: `conversation:${turns.get(lastTurn)}:${lastTurn}`,
+                  messageId: `conversation:run:${turns.get(lastTurn)}`,
                 },
               })
             }
@@ -896,7 +913,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             Log.tag('ConversationRuntime').caught('自动记忆任务入队失败', error)
           }
         }
-        await changes?.capture()
         run.handle = undefined
         await Promise.allSettled(this.handleOperations.get(run) ?? [])
         await handle?.close()
@@ -910,13 +926,31 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         run.handle = undefined
       }
     }
-    // 本轮改动排在终态之前发：终态之后这条流就收尾了。被停下的运行不比，只放掉检查点。
-    const runChanges = await changes?.finish(
-      lastTurn ? toNullable(turns.get(lastTurn)) : null,
-      admitted && !signal.aborted
-    )
-    if (runChanges)
-      sink.handleEvent({ type: 'notice', kind: ConversationRunChangesNotice, payload: runChanges })
+    // 终态与资源释放不等改动卡；后台结果携带原 runId，经同一恢复日志补入对应消息。
+    if (changes) {
+      const track = changes
+      this.pendingChanges.delete(run)
+      const runId = lastTurn ? toNullable(turns.get(lastTurn)) : null
+      const collect = admitted && !signal.aborted && run.presentation?.status !== 'cancelled'
+      this.enqueuePostprocessing(request.sessionId, run.completed, async (backgroundSignal) => {
+        try {
+          if (!collect || !runId) return
+          await track.capture(backgroundSignal, { turnIds: [...turns.keys()] })
+          backgroundSignal.throwIfAborted()
+          const projection = await track.finish(runId, true, backgroundSignal)
+          if (!projection) return
+          backgroundSignal.throwIfAborted()
+          sink.handleEvent({
+            type: 'notice',
+            kind: ConversationRunChangesNotice,
+            payload: projection,
+          })
+          await sink.flush()
+        } finally {
+          await track.dispose?.()
+        }
+      })
+    }
     const status = run.presentation?.status
     if (
       failure ||
@@ -935,7 +969,11 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           )
       sink.handleExecutionState(
         signal.aborted
-          ? { kind: 'aborted', message: '运行已停止。', executionId: request.sessionId }
+          ? {
+              kind: 'aborted',
+              message: '运行已停止。',
+              executionId: request.sessionId,
+            }
           : { kind: 'error', message }
       )
       run.outcome = runOutcome(
@@ -964,10 +1002,45 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         notice?.kind === 'stalled'
           ? stalledMessage(notice.repeatedSteps, run.locale)
           : '任务等待新的输入。'
-      sink.handleExecutionState({ kind: 'aborted', message, executionId: request.sessionId })
+      sink.handleExecutionState({
+        kind: 'aborted',
+        message,
+        executionId: request.sessionId,
+      })
       run.outcome = runOutcome(request, run, 'waiting', message)
     }
     await sink.flush()
+  }
+
+  /** 展示性补写独立于运行完成回执；删除与应用关闭仍拥有取消和排空责任。 */
+  private enqueuePostprocessing(
+    sessionId: string,
+    settled: Promise<void>,
+    operation: (signal: AbortSignal) => Promise<void>
+  ): void {
+    const controller = new AbortController()
+    const jobs = this.postprocessing.get(sessionId) ?? new Set()
+    this.postprocessing.set(sessionId, jobs)
+    const job = { controller, completed: Promise.resolve() }
+    jobs.add(job)
+    job.completed = Promise.allSettled([settled])
+      .then(() => new Promise<void>((resolve) => setImmediate(resolve)))
+      .then(() => operation(controller.signal))
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          Log.tag('ConversationRuntime').warn('运行后展示补写失败', { sessionId, error })
+      })
+      .finally(() => {
+        jobs.delete(job)
+        if (!jobs.size && this.postprocessing.get(sessionId) === jobs)
+          this.postprocessing.delete(sessionId)
+      })
+  }
+
+  private async stopPostprocessing(sessionId: string): Promise<void> {
+    const jobs = [...(this.postprocessing.get(sessionId) ?? [])]
+    for (const job of jobs) job.controller.abort()
+    await Promise.allSettled(jobs.map((job) => job.completed))
   }
 
   /** 在请求封存、回合边界和关闭前读取追踪；观察失败不改变已发生的执行结果。 */
@@ -1051,7 +1124,9 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     try {
       await this.accounting.get(run)?.project(run.handle, final)
     } catch (error) {
-      Log.tag('ConversationAccounting').warn('辅助请求用量尚未完整对账', { error })
+      Log.tag('ConversationAccounting').warn('辅助请求用量尚未完整对账', {
+        error,
+      })
     }
   }
 
@@ -1071,18 +1146,46 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     switch (event.type) {
       case 'input-applied':
         if (event.inputId)
-          sink.handleExecutionState({ kind: 'input-applied', inputId: event.inputId })
+          sink.handleExecutionState({
+            kind: 'input-applied',
+            inputId: event.inputId,
+          })
+        break
+      case 'rejected':
+        run.requestRecovery = {
+          attempt: (run.requestRecovery?.attempt ?? 0) + 1,
+          message: event.message,
+        }
         break
       case 'turn':
         if (run.presentation?.turn === prior?.turn) break
-        sink.handleExecutionState({ kind: 'turn-start', turn: run.presentation?.turn ?? 0 })
+        // 新请求证明运行时实际选择了恢复；仅被拒而直接失败时不虚报重连。
+        if (run.requestRecovery) {
+          sink.handleExecutionState({
+            kind: 'reconnecting',
+            ...run.requestRecovery,
+          })
+          break
+        }
+        sink.handleExecutionState({
+          kind: 'turn-start',
+          turn: run.presentation?.turn ?? 0,
+        })
         break
       case 'accepted':
+        run.requestRecovery = undefined
         if (run.presentation?.messages.length === prior?.messages.length) break
-        sink.handleExecutionState({ kind: 'turn-end', turn: run.presentation?.turn ?? 0 })
+        sink.handleExecutionState({
+          kind: 'turn-end',
+          turn: run.presentation?.turn ?? 0,
+        })
         break
       case 'text':
-        if (!prior?.preview) sink.handleExecutionState({ kind: 'phase', teamPhase: 'synthesizing' })
+        if (!prior?.preview && !run.requestRecovery)
+          sink.handleExecutionState({
+            kind: 'phase',
+            teamPhase: 'synthesizing',
+          })
         break
       case 'interaction':
         this.interactions.get(run)?.open(event.runId, event.request)
@@ -1117,13 +1220,18 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         })
         break
       case 'state':
+        // 每次传输重发都会紧跟 thinking；响应接受前不能用它抹掉恢复进度。
+        if (event.status === 'thinking' && run.requestRecovery) break
         if (event.status === 'thinking' || event.status === 'executing')
           sink.handleExecutionState({
             kind: 'phase',
             teamPhase: event.status === 'thinking' ? 'researching' : 'executing',
           })
         else if (event.status === 'completed')
-          sink.handleExecutionState({ kind: 'phase', teamPhase: 'synthesizing' })
+          sink.handleExecutionState({
+            kind: 'phase',
+            teamPhase: 'synthesizing',
+          })
         break
       case 'usage':
         sink.handleExecutionState(
@@ -1240,7 +1348,10 @@ export class ConversationRuntime implements ConversationRuntimeApi {
     run.handle?.session.cancel()
     // 取消等待资源结算；执行失败由聊天终态及原 completed 回执交付。
     await Promise.allSettled([run.completed])
-    return { aborted: true, retainedInputIds: [...(run.presentation?.retainedInputIds ?? [])] }
+    return {
+      aborted: true,
+      retainedInputIds: [...(run.presentation?.retainedInputIds ?? [])],
+    }
   }
 }
 

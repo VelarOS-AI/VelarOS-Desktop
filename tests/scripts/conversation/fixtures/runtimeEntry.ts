@@ -2,6 +2,7 @@ export { ConversationAgentBoard } from '../../../../src/main/application/runtime
 export { createConversationConfiguration } from '../../../../src/main/application/runtime/ConversationConfiguration'
 export { createConversationRunChanges } from '../../../../src/main/application/runtime/ConversationRunChanges'
 export { createConversationRuntime } from '../../../../src/main/application/runtime/ConversationRuntime'
+export { createWorkerRunChanges } from '../../../../src/main/application/runtime/RunChangesWorker'
 export { WorkspaceSession } from '../../../../src/main/application/runtime/WorkspaceSession'
 export { AgentFeedbackService } from '../../../../src/main/application/services/AgentFeedbackService'
 export { MemoryService } from '../../../../src/main/application/services/MemoryService'

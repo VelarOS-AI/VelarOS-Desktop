@@ -7,6 +7,7 @@
 import { lazy, type ReactElement, Suspense, useEffect, useRef, useState } from 'react'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
+import { ChatThinkingVisibilityProvider } from '@velaros-ai/ui/conversation'
 import type { BrowserScreenshotArtifact } from '@velaros-ai/velaros/browser/contracts'
 import { Log, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
 
@@ -342,7 +343,7 @@ function ChatPage({
   ))
 
   return (
-    <>
+    <ChatThinkingVisibilityProvider visible={!!composer.control.input.thinkingVisibility?.value}>
       <ChatCommandConsoleEntryPoint messages={session.messages} sessionId={session.id} />
       {isBrowserLayoutActive ? (
         <Suspense fallback={<ChatWindow mainPane={workspaceChromeChatPane} />}>
@@ -379,7 +380,7 @@ function ChatPage({
       ) : (
         <ChatDebugSplitSurface mainPane={workspaceChromeChatPane} debugPane={debugPane} />
       )}
-    </>
+    </ChatThinkingVisibilityProvider>
   )
 }
 

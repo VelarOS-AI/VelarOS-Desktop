@@ -138,6 +138,8 @@ export interface ActiveConversationRun {
   handle?: ConversationWorkspaceHandle
   projector?: ActEventProjectorApi
   presentation?: ActPresentation['runs'][string]
+  /** 被拒响应后的恢复请求；不把实际重发次数冒充新的业务回合。 */
+  requestRecovery?: { attempt: number; message: string }
   modelId?: string
   /** 这一轮解析出的服务商；用量记录带上它，按服务商计价。 */
   provider?: string

@@ -3,7 +3,7 @@ import '@/runtime/conversation/createDesktopConversationLocalization'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { getChatStatusMeta } from '@velaros-ai/ui/conversation'
+import { getChatInlineNoticeMeta, getChatStatusMeta } from '@velaros-ai/ui/conversation'
 
 import { createSession } from '@/hooks/chat/state/session/chatSessionFactories'
 import { applyStreamStateToSession } from '@/hooks/chat/state/stream/chatStreamRuntimeState'
@@ -21,6 +21,30 @@ void test('execution and thinking have distinct labels, and accepting a turn doe
   assert.equal(
     getChatStatusMeta(projectConversationRuntimeForUi(session.runtime), 'zh-CN').detail,
     '执行中'
+  )
+})
+
+void test('recovery attempts replace round labels and clear after an accepted response', () => {
+  let session = createSession({ id: 'recovering' })
+  session = applyStreamStateToSession(session, { kind: 'turn-start', turn: 1 }).session
+  for (const attempt of [1, 2]) {
+    session = applyStreamStateToSession(session, {
+      kind: 'reconnecting',
+      attempt,
+      maxAttempts: 5,
+    }).session
+    const runtime = projectConversationRuntimeForUi(session.runtime)
+    assert.equal(runtime.activeTurn, 1)
+    assert.match(getChatStatusMeta(runtime, 'zh-CN').detail ?? '', new RegExp(`${attempt}.*5`))
+    assert.match(getChatInlineNoticeMeta(runtime, 'zh-CN')?.text ?? '', new RegExp(`${attempt}.*5`))
+  }
+  session = applyStreamStateToSession(session, { kind: 'turn-end', turn: 3 }).session
+  assert.equal(session.runtime.connectionRetryAttempt, null)
+  session = applyStreamStateToSession(session, { kind: 'turn-start', turn: 4 }).session
+  assert.equal(session.runtime.activeTurn, 4)
+  assert.doesNotMatch(
+    getChatInlineNoticeMeta(projectConversationRuntimeForUi(session.runtime), 'zh-CN')?.text ?? '',
+    /重连/
   )
 })
 

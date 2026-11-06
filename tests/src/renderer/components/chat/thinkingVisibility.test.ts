@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
+
+import ts from 'typescript'
 
 import { getVisibleMessageBlocks } from '@velaros-ai/ui/conversation'
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
@@ -31,4 +34,44 @@ void describe('chat thinking visibility', () => {
 
     assert.deepEqual(visibleBlocks, message.blocks)
   })
+})
+
+void test('the page owns thinking visibility for both the chat column and worker stage', () => {
+  const page = readFileSync(
+    new URL('../../../../../src/renderer/src/pages/ChatPage.tsx', import.meta.url),
+    'utf8'
+  )
+  const source = ts.createSourceFile(
+    'ChatPage.tsx',
+    page,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX
+  )
+  const providers: ts.JsxElement[] = []
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isJsxElement(node) &&
+      node.openingElement.tagName.getText(source) === 'ChatThinkingVisibilityProvider'
+    )
+      providers.push(node)
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  assert.equal(providers.length, 1)
+  const provider = providers[0]!
+  assert.match(
+    provider.openingElement.getText(source),
+    /composer\.control\.input\.thinkingVisibility\?\.value/
+  )
+  assert.match(provider.getText(source), /ChatDebugSplitSurface/)
+  assert.match(provider.getText(source), /LazyChatBrowserStageEntryPoint/)
+  const pane = readFileSync(
+    new URL(
+      '../../../../../src/renderer/src/features/chat/surfaces/ChatSessionPaneSurface.tsx',
+      import.meta.url
+    ),
+    'utf8'
+  )
+  assert.doesNotMatch(pane, /ChatThinkingVisibilityProvider/)
 })

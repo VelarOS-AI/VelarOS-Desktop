@@ -10,6 +10,7 @@ import {
   isPlainObject,
   isPresent,
   isString,
+  isTrue,
   Log,
 } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -32,17 +33,20 @@ interface Commit {
   lifecycle: 'applied' | 'rolled_back'
   paths: string[]
   diff: string
+  patchOmitted: boolean
   oldRevisions: Record<string, unknown>
   newRevisions: Record<string, unknown>
 }
 
 /** 一次 submit 的受控写入账；不接触工作区文件。 */
 export interface ConversationRunChangesTrack {
-  ready(signal: AbortSignal, read: TraceReader): Promise<void>
-  capture(): Promise<void>
+  ready(signal: AbortSignal, read: TraceReader, context?: { dataDir: string }): Promise<void>
+  dispose?(): Promise<void>
+  capture(signal?: AbortSignal, scope?: { turnIds?: readonly string[] }): Promise<void>
   finish(
     runId: Nullable<string>,
-    collect: boolean
+    collect: boolean,
+    signal?: AbortSignal
   ): Promise<Nullable<ConversationRunChangesProjection>>
 }
 export interface ConversationRunChangesApi {
@@ -50,6 +54,7 @@ export interface ConversationRunChangesApi {
   beginMany(sessionId: string, roots: readonly BoundRoot[]): ConversationRunChangesTrack
 }
 const log = Log.tag('ConversationRunChanges')
+const ProjectWriteOperations = ['commit', 'edit', 'patch', 'undo']
 
 /** 以运行前的调用身份为边界，只保存本轮权威提交；同文件多次补丁保持独立。 */
 export function createConversationRunChanges(): ConversationRunChangesApi {
@@ -62,6 +67,7 @@ export function createConversationRunChanges(): ConversationRunChangesApi {
 class ControlledRunChanges implements ConversationRunChangesTrack {
   private read?: TraceReader
   private baseline = new Set<string>()
+  private readonly cursors = new Map<string, TraceCursor>()
   private commits: Commit[] = []
   private enabled = false
   private readonly roots: Map<string, string>
@@ -77,27 +83,44 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
     if (!this.roots.size || signal.aborted) return
     this.read = read
     try {
-      const records = await readInvocations(read, this.sessionId)
+      const records = await readInvocations(read, this.sessionId, this.cursors, true)
       signal.throwIfAborted()
       this.baseline = new Set(
         records.map(({ sessionId, invocation }) => `${sessionId}:${invocation.id}`)
       )
+      // 保留旧事务原件供本轮 undo 反向展示；收尾只读基线尾部和新记录。
+      this.commits = records.flatMap(({ sessionId, invocation }) => {
+        const commit = readCommit(sessionId, invocation)
+        return commit && this.roots.has(rootKey(commit.root)) ? [commit] : []
+      })
       this.enabled = true
     } catch (error) {
       log.caught('受控写入基线读取失败，本轮不采集', error)
     }
   }
 
-  public async capture(): Promise<void> {
+  public async capture(
+    signal?: AbortSignal,
+    scope?: { turnIds?: readonly string[] }
+  ): Promise<void> {
     if (!this.enabled || !this.read) return
     try {
-      const records = await readInvocations(this.read, this.sessionId)
-      this.commits = records.flatMap(({ sessionId, invocation }) => {
+      const records = await readInvocations(
+        this.read,
+        this.sessionId,
+        this.cursors,
+        false,
+        signal,
+        scope?.turnIds
+      )
+      const commits = new Map(this.commits.map((commit) => [commit.key, commit]))
+      for (const { sessionId, invocation } of records) {
         const commit = readCommit(sessionId, invocation)
-        return commit && this.roots.has(rootKey(commit.root)) ? [commit] : []
-      })
+        if (commit && this.roots.has(rootKey(commit.root))) commits.set(commit.key, commit)
+      }
+      this.commits = [...commits.values()]
     } catch (error) {
-      log.caught('受控写入回执读取失败', error)
+      if (!signal?.aborted) log.caught('受控写入回执读取失败', error)
       this.commits = []
     }
   }
@@ -109,14 +132,22 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
     if (!this.enabled || !runId || !collect) return null
     const files = new Map<string, ConversationRunFileChange>()
     const originals = new Map<string, Commit>()
+    const seen = new Set<string>()
     let patchChars = 0
     for (const commit of this.commits) {
+      // 传输重试可以有新的调用号，同一次提交或撤回只计一次（包括本轮之前的记录）。
+      const eventKey = JSON.stringify([commit.transactionKey, commit.lifecycle])
+      if (seen.has(eventKey)) continue
+      seen.add(eventKey)
       if (commit.lifecycle === 'applied') originals.set(commit.transactionKey, commit)
       if (this.baseline.has(commit.key)) continue
       const original =
         commit.lifecycle === 'rolled_back' ? originals.get(commit.transactionKey) : commit
       const root = this.roots.get(rootKey(commit.root))!
-      const patches = splitPatches(original?.diff ?? '', commit.lifecycle === 'rolled_back')
+      const patches = splitPatches(
+        original?.patchOmitted ? '' : (original?.diff ?? ''),
+        commit.lifecycle === 'rolled_back'
+      )
       for (const path of commit.paths) {
         if (!safePath(path) || !isReviewableRunFileChange({ path, binary: false })) continue
         const key = `${root}\0${path}`
@@ -153,6 +184,7 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
                   ? 'added'
                   : 'modified'
         } else file.status = 'modified'
+        if (!original || original.patchOmitted) file.patchOmitted = true
         for (const patch of patches.get(path) ?? []) {
           file.additions += patch.additions
           file.deletions += patch.deletions
@@ -182,35 +214,77 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
   }
 }
 
+/** 基线尾记录重读一次以接住迟到回执；模型请求与活动各自保持游标。 */
+interface TraceCursor {
+  after?: number
+  activityAfter?: number
+}
+
 /** 两套游标独立推进；同一调用在回合与活动中重复出现时只留一份。 */
 async function readInvocations(
   read: TraceReader,
-  rootSessionId: string
+  rootSessionId: string,
+  cursors: Map<string, TraceCursor>,
+  baseline = false,
+  signal?: AbortSignal,
+  turnIds?: readonly string[]
 ): Promise<Array<{ sessionId: string; invocation: Invocation }>> {
   const sessions = new Set([rootSessionId])
   const records = new Map<string, { sessionId: string; invocation: Invocation }>()
+  const childSessions = new Set<string>()
+  const executionIds = new Set<string>()
   for (const sessionId of sessions) {
-    let after: number | undefined
-    let activityAfter: number | undefined
+    const cursor = cursors.get(sessionId)
+    let after = cursor?.after
+    let activityAfter = cursor?.activityAfter
+    let lastTurn = 0
+    let lastActivity = 0
+    let pendingActivity = Number.POSITIVE_INFINITY
     let turnsDone = false
     let activityDone = false
     do {
+      signal?.throwIfAborted()
       const page = await read({
         sessionId,
-        after,
-        activityAfter,
+        after: turnsDone ? Number.MAX_SAFE_INTEGER : after,
+        activityAfter: activityDone ? Number.MAX_SAFE_INTEGER : activityAfter,
         limit: 32,
         activityLimit: 32,
         fullContent: true,
       })
       if (page.rootSessionId !== rootSessionId || page.sessionId !== sessionId)
         throw new AppError('PERMISSION', 'Trace session ownership does not match')
+      for (const turn of page.turns) lastTurn = Math.max(lastTurn, turn.request.sequence)
+      for (const entry of page.sessionActivity.entries) {
+        lastActivity = Math.max(lastActivity, entry.startedSequence)
+        if (!entry.resultRef) pendingActivity = Math.min(pendingActivity, entry.startedSequence)
+      }
+      const selectedTurns =
+        turnIds && sessionId === rootSessionId
+          ? page.turns.filter((turn) => turnIds.includes(turn.turnId))
+          : page.turns
+      for (const turn of selectedTurns) {
+        for (const execution of turn.executions ?? []) executionIds.add(execution.executionId)
+        for (const agent of turn.agents ?? []) {
+          childSessions.add(agent.sessionId)
+          if (turnIds) sessions.add(agent.sessionId)
+        }
+      }
       for (const branch of page.branches)
-        if (branch.rootSessionId === rootSessionId) sessions.add(branch.sessionId)
+        if (
+          branch.rootSessionId === rootSessionId &&
+          (!turnIds || childSessions.has(branch.sessionId))
+        )
+          sessions.add(branch.sessionId)
       const invocations = [
-        ...(!turnsDone ? page.turns.flatMap((turn) => turn.invocations) : []),
+        ...(!turnsDone ? selectedTurns.flatMap((turn) => turn.invocations) : []),
         ...(!activityDone
-          ? page.sessionActivity.entries.flatMap((entry) => entry.invocations)
+          ? page.sessionActivity.entries
+              .filter(
+                (entry) =>
+                  !turnIds || sessionId !== rootSessionId || executionIds.has(entry.executionId)
+              )
+              .flatMap((entry) => entry.invocations)
           : []),
       ]
       for (const invocation of invocations)
@@ -230,13 +304,42 @@ async function readInvocations(
         else activityAfter = next
       }
     } while (!turnsDone || !activityDone)
+    if (baseline)
+      cursors.set(sessionId, {
+        after: lastTurn ? lastTurn - 1 : undefined,
+        activityAfter: lastActivity ? Math.min(lastActivity, pendingActivity) - 1 : undefined,
+      })
   }
   return [...records.values()]
 }
 
-/** 只接受原始领域提交诊断；不从展示摘要、源码或 shell 输出猜测写入。 */
+/** 优先用完整领域回执；正文被裁剪时只读 Runtime 从同一诊断提取的独立提交事实。 */
 function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit> {
-  if (invocation.truncated || !invocation.body) return null
+  if (invocation.truncated || !invocation.body) {
+    const { projectChange, moduleId, operation, effect } = invocation.summary
+    if (
+      !projectChange ||
+      moduleId !== 'velaros:project' ||
+      effect !== 'committed' ||
+      !ProjectWriteOperations.includes(operation)
+    )
+      return null
+    return {
+      key: `${sessionId}:${invocation.id}`,
+      transactionKey: JSON.stringify([
+        sessionId,
+        rootKey(projectChange.root),
+        projectChange.transactionId,
+      ]),
+      root: projectChange.root,
+      lifecycle: projectChange.lifecycle,
+      paths: [...projectChange.changedFiles],
+      diff: projectChange.diff,
+      patchOmitted: projectChange.patchOmitted,
+      oldRevisions: {},
+      newRevisions: {},
+    }
+  }
   try {
     const record: unknown = JSON.parse(invocation.body)
     if (!isPlainObject(record) || !isPlainObject(record.prepared) || !isPlainObject(record.receipt))
@@ -248,7 +351,7 @@ function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit>
       prepared.executionId !== invocation.executionId ||
       !isPlainObject(prepared.binding) ||
       prepared.binding.moduleId !== 'velaros:project' ||
-      !['edit', 'patch', 'undo'].includes(String(prepared.operation)) ||
+      !ProjectWriteOperations.includes(String(prepared.operation)) ||
       receipt.effect !== 'committed'
     )
       return null
@@ -272,13 +375,23 @@ function readCommit(sessionId: string, invocation: Invocation): Nullable<Commit>
       return null
     const value = isPlainObject(receipt.value) ? receipt.value : {}
     if (value.alreadyUndone || isFalse(value.changed)) return null
+    // 领域诊断有独立的字符上限。完整成功回执仍在时，用它恢复被该上限省掉的路径。
+    const completePaths = value.changedFiles
+    const paths =
+      isArray(completePaths) &&
+      completePaths.every(isString) &&
+      completePaths.length === fact.changedFiles.length + Number(fact.omittedFiles) &&
+      fact.changedFiles.every((path, index) => path === completePaths[index])
+        ? completePaths
+        : fact.changedFiles
     return {
       key: `${sessionId}:${invocation.id}`,
-      transactionKey: `${sessionId}:${rootKey(fact.root)}:${fact.transactionId}`,
+      transactionKey: JSON.stringify([sessionId, rootKey(fact.root), fact.transactionId]),
       root: fact.root,
       lifecycle: fact.lifecycle as Commit['lifecycle'],
-      paths: fact.changedFiles,
+      paths,
       diff: isString(value.diff) ? value.diff : '',
+      patchOmitted: isTrue(value.diffTruncated) || !value.diff,
       oldRevisions: isPlainObject(value.oldRevisions) ? value.oldRevisions : {},
       newRevisions: isPlainObject(value.newRevisions) ? value.newRevisions : {},
     }

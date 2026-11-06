@@ -54,7 +54,7 @@ const descriptors: readonly SpaceDescriptor[] = [
     toolScope: 'project',
     memoryScope: 'project-root',
     agentWorkspaceContract:
-      '当前是项目工作区：项目根是默认起点，可按任务跨项目操作；事务用 projectRoot 指定目标根，各根独立校验与撤回，不改变会话归属或 Node 权限。先理解代码与约束，再做最小充分改动。',
+      '当前是项目工作区。普通文件读取用 node:fs/promises；相关改动一次提交。修改项目源码、配置和文档时优先使用 velaros:project 的 commit({changes})，不强制所有写入走事务。projectRoot 可指定其他根，各根独立校验和撤回。核对已提交内容用回执或 inspect；只在需要最新磁盘内容时重读。格式化、代码生成可直接使用 Node 或命令，不为补记录重复写入；直接写入不计入本轮改动卡。',
   },
   {
     id: Scope.Browser,

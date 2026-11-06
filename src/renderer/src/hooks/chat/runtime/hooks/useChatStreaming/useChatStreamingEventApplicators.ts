@@ -3,6 +3,7 @@ import type { ChatStreamSnapshot } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
 import {
+  isPostRunStreamEvent,
   shouldDropLateStreamInput,
   shouldRecoverStreamSnapshot,
 } from '@/hooks/chat/runtime/models/chatStreamingEventModel'
@@ -124,12 +125,7 @@ export function useChatStreamingEventApplicators({
     const streamScopeId = snapshot.sourceSessionId
     const consumer = getChatStreamConsumer(streamScopeId)
 
-    if (shouldDropLateStreamInput(consumer)) {
-      for (const item of snapshot.items) {
-        consumer.acceptAppliedSequence(item.sequence)
-      }
-      return
-    }
+    const dropLate = shouldDropLateStreamInput(consumer)
 
     if (shouldRecoverStreamSnapshot(snapshot, wasChatStreamUserAborted(streamScopeId))) {
       registry.markSessionRecoveredStreaming(streamScopeId)
@@ -138,6 +134,12 @@ export function useChatStreamingEventApplicators({
     for (const incoming of snapshot.items) {
       for (const item of getChatStreamIngressOrder(streamScopeId).ingest(incoming)) {
         if (!registry.acceptStreamSequence(streamScopeId, item.sequence)) continue
+        if (dropLate && !(item.kind === 'event' && isPostRunStreamEvent(item.event))) {
+          // 用户已停止运行，只恢复独立的展示补写；旧运行事件不能重新开启状态。
+          getChatStreamProjectionCheckpoint(streamScopeId).complete(item.sequence)
+          publishChatStreamProjectionCheckpoint(streamScopeId)
+          continue
+        }
         replayProjectedItem(streamScopeId, item)
       }
     }

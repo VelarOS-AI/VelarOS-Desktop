@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import {
   linkedPackageDistFingerprint,
   listLinkedVelarosPackageRoots,
+  packageOutputDirectories,
 } from '../build/linkedWorkspacePackages.mjs'
 
 function runtimeExport(target) {
@@ -37,7 +38,8 @@ export async function createRendererPackageSnapshot(root) {
       const packageRoot = join(directory, 'node_modules', entry.name)
       await mkdir(packageRoot, { recursive: true })
       await cp(join(entry.realRoot, 'package.json'), join(packageRoot, 'package.json'))
-      await cp(join(entry.realRoot, 'dist'), join(packageRoot, 'dist'), { recursive: true })
+      for (const output of packageOutputDirectories(entry))
+        await cp(join(entry.realRoot, output), join(packageRoot, output), { recursive: true })
       const manifest = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'))
       for (const [subpath, target] of Object.entries(manifest.exports ?? {})) {
         const exported = runtimeExport(target)

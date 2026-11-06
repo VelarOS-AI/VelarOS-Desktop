@@ -169,13 +169,13 @@ export async function assertNodeRuntimePackages(directory, executable) {
     import {parse} from 'yaml';import {createNode} from 'yaml/util';
     // Probe the declared snapshot; local Platform integration can expose additional defaults before publication.
     if (${JSON.stringify(NodeDefaultPackages)}.includes('fs-extra')) {
-    const [{default:fs},{Project},{default:ts},{format},{load},{parse:csvParse},{stringify:csvStringify},{groupBy},{addDays,formatISO},{default:pLimit},{default:JSZip},{z}]=await Promise.all(
-      ['fs-extra','ts-morph','typescript','prettier','cheerio','csv-parse/sync','csv-stringify/sync','lodash-es','date-fns','p-limit','jszip','zod'].map(name=>import(name)));
+    const [{default:fs},{Project},{default:ts},{load},{parse:csvParse},{stringify:csvStringify},{groupBy},{addDays,formatISO},{default:pLimit},{default:JSZip},{z}]=await Promise.all(
+      ['fs-extra','ts-morph','typescript','cheerio','csv-parse/sync','csv-stringify/sync','lodash-es','date-fns','p-limit','jszip','zod'].map(name=>import(name)));
     assert.equal((await fs.readJson('package.json')).type,'module');
     const project=new Project({useInMemoryFileSystem:true});
     const source=project.createSourceFile('source.ts','export const answer=1;');
     source.getVariableDeclarationOrThrow('answer').setInitializer('42');
-    const formatted=await format(source.getFullText(),{parser:'typescript'});
+    const formatted=source.getFullText();
     assert.match(formatted,/answer = 42/);
     assert.match(ts.transpileModule(formatted,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText,/42/);
     assert.equal(load('<h1>中文</h1>')('h1').text(),'中文');

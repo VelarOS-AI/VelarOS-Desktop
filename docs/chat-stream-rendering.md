@@ -11,7 +11,7 @@
 
 当前 Platform 主聊天（`ConversationRuntime`）只发四类事件：
 
-- 产品消息 `notice`：`conversation-text` 是回合正文，`preview` 是 Platform 已拼好的整段预览，协议接纳后 `accepted` 以正式消息身份替换，`rejected` 撤回预览；Platform 每来一段文字就有一次新预览，主进程按回合节流后才发（回合第一段立即发，之后最多每 150ms 一次，接纳与撤回立即发并替掉欠着的预览，别的事件发出前先把欠的发掉；`ConversationTextBoard`，`src/main/application/runtime/ConversationText.ts`）；`conversation-script` 是脚本卡，模型写 execute 或 observe 声明时建卡（编写中），声明写完转为执行中并带上源码；execute 卡由回合追踪的执行摘要（Platform 的 `ActTurnTrace.executions`）按「本回合第几段 execute」对上，补上状态、失败原因、耗时与调用明细；observe 卡由追踪的观察摘要（`ActTurnTrace.observation`）补上：登记那一回合给出登记结果，之后每个回合喂进那一帧的观察运行换成最近一次的调用、结局与耗时。外部效果未知不在卡上说：脚本本身没出错就算成功。协议没通过的回合发 `discarded` 撤卡（`ConversationScriptBoard`，`src/main/application/runtime/ConversationScripts.ts`）；同一回合的追踪会重读，喂进这一回合的观察运行只记在第一次读到这一回合时登记着的那张卡上，不跟着这一回合新登记的卡走；`conversation-agent` 是子 Agent 线程，父任务脚本里每次用 `velaros:agents` 派发或续跑子任务一个，由回合追踪的子任务摘要（`ActTurnTrace.agents`）给出任务、状态、这一段最后的回答，并带上派发它的那张脚本卡（`anchorId`）；等父任务回答问题是 `awaiting_input`，待核对算失败，被取消或中断是 `aborted`，运行收尾时还没收束的按中断收掉（`ConversationAgentBoard`，`src/main/application/runtime/ConversationAgents.ts`）。回合边界、定时重读与收尾的追踪读取排成一条队（`ConversationTraceQueue`）：运行期间每秒重读执行中的当前回合与还有子任务在跑的回合，父脚本等子任务时看得到子任务在跑、跑完，父任务进了后面的回合、子任务在后台跑完时线程也跟着收束，脚本卡里的调用也随执行陆续出现；`conversation-thinking` 是回合思考，Platform 的 `reasoning` 事件逐字到达，主进程按回合累积全文、节流后整段下发（`update`，回合第一段立即发，之后最多每 150ms 一次，别的事件发出前先把欠的发掉），那一回合的响应作废时发 `rejected` 撤掉（`ConversationThinkingBoard`，`src/main/application/runtime/ConversationThinking.ts`）；`conversation-request` 是封存的模型请求，只进调试面板；`conversation-run-changes` 是项目会话这一轮的改动（运行收尾、终态之前发一次，见 [本轮改动卡](./architecture.md#本轮改动卡)），渲染层记在运行消息的 `runChanges` 上，回答末尾画成改动卡。
+- 产品消息 `notice`：`conversation-text` 是回合正文，`preview` 是 Platform 已拼好的整段预览，协议接纳后 `accepted` 以正式消息身份替换，`rejected` 撤回预览；Platform 每来一段文字就有一次新预览，主进程按回合节流后才发（回合第一段立即发，之后最多每 150ms 一次，接纳与撤回立即发并替掉欠着的预览，别的事件发出前先把欠的发掉；`ConversationTextBoard`，`src/main/application/runtime/ConversationText.ts`）；`conversation-script` 是脚本卡，模型写 execute 或 observe 声明时建卡（编写中），声明写完转为执行中并带上源码；execute 卡由回合追踪的执行摘要（Platform 的 `ActTurnTrace.executions`）按「本回合第几段 execute」对上，补上状态、失败原因、耗时与调用明细；observe 卡由追踪的观察摘要（`ActTurnTrace.observation`）补上：登记那一回合给出登记结果，之后每个回合喂进那一帧的观察运行换成最近一次的调用、结局与耗时。外部效果未知不在卡上说：脚本本身没出错就算成功。协议没通过的回合发 `discarded` 撤卡（`ConversationScriptBoard`，`src/main/application/runtime/ConversationScripts.ts`）；同一回合的追踪会重读，喂进这一回合的观察运行只记在第一次读到这一回合时登记着的那张卡上，不跟着这一回合新登记的卡走；`conversation-agent` 是子 Agent 线程，父任务脚本里每次用 `velaros:agents` 派发或续跑子任务一个，由回合追踪的子任务摘要（`ActTurnTrace.agents`）给出任务、状态、这一段最后的回答，并带上派发它的那张脚本卡（`anchorId`）；等父任务回答问题是 `awaiting_input`，待核对算失败，被取消或中断是 `aborted`，运行收尾时还没收束的按中断收掉（`ConversationAgentBoard`，`src/main/application/runtime/ConversationAgents.ts`）。回合边界、定时重读与收尾的追踪读取排成一条队（`ConversationTraceQueue`）：运行期间每秒重读执行中的当前回合与还有子任务在跑的回合，父脚本等子任务时看得到子任务在跑、跑完，父任务进了后面的回合、子任务在后台跑完时线程也跟着收束，脚本卡里的调用也随执行陆续出现；`conversation-thinking` 是回合思考，Platform 的 `reasoning` 事件逐字到达，主进程按回合累积全文、节流后整段下发（`update`，回合第一段立即发，之后最多每 150ms 一次，别的事件发出前先把欠的发掉），那一回合的响应作废时发 `rejected` 撤掉（`ConversationThinkingBoard`，`src/main/application/runtime/ConversationThinking.ts`）；`conversation-request` 是封存的模型请求，只进调试面板；`conversation-run-changes` 是项目会话这一轮的改动（运行终态之后由独立 worker 异步补发，不阻塞结束，见 [本轮改动卡](./architecture.md#本轮改动卡)），渲染层记在运行消息的 `runChanges` 上，回答末尾画成改动卡。
 - 运行状态 `state`：阶段、轮次、用量与上下文占用、限流等待、等待确认或输入，以及终态 `done` / `aborted`。用量带上供应商报告的前缀缓存读写（没报告就不带），费用估算按缓存价算那一截。`done` 带上这次运行里改过的目标的状态（目标完成时界面把「已处理」那一行换成目标完成摘要，`conversationDone`，`src/main/domain/rules/ConversationRules.ts`）。Platform 的完成检查结果不在界面上显示，只在运行没完成时用它的原因码解释终态。
 - `error` 与 `end`：主进程在 `done` / `aborted` 之后补一条 `end`，出错时发 `error` 再补 `end`。
 
@@ -22,7 +22,7 @@
 1. 主进程 `ChatStreamBridge` 先把事件写进会话的流恢复日志、拿到序号，落盘成功才经 `Chat_StreamEvent` 投递给窗口。写盘失败时补一条不带序号的错误事件。
 2. `useChatStreamingListen` 在磁盘水合完成前直接忽略流事件（水合后由恢复日志回放补齐）。带序号的事件先过 `ChatStreamIngressOrder` 按序合流，只把连续的序号往下交；发现缺口就向主进程取恢复快照（`Chat_GetStreamSnapshots`）补上，已经投影过的序号不再重放。
 3. 按会话状态分四个去向：
-   - 不是当前选中的会话：只进该会话的积压日志，终止事件到达时 `replayPendingLog` 就地回放、收尾并落盘。后台会话的答案靠这一步落盘，不等用户切回去。
+   - 不是当前选中的会话：只进该会话的积压日志，终止事件或运行后改动通知到达时 `replayPendingLog` 就地回放、收尾并落盘。后台会话的答案靠这一步落盘，不等用户切回去。
    - 等待确认或输入的会话：`applyCachedInOrder` 先排空起搏器积压再按序直写，确认卡和它之后的内容保持顺序。
    - 已停但可恢复（断连后又来事件）：先 `markSessionRecoveredStreaming` 拉回流式，再走直播路径；不可恢复的只吃掉序号。
    - 前台活跃流：交给起搏器。入口层自己不写会话。
@@ -38,6 +38,8 @@
 - Streamdown 按插件函数名缓存 unified 处理器，所有块共用一个，所以淡入的 rehype 插件（`velarStreamFadeTextPlugin`）只给文本节点标偏移、不存块状态，切分由渲染期组件从 context 读本块的计划。
 
 ## 收尾
+
+改动采集不属于运行完成回执。执行句柄真实关闭、终态持久化后即可结束并接收下一轮；独立 worker 读取原运行回合及其子会话的受控事务，解析与补丁整理不占 Electron 主线程。完成后沿原流桥写入恢复日志，按 `runId` 补到原助手消息；前台按序直写，后台立即回放落盘，不重新开启流式状态。删除会话与应用关闭会取消并排空后台采集，采集失败只记日志，不改写已经确定的执行终态。
 
 用量遥测保留已报告请求的完整计数，按运行与回合组成的请求身份去重；更正或恢复回报更新原记录并保留首次计量时间。长会话的用量不按界面预览条数截断，旧日志没有请求身份时按回合、时间、服务商和模型匹配。
 

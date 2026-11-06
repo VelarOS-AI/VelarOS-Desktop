@@ -417,15 +417,24 @@ function createAssetPlugin(outDir) {
   }
 }
 
-/** 与 electron-vite 的 ?modulePath 约定一致，编译独立 ESM 子进程入口。 */
+/** 与 electron-vite 共用独立 ESM 入口语义：子进程取路径，线程取 Worker 工厂。 */
 function createModulePathPlugin(common, outDir) {
   return {
     name: 'velaros-module-path',
     setup(build) {
-      build.onResolve({ filter: /\?modulePath$/ }, (args) => ({
-        namespace: 'process-entry',
-        path: resolve(args.resolveDir, args.path.slice(0, -'?modulePath'.length)),
-      }))
+      build.onResolve({ filter: /\?(modulePath|nodeWorker)$/ }, async (args) => {
+        const [entry, query] = args.path.split('?')
+        const resolved = await build.resolve(entry, {
+          resolveDir: args.resolveDir,
+          kind: args.kind,
+        })
+        if (resolved.errors.length) return { errors: resolved.errors }
+        return {
+          namespace: 'process-entry',
+          path: resolved.path,
+          pluginData: { worker: query === 'nodeWorker' },
+        }
+      })
       build.onLoad({ filter: /.*/, namespace: 'process-entry' }, async (args) => {
         const hash = createHash('sha256').update(args.path).digest('hex').slice(0, 8)
         const file = `${basename(args.path, extname(args.path))}-${hash}.mjs`
@@ -436,10 +445,15 @@ function createModulePathPlugin(common, outDir) {
           outfile: join(outDir, 'main', file),
         })
         return {
-          contents: [
-            "import { fileURLToPath } from 'node:url'",
-            `export default fileURLToPath(new URL(${JSON.stringify(`./${file}`)}, import.meta.url))`,
-          ].join('\n'),
+          contents: args.pluginData.worker
+            ? [
+                "import { Worker } from 'node:worker_threads'",
+                `export default options => new Worker(new URL(${JSON.stringify(`./${file}`)}, import.meta.url), options)`,
+              ].join('\n')
+            : [
+                "import { fileURLToPath } from 'node:url'",
+                `export default fileURLToPath(new URL(${JSON.stringify(`./${file}`)}, import.meta.url))`,
+              ].join('\n'),
           loader: 'js',
           watchFiles: [args.path],
         }

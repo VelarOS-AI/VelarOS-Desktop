@@ -10,6 +10,7 @@ import { isNumber, Log } from '@velaros-ai/velaros/core'
 
 import { useStreamListener } from '@/hooks/chat/runtime/hooks/useStreamListener'
 import {
+  isPostRunStreamEvent,
   isTerminalStreamEvent,
   shouldDropLateStreamInput,
   shouldRecoverStoppedSessionForStreamEvent,
@@ -72,7 +73,8 @@ export function createChatStreamEventRouter({
       if (!consumer.acceptAppliedSequence(sequence)) return
       consumer.enqueuePendingEvent(sequence ?? 0, event)
       // 后台会话就地收尾（见文件头去向 1）——不在这里 drain，答案就永远等不到落盘。
-      if (isTerminalStreamEvent(event)) replayPendingLog(sourceSessionId)
+      if (isTerminalStreamEvent(event) || isPostRunStreamEvent(event))
+        replayPendingLog(sourceSessionId)
       return
     }
 
@@ -81,6 +83,12 @@ export function createChatStreamEventRouter({
     if (consumer.hasPending) {
       pacer.flushImmediate(sourceSessionId)
       replayPendingLog(sourceSessionId)
+    }
+
+    if (isPostRunStreamEvent(event)) {
+      if (consumer.acceptAppliedSequence(sequence))
+        pacer.applyCachedInOrder(streamScopeId, event, sequence)
+      return
     }
 
     if (shouldDropLateStreamInput(consumer)) {
