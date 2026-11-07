@@ -47,15 +47,6 @@ function normalizeTourProgressState(value: unknown): TourProgressState {
     }
   }
 
-  // 旧版按安装包版本分配更新引导 id；读时识别，保留旧记录供降级版本使用。
-  // 不另开存储键，避免已有用户升级后丢失展示/完成/跳过状态。
-  if (!records['desktop-update']) {
-    const legacyRecord = Object.entries(records).find(([id]) =>
-      id.startsWith('desktop-update:')
-    )?.[1]
-    if (legacyRecord) records['desktop-update'] = legacyRecord
-  }
-
   return { records }
 }
 

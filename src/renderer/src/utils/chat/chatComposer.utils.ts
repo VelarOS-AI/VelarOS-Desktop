@@ -50,8 +50,6 @@ function isImageFile(file: File): boolean {
 }
 
 function getLocalFilePath(file: File, resolveFilePath?: (file: File) => string): Nullable<string> {
-  const legacyPath = readStringScalar((file as File & { path?: unknown }).path)
-  if (legacyPath) return legacyPath
   if (!resolveFilePath) return null
 
   try {
@@ -66,8 +64,7 @@ function getLocalFilePath(file: File, resolveFilePath?: (file: File) => string):
 }
 
 function getAttachmentId(file: File, index: number): string {
-  const randomId =
-    crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  const randomId = crypto.randomUUID()
 
   return `${index}-${randomId}-${file.name}`
 }

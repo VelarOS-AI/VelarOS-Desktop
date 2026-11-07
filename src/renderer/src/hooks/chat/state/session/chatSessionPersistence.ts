@@ -476,19 +476,19 @@ function normalizeStoredWorkerThreadMessages(value: unknown): ChatMessage[] {
     .map((message) => restoreDesktopConversationMessages([message])[0]!)
 }
 
-/** 读回回合上下文：只留这一版还用的请求摘要与旧版本会话记下的回合模型，别的旧字段下次保存就不再带。 */
+/** 读回当前封存请求摘要。 */
 function normalizeStoredTurnContexts(value: unknown): ChatTurnContextSnapshot[] {
   if (!isArray(value)) return []
   return value.flatMap((entry) => {
     if (!isPlainObject(entry) || !isString(entry.id) || !isNumber(entry.timestamp)) return []
     const stored = entry as Partial<ChatTurnContextSnapshot>
+    if (!stored.requestSnapshot) return []
     const context: ChatTurnContextSnapshot = {
       id: entry.id,
       timestamp: entry.timestamp,
       turn: isNumber(stored.turn) ? stored.turn : 0,
     }
     if (stored.requestSnapshot) context.requestSnapshot = stored.requestSnapshot
-    if (stored.roleRuntimeModel) context.roleRuntimeModel = stored.roleRuntimeModel
     return [context]
   })
 }

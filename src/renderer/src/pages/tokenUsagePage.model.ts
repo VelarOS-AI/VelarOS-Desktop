@@ -1,20 +1,15 @@
 import type { AppLocale, StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 
 import { estimateSessionCost } from '@velaros-ai/ui/conversation'
-import { isEmpty, isFiniteNumber, isPresent } from '@velaros-ai/velaros/core'
+import { isFiniteNumber, isPresent } from '@velaros-ai/velaros/core'
 import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
-import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import { BuiltInDesktopModelProviderPresets } from '@shared/DesktopModelCatalog'
-import { type ChatTurnContextSnapshot } from '@/hooks/chat/runtime/hooks/useChat/index'
 import {
   type ChatUsageRecords,
   createUsageLedgerAggregation,
-  hasRecordedUsageModel,
-  usageLedgerTotals,
 } from '@/hooks/chat/state/session/chatUsageLedger'
 import {
-  projectConversationTurnContextForUi,
   projectModelChatProviderId,
   projectUsageTelemetryForConversationUi,
 } from '@/runtime/conversation/projectProductConversationForUi'
@@ -30,12 +25,9 @@ export interface TokenUsageRangeSelection {
 }
 
 interface TokenUsageSourceSession {
-  selectedProvider: Nullable<ChatProviderId>
-  selectedModel: string
   runtime: {
     usageTelemetry: ChatUsageRecords
   }
-  turnContexts: ChatTurnContextSnapshot[]
 }
 
 export interface TokenUsageBucket {
@@ -90,8 +82,6 @@ interface ResolvedUsageRecord {
   costKnown: boolean
   usageKnown: boolean
 }
-
-const RuntimeModelMatchWindowMs = 10 * 60 * 1_000
 
 function startOfLocalDay(value: Date): Date {
   return new Date(value.getFullYear(), value.getMonth(), value.getDate())
@@ -273,64 +263,7 @@ function formatModelLabel(model: string, locale: AppLocale): string {
     .join(' ')
 }
 
-function resolveRuntimeModel(
-  session: TokenUsageSourceSession,
-  usage: StreamUsageTelemetryPayload
-): {
-  provider: Nullable<ChatProviderId>
-  providerLabel: string
-  model: string
-  context: Nullable<ChatTurnContextSnapshot>
-} {
-  // 请求自身记下的模型优先；后续选模或迟到的 turn context 不能重写历史计费归属。
-  if (hasRecordedUsageModel(usage)) {
-    const provider = projectModelChatProviderId(usage.provider)
-    return {
-      provider,
-      providerLabel: formatProviderLabel(usage.provider!),
-      model: usage.model,
-      context: null,
-    }
-  }
-  const sameTurnContexts = session.turnContexts.filter((context) => context.turn === usage.turn)
-  const matchedByTurn = !isEmpty(sameTurnContexts)
-  const candidateContexts = matchedByTurn ? sameTurnContexts : session.turnContexts
-  let closestContext: Nullable<ChatTurnContextSnapshot> = null
-  let closestDistance = Number.POSITIVE_INFINITY
-
-  for (const context of candidateContexts) {
-    if (!context.roleRuntimeModel) continue
-    const distance = Math.abs(context.timestamp - usage.timestamp)
-    if (distance >= closestDistance) continue
-    closestContext = context
-    closestDistance = distance
-  }
-
-  if (!matchedByTurn && closestDistance > RuntimeModelMatchWindowMs) closestContext = null
-
-  const runtimeModel = closestContext?.roleRuntimeModel
-  const providerModel = runtimeModel?.providerModel?.trim() ?? ''
-  const model =
-    providerModel ||
-    (usage.model !== 'auto' ? usage.model : '') ||
-    runtimeModel?.model ||
-    session.selectedModel
-  // 没记服务商的用量按模型 id 的前缀归属：Desktop 记下的模型 id 是「服务商/模型」
-  const providerFromModel = model.includes('/') ? model.slice(0, model.indexOf('/')) : ''
-  const provider = projectModelChatProviderId(
-    usage.provider ?? runtimeModel?.provider ?? session.selectedProvider ?? providerFromModel
-  )
-
-  return {
-    provider,
-    providerLabel: formatProviderLabel(provider || 'unknown'),
-    model: model.trim() || 'auto',
-    context: closestContext,
-  }
-}
-
 function resolveUsageRecord(
-  session: TokenUsageSourceSession,
   usage: StreamUsageTelemetryPayload,
   locale: AppLocale,
   pricingCatalog?: LooseOptional<ModelPricingCatalog>
@@ -350,33 +283,23 @@ function resolveUsageRecord(
     !isPresent(usage.outputTokens)
   if (totalTokens === 0 && !isFiniteNumber(usage.costUsd) && !missingUsage) return null
 
-  const resolvedModel = resolveRuntimeModel(session, usage)
-  const usageWithResolvedModel: StreamUsageTelemetryPayload = {
-    ...usage,
-    provider: resolvedModel.provider ?? usage.provider,
-    model: resolvedModel.model,
-  }
+  const provider = projectModelChatProviderId(usage.provider)
+  const model = usage.model
   const reportedCost = isFiniteNumber(usage.costUsd) ? Math.max(0, usage.costUsd) : null
   const estimated =
-    !isPresent(reportedCost) && resolvedModel.provider
+    !isPresent(reportedCost) && provider
       ? estimateSessionCost({
-          provider: resolvedModel.provider,
-          model: resolvedModel.model,
           pricingCatalog,
-          messages: [],
-          turnContexts: resolvedModel.context
-            ? [projectConversationTurnContextForUi(resolvedModel.context)]
-            : [],
-          usageTelemetry: [projectUsageTelemetryForConversationUi(usageWithResolvedModel)],
+          usageTelemetry: [projectUsageTelemetryForConversationUi(usage)],
         })
       : null
   const estimatedCost = estimated && !estimated.hasUnpricedUsage ? estimated.usd : null
 
   return {
     timestamp: usage.timestamp,
-    provider: resolvedModel.providerLabel,
-    model: resolvedModel.model,
-    label: formatModelLabel(resolvedModel.model, locale),
+    provider: formatProviderLabel(usage.provider ?? 'unknown'),
+    model,
+    label: formatModelLabel(model, locale),
     inputTokens,
     outputTokens,
     totalTokens,
@@ -537,12 +460,9 @@ export function createTokenUsageOverviewBuilder(
       models,
     }
   }
-  const aggregateRecord = (
-    session: TokenUsageSourceSession,
-    usage: StreamUsageTelemetryPayload
-  ): UsageOverviewAggregate => {
+  const aggregateRecord = (usage: StreamUsageTelemetryPayload): UsageOverviewAggregate => {
     if (usage.timestamp < startAt || usage.timestamp > endAt) return empty
-    const record = resolveUsageRecord(session, usage, input.locale, input.pricingCatalog)
+    const record = resolveUsageRecord(usage, input.locale, input.pricingCatalog)
     if (!record) return empty
     const key = `${record.provider}\u0000${record.model}`
     const amounts = {
@@ -575,47 +495,11 @@ export function createTokenUsageOverviewBuilder(
       ]),
     }
   }
-  const explicitSession: TokenUsageSourceSession = {
-    selectedProvider: null,
-    selectedModel: '',
-    runtime: { usageTelemetry: [] },
-    turnContexts: [],
-  }
-  const explicit = createUsageLedgerAggregation({
-    empty,
-    merge,
-    record: (usage) =>
-      hasRecordedUsageModel(usage) ? aggregateRecord(explicitSession, usage) : empty,
-  })
-  // 旧记录需要会话的模型背景；只在确有旧记录时处理，并在背景改变后重新推导。
-  const legacy = new WeakMap<
-    ChatTurnContextSnapshot[],
-    Map<string, (records: ChatUsageRecords) => UsageOverviewAggregate>
-  >()
+  const aggregate = createUsageLedgerAggregation({ empty, merge, record: aggregateRecord })
   return (sessions) => {
     let totals = empty
-    for (const session of sessions) {
-      const records = session.runtime.usageTelemetry
-      totals = merge(totals, explicit(records))
-      if (usageLedgerTotals(records).unresolvedModels === 0) continue
-      let contexts = legacy.get(session.turnContexts)
-      if (!contexts) {
-        contexts = new Map()
-        legacy.set(session.turnContexts, contexts)
-      }
-      const key = JSON.stringify([session.selectedProvider, session.selectedModel])
-      let aggregate = contexts.get(key)
-      if (!aggregate) {
-        aggregate = createUsageLedgerAggregation({
-          empty,
-          merge,
-          record: (usage) =>
-            hasRecordedUsageModel(usage) ? empty : aggregateRecord(session, usage),
-        })
-        contexts.set(key, aggregate)
-      }
-      totals = merge(totals, aggregate(records))
-    }
+    for (const session of sessions)
+      totals = merge(totals, aggregate(session.runtime.usageTelemetry))
     return {
       ...totals,
       startAt,

@@ -57,11 +57,7 @@ function overview(usageTelemetry: StreamUsageTelemetryPayload[]) {
   return buildTokenUsageOverview({
     sessions: [
       {
-        // 用默认模型的会话自己不记服务商
-        selectedProvider: null,
-        selectedModel: '',
         runtime: { usageTelemetry },
-        turnContexts: [],
       },
     ],
     selection: { mode: 'month' },
@@ -78,11 +74,12 @@ void test('usage recorded with its provider is priced and labelled by that provi
   assert.equal(result.models[0]?.provider, openAiLabel)
 })
 
-void test('older usage without a provider falls back to the prefix of its model id', () => {
+void test('requests without a recorded provider retain totals without guessing billing attribution', () => {
   const result = overview([usage({})])
-  assert.equal(result.hasUnpricedUsage, false)
-  assert.equal(result.costUsd, 2)
-  assert.equal(result.models[0]?.provider, openAiLabel)
+  assert.equal(result.hasUnpricedUsage, true)
+  assert.equal(result.costUsd, 0)
+  assert.equal(result.totalTokens, 1_000_000)
+  assert.equal(result.models[0]?.provider, 'unknown')
 })
 
 void test('missing provider usage keeps complete cost unknown while retaining known totals', () => {
@@ -159,22 +156,7 @@ void test('reported request model survives a later same-turn model selection and
   const session = {
     selectedProvider: null,
     selectedModel: 'different-model',
-    turnContexts: [
-      {
-        id: 'later-model-context',
-        turn: 1,
-        timestamp: now - 60000,
-        roleRuntimeModel: {
-          provider: 'openai',
-          model: 'different-model',
-          providerModel: 'different-model',
-          contextWindow: 64000,
-          resolutionSource: 'chat-config' as const,
-          resolutionTrace: [],
-          fallbackReason: null,
-        },
-      },
-    ],
+    turnContexts: [],
     runtime: {
       usageTelemetry: createUsageLedger([usage({ requestId: 'cost', provider: 'openai' })]),
     },

@@ -15,7 +15,6 @@ import { getWorkspaceSpaceDescriptor } from '@/components/business/workspace/wor
 import {
   projectConversationMessageRunMarkerForUi,
   projectConversationRuntimeForUi,
-  projectConversationTurnContextForUi,
   projectConversationWorkerThreadForUi,
   projectProductConversationMessageForUi,
   projectProductConversationMessagesForUi,
@@ -194,10 +193,7 @@ export function useChatConversationViewModel({
       ),
     [currentSession.messageRunMarkers, locale]
   )
-  const turnContexts = useMemo(
-    () => currentSession.turnContexts.map(projectConversationTurnContextForUi),
-    [currentSession.turnContexts]
-  )
+
   const workerThreads = useMemo(
     () => currentSession.workerThreads.map(projectConversationWorkerThreadForUi),
     [currentSession.workerThreads]
@@ -206,7 +202,6 @@ export function useChatConversationViewModel({
     messages: projectedMessages,
     queuedMessages: projectedQueuedMessages,
     messageRunMarkers,
-    turnContexts,
     workerThreads,
   }
 

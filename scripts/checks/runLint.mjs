@@ -77,7 +77,8 @@ if (partitionFlag >= 0) {
         ]
       : [],
   })
-  const results = group.files.length ? await engine.lintFiles(group.files) : []
+  const results = []
+  for (const file of group.files) results.push(...(await engine.lintFiles([file])))
   console.info(`[lint] ${group.name}: ${results.length} files`)
   if (fix) await ESLint.outputFixes(results)
   const failures = ESLint.getErrorResults(results)

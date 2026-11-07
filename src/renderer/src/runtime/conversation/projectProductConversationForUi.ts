@@ -9,7 +9,6 @@ import type {
 import type {
   ConversationMessageRunMarker,
   ConversationRuntimeView,
-  ConversationTurnContextView,
   ConversationWorkerThread,
 } from '@velaros-ai/ui/conversation'
 import type {
@@ -38,7 +37,6 @@ import type {
 import type {
   ChatMessageRunMarker,
   ChatRuntimeState,
-  ChatTurnContextSnapshot,
   ChatWorkerThread,
 } from '@/hooks/chat/runtime/models/chatTypes'
 import { type ChatUsageRecords, usageLedgerPage } from '@/hooks/chat/state/session/chatUsageLedger'
@@ -497,29 +495,6 @@ export function projectConversationMessageRunMarkerForUi(
     goalMode: marker.goalMode,
     goalStatus: marker.goalStatus,
     timestamp: marker.timestamp,
-  }
-}
-
-export function projectConversationTurnContextForUi(
-  snapshot: ChatTurnContextSnapshot
-): ConversationTurnContextView {
-  const roleRuntimeModel = snapshot.roleRuntimeModel
-
-  return {
-    turn: snapshot.turn,
-    timestamp: snapshot.timestamp,
-    roleRuntimeModel: roleRuntimeModel
-      ? {
-          provider: roleRuntimeModel.provider,
-          model: roleRuntimeModel.model,
-          providerModel: roleRuntimeModel.providerModel,
-          contextWindow: roleRuntimeModel.contextWindow,
-          resolutionSource:
-            roleRuntimeModel.resolutionSource === 'chat-config' ? 'chat-config' : 'provider-pool',
-          resolutionTrace: [],
-          fallbackReason: roleRuntimeModel.fallbackReason,
-        }
-      : null,
   }
 }
 

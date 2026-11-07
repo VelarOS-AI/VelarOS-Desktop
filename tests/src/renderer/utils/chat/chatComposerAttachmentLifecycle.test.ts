@@ -9,6 +9,7 @@ void describe('chat composer attachment lifecycle', () => {
       type: 'text/plain',
       lastModified: 42,
     })
+    Object.defineProperty(source, 'path', { value: '/retired/path.txt' })
     const submission = await buildComposerMessage('Review it', [source], 'en-US', [], {
       resolveFilePath: () => '/workspace/report.txt',
     })

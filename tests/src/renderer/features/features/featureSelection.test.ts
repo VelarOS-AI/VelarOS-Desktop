@@ -37,10 +37,9 @@ test('列表刷新不替换旧选择或扩大授权，新勾选才取得新代�
   expect(resolveFeatureSelection([feature], [old], [generation])[0]?.generation).toBe(generation)
 })
 
-test('旧 Skill 快照只转换身份字段，代次和授权不变，新空选择覆盖旧值', () => {
-  const old = { name: feature.id, generation, grants: ['feature:visualization'] }
-  expect(restoreFeatureSelections({ skills: [old] })).toEqual([
-    { id: old.name, generation, grants: old.grants },
-  ])
-  expect(restoreFeatureSelections({ features: [], skills: [old] })).toEqual([])
+test('当前能力选择按提交快照恢复，未提供选择时为空', () => {
+  const selected = { id: feature.id, generation, grants: ['feature:visualization'] }
+  expect(restoreFeatureSelections({ features: [selected] })).toEqual([selected])
+  expect(restoreFeatureSelections({ features: [] })).toEqual([])
+  expect(restoreFeatureSelections({})).toEqual([])
 })

@@ -40,7 +40,7 @@ storage/chat/
 
 ## 消息载荷
 
-输入草稿与排队项保存 `features: [{id, generation, grants}]`，版本和授权属于提交时快照。恢复旧 `skills: [{name, generation, grants}]` 时只迁移字段名称，后续保存删除旧字段；新格式的显式空选择优先于旧字段。目录刷新或升级不会替换已有队列的代次。
+输入草稿与排队项保存 `features: [{id, generation, grants}]`，版本和授权属于提交时快照。恢复只读取当前 `features` 字段。目录刷新或升级不会替换已有队列的代次。
 
 - `ChatPayloadStore` 独占 `archive/payloads/`，文件名是 `sha256(键).json`：`messages/user/` 与 `messages/assistant/` 存消息的 `serialized`（键 messageId），`tools/` 存工具结果。损坏 JSON、错误格式和不可读文件沿存储错误上报，不当作空载荷跳过。
 - 卸载哪些字段由 renderer 的 `chatSessionWorkspacePayloads.ts` 决定：assistant 消息的 `serialized` 一律卸载；user 消息有附件、有图片、或 `serialized` 与明文不同时才卸载。消息上以 `serializedStoredExternally` / `resultStoredExternally` 标记。

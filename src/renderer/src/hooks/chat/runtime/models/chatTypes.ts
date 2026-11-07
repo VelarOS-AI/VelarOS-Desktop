@@ -121,26 +121,12 @@ export interface ChatTraceEvent {
 
 /**
  * 一回合的封存请求：Platform 每回合发一份请求摘要，调试面板只读展示，按请求身份去重、只留最近 24 份。
- * 旧版本会话留下的回合上下文没有请求摘要，只有当时解析出的模型，用量统计与费用估算按它归属模型。
  */
 export interface ChatTurnContextSnapshot {
   id: string
   timestamp: number
   turn: number
   requestSnapshot?: ConversationRequestProjection
-  roleRuntimeModel?: LooseOptional<ChatTurnRuntimeModel>
-}
-
-/** 旧版本会话记下的回合模型。 */
-interface ChatTurnRuntimeModel {
-  provider: string
-  /** 用户或路由层选的模型或档位。 */
-  model: string
-  /** 实际请求用的底层模型；网关可把逻辑档位解析成真实模型。 */
-  providerModel?: LooseOptional<string>
-  contextWindow?: LooseOptional<number>
-  resolutionSource: string
-  fallbackReason?: LooseOptional<string>
 }
 
 export interface ChatWorkerThread {

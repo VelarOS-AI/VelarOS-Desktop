@@ -108,7 +108,7 @@ function put(
   return next
 }
 
-/** 旧存档在恢复边界一次建立索引，同身份的迟到修正保留第一次计量时间。 */
+/** 磁盘记录在恢复边界一次建立索引，同身份的迟到修正保留第一次计量时间。 */
 export function createUsageLedger(
   records: readonly StreamUsageTelemetryPayload[]
 ): ChatUsageLedger {
@@ -230,12 +230,6 @@ interface UsageLedgerTotals {
   readonly inflightRequests: number
   readonly costUsd: number
   readonly unknownCostRequests: number
-  readonly unresolvedModels: number
-}
-
-/** 有原始服务商与模型的请求不依赖后续会话配置，历史费用可稳定增量汇总。 */
-export function hasRecordedUsageModel(value: StreamUsageTelemetryPayload): boolean {
-  return !!value.provider && !!value.model && value.model !== 'auto'
 }
 
 const emptyTotals: UsageLedgerTotals = {
@@ -247,7 +241,6 @@ const emptyTotals: UsageLedgerTotals = {
   inflightRequests: 0,
   costUsd: 0,
   unknownCostRequests: 0,
-  unresolvedModels: 0,
 }
 
 function knownAmount(value: LooseOptional<number>): number {
@@ -273,7 +266,6 @@ export const usageLedgerTotals = createUsageLedgerAggregation<UsageLedgerTotals>
     inflightRequests: value.coverage === 'inflight' ? 1 : 0,
     costUsd: knownAmount(value.costUsd),
     unknownCostRequests: isFiniteNumber(value.costUsd) ? 0 : 1,
-    unresolvedModels: hasRecordedUsageModel(value) ? 0 : 1,
   }),
   merge: (left, right) => ({
     requests: left.requests + right.requests,
@@ -284,6 +276,5 @@ export const usageLedgerTotals = createUsageLedgerAggregation<UsageLedgerTotals>
     inflightRequests: left.inflightRequests + right.inflightRequests,
     costUsd: left.costUsd + right.costUsd,
     unknownCostRequests: left.unknownCostRequests + right.unknownCostRequests,
-    unresolvedModels: left.unresolvedModels + right.unresolvedModels,
   }),
 })

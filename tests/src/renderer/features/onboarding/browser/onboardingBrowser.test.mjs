@@ -21,7 +21,7 @@ const boundaryModules = {
 }
 
 test(
-  'real TourHost preserves first-run, skip, reload, legacy updates and manual replay',
+  'real TourHost preserves first-run, skip, reload, recorded updates and manual replay',
   { timeout: 90000 },
   async () => {
     const cacheDir = await mkdtemp(join(tmpdir(), 'velaros-onboarding-vite-'))
@@ -109,7 +109,7 @@ test(
               JSON.stringify({
                 records: {
                   'new-user': { version: 1, status, finishedAt: 1 },
-                  'desktop-update:0.1.0': { version: 1, status, finishedAt: 1 },
+                  'desktop-update': { version: 1, status, finishedAt: 1 },
                 },
               })
             ),
@@ -140,7 +140,7 @@ test(
       assert.equal(await page.locator('div[data-tour-step]').count(), 0)
       assert.deepEqual(errors, [])
       console.info(
-        'ONBOARDING_BROWSER_PASS: first-run, skip, reload, manual replay, 3 legacy statuses, update first-run'
+        'ONBOARDING_BROWSER_PASS: first-run, skip, reload, manual replay, 3 recorded statuses, update first-run'
       )
     } finally {
       await browser?.close()
