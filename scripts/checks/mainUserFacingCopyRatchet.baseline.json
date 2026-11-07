@@ -12,7 +12,7 @@
     "src/main/application/services/DesktopUpdateService.ts": 3,
     "src/main/application/services/ModelService.ts": 1,
     "src/main/application/services/ReleaseFeedServer.ts": 3,
-    "src/main/application/state/CloudAccountTokenStore.ts": 2,
+    "src/main/application/state/CloudAccountLocalStore.ts": 2,
     "src/main/application/state/CloudSessionState.ts": 2,
     "src/main/application/state/SharedCloudAccountStore.ts": 2,
     "src/main/domain/rules/AccountCredentials.ts": 2,

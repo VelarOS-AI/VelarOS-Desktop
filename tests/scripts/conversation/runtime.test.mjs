@@ -1542,18 +1542,16 @@ test('Desktop captures durable memory without a main-model save and recalls it i
       assertAccess: () => () => {},
       extract: async ({ source }) => ({
         summary: '用户希望结论先行。',
-        memories: source.task
-          ? [
-              {
-                id: 'reply-style',
-                type: 'feedback',
-                title: 'AUTO-MEMORY-UNIQUE',
-                description: '答复先给结论',
-                content: '用户要求先给结论。',
-                evidence: { quote: source.text },
-              },
-            ]
-          : [],
+        memories: [
+          {
+            id: 'reply-style',
+            type: 'feedback',
+            title: 'AUTO-MEMORY-UNIQUE',
+            description: '答复先给结论',
+            content: '用户要求先给结论。',
+            evidence: { quote: `任务 ${source.task.taskId} 的归档材料` },
+          },
+        ],
       }),
     },
   })

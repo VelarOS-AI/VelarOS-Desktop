@@ -23,7 +23,7 @@ import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
 
 import { createSessionAccess } from '../../../../src/main/application/runtime/SessionAccess'
 import { CloudAccountService } from '../../../../src/main/application/services/CloudAccountService'
-import { CloudAccountTokenStore } from '../../../../src/main/application/state/CloudAccountTokenStore'
+import { CloudAccountLocalStore } from '../../../../src/main/application/state/CloudAccountLocalStore'
 import { CloudSessionState } from '../../../../src/main/application/state/CloudSessionState'
 import { SharedCloudAccountStore } from '../../../../src/main/application/state/SharedCloudAccountStore'
 import type {
@@ -691,7 +691,7 @@ void test('a renewal between the shared-session check and deletion keeps both in
   }
   const createStore = (name: string): SharedCloudAccountStore =>
     new SharedCloudAccountStore(
-      new CloudAccountTokenStore({
+      new CloudAccountLocalStore({
         statePath: join(root, `${name}.bin`),
         secureStorage,
         readMachineIdentifier: async () => null,
@@ -763,7 +763,7 @@ for (const logoutAt of ['before-session-check', 'before-conditional-clear']) {
     }
     const createStore = (name: string): SharedCloudAccountStore =>
       new SharedCloudAccountStore(
-        new CloudAccountTokenStore({
+        new CloudAccountLocalStore({
           statePath: join(root, `${name}.bin`),
           secureStorage,
           readMachineIdentifier: async () => null,

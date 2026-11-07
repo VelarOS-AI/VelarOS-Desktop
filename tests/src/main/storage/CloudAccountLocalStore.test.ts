@@ -6,7 +6,7 @@ import { describe, test } from 'node:test'
 
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { CloudAccountTokenStore } from '../../../../src/main/application/state/CloudAccountTokenStore'
+import { CloudAccountLocalStore } from '../../../../src/main/application/state/CloudAccountLocalStore'
 import { type SecureStorageApi } from '../../../../src/main/infrastructure/storage/FileSecureStorage'
 
 class CountingSecureStorage implements SecureStorageApi {
@@ -48,7 +48,7 @@ async function withStorePaths(run: (paths: { statePath: string }) => Promise<voi
   }
 }
 
-void describe('CloudAccountTokenStore secure-state envelope', () => {
+void describe('CloudAccountLocalStore secure-state envelope', () => {
   void test('uses the injected machine identity only when creating a device record', async () => {
     await withStorePaths(async ({ statePath }) => {
       let reads = 0
@@ -60,65 +60,60 @@ void describe('CloudAccountTokenStore secure-state envelope', () => {
           return 'MACHINE-ID-EXAMPLE'
         },
       }
-      const initial = new CloudAccountTokenStore(options)
+      const initial = new CloudAccountLocalStore(options)
       const [deviceId, concurrentId] = await Promise.all([
         initial.getDeviceId(),
         initial.getDeviceId(),
       ])
       assert.equal(deviceId, concurrentId)
       assert.equal(reads, 1)
-      assert.equal(await new CloudAccountTokenStore(options).getDeviceId(), deviceId)
+      assert.equal(await new CloudAccountLocalStore(options).getDeviceId(), deviceId)
       assert.equal(reads, 1)
-      const second = new CloudAccountTokenStore({ ...options, statePath: `${statePath}.second` })
+      const second = new CloudAccountLocalStore({ ...options, statePath: `${statePath}.second` })
       assert.equal(await second.getDeviceId(), deviceId)
       assert.equal(reads, 2)
     })
   })
 
-  void test('shares one secure-state read across device, session, and offline runtime restores', async () => {
+  void test('shares one secure-state read across device and offline runtime restores', async () => {
     await withStorePaths(async ({ statePath }) => {
       const secureStorage = new CountingSecureStorage()
-      const createStore = (): CloudAccountTokenStore =>
-        new CloudAccountTokenStore({
+      const createStore = (): CloudAccountLocalStore =>
+        new CloudAccountLocalStore({
           readMachineIdentifier: async () => null,
           secureStorage,
           statePath,
         })
 
       const first = createStore()
-      const [deviceId, session, offlineRuntime] = await Promise.all([
+      const [deviceId, offlineRuntime] = await Promise.all([
         first.getDeviceId(),
-        first.load(),
         first.loadOfflineRuntime(),
       ])
       assert.match(deviceId, /^[0-9a-f-]{36}$/u)
-      assert.equal(session, null)
       assert.equal(offlineRuntime, null)
       assert.equal(secureStorage.decryptCount, 0)
       assert.equal(secureStorage.encryptCount, 1)
 
       secureStorage.resetCounts()
       const second = createStore()
-      const [restoredDeviceId, restoredSession, restoredOfflineRuntime] = await Promise.all([
+      const [restoredDeviceId, restoredOfflineRuntime] = await Promise.all([
         second.getDeviceId(),
-        second.load(),
         second.loadOfflineRuntime(),
       ])
       assert.equal(restoredDeviceId, deviceId)
-      assert.equal(restoredSession, null)
       assert.equal(restoredOfflineRuntime, null)
       assert.equal(secureStorage.decryptCount, 1)
       assert.equal(secureStorage.encryptCount, 0)
 
-      await second.clear()
+      await second.saveProductAnalyticsLastAttemptAt(1000)
       assert.equal(await second.getDeviceId(), deviceId)
       assert.equal(secureStorage.decryptCount, 1)
       assert.equal(secureStorage.encryptCount, 1)
 
       secureStorage.resetCounts()
-      const afterSignOut = createStore()
-      assert.equal(await afterSignOut.getDeviceId(), deviceId)
-      assert.equal(await afterSignOut.load(), null)
+      const afterReload = createStore()
+      assert.equal(await afterReload.getDeviceId(), deviceId)
       assert.equal(secureStorage.decryptCount, 1)
       assert.equal(secureStorage.encryptCount, 0)
     })
@@ -128,7 +123,7 @@ void describe('CloudAccountTokenStore secure-state envelope', () => {
     await withStorePaths(async ({ statePath }) => {
       const secureStorage = new CountingSecureStorage(false)
       let rejectionCount = 0
-      const store = new CloudAccountTokenStore({
+      const store = new CloudAccountLocalStore({
         readMachineIdentifier: async () => null,
         secureStorage,
         statePath,
@@ -145,11 +140,11 @@ void describe('CloudAccountTokenStore secure-state envelope', () => {
     })
   })
 
-  void test('persists the product analytics upload rate limit across sign-out and restarts', async () => {
+  void test('persists the product analytics upload rate limit across restarts', async () => {
     await withStorePaths(async ({ statePath }) => {
       const secureStorage = new CountingSecureStorage()
       const attemptedAt = Date.parse('2026-08-29T08:00:00.000Z')
-      const first = new CloudAccountTokenStore({
+      const first = new CloudAccountLocalStore({
         readMachineIdentifier: async () => null,
         secureStorage,
         statePath,
@@ -157,9 +152,8 @@ void describe('CloudAccountTokenStore secure-state envelope', () => {
 
       assert.equal(await first.loadProductAnalyticsLastAttemptAt(), null)
       await first.saveProductAnalyticsLastAttemptAt(attemptedAt)
-      await first.clear()
 
-      const restarted = new CloudAccountTokenStore({
+      const restarted = new CloudAccountLocalStore({
         readMachineIdentifier: async () => null,
         secureStorage,
         statePath,

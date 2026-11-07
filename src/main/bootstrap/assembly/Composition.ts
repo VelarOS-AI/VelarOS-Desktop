@@ -7,10 +7,7 @@ import { createComputerHelperLocator, createComputerRuntime } from '@velaros-ai/
 import { Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
-import {
-  createModelRequestClient,
-  type ModelRuntimeCompositionApi,
-} from '@velaros-ai/velaros/model'
+import { type ModelRuntimeCompositionApi } from '@velaros-ai/velaros/model'
 import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
 import { createLocalFileSearch } from '@velaros-ai/velaros/project'
 
@@ -137,7 +134,6 @@ class MainComposition {
           config: configService,
           selectModel,
           modelResolver: this.modelRuntime.agentModelResolver,
-          requests: createModelRequestClient(),
         }),
       },
     })

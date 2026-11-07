@@ -5,10 +5,7 @@ import {
   buildHostInstructionManifest,
   buildHostInstructions,
 } from '@main/domain/rules/ConversationRules'
-import {
-  memoryCandidateFromEvidence,
-  validateMemoryExtraction,
-} from '@main/domain/rules/MemoryCaptureRules'
+import { validateMemoryExtraction } from '@main/domain/rules/MemoryCaptureRules'
 
 void test('Desktop 只保留产品规则，不重复注入 Platform 默认执行策略', () => {
   for (const locale of ['zh-CN', 'en-US'] as const) {
@@ -55,21 +52,6 @@ void test('structured manifest identifies every enabled block and excludes speci
   assert.equal(manifest.blocks.find((block) => block.id === 'desktop.mode.plan')?.enabled, false)
 })
 
-void test('memory preserves useful summaries alongside exact evidence', () => {
-  const candidate = memoryCandidateFromEvidence({
-    id: 'authorization',
-    type: 'user',
-    title: '修改偏好',
-    description: '用户希望直接分析并修复问题',
-    content: '用户希望分析问题后直接修改。',
-    evidence: { quote: '请分析并修改这个问题' },
-  })
-  assert.equal(candidate.title, '修改偏好')
-  assert.equal(candidate.content, '用户希望分析问题后直接修改。')
-  assert.equal(candidate.description, '用户希望直接分析并修复问题')
-  assert.equal(candidate.evidence.quote, '请分析并修改这个问题')
-})
-
 void test('worker manifest records the worker audience', () => {
   const manifest = buildHostInstructionManifest({ locale: 'zh-CN' }, 'worker')
   assert.ok(manifest.blocks.every((block) => block.audience === 'worker'))
@@ -77,37 +59,19 @@ void test('worker manifest records the worker audience', () => {
 })
 
 void test('validateMemoryExtraction retains summaries and validates evidence', () => {
-  const result = validateMemoryExtraction(
-    {
-      id: 'job',
-      sequence: 1,
-      account: 'account',
-      scope: 'scope',
-      sessionId: 'session',
-      sourceId: 'source',
-      role: 'user',
-      text: '请分析并修改这个问题',
-      timestamp: '2026-11-02T00:00:00.000Z',
-      outcome: 'submitted',
-      attempts: 0,
-      retryAt: 0,
-      plan: null,
-      revisions: {},
-    },
-    {
-      summary: '',
-      memories: [
-        {
-          id: 'authorization',
-          type: 'user',
-          title: '修改偏好',
-          description: '分析并修复',
-          content: '用户希望分析后直接修复当前问题。',
-          evidence: { quote: '请分析并修改这个问题' },
-        },
-      ],
-    }
-  )
+  const result = validateMemoryExtraction({
+    summary: '',
+    memories: [
+      {
+        id: 'authorization',
+        type: 'user',
+        title: '修改偏好',
+        description: '分析并修复',
+        content: '用户希望分析后直接修复当前问题。',
+        evidence: { quote: '请分析并修改这个问题' },
+      },
+    ],
+  })
   assert.deepEqual(result.memories[0], {
     id: 'authorization',
     type: 'user',

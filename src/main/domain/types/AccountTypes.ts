@@ -75,7 +75,6 @@ export interface CloudOfflineRuntimeCache {
 export interface CloudAccountLocalState {
   readonly schemaVersion: 3
   readonly deviceId: string
-  readonly session: Nullable<CloudPasswordSession>
   readonly offlineRuntime: Nullable<CloudOfflineRuntimeCache>
   readonly productAnalyticsLastAttemptAt: Nullable<string>
 }

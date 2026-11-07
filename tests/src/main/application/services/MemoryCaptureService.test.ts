@@ -46,7 +46,7 @@ function candidate(quote: string, id = 'reply-style'): MemoryExtraction {
 }
 
 async function fixture(
-  extract: MemoryCaptureOptions['extract'] = async (input) => candidate(input.source.text)
+  extract: MemoryCaptureOptions['extract'] = async () => candidate('任务归档材料')
 ): Promise<Fixture> {
   const root = await mkdtemp(join(tmpdir(), 'desktop-memory-capture-'))
   cleanups.push(() => rm(root, { recursive: true, force: true }))
@@ -72,13 +72,25 @@ async function fixture(
   return { service, options, path, memories, state }
 }
 
-async function enqueue(f: Fixture, id = 'message-1', text = '以后回复先给结论。'): Promise<void> {
-  await f.service.capture('project:a', 'session-a', {
-    id,
-    role: 'user',
-    text,
-    outcome: 'submitted',
-  })
+function task(id = 'message-1', completedTurns = 16) {
+  return {
+    sessionId: 'session-a',
+    taskId: id,
+    after: 0,
+    through: 20,
+    completedTurns,
+    inputs: [],
+    dataDir: '/archive',
+    messageId: `answer:${id}`,
+  }
+}
+
+async function enqueue(f: Fixture, id = 'message-1'): Promise<void> {
+  const source = task(id)
+  const capture = await f.service.bind('project:a', 'session-a')
+  await capture({ task: source })
+  await f.service.acknowledgeTask('session-a', [source.messageId])
+  f.state.now += 3000
 }
 
 test('durable input survives restart, produces evidence and a session-only summary, and deduplicates replay', async () => {
@@ -93,16 +105,11 @@ test('durable input survives restart, produces evidence and a session-only summa
   await restarted.processPending()
   const [saved] = await f.memories.scope('project:a').list()
   assert.match(saved!.content, /session-a\/message-1/)
-  assert.match(saved!.content, /原文：以后回复先给结论/)
+  assert.match(saved!.content, /材料说明：任务归档材料/)
   assert.equal((await restarted.scope('project:a', 'session-a').list()).length, 2)
   assert.equal((await restarted.scope('project:a', 'another-session').list()).length, 1)
   assert.equal((await restarted.scope('project:b', 'session-a').list()).length, 0)
-  await restarted.capture('project:a', 'session-a', {
-    id: 'message-1',
-    role: 'user',
-    text: '以后回复先给结论。',
-    outcome: 'submitted',
-  })
+  await enqueue({ ...f, service: restarted })
   await restarted.processPending()
   assert.equal((await f.memories.scope('project:a').list())[0]!.revision, saved!.revision)
 })
@@ -123,7 +130,7 @@ test('failures persist attempts and backoff across restart without advancing the
     store: new MemoryCaptureStore(f.path),
     extract: async (input) => {
       calls += 1
-      return candidate(input.source.text)
+      return candidate(input.source.task.taskId)
     },
   })
   cleanups.push(() => restarted.close())
@@ -177,10 +184,10 @@ test('a persisted extraction plan repairs a crash after memory write without a s
 test('deletion fences a late extraction even if it uses a new id, clears summary and survives restart', async () => {
   const entered = Promise.withResolvers<void>()
   const release = Promise.withResolvers<void>()
-  const f = await fixture(async (input) => {
+  const f = await fixture(async () => {
     entered.resolve()
     await release.promise
-    return candidate(input.source.text, 'reworded-preference')
+    return candidate('任务归档材料', 'reworded-preference')
   })
   await f.memories.scope('project:a').save({
     id: 'reply-style',
@@ -212,7 +219,7 @@ test('disabled memory collects nothing, starts nothing, but an in-flight extract
   const f = await fixture(async (input) => {
     entered.resolve()
     await release.promise
-    return candidate(input.source.text)
+    return candidate(input.source.task.taskId)
   })
   f.state.enabled = false
   await enqueue(f, 'ignored')
@@ -237,7 +244,7 @@ test('deleting a session rejects late results and prevents new queued input for 
   const f = await fixture(async (input) => {
     entered.resolve()
     await release.promise
-    return candidate(input.source.text)
+    return candidate(input.source.task.taskId)
   })
   await enqueue(f)
   const processing = f.service.processPending()
@@ -256,7 +263,7 @@ test('a changed account lease cannot commit and another account cannot process i
   const f = await fixture(async (input) => {
     entered.resolve()
     await release.promise
-    return candidate(input.source.text)
+    return candidate(input.source.task.taskId)
   })
   await enqueue(f)
   const processing = f.service.processPending()
@@ -271,131 +278,77 @@ test('a changed account lease cannot commit and another account cannot process i
   assert.equal(JSON.parse(await readFile(f.path, 'utf8')).jobs.length, 1)
 })
 
-test('completed tasks require more than fifteen turns and frontend settlement', async () => {
+test('completed tasks require more than fifteen turns and the exact persisted message identity', async () => {
   let calls = 0
   const f = await fixture(async () => {
     calls++
-    return candidate('任务归纳而非逐字引用')
+    return candidate('任务归档材料')
   })
   const capture = await f.service.bind('project:a', 'session-a')
-  const task = {
-    sessionId: 'session-a',
-    taskId: 'task-a',
-    after: 0,
-    through: 20,
-    completedTurns: 15,
-    inputs: [],
-    dataDir: '/archive',
-    messageId: 'answer',
-  }
-  await capture({ id: 'short', role: 'assistant', text: '短任务', outcome: 'completed', task })
+  await capture({ task: task('short', 15) })
   await f.service.processPending()
   assert.equal(calls, 0)
-  await capture({
-    id: 'long',
-    role: 'assistant',
-    text: '长任务',
-    outcome: 'completed',
-    task: { ...task, completedTurns: 16, messageId: 'conversation:legacy-run:legacy-turn' },
-  })
+  await capture({ task: task('long') })
+  await f.service.processPending()
+  await f.service.acknowledgeTask('session-a', ['conversation:run:long'])
+  f.state.now += 3000
   await f.service.processPending()
   assert.equal(calls, 0)
-  await f.service.acknowledgeTask('session-a', ['other'])
-  await f.service.processPending()
-  assert.equal(calls, 0)
-  await f.service.acknowledgeTask('session-a', ['conversation:run:legacy-run'])
+  await f.service.acknowledgeTask('session-a', ['answer:long'])
   f.state.now += 3000
   await f.service.processPending()
   assert.equal(calls, 1)
-  assert.equal((await f.memories.scope('project:a').list()).length, 1)
-  await f.service.acknowledgeTask('session-a', ['conversation:run:legacy-run'])
-  f.state.now += 3000
+  await capture({ task: task('long') })
   await f.service.processPending()
   assert.equal(calls, 1)
 })
 
-test('a bound run cannot enqueue late answers under another account or a new login generation', async () => {
-  const f = await fixture(async (input) => ({ summary: input.source.text, memories: [] }))
+test('a bound run cannot enqueue under another account or a new login generation', async () => {
+  const f = await fixture(async (input) => ({ summary: input.source.task.taskId, memories: [] }))
   const capture = await f.service.bind('project:a', 'session-a')
-  const answer = {
-    id: 'answer',
-    role: 'assistant' as const,
-    text: '旧账号的回答',
-    task: {
-      sessionId: 'session-a',
-      taskId: 'task-a',
-      after: 0,
-      through: 20,
-      completedTurns: 16,
-      inputs: [],
-      dataDir: '/archive',
-      messageId: 'answer',
-    },
-    outcome: 'completed',
-  }
   f.state.account = 'account-b'
-  f.state.generation += 1
-  await capture(answer)
-  await f.service.processPending()
+  f.state.generation++
+  await capture({ task: task('old') })
   assert.deepEqual(await f.service.scope('project:a', 'session-a').list(), [])
   f.state.account = 'account-a'
-  await assert.rejects(capture(answer), /Session changed/)
-  const next = await f.service.bind('project:a', 'session-a')
-  await next({ ...answer, id: 'new-answer', text: '当前登录的回答' })
-  await f.service.acknowledgeTask('session-a', ['answer'])
+  await assert.rejects(capture({ task: task('old') }), /Session changed/)
+  await enqueue(f, 'current')
+  await f.service.processPending()
+  assert.equal((await f.service.scope('project:a', 'session-a').list())[0]?.content, 'current')
+})
+
+test('session summaries remain scoped to the current site and account', async () => {
+  const f = await fixture(async (input) => ({ summary: input.source.task.taskId, memories: [] }))
+  const source = task('site-a')
+  const capture = await f.service.bind('site:a.example', 'session-a')
+  await capture({ task: source })
+  await f.service.acknowledgeTask('session-a', [source.messageId])
   f.state.now += 3000
   await f.service.processPending()
-  assert.equal(
-    (await f.service.scope('project:a', 'session-a').list())[0]?.content,
-    '当前登录的回答'
-  )
-})
-
-test('the same session does not carry a summary across sites or accounts', async () => {
-  const summaries: string[] = []
-  const f = await fixture(async (input) => {
-    summaries.push(input.previousSummary)
-    return { summary: input.source.text, memories: [] }
-  })
-  const capture = (scope: string, id: string) =>
-    f.service.capture(scope, 'browser-session', {
-      id,
-      role: 'user',
-      text: id,
-      outcome: 'submitted',
-    })
-  await capture('site:a.example', 'site-a-context')
-  await f.service.processPending()
-  await capture('site:b.example', 'site-b-context')
-  await f.service.processPending()
-  assert.deepEqual(summaries, ['', ''])
-  await capture('site:b.example', 'same-site-context')
-  await f.service.processPending()
-  assert.equal(summaries.at(-1), 'site-b-context')
+  assert.equal((await f.service.scope('site:a.example', 'session-a').list())[0]?.content, 'site-a')
+  assert.deepEqual(await f.service.scope('site:b.example', 'session-a').list(), [])
   f.state.account = 'account-b'
-  f.state.generation += 1
-  assert.deepEqual(await f.service.scope('site:b.example', 'browser-session').list(), [])
-  await capture('site:b.example', 'new-account-context')
-  await f.service.processPending()
-  assert.equal(summaries.at(-1), '')
+  assert.deepEqual(await f.service.scope('site:a.example', 'session-a').list(), [])
 })
 
-test('legacy summaries without account ownership are neither recalled nor extraction context', async () => {
-  const f = await fixture(async (input) => {
-    assert.equal(input.previousSummary, '')
-    return { summary: '当前摘要', memories: [] }
-  })
-  await f.options.store.transact((state) => {
-    state.summaries['session-a'] = {
-      scope: 'project:a',
-      text: '归属不明的旧摘要',
-      updatedAt: '2026-01-01',
-    }
-  })
-  assert.deepEqual(await f.service.scope('project:a', 'session-a').list(), [])
-  await enqueue(f)
-  await f.service.processPending()
-  assert.equal((await f.service.scope('project:a', 'session-a').list())[0]?.content, '当前摘要')
+test('a ledger with a summary missing account ownership is rejected', async () => {
+  const f = await fixture()
+  const broken = {
+    version: 1,
+    sequence: 0,
+    jobs: [],
+    receipts: [],
+    deletedSessions: [],
+    barriers: {},
+    tombstones: {},
+    summaries: {
+      'session-a': { scope: 'project:a', text: 'unknown owner', updatedAt: '2026-01-01' },
+    },
+  }
+  const bytes = JSON.stringify(broken)
+  await writeFile(f.path, bytes)
+  await assert.rejects(enqueue(f))
+  assert.equal(await readFile(f.path, 'utf8'), bytes)
 })
 
 test('a corrupt ledger fails closed instead of erasing deletion fences', async () => {
@@ -405,19 +358,21 @@ test('a corrupt ledger fails closed instead of erasing deletion fences', async (
   assert.equal(await readFile(f.path, 'utf8'), '{broken')
 })
 
-test('long input is split without dropping characters, and an empty extraction still advances progress', async () => {
-  const observed: string[] = []
-  const f = await fixture(async (input) => {
-    observed.push(input.source.text)
+test('a task archive is queued once and an empty extraction advances its receipt', async () => {
+  let calls = 0
+  const f = await fixture(async () => {
+    calls++
     return { summary: '', memories: [] }
   })
-  const source = '一'.repeat(30_000)
-  await enqueue(f, 'long', source)
+  await enqueue(f)
+  await enqueue(f)
   await f.service.processPending()
-  assert.equal(observed.join(''), source)
+  await enqueue(f)
+  await f.service.processPending()
+  assert.equal(calls, 1)
   const state = JSON.parse(await readFile(f.path, 'utf8'))
   assert.equal(state.jobs.length, 0)
-  assert.equal(state.receipts.length, 3)
+  assert.equal(state.receipts.length, 1)
 })
 
 test('manual updates during extraction cause a fresh extraction instead of stale overwrite', async () => {
@@ -430,7 +385,7 @@ test('manual updates during extraction cause a fresh extraction instead of stale
       entered.resolve()
       await release.promise
     } else assert.equal(input.existing[0]!.content, '用户手工修正')
-    return candidate(input.source.text)
+    return candidate(input.source.task.taskId)
   })
   await enqueue(f)
   const processing = f.service.processPending()
@@ -455,9 +410,9 @@ test('a failed earlier increment holds later increments of that session until re
   const seen: string[] = []
   let fail = true
   const f = await fixture(async (input) => {
-    seen.push(input.source.sourceId)
+    seen.push(input.source.task.taskId)
     if (fail) throw new AppError('INTERNAL', 'offline')
-    return { summary: input.source.text, memories: [] }
+    return { summary: input.source.task.taskId, memories: [] }
   })
   await enqueue(f, 'first')
   await enqueue(f, 'second')
@@ -470,15 +425,12 @@ test('a failed earlier increment holds later increments of that session until re
   assert.deepEqual(seen, ['first', 'first', 'second'])
 })
 
-test('common credentials are redacted before entering the durable ledger or model input', async () => {
+test('credentials in extracted candidates are excluded before memory commit', async () => {
   const secret = 'sk-abcdefghijklmnopqrstuvwxyz0123456789'
-  const f = await fixture(async (input) => {
-    assert.ok(!input.source.text.includes(secret))
-    return { summary: '', memories: [] }
-  })
-  await enqueue(f, 'credential', `api_key=${secret}`)
-  assert.ok(!(await readFile(f.path, 'utf8')).includes(secret))
+  const f = await fixture(async () => candidate(secret))
+  await enqueue(f)
   await f.service.processPending()
+  assert.ok(!(await readFile(f.path, 'utf8')).includes(secret))
   assert.deepEqual(await f.memories.scope('project:a').list(), [])
 })
 
@@ -502,49 +454,23 @@ test('shutdown aborts extraction, keeps its durable input, and prevents late com
   assert.deepEqual(await f.memories.scope('project:a').list(), [])
 })
 
-test('an old run cannot enqueue its answer after deletion and repopulate the session summary', async () => {
-  const f = await fixture(async (input) => ({
-    summary: input.source.text,
-    memories: [],
-  }))
+test('a deletion barrier rejects an old task while a new bound task can publish', async () => {
+  const f = await fixture(async (input) => ({ summary: input.source.task.taskId, memories: [] }))
   const capture = await f.service.bind('project:a', 'session-a')
   await f.service.remove('project:a', { id: 'reply-style' })
-  await capture({
-    id: 'late-answer',
-    role: 'assistant',
-    text: '旧回答仍提到了被删除的信息',
-    outcome: 'completed',
-  })
+  await capture({ task: task('old') })
   await f.service.processPending()
   assert.deepEqual(await f.service.scope('project:a', 'session-a').list(), [])
-  const next = await f.service.bind('project:a', 'session-a')
-  await next({
-    id: 'new-answer',
-    role: 'assistant',
-    text: '新的交接',
-    outcome: 'completed',
-    task: {
-      sessionId: 'session-a',
-      taskId: 'new-task',
-      after: 0,
-      through: 20,
-      completedTurns: 16,
-      inputs: [],
-      dataDir: '/archive',
-      messageId: 'new-answer',
-    },
-  })
-  await f.service.acknowledgeTask('session-a', ['new-answer'])
-  f.state.now += 3000
+  await enqueue(f, 'new')
   await f.service.processPending()
-  assert.equal((await f.service.scope('project:a', 'session-a').list())[0]!.content, '新的交接')
+  assert.equal((await f.service.scope('project:a', 'session-a').list())[0]?.content, 'new')
 })
 
 test('startup schedules persisted work without a caller explicitly draining the queue', async () => {
   const extracted = Promise.withResolvers<void>()
   const f = await fixture(async (input) => {
     extracted.resolve()
-    return candidate(input.source.text)
+    return candidate(input.source.task.taskId)
   })
   await enqueue(f)
   f.service.start()
@@ -558,7 +484,7 @@ test('a conflicting older topic is included on retry even outside the recent-mem
   const f = await fixture(async (input) => {
     calls += 1
     if (calls === 2) assert.ok(input.existing.some((entry) => entry.id === 'reply-style'))
-    return candidate(input.source.text)
+    return candidate(input.source.task.taskId)
   })
   await f.memories.scope('project:a').save({
     id: 'reply-style',

@@ -6,7 +6,7 @@ import { describe, test } from 'node:test'
 
 import type { CloudPasswordSession } from '@velaros/ipc'
 
-import { CloudAccountTokenStore } from '../../../../src/main/application/state/CloudAccountTokenStore'
+import { CloudAccountLocalStore } from '../../../../src/main/application/state/CloudAccountLocalStore'
 import { SharedCloudAccountStore } from '../../../../src/main/application/state/SharedCloudAccountStore'
 import { type SecureStorageApi } from '../../../../src/main/infrastructure/storage/FileSecureStorage'
 
@@ -36,11 +36,48 @@ function session(accountId: string): CloudPasswordSession {
 }
 
 void describe('SharedCloudAccountStore product bindings', () => {
+  void test('creates an empty shared registry without importing local credentials', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'velaros-account-current-format-'))
+    const statePath = join(root, 'device.bin')
+    const deviceId = '01234567-89ab-4cde-8f01-23456789abcd'
+    try {
+      await writeFile(
+        statePath,
+        testSecureStorage.encryptString(
+          JSON.stringify({
+            schemaVersion: 3,
+            deviceId,
+            session: session('old-local-account'),
+            offlineRuntime: null,
+            productAnalyticsLastAttemptAt: null,
+          })
+        )
+      )
+      const store = new SharedCloudAccountStore(
+        new CloudAccountLocalStore({
+          statePath,
+          secureStorage: testSecureStorage,
+          readMachineIdentifier: async () => null,
+        }),
+        { productId: 'velaros.desktop', rootDir: root, secureStorage: testSecureStorage }
+      )
+      assert.equal(await store.getDeviceId(), deviceId)
+      assert.equal(await store.load(), null)
+      const registry = JSON.parse(
+        testSecureStorage.decryptString(await readFile(join(root, 'account-sessions.local-v1.bin')))
+      )
+      assert.deepEqual(registry.sessions, {})
+      assert.deepEqual(registry.productBindings, {})
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   void test('conditional sign-out preserves replaced credentials and other product bindings', async () => {
     const root = await mkdtemp(join(tmpdir(), 'velaros-conditional-account-clear-'))
     const create = (productId: string): SharedCloudAccountStore =>
       new SharedCloudAccountStore(
-        new CloudAccountTokenStore({
+        new CloudAccountLocalStore({
           statePath: join(root, `${productId}.bin`),
           secureStorage: testSecureStorage,
           readMachineIdentifier: async () => null,
@@ -91,7 +128,7 @@ void describe('SharedCloudAccountStore product bindings', () => {
         const staleAt = new Date(Date.now() - 180_000)
         await utimes(lock, staleAt, staleAt)
         const store = new SharedCloudAccountStore(
-          new CloudAccountTokenStore({
+          new CloudAccountLocalStore({
             statePath: join(root, 'device.bin'),
             secureStorage: testSecureStorage,
             readMachineIdentifier: async () => null,
@@ -110,7 +147,7 @@ void describe('SharedCloudAccountStore product bindings', () => {
     try {
       const create = (productId: string) =>
         new SharedCloudAccountStore(
-          new CloudAccountTokenStore({
+          new CloudAccountLocalStore({
             statePath: join(root, `${productId}.bin`),
             secureStorage: testSecureStorage,
             readMachineIdentifier: async () => null,
@@ -133,7 +170,7 @@ void describe('SharedCloudAccountStore product bindings', () => {
     const sharedRoot = join(root, 'shared-account')
     const createStore = (productId: string, stateFile: string): SharedCloudAccountStore =>
       new SharedCloudAccountStore(
-        new CloudAccountTokenStore({
+        new CloudAccountLocalStore({
           readMachineIdentifier: async () => null,
           secureStorage: testSecureStorage,
           statePath: join(root, stateFile),

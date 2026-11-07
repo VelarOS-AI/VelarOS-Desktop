@@ -65,7 +65,7 @@ const MAIN_DIRECT_FILE_SYSTEM_ALLOWED_FILES = new Set([
   'src/main/application/state/ConfigStore.ts',
   // 账号域持有路由清单持久化，组合根只注入文件路径。
   'src/main/application/state/CloudRoutingManifestStore.ts',
-  'src/main/application/state/CloudAccountTokenStore.ts',
+  'src/main/application/state/CloudAccountLocalStore.ts',
   'src/main/application/state/SharedCloudAccountStore.ts',
   // 系统机器标识读取由宿主提供，账号存储只接收读取函数。
   'src/main/infrastructure/native/AccountDevice.ts',

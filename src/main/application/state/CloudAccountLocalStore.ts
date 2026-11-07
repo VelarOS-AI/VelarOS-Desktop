@@ -1,7 +1,5 @@
 import { readFile } from 'node:fs/promises'
 
-import type { CloudPasswordSession } from '@velaros/ipc'
-
 import { isObject } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { writeFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
@@ -16,44 +14,37 @@ import type {
 import type { SecureStorageApi } from '../../infrastructure/storage/FileSecureStorage'
 
 /** 宿主注入凭据位置、加密后端和机器标识读取，不在存储内寻找全局实例。 */
-interface CloudAccountTokenStoreOptions {
+interface CloudAccountLocalStoreOptions {
   readonly statePath: string
   readonly secureStorage: SecureStorageApi
   readonly readMachineIdentifier: () => Promise<Nullable<string>>
   readonly onCredentialStorageUnavailable?: (error: AppError) => void
 }
 
-/** 当前产品的设备身份、会话、离线额度和上报时间持久化。 */
-export interface CloudAccountTokenStoreApi {
+/** 当前产品的设备身份、离线额度和上报时间持久化。 */
+export interface CloudAccountLocalStoreApi {
   getDeviceId(): Promise<string>
-  load(): Promise<Nullable<CloudPasswordSession>>
   loadOfflineRuntime(): Promise<Nullable<CloudOfflineRuntimeCache>>
-  save(session: CloudPasswordSession): Promise<void>
   saveOfflineRuntime(runtime: CloudOfflineRuntimeCache): Promise<void>
   consumeOfflineActiveSeconds(seconds: number): Promise<void>
   loadProductAnalyticsLastAttemptAt(): Promise<Nullable<number>>
   saveProductAnalyticsLastAttemptAt(timestamp: number): Promise<void>
-  clear(): Promise<void>
 }
 
-export class CloudAccountTokenStore implements CloudAccountTokenStoreApi {
+export class CloudAccountLocalStore implements CloudAccountLocalStoreApi {
   readonly #path: string
   readonly #secureStorage: SecureStorageApi
   #mutationTail: Promise<void> = Promise.resolve()
   #stateLoad: Nullable<Promise<CloudAccountLocalState>> = null
   #stateCache: Nullable<CloudAccountLocalState> = null
 
-  constructor(private readonly options: CloudAccountTokenStoreOptions) {
+  constructor(private readonly options: CloudAccountLocalStoreOptions) {
     this.#path = options.statePath
     this.#secureStorage = options.secureStorage
   }
 
   public async getDeviceId(): Promise<string> {
     return (await this.#loadState()).deviceId
-  }
-
-  public async load(): Promise<Nullable<CloudPasswordSession>> {
-    return (await this.#loadState()).session
   }
 
   public async loadOfflineRuntime(): Promise<Nullable<CloudOfflineRuntimeCache>> {
@@ -96,23 +87,11 @@ export class CloudAccountTokenStore implements CloudAccountTokenStoreApi {
       schemaVersion: 3,
       deviceId:
         deriveCloudDeviceId(await this.options.readMachineIdentifier()) ?? crypto.randomUUID(),
-      session: null,
       offlineRuntime: null,
       productAnalyticsLastAttemptAt: null,
     }
     await this.#persistState(state)
     return state
-  }
-
-  public async save(session: CloudPasswordSession): Promise<void> {
-    await this.#mutate(async (state) => ({
-      ...state,
-      session,
-      offlineRuntime:
-        state.offlineRuntime?.snapshot.account.id === session.account.id
-          ? state.offlineRuntime
-          : null,
-    }))
   }
 
   public async saveOfflineRuntime(runtime: CloudOfflineRuntimeCache): Promise<void> {
@@ -150,14 +129,6 @@ export class CloudAccountTokenStore implements CloudAccountTokenStoreApi {
     await this.#mutate(async (state) => ({
       ...state,
       productAnalyticsLastAttemptAt: value,
-    }))
-  }
-
-  public async clear(): Promise<void> {
-    await this.#mutate(async (state) => ({
-      ...state,
-      session: null,
-      offlineRuntime: null,
     }))
   }
 

@@ -10,12 +10,10 @@ import type {
 } from '@velaros-ai/velaros/memory'
 
 import {
-  MemoryCaptureChunkChars,
   type MemoryCaptureJob,
   type MemoryCaptureSource,
   type MemoryExtraction,
   MemoryTaskMinimumTurns,
-  redactMemorySecrets,
   validateMemoryExtraction,
 } from '../../domain/rules/MemoryCaptureRules'
 import { type MemoryCaptureStore } from '../../infrastructure/storage/MemoryCaptureStore'
@@ -23,7 +21,6 @@ import { sha256Hex } from '../../utils/storage'
 
 interface ExtractionInput {
   source: MemoryCaptureJob
-  previousSummary: string
   existing: MemoryEntry[]
 }
 export interface MemoryCaptureOptions {
@@ -35,17 +32,9 @@ export interface MemoryCaptureOptions {
   extract(input: ExtractionInput, signal: AbortSignal): Promise<MemoryExtraction>
   now?(): number
 }
-const RetryBaseMs = 30_000
-const RetryMaxMs = 30 * 60_000
+const RetryDelayMs = 30_000
 const ExtractionTimeoutMs = 90_000
 const ExistingMemoryLimit = 32
-
-/** 兼容旧账本的逐回合消息身份；当前前端按一次运行持久化一条助手消息。 */
-function matchesPersistedMemoryMessage(taskMessageId: string, persistedMessageId: string): boolean {
-  if (taskMessageId === persistedMessageId) return true
-  const legacy = /^conversation:([^:]+):[^:]+$/u.exec(taskMessageId)
-  return Boolean(legacy && persistedMessageId === `conversation:run:${legacy[1]}`)
-}
 
 export class MemoryCaptureService {
   private readonly timers = new TimerScope({ name: 'MemoryCapture' })
@@ -88,60 +77,44 @@ export class MemoryCaptureService {
       // 固定运行开始时的账号及登录代次，旧回合收尾不能以新登录身份重新入队。
       if (this.options.account() !== account) return
       assertAccess()
-      if (
-        !source.task ||
-        source.outcome !== 'completed' ||
-        source.task.completedTurns <= MemoryTaskMinimumTurns
-      )
-        return
+      if (source.task.completedTurns <= MemoryTaskMinimumTurns) return
       await this.capture(scope, sessionId, source, barrier)
     }
   }
 
-  public async capture(
+  private async capture(
     scope: string,
     sessionId: string,
     source: MemoryCaptureSource,
-    originBarrier?: number
+    originBarrier: number
   ): Promise<void> {
     const account = this.options.account()
-    if (this.closed || !this.options.enabled() || !account || !source.text.trim()) return
-    const sourceText = redactMemorySecrets(source.text)
+    if (this.closed || !this.options.enabled() || !account) return
     await this.options.store.transact((state) => {
-      if (state.deletedSessions.includes(sessionId)) return
-      // 删除发生后，原先仍在运行的回答不能通过新入队身份把旧上下文带回摘要。
       if (
-        source.role === 'assistant' &&
-        isNotUndefined(originBarrier) &&
+        state.deletedSessions.includes(sessionId) ||
         originBarrier !== (state.barriers[scope] ?? 0)
       )
         return
-      for (let offset = 0; offset < sourceText.length; offset += MemoryCaptureChunkChars) {
-        const text = sourceText.slice(offset, offset + MemoryCaptureChunkChars)
-        const id = sha256Hex(
-          JSON.stringify([account, scope, sessionId, source.id, source.role, offset, text])
-        )
-        if (state.receipts.includes(id) || state.jobs.some((job) => job.id === id)) continue
-        state.sequence += 1
-        state.jobs.push({
-          id,
-          task: source.task,
-          acknowledged: source.task ? false : undefined,
-          sequence: state.sequence,
-          account,
-          scope,
-          sessionId,
-          sourceId: source.id,
-          role: source.role,
-          text,
-          timestamp: new Date(this.now()).toISOString(),
-          outcome: source.outcome,
-          attempts: 0,
-          retryAt: 0,
-          plan: null,
-          revisions: {},
-        })
-      }
+      const id = sha256Hex(
+        JSON.stringify([account, scope, sessionId, source.task.taskId, source.task.through])
+      )
+      if (state.receipts.includes(id) || state.jobs.some((job) => job.id === id)) return
+      state.sequence += 1
+      state.jobs.push({
+        id,
+        task: source.task,
+        acknowledged: false,
+        sequence: state.sequence,
+        account,
+        scope,
+        sessionId,
+        timestamp: new Date(this.now()).toISOString(),
+        attempts: 0,
+        retryAt: 0,
+        plan: null,
+        revisions: {},
+      })
     })
     if (this.started) this.wake()
   }
@@ -151,11 +124,8 @@ export class MemoryCaptureService {
     await this.options.store.transact((state) => {
       for (const job of state.jobs) {
         const task = job.task
-        if (job.sessionId !== sessionId || !task) continue
-        if (
-          !messageIds.some((messageId) => matchesPersistedMemoryMessage(task.messageId, messageId))
-        )
-          continue
+        if (job.sessionId !== sessionId) continue
+        if (!messageIds.includes(task.messageId)) continue
         if (!job.acknowledged) job.retryAt = this.now() + 3000
         job.acknowledged = true
       }
@@ -275,7 +245,7 @@ export class MemoryCaptureService {
         .filter(
           (job) =>
             job.account === account &&
-            (!job.task || job.acknowledged) &&
+            job.acknowledged &&
             !state.jobs.some(
               (earlier) =>
                 earlier.account === account &&
@@ -304,7 +274,7 @@ export class MemoryCaptureService {
       state.jobs.filter(
         (job) =>
           job.account === account &&
-          (!job.task || Boolean(job.acknowledged)) &&
+          job.acknowledged &&
           job.retryAt <= this.now() &&
           !state.jobs.some(
             (earlier) =>
@@ -326,10 +296,7 @@ export class MemoryCaptureService {
             state.receipts.push(job.id)
             return null
           }
-          const summary = state.summaries[job.sessionId]
           return {
-            summary:
-              summary?.scope === job.scope && summary.account === job.account ? summary.text : '',
             tombstones: state.tombstones[job.scope] ?? [],
           }
         })
@@ -347,14 +314,9 @@ export class MemoryCaptureService {
             .slice(0, ExistingMemoryLimit)
           revisions = Object.fromEntries(existing.map((entry) => [entry.id, entry.revision]))
           plan = validateMemoryExtraction(
-            job,
             await this.timers.withTimeout(
               ExtractionTimeoutMs,
-              (abortSignal) =>
-                this.options.extract(
-                  { source: job, previousSummary: prepared.summary, existing },
-                  abortSignal
-                ),
+              (abortSignal) => this.options.extract({ source: job, existing }, abortSignal),
               { signal }
             )
           )
@@ -376,16 +338,12 @@ export class MemoryCaptureService {
           const current = state.jobs.find((item) => item.id === job.id)
           if (!current) return
           current.attempts += 1
-          if (
-            current.task &&
-            (current.attempts >= 2 || ['LIMIT', 'TIMEOUT'].includes(AppError.from(error).code))
-          ) {
+          if (current.attempts >= 2 || ['LIMIT', 'TIMEOUT'].includes(AppError.from(error).code)) {
             state.jobs = state.jobs.filter((item) => item.id !== current.id)
             state.receipts.push(current.id)
             return
           }
-          current.retryAt =
-            this.now() + Math.min(RetryMaxMs, RetryBaseMs * 2 ** Math.min(current.attempts - 1, 10))
+          current.retryAt = this.now() + RetryDelayMs
           if (AppError.from(error).code === 'CONFLICT') {
             // 冲突主题优先进入下次的有限材料窗口，避免旧条目被最近条目挤出后永远冲突。
             current.revisions = Object.fromEntries(
@@ -420,7 +378,7 @@ export class MemoryCaptureService {
         for (const candidate of plan.memories) {
           if (state.tombstones[job.scope]?.includes(candidate.id)) continue
           const { evidence, ...entry } = candidate
-          const content = `${entry.content}\n\n来源：${job.sessionId}/${job.sourceId}（${job.timestamp}）\n${job.task ? '材料说明' : '原文'}：${evidence.quote}\n记忆提交：${job.id}`
+          const content = `${entry.content}\n\n来源：${job.sessionId}/${job.task.taskId}（${job.timestamp}）\n材料说明：${evidence.quote}\n记忆提交：${job.id}`
           const previous = entries.find((item) => item.id === entry.id)
           if (previous?.content === content) continue
           signal.throwIfAborted()

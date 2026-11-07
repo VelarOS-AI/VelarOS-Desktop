@@ -15,7 +15,7 @@ import type {
 } from '../../domain/types/AccountTypes'
 import type { SecureStorageApi } from '../../infrastructure/storage/FileSecureStorage'
 
-import type { CloudAccountTokenStoreApi } from './CloudAccountTokenStore'
+import type { CloudAccountLocalStoreApi } from './CloudAccountLocalStore'
 
 const RegistryFileName = 'account-sessions.local-v1.bin'
 const MutationLockDirectoryName = '.account-sessions.lock'
@@ -51,7 +51,7 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
   readonly #secureStorage: SecureStorageApi
 
   public constructor(
-    private readonly local: CloudAccountTokenStoreApi,
+    private readonly local: CloudAccountLocalStoreApi,
     options: SharedCloudAccountStoreOptions
   ) {
     this.#productId = options.productId
@@ -62,7 +62,7 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
   }
 
   public async getDeviceId(): Promise<string> {
-    return (await this.#loadOrMigrate()).deviceId
+    return (await this.#loadOrCreate()).deviceId
   }
 
   public async load(): Promise<Nullable<CloudPasswordSession>> {
@@ -194,13 +194,13 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
     return this.local.saveProductAnalyticsLastAttemptAt(timestamp)
   }
 
-  async #loadOrMigrate(): Promise<SharedCloudAccountRegistry> {
+  async #loadOrCreate(): Promise<SharedCloudAccountRegistry> {
     const existing = await this.#readRegistry()
     if (existing) return existing
     return this.#withLock(async () => {
       const raced = await this.#readRegistry()
       if (raced) return raced
-      const created = await this.#createFromLocal()
+      const created = await this.#createRegistry()
       await this.#writeRegistry(created)
       return created
     })
@@ -213,22 +213,21 @@ export class SharedCloudAccountStore implements SharedCloudAccountStoreApi {
     }
   ): Promise<T> {
     return this.#withLock(async () => {
-      const registry = (await this.#readRegistry()) ?? (await this.#createFromLocal())
+      const registry = (await this.#readRegistry()) ?? (await this.#createRegistry())
       const result = operation(registry)
       if (result.registry !== registry) await this.#writeRegistry(result.registry)
       return result.value
     })
   }
 
-  async #createFromLocal(): Promise<SharedCloudAccountRegistry> {
+  async #createRegistry(): Promise<SharedCloudAccountRegistry> {
     const deviceId = await this.local.getDeviceId()
-    const legacySession = await this.local.load()
     return {
       schemaVersion: 1,
       deviceId,
-      sessions: legacySession ? { [legacySession.account.id]: legacySession } : {},
-      productBindings: legacySession ? { [this.#productId]: legacySession.account.id } : {},
-      lastUsedAccountId: toNullable(legacySession?.account.id),
+      sessions: {},
+      productBindings: {},
+      lastUsedAccountId: null,
       updatedAt: new Date().toISOString(),
     }
   }

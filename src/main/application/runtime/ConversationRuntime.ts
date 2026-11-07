@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto'
-
 import type { ChatDebugTracePage, ChatSendRequest } from '@velaros/ipc'
 import type { ChatStreamNoticeEvent, StreamStatePayload } from '@velaros/ipc/protocol'
 import type { BrowserWindow } from 'electron'
@@ -275,13 +273,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         this.withRequiredSession(sessionId, async (session) => {
           authorization?.assertCurrent()
           const pending = (await session.inspect()).pending
-          if (!message.peerOrigin)
-            await this.active.get(sessionId)?.captureMemory?.({
-              id: message.messageId ?? randomUUID(),
-              role: 'user',
-              text: message.textBlocks.join('\n\n'),
-              outcome: 'guidance',
-            })
           await session.steer(toConversationInput(message))
           // 先接纳引导再解除等待，避免恢复后的模型在看到新指示之前继续旧方向。
           for (const request of pending) {
@@ -734,12 +725,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       const memory = await this.options.memory?.(request, workspace)
       signal.throwIfAborted()
       run.captureMemory = memory?.capture
-      await memory?.capture?.({
-        id: request.message.messageId ?? randomUUID(),
-        role: 'user',
-        text: input.text ?? '',
-        outcome: 'submitted',
-      })
       signal.throwIfAborted()
       run.handle = await (this.options.open ?? ((options) => this.workspace.open(options)))({
         ...configuration,
@@ -900,10 +885,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
             const task = await handle.session.completedTask()
             if (task) {
               await run.captureMemory?.({
-                id: `${task.taskId}:${task.through}`,
-                role: 'assistant',
-                text: '完成任务的归档材料',
-                outcome: 'completed',
                 task: {
                   ...task,
                   inputs: [...task.inputs],

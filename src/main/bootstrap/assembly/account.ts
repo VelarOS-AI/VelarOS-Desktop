@@ -12,7 +12,7 @@ import { sessionAccess } from '../../application/runtime/SessionAccess'
 import { CloudAccountService } from '../../application/services/CloudAccountService'
 import { createCloudEndpointResolver } from '../../application/services/CloudEndpointResolver'
 import type { ConfigServiceApi } from '../../application/services/ConfigService'
-import { CloudAccountTokenStore } from '../../application/state/CloudAccountTokenStore'
+import { CloudAccountLocalStore } from '../../application/state/CloudAccountLocalStore'
 import { CloudRoutingManifestStore } from '../../application/state/CloudRoutingManifestStore'
 import { SharedCloudAccountStore } from '../../application/state/SharedCloudAccountStore'
 import { prepareFeedbackSubmission } from '../../domain/rules/FeedbackEvidence'
@@ -64,7 +64,7 @@ export function assembleAccount(deps: {
       storagePathService.getDesktopRoutingManifestPath(cloudMarket)
     ),
   })
-  const localCloudAccountStore = new CloudAccountTokenStore({
+  const localCloudAccountStore = new CloudAccountLocalStore({
     secureStorage: appLocalSecureStorage,
     statePath: storagePathService.getCloudAccountSessionPath(),
     readMachineIdentifier,
