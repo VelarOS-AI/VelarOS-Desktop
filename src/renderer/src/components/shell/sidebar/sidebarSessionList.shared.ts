@@ -159,7 +159,7 @@ export interface SidebarSessionRowControl {
 }
 
 export function getSidebarSessionDisplayTitle(
-  session: Pick<ChatSessionListItem, 'kind' | 'title' | 'workspaceTitle'>,
+  session: Pick<ChatSessionListItem, 'title' | 'workspaceTitle'>,
   labels: SidebarSessionTitleLabels
 ): string {
   const sessionTitle = session.title.trim() || labels.chat

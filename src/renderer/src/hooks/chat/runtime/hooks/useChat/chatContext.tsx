@@ -65,7 +65,6 @@ export interface UseChatReturn {
   startNewChat: (options?: StartNewChatOptions) => string
   startNewFolder: (options?: { readonly title?: string }) => string
   clearActiveSessionSelection: () => void
-  ensureSessionKind: () => void
   selectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
   selectActiveSessionWorkspaceContext: (contextId: string) => boolean
   selectOrCreateActiveSessionProjectWorkspaceContext: (projectRef: string) => boolean
@@ -121,8 +120,6 @@ export interface ChatSessionListItem {
   workspaceRoot: Nullable<string>
   browserSiteUrl: Nullable<string>
   isMemberPinned: boolean
-  /** 侧边栏会话列表分组判别子；单一值 —— 仅剩聊天会话（开发工作台已随该轴一并移除）。 */
-  kind: 'chat'
   title: string
   createdAt: number
   updatedAt: number
@@ -144,7 +141,6 @@ type ChatContextSessionActionSlice = Pick<
   | 'startNewChat'
   | 'startNewFolder'
   | 'clearActiveSessionSelection'
-  | 'ensureSessionKind'
   | 'selectSession'
   | 'selectActiveSessionWorkspaceContext'
   | 'selectOrCreateActiveSessionProjectWorkspaceContext'

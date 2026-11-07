@@ -58,7 +58,6 @@ void describe('chat space switcher model', () => {
         workspace: BaseWorkspace,
         currentSession: {
           id: 'research-session',
-          kind: 'chat' as const,
           space: id,
           projectRef: null,
           workspaceContexts: [
@@ -114,7 +113,6 @@ void describe('chat space switcher model', () => {
       workspace: BaseWorkspace,
       currentSession: {
         id: 'browser-session',
-        kind: 'chat' as const,
         space: WorkspaceSpaceKind.Browser,
         projectRef: null,
         workspaceContexts: [

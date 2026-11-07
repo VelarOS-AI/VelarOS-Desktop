@@ -79,7 +79,6 @@ import {
 } from './chatFolderArchiveState.pure'
 import { createFolder, createRuntimeState, createSession } from './chatSessionFactories'
 import { deriveSessionTitle } from './chatSessionMessageState'
-import { getSelectedChatFolder } from './chatSessionSelection.pure'
 import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
 import { createUsageLedger, usageLedgerPage } from './chatUsageLedger'
 
@@ -1114,55 +1113,6 @@ export function selectFolderMemberSession(state: ChatState, sessionId: string): 
         : folder
     ),
   }
-}
-
-/** 找到 folder 内应恢复的活跃成员会话。 */
-function resolveFolderMemberSessionIdForKind(state: ChatState, folderId: string): string {
-  const folder = state.folders.find((entry) => entry.id === folderId)
-  if (!folder || isPresent(folder.archivedAt)) return ''
-
-  const preferredMemberId = folder.activeMemberSessionId
-  const preferredSession = state.sessions.find(
-    (session) =>
-      session.id === preferredMemberId &&
-      session.folderId === folder.id &&
-      !isFolderMemberArchived(folder, session.id)
-  )
-  if (preferredSession) return preferredSession.id
-
-  return (
-    folder.memberSessionIds.find((memberId) => {
-      const session = state.sessions.find((entry) => entry.id === memberId)
-      return session?.folderId === folder.id && !isFolderMemberArchived(folder, memberId)
-    }) ?? ''
-  )
-}
-
-interface GlobalSessionKindSelection {
-  folderId: string
-  memberSessionId: string
-}
-
-/**
- * 找到切换到聊天会话时应激活的 folder + 成员：优先当前活跃 folder，否则取第一个
- * 未归档、能解出活跃成员的 folder。
- */
-export function resolveGlobalSessionKindSelection(
-  state: ChatState
-): Nullable<GlobalSessionKindSelection> {
-  const activeFolder = getSelectedChatFolder(state)
-  const candidateFolders = activeFolder
-    ? [activeFolder, ...state.folders.filter((folder) => folder.id !== activeFolder.id)]
-    : state.folders
-
-  for (const folder of candidateFolders) {
-    if (isPresent(folder.archivedAt)) continue
-
-    const memberSessionId = resolveFolderMemberSessionIdForKind(state, folder.id)
-    if (memberSessionId) return { folderId: folder.id, memberSessionId }
-  }
-
-  return null
 }
 
 interface CreateFolderMemberSessionOptions {

@@ -31,13 +31,13 @@ import { useChatStore } from '@/hooks/chat/runtime/models/chatStore'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
+import { PagePathById } from '@/pages/registry/pageRegistry'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 import {
   formatAccountDate,
   getAuthorizedCloudManagedModels,
 } from '@/runtime/account/cloudAccountModel'
 import { useModelPricing } from '@/runtime/ModelPricingContext'
-import { getPagePath } from '@/utils/app/layout.utils'
 
 import { buildTokenUsageOverview, formatLocalDateInput } from './tokenUsagePage.model'
 
@@ -428,7 +428,7 @@ export default function ProfilePage(): ReactElement {
           <section>
             <div className={styles.sectionHeader}>
               <h3>{t('account.profileThisMonth')}</h3>
-              <button type="button" onClick={() => navigate(getPagePath('token-usage'))}>
+              <button type="button" onClick={() => navigate(PagePathById['token-usage'])}>
                 {t('account.profileViewUsage')}
                 <ChartLineUpIcon size={14} />
               </button>

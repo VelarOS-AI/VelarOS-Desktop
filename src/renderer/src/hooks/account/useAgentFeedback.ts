@@ -13,7 +13,7 @@ import { getSelectedChatSession } from '@/hooks/chat/state/session/chatSessionSe
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
-import { getPagePath } from '@/utils/app/layout.utils'
+import { PagePathById } from '@/pages/registry/pageRegistry'
 
 const ProblemFeedbackFeatureName = '@velaros-ai/skill-problem-feedback'
 
@@ -53,7 +53,7 @@ export function useAgentFeedback(): {
         session.id,
         resolveFeatureSelection(features, [], [feature.generation])
       )
-      await navigate(getPagePath('chat'))
+      await navigate(PagePathById.chat)
     } catch (error) {
       Log.tag('AgentFeedback').caught('Open Agent feedback conversation failed', error)
       messageLatest.current.error({

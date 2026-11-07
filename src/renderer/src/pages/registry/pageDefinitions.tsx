@@ -27,7 +27,6 @@ export const PageDefinitionList = [
     icon: ChatCircleTextIcon,
     order: 0,
     showInSidebar: true,
-    sessionKind: 'chat',
     render: ({ chat }) => (
       <Suspense fallback={<ChatConversationSkeleton />}>
         <LazyChatPage

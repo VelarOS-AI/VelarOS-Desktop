@@ -1,6 +1,8 @@
 // renderer 注册表检查：页面定义单源驱动路由与侧栏，提示特性白名单来自共享清单。
 import { existsSync, readFileSync } from 'node:fs'
 
+import ts from 'typescript'
+
 import { collectFilesIfExists } from './architectureFileUtils.mjs'
 import {
   RENDERER_APP_FILE,
@@ -29,11 +31,11 @@ function checkRendererPageRegistry(report) {
   if (
     !pageRegistrySource.includes("from './pageDefinitions'") ||
     !pageRegistrySource.includes('PageDefinitionList') ||
-    !pageRegistrySource.includes('renderPageRoute') ||
-    !pageRegistrySource.includes('getVisibleNavigationPageDefinitions')
+    !pageRegistrySource.includes('PageDefinitions') ||
+    !pageRegistrySource.includes('NavigationPages')
   ) {
     pageSection.add(
-      'pages/registry/pageRegistry.tsx 必须消费 pages/registry/pageDefinitions.tsx，并暴露路由与侧栏辅助方法。'
+      'pages/registry/pageRegistry.tsx 必须消费页面定义单源，并从同一份 PageDefinitions 派生导航。'
     )
   }
 
@@ -54,21 +56,29 @@ function checkRendererPageRegistry(report) {
     )
   }
 
+  const pageTypes = ts.createSourceFile(
+    RENDERER_PAGE_TYPES_FILE,
+    pageTypesSource,
+    ts.ScriptTarget.Latest,
+    true
+  )
+  const definitionType = pageTypes.statements.find(
+    (node) => ts.isInterfaceDeclaration(node) && node.name.text === 'PageDefinition'
+  )
+  const definitionFields = new Set(
+    definitionType?.members.map((member) => member.name?.getText(pageTypes))
+  )
   if (
-    !pageTypesSource.includes('labelKey') ||
-    !pageTypesSource.includes('icon') ||
-    !pageTypesSource.includes('devGate') ||
-    !pageTypesSource.includes('sessionKind') ||
-    !pageTypesSource.includes('render:')
-  ) {
-    pageSection.add(
-      'pages/registry/pageTypes.ts 的页面定义类型必须包含路径、文案键、图标、调试门禁、会话类型和路由渲染器字段。'
+    ['id', 'path', 'labelKey', 'icon', 'showInSidebar', 'render'].some(
+      (field) => !definitionFields.has(field)
     )
+  ) {
+    pageSection.add('页面定义类型必须包含页面身份、路径、文案键、图标、导航可见性与渲染器。')
   }
 
   if (
     !appSource.includes('PageDefinitions.map') ||
-    !appSource.includes('renderPageRoute') ||
+    !appSource.includes('definition.render') ||
     /<Route\s+path=\{getPagePath\(/.test(appSource) ||
     /from\s+['"]\.\/pages\/[A-Z]\w*Page['"]/.test(appSource)
   ) {
@@ -77,10 +87,8 @@ function checkRendererPageRegistry(report) {
     )
   }
 
-  if (!sidebarSource.includes('getVisibleNavigationPageDefinitions')) {
-    pageSection.add(
-      'Sidebar.tsx must derive visible navigation pages from the page registry instead of duplicating dev gates.'
-    )
+  if (!sidebarSource.includes('NavigationPages')) {
+    pageSection.add('Sidebar.tsx must consume navigation derived from the page registry.')
   }
 
   if (

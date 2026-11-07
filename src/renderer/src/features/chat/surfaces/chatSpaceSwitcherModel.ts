@@ -65,7 +65,6 @@ export interface ChatSpaceSwitcherMenuAction {
 
 export interface ChatSpaceSwitcherSessionContext {
   id: string
-  kind: 'chat'
   /** active workspace context 的 space——系统/项目/浏览器判断的唯一真值。 */
   space: WorkspaceSpaceKind
   /**

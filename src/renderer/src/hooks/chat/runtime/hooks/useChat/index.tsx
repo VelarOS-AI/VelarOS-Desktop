@@ -211,7 +211,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       startNewChat: sessionActions.startNewChat,
       startNewFolder: sessionActions.startNewFolder,
       clearActiveSessionSelection: sessionActions.clearActiveSessionSelection,
-      ensureSessionKind: sessionActions.ensureSessionKind,
       selectSession: sessionActions.selectSession,
       selectActiveSessionWorkspaceContext: sessionActions.selectActiveSessionWorkspaceContext,
       selectOrCreateActiveSessionProjectWorkspaceContext:
@@ -252,7 +251,6 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
       sessionActions.deleteSession,
       sessionActions.deleteWorkspace,
       sessionActions.deletingSessionId,
-      sessionActions.ensureSessionKind,
       sessionActions.renameSession,
       sessionActions.reorderSidebarFolders,
       sessionActions.moveSidebarFolderMember,
@@ -337,8 +335,6 @@ function useChatSessionList(): ChatSessionListContextValue & ChatContextSessionA
 /** App 外壳需要的低频会话字段；值比较后流式 delta 不再触发根组件重渲染。 */
 interface ChatAppShellSlice {
   currentSessionId: string
-  /** 单一值 —— 仅剩聊天会话（开发工作台已随该轴一并移除）；页面路由仍按它判别可渲染性。 */
-  currentSessionKind: 'chat'
   currentSessionFolderId: string
   currentSessionSpace: ChatSession['space']
   currentSessionRootPath: Nullable<string>
@@ -376,7 +372,6 @@ function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
 
   return {
     currentSessionId: currentSession.id,
-    currentSessionKind: 'chat',
     currentSessionFolderId: currentSession.folderId,
     currentSessionSpace: currentSession.space,
     currentSessionRootPath: currentSession.rootPath,
@@ -398,7 +393,6 @@ function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
 function areChatAppShellSlicesEqual(left: ChatAppShellSlice, right: ChatAppShellSlice): boolean {
   return (
     left.currentSessionId === right.currentSessionId &&
-    left.currentSessionKind === right.currentSessionKind &&
     left.currentSessionFolderId === right.currentSessionFolderId &&
     left.currentSessionSpace === right.currentSessionSpace &&
     left.currentSessionRootPath === right.currentSessionRootPath &&

@@ -1,17 +1,8 @@
 /**
  * 应用壳：侧边栏与顶栏、主路由组合，
- * 以及「页面 ↔ 会话 kind」单向同步与安全重定向。
+ * 按当前选中的工作区装配聊天舞台。
  */
-import {
-  lazy,
-  type ReactElement,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { lazy, type ReactElement, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 
 import { AppShell } from '@velaros-ai/ui/product/layout/AppShell'
@@ -33,18 +24,12 @@ import { Sidebar } from '@/components/shell/Sidebar'
 import { TopBar } from '@/components/shell/TopBar'
 import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWorkspacePresentation'
 import { ProjectWorkspaceSetupPlaceholder } from '@/features/project/ProjectWorkspaceSetupPlaceholder'
+import { PagePathById } from '@/pages/registry/pageRegistry'
 import {
-  canRenderPageForRuntimeSession,
   DefaultPagePath,
-  getPageDefinition,
-  getPageDefinitionForSessionKind,
-  isPageVisible,
   PageDefinitions,
-  type PageGateContext,
   type PageId,
   type PageRouteContext,
-  type PageSessionKind,
-  renderPageRoute,
 } from '@/pages/registry/pageRegistry'
 import {
   isSettingsFocusTarget,
@@ -52,7 +37,7 @@ import {
   type SettingsFocusTarget,
   type SettingsTab,
 } from '@/pages/registry/settingsRouteContract'
-import { getPageIdFromPath, getPagePath } from '@/utils/app/layout.utils'
+import { getPageIdFromPath } from '@/utils/app/layout.utils'
 
 import { GlobalMessageProvider } from './contexts/GlobalMessageContext'
 import { scheduleChatConversationPanePreload } from './features/chat/hooks/useChatConversationPaneLazyLoad'
@@ -65,7 +50,6 @@ import { DynamicGuideHost } from './features/onboarding/components/DynamicGuideH
 import { TourHost } from './features/onboarding/components/TourHost'
 import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
-import { useRendererPreferences } from './hooks/app/provider/AppConfigProvider'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
 import { SessionInvalidationNotice } from './runtime/account/SessionInvalidationNotice'
 import { rendererIpc } from './ipc'
@@ -89,10 +73,6 @@ function preloadChatPageRoute(): Promise<unknown> {
   return chatPagePreload
 }
 
-function isPageSessionKind(kind: string): kind is PageSessionKind {
-  return kind === 'chat'
-}
-
 function App(): ReactElement {
   // GlobalMessageProvider 必须在 ChatProvider **之上**：ChatProvider 体内的
   // useChatPersistence 要用全局消息报「会话目录写盘失败」，而它此前挂在 MainApp 的 JSX 里，
@@ -114,25 +94,18 @@ function MainApp(): ReactElement {
   const navigate = useNavigate()
   const { sidebarCollapsed, toggleSidebar } = useLayout()
   const [chatDebugPanelOpen, setChatDebugPanelOpenState] = useState(false)
-  const { debugFeaturesEnabled } = useRendererPreferences()
   const [browserLayoutActive, setBrowserLayoutActive] = useState(false)
   const [browserStartPageActive, setBrowserStartPageActive] = useState(false)
   // App 外壳只订阅低频切片：流式 delta 不触发根组件重渲染（值比较 selector）。
   const { session: chatShellSession, actions: chatShellActions } = useChatAppShell()
   const {
     addWorkspaceToFolder,
-    ensureSessionKind,
     selectOrCreateActiveSessionBrowserWorkspaceContext,
     startNewChat,
     startNewFolder,
   } = chatShellActions
   const page = getPageIdFromPath(location.pathname)
-  const pageDefinition = getPageDefinition(page)
   const isChatPage = page === 'chat'
-  const pageGateContext = useMemo<PageGateContext>(
-    () => ({ debugFeaturesEnabled }),
-    [debugFeaturesEnabled]
-  )
   const isBrowserLayoutCapablePage = isChatPage
   const pageTransitionSignal = isBrowserLayoutCapablePage
     ? `${location.pathname}:${chatShellSession.currentSessionId}`
@@ -175,7 +148,7 @@ function MainApp(): ReactElement {
       request: String(Date.now()),
     })
     void navigate({
-      pathname: getPagePath('settings'),
+      pathname: PagePathById.settings,
       search: searchParams.toString(),
     })
   }
@@ -188,7 +161,7 @@ function MainApp(): ReactElement {
   }, [isChatPage])
 
   const navigateToPage = (nextPage: PageId): void => {
-    void navigate(getPagePath(nextPage))
+    void navigate(PagePathById[nextPage])
   }
 
   const setChatDebugPanelOpen = useCallback((next: boolean | ((open: boolean) => boolean)) => {
@@ -293,52 +266,14 @@ function MainApp(): ReactElement {
     setPageTransitionKey((key) => key + 1)
   }, [pageTransitionSignal])
 
-  useEffect(() => {
-    if (!isPageVisible(pageDefinition, pageGateContext)) {
-      void navigate(DefaultPagePath, { replace: true })
-      return
-    }
-
-    // 仅让 URL 跟随会话类型，避免反向改 kind；首屏恢复会话时常用 navigate 规避路由竞态。
-    if (!canRenderPageForRuntimeSession(pageDefinition, chatShellSession.currentSessionKind)) {
-      const sessionPageDefinition = isPageSessionKind(chatShellSession.currentSessionKind)
-        ? getPageDefinitionForSessionKind(chatShellSession.currentSessionKind)
-        : null
-      if (sessionPageDefinition && isPageVisible(sessionPageDefinition, pageGateContext)) {
-        void navigate(sessionPageDefinition.path, { replace: true })
-        return
-      }
-
-      if (pageDefinition.sessionKind === 'chat') {
-        ensureSessionKind()
-        return
-      }
-
-      void navigate(DefaultPagePath, { replace: true })
-    }
-  }, [
-    chatShellSession.currentSessionKind,
-    debugFeaturesEnabled,
-    ensureSessionKind,
-    navigate,
-    page,
-    pageDefinition,
-    pageGateContext,
-    requestedTabParam,
-  ])
-
-  const chatTopBarSession = isPageSessionKind(chatShellSession.currentSessionKind)
-    ? {
-        id: chatShellSession.currentSessionId,
-        kind: chatShellSession.currentSessionKind,
-        space: chatShellSession.currentSessionSpace,
-        projectRef: chatShellSession.currentSessionRootPath,
-        // 活跃成员为 activeMemberSessionId；同 folder 全部成员投影为各工作区，供切换器列出。
-        activeMemberSessionId: chatShellSession.currentSessionId,
-        workspaceContexts: chatShellSession.activeFolderMemberProjections,
-        workspaceVersion: chatShellSession.currentSessionWorkspaceVersion,
-      }
-    : null
+  const chatTopBarSession = {
+    id: chatShellSession.currentSessionId,
+    space: chatShellSession.currentSessionSpace,
+    projectRef: chatShellSession.currentSessionRootPath,
+    activeMemberSessionId: chatShellSession.currentSessionId,
+    workspaceContexts: chatShellSession.activeFolderMemberProjections,
+    workspaceVersion: chatShellSession.currentSessionWorkspaceVersion,
+  }
 
   const chatWorkspaceStageTopActions = isBrowserLayoutCapablePage && (
     <div id={ChatWorkspaceStageTopBarControlsId} className={styles.emptyTopBarControlsHost} />
@@ -347,10 +282,10 @@ function MainApp(): ReactElement {
     <div id={PageTopBarControlsHostId} className={styles.emptyTopBarControlsHost} />
   )
   const chatTopBarActions = optionalWhen(
-    isBrowserLayoutCapablePage && !!chatTopBarSession,
+    isBrowserLayoutCapablePage,
     <Suspense fallback={null}>
       <LazyChatTopBarControls
-        currentSession={chatTopBarSession!}
+        currentSession={chatTopBarSession}
         enabled={isBrowserLayoutCapablePage}
         region="actions"
         showWorkspaceSwitcher={chatShellSession.hasStartedChatSession}
@@ -372,7 +307,7 @@ function MainApp(): ReactElement {
     </Suspense>
   )
   const chatSpaceDock = optionalWhen(
-    isBrowserLayoutCapablePage && chatShellSession.hasConversation && !!chatTopBarSession,
+    isBrowserLayoutCapablePage && chatShellSession.hasConversation,
     <div
       className={styles.chatSpaceDock}
       data-chat-space-dock
@@ -380,7 +315,7 @@ function MainApp(): ReactElement {
     >
       <Suspense fallback={null}>
         <LazyChatTopBarControls
-          currentSession={chatTopBarSession!}
+          currentSession={chatTopBarSession}
           enabled={isBrowserLayoutCapablePage}
           region="dock"
           showWorkspaceSwitcher
@@ -418,7 +353,6 @@ function MainApp(): ReactElement {
       </div>
     )
   const routeRenderContext: PageRouteContext = {
-    currentSessionKind: chatShellSession.currentSessionKind,
     chat: {
       conversationVersion: chatShellSession.conversationVersion,
       browserStartPageActive: effectiveBrowserStartPageActive,
@@ -442,7 +376,6 @@ function MainApp(): ReactElement {
         sidebarCollapsed={sidebarCollapsed}
         sidebar={
           <Sidebar
-            pageGateContext={pageGateContext}
             control={{
               activePageId: page,
               onNavigate: navigateToPage,
@@ -470,7 +403,7 @@ function MainApp(): ReactElement {
                 <Route
                   key={definition.id}
                   path={definition.path}
-                  element={renderPageRoute(definition, routeRenderContext, pageGateContext)}
+                  element={definition.render(routeRenderContext)}
                 />
               ))}
               <Route path="*" element={<Navigate to={DefaultPagePath} replace />} />

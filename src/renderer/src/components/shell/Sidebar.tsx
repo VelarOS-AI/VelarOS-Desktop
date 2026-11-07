@@ -13,21 +13,8 @@ import {
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { terminateSessionBackgroundTasks } from '@/hooks/chat/runtime/ipc/chatSessionIpcEffects'
 import { useSidebarSessionState } from '@/hooks/useSidebarSessionState'
-import {
-  DefaultPageId,
-  getPageDefinition,
-  getPageDefinitionForSessionKind,
-  getVisibleNavigationPageDefinitions,
-  isPageVisible,
-  type PageGateContext,
-  type PageId,
-  type PageSessionKind,
-} from '@/pages/registry/pageRegistry'
-import { resolveSidebarNewSessionKind } from '@/utils/app/sidebarNewSession.utils'
-import {
-  isSidebarSessionFolderGroupVisibleInGlobalPane,
-  resolveSidebarSessionPane,
-} from '@/utils/app/sidebarSessionPane.utils'
+import { NavigationPages } from '@/pages/registry/pageRegistry'
+import { type PageId } from '@/pages/registry/pageRegistry'
 
 import { SidebarAccountMenu } from './sidebar/SidebarAccountMenu'
 import { SidebarHeader } from './sidebar/SidebarHeader'
@@ -43,14 +30,12 @@ import styles from '@/styles/components/shell/Sidebar.module.css'
 
 interface SidebarProps {
   control: SidebarControl
-  pageGateContext: PageGateContext
 }
 
 const cx = StyleUtils.bindCx(styles)
 
-export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElement {
+export function Sidebar({ control }: SidebarProps): ReactElement {
   const { activePageId, onNavigate, collapsed, onToggleSidebar, onShowBrowserStartPage } = control
-  const visibleNavigationPages = getVisibleNavigationPageDefinitions(pageGateContext)
   const chatSessionList = useChatSessionList()
   const {
     editingSessionId,
@@ -67,28 +52,8 @@ export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElemen
     },
     renameSession: chatSessionList.renameSession,
   })
-  const routeToDefaultPage = (): void => {
-    onNavigate(DefaultPageId)
-  }
-  const routeToSessionKind = (kind: PageSessionKind): void => {
-    const sessionPageDefinition = getPageDefinitionForSessionKind(kind)
-    if (sessionPageDefinition && isPageVisible(sessionPageDefinition, pageGateContext)) {
-      onNavigate(sessionPageDefinition.id)
-      return
-    }
-
-    routeToDefaultPage()
-  }
   const navigateToPage = (pageId: PageId): void => {
-    const pageDefinition = getPageDefinition(pageId)
-
-    if (!isPageVisible(pageDefinition, pageGateContext)) {
-      routeToDefaultPage()
-      return
-    }
-
-    // 主导航「对话」代表回到工作区启动页；具体会话行走 routeToSessionKind，
-    // 会先选中成员再导航，因此不会被这里清空。
+    // 主导航回到欢迎页；会话行先选中成员，再直接导航到聊天页。
     if (pageId === 'chat') chatSessionList.clearActiveSessionSelection()
     onNavigate(pageId)
   }
@@ -97,35 +62,20 @@ export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElemen
     editingItemId,
     editingTitle,
   }
-  const activePageDefinition = getPageDefinition(activePageId)
-  const sessionPane = resolveSidebarSessionPane({
-    activePageDefinition,
-    pageGateContext,
-    sessions: chatSessionList.sessions,
-  })
-  // folder 分组按当前页 session 类型过滤（chat / dev 各自的 folder）。
-  const paneFolderGroups = chatSessionList.folderGroups.filter(
-    (group) =>
-      group.kind === sessionPane.mode && isSidebarSessionFolderGroupVisibleInGlobalPane(group)
+  const visibleMemberIds = new Set(
+    chatSessionList.folderGroups.flatMap((group) =>
+      group.members.map((member) => member.memberSessionId)
+    )
   )
-  const paneSessionMemberIds = new Set(
-    paneFolderGroups.flatMap((group) => group.members.map((member) => member.memberSessionId))
+  const visibleSessions = chatSessionList.sessions.filter((session) =>
+    visibleMemberIds.has(session.memberSessionId)
   )
-  const paneSessions = sessionPane.sessions.filter((session) =>
-    paneSessionMemberIds.has(session.memberSessionId)
-  )
-  const activeSessionKind = sessionPane.mode
-  const activeSessionVisible =
-    isPageVisible(activePageDefinition, pageGateContext) &&
-    activePageDefinition.sessionKind === activeSessionKind
+  const activeSessionVisible = activePageId === 'chat'
   const sessionListActions = {
-    onNavigateChat: () => routeToSessionKind('chat'),
+    onNavigateChat: () => onNavigate('chat'),
     onStartNewFolder: (): string => {
-      const kind = resolveSidebarNewSessionKind({
-        requestedKind: activeSessionKind ?? 'chat',
-      })
       const folderId = chatSessionList.startNewFolder()
-      routeToSessionKind(kind)
+      onNavigate('chat')
       return folderId
     },
     onAddWorkspaceToFolder: (folderId: string, space: WorkspaceSpaceKind): void => {
@@ -135,7 +85,7 @@ export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElemen
       }))
       void chatSessionList.addWorkspaceToFolder(folderId, space, projectOptions).then((added) => {
         if (!added) return
-        routeToSessionKind(activeSessionKind ?? 'chat')
+        onNavigate('chat')
         // 浏览器工作区:成员已建好,翻开浏览器起始页进入浏览器视图。
         if (isSiteBoundSpace(space)) onShowBrowserStartPage?.()
       })
@@ -175,32 +125,29 @@ export function Sidebar({ control, pageGateContext }: SidebarProps): ReactElemen
           control={{
             activePageId,
             collapsed,
-            pages: visibleNavigationPages,
+            pages: NavigationPages,
             onNavigate: navigateToPage,
           }}
         />
 
-        {!!(sessionPane.visible && activeSessionKind) && (
-          <>
-            <Divider className={styles.sectionDivider} />
+        <Divider className={styles.sectionDivider} />
 
-            <SidebarSessionList
-              control={{
-                collapsed,
-                sessions: paneSessions,
-                folderGroups: paneFolderGroups,
-                activeSessionId: chatSessionList.activeSessionId,
-                activeMemberSessionId: chatSessionList.activeMemberSessionId,
-                activeSessionVisible,
-                isDeleteDisabled: chatSessionList.isStreaming,
-                deletingSessionId: chatSessionList.deletingSessionId,
-                state: sessionListState,
-                actions: sessionListActions,
-                onToggleSidebar,
-              }}
-            />
-          </>
-        )}
+        <SidebarSessionList
+          control={{
+            collapsed,
+            sessions: visibleSessions,
+            folderGroups: chatSessionList.folderGroups,
+            activeSessionId: chatSessionList.activeSessionId,
+            activeMemberSessionId: chatSessionList.activeMemberSessionId,
+            activeSessionVisible,
+            isDeleteDisabled: chatSessionList.isStreaming,
+            deletingSessionId: chatSessionList.deletingSessionId,
+            state: sessionListState,
+            actions: sessionListActions,
+            onToggleSidebar,
+          }}
+        />
+
         <SidebarAccountMenu
           collapsed={collapsed}
           activePageId={activePageId}

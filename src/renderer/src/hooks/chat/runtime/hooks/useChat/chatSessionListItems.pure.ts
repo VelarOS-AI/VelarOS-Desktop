@@ -41,7 +41,6 @@ function toChatSessionListItems(session: ChatSession): ChatSessionListItem[] {
       workspaceRoot: session.rootPath,
       browserSiteUrl: session.browserSiteUrl,
       isMemberPinned: session.isMemberPinned,
-      kind: 'chat',
       title: session.title,
       createdAt: session.createdAt,
       updatedAt: resolveWorkspaceContextUpdatedAt(session),
@@ -91,8 +90,6 @@ export interface SidebarFolderGroup {
   folderId: string
   folderTitle: string
   title: string
-  /** 侧边栏分组判别子；单一值 —— 仅剩聊天会话（开发工作台已随该轴一并移除）。 */
-  kind: 'chat'
   isPinned: boolean
   archivedAt: Nullable<number>
   createdAt: number
@@ -184,7 +181,6 @@ export function toSidebarFolderGroups(
         folderId: folder.id,
         folderTitle: folder.title,
         title: conversationTitle,
-        kind: 'chat',
         isPinned: folder.isPinned,
         archivedAt: folder.archivedAt,
         createdAt: folder.createdAt,
@@ -210,7 +206,6 @@ function areSidebarFolderGroupsEqual(
       group.folderId === next.folderId &&
       group.folderTitle === next.folderTitle &&
       group.title === next.title &&
-      group.kind === next.kind &&
       group.isPinned === next.isPinned &&
       group.archivedAt === next.archivedAt &&
       group.createdAt === next.createdAt &&
@@ -276,7 +271,6 @@ function areChatSessionListItemsEqual(
       item.workspaceRoot === next.workspaceRoot &&
       item.browserSiteUrl === next.browserSiteUrl &&
       item.isMemberPinned === next.isMemberPinned &&
-      item.kind === next.kind &&
       item.title === next.title &&
       item.createdAt === next.createdAt &&
       item.updatedAt === next.updatedAt &&

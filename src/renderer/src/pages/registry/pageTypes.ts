@@ -9,16 +9,8 @@ export const PageIds = ['chat', 'tasks', 'archive', 'profile', 'token-usage', 's
 
 export type PageId = (typeof PageIds)[number]
 export type PagePath = `/${string}`
-export type PageSessionKind = 'chat'
-export type PageRuntimeSessionKind = PageSessionKind
-export type PageDevGate = 'debugFeatures'
-
-export interface PageGateContext {
-  debugFeaturesEnabled: boolean
-}
 
 export interface PageRouteContext {
-  currentSessionKind: PageRuntimeSessionKind
   chat: {
     conversationVersion: number
     browserStartPageActive: boolean
@@ -43,8 +35,6 @@ export interface PageDefinition {
   icon: ComponentType<IconProps>
   order: number
   showInSidebar: boolean
-  devGate?: PageDevGate
-  sessionKind?: PageSessionKind
   render: (context: PageRouteContext) => ReactElement
 }
 
@@ -52,13 +42,4 @@ export function definePage<const TDefinition extends PageDefinition>(
   definition: TDefinition
 ): TDefinition {
   return definition
-}
-
-export function isPageVisible(
-  definition: Pick<PageDefinition, 'devGate'>,
-  context: PageGateContext
-): boolean {
-  if (!definition.devGate) return true
-
-  return context.debugFeaturesEnabled
 }

@@ -14,8 +14,9 @@ import { isPlainObject, Log } from '@velaros-ai/velaros/core'
 
 import { useDesktopUpdateState } from '@/hooks/app/useDesktopUpdate'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
+import { PagePathById } from '@/pages/registry/pageRegistry'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
-import { getPageIdFromPath, getPagePath } from '@/utils/app/layout.utils'
+import { getPageIdFromPath } from '@/utils/app/layout.utils'
 
 import {
   advanceTour,
@@ -105,11 +106,11 @@ export function TourHost(): Nullable<ReactElement> {
         request: String(Date.now()),
       })
       if (target.settingsFocus) search.set('focus', target.settingsFocus)
-      void navigate({ pathname: getPagePath(target.page), search: search.toString() })
+      void navigate({ pathname: PagePathById[target.page], search: search.toString() })
       return
     }
 
-    void navigate(getPagePath(target.page))
+    void navigate(PagePathById[target.page])
   })
 
   // 首启自动开播：等待启动过场退场，内容更新不重新触发。
