@@ -3,11 +3,9 @@ import picomatch from 'picomatch'
 import { loadConfig } from '../../config/loadConfig'
 import type { ResolvedConfig } from '../../config/types'
 import {
-  Baseline,
   type BaselineEntry,
   baselineEntryFromViolation,
   collapseEntriesByWaiverKey,
-  contentDigestForMessage,
   entryWaiverCount,
   keyFromBaselineEntry,
   readBaselineEntries,
@@ -22,8 +20,6 @@ import {
   resolveBaselinePath,
   runArchGuard,
 } from '../../core/runner'
-import type { Violation } from '../../core/violation'
-import { violationKey } from '../../core/violation'
 import { stylishReporter } from '../../reporters/stylish'
 import type { Reporter } from '../../reporters/types'
 import { type ParsedArgs, toBoolean, toString, toStringArray } from '../argv'
@@ -36,12 +32,11 @@ import { applyCliFileScope, describeEmptyFileScope } from '../fileScope'
  *              只重写作用域内的条目，域外条目原样保留。不带作用域 = 全仓重冻（会把别处的新债一起冻进来，
  *              所以现在会把新增条目逐条打出来）。
  *   prune    — 只退役 stale 条目（本次 run 没被命中的），不新增。取代 `run` 的隐式回写。
- *   migrate  — 给存量条目补 `contentDigest`（第二道身份），顺带体检出 fingerprint 撞车。
  *   check    — 只校验，不写盘。
  *
  * 公共 flag：`--dry-run` 一律只打印不写盘。
  */
-const BaselineActions = new Set(['update', 'prune', 'migrate', 'check'])
+const BaselineActions = new Set(['update', 'prune', 'check'])
 
 async function baselineCommand(args: ParsedArgs): Promise<number> {
   const first = args.positionals[0]
@@ -49,7 +44,7 @@ async function baselineCommand(args: ParsedArgs): Promise<number> {
   // 用来发现子命令的那个词**重写整条棘轮**——一个以「只读命令不许改棘轮」为题的版本，
   // 不能自己新增一个隐式写盘默认。
   if (first === undefined || !BaselineActions.has(first)) {
-    console.error('Usage: arch-guard baseline <update|prune|migrate|check>')
+    console.error('Usage: arch-guard baseline <update|prune|check>')
     return 2
   }
   const action = first
@@ -59,8 +54,6 @@ async function baselineCommand(args: ParsedArgs): Promise<number> {
   switch (action) {
     case 'prune':
       return baselinePrune(rest)
-    case 'migrate':
-      return baselineMigrate(rest)
     case 'check':
       return baselineCheck(rest)
     default:
@@ -257,10 +250,7 @@ async function baselinePrune(args: ParsedArgs): Promise<number> {
   const stale = scan.staleEntries
   const matched = scan.matchedEntries
   // 配额没用满的条目留着几份空白支票，那和 stale 条目是同一种债——prune 也要把它收回来。
-  const surrenderedQuota =
-    totalCapacity(existing.filter((entry) => entry.contentDigest !== undefined)) -
-    totalCapacity(matched.filter((entry) => entry.contentDigest !== undefined)) -
-    totalCapacity(stale.filter((entry) => entry.contentDigest !== undefined))
+  const surrenderedQuota = totalCapacity(existing) - totalCapacity(matched) - totalCapacity(stale)
   if (stale.length === 0 && surrenderedQuota <= 0) {
     console.info(
       `arch-guard: no stale entries in ${ctx.baselinePath} (${matched.length} still matched).`
@@ -308,163 +298,6 @@ async function baselinePrune(args: ParsedArgs): Promise<number> {
 
 function totalCapacity(entries: readonly BaselineEntry[]): number {
   return entries.reduce((sum, entry) => sum + entryWaiverCount(entry), 0)
-}
-
-/**
- * `baseline migrate`：给存量条目补第二道身份 `contentDigest`。
- *
- * 摘要**从条目自己冻着的 message 算**，不是从当前代码算：如果两者对不上，说明这个 fingerprint
- * 现在盖的是另一条违规（行号撞车），那本来就该红。默认不认领现场内容，只报告；确认无害时用
- * `--adopt-live-message` 采纳。
- *
- * **每一条都补摘要，包括本次 run 匹配不到的那些。** 摘要是 `contentDigestForMessage(entry.message)`
- * ——离线就能算，根本不需要现场有对应违规。旧实现在「匹配不到」时原样推回、不带摘要，于是
- * `isWaived` 继续用 `::*` 通配盖住那个 (文件, 行, 规则) 槽位＝一张**永久空白支票**：用来关洞①
- * 的迁移，恰好把洞①留在了最危险的那些槽位上（真实 Platform 基线里是 74 条）。
- */
-async function baselineMigrate(args: ParsedArgs): Promise<number> {
-  const ctx = await loadBaselineCommandContext(args)
-  if (refuseEmptyScope(ctx, 'migrate')) return 0
-  if (ctx.fileScopeActive || isFilterActive(ctx.filter)) {
-    console.error(
-      'arch-guard: `baseline migrate` runs on the whole repository; drop the scope flags.'
-    )
-    return 2
-  }
-
-  const existing = readBaselineEntries(ctx.baselinePath)
-  if (existing.length === 0) {
-    console.info(`arch-guard: baseline ${ctx.baselinePath} is empty; nothing to migrate.`)
-    return 0
-  }
-
-  const result = await runArchGuard({
-    config: ctx.config,
-    reporters: ctx.reporters,
-    ignoreBaseline: true,
-    baselinePath: ctx.baselinePath,
-    warnStaleBaseline: false,
-    fix: false,
-  })
-
-  const liveByKey = new Map<string, Violation[]>()
-  for (const violation of result.aggregate.allViolations) {
-    const key = violationKey(violation)
-    const bucket = liveByKey.get(key)
-    if (bucket) bucket.push(violation)
-    else liveByKey.set(key, [violation])
-  }
-
-  const adoptLive = toBoolean(args.options['adopt-live-message'])
-  const migrated: BaselineEntry[] = []
-  const mismatches: Array<{ entry: BaselineEntry; live: string }> = []
-  let alreadyDigested = 0
-  let attachedWithLiveMatch = 0
-  let attachedOffline = 0
-  let collidingFingerprints = 0
-
-  for (const entry of existing) {
-    if (entry.contentDigest !== undefined) {
-      alreadyDigested += 1
-      migrated.push(entry)
-      continue
-    }
-    const frozenDigest = contentDigestForMessage(entry.message)
-    const live = liveByKey.get(keyFromBaselineEntry(entry))
-    if (!live || live.length === 0) {
-      // 本次 run 里这个指纹一条违规都没有：条目已经 stale。摘要照补——它只会把这个槽位
-      // 从「通配任何未来违规」收紧成「只认这一份内容」，现在什么都不会改变，
-      // 以后不会再变成空白支票。收紧不是放宽，正是迁移该做的事。
-      attachedOffline += 1
-      migrated.push({ ...entry, contentDigest: frozenDigest })
-      continue
-    }
-    if (live.length > 1) collidingFingerprints += 1
-    // 同指纹可能盖着多条现存违规；只要有一条与冻结内容一致，就是干净的匹配。
-    const exact = live.find(
-      (violation) => contentDigestForMessage(violation.message) === frozenDigest
-    )
-    if (exact) {
-      migrated.push({ ...entry, contentDigest: frozenDigest })
-      attachedWithLiveMatch += 1
-      continue
-    }
-    mismatches.push({ entry, live: live[0]!.message })
-    migrated.push({
-      ...entry,
-      contentDigest: adoptLive ? contentDigestForMessage(live[0]!.message) : frozenDigest,
-    })
-    attachedWithLiveMatch += 1
-  }
-
-  const attached = attachedWithLiveMatch + attachedOffline
-  console.info(
-    `arch-guard: baseline migrate — ${attached} entr${attached === 1 ? 'y' : 'ies'} gained a content digest ` +
-      `(${attachedWithLiveMatch} matched by this run, ${attachedOffline} computed offline from the frozen ` +
-      `message because this run did not match their fingerprint at all), ${alreadyDigested} already had one.`
-  )
-  if (collidingFingerprints > 0) {
-    console.info(
-      `arch-guard: ${collidingFingerprints} fingerprint${collidingFingerprints === 1 ? '' : 's'} matched more than ` +
-        'one live violation — that is the collision this digest exists to stop.'
-    )
-  }
-  if (mismatches.length > 0) {
-    console.info(
-      `arch-guard: ${mismatches.length} entr${mismatches.length === 1 ? 'y' : 'ies'} freeze code that no longer exists ` +
-        `at that fingerprint${adoptLive ? ' — adopted the live content as requested' : ' — kept the FROZEN content, so the live violation will now fail the gate'}:`
-    )
-    for (const mismatch of mismatches.slice(0, EntrySampleLimit)) {
-      console.info(`  frozen: ${mismatch.entry.message}`)
-      console.info(`  live  : ${mismatch.live}`)
-    }
-    if (mismatches.length > EntrySampleLimit) {
-      console.info(`  … and ${mismatches.length - EntrySampleLimit} more.`)
-    }
-  }
-
-  printMigrationImpact(existing, migrated, result.aggregate.allViolations)
-
-  if (ctx.dryRun) {
-    console.info('arch-guard: --dry-run, baseline not written.')
-    return 0
-  }
-  writeBaselineEntriesFile(ctx.baselinePath, migrated)
-  console.info(`arch-guard: wrote ${migrated.length} entries to ${ctx.baselinePath}.`)
-  return 0
-}
-
-/**
- * 迁移的**门影响**预估：今天豁免、迁移后不再豁免的违规**逐条数**。
- *
- * 旧实现只在「某指纹下没有任何现存违规匹配冻结摘要」时记一条 mismatch；指纹下有 N 条、
- * 其中一条对上时，另外 N−1 条迁移后会失豁免变红，却既不计数也不列出。真实基线上它说 1 条、
- * 实际多了 18 条——低报约 20 倍，而 `--dry-run` 存在的全部意义就是这个数。
- *
- * 唯一诚实的算法是把两份基线都跑一遍：拿迁移前后的 `Baseline` 各过一次全量违规。
- */
-function printMigrationImpact(
-  before: readonly BaselineEntry[],
-  after: readonly BaselineEntry[],
-  violations: readonly Violation[]
-): void {
-  const beforeScan = new Baseline(before).openScan()
-  const afterScan = new Baseline(after).openScan()
-  const losing: Violation[] = []
-  for (const violation of violations) {
-    const wasWaived = beforeScan.isWaived(violation)
-    const isWaived = afterScan.isWaived(violation)
-    if (wasWaived && !isWaived) losing.push(violation)
-  }
-  if (losing.length === 0) {
-    console.info('arch-guard: no currently-waived violation loses its waiver from this migration.')
-    return
-  }
-  console.info(
-    `arch-guard: ${losing.length} violation${losing.length === 1 ? '' : 's'} waived today will STOP being waived ` +
-      'after this migration — they are the collisions the digest exists to catch, and they will fail the gate:'
-  )
-  printEntrySample(losing.map(baselineEntryFromViolation))
 }
 
 /**
@@ -605,8 +438,6 @@ interface EntryDiff {
   /** 指纹此后不存在——真正退役的债。 */
   removed: BaselineEntry[]
   keptCount: number
-  /** 指纹两边都在，只是补上了内容摘要（首次迁移的常态，不是新债）。 */
-  digestAddedCount: number
   /** 指纹两边都在，但内容变了——同一行换成了另一条违规，值得人看一眼。 */
   contentChanged: BaselineEntry[]
   /** 同一豁免键的配额变大：同形态违规被复制了更多份，多出来的份数也是新债。 */
@@ -633,7 +464,6 @@ function diffEntries(before: readonly BaselineEntry[], after: readonly BaselineE
   const added: BaselineEntry[] = []
   const contentChanged: BaselineEntry[] = []
   const grown: EntryDiff['grown'] = []
-  let digestAddedCount = 0
   let keptCount = 0
   for (const entry of after) {
     const previousCapacity = beforeCounts.get(waiverKeyFromBaselineEntry(entry)) ?? 0
@@ -650,9 +480,7 @@ function diffEntries(before: readonly BaselineEntry[], after: readonly BaselineE
       added.push(entry)
       continue
     }
-    // 指纹本来就在：要么只是补摘要（首次迁移），要么同一行的内容真的换了。
-    if (previous.every((old) => old.contentDigest === undefined)) digestAddedCount += 1
-    else contentChanged.push(entry)
+    contentChanged.push(entry)
   }
 
   const afterCounts = capacityByWaiverKey(after)
@@ -664,7 +492,6 @@ function diffEntries(before: readonly BaselineEntry[], after: readonly BaselineE
         !afterCounts.has(waiverKeyFromBaselineEntry(entry))
     ),
     keptCount,
-    digestAddedCount,
     contentChanged,
     grown,
   }
@@ -700,7 +527,7 @@ function printUpdateSummary(input: UpdateSummaryInput): void {
     `arch-guard: baseline update (${input.scopeLabel}) — ` +
       `+${diff.added.length} new / -${diff.removed.length} retired / ${diff.keptCount} unchanged${
         grownDelta > 0 ? ` / +${grownDelta} extra occurrence(s) at existing entries` : ''
-      }${diff.digestAddedCount > 0 ? ` / ${diff.digestAddedCount} gained a content digest` : ''}${
+      }${
         diff.contentChanged.length > 0
           ? ` / ${diff.contentChanged.length} changed content at the same fingerprint`
           : ''

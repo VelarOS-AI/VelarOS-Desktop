@@ -67,7 +67,7 @@ export function buildDataRootLockedDialog(input: DataRootLockHolder): {
 }
 
 interface SchemaGenerationBlockedDialogInput {
-  readonly reason: 'ahead' | (string & {})
+  readonly reason: 'mismatch' | 'corrupt'
   readonly rootGeneration: unknown
   readonly supportedGeneration: unknown
   readonly writerVersion: unknown
@@ -78,19 +78,20 @@ export function buildSchemaGenerationBlockedDialog(input: SchemaGenerationBlocke
   detail: string
 } {
   const recovery = pick({
-    'zh-CN': '请升级到最新版本的 VelarOS，或改用其他数据目录（VELAROS_DATA_ROOT / --data-root）。',
+    'zh-CN':
+      '请选择当前版本创建的新数据目录（VELAROS_DATA_ROOT / --data-root）。已有目录保持原样，不自动迁移。',
     'en-US':
-      'Please upgrade to the latest version of VelarOS, or point the app at another data directory (VELAROS_DATA_ROOT / --data-root).',
+      'Use a new data directory created by this version (VELAROS_DATA_ROOT / --data-root). Existing directories remain unchanged; no migration is performed.',
   })
 
   const detail =
-    input.reason === 'ahead'
+    input.reason === 'mismatch'
       ? [
           pick({
             'zh-CN':
-              '此数据目录由更新版本的 VelarOS 写入，当前版本无法安全读写，已取消启动以防数据损坏。',
+              '此数据目录的格式代际与当前版本不同，已取消启动。当前版本只读写同一代际的数据目录。',
             'en-US':
-              'This data directory was written by a newer version of VelarOS. The current version cannot read or write it safely, so startup was cancelled to prevent data corruption.',
+              'This data directory uses a different format generation. Startup was cancelled because this version only reads and writes its own generation.',
           }),
           '',
           labelledLine(

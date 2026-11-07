@@ -149,115 +149,21 @@ test('① a different expression on the frozen line is NOT silently waived once 
   assert.equal(after.status, 1, `expected the impostor to fail the gate:\n${after.stdout}`)
 })
 
-test('① the same collision IS silently waived on a legacy entry without a digest — that is the hole migrate closes', () => {
+test('① entries without a content digest are rejected without rewriting the baseline', () => {
   const rootDir = makeFixture({
-    'src/a.ts':
-      'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
+    'src/a.ts': 'export function probe(x: unknown) { return typeof x === "string" }\n',
   })
   assert.equal(runCli(rootDir, 'baseline', 'update').status, 0)
-
-  // 退回 0.2.x 形态的条目（无 contentDigest）。
-  const legacy = readBaseline(rootDir)
-  for (const entry of legacy.entries) delete entry.contentDigest
-  writeBaseline(rootDir, legacy)
-
-  writeFileSync(
-    join(rootDir, 'src/a.ts'),
-    'export function probe(beta: unknown): boolean {\n  return typeof beta === "string"\n}\n',
-    'utf8'
-  )
-  assert.equal(runCli(rootDir, 'verify').status, 0, 'legacy behaviour: the impostor slips through')
-
-  // migrate 把冻结时的内容钉进去，同一条冒名违规立刻变红。
-  const migrated = runCli(rootDir, 'baseline', 'migrate')
-  assert.equal(migrated.status, 0, migrated.stderr)
-  assert.match(migrated.stdout, /freeze code that no longer exists/)
-  assert.equal(runCli(rootDir, 'verify').status, 1)
-})
-
-test('① migrate digests EVERY entry, including the ones this run cannot match', () => {
-  const rootDir = makeFixture({
-    'src/a.ts':
-      'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
-  })
-  writeBaseline(rootDir, {
-    version: 1,
-    entries: [
-      {
-        checkId: 'code-style/forbid-raw-runtime-type-guards',
-        ruleId: 'code-style/forbid-raw-runtime-type-guards/typeof-string',
-        fingerprint: 'deadbeefdeadbeef',
-        message: 'src/gone.ts:1: "typeof gone === \\"string\\"" — use isString(gone).',
-        file: 'src/gone.ts',
-      },
-    ],
-  })
-  const migrated = runCli(rootDir, 'baseline', 'migrate')
-  assert.equal(migrated.status, 0, migrated.stderr)
-  assert.match(migrated.stdout, /1 computed offline from the frozen message/)
-  const after = readBaseline(rootDir)
-  assert.equal(after.entries.length, 1)
-  assert.ok(
-    after.entries[0].contentDigest,
-    'an unmatched entry keeps waiving its whole (file,line,rule) slot until it carries a digest'
-  )
-})
-
-test('① the blank cheque a stale legacy entry hands out is closed by migrate', () => {
-  // 迁移时匹配不到 ≠ 无害：那条 (文件, 行, 规则) 槽位仍然通配，以后落在同一行的**任何**
-  // 违规都会被它赦免。旧实现恰好跳过这些条目——用来关洞①的迁移，把洞①留在最危险的槽位上。
-  const rootDir = makeFixture({
-    'src/a.ts':
-      'export function probe(alpha: unknown): boolean {\n  return typeof alpha === "string"\n}\n',
-  })
-  assert.equal(runCli(rootDir, 'baseline', 'update').status, 0)
-  const frozen = readBaseline(rootDir)
-  for (const entry of frozen.entries) delete entry.contentDigest // 退回 0.2.x 形态
-  writeBaseline(rootDir, frozen)
-
-  // 违规先消失（条目变成 stale），此刻迁移。
-  writeFileSync(join(rootDir, 'src/a.ts'), 'export const answer = 42\n', 'utf8')
-  assert.equal(runCli(rootDir, 'baseline', 'migrate').status, 0)
-
-  // 后来同一行上冒出**另一条**违规：指纹完全相同。
-  writeFileSync(
-    join(rootDir, 'src/a.ts'),
-    'export function probe(beta: unknown): boolean {\n  return typeof beta === "string"\n}\n',
-    'utf8'
-  )
-  const after = runCli(rootDir, 'verify')
-  assert.equal(
-    after.status,
-    1,
-    `the stale slot must not waive a violation it never saw:\n${after.stdout}`
-  )
-})
-
-test('① migrate --dry-run reports the real number of violations that lose their waiver', () => {
-  // 旧计数只在「该指纹下没有任何现存违规匹配冻结摘要」时记一条；指纹下有 N 条而其中一条
-  // 对上时，另外 N−1 条迁移后会失豁免变红，却既不计数也不列出（真实基线上低报约 20 倍）。
-  const rootDir = makeFixture({
-    'src/a.ts':
-      'export function probe(alpha: unknown, beta: unknown): boolean {\n' +
-      '  return typeof alpha === "string" || typeof beta === "string"\n' +
-      '}\n',
-  })
-  assert.equal(runCli(rootDir, 'baseline', 'update').status, 0)
-  const frozen = readBaseline(rootDir)
-  assert.equal(frozen.entries.length, 2)
-  // 退回 0.2.x：同一指纹只留一条无摘要的条目——它今天靠通配盖住了两条违规。
-  const [first] = frozen.entries
-  delete first.contentDigest
-  writeBaseline(rootDir, { version: 1, entries: [first] })
-  assert.equal(runCli(rootDir, 'verify').status, 0, 'the legacy entry waives both today')
-
-  const dry = runCli(rootDir, 'baseline', 'migrate', '--dry-run')
-  assert.equal(dry.status, 0, dry.stderr)
-  assert.match(dry.stdout, /1 violation waived today will STOP being waived/)
-  assert.equal(readBaseline(rootDir).entries.length, 1, '--dry-run must not write')
-
-  assert.equal(runCli(rootDir, 'baseline', 'migrate').status, 0)
-  assert.equal(runCli(rootDir, 'verify').status, 1, 'and the prediction must come true')
+  const baseline = readBaseline(rootDir)
+  delete baseline.entries[0].contentDigest
+  writeBaseline(rootDir, baseline)
+  const path = join(rootDir, baselineRelativePath)
+  const original = readFileSync(path, 'utf8')
+  const rejected = runCli(rootDir, 'verify')
+  assert.notEqual(rejected.status, 0)
+  assert.match(rejected.stderr, /require contentDigest/)
+  assert.equal(readFileSync(path, 'utf8'), original)
+  assert.equal(runCli(rootDir, 'baseline', 'migrate').status, 2)
 })
 
 test('① one frozen occurrence does not waive three copies of the same code', () => {
@@ -412,6 +318,7 @@ test('② baseline prune refuses to wipe everything when the run matched nothing
         checkId: 'code-style/forbid-raw-runtime-type-guards',
         ruleId: 'code-style/forbid-raw-runtime-type-guards/typeof-string',
         fingerprint: 'deadbeefdeadbeef',
+        contentDigest: 'frozen-content',
         message: 'src/gone.ts:1: gone.',
         file: 'src/gone.ts',
       },
@@ -598,7 +505,7 @@ test('② a bare `baseline` prints usage and writes nothing — no implicit defa
 
   const bare = runCli(rootDir, 'baseline')
   assert.equal(bare.status, 2)
-  assert.match(bare.stderr, /Usage: arch-guard baseline <update\|prune\|migrate\|check>/)
+  assert.match(bare.stderr, /Usage: arch-guard baseline <update\|prune\|check>/)
   assert.equal(readFileSync(baselinePath, 'utf8'), before)
   assert.equal(statSync(baselinePath).mtimeMs, beforeMtime)
 })

@@ -16,9 +16,9 @@ interface DataRootSchemaGuardOptions {
   readonly supportedGeneration: number
 }
 
-/** 启动前检查整个数据根的格式代际，迁移完成后原子落定。 */
+/** 启动前检查整个数据根的格式代际，新目录首次写入前原子登记。 */
 interface DataRootSchemaGuardApi {
-  /** 检测到损坏或更高代际后，本实例持续阻止写入。 */
+  /** 检测到损坏或不同代际后，本实例持续阻止写入。 */
   evaluate(): SchemaGenerationAssessment
   /** 只有完成评估且未被阻止时才允许写入。 */
   isWritable(): boolean
@@ -57,7 +57,7 @@ class DataRootSchemaGuard implements DataRootSchemaGuardApi {
       : assessSchemaGeneration(read, this.options.supportedGeneration)
     if (this.assessment.blocked)
       throw new AppError('FORBIDDEN', 'Data root schema generation prevents writes')
-    if (read.kind !== 'record' || read.record.generation !== this.options.supportedGeneration) {
+    if (read.kind === 'absent') {
       writeJsonFileAtomicallySync(
         this.options.filePath(),
         {

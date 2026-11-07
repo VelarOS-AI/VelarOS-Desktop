@@ -32,7 +32,7 @@ import { applyCliFileScope, describeEmptyFileScope } from '../fileScope'
  * **`run` 不写 baseline**。0.2.x 时它默认 `pruneStaleBaseline: true`——跑一次报告就把指纹失配的
  * 冻结条目删掉并回写，于是「跑完就绿、`git checkout` 基线又红」的假绿会常态化，而且消费方把
  * `run` 接进全链质量门时，等于门自己在改棘轮。收缩基线现在只有一个显式入口：
- * `arch-guard baseline prune`。`--no-prune-stale-baseline` 仍可传，但已是空操作。
+ * `arch-guard baseline prune`。
  */
 async function runCommand(args: ParsedArgs): Promise<number> {
   const config = await loadConfig({

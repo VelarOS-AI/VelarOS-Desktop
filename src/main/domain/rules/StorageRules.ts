@@ -105,10 +105,10 @@ export function assessSchemaGeneration(
       writerVersion: 'unknown',
       supportedGeneration,
     }
-  if (read.kind === 'record' && read.record.generation > supportedGeneration)
+  if (read.kind === 'record' && read.record.generation !== supportedGeneration)
     return {
       blocked: true,
-      reason: 'ahead',
+      reason: 'mismatch',
       rootGeneration: read.record.generation,
       writerVersion: read.record.writerVersion,
       supportedGeneration,

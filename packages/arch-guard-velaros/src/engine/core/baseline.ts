@@ -4,19 +4,7 @@ import { writeFileAtomically } from '../utils/atomicWrite'
 
 import { computeFingerprint, type Violation, violationKey } from './violation'
 
-/**
- * Baseline 记录格式。
- *
- * - 每条 entry 用 fingerprint 索引，runner 启动时加载，违规列表在输出前会按 baseline 过滤。
- * - 同时保留 message 摘要用于人类阅读和 review diff。
- * - `contentDigest` 是**第二道身份**：fingerprint 只由 check 提供的 `fingerprintInput` 决定，
- *   而多数规则的 `fingerprintInput` 形如 `file::line::kind`——**不含表达式本文**，同文件同行同规则
- *   的**不同**违规会撞成同一个 fingerprint，于是棘轮会把一条它从没见过的新违规当成存量放行。
- *   带 `contentDigest` 的条目要求 fingerprint 与内容摘要**同时**命中才豁免；不带的条目按旧口径
- *   （只比 fingerprint）工作，保证旧基线零迁移可用。
- *
- * Baseline 文件 schema 故意非常简单，便于 git diff 审查；写入时按 key 排序。
- */
+/** 冻结身份同时包含规则指纹、违规正文摘要与出现配额；文件按键排序写出。 */
 interface BaselineEntry {
   checkId: string
   ruleId: string
@@ -24,21 +12,9 @@ interface BaselineEntry {
   message: string
   file?: string
   addedAt?: string
-  /**
-   * 违规内容摘要（与行号无关）。存在时参与豁免判定：fingerprint 命中但内容不符 = 不豁免。
-   * 由 `baseline update` / `baseline migrate` 写入；旧基线没有该字段，行为与 0.2.0 完全一致。
-   */
-  contentDigest?: string
-  /**
-   * 该条目豁免**几条**同 (指纹, 内容摘要) 的违规。缺省 = 1。
-   *
-   * 只对带 `contentDigest` 的条目有意义：一次查表式豁免（不计数）等于把同一行同一形态的
-   * 违规复制 N 份也照样全绿——`isWaived` 是 Map 查找，一条冻结记录可以无限次命中。
-   * 摘要本身解决不了这个：三份逐字相同的表达式摘要也相同。所以身份 = (指纹, 摘要, 配额)。
-   *
-   * 没有摘要的旧条目**不计数**（配额无限），这样 ≤0.2.x 写下的基线一字不改、行为完全一致；
-   * `baseline migrate` 给它们补上摘要与配额，那一步才是收紧。
-   */
+  /** 与行号无关的违规正文摘要，必须与当前违规一致。 */
+  contentDigest: string
+  /** 同一指纹和摘要允许出现几次；省略表示1次。 */
   count?: number
 }
 
@@ -62,8 +38,7 @@ interface BaselineContentMismatch {
 /** 一个豁免键下的额度：条目本体 + 总配额。**不可变**——用了多少记在 {@link BaselineScan} 里。 */
 interface WaiverSlot {
   entries: readonly BaselineEntry[]
-  /** `undefined` = 无限（没有内容摘要的 ≤0.2.x 旧条目，保持原行为）。 */
-  capacity: number | undefined
+  capacity: number
 }
 
 /**
@@ -75,24 +50,19 @@ interface WaiverSlot {
  * 同一棵树两个答案。账要单独开：见 {@link BaselineScan}。
  */
 class Baseline {
-  /** `checkId::ruleId::fingerprint::<digest|*>` → 额度。同一指纹可以冻多条不同内容。 */
+  /** `checkId::ruleId::fingerprint::<digest>` → 额度。同一指纹可以冻多条不同内容。 */
   private readonly slots: ReadonlyMap<string, WaiverSlot>
   /** `checkId::ruleId::fingerprint` → 该指纹下的全部条目，用于识别「撞上了但内容不符」。 */
   private readonly byFingerprint: ReadonlyMap<string, readonly BaselineEntry[]>
 
   constructor(entries: readonly BaselineEntry[]) {
-    const slots = new Map<string, { entries: BaselineEntry[]; capacity: number | undefined }>()
+    const slots = new Map<string, { entries: BaselineEntry[]; capacity: number }>()
     const byFingerprint = new Map<string, BaselineEntry[]>()
     for (const entry of entries) {
       const waiverKey = waiverKeyFromBaselineEntry(entry)
       const slot = slots.get(waiverKey) ?? { entries: [], capacity: 0 }
       slot.entries.push(entry)
-      slot.capacity =
-        entry.contentDigest === undefined
-          ? undefined
-          : slot.capacity === undefined
-            ? undefined
-            : slot.capacity + normalizeEntryCount(entry.count)
+      slot.capacity += normalizeEntryCount(entry.count)
       slots.set(waiverKey, slot)
 
       const key = keyFromBaselineEntry(entry)
@@ -158,10 +128,6 @@ class BaselineScan {
     const exactKey = `${key}::${contentDigestOfViolation(violation)}`
     const exact = this.slots.get(exactKey)
     if (exact && this.consume(exactKey, exact)) return true
-    // 旧条目（≤0.2.x 写下、没有摘要）：沿用只比指纹、不计数的口径，旧基线零迁移可用。
-    const legacyKey = `${key}::*`
-    const legacy = this.slots.get(legacyKey)
-    if (legacy && this.consume(legacyKey, legacy)) return true
 
     this.mismatches.push({
       entry: (exact?.entries[0] ?? bucket[0])!,
@@ -173,7 +139,7 @@ class BaselineScan {
 
   private consume(waiverKey: string, slot: WaiverSlot): boolean {
     const used = this.used.get(waiverKey) ?? 0
-    if (slot.capacity !== undefined && used >= slot.capacity) return false
+    if (used >= slot.capacity) return false
     this.used.set(waiverKey, used + 1)
     return true
   }
@@ -197,11 +163,7 @@ class BaselineScan {
     for (const [waiverKey, slot] of this.slots) {
       const used = this.used.get(waiverKey) ?? 0
       if (used === 0) continue
-      if (slot.capacity === undefined) {
-        // 无限配额的旧条目：prune 不给它们补摘要，也就无从收缩，原样留着。
-        result.push(...slot.entries)
-        continue
-      }
+
       // 同一豁免键下的条目内容逐字相同（指纹相同 → 同文件同行同规则；摘要相同 → 同内容），
       // 合并成一条带配额的记录是无损的。
       result.push(withEntryCount(slot.entries[0]!, used))
@@ -221,7 +183,7 @@ function normalizeEntryCount(count: number | undefined): number {
   return count
 }
 
-/** 写回时省略 `count: 1`，让绝大多数条目与 0.2.x 的形状逐字一致。 */
+/** 写回时省略 `count: 1`，保持单次配额条目简洁。 */
 function withEntryCount(entry: BaselineEntry, count: number): BaselineEntry {
   if (count <= 1) {
     const { count: _dropped, ...rest } = entry
@@ -271,10 +233,10 @@ function keyFromBaselineEntry(entry: BaselineEntry): string {
  *
  * 一个指纹可以合法地冻着**多条**内容不同的违规（`file::line::kind` 这类 fingerprintInput
  * 本来就区分不出同行的两条），所以基线按 (指纹, 摘要) 存，不按指纹去重——否则全仓重冻之后
- * 同指纹的第二条会立刻判红，`baseline update` 就不再是幂等的。没有摘要的旧条目用 `*` 通配。
+ * 同指纹的第二条会立刻判红，`baseline update` 就不再是幂等的。每条记录必须带正文摘要。
  */
 function waiverKeyFromBaselineEntry(entry: BaselineEntry): string {
-  return `${keyFromBaselineEntry(entry)}::${entry.contentDigest ?? '*'}`
+  return `${keyFromBaselineEntry(entry)}::${entry.contentDigest}`
 }
 
 /**
@@ -309,6 +271,12 @@ function readBaselineEntries(filePath: string): BaselineEntry[] {
   if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.entries)) {
     throw new Error(`arch-guard: invalid baseline file at ${filePath}`)
   }
+  if (
+    parsed.entries.some(
+      (entry) => !entry || typeof entry.contentDigest !== 'string' || !entry.contentDigest
+    )
+  )
+    throw new Error(`arch-guard: baseline entries require contentDigest at ${filePath}`)
   return [...parsed.entries]
 }
 

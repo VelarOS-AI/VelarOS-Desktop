@@ -4,7 +4,7 @@ import type { ResolvedConfig } from '../config/types'
 import type { Reporter } from '../reporters/types'
 
 import { applyScheduledFixes, collectFixableViolations, resolveFixEnabled } from './applyFixes'
-import { type BaselineScan, loadBaselineFile, writeBaselineEntriesFile } from './baseline'
+import { type BaselineScan, loadBaselineFile } from './baseline'
 import type { ArchGuardSharedContext } from './context'
 import { createSharedContext } from './context'
 import type { Check, CheckRunContext } from './defineCheck'
@@ -30,13 +30,6 @@ interface RunOptions {
   ignoreBaseline?: boolean
   /** 是否打印 baseline 失效条目提醒。默认 true。 */
   warnStaleBaseline?: boolean
-  /**
-   * 完整运行时是否自动移除已经不再命中的 baseline 条目（**写盘**）。默认 false。
-   *
-   * 0.3.0 起 CLI 的 `run` / `verify` 一律不传该项：**只读命令不许改棘轮**。
-   * 需要收缩基线走显式的 `arch-guard baseline prune`。
-   */
-  pruneStaleBaseline?: boolean
   /** stale baseline 条目是否算失败（让「已修好的债」必须被显式退役）。默认 false。 */
   failOnStale?: boolean
   /**
@@ -183,14 +176,7 @@ async function runArchGuard(options: RunOptions): Promise<RunResult> {
     }
 
     if (!scopeActive) {
-      if (staleEntries.length > 0 && options.pruneStaleBaseline) {
-        writeBaselineEntriesFile(baselinePath, baselineScan.matchedEntries)
-        if (options.warnStaleBaseline ?? true) {
-          logger.warn(
-            `${staleEntries.length} stale baseline entr${staleEntries.length === 1 ? 'y was' : 'ies were'} pruned from ${baselinePath}.`
-          )
-        }
-      } else if (staleEntries.length > 0 && (options.warnStaleBaseline ?? true)) {
+      if (staleEntries.length > 0 && (options.warnStaleBaseline ?? true)) {
         logger.warn(
           `${staleEntries.length} baseline entr${staleEntries.length === 1 ? 'y is' : 'ies are'} stale (no longer matched). ` +
             'Run `arch-guard baseline prune` to retire them.'

@@ -86,7 +86,6 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
  * 新增 flag 必须同步进这张表，否则自己的 CLI 会拒绝自己（这正是想要的提醒）。
  */
 const KnownOptions: ReadonlySet<string> = new Set([
-  'adopt-live-message',
   'base',
   'baseline-path',
   'by-tag',
@@ -105,8 +104,6 @@ const KnownOptions: ReadonlySet<string> = new Set([
   'log-level',
   'no-baseline',
   'no-fix',
-  // 0.2.x 的遗留 flag：仍然接受、已是空操作（`run` 不再 prune）。消费方的脚本里还留着它。
-  'no-prune-stale-baseline',
   'no-warn-stale-baseline',
   'only',
   'out',

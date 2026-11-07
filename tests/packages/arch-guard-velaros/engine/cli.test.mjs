@@ -63,9 +63,6 @@ test('every flag the consumers actually pass is still accepted', () => {
   // 这张表就是 KnownOptions 的验收面：漏一个，消费仓的脚本第二天就 exit 2。
   const rootDir = mkdtempSync(join(tmpdir(), 'arch-guard-argv-ok-'))
   for (const args of [
-    ['run', '--no-prune-stale-baseline'],
-    ['run', '--changed', '--no-prune-stale-baseline'],
-    ['run', '--fix', '--no-prune-stale-baseline', '--log-level', 'info'],
     ['run', '--changed', '--no-baseline'],
     ['run', '--file', 'src', '--format', 'json', '--out', 'report.json'],
     ['run', '--no-fix', '--no-warn-stale-baseline', '--baseline-path', '.arch-guard/b.json'],
@@ -76,7 +73,6 @@ test('every flag the consumers actually pass is still accepted', () => {
     ['list', '--ids-only'],
     ['baseline', 'update', '--dry-run', '--only', 'nothing/here'],
     ['baseline', 'prune', '--force', '--dry-run'],
-    ['baseline', 'migrate', '--adopt-live-message', '--dry-run'],
     ['baseline', 'check', '--staged'],
   ]) {
     // 这里只判「选项被认识」这一关（后面因为 tmpdir 里没有可解析的配置而失败是另一回事）。

@@ -32,7 +32,7 @@ export type SchemaGenerationAssessment =
   | { readonly blocked: false }
   | {
       readonly blocked: true
-      readonly reason: 'ahead' | 'corrupt'
+      readonly reason: 'mismatch' | 'corrupt'
       readonly rootGeneration: Nullable<number>
       readonly writerVersion: string
       readonly supportedGeneration: number

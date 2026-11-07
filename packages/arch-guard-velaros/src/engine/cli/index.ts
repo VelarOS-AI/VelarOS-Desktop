@@ -29,7 +29,6 @@ Commands:
   explain <check-id>           Show details for a single check.
   baseline update              Re-freeze violations. Honours --file/--changed/--only (scoped merge).
   baseline prune               Retire baseline entries that no longer match. The only pruning entry point.
-  baseline migrate             Backfill contentDigest + count on existing entries; reports collisions.
   baseline check               Verify the baseline covers every violation (never writes).
                                ("baseline" with no sub-command prints this and exits 2.)
   doctor                       Validate config + plugins + rules consistency.
@@ -59,14 +58,11 @@ Common options:
   --ids-only                   (list) Emit just the check ids, one per line.
   --dry-run                    (baseline) Print what would change; never write.
   --force                      (baseline prune) Allow pruning even when this run matched nothing.
-  --adopt-live-message         (baseline migrate) Trust current code over the frozen message on a mismatch.
 
-Read-only commands never write the baseline. \`run\` no longer prunes; \`--no-prune-stale-baseline\`
-is accepted and ignored. Use \`arch-guard baseline prune\` to retire fixed debt.
+Read-only commands never write the baseline. Use \`arch-guard baseline prune\` to retire fixed debt.
 
 A file scope that resolves to zero scannable files (e.g. \`--changed\` when the diff is all .md) is
-a no-op, never a whole-repository re-freeze. Only \`baseline update\`, \`baseline prune\` and
-\`baseline migrate\` may write, and only when the content actually changes. Read-only commands
+a no-op, never a whole-repository re-freeze. Only \`baseline update\` and \`baseline prune\` may write, and only when the content actually changes. Read-only commands
 still run, but they say out loud that no file was scanned — "scanned nothing" is not "found nothing".
 
 \`--skip\` does not narrow the scope: it names what to leave out, so everything else is still the

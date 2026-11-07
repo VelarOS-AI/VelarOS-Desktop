@@ -29,7 +29,7 @@ function fixture() {
   return { root, path, guard, write, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }
 
-void test('read assessment creates no marker; migration completion writes atomically and only once', () => {
+void test('read assessment creates no marker; first initialization writes atomically and only once', () => {
   const f = fixture()
   try {
     assert.equal(f.guard.isWritable(), false)
@@ -50,13 +50,14 @@ void test('read assessment creates no marker; migration completion writes atomic
   }
 })
 
-void test('corrupt and future markers latch the blocked assessment without changing the file', () => {
+void test('corrupt and different-generation markers latch the blocked assessment without changing the file', () => {
   for (const content of [
     '{',
     'null',
     '[]',
     '{"generation":0}',
     '{"generation":2.5}',
+    '{"generation":1,"writerVersion":"older"}',
     '{"generation":3,"writerVersion":"future"}',
   ]) {
     const f = fixture()
@@ -78,7 +79,7 @@ void test('corrupt and future markers latch the blocked assessment without chang
 })
 
 void test('commit rechecks marker changes after initial admission', () => {
-  for (const content of ['{', '{"generation":99,"writerVersion":"future"}']) {
+  for (const content of ['{', '{"generation":1}', '{"generation":99,"writerVersion":"future"}']) {
     const f = fixture()
     try {
       assert.deepEqual(f.guard.evaluate(), { blocked: false })
@@ -92,23 +93,16 @@ void test('commit rechecks marker changes after initial admission', () => {
   }
 })
 
-void test('older generation advances after migration while the same generation is untouched', () => {
-  for (const generation of [1, 2]) {
-    const f = fixture()
-    try {
-      const original = JSON.stringify({ generation, writerVersion: 'previous' })
-      f.write(original)
-      assert.deepEqual(f.guard.evaluate(), { blocked: false })
-      f.guard.commit()
-      if (generation === 2) assert.equal(readFileSync(f.path, 'utf8'), original)
-      else
-        assert.deepEqual(JSON.parse(readFileSync(f.path, 'utf8')), {
-          generation: 2,
-          writerVersion: 'test',
-        })
-    } finally {
-      f.cleanup()
-    }
+void test('the current generation is accepted without rewriting its marker', () => {
+  const f = fixture()
+  try {
+    const original = JSON.stringify({ generation: 2, writerVersion: 'previous' })
+    f.write(original)
+    assert.deepEqual(f.guard.evaluate(), { blocked: false })
+    f.guard.commit()
+    assert.equal(readFileSync(f.path, 'utf8'), original)
+  } finally {
+    f.cleanup()
   }
 })
 
