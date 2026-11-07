@@ -9,6 +9,11 @@ import { TypecheckPartitions } from '../typecheck/partitions.mjs'
 import { qualityDeadline, runQualityProcess } from './qualityProcess.mjs'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
+const args = process.argv.slice(2)
+const fix = args.includes('--fix')
+const partitionFlag = args.indexOf('--partition')
+const selectedPartition =
+  partitionFlag < 0 ? undefined : args[partitionFlag + 1]?.replace(/-\d+$/u, '')
 const partitions = [
   ...TypecheckPartitions,
   { name: 'architecture', config: 'packages/arch-guard-velaros/tsconfig.json' },
@@ -32,12 +37,14 @@ for (const partition of partitions) {
     (file) => /\.tsx?$/u.test(file) && !/\.d\.ts$/u.test(file) && !visited.has(file)
   )
   files.forEach((file) => visited.add(file))
+  // 子进程仍按原顺序去重文件，只读取自己所属分区的声明；其他分区不会进入它的类型程序。
+  if (partitionFlag >= 0 && selectedPartition !== partition.name) continue
   const declarations = parsed.fileNames.filter(
     (file) => /\.d\.ts$/u.test(file) || /\bdeclare\b/u.test(readFileSync(file, 'utf8'))
   )
   // 每个子组只以自己的文件和原分区的声明文件为程序根，保留导入图与类型选项。
   // 仅缩小 lintFiles 而仍加载整份 tsconfig，不会缩小类型程序的冷启动开销。
-  const groupSize = partition.name === 'architecture' ? 150 : 75
+  const groupSize = partition.name === 'architecture' ? 150 : 100
   if (files.length > groupSize) {
     for (let offset = 0; offset < files.length; offset += groupSize)
       groups.push({
@@ -50,9 +57,6 @@ for (const partition of partitions) {
   } else groups.push({ ...partition, files, options: parsed.options, declarations })
 }
 groups.push({ name: 'scripts', files: ['**/*.{js,jsx,mjs,cjs}', '**/*.d.ts'] })
-const args = process.argv.slice(2)
-const fix = args.includes('--fix')
-const partitionFlag = args.indexOf('--partition')
 
 if (partitionFlag >= 0) {
   const group = groups.find((candidate) => candidate.name === args[partitionFlag + 1])

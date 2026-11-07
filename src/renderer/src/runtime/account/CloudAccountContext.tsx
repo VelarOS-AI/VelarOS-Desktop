@@ -57,13 +57,6 @@ interface CloudAccountContextValue {
   readonly openAccountPage: (target: CloudAccountPageTarget) => Promise<void>
 }
 
-declare global {
-  interface Window {
-    /** 外部注入的云账户桥（预览/测试宿主注入；缺席时回落 rendererIpc）。 */
-    readonly velarosCloudAccount?: CloudAccountBridge
-  }
-}
-
 const CloudAccountContext = createContext<Nullable<CloudAccountContextValue>>(null)
 const DesktopSessionHeartbeatMs = 60_000
 
