@@ -41,8 +41,7 @@ import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.uti
 
 import { discardComposerDraft } from '../../composer/useChatComposerDraftState'
 import { findArchivedFolderMember } from '../../state/session/chatFolderArchiveState.pure'
-import { createFreshFolder } from '../../state/session/chatSessionFactories'
-import { type SidebarFolderMemberMoveRequest } from '../../state/session/chatSessionPersistence'
+import { type SidebarFolderMemberMoveRequest } from '../../state/session/chatFolderState'
 import {
   archiveFolderInChatState,
   archiveFolderMemberInChatState,
@@ -60,7 +59,8 @@ import {
   sortSessions,
   unarchiveFolderInChatState,
   unarchiveFolderMemberInChatState,
-} from '../../state/session/chatSessionPersistence'
+} from '../../state/session/chatFolderState'
+import { createFreshFolder } from '../../state/session/chatSessionFactories'
 import {
   getSelectedChatFolder,
   getSelectedChatSession,

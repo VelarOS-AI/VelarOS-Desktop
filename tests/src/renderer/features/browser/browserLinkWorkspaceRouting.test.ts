@@ -14,8 +14,8 @@ import {
   shouldOpenBrowserSideChatInitially,
 } from '../../../../../src/renderer/src/features/browser/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '../../../../../src/renderer/src/features/browser/browserWorkspacePresentation'
+import { selectOrCreateFolderMemberSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatFolderState'
 import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { selectOrCreateFolderMemberSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import { getSelectedChatSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionSelection.pure'
 
 void describe('browser link workspace routing', () => {

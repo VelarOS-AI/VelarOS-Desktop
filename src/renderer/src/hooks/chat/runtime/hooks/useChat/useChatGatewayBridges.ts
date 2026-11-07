@@ -59,6 +59,7 @@ import {
   applyExecutionFailureToSession,
   applyOptimisticUserMessageToSession,
 } from '../../../state/session/chatExecutionActions'
+import { selectFolderMemberSession, sortSessions } from '../../../state/session/chatFolderState'
 import {
   saveFolderRegistryToDisk,
   saveSessionToDisk,
@@ -73,10 +74,6 @@ import {
   resolveLatestMessageRunScope,
   serializeUserMessage,
 } from '../../../state/session/chatSessionMessageState'
-import {
-  selectFolderMemberSession,
-  sortSessions,
-} from '../../../state/session/chatSessionPersistence'
 import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import { isChatSessionBusy } from '../../models/chatRuntimeLifecycle'
 

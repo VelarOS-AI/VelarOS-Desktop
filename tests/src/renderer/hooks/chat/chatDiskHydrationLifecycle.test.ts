@@ -3,19 +3,19 @@ import { test } from 'node:test'
 
 import { ChatDiskHydrationMerge } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/chatDiskHydrateMerge.pure'
 import type { ChatState } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
-import { serializeFolderRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
-import {
-  createFolder,
-  createSession,
-} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
 import {
   archiveFolderInChatState,
   archiveFolderMemberInChatState,
   deleteFolderFromChatState,
   deleteFolderMemberFromChatState,
   moveSidebarFolderMember,
-  restoreFoldersFromRegistry,
-} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatFolderState'
+import { serializeFolderRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
+import {
+  createFolder,
+  createSession,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
+import { restoreFoldersFromRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 function diskFixture(): ChatState {
   const members = ['first', 'later'].map((id) => createSession({ id, folderId: 'task' }))

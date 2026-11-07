@@ -9,8 +9,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla'
 
 import { isFunction } from '@velaros-ai/velaros/core'
 
+import { createInitialState, sortSessions } from '../../state/session/chatFolderState'
 import { createFreshFolder } from '../../state/session/chatSessionFactories'
-import { createInitialState, sortSessions } from '../../state/session/chatSessionPersistence'
 import {
   getSelectedChatFolder,
   getSelectedChatSession,

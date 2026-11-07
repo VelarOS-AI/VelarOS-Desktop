@@ -5,8 +5,8 @@ import {
   resolveChatSpaceSwitcherItems,
   resolveChatSpaceSwitcherMenuActions,
 } from '../../../../../src/renderer/src/features/chat/surfaces/chatSpaceSwitcherModel'
+import { selectOrCreateFolderMemberSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatFolderState'
 import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import { selectOrCreateFolderMemberSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 import { getSelectedChatSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionSelection.pure'
 import { spaceRegistry } from '../../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind } from '../../../../../src/shared/capabilities/DesktopCapabilityScopes'

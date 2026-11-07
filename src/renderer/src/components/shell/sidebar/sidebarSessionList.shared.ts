@@ -6,7 +6,7 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
 import type { SidebarFolderGroup } from '@/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
 import { isWorkspaceSessionRenameAllowed } from '@/hooks/chat/runtime/models/chatSessionRenamePolicy'
-import { type SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/chatSessionPersistence'
+import { type SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/chatFolderState'
 import type { PageDefinition, PageId } from '@/pages/registry/pageRegistry'
 
 interface SidebarSessionTitleLabels {

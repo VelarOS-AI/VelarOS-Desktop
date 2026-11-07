@@ -20,7 +20,7 @@ import type {
   ChatTraceEvent,
   ChatTurnContextSnapshot,
 } from '@/hooks/chat/runtime/models/chatTypes'
-import { type SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/chatSessionPersistence'
+import { type SidebarFolderMemberMoveRequest } from '@/hooks/chat/state/session/chatFolderState'
 
 import type { SidebarFolderGroup } from './chatSessionListItems.pure'
 

@@ -48,15 +48,15 @@ import {
   serializeFolderRegistry,
 } from '../../state/session/chatSessionDiskIO'
 import {
-  buildPersistableSessionWorkspacePayloads,
-  buildSessionWorkspacePayloadStateFingerprint,
-} from '../../state/session/chatSessionPersistence'
-import {
   createImmediateChatSessionPersistenceFingerprint,
   getPersistableChatSessionsForDisk,
   planImmediateChatSessionPersistence,
   shouldPersistChatSessionToDisk,
 } from '../../state/session/chatSessionPersistencePolicy.pure'
+import {
+  buildPersistableSessionWorkspacePayloads,
+  buildSessionWorkspacePayloadStateFingerprint,
+} from '../../state/session/chatSessionWorkspacePayloads'
 
 /** 局部更新（调试 trace、思考翻译等）后的显式写盘；统一走持久化策略闸门。 */
 export function persistChatSessionToDiskNow(session: ChatSession): void {

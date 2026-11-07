@@ -34,7 +34,7 @@ storage/chat/
 
 ### 归档的两条轴
 
-- `archivedAt`（整条对话归档）与 `archivedMembers`（对话里单个工作区归档）正交：`archiveFolderInChatState` / `unarchiveFolderInChatState` 只写前者，`archiveFolderMemberInChatState` / `unarchiveFolderMemberInChatState` 只写后者（`src/renderer/src/hooks/chat/state/session/chatSessionPersistence.ts`），归档也不清 `isPinned`。理由：任何一侧顺手改写另一侧，「归档→恢复」就成了有损往返，整条对话再也不能作为整体恢复。
+- `archivedAt`（整条对话归档）与 `archivedMembers`（对话里单个工作区归档）正交：`archiveFolderInChatState` / `unarchiveFolderInChatState` 只写前者，`archiveFolderMemberInChatState` / `unarchiveFolderMemberInChatState` 只写后者（`src/renderer/src/hooks/chat/state/session/chatFolderState.ts`），归档也不清 `isPinned`。理由：任何一侧顺手改写另一侧，「归档→恢复」就成了有损往返，整条对话再也不能作为整体恢复。
 - 唯一同时写两格的是 `restoreSingleMemberFromArchivedFolderInChatState`：在整条已归档的对话里只恢复一个工作区——folder 解除归档，其余成员各补一条成员归档（时间沿用 folder 原来的 `archivedAt`）；调用前界面要向用户讲明代价。
 - 回归测试：`tests/src/renderer/hooks/chat/chatWorkspaceArchiveState.test.ts`。
 

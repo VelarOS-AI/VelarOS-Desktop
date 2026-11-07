@@ -11,8 +11,11 @@ import {
   getWorkspaceSpaceDescriptor,
   isSiteBoundSpace,
 } from '@/components/business/workspace/workspaceSpaceDescriptors'
-import { type ChatRuntimeState, type ChatSession } from '@/hooks/chat/runtime/hooks/useChat/index'
-import { type ChatFolder } from '@/hooks/chat/runtime/models/chatTypes'
+import type {
+  ChatFolder,
+  ChatRuntimeState,
+  ChatSession,
+} from '@/hooks/chat/runtime/models/chatTypes'
 import { normalizeBrowserDisplayUrl } from '@/utils/workspace/browserAddress.utils'
 
 let msgCounter = 0

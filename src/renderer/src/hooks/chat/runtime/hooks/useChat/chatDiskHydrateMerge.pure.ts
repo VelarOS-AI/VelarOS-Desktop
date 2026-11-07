@@ -5,10 +5,8 @@ import { isEmpty, isNonBlankString, isNotNull, isPresent } from '@velaros-ai/vel
 import { isChatSessionBusy } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatFolder, ChatSession, ChatState } from '@/hooks/chat/runtime/models/chatTypes'
 
-import {
-  restoreFoldersFromRegistry,
-  sortSessions,
-} from '../../../state/session/chatSessionPersistence'
+import { sortSessions } from '../../../state/session/chatFolderState'
+import { restoreFoldersFromRegistry } from '../../../state/session/chatSessionPersistence'
 
 function hasLiveRuntime(session: Pick<ChatSession, 'isStreaming' | 'runtime'>): boolean {
   return isChatSessionBusy(session)

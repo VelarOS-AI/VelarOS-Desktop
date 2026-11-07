@@ -5,19 +5,19 @@ import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes
 
 import { toSidebarFolderGroups } from '../../../../../src/renderer/src/hooks/chat/runtime/hooks/useChat/chatSessionListItems.pure'
 import type { ChatState } from '../../../../../src/renderer/src/hooks/chat/runtime/models/chatTypes'
+import {
+  archiveFolderInChatState,
+  archiveFolderMemberInChatState,
+  deleteFolderMemberFromChatState,
+  unarchiveFolderInChatState,
+  unarchiveFolderMemberInChatState,
+} from '../../../../../src/renderer/src/hooks/chat/state/session/chatFolderState'
 import { serializeFolderRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO'
 import {
   createFolder,
   createSession,
 } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import {
-  archiveFolderInChatState,
-  archiveFolderMemberInChatState,
-  deleteFolderMemberFromChatState,
-  restoreFoldersFromRegistry,
-  unarchiveFolderInChatState,
-  unarchiveFolderMemberInChatState,
-} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { restoreFoldersFromRegistry } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
 
 function createTwoWorkspaceState(): ChatState {
   const system = createSession({

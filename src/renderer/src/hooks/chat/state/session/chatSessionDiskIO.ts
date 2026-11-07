@@ -17,12 +17,9 @@ import { getChatState } from '../../runtime/models/chatStore'
 import { captureChatStreamRecoveryPendingState } from '../../runtime/models/chatStreamingStore'
 import type { ChatSession, ChatState, StoredChatSession } from '../../runtime/models/chatTypes'
 
-import {
-  chooseRestoredChatSessionsForStartup,
-  restoreSessionFromDisk,
-  serializeSessionForDiskSnapshot,
-  sortSessions,
-} from './chatSessionPersistence'
+import { sortSessions } from './chatFolderState'
+import { restoreSessionFromDisk, serializeSessionForDiskSnapshot } from './chatSessionPersistence'
+import { chooseRestoredChatSessionsForStartup } from './chatSessionPersistencePolicy.pure'
 import { ChatSessionSaveQueue } from './ChatSessionSaveQueue'
 
 const sessionSaveQueue = new ChatSessionSaveQueue(writeLatestSessionToDisk, (error, sessionId) => {
