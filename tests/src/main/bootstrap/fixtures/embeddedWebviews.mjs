@@ -55,6 +55,7 @@ assert.deepEqual(placeholder.webPreferences, {
   contextIsolation: true,
   sandbox: true,
   javascript: true,
+  devTools: false,
 })
 
 // 别的初始地址一律拦下，不让外部页面绕过运行时直接进 webview。

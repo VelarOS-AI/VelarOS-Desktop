@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
@@ -36,7 +36,6 @@ import { type StorageCommitReceipt } from '../../domain/types/StorageTypes'
 import { type SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
 import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
 import { type StoragePathServiceApi } from '../../infrastructure/storage/StoragePathService'
-import { rejectedReasons } from '../../utils/async'
 import {
   ChatSessionStateFileName,
   getArchiveDirForMemberDirName,
@@ -45,8 +44,6 @@ import {
   getWorkerThreadDetailPath,
   getWorkerThreadsPathInDir,
   hashJson,
-  isMissingHistoryPath,
-  toSidePartitionSessionSegment,
 } from '../../utils/history'
 
 import { TimelineChunkFiles } from './TimelineChunkFiles'
@@ -58,8 +55,6 @@ interface ChatStateStoreOptions {
     StoragePathServiceApi,
     'getSessionArchivePath' | 'getMemberSessionPath' | 'getChatSessionsPath'
   >
-  sidePartitionPaths(sessionId: string): string[]
-  sidePartitionDirectories(): string[]
   isTurnInput(message: ChatPersistedMessageEnvelope): boolean
 }
 /** 产品持久化边界及读写回执。 */
@@ -75,7 +70,6 @@ export interface ChatStateStoreApi {
   ): Promise<ChatStartupSessionStateResponse>
   deleteSession(sessionId: string): Promise<void>
   closeSessionWrites(sessionId: string): Promise<void>
-  purgeOrphanSidePartitions(): Promise<number>
   loadOlderMessages(
     sessionId: string,
     beforeIndex: number,
@@ -355,17 +349,12 @@ export class ChatStateStore implements ChatStateStoreApi {
     }
   }
 
-  /** 删除会话及其旁分区，覆盖执行审计和历史镜像中可能残留的全文。 */
+  /** 封闭并排空会话写入后，删除整个成员目录。 */
   public async deleteSession(sessionId: string): Promise<void> {
     this.revision += 1
     try {
       await this.closeSessionWrites(sessionId)
-      const results = await Promise.allSettled([
-        rm(this.options.paths.getMemberSessionPath(sessionId), { recursive: true, force: true }),
-        ...this.options.sidePartitionPaths(sessionId).map((path) => rm(path, { force: true })),
-      ])
-      const failures = rejectedReasons(results)
-      if (!isEmpty(failures)) throw new AggregateError(failures, 'Chat history deletion failed')
+      await rm(this.options.paths.getMemberSessionPath(sessionId), { recursive: true, force: true })
     } finally {
       this.revision += 1
     }
@@ -374,58 +363,6 @@ export class ChatStateStore implements ChatStateStoreApi {
   /** 删除协调先封闭各 store；在途准备排空后才允许移除共享的成员目录。 */
   public closeSessionWrites(sessionId: string): Promise<void> {
     return this.sessionWrites.close(sessionId.trim())
-  }
-
-  /**
-   * 启动时收敛孤儿执行观测分区：`sessions/` 里已不存在的 sessionId 对应的记录一并清掉。
-   *
-   * 删除中途崩溃可能留下这些记录。
-   * 判据是**成员目录在不在**，而不是「有没有 manifest」：刚建、还没保存过快照的会话没有
-   * manifest，拿它当判据会把活会话的账本当孤儿删了。sessions/ 读不动时整体跳过（fail-safe：
-   * 读不到成员清单就没有「不存在」这个结论，绝不据此删任何东西）。
-   *
-   * @returns 实际删除的旁分区文件数（0 = 干净或跳过）。
-   */
-  public async purgeOrphanSidePartitions(): Promise<number> {
-    const sessionsBaseDir = this.getSessionsBaseDir()
-    if (!existsSync(sessionsBaseDir)) return 0
-    let liveSegments: Set<string>
-    try {
-      liveSegments = new Set(
-        (await readdir(sessionsBaseDir, { withFileTypes: true }))
-          .filter((entry) => entry.isDirectory())
-          .map((entry) => entry.name)
-      )
-    } catch (error) {
-      Log.tag('ChatStateStore').warn('skip orphan side-partition purge: sessions dir unreadable', {
-        error,
-      })
-      return 0
-    }
-
-    let removed = 0
-    for (const directory of this.options.sidePartitionDirectories()) {
-      const names = await readdir(directory).catch((error: unknown) => {
-        if (isMissingHistoryPath(error)) return [] as string[]
-        throw error
-      })
-      for (const name of names) {
-        const segment = toSidePartitionSessionSegment(name)
-        if (!segment || liveSegments.has(segment)) continue
-        await rm(join(directory, name), { force: true }).then(
-          () => {
-            removed += 1
-          },
-          (error: unknown) => {
-            Log.tag('ChatStateStore').warn('orphan side-partition removal failed', { error, name })
-          }
-        )
-      }
-    }
-    if (removed > 0) {
-      Log.tag('ChatStateStore').info('purged orphan session side partitions', { removed })
-    }
-    return removed
   }
 
   /**

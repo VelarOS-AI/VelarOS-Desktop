@@ -5,6 +5,7 @@ import { formatPatch, parsePatch, reversePatch } from 'diff'
 import type { ActTracePage, ActTraceQuery } from '@velaros-ai/velaros'
 import {
   isArray,
+  isEmpty,
   isFalse,
   isFiniteNumber,
   isNull,
@@ -163,7 +164,6 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
             additions: 0,
             deletions: 0,
             binary: false,
-            patch: '',
             patches: [],
             patchOmitted: false,
             statsOmitted: false,
@@ -171,7 +171,7 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
           files.set(key, file)
         }
         // 状态只表述独立操作；多次操作不伪装为首尾净状态。
-        if (file.patches!.length === 0 && original && path in original.newRevisions) {
+        if (isEmpty(file.patches) && original && path in original.newRevisions) {
           const added = !(path in original.oldRevisions)
           const deleted = original.newRevisions[path] === 'deleted'
           file.status =
@@ -214,9 +214,8 @@ class ControlledRunChanges implements ConversationRunChangesTrack {
     }
     if (!files.size) return null
     return {
-      source: 'controlled',
       runId,
-      root: files.values().next().value!.root!,
+      root: files.values().next().value!.root,
       capturedAt: Date.now(),
       files: [...files.values()],
       omittedFiles: 0,

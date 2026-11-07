@@ -597,17 +597,11 @@ function applyConversationRunChangesToSession(session: ChatSession, payload: unk
 }
 
 /**
- * 去掉还没被协议接纳的预览：运行消息里标了 preview 的正文块，以及旧版单独成条的预览消息；
+ * 去掉运行消息里还没被协议接纳的 preview 正文块；
  * 块清空的消息整条去掉。运行收尾与重启恢复都经这里。
  */
 export function withoutConversationPreviews(messages: ChatMessage[]): ChatMessage[] {
   return messages.flatMap((message) => {
-    if (
-      message.id.startsWith('conversation:') &&
-      message.id.endsWith(':preview') &&
-      !message.transactionChanges?.length
-    )
-      return []
     if (!message.blocks.some(isPreviewBlock)) return [message]
     const blocks = message.blocks.filter((block) => !isPreviewBlock(block))
     return isEmpty(blocks) && !message.transactionChanges?.length ? [] : [{ ...message, blocks }]

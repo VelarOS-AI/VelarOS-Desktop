@@ -1,4 +1,4 @@
-import { BrowserWindow, type WebContents } from 'electron'
+import { app, BrowserWindow, type WebContents } from 'electron'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -37,6 +37,7 @@ export class BrowserBackgroundPages implements BrowserBackgroundPagesApi {
       skipTaskbar: true,
       webPreferences: {
         partition: SharedBrowserWebviewPartition,
+        devTools: !app.isPackaged,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,

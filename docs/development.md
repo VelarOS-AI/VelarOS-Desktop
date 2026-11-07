@@ -1,6 +1,6 @@
 # 开发
 
-能力格式、Codex/Markdown 导入、宿主 SDK 与迁移规则见 [Feature 能力系统](features.md)。
+能力格式、Codex/Markdown 导入、宿主 SDK 与导入规则见 [Feature 能力系统](features.md)。
 
 ## 准备
 
@@ -69,7 +69,7 @@ node --test tests/scripts/path/to/example.test.mjs
 
 同进程按整目录跑会跨文件串 mock；`bun run test` 保留逐文件独立进程，最多四路执行。读源文件做正则断言的测试不进类型分区，改签名或删分支后要把相关测试逐个跑一遍。
 
-Feature 的产品合同在 Platform 的 features 单元，底层环境继续复用 `docs/architecture/skill-runtime.md` 与 `examples/skills/`。Desktop 接缝包括：`FeatureImport.test.ts` 的保真与路径边界、`FeatureService.test.ts` 的迁移/启停/撤权/取消、`SkillEnvironmentOwner.test.ts` 的后台租约、`IpcLifecycle.test.ts` 的来源与参数检查，以及 `runtime.test.mjs` 的真实 Node 可视化 SDK 交付。界面在隔离数据根下打开 `#/settings?tab=features`，变更应刷新设置页和聊天候选；聊天选择与队列保存确切代次及授权快照。
+Feature 的产品合同在 Platform 的 features 单元，底层环境继续复用 `docs/architecture/skill-runtime.md` 与 `examples/skills/`。Desktop 接缝包括：`FeatureImport.test.ts` 的保真与路径边界、`FeatureService.test.ts` 的导入/启停/撤权/取消、`SkillEnvironmentOwner.test.ts` 的后台租约、`IpcLifecycle.test.ts` 的来源与参数检查，以及 `runtime.test.mjs` 的真实 Node 可视化 SDK 交付。界面在隔离数据根下打开 `#/settings?tab=features`，变更应刷新设置页和聊天候选；聊天选择与队列保存确切代次及授权快照。
 
 ## 门禁
 

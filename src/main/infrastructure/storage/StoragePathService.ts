@@ -28,9 +28,6 @@ export interface StoragePathServiceApi {
   getMainLogPath(): string
   getChatFoldersRegistryPath(): string
   getChatSessionsPath(): string
-  getExecutionSpanPartitionPath(): string
-  getExecutionSpanLedgerPath(sessionId: string): string
-  getPromptAuditLedgerPath(sessionId: string): string
   getMemberSessionPath(sessionId: string): string
   getSessionArchivePath(sessionId: string): string
   getSessionArchiveDir(sessionId: string): string
@@ -39,8 +36,6 @@ export interface StoragePathServiceApi {
   getBrowserUserScriptsPath(): string
   getWebEngineBackoffPath(): string
 }
-
-const EXECUTION_SPANS_LEDGER_DIR = 'execution-spans'
 
 class StoragePathService implements StoragePathServiceApi {
   private logInstance: Nullable<ReturnType<typeof logRuntime.tag>> = null
@@ -132,8 +127,7 @@ class StoragePathService implements StoragePathServiceApi {
 
   /**
    * chat 存储根：folders.json 注册表 + sessions/<memberId>/ 成员目录。
-   * 成员目录内两个分区：archive/（app 私有存档）、workspace/（system 执行根）；老会话里可能还有
-   * 旧版浏览器资产 browser/<site>/，现在不读不写，随会话删除一起清掉。
+   * 成员目录内两个分区：archive/（app 私有存档）、workspace/（system 执行根）。
    */
   private getChatDir(): string {
     return this.ensureDir(join(this.getRootDir(), StoragePaths.CHAT_DIR))
@@ -149,34 +143,7 @@ class StoragePathService implements StoragePathServiceApi {
     return join(this.getRootDir(), StoragePaths.CHAT_DIR, StoragePaths.CHAT_SESSIONS_DIR)
   }
 
-  /** 执行观测 + prompt 审计分区目录路径（枚举/清理孤儿用，不建目录）。 */
-  public getExecutionSpanPartitionPath(): string {
-    return join(this.getRootDir(), StoragePaths.CHAT_DIR, EXECUTION_SPANS_LEDGER_DIR)
-  }
-
-  /**
-   * 单会话执行观测账本（旁账本）文件路径（storage/chat/execution-spans/<sessionId>.jsonl）。
-   * ExecutionSpanLedger 自建父目录，此处仅拼路径不建目录。
-   */
-  public getExecutionSpanLedgerPath(sessionId: string): string {
-    return join(
-      this.getExecutionSpanPartitionPath(),
-      `${getSafeStorageSegment(sessionId, 'session')}.jsonl`
-    )
-  }
-
-  /**
-   * 单会话 D3 prompt 审计侧信道文件路径（storage/chat/execution-spans/<sessionId>.prompts.jsonl）。
-   * 与执行 span 账本物理平行、更重（系统提示词全文）；span 用 requestFingerprint 关联回本审计记录。
-   */
-  public getPromptAuditLedgerPath(sessionId: string): string {
-    return join(
-      this.getExecutionSpanPartitionPath(),
-      `${getSafeStorageSegment(sessionId, 'session')}.prompts.jsonl`
-    )
-  }
-
-  /** 成员会话容器目录路径（archive/workspace/browser 的父级）。 */
+  /** 成员会话容器目录路径（archive/workspace 的父级）。 */
   public getMemberSessionPath(sessionId: string): string {
     return join(this.getChatSessionsPath(), getSafeStorageSegment(sessionId, 'session'))
   }

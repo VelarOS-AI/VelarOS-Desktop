@@ -175,11 +175,9 @@ void test('uses full invocation bodies, excludes baseline, foreign roots, shells
   await track.capture()
   const result = await track.finish('run', true)
   assert.ok(result)
-  assert.equal(result.source, 'controlled')
   assert.equal(result.files.length, 1)
   assert.equal(result.files[0].root, '/registered')
-  assert.equal(result.files[0].patch, '')
-  assert.equal(result.files[0].patches?.length, 1)
+  assert.equal(result.files[0].patches.length, 1)
   assert.equal(result.files[0].additions, 1)
   assert.equal(isConversationRunChangesProjection(result), true)
 })
@@ -194,7 +192,7 @@ void test('keeps repeated writes and undo as independent patches without fabrica
   ]
   await track.capture()
   const result = await track.finish('run', true)
-  assert.equal(result?.files[0].patches?.length, 2)
+  assert.equal(result?.files[0].patches.length, 2)
   assert.match(result!.files[0].patches![1], /\+before/u)
   assert.match(result!.files[0].patches![1], /-after/u)
   assert.equal(result?.files[0].additions, 2)
@@ -214,7 +212,7 @@ void test('counts a commit once across retries, including a prior run, and prese
   ]
   await track.capture()
   const file = (await track.finish('run', true))?.files[0]
-  assert.equal(file?.patches?.length, 2)
+  assert.equal(file?.patches.length, 2)
   assert.match(file!.patches![1], /\+before/u)
 })
 
@@ -351,7 +349,7 @@ void test('paginates activity independently and keeps only complete patches with
   await track.capture()
   const result = await track.finish('run', true)
   assert.deepEqual(seen, [undefined, 10])
-  assert.equal(result?.files[0].patches?.length, 1)
+  assert.equal(result?.files[0].patches.length, 1)
   assert.equal(result?.files[0].additions, 2)
   assert.equal(result?.files[0].patchOmitted, true)
   assert.equal(isConversationRunChangesProjection(result), true)
@@ -394,7 +392,7 @@ void test('final collection reads only the baseline tail and new records, retain
   assert.equal(queries[1]!.after, 100, '不从头重建历史请求正文')
   assert.equal(queries[1]!.activityAfter, 200, '只重读基线尾活动，保留迟到回执')
   const result = await track.finish('run', true)
-  assert.equal(result?.files[0]?.patches?.length, 1)
+  assert.equal(result?.files[0]?.patches.length, 1)
   assert.match(result!.files[0]!.patches![0]!, /\+before/u)
 })
 
@@ -461,5 +459,5 @@ void test('late collection excludes a newer run and its activity even when they 
   active = true
   await track.capture(undefined, { turnIds: ['old'] })
   const result = await track.finish('old-run', true)
-  assert.equal(result?.files[0]?.patches?.length, 1)
+  assert.equal(result?.files[0]?.patches.length, 1)
 })

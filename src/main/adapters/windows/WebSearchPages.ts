@@ -1,4 +1,5 @@
 import {
+  app,
   BrowserWindow,
   net,
   type Session,
@@ -99,6 +100,7 @@ export class WebSearchPages implements Pick<WebSpacePort, 'openPage' | 'resolveR
       skipTaskbar: true,
       webPreferences: {
         session: this.prepareSession(),
+        devTools: !app.isPackaged,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,

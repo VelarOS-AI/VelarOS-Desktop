@@ -1063,6 +1063,7 @@ test('shutdown during asynchronous setup cancels admission and closes newly-crea
         close: async () => {
           closed = true
         },
+        traceBranches: async () => [],
       }
     },
   })
@@ -1334,6 +1335,7 @@ test('a failed state before the first model turn never confirms input admission'
       close: async () => {
         closed = true
       },
+      traceBranches: async () => [],
     }),
   })
   const run = f.runtime.resolve('session').submit({}, request(f.workspace), () => {
@@ -1373,6 +1375,7 @@ test('every run end notifies settled listeners, whether it succeeded or failed',
         },
       },
       close: async () => {},
+      traceBranches: async () => [],
     }),
   })
   failing.runtime.subscribeRunSettled((sessionId) => settled.push(`failed:${sessionId}`))
@@ -1419,6 +1422,7 @@ test('every run end reports its outcome with what the run said, keyed by the mes
         },
       },
       close: async () => {},
+      traceBranches: async () => [],
     }),
   })
   failing.runtime.subscribeRunOutcome((outcome) => outcomes.push(outcome))
@@ -1476,6 +1480,7 @@ test('Desktop admits on the input receipt and cancellation uses retained identit
         },
       },
       close: async () => {},
+      traceBranches: async () => [],
     }),
   })
   const port = f.runtime.resolve('session')
@@ -2012,6 +2017,7 @@ test('Desktop reads queued and retained input state from Platform archival ident
         },
       },
       close: async () => {},
+      traceBranches: async () => [],
     }),
   })
   const port = f.runtime.resolve('session')
@@ -2107,6 +2113,7 @@ test('Desktop refreshes late receipts before close and preserves unknown effects
       close: async () => {
         closed = true
       },
+      traceBranches: async () => [],
     }),
   })
   const run = f.runtime.resolve('session').submit({}, request(f.workspace))
@@ -2161,6 +2168,7 @@ test('trace failure does not append diagnostic prose or change success and resou
       close: async () => {
         closed = true
       },
+      traceBranches: async () => [],
     }),
   })
   const run = f.runtime.resolve('session').submit({}, request(f.workspace))
@@ -2223,6 +2231,7 @@ test(
               listNotes: async () => ({ items: [], nextAfter: null }),
             },
             close: async () => {},
+            traceBranches: async () => [],
           }
         },
       }
@@ -2321,6 +2330,7 @@ test('cancelAll aborts every active conversation immediately, waits for release,
           closing.add(sessionId)
           await cleanup
         },
+        traceBranches: async () => [],
       }
     },
   })
@@ -2413,6 +2423,7 @@ test('cancelAll aborts configuration and opening before admission and awaits a l
           closingHandle = true
           await handleCleanup
         },
+        traceBranches: async () => [],
       }
     },
   })
@@ -2497,6 +2508,7 @@ for (const operation of ['status', 'pending', 'notes', 'trace']) {
           closeCalls++
           database.close()
         },
+        traceBranches: async () => [],
       }),
     })
     const port = f.runtime.resolve('session')
@@ -2564,6 +2576,7 @@ test('close permanently rejects admission and shares the same cleanup receipt', 
           closeCalls++
           await cleanup
         },
+        traceBranches: async () => [],
       }
     },
   })
@@ -2626,6 +2639,7 @@ for (const failingPhase of ['preview', 'rejected']) {
         close: async () => {
           closeCalls++
         },
+        traceBranches: async () => [],
       }),
     })
     const run = f.runtime.resolve('session').submit({}, request(f.workspace))
@@ -3529,6 +3543,7 @@ test('final projection does not reread completed historical turns', async (t) =>
         },
       },
       close: async () => {},
+      traceBranches: async () => [],
     }),
   })
   const run = f.runtime.resolve('session').submit({}, request(f.workspace))
@@ -3580,7 +3595,8 @@ test('project transactions emit bottom change summaries for existing text files'
   await until(() => f.events.some((event) => event.kind === 'conversation-run-changes'))
   const notice = f.events.find((event) => event.kind === 'conversation-run-changes')
   assert(notice, 'missing bottom change summary')
-  assert.equal(notice.payload.source, 'controlled')
+  assert(Array.isArray(notice.payload.files[0].patches))
+  assert.equal(notice.payload.files[0].statsOmitted, false)
   assert.deepEqual(
     notice.payload.files.map((file) => file.path),
     ['src/editable.txt']
@@ -3737,7 +3753,8 @@ test(
         (event) => event.kind === 'conversation-run-changes'
       )
       assert.equal(notices.length, 1)
-      assert.equal(notices[0].payload.source, 'controlled')
+      assert(Array.isArray(notices[0].payload.files[0].patches))
+      assert.equal(notices[0].payload.files[0].statsOmitted, false)
       assert.deepEqual(
         notices[0].payload.files.map((file) => file.path),
         [`${name}.txt`]
@@ -3939,6 +3956,7 @@ test('cancel skips discarded change collection but still awaits handle release',
       close: async () => {
         closed = true
       },
+      traceBranches: async () => [],
     }),
   })
   const port = f.runtime.resolve('session')
@@ -4000,6 +4018,7 @@ test('slow post-run changes do not block completion, cancellation or the next su
           },
         },
         close: async () => {},
+        traceBranches: async () => [],
       }
     },
   })
@@ -4066,6 +4085,7 @@ test('deleting a session cancels asynchronous postprocessing before deleting its
         },
       },
       close: async () => {},
+      traceBranches: async () => [],
     }),
   })
   await f.runtime.resolve('session').submit({}, request(f.workspace)).completed

@@ -2,7 +2,7 @@ import { join } from 'node:path'
 
 import { ChatSessionStorageVersion } from '@velaros/ipc'
 
-import { isBlank, isObject } from '@velaros-ai/velaros/core'
+import { isObject } from '@velaros-ai/velaros/core'
 
 import { StoragePaths } from '@shared/constants/storage'
 
@@ -43,20 +43,6 @@ const MessageChunkDirectoryName = 'messages'
 
 /** 单个 message chunk 文件 schema 版本。 */
 export const MessageChunkSchemaVersion = 1
-
-/**
- * 旁分区文件名后缀全集（按长后缀优先排列——`.prompts.jsonl` 必须先于 `.jsonl` 匹配，
- * 否则 prompt 审计文件会被剥成 `<id>.prompts` 这个不存在的会话，孤儿判定当场失准）。
- */
-const SidePartitionFileSuffixes = ['.prompts.jsonl', '.jsonl'] as const
-
-/** 旁分区文件名 → 会话目录名段；后缀不认识就回 null（别人的文件不碰）。 */
-export function toSidePartitionSessionSegment(fileName: string): Nullable<string> {
-  const suffix = SidePartitionFileSuffixes.find((candidate) => fileName.endsWith(candidate))
-  if (!suffix) return null
-  const segment = fileName.slice(0, -suffix.length)
-  return isBlank(segment) ? null : segment
-}
 
 /** 成员容器目录名 → 其 archive/ 存档区路径（枚举扫描用）。 */
 export function getArchiveDirForMemberDirName(sessionsBaseDir: string, dirName: string): string {

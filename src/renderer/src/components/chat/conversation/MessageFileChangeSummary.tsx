@@ -1,5 +1,5 @@
 import { memo, type ReactElement } from 'react'
-import { MagnifyingGlassIcon, SpinnerGapIcon } from '@phosphor-icons/react'
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 
 import { FileChangeSummaryList, type FileChangeSummaryListEntry } from '@velaros-ai/ui/conversation'
 import type { ChatMessage } from '@velaros-ai/ui/conversation/contracts'
@@ -15,25 +15,18 @@ import styles from '@/styles/components/chat/conversation/MessageFileChangeSumma
 
 interface MessageFileChangeSummaryProps {
   message: ChatMessage
-  sessionId: string
   onOpenEntry?: (entry: FileChangeSummaryListEntry) => void | Promise<void>
-  onReviewEntries?: (entries: FileChangeSummaryListEntry[]) => void | Promise<void>
 }
 
 /**
  * 回答末尾的本轮更改：新记录只展示本会话受控写入，审核展开已保存的逐次差异，不读当前磁盘倒推。
- * 点开文件仍在项目舞台打开当前内容；旧快照记录保留原审核方式。没有事务流水卡片、撤销或恢复入口。
+ * 点开文件仍在项目舞台打开当前内容。没有事务流水卡片、撤销或恢复入口。
  */
 export const MessageFileChangeSummary = memo(
-  ({
-    message,
-    sessionId,
-    onOpenEntry,
-    onReviewEntries,
-  }: MessageFileChangeSummaryProps): Nullable<ReactElement> => {
+  ({ message, onOpenEntry }: MessageFileChangeSummaryProps): Nullable<ReactElement> => {
     const { t } = useI18n()
     const changes = conversationMessageRunChanges(message)
-    const summary = useMessageFileChangeSummaryViewModel({ changes, sessionId, onReviewEntries })
+    const summary = useMessageFileChangeSummaryViewModel(changes)
 
     if (!changes) return null
 
@@ -59,25 +52,17 @@ export const MessageFileChangeSummary = memo(
               -{summary.statsOmitted ? '?' : summary.totalRemoved}
             </Text>
           </div>
-          {(!!onReviewEntries || changes.source === 'controlled') && (
-            <Button
-              variant="ghost"
-              size="sm"
-              hoverBackground={false}
-              className={styles.reviewButton}
-              disabled={summary.isReviewing}
-              onClick={() => {
-                void summary.reviewEntries()
-              }}
-            >
-              {summary.isReviewing ? (
-                <SpinnerGapIcon size={15} className={styles.spinIcon} />
-              ) : (
-                <MagnifyingGlassIcon size={15} />
-              )}
-              {t('chat.fileChangeSummaryReview')}
-            </Button>
-          )}
+
+          <Button
+            variant="ghost"
+            size="sm"
+            hoverBackground={false}
+            className={styles.reviewButton}
+            onClick={summary.expandAll}
+          >
+            <MagnifyingGlassIcon size={15} />
+            {t('chat.fileChangeSummaryReview')}
+          </Button>
         </div>
         <FileChangeSummaryList
           entries={summary.entries}

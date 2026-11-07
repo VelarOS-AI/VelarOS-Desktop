@@ -561,6 +561,7 @@ class WindowManager extends IpcEndpoint {
       webPreferences.contextIsolation = true
       webPreferences.sandbox = true
       webPreferences.javascript = true
+      webPreferences.devTools = is.dev
     })
   }
 
@@ -640,10 +641,6 @@ class WindowManager extends IpcEndpoint {
     window: BrowserWindow
   ): void => {
     this.watchWindowShortcuts(window)
-    if (!is.dev) {
-      // 防御性兜底：即使未来某个窗口绕过统一 options，也不允许生产 DevTools 常驻。
-      window.webContents.on('devtools-opened', () => window.webContents.closeDevTools())
-    }
   }
 
   /** macOS Dock 激活但没有窗口时需要重新拉起主窗口；浏览器后台页面不算。 */

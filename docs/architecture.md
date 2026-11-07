@@ -102,7 +102,7 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 ## 数据根
 
-当前数据格式代际为 2，只接纳同代际标记；不同代际保留原字节并拒绝启动，不读取旧格式或自动迁移，使用新数据目录重新开始。开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）、`features/`（启停与授权代次）、`skills/`（复用的安装索引、包版本、环境、租约与 npm 缓存）、`plugins/`（旧发行归档迁移与回收）与 `storage/`：`chat/`（`folders.json` 与各会话目录）、`long-term-memory/`（一个作用域一个目录的 Markdown 记忆）、`platform/`（Platform 会话状态）等。Platform 数据跟随当前数据根隔离和回收，不读取或迁移旧的 AppData 共享命名空间。
+当前数据格式代际为 2，只接纳同代际标记；不同代际保留原字节并拒绝启动，不读取旧格式或自动迁移，使用新数据目录重新开始。开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）、`features/`（启停与授权代次）、`skills/`（复用的安装索引、包版本、环境、租约与 npm 缓存）、`plugins/`（发行归档下载与回收）与 `storage/`：`chat/`（`folders.json` 与各会话目录）、`long-term-memory/`（一个作用域一个目录的 Markdown 记忆）、`platform/`（Platform 会话状态）等。Platform 数据跟随当前数据根隔离和回收，不读取或迁移旧的 AppData 共享命名空间。
 
 ## 构建
 
@@ -138,9 +138,9 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 
 Computer Use、Office 与可视化随 Desktop 提供，可以按需加载或在聊天中选择。说明通过 `velaros:features.load({id})` 查询，内部并发重复加载合并为一份。Office 使用 `velaros:office-documents` 提供 Word、PowerPoint、Excel 创建与预览以及 PDF 读取和编辑。
 
-MarkItDown 发行归档仍以 `plugin.json`、`skills/`、`resources/` 交付，下载核对版本、平台、长度、SHA-256、路径和清单。导入器将内部说明及资源整体转换为一个 Feature，再由统一环境安装器原子发布。旧插件索引成功迁移后清除对应记录。停用、卸载和升级立即撤销后续调用，重新启用使用新的授权代次。
+MarkItDown 发行归档仍以 `plugin.json`、`skills/`、`resources/` 交付，下载核对版本、平台、长度、SHA-256、路径和清单。导入器将内部说明及资源整体转换为一个 Feature，再由统一环境安装器原子发布。停用、卸载和升级立即撤销后续调用，重新启用使用新的授权代次。
 
-运行文件按不可变 generation 保留，前台与后台任务持有租约期间不回收。迁移前的旧实例仍持有环境，或无法确认其状态时保留旧归档。所有来源的导入、安装、启停与卸载由 FeatureService 统一持有。
+运行文件按不可变 generation 保留，前台与后台任务持有租约期间不回收。升级前的实例仍持有环境，或无法确认其状态时保留旧归档。所有来源的导入、安装、启停与卸载由 FeatureService 统一持有。
 
 Desktop「设置 → 权限」统一显示 Computer Use 所需的屏幕录制和辅助功能权限，以及启用 Feature 声明的权限。读取状态不会触发系统授权，用户点击按钮后打开对应系统设置，返回窗口时刷新状态。MarkItDown 的运行资源仅从当前启用 Feature 的安装根解析。
 
@@ -153,3 +153,5 @@ Desktop「设置 → 权限」统一显示 Computer Use 所需的屏幕录制和
 ## 产品使用统计
 
 产品改进数据按同意状态与登录身份分层：未登录只发送基础使用时长，登录且同意后记录当前 ScriptAct 追踪的数字指标；具体字段、去重与口径见 [产品使用指标](./product-analytics.md)。
+
+本轮代码简化的范围、保留理由和验证边界见[简化排查记录](cleanup-audit.md)。

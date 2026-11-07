@@ -6,12 +6,10 @@ import {
   isNull,
   isPlainObject,
   isString,
-  isUndefined,
 } from '@velaros-ai/velaros/core'
 
 /**
- * 本轮更改沿用可靠 notice 通道，记录在对应运行的助手消息上。新记录只汇总本次运行的受控写入；
- * 目录快照仅作为旧记录兼容格式，不用于补齐非受控写入。逐次补丁独立保留，不冒充跨会话净差异。
+ * 本轮更改沿用可靠 notice 通道，记录在对应运行的助手消息上。只汇总本次运行的受控写入。逐次补丁独立保留，不推算跨会话净差异。
  */
 export const ConversationRunChangesNotice = 'conversation-run-changes'
 
@@ -19,22 +17,20 @@ export const ConversationRunChangesNotice = 'conversation-run-changes'
 type ConversationRunFileStatus = 'added' | 'deleted' | 'modified'
 
 export interface ConversationRunFileChange {
-  /** 多项目汇总的所属根；旧记录缺省时沿用汇总的 root。 */
-  root?: string
+  /** 多项目汇总的所属根。 */
+  root: string
   /** 逐次受控写入的独立补丁，不推算跨写入净差异。 */
-  patches?: string[]
+  patches: string[]
   /** 相对项目根、`/` 分隔。 */
   path: string
   status: ConversationRunFileStatus
   additions: number
   deletions: number
   binary: boolean
-  /** 这个文件的统一 diff 补丁；二进制、没有行改动或超出上限时为空串。 */
-  patch: string
   /** 有行改动却没带补丁（超出上限）：卡片只给计数。 */
   patchOmitted: boolean
-  /** 行统计缺失时显示未知，独立于补丁是否省略；旧记录由展示端判断。 */
-  statsOmitted?: boolean
+  /** 行统计缺失时显示未知，独立于补丁是否省略。 */
+  statsOmitted: boolean
 }
 
 /** 资源产物留在文件区；即使 Git 将 SVG、PDF 等识别为文本，也不混进代码审核卡。 */
@@ -54,8 +50,6 @@ export function isReviewableRunFileChange(
 
 /** 一次运行的本轮改动。 */
 export interface ConversationRunChanges {
-  /** 新记录只含受控写入；缺省是旧版目录快照。 */
-  source?: 'controlled'
   /** 项目根，与会话登记的写法一致；`files` 里的路径相对它。 */
   root: string
   capturedAt: number
@@ -92,7 +86,6 @@ const FileStatuses: readonly string[] = ['added', 'deleted', 'modified']
 export function isConversationRunChanges(value: unknown): value is ConversationRunChanges {
   if (
     !isPlainObject(value) ||
-    (!isUndefined(value.source) && value.source !== 'controlled') ||
     !isNonBlankString(value.root) ||
     !isFiniteNumber(value.capturedAt) ||
     !isCount(value.omittedFiles) ||
@@ -107,8 +100,7 @@ export function isConversationRunChanges(value: unknown): value is ConversationR
   let patchChars = 0
   for (const file of value.files) {
     if (!isRunFileChange(file)) return false
-    patchChars +=
-      file.patch.length + (file.patches?.reduce((total, patch) => total + patch.length, 0) ?? 0)
+    patchChars += file.patches.reduce((total, patch) => total + patch.length, 0)
   }
   return patchChars <= ConversationRunChangesLimits.patchCharsTotal
 }
@@ -122,26 +114,21 @@ export function isConversationRunChangesProjection(
 function isRunFileChange(value: unknown): value is ConversationRunFileChange {
   return (
     isPlainObject(value) &&
-    (isUndefined(value.root) ||
-      (isNonBlankString(value.root) &&
-        value.root.length <= ConversationRunChangesLimits.pathChars)) &&
+    isNonBlankString(value.root) &&
+    value.root.length <= ConversationRunChangesLimits.pathChars &&
     isNonBlankString(value.path) &&
     value.path.length <= ConversationRunChangesLimits.pathChars &&
     FileStatuses.includes(String(value.status)) &&
     isCount(value.additions) &&
     isCount(value.deletions) &&
     isBoolean(value.binary) &&
-    isString(value.patch) &&
-    value.patch.length <= ConversationRunChangesLimits.patchCharsPerFile &&
     isBoolean(value.patchOmitted) &&
-    (isUndefined(value.statsOmitted) || isBoolean(value.statsOmitted)) &&
-    (isUndefined(value.patches) ||
-      (isArray(value.patches) &&
-        value.patches.length <= ConversationRunChangesLimits.patchFiles &&
-        value.patches.every(
-          (patch) =>
-            isString(patch) && patch.length <= ConversationRunChangesLimits.patchCharsPerFile
-        )))
+    isBoolean(value.statsOmitted) &&
+    isArray(value.patches) &&
+    value.patches.length <= ConversationRunChangesLimits.patchFiles &&
+    value.patches.every(
+      (patch) => isString(patch) && patch.length <= ConversationRunChangesLimits.patchCharsPerFile
+    )
   )
 }
 

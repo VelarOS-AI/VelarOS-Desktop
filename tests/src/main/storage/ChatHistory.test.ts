@@ -23,10 +23,7 @@ import { ChatSessionStateFileName } from '@main/utils/history'
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-chat-history-'))
   const members = join(root, 'sessions')
-  const partitions = [join(root, 'ledger'), join(root, 'trace')]
   const pathOf = (sessionId: string) => join(members, sessionId, 'archive')
-  const sidePaths = (sessionId: string) =>
-    partitions.map((path) => join(path, `${sessionId}.jsonl`))
   const paths = {
     getSessionArchivePath: pathOf,
     getMemberSessionPath: (id: string) => join(members, id),
@@ -34,8 +31,6 @@ async function fixture() {
   }
   const state = new ChatStateStore({
     paths,
-    sidePartitionPaths: sidePaths,
-    sidePartitionDirectories: () => partitions,
     isTurnInput: (message) =>
       message.role === 'user' &&
       (message as ChatPersistedMessageEnvelope & { conversationKind?: string }).conversationKind ===
@@ -48,7 +43,6 @@ async function fixture() {
     state,
     members,
     pathOf,
-    sidePaths,
     folderPath,
     folders: new ChatFolderRegistryStore(() => folderPath),
     dispose: () => rm(root, { recursive: true, force: true }),
@@ -302,23 +296,6 @@ void test('deleting queued history seals writes and subsequent reads never creat
     assert.equal(await f.state.loadWorkerThreadDetail('session', 'worker'), null)
     assert.deepEqual((await f.state.loadOlderMessages('session', 5, 5)).messages, [])
     await assert.rejects(stat(join(f.members, 'session')), { code: 'ENOENT' })
-  } finally {
-    await f.dispose()
-  }
-})
-
-void test('partition deletion awaits every path before reporting a failed partition', async () => {
-  const f = await fixture()
-  try {
-    await f.state.saveSession('session', snapshot(3))
-    const [blocked, healthy] = f.sidePaths('session')
-    await mkdir(blocked, { recursive: true })
-    await mkdir(join(healthy, '..'), { recursive: true })
-    await writeFile(healthy, 'private trace')
-    await assert.rejects(f.state.deleteSession('session'), AggregateError)
-    await assert.rejects(stat(join(f.members, 'session')), { code: 'ENOENT' })
-    await assert.rejects(stat(healthy), { code: 'ENOENT' })
-    assert.equal((await stat(blocked)).isDirectory(), true)
   } finally {
     await f.dispose()
   }

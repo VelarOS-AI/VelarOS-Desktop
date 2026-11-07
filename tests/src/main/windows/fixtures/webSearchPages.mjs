@@ -50,7 +50,8 @@ function loadFailure(errno, code, url) {
 }
 
 class FakeBrowserWindow {
-  constructor() {
+  constructor(options) {
+    assert.equal(options.webPreferences.devTools, false)
     devtools = { attached: false, versions: [], commands: [] }
     const tools = devtools
     this.webContents = {
@@ -83,6 +84,7 @@ class FakeBrowserWindow {
 }
 
 mock.module('electron', () => ({
+  app: { isPackaged: true },
   BrowserWindow: FakeBrowserWindow,
   net: {},
   session: {

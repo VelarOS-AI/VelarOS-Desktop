@@ -81,10 +81,6 @@
   font-size: 12px;
 }
 
-.spinIcon {
-  animation: change-summary-spin 900ms linear infinite;
-}
-
 @keyframes change-summary-enter {
   from {
     opacity: 0;
@@ -97,15 +93,8 @@
   }
 }
 
-@keyframes change-summary-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .root,
-  .spinIcon {
+  .root {
     animation: none;
   }
 }

@@ -13,14 +13,11 @@ import {
   conversationMessageRunChanges,
   projectProductConversationMessageForUi,
 } from '@/runtime/conversation/projectProductConversationForUi'
-import {
-  buildMessageFileChangeSummaryModel,
-  buildRunChangePreview,
-} from '@/utils/chat/messageFileChangeSummary.utils'
+import { buildMessageFileChangeSummaryModel } from '@/utils/chat/messageFileChangeSummary.utils'
 
 const Labels = { patchOmitted: 'Too large' }
 
-void test('missing historical line counts display unknown and retain an omitted-patch explanation', () => {
+void test('missing controlled line counts display unknown and retain an omitted-patch explanation', () => {
   const model = buildMessageFileChangeSummaryModel(
     {
       ...changes,
@@ -30,7 +27,7 @@ void test('missing historical line counts display unknown and retain an omitted-
           ...edited,
           additions: 0,
           deletions: 0,
-          patch: '',
+          statsOmitted: true,
           patches: [],
           patchOmitted: true,
         },
@@ -54,7 +51,6 @@ void test('complete counts remain available when large patch text is omitted', (
           ...edited,
           additions: 61,
           deletions: 7,
-          patch: '',
           patches: [],
           patchOmitted: true,
           statsOmitted: false,
@@ -75,19 +71,23 @@ const edited: ConversationRunFileChange = {
   additions: 1,
   deletions: 1,
   binary: false,
-  patch: [
-    'diff --git a/src/edited.ts b/src/edited.ts',
-    'index 1111111..2222222 100644',
-    '--- a/src/edited.ts',
-    '+++ b/src/edited.ts',
-    '@@ -1,3 +1,3 @@',
-    ' const a = 1',
-    '-const b = 2',
-    '+const b = 20',
-    ' const c = 3',
-    '',
-  ].join('\n'),
   patchOmitted: false,
+  patches: [
+    [
+      'diff --git a/src/edited.ts b/src/edited.ts',
+      'index 1111111..2222222 100644',
+      '--- a/src/edited.ts',
+      '+++ b/src/edited.ts',
+      '@@ -1,3 +1,3 @@',
+      ' const a = 1',
+      '-const b = 2',
+      '+const b = 20',
+      ' const c = 3',
+      '',
+    ].join('\n'),
+  ],
+  root: '/project',
+  statsOmitted: false,
 }
 
 const changes: ConversationRunChanges = {
@@ -101,8 +101,10 @@ const changes: ConversationRunChanges = {
       additions: 0,
       deletions: 0,
       binary: true,
-      patch: '',
       patchOmitted: false,
+      patches: [],
+      root: '/project',
+      statsOmitted: false,
     },
     {
       path: 'dist/bundle.js',
@@ -110,8 +112,10 @@ const changes: ConversationRunChanges = {
       additions: 5000,
       deletions: 10,
       binary: false,
-      patch: '',
       patchOmitted: true,
+      patches: [],
+      root: '/project',
+      statsOmitted: false,
     },
   ],
   omittedFiles: 2,
@@ -159,7 +163,7 @@ void test('run changes land on the run message once; a replay of the same captur
   for (const payload of [
     { ...changes },
     { ...changes, runId: 'run-1', files: [{ ...edited, status: 'renamed' }] },
-    { ...changes, runId: 'run-1', files: [{ ...edited, patch: 'x'.repeat(300 * 1024) }] },
+    { ...changes, runId: 'run-1', files: [{ ...edited, patches: ['x'.repeat(300 * 1024)] }] },
     { ...changes, runId: 'run-1', error: 7 },
   ])
     assert.equal(applyNoticeToSession(started, changesNotice(payload)), started)
@@ -219,7 +223,6 @@ void test('historical image and document changes are excluded even when Git mark
   assert.deepEqual(hidden.entries, [])
   assert.equal(hidden.fileCount, 0)
   assert.equal(hidden.totalAdded, 0)
-  for (const asset of assets) assert.equal(buildRunChangePreview(asset, null), null)
   const mixed = buildMessageFileChangeSummaryModel(
     {
       ...onlyAssets,
@@ -241,82 +244,7 @@ void test('historical image and document changes are excluded even when Git mark
   assert.equal(mixed.totalAdded, 3)
 })
 
-void test('review rebuilds both sides: new and deleted files from the patch, edits from the file as it is now', () => {
-  const added: ConversationRunFileChange = {
-    ...edited,
-    path: 'src/new.ts',
-    status: 'added',
-    additions: 2,
-    deletions: 0,
-    patch:
-      '@@ -0,0 +1,2 @@\n+export const a = 1\n+export const b = 2\n\\ No newline at end of file\n',
-  }
-  assert.deepEqual(
-    [
-      buildRunChangePreview(added, null)?.beforeContent,
-      buildRunChangePreview(added, null)?.afterContent,
-    ],
-    ['', 'export const a = 1\nexport const b = 2']
-  )
-  const deleted: ConversationRunFileChange = {
-    ...edited,
-    path: 'old.md',
-    status: 'deleted',
-    additions: 0,
-    deletions: 1,
-    patch: '@@ -1 +0,0 @@\n-# gone\n',
-  }
-  assert.equal(buildRunChangePreview(deleted, null)?.beforeContent, '# gone\n')
-  assert.equal(buildRunChangePreview(deleted, null)?.deleted, true)
-
-  const current = 'const a = 1\nconst b = 20\nconst c = 3\n'
-  const preview = buildRunChangePreview(edited, current)
-  assert.equal(preview?.beforeContent, 'const a = 1\nconst b = 2\nconst c = 3\n')
-  assert.equal(preview?.afterContent, current)
-  // 这之后又被改过、对不上补丁的：不给前后全文，舞台只打开它现在的样子。
-  assert.equal(buildRunChangePreview(edited, 'const a = 1\nconst b = 21\nconst c = 3\n'), null)
-  assert.equal(buildRunChangePreview(edited, null), null)
-  assert.equal(buildRunChangePreview(changes.files[1]!, null), null, 'binary files have no text')
-})
-
-void test('reverse application keeps the lines between hunks and handles pure insertions and deletions', () => {
-  const before = Array.from({ length: 12 }, (_, index) => `line ${index + 1}`)
-  const after = [...before]
-  after.splice(1, 0, 'inserted') // 第 1 行之后插入一行
-  after.splice(10, 1) // 删掉原来的第 10 行
-  const file: ConversationRunFileChange = {
-    ...edited,
-    additions: 1,
-    deletions: 1,
-    patch: [
-      '@@ -1,4 +1,5 @@',
-      ' line 1',
-      '+inserted',
-      ' line 2',
-      ' line 3',
-      ' line 4',
-      '@@ -7,6 +8,5 @@',
-      ' line 7',
-      ' line 8',
-      ' line 9',
-      '-line 10',
-      ' line 11',
-      ' line 12',
-      '',
-    ].join('\n'),
-  }
-  const preview = buildRunChangePreview(file, `${after.join('\n')}\n`)
-  assert.equal(preview?.beforeContent, `${before.join('\n')}\n`)
-
-  // CRLF 文件的补丁行带着 \r，与按 \n 切开的文件内容同一口径。
-  const crlf: ConversationRunFileChange = {
-    ...edited,
-    patch: '@@ -1,2 +1,2 @@\n a\r\n-b\r\n+b2\r\n',
-  }
-  assert.equal(buildRunChangePreview(crlf, 'a\r\nb2\r\n')?.beforeContent, 'a\r\nb\r\n')
-})
-
-void test('lockfiles do not enter historical change counts or review previews', () => {
+void test('lockfiles do not enter historical change counts', () => {
   const locks = [
     'bun.lock',
     'bun.lockb',
@@ -348,7 +276,6 @@ void test('lockfiles do not enter historical change counts or review previews', 
   assert.equal(model.fileCount, 3)
   assert.equal(model.totalAdded, 3)
   assert.equal(model.totalRemoved, 3)
-  for (const file of locks) assert.equal(buildRunChangePreview(file, 'content'), null)
   assert.equal(
     buildMessageFileChangeSummaryModel({ ...changes, files: locks, omittedFiles: 0 }, Labels)
       .fileCount,
@@ -384,9 +311,8 @@ void test('controlled changes persist independent patches without inventing a cr
   const second = '@@ -8 +8 @@\n-later before\n+later after\n'
   const controlled: ConversationRunChanges = {
     ...changes,
-    source: 'controlled',
     omittedFiles: 0,
-    files: [{ ...edited, patch: '', patches: [first, second], additions: 2, deletions: 2 }],
+    files: [{ ...edited, patches: [first, second], additions: 2, deletions: 2 }],
   }
   const started = applyNoticeToSession(createSession({ id: 's' }), scriptNotice)
   const updated = applyNoticeToSession(started, changesNotice({ ...controlled, runId: 'run-1' }))
@@ -414,10 +340,27 @@ void test('malformed controlled patch arrays do not enter saved messages', () =>
       started,
       changesNotice({
         ...changes,
-        source: 'controlled',
         runId: 'run-1',
         files: [{ ...edited, patches }],
       })
+    )
+    assert.equal(
+      updated.messages.find((item) => item.id === 'conversation:run:run-1')?.runChanges,
+      undefined
+    )
+  }
+})
+
+void test('incomplete file-change records cannot use directory roots or inferred statistics', () => {
+  const started = applyNoticeToSession(createSession({ id: 's' }), scriptNotice)
+  for (const file of [
+    { ...edited, root: undefined },
+    { ...edited, statsOmitted: undefined },
+    { ...edited, patches: undefined },
+  ]) {
+    const updated = applyNoticeToSession(
+      started,
+      changesNotice({ ...changes, runId: 'run-1', files: [file] })
     )
     assert.equal(
       updated.messages.find((item) => item.id === 'conversation:run:run-1')?.runChanges,

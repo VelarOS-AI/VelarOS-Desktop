@@ -39,7 +39,6 @@ export interface HistoryServiceOptions {
     | 'loadStartupSessionState'
     | 'closeSessionWrites'
     | 'deleteSession'
-    | 'purgeOrphanSidePartitions'
   >
   payloads: Pick<
     ChatPayloadStoreApi,
@@ -69,9 +68,7 @@ export class HistoryService implements HistoryServiceApi {
   private readonly log = Log.tag('HistoryService')
   private readonly operations = new HistoryOperationScope()
 
-  constructor(private readonly options: HistoryServiceOptions) {
-    this.observe(null, 'startup-purge', () => options.state.purgeOrphanSidePartitions())
-  }
+  constructor(private readonly options: HistoryServiceOptions) {}
 
   public saveSession(request: ChatSaveSessionStateRequest): Promise<void> {
     this.operations.assertOpen(request.sessionId)

@@ -437,7 +437,6 @@ for (const visible of [true, false]) {
       type: 'notice',
       kind: 'conversation-run-changes',
       payload: {
-        source: 'controlled',
         runId: RunId,
         capturedAt: 123,
         root: '/project',
@@ -445,14 +444,15 @@ for (const visible of [true, false]) {
         error: null,
         files: [
           {
+            root: '/project',
             path: 'a.ts',
             status: 'modified',
             additions: 1,
             deletions: 1,
             binary: false,
-            patch: '',
             patches: [],
             patchOmitted: false,
+            statsOmitted: false,
           },
         ],
       },
@@ -479,7 +479,6 @@ void test('stopped snapshot restores post-run changes without replaying running 
       type: 'notice',
       kind: 'conversation-run-changes',
       payload: {
-        source: 'controlled',
         runId: RunId,
         capturedAt: 456,
         root: '/project',
@@ -487,14 +486,15 @@ void test('stopped snapshot restores post-run changes without replaying running 
         error: null,
         files: [
           {
+            root: '/project',
             path: 'a.ts',
             status: 'modified',
             additions: 1,
             deletions: 1,
             binary: false,
-            patch: '',
             patches: [],
             patchOmitted: false,
+            statsOmitted: false,
           },
         ],
       },

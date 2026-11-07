@@ -52,7 +52,6 @@ function fixture() {
       deleteSession: async () => {
         calls.push('delete-files')
       },
-      purgeOrphanSidePartitions: async () => 0,
     },
     payloads: {
       saveSessionPayloads: async () => {},
@@ -123,14 +122,9 @@ void test('post-commit observers and recovery acknowledgement use the admitted i
   await service.close()
 })
 
-void test('observer failures do not block committed recovery; close waits for every pending observer and startup purge', async () => {
+void test('observer failures do not block committed recovery; close waits for every pending observer ', async () => {
   const { options, calls } = fixture()
   const observation = gate()
-  const purge = gate()
-  options.state.purgeOrphanSidePartitions = async () => {
-    await purge.promise
-    return 0
-  }
   options.observers = [
     {
       name: 'failed',
@@ -163,9 +157,6 @@ void test('observer failures do not block committed recovery; close waits for ev
   await tick()
   assert.equal(closed, false)
   observation.resolve()
-  await tick()
-  assert.equal(closed, false)
-  purge.resolve()
   await closing
   assert.ok(calls.indexOf('observed') < calls.indexOf('observer-close'))
 })
