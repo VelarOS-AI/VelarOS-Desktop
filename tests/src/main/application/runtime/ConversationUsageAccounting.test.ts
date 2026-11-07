@@ -30,16 +30,26 @@ function turn(index: number, known = true, model = 'main-model'): ActTurnTrace {
 function fixture(initial: ActTurnTrace[]) {
   const emitted: Array<Extract<StreamStatePayload, { kind: 'usage-telemetry' }>> = []
   const data = { rows: initial, activationId: 'first', reads: 0 }
-  const handle = {
+  const handle: Pick<ConversationWorkspaceHandle, 'trace' | 'traceBranches'> = {
+    traceBranches: async () => {
+      data.reads++
+      return [
+        {
+          sessionId: 'review',
+          parentSessionId: 'main',
+          rootSessionId: 'main',
+          rootTaskId: 'task',
+          kind: 'context',
+          depth: 1,
+          deadline: 1,
+          status: 'closed',
+          activationId: data.activationId,
+        },
+      ]
+    },
     trace: async (query: ActTraceQuery = {}): Promise<ActTracePage> => {
       data.reads++
-      if (!query.sessionId) {
-        assert.equal(query.after, Number.MAX_SAFE_INTEGER)
-        assert.equal(query.activityAfter, Number.MAX_SAFE_INTEGER)
-        return {
-          branches: [{ sessionId: 'review', status: 'closed', activationId: data.activationId }],
-        } as unknown as ActTracePage
-      }
+      assert.equal(query.sessionId, 'review')
       const rows = data.rows.filter((row) => row.request.sequence > (query.after ?? 0))
       const turns = rows.slice(0, query.limit)
       return {
@@ -47,7 +57,7 @@ function fixture(initial: ActTurnTrace[]) {
         nextAfter: turns.length < rows.length ? turns.at(-1)!.request.sequence : null,
       } as unknown as ActTracePage
     },
-  } as ConversationWorkspaceHandle
+  }
   const accounting = new ConversationUsageAccounting(
     (value) => emitted.push(value),
     () => ({ model: 'main-model', provider: 'main-provider' })

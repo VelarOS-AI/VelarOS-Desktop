@@ -115,6 +115,7 @@ export interface ConversationWorkspaceHandle {
   session: VelarosSession
   /** 按页读这个会话（或它的一条支线）的模型回合追踪，不唤醒模型；给调试面板用。 */
   trace(query?: ActTraceQuery): Promise<ActTracePage>
+  traceBranches(): Promise<ActTracePage['branches']>
   close(): Promise<void>
 }
 /** 本轮的模型与权限配置，外加解析出的服务商（用量记录按它计价）。 */

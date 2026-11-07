@@ -477,6 +477,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       return {
         session,
         trace: (query) => owner.trace(options.sessionId, query),
+        traceBranches: () => owner.traceBranches(options.sessionId),
         close: async () => {
           await owner.close()
           await skillOwner?.release()
@@ -505,6 +506,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       return {
         session: await runtime.openSession(options.sessionId),
         trace: (query) => runtime.trace(options.sessionId, query),
+        traceBranches: () => runtime.traceBranches(options.sessionId),
         close: () => runtime.close(),
       }
     } catch (error) {

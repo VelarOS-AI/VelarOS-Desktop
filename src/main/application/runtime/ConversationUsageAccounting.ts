@@ -7,10 +7,12 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { usageTelemetryFromTrace } from '../../domain/rules/ConversationRules'
 import type { ConversationWorkspaceHandle } from '../../domain/types/ConversationTypes'
 
+type ConversationUsageTrace = Pick<ConversationWorkspaceHandle, 'trace' | 'traceBranches'>
+
 /** 一次产品运行共享主线与辅助请求身份，持久 trace 是计数权威。 */
 interface ConversationUsageAccountingApi {
   record(trace: ActTurnTrace, currentRequest?: boolean): void
-  project(handle: ConversationWorkspaceHandle, final?: boolean): Promise<void>
+  project(handle: ConversationUsageTrace, final?: boolean): Promise<void>
 }
 
 /** 分页追补专项模型请求；未知计数继续轮询，不能因支线关闭就记成零。 */
@@ -52,17 +54,10 @@ export class ConversationUsageAccounting implements ConversationUsageAccountingA
     this.delivered.set(identity, fingerprint)
   }
 
-  public async project(handle: ConversationWorkspaceHandle, final = false): Promise<void> {
-    // 只需要根会话的支线目录；游标越过所有合法序号，不再为目录查询重建首回合的请求正文。
-    const root = await handle.trace({
-      after: Number.MAX_SAFE_INTEGER,
-      activityAfter: Number.MAX_SAFE_INTEGER,
-      limit: 1,
-      maxChars: 1,
-      activityLimit: 1,
-    })
+  public async project(handle: ConversationUsageTrace, final = false): Promise<void> {
+    const branches = await handle.traceBranches()
     const previousPending = [...this.pending]
-    for (const branch of root.branches) {
+    for (const branch of branches) {
       const prior = this.cursors.get(branch.sessionId)
       if (prior?.closed && branch.status === 'closed' && prior.activationId === branch.activationId)
         continue
