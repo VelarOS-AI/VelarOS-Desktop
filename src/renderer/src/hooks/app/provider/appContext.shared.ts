@@ -25,6 +25,7 @@ export interface RendererPreferencesContextValue {
 }
 
 interface AppConfigModelProviderContextValue {
+  isReady: boolean
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   auxiliaryModels: AuxiliaryModelConfigs

@@ -1,4 +1,4 @@
-import type { AuxiliaryModelConfig, ChatConfig } from '@velaros/ipc'
+import type { AuxiliaryModelConfig } from '@velaros/ipc'
 
 import { first, isBlank, isFalse } from '@velaros-ai/velaros/core'
 import { modelCatalog } from '@velaros-ai/velaros/model/catalog'
@@ -14,6 +14,8 @@ import type {
   ProviderModelCatalogEntry,
   ProviderScriptManifest,
 } from '@velaros-ai/velaros/model/contracts'
+
+import { userFacingError } from './UserFacingError'
 
 const UnsupportedDesktopProviderIds = new Set(['ollama', 'lmstudio', 'airjelly'])
 
@@ -112,62 +114,51 @@ export function getDesktopModelProviderPreset(
   provider: ChatProviderId,
   runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
 ): ModelProviderPreset {
-  return (
-    listDesktopModelProviderPresets(runtimeConfigs).find((preset) => preset.id === provider) ??
-    BuiltInDesktopModelProviderPresets[0]
+  const preset = listDesktopModelProviderPresets(runtimeConfigs).find(
+    (preset) => preset.id === provider
   )
+  if (!preset)
+    throw userFacingError('VALIDATION', `模型供应商不在当前产品目录中：${provider}`, {
+      key: 'errors.model.providerUnsupported',
+    })
+  return preset
 }
 
 export function createDesktopDefaultProviderRuntimeConfigs(
   runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
 ): AgentProviderRuntimeConfig[] {
-  return listDesktopModelProviderPresets(runtimeConfigs).map((preset) => ({
+  return listDesktopModelProviderPresets(runtimeConfigs).map(createDefaultProviderRuntimeConfig)
+}
+
+function createDefaultProviderRuntimeConfig(
+  preset: ModelProviderPreset
+): AgentProviderRuntimeConfig {
+  return {
     provider: preset.id,
     enabled: preset.enabledByDefault ?? true,
     apiKey: preset.defaultApiKey ?? '',
     baseURL: preset.defaultBaseURL,
     defaultModel: preset.defaultModel,
     providerScript: preset.providerScript,
-  }))
+  }
 }
 
 export function getDesktopDefaultProviderRuntimeConfig(
   provider: ChatProviderId,
   runtimeConfigs: readonly AgentProviderRuntimeConfig[] = []
 ): AgentProviderRuntimeConfig {
-  const preset = getDesktopModelProviderPreset(provider, runtimeConfigs)
-  return (
-    createDesktopDefaultProviderRuntimeConfigs(runtimeConfigs).find(
-      (config) => config.provider === preset.id
-    ) ?? {
-      provider: preset.id,
-      enabled: true,
-      apiKey: preset.defaultApiKey ?? '',
-      baseURL: preset.defaultBaseURL,
-      defaultModel: preset.defaultModel,
-      providerScript: preset.providerScript,
-    }
-  )
+  return createDefaultProviderRuntimeConfig(getDesktopModelProviderPreset(provider, runtimeConfigs))
 }
 
-/** 服务凭证以当前系统配置为准；只有历史配置缺少供应商行时才使用聊天配置。 */
+/** 服务凭证只来自当前系统配置；未配置的服务使用其目录默认值。 */
 export function resolveDesktopProviderRuntimeConfig(
   provider: ChatProviderId,
-  config: ChatConfig,
   runtimeConfigs: readonly AgentProviderRuntimeConfig[]
 ): AgentProviderRuntimeConfig {
-  const configured = runtimeConfigs.find((entry) => entry.provider === provider)
-  if (configured) return configured
-
-  const defaults = getDesktopDefaultProviderRuntimeConfig(provider, runtimeConfigs)
-  return provider === config.provider
-    ? {
-        ...defaults,
-        apiKey: config.apiKey,
-        baseURL: config.baseURL,
-        defaultModel: config.model,
-      }
-    : defaults
+  return (
+    runtimeConfigs.find((entry) => entry.provider === provider) ??
+    getDesktopDefaultProviderRuntimeConfig(provider, runtimeConfigs)
+  )
 }
 
 export function resolveDesktopProviderModel(

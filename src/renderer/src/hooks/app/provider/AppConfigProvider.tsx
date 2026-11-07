@@ -72,6 +72,7 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
   }
   const appConfigValue: AppConfigContextValue = {
     modelProvider: {
+      isReady: runtimeConfigReady,
       providerRuntimeConfigs: runtimeConfigReady ? runtimeConfig.providerRuntimeConfigs : [],
       openRouter: runtimeConfig.openRouter,
       auxiliaryModels: runtimeConfig.auxiliaryModels,

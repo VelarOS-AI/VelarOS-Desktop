@@ -18,7 +18,6 @@ import { getSpaceDescriptor } from '@shared/capabilities/DesktopCapabilityScopeD
 import type { WorkspaceSpaceKind as WorkspaceSpaceKindValue } from '@shared/capabilities/DesktopCapabilityScopes'
 import {
   getDesktopAvailableProviderModels,
-  getDesktopModelProviderPreset,
   isDesktopModelProviderIdSupported,
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
@@ -241,8 +240,10 @@ export function isProviderAvailableForModelSelection(
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 ): boolean {
   if (!isDesktopModelProviderIdSupported(provider)) return false
-  const manifest = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
-  if (manifest.id !== provider) return false
+  const manifest = listDesktopModelProviderPresets(providerRuntimeConfigs).find(
+    (preset) => preset.id === provider
+  )
+  if (!manifest) return false
   if (manifest.adapterKind !== 'provider-script') return true
   return !!providerRuntimeConfigs.find((runtimeConfig) => runtimeConfig.provider === provider)
     ?.enabled
@@ -260,11 +261,7 @@ export function resolveEffectiveProviderModelSelection({
   selectedModel: string
 }): { provider: ChatProviderId; model: string } {
   const provider = selectedProvider ?? config.provider
-  const runtimeConfig = resolveDesktopProviderRuntimeConfig(
-    provider,
-    config,
-    providerRuntimeConfigs
-  )
+  const runtimeConfig = resolveDesktopProviderRuntimeConfig(provider, providerRuntimeConfigs)
   const defaultModel = provider === config.provider ? config.model : runtimeConfig.defaultModel
   const selectedModelValue = selectedModel.trim()
   const staleConfigModel =
@@ -314,7 +311,7 @@ export function buildAvailableProviderModelOptions({
       const managed = preset.managedByCloud
         ? resolvedManagedModels.find((entry) => entry.providerId === preset.id)
         : undefined
-      const runtime = resolveDesktopProviderRuntimeConfig(preset.id, config, providerRuntimeConfigs)
+      const runtime = resolveDesktopProviderRuntimeConfig(preset.id, providerRuntimeConfigs)
       let models: ModelSelectOption[]
       if (preset.managedByCloud) {
         if (!managed || !managed.enabled || managed.unavailableReason === 'not-authorized')

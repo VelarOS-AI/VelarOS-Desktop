@@ -75,7 +75,6 @@ export function useChatComposerOptions({
     [config, providerRuntimeConfigs, selectedModel, selectedProvider]
   )
   const { catalogs: providerCatalogs, pendingProviders } = useChatProviderModelCatalogs({
-    config,
     providerRuntimeConfigs,
   })
   const managedModel = managedModels.find(

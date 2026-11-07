@@ -36,11 +36,7 @@ export function normalizeChatConfig(
   config: ChatConfig,
   providerRuntimeConfigs: AgentProviderRuntimeConfig[] = []
 ): ChatConfig {
-  const runtime = resolveDesktopProviderRuntimeConfig(
-    config.provider,
-    config,
-    providerRuntimeConfigs
-  )
+  const runtime = resolveDesktopProviderRuntimeConfig(config.provider, providerRuntimeConfigs)
   return {
     ...config,
     apiKey: runtime.apiKey,

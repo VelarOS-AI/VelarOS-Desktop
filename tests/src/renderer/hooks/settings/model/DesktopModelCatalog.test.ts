@@ -10,6 +10,7 @@ import type {
 import {
   BuiltInDesktopModelProviderPresets,
   createDesktopDefaultProviderRuntimeConfigs,
+  getDesktopDefaultProviderRuntimeConfig,
   getDesktopModelProviderPreset,
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
@@ -36,7 +37,11 @@ void test('Desktop built-ins omit arbitrary JS adapters and use concise gateway 
   )
 })
 
-function createInjectedRuntime(id: string, model: string): AgentProviderRuntimeConfig {
+function createInjectedRuntime(
+  id: string,
+  model: string,
+  enabledByDefault = true
+): AgentProviderRuntimeConfig {
   const provider = id as ChatProviderId
   const providerScript: ProviderScriptManifest = {
     id: provider,
@@ -46,7 +51,7 @@ function createInjectedRuntime(id: string, model: string): AgentProviderRuntimeC
     defaultApiKey: '',
     apiKeyOptional: true,
     baseURLConfigurable: false,
-    enabledByDefault: true,
+    enabledByDefault,
     defaultModel: model,
     models: [{ id: model, label: model }],
   }
@@ -102,13 +107,7 @@ void test('product provider boundaries also apply to enabled injected manifests 
   )
 })
 
-void test('explicit service configuration wins over obsolete chat credentials, including clearing and disabling', () => {
-  const config = {
-    provider: 'openai' as const,
-    apiKey: 'obsolete',
-    baseURL: 'https://old.example/v1',
-    model: 'old',
-  }
+void test('service configuration preserves explicit clearing and disabling', () => {
   const runtime = {
     provider: 'openai' as const,
     enabled: false,
@@ -116,6 +115,27 @@ void test('explicit service configuration wins over obsolete chat credentials, i
     baseURL: 'https://new.example/v1',
     defaultModel: 'new',
   }
-  assert.deepEqual(resolveDesktopProviderRuntimeConfig('openai', config, [runtime]), runtime)
-  assert.equal(resolveDesktopProviderRuntimeConfig('openai', config, []).apiKey, 'obsolete')
+  assert.deepEqual(resolveDesktopProviderRuntimeConfig('openai', [runtime]), runtime)
+  assert.deepEqual(
+    resolveDesktopProviderRuntimeConfig('openai', []),
+    getDesktopDefaultProviderRuntimeConfig('openai')
+  )
+})
+
+void test('unknown and retired providers cannot silently select a different service', () => {
+  for (const provider of ['missing-provider', 'ollama'] as ChatProviderId[]) {
+    assert.throws(() => getDesktopModelProviderPreset(provider), { code: 'VALIDATION' })
+    assert.throws(() => getDesktopDefaultProviderRuntimeConfig(provider), { code: 'VALIDATION' })
+    assert.throws(() => resolveDesktopProviderRuntimeConfig(provider, []), { code: 'VALIDATION' })
+  }
+})
+
+void test('single-provider defaults retain the same manifest settings as the full directory', () => {
+  const injected = createInjectedRuntime('fixture-disabled', 'fixture-model', false)
+  const defaults = createDesktopDefaultProviderRuntimeConfigs([injected])
+  assert.deepEqual(
+    getDesktopDefaultProviderRuntimeConfig(injected.provider, [injected]),
+    defaults.find((entry) => entry.provider === injected.provider)
+  )
+  assert.equal(getDesktopDefaultProviderRuntimeConfig(injected.provider, [injected]).enabled, false)
 })

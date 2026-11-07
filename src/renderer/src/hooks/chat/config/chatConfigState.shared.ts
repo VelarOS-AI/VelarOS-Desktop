@@ -1,5 +1,3 @@
-import type { ChatConfig } from '@velaros/ipc'
-
 import { type Result } from '@velaros-ai/velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
@@ -13,6 +11,7 @@ import type { PersistStrategy } from './chatConfig.shared'
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 export interface UseChatConfigStateOptions {
+  providerRuntimeConfigsReady: boolean
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   openRouter: OpenRouterRoutingConfig
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
@@ -25,13 +24,4 @@ export interface ChatConfigUpdateOptions {
 
 export interface ChatConfigPersistOptions {
   silent?: boolean
-}
-
-export function buildLoadedChatConfig(data: ChatConfig): ChatConfig {
-  return {
-    provider: data.provider,
-    apiKey: data.apiKey,
-    baseURL: data.baseURL,
-    model: data.model,
-  }
 }

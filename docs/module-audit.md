@@ -1,0 +1,68 @@
+# 按模块顺序排查
+
+本表记录 Desktop 与 Platform 的逐模块排查游标。此前的主题清理见 [清理记录](cleanup-audit.md)，不据此把整块模块标为完成。UI 在发现所属问题时回原仓修复。
+
+按下面顺序推进；每个模块核对全部手写源码、入口与真实调用方、状态和资源所有权、错误处理及相关测试。生成物追溯生成器，第三方、vendor 和构建产物不手改。跨模块调用方随根因一起修正，不因此提前标记调用方模块完成。每批通过验证后单独提交。
+
+排查同时重构：按职责组织代码，合并重复规则与状态，删除无意义的转发、旧兼容和不可达分支。发现版本迭代产生的逻辑冲突时，向用户说明触发条件、行为与影响；当前合同能确定的直接修，涉及产品取舍的单独反馈。
+
+## Desktop
+
+| 顺序 | 模块范围 | 状态与结论 |
+| --- | --- | --- |
+| D01 | `src/shared` 根文件、`constants`，除 `toolRendering.ts` | 完成：移除供应商替代、重复默认配置、旧聊天凭据回读与无引用全局类型；修正 IPv6 本机地址与配置加载竞态。保留搜索摘要的 Unicode 边界、IPC 错误描述校验及当前市场路由 |
+| D02 | `src/shared/browser`、`capabilities` | 待查 |
+| D03 | `src/shared/conversation`、`constants/toolRendering.ts` | 待查 |
+| D04 | `packages/ipc/src` 根文件与 `desktopContracts` | 待查 |
+| D05 | `packages/ipc/src/protocol` | 待查 |
+| D06 | `src/main/domain/types`、`rules`，按文件名排序 | 待查；核对执行配置缺少系统供应商行时回读请求凭据的分支 |
+| D07 | `src/main/utils` | 待查 |
+| D08 | `src/main/infrastructure/storage` | 待查 |
+| D09 | `src/main/infrastructure/conversation` | 待查 |
+| D10 | `src/main/infrastructure` 其余文件、`native`、`process` | 待查 |
+| D11 | `src/main/application/state` | 待查 |
+| D12 | `src/main/application/runtime` | 待查 |
+| D13 | `src/main/application/services`，按文件名排序 | 待查 |
+| D14 | `src/main/adapters/ipc` | 待查 |
+| D15 | `src/main/adapters/hooks`、`windows` | 待查 |
+| D16 | `src/main/bootstrap`、`src/main/index.ts`、`src/preload` | 待查 |
+| D17 | `src/renderer/src/hooks/chat/state` | 待查 |
+| D18 | `src/renderer/src/hooks/chat` 其余子模块，按目录名排序 | 待查 |
+| D19 | `src/renderer/src/hooks` 其余子模块，按目录名排序 | 待查；核对系统配置加载失败时的用户可见状态、初始化前写入与跨配置广播顺序 |
+| D20 | `src/renderer/src/runtime`、`contexts` | 待查；核对账户快照 `managedModel` 单值的旧版本回退 |
+| D21 | `src/renderer/src/features`，按目录名排序 | 待查 |
+| D22 | `src/renderer/src/components`，按目录名排序 | 待查 |
+| D23 | `src/renderer/src/pages`、渲染入口及路由 | 待查 |
+| D24 | `src/renderer/src/utils`、`i18n`、`styles` | 待查 |
+| D25 | `packages/arch-guard-velaros`、`eslint`、`tsconfig` | 待查；验证阻塞先处理：去除分区重复声明扫描、将账户全局声明移出 UI，并减少过细 lint 分组的冷启动；检查文件与规则不缩减，2GB、45 秒及整体预算不变 |
+| D26 | `scripts`，按目录名排序 | 待查 |
+| D27 | 根配置、`resources`、`patches`、CI 与开发钩子 | 待查 |
+| D28 | `tests`、`docs` 的剩余孤立内容及覆盖核对 | 待查；被测模块的测试、文档随各模块同步核对 |
+
+## Platform
+
+依次检查基础包，再检查能力单元和装配。每行内部按所有权登记的层次推进。
+
+| 顺序 | 模块范围 | 状态与结论 |
+| --- | --- | --- |
+| P01 | `packages/core` | 待查 |
+| P02 | `packages/kernel` | 待查 |
+| P03 | `packages/context` | 待查 |
+| P04 | `packages/model` | 待查 |
+| P05 | `packages/script` | 待查 |
+| P06 | `packages/agent` | 待查 |
+| P07 | `packages/velaros/execution`、`sandbox` | 待查 |
+| P08 | `packages/velaros/project` | 待查 |
+| P09 | `packages/velaros/browser`、`web` | 待查；核对 viewport 回执中为旧实现保留的可选字段 |
+| P10 | `packages/velaros/computer`、`images`、`office` | 待查 |
+| P11 | `packages/velaros/memory`、`sessions` | 待查 |
+| P12 | `packages/velaros/skills`、`features`、`packages/skill-jsts` | 待查 |
+| P13 | `packages/velaros/act/bridge`、`system`、`search`、`agents`、`runtime` | 待查 |
+| P14 | `packages/velaros` 剩余入口与装配、`packages/agent-lab` | 待查 |
+| P15 | `scripts`、根配置、测试与文档的剩余内容 | 待查 |
+
+## 当前游标
+
+D02。尚未完成全部仓库排查。
+
+D01 已通过格式、完整源码门（196 秒）、四个顺序类型分区和 262 个回归文件；隔离 Electron/CDP 验证目录未就绪时不读聊天配置，就绪后保留动态供应商与模型，读取一次、无配置回写。检查器验证阻塞单独提交，资源预算与检查范围保持不变。

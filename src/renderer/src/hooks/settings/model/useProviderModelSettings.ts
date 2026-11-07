@@ -11,10 +11,10 @@ import type {
 } from '@velaros-ai/velaros/model/contracts'
 
 import {
-  getDesktopDefaultProviderRuntimeConfig,
   getDesktopModelProviderPreset,
   listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
+  resolveDesktopProviderRuntimeConfig,
 } from '@shared/DesktopModelCatalog'
 import {
   type ProviderValidationState,
@@ -85,16 +85,6 @@ function releaseConfirmedProviderDrafts(
     delete next[provider as ChatProviderId]
   }
   return next
-}
-
-function resolveRuntimeConfig(
-  provider: ChatProviderId,
-  providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-): AgentProviderRuntimeConfig {
-  return (
-    providerRuntimeConfigs.find((item) => item.provider === provider) ??
-    getDesktopDefaultProviderRuntimeConfig(provider, providerRuntimeConfigs)
-  )
 }
 
 function resolveProviderInputValue(
@@ -212,7 +202,7 @@ export function useProviderModelSettings({
   const [selectedProvider, setSelectedProvider] = useState<ChatProviderId>(initialProvider)
   const providerPreset = getDesktopModelProviderPreset(selectedProvider, providerRuntimeConfigs)
   const runtimeConfig = useMemo(
-    () => resolveRuntimeConfig(selectedProvider, providerRuntimeConfigs),
+    () => resolveDesktopProviderRuntimeConfig(selectedProvider, providerRuntimeConfigs),
     [providerRuntimeConfigs, selectedProvider]
   )
   const { getProviderValidationState, hydrateProviderValidationState, runProviderValidation } =
@@ -294,7 +284,10 @@ export function useProviderModelSettings({
   const applyProviderPreset = useCallback(
     (provider: ChatProviderId): ProviderPresetChatConfigPatch => {
       const nextPreset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
-      const nextRuntimeConfig = resolveRuntimeConfig(provider, providerRuntimeConfigs)
+      const nextRuntimeConfig = resolveDesktopProviderRuntimeConfig(
+        provider,
+        providerRuntimeConfigs
+      )
       const nextApiKey = resolveProviderApiKeyInputValue(
         provider,
         apiKeyDrafts,

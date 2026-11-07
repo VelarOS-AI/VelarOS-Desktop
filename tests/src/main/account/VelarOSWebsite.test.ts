@@ -34,6 +34,13 @@ void describe('VelarOS official website routing', () => {
     assert.equal(
       resolveVelarOSWebsiteOrigin({
         market: 'cn',
+        configuredOrigin: 'http://[::1]:4173/path',
+      }),
+      'http://[::1]:4173'
+    )
+    assert.equal(
+      resolveVelarOSWebsiteOrigin({
+        market: 'cn',
         configuredOrigin: 'http://localhost:4173',
       }),
       'http://localhost:4173'

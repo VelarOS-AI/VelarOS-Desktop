@@ -1,6 +1,5 @@
 /** 所有已配置服务共用远端目录；设置、校验及窗口恢复都会驱动已挂载工作区刷新。 */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import type { ChatConfig } from '@velaros/ipc'
 
 import { isBlank } from '@velaros-ai/velaros/core'
 import type {
@@ -34,12 +33,11 @@ const catalogs = createProviderModelCatalogStore({
 })
 
 function buildDesktopProviderCatalogRequests(
-  config: ChatConfig,
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 ): ListProviderModelsRequest[] {
   return listDesktopModelProviderPresets(providerRuntimeConfigs).flatMap((preset) => {
     if (preset.managedByCloud) return []
-    const runtime = resolveDesktopProviderRuntimeConfig(preset.id, config, providerRuntimeConfigs)
+    const runtime = resolveDesktopProviderRuntimeConfig(preset.id, providerRuntimeConfigs)
     const apiKey = (runtime.apiKey || preset.defaultApiKey || '').trim()
     const baseURL = (runtime.baseURL || preset.defaultBaseURL).trim()
     if (!runtime.enabled || (!preset.apiKeyOptional && isBlank(apiKey)) || isBlank(baseURL))
@@ -58,10 +56,8 @@ function buildDesktopProviderCatalogRequests(
 }
 
 export function useChatProviderModelCatalogs({
-  config,
   providerRuntimeConfigs,
 }: {
-  config: ChatConfig
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 }): {
   catalogs: Partial<Record<ChatProviderId, ProviderModelCatalog>>
@@ -80,8 +76,8 @@ export function useChatProviderModelCatalogs({
     getProviderValidationRevision
   )
   const requests = useMemo(
-    () => buildDesktopProviderCatalogRequests(config, providerRuntimeConfigs),
-    [config, providerRuntimeConfigs]
+    () => buildDesktopProviderCatalogRequests(providerRuntimeConfigs),
+    [providerRuntimeConfigs]
   )
   useEffect(() => {
     catalogs.update(owner, requests)

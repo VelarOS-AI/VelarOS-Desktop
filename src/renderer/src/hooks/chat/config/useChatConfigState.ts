@@ -18,12 +18,12 @@ import {
   type UseChatConfigReturn,
 } from './chatConfig.shared'
 import {
-  buildLoadedChatConfig,
   type ChatConfigUpdateOptions,
   type UseChatConfigStateOptions,
 } from './chatConfigState.shared'
 
 export function useChatConfigState({
+  providerRuntimeConfigsReady,
   openRouter,
   providerRuntimeConfigs,
   setOpenRouterConfig,
@@ -106,6 +106,7 @@ export function useChatConfigState({
   ])
 
   const refresh = useMemoizedFn(async (): Promise<void> => {
+    if (!providerRuntimeConfigsReady) return
     const generation = startRefreshGeneration()
 
     try {
@@ -113,8 +114,7 @@ export function useChatConfigState({
       setError(null)
 
       const result = await rendererIpc.settings.getChatConfig()
-      const data = Result.unwrap(result)
-      const loadedConfig = buildLoadedChatConfig(data)
+      const loadedConfig = Result.unwrap(result)
       const normalizedConfig = normalizeChatConfig(
         loadedConfig,
         providerRuntimeConfigsLatest.current
@@ -140,8 +140,8 @@ export function useChatConfigState({
   })
 
   useEffect(() => {
-    void refresh()
-  }, [refresh])
+    if (providerRuntimeConfigsReady) void refresh()
+  }, [providerRuntimeConfigsReady, refresh])
 
   // 主进程绕开 renderer 改了 chat 配置（hook 控制面 `config_op patch --key chat`）后必须重读。
   //
