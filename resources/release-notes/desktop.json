@@ -3,6 +3,28 @@
   "product": "VelarOS Desktop",
   "releases": [
     {
+      "version": "0.3.3",
+      "releasedAt": "2026-11-07",
+      "title": {
+        "zh": "降低会话上下文磁盘占用",
+        "en": "Reduce conversation context disk usage"
+      },
+      "fixed": {
+        "zh": [
+          "上下文原文分块去重并压缩，减少模型请求与执行状态的重复存储，保留完整历史回看。",
+          "已结束的脚本执行自动清理临时能力目录和协议缓冲，保留历史输出日志。",
+          "会话运行数据统一归当前应用数据目录管理，开发版数据也保存在项目数据目录内。",
+          "本次调整使用新的上下文存储格式和目录：保留原有聊天记录，模型运行上下文重新建立，不迁移旧上下文数据库。"
+        ],
+        "en": [
+          "Deduplicate and compress context bodies to reduce repeated model requests and execution snapshots while preserving complete historical recall.",
+          "Clean up temporary capability files and protocol buffers after script execution, preserving historical output logs.",
+          "Keep conversation runtime data inside the selected application data directory, including the project data directory in development.",
+          "This release uses a new context storage format and location. Existing chat records remain available, while model runtime context starts fresh without migrating old context databases."
+        ]
+      }
+    },
+    {
       "version": "0.3.2",
       "releasedAt": "2026-11-06",
       "title": {

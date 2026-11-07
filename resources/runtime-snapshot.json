@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "repository": "VelarOS-AI/VelarOS-Platform",
-  "tag": "v0.6.111",
-  "sourceCommit": "d0dadb56ab56dc5b832831617073ee754dd663f0",
+  "tag": "v0.6.114",
+  "sourceCommit": "f20955405d380697429499294d5c42c7172845ad",
   "packages": [
     {
       "name": "@velaros-ai/velaros",
-      "version": "0.7.0",
-      "fileName": "velaros-ai-velaros-0.7.0.tgz",
-      "sizeBytes": 9504340,
-      "sha256": "b2293ab0b087e2af313968230c312d664be6d0d1f1432e2a97afd039bb5b7163",
-      "integrity": "sha512-hQUCfxmeL1JInBmKAYpleMvd5lgMaSUh2sJrvsETaauREZAiORJDc10aKDERvIw9G1PaAmbQ3olr3ug4A2IuoQ=="
+      "version": "0.8.0",
+      "fileName": "velaros-ai-velaros-0.8.0.tgz",
+      "sizeBytes": 9507991,
+      "sha256": "dcaa349c2e6974bdb2d23e1168080bcdc5b141d953acdb328fade71adf488a5a",
+      "integrity": "sha512-EsdxDG73okn/L2nDxr5ayreRjSKAk0yqnoakwv77vdFU0J5lVVToq8ELWVYvqg3DHG1Xa4tHH1Bxngu53+4ang=="
     },
     {
       "name": "@velaros-ai/ui",

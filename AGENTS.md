@@ -4,7 +4,9 @@
 
 ## 基本约定
 
-- 包管理只用 Bun。Platform（`../VelarOS-Platform`）与 UI（`../VelarOS-UI`）按清单中的固定依赖快照与发布版本消费，联调可使用本机链接；只经包入口导入。需要 Platform 或 UI 加 hook、改接口、修 bug 时先和维护者确认，Desktop 侧先绕开推进。
+- 包管理只用 Bun。Platform（`../VelarOS-Platform`）与 UI（`../VelarOS-UI`）按清单中的固定依赖快照与发布版本消费，联调可使用本机链接；只经包入口导入。
+- 问题属于 Platform、UI 或其他依赖仓库时，必须回所属仓库修复根因并完成对应验证，再由 Desktop 消费修复后的依赖；不要在 Desktop 添加绕过、重复实现、兼容分支或兜底补丁，也不要直接修改 node_modules。跨仓修改和接口变更先与维护者确认；本次会话已明确授权的范围不重复确认。
+- 底层架构与存储格式调整默认直接切换新实现，不保留旧格式读取、旧路径回退或迁移代码；只有用户明确要求兼容时才设计兼容方案。
 - `package.json` 的 `dependencies` 只放主进程运行时从 node_modules 加载的包（安装包只带它的依赖闭包）；只在渲染进程用、或已打进 bundle 的放 `devDependencies`。
 - 测试只放 `tests/`，路径镜像被测代码；单个文件用 `bun test ./tests/src/<path>` 或 `node --test tests/scripts/<path>`，批量只用 `bun run test`。
 - 提交前跑 `bun run format` 与 `bun run check`（`check:format` 会拦未排版的文件），逐项核对暂存集，只暂存本次改动；不要用 `git stash`。

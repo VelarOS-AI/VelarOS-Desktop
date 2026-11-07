@@ -5,11 +5,7 @@ import { logRuntime } from '@velaros-ai/velaros/core/logger'
 
 import { StoragePaths } from '@shared/constants/storage'
 
-import {
-  getBrowserWorkspaceDirectoryName,
-  getSafeStorageSegment,
-  sha256Hex,
-} from '../../utils/storage'
+import { getBrowserWorkspaceDirectoryName, getSafeStorageSegment } from '../../utils/storage'
 
 /** 宿主决定目录来源；读取 app 路径延迟到启动设置完成之后。 */
 interface StoragePathOptions {
@@ -93,10 +89,9 @@ class StoragePathService implements StoragePathServiceApi {
     return this.getBaseDataDir()
   }
 
-  /** ScriptAct 状态独立于业务工作区，开发数据根也只参与命名空间计算。 */
+  /** Platform 状态归当前数据根所有，与开发目录和显式隔离配置一起回收。 */
   public getConversationRuntimeDir(): string {
-    const namespace = sha256Hex(this.getBaseDataDir())
-    return join(this.options.appPath('appData'), 'VelarOS', 'platform', namespace)
+    return join(this.getRootDir(), 'platform')
   }
 
   /** 应用私有凭据主密钥；不使用操作系统钥匙串。 */

@@ -26,7 +26,7 @@ void test('data root precedence and relative paths use the injected working dire
   assert.equal(resolveDataRoot({ ...input, argv: [], env: {} }), join(input.cwd, 'default'))
 })
 
-void test('paths cache their own root and keep Electron and conversation state in host locations', () => {
+void test('paths cache their own root and keep development runtime state inside that root', () => {
   const root = mkdtempSync(join(tmpdir(), 'velaros-storage-paths-test-'))
   try {
     let configured = join(root, 'first')
@@ -39,10 +39,7 @@ void test('paths cache their own root and keep Electron and conversation state i
     configured = join(root, 'second')
     assert.equal(paths.getDataRootDir(), join(root, 'first'))
     assert.equal(paths.getElectronUserDataDir(), join(root, 'first', 'electron'))
-    assert.match(
-      paths.getConversationRuntimeDir().replaceAll('\\', '/'),
-      /appData\/VelarOS\/platform\/[a-f0-9]{64}$/
-    )
+    assert.equal(paths.getConversationRuntimeDir(), join(root, 'first', 'storage', 'platform'))
     const archive = paths.getSessionArchivePath('../session')
     assert.match(archive.replaceAll('\\', '/'), /sessions\/session\/archive$/)
     assert.equal(existsSync(archive), false)
@@ -70,6 +67,7 @@ void test('current Platform browser policy keeps site workspace names stable and
       paths.getBrowserSiteWorkspacePath('http://localhost:3001')
     )
     assert.equal(paths.getElectronUserDataDir(), join(root, 'userData'))
+    assert.equal(paths.getConversationRuntimeDir(), join(root, 'storage', 'platform'))
     assert.equal(paths.getLogsDir(), join(root, 'logs'))
     assert.throws(() => paths.getBrowserSiteWorkspacePath(''), /不能为空/)
   } finally {
