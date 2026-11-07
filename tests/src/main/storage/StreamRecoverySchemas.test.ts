@@ -50,7 +50,6 @@ const StateSamples: Record<StreamStatePayload['kind'], StreamStatePayload> = {
     usableContextWindow: 8192,
   },
   done: { kind: 'done' },
-  verification: { kind: 'verification', completed: true, verified: false, checks: [] },
   error: { kind: 'error', message: '炸了' },
   'input-applied': { inputId: 'input-1', kind: 'input-applied' },
   phase: { kind: 'phase', teamPhase: 'planning' },
@@ -199,46 +198,6 @@ void test('完成状态带上的目标状态逐字段校验', () => {
     StreamStateCheckedPayloadSchema.safeParse({ ...done, goalStatus: 'finished' }).success,
     false
   )
-})
-
-void test('delivery records preserve requirement, artifact and proof identities through recovery validation', () => {
-  const payload: StreamStatePayload = {
-    kind: 'verification',
-    completed: true,
-    verified: true,
-    scope: 'release',
-    checkedAt: '2026-10-07T12:00:00.000Z',
-    checks: [
-      {
-        id: 'example',
-        label: 'Runnable example',
-        status: 'passed',
-        complete: true,
-        requirement: {
-          id: 'example',
-          label: 'Runnable example',
-          artifacts: ['examples/demo.mjs'],
-          sourceRefs: [{ sessionId: 'session', id: 'user-request' }],
-        },
-        artifacts: [
-          { identity: 'examples/demo.mjs', contentHash: 'actual-digest', revision: 'v2' },
-        ],
-        evidenceRefs: [{ sessionId: 'session', id: 'test-output' }],
-        scope: 'example behavior',
-        checkedAt: '2026-10-07T12:00:00.000Z',
-        verifierId: 'example-runner',
-        verifierVersion: '2',
-      },
-    ],
-  }
-  const item = { kind: 'event', sequence: 10, event: { type: 'state', payload } }
-  assert.deepEqual(readRecoveryItem(item), item)
-  const badArtifact = structuredClone(payload)
-  Object.assign(badArtifact.checks[0].artifacts![0], { contentHash: 17 })
-  assert.equal(StreamStateCheckedPayloadSchema.safeParse(badArtifact).success, false)
-  const missingSource = structuredClone(payload)
-  Object.assign(missingSource.checks[0].requirement!, { sourceRefs: [] })
-  assert.equal(StreamStateCheckedPayloadSchema.safeParse(missingSource).success, false)
 })
 
 void test('输入消费回执保留输入身份，并拒绝缺失或错误的身份字段', () => {

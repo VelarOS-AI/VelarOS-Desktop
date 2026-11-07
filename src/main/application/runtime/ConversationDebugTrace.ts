@@ -1,10 +1,10 @@
 import type {
   ChatDebugAgent,
+  ChatDebugCompletion,
   ChatDebugExecution,
   ChatDebugTracePage,
   ChatDebugTurn,
   ChatDebugTurnDetail,
-  ChatDebugVerification,
 } from '@velaros/ipc'
 
 import type { ActTracePage, ActTraceQuery, ActTraceRecord, ActTurnTrace } from '@velaros-ai/velaros'
@@ -141,10 +141,9 @@ function agentsOf(trace: ActTurnTrace): ChatDebugAgent[] {
   }))
 }
 
-function verificationOf(event: JsonObject): ChatDebugVerification {
+function completionOf(event: JsonObject): ChatDebugCompletion {
   return {
     completed: isTrue(event.completed),
-    verified: isTrue(event.verified),
     reason: nullableText(event.reason),
     recovery: nullableText(event.recovery),
   }
@@ -157,7 +156,7 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
   const finish = isPlainObject(decision?.finish) ? decision.finish : null
   const failure = isPlainObject(decision?.error) ? decision.error : null
   const events = turnEvents(trace)
-  // 供应方报告的用量在 usage 事件里（带缓存读写）；老记录只在回复判定里有输入输出
+  // 已接纳请求通过 usage 事件报告用量；拒绝的回复仍可在判定记录中报告输入输出。
   const usage =
     events.findLast((event) => event.type === 'usage') ??
     (isPlainObject(decision?.usage) ? decision.usage : null)
@@ -212,7 +211,7 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
       ? { status: registration.status, failure: toNullable(registration.failure?.message) }
       : null,
     agents: agentsOf(trace),
-    verifications: events.filter((event) => event.type === 'verification').map(verificationOf),
+    completions: events.filter((event) => event.type === 'completion').map(completionOf),
     states: events
       .filter((event) => event.type === 'state' && isString(event.status))
       .map((event) => event.status as string),

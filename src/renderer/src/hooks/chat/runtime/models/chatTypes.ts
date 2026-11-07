@@ -9,7 +9,6 @@ import type {
   ReasoningLevel,
   SerializedMessage,
   StreamContextUsageEstimatePayload,
-  StreamVerificationPayload,
   TeamExecutionPhase,
 } from '@velaros/ipc/protocol'
 
@@ -39,7 +38,6 @@ export type ChatMessageRunMarkerStatus = Exclude<ChatRunStatus, 'idle' | 'runnin
 export type ChatMessageRunMarkerTurnKind = 'turn' | 'totalTurns'
 
 export interface ChatMessageRunMarker {
-  verification?: StreamVerificationPayload
   messageId: string
   status: ChatMessageRunMarkerStatus
   detail: Nullable<string>
@@ -63,7 +61,6 @@ export interface ChatSessionNextStepSuggestionCache {
 }
 
 export interface ChatRuntimeState {
-  verification?: StreamVerificationPayload
   status: ChatRunStatus
   /** 消费回执可能先于发送 IPC 返回；消息入表时按身份合并。 */
   unmatchedAppliedInputIds?: string[]

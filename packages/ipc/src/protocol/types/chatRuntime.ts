@@ -83,49 +83,6 @@ export interface StreamDonePayload {
   goalStatus?: 'active' | 'paused' | 'complete' | 'blocked' | 'cancelled' | 'removed'
 }
 
-export interface StreamVerificationPayload {
-  kind: 'verification'
-  completed: boolean
-  verified: boolean
-  scope?: string
-  checkedAt?: string
-  checks: readonly StreamVerificationCheck[]
-}
-
-/** 持久证据身份与当前产物版本随完成核查进入桌面恢复日志。 */
-interface StreamVerificationReference {
-  readonly sessionId: string
-  readonly id: string
-}
-
-interface StreamVerificationCheck {
-  readonly label: string
-  readonly status: 'passed' | 'failed' | 'unknown'
-  readonly complete?: boolean
-  readonly id?: string
-  readonly scope?: string
-  readonly checkedAt?: string
-  readonly verifierId?: string
-  readonly verifierVersion?: string
-  readonly evidenceRefs?: readonly StreamVerificationReference[]
-  readonly requirement?: {
-    readonly id: string
-    readonly label: string
-    readonly artifacts: readonly string[]
-    readonly sourceRefs: readonly StreamVerificationReference[]
-  }
-  readonly artifact?: {
-    readonly identity: string
-    readonly revision?: string
-    readonly contentHash?: string
-  }
-  readonly artifacts?: ReadonlyArray<{
-    readonly identity: string
-    readonly revision?: string
-    readonly contentHash: string
-  }>
-}
-
 /** 运行中输入已从接收队列进入本轮历史，身份沿用用户消息。 */
 interface StreamInputAppliedPayload {
   kind: 'input-applied'
@@ -169,7 +126,6 @@ export type ChatRuntimeEvent =
   | StreamTurnEndPayload
   | StreamReconnectingPayload
   | StreamDonePayload
-  | StreamVerificationPayload
   | StreamAbortedPayload
   | StreamErrorPayload
   | StreamAwaitingConfirmationPayload
@@ -201,7 +157,6 @@ export const ALL_STREAM_RUNTIME_STATE_KINDS = [
   'turn-end',
   'reconnecting',
   'done',
-  'verification',
   'aborted',
   'error',
   'awaiting-confirmation',

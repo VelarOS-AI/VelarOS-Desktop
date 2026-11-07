@@ -29,7 +29,7 @@ async function exists(path) {
 }
 
 test(
-  'isolated Electron restart preserves task, persisted stream and verified delivery across real process death',
+  'isolated Electron restart preserves task, persisted stream and completed delivery across real process death',
   { skip: process.platform !== 'darwin', timeout: 180000 },
   async (t) => {
     const supplied = process.env.VELAROS_RESTART_EVIDENCE
@@ -171,7 +171,7 @@ test(
               assert.equal(restored.isStreaming, false)
               assert.notEqual(restored.status, 'completed')
               assert.equal(ui.status, 'completed')
-              assert.equal(ui.verified, true)
+              assert.equal(ui.markerStatus, 'completed')
               const effect = join(directory, 'project/effect.txt')
               assert.equal(await readFile(effect, 'utf8'), 'restart-proof')
               if (fault === 'committed') assert.equal((await stat(effect)).ino, before.effectInode)
@@ -181,7 +181,7 @@ test(
                 complete,
                 restoredStatus: restored.status,
                 finalStatus: ui.status,
-                verified: ui.verified,
+                markerStatus: ui.markerStatus,
                 effectPreserved: true,
               })
             }

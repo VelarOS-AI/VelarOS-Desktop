@@ -81,7 +81,7 @@ function turn(sequence: number, overrides: Partial<ChatDebugTurn> = {}): ChatDeb
     executions: [],
     observe: null,
     agents: [],
-    verifications: [],
+    completions: [],
     states: [],
     gaps: [],
     detail: {
@@ -183,14 +183,13 @@ void describe('debug panel turns', () => {
     assert.equal(debugTurnTone(turn(10, { executions: [execution('running')] })), 'running')
     const blocked = {
       completed: false,
-      verified: false,
       reason: 'STALE_OBSERVATION',
       recovery: 'refresh',
     }
-    assert.equal(debugTurnTone(turn(10, { verifications: [blocked] })), 'warning')
+    assert.equal(debugTurnTone(turn(10, { completions: [blocked] })), 'warning')
     assert.equal(debugTurnTone(turn(10, { gaps: ['部分执行证据缺失'] })), 'warning')
-    const passed = { completed: true, verified: false, reason: null, recovery: null }
-    assert.equal(debugTurnTone(turn(10, { verifications: [passed] })), 'success')
+    const passed = { completed: true, reason: null, recovery: null }
+    assert.equal(debugTurnTone(turn(10, { completions: [passed] })), 'success')
   })
 
   void test('totals add up reported usage and model time; turns without usage count as zero', () => {

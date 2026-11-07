@@ -135,7 +135,7 @@ function isProjectCommandResult(value: unknown): value is ProjectCommandResult {
     isBoolean(value.timedOut) &&
     isBoolean(value.truncated) &&
     isBoolean(value.success) &&
-    isRecord(value.verification)
+    isRecord(value.completion)
   )
 }
 

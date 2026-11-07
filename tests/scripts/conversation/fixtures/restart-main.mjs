@@ -160,7 +160,7 @@ try {
   assert.equal(await readFile(join(workspace, 'effect.txt'), 'utf8'), 'restart-proof')
   const ui = await window.webContents.executeJavaScript('window.restartFixture.snapshot()')
   assert.equal(ui.status, 'completed')
-  assert.equal(ui.verified, true)
+  assert.equal(ui.markerStatus, 'completed')
   await runtime.close()
   await shells.dispose()
   await recovery.close()

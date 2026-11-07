@@ -33,7 +33,7 @@ function turn(sequence: number, overrides: Partial<ChatDebugTurn> = {}): ChatDeb
     executions: [],
     observe: null,
     agents: [],
-    verifications: [],
+    completions: [],
     states: [],
     gaps: [],
     detail: {
@@ -89,14 +89,14 @@ void test('replayed requests and late execution receipts do not inflate totals o
   assert.equal(report.metrics.executionSuccessRate, 1)
 })
 
-void test('missing usage, cancelled execution and unverified completion never become successful evidence', () => {
+void test('missing usage and cancelled execution remain unknown after task completion', () => {
   const report = buildDebugEvaluation(
     page([
       turn(1, {
         usage: null,
         done: true,
         executions: [execution('job', 'cancelled')],
-        verifications: [{ completed: true, verified: false, reason: null, recovery: null }],
+        completions: [{ completed: true, reason: null, recovery: null }],
       }),
     ]),
     'run'
@@ -105,7 +105,7 @@ void test('missing usage, cancelled execution and unverified completion never be
   assert.equal(report.coverage.cost, 'unknown')
   assert.equal(report.metrics.usageReported, 0)
   assert.equal(report.metrics.executionSuccessRate, null)
-  assert.equal(report.metrics.verificationPassed, 0)
+  assert.equal(report.metrics.completedRuns, 1)
   assert.equal(report.metrics.cancelledExecutions, 1)
 })
 

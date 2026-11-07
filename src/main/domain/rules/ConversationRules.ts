@@ -212,7 +212,7 @@ const TerminalStatusCopy = {
 } as const satisfies Record<AppLocale, Record<string, string>>
 
 /** 完成检查没通过时的原因码（`reason` 冒号前的部分）对应哪句话。 */
-const VerificationCopyKeys: Readonly<Record<string, keyof (typeof TerminalStatusCopy)['zh-CN']>> = {
+const CompletionCopyKeys: Readonly<Record<string, keyof (typeof TerminalStatusCopy)['zh-CN']>> = {
   GOAL_ACTIVE: 'goal_active',
   GOAL_CHANGED: 'stale',
   CONTEXT_REQUIRED: 'evidence_missing',
@@ -228,10 +228,10 @@ const VerificationCopyKeys: Readonly<Record<string, keyof (typeof TerminalStatus
 export function terminalStatusMessage(
   status: 'failed' | 'context_blocked',
   locale: AppLocale = 'zh-CN',
-  verificationReason?: string
+  completionReason?: string
 ): string {
-  const code = verificationReason?.split(':')[0]?.trim() ?? ''
-  return TerminalStatusCopy[locale][VerificationCopyKeys[code] ?? status]
+  const code = completionReason?.split(':')[0]?.trim() ?? ''
+  return TerminalStatusCopy[locale][CompletionCopyKeys[code] ?? status]
 }
 
 /** 连续几步没有进展、运行暂停等下一条消息时的提示；任务保留，回一句话就换个办法接着做。 */

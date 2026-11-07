@@ -160,9 +160,8 @@ export interface ChatDebugExecution {
 }
 
 /** 一次收尾检查：没通过时 reason 以原因码开头，recovery 是运行接下来怎么办。 */
-export interface ChatDebugVerification {
+export interface ChatDebugCompletion {
   completed: boolean
-  verified: boolean
   reason: Nullable<string>
   recovery: Nullable<string>
 }
@@ -221,7 +220,7 @@ export interface ChatDebugTurn {
   /** 这一回合登记的持续观察：updated、unchanged、cleared、rejected。 */
   observe: Nullable<{ status: string; failure: Nullable<string> }>
   agents: ChatDebugAgent[]
-  verifications: ChatDebugVerification[]
+  completions: ChatDebugCompletion[]
   /** 这一回合运行状态的先后（thinking、executing……）。 */
   states: string[]
   gaps: string[]
@@ -237,7 +236,7 @@ export interface ChatDebugTracePage {
   /** 根会话当前任务的支线：子任务、搜索与整理各自的会话。 */
   branches: Array<{
     sessionId: string
-    kind: 'search' | 'agent' | 'context' | 'verification'
+    kind: 'search' | 'agent' | 'context'
     status: 'active' | 'closed'
   }>
   turns: ChatDebugTurn[]

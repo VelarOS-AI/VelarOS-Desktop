@@ -70,9 +70,8 @@ function turn(index: number, overrides: Partial<ActTurnTrace> = {}): ActTurnTrac
       }),
       record(sequence + 6, 'act:event', { type: 'state', status: 'executing' }),
       record(sequence + 7, 'act:event', {
-        type: 'verification',
+        type: 'completion',
         completed: false,
-        verified: false,
         reason: 'STALE_OBSERVATION',
         recovery: 'refresh',
       }),
@@ -188,8 +187,8 @@ void test('each turn becomes one summary row: usage with cache reads, decision, 
   assert.equal(row!.message, '已查完')
   assert.equal(row!.done, true)
   assert.deepEqual(row!.states, ['thinking', 'executing'])
-  assert.deepEqual(row!.verifications, [
-    { completed: false, verified: false, reason: 'STALE_OBSERVATION', recovery: 'refresh' },
+  assert.deepEqual(row!.completions, [
+    { completed: false, reason: 'STALE_OBSERVATION', recovery: 'refresh' },
   ])
   const [execution] = row!.executions
   assert.equal(execution!.status, 'failed')

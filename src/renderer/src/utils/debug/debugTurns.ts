@@ -88,12 +88,12 @@ export function debugTurnTone(turn: ChatDebugTurn): ChatTraceTone {
   if (isNull(turn.response) || statuses.includes('queued') || statuses.includes('running'))
     return 'running'
   if (
-    turn.verifications.some((verification) => !verification.completed) ||
+    turn.completions.some((completion) => !completion.completed) ||
     statuses.includes('unknown') ||
     !isEmpty(turn.gaps)
   )
     return 'warning'
-  if (turn.verifications.some((verification) => verification.completed)) return 'success'
+  if (turn.completions.some((completion) => completion.completed)) return 'success'
   return 'neutral'
 }
 

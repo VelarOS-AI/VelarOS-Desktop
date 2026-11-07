@@ -189,9 +189,9 @@ export function useChatConversationViewModel({
   const messageRunMarkers = useMemo(
     () =>
       currentSession.messageRunMarkers.map((marker) =>
-        projectConversationMessageRunMarkerForUi(marker, locale)
+        projectConversationMessageRunMarkerForUi(marker)
       ),
-    [currentSession.messageRunMarkers, locale]
+    [currentSession.messageRunMarkers]
   )
 
   const workerThreads = useMemo(

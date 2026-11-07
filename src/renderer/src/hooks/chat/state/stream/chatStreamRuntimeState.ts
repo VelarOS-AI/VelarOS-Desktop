@@ -33,8 +33,6 @@ function reduceStreamStateToSession(
   payload: StreamStatePayload
 ): ChatStreamSessionUpdateResult {
   switch (payload.kind) {
-    case 'verification':
-      return { session: { ...session, runtime: { ...session.runtime, verification: payload } } }
     case 'input-applied': {
       const target = session.messages.find((message) => message.id === payload.inputId)
       // 运行中补充的消息被纳入才标「已纳入」；一轮的首条输入本来就属于这一轮，不加状态。

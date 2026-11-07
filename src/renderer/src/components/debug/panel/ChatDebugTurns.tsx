@@ -47,7 +47,7 @@ function TurnBadges({ turn }: { turn: ChatDebugTurn }): ReactElement {
   const failed = turn.executions.filter(
     (execution) => execution.status === 'failed' || execution.status === 'cancelled'
   ).length
-  const blocked = turn.verifications.filter((verification) => !verification.completed).length
+  const blocked = turn.completions.filter((completion) => !completion.completed).length
   const badges = [
     turn.response === 'rejected' && { label: t('debug.turns.badges.rejected'), tone: 'error' },
     !isEmpty(turn.executions) && {
@@ -60,7 +60,7 @@ function TurnBadges({ turn }: { turn: ChatDebugTurn }): ReactElement {
       tone: 'neutral',
     },
     blocked > 0 && { label: t('debug.turns.badges.blocked', { count: blocked }), tone: 'warning' },
-    turn.verifications.some((verification) => verification.completed) && {
+    turn.completions.some((completion) => completion.completed) && {
       label: t('debug.turns.badges.completed'),
       tone: 'success',
     },

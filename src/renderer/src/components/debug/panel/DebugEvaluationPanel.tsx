@@ -44,7 +44,7 @@ const MetricLabels: Record<keyof DebugEvaluationReport['metrics'], MessageKey> =
   workers: 'debug.eval.workers',
   failedWorkers: 'debug.eval.failedWorkers',
   blockedCompletions: 'debug.eval.blockedCompletions',
-  verificationPassed: 'debug.eval.verificationPassed',
+  completedRuns: 'debug.eval.completedRuns',
   evidenceGaps: 'debug.eval.evidenceGaps',
   repeatedPrograms: 'debug.eval.repeatedPrograms',
 }
@@ -52,7 +52,7 @@ const MetricLabels: Record<keyof DebugEvaluationReport['metrics'], MessageKey> =
 const FindingLabels = {
   response: 'debug.eval.finding_response',
   execution: 'debug.eval.finding_execution',
-  verification: 'debug.eval.finding_verification',
+  completion: 'debug.eval.finding_completion',
   gap: 'debug.eval.finding_gap',
   repeat: 'debug.eval.finding_repeat',
 } satisfies Record<string, MessageKey>

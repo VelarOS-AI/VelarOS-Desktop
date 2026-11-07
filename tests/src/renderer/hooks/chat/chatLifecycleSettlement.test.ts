@@ -26,57 +26,6 @@ import {
   applyStreamStateToSession,
 } from '../../../../../src/renderer/src/hooks/chat/state/stream/chatStreamRuntimeState'
 import { projectProductConversationMessageForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
-import { projectConversationMessageRunMarkerForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
-
-void test('delivery verification stays distinct from completion through stream, disk and localized UI', () => {
-  for (const verified of [false, true]) {
-    let session = running()
-    session = applyStreamStateToSession(session, {
-      kind: 'verification',
-      completed: true,
-      verified,
-      checks: verified ? [{ label: 'API and example', status: 'passed', complete: true }] : [],
-    }).session
-    session = applyStreamStateToSession(session, { kind: 'done' }).session
-    const reopened = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
-    const marker = reopened.messageRunMarkers.at(-1)!
-    assert.equal(marker.verification?.verified, verified)
-    assert.equal(marker.status, 'completed')
-    assert.match(
-      projectConversationMessageRunMarkerForUi(marker, 'en-US').detail!,
-      verified ? /verification passed/ : /verification pending/
-    )
-    assert.match(
-      projectConversationMessageRunMarkerForUi(marker, 'zh-CN').detail!,
-      verified ? /验收通过/ : /尚未独立验收/
-    )
-  }
-})
-
-void test('incomplete delivery lists failed requirements and has a useful fallback when checks are absent', () => {
-  for (const checks of [
-    [],
-    [{ label: 'Runnable example', status: 'unknown' as const, complete: false }],
-  ]) {
-    let session = applyStreamStateToSession(running(), {
-      kind: 'verification',
-      completed: false,
-      verified: false,
-      checks,
-    }).session
-    session = applyStreamStateToSession(session, {
-      kind: 'error',
-      message: 'Completion check failed',
-    }).session
-    const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
-    const detail = projectConversationMessageRunMarkerForUi(
-      restored.messageRunMarkers.at(-1)!,
-      'en-US'
-    ).detail!
-    assert.match(detail, checks.length ? /Runnable example/ : /still pending/)
-    assert.doesNotMatch(detail, /Delivered/)
-  }
-})
 
 function message(id: string, role: 'assistant' | 'user' = 'user'): ChatMessage {
   return { id, role, blocks: [{ type: 'text', text: id }], timestamp: 2 }

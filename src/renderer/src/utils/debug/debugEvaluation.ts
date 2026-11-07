@@ -1,17 +1,17 @@
-// 从真实回合计算可追溯指标；运行完成、独立验收和证据缺失保持分离。
+// 从真实回合计算可追溯指标；任务完成、执行成败和证据缺失按各自事实记录。
 import type { ChatDebugExecution, ChatDebugTracePage, ChatDebugTurn } from '@velaros/ipc'
 
 import { isEmpty, isNotNull, isNull, isString } from '@velaros-ai/velaros/core'
 
 interface DebugEvaluationFinding {
-  kind: 'response' | 'execution' | 'verification' | 'gap' | 'repeat'
+  kind: 'response' | 'execution' | 'completion' | 'gap' | 'repeat'
   sequence: number
   reference: string
   message: string
 }
 
 export interface DebugEvaluationReport {
-  schemaVersion: 1
+  schemaVersion: 2
   sessionId: string
   runId: string
   models: string[]
@@ -36,7 +36,7 @@ export interface DebugEvaluationReport {
     workers: number
     failedWorkers: number
     blockedCompletions: number
-    verificationPassed: number
+    completedRuns: number
     evidenceGaps: number
     repeatedPrograms: number
   }
@@ -104,13 +104,13 @@ export function buildDebugEvaluation(
       }
     }
     for (const agent of turn.agents) workers.set(`${agent.sessionId}:${agent.id}`, agent)
-    for (const verification of turn.verifications)
-      if (!verification.completed)
+    for (const completion of turn.completions)
+      if (!completion.completed)
         findings.push({
-          kind: 'verification',
+          kind: 'completion',
           sequence: turn.sequence,
           reference: turn.turnId,
-          message: verification.reason ?? 'unverified',
+          message: completion.reason ?? 'completion blocked',
         })
     for (const gap of turn.gaps)
       findings.push({ kind: 'gap', sequence: turn.sequence, reference: turn.turnId, message: gap })
@@ -120,9 +120,9 @@ export function buildDebugEvaluation(
   const failed = jobs.filter((job) => job.status === 'failed').length
   const timings = turns.map((turn) => turn.timing.modelMs).filter(isNotNull)
   const usages = turns.map((turn) => turn.usage).filter(isNotNull)
-  const verifications = turns.flatMap((turn) => turn.verifications)
+  const completions = turns.flatMap((turn) => turn.completions)
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     sessionId: page.sessionId,
     runId,
     models: [...new Set(turns.map((turn) => turn.model).filter(isNotNull))],
@@ -150,10 +150,8 @@ export function buildDebugEvaluation(
       executionSuccessRate: succeeded + failed ? succeeded / (succeeded + failed) : null,
       workers: workers.size,
       failedWorkers: [...workers.values()].filter((worker) => worker.status === 'failed').length,
-      blockedCompletions: verifications.filter((verification) => !verification.completed).length,
-      verificationPassed: verifications.filter(
-        (verification) => verification.completed && verification.verified
-      ).length,
+      blockedCompletions: completions.filter((completion) => !completion.completed).length,
+      completedRuns: completions.filter((completion) => completion.completed).length,
       evidenceGaps: turns.reduce((sum, turn) => sum + turn.gaps.length, 0),
       repeatedPrograms,
     },

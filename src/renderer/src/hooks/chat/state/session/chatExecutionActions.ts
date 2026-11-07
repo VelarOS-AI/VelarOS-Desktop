@@ -66,7 +66,6 @@ function applyOptimisticUserMessageToSession(
       status: 'running',
       teamPhase: 'creating-task',
       activeTurn: null,
-      verification: undefined,
       lastError: null,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,

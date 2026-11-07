@@ -158,7 +158,6 @@ export function setLastAssistantMessageRunMarker(
       ? session.runtime.lastRunStartedAt
       : undefined
   const nextMarker = {
-    verification: session.runtime.verification,
     messageId: lastAssistantMessage.id,
     status,
     detail: normalizedDetail,
@@ -187,8 +186,7 @@ export function setLastAssistantMessageRunMarker(
       currentMarker.startedAt === nextMarker.startedAt &&
       currentMarker.durationMs === nextMarker.durationMs &&
       currentMarker.goalMode === nextMarker.goalMode &&
-      currentMarker.goalStatus === nextMarker.goalStatus &&
-      currentMarker.verification === nextMarker.verification
+      currentMarker.goalStatus === nextMarker.goalStatus
     )
       return session
 

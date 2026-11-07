@@ -182,21 +182,20 @@ export function ChatDebugTurnBody({ turn, onOpenBranch }: ChatDebugTurnBodyProps
         </Block>
       )}
 
-      {!isEmpty(turn.verifications) && (
-        <Block title={t('debug.turns.sections.verifications')}>
-          {turn.verifications.map((verification, index) => (
+      {!isEmpty(turn.completions) && (
+        <Block title={t('debug.turns.sections.completions')}>
+          {turn.completions.map((completion, index) => (
             <Paragraph
               key={index}
               spacing="none"
-              className={verification.completed ? styles.turnMeta : styles.failure}
+              className={completion.completed ? styles.turnMeta : styles.failure}
             >
               {[
-                verification.completed
-                  ? t('debug.turns.verificationPassed')
-                  : t('debug.turns.verificationBlocked'),
-                verification.reason,
-                verification.recovery &&
-                  t('debug.turns.recovery', { recovery: verification.recovery }),
+                completion.completed
+                  ? t('debug.turns.completionPassed')
+                  : t('debug.turns.completionBlocked'),
+                completion.reason,
+                completion.recovery && t('debug.turns.recovery', { recovery: completion.recovery }),
               ]
                 .filter((part) => !!part)
                 .join(' · ')}

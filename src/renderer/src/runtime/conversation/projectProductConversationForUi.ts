@@ -1,4 +1,4 @@
-import type { AppLocale, StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
+import type { StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 import type {
   StreamToolResultEffects,
   ToolCallBlock,
@@ -23,7 +23,7 @@ import type {
   UserActionCardActionIcon as ConversationUserActionCardActionIcon,
   UserActionCardIcon as ConversationUserActionCardIcon,
 } from '@velaros-ai/ui/conversation/contracts'
-import { isArray, isBlank, isFalse, isString, toNullable } from '@velaros-ai/velaros/core'
+import { isArray, isBlank, isString, toNullable } from '@velaros-ai/velaros/core'
 import type { ChatProviderId as ModelChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import {
@@ -40,7 +40,6 @@ import type {
   ChatWorkerThread,
 } from '@/hooks/chat/runtime/models/chatTypes'
 import { type ChatUsageRecords, usageLedgerPage } from '@/hooks/chat/state/session/chatUsageLedger'
-import { translateMessage } from '@/i18n/core/i18n.shared'
 
 import { projectScriptExecutionBlockForUi } from './scriptExecutionProjection'
 
@@ -459,35 +458,12 @@ export function restoreConversationMessageForProduct(
 }
 
 export function projectConversationMessageRunMarkerForUi(
-  marker: ChatMessageRunMarker,
-  locale: AppLocale = 'zh-CN'
+  marker: ChatMessageRunMarker
 ): ConversationMessageRunMarker {
-  const verification = marker.verification
-  const gaps =
-    verification?.checks.filter((check) => check.status !== 'passed' || isFalse(check.complete)) ??
-    []
-  const summary = verification
-    ? translateMessage(
-        locale,
-        verification.completed && verification.verified
-          ? verification.scope === 'independent-model-review'
-            ? 'chat.deliveryModelReviewed'
-            : 'chat.deliveryVerified'
-          : verification.completed
-            ? 'chat.deliveryUnverified'
-            : gaps.length
-              ? 'chat.deliveryIncomplete'
-              : 'chat.deliveryPending',
-        {
-          count: verification.checks.length,
-          gaps: gaps.map((check) => check.label).join('、'),
-        }
-      )
-    : null
   return {
     messageId: marker.messageId,
     status: marker.status,
-    detail: [marker.detail, summary].filter((value) => !!value).join('\n') || null,
+    detail: marker.detail,
     turnCount: marker.turnCount,
     turnKind: marker.turnKind,
     startedAt: marker.startedAt,

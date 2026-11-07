@@ -950,7 +950,7 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         : terminalStatusMessage(
             status as 'failed' | 'context_blocked',
             run.locale,
-            run.presentation?.verification?.reason
+            run.presentation?.completion?.reason
           )
       sink.handleExecutionState(
         signal.aborted
@@ -1175,17 +1175,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
       case 'interaction':
         this.interactions.get(run)?.open(event.runId, event.request)
         sink.handleExecutionState(awaitingState(event.runId, event.request))
-        break
-      case 'verification':
-        sink.handleExecutionState({ kind: 'phase', teamPhase: 'verifying' })
-        sink.handleExecutionState({
-          kind: 'verification',
-          completed: event.completed,
-          verified: event.verified,
-          scope: event.report?.scope,
-          checkedAt: event.report?.checkedAt,
-          checks: structuredClone(event.report?.checks ?? []),
-        })
         break
       case 'answer':
         sink.handleExecutionState({

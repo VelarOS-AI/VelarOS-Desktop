@@ -56,7 +56,7 @@ async function boot() {
     snapshot() {
       return { serialized: serializeSessionForDisk(session), status: session.runtime.status,
         isStreaming: session.isStreaming, appliedSequence,
-        verified: session.messageRunMarkers.at(-1)?.verification?.verified }
+        markerStatus: session.messageRunMarkers.at(-1)?.status }
     },
   }
   render()
