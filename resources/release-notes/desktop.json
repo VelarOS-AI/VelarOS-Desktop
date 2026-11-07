@@ -22,6 +22,10 @@
           "Keep conversation runtime data inside the selected application data directory, including the project data directory in development.",
           "This release uses a new context storage format and location. Existing chat records remain available, while model runtime context starts fresh without migrating old context databases."
         ]
+      },
+      "added": {
+        "zh": [],
+        "en": []
       }
     },
     {
