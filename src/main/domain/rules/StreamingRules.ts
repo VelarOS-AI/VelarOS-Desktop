@@ -1,5 +1,4 @@
 import {
-  ALL_STREAM_RUNTIME_STATE_KINDS,
   type ChatStreamEvent,
   type ChatStreamSnapshotItem,
   type StreamStatePayload,
@@ -167,40 +166,11 @@ const ChatStreamEventSchema: z.ZodType<ChatStreamEvent> = z.discriminatedUnion('
 
 export { ChatStreamEventSchema, StreamStateCheckedPayloadSchema, StreamStatePayloadSchema }
 
-/** 这一版还会写进恢复日志的事件类型；键集由协议联合约束，加一支事件时这里跟着加。 */
-const CurrentStreamEventTypes: Record<ChatStreamEvent['type'], true> = {
-  state: true,
-  notice: true,
-  end: true,
-  error: true,
-}
-
-/**
- * 旧版本写下、这一版不再产生的事件：思考、工具、子线程、调试这些事件类型，以及已退役的运行状态。
- * 没有字符串 `type` 的不算，按损坏处理。
- */
-function isRetiredStreamEvent(event: Record<string, unknown>): boolean {
-  if (!isString(event.type)) return false
-  if (!Object.hasOwn(CurrentStreamEventTypes, event.type)) return true
-  return (
-    event.type === 'state' &&
-    isPlainObject(event.payload) &&
-    isString(event.payload.kind) &&
-    !(ALL_STREAM_RUNTIME_STATE_KINDS as readonly string[]).includes(event.payload.kind)
-  )
-}
-
-/**
- * 读回恢复日志里的一项。旧版本的正文增量（`delta`）与这一版不再产生的事件读成 `retired`，
- * 渲染端只确认序号；这一版的事件按闭集校验后原样保留。缺序号、形状不对或当前事件校验不过的
- * 返回 null，由调用方按日志损坏处理。
- */
+/** 只读取当前协议事件；其他格式由调用方按日志损坏处理。 */
 export function readRecoveryItem(raw: unknown): Nullable<ChatStreamSnapshotItem> {
   if (!isPlainObject(raw) || !Number.isSafeInteger(raw.sequence)) return null
   const sequence = raw.sequence as number
-  if (raw.kind === 'retired' || raw.kind === 'delta') return { kind: 'retired', sequence }
   if (raw.kind !== 'event' || !isPlainObject(raw.event)) return null
-  if (isRetiredStreamEvent(raw.event)) return { kind: 'retired', sequence }
   if (!ChatStreamEventSchema.safeParse(raw.event).success) return null
   return { kind: 'event', sequence, event: raw.event as ChatStreamEvent }
 }

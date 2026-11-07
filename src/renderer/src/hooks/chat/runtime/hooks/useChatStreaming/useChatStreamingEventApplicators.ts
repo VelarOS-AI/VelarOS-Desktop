@@ -36,7 +36,7 @@ interface ChatStreamingEventApplicatorsApi {
 
 /**
  * 直播缺口、启动快照与后台积压共用同一套已投影处理：已经写进会话的项跳过，其余按序应用并推进
- * 游标。旧版本留下的条目（`retired`）不投影，只确认序号。
+ * 游标。
  */
 export function replayChatStreamProjectionItem({
   sessionId,
@@ -55,11 +55,10 @@ export function replayChatStreamProjectionItem({
   if (!item) return
   const latest = checkpoint.snapshot()
   const supersededPhase =
-    item.kind === 'event' &&
     item.event.type === 'state' &&
     ['phase', 'turn-start', 'turn-end', 'reconnecting'].includes(item.event.payload.kind) &&
     latest.appliedSequences.some((sequence) => sequence > item.sequence)
-  // 旧版本可能先存下终态、再补回前面的缺口。正文仍补齐，旧阶段不能把已结束的运行改回执行中。
+  // 已持久化终态之后补齐较早缺口时，正文仍补齐，旧阶段不能把已结束的运行改回执行中。
   if (!supersededPhase) apply(sessionId, item)
   checkpoint.complete(item.sequence)
   publish()
@@ -113,7 +112,7 @@ export function useChatStreamingEventApplicators({
           // 用户中止后，后台积压和恢复快照都只补写运行后的展示结果；序号仍照常确认。
           if (
             !shouldDropLateStreamInput(getChatStreamConsumer(id)) ||
-            (item.kind === 'event' && isPostRunStreamEvent(item.event))
+            isPostRunStreamEvent(item.event)
           )
             applicator.replayLogEntry(id, item)
         },

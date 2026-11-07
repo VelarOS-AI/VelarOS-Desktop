@@ -69,7 +69,7 @@ function createProjection(initialSession) {
   const publish = () => {
     session = { ...session, streamRecoveryCheckpoint: checkpoint.snapshot() }
   }
-  // 真实应用器：只有产品消息与终态写进会话；旧版本日志里的条目读成 retired，到不了这里。
+  // 真实应用器只回放通过当前协议校验的事件。
   const pending = { pendingDonePayload: null, pendingStreamEnd: false }
   const applicator = new ChatStreamEventApplicator({
     clearPendingStreamState: () => {},
@@ -226,52 +226,21 @@ check('乱序 ingress 先收到 2 后收到 1 仍投影全部输入', () => {
   )
 })
 
-check(
-  '升级前的日志：正文增量、旧事件与退役状态读成 retired，只确认序号，不投影也不卡住游标',
-  async () => {
-    const id = 'legacy-log'
-    const recovery = createRecovery()
-    await persistOperations(recovery, [recovery.start(id), recovery.recordEvent(id, text('new'))])
-    await recovery.close()
-    const legacy = [
-      { kind: 'delta', sequence: 2, text: 'old text' },
-      {
-        kind: 'event',
-        sequence: 3,
-        event: { type: 'reasoning', payload: { id: 'r', text: 'hm' } },
-      },
-      {
-        kind: 'event',
-        sequence: 4,
-        event: { type: 'tool-call', payload: { toolCallId: 't', toolName: 'read', args: {} } },
-      },
-      {
-        kind: 'event',
-        sequence: 5,
-        event: { type: 'state', payload: { kind: 'retrying-turn', turn: 1, attempt: 1 } },
-      },
-      { kind: 'event', sequence: 6, event: terminal },
-    ]
-    await writeFile(
-      pathOf(id),
-      `${await readFile(pathOf(id), 'utf8')}${legacy.map((item) => `${JSON.stringify(item)}\n`).join('')}`
-    )
-    const fresh = createRecovery()
-    const [snapshot] = await fresh.getSnapshots([{ sessionId: id }])
-    assert.deepEqual(
-      snapshot.items.map((item) => item.kind),
-      ['event', 'retired', 'retired', 'retired', 'retired', 'event']
-    )
-    const projection = createProjection(createSession({ id }))
-    projection.replay(snapshot.items)
-    assert.equal(visibleText(projection.session()), 'new')
-    assert.equal(projection.checkpoint.snapshot().sequence, 6)
-    assert.deepEqual(projection.appliedEvents, ['notice', 'end'])
-    await fresh.acknowledge(id, 6)
-    assert.deepEqual(await createRecovery().getSnapshots([{ sessionId: id }]), [])
-    await fresh.closeSession(id)
-  }
-)
+check('非当前协议的恢复项拒绝读取并保留原日志', async () => {
+  const id = 'unsupported-log'
+  const recovery = createRecovery()
+  await persistOperations(recovery, [recovery.start(id), recovery.recordEvent(id, text('new'))])
+  await recovery.close()
+  const bytes =
+    (await readFile(pathOf(id), 'utf8')) +
+    JSON.stringify({ kind: 'delta', sequence: 2, text: 'obsolete' }) +
+    '\n'
+  await writeFile(pathOf(id), bytes)
+  const fresh = createRecovery()
+  await assert.rejects(fresh.getSnapshots([{ sessionId: id }]), { code: 'STORAGE_READ_FAILED' })
+  await assert.rejects(fresh.close(), AggregateError)
+  assert.equal(await readFile(pathOf(id), 'utf8'), bytes)
+})
 
 check('非法 ack 不毒化 writer；后台 run 确认不能跨过未持久化前轮', async () => {
   const id = 'ack-gap'
@@ -357,13 +326,11 @@ check('损坏的 checkpoint 数组字段不使恢复崩溃', () => {
       version: 1,
       sequence: 0,
       appliedSequences: 'invalid',
-      partialText: [null],
     }),
     {
       version: 1,
       sequence: 0,
       appliedSequences: [],
-      partialText: [],
     }
   )
 })

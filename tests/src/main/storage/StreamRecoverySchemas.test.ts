@@ -249,10 +249,10 @@ void test('输入消费回执保留输入身份，并拒绝缺失或错误的身
   }
 })
 
-void test('读回恢复日志：旧版本的条目只占序号，这一版的事件照闭集校验', () => {
+void test('读回恢复日志只接受当前协议事件', () => {
   const end = { kind: 'event', sequence: 3, event: { type: 'end' } }
   assert.deepEqual(readRecoveryItem(end), end)
-  // 旧版本的正文增量、这一版不再产生的事件类型与运行状态，一律读成 retired。
+  // 非当前协议的条目明确拒绝，不转成可继续回放的占位项。
   for (const raw of [
     { kind: 'delta', sequence: 1, text: 'Hello' },
     { kind: 'retired', sequence: 1 },
@@ -264,7 +264,7 @@ void test('读回恢复日志：旧版本的条目只占序号，这一版的事
       event: { type: 'state', payload: { kind: 'retrying-turn', turn: 1, attempt: 1 } },
     },
   ])
-    assert.deepEqual(readRecoveryItem(raw), { kind: 'retired', sequence: 1 }, JSON.stringify(raw))
+    assert.equal(readRecoveryItem(raw), null, JSON.stringify(raw))
   // 这一版认得的事件校验不过、缺序号或形状不对，都是损坏。
   for (const raw of [
     {

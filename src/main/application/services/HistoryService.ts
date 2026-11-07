@@ -124,7 +124,7 @@ export class HistoryService implements HistoryServiceApi {
           (snapshot) => () =>
             this.operations.track(
               snapshot.sessionId,
-              this.options.payloads.saveSessionPayloads(snapshot, { preserveRuntimePayloads: true })
+              this.options.payloads.saveSessionPayloads(snapshot)
             )
         ),
         'History operations failed'
@@ -139,7 +139,7 @@ export class HistoryService implements HistoryServiceApi {
     for (const snapshot of structuredClone(sessions)) {
       try {
         this.operations.assertOpen(snapshot.sessionId)
-        this.options.payloads.saveSessionPayloadsSync(snapshot, { preserveRuntimePayloads: true })
+        this.options.payloads.saveSessionPayloadsSync(snapshot)
         // @arch-guard:suspend code-style/require-error-logging 理由：单项失败不中断其余会话，全部写完后以 AggregateError 抛出。
       } catch (error) {
         failures.push(error)

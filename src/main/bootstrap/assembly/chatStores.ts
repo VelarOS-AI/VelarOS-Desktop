@@ -4,7 +4,6 @@ import { SessionSearchService } from '../../application/services/SessionSearchSe
 import { ChatFolderRegistryStore } from '../../application/state/ChatFolderRegistryStore'
 import { ChatPayloadStore } from '../../application/state/ChatPayloadStore'
 import { ChatStateStore } from '../../application/state/ChatStateStore'
-import { mergeContentAddressedToolResults } from '../../domain/rules/HistoryPayloads'
 
 import { storagePathService } from './SharedResources'
 
@@ -28,9 +27,6 @@ export function assembleChatStores() {
   )
   const chatPayloadStore = new ChatPayloadStore({
     resolveArchivePath: (sessionId) => storagePathService.getSessionArchivePath(sessionId),
-    // 新运行时不再产生旧式工具结果；旧会话的结果在当初保存时已经压缩过，按原样读写
-    compactToolResult: (value) => value,
-    preserveRuntimePayloads: mergeContentAddressedToolResults,
   })
   const sessionSearchService = new SessionSearchService({
     state: chatStateStore,

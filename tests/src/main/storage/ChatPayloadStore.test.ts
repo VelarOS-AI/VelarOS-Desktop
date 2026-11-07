@@ -8,22 +8,13 @@ import { test } from 'node:test'
 
 import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 
-import {
-  ChatPayloadStore,
-  type ChatPayloadStoreOptions,
-} from '@main/application/state/ChatPayloadStore'
+import { ChatPayloadStore } from '@main/application/state/ChatPayloadStore'
 
-async function fixture(overrides: Partial<ChatPayloadStoreOptions> = {}) {
+async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-product-payloads-'))
   const archive = (id: string) => join(root, id, 'archive')
   const store = new ChatPayloadStore({
     resolveArchivePath: archive,
-    compactToolResult: (value) => value,
-    preserveRuntimePayloads: (existing, next) => ({
-      ...next,
-      toolResults: { ...existing.toolResults, ...next.toolResults },
-    }),
-    ...overrides,
   })
   return { root, archive, store, dispose: () => rm(root, { recursive: true, force: true }) }
 }
@@ -57,6 +48,21 @@ function toolPath(archive: string, key: string) {
   return join(archive, 'payloads/tools', `${createHash('sha256').update(key).digest('hex')}.json`)
 }
 
+void test('malformed payload bytes and unsupported formats fail loading without dropping entries', async () => {
+  const f = await fixture()
+  try {
+    const path = toolPath(f.archive('session'), 'tool')
+    for (const bytes of ['', '{broken', JSON.stringify({ version: 0, key: 'tool', payload: {} })]) {
+      await f.store.saveSessionPayloads(snapshot())
+      await writeFile(path, bytes)
+      await assert.rejects(f.store.loadSessionPayloads('session'), { code: 'STORAGE_READ_FAILED' })
+      assert.equal(await readFile(path, 'utf8'), bytes)
+    }
+  } finally {
+    await f.dispose()
+  }
+})
+
 void test('all payload partitions round trip and accepted inputs are isolated from caller mutation', async () => {
   const f = await fixture()
   try {
@@ -69,13 +75,11 @@ void test('all payload partitions round trip and accepted inputs are isolated fr
     assert.deepEqual(await f.store.loadSessionPayloads('session'), expected)
     const restored = new ChatPayloadStore({
       resolveArchivePath: f.archive,
-      compactToolResult: (value) => ({ restored: value }),
-      preserveRuntimePayloads: (_existing, next) => next,
     })
     assert.deepEqual(
       (await restored.loadSessionPayloads('session')).toolResults.tool?.displayResult,
       {
-        restored: { text: 'preview' },
+        text: 'preview',
       }
     )
   } finally {
@@ -83,24 +87,22 @@ void test('all payload partitions round trip and accepted inputs are isolated fr
   }
 })
 
-void test('preservation options are captured on admission and explicit empty snapshots clear every partition', async () => {
+void test('complete snapshots replace previous blobs and empty snapshots clear every partition', async () => {
   const f = await fixture()
   try {
     await f.store.saveSessionPayloads(snapshot())
     const next = snapshot()
     next.toolResults = { other: { serializedResult: 'other', displayResult: null } }
-    const options = { preserveRuntimePayloads: true }
-    const writing = f.store.saveSessionPayloads(next, options)
-    options.preserveRuntimePayloads = false
-    await writing
-    assert.deepEqual(
-      Object.keys((await f.store.loadSessionPayloads('session')).toolResults).sort(),
-      ['other', 'tool']
-    )
-    await f.store.saveSessionPayloads(
-      { sessionId: 'session', userMessages: {}, assistantMessages: {}, toolResults: {} },
-      { preserveRuntimePayloads: true }
-    )
+    await f.store.saveSessionPayloads(next)
+    assert.deepEqual(Object.keys((await f.store.loadSessionPayloads('session')).toolResults), [
+      'other',
+    ])
+    await f.store.saveSessionPayloads({
+      sessionId: 'session',
+      userMessages: {},
+      assistantMessages: {},
+      toolResults: {},
+    })
     assert.equal(existsSync(f.archive('session')), false)
   } finally {
     await f.dispose()
@@ -118,27 +120,6 @@ void test('read and both save paths report inaccessible blobs without replacing 
     await assert.rejects(f.store.saveSessionPayloads(snapshot()), storageError)
     assert.throws(() => f.store.saveSessionPayloadsSync(snapshot()), storageError)
     assert.equal(await readFile(join(path, 'original'), 'utf8'), 'keep')
-  } finally {
-    await f.dispose()
-  }
-})
-
-void test('an unreadable partition cannot masquerade as an empty snapshot during a merge', async () => {
-  const f = await fixture()
-  try {
-    const path = join(f.archive('session'), 'payloads/tools')
-    await mkdir(join(f.archive('session'), 'payloads'), { recursive: true })
-    await writeFile(path, 'original partition failure')
-    await assert.rejects(f.store.loadSessionPayloads('session'), { code: 'STORAGE_READ_FAILED' })
-    await assert.rejects(
-      f.store.saveSessionPayloads(snapshot(), { preserveRuntimePayloads: true }),
-      { code: 'STORAGE_READ_FAILED' }
-    )
-    assert.throws(
-      () => f.store.saveSessionPayloadsSync(snapshot(), { preserveRuntimePayloads: true }),
-      { code: 'STORAGE_READ_FAILED' }
-    )
-    assert.equal(await readFile(path, 'utf8'), 'original partition failure')
   } finally {
     await f.dispose()
   }

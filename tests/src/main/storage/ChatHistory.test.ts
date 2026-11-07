@@ -387,8 +387,6 @@ void test('history service commits real snapshots before acknowledging and delet
   const f = await fixture()
   const payloads = new ChatPayloadStore({
     resolveArchivePath: f.pathOf,
-    compactToolResult: (value) => value,
-    preserveRuntimePayloads: (_existing, next) => next,
   })
   const input = snapshot(180)
   input.session.streamRecoveryCheckpoint = { version: 1, sequence: 12 }

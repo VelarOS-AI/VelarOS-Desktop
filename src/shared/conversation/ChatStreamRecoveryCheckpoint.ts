@@ -5,7 +5,6 @@ export interface ChatStreamRecoveryCheckpoint {
   version: 1
   sequence: number
   appliedSequences: number[]
-  partialText: Array<{ sequence: number; offset: number }>
 }
 
 export function readChatStreamRecoveryCheckpoint(value: unknown): ChatStreamRecoveryCheckpoint {
@@ -13,7 +12,6 @@ export function readChatStreamRecoveryCheckpoint(value: unknown): ChatStreamReco
     version: 1,
     sequence: 0,
     appliedSequences: [],
-    partialText: [],
   }
   if (!value || !isObject(value)) return empty
   const record = value as Partial<ChatStreamRecoveryCheckpoint>
@@ -24,15 +22,6 @@ export function readChatStreamRecoveryCheckpoint(value: unknown): ChatStreamReco
     sequence: record.sequence!,
     appliedSequences: (isArray(record.appliedSequences) ? record.appliedSequences : []).filter(
       (sequence) => Number.isSafeInteger(sequence) && sequence > record.sequence!
-    ),
-    partialText: (isArray(record.partialText) ? record.partialText : []).filter(
-      (entry) =>
-        entry &&
-        isObject(entry) &&
-        Number.isSafeInteger(entry.sequence) &&
-        entry.sequence > record.sequence! &&
-        Number.isSafeInteger(entry.offset) &&
-        entry.offset >= 0
     ),
   }
 }

@@ -40,7 +40,5 @@ export function shouldRecoverStreamSnapshot(
 ): boolean {
   if (!snapshot.isStreaming || wasUserAborted) return false
 
-  return !snapshot.items.some(
-    (item) => item.kind === 'event' && chatStreamProtocol.isTerminalEvent(item.event)
-  )
+  return !snapshot.items.some((item) => chatStreamProtocol.isTerminalEvent(item.event))
 }

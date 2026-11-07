@@ -235,7 +235,6 @@ void test('recovering an older gap restores content without rewinding an already
     version: 1,
     sequence: 0,
     appliedSequences: [3],
-    partialText: [],
   })
   const applied: ChatStreamEvent[] = []
   const events: ChatStreamEvent[] = [

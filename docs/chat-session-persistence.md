@@ -42,9 +42,9 @@ storage/chat/
 
 输入草稿与排队项保存 `features: [{id, generation, grants}]`，版本和授权属于提交时快照。恢复旧 `skills: [{name, generation, grants}]` 时只迁移字段名称，后续保存删除旧字段；新格式的显式空选择优先于旧字段。目录刷新或升级不会替换已有队列的代次。
 
-- `ChatPayloadStore` 独占 `archive/payloads/`，文件名是 `sha256(键).json`：`messages/user/` 与 `messages/assistant/` 存消息的 `serialized`（键 messageId），`tools/` 存工具结果（键 toolCallId 或 `ctx-payload:` 内容寻址引用）。旧版本写下的 `artifacts/widgets/`（旧 `ui:show_widget` 的制品版本）不再读写，整包载荷清空时随 `payloads/` 一起删掉。
+- `ChatPayloadStore` 独占 `archive/payloads/`，文件名是 `sha256(键).json`：`messages/user/` 与 `messages/assistant/` 存消息的 `serialized`（键 messageId），`tools/` 存工具结果。损坏 JSON、错误格式和不可读文件沿存储错误上报，不当作空载荷跳过。
 - 卸载哪些字段由 renderer 的 `chatSessionWorkspacePayloads.ts` 决定：assistant 消息的 `serialized` 一律卸载；user 消息有附件、有图片、或 `serialized` 与明文不同时才卸载。消息上以 `serializedStoredExternally` / `resultStoredExternally` 标记。
-- 保存以本次快照的键集为准回收不再引用的 blob，全空就删掉整个 `payloads/`。所以：renderer 只为载荷已水合的会话写载荷（`buildPersistableSessionWorkspacePayloads` 跳过 `sessionNeedsWorkspacePayloadHydration` 的会话）；`HistoryService.savePayloads` 带 `preserveRuntimePayloads`，把盘上仍被引用的内容寻址工具结果合并回来（`mergeContentAddressedToolResults`）；现在没有读改写载荷的路径（主进程自己不往里写工具结果）；以后要加，必须在同一个串行槽位里读最新盘面再写——在队列外读快照再写回，会把并发落盘的 blob 当孤儿删掉。
+- 保存直接以本次完整快照的键集回收不再引用的 blob，全空就删掉整个 `payloads/`。renderer 只为载荷已水合的会话写载荷（`buildPersistableSessionWorkspacePayloads` 跳过 `sessionNeedsWorkspacePayloadHydration` 的会话）。主进程不再读取旧快照、扫描嵌套引用或合并旧执行栈内部载荷；同步换代与异步准备仍共享会话写入队列。
 
 ## 写路径
 

@@ -535,14 +535,12 @@ export interface ChatHookBridgePingEvent {
   nonce: string
 }
 
-/**
- * 恢复日志里的一项。`retired` 是旧版本留下的：整段下发正文之前的正文增量，以及这一版不再产生的
- * 事件（思考、工具、子线程、调试、已退役的运行状态）。只有升级前中断的运行留下的日志里还有，
- * 主进程读日志时读成这一支，渲染端只确认序号不投影。
- */
-export type ChatStreamSnapshotItem =
-  | { kind: 'retired'; sequence: number }
-  | { kind: 'event'; sequence: number; event: ChatStreamEvent }
+/** 已持久化的当前协议事件及其顺序身份。 */
+export interface ChatStreamSnapshotItem {
+  kind: 'event'
+  sequence: number
+  event: ChatStreamEvent
+}
 
 export interface ChatStreamSnapshot {
   sourceSessionId: string

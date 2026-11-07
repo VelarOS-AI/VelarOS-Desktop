@@ -278,7 +278,7 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
             const item: ChatStreamSnapshotItem = { ...operation, sequence: ++next.latestSequence }
             next.items.push(item)
             records.push(item)
-            if (item.kind === 'event' && isTerminalStreamEvent(item.event)) next.isStreaming = false
+            if (isTerminalStreamEvent(item.event)) next.isStreaming = false
           }
           return next.latestSequence
         })
@@ -337,7 +337,6 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
       !isArray(header.items)
     )
       throw recoveryError('聊天流恢复日志头损坏', 'STORAGE_READ_FAILED')
-    // 旧版本写下的正文增量与这一版不再产生的事件读成 retired，只占序号。
     const state: RecoveryState = { ...header, items: [] }
     for (const entry of header.items) {
       const item = readRecoveryItem(entry)
@@ -362,7 +361,7 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
         throw recoveryError('聊天流恢复日志事件损坏或序号不连续', 'STORAGE_READ_FAILED')
       state.items.push(item)
       state.latestSequence = item.sequence
-      if (item.kind === 'event' && isTerminalStreamEvent(item.event)) state.isStreaming = false
+      if (isTerminalStreamEvent(item.event)) state.isStreaming = false
     }
     const interrupted = state.isStreaming
     if (interrupted) {

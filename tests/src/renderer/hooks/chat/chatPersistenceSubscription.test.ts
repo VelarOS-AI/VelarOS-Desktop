@@ -86,7 +86,7 @@ test('subscription skips unrelated updates but retains hydration, folders, struc
     const running = { ...session, isStreaming: true }
     chatStore.setState({ chat: { ...chatStore.getState().chat, sessions: [running] } })
     writes.length = 0
-    const checkpoint = { version: 1 as const, sequence: 1, appliedSequences: [], partialText: [] }
+    const checkpoint = { version: 1 as const, sequence: 1, appliedSequences: [] }
     chatStore.setState({
       chat: {
         ...chatStore.getState().chat,

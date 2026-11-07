@@ -217,7 +217,7 @@ void test('one failed journal cannot prevent another lane from draining before c
   }
 })
 
-void test('entries written before the upgrade load as retired items that only hold their sequence', async () => {
+void test('unknown persisted events reject recovery without rewriting the log', async () => {
   const f = await fixture()
   try {
     const writes = Promise.all([
@@ -227,80 +227,52 @@ void test('entries written before the upgrade load as retired items that only ho
     await f.store.close()
     await writes
     const path = f.pathOf('session')
-    const legacy = [
-      { kind: 'delta', sequence: 2, text: 'old' },
-      {
-        kind: 'event',
-        sequence: 3,
-        event: { type: 'tool-call', payload: { toolCallId: 't', toolName: 'read', args: {} } },
-      },
-      {
-        kind: 'event',
-        sequence: 4,
-        event: { type: 'state', payload: { kind: 'retrying-turn', turn: 1, attempt: 1 } },
-      },
-      { kind: 'event', sequence: 5, event: { type: 'end' } },
-    ]
-    await writeFile(
-      path,
-      `${await readFile(path, 'utf8')}${legacy.map((item) => `${JSON.stringify(item)}\n`).join('')}`
-    )
+    const bytes = `${
+      (await readFile(path, 'utf8')) +
+      JSON.stringify({ kind: 'delta', sequence: 2, text: 'obsolete' })
+    }\n`
+    await writeFile(path, bytes)
     const fresh = new StreamRecoveryStore(f.options)
     try {
-      const [snapshot] = await fresh.getSnapshots()
-      assert.equal(snapshot.isStreaming, false)
-      assert.deepEqual(snapshot.items, [
-        { kind: 'event', sequence: 1, event: text('first') },
-        { kind: 'retired', sequence: 2 },
-        { kind: 'retired', sequence: 3 },
-        { kind: 'retired', sequence: 4 },
-        { kind: 'event', sequence: 5, event: { type: 'end' } },
-      ])
+      await assert.rejects(fresh.getSnapshots(), { code: 'STORAGE_READ_FAILED' })
     } finally {
-      await fresh.close()
+      await assert.rejects(fresh.close(), AggregateError)
     }
-    assert.deepEqual(f.errors, [])
+    assert.equal(await readFile(path, 'utf8'), bytes)
   } finally {
     await f.dispose()
   }
 })
 
-void test('old entries inside the header load as retired, a malformed current event is still corruption', async () => {
+void test('non-current or malformed events in a recovery header are rejected', async () => {
   const f = await fixture()
-  const writeHeader = async (sessionId: string, items: unknown[]) => {
-    const path = f.pathOf(sessionId)
-    await mkdir(dirname(path), { recursive: true })
-    const header = {
-      version: 1,
-      sourceSessionId: sessionId,
-      latestSequence: items.length,
-      acknowledgedSequence: 0,
-      isStreaming: false,
-      items,
-    }
-    await writeFile(path, `${JSON.stringify(header)}\n`)
-  }
   try {
-    await writeHeader('session', [
-      { kind: 'delta', sequence: 1, text: 'old' },
-      { kind: 'event', sequence: 2, event: { type: 'end' } },
-    ])
-    const [snapshot] = await f.store.getSnapshots([{ sessionId: 'session' }])
-    assert.deepEqual(snapshot.items, [
+    for (const [index, item] of [
       { kind: 'retired', sequence: 1 },
-      { kind: 'event', sequence: 2, event: { type: 'end' } },
-    ])
-
-    await writeHeader('other', [
+      { kind: 'delta', sequence: 1, text: 'obsolete' },
       {
         kind: 'event',
         sequence: 1,
         event: { type: 'state', payload: { kind: 'done', message: 42 } },
       },
-    ])
-    await assert.rejects(f.store.getSnapshots([{ sessionId: 'other' }]), {
-      code: 'STORAGE_READ_FAILED',
-    })
+    ].entries()) {
+      const id = `invalid-${index}`
+      const path = f.pathOf(id)
+      await mkdir(dirname(path), { recursive: true })
+      const bytes = `${JSON.stringify({
+        version: 1,
+        sourceSessionId: id,
+        latestSequence: 1,
+        acknowledgedSequence: 0,
+        isStreaming: false,
+        items: [item],
+      })}\n`
+      await writeFile(path, bytes)
+      await assert.rejects(f.store.getSnapshots([{ sessionId: id }]), {
+        code: 'STORAGE_READ_FAILED',
+      })
+      assert.equal(await readFile(path, 'utf8'), bytes)
+    }
   } finally {
     await f.dispose()
   }

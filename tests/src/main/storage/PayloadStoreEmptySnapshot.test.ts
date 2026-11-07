@@ -1,16 +1,5 @@
-/**
- * 会话 payload 的「显式清空」路径（v3 · R4）。
- *
- * `preserveRuntimePayloads` 是给 renderer **增量保存**用的：renderer 只带可见
- * transcript 引用的键，内核折叠信封指向的原文 blob（`ctx-payload:` / `ctx-user-payload:`）不在
- * 其中，不 merge 就会被 GC，`context:recall` 当场变死链（审计 U32）。
- *
- * 但"保留"只对增量保存成立：用户清空会话时 renderer 送上来一份空快照，无条件把 user blob 塞回去
- * 会让 merge 结果恒非空 → `isEmptySnapshot → rm(root)` 分支再也走不到 → payload 根目录不再被
- * 清理、用户长文 blob 随会话永久驻留磁盘。本电池把这两条路径的分界钉死。
- */
+// 用真实存储验证快照准备、提交与同步换代的原子边界。
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,10 +11,8 @@ import type { ChatSessionPayloadSnapshot } from '@velaros/ipc/protocol'
 
 import { assembleChatStores } from '../../../../src/main/bootstrap/assembly/chatStores'
 import { storagePathService } from '../../../../src/main/bootstrap/assembly/SharedResources'
-import { PayloadRootDirectoryName } from '../../../../src/main/domain/rules/HistoryPayloads'
 
 const SessionId = 'session-payload-empty'
-const UserBlobKey = `ctx-user-payload:${SessionId}:hash-1`
 
 function useTemporaryDataRoot(dataRoot: string): () => void {
   const previous = Reflect.get(storagePathService, 'resolvedDataRootDir')
@@ -36,67 +23,6 @@ function useTemporaryDataRoot(dataRoot: string): () => void {
 function emptySnapshot(): ChatSessionPayloadSnapshot {
   return { sessionId: SessionId, userMessages: {}, assistantMessages: {}, toolResults: {} }
 }
-
-void test('增量保存保留超大 user 正文 blob，显式清空则连它一起清掉（R4）', async () => {
-  // 每条回归隔离进程级路径缓存，清理的根必须就是实际写入的根。
-  const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-payload-store-'))
-  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
-  const store = assembleChatStores().chatPayloadStore
-
-  try {
-    await store.saveSessionPayloads({
-      ...emptySnapshot(),
-      userMessages: {
-        [UserBlobKey]: {
-          messageId: UserBlobKey,
-          role: 'user',
-          timestamp: 1,
-          textBlocks: ['x'.repeat(60_000)],
-          toolCalls: [],
-        },
-      },
-    })
-    const payloadRoot = join(
-      storagePathService.getSessionArchivePath(SessionId),
-      PayloadRootDirectoryName
-    )
-    assert.ok(existsSync(payloadRoot))
-
-    // ① 增量保存：renderer 送上来的快照不带这个键（它结构上永远送不上来），必须保留。
-    await store.saveSessionPayloads(
-      {
-        ...emptySnapshot(),
-        assistantMessages: {
-          'msg-1': {
-            messageId: 'msg-1',
-            role: 'assistant',
-            timestamp: 2,
-            textBlocks: ['好的'],
-            toolCalls: [],
-          },
-        },
-      },
-      { preserveRuntimePayloads: true }
-    )
-    const afterIncremental = await store.loadSessionPayloads(SessionId)
-    assert.ok(
-      Object.keys(afterIncremental.userMessages).includes(UserBlobKey),
-      '增量保存丢掉 user blob 会让召回指引变死链（U32）'
-    )
-
-    // ② 显式清空：空快照就该清空，包括 user blob——否则 rm(root) 分支永远走不到。
-    await store.saveSessionPayloads(emptySnapshot(), {
-      preserveRuntimePayloads: true,
-    })
-    const afterClear = await store.loadSessionPayloads(SessionId)
-    assert.deepEqual(Object.keys(afterClear.userMessages), [])
-    assert.deepEqual(Object.keys(afterClear.toolResults), [])
-    assert.equal(existsSync(payloadRoot), false, 'payload 根目录必须随空快照被删掉')
-  } finally {
-    restoreDataRoot()
-    await rm(dataRoot, { recursive: true, force: true })
-  }
-})
 
 void test('较早会话的chunk和manifest暂存不会覆盖同步新转录，回执准确报告未提交', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-transcript-save-'))
@@ -197,141 +123,6 @@ void test('并行blob准备失败会等其余准备结束后清理，不发布�
       assistantMessages: { good: message },
     })
     assert.deepEqual((await store.loadSessionPayloads(SessionId)).assistantMessages.good, message)
-  } finally {
-    restoreDataRoot()
-    await rm(dataRoot, { recursive: true, force: true })
-  }
-})
-
-void test('original tool input survives incremental save and reload while its call remains', async () => {
-  const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-input-recall-'))
-  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
-  const key = `ctx-payload:${SessionId}:inputhash`
-  const serializedResult = JSON.stringify({ newText: '中文🙂\r\n'.repeat(4000) })
-  try {
-    const store = assembleChatStores().chatPayloadStore
-    await store.saveSessionPayloads({
-      ...emptySnapshot(),
-      toolResults: {
-        [key]: {
-          serializedResult,
-          displayResult: null,
-          toolCallId: 'input:edit-1',
-          payloadRef: key,
-        },
-      },
-    })
-    const visible: ChatSessionPayloadSnapshot = {
-      ...emptySnapshot(),
-      assistantMessages: {
-        message: {
-          role: 'assistant',
-          textBlocks: [],
-          toolCalls: [
-            {
-              toolCallId: 'edit-1',
-              toolName: 'project:edit',
-              args: { __historyInputRef: 'input:edit-1' },
-            },
-          ],
-        },
-      },
-    }
-    await store.saveSessionPayloads(visible, { preserveRuntimePayloads: true })
-    const reloaded = assembleChatStores().chatPayloadStore
-    assert.equal(
-      (await reloaded.loadSessionPayloads(SessionId)).toolResults[key]?.serializedResult,
-      serializedResult
-    )
-    reloaded.saveSessionPayloadsSync(visible, { preserveRuntimePayloads: true })
-    assert.equal(
-      (await reloaded.loadSessionPayloads(SessionId)).toolResults[key]?.serializedResult,
-      serializedResult
-    )
-    await reloaded.saveSessionPayloads(
-      {
-        ...emptySnapshot(),
-        assistantMessages: {
-          message: { role: 'assistant', textBlocks: ['another turn'], toolCalls: [] },
-        },
-      },
-      { preserveRuntimePayloads: true }
-    )
-    assert.equal((await reloaded.loadSessionPayloads(SessionId)).toolResults[key], undefined)
-  } finally {
-    restoreDataRoot()
-    await rm(dataRoot, { recursive: true, force: true })
-  }
-})
-
-void test('file version archives survive renderer updates and restart, then disappear on explicit clear', async () => {
-  const dataRoot = await mkdtemp(join(tmpdir(), 'velaros-file-snapshot-'))
-  const restoreDataRoot = useTemporaryDataRoot(dataRoot)
-  const toolNames = [
-    '__file_snapshot__',
-    '__file_rename__',
-    '__file_observation__',
-    '__tool_attempt_input__',
-    '__tool_attempt_outcome__',
-    '__tool_attempt_claim__',
-    '__project_edit_target__',
-    '__project_file_reference__',
-    '__project_change__',
-    '__project_list-page__',
-  ]
-  const archived = toolNames.map((toolName, index) => ({
-    key: `ctx-payload:${SessionId}:filehash${index}`,
-    toolName,
-    serializedResult: JSON.stringify({
-      kind: toolName,
-      path: 'src/a.ts',
-      revision: 'A',
-      content: 'old source',
-    }),
-  }))
-  try {
-    const store = assembleChatStores().chatPayloadStore
-    await store.saveSessionPayloads({
-      ...emptySnapshot(),
-      toolResults: Object.fromEntries(
-        archived.map(({ key, toolName, serializedResult }) => [
-          key,
-          {
-            serializedResult,
-            displayResult: null,
-            toolName,
-            toolCallId: `file-snapshot:${key}`,
-            payloadRef: key,
-          },
-        ])
-      ),
-    })
-    const visible: ChatSessionPayloadSnapshot = {
-      ...emptySnapshot(),
-      assistantMessages: {
-        message: { role: 'assistant', textBlocks: ['Continuing the task'], toolCalls: [] },
-      },
-    }
-    await store.saveSessionPayloads(visible, { preserveRuntimePayloads: true })
-    const reloaded = assembleChatStores().chatPayloadStore
-    for (const { key, serializedResult } of archived) {
-      assert.equal(
-        (await reloaded.loadSessionPayloads(SessionId)).toolResults[key]?.serializedResult,
-        serializedResult
-      )
-    }
-    reloaded.saveSessionPayloadsSync(visible, { preserveRuntimePayloads: true })
-    for (const { key, serializedResult } of archived) {
-      assert.equal(
-        (await reloaded.loadSessionPayloads(SessionId)).toolResults[key]?.serializedResult,
-        serializedResult
-      )
-    }
-    await reloaded.saveSessionPayloads(emptySnapshot(), {
-      preserveRuntimePayloads: true,
-    })
-    for (const { key } of archived)
-      assert.equal((await reloaded.loadSessionPayloads(SessionId)).toolResults[key], undefined)
   } finally {
     restoreDataRoot()
     await rm(dataRoot, { recursive: true, force: true })

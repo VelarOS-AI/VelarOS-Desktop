@@ -8,7 +8,8 @@ import type {
   SerializedMessage,
 } from '@velaros/ipc/protocol'
 
-import { Log } from '@velaros-ai/velaros/core'
+import { isNull } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import {
@@ -27,33 +28,21 @@ import {
   UserMessagePayloadDirectoryName,
 } from '../../domain/rules/HistoryPayloads'
 import type {
-  SaveSessionPayloadOptions,
   StoredMessagePayloadBlob,
   StoredToolPayloadBlob,
 } from '../../domain/types/HistoryTypes'
 import { type SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
 import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
 import { unreferencedJsonFiles } from '../../utils/history'
-/** 路径、展示摘要和运行期载荷保留策略由组装层注入。 */
-export interface ChatPayloadStoreOptions {
+/** 宿主提供会话归档路径。 */
+interface ChatPayloadStoreOptions {
   resolveArchivePath(sessionId: string): string
-  compactToolResult(value: unknown): unknown
-  preserveRuntimePayloads(
-    existing: ChatSessionPayloadSnapshot,
-    next: ChatSessionPayloadSnapshot
-  ): ChatSessionPayloadSnapshot
 }
 /** 产品载荷读写与会话准入。 */
 export interface ChatPayloadStoreApi {
   closeSessionWrites(sessionId: string): Promise<void>
-  saveSessionPayloads(
-    snapshot: ChatSessionPayloadSnapshot,
-    options?: SaveSessionPayloadOptions
-  ): Promise<void>
-  saveSessionPayloadsSync(
-    snapshot: ChatSessionPayloadSnapshot,
-    options?: SaveSessionPayloadOptions
-  ): void
+  saveSessionPayloads(snapshot: ChatSessionPayloadSnapshot): Promise<void>
+  saveSessionPayloadsSync(snapshot: ChatSessionPayloadSnapshot): void
   loadSessionPayloads(sessionId: string): Promise<ChatSessionPayloadSnapshot>
 }
 
@@ -68,25 +57,19 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
 
   /**
    * 异步保存整包 workspace payload snapshot。
-   * @param options.preserveRuntimePayloads 见 {@link SaveSessionPayloadOptions}
    */
-  public async saveSessionPayloads(
-    snapshot: ChatSessionPayloadSnapshot,
-    options: SaveSessionPayloadOptions = {}
-  ): Promise<void> {
+  public async saveSessionPayloads(snapshot: ChatSessionPayloadSnapshot): Promise<void> {
     const requested = structuredClone(snapshot)
-    const preserveOptions = { ...options }
     await this.sessionWrites.run(requested.sessionId.trim(), (batch) =>
-      this.saveSessionPayloadsNow(requested, batch, preserveOptions)
+      this.saveSessionPayloadsNow(requested, batch)
     )
   }
 
   private async saveSessionPayloadsNow(
     snapshot: ChatSessionPayloadSnapshot,
-    batch: SnapshotWriteBatchApi,
-    options: SaveSessionPayloadOptions = {}
+    batch: SnapshotWriteBatchApi
   ): Promise<void> {
-    const normalized = await this.normalizeSnapshotForSave(snapshot, options)
+    const normalized = normalizeSnapshot(snapshot)
     const root = this.getPayloadRootPath(normalized.sessionId)
 
     if (isEmptySnapshot(normalized)) {
@@ -129,22 +112,16 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
   /**
    * beforeunload 同步保存；逻辑同 {@link saveSessionPayloads}。
    *
-   * 同步提交换代，较早的全量快照不能继续发布或清理 blob；工具结果的读改写会基于最新盘面重算。
+   * 同步提交换代，较早的全量快照不能继续发布或清理 blob。
    */
-  public saveSessionPayloadsSync(
-    snapshot: ChatSessionPayloadSnapshot,
-    options: SaveSessionPayloadOptions = {}
-  ): void {
+  public saveSessionPayloadsSync(snapshot: ChatSessionPayloadSnapshot): void {
     this.sessionWrites.runSync(snapshot.sessionId.trim(), () =>
-      this.saveSessionPayloadsSyncNow(snapshot, options)
+      this.saveSessionPayloadsSyncNow(snapshot)
     )
   }
 
-  private saveSessionPayloadsSyncNow(
-    snapshot: ChatSessionPayloadSnapshot,
-    options: SaveSessionPayloadOptions = {}
-  ): void {
-    const normalized = this.normalizeSnapshotForSaveSync(snapshot, options)
+  private saveSessionPayloadsSyncNow(snapshot: ChatSessionPayloadSnapshot): void {
+    const normalized = normalizeSnapshot(snapshot)
     const root = this.getPayloadRootPath(normalized.sessionId)
 
     if (isEmptySnapshot(normalized)) {
@@ -183,25 +160,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
         'assistant'
       ),
       toolResults: await this.loadToolBlobs(this.getToolPayloadDir(normalizedSessionId)),
-    }
-  }
-
-  /** 同步加载 payload snapshot，供 beforeunload 与 normalizeSnapshotForSaveSync 使用。 */
-  private loadSessionPayloadsSync(sessionId: string): ChatSessionPayloadSnapshot {
-    const normalizedSessionId = sessionId.trim()
-    if (!normalizedSessionId) return emptySnapshot(normalizedSessionId)
-
-    return {
-      sessionId: normalizedSessionId,
-      userMessages: this.loadMessageBlobsSync(
-        this.getUserMessagePayloadDir(normalizedSessionId),
-        'user'
-      ),
-      assistantMessages: this.loadMessageBlobsSync(
-        this.getAssistantMessagePayloadDir(normalizedSessionId),
-        'assistant'
-      ),
-      toolResults: this.loadToolBlobsSync(this.getToolPayloadDir(normalizedSessionId)),
     }
   }
 
@@ -289,25 +247,11 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
     const entries = await Promise.all(
       files.map(async (file) => {
         const raw = await this.readBlob(join(dir, file))
-        return raw ? this.normalizeMessageBlob(raw, expectedRole) : null
+        return isNull(raw) ? null : this.normalizeMessageBlob(raw, expectedRole, join(dir, file))
       })
     )
     return Object.fromEntries(
       entries.filter((entry): entry is [string, SerializedMessage] => !!entry)
-    )
-  }
-
-  /** {@link loadMessageBlobs} 同步版。 */
-  private loadMessageBlobsSync(
-    dir: string,
-    expectedRole: SerializedMessage['role']
-  ): Record<string, SerializedMessage> {
-    return Object.fromEntries(
-      this.listBlobFilesSync(dir)
-        .map((file) =>
-          this.normalizeMessageBlob(readFileSync(join(dir, file), 'utf-8'), expectedRole)
-        )
-        .filter((entry): entry is [string, SerializedMessage] => !!entry)
     )
   }
 
@@ -317,7 +261,7 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
     const entries = await Promise.all(
       files.map(async (file) => {
         const raw = await this.readBlob(join(dir, file))
-        return raw ? this.normalizeToolBlob(raw) : null
+        return isNull(raw) ? null : this.normalizeToolBlob(raw, join(dir, file))
       })
     )
     return Object.fromEntries(
@@ -325,35 +269,29 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
     )
   }
 
-  /** {@link loadToolBlobs} 同步版。 */
-  private loadToolBlobsSync(dir: string): Record<string, ChatSessionToolResultPayload> {
-    return Object.fromEntries(
-      this.listBlobFilesSync(dir)
-        .map((file) => this.normalizeToolBlob(readFileSync(join(dir, file), 'utf-8')))
-        .filter((entry): entry is [string, ChatSessionToolResultPayload] => !!entry)
-    )
-  }
-
-  /** 解析单条 message blob JSON；version/role 不匹配则丢弃。 */
+  /** 解析当前消息载荷；损坏或格式错误沿存储错误上报。 */
   private normalizeMessageBlob(
     raw: string,
-    expectedRole: SerializedMessage['role']
-  ): Nullable<[string, SerializedMessage]> {
+    expectedRole: SerializedMessage['role'],
+    path: string
+  ): [string, SerializedMessage] {
     try {
-      return parseMessagePayloadBlob(raw, expectedRole)
+      const value = parseMessagePayloadBlob(raw, expectedRole)
+      if (!value) throw new AppError('VALIDATION', 'Unsupported message payload format')
+      return value
     } catch (error) {
-      Log.tag('ChatPayloadStore').warn('failed to parse message payload blob', { error })
-      return null
+      throw payloadReadError(path, error)
     }
   }
 
-  /** 解析单条 tool blob JSON；必填字段缺失则丢弃。 */
-  private normalizeToolBlob(raw: string): Nullable<[string, ChatSessionToolResultPayload]> {
+  /** 解析当前工具载荷；损坏或格式错误沿存储错误上报。 */
+  private normalizeToolBlob(raw: string, path: string): [string, ChatSessionToolResultPayload] {
     try {
-      return parseToolPayloadBlob(raw, this.options.compactToolResult)
+      const value = parseToolPayloadBlob(raw)
+      if (!value) throw new AppError('VALIDATION', 'Unsupported tool payload format')
+      return value
     } catch (error) {
-      Log.tag('ChatPayloadStore').warn('failed to parse tool payload blob', { error })
-      return null
+      throw payloadReadError(path, error)
     }
   }
 
@@ -426,33 +364,6 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
         return
       throw error
     }
-  }
-
-  /**
-   * save 前归一化；若 preserveRuntimePayloads，
-   * 则把磁盘上仍被 hash 引用的 ctx-payload 条目 merge 回 snapshot。
-   */
-  private async normalizeSnapshotForSave(
-    snapshot: ChatSessionPayloadSnapshot,
-    options: SaveSessionPayloadOptions
-  ): Promise<ChatSessionPayloadSnapshot> {
-    const normalized = normalizeSnapshot(snapshot, this.options.compactToolResult)
-    if (!options.preserveRuntimePayloads || isEmptySnapshot(normalized)) return normalized
-
-    const existing = await this.loadSessionPayloads(normalized.sessionId)
-    return this.options.preserveRuntimePayloads(existing, normalized)
-  }
-
-  /** {@link normalizeSnapshotForSave} 同步版。 */
-  private normalizeSnapshotForSaveSync(
-    snapshot: ChatSessionPayloadSnapshot,
-    options: SaveSessionPayloadOptions
-  ): ChatSessionPayloadSnapshot {
-    const normalized = normalizeSnapshot(snapshot, this.options.compactToolResult)
-    if (!options.preserveRuntimePayloads || isEmptySnapshot(normalized)) return normalized
-
-    const existing = this.loadSessionPayloadsSync(normalized.sessionId)
-    return this.options.preserveRuntimePayloads(existing, normalized)
   }
   /** 同步枚举当前载荷分区；只有不存在的目录才按空处理。 */
   private listBlobFilesSync(dir: string): string[] {

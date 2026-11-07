@@ -44,8 +44,6 @@ function assembleChatHistory() {
     }),
     chatPayloadStore: new ChatPayloadStore({
       resolveArchivePath: (id) => storagePathService.getSessionArchivePath(id),
-      compactToolResult: (value) => value,
-      preserveRuntimePayloads: (_, next) => next,
     }),
   }
 }

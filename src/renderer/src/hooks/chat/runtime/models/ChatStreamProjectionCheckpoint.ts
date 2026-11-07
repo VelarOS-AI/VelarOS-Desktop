@@ -24,7 +24,6 @@ export class ChatStreamProjectionCheckpoint {
       version: 1,
       sequence: this.sequence,
       appliedSequences: [...this.applied].sort((a, b) => a - b),
-      partialText: [],
     }
   }
 

@@ -121,12 +121,6 @@ export interface StoredToolPayloadBlob {
   payload: ChatSessionToolResultPayload
 }
 
-/** 保存时由宿主选择是否保留运行期附加载荷。 */
-export interface SaveSessionPayloadOptions {
-  /** 使用注入策略合并已落盘的运行期载荷；显式空快照仍清空全部载荷。 */
-  preserveRuntimePayloads?: boolean
-}
-
 /** 历史存储交付给搜索的原始会话；消息包含完整活跃时间线。 */
 export interface HistorySearchSource {
   sessionId: string

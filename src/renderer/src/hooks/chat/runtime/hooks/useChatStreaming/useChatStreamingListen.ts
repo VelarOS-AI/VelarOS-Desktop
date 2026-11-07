@@ -19,8 +19,6 @@ import {
 import {
   getChatStreamConsumer,
   getChatStreamIngressOrder,
-  getChatStreamProjectionCheckpoint,
-  publishChatStreamProjectionCheckpoint,
 } from '@/hooks/chat/runtime/models/chatStreamingStore'
 import { rendererIpc } from '@/ipc'
 
@@ -140,25 +138,16 @@ export function useChatStreamingListen({
     createChatStreamEventRouter({ registry, pacer, replayPendingLog })
   )
 
-  // 旧版本留下的条目只会经恢复快照进入合流（实时通道不会再有）：不投影，只确认序号并推进游标。
-  const skipRetiredItem = useMemoizedFn((sessionId: string, sequence: number): void => {
-    getChatStreamConsumer(sessionId).acceptAppliedSequence(sequence)
-    getChatStreamProjectionCheckpoint(sessionId).complete(sequence)
-    publishChatStreamProjectionCheckpoint(sessionId)
-  })
-
   const recoveringGaps = useMemo(() => new Set<string>(), [])
   const acceptIncomingItem = useMemoizedFn(
     (sessionId: string, item: ChatStreamSnapshotItem): void => {
       const order = getChatStreamIngressOrder(sessionId)
       for (const ready of order.ingest(item)) {
-        if (ready.kind === 'event')
-          processStreamEvent({
-            sourceSessionId: sessionId,
-            event: ready.event,
-            sequence: ready.sequence,
-          })
-        else skipRetiredItem(sessionId, ready.sequence)
+        processStreamEvent({
+          sourceSessionId: sessionId,
+          event: ready.event,
+          sequence: ready.sequence,
+        })
       }
       if (item.sequence <= order.latestContiguousSequence || recoveringGaps.has(sessionId)) return
       recoveringGaps.add(sessionId)
