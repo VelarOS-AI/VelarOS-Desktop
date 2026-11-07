@@ -40,7 +40,10 @@ import type { ProjectBackgroundProcessInfo, ProjectCommandResult } from '@velaro
 import type { SystemBackgroundTaskRecord } from '@velaros/ipc'
 import type { AppLocale, ToolCallBlock } from '@velaros/ipc/protocol'
 
-import { truncateLocalizedCommandOutput } from '@velaros-ai/ui/conversation'
+import {
+  truncateLocalizedCommandOutput,
+  useConversationTranslatorRuntime,
+} from '@velaros-ai/ui/conversation'
 import {
   getStatusTone,
   normalizeArgs,
@@ -380,6 +383,7 @@ function ChatCommandConsoleRow({
   sessionId,
 }: ChatCommandConsoleRowProps): ReactElement {
   const { t, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const translator = useConversationTranslatorRuntime()
   const [isTerminatingBackgroundTask, setIsTerminatingBackgroundTask] = useState(false)
   const [backgroundTaskTerminated, setBackgroundTaskTerminated] = useState(false)
   const statusBlock = getStatusBlock(entry)
@@ -389,10 +393,20 @@ function ChatCommandConsoleRow({
   const stdoutSource = entry.result?.stdout ?? ''
   const stderrSource = entry.result?.stderr ?? ''
   const stdout = stdoutSource
-    ? truncateLocalizedCommandOutput(stdoutSource, locale, commandOutputDisplayLimit(stdoutSource))
+    ? truncateLocalizedCommandOutput(
+        stdoutSource,
+        locale,
+        commandOutputDisplayLimit(stdoutSource),
+        translator
+      )
     : ''
   const stderr = stderrSource
-    ? truncateLocalizedCommandOutput(stderrSource, locale, commandOutputDisplayLimit(stderrSource))
+    ? truncateLocalizedCommandOutput(
+        stderrSource,
+        locale,
+        commandOutputDisplayLimit(stderrSource),
+        translator
+      )
     : ''
   const runningTaskId = entry.runningTaskId
   const canTerminateBackgroundTask = !!runningTaskId && !backgroundTaskTerminated

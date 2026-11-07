@@ -1,5 +1,3 @@
-import '@/runtime/conversation/createDesktopConversationLocalization'
-
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
@@ -10,6 +8,8 @@ import {
 import type { ToolCallBlock } from '@velaros-ai/ui/conversation/contracts'
 
 import { readMessage } from '@/i18n/core/i18n.shared'
+
+import { desktopConversationTranslator } from './conversationTranslator.fixture'
 
 function toolBlock(toolCallId: string, toolName: string, result?: unknown): ToolCallBlock {
   return {
@@ -65,11 +65,11 @@ void describe('conversation localization host contract', () => {
     ]
 
     assert.equal(
-      getToolActivityGroupSummary(blocks, 'zh-CN'),
+      getToolActivityGroupSummary(blocks, 'zh-CN', desktopConversationTranslator),
       '已探索 1 个文件，进行了 1 次搜索，调用了 1 次工具'
     )
     assert.equal(
-      getToolActivityGroupSummary(blocks, 'en-US'),
+      getToolActivityGroupSummary(blocks, 'en-US', desktopConversationTranslator),
       'explored 1 file, 1 search, called 1 tool'
     )
   })
