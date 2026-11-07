@@ -31,6 +31,8 @@ import type {
   JsonRequestOptions,
 } from '../../../../src/main/infrastructure/HttpClient'
 
+import { accountRuntime } from './accountRuntime.fixture'
+
 const Session: CloudPasswordSession = {
   account: {
     id: 'account-1',
@@ -123,7 +125,16 @@ function createTokenStore(load: () => Promise<Nullable<CloudPasswordSession>>) {
     getDeviceId: async (): Promise<string> => '11111111-1111-4111-8111-111111111111',
     load,
     save: async (): Promise<void> => undefined,
-    clear: async (): Promise<void> => undefined,
+    saveIfCurrent: async (session: CloudPasswordSession, expected: string): Promise<boolean> => {
+      const current = await load()
+      return current?.refreshToken === expected && current.account.id === session.account.id
+    },
+    clear: async (): Promise<boolean> => true,
+    loadOfflineRuntime: async () => null,
+    saveOfflineRuntime: async () => undefined,
+    consumeOfflineActiveSeconds: async () => undefined,
+    loadProductAnalyticsLastAttemptAt: async () => null,
+    saveProductAnalyticsLastAttemptAt: async () => undefined,
   }
 }
 
@@ -183,8 +194,11 @@ for (const scenario of ['read-account', 'read-family', 'rejected-refresh', 'lost
             refreshToken: 'old-account-next',
           }
         }
-        assert(options.url.endsWith('/v1/account/usage'))
-        return { ...Snapshot, account: { ...Snapshot.account, ...stored.account } }
+        assert(options.url.endsWith('/v1/account/runtime'))
+        return accountRuntime(
+          { ...Snapshot, account: { ...Snapshot.account, ...stored.account } },
+          stored
+        )
       },
       fetch,
       {
@@ -237,7 +251,7 @@ void test('same-account same-family credential rotation preserves the active exe
   const access = createSessionAccess()
   const service = createService(
     async () => stored,
-    async () => Snapshot,
+    async () => accountRuntime(Snapshot, Session),
     fetch,
     {
       sessionAccess: access,
@@ -257,7 +271,7 @@ void test('logout during shared identity cleanup prevents the adopted account fr
   const release = deferred<void>()
   const service = createService(
     async () => stored,
-    async () => Snapshot,
+    async () => accountRuntime(Snapshot, Session),
     fetch,
     {
       sessionAccess: access,
@@ -265,6 +279,7 @@ void test('logout during shared identity cleanup prevents the adopted account fr
         ...createTokenStore(async () => stored),
         clear: async () => {
           stored = null
+          return true
         },
       },
     }
@@ -312,13 +327,14 @@ void test('a delayed old-account snapshot cannot reactivate access after a share
   const service = createService(
     async () => stored,
     async (options) => {
-      assert(options.url.endsWith('/v1/account/usage'))
+      assert(options.url.endsWith('/v1/account/runtime'))
       const snapshot = { ...Snapshot, account: { ...Snapshot.account, ...stored.account } }
+      const response = accountRuntime(snapshot, stored)
       if (delaySnapshot && snapshot.account.id === Session.account.id) {
         entered.resolve()
         await release.promise
       }
-      return snapshot
+      return response
     },
     fetch,
     {
@@ -388,6 +404,7 @@ void test('a rejected refresh cannot sign out the newer shared session saved by 
         clear: async () => {
           cleared++
           stored = null
+          return true
         },
       },
     }
@@ -427,6 +444,7 @@ void test('a current rejected refresh still clears the invalid session', async (
         clear: async () => {
           cleared++
           stored = null
+          return true
         },
       },
     }
@@ -479,6 +497,7 @@ for (const storageFailures of [1, 2]) {
           clear: async () => {
             cleared++
             stored = null
+            return true
           },
         },
       }
@@ -547,6 +566,7 @@ for (const change of ['rotation', 'account', 'family', 'logout']) {
           clear: async () => {
             cleared++
             stored = null
+            return true
           },
         },
       }
@@ -605,6 +625,7 @@ void test('logout during a pending credential commit cannot revive the old sessi
         },
         clear: async () => {
           stored = null
+          return true
         },
       },
     }
@@ -663,6 +684,7 @@ void test('an older request AUTH failure commits pending rotated credentials bef
         clear: async () => {
           cleared++
           stored = null
+          return true
         },
       },
     }
@@ -725,6 +747,13 @@ void test('a renewal between the shared-session check and deletion keeps both in
         getDeviceId: () => store.getDeviceId(),
         load: () => store.load(),
         save: (value) => store.save(value),
+        saveIfCurrent: (session, expected) => store.saveIfCurrent(session, expected),
+        loadOfflineRuntime: () => store.loadOfflineRuntime(),
+        saveOfflineRuntime: (runtime) => store.saveOfflineRuntime(runtime),
+        consumeOfflineActiveSeconds: (seconds) => store.consumeOfflineActiveSeconds(seconds),
+        loadProductAnalyticsLastAttemptAt: () => store.loadProductAnalyticsLastAttemptAt(),
+        saveProductAnalyticsLastAttemptAt: (timestamp) =>
+          store.saveProductAnalyticsLastAttemptAt(timestamp),
         clear: async (expectedSession?: CloudPasswordSession) => {
           entered.resolve()
           await release.promise
@@ -811,6 +840,13 @@ for (const logoutAt of ['before-session-check', 'before-conditional-clear']) {
           getDeviceId: () => store.getDeviceId(),
           load: () => store.load(),
           save: (value) => store.save(value),
+          saveIfCurrent: (session, expected) => store.saveIfCurrent(session, expected),
+          loadOfflineRuntime: () => store.loadOfflineRuntime(),
+          saveOfflineRuntime: (runtime) => store.saveOfflineRuntime(runtime),
+          consumeOfflineActiveSeconds: (seconds) => store.consumeOfflineActiveSeconds(seconds),
+          loadProductAnalyticsLastAttemptAt: () => store.loadProductAnalyticsLastAttemptAt(),
+          saveProductAnalyticsLastAttemptAt: (timestamp) =>
+            store.saveProductAnalyticsLastAttemptAt(timestamp),
           clear: async (expectedSession?: CloudPasswordSession) => {
             if (logoutAt === 'before-conditional-clear') {
               entered.resolve()
@@ -900,7 +936,7 @@ void describe('CloudAccountService startup request sharing', () => {
         return sessionLoad.promise
       },
       (options) => {
-        assert.equal(options.url, 'https://cloud.example.com/api/v1/account/usage')
+        assert.equal(options.url, 'https://cloud.example.com/api/v1/account/runtime')
         snapshotRequestCount += 1
         return snapshotRequest.promise
       }
@@ -917,9 +953,15 @@ void describe('CloudAccountService startup request sharing', () => {
     await nextTurn()
     assert.equal(snapshotRequestCount, 1)
 
-    snapshotRequest.resolve(Snapshot)
-    assert.deepEqual(await mainRefresh, Snapshot)
-    assert.deepEqual(await rendererRefresh, Snapshot)
+    snapshotRequest.resolve(accountRuntime(Snapshot, Session))
+    assert.deepEqual(await mainRefresh, {
+      ...Snapshot,
+      runtime: { connection: 'online', endpoint: 'https://cloud.example.com/api' },
+    })
+    assert.deepEqual(await rendererRefresh, {
+      ...Snapshot,
+      runtime: { connection: 'online', endpoint: 'https://cloud.example.com/api' },
+    })
   })
 
   void test('binds Desktop login and logout to the installation identity', async () => {
@@ -930,7 +972,7 @@ void describe('CloudAccountService startup request sharing', () => {
         requests.push(options)
         const path = new URL(options.url).pathname.replace(/^\/api/u, '')
         if (path === '/v1/auth/password/session') return Session
-        if (path === '/v1/account/usage') return Snapshot
+        if (path === '/v1/account/runtime') return accountRuntime(Snapshot, Session)
         if (path === '/v1/auth/session/logout') return { signedOut: true }
         throw new Error(`unexpected request: ${path}`)
       }
@@ -978,7 +1020,7 @@ void describe('CloudAccountService startup request sharing', () => {
       | undefined
     const service = createService(
       async () => Session,
-      async () => Snapshot,
+      async () => accountRuntime(Snapshot, Session),
       (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
         const headers = new Headers(init?.headers)
         captured = {
@@ -1025,7 +1067,7 @@ void describe('CloudAccountService startup request sharing', () => {
       websiteOrigin: 'https://velaros.example.com',
       http: createHttp(async () => {
         accountRequestCount += 1
-        return { ...Snapshot, managedModels: [] }
+        return accountRuntime({ ...Snapshot, managedModels: [] }, Session)
       }),
       tokens: createTokenStore(async () => Session),
       openExternal: async () => undefined,
@@ -1235,7 +1277,7 @@ void describe('CloudAccountService startup request sharing', () => {
         async (options) => {
           const path = new URL(options.url).pathname.replace(/^\/api/u, '')
           if (path === '/v1/auth/password/session') return Session
-          if (path === '/v1/account/usage') return Snapshot
+          if (path === '/v1/account/runtime') return accountRuntime(Snapshot, Session)
           if (path === '/v1/auth/session/logout') {
             throw new AppError('SESSION_REPLACED', '此设备的登录会话已被替换。')
           }
@@ -1299,7 +1341,7 @@ void describe('CloudAccountService startup request sharing', () => {
     const service = new CloudAccountService({
       endpoint: testEndpoints('https://cloud.example.com/api'),
       websiteOrigin: 'https://velaros.cn',
-      http: createHttp(async () => internationalSnapshot),
+      http: createHttp(async () => accountRuntime(internationalSnapshot, Session)),
       tokens: createTokenStore(async () => Session),
       openExternal: async (url) => {
         opened.push(url)
@@ -1323,7 +1365,7 @@ void describe('CloudAccountService startup request sharing', () => {
     let request: { url: string; authorization: Nullable<string>; form: FormData } | undefined
     const service = createService(
       async () => Session,
-      async () => Snapshot,
+      async () => accountRuntime(Snapshot, Session),
       (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
         assert.ok(init?.body instanceof FormData)
         request = {
@@ -1373,8 +1415,9 @@ void describe('CloudAccountService startup request sharing', () => {
       }),
       tokens: {
         ...createTokenStore(async () => Session),
-        clear: async (): Promise<void> => {
+        clear: async (): Promise<boolean> => {
           clearCount += 1
+          return true
         },
       },
       openExternal: async () => undefined,
@@ -1417,8 +1460,9 @@ void describe('CloudAccountService startup request sharing', () => {
       }),
       tokens: {
         ...createTokenStore(async () => Session),
-        clear: async (): Promise<void> => {
+        clear: async (): Promise<boolean> => {
           clearCount += 1
+          return true
         },
       },
       openExternal: async () => undefined,

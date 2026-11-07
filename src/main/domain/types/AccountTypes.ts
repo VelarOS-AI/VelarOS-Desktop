@@ -98,11 +98,10 @@ export interface RevisionBoundRequest<T> {
   readonly promise: Promise<T>
 }
 
-export interface AuthorizedJsonOptions<T> {
+export interface AuthorizedJsonOptions {
   readonly method?: 'GET' | 'POST' | 'PATCH'
   readonly headers?: Record<string, string>
   readonly body?: unknown
-  readonly onSuccess?: (value: T) => void
 }
 
 export interface DesktopProductAnalyticsMetadata {

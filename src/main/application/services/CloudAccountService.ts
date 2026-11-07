@@ -13,7 +13,7 @@ import {
   type CloudWebsitePageTarget,
 } from '@velaros/ipc'
 
-import { isFalse, isNull, Log, toNullable } from '@velaros-ai/velaros/core'
+import { isNull, Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
@@ -63,14 +63,14 @@ interface CloudAccountSessionStore {
   getDeviceId(): Promise<string>
   load(): Promise<Nullable<CloudPasswordSession>>
   save(session: CloudPasswordSession): Promise<void>
-  saveIfCurrent?(session: CloudPasswordSession, expectedRefreshToken: string): Promise<boolean>
+  saveIfCurrent(session: CloudPasswordSession, expectedRefreshToken: string): Promise<boolean>
   /** 指定凭据时原子核对后清除；null 表示已变更，false 表示其他产品仍在使用。 */
-  clear(expectedSession?: CloudPasswordSession): Promise<void | Nullable<boolean>>
-  loadOfflineRuntime?(): Promise<Nullable<CloudOfflineRuntimeCache>>
-  saveOfflineRuntime?(runtime: CloudOfflineRuntimeCache): Promise<void>
-  consumeOfflineActiveSeconds?(seconds: number): Promise<void>
-  loadProductAnalyticsLastAttemptAt?(): Promise<Nullable<number>>
-  saveProductAnalyticsLastAttemptAt?(timestamp: number): Promise<void>
+  clear(expectedSession?: CloudPasswordSession): Promise<Nullable<boolean>>
+  loadOfflineRuntime(): Promise<Nullable<CloudOfflineRuntimeCache>>
+  saveOfflineRuntime(runtime: CloudOfflineRuntimeCache): Promise<void>
+  consumeOfflineActiveSeconds(seconds: number): Promise<void>
+  loadProductAnalyticsLastAttemptAt(): Promise<Nullable<number>>
+  saveProductAnalyticsLastAttemptAt(timestamp: number): Promise<void>
 }
 
 export interface CloudAccountServiceOptions {
@@ -246,7 +246,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
     this.#onFeatureAccess(null)
     this.#onAccountSnapshot(null)
     const releaseSharedSession = await this.#state.mutateStored(() => this.#tokens.clear())
-    if (session && deviceId && !isFalse(releaseSharedSession))
+    if (session && deviceId && releaseSharedSession)
       await this.#releaseOfflineSeat(session, deviceId)
   }
 
@@ -273,11 +273,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
   }
 
   async #loadSnapshot(revision: number): Promise<CloudAccountSnapshot> {
-    if (!this.#tokens.loadOfflineRuntime || !this.#tokens.saveOfflineRuntime)
-      return this.#authorizedJson<CloudAccountSnapshot>('/v1/account/usage', {
-        onSuccess: (snapshot) => this.#applySnapshot(snapshot, revision),
-      })
-
     await this.flushProductAnalytics()
     const deviceId = await this.#tokens.getDeviceId()
     this.#state.assertRevision(revision)
@@ -300,7 +295,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
       // 离线授权与登录凭据共享提交顺序；退出/切账号的 clear 必须排在旧写入之后。
       await this.#state.mutateStored(async () => {
         this.#state.assertRevision(revision)
-        await this.#tokens.saveOfflineRuntime?.(cache)
+        await this.#tokens.saveOfflineRuntime(cache)
       })
       const snapshot: CloudAccountSnapshot = {
         ...online.value.snapshot,
@@ -309,6 +304,8 @@ export class CloudAccountService implements CloudAccountServiceApi {
       this.#applySnapshot(snapshot, revision)
       return snapshot
     } catch (error) {
+      // 授权请求已核对身份并清除失效会话，保留这次主动失效的具体原因。
+      if (isSessionAuthenticationError(error)) throw error
       // 旧请求的失败同样不能锁住新账号，也不能从旧缓存重新开启已经退出的会话。
       this.#state.assertRevision(revision)
       if (!isOfflineFallbackError(error)) {
@@ -608,13 +605,13 @@ export class CloudAccountService implements CloudAccountServiceApi {
     await this.getSnapshot()
   }
 
-  async #authorizedJson<T>(path: string, options: AuthorizedJsonOptions<T> = {}): Promise<T> {
-    return (await this.#authorizedJsonWithEndpoint(path, options)).value
+  async #authorizedJson<T>(path: string, options: AuthorizedJsonOptions = {}): Promise<T> {
+    return (await this.#authorizedJsonWithEndpoint<T>(path, options)).value
   }
 
   async #authorizedJsonWithEndpoint<T>(
     path: string,
-    options: AuthorizedJsonOptions<T> = {}
+    options: AuthorizedJsonOptions = {}
   ): Promise<{ readonly value: T; readonly baseUrl: string }> {
     const lease = await this.#requireSession()
     try {
@@ -628,7 +625,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
         errorContext: 'VelarOS 账户服务',
       })
       this.#state.assertLease(lease)
-      options.onSuccess?.(result.value)
       return result
     } catch (error) {
       if (isSessionAuthenticationError(error)) {
@@ -833,15 +829,10 @@ export class CloudAccountService implements CloudAccountServiceApi {
     let resolvedSession = session
     await this.#state.mutateStored(async () => {
       this.#state.assertRevision(revision)
-      if (
-        this.#tokens.saveIfCurrent &&
-        !(await this.#tokens.saveIfCurrent(session, expectedRefreshToken))
-      ) {
+      if (!(await this.#tokens.saveIfCurrent(session, expectedRefreshToken))) {
         const current = await this.#tokens.load()
         if (!current) throw new AppError('STALE_SESSION', '登录状态已被更新。')
         resolvedSession = current
-      } else if (!this.#tokens.saveIfCurrent) {
-        await this.#tokens.save(session)
       }
       this.#state.assertRevision(revision)
       this.#state.storedLoadAllowed = true
@@ -933,7 +924,7 @@ export class CloudAccountService implements CloudAccountServiceApi {
       this.#onFeatureAccess(null)
       this.#onAccountSnapshot(null)
       await this.#sessionAccess.waitForTransition()
-      if (!isFalse(releaseSharedSession)) {
+      if (releaseSharedSession) {
         let deviceId: Nullable<string> = null
         try {
           deviceId = await this.#tokens.getDeviceId()

@@ -16,7 +16,12 @@ test('anonymous usage is basic only; signed-in runtime retries keep event identi
     let token: Nullable<string> = null
     let fail = false
     const uploader = new ProductAnalyticsUploader({
-      tokens: { getDeviceId: async () => 'installation-123' },
+      tokens: {
+        getDeviceId: async () => 'installation-123',
+        consumeOfflineActiveSeconds: async () => undefined,
+        loadProductAnalyticsLastAttemptAt: async () => null,
+        saveProductAnalyticsLastAttemptAt: async () => undefined,
+      },
       metrics,
       metadata: { appVersion: '1.0.0', platform: 'win32', arch: 'x64' },
       isActivelyUsed: () => true,
@@ -88,7 +93,12 @@ test('usage exceeds thirty minutes, sleep gaps are excluded and revoked runtime 
     let ready = true
     let fail = false
     const uploader = new ProductAnalyticsUploader({
-      tokens: { getDeviceId: async () => 'installation-123' },
+      tokens: {
+        getDeviceId: async () => 'installation-123',
+        consumeOfflineActiveSeconds: async () => undefined,
+        loadProductAnalyticsLastAttemptAt: async () => null,
+        saveProductAnalyticsLastAttemptAt: async () => undefined,
+      },
       metrics,
       metadata: { appVersion: '1.0.0', platform: 'win32', arch: 'x64' },
       isActivelyUsed: () => true,

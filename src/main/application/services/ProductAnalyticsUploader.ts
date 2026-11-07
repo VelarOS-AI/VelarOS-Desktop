@@ -1,4 +1,4 @@
-import { isNotNull, Log, toNullable } from '@velaros-ai/velaros/core'
+import { isNotNull, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
 import {
@@ -14,9 +14,9 @@ import type { ProductAnalyticsMetricsApi } from '../state/ProductAnalyticsMetric
 interface ProductAnalyticsUploaderOptions {
   tokens: {
     getDeviceId(): Promise<string>
-    consumeOfflineActiveSeconds?(seconds: number): Promise<void>
-    loadProductAnalyticsLastAttemptAt?(): Promise<Nullable<number>>
-    saveProductAnalyticsLastAttemptAt?(timestamp: number): Promise<void>
+    consumeOfflineActiveSeconds(seconds: number): Promise<void>
+    loadProductAnalyticsLastAttemptAt(): Promise<Nullable<number>>
+    saveProductAnalyticsLastAttemptAt(timestamp: number): Promise<void>
   }
   metrics: ProductAnalyticsMetricsApi
   metadata: DesktopProductAnalyticsMetadata
@@ -92,7 +92,7 @@ export class ProductAnalyticsUploader {
     )
     this.lastActiveSampleAt = now
     if (this.options.isActivelyUsed() && elapsedSeconds >= 1) {
-      await this.options.tokens.consumeOfflineActiveSeconds?.(elapsedSeconds)
+      await this.options.tokens.consumeOfflineActiveSeconds(elapsedSeconds)
       if (this.options.isEnabled()) {
         this.pendingActiveSeconds = Math.min(
           7 * 24 * 60 * 60,
@@ -175,7 +175,7 @@ export class ProductAnalyticsUploader {
       })
       this.retryBatch = undefined
       this.lastAttemptAt = now
-      await this.options.tokens.saveProductAnalyticsLastAttemptAt?.(now)
+      await this.options.tokens.saveProductAnalyticsLastAttemptAt(now)
     } catch (error) {
       this.retryAt = now + 60_000
       if (!this.options.isEnabled() || !this.options.isReady()) return
@@ -195,9 +195,7 @@ export class ProductAnalyticsUploader {
 
   private async reserveUpload(now: number): Promise<boolean> {
     if (!this.rateLimitLoaded) {
-      this.lastAttemptAt = toNullable(
-        await this.options.tokens.loadProductAnalyticsLastAttemptAt?.()
-      )
+      this.lastAttemptAt = await this.options.tokens.loadProductAnalyticsLastAttemptAt()
       this.rateLimitLoaded = true
     }
     return !(

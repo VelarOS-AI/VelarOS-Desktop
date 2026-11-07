@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { generateKeyPairSync, sign } from 'node:crypto'
 import { test } from 'node:test'
 
 import type {
@@ -15,10 +14,6 @@ import { createSessionAccess } from '@main/application/runtime/SessionAccess'
 import { CloudAccountService } from '@main/application/services/CloudAccountService'
 import type { CloudEndpointResolverApi } from '@main/application/services/CloudEndpointResolver'
 import { createProductAnalyticsMetrics } from '@main/application/state/ProductAnalyticsMetrics'
-import {
-  canonicalizeOfflineAccountLease,
-  digestCloudAccountSnapshot,
-} from '@main/domain/rules/AccountOffline'
 import { prepareFeedbackSubmission } from '@main/domain/rules/FeedbackEvidence'
 import type { CloudOfflineRuntimeCache } from '@main/domain/types/AccountTypes'
 
@@ -27,8 +22,9 @@ import type {
   JsonRequestOptions,
 } from '../../../../src/main/infrastructure/HttpClient'
 
+import { accountRuntime } from './accountRuntime.fixture'
+
 const DeviceId = '11111111-1111-4111-8111-111111111111'
-const keys = generateKeyPairSync('ed25519')
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -56,37 +52,7 @@ function createRuntime(session: CloudPasswordSession): CloudAccountRuntimeRespon
     features: { workbenchEditor: true, experimentalFeatures: true },
     updatedAt: now,
   }
-  const payload: CloudAccountRuntimeResponse['offlineLease']['payload'] = {
-    schemaVersion: 1,
-    leaseId: `lease-${session.account.id}`,
-    authorityId: 'velaros-account-v1',
-    dataSourceId: DeviceId,
-    deploymentId: 'cn-primary',
-    accountId: session.account.id,
-    sessionFamilyId: session.sessionFamilyId,
-    deviceId: DeviceId,
-    accountSnapshotDigest: digestCloudAccountSnapshot(snapshot),
-    issuedAt: now,
-    revalidateAfterActiveSeconds: 60,
-    maxOfflineActiveSeconds: 300,
-    hardExpiresAt: '2099-01-01T00:00:00.000Z',
-  }
-  return {
-    snapshot,
-    offlineLease: {
-      payload,
-      attestation: {
-        algorithm: 'ed25519',
-        keyId: 'lifecycle-test',
-        publicKeySpki: keys.publicKey.export({ format: 'der', type: 'spki' }).toString('base64'),
-        signature: sign(
-          null,
-          Buffer.from(canonicalizeOfflineAccountLease(payload)),
-          keys.privateKey
-        ).toString('base64url'),
-      },
-    },
-  }
+  return accountRuntime(snapshot, session)
 }
 
 function createHarness(options: { pauseReadAt?: number; pauseSaveAt?: number } = {}) {
@@ -129,10 +95,19 @@ function createHarness(options: { pauseReadAt?: number; pauseSaveAt?: number } =
       save: async (session) => {
         storedSession = session
       },
+      saveIfCurrent: async (session, expected) => {
+        if (storedSession?.refreshToken !== expected) return false
+        storedSession = session
+        return true
+      },
       clear: async () => {
         storedSession = null
         cache = null
+        return true
       },
+      consumeOfflineActiveSeconds: async () => undefined,
+      loadProductAnalyticsLastAttemptAt: async () => null,
+      saveProductAnalyticsLastAttemptAt: async () => undefined,
       loadOfflineRuntime: async () => {
         const snapshot = cache
         if (++readCount === options.pauseReadAt) {
