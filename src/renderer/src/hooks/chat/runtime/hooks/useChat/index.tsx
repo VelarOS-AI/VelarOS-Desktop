@@ -24,9 +24,7 @@ import {
   chatStore,
   type ChatStoreState,
   enqueueDeferredChatSubmission,
-  getCurrentChatSession,
-  hasSelectedChatFolder,
-  resolveSelectedChatSession,
+  getDisplayedChatSession,
   setChatQueueDrainVersion,
   setQueuedChatSubmissionsBySession,
   updateChatSession,
@@ -40,9 +38,9 @@ import { rendererIpc } from '@/ipc'
 
 import { isFolderMemberArchived } from '../../../state/session/chatFolderArchiveState.pure'
 import {
-  getActiveFolder,
-  getActiveSessionOrNull,
-} from '../../../state/session/chatSessionPersistence'
+  getSelectedChatFolder,
+  getSelectedChatSession,
+} from '../../../state/session/chatSessionSelection.pure'
 import { persistChatSessionToDiskNow } from '../useChatPersistence'
 
 import {
@@ -70,21 +68,6 @@ import { useChatWorkspaceFilesChangedSyncEffect } from './useChatWorkspaceFilesC
 import { useChatWorkspaceSessionSyncEffect } from './useChatWorkspaceSessionSync'
 import { useEnsureSessionWorkspacePayloadsHydrated } from './useWorkspacePayloadHydration'
 
-/** 当前会话 = 活跃 folder 的活跃成员；无真实会话时回落占位会话（占位不变式保证非空）。 */
-function useCurrentChatSession(): ChatSession {
-  const chat = useChatStore((state) => state.chat)
-  const placeholder = useChatStore((state) => state.placeholder)
-
-  return getActiveSessionOrNull(chat) ?? placeholder!.session
-}
-
-function selectCurrentChatSession(state: {
-  chat: Parameters<typeof getActiveSessionOrNull>[0]
-  placeholder: Nullable<{ session: ChatSession }>
-}): ChatSession {
-  return getActiveSessionOrNull(state.chat) ?? state.placeholder!.session
-}
-
 /**
  * 当前会话的外壳：身份、运行状态与工作区坐标——ChatProvider 只看这些。订阅整份会话的话，流式输出
  * 每一帧改消息内容，Provider 都要把全部 hook 重跑一遍、多出一次提交；逐字段取原始值，内容变化
@@ -98,12 +81,12 @@ function useCurrentChatSessionShell(): {
   browserSiteUrl: ChatSession['browserSiteUrl']
   space: ChatSession['space']
 } {
-  const id = useChatStore((state) => selectCurrentChatSession(state).id)
-  const status = useChatStore((state) => selectCurrentChatSession(state).runtime.status)
-  const workspaceVersion = useChatStore((state) => selectCurrentChatSession(state).workspaceVersion)
-  const rootPath = useChatStore((state) => selectCurrentChatSession(state).rootPath)
-  const browserSiteUrl = useChatStore((state) => selectCurrentChatSession(state).browserSiteUrl)
-  const space = useChatStore((state) => selectCurrentChatSession(state).space)
+  const id = useChatStore((state) => getDisplayedChatSession(state).id)
+  const status = useChatStore((state) => getDisplayedChatSession(state).runtime.status)
+  const workspaceVersion = useChatStore((state) => getDisplayedChatSession(state).workspaceVersion)
+  const rootPath = useChatStore((state) => getDisplayedChatSession(state).rootPath)
+  const browserSiteUrl = useChatStore((state) => getDisplayedChatSession(state).browserSiteUrl)
+  const space = useChatStore((state) => getDisplayedChatSession(state).space)
   return { id, status, workspaceVersion, rootPath, browserSiteUrl, space }
 }
 
@@ -321,7 +304,7 @@ function selectChatSessionListStateSlice(state: ChatStoreState): ChatSessionList
   const items = aggregateFolderListItems(sessions, folders)
   const allFolderGroups = toSidebarFolderGroups(sessions, folders)
   const activeFolderId = state.chat.activeFolderId
-  const activeSession = resolveSelectedChatSession(state)
+  const activeSession = getDisplayedChatSession(state)
   return {
     sessions: items,
     folderGroups: allFolderGroups.filter((group) => !isPresent(group.archivedAt)),
@@ -377,9 +360,9 @@ interface ChatAppShellMemberProjection {
 }
 
 function selectChatAppShellSlice(state: ChatStoreState): ChatAppShellSlice {
-  const currentSession = getCurrentChatSession(state)
-  const hasActiveFolder = hasSelectedChatFolder(state.chat)
-  const folder = hasActiveFolder ? toNullable(getActiveFolder(state.chat)) : null
+  const currentSession = getDisplayedChatSession(state)
+  const hasActiveFolder = !!getSelectedChatSession(state.chat)
+  const folder = hasActiveFolder ? getSelectedChatFolder(state.chat) : null
   const byId = new Map(state.chat.sessions.map((session) => [session.id, session]))
   const members = folder
     ? folder.memberSessionIds
@@ -458,7 +441,7 @@ function useChat(): UseChatReturn {
   const chat = useChatStore((state) => state.chat)
   const conversationVersion = useChatStore((state) => state.conversationVersion)
   const queuedSubmissionsBySession = useChatStore((state) => state.queuedSubmissionsBySession)
-  const currentSession = useCurrentChatSession()
+  const currentSession = useChatStore(getDisplayedChatSession)
   const activeFolderId = chat.activeFolderId
   const queuedMessages = useMemo(
     () =>
@@ -473,7 +456,7 @@ function useChat(): UseChatReturn {
     sessions: chat.sessions,
     activeSessionId: activeFolderId,
     currentSession,
-    hasConversation: !!getActiveSessionOrNull(chat),
+    hasConversation: !!getSelectedChatSession(chat),
     messages: currentSession.messages,
     queuedMessages,
     isStreaming: currentSession.isStreaming,

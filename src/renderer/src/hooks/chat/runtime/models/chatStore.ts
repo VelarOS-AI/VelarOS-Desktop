@@ -1,39 +1,20 @@
 /**
- * 域：聊天状态的**唯一权威**（zustand vanilla，模块级）——ChatState、会话版本、磁盘水合标记、
- * 排队投递、占位会话。**所有写入必须经这里的 action**，禁止在别处改会话对象或数组。
- *
- * ## 为什么是模块级 store 而不是 Provider state
- *  - 流式事件与 IPC 副作用是**渲染树之外**的写入方，它们直接 `getChatState()` / action 调用，
- *    不必层层穿 `stateRef`（旧形态：上帝 Provider + ref 穿透，改一处要动十几个文件）；
- *  - 跨 HMR 天然保留（store 实例挂 `hot.data`），取代旧的手工快照恢复；
- *  - React 端按 selector 订阅，流式 delta 不会击穿只关心列表结构的消费方。
- *
- * ## 占位会话不变式（改动前必须理解）
- * **没有活跃 folder ⇔ `placeholder` 非 null**。占位 folder+成员用来渲染右侧欢迎页，但**不进入**
- * `chat.folders`——否则空会话会污染侧边栏与落盘。用户第一次向占位会话写入时，`updateChatSession`
- * 就地把它**实体化**成真实对话（进 folder、成为活跃成员）。
- * 这个不变式由 `reconcilePlaceholder` 在**每次 setState 后**重建；任何绕过 action 的直接写入都会
- * 让它失效，表现为欢迎页与真实会话同时存在或都不存在。
- *
- * ## 引用稳定性是性能契约
- * `updateChatSession` 在 updater 返回同一引用时**原样返回旧 state**（不产生新对象），
- * `reconcilePlaceholder` 亦然。上游据此用引用比较做订阅裁剪——破坏它不会有功能错，
- * 但会让每条 delta 触发全树重渲染。
+ * 聊天状态的唯一写入口，供 React、流事件与 IPC 共用，并在 HMR 时保留实例。
+ * 没有可见选中成员时持有占位对话；占位不进入侧栏或磁盘，首次写入才实体化。
+ * 每次状态更新都维护这份不变式。更新返回同一对象时保持引用，避免流式事件重复通知。
  */
 import type { Dispatch, SetStateAction } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 
-import { isFunction, toNullable } from '@velaros-ai/velaros/core'
+import { isFunction } from '@velaros-ai/velaros/core'
 
-import { isFolderMemberArchived } from '../../state/session/chatFolderArchiveState.pure'
 import { createFreshFolder } from '../../state/session/chatSessionFactories'
+import { createInitialState, sortSessions } from '../../state/session/chatSessionPersistence'
 import {
-  createInitialState,
-  getActiveSession,
-  getActiveSessionOrNull,
-  sortSessions,
-} from '../../state/session/chatSessionPersistence'
+  getSelectedChatFolder,
+  getSelectedChatSession,
+} from '../../state/session/chatSessionSelection.pure'
 
 import type { ChatFolder, ChatSession, ChatState, QueuedChatSubmission } from './chatTypes'
 
@@ -52,40 +33,12 @@ export interface ChatStoreState {
   queuedSubmissionsBySession: Record<string, QueuedChatSubmission[]>
   /** 排队投递泄洪版本号：每次成功出队 +1，驱动 drain effect 复查队首。 */
   queueDrainVersion: number
-  /** 占位对话（folders 为空时非 null）；驱动欢迎页，写入时实体化。 */
+  /** 没有可见选中成员时持有的占位对话；写入时实体化。 */
   placeholder: Nullable<PlaceholderConversation>
 }
 
-function getActiveFolderFromChat(chat: ChatState): Nullable<ChatFolder> {
-  return toNullable(chat.folders.find((folder) => folder.id === chat.activeFolderId))
-}
-
-function getSelectedChatMember(chat: ChatState): Nullable<ChatSession> {
-  const folder = getActiveFolderFromChat(chat)
-  if (!folder) return null
-
-  return toNullable(
-    chat.sessions.find(
-      (session) =>
-        session.id === folder.activeMemberSessionId &&
-        session.folderId === folder.id &&
-        !isFolderMemberArchived(folder, session.id)
-    ) ??
-      chat.sessions.find(
-        (session) =>
-          folder.memberSessionIds.includes(session.id) &&
-          session.folderId === folder.id &&
-          !isFolderMemberArchived(folder, session.id)
-      )
-  )
-}
-
-export function hasSelectedChatFolder(chat: ChatState): boolean {
-  return !!getSelectedChatMember(chat)
-}
-
 function createPlaceholderConversation(chat: ChatState): PlaceholderConversation {
-  const activeFolder = getActiveFolderFromChat(chat)
+  const activeFolder = getSelectedChatFolder(chat)
   const placeholder = createFreshFolder()
   if (!activeFolder) return placeholder
 
@@ -99,14 +52,14 @@ function createPlaceholderConversation(chat: ChatState): PlaceholderConversation
 }
 
 function shouldReusePlaceholder(placeholder: PlaceholderConversation, chat: ChatState): boolean {
-  const activeFolder = getActiveFolderFromChat(chat)
+  const activeFolder = getSelectedChatFolder(chat)
   const expectedFolderId = activeFolder?.id ?? placeholder.folder.id
   return placeholder.session.folderId === expectedFolderId
 }
 
 /** 维护占位会话不变式；chat 未变时保持原引用，避免多余通知。 */
 function reconcilePlaceholder(next: ChatStoreState): ChatStoreState {
-  if (!hasSelectedChatFolder(next.chat)) {
+  if (!getSelectedChatSession(next.chat)) {
     if (next.placeholder && shouldReusePlaceholder(next.placeholder, next.chat)) return next
 
     return { ...next, placeholder: createPlaceholderConversation(next.chat) }
@@ -144,7 +97,7 @@ export function getChatState(): ChatState {
   return chatStore.getState().chat
 }
 
-/** 与 React `Dispatch<SetStateAction<ChatState>>` 同构，旧 setState 调用方零改动接入。 */
+/** 按 React 状态更新约定写入，并维护占位会话不变式。 */
 export const setChatState: Dispatch<SetStateAction<ChatState>> = (action) => {
   chatStore.setState((prev) => {
     const chat = isFunction(action) ? action(prev.chat) : action
@@ -180,8 +133,8 @@ export function updateChatSession(
       })
 
     const placeholder = prev.placeholder
-    if (!hasSelectedChatFolder(prev.chat) && placeholder && placeholder.session.id === sessionId) {
-      const targetFolder = getActiveFolderFromChat(prev.chat)
+    if (!getSelectedChatSession(prev.chat) && placeholder && placeholder.session.id === sessionId) {
+      const targetFolder = getSelectedChatFolder(prev.chat)
       if (targetFolder) {
         const materializedSession = updater({
           ...placeholder.session,
@@ -269,26 +222,13 @@ export function enqueueDeferredChatSubmission(queued: QueuedChatSubmission): voi
   }))
 }
 
-/**
- * 当前会话 = 活跃 folder 的活跃成员；无当前 active folder 时回落占位会话。
- * 占位不变式保证没有当前 active folder 时 placeholder 必然存在。
- */
-export function getCurrentChatSession(state: ChatStoreState = chatStore.getState()): ChatSession {
-  if (!hasSelectedChatFolder(state.chat)) return state.placeholder!.session
-
-  return getActiveSession(state.chat) ?? state.placeholder!.session
-}
-
-/**
- * 严格版当前会话：只认 `activeFolderId` 选中的成员，没有就回落占位会话。
- * 与 {@link getCurrentChatSession} 的差别是后者带「随便挑一个没归档的」兜底。
- */
-export function resolveSelectedChatSession(
-  state: Pick<ChatStoreState, 'chat' | 'placeholder'>
-): ChatSession {
-  return getActiveSessionOrNull(state.chat) ?? state.placeholder!.session
-}
-
 export function useChatStore<T>(selector: (state: ChatStoreState) => T): T {
   return useStore(chatStore, selector)
+}
+
+/** 界面显示选中成员；没有真实选中成员时显示欢迎页占位会话。 */
+export function getDisplayedChatSession(
+  state: Pick<ChatStoreState, 'chat' | 'placeholder'> = chatStore.getState()
+): ChatSession {
+  return getSelectedChatSession(state.chat) ?? state.placeholder!.session
 }

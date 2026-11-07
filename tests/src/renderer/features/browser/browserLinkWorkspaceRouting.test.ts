@@ -1,5 +1,4 @@
 /// <reference types="bun-types/html-rewriter" />
-
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
@@ -16,10 +15,8 @@ import {
 } from '../../../../../src/renderer/src/features/browser/browserLinkWorkspaceRouting'
 import { shouldPresentBrowserWorkspaceStage } from '../../../../../src/renderer/src/features/browser/browserWorkspacePresentation'
 import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import {
-  getActiveSession,
-  selectOrCreateFolderMemberSession,
-} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { selectOrCreateFolderMemberSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { getSelectedChatSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionSelection.pure'
 
 void describe('browser link workspace routing', () => {
   void test('renders the start search and address controls as one visual input layer', () => {
@@ -222,13 +219,13 @@ void describe('browser link workspace routing', () => {
       browserSiteUrl: 'https://github.com/trending',
       forceNew: true,
     })
-    const firstBrowserMember = getActiveSession(first)
+    const firstBrowserMember = getSelectedChatSession(first)
     const second = selectOrCreateFolderMemberSession(first, folder.id, {
       space: WorkspaceSpaceKind.Browser,
       browserSiteUrl: 'https://news.ycombinator.com/',
       forceNew: true,
     })
-    const secondBrowserMember = getActiveSession(second)
+    const secondBrowserMember = getSelectedChatSession(second)
 
     assert.equal(firstBrowserMember?.folderId, folder.id)
     assert.equal(secondBrowserMember?.folderId, folder.id)

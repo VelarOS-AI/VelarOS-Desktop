@@ -74,12 +74,12 @@ import {
 
 import {
   findArchivedFolderMember,
-  getVisibleFolderMemberSessionIds,
   isFolderMemberArchived,
   normalizeArchivedFolderMembers,
 } from './chatFolderArchiveState.pure'
 import { createFolder, createRuntimeState, createSession } from './chatSessionFactories'
 import { deriveSessionTitle } from './chatSessionMessageState'
+import { getSelectedChatFolder } from './chatSessionSelection.pure'
 import { normalizeStoredNextStepSuggestionCache } from './chatSessionSuggestionCache.pure'
 import { createUsageLedger, usageLedgerPage } from './chatUsageLedger'
 
@@ -1150,7 +1150,7 @@ interface GlobalSessionKindSelection {
 export function resolveGlobalSessionKindSelection(
   state: ChatState
 ): Nullable<GlobalSessionKindSelection> {
-  const activeFolder = toNullable(getActiveFolder(state))
+  const activeFolder = getSelectedChatFolder(state)
   const candidateFolders = activeFolder
     ? [activeFolder, ...state.folders.filter((folder) => folder.id !== activeFolder.id)]
     : state.folders
@@ -1372,54 +1372,6 @@ export function serializeSessionForDiskSnapshot(
     timelines,
     workerThreads: collectSessionWorkerThreads(normalizedSession),
   }
-}
-
-export function getActiveFolder(state: ChatState): ChatFolder {
-  return (state.folders.find(
-    (folder) => folder.id === state.activeFolderId && !isPresent(folder.archivedAt)
-  ) ?? state.folders.find((folder) => !isPresent(folder.archivedAt)))!
-}
-
-/**
- * 严格版活跃 folder：只认 `activeFolderId` 指向的那一个，**不做**「随便挑一个没归档的」兜底。
- * `getActiveFolder` 的兜底是为了让主聊天页永远有东西渲染；判断「到底有没有选中对话」必须用这个，
- * 否则空选中态会被兜底伪装成有选中。
- */
-function getActiveFolderOrNull(state: ChatState): Nullable<ChatFolder> {
-  if (!state.activeFolderId) return null
-
-  return toNullable(state.folders.find((entry) => entry.id === state.activeFolderId))
-}
-
-/** 严格版活跃成员会话；没有选中 folder 或其成员全部归档时为 null（调用方回落占位会话）。 */
-export function getActiveSessionOrNull(state: ChatState): Nullable<ChatSession> {
-  const folder = getActiveFolderOrNull(state)
-  if (!folder) return null
-  const visibleMemberIds = new Set(getVisibleFolderMemberSessionIds(folder))
-  return toNullable(
-    state.sessions.find(
-      (session) => session.id === folder.activeMemberSessionId && visibleMemberIds.has(session.id)
-    ) ??
-      state.sessions.find(
-        (session) => session.folderId === folder.id && visibleMemberIds.has(session.id)
-      )
-  )
-}
-
-/** 当前活跃成员会话 = 活跃 folder 的 activeMemberSessionId 指向的会话。 */
-export function getActiveSession(state: ChatState): ChatSession {
-  const folder = toNullable(getActiveFolder(state))
-  const visibleMemberIds = new Set(folder ? getVisibleFolderMemberSessionIds(folder) : [])
-  return (state.sessions.find(
-    (session) => session.id === folder?.activeMemberSessionId && visibleMemberIds.has(session.id)
-  ) ??
-    state.sessions.find(
-      (session) => session.folderId === folder?.id && visibleMemberIds.has(session.id)
-    ) ??
-    state.sessions.find((session) => {
-      const owner = state.folders.find((entry) => entry.id === session.folderId)
-      return !!owner && !isPresent(owner.archivedAt) && !isFolderMemberArchived(owner, session.id)
-    }))!
 }
 
 export {

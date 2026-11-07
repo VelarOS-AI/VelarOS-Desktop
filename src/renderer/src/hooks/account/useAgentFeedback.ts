@@ -9,7 +9,7 @@ import { resolveFeatureSelection } from '@/features/features/featureSelection.ut
 import { preloadChatComposerFeatures } from '@/hooks/chat/composer/useChatComposerDraftState'
 import { useChatSessionList } from '@/hooks/chat/runtime/hooks/useChat'
 import { getChatState } from '@/hooks/chat/runtime/models/chatStore'
-import { getActiveSessionOrNull } from '@/hooks/chat/state/session/chatSessionPersistence'
+import { getSelectedChatSession } from '@/hooks/chat/state/session/chatSessionSelection.pure'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
@@ -46,7 +46,7 @@ export function useAgentFeedback(): {
       const created = await sessions.addWorkspaceToFolder(folderId, WorkspaceSpaceKind.System, {
         forceNew: true,
       })
-      const session = getActiveSessionOrNull(getChatState())
+      const session = getSelectedChatSession(getChatState())
       if (!created || !session || session.folderId !== folderId)
         throw new RendererError(tLatest.current('account.feedbackAgentFailed'))
       preloadChatComposerFeatures(

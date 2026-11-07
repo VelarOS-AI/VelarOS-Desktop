@@ -50,8 +50,6 @@ import {
   createEmptyFolderInChatState,
   deleteFolderFromChatState,
   deleteFolderMemberFromChatState,
-  getActiveFolder,
-  getActiveSession,
   moveSidebarFolderMember,
   reorderSidebarFolders,
   resolveGlobalSessionKindSelection,
@@ -64,6 +62,10 @@ import {
   unarchiveFolderInChatState,
   unarchiveFolderMemberInChatState,
 } from '../../state/session/chatSessionPersistence'
+import {
+  getSelectedChatFolder,
+  getSelectedChatSession,
+} from '../../state/session/chatSessionSelection.pure'
 
 import type { StartNewChatOptions } from './useChat/chatContext'
 
@@ -242,7 +244,7 @@ export function useChatSessionActions({
     const currentState = getChatState()
     const selection = resolveGlobalSessionKindSelection(currentState)
     if (selection) {
-      const activeSession = toNullable(getActiveSession(currentState))
+      const activeSession = getSelectedChatSession(currentState)
       if (
         currentState.activeFolderId === selection.folderId &&
         activeSession?.id === selection.memberSessionId
@@ -348,7 +350,7 @@ export function useChatSessionActions({
       if (!normalizedId) return false
       const target = getChatState().sessions.find((session) => session.id === normalizedId)
       if (!target) return false
-      if (getActiveSession(getChatState())?.id === normalizedId) return true
+      if (getSelectedChatSession(getChatState())?.id === normalizedId) return true
 
       setChatState((prev) => selectFolderMemberSession(prev, normalizedId))
       bumpConversationVersion()
@@ -364,7 +366,7 @@ export function useChatSessionActions({
     (projectRef: string): boolean => {
       const normalizedProjectRef = projectRef.trim()
       if (!normalizedProjectRef) return false
-      const folder = toNullable(getActiveFolder(getChatState()))
+      const folder = getSelectedChatFolder(getChatState())
       if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
 
       const existing = getChatState().sessions.find(
@@ -374,7 +376,7 @@ export function useChatSessionActions({
           session.rootPath?.trim() === normalizedProjectRef
       )
       // 文件导航也经过此入口；重复选择当前成员不能重挂消息树并清掉读者位置。
-      if (existing && getActiveSession(getChatState())?.id === existing.id) return true
+      if (existing && getSelectedChatSession(getChatState())?.id === existing.id) return true
       persistProjectBindingWorkspace(folder.id, normalizedProjectRef)
       setChatState((prev) =>
         selectOrCreateFolderMemberSession(prev, folder.id, {
@@ -397,7 +399,7 @@ export function useChatSessionActions({
 
   const selectOrCreateActiveSessionBrowserWorkspaceContext = useCallback(
     (url?: LooseOptional<string>, contextId?: LooseOptional<string>): boolean => {
-      const folder = toNullable(getActiveFolder(getChatState()))
+      const folder = getSelectedChatFolder(getChatState())
       if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
       const normalizedContextId = contextId?.trim()
       const targetMember = normalizedContextId
@@ -435,7 +437,7 @@ export function useChatSessionActions({
   )
 
   const selectOrCreateActiveSessionSystemWorkspaceContext = useCallback((): boolean => {
-    const folder = toNullable(getActiveFolder(getChatState()))
+    const folder = getSelectedChatFolder(getChatState())
     if (!folder || !canSelectSessionWorkspaceContext(folder.id)) return false
     const existing = getChatState().sessions.find(
       (session) => session.folderId === folder.id && isUnboundSpace(session.space)
@@ -511,7 +513,7 @@ export function useChatSessionActions({
           //（系统/浏览器）允许同 folder 多实例。
           forceNew: !!options?.forceNew || binding !== 'root',
         })
-        memberId = toNullable(getActiveSession(next))?.id ?? ''
+        memberId = getSelectedChatSession(next)?.id ?? ''
         return next
       })
       bumpConversationVersion()
@@ -568,8 +570,7 @@ export function useChatSessionActions({
   const setSessionGoalMode = useCallback(
     (goalMode: ChatSessionGoalMode, options?: { sessionId?: LooseOptional<string> }): void => {
       setChatState((prev) => {
-        const activeId =
-          toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
+        const activeId = toNullable(options?.sessionId?.trim()) ?? getSelectedChatSession(prev)?.id
         return {
           ...prev,
           sessions: prev.sessions.map((session) =>
@@ -594,8 +595,7 @@ export function useChatSessionActions({
       const nextSelectedModel = model.trim()
 
       setChatState((prev) => {
-        const activeId =
-          toNullable(options?.sessionId?.trim()) ?? toNullable(getActiveSession(prev))?.id
+        const activeId = toNullable(options?.sessionId?.trim()) ?? getSelectedChatSession(prev)?.id
         return {
           ...prev,
           sessions: prev.sessions.map((session) =>

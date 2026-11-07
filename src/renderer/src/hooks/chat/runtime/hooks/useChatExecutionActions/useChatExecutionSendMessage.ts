@@ -29,6 +29,7 @@ import {
 import {
   chatStore,
   getChatState,
+  getDisplayedChatSession,
   setQueuedChatSubmissionsBySession,
   updateChatSession,
 } from '@/hooks/chat/runtime/models/chatStore'
@@ -59,7 +60,6 @@ import {
   serializeUserMessage,
   shouldContinueInterruptedConversation,
 } from '../../../state/session/chatSessionMessageState'
-import { getActiveSession } from '../../../state/session/chatSessionPersistence'
 import { isCurrentPreparedSubmission } from '../../../state/session/chatSubmissionLifecycle.pure'
 import { resumeQueuedSubmissionsForSession } from '../useChat/pure'
 
@@ -147,13 +147,14 @@ export function createChatExecutionSendMessage(
     ...options.ports,
   }
   const send: ChatExecutionSendMessage = async (submission, target) => {
-    const state = getChatState()
-    const placeholder = chatStore.getState().placeholder?.session
+    const snapshot = chatStore.getState()
+    const state = snapshot.chat
+    const placeholder = snapshot.placeholder?.session
     const targetSessionId = target?.sessionId?.trim()
     const currentSession = isPresent(target?.sessionId)
       ? (state.sessions.find((session) => session.id === targetSessionId) ??
         (placeholder?.id === targetSessionId ? placeholder : undefined))
-      : (getActiveSession(state) ?? placeholder)
+      : getDisplayedChatSession(snapshot)
     if (!currentSession) return false
     const sessionId = currentSession.id
     if (currentSession.runtime.status === 'stopping') return false

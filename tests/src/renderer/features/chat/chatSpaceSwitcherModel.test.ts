@@ -6,10 +6,8 @@ import {
   resolveChatSpaceSwitcherMenuActions,
 } from '../../../../../src/renderer/src/features/chat/surfaces/chatSpaceSwitcherModel'
 import { createFreshFolder } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionFactories'
-import {
-  getActiveSession,
-  selectOrCreateFolderMemberSession,
-} from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { selectOrCreateFolderMemberSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionPersistence'
+import { getSelectedChatSession } from '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionSelection.pure'
 import { spaceRegistry } from '../../../../../src/shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { WorkspaceSpaceKind } from '../../../../../src/shared/capabilities/DesktopCapabilityScopes'
 
@@ -38,8 +36,8 @@ void describe('chat space switcher model', () => {
         space: id,
         projectRef: '/project',
       })
-      assert.equal(getActiveSession(state)!.space, id)
-      assert.notEqual(getActiveSession(state)!.id, session.id)
+      assert.equal(getSelectedChatSession(state)!.space, id)
+      assert.notEqual(getSelectedChatSession(state)!.id, session.id)
       assert.equal(state.sessions.find((item) => item.id === session.id)!.rootPath, null)
     } finally {
       release()

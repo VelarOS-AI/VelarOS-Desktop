@@ -73,6 +73,26 @@ function fixture(
   return { session, calls, send }
 }
 
+void test('sending from the welcome page materializes its placeholder instead of choosing another folder', async () => {
+  const f = fixture()
+  const previous = getChatState().sessions[0]!
+  setChatState((state) => ({ ...state, activeFolderId: '' }))
+  const placeholder = chatStore.getState().placeholder!.session
+  assert.notEqual(placeholder.id, previous.id)
+
+  assert.equal(await f.send(submission()), true)
+  assert.ok(f.calls.includes(`admit:${placeholder.id}`))
+  assert.ok(!f.calls.includes(`admit:${previous.id}`))
+  assert.strictEqual(
+    getChatState().sessions.find((session) => session.id === previous.id),
+    previous
+  )
+  assert.equal(
+    getChatState().sessions.find((session) => session.id === placeholder.id)?.messages.length,
+    1
+  )
+})
+
 void test('a root-bound Feature workspace keeps its registered identity on send', async () => {
   const id = 'feature:project-review'
   const release = spaceRegistry.register({
