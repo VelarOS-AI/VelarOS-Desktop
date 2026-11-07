@@ -68,12 +68,13 @@ export function contextUsageFromProvider(input: {
 export function usageTelemetryFromProvider(
   usage: Pick<
     Extract<ConversationSessionEvent, { type: 'usage' }>,
-    'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'
+    'requestId' | 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'
   >,
-  context: { turn: number; requestId?: string; provider?: string; model: string; timestamp: number }
+  context: { turn: number; provider?: string; model: string; timestamp: number }
 ): Extract<StreamStatePayload, { kind: 'usage-telemetry' }> {
   const telemetry: Extract<StreamStatePayload, { kind: 'usage-telemetry' }> = {
     kind: 'usage-telemetry',
+    requestId: usage.requestId,
     timestamp: context.timestamp,
     turn: context.turn,
     model: context.model,
@@ -86,7 +87,6 @@ export function usageTelemetryFromProvider(
     coverage: 'known',
   }
   if (context.provider) telemetry.provider = context.provider
-  if (context.requestId) telemetry.requestId = context.requestId
   if (isNotUndefined(usage.cacheReadTokens)) telemetry.cacheReadInputTokens = usage.cacheReadTokens
   if (isNotUndefined(usage.cacheWriteTokens))
     telemetry.cacheWriteInputTokens = usage.cacheWriteTokens
@@ -232,14 +232,6 @@ export function terminalStatusMessage(
 ): string {
   const code = verificationReason?.split(':')[0]?.trim() ?? ''
   return TerminalStatusCopy[locale][VerificationCopyKeys[code] ?? status]
-}
-
-/** 模型用量到了每小时上限、运行会自己等着接着跑时的提示。 */
-export function throttledMessage(retryAfterMs: number, locale: AppLocale = 'zh-CN'): string {
-  const minutes = Math.max(1, Math.ceil(retryAfterMs / 60_000))
-  return locale === 'en-US'
-    ? `The task's hourly model usage allowance is exhausted. It will retry in about ${minutes} min.`
-    : `当前任务的每小时模型用量额度已用完，约 ${minutes} 分钟后重试。`
 }
 
 /** 连续几步没有进展、运行暂停等下一条消息时的提示；任务保留，回一句话就换个办法接着做。 */

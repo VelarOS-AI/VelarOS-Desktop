@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "@velaros-ai/skill-problem-feedback",
+  "name": "ProblemFeedback",
+  "description": "整理 VelarOS 产品问题，收集脱敏诊断并经确认提交官方反馈。",
+  "version": "1.0.0",
+  "instructions": "SKILL.md",
+  "source": "native",
+  "implicit": true,
+  "prompt": "",
+  "diagnostics": [],
+  "toolDependencies": []
+}

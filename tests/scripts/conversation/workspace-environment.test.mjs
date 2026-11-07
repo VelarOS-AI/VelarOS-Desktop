@@ -76,7 +76,7 @@ async function open(t, space, launchWorker = false) {
       yield { type: 'finish', reason: 'stop' }
     },
   }
-  const host = new WorkspaceSession(undefined, shells, process.execPath, undefined, registry)
+  const host = new WorkspaceSession(shells, process.execPath, undefined, registry)
   const descriptor = spaceRegistry.get(space)
   const handle = await host.open({
     sessionId: 'session',

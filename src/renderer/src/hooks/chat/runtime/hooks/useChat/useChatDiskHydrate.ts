@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import { Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import {
   getChatState,
@@ -10,6 +11,7 @@ import {
 } from '@/hooks/chat/runtime/models/chatStore'
 import { hydrateDebugTraceStoreFromSessions } from '@/hooks/debug/debugTraceSessionStore'
 import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
 import {
   loadAllSessionsFromDisk,
@@ -26,6 +28,7 @@ function markChatStartup(name: string): void {
 export function useChatDiskHydrateEffect(): boolean {
   // 水合标记放 store：HMR 重挂载后不重复触发磁盘加载，依赖它的副作用也能拿到一致值。
   const isHydrated = useChatStore((state) => state.diskSessionHydrated)
+  const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const {
     abandonInFlightRequests: abandonDiskSessionHydrate,
     completeIfActive: completeDiskSessionHydrateIfActive,
@@ -90,12 +93,16 @@ export function useChatDiskHydrateEffect(): boolean {
       })
       markChatStartup('chat-all-sessions:committed-to-store')
     })()
+      .then(() => {
+        completeDiskSessionHydrateIfActive(generation, () => setChatDiskSessionHydrated(true))
+      })
       .catch((error) => {
         Log.tag('chat-persistence').error('useChatDiskHydrateEffect failed', { error })
-      })
-      .finally(() => {
         completeDiskSessionHydrateIfActive(generation, () => {
-          setChatDiskSessionHydrated(true)
+          messageLatest.current.error({
+            title: tLatest.current('workspace.chatLoadFailed'),
+            description: AppError.getMessage(error),
+          })
         })
       })
 
@@ -107,6 +114,8 @@ export function useChatDiskHydrateEffect(): boolean {
     completeDiskSessionHydrateIfActive,
     isDiskSessionHydrateGenerationActive,
     isHydrated,
+    messageLatest,
+    tLatest,
     startDiskSessionHydrate,
   ])
 

@@ -1,6 +1,7 @@
 import type { ChatMessage, ContentBlock } from '@velaros/ipc/protocol'
 
 import type { BrowserElementSelection } from '@velaros-ai/velaros/browser/contracts'
+import { isRecord, isString } from '@velaros-ai/velaros/core'
 
 import type { ConversationRunChanges } from './ConversationRunChanges'
 import type { ConversationTransactionChange } from './ConversationTransactionChanges'
@@ -44,4 +45,24 @@ export interface ProductConversationMessage extends ChatMessage {
    */
   runChanges?: ConversationRunChanges
   transactionChanges?: ConversationTransactionChange[]
+}
+
+/** 这一版认得的块类型，按块联合穷举：新增块忘了登记会编译不过，而不是在读入时被当成认不出来的块去掉。 */
+const ProductConversationBlockTypes = new Set(
+  Object.keys({
+    text: true,
+    thinking: true,
+    'tool-call': true,
+    'script-execution': true,
+    interaction: true,
+    widget: true,
+    'assistant-generated-file': true,
+    'assistant-source': true,
+  } satisfies Record<ProductConversationContentBlock['type'], true>)
+)
+
+export function isProductConversationContentBlock(
+  value: unknown
+): value is ProductConversationContentBlock {
+  return isRecord(value) && isString(value.type) && ProductConversationBlockTypes.has(value.type)
 }

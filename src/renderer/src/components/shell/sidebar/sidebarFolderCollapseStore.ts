@@ -48,8 +48,6 @@ const sidebarFolderCollapseStore = createLocalStorageJsonStore<SidebarFolderColl
     updatedAt: 0,
   }),
   normalize: normalizeState,
-  readErrorMessage: '读取侧边栏文件夹折叠状态失败，使用默认展开状态',
-  writeErrorMessage: '写入侧边栏文件夹折叠状态失败',
 })
 
 export function readCollapsedSidebarFolderIds(storage?: StorageLike): ReadonlySet<string> {

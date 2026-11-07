@@ -1,27 +1,12 @@
-import { isArray, isFunction, isObject, Log } from '@velaros-ai/velaros/core'
+import { isNull, Log } from '@velaros-ai/velaros/core'
 type StorageLike = Pick<Storage, 'getItem' | 'removeItem' | 'setItem'>
-
 const log = Log.tag('local-storage-json-store')
-
-interface StorageLogger {
-  debug?: (message: string, meta?: Record<string, unknown>) => void
-  warn?: (message: string, meta?: Record<string, unknown>) => void
-}
 
 interface LocalStorageJsonStoreOptions<T> {
   key: string
-  fallback: T | (() => T)
-  normalize?: (value: unknown) => T
-  storage?: StorageLike
-  log?: StorageLogger
-  readErrorLevel?: 'debug' | 'warn'
-  readErrorMessage?: string
-  writeErrorLevel?: 'debug' | 'warn'
-  writeErrorMessage?: string
-  removeErrorLevel?: 'debug' | 'warn'
-  removeErrorMessage?: string
+  fallback: () => T
+  normalize: (value: unknown) => T
 }
-
 interface LocalStorageJsonStore<T> {
   read: (storage?: StorageLike) => T
   write: (value: T, storage?: StorageLike) => void
@@ -29,104 +14,43 @@ interface LocalStorageJsonStore<T> {
   remove: (storage?: StorageLike) => void
 }
 
-function cloneFallbackValue<T>(value: T): T {
-  if (!value || !isObject(value)) return value
-
-  try {
-    return structuredClone(value)
-  } catch (error) {
-    log.warn('structuredClone failed for localStorage fallback, using shallow copy', { error })
-    return isArray(value) ? ([...value] as T) : ({ ...value } as T)
-  }
-}
-
-function resolveFallback<T>(fallback: T | (() => T)): T {
-  return isFunction(fallback) ? fallback() : cloneFallbackValue(fallback)
-}
-
-function resolveStorage(storage?: StorageLike): Nullable<StorageLike> {
-  if (storage) return storage
-  return window.localStorage
-}
-
-function logStorageError(
-  level: 'debug' | 'warn',
-  key: string,
-  error: unknown,
-  log?: StorageLogger,
-  message?: string
-): void {
-  if (!message) return
-
-  log?.[level]?.(message, {
-    key,
-    error: String(error),
-  })
-}
-
 export function createLocalStorageJsonStore<T>({
   key,
   fallback,
   normalize,
-  storage,
-  log: storeLog,
-  readErrorLevel = 'debug',
-  readErrorMessage,
-  writeErrorLevel = 'warn',
-  writeErrorMessage,
-  removeErrorLevel = 'warn',
-  removeErrorMessage,
 }: LocalStorageJsonStoreOptions<T>): LocalStorageJsonStore<T> {
-  const read = (storageOverride?: StorageLike): T => {
+  const read = (storage?: StorageLike): T => {
     try {
-      const resolvedStorage = resolveStorage(storageOverride ?? storage)
-      if (!resolvedStorage) return resolveFallback(fallback)
-      const raw = resolvedStorage.getItem(key)
-      if (!raw) return resolveFallback(fallback)
-
-      const parsed = JSON.parse(raw)
-      return normalize ? normalize(parsed) : (parsed as T)
+      const raw = (storage ?? window.localStorage).getItem(key)
+      return isNull(raw) ? fallback() : normalize(JSON.parse(raw))
     } catch (error) {
-      log.warn(readErrorMessage ?? 'localStorage JSON read failed, using fallback', { key, error })
-      logStorageError(readErrorLevel, key, error, storeLog, readErrorMessage)
-      return resolveFallback(fallback)
+      log.warn('localStorage JSON read failed', { key, error })
+      return fallback()
     }
   }
-
-  const write = (value: T, storageOverride?: StorageLike): void => {
+  const write = (value: T, storage?: StorageLike): void => {
     try {
-      const resolvedStorage = resolveStorage(storageOverride ?? storage)
-      if (!resolvedStorage) return
-      resolvedStorage.setItem(key, JSON.stringify(value))
+      ;(storage ?? window.localStorage).setItem(key, JSON.stringify(value))
     } catch (error) {
-      log.warn(writeErrorMessage ?? 'localStorage write failed', { key, error })
-      logStorageError(writeErrorLevel, key, error, storeLog, writeErrorMessage)
+      log.warn('localStorage write failed', { key, error })
     }
   }
-
-  const update = (updater: (current: T) => T, storageOverride?: StorageLike): T => {
-    const next = updater(read(storageOverride))
-    write(next, storageOverride)
-    return next
-  }
-
-  const remove = (storageOverride?: StorageLike): void => {
+  const remove = (storage?: StorageLike): void => {
     try {
-      const resolvedStorage = resolveStorage(storageOverride ?? storage)
-      if (!resolvedStorage) return
-      resolvedStorage.removeItem(key)
+      ;(storage ?? window.localStorage).removeItem(key)
     } catch (error) {
-      log.warn(removeErrorMessage ?? 'localStorage remove failed', { key, error })
-      logStorageError(removeErrorLevel, key, error, storeLog, removeErrorMessage)
+      log.warn('localStorage remove failed', { key, error })
     }
   }
-
   return {
     read,
     write,
-    update,
     remove,
+    update(updater, storage) {
+      const next = updater(read(storage))
+      write(next, storage)
+      return next
+    },
   }
 }
-
 export type { StorageLike }

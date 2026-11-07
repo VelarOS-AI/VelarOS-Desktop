@@ -1,7 +1,7 @@
 import { type RendererPreferences } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
 
-import { isBoolean, isObject, isString, Log } from '@velaros-ai/velaros/core'
+import { isBoolean, isObject, isString } from '@velaros-ai/velaros/core'
 
 import { DefaultRendererPreferences } from '@shared/constants/config'
 import { createLocalStorageJsonStore, type StorageLike } from '@/utils/localStorageStore'
@@ -11,17 +11,13 @@ export const RENDERER_PREFERENCES_STORAGE_KEY = 'renderer-preferences'
 export const RENDERER_PREFERENCES_CHANGED_EVENT = 'velaros:renderer-preferences-changed'
 
 const AppLocales = new Set<AppLocale>(['zh-CN', 'en-US'])
-const log = Log.tag('renderer-preferences')
 const rendererPreferencesStore = createLocalStorageJsonStore({
   key: RENDERER_PREFERENCES_STORAGE_KEY,
-  fallback: DefaultRendererPreferences,
+  fallback: () => ({ ...DefaultRendererPreferences }),
   normalize: (value): RendererPreferences =>
     normalizeRendererPreferences(
       isObject(value) ? (value as Partial<RendererPreferences>) : undefined
     ),
-  log,
-  readErrorMessage: '读取 renderer preferences 失败，使用默认偏好',
-  writeErrorMessage: '写入 renderer preferences 失败',
 })
 
 function normalizeRendererPreferences(

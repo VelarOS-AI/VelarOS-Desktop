@@ -64,7 +64,6 @@ export class ConversationAgentTranscript {
     }
     if (event.type === 'text') this.phase = 'synthesizing'
     if (event.type === 'verification') this.phase = 'verifying'
-    if (event.type === 'throttled') this.phase = 'requesting-model'
     if (event.type === 'answer') this.phase = 'executing'
     if (this.phase !== previousPhase) this.onChange()
     if (event.type === 'turn') {

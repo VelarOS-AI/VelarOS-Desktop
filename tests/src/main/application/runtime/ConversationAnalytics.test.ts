@@ -30,10 +30,6 @@ function trace(
         cacheWriteTokens: null,
       },
     },
-    verification: {
-      attempts: [],
-      cost: { coverage: 'unknown', charges: [], totals: [], conflictingChargeIds: [] },
-    },
     request: {
       ref: { sessionId: 's', id: 'r0' },
       sequence: 0,

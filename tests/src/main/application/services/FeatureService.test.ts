@@ -198,25 +198,6 @@ test('Codex 显式调用策略控制本轮发现，手动选择传入默认提�
   }
 })
 
-test('旧安装项无需重写文件或改变代次，也能识别 Codex 调用策略', async () => {
-  const f = await fixture()
-  await writeFile(
-    join(f.source, 'SKILL.md'),
-    '---\nname: legacy-codex\ndescription: Original description\n---\nOriginal instructions'
-  )
-  await mkdir(join(f.source, 'agents'))
-  await writeFile(
-    join(f.source, 'agents/openai.yaml'),
-    'interface:\n  display_name: Existing Codex Skill\npolicy:\n  allow_implicit_invocation: false\n'
-  )
-  const old = await f.registry.install({ directory: f.source }, new AbortController().signal)
-  const feature = (await f.service.catalog()).find((item) => item.id === 'legacy-codex')!
-  expect(feature.generation).toBe(old.generation)
-  expect(feature.name).toBe('Existing Codex Skill')
-  expect(feature.implicit).toBe(false)
-  expect(await f.service.runtime([]).list()).toEqual([])
-})
-
 test('停用和重新启用产生新的授权代次，旧队列不会自动恢复权限', async () => {
   const f = await fixture()
   await f.installSource()
@@ -273,7 +254,7 @@ test('分发安装在同一索引发布资源和 Skill，校验失败保留当�
   expect((await f.registry.list()).filter((item) => item.manifest.name === before.id)).toHaveLength(
     1
   )
-  expect(f.archives.read()).toEqual([])
+  expect(await readdir(join(f.root, 'plugins/packages'))).toEqual([])
   expect(f.service.resourceRoot('markitdown')).toContain('resources')
   f.badChecksum()
   await expect(
@@ -281,26 +262,6 @@ test('分发安装在同一索引发布资源和 Skill，校验失败保留当�
   ).rejects.toThrow('checksum')
   expect((await f.service.catalog()).find((item) => item.id === before.id)?.generation).toBe(
     before.generation
-  )
-})
-
-test('旧插件迁移成功后移出旧索引，内部 Skill 和运行资源归同一个 Feature', async () => {
-  const f = await fixture()
-  const generation = randomUUID()
-  await cp(await f.pluginSource(), f.archives.directory(generation), { recursive: true })
-  await f.archives.write([
-    { manifest: f.archives.catalog()[0]!, generation, activation: randomUUID(), enabled: false },
-  ])
-  await f.service.initialize()
-  const features = (await f.service.catalog()).filter(
-    (item) => item.distributionId === 'markitdown'
-  )
-  expect(features).toHaveLength(1)
-  expect(features[0]?.installed).toBe(true)
-  expect(features[0]?.enabled).toBe(false)
-  expect(f.archives.read()).toEqual([])
-  expect((await f.registry.list())[0]?.manifest.contribution.instructions).toBe(
-    'skills/markitdown/SKILL.md'
   )
 })
 

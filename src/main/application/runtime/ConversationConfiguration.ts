@@ -94,7 +94,6 @@ export class ConversationConfiguration implements ConversationConfigurationApi {
       ),
       provider: resolved.providerId,
       confirmationMode: system.advancedRuntime.permissionConfirmationMode,
-      completionPolicy: system.advancedRuntime.completionPolicy,
       toolProtocol:
         system.advancedRuntime.toolProtocol === 'text' ||
         system.advancedRuntime.toolProtocol === 'tools'

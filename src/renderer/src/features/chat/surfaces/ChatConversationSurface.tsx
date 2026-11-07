@@ -26,7 +26,6 @@ import type { ChatConversationPaneProps, ConversationView } from '@velaros-ai/ui
 import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
-import { ChatModelWaitNotice } from '@/components/chat/conversation/ChatModelWaitNotice'
 import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
 import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 import {
@@ -172,12 +171,7 @@ export function ChatConversationSurface({
       }
       scrollRef={scrollRef}
       scrollNavigatorHidden={scrollNavigatorHidden}
-      streamSlot={
-        <>
-          <ChatModelWaitNotice sessionId={sessionId} />
-          {streamSlot}
-        </>
-      }
+      streamSlot={<>{streamSlot}</>}
       variant={variant}
       onOpenBrowserLink={onOpenBrowserLink}
       onOpenFileChange={onOpenFileChange}

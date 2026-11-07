@@ -74,7 +74,7 @@ for (const mode of ['complete', 'cancel', 'deadline']) {
           yield { type: 'finish', reason: 'stop' }
         },
       }
-      const handle = await new WorkspaceSession(undefined, shells, process.execPath).open({
+      const handle = await new WorkspaceSession(shells, process.execPath).open({
         sessionId: `budget-${mode}`,
         dataDir: join(directory, 'state'),
         shellRoot: directory,
@@ -103,8 +103,9 @@ for (const mode of ['complete', 'cancel', 'deadline']) {
       const [worker] = JSON.parse(await readFile(join(directory, 'profiles.json'), 'utf8'))
       assert.equal(worker.name, 'worker')
       assert.equal(worker.timeoutMs, 14_400_000)
-      for (const field of ['turns', 'modelCalls', 'modelTokens'])
-        assert.equal(worker[field], Number.MAX_SAFE_INTEGER)
+      assert.equal(worker.turns, Number.MAX_SAFE_INTEGER)
+      assert.equal(worker.modelCalls, undefined)
+      assert.equal(worker.modelTokens, undefined)
       if (mode === 'cancel') controller.abort()
       if (mode === 'deadline') assert.equal(childTiming.deadline, deadline)
       else assert(childTiming.remainingMs > 3 * 60 * 60 * 1000)

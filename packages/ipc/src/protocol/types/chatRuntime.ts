@@ -7,8 +7,6 @@ export interface StreamPhasePayload {
   teamPhase: TeamExecutionPhase
   /** 仅已接受的真实交互回答置位；模型继续输出不代表用户已经回答。 */
   interactionResolved?: true
-  /** 任务预算等待独立于网络重试；普通 phase 到达即清除。 */
-  modelWait?: { retryAt: number; message: string }
 }
 
 type ChatContextUsageAccountingSource =
@@ -18,8 +16,8 @@ type ChatContextUsageAccountingConfidence = 'high' | 'medium' | 'low'
 
 export interface StreamUsageTelemetryPayload {
   kind: 'usage-telemetry'
-  /** 单次模型请求身份；恢复或补齐用量沿用同一身份。旧日志可缺省。 */
-  requestId?: string
+  /** 单次模型请求身份；恢复或补齐用量沿用同一身份。 */
+  requestId: string
   /** 已报告、尚在请求中或供应方缺失；缺失不等于零。 */
   coverage?: 'known' | 'unknown' | 'inflight'
   turn: Nullable<number>
@@ -110,9 +108,6 @@ interface StreamVerificationCheck {
   readonly verifierId?: string
   readonly verifierVersion?: string
   readonly evidenceRefs?: readonly StreamVerificationReference[]
-  readonly proofRef?: StreamVerificationReference
-  readonly reusedFrom?: StreamVerificationReference
-  readonly applicability?: 'current' | 'historical' | 'unknown'
   readonly requirement?: {
     readonly id: string
     readonly label: string

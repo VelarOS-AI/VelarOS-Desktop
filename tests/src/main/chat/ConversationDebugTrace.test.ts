@@ -38,10 +38,6 @@ function turn(index: number, overrides: Partial<ActTurnTrace> = {}): ActTurnTrac
         cacheWriteTokens: 0,
       },
     },
-    verification: {
-      attempts: [],
-      cost: { coverage: 'unknown', charges: [], totals: [], conflictingChargeIds: [] },
-    },
     request: record(sequence, 'model-request', 'sealed'),
     requestSummary: {
       model: 'gpt-5.5',
@@ -150,13 +146,6 @@ function pages(turns: ActTurnTrace[], branches: ActTracePage['branches'] = []) {
           inflight: page.filter((item) => item.modelAccounting.usage.coverage === 'inflight')
             .length,
         },
-        verificationScope: 'session',
-        verificationCost: {
-          coverage: 'unknown',
-          charges: [],
-          totals: [],
-          conflictingChargeIds: [],
-        },
       },
       nextAfter: rest.length > page.length ? page.at(-1)!.request.sequence : null,
       snapshotVersion: 1,
@@ -237,6 +226,7 @@ void test('pages are read until the end, projected as they arrive, and all turns
   const turns = Array.from({ length: 205 }, (_, index) => turn(index + 1))
   const { read, queries } = pages(turns, [
     {
+      rootTaskId: 'fixture-root-task',
       sessionId: 'agent:root:job-1',
       parentSessionId: 'root',
       rootSessionId: 'root',

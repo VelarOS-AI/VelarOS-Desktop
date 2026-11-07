@@ -37,7 +37,6 @@ export function applyPhaseState(
     session: createRuntimeUpdatedSession(session, {
       status: 'running',
       teamPhase: payload.teamPhase ?? session.runtime.teamPhase,
-      modelWait: payload.modelWait,
       connectionRetryAttempt: null,
       connectionRetryMaxAttempts: null,
       connectionRetryMessage: null,
@@ -54,7 +53,6 @@ export function applyTurnStartState(
       createRuntimeUpdatedSession(session, {
         status: 'running',
         teamPhase: 'requesting-model',
-        modelWait: undefined,
         activeTurn: payload.turn ?? session.runtime.activeTurn,
         connectionRetryAttempt: null,
         connectionRetryMaxAttempts: null,
@@ -123,7 +121,6 @@ export function applyTurnEndState(
         teamPhase: session.runtime.teamPhase,
         activeTurn: null,
         completedTurns: payload.turn ?? session.runtime.completedTurns,
-        modelWait: undefined,
         connectionRetryAttempt: null,
         connectionRetryMaxAttempts: null,
         connectionRetryMessage: null,
@@ -160,7 +157,6 @@ export function applyReconnectingState(
         connectionRetryAttempt: payload.attempt,
         connectionRetryMaxAttempts: maxAttempts,
         connectionRetryMessage: errorMessage,
-        modelWait: undefined,
       }),
       'reconnecting',
       reconnectingTracePayload

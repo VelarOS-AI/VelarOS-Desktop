@@ -1,6 +1,6 @@
 import type { StreamUsageTelemetryPayload } from '@velaros/ipc/protocol'
 
-import { isArray, isFiniteNumber, isPresent, toNullable } from '@velaros-ai/velaros/core'
+import { isArray, isFiniteNumber, isPresent } from '@velaros-ai/velaros/core'
 
 /** 用量以请求身份建立不可变平衡索引；磁盘仍存普通记录数组。 */
 interface UsageNode {
@@ -19,13 +19,8 @@ interface ChatUsageLedger {
 }
 
 export type ChatUsageRecords = ChatUsageLedger | StreamUsageTelemetryPayload[]
-
 function usageRequestIdentity(value: StreamUsageTelemetryPayload): string {
-  return JSON.stringify(
-    value.requestId
-      ? ['request', value.requestId]
-      : ['legacy', value.turn, value.timestamp, value.model, toNullable(value.provider)]
-  )
+  return value.requestId
 }
 
 function node(

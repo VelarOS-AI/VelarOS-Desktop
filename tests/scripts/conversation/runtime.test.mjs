@@ -777,7 +777,6 @@ async function fixture(t, generate, overrides = {}) {
       return {
         model,
         confirmationMode: 'standard-open',
-        completionPolicy: overrides.fixtureCompletionPolicy?.() ?? 'standard',
       }
     },
     stream: () => ({
@@ -812,37 +811,6 @@ async function fixture(t, generate, overrides = {}) {
     configurations: () => configurations,
   }
 }
-
-test('Desktop completion policy changes on the next submission in the same workspace and survives reopening', async (t) => {
-  let policy = 'standard'
-  const f = await fixture(
-    t,
-    async function* (frame) {
-      yield { type: 'text', text: done(frame, 'Ready.') }
-      yield { type: 'finish', reason: 'stop' }
-    },
-    { fixtureCompletionPolicy: () => policy }
-  )
-  for (const [selected, expectedVerified, expectedReviews] of [
-    ['standard', false, 0],
-    ['model-review', true, 2],
-    ['standard', false, 2],
-  ]) {
-    policy = selected
-    const run = f.runtime.resolve('session').submit({}, request(f.workspace, 'Reply with Ready.'))
-    await run.accepted
-    await run.completed
-    assert.equal(f.events.at(-1).payload.kind, 'done')
-    const verification = f.events.findLast(
-      (event) => event.payload?.kind === 'verification'
-    ).payload
-    assert.equal(verification.completed, true)
-    assert.equal(verification.verified, expectedVerified)
-    assert.equal(f.reviewFrames.length, expectedReviews)
-    if (expectedVerified) assert.equal(verification.scope, 'independent-model-review')
-  }
-  assert.equal(f.configurations(), 3)
-})
 
 test(
   'Desktop sends through the real ScriptAct loop, edits a file, runs a command, streams and restores context',
@@ -1213,40 +1181,6 @@ test('rejected provider responses show recovery attempts instead of new request 
   )
   assert.equal(f.frames.length, 3)
   assert.equal(states.at(-1).kind, 'done', states.at(-1).message)
-})
-
-test('model budget waiting is visible before stop and never reports a network reconnect', async (t) => {
-  const retryAfterMs = 16 * 60 * 60 * 1000
-  const f = await fixture(t, async function* () {}, {
-    open: async () => ({
-      session: {
-        async *submit() {
-          yield {
-            type: 'input',
-            source: 'submit',
-            runId: 'limited',
-            ref: { sessionId: 'session', id: 'input' },
-          }
-          yield { type: 'throttled', runId: 'limited', retryAfterMs }
-          yield { type: 'state', runId: 'limited', status: 'cancelled' }
-        },
-      },
-      close: async () => {},
-    }),
-  })
-  const started = Date.now()
-  const run = f.runtime.resolve('session').submit({}, request(f.workspace))
-  await run.accepted
-  await run.completed
-  const waiting = f.events.find((event) => event.payload?.modelWait)
-  assert.equal(waiting.payload.kind, 'phase')
-  assert(waiting.payload.modelWait.retryAt >= started + retryAfterMs)
-  assert.match(waiting.payload.modelWait.message, /960/)
-  assert.equal(
-    f.events.some((event) => event.payload?.kind === 'reconnecting'),
-    false
-  )
-  assert.equal(f.events.at(-1).payload.kind, 'aborted')
 })
 
 test('a changed workspace fails admission instead of reopening context on a different resource', async (t) => {
@@ -2707,76 +2641,6 @@ for (const failingPhase of ['preview', 'rejected']) {
   })
 }
 
-test('conversation configuration reads current settings and preserves selected model, reasoning and session identity', async () => {
-  let version = 1
-  const resolvedSelections = []
-  const providerCalls = []
-  const configuration = createConversationConfiguration({
-    read: () => ({
-      chat: { provider: 'chosen', model: `model-${version}` },
-      system: {
-        advancedRuntime: {
-          permissionConfirmationMode: version === 1 ? 'standard-open' : 'never-ask',
-          toolProtocol: version === 1 ? 'text' : 'tools',
-          completionPolicy: version === 1 ? 'standard' : 'model-review',
-        },
-      },
-    }),
-    selectModel: (chat, _system, request) => ({
-      ...chat,
-      model: request.model ?? chat.model,
-    }),
-    modelResolver: {
-      resolve: async (selection) => {
-        resolvedSelections.push(selection)
-        return {
-          providerId: selection.provider,
-          model: selection.model,
-          contextWindow: 64000,
-          modelRequestOptions: { runtimeContext: { source: 'desktop' } },
-          provider: (id, options) => {
-            providerCalls.push({ id, options })
-            return {
-              specificationVersion: 'v3',
-              provider: 'test',
-              modelId: id,
-            }
-          },
-        }
-      },
-    },
-  })
-  const first = await configuration.configure(
-    { sessionId: 'first', reasoningLevel: 'high' },
-    new AbortController().signal
-  )
-  version = 2
-  const second = await configuration.configure(
-    { sessionId: 'second', model: 'explicit' },
-    new AbortController().signal
-  )
-  assert.equal(first.model.id, 'chosen/model-1')
-  assert.equal(second.model.id, 'chosen/explicit')
-  assert.equal(resolvedSelections[0].reasoningLevel, 'high')
-  assert.deepEqual(providerCalls[1].options.runtimeContext, {
-    source: 'desktop',
-    sessionId: 'second',
-  })
-  assert.equal(second.confirmationMode, 'never-ask')
-  assert.equal(first.toolProtocol, 'text')
-  assert.equal(second.toolProtocol, 'tools')
-  const reopened = await configuration.configure(
-    { sessionId: 'first' },
-    new AbortController().signal
-  )
-  assert.equal(reopened.toolProtocol, 'tools')
-  assert.equal(first.completionPolicy, 'standard')
-  assert.equal(second.completionPolicy, 'model-review')
-  assert.equal(reopened.completionPolicy, 'model-review')
-  assert.equal(first.toolProtocol, 'text')
-  assert(first.model.limits.inputTokens + first.model.limits.outputTokens < 64000)
-})
-
 test('cancellation during model resolution never constructs a provider model', async () => {
   const controller = new AbortController()
   let reads = 0
@@ -3559,7 +3423,7 @@ test(
       {
         control: async (options) => {
           controlOptions = options
-          return new WorkspaceSession(undefined, f.shells).openControl(options)
+          return new WorkspaceSession(f.shells, process.execPath).openControl(options)
         },
       }
     )
@@ -3581,7 +3445,9 @@ test(
     await reopened.close()
     assert(controlOptions)
     // 独立冷打开持久目录；必须在 fixture 删除目录前释放 SQLite 句柄。
-    const coldHandle = await new WorkspaceSession(undefined, f.shells).openControl(controlOptions)
+    const coldHandle = await new WorkspaceSession(f.shells, process.execPath).openControl(
+      controlOptions
+    )
     try {
       const restored = []
       const board = new ConversationAgentBoard((value) => restored.push(value))

@@ -223,7 +223,7 @@ export class FeatureImport {
       prompt: codex?.interface?.default_prompt ?? '',
       instructions: markdown ? instructions : undefined,
       implicit: codex?.policy?.allow_implicit_invocation ?? true,
-      source: codex ? 'codex' : pkg ? 'legacy' : 'markdown',
+      source: codex ? 'codex' : pkg ? 'native' : 'markdown',
       toolDependencies: codex?.dependencies?.tools?.map((tool) => JSON.stringify(tool)) ?? [],
       diagnostics: codex?.dependencies?.tools?.length
         ? ['Codex tool dependencies require matching configured host tools.']
@@ -311,7 +311,7 @@ export class FeatureImport {
       description: plugin.description,
       version: plugin.version,
       instructions: entry,
-      source: 'legacy',
+      source: 'native',
       distributionId: plugin.id,
       permissions: plugin.permissions,
     })

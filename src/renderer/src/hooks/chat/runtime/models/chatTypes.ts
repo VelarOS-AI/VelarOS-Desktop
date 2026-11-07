@@ -81,7 +81,6 @@ export interface ChatRuntimeState {
   connectionRetryAttempt: Nullable<number>
   connectionRetryMaxAttempts: Nullable<number>
   connectionRetryMessage: Nullable<string>
-  modelWait?: { retryAt: number; message: string }
   lastRunStartedAt: Nullable<number>
   lastRunFinishedAt: Nullable<number>
   awaitingConfirmationId?: LooseOptional<string>

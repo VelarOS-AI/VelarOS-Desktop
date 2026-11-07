@@ -120,7 +120,7 @@
       "name": "@velaros/ipc",
       "version": "0.1.0",
       "dependencies": {
-        "@velaros-ai/velaros": "0.7.0",
+        "@velaros-ai/velaros": "0.8.0",
       },
     },
   },

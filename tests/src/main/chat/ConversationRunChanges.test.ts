@@ -151,11 +151,7 @@ function page(
         gaps: [],
       })),
     },
-    accounting: {
-      modelRequests: { known: 0, unknown: 0, inflight: 0 },
-      verificationScope: 'session',
-      verificationCost: { coverage: 'complete', charges: [], totals: [], conflictingChargeIds: [] },
-    },
+    accounting: { modelRequests: { known: 0, unknown: 0, inflight: 0 } },
   } as ActTracePage
 }
 
@@ -279,6 +275,7 @@ void test('includes owned child invocations and keeps same paths in bound roots 
   let active = false
   const branches: ActTracePage['branches'] = [
     {
+      rootTaskId: 'fixture-root-task',
       sessionId: 'child',
       rootSessionId: 's',
       parentSessionId: 's',

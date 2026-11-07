@@ -1,6 +1,7 @@
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import { isBlank, isEmpty, isPlainObject, isString, Log } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { rendererIpc } from '@/ipc'
@@ -130,38 +131,29 @@ export function saveFolderRegistryToDiskSync(state: ChatState): void {
 }
 
 export async function loadFolderRegistryFromDisk(): Promise<Nullable<ChatFolderRegistrySnapshot>> {
-  try {
-    const result = await rendererIpc.chat.loadFolderRegistry()
-    return result.ok ? result.data : null
-  } catch (error) {
-    Log.tag('chat-persistence').error('loadFolderRegistryFromDisk failed', { error })
-    return null
-  }
+  const result = await rendererIpc.chat.loadFolderRegistry()
+  return Result.unwrap(result)
 }
 
-function restoreSessionDataFromDisk(data: string): Nullable<ChatSession> {
-  try {
-    const parsed = JSON.parse(data) as unknown
-    if (!isFlatWorkspaceSessionRecord(parsed)) return null
+function restoreSessionDataFromDisk(data: string): ChatSession {
+  const parsed = JSON.parse(data) as unknown
+  if (!isFlatWorkspaceSessionRecord(parsed))
+    throw new AppError('VALIDATION', 'Unsupported persisted conversation format')
 
-    const session = restoreSessionFromDisk(parsed as StoredChatSession)
-    const composer = (
-      parsed as {
-        composer?: {
-          draft: ReturnType<typeof snapshotComposerDraft>
-          queue: ReturnType<typeof queuedComposerDraftStore.serialize>
-        }
+  const session = restoreSessionFromDisk(parsed as StoredChatSession)
+  const composer = (
+    parsed as {
+      composer?: {
+        draft: ReturnType<typeof snapshotComposerDraft>
+        queue: ReturnType<typeof queuedComposerDraftStore.serialize>
       }
-    ).composer
-    if (composer) {
-      restoreComposerDraft(session.id, composer.draft)
-      queuedComposerDraftStore.restore(session.id, composer.queue)
     }
-    return session
-  } catch (error) {
-    Log.tag('chat-persistence').error('failed to parse session from disk', { error })
-    return null
+  ).composer
+  if (composer) {
+    restoreComposerDraft(session.id, composer.draft)
+    queuedComposerDraftStore.restore(session.id, composer.queue)
   }
+  return session
 }
 
 /**
@@ -185,52 +177,39 @@ function isFlatWorkspaceSessionRecord(record: unknown): boolean {
 export async function loadStartupSessionFromDisk(): Promise<
   Nullable<RestoredStartupChatDiskState>
 > {
-  try {
-    markChatStartup('chat-startup-session:request')
-    const result = await rendererIpc.chat.loadStartupSessionState()
-    markChatStartup('chat-startup-session:response')
-    if (!result.ok || !result.data.activeEntry) return null
+  markChatStartup('chat-startup-session:request')
+  const result = await rendererIpc.chat.loadStartupSessionState()
+  markChatStartup('chat-startup-session:response')
+  const state = Result.unwrap(result)
+  if (!state.activeEntry) return null
 
-    const session = restoreSessionDataFromDisk(result.data.activeEntry.data)
-    markChatStartup('chat-startup-session:restored')
-    if (!session) return null
+  const session = restoreSessionDataFromDisk(state.activeEntry.data)
+  markChatStartup('chat-startup-session:restored')
 
-    const [reconciled] = await reconcileSessionsPendingInteractionWithMain([session])
-    markChatStartup('chat-startup-session:pending-reconciled')
-    if (!reconciled) return null
+  const [reconciled] = await reconcileSessionsPendingInteractionWithMain([session])
+  markChatStartup('chat-startup-session:pending-reconciled')
 
-    return {
-      session: reconciled,
-      activeSessionId: reconciled.id,
-      sessionCount: result.data.sessionCount,
-    }
-  } catch (error) {
-    Log.tag('chat-persistence').error('loadStartupSessionFromDisk failed', { error })
-    return null
+  return {
+    session: reconciled,
+    activeSessionId: reconciled.id,
+    sessionCount: state.sessionCount,
   }
 }
 
 export async function loadAllSessionsFromDisk(): Promise<Nullable<RestoredChatDiskState>> {
-  try {
-    markChatStartup('chat-all-sessions:request')
-    const result = await rendererIpc.chat.loadAllSessionStates()
-    markChatStartup('chat-all-sessions:response')
-    if (!result.ok || isEmpty(result.data)) return null
+  markChatStartup('chat-all-sessions:request')
+  const result = await rendererIpc.chat.loadAllSessionStates()
+  markChatStartup('chat-all-sessions:response')
+  const entries = Result.unwrap(result)
+  if (isEmpty(entries)) return null
 
-    const sessions = result.data.flatMap(({ data }) => {
-      const session = restoreSessionDataFromDisk(data)
-      return session ? [session] : []
-    })
+  const sessions = entries.map(({ data }) => restoreSessionDataFromDisk(data))
 
-    const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
-    if (isEmpty(startupSessions)) return null
+  const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
+  if (isEmpty(startupSessions)) return null
 
-    const reconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
-    const sorted = sortSessions(reconciled)
-    markChatStartup('chat-all-sessions:restored')
-    return { sessions: sorted, activeSessionId: sorted[0].id }
-  } catch (error) {
-    Log.tag('chat-persistence').error('loadAllSessionsFromDisk failed', { error })
-    return null
-  }
+  const reconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
+  const sorted = sortSessions(reconciled)
+  markChatStartup('chat-all-sessions:restored')
+  return { sessions: sorted, activeSessionId: sorted[0].id }
 }

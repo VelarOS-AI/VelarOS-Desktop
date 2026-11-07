@@ -34,9 +34,12 @@ const pricingCatalog: ModelPricingCatalog = {
   ],
 }
 
+let usageRequest = 0
+
 function usage(fields: Partial<StreamUsageTelemetryPayload>): StreamUsageTelemetryPayload {
   return {
     kind: 'usage-telemetry',
+    requestId: `fixture-${++usageRequest}`,
     timestamp: now - 60_000,
     turn: 1,
     model: 'openai/gpt-5.5',

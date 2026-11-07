@@ -119,7 +119,7 @@ const runtime = createConversationRuntime({
   dataDir: join(root, 'context'),
   workspace: () => workspace,
   shellRoot: () => workspace,
-  configure: async () => ({ model, confirmationMode: 'never-ask', toolProtocol: 'text', completionPolicy: 'model-review' }),
+  configure: async () => ({ model, confirmationMode: 'never-ask', toolProtocol: 'text' }),
   stream: (win, sessionId, onFailure) => (bridge = new ChatStreamBridge({
     window: win, sourceSessionId: sessionId, recovery, onRecoveryFailure: onFailure,
   })),

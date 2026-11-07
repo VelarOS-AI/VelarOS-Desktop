@@ -45,7 +45,6 @@ export class FeatureService {
   private readonly installations = new Set<Promise<void>>()
   private readonly definitions = new Map<string, FeatureDefinition>()
   private records: readonly SkillRecord[] = []
-  private initialized?: Promise<void>
   private disposed = false
   private readonly enabledIds = new Set<string>()
   private permissionDeclarations: ReadonlyArray<{
@@ -69,43 +68,6 @@ export class FeatureService {
   }
 
   public async initialize(): Promise<void> {
-    this.initialized ??= this.migrate().catch((error) => {
-      this.initialized = undefined
-      throw error
-    })
-    return this.initialized
-  }
-
-  private async migrate(): Promise<void> {
-    let legacy = this.archives.read()
-    for (const item of legacy) {
-      const prepared = await this.importer.prepare(
-        this.archives.directory(item.generation),
-        new AbortController().signal
-      )
-      try {
-        const installed = (await this.registry.list()).find(
-          (record) => record.manifest.name === prepared.definition.id
-        )
-        if (installed) {
-          const definition = await this.store.definition(installed)
-          if (definition.distributionId !== item.manifest.id)
-            throw new AppError(
-              'CONFLICT',
-              'Legacy Feature identity conflicts with an installed package'
-            )
-        } else
-          await this.registry.install(
-            { directory: prepared.directory },
-            new AbortController().signal
-          )
-        if (!item.enabled) await this.store.setEnabled(prepared.definition.id, false)
-        legacy = legacy.filter((record) => record.generation !== item.generation)
-        await this.archives.write(legacy)
-      } finally {
-        await prepared.release()
-      }
-    }
     await this.refreshRecords()
   }
 
@@ -117,7 +79,6 @@ export class FeatureService {
   }
 
   public async catalog(): Promise<readonly DesktopFeature[]> {
-    await this.initialize()
     await this.refreshRecords()
     const state = await this.store.read()
     const installed = this.records.map((record): DesktopFeature => ({
@@ -318,7 +279,7 @@ export class FeatureService {
 
   public async collect(): Promise<void> {
     await this.initialize()
-    if (!(await this.store.hasLegacyUsers())) await this.archives.collect()
+    await this.archives.collect()
     await this.registry.collect()
   }
 

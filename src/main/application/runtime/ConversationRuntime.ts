@@ -20,7 +20,6 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import type { MarkItDownLaunchSpec } from '@velaros-ai/velaros/office'
 import type { ActPresentation } from '@velaros-ai/velaros/renderer'
 import { createActEventProjector } from '@velaros-ai/velaros/renderer'
-import type { CodeRunnerApi } from '@velaros-ai/velaros/script'
 import type { SessionsSpacePort } from '@velaros-ai/velaros/sessions'
 import type { SkillRegistryApi } from '@velaros-ai/velaros/skills'
 import type { WebSpacePort } from '@velaros-ai/velaros/web'
@@ -46,7 +45,6 @@ import {
   conversationDone,
   stalledMessage,
   terminalStatusMessage,
-  throttledMessage,
   toConversationInput,
   usageTelemetryFromProvider,
 } from '../../domain/rules/ConversationRules'
@@ -126,11 +124,9 @@ interface ConversationRuntimeOptions {
   features?: FeatureService
   feedback?: AgentFeedbackApi
   /** 产品随包提供的标准 Node 可执行文件；Node 测试宿主可使用自身入口。 */
-  nodeExecutable?: string
+  nodeExecutable: string
   /** 发行版独立 Node 的默认 npm 环境根目录。 */
   nodePackagesDirectory?: string
-  /** 宿主明确提供执行进程，主聊天不自行选择进程实现。 */
-  runner?: CodeRunnerApi
   /** 应用共用的本机 shell 宿主：每轮借用，会话删除时停掉它的后台任务。 */
   shells: ShellHostRegistryApi
   /** 产品会话数据根目录。 */
@@ -231,7 +227,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
 
   public constructor(private readonly options: ConversationRuntimeOptions) {
     this.workspace = new WorkspaceSession(
-      options.runner,
       options.shells,
       options.nodeExecutable,
       options.nodePackagesDirectory,
@@ -1218,16 +1213,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
           interactionResolved: true,
         })
         break
-      case 'throttled':
-        sink.handleExecutionState({
-          kind: 'phase',
-          teamPhase: 'requesting-model',
-          modelWait: {
-            retryAt: Date.now() + event.retryAfterMs,
-            message: throttledMessage(event.retryAfterMs, run.locale),
-          },
-        })
-        break
       case 'state':
         // 每次传输重发都会紧跟 thinking；响应接受前不能用它抹掉恢复进度。
         if (event.status === 'thinking' && run.requestRecovery) break
@@ -1246,9 +1231,6 @@ export class ConversationRuntime implements ConversationRuntimeApi {
         sink.handleExecutionState(
           usageTelemetryFromProvider(event, {
             turn: run.presentation?.turn ?? 0,
-            requestId: run.presentation?.turnId
-              ? `${event.runId}:${run.presentation.turnId}`
-              : undefined,
             provider: run.provider,
             model: run.modelId ?? '',
             timestamp: Date.now(),

@@ -43,7 +43,6 @@ export const DefaultSystemConfig: SystemConfig = {
   memory: { enabled: true },
   advancedRuntime: {
     toolProtocol: 'auto',
-    completionPolicy: 'standard',
     productAnalyticsEnabled: true,
     productAnalyticsNoticeRequired: false,
     productAnalyticsNoticeResolved: false,

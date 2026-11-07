@@ -49,20 +49,3 @@ void describe('正式版执行模式持久化', () => {
     assert.equal(second.goalMode, first.goalMode)
   })
 })
-
-void test('历史会话迁移丢弃旧模式、提示特性与上下文视图字段，保存后保持工作区设置', () => {
-  const retired = ['pureChatMode', 'promptFeatures', 'contextView', 'contextViewStore']
-  const legacy = {
-    ...storedSession({ executionModes: ['plan'] }),
-    pureChatMode: true,
-    promptFeatures: ['html-artifact'],
-    contextView: { id: 'view-1', messages: [{ role: 'user', content: '压缩前的正文' }] },
-    contextViewStore: { activeViewId: 'view-1', views: [{ id: 'view-1' }], maxViews: 8 },
-  }
-  const restored = restoreSessionFromDisk(legacy)
-  for (const field of retired) assert.equal(field in restored, false, field)
-  assert.equal(restored.planMode, true)
-  const written = JSON.parse(serializeSessionForDisk(restored))
-  for (const field of retired) assert.equal(field in written, false, field)
-  assert.deepEqual(written.executionModes, ['plan'])
-})

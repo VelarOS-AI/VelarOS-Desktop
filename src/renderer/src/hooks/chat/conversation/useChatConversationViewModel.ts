@@ -129,7 +129,6 @@ export function useChatConversationViewModel({
     runtime.status,
     runtime.awaitingInputQuestion ?? '',
     runtime.awaitingConfirmationMessage ?? '',
-    runtime.modelWait?.retryAt ?? '',
     currentSession.workerThreads.length,
     last(currentSession.workerThreads)?.updatedAt ?? '',
   ].join(':')
@@ -166,7 +165,6 @@ export function useChatConversationViewModel({
       message: streamingAssistantMessage
         ? projectProductConversationMessageForUi(streamingAssistantMessage)
         : undefined,
-      waitMessage: runtime.modelWait?.message,
       locale,
       pathFormatter: (path) =>
         formatWorkspacePathForDisplay(

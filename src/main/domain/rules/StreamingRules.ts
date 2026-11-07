@@ -65,9 +65,6 @@ const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.
       kind: z.literal('phase'),
       teamPhase: z.string(),
       interactionResolved: z.literal(true).optional(),
-      modelWait: z
-        .object({ retryAt: z.number().finite().nonnegative(), message: z.string() })
-        .optional(),
     }),
     z.object({ kind: z.literal('turn-start'), turn: z.number() }),
     z.object({ kind: z.literal('turn-end'), turn: z.number() }),
@@ -89,9 +86,6 @@ const StreamStateCheckedPayloadSchema: z.ZodType<StreamStateCheckedPayload> = z.
             verifierId: z.string().optional(),
             verifierVersion: z.string().optional(),
             evidenceRefs: z.array(VerificationReferenceSchema).max(8).optional(),
-            proofRef: VerificationReferenceSchema.optional(),
-            reusedFrom: VerificationReferenceSchema.optional(),
-            applicability: z.enum(['current', 'historical', 'unknown']).optional(),
             requirement: z
               .object({
                 id: z.string().min(1),

@@ -58,12 +58,9 @@ const persistedWorkspaceMapStore = createLocalStorageJsonStore<
   Record<string, Partial<PersistedSessionWorkspace>>
 >({
   key: SESSION_WORKSPACE_STORAGE_KEY,
-  fallback: {},
+  fallback: () => ({}),
   normalize: (value) =>
     value && isObject(value) ? (value as Record<string, Partial<PersistedSessionWorkspace>>) : {},
-  log,
-  readErrorMessage: '工作区快照读取失败',
-  writeErrorMessage: '工作区快照写入失败',
 })
 
 function normalizeProjectRoots(roots: string[]): string[] {

@@ -58,6 +58,7 @@ const StateSamples: Record<StreamStatePayload['kind'], StreamStatePayload> = {
   'turn-end': { kind: 'turn-end', turn: 1 },
   'turn-start': { kind: 'turn-start', turn: 1 },
   'usage-telemetry': {
+    requestId: 'run:request',
     confidence: 'high',
     inputTokens: 1,
     kind: 'usage-telemetry',
@@ -223,8 +224,6 @@ void test('delivery records preserve requirement, artifact and proof identities 
           { identity: 'examples/demo.mjs', contentHash: 'actual-digest', revision: 'v2' },
         ],
         evidenceRefs: [{ sessionId: 'session', id: 'test-output' }],
-        proofRef: { sessionId: 'session', id: 'verification-proof' },
-        applicability: 'current',
         scope: 'example behavior',
         checkedAt: '2026-10-07T12:00:00.000Z',
         verifierId: 'example-runner',

@@ -6,18 +6,11 @@ import { join } from 'node:path'
 import type { DesktopPluginManifest } from '@velaros/ipc'
 import { t as inspect, x as extract } from 'tar'
 
-import { isObject } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
-import { writeJsonFileAtomically } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
-import {
-  PluginIndexSchema,
-  PluginLimits,
-  PluginManifestSchema,
-} from '../../domain/rules/PluginRules'
-import type { InstalledPluginRecord } from '../../domain/types/PluginTypes'
+import { PluginLimits, PluginManifestSchema } from '../../domain/rules/PluginRules'
 
-/** 索引是唯一安装真值；不可变代次保留到下次启动，保护在途执行与后台任务。 */
+/** 分发归档只用于安装准备，安装真值与版本租约由 Feature 注册表持有。 */
 export class PluginStore {
   public constructor(
     private readonly root: string,
@@ -29,28 +22,6 @@ export class PluginStore {
       .filter((entry) => entry.isDirectory())
       .map((entry) => this.manifest(join(this.catalogRoot, entry.name)))
       .sort((a, b) => a.id.localeCompare(b.id))
-  }
-
-  public read(): readonly InstalledPluginRecord[] {
-    try {
-      const index = PluginIndexSchema.parse(
-        JSON.parse(readFileSync(join(this.root, 'index.json'), 'utf8'))
-      )
-      if (new Set(index.plugins.map((item) => item.manifest.id)).size !== index.plugins.length)
-        throw new AppError('CONFLICT', 'Plugin index contains duplicate identities')
-      return index.plugins
-    } catch (error) {
-      if (isObject(error) && 'code' in error && error.code === 'ENOENT') return []
-      throw error
-    }
-  }
-
-  public async write(plugins: ReturnType<PluginStore['read']>): Promise<void> {
-    await writeJsonFileAtomically(
-      join(this.root, 'index.json'),
-      { version: 1, plugins },
-      { mode: 0o600 }
-    )
   }
 
   public directory(generation: string): string {
@@ -158,10 +129,9 @@ export class PluginStore {
 
   /** 仅在启动、会话开始前回收上一进程留下的代次。 */
   public async collect(): Promise<void> {
-    const keep = new Set(this.read().map((item) => item.generation))
     const directory = join(this.root, 'packages')
     await mkdir(directory, { recursive: true, mode: 0o700 })
-    for (const name of await readdir(directory)) if (!keep.has(name)) await this.discard(name)
+    for (const name of await readdir(directory)) await this.discard(name)
     await rm(join(this.root, 'staging'), { recursive: true, force: true })
   }
 }

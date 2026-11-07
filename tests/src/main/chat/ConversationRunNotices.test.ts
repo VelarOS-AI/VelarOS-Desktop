@@ -7,7 +7,6 @@ import {
   conversationDone,
   stalledMessage,
   terminalStatusMessage,
-  throttledMessage,
   usageTelemetryFromProvider,
   usageTelemetryFromTrace,
 } from '@main/domain/rules/ConversationRules'
@@ -70,9 +69,7 @@ void test('durable accounting keeps failed and unmeasured requests visible with 
   assert.equal(corrected.cacheReadInputTokens, 50)
 })
 
-void test('rate waits round up to whole minutes and stalls say how to continue, in the run locale', () => {
-  assert.equal(throttledMessage(20), '当前任务的每小时模型用量额度已用完，约 1 分钟后重试。')
-  assert.match(throttledMessage(125_000, 'en-US'), /about 3 min/)
+void test('stalls say how to continue in the run locale', () => {
   assert.match(stalledMessage(9), /连续 9 步没有进展/)
   assert.match(stalledMessage(9, 'en-US'), /Reply with anything/)
 })
@@ -80,13 +77,18 @@ void test('rate waits round up to whole minutes and stalls say how to continue, 
 void test('usage telemetry carries the cache reads and writes only when the provider reported them', () => {
   const context = {
     turn: 2,
-    requestId: 'run:request',
     provider: 'openai',
     model: 'openai/gpt-5.5',
     timestamp: 7,
   }
   const cached = usageTelemetryFromProvider(
-    { inputTokens: 900, outputTokens: 20, cacheReadTokens: 600, cacheWriteTokens: 100 },
+    {
+      requestId: 'run:request',
+      inputTokens: 900,
+      outputTokens: 20,
+      cacheReadTokens: 600,
+      cacheWriteTokens: 100,
+    },
     context
   )
   assert.equal(cached.provider, 'openai')
@@ -96,7 +98,10 @@ void test('usage telemetry carries the cache reads and writes only when the prov
   assert.equal(cached.cacheReadInputTokens, 600)
   assert.equal(cached.cacheWriteInputTokens, 100)
   // 没报告缓存就不带这两个数，费用估算不会把「没报告」当成零
-  const plain = usageTelemetryFromProvider({ inputTokens: 900, outputTokens: 20 }, context)
+  const plain = usageTelemetryFromProvider(
+    { requestId: 'run:request', inputTokens: 900, outputTokens: 20 },
+    context
+  )
   assert.equal('cacheReadInputTokens' in plain, false)
   assert.equal('cacheWriteInputTokens' in plain, false)
 })

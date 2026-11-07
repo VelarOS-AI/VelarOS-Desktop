@@ -24,17 +24,6 @@ export const PluginManifestSchema = z
     permissions: z.array(PluginPermissionSchema).max(2),
   })
   .strict()
-const PluginRecordSchema = z
-  .object({
-    manifest: PluginManifestSchema,
-    generation: z.string().uuid(),
-    activation: z.string().uuid(),
-    enabled: z.boolean(),
-  })
-  .strict()
-export const PluginIndexSchema = z
-  .object({ version: z.literal(1), plugins: z.array(PluginRecordSchema) })
-  .strict()
 export const PluginDistributionSchema = z.object({
   plugins: z.record(
     z.string(),

@@ -46,10 +46,6 @@ function trace(agents: ActAgentSummary[], turnId = 'turn-1'): ActTurnTrace {
         cacheWriteTokens: null,
       },
     },
-    verification: {
-      attempts: [],
-      cost: { coverage: 'unknown', charges: [], totals: [], conflictingChargeIds: [] },
-    },
     request: {
       ref: { sessionId: 's', id: 'r0' },
       sequence: 0,
@@ -113,11 +109,7 @@ function childPage(turns: ActTurnTrace[], nextAfter: Nullable<number> = null): A
       nextAfter: null,
       snapshotVersion: 1,
     },
-    accounting: {
-      modelRequests: { known: 0, unknown: turns.length, inflight: 0 },
-      verificationScope: 'session',
-      verificationCost: { coverage: 'unknown', charges: [], totals: [], conflictingChargeIds: [] },
-    },
+    accounting: { modelRequests: { known: 0, unknown: turns.length, inflight: 0 } },
     nextAfter,
     snapshotVersion: 1,
   }
@@ -360,11 +352,7 @@ void test('child queued scripts keep their earlier turn in the refresh cursor un
       nextAfter: null,
       snapshotVersion: 1,
     },
-    accounting: {
-      modelRequests: { known: 0, unknown: 2, inflight: 0 },
-      verificationScope: 'session',
-      verificationCost: { coverage: 'unknown', charges: [], totals: [], conflictingChargeIds: [] },
-    },
+    accounting: { modelRequests: { known: 0, unknown: 2, inflight: 0 } },
     nextAfter: null,
     snapshotVersion: 1,
   }
@@ -439,11 +427,7 @@ void test('long web results remain bounded when the child transitions from runni
       nextAfter: null,
       snapshotVersion: 1,
     },
-    accounting: {
-      modelRequests: { known: 0, unknown: 1, inflight: 0 },
-      verificationScope: 'session',
-      verificationCost: child.verification.cost,
-    },
+    accounting: { modelRequests: { known: 0, unknown: 1, inflight: 0 } },
     nextAfter: null,
     snapshotVersion: 1,
   }

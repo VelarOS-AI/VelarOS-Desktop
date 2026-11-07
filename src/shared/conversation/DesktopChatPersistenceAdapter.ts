@@ -5,10 +5,7 @@ import type {
 } from '@velaros/ipc'
 
 import type { ProductConversationMessage } from './ProductConversation'
-import {
-  isProductConversationContentBlock,
-  replaceRetiredConversationBlocks,
-} from './RetiredConversationBlocks'
+import { isProductConversationContentBlock } from './ProductConversation'
 
 function isProductConversationMessageEnvelope(
   message: ChatPersistedMessageEnvelope
@@ -39,14 +36,12 @@ export function createDesktopChatTimelineSnapshot(
 /**
  * 将持久化信封还原为 Desktop 产品消息。
  *
- * IPC 已验证稳定外框；Desktop 先换掉旧会话里已经退役、认不出来的块，再收窄允许的消息角色。块内容保持
- * 原对象，由产品会话投影器按块判别字段解释。
+ * IPC 验证稳定外框；Desktop 只接受当前产品块和消息角色，块内容保持原对象。
  */
 export function restoreDesktopConversationMessages(
   messages: readonly ChatPersistedMessageEnvelope[]
 ): ProductConversationMessage[] {
-  return messages.map((stored) => {
-    const message = replaceRetiredConversationBlocks(stored)
+  return messages.map((message) => {
     if (!isProductConversationMessageEnvelope(message)) {
       throw new TypeError(
         `Unsupported persisted Desktop conversation message envelope: ${message.id}`

@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises'
 
 import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
-import { Log } from '@velaros-ai/velaros/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
 import { userFacingError } from '@shared/UserFacingError'
@@ -24,7 +23,6 @@ export interface ChatFolderRegistryStoreApi {
 }
 
 export class ChatFolderRegistryStore implements ChatFolderRegistryStoreApi {
-  private readonly log = Log.tag('ChatFolderRegistryStore')
   private revision = 0
 
   /** 文件夹标题和归属变化的缓存代次。 */
@@ -83,9 +81,8 @@ export class ChatFolderRegistryStore implements ChatFolderRegistryStoreApi {
     try {
       return this.parseSnapshot(await readFile(this.resolveRegistryPath(), 'utf-8'))
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
-        this.log.warn('failed to read folder registry', { error })
-      return null
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+      throw error
     }
   }
 
@@ -94,16 +91,14 @@ export class ChatFolderRegistryStore implements ChatFolderRegistryStoreApi {
     const snapshot = await this.load()
     return snapshot ? resolveActiveMemberSessionId(snapshot) : null
   }
-
-  private parseSnapshot(raw: string): Nullable<ChatFolderRegistrySnapshot> {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(raw) as unknown
-    } catch (error) {
-      this.log.warn('failed to parse folder registry', { error })
-      return null
-    }
-    return normalizeFolderSnapshot(parsed, Date.now())
+  private parseSnapshot(raw: string): ChatFolderRegistrySnapshot {
+    const snapshot = normalizeFolderSnapshot(JSON.parse(raw) as unknown, Date.now())
+    if (!snapshot)
+      throw userFacingError('VALIDATION', '会话目录格式无效，无法加载 folders.json。', {
+        key: 'errors.chatFolder.snapshotInvalid',
+      })
+    this.assertUniqueMemberOwnership(snapshot)
+    return snapshot
   }
 
   private assertUniqueMemberOwnership(snapshot: ChatFolderRegistrySnapshot): void {

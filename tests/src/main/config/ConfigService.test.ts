@@ -219,21 +219,6 @@ void test('tool protocol choices persist while old configuration follows the run
   }
 })
 
-void test('completion policy defaults for existing settings and persists explicit review across reloads', () => {
-  const { store, modelProviders } = createInjectedProviderStore()
-  const normalizer = createConfigNormalizer(modelProviders)
-  assert.equal(normalizer.defaultStore.system.advancedRuntime.completionPolicy, 'standard')
-  for (const completionPolicy of ['model-review', 'standard'] as const) {
-    const service = createConfigService(store, modelProviders)
-    service.systemConfig = {
-      ...service.systemConfig,
-      advancedRuntime: { ...service.systemConfig.advancedRuntime, completionPolicy },
-    }
-    const reopened = createConfigService(store, modelProviders)
-    assert.equal(reopened.systemConfig.advancedRuntime.completionPolicy, completionPolicy)
-  }
-})
-
 void test('browser preview preference persists and applies on startup and successful writes only', () => {
   const { store, modelProviders } = createInjectedProviderStore()
   const applied: boolean[] = []

@@ -10,6 +10,6 @@
     "./protocol": "./src/protocol/index.ts"
   },
   "dependencies": {
-    "@velaros-ai/velaros": "0.7.0"
+    "@velaros-ai/velaros": "0.8.0"
   }
 }

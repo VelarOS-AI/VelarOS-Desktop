@@ -56,7 +56,7 @@ const configured = deferred()
 let signal
 const runtime = createConversationRuntime({
   dataDir: '/unused-main-services-shutdown-test',
-  runner: { run: () => assert.fail('shutdown regression must not execute code') },
+  nodeExecutable: process.execPath,
   configure: async (_request, currentSignal) => {
     signal = currentSignal
     configured.resolve()

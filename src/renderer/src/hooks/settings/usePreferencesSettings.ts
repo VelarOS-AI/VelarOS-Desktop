@@ -49,10 +49,6 @@ interface UsePreferencesSettingsReturn {
   }
   advancedRuntime: {
     title: string
-    completionPolicy: PreferencesSelectControl<SystemAdvancedRuntimeConfig['completionPolicy']> & {
-      label: string
-      hint: string
-    }
     permissionConfirmationMode: PreferencesSelectControl<PermissionConfirmationMode> & {
       label: string
       hint: string
@@ -185,18 +181,6 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
     },
     advancedRuntime: {
       title: t('settings.advancedRuntimeLabel'),
-      completionPolicy: {
-        label: t('settings.completionPolicyLabel'),
-        hint: t('settings.completionPolicyHint'),
-        value: advancedRuntime.completionPolicy,
-        options: [
-          { value: 'standard', label: t('settings.completionPolicyStandard') },
-          { value: 'model-review', label: t('settings.completionPolicyModelReview') },
-        ],
-        onChange: (completionPolicy) => {
-          updateAdvancedRuntimeConfig({ completionPolicy })
-        },
-      },
       permissionConfirmationMode: {
         label: t('settings.permissionConfirmationModeLabel'),
         hint: t('settings.permissionConfirmationModeHint'),

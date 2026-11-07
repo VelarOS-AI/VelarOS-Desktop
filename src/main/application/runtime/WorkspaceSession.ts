@@ -4,7 +4,6 @@ import { parse, resolve } from 'node:path'
 import type { VelarosRuntime, VelarosRuntimeOptions, VelarosSession } from '@velaros-ai/velaros'
 import {
   createCapabilityModule,
-  createNodeCompletionValidationHost,
   createNodeExecutionEnvironment,
   createRuntime,
 } from '@velaros-ai/velaros'
@@ -53,7 +52,6 @@ import {
   VelarOfficeDocumentsModule,
 } from '@velaros-ai/velaros/office/contracts'
 import { VelarCodeModule, VelarProjectModule } from '@velaros-ai/velaros/project/contracts'
-import type { CodeRunnerApi } from '@velaros-ai/velaros/script'
 import { sessionsOperations } from '@velaros-ai/velaros/sessions'
 import { VelarSessionsModule } from '@velaros-ai/velaros/sessions/contracts'
 import {
@@ -78,7 +76,6 @@ import type {
   ConversationWorkspaceHandle,
   ConversationWorkspaceOptions,
 } from '../../domain/types/ConversationTypes'
-import { WorkspaceCompletionArtifacts } from '../../infrastructure/storage/WorkspaceCompletionArtifacts'
 import { createWorkspaceProjectResolver } from '../../infrastructure/storage/WorkspaceProjectResolver'
 import { createAgentConsoleModule } from '../services/AgentConsoleService'
 import type { FeatureService } from '../services/FeatureService'
@@ -97,26 +94,14 @@ interface WorkspaceSessionApi {
 }
 
 // Platform 的公开预算合同只接受有限正整数，以其主任务使用的最大安全整数表示不限用量。
-const ModelUsageBudget = Object.freeze({
-  modelCalls: Number.MAX_SAFE_INTEGER,
-  modelTokens: Number.MAX_SAFE_INTEGER,
-})
 // 单次 worker 激活最多四小时；父期限、取消和祖先用量限制仍由 Platform 执行。
 const WorkerRunTimeoutMs = 4 * 60 * 60 * 1000
 const AgentConcurrency = 4
 
-/** 受限宿主通过原有能力声明执行；产品使用标准 Node 环境。 */
-function residentModules(
-  modules: readonly string[]
-): NonNullable<VelarosRuntimeOptions['residentModules']> {
-  return [...modules, 'velaros:interaction', 'velaros:widget'].map((module) => ({ module }))
-}
-
 export class WorkspaceSession implements WorkspaceSessionApi {
   public constructor(
-    private readonly runner: CodeRunnerApi | undefined,
     private readonly shells: ShellHostRegistryApi,
-    private readonly nodeExecutable?: string,
+    private readonly nodeExecutable: string,
     private readonly nodePackagesDirectory?: string,
     private readonly skills?: SkillRegistryApi,
     private readonly computer?: ComputerSpacePort,
@@ -201,25 +186,25 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       if (shellRoot) {
         modules.push(createAgentConsoleModule(this.shells, options.sessionId, shellRoot))
         const shell = this.shells.host(shellRoot)
-        if (this.nodeExecutable) {
-          const execution = createNodeExecutionEnvironment({
-            cwd: shellRoot,
-            directory: resolve(options.dataDir, 'node'),
-            host: shell,
-            executable: this.nodeExecutable,
-            packageDirectory: this.nodePackagesDirectory,
-            runtime: skills?.environment,
-            authorize: async () => {
-              options.signal.throwIfAborted()
-            },
-            output: (output) => options.showCommandOutput(output),
-          })
-          node = {
-            ...execution,
-            execute: (request, output, signal) => execution.execute(request, output, signal),
-            acquireRuntime: skills ? (signal) => skills!.acquireRuntime(signal) : undefined,
-          }
+
+        const execution = createNodeExecutionEnvironment({
+          cwd: shellRoot,
+          directory: resolve(options.dataDir, 'node'),
+          host: shell,
+          executable: this.nodeExecutable,
+          packageDirectory: this.nodePackagesDirectory,
+          runtime: skills?.environment,
+          authorize: async () => {
+            options.signal.throwIfAborted()
+          },
+          output: (output) => options.showCommandOutput(output),
+        })
+        node = {
+          ...execution,
+          execute: (request, output, signal) => execution.execute(request, output, signal),
+          acquireRuntime: skills ? (signal) => skills!.acquireRuntime(signal) : undefined,
         }
+
         if (skills && this.features)
           modules.push(
             createCapabilityModule({
@@ -406,14 +391,8 @@ export class WorkspaceSession implements WorkspaceSessionApi {
       }
       const resolveProject = await createWorkspaceProjectResolver(toNullable(root), options)
       const modelLimits = options.model.limits
-      const completionArtifacts =
-        options.completionPolicy === 'model-review' && projectEnabled && root
-          ? new WorkspaceCompletionArtifacts(root)
-          : undefined
       runtime = await createRuntime({
-        runner: this.runner,
         node,
-        residentModules: node ? [] : residentModules(descriptor.environment.modules),
         workspace: root,
         // 宿主按项目根直接绑定事务、代码查询与看图；语言扩展由所选 Skill 提供。
         project: projectEnabled
@@ -441,24 +420,6 @@ export class WorkspaceSession implements WorkspaceSessionApi {
         // 主会话按模型输入容量规划，避免通用运行时的默认工作窗口提前封段。
         context: {
           policy: { windowTokens: modelLimits.inputTokens },
-          limits: { ...ModelUsageBudget, modelTokensPerHour: Number.MAX_SAFE_INTEGER },
-          maintenance: { profile: ModelUsageBudget },
-          completion:
-            completionArtifacts && root
-              ? {
-                  kind: 'model-review',
-                  artifacts: completionArtifacts,
-                  validation:
-                    this.nodeExecutable && process.platform === 'darwin'
-                      ? createNodeCompletionValidationHost({
-                          workspace: root,
-                          artifacts: completionArtifacts,
-                          executable: this.nodeExecutable,
-                          signal: options.signal,
-                        })
-                      : undefined,
-                }
-              : undefined,
         },
         modules,
         limits: { turns: Number.MAX_SAFE_INTEGER },
@@ -477,7 +438,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
                 options.agentInstructions ?? '',
               ].join('\n'),
               model: options.model,
-              node: Boolean(node) || !this.runner,
+              node: true,
               modules: [
                 ...new Set([
                   ...modules.map((module) => module.binding.moduleId),
@@ -496,7 +457,7 @@ export class WorkspaceSession implements WorkspaceSessionApi {
                     : []),
                 ]),
               ],
-              budget: ModelUsageBudget,
+              budget: false,
               limits: { turns: Number.MAX_SAFE_INTEGER, timeoutMs: WorkerRunTimeoutMs },
             },
           },
@@ -533,7 +494,6 @@ export class WorkspaceSession implements WorkspaceSessionApi {
     options: ConversationControlOptions
   ): Promise<ConversationWorkspaceHandle> {
     const runtime = await createRuntime({
-      runner: this.runner,
       ...options,
       project: false,
       agents: false,

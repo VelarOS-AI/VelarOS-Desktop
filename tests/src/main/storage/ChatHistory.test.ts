@@ -324,15 +324,15 @@ void test('partition deletion awaits every path before reporting a failed partit
   }
 })
 
-void test('missing or unreadable group data loads as empty without touching the file', async () => {
+void test('missing group data is empty while unreadable or corrupt data rejects without touching the file', async () => {
   const f = await fixture()
   try {
     assert.equal(await f.folders.load(), null)
     await mkdir(f.folderPath)
-    assert.equal(await f.folders.load(), null)
+    await assert.rejects(f.folders.load(), { code: 'EISDIR' })
     await rm(f.folderPath, { recursive: true })
     await writeFile(f.folderPath, '{broken groups')
-    assert.equal(await f.folders.load(), null)
+    await assert.rejects(f.folders.load(), SyntaxError)
     assert.equal(await readFile(f.folderPath, 'utf8'), '{broken groups')
   } finally {
     await f.dispose()

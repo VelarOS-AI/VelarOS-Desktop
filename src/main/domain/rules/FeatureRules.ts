@@ -8,15 +8,6 @@ export const FeatureArchiveLimits = Object.freeze({
   rootDepth: 32,
 })
 
-/** 内置产品标题统一用 PascalCase，内部安装身份保持稳定。 */
-export const BuiltinFeatureNames: Readonly<Record<string, string>> = Object.freeze({
-  '@velaros-ai/skill-browser': 'Browser',
-  '@velaros-ai/skill-jsts': 'JsTs',
-  '@velaros-ai/skill-office': 'Office',
-  '@velaros-ai/skill-computeruse': 'ComputerUse',
-  '@velaros-ai/skill-problem-feedback': 'ProblemFeedback',
-})
-
 /** Codex 的展示与调用策略只转换已支持字段，原 YAML 随资源保留。 */
 export const CodexSkillMetadataSchema = z
   .object({
@@ -53,7 +44,7 @@ export const FeatureDefinitionSchema = z
     prompt: z.string().max(32000).default(''),
     instructions: z.string().max(1024).optional(),
     implicit: z.boolean().default(true),
-    source: z.enum(['native', 'markdown', 'codex', 'legacy']).default('native'),
+    source: z.enum(['native', 'markdown', 'codex']).default('native'),
     diagnostics: z.array(z.string().max(2048)).max(128).default([]),
     toolDependencies: z.array(z.string().max(2048)).max(128).default([]),
     distributionId: z.string().max(128).optional(),

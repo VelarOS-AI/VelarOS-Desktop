@@ -1,4 +1,4 @@
-import { isBlank, isObject, Log, toNullable } from '@velaros-ai/velaros/core'
+import { isBlank, isObject, toNullable } from '@velaros-ai/velaros/core'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -16,7 +16,6 @@ type CachedProviderValidation = {
 type PendingProviderValidation = Omit<CachedProviderValidation, 'status'> & { status: 'checking' }
 
 const ProviderValidationCacheStorageKey = 'velaros.provider-validation-cache.v1'
-const log = Log.tag('provider-validation-cache')
 // 同一 renderer 写 localStorage 不会产生 storage 事件；用 revision 显式唤醒已挂载的模型选择器。
 let providerValidationRevision = 0
 const providerValidationListeners = new Set<() => void>()
@@ -26,12 +25,9 @@ const providerValidationCacheStore = createLocalStorageJsonStore<
   Record<string, CachedProviderValidation>
 >({
   key: ProviderValidationCacheStorageKey,
-  fallback: {},
+  fallback: () => ({}),
   normalize: (value) =>
     value && isObject(value) ? (value as Record<string, CachedProviderValidation>) : {},
-  log,
-  readErrorMessage: '读取 provider 校验缓存失败，使用空缓存',
-  writeErrorMessage: '写入 provider 校验缓存失败',
 })
 
 function normalizeBaseURL(baseURL: string): string {

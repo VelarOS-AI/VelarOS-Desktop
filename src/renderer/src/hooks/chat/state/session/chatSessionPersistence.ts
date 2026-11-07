@@ -47,8 +47,8 @@ import {
   type WorkspaceSpaceKind,
 } from '@shared/capabilities/DesktopCapabilityScopes'
 import { createDesktopChatTimelineSnapshot } from '@shared/conversation/DesktopChatPersistenceAdapter'
+import { restoreDesktopConversationMessages } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import type { ProductConversationMessage as ChatMessage } from '@shared/conversation/ProductConversation'
-import { replaceRetiredConversationBlocks } from '@shared/conversation/RetiredConversationBlocks'
 import {
   isRootBoundSpace,
   isSiteBoundSpace,
@@ -402,7 +402,6 @@ function normalizeRestoredRuntime(
     connectionRetryAttempt: null,
     connectionRetryMaxAttempts: null,
     connectionRetryMessage: null,
-    modelWait: undefined,
     awaitingConfirmationId: restoredPendingInteraction.awaitingConfirmationId,
     awaitingConfirmationExecutionId: restoredPendingInteraction.awaitingConfirmationExecutionId,
     awaitingConfirmationMessage: restoredPendingInteraction.awaitingConfirmationMessage,
@@ -474,7 +473,7 @@ function normalizeStoredWorkerThreadMessages(value: unknown): ChatMessage[] {
         isNumber(candidate.timestamp)
       )
     })
-    .map(replaceRetiredConversationBlocks)
+    .map((message) => restoreDesktopConversationMessages([message])[0]!)
 }
 
 /** 读回回合上下文：只留这一版还用的请求摘要与旧版本会话记下的回合模型，别的旧字段下次保存就不再带。 */
@@ -563,7 +562,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   const settleScripts =
     interrupted || !isAwaitingInteractionRunStatus(stored.runtime?.status ?? 'idle')
   const allMessages = withoutConversationPreviews(
-    (stored.messages ?? []).map(replaceRetiredConversationBlocks)
+    restoreDesktopConversationMessages(stored.messages ?? [])
   ).map((message) => {
     if (!settleScripts) return message
     const settled = withSettledScripts(message)
@@ -592,20 +591,7 @@ export function restoreSessionFromDisk(stored: StoredChatSession): ChatSession {
   }
   const storedTitle = (stored.title ?? '').trim()
   const derivedTitle = deriveSessionTitle(messages)
-  // 旧版本还落过纯聊天模式、提示特性与上下文视图（旧压缩管线的产物）几个字段，读回时丢掉，下次保存就不再带。
-  const {
-    executionModes: _executionModes,
-    pureChatMode: _retiredMode,
-    promptFeatures: _retiredPromptFeatures,
-    contextView: _retiredContextView,
-    contextViewStore: _retiredContextViewStore,
-    ...storedSessionFields
-  } = stored as StoredChatSession & {
-    pureChatMode?: unknown
-    promptFeatures?: unknown
-    contextView?: unknown
-    contextViewStore?: unknown
-  }
+  const { executionModes: _executionModes, ...storedSessionFields } = stored
   const restoredExecutionModes = normalizeExecutionModes(stored.executionModes)
   const resolvedSpace = resolveStoredWorkspaceSpaceKind(stored.space)
   const resolvedStoredSessionFields = {

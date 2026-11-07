@@ -19,9 +19,12 @@ import {
 import { applyUsageTelemetryState } from '@/hooks/chat/state/stream/chatStreamProgressState'
 import { projectConversationRuntimeForUi } from '@/runtime/conversation/projectProductConversationForUi'
 
+let usageRequest = 0
+
 function usage(fields: Partial<StreamUsageTelemetryPayload>): StreamUsageTelemetryPayload {
   return {
     kind: 'usage-telemetry',
+    requestId: `fixture-${++usageRequest}`,
     turn: 1,
     model: 'fixture',
     provider: 'fixture',
@@ -113,14 +116,6 @@ void test('a corrected or replayed usage report replaces its request and retains
   assert.equal(usageLedgerPage(replayed.runtime.usageTelemetry)[0]?.inputTokens, 120)
   assert.equal(usageLedgerPage(replayed.runtime.usageTelemetry)[0]?.timestamp, 7)
   assert.equal(usageLedgerPage(first.runtime.usageTelemetry)[0]?.inputTokens, 100)
-})
-
-void test('legacy replay identity also includes the provider and model', () => {
-  const first = applyUsageTelemetryState(createSession(), usage({})).session
-  const repeated = applyUsageTelemetryState(first, usage({})).session
-  const other = applyUsageTelemetryState(repeated, usage({ model: 'second-model' })).session
-  assert.equal(usageLedgerPage(repeated.runtime.usageTelemetry).length, 1)
-  assert.equal(usageLedgerPage(other.runtime.usageTelemetry).length, 2)
 })
 
 void test('large histories support pages, old-request corrections and immutable snapshots', () => {
