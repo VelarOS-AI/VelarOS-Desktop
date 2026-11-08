@@ -9,7 +9,6 @@ import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConver
 import {
   projectConversationWorkerThreadForUi,
   projectProductConversationMessageForUi,
-  restoreConversationBlockForProduct,
 } from '@/runtime/conversation/projectProductConversationForUi'
 import { projectScriptExecutionBlockForUi } from '@/runtime/conversation/scriptExecutionProjection'
 
@@ -86,13 +85,10 @@ void test('a worker detail keeps its projected blob title', () => {
   assert.equal(card?.title, 'Source document')
 })
 
-void test('persisted execution timestamps survive UI projection and restoration', () => {
+void test('persisted execution timestamps survive UI projection', () => {
   const original = script('running', '// 正在读取', { status: 'running', startedAt: 10_000 })
   const projected = projectScriptExecutionBlockForUi(JSON.parse(JSON.stringify(original)))
   assert.equal(projected.startedAt, 10_000)
-  const restored = restoreConversationBlockForProduct(projected)
-  assert.equal(restored.type, 'script-execution')
-  if (restored.type === 'script-execution') assert.equal(restored.startedAt, 10_000)
   assert.equal(projectScriptExecutionBlockForUi(script('missing')).startedAt, undefined)
 })
 

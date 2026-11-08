@@ -27,7 +27,6 @@ import { ChatConversationSkeleton } from '@velaros-ai/ui/conversation'
 
 import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { ChatLandingPane } from '@/components/chat/panes/ChatLandingPane'
-import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 import {
   scheduleChatConversationPanePreload,
   useChatConversationPaneLazyLoad,
@@ -41,7 +40,6 @@ import {
 type ChatConversationSurfaceVariant = 'default' | 'side'
 
 interface ChatConversationSurfaceProps {
-  browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   composer: ReactNode
   conversation: ConversationView
   conversationRefreshKey?: string | number
@@ -79,7 +77,6 @@ interface ChatConversationSurfaceProps {
 }
 
 export function ChatConversationSurface({
-  browserScreenshotDisplayMode = 'original',
   composer,
   conversation,
   conversationRefreshKey,
@@ -147,7 +144,6 @@ export function ChatConversationSurface({
     <ChatConversationPaneComponent
       conversation={conversation}
       conversationRefreshKey={conversationRefreshKey}
-      browserScreenshotDisplayMode={browserScreenshotDisplayMode}
       composer={composer}
       followLocked={followLocked}
       preflightUserActionCard={

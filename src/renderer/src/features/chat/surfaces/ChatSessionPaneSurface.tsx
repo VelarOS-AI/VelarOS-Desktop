@@ -36,7 +36,6 @@ import type { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityS
 import type { WorkspaceSessionControlProps } from '@/components/business/workspace/workspaceSessionControl.shared'
 import { ChatContextUsageIndicator } from '@/components/chat/ChatContextUsageIndicator'
 import { useGlobalMessage } from '@/contexts/GlobalMessageContext'
-import type { BrowserScreenshotDisplayMode } from '@/features/browser/BrowserScreenshotGroup'
 import { ChatTaskUsageSummary } from '@/features/chat/components/ChatTaskUsageSummary'
 import { ChatConversationSurface } from '@/features/chat/surfaces/ChatConversationSurface'
 import { sideChatScrollNavigatorVisibilityStore } from '@/features/chat/surfaces/chatScrollNavigatorStore'
@@ -69,7 +68,6 @@ interface ChatSessionPaneCapabilities {
 }
 
 interface ChatSessionPaneSurfaceProps {
-  browserScreenshotDisplayMode?: BrowserScreenshotDisplayMode
   capabilities: ChatSessionPaneCapabilities
   composerControl: ChatComposerControl
   conversation: ConversationView
@@ -105,7 +103,6 @@ interface ChatSessionPaneSurfaceProps {
 }
 
 export function ChatSessionPaneSurface({
-  browserScreenshotDisplayMode = 'original',
   capabilities,
   composerControl,
   conversation,
@@ -162,7 +159,6 @@ export function ChatSessionPaneSurface({
       <ChatToolRenderCapabilitiesProvider value={toolRenderCapabilities}>
         <ChatConversationSurface
           composer={composer}
-          browserScreenshotDisplayMode={browserScreenshotDisplayMode}
           conversation={conversation}
           conversationRefreshKey={conversationRefreshKey}
           followLocked={followLocked}

@@ -11,9 +11,6 @@ import {
   RenderErrorBoundary,
   renderErrorSelfHealPort,
 } from '@/components/shell/RenderErrorBoundary'
-import { BrowserScreenshotGroup } from '@/features/browser/BrowserScreenshotGroup'
-
-import { restoreConversationBlockForProduct } from './projectProductConversationForUi'
 
 const LazyWorkerThreadPanel = lazy(async () =>
   import('@/components/chat/conversation/worker-threads/WorkerThreadPanel').then((module) => ({
@@ -54,14 +51,6 @@ const renderConversationCardContent = (
  * `AssistantMessageBubble` / `ChatConversationPane`）因此不再硬 import 这些宿主件。
  */
 const desktopConversationRenderSlotsImplementation: ConversationRenderSlots = {
-  browserScreenshotGroup: ({ blocks, displayMode, sessionId }) => (
-    <BrowserScreenshotGroup
-      key="browser-screenshots"
-      blocks={blocks.map(restoreConversationBlockForProduct)}
-      displayMode={displayMode}
-      sessionId={sessionId}
-    />
-  ),
   workerThreadPanel: ({ threads, sessionId, variant, selectedThreadId, onOpenThread }) => (
     <Suspense fallback={null}>
       <LazyWorkerThreadPanel

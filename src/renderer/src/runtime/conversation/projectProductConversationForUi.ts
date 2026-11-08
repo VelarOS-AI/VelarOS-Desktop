@@ -46,7 +46,7 @@ import { projectScriptExecutionBlockForUi } from './scriptExecutionProjection'
 /**
  * 宿主会话到 UI 契约的单向展示投影。不变消息与线程按引用缓存。
  * 展示组件直接消费投影，不能用有损还原的数据重建领域状态。
- * 截图槽仍使用块级适配；流起搏器通过自己的来源索引找回原始事件。
+ * 流起搏器通过自己的来源索引找回原始事件。
  */
 
 const ConversationTeamExecutionPhases = new Set<ConversationTeamExecutionPhase>([
@@ -317,75 +317,6 @@ export function projectProductConversationMessagesForUi(
   messages: readonly ProductConversationMessage[]
 ): ConversationChatMessage[] {
   return messages.map(projectProductConversationMessageForUi)
-}
-
-function restoreConversationToolCallBlockForProduct(
-  block: ConversationToolCallBlock
-): ToolCallBlock {
-  return {
-    type: block.type,
-    toolCallId: block.toolCallId,
-    toolName: block.toolName,
-    args: block.args,
-    categoryId: block.categoryId,
-    result: block.result,
-    serializedResult: block.serializedResult,
-    resultStoredExternally: block.resultStoredInWorkspace,
-    error: block.error,
-    isRunning: block.isRunning,
-    startedAt: block.startedAt,
-    finishedAt: block.finishedAt,
-    progress: block.progress,
-    title: block.title,
-    metadata: block.metadata,
-    effects: block.effects
-      ? {
-          contextInvalidated: block.effects.workspaceRefresh,
-          resourceChanged: block.effects.fileChanged ?? block.effects.workspaceMutated,
-          changedResourceId: block.effects.changedRoot,
-        }
-      : undefined,
-    modelImage: block.modelImage,
-  }
-}
-
-export function restoreConversationBlockForProduct(
-  block: ConversationContentBlock
-): ProductConversationContentBlock {
-  switch (block.type) {
-    case 'tool-call':
-      return restoreConversationToolCallBlockForProduct(block)
-    case 'assistant-generated-file':
-      return {
-        ...block,
-        storedExternally: block.storedInWorkspace,
-      }
-    // 回合身份在投影时已经丢了；逆投影只给宿主件渲染用。
-    case 'script-execution':
-      return {
-        type: block.type,
-        id: block.id,
-        kind: block.kind,
-        turnId: '',
-        status: block.status,
-        startedAt: block.startedAt,
-        source: block.source,
-        sourceTruncated: block.sourceTruncated,
-        calls: block.calls,
-        error: toNullable(block.error),
-        durationMs: block.durationMs,
-      }
-    case 'text':
-    case 'thinking':
-    case 'interaction':
-    case 'widget':
-    case 'assistant-source':
-      return block
-  }
-
-  throw new TypeError(
-    `Unsupported conversation block: ${String((block as { type?: unknown }).type)}`
-  )
 }
 
 export function projectConversationMessageRunMarkerForUi(
