@@ -15,7 +15,11 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 
 import { Log } from '@velaros-ai/velaros/core'
-import type { ShellConsoleChannel } from '@velaros-ai/velaros/execution/contracts'
+import { Result } from '@velaros-ai/velaros/core/result'
+import type {
+  ShellConsoleChannel,
+  ShellConsoleControlResult,
+} from '@velaros-ai/velaros/execution/contracts'
 
 import { rendererIpc } from '@/ipc'
 
@@ -37,6 +41,8 @@ interface ConsoleTerminalOptions {
   /** 写进终端的两句说明：缓冲区挤掉了多少字符、输出已经读不到了。 */
   notices: { dropped: (count: number) => string; unavailable: string }
   onOpenLink: (url: string) => void
+  onInputRejected: (result: ShellConsoleControlResult) => void
+  onInputError: (error: unknown) => void
 }
 
 interface ConsoleTerminalEntry extends ConsoleTerminal {
@@ -49,7 +55,7 @@ interface ConsoleTerminalEntry extends ConsoleTerminal {
   catchingUp: boolean
   queued: SystemConsoleOutputEvent[]
   /** 按键一笔一笔按顺序写：前一笔回来了才写下一笔。 */
-  writes: Promise<unknown>
+  writes: Promise<void>
   /** 读不到了（应用重启过、任务被清出任务表）只说一次。 */
   unavailable: boolean
   disposed: boolean
@@ -60,6 +66,13 @@ const entries = new Map<string, ConsoleTerminalEntry>()
 /** 暗色的一行说明，和程序自己的输出区分开。 */
 function dimLine(text: string): string {
   return `\u001b[2m${text}\u001b[22m\r\n`
+}
+
+function reportUnavailable(entry: ConsoleTerminalEntry, error: unknown): void {
+  log.caught('Failed to read console output', error, { taskId: entry.options.taskId })
+  if (entry.disposed || entry.unavailable) return
+  entry.unavailable = true
+  entry.terminal.write(dimLine(entry.options.notices.unavailable))
 }
 
 /** 回头读一遍：从已经写到的位置读到现在，写进终端，再把攒着的推送按 cursor 接上。 */
@@ -79,18 +92,19 @@ async function catchUp(entry: ConsoleTerminalEntry): Promise<void> {
         entry.terminal.write(dimLine(notices.dropped(read.data.droppedChars)))
       entry.terminal.write(read.data.text)
       entry.cursor = Math.max(entry.cursor, read.data.cursor)
-    } else if (!entry.unavailable) {
-      entry.unavailable = true
-      entry.terminal.write(dimLine(notices.unavailable))
-    }
+    } else reportUnavailable(entry, read.error)
+  } catch (error) {
+    reportUnavailable(entry, error)
   } finally {
     entry.catchingUp = false
-    for (const event of entry.queued.splice(0)) applyOutput(entry, event)
+    const queued = entry.queued.splice(0)
+    if (!entry.disposed) for (const event of queued) applyOutput(entry, event)
   }
 }
 
 /** 接上推来的一段：已经写过的丢掉，正好接得上就写，中间缺了一段就回头读（读到的包含这一段）。 */
 function applyOutput(entry: ConsoleTerminalEntry, event: SystemConsoleOutputEvent): void {
+  if (entry.disposed) return
   if (entry.catchingUp) {
     entry.queued.push(event)
     return
@@ -108,9 +122,18 @@ function applyOutput(entry: ConsoleTerminalEntry, event: SystemConsoleOutputEven
 /** 把按键原样送进终端：一笔写完再写下一笔，快速连打也不乱序。 */
 function sendKeys(entry: ConsoleTerminalEntry, data: string): void {
   const { sessionId, taskId } = entry.options
-  entry.writes = entry.writes.then(() =>
-    rendererIpc.chat.writeConsoleInput({ sessionId, taskId, text: data, submit: false })
-  )
+  entry.writes = entry.writes
+    .then(async () => {
+      if (entry.disposed) return
+      const written = Result.unwrap(
+        await rendererIpc.chat.writeConsoleInput({ sessionId, taskId, text: data, submit: false })
+      )
+      if (!entry.disposed && !written.accepted) entry.options.onInputRejected(written)
+    })
+    .catch((error: unknown) => {
+      log.caught('Failed to write console input', error, { sessionId, taskId })
+      if (!entry.disposed) entry.options.onInputError(error)
+    })
 }
 
 /**
@@ -162,7 +185,10 @@ export function acquireConsoleTerminal(options: ConsoleTerminalOptions): Console
     terminal.onResize(({ cols, rows }) => {
       const { sessionId, taskId } = entry.options
       if (!terminal.options.disableStdin)
-        void rendererIpc.chat.resizeConsole({ sessionId, taskId, cols, rows })
+        void rendererIpc.chat
+          .resizeConsole({ sessionId, taskId, cols, rows })
+          .then((result) => Result.unwrap(result))
+          .catch((error: unknown) => log.caught('Failed to resize console', error, { taskId }))
     })
   }
   entries.set(options.taskId, entry)

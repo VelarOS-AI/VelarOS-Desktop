@@ -3,6 +3,7 @@ import { type ReactElement, useEffect, useRef } from 'react'
 import { isNotNull } from '@velaros-ai/velaros/core'
 
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
 import type { ChatCommandConsoleTask } from './ChatCommandConsoleState'
 import {
@@ -33,7 +34,7 @@ export function ChatCommandConsoleTerminal({
   task,
   focusRequest,
 }: ChatCommandConsoleTerminalProps): ReactElement {
-  const { tLatest } = useStableGlobalMessageTranslate()
+  const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const containerRef = useRef<HTMLDivElement>(null)
   const channel = task.channel ?? 'pipe'
   const acceptsKeys = task.status === 'running' && task.acceptsInput
@@ -53,6 +54,23 @@ export function ChatCommandConsoleTerminal({
         unavailable: tLatest.current('commandConsole.outputUnavailable'),
       },
       onOpenLink: (url) => window.open(url, '_blank', 'noopener,noreferrer'),
+      onInputRejected: (result) => {
+        messageLatest.current.open({
+          title: tLatest.current(
+            result.status === 'running'
+              ? 'commandConsole.inputPending'
+              : 'commandConsole.inputClosed'
+          ),
+          description: result.message,
+          tone: 'warning',
+        })
+      },
+      onInputError: (error) => {
+        messageLatest.current.error({
+          title: tLatest.current('commandConsole.commandFailed'),
+          description: translateAppErrorMessage(locale, error),
+        })
+      },
     })
     mountConsoleTerminal(task.taskId, container)
     instance.terminal.options.theme = buildConsoleTerminalTheme(container)
@@ -83,7 +101,7 @@ export function ChatCommandConsoleTerminal({
       if (isNotNull(frame)) view.cancelAnimationFrame(frame)
       unmountConsoleTerminal(task.taskId)
     }
-  }, [channel, sessionId, tLatest, task.taskId])
+  }, [channel, locale, messageLatest, sessionId, tLatest, task.taskId])
 
   useEffect(() => {
     setConsoleTerminalInput(task.taskId, acceptsKeys)
