@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { IpcChannel } from '@velaros/ipc'
+import type { ChatFolderRegistrySnapshot } from '@velaros/ipc/protocol'
 
 import { createSearchSnippet } from '@shared/searchText'
 import { validateIpcRequestArgs } from '@main/adapters/ipc/requestSchemas'
@@ -30,11 +31,30 @@ function deferred() {
   return { promise, resolve }
 }
 
+function registry(...ids: string[]): ChatFolderRegistrySnapshot {
+  return {
+    version: 1,
+    activeFolderId: '',
+    updatedAt: 0,
+    folders: ids.map((id) => ({
+      id: `folder-${id}`,
+      title: id,
+      titleManuallyEdited: false,
+      isPinned: false,
+      sidebarOrder: null,
+      createdAt: 0,
+      updatedAt: 0,
+      memberSessionIds: [id],
+      activeMemberSessionId: id,
+    })),
+  }
+}
+
 void test('concurrent queries share reads; returned results cannot mutate the cache', async () => {
   const gate = deferred()
   let reads = 0
   const search = new SessionSearchService({
-    folders: { load: async () => null, getRevision: () => 0 },
+    folders: { load: async () => registry('session'), getRevision: () => 0 },
     state: {
       getRevision: () => 0,
       async *iterateSearchSessions() {
@@ -64,7 +84,7 @@ void test('an old read completing after deletion cannot republish deleted result
   let revision = 0
   let reads = 0
   const search = new SessionSearchService({
-    folders: { load: async () => null, getRevision: () => 0 },
+    folders: { load: async () => registry('deleted'), getRevision: () => 0 },
     state: {
       getRevision: () => revision,
       async *iterateSearchSessions() {
@@ -93,7 +113,7 @@ void test('failed reads are retried and expired cache observes external changes 
   let fail = true
   const search = new SessionSearchService({
     now: () => now,
-    folders: { load: async () => null, getRevision: () => 0 },
+    folders: { load: async () => registry('first', 'external', 'backward'), getRevision: () => 0 },
     state: {
       getRevision: () => 0,
       async *iterateSearchSessions() {
@@ -119,7 +139,10 @@ void test('failed reads are retried and expired cache observes external changes 
 
 void test('result limits apply to blank and content queries without starving matching sessions', async () => {
   const search = new SessionSearchService({
-    folders: { load: async () => null, getRevision: () => 0 },
+    folders: {
+      load: async () => registry(...Array.from({ length: 60 }, (_, i) => String(i))),
+      getRevision: () => 0,
+    },
     state: {
       getRevision: () => 0,
       async *iterateSearchSessions() {
@@ -146,7 +169,7 @@ void test('tool names and parameters are searchable while opaque and partial blo
   ]
   const original = structuredClone(input)
   const search = new SessionSearchService({
-    folders: { load: async () => null, getRevision: () => 0 },
+    folders: { load: async () => registry('session'), getRevision: () => 0 },
     state: {
       getRevision: () => 0,
       async *iterateSearchSessions() {
@@ -171,6 +194,52 @@ void test('product ranking preserves relevance, code and topic signals and snipp
     assert.ok(snippet.isWellFormed())
     assert.ok(snippet.length <= budget)
   }
+})
+
+void test('registry navigation eligibility bounds reads and limits, and changes invalidate the index', async () => {
+  const folders = registry('visible', 'archived-folder')
+  folders.folders[0].memberSessionIds.push('B', 'archived-member')
+  folders.folders[0].archivedMembers = [{ memberSessionId: 'archived-member', archivedAt: 0 }]
+  folders.folders[1].archivedAt = 0
+  let revision = 0
+  const reads: string[][] = []
+  const search = new SessionSearchService({
+    folders: { load: async () => folders, getRevision: () => revision },
+    state: {
+      getRevision: () => 0,
+      async *iterateSearchSessions(ids) {
+        reads.push([...ids])
+        for (const id of ids) {
+          const item = source(id)
+          item.session.folderId = 'untrusted-source-folder'
+          yield item
+        }
+        yield source('orphan')
+      },
+    },
+  })
+  const result = await search.searchSessions({ query: 'needle', limit: 1 })
+  assert.deepEqual(reads, [['visible', 'B']])
+  assert.equal(result.groups.length, 1)
+  assert.equal(result.groups[0].folderId, 'folder-visible')
+  assert.deepEqual(
+    (await search.searchSessions({ query: 'needle' })).groups
+      .map((group) => group.sessionId)
+      .sort(),
+    ['B', 'visible']
+  )
+  folders.folders[0].archivedMembers = []
+  folders.folders[1].archivedAt = null
+  revision++
+  assert.equal((await search.searchSessions({ query: 'needle' })).groups.length, 4)
+  assert.deepEqual(reads[1], ['visible', 'B', 'archived-member', 'archived-folder'])
+  folders.folders[0].archivedAt = 0
+  revision++
+  assert.deepEqual(
+    (await search.searchSessions({ query: 'needle' })).groups.map((group) => group.sessionId),
+    ['archived-folder']
+  )
+  assert.deepEqual(reads[2], ['archived-folder'])
 })
 
 void test('history IPC validates search and read payloads before reaching stores', () => {

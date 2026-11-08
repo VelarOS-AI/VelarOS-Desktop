@@ -14,7 +14,6 @@ import {
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
 import { isBlank, isEmpty } from '@velaros-ai/velaros/core'
 
-import { WorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopes'
 import { extractSearchTerms } from '@shared/searchText'
 import { WorkspaceSpaceStatusIcon } from '@/components/business/workspace/WorkspaceSpaceStatusIcon'
 import { type ChatSessionListItem } from '@/hooks/chat/runtime/hooks/useChat/index'
@@ -22,6 +21,7 @@ import {
   type SidebarSessionSearchGroupView,
   useSidebarSessionSearch,
 } from '@/hooks/shell/useSidebarSessionSearch'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 import styles from '@/styles/components/shell/Sidebar.module.css'
@@ -31,11 +31,12 @@ const cx = StyleUtils.bindCx(styles)
 interface SidebarSessionSearchDialogProps {
   open: boolean
   sessions: ChatSessionListItem[]
+  members: ChatSessionListItem[]
   activeSessionId: string
   activeMemberSessionId: string
   onOpenChange: (open: boolean) => void
   onNavigateChat: () => void
-  onSelectSession: (sessionId: string, memberSessionId?: LooseOptional<string>) => void
+  onSelectSession: (folderId: string, memberSessionId: string) => void
 }
 
 function formatSessionSearchTime(locale: string, timestamp: number): string {
@@ -72,6 +73,7 @@ function renderHighlightedSnippet(snippet: string, query: string): ReactNode {
 export function SidebarSessionSearchDialog({
   open,
   sessions,
+  members,
   activeSessionId,
   activeMemberSessionId,
   onOpenChange,
@@ -81,18 +83,25 @@ export function SidebarSessionSearchDialog({
   const { locale, t } = useI18n()
   const searchInputRef = useRef<HTMLInputElement>(null)
   const chatFallbackTitle = t('sidebar.newChat')
-  const chatKindLabel = t('common.chat')
-  const { query, setQuery, searching, hasContentQuery, localResults, groupedResults } =
-    useSidebarSessionSearch({
-      open,
-      sessions,
-      chatFallbackTitle,
-      chatKindLabel,
-    })
+  const {
+    query,
+    setQuery,
+    searching,
+    error,
+    retry,
+    hasContentQuery,
+    localResults,
+    groupedResults,
+  } = useSidebarSessionSearch({
+    open,
+    sessions,
+    members,
+    chatFallbackTitle,
+  })
 
   const handleSelectSession = useCallback(
-    (session: ChatSessionListItem, memberSessionId?: LooseOptional<string>): void => {
-      onSelectSession(session.id, memberSessionId ?? session.memberSessionId)
+    (session: ChatSessionListItem): void => {
+      onSelectSession(session.id, session.memberSessionId)
       onNavigateChat()
       onOpenChange(false)
     },
@@ -101,24 +110,15 @@ export function SidebarSessionSearchDialog({
 
   const handleSelectGroup = useCallback(
     (view: SidebarSessionSearchGroupView): void => {
-      if (view.session) {
-        handleSelectSession(view.session)
-        return
-      }
-
+      if (!view.session) return
       onSelectSession(view.group.folderId, view.group.sessionId)
       onNavigateChat()
       onOpenChange(false)
     },
-    [handleSelectSession, onNavigateChat, onOpenChange, onSelectSession]
+    [onNavigateChat, onOpenChange, onSelectSession]
   )
 
-  // 三种互斥状态：浏览（空查询）/ 搜索中 / 已出结果，避免“搜索中”与列表同时呈现。
-  const mode: 'browse' | 'searching' | 'results' = searching
-    ? 'searching'
-    : hasContentQuery || !isEmpty(groupedResults)
-      ? 'results'
-      : 'browse'
+  const mode = searching ? 'searching' : error ? 'error' : hasContentQuery ? 'results' : 'browse'
   const showGroupedResults = mode === 'results'
   const showLocalResults = mode === 'browse'
 
@@ -155,6 +155,14 @@ export function SidebarSessionSearchDialog({
             <div className={styles.sessionSearchEmpty}>
               <Text>{t('sidebar.sessionSearchSearching')}</Text>
             </div>
+          ) : mode === 'error' ? (
+            <div className={styles.sessionSearchEmpty} role="alert">
+              <Text>{t('sidebar.sessionSearchFailed')}</Text>
+              <Text>{translateAppErrorMessage(locale, error)}</Text>
+              <Button variant="ghost" onClick={retry}>
+                {t('sidebar.sessionSearchRetry')}
+              </Button>
+            </div>
           ) : showGroupedResults && isEmpty(groupedResults) ? (
             <div className={styles.sessionSearchEmpty}>
               <Text>{t('sidebar.sessionSearchNoResults')}</Text>
@@ -167,11 +175,9 @@ export function SidebarSessionSearchDialog({
             <ul className={styles.sessionSearchList}>
               {groupedResults.map((view) => {
                 const session = view.session
-                const active = session
-                  ? session.id === activeSessionId &&
-                    session.memberSessionId === activeMemberSessionId
-                  : view.group.folderId === activeSessionId &&
-                    view.group.sessionId === activeMemberSessionId
+                const active =
+                  view.group.folderId === activeSessionId &&
+                  view.group.sessionId === activeMemberSessionId
                 const createdAt = formatSessionSearchTime(locale, view.group.createdAt)
                 const updatedAt = formatSessionSearchTime(locale, view.group.updatedAt)
                 const timeRange = `${createdAt} - ${updatedAt}`
@@ -180,13 +186,17 @@ export function SidebarSessionSearchDialog({
                   <li key={view.group.sessionId} className={styles.sessionSearchListItem}>
                     <Button
                       variant="ghost"
+                      aria-current={active ? 'true' : undefined}
+                      disabled={!session}
                       className={cx('sessionSearchResult', active && 'sessionSearchResultActive')}
                       onClick={() => handleSelectGroup(view)}
                     >
-                      <WorkspaceSpaceStatusIcon
-                        space={session?.workspaceSpace ?? WorkspaceSpaceKind.Project}
-                        running={!!session?.isStreaming}
-                      />
+                      {session && (
+                        <WorkspaceSpaceStatusIcon
+                          space={session.workspaceSpace}
+                          running={session.isStreaming}
+                        />
+                      )}
                       <span className={styles.sessionSearchResultContent}>
                         <span className={styles.sessionSearchResultBody}>
                           <span className={styles.sessionSearchTitleRow}>

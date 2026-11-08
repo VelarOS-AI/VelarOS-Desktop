@@ -64,7 +64,7 @@ interface ChatStateStoreOptions {
 /** 产品持久化边界及读写回执。 */
 export interface ChatStateStoreApi {
   getRevision(): number
-  iterateSearchSessions(): AsyncIterable<HistorySearchSource>
+  iterateSearchSessions(memberSessionIds: readonly string[]): AsyncIterable<HistorySearchSource>
   saveSession(sessionId: string, input: ChatSessionStateSaveSnapshot): Promise<StorageCommitReceipt>
   saveSessionSync(sessionId: string, input: ChatSessionStateSaveSnapshot): StorageCommitReceipt
   loadSession(sessionId: string): Promise<Nullable<ChatSessionStateDiskEntry>>
@@ -101,13 +101,21 @@ export class ChatStateStore implements ChatStateStoreApi {
     return this.revision
   }
 
-  /** 顺序读取每个会话的完整活跃时间线，独立于启动尾窗。 */
-  public async *iterateSearchSessions(): AsyncIterable<HistorySearchSource> {
-    for (const dirName of this.listSessionStateDirectoryNames()) {
-      const manifest = await this.loadManifestFromDir(
-        getArchiveDirForMemberDirName(this.getSessionsBaseDir(), dirName)
-      )
-      if (!manifest) continue
+  /** 仅读取可导航成员的完整活跃时间线；读取失败不能伪装成无搜索结果。 */
+  public async *iterateSearchSessions(
+    memberSessionIds: readonly string[]
+  ): AsyncIterable<HistorySearchSource> {
+    for (const sessionId of memberSessionIds) {
+      const path = this.getManifestPath(sessionId)
+      let raw: string
+      try {
+        raw = await readFile(path, 'utf-8')
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
+        throw error
+      }
+      const manifest = parseSessionManifest(raw)
+      if (manifest.sessionId !== sessionId) throw historyWriteError(path)
       const timeline = resolveTimelineRef(manifest)
       yield {
         sessionId: manifest.sessionId,

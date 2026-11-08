@@ -1,5 +1,7 @@
 import type { ChatSessionSearchRequest, ChatSessionSearchResponse } from '@velaros/ipc'
 
+import { isPresent } from '@velaros-ai/velaros/core'
+
 import {
   indexHistorySession,
   normalizeSearchLimit,
@@ -71,11 +73,20 @@ export class SessionSearchService implements SessionSearchServiceApi {
   private async buildIndex(): Promise<SearchSession[]> {
     const folders = (await this.options.folders.load())?.folders ?? []
     const byMember = new Map(
-      folders.flatMap((folder) => folder.memberSessionIds.map((id) => [id, folder] as const))
+      folders
+        .filter((folder) => !isPresent(folder.archivedAt))
+        .flatMap((folder) => {
+          const archived = new Set(folder.archivedMembers?.map((member) => member.memberSessionId))
+          return folder.memberSessionIds
+            .filter((id) => !archived.has(id))
+            .map((id) => [id, folder] as const)
+        })
     )
     const sessions: SearchSession[] = []
-    for await (const source of this.options.state.iterateSearchSessions())
-      sessions.push(indexHistorySession(source, byMember.get(source.sessionId)))
+    for await (const source of this.options.state.iterateSearchSessions([...byMember.keys()])) {
+      const folder = byMember.get(source.sessionId)
+      if (folder) sessions.push(indexHistorySession(source, folder))
+    }
     return sessions
   }
 

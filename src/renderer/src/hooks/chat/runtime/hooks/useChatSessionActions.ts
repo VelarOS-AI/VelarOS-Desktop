@@ -246,7 +246,7 @@ export function useChatSessionActions({
 
       if (memberId) {
         const target = state.sessions.find((session) => session.id === memberId)
-        if (!target) return
+        if (!target || target.folderId !== sessionId) return
         const folder = state.folders.find((entry) => entry.id === target.folderId)
         if (!folder || isPresent(folder.archivedAt) || findArchivedFolderMember(folder, memberId))
           return

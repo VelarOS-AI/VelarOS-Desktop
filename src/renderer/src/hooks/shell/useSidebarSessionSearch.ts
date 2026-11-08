@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ChatSessionSearchResultGroup } from '@velaros/ipc'
 
-import { isBlank, isEmpty, toNullable } from '@velaros-ai/velaros/core'
+import { isBlank, toNullable } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { normalizeSearchText } from '@shared/searchText'
 import { getSidebarSessionDisplayTitle } from '@/components/shell/sidebar/sidebarSessionList.shared'
@@ -22,21 +23,33 @@ export interface SidebarSessionSearchGroupView {
   title: string
 }
 
-interface UseSidebarSessionSearchLabels {
-  chatFallbackTitle: string
-  chatKindLabel: string
-}
-
-interface UseSidebarSessionSearchOptions extends UseSidebarSessionSearchLabels {
+interface UseSidebarSessionSearchOptions {
   open: boolean
   sessions: ChatSessionListItem[]
+  members: ChatSessionListItem[]
+  chatFallbackTitle: string
 }
+
+interface SearchRequest {
+  query: string
+}
+
+interface SearchState {
+  request: SearchRequest
+  outcome:
+    | { status: 'idle' | 'loading' }
+    | { status: 'ready'; groups: ChatSessionSearchResultGroup[] }
+    | { status: 'error'; error: AppError }
+}
+
+const InitialSearchState: SearchState = { request: { query: '' }, outcome: { status: 'idle' } }
 
 interface UseSidebarSessionSearchResult {
   query: string
   setQuery: (value: string) => void
   searching: boolean
-  normalizedQuery: string
+  error: Nullable<AppError>
+  retry: () => void
   hasContentQuery: boolean
   localResults: SidebarSessionSearchResult[]
   groupedResults: SidebarSessionSearchGroupView[]
@@ -45,92 +58,88 @@ interface UseSidebarSessionSearchResult {
 export function useSidebarSessionSearch({
   open,
   sessions,
+  members,
   chatFallbackTitle,
-  chatKindLabel,
 }: UseSidebarSessionSearchOptions): UseSidebarSessionSearchResult {
   const timers = useTimerScope('useSidebarSessionSearch')
-  const [query, setQuery] = useState('')
-  const [searching, setSearching] = useState(false)
-  const [remoteGroups, setRemoteGroups] = useState<ChatSessionSearchResultGroup[]>([])
-  const normalizedQuery = useMemo(() => normalizeSearchText(query), [query])
-  const hasContentQuery = !isBlank(normalizedQuery)
+  const [state, setState] = useState(InitialSearchState)
+  const { request, outcome } = state
+  const query = request.query
+  const hasContentQuery = !isBlank(normalizeSearchText(query))
+  const setQuery = useCallback((value: string): void => {
+    setState({
+      request: { query: value },
+      outcome: { status: isBlank(normalizeSearchText(value)) ? 'idle' : 'loading' },
+    })
+  }, [])
+  const retry = useCallback((): void => {
+    setState((current) => ({
+      request: { ...current.request },
+      outcome: { status: 'loading' },
+    }))
+  }, [])
 
   const localResults = useMemo<SidebarSessionSearchResult[]>(
     () =>
-      sessions
-        .map((session) => {
-          const title = getSidebarSessionDisplayTitle(session, {
-            chat: chatFallbackTitle,
-          })
-          const searchableText = normalizeSearchText(
-            [
-              title,
-              session.workspaceTitle,
-              session.workspaceRoot ?? '',
-              session.browserSiteUrl ?? '',
-              chatKindLabel,
-              session.id,
-              session.memberSessionId,
-            ].join(' ')
-          )
-
-          return { session, title, searchableText }
-        })
-        .filter((item) => !normalizedQuery || item.searchableText.includes(normalizedQuery))
-        .map(({ session, title }) => ({ session, title })),
-    [chatFallbackTitle, chatKindLabel, normalizedQuery, sessions]
+      sessions.map((session) => ({
+        session,
+        title: getSidebarSessionDisplayTitle(session, {
+          chat: chatFallbackTitle,
+        }),
+      })),
+    [chatFallbackTitle, sessions]
   )
 
   const groupedResults = useMemo<SidebarSessionSearchGroupView[]>(() => {
-    if (searching || isEmpty(remoteGroups)) return []
+    if (outcome.status !== 'ready') return []
 
-    return remoteGroups.flatMap((group) => {
+    return outcome.groups.map((group) => {
       // 搜索结果的 sessionId 是成员会话 id；本地列表项的 id 是 folder id。
-      const session = toNullable(sessions.find((item) => item.memberSessionId === group.sessionId))
-      if (!session) return []
+      const session = toNullable(
+        members.find(
+          (item) => item.id === group.folderId && item.memberSessionId === group.sessionId
+        )
+      )
 
       const title =
         group.title.trim() ||
-        getSidebarSessionDisplayTitle(session, {
-          chat: chatFallbackTitle,
-        })
+        (session
+          ? getSidebarSessionDisplayTitle(session, { chat: chatFallbackTitle })
+          : chatFallbackTitle)
 
       return { group, session, title }
     })
-  }, [chatFallbackTitle, remoteGroups, searching, sessions])
+  }, [chatFallbackTitle, members, outcome])
 
   useEffect(() => {
-    if (!open) {
-      setQuery('')
-      setSearching(false)
-      setRemoteGroups([])
-    }
+    if (!open) setState(InitialSearchState)
   }, [open])
 
   useEffect(() => {
-    if (!open) {
-      setSearching(false)
-      setRemoteGroups([])
-      return
-    }
+    if (!open || isBlank(normalizeSearchText(request.query))) return
 
     let cancelled = false
-    setSearching(true)
 
     const lease = timers.after(SearchDebounceMs, () => {
       void searchChatSessions({
-        query: query.trim(),
-        limit: hasContentQuery ? 50 : undefined,
+        query: request.query.trim(),
+        limit: 50,
       })
         .then((groups) => {
           if (cancelled) return
-          setRemoteGroups(groups)
+          setState((current) =>
+            current.request === request
+              ? { request, outcome: { status: 'ready', groups } }
+              : current
+          )
         })
-        .catch(() => {
-          if (!cancelled) setRemoteGroups([])
-        })
-        .finally(() => {
-          if (!cancelled) setSearching(false)
+        .catch((error: unknown) => {
+          if (cancelled) return
+          setState((current) =>
+            current.request === request
+              ? { request, outcome: { status: 'error', error: AppError.from(error) } }
+              : current
+          )
         })
     })
 
@@ -138,13 +147,14 @@ export function useSidebarSessionSearch({
       cancelled = true
       lease.cancel()
     }
-  }, [hasContentQuery, open, query, timers])
+  }, [open, request, timers])
 
   return {
     query,
     setQuery,
-    searching,
-    normalizedQuery,
+    searching: outcome.status === 'loading',
+    error: outcome.status === 'error' ? outcome.error : null,
+    retry,
     hasContentQuery,
     localResults,
     groupedResults,

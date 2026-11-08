@@ -1,14 +1,7 @@
 import type { ChatPersistedMessageEnvelope, ChatSessionSearchResultGroup } from '@velaros/ipc'
 import type { ChatFolderRegistryEntry } from '@velaros/ipc/protocol'
 
-import {
-  isEmpty,
-  isFiniteNumber,
-  isNonBlankString,
-  isRecord,
-  isString,
-  truncate,
-} from '@velaros-ai/velaros/core'
+import { isEmpty, isFiniteNumber, isRecord, isString, truncate } from '@velaros-ai/velaros/core'
 import { stringifyPretty } from '@velaros-ai/velaros/core/utils/json'
 
 import { createSearchSnippet, extractSearchTerms, normalizeSearchText } from '@shared/searchText'
@@ -36,20 +29,18 @@ export function normalizeSearchLimit(value: LooseOptional<number>): number {
 /** 从完整消息中建立搜索所需的最小文本投影；不缓存运行对象或完整展示块。 */
 export function indexHistorySession(
   source: HistorySearchSource,
-  folder?: ChatFolderRegistryEntry
+  folder: ChatFolderRegistryEntry
 ): SearchSession {
   const session = source.session
-  const title = folder?.title || (isString(session.title) ? session.title : '')
+  const title = folder.title || (isString(session.title) ? session.title : '')
   return {
     sessionId: source.sessionId,
-    folderId:
-      folder?.id ??
-      (isNonBlankString(session.folderId) ? session.folderId.trim() : source.sessionId),
+    folderId: folder.id,
     title,
-    createdAt: isFiniteNumber(session.createdAt) ? session.createdAt : (folder?.createdAt ?? 0),
+    createdAt: isFiniteNumber(session.createdAt) ? session.createdAt : folder.createdAt,
     updatedAt: Math.max(
       isFiniteNumber(session.updatedAt) ? session.updatedAt : 0,
-      folder?.updatedAt ?? 0
+      folder.updatedAt
     ),
     messages: source.messages.map(indexHistoryMessage),
   }

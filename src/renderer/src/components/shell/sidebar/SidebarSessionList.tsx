@@ -33,7 +33,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@velaros-ai/ui/primitives/overlays/Dialog'
-import { isEmpty, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
+import { isEmpty, isPresent, optionalWhen, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
@@ -139,6 +139,13 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
 
   const memberSessionIds = useMemo(
     () => folderGroups.flatMap((group) => group.members.map((member) => member.memberSessionId)),
+    [folderGroups]
+  )
+  const searchableMembers = useMemo(
+    () =>
+      folderGroups
+        .filter((group) => !isPresent(group.archivedAt))
+        .flatMap((group) => group.members),
     [folderGroups]
   )
   const uniqueSessionIds = useMemo(() => [...new Set(memberSessionIds)], [memberSessionIds])
@@ -899,6 +906,7 @@ export function SidebarSessionList({ control }: SidebarSessionListProps): ReactE
       <SidebarSessionSearchDialog
         open={searchOpen}
         sessions={sessions}
+        members={searchableMembers}
         activeSessionId={activeSessionId}
         activeMemberSessionId={activeMemberSessionId}
         onOpenChange={setSearchOpen}

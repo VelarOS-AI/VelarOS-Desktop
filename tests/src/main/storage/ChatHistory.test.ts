@@ -663,6 +663,8 @@ void test('search reads the complete timeline and observes async, sync, folder a
     input.timelines[0].messages[0].blocks = [{ type: 'text', text: 'early_unique_token' }]
     input.timelines[0].messages[179].blocks = [{ type: 'text', text: 'last_unique_token' }]
     await f.state.saveSession('session', input)
+    const folders = folderSnapshot()
+    await f.folders.save(folders)
     const early = await search.searchSessions({ query: 'early_unique_token' })
     assert.equal(early.groups[0].matches[0].messageIndex, 0)
     assert.equal(
@@ -670,7 +672,6 @@ void test('search reads the complete timeline and observes async, sync, folder a
         .messageIndex,
       179
     )
-    const folders = folderSnapshot()
     folders.folders[0].title = 'canonical title'
     await f.folders.save(folders)
     assert.equal(
@@ -694,6 +695,71 @@ void test('search reads the complete timeline and observes async, sync, folder a
     assert.equal((await search.searchSessions({ query: 'synced_unique_token' })).groups.length, 1)
     await f.state.deleteSession('session')
     assert.deepEqual((await search.searchSessions({ query: 'synced_unique_token' })).groups, [])
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('search does not read archived or orphan bytes and preserves visible read failures', async () => {
+  const f = await fixture()
+  const search = new SessionSearchService({ state: f.state, folders: f.folders })
+  try {
+    const input = snapshot(1)
+    input.timelines[0].messages[0].blocks = [{ type: 'text', text: 'visible needle' }]
+    await f.state.saveSession('session', input)
+    const folders = folderSnapshot()
+    folders.folders[0].memberSessionIds.push('archived-member', 'missing-member')
+    folders.folders[0].archivedMembers = [{ memberSessionId: 'archived-member', archivedAt: 0 }]
+    folders.folders.push({
+      ...folders.folders[0],
+      id: 'archived-folder',
+      archivedAt: 0,
+      memberSessionIds: ['archived-folder-member'],
+      activeMemberSessionId: 'archived-folder-member',
+      archivedMembers: [],
+    })
+    await f.folders.save(folders)
+    const excluded = ['archived-member', 'archived-folder-member', 'orphan']
+    for (const id of excluded) {
+      await mkdir(f.pathOf(id), { recursive: true })
+      await writeFile(join(f.pathOf(id), ChatSessionStateFileName), '{broken excluded manifest')
+    }
+    const found = await search.searchSessions({ query: 'needle', limit: 1 })
+    assert.equal(found.groups[0].sessionId, 'session')
+    assert.equal(found.groups[0].folderId, 'folder')
+    for (const id of excluded)
+      assert.equal(
+        await readFile(join(f.pathOf(id), ChatSessionStateFileName), 'utf8'),
+        '{broken excluded manifest'
+      )
+
+    const manifestPath = join(f.pathOf('session'), ChatSessionStateFileName)
+    const original = await readFile(manifestPath)
+    await writeFile(manifestPath, '{broken visible manifest')
+    const fresh = new SessionSearchService({ state: f.state, folders: f.folders })
+    await assert.rejects(fresh.searchSessions({ query: 'needle' }))
+    assert.equal(await readFile(manifestPath, 'utf8'), '{broken visible manifest')
+    const wrongIdentity = JSON.parse(original.toString('utf8')) as SessionManifest
+    wrongIdentity.sessionId = 'orphan'
+    const wrongBytes = JSON.stringify(wrongIdentity)
+    await writeFile(manifestPath, wrongBytes)
+    await assert.rejects(fresh.searchSessions({ query: 'needle' }))
+    assert.equal(await readFile(manifestPath, 'utf8'), wrongBytes)
+    await rm(manifestPath)
+    await mkdir(manifestPath)
+    await assert.rejects(fresh.searchSessions({ query: 'needle' }), { code: 'EISDIR' })
+    assert.equal((await stat(manifestPath)).isDirectory(), true)
+    await rm(manifestPath, { recursive: true })
+    await writeFile(manifestPath, original)
+    assert.equal((await fresh.searchSessions({ query: 'needle' })).groups[0].sessionId, 'session')
+
+    folders.folders[0].archivedMembers = []
+    await f.folders.save(folders)
+    await assert.rejects(fresh.searchSessions({ query: 'needle' }))
+    assert.equal(
+      await readFile(join(f.pathOf('archived-member'), ChatSessionStateFileName), 'utf8'),
+      '{broken excluded manifest'
+    )
   } finally {
     await f.dispose()
   }
