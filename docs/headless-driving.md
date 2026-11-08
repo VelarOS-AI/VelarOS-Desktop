@@ -2,6 +2,8 @@
 
 先跑隔离数据根下的 `bun run scripts:run dev:smoke`；更细的验证使用 CDP 或本机 velar-hooks。不要接管用户屏幕，也不要在用户正在使用的会话中发送测试任务。
 
+调试脚本设置的 CDP 设备或视口覆盖由脚本在 `finally` 中清除，再断开连接；应用不轮询和重置调试视口。
+
 ## 连接与发现
 
 主进程在回环地址启动 Hook HTTP 服务，将地址与本次 token 写入当前 Electron userData 的 `velaros-hooks-endpoint.json`。`VELAROS_DATA_ROOT` 隔离开发数据；`VELAR_HOOKS_PORT` 与 `VELAR_HOOKS_ENDPOINT_FILE` 可隔离端口和端点文件。端点文件在退出时删除，不在文档或日志中记录 token。
@@ -19,6 +21,8 @@ node scripts/tools/velar-hooks.mjs debug --session ID
 ```
 
 `ping` 只做 renderer 桥往返，不创建会话。`--session` 可传 folder 或成员 id；用返回的 `resolvedSessionId`、`sessionFound` 核对实际目标。命令级失败会返回 `ok:false` 并让 CLI 以退出码 1 结束。
+
+HTTP 事件查询和进度流统一使用 `sessionId` 查询参数；CLI 的 `--session` 由工具转换为该字段。
 
 成员 id 精确寻址；folder id 使用注册表当前选中的成员，与列表的 `activeMemberSessionId` 共用选择规则，不根据成员更新时间推断。已存在的组没有可用选择时返回错误，需明确指定成员 id。
 

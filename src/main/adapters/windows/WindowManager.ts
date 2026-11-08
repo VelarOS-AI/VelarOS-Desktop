@@ -54,11 +54,9 @@ interface WindowManagerOptions {
  * 不承载服务装配、IPC 业务 handler 注册或进程退出逻辑。
  */
 const ApplicationIconPath = app.isPackaged ? productionAppIconPath : developmentAppIconPath
-const DevelopmentViewportRecoveryIntervalMs = 1_500
 /** 渲染入口把界面挂在 `#root` 上；渲染抛错时 React 会把整棵树卸掉，这里就是空的。 */
 const MainWindowRenderedProbe = `(document.querySelector('#root')?.childElementCount ?? 0) > 0`
 const MainWindowRenderedPollMs = 100
-const DevelopmentViewportSizeTolerance = 2
 /** portal 子窗的初始尺寸与下限；标题由 renderer 写进去之前先用这里的。 */
 const InternalPopoutWindowSizes: Record<
   InternalPopoutWindowKind,
@@ -258,122 +256,24 @@ class WindowManager extends IpcEndpoint {
     if (!this.options.canOpenWindows())
       throw new AppError('UNAVAILABLE', 'Application is starting.')
     const window = new BrowserWindow(this.createWindowOptions(windowOptions, defaults))
-
-    if (defaults.useSystemSidebarMaterial) {
-      this.applySystemSidebarMaterial(window)
+    window.once('closed', () => onClosed?.(window))
+    try {
+      if (defaults.useSystemSidebarMaterial) this.applySystemSidebarMaterial(window)
+      onCreated?.(window)
+      window.on('ready-to-show', () => {
+        if (this.options.isShuttingDown()) return
+        const shouldShow = isFunction(showWhenReady) ? showWhenReady() : showWhenReady
+        if (shouldShow) window.show()
+      })
+      this.configureExternalNavigation(window)
+      if (allowEmbeddedWebviews) this.configureEmbeddedWebviews(window)
+      await this.loadRendererRoute(window, rendererRoute)
+      return window
+    } catch (error) {
+      // 创建失败也必须走 closed 回收登记，后续调用才能重新创建真正可用的窗口。
+      if (!window.isDestroyed()) window.destroy()
+      throw error
     }
-    this.installDevelopmentViewportRecovery(window)
-
-    onCreated?.(window)
-    window.on('ready-to-show', () => {
-      if (this.options.isShuttingDown()) return
-      const shouldShow = isFunction(showWhenReady) ? showWhenReady() : showWhenReady
-      if (shouldShow) {
-        window.show()
-      }
-    })
-    window.on('closed', () => onClosed?.(window))
-    this.configureExternalNavigation(window)
-    if (allowEmbeddedWebviews) {
-      this.configureEmbeddedWebviews(window)
-    }
-    await this.loadRendererRoute(window, rendererRoute)
-
-    return window
-  }
-
-  /**
-   * CDP/Puppeteer 调试客户端断开后可能遗留设备尺寸覆盖。此时 Electron 原生窗口仍是
-   * 实际尺寸，而渲染视口被固定在常见的 800x600，导致右侧和底部露出透明背景。
-   *
-   * 生产环境不开放 DevTools；开发环境保留有意停靠 DevTools 的尺寸变化，但在渲染视口
-   * 与原生内容边界持续不一致时修复陈旧覆盖。
-   */
-  private installDevelopmentViewportRecovery(window: BrowserWindow): void {
-    if (!is.dev) return
-
-    const { webContents } = window
-    let recovering = false
-    let lastRecoveredSignature = ''
-
-    const recover = async (): Promise<void> => {
-      if (
-        recovering ||
-        window.isDestroyed() ||
-        webContents.isDestroyed() ||
-        webContents.isLoadingMainFrame() ||
-        webContents.isDevToolsOpened()
-      )
-        return
-
-      recovering = true
-      try {
-        const viewport = (await webContents.executeJavaScript(
-          '({ width: window.innerWidth, height: window.innerHeight })',
-          true
-        )) as { width?: unknown; height?: unknown }
-        if (!Number.isFinite(viewport.width) || !Number.isFinite(viewport.height)) return
-
-        const contentBounds = window.getContentBounds()
-        const viewportWidth = Number(viewport.width)
-        const viewportHeight = Number(viewport.height)
-        const stale =
-          Math.abs(viewportWidth - contentBounds.width) > DevelopmentViewportSizeTolerance ||
-          Math.abs(viewportHeight - contentBounds.height) > DevelopmentViewportSizeTolerance
-        if (!stale) return
-
-        webContents.disableDeviceEmulation()
-        let attachedForRecovery = false
-        try {
-          if (!webContents.debugger.isAttached()) {
-            webContents.debugger.attach('1.3')
-            attachedForRecovery = true
-          }
-          if (!attachedForRecovery) return
-          await webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
-            width: contentBounds.width,
-            height: contentBounds.height,
-            deviceScaleFactor: 0,
-            mobile: false,
-          })
-          await webContents.debugger.sendCommand('Emulation.clearDeviceMetricsOverride')
-        } finally {
-          if (attachedForRecovery && webContents.debugger.isAttached()) {
-            webContents.debugger.detach()
-          }
-        }
-        webContents.invalidate()
-        const signature = `${viewportWidth}x${viewportHeight}->${contentBounds.width}x${contentBounds.height}`
-        if (signature !== lastRecoveredSignature) {
-          lastRecoveredSignature = signature
-          this.windowLog.warn('recovered stale development renderer viewport', { signature })
-        }
-        // @arch-guard:suspend code-style/require-error-logging 理由：已用 windowLog.debug 记录；开发期轮询里调试器被占用等失败属预期跳过，不升日志级别。
-      } catch (error) {
-        if (!window.isDestroyed() && !webContents.isDestroyed()) {
-          this.windowLog.debug('development renderer viewport recovery skipped', error)
-        }
-      } finally {
-        recovering = false
-      }
-    }
-
-    const scheduleRecovery = (): void => {
-      void recover()
-    }
-    const recoveryTimers = new TimerScope({ name: 'WindowManager.developmentViewportRecovery' })
-    recoveryTimers.every(DevelopmentViewportRecoveryIntervalMs, scheduleRecovery, {
-      label: 'development-viewport-recovery',
-      unref: true,
-    })
-    window.on('resize', scheduleRecovery)
-    window.on('maximize', scheduleRecovery)
-    window.on('unmaximize', scheduleRecovery)
-    window.on('restore', scheduleRecovery)
-    window.on('focus', scheduleRecovery)
-    webContents.on('did-finish-load', scheduleRecovery)
-    webContents.on('devtools-closed', scheduleRecovery)
-    window.once('closed', () => recoveryTimers.dispose())
   }
 
   private createWindowOptions(
@@ -428,22 +328,22 @@ class WindowManager extends IpcEndpoint {
     return window && !window.isDestroyed() ? window : null
   }
 
-  /** 统一单例窗口的存活复用逻辑。 */
-  private async getOrCreateWindow(
-    window: LooseOptional<BrowserWindow>,
-    createWindow: () => Promise<BrowserWindow>
-  ): Promise<BrowserWindow> {
-    return this.getAliveWindow(window) ?? createWindow()
-  }
-
   /** 主窗口可能被用户关闭；需要跳转时先复用现有窗口，否则重新创建。 */
   private async getOrCreateMainWindow(): Promise<BrowserWindow> {
-    return this.getOrCreateWindow(this.mainWindow, () => this.createMainWindow())
+    return this.getAliveWindow(this.mainWindow) ?? this.createMainWindow()
   }
 
   /** hook 控制面 navigate_page 用的公开导航入口（路由已在 gateway 侧按白名单校验）。 */
-  public readonly focusMainWindowAtPagePath = async (pagePath: string): Promise<void> =>
-    this.focusMainWindowAtHash(pagePath)
+  public readonly focusMainWindowAtPagePath = async (pagePath: string): Promise<void> => {
+    if (this.options.isShuttingDown()) return
+    const window = await this.getOrCreateMainWindow()
+    if (this.options.isShuttingDown()) return
+    await window.webContents.executeJavaScript(
+      `window.location.hash = ${JSON.stringify(pagePath)}`,
+      true
+    )
+    this.openWindow(window)
+  }
 
   /** 单实例锁二次启动时：把已存在的主窗口恢复并前置（无存活窗口则重建）。 */
   public readonly focusMainWindow = async (): Promise<void> => {
@@ -470,24 +370,6 @@ class WindowManager extends IpcEndpoint {
       await TimerScope.sleep(MainWindowRenderedPollMs, { label: 'main-window-render-probe' })
     }
     return false
-  }
-
-  /** 把主窗口切到指定 hash 路由，并确保窗口可见、聚焦。 */
-  private async focusMainWindowAtHash(pagePath: string): Promise<void> {
-    if (this.options.isShuttingDown()) return
-    const window = await this.getOrCreateMainWindow()
-    if (this.options.isShuttingDown()) return
-
-    try {
-      await window.webContents.executeJavaScript(
-        `window.location.hash = ${JSON.stringify(pagePath)}`,
-        true
-      )
-    } catch (error) {
-      this.windowLog.caught('main window page navigation failed', error)
-    }
-
-    this.openWindow(window)
   }
 
   /** 控制新窗口打开策略：只允许受限的内部 portal 弹窗，其余 URL 交给系统浏览器。 */

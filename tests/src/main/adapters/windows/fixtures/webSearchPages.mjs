@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
 import { resolve } from 'node:path'
 
 import { mock } from 'bun:test'
 
-const repository = resolve(import.meta.dirname, '../../../../..')
+const repository = resolve(import.meta.dirname, '../../../../../..')
 
 /** 当前这一页的主框架怎么回：按用例换；参数是表达式与是否算用户手势。 */
 let runOnMainFrame = async () => undefined
@@ -13,6 +14,7 @@ let answerDevTools = async () => ({ result: {} })
 let devtools
 /** 当前这一页的 loadURL 怎么回：按用例换；参数是网址与这一页的 webContents。 */
 let answerLoad = async () => undefined
+const windows = []
 
 /** 无头页面的分区：记着 will-download 的监听，按注册顺序叫（和 Electron 一样）。 */
 const webSession = {
@@ -49,13 +51,19 @@ function loadFailure(errno, code, url) {
   return Object.assign(new Error(`${code} (${errno}) loading '${url}'`), { errno, code, url })
 }
 
-class FakeBrowserWindow {
+class FakeBrowserWindow extends EventEmitter {
   constructor(options) {
+    super()
+    this.destroyed = false
+    windows.push(this)
     assert.equal(options.webPreferences.devTools, false)
     devtools = { attached: false, versions: [], commands: [] }
     const tools = devtools
-    this.webContents = {
+    this.webContents = Object.assign(new EventEmitter(), {
       session: webSession,
+      loading: false,
+      isLoading: () => this.webContents.loading,
+      stop: () => {},
       loadURL: (url) => answerLoad(url, this.webContents),
       setAudioMuted: () => undefined,
       setWindowOpenHandler: () => undefined,
@@ -74,13 +82,16 @@ class FakeBrowserWindow {
           return answerDevTools(params)
         },
       },
-    }
+    })
   }
-  on() {}
   isDestroyed() {
-    return false
+    return this.destroyed
   }
-  destroy() {}
+  destroy() {
+    if (this.destroyed) return
+    this.destroyed = true
+    this.emit('closed')
+  }
 }
 
 mock.module('electron', () => ({
@@ -243,6 +254,41 @@ const load = (page, url) => page.load(url, new AbortController().signal)
   )
   assert.equal(webSession.downloadListeners.size, 1)
   page.close()
+}
+
+// 跳转等待被取消后立即解绑，即使 Chromium 尚未发出 did-stop-loading。
+{
+  const page = await openPage()
+  const controller = new AbortController()
+  let contents
+  answerLoad = async (url, current) => {
+    contents = current
+    current.loading = true
+    throw loadFailure(-3, 'ERR_ABORTED', url)
+  }
+  const loading = page.load('https://example.com/redirect', controller.signal)
+  await new Promise(setImmediate)
+  assert.equal(contents.listenerCount('did-stop-loading'), 1)
+  controller.abort(new Error('load was cancelled'))
+  await assert.rejects(loading, /load was cancelled/u)
+  assert.equal(contents.listenerCount('did-stop-loading'), 0)
+  assert.equal(webSession.downloadListeners.size, 1)
+  page.close()
+}
+
+// 等待额度的调用刚获准时被取消，不得创建页面，也不能占住释放出来的额度。
+{
+  const held = await Promise.all(Array.from({ length: 4 }, openPage))
+  const controller = new AbortController()
+  const cancelled = pages.openPage(controller.signal)
+  const count = windows.length
+  held[0].close()
+  controller.abort(new Error('search was cancelled'))
+  await assert.rejects(cancelled, /search was cancelled/u)
+  assert.equal(windows.length, count)
+  const replacement = await openPage()
+  replacement.close()
+  for (const page of held) page.close()
 }
 
 process.stdout.write('web search page regressions passed\n')

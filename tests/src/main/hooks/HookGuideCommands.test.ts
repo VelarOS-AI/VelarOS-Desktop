@@ -229,6 +229,26 @@ void test('destroying the approval window releases its waiter and listener', asy
   )
 })
 
+for (const replacement of ['navigation', 'crash'] as const) {
+  void test(`${replacement} ends approval without carrying an old answer into the next document`, async (t) => {
+    const f = fixture(t)
+    const shown = f.shown()
+    const pending = f.controller.requestApproval(input, f.authorization)
+    const bubbleId = await shown
+    if (replacement === 'navigation')
+      f.renderer.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
+    else f.renderer.emit('render-process-gone')
+    assert.equal((await pending).approved, false)
+    assert.equal(f.answer(bubbleId), false)
+    assert.equal(f.relay.currentBubbleId, null)
+    assert.equal(f.renderer.eventNames().length, 0)
+    assert.equal(
+      f.commands.some((command) => command.kind === 'hide'),
+      false
+    )
+  })
+}
+
 void test('logout and late approval cannot resume a pending peer request', async (t) => {
   const f = fixture(t)
   const shown = f.shown()

@@ -7,8 +7,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import type { SessionLease } from '../../domain/types/AccountTypes'
-
-import type { HookRenderer } from './HookBridge'
+import { type RendererConnection, subscribeRendererDisconnection } from '../ipc/RendererConnection'
 
 interface HookTaskDelivery {
   submission: ChatHookTaskSubmission
@@ -31,7 +30,7 @@ interface HookTaskDeliveryInput {
   commandId: string
   sessionId: string
   fingerprint: string
-  sender: HookRenderer
+  sender: RendererConnection
   authorization: SessionLease
   dispatch(submission: ChatHookTaskSubmission): void
 }
@@ -94,10 +93,10 @@ export class VelarHookTaskDeliveryRegistry implements HookTaskDeliveryApi {
       accept = resolve
       reject = rejectReceipt
     })
-    const onDestroyed = (): void =>
+    const onDocumentInvalidated = (): void =>
       this.fail(sender.id, {
         ...submission,
-        error: 'Hook target renderer was destroyed before task submission.',
+        error: 'Hook target renderer document was replaced or destroyed before task submission.',
       })
     const timer = this.timers.after(this.timeoutMs, () =>
       this.fail(sender.id, {
@@ -116,11 +115,11 @@ export class VelarHookTaskDeliveryRegistry implements HookTaskDeliveryApi {
       reject,
       stopWaiting: (): void => {
         timer.cancel()
-        sender.removeListener('destroyed', onDestroyed)
+        releaseDocument()
       },
     }
     this.deliveries.set(input.commandId, entry)
-    sender.once('destroyed', onDestroyed)
+    const releaseDocument = subscribeRendererDisconnection(sender, onDocumentInvalidated)
     try {
       input.dispatch(submission)
     } catch (error) {

@@ -569,7 +569,7 @@ async function main() {
     const controller = new AbortController()
     if (timeoutFlag) setTimeout(() => controller.abort(), Number(timeoutFlag))
     const res = await fetch(
-      `${endpoint.url}/v1/hooks/stream?session=${encodeURIComponent(session)}`,
+      `${endpoint.url}/v1/hooks/stream?sessionId=${encodeURIComponent(session)}`,
       {
         headers: { Authorization: `Bearer ${endpoint.token}`, Accept: 'text/event-stream' },
         signal: controller.signal,

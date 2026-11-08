@@ -49,6 +49,35 @@ void test('readiness cannot be inherited by a different renderer reusing an ID',
   bridge.close()
 })
 
+for (const replacement of ['navigation', 'crash'] as const) {
+  void test(`${replacement} invalidates the document handshake and pending pings`, async () => {
+    const bridge = new HookBridge()
+    const renderer = new Renderer(1)
+    bridge.markReady(renderer)
+    renderer.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
+    renderer.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false })
+    assert.equal(await bridge.waitFor(renderer, 1), true)
+    const pong = bridge.waitForPong(renderer, 'old-document', 30_000)
+    if (replacement === 'navigation')
+      renderer.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
+    else renderer.emit('render-process-gone')
+    assert.equal(await pong, false)
+    for (const event of ['destroyed', 'render-process-gone', 'did-start-navigation'])
+      assert.equal(renderer.listenerCount(event), 0)
+    let ready = false
+    const waiting = bridge.waitFor(renderer, 30_000).then((value) => {
+      ready = value
+      return value
+    })
+    await Promise.resolve()
+    assert.equal(ready, false)
+    bridge.markReady(renderer)
+    assert.equal(await waiting, true)
+    bridge.close()
+    assert.equal(renderer.eventNames().length, 0)
+  })
+}
+
 void test('ping response must come from the probed window and nonce cannot replace a waiter', async () => {
   const bridge = new HookBridge()
   const renderer = new Renderer(1)

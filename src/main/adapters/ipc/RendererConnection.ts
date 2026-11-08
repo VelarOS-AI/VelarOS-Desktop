@@ -1,7 +1,7 @@
 type NavigationListener = (details: Electron.WebContentsDidStartNavigationEventParams) => void
 
 /** 主进程只观察 renderer 连接；页面绑定的业务资源由订阅方持有。 */
-interface RendererConnection {
+export interface RendererConnection {
   readonly id: number
   isDestroyed(): boolean
   once(event: 'destroyed' | 'render-process-gone', listener: () => void): unknown

@@ -54,6 +54,42 @@ function delivery(
 }
 
 void describe('Hook task submission receipts', () => {
+  for (const replacement of ['navigation', 'crash'] as const) {
+    void test(`${replacement} revokes an unsubmitted document ticket but preserves admitted work`, async () => {
+      const registry = new VelarHookTaskDeliveryRegistry()
+      const renderer = new Renderer()
+      const task = delivery(registry, renderer)
+      const replaceDocument = (): void => {
+        if (replacement === 'navigation')
+          renderer.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
+        else renderer.emit('render-process-gone')
+      }
+      const receipt = registry.deliver(task.input)
+      const stale = task.submission()
+      const rejected = assert.rejects(receipt, /document was replaced or destroyed/u)
+      renderer.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false })
+      renderer.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
+      assert.equal(registry.deliver(task.input), receipt)
+      replaceDocument()
+      await rejected
+      assert.equal(renderer.eventNames().length, 0)
+      assert.throws(() => registry.submit(renderer.id, stale, 'session-a', async () => {}), {
+        code: 'CONFLICT',
+      })
+      const retried = registry.deliver(task.input)
+      const completion = deferred()
+      await registry.submit(renderer.id, task.submission(), 'session-a', async (onSubmitted) => {
+        onSubmitted(completion.promise)
+      })
+      await retried
+      assert.equal(renderer.eventNames().length, 0)
+      replaceDocument()
+      assert.equal(registry.deliver(task.input), retried)
+      completion.resolve()
+      await registry.close()
+    })
+  }
+
   void test('retains deduplication through the real completion after admission-only Chat_Send returns', async () => {
     const registry = new VelarHookTaskDeliveryRegistry(100, 0, 1)
     const task = delivery(registry)

@@ -1,8 +1,4 @@
-import {
-  type AppBrowserPreviewWindowIdentity,
-  type AppBrowserPreviewWindowRequest,
-  resolveBrowserRuntimeSessionId,
-} from '@velaros/ipc'
+import { type AppBrowserPreviewWindowRequest, resolveBrowserRuntimeSessionId } from '@velaros/ipc'
 import { type BrowserWindow, screen } from 'electron'
 
 import { isNonBlankString, Log, toNullable } from '@velaros-ai/velaros/core'
@@ -16,11 +12,6 @@ import {
 } from '../../domain/rules/WindowPolicy'
 
 import { tagVelarWindow } from './WindowIdentity'
-
-interface BrowserPreviewWindowRecord {
-  target: AppBrowserPreviewWindowRequest
-  window: BrowserWindow
-}
 
 interface PreviewManagedWindowOptions extends Electron.BrowserWindowConstructorOptions {
   rendererRoute: string
@@ -38,21 +29,10 @@ interface BrowserPreviewWindowsOptions {
 /** 浏览器观察窗单独持有窗口登记、切换和原生窗口命令。 */
 export class BrowserPreviewWindows {
   private readonly log = Log.tag('BrowserPreviewWindows')
-  private readonly records = new Map<string, BrowserPreviewWindowRecord>()
+  /** 与预览流共用运行时会话身份，同一页面只有一个观察窗。 */
+  private readonly windows = new Map<string, BrowserWindow>()
 
   constructor(private readonly options: BrowserPreviewWindowsOptions) {}
-
-  /**
-   * 窗口去重键 = 解析后的**浏览器运行时会话 id**，不是 `sessionId + scope` 的二元组。
-   *
-   * 一张浏览器页面只该有一个观察窗：`{sessionId}` 与 `{sessionId, browserScopeId: sessionId}`
-   * 指向同一张页面，二元组键会给它们各开一个窗、各起一条 CDP screencast，而
-   * `BrowserScreenshotEngine.previewStreams` 按运行时 id 单例——第二条会被
-   * 「该后台浏览器画中画已经在实时同步」直接拒掉，用户得到一个永远转圈的空窗。
-   */
-  private getBrowserPreviewWindowKey(target: AppBrowserPreviewWindowIdentity): string {
-    return resolveBrowserRuntimeSessionId(target)
-  }
 
   private normalizeBrowserPreviewWindowTarget(
     request: LooseOptional<AppBrowserPreviewWindowRequest>
@@ -86,23 +66,23 @@ export class BrowserPreviewWindows {
    * macOS 用 showInactive 保持当前工作焦点，用户仍可直接拖动、缩放和切层。
    */
   /** 显示观察窗；activate 为假时不抢焦点（自动开的，用户正在别处干活）。 */
-  private presentBrowserPreviewWindow(record: BrowserPreviewWindowRecord, activate: boolean): void {
-    if (record.window.isDestroyed()) return
-    if (record.window.isMinimized()) record.window.restore()
-    if (!record.window.isVisible()) {
-      if (!activate || currentPlatform.isMacOS()) record.window.showInactive()
-      else record.window.show()
+  private presentBrowserPreviewWindow(window: BrowserWindow, activate: boolean): void {
+    if (window.isDestroyed()) return
+    if (window.isMinimized()) window.restore()
+    if (!window.isVisible()) {
+      if (!activate || currentPlatform.isMacOS()) window.showInactive()
+      else window.show()
     }
-    this.promoteBrowserPreviewWindow(record.window)
+    this.promoteBrowserPreviewWindow(window)
   }
 
   /** 同级画中画用相对层级排序，避免 moveTop 在 macOS floating level 内不生效。 */
   private promoteBrowserPreviewWindow(window: BrowserWindow): void {
     if (window.isDestroyed()) return
     const level = currentPlatform.isMacOS() ? 'floating' : 'normal'
-    for (const record of this.records.values()) {
-      if (record.window.isDestroyed()) continue
-      record.window.setAlwaysOnTop(true, level, record.window === window ? 1 : 0)
+    for (const candidate of this.windows.values()) {
+      if (candidate.isDestroyed()) continue
+      candidate.setAlwaysOnTop(true, level, candidate === window ? 1 : 0)
     }
     window.moveTop()
   }
@@ -112,14 +92,14 @@ export class BrowserPreviewWindows {
     ownerWindow: Nullable<BrowserWindow>,
     activate: boolean
   ): Promise<BrowserWindow> {
-    const key = this.getBrowserPreviewWindowKey(target)
+    const key = resolveBrowserRuntimeSessionId(target)
     const display = ownerWindow
       ? screen.getDisplayMatching(ownerWindow.getBounds())
       : screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
     // 避开已经开着的画中画：按它们现在的位置（用户拖过的也算）；刚建好还没显示出来的也算，几个同时开时才不叠在一起
-    const occupied = [...this.records.values()]
-      .filter((record) => !record.window.isDestroyed())
-      .map((record) => record.window.getBounds())
+    const occupied = [...this.windows.values()]
+      .filter((window) => !window.isDestroyed())
+      .map((window) => window.getBounds())
     const bounds = computeBrowserPreviewWindowBounds(display.workArea, occupied)
 
     return this.options.createWindow({
@@ -145,11 +125,7 @@ export class BrowserPreviewWindows {
       rendererRoute: this.getBrowserPreviewWindowRoute(target),
       onCreated: (window) => {
         tagVelarWindow(window, 'browser-preview')
-        const record: BrowserPreviewWindowRecord = {
-          target,
-          window,
-        }
-        this.records.set(key, record)
+        this.windows.set(key, window)
         if (currentPlatform.isMacOS()) {
           window.setWindowButtonVisibility(false)
           window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
@@ -162,9 +138,7 @@ export class BrowserPreviewWindows {
         })
       },
       onClosed: (window) => {
-        const current = this.records.get(key)
-        if (current?.window !== window) return
-        this.records.delete(key)
+        if (this.windows.get(key) === window) this.windows.delete(key)
       },
     })
   }
@@ -193,73 +167,73 @@ export class BrowserPreviewWindows {
       throw new AppError('VALIDATION', 'Invalid browser picture-in-picture target.')
     }
 
-    const key = this.getBrowserPreviewWindowKey(target)
-    let record = this.records.get(key)
-    if (!record || record.window.isDestroyed()) {
-      const window = await this.createBrowserPreviewWindow(
+    const key = resolveBrowserRuntimeSessionId(target)
+    let window = this.windows.get(key)
+    if (!window || window.isDestroyed()) {
+      const created = await this.createBrowserPreviewWindow(
         target,
         this.options.resolveOwnerWindow(input.ownerWindow),
         input.activate ?? true
       )
       if (!this.options.isEnabled()) {
-        if (!window.isDestroyed()) window.close()
+        if (!created.isDestroyed()) created.close()
         throw new AppError('CANCELLED', 'Browser preview windows were disabled while opening.')
       }
-      record = this.records.get(key)
-      if (!record || record.window !== window) {
+      window = this.windows.get(key)
+      if (window !== created) {
         throw new AppError('INVARIANT', 'Browser picture-in-picture window was not registered.')
       }
     }
 
-    this.presentBrowserPreviewWindow(record, input.activate ?? true)
+    this.presentBrowserPreviewWindow(window, input.activate ?? true)
     this.log.info('browser picture-in-picture window shown', {
       sessionId: target.sessionId,
       browserScopeId: target.browserScopeId,
-      windowId: record.window.id,
-      bounds: record.window.getBounds(),
+      windowId: window.id,
+      bounds: window.getBounds(),
     })
     return {
-      windowId: record.window.id,
-      visible: record.window.isVisible(),
-      alwaysOnTop: record.window.isAlwaysOnTop(),
-      movable: record.window.isMovable(),
-      resizable: record.window.isResizable(),
-      bounds: record.window.getBounds(),
+      windowId: window.id,
+      visible: window.isVisible(),
+      alwaysOnTop: window.isAlwaysOnTop(),
+      movable: window.isMovable(),
+      resizable: window.isResizable(),
+      bounds: window.getBounds(),
     }
   }
 
   public closeAll(): void {
-    for (const record of [...this.records.values()]) {
-      if (!record.window.isDestroyed()) record.window.close()
+    for (const window of [...this.windows.values()]) {
+      if (!window.isDestroyed()) window.close()
     }
   }
 
   /** 关掉某个浏览器会话的观察窗；没开着就什么都不做。 */
   public closeFor(sessionId: string): void {
-    const record = this.records.get(this.getBrowserPreviewWindowKey({ sessionId }))
-    if (record && !record.window.isDestroyed()) record.window.close()
+    const window = this.windows.get(resolveBrowserRuntimeSessionId({ sessionId }))
+    if (window && !window.isDestroyed()) window.close()
   }
 
   private findBrowserPreviewWindowByWebContents(
     webContents: Electron.WebContents
-  ): Nullable<BrowserPreviewWindowRecord> {
+  ): Nullable<BrowserWindow> {
     return toNullable(
-      [...this.records.values()].find((record) => record.window.webContents === webContents)
+      [...this.windows.values()].find((window) => window.webContents === webContents)
     )
   }
 
   /** 关闭请求只接受来自已登记观察窗自身的 webContents，避免误关主窗口。 */
   public readonly handleCloseBrowserPreviewWindow = (event: Electron.IpcMainInvokeEvent): void => {
-    const record = this.findBrowserPreviewWindowByWebContents(event.sender)
-    if (record && !record.window.isDestroyed()) record.window.close()
+    const window = this.findBrowserPreviewWindowByWebContents(event.sender)
+    if (window && !window.isDestroyed()) window.close()
   }
 
   /** 整窗手动拖拽开始时显式激活，确保多个画中画按最后点击顺序叠放。 */
   public readonly handleActivateBrowserPreviewWindow = (event: Electron.IpcMainEvent): void => {
-    const record = this.findBrowserPreviewWindowByWebContents(event.sender)
-    if (!record || record.window.isDestroyed()) return
-    record.window.focus()
-    this.promoteBrowserPreviewWindow(record.window)
+    const window = this.findBrowserPreviewWindowByWebContents(event.sender)
+    if (!window || window.isDestroyed()) return
+    window.focus()
+    this.promoteBrowserPreviewWindow(window)
   }
 
   /** renderer 只发送每帧最新位置；主进程直接移动原生窗口，不使用动画。 */
@@ -267,15 +241,15 @@ export class BrowserPreviewWindows {
     event: Electron.IpcMainEvent,
     position: { x: number; y: number }
   ): void => {
-    const record = this.findBrowserPreviewWindowByWebContents(event.sender)
+    const window = this.findBrowserPreviewWindowByWebContents(event.sender)
     if (
-      !record ||
-      record.window.isDestroyed() ||
+      !window ||
+      window.isDestroyed() ||
       !Number.isFinite(position?.x) ||
       !Number.isFinite(position?.y)
     )
       return
 
-    record.window.setPosition(Math.round(position.x), Math.round(position.y), false)
+    window.setPosition(Math.round(position.x), Math.round(position.y), false)
   }
 }

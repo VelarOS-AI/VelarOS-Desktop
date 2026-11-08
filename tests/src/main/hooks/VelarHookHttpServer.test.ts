@@ -134,7 +134,7 @@ async function waitFor(predicate: () => boolean): Promise<void> {
 function openStream(url: string): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
     const request = httpRequest(
-      `${url}/v1/hooks/stream?session=folder`,
+      `${url}/v1/hooks/stream?sessionId=folder`,
       {
         headers: { Authorization: `Bearer ${Token}` },
       },
@@ -274,7 +274,7 @@ void test('SSE survives completed request input, filters noise, and releases on 
     text += chunk
   })
   socket.write(
-    `GET /v1/hooks/stream?session=folder HTTP/1.1\r\nHost: ${endpoint.host}:${endpoint.port}\r\nAuthorization: Bearer ${Token}\r\n\r\n`
+    `GET /v1/hooks/stream?sessionId=folder HTTP/1.1\r\nHost: ${endpoint.host}:${endpoint.port}\r\nAuthorization: Bearer ${Token}\r\n\r\n`
   )
   await waitFor(() => text.includes('connected'))
   assert.equal(observed.subscriptions(), 1)

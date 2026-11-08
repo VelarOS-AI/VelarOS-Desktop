@@ -51,6 +51,7 @@ export class WebSearchPages implements Pick<WebSpacePort, 'openPage' | 'resolveR
   public async openPage(signal: AbortSignal): Promise<WebPage> {
     await this.acquire(signal)
     try {
+      signal.throwIfAborted()
       return this.createPage()
     } catch (error) {
       this.release()
@@ -186,6 +187,8 @@ export class WebSearchPages implements Pick<WebSpacePort, 'openPage' | 'resolveR
 async function loadPage(contents: WebContents, url: string, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted()
   const timers = new TimerScope({ name: 'WebSearchPages.load' })
+  // 外层加载可先于 Chromium 导航等待结束，加载收尾必须一并撤销该等待的监听。
+  const navigation = new AbortController()
   const downloads = watchDownloads(contents, timers)
   let stop = (): void => undefined
   const stopped = new Promise<never>((_resolve, reject) => {
@@ -214,11 +217,12 @@ async function loadPage(contents: WebContents, url: string, signal: AbortSignal)
         const download = code === ErrFailed ? await downloads.next() : null
         if (download) throw downloadError(url, download)
         if (code !== ErrAborted) throw error
-        await waitForStop(contents, timers)
+        await waitForStop(contents, timers, navigation.signal)
       }),
       stopped,
     ])
   } finally {
+    navigation.abort()
     downloads.stop()
     stop()
     timers.dispose()
@@ -269,15 +273,29 @@ function readLoadErrorCode(error: unknown): Nullable<number> {
 }
 
 /** 等页面停止加载；已经停了立刻回，最多等 RedirectSettleMs。 */
-function waitForStop(contents: WebContents, timers: TimerScope): Promise<void> {
+function waitForStop(
+  contents: WebContents,
+  timers: TimerScope,
+  signal: AbortSignal
+): Promise<void> {
+  signal.throwIfAborted()
   if (contents.isDestroyed() || !contents.isLoading()) return Promise.resolve()
-  return new Promise((resolve) => {
-    const done = (): void => {
+  return new Promise((resolve, reject) => {
+    const cleanup = (): void => {
       settle.cancel()
-      if (!contents.isDestroyed()) contents.removeListener('did-stop-loading', done)
+      contents.removeListener('did-stop-loading', done)
+      signal.removeEventListener('abort', abort)
+    }
+    const done = (): void => {
+      cleanup()
       resolve()
     }
+    const abort = (): void => {
+      cleanup()
+      reject(AppError.from(signal.reason))
+    }
     const settle = timers.after(RedirectSettleMs, done, { label: 'web-page-redirect-settle' })
+    signal.addEventListener('abort', abort, { once: true })
     contents.once('did-stop-loading', done)
   })
 }
@@ -301,6 +319,7 @@ interface DownloadWatch {
 function watchDownloads(contents: WebContents, timers: TimerScope): DownloadWatch {
   // 页面关掉之后 webContents 就不能再用，会话先拿住，摘监听时用
   const session = contents.session
+  let active = true
   let blocked: Nullable<BlockedDownload> = null
   let notify = (): void => undefined
   const seen = (_event: Electron.Event, item: Electron.DownloadItem, source: WebContents): void => {
@@ -311,7 +330,7 @@ function watchDownloads(contents: WebContents, timers: TimerScope): DownloadWatc
   session.on('will-download', seen)
   return {
     next: () => {
-      if (blocked) return Promise.resolve(blocked)
+      if (!active || blocked) return Promise.resolve(blocked)
       return new Promise((resolve) => {
         const answer = (): void => {
           wait.cancel()
@@ -322,7 +341,9 @@ function watchDownloads(contents: WebContents, timers: TimerScope): DownloadWatc
       })
     },
     stop: () => {
+      active = false
       session.removeListener('will-download', seen)
+      notify()
     },
   }
 }

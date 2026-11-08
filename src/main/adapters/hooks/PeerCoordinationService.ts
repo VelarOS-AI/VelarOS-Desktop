@@ -11,7 +11,7 @@ import type { BrowserWindow } from 'electron'
 import { stableStringify, toNullable, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 
-import { spaceRegistry } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
+import { assertWorkspaceSpaceKind } from '@shared/capabilities/DesktopCapabilityScopeDescriptors'
 import { userFacingError } from '@shared/UserFacingError'
 
 import type { SessionInspectionApi } from '../../application/services/SessionInspectionService'
@@ -124,6 +124,7 @@ export class PeerCoordinationService implements PeerCoordinationApi {
     const self = context.folder.members.find(
       (member) => member.sessionId === context.selfSessionId
     )!
+    assertWorkspaceSpaceKind(self.space, 'hook.spawn_member.space')
     const binding = stableStringify({
       folderId: context.folderId,
       workspaceRoot: self.workspaceRoot,
@@ -172,7 +173,7 @@ export class PeerCoordinationService implements PeerCoordinationApi {
       sessionId,
       folderId: current.folderId,
       workspaceRoot: toOptional(member.workspaceRoot),
-      space: spaceRegistry.isRegistered(member.space) ? member.space : undefined,
+      space: assertWorkspaceSpaceKind(member.space, 'hook.spawn_member.space'),
       messageId: `peer-spawn:${randomUUID()}`,
       timestamp: Date.now(),
       peerOrigin: {

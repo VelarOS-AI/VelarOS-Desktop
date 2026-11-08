@@ -171,6 +171,29 @@ void test('approved member inherits the current source workspace and space', asy
   assert.equal(f.messages[0]?.sessionId, result.sessionId)
 })
 
+for (const space of [null, 'retired-workspace']) {
+  void test(`unknown source space ${space} cannot silently become a different peer workspace`, async (t) => {
+    const f = fixture(t)
+    f.folders[0]!.members[0]!.space = space
+    let approvals = 0
+    await assert.rejects(
+      f.service.spawnMember(
+        {
+          ...spawnInput,
+          requestApproval: async () => {
+            approvals++
+            return { approved: true, reason: null }
+          },
+        },
+        f.authorization
+      ),
+      TypeError
+    )
+    assert.equal(approvals, 0)
+    assert.equal(f.messages.length, 0)
+  })
+}
+
 for (const change of ['folder', 'workspace', 'space'] as const)
   void test(`changing ${change} during approval requires a new decision`, async (t) => {
     const f = fixture(t)

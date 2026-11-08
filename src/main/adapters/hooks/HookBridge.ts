@@ -1,20 +1,14 @@
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
-/** 宿主窗口身份与销毁通知。 */
-export interface HookRenderer {
-  readonly id: number
-  isDestroyed(): boolean
-  once(event: 'destroyed', listener: () => void): unknown
-  removeListener(event: 'destroyed', listener: () => void): unknown
-}
+import { type RendererConnection, subscribeRendererDisconnection } from '../ipc/RendererConnection'
 
 /** 窗口握手与往返探测；注销清空代次，应用关闭永久结束等待。 */
 export interface HookBridgeApi {
   readonly isClosed: boolean
-  markReady(renderer: HookRenderer): void
-  waitFor(renderer: HookRenderer, timeoutMs: number): Promise<boolean>
-  waitForPong(renderer: HookRenderer, nonce: string, timeoutMs: number): Promise<boolean>
+  markReady(renderer: RendererConnection): void
+  waitFor(renderer: RendererConnection, timeoutMs: number): Promise<boolean>
+  waitForPong(renderer: RendererConnection, nonce: string, timeoutMs: number): Promise<boolean>
   resolvePong(senderId: number, nonce: string): void
   forget(senderId: number): void
   reset(): void
@@ -22,13 +16,13 @@ export interface HookBridgeApi {
 }
 
 interface BridgeWaiter {
-  renderer: HookRenderer
+  renderer: RendererConnection
   settle(alive: boolean): void
 }
 
 export class HookBridge implements HookBridgeApi {
   private readonly timers = new TimerScope({ name: 'HookBridge' })
-  private readonly ready = new Map<number, { renderer: HookRenderer; release(): void }>()
+  private readonly ready = new Map<number, { renderer: RendererConnection; release(): void }>()
   private readonly waiters = new Set<BridgeWaiter>()
   private readonly pings = new Map<string, BridgeWaiter>()
   private closed = false
@@ -37,17 +31,15 @@ export class HookBridge implements HookBridgeApi {
     return this.closed
   }
 
-  public markReady(renderer: HookRenderer): void {
+  public markReady(renderer: RendererConnection): void {
     if (this.closed) throw new AppError('UNAVAILABLE', 'Hook bridge is closed.')
     if (renderer.isDestroyed()) return
     const current = this.ready.get(renderer.id)
     if (current?.renderer !== renderer) {
       current?.release()
-      const destroyed = (): void => this.forget(renderer.id)
-      renderer.once('destroyed', destroyed)
       this.ready.set(renderer.id, {
         renderer,
-        release: () => renderer.removeListener('destroyed', destroyed),
+        release: subscribeRendererDisconnection(renderer, () => this.forget(renderer.id)),
       })
     }
     for (const waiter of [...this.waiters]) {
@@ -55,7 +47,7 @@ export class HookBridge implements HookBridgeApi {
     }
   }
 
-  public waitFor(renderer: HookRenderer, timeoutMs: number): Promise<boolean> {
+  public waitFor(renderer: RendererConnection, timeoutMs: number): Promise<boolean> {
     if (this.closed || renderer.isDestroyed()) return Promise.resolve(false)
     if (this.ready.get(renderer.id)?.renderer === renderer) return Promise.resolve(true)
     return this.wait(renderer, timeoutMs, (waiter) => {
@@ -64,7 +56,11 @@ export class HookBridge implements HookBridgeApi {
     })
   }
 
-  public waitForPong(renderer: HookRenderer, nonce: string, timeoutMs: number): Promise<boolean> {
+  public waitForPong(
+    renderer: RendererConnection,
+    nonce: string,
+    timeoutMs: number
+  ): Promise<boolean> {
     if (this.closed || renderer.isDestroyed()) return Promise.resolve(false)
     if (this.pings.has(nonce)) throw new AppError('CONFLICT', 'Hook ping nonce is already pending.')
     return this.wait(renderer, timeoutMs, (waiter) => {
@@ -100,7 +96,7 @@ export class HookBridge implements HookBridgeApi {
   }
 
   private wait(
-    renderer: HookRenderer,
+    renderer: RendererConnection,
     timeoutMs: number,
     register: (waiter: BridgeWaiter) => () => void
   ): Promise<boolean> {
@@ -111,15 +107,14 @@ export class HookBridge implements HookBridgeApi {
         settled = true
         lease.cancel()
         release()
-        renderer.removeListener('destroyed', destroyed)
+        releaseDocument()
         resolve(alive)
       }
-      const destroyed = (): void => settle(false)
       const lease = this.timers.after(timeoutMs, () => settle(false), {
         label: 'hooks.bridge.wait',
       })
       const release = register({ renderer, settle })
-      renderer.once('destroyed', destroyed)
+      const releaseDocument = subscribeRendererDisconnection(renderer, () => settle(false))
     })
   }
 }

@@ -279,13 +279,9 @@ export class VelarHookHttpServer implements VelarHookHttpServerApi {
     authorization: SessionLease,
     signal: AbortSignal
   ): Promise<void> {
-    const rawSessionId = (
-      url.searchParams.get('session') ??
-      url.searchParams.get('sessionId') ??
-      ''
-    ).trim()
+    const rawSessionId = url.searchParams.get('sessionId')?.trim()
     if (!rawSessionId) {
-      this.writeJson(response, 400, { ok: false, error: 'session is required' })
+      this.writeJson(response, 400, { ok: false, error: 'sessionId is required' })
       return
     }
     const resolved = await this.options.resolveSessionId(rawSessionId)

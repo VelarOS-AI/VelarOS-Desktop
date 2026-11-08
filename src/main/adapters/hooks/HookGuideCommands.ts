@@ -11,6 +11,7 @@ import { HookRendererBridgeReadyTimeoutMs } from '../../domain/rules/HooksWindow
 import type { SessionLease } from '../../domain/types/AccountTypes'
 import type { HookApprovalDecision, HookApprovalInput } from '../../domain/types/HooksTypes'
 import { type IpcTransportApi } from '../ipc/IpcTransport'
+import { subscribeRendererDisconnection } from '../ipc/RendererConnection'
 
 import type { HookBridgeApi } from './HookBridge'
 import { HookWindowEffects } from './HookWindowEffects'
@@ -94,11 +95,10 @@ export class HookGuideCommands implements HookGuideCommandsApi {
       },
       authorization
     )
-    const destroyed = (): void => {
-      if (this.options.relay.currentBubbleId === bubbleId) this.options.relay.clear()
-    }
     const renderer = window.webContents
-    renderer.once('destroyed', destroyed)
+    const releaseDocument = subscribeRendererDisconnection(renderer, () => {
+      if (this.options.relay.currentBubbleId === bubbleId) this.options.relay.clear()
+    })
     try {
       const result = await this.options.relay.waitForResult(bubbleId, input.timeoutMs)
       this.effects.assert(window, authorization)
@@ -108,7 +108,7 @@ export class HookGuideCommands implements HookGuideCommandsApi {
         return { approved: true, reason: null }
       return { approved: false, reason: '用户拒绝了新开会话。' }
     } finally {
-      renderer.removeListener('destroyed', destroyed)
+      releaseDocument()
       this.release(window, bubbleId)
     }
   }
