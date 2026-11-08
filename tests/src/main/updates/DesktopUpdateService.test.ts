@@ -31,7 +31,7 @@ class FakeUpdater extends EventEmitter {
   public autoRunAppAfterInstall = false
   public disableDifferentialDownload = false
   public allowPrerelease = false
-  public logger: unknown = null
+  public logger: AppUpdater['logger'] = null
   public feedUrl = ''
   public metadata = ''
   public restartArguments: readonly boolean[] | null = null
@@ -220,7 +220,7 @@ void describe('DesktopUpdateService', () => {
       const updater = new FakeUpdater('win32')
       const service = new DesktopUpdateService({
         releases: source,
-        updater: updater as unknown as AppUpdater,
+        updater,
         channel: 'stable',
         currentVersion: '0.1.7',
         isPackaged: true,
@@ -250,7 +250,7 @@ void describe('DesktopUpdateService', () => {
     const updater = new FakeUpdater('win32')
     const service = new DesktopUpdateService({
       releases: source,
-      updater: updater as unknown as AppUpdater,
+      updater,
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -271,7 +271,7 @@ void describe('DesktopUpdateService', () => {
     const updater = new FakeUpdater()
     const service = new DesktopUpdateService({
       releases: source,
-      updater: updater as unknown as AppUpdater,
+      updater,
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -304,7 +304,7 @@ void describe('DesktopUpdateService', () => {
     const { source } = createReleaseSource()
     const service = new DesktopUpdateService({
       releases: source,
-      updater: new FakeUpdater() as unknown as AppUpdater,
+      updater: new FakeUpdater(),
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -328,7 +328,7 @@ void describe('DesktopUpdateService', () => {
     const { source, requestedChannels } = createReleaseSource()
     const service = new DesktopUpdateService({
       releases: source,
-      updater: new FakeUpdater() as unknown as AppUpdater,
+      updater: new FakeUpdater(),
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -345,7 +345,7 @@ void describe('DesktopUpdateService', () => {
     const updater = new FakeUpdater()
     const service = new DesktopUpdateService({
       releases: source,
-      updater: updater as unknown as AppUpdater,
+      updater,
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -369,7 +369,7 @@ void describe('DesktopUpdateService', () => {
     const updater = new FakeUpdater()
     const service = new DesktopUpdateService({
       releases: source,
-      updater: updater as unknown as AppUpdater,
+      updater,
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -397,7 +397,7 @@ void describe('DesktopUpdateService', () => {
     const updater = new FakeUpdater()
     const service = new DesktopUpdateService({
       releases: source,
-      updater: updater as unknown as AppUpdater,
+      updater,
       channel: 'stable',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -420,7 +420,7 @@ void describe('DesktopUpdateService', () => {
     const updater = new FakeUpdater()
     const service = new DesktopUpdateService({
       releases: source,
-      updater: updater as unknown as AppUpdater,
+      updater,
       channel: 'canary',
       currentVersion: '0.1.7',
       isPackaged: true,
@@ -648,7 +648,7 @@ void test('a catalog received after disposal cannot start or publish a new updat
       ...source,
       getCurrentSoftwareReleases: () => pendingCatalog,
     },
-    updater: updater as unknown as AppUpdater,
+    updater,
     channel: 'stable',
     currentVersion: '0.1.7',
     isPackaged: true,
@@ -690,7 +690,7 @@ void test('disposal waits for an already listening feed and closes it before sha
   const updater = new FakeUpdater()
   const service = new DesktopUpdateService({
     releases: source,
-    updater: updater as unknown as AppUpdater,
+    updater,
     channel: 'stable',
     currentVersion: '0.1.7',
     isPackaged: true,
@@ -740,7 +740,7 @@ void test('late updater errors are consumed without state changes while its admi
   }
   const service = new DesktopUpdateService({
     releases: source,
-    updater: updater as unknown as AppUpdater,
+    updater,
     channel: 'stable',
     currentVersion: '0.1.7',
     isPackaged: true,
@@ -768,7 +768,7 @@ void test('pause drains cancellation before allowing resume and ignores cancella
   const updater = new FakeUpdater()
   const service = new DesktopUpdateService({
     releases: source,
-    updater: updater as unknown as AppUpdater,
+    updater,
     channel: 'stable',
     currentVersion: '0.1.7',
     isPackaged: true,
@@ -863,7 +863,7 @@ void test('service resumes real HTTP cache after pause and restart, then feeds o
             ? fetch(`http://127.0.0.1:${address.port}/package`, init)
             : source.fetchSoftwareReleaseArtifact(input, init),
       },
-      updater: new FakeUpdater('win32') as unknown as AppUpdater,
+      updater: new FakeUpdater('win32'),
       downloadCache: new UpdateDownloadCache(directory),
       channel: 'stable',
       currentVersion: '0.1.7',
@@ -947,7 +947,7 @@ for (const mode of ['recovers', 'exhausted', 'pause-retry', 'bad-hash'] as const
               ? fetch(`http://127.0.0.1:${address.port}/package`, init)
               : source.fetchSoftwareReleaseArtifact(input, init),
         },
-        updater: updater as AppUpdater,
+        updater,
         downloadCache: new UpdateDownloadCache(directory),
         channel: 'stable',
         currentVersion: '0.1.7',

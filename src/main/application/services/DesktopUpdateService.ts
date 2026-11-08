@@ -41,8 +41,45 @@ interface DesktopUpdateServiceOptions extends DesktopUpdateTarget {
   readonly currentVersion: string
   readonly isPackaged: boolean
   readonly releases: SoftwareReleaseSource
-  readonly updater: AppUpdater
+  readonly updater: DesktopUpdater
   readonly downloadCache?: UpdateDownloadCache
+}
+
+interface DesktopUpdaterEvents {
+  'update-available': (info: UpdateInfo) => void
+  'update-not-available': (info: UpdateInfo) => void
+  'download-progress': (progress: ProgressInfo) => void
+  'update-downloaded': (event: UpdateDownloadedEvent) => void
+  error: (error: Error) => void
+}
+
+/** 更新服务只依赖配置、操作和事件；事件订阅不依赖 SDK 的链式返回值。 */
+interface DesktopUpdater extends Pick<
+  AppUpdater,
+  | 'autoDownload'
+  | 'allowPrerelease'
+  | 'autoInstallOnAppQuit'
+  | 'autoRunAppAfterInstall'
+  | 'disableDifferentialDownload'
+  | 'logger'
+  | 'checkForUpdates'
+  | 'downloadUpdate'
+  | 'quitAndInstall'
+> {
+  setFeedURL(options: {
+    provider: 'generic'
+    url: string
+    channel: 'latest'
+    useMultipleRangeRequest: false
+  }): void
+  on<Event extends keyof DesktopUpdaterEvents>(
+    event: Event,
+    listener: DesktopUpdaterEvents[Event]
+  ): void
+  removeListener<Event extends keyof DesktopUpdaterEvents>(
+    event: Event,
+    listener: DesktopUpdaterEvents[Event]
+  ): void
 }
 
 const DownloadRetryLimit = 3
