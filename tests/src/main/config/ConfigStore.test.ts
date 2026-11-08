@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 
+import { AppError } from '@velaros-ai/velaros/core/error'
+
 import { createConfigNormalizer } from '../../../../src/main/application/services/ConfigNormalizer'
 import { createConfigService } from '../../../../src/main/application/services/ConfigService'
 import { createConfigStore } from '../../../../src/main/application/state/ConfigStore'
@@ -71,9 +73,9 @@ void test('writing a normalized read never re-enters the model catalog normaliza
   assert.equal(normalizations, 1)
   normalizations = 0
   writeFileSync(f.filePath, '{ broken')
-  assert.ok(store.store.chat.provider)
+  assert.throws(() => store.store, { code: 'VALIDATION' })
   assert.equal(normalizations, 0)
-  assert.ok(f.read().chat.provider)
+  assert.equal(readFileSync(f.filePath, 'utf8'), '{ broken')
 })
 
 void test('auxiliary switches survive disk reloads independently of model overrides and each other', (t) => {
@@ -147,16 +149,23 @@ void test('provider cache capability preserves false, true and absence across di
   )
 })
 
-void test('corrupt configuration is backed up exactly before defaults replace it', (t) => {
+void test('invalid existing configuration reports its path and preserves the original bytes', (t) => {
   const f = fixture(t)
-  const damaged = '{ "chat": broken'
-  writeFileSync(f.filePath, damaged)
-  assert.ok(f.store.store.chat.provider)
-  assert.equal(f.backups().length, 1)
-  assert.equal(readFileSync(join(f.directory, f.backups()[0]), 'utf8'), damaged)
-  assert.ok(f.read().chat.provider)
-  f.store.store
-  assert.equal(f.backups().length, 1)
+  for (const damaged of ['{ "chat": broken', 'null', '{"chat":{"provider":42}}']) {
+    writeFileSync(f.filePath, damaged)
+    assert.throws(
+      () => f.store.store,
+      (error) => {
+        assert.ok(error instanceof AppError)
+        assert.equal(error.code, 'VALIDATION')
+        assert.equal(error.context?.configPath, f.filePath)
+        assert.ok(error.cause)
+        return true
+      }
+    )
+    assert.equal(readFileSync(f.filePath, 'utf8'), damaged)
+    assert.deepEqual(f.backups(), [])
+  }
 })
 
 void test('read-only configuration performs no implicit write or corruption recovery', (t) => {
@@ -165,7 +174,7 @@ void test('read-only configuration performs no implicit write or corruption reco
   assert.ok(f.store.store.chat.provider)
   assert.deepEqual(readdirSync(f.directory), [])
   writeFileSync(f.filePath, '{ invalid')
-  assert.ok(f.store.store.chat.provider)
+  assert.throws(() => f.store.store, { code: 'VALIDATION' })
   assert.throws(() => f.store.writeStore(f.normalizer.defaultStore), /does not permit/)
   assert.equal(readFileSync(f.filePath, 'utf8'), '{ invalid')
   assert.deepEqual(f.backups(), [])
@@ -298,7 +307,7 @@ void test('settings written by an older version lose the retired items and keep 
   assert.equal(f.read().system.advancedRuntime.permissionConfirmationMode, 'standard-open')
 })
 
-void test('legacy provider rows and injected manifests are migrated on disk without losing usable services', (t) => {
+void test('unsupported provider selections remain explicit while retired credential rows are discarded', (t) => {
   const f = fixture(t)
   for (const provider of ['ollama', 'lmstudio', 'airjelly']) {
     const previous = f.normalizer.defaultStore
@@ -346,25 +355,24 @@ void test('legacy provider rows and injected manifests are migrated on disk with
         },
       })
     )
-    const migrated = f.store.store
-    assert.equal(migrated.chat.provider, 'openrouter')
+    const stored = f.store.store
+    assert.deepEqual(stored.chat, { provider, model: 'old-model' })
     assert.equal(
-      migrated.system.providerRuntimeConfigs.some((runtime) => runtime.provider === provider),
+      stored.system.providerRuntimeConfigs.some((runtime) => runtime.provider === provider),
       false
     )
     assert.equal(
-      migrated.system.providerRuntimeConfigs.find((runtime) => runtime.provider === 'openai')!
-        .apiKey,
+      stored.system.providerRuntimeConfigs.find((runtime) => runtime.provider === 'openai')!.apiKey,
       'retained-key'
     )
-    assert.deepEqual(migrated.system.auxiliaryModels.chatSuggestions, {
-      provider: '',
-      model: '',
+    assert.deepEqual(stored.system.auxiliaryModels.chatSuggestions, {
+      provider,
+      model: 'old-model',
       enabled: true,
     })
     const saved = readFileSync(f.filePath, 'utf8')
     assert.equal(saved.includes('retired-key'), false)
-    assert.deepEqual(f.store.store, migrated)
+    assert.deepEqual(f.store.store, stored)
     assert.equal(readFileSync(f.filePath, 'utf8'), saved)
   }
 })

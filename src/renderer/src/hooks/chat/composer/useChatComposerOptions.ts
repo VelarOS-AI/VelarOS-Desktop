@@ -28,7 +28,7 @@ import {
 import { useChatProviderModelCatalogs } from './useChatProviderModelCatalogs'
 
 interface UseChatComposerOptionsInput {
-  config: ChatConfig
+  config: Nullable<ChatConfig>
   isAwaitingInteraction: boolean
   isModelSaving: boolean
   isStreaming: boolean
@@ -78,7 +78,7 @@ export function useChatComposerOptions({
     providerRuntimeConfigs,
   })
   const managedModel = managedModels.find(
-    (entry) => entry.providerId === effectiveSelection.provider
+    (entry) => entry.providerId === effectiveSelection?.provider
   )
   const providerModelOptions = useMemo(
     () =>
@@ -95,7 +95,7 @@ export function useChatComposerOptions({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- providerValidationRevision 是有意加的重算信号：服务商校验结果变了，候选模型要跟着刷新
     [
       config,
-      effectiveSelection.provider,
+      effectiveSelection?.provider,
       managedModels,
       providerCatalogs,
       providerValidationRevision,
@@ -113,7 +113,7 @@ export function useChatComposerOptions({
         getVelarManagedModelUseCase(workspaceSpace),
         selectedModel
       )
-    : effectiveSelection.model
+    : (effectiveSelection?.model ?? '')
   const handleModelSelectionChange = useCallback(
     (provider: ChatProviderId, model: string): void => {
       const providerManagedModel = managedModels.find((entry) => entry.providerId === provider)
@@ -137,17 +137,17 @@ export function useChatComposerOptions({
     [managedModels, onModelSelectionChange, setProviderRuntimeConfig, updateManagedModelSelection]
   )
   useEffect(() => {
+    if (!effectiveSelection) return
     if (pendingProviders.includes(effectiveSelection.provider)) return
     const providerOptions = providerModelOptions.find(
       (entry) => entry.value === effectiveSelection.provider
     )
     if (providerOptions?.models.some((model) => model.value === visibleModel && !model.disabled))
       return
-    const fallback = providerOptions ?? providerModelOptions[0]
-    const firstConcreteModel = fallback?.models.find((model) => !model.disabled)?.value
-    if (firstConcreteModel) handleModelSelectionChange(fallback.value, firstConcreteModel)
+    const firstConcreteModel = providerOptions?.models.find((model) => !model.disabled)?.value
+    if (firstConcreteModel) handleModelSelectionChange(providerOptions!.value, firstConcreteModel)
   }, [
-    effectiveSelection.provider,
+    effectiveSelection,
     handleModelSelectionChange,
     pendingProviders,
     providerModelOptions,
@@ -160,14 +160,14 @@ export function useChatComposerOptions({
       // `label` 是**菜单里模型段的段头**。段头一直显示的是「模型」，所以这里给的也必须是它，
       // 不是按钮占位文案。
       label: t('chat.composerModelSection'),
-      provider: effectiveSelection.provider,
+      provider: effectiveSelection?.provider ?? '',
       model: visibleModel,
       providers: providerModelOptions,
       disabled: isStreaming || isModelSaving || isAwaitingInteraction,
       onChange: (provider, model) => handleModelSelectionChange(provider as ChatProviderId, model),
     }
   }, [
-    effectiveSelection.provider,
+    effectiveSelection?.provider,
     handleModelSelectionChange,
     isAwaitingInteraction,
     isModelSaving,

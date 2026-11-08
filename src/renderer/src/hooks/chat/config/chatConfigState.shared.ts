@@ -6,8 +6,6 @@ import type {
 
 import { type MessageKey } from '@/i18n/messages/index'
 
-import type { PersistStrategy } from './chatConfig.shared'
-
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 export interface UseChatConfigStateOptions {
@@ -16,12 +14,4 @@ export interface UseChatConfigStateOptions {
   openRouter: OpenRouterRoutingConfig
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   t: Translate
-}
-
-export interface ChatConfigUpdateOptions {
-  persist?: PersistStrategy
-}
-
-export interface ChatConfigPersistOptions {
-  silent?: boolean
 }

@@ -1,27 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ChatConfig } from '@velaros/ipc'
-import { useLatest, useMemoizedFn } from 'ahooks'
+import { useMemoizedFn } from 'ahooks'
 
-import { AppError } from '@velaros-ai/velaros/core/error'
+import { isFalse } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
-import { modelCatalog } from '@velaros-ai/velaros/model/catalog'
-import { OpenRouterFreeModelId } from '@velaros-ai/velaros/model/catalog'
+import { modelCatalog, OpenRouterFreeModelId } from '@velaros-ai/velaros/model/catalog'
 
-import { DefaultChatConfig } from '@shared/constants/config'
-import { useChatConfigPersistence } from '@/hooks/chat/config/useChatConfigPersistence'
-import { useMonotonicAsyncRequest } from '@/hooks/useMonotonicAsyncRequest'
+import { listDesktopModelProviderPresets } from '@shared/DesktopModelCatalog'
+import { userFacingError } from '@shared/UserFacingError'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
-import {
-  normalizeChatConfig,
-  serializeChatConfig,
-  type UseChatConfigReturn,
-} from './chatConfig.shared'
-import {
-  type ChatConfigUpdateOptions,
-  type UseChatConfigStateOptions,
-} from './chatConfigState.shared'
+import { normalizeChatConfig, type UseChatConfigReturn } from './chatConfig.shared'
+import { ChatConfigState } from './ChatConfigState'
+import type { UseChatConfigStateOptions } from './chatConfigState.shared'
 
+/** React 只订阅配置读写所有者，并按当前供应商目录投影选择与界面状态。 */
 export function useChatConfigState({
   providerRuntimeConfigsReady,
   openRouter,
@@ -29,129 +22,71 @@ export function useChatConfigState({
   setOpenRouterConfig,
   t,
 }: UseChatConfigStateOptions): UseChatConfigReturn {
-  const [storedConfig, setConfig] = useState<ChatConfig>(DefaultChatConfig)
-  const config = normalizeChatConfig(storedConfig, providerRuntimeConfigs)
-  const [isReady, setIsReady] = useState(false)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<Nullable<AppError>>(null)
-  const configRef = useLatest(config)
+  const [state] = useState(
+    () =>
+      new ChatConfigState({
+        load: async () => Result.unwrap(await rendererIpc.settings.getChatConfig()),
+        save: async (config) => Result.unwrap(await rendererIpc.settings.setChatConfig(config)),
+      })
+  )
+  const snapshot = useSyncExternalStore(state.subscribe, state.getSnapshot, state.getSnapshot)
+  const config = snapshot.config && normalizeChatConfig(snapshot.config, providerRuntimeConfigs)
+  const providerAvailable =
+    config &&
+    listDesktopModelProviderPresets(providerRuntimeConfigs).some(
+      (preset) =>
+        preset.id === config.provider &&
+        !isFalse(providerRuntimeConfigs.find((runtime) => runtime.provider === preset.id)?.enabled)
+    )
+  const error =
+    snapshot.status === 'error'
+      ? snapshot.error
+      : config && providerRuntimeConfigsReady && !providerAvailable
+        ? userFacingError('VALIDATION', `Unavailable model provider: ${config.provider}`, {
+            key: 'errors.model.providerUnsupported',
+          })
+        : null
   const initialOpenRouterFreeDebugSyncAppliedRef = useRef(false)
-
-  const setConfigState = useCallback((nextConfig: ChatConfig): void => {
-    configRef.current = nextConfig
-    setConfig(nextConfig)
-  }, [])
-  const { isSaving, saveState, persistConfig, persistByStrategy, rememberPersistedConfig } =
-    useChatConfigPersistence({
-      t,
-      onErrorChange: setError,
-      providerRuntimeConfigs,
-    })
-  const { completeIfActive, isActive, start: startRefreshGeneration } = useMonotonicAsyncRequest()
-  const providerRuntimeConfigsLatest = useLatest(providerRuntimeConfigs)
-
-  const replaceConfig = useCallback(
-    async (nextConfig: ChatConfig, options?: ChatConfigUpdateOptions): Promise<void> => {
-      const normalizedConfig = normalizeChatConfig(nextConfig, providerRuntimeConfigs)
-      const currentSerialized = serializeChatConfig(configRef.current)
-      const nextSerialized = serializeChatConfig(normalizedConfig)
-
-      if (currentSerialized === nextSerialized) return
-
-      setError(null)
-      setConfigState(normalizedConfig)
-      await persistByStrategy(normalizedConfig, options?.persist ?? 'debounced')
-    },
-    [persistByStrategy, providerRuntimeConfigs, setConfigState]
-  )
-
-  const updateConfig = useCallback(
-    async (patch: Partial<ChatConfig>, options?: ChatConfigUpdateOptions): Promise<void> => {
-      await replaceConfig(
-        {
-          ...configRef.current,
-          ...patch,
-        },
-        options
-      )
-    },
-    [replaceConfig]
-  )
+  const replaceConfig = useMemoizedFn(async (nextConfig: ChatConfig): Promise<void> => {
+    await state.replace(normalizeChatConfig(nextConfig, providerRuntimeConfigs))
+  })
+  const refresh = useMemoizedFn(async (): Promise<void> => {
+    if (providerRuntimeConfigsReady) await state.refresh()
+  })
 
   useEffect(() => {
-    if (!isReady) return
-
+    if (
+      !config ||
+      !providerAvailable ||
+      (snapshot.status !== 'ready' && snapshot.status !== 'saved')
+    )
+      return
     const isOpenRouterProvider = modelCatalog.isOpenRouterCompatible(config.provider)
     const useFreeModelsForDebug = isOpenRouterProvider && config.model === OpenRouterFreeModelId
-
     if (!initialOpenRouterFreeDebugSyncAppliedRef.current) {
       initialOpenRouterFreeDebugSyncAppliedRef.current = true
-
       if (openRouter.useFreeModelsForDebug && isOpenRouterProvider && !useFreeModelsForDebug) {
-        void updateConfig({ model: OpenRouterFreeModelId }, { persist: 'immediate' })
+        void replaceConfig({ ...config, model: OpenRouterFreeModelId })
         return
       }
     }
-
-    if (openRouter.useFreeModelsForDebug !== useFreeModelsForDebug) {
+    if (openRouter.useFreeModelsForDebug !== useFreeModelsForDebug)
       void setOpenRouterConfig({ useFreeModelsForDebug })
-    }
   }, [
-    config.model,
-    config.provider,
-    isReady,
+    config,
     openRouter.useFreeModelsForDebug,
+    providerAvailable,
+    replaceConfig,
     setOpenRouterConfig,
-    updateConfig,
+    snapshot.status,
   ])
-
-  const refresh = useMemoizedFn(async (): Promise<void> => {
-    if (!providerRuntimeConfigsReady) return
-    const generation = startRefreshGeneration()
-
-    try {
-      setIsLoading(true)
-      setError(null)
-
-      const result = await rendererIpc.settings.getChatConfig()
-      const loadedConfig = Result.unwrap(result)
-      const normalizedConfig = normalizeChatConfig(
-        loadedConfig,
-        providerRuntimeConfigsLatest.current
-      )
-
-      if (!isActive(generation)) return
-
-      setConfigState(normalizedConfig)
-      rememberPersistedConfig(loadedConfig)
-      setIsReady(true)
-
-      if (normalizedConfig.model !== loadedConfig.model) {
-        void persistConfig(normalizedConfig, { silent: true })
-      }
-    } catch (loadError: any) {
-      if (!isActive(generation)) return
-
-      setError(AppError.from(loadError, 'IPC'))
-      setIsReady(true)
-    } finally {
-      completeIfActive(generation, () => setIsLoading(false))
-    }
-  })
 
   useEffect(() => {
     if (providerRuntimeConfigsReady) void refresh()
   }, [providerRuntimeConfigsReady, refresh])
 
-  // 主进程绕开 renderer 改了 chat 配置（hook 控制面 `config_op patch --key chat`）后必须重读。
-  //
-  // 这份 state 是 chat 配置的**唯一写路径**，而每次写入都是"拿手上那份整块回写"：不重读的话
-  // 补丁只活在磁盘上，随后任意一次 chat 写入（composer 改思考力度、甚至上面那条 refresh 归一化
-  // 触发的 silent 回写）都会用补丁前的快照把它静默覆盖回去，命令层看不到任何报错。
-  // system 那份的同款订阅在 `useAppConfigState`——主进程两个 key 都在广播，接收端不能只接一半。
   useEffect(() => {
     if (!rendererIpcAvailable) return
-
     return rendererIpc.settings.onConfigChangedExternally((event) => {
       if (event.key === 'chat') void refresh()
     })
@@ -159,12 +94,13 @@ export function useChatConfigState({
 
   return {
     config,
-    isReady,
-    isLoading,
-    isSaving,
+    isSaving: snapshot.status === 'saving',
     error,
-    saveState,
-    updateConfig,
+    saveState: {
+      status:
+        snapshot.status === 'saving' ? 'saving' : snapshot.status === 'saved' ? 'saved' : 'idle',
+      message: snapshot.status === 'saving' ? t('common.saving') : null,
+    },
     replaceConfig,
     refresh,
   }

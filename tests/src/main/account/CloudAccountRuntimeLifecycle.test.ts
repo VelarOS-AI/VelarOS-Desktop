@@ -126,7 +126,6 @@ function createHarness(options: { pauseReadAt?: number; pauseSaveAt?: number } =
     },
     openExternal: async () => undefined,
     fetch,
-    onFeatureAccess: () => undefined,
     sessionAccess: access,
     isActivelyUsed: () => true,
     onAccountSnapshot: (snapshot) => {

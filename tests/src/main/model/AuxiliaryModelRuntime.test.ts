@@ -94,6 +94,28 @@ void test('a file override takes precedence and a failed override is not retried
   assert.equal(calls, 1)
 })
 
+void test('an unavailable explicit auxiliary provider does not inherit the chat service', () => {
+  for (const provider of ['ollama', 'fixture-pending']) {
+    const input = fixture({
+      provider: provider as ChatConfig['provider'],
+      model: 'chosen',
+      enabled: true,
+    })
+    assert.throws(
+      () =>
+        resolveAuxiliaryModelRuntime({
+          ...input,
+          taskId: 'chatSuggestions',
+          selection: { provider: 'openai', model: 'session-model' },
+          modelResolver: {
+            resolve: async () => assert.fail('an invalid override reached a model'),
+          },
+        }),
+      { code: 'VALIDATION' }
+    )
+  }
+})
+
 void test('a conversation without a separate selection follows current global chat defaults', async () => {
   const input = fixture()
   const captured = new Error('captured')

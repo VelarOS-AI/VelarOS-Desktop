@@ -15,6 +15,7 @@ import { shouldPresentBrowserWorkspaceStage } from '@/features/browser/browserWo
 import { useChatPageChromeState } from '@/features/browser/hooks/useChatPageChromeState'
 import { useChatPageComposerSurface } from '@/features/chat/hooks/useChatPageComposerSurface'
 import { useChatConversationViewModel } from '@/hooks/chat/conversation/useChatConversationViewModel'
+import { resolveEffectiveProviderModelSelection } from '@/utils/model/modelOptions.utils'
 
 import type { UseChatPageChatContextSliceResult } from './useChatPageChatContextSlice'
 import type { UseChatPageWorkspaceSliceResult } from './useChatPageWorkspaceSlice'
@@ -81,10 +82,12 @@ export function useChatPageSessionVmSlice({
 
   const conversation = useChatConversationViewModel({
     activeProjectRoot: toNullable(workspaceOverview?.activeProjectRoot),
-    billingModel: {
-      provider: chat.chatRuntime.currentSession.selectedProvider ?? chat.chatConfig.config.provider,
-      model: chat.chatRuntime.currentSession.selectedModel || chat.chatConfig.config.model,
-    },
+    billingModel: resolveEffectiveProviderModelSelection({
+      config: chat.chatConfig.config,
+      providerRuntimeConfigs: chat.system.providerRuntimeConfigs,
+      selectedProvider: chat.chatRuntime.currentSession.selectedProvider,
+      selectedModel: chat.chatRuntime.currentSession.selectedModel,
+    }),
     currentSession: chat.chatRuntime.currentSession,
     isStreaming: chat.chatRuntime.isStreaming,
     locale: chat.i18n.locale,

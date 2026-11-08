@@ -1,14 +1,12 @@
 import { useEffect } from 'react'
+import type { ChatConfig } from '@velaros/ipc'
 
 import { isBlank } from '@velaros-ai/velaros/core'
-import type {
-  AgentProviderRuntimeConfig,
-  ChatProviderId,
-} from '@velaros-ai/velaros/model/contracts'
+import type { AgentProviderRuntimeConfig } from '@velaros-ai/velaros/model/contracts'
 
 import {
-  getDesktopModelProviderPreset,
   getDesktopVisibleProviderModels,
+  listDesktopModelProviderPresets,
 } from '@shared/DesktopModelCatalog'
 import { setChatState } from '@/hooks/chat/runtime/models/chatStore'
 import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
@@ -19,22 +17,24 @@ import {
 } from '@/utils/model/modelOptions.utils'
 
 export function useChatSupportedModelsGateEffect(params: {
-  chatProvider: ChatProviderId
-  chatModel: string
-  isChatConfigReady: boolean
+  config: Nullable<ChatConfig>
+  isProviderDirectoryReady: boolean
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
 }): void {
-  const { chatProvider, chatModel, isChatConfigReady, providerRuntimeConfigs } = params
+  const { config, isProviderDirectoryReady, providerRuntimeConfigs } = params
   const managedModels = useCloudManagedModelConfigs()
 
   useEffect(() => {
-    if (!isChatConfigReady) return
+    if (!isProviderDirectoryReady) return
 
-    const chatProviderPreset = getDesktopModelProviderPreset(chatProvider, providerRuntimeConfigs)
+    const chatProvider = config?.provider
+    const chatModel = config?.model ?? ''
+    const presets = listDesktopModelProviderPresets(providerRuntimeConfigs)
+    const chatProviderPreset = presets.find((preset) => preset.id === chatProvider)
     const supportedModels = new Set(
-      chatProviderPreset.adapterKind === 'provider-script'
+      chatProviderPreset?.adapterKind === 'provider-script'
         ? getDesktopVisibleProviderModels(
-            chatProvider,
+            chatProviderPreset.id,
             chatProviderPreset.modelSuggestions,
             providerRuntimeConfigs
           )
@@ -44,7 +44,8 @@ export function useChatSupportedModelsGateEffect(params: {
       let didChange = false
       const sessions = prev.sessions.map((session) => {
         const provider = session.selectedProvider ?? chatProvider
-        const providerPreset = getDesktopModelProviderPreset(provider, providerRuntimeConfigs)
+        const providerPreset = presets.find((preset) => preset.id === provider)
+        if (!providerPreset) return session
         if (providerPreset.managedByCloud) {
           const managedModel = managedModels.find((entry) => entry.providerId === provider)
           if (!managedModel?.enabled) return session
@@ -80,7 +81,7 @@ export function useChatSupportedModelsGateEffect(params: {
         if (
           isBlank(session.selectedModel) ||
           provider !== chatProvider ||
-          chatProviderPreset.adapterKind !== 'provider-script' ||
+          chatProviderPreset?.adapterKind !== 'provider-script' ||
           supportedModels.has(session.selectedModel)
         )
           return session
@@ -99,5 +100,5 @@ export function useChatSupportedModelsGateEffect(params: {
           }
         : prev
     })
-  }, [chatModel, chatProvider, isChatConfigReady, managedModels, providerRuntimeConfigs])
+  }, [config, isProviderDirectoryReady, managedModels, providerRuntimeConfigs])
 }

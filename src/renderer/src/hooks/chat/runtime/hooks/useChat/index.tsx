@@ -93,7 +93,7 @@ function useCurrentChatSessionShell(): {
 function ChatProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { locale } = useI18n()
   const { modelProvider } = useAppConfig()
-  const { config: chatConfig, isReady: isChatConfigReady } = useChatConfig()
+  const { config: chatConfig } = useChatConfig()
 
   const isDiskSessionHydrated = useChatDiskHydrateEffect()
 
@@ -179,9 +179,8 @@ function ChatProvider({ children }: { children: React.ReactNode }): React.ReactE
   })
 
   useChatSupportedModelsGateEffect({
-    chatProvider: chatConfig.provider,
-    chatModel: chatConfig.model,
-    isChatConfigReady,
+    config: chatConfig,
+    isProviderDirectoryReady: modelProvider.isReady,
     providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
   })
 

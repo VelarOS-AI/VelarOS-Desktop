@@ -3,7 +3,7 @@ import { memo, type ReactElement } from 'react'
 import styles from '@/styles/components/business/model/ModelSettingsStatusBlock.module.css'
 
 interface ModelSettingsSaveState {
-  status: 'idle' | 'saving' | 'saved' | 'error'
+  status: 'idle' | 'saving' | 'saved'
   message?: LooseOptional<string>
 }
 
@@ -27,9 +27,7 @@ function ModelSettingsStatusBlockImpl({
           {saveState.status === 'saving' && (
             <div className={styles.feedbackSaving}>{saveState.message}</div>
           )}
-          {saveState.status === 'error' && (
-            <div className={styles.feedbackError}>{saveState.message ?? errorMessage}</div>
-          )}
+          {!!errorMessage && <div className={styles.feedbackError}>{errorMessage}</div>}
         </div>
       </div>
     </>

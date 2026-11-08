@@ -22,7 +22,7 @@ import type {
 
 export interface UseChatPageComposerSurfaceParams {
   clearPreflightNotice: () => void
-  config: ChatConfig
+  config: Nullable<ChatConfig>
   currentSession: ChatSession
   composerWorkspaceSpace?: WorkspaceSpaceKind
   isModelSaving: boolean

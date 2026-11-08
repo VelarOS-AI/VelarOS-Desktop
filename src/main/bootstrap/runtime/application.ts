@@ -1,9 +1,12 @@
 import { app, dialog } from 'electron'
 
+import { isString } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 import { createModelRuntimeComposition } from '@velaros-ai/velaros/model'
 
 import { WindowManager } from '../../adapters/windows/WindowManager'
 import {
+  buildConfigLoadFailureDialog,
   buildDataRootLockedDialog,
   buildSchemaGenerationBlockedDialog,
 } from '../../domain/rules/StartupDialogCopy'
@@ -61,17 +64,29 @@ export function assembleApplication(): AssembledApplication {
       return true
     },
     commitStorage: () => dataRootSchemaGuard.commit(),
-    createServices: (): MainServicesApi =>
-      new MainServices(
-        new MainComposition(modelRuntime, configuration.deployment, sessionPermissions, {
-          focusMainWindowAtPagePath: windows.focusMainWindowAtPagePath,
-          showBrowserPreviewWindow: windows.showBrowserPreviewWindow,
-          showBackgroundBrowserPreview: windows.showBackgroundBrowserPreview,
-          closeBrowserPreviewWindow: windows.closeBrowserPreviewWindow,
-          setBrowserPreviewEnabled: windows.setBrowserPreviewEnabled,
-        }).createServiceBundle(),
-        windows.closeAllWindows
-      ),
+    createServices: (): MainServicesApi => {
+      try {
+        return new MainServices(
+          new MainComposition(modelRuntime, configuration.deployment, sessionPermissions, {
+            focusMainWindowAtPagePath: windows.focusMainWindowAtPagePath,
+            showBrowserPreviewWindow: windows.showBrowserPreviewWindow,
+            showBackgroundBrowserPreview: windows.showBackgroundBrowserPreview,
+            closeBrowserPreviewWindow: windows.closeBrowserPreviewWindow,
+            setBrowserPreviewEnabled: windows.setBrowserPreviewEnabled,
+          }).createServiceBundle(),
+          windows.closeAllWindows
+        )
+      } catch (error) {
+        if (error instanceof AppError && isString(error.context?.configPath)) {
+          const copy = buildConfigLoadFailureDialog(
+            error.context.configPath,
+            AppError.getMessage(error.cause)
+          )
+          dialog.showErrorBox(copy.title, copy.detail)
+        }
+        throw error
+      }
+    },
     prepareWindows: () => {
       windows.registerAppHandlers()
       app.once('will-quit', windows.register())

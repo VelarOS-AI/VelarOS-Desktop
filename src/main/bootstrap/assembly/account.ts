@@ -93,7 +93,6 @@ export function assembleAccount(deps: {
     tokens: cloudAccountStore,
     openExternal: (url) => shell.openExternal(url),
     fetch,
-    onFeatureAccess: () => undefined,
     sessionAccess,
     isActivelyUsed: () =>
       BrowserWindow.getAllWindows().some((window) => !window.isDestroyed() && window.isFocused()) &&

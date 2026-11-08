@@ -36,6 +36,7 @@ void test('refresh waits for the system provider directory before reading or nor
 
   renderToString(createElement(Capture, { ready: false }))
   assert.ok(captured)
+  assert.equal(captured.config, null)
   await captured.refresh()
   assert.equal(load.mock.callCount(), 0)
   assert.equal(save.mock.callCount(), 0)
@@ -83,6 +84,13 @@ void test('chat selection persistence sends no service credentials and is unchan
   }
   renderToString(createElement(Capture))
   assert.ok(captured)
-  await captured.replaceConfig(selection, { persist: 'immediate' })
+  await captured.replaceConfig(selection)
   assert.deepEqual(writes, [selection])
+})
+
+void test('a provider awaiting registration or removed from the product is never replaced in the view', () => {
+  for (const provider of ['fixture-pending', 'ollama', 'lmstudio', 'airjelly']) {
+    const selection = { provider: provider as ChatConfig['provider'], model: 'chosen-model' }
+    assert.deepEqual(normalizeChatConfig(selection), selection)
+  }
 })

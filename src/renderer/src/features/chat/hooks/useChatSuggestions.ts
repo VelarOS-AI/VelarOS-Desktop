@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { AppLocale, ChatSuggestionItem } from '@velaros/ipc/protocol'
 
-import { Log, toOptional } from '@velaros-ai/velaros/core'
+import { isFalse, Log, toOptional } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
 
+import {
+  isDesktopAuxiliaryModelConfigured,
+  listDesktopModelProviderPresets,
+} from '@shared/DesktopModelCatalog'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { updateChatSession, useChatStore } from '@/hooks/chat/runtime/models/chatStore'
@@ -14,6 +18,7 @@ import {
   resolveNextStepSuggestionCache,
 } from '@/hooks/chat/state/session/chatSessionSuggestionCache.pure'
 import { rendererIpc } from '@/ipc'
+import { resolveEffectiveProviderModelSelection } from '@/utils/model/modelOptions.utils'
 
 import { clearChatSuggestionItems } from './chatSuggestionState.pure'
 import { buildChatSuggestionTranscript } from './chatSuggestionTranscript.pure'
@@ -43,15 +48,35 @@ export function useChatSuggestions({
   runtime,
   isStreaming,
 }: UseChatSuggestionsOptions): ChatSuggestionsState {
-  const chatSuggestionConfig = useAppConfig().modelProvider.auxiliaryModels.chatSuggestions
-  const enabled = chatSuggestionConfig.enabled
+  const { modelProvider } = useAppConfig()
+  const chatSuggestionConfig = modelProvider.auxiliaryModels.chatSuggestions
   const diskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
   const { config: chatConfig } = useChatConfig()
+  const selection = isDesktopAuxiliaryModelConfigured(chatSuggestionConfig)
+    ? chatSuggestionConfig
+    : resolveEffectiveProviderModelSelection({
+        config: chatConfig,
+        providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+        selectedProvider: currentSession.selectedProvider,
+        selectedModel: currentSession.selectedModel,
+      })
+  const enabled =
+    chatSuggestionConfig.enabled &&
+    modelProvider.isReady &&
+    !!selection &&
+    listDesktopModelProviderPresets(modelProvider.providerRuntimeConfigs).some(
+      (preset) =>
+        preset.id === selection.provider &&
+        !isFalse(
+          modelProvider.providerRuntimeConfigs.find((runtime) => runtime.provider === preset.id)
+            ?.enabled
+        )
+    )
   const modelConfigKey = [
     chatSuggestionConfig.provider,
     chatSuggestionConfig.model,
-    currentSession.selectedProvider ?? chatConfig.provider,
-    currentSession.selectedModel || chatConfig.model,
+    selection?.provider,
+    selection?.model,
   ].join(':')
   const [landing, setLanding] = useState<ChatSuggestionItem[]>([])
   const [followUp, setFollowUp] = useState<ChatSuggestionItem[]>([])

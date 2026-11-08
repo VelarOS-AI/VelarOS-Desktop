@@ -3,31 +3,24 @@ import type { ChatConfig } from '@velaros/ipc'
 import { type AppError } from '@velaros-ai/velaros/core/error'
 import type { AgentProviderRuntimeConfig } from '@velaros-ai/velaros/model/contracts'
 
-import { resolveDesktopProviderModel } from '@shared/DesktopModelCatalog'
+import {
+  listDesktopModelProviderPresets,
+  resolveDesktopProviderModel,
+} from '@shared/DesktopModelCatalog'
 
-export type PersistStrategy = 'debounced' | 'immediate'
-
-export interface ChatConfigSaveState {
-  status: 'idle' | 'saving' | 'saved' | 'error'
+interface ChatConfigSaveState {
+  status: 'idle' | 'saving' | 'saved'
   message: Nullable<string>
 }
 
 export interface UseChatConfigReturn {
-  config: ChatConfig
-  isReady: boolean
-  isLoading: boolean
+  config: Nullable<ChatConfig>
   isSaving: boolean
   error: Nullable<AppError>
   saveState: ChatConfigSaveState
-  updateConfig: (
-    patch: Partial<ChatConfig>,
-    options?: { persist?: PersistStrategy }
-  ) => Promise<void>
-  replaceConfig: (nextConfig: ChatConfig, options?: { persist?: PersistStrategy }) => Promise<void>
+  replaceConfig: (nextConfig: ChatConfig) => Promise<void>
   refresh: () => Promise<void>
 }
-
-export const SaveDebounceMs = 500
 
 export function normalizeChatConfig(
   config: ChatConfig,
@@ -35,7 +28,11 @@ export function normalizeChatConfig(
 ): ChatConfig {
   return {
     provider: config.provider,
-    model: resolveDesktopProviderModel(config.provider, config.model, providerRuntimeConfigs),
+    model: listDesktopModelProviderPresets(providerRuntimeConfigs).some(
+      (preset) => preset.id === config.provider
+    )
+      ? resolveDesktopProviderModel(config.provider, config.model, providerRuntimeConfigs)
+      : config.model,
   }
 }
 

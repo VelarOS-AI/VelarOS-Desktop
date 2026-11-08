@@ -1,9 +1,10 @@
-import { randomUUID } from 'node:crypto'
-import { copyFileSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 
-import { isPlainObject, Log } from '@velaros-ai/velaros/core'
+import { isPlainObject } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
+
+import { userFacingError } from '@shared/UserFacingError'
 
 import { PersistedConfigStoreSchema } from '../../domain/rules/ConfigSchema'
 import type { ConfigStoreShape } from '../../domain/types/ConfigTypes'
@@ -23,8 +24,6 @@ export interface ConfigStoreApi {
 }
 
 class ConfigStore implements ConfigStoreApi {
-  private readonly log = Log.tag('ConfigStore')
-
   public constructor(private readonly options: ConfigStoreOptions) {}
 
   public get store(): ConfigStoreShape {
@@ -41,10 +40,10 @@ class ConfigStore implements ConfigStoreApi {
     try {
       value = JSON.parse(source)
     } catch (error) {
-      return this.recoverCorruptSettings(error)
+      throw this.invalidSettings(error)
     }
     const parsed = PersistedConfigStoreSchema.safeParse(value)
-    if (!parsed.success) return this.recoverCorruptSettings(parsed.error)
+    if (!parsed.success) throw this.invalidSettings(parsed.error)
     // 目录解析与写盘失败不属于配置损坏，必须保留原始文件并报告真实错误。
     const normalized = this.options.normalizer.normalizeStore(parsed.data)
     if (JSON.stringify(value) !== JSON.stringify(normalized) && this.options.isWritable())
@@ -69,17 +68,13 @@ class ConfigStore implements ConfigStoreApi {
     })
   }
 
-  private recoverCorruptSettings(error: unknown): ConfigStoreShape {
-    this.log.warn('Invalid settings file', error)
-    const defaults = this.options.normalizer.defaultStore
-    if (this.options.isWritable()) {
-      // 备份完成才替换损坏内容；备份或写入失败时保留原文件并向上报告。
-      const backupPath = `${this.options.filePath}.bak.${Date.now()}.${randomUUID()}`
-      copyFileSync(this.options.filePath, backupPath)
-      this.writeNormalizedStore(defaults)
-      this.log.info('Settings recovered from defaults after backup', { backupPath })
-    }
-    return structuredClone(defaults)
+  private invalidSettings(error: unknown): AppError {
+    return userFacingError(
+      'VALIDATION',
+      `Invalid configuration file: ${this.options.filePath}`,
+      { key: 'errors.config.invalidFile', params: { path: this.options.filePath } },
+      { cause: error, context: { configPath: this.options.filePath } }
+    )
   }
 }
 

@@ -31,7 +31,7 @@ interface ModelProviderConfigCardCopy {
 export interface ModelProviderConfigCardControl {
   managedByCloud?: boolean
   provider: {
-    value: ChatProviderId
+    value: Nullable<ChatProviderId>
     options: Array<SelectOption<ChatProviderId>>
     onChange: (provider: ChatProviderId) => void
   }

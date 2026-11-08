@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 
-import { first } from '@velaros-ai/velaros/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 import type { ChatProviderId } from '@velaros-ai/velaros/model/contracts'
 
 import {
@@ -18,10 +18,7 @@ import {
   useProviderModelSettings,
 } from '@/hooks/settings/model/useProviderModelSettings'
 import { useI18n } from '@/i18n/core/I18nContext'
-import {
-  useCloudFeatureAccess,
-  useCloudManagedModelConfigs,
-} from '@/runtime/account/CloudAccountContext'
+import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 
 interface UseModelSettingsReturn {
   auxiliaryCard: AuxiliaryModelSettingsCardProps
@@ -39,40 +36,25 @@ export function useModelSettings(): UseModelSettingsReturn {
   const { t } = useI18n()
   const auxiliaryCard = useAuxiliaryModelSettings()
   const { debugFeaturesEnabled } = useRendererPreferences()
-  const cloudFeatures = useCloudFeatureAccess()
   const managedModels = useCloudManagedModelConfigs()
   const { modelProvider } = useAppConfig()
   const { providerRuntimeConfigs, setProviderRuntimeConfig } = modelProvider
-  const { config: cfg, error: chatConfigError, saveState, updateConfig } = useChatConfig()
-  const providerPresets = listDesktopModelProviderPresets(providerRuntimeConfigs)
-  const configuredProviderPreset = getDesktopModelProviderPreset(
-    cfg.provider,
-    providerRuntimeConfigs
-  )
-  const settingsProvider =
-    cloudFeatures.resolved &&
-    configuredProviderPreset.managedByCloud &&
-    !(cloudFeatures.managedProviderIds as readonly string[]).includes(cfg.provider)
-      ? (first(
-          providerPresets.filter((preset) => !preset.managedByCloud).map((preset) => preset.id)
-        ) ?? cfg.provider)
-      : cfg.provider
+  const { config: cfg, error: chatConfigError, saveState, replaceConfig } = useChatConfig()
   const providerSettings = useProviderModelSettings({
-    initialProvider: settingsProvider,
+    initialProvider: toNullable(cfg?.provider),
     providerRuntimeConfigs,
     setProviderRuntimeConfig,
     includeDebugProviders: debugFeaturesEnabled,
     managedModels,
     t,
   })
-  const providerPreset = getDesktopModelProviderPreset(
-    providerSettings.provider.selected,
-    providerRuntimeConfigs
+  const providerPreset = listDesktopModelProviderPresets(providerRuntimeConfigs).find(
+    (preset) => preset.id === providerSettings.provider.selected
   )
   const providerManifest = providerPreset
-  const managedByCloud = !!providerManifest.managedByCloud
-  const isProviderScriptAdapter = providerManifest.adapterKind === 'provider-script'
-  const canConfigureBaseURL = !!providerManifest.baseURLConfigurable
+  const managedByCloud = !!providerManifest?.managedByCloud
+  const isProviderScriptAdapter = providerManifest?.adapterKind === 'provider-script'
+  const canConfigureBaseURL = !!providerManifest?.baseURLConfigurable
   const applyProviderPreset = providerSettings.provider.applyPreset
   const providerOptions = providerSettings.provider.options
   const handleProviderChange = useCallback(
@@ -96,12 +78,7 @@ export function useModelSettings(): UseModelSettingsReturn {
           defaultModel,
         })
       }
-      void updateConfig(
-        { ...nextConfig, model: defaultModel },
-        {
-          persist: 'immediate',
-        }
-      )
+      void replaceConfig({ ...nextConfig, model: defaultModel })
     },
     [
       applyProviderPreset,
@@ -109,7 +86,7 @@ export function useModelSettings(): UseModelSettingsReturn {
       providerOptions,
       providerRuntimeConfigs,
       setProviderRuntimeConfig,
-      updateConfig,
+      replaceConfig,
     ]
   )
   const handleApiKeyChange = useCallback(
@@ -134,7 +111,7 @@ export function useModelSettings(): UseModelSettingsReturn {
     apiKey: {
       value: providerSettings.apiKey.value,
       hint: providerSettings.apiKey.hint,
-      disabled: isProviderScriptAdapter,
+      disabled: !providerPreset || isProviderScriptAdapter,
       validationState: providerSettings.validation.currentState || undefined,
       actionLabel: providerSettings.validation.actionLabel,
       actionDisabled: providerSettings.validation.actionDisabled,

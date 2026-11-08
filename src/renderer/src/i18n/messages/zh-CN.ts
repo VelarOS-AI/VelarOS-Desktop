@@ -39,7 +39,6 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
     datePlaceholder: '选择日期',
     dateRangePlaceholder: '选择日期范围',
     saving: '保存中…',
-    saved: '已保存',
     refresh: '刷新',
     settings: '设置',
     chat: '对话',
@@ -973,6 +972,11 @@ export const zhCNMessages = mergeConversationMessages(conversationZhCNMessages, 
    * 只进日志的技术文案不进这张表。
    */
   errors: {
+    config: {
+      loadFile: '无法读取 {path}，请检查文件和权限后重启应用。',
+      invalidFile: '应用配置文件无效，请修正 {path} 后重新加载应用。',
+      loading: '模型配置正在加载，请稍后重试。',
+    },
     account: { sessionChanged: '登录状态已更新，请重试当前操作。' },
     skills: { runtimeIncomplete: 'Agent 运行环境不完整，请重新安装应用。' },
     desktopUpdate: {

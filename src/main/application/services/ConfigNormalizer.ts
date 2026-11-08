@@ -87,34 +87,22 @@ class ConfigNormalizer implements ConfigNormalizerApi {
   /** 归一化聊天配置。 */
   private normalizeChatConfig(input: PersistedChatConfigInput): ChatConfig {
     const rawProvider = input?.provider?.trim() ?? ''
-    // provider-script 动态 provider 注册晚于本次读取：静态清单此刻
-    // 查不到它。任何非空但静态清单不认识的 provider 一律视作「等待插件注册的动态 provider」
-    // 原样保留其持久化字段——绝不因「此刻查不到」把用户选择重置回默认并写回磁盘（那等于每次
-    // 重启永久删掉用户的模型选择。插件注入器只在内存注册、
-    // 不持久化 providerScript 行，所以不能依赖 persistedDynamicProviderIds 作为唯一证据。
-    // 真正失效（provider 拼写错误/插件永久卸载）由发送前 preflight 校验提示，此处不做裁决。
-    if (
-      !isBlank(rawProvider) &&
-      !this.normalizeProviderId(rawProvider) &&
-      !this.isKnownUnsupportedProviderId(rawProvider)
-    )
+    // 已填写的选择不能因供应商退役或尚未注册而改投另一服务；可用性由执行准入裁决。
+    const inputProvider = this.normalizeProviderId(rawProvider)
+    if (!isBlank(rawProvider) && !inputProvider)
       return {
         provider: rawProvider as ChatProviderId,
         model: input?.model ?? '',
       }
 
-    const inputProvider = this.normalizeProviderId(input?.provider)
     const provider = inputProvider ?? DefaultChatConfig.provider
     const providerDefaults = this.providerCollection.getDefaultRuntimeConfig(provider)
-    const shouldUsePersistedFields = inputProvider === provider
 
     return {
       provider,
       model: this.providerCollection.resolveModel(
         provider,
-        shouldUsePersistedFields
-          ? input?.model || providerDefaults.defaultModel
-          : providerDefaults.defaultModel
+        input?.model || providerDefaults.defaultModel
       ),
     }
   }
@@ -232,14 +220,6 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       : null
   }
 
-  private isKnownUnsupportedProviderId(providerId: string): boolean {
-    if (!isDesktopModelProviderIdSupported(providerId)) return true
-
-    return this.providerCollection
-      .listPresets()
-      .some((preset) => preset.id === providerId && !isDesktopModelProviderPresetSupported(preset))
-  }
-
   /** 归一化后台辅助任务模型配置。 */
   private normalizeAuxiliaryModelConfigs(
     input: PersistedAuxiliaryModelConfigsInput
@@ -249,10 +229,8 @@ class ConfigNormalizer implements ConfigNormalizerApi {
       const rawInput = input?.[taskId]
       const rawProvider = rawInput?.provider?.trim()
       const enabled = rawInput?.enabled ?? defaultConfig.enabled
-      if (rawProvider && this.isKnownUnsupportedProviderId(rawProvider))
-        return [taskId, { ...defaultConfig, enabled }] as const
       const model = rawInput?.model?.trim() ?? defaultConfig.model
-      const provider = this.normalizeProviderId(rawProvider) ?? defaultConfig.provider
+      const provider = rawProvider ?? defaultConfig.provider
       return [taskId, { provider, model, enabled }] as const
     })
 

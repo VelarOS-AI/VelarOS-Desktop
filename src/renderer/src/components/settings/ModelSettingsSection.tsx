@@ -6,6 +6,7 @@ import { AuxiliaryModelSettingsCard } from '@/components/business/model/Auxiliar
 import { ModelProviderConfigCard } from '@/components/business/model/ModelProviderConfigCard'
 import { ModelSettingsStatusBlock } from '@/components/business/model/ModelSettingsStatusBlock'
 import { useModelSettings } from '@/hooks/settings/model/useModelSettings'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 
 interface ModelSettingsSectionProps {
@@ -13,7 +14,7 @@ interface ModelSettingsSectionProps {
 }
 
 export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionProps): ReactElement {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { providerCard, auxiliaryCard, footer } = useModelSettings()
 
   return (
@@ -42,7 +43,7 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
       <ModelSettingsStatusBlock
         compatibilityNote={providerCard.compatibilityNote}
         saveState={footer.saveState}
-        errorMessage={footer.error?.message}
+        errorMessage={footer.error && translateAppErrorMessage(locale, footer.error)}
       />
     </SettingsSection>
   )

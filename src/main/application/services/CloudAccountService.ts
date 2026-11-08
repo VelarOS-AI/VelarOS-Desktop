@@ -8,7 +8,6 @@ import {
   type CloudGoogleDesktopStart,
   type CloudManagedModelProviderId,
   type CloudPasswordSession,
-  type CloudSoftwareFeatureAccessSnapshot,
   type CloudVelarManagedModelConfig,
   type CloudWebsitePageTarget,
 } from '@velaros/ipc'
@@ -85,7 +84,6 @@ export interface CloudAccountServiceOptions {
   readonly prepareFeedback: (input: CloudFeedbackSubmission) => Promise<FormData>
   readonly metrics: ProductAnalyticsMetricsApi
   readonly productAnalytics: DesktopProductAnalyticsMetadata
-  readonly onFeatureAccess?: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void
   readonly isActivelyUsed?: () => boolean
   readonly onAccountSnapshot?: (snapshot: Nullable<CloudAccountSnapshot>) => void
   readonly isProductAnalyticsEnabled?: () => boolean
@@ -149,7 +147,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
   readonly #tokens: CloudAccountSessionStore
   readonly #openExternal: (url: string) => Promise<void>
   readonly #fetch: typeof fetch
-  readonly #onFeatureAccess: (features: Nullable<CloudSoftwareFeatureAccessSnapshot>) => void
   readonly #sessionAccess: SessionAccessApi
   readonly #onAccountSnapshot: (snapshot: Nullable<CloudAccountSnapshot>) => void
   readonly #analytics: ProductAnalyticsUploader
@@ -173,7 +170,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
     this.#tokens = options.tokens
     this.#openExternal = options.openExternal
     this.#fetch = options.fetch ?? fetch
-    this.#onFeatureAccess = options.onFeatureAccess ?? (() => undefined)
     this.#sessionAccess = options.sessionAccess
     this.#onAccountSnapshot = options.onAccountSnapshot ?? (() => undefined)
     this.#readDeviceMetadata = options.readDeviceMetadata
@@ -243,7 +239,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
     this.#state.beginLogout()
     this.#sessionAccess.setAuthenticated(false)
     await this.#sessionAccess.waitForTransition()
-    this.#onFeatureAccess(null)
     this.#onAccountSnapshot(null)
     const releaseSharedSession = await this.#state.mutateStored(() => this.#tokens.clear())
     if (session && deviceId && releaseSharedSession)
@@ -863,7 +858,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
     if (isIdentityChanged) {
       // 共享存储换号或建立新登录代次时，旧任务不能继续持有新身份下的能力。
       this.#sessionAccess.setAuthenticated(false)
-      this.#onFeatureAccess(null)
       this.#onAccountSnapshot(null)
     }
     await this.#sessionAccess.waitForTransition()
@@ -878,7 +872,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
     this.#state.assertRevision(revision)
     this.#accountMarket = snapshot.account.market
     this.#sessionAccess.setAuthenticated(true)
-    this.#onFeatureAccess(snapshot.features)
     this.#onAccountSnapshot(snapshot)
   }
 
@@ -921,7 +914,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
       // 共享凭据确实被清除后才关闭本实例，竞争失败不能撤销已续期会话的能力。
       this.#state.beginLogout()
       this.#sessionAccess.setAuthenticated(false)
-      this.#onFeatureAccess(null)
       this.#onAccountSnapshot(null)
       await this.#sessionAccess.waitForTransition()
       if (releaseSharedSession) {
@@ -1043,7 +1035,6 @@ export class CloudAccountService implements CloudAccountServiceApi {
   #suspendCloudAccess(): void {
     this.#accountMarket = undefined
     this.#sessionAccess.setAuthenticated(false)
-    this.#onFeatureAccess(null)
     this.#onAccountSnapshot(null)
   }
 

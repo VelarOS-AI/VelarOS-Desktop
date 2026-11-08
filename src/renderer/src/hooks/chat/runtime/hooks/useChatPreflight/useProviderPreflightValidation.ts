@@ -6,15 +6,16 @@
 import { useCallback } from 'react'
 
 import type { ChatNoticeMeta } from '@velaros-ai/ui/conversation'
-import { isBlank, isEmpty, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
+import { isBlank, isEmpty, isFalse, optionalWhenLazy, toNullable } from '@velaros-ai/velaros/core'
 
 import {
-  getDesktopModelProviderPreset,
+  listDesktopModelProviderPresets,
   resolveDesktopProviderModel,
 } from '@shared/DesktopModelCatalog'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useChatConfig } from '@/hooks/chat/config/useChatConfig'
 import { useChat } from '@/hooks/chat/runtime/hooks/useChat'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { useCloudManagedModelConfigs } from '@/runtime/account/CloudAccountContext'
 import {
@@ -37,36 +38,50 @@ interface ProviderPreflightResult {
 export function useProviderPreflightValidation(): {
   validateProviderPreflight: () => Promise<ProviderPreflightResult>
 } {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { modelProvider } = useAppConfig()
   const { providerRuntimeConfigs } = modelProvider
-  const { config } = useChatConfig()
+  const { config, error } = useChatConfig()
   const { currentSession } = useChat()
   const managedModels = useCloudManagedModelConfigs()
 
   const validateProviderPreflight = useCallback(async (): Promise<ProviderPreflightResult> => {
-    const effectiveProvider = currentSession.selectedProvider ?? config.provider
-    const isCurrentChatProvider = effectiveProvider === config.provider
+    const effectiveProvider = currentSession.selectedProvider ?? config?.provider
+    const providerPreset = listDesktopModelProviderPresets(providerRuntimeConfigs).find(
+      (preset) => preset.id === effectiveProvider
+    )
     const runtimeConfig = providerRuntimeConfigs.find((item) => item.provider === effectiveProvider)
-    const providerPreset = getDesktopModelProviderPreset(effectiveProvider, providerRuntimeConfigs)
+    if (!modelProvider.isReady || !providerPreset || isFalse(runtimeConfig?.enabled))
+      return {
+        focus: 'provider',
+        notice: {
+          tone: 'error',
+          title: t('chat.preflightProviderTitle'),
+          description: !modelProvider.isReady
+            ? t('errors.config.loading')
+            : !effectiveProvider
+              ? error
+                ? translateAppErrorMessage(locale, error)
+                : t('errors.config.loading')
+              : t('errors.model.providerUnsupported'),
+        },
+      }
+    const provider = providerPreset.id
+    const isCurrentChatProvider = provider === config?.provider
     const effectiveApiKey = runtimeConfig?.apiKey || providerPreset.defaultApiKey || ''
     const effectiveBaseURL = runtimeConfig?.baseURL || ''
     const effectiveModel = resolveDesktopProviderModel(
-      effectiveProvider,
+      provider,
       currentSession.selectedModel ||
-        (isCurrentChatProvider ? config.model : '') ||
+        (isCurrentChatProvider ? config!.model : '') ||
         runtimeConfig?.defaultModel ||
         '',
       providerRuntimeConfigs
     )
-    const signature = getProviderValidationSignature(
-      effectiveProvider,
-      effectiveApiKey,
-      effectiveBaseURL
-    )
+    const signature = getProviderValidationSignature(provider, effectiveApiKey, effectiveBaseURL)
 
     if (providerPreset.managedByCloud) {
-      const managedModel = managedModels.find((entry) => entry.providerId === effectiveProvider)
+      const managedModel = managedModels.find((entry) => entry.providerId === provider)
       if (!managedModel?.enabled || isEmpty(managedModel.models))
         return {
           focus: 'provider',
@@ -120,7 +135,7 @@ export function useProviderPreflightValidation(): {
 
     if (!cachedValidation) {
       const result = await validateProviderRuntimeConfig({
-        provider: effectiveProvider,
+        provider,
         enabled: true,
         apiKey: effectiveApiKey,
         baseURL: effectiveBaseURL,
@@ -150,12 +165,14 @@ export function useProviderPreflightValidation(): {
 
     return { focus: 'provider' }
   }, [
-    config.model,
-    config.provider,
+    config,
+    error,
     currentSession.selectedModel,
     currentSession.selectedProvider,
     currentSession.space,
     managedModels,
+    modelProvider.isReady,
+    locale,
     providerRuntimeConfigs,
     t,
   ])

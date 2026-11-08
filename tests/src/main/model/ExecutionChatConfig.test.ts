@@ -166,3 +166,19 @@ void test('historical selections cannot execute outside the current product prov
       /供应商/
     )
 })
+
+void test('an unsupported or missing provider stays selected but cannot reach a model resolver', (t) => {
+  const providers = createTestModelProviderCollection()
+  const presets = providers.listPresets()
+  t.mock.method(providers, 'listPresets', () => [
+    ...presets,
+    { ...presets[0]!, id: FixtureProvider, adapterKind: 'custom-js' as const },
+  ])
+  t.after(() => t.mock.restoreAll())
+  const select = createExecutionChatConfigResolver(providers)
+  for (const provider of [FixtureProvider, 'missing-provider' as ChatProviderId]) {
+    const invalid = { provider, model: 'chosen-model' }
+    assert.throws(() => select(invalid, systemConfig, {}), { code: 'VALIDATION' })
+    assert.deepEqual(select(invalid, systemConfig, chatConfig), chatConfig)
+  }
+})

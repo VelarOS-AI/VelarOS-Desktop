@@ -37,10 +37,10 @@ interface QueuedComposerDraftSummary {
 
 interface UseChatConversationViewModelOptions {
   activeProjectRoot: Nullable<string>
-  billingModel: {
+  billingModel: Nullable<{
     provider: ChatProviderId
     model: string
-  }
+  }>
   currentSession: ChatSession
   isStreaming: boolean
   locale: AppLocale

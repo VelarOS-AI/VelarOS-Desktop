@@ -29,7 +29,7 @@ import { getProviderValidationSignature } from '@/utils/model/providerValidation
 type Translate = (key: MessageKey, params?: Record<string, string | number>) => string
 
 interface UseProviderModelSettingsOptions {
-  initialProvider: ChatProviderId
+  initialProvider: Nullable<ChatProviderId>
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   setProviderRuntimeConfig: (
     provider: AgentProviderRuntimeConfig['provider'],
@@ -42,7 +42,7 @@ interface UseProviderModelSettingsOptions {
 
 interface UseProviderModelSettingsReturn {
   provider: {
-    selected: ChatProviderId
+    selected: Nullable<ChatProviderId>
     options: Array<SelectOption<ChatProviderId>>
     applyPreset: (provider: ChatProviderId) => ChatConfig
   }
@@ -134,7 +134,7 @@ export function buildProviderSettingsOptions({
   t,
 }: {
   presets: readonly ModelProviderPreset[]
-  selectedProvider: ChatProviderId
+  selectedProvider: Nullable<ChatProviderId>
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   includeDebugProviders: boolean
   managedModels?: readonly CloudManagedModelConfig[]
@@ -192,15 +192,19 @@ export function useProviderModelSettings({
   t,
 }: UseProviderModelSettingsOptions): UseProviderModelSettingsReturn {
   const { messageLatest, tLatest } = useStableGlobalMessageWithProvidedT(t)
-  const [selectedProvider, setSelectedProvider] = useState<ChatProviderId>(initialProvider)
-  const providerPreset = getDesktopModelProviderPreset(selectedProvider, providerRuntimeConfigs)
+  const [selectedProvider, setSelectedProvider] = useState(initialProvider)
+  const providerPreset = listDesktopModelProviderPresets(providerRuntimeConfigs).find(
+    (preset) => preset.id === selectedProvider
+  )
   const runtimeConfig = useMemo(
-    () => resolveDesktopProviderRuntimeConfig(selectedProvider, providerRuntimeConfigs),
-    [providerRuntimeConfigs, selectedProvider]
+    () =>
+      providerPreset &&
+      resolveDesktopProviderRuntimeConfig(providerPreset.id, providerRuntimeConfigs),
+    [providerRuntimeConfigs, providerPreset]
   )
   const { getProviderValidationState, hydrateProviderValidationState, runProviderValidation } =
     useProviderValidation(t, providerRuntimeConfigs)
-  const shouldUsePassiveProviderValidation = !providerPreset.apiKeyOptional
+  const shouldUsePassiveProviderValidation = !providerPreset?.apiKeyOptional
   const [apiKeyDrafts, setApiKeyDrafts] = useState<ProviderInputDrafts>({})
   const [baseURLDrafts, setBaseURLDrafts] = useState<ProviderInputDrafts>({})
   useEffect(() => {
@@ -211,37 +215,40 @@ export function useProviderModelSettings({
       releaseConfirmedProviderDrafts(drafts, providerRuntimeConfigs, 'baseURL')
     )
   }, [providerRuntimeConfigs])
-  const apiKeyValue = resolveProviderApiKeyInputValue(
-    selectedProvider,
-    apiKeyDrafts,
-    runtimeConfig,
-    providerPreset
-  )
-  const baseURLValue = resolveProviderBaseURLInputValue(
-    selectedProvider,
-    baseURLDrafts,
-    runtimeConfig,
-    providerPreset
-  )
-  const currentProviderValidationSignature = getProviderValidationSignature(
-    selectedProvider,
-    apiKeyValue,
-    baseURLValue
-  )
-  const storedProviderValidationState = getProviderValidationState(
-    selectedProvider,
-    apiKeyValue,
-    baseURLValue
-  )
+  const apiKeyValue =
+    selectedProvider && runtimeConfig && providerPreset
+      ? resolveProviderApiKeyInputValue(
+          selectedProvider,
+          apiKeyDrafts,
+          runtimeConfig,
+          providerPreset
+        )
+      : ''
+  const baseURLValue =
+    selectedProvider && runtimeConfig && providerPreset
+      ? resolveProviderBaseURLInputValue(
+          selectedProvider,
+          baseURLDrafts,
+          runtimeConfig,
+          providerPreset
+        )
+      : ''
+  const currentProviderValidationSignature =
+    selectedProvider && providerPreset
+      ? getProviderValidationSignature(selectedProvider, apiKeyValue, baseURLValue)
+      : null
+  const storedProviderValidationState =
+    selectedProvider && providerPreset
+      ? getProviderValidationState(selectedProvider, apiKeyValue, baseURLValue)
+      : undefined
   const currentProviderValidationState =
     storedProviderValidationState?.signature === currentProviderValidationSignature
       ? storedProviderValidationState
       : undefined
-  const defaultModel = resolveRuntimeDefaultModel(
-    selectedProvider,
-    runtimeConfig,
-    providerRuntimeConfigs
-  )
+  const defaultModel =
+    providerPreset && runtimeConfig
+      ? resolveRuntimeDefaultModel(providerPreset.id, runtimeConfig, providerRuntimeConfigs)
+      : ''
   const handledProviderValidationSignatureRef = useRef<Nullable<string>>(null)
 
   const providerOptions = buildProviderSettingsOptions({
@@ -258,6 +265,7 @@ export function useProviderModelSettings({
   }, [initialProvider])
 
   useEffect(() => {
+    if (!selectedProvider || !providerPreset) return
     if (handledProviderValidationSignatureRef.current === currentProviderValidationSignature) return
 
     handledProviderValidationSignatureRef.current = currentProviderValidationSignature
@@ -271,6 +279,7 @@ export function useProviderModelSettings({
     currentProviderValidationSignature,
     hydrateProviderValidationState,
     selectedProvider,
+    providerPreset,
     shouldUsePassiveProviderValidation,
   ])
 
@@ -311,6 +320,7 @@ export function useProviderModelSettings({
 
   const persistCurrentRuntimeConfig = useCallback(
     (patch: Partial<AgentProviderRuntimeConfig>): void => {
+      if (!selectedProvider || !providerPreset) return
       void setProviderRuntimeConfig(selectedProvider, {
         enabled: true,
         defaultModel,
@@ -337,16 +347,26 @@ export function useProviderModelSettings({
         })
       })
     },
-    [baseURLValue, defaultModel, selectedProvider, setProviderRuntimeConfig, messageLatest, tLatest]
+    [
+      baseURLValue,
+      defaultModel,
+      selectedProvider,
+      providerPreset,
+      setProviderRuntimeConfig,
+      messageLatest,
+      tLatest,
+    ]
   )
 
-  const apiKeyHint = providerPreset.defaultApiKey
-    ? t('settings.apiKeyHintDefaultValue', { value: providerPreset.defaultApiKey })
-    : providerPreset.apiKeyOptional
-      ? t('settings.apiKeyHintOptional')
-      : providerPreset.defaultApiKeyEnv
-        ? t('settings.apiKeyHintFallback', { env: providerPreset.defaultApiKeyEnv })
-        : t('settings.apiKeyHintDefault')
+  const apiKeyHint = !providerPreset
+    ? ''
+    : providerPreset.defaultApiKey
+      ? t('settings.apiKeyHintDefaultValue', { value: providerPreset.defaultApiKey })
+      : providerPreset.apiKeyOptional
+        ? t('settings.apiKeyHintOptional')
+        : providerPreset.defaultApiKeyEnv
+          ? t('settings.apiKeyHintFallback', { env: providerPreset.defaultApiKeyEnv })
+          : t('settings.apiKeyHintDefault')
 
   const providerValidationActionLabel =
     currentProviderValidationState?.status === 'checking'
@@ -356,11 +376,13 @@ export function useProviderModelSettings({
         : t('settings.providerValidationAction')
 
   const providerValidationActionDisabled =
+    !providerPreset ||
     currentProviderValidationState?.status === 'checking' ||
     currentProviderValidationState?.status === 'valid' ||
     (isBlank(apiKeyValue) && !providerPreset.apiKeyOptional)
 
   const validateCurrentProvider = useCallback((): void => {
+    if (!selectedProvider || !providerPreset || !runtimeConfig) return
     void runProviderValidation({
       ...runtimeConfig,
       provider: selectedProvider,
@@ -376,10 +398,12 @@ export function useProviderModelSettings({
     runProviderValidation,
     runtimeConfig,
     selectedProvider,
+    providerPreset,
   ])
 
   const updateApiKey = useCallback(
     (nextApiKey: string): void => {
+      if (!selectedProvider || !providerPreset) return
       handledProviderValidationSignatureRef.current = getProviderValidationSignature(
         selectedProvider,
         nextApiKey,
@@ -388,11 +412,12 @@ export function useProviderModelSettings({
       setApiKeyDrafts((previous) => ({ ...previous, [selectedProvider]: nextApiKey }))
       persistCurrentRuntimeConfig({ apiKey: nextApiKey })
     },
-    [baseURLValue, persistCurrentRuntimeConfig, selectedProvider]
+    [baseURLValue, persistCurrentRuntimeConfig, selectedProvider, providerPreset]
   )
 
   const updateBaseURL = useCallback(
     (nextBaseURL: string): void => {
+      if (!selectedProvider || !providerPreset) return
       handledProviderValidationSignatureRef.current = getProviderValidationSignature(
         selectedProvider,
         apiKeyValue,
@@ -401,11 +426,12 @@ export function useProviderModelSettings({
       setBaseURLDrafts((previous) => ({ ...previous, [selectedProvider]: nextBaseURL }))
       persistCurrentRuntimeConfig({ baseURL: nextBaseURL })
     },
-    [apiKeyValue, persistCurrentRuntimeConfig, selectedProvider]
+    [apiKeyValue, persistCurrentRuntimeConfig, selectedProvider, providerPreset]
   )
 
   const handleApiKeyBlur = useCallback((): void => {
     if (
+      !providerPreset ||
       providerPreset.apiKeyOptional ||
       isBlank(apiKeyValue) ||
       currentProviderValidationState?.status === 'valid'
@@ -413,12 +439,7 @@ export function useProviderModelSettings({
       return
 
     validateCurrentProvider()
-  }, [
-    apiKeyValue,
-    currentProviderValidationState?.status,
-    providerPreset.apiKeyOptional,
-    validateCurrentProvider,
-  ])
+  }, [apiKeyValue, currentProviderValidationState?.status, providerPreset, validateCurrentProvider])
 
   const handleProviderValidationAction = useCallback((): void => {
     if (

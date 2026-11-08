@@ -5,7 +5,7 @@ import { isFalse } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import type { ChatProviderId, ModelProviderCollectionApi } from '@velaros-ai/velaros/model'
 
-import { isDesktopModelProviderIdSupported } from '@shared/DesktopModelCatalog'
+import { isDesktopModelProviderPresetSupported } from '@shared/DesktopModelCatalog'
 import { userFacingError } from '@shared/UserFacingError'
 
 interface ExecutionModelSelection {
@@ -30,7 +30,8 @@ function resolveExecutionChatConfig(
   const requestProvider = selection.provider
   const requestModel = selection.model?.trim() ?? ''
   const provider = requestProvider ?? inputChatConfig.provider
-  if (!isDesktopModelProviderIdSupported(provider))
+  const preset = providerCollection.listPresets().find((entry) => entry.id === provider)
+  if (!preset || !isDesktopModelProviderPresetSupported(preset))
     throw userFacingError('VALIDATION', '模型供应商不在当前产品目录中，请重新选择。', {
       key: 'errors.model.providerUnsupported',
     })

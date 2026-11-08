@@ -7,7 +7,7 @@ import type {
 } from '@velaros/ipc'
 import type { ChatConfig } from '@velaros/ipc'
 
-import { isBlank, isEmpty } from '@velaros-ai/velaros/core'
+import { isEmpty } from '@velaros-ai/velaros/core'
 import type {
   AgentProviderRuntimeConfig,
   ChatProviderId,
@@ -255,27 +255,25 @@ export function resolveEffectiveProviderModelSelection({
   selectedProvider,
   selectedModel,
 }: {
-  config: ChatConfig
+  config: Nullable<ChatConfig>
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
-}): { provider: ChatProviderId; model: string } {
-  const provider = selectedProvider ?? config.provider
-  const runtimeConfig = resolveDesktopProviderRuntimeConfig(provider, providerRuntimeConfigs)
-  const defaultModel = provider === config.provider ? config.model : runtimeConfig.defaultModel
-  const selectedModelValue = selectedModel.trim()
-  const staleConfigModel =
-    provider !== config.provider &&
-    !isBlank(selectedModelValue) &&
-    selectedModelValue === config.model.trim()
-  const requestedModel = staleConfigModel ? defaultModel : selectedModelValue || defaultModel
+}): Nullable<ChatConfig> {
+  const provider = selectedProvider ?? config?.provider
+  if (!provider) return null
+  const runtimeConfig = providerRuntimeConfigs.find((runtime) => runtime.provider === provider)
+  const defaultModel =
+    config && provider === config.provider ? config.model : runtimeConfig?.defaultModel
+  const requestedModel = selectedModel.trim() || defaultModel || ''
+  const preset = listDesktopModelProviderPresets(providerRuntimeConfigs).find(
+    (entry) => entry.id === provider
+  )
   return {
     provider,
-    model: resolveDesktopProviderModel(
-      provider,
-      requestedModel || undefined,
-      providerRuntimeConfigs
-    ),
+    model: preset
+      ? resolveDesktopProviderModel(provider, requestedModel || undefined, providerRuntimeConfigs)
+      : requestedModel,
   }
 }
 
@@ -289,7 +287,7 @@ export function buildAvailableProviderModelOptions({
   workspaceSpace,
   t,
 }: {
-  config: ChatConfig
+  config: Nullable<ChatConfig>
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
   selectedProvider: Nullable<ChatProviderId>
   selectedModel: string
@@ -348,7 +346,7 @@ export function buildAvailableProviderModelOptions({
             workspaceSpace ? getVelarManagedModelUseCase(workspaceSpace) : undefined,
             selectedModel
           )
-        : effectiveSelection.provider === preset.id
+        : effectiveSelection && effectiveSelection.provider === preset.id
           ? effectiveSelection.model
           : runtime.defaultModel
       const defaultModel = models.some((model) => model.value === preferred)
