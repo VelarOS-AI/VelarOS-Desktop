@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactElement, useState } from 'react'
 import {
   ArchiveIcon,
   ArrowClockwiseIcon,
+  CircleNotchIcon,
   DownloadSimpleIcon,
   MapTrifoldIcon,
   ShieldCheckIcon,
@@ -44,24 +45,39 @@ export function SidebarAccountMenu({
   const snapshot = state.status === 'ready' ? state.snapshot : null
   const displayName = snapshot?.account.displayName ?? t('account.signedOutLabel')
   const updatePercent = Math.round(desktopUpdate.state.percent ?? 0)
+  const updatePreparing =
+    desktopUpdate.state.phase === 'verifying' || desktopUpdate.state.phase === 'preparing'
   const updateVisible =
+    updatePreparing ||
+    desktopUpdate.state.phase === 'retrying' ||
+    desktopUpdate.state.phase === 'downloaded' ||
     desktopUpdate.state.phase === 'paused' ||
     desktopUpdate.state.phase === 'available' ||
     desktopUpdate.state.phase === 'downloading' ||
     (desktopUpdate.state.phase === 'error' && !!desktopUpdate.state.targetVersion)
   const updateLabel =
-    desktopUpdate.state.phase === 'downloading'
-      ? t('sidebar.updatePauseLabel', { percent: updatePercent })
-      : desktopUpdate.state.phase === 'paused'
-        ? t('sidebar.updateResumeLabel', { percent: updatePercent })
-        : desktopUpdate.state.phase === 'error'
-          ? t('sidebar.updateRetryLabel', { version: desktopUpdate.state.targetVersion ?? '' })
-          : t(
-              desktopUpdate.state.updatePolicy === 'required'
-                ? 'sidebar.updateRequiredAvailableLabel'
-                : 'sidebar.updateAvailableLabel',
-              { version: desktopUpdate.state.targetVersion ?? '' }
-            )
+    desktopUpdate.state.phase === 'verifying'
+      ? t('sidebar.updateVerifyingLabel')
+      : desktopUpdate.state.phase === 'preparing'
+        ? t('sidebar.updatePreparingLabel')
+        : desktopUpdate.state.phase === 'retrying'
+          ? t('sidebar.updateRetryingLabel', { attempt: desktopUpdate.state.retryAttempt ?? 1 })
+          : desktopUpdate.state.phase === 'downloaded'
+            ? t('sidebar.updateRestartNow')
+            : desktopUpdate.state.phase === 'downloading'
+              ? t('sidebar.updatePauseLabel', { percent: updatePercent })
+              : desktopUpdate.state.phase === 'paused'
+                ? t('sidebar.updateResumeLabel', { percent: updatePercent })
+                : desktopUpdate.state.phase === 'error'
+                  ? t('sidebar.updateRetryLabel', {
+                      version: desktopUpdate.state.targetVersion ?? '',
+                    })
+                  : t(
+                      desktopUpdate.state.updatePolicy === 'required'
+                        ? 'sidebar.updateRequiredAvailableLabel'
+                        : 'sidebar.updateAvailableLabel',
+                      { version: desktopUpdate.state.targetVersion ?? '' }
+                    )
 
   const navigate = (page: PageId): void => {
     setOpen(false)
@@ -180,19 +196,28 @@ export function SidebarAccountMenu({
             data-phase={desktopUpdate.state.phase}
             data-tour-id="sidebar-desktop-update"
             aria-label={updateLabel}
-            aria-disabled={false}
+            aria-disabled={updatePreparing}
             style={
               {
                 '--desktop-update-progress': `${updatePercent}%`,
               } as CSSProperties
             }
             onClick={
-              desktopUpdate.state.phase === 'downloading'
-                ? desktopUpdate.pause
-                : desktopUpdate.download
+              updatePreparing
+                ? undefined
+                : desktopUpdate.state.phase === 'downloaded'
+                  ? desktopUpdate.restart
+                  : desktopUpdate.state.phase === 'downloading' ||
+                      desktopUpdate.state.phase === 'retrying'
+                    ? desktopUpdate.pause
+                    : desktopUpdate.download
             }
           >
-            {desktopUpdate.state.phase === 'downloading' ? (
+            {updatePreparing || desktopUpdate.state.phase === 'retrying' ? (
+              <CircleNotchIcon className={styles.updateSpinner} size={18} />
+            ) : desktopUpdate.state.phase === 'downloaded' ? (
+              <ArrowClockwiseIcon size={17} weight="bold" />
+            ) : desktopUpdate.state.phase === 'downloading' ? (
               <span className={styles.updateProgress} aria-hidden="true">
                 <span className={styles.updateProgressRing} />
                 <span className={styles.updateProgressValue}>{updatePercent}</span>

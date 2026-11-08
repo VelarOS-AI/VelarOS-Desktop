@@ -33,6 +33,22 @@
   place-items: center;
 }
 
+.updateSpinner {
+  animation: updateSpin 1s linear infinite;
+}
+
+@keyframes updateSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .updateSpinner {
+    animation: none;
+  }
+}
+
 .updateProgressRing {
   position: absolute;
   inset: 0;

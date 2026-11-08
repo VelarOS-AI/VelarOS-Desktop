@@ -53,10 +53,24 @@ export function useDesktopUpdate(): {
   readonly state: DesktopUpdateState
   readonly download: () => void
   readonly pause: () => void
+  readonly restart: () => void
 } {
   const state = useDesktopUpdateState()
   const notifiedVersion = useRef<Nullable<string>>(null)
   const { messageLatest, tLatest } = useStableGlobalMessageTranslate()
+
+  const restart = useCallback(() => {
+    void rendererIpc.app
+      .restartToUpdate()
+      .then(Result.unwrap)
+      .catch((error) => {
+        Log.tag('DesktopUpdate').caught('restart update failed', error)
+        messageLatest.current.error({
+          title: tLatest.current('sidebar.updateRestartFailedTitle'),
+          description: tLatest.current('sidebar.updateRestartFailedDescription'),
+        })
+      })
+  }, [messageLatest, tLatest])
 
   useEffect(() => {
     if (
@@ -73,19 +87,9 @@ export function useDesktopUpdate(): {
       }),
       actionLabel: tLatest.current('sidebar.updateRestartNow'),
       duration: 15_000,
-      onAction: () => {
-        void rendererIpc.app
-          .restartToUpdate()
-          .then(Result.unwrap)
-          .catch(() => {
-            messageLatest.current.error({
-              title: tLatest.current('sidebar.updateRestartFailedTitle'),
-              description: tLatest.current('sidebar.updateRestartFailedDescription'),
-            })
-          })
-      },
+      onAction: restart,
     })
-  }, [messageLatest, state.phase, state.targetVersion, tLatest])
+  }, [messageLatest, restart, state.phase, state.targetVersion, tLatest])
 
   const download = useCallback(() => {
     void downloadDesktopUpdate().catch(() => {
@@ -106,5 +110,5 @@ export function useDesktopUpdate(): {
       })
   }, [messageLatest, tLatest])
 
-  return { state, download, pause }
+  return { state, download, pause, restart }
 }

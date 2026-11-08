@@ -10,7 +10,16 @@ export interface AppOpenSettingsWindowRequest {
 }
 
 type DesktopUpdatePhase =
-  'idle' | 'checking' | 'available' | 'downloading' | 'paused' | 'downloaded' | 'error'
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'retrying'
+  | 'verifying'
+  | 'preparing'
+  | 'paused'
+  | 'downloaded'
+  | 'error'
 
 export interface DesktopUpdateState {
   revision: number
@@ -23,6 +32,7 @@ export interface DesktopUpdateState {
   transferredBytes?: number
   totalBytes?: number
   bytesPerSecond?: number
+  retryAttempt?: number
   error?: string
 }
 

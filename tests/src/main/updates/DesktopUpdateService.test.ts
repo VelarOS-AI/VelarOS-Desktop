@@ -899,3 +899,107 @@ void test('service resumes real HTTP cache after pause and restart, then feeds o
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+for (const mode of ['recovers', 'exhausted', 'pause-retry', 'bad-hash'] as const) {
+  void test(
+    `automatic update retry ${mode} preserves HTTP ranges and reports preparation`,
+    { timeout: 15_000 },
+    async () => {
+      const { source, catalog } = createReleaseSource({ platform: 'win32' })
+      const directory = await mkdtemp(join(tmpdir(), 'update-service-retry-'))
+      const body = Buffer.alloc(131072, 42)
+      const packageArtifact = {
+        ...catalog.catalog.artifacts[1]!,
+        sizeBytes: body.length,
+        sha256: createHash('sha256').update(body).digest('hex'),
+      }
+      const ranges: Array<string | undefined> = []
+      const server = createServer((request, response) => {
+        ranges.push(request.headers.range)
+        const start = Number(request.headers.range?.match(/bytes=(\d+)-/u)?.[1] ?? 0)
+        const responseHeaders: Record<string, string | number> = {
+          'Content-Length': body.length - start,
+        }
+        if (start)
+          responseHeaders['Content-Range'] = `bytes ${start}-${body.length - 1}/${body.length}`
+        response.writeHead(start ? 206 : 200, responseHeaders)
+        if (mode === 'bad-hash') response.end(Buffer.alloc(body.length, 0))
+        else if (ranges.length <= 3 || mode === 'exhausted' || mode === 'pause-retry') {
+          response.write(body.subarray(start, start + 8192))
+          setTimeout(() => response.destroy(), 20)
+        } else response.end(body.subarray(start))
+      })
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const address = server.address()
+      assert.ok(address && typeof address !== 'string')
+      const updater = new FakeUpdater('win32')
+      const service = new DesktopUpdateService({
+        releases: {
+          getCurrentSoftwareReleases: async () => ({
+            ...catalog,
+            catalog: {
+              ...catalog.catalog,
+              artifacts: [catalog.catalog.artifacts[0]!, packageArtifact],
+            },
+          }),
+          fetchSoftwareReleaseArtifact: (input, init) =>
+            input.downloadPath === packageArtifact.downloadPath
+              ? fetch(`http://127.0.0.1:${address.port}/package`, init)
+              : source.fetchSoftwareReleaseArtifact(input, init),
+        },
+        updater: updater as AppUpdater,
+        downloadCache: new UpdateDownloadCache(directory),
+        channel: 'stable',
+        currentVersion: '0.1.7',
+        isPackaged: true,
+        platform: 'win32',
+        arch: 'x64',
+      })
+      const states: DesktopUpdateState[] = []
+      let paused: Promise<DesktopUpdateState> | undefined
+      service.subscribe((state) => {
+        states.push(state)
+        if (state.phase === 'retrying' && mode === 'pause-retry') paused = service.pauseUpdate()
+      })
+      try {
+        await service.checkForUpdates()
+        const operation = service.downloadUpdate()
+        if (mode === 'exhausted' || mode === 'bad-hash') {
+          await assert.rejects(operation)
+          assert.equal(service.getState().phase, 'error')
+          assert.equal(updater.downloadCalls, 0)
+        } else if (mode === 'pause-retry') {
+          assert.equal((await operation).phase, 'paused')
+          await paused
+          assert.equal(ranges.length, 1)
+          assert.ok(!states.some((state) => state.phase === 'error'))
+        } else {
+          assert.equal((await operation).phase, 'downloaded')
+          assert.equal(updater.downloadCalls, 1)
+          assert.ok(!states.some((state) => state.phase === 'error'))
+          const phases = states.map((state) => state.phase)
+          assert.ok(phases.indexOf('verifying') < phases.indexOf('preparing'))
+          assert.ok(phases.indexOf('preparing') < phases.indexOf('downloaded'))
+        }
+        const retries = states
+          .filter((state) => state.phase === 'retrying')
+          .map((state) => state.retryAttempt)
+        assert.deepEqual(
+          retries,
+          mode === 'bad-hash' ? [] : mode === 'pause-retry' ? [1] : [1, 2, 3]
+        )
+        if (mode === 'recovers' || mode === 'exhausted')
+          assert.deepEqual(ranges, [undefined, 'bytes=8192-', 'bytes=16384-', 'bytes=24576-'])
+        assert.equal(
+          states.filter((state) => state.phase === 'error').length,
+          mode === 'bad-hash' || mode === 'exhausted' ? 1 : 0
+        )
+      } finally {
+        await service.dispose()
+        server.closeAllConnections()
+        await new Promise<void>((resolve) => server.close(() => resolve()))
+        await rm(directory, { recursive: true, force: true })
+      }
+    }
+  )
+}

@@ -112,6 +112,9 @@ export default function ProfilePage(): ReactElement {
   const updateCheckDisabled =
     desktopUpdate.phase === 'checking' ||
     desktopUpdate.phase === 'downloading' ||
+    desktopUpdate.phase === 'retrying' ||
+    desktopUpdate.phase === 'verifying' ||
+    desktopUpdate.phase === 'preparing' ||
     desktopUpdate.phase === 'downloaded'
   const updateDownloadAvailable =
     !!desktopUpdate.targetVersion &&
@@ -128,6 +131,12 @@ export default function ProfilePage(): ReactElement {
         })
       case 'downloaded':
         return t('account.profileUpdateDownloaded', { version: desktopUpdate.targetVersion ?? '' })
+      case 'verifying':
+        return t('sidebar.updateVerifyingLabel')
+      case 'preparing':
+        return t('sidebar.updatePreparingLabel')
+      case 'retrying':
+        return t('sidebar.updateRetryingLabel', { attempt: desktopUpdate.retryAttempt ?? 1 })
       case 'error':
         return desktopUpdate.targetVersion
           ? t('sidebar.updateRetryLabel', { version: desktopUpdate.targetVersion })

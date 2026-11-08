@@ -49,6 +49,16 @@
   z-index: 2;
 }
 
+.velar-toast[data-sonner-toast][data-styled='true'] .velar-toast-action-button[data-button] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.velar-toast[data-sonner-toast][data-styled='true']
+  .velar-toast-action-button[data-button]:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
 .velar-toast[data-sonner-toast][data-styled='true'] .velar-toast-close-button[data-close-button] {
   box-sizing: border-box;
   top: -10px;

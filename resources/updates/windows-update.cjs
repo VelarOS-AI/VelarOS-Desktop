@@ -258,13 +258,39 @@ async function run(command, helperDir) {
     await prepare(job, helperDir)
     return
   }
-  if (command !== 'apply') throw new Error('Unknown Windows update command.')
+  if (command !== 'apply' && command !== 'watch') throw new Error('Unknown Windows update command.')
   job.restart = process.argv[4] === 'restart'
   const prepared = JSON.parse(await fs.readFile(path.join(helperDir, 'prepared.json'), 'utf8'))
   validatePrepared(prepared, job)
   await validateJob(job)
-  process.send?.({ ready: true })
-  if (process.connected) process.disconnect()
+  if (command === 'watch') {
+    if (!process.connected) throw new Error('Windows update watcher requires its parent channel.')
+    let install = process.argv[4] !== 'skip'
+    let cancelled = false
+    const disconnected = new Promise((resolve) => process.once('disconnect', resolve))
+    process.on('message', (message) => {
+      if (message?.cancel === true) {
+        cancelled = true
+        if (process.connected) process.disconnect()
+        return
+      }
+      if (typeof message?.restart === 'boolean') {
+        install = true
+        job.restart = message.restart
+      }
+    })
+    process.send({ ready: true })
+    // 可以等待任意长的使用时间；父进程退出后才进入有超时的文件释放等待。
+    await disconnected
+    if (cancelled) {
+      await fs.rm(prepared.workRoot, { recursive: true, force: true })
+      return
+    }
+    if (!install) return
+  } else {
+    process.send?.({ ready: true })
+    if (process.connected) process.disconnect()
+  }
   const resultPath = path.join(job.userDataDir, 'windows-update-result.json')
   let backup
   let exited = false

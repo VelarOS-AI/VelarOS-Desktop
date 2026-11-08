@@ -6,6 +6,7 @@ import { CancellationToken } from 'electron-updater'
 
 import { isEmpty, Log, optionalWhen } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { userFacingError } from '@shared/UserFacingError'
 
@@ -43,6 +44,9 @@ interface DesktopUpdateServiceOptions extends DesktopUpdateTarget {
   readonly updater: AppUpdater
   readonly downloadCache?: UpdateDownloadCache
 }
+
+const DownloadRetryLimit = 3
+const DownloadRetryDelayMs = 1000
 
 /** 主进程唯一的更新状态机，借用组合根提供的 Electron 更新器。 */
 export interface DesktopUpdateServiceApi {
@@ -187,8 +191,9 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
         if (this.options.downloadCache && this.#releases) {
           if (!this.#selectedArtifact)
             throw new AppError('SECURITY', 'Update metadata does not select an admitted package.')
-          await this.#cacheArtifact(this.#selectedArtifact, controller.signal)
+          await this.#cacheArtifactWithRetries(this.#selectedArtifact, controller.signal)
           this.#installingCached = true
+          this.#setState({ ...this.#state, phase: 'preparing', bytesPerSecond: 0 })
         }
         controller.signal.throwIfAborted()
         await this.options.updater.downloadUpdate(cancellation)
@@ -212,11 +217,45 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
 
   public async pauseUpdate(): Promise<DesktopUpdateState> {
     this.#assertOpen()
-    if (!this.#downloadPromise) return this.getState()
+    if (!this.#downloadPromise || !['downloading', 'retrying'].includes(this.#state.phase))
+      return this.getState()
     this.#controller?.abort()
     this.#cancellation?.cancel()
     await this.#downloadPromise
     return this.getState()
+  }
+
+  async #cacheArtifactWithRetries(
+    artifact: CurrentSoftwareReleaseArtifact,
+    signal: AbortSignal
+  ): Promise<void> {
+    for (let attempt = 0; ; attempt += 1) {
+      signal.throwIfAborted()
+      this.#setState({ ...this.#state, phase: 'downloading', retryAttempt: undefined })
+      try {
+        await this.#cacheArtifact(artifact, signal)
+        return
+      } catch (error) {
+        if (
+          signal.aborted ||
+          !(error instanceof AppError) ||
+          error.code !== 'NETWORK' ||
+          attempt >= DownloadRetryLimit
+        )
+          throw error
+        this.#log.caught('update download interrupted; resuming cached bytes', error)
+        this.#setState({
+          ...this.#state,
+          phase: 'retrying',
+          retryAttempt: attempt + 1,
+          bytesPerSecond: 0,
+        })
+        await TimerScope.sleep(DownloadRetryDelayMs * 2 ** attempt, {
+          signal,
+          label: 'DesktopUpdate.retry',
+        })
+      }
+    }
   }
 
   async #cacheArtifact(
@@ -422,7 +461,7 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   readonly #handleDownloadProgress = (progress: ProgressInfo): void => {
     if (this.#installingCached || this.#controller?.signal.aborted) return
     this.#setState({
-      phase: 'downloading',
+      phase: progress.percent >= 100 ? 'verifying' : 'downloading',
       currentVersion: this.#currentVersion,
       targetVersion: this.#state.targetVersion,
       updatePolicy: this.#state.updatePolicy,
@@ -444,7 +483,12 @@ export class DesktopUpdateService implements DesktopUpdateServiceApi {
   }
 
   readonly #handleUpdaterError = (error: Error): void => {
-    if (this.#disposed || this.#controller?.signal.aborted || this.#state.phase === 'downloaded')
+    if (
+      this.#disposed ||
+      this.#controller?.signal.aborted ||
+      this.#state.phase === 'downloaded' ||
+      this.#downloadPromise
+    )
       return
     this.#setError(error, this.#state.targetVersion)
   }
