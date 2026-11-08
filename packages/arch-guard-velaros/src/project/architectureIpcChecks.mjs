@@ -107,9 +107,7 @@ function checkIpcContractCoverage(report) {
     !sharedIpcContractsSource.includes('type IpcRequest<') ||
     !sharedIpcContractsSource.includes('type IpcResponse<') ||
     !sharedIpcContractsSource.includes('type IpcEventPayload<') ||
-    !sharedIpcContractsSource.includes('type IpcRequestArgs<') ||
-    !sharedIpcContractsSource.includes('type IpcToolkitMainEvents') ||
-    !sharedIpcContractsSource.includes('type IpcToolkitRendererEvents')
+    !sharedIpcContractsSource.includes('type IpcRequestArgs<')
   ) {
     contractSection.add(
       'packages/ipc/src/contracts.ts must expose request/event contracts and typed channel helper aliases.'
@@ -209,19 +207,22 @@ function checkRendererIpcBindings(report) {
   const rendererIpcSource = stripCodeComments(readFileSync(RENDERER_IPC_FILE, 'utf-8'))
   const preloadTypesSource = stripCodeComments(readFileSync(PRELOAD_TYPES_FILE, 'utf-8'))
 
-  if (!rendererIpcContractSource.includes('export interface RendererIpcApi')) {
+  if (
+    !rendererIpcContractSource.includes('export interface RendererIpcApi') ||
+    !rendererIpcContractSource.includes('export interface RendererIpcBridge')
+  ) {
     preloadSection.add(
-      'packages/ipc/src/rendererIpcContract.ts must export the canonical RendererIpcApi interface.'
+      'packages/ipc/src/rendererIpcContract.ts must export the canonical RendererIpcApi and payload-only RendererIpcBridge interfaces.'
     )
   }
 
   if (
-    !preloadTypesSource.includes("import type { RendererIpcBridge } from './IpcBridge'") ||
+    !preloadTypesSource.includes("from '@velaros/ipc'") ||
     !preloadTypesSource.includes('ipcRenderer: RendererIpcBridge') ||
     /\bapi\s*:/.test(preloadTypesSource)
   ) {
     preloadSection.add(
-      'src/preload/index.d.ts must bind Window.electron.ipcRenderer to the local narrow RendererIpcBridge.'
+      'src/preload/index.d.ts must bind Window.electron.ipcRenderer to RendererIpcBridge from @velaros/ipc.'
     )
   }
 
@@ -241,7 +242,7 @@ function checkRendererIpcBindings(report) {
   if (
     !preloadBridgeSource.includes("from '@velaros/ipc'") ||
     !preloadBridgeSource.includes('isKnownIpcChannel') ||
-    !preloadBridgeSource.includes('export interface RendererIpcBridge') ||
+    !preloadBridgeSource.includes('RendererIpcBridge') ||
     !preloadBridgeSource.includes('function assertKnownRendererIpcChannel') ||
     !preloadBridgeSource.includes('throw new AppError(') ||
     /\bexposeInMainWorld\s*\(/.test(preloadBridgeSource)
@@ -252,17 +253,14 @@ function checkRendererIpcBindings(report) {
   }
 
   if (
-    !rendererIpcSource.includes("from '@electron-toolkit/typed-ipc/renderer'") ||
     !rendererIpcSource.includes('type RendererIpcApi') ||
-    !rendererIpcSource.includes('new IpcEmitter<IpcToolkitMainEvents>') ||
-    !rendererIpcSource.includes('new IpcListener<IpcToolkitRendererEvents>') ||
-    !rendererIpcSource.includes('function invokeIpc') ||
-    !rendererIpcSource.includes('function sendSyncIpc') ||
-    !rendererIpcSource.includes('function onIpc') ||
+    !rendererIpcSource.includes('window.electron.ipcRenderer.invoke(') ||
+    !rendererIpcSource.includes('window.electron.ipcRenderer.sendSync(') ||
+    !rendererIpcSource.includes('window.electron.ipcRenderer.on(') ||
     !rendererIpcSource.includes('satisfies RendererIpcApi')
   ) {
     preloadSection.add(
-      'src/renderer/src/ipc.ts must route IPC calls through @electron-toolkit/typed-ipc renderer helpers and RendererIpcApi.'
+      'src/renderer/src/ipc.ts must bind RendererIpcApi directly to the shared narrow preload bridge.'
     )
   }
 

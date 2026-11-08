@@ -338,6 +338,8 @@ export default defineConfig(({ mode }) => {
       server: {
         headers: {
           'Content-Security-Policy': rendererDevCsp,
+          // 预构建模块可在开发期间重写；由响应禁止缓存，不在应用启动时清整份 session 缓存。
+          'Cache-Control': 'no-store',
         },
         fs: {
           allow: [resolve('.')],

@@ -17,8 +17,12 @@ import { closeStorage, dataRootLock } from '../assembly/SharedResources'
 import { dataRootSchemaGuard } from '../assembly/SharedResources'
 
 import { ApplicationEnvironment } from './ApplicationEnvironment'
-import { type ApplicationApi, createApplication } from './ApplicationRuntime'
-import { MainServices, type MainServicesApi } from './MainServices'
+import {
+  type ApplicationApi,
+  type ApplicationServices,
+  createApplication,
+} from './ApplicationRuntime'
+import { MainServices } from './MainServices'
 
 /** 启动入口拿到的东西：应用的生命周期合同，外加启动烟测用来确认界面真的渲染出来的探针。 */
 interface AssembledApplication {
@@ -64,7 +68,7 @@ export function assembleApplication(): AssembledApplication {
       return true
     },
     commitStorage: () => dataRootSchemaGuard.commit(),
-    createServices: (): MainServicesApi => {
+    createServices: (): ApplicationServices => {
       try {
         return new MainServices(
           new MainComposition(modelRuntime, configuration.deployment, sessionPermissions, {

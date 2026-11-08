@@ -1,4 +1,10 @@
-import { IpcChannel } from '@velaros/ipc'
+import {
+  IpcChannel,
+  type IpcRequestArgs,
+  type IpcRequestChannel,
+  type IpcResponse,
+  type RendererIpcBridge,
+} from '@velaros/ipc'
 
 import { isNonBlankString, isObject, toOptional } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
@@ -48,14 +54,17 @@ function shouldRecordDebugIpcEvent(channel: string, args: readonly unknown[]): b
 }
 
 export function installDebugIpcInvokeTap(
-  invoke: (channel: string, ...args: unknown[]) => Promise<unknown>
-): (channel: string, ...args: unknown[]) => Promise<unknown> {
+  invoke: RendererIpcBridge['invoke']
+): RendererIpcBridge['invoke'] {
   if (tapInstalled) return invoke
 
   tapInstalled = true
   subscribeDebugTraceStore(notifyListeners)
 
-  return (channel: string, ...args: unknown[]): Promise<unknown> => {
+  return <C extends IpcRequestChannel>(
+    channel: C,
+    ...args: IpcRequestArgs<C>
+  ): Promise<IpcResponse<C>> => {
     const startedAt = Date.now()
     const id = `ipc-${startedAt}-${Math.random().toString(36).slice(2, 8)}`
     const sessionId = extractDebugIpcSessionId(args)

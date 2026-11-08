@@ -92,12 +92,10 @@ export function assembleHookCommands(
     resolveWindow: deps.resolveHookTargetWindow,
     abort: (window, input, authorization) =>
       deps.chatService.handleAbortAndReport(window, input, authorization),
-    browserPreview: deps.desktopActions.showBrowserPreviewWindow
-      ? {
-          show: deps.desktopActions.showBrowserPreviewWindow,
-          describe: () => deps.browserPreview.describe(),
-        }
-      : undefined,
+    browserPreview: {
+      show: deps.desktopActions.showBrowserPreviewWindow,
+      describe: () => deps.browserPreview.describe(),
+    },
   })
 
   return new VelarHookCommandGateway({

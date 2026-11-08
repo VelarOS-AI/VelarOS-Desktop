@@ -41,7 +41,6 @@
     "@codemirror/language": "^6.12.4",
     "@codemirror/state": "^6.7.1",
     "@codemirror/view": "^6.43.9",
-    "@electron-toolkit/typed-ipc": "^1.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@eslint/js": "^9.39.5",
     "@file-viewer/capability-pptx-charts": "3.3.1",

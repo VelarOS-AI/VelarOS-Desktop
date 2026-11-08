@@ -529,20 +529,6 @@ export type IpcRequestArgs<C extends IpcRequestChannel> = [IpcRequest<C>] extend
   ? []
   : undefined extends IpcRequest<C>
     ? [] | [IpcRequest<C>]
-    : IpcRequest<C> extends readonly any[]
+    : IpcRequest<C> extends readonly unknown[]
       ? IpcRequest<C>
       : [IpcRequest<C>]
-
-type IpcToolkitHandleEvents = {
-  [C in IpcRequestChannel]: (...args: IpcRequestArgs<C>) => IpcResponse<C>
-}
-
-type IpcToolkitListenEvents = {
-  [C in IpcRequestChannel]: IpcRequestArgs<C>
-}
-
-export type IpcToolkitMainEvents = IpcToolkitHandleEvents | IpcToolkitListenEvents
-
-export type IpcToolkitRendererEvents = {
-  [C in IpcEventChannel]: [payload: IpcEventPayload<C>]
-}

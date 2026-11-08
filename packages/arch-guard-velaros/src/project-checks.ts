@@ -181,7 +181,7 @@ const VELAROS_PROJECT_CHECK_SPECS: readonly ProjectCheckSpec[] = [
       '原始 ipcMain.handle 是否只在 src/main/adapters/ipc 内，ipcMain.on 是否只在 IpcTransport.ts。',
       'IpcChannel、@velaros/ipc contracts、main producer 和 renderer IPC object table 是否互相覆盖。',
       'IpcTransport/IpcEndpoint 是否从 @velaros/ipc 派生 handler args/responses。',
-      'preload 是否只暴露窄 IPC 桥，renderer IPC 是否用 RendererIpcApi 与 @electron-toolkit/typed-ipc renderer helper 绑定 contract。',
+      'preload 与 renderer 是否共用 RendererIpcBridge，订阅只交付产品载荷，renderer 门面是否满足 RendererIpcApi。',
     ],
     tags: ['velaros', 'ipc'],
     moduleSpecifier: './project/architectureIpcChecks.mjs',

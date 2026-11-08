@@ -66,7 +66,7 @@ class MainComposition {
       SessionPermissionServiceApi,
       'registerBrowserHandler'
     >,
-    private readonly desktopActions: DesktopActions = {}
+    private readonly desktopActions: DesktopActions
   ) {}
 
   /** 创建完整的主进程服务包；调用方只需要 warmup/register/dispose。 */
@@ -77,7 +77,7 @@ class MainComposition {
       this.modelRuntime.providerCollection,
       this.modelRuntime.providerScriptRegistry,
       this.modelRuntime.localModelEnvironment.variables,
-      (config) => this.desktopActions.setBrowserPreviewEnabled?.(config.previewWindowEnabled)
+      (config) => this.desktopActions.setBrowserPreviewEnabled(config.previewWindowEnabled)
     )
 
     const selectModel = createExecutionChatConfigResolver(this.modelRuntime.providerCollection)
@@ -229,13 +229,12 @@ class MainComposition {
     })
     // 浏览器工作区的会话在后台跑、界面切走了：画中画看着它的后台页面。
     const { showBackgroundBrowserPreview, closeBrowserPreviewWindow } = this.desktopActions
-    if (showBackgroundBrowserPreview && closeBrowserPreviewWindow)
-      linkPreviewsToBackgroundPages({
-        browser: browserService,
-        sessionTitle: async (sessionId) =>
-          findSessionTitle(await sessionInspection.handleListHookSessions(), sessionId),
-        windows: { show: showBackgroundBrowserPreview, close: closeBrowserPreviewWindow },
-      })
+    linkPreviewsToBackgroundPages({
+      browser: browserService,
+      sessionTitle: async (sessionId) =>
+        findSessionTitle(await sessionInspection.handleListHookSessions(), sessionId),
+      windows: { show: showBackgroundBrowserPreview, close: closeBrowserPreviewWindow },
+    })
     // Velar Hooks 引导中继 / 命令网关 / 本机 loopback HTTP 服务。
     const velarHookHttpServer = assembleHooks({
       execution: conversationRuntime,
@@ -295,5 +294,4 @@ class MainComposition {
   }
 }
 
-export type { ServiceBundle }
 export { MainComposition }

@@ -22,7 +22,7 @@ export function serializeDebugPreview(value: unknown): {
   return { text: rawText, truncated: false }
 }
 
-export function serializeDebugPreviewArgs(args: unknown[]): {
+export function serializeDebugPreviewArgs(args: readonly unknown[]): {
   text: Nullable<string>
   truncated: boolean
 } {

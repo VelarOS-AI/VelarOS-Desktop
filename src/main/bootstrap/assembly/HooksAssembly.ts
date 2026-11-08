@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { app } from 'electron'
 
 import { isNonBlankString } from '@velaros-ai/velaros/core'
+import { AppError } from '@velaros-ai/velaros/core/error'
 
 import { HookBridge } from '../../adapters/hooks/HookBridge'
 import { VelarHookEndpointStore } from '../../adapters/hooks/VelarHookEndpointStore'
@@ -36,8 +37,11 @@ function resolveVelarHookToken(): string {
 }
 
 function resolveVelarHookHttpPort(): number {
-  const value = Number(process.env['VELAR_HOOKS_PORT'] ?? '48741')
-  return Number.isInteger(value) && value >= 0 && value <= 65_535 ? value : 48741
+  const input = process.env['VELAR_HOOKS_PORT'] ?? '48741'
+  const port = Number(input)
+  if (isNonBlankString(input) && Number.isInteger(port) && port >= 0 && port <= 65_535) return port
+
+  throw new AppError('VALIDATION', 'VELAR_HOOKS_PORT must be an integer between 0 and 65535.')
 }
 
 /**

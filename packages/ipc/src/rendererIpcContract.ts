@@ -44,7 +44,13 @@ import type {
   ChatSessionStateDiskEntry,
   ChatStartupSessionStateResponse,
 } from './chatPersistenceContracts'
-import type { IpcResponse } from './contracts'
+import type {
+  IpcEventChannel,
+  IpcEventPayload,
+  IpcRequestArgs,
+  IpcRequestChannel,
+  IpcResponse,
+} from './contracts'
 import type { AppBrowserPreviewWindowMoveRequest, DesktopUpdateState } from './desktopAppContracts'
 import {
   type BrowserWorkspaceArtifactsOverview,
@@ -146,6 +152,22 @@ import type {
   ExecutionHasPendingInteractionResult,
   ExecutionProvideGuidanceRequest,
 } from './protocol'
+
+/** preload 与 renderer 共用的窄桥；订阅只交付产品载荷，不暴露 Electron 事件。 */
+export interface RendererIpcBridge {
+  /** 仅用于用户拖拽导入的文件。 */
+  getPathForFile(file: File): string
+  invoke<C extends IpcRequestChannel>(
+    channel: C,
+    ...args: IpcRequestArgs<C>
+  ): Promise<IpcResponse<C>>
+  send<C extends IpcRequestChannel>(channel: C, ...args: IpcRequestArgs<C>): void
+  sendSync<C extends IpcRequestChannel>(channel: C, ...args: IpcRequestArgs<C>): IpcResponse<C>
+  on<C extends IpcEventChannel>(
+    channel: C,
+    listener: (payload: IpcEventPayload<C>) => void
+  ): () => void
+}
 
 interface RendererIpcMethodTable {
   getUpdateState: () => Promise<Result<DesktopUpdateState>>

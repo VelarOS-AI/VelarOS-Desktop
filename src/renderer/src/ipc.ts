@@ -1,4 +1,3 @@
-import { IpcEmitter, IpcListener } from '@electron-toolkit/typed-ipc/renderer'
 import {
   type ChatConfig,
   ConfigKey,
@@ -10,8 +9,6 @@ import {
   type IpcRequestArgs,
   type IpcRequestChannel,
   type IpcResponse,
-  type IpcToolkitMainEvents,
-  type IpcToolkitRendererEvents,
   type RendererIpcApi,
   type SystemConfig,
 } from '@velaros/ipc'
@@ -26,28 +23,15 @@ const rendererGlobalWindow = (globalThis as { window?: Partial<Window> }).window
 export const rendererIpcAvailable = isPresent(rendererGlobalWindow?.electron)
 export const rendererHostPlatform = rendererGlobalWindow?.electron?.hostPlatform ?? 'other'
 
-const mainIpc = new IpcEmitter<IpcToolkitMainEvents>()
-const rendererEvents = new IpcListener<IpcToolkitRendererEvents>()
-const packageInvoke = installDebugIpcInvokeTap(
-  mainIpc.invoke.bind(mainIpc) as (channel: string, ...args: unknown[]) => Promise<unknown>
+const invokeIpc = installDebugIpcInvokeTap((channel, ...args) =>
+  window.electron.ipcRenderer.invoke(channel, ...args)
 )
-const packageOn = rendererEvents.on.bind(rendererEvents) as (
-  channel: string,
-  listener: (event: any, ...args: any[]) => void
-) => () => void
-
-function invokeIpc<C extends IpcRequestChannel>(
-  channel: C,
-  ...args: IpcRequestArgs<C>
-): Promise<IpcResponse<C>> {
-  return packageInvoke(channel, ...args) as Promise<IpcResponse<C>>
-}
 
 function sendSyncIpc<C extends IpcRequestChannel>(
   channel: C,
   ...args: IpcRequestArgs<C>
 ): IpcResponse<C> {
-  return window.electron.ipcRenderer.sendSync(channel, ...args) as IpcResponse<C>
+  return window.electron.ipcRenderer.sendSync(channel, ...args)
 }
 
 function sendIpc<C extends IpcRequestChannel>(channel: C, ...args: IpcRequestArgs<C>): void {
@@ -58,7 +42,7 @@ function onIpc<C extends IpcEventChannel>(
   channel: C,
   listener: (payload: IpcEventPayload<C>) => void
 ): () => void {
-  return packageOn(channel, (_event, payload) => listener(payload as IpcEventPayload<C>))
+  return window.electron.ipcRenderer.on(channel, listener)
 }
 
 /** 统一门面内的拖拽文件路径解析；业务页不直接触达 preload 全局。 */

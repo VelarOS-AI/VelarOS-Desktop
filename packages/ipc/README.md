@@ -6,7 +6,7 @@ Desktop app IPC 的唯一契约包。
 
 - 定义 `IpcChannel`。
 - 定义 main/renderer 共享的 request、response、event 类型。
-- 定义 renderer IPC client 可见的 `RendererIpcApi`。
+- 定义 preload 与 renderer 共用的 `RendererIpcBridge`，以及业务调用方可见的 `RendererIpcApi`。
 - 定义产品聊天持久化消息外框、快照版本和时间线键；main 存储、镜像与 renderer 序列化共用。
 - 持有产品聊天协议（`protocol/`）：聊天请求、流事件信封、会话载荷、Hook 事件、执行模式归一化，以及主进程的流协议工具与渲染进程的流消费器（`ChatStreamConsumer`）。
 
@@ -20,8 +20,8 @@ Desktop app IPC 的唯一契约包。
 ## Boundary
 
 - 可以依赖 `@velaros-ai/core` 的公共类型，以及 `@velaros-ai/velaros/browser/contracts` 等 Platform 可移植契约入口的类型。
-- renderer 与 main 通过 typed-ipc 消费编译期契约；请求校验由主进程 IPC 边界负责。
-- Electron IPC 适配器在 `src/main/adapters/ipc`，统一在 `src/main/bootstrap/ipc.ts` 注册与释放；renderer 使用 `@electron-toolkit/typed-ipc`；preload 侧是宿主自持的窄桥（`src/preload/IpcBridge.ts`），不用 `@electron-toolkit/preload`。
+- renderer 与 main 直接消费同一份通道与编译期契约；请求校验由主进程 IPC 边界负责。
+- Electron IPC 适配器在 `src/main/adapters/ipc`，统一在 `src/main/bootstrap/ipc.ts` 注册与释放；preload 侧的 `src/preload/IpcBridge.ts` 实现窄桥，订阅只交付产品载荷，不暴露 Electron 事件或原始 `ipcRenderer`；renderer 直接按此合同调用。
 - 不依赖 Electron、main、preload 或 renderer 实现。
 - main/renderer 只能消费这里的 IPC 契约，不再从 `src/shared` 转接。
 

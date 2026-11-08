@@ -1,6 +1,6 @@
 import { electronApp, is } from '@electron-toolkit/utils'
 import { IpcChannel } from '@velaros/ipc'
-import { app, session, shell } from 'electron'
+import { app, shell } from 'electron'
 
 import { Log } from '@velaros-ai/velaros/core'
 import {
@@ -69,24 +69,6 @@ class ApplicationEnvironment extends IpcEndpoint {
     this.configureModelRuntimeHost()
     this.configureSessionPermissions()
     app.once('will-quit', this.register())
-    this.clearDevHttpCache()
-  }
-
-  /**
-   * dev 专属：启动即清默认 session 的 HTTP 缓存。
-   *
-   * Vite dev 给 .vite/deps 产物发 max-age=31536000+immutable，而 deps 缓存可能被并行
-   * dev 实例/重启以同一 browserHash 重写（?v= 不变 → 缓存永不失效）。被毒化的 importer
-   * 会引用已不存在的懒加载 chunk 文件，聊天消息渲染必然抛
-   * 「Failed to fetch dynamically imported module」，且普通 reload 与重启 app 都无法自愈。
-   * 嵌入式浏览器走独立 partition，不受影响。
-   */
-  private clearDevHttpCache(): void {
-    if (!is.dev) return
-
-    void session.defaultSession.clearCache().catch((error) => {
-      this.environmentLog.warn('failed to clear dev http cache', { error })
-    })
   }
 
   private configureLogging(): void {

@@ -1,13 +1,65 @@
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, test } from 'node:test'
 
-import {
+import { createServer } from 'vite'
+
+import electronViteConfig, {
   createRendererGlobalStylesheetPlugin,
   moveStylesheetFirst,
   rendererBuildCsp,
   rendererDevCsp,
   RendererGlobalStylesChunkName,
 } from '../electron.vite.config'
+
+void test('开发服务器的 HTML、源码与真实预构建依赖都禁止 HTTP 缓存', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'velaros-dev-cache-'))
+  const config = electronViteConfig({ mode: 'development', command: 'serve' })
+  let server: Awaited<ReturnType<typeof createServer>> | undefined
+  try {
+    const dependency = join(root, 'node_modules/cache-fixture')
+    await mkdir(dependency, { recursive: true })
+    await writeFile(join(root, 'package.json'), '{"private":true,"type":"module"}')
+    await writeFile(join(root, 'index.html'), '<script type="module" src="/entry.js"></script>')
+    await writeFile(
+      join(root, 'entry.js'),
+      'import { value } from "cache-fixture"; export { value }'
+    )
+    await writeFile(
+      join(dependency, 'package.json'),
+      '{"name":"cache-fixture","version":"1.0.0","type":"module","exports":"./index.js"}'
+    )
+    await writeFile(join(dependency, 'index.js'), 'export const value = "optimized"')
+    server = await createServer({
+      configFile: false,
+      root,
+      cacheDir: join(root, 'vite-cache'),
+      logLevel: 'silent',
+      optimizeDeps: { include: ['cache-fixture'], noDiscovery: true },
+      server: { host: '127.0.0.1', port: 0, headers: config.renderer!.server!.headers },
+    })
+    await server.listen()
+    const origin = server.resolvedUrls!.local[0]!
+    const entry = await server.transformRequest('/entry.js')
+    const optimizedUrl = entry!.code.match(
+      /from\s+["']([^"']*\/deps\/cache-fixture\.js\?v=[^"']+)["']/u
+    )?.[1]
+    assert.ok(optimizedUrl, '入口必须实际引用 Vite 生成的预构建依赖')
+    for (const path of ['/', '/entry.js', optimizedUrl]) {
+      const response = await fetch(new URL(path, origin))
+      assert.equal(response.status, 200, path)
+      assert.equal(response.headers.get('cache-control'), 'no-store', path)
+      assert.equal(response.headers.get('content-security-policy'), rendererDevCsp, path)
+      const body = await response.text()
+      if (path === optimizedUrl) assert.match(body, /optimized/u)
+    }
+  } finally {
+    await server?.close()
+    await rm(root, { force: true, recursive: true })
+  }
+})
 
 /**
  * 生产态 CSP 同时是模型产物沙箱的 CSP（blob: iframe 继承创建者文档的 CSP）。

@@ -4,7 +4,7 @@
 
 ## 成因
 
-1. Vite dev 给 `build/cache/renderer-vite/deps` 下的预构建产物发 `max-age=31536000,immutable`，URL 带 `?v=<browserHash>`；browserHash 由锁文件与配置的哈希加依赖清单派生，不含产物内容。
+1. Vite 默认给预构建产物发 `max-age=31536000,immutable`，URL 带 `?v=<browserHash>`；browserHash 由锁文件与配置的哈希加依赖清单派生，不含产物内容。本仓开发服务器以 `Cache-Control: no-store` 覆盖该默认值。
 2. 依赖集没在启动时定死，懒加载路径第一次碰到新依赖就会在会话中途重新预构建，产物整体换名而已打开窗口里的 `?v=` 不变；几个配置不同的 Vite 实例共写同一份缓存，每次启动都会整体重写。
 3. Electron 的 HTTP 磁盘缓存跨重启保留：缓存被毒化后，静态依赖图全命中旧缓存，只有没缓存过的懒加载 chunk 真正发请求，而磁盘上的文件已经换名，于是 404。
 4. 页内无法恢复：加载失败的模块被浏览器 module map 钉死，同一 URL 的 `import()` 立即拒绝，`React.lazy` 也缓存了 rejection；普通 `location.reload()` 命中 immutable 缓存，不重新验证。
@@ -19,7 +19,7 @@
 | Platform 包变了清缓存 | `scripts/dev/devFast.mjs` 的 `prepareRendererDependencyCache`                                                                                       | 启动前对已安装的 `@velaros-ai/*` 包取指纹（`installedVelarosPackageDistFingerprint`，记在 `node_modules/.cache/velaros-dev/renderer-platform-packages.sha256`），变了就删掉 `build/cache/renderer-vite` |
 | renderer 固定包快照 | `scripts/dev/rendererPackageSnapshot.mjs` | 启动时复制完整的链接包，renderer 的 aliases 固定到这一版本；设置页等懒加载页面也从快照读取，开发窗口重启时更新 |
 | 独占开发缓存 | `electron.vite.config.ts` 的 renderer `cacheDir` | 固定使用 `build/cache/renderer-vite`，临时验证服务使用自己的缓存目录 |
-| 启动清 HTTP 缓存      | `ApplicationEnvironment.clearDevHttpCache()`（`src/main/bootstrap/runtime/ApplicationEnvironment.ts`，仅开发版）                                    | 每次启动清默认 session 的 HTTP 缓存，毒化条目活不过一次重启                                                                                                                                      |
+| 开发响应禁止缓存      | `electron.vite.config.ts` 的 renderer `server.headers['Cache-Control']`                                                                            | HTML、源码与预构建依赖统一返回 `no-store`，资源可在开发期间重写；无需应用启动时清整份 session 缓存                                                                                               |
 | 运行期自愈            | `src/renderer/src/utils/app/staleModuleRecovery.ts` + `renderErrorSelfHealPort` + `App_ReloadWindowIgnoringCache` + 入口的 `vite:preloadError` 监听 | 按错误签名识别，自动绕过 HTTP 缓存硬刷新整个窗口                                                                                                                                                 |
 
 ## 运行期自愈

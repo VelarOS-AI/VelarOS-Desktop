@@ -27,9 +27,7 @@ import { MainServiceWarmup } from './Lifecycle'
  *
  * IPC 模块持有通道生命周期，Service 通过业务适配器提供处理逻辑。
  */
-export interface MainServicesApi extends ApplicationServices {}
-
-export class MainServices implements MainServicesApi {
+export class MainServices implements ApplicationServices {
   private readonly log = Log.tag('MainServices')
   /** IPC endpoint 实例需要复用，才能让 IpcEndpoint 的重复注册保护生效。 */
   private readonly ipcRegistry: IpcRegistryApi
@@ -131,46 +129,28 @@ export class MainServices implements MainServicesApi {
       { name: '初始化收尾', dispose: () => stoppedWarmup },
       {
         name: '自动记忆',
-        dispose: async () => {
-          const [result] = await closedMemory
-          if (result.status === 'rejected') throw result.reason
-        },
+        dispose: () => unwrapCloseReceipt(closedMemory),
       },
       {
         name: '命令环境',
-        dispose: async () => {
-          const [result] = await closedEnvironment
-          if (result.status === 'rejected') throw result.reason
-        },
+        dispose: () => unwrapCloseReceipt(closedEnvironment),
       },
       {
         name: '会话检视',
-        dispose: async () => {
-          const [result] = await closedInspection
-          if (result.status === 'rejected') throw result.reason
-        },
+        dispose: () => unwrapCloseReceipt(closedInspection),
       },
       {
         name: 'Hook 投递',
-        dispose: async () => {
-          const [result] = await closedHookDelivery
-          if (result.status === 'rejected') throw result.reason
-        },
+        dispose: () => unwrapCloseReceipt(closedHookDelivery),
       },
       { name: '账户任务准入', dispose: () => this.accountRuntime.disposeAsync() },
       {
         name: '原生短命令',
-        dispose: async () => {
-          const [result] = await closedCli
-          if (result.status === 'rejected') throw result.reason
-        },
+        dispose: () => unwrapCloseReceipt(closedCli),
       },
       {
         name: '聊天会话',
-        dispose: async () => {
-          const [result] = await closedConversation
-          if (result.status === 'rejected') throw result.reason
-        },
+        dispose: () => unwrapCloseReceipt(closedConversation),
       },
       // 聊天会话关停后不再有新命令，这时停掉全部后台进程。
       { name: 'Feature 安装', dispose: () => this.services.features.dispose() },
@@ -178,19 +158,13 @@ export class MainServices implements MainServicesApi {
       { name: '后台命令', dispose: () => this.services.shellHosts.dispose() },
       {
         name: '画中画取帧',
-        dispose: async () => {
-          const [result] = await closedPreview
-          if (result.status === 'rejected') throw result.reason
-        },
+        dispose: () => unwrapCloseReceipt(closedPreview),
       },
       // 同理，聊天会话关停、取帧流停下后才释放浏览器运行时：外部浏览器随会话一起收。
       { name: '浏览器运行时', dispose: () => this.services.browserService.close() },
       {
         name: '辅助模型任务',
-        dispose: async () => {
-          const [result] = await closedAssistance
-          if (result.status === 'rejected') throw result.reason
-        },
+        dispose: () => unwrapCloseReceipt(closedAssistance),
       },
       // 执行生产者停止后让 renderer 完成 beforeunload；存储、恢复确认与日志仍保持可用。
       { name: '应用窗口', dispose: this.closeWindows },
@@ -198,19 +172,13 @@ export class MainServices implements MainServicesApi {
       { name: '聊天恢复日志', dispose: () => this.services.streamRecoveryStore.close() },
       {
         name: '附件文件',
-        dispose: async () => {
-          const [result] = await closedAttachments
-          if (result.status === 'rejected') throw result.reason
-        },
+        dispose: () => unwrapCloseReceipt(closedAttachments),
       },
       { name: '工作区上下文', dispose: () => this.services.workspaceRootService.close() },
       { name: '更新服务', dispose: () => this.services.desktopUpdateService.dispose() },
       {
         name: '产品改进选择',
-        dispose: async () => {
-          const [result] = await closedConsent
-          if (result.status === 'rejected') throw result.reason
-        },
+        dispose: () => unwrapCloseReceipt(closedConsent),
       },
       {
         name: '产品分析',
@@ -219,4 +187,12 @@ export class MainServices implements MainServicesApi {
     ])
     await shutdown()
   }
+}
+
+/** 关闭启动时就观察拒绝；轮到相应阶段时再把该项失败交给现有收尾流程。 */
+async function unwrapCloseReceipt(
+  receipt: Promise<[PromiseSettledResult<unknown>]>
+): Promise<void> {
+  const [result] = await receipt
+  if (result.status === 'rejected') throw result.reason
 }
