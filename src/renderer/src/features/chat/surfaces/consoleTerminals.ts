@@ -68,33 +68,25 @@ function dimLine(text: string): string {
   return `\u001b[2m${text}\u001b[22m\r\n`
 }
 
-function reportUnavailable(entry: ConsoleTerminalEntry, error: unknown): void {
-  log.caught('Failed to read console output', error, { taskId: entry.options.taskId })
-  if (entry.disposed || entry.unavailable) return
-  entry.unavailable = true
-  entry.terminal.write(dimLine(entry.options.notices.unavailable))
-}
-
 /** 回头读一遍：从已经写到的位置读到现在，写进终端，再把攒着的推送按 cursor 接上。 */
 async function catchUp(entry: ConsoleTerminalEntry): Promise<void> {
   if (entry.catchingUp || entry.disposed) return
   entry.catchingUp = true
   const { sessionId, taskId, notices } = entry.options
   try {
-    const read = await rendererIpc.chat.readConsoleOutput({
-      sessionId,
-      taskId,
-      cursor: entry.cursor,
-    })
+    const read = Result.unwrap(
+      await rendererIpc.chat.readConsoleOutput({ sessionId, taskId, cursor: entry.cursor })
+    )
     if (entry.disposed) return
-    if (read.ok) {
-      if (read.data.droppedChars > 0)
-        entry.terminal.write(dimLine(notices.dropped(read.data.droppedChars)))
-      entry.terminal.write(read.data.text)
-      entry.cursor = Math.max(entry.cursor, read.data.cursor)
-    } else reportUnavailable(entry, read.error)
+    if (read.droppedChars > 0) entry.terminal.write(dimLine(notices.dropped(read.droppedChars)))
+    entry.terminal.write(read.text)
+    entry.cursor = Math.max(entry.cursor, read.cursor)
   } catch (error) {
-    reportUnavailable(entry, error)
+    log.caught('Failed to read console output', error, { sessionId, taskId })
+    if (!entry.disposed && !entry.unavailable) {
+      entry.unavailable = true
+      entry.terminal.write(dimLine(notices.unavailable))
+    }
   } finally {
     entry.catchingUp = false
     const queued = entry.queued.splice(0)
