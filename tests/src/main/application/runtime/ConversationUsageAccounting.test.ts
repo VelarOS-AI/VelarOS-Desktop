@@ -10,12 +10,12 @@ import type { ConversationWorkspaceHandle } from '../../../../../src/main/domain
 
 function turn(index: number, known = true, model = 'main-model'): ActTurnTrace {
   return {
-    sessionId: 'review',
-    runId: 'review-run',
+    sessionId: 'context',
+    runId: 'context-run',
     turnId: `request-${index}`,
     turn: index,
     request: { sequence: index + 1, createdAt: '2026-10-01T01:02:03.000Z' },
-    requestSummary: { model },
+    requestSummary: { model, modelTruncated: false },
     modelAccounting: {
       usage: {
         coverage: known ? 'known' : 'unknown',
@@ -35,7 +35,7 @@ function fixture(initial: ActTurnTrace[]) {
       data.reads++
       return [
         {
-          sessionId: 'review',
+          sessionId: 'context',
           parentSessionId: 'main',
           rootSessionId: 'main',
           rootTaskId: 'task',
@@ -49,7 +49,7 @@ function fixture(initial: ActTurnTrace[]) {
     },
     trace: async (query: ActTraceQuery = {}): Promise<ActTracePage> => {
       data.reads++
-      assert.equal(query.sessionId, 'review')
+      assert.equal(query.sessionId, 'context')
       const rows = data.rows.filter((row) => row.request.sequence > (query.after ?? 0))
       const turns = rows.slice(0, query.limit)
       return {
@@ -98,10 +98,10 @@ void test('a resumed branch is scanned even when both observed states are closed
 
 void test('independent models retain their own identity without borrowing the main provider price', () => {
   const f = fixture([])
-  f.accounting.record(turn(0, true, 'independent-review-model'))
-  f.accounting.record(turn(0, true, 'independent-review-model'))
+  f.accounting.record(turn(0, true, 'context-model'))
+  f.accounting.record(turn(0, true, 'context-model'))
   assert.equal(f.emitted.length, 1)
-  assert.equal(f.emitted[0]?.model, 'independent-review-model')
+  assert.equal(f.emitted[0]?.model, 'context-model')
   assert.equal(f.emitted[0]?.provider, undefined)
 })
 
@@ -110,4 +110,13 @@ void test('historical auxiliary requests never borrow the provider selected by a
   await f.accounting.project(f.handle)
   assert.equal(f.emitted[0]?.provider, undefined)
   assert.equal(f.emitted[0]?.model, 'main-model')
+})
+
+void test('a truncated display model never replaces the actual accounting identity', () => {
+  const f = fixture([])
+  const base = turn(0, true, 'truncated-label'.repeat(40).slice(0, 512))
+  const trace = { ...base, requestSummary: { ...base.requestSummary!, modelTruncated: true } }
+  f.accounting.record(trace)
+  assert.equal(f.emitted[0]?.model, 'main-model')
+  assert.equal(f.emitted[0]?.provider, 'main-provider')
 })

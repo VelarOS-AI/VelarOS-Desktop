@@ -1,7 +1,8 @@
 import type { ActRequestSummary } from '@velaros-ai/velaros/contracts'
-import { isBoolean, isNull, isNumber, isPlainObject, isString } from '@velaros-ai/velaros/core'
+import { isBoolean, isNumber, isPlainObject, isString } from '@velaros-ai/velaros/core'
+import { ModelRequestAuditLimits } from '@velaros-ai/velaros/model/contracts'
 
-/** Desktop 调试面的封存请求信封；数据解释由 Platform 持有。 */
+/** Desktop 调试面的有界请求元数据信封；数据解释由 Platform 持有。 */
 export const ConversationRequestNotice = 'conversation-request'
 export const ConversationRequestCacheEntries = 24
 export interface ConversationRequestProjection {
@@ -11,12 +12,13 @@ export interface ConversationRequestProjection {
   summary: ActRequestSummary
 }
 
-/** 校验当前有界封存请求；直播与磁盘恢复遵守同一份合同。 */
+/** 校验当前请求元数据；直播与磁盘恢复共用合同，不接收正文或旧摘要字段。 */
 export function isConversationRequestProjection(
   value: unknown
 ): value is ConversationRequestProjection {
   if (
     !isPlainObject(value) ||
+    Object.keys(value).some((key) => !['id', 'turn', 'repair', 'summary'].includes(key)) ||
     !isString(value.id) ||
     !value.id.startsWith('conversation:request:') ||
     !isNumber(value.turn) ||
@@ -28,27 +30,38 @@ export function isConversationRequestProjection(
     !isPlainObject(value.summary)
   )
     return false
-  const summary = value.summary
+  const {
+    model,
+    modelTruncated,
+    fingerprint,
+    inputTokens,
+    precision,
+    basis,
+    basisTruncated,
+    outputTokens,
+    messageCount,
+    toolCount,
+    ...unknown
+  } = value.summary
   return (
-    isString(summary.model) &&
-    isString(summary.fingerprint) &&
-    (isNull(summary.inputTokens) ||
-      (isNumber(summary.inputTokens) &&
-        Number.isSafeInteger(summary.inputTokens) &&
-        summary.inputTokens >= 0)) &&
-    (isNull(summary.precision) ||
-      summary.precision === 'exact' ||
-      summary.precision === 'estimate') &&
-    (isNull(summary.basis) || isString(summary.basis)) &&
-    isNumber(summary.outputTokens) &&
-    Number.isSafeInteger(summary.outputTokens) &&
-    summary.outputTokens >= 0 &&
-    isString(summary.system) &&
-    summary.system.length <= 8000 &&
-    isString(summary.messages) &&
-    summary.messages.length <= 24000 &&
-    isBoolean(summary.systemTruncated) &&
-    isBoolean(summary.messagesTruncated) &&
-    isBoolean(summary.mediaOmitted)
+    Object.keys(unknown).length === 0 &&
+    isString(model) &&
+    model.length <= ModelRequestAuditLimits.modelChars &&
+    isBoolean(modelTruncated) &&
+    isString(fingerprint) &&
+    /^[0-9a-f]{16}$/u.test(fingerprint) &&
+    isNonnegativeInteger(inputTokens) &&
+    (precision === 'exact' || precision === 'estimate') &&
+    isString(basis) &&
+    basis.length <= ModelRequestAuditLimits.basisChars &&
+    isBoolean(basisTruncated) &&
+    isNonnegativeInteger(outputTokens) &&
+    outputTokens > 0 &&
+    isNonnegativeInteger(messageCount) &&
+    isNonnegativeInteger(toolCount)
   )
+}
+
+function isNonnegativeInteger(value: unknown): value is number {
+  return isNumber(value) && Number.isSafeInteger(value) && value >= 0
 }

@@ -65,8 +65,7 @@ export class ConversationAnalytics {
     if (isFiniteNumber(trace.timing.firstTextMs) && this.once(`first:${trace.turnId}`))
       this.measure('model.firstText.ms', trace.timing.firstTextMs)
     for (const execution of trace.executions) {
-      if (this.once(`execute:${execution.executionId}`))
-        this.count(execution.language === 'shell' ? 'script.shell' : 'script.node')
+      if (this.once(`execute:${execution.executionId}`)) this.count('script.node')
       this.executions.set(execution.executionId, {
         status: execution.status,
         durationMs: execution.durationMs,

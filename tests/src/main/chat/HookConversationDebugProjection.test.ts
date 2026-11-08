@@ -7,13 +7,24 @@ import {
   projectHookPlatformDebug,
 } from '../../../../src/main/domain/rules/InspectionProjections'
 
-function request(index: number, messages = 'sealed provider request') {
+function request(index: number, basis = 'admission estimate') {
   return {
     requestSnapshot: {
       id: `conversation:request:run:${index}`,
       turn: index + 1,
       repair: 0,
-      summary: { model: 'fixture', fingerprint: 'original-fingerprint', messages },
+      summary: {
+        model: 'fixture',
+        modelTruncated: false,
+        fingerprint: '0123456789abcdef',
+        inputTokens: 100,
+        precision: 'exact',
+        basis,
+        basisTruncated: false,
+        outputTokens: 10,
+        messageCount: 2,
+        toolCount: 1,
+      },
     },
   }
 }
@@ -78,14 +89,15 @@ void test('request selection keeps recent identities and clamps invalid or overs
   assert.deepEqual(result.requests, [request(28).requestSnapshot, request(29).requestSnapshot])
 })
 
-void test('compact output truncates presentation text while full keeps the saved summary', () => {
-  const messages = 'x'.repeat(24000)
-  const session = ChatHookSessionRecordSchema.parse({ turnContexts: [request(0, messages)] })
+void test('compact and full output preserve the same bounded request metadata without rewriting it', () => {
+  const basis = 'x'.repeat(512)
+  const session = ChatHookSessionRecordSchema.parse({ turnContexts: [request(0, basis)] })
   const compact = projectHookPlatformDebug(session, { full: false })!
   assert.ok(JSON.stringify(compact.requests).length < 3000)
-  assert.ok(JSON.stringify(compact.requests).includes('original-fingerprint'))
+  assert.ok(JSON.stringify(compact.requests).includes('0123456789abcdef'))
+  assert.deepEqual(compact.requests, [request(0, basis).requestSnapshot])
   assert.deepEqual(projectHookPlatformDebug(session, { full: true })?.requests, [
-    request(0, messages).requestSnapshot,
+    request(0, basis).requestSnapshot,
   ])
 })
 
@@ -95,6 +107,12 @@ void test('history without Platform evidence remains available to the span reade
       null,
       { requestSnapshot: { id: 'other:1', summary: {} } },
       { requestSnapshot: { id: 'conversation:request:1', summary: null } },
+      {
+        requestSnapshot: {
+          ...request(0).requestSnapshot,
+          summary: { ...request(0).requestSnapshot.summary, messages: 'old request body' },
+        },
+      },
     ],
     messages: [null, { id: 'engine:1', blocks: [] }],
   })

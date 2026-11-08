@@ -10,7 +10,6 @@ export type CounterName =
   | 'agent.retries'
   | 'agent.subagents'
   | 'script.node'
-  | 'script.shell'
   | 'script.observe'
   | 'script.succeeded'
   | 'script.failed'

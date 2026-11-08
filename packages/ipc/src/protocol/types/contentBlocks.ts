@@ -39,7 +39,6 @@ const ContentBlockValidators: Readonly<Record<string, BlockValidator>> = {
     isBoolean(value.sourceTruncated) &&
     (isNull(value.error) || isString(value.error)) &&
     (isNull(value.durationMs) || isNonnegativeNumber(value.durationMs)) &&
-    (isUndefined(value.language) || oneOf(value.language, ['node', 'shell'])) &&
     optionalFields(value, ['processOutput', 'blobName'], isString) &&
     optionalFields(value, ['processOutputTruncated'], isBoolean) &&
     optionalFields(value, ['startedAt'], isFiniteNumber) &&

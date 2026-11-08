@@ -160,7 +160,6 @@ function applyConversationScriptToSession(session: ChatSession, payload: unknown
     type: 'script-execution',
     id,
     kind: payload.kind,
-    language: payload.language,
     blobName: payload.blobName,
     startedAt: payload.startedAt,
     turnId,

@@ -690,14 +690,14 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
       timingContext: 'frame {time}',
       timingModel: 'model {time}',
       timingFirstText: 'first text {time}',
-      rawSystem: 'System instructions',
-      instructionSources: 'Instruction sources (request snapshot)',
+      requestMetadata: 'Request metadata',
+      requestMetadataHint:
+        'Model, request fingerprint and admission estimate are retained; request bodies are not archived again.',
+      instructionSources: 'Instruction sources referenced by the request',
       instructionSourcesMissing:
         'No complete source manifest is available for this request; current settings are not used to reconstruct history.',
-      rawMessages: 'Request messages',
       rawResponse: 'Raw model reply',
       rawDecision: 'Protocol decision',
-      mediaOmitted: 'Images and binary data are shown as placeholders.',
       response: {
         accepted: 'reply accepted',
         rejected: 'reply rejected',

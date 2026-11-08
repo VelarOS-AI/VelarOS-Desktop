@@ -2182,7 +2182,7 @@ test('trace failure does not append diagnostic prose or change success and resou
   )
 })
 
-test('sealed request is visible during model streaming and stays distinct across submissions', async (t) => {
+test('bounded request metadata is visible during model streaming and stays distinct across submissions', async (t) => {
   const f = await fixture(t, async function* (input, _signal, call) {
     await until(
       () => f.events.filter((event) => event.kind === 'conversation-request').length === call
@@ -2206,8 +2206,12 @@ test('sealed request is visible during model streaming and stays distinct across
   const requests = f.events.filter((event) => event.kind === 'conversation-request')
   assert.equal(requests.length, 2)
   assert.notEqual(requests[0].payload.id, requests[1].payload.id)
-  assert.match(requests[0].payload.summary.messages, /first request/)
-  assert.match(requests[1].payload.summary.messages, /second request/)
+  assert.notEqual(requests[0].payload.summary.fingerprint, requests[1].payload.summary.fingerprint)
+  for (const event of requests) {
+    assert(!Object.hasOwn(event.payload.summary, 'messages'))
+    assert(!Object.hasOwn(event.payload.summary, 'system'))
+    assert(JSON.stringify(event.payload.summary).length < 1800)
+  }
 })
 
 test(

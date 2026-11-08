@@ -19,21 +19,20 @@ const payload: ConversationRequestProjection = {
   repair: 0,
   summary: {
     model: 'model',
-    fingerprint: 'fp',
+    modelTruncated: false,
+    fingerprint: '0123456789abcdef',
     inputTokens: 1000,
     precision: 'estimate',
     basis: 'test',
+    basisTruncated: false,
     outputTokens: 4096,
-    system: 'system',
-    messages: '[{"role":"user","content":"input"}]',
-    systemTruncated: false,
-    messagesTruncated: true,
-    mediaOmitted: true,
+    messageCount: 3,
+    toolCount: 1,
   },
 }
 const apply = (session: ReturnType<typeof createSession>, input: unknown = payload) =>
   applyNoticeToSession(session, { type: 'notice', kind: ConversationRequestNotice, payload: input })
-void test('sealed requests are idempotent and separate repairs and later runs with the same turn number', () => {
+void test('request metadata is idempotent and separates repairs and later runs with the same turn number', () => {
   const first = apply(createSession())
   assert.equal(apply(first), first)
   const second = apply(first, { ...payload, id: 'conversation:request:s:repair', repair: 1 })
@@ -41,7 +40,7 @@ void test('sealed requests are idempotent and separate repairs and later runs wi
   assert.equal(third.turnContexts.length, 3)
   assert.equal(third.messages.length, 0, 'debug evidence does not become conversation content')
 })
-void test('sealed context snapshots retain flags and identity through disk serialization', () => {
+void test('bounded request metadata retains flags and identity through disk serialization', () => {
   const session = apply(createSession())
   const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
   assert.deepEqual(restored.turnContexts[0]?.requestSnapshot, payload)
@@ -74,11 +73,18 @@ void test('disk request snapshots use the live field and cache limits without re
   for (const entry of [
     {
       ...context,
-      requestSnapshot: { ...payload, summary: { ...payload.summary, system: 'x'.repeat(8001) } },
+      requestSnapshot: { ...payload, summary: { ...payload.summary, basis: 'x'.repeat(513) } },
     },
     {
       ...context,
       requestSnapshot: { ...payload, summary: { ...payload.summary, inputTokens: '1000' } },
+    },
+    {
+      ...context,
+      requestSnapshot: {
+        ...payload,
+        summary: { ...payload.summary, messages: 'retired request body' },
+      },
     },
     { ...context, id: 'different-request' },
     { ...context, turn: 2 },
@@ -128,7 +134,15 @@ void test('request cache remains bounded and malformed notices are ignored', () 
     {},
     { ...payload, turn: 0 },
     { ...payload, repair: -1 },
-    { ...payload, summary: { ...payload.summary, system: 'x'.repeat(8001) } },
+    { ...payload, summary: { ...payload.summary, basis: 'x'.repeat(513) } },
+    { ...payload, summary: { ...payload.summary, model: 'x'.repeat(513) } },
+    { ...payload, summary: { ...payload.summary, fingerprint: 'invalid' } },
+    { ...payload, summary: { ...payload.summary, inputTokens: null } },
+    { ...payload, summary: { ...payload.summary, messageCount: -1 } },
+    { ...payload, summary: { ...payload.summary, toolCount: 1.5 } },
+    { ...payload, summary: { ...payload.summary, outputTokens: 0 } },
+    { ...payload, summary: { ...payload.summary, messages: 'old full request' } },
+    { ...payload, request: 'unexpected complete request' },
     { ...payload, summary: { ...payload.summary, inputTokens: '1000' } },
   ])
     assert.equal(apply(session, value), session)

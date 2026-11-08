@@ -14,6 +14,7 @@ import {
   toOptional,
 } from '@velaros-ai/velaros/core'
 
+import { isConversationRequestProjection } from '../../../shared/conversation/ConversationRequest'
 import type {
   ChatHookWaitSettleReason,
   HookPendingConfirmationProjection,
@@ -125,11 +126,7 @@ function projectHookPlatformDebug(
   const requests = session.turnContexts.flatMap((turn) => {
     if (!isPlainObject(turn) || !isPlainObject(turn.requestSnapshot)) return []
     const request = turn.requestSnapshot
-    return isString(request.id) &&
-      request.id.startsWith('conversation:request:') &&
-      isPlainObject(request.summary)
-      ? [request]
-      : []
+    return isConversationRequestProjection(request) ? [request] : []
   })
   const executions = session.messages.flatMap<Record<string, unknown> & { id: string }>(
     (message) => {
@@ -154,11 +151,7 @@ function projectHookPlatformDebug(
   return {
     source: 'saved-session' as const,
     requestCount: requests.length,
-    requests: requests
-      .slice(-limit)
-      .map((value) =>
-        options.full ? deepTruncateHookValue(value, 32000) : deepTruncateHookValue(value, 2000)
-      ),
+    requests: requests.slice(-limit),
     executionCount: executions.length,
     executions: executions.slice(-200),
     workerThreadCount: workerThreads.length,

@@ -121,7 +121,6 @@ function executionsOf(trace: ActTurnTrace): ChatDebugExecution[] {
       durationMs: execution.durationMs,
       source: execution.source,
       sourceTruncated: execution.sourceTruncated,
-      language: execution.language,
       calls: callsOf(trace, execution.executionId),
     })
   }
@@ -219,12 +218,8 @@ function debugTurn(trace: ActTurnTrace, fullContent: boolean): ChatDebugTurn {
     detail: fullContent
       ? debugTurnDetail(trace)
       : {
-          fingerprint: toNullable(summary?.fingerprint),
-          system: '',
-          systemTruncated: true,
-          messages: '',
-          messagesTruncated: true,
-          mediaOmitted: Boolean(summary?.mediaOmitted),
+          request: summary,
+          instructionManifest: '',
           response: '',
           responseTruncated: true,
           decision: '',
@@ -270,7 +265,7 @@ export async function readDebugTrace(
   }
 }
 
-/** 只接受本次封存请求直接引用的清单；不按时间猜测最近一份。 */
+/** 只接受本次请求直接引用的清单；不按时间猜测最近一份。 */
 function instructionManifestOf(trace: ActTurnTrace): string {
   const linked = trace.records.filter(
     (record) =>
@@ -285,17 +280,11 @@ function instructionManifestOf(trace: ActTurnTrace): string {
   return value ? stringifyPretty(value) : ''
 }
 
-/** 一个回合的完整原文：封存请求、模型回复与协议判定。 */
+/** 请求只交付现役元数据；回复、指令来源与协议判定保留真实原文。 */
 function debugTurnDetail(trace: ActTurnTrace): ChatDebugTurnDetail {
-  const summary = trace.requestSummary
   return {
-    fingerprint: toNullable(summary?.fingerprint),
+    request: trace.requestSummary,
     instructionManifest: instructionManifestOf(trace),
-    system: summary?.system ?? '',
-    systemTruncated: Boolean(summary?.systemTruncated),
-    messages: summary?.messages ?? '',
-    messagesTruncated: Boolean(summary?.messagesTruncated),
-    mediaOmitted: Boolean(summary?.mediaOmitted),
     response: trace.response?.body ?? '',
     responseTruncated: Boolean(trace.response?.truncated),
     decision: readableJson(trace.decision?.body ?? '', Boolean(trace.decision?.truncated)),

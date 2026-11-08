@@ -80,16 +80,18 @@ function ExecutionCard({ execution }: { execution: ChatDebugExecution }): ReactE
   )
 }
 
-/** 完整原文随回合数据一起读取。 */
+/** 请求展示有界元数据，其余正文按实际来源读取。 */
 function TurnRaw({ detail }: { detail: ChatDebugTurnDetail }): ReactElement {
   const { t } = useI18n()
   return (
     <>
-      {!!detail.fingerprint && <pre className={styles.code}>{detail.fingerprint}</pre>}
       <Paragraph spacing="none" className={styles.blockTitle}>
-        {t('debug.turns.rawSystem')}
+        {t('debug.turns.requestMetadata')}
       </Paragraph>
-      <DebugJsonBlock value={detail.system} />
+      <Paragraph spacing="none" className={styles.empty}>
+        {t('debug.turns.requestMetadataHint')}
+      </Paragraph>
+      <DebugJsonBlock value={detail.request} />
       <Paragraph spacing="none" className={styles.blockTitle}>
         {t('debug.turns.instructionSources')}
       </Paragraph>
@@ -100,15 +102,6 @@ function TurnRaw({ detail }: { detail: ChatDebugTurnDetail }): ReactElement {
           {t('debug.turns.instructionSourcesMissing')}
         </Paragraph>
       )}
-      <Paragraph spacing="none" className={styles.blockTitle}>
-        {t('debug.turns.rawMessages')}
-      </Paragraph>
-      {detail.mediaOmitted && (
-        <Paragraph spacing="none" className={styles.empty}>
-          {t('debug.turns.mediaOmitted')}
-        </Paragraph>
-      )}
-      <DebugJsonBlock value={detail.messages} />
       <Paragraph spacing="none" className={styles.blockTitle}>
         {t('debug.turns.rawResponse')}
       </Paragraph>

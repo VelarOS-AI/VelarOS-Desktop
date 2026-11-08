@@ -1,4 +1,5 @@
 import type {
+  ActRequestSummary,
   RuntimeNoteContent,
   RuntimeNoteRead,
   WorkspaceEntry,
@@ -149,7 +150,6 @@ interface ChatDebugCall {
 export interface ChatDebugExecution {
   executionId: string
   kind: 'execute' | 'observe'
-  language?: 'node' | 'shell'
   status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'
   failure: Nullable<{ code: string; message: string; line: Nullable<number> }>
   durationMs: Nullable<number>
@@ -178,7 +178,7 @@ export interface ChatDebugAgent {
   durationMs: Nullable<number>
 }
 
-/** 一次模型请求和它引出的执行，包含完整请求与回复原文。 */
+/** 一次模型请求和它引出的执行，包含有界请求元数据与回复原文。 */
 export interface ChatDebugTurn {
   turnId: string
   runId: string
@@ -244,17 +244,11 @@ export interface ChatDebugTracePage {
   omitted: number
 }
 
-/** 一个回合的原文：封存请求的系统指令与消息、模型回复原文与协议判定。 */
+/** 一个回合的请求元数据、指令来源、模型回复原文与协议判定。 */
 export interface ChatDebugTurnDetail {
-  /** 请求直接引用的来源清单；旧记录或缺失时为空，不用当前配置补造。 */
-  instructionManifest?: string
-
-  fingerprint: Nullable<string>
-  system: string
-  systemTruncated: boolean
-  messages: string
-  messagesTruncated: boolean
-  mediaOmitted: boolean
+  request: Nullable<ActRequestSummary>
+  /** 请求直接引用的来源清单；缺失时为空，不用当前配置补造。 */
+  instructionManifest: string
   response: string
   responseTruncated: boolean
   decision: string

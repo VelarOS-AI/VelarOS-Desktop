@@ -226,14 +226,15 @@ void test('rejected or interrupted blobs are not shown as successfully bound', (
   assert.deepEqual(target.pendingTurns(), [])
 })
 
-void test('Shell previews retain their language and source through execution trace updates', () => {
+void test('Node previews retain source and real process results through execution trace updates', () => {
   const { emitted, board: target } = board()
-  const source = "# 查看目录\nprintf '%s' '$literal'"
-  writeProgram(target, 0, source, 'shell')
-  assert.equal(emitted.at(-1)?.language, 'shell')
+  const source = "// 查看目录\nconsole.log('$literal')"
+  writeProgram(target, 0, source, 'execute')
   assert.equal(emitted.at(-1)?.source, source)
-  target.trace(trace([execution(ExecutionA, 0, { source, language: 'shell' })]))
-  assert.equal(emitted.at(-1)?.language, 'shell')
+  const processOutput = '{"exitCode":0,"stdout":"$literal","logPath":"/logs/actual.log"}'
+  target.trace(trace([execution(ExecutionA, 0, { source, processOutput })]))
+  assert.equal(emitted.at(-1)?.processOutput, processOutput)
+  assert(!Object.hasOwn(emitted.at(-1)!, 'language'))
   assert.equal(emitted.at(-1)?.status, 'succeeded')
   assert.equal(target.cardOf(ExecutionA), 'conversation:script:run-1:turn-1:0')
 })

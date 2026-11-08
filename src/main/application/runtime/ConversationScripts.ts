@@ -56,17 +56,11 @@ export class ConversationScriptBoard {
 
   /** start 建卡（编写中）；delta 只累积不发；end 转为待调度并带上完整源码。 */
   public program(turnId: string, event: ProgramEvent): void {
-    if (
-      event.kind !== 'execute' &&
-      event.kind !== 'observe' &&
-      event.kind !== 'shell' &&
-      event.kind !== 'blobs'
-    )
-      return
+    if (event.kind !== 'execute' && event.kind !== 'observe' && event.kind !== 'blobs') return
     const programId = `conversation:script:${event.runId}:${turnId}:${event.index}`
     let id = this.programCards.get(programId) ?? programId
     if (event.phase === 'start') {
-      if (event.kind === 'execute' || event.kind === 'shell') {
+      if (event.kind === 'execute') {
         const position = this.programPositions.get(turnId) ?? 0
         const executions = this.turns.get(turnId) ?? []
         id = executions[position] ?? programId
@@ -77,14 +71,7 @@ export class ConversationScriptBoard {
       }
       if (event.kind === 'observe') this.observations.set(turnId, id)
       if (!this.cards.has(id) || this.cards.get(id)!.projection.status === 'discarded')
-        this.open(
-          id,
-          event.kind === 'shell' ? 'execute' : event.kind,
-          event.runId,
-          turnId,
-          'writing'
-        )
-      if (event.kind === 'shell') this.cards.get(id)!.projection.language = 'shell'
+        this.open(id, event.kind, event.runId, turnId, 'writing')
       if (event.kind === 'blobs' && 'blobName' in event && isString(event.blobName))
         this.cards.get(id)!.projection.blobName = event.blobName
       this.publish(id)
@@ -139,7 +126,6 @@ export class ConversationScriptBoard {
         .map((invocation) => invocation.summary)
       this.update(id, {
         status: settledStatus(execution, calls),
-        language: execution.language ?? card.projection.language,
         calls,
         error: describeFailure(execution.failure),
         durationMs: toNullable(execution.durationMs),

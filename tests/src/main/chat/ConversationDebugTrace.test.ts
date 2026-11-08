@@ -41,16 +41,15 @@ function turn(index: number, overrides: Partial<ActTurnTrace> = {}): ActTurnTrac
     request: record(sequence, 'model-request', 'sealed'),
     requestSummary: {
       model: 'gpt-5.5',
-      fingerprint: `fp-${index}`,
+      modelTruncated: false,
+      fingerprint: index.toString(16).padStart(16, '0'),
       inputTokens: 14_000,
       precision: 'estimate',
       basis: 'estimate',
+      basisTruncated: false,
       outputTokens: 4_096,
-      system: 'SYSTEM PROMPT',
-      messages: '[{"role":"user"}]',
-      systemTruncated: false,
-      messagesTruncated: false,
-      mediaOmitted: false,
+      messageCount: 3,
+      toolCount: 0,
     },
     response: record(sequence + 2, 'assistant', 'raw reply'),
     decision: record(sequence + 3, 'model-response', {
@@ -261,27 +260,27 @@ void test('a branch is read with its own session id, and an incremental read sta
   assert.equal(queries[0]!.after, 20)
 })
 
-void test('summary excludes large bodies while a requested turn preserves complete raw content', async () => {
+void test('request metadata stays bounded while turn details preserve actual response and decision originals', async () => {
   const base = turn(1)
-  const system = `${'系统指令\n'.repeat(2000)}SYSTEM_END`
-  const messages = JSON.stringify([{ role: 'user', content: `${'x'.repeat(450_000)}MESSAGE_END` }])
   const response = `${'r'.repeat(450_000)}RESPONSE_END`
   const { read, queries } = pages([
     turn(1, {
-      requestSummary: { ...base.requestSummary!, system, messages },
+      requestSummary: base.requestSummary,
       response: record(12, 'assistant', response),
     }),
   ])
   const summary = await readDebugTrace(read, 'root')
   assert.equal(summary.fullContent, false)
-  assert.equal(summary.turns[0]!.detail.messages, '')
-  assert.equal(summary.turns[0]!.detail.messagesTruncated, true)
+  assert.deepEqual(summary.turns[0]!.detail.request, base.requestSummary)
+  assert.equal(summary.turns[0]!.detail.response, '')
+  assert.equal(summary.turns[0]!.detail.responseTruncated, true)
   assert(JSON.stringify(summary).length < 10_000)
   const full = await readDebugTrace(read, 'root', { detailSequence: 10 })
   assert.equal(full.fullContent, true)
   const detail = full.turns[0]!.detail
-  assert.equal(detail.system, system)
-  assert.equal(detail.messages, messages)
+  assert.deepEqual(detail.request, base.requestSummary)
+  assert(!Object.hasOwn(detail, 'system'))
+  assert(!Object.hasOwn(detail, 'messages'))
   assert.equal(detail.response, response)
   assert.equal(detail.responseTruncated, false)
   assert.match(detail.decision, /\n {2}"status": "accepted",\n/)

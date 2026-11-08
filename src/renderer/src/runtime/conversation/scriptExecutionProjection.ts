@@ -25,7 +25,7 @@ export function projectScriptExecutionBlockForUi(
     calls: block.processOutput
       ? [
           {
-            module: block.language === 'shell' ? 'shell' : 'node',
+            module: 'node',
             operation: 'execute',
             status:
               block.status === 'writing' || block.status === 'queued' || block.status === 'running'
@@ -47,6 +47,6 @@ export function projectScriptExecutionBlockForUi(
 
 function readLeadingComment(source: string): Nullable<string> {
   const first = source.split('\n').find((line) => !isBlank(line))
-  const comment = first ? /^\s*(?:\/\/|#)\s*(.+)$/u.exec(first)?.[1]?.trim() : undefined
+  const comment = first ? /^\s*\/\/\s*(.+)$/u.exec(first)?.[1]?.trim() : undefined
   return isNonBlankString(comment) ? comment : null
 }

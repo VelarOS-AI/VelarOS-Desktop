@@ -28,7 +28,8 @@ export class ConversationUsageAccounting {
 
   public record(trace: ActTurnTrace, currentRequest = true): void {
     const context = this.context()
-    const model = trace.requestSummary?.model || context.model
+    const summary = trace.requestSummary
+    const model = summary && !summary.modelTruncated ? summary.model : context.model
     // 独立配置的辅助模型不能被主模型的供应商价格冒名计价。
     const archivedAt = trace.request?.createdAt ? Date.parse(trace.request.createdAt) : Number.NaN
     const provider =
