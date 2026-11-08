@@ -12,7 +12,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import { createKeyedSerialQueue } from '@velaros-ai/velaros/core/utils/KeyedSerialQueue'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 import type { FeatureHost } from '@velaros-ai/velaros/features'
-import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
+import { createMarkItDownLocator } from '@velaros-ai/velaros/office/locator'
 import type {
   SkillEnvironmentLease,
   SkillRegistryApi,

@@ -8,7 +8,7 @@ import { Log, toNullable } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { type ModelRuntimeCompositionApi } from '@velaros-ai/velaros/model'
-import { createMarkItDownLocator } from '@velaros-ai/velaros/office'
+import { createMarkItDownLocator } from '@velaros-ai/velaros/office/locator'
 import { createLocalFileSearch } from '@velaros-ai/velaros/project'
 
 import { createPeerTaskDelivery } from '../../adapters/hooks/PeerTaskDelivery'

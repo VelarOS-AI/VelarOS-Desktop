@@ -234,7 +234,6 @@ export class MemoryCaptureService {
           return result
         }),
       remove: (input, signal) => this.remove(name, input, signal),
-      renderIndex: () => raw.renderIndex(),
     }
   }
 
