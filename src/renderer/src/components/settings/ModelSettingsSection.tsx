@@ -5,6 +5,7 @@ import { SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import { AuxiliaryModelSettingsCard } from '@/components/business/model/AuxiliaryModelSettingsCard'
 import { ModelProviderConfigCard } from '@/components/business/model/ModelProviderConfigCard'
 import { ModelSettingsStatusBlock } from '@/components/business/model/ModelSettingsStatusBlock'
+import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { useModelSettings } from '@/hooks/settings/model/useModelSettings'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useI18n } from '@/i18n/core/I18nContext'
@@ -19,6 +20,7 @@ export function ModelSettingsSection({ providerCardRef }: ModelSettingsSectionPr
 
   return (
     <SettingsSection title={t('settings.tabModel')}>
+      <AppConfigStatus status={footer.configStatus} />
       <ModelProviderConfigCard
         cardRef={providerCardRef}
         control={providerCard.control}

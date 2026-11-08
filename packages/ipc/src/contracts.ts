@@ -320,7 +320,7 @@ export type IpcRequestContracts = {
   [IpcChannel.Config_Get]: IpcRequestContract<ConfigKeyValue, Result<AppConfigMap[ConfigKeyValue]>>
   [IpcChannel.Config_Set]: IpcRequestContract<
     [key: ConfigKeyValue, value: AppConfigMap[ConfigKeyValue]],
-    Result<void>
+    Result<AppConfigMap[ConfigKeyValue]>
   >
 
   [IpcChannel.Features_List]: IpcRequestContract<void, Result<readonly DesktopFeature[]>>

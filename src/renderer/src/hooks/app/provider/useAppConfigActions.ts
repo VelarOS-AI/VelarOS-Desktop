@@ -1,13 +1,7 @@
 import { useCallback } from 'react'
-import type {
-  AuxiliaryModelTaskId,
-  DesktopBrowserConfig,
-  SystemAdvancedRuntimeConfig,
-  SystemMemoryConfig,
-  SystemNotificationPermissionStatus,
-} from '@velaros/ipc'
+import type { AuxiliaryModelTaskId, DesktopBrowserConfig, SystemMemoryConfig } from '@velaros/ipc'
 
-import { isBoolean } from '@velaros-ai/velaros/core'
+import { isFunction } from '@velaros-ai/velaros/core'
 import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
@@ -19,7 +13,10 @@ import type {
   BrowserConfigUpdater,
   SystemConfigUpdater,
 } from '@/hooks/app/provider/appConfig.shared'
-import type { SystemMemoryConfigPatch } from '@/hooks/app/provider/appContext.shared'
+import type {
+  AdvancedRuntimeConfigPatch,
+  SystemMemoryConfigPatch,
+} from '@/hooks/app/provider/appContext.shared'
 
 interface UseAppConfigActionsOptions {
   persistConfig: (updater: SystemConfigUpdater) => Promise<Result<void>>
@@ -38,7 +35,7 @@ interface UseAppConfigActionsReturn {
   ) => Promise<Result<void>>
   setBrowserConfig: (patch: Partial<DesktopBrowserConfig>) => Promise<Result<void>>
   setMemoryConfig: (patch: SystemMemoryConfigPatch) => Promise<Result<void>>
-  setAdvancedRuntimeConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
+  setAdvancedRuntimeConfig: (patch: AdvancedRuntimeConfigPatch) => Promise<Result<void>>
 }
 
 export function useAppConfigActions({
@@ -103,10 +100,6 @@ export function useAppConfigActions({
       persistBrowserConfig((current) => ({
         ...current,
         ...patch,
-        searchEngine:
-          patch.searchEngine === 'google' || patch.searchEngine === 'bing'
-            ? patch.searchEngine
-            : current.searchEngine,
       })),
     [persistBrowserConfig]
   )
@@ -121,31 +114,14 @@ export function useAppConfigActions({
   )
 
   const setAdvancedRuntimeConfig = useCallback(
-    async (patch: Partial<SystemAdvancedRuntimeConfig>): Promise<Result<void>> =>
-      persistConfig((current) => {
-        const systemNotificationsPermissionStatus = normalizeSystemNotificationPermissionStatus(
-          patch.systemNotificationsPermissionStatus,
-          current.advancedRuntime.systemNotificationsPermissionStatus
-        )
-        const requestedSystemNotificationsEnabled = isBoolean(patch.systemNotificationsEnabled)
-          ? patch.systemNotificationsEnabled
-          : current.advancedRuntime.systemNotificationsEnabled
-
-        return {
-          ...current,
-          advancedRuntime: {
-            ...current.advancedRuntime,
-            ...patch,
-            systemNotificationsEnabled:
-              requestedSystemNotificationsEnabled &&
-              systemNotificationsPermissionStatus === 'granted',
-            systemNotificationsPermissionStatus,
-            permissionConfirmationMode:
-              patch.permissionConfirmationMode ??
-              current.advancedRuntime.permissionConfirmationMode,
-          },
-        }
-      }),
+    async (patch: AdvancedRuntimeConfigPatch): Promise<Result<void>> =>
+      persistConfig((current) => ({
+        ...current,
+        advancedRuntime: {
+          ...current.advancedRuntime,
+          ...(isFunction(patch) ? patch(current.advancedRuntime) : patch),
+        },
+      })),
     [persistConfig]
   )
 
@@ -156,19 +132,5 @@ export function useAppConfigActions({
     setBrowserConfig,
     setMemoryConfig,
     setAdvancedRuntimeConfig,
-  }
-}
-
-function normalizeSystemNotificationPermissionStatus(
-  value: unknown,
-  fallback: SystemNotificationPermissionStatus
-): SystemNotificationPermissionStatus {
-  switch (value) {
-    case 'granted':
-    case 'denied':
-    case 'unknown':
-      return value
-    default:
-      return fallback
   }
 }

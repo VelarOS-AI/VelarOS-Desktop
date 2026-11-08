@@ -17,8 +17,8 @@ void test('refresh waits for the system provider directory before reading or nor
   const load = t.mock.method(rendererIpc.settings, 'getChatConfig', async () =>
     Result.ok(DefaultChatConfig)
   )
-  const save = t.mock.method(rendererIpc.settings, 'setChatConfig', async () =>
-    Result.ok(undefined)
+  const save = t.mock.method(rendererIpc.settings, 'setChatConfig', async (config: ChatConfig) =>
+    Result.ok(config)
   )
   t.after(() => t.mock.restoreAll())
 
@@ -51,7 +51,7 @@ void test('chat selection persistence sends no service credentials and is unchan
   const writes: unknown[] = []
   t.mock.method(rendererIpc.settings, 'setChatConfig', async (config: ChatConfig) => {
     writes.push(config)
-    return Result.ok(undefined)
+    return Result.ok(config)
   })
   t.after(() => t.mock.restoreAll())
   const runtime = {

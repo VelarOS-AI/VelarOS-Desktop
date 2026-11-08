@@ -6,13 +6,15 @@ import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsRow, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import type { BrowserSearchEngineId } from '@velaros-ai/velaros/browser/contracts'
 
+import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 
 /** 浏览器设置。用内置还是外部浏览器不在这里选：浏览器工作区用内置的，别的工作区用外部的。 */
 export function BrowserPreferencesSettingsSection(): ReactElement {
   const { t } = useStableGlobalMessageTranslate()
-  const { config, setConfig } = useAppConfig().browser
+  const browser = useAppConfig().browser
+  const { config, setConfig } = browser
 
   const searchEngineOptions = useMemo<Array<SelectOption<BrowserSearchEngineId>>>(
     () => [
@@ -24,6 +26,7 @@ export function BrowserPreferencesSettingsSection(): ReactElement {
 
   return (
     <SettingsSection title={t('settings.browserPreferencesTitle')}>
+      <AppConfigStatus status={browser} />
       <SettingsCard>
         <SettingsRow
           title={t('settings.browserPreviewWindowLabel')}
@@ -31,7 +34,8 @@ export function BrowserPreferencesSettingsSection(): ReactElement {
         >
           <Switch
             aria-label={t('settings.browserPreviewWindowLabel')}
-            checked={config.previewWindowEnabled}
+            checked={config?.previewWindowEnabled ?? false}
+            disabled={!browser.isReady || browser.isSaving}
             onCheckedChange={(enabled) => {
               void setConfig({ previewWindowEnabled: enabled })
             }}
@@ -43,7 +47,8 @@ export function BrowserPreferencesSettingsSection(): ReactElement {
         >
           <Select
             size="sm"
-            value={config.searchEngine}
+            value={config?.searchEngine ?? null}
+            disabled={!browser.isReady || browser.isSaving}
             options={searchEngineOptions}
             onChange={(value) => {
               void setConfig({ searchEngine: value })

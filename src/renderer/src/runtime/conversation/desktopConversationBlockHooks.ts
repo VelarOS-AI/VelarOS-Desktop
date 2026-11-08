@@ -7,7 +7,7 @@ import { useScriptLiveOutput } from './scriptLiveOutput'
 
 /** 思考翻译随设置开关响应，模型缺省跟随当前聊天。 */
 export function useThinkingTranslationAvailable(): boolean {
-  return useAppConfig().modelProvider.auxiliaryModels.thinkingTranslation.enabled
+  return useAppConfig().modelProvider.auxiliaryModels?.thinkingTranslation.enabled ?? false
 }
 
 /**

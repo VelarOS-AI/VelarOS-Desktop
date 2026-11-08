@@ -18,8 +18,9 @@ import {
 
 function AppConfigProvider({ children }: { children: React.ReactNode }): React.ReactElement {
   const { rendererPreferences, updateRendererPreferences } = useRendererPreferencesState()
-  const { runtimeConfig, runtimeConfigReady, browserConfig, persistConfig, persistBrowserConfig } =
-    useAppConfigState()
+  const { system, browser } = useAppConfigState()
+  const { config: runtimeConfig, persist: persistConfig, ...systemStatus } = system
+  const { config: browserConfig, persist: persistBrowserConfig, ...browserStatus } = browser
   usePrimaryColorTheme(rendererPreferences.primaryColor)
 
   const setLocale = useCallback(
@@ -72,24 +73,27 @@ function AppConfigProvider({ children }: { children: React.ReactNode }): React.R
   }
   const appConfigValue: AppConfigContextValue = {
     modelProvider: {
-      isReady: runtimeConfigReady,
-      providerRuntimeConfigs: runtimeConfigReady ? runtimeConfig.providerRuntimeConfigs : [],
-      openRouter: runtimeConfig.openRouter,
-      auxiliaryModels: runtimeConfig.auxiliaryModels,
+      ...systemStatus,
+      providerRuntimeConfigs: runtimeConfig?.providerRuntimeConfigs ?? [],
+      openRouter: runtimeConfig?.openRouter ?? null,
+      auxiliaryModels: runtimeConfig?.auxiliaryModels ?? null,
       setAuxiliaryModelEnabled: appConfigActions.setAuxiliaryModelEnabled,
       setOpenRouterConfig: appConfigActions.setOpenRouterConfig,
       setProviderRuntimeConfig: appConfigActions.setProviderRuntimeConfig,
     },
     browser: {
+      ...browserStatus,
       config: browserConfig,
       setConfig: appConfigActions.setBrowserConfig,
     },
     memory: {
-      config: runtimeConfig.memory,
+      ...systemStatus,
+      config: runtimeConfig?.memory ?? null,
       setConfig: appConfigActions.setMemoryConfig,
     },
     advancedRuntime: {
-      config: runtimeConfig.advancedRuntime,
+      ...systemStatus,
+      config: runtimeConfig?.advancedRuntime ?? null,
       setConfig: appConfigActions.setAdvancedRuntimeConfig,
     },
   }

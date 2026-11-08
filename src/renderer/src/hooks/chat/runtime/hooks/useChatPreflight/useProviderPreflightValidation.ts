@@ -58,7 +58,9 @@ export function useProviderPreflightValidation(): {
           tone: 'error',
           title: t('chat.preflightProviderTitle'),
           description: !modelProvider.isReady
-            ? t('errors.config.loading')
+            ? modelProvider.issue
+              ? translateAppErrorMessage(locale, modelProvider.issue.error)
+              : t('errors.config.loading')
             : !effectiveProvider
               ? error
                 ? translateAppErrorMessage(locale, error)
@@ -172,6 +174,7 @@ export function useProviderPreflightValidation(): {
     currentSession.space,
     managedModels,
     modelProvider.isReady,
+    modelProvider.issue,
     locale,
     providerRuntimeConfigs,
     t,

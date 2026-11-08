@@ -51,6 +51,9 @@ void describe('browser link workspace routing', () => {
     await mock.module('../../../../../src/renderer/src/i18n/core/I18nContext', () => ({
       useI18n: () => ({ t: (key: string) => key }),
     }))
+    await mock.module('../../../../../src/renderer/src/contexts/GlobalMessageContext', () => ({
+      useGlobalMessage: () => ({ error: () => undefined }),
+    }))
     const { BrowserWorkspaceStage } =
       await import('../../../../../src/renderer/src/features/browser/workspace/BrowserWorkspaceStage')
     const warnings = spyOn(console, 'error').mockImplementation(() => {})

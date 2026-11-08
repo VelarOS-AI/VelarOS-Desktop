@@ -6,6 +6,7 @@ import { useMemoizedFn } from 'ahooks'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
+import type { AppConfigDomainStatus } from '@/hooks/app/provider/appContext.shared'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
 import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { rendererIpc } from '@/ipc'
@@ -31,6 +32,7 @@ interface UsePermissionSettingsReturn {
   title: string
   description: string
   items: SystemPermissionItem[]
+  configStatus: AppConfigDomainStatus
 }
 
 /**
@@ -41,9 +43,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
   const { t, locale, messageLatest } = useStableGlobalMessageTranslate()
   const [capabilities, setCapabilities] = useState<readonly PluginPermissionStatus[]>([])
   const [busy, setBusy] = useState<PluginPermissionId>()
-  const {
-    advancedRuntime: { setConfig: setAdvancedRuntimeConfig },
-  } = useAppConfig()
+  const advancedRuntime = useAppConfig().advancedRuntime
 
   const [notificationStatus, setNotificationStatus] = useState<SystemNotificationPermissionStatus>(
     readNotificationPermission
@@ -90,15 +90,17 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
   }, [refreshCapabilities])
 
   const handleRequestNotification = useMemoizedFn(async (): Promise<void> => {
+    if (!advancedRuntime.isReady) return
     const status = await requestSystemNotificationPermission()
     setNotificationStatus(status)
     // 回写配置：主进程按该状态门控是否真正发系统通知。
-    void setAdvancedRuntimeConfig({ systemNotificationsPermissionStatus: status })
+    await advancedRuntime.setConfig({ systemNotificationsPermissionStatus: status })
   })
 
   return {
     title: t('settings.permissionSystemGroupTitle'),
     description: t('settings.permissionSystemGroupDescription'),
+    configStatus: advancedRuntime,
     items: [
       ...capabilities.map((permission) => ({
         id: permission.id,
@@ -129,6 +131,7 @@ export function usePermissionSettings(): UsePermissionSettingsReturn {
       })),
       {
         id: 'notification',
+        busy: !advancedRuntime.isReady || advancedRuntime.isSaving,
         canRequest: true,
         title: t('settings.systemNotificationsPermissionLabel'),
         description: t('settings.systemNotificationsPermissionHint'),

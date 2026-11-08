@@ -36,7 +36,7 @@ export interface ConfigServiceApi {
   ): () => void
   refreshProviderScriptAvailability(): void
   getConfigByKeyPublic(key: string): AppConfigMap[ConfigKeyValue]
-  setConfigByKeyPublic(key: string, value: unknown): void
+  setConfigByKeyPublic(key: string, value: unknown): AppConfigMap[ConfigKeyValue]
 }
 
 class ConfigService implements ConfigServiceApi {
@@ -151,10 +151,12 @@ class ConfigService implements ConfigServiceApi {
     return this.getConfigBinding(key).get()
   }
 
-  public setConfigByKeyPublic(key: string, value: unknown): void {
-    this.getConfigBinding(key).set(value)
+  public setConfigByKeyPublic(key: string, value: unknown): AppConfigMap[ConfigKeyValue] {
+    const binding = this.getConfigBinding(key)
+    binding.set(value)
 
     this.log.info('config saved', { key })
+    return binding.get()
   }
 
   private getConfigBinding(key: string): ConfigBinding {

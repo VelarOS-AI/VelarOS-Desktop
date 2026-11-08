@@ -52,6 +52,7 @@ import { useLayout } from './hooks/app/navigation/useLayout'
 import { useSearchParamValues } from './hooks/app/navigation/useSearchParamValues'
 import { ChatProvider, useChatAppShell } from './hooks/chat/runtime/hooks/useChat'
 import { SessionInvalidationNotice } from './runtime/account/SessionInvalidationNotice'
+import { AppConfigErrorNotice } from './runtime/config/AppConfigErrorNotice'
 import { rendererIpc } from './ipc'
 
 import styles from '@/styles/App.module.css'
@@ -82,6 +83,7 @@ function App(): ReactElement {
   return (
     <GlobalMessageProvider semanticIconColors position="top-right">
       <SessionInvalidationNotice />
+      <AppConfigErrorNotice />
       <ChatProvider>
         <MainApp />
       </ChatProvider>

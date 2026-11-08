@@ -20,7 +20,6 @@ import {
   type ProviderValidationState,
   useProviderValidation,
 } from '@/hooks/settings/model/useProviderValidation'
-import { useStableGlobalMessageWithProvidedT } from '@/hooks/useStableMessaging'
 import { type MessageKey } from '@/i18n/messages/index'
 import { isManagedModelServiceAuthorized } from '@/runtime/account/cloudAccountModel'
 import { isProviderAvailableForModelSelection } from '@/utils/model/modelOptions.utils'
@@ -65,20 +64,6 @@ interface UseProviderModelSettingsReturn {
 }
 
 type ProviderInputDrafts = Partial<Record<ChatProviderId, string>>
-
-function releaseConfirmedProviderDrafts(
-  drafts: ProviderInputDrafts,
-  configs: AgentProviderRuntimeConfig[],
-  field: 'apiKey' | 'baseURL'
-): ProviderInputDrafts {
-  let next = drafts
-  for (const [provider, value] of Object.entries(drafts)) {
-    if (configs.find((config) => config.provider === provider)?.[field] !== value) continue
-    if (next === drafts) next = { ...drafts }
-    delete next[provider as ChatProviderId]
-  }
-  return next
-}
 
 function resolveProviderInputValue(
   provider: ChatProviderId,
@@ -191,7 +176,6 @@ export function useProviderModelSettings({
   managedModels = [],
   t,
 }: UseProviderModelSettingsOptions): UseProviderModelSettingsReturn {
-  const { messageLatest, tLatest } = useStableGlobalMessageWithProvidedT(t)
   const [selectedProvider, setSelectedProvider] = useState(initialProvider)
   const providerPreset = listDesktopModelProviderPresets(providerRuntimeConfigs).find(
     (preset) => preset.id === selectedProvider
@@ -207,14 +191,11 @@ export function useProviderModelSettings({
   const shouldUsePassiveProviderValidation = !providerPreset?.apiKeyOptional
   const [apiKeyDrafts, setApiKeyDrafts] = useState<ProviderInputDrafts>({})
   const [baseURLDrafts, setBaseURLDrafts] = useState<ProviderInputDrafts>({})
+  const draftWrites = useRef(new Map<string, object>())
   useEffect(() => {
-    setApiKeyDrafts((drafts) =>
-      releaseConfirmedProviderDrafts(drafts, providerRuntimeConfigs, 'apiKey')
-    )
-    setBaseURLDrafts((drafts) =>
-      releaseConfirmedProviderDrafts(drafts, providerRuntimeConfigs, 'baseURL')
-    )
-  }, [providerRuntimeConfigs])
+    const writes = draftWrites.current
+    return () => writes.clear()
+  }, [])
   const apiKeyValue =
     selectedProvider && runtimeConfig && providerPreset
       ? resolveProviderApiKeyInputValue(
@@ -321,41 +302,36 @@ export function useProviderModelSettings({
   const persistCurrentRuntimeConfig = useCallback(
     (patch: Partial<AgentProviderRuntimeConfig>): void => {
       if (!selectedProvider || !providerPreset) return
-      void setProviderRuntimeConfig(selectedProvider, {
-        enabled: true,
-        defaultModel,
-        baseURL: baseURLValue,
-        ...patch,
-      }).then((result) => {
-        if (result.ok) return
-        const releaseFailedDraft = (
+      const ticket = {}
+      const fields = ['apiKey', 'baseURL'] as const
+      for (const field of fields)
+        if (isPresent(patch[field])) draftWrites.current.set(`${selectedProvider}:${field}`, ticket)
+      // 只排入本次字段意图，URL、默认模型等由队首的已确认配置保留。
+      void setProviderRuntimeConfig(selectedProvider, patch).then(() => {
+        const releaseAcknowledgedDraft = (
           drafts: ProviderInputDrafts,
-          value: string
+          field: 'apiKey' | 'baseURL'
         ): ProviderInputDrafts => {
+          const value = patch[field]
+          if (draftWrites.current.get(`${selectedProvider}:${field}`) !== ticket) return drafts
           if (drafts[selectedProvider] !== value) return drafts
           const next = { ...drafts }
           delete next[selectedProvider]
           return next
         }
-        if (isPresent(patch.apiKey))
-          setApiKeyDrafts((drafts) => releaseFailedDraft(drafts, patch.apiKey!))
-        if (isPresent(patch.baseURL))
-          setBaseURLDrafts((drafts) => releaseFailedDraft(drafts, patch.baseURL!))
-        messageLatest.current.error({
-          title: tLatest.current('settings.providerConfigSaveFailed'),
-          description: result.error.message,
-        })
+        if (
+          isPresent(patch.apiKey) &&
+          draftWrites.current.get(`${selectedProvider}:apiKey`) === ticket
+        )
+          setApiKeyDrafts((drafts) => releaseAcknowledgedDraft(drafts, 'apiKey'))
+        if (
+          isPresent(patch.baseURL) &&
+          draftWrites.current.get(`${selectedProvider}:baseURL`) === ticket
+        )
+          setBaseURLDrafts((drafts) => releaseAcknowledgedDraft(drafts, 'baseURL'))
       })
     },
-    [
-      baseURLValue,
-      defaultModel,
-      selectedProvider,
-      providerPreset,
-      setProviderRuntimeConfig,
-      messageLatest,
-      tLatest,
-    ]
+    [selectedProvider, providerPreset, setProviderRuntimeConfig]
   )
 
   const apiKeyHint = !providerPreset

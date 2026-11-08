@@ -7,6 +7,7 @@ import type {
 } from '@velaros/ipc'
 import type { AppLocale } from '@velaros/ipc/protocol'
 
+import type { AppError } from '@velaros-ai/velaros/core/error'
 import type { Result } from '@velaros-ai/velaros/core/result'
 import type {
   AgentProviderRuntimeConfig,
@@ -24,11 +25,23 @@ export interface RendererPreferencesContextValue {
   setPrimaryColor: (color: string) => Promise<void>
 }
 
-interface AppConfigModelProviderContextValue {
+export interface AppConfigIssue {
+  operation: 'load' | 'save'
+  error: AppError
+}
+
+export interface AppConfigDomainStatus {
   isReady: boolean
+  isLoading: boolean
+  isSaving: boolean
+  issue: Nullable<AppConfigIssue>
+  refresh: () => Promise<Result<void>>
+}
+
+interface AppConfigModelProviderContextValue extends AppConfigDomainStatus {
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-  openRouter: OpenRouterRoutingConfig
-  auxiliaryModels: AuxiliaryModelConfigs
+  openRouter: Nullable<OpenRouterRoutingConfig>
+  auxiliaryModels: Nullable<AuxiliaryModelConfigs>
   setAuxiliaryModelEnabled: (
     taskId: AuxiliaryModelTaskId,
     enabled: boolean
@@ -40,20 +53,24 @@ interface AppConfigModelProviderContextValue {
   ) => Promise<Result<void>>
 }
 
-interface AppConfigAdvancedRuntimeContextValue {
-  config: SystemAdvancedRuntimeConfig
-  setConfig: (patch: Partial<SystemAdvancedRuntimeConfig>) => Promise<Result<void>>
+interface AppConfigAdvancedRuntimeContextValue extends AppConfigDomainStatus {
+  config: Nullable<SystemAdvancedRuntimeConfig>
+  setConfig: (patch: AdvancedRuntimeConfigPatch) => Promise<Result<void>>
 }
+
+export type AdvancedRuntimeConfigPatch =
+  | Partial<SystemAdvancedRuntimeConfig>
+  | ((current: SystemAdvancedRuntimeConfig) => Partial<SystemAdvancedRuntimeConfig>)
 
 export type SystemMemoryConfigPatch = Partial<SystemMemoryConfig>
 
-interface AppConfigMemoryContextValue {
-  config: SystemMemoryConfig
+interface AppConfigMemoryContextValue extends AppConfigDomainStatus {
+  config: Nullable<SystemMemoryConfig>
   setConfig: (patch: SystemMemoryConfigPatch) => Promise<Result<void>>
 }
 
-interface AppConfigBrowserContextValue {
-  config: DesktopBrowserConfig
+interface AppConfigBrowserContextValue extends AppConfigDomainStatus {
+  config: Nullable<DesktopBrowserConfig>
   setConfig: (patch: Partial<DesktopBrowserConfig>) => Promise<Result<void>>
 }
 

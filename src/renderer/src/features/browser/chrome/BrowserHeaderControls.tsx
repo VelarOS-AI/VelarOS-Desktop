@@ -32,7 +32,8 @@ import type { BrowserPageNavigationAction } from '@velaros-ai/velaros/browser/co
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
-import { useI18n } from '@/i18n/core/I18nContext'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import {
   formatBrowserAddressLabel,
   getBrowserSiteKey,
@@ -76,10 +77,9 @@ function BrowserHeaderControlsInner({
   onOpenUserScriptsWindow,
   persistentAction,
 }: BrowserHeaderControlsProps): ReactElement {
-  const { t } = useI18n()
-  const {
-    browser: { config: browserConfig },
-  } = useAppConfig()
+  const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { browser } = useAppConfig()
+  const { config: browserConfig, issue: browserIssue } = browser
   const timers = useTimerScope('BrowserHeaderControls')
   const {
     browserContext,
@@ -166,9 +166,21 @@ function BrowserHeaderControlsInner({
         return
       }
 
-      const nextUrl = resolveBrowserSearchOrNavigationInput(addressDraft, {
-        searchEngine: browserConfig.searchEngine,
-      })
+      let nextUrl = resolveBrowserNavigationInput(addressDraft)
+      if (!nextUrl && addressDraft.trim()) {
+        if (!browserConfig) {
+          messageLatest.current.error({
+            title: tLatest.current('settings.configLoadFailed'),
+            description: browserIssue
+              ? translateAppErrorMessage(locale, browserIssue.error)
+              : tLatest.current('errors.config.notReady'),
+          })
+          return
+        }
+        nextUrl = resolveBrowserSearchOrNavigationInput(addressDraft, {
+          searchEngine: browserConfig.searchEngine,
+        })
+      }
       if (!nextUrl) {
         resetAddressDraft()
         return
@@ -192,7 +204,11 @@ function BrowserHeaderControlsInner({
       addressUrl,
       addressDisabled,
       browserContext,
-      browserConfig.searchEngine,
+      browserConfig,
+      browserIssue,
+      locale,
+      messageLatest,
+      tLatest,
       navigate,
       onNavigateAddress,
       resetAddressDraft,
@@ -317,7 +333,10 @@ function BrowserHeaderControlsInner({
               disabled={addressDisabled}
               spellCheck={false}
               onFocus={handleAddressFocus}
-              onChange={(event) => setAddressDraft(event.target.value)}
+              onChange={(event) => {
+                setIsAddressEditing(true)
+                setAddressDraft(event.target.value)
+              }}
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   resetAddressDraft()

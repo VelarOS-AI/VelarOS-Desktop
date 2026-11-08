@@ -11,7 +11,7 @@ export type Translate = (key: MessageKey, params?: Record<string, string | numbe
 export interface UseChatConfigStateOptions {
   providerRuntimeConfigsReady: boolean
   providerRuntimeConfigs: AgentProviderRuntimeConfig[]
-  openRouter: OpenRouterRoutingConfig
+  openRouter: Nullable<OpenRouterRoutingConfig>
   setOpenRouterConfig: (patch: Partial<OpenRouterRoutingConfig>) => Promise<Result<void>>
   t: Translate
 }

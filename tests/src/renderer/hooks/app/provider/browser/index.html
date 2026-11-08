@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Configuration ownership fixture</title>
+    <style>
+      body {
+        width: 900px;
+      }
+      output {
+        display: block;
+        overflow-wrap: anywhere;
+        max-height: 160px;
+        overflow: auto;
+      }
+      #browser-header {
+        width: 800px;
+      }
+      #browser-stage {
+        position: relative;
+        isolation: isolate;
+        width: 800px;
+        height: 420px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/tests/src/renderer/hooks/app/provider/browser/main.jsx"></script>
+  </body>
+</html>

@@ -293,11 +293,11 @@ interface RendererIpcMethodTable {
 
   // Config
   getChatConfig: () => Promise<Result<ChatConfig>>
-  setChatConfig: (config: ChatConfig) => Promise<Result<void>>
+  setChatConfig: (config: ChatConfig) => Promise<Result<ChatConfig>>
   getSystemConfig: () => Promise<Result<SystemConfig>>
-  setSystemConfig: (config: SystemConfig) => Promise<Result<void>>
+  setSystemConfig: (config: SystemConfig) => Promise<Result<SystemConfig>>
   getBrowserConfig: () => Promise<Result<DesktopBrowserConfig>>
-  setBrowserConfig: (config: DesktopBrowserConfig) => Promise<Result<void>>
+  setBrowserConfig: (config: DesktopBrowserConfig) => Promise<Result<DesktopBrowserConfig>>
 
   // 长期记忆：有记忆的作用域、作用域里的条目、删一条
   listFeatures: () => Promise<Result<readonly DesktopFeature[]>>

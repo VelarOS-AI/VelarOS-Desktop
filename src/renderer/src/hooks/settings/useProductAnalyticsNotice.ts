@@ -19,12 +19,13 @@ export function useProductAnalyticsNotice(): UseProductAnalyticsNoticeReturn {
   const { config, setConfig } = useAppConfig().advancedRuntime
   const [pending, setPending] = useState(false)
   const open =
+    !!config &&
     config.productAnalyticsEnabled &&
     config.productAnalyticsNoticeRequired &&
     !config.productAnalyticsNoticeResolved
 
   const resolve = useMemoizedFn(async (decision: ProductAnalyticsNoticeDecision): Promise<void> => {
-    if (pending) return
+    if (pending || !config) return
     setPending(true)
     const result = await setConfig({
       productAnalyticsEnabled: decision === 'allowed',

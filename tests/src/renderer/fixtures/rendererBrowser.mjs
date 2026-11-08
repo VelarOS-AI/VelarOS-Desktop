@@ -39,18 +39,27 @@ export async function withRendererBrowser({ fixturePath, boundaryModules = {} },
       server: { host: '127.0.0.1', port: 0, watch: null },
     })
     await server.listen()
-    // 先完成真实入口的转换与依赖预构建，不让冷启动占用页面导航的等待预算。
-    await server.transformIndexHtml(fixturePath, await readFile(resolve(root, fixturePath.slice(1)), 'utf8'))
-    const client = server.environments.client
-    await client.waitForRequestsIdle()
-    await client.depsOptimizer.scanProcessing
-    await Promise.all(client.depsOptimizer.metadata.depInfoList.map(dependency => dependency.processing))
     browser = await chromium.launch({ headless: true, timeout: 15000 })
     const page = await browser.newPage()
     page.setDefaultTimeout(15000)
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     const url = `http://127.0.0.1:${server.httpServer.address().port}${fixturePath}`
+    const html = await server.transformIndexHtml(fixturePath, await readFile(resolve(root, fixturePath.slice(1)), 'utf8'))
+    const sources = await page.evaluate(html => Array.from(
+      new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script[type="module"][src]'),
+      script => script.getAttribute('src'),
+    ), html)
+    const client = server.environments.client
+    // HTML 的预热调用不等待入口；先完成真实入口转换，idle 才能覆盖其全部静态导入图。
+    await Promise.all(sources.map(async source => {
+      const entry = new URL(source, url)
+      const path = entry.pathname + entry.search
+      if (!await client.transformRequest(path)) throw new Error(`Renderer fixture module was not transformed: ${path}`)
+    }))
+    await client.waitForRequestsIdle()
+    await client.depsOptimizer.scanProcessing
+    await Promise.all(client.depsOptimizer.metadata.depInfoList.map(dependency => dependency.processing))
     await verify({ page, url, errors })
   } finally {
     try { await browser?.close() }

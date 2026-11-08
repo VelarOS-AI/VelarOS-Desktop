@@ -17,6 +17,7 @@ import {
 import { isEmpty, isPresent } from '@velaros-ai/velaros/core'
 import type { MemoryEntry, MemoryType } from '@velaros-ai/velaros/memory/contracts'
 
+import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { useI18n } from '@/i18n/core/I18nContext'
 import { type MessageKey } from '@/i18n/messages/index'
 
@@ -99,11 +100,17 @@ export function MemorySettingsSection(): ReactElement {
       description={t('settings.memoryDescription')}
     >
       <SettingsCard data-tour-id="memory-settings-options">
+        <AppConfigStatus status={memory.configStatus} />
         <SettingsRow
           title={t('settings.memoryEnabledLabel')}
           description={t('settings.memoryEnabledHint')}
         >
-          <Switch size="sm" checked={memory.enabled} onCheckedChange={memory.setEnabled} />
+          <Switch
+            size="sm"
+            checked={memory.enabled}
+            disabled={!memory.configStatus.isReady || memory.configStatus.isSaving}
+            onCheckedChange={memory.setEnabled}
+          />
         </SettingsRow>
       </SettingsCard>
 

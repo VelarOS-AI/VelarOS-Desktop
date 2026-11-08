@@ -7,6 +7,7 @@ import { Switch } from '@velaros-ai/ui/primitives/forms/Switch'
 import { SettingsCard, SettingsSection } from '@velaros-ai/ui/product/layout/Settings'
 import { SettingsRow } from '@velaros-ai/ui/product/layout/Settings'
 
+import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { usePreferencesSettings } from '@/hooks/settings/usePreferencesSettings'
 
 import { PrimaryColorPicker } from './PrimaryColorPicker'
@@ -54,6 +55,7 @@ export function PreferencesSettingsSection(): ReactElement {
             </IconButton>
             <Switch
               checked={settings.productAnalytics.value}
+              disabled={settings.productAnalytics.disabled}
               onCheckedChange={settings.productAnalytics.onChange}
             />
           </div>
@@ -61,6 +63,7 @@ export function PreferencesSettingsSection(): ReactElement {
       </SettingsCard>
 
       <SettingsSection title={settings.advancedRuntime.title} data-settings-advanced-runtime>
+        <AppConfigStatus status={settings.configStatus} />
         <SettingsCard aria-label={settings.advancedRuntime.title}>
           <SettingsRow
             title={settings.advancedRuntime.permissionConfirmationMode.label}
@@ -69,6 +72,7 @@ export function PreferencesSettingsSection(): ReactElement {
             <Select
               size="sm"
               value={settings.advancedRuntime.permissionConfirmationMode.value}
+              disabled={settings.advancedRuntime.permissionConfirmationMode.disabled}
               options={settings.advancedRuntime.permissionConfirmationMode.options}
               onChange={settings.advancedRuntime.permissionConfirmationMode.onChange}
             />

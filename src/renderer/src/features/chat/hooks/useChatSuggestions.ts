@@ -49,19 +49,20 @@ export function useChatSuggestions({
   isStreaming,
 }: UseChatSuggestionsOptions): ChatSuggestionsState {
   const { modelProvider } = useAppConfig()
-  const chatSuggestionConfig = modelProvider.auxiliaryModels.chatSuggestions
+  const chatSuggestionConfig = modelProvider.auxiliaryModels?.chatSuggestions
   const diskSessionHydrated = useChatStore((state) => state.diskSessionHydrated)
   const { config: chatConfig } = useChatConfig()
-  const selection = isDesktopAuxiliaryModelConfigured(chatSuggestionConfig)
-    ? chatSuggestionConfig
-    : resolveEffectiveProviderModelSelection({
-        config: chatConfig,
-        providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
-        selectedProvider: currentSession.selectedProvider,
-        selectedModel: currentSession.selectedModel,
-      })
+  const selection =
+    chatSuggestionConfig && isDesktopAuxiliaryModelConfigured(chatSuggestionConfig)
+      ? chatSuggestionConfig
+      : resolveEffectiveProviderModelSelection({
+          config: chatConfig,
+          providerRuntimeConfigs: modelProvider.providerRuntimeConfigs,
+          selectedProvider: currentSession.selectedProvider,
+          selectedModel: currentSession.selectedModel,
+        })
   const enabled =
-    chatSuggestionConfig.enabled &&
+    !!chatSuggestionConfig?.enabled &&
     modelProvider.isReady &&
     !!selection &&
     listDesktopModelProviderPresets(modelProvider.providerRuntimeConfigs).some(
@@ -73,8 +74,8 @@ export function useChatSuggestions({
         )
     )
   const modelConfigKey = [
-    chatSuggestionConfig.provider,
-    chatSuggestionConfig.model,
+    chatSuggestionConfig?.provider,
+    chatSuggestionConfig?.model,
     selection?.provider,
     selection?.model,
   ].join(':')

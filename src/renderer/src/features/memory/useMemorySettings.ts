@@ -15,7 +15,8 @@ export interface MemoryScopeView extends MemoryScopeSummary {
 
 /** 长期记忆设置：总开关，和按作用域列出的已存记忆（看正文、删掉）。 */
 export function useMemorySettings() {
-  const { config, setConfig } = useAppConfig().memory
+  const memoryConfig = useAppConfig().memory
+  const { config, setConfig } = memoryConfig
   const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   const [scopes, setScopes] = useState<MemoryScopeView[]>([])
   const [loading, setLoading] = useState(true)
@@ -56,15 +57,9 @@ export function useMemorySettings() {
 
   const setEnabled = useCallback(
     (enabled: boolean): void => {
-      void setConfig({ enabled }).then((result) => {
-        if (result.ok) return
-        messageLatest.current.error({
-          title: tLatest.current('settings.memoryConfigSaveFailed'),
-          description: translateAppErrorMessage(locale, result.error),
-        })
-      })
+      void setConfig({ enabled })
     },
-    [locale, messageLatest, setConfig, tLatest]
+    [setConfig]
   )
 
   /** 删掉一条记忆；成功返回 true，界面据此关掉确认框。 */
@@ -85,5 +80,13 @@ export function useMemorySettings() {
     [messageLatest, refresh, showError, tLatest]
   )
 
-  return { enabled: config.enabled, setEnabled, scopes, loading, refresh, remove }
+  return {
+    enabled: config?.enabled ?? false,
+    configStatus: memoryConfig,
+    setEnabled,
+    scopes,
+    loading,
+    refresh,
+    remove,
+  }
 }

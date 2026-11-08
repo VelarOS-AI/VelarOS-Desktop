@@ -33,9 +33,11 @@ import type { TimerLease } from '@velaros-ai/velaros/core/utils/TimerScope'
 
 import { useAppConfig } from '@/hooks/app/provider/AppConfigProvider'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
-import { useI18n } from '@/i18n/core/I18nContext'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import {
   formatBrowserAddressLabel,
+  resolveBrowserNavigationInput,
   resolveBrowserSearchOrNavigationInput,
 } from '@/utils/workspace/browserAddress.utils'
 
@@ -120,10 +122,9 @@ export function BrowserWorkspaceStage({
   onCaptureFreezeShown,
   toolbarSlot,
 }: BrowserWorkspaceStageProps): ReactElement {
-  const { t } = useI18n()
-  const {
-    browser: { config: browserConfig },
-  } = useAppConfig()
+  const { t, locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
+  const { browser } = useAppConfig()
+  const { config: browserConfig, issue: browserIssue } = browser
   const timers = useTimerScope('BrowserWorkspaceStage')
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 })
   const [draftViewport, setDraftViewport] = useState<Nullable<BrowserViewportOptions>>(null)
@@ -295,9 +296,21 @@ export function BrowserWorkspaceStage({
     webviewRef.current = webview
   }
   const submitStartPage = (): void => {
-    const nextUrl = resolveBrowserSearchOrNavigationInput(startPageDraft, {
-      searchEngine: browserConfig.searchEngine,
-    })
+    let nextUrl = resolveBrowserNavigationInput(startPageDraft)
+    if (!nextUrl && startPageDraft.trim()) {
+      if (!browserConfig) {
+        messageLatest.current.error({
+          title: tLatest.current('settings.configLoadFailed'),
+          description: browserIssue
+            ? translateAppErrorMessage(locale, browserIssue.error)
+            : tLatest.current('errors.config.notReady'),
+        })
+        return
+      }
+      nextUrl = resolveBrowserSearchOrNavigationInput(startPageDraft, {
+        searchEngine: browserConfig.searchEngine,
+      })
+    }
     if (!nextUrl || !onNavigateAddress) return
 
     onNavigateAddress(nextUrl)

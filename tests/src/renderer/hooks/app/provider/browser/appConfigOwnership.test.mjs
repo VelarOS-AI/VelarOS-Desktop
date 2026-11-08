@@ -1,0 +1,633 @@
+// 用途：真实 React 下，配置只认 Main 回执，排队更新、草稿和失败恢复具有各自明确所有权。
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { withRendererBrowser } from '../../../../fixtures/rendererBrowser.mjs'
+
+const fixturePath = '/tests/src/renderer/hooks/app/provider/browser/index.html'
+const boundaryModules = {
+  '@/ipc': `
+    const ports = () => window.configProofPorts;
+    export const rendererIpcAvailable = !new URL(location.href).searchParams.has('unavailable');
+    export const rendererHostPlatform = 'linux';
+    export const resolveDroppedFilePath = () => '';
+    export const rendererIpc = { settings: {
+      getSystemConfig: () => ports().request('system', 'get'),
+      setSystemConfig: value => ports().request('system', 'set', value),
+      getBrowserConfig: () => ports().request('browser', 'get'),
+      setBrowserConfig: value => ports().request('browser', 'set', value),
+      getChatConfig: () => ports().request('chat', 'get'),
+      setChatConfig: value => ports().request('chat', 'set', value),
+      onConfigChangedExternally: listener => ports().subscribe(listener),
+      validateProviderRuntime: async () => ({ ok: true, data: { ok: true, message: null } }),
+      listCapabilityPermissions: async () => ({ ok: true, data: [] }),
+      onFeaturesChanged: () => () => {},
+      listMemoryScopes: async () => ports().memory.listScopes(),
+      listMemoryEntries: async () => ports().memory.listEntries(),
+      removeMemoryEntry: async () => ports().memory.remove(),
+    } };
+  `,
+  '@/contexts/GlobalMessageContext':
+    'export function useGlobalMessage() { return window.configProofPorts.message }',
+  '@/i18n/core/I18nContext': `import { useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'; export function useI18n() { const preferences = useRendererPreferences(); return { locale: preferences.locale, setLocale: preferences.setLocale, t: window.configProofPorts.translate } }`,
+  '@/runtime/account/CloudAccountContext':
+    'export function useCloudAccount() { return window.configProofPorts.account }; export function useCloudManagedModelConfigs() { return window.configProofPorts.managedModels }',
+  '@/hooks/chat/config/useChatConfig':
+    'export function useChatConfig() { return window.configProofPorts.chatConfig }',
+}
+
+async function open(page, url, options = {}) {
+  await page.goto(url)
+  await page.waitForFunction(() => !!window.configProof)
+  await page.evaluate((options) => window.configProof.mount(options), options)
+}
+async function snapshot(page) {
+  return page.evaluate(() => window.configProof.snapshot())
+}
+async function state(page) {
+  return page.evaluate(() => window.configProof.state())
+}
+async function call(page, domain, method, number = 0) {
+  await page.waitForFunction(
+    ({ domain, method, number }) =>
+      window.configProof.snapshot().calls.filter((c) => c.domain === domain && c.method === method)
+        .length > number,
+    { domain, method, number }
+  )
+  return page.evaluate(
+    ({ domain, method, number }) =>
+      window.configProof.snapshot().calls.filter((c) => c.domain === domain && c.method === method)[
+        number
+      ],
+    { domain, method, number }
+  )
+}
+async function respond(page, ipcCall, outcome = {}) {
+  await page.evaluate(({ id, outcome }) => window.configProof.respond(id, outcome), {
+    id: ipcCall.id,
+    outcome,
+  })
+}
+async function completed(page, label) {
+  await page.waitForFunction(
+    (label) => window.configProof.snapshot().operations[label]?.status === 'fulfilled',
+    label
+  )
+  return (await snapshot(page)).operations[label]
+}
+async function hydrate(page) {
+  await respond(page, await call(page, 'system', 'get'))
+  await respond(page, await call(page, 'browser', 'get'))
+  await page.waitForFunction(
+    () => window.configProof.state().system.ready && window.configProof.state().browser.ready
+  )
+}
+
+test(
+  'configuration updates serialize intentions and recover Main truth before the next write',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await open(page, url)
+      await page.evaluate(() => {
+        window.configProof.patch('early-system', 'memory', { enabled: false })
+        window.configProof.patch('early-browser', 'browser', { searchEngine: 'bing' })
+      })
+      assert.equal((await completed(page, 'early-system')).ok, false)
+      assert.equal((await completed(page, 'early-browser')).ok, false)
+      assert.equal(
+        (await snapshot(page)).calls.some((c) => c.method === 'set'),
+        false
+      )
+      assert.equal((await state(page)).system.memory, null)
+      await hydrate(page)
+
+      // 三种成功/失败组合都从最后确认值计算 B；没有未落盘的 A 可回滚到。
+      let writeNumber = 0
+      let getNumber = 1
+      for (const [aSucceeds, bSucceeds] of [
+        [false, false],
+        [true, false],
+        [false, true],
+      ]) {
+        const before = await state(page)
+        const aEnabled = !before.system.memory.enabled
+        await page.evaluate((enabled) => {
+          window.configProof.patch('a', 'memory', { enabled })
+          window.configProof.patch('b', 'advancedRuntime', { toolProtocol: 'text' })
+        }, aEnabled)
+        const a = await call(page, 'system', 'set', writeNumber++)
+        assert.equal(
+          (await snapshot(page)).calls.filter((c) => c.domain === 'system' && c.method === 'set')
+            .length,
+          writeNumber
+        )
+        assert.deepEqual((await state(page)).system.memory, before.system.memory)
+        await respond(page, a, aSucceeds ? {} : { failure: 'A failed' })
+        if (!aSucceeds) await respond(page, await call(page, 'system', 'get', getNumber++))
+        assert.equal((await completed(page, 'a')).ok, aSucceeds)
+        const b = await call(page, 'system', 'set', writeNumber++)
+        assert.equal(b.value.memory.enabled, aSucceeds ? aEnabled : before.system.memory.enabled)
+        await respond(page, b, bSucceeds ? {} : { failure: 'B failed' })
+        if (!bSucceeds) await respond(page, await call(page, 'system', 'get', getNumber++))
+        assert.equal((await completed(page, 'b')).ok, bSucceeds)
+        const after = await state(page)
+        assert.equal(
+          after.system.memory.enabled,
+          aSucceeds ? aEnabled : before.system.memory.enabled
+        )
+        assert.equal(
+          after.system.advanced.toolProtocol,
+          bSucceeds ? 'text' : before.system.advanced.toolProtocol
+        )
+      }
+
+      await page.evaluate(() => {
+        window.configProof.provider('normalized', { enabled: true })
+        window.configProof.patch('after-normalized', 'memory', { enabled: true })
+      })
+      const normalizedWrite = await call(page, 'system', 'set', writeNumber++)
+      const actual = structuredClone(normalizedWrite.value)
+      actual.providerRuntimeConfigs.find(
+        (runtime) => runtime.provider === 'openai-compatible-gateway'
+      ).enabled = false
+      await respond(page, normalizedWrite, { value: actual })
+      const next = await call(page, 'system', 'set', writeNumber++)
+      assert.equal(
+        next.value.providerRuntimeConfigs.find(
+          (runtime) => runtime.provider === 'openai-compatible-gateway'
+        ).enabled,
+        false
+      )
+      await respond(page, next)
+      await completed(page, 'after-normalized')
+
+      // 发布后返回失败也要重读；后继不能拿失败前快照覆盖已落盘的字段。
+      await page.evaluate(() => {
+        window.configProof.patch('committed-error', 'memory', { enabled: false })
+        window.configProof.patch('after-commit', 'advancedRuntime', { toolProtocol: 'tools' })
+      })
+      await respond(page, await call(page, 'system', 'set', writeNumber++), {
+        failure: 'post-commit failure',
+        commit: true,
+      })
+      await respond(page, await call(page, 'system', 'get', getNumber++))
+      const afterCommit = await call(page, 'system', 'set', writeNumber++)
+      assert.equal(afterCommit.value.memory.enabled, false)
+      await respond(page, afterCommit)
+      await completed(page, 'after-commit')
+
+      await page.evaluate(() => {
+        window.configProof.patch('unknown-write', 'memory', { enabled: true })
+        window.configProof.patch('blocked', 'advancedRuntime', { toolProtocol: 'auto' })
+      })
+      await respond(page, await call(page, 'system', 'set', writeNumber++), {
+        failure: 'write outcome unknown',
+      })
+      await respond(page, await call(page, 'system', 'get', getNumber++), {
+        reject: 'cannot reread Main',
+      })
+      assert.equal((await completed(page, 'blocked')).ok, false)
+      assert.equal((await state(page)).system.ready, false)
+      assert.equal(
+        (await snapshot(page)).calls.filter((c) => c.domain === 'system' && c.method === 'set')
+          .length,
+        writeNumber
+      )
+      await page.evaluate(() => window.configProof.refresh('retry'))
+      await respond(page, await call(page, 'system', 'get', getNumber++))
+      await completed(page, 'retry')
+      assert.equal((await state(page)).system.ready, true)
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
+  'external reads share the write queue while independent domains and ended scopes stay isolated',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await open(page, url, { strict: true })
+      await hydrate(page)
+      assert.equal((await snapshot(page)).listenerCount, 2)
+      const external = (await snapshot(page)).backend.system
+      external.advancedRuntime.toolProtocol = 'tools'
+      await page.evaluate((value) => {
+        window.configProof.external('chat', value)
+        window.configProof.patch('after-external', 'memory', { enabled: false })
+        window.configProof.patch('independent-browser', 'browser', { searchEngine: 'bing' })
+      }, external)
+      const refresh = await call(page, 'system', 'get', 1)
+      const browser = await call(page, 'browser', 'set')
+      assert.equal(
+        (await snapshot(page)).calls.filter((c) => c.domain === 'system' && c.method === 'set')
+          .length,
+        0
+      )
+      await respond(page, browser)
+      assert.equal((await completed(page, 'independent-browser')).ok, true)
+      await respond(page, refresh)
+      const afterExternal = await call(page, 'system', 'set')
+      assert.equal(afterExternal.value.advancedRuntime.toolProtocol, 'tools')
+      await respond(page, afterExternal)
+      await completed(page, 'after-external')
+
+      await page.evaluate(() => {
+        window.configProof.patch('issued', 'memory', { enabled: true })
+        window.configProof.patch('queued', 'advancedRuntime', { toolProtocol: 'auto' })
+      })
+      const issued = await call(page, 'system', 'set', 1)
+      await page.evaluate(() => window.configProof.unmount())
+      assert.equal((await snapshot(page)).listenerCount, 0)
+      await page.evaluate(() => window.configProof.mount())
+      const newRead = await call(page, 'system', 'get', 2)
+      const newBrowser = await call(page, 'browser', 'get', 1)
+      const newTruth = structuredClone((await snapshot(page)).backend.system)
+      newTruth.memory.enabled = false
+      await respond(page, newRead, { value: newTruth })
+      await respond(page, newBrowser)
+      await respond(page, issued)
+      assert.equal((await completed(page, 'issued')).ok, true)
+      assert.equal((await completed(page, 'queued')).ok, false)
+      assert.equal((await state(page)).system.memory.enabled, false)
+      assert.equal(
+        (await snapshot(page)).calls.filter((c) => c.domain === 'system' && c.method === 'set')
+          .length,
+        2
+      )
+
+      // 尚未完成的初次读取不能在另一个挂载作用域发布。
+      await page.evaluate(() => {
+        window.configProof.unmount()
+        window.configProof.mount()
+      })
+      const oldRead = await call(page, 'system', 'get', 3)
+      const oldBrowser = await call(page, 'browser', 'get', 2)
+      await page.evaluate(() => {
+        window.configProof.unmount()
+        window.configProof.mount()
+      })
+      const currentRead = await call(page, 'system', 'get', 4)
+      const currentBrowser = await call(page, 'browser', 'get', 3)
+      await respond(page, currentRead, { value: newTruth })
+      await respond(page, currentBrowser)
+      await respond(page, oldRead, { reject: 'old mount rejected' })
+      await respond(page, oldBrowser)
+      await page.waitForFunction(() => window.configProof.state().system.ready)
+      assert.equal((await state(page)).system.issue, null)
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
+  'missing IPC and failed hydration are visible, retryable and never expose writable defaults',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await open(page, `${url}?unavailable`)
+      await page.waitForFunction(() => !window.configProof.state().system.loading)
+      await page.evaluate(() => window.configProof.patch('absent', 'memory', { enabled: false }))
+      assert.equal((await completed(page, 'absent')).ok, false)
+      assert.equal((await state(page)).system.ready, false)
+      assert.equal((await snapshot(page)).calls.length, 0)
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.configProof)
+      await page.evaluate(() => window.configProof.mount({ showViews: true }))
+      await respond(page, await call(page, 'system', 'get'), {
+        failure: 'settings permission denied',
+      })
+      await respond(page, await call(page, 'browser', 'get'), {
+        reject: 'browser settings read rejected',
+      })
+      await page.waitForFunction(
+        () =>
+          !window.configProof.state().system.loading && !window.configProof.state().browser.loading
+      )
+      assert.equal((await state(page)).system.memory, null)
+      assert.match(await page.locator('#system-status').innerText(), /settings permission denied/u)
+      assert.match(
+        await page.locator('#browser-settings').innerText(),
+        /browser settings read rejected/u
+      )
+      assert.equal(await page.locator('#memory-toggle').isDisabled(), true)
+      assert.equal(await page.locator('#provider-inputs input[type=password]').isDisabled(), true)
+      assert.equal(await page.locator('#browser-settings button[role=switch]').isDisabled(), true)
+      await page.locator('#language').click()
+      await page.locator('#primary').click()
+      assert.equal((await state(page)).locale, 'en-US')
+      assert.equal((await state(page)).primaryColor, '#ff0000')
+      await page.waitForFunction(
+        () => JSON.parse(document.querySelector('#memory-state').textContent).count === 1
+      )
+      await page.locator('#remove-memory').click()
+      await page.waitForFunction(
+        () => JSON.parse(document.querySelector('#memory-state').textContent).count === 0
+      )
+
+      for (const selector of ['#browser-header input', '#browser-stage input']) {
+        const input = page.locator(selector).first()
+        await input.fill('https://example.com/path')
+        await input.press('Enter')
+        await input.fill('words needing a search engine')
+        await input.press('Enter')
+        assert.equal(await input.inputValue(), 'words needing a search engine')
+      }
+      assert.deepEqual(
+        (await snapshot(page)).navigations.map((navigation) => navigation.url),
+        ['https://example.com/path', 'https://example.com/path']
+      )
+      await page.locator('#system-status button').click()
+      await page
+        .locator('#browser-settings')
+        .getByRole('button', { name: 'common.refresh' })
+        .click()
+      await respond(page, await call(page, 'system', 'get', 1))
+      await respond(page, await call(page, 'browser', 'get', 1))
+      await page.waitForFunction(
+        () => window.configProof.state().system.ready && window.configProof.state().browser.ready
+      )
+      assert.equal((await state(page)).system.issue, null)
+      assert.equal((await state(page)).browser.issue, null)
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
+  'real field inputs preserve queued drafts, one save error notice and independent OS permission truth',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await open(page, url, { showViews: true })
+      await page.evaluate(() => {
+        window.configProof.configure({
+          productAnalyticsEnabled: true,
+          productAnalyticsNoticeRequired: true,
+          productAnalyticsNoticeResolved: false,
+        })
+        window.configProof.notifyPermission()
+      })
+      await hydrate(page)
+      const key = page.locator('#provider-inputs input[type=password]')
+      const baseURL = page.locator('#provider-inputs input').nth(1)
+      await key.fill('A')
+      const first = await call(page, 'system', 'set')
+      await baseURL.fill('https://new.example/v1')
+      await key.fill('B')
+      await key.fill('A')
+      const normalized = structuredClone(first.value)
+      normalized.providerRuntimeConfigs.find(
+        (runtime) => runtime.provider === 'openai-compatible-gateway'
+      ).apiKey = 'main-normalized-first'
+      await respond(page, first, { value: normalized })
+      const second = await call(page, 'system', 'set', 1)
+      assert.equal(await key.inputValue(), 'A')
+      assert.equal(await baseURL.inputValue(), 'https://new.example/v1')
+      const secondProvider = second.value.providerRuntimeConfigs.find(
+        (runtime) => runtime.provider === 'openai-compatible-gateway'
+      )
+      assert.equal(secondProvider.apiKey, 'main-normalized-first')
+      assert.equal(secondProvider.baseURL, 'https://new.example/v1')
+      await respond(page, second)
+      const third = await call(page, 'system', 'set', 2)
+      assert.equal(
+        third.value.providerRuntimeConfigs.find(
+          (runtime) => runtime.provider === 'openai-compatible-gateway'
+        ).baseURL,
+        'https://new.example/v1'
+      )
+      await respond(page, third)
+      const fourth = await call(page, 'system', 'set', 3)
+      const lastNormalized = structuredClone(fourth.value)
+      lastNormalized.providerRuntimeConfigs.find(
+        (runtime) => runtime.provider === 'openai-compatible-gateway'
+      ).apiKey = 'main-normalized-last'
+      await respond(page, fourth, { value: lastNormalized })
+      await page.waitForFunction(
+        () =>
+          document.querySelector('#provider-inputs input[type=password]').value ===
+          'main-normalized-last'
+      )
+
+      await baseURL.fill('https://rejected.example/v1')
+      await respond(page, await call(page, 'system', 'set', 4), { failure: 'field write failed' })
+      await respond(page, await call(page, 'system', 'get', 1))
+      await page.waitForFunction(
+        () => window.configProof.state().system.issue === 'field write failed'
+      )
+      await page.waitForFunction(
+        () =>
+          window.configProof
+            .snapshot()
+            .notices.filter((notice) => notice.title === 'settings.configSaveFailed').length === 1
+      )
+      assert.equal(
+        (await snapshot(page)).notices.filter(
+          (notice) => notice.title === 'settings.configSaveFailed'
+        ).length,
+        1
+      )
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll('#provider-inputs input')[1].value === 'https://new.example/v1'
+      )
+
+      await page.locator('#decline').click()
+      await respond(page, await call(page, 'system', 'set', 5), {
+        failure: 'analytics write failed',
+      })
+      await respond(page, await call(page, 'system', 'get', 2))
+      await page.waitForFunction(() => {
+        const state = JSON.parse(document.querySelector('#analytics-state').textContent)
+        return state.open && !state.pending
+      })
+      await page.locator('#decline').click()
+      await respond(page, await call(page, 'system', 'set', 6))
+      await page.waitForFunction(
+        () => !JSON.parse(document.querySelector('#analytics-state').textContent).open
+      )
+
+      await page.locator('#notification').click()
+      await respond(page, await call(page, 'system', 'set', 7), {
+        failure: 'notification persistence failed',
+      })
+      await respond(page, await call(page, 'system', 'get', 3))
+      await page.waitForFunction(
+        () => window.configProof.state().system.issue === 'notification persistence failed'
+      )
+      assert.equal(
+        JSON.parse(await page.locator('#notification-state').textContent()).granted,
+        true
+      )
+      assert.equal(
+        (await state(page)).system.advanced.systemNotificationsPermissionStatus,
+        'unknown'
+      )
+
+      // 保存失败不否认真实 OS grant；下一次显式开启可把事实与意图一起写入。
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await page.waitForFunction(() => !document.querySelector('#notification-enable').disabled)
+      await page.locator('#notification-enable').click()
+      const enable = await call(page, 'system', 'set', 8)
+      assert.equal(enable.value.advancedRuntime.systemNotificationsEnabled, true)
+      assert.equal(enable.value.advancedRuntime.systemNotificationsPermissionStatus, 'granted')
+      await respond(page, enable)
+      await page.waitForFunction(
+        () => window.configProof.state().system.advanced.systemNotificationsEnabled
+      )
+
+      // OS 在当前 render 后撤销授权时也要重读，不沿用画面里的 granted。
+      await page.evaluate(() => window.configProof.notifyPermission('denied'))
+      await page.locator('#notification-enable').click()
+      const denied = await call(page, 'system', 'set', 9)
+      assert.equal(denied.value.advancedRuntime.systemNotificationsPermissionStatus, 'denied')
+      const normalizedDenied = structuredClone(denied.value)
+      normalizedDenied.advancedRuntime.systemNotificationsEnabled = false
+      await respond(page, denied, { value: normalizedDenied })
+      await page.waitForFunction(
+        () => !window.configProof.state().system.advanced.systemNotificationsEnabled
+      )
+      assert.equal(await page.locator('#notification-enable').isDisabled(), true)
+      await page.evaluate(() => {
+        window.configProof.notifyPermission('granted')
+        window.dispatchEvent(new Event('focus'))
+      })
+      await page.waitForFunction(() => !document.querySelector('#notification-enable').disabled)
+      await page.evaluate(() => window.configProof.failPermissionRead())
+      await page.locator('#notification-enable').click()
+      await page.waitForFunction(() =>
+        window.configProof
+          .snapshot()
+          .notices.some((notice) => notice.description === 'OS permission read failed')
+      )
+      assert.equal(
+        (await snapshot(page)).calls.filter(
+          (ipcCall) => ipcCall.domain === 'system' && ipcCall.method === 'set'
+        ).length,
+        10
+      )
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
+  'managed provider selection waits for its runtime write and cannot apply an ended selection',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await page.goto(url)
+      await page.waitForFunction(() => !!window.configProof)
+      await page.evaluate(() => {
+        window.configProofPorts.managedModels = [
+          {
+            enabled: true,
+            access: 'admin-authorized',
+            providerId: 'velar-dev',
+            displayName: 'Velar Dev',
+            managed: true,
+            protocol: 'openai-chat-completions',
+            endpointPath: '/v1/velar-dev',
+            defaultModel: 'gpt-5.6-sol',
+            models: [{ id: 'gpt-5.6-sol', label: 'Fixture model', status: 'available' }],
+          },
+        ]
+        window.configProof.mount({ showViews: true })
+      })
+      await hydrate(page)
+      await page.evaluate(() => window.configProof.selectProvider('velar-dev'))
+      const failed = await call(page, 'system', 'set')
+      assert.equal((await snapshot(page)).chatWrites.length, 0)
+      await respond(page, failed, { failure: 'managed runtime write failed' })
+      await respond(page, await call(page, 'system', 'get', 1))
+      await page.waitForFunction(
+        () => window.configProof.state().system.issue === 'managed runtime write failed'
+      )
+      assert.equal((await snapshot(page)).chatWrites.length, 0)
+
+      await page.evaluate(() => window.configProof.selectProvider('velar-dev'))
+      await respond(page, await call(page, 'system', 'set', 1))
+      await page.waitForFunction(() => window.configProof.snapshot().chatWrites.length === 1)
+      assert.deepEqual((await snapshot(page)).chatWrites, [
+        { provider: 'velar-dev', model: 'gpt-5.6-sol' },
+      ])
+
+      await page.evaluate(() => window.configProof.selectProvider('velar-dev'))
+      const oldSelection = await call(page, 'system', 'set', 2)
+      await page.evaluate(() => window.configProof.selectProvider('openai-compatible-gateway'))
+      await page.waitForFunction(() => window.configProof.snapshot().chatWrites.length === 2)
+      await respond(page, oldSelection)
+      await page.waitForFunction(() => !window.configProof.state().system.saving)
+      assert.equal((await snapshot(page)).chatWrites.length, 2)
+      assert.equal((await snapshot(page)).chatWrites[1].provider, 'openai-compatible-gateway')
+
+      await page.evaluate(() => window.configProof.selectProvider('velar-dev'))
+      const unmounted = await call(page, 'system', 'set', 3)
+      await page.evaluate(() => window.configProof.unmount())
+      await respond(page, unmounted)
+      // A new mount publishes a real React frame after the old continuation has settled.
+      await page.evaluate(() => window.configProof.mount())
+      await respond(page, await call(page, 'system', 'get', 2))
+      await respond(page, await call(page, 'browser', 'get', 1))
+      await page.waitForFunction(() => window.configProof.state().system.ready)
+      assert.equal((await snapshot(page)).chatWrites.length, 2)
+      assert.deepEqual(errors, [])
+    })
+  }
+)
+
+test(
+  'debug routing sync follows semantic selection once and stops after the Main receipt',
+  { timeout: 60000 },
+  async () => {
+    await withRendererBrowser({ fixturePath, boundaryModules }, async ({ page, url, errors }) => {
+      await open(page, url, { debugSync: true })
+      await hydrate(page)
+      await respond(page, await call(page, 'chat', 'get'), {
+        value: { provider: 'openrouter', model: 'openai/gpt-5.5' },
+      })
+      await page.waitForFunction(
+        () => JSON.parse(document.querySelector('#debug-sync-state').textContent).model
+      )
+      await page.locator('#select-free-model').click()
+      await respond(page, await call(page, 'chat', 'set'))
+      const sync = await call(page, 'system', 'set')
+      assert.equal(sync.value.openRouter.useFreeModelsForDebug, true)
+      await page.locator('#rerender-debug').click({ clickCount: 3 })
+      await page.evaluate(() =>
+        window.configProof.patch('browser-render', 'browser', { searchEngine: 'bing' })
+      )
+      await respond(page, await call(page, 'browser', 'set'))
+      await completed(page, 'browser-render')
+      await page.evaluate(() =>
+        window.configProof.patch('after-sync', 'memory', { enabled: false })
+      )
+      await respond(page, sync)
+      const next = await call(page, 'system', 'set', 1)
+      assert.equal(next.value.memory.enabled, false)
+      assert.equal(next.value.openRouter.useFreeModelsForDebug, true)
+      await respond(page, next)
+      await completed(page, 'after-sync')
+
+      // 读取 Main 的新对象也不会因引用变化重新写同一个布尔值。
+      await page.evaluate(() => window.configProof.external('system'))
+      await respond(page, await call(page, 'system', 'get', 1))
+      await page.waitForFunction(() => !window.configProof.state().system.loading)
+      assert.equal(
+        (await snapshot(page)).calls.filter(
+          (ipcCall) => ipcCall.domain === 'system' && ipcCall.method === 'set'
+        ).length,
+        2
+      )
+      assert.equal(
+        (await snapshot(page)).calls.filter(
+          (ipcCall) => ipcCall.domain === 'chat' && ipcCall.method === 'set'
+        ).length,
+        1
+      )
+      assert.deepEqual(errors, [])
+    })
+  }
+)

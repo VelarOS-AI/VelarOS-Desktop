@@ -187,6 +187,65 @@ void test('normalizing disk writes cannot re-enable a selected but unavailable p
   )
 })
 
+void test('public configuration writes return the normalized value persisted by Main', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'velaros-config-receipt-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const { modelProviders } = createInjectedProviderStore()
+  const normalizer = createConfigNormalizer(modelProviders)
+  const filePath = join(directory, 'settings.json')
+  const store = createConfigStore({ filePath, normalizer, isWritable: () => true })
+  const service = createConfigService(store, modelProviders, {
+    isProviderScriptAvailable: () => false,
+  })
+  const submitted = service.systemConfig
+  submitted.providerRuntimeConfigs = submitted.providerRuntimeConfigs.map((runtime) =>
+    runtime.provider === InjectedProviderId ? { ...runtime, enabled: true } : runtime
+  )
+  submitted.advancedRuntime.systemNotificationsEnabled = true
+  submitted.advancedRuntime.systemNotificationsPermissionStatus = 'denied'
+
+  const actual = service.setConfigByKeyPublic('system', submitted)
+  assert.notDeepEqual(actual, submitted)
+  assert.deepEqual(actual, service.systemConfig)
+  assert.equal(service.systemConfig.advancedRuntime.systemNotificationsEnabled, false)
+  assert.equal(
+    service.systemConfig.providerRuntimeConfigs.find(
+      ({ provider }) => provider === InjectedProviderId
+    )?.enabled,
+    false
+  )
+  const reopened = createConfigStore({ filePath, normalizer, isWritable: () => true })
+  assert.deepEqual(actual, reopened.store.system)
+  const enabled = service.systemConfig
+  enabled.advancedRuntime.systemNotificationsPermissionStatus = 'granted'
+  enabled.advancedRuntime.systemNotificationsEnabled = true
+  service.setConfigByKeyPublic('system', enabled)
+  assert.equal(service.systemConfig.advancedRuntime.systemNotificationsEnabled, true)
+
+  const browser = { ...service.browserConfig, previewWindowEnabled: false }
+  assert.deepEqual(service.setConfigByKeyPublic('browser', browser), browser)
+  const chat = { provider: 'openai' as const, model: 'gpt-5.5' }
+  assert.deepEqual(service.setConfigByKeyPublic('chat', chat), service.chatConfig)
+})
+
+void test('a post-commit browser apply error remains a failure with readable persisted truth', () => {
+  const { store, modelProviders } = createInjectedProviderStore()
+  const service = createConfigService(store, modelProviders, {
+    onBrowserConfigChanged: (config) => {
+      if (!config.previewWindowEnabled) throw new Error('browser apply failed')
+    },
+  })
+  assert.throws(
+    () =>
+      service.setConfigByKeyPublic('browser', {
+        ...service.browserConfig,
+        previewWindowEnabled: false,
+      }),
+    /browser apply failed/u
+  )
+  assert.equal(service.browserConfig.previewWindowEnabled, false)
+})
+
 void test('one broken settings subscriber does not prevent the next subscriber from updating', async () => {
   const { store, modelProviders } = createInjectedProviderStore()
   const service = createConfigService(store, modelProviders)

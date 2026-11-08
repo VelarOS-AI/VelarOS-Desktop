@@ -32,6 +32,7 @@ export interface ModelProviderConfigCardControl {
   managedByCloud?: boolean
   provider: {
     value: Nullable<ChatProviderId>
+    disabled?: boolean
     options: Array<SelectOption<ChatProviderId>>
     onChange: (provider: ChatProviderId) => void
   }
@@ -49,6 +50,7 @@ export interface ModelProviderConfigCardControl {
   baseURL: {
     value: string
     visible: boolean
+    disabled?: boolean
     onChange: (value: string) => void
   }
 }
@@ -81,6 +83,7 @@ function ModelProviderConfigCardImpl({
         <Select
           size="sm"
           value={provider.value}
+          disabled={provider.disabled}
           options={provider.options}
           onChange={provider.onChange}
         />
@@ -151,6 +154,7 @@ function ModelProviderConfigCardImpl({
               <Input
                 size="sm"
                 value={baseURL.value}
+                disabled={baseURL.disabled}
                 placeholder={copy.baseUrlLabel}
                 onChange={(event) => baseURL.onChange(event.target.value)}
               />

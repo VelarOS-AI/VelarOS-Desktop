@@ -9,6 +9,7 @@ interface AuxiliaryModelFeatureToggleItem {
   title: string
   description: string
   enabled: boolean
+  disabled?: boolean
   enabledLabel: string
   onEnabledChange: (enabled: boolean) => void
 }
@@ -27,6 +28,7 @@ export const AuxiliaryModelSettingsCard = memo(function AuxiliaryModelSettingsCa
         <SettingsRow key={item.taskId} title={item.title} description={item.description}>
           <Switch
             checked={item.enabled}
+            disabled={item.disabled}
             size="sm"
             aria-label={item.enabledLabel}
             onCheckedChange={item.onEnabledChange}

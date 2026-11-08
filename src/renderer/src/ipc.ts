@@ -224,13 +224,18 @@ export const rendererIpc = {
   settings: {
     getSystemConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.SYSTEM) as Promise<Result<SystemConfig>>,
-    setSystemConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.SYSTEM, config),
+    setSystemConfig: (config) =>
+      invokeIpc(IpcChannel.Config_Set, ConfigKey.SYSTEM, config) as Promise<Result<SystemConfig>>,
     getBrowserConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.BROWSER) as Promise<Result<DesktopBrowserConfig>>,
-    setBrowserConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.BROWSER, config),
+    setBrowserConfig: (config) =>
+      invokeIpc(IpcChannel.Config_Set, ConfigKey.BROWSER, config) as Promise<
+        Result<DesktopBrowserConfig>
+      >,
     getChatConfig: () =>
       invokeIpc(IpcChannel.Config_Get, ConfigKey.CHAT) as Promise<Result<ChatConfig>>,
-    setChatConfig: (config) => invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config),
+    setChatConfig: (config) =>
+      invokeIpc(IpcChannel.Config_Set, ConfigKey.CHAT, config) as Promise<Result<ChatConfig>>,
     onConfigChangedExternally: (listener) => onIpc(IpcChannel.Config_ChangedExternally, listener),
     listFeatures: () => invokeIpc(IpcChannel.Features_List),
     installFeature: (request) => invokeIpc(IpcChannel.Features_Install, request),

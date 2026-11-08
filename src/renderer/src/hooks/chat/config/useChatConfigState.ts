@@ -26,7 +26,9 @@ export function useChatConfigState({
     () =>
       new ChatConfigState({
         load: async () => Result.unwrap(await rendererIpc.settings.getChatConfig()),
-        save: async (config) => Result.unwrap(await rendererIpc.settings.setChatConfig(config)),
+        save: async (config) => {
+          Result.unwrap(await rendererIpc.settings.setChatConfig(config))
+        },
       })
   )
   const snapshot = useSyncExternalStore(state.subscribe, state.getSnapshot, state.getSnapshot)
@@ -53,28 +55,33 @@ export function useChatConfigState({
   const refresh = useMemoizedFn(async (): Promise<void> => {
     if (providerRuntimeConfigsReady) await state.refresh()
   })
+  const provider = config?.provider
+  const model = config?.model
+  const freeModelsForDebug = openRouter?.useFreeModelsForDebug
 
   useEffect(() => {
     if (
-      !config ||
+      !provider ||
+      freeModelsForDebug === undefined ||
       !providerAvailable ||
       (snapshot.status !== 'ready' && snapshot.status !== 'saved')
     )
       return
-    const isOpenRouterProvider = modelCatalog.isOpenRouterCompatible(config.provider)
-    const useFreeModelsForDebug = isOpenRouterProvider && config.model === OpenRouterFreeModelId
+    const isOpenRouterProvider = modelCatalog.isOpenRouterCompatible(provider)
+    const useFreeModelsForDebug = isOpenRouterProvider && model === OpenRouterFreeModelId
     if (!initialOpenRouterFreeDebugSyncAppliedRef.current) {
       initialOpenRouterFreeDebugSyncAppliedRef.current = true
-      if (openRouter.useFreeModelsForDebug && isOpenRouterProvider && !useFreeModelsForDebug) {
-        void replaceConfig({ ...config, model: OpenRouterFreeModelId })
+      if (freeModelsForDebug && isOpenRouterProvider && !useFreeModelsForDebug) {
+        void replaceConfig({ provider, model: OpenRouterFreeModelId })
         return
       }
     }
-    if (openRouter.useFreeModelsForDebug !== useFreeModelsForDebug)
+    if (freeModelsForDebug !== useFreeModelsForDebug)
       void setOpenRouterConfig({ useFreeModelsForDebug })
   }, [
-    config,
-    openRouter.useFreeModelsForDebug,
+    provider,
+    model,
+    freeModelsForDebug,
     providerAvailable,
     replaceConfig,
     setOpenRouterConfig,

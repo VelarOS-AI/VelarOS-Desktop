@@ -8,7 +8,9 @@ import type { AppLocale } from '@velaros/ipc/protocol'
 import { useMemoizedFn } from 'ahooks'
 
 import { useAppConfig, useRendererPreferences } from '@/hooks/app/provider/AppConfigProvider'
+import type { AppConfigDomainStatus } from '@/hooks/app/provider/appContext.shared'
 import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import { readNotificationPermission } from './notificationPermission'
@@ -16,7 +18,8 @@ import { readNotificationPermission } from './notificationPermission'
 type LanguageOptionValue = AppLocale | 'translation-keys'
 
 interface PreferencesSelectControl<T extends string> {
-  value: T
+  value: Nullable<T>
+  disabled?: boolean
   options: Array<{ value: T; label: string }>
   onChange: (value: T) => void
 }
@@ -29,6 +32,7 @@ interface PermissionConfirmationModeOption {
 
 interface UsePreferencesSettingsReturn {
   title: string
+  configStatus: AppConfigDomainStatus
   language: PreferencesSelectControl<LanguageOptionValue> & {
     label: string
     hint: string
@@ -44,6 +48,7 @@ interface UsePreferencesSettingsReturn {
     hint: string
     detailsLabel: string
     value: boolean
+    disabled: boolean
     onChange: (value: boolean) => void
     openDetails: () => void
   }
@@ -72,7 +77,7 @@ interface UsePreferencesSettingsReturn {
 
 export function usePreferencesSettings(): UsePreferencesSettingsReturn {
   const { openWebsitePage } = useCloudAccount()
-  const { locale, setLocale, t } = useStableGlobalMessageTranslate()
+  const { locale, setLocale, t, messageLatest } = useStableGlobalMessageTranslate()
   const {
     debugFeaturesEnabled,
     setDebugFeaturesEnabled,
@@ -81,8 +86,8 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
     showTranslationKeys,
     setShowTranslationKeys,
   } = useRendererPreferences()
-  const { config: advancedRuntime, setConfig: setAdvancedRuntimeConfig } =
-    useAppConfig().advancedRuntime
+  const advancedConfig = useAppConfig().advancedRuntime
+  const { config: advancedRuntime, setConfig: setAdvancedRuntimeConfig } = advancedConfig
   const [notificationPermission, setNotificationPermission] =
     useState<SystemNotificationPermissionStatus>(readNotificationPermission)
 
@@ -134,6 +139,7 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
 
   return {
     title: t('settings.tabPreferences'),
+    configStatus: advancedConfig,
     language: {
       label: t('settings.languageLabel'),
       hint: t('settings.languageHint'),
@@ -161,11 +167,12 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
       label: t('settings.productAnalyticsLabel'),
       hint: t('settings.productAnalyticsHint'),
       detailsLabel: t('settings.productAnalyticsDetails'),
-      value: advancedRuntime.productAnalyticsEnabled,
+      value: advancedRuntime?.productAnalyticsEnabled ?? false,
+      disabled: !advancedConfig.isReady || advancedConfig.isSaving,
       onChange: (productAnalyticsEnabled) => {
-        updateAdvancedRuntimeConfig({
+        void setAdvancedRuntimeConfig((current) => ({
           productAnalyticsEnabled,
-          ...(advancedRuntime.productAnalyticsNoticeResolved
+          ...(current.productAnalyticsNoticeResolved
             ? {
                 productAnalyticsConsentDecision: productAnalyticsEnabled
                   ? ('allowed' as const)
@@ -173,7 +180,7 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
                 productAnalyticsConsentReceiptRecorded: false,
               }
             : {}),
-        })
+        }))
       },
       openDetails: () => {
         void openWebsitePage('privacy-product-improvement')
@@ -184,7 +191,8 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
       permissionConfirmationMode: {
         label: t('settings.permissionConfirmationModeLabel'),
         hint: t('settings.permissionConfirmationModeHint'),
-        value: advancedRuntime.permissionConfirmationMode,
+        value: advancedRuntime?.permissionConfirmationMode ?? null,
+        disabled: !advancedConfig.isReady || advancedConfig.isSaving,
         options: permissionConfirmationModeOptions,
         onChange: (permissionConfirmationMode) => {
           updateAdvancedRuntimeConfig({ permissionConfirmationMode })
@@ -193,10 +201,30 @@ export function usePreferencesSettings(): UsePreferencesSettingsReturn {
       systemNotificationsEnabled: {
         label: t('settings.systemNotificationsEnabledLabel'),
         hint: t('settings.systemNotificationsEnabledHint'),
-        value: advancedRuntime.systemNotificationsEnabled && notificationPermission === 'granted',
-        disabled: notificationPermission !== 'granted',
+        value:
+          !!advancedRuntime?.systemNotificationsEnabled && notificationPermission === 'granted',
+        disabled:
+          !advancedConfig.isReady ||
+          advancedConfig.isSaving ||
+          notificationPermission !== 'granted',
         onChange: (systemNotificationsEnabled) => {
-          updateAdvancedRuntimeConfig({ systemNotificationsEnabled })
+          if (!systemNotificationsEnabled) {
+            updateAdvancedRuntimeConfig({ systemNotificationsEnabled })
+            return
+          }
+          try {
+            const systemNotificationsPermissionStatus = readNotificationPermission()
+            setNotificationPermission(systemNotificationsPermissionStatus)
+            updateAdvancedRuntimeConfig({
+              systemNotificationsEnabled,
+              systemNotificationsPermissionStatus,
+            })
+          } catch (error) {
+            messageLatest.current.error({
+              title: t('settings.permissionOperationFailed'),
+              description: translateAppErrorMessage(locale, error),
+            })
+          }
         },
       },
       debugFeaturesEnabled: {

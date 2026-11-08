@@ -8,6 +8,7 @@ import {
   SettingsStatus,
 } from '@velaros-ai/ui/product/layout/Settings'
 
+import { AppConfigStatus } from '@/components/settings/AppConfigStatus'
 import { usePermissionSettings } from '@/hooks/settings/usePermissionSettings'
 
 /**
@@ -21,6 +22,7 @@ export function PermissionsSettingsSection(): ReactElement {
 
   return (
     <SettingsSection title={permissions.title} description={permissions.description}>
+      <AppConfigStatus status={permissions.configStatus} />
       <SettingsCard>
         {permissions.items.map((item) => (
           <SettingsRow key={item.id} title={item.title} description={item.description}>

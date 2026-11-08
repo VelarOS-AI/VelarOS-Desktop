@@ -33,15 +33,17 @@ const state: {
   error: Nullable<AppError>
   selectedProvider: Nullable<ChatConfig['provider']>
   ready: boolean
+  issue: Nullable<{ operation: 'load'; error: AppError }>
 } = {
   config: null,
   error: null,
   selectedProvider: FixtureProvider,
   ready: true,
+  issue: null,
 }
 void mock.module('@/hooks/app/provider/AppConfigProvider', () => ({
   useAppConfig: () => ({
-    modelProvider: { isReady: state.ready, providerRuntimeConfigs: [runtime] },
+    modelProvider: { isReady: state.ready, issue: state.issue, providerRuntimeConfigs: [runtime] },
   }),
 }))
 void mock.module('@/hooks/chat/config/useChatConfig', () => ({
@@ -113,4 +115,23 @@ void test('an explicit session still waits for its credential directory to finis
   state.selectedProvider = FixtureProvider
   state.ready = false
   assert.equal((await captureValidation()()).notice?.description, 'errors.config.loading')
+})
+
+void test('a failed credential directory reports its authoritative error instead of perpetual loading', async () => {
+  state.config = null
+  state.error = null
+  state.selectedProvider = FixtureProvider
+  state.ready = false
+  state.issue = {
+    operation: 'load',
+    error: new AppError('IPC', 'credential directory could not be read'),
+  }
+  try {
+    assert.equal(
+      (await captureValidation()()).notice?.description,
+      'credential directory could not be read'
+    )
+  } finally {
+    state.issue = null
+  }
 })
