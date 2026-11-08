@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from 'react'
 import type { FeatureSelection } from '@velaros/ipc'
 import type { AppLocale, ReasoningLevel } from '@velaros/ipc/protocol'
 import { useLatest, useMemoizedFn } from 'ahooks'
@@ -41,10 +42,12 @@ interface UseChatComposerSubmissionOptions {
     input: string
     goalMode: boolean
     planMode: boolean
-  }) => Promise<{
-    goalMode: boolean
-    planMode: boolean
-  }>
+  }) => Promise<
+    Nullable<{
+      goalMode: boolean
+      planMode: boolean
+    }>
+  >
   sendMessage: (
     submission: ChatComposerSubmission,
     options: { sessionId: string }
@@ -139,16 +142,18 @@ export function createChatComposerSubmission({
   validateBeforeSend,
   getCurrentSessionId,
   getCurrentRunStartedAt,
+  isActive,
   showLimitViolation,
   buildMessage = buildComposerMessage,
 }: UseChatComposerSubmissionOptions & {
   getCurrentSessionId: () => string
   getCurrentRunStartedAt: () => Nullable<number>
+  isActive: () => boolean
   showLimitViolation: (message: string) => void
   buildMessage?: typeof buildComposerMessage
 }): UseChatComposerSubmissionReturn {
   const isCurrentSession = (): boolean =>
-    getCurrentSessionId() === sessionId && getCurrentRunStartedAt() === runStartedAt
+    isActive() && getCurrentSessionId() === sessionId && getCurrentRunStartedAt() === runStartedAt
   const submitComposerDraft = async ({
     input,
     files,
@@ -211,13 +216,11 @@ export function createChatComposerSubmission({
     const canProceed = await validateBeforeSend()
     if (!canProceed || !isCurrentSession()) return false
 
-    const resolvedOptions = (await resolveComposerOptionsBeforeSend?.({
-      input,
-      goalMode,
-      planMode,
-    })) ?? { goalMode, planMode }
+    const resolvedOptions = resolveComposerOptionsBeforeSend
+      ? await resolveComposerOptionsBeforeSend({ input, goalMode, planMode })
+      : { goalMode, planMode }
 
-    if (!isCurrentSession()) return false
+    if (!resolvedOptions || !isCurrentSession()) return false
     clearPreflightNotice()
     return sendMessage(
       {
@@ -239,10 +242,22 @@ export function useChatComposerSubmission(
 ): UseChatComposerSubmissionReturn {
   const message = useGlobalMessage()
   const latest = useLatest(options)
+  // 同一成员切换执行、离开页面或 HMR 重挂后，旧异步准备不能继续投递。
+  const submissionScope = useMemo(
+    () => ({ active: true }),
+    [options.sessionId, options.runStartedAt]
+  )
+  useEffect(() => {
+    submissionScope.active = true
+    return () => {
+      submissionScope.active = false
+    }
+  }, [submissionScope])
   const actions = createChatComposerSubmission({
     ...options,
     getCurrentSessionId: () => latest.current.sessionId,
     getCurrentRunStartedAt: () => latest.current.runStartedAt,
+    isActive: () => submissionScope.active,
     showLimitViolation: (description) =>
       message.warning({
         title: translateMessage(options.locale, 'chat.composerLimitTitle'),

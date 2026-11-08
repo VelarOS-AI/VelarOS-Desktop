@@ -12,13 +12,13 @@ interface ResolveGoalModeInput {
 
 interface UseGoalModePreflightOptions {
   locale: AppLocale
-  scopeKey?: LooseOptional<string>
+  scopeKey: string
 }
 
 interface PendingGoalModePreflight {
   cardId: string
   scopeKey: string
-  resolve: (enableGoalMode: boolean) => void
+  resolve: (goalMode: Nullable<boolean>) => void
 }
 
 interface ScopedGoalModePreflightCard {
@@ -30,13 +30,13 @@ interface UseGoalModePreflightResult {
   goalModePreflightCard: Nullable<UserActionCard>
   isGoalModePreflightPending: boolean
   resolveGoalModePreflightCard: (result: UserActionCardResult) => void
-  resolveGoalModeBeforeSend: (input: ResolveGoalModeInput) => Promise<boolean>
+  resolveGoalModeBeforeSend: (input: ResolveGoalModeInput) => Promise<Nullable<boolean>>
 }
 
 function buildGoalModePreflightCard(locale: AppLocale): UserActionCard {
   const createdAt = Date.now()
   return {
-    id: `goal-mode-preflight-${createdAt}`,
+    id: `goal-mode-preflight-${crypto.randomUUID()}`,
     title: translateMessage(locale, 'chat.goalModePreflightTitle'),
     description: translateMessage(locale, 'chat.goalModePreflightDescription'),
     tone: 'warning',
@@ -64,55 +64,48 @@ function buildGoalModePreflightCard(locale: AppLocale): UserActionCard {
 
 export function useGoalModePreflight({
   locale,
-  scopeKey = 'session',
+  scopeKey,
 }: UseGoalModePreflightOptions): UseGoalModePreflightResult {
-  const activeScopeKey = scopeKey?.trim() || 'session'
   const pendingRef = useRef<Nullable<PendingGoalModePreflight>>(null)
   const [cardState, setCardState] = useState<Nullable<ScopedGoalModePreflightCard>>(null)
-  const goalModePreflightCard = cardState?.scopeKey === activeScopeKey ? cardState.card : null
+  const goalModePreflightCard = cardState?.scopeKey === scopeKey ? cardState.card : null
 
-  const finishPending = useMemoizedFn((enableGoalMode: boolean): void => {
+  const finishPending = useMemoizedFn((goalMode: Nullable<boolean>): void => {
     const pending = pendingRef.current
     if (!pending) return
 
     pendingRef.current = null
     setCardState((current) => (current?.scopeKey === pending.scopeKey ? null : current))
-    pending.resolve(enableGoalMode)
+    pending.resolve(goalMode)
   })
 
   const resolveGoalModePreflightCard = useMemoizedFn((result: UserActionCardResult): void => {
     const pending = pendingRef.current
-    if (!pending || result.cardId !== pending.cardId) return
+    if (!pending || pending.scopeKey !== scopeKey || result.cardId !== pending.cardId) return
 
-    finishPending(result.approved && result.actionKind === 'acknowledge')
+    finishPending(result.approved && result.actionKind === 'acknowledge' ? true : null)
   })
 
   const resolveGoalModeBeforeSend = useMemoizedFn(
-    async ({ input, goalMode }: ResolveGoalModeInput): Promise<boolean> => {
+    async ({ input, goalMode }: ResolveGoalModeInput): Promise<Nullable<boolean>> => {
       if (!shouldRequestGoalModePreflight({ input, goalMode })) return goalMode
 
-      finishPending(false)
+      finishPending(null)
 
       const card = buildGoalModePreflightCard(locale)
-      setCardState({ scopeKey: activeScopeKey, card })
+      setCardState({ scopeKey, card })
 
-      const enableGoalMode = await new Promise<boolean>((resolve) => {
+      return new Promise<Nullable<boolean>>((resolve) => {
         pendingRef.current = {
           cardId: card.id,
-          scopeKey: activeScopeKey,
+          scopeKey,
           resolve,
         }
       })
-
-      return enableGoalMode ? true : goalMode
     }
   )
 
-  useEffect(() => {
-    finishPending(false)
-  }, [activeScopeKey, finishPending])
-
-  useEffect(() => () => finishPending(false), [finishPending])
+  useEffect(() => () => finishPending(null), [scopeKey, finishPending])
 
   return {
     goalModePreflightCard,

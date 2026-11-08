@@ -286,6 +286,7 @@ void test('真实提交控制器在附件、验证和模式准备期间切任务
     }
     let sends = 0
     const actions = createChatComposerSubmission({
+      isActive: () => true,
       sessionId: 'session-a',
       runStartedAt: null,
       getCurrentRunStartedAt: () => null,
@@ -326,6 +327,7 @@ void test('真实提交控制器固定目标会话并返回底层准入结果', 
   for (const accepted of [false, true]) {
     let target = ''
     const actions = createChatComposerSubmission({
+      isActive: () => true,
       sessionId: 'session-a',
       runStartedAt: null,
       getCurrentRunStartedAt: () => null,
@@ -350,6 +352,7 @@ void test('同一会话开始新执行后，旧附件准备结果失效', async 
   let runStartedAt = 100
   let finish!: () => void
   const actions = createChatComposerSubmission({
+    isActive: () => true,
     sessionId: 'session-a',
     runStartedAt,
     getCurrentSessionId: () => 'session-a',

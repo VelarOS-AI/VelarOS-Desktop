@@ -25,7 +25,6 @@ import {
   resolveChatInteractionState,
 } from '@/hooks/chat/runtime/models/chatRuntimeLifecycle'
 import type { ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
-import { useCloudAccount } from '@/runtime/account/CloudAccountContext'
 
 import type { UseChatPageComposerSurfaceParams } from './composerSurfaceParams'
 import { createPreflightDecisionPendingMessage } from './pendingPreflightDecisionMessage.pure'
@@ -50,11 +49,6 @@ export interface UseChatPageComposerDraftQueueSubmissionReturn {
   resolvePreflightUserActionCard: (result: UserActionCardResult) => void
 }
 
-function resolveChatComposerWorkspaceContextDraftScopeKey(session: { id: string }): string {
-  // member=session：会话即工作区，草稿 scope key 就是 sessionId。
-  return session.id
-}
-
 export function useChatPageComposerDraftQueueSubmission({
   clearPreflightNotice,
   composerWorkspaceSpace,
@@ -71,9 +65,8 @@ export function useChatPageComposerDraftQueueSubmission({
   setSessionModelSelection,
   validateBeforeSend,
 }: UseChatPageComposerSurfaceParams): UseChatPageComposerDraftQueueSubmissionReturn {
-  const { requestSignIn } = useCloudAccount()
   const featureCatalog = useFeatureCatalog()
-  const composerDraftScopeKey = resolveChatComposerWorkspaceContextDraftScopeKey(currentSession)
+  const composerDraftScopeKey = currentSession.id
 
   // 单一交互状态：run 推进（流式/运行中）与等待交互互斥，不再各自组合原始信号。
   const interactionState = resolveChatInteractionState(isStreaming, runtime.status)
@@ -108,7 +101,6 @@ export function useChatPageComposerDraftQueueSubmission({
     scopeId: composerDraftScopeKey,
   })
   const composerDraftLatest = useLatest(composerDraft)
-  const composerRunStartedAtLatest = useLatest(runtime.lastRunStartedAt)
   const { draft } = composerDraft
 
   const setComposerGoalMode = useMemoizedFn((enabled: typeof draft.goalMode) => {
@@ -148,16 +140,19 @@ export function useChatPageComposerDraftQueueSubmission({
       input: string
       goalMode: boolean
       planMode: boolean
-    }): Promise<{
-      goalMode: boolean
-      planMode: boolean
-    }> => {
+    }): Promise<
+      Nullable<{
+        goalMode: boolean
+        planMode: boolean
+      }>
+    > => {
       // 模式来自用户选择。任务正文中的领域词（如“计划任务”）不改变执行方式。
       const resolvedGoalMode = await goalModePreflight.resolveGoalModeBeforeSend({
         input,
         goalMode,
       })
 
+      if (resolvedGoalMode === null) return null
       return {
         goalMode: resolvedGoalMode,
         planMode,
@@ -175,24 +170,10 @@ export function useChatPageComposerDraftQueueSubmission({
     validateBeforeSend,
   })
 
-  const submitAuthenticatedComposerDraft = useMemoizedFn(
-    async (input: Parameters<typeof submitComposerDraft>[0]): Promise<boolean> => {
-      const submittingScope = composerDraftLatest.current.scopeId
-      const submittingRunStartedAt = composerRunStartedAtLatest.current
-      if (!(await requestSignIn())) return false
-      if (
-        composerDraftLatest.current.scopeId !== submittingScope ||
-        composerRunStartedAtLatest.current !== submittingRunStartedAt
-      )
-        return false
-      return submitComposerDraft(input)
-    }
-  )
-
   const continueGoal = useMemoizedFn(async (input: string): Promise<boolean> => {
     showPendingPreflightDecision(input)
     try {
-      return await submitAuthenticatedComposerDraft({
+      return await submitComposerDraft({
         input,
         files: [],
         browserElementSelections: [],
@@ -208,7 +189,7 @@ export function useChatPageComposerDraftQueueSubmission({
   })
 
   const submitQueuedComposerDraft = useMemoizedFn((item: QueuedComposerDraft): Promise<boolean> =>
-    submitAuthenticatedComposerDraft({
+    submitComposerDraft({
       input: item.value,
       files: item.files,
       browserElementSelections: item.browserElementSelections,
@@ -244,7 +225,7 @@ export function useChatPageComposerDraftQueueSubmission({
       delivery: isAwaitingInteraction || runtime.status === 'stopping' ? 'paused' : 'current',
       queue: queuedComposerDrafts,
       submit: (item) =>
-        submitAuthenticatedComposerDraft({
+        submitComposerDraft({
           ...item,
           input: item.value,
           isGuidance: canQueueComposerDraft,
@@ -258,7 +239,7 @@ export function useChatPageComposerDraftQueueSubmission({
     canGuideCurrentTask: canQueueComposerDraft || isAwaitingInteraction,
     composerDraftLatest,
     queuedComposerDrafts,
-    submitComposerDraft: submitAuthenticatedComposerDraft,
+    submitComposerDraft,
     onPendingPreflightDecision: showPendingPreflightDecision,
     onPendingPreflightDecisionSettled: clearPendingPreflightDecision,
   })

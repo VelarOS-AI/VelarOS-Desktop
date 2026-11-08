@@ -11,11 +11,4 @@ void describe('Desktop on-demand cloud account', () => {
     assert.doesNotMatch(rootRuntime, /CloudAuthenticationGate/u)
     assert.match(rootRuntime, /<StartupSequence\s*\/>/u)
   })
-
-  void test('requests VelarOS login before a composer submission', () => {
-    const submission = readSource(
-      'src/renderer/src/features/chat/hooks/useChatPageComposerSurface/useChatPageComposerDraftQueueSubmission.ts'
-    )
-    assert.match(submission, /if \(!\(await requestSignIn\(\)\)\) return false/u)
-  })
 })
