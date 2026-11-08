@@ -1,15 +1,14 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
 import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
 
-import { readCloudAccountBridge } from '@/runtime/account/CloudAccountContext'
+import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 interface ModelPricingContextValue {
   readonly catalog: Nullable<ModelPricingCatalog>
-  readonly status: 'loading' | 'ready' | 'unavailable'
-  readonly refresh: () => Promise<void>
 }
 
 const ModelPricingContext = createContext<Nullable<ModelPricingContextValue>>(null)
@@ -20,32 +19,25 @@ export function ModelPricingProvider({
   readonly children: ReactNode
 }): React.JSX.Element {
   const [catalog, setCatalog] = useState<Nullable<ModelPricingCatalog>>(null)
-  const [status, setStatus] = useState<ModelPricingContextValue['status']>('loading')
-
-  const refresh = useCallback(async (): Promise<void> => {
-    const bridge = readCloudAccountBridge()
-    if (!bridge) {
-      setCatalog(null)
-      setStatus('unavailable')
-      return
-    }
-
-    setStatus('loading')
-    try {
-      const nextCatalog = await bridge.getPublicModelCostCatalog()
-      setCatalog(nextCatalog)
-      setStatus('ready')
-    } catch (error) {
-      Log.tag('model-pricing').warn('Failed to load the server model pricing catalog', error)
-      setStatus('unavailable')
+  useEffect(() => {
+    if (!rendererIpcAvailable) return
+    let active = true
+    void rendererIpc.app.account
+      .getPublicModelCostCatalog()
+      .then((result) => {
+        const nextCatalog = Result.unwrap(result)
+        if (active) setCatalog(nextCatalog)
+      })
+      .catch((error) => {
+        if (active)
+          Log.tag('model-pricing').warn('Failed to load the server model pricing catalog', error)
+      })
+    return () => {
+      active = false
     }
   }, [])
 
-  useEffect((): void => {
-    void refresh()
-  }, [refresh])
-
-  const value: ModelPricingContextValue = { catalog, status, refresh }
+  const value: ModelPricingContextValue = { catalog }
 
   return <ModelPricingContext.Provider value={value}>{children}</ModelPricingContext.Provider>
 }

@@ -14,14 +14,12 @@ export function CloudSignInDialog({
   signIn,
   signInWithGoogle,
   openWebsitePage,
-  onSignedIn,
 }: {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly signIn: (email: string, password: string) => Promise<void>
   readonly signInWithGoogle: () => Promise<void>
   readonly openWebsitePage: (target: CloudWebsitePageTarget) => Promise<void>
-  readonly onSignedIn?: () => void
 }): ReactElement {
   const { t } = useI18n()
   const [submitting, setSubmitting] = useState(false)
@@ -45,7 +43,6 @@ export function CloudSignInDialog({
         openWebsitePage={openWebsitePage}
         onSubmittingChange={setSubmitting}
         onSignedIn={() => {
-          onSignedIn?.()
           onOpenChange(false)
         }}
       />

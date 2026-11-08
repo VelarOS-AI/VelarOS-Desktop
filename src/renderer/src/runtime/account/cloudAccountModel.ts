@@ -1,16 +1,10 @@
 import {
-  type CloudAccountPageTarget,
   type CloudAccountRewardsSnapshot,
   type CloudAccountSnapshot,
-  type CloudFeedbackSubmission,
   type CloudManagedModelConfig,
   type CloudManagedModelProviderId,
   type CloudSoftwareFeatureAccessSnapshot,
-  type CloudVelarManagedModelConfig,
-  type CloudWebsitePageTarget,
 } from '@velaros/ipc'
-
-import type { ModelPricingCatalog } from '@velaros-ai/velaros/model/contracts'
 
 import { VelarOSWebsiteOrigins } from '@shared/VelarOSOfficialWebsite'
 
@@ -30,23 +24,6 @@ export type CloudAccountState =
       readonly snapshot: CloudAccountSnapshot
       readonly isPreview: boolean
     }
-
-export interface CloudAccountBridge {
-  signIn(email: string, password: string): Promise<CloudAccountSnapshot>
-  signInWithGoogle(): Promise<CloudAccountSnapshot>
-  getSnapshot(): Promise<CloudAccountSnapshot>
-  getRewards(): Promise<CloudAccountRewardsSnapshot>
-  getPublicModelCostCatalog(): Promise<ModelPricingCatalog>
-  updateManagedModelSelection(model: string): Promise<CloudVelarManagedModelConfig>
-  signOut(): Promise<void>
-  submitFeedback(input: CloudFeedbackSubmission): Promise<{ readonly id: string }>
-  openWebsitePage(target: CloudWebsitePageTarget): Promise<void>
-  openAccountPage(target: CloudAccountPageTarget): Promise<void>
-  onSessionInvalidated(
-    listener: (event: { readonly reason: 'session-replaced' | 'device-revoked' }) => void
-  ): () => void
-  onSnapshotChanged?(listener: (snapshot: CloudAccountSnapshot) => void): () => void
-}
 
 export const CloudAccountPreviewQueryKey = 'accountPreview'
 

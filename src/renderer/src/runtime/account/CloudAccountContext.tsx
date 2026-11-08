@@ -19,13 +19,13 @@ import { useLocation } from 'react-router-dom'
 
 import { Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { CloudSignInDialog } from '@/components/shell/sidebar/CloudSignInDialog'
 import { useTimerScope } from '@/hooks/ui/useTimerScope'
 import { rendererIpc, rendererIpcAvailable } from '@/ipc'
 
 import {
-  type CloudAccountBridge,
   CloudAccountPreviewQueryKey,
   CloudAccountPreviewRewards,
   CloudAccountPreviewSnapshot,
@@ -37,11 +37,11 @@ import {
 
 interface CloudAccountContextValue {
   readonly state: CloudAccountState
-  readonly refresh: () => Promise<CloudAccountState>
+  readonly refresh: () => Promise<Nullable<CloudAccountState>>
   readonly signIn: (email: string, password: string) => Promise<void>
   readonly signInWithGoogle: () => Promise<void>
   readonly signOut: () => Promise<void>
-  /** Velar 聊天等账号能力按需调用。 */
+  /** 账号能力按需请求登录；取消后不得继续此前的操作。 */
   readonly requestSignIn: () => Promise<boolean>
   readonly submitFeedback: (input: CloudFeedbackSubmission) => Promise<{ readonly id: string }>
   readonly getRewards: () => Promise<CloudAccountRewardsSnapshot>
@@ -50,54 +50,16 @@ interface CloudAccountContextValue {
   readonly openAccountPage: (target: CloudAccountPageTarget) => Promise<void>
 }
 
+interface SignInRequest {
+  readonly promise: Promise<boolean>
+  readonly resolve: (signedIn: boolean) => void
+}
+
+type AccountMutation =
+  { readonly kind: 'sign-in'; snapshotReceived: boolean } | { readonly kind: 'sign-out' }
+
 const CloudAccountContext = createContext<Nullable<CloudAccountContextValue>>(null)
 const DesktopSessionHeartbeatMs = 60_000
-
-export function readCloudAccountBridge(): CloudAccountBridge | undefined {
-  const injected = window.velarosCloudAccount
-  if (injected) return injected
-  if (!rendererIpcAvailable) return undefined
-
-  const unwrap = async <T,>(
-    result: Promise<{ ok: boolean; data?: T; error?: unknown }>
-  ): Promise<T> => {
-    const resolved = await result
-    if (resolved.ok) return resolved.data as T
-    throw AppError.from(resolved.error)
-  }
-  return {
-    signIn: (email, password) =>
-      unwrap(
-        rendererIpc.app.account.signInCloudAccount({
-          email,
-          password,
-        })
-      ),
-    signInWithGoogle: () => unwrap(rendererIpc.app.account.signInCloudAccountWithGoogle({})),
-    getSnapshot: () => unwrap(rendererIpc.app.account.getCloudAccountSnapshot()),
-    getRewards: () => unwrap(rendererIpc.app.account.getCloudAccountRewards()),
-    getPublicModelCostCatalog: () => unwrap(rendererIpc.app.account.getPublicModelCostCatalog()),
-    updateManagedModelSelection: (model) =>
-      unwrap(rendererIpc.app.account.updateCloudManagedModelSelection(model)),
-    signOut: () => unwrap(rendererIpc.app.account.signOutCloudAccount()),
-    submitFeedback: (input) =>
-      unwrap(
-        rendererIpc.app.account.submitCloudAccountFeedback({
-          ...input,
-          evidencePackage: {
-            ...input.evidencePackage,
-            bytes: input.evidencePackage.bytes.slice(),
-          },
-        })
-      ),
-    openWebsitePage: (target) => unwrap(rendererIpc.app.account.openCloudWebsitePage(target)),
-    openAccountPage: (target) => unwrap(rendererIpc.app.account.openCloudAccountPage(target)),
-    onSessionInvalidated: (listener) =>
-      rendererIpc.app.account.onCloudAccountSessionInvalidated(listener),
-    onSnapshotChanged: (listener) =>
-      rendererIpc.app.account.onCloudAccountSnapshotChanged(listener),
-  }
-}
 
 export function CloudAccountProvider({
   children,
@@ -108,216 +70,249 @@ export function CloudAccountProvider({
   const heartbeatTimers = useTimerScope('CloudAccountProvider.sessionHeartbeat')
   const [state, setState] = useState<CloudAccountState>({ status: 'loading' })
   const [signInDialogOpen, setSignInDialogOpen] = useState(false)
-  const pendingSignInRef = useRef<
-    Nullable<{
-      readonly promise: Promise<boolean>
-      readonly resolve: (signedIn: boolean) => void
-    }>
-  >(null)
+  // 异步回调和同一事件轮次内的请求读同步真值；React state 只是这份值的展示投影。
+  const stateRef = useRef(state)
+  const mounted = useRef(true)
+  const readEpoch = useRef(0)
+  const mutationRef = useRef<Nullable<AccountMutation>>(null)
+  const pendingSignInRef = useRef<Nullable<SignInRequest>>(null)
   const previewEnabled =
     import.meta.env.DEV &&
     new URLSearchParams(location.search).get(CloudAccountPreviewQueryKey) === 'active'
 
-  const refresh = useCallback(async (): Promise<CloudAccountState> => {
-    if (previewEnabled) {
-      const next: CloudAccountState = {
-        status: 'ready',
-        snapshot: CloudAccountPreviewSnapshot,
-        isPreview: true,
+  const publishState = useCallback((next: CloudAccountState): void => {
+    if (!mounted.current) return
+    stateRef.current = next
+    setState(next)
+  }, [])
+
+  const settleSignInRequest = useCallback(
+    (request: Nullable<SignInRequest>, signedIn: boolean): void => {
+      if (!request || pendingSignInRef.current !== request) return
+      pendingSignInRef.current = null
+      request.resolve(signedIn)
+      if (mounted.current) setSignInDialogOpen(false)
+    },
+    []
+  )
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      readEpoch.current += 1
+      mutationRef.current = null
+      settleSignInRequest(pendingSignInRef.current, false)
+    }
+  }, [settleSignInRequest])
+
+  const refresh = useCallback(async (): Promise<Nullable<CloudAccountState>> => {
+    if (!mounted.current || mutationRef.current?.kind === 'sign-out') return null
+    const epoch = ++readEpoch.current
+    const request = pendingSignInRef.current
+    const accept = (next: CloudAccountState): CloudAccountState => {
+      publishState(next)
+      if (request && pendingSignInRef.current === request) {
+        if (next.status === 'ready') settleSignInRequest(request, true)
+        else setSignInDialogOpen(true)
       }
-      setState(next)
       return next
     }
+    if (previewEnabled)
+      return accept({ status: 'ready', snapshot: CloudAccountPreviewSnapshot, isPreview: true })
+    if (!rendererIpcAvailable) return accept({ status: 'signed-out' })
 
-    const bridge = readCloudAccountBridge()
-    if (!bridge) {
-      const next: CloudAccountState = { status: 'signed-out' }
-      setState(next)
-      return next
-    }
-
-    setState((current) => (current.status === 'ready' ? current : { status: 'loading' }))
     try {
-      const snapshot = await bridge.getSnapshot()
-      const next: CloudAccountState = { status: 'ready', snapshot, isPreview: false }
-      setState(next)
-      return next
+      const snapshot = Result.unwrap(await rendererIpc.app.account.getCloudAccountSnapshot())
+      if (!mounted.current || readEpoch.current !== epoch) return null
+      return accept({ status: 'ready', snapshot, isPreview: false })
     } catch (error) {
+      if (!mounted.current || readEpoch.current !== epoch) return null
+      // Main 已撤销旧会话请求；这不是当前账号的网络失败，也不能据此确认登录。
+      if (error instanceof AppError && error.code === 'STALE_SESSION') {
+        if (stateRef.current.status === 'loading') publishState({ status: 'signed-out' })
+        settleSignInRequest(request, false)
+        return null
+      }
       Log.tag('cloud-account').warn('Failed to load the cloud account snapshot', error)
-      const next: CloudAccountState =
-        error instanceof AppError && error.code === 'DEVICE_REVOKED'
-          ? { status: 'signed-out', reason: 'device-revoked' }
-          : error instanceof AppError && error.code === 'SESSION_REPLACED'
-            ? { status: 'signed-out', reason: 'session-replaced' }
-            : error instanceof AppError && error.code === 'AUTH'
-              ? { status: 'signed-out' }
-              : { status: 'local-only' }
-      setState(next)
-      return next
+      return accept(authenticationFailureState(error) ?? { status: 'local-only' })
     }
-  }, [previewEnabled])
+  }, [previewEnabled, publishState, settleSignInRequest])
 
-  const signIn = useCallback(async (email: string, password: string): Promise<void> => {
-    const bridge = readCloudAccountBridge()
-    if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
-    try {
-      const snapshot = await bridge.signIn(email, password)
-      setState({ status: 'ready', snapshot, isPreview: false })
-    } catch (error) {
-      setState({ status: 'signed-out' })
-      throw error
-    }
-  }, [])
-
-  const signInWithGoogle = useCallback(async (): Promise<void> => {
-    const bridge = readCloudAccountBridge()
-    if (!bridge) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
-    try {
-      const snapshot = await bridge.signInWithGoogle()
-      setState({ status: 'ready', snapshot, isPreview: false })
-    } catch (error) {
-      setState({ status: 'signed-out' })
-      throw error
-    }
-  }, [])
+  const performSignIn = useCallback(
+    async (
+      operation: () => ReturnType<typeof rendererIpc.app.account.signInCloudAccount>
+    ): Promise<void> => {
+      if (!rendererIpcAvailable) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
+      const mutation: AccountMutation = { kind: 'sign-in', snapshotReceived: false }
+      const request = pendingSignInRef.current
+      mutationRef.current = mutation
+      readEpoch.current += 1
+      try {
+        const snapshot = Result.unwrap(await operation())
+        if (!mounted.current || mutationRef.current !== mutation)
+          throw new AppError('CANCELLED', '登录请求已被撤销。')
+        // 本次登录通常先收到 Main 广播；不能再用较早的 IPC 回执覆盖该真值。
+        if (!mutation.snapshotReceived) {
+          readEpoch.current += 1
+          publishState({ status: 'ready', snapshot, isPreview: false })
+        }
+        settleSignInRequest(request, stateRef.current.status === 'ready')
+      } catch (error) {
+        if (
+          mounted.current &&
+          mutationRef.current === mutation &&
+          !mutation.snapshotReceived &&
+          !(error instanceof AppError && error.code === 'STALE_SESSION')
+        ) {
+          readEpoch.current += 1
+          publishState(authenticationFailureState(error) ?? { status: 'signed-out' })
+        }
+        throw error
+      } finally {
+        if (mutationRef.current === mutation) mutationRef.current = null
+      }
+    },
+    [publishState, settleSignInRequest]
+  )
+  const signIn = useCallback(
+    (email: string, password: string): Promise<void> =>
+      performSignIn(() => rendererIpc.app.account.signInCloudAccount({ email, password })),
+    [performSignIn]
+  )
+  const signInWithGoogle = useCallback(
+    (): Promise<void> =>
+      performSignIn(() => rendererIpc.app.account.signInCloudAccountWithGoogle({})),
+    [performSignIn]
+  )
 
   const signOut = useCallback(async (): Promise<void> => {
-    const bridge = readCloudAccountBridge()
-    if (bridge && !previewEnabled) {
-      try {
-        await bridge.signOut()
-      } catch (error) {
-        Log.tag('cloud-account').warn('Failed to sign out of the cloud account', error)
-        setState({ status: 'signed-out' })
-        return
+    const mutation: AccountMutation = { kind: 'sign-out' }
+    mutationRef.current = mutation
+    readEpoch.current += 1
+    settleSignInRequest(pendingSignInRef.current, false)
+    try {
+      if (rendererIpcAvailable && !previewEnabled)
+        Result.unwrap(await rendererIpc.app.account.signOutCloudAccount())
+    } catch (error) {
+      Log.tag('cloud-account').warn('Failed to sign out of the cloud account', error)
+    } finally {
+      if (mutationRef.current === mutation) {
+        mutationRef.current = null
+        readEpoch.current += 1
+        publishState({ status: 'signed-out' })
       }
     }
-    setState({ status: 'signed-out' })
-  }, [previewEnabled])
-
-  const settleSignInRequest = useCallback((signedIn: boolean): void => {
-    const pending = pendingSignInRef.current
-    pendingSignInRef.current = null
-    pending?.resolve(signedIn)
-  }, [])
+  }, [previewEnabled, publishState, settleSignInRequest])
 
   const requestSignIn = useCallback((): Promise<boolean> => {
-    if (state.status === 'ready') return Promise.resolve(true)
+    if (!mounted.current || mutationRef.current?.kind === 'sign-out') return Promise.resolve(false)
+    if (stateRef.current.status === 'ready') return Promise.resolve(true)
     if (pendingSignInRef.current) return pendingSignInRef.current.promise
-    let resolveRequest: (signedIn: boolean) => void = () => undefined
-    const promise = new Promise<boolean>((resolve) => {
-      resolveRequest = resolve
-    })
-    pendingSignInRef.current = { promise, resolve: resolveRequest }
-    void refresh().then((refreshed) => {
-      if (refreshed.status === 'ready') {
-        settleSignInRequest(true)
-        return
-      }
-      setSignInDialogOpen(true)
-    })
-    return promise
-  }, [refresh, settleSignInRequest, state.status])
+    const request = Promise.withResolvers<boolean>()
+    pendingSignInRef.current = request
+    void refresh()
+    return request.promise
+  }, [refresh])
 
-  const invokeAuthenticated = useCallback(async <T,>(operation: () => Promise<T>): Promise<T> => {
-    try {
-      return await operation()
-    } catch (error) {
-      if (error instanceof AppError && error.code === 'DEVICE_REVOKED') {
-        setState({ status: 'signed-out', reason: 'device-revoked' })
-      } else if (error instanceof AppError && error.code === 'SESSION_REPLACED') {
-        setState({ status: 'signed-out', reason: 'session-replaced' })
-      } else if (error instanceof AppError && error.code === 'AUTH') {
-        setState({ status: 'signed-out' })
+  const invokeAuthenticated = useCallback(
+    async <T,>(operation: () => Promise<T>): Promise<T> => {
+      const epoch = readEpoch.current
+      try {
+        return await operation()
+      } catch (error) {
+        const next = authenticationFailureState(error)
+        if (next && mounted.current && readEpoch.current === epoch) {
+          readEpoch.current += 1
+          mutationRef.current = null
+          publishState(next)
+          settleSignInRequest(pendingSignInRef.current, false)
+        }
+        throw error
       }
-      throw error
-    }
-  }, [])
+    },
+    [publishState, settleSignInRequest]
+  )
 
   const submitFeedback = useCallback(
     async (input: CloudFeedbackSubmission): Promise<{ readonly id: string }> => {
       if (previewEnabled) return { id: 'preview-feedback' }
-
-      const bridge = readCloudAccountBridge()
-      if (!bridge) {
-        throw new AppError('NETWORK', '请先登录 VelarOS，再提交反馈。')
-      }
-      return invokeAuthenticated(() => bridge.submitFeedback(input))
+      if (!rendererIpcAvailable) throw new AppError('NETWORK', '请先登录 VelarOS，再提交反馈。')
+      return invokeAuthenticated(async () =>
+        Result.unwrap(
+          await rendererIpc.app.account.submitCloudAccountFeedback({
+            ...input,
+            evidencePackage: {
+              ...input.evidencePackage,
+              bytes: input.evidencePackage.bytes.slice(),
+            },
+          })
+        )
+      )
     },
     [invokeAuthenticated, previewEnabled]
   )
-
   const getRewards = useCallback(async (): Promise<CloudAccountRewardsSnapshot> => {
     if (previewEnabled) return CloudAccountPreviewRewards
-    const bridge = readCloudAccountBridge()
-    if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
-    return invokeAuthenticated(() => bridge.getRewards())
+    if (!rendererIpcAvailable) throw new AppError('NETWORK', '请先登录 VelarOS。')
+    return invokeAuthenticated(async () =>
+      Result.unwrap(await rendererIpc.app.account.getCloudAccountRewards())
+    )
   }, [invokeAuthenticated, previewEnabled])
 
   const updateManagedModelSelection = useCallback(
     async (model: string): Promise<void> => {
       if (previewEnabled) {
-        setState((current) =>
-          current.status === 'ready'
-            ? {
-                ...current,
-                snapshot: {
-                  ...current.snapshot,
-                  managedModels: current.snapshot.managedModels?.map((config) =>
-                    config.providerId === 'velaros'
-                      ? {
-                          ...config,
-                          routePolicy: { ...config.routePolicy, selectedModel: model },
-                        }
-                      : config
-                  ),
-                },
-              }
-            : current
-        )
+        const current = stateRef.current
+        if (current.status === 'ready')
+          publishState({
+            ...current,
+            snapshot: {
+              ...current.snapshot,
+              managedModels: current.snapshot.managedModels?.map((config) =>
+                config.providerId === 'velaros'
+                  ? { ...config, routePolicy: { ...config.routePolicy, selectedModel: model } }
+                  : config
+              ),
+            },
+          })
         return
       }
-      const bridge = readCloudAccountBridge()
-      if (!bridge) throw new AppError('NETWORK', '请先登录 VelarOS。')
-      const managedModel = await invokeAuthenticated(() =>
-        bridge.updateManagedModelSelection(model)
+      if (!rendererIpcAvailable) throw new AppError('NETWORK', '请先登录 VelarOS。')
+      const epoch = readEpoch.current
+      const managedModel = await invokeAuthenticated(async () =>
+        Result.unwrap(await rendererIpc.app.account.updateCloudManagedModelSelection(model))
       )
-      setState((current) =>
-        current.status === 'ready'
-          ? {
-              ...current,
-              snapshot: {
-                ...current.snapshot,
-                managedModels: current.snapshot.managedModels?.map((config) =>
-                  config.providerId === managedModel.providerId ? managedModel : config
-                ),
-              },
-            }
-          : current
-      )
+      if (!mounted.current || readEpoch.current !== epoch) return
+      const current = stateRef.current
+      if (current.status === 'ready')
+        publishState({
+          ...current,
+          snapshot: {
+            ...current.snapshot,
+            managedModels: current.snapshot.managedModels?.map((config) =>
+              config.providerId === managedModel.providerId ? managedModel : config
+            ),
+          },
+        })
     },
-    [invokeAuthenticated, previewEnabled]
+    [invokeAuthenticated, previewEnabled, publishState]
   )
 
   const openWebsitePage = useCallback(async (target: CloudWebsitePageTarget): Promise<void> => {
-    const bridge = readCloudAccountBridge()
-    if (!bridge) return
+    if (!rendererIpcAvailable) return
     try {
-      await bridge.openWebsitePage(target)
+      Result.unwrap(await rendererIpc.app.account.openCloudWebsitePage(target))
     } catch (error) {
       Log.tag('cloud-account').warn('Failed to open the configured VelarOS website', error)
     }
   }, [])
-
   const openAccountPage = useCallback(
     async (target: CloudAccountPageTarget): Promise<void> => {
       if (previewEnabled) return
-      const bridge = readCloudAccountBridge()
-      if (!bridge) {
-        throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
-      }
+      if (!rendererIpcAvailable) throw new AppError('NETWORK', 'VelarOS 账户服务不可用。')
       try {
-        await bridge.openAccountPage(target)
+        Result.unwrap(await rendererIpc.app.account.openCloudAccountPage(target))
       } catch (error) {
         Log.tag('cloud-account').warn('Failed to open a VelarOS account page', error)
         throw error
@@ -326,29 +321,38 @@ export function CloudAccountProvider({
     [previewEnabled]
   )
 
-  useEffect((): void => {
+  useEffect(() => {
+    if (previewEnabled || !rendererIpcAvailable) return
+    const unsubscribeInvalidation = rendererIpc.app.account.onCloudAccountSessionInvalidated(
+      (event) => {
+        readEpoch.current += 1
+        mutationRef.current = null
+        publishState({ status: 'signed-out', reason: event.reason })
+        settleSignInRequest(pendingSignInRef.current, false)
+      }
+    )
+    const unsubscribeSnapshot = rendererIpc.app.account.onCloudAccountSnapshotChanged(
+      (snapshot) => {
+        readEpoch.current += 1
+        const mutation = mutationRef.current
+        if (mutation?.kind === 'sign-in') mutation.snapshotReceived = true
+        publishState({ status: 'ready', snapshot, isPreview: false })
+        settleSignInRequest(pendingSignInRef.current, true)
+      }
+    )
+    return () => {
+      unsubscribeInvalidation()
+      unsubscribeSnapshot()
+    }
+  }, [previewEnabled, publishState, settleSignInRequest])
+
+  useEffect(() => {
+    mutationRef.current = null
+    settleSignInRequest(pendingSignInRef.current, false)
     void refresh()
-  }, [refresh])
+  }, [refresh, settleSignInRequest])
 
-  useEffect(() => {
-    if (previewEnabled) return
-    const bridge = readCloudAccountBridge()
-    if (!bridge) return
-    return bridge.onSessionInvalidated((event) => {
-      setState({ status: 'signed-out', reason: event.reason })
-    })
-  }, [previewEnabled])
-
-  useEffect(() => {
-    if (previewEnabled) return
-    const bridge = readCloudAccountBridge()
-    if (!bridge?.onSnapshotChanged) return
-    return bridge.onSnapshotChanged((snapshot) => {
-      setState({ status: 'ready', snapshot, isPreview: false })
-    })
-  }, [previewEnabled])
-
-  // 管理后台授权可能在应用运行期间变化；窗口重新获得焦点时立即取 Cloud 真值。
+  // 焦点与心跳共用读取所有权和错误分类，不能各自覆盖账号状态。
   useEffect(() => {
     if (previewEnabled) return
     const handleFocus = (): void => {
@@ -359,50 +363,26 @@ export function CloudAccountProvider({
   }, [previewEnabled, refresh])
 
   useEffect(() => {
-    if (previewEnabled || state.status !== 'ready') return
-    const bridge = readCloudAccountBridge()
-    if (!bridge) return
+    if (previewEnabled || !rendererIpcAvailable || state.status !== 'ready') return
     let cancelled = false
-    let heartbeatTimer: Nullable<ReturnType<typeof heartbeatTimers.after>> = null
-
-    const scheduleNextCheck = (): void => {
-      if (cancelled) return
-      heartbeatTimer = heartbeatTimers.after(DesktopSessionHeartbeatMs, () => void checkSession(), {
-        label: 'cloud-account.session-heartbeat',
-      })
+    let timer: Nullable<ReturnType<typeof heartbeatTimers.after>> = null
+    const schedule = (): void => {
+      timer = heartbeatTimers.after(
+        DesktopSessionHeartbeatMs,
+        () => {
+          void refresh().then(() => {
+            if (!cancelled && stateRef.current.status === 'ready') schedule()
+          })
+        },
+        { label: 'cloud-account.session-heartbeat' }
+      )
     }
-
-    const checkSession = async (): Promise<void> => {
-      try {
-        const snapshot = await bridge.getSnapshot()
-        if (!cancelled) setState({ status: 'ready', snapshot, isPreview: false })
-      } catch (error) {
-        if (cancelled) return
-        if (error instanceof AppError && error.code === 'DEVICE_REVOKED') {
-          setState({ status: 'signed-out', reason: 'device-revoked' })
-          return
-        }
-        if (error instanceof AppError && error.code === 'SESSION_REPLACED') {
-          setState({ status: 'signed-out', reason: 'session-replaced' })
-          return
-        }
-        if (error instanceof AppError && error.code === 'AUTH') {
-          setState({ status: 'signed-out' })
-          return
-        }
-        Log.tag('cloud-account').warn('Cloud account heartbeat failed', error)
-        setState({ status: 'local-only' })
-        return
-      }
-      scheduleNextCheck()
-    }
-
-    scheduleNextCheck()
+    schedule()
     return () => {
       cancelled = true
-      heartbeatTimer?.cancel()
+      timer?.cancel()
     }
-  }, [heartbeatTimers, previewEnabled, state.status])
+  }, [heartbeatTimers, previewEnabled, refresh, state.status])
 
   const value: CloudAccountContextValue = {
     state,
@@ -417,7 +397,7 @@ export function CloudAccountProvider({
     openWebsitePage,
     openAccountPage,
   }
-
+  const dialogRequest = pendingSignInRef.current
   return (
     <CloudAccountContext.Provider value={value}>
       {children}
@@ -427,10 +407,10 @@ export function CloudAccountProvider({
         signInWithGoogle={signInWithGoogle}
         openWebsitePage={openWebsitePage}
         onOpenChange={(open) => {
-          setSignInDialogOpen(open)
-          if (!open && state.status !== 'ready') settleSignInRequest(false)
+          if (!dialogRequest || pendingSignInRef.current !== dialogRequest) return
+          if (open) setSignInDialogOpen(true)
+          else settleSignInRequest(dialogRequest, false)
         }}
-        onSignedIn={() => settleSignInRequest(true)}
       />
     </CloudAccountContext.Provider>
   )
@@ -438,9 +418,8 @@ export function CloudAccountProvider({
 
 export function useCloudAccount(): CloudAccountContextValue {
   const value = useContext(CloudAccountContext)
-  if (!value) {
+  if (!value)
     throw new AppError('INVARIANT', 'useCloudAccount 必须在 CloudAccountProvider 内使用。')
-  }
   return value
 }
 
@@ -455,4 +434,18 @@ export function useCloudManagedModelConfigs(): readonly CloudManagedModelConfig[
     () => (state.status === 'ready' ? getAuthorizedCloudManagedModels(state.snapshot) : []),
     [state]
   )
+}
+
+function authenticationFailureState(error: unknown): Nullable<CloudAccountState> {
+  if (!(error instanceof AppError)) return null
+  switch (error.code) {
+    case 'DEVICE_REVOKED':
+      return { status: 'signed-out', reason: 'device-revoked' }
+    case 'SESSION_REPLACED':
+      return { status: 'signed-out', reason: 'session-replaced' }
+    case 'AUTH':
+      return { status: 'signed-out' }
+    default:
+      return null
+  }
 }
