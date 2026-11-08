@@ -68,10 +68,11 @@ void test('较早会话的chunk和manifest暂存不会覆盖同步新转录，�
     assert.deepEqual(await store.saveSession(SessionId, snapshot('new')), { status: 'committed' })
     const invalid = snapshot('bad')
     Reflect.set(invalid, 'version', 0)
-    assert.deepEqual(await store.saveSession(SessionId, invalid), {
-      status: 'not-committed',
-      reason: 'not-applied',
-    })
+    await assert.rejects(store.saveSession(SessionId, invalid), { code: 'VALIDATION' })
+    assert.throws(() => store.saveSessionSync(SessionId, invalid), { code: 'VALIDATION' })
+    assert.deepEqual((await store.loadSessionMessages(SessionId))[0]?.blocks, [
+      { type: 'text', text: 'new' },
+    ])
   } finally {
     resume()
     restoreDataRoot()

@@ -1,24 +1,36 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { normalizeMessages } from '@main/domain/rules/HistoryTimeline'
+import { branchTimelineKey, ChatSessionStorageVersion } from '@velaros/ipc'
 
-void test('normalized message envelopes survive a JSON storage round trip', () => {
+import { parseSessionSaveInput } from '@main/domain/rules/HistoryTimeline'
+
+void test('the save boundary preserves opaque messages and rejects timestamps JSON cannot retain', () => {
   for (const timestamp of [0, -1, 1.5, 1_700_000_000_000, Number.NaN, Infinity, -Infinity]) {
-    const normalized = normalizeMessages([
-      {
-        id: 'message',
-        role: 'assistant',
-        timestamp,
-        blocks: [],
-        productMetadata: { preserved: true },
-      },
-    ])
-    const restored = normalizeMessages(JSON.parse(JSON.stringify(normalized)))
-    assert.deepEqual(
-      restored,
-      normalized,
-      `timestamp ${timestamp} cannot change the saved message set`
-    )
+    const input = {
+      version: ChatSessionStorageVersion,
+      session: { activeBranchId: 'main' },
+      timelines: [
+        {
+          key: branchTimelineKey('main'),
+          messages: [
+            {
+              id: 'message',
+              role: 'assistant',
+              timestamp,
+              blocks: [{ type: 'future-block', value: 'opaque' }],
+              productMetadata: { preserved: true },
+            },
+          ],
+        },
+      ],
+    }
+    if (!Number.isFinite(timestamp)) {
+      assert.throws(() => parseSessionSaveInput('session', input), { code: 'VALIDATION' })
+      continue
+    }
+    const parsed = parseSessionSaveInput('session', input)
+    assert.deepEqual(parsed.timelines[0]!.messages, input.timelines[0]!.messages)
+    assert.deepEqual(parseSessionSaveInput('session', JSON.parse(JSON.stringify(input))), parsed)
   }
 })

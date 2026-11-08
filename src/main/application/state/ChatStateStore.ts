@@ -17,6 +17,7 @@ import { readStringScalar } from '@velaros-ai/velaros/core/utils/unknownJsonReco
 import {
   buildSessionManifest,
   createWorkerThreadSummaries,
+  historySnapshotError,
   historyWriteError,
   manifestContentFingerprint,
   mergeLoadedMessages,
@@ -146,7 +147,6 @@ export class ChatStateStore implements ChatStateStoreApi {
     batch: SnapshotWriteBatchApi
   ): Promise<boolean> {
     const parsed = parseSessionSaveInput(sessionId, input)
-    if (!parsed) return false
 
     const dir = this.options.paths.getSessionArchivePath(sessionId)
     const manifestPath = getManifestPathInDir(dir)
@@ -221,7 +221,6 @@ export class ChatStateStore implements ChatStateStoreApi {
 
   private saveSessionSyncNow(sessionId: string, input: ChatSessionStateSaveSnapshot): boolean {
     const parsed = parseSessionSaveInput(sessionId, input)
-    if (!parsed) return false
 
     const dir = this.options.paths.getSessionArchivePath(sessionId)
     const manifestPath = getManifestPathInDir(dir)
@@ -438,18 +437,14 @@ export class ChatStateStore implements ChatStateStoreApi {
    */
   private async buildNextSavePlan(args: {
     existing: Nullable<SessionManifest>
-    session: Record<string, any>
+    session: Record<string, unknown>
     timelineInputs: TimelineSaveInput[]
     workerThreads: Array<Record<string, unknown>>
   }): Promise<SessionSavePlan> {
     const existingTimelines = args.existing
       ? await this.loadTimelineMessagesForPartialInputs(args.existing, args.timelineInputs)
       : new Map<string, ChatPersistedMessageEnvelope[]>()
-    const timelines = this.buildNextTimelineMessages(
-      args.timelineInputs,
-      existingTimelines,
-      args.existing
-    )
+    const timelines = this.buildNextTimelineMessages(args.timelineInputs, existingTimelines)
     return {
       manifest: buildSessionManifest(args.session, timelines, Date.now()),
       timelines,
@@ -461,18 +456,14 @@ export class ChatStateStore implements ChatStateStoreApi {
   /** {@link buildNextSavePlan} 的同步版本，供 beforeunload 路径使用。 */
   private buildNextSavePlanSync(args: {
     existing: Nullable<SessionManifest>
-    session: Record<string, any>
+    session: Record<string, unknown>
     timelineInputs: TimelineSaveInput[]
     workerThreads: Array<Record<string, unknown>>
   }): SessionSavePlan {
     const existingTimelines = args.existing
       ? this.loadTimelineMessagesForPartialInputsSync(args.existing, args.timelineInputs)
       : new Map<string, ChatPersistedMessageEnvelope[]>()
-    const timelines = this.buildNextTimelineMessages(
-      args.timelineInputs,
-      existingTimelines,
-      args.existing
-    )
+    const timelines = this.buildNextTimelineMessages(args.timelineInputs, existingTimelines)
     return {
       manifest: buildSessionManifest(args.session, timelines, Date.now()),
       timelines,
@@ -487,50 +478,32 @@ export class ChatStateStore implements ChatStateStoreApi {
    */
   private buildNextTimelineMessages(
     inputs: TimelineSaveInput[],
-    existing: Map<string, ChatPersistedMessageEnvelope[]>,
-    manifest: Nullable<SessionManifest>
+    existing: Map<string, ChatPersistedMessageEnvelope[]>
   ): Map<string, ChatPersistedMessageEnvelope[]> {
     const timelines = new Map<string, ChatPersistedMessageEnvelope[]>()
     for (const input of inputs) {
-      const existingMessages = existing.get(input.key)
-      const existingCount =
-        manifest?.timelines.find((timeline) => timeline.key === input.key)?.messageCount ?? 0
-      const hasPartialGap =
-        input.partial && isPresent(existingMessages) && input.loadedStart > existingMessages.length
-      if (hasPartialGap) {
-        Log.tag('ChatStateStore').warn('ignored partial session snapshot with message index gap', {
-          timelineKey: input.key,
-          loadedStart: input.loadedStart,
-          existingCount: existingMessages.length,
-          totalCount: input.totalCount,
-        })
-        timelines.set(input.key, existingMessages)
+      if (!input.messagePaging) {
+        timelines.set(input.key, input.messages)
         continue
       }
 
-      const canMergePartial = input.partial && existingMessages
-      const loadedStart = canMergePartial ? input.loadedStart : 0
-      const merged = canMergePartial
-        ? mergeLoadedMessages(existingMessages, input.messages, loadedStart)
-        : input.messages
-      // 分页合并只增不减：renderer 手上只有尾窗，一份陈旧快照的小 totalCount 不该有权
-      // 删掉磁盘上的消息。
-      const totalCount = canMergePartial
-        ? Math.max(input.totalCount ?? 0, existingCount, loadedStart + input.messages.length)
-        : input.messages.length
-
-      timelines.set(input.key, merged.slice(0, totalCount))
+      const existingMessages = existing.get(input.key) ?? []
+      const loadedStart = input.messagePaging.loadedFromIndex
+      if (loadedStart > existingMessages.length) throw historySnapshotError()
+      // 分页只修补已加载区间；陈旧的 totalCount 不拥有裁剪磁盘历史的权限。
+      timelines.set(input.key, mergeLoadedMessages(existingMessages, input.messages, loadedStart))
     }
     return timelines
   }
 
-  /** 增量写 chunk：内容 hash 与旧 manifest 相同则 skip；写完清理 orphan chunk 文件。 */
   /** 只加载本次 partial save 需要合并的 timeline 完整消息。 */
   private async loadTimelineMessagesForPartialInputs(
     manifest: SessionManifest,
     inputs: TimelineSaveInput[]
   ): Promise<Map<string, ChatPersistedMessageEnvelope[]>> {
-    const partialKeys = new Set(inputs.filter((input) => input.partial).map((input) => input.key))
+    const partialKeys = new Set(
+      inputs.filter((input) => isPresent(input.messagePaging)).map((input) => input.key)
+    )
     if (partialKeys.size === 0) return new Map()
 
     const entries = await Promise.all(
@@ -552,7 +525,9 @@ export class ChatStateStore implements ChatStateStoreApi {
     manifest: SessionManifest,
     inputs: TimelineSaveInput[]
   ): Map<string, ChatPersistedMessageEnvelope[]> {
-    const partialKeys = new Set(inputs.filter((input) => input.partial).map((input) => input.key))
+    const partialKeys = new Set(
+      inputs.filter((input) => isPresent(input.messagePaging)).map((input) => input.key)
+    )
     if (partialKeys.size === 0) return new Map()
 
     return new Map(
@@ -560,17 +535,9 @@ export class ChatStateStore implements ChatStateStoreApi {
         .filter((timeline) => partialKeys.has(timeline.key))
         .map((timeline) => [
           timeline.key,
-          timeline.chunks
-            .flatMap((ref) =>
-              this.chunks
-                .loadChunkSync(manifest.sessionId, timeline.key, ref)
-                .messages.map((message, offset) => ({
-                  index: ref.start + offset,
-                  message,
-                }))
-            )
-            .sort((left, right) => left.index - right.index)
-            .map((entry) => entry.message),
+          timeline.chunks.flatMap(
+            (ref) => this.chunks.loadChunkSync(manifest.sessionId, timeline.key, ref).messages
+          ),
         ])
     )
   }
@@ -583,12 +550,14 @@ export class ChatStateStore implements ChatStateStoreApi {
   private async rehydrateSessionForRenderer(
     manifest: SessionManifest,
     sessionDir = this.options.paths.getSessionArchivePath(manifest.sessionId)
-  ): Promise<Record<string, any>> {
+  ): Promise<Record<string, unknown>> {
     const activeWindow = await this.chunks.loadLatestTimelineWindow(
       manifest,
       resolveTimelineRef(manifest)
     )
-    const workerThreads = await this.loadWorkerThreadSummariesForManifest(sessionDir)
+    const workerThreads = await this.workerThreads.loadWorkerThreadSummariesFromPath(
+      getWorkerThreadsPathInDir(sessionDir)
+    )
     return {
       ...manifest.session,
       id: manifest.sessionId,
@@ -596,15 +565,6 @@ export class ChatStateStore implements ChatStateStoreApi {
       messagePaging: activeWindow.messagePaging,
       workerThreads,
     }
-  }
-
-  private async loadWorkerThreadSummariesForManifest(
-    sessionDir: string
-  ): Promise<Array<Record<string, unknown>>> {
-    const summaries = await this.workerThreads.loadWorkerThreadSummariesFromPath(
-      getWorkerThreadsPathInDir(sessionDir)
-    )
-    return summaries
   }
 
   /** 按 sessionId 异步读取 manifest.json。 */
@@ -683,7 +643,6 @@ export class ChatStateStore implements ChatStateStoreApi {
     }
   }
 
-  /** 异步读取单个 chunk 文件。 */
   /** manifest.json 绝对路径（成员 archive/ 存档区内）。 */
   private getManifestPath(sessionId: string): string {
     return getManifestPathInDir(this.options.paths.getSessionArchivePath(sessionId))

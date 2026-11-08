@@ -1,4 +1,4 @@
-import type { ChatPersistedMessageEnvelope } from '@velaros/ipc'
+import type { ChatPersistedMessageEnvelope, ChatPersistedMessagePaging } from '@velaros/ipc'
 import type { ChatSessionToolResultPayload, SerializedMessage } from '@velaros/ipc/protocol'
 
 import type {
@@ -47,7 +47,7 @@ export interface SessionManifest {
   chunkSize: typeof MessageChunkSize
   timelines: MessageTimelineRef[]
   /** StoredChatSession 元数据（title、runtime 等），messages 已 strip。 */
-  session: Record<string, any>
+  session: Record<string, unknown>
 }
 
 /** 单个 chunk 文件 on-disk 格式。 */
@@ -86,11 +86,8 @@ export interface SessionSavePlan {
 export interface TimelineSaveInput {
   key: string
   messages: ChatPersistedMessageEnvelope[]
-  /** partial 模式下已加载窗口的起始 index。 */
-  loadedStart: number
-  totalCount: Nullable<number>
-  /** true 表示只更新了窗口片段，需与磁盘已有 timeline merge。 */
-  partial: boolean
+  /** 有分页信息时只修补已加载窗口，缺席时才是完整时间线。 */
+  messagePaging: Nullable<ChatPersistedMessagePaging>
 }
 
 /** load 时 rehydrate 给 renderer 的 messages + 可选 paging。 */
@@ -101,7 +98,7 @@ export interface TimelineWindow {
 
 /** parseSessionSaveInput 输出：session 元数据 + 显式 timelines。 */
 export interface ParsedSessionSaveInput {
-  session: Record<string, any>
+  session: Record<string, unknown>
   timelines: TimelineSaveInput[]
   workerThreads: Array<Record<string, unknown>>
 }

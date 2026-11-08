@@ -22,7 +22,7 @@ storage/chat/
   execution-spans/                  旧版执行账本，现在只剩删除与孤儿清理
 ```
 
-每个会话只有一条线性时间线，键是 `branch:<activeBranchId>`（`branchTimelineKey`，缺省分支 `main`）；主进程只收这一条，别的时间线输入丢弃。
+每个会话只有一条线性时间线，键是 `branch:<activeBranchId>`（`branchTimelineKey`，缺省分支 `main`）；保存边界校验整份快照，重复、缺失或不属于当前主线的时间线直接拒绝，不裁剪成另一份可覆盖历史的输入。消息外框逐条校验，产品块与扩展字段保持不透明且原样保存。
 
 子 Agent 摘要同时保存执行卡的 `threadId`、稳定身份 `agentId` 和展示名称 `agentName`。同一 Agent 续跑会新增执行卡，但沿用名称；不同 Agent 在成员会话内分配不重复的名称，恢复和重放不重新抽取。稳定身份为必填，不从执行卡编号中推测；摘要与按需详情使用同一解析入口。任务标题和模型显示独立于身份名称。
 
@@ -65,6 +65,7 @@ storage/chat/
 - 关键不变量：磁盘水合完成（`diskSessionHydrated`）前只登记指纹基线、不写盘，水合后补写一次。水合前内存里只有空壳，这时写盘会把空状态盖回磁盘，清掉用户历史。
 - 全量写（卸载、退出）按 folder 取成员：folder 里只要有一个成员可持久化，其余成员一起写，重启后对话结构完整。其它显式写盘点（调试 trace、思考翻译、卡片结算）走 `persistChatSessionToDiskNow`，同样过 `shouldPersistChatSessionToDisk`。
 - 分页会话的保存只修补已加载的窗口，总长只增不减，时间线没有缩短的路径（对话不能回溯）。理由：renderer 手上只有尾窗，一份陈旧快照不能有权删磁盘上的历史。
+- `messagePaging` 缺席才表示完整快照；显式分页即使起点为零也按窗口合并。分页索引必须为非负整数且起点不超过声明总长；非法分页或超出磁盘前缀的窗口拒绝保存，不把非法值修正成完整快照。总长可以落后于新追加的消息，不用于裁剪已有历史。
 - 每份会话快照都带投影游标 `streamRecoveryCheckpoint`，供主进程回收恢复日志；流进行中还带 `streamRecoveryPendingState`（HTML 制品协议缓冲、未收口的 done/end 等），供重载后接着解析。
 
 ### 主进程
@@ -72,7 +73,7 @@ storage/chat/
 - `HistoryService` 统管写入、加载、删除与关闭；`HistoryIpc` 注册 14 条持久化通道，参数 schema 在 `src/main/adapters/ipc/HistoryRequestSchemas.ts`，请求与结果类型在 `packages/ipc/src/chatPersistenceContracts.ts`。
 - 应用退出先停止会话执行与后台生产者，再关闭全部窗口并等待 `closed`；这期间历史 IPC、存储与日志保持可用，让 `beforeunload` 同步保存完成。随后 `HistoryService.close()` 排空保存触发的异步观察与恢复确认，再关闭恢复日志、应用日志，最终释放数据目录锁。
 - 三个 store 各持一个 `SnapshotWriteQueue`（`src/main/infrastructure/storage/`，基于 Core 的 `createKeyedSerialQueue`）：同一会话串行、会话之间并行，注册表共用一个写入键。异步写先暂存再提交；同步写让此前已准入的异步快照作废，迟到的旧快照不会盖掉新内容。输入在准入时克隆，排队期间调用方改对象不影响已提交的请求。
-- 写之前必须读懂已有的 manifest：损坏或读不了就拒绝写（`historyWriteError`），只有文件不存在才当新会话。理由：分页合并要以盘上完整时间线为底，读不懂还写等于丢历史。
+- 写之前必须读懂已有的 manifest：损坏或读不了就拒绝写（`historyWriteError`），只有文件不存在才当新会话。索引的分片引用必须连续、完整且与主线一致；分页合并还必须读到所有被引用的分片，并核对当前版本、身份、消息外框、区间与内容哈希。缺片或坏片沿读取错误上报，不作为空消息参与合并。理由：分页合并要以盘上完整时间线为底，读不懂还写等于丢历史。
 - 每层先比指纹再落笔：manifest 内容指纹不变就不写；分片按内容哈希跳过未变的，删掉不再引用的时间线目录；子 Agent 摘要与详情分别比较；载荷逐个比内容。单个 JSON 文件原子写（`@velaros-ai/core/utils/FilePersistence`）；一次保存涉及的多个文件在同一个同步提交段里依次改名发布（`SnapshotWriteBatch`），只保证进程内顺序，不是断电事务。
 - 防误删：磁盘已有消息、而本次所有时间线都为空时忽略这次保存（`shouldIgnoreDestructiveEmptySave`）。
 - 会话快照提交成功后，先通知观察者（`SessionInspectionService`：hook 的会话索引与使用统计），再按快照里的游标确认恢复日志，日志随之裁剪。理由：只有权威快照已落盘，恢复日志里对应的那一段才可以丢。

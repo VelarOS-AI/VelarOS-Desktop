@@ -18,7 +18,8 @@ import { SessionSearchService } from '@main/application/services/SessionSearchSe
 import { ChatFolderRegistryStore } from '@main/application/state/ChatFolderRegistryStore'
 import { ChatPayloadStore } from '@main/application/state/ChatPayloadStore'
 import { ChatStateStore } from '@main/application/state/ChatStateStore'
-import { ChatSessionStateFileName } from '@main/utils/history'
+import type { SessionManifest } from '@main/domain/types/HistoryTypes'
+import { ChatSessionStateFileName, getChunkPath } from '@main/utils/history'
 
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), 'velaros-chat-history-'))
@@ -233,6 +234,182 @@ void test('partial saves preserve the unseen prefix and an empty snapshot never 
   }
 })
 
+void test('invalid paging and malformed timelines reject both saves without changing the archive', async () => {
+  const f = await fixture()
+  try {
+    const initial = snapshot(180)
+    await f.state.saveSession('session', initial)
+    const path = join(f.pathOf('session'), ChatSessionStateFileName)
+    const original = await readFile(path, 'utf8')
+    const invalidPaging: unknown[] = [
+      {},
+      { loadedFromIndex: -1, totalCount: 180 },
+      { loadedFromIndex: 160.5, totalCount: 180 },
+      { loadedFromIndex: 160, totalCount: 180.5 },
+      { loadedFromIndex: 181, totalCount: 180 },
+      { loadedFromIndex: Number.NaN, totalCount: 180 },
+      { loadedFromIndex: 160, totalCount: Infinity },
+      { loadedFromIndex: '160', totalCount: 180 },
+    ]
+    const inputs = invalidPaging.map((paging) => {
+      const input = snapshot(1)
+      Reflect.set(input.timelines[0]!, 'messagePaging', paging)
+      return input
+    })
+    const invalidMessage = snapshot(2)
+    Reflect.deleteProperty(invalidMessage.timelines[0]!.messages[0]!, 'blocks')
+    const duplicateTimeline = snapshot(1)
+    duplicateTimeline.timelines.push(duplicateTimeline.timelines[0]!)
+    const wrongTimeline = snapshot(1)
+    wrongTimeline.timelines[0]!.key = branchTimelineKey('unrelated')
+    const missingTimeline = snapshot(1)
+    missingTimeline.timelines = []
+    for (const input of [
+      ...inputs,
+      invalidMessage,
+      duplicateTimeline,
+      wrongTimeline,
+      missingTimeline,
+    ]) {
+      await assert.rejects(f.state.saveSession('session', input), { code: 'VALIDATION' })
+      assert.throws(() => f.state.saveSessionSync('session', input), { code: 'VALIDATION' })
+      assert.equal(await readFile(path, 'utf8'), original)
+    }
+    assert.deepEqual(await f.state.loadSessionMessages('session'), initial.timelines[0]!.messages)
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('a declared window starting at zero preserves the saved suffix and stale counts cannot truncate', async () => {
+  const f = await fixture()
+  try {
+    const initial = snapshot(180)
+    await f.state.saveSession('session', initial)
+    const input = snapshot(2)
+    input.timelines[0]!.messagePaging = { loadedFromIndex: 0, totalCount: 0 }
+    input.timelines[0]!.messages[0]!.blocks = [{ type: 'text', text: 'revised' }]
+    await f.state.saveSession('session', input)
+    assert.deepEqual(await f.state.loadSessionMessages('session'), [
+      ...input.timelines[0]!.messages,
+      ...initial.timelines[0]!.messages.slice(2),
+    ])
+    input.timelines[0]!.messages[0]!.blocks = [{ type: 'text', text: 'sync revision' }]
+    f.state.saveSessionSync('session', input)
+    assert.deepEqual(await f.state.loadSessionMessages('session'), [
+      ...input.timelines[0]!.messages,
+      ...initial.timelines[0]!.messages.slice(2),
+    ])
+    // 新会话的零起点窗口可以实体化；正起点的尾窗不能凭空补齐缺失前缀。
+    await f.state.saveSession('fresh', input)
+    assert.deepEqual(await f.state.loadSessionMessages('fresh'), input.timelines[0]!.messages)
+    input.timelines[0]!.messagePaging = { loadedFromIndex: 181, totalCount: 182 }
+    for (const sessionId of ['session', 'missing']) {
+      await assert.rejects(f.state.saveSession(sessionId, input), { code: 'VALIDATION' })
+      assert.throws(() => f.state.saveSessionSync(sessionId, input), { code: 'VALIDATION' })
+    }
+    assert.equal((await f.state.loadSessionMessages('session')).length, 180)
+    await assert.rejects(stat(join(f.members, 'missing')), { code: 'ENOENT' })
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('missing, corrupt or mismatched chunks stop partial saves before any archive write', async () => {
+  const f = await fixture()
+  try {
+    await f.state.saveSession('session', snapshot(180))
+    const manifestPath = join(f.pathOf('session'), ChatSessionStateFileName)
+    const originalManifest = await readFile(manifestPath, 'utf8')
+    const chunkPath = getChunkPath(f.pathOf('session'), branchTimelineKey('main'), '00000000')
+    const originalChunk = await readFile(chunkPath, 'utf8')
+    const input = snapshot(1)
+    input.timelines[0]!.messagePaging = { loadedFromIndex: 179, totalCount: 180 }
+    const corruptBodies: Array<Nullable<string>> = [null, '{broken chunk']
+    for (const patch of [
+      { version: 2 },
+      { sessionId: 'other' },
+      { timelineKey: branchTimelineKey('other') },
+      { chunkId: '00000064' },
+      { start: 1 },
+      { end: 63 },
+      { messages: [] },
+      { messages: [{ ...message(0), blocks: null }] },
+      // 外框仍有效，内容哈希揭示正文已经不属于当前索引。
+      {
+        messages: Array.from({ length: 64 }, (_, index) => ({ ...message(index), revised: true })),
+      },
+    ])
+      corruptBodies.push(JSON.stringify({ ...JSON.parse(originalChunk), ...patch }))
+    for (const body of corruptBodies) {
+      if (body === null) await rm(chunkPath)
+      else await writeFile(chunkPath, body)
+      await assert.rejects(f.state.loadSessionMessages('session'), { code: 'STORAGE_READ_FAILED' })
+      await assert.rejects(f.state.saveSession('session', input), { code: 'STORAGE_READ_FAILED' })
+      assert.throws(() => f.state.saveSessionSync('session', input), {
+        code: 'STORAGE_READ_FAILED',
+      })
+      assert.equal(await readFile(manifestPath, 'utf8'), originalManifest)
+      if (body === null) await assert.rejects(stat(chunkPath), { code: 'ENOENT' })
+      else assert.equal(await readFile(chunkPath, 'utf8'), body)
+      await writeFile(chunkPath, originalChunk)
+    }
+    // 受损分片落在首屏窗口里时，展示入口也不能交付错位的残缺消息。
+    const latestChunk = getChunkPath(f.pathOf('session'), branchTimelineKey('main'), '00000128')
+    await writeFile(latestChunk, '{broken chunk')
+    assert.equal(await f.state.loadSession('session'), null)
+    assert.equal((await f.state.loadStartupSessionState('session')).activeEntry, null)
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('structurally corrupt manifests reject saving instead of dropping invalid references', async () => {
+  const f = await fixture()
+  try {
+    await f.state.saveSession('session', snapshot(180))
+    const path = join(f.pathOf('session'), ChatSessionStateFileName)
+    const original = await readFile(path, 'utf8')
+    for (const corrupt of [
+      (manifest: SessionManifest) => {
+        manifest.timelines[0]!.chunks.splice(1, 1)
+      },
+      (manifest: SessionManifest) => {
+        manifest.timelines[0]!.chunks[0]!.start = 1
+      },
+      (manifest: SessionManifest) => {
+        manifest.timelines[0]!.chunks[0]!.count = 63
+      },
+      (manifest: SessionManifest) => {
+        manifest.timelines[0]!.chunks[0]!.id = '../outside'
+      },
+      (manifest: SessionManifest) => {
+        manifest.timelines[0]!.messageCount = 179
+      },
+      (manifest: SessionManifest) => {
+        manifest.activeTimelineKey = branchTimelineKey('missing')
+      },
+      (manifest: SessionManifest) => {
+        manifest.timelines.push(manifest.timelines[0]!)
+      },
+    ]) {
+      const manifest = JSON.parse(original)
+      corrupt(manifest)
+      const raw = JSON.stringify(manifest)
+      await writeFile(path, raw)
+      await assert.rejects(f.state.saveSession('session', snapshot(1)), {
+        code: 'STORAGE_READ_FAILED',
+      })
+      assert.throws(() => f.state.saveSessionSync('session', snapshot(1)), {
+        code: 'STORAGE_READ_FAILED',
+      })
+      assert.equal(await readFile(path, 'utf8'), raw)
+    }
+  } finally {
+    await f.dispose()
+  }
+})
+
 void test('accepted snapshots are isolated from producer mutation while waiting for disk', async () => {
   const f = await fixture()
   try {
@@ -367,12 +544,15 @@ void test('history service commits real snapshots before acknowledging and delet
   })
   const input = snapshot(180)
   input.session.streamRecoveryCheckpoint = { version: 1, sequence: 12 }
+  let acknowledged = 0
+  let saved = 0
   const service = new HistoryService({
     state: f.state,
     payloads,
     folders: f.folders,
     recovery: {
       acknowledge: async (id, sequence) => {
+        acknowledged += 1
         assert.equal(sequence, 12)
         const entries = await f.state.loadAllSessions()
         assert.equal(entries[0].sessionId, id)
@@ -382,13 +562,38 @@ void test('history service commits real snapshots before acknowledging and delet
       flush: async () => {},
     },
     stopSession: async () => {},
-    observers: [],
+    observers: [
+      {
+        name: 'test',
+        saved: () => {
+          saved += 1
+        },
+      },
+    ],
   })
   try {
     const saving = service.saveSession({ sessionId: 'session', snapshot: input })
     input.session.title = 'mutated after admission'
     input.session.streamRecoveryCheckpoint = { version: 1, sequence: 999 }
     await saving
+    assert.equal(acknowledged, 1)
+    assert.equal(saved, 1)
+    for (const paging of [
+      { loadedFromIndex: -1, totalCount: 180 },
+      { loadedFromIndex: 181, totalCount: 182 },
+    ]) {
+      const invalid = snapshot(1)
+      invalid.timelines[0]!.messagePaging = paging
+      invalid.session.streamRecoveryCheckpoint = { version: 1, sequence: 999 }
+      await assert.rejects(service.saveSession({ sessionId: 'session', snapshot: invalid }), {
+        code: 'VALIDATION',
+      })
+      assert.throws(() => service.saveSessionSync({ sessionId: 'session', snapshot: invalid }), {
+        code: 'VALIDATION',
+      })
+    }
+    assert.equal(acknowledged, 1)
+    assert.equal(saved, 1)
     await service.deleteSession('session')
     await assert.rejects(stat(f.pathOf('session')), { code: 'ENOENT' })
     assert.deepEqual(await f.state.loadAllSessions(), [])

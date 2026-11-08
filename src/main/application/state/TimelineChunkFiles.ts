@@ -4,10 +4,13 @@ import { join } from 'node:path'
 
 import type { ChatPersistedMessageEnvelope } from '@velaros/ipc'
 
-import { isString, Log } from '@velaros-ai/velaros/core'
 import { writeJsonFileAtomicallySync } from '@velaros-ai/velaros/core/utils/FilePersistence'
 
-import { findExistingChunkRef, normalizeMessages } from '../../domain/rules/HistoryTimeline'
+import {
+  findExistingChunkRef,
+  historyWriteError,
+  parseMessageChunk,
+} from '../../domain/rules/HistoryTimeline'
 import type {
   MessageChunkRef,
   MessageTimelineRef,
@@ -117,16 +120,13 @@ export class TimelineChunkFiles {
     const chunks = await Promise.all(
       refs.map((ref) => this.loadChunk(manifest.sessionId, timeline.key, ref))
     )
-    return chunks
-      .flatMap((chunk) =>
-        chunk.messages.map((message, offset) => ({
-          index: chunk.start + offset,
-          message,
-        }))
+    // 索引已验证为连续有序，分片只需切出与请求相交的区间。
+    return chunks.flatMap((chunk) =>
+      chunk.messages.slice(
+        Math.max(0, start - chunk.start),
+        Math.min(chunk.messages.length, end - chunk.start)
       )
-      .filter((entry) => entry.index >= start && entry.index < end)
-      .sort((left, right) => left.index - right.index)
-      .map((entry) => entry.message)
+    )
   }
 
   private async loadChunk(
@@ -135,74 +135,24 @@ export class TimelineChunkFiles {
     ref: MessageChunkRef
   ): Promise<StoredMessageChunk> {
     const chunkPath = getChunkPath(this.paths.getSessionArchivePath(sessionId), timelineKey, ref.id)
-    const parsed = await this.readChunkFile(chunkPath).catch((error) => {
-      Log.tag('ChatStateStore').warn('failed to read message chunk', {
-        path: chunkPath,
-        error,
-      })
-      return null
-    })
-    return {
-      version: MessageChunkSchemaVersion,
-      sessionId,
-      timelineKey,
-      chunkId: ref.id,
-      start: ref.start,
-      end: ref.end,
-      messages: parsed?.messages ?? [],
+    try {
+      return parseMessageChunk(await readFile(chunkPath, 'utf-8'), sessionId, timelineKey, ref)
+    } catch (error) {
+      throw historyWriteError(chunkPath, error)
     }
   }
 
-  /** 同步读取单个 chunk；缺失时返回空 messages 占位。 */
+  /** 同步读取同一格式；被索引引用的分片缺失也必须拒绝合并。 */
   public loadChunkSync(
     sessionId: string,
     timelineKey: string,
     ref: MessageChunkRef
   ): StoredMessageChunk {
     const chunkPath = getChunkPath(this.paths.getSessionArchivePath(sessionId), timelineKey, ref.id)
-    const parsed = this.readChunkFileSync(chunkPath)
-    return {
-      version: MessageChunkSchemaVersion,
-      sessionId,
-      timelineKey,
-      chunkId: ref.id,
-      start: ref.start,
-      end: ref.end,
-      messages: parsed?.messages ?? [],
-    }
-  }
-
-  /** 解析 chunk JSON 并 normalize messages。 */
-  private async readChunkFile(path: string): Promise<StoredMessageChunk> {
-    const raw = await readFile(path, 'utf-8')
-    const parsed = JSON.parse(raw) as StoredMessageChunk
-    return {
-      version: MessageChunkSchemaVersion,
-      sessionId: parsed.sessionId,
-      timelineKey: isString(parsed.timelineKey) ? parsed.timelineKey : '',
-      chunkId: parsed.chunkId,
-      start: parsed.start,
-      end: parsed.end,
-      messages: normalizeMessages(parsed.messages),
-    }
-  }
-
-  /** {@link readChunkFile} 同步版；失败返回 null。 */
-  private readChunkFileSync(path: string): Nullable<StoredMessageChunk> {
     try {
-      const parsed = JSON.parse(readFileSync(path, 'utf-8')) as StoredMessageChunk
-      return {
-        version: MessageChunkSchemaVersion,
-        sessionId: parsed.sessionId,
-        timelineKey: isString(parsed.timelineKey) ? parsed.timelineKey : '',
-        chunkId: parsed.chunkId,
-        start: parsed.start,
-        end: parsed.end,
-        messages: normalizeMessages(parsed.messages),
-      }
+      return parseMessageChunk(readFileSync(chunkPath, 'utf-8'), sessionId, timelineKey, ref)
     } catch (error) {
-      Log.tag('ChatStateStore').warn('failed to parse message chunk', { path, error })
-      return null
+      throw historyWriteError(chunkPath, error)
     }
   }
 
