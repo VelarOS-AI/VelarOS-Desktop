@@ -26,9 +26,6 @@ export type IpcResultResponseValue<C extends IpcRequestChannel> =
 
 export interface IpcSenderEventLike {
   senderFrame?: LooseOptional<IpcSenderFrameLike>
-  sender?: LooseOptional<{
-    getURL?: () => string
-  }>
 }
 
 interface IpcSenderFrameLike {

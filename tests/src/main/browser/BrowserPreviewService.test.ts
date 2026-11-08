@@ -49,7 +49,7 @@ function fixture(t: TestContext) {
     const owner: BrowserPreviewClient = {
       id,
       isDestroyed: () => destroyed,
-      onDestroyed: (listener) => {
+      onDisconnected: (listener) => {
         emitter.once('destroyed', listener)
         return () => {
           emitter.off('destroyed', listener)

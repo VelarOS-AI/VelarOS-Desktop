@@ -1,7 +1,4 @@
-// 用途：锁住 IPC 发送方安全门的**默认方向**——默认校验来源，豁免必须是显式且带理由的一条记录。
-//
-// 这个函数是全应用 IPC 的安全总闸，历史上零测试覆盖；一旦有人把默认值改回「名单外放行」、
-// 把 fail-closed 分支改回 fail-open，或者往豁免表里悄悄塞一条空理由，这个文件必须直接变红。
+// 用途：所有 IPC 都校验实际发送 frame 的身份与来源，通道风险等级不放宽来源门。
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 
@@ -11,11 +8,7 @@ import type { SerializedMessage } from '@velaros/ipc/protocol'
 import { validateIpcRequestArgs } from '../../../../src/main/adapters/ipc/requestSchemas'
 import {
   assertTrustedIpcSender,
-  isHighRiskRendererIpcChannel,
-} from '../../../../src/main/adapters/ipc/senderPolicy'
-import {
   HighRiskRendererIpcChannels,
-  SenderTrustExemptRendererIpcChannels,
 } from '../../../../src/main/adapters/ipc/senderPolicy'
 
 const DevOrigin = 'http://localhost:5173'
@@ -71,7 +64,7 @@ void describe('IPC 发送方安全门', () => {
   void test('默认校验来源：不在高危名单里的通道同样拒绝不可信来源', () => {
     for (const channel of OrdinaryChannels) {
       assert.equal(
-        isHighRiskRendererIpcChannel(channel),
+        HighRiskRendererIpcChannels.has(channel),
         false,
         `${channel} 抽样前提：不在高危名单`
       )
@@ -136,14 +129,20 @@ void describe('IPC 发送方安全门', () => {
     )
   })
 
-  void test('senderFrame.url 缺失时回落到 sender.getURL', () => {
-    assert.doesNotThrow(() =>
-      assertTrustedIpcSender(
-        IpcChannel.System_StartConsoleCommand,
-        { ...mainFrameEvent(), sender: { getURL: () => 'file:///app/index.html' } },
-        { trustedOrigins: TrustedOrigins }
+  void test('实际 frame 来源缺失或不可信时，另一个可信 URL 不能放宽准入', () => {
+    for (const url of [undefined, '', 'https://evil.example/x', 'about:blank']) {
+      const event = {
+        ...mainFrameEvent(url),
+        sender: { getURL: () => 'file:///app/index.html' },
+      }
+      assert.throws(
+        () =>
+          assertTrustedIpcSender(IpcChannel.System_StartConsoleCommand, event, {
+            trustedOrigins: TrustedOrigins,
+          }),
+        /拒绝非可信 renderer 来源/
       )
-    )
+    }
   })
 })
 
@@ -251,20 +250,9 @@ void describe('IPC 通道安全等级名单的防腐', () => {
     )
   })
 
-  void test('来源校验豁免表：每条豁免都必须写下理由', () => {
-    for (const [channel, reason] of SenderTrustExemptRendererIpcChannels) {
-      assert.ok(reason.trim().length >= 8, `豁免通道 ${channel} 缺少可读的豁免理由`)
-    }
-  })
-
-  void test('要害通道不得进入豁免表', () => {
+  void test('要害通道必须配置参数校验', () => {
     for (const channel of CriticalChannels) {
-      assert.equal(
-        SenderTrustExemptRendererIpcChannels.has(channel),
-        false,
-        `${channel} 绝不能豁免来源校验`
-      )
-      assert.equal(isHighRiskRendererIpcChannel(channel), true, `${channel} 必须留在高危名单里`)
+      assert.equal(HighRiskRendererIpcChannels.has(channel), true, `${channel} 必须留在高危名单里`)
     }
   })
 

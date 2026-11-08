@@ -52,9 +52,11 @@ class ChatIpc extends IpcEndpoint {
 
   /** 注册 chat + execution 相关全部 IPC handler。 */
   protected registerHandlers(): void {
-    this.chatService.subscribeWorkingNotesChanged((sessionId) => {
-      typedIpc.renderer.broadcast(IpcChannel.Chat_WorkingNotesChanged, { sessionId })
-    })
+    this.onRelease(
+      this.chatService.subscribeWorkingNotesChanged((sessionId) => {
+        typedIpc.renderer.broadcast(IpcChannel.Chat_WorkingNotesChanged, { sessionId })
+      })
+    )
     this.handleResult(IpcChannel.Chat_ListWorkingNotes, (_event, payload) =>
       this.chatService.handleListWorkingNotes(payload)
     )

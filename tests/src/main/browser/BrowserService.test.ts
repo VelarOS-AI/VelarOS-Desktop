@@ -558,7 +558,7 @@ void test('preview streams can observe external pages without binding a browser 
       {
         id: 100,
         isDestroyed: () => false,
-        onDestroyed: () => () => undefined,
+        onDisconnected: () => () => undefined,
         send: () => undefined,
       },
       { sessionId: 'project' }

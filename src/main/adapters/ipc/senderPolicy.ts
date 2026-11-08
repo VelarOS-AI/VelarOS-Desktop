@@ -71,31 +71,18 @@ export const HighRiskRendererIpcChannels: ReadonlySet<IpcRequestChannel> = new S
   IpcChannel.System_ResizeConsole,
 ])
 
-/** 请求来源默认校验；豁免必须有明确理由。 */
-export const SenderTrustExemptRendererIpcChannels: ReadonlyMap<IpcRequestChannel, string> = new Map<
-  IpcRequestChannel,
-  string
->()
-
-/** 高风险通道要求必备的参数 schema。 */
-export function isHighRiskRendererIpcChannel(channel: IpcRequestChannel): boolean {
-  return HighRiskRendererIpcChannels.has(channel)
-}
-
 /** 校验主 frame 身份和显式来源，失败时拒绝请求。 */
 export function assertTrustedIpcSender(
   channel: IpcRequestChannel,
   event: IpcSenderEventLike,
   options: IpcSenderSecurityOptions = {}
 ): void {
-  if (SenderTrustExemptRendererIpcChannels.has(channel)) return
   const frame = event.senderFrame
   if (!frame || !frame.top || frame.top !== frame) {
     throw new AppError('FORBIDDEN', '拒绝非主 frame 调用 IPC channel', undefined, { channel })
   }
   const origins = new Set(options.trustedOrigins ?? [])
-  if ([frame.url, event.sender?.getURL?.()].some((url) => isTrustedRendererIpcSource(url, origins)))
-    return
+  if (isTrustedRendererIpcSource(frame.url, origins)) return
   throw new AppError('FORBIDDEN', '拒绝非可信 renderer 来源调用 IPC channel', undefined, {
     channel,
   })

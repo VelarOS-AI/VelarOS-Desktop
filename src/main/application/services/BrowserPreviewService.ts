@@ -72,9 +72,9 @@ export class BrowserPreviewService implements BrowserPreviewServiceApi {
     }
     this.clients.set(client.id, stream)
     try {
-      stream.detach = client.onDestroyed(() => {
+      stream.detach = client.onDisconnected(() => {
         void this.release(stream).catch((error) =>
-          this.log.error('Preview window cleanup failed', AppError.from(error))
+          this.log.error('Preview renderer disconnect cleanup failed', AppError.from(error))
         )
       })
       // 在让出执行权之前固定调用参数；后续替换只处理自己的流。

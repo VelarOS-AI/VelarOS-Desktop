@@ -9,7 +9,8 @@ export interface BrowserPreviewAvailability {
 export interface BrowserPreviewClient {
   id: number
   isDestroyed(): boolean
-  onDestroyed(listener: () => void): () => void
+  /** 当前 renderer 文档替换、崩溃或销毁时断开；窗口对象可能仍然存活。 */
+  onDisconnected(listener: () => void): () => void
   send(event: BrowserPagePreviewStreamEvent): void
 }
 

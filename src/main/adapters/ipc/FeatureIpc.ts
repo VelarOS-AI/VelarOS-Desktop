@@ -7,7 +7,7 @@ import { typedIpc } from './IpcTransport'
 
 /** 所有能力来源使用同一组管理通道和变更广播。 */
 class FeatureIpc extends IpcEndpoint implements IpcAdapter {
-  private readonly installations = new Set<string>()
+  private readonly installations = new Set<{ requestId: string }>()
   public constructor(private readonly features: FeatureService) {
     super()
   }
@@ -19,11 +19,13 @@ class FeatureIpc extends IpcEndpoint implements IpcAdapter {
     )
     this.handleResult(IpcChannel.Features_List, () => this.features.catalog())
     this.handleResult(IpcChannel.Features_Install, async (_event, request) => {
-      this.installations.add(request.requestId)
+      // 每次调用独占取消记录；重复 id 的失败回执不能删除仍在执行的那次安装。
+      const installation = { requestId: request.requestId }
+      this.installations.add(installation)
       try {
         await this.features.install(request)
       } finally {
-        this.installations.delete(request.requestId)
+        this.installations.delete(installation)
       }
     })
     this.handleResult(IpcChannel.Features_CancelInstall, (_event, request) =>
@@ -36,7 +38,7 @@ class FeatureIpc extends IpcEndpoint implements IpcAdapter {
       this.features.remove(request.id)
     )
     this.onRelease(() => {
-      for (const id of this.installations) this.features.cancel(id)
+      for (const { requestId } of this.installations) this.features.cancel(requestId)
     })
   }
 }

@@ -4,6 +4,7 @@ import type { BrowserPreviewServiceApi } from '../../application/services/Browse
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 import { typedIpc } from './IpcTransport'
+import { subscribeRendererDisconnection } from './RendererConnection'
 
 class BrowserPreviewIpc extends IpcEndpoint implements IpcAdapter {
   constructor(private readonly service: BrowserPreviewServiceApi) {
@@ -17,12 +18,7 @@ class BrowserPreviewIpc extends IpcEndpoint implements IpcAdapter {
         {
           id: sender.id,
           isDestroyed: () => sender.isDestroyed(),
-          onDestroyed: (listener) => {
-            sender.once('destroyed', listener)
-            return () => {
-              sender.removeListener('destroyed', listener)
-            }
-          },
+          onDisconnected: (listener) => subscribeRendererDisconnection(sender, listener),
           send: (frame) =>
             typedIpc.renderer.send(sender, IpcChannel.Chat_BrowserPreviewEvent, frame),
         },

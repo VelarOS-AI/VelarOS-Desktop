@@ -77,11 +77,13 @@ if (process.argv[2] === 'browser-workspace-visibility') {
   await update(caller, request)
   assert.equal(sender.listenerCount('destroyed'), 1)
   assert.deepEqual(calls.at(-1), ['visible', 's1', 7, true])
-  sender.emit('did-start-navigation', {}, 'file:///desktop/index.html#chat', true, true)
-  sender.emit('did-start-navigation', {}, 'https://example.com', false, false)
+  sender.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
+  sender.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false })
   assert.equal(calls.filter(([kind]) => kind === 'release').length, 0)
-  sender.emit('did-start-navigation', {}, 'file:///desktop/index.html', false, true)
+  sender.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
   assert.deepEqual(calls.at(-1), ['release', 7])
+  assert.equal(sender.listenerCount('did-start-navigation'), 0)
+  await update(caller, request)
   sender.emit('render-process-gone')
   assert.deepEqual(calls.at(-1), ['release', 7])
   sender.emit('destroyed')
@@ -124,12 +126,29 @@ if (process.argv[2] === 'browser-preview') {
   assert.equal(stops, 1)
   assert.equal(sender.listenerCount('destroyed'), 0)
   assert.equal((await start(caller, { sessionId: 'session' })).ok, true)
+  sender.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
+  sender.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false })
+  assert.equal(stops, 1)
+  emit(frame)
+  assert.equal(sent.length, 2)
+  sender.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
+  await service.stop(sender.id)
+  assert.equal(stops, 2)
+  assert.equal(sender.eventNames().length, 0)
+  emit(frame)
+  assert.equal(sent.length, 2)
+  assert.equal((await start(caller, { sessionId: 'session' })).ok, true)
+  sender.emit('render-process-gone')
+  await service.stop(sender.id)
+  assert.equal(stops, 3)
+  assert.equal(sender.eventNames().length, 0)
+  assert.equal((await start(caller, { sessionId: 'session' })).ok, true)
   destroyed = true
   sender.emit('destroyed')
   await service.close()
-  assert.equal(stops, 2)
+  assert.equal(stops, 4)
   emit(frame)
-  assert.equal(sent.length, 1)
+  assert.equal(sent.length, 2)
   release()
   assert.equal(handlers.size, 0)
 } else if (process.argv[2] === 'hooks') {
@@ -750,6 +769,17 @@ if (process.argv[2] === 'desktop-domains') {
   assert.equal(result.ok, false)
   assert.equal(writes, 0)
   assert.throws(() => handlers.get(IpcChannel.App_GetUpdateState)(event('https://untrusted.example')))
+  // 请求所属 frame 不可信时，WebContents 的另一个 URL 不能挽救它；三种返回协议一致拒绝。
+  for (const url of [undefined, 'https://untrusted.example']) {
+    const caller = { ...event(url), sender: { getURL: () => 'file:///desktop/index.html' } }
+    const rejected = await handlers.get(IpcChannel.Config_Set)(caller, 'chat', {})
+    assert.equal(rejected.ok, false)
+    assert.equal(rejected.error.code, 'FORBIDDEN')
+    assert.throws(() => handlers.get(IpcChannel.App_GetUpdateState)(caller))
+    const sync = { ...caller, returnValue: 'pending' }
+    native.emit(IpcChannel.Config_Set, sync, 'chat', {})
+    assert.equal(sync.returnValue, undefined)
+  }
   const syncEvent = { ...trusted, returnValue: 'pending' }
   native.emit(IpcChannel.Config_Set, syncEvent, 'invalid', {})
   assert.equal(syncEvent.returnValue, undefined)
@@ -1146,5 +1176,127 @@ if (process.argv[2] === 'features') {
   assert.equal((await shutdown).ok, false)
   assert.equal(handlers.size, 0)
   typedIpc.renderer.broadcast = broadcast
+}
+
+if (process.argv[2] === 'chat-notes') {
+  const { ChatIpc } = await import(resolve(root, 'src/main/adapters/ipc/ChatIpc.ts'))
+  const listeners = new Set()
+  const broadcasts = []
+  typedIpc.renderer.broadcast = (...args) => broadcasts.push(args)
+  const chat = new ChatIpc({
+    subscribeWorkingNotesChanged: listener => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+  }, {}, {})
+  const notify = () => {
+    for (const listener of listeners) listener('session')
+  }
+  const release = chat.register()
+  notify()
+  assert.deepEqual(broadcasts, [[IpcChannel.Chat_WorkingNotesChanged, { sessionId: 'session' }]])
+  release()
+  assert.equal(listeners.size, 0)
+  notify()
+  assert.equal(broadcasts.length, 1)
+  const next = chat.register()
+  release()
+  assert.equal(listeners.size, 1)
+  notify()
+  assert.equal(broadcasts.length, 2)
+  next()
+  // 后续通道注册冲突时，先取得的领域订阅也一起回滚。
+  native.handle(IpcChannel.Chat_Send, () => {})
+  assert.throws(() => chat.register(), /duplicate/u)
+  assert.equal(listeners.size, 0)
+  native.removeHandler(IpcChannel.Chat_Send)
+  assert.equal(handlers.size, 0)
+}
+
+if (process.argv[2] === 'project-file-watch') {
+  const { createProjectFilesIpc } = await import(resolve(root, 'src/main/adapters/ipc/ProjectFilesIpc.ts'))
+  for (const ending of ['navigation', 'crash', 'destroyed', 'disabled', 'release']) {
+    const entered = Promise.withResolvers()
+    const ready = Promise.withResolvers()
+    const broadcasts = []
+    let changed
+    let closed = 0
+    let destroyed = false
+    const sender = Object.assign(new EventEmitter(), { id: 7, isDestroyed: () => destroyed })
+    typedIpc.renderer.broadcast = (...args) => broadcasts.push(args)
+    const release = createProjectFilesIpc({
+      files: {
+        watchFiles: async (_request, listener) => {
+          changed = listener
+          entered.resolve()
+          await ready.promise
+          return () => { closed++ }
+        },
+      },
+      roots: { addProjectRootsListener: () => () => {} },
+      conversations: { subscribeRunSettled: () => () => {} },
+    }).register()
+    const request = { sessionId: 'project', projectRoot: '/project', subscriptionId: crypto.randomUUID(), enabled: true }
+    const update = handlers.get(IpcChannel.Project_SetFileWatch)
+    const pending = update({ ...trusted, sender }, request)
+    await entered.promise
+    sender.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true })
+    sender.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false })
+    changed(['before.ts'])
+    assert.equal(broadcasts.length, 1)
+    if (ending === 'navigation') sender.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false })
+    else if (ending === 'crash') sender.emit('render-process-gone')
+    else if (ending === 'destroyed') { destroyed = true; sender.emit('destroyed') }
+    else if (ending === 'disabled') await update({ ...trusted, sender }, { ...request, enabled: false })
+    else release()
+    assert.equal(sender.eventNames().length, 0)
+    changed(['after.ts'])
+    assert.equal(broadcasts.length, 1)
+    ready.resolve()
+    assert.equal((await pending).ok, true)
+    assert.equal(closed, 1)
+    release()
+    assert.equal(handlers.size, 0)
+  }
+}
+
+if (process.argv[2] === 'features-duplicate') {
+  const { createFeatureIpc } = await import(resolve(root, 'src/main/adapters/ipc/FeatureIpc.ts'))
+  const { FeatureService } = await import(resolve(root, 'src/main/application/services/FeatureService.ts'))
+  const entered = Promise.withResolvers()
+  let signal
+  const service = new FeatureService(
+    { list: async () => [] },
+    {},
+    {
+      prepare: async (_path, abortSignal) => {
+        signal = abortSignal
+        entered.resolve()
+        return new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+        })
+      },
+    },
+    {},
+    {}
+  )
+  const release = createFeatureIpc(service).register()
+  try {
+    const install = handlers.get(IpcChannel.Features_Install)
+    const request = { path: resolve('scratchpad/feature-request'), requestId: crypto.randomUUID() }
+    const pending = install(trusted, request)
+    await entered.promise
+    const duplicate = await install(trusted, request)
+    assert.equal(duplicate.ok, false)
+    assert.equal(duplicate.error.code, 'CONFLICT')
+    assert.equal(signal.aborted, false)
+    release()
+    assert.equal(signal.aborted, true)
+    assert.equal((await pending).ok, false)
+    assert.equal(handlers.size, 0)
+  } finally {
+    release()
+    await service.dispose()
+  }
 }
 process.stdout.write('IPC lifecycle verified\n')

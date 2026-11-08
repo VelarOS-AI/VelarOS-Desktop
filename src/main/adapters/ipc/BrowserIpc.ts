@@ -9,6 +9,7 @@ import {
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 import { typedIpc } from './IpcTransport'
+import { subscribeRendererDisconnection } from './RendererConnection'
 
 interface BrowserIpcOptions {
   browser: BrowserServiceApi
@@ -30,26 +31,12 @@ class BrowserIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Browser_SetWorkspaceVisibility, (event, request) => {
       const sender = event.sender
       if (!visibilityOwners.has(sender.id)) {
-        const clear = (): void => browser.releaseWorkspaceVisibility(sender.id)
         const release = (): void => {
-          clear()
-          sender.removeListener('destroyed', release)
-          sender.removeListener('render-process-gone', clear)
-          sender.removeListener('did-start-navigation', onNavigation)
+          browser.releaseWorkspaceVisibility(sender.id)
+          detach()
           visibilityOwners.delete(sender.id)
         }
-        // renderer 重载和崩溃不会走 React 卸载，也要放行仍在运行的后台页面。
-        const onNavigation = (
-          _event: Electron.Event,
-          _url: string,
-          isInPlace: boolean,
-          isMainFrame: boolean
-        ): void => {
-          if (isMainFrame && !isInPlace) clear()
-        }
-        sender.once('destroyed', release)
-        sender.on('render-process-gone', clear)
-        sender.on('did-start-navigation', onNavigation)
+        const detach = subscribeRendererDisconnection(sender, release)
         visibilityOwners.set(sender.id, release)
       }
       browser.setWorkspaceVisible(request.sessionId, sender.id, request.visible)

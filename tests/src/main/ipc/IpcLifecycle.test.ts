@@ -6,6 +6,7 @@ import { test } from 'node:test'
 for (const scenario of [
   'browser-preview',
   'browser-workspace-visibility',
+  'chat-notes',
   'hooks',
   'assistance',
   'history',
@@ -22,9 +23,11 @@ for (const scenario of [
   'analytics-consent',
   'desktop-domains',
   'project-files',
+  'project-file-watch',
   'background-tasks',
   'memory',
   'features',
+  'features-duplicate',
 ]) {
   void test(`IPC ownership and delivery: ${scenario}`, () => {
     const output = execFileSync(

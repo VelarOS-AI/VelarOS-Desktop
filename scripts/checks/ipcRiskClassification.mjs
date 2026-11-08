@@ -6,7 +6,7 @@
 // 通道时，「记得把它加进高危名单」是一条纯人肉规约——漏登记 = 少一道 zod 参数校验，而且**零信号**。
 // 安全边界的特征是「从不漂移，直到一次致命漂移」，按痛点建门禁的机制对它天然失明，只能靠机械门。
 //
-// 四条判据：
+// 三条判据：
 //  ① 分级完整性：`IpcRequestContracts` 里每条通道，要么在 `HighRiskRendererIpcChannels` 里，
 //     要么在本目录的低危登记表 `ipcRiskClassification.lowrisk.json` 里带理由登记。新增通道两边
 //     都不在即红（棘轮：低危表只准缩小，存量条目已冻结）。
@@ -14,7 +14,6 @@
 //     有 zod schema。运行期已经 fail-closed（缺 schema 抛 VALIDATION），这条门把它提前到提交期。
 //  ③ 名单本身不许烂：高危名单与低危表里的通道必须都是真实存在的 request 通道
 //     （拼错 / 改名 / 只在事件面存在的通道会让「已登记」变成幻觉）。
-//  ④ 来源信任豁免必须带理由：`SenderTrustExemptRendererIpcChannels` 的每条 value 非空。
 //
 // 清理完低危存量或删掉通道后跑 `bun run scripts:run check:ipc-risk:update` 收紧登记表。
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -31,7 +30,6 @@ const SENDER_SECURITY_PATH = resolve(ROOT_DIR, 'src/main/adapters/ipc/senderPoli
 const REQUEST_VALIDATION_PATH = resolve(ROOT_DIR, 'src/main/adapters/ipc/requestSchemas.ts')
 const LOW_RISK_REGISTRY_PATH = resolve(SCRIPT_DIR, 'ipcRiskClassification.lowrisk.json')
 const HighRiskSetName = 'HighRiskRendererIpcChannels'
-const SenderTrustExemptMapName = 'SenderTrustExemptRendererIpcChannels'
 const SchemaRegistryName = 'IpcRequestArgSchemas'
 const RequestContractsTypeName = 'IpcRequestContracts'
 const shouldUpdateRegistry = process.argv.slice(2).includes('--update')
@@ -157,34 +155,6 @@ function collectHighRiskChannels() {
   return channels
 }
 
-function collectSenderTrustExemptions() {
-  const sourceFile = parseFile(SENDER_SECURITY_PATH)
-  const initializer = unwrapExpression(
-    findVariableInitializer(sourceFile, SenderTrustExemptMapName)
-  )
-  if (!initializer || !ts.isNewExpression(initializer)) return null
-
-  const [argument] = initializer.arguments ?? []
-  if (!argument) return []
-  if (!ts.isArrayLiteralExpression(argument)) return null
-
-  const entries = []
-  for (const element of argument.elements) {
-    if (!ts.isArrayLiteralExpression(element)) return null
-    const [channelNode, reasonNode] = element.elements
-    const channel = readChannelReference(channelNode)
-    if (!channel) return null
-    const reason =
-      reasonNode &&
-      (ts.isStringLiteral(reasonNode) || ts.isNoSubstitutionTemplateLiteral(reasonNode))
-        ? reasonNode.text.trim()
-        : ''
-    entries.push({ channel, reason })
-  }
-
-  return entries
-}
-
 function collectSchemaChannels() {
   const sourceFile = parseFile(REQUEST_VALIDATION_PATH)
   const initializer = unwrapExpression(findVariableInitializer(sourceFile, SchemaRegistryName))
@@ -240,7 +210,6 @@ function readLowRiskRegistry() {
 const requestChannels = collectRequestChannels()
 const enumChannelNames = collectEnumChannelNames()
 const highRiskChannels = collectHighRiskChannels()
-const senderTrustExemptions = collectSenderTrustExemptions()
 const schemaChannels = collectSchemaChannels()
 
 const structuralFailures = []
@@ -253,10 +222,6 @@ if (enumChannelNames.size === 0)
 if (!highRiskChannels)
   structuralFailures.push(
     `${toPosix(SENDER_SECURITY_PATH)}: ${HighRiskSetName} 已不是可机械判定的 \`new Set([IpcChannel.X, ...])\` 闭集。`
-  )
-if (!senderTrustExemptions)
-  structuralFailures.push(
-    `${toPosix(SENDER_SECURITY_PATH)}: ${SenderTrustExemptMapName} 已不是可机械判定的 \`new Map([[IpcChannel.X, '理由'], ...])\`。`
   )
 if (!schemaChannels)
   structuralFailures.push(
@@ -334,15 +299,6 @@ for (const channel of Object.keys(lowRiskRegistry).sort()) {
     violations.push(`${channel}: 同时出现在高危名单与低危登记表里，分级自相矛盾。`)
 }
 
-for (const { channel, reason } of senderTrustExemptions) {
-  if (!reason)
-    violations.push(
-      `${channel}: ${SenderTrustExemptMapName} 的豁免理由为空——跳过来源校验必须写清楚为什么。`
-    )
-  if (!requestChannelSet.has(channel))
-    violations.push(`${channel}: 来源信任豁免指向一条不存在的 request 通道。`)
-}
-
 const staleLowRiskChannels = Object.keys(lowRiskRegistry)
   .filter((channel) => !requestChannelSet.has(channel))
   .sort()
@@ -364,5 +320,5 @@ if (staleLowRiskChannels.length > 0) {
 console.log(
   `OK: ipcRiskClassification 通过——${requestChannels.length} 条 request 通道全部已分级` +
     `（高危 ${highRiskSet.size} 条、低危登记 ${Object.keys(lowRiskRegistry).length} 条），` +
-    `高危通道 zod schema 齐备，来源信任豁免 ${senderTrustExemptions.length} 条。`
+    '高危通道 zod schema 齐备。'
 )

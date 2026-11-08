@@ -75,7 +75,7 @@
 - `src/shared` 只放两端共用的产品私有契约，新文件要登记（门：`velaros/shared-core-single-source`）；它不依赖 main、renderer、preload，renderer 也不依赖 main、preload（门：`imports/layer-boundaries`）。
 - 新 IPC 通道同时改 `packages/ipc/src/channels.ts`、`contracts.ts`、`adapters/ipc/*Ipc.ts` 与 `src/renderer/src/ipc.ts`（门：`velaros/ipc-strong-bindings`）。处理者继承 `IpcEndpoint`，请求通道用 `handleResult`，`handleRaw` 只给流式通道。
 - 每条 renderer request 通道必须分级：进 `senderPolicy.ts` 的 `HighRiskRendererIpcChannels` 并配 zod 参数 schema，或在 `scripts/checks/ipcRiskClassification.lowrisk.json` 写明理由（门：`check:ipc-risk`）。
-- 请求一律先过 `assertTrustedIpcSender`，豁免要附理由（门：`check:ipc-risk`）；放松安全的开关（跳过确认、扩大授权）由主进程按用户设置解析，不接受请求参数放宽。
+- 请求一律先过 `assertTrustedIpcSender`，以实际主 frame 的 URL 校验来源（门：`check:ipc-risk`）；放松安全的开关（跳过确认、扩大授权）由主进程按用户设置解析，不接受请求参数放宽。
 - preload 只经 `contextBridge` 暴露 `window.electron` 的窄 IPC 桥（门：`velaros/ipc-strong-bindings`）。
 
 ## 6. 渲染层

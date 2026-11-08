@@ -8,6 +8,7 @@ import { withResolvedDesktopSession } from '../windows/native'
 
 import { type IpcAdapter, IpcEndpoint } from './IpcEndpoint'
 import { typedIpc } from './IpcTransport'
+import { subscribeRendererDisconnection } from './RendererConnection'
 
 interface ProjectFilesIpcOptions {
   files: ProjectFileBrowserApi
@@ -61,11 +62,11 @@ class ProjectFilesIpc extends IpcEndpoint implements IpcAdapter {
       const stop = (): void => {
         stopped = true
         close?.()
-        event.sender.removeListener('destroyed', stop)
+        detach()
         if (watches.get(key) === stop) watches.delete(key)
       }
+      const detach = subscribeRendererDisconnection(event.sender, stop)
       watches.set(key, stop)
-      event.sender.once('destroyed', stop)
       try {
         close = await files.watchFiles(scoped, (paths) => {
           if (stopped) return
