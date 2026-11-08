@@ -42,5 +42,8 @@ jobs:
         run: node scripts/publishing/platformSnapshot.mjs
       - name: Install frozen dependencies
         run: bun install --frozen-lockfile
+      - name: Prepare Chromium for renderer regressions
+        if: matrix.scope == 'tests'
+        run: bun x --no-install playwright install --with-deps chromium
       - name: Check source and run isolated regressions once
         run: bun run check -- --scope ${{ matrix.scope }}
