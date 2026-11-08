@@ -114,6 +114,25 @@ test('durable input survives restart, produces evidence and a session-only summa
   assert.equal((await f.memories.scope('project:a').list())[0]!.revision, saved!.revision)
 })
 
+test('invalid memory deletion cannot change the capture ledger or hide existing memories', async () => {
+  const f = await fixture()
+  await enqueue(f)
+  await f.service.processPending()
+  const before = await readFile(f.path)
+  const entries = await f.service.scope('project:a', 'session-a').list()
+  assert.equal(entries.length, 2)
+
+  for (const input of [
+    { id: '../reply-style' },
+    { id: 'CON' },
+    { id: 'reply-style', expectedRevision: 'not-a-revision' },
+  ]) {
+    await assert.rejects(f.service.scope('project:a').remove(input), { code: 'VALIDATION' })
+    assert.deepEqual(await readFile(f.path), before)
+    assert.deepEqual(await f.service.scope('project:a', 'session-a').list(), entries)
+  }
+})
+
 test('failures persist attempts and backoff across restart without advancing the receipt', async () => {
   const f = await fixture(async () => {
     throw new AppError('INTERNAL', 'offline')

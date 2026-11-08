@@ -177,27 +177,29 @@ export class MemoryCaptureService {
     input: MemoryIdInput,
     signal?: AbortSignal
   ): ReturnType<MemoryScopeApi['remove']> {
+    signal?.throwIfAborted()
+    const removal = this.options.memories.prepareRemove(input)
     const revision = await this.options.store.transact(async (state) => {
       signal?.throwIfAborted()
       const entry = (await this.options.memories.scope(scope).list(signal)).find(
-        (item) => item.id === input.id
+        (item) => item.id === removal.id
       )
       if (
-        isNotUndefined(input.expectedRevision) &&
-        input.expectedRevision !== toNullable(entry?.revision)
+        isNotUndefined(removal.expectedRevision) &&
+        removal.expectedRevision !== toNullable(entry?.revision)
       )
         throw new AppError('CONFLICT', 'Memory changed before deletion')
       state.sequence += 1
       state.barriers[scope] = state.sequence
       const ids = state.tombstones[scope] ?? []
-      if (!ids.includes(input.id)) ids.push(input.id)
+      if (!ids.includes(removal.id)) ids.push(removal.id)
       state.tombstones[scope] = ids
       for (const [session, summary] of Object.entries(state.summaries))
         if (summary.scope === scope) delete state.summaries[session]
       return toNullable(entry?.revision)
     })
     return this.options.store.transact(() =>
-      this.options.memories.scope(scope).remove({ ...input, expectedRevision: revision }, signal)
+      this.options.memories.scope(scope).remove({ ...removal, expectedRevision: revision }, signal)
     )
   }
 
