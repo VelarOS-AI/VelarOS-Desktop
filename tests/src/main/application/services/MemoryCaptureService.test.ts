@@ -454,6 +454,115 @@ test('shutdown aborts extraction, keeps its durable input, and prevents late com
   assert.deepEqual(await f.memories.scope('project:a').list(), [])
 })
 
+test('repeated shutdown cancellation preserves the whole job and its retry budget across restart', async () => {
+  let entered = Promise.withResolvers<void>()
+  const f = await fixture(async (_input, signal) => {
+    entered.resolve()
+    await new Promise<void>((_resolve, reject) =>
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    )
+    return candidate('cancelled input')
+  })
+  await enqueue(f)
+  const original = JSON.parse(await readFile(f.path, 'utf8'))
+  let service = f.service
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    entered = Promise.withResolvers<void>()
+    const processing = service.processPending()
+    await entered.promise
+    await service.close()
+    await processing
+    assert.deepEqual(JSON.parse(await readFile(f.path, 'utf8')), original)
+    const restarted = new MemoryCaptureService({
+      ...f.options,
+      store: new MemoryCaptureStore(f.path),
+    })
+    cleanups.push(() => restarted.close())
+    service = restarted
+  }
+  const resumed = new MemoryCaptureService({
+    ...f.options,
+    store: new MemoryCaptureStore(f.path),
+    extract: async () => candidate('resumed input'),
+  })
+  cleanups.push(() => resumed.close())
+  await resumed.processPending()
+  const completed = JSON.parse(await readFile(f.path, 'utf8'))
+  assert.equal(completed.jobs.length, 0)
+  assert.equal(completed.receipts.length, 1)
+  assert.equal((await f.memories.scope('project:a').list()).length, 1)
+})
+
+test('cancellation does not consume the remaining attempt after a real model failure', async () => {
+  let calls = 0
+  const entered = Promise.withResolvers<void>()
+  const f = await fixture(async (_input, signal) => {
+    calls += 1
+    if (calls === 1) throw new AppError('NETWORK', 'offline')
+    if (calls === 2) {
+      entered.resolve()
+      await new Promise<void>((_resolve, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      )
+    }
+    return candidate('recovered input')
+  })
+  await enqueue(f)
+  await f.service.processPending()
+  const failed = JSON.parse(await readFile(f.path, 'utf8'))
+  assert.equal(failed.jobs[0].attempts, 1)
+  f.state.now = failed.jobs[0].retryAt
+  const processing = f.service.processPending()
+  await entered.promise
+  await f.service.interrupt()
+  await processing
+  assert.deepEqual(JSON.parse(await readFile(f.path, 'utf8')), failed)
+  await f.service.processPending()
+  assert.equal(calls, 3)
+  assert.equal(JSON.parse(await readFile(f.path, 'utf8')).jobs.length, 0)
+})
+
+test('an extractor that ignores shutdown cannot commit its late result or spend an attempt', async () => {
+  const entered = Promise.withResolvers<void>()
+  const late = Promise.withResolvers<MemoryExtraction>()
+  const f = await fixture(async () => {
+    entered.resolve()
+    return late.promise
+  })
+  await enqueue(f)
+  const original = JSON.parse(await readFile(f.path, 'utf8'))
+  const processing = f.service.processPending()
+  await entered.promise
+  await f.service.close()
+  await processing
+  late.resolve(candidate('late input'))
+  await late.promise
+  await f.options.store.drain()
+  assert.deepEqual(JSON.parse(await readFile(f.path, 'utf8')), original)
+  assert.deepEqual(await f.memories.scope('project:a').list(), [])
+})
+
+test('provider aborts without host cancellation and real timeouts still follow the model failure budget', async () => {
+  for (const error of [
+    new DOMException('provider aborted', 'AbortError'),
+    new AppError('TIMEOUT', 'model timed out'),
+  ]) {
+    const f = await fixture(async () => {
+      throw error
+    })
+    await enqueue(f)
+    await f.service.processPending()
+    const state = JSON.parse(await readFile(f.path, 'utf8'))
+    if (error instanceof AppError) {
+      assert.equal(state.jobs.length, 0)
+      assert.equal(state.receipts.length, 1)
+    } else {
+      assert.equal(state.jobs[0].attempts, 1)
+      assert.equal(state.receipts.length, 0)
+    }
+  }
+})
+
 test('a deletion barrier rejects an old task while a new bound task can publish', async () => {
   const f = await fixture(async (input) => ({ summary: input.source.task.taskId, memories: [] }))
   const capture = await f.service.bind('project:a', 'session-a')

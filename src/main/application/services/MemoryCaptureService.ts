@@ -35,6 +35,7 @@ export interface MemoryCaptureOptions {
 const RetryDelayMs = 30_000
 const ExtractionTimeoutMs = 90_000
 const ExistingMemoryLimit = 32
+const ExtractionAttemptLimit = 2
 
 export class MemoryCaptureService {
   private readonly timers = new TimerScope({ name: 'MemoryCapture' })
@@ -333,18 +334,27 @@ export class MemoryCaptureService {
         }
         await this.commit(job, plan, revisions, signal, assertAccess)
       } catch (error) {
-        this.log.caught('自动记忆提取未完成，保留待办', error)
+        if (signal.aborted) {
+          this.log.debug('自动记忆提取已取消，保留待办')
+          return
+        }
+        const failure = AppError.from(error)
+        this.log.caught('自动记忆提取失败', failure)
         await this.options.store.transact((state) => {
+          if (signal.aborted) return
           const current = state.jobs.find((item) => item.id === job.id)
           if (!current) return
           current.attempts += 1
-          if (current.attempts >= 2 || ['LIMIT', 'TIMEOUT'].includes(AppError.from(error).code)) {
+          if (
+            current.attempts >= ExtractionAttemptLimit ||
+            ['LIMIT', 'TIMEOUT'].includes(failure.code)
+          ) {
             state.jobs = state.jobs.filter((item) => item.id !== current.id)
             state.receipts.push(current.id)
             return
           }
           current.retryAt = this.now() + RetryDelayMs
-          if (AppError.from(error).code === 'CONFLICT') {
+          if (failure.code === 'CONFLICT') {
             // 冲突主题优先进入下次的有限材料窗口，避免旧条目被最近条目挤出后永远冲突。
             current.revisions = Object.fromEntries(
               (current.plan?.memories ?? []).map((entry) => [entry.id, ''])
