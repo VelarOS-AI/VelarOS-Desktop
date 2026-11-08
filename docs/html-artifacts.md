@@ -11,9 +11,9 @@
   - 渲染层写成 `widget` 块并落盘（`chatStreamConversationState`）；
   - widget 里的 `sendPrompt` 经 `useWidgetPromptBridge` 交给输入框，提交、模式与失败保留由组合器负责。
 
-## 旧会话
+## 恢复
 
-存量会话里的 `html-artifact` 块在读入时由 `replaceRetiredConversationBlocks` 转成一段 ` ```html ` 代码的正文：内容不丢，不再渲染成 iframe。
+会话按当前 `widget` 消息合同保存和恢复。退役的 `html-artifact` 块在恢复边界明确拒绝，不转换为其他块；存储错误保留原件，见[会话持久化](chat-session-persistence.md)。
 
 ## 验证
 

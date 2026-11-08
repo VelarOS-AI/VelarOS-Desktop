@@ -4,7 +4,7 @@
 
 ## 当前职责与冲突
 
-1. Desktop ChatStateStore 按 timeline 与 beforeIndex 读磁盘消息，useChatMessagePaging 合并到消息头部。当前存在会话级在途锁，但异步结果提交没有再次检查 branchId 与原 beforeIndex，空页且游标未推进时仍可能保留可加载状态。
+1. Desktop ChatStateStore 按 timeline 与 beforeIndex 读磁盘消息，useChatMessagePaging 使用会话级在途锁与代次校验。异步合并由 `chatMessagePaging.pure.ts` 核对当前 branchId、原 beforeIndex 及游标确实前移，再去重并追加到消息头部；过期或无进展结果不写入会话。空页、无进展后的再次触发与组合滚动仍须按下方场景验收。
 2. UI useChatTranscriptWindow 按 turn-input 分节并限制窗口。当前以 anchorIndex 保存窗口位置，prepend 后身份会漂移；只补了普通向上边界移动，向下移动仍依赖导航按钮。活动消息 pin 可能扩展窗口超过预算，需测试长运行而非承诺严格条数上限。
 3. useChatConversationScroll 的观察器触发磁盘分页，普通滚动和导航也可触发。窗口未到已加载起点时没有哨兵，200px 提前量不能解决窗口层仅在 8px 才切换的问题。
 4. useScrollToBottom 管贴底、恢复、夹底占位；窗口层另有 followEnd，二者可能对程序性滚动与真实末尾作出不同判断。窗口的可见底部不一定是整个会话的真实底部。

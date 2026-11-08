@@ -26,7 +26,9 @@ Platform 与 UI 默认消费 `resources/runtime-snapshot.json` 固定的发布�
 1. **渲染层组请求**：输入区提交后，`useChatExecutionSendMessage` 组装 `ChatSendRequest`（这次提交的一条用户消息与附件、空间与工作区、模型选择与推理力度、执行模式；更早的对话在 Platform 会话里，不随请求重发），经 `Chat_Send` 发给主进程。
 2. **主进程受理**：`ChatIpc` → `ChatService.handleSend`（账号授权、会话状态前置）→ `ConversationRuntime.resolve(sessionId).submit(...)`。
 3. **打开 Platform 会话**：`ConversationRuntime` 按请求解析模型与沙箱（`ConversationConfiguration`），由 `WorkspaceSession` 用 `@velaros-ai/velaros` 的 `createRuntime` 打开会话。业务代码在随产品固定版本的真实 Node.js 进程里执行，标准库、项目依赖和子进程遵循普通 Node 语义。进程经 `ShellHostRegistry` 继承工作区权限、取消与回收；主会话和默认子任务都使用这一环境。应用专有能力、长期记忆与持久后台任务通过每次执行的宿主目录按需发现，每次调用仍经 Kernel 授权。原生工具模型的上下文维护通过授权材料的数据协议完成，不启动 Node；观察、证据检索及显式脚本维护仍由宿主只读进程口控制文件和网络访问。宿主指令由 `ConversationRules.buildHostInstructions` 生成。
-4. **事件回流**：Platform 的运行事件经 `createActEventProjector` 投影成产品消息（脚本卡、子 Agent 线程、回合正文、封存请求）与运行状态，`ChatStreamBridge` 先写流恢复日志（`StreamRecoveryStore`）再经 `Chat_StreamEvent` 推给窗口；Hook 事件记账包在它外面（`withHookStreamEvents`）。Node 的 stdout/stderr 实时进入脚本卡，结束后的退出状态、输出摘要与完整日志路径随执行回执持久保存，恢复时可以继续查看。
+4. **事件回流**：Platform 的运行事件经 `createActEventProjector` 投影成产品消息（脚本卡、子 Agent 线程、回合正文、请求元数据）与运行状态，`ChatStreamBridge` 先写流恢复日志（`StreamRecoveryStore`）再经 `Chat_StreamEvent` 推给窗口；Hook 事件记账包在它外面（`withHookStreamEvents`）。Node 的 stdout/stderr 实时进入脚本卡，结束后的退出状态、输出摘要与完整日志路径随执行回执持久保存，恢复时可以继续查看。
+
+请求审计只保存有界元数据、实际内容指纹、准入计量及已发布帧的引用，完整请求只用于 live 编译、发送与当前运行的前缀内存。Desktop 直接消费 Platform 的 `ActRequestSummary`，直播与读盘使用同一守卫；调试详情保留请求元数据、真实指令来源、模型响应与协议判定，不重建历史请求正文。原始用户、助手、脚本和能力结果仍由各自记录保存，帧与 proof 按真实发布引用关联。执行展示不再携带恒为 Node 的语言字段，普通 Markdown 代码语言不受影响。
 5. **渲染层落状态**：`useChatStreamingListen` → `ChatStreamEventApplicator` 写入聊天 store（zustand，唯一写路径），会话界面来自 `@velaros-ai/ui/conversation`；事件按帧由起搏器放出（见 [chat-stream-rendering.md](./chat-stream-rendering.md)）。
 
 产品消息合同与当前分类校验放在 `packages/ipc/src/protocol/types/message.ts`。用户消息在创建时明确标注输入、引导、交互回答或宿主通知；读盘不从引导状态猜分类，缺失或矛盾的分类拒绝载入。助手消息可仅由 role 标识。执行与引导由各自入口投递，产品账本的分类和署名不重复塞入无人读取的执行请求字段。
@@ -121,9 +123,11 @@ Desktop 主任务不配置累计模型调用数或 token 额度，worker 通过 
 - 设置页是静态的 tab → 分区表：系统、权限、AI 模型、记忆、能力。Feature 变更统一广播，刷新能力页、权限声明和聊天候选列表。
 - 构建期 CSP 注入在 `electron.vite.config.ts`；Vite 陈旧 chunk 的自愈见 [renderer-stale-chunk-selfheal.md](./renderer-stale-chunk-selfheal.md)，widget 的沙箱预览见 [html-artifacts.md](./html-artifacts.md)。
 
+系统配置由 Main 的 ConfigService/ConfigStore 负责校验、初始化和规范化，Config_Set 返回实际写入的快照。渲染侧按 system/browser 分域串行提交意图，只发布 Main 确认的值；读取失败时提供重试，未知配置不得提交局部覆盖。
+
 ## 数据根
 
-当前数据格式代际为 3，只接纳同代际标记；不同代际保留原字节并拒绝启动，不读取旧格式或自动迁移，使用新数据目录重新开始。开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）、`features/`（启停与授权代次）、`skills/`（复用的安装索引、包版本、环境、租约与 npm 缓存）、`plugins/`（发行归档下载与回收）与 `storage/`：`chat/`（`folders.json` 与以完整身份哈希分隔的会话目录）、`long-term-memory/`（一个作用域一个目录的 Markdown 记忆）、`platform/`（Platform 会话状态）等。Platform 数据跟随当前数据根隔离和回收，不读取或迁移旧的 AppData 共享命名空间。
+当前数据格式代际为 4，只接纳同代际标记；不同代际保留原字节并拒绝启动，不读取旧格式或自动迁移，使用新数据目录重新开始。开发版在仓库 `.velaros/data`，正式版在 Electron 的 userData（可用 `VELAROS_DATA_ROOT` 覆盖）。根下有 `config/`（设置）、`logs/`、`electron/`（Electron 自身数据）、`features/`（启停与授权代次）、`skills/`（复用的安装索引、包版本、环境、租约与 npm 缓存）、`plugins/`（发行归档下载与回收）与 `storage/`：`chat/`（`folders.json` 与以完整身份哈希分隔的会话目录）、`long-term-memory/`（一个作用域一个目录的 Markdown 记忆）、`platform/`（Platform 会话状态）等。Platform 数据跟随当前数据根隔离和回收，不读取或迁移旧的 AppData 共享命名空间。
 
 ## 构建
 

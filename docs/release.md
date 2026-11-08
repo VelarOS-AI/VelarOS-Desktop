@@ -51,7 +51,7 @@ macOS 已接入 Developer ID 签名与 Apple notarization；Windows 暂无代码
 ### 正式包安全与性能门禁
 
 - main、preload、renderer 的 production bundle 全部压缩，renderer 永远不生成 source map；发布前和 ASAR 打包后都会再次扫描 `.map`、TypeScript 源文件和 `sourceMappingURL`。
-- 正式包强制关闭并隐藏“调试能力”设置，所有业务 `BrowserWindow` 禁用 DevTools，同时移除远程调试和 Node inspect 命令行入口。
+- 应用内 Debug 默认关闭，用户可在正式包中明确开启并持久保存，用于查看运行诊断；所有业务 `BrowserWindow` 在正式包中禁用原生 DevTools，同时移除远程调试和 Node inspect 命令行入口。
 - Electron Fuses 关闭 `RunAsNode`、`NODE_OPTIONS` 和 Node CLI inspect，开启 ASAR 完整性校验并只允许从 `app.asar` 加载应用代码。
 - `app.asar.unpacked` 只允许原生二进制和数据；JS loader 留在受完整性保护的 ASAR 内。签名后还会校验 Developer ID、hardened runtime、公证票据与 Fuse 状态。
 - Chromium locale 只保留中英文，压缩等级使用 `normal`，避免 `maximum` 带来的高耗时低收益。

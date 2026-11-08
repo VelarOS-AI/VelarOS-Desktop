@@ -1,35 +1,29 @@
 # 引导输入的安全边界
 
-Desktop 对固定 `@velaros-ai/agent@9.9.4` 维护 Bun 补丁。引导立即通过现有 `inputWrites` 串行归档并返回接纳回执；主模型请求不因引导取消，完整响应结束后才在下一轮应用。接纳与应用是不同阶段，只有输入进入持久化的 model-request 才发送 input-applied。
+引导的接纳、归档和应用由 Platform 的 Agent 与 Runtime 持有，Desktop 负责投递和展示回执。接纳后通过既有输入写队列持久化；返回接纳回执不表示模型已使用该输入。
 
-## 旧响应与工具
+`input-applied` 在绑定本次输入的 `model-request` 审计写成功后发出。请求审计只保存有界元数据和实际发布的帧引用，不复制完整请求正文，也不证明供应商已收到请求。
 
-主模型的 attemptSignal 不再订阅 turnSignal，但保留运行级取消、请求结束清理和截止时间。用户明确停止仍会取消请求。
+## 主请求与已接受程序
 
-模型结束后如有 pending 输入（包括尚未完成落盘的 steering），旧响应的工具不派发。acknowledge 和 executing 状态事件都可能异步交出控制权，补丁在它们之后复查 pending，直到 execution.invoke 调用前的最后边界。已经进入 invoke 的批次属于已提交执行，不撤销、不重放；其 executionId、工具回执和后台 finalizer 继续由 Runtime 管理。
+追加引导不取消在途主模型请求。主请求仍受运行级取消、请求收尾和截止时间控制；用户明确停止会取消运行。
 
-steer 仍使 turnSignal 失效：它用于唤醒工具返回窗口、后台等待以及使旧完成验收失效，不再用于抢占主模型请求。保留 appendGoal 与完成 CAS 保护；若完成已获胜，引导必须明确拒绝而不是静默丢失。输入落盘失败仍可终止运行，不能吞掉存储故障。
+完整响应一旦被协议接受，其中的程序必须派发，引导影响下一次决策。即使引导在 `frames.acknowledge` 或 executing 事件期间到达，也不能抹掉已接受程序；实际执行仍受运行级停止控制。已有 executionId、Kernel 回执、后台 finalizer 和真实效果由原所有者继续收尾，不撤销或重放。
 
-## 维护路径边界
+尚未接受的响应遇到失败时，可以在请求边界应用待处理引导并重新构造下一帧。输入持久化失败仍会终止运行，不能作为普通通知忽略。接纳、模型响应接受、实际派发与操作提交分别保留各自的事实。
 
-此补丁只保证主业务模型请求不因引导取消，不宣称所有模型支线都不取消。ActLoop.frame 的 maintenanceSignal 仍包含 turnSignal，并传到 frames.maintain；RuntimeSession 会继续传给封段、叙事和 ContextMaintenance.maintain。整理支线可以使用模型，仍可能被引导抢占。这里保留既有维护失效语义，避免把过期整理结果写回。未来若扩展不取消要求到整理支线，需要单独设计结果版本校验并补支线竞态测试。
+## 整理与完成边界
 
-## 固定快照与补丁交付
+引导仍会使 `turnSignal` 失效，用于唤醒工具返回窗口、后台等待及使旧完成验收失效。它不抢占主模型请求，也不撤销已接受程序。
 
-原始 runtime-snapshot 归档、SHA-256、SHA-512 和来源身份保持不变。补丁由 `package.json` 与 `bun.lock` 的 patchedDependencies 指向，随仓库交付，不依赖手工修改 node_modules。
+上下文整理使用独立的 maintenanceSignal，其中仍包含 turnSignal；整理支线可以被新引导取消。封段、叙事及整理结果保留其版本和取消保护，不能把过期结果写回。目标追加与完成继续受现有 CAS 约束；完成已经获胜时，引导明确拒绝。
 
-此依赖来自本地 tgz，不是 registry semver。Bun 生成的补丁键绑定完整归档路径（含内容哈希）；不可直接改为 `@velaros-ai/agent@9.9.4` 后假设它会应用。维护时使用 `bun patch node_modules/@velaros-ai/agent --ignore-scripts`，修改后 `bun patch --commit node_modules/@velaros-ai/agent --ignore-scripts`。升级快照后必须重新审计补丁适用性，不能自动沿用旧包补丁。
+## 依赖交付与回归
 
-发布前通过 `bun install --frozen-lockfile` 验证重装可应用补丁，并检查安装包实际包含修改后的 agent。上游固定快照纳入等价修复后，删除此补丁与登记项并重新验证。
+根因在 Platform 修复并验证后，由 Desktop 消费固定归档；不在 Desktop 维护 Agent 补丁，不直接改 node_modules，也不为旧归档保留修复分支。发布快照的来源和完整性由现有快照门维护。
 
-## 回归入口
-
-`tests/scripts/conversation/runtime.test.mjs` 覆盖在途请求不取消、并发引导 FIFO 且只应用一次、旧响应工具不派发、明确停止后保留未应用输入；原有问题等待解除、取消清理及异步脚本生命周期测试继续保留。测试由 `scripts/checks/runTests.mjs` 的递归规则发现。
-
-针对性运行：
+[Desktop 运行回归](../tests/scripts/conversation/runtime.test.mjs)覆盖在途请求、引导接纳与应用、停止后的未应用输入和异步执行生命周期；Platform Agent 验收覆盖引导在 acknowledge 期间到达仍派发已接受程序。针对性通过不能代替完整集成或真实供应商行为验证。
 
 ```sh
 node --test --test-name-pattern="guidance|cancel interrupts model|async script completion|confirmation identity" tests/scripts/conversation/runtime.test.mjs
 ```
-
-完整 conversation 回归和生产安装包验收应在发布门禁中继续执行；针对性通过不等于全部测试或真实供应商网络行为已覆盖。
