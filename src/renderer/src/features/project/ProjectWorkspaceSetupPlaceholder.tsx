@@ -190,7 +190,13 @@ export function ProjectWorkspaceSetupPlaceholder({
                 setActionError(null)
               }}
               onKeyDown={(event) => {
-                if (event.key !== 'Enter' || isBlank(projectName.trim())) return
+                if (
+                  event.key !== 'Enter' ||
+                  event.nativeEvent.isComposing ||
+                  event.nativeEvent.keyCode === 229 ||
+                  isBlank(projectName.trim())
+                )
+                  return
                 event.preventDefault()
                 void createFolder()
               }}

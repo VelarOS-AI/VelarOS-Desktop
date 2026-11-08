@@ -30,3 +30,24 @@ test('clean tabs follow disk while dirty drafts retain their content and report 
   expect(isCodeViewerFileDirty({ ...dirty, content: 'before' })).toBe(false)
   expect(mergeCodeViewerFile(dirty, clean)).toBe(dirty)
 })
+
+test('disk returning to the draft baseline clears stale conflict bytes and retains later conflicts', () => {
+  const dirty = { ...clean, content: 'my draft' }
+  const conflicted = mergeCodeViewerFile(dirty, incoming)
+  const restored = mergeCodeViewerFile(conflicted, clean)
+  expect(restored.content).toBe('my draft')
+  expect(restored.diskContent).toBe('before')
+  expect(restored.revision).toBe('a')
+  expect(restored.externalContent).toBeUndefined()
+  expect(restored.externalRevision).toBeUndefined()
+  expect(isCodeViewerFileDirty(restored)).toBe(true)
+  const changed = mergeCodeViewerFile(restored, {
+    ...clean,
+    revision: 'c',
+    content: 'new disk version',
+    diskContent: 'new disk version',
+  })
+  expect(changed.content).toBe('my draft')
+  expect(changed.externalRevision).toBe('c')
+  expect(changed.externalContent).toBe('new disk version')
+})

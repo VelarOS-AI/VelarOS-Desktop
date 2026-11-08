@@ -1,6 +1,13 @@
 import { type ReactElement, useEffect, useRef } from 'react'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { Annotation, EditorSelection, EditorState, Text, Transaction } from '@codemirror/state'
+import {
+  Annotation,
+  Compartment,
+  EditorSelection,
+  EditorState,
+  Text,
+  Transaction,
+} from '@codemirror/state'
 import { EditorView, keymap, lineNumbers } from '@codemirror/view'
 import { useLatest, useMemoizedFn } from 'ahooks'
 
@@ -58,6 +65,7 @@ export function CodeViewerCodePane({
 }: CodeViewerCodePaneProps): ReactElement {
   const hostRef = useRef<Nullable<HTMLDivElement>>(null)
   const viewRef = useRef<Nullable<EditorView>>(null)
+  const lineSeparatorRef = useRef(new Compartment())
   const contentRef = useLatest(content)
   const change = useMemoizedFn((value: string): void => {
     onChange?.(value)
@@ -76,7 +84,9 @@ export function CodeViewerCodePane({
         doc: Text.of(contentRef.current.split(/\r\n?|\n/)),
         extensions: [
           lineNumbers(),
-          EditorState.lineSeparator.of(contentRef.current.includes('\r\n') ? '\r\n' : '\n'),
+          lineSeparatorRef.current.of(
+            EditorState.lineSeparator.of(contentRef.current.includes('\r\n') ? '\r\n' : '\n')
+          ),
           ...(editable
             ? [
                 history(),
@@ -122,20 +132,29 @@ export function CodeViewerCodePane({
     const view = viewRef.current
     if (!view) return
     const nextDocument = Text.of(content.split(/\r\n?|\n/))
-    if (view.state.doc.eq(nextDocument)) return
+    const documentChanged = !view.state.doc.eq(nextDocument)
+    const lineSeparator = content.includes('\r\n') ? '\r\n' : '\n'
+    if (!documentChanged && view.state.lineBreak === lineSeparator) return
     const nextLength = nextDocument.length
     view.dispatch({
-      changes: { from: 0, to: view.state.doc.length, insert: nextDocument },
-      selection: EditorSelection.create(
-        view.state.selection.ranges.map((range) =>
-          EditorSelection.range(
-            Math.min(range.anchor, nextLength),
-            Math.min(range.head, nextLength)
-          )
-        ),
-        view.state.selection.mainIndex
-      ),
-      effects: view.scrollSnapshot(),
+      ...(documentChanged
+        ? {
+            changes: { from: 0, to: view.state.doc.length, insert: nextDocument },
+            selection: EditorSelection.create(
+              view.state.selection.ranges.map((range) =>
+                EditorSelection.range(
+                  Math.min(range.anchor, nextLength),
+                  Math.min(range.head, nextLength)
+                )
+              ),
+              view.state.selection.mainIndex
+            ),
+          }
+        : {}),
+      effects: [
+        view.scrollSnapshot(),
+        lineSeparatorRef.current.reconfigure(EditorState.lineSeparator.of(lineSeparator)),
+      ],
       annotations: [ExternalContent.of(true), Transaction.addToHistory.of(false)],
     })
   }, [content])

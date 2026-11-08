@@ -14,6 +14,9 @@ export function mergeCodeViewerFile(
 ): CodeViewerFileTab {
   if (!isCodeViewerFileDirty(current))
     return { ...incoming, focusLine: incoming.focusLine ?? current.focusLine }
-  if (current.revision === incoming.revision) return current
+  if (current.revision === incoming.revision) {
+    if (!isPresent(current.externalRevision)) return current
+    return { ...current, externalContent: undefined, externalRevision: undefined }
+  }
   return { ...current, externalContent: incoming.content, externalRevision: incoming.revision }
 }
