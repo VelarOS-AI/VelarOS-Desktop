@@ -25,6 +25,12 @@ import {
   workerThreadDetailFileName,
 } from '../../utils/history'
 
+/** 保留同次索引读取的真实摘要和详情，二者独立参与增量比较。 */
+interface WorkerThreadFileState {
+  summaries: StoredWorkerThread[]
+  details: StoredWorkerThread[]
+}
+
 /** worker 摘要和明细文件的异步/同步读写由同一所有者保持格式一致。 */
 export class WorkerThreadFiles {
   public async loadWorkerThreadSummariesFromPath(
@@ -86,15 +92,15 @@ export class WorkerThreadFiles {
     }
   }
 
-  public async loadWorkerThreadDetailsFromDir(
+  public async loadWorkerThreadState(
     sessionDir: string,
     sessionId: string
-  ): Promise<StoredWorkerThread[]> {
+  ): Promise<WorkerThreadFileState> {
     const summaries = await this.loadWorkerThreadSummariesFromPath(
       getWorkerThreadsPathInDir(sessionDir),
       sessionId
     )
-    return Promise.all(
+    const details = await Promise.all(
       summaries.map((summary) =>
         this.loadWorkerThreadDetailFromPath(
           getWorkerThreadDetailPath(sessionDir, summary.threadId),
@@ -103,23 +109,22 @@ export class WorkerThreadFiles {
         )
       )
     )
+    return { summaries, details }
   }
 
-  public loadWorkerThreadDetailsFromDirSync(
-    sessionDir: string,
-    sessionId: string
-  ): StoredWorkerThread[] {
+  public loadWorkerThreadStateSync(sessionDir: string, sessionId: string): WorkerThreadFileState {
     const summaries = this.loadWorkerThreadSummariesFromPathSync(
       getWorkerThreadsPathInDir(sessionDir),
       sessionId
     )
-    return summaries.map((summary) =>
+    const details = summaries.map((summary) =>
       this.loadWorkerThreadDetailFromPathSync(
         getWorkerThreadDetailPath(sessionDir, summary.threadId),
         sessionId,
         summary.threadId
       )
     )
+    return { summaries, details }
   }
 
   public async writeWorkerThreadsFile(

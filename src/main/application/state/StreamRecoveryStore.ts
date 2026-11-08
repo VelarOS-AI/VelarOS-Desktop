@@ -268,22 +268,27 @@ export class StreamRecoveryStore implements StreamRecoveryStoreApi {
         if (lane.failure) throw lane.failure
         if (lane.closed) throw recoveryError('聊天会话已关闭', 'STORAGE_READ_FAILED')
         const state = await lane.state
-        const next = { ...state, items: [...state.items] }
+        let latestSequence = state.latestSequence
+        let isStreaming = state.isStreaming
+        const appendedItems: ChatStreamSnapshotItem[] = []
         const records: unknown[] = []
         const sequences = batch.map(({ operation }) => {
           if (operation.kind === 'start') {
-            next.isStreaming = true
+            isStreaming = true
             records.push({ kind: 'start' })
           } else {
-            const item: ChatStreamSnapshotItem = { ...operation, sequence: ++next.latestSequence }
-            next.items.push(item)
+            const item: ChatStreamSnapshotItem = { ...operation, sequence: ++latestSequence }
+            appendedItems.push(item)
             records.push(item)
-            if (isTerminalChatStreamEvent(item.event)) next.isStreaming = false
+            if (isTerminalChatStreamEvent(item.event)) isStreaming = false
           }
-          return next.latestSequence
+          return latestSequence
         })
         await this.appendRecords(state, records)
-        lane.state = Promise.resolve(next)
+        // 同 lane 的读取与确认均等待尾链；fsync 成功后才同步发布本批，不复制整段未确认历史。
+        for (const item of appendedItems) state.items.push(item)
+        state.latestSequence = latestSequence
+        state.isStreaming = isStreaming
         batch.forEach((entry, index) => entry.resolve(sequences[index]))
       })
       lane.tail = task.catch((error) => {

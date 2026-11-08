@@ -34,7 +34,7 @@ class ConfigStore implements ConfigStoreApi {
     } catch (error) {
       if (!(isPlainObject(error) && error.code === 'ENOENT')) throw error
       const defaults = this.options.normalizer.defaultStore
-      if (this.options.isWritable()) this.writeStore(defaults)
+      if (this.options.isWritable()) this.writeNormalizedStore(defaults)
       return structuredClone(defaults)
     }
     let value: unknown
@@ -48,7 +48,7 @@ class ConfigStore implements ConfigStoreApi {
     // 目录解析与写盘失败不属于配置损坏，必须保留原始文件并报告真实错误。
     const normalized = this.options.normalizer.normalizeStore(parsed.data)
     if (JSON.stringify(value) !== JSON.stringify(normalized) && this.options.isWritable())
-      this.writeStore(normalized)
+      this.writeNormalizedStore(normalized)
     return structuredClone(normalized)
   }
 
@@ -57,7 +57,12 @@ class ConfigStore implements ConfigStoreApi {
       throw new AppError('FORBIDDEN', 'The data root does not permit configuration writes.')
     const parsed = PersistedConfigStoreSchema.parse(structuredClone(store))
     const normalized = this.options.normalizer.normalizeStore(parsed)
-    writeJsonFileAtomicallySync(this.options.filePath, normalized, {
+    this.writeNormalizedStore(normalized)
+  }
+
+  /** 调用方已校验写许可和快照；内部读回写不再重复解析模型目录。 */
+  private writeNormalizedStore(store: ConfigStoreShape): void {
+    writeJsonFileAtomicallySync(this.options.filePath, store, {
       space: 2,
       trailingNewline: true,
       mode: 0o600,
@@ -71,7 +76,7 @@ class ConfigStore implements ConfigStoreApi {
       // 备份完成才替换损坏内容；备份或写入失败时保留原文件并向上报告。
       const backupPath = `${this.options.filePath}.bak.${Date.now()}.${randomUUID()}`
       copyFileSync(this.options.filePath, backupPath)
-      this.writeStore(defaults)
+      this.writeNormalizedStore(defaults)
       this.log.info('Settings recovered from defaults after backup', { backupPath })
     }
     return structuredClone(defaults)

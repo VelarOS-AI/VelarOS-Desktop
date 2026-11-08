@@ -160,9 +160,53 @@ void test('producer, receipt and snapshot mutations cannot change the stored eve
     const [second] = await f.store.getSnapshots([{ sessionId: 'session' }])
     assert.equal(second.items.length, 2)
     assert.match(JSON.stringify(second.items[0]), /original/u)
+    const nextStart = f.store.start('session')
+    const appended = f.store.recordEvent('session', text('next batch'))
+    const nextEnd = f.store.recordEvent('session', { type: 'end' })
+    await f.store.flush()
+    await Promise.all([nextStart, appended, nextEnd])
+    assert.equal(second.latestSequence, 2)
+    assert.equal(second.items.length, 2)
+    const [latest] = await f.store.getSnapshots([{ sessionId: 'session' }])
+    assert.equal(latest.latestSequence, 4)
+    assert.deepEqual(latest.items.slice(0, 2), second.items)
     await f.store.acknowledge('session', 1)
     await f.store.close()
     assert.doesNotMatch(await readFile(f.pathOf('session'), 'utf8'), /mutation/u)
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('an append failure after a durable prefix never publishes the new event', async () => {
+  const f = await fixture()
+  try {
+    const first = Promise.all([
+      f.store.start('session'),
+      f.store.recordEvent('session', text('durable prefix')),
+      f.store.recordEvent('session', { type: 'end' }),
+    ])
+    await f.store.flush()
+    await first
+    const path = f.pathOf('session')
+    const durable = await readFile(path, 'utf8')
+    await rm(path)
+    await mkdir(path)
+    const failed = f.store.recordEvent('session', text('must not publish'))
+    const outcome = Promise.allSettled([failed])
+    await assert.rejects(f.store.flush())
+    assert.equal((await outcome)[0].status, 'rejected')
+    await assert.rejects(f.store.getSnapshots([{ sessionId: 'session' }]))
+    await rm(path, { recursive: true })
+    await writeFile(path, durable)
+    const fresh = new StreamRecoveryStore(f.options)
+    try {
+      const [snapshot] = await fresh.getSnapshots([{ sessionId: 'session' }])
+      assert.equal(snapshot.latestSequence, 2)
+      assert.doesNotMatch(JSON.stringify(snapshot.items), /must not publish/u)
+    } finally {
+      await fresh.close()
+    }
   } finally {
     await f.dispose()
   }

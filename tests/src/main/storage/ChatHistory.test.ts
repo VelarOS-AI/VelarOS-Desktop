@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -177,6 +177,39 @@ void test('saving summary-only workers preserves their stored execution history 
     ])
     await f.state.saveSession('session', { ...input, workerThreads: [] })
     assert.equal(await f.state.loadWorkerThreadDetail('session', 'worker'), null)
+  } finally {
+    await f.dispose()
+  }
+})
+
+void test('both save paths compare the actual worker index without rewriting unchanged details', async () => {
+  const f = await fixture()
+  try {
+    const input = snapshot(1)
+    await f.state.saveSession('session', input)
+    const indexPath = getWorkerThreadsPathInDir(f.pathOf('session'))
+    const detailPath = getWorkerThreadDetailPath(f.pathOf('session'), 'worker')
+    const detail = await readFile(detailPath, 'utf8')
+    await utimes(detailPath, 1, 1)
+    const detailModifiedAt = (await stat(detailPath)).mtimeMs
+    for (const save of [
+      () => f.state.saveSession('session', input),
+      () => f.state.saveSessionSync('session', input),
+    ]) {
+      const index = JSON.parse(await readFile(indexPath, 'utf8'))
+      index.workerThreads[0].title = 'different index metadata'
+      index.workerThreads[0].messages = [{ text: 'duplicated in index' }]
+      await writeFile(indexPath, JSON.stringify(index))
+      assert.deepEqual(await save(), { status: 'committed' })
+      const savedIndex = JSON.parse(await readFile(indexPath, 'utf8'))
+      assert.equal(savedIndex.workerThreads[0].title, 'details')
+      assert.deepEqual(savedIndex.workerThreads[0].messages, [])
+      assert.equal(await readFile(detailPath, 'utf8'), detail)
+      assert.equal((await stat(detailPath)).mtimeMs, detailModifiedAt)
+    }
+    assert.deepEqual((await f.state.loadWorkerThreadDetail('session', 'worker'))?.messages, [
+      { text: 'worker history' },
+    ])
   } finally {
     await f.dispose()
   }

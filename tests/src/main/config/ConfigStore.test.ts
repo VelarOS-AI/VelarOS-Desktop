@@ -45,6 +45,37 @@ void test('configuration uses real files, atomic snapshots and private file perm
   assert.deepEqual(readdirSync(f.directory), ['settings.json'])
 })
 
+void test('writing a normalized read never re-enters the model catalog normalization', (t) => {
+  const f = fixture(t)
+  let normalizations = 0
+  const store = createConfigStore({
+    filePath: f.filePath,
+    normalizer: {
+      get defaultStore() {
+        return f.normalizer.defaultStore
+      },
+      normalizeStore: (input) => {
+        normalizations += 1
+        return f.normalizer.normalizeStore(input)
+      },
+    },
+    isWritable: () => true,
+  })
+  assert.ok(store.store.chat.provider)
+  assert.equal(normalizations, 0)
+  writeFileSync(f.filePath, '{}')
+  const normalized = store.store
+  assert.equal(normalizations, 1)
+  normalizations = 0
+  store.writeStore(normalized)
+  assert.equal(normalizations, 1)
+  normalizations = 0
+  writeFileSync(f.filePath, '{ broken')
+  assert.ok(store.store.chat.provider)
+  assert.equal(normalizations, 0)
+  assert.ok(f.read().chat.provider)
+})
+
 void test('auxiliary switches survive disk reloads independently of model overrides and each other', (t) => {
   const f = fixture(t)
   const service = createConfigService(f.store, createTestModelProviderCollection())

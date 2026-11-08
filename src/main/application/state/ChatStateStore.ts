@@ -159,24 +159,19 @@ export class ChatStateStore implements ChatStateStoreApi {
       })
       return false
     }
-    const existingWorkerThreads = await this.workerThreads.loadWorkerThreadDetailsFromDir(
-      dir,
-      sessionId
-    )
+    const existingWorkers = await this.workerThreads.loadWorkerThreadState(dir, sessionId)
     const next = await this.buildNextSavePlan({
       existing: manifest,
       session: parsed.session,
       timelineInputs,
-      workerThreads: preserveWorkerThreadMessages(parsed.workerThreads, existingWorkerThreads),
+      workerThreads: preserveWorkerThreadMessages(parsed.workerThreads, existingWorkers.details),
     })
 
     const workerThreadsPath = getWorkerThreadsPathInDir(dir)
     const workerThreadSummariesChanged =
-      hashJson(
-        await this.workerThreads.loadWorkerThreadSummariesFromPath(workerThreadsPath, sessionId)
-      ) !== hashJson(next.workerThreadSummaries)
+      hashJson(existingWorkers.summaries) !== hashJson(next.workerThreadSummaries)
     const workerThreadDetailsChanged =
-      hashJson(existingWorkerThreads) !== hashJson(next.workerThreads)
+      hashJson(existingWorkers.details) !== hashJson(next.workerThreads)
     const manifestChanged =
       manifestContentFingerprint(manifest) !== manifestContentFingerprint(next.manifest)
     if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged)
@@ -237,24 +232,19 @@ export class ChatStateStore implements ChatStateStoreApi {
       })
       return false
     }
-    const existingWorkerThreads = this.workerThreads.loadWorkerThreadDetailsFromDirSync(
-      dir,
-      sessionId
-    )
+    const existingWorkers = this.workerThreads.loadWorkerThreadStateSync(dir, sessionId)
     const next = this.buildNextSavePlanSync({
       existing: manifest,
       session: parsed.session,
       timelineInputs,
-      workerThreads: preserveWorkerThreadMessages(parsed.workerThreads, existingWorkerThreads),
+      workerThreads: preserveWorkerThreadMessages(parsed.workerThreads, existingWorkers.details),
     })
 
     const workerThreadsPath = getWorkerThreadsPathInDir(dir)
     const workerThreadSummariesChanged =
-      hashJson(
-        this.workerThreads.loadWorkerThreadSummariesFromPathSync(workerThreadsPath, sessionId)
-      ) !== hashJson(next.workerThreadSummaries)
+      hashJson(existingWorkers.summaries) !== hashJson(next.workerThreadSummaries)
     const workerThreadDetailsChanged =
-      hashJson(existingWorkerThreads) !== hashJson(next.workerThreads)
+      hashJson(existingWorkers.details) !== hashJson(next.workerThreads)
     const manifestChanged =
       manifestContentFingerprint(manifest) !== manifestContentFingerprint(next.manifest)
     if (!manifestChanged && !workerThreadSummariesChanged && !workerThreadDetailsChanged)
@@ -323,7 +313,7 @@ export class ChatStateStore implements ChatStateStoreApi {
   }
 
   /**
-   * 启动首屏快速恢复：只挑最近会话，并且只恢复当前 active timeline 的最新窗口。
+   * 启动首屏只恢复注册表明确指定的成员，以及它的 active timeline 最新窗口。
    * 其它 session 由 loadAllSessions 后台补全。
    */
   public async loadStartupSessionState(
