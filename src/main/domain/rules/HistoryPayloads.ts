@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
 import type {
@@ -12,6 +11,8 @@ import { z } from 'zod'
 import { isEmpty, isNonBlankString, isUndefined } from '@velaros-ai/velaros/core'
 
 import { userFacingError } from '@shared/UserFacingError'
+
+import { sha256Hex } from '../../utils/storage'
 
 /** 隐藏系统工作区下 payload 根目录名。 */
 export const PayloadRootDirectoryName = 'payloads'
@@ -63,12 +64,7 @@ const ToolPayloadBlobSchema = z.object({
 
 /** blob 文件路径：dir + sha256(key).json。 */
 export function getBlobPath(dir: string, key: string): string {
-  return join(dir, `${hashKey(key)}.json`)
-}
-
-/** Record 键（messageId / toolCallId）→ 文件名 stem。 */
-export function hashKey(key: string): string {
-  return createHash('sha256').update(key).digest('hex')
+  return join(dir, `${sha256Hex(key)}.json`)
 }
 
 /** 三表均为空时视为 empty snapshot，save 会 rm 整个 payloads 目录。 */

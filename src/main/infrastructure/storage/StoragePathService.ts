@@ -5,7 +5,7 @@ import { logRuntime } from '@velaros-ai/velaros/core/logger'
 
 import { StoragePaths } from '@shared/constants/storage'
 
-import { getBrowserWorkspaceDirectoryName, getSafeStorageSegment } from '../../utils/storage'
+import { getBrowserWorkspaceDirectoryName, sha256Hex } from '../../utils/storage'
 
 /** 宿主决定目录来源；读取 app 路径延迟到启动设置完成之后。 */
 interface StoragePathOptions {
@@ -126,7 +126,7 @@ class StoragePathService implements StoragePathServiceApi {
   }
 
   /**
-   * chat 存储根：folders.json 注册表 + sessions/<memberId>/ 成员目录。
+   * chat 存储根：folders.json 注册表 + sessions/<成员身份哈希>/ 成员目录。
    * 成员目录内两个分区：archive/（app 私有存档）、workspace/（system 执行根）。
    */
   private getChatDir(): string {
@@ -143,9 +143,9 @@ class StoragePathService implements StoragePathServiceApi {
     return join(this.getRootDir(), StoragePaths.CHAT_DIR, StoragePaths.CHAT_SESSIONS_DIR)
   }
 
-  /** 成员会话容器目录路径（archive/workspace 的父级）。 */
+  /** 使用规范身份的完整哈希，避免路径清洗和文件系统大小写规则合并不同成员。 */
   public getMemberSessionPath(sessionId: string): string {
-    return join(this.getChatSessionsPath(), getSafeStorageSegment(sessionId, 'session'))
+    return join(this.getChatSessionsPath(), sha256Hex(sessionId.trim()))
   }
 
   /** app 私有存档区路径（聊天 manifest/消息/载荷/索引）；在模型执行根之外，天然不可见。 */
@@ -165,9 +165,6 @@ class StoragePathService implements StoragePathServiceApi {
 
   /**
    * 某个网站的**全局**浏览器 workspace 路径（跨会话共享，按站点 key 分格）。
-   *
-   * 目录名与会话内那份逐字一致（同一个站点 key 映射），
-   * 同一站点在会话目录和全局目录使用相同名称。
    */
   public getBrowserSiteWorkspacePath(url: string): string {
     return join(

@@ -46,11 +46,6 @@ export function buildJsonRequest(options: JsonRequestOptions): RequestInit {
   return { method: options.method ?? 'GET', headers, body, signal: options.signal }
 }
 
-/** 给用户可见请求错误加上业务上下文。 */
-export function httpErrorPrefix(context?: string): string {
-  return context ? `${context} ` : ''
-}
-
 /** 提取 Cloud 错误信封；其他响应以有界文本作为诊断详情。 */
 export function parseHttpErrorDetail(source: string): HttpErrorDetail {
   const text = source.trim()

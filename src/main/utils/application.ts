@@ -6,8 +6,6 @@ import type { CloudDeployment } from '../domain/types/AccountTypes'
 const PackagedAppDisplayName = 'VelarOS Desktop'
 const DevelopmentAppDisplayName = 'VelarOS Desktop Dev'
 
-type ApplicationIconVariant = 'production' | 'development'
-
 interface ApplicationEnvironmentConfiguration {
   readonly deployment: CloudDeployment
 }
@@ -26,9 +24,4 @@ export function readApplicationEnvironment(
 /** 开发版使用独立显示名。 */
 export function resolveAppDisplayName(isPackaged: boolean): string {
   return isPackaged ? PackagedAppDisplayName : DevelopmentAppDisplayName
-}
-
-/** 开发进程使用带 DEV 标记的图标。 */
-export function resolveApplicationIconVariant(isPackaged: boolean): ApplicationIconVariant {
-  return isPackaged ? 'production' : 'development'
 }

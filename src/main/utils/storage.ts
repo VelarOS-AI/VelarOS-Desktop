@@ -14,18 +14,6 @@ function sha1Hex(value: string): string {
   return createHash('sha1').update(value).digest('hex')
 }
 
-/** 将数据身份转换为单个稳定目录段。 */
-export function getSafeStorageSegment(value: string, fallbackPrefix: string): string {
-  const sanitized = value
-    .trim()
-    .replace(/[^a-zA-Z0-9._-]+/gu, '-')
-    .replace(/^[.-]+|[.-]+$/gu, '')
-  if (sanitized) return sanitized
-
-  const digest = sha1Hex(value).slice(0, 12)
-  return `${fallbackPrefix}-${digest}`
-}
-
 /** 根据 URL 生成稳定且可读的网站 workspace 目录名。 */
 export function getBrowserWorkspaceDirectoryName(url: string): string {
   const siteKey = normalizeBrowserWorkspaceSiteKey(url)

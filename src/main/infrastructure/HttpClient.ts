@@ -3,7 +3,7 @@ import { AppError } from '@velaros-ai/velaros/core/error'
 import type { FetchTransport } from '@velaros-ai/velaros/core/utils/fetchWithTimeout'
 import { fetchWithTimeout } from '@velaros-ai/velaros/core/utils/fetchWithTimeout'
 
-import { buildJsonRequest, httpErrorPrefix, parseHttpErrorDetail } from '../utils/network'
+import { buildJsonRequest, parseHttpErrorDetail } from '../utils/network'
 
 export interface JsonRequestOptions {
   readonly url: string
@@ -28,7 +28,7 @@ export interface HttpClientApi {
 /** 组合 Fetch 与 Desktop 的 Cloud 错误语义；每次调用独立持有请求生命周期。 */
 export function createHttpClient(fetcher: FetchTransport = fetch): HttpClientApi {
   async function requestJson<T>(options: JsonRequestOptions): Promise<T> {
-    const prefix = httpErrorPrefix(options.errorContext)
+    const prefix = options.errorContext ? `${options.errorContext} ` : ''
     try {
       return await fetchWithTimeout(
         options.url,

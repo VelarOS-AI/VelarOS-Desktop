@@ -9,7 +9,7 @@
 ```text
 storage/chat/
   folders.json                      folder 注册表（ChatFolderRegistryStore）
-  sessions/<成员会话 id>/           目录名是会话 id 做文件名清洗（getSafeStorageSegment），不是哈希
+  sessions/<成员身份 SHA-256>/      规范会话 id 的完整哈希，路径清洗及大小写不会合并不同身份
     archive/                        产品私有存档区，在任何执行根之外
       manifest.json                 会话元数据 + 时间线与分片索引（ChatStateStore）
       messages/<hashJson(时间线键)>/00000000.json … 消息分片，每片 64 条
@@ -23,6 +23,8 @@ storage/chat/
 ```
 
 每个会话只有一条线性时间线，键是 `branch:<activeBranchId>`（`branchTimelineKey`，缺省分支 `main`）；保存边界校验整份快照，重复、缺失或不属于当前主线的时间线直接拒绝，不裁剪成另一份可覆盖历史的输入。消息外框逐条校验，产品块与扩展字段保持不透明且原样保存。
+
+成员目录以去掉首尾空白后的会话身份计算完整 SHA-256，盘内仍保留原会话身份供索引和恢复使用。当前数据代际为 3，旧清洗目录不回退读取或迁移；不同代际由启动守卫拒绝，需使用新的数据根重新开始。
 
 子 Agent 摘要同时保存执行卡的 `threadId`、稳定身份 `agentId` 和展示名称 `agentName`。同一 Agent 续跑会新增执行卡，但沿用名称；不同 Agent 在成员会话内分配不重复的名称，恢复和重放不重新抽取。稳定身份为必填，不从执行卡编号中推测；摘要与按需详情使用同一解析入口。任务标题和模型显示独立于身份名称。
 

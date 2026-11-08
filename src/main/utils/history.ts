@@ -22,7 +22,7 @@ export function unreferencedJsonFiles(
 }
 /**
  * 测试版 v1 会话 manifest，位于成员目录的 archive/ 私有存档区。
- * storage/chat/sessions/<memberId>/ 按 archive/、workspace/、browser/<site>/ 物理分区。
+ * storage/chat/sessions/<成员身份哈希>/ 按 archive/、workspace/ 物理分区。
  */
 export const ChatSessionStateFileName = 'manifest.json'
 

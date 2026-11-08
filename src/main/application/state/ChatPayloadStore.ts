@@ -16,7 +16,6 @@ import {
   AssistantMessagePayloadDirectoryName,
   emptySnapshot,
   getBlobPath,
-  hashKey,
   isEmptySnapshot,
   parseMessagePayloadBlob,
   parsePayloadSnapshot,
@@ -34,6 +33,7 @@ import type {
 import { type SnapshotWriteBatchApi } from '../../infrastructure/storage/SnapshotWriteBatch'
 import { createSnapshotWriteQueue } from '../../infrastructure/storage/SnapshotWriteQueue'
 import { unreferencedJsonFiles } from '../../utils/history'
+import { sha256Hex } from '../../utils/storage'
 /** 宿主提供会话归档路径。 */
 interface ChatPayloadStoreOptions {
   resolveArchivePath(sessionId: string): string
@@ -298,14 +298,14 @@ export class ChatPayloadStore implements ChatPayloadStoreApi {
     keys: Set<string>,
     batch: SnapshotWriteBatchApi
   ): Promise<void> {
-    const referenced = new Set(Array.from(keys, (key) => `${hashKey(key)}.json`))
+    const referenced = new Set(Array.from(keys, (key) => `${sha256Hex(key)}.json`))
     const files = await this.listBlobFiles(dir)
     for (const file of unreferencedJsonFiles(files, referenced)) batch.remove(join(dir, file))
   }
 
   /** {@link deleteUnreferencedBlobs} 同步版。 */
   private deleteUnreferencedBlobsSync(dir: string, keys: Set<string>): void {
-    const referenced = new Set(Array.from(keys, (key) => `${hashKey(key)}.json`))
+    const referenced = new Set(Array.from(keys, (key) => `${sha256Hex(key)}.json`))
     for (const file of unreferencedJsonFiles(this.listBlobFilesSync(dir), referenced))
       rmSync(join(dir, file), { force: true })
   }

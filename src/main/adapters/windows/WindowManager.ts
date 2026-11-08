@@ -18,7 +18,6 @@ import {
   resolveInternalPopoutWindowKind,
   resolveManagedWindowFrameOptions,
 } from '../../domain/rules/WindowPolicy'
-import { resolveApplicationIconVariant } from '../../utils/application'
 import { IpcEndpoint } from '../ipc/IpcEndpoint'
 
 import { BrowserPreviewWindows } from './BrowserPreviewWindows'
@@ -54,10 +53,7 @@ interface WindowManagerOptions {
  * 负责 BrowserWindow 的创建、复用、样式、路由导航、快捷键与安全策略；
  * 不承载服务装配、IPC 业务 handler 注册或进程退出逻辑。
  */
-const ApplicationIconPath =
-  resolveApplicationIconVariant(app.isPackaged) === 'production'
-    ? productionAppIconPath
-    : developmentAppIconPath
+const ApplicationIconPath = app.isPackaged ? productionAppIconPath : developmentAppIconPath
 const DevelopmentViewportRecoveryIntervalMs = 1_500
 /** 渲染入口把界面挂在 `#root` 上；渲染抛错时 React 会把整棵树卸掉，这里就是空的。 */
 const MainWindowRenderedProbe = `(document.querySelector('#root')?.childElementCount ?? 0) > 0`
