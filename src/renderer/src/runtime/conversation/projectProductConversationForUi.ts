@@ -69,20 +69,6 @@ const ConversationTeamExecutionPhases = new Set<ConversationTeamExecutionPhase>(
   'completed',
 ])
 
-const ConversationMessageKinds = new Set<NonNullable<ConversationChatMessage['conversationKind']>>([
-  'turn-input',
-  'run-guidance',
-  'interaction-reply',
-  'system-notice',
-  'assistant-output',
-])
-
-function projectConversationMessageKind(
-  value: ProductConversationMessage['conversationKind']
-): ConversationChatMessage['conversationKind'] {
-  return value && ConversationMessageKinds.has(value) ? value : undefined
-}
-
 const ConversationRoleIds = new Set<NonNullable<ConversationWorkerThread['roleId']>>([
   'chat',
   'operator',
@@ -320,7 +306,7 @@ function buildConversationMessageForUi(
   return {
     id: message.id,
     role: message.role,
-    conversationKind: projectConversationMessageKind(message.conversationKind),
+    conversationKind: message.conversationKind,
     runId: message.runId,
     turnId: message.turnId,
     blocks: message.blocks.map((block) =>

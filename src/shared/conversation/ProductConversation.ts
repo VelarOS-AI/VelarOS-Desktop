@@ -13,16 +13,8 @@ import type { ConversationTransactionChange } from './ConversationTransactionCha
 export type ProductConversationContentBlock = ContentBlock
 
 /**
- * 这条消息是同组另一条会话投来的，不是用户敲的。
- *
- * 存在的理由是**信任级别**，不是显示：协议里只有 user / assistant 两种 role，同伴消息只能落成
- * user role，而下游按 role 判信任（user → user_stated）。没有这个标记，一段机器写的、还带
- * 祈使句的协调消息会被记忆证据桥当成用户原话入库，之后被 `memory.recall` 自动注回上下文——
- * 与 `system-notice` 当年要解决的是同一个病（见 `ChatService.toMemoryHostSessionSnapshot`）。
- *
- * 为什么不复用 `conversationKind: 'system-notice'`：那个取值会同时把消息排除出
- * `isConversationTurnInputMessage`，而后者驱动分页、回卷与「最近一次用户请求」。同伴消息**确实
- * 会起一轮真实执行**，把它排除掉是另一个方向的错。所以信任轴单独用这个字段表达。
+ * 同伴消息的署名与产品账本归属，独立于 conversationKind 的分节语义。
+ * 发起真实执行的来信是 turn-input；尚在队列里的通知是 system-notice，运行内通信是 run-guidance。
  */
 interface ProductConversationPeerOrigin {
   /** 父子通信与同组来信共用署名，但明确父来源。 */

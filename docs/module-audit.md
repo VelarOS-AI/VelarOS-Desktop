@@ -14,8 +14,8 @@
 | D02 | `src/shared/browser`、`capabilities` | 完成：直接使用 Platform 视口合同，删除宽度猜测与旧空间迁移；身份登记、校验和注销共用同一注册表；删除描述查询转发 |
 | D03 | `src/shared/conversation`、`constants/toolRendering.ts` | 完成：删除退役命令读取与旧字段补全；共享合同持有校验；稳定身份必填；通知按内容、Agent、消息落位拆分；子任务 UI 单向投影修复资料标题丢失 |
 | D04 | `packages/ipc/src` 根文件与 `desktopContracts` | 完成：项目根与出口精简；删除旧 Cloud 单值补全、重复展示合同与无用功能标记；权限查询使用快照决策；App 数据归所属合同；页面与观察窗共用地址；消息时间戳保证 JSON 往返稳定 |
-| D05 | `packages/ipc/src/protocol` | 进行中：协议流改为纯函数，共用终态判定；消费器只保存生命周期、接收游标和积压；修复后台写盘失败通知被序号 0 去重吞掉，消息语义旧推断仍待清理 |
-| D06 | `src/main/domain/types`、`rules`，按文件名排序 | 待查；核对执行配置缺少系统供应商行时回读请求凭据的分支 |
+| D05 | `packages/ipc/src/protocol` | 完成：协议流改为纯函数，终态与接收游标归一；修复后台写盘失败通知被吞掉；消息合同按职责独立，删除旧分类推断、退役通知分类与无人读取的请求元数据，边界拒绝矛盾的角色和分类 |
+| D06 | `src/main/domain/types`、`rules`，按文件名排序 | 进行中：全部手写文件已读；待清理三类状态的虚假结构校验、反馈脱敏的捕获组错误、Hook 阶段旧字段、组寻址口径冲突、请求凭据回退及重复规则/观测类型；逐批修复后再完成本模块 |
 | D07 | `src/main/utils` | 待查 |
 | D08 | `src/main/infrastructure/storage` | 待查；核对启动时的活动成员回退与显式对话选择规则是否一致 |
 | D09 | `src/main/infrastructure/conversation` | 待查 |
@@ -29,7 +29,7 @@
 | D17 | `src/renderer/src/hooks/chat/state` | 待查；核对子任务旧 DAG 与工作区目标等字段是否仍有当前生产者，以及持久消息块的完整形状校验 |
 | D18 | `src/renderer/src/hooks/chat` 其余子模块，按目录名排序 | 待查 |
 | D19 | `src/renderer/src/hooks` 其余子模块，按目录名排序 | 待查；核对系统配置加载失败时的用户可见状态、初始化前写入与跨配置广播顺序 |
-| D20 | `src/renderer/src/runtime`、`contexts` | 待查；账户旧单值与重复数据合同已随 D04 收敛，订阅、异步状态与其他模块仍需完整排查 |
+| D20 | `src/renderer/src/runtime`、`contexts` | 待查；账户旧单值与重复数据合同已随 D04 收敛，订阅、异步状态与其他模块仍需完整排查；同时核对 UI 合同中无人使用的 systemNoticeKind 和通用消息分类缺省策略 |
 | D21 | `src/renderer/src/features`，按目录名排序 | 待查；核对控制台提交在 IPC 成功前清空输入导致失败丢草稿 |
 | D22 | `src/renderer/src/components`，按目录名排序 | 待查 |
 | D23 | `src/renderer/src/pages`、渲染入口及路由 | 待查 |
@@ -55,7 +55,7 @@
 | P08 | `packages/velaros/project` | 待查 |
 | P09 | `packages/velaros/browser`、`web` | 待查；核对 viewport 回执中为旧实现保留的可选字段 |
 | P10 | `packages/velaros/computer`、`images`、`office` | 待查 |
-| P11 | `packages/velaros/memory`、`sessions` | 待查 |
+| P11 | `packages/velaros/memory`、`sessions` | 待查；核对任务归档整理记忆时同伴输入与用户原话的来源区分，Desktop 旧注释引用的记忆证据桥已不存在，不据注释假定实现 |
 | P12 | `packages/velaros/skills`、`features`、`packages/skill-jsts` | 待查 |
 | P13 | `packages/velaros/act/bridge`、`system`、`search`、`agents`、`runtime` | 待查 |
 | P14 | `packages/velaros` 剩余入口与装配、`packages/agent-lab` | 待查 |
@@ -63,7 +63,7 @@
 
 ## 当前游标
 
-D05。尚未完成全部仓库排查。
+D06。尚未完成全部仓库排查。
 
 D01 已通过格式、完整源码门（196 秒）、四个顺序类型分区和 262 个回归文件；隔离 Electron/CDP 验证目录未就绪时不读聊天配置，就绪后保留动态供应商与模型，读取一次、无配置回写。检查器验证阻塞单独提交，资源预算与检查范围保持不变。
 
@@ -76,3 +76,5 @@ D04 首批已通过格式、完整源码门（176 秒）、四个顺序类型分
 D04 第二批已通过格式、完整源码门（183 秒）、四个顺序类型分区和 269 个回归文件（198 秒）；隔离 Electron/CDP 冒烟与数据代际 2 检查通过。3 项回归先复现旧单值补回模型、会员身份覆盖签名快照的功能开关，以及非有限时间戳导致 JSON 往返消息集变化，再验证修复；5 个 App 声明移动前后 token 一致。
 
 D05 流协议首批已通过格式、完整源码门（173 秒）、四个顺序类型分区和 269 个回归文件（191 秒）；隔离 Electron/CDP 冒烟与数据代际 2 检查通过。前后台组合回归先复现后台写盘失败通知被吞掉，再验证两条路径均保留正文、结束运行且不确认不存在的日志。类型完整约束的状态样本覆盖全部协议分支及物化顺序。
+
+D05 消息语义第二批已通过格式、完整源码门（188 秒）、四个顺序类型分区和 270 个回归文件（188 秒）；隔离 Electron/CDP 冒烟与数据代际 2 检查通过。3 项边界回归覆盖当前语义原样往返、缺失分类不再推断及矛盾角色拒绝；用户消息创建夹具已改用当前合同。首次全量检查另有一项未改动的关闭集成场景触及原有 5 秒期限，原样聚焦复核 12 项及最终全量复核均通过，未更改超时或跳过测试。

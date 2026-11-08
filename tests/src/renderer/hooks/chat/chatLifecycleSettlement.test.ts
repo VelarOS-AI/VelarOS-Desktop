@@ -28,7 +28,13 @@ import {
 import { projectProductConversationMessageForUi } from '../../../../../src/renderer/src/runtime/conversation/projectProductConversationForUi'
 
 function message(id: string, role: 'assistant' | 'user' = 'user'): ChatMessage {
-  return { id, role, blocks: [{ type: 'text', text: id }], timestamp: 2 }
+  return {
+    id,
+    role,
+    conversationKind: role === 'user' ? 'turn-input' : 'assistant-output',
+    blocks: [{ type: 'text', text: id }],
+    timestamp: 2,
+  }
 }
 function running(): ChatSession {
   const session = createSession()

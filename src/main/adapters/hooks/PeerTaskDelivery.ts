@@ -48,8 +48,6 @@ export function createPeerTaskDelivery(deps: {
           messageId: task.messageId,
           timestamp,
           role: 'user',
-          conversationKind: 'run-guidance',
-          peerOrigin: task.peerOrigin,
           textBlocks: [task.message],
           toolCalls: [],
         },

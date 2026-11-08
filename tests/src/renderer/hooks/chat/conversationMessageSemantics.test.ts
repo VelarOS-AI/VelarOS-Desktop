@@ -73,7 +73,7 @@ void describe('desktop conversation message semantics', () => {
     assert.equal(shouldContinueInterruptedConversation(interrupted('completed')), false)
   })
 
-  void test('serialized guidance preserves its conversation kind across IPC', () => {
+  void test('serialized guidance preserves submitted identity and content', () => {
     const guidance = message('message-1', 'user', '继续当前任务', {
       conversationKind: 'run-guidance',
       guidanceStatus: 'sent',
@@ -81,7 +81,11 @@ void describe('desktop conversation message semantics', () => {
       turnId: 'turn-1',
     })
 
-    assert.equal(serializeUserMessage(guidance).conversationKind, 'run-guidance')
+    const serialized = serializeUserMessage(guidance)
+    assert.equal(serialized.messageId, guidance.id)
+    assert.equal(serialized.runId, 'run-2')
+    assert.equal(serialized.turnId, 'turn-1')
+    assert.deepEqual(serialized.textBlocks, ['继续当前任务'])
   })
 
   void test('internal user-role messages do not own the session title', () => {
@@ -109,7 +113,6 @@ void describe('desktop conversation message semantics', () => {
 
     const projected = projectProductConversationMessageForUi(guidance)
 
-    assert.equal(projected.conversationKind, 'run-guidance')
     assert.equal(projected.conversationKind, 'run-guidance')
     assert.equal(projected.runId, 'run-1')
     assert.equal(projected.turnId, 'turn-1')

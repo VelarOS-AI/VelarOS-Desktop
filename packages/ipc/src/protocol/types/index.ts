@@ -2,12 +2,14 @@ import type { SerializedError } from '@velaros-ai/velaros/core/error'
 
 import type { StreamToolResultEffects, StreamToolResultModelImage } from './agent'
 import type { StreamStatePayload } from './chatRuntime'
+import type { SerializedMessage } from './message'
 import type { AppLocale } from './system'
 import type { ToolCategoryId } from './tool'
 
 export * from './agent'
 export * from './chatRuntime'
 export * from './execution'
+export * from './message'
 export * from './system'
 export * from './team'
 export * from './tool'
@@ -230,122 +232,6 @@ export interface SerializedImageAttachment {
   size: number
 }
 
-// ─── 渲染层消息（含 UI 状态，不跨 IPC） ───────────────────────────────────────
-
-/**
- * 会话内的产品语义，与发给模型的 `role` 正交。
- *
- * `run-guidance` / `interaction-reply` 在模型协议里仍是 user role，但它们属于当前运行内部，
- * 不能被窗口分节、回卷或“最近一次用户诉求”等逻辑误判成一轮新对话。
- *
- * `system-notice` 同样是 user role，但它既不是用户说的、也不属于任何一次运行：它是宿主对会话
- * 本身做过的事（回溯截断等）的**留痕**，模型必须看见（否则会拿着旧对话去操作已经变了的世界），
- * 用户也必须看见（破坏性操作要留证据）。它不是一轮新诉求，不能被回溯、回填输入框或分节逻辑当成
- * turn-input——所有这类判定都走 `isConversationTurnInputMessage`，新增本档不需要逐处改判。
- */
-export type ChatMessageConversationKind =
-  'turn-input' | 'run-guidance' | 'interaction-reply' | 'system-notice' | 'assistant-output'
-
-/** 系统通知是哪一类宿主留痕：会话回溯，或目标仍在进行中时宿主替用户接着开的一轮。 */
-type ChatMessageSystemNoticeKind = 'rewind' | 'goal-continuation'
-
-export interface ChatMessage {
-  id: string
-  role: 'user' | 'assistant'
-  /** 产品会话语义；缺失仅用于读取旧消息时按 role / guidanceStatus 推断。 */
-  conversationKind?: ChatMessageConversationKind
-  /** 一次用户提交触发的完整运行边界；用于上下文压缩识别最后一轮。 */
-  runId?: string
-  /** 当前聊天轮次边界；初始与 runId 相同，后续可细分多 turn 运行。 */
-  turnId?: string
-  /** 结构化内容块列表；纯文本时 blocks 只有一个 TextBlock */
-  blocks: ContentBlock[]
-  attachments?: ChatAttachmentMeta[]
-  serialized?: SerializedMessage
-  /** 用户原始 serialized payload 已移到隐藏的宿主资源文件中 */
-  serializedStoredExternally?: boolean
-  /** 用户在运行中补充给下一轮的引导消息状态。 */
-  guidanceStatus?: 'awaiting-decision' | 'pending' | 'sent' | 'accepted' | 'applied' | 'paused'
-  /** `conversationKind: 'system-notice'` 的类别，只决定界面上的图标；缺省是会话回溯。 */
-  systemNoticeKind?: ChatMessageSystemNoticeKind
-  /** 毫秒时间戳，由客户端本地生成 */
-  timestamp: number
-}
-
-interface ChatMessageConversationSemanticInput {
-  readonly role?: unknown
-  readonly conversationKind?: unknown
-  readonly guidanceStatus?: unknown
-}
-
-/** 旧消息只在读取时推断；所有新 user-role 消息创建路径都应显式写 conversationKind。 */
-export function resolveChatMessageConversationKind(
-  message: ChatMessageConversationSemanticInput
-): ChatMessageConversationKind {
-  // 持久化/IPC 外框可能只把 role 声明成 string；未知或非 user role 必须 fail closed，
-  // 不能被分页、回卷和“最近一次用户诉求”逻辑误判成新一轮输入。
-  if (message.role !== 'user') return 'assistant-output'
-  if (
-    message.conversationKind === 'turn-input' ||
-    message.conversationKind === 'run-guidance' ||
-    message.conversationKind === 'interaction-reply' ||
-    message.conversationKind === 'system-notice'
-  )
-    return message.conversationKind
-
-  return message.guidanceStatus ? 'run-guidance' : 'turn-input'
-}
-
-export function isConversationTurnInputMessage(
-  message: ChatMessageConversationSemanticInput
-): boolean {
-  return resolveChatMessageConversationKind(message) === 'turn-input'
-}
-
-export function isRunGuidanceMessage(message: ChatMessageConversationSemanticInput): boolean {
-  return resolveChatMessageConversationKind(message) === 'run-guidance'
-}
-
-// ─── IPC 传输格式（纯数据，主进程用来构造 CoreMessage） ───────────────────────
-
-/**
- * 跨 IPC 传输的历史消息格式
- * 将 ChatMessage 的 blocks 扁平化，方便主进程直接转为 ai SDK CoreMessage
- */
-export interface SerializedMessage {
-  peerOrigin?: { sessionId: string; title: Nullable<string>; folderId: string }
-  /** 来源 ChatMessage id，用于跨进程校验压缩边界。 */
-  messageId?: string
-  /**
-   * 来源 ChatMessage 的产品会话语义。
-   *
-   * 模型协议只有 user/assistant 两种 role，宿主写的系统通知（回退说明）只能以 user role 传输——
-   * 不带这个字段，主进程就分不清「用户说的」和「宿主替会话说的」，会把通知当成一轮真实用户诉求
-   * （轮边界计数、尾保护窗口、下游消费方的信任级别全部按用户原话处理）。
-   */
-  conversationKind?: ChatMessageConversationKind
-  /** 来源 ChatMessage runId。 */
-  runId?: string
-  /** 来源 ChatMessage turnId。 */
-  turnId?: string
-  /** 来源 ChatMessage timestamp，用于主进程校验压缩视图边界。 */
-  timestamp?: number
-  role: 'user' | 'assistant'
-  /** 纯文本块 */
-  textBlocks: string[]
-  /** 用户消息中附带的图片输入，会按 image part 发送给模型 */
-  imageAttachments?: SerializedImageAttachment[]
-  /** 已完成的 tool call，用于重建多轮上下文 */
-  toolCalls: Array<{
-    toolCallId: string
-    toolName: string
-    /** 发送给模型前裁剪过的工具参数，避免生成文件等大输入被跨轮回放 */
-    args: Record<string, unknown>
-    /** 发送给模型前裁剪过的工具结果，避免跨次请求时上下文膨胀 */
-    serializedResult?: string
-  }>
-}
-
 export interface ExecutionProvideGuidanceRequest {
   sessionId: string
   message: SerializedMessage
@@ -402,9 +288,6 @@ export interface ChatGetGoalLifecycleResponse {
 }
 
 export interface ChatSessionToolResultPayload {
-  /** A local copy retained for an explicitly approved task handoff; never grants access to another session. */
-  handoff?: { sourceSessionId: string; sourceRef: string; sourceRefs?: string[] }
-
   serializedResult: string
   displayResult: unknown
   toolCallId?: string

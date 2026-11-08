@@ -3,6 +3,9 @@ import type {
   ChatPersistedMessagePaging,
   ChatSessionStateTimelineSnapshot,
 } from '@velaros/ipc'
+import { isChatMessageConversationKind } from '@velaros/ipc/protocol'
+
+import { isRecord, isUndefined } from '@velaros-ai/velaros/core'
 
 import type { ProductConversationMessage } from './ProductConversation'
 import { isProductConversationContentBlock } from './ProductConversation'
@@ -11,7 +14,13 @@ function isProductConversationMessageEnvelope(
   message: ChatPersistedMessageEnvelope
 ): message is ProductConversationMessage {
   return (
-    (message.role === 'user' || message.role === 'assistant') &&
+    isRecord(message) &&
+    ((message.role === 'user' &&
+      isChatMessageConversationKind(message.conversationKind) &&
+      message.conversationKind !== 'assistant-output') ||
+      (message.role === 'assistant' &&
+        (isUndefined(message.conversationKind) ||
+          message.conversationKind === 'assistant-output'))) &&
     message.blocks.every(isProductConversationContentBlock)
   )
 }
@@ -36,7 +45,7 @@ export function createDesktopChatTimelineSnapshot(
 /**
  * 将持久化信封还原为 Desktop 产品消息。
  *
- * IPC 验证稳定外框；Desktop 只接受当前产品块和消息角色，块内容保持原对象。
+ * IPC 验证稳定外框；Desktop 校验当前角色、消息语义和块类型，不从旧字段推断分类。
  */
 export function restoreDesktopConversationMessages(
   messages: readonly ChatPersistedMessageEnvelope[]

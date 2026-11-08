@@ -4,10 +4,7 @@ import type {
   SerializedMessage,
   TextBlock,
 } from '@velaros/ipc/protocol'
-import {
-  isConversationTurnInputMessage,
-  resolveChatMessageConversationKind,
-} from '@velaros/ipc/protocol'
+import { isConversationTurnInputMessage } from '@velaros/ipc/protocol'
 
 import { isBlank, isNonBlankString, isPresent, last, truncate } from '@velaros-ai/velaros/core'
 import { type AppError } from '@velaros-ai/velaros/core/error'
@@ -177,9 +174,7 @@ export function deriveSessionTitle(messages: ChatMessage[]): string {
 
 /**
  * 这次提交的一条用户消息跨 IPC 的形态；更早的对话在 Platform 会话里，不随请求重发。
- *
- * user role 同时承载新任务、运行内引导、交互回复和系统通知，产品语义（conversationKind）要随消息
- * 带过去，否则续接执行到了主进程会重新退化成一轮新任务。
+ * 执行、引导和交互回答通过各自入口投递，消息分类保存在产品会话账本中。
  */
 export function serializeUserMessage(message: ChatMessage): SerializedMessage {
   const serialized: SerializedMessage =
@@ -193,7 +188,6 @@ export function serializeUserMessage(message: ChatMessage): SerializedMessage {
             .filter((text) => !isBlank(text)),
           toolCalls: [],
         }
-  serialized.conversationKind = resolveChatMessageConversationKind(message)
   serialized.messageId = message.id
   serialized.timestamp = message.timestamp
   if (isPresent(message.runId)) serialized.runId = message.runId

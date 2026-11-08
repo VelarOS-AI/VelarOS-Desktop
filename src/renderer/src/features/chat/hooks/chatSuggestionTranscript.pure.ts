@@ -1,5 +1,3 @@
-import { resolveChatMessageConversationKind } from '@velaros/ipc/protocol'
-
 import type { ChatMessage } from '@/hooks/chat/runtime/models/chatTypes'
 
 const DefaultSuggestionTranscriptMaxChars = 48_000
@@ -21,13 +19,13 @@ export function buildChatSuggestionTranscript(
       if (message.role !== 'user' && message.role !== 'assistant') return []
       const text = readVisibleMessageText(message)
       if (!text) return []
-      const kind = resolveChatMessageConversationKind(message)
+      const kind = message.conversationKind
       const speaker =
         kind === 'run-guidance'
           ? 'Guidance'
           : kind === 'interaction-reply'
             ? 'User reply'
-            : // 系统通知是 role='user' 但不是用户说的；标成 User 会让辅助模型把「回退说明」
+            : // 系统通知是 role='user' 但不是用户说的；标成 User 会让辅助模型把宿主说明
               // 当成用户最后一次诉求，据此产出下一步推荐。
               kind === 'system-notice'
               ? 'System note'
