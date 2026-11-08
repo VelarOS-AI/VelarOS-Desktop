@@ -1,11 +1,9 @@
 import type { FeatureSelection } from '@velaros/ipc'
 import type {
-  AgentRoleId,
   ChatAttachmentMeta,
   ChatSuggestionItem,
   ExecutionModeId,
   ExecutionTaskStatus,
-  PlanTaskDagContract,
   ReasoningLevel,
   SerializedMessage,
   StreamContextUsageEstimatePayload,
@@ -130,38 +128,20 @@ export interface ChatWorkerThread {
   threadId: string
   /** 子 Agent 的稳定身份，同一 Agent 的多次激活共用名称。 */
   agentId: string
-  activationId?: string
   /** 派发它的那张脚本卡；有它就挂在那张卡后面。 */
   anchorId?: string
-  taskId: Nullable<string>
-  nodeId: Nullable<string>
   title: string
   agentName: Nullable<string>
-  roleId: Nullable<AgentRoleId>
   phase: Nullable<TeamExecutionPhase>
   status: Nullable<ExecutionTaskStatus>
-  workspaceTarget: Nullable<ChatWorkerThreadWorkspaceTarget>
-  dag: Nullable<PlanTaskDagContract>
   subagentType: Nullable<string>
-  mode: Nullable<'sync' | 'async'>
   model: Nullable<string>
   startedAt: number
   updatedAt: number
   input: Nullable<string>
   output: Nullable<string>
-  summary: Nullable<string>
   error: Nullable<string>
   messages: ChatMessage[]
-}
-
-/**
- * Core 只传递不透明 capabilityTarget；Desktop 在入站边界把它投影成自身工作区展示目标。
- * conversation-ui 再从该 Desktop DTO 获取封闭的展示联合，不反向拥有 Core capability 语义。
- */
-interface ChatWorkerThreadWorkspaceTarget {
-  kind: 'session' | 'project' | 'browser-site' | 'system'
-  rootPath?: LooseOptional<string>
-  browserUrl?: LooseOptional<string>
 }
 
 export interface ChatMessagePaging {

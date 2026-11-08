@@ -29,7 +29,6 @@ function resolveWorkerThreadDetailThread(
     ...liveThread,
     input: liveThread.input ?? loadedThread.input,
     output: liveThread.output ?? loadedThread.output,
-    summary: liveThread.summary ?? loadedThread.summary,
     error: liveThread.error ?? loadedThread.error,
     messages: chooseWorkerThreadMessages(liveThread, loadedThread),
     startedAt: liveThread.startedAt || loadedThread.startedAt,

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { groupWorkerThreadsByTranscriptAnchor } from '@velaros-ai/ui/conversation'
+
 import {
   ConversationAgentNotice,
   type ConversationAgentProjection,
@@ -19,7 +21,10 @@ import {
 } from '@/hooks/chat/state/session/chatSessionPersistence'
 import { applyNoticeToSession } from '@/hooks/chat/state/stream/chatStreamConversationState'
 import { translateMessage } from '@/i18n/core/i18n.shared'
-import { projectConversationWorkerThreadForUi } from '@/runtime/conversation/projectProductConversationForUi'
+import {
+  projectConversationWorkerThreadForUi,
+  projectProductConversationMessagesForUi,
+} from '@/runtime/conversation/projectProductConversationForUi'
 
 type Session = ReturnType<typeof createSession>
 
@@ -281,6 +286,56 @@ void test('duplicate display names are allocated uniquely and resumed cards shar
   assert.deepEqual(
     restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(restored))).workerThreads,
     restored.workerThreads
+  )
+})
+
+void test('saved activations of the same agent keep separate script anchors and their actual task and answer', () => {
+  const nextAnchor = 'conversation:script:run-1:turn-2:0'
+  let session = script(createSession(), { status: 'succeeded', source: 'await agents.start()' })
+  session = script(session, {
+    id: nextAnchor,
+    turnId: 'turn-2',
+    status: 'succeeded',
+    source: 'await agents.resume()',
+  })
+  session = agentThread(session, {
+    status: 'completed',
+    answer: '第一轮完成。',
+    model: 'provider/model',
+  })
+  session = agentThread(session, {
+    id: 'conversation:agent:execution-2:job-1:0',
+    anchorId: nextAnchor,
+    task: '核实第二轮结果\n保留完整委派内容',
+    status: 'completed',
+    answer: '第二轮完成。',
+    model: 'provider/model',
+    startedAt: 3_000,
+    updatedAt: 4_000,
+  })
+  const restored = restoreSessionFromDisk(JSON.parse(serializeSessionForDisk(session)))
+  const [first, resumed] = restored.workerThreads
+  assert(first && resumed)
+  assert.equal(first.agentId, resumed.agentId)
+  assert.equal(first.agentName, resumed.agentName)
+  assert.notEqual(first.threadId, resumed.threadId)
+  assert.equal(resumed.subagentType, agentBase.profile)
+  assert.equal(resumed.model, 'provider/model')
+  const projected = restored.workerThreads.map(projectConversationWorkerThreadForUi)
+  const placement = groupWorkerThreadsByTranscriptAnchor(
+    projectProductConversationMessagesForUi(restored.messages),
+    projected
+  )
+  assert.deepEqual(placement.afterStepId.get(agentBase.anchorId!), [projected[0]])
+  assert.deepEqual(placement.afterStepId.get(nextAnchor), [projected[1]])
+  const view = workerThreadConversation(restored.id, projected[1]!, (key) => key)
+  assert.equal(view.runtime.status, 'completed')
+  assert.deepEqual(
+    view.messages.map((message) => message.blocks),
+    [
+      [{ type: 'text', text: resumed.input }],
+      [{ type: 'text', text: resumed.output, tone: 'default' }],
+    ]
   )
 })
 

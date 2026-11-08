@@ -69,15 +69,6 @@ const ConversationTeamExecutionPhases = new Set<ConversationTeamExecutionPhase>(
   'completed',
 ])
 
-const ConversationRoleIds = new Set<NonNullable<ConversationWorkerThread['roleId']>>([
-  'chat',
-  'operator',
-  'architect',
-  'coder',
-  'browser',
-  'primary-agent',
-])
-
 const ConversationUserActionCardIcons = new Set<ConversationUserActionCardIcon>([
   'info',
   'warning',
@@ -116,12 +107,6 @@ export function projectModelChatProviderId(value: unknown): Nullable<ModelChatPr
 
 function isConversationTeamExecutionPhase(value: string): value is ConversationTeamExecutionPhase {
   return ConversationTeamExecutionPhases.has(value as ConversationTeamExecutionPhase)
-}
-
-function isConversationRoleId(
-  value: string
-): value is NonNullable<ConversationWorkerThread['roleId']> {
-  return ConversationRoleIds.has(value as NonNullable<ConversationWorkerThread['roleId']>)
 }
 
 function isConversationUserActionCardIcon(value: string): value is ConversationUserActionCardIcon {
@@ -430,26 +415,17 @@ export function projectConversationWorkerThreadForUi(
   if (cached) return cached
   const projected: ConversationWorkerThread = {
     threadId: thread.threadId,
-    activationId: thread.activationId,
     anchorId: thread.anchorId,
-    taskId: thread.taskId,
-    nodeId: thread.nodeId,
     title: thread.title,
     agentName: thread.agentName,
-    customAgentName: null,
-    roleId: thread.roleId && isConversationRoleId(thread.roleId) ? thread.roleId : null,
     phase: thread.phase && isConversationTeamExecutionPhase(thread.phase) ? thread.phase : null,
     status: thread.status,
-    workspaceTarget: thread.workspaceTarget,
-    dag: thread.dag,
     subagentType: thread.subagentType,
-    mode: thread.mode,
     model: thread.model,
     startedAt: thread.startedAt,
     updatedAt: thread.updatedAt,
     input: thread.input,
     output: thread.output,
-    summary: thread.summary,
     error: thread.error,
     messages: projectProductConversationMessagesForUi(thread.messages),
   }

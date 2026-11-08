@@ -19,7 +19,6 @@ import {
 } from '@/utils/chat/workerThreadDisplay.utils'
 
 import {
-  formatWorkerThreadTarget,
   getWorkerThreadStatusLabel,
   getWorkerThreadSummaryText,
   isWorkerThreadActive,
@@ -106,16 +105,16 @@ export function WorkerThreadPanel({
   const showInlineDetails = shouldExpandWorkerThreadInline(variant)
 
   const handleWorkerThreadOpenChange = useCallback(
-    (displayThreadId: string, open: boolean): void => {
+    (threadId: string, open: boolean): void => {
       if (!showInlineDetails) return
 
       setExpandedThreadIds((current) => {
         const next = new Set(current)
 
         if (open) {
-          next.add(displayThreadId)
+          next.add(threadId)
         } else {
-          next.delete(displayThreadId)
+          next.delete(threadId)
         }
 
         return next
@@ -155,28 +154,19 @@ export function WorkerThreadPanel({
       >
         {displayThreads.map((thread) => {
           const index = Math.max(threads.indexOf(thread), 0)
-          const displayThreadId = thread.activationId || thread.threadId
-          const targetLabel = formatWorkerThreadTarget(thread)
-          const targetText = targetLabel
           const displayName = formatWorkerThreadDisplayName(thread, index, t)
           const agentLabel = formatWorkerThreadAgentLabel(thread, index, t)
           const statusLabel = getWorkerThreadStatusLabel(thread, t)
-          const threadIsOpen = showInlineDetails && expandedThreadIds.has(displayThreadId)
-          const activityLabel = targetText
-            ? t('chat.workerThreadActivityLabelWithMeta', {
-                name: displayName,
-                status: statusLabel,
-                meta: targetText,
-              })
-            : t('chat.workerThreadActivityLabel', {
-                name: displayName,
-                status: statusLabel,
-              })
+          const threadIsOpen = showInlineDetails && expandedThreadIds.has(thread.threadId)
+          const activityLabel = t('chat.workerThreadActivityLabel', {
+            name: displayName,
+            status: statusLabel,
+          })
           const isSelected = selectedThreadId === thread.threadId
 
           return (
             <ToolDisclosureCard
-              key={displayThreadId}
+              key={thread.threadId}
               className={cx(
                 'workerThreadSummaryCard',
                 isSelected && 'workerThreadSummaryCardSelected'
@@ -191,7 +181,6 @@ export function WorkerThreadPanel({
                     </span>
                   )}
                   <div className={styles.workerThreadTitle}>{displayName}</div>
-                  {!!targetText && <span className={styles.workerThreadTarget}>{targetText}</span>}
                 </div>
               }
               subtitle={<WorkerThreadSummarySubtitle thread={thread} />}
@@ -212,7 +201,7 @@ export function WorkerThreadPanel({
               showCaret={false}
               onOpenChange={
                 showInlineDetails
-                  ? (open) => handleWorkerThreadOpenChange(displayThreadId, open)
+                  ? (open) => handleWorkerThreadOpenChange(thread.threadId, open)
                   : undefined
               }
               onClick={

@@ -81,7 +81,6 @@ void test('reusing an agent retains history but a new activation never shows the
       projectConversationWorkerThreadForUi({
         ...active,
         output: previous.answer,
-        summary: previous.answer,
       }),
       t
     ),

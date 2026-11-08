@@ -296,11 +296,6 @@
   color: var(--foreground-secondary);
 }
 
-.workerThreadTarget {
-  @apply min-w-0 flex-1 truncate text-[12px] font-medium;
-  color: var(--foreground-secondary);
-}
-
 .workerThreadNestedChat {
   @apply flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden;
 }

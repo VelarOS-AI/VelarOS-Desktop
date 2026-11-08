@@ -37,7 +37,6 @@ import type { ProjectRootEntry } from '@velaros/ipc'
 import {
   type ConversationWorkerThread,
   type FileChangeSummaryListEntry,
-  findWorkerThreadReplacementForDispatchPlaceholder,
   groupWorkerThreadsByTranscriptAnchor,
   listWorkerThreadsFromTranscriptPlacement,
 } from '@velaros-ai/ui/conversation'
@@ -154,53 +153,43 @@ function buildChatWorkspaceStageSidePanelContributions({
   visibleWorkerThreads,
   projectRoots,
 }: ChatWorkspaceStageSidePanelContributionsInput): readonly ShellSidePanelContribution[] {
-  // 注册表对重复 id 是拒载（不可复现的界面比缺一个页签更糟），而 worker 线程来自转录投影——
-  // 万一同一线程被锚定两次，这里先按 threadId 去重，别让一条脏数据把整个会话页炸掉。
-  const seenThreadIds = new Set<string>()
-  return visibleWorkerThreads
-    .filter((thread) => {
-      if (seenThreadIds.has(thread.threadId)) return false
+  return visibleWorkerThreads.map((thread, index) => {
+    const tabLabel = formatWorkerThreadDisplayName(thread, index, t)
+    const statusLabel = getWorkerThreadStatusLabel(thread, t)
+    const isRunning = resolveWorkerThreadSummaryTone(thread) === 'running'
 
-      seenThreadIds.add(thread.threadId)
-      return true
+    return defineShellSidePanelContribution({
+      id: buildWorkerThreadTabId(thread.threadId),
+      order: 100 + index,
+      title: t('chat.workerThreadActivityLabel', {
+        name: tabLabel,
+        status: statusLabel,
+      }),
+      label: tabLabel,
+      icon: (
+        <span
+          className={styles.workerThreadStageTabIcon}
+          data-running={isRunning}
+          aria-hidden="true"
+        >
+          <RobotIcon size={14} />
+        </span>
+      ),
+      render: () => (
+        <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
+          <LazyWorkerThreadEditorPanel
+            thread={thread}
+            sessionId={sessionId}
+            activeProjectRoot={activeProjectRoot}
+            projectRoots={projectRoots}
+            onOpenBrowserLink={onOpenBrowserLink}
+            onOpenFileChange={onOpenFileChange ?? stageFileActions.onOpenFileChange}
+            onReviewFileChanges={onReviewFileChanges ?? stageFileActions.onReviewFileChanges}
+          />
+        </Suspense>
+      ),
     })
-    .map((thread, index) => {
-      const tabLabel = formatWorkerThreadDisplayName(thread, index, t)
-      const statusLabel = getWorkerThreadStatusLabel(thread, t)
-      const isRunning = resolveWorkerThreadSummaryTone(thread) === 'running'
-
-      return defineShellSidePanelContribution({
-        id: buildWorkerThreadTabId(thread.threadId),
-        order: 100 + index,
-        title: t('chat.workerThreadActivityLabel', {
-          name: tabLabel,
-          status: statusLabel,
-        }),
-        label: tabLabel,
-        icon: (
-          <span
-            className={styles.workerThreadStageTabIcon}
-            data-running={isRunning}
-            aria-hidden="true"
-          >
-            <RobotIcon size={14} />
-          </span>
-        ),
-        render: () => (
-          <Suspense fallback={<div className={styles.stageLoading} aria-busy="true" />}>
-            <LazyWorkerThreadEditorPanel
-              thread={thread}
-              sessionId={sessionId}
-              activeProjectRoot={activeProjectRoot}
-              projectRoots={projectRoots}
-              onOpenBrowserLink={onOpenBrowserLink}
-              onOpenFileChange={onOpenFileChange ?? stageFileActions.onOpenFileChange}
-              onReviewFileChanges={onReviewFileChanges ?? stageFileActions.onReviewFileChanges}
-            />
-          </Suspense>
-        ),
-      })
-    })
+  })
 }
 
 function clampWorkspaceStageChatRailWidth(
@@ -305,9 +294,6 @@ export function ChatWorkspaceStageChrome({
   const [activatedWorkspaceStageKey, setActivatedWorkspaceStageKey] =
     useState<Nullable<string>>(null)
   const [workspaceStageHasEditorTabs, setWorkspaceStageHasEditorTabs] = useState(false)
-  const [closedWorkerThreadIds, setClosedWorkerThreadIds] = useState<ReadonlySet<string>>(
-    () => new Set()
-  )
   const [openedWorkspaceStageWorkerThreadIds, setOpenedWorkspaceStageWorkerThreadIds] = useState<
     ReadonlySet<string>
   >(() => new Set())
@@ -339,14 +325,6 @@ export function ChatWorkspaceStageChrome({
   const stageWorkerThreads = useMemo(
     () => listWorkerThreadsFromTranscriptPlacement(stageWorkerThreadPlacement),
     [stageWorkerThreadPlacement]
-  )
-  const visibleWorkerThreads = useMemo(
-    () =>
-      stageWorkerThreads.filter(
-        (thread) =>
-          thread.threadId === selectedWorkerThreadId || !closedWorkerThreadIds.has(thread.threadId)
-      ),
-    [closedWorkerThreadIds, selectedWorkerThreadId, stageWorkerThreads]
   )
   const selectedWorkerThread = selectedWorkerThreadId
     ? toNullable(stageWorkerThreads.find((thread) => thread.threadId === selectedWorkerThreadId))
@@ -444,13 +422,6 @@ export function ChatWorkspaceStageChrome({
       next.add(threadId)
       return next
     })
-    setClosedWorkerThreadIds((current) => {
-      if (!current.has(threadId)) return current
-
-      const next = new Set(current)
-      next.delete(threadId)
-      return next
-    })
   }, [])
   const deactivateWorkspaceStageAuxiliaryTab = useCallback((): void => {
     setActiveWorkspaceStageAuxiliaryTabId(null)
@@ -459,13 +430,6 @@ export function ChatWorkspaceStageChrome({
     (threadId: string): void => {
       const closedTabId = buildWorkerThreadTabId(threadId)
       const nextActiveTabId = resolveNextWorkspaceStageAuxiliaryTabId(closedTabId)
-      setClosedWorkerThreadIds((current) => {
-        if (current.has(threadId)) return current
-
-        const next = new Set(current)
-        next.add(threadId)
-        return next
-      })
       setOpenedWorkspaceStageWorkerThreadIds((current) => {
         if (!current.has(threadId)) return current
 
@@ -636,17 +600,6 @@ export function ChatWorkspaceStageChrome({
     }
 
     if (!selectedWorkerThread) {
-      const replacementThread = selectedWorkerThreadId.startsWith('dispatch:')
-        ? (findWorkerThreadReplacementForDispatchPlaceholder(
-            stageWorkerThreadPlacement,
-            selectedWorkerThreadId
-          ) ?? toNullable(visibleWorkerThreads[0]))
-        : null
-      if (replacementThread) {
-        onSelectedWorkerThreadIdChange?.(replacementThread.threadId)
-        return
-      }
-
       onSelectedWorkerThreadIdChange?.(null)
       selectedWorkerThreadAutoOpenRef.current = null
       selectedWorkerThreadOpenRequestKeyRef.current = workerThreadOpenRequestKey
@@ -670,8 +623,6 @@ export function ChatWorkspaceStageChrome({
     openWorkspaceStageWorkerThread,
     selectedWorkerThread,
     selectedWorkerThreadId,
-    stageWorkerThreadPlacement,
-    visibleWorkerThreads,
     workerThreadOpenRequestKey,
   ])
 

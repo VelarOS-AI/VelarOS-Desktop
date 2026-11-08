@@ -6,10 +6,6 @@ type WorkerThreadDisplaySource = {
   title?: LooseOptional<string>
   agentName?: LooseOptional<string>
   model?: LooseOptional<string>
-  phase?: LooseOptional<string>
-  roleId?: LooseOptional<string>
-  subagentType?: LooseOptional<string>
-  threadId?: LooseOptional<string>
 }
 
 type TranslateFn = I18nContextValue['t']

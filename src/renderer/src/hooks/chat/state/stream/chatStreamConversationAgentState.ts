@@ -213,9 +213,6 @@ export function applyConversationAgentToSession(
     prior.messages.some((message) => messages.some((item) => item.id === message.id))
   const thread: ChatWorkerThread = {
     threadId: payload.id,
-    activationId: payload.id,
-    taskId: null,
-    nodeId: null,
     title:
       (resumesInterrupted && prior?.title) ||
       previous?.title ||
@@ -226,19 +223,14 @@ export function applyConversationAgentToSession(
       '',
     agentId,
     agentName: toNullable(previous?.agentName),
-    roleId: null,
     phase: payload.phase,
     status: payload.status,
-    workspaceTarget: null,
-    dag: null,
     subagentType: payload.profile,
-    mode: null,
     model: toNullable(payload.model ?? previous?.model),
     startedAt: payload.startedAt,
     updatedAt: payload.updatedAt,
     input: payload.task,
     output: payload.answer || null,
-    summary: null,
     error: payload.error,
     messages,
   }

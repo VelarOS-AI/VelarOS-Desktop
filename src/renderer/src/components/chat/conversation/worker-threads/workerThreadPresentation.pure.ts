@@ -7,28 +7,18 @@ import { type MessageKey } from '@/i18n/messages/index'
 type WorkerThreadLayoutKind = 'single' | 'two' | 'three' | 'grid'
 export type WorkerThreadPanelVariant = 'default' | 'side'
 
-export function shouldExpandWorkerThreadInline(variant?: WorkerThreadPanelVariant): boolean {
-  return variant === 'side'
+const WorkerThreadPhaseMessageKeys: Partial<
+  Record<NonNullable<ConversationWorkerThread['phase']>, MessageKey>
+> = {
+  researching: 'status.phaseResearching',
+  executing: 'status.phaseExecuting',
+  synthesizing: 'status.phaseSynthesizing',
+  verifying: 'status.phaseVerifying',
+  'requesting-model': 'status.phaseRequestingModel',
 }
 
-export function formatWorkerThreadTarget(thread: ConversationWorkerThread): Nullable<string> {
-  const target = thread.workspaceTarget
-  if (!target) return null
-
-  switch (target.kind) {
-    case 'project':
-    case 'session': {
-      const rootPath = target.rootPath?.trim()
-      if (!rootPath) return target.kind === 'project' ? 'project' : 'session'
-
-      const parts = rootPath.split(/[\\/]/).filter((value) => !!value)
-      return parts[parts.length - 1] ?? rootPath
-    }
-    case 'browser-site':
-      return target.browserUrl?.trim() || 'browser'
-    default:
-      return 'system'
-  }
+export function shouldExpandWorkerThreadInline(variant?: WorkerThreadPanelVariant): boolean {
+  return variant === 'side'
 }
 
 export function getWorkerThreadStatusLabel(
@@ -47,12 +37,9 @@ export function getWorkerThreadStatusLabel(
     case 'pending':
       return t('chat.workerThreadPending')
     default:
-      if (thread.phase === 'researching') return t('status.phaseResearching')
-      if (thread.phase === 'executing') return t('status.phaseExecuting')
-      if (thread.phase === 'synthesizing') return t('status.phaseSynthesizing')
-      if (thread.phase === 'verifying') return t('status.phaseVerifying')
-      if (thread.phase === 'requesting-model') return t('status.phaseRequestingModel')
-      return t('chat.workerThreadRunning')
+      return t(
+        (thread.phase && WorkerThreadPhaseMessageKeys[thread.phase]) ?? 'chat.workerThreadRunning'
+      )
   }
 }
 
@@ -154,7 +141,7 @@ export function getWorkerThreadSummaryText(
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): string {
   if (thread.status === 'failed' || thread.status === 'aborted') {
-    const failureText = getFirstSummaryCandidate([thread.error, thread.summary, thread.output])
+    const failureText = getFirstSummaryCandidate([thread.error, thread.output])
     return failureText ? firstSummarySentence(failureText) : getWorkerThreadStatusLabel(thread, t)
   }
 
@@ -163,42 +150,14 @@ export function getWorkerThreadSummaryText(
 
   const finalBlock = getLatestActiveWorkerThreadBlock(thread)
   const finalText = getFirstSummaryCandidate([
-    thread.summary,
-    thread.dag?.latestSummary,
     thread.output,
     finalBlock?.type === 'text' ? finalBlock.text : null,
   ])
   return finalText ? firstSummarySentence(finalText) : getWorkerThreadStatusLabel(thread, t)
 }
 
-function formatWorkerThreadList(
-  label: string,
-  items: readonly string[],
-  emptyLabel: string
-): string {
-  if (isEmpty(items as string[])) return `${label}: ${emptyLabel}`
-
-  return [label, ...items.map((item) => `- ${item}`)].join('\n')
-}
-
-function createWorkerThreadInputMessage(
-  thread: ConversationWorkerThread,
-  t: (key: MessageKey, params?: Record<string, string | number>) => string
-): Nullable<ChatMessage> {
-  const dag = thread.dag
-  const taskInput = thread.input?.trim() || thread.title.trim()
-  const inputText = [
-    taskInput,
-    dag && !isEmpty(dag.inputs)
-      ? formatWorkerThreadList(
-          t('chat.workerThreadInputs'),
-          dag.inputs,
-          t('chat.workerThreadNoItems')
-        )
-      : null,
-  ]
-    .filter((line): line is string => !!line)
-    .join('\n\n')
+function createWorkerThreadInputMessage(thread: ConversationWorkerThread): Nullable<ChatMessage> {
+  const inputText = thread.input?.trim() || thread.title.trim()
 
   if (!inputText) return null
 
@@ -221,10 +180,7 @@ function createWorkerThreadOutputMessage(
 ): ChatMessage {
   const workerText = thread.error
     ? `${t('chat.workerThreadWorkerRole')}: ${t('chat.workerThreadFailed')}\n\n${thread.error}`
-    : thread.output?.trim() ||
-      thread.dag?.latestSummary?.trim() ||
-      thread.summary?.trim() ||
-      getWorkerThreadStatusLabel(thread, t)
+    : thread.output?.trim() || getWorkerThreadStatusLabel(thread, t)
 
   return {
     id: `${thread.threadId}:worker`,
@@ -244,7 +200,7 @@ function createWorkerThreadMessages(
   thread: ConversationWorkerThread,
   t: (key: MessageKey, params?: Record<string, string | number>) => string
 ): ChatMessage[] {
-  const inputMessage = createWorkerThreadInputMessage(thread, t)
+  const inputMessage = createWorkerThreadInputMessage(thread)
   if (isWorkerThreadActive(thread) && !thread.output && !thread.error)
     return inputMessage ? [inputMessage] : []
   const outputMessage = createWorkerThreadOutputMessage(thread, t)
@@ -262,7 +218,7 @@ export function createWorkerThreadTranscriptMessages(
     : thread.messages
   if (hasWorkerThreadInputMessage(thread.threadId, messages)) return messages
 
-  const inputMessage = createWorkerThreadInputMessage(thread, t)
+  const inputMessage = createWorkerThreadInputMessage(thread)
   if (!inputMessage) return messages
 
   return [inputMessage, ...messages]

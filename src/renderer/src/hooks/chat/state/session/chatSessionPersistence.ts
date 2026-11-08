@@ -347,43 +347,8 @@ function normalizeStoredWorkerThreadOutput(value: unknown): Nullable<string> {
     : value
 }
 
-function normalizeStringArray(value: unknown): string[] {
-  return isArray(value) ? value.filter((item): item is string => isString(item)) : []
-}
-
 function normalizeProjectRef(value: unknown): Nullable<string> {
   return isNonBlankString(value) ? value.trim() : null
-}
-
-function normalizeStoredWorkerThreadDag(value: unknown): ChatWorkerThread['dag'] {
-  if (!value || !isObject(value)) return null
-
-  const candidate = value as Partial<NonNullable<ChatWorkerThread['dag']>>
-  if (!isString(candidate.nodeId)) return null
-
-  const dependencySummaries = isArray(candidate.dependencySummaries)
-    ? candidate.dependencySummaries
-        .map((entry) => {
-          if (!isPlainObject(entry)) return null
-          return isString(entry.nodeId) && isString(entry.summary)
-            ? { nodeId: entry.nodeId, summary: entry.summary }
-            : null
-        })
-        .filter((entry): entry is { nodeId: string; summary: string } => !!entry)
-    : []
-
-  return {
-    nodeId: candidate.nodeId,
-    inputs: normalizeStringArray(candidate.inputs),
-    expectedOutputs: normalizeStringArray(candidate.expectedOutputs),
-    dependencies: normalizeStringArray(candidate.dependencies),
-    artifactSchema: isString(candidate.artifactSchema)
-      ? candidate.artifactSchema
-      : 'structured-task-result@v1',
-    summaryPrompt: isString(candidate.summaryPrompt) ? candidate.summaryPrompt : '',
-    dependencySummaries,
-    latestSummary: isString(candidate.latestSummary) ? candidate.latestSummary : null,
-  }
 }
 
 /** 读回当前封存请求摘要。 */
@@ -423,25 +388,17 @@ export function restoreStoredWorkerThread(value: unknown): ChatWorkerThread {
   }
   const normalized: ChatWorkerThread = {
     threadId: thread.threadId,
-    activationId: isNonBlankString(thread.activationId) ? thread.activationId : thread.threadId,
-    taskId: isString(thread.taskId) ? thread.taskId : null,
-    nodeId: isString(thread.nodeId) ? thread.nodeId : null,
     title: thread.title,
     agentName: isString(thread.agentName) ? thread.agentName : null,
     agentId: thread.agentId,
-    roleId: toNullable(thread.roleId),
     phase: thread.phase || null,
     status: thread.status || null,
-    workspaceTarget: thread.workspaceTarget || null,
-    dag: normalizeStoredWorkerThreadDag(thread.dag),
     subagentType: isString(thread.subagentType) ? thread.subagentType : null,
-    mode: thread.mode === 'sync' || thread.mode === 'async' ? thread.mode : null,
     model: isString(thread.model) ? thread.model : null,
     startedAt: isNumber(thread.startedAt) ? thread.startedAt : 0,
     updatedAt: isNumber(thread.updatedAt) ? thread.updatedAt : 0,
     input: isString(thread.input) ? thread.input : null,
     output: normalizeStoredWorkerThreadOutput(thread.output),
-    summary: isString(thread.summary) ? thread.summary : null,
     error: isString(thread.error) ? thread.error : null,
     messages: restoreDesktopConversationMessages(thread.messages),
   }
