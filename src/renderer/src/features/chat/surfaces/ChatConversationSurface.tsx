@@ -32,7 +32,6 @@ import {
   scheduleChatConversationPanePreload,
   useChatConversationPaneLazyLoad,
 } from '@/features/chat/hooks/useChatConversationPaneLazyLoad'
-import { bindInteractionKeyboard } from '@/runtime/conversation/interactionKeyboard'
 import { projectUserActionCardForConversationUi } from '@/runtime/conversation/projectProductConversationForUi'
 import {
   shouldMountChatConversationPaneLoader,
@@ -121,19 +120,6 @@ export function ChatConversationSurface({
     hasPreflightUserActionCard,
   })
   const ChatConversationPaneComponent = useChatConversationPaneLazyLoad(mountConversationPaneLoader)
-
-  useEffect(() => {
-    const root = scrollRef.current
-    if (root && onAnswerInteraction) return bindInteractionKeyboard(root)
-    return undefined
-  }, [
-    ChatConversationPaneComponent,
-    scrollRef,
-    onAnswerInteraction,
-    isLanding,
-    conversationRefreshKey,
-    sessionId,
-  ])
 
   useEffect(() => {
     if (!scheduleConversationPanePreload) return
