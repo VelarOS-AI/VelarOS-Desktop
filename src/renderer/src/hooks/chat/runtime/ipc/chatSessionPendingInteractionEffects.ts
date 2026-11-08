@@ -3,7 +3,7 @@ import type {
   ExecutionPendingInteractionSnapshot,
 } from '@velaros/ipc/protocol'
 
-import { Log, toNullable } from '@velaros-ai/velaros/core'
+import { toNullable } from '@velaros-ai/velaros/core'
 import { Result } from '@velaros-ai/velaros/core/result'
 
 import { rendererIpc } from '@/ipc'
@@ -20,19 +20,10 @@ async function readPendingInteractionFromMain(
   sessionId: string,
   kind: ExecutionPendingInteractionKind
 ): Promise<Nullable<ExecutionPendingInteractionSnapshot>> {
-  try {
-    const result = Result.unwrap(
-      await rendererIpc.chat.hasPendingExecutionInteraction({ sessionId, kind })
-    )
-    return result.available ? toNullable(result.interaction) : null
-  } catch (error) {
-    Log.tag('chat-persistence').warn('查询主进程等待交互状态失败，按不可用处理', {
-      error,
-      sessionId,
-      kind,
-    })
-    return null
-  }
+  const result = Result.unwrap(
+    await rendererIpc.chat.hasPendingExecutionInteraction({ sessionId, kind })
+  )
+  return result.available ? toNullable(result.interaction) : null
 }
 
 /**
@@ -40,14 +31,23 @@ async function readPendingInteractionFromMain(
  * 消息里主进程已经不在等的交互卡收成失效。
  */
 export async function reconcileSessionPendingInteractionWithMain(
-  session: ChatSession
+  session: ChatSession,
+  onError: (error: unknown) => void
 ): Promise<ChatSession> {
   if (!sessionNeedsPendingInteractionReconcile(session)) return session
 
-  const [confirmation, input] = await Promise.all([
-    readPendingInteractionFromMain(session.id, 'confirmation'),
-    readPendingInteractionFromMain(session.id, 'input'),
-  ])
+  let confirmation: Nullable<ExecutionPendingInteractionSnapshot>
+  let input: Nullable<ExecutionPendingInteractionSnapshot>
+  try {
+    ;[confirmation, input] = await Promise.all([
+      readPendingInteractionFromMain(session.id, 'confirmation'),
+      readPendingInteractionFromMain(session.id, 'input'),
+    ])
+  } catch (error) {
+    // 查询失败并不证明请求已结束；完整保留卡片和等待态，交由调用方反馈错误。
+    onError(error)
+    return session
+  }
   const pendingIds = new Set<string>()
   if (confirmation?.kind === 'confirmation') pendingIds.add(confirmation.confirmationId)
   if (input?.kind === 'input') pendingIds.add(input.requestId)
@@ -59,7 +59,10 @@ export async function reconcileSessionPendingInteractionWithMain(
 }
 
 export async function reconcileSessionsPendingInteractionWithMain(
-  sessions: ChatSession[]
+  sessions: ChatSession[],
+  onError: (error: unknown) => void
 ): Promise<ChatSession[]> {
-  return Promise.all(sessions.map((session) => reconcileSessionPendingInteractionWithMain(session)))
+  return Promise.all(
+    sessions.map((session) => reconcileSessionPendingInteractionWithMain(session, onError))
+  )
 }

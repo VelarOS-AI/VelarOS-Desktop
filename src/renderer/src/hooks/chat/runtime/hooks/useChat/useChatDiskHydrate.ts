@@ -41,13 +41,20 @@ export function useChatDiskHydrateEffect(): boolean {
 
     const generation = startDiskSessionHydrate()
     const merge = new ChatDiskHydrationMerge(getChatState())
+    const reportInteractionError = (error: unknown): void => {
+      if (!isDiskSessionHydrateGenerationActive(generation)) return
+      messageLatest.current.error({
+        title: tLatest.current('workspace.chatLoadFailed'),
+        description: AppError.getMessage(error),
+      })
+    }
 
     void (async (): Promise<void> => {
       markChatStartup('chat-disk-hydrate:started')
       // folder 注册表是 folder 元数据唯一落盘真值；缺失时 restore 内部回退成员分组兜底。
       const registry = await loadFolderRegistryFromDisk()
       markChatStartup('chat-folder-registry:loaded')
-      const startupState = await loadStartupSessionFromDisk()
+      const startupState = await loadStartupSessionFromDisk(reportInteractionError)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (startupState) {
@@ -64,7 +71,7 @@ export function useChatDiskHydrateEffect(): boolean {
         markChatStartup('chat-startup-session:committed-to-store')
       }
 
-      const diskState = await loadAllSessionsFromDisk()
+      const diskState = await loadAllSessionsFromDisk(reportInteractionError)
       if (!isDiskSessionHydrateGenerationActive(generation)) return
 
       if (!diskState) {

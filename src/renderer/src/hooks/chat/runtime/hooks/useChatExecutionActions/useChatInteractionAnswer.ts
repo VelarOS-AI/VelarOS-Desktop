@@ -5,6 +5,8 @@ import { useMemoizedFn } from 'ahooks'
 import { answerChatInteraction } from '@/hooks/chat/runtime/ipc/chatExecutionIpcEffects'
 import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
 import type { ChatSession } from '@/hooks/chat/runtime/models/chatTypes'
+import { useStableGlobalMessageTranslate } from '@/hooks/useStableMessaging'
+import { translateAppErrorMessage } from '@/i18n/core/errorMessage'
 
 import { applyInteractionAnswerToSession } from '../../../state/session/chatExecutionActions'
 import { reconcileSessionPendingInteractionWithMain } from '../../ipc/chatSessionPendingInteractionEffects'
@@ -48,6 +50,7 @@ export function useChatInteractionAnswer({
   answer: InteractionAnswer
 ) => Promise<void> {
   const pendingReplies = useRef(new Set<string>())
+  const { locale, messageLatest, tLatest } = useStableGlobalMessageTranslate()
   return useMemoizedFn(async (sessionId, requestId, answer): Promise<void> => {
     const session = getChatState().sessions.find((item) => item.id === sessionId)
     if (!session || !findPendingInteraction(session, requestId)) return
@@ -63,13 +66,38 @@ export function useChatInteractionAnswer({
       await answerChatInteraction({ sessionId, requestId, answer })
     } catch (error) {
       const latest = getChatState().sessions.find((item) => item.id === sessionId) ?? session
-      const reconciled = await reconcileSessionPendingInteractionWithMain(latest)
+      let reconciliationFailed = false
+      const reconciled = await reconcileSessionPendingInteractionWithMain(latest, (queryError) => {
+        reconciliationFailed = true
+        messageLatest.current.error({
+          title: tLatest.current('workspace.chatLoadFailed'),
+          description: translateAppErrorMessage(locale, queryError),
+        })
+      })
+      const current = getChatState().sessions.find((item) => item.id === sessionId)
+      if (current?.runtime !== latest.runtime || !findPendingInteraction(current, requestId)) return
+      if (reconciliationFailed) {
+        if (isAwaitingInteraction(session, requestId)) {
+          updateChatSession(sessionId, (current) => ({
+            ...current,
+            runtime: session.runtime,
+            isStreaming: false,
+          }))
+          markSessionStreaming(sessionId, false)
+        }
+        return
+      }
       if (
         reconciled.runtime.status === 'awaiting-confirmation' ||
         reconciled.runtime.status === 'awaiting-input'
-      )
-        updateChatSession(sessionId, (current) => ({ ...current, runtime: reconciled.runtime }))
-      else handleExecutionFailureForSession(sessionId, error)
+      ) {
+        updateChatSession(sessionId, (current) => ({
+          ...current,
+          runtime: reconciled.runtime,
+          isStreaming: false,
+        }))
+        markSessionStreaming(sessionId, false)
+      } else handleExecutionFailureForSession(sessionId, error)
     } finally {
       pendingReplies.current.delete(replyKey)
     }

@@ -171,9 +171,9 @@ function isFlatWorkspaceSessionRecord(record: unknown): boolean {
   return isString(record.id) && !isBlank(record.id.trim())
 }
 
-export async function loadStartupSessionFromDisk(): Promise<
-  Nullable<RestoredStartupChatDiskState>
-> {
+export async function loadStartupSessionFromDisk(
+  onInteractionError: (error: unknown) => void
+): Promise<Nullable<RestoredStartupChatDiskState>> {
   markChatStartup('chat-startup-session:request')
   const result = await rendererIpc.chat.loadStartupSessionState()
   markChatStartup('chat-startup-session:response')
@@ -183,7 +183,10 @@ export async function loadStartupSessionFromDisk(): Promise<
   const session = restoreSessionDataFromDisk(state.activeEntry.data)
   markChatStartup('chat-startup-session:restored')
 
-  const [reconciled] = await reconcileSessionsPendingInteractionWithMain([session])
+  const [reconciled] = await reconcileSessionsPendingInteractionWithMain(
+    [session],
+    onInteractionError
+  )
   markChatStartup('chat-startup-session:pending-reconciled')
 
   return {
@@ -193,7 +196,9 @@ export async function loadStartupSessionFromDisk(): Promise<
   }
 }
 
-export async function loadAllSessionsFromDisk(): Promise<Nullable<RestoredChatDiskState>> {
+export async function loadAllSessionsFromDisk(
+  onInteractionError: (error: unknown) => void
+): Promise<Nullable<RestoredChatDiskState>> {
   markChatStartup('chat-all-sessions:request')
   const result = await rendererIpc.chat.loadAllSessionStates()
   markChatStartup('chat-all-sessions:response')
@@ -205,7 +210,10 @@ export async function loadAllSessionsFromDisk(): Promise<Nullable<RestoredChatDi
   const startupSessions = chooseRestoredChatSessionsForStartup(sessions)
   if (isEmpty(startupSessions)) return null
 
-  const reconciled = await reconcileSessionsPendingInteractionWithMain(startupSessions)
+  const reconciled = await reconcileSessionsPendingInteractionWithMain(
+    startupSessions,
+    onInteractionError
+  )
   const sorted = sortSessions(reconciled)
   markChatStartup('chat-all-sessions:restored')
   return { sessions: sorted, activeSessionId: sorted[0].id }
