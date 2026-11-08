@@ -11,6 +11,9 @@ import {
 
 let folderSerializations = 0
 const writes: string[] = []
+let failedSession: Nullable<string> = null
+let folderFailure: Nullable<Error> = null
+let payloadFailure: Nullable<Error> = null
 void mock.module(
   '../../../../../src/renderer/src/hooks/chat/state/session/chatSessionDiskIO',
   () => ({
@@ -24,12 +27,14 @@ void mock.module(
     },
     saveSessionToDiskSync: (session: { id: string }) => {
       writes.push(`sync:${session.id}`)
+      if (session.id === failedSession) throw new Error(`cannot save ${session.id}`)
     },
     saveFolderRegistryToDisk: async () => {
       writes.push('folder')
     },
     saveFolderRegistryToDiskSync: () => {
       writes.push('folder-sync')
+      if (folderFailure) throw folderFailure
     },
   })
 )
@@ -41,6 +46,7 @@ void mock.module(
     },
     persistChatSessionWorkspacePayloadsSync: () => {
       writes.push('payload-sync')
+      if (payloadFailure) throw payloadFailure
     },
   })
 )
@@ -136,18 +142,49 @@ test('pre-hydration falling edges, disposal and beforeunload never write session
     chatStore.setState({
       chat: { ...chatStore.getState().chat, sessions: [{ ...session, isStreaming: false }] },
     })
-    persistAllChatSessionsSync((error) => {
-      throw error
-    })
+    persistAllChatSessionsSync()
     subscription.dispose()
     assert.equal(writes.length, 0)
     chatStore.setState({ diskSessionHydrated: true })
-    persistAllChatSessionsSync((error) => {
-      throw error
-    })
+    persistAllChatSessionsSync()
     assert.deepEqual([...writes], ['sync:unhydrated', 'folder-sync', 'payload-sync'])
   } finally {
     subscription.dispose()
+    chatStore.setState(previous, true)
+  }
+})
+
+test('synchronous saving attempts every session and independent store, reports all causes and can retry', () => {
+  const previous = chatStore.getState()
+  const sessions = ['first', 'second'].map((id) => createSession({ id, folderId: 'folder' }))
+  chatStore.setState({
+    chat: { sessions, folders: [], activeFolderId: '' },
+    diskSessionHydrated: true,
+  })
+  failedSession = 'first'
+  folderFailure = new Error('cannot save folder')
+  payloadFailure = new Error('cannot save payload')
+  writes.length = 0
+  try {
+    assert.throws(persistAllChatSessionsSync, (error: unknown) => {
+      assert.ok(error instanceof AggregateError)
+      assert.equal(error.errors.length, 3)
+      assert.equal(error.errors[0].message, 'cannot save first')
+      assert.equal(error.errors[1], folderFailure)
+      assert.equal(error.errors[2], payloadFailure)
+      return true
+    })
+    assert.deepEqual(writes, ['sync:first', 'sync:second', 'folder-sync', 'payload-sync'])
+    failedSession = null
+    folderFailure = null
+    payloadFailure = null
+    writes.length = 0
+    persistAllChatSessionsSync()
+    assert.deepEqual(writes, ['sync:first', 'sync:second', 'folder-sync', 'payload-sync'])
+  } finally {
+    failedSession = null
+    folderFailure = null
+    payloadFailure = null
     chatStore.setState(previous, true)
   }
 })

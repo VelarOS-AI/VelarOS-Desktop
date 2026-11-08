@@ -28,6 +28,8 @@ interface ApplicationOptions {
   openMainWindow(): Promise<void>
   /** 二次启动时唤起主窗口；应用协调器保证只在启动成功后调用。 */
   focusMainWindow(): Promise<void>
+  /** 在服务永久关闭前等待主窗口实际关闭；false 表示本轮被取消。 */
+  closeMainWindow(): Promise<boolean>
 }
 
 /** 主程序启动的真实回执；只有 ready 表示服务和主窗口均已就绪。 */
@@ -39,7 +41,7 @@ export interface ApplicationApi {
   readonly canOpenWindows: boolean
   /** 重复调用等待同一轮真实启动结果。 */
   start(): Promise<ApplicationStartResult>
-  /** 停止服务、刷新日志后退出；重复调用等待同一回执。 */
+  /** 先请求主窗口保存并关闭，再停服务退出；窗口拒绝时保留运行，重复调用共享本轮回执。 */
   shutdown(exitCode?: number): Promise<void>
 }
 
@@ -83,9 +85,10 @@ class Application implements ApplicationApi {
     try {
       app.on('before-quit', this.handleBeforeQuit)
       app.on('window-all-closed', this.handleWindowAllClosed)
-      process.once('SIGINT', this.handleTerminationSignal)
-      process.once('SIGTERM', this.handleTerminationSignal)
-      process.once('SIGHUP', this.handleTerminationSignal)
+      app.once('will-quit', this.handleWillQuit)
+      process.on('SIGINT', this.handleTerminationSignal)
+      process.on('SIGTERM', this.handleTerminationSignal)
+      process.on('SIGHUP', this.handleTerminationSignal)
       if (this.isShuttingDown) return 'stopped'
       this.options.prepareBeforeReady()
       if (!app.requestSingleInstanceLock()) {
@@ -133,6 +136,16 @@ class Application implements ApplicationApi {
   }
 
   private async finishShutdown(): Promise<void> {
+    let closed = false
+    try {
+      closed = await this.options.closeMainWindow()
+    } finally {
+      if (!closed) {
+        this.completion = undefined
+        this.exitCode = 0
+      }
+    }
+    if (!closed) return
     try {
       await this.services?.disposeAsync()
     } catch (error) {
@@ -153,7 +166,9 @@ class Application implements ApplicationApi {
   private readonly handleBeforeQuit = (event: Electron.Event): void => {
     if (this.readyToQuit) return
     event.preventDefault()
-    void this.shutdown(0)
+    void this.shutdown(0).catch((error) =>
+      this.log.caught('application window close failed', error)
+    )
   }
 
   private readonly handleWindowAllClosed = (): void => {
@@ -161,7 +176,18 @@ class Application implements ApplicationApi {
   }
 
   private readonly handleTerminationSignal = (): void => {
-    void this.shutdown(0)
+    void this.shutdown(0).catch((error) =>
+      this.log.caught('application window close failed', error)
+    )
+  }
+
+  private readonly handleWillQuit = (): void => {
+    process.removeListener('SIGINT', this.handleTerminationSignal)
+    process.removeListener('SIGTERM', this.handleTerminationSignal)
+    process.removeListener('SIGHUP', this.handleTerminationSignal)
+    app.removeListener('before-quit', this.handleBeforeQuit)
+    app.removeListener('window-all-closed', this.handleWindowAllClosed)
+    app.removeListener('second-instance', this.handleSecondInstance)
   }
 }
 

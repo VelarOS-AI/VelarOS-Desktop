@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 
-void test('repeated Electron quit and SIGTERM wait for resources and logs before releasing ownership', async () => {
+void test('cancelled quit retains live services and repeated quit or SIGTERM releases ownership only after accepted close', async () => {
   const { stdout } = await promisify(execFile)(
     process.execPath,
     [join(import.meta.dirname, 'fixtures/applicationQuit.ts')],

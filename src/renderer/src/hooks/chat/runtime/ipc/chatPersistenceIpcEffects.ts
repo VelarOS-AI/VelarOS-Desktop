@@ -1,3 +1,5 @@
+import { Result } from '@velaros-ai/velaros/core/result'
+
 import { rendererIpc } from '@/ipc'
 
 type PersistChatSessionWorkspacePayloadsPayload = Parameters<
@@ -18,5 +20,5 @@ export function persistChatSessionWorkspacePayloads(
 export function persistChatSessionWorkspacePayloadsSync(
   payload: PersistChatSessionWorkspacePayloadsPayload
 ): void {
-  rendererIpc.chat.persistChatSessionWorkspacePayloadsSync(payload)
+  Result.unwrap(rendererIpc.chat.persistChatSessionWorkspacePayloadsSync(payload))
 }

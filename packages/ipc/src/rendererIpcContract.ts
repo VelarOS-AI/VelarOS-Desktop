@@ -211,7 +211,7 @@ interface RendererIpcMethodTable {
   ) => Promise<Result<ChatGenerateSuggestionsResponse>>
   saveSessionState: (request: ChatSaveSessionStateRequest) => Promise<Result<void>>
   deleteSessionState: (sessionId: string) => Promise<Result<void>>
-  saveSessionStateSync: (request: ChatSaveSessionStateRequest) => void
+  saveSessionStateSync: (request: ChatSaveSessionStateRequest) => Result<void>
   loadAllSessionStates: () => Promise<Result<ChatSessionStateDiskEntry[]>>
   loadStartupSessionState: () => Promise<Result<ChatStartupSessionStateResponse>>
   saveFolderRegistry: (request: ChatSaveFolderRegistryRequest) => Promise<Result<void>>
@@ -227,7 +227,9 @@ interface RendererIpcMethodTable {
   persistChatSessionWorkspacePayloads: (
     request: ChatPersistSessionPayloadsRequest
   ) => Promise<Result<void>>
-  persistChatSessionWorkspacePayloadsSync: (request: ChatPersistSessionPayloadsRequest) => void
+  persistChatSessionWorkspacePayloadsSync: (
+    request: ChatPersistSessionPayloadsRequest
+  ) => Result<void>
   loadChatSessionWorkspacePayloads: (
     sessionId: string
   ) => Promise<Result<ChatSessionPayloadSnapshot>>

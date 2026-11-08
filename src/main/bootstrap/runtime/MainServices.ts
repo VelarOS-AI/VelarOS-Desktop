@@ -166,7 +166,7 @@ export class MainServices implements ApplicationServices {
         name: '辅助模型任务',
         dispose: () => unwrapCloseReceipt(closedAssistance),
       },
-      // 执行生产者停止后让 renderer 完成 beforeunload；存储、恢复确认与日志仍保持可用。
+      // 主窗口已完成最后保存；停止生产者后关闭其余窗口，存储、恢复确认与日志仍保持可用。
       { name: '应用窗口', dispose: this.closeWindows },
       { name: '聊天写入', dispose: () => this.services.historyService.close() },
       { name: '聊天恢复日志', dispose: () => this.services.streamRecoveryStore.close() },

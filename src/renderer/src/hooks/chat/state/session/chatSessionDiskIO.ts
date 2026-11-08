@@ -73,10 +73,12 @@ export function saveSessionToDiskSync(session: ChatSession): void {
     queue: queuedComposerDraftStore.serialize(session.id),
   }
   snapshot.session.streamRecoveryPendingState = captureChatStreamRecoveryPendingState(session.id)
-  rendererIpc.chat.saveSessionStateSync({
-    sessionId: session.id,
-    snapshot,
-  })
+  Result.unwrap(
+    rendererIpc.chat.saveSessionStateSync({
+      sessionId: session.id,
+      snapshot,
+    })
+  )
 }
 
 /** folder 注册表整表快照：虚拟文件夹元数据的唯一落盘真值。 */

@@ -224,6 +224,9 @@ export const enUSMessages = mergeConversationMessages(conversationEnUSMessages, 
     chatLoadFailed:
       'Could not load conversations. Automatic saving is paused. Restart after fixing the error.',
     folderRegistrySaveFailed: 'Failed to save conversation folders',
+    sessionSaveFailed: 'Failed to save conversation data',
+    sessionSaveFailedHint:
+      'Closing was cancelled. Check disk space and permissions, then try again.',
     folderRegistrySaveFailedHint:
       'The disk write failed. This folder change was not applied; fix the issue and try again.',
     openProject: 'Open existing project',

@@ -12,12 +12,16 @@ function deferred() {
 }
 
 const resources = deferred()
+const resourceStarted = deferred()
 const logs = deferred()
 const logStarted = deferred()
 const prevented: boolean[] = []
 let releasedLocks = 0
 let disposedResources = 0
 let disposedLogs = 0
+let allowClose = false
+let closeAttempts = 0
+let closeFailure: Nullable<Error> = null
 const app = Object.assign(new EventEmitter(), {
   requestSingleInstanceLock: () => true,
   whenReady: async () => undefined,
@@ -62,35 +66,66 @@ const application = createApplication({
   prepareWindows: () => undefined,
   openMainWindow: async () => undefined,
   focusMainWindow: async () => undefined,
+  closeMainWindow: async () => {
+    closeAttempts++
+    if (closeFailure) throw closeFailure
+    if (allowClose) app.emit('window-all-closed')
+    return allowClose
+  },
   createServices: () => ({
     warmup: async () => undefined,
     registerHandlers: () => undefined,
     disposeAsync: async () => {
       disposedResources++
+      resourceStarted.resolve()
       await resources.promise
     },
   }),
 })
 assert.equal(await application.start(), 'ready')
 app.quit()
+const cancelled = application.shutdown()
+assert.equal(application.shutdown(), cancelled)
+await cancelled
+assert.equal(application.isShuttingDown, false)
+assert.equal(application.canOpenWindows, true)
+assert.equal(disposedResources, 0)
+assert.equal(disposedLogs, 0)
+assert.equal(releasedLocks, 0)
+process.emit('SIGTERM')
+await application.shutdown()
+assert.equal(application.isShuttingDown, false)
+assert.equal(closeAttempts, 2)
+assert.equal(disposedResources, 0)
+closeFailure = new Error('window close failed')
+await assert.rejects(application.shutdown(), closeFailure)
+assert.equal(application.isShuttingDown, false)
+assert.equal(application.canOpenWindows, true)
+assert.equal(disposedResources, 0)
+assert.equal(disposedLogs, 0)
+assert.equal(releasedLocks, 0)
+closeFailure = null
+allowClose = true
+app.quit()
 app.quit()
 process.emit('SIGTERM')
 const completion = application.shutdown(0)
 assert.equal(application.shutdown(0), completion)
-await Promise.resolve()
+await resourceStarted.promise
 assert.equal(disposedResources, 1)
-assert.deepEqual(prevented, [true, true])
+assert.deepEqual(prevented, [true, true, true, true])
+assert.equal(closeAttempts, 4)
 assert.equal(releasedLocks, 0)
 assert.equal(disposedLogs, 0)
 resources.resolve()
 await logStarted.promise
 app.quit()
-assert.deepEqual(prevented, [true, true, true])
+assert.deepEqual(prevented, [true, true, true, true, true])
 assert.equal(releasedLocks, 0)
 logs.resolve()
 await completion
 assert.equal(disposedResources, 1)
 assert.equal(disposedLogs, 1)
-assert.deepEqual(prevented, [true, true, true, false])
+assert.deepEqual(prevented, [true, true, true, true, true, false])
 assert.equal(releasedLocks, 1)
 process.stdout.write('graceful shutdown ordering verified\n')

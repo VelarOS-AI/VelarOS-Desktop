@@ -7,6 +7,9 @@ import { mock, test } from 'bun:test'
 const created: TestWindow[] = []
 let loadFailure: Nullable<Error> = null
 let navigationFailure: Nullable<Error> = null
+let shuttingDown = false
+let blockUnload = false
+let quitRequests = 0
 const workArea = { x: 0, y: 0, width: 1920, height: 1080 }
 
 class TestWindow extends EventEmitter {
@@ -53,6 +56,18 @@ class TestWindow extends EventEmitter {
     this.emit('closed')
   }
   public close(): void {
+    const event = {
+      defaultPrevented: false,
+      preventDefault() {
+        this.defaultPrevented = true
+      },
+    }
+    this.emit('close', event)
+    if (event.defaultPrevented) return
+    if (blockUnload) {
+      this.webContents.emit('will-prevent-unload', event)
+      return
+    }
     this.destroy()
   }
   public isMinimized(): boolean {
@@ -89,11 +104,21 @@ class TestWindow extends EventEmitter {
     return true
   }
   public moveTop(): void {}
+  public setBackgroundColor(): void {}
+  public setWindowButtonVisibility(): void {}
+  public setVibrancy(): void {}
 }
 
 void mock.module('@electron-toolkit/utils', () => ({ is: { dev: true } }))
 void mock.module('electron', () => ({
-  app: { isPackaged: false, getLocale: () => 'en-US', getAppMetrics: () => [] },
+  app: {
+    isPackaged: false,
+    getLocale: () => 'en-US',
+    getAppMetrics: () => [],
+    quit: () => {
+      quitRequests++
+    },
+  },
   BrowserWindow: TestWindow,
   nativeImage: { createFromPath: () => ({}) },
   screen: {
@@ -116,7 +141,15 @@ function fixture(): InstanceType<typeof WindowManager> {
   created.length = 0
   loadFailure = null
   navigationFailure = null
-  return new WindowManager({ canOpenWindows: () => true, isShuttingDown: () => false })
+  shuttingDown = false
+  blockUnload = false
+  quitRequests = 0
+  return new WindowManager({ canOpenWindows: () => true, isShuttingDown: () => shuttingDown })
+}
+
+async function closeRemainingWindows(manager: InstanceType<typeof WindowManager>): Promise<void> {
+  shuttingDown = true
+  await manager.closeAllWindows()
 }
 
 test('a failed main-window load releases registration so the next focus creates a usable window', async () => {
@@ -129,7 +162,7 @@ test('a failed main-window load releases registration so the next focus creates 
   assert.equal(created.length, 2)
   assert.equal(created[1]!.isDestroyed(), false)
   assert.equal(created[1]!.focusCount, 1)
-  await manager.closeAllWindows()
+  await closeRemainingWindows(manager)
 })
 
 test('a failed preview load is destroyed and the same runtime identity can be opened again', async () => {
@@ -150,7 +183,7 @@ test('a failed preview load is destroyed and the same runtime identity can be op
   })
   assert.equal(reused.windowId, opened.windowId)
   assert.equal(created.length, 2)
-  await manager.closeAllWindows()
+  await closeRemainingWindows(manager)
 })
 
 test('navigation failure reaches the caller without reporting a focused page', async () => {
@@ -163,5 +196,29 @@ test('navigation failure reaches the caller without reporting a focused page', a
   await manager.focusMainWindowAtPagePath('/archive')
   assert.equal(created[0]!.focusCount, 1)
   assert.deepEqual(created[0]!.expressions, ['window.location.hash = "/archive"'])
-  await manager.closeAllWindows()
+  await closeRemainingWindows(manager)
+})
+
+test('ordinary main close keeps platform policy; quit veto leaves the window open and retry removes receipt listeners', async () => {
+  const manager = fixture()
+  let window = await manager.createMainWindow()
+  window.close()
+  if (process.platform === 'darwin') {
+    assert.equal(quitRequests, 0)
+    assert.equal(window.isDestroyed(), true)
+    window = await manager.createMainWindow()
+  } else {
+    assert.equal(quitRequests, 1)
+    assert.equal(window.isDestroyed(), false)
+  }
+  shuttingDown = true
+  blockUnload = true
+  assert.equal(await manager.requestMainWindowClose(), false)
+  assert.equal(window.isDestroyed(), false)
+  assert.equal(window.webContents.listenerCount('will-prevent-unload'), 0)
+  blockUnload = false
+  assert.equal(await manager.requestMainWindowClose(), true)
+  assert.equal(window.isDestroyed(), true)
+  assert.equal(window.webContents.listenerCount('will-prevent-unload'), 0)
+  assert.equal(await manager.requestMainWindowClose(), true)
 })

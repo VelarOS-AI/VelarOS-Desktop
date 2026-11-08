@@ -99,6 +99,7 @@ export function assembleApplication(): AssembledApplication {
       await windows.createMainWindow()
     },
     focusMainWindow: windows.focusMainWindow,
+    closeMainWindow: windows.requestMainWindowClose,
   })
   return { application, confirmMainWindowRendered: () => windows.confirmMainWindowRendered() }
 }

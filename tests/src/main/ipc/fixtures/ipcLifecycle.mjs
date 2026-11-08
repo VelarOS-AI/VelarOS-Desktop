@@ -209,14 +209,16 @@ if (process.argv[2] === 'browser-preview') {
 } else if (process.argv[2] === 'history') {
   const { createHistoryIpc } = await import(resolve(root, 'src/main/adapters/ipc/HistoryIpc.ts'))
   const calls = []
+  let syncSaveFailure
+  let syncPayloadFailure
   const invoke = (channel, request) => handlers.get(channel)(trusted, request)
   const record = (name, value) => (...args) => { calls.push([name, ...args]); return Promise.resolve(value) }
   const adapter = createHistoryIpc({
     service: {
       saveSession: record('save'), deleteSession: record('delete'), savePayloads: record('save-payloads'), saveFolders: record('save-folders'),
       loadSessions: record('load-all', []), loadStartupSession: record('startup', {activeEntry:null, sessionCount:0}),
-      saveSessionSync: (...args) => { calls.push(['save-sync', ...args]) },
-      savePayloadsSync: (...args) => { calls.push(['payloads-sync', ...args]) },
+      saveSessionSync: (...args) => { calls.push(['save-sync', ...args]); if (syncSaveFailure) throw syncSaveFailure },
+      savePayloadsSync: (...args) => { calls.push(['payloads-sync', ...args]); if (syncPayloadFailure) throw syncPayloadFailure },
       saveFoldersSync: (...args) => { calls.push(['folders-sync', ...args]) },
     },
     state: {
@@ -259,9 +261,28 @@ if (process.argv[2] === 'browser-preview') {
     const sync = {...trusted, returnValue:'pending'}
     native.emit(channel, sync, input)
     assert.notEqual(sync.returnValue, 'pending')
+    assert.equal(sync.returnValue.ok, true)
     assert.equal(native.listenerCount(channel), 1)
   }
   assert.deepEqual(calls.slice(5), [['save',save],['delete','s'],['save-payloads',[]],['save-folders',folders],['load-all'],['startup'],['save-sync',save],['payloads-sync',[]],['folders-sync',folders]])
+  syncSaveFailure = new Error('fixture sync save failed')
+  const rejectedSave = { ...trusted, returnValue: 'pending' }
+  native.emit(IpcChannel.Chat_SaveSessionStateSync, rejectedSave, save)
+  assert.equal(rejectedSave.returnValue.ok, false)
+  assert.match(rejectedSave.returnValue.error.message, /fixture sync save failed/u)
+  syncSaveFailure = undefined
+  const retriedSave = { ...trusted, returnValue: 'pending' }
+  native.emit(IpcChannel.Chat_SaveSessionStateSync, retriedSave, save)
+  assert.equal(retriedSave.returnValue.ok, true)
+  syncPayloadFailure = new Error('fixture sync payload failed')
+  const rejectedPayload = { ...trusted, returnValue: 'pending' }
+  native.emit(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, rejectedPayload, { sessions: [] })
+  assert.equal(rejectedPayload.returnValue.ok, false)
+  assert.match(rejectedPayload.returnValue.error.message, /fixture sync payload failed/u)
+  syncPayloadFailure = undefined
+  const retriedPayload = { ...trusted, returnValue: 'pending' }
+  native.emit(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, retriedPayload, { sessions: [] })
+  assert.equal(retriedPayload.returnValue.ok, true)
   release(); release()
   assert.equal(native.eventNames().length, 0)
   assert.equal(handlers.size, 0)
@@ -1285,7 +1306,10 @@ if (process.argv[2] === 'features-duplicate') {
     const install = handlers.get(IpcChannel.Features_Install)
     const request = { path: resolve('scratchpad/feature-request'), requestId: crypto.randomUUID() }
     const pending = install(trusted, request)
-    await entered.promise
+    await Promise.race([
+      entered.promise,
+      pending.then((receipt) => assert.fail(`installation ended before preparation: ${JSON.stringify(receipt)}`)),
+    ])
     const duplicate = await install(trusted, request)
     assert.equal(duplicate.ok, false)
     assert.equal(duplicate.error.code, 'CONFLICT')

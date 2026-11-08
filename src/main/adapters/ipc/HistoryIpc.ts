@@ -27,7 +27,7 @@ class HistoryIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Chat_SaveSessionState, (_event, request) =>
       this.options.service.saveSession(request)
     )
-    this.handleSync(IpcChannel.Chat_SaveSessionStateSync, (_event, request) =>
+    this.handleSyncResult(IpcChannel.Chat_SaveSessionStateSync, (_event, request) =>
       this.options.service.saveSessionSync(request)
     )
     this.handleResult(IpcChannel.Chat_DeleteSessionState, (_event, request) =>
@@ -36,7 +36,7 @@ class HistoryIpc extends IpcEndpoint implements IpcAdapter {
     this.handleResult(IpcChannel.Chat_PersistSessionWorkspacePayloads, (_event, request) =>
       this.options.service.savePayloads(request.sessions)
     )
-    this.handleSync(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, (_event, request) =>
+    this.handleSyncResult(IpcChannel.Chat_PersistSessionWorkspacePayloadsSync, (_event, request) =>
       this.options.service.savePayloadsSync(request.sessions)
     )
     this.handleResult(IpcChannel.Chat_SaveFolderRegistry, (_event, request) =>

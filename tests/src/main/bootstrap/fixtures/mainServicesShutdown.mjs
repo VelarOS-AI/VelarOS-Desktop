@@ -121,7 +121,10 @@ const inspection = new RuntimeInspectionService({
 const inspectionCancelled = assert.rejects(inspection.wait({ sessionId: 'active' }), {
   code: 'CANCELLED',
 })
-await inspectionEntered.promise
+await Promise.race([
+  inspectionEntered.promise,
+  inspectionCancelled.then(() => assert.fail('inspection ended before entering its held read')),
+])
 const hookState = assembleHookState()
 const hookRenderer = Object.assign(new EventEmitter(), { id: 99, isDestroyed: () => false })
 const hookReady = hookState.hookBridge.waitFor(hookRenderer, 30_000)
@@ -249,10 +252,16 @@ sessionAccess.setAuthenticated(true)
 const assistanceCancelled = assert.rejects(assistance.translateThinking(assistanceRequest), {
   code: 'CANCELLED',
 })
-await assistanceConfigured.promise
+await Promise.race([
+  assistanceConfigured.promise,
+  assistanceCancelled.then(() => assert.fail('assistance ended before model resolution')),
+])
 const run = runtime.resolve('active').submit({}, request('active'))
 const cancelled = Promise.allSettled([run.accepted, run.completed])
-await configured.promise
+await Promise.race([
+  configured.promise,
+  cancelled.then((receipts) => assert.fail(`run ended before configuration: ${JSON.stringify(receipts)}`)),
+])
 const unhandled = []
 const onUnhandled = (error) => unhandled.push(error)
 process.on('unhandledRejection', onUnhandled)

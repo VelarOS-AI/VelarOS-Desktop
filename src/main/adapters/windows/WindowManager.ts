@@ -157,6 +157,35 @@ class WindowManager extends IpcEndpoint {
     app.on('activate', this.handleAppActivate)
   }
 
+  /** 应用仍持有全部服务时尝试关闭主窗口；renderer 拒绝卸载即取消本轮退出。 */
+  public readonly requestMainWindowClose = (): Promise<boolean> => {
+    const window = this.getAliveWindow(this.mainWindow)
+    if (!window) return Promise.resolve(true)
+    const contents = window.webContents
+    return new Promise((resolve, reject) => {
+      const cleanup = (): void => {
+        window.removeListener('closed', closed)
+        contents.removeListener('will-prevent-unload', cancelled)
+      }
+      const closed = (): void => {
+        cleanup()
+        resolve(true)
+      }
+      const cancelled = (): void => {
+        cleanup()
+        resolve(false)
+      }
+      window.once('closed', closed)
+      contents.once('will-prevent-unload', cancelled)
+      try {
+        window.close()
+      } catch (error) {
+        cleanup()
+        reject(error)
+      }
+    })
+  }
+
   /** close() 只发起关窗；等待 closed 才能确认 renderer 的 beforeunload 同步落盘已结束。 */
   public readonly closeAllWindows = async (): Promise<void> => {
     await Promise.all(
@@ -196,6 +225,12 @@ class WindowManager extends IpcEndpoint {
           this.mainWindow = window
           ownerContentsId = window.webContents.id
           this.installMainWindowDiagnostics(window)
+          window.on('close', (event) => {
+            // macOS 普通关窗仍保留应用；其它平台由同一退出 owner 先收保存回执。
+            if (this.options.isShuttingDown() || currentPlatform.isMacOS()) return
+            event.preventDefault()
+            app.quit()
+          })
         },
         onClosed: (window) => {
           if (this.mainWindow === window) {
@@ -203,9 +238,10 @@ class WindowManager extends IpcEndpoint {
             this.commandConsoleWindows.releaseOwner(ownerContentsId)
             this.browserPreview.closeAll()
             // 非 macOS 上关了主窗口应用就该退出；后台页面也算窗口，留着会拦住退出。
-            currentPlatform.handleAllWindowsClosed(() => {
-              for (const page of listBrowserBackgroundWindows()) page.destroy()
-            })
+            if (!this.options.isShuttingDown())
+              currentPlatform.handleAllWindowsClosed(() => {
+                for (const page of listBrowserBackgroundWindows()) page.destroy()
+              })
             this.options.onMainWindowClosed?.()
           }
         },

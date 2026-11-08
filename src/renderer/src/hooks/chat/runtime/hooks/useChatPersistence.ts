@@ -21,7 +21,7 @@
 import { useEffect } from 'react'
 import { useEventListener, useLatest, useMemoizedFn } from 'ahooks'
 
-import { isEmpty } from '@velaros-ai/velaros/core'
+import { isEmpty, Log } from '@velaros-ai/velaros/core'
 import { AppError } from '@velaros-ai/velaros/core/error'
 import { TimerScope } from '@velaros-ai/velaros/core/utils/TimerScope'
 
@@ -299,27 +299,30 @@ export function createChatPersistenceSubscription(
 }
 
 /** beforeunload 同步写全部（渲染进程即将销毁，异步 IPC 来不及送达）。 */
-export function persistAllChatSessionsSync(
-  onFolderRegistryWriteError: (error: unknown) => void
-): void {
+export function persistAllChatSessionsSync(): void {
   const state = chatStore.getState()
   if (!state.diskSessionHydrated) return
   const sessions = getPersistableChatSessionsForDisk(state.chat.sessions)
-  for (const session of sessions) {
-    saveSessionToDiskSync(session)
-  }
-  if (state.diskSessionHydrated) {
+  const failures: unknown[] = []
+  const writes = [
+    ...sessions.map((session) => () => saveSessionToDiskSync(session)),
+    () => saveFolderRegistryToDiskSync(state.chat),
+  ]
+  if (!isEmpty(sessions))
+    writes.push(() =>
+      persistChatSessionWorkspacePayloadsSync({
+        sessions: buildPersistableSessionWorkspacePayloads(sessions),
+      })
+    )
+  for (const write of writes) {
     try {
-      saveFolderRegistryToDiskSync(state.chat)
-      // @arch-guard:suspend code-style/require-error-logging 理由：saveFolderRegistryToDiskSync 抛出前已记日志，这里交给 onFolderRegistryWriteError 弹窗告知用户，与异步写盘的 .catch 同一处理。
+      write()
+      // @arch-guard:suspend code-style/require-error-logging 理由：逐项尝试后统一抛出 AggregateError，保留全部真实保存错误。
     } catch (error) {
-      onFolderRegistryWriteError(error)
+      failures.push(error)
     }
   }
-  if (isEmpty(sessions)) return
-  persistChatSessionWorkspacePayloadsSync({
-    sessions: buildPersistableSessionWorkspacePayloads(sessions),
-  })
+  if (!isEmpty(failures)) throw new AggregateError(failures, 'Conversation persistence failed')
 }
 
 export function useChatPersistence(flushPendingStreamText?: () => void): void {
@@ -350,8 +353,20 @@ export function useChatPersistence(flushPendingStreamText?: () => void): void {
       event.returnValue = ''
       return
     }
-    flushPendingStreamTextLatest.current?.()
-    persistAllChatSessionsSync(reportFolderRegistryWriteError)
+    try {
+      flushPendingStreamTextLatest.current?.()
+      persistAllChatSessionsSync()
+    } catch (error) {
+      event.preventDefault()
+      event.returnValue = ''
+      Log.tag('chat-persistence').caught('窗口关闭前保存失败，保留会话供重试', error)
+      messageLatest.current.error({
+        title: tLatest.current('workspace.sessionSaveFailed'),
+        description:
+          translateAppErrorMessage(locale, error) ||
+          tLatest.current('workspace.sessionSaveFailedHint'),
+      })
+    }
   })
 
   useEventListener('beforeunload', handleBeforeUnload)

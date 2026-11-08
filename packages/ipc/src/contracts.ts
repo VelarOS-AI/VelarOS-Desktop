@@ -240,7 +240,7 @@ export type IpcRequestContracts = {
   >
   [IpcChannel.Chat_PersistSessionWorkspacePayloadsSync]: IpcRequestContract<
     ChatPersistSessionPayloadsRequest,
-    void
+    Result<void>
   >
   [IpcChannel.Chat_LoadSessionWorkspacePayloads]: IpcRequestContract<
     ChatLoadSessionPayloadRequest,
@@ -253,7 +253,10 @@ export type IpcRequestContracts = {
   [IpcChannel.Chat_StopBrowserPreviewStream]: IpcRequestContract<void, Result<void>>
   [IpcChannel.Chat_SaveSessionState]: IpcRequestContract<ChatSaveSessionStateRequest, Result<void>>
   [IpcChannel.Chat_DeleteSessionState]: IpcRequestContract<DesktopSessionRequest, Result<void>>
-  [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<ChatSaveSessionStateRequest, void>
+  [IpcChannel.Chat_SaveSessionStateSync]: IpcRequestContract<
+    ChatSaveSessionStateRequest,
+    Result<void>
+  >
   [IpcChannel.Chat_LoadAllSessionStates]: IpcRequestContract<
     void,
     Result<ChatSessionStateDiskEntry[]>
