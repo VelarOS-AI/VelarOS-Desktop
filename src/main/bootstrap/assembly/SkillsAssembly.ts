@@ -7,12 +7,12 @@ import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/Exclus
 import { nodeRuntimePackages } from '@velaros-ai/velaros/script'
 import {
   builtinSkillDirectories,
+  createNpmSkillInstaller,
   createSkillRegistry,
   type SkillRegistryApi,
 } from '@velaros-ai/velaros/skills'
 
 import type { ShellHostRegistryApi } from '../../application/services/ShellHostRegistry'
-import { createDesktopSkillInstaller } from '../../infrastructure/SkillInstaller'
 import {
   resolveStandardNodeExecutable,
   resolveStandardNodeVersion,
@@ -47,7 +47,7 @@ export function assembleSkills(shells: ShellHostRegistryApi): SkillRegistryApi {
     lock: createExclusiveSqliteLock(
       () => new BetterSqlite3(join(directory, 'lock.sqlite'), { timeout: 0 })
     ),
-    installer: createDesktopSkillInstaller({
+    installer: createNpmSkillInstaller({
       executable: resolveStandardNodeExecutable(),
       npmCli: resolveStandardNpmCli(runtimeDirectory),
       cacheDirectory: join(directory, 'npm-cache'),

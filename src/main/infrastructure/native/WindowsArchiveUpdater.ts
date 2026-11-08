@@ -174,8 +174,8 @@ export class WindowsArchiveUpdater extends AppUpdater {
       const result: unknown = JSON.parse(await readFile(resultFile, 'utf8'))
       if (!isPlainObject(result) || !isBoolean(result.success))
         throw new AppError('IO', 'Invalid Windows update receipt.')
-      await rm(resultFile)
       if (!result.success) {
+        await rm(resultFile)
         this.dispatchError(
           new AppError(
             'IO',
@@ -184,8 +184,9 @@ export class WindowsArchiveUpdater extends AppUpdater {
               : 'Windows update failed; the previous version was restored.'
           )
         )
-      } else if (
-        result.success &&
+        return
+      }
+      if (
         result.version === this.app.version &&
         isString(result.workRoot) &&
         dirname(result.workRoot) === dirname(dirname(this.options.executable)) &&
@@ -193,6 +194,8 @@ export class WindowsArchiveUpdater extends AppUpdater {
       ) {
         await rm(result.workRoot, { recursive: true, force: true, maxRetries: 8, retryDelay: 500 })
       }
+      // 成功回执也是下一次启动的回收依据；备份清理失败时必须保留它。
+      await rm(resultFile)
     } catch (error) {
       // 首次安装没有上次更新回执；其它清理问题仅影响备份回收。
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT')

@@ -9,14 +9,13 @@ import { expect, test } from 'bun:test'
 
 import { createExclusiveSqliteLock } from '@velaros-ai/velaros/core/utils/ExclusiveSqliteLock'
 import { createLocalShellHost } from '@velaros-ai/velaros/execution/local'
-import { createSkillRegistry } from '@velaros-ai/velaros/skills'
+import { createNpmSkillInstaller, createSkillRegistry } from '@velaros-ai/velaros/skills'
 
-import { createDesktopSkillInstaller } from '../../../../../src/main/infrastructure/SkillInstaller'
 import {
   resolveStandardNodeExecutable,
   resolveStandardNodeVersion,
   resolveStandardNpmCli,
-} from '../../../../../src/main/infrastructure/StandardNodeRuntime'
+} from '@main/infrastructure/StandardNodeRuntime'
 
 test('bundled Node and npm install a locked Skill in the real local host, with lifecycle scripts opt-in', async () => {
   const root = await mkdtemp(join(tmpdir(), 'velaros-skill-npm-'))
@@ -53,7 +52,7 @@ test('bundled Node and npm install a locked Skill in the real local host, with l
       directory: store,
       nodeVersion: resolveStandardNodeVersion(),
       lock: createExclusiveSqliteLock(() => new Database(join(store, 'lock.sqlite'))),
-      installer: createDesktopSkillInstaller({
+      installer: createNpmSkillInstaller({
         executable,
         npmCli: resolveStandardNpmCli(),
         cacheDirectory: join(store, 'npm-cache'),
