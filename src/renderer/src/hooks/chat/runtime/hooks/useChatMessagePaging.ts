@@ -9,9 +9,10 @@
  * 调用方在滚动容器顶部挂一个 IntersectionObserver 哨兵，
  * 触发 loadOlderMessages()；本 hook 负责数据层逻辑。
  */
-import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
+import { startTransition, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { Log } from '@velaros-ai/velaros/core'
+import { Result } from '@velaros-ai/velaros/core/result'
 
 import { restoreDesktopConversationMessages } from '@shared/conversation/DesktopChatPersistenceAdapter'
 import { getChatState, updateChatSession } from '@/hooks/chat/runtime/models/chatStore'
@@ -29,81 +30,73 @@ interface UseChatMessagePagingReturn {
   loadOlderMessages: () => Promise<void>
 }
 
-// member=session：分页 scope key 即 sessionId。
-function createMessagePagingScopeKey(sessionId: string): string {
-  return sessionId
+interface MessagePagingScope {
+  sessionId: string
 }
 
-function isMessagePagingScopeLoading(
-  loadingScopeIds: ReadonlySet<string>,
-  sessionId: string
-): boolean {
-  return loadingScopeIds.has(createMessagePagingScopeKey(sessionId))
+interface MessagePagingRequest {
+  scope: MessagePagingScope
+  branchId: string
+  beforeIndex: number
 }
 
-function shouldStartMessagePagingRequest(
-  inFlightScopeIds: ReadonlySet<string>,
-  sessionId: string
-): boolean {
-  return !inFlightScopeIds.has(createMessagePagingScopeKey(sessionId))
-}
+const log = Log.tag('chat-paging')
 
 export function useChatMessagePaging({
   sessionId,
 }: UseChatMessagePagingOptions): UseChatMessagePagingReturn {
-  const [loadingScopeIds, setLoadingScopeIds] = useState<Set<string>>(() => new Set())
-  const inFlightScopeIdsRef = useRef<Set<string>>(new Set())
-  const sessionGenerationRef = useRef(0)
+  const inFlight = useRef<Nullable<MessagePagingRequest>>(null)
+  const scope = useMemo<MessagePagingScope>(() => ({ sessionId }), [sessionId])
+  const currentScope = useRef<Nullable<MessagePagingScope>>(null)
+  // ref 同步封闭重入；state 只把同一个请求的加载事实投影给 React。
+  const [loadingRequest, setLoadingRequest] = useState<Nullable<MessagePagingRequest>>(null)
 
-  useEffect(() => {
-    const inFlightScopeIds = inFlightScopeIdsRef.current
-    sessionGenerationRef.current += 1
-    inFlightScopeIds.clear()
-    setLoadingScopeIds(new Set())
-
+  useLayoutEffect(() => {
+    currentScope.current = scope
     return () => {
-      sessionGenerationRef.current += 1
-      inFlightScopeIds.clear()
+      if (currentScope.current === scope) currentScope.current = null
+      const request = inFlight.current
+      if (request?.scope === scope) {
+        inFlight.current = null
+        setLoadingRequest((current) => (current === request ? null : current))
+      }
     }
-  }, [sessionId])
+  }, [scope])
 
   const loadOlderMessages = useCallback(async (): Promise<void> => {
-    const session = getChatState().sessions.find((s) => s.id === sessionId)
+    if (currentScope.current !== scope || inFlight.current) return
+    const session = getChatState().sessions.find((s) => s.id === scope.sessionId)
     if (!session?.messagePaging?.loadedFromIndex) return // 0 = 已加载全部
 
     const { loadedFromIndex } = session.messagePaging
-    const scopeKey = createMessagePagingScopeKey(sessionId)
-    if (!shouldStartMessagePagingRequest(inFlightScopeIdsRef.current, sessionId)) return
-
-    const generation = sessionGenerationRef.current
-    inFlightScopeIdsRef.current.add(scopeKey)
-    setLoadingScopeIds((current) => new Set([...current, scopeKey]))
+    const request: MessagePagingRequest = {
+      scope,
+      branchId: session.activeBranchId,
+      beforeIndex: loadedFromIndex,
+    }
+    inFlight.current = request
+    setLoadingRequest(request)
 
     try {
       const result = await rendererIpc.chat.loadOlderMessages({
-        sessionId,
-        branchId: session.activeBranchId,
-        beforeIndex: loadedFromIndex,
+        sessionId: scope.sessionId,
+        branchId: request.branchId,
+        beforeIndex: request.beforeIndex,
         count: MESSAGE_LOAD_CHUNK,
       })
 
-      if (sessionGenerationRef.current !== generation) return
+      if (inFlight.current !== request || currentScope.current !== scope) return
 
-      if (!result.ok) {
-        Log.tag('chat-paging').error('loadOlderMessages failed', { error: result.error })
-        return
-      }
-
-      const { messages: rawMessages, loadedFromIndex: newFrom, hasMore } = result.data
+      const { messages: rawMessages, loadedFromIndex: newFrom, hasMore } = Result.unwrap(result)
 
       // rawMessages 是从磁盘 JSON 解析出来的 ChatMessage[]（动态数组）
       const olderMessages = restoreDesktopConversationMessages(rawMessages)
 
       startTransition(() => {
-        updateChatSession(sessionId, (prev) =>
+        updateChatSession(scope.sessionId, (prev) =>
           applyOlderMessagesToSession(prev, {
-            branchId: session.activeBranchId,
-            beforeIndex: loadedFromIndex,
+            branchId: request.branchId,
+            beforeIndex: request.beforeIndex,
             olderMessages,
             loadedFromIndex: newFrom,
             hasMore,
@@ -111,22 +104,17 @@ export function useChatMessagePaging({
         )
       })
     } catch (error) {
-      Log.tag('chat-paging').error('loadOlderMessages rejected', { error, sessionId })
+      log.caught('Failed to load older messages', error, { sessionId: scope.sessionId })
     } finally {
-      // 仅当本次加载仍是该 session 的最新代时才清理；过期代留给新代自行收尾。
-      if (sessionGenerationRef.current === generation) {
-        inFlightScopeIdsRef.current.delete(scopeKey)
-        setLoadingScopeIds((current) => {
-          const next = new Set(current)
-          next.delete(scopeKey)
-          return next
-        })
+      if (inFlight.current === request) {
+        inFlight.current = null
+        setLoadingRequest((current) => (current === request ? null : current))
       }
     }
-  }, [sessionId])
+  }, [scope])
 
   return {
-    isLoading: isMessagePagingScopeLoading(loadingScopeIds, sessionId),
+    isLoading: loadingRequest?.scope === scope,
     loadOlderMessages,
   }
 }
