@@ -1,5 +1,5 @@
 // 用途：在隔离 Vite 与真实无头 Chromium 中验证 renderer 异步生命周期，只替换外围端口。
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -39,6 +39,12 @@ export async function withRendererBrowser({ fixturePath, boundaryModules = {} },
       server: { host: '127.0.0.1', port: 0, watch: null },
     })
     await server.listen()
+    // 先完成真实入口的转换与依赖预构建，不让冷启动占用页面导航的等待预算。
+    await server.transformIndexHtml(fixturePath, await readFile(resolve(root, fixturePath.slice(1)), 'utf8'))
+    const client = server.environments.client
+    await client.waitForRequestsIdle()
+    await client.depsOptimizer.scanProcessing
+    await Promise.all(client.depsOptimizer.metadata.depInfoList.map(dependency => dependency.processing))
     browser = await chromium.launch({ headless: true, timeout: 15000 })
     const page = await browser.newPage()
     page.setDefaultTimeout(15000)
